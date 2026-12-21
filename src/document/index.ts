@@ -86,6 +86,8 @@
  * the same safe-reload gate, bypassing the outside-change policy. Working-set
  * read admission uses local generations, with one bounded reread; see
  * `docs/storage-contract.md`. */
+export { onDocumentChange, type DocumentChange } from "./changeNotice";
+export { holdsDayDestination, journalFeedDestination, loadedDayDestination, sameDayDestination, selectedJournalDay, writtenProposal, type DayDestination, type PageFollower, type PageLocation, type RenameTarget } from "./dayDestination";
 export { blockIsGridView, blockIsOpaqueSheetView, collapseEpochOf, node, onBlockRawChanged, onPageRawChanged, someBlockInTrees, childIds, pageRoots, loadedPage, loadedPageByPath, feedNames, isLoaded, formatForBlock, formatForPage, mainPages, pageByName, pageReadOnly, sourceFormatForPage } from "./model";
 export type { ReadonlyFeedPage as FeedPage, ReadonlyNode as Node } from "./model";
 export { trackAssetWrite } from "./assetWrites";
@@ -111,7 +113,7 @@ export { reportQueryFoldOption, storedFold } from "./edits/queryFoldOption";
 export { seenPageSnapshot } from "./seenSnapshot";
 export { pasteClipboardPayload, lookupOutlinePasteIds, type PasteIdLookup } from "./edits/paste";
 export { appendToTodayJournal, appendQueryBlock, captureToPage } from "./edits/capture";
-export { listShareIntake, openShareReceipt, type ShareInboxListing } from "./edits/share";
+export { installShareReveal, listShareIntake, openShareReceipt, type ShareInboxListing } from "./edits/share";
 export { beginPageHeaderEdit, blockPageReadOnly, blockProperty, blockWritable, pageEditable, propertyHomeEditable, collapsibleDescendantIds, expandAncestors, finishPageHeaderEdit, isOwnNumberedList, makeOwnNumberedList, orderedListMarker, pageAliasNames, pageHeaderProperties, pageOpening, promotePagePreamble, readPageProperties, readPageProperty, readSchedule, removeOwnNumberedList, setBlockProperty, setCellProperty, setCollapsedDeep, setCollapsedTrees, setEmbedRootFold, setHeading, setPageProperty, setSchedule, stopOwnNumberedListOnEmptyEnter, toggleBlockProperty, toggleListItemAtIndex, toggleOwnNumberedList, writeFoldBatch } from "./edits/properties";
 export { ensurePagePropertyOnKeyPage } from "./edits/propertyDeclaration";
 export { authoredBlockId, blockExternalId, blockPositionRef, blockRef, ensureBlockId, existingBlockId, isBlockRefUuid, liveDtoBlock, persistBlockRefTarget, resolveBlockRef, settleBlockRef } from "./edits/identity";

@@ -1,4 +1,4 @@
-import { documentOf, isElementTag, requestFrame, windowOf } from "../windowRealm";
+import { documentOf, isElementTag, windowOf } from "../windowRealm";
 import { textareaCaretLeft, textareaCaretRow } from "./caretRows";
 import { cssInterfaceZoom } from "../prefs/state";
 import { stickyRow } from "../stickyGeometry";
@@ -177,91 +177,4 @@ export function keyboardCaretOffset(editor: HTMLElement, scroller: HTMLElement |
   const bottom = Math.min(g.visibleBottom, band.bottom - MARGIN * zoom(), Math.max(top + height, band.bottom - 3 * bodyLine));
   if (g.top >= top && g.bottom <= bottom) return 0;
   return g.bottom - bottom;
-}
-
-/** Reveal the caret once the layout around the freshly focused editor has
- * stopped moving. A structural edit remounts block windows, and for a few frames
- * the editor sits wherever the interim (estimated) heights put it - measured
- * 6000px off in the real app, so revealing at mount scrolled to a position the
- * settled layout never had. The signature (editor top, scrollTop, scrollHeight)
- * must repeat for `stableFrames` consecutive animation frames before the one
- * reveal; after `maxFrames` frames it reveals anyway, so the caret is never
- * left off screen. The reveal does not end the watch: for `lateMs` more, an
- * image that finishes loading (`load`/`error`, which do not bubble but can be
- * captured) above the caret - an asset-cache miss decoded after the frame cap
- * - moves the editor again, so the caret is re-checked one frame after each and
- * brought back if it left the view. Any wheel/touch/pointer/key input on the
- * scroller, a blur, or the returned `cancel()` ends it: the user and any other
- * focus owner always win. */
-export function revealCaretSettled(editor: HTMLTextAreaElement, scroller: HTMLElement | null, stableFrames = 2, maxFrames = 40, lateMs = 10_000, watch: {
-  /** Keyboard resizing and WebView focus scrolling can finish in separate turns.
-   * Follow their scroll events after the initial reveal; user input still wins.
-   * With lateMs=Infinity this is event-driven until cancelled, never polling. */
-  scroll?: boolean;
-  /** Replaces the minimum reveal (the keyboard's low placement, GH #783). */
-  reveal?: () => boolean;
-} = {}): () => void {
-  return watchCaretReveal(editor, scroller, watch.reveal ?? (() => revealCaret(editor, scroller)), stableFrames, maxFrames, lateMs, watch.scroll);
-}
-
-export function watchCaretReveal(editor: HTMLElement, scroller: HTMLElement | null, reveal: () => void, stableFrames = 2, maxFrames = 40, lateMs = 10_000, followScroll = false): () => void {
-  if (!scroller) return () => {};
-  let stopped = false;
-  let cancelFrame: (() => void) | undefined;
-  let lateTimer: number | undefined;
-  let lateFrame: (() => void) | undefined;
-  const gestures = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
-  const late = followScroll ? ["load", "error", "scroll"] : ["load", "error"];
-  const win = windowOf(editor);
-  const vv = followScroll ? win.visualViewport : null;
-  const userInput = () => stop();
-  function stop() {
-    if (stopped) return;
-    stopped = true;
-    cancelFrame?.();
-    lateFrame?.();
-    if (lateTimer !== undefined) windowOf(editor).clearTimeout(lateTimer);
-    for (const type of gestures) scroller!.removeEventListener(type, userInput, true);
-    for (const type of late) scroller!.removeEventListener(type, onLate, true);
-    vv?.removeEventListener("scroll", onLate);
-    if (followScroll) win.removeEventListener("scroll", onLate);
-    editor.removeEventListener("blur", stop);
-  }
-  function onLate() {
-    if (stopped || lateFrame) return;
-    lateFrame = requestFrame(editor, () => {
-      lateFrame = undefined;
-      if (stopped) return;
-      if (!editor.isConnected || documentOf(editor).activeElement !== editor) return stop();
-      reveal();
-    });
-  }
-  function follow() {
-    cancelFrame = undefined;
-    if (stopped || lateMs <= 0) return stop();
-    for (const type of late) scroller!.addEventListener(type, onLate, { passive: true, capture: true });
-    vv?.addEventListener("scroll", onLate, { passive: true });
-    if (followScroll) win.addEventListener("scroll", onLate, { passive: true });
-    if (Number.isFinite(lateMs)) lateTimer = windowOf(editor).setTimeout(stop, lateMs);
-  }
-  editor.addEventListener("blur", stop);
-  for (const type of gestures) scroller.addEventListener(type, userInput, { passive: true, capture: true });
-  const signature = () => `${editor.getBoundingClientRect().top}|${scroller.scrollTop}|${scroller.scrollHeight}`;
-  let last = signature();
-  let same = 0;
-  let frames = 0;
-  const tick = () => {
-    if (stopped) return;
-    if (!editor.isConnected || documentOf(editor).activeElement !== editor) return stop();
-    const now = signature();
-    same = now === last ? same + 1 : 0;
-    last = now;
-    if (same >= stableFrames || ++frames >= maxFrames) {
-      reveal();
-      return follow();
-    }
-    cancelFrame = requestFrame(editor, tick);
-  };
-  cancelFrame = requestFrame(editor, tick);
-  return stop;
 }

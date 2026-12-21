@@ -12,7 +12,23 @@ import { startEditing, endEdit } from "../editorController";
 import { Block } from "../render/BlockView";
 import { Settings } from "../settings/Settings";
 import { commandDefaults, paletteCommands, runGlobalCommand } from "../actions/keybindings";
+import { holdReadingPlace } from "../navigation/readingPlace";
 import { readFileSync } from "node:fs";
+
+function observe(scroller: HTMLElement) {
+  let resize!: ResizeObserverCallback;
+  const win = scroller.ownerDocument.defaultView!;
+  const descriptor = Object.getOwnPropertyDescriptor(win, "ResizeObserver");
+  Object.defineProperty(win, "ResizeObserver", { configurable: true, value: class {
+    constructor(cb: ResizeObserverCallback) { resize = cb; }
+    observe() {}
+    disconnect() {}
+  } });
+  const release = holdReadingPlace(scroller);
+  if (descriptor) Object.defineProperty(win, "ResizeObserver", descriptor);
+  else Reflect.deleteProperty(win, "ResizeObserver");
+  return { release, resized: () => resize([], {} as ResizeObserver) };
+}
 
 beforeAll(initParser);
 afterEach(() => {
@@ -40,18 +56,27 @@ it("GH453: bindable palette command preserves each reading viewport in both dire
     const content = document.createElement("div"); scroller.append(content);
     disposers.push(render(() => <><Block id="above" /><Block id="anchor" /><Block id="below" /></>, content));
     scroller.scrollTop = 200;
-    vi.spyOn(scroller, "getBoundingClientRect").mockReturnValue({ top: 0, bottom: 500 } as DOMRect);
+    vi.spyOn(scroller, "getBoundingClientRect").mockReturnValue({ top: 0, bottom: 500, height: 500 } as DOMRect);
     const blocks = content.querySelectorAll<HTMLElement>("[data-block-id]");
-    vi.spyOn(blocks[0], "getBoundingClientRect").mockReturnValue({ top: -200, bottom: -10 } as DOMRect);
-    vi.spyOn(blocks[1], "getBoundingClientRect").mockImplementation(() => ({ top: 20 + (codeWrapping() ? 160 : 0) - (scroller.scrollTop - 200), bottom: 60 } as DOMRect));
+    vi.spyOn(blocks[0], "getBoundingClientRect").mockReturnValue({ top: -200, bottom: -10, height: 190 } as DOMRect);
+    vi.spyOn(blocks[1], "getBoundingClientRect").mockImplementation(() => {
+      const top = 20 + (codeWrapping() ? 160 : 0) - (scroller.scrollTop - 200);
+      return { top, bottom: top + 40, height: 40 } as DOMRect;
+    });
     return scroller;
   });
   scrollers[0].tabIndex = -1;
   scrollers[0].focus();
+  const anchors = scrollers.map(scroller => {
+    const anchor = observe(scroller);
+    disposers.push(anchor.release);
+    return anchor;
+  });
   try {
     for (const value of [true, false]) {
       expect(runGlobalCommand("ui/toggle-code-block-wrap")).toBe(true);
       await tick();
+      for (const anchor of anchors) anchor.resized();
       expect(codeWrapping()).toBe(value);
       for (const scroller of scrollers) {
         expect(scroller.querySelector('[data-block-id="anchor"]')!.getBoundingClientRect().top).toBe(20);
@@ -85,20 +110,23 @@ it.each([true, false])("GH453: toggling wrap to %s keeps the visible row after a
     const scroller = document.createElement("div"); scroller.className = className; document.body.append(scroller);
     disposers.push(render(() => <Block id="parent" />, scroller));
     scroller.scrollTop = 200 + (codeWrapping() ? 160 : 0);
-    vi.spyOn(scroller, "getBoundingClientRect").mockReturnValue({ top: 0, bottom: 500 } as DOMRect);
-    const rect = (top: number, bottom: number) => ({ top: top - scroller.scrollTop, bottom: bottom - scroller.scrollTop } as DOMRect);
+    vi.spyOn(scroller, "getBoundingClientRect").mockReturnValue({ top: 0, bottom: 500, height: 500 } as DOMRect);
+    const rect = (top: number, bottom: number) => ({ top: top - scroller.scrollTop, bottom: bottom - scroller.scrollTop, height: bottom - top } as DOMRect);
     vi.spyOn(scroller.querySelector('[data-block-id="parent"]')!, "getBoundingClientRect").mockImplementation(() => rect(0, codeWrapping() ? 2000 : 1000));
     // Native layout: the previous code row's trailing space intersects the
     // viewport, while the next row starts in view. Its top does not move when
     // its own code wraps, so anchoring it lets the reading row jump away.
     vi.spyOn(scroller.querySelector('[data-block-id="above"]')!, "getBoundingClientRect").mockImplementation(() => rect(74, 204 + (codeWrapping() ? 160 : 0)));
     vi.spyOn(scroller.querySelector('[data-block-id="anchor"]')!, "getBoundingClientRect").mockImplementation(() => rect(204 + (codeWrapping() ? 160 : 0), 268 + (codeWrapping() ? 160 : 0)));
-    return scroller;
+    const anchor = observe(scroller);
+    disposers.push(anchor.release);
+    return { scroller, resized: anchor.resized };
   });
   try {
     runGlobalCommand("ui/toggle-code-block-wrap"); await tick();
+    for (const { resized } of scrollers) resized();
     expect(codeWrapping()).toBe(wrapped);
-    for (const scroller of scrollers) {
+    for (const { scroller } of scrollers) {
       expect.soft(scroller.querySelector('[data-block-id="anchor"]')!.getBoundingClientRect().top).toBe(4);
     }
   } finally { disposers.forEach(dispose => dispose()); }

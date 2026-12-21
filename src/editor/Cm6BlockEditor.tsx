@@ -13,7 +13,6 @@ import { SHEET_CELL_HIDE, codeFences, codeSourceCaret, calcSource, evalCalc, eff
 import { propertyEditorSession } from "../render/propertySession";
 import { commitBlockEditorExit, editorCommit } from "./commitExit";
 import { editorWindowFocus } from "./windowFocus";
-import { captureEditorScrollAnchor, nearestScrollableY } from "./scrollAnchor";
 import { annotationInfo } from "../render/annotation";
 import { glyphsShown, inPageFindPreservesEditorBlur } from "../inpageFind";
 import { concealedSpans, glyphDecorations, glyphRevealChanges, type PreviewSpan } from "./cm6Preview";
@@ -92,20 +91,10 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
   const spellcheck = new Compartment();
   const refreshPreview = StateEffect.define<null>();
   let updating = false;
-  let pendingScrollAnchor: ReturnType<typeof captureEditorScrollAnchor> | undefined;
-  let anchorFrame: number | undefined;
   const edit = editorCommit({ id: props.id, binding, format: () => format, session: propertySession,
     hidden: () => parts().hidden, hide: () => hiddenProperties, visible, shown, calc: isCalc, code: codeView,
     element: () => view?.contentDOM, buffer: () => view?.state.doc.toString() ?? "",
     write(apply) {
-      // Capture before live mirrors react, with one restoration per frame.
-      if (view && pendingScrollAnchor === undefined) {
-        pendingScrollAnchor = captureEditorScrollAnchor(view.contentDOM, nearestScrollableY(view.contentDOM));
-        anchorFrame = host.ownerDocument.defaultView!.requestAnimationFrame(() => {
-          pendingScrollAnchor?.restore(view?.contentDOM ?? null);
-          pendingScrollAnchor = undefined; anchorFrame = undefined;
-        });
-      }
       apply();
     },
   });
@@ -407,7 +396,6 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
     formatting.mount();
     onCleanup(registerHistoryEditorTarget({ blockId: props.id, owner: editingOwner(), surface: props.surface,
       selection: () => { const s = view!.state.selection.main; return codeView.selection(s.from, s.to); },
-      viewport: () => ({ editor: view!.contentDOM, scroller: nearestScrollableY(view!.contentDOM) }),
       focused: () => !!view?.hasFocus }));
     // Keep application/CM commands out of native IME preedit. Ordinary history
     // belongs to the document, just like the mobile toolbar and textarea.
@@ -570,8 +558,6 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
   });
   onCleanup(() => {
     typing.dispose(); // first: it may still save a held composition, which needs the live editor
-    pendingScrollAnchor?.cancel();
-    if (anchorFrame !== undefined) host.ownerDocument.defaultView!.cancelAnimationFrame(anchorFrame);
     alive = false; clipboard.dispose(); removeCommandBridge?.(); removeKeys?.();
     // Detaching Android's EditContext during blur blocks typing in the next
     // input. Let native focus finish moving before CM clears that context.

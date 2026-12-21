@@ -1,0 +1,356 @@
+scope	from_unit	to_unit	file	ref	target
+rust	guide	index	crates/tine-guide/src/lib.rs	tine_core::model::PageDto	crates/tine-core/src/model.rs
+rust	guide	index	crates/tine-guide/src/lib.rs	tine_core::projection::markdown_page_dto	crates/tine-core/src/projection.rs
+rust	guide	names	crates/tine-guide/src/lib.rs	tine_names::rename::QueryMacros	crates/tine-names/src/rename/query.rs
+rust	guide	names	crates/tine-guide/src/lib.rs	tine_names::refs::RenameFormat::with_names	crates/tine-names/src/refs.rs
+rust	guide	config	crates/tine-guide/src/lib.rs	tine_config::FileNameFormat::TripleLowbar	crates/tine-config/src/lib.rs
+rust	guide	names	crates/tine-guide/src/lib.rs	tine_names::refs::rename_rewrite_keyed	crates/tine-names/src/refs.rs
+rust	names	lsdoc	crates/tine-names/src/asset_refs.rs	lsdoc::ast::Inline	lsdoc
+rust	names	lsdoc	crates/tine-names/src/asset_refs.rs	lsdoc::ast::Url	lsdoc
+rust	names	lsdoc	crates/tine-names/src/page_title.rs	lsdoc::markdown_property_line	lsdoc
+rust	names	lsdoc	crates/tine-names/src/link/target.rs	lsdoc::ast::Url	lsdoc
+rust	ops	engine	crates/tine-ops/src/pages.rs	tine_engine::WriteEngine	crates/tine-engine/src/transaction.rs
+rust	ops	engine	crates/tine-ops/src/pages.rs	tine_engine::Input	crates/tine-engine/src/transaction/host_op.rs
+rust	ops	engine	crates/tine-ops/src/pages.rs	tine_engine::RenameMap	crates/tine-engine/src/transaction.rs
+rust	ops	engine	crates/tine-ops/src/pages.rs	tine_engine::TitleRebind	crates/tine-engine/src/transaction.rs
+rust	ops	engine	crates/tine-ops/src/pages.rs	tine_engine::io_error::tx_error	crates/tine-engine/src/io_error.rs
+rust	ops	engine	crates/tine-ops/src/pages.rs	tine_engine::PagePlan	crates/tine-engine/src/transaction.rs
+rust	ops	engine	crates/tine-ops/src/pages.rs	tine_engine::MoveRewrite::Prepared	crates/tine-engine/src/transaction.rs
+rust	ops	engine	crates/tine-ops/src/pages.rs	tine_engine::MoveRewrite::Rewrite	crates/tine-engine/src/transaction.rs
+rust	ops	engine	crates/tine-ops/src/pages.rs	tine_engine::MoveRewrite::Verbatim	crates/tine-engine/src/transaction.rs
+rust	ops	engine	crates/tine-ops/src/pages.rs	tine_engine::TrashIf::Any	crates/tine-engine/src/transaction.rs
+rust	ops	engine	crates/tine-ops/src/pages.rs	tine_engine::TrashIf::Any	crates/tine-engine/src/transaction.rs
+rust	ops	engine	crates/tine-ops/src/pages.rs	tine_engine::CheckPlan	crates/tine-engine/src/transaction/model_check.rs
+rust	ops	engine	crates/tine-ops/src/pages.rs	tine_engine::TrashIf::Any	crates/tine-engine/src/transaction.rs
+rust	ops	lsdoc	crates/tine-ops/src/pdf.rs	lsdoc::ast::Inline	lsdoc
+rust	ops	lsdoc	crates/tine-ops/src/pdf.rs	lsdoc::ast::Url	lsdoc
+rust	ops	lsdoc	crates/tine-ops/src/pdf.rs	lsdoc::ast::Block	lsdoc
+rust	ops	lsdoc	crates/tine-ops/src/pdf.rs	lsdoc::ast::Block::Quote	lsdoc
+rust	ops	engine	crates/tine-ops/src/config.rs	tine_engine::WriteEngine	crates/tine-engine/src/transaction.rs
+rust	ops	engine	crates/tine-ops/src/config.rs	tine_engine::Content	crates/tine-engine/src/transaction.rs
+rust	ops	engine	crates/tine-ops/src/pages_rename_report.rs	tine_engine::CheckPlan	crates/tine-engine/src/transaction/model_check.rs
+rust	ops	engine	crates/tine-ops/src/pages_rename_report.rs	tine_engine::CheckPlan	crates/tine-engine/src/transaction/model_check.rs
+rust	ops	engine	crates/tine-ops/src/pages_rename_report.rs	tine_engine::RenameCheck	crates/tine-engine/src/transaction/model_check.rs
+rust	ops	engine	crates/tine-ops/src/pages_rename_report.rs	tine_engine::RenameCheck	crates/tine-engine/src/transaction/model_check.rs
+rust	ops	engine	crates/tine-ops/src/pages_rename_report.rs	tine_engine::CheckPlan	crates/tine-engine/src/transaction/model_check.rs
+rust	ops	engine	crates/tine-ops/src/pages_rename_report.rs	tine_engine::RenameCheck	crates/tine-engine/src/transaction/model_check.rs
+rust	ops	engine	crates/tine-ops/src/pages_rename_report.rs	tine_engine::RenameCheck	crates/tine-engine/src/transaction/model_check.rs
+rust	ops	guide	crates/tine-ops/src/pages_delete.rs	tine_guide::GUIDE_COPY_PREFIX	crates/tine-guide/src/lib.rs
+rust	ops	engine	crates/tine-ops/src/pdf_graph.rs	tine_engine::WriteEngine	crates/tine-engine/src/transaction.rs
+rust	ops	engine	crates/tine-ops/src/pdf_graph.rs	tine_engine::Content	crates/tine-engine/src/transaction.rs
+rust	ops	engine	crates/tine-ops/src/pdf_graph.rs	tine_engine::Input	crates/tine-engine/src/transaction/host_op.rs
+rust	ops	engine	crates/tine-ops/src/pdf_graph.rs	tine_engine::io_error::commit_retry	crates/tine-engine/src/io_error.rs
+rust	ops	engine	crates/tine-ops/src/pdf_graph.rs	tine_engine::TxOutcome	crates/tine-engine/src/transaction.rs
+rust	ops	engine	crates/tine-ops/src/pdf_graph.rs	tine_engine::TrashIf::Any	crates/tine-engine/src/transaction.rs
+rust	ops	engine	crates/tine-ops/src/pdf_graph.rs	tine_engine::Transaction	crates/tine-engine/src/transaction.rs
+rust	ops	engine	crates/tine-ops/src/pdf_graph.rs	tine_engine::OneChange	crates/tine-engine/src/transaction.rs
+rust	ops	engine	crates/tine-ops/src/pdf_graph.rs	tine_engine::TrashIf::Any	crates/tine-engine/src/transaction.rs
+rust	ops	engine	crates/tine-ops/src/pdf_graph.rs	tine_engine::PagePlan	crates/tine-engine/src/transaction.rs
+rust	ops	engine	crates/tine-ops/src/pdf_graph.rs	tine_engine::TrashIf::Any	crates/tine-engine/src/transaction.rs
+rust	ops	engine	crates/tine-ops/src/pdf_graph.rs	tine_engine::HostEffect::Write	crates/tine-engine/src/lib.rs
+rust	ops	engine	crates/tine-ops/src/pdf_graph.rs	tine_engine::HostExpected::Bytes	crates/tine-engine/src/lib.rs
+rust	ops	engine	crates/tine-ops/src/assets.rs	tine_engine::WriteEngine	crates/tine-engine/src/transaction.rs
+rust	ops	engine	crates/tine-ops/src/assets.rs	tine_engine::Content	crates/tine-engine/src/transaction.rs
+rust	ops	engine	crates/tine-ops/src/assets.rs	tine_engine::StepResult	crates/tine-engine/src/transaction.rs
+rust	ops	engine	crates/tine-ops/src/assets.rs	tine_engine::io_error::tx_error	crates/tine-engine/src/io_error.rs
+rust	ops	engine	crates/tine-ops/src/assets.rs	tine_engine::TrashIf::UnreferencedAsset	crates/tine-engine/src/transaction.rs
+rust	ops	engine	crates/tine-ops/src/custom_css.rs	tine_engine::WriteEngine	crates/tine-engine/src/transaction.rs
+rust	ops	engine	crates/tine-ops/src/custom_css.rs	tine_engine::Content	crates/tine-engine/src/transaction.rs
+rust	ops	engine	crates/tine-ops/src/custom_css.rs	tine_engine::TxOutcome::Committed	crates/tine-engine/src/transaction.rs
+rust	ops	engine	crates/tine-ops/src/pages_refusal.rs	tine_engine::WriteEngine	crates/tine-engine/src/transaction.rs
+rust	ops	engine	crates/tine-ops/src/guide.rs	tine_engine::WriteEngine	crates/tine-engine/src/transaction.rs
+rust	ops	engine	crates/tine-ops/src/guide.rs	tine_engine::Content	crates/tine-engine/src/transaction.rs
+rust	ops	engine	crates/tine-ops/src/guide.rs	tine_engine::Input	crates/tine-engine/src/transaction/host_op.rs
+rust	ops	engine	crates/tine-ops/src/guide.rs	tine_engine::TxOutcome	crates/tine-engine/src/transaction.rs
+rust	ops	guide	crates/tine-ops/src/guide.rs	tine_guide::guide_copy_page_name	crates/tine-guide/src/lib.rs
+rust	ops	guide	crates/tine-ops/src/guide.rs	tine_guide::guide_link_renames	crates/tine-guide/src/lib.rs
+rust	ops	guide	crates/tine-ops/src/guide.rs	tine_guide::rewrite_bundled_guide_links	crates/tine-guide/src/lib.rs
+rust	ops	guide	crates/tine-ops/src/guide.rs	tine_guide::GUIDE_ASSETS	crates/tine-guide/src/lib.rs
+rust	ops	guide	crates/tine-ops/src/guide.rs	tine_guide::GUIDE_TEMPLATES	crates/tine-guide/src/lib.rs
+rust	ops	guide	crates/tine-ops/src/guide.rs	tine_guide::QUICK_CAPTURE_PNG	crates/tine-guide/src/lib.rs
+rust	ops	engine	crates/tine-ops/src/guide.rs	tine_engine::io_error::tx_error	crates/tine-engine/src/io_error.rs
+rust	ops	engine	crates/tine-ops/src/guide.rs	tine_engine::OneChange	crates/tine-engine/src/transaction.rs
+rust	ops	engine	crates/tine-ops/src/journals.rs	tine_engine::io_error::tx_error	crates/tine-engine/src/io_error.rs
+rust	ops	engine	crates/tine-ops/src/journals.rs	tine_engine::Input	crates/tine-engine/src/transaction/host_op.rs
+rust	ops	engine	crates/tine-ops/src/journals.rs	tine_engine::WriteEngine	crates/tine-engine/src/transaction.rs
+rust	ops	engine	crates/tine-ops/src/journals.rs	tine_engine::TrashIf::Any	crates/tine-engine/src/transaction.rs
+rust	ops	engine	crates/tine-ops/src/journals.rs	tine_engine::TrashIf::Any	crates/tine-engine/src/transaction.rs
+rust	ops	engine	crates/tine-ops/src/pages/create.rs	tine_engine::WriteEngine	crates/tine-engine/src/transaction.rs
+rust	owner	engine	crates/tine-owner/src/git_autocommit.rs	tine_engine::HostOp	crates/tine-engine/src/transaction/host_op.rs
+rust	owner	engine	crates/tine-owner/src/write.rs	tine_engine::WriteEngine	crates/tine-engine/src/transaction.rs
+rust	owner	engine	crates/tine-owner/src/write.rs	tine_engine::HostExpected	crates/tine-engine/src/lib.rs
+rust	owner	engine	crates/tine-owner/src/write.rs	tine_engine::Input	crates/tine-engine/src/transaction/host_op.rs
+rust	owner	engine	crates/tine-owner/src/write.rs	tine_engine::HostEffect::Write	crates/tine-engine/src/lib.rs
+rust	owner	engine	crates/tine-owner/src/write.rs	tine_engine::HostEffect::Delete	crates/tine-engine/src/lib.rs
+rust	owner	engine	crates/tine-owner/src/git_ignore_setup.rs	tine_engine::WriteEngine	crates/tine-engine/src/transaction.rs
+rust	owner	engine	crates/tine-owner/src/git_ignore_setup.rs	tine_engine::Content	crates/tine-engine/src/transaction.rs
+rust	owner	engine	crates/tine-owner/src/git_ignore_setup.rs	tine_engine::TxOutcome	crates/tine-engine/src/transaction.rs
+rust	owner	engine	crates/tine-owner/src/git_pull.rs	tine_engine::WriteEngine	crates/tine-engine/src/transaction.rs
+rust	owner	engine	crates/tine-owner/src/git_pull.rs	tine_engine::Content	crates/tine-engine/src/transaction.rs
+rust	owner	engine	crates/tine-owner/src/git_pull.rs	tine_engine::HostEffect	crates/tine-engine/src/lib.rs
+rust	owner	engine	crates/tine-owner/src/git_pull.rs	tine_engine::HostOp	crates/tine-engine/src/transaction/host_op.rs
+rust	owner	engine	crates/tine-owner/src/git_pull.rs	tine_engine::Input	crates/tine-engine/src/transaction/host_op.rs
+rust	owner	engine	crates/tine-owner/src/git_pull.rs	tine_engine::TrashIf	crates/tine-engine/src/transaction.rs
+rust	owner	engine	crates/tine-owner/src/git_pull.rs	tine_engine::TxOutcome	crates/tine-engine/src/transaction.rs
+rust	pagehost	engine	crates/tine-pagehost/src/host_write.rs	tine_engine::HostOp	crates/tine-engine/src/transaction/host_op.rs
+rust	pagehost	engine	crates/tine-pagehost/src/host_write.rs	tine_engine::Input	crates/tine-engine/src/transaction/host_op.rs
+rust	pagehost	ops	crates/tine-pagehost/src/host_write.rs	tine_store::io_error::why_error	crates/tine-store/src/io_error.rs
+rust	pagehost	ops	crates/tine-pagehost/src/host_write.rs	tine_store::io_error::CheckRefused	crates/tine-store/src/io_error.rs
+rust	pagehost	ops	crates/tine-pagehost/src/host_write.rs	tine_store::io_error::MergeRefused	crates/tine-store/src/io_error.rs
+rust	pagehost	ops	crates/tine-pagehost/src/host_write.rs	tine_store::io_error::RealizationError	crates/tine-store/src/io_error.rs
+rust	pagehost	engine	crates/tine-pagehost/src/host_write.rs	tine_engine::OneChange	crates/tine-engine/src/transaction.rs
+rust	pagehost	engine	crates/tine-pagehost/src/host_write.rs	tine_engine::io_error::commit_retry	crates/tine-engine/src/io_error.rs
+rust	pagehost	ops	crates/tine-pagehost/src/host_write.rs	tine_store::io_error::ATTEMPTS	crates/tine-store/src/io_error.rs
+rust	pagehost	engine	crates/tine-pagehost/src/host_write.rs	tine_engine::PagePlan	crates/tine-engine/src/transaction.rs
+rust	pagehost	engine	crates/tine-pagehost/src/conflicts.rs	tine_engine::io_error::commit_retry	crates/tine-engine/src/io_error.rs
+rust	pagehost	ops	crates/tine-pagehost/src/conflicts.rs	tine_store::io_error::after_partial	crates/tine-store/src/io_error.rs
+rust	pagehost	ops	crates/tine-pagehost/src/conflicts.rs	tine_store::io_error::load_error	crates/tine-store/src/io_error.rs
+rust	pagehost	ops	crates/tine-pagehost/src/conflicts.rs	tine_store::io_error::store_error	crates/tine-store/src/io_error.rs
+rust	pagehost	ops	crates/tine-pagehost/src/conflicts.rs	tine_store::io_error::why_error	crates/tine-store/src/io_error.rs
+rust	pagehost	engine	crates/tine-pagehost/src/conflicts.rs	tine_engine::Input	crates/tine-engine/src/transaction/host_op.rs
+rust	pagehost	engine	crates/tine-pagehost/src/conflicts.rs	tine_engine::WriteEngine	crates/tine-engine/src/transaction.rs
+rust	pagehost	engine	crates/tine-pagehost/src/conflicts.rs	tine_engine::TrashIf::Any	crates/tine-engine/src/transaction.rs
+rust	pagehost	engine	crates/tine-pagehost/src/conflicts.rs	tine_engine::TrashIf::Any	crates/tine-engine/src/transaction.rs
+rust	pagehost	engine	crates/tine-pagehost/src/conflicts.rs	tine_engine::TrashIf::Any	crates/tine-engine/src/transaction.rs
+rust	pagehost	engine	crates/tine-pagehost/src/page_host/production_guard.rs	tine_engine::check_creating_owner	crates/tine-engine/src/transaction/preflight.rs
+rust	pagehost	engine	crates/tine-pagehost/src/page_host/binding_spelling.rs	tine_engine::check_admission	crates/tine-engine/src/transaction/preflight.rs
+rust	pagehost	engine	crates/tine-pagehost/src/page_host/binding_spelling.rs	tine_engine::retain_spelling_inputs	crates/tine-engine/src/transaction/move_file.rs
+rust	pagehost	engine	crates/tine-pagehost/src/page_host/binding_spelling.rs	tine_engine::respell_page	crates/tine-engine/src/transaction/move_file.rs
+rust	pagehost	engine	crates/tine-pagehost/src/page_host/binding_launch.rs	tine_engine::complete_case_moves	crates/tine-engine/src/transaction/move_file.rs
+rust	pagehost	engine	crates/tine-pagehost/src/page_host/binding_apply.rs	tine_engine::check_admission	crates/tine-engine/src/transaction/preflight.rs
+rust	pagehost	engine	crates/tine-pagehost/src/page_host/binding_apply.rs	tine_engine::check_admission	crates/tine-engine/src/transaction/preflight.rs
+rust	pagehost	engine	crates/tine-pagehost/src/page_host/binding.rs	tine_engine::HostEffect	crates/tine-engine/src/lib.rs
+rust	pagehost	engine	crates/tine-pagehost/src/page_host/binding.rs	tine_engine::HostExpected	crates/tine-engine/src/lib.rs
+rust	pagehost	engine	crates/tine-pagehost/src/page_host/binding.rs	tine_engine::HostOp	crates/tine-engine/src/transaction/host_op.rs
+rust	pagehost	engine	crates/tine-pagehost/src/page_host/binding.rs	tine_engine::Input	crates/tine-engine/src/transaction/host_op.rs
+rust	pagehost	engine	crates/tine-pagehost/src/page_host/binding.rs	tine_engine::WriteEngine	crates/tine-engine/src/transaction.rs
+rust	pagehost	engine	crates/tine-pagehost/src/page_host/binding.rs	tine_engine::check_admission	crates/tine-engine/src/transaction/preflight.rs
+rust	pagehost	ops	crates/tine-pagehost/src/page_host/binding.rs	tine_store::io_error::store_error	crates/tine-store/src/io_error.rs
+rust	pagehost	engine	crates/tine-pagehost/src/page_host/binding.rs	tine_engine::serialize_host_input	crates/tine-engine/src/transaction/preflight.rs
+rust	pagehost	ops	crates/tine-pagehost/src/conflicts/queue.rs	tine_store::io_error::store_error	crates/tine-store/src/io_error.rs
+rust	render	ops	crates/tine-render/src/print.rs	tine_store::io_error::store_error	crates/tine-store/src/io_error.rs
+rust	render	ops	crates/tine-render/src/publish_query.rs	tine_store::io_error::store_error	crates/tine-store/src/io_error.rs
+rust	files	index	crates/tine-store/src/root_binding.rs	crate::model::WriteTarget	crates/tine-store/src/model/write_target.rs
+rust	files	index	crates/tine-store/src/root_binding.rs	crate::model::checked_write_target	crates/tine-store/src/model/write_target.rs
+rust	files	index	crates/tine-store/src/root_binding.rs	crate::Store	crates/tine-store/src/store.rs
+rust	index	outline	crates/tine-store/src/model.rs	tine_outline::outline::OUTLINE_MAX_DEPTH	crates/tine-outline/src/outline.rs
+rust	index	ops	crates/tine-store/src/parsed_text.rs	crate::io_error::store_error	crates/tine-store/src/io_error.rs
+rust	names	index	crates/tine-store/src/model/namespace_parents.rs	super::referenced_names::ReferencedNameTable	crates/tine-store/src/model/referenced_names.rs
+rust	names	index	crates/tine-store/src/model/namespace_parents.rs	super::ReadSnapshot	crates/tine-store/src/model.rs
+rust	names	index	crates/tine-store/src/model/page_identity.rs	super::*	crates/tine-store/src/model.rs
+rust	names	files	crates/tine-store/src/model/page_identity.rs	tine_files::atomic_file::EntryKind	crates/tine-files/src/atomic_file.rs
+rust	names	files	crates/tine-store/src/model/page_identity.rs	tine_files::file_source::DirItem	crates/tine-files/src/file_source.rs
+rust	index	render	crates/tine-store/src/model/asset_ref_index.rs	tine_core::html_sanitize::sanitize	crates/tine-core/src/html_sanitize.rs
+rust	text	index	crates/tine-store/src/model/unchanged_save.rs	super::*	crates/tine-store/src/model.rs
+rust	text	index	crates/tine-store/src/model/unchanged_save.rs	tine_core::projection::dto_block_to_doc	crates/tine-core/src/projection.rs
+rust	names	index	crates/tine-store/src/store/inventory.rs	super::*	crates/tine-store/src/store.rs
+rust	names	index	crates/tine-store/src/store/inventory.rs	crate::model::journal_stem_name	crates/tine-store/src/model.rs
+rust	names	index	crates/tine-store/src/store/inventory.rs	crate::query::alias_group_members	crates/tine-store/src/query/alias_relation.rs
+rust	names	index	crates/tine-store/src/store/inventory.rs	crate::model::referenced_names::ReferencedNameTable	crates/tine-store/src/model/referenced_names.rs
+rust	index	ops	crates/tine-store/src/store/asset_inventory.rs	crate::io_error::load_error	crates/tine-store/src/io_error.rs
+rust	app	engine	src-tauri/src/capture_asset.rs	tine_engine::Content::Stream	crates/tine-engine/src/transaction.rs
+rust	app	engine	src-tauri/src/deep_links.rs	tine_engine::link_identity::ensure_link_identity	crates/tine-engine/src/link_identity.rs
+rust	app	engine	src-tauri/src/deep_links.rs	tine_engine::link_identity::ensure_link_identity	crates/tine-engine/src/link_identity.rs
+rust	app	engine	src-tauri/src/deep_links.rs	tine_engine::link_identity::ensure_link_identity	crates/tine-engine/src/link_identity.rs
+rust	app	engine	src-tauri/src/owner/window.rs	tine_engine::link_identity::ensure_link_identity	crates/tine-engine/src/link_identity.rs
+rust	app	engine	src-tauri/src/owner/window.rs	tine_engine::link_identity::ensure_link_identity	crates/tine-engine/src/link_identity.rs
+rust	app	engine	src-tauri/src/owner/mod.rs	tine_engine::HostOp	crates/tine-engine/src/transaction/host_op.rs
+window	W-document	W-navigation	src/document/graphRewrite.ts	"import type { PageFollower, PageLocation, RenameTarget } from ""../navigation/leaf"""	src/navigation/leaf.ts
+window	W-document	W-actions	src/document/graphRewrite.ts	"import { endEdit } from ""../editorController"""	src/editorController.ts
+window	W-document	W-features	src/document/resultWriteTarget.ts	"import { resultTicket, resultsActionable, resultsEpoch, resultsTicketActionable } from ""../queryResultsEpoch"""	src/queryResultsEpoch.ts
+window	W-document	W-navigation	src/document/history.ts	"import type { Route } from ""../navigation/leaf"""	src/navigation/leaf.ts
+window	W-document	W-actions	src/document/history.ts	"import { type HistoryEditorContext, captureHistoryEditorContext, captureRawHistoryViewport, editingId, endEdit, restoreHistoryEditorContext } from ""../editorController"""	src/editorController.ts
+window	W-document	W-features	src/document/history.ts	"import { invalidateAllMatrixDimensions } from ""../sheet/matrix"""	src/sheet/matrix.ts
+window	W-document	W-features	src/document/model.ts	"import { beginResultsChange } from ""../queryResultsEpoch"""	src/queryResultsEpoch.ts
+window	W-document	W-features	src/document/graphRewriteState.ts	"import { beginResultsChange } from ""../queryResultsEpoch"""	src/queryResultsEpoch.ts
+window	W-document	W-navigation	src/document/workingSet.ts	"import { journalFeedDestination, loadedDayDestination, selectedJournalDay, type DayDestination, type PageTarget, type Route } from ""../navigation/leaf"""	src/navigation/leaf.ts
+window	W-document	W-features	src/document/workingSet.ts	"import { invalidateMatrixDimensionsForRows, clearMatrixDimensionCache } from ""../sheet/matrix"""	src/sheet/matrix.ts
+window	W-document	W-actions	src/document/workingSet.ts	"import { captureHistoryEditorContext, editingId, endEdit, restoreHistoryEditorContext, startEditing } from ""../editorController"""	src/editorController.ts
+window	W-document	W-features	src/document/workingSet.ts	"import { resetReferenceSectionState } from ""../references/referenceSectionState"""	src/references/referenceSectionState.ts
+window	W-document	W-features	src/document/external.ts	"import { beginResultsChange } from ""../queryResultsEpoch"""	src/queryResultsEpoch.ts
+window	W-document	W-actions	src/document/host/wiring.ts	"import { editingId } from ""../../editorController"""	src/editorController.ts
+window	W-document	W-features	src/document/host/wiring.ts	"import { noteQueryInput } from ""../../query"""	src/query/index.ts
+window	W-document	W-features	src/document/host/wiring.ts	"import { beginResultsChange, installResultsPendingGate, resetResultsEpoch } from ""../../queryResultsEpoch"""	src/queryResultsEpoch.ts
+window	W-document	W-actions	src/document/edits/blocks.ts	"import { noteEditorInput, startEditing, editingId, endEdit, type EditorSelection } from ""../../editorController"""	src/editorController.ts
+window	W-document	W-navigation	src/document/edits/share.ts	"import { loadedDayDestination, sameDayDestination, selectedJournalDay, type DayDestination } from ""../../navigation/leaf"""	src/navigation/leaf.ts
+window	W-document	W-navigation	src/document/edits/share.ts	"import(""../../navigation"")"	src/navigation/index.ts
+window	W-document	W-navigation	src/document/edits/carry.ts	"import { holdsDayDestination, type DayDestination } from ""../../navigation/leaf"""	src/navigation/leaf.ts
+window	W-document	W-actions	src/document/edits/manyBlocks.ts	"import { endEdit, editingId } from ""../../editorController"""	src/editorController.ts
+window	W-render	W-actions	src/render/DeferredStandaloneMacro.tsx	"import { createNearBlockMount } from ""../actions"""	src/actions/index.ts
+window	W-render	W-features	src/render/EmbedMacro.tsx	"import { blocksContainEdit, createMembershipResource } from ""../resultMembership"""	src/resultMembership.ts
+window	W-render	W-actions	src/render/EmbedMacro.tsx	"import { bindOutlineSelection, copyIn, createOutlineOwner, folded } from ""../actions"""	src/actions/index.ts
+window	W-render	W-features	src/render/EmbedMacro.tsx	"import { LiveRefGroup } from ""../references"""	src/references/index.ts
+window	W-render	W-navigation	src/render/EmbedMacro.tsx	"import { open, whereOf, type OpenTarget, PaneContext } from ""../navigation"""	src/navigation/index.ts
+window	W-render	W-features	src/render/EmbedMacro.tsx	"import { editOccurrence, occurrenceEditable, removeOccurrence, createShownOccurrence, useOccurrenceOwner } from ""../references"""	src/references/index.ts
+window	W-render	W-navigation	src/render/RelativeFileLinkView.tsx	"import { openOutboundLink, reportLinkOpenFailure, withFileConsent } from ""../navigation"""	src/navigation/index.ts
+window	W-render	W-actions	src/render/renderedSelectionDelete.ts	"import { startEditing, editingId } from ""../editorController"""	src/editorController.ts
+window	W-render	W-navigation	src/render/BlockBullet.tsx	"import { linkAuxClick, linkMouseDown, open, whereOf } from ""../navigation"""	src/navigation/index.ts
+window	W-render	W-actions	src/render/BlockBullet.tsx	"import { beginDrag, bulletDragMoved, takeBulletPress } from ""../actions"""	src/actions/index.ts
+window	W-render	W-actions	src/render/Rendered.tsx	"import { startEditing } from ""../editorController"""	src/editorController.ts
+window	W-render	W-features	src/render/Rendered.tsx	"import { QueryMacro } from ""../query/QueryMacro"""	src/query/QueryMacro.tsx
+window	W-render	W-actions	src/render/Rendered.tsx	"import { takeTextPress, flashTaskToggle, beginEditGesture } from ""../actions"""	src/actions/index.ts
+window	W-render	W-features	src/render/Rendered.tsx	"import { OccurrenceHostContext } from ""../references"""	src/references/index.ts
+window	W-render	W-actions	src/render/body.tsx	"import { createNearBlockMount } from ""../actions"""	src/actions/index.ts
+window	W-render	W-features	src/render/body.tsx	"import { BeginQuery } from ""../query/BeginQuery"""	src/query/BeginQuery.tsx
+window	W-render	W-features	src/render/body.tsx	"import { QueryMacro } from ""../query/QueryMacro"""	src/query/QueryMacro.tsx
+window	W-render	W-actions	src/render/renderedSelectionActions.ts	"import { SELECTION_ACTIONS, type SelectionAction } from ""../actions"""	src/actions/index.ts
+window	W-render	W-features	src/render/plainText.tsx	"import type { QuotedRange } from ""../comments"""	src/comments/index.ts
+window	W-render	W-features	src/render/BlockView.tsx	"import { pluginManager } from ""../plugins"""	src/plugins/index.ts
+window	W-render	W-actions	src/render/BlockView.tsx	"import { isSelected, registerOutlineBlankZone, takeTextPress, copiesIn, copyIn, folded, setFolds, type FoldView, followBlockSwipe, bindRowHost, bindRowPosition, rowPosition, type RowHost, beginEditGesture, dragId, dropInd, bindCollapseCommandSurface, ownsBlockContextMenu, shouldOpenBlockContextMenu } from ""../actions"""	src/actions/index.ts
+window	W-render	W-actions	src/render/BlockView.tsx	"import { isEditingId, editingOwner, editingSurface } from ""../editorController"""	src/editorController.ts
+window	W-render	W-navigation	src/render/BlockView.tsx	"import { open } from ""../navigation"""	src/navigation/index.ts
+window	W-render	W-features	src/render/BlockView.tsx	"import { BlockRefCountBadge, BlockReferences } from ""../references"""	src/references/index.ts
+window	W-render	W-features	src/render/BlockView.tsx	"import { childrenSheetConfig, SheetGrid, SheetTable, SheetBoard, SheetContainer } from ""../sheet"""	src/sheet/index.ts
+window	W-render	W-features	src/render/BlockView.tsx	"import {   AuthorChip, CommentBelowChip, CommentComposer, CommentHeader, CommentMessages, CommentQuoteHeader, MarginMarker, QuoteHighlightProvider,   commentFacts, marginOutline, quoteInGroup, type AuthorNeighbors, } from ""../comments"""	src/comments/index.ts
+window	W-render	W-editor	src/render/BlockView.tsx	"import { cm6EditorEnabled } from ""../editor"""	src/editor/index.ts
+window	W-render	W-editor	src/render/BlockView.tsx	"import { Editor } from ""../editor/ClassicBlockEditor"""	src/editor/ClassicBlockEditor.tsx
+window	W-render	W-actions	src/render/PageOpeningRow.tsx	"import { registerOutlineBlankZone, takeTextPress } from ""../actions"""	src/actions/index.ts
+window	W-render	W-navigation	src/render/Page.tsx	"import { admitWrittenRoute, captureReadingViewport, createPinnedPathRecovery, adoptPageRead, followChangedIdentity, refusedPageOpen, resolveRouteBlock, sameRoute, pageTargetFromFeedPage, pageTargetFromRoute, type PaneRouter, type PinnedPathRefusal, removePageTargetAcrossPanes, rewritePageTargetAcrossPanes, current as currentRouter, linkAuxClick, linkMouseDown, open, whereOf, readJournalTarget, PaneContext, PageLoadError } from ""../navigation"""	src/navigation/index.ts
+window	W-render	W-navigation	src/render/Page.tsx	"import { loadedDayDestination } from ""../navigation/leaf"""	src/navigation/leaf.ts
+window	W-render	W-features	src/render/Page.tsx	"import { QuickShareAll, ShareIcon, AliasGroupHeader, LinkedReferences, TaggedPages, JournalSectionsHeader, TodaySections, UnlinkedReferences, TodayTaskSummary, NamespaceCrumb, NamespaceHierarchy } from ""../references"""	src/references/index.ts
+window	W-render	W-features	src/render/Page.tsx	"import { createTagTableAvailabilityResource, createTagTableResource, SheetTable } from ""../sheet"""	src/sheet/index.ts
+window	W-render	W-actions	src/render/Page.tsx	"import { ownSelectionSurface, paneSurface, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, registerOutlineBlankZone, takeTextPress, focusPageTrailing, shouldOpenTextContextMenu } from ""../actions"""	src/actions/index.ts
+window	W-render	W-actions	src/render/Page.tsx	"import { carryDay, carryPrevDay, carryDaysBack } from ""../actions/carry"""	src/actions/carry.ts
+window	W-render	W-actions	src/render/Page.tsx	"import { editingId, endEditForSurface, startEditing } from ""../editorController"""	src/editorController.ts
+window	W-render	W-features	src/render/Page.tsx	"import { CommentResolutionScope, CommentSurface, MarginContext, createMarginSurface, revealCommentMarginFor, type AuthorNeighbors } from ""../comments"""	src/comments/index.ts
+window	W-render	W-navigation	src/render/RefBlocks.tsx	"import { linkAuxClick, linkMouseDown, open, whereOf, type OpenTarget } from ""../navigation"""	src/navigation/index.ts
+window	W-render	W-features	src/render/RefBlocks.tsx	"import { BeginQuery } from ""../query/BeginQuery"""	src/query/BeginQuery.tsx
+window	W-render	W-actions	src/render/RefBlocks.tsx	"import { takeTextPress } from ""../actions"""	src/actions/index.ts
+window	W-render	W-navigation	src/render/inline.tsx	"import { selectedJournalDay } from ""../navigation/leaf"""	src/navigation/leaf.ts
+window	W-render	W-navigation	src/render/inline.tsx	"import { linkAuxClick, linkMouseDown, open, whereOf, openJournalDay, PaneContext, openOutboundLink, reportLinkOpenFailure } from ""../navigation"""	src/navigation/index.ts
+window	W-render	W-features	src/render/inline.tsx	"import { editOccurrence, occurrenceEditable, removeOccurrence, createShownOccurrence, useOccurrenceOwner, NamespaceMacro } from ""../references"""	src/references/index.ts
+window	W-render	W-features	src/render/inline.tsx	"import { QuoteHighlightContext } from ""../comments"""	src/comments/index.ts
+window	W-render	W-features	src/render/inline.tsx	"import { QueryMacro } from ""../query/QueryMacro"""	src/query/QueryMacro.tsx
+window	W-render	W-features	src/render/inline.tsx	"import { openAnnotationPdf } from ""../pdf"""	src/pdf/index.ts
+window	W-render	W-features	src/render/inline.tsx	"import { PdfAreaImage } from ""../pdf"""	src/pdf/index.ts
+window	W-render	W-actions	src/render/inline.tsx	"import { createLongPress, isLongPressContextMenu, shouldOpenTextContextMenu } from ""../actions"""	src/actions/index.ts
+window	W-render	W-navigation	src/render/StickyAncestor.tsx	"import { revealOutlineBlock } from ""../navigation/leaf"""	src/navigation/leaf.ts
+window	W-render	W-actions	src/render/macroFold.ts	"import { copyIn, folded, setFolds } from ""../actions"""	src/actions/index.ts
+window	W-render	W-navigation	src/render/PdfAssetLink.tsx	"import { openPdf } from ""../navigation"""	src/navigation/index.ts
+window	W-render	W-actions	src/render/CopyButton.tsx	"import { writeClipboardText } from ""../actions"""	src/actions/index.ts
+window	W-render	W-navigation	src/render/ExternalLink.tsx	"import { openOutboundLink } from ""../navigation"""	src/navigation/index.ts
+window	W-render	W-actions	src/render/SourceTaskCheckbox.tsx	"import { flashTaskToggle } from ""../actions"""	src/actions/index.ts
+window	W-render	W-features	src/render/SourceTaskCheckbox.tsx	"import { type ResultRow } from ""../query/queryResultIdentity"""	src/query/queryResultIdentity.ts
+window	W-render	W-navigation	src/render/ExternalPdfLink.tsx	"import { withFileConsent, openPdf } from ""../navigation"""	src/navigation/index.ts
+window	W-render	W-actions	src/render/BlockList.tsx	"import { isEditingId } from ""../editorController"""	src/editorController.ts
+window	W-render	W-navigation	src/render/BlockList.tsx	"import { listenForOutlinePrint, printingOutline, registerOutlineWindow, preserveAboveViewport } from ""../navigation/leaf"""	src/navigation/leaf.ts
+window	W-render	W-navigation	src/render/BlockList.tsx	"import { observeViewportWindow } from ""../navigation"""	src/navigation/index.ts
+window	W-render	W-features	src/render/BlockList.tsx	"import { authorSiblingNeighbors, type AuthorNeighbors, type ListRun } from ""../comments"""	src/comments/index.ts
+window	W-render	W-actions	src/render/BlockList.tsx	"import { copiesIn, folded, registerOutlineBlankZone } from ""../actions"""	src/actions/index.ts
+window	W-render	W-navigation	src/render/MeasuredContentWindow.tsx	"import { observeViewportWindow } from ""../navigation"""	src/navigation/index.ts
+window	W-render	W-navigation	src/render/MeasuredContentWindow.tsx	"import { preserveAboveViewport, printingOutline } from ""../navigation/leaf"""	src/navigation/leaf.ts
+window	W-render	W-features	src/render/MeasuredContentWindow.tsx	"import { queueReferenceCommit } from ""../references"""	src/references/index.ts
+window	W-render	W-navigation	src/render/JournalFeedDays.tsx	"import { readJournalTarget } from ""../navigation"""	src/navigation/index.ts
+window	W-render	W-actions	src/render/JournalFeedDays.tsx	"import { topSelected } from ""../actions"""	src/actions/index.ts
+window	W-render	W-actions	src/render/JournalFeedDays.tsx	"import { editingId } from ""../editorController"""	src/editorController.ts
+window	W-render	W-navigation	src/render/JournalFeedDays.tsx	"import { captureReadingViewport } from ""../navigation"""	src/navigation/index.ts
+window	W-render	W-navigation	src/render/PeekPopup.tsx	"import { open } from ""../navigation"""	src/navigation/index.ts
+window	W-render	W-features	src/render/PeekPopup.tsx	"import { LiveRefGroup } from ""../references"""	src/references/index.ts
+window	W-render	W-actions	src/render/PeekPopup.tsx	"import { editingId, endEdit } from ""../editorController"""	src/editorController.ts
+window	W-render	W-actions	src/render/PeekPopup.tsx	"import { dismissOnOutsidePointer, registerTransientLayer } from ""../actions"""	src/actions/index.ts
+window	W-render	W-actions	src/render/PageProps.tsx	"import { dismissTopTransient, registerTransientLayer } from ""../actions"""	src/actions/index.ts
+window	W-render	W-actions	src/render/RenderedSelectionToolbar.tsx	"import { editingId, endEdit } from ""../editorController"""	src/editorController.ts
+window	W-render	W-actions	src/render/RenderedSelectionToolbar.tsx	"import { selectionActionLabel, blurFocusedEditor, type SelectionAction } from ""../actions"""	src/actions/index.ts
+window	W-render	W-features	src/render/AnnotationBody.tsx	"import { HL_COLOR_BG, HL_COLOR_SOLID, PdfAreaImage, openAnnotationPdf } from ""../pdf"""	src/pdf/index.ts
+window	W-render	W-actions	src/render/block/rowChrome.tsx	"import { bulkCollapseTarget, copiesIn, folded, setFolds, type FoldView } from ""../../actions"""	src/actions/index.ts
+window	W-render	W-features	src/render/block/rowChrome.tsx	"import { acceptsPluginColor, type PluginSettingValue } from ""../../plugins"""	src/plugins/index.ts
+window	W-actions	W-features	src/actions/ContextMenu.tsx	"import { captureRenderedCommentSelection, collapseComments, commentMarginHidden, openSelectedComment, toggleCommentMargin } from ""../comments"""	src/comments/index.ts
+window	W-actions	W-features	src/actions/ContextMenu.tsx	"import { editOccurrence, removeAuthor, removeAuthorTarget, removeOccurrence, replaceOccurrenceWithEmbed, replaceOccurrenceWithTargetText, type OwnedOccurrence } from ""../references"""	src/references/index.ts
+window	W-actions	W-features	src/actions/ContextMenu.tsx	"import {   boardGroupField as groupFieldForToken, formulaReferenceNames,   canFlatten, flatten, hierarchify, canConvertPipeTableToGrid, convertGridToPipeTable, convertPipeTableToGrid,   appendSheetCellChild, deleteColumn, setBoardGroupBy, cellBlockId, cellForBlockId, focusCell, setCellSel,   fieldIdsForBlocks, fieldLabel, isFieldId, type FieldId, } from ""../sheet"""	src/sheet/index.ts
+window	W-actions	W-features	src/actions/keybindings.ts	"import { commentOnPaletteSelection, openCommentReviewForFocusedPage, openCommentReviewInSidebar, rememberEditorSelectionForPalette, stepPageComment, toggleCommentMargin } from ""../comments"""	src/comments/index.ts
+window	W-actions	W-features	src/actions/keybindings.ts	"import { copyTargetBlockRefs, duplicateTargetBlocks, insertChildIntoTarget, mergeSelectedBlocks, searchSelectedText, runSetDepth, setTargetChildrenCollapsed, removeAuthor } from ""../references"""	src/references/index.ts
+window	W-actions	W-features	src/actions/keybindings.ts	"import { bindPluginBlockSnapshot, capturePluginGraphOwner, isPluginGraphOwnerCurrent, pluginManager, type OwnedPluginBlockSnapshot } from ""../plugins"""	src/plugins/index.ts
+window	W-actions	W-features	src/actions/dispatch.ts	"import { cellBlockId, containingGridCell, enterGridEdit, handleCellSelectionKey, handleSheetPasteEvent, openGridTarget } from ""../sheet"""	src/sheet/index.ts
+window	W-render	W-navigation	src/components/ConflictResolution.tsx	"import { open } from ""../navigation"""	src/navigation/index.ts
+window	W-render	W-actions	src/components/ConflictResolution.tsx	"import { editingId } from ""../editorController"""	src/editorController.ts
+window	W-editor	W-actions	src/editor/journalNavigation.ts	"import { captureEditIntent, startEditing } from ""../editorController"""	src/editorController.ts
+window	W-editor	W-render	src/editor/cm6PreviewWidget.tsx	"import { BodySourceContext, PageRef, renderBlocks, renderInlines, renderedClickOffset } from ""../render"""	src/render/index.ts
+window	W-editor	W-render	src/editor/cm6PreviewWidget.tsx	"import { CalGlyph } from ""../render/blockParts"""	src/render/blockParts.tsx
+window	W-editor	W-render	src/editor/blockRefPick.ts	"import { firstBlockSourceLine } from ""../render/block"""	src/render/block.ts
+window	W-editor	W-actions	src/editor/surfaceFocus.ts	"import {   activeSurface, caretRequest, clearFocusSurface, editingId, editingOwner, focusSurfaceFor, type CaretPos, } from ""../editorController"""	src/editorController.ts
+window	W-editor	W-actions	src/editor/captureKeys.ts	"import type { EditorOriginalKey } from ""../actions"""	src/actions/index.ts
+window	W-editor	W-actions	src/editor/codeBodyEditor.ts	"import type { EditorNavigationKey } from ""../actions"""	src/actions/index.ts
+window	W-editor	W-actions	src/editor/cm6SheetKeys.ts	"import type { EditorNavigationKey, SheetCellCtx } from ""../actions"""	src/actions/index.ts
+window	W-editor	W-features	src/editor/cm6SheetKeys.ts	"import { editsLikeOutline, gridBlocksCommand } from ""../sheet"""	src/sheet/index.ts
+window	W-editor	W-render	src/editor/commitExit.ts	"import type { propertyEditorSession } from ""../render/propertySession"""	src/render/propertySession.ts
+window	W-editor	W-actions	src/editor/Cm6BlockEditor.tsx	"import { captureEditIntent, editingId, editingOwner, endEdit, noteSurfaceFocused, registerHistoryEditorTarget, takeCaretFor, takeHistoryEditorSelectionFor, type CaretPos } from ""../editorController"""	src/editorController.ts
+window	W-editor	W-render	src/editor/Cm6BlockEditor.tsx	"import { propertyEditorSession } from ""../render/propertySession"""	src/render/propertySession.ts
+window	W-editor	W-render	src/editor/Cm6BlockEditor.tsx	"import { annotationInfo } from ""../render/annotation"""	src/render/annotation.ts
+window	W-editor	W-render	src/editor/Cm6BlockEditor.tsx	"import { AstBody, CaptureCtx, CollapseSurfaceContext, CopyButton, EmbedNavExitContext, previewItems, renderedClickOffset } from ""../render"""	src/render/index.ts
+window	W-editor	W-features	src/editor/Cm6BlockEditor.tsx	"import { commentEditorHide, marginNavigation } from ""../comments"""	src/comments/index.ts
+window	W-editor	W-features	src/editor/Cm6BlockEditor.tsx	"import { SheetCellContext, editsLikeOutline, gridNestedBlock, gridOutlineScope, runGridOutline, structuralWriters } from ""../sheet"""	src/sheet/index.ts
+window	W-editor	W-actions	src/editor/Cm6BlockEditor.tsx	"import { isPermittedTabGesture, isWebviewReloadChord, takeTextPress, editorKey, registerFocusedEditorCommandBridge } from ""../actions"""	src/actions/index.ts
+window	W-editor	W-render	src/editor/Cm6BlockEditor.tsx	"import { CodeLanguage, blurToOwnCodeLanguage } from ""../render/CodeLanguage"""	src/render/CodeLanguage.tsx
+window	W-editor	W-render	src/editor/Cm6BlockEditor.tsx	"import { codeGutterStyle, LineGutter } from ""../render/LineGutter"""	src/render/LineGutter.tsx
+window	W-editor	W-render	src/editor/Cm6BlockEditor.tsx	"import { blockDirAttr } from ""../render/textDirection"""	src/render/textDirection.ts
+window	W-editor	W-actions	src/editor/MobileKeyboardToolbar.tsx	"import { dispatchFocusedEditorCommand, blurFocusedEditor, focusedEditorCommandBridge, type MobileEditorCommandId } from ""../actions"""	src/actions/index.ts
+window	W-editor	W-actions	src/editor/plainTextPaste.ts	"import { readClipboardText } from ""../actions"""	src/actions/index.ts
+window	W-editor	W-actions	src/editor/commentKeys.ts	"import { type EditorOriginalKey } from ""../actions"""	src/actions/index.ts
+window	W-editor	W-actions	src/editor/splitBlockInView.ts	"import { copyIn, setFolds, type FoldView } from ""../actions"""	src/actions/index.ts
+window	W-editor	W-actions	src/editor/splitBlockInView.ts	"import { editingId } from ""../editorController"""	src/editorController.ts
+window	W-editor	W-render	src/editor/referenceCompletion.ts	"import { utf16ToUtf8ByteOffset } from ""../render/spans"""	src/render/spans.ts
+window	W-editor	W-actions	src/editor/editorCommands.ts	"import { copyIn, rowPosition, rowPositionOf, selectAtPosition, selectBlock, selectBlockSubtree, setFolds, type FoldView } from ""../actions"""	src/actions/index.ts
+window	W-editor	W-actions	src/editor/editorCommands.ts	"import { captureEditIntent, startEditing, type EditorSelection } from ""../editorController"""	src/editorController.ts
+window	W-editor	W-features	src/editor/editorCommands.ts	"import { commentFromEditor } from ""../comments"""	src/comments/index.ts
+window	W-editor	W-actions	src/editor/editorCommands.ts	"import { copyBlockLink } from ""../actions/blockLinkCopy"""	src/actions/blockLinkCopy.ts
+window	W-editor	W-actions	src/editor/commitRecovery.ts	"import { registerEditExitGuard } from ""../editorController"""	src/editorController.ts
+window	W-editor	W-actions	src/editor/sheetViewSlash.ts	"import { endEdit, startEditing } from ""../editorController"""	src/editorController.ts
+window	W-editor	W-features	src/editor/ClassicBlockEditor.tsx	"import { commentEditorHide, marginNavigation } from ""../comments"""	src/comments/index.ts
+window	W-editor	W-actions	src/editor/ClassicBlockEditor.tsx	"import {   editingId,   editingOwner,   captureEditIntent,   endEdit,   noteSurfaceFocused,   registerHistoryEditorTarget,   takeCaretFor,   type CaretPos,   takeHistoryEditorSelectionFor, } from ""../editorController"""	src/editorController.ts
+window	W-editor	W-actions	src/editor/ClassicBlockEditor.tsx	"import { editorKey, registerFocusedEditorCommandBridge, registerTransientLayer, takeTextPress, isPermittedTabGesture, isTabLikeEvent, rowPosition, selectAtPosition, type MobileEditorCommandId } from ""../actions"""	src/actions/index.ts
+window	W-editor	W-features	src/editor/ClassicBlockEditor.tsx	"import {   SheetCellContext, editsLikeOutline, gridBlocksCommand,   gridNestedBlock, gridOutlineScope, runGridOutline, structuralWriters, } from ""../sheet"""	src/sheet/index.ts
+window	W-editor	W-render	src/editor/ClassicBlockEditor.tsx	"import { AstBody, CaptureCtx, CollapseSurfaceContext, CopyButton, EmbedNavExitContext, OutlineScopeContext, SurfaceContext, renderedClickOffset } from ""../render"""	src/render/index.ts
+window	W-editor	W-render	src/editor/ClassicBlockEditor.tsx	"import { CodeLanguage, blurToOwnCodeLanguage } from ""../render/CodeLanguage"""	src/render/CodeLanguage.tsx
+window	W-editor	W-render	src/editor/ClassicBlockEditor.tsx	"import { BlockRenderBoundary } from ""../render/BlockRenderBoundary"""	src/render/BlockRenderBoundary.tsx
+window	W-editor	W-render	src/editor/ClassicBlockEditor.tsx	"import { codeGutterStyle, LineGutter } from ""../render/LineGutter"""	src/render/LineGutter.tsx
+window	W-editor	W-render	src/editor/ClassicBlockEditor.tsx	"import { propertyEditorSession } from ""../render/propertySession"""	src/render/propertySession.ts
+window	W-editor	W-render	src/editor/ClassicBlockEditor.tsx	"import { annotationInfo } from ""../render/annotation"""	src/render/annotation.ts
+window	W-editor	W-render	src/editor/ClassicBlockEditor.tsx	"import { arrowLeave, blockDirAttr } from ""../render/textDirection"""	src/render/textDirection.ts
+window	W-editor	W-actions	src/editor/ClassicBlockEditor.tsx	"import type { SelectionAction } from ""../actions"""	src/actions/index.ts
+window	W-editor	W-actions	src/editor/editorCompletions.ts	"import { editingId, editingOwner, editingSurface, startEditing, endEdit } from ""../editorController"""	src/editorController.ts
+window	W-editor	W-features	src/editor/editorCompletions.ts	"import { pluginManager, bindPluginBlockSnapshot, isPluginGraphOwnerCurrent } from ""../plugins"""	src/plugins/index.ts
+window	W-editor	W-actions	src/editor/editorCompletions.ts	"import { isPermittedTabGesture, type EditorNavigationKey } from ""../actions"""	src/actions/index.ts
+window	W-editor	W-actions	src/editor/typingRules.ts	"import type { EditorOriginalKey } from ""../actions"""	src/actions/index.ts
+window	W-editor	W-render	src/editor/typingRules.ts	"import { typoTypeReplace } from ""../render/typography"""	src/render/typography.ts
+window	W-editor	W-actions	src/editor/editorClipboard.ts	"import { startEditing } from ""../editorController"""	src/editorController.ts
+window	W-editor	W-actions	src/editor/editorClipboard.ts	"import { copyBlockLink } from ""../actions/blockLinkCopy"""	src/actions/blockLinkCopy.ts
+window	W-editor	W-features	src/editor/editorClipboard.ts	"import { structuralSheetPasteNode, runGridOutline } from ""../sheet"""	src/sheet/index.ts
+window	W-editor	W-actions	src/editor/editorClipboard.ts	"import { normalizeClipboardText, readClipboardText, type EditorOriginalKey, type SheetCellCtx } from ""../actions"""	src/actions/index.ts
+window	W-editor	W-actions	src/editor/SelectionToolbar.tsx	"import { essentialSelectionActions, secondarySelectionActions, type SelectionAction, selectionActionLabel, registerTransientLayer } from ""../actions"""	src/actions/index.ts
+window	W-editor	W-actions	src/editor/keyIntent.ts	"import { cellOwner, copyIn, folded, isPermittedTabGesture, rowPosition, type FoldView, type RowHost, type SheetCellCtx } from ""../actions"""	src/actions/index.ts
+window	W-editor	W-render	src/editor/keyIntent.ts	"import { listLineAt } from ""../render/blockParts"""	src/render/blockParts.tsx
+window	W-editor	W-actions	src/editor/keyIntent.ts	"import { startEditing, type EditorSelection } from ""../editorController"""	src/editorController.ts
+window	W-editor	W-features	src/editor/keyIntent.ts	"import {   gridEditKey, gridNestedBlock, type StructuralWriters, appendSheetCellChild, sheetFaceGridId,   sheetOutlineNeighbor, cellBlockId, cellSurfaceKey, moveCellAfterEdit, selectCellAfterEdit,   selectTopRowSeamAfterEdit, } from ""../sheet"""	src/sheet/index.ts
+window	W-editor	W-render	src/editor/keyIntent.ts	"import { isAnnotationBlock } from ""../render/annotation"""	src/render/annotation.ts
+window	W-editor	W-render	src/editor/cm6Preview.ts	"import type { previewItems } from ""../render"""	src/render/index.ts
+window	W-editor	W-render	src/editor/cm6Completions.tsx	"import { CaptureCtx } from ""../render"""	src/render/index.ts
+window	W-editor	W-actions	src/editor/cm6Completions.tsx	"import { type EditorNavigationKey, registerTransientLayer } from ""../actions"""	src/actions/index.ts
+window	W-editor	W-render	src/editor/EditorGate.tsx	"import type { propertyEditorSession } from ""../render/propertySession"""	src/render/propertySession.ts
+window	W-editor	W-actions	src/editor/cm6Formatting.tsx	"import type { SelectionAction, EditorOriginalKey } from ""../actions"""	src/actions/index.ts
+window	W-editor	W-render	src/editor/cm6Formatting.tsx	"import { CaptureCtx } from ""../render"""	src/render/index.ts
+window	W-editor	W-actions	src/editor/editorNavigation.ts	"import { startEditing } from ""../editorController"""	src/editorController.ts
+window	W-editor	W-actions	src/editor/editorNavigation.ts	"import { surfacePane } from ""../actions"""	src/actions/index.ts
+window	W-editor	W-features	src/editor/editorNavigation.ts	"import { gridEntry, openGridTarget } from ""../sheet"""	src/sheet/index.ts
+window	W-editor	W-actions	src/editor/windowFocus.ts	"import { editingId } from ""../editorController"""	src/editorController.ts
+window	W-editor	W-actions	src/editor/imeTrace.ts	"import { focusedEditorCommandBridge } from ""../actions"""	src/actions/index.ts
+window	W-editor	W-actions	src/editor/cm6Structure.ts	"import { editingId, type EditorSelection as CaretSelection } from ""../editorController"""	src/editorController.ts
+window	W-editor	W-actions	src/editor/cm6Structure.ts	"import { isPermittedTabGesture, isTabLikeEvent, rowPosition, selectAtPosition, type EditorNavigationKey, type FoldView, type RowHost, type SheetCellCtx } from ""../actions"""	src/actions/index.ts
+window	W-editor	W-features	src/editor/cm6Structure.ts	"import { gridNestedBlock, type StructuralWriters } from ""../sheet"""	src/sheet/index.ts
+window	W-navigation	W-features	src/navigation/router.ts	"import { revealCommentMarginFor } from ""../comments/commentMargin"""	src/comments/commentMargin.ts
+window	W-navigation	W-document	src/navigation/router.ts	"import { resolveBlockRef, settleBlockRef, expandAncestors, extendFeedForScroll } from ""../document"""	src/document/index.ts
+window	W-navigation	W-features	src/navigation/router.ts	"import { applyQueryRoutePatch, type QueryRoutePatch } from ""../query"""	src/query/index.ts
+window	W-navigation	W-features	src/navigation/routeTypes.ts	"import type { FriendlyPageMatchScope, ViewKind, QueryDisplayDraft } from ""../query"""	src/query/index.ts
+window	W-navigation	W-document	src/navigation/open.ts	"import { blockRef, node } from ""../document"""	src/document/index.ts
+window	W-navigation	W-actions	src/navigation/open.ts	"import { captureEditIntent, captureTyping } from ""../editorController"""	src/editorController.ts
+window	W-navigation	W-document	src/navigation/writtenAdmission.ts	"import { admitRead, followPageIdentity, loadedPage, loadRoutedPage, pageLoadRefusalMessage, pinPageNearViewport, rekeyPageIdentityByPath } from ""../document"""	src/document/index.ts
+window	W-navigation	W-features	src/navigation/session.ts	"import { normalizeFriendlyPageMatchScope, normalizeQueryDisplayDraft, normalizeQueryPresentation } from ""../query"""	src/query/index.ts
+window	W-navigation	W-document	src/navigation/session.ts	"import { blockPositionRef } from ""../document"""	src/document/index.ts
+window	W-navigation	W-actions	src/navigation/homePage.ts	"import { captureTyping } from ""../editorController"""	src/editorController.ts
+window	W-navigation	W-document	src/navigation/journalsNavigation.ts	"import { admitRead, journalWorkingPage, loadRoutedPage, pageLoadRefusalMessage } from ""../document"""	src/document/index.ts
+window	W-navigation	W-actions	src/navigation/journalsNavigation.ts	"import { captureTyping } from ""../editorController"""	src/editorController.ts
+window	W-navigation	W-document	src/navigation/currentPage.ts	"import { authoredBlockId } from ""../document"""	src/document/index.ts
+window	W-navigation	W-actions	src/navigation/currentPage.ts	"import { editingId } from ""../editorController"""	src/editorController.ts
+window	W-navigation	W-features	src/navigation/panes.ts	"import { authorizeExternalPdf, type ExternalPdfRead } from ""../pdf/externalPdfSource"""	src/pdf/externalPdfSource.ts
+window	W-navigation	W-features	src/navigation/panes.ts	"import { setCellSel } from ""../sheet/selection"""	src/sheet/selection.ts
+window	W-navigation	W-document	src/navigation/panes.ts	"import { pageByName, registerPaneRouteProvider, installHistoryRouteContextAdapter, loadedPage, node as docNode, feedNames, type HistoryRouteContext } from ""../document"""	src/document/index.ts
+window	W-navigation	W-actions	src/navigation/panes.ts	"import { clearSelection, exitPaneSelect, takeBlockSelectionForPaneReturn } from ""../actions"""	src/actions/index.ts

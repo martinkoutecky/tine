@@ -1,14 +1,10 @@
 const featureEntries = {
-  comments: {
-    "router-margin": ["navigation/router\\.ts", "commentMargin\\.ts"],
-  },
+  comments: {},
   references: {
-    "section-state": ["document/workingSet\\.ts", "referenceSectionState\\.ts"],
     "namespace-tree": ["shell/Sidebar\\.tsx", "view/Namespace\\.tsx"],
   },
   pdf: {
     "graph-ownership": ["graph\\.ts", "pdfOwnership\\.ts"],
-    panes: ["navigation/panes\\.ts", "externalPdfSource\\.ts"],
   },
   plugins: {
     grammar: ["packageIdentity\\.ts", "grammar\\.mjs"],
@@ -73,13 +69,13 @@ module.exports = {
     },
     {
       name: "navigation-leaf-clean",
-      comment: "src/navigation/leaf.ts and its five leaf modules stay cycle-free and view-free so document, ui, capture and Settings never pull navigation runtime or views",
+      comment: "src/navigation/leaf.ts and its six leaf modules stay cycle-free and view-free so document, ui, capture and Settings never pull navigation runtime or views",
       severity: "error",
-      from: { path: "^src/navigation/(?:leaf|routeTypes|sessionPersistence|outlineViewport|scrollContainer|viewportClass)\\.ts$" },
+      from: { path: "^src/navigation/(?:leaf|routeTypes|sessionPersistence|outlineViewport|readingPlace|scrollContainer|viewportClass)\\.ts$" },
       to: { pathNot: [
-        "^src/navigation/(?:routeTypes|sessionPersistence|outlineViewport|scrollContainer|viewportClass)\\.ts$",
+        "^src/navigation/(?:routeTypes|sessionPersistence|outlineViewport|readingPlace|scrollContainer|viewportClass)\\.ts$",
         "^src/(?:windowRealm|binding|inputCapability|types|interface/ipc\\.gen)\\.ts$",
-        "^src/(?:names|query)/index\\.ts$",
+        "^src/(?:document|names)/index\\.ts$",
         "^solid-js$",
         "^node_modules/solid-js/",
       ] },
@@ -177,20 +173,13 @@ module.exports = {
     },
     {
       name: "sheet-index-only",
-      comment: "Use the sheet index. The document, query and pane imports below stay direct to preserve initialization order.",
+      comment: "Use the sheet index. The query imports below stay direct to preserve initialization order.",
       severity: "error",
       from: { path: "^src/", pathNot: [
         "^src/sheet/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\.",
-        "^src/document/(history|workingSet)\\.ts$", "^src/query/(queryDisplayDraft|queryViewProperties)\\.ts$",
-        "^src/navigation/panes\\.ts$",
+        "^src/query/(queryDisplayDraft|queryViewProperties)\\.ts$",
       ] },
       to: { path: "^src/sheet/", pathNot: "^src/sheet/(?:index\\.ts|FormulaEditor\\.tsx)$" },
-    },
-    {
-      name: "sheet-document-matrix-only",
-      severity: "error",
-      from: { path: "^src/document/(history|workingSet)\\.ts$" },
-      to: { path: "^src/sheet/", pathNot: "^src/sheet/matrix\\.ts$" },
     },
     {
       name: "sheet-query-aggregate-only",
@@ -203,12 +192,6 @@ module.exports = {
       severity: "error",
       from: { path: "^src/query/queryDisplayDraft\\.ts$" },
       to: { path: "^src/sheet/", pathNot: "^src/sheet/(aggregate|tablePresentation)\\.ts$" },
-    },
-    {
-      name: "sheet-panes-selection-only",
-      severity: "error",
-      from: { path: "^src/navigation/panes\\.ts$" },
-      to: { path: "^src/sheet/", pathNot: "^src/sheet/selection\\.ts$" },
     },
     ...Object.entries(featureEntries).flatMap(([folder, direct]) => [
       {
@@ -295,7 +278,7 @@ module.exports = {
       comment: "src/interface is entered through src/interface/index.ts only (text/parse enters the zero-import wasmBytes leaf directly to keep parse -> interface -> publishedBackend -> parse cycle-free; tests and test setup excepted)",
       severity: "error",
       from: { path: "^src/", pathNot: ["^src/interface/", "\\.test\\.", "\\.d\\.ts$", "^src/tests/", "^src/testSetup\\."] },
-      to: { path: "^src/interface/", pathNot: "^src/interface/(?:(?:index|wasmBytes|ipc\\.gen)\\.ts|wasm/lsdoc_wasm(?:_bytes\\.ts|\\.js))$" },
+      to: { path: "^src/interface/", pathNot: "^src/interface/(?:(?:index|wasmBytes|browserCore|ipc\\.gen)\\.ts|wasm/lsdoc_wasm(?:_bytes\\.ts|\\.js))$" },
     },
     {
       name: "interface-wasm-bytes-only",

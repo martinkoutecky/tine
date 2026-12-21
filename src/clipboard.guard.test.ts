@@ -4,7 +4,7 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 const DIRECT_BACKEND_WRITERS = new Set(["writeText", "writeRich", "copyImageToClipboard"]);
-const ALLOWED = new Set(["src/actions/clipboard.ts", "src/interface/backend.ts", "src/interface/mock.ts"]);
+const ALLOWED = new Set(["src/actions/clipboard.ts", "src/interface/backend.ts", "src/backends/mock.ts"]);
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {

@@ -1,7 +1,7 @@
 import { Show, createEffect, createSignal, onCleanup, onMount, untrack, type JSX } from "solid-js";
 import { observeViewportWindow } from "../navigation";
 import { reservedGroupHeight } from "../reservedGroupHeight";
-import { preserveAboveViewport, printingOutline } from "../navigation/leaf";
+import { printingOutline } from "../navigation/leaf";
 import { inPageFindOpen } from "../inpageFind";
 import { trackRetirementPin } from "../retirementPins";
 import { queueReferenceCommit } from "../references";
@@ -20,7 +20,7 @@ export function MeasuredContentWindow(props: { heightKey: string; estimate: numb
     if (!wanted()) { setMounted(false); return; }
     if (mounted()) return;
     let current = true;
-    void queueReferenceCommit(() => preserveAboveViewport(host, () => setMounted(true), undefined, true),
+    void queueReferenceCommit(() => setMounted(true),
       () => alive && current && wanted(), { host });
     onCleanup(() => { current = false; });
   });
@@ -31,10 +31,8 @@ export function MeasuredContentWindow(props: { heightKey: string; estimate: numb
     onCleanup(() => { pins.stop(); setPin(false); });
   });
   onMount(() => onCleanup(observeViewportWindow(host, (entry, margin) => {
-    preserveAboveViewport(host, () => {
-      if (!entry.isIntersecting && untrack(mounted)) height.remember(entry.boundingClientRect.height, entry.boundingClientRect.width);
-      setNear(entry.isIntersecting);
-    }, undefined, false, entry, margin);
+    if (!entry.isIntersecting && untrack(mounted)) height.remember(entry.boundingClientRect.height, entry.boundingClientRect.width);
+    setNear(entry.isIntersecting);
   }, "viewport")));
   onCleanup(() => { alive = false; });
   return <span ref={host} style={{ display: "block", "min-height": mounted() ? undefined : `${height() || props.estimate}px` }}>

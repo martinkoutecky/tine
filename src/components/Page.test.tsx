@@ -7,7 +7,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { Show, type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
-import { PUBLISHED_META_NAME } from "../interface/publishedBackend";
+import { PUBLISHED_META_NAME } from "../interface/publishedFlags";
 import { invalidateBinding } from "../binding";
 import { initParser } from "../text/parse";
 import { ensureEmptyBlock, installExternalChangeUiHandler, pageByName, readPageProperty, resetStore, resolveBlockRef, setRaw, extendFeedForScroll, flushPage, isDirty, undo, redo, moveBlockFeed, moveBlocksRelative, finishPageHeaderEdit, indentBlock } from "../document";

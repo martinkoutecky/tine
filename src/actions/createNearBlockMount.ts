@@ -1,4 +1,4 @@
-import { listenForOutlinePrint, printingOutline, preserveAboveViewport } from "../navigation/leaf";
+import { listenForOutlinePrint, printingOutline } from "../navigation/leaf";
 import { createSignal, onCleanup, onMount } from "solid-js";
 import { observeNear, renderedBlocks, unobserveNear } from "../lazyObserve";
 
@@ -27,13 +27,10 @@ export function createNearBlockMount(props: { blockId?: string }, latch: "captur
     if (element) register(element);
   });
   function register(el: Element) {
-    observeNear(el, (entry) => {
-      // The placeholder itself is replaced; its parent survives the swap.
-      preserveAboveViewport(el.parentElement ?? el, () => {
-        const id = latch === "current" ? props.blockId : blockId;
-        if (id != null) renderedBlocks.add(id);
-        setNear(true);
-      }, undefined, false, entry, 1200);
+    observeNear(el, () => {
+      const id = latch === "current" ? props.blockId : blockId;
+      if (id != null) renderedBlocks.add(id);
+      setNear(true);
     }, "above");
   }
   onCleanup(() => { mounted = false; if (element) unobserveNear(element); });

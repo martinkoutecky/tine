@@ -10,6 +10,7 @@ import { graphOwner } from "../owned";
 import { SHEET_CELL_HIDE, splitProps } from "../text";
 import { clearOnBindingInvalidated } from "../binding";
 import { decodeNavIntent, navDirectionForKey, type NavDirection } from "../navigation";
+import { onNavigationNotice } from "../navigation/leaf";
 import { buildMatrix, type MatrixCell, type SheetMatrix } from "./matrix";
 import { containingGridCell } from "./gridNeighbour";
 import {
@@ -216,6 +217,7 @@ export function setCellSel(sel: SheetSelInput | null): void {
   }
   clearCellSelection();
 }
+onNavigationNotice((notice) => { if (notice.kind === "pane-focus-changed") setCellSel(null); });
 
 /** Re-anchor one selected table cell after reactive sorting without ending its edit. */
 export function rebaseSelectedCell(

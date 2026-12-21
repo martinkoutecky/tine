@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // what is tested (GH #745): no move while the caret row is visible, the least move otherwise, below pins.
 let row: { top: number; bottom: number } | null = { top: 0, bottom: 20 };
 vi.mock("./caretRows", () => ({ textareaCaretRow: () => row }));
-import { caretViewRow, editorCaretRow, keyboardCaretOffset, registerCaretRowSource, revealCaret, revealCaretAboveKeyboard, revealCaretSettled } from "./caretReveal";
+import { caretViewRow, editorCaretRow, keyboardCaretOffset, registerCaretRowSource, revealCaret, revealCaretAboveKeyboard } from "./caretReveal";
 import { applyAndroidInterfaceZoom } from "../prefs/zoom";
 
 const frames: FrameRequestCallback[] = [];
@@ -116,100 +116,6 @@ it("does nothing without layout, without focus, or for a foreign scroller", () =
   expect(revealCaret(f.editor, document.createElement("div"))).toBe(false);
   expect(f.scroller.scrollTop).toBe(1000);
 });
-/** Run queued animation frames one at a time. */
-const step = (n = 1) => { for (let i = 0; i < n; i++) frames.shift()?.(0); };
-
-it("reveals once, after the layout has stopped moving, and not at mount", () => {
-  const f = fixture(-477);
-  revealCaretSettled(f.editor, f.scroller);
-  expect(f.scroller.scrollTop).toBe(1000); // nothing synchronously
-  step(2); // signature unchanged for 2 frames
-  expect(f.scroller.scrollTop).toBe(1000 - 477 - 8);
-  expect(frames.length).toBe(0);
-});
-it("waits while the layout is still moving and reveals the settled position, not the interim one", () => {
-  const f = fixture(-6000); // interim layout: editor far above the view
-  revealCaretSettled(f.editor, f.scroller);
-  step(1);
-  f.setTop(200); // the windows settle: the caret is visible after all
-  step(1);
-  expect(f.scroller.scrollTop).toBe(1000);
-  step(3);
-  expect(f.scroller.scrollTop).toBe(1000); // visible and stable: never moved
-  expect(frames.length).toBe(0);
-});
-it("reveals after the frame cap even if the layout never settles", () => {
-  const f = fixture(-100);
-  revealCaretSettled(f.editor, f.scroller, 2, 5);
-  for (let i = 0; i < 5; i++) { f.setTop(-100 - i); step(1); }
-  expect(f.scroller.scrollTop).not.toBe(1000);
-  expect(frames.length).toBe(0);
-});
-it.each(["wheel", "pointerdown", "touchstart", "keydown"])("yields to a %s from the user", (type) => {
-  const f = fixture(-100);
-  revealCaretSettled(f.editor, f.scroller);
-  f.scroller.dispatchEvent(new Event(type));
-  step(4);
-  expect(f.scroller.scrollTop).toBe(1000);
-});
-it("stops when the editor loses focus and when cancelled", () => {
-  const f = fixture(-100);
-  revealCaretSettled(f.editor, f.scroller);
-  f.editor.blur();
-  step(4);
-  expect(f.scroller.scrollTop).toBe(1000);
-  const g = fixture(-100);
-  const cancel = revealCaretSettled(g.editor, g.scroller);
-  cancel();
-  step(4);
-  expect(g.scroller.scrollTop).toBe(1000);
-});
-
-it("GH #745: an image that loads after the frame cap re-reveals a caret it pushed out of view", () => {
-  const f = fixture(200);
-  revealCaretSettled(f.editor, f.scroller, 2, 3);
-  for (let i = 0; i < 3; i++) { f.setTop(200 + i); step(1); } // layout never settles: the cap fires
-  expect(f.scroller.scrollTop).toBe(1000); // visible, so the cap reveal did not move it
-  expect(frames.length).toBe(0);
-  f.setTop(700); // the late image lands above the editor and pushes the caret below the view
-  const img = document.createElement("img"); f.scroller.append(img);
-  img.dispatchEvent(new Event("load")); // does not bubble: only a capturing listener sees it
-  step(1);
-  expect(f.scroller.scrollTop).toBe(1000 + (700 + 20 - (500 - 8)));
-});
-it("GH #745: the late watch ends on user input, blur and cancel", () => {
-  for (const end of [(f: ReturnType<typeof fixture>) => f.scroller.dispatchEvent(new Event("wheel")), (f: ReturnType<typeof fixture>) => f.editor.blur()]) {
-    const f = fixture(200);
-    revealCaretSettled(f.editor, f.scroller);
-    step(2);
-    end(f);
-    f.setTop(700);
-    f.scroller.append(document.createElement("img"));
-    f.scroller.lastElementChild!.dispatchEvent(new Event("load"));
-    step(2);
-    expect(f.scroller.scrollTop).toBe(1000);
-  }
-  const g = fixture(200);
-  const cancel = revealCaretSettled(g.editor, g.scroller);
-  step(2); cancel(); g.setTop(700);
-  const img = document.createElement("img"); g.scroller.append(img); img.dispatchEvent(new Event("load"));
-  step(2);
-  expect(g.scroller.scrollTop).toBe(1000);
-});
-it("GH #745: the late watch expires", () => {
-  vi.useFakeTimers();
-  try {
-    const f = fixture(200);
-    revealCaretSettled(f.editor, f.scroller, 2, 40, 500);
-    step(2);
-    vi.advanceTimersByTime(600);
-    f.setTop(700);
-    const img = document.createElement("img"); f.scroller.append(img); img.dispatchEvent(new Event("load"));
-    step(2);
-    expect(f.scroller.scrollTop).toBe(1000);
-  } finally { vi.useRealTimers(); }
-});
-
 // GH #783: the keyboard toolbar reveal must not carry the caret row off the top of a tall editor.
 import { scrollToClearToolbar } from "./caretReveal";
 /** A 500px scroller at viewport y=100 (pins none: the caret may sit down to y=108), an editor of `height` at `top`. */

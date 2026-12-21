@@ -1,8 +1,9 @@
 import { bindingCurrent, captureBinding, clearOnBindingInvalidated } from "../binding";
+import { onNavigationNotice, type ExternalPdfRead } from "../navigation/leaf";
 
 /** Read an outside PDF for the pending shared document; `signal` aborts when
  * its last view releases it (tine#985: the consent prompt dies with it). */
-export type ExternalPdfRead = (signal: AbortSignal) => Promise<Uint8Array>;
+export type { ExternalPdfRead };
 const sources = new Map<string, { filename: string; read: ExternalPdfRead }>();
 clearOnBindingInvalidated(() => sources.clear());
 
@@ -21,3 +22,6 @@ export function takeExternalPdfSource(viewId: string, filename: string): Externa
   sources.delete(viewId);
   return source?.filename === filename ? source.read : undefined;
 }
+onNavigationNotice((notice) => {
+  if (notice.kind === "authorize-external-pdf") authorizeExternalPdf(notice.viewId, notice.filename, notice.read);
+});

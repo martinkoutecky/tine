@@ -1,4 +1,4 @@
-import { admitWrittenRoute, captureReadingViewport, createPinnedPathRecovery, adoptPageRead, followChangedIdentity, refusedPageOpen, resolveRouteBlock, sameRoute, pageTargetFromFeedPage, pageTargetFromRoute, type PaneRouter, type PinnedPathRefusal, removePageTargetAcrossPanes, rewritePageTargetAcrossPanes, current as currentRouter, linkAuxClick, linkMouseDown, open, whereOf, readJournalTarget, PaneContext, PageLoadError } from "../navigation";
+import { admitWrittenRoute, createPinnedPathRecovery, adoptPageRead, followChangedIdentity, refusedPageOpen, resolveRouteBlock, sameRoute, pageTargetFromFeedPage, pageTargetFromRoute, type PaneRouter, type PinnedPathRefusal, removePageTargetAcrossPanes, rewritePageTargetAcrossPanes, current as currentRouter, linkAuxClick, linkMouseDown, open, whereOf, readJournalTarget, PaneContext, PageLoadError } from "../navigation";
 import { PageIcon } from "./PageIcon";
 import { readJournalFeedWindow, reportUnreadableJournals, responseMatches } from "./journalFeedRead";
 import { pageIcon } from "../pageIconBatch";
@@ -11,8 +11,7 @@ import { fromFile, fromRow, isGuide, matches, resolveMissingTarget } from "../na
 import { t, msg } from "../i18n";
 import { reportUiFailure } from "../uiFailure";
 import { For, Show, batch, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, useContext, type JSX } from "solid-js";
-import { admitRead, emptyPage, mainPages, pageByName, loadFeed, appendFeed, loadRoutedPage, setFeedExtender, pageAliasNames, readPageProperties, readPageProperty, setPageProperty, appendToTodayJournal, ensureEmptyBlock, insertEmptyChildBlock, promotePagePreamble, beginPageHeaderEdit, pageHeaderProperties, isBlockMoving, isDirty, isSaving, installPageIdentityNavigation, type FeedPage, node as docNode, feedNames, isLoaded, loadedPage, pinPageWhileDrafting, journalFeedTarget, isConflicted, loadedPageByPath, pageEditable, pageReadOnly, pageLoadRefusalMessage, reportPageLoadRefusal, onHostPageReady, type PageLoadRefusal } from "../document";
-import { loadedDayDestination } from "../navigation/leaf";
+import { admitRead, emptyPage, mainPages, pageByName, loadFeed, appendFeed, loadRoutedPage, setFeedExtender, pageAliasNames, readPageProperties, readPageProperty, setPageProperty, appendToTodayJournal, ensureEmptyBlock, insertEmptyChildBlock, promotePagePreamble, beginPageHeaderEdit, pageHeaderProperties, isBlockMoving, isDirty, isSaving, installPageIdentityNavigation, type FeedPage, node as docNode, feedNames, isLoaded, loadedDayDestination, loadedPage, pinPageWhileDrafting, journalFeedTarget, isConflicted, loadedPageByPath, pageEditable, pageReadOnly, pageLoadRefusalMessage, reportPageLoadRefusal, onHostPageReady, type PageLoadRefusal } from "../document";
 import { isFavorite, toggleFavorite, openPageContextMenu, carryDays, showCarryButtons, contextMenu, renamePageInNavigation, removeDeletedFileFromNavigation } from "../ui";
 import { openShareDialog } from "../shareState";
 import { QuickShareAll, ShareIcon, AliasGroupHeader, LinkedReferences, TaggedPages, JournalSectionsHeader, TodaySections, UnlinkedReferences, TodayTaskSummary, NamespaceCrumb, NamespaceHierarchy } from "../references";
@@ -69,10 +68,8 @@ let publishedFeedNames: readonly string[] | null = null;
 let feedDone = false;
 let pendingFeedRestart = false;
 let feedHeadViewRev: JournalFeedPage["view_rev"] | undefined;
-let paintedFeedGeneration: number | null = null;
-const feedViewportAnchors = new Set<() => (() => void) | undefined>();
 const journalCompletionOwners = new Set<JournalsFeedOwner>();
-clearOnBindingInvalidated(() => { feedViewportAnchors.clear(); journalCompletionOwners.clear(); feedHeadViewRev = undefined; journalStartupFeedFlight = null; });
+clearOnBindingInvalidated(() => { journalCompletionOwners.clear(); feedHeadViewRev = undefined; journalStartupFeedFlight = null; });
 const oldestFeedDay = () => {
   const name = feedNames().at(-1);
   return name ? journalFeedTarget(name)?.day ?? null : null;
@@ -225,14 +222,12 @@ async function runJournalFeedRestart(owner: JournalsFeedOwner, retried: boolean,
         return null;
       }
       pendingFeedRestart = false;
-      const restoreAnchors = preserve ? [...feedViewportAnchors].map(capture => capture()) : [];
       const loaded = loadFeed(feedMembers(response), {
         endEdit: false,
         preserveExisting: preserve,
         mergeByDay: mergeReferences,
         isRequestLive: () => generation === feedGeneration && ownerIsLive(owner) && responseMatches(browserDay, response),
       });
-      for (const restore of restoreAnchors) restore?.();
       if (loaded === "stale") { recordFeedReason("admission-stale"); return null; }
       // The whole window is withheld, as master defers its feed atomically: a
       // published feed never shows another file as a requested day.
@@ -248,9 +243,6 @@ async function runJournalFeedRestart(owner: JournalsFeedOwner, retried: boolean,
       nextBeforeDay = response.next_before_day;
       feedDone = response.done;
       feedHeadViewRev = response.view_rev;
-      requestFrame(undefined, () => {
-        if (generation === feedGeneration) paintedFeedGeneration = generation;
-      });
       if (feedHeadViewRev === null) void completeJournalFeed(owner, generation, browserDay);
       return null;
     });
@@ -289,9 +281,7 @@ async function completeJournalFeed(owner: JournalsFeedOwner, generation: number,
       if (!publicationOwner) return;
       if (!responseMatches(day, response)) { pendingFeedRestart = true; return; }
       reportUnreadableJournals(response);
-      const restores = paintedFeedGeneration === generation ? [...feedViewportAnchors].map(capture => capture()) : [];
       const loaded = loadFeed(feedMembers(response), { endEdit: false, preserveExisting: true, mergeByDay: true, isRequestLive: live });
-      for (const restore of restores) restore?.();
       if (loaded === "stale") return;
       if (loaded !== "published") { feedDayRefused(loaded, publicationOwner); return; }
       publishedFeedNames = feedNames();
@@ -343,20 +333,6 @@ export function PageView(): JSX.Element {
   const pane = paneContextFromContext();
   const router = pane.router;
   const retryKey = `page-route:${useWindowId()}:${pane.paneId}`;
-  let feedRoot: HTMLDivElement | undefined;
-  let releaseFeedAnchor: (() => void) | undefined;
-  const captureFeedViewport = () => {
-    releaseFeedAnchor?.();
-    if (currentRoute().kind !== "journals" || !feedRoot?.isConnected) return;
-    const anchor = captureReadingViewport(feedRoot);
-    releaseFeedAnchor = anchor?.release;
-    return anchor?.restore;
-  };
-  createEffect(() => {
-    graphEpoch();
-    feedViewportAnchors.add(captureFeedViewport);
-    onCleanup(() => { releaseFeedAnchor?.(); feedViewportAnchors.delete(captureFeedViewport); });
-  });
   // Route equality alone is not a component lifetime: a pane can disappear
   // while its router still says Journals.  Every owner issued by this surface
   // carries this revocation token, so an already-issued IPC can finish but can
@@ -712,7 +688,7 @@ export function PageView(): JSX.Element {
       </div>
     }>
       <Show when={zoomValid()} fallback={
-        <div class="page" ref={feedRoot}>
+        <div class="page">
           <Show when={currentRoute().kind === "journals"} fallback={
             <For each={pagesToRender()}>{renderDay}</For>
           }>

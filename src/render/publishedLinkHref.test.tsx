@@ -15,8 +15,8 @@ import { initParser } from "../text/parse";
 import { renderSanitizedHtml } from "./rawHtml";
 
 const mode = vi.hoisted(() => ({ published: true, quickShare: false }));
-vi.mock("../interface/publishedBackend", async (original) => ({
-  ...(await original<typeof import("../interface/publishedBackend")>()),
+vi.mock("../interface/publishedFlags", async (original) => ({
+  ...(await original<typeof import("../interface/publishedFlags")>()),
   isPublishedExport: () => mode.published,
   isQuickShareViewer: () => mode.quickShare,
 }));

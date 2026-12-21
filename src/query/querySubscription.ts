@@ -2,6 +2,7 @@
  * host owns classification; this module only schedules affected readers. */
 import { createEffect, createMemo, createSignal, onCleanup, untrack, type Accessor } from "solid-js";
 import { backend } from "../interface";
+import { onDocumentChange } from "../document";
 import { captureBinding } from "../binding";
 import { bindingOwner, readOwned } from "../owned";
 import { graphEpoch } from "../graphSession";
@@ -17,6 +18,7 @@ let lastInput = -Infinity;
 /** The document dirty funnel calls this on each accepted edit, before the
  * host debounce. Publication arrival is deliberately not the typing clock. */
 export function noteQueryInput(): void { lastInput = Date.now(); setInputRevision(n => n + 1); }
+onDocumentChange((change) => { if (change.kind === "input") noteQueryInput(); });
 /** Milliseconds until the graph counts as quiet for a mounted query rerun. */
 function quietDelay(): number { return Math.max(0, QUERY_QUIET_MS - (Date.now() - lastInput)); }
 

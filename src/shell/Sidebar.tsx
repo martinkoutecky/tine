@@ -3,13 +3,13 @@ import type { PageKind } from "../types";
 import { pageIcon } from "../pageIconBatch";
 import { msg, t } from "../i18n";
 import { HomeIcon, JournalsIcon } from "../components/JournalsIcon";
-import { configuredHomePage, goHome, openHomeBackground, isHomeRouteName } from "../navigation/index";
+import { configuredHomePage, goHome, isHomeRouteName } from "../navigation/index";
 import { ReferenceDisclosure } from "../components/ReferenceDisclosure";
 import { fromFile as file, fromRow, highlightAssetOrName, replacementHome, resolveForPlacement } from "../names";
 import { current as currentRouter } from "../navigation/index";
 import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation/index";
 import { openJournalsFromClick } from "../navigation/index";
-import type { PageTarget } from "../navigation/index";
+import type { PageTarget } from "../navigation/leaf";
 import { openSwitcher, recentPages, openPageContextMenu, openActionContextMenu, favoritesSectionExpanded, recentSectionExpanded, toggleFavoritesSection, toggleRecentSection } from "../ui";
 import { pendingConflictCount } from "../liveConflicts";
 import { graphConfig, graphMeta } from "../graphSession";
@@ -117,7 +117,7 @@ export function Sidebar(props: {
               classList={{ active: (() => { const r = currentRouter().route(); return r.kind === "page" && isHomeRouteName(r.name, home()); })() }}
               onClick={() => { goHome(); props.onActiveNavigationComplete?.(); }}
               onMouseDown={linkMouseDown}
-              onAuxClick={(e) => linkAuxClick(e, () => void openHomeBackground(home()))}
+              onAuxClick={(e) => linkAuxClick(e, () => goHome({ background: true }))}
             >
               <HomeIcon />
               <span>{home()}</span>

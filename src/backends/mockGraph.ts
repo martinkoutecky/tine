@@ -3,14 +3,13 @@
  * question, as for a published export; an edit replaces files and the core
  * recaptures the pages they hold. With the publication worker, this is the
  * one importer of the core chunk (`browserCoreAssets` in vite.config.ts). */
-import { loadBrowserCore } from "./browserCore";
-import type { GraphRead } from "./publishedGraphRpc";
-import type { BrowserGraph } from "./wasm-core/lsdoc_wasm";
+import { loadBrowserCore, type BrowserGraph } from "../interface/browserCore";
+import type { GraphRead } from "../interface";
 import { generatedFlagFiles } from "./mockScrollFixtures";
 import type { GraphAnswersChange } from "../graphAnswers";
 import type { PageDto } from "../types";
-import type { Commands, ResolvedWire } from "./ipc.gen";
-import type { PageRefusal } from "./ipc.gen";
+import type { Commands, ResolvedWire } from "../interface/ipc.gen";
+import type { PageRefusal } from "../interface/ipc.gen";
 
 const BASE_DIR = "../mock/graph/";
 const FLAGS_DIR = "../mock/flags/";

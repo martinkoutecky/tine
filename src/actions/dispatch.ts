@@ -12,7 +12,8 @@ import { editingId, startEditing } from "../editorController";
 import { openRenderedSelectionInEditor, swallowHeldHandoffRepeat } from "../render";
 import { restoreDrawerFocus } from "../mobileDrawers";
 import { closePane, current as currentRouter, decodeNavIntent, focusPane, focusedPaneId, layoutPaneIds, layoutRoot, splitPane, splitPaneAtSeam, splitRootAtEdge } from "../navigation";
-import { cellBlockId, containingGridCell, enterGridEdit, handleCellSelectionKey, handleSheetPasteEvent, openGridTarget } from "../sheet";
+import { markCommandConsumer, runCommand } from "./commandRegistry";
+markCommandConsumer();
 import { dismissMobileDrawer, exitFocusMode, focusMode, openSwitcher } from "../ui";
 import { copyBlockOutline } from "./clipboard";
 import { cutBlocks } from "./cut";
@@ -47,12 +48,9 @@ function editSelectedGridChild(id: string, caret: "start" | "end"): boolean {
   const scope = selectionScope();
   // A cell scope excludes its fixed host; an ordinary zoom includes its root.
   if (!scope?.forceExpandedRoot || scope.roots.includes(scope.forceExpandedRoot)) return false;
-  const cell = containingGridCell(id, "");
-  if (!cell || cellBlockId(cell) !== scope.forceExpandedRoot) return false;
-  const surface = focusedGridSurface(cell.gridId);
-  if (surface === null) return false;
-  openGridTarget({ blockId: id, cell: { ...cell, surfaceId: surface }, caret });
-  return true;
+  return !!runCommand<boolean>("sheet/edit-selected-grid-child", {
+    id, caret, forceExpandedRoot: scope.forceExpandedRoot, focusedGridSurface,
+  });
 }
 
 export function editSelectedBlock(): boolean {
@@ -195,7 +193,7 @@ function handleSelectionKey(e: KeyboardEvent, cmd: Claim | null): boolean {
     const gridId = ids.length === 1 && blockIsGridView(ids[0]) ? ids[0] : null;
     if (gridId) {
       const surface = focusedGridSurface(gridId);
-      if (surface !== null && enterGridEdit(gridId, surface)) return true;
+      if (surface !== null && runCommand<boolean>("sheet/enter-grid-edit", gridId, surface)) return true;
     }
     if (ids.length === 1 && editSelectedGridChild(ids[0], "end")) return true;
   }
@@ -286,7 +284,7 @@ export function installDispatch(): () => void {
         e.preventDefault(); resetSeq(); return;
       }
       if (editing) return; // defer to the editor's own Esc (capture phase)
-      if (cellSel() && handleCellSelectionKey(e)) {
+      if (cellSel() && runCommand<boolean>("sheet/cell-selection-key", e)) {
         e.preventDefault();
         resetSeq();
         return;
@@ -344,7 +342,7 @@ export function installDispatch(): () => void {
 
     // Cell-selection mode keys (no editor focused).
     if (selectionKeys && cellSel()) {
-      if (handleCellSelectionKey(e)) {
+      if (runCommand<boolean>("sheet/cell-selection-key", e)) {
         e.preventDefault();
         resetSeq();
         return;
@@ -418,7 +416,7 @@ export function installDispatch(): () => void {
   const pasteHandler = (e: ClipboardEvent) => {
     if (modalOpenIn(documentOf(e)) || textFieldOf(e.target) || isOutlineBlockEditorTarget(e.target)) return;
     if (!cellSel()) return;
-    if (handleSheetPasteEvent(e)) e.preventDefault();
+    if (runCommand<boolean>("sheet/paste-event", e)) e.preventDefault();
   };
   return onEachWindow((win) => {
     const detachOutlinePresses = outlines.attach(win);

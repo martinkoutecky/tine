@@ -35,7 +35,7 @@ import { zoomInOnTarget, zoomOutOneLevel } from "./zoomCommands";
 import { activeWindowId, MAIN_WINDOW_ID, onEachWindow } from "../windowRealm";
 import { carryDaysBack } from "./carry";
 import { journalTitle, parseJournalTitle, journalClock } from "../journal";
-import { undo, redo, toggleUndoRedoMode, node as docNode, loadedPage } from "../document";
+import { undo, redo, toggleUndoRedoMode } from "../document";
 import { installBindings, isMac } from "./keys";
 import { editSelectedBlock, enterPaneSelectFromFocus, installDispatch } from "./dispatch";
 import { followLinkUnderCaret, openLinkUnderCaretInSidebar } from "./followLink";
@@ -43,15 +43,13 @@ import { dispatchFocusedEditorCommand } from "./editorCommandBridge";
 import { bindingAlternatives } from "./shortcutBindings";
 import { readingOrderPanes, type PaneDirection } from "./paneSelect";
 import { nearestPaneInDirection } from "../navigation";
-import { editingId } from "../editorController";
 import { releaseHeldHandoffKey } from "../render";
 import { openInPageFind } from "../inpageFind";
-import { commentOnPaletteSelection, openCommentReviewForFocusedPage, openCommentReviewInSidebar, rememberEditorSelectionForPalette, stepPageComment, toggleCommentMargin } from "../comments";
 import { openGuide } from "../guide";
-import { copyTargetBlockRefs, duplicateTargetBlocks, insertChildIntoTarget, mergeSelectedBlocks, searchSelectedText, runSetDepth, setTargetChildrenCollapsed, removeAuthor } from "../references";
 import { installPlainPasteMenu } from "./plainPasteMenu";
 import { favoritesPageShown, writeFavoritesToConfig } from "../favorites";
-import { bindPluginBlockSnapshot, capturePluginGraphOwner, isPluginGraphOwnerCurrent, pluginManager, type OwnedPluginBlockSnapshot } from "../plugins";
+import { captureDynamicFocusedBlock, dynamicCommandSources, markCommandConsumer, runCommand } from "./commandRegistry";
+markCommandConsumer();
 
 /** Open the adjacent journal route (+1 next, -1 previous) from the current
  * journal date, or today's local date on another route. O(1) before navigation;
@@ -63,23 +61,8 @@ export function goAdjacentJournal(dir: 1 | -1): void {
     : journalClock.now();
   open(fromRow({ name: journalTitle(new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() + dir)), pageKind: "journal" }));
 }
-function pluginFocusedBlock(): OwnedPluginBlockSnapshot | undefined {
-  const owner = capturePluginGraphOwner();
-  if (!owner) return undefined;
-  const id = editingId();
-  const node = id ? docNode(id) : undefined;
-  if (!node) return undefined;
-  let depth = 0;
-  let parentId = node.parent;
-  while (parentId && docNode(parentId) && depth < 1_000) {
-    depth++;
-    parentId = docNode(parentId).parent;
-  }
-  const format = loadedPage(node.page)?.format === "org" ? "org" : "md";
-  if (!isPluginGraphOwnerCurrent(owner)) return undefined;
-  const owned = bindPluginBlockSnapshot({ id: node.id, raw: node.raw, parentId: node.parent, depth, format });
-  if (!owned || owned.owner.graphRoot !== owner.graphRoot || owned.owner.generation !== owner.generation) return undefined;
-  return owned;
+function currentPluginBlock(): Parameters<typeof openCommandPalette>[0] {
+  return (captureDynamicFocusedBlock() as Parameters<typeof openCommandPalette>[0]) ?? null;
 }
 
 export type ShortcutScope = "global" | "editor" | "select";
@@ -142,7 +125,7 @@ function openCurrentPageInSidebar(): void {
 }
 
 function openSwitcherKeepingSelection(opts: Parameters<typeof openSwitcher>[0]): void {
-  rememberEditorSelectionForPalette();
+  runCommand("comment/remember-palette-selection");
   openSwitcher(opts);
 }
 
@@ -154,13 +137,13 @@ const COMMANDS: CommandDef[] = [
   { id: "app/quit", binding: isMac || isMobilePlatform ? "" : "mod+q", label: msg("command-app-quit"), scope: "global", available: () => isTauri() && !isMobilePlatform, run: () => { if (!isMobilePlatform) requestAppQuit(); }, global: true },
   { id: "ui/toggle-code-block-wrap", binding: "", label: msg("command-ui-toggle-code-block-wrap"), scope: "global", run: () => changeCodeWrapping(!codeWrapping()), global: true },
   { id: "editor/edit-selected-block", binding: "", label: msg("command-editor-edit-selected-block"), scope: "global", select: true, run: () => { editSelectedBlock(); }, global: true },
-  { id: "go/search", binding: "mod+k", label: msg("command-go-search"), scope: "global", run: () => openSwitcherKeepingSelection({ pluginBlock: pluginFocusedBlock() ?? null }), global: true },
+  { id: "go/search", binding: "mod+k", label: msg("command-go-search"), scope: "global", run: () => openSwitcherKeepingSelection({ pluginBlock: currentPluginBlock() }), global: true },
   { id: "go/search-pages", binding: "", label: msg("command-go-search-pages"), scope: "global", run: () => openSwitcher({ mode: "pages" }), global: true },
   { id: "go/search-content", binding: "", label: msg("command-go-search-content"), scope: "global", run: () => openSwitcher({ mode: "content" }), global: true },
-  { id: "go/search-current-page", binding: "mod+shift+k", label: msg("command-go-search-current-page"), scope: "global", run: () => openSwitcherKeepingSelection({ mode: "current-page", pluginBlock: pluginFocusedBlock() ?? null }), global: true },
+  { id: "go/search-current-page", binding: "mod+shift+k", label: msg("command-go-search-current-page"), scope: "global", run: () => openSwitcherKeepingSelection({ mode: "current-page", pluginBlock: currentPluginBlock() }), global: true },
   // GH #633: search for the selected text. Unbound: mod+shift+f is OG's
   // :command/toggle-favorite (config.cljs:493), so the chord is left to the user.
-  { id: "go/search-selection", binding: "", label: msg("command-go-search-selection"), scope: "global", run: searchSelectedText, global: true },
+  { id: "go/search-selection", binding: "", label: msg("command-go-search-selection"), scope: "global", run: () => { runCommand("go/search-selection"); }, global: true },
   { id: "guide/open", binding: "", label: msg("command-guide-open"), scope: "global", run: () => void openGuide(), global: true },
   { id: "go/find-in-page", binding: "mod+f", label: msg("command-go-find-in-page"), scope: "global", run: openInPageFind, global: true },
   // GH #274 / OG parity: `:editor/follow-link` (mod+o) and
@@ -173,14 +156,14 @@ const COMMANDS: CommandDef[] = [
   // mod+shift+j on mac, which is Toggle devtools here); "current page" is the page menu's "Open in sidebar".
   { id: "sidebar/open-today", binding: "", label: msg("command-sidebar-open-today"), scope: "global", run: openTodayInSidebar, global: true },
   { id: "sidebar/open-current-page", binding: "", label: msg("command-sidebar-open-current-page"), scope: "global", available: () => pageTargetFromRoute(currentRouter().route()) !== null, run: openCurrentPageInSidebar, global: true },
-  { id: "command-palette/toggle", binding: "mod+shift+p", label: msg("command-command-palette-toggle"), scope: "global", run: () => { rememberEditorSelectionForPalette(); openCommandPalette(pluginFocusedBlock() ?? null); }, global: true },
+  { id: "command-palette/toggle", binding: "mod+shift+p", label: msg("command-command-palette-toggle"), scope: "global", run: () => { runCommand("comment/remember-palette-selection"); openCommandPalette(currentPluginBlock()); }, global: true },
   // Margin dialogue (vision §3.7): the palette form of Ctrl/Cmd+R. Opening the
   // palette blurs the editor, so the selection is remembered as it opens.
-  { id: "comment/on-selection", binding: "", label: msg("command-comment-on-selection"), scope: "global", run: commentOnPaletteSelection, global: true },
-  { id: "comment/next", binding: "", label: msg("command-comment-next"), scope: "global", run: () => stepPageComment(1), global: true },
-  { id: "comment/previous", binding: "", label: msg("command-comment-previous"), scope: "global", run: () => stepPageComment(-1), global: true },
-  { id: "comment/review", binding: "", label: msg("command-comment-review"), scope: "global", run: openCommentReviewForFocusedPage, global: true },
-  { id: "comment/review-graph", binding: "", label: msg("command-comment-review-graph"), scope: "global", run: () => openCommentReviewInSidebar("graph"), global: true },
+  { id: "comment/on-selection", binding: "", label: msg("command-comment-on-selection"), scope: "global", run: () => { runCommand("comment/on-selection"); }, global: true },
+  { id: "comment/next", binding: "", label: msg("command-comment-next"), scope: "global", run: () => { runCommand("comment/next"); }, global: true },
+  { id: "comment/previous", binding: "", label: msg("command-comment-previous"), scope: "global", run: () => { runCommand("comment/previous"); }, global: true },
+  { id: "comment/review", binding: "", label: msg("command-comment-review"), scope: "global", run: () => { runCommand("comment/review"); }, global: true },
+  { id: "comment/review-graph", binding: "", label: msg("command-comment-review-graph"), scope: "global", run: () => { runCommand("comment/review-graph"); }, global: true },
   // Toggle the WebKit Web Inspector for theme/CSS debugging (GH #31). The usual
   // Ctrl+Shift+I / F12 / Ctrl+Shift+C are all swallowed by WebKitGTK itself (its
   // built-in inspector keys, handled in the web process below where the app can
@@ -294,7 +277,7 @@ const COMMANDS: CommandDef[] = [
   { id: "ui/toggle-wide-mode", binding: "t w", label: msg("command-ui-toggle-wide-mode"), scope: "global", run: toggleWideMode },
   { id: "ui/toggle-document-mode", binding: "t d", label: msg("command-ui-toggle-document-mode"), scope: "global", run: toggleDocumentMode },
   // GH #845: the comment margin, a view state like wide and document mode (OG binds no "t m").
-  { id: "ui/toggle-comment-margin", binding: "t m", label: msg("command-ui-toggle-comment-margin"), scope: "global", run: toggleCommentMargin },
+  { id: "ui/toggle-comment-margin", binding: "t m", label: msg("command-ui-toggle-comment-margin"), scope: "global", run: () => { runCommand("ui/toggle-comment-margin"); } },
   { id: "ui/toggle-author-marks", binding: "", label: msg("command-ui-toggle-author-marks"), scope: "global", run: toggleAuthorMarks },
   { id: "ui/toggle-focus-mode", binding: "t f", label: msg("command-ui-toggle-focus-mode"), scope: "global", run: toggleFocusMode },
   { id: "ui/toggle-dim-blocks", binding: "t b", label: msg("command-ui-toggle-dim-blocks"), scope: "global", run: toggleDimInactiveBlocks },
@@ -325,25 +308,25 @@ const COMMANDS: CommandDef[] = [
   },
   // Block commands (R2 B1). OG binds none of these, so none has a default key;
   // each acts on the block selection, else on the block being edited.
-  { id: "select/copy-block-ref", binding: "", label: msg("command-select-copy-block-ref"), scope: "global", run: () => { copyTargetBlockRefs(); }, global: true },
-  { id: "editor/duplicate-block", binding: "", label: msg("command-editor-duplicate-block"), scope: "global", run: () => void duplicateTargetBlocks(), global: true },
-  { id: "editor/duplicate-block-above", binding: "", label: msg("command-editor-duplicate-block-above"), scope: "global", run: () => void duplicateTargetBlocks("above"), global: true },
-  { id: "editor/insert-child-block", binding: "", label: msg("command-editor-insert-child-block"), scope: "global", run: () => { insertChildIntoTarget(); }, global: true },
+  { id: "select/copy-block-ref", binding: "", label: msg("command-select-copy-block-ref"), scope: "global", run: () => { runCommand("select/copy-block-ref"); }, global: true },
+  { id: "editor/duplicate-block", binding: "", label: msg("command-editor-duplicate-block"), scope: "global", run: () => { runCommand("editor/duplicate-block"); }, global: true },
+  { id: "editor/duplicate-block-above", binding: "", label: msg("command-editor-duplicate-block-above"), scope: "global", run: () => { runCommand("editor/duplicate-block-above"); }, global: true },
+  { id: "editor/insert-child-block", binding: "", label: msg("command-editor-insert-child-block"), scope: "global", run: () => { runCommand("editor/insert-child-block"); }, global: true },
   // GH #764 (D-20261101-L5): palette and keymap only, no default key. Acts on a block selection.
-  { id: "editor/merge-selected-blocks", binding: "", label: msg("command-editor-merge-selected-blocks"), scope: "global", run: () => { mergeSelectedBlocks(); }, global: true },
+  { id: "editor/merge-selected-blocks", binding: "", label: msg("command-editor-merge-selected-blocks"), scope: "global", run: () => { runCommand("editor/merge-selected-blocks"); }, global: true },
   // GH #918: the block context menu's Remove author. Always listed; with no authored block it says so.
-  { id: "editor/remove-author", binding: "", label: msg("command-editor-remove-author"), scope: "global", run: () => removeAuthor(), global: true },
+  { id: "editor/remove-author", binding: "", label: msg("command-editor-remove-author"), scope: "global", run: () => { runCommand("editor/remove-author"); }, global: true },
   { id: "favorites/write-to-config", binding: "", label: msg("command-favorites-write-to-config"), scope: "global", run: () => void writeFavoritesToConfig(), available: favoritesPageShown, global: true },
   { id: "editor/select-embedding-block", binding: "", label: msg("command-editor-select-embedding-block"), scope: "global", run: () => { dispatchFocusedEditorCommand("editor/select-embedding-block"); }, global: true },
-  { id: "editor/collapse-children", binding: "", label: msg("command-editor-collapse-children"), scope: "global", run: () => { setTargetChildrenCollapsed(true); }, global: true },
-  { id: "editor/expand-children", binding: "", label: msg("command-editor-expand-children"), scope: "global", run: () => { setTargetChildrenCollapsed(false); }, global: true },
+  { id: "editor/collapse-children", binding: "", label: msg("command-editor-collapse-children"), scope: "global", run: () => { runCommand("editor/collapse-children"); }, global: true },
+  { id: "editor/expand-children", binding: "", label: msg("command-editor-expand-children"), scope: "global", run: () => { runCommand("editor/expand-children"); }, global: true },
   // GH #794: Set depth 0 to 9 on the block(s) in play. No default chords: Mod+digit is pane focus.
   ...Array.from({ length: 10 }, (_, depth): CommandDef => ({
     id: `editor/set-depth-${depth}`,
     binding: "",
     label: msg("command-editor-set-depth-n", { depth }),
     scope: "global",
-    run: () => { runSetDepth(depth); },
+    run: () => { runCommand("editor/set-depth", depth); },
     global: true,
   })),
   // GH #799 (OG `:editor/zoom-in` / `:editor/zoom-out`, config.cljs:349-353). Unbound:
@@ -578,18 +561,16 @@ function shortcutScope(c: CommandDef): ShortcutScope {
 }
 
 function pluginCommandDefs(): CommandDef[] {
-  return pluginManager.commands().map(({ pluginId, contribution }) => ({
-    id: `plugin:${pluginId}:${contribution.id}`,
-    binding: contribution.defaultBinding ?? "",
-    label: msg("command-plugin", { title: contribution.title }),
-    scope: "global",
+  return dynamicCommandSources().flatMap((source) => source.commands().map((cmd) => ({
+    id: cmd.id,
+    binding: cmd.defaultBinding ?? "",
+    label: msg("command-plugin", { title: cmd.title }),
+    scope: "global" as const,
     global: true,
     run: () => {
-      void pluginManager
-        .invokeCommand(pluginId, contribution.id, pluginFocusedBlock())
-        .catch((error) => pushToast(msg("commands-plugin-command-failed", { error: String(error) }), "error"));
+      void cmd.run().catch((error) => pushToast(msg("commands-plugin-command-failed", { error: String(error) }), "error"));
     },
-  }));
+  })));
 }
 
 let overridesApplied: Record<string, ShortcutBinding> = {};
@@ -598,7 +579,7 @@ let overridesApplied: Record<string, ShortcutBinding> = {};
  *  every global command with a run handler, with its effective binding. The
  *  switcher itself is excluded (no point launching the launcher). */
 export function paletteCommands(
-  focusedPluginBlock: OwnedPluginBlockSnapshot | null = pluginFocusedBlock() ?? null
+  focusedPluginBlock: Parameters<typeof openCommandPalette>[0] = currentPluginBlock()
 ): { id: string; label: string; english: string; binding: string; run: () => void }[] {
   const builtIn = COMMANDS.filter((c) => c.scope === "global" && c.run && !c.paletteHidden && !c.hidden?.() && c.id !== "go/search" && (!c.available || c.available()))
     .map((c) => ({
@@ -608,17 +589,16 @@ export function paletteCommands(
       binding: bindingAlternatives(overridesApplied[c.id] ?? c.binding).join(", "),
       run: c.run!,
     }));
-  const plugins = pluginManager.commands().map(({ pluginId, contribution }) => ({
-    id: `plugin:${pluginId}:${contribution.id}`,
-    label: contribution.title,
-    english: contribution.title,
-    binding: bindingAlternatives(overridesApplied[`plugin:${pluginId}:${contribution.id}`] ?? contribution.defaultBinding ?? "").join(", "),
+  const plugins = dynamicCommandSources().flatMap((source) => source.commands().map((cmd) => ({
+    id: cmd.id,
+    label: cmd.title,
+    english: cmd.title,
+    binding: bindingAlternatives(overridesApplied[cmd.id] ?? cmd.defaultBinding ?? "").join(", "),
     run: () => {
-      void pluginManager
-        .invokeCommand(pluginId, contribution.id, focusedPluginBlock ?? undefined)
+      void cmd.run(focusedPluginBlock ?? undefined)
         .catch((error) => pushToast(msg("commands-plugin-command-failed", { error: String(error) }), "error"));
     },
-  }));
+  })));
   return [...builtIn, ...plugins];
 }
 

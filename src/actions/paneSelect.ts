@@ -1,6 +1,10 @@
 import { createSignal } from "solid-js";
-import { computePaneGeometry, type EdgeRect, type LayoutNode, type PaneDirection, type PaneEdgeRect, type PaneEdgeSide, type PaneGeometry, type PaneRect, type Rect, type SeamRect } from "../navigation";
-export { computePaneGeometry, type EdgeRect, type PaneDirection, type PaneEdgeRect, type PaneEdgeSide, type PaneGeometry, type PaneRect, type Rect, type SeamRect };
+import { computePaneGeometry, type LayoutNode, type PaneDirection, type PaneEdgeSide } from "../navigation";
+import { installSplitAnchorProvider, onNavigationNotice } from "../navigation/leaf";
+export { computePaneGeometry, type PaneDirection, type PaneEdgeSide };
+type PaneGeometry = ReturnType<typeof computePaneGeometry>;
+type PaneRect = PaneGeometry["panes"][number];
+type Rect = PaneRect["rect"];
 
 export type PaneTarget =
   | { kind: "pane"; paneId: string }
@@ -218,6 +222,8 @@ export function takeBlockSelectionForPaneReturn(): string | null {
   previousBlockSelectionTarget = null;
   return target;
 }
+onNavigationNotice((notice) => { if (notice.kind === "pane-pointerdown") exitPaneSelect(); });
+installSplitAnchorProvider(takeBlockSelectionForPaneReturn);
 
 export function movePaneSelection(root: LayoutNode, dir: PaneDirection): PaneTarget {
   const current = paneSel();

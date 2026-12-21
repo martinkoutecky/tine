@@ -2,13 +2,12 @@ import { msg } from "../i18n";
 import { FeedPage, Node, doc, editPages, loadedPage, setDoc, hasLoadedIdentityCollision } from "./model";
 import { capturePages, markDirty as addDirty, persistTransfer, transferInProgress } from "./host/wiring";
 import { activatePageInstance, pageInstanceGeneration, pageInstanceGenerations } from "./instance";
-import type { Route } from "../navigation/leaf";
 import { type HistorySidebarContext, captureHistorySidebarContext, restoreHistorySidebarContext } from "../ui";
-import { type HistoryEditorContext, captureHistoryEditorContext, captureRawHistoryViewport, editingId, endEdit, restoreHistoryEditorContext } from "../editorController";
+import { type HistoryEditorContext, captureHistoryEditorContext, editingId, endEdit, restoreHistoryEditorContext } from "../editorController";
 import { unwrap } from "solid-js/store";
 import { batch, createSignal } from "solid-js";
 import { purgePageNodes } from "./convert";
-import { invalidateAllMatrixDimensions } from "../sheet/matrix";
+import { notifyDocumentChange } from "./changeNotice";
 import { pageWritable } from "./edits/properties";
 import { graphRewriteFrozen } from "./graphRewriteState";
 import { pushToast } from "../toasts";
@@ -88,7 +87,7 @@ export function toggleUndoRedoMode(): "Page only" | "Global" {
 
 export interface HistoryRouteContext {
   paneId: string;
-  route: Route;
+  route: unknown;
 }
 
 let historyRouteContextAdapter: {
@@ -149,8 +148,8 @@ function activeHistoryPage(): string | null {
   const id = editingId();
   const edited = id ? doc.byId[id] : undefined;
   if (edited) return edited.page;
-  const route = historyRouteContextAdapter.capture()?.route;
-  return route?.kind === "page" ? route.name : null;
+  const route = historyRouteContextAdapter.capture()?.route as { kind?: string; name?: string } | undefined;
+  return route?.kind === "page" && typeof route.name === "string" ? route.name : null;
 }
 
 /** The newest matching inverse. This transcribes OG's filtered stack selection at
@@ -433,7 +432,7 @@ function applyEntry(e: UndoEntry): UndoEntry {
   }
   if (e.replay) applyEntry(e.replay);
   else if (e.dirty.length === 1) addDirty(e.dirty[0], "replace-page");
-  invalidateAllMatrixDimensions();
+  notifyDocumentChange({ kind: "all-rows" });
   return inverse;
 }
 
@@ -514,7 +513,6 @@ function replay(direction: "undo" | "redo"): boolean {
     pushToast(msg("history-redo-skipped-a-block-with-the-same-id"), "error");
     return false;
   }
-  const restoreViewport = entry.kind === "raw" ? captureRawHistoryViewport(entry.id) : undefined;
   const before = entry.kind === "snap" && entry.dirty.length > 1 ? capturePages(entry.dirty) : null;
   replaying = true;
   try {
@@ -525,7 +523,6 @@ function replay(direction: "undo" | "redo"): boolean {
     bumpHistory();
     endEdit(direction);
     restoreEntryContext(entry.context);
-    restoreViewport?.();
   } finally { replaying = false; }
   return true;
 }

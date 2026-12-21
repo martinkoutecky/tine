@@ -12,9 +12,7 @@ import { captureBinding, stillBound } from "../binding";
 import { loadGraphPath } from "../graph";
 import { graphMeta } from "../graphSession";
 import { fromFile as file, fromRow } from "../names";
-import { open } from "../navigation/index";
-import { focusedPaneId, current as currentRouter } from "../navigation/index";
-import { parseAppRoute, parseTineLink, type AppRoute } from "../navigation/index";
+import { focusedPaneId, current as currentRouter, open, parseExternalLink } from "../navigation/index";
 import { pushToast } from "../toasts";
 import { admitPageFile, captureEmptyPage, loadedPage, reportPageLoadRefusal } from "../document";
 import { focusPageTrailing, hasTextCaret, paneSurface } from "../actions";
@@ -35,10 +33,10 @@ export async function openTineLink(delivery: LinkDelivery, alive: () => boolean 
   try {
     const api = backend();
     let target: LinkTarget;
-    const app = delivery.kind === "url" ? parseAppRoute(delivery.url) : null;
-    if (app) return await openAppRoute(app, current);
     if (delivery.kind === "url") {
-      const request = parseTineLink(delivery.url);
+      const parsed = parseExternalLink(delivery.url);
+      if (parsed.kind === "app") return await openAppRoute(parsed.route, current);
+      const request = parsed.request;
       if (!api.tineLinks?.scanKnownGraphs) throw new Error("External links are available in the Tine app");
       const scanned = await readOwned(owner, api.tineLinks.scanKnownGraphs(request));
       if (scanned.kind === "stale") return;
@@ -97,7 +95,7 @@ export async function openTineLink(delivery: LinkDelivery, alive: () => boolean 
 /** Open a current-graph route (ADR 0073) in the focused pane. Never creates
  * a page: an unknown page name is an error, and today's journal stays the
  * usual phantom day until the user types. O(1) backend reads. */
-async function openAppRoute(app: AppRoute, current: () => boolean): Promise<void> {
+async function openAppRoute(app: Extract<ReturnType<typeof parseExternalLink>, { kind: "app" }>["route"], current: () => boolean): Promise<void> {
   if (!graphMeta()) throw new Error("open a graph first");
   const owner = ownedWhen(current);
   const router = currentRouter();

@@ -6,10 +6,9 @@
 import { node as docNode, revealNode } from "../document";
 import { renderedBlocks } from "../lazyObserve";
 import { revealOutlineBlock } from "../navigation/leaf";
-import { requestFrame, windowOf } from "../windowRealm";
+import { windowOf } from "../windowRealm";
 import type { SeenItem } from "./steps";
 
-const FRAMES = 24;
 const FLASH_MS = 1200;
 
 function find(item: SeenItem, scroller: HTMLElement): HTMLElement | null {
@@ -46,11 +45,10 @@ function flash(el: HTMLElement): void {
   windowOf(el).setTimeout(() => el.classList.remove("block-flash"), FLASH_MS);
 }
 
-/** Resolve with the item's element once it is in view, or null when it never
- *  mounted or `current()` went false (the page changed, a newer step started).
- *  Windows remount around a scroll and shift rows, so the position is checked
- *  again on the next frames. */
-export function revealSeenItem(item: SeenItem, scroller: HTMLElement, current: () => boolean): Promise<HTMLElement | null> {
+/** One Seen step, as a reveal of the reader's place (`revealPlace`): open the item's collapsed ancestors in memory
+ *  now; then, per frame, mount the window that holds the row and, once it exists, flash it and scroll it in below
+ *  the notice if it is not already there. The hold keeps it there through later remounts. */
+export function seenItemStep(item: SeenItem, scroller: HTMLElement): () => boolean {
   if (item.reveal) {
     renderedBlocks.add(item.reveal);
     // A collapsed parent renders none of its children; open them in memory only.
@@ -63,22 +61,12 @@ export function revealSeenItem(item: SeenItem, scroller: HTMLElement, current: (
   }
   // Only the stop we are on is highlighted, not the one stepped away from a moment ago.
   for (const old of scroller.querySelectorAll(".block-flash")) old.classList.remove("block-flash");
-  return new Promise((resolve) => {
-    let frames = 0;
-    let shown: HTMLElement | null = null;
-    let settled = 0;
-    const tick = () => {
-      if (!current()) { resolve(null); return; }
-      if (item.reveal) revealOutlineBlock(item.reveal, scroller);
-      const el = find(item, scroller);
-      if (el) {
-        if (el !== shown) { shown = el; flash(el); settled = 0; }
-        if (placed(el, scroller)) { if (++settled >= 2) { resolve(el); return; } }
-        else { settled = 0; bringIn(el, scroller); }
-      }
-      if (++frames >= FRAMES) { resolve(shown); return; }
-      requestFrame(scroller, tick);
-    };
-    requestFrame(scroller, tick);
-  });
+  return () => {
+    if (item.reveal) revealOutlineBlock(item.reveal, scroller);
+    const el = find(item, scroller);
+    if (!el) return false;
+    flash(el);
+    if (!placed(el, scroller)) bringIn(el, scroller);
+    return true;
+  };
 }

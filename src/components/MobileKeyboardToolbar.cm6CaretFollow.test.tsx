@@ -6,7 +6,7 @@ import { cm6CaretReveal } from "../editor/cm6CaretReveal";
 import { applyAndroidInterfaceZoom } from "../prefs/zoom";
 
 // GH #783 follow-up (Android, CM6 editor). The textarea editor follows a keyboard that opens, or a WebView focus scroll
-// that finishes, after the initial settle (MobileKeyboardToolbar -> watchCaretReveal with scroll following) and puts the
+// that finishes, after the initial settle (MobileKeyboardToolbar -> followKeyboardScrolls) and puts the
 // caret three body lines above the keyboard toolbar. The CM6 editor is a contenteditable div: the toolbar only did this for a
 // textarea, so a late scroll left the CM6 caret under the keyboard. jsdom has no layout: the caret rect and the
 // element rects are given; the rules under test are which events the follow listens to and when it yields.

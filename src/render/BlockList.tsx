@@ -14,7 +14,7 @@ import { For, Show, batch, createEffect, createMemo, createSignal, onCleanup, on
 import { node } from "../document";
 import { isEditingId } from "../editorController";
 import { clearOnBindingInvalidated } from "../binding";
-import { listenForOutlinePrint, printingOutline, registerOutlineWindow, preserveAboveViewport } from "../navigation/leaf";
+import { listenForOutlinePrint, printingOutline, registerOutlineWindow } from "../navigation/leaf";
 import { Block, CollapseSurfaceContext, FoldCopiesContext, SurfaceContext } from "./BlockView";
 import { elementFromPointIn, newResizeObserver, windowOf } from "../windowRealm";
 import { createOutlineWindowGeometry, createOutlineWindowModel } from "./outlineWindowModel";
@@ -239,16 +239,14 @@ function BlockWindow(props: { ids: () => readonly string[]; first: boolean; widt
   onMount(() => {
     if (typeof IntersectionObserver === "undefined") return;
     const stopObserving = props.observe(host, (entry) => {
-      preserveAboveViewport(host, () => {
-        if (entry.isIntersecting) {
-          setNear(true);
-          setForced(false);
-        } else if (!printingOutline()) {
-          remember(entry.boundingClientRect?.height, entry.boundingClientRect?.width);
-          setNear(false);
-          // A reveal stays mounted until it has actually scrolled into view.
-        }
-      }, undefined, false, entry, 600);
+      if (entry.isIntersecting) {
+        setNear(true);
+        setForced(false);
+      } else if (!printingOutline()) {
+        remember(entry.boundingClientRect?.height, entry.boundingClientRect?.width);
+        setNear(false);
+        // A reveal stays mounted until it has actually scrolled into view.
+      }
     });
     // A fast scroll + immediate pointer action can precede the next IO callback.
     // Mount before the shared document-level selection/drop hit test executes.

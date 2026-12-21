@@ -6,10 +6,9 @@
 // highlight records, plugins, session, settings, the conflict demo); the
 // store's write paths beyond one page's text are refused.
 import { filePref } from "../prefs";
-import type { Backend, DiagnosticFrontendKind, InstalledPluginRecord, PluginRegistryCacheEnvelope } from "./backend";
-import type { Commands, Highlight } from "./ipc.gen";
-import { ASSET_INGRESS_MAX_BYTES } from "./wasm/lsdoc_wasm_bytes";
-import { base64ToBytes } from "./wasmBytes";
+import { base64ToBytes, type Backend, type DiagnosticFrontendKind, type InstalledPluginRecord, type PluginRegistryCacheEnvelope } from "../interface";
+import type { Commands, Highlight } from "../interface/ipc.gen";
+import { ASSET_INGRESS_MAX_BYTES } from "../interface/wasm/lsdoc_wasm_bytes";
 import { graphIdentity, graphReads, graphStoreReads } from "./graphForwards";
 import { mockConflictApi } from "./mockConflicts";
 import { mockGraphFiles, openMockGraph } from "./mockGraph";
@@ -220,7 +219,7 @@ export function mockBackend(options: MockOptions = {}): Backend {
       return false;
     },
     async printQuery(): ReturnType<Backend["printQuery"]> {
-      const { QueryPrintRefusedError } = await import("./queryPrintRefusal");
+      const { QueryPrintRefusedError } = await import("../interface");
       throw new QueryPrintRefusedError("not_applicable", null);
     },
     async readAsset(name, maxBytes) {

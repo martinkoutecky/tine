@@ -1,6 +1,6 @@
 import { backend, type TypedCall } from "../../interface";
 import { clearOnBindingInvalidated } from "../../binding";
-import { loadedDayDestination, sameDayDestination, selectedJournalDay, type DayDestination } from "../../navigation/leaf";
+import { loadedDayDestination, sameDayDestination, selectedJournalDay, type DayDestination } from "../dayDestination";
 import { graphMeta } from "../../graphSession";
 import type { ShareContent, ShareIntakeItem, ShareRecovery } from "../../interface/ipc.gen";
 import { journalClock, journalTitle } from "../../journal";
@@ -26,6 +26,10 @@ type ShareAppend =
   | { kind: "pending"; message: "share-ingest-shared-item-retry" | null }
   | { kind: "refused"; message: null };
 
+let shareReveal: ((day: DayDestination, block: string) => void) | null = null;
+/** Navigation installs the Android share-receipt reveal handler (F3). */
+export function installShareReveal(handler: (day: DayDestination, block: string) => void): void { shareReveal = handler; }
+
 class ShareReceipt {
   #ids: readonly string[];
   #reveal?: { day: DayDestination; owner: WriteOwner };
@@ -38,9 +42,8 @@ class ShareReceipt {
   static async open(receipt: ShareReceipt): Promise<void> {
     const block = receipt.#ids[0];
     const reveal = receipt.#reveal;
-    if (!block || !reveal) return;
-    const { open } = await import("../../navigation");
-    if (reveal.owner()) open({ ...reveal.day, block }, "here", { show: "in-page" });
+    if (!block || !reveal || !reveal.owner()) return;
+    shareReveal?.(reveal.day, block);
   }
 }
 

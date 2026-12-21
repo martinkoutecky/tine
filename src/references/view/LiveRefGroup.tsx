@@ -22,7 +22,7 @@ import { open, whereOf, observeViewportWindow } from "../../navigation";
 import "./LiveRefGroup.css";
 import { resultTicket, resultsTicketActionable } from "../../queryResultsEpoch";
 import { ReservedGroupGeometryContext, reservedGroupHeight } from "../../reservedGroupHeight";
-import { preserveAboveViewport, printingOutline, registerOutlineWindow } from "../../navigation/leaf";
+import { printingOutline, registerOutlineWindow } from "../../navigation/leaf";
 import { useOwnerWindow } from "../../windowRealm";
 import { queueReferenceCommit, queueReferenceRead } from "../referenceAdmission";
 import { trackRetirementPin } from "../../retirementPins";
@@ -177,7 +177,7 @@ export function LiveRefGroup(props: LiveRefGroupProps): JSX.Element {
     if (near()) return;
     let current = true;
     void queueReferenceCommit(() => {
-      if (el) preserveAboveViewport(el, () => setNear(true), undefined, true);
+      if (el) setNear(true);
     }, () => current && alive && wanted(), { host: el, urgent: forced });
     onCleanup(() => { current = false; });
   });
@@ -193,16 +193,14 @@ export function LiveRefGroup(props: LiveRefGroupProps): JSX.Element {
     if (windowed() && typeof node.ownerDocument.defaultView?.IntersectionObserver === "function") {
       setHasViewport(true);
       onCleanup(observeViewportWindow(node, (entry, margin) => {
-        preserveAboveViewport(node, () => {
-          if (!entry.isIntersecting && untrack(near) && entry.boundingClientRect) reserved.remember(entry.boundingClientRect.height, entry.boundingClientRect.width);
-          setInWindow(entry.isIntersecting);
-          if (entry.isIntersecting) setForced(false);
-        }, undefined, false, entry, margin);
+        if (!entry.isIntersecting && untrack(near) && entry.boundingClientRect) reserved.remember(entry.boundingClientRect.height, entry.boundingClientRect.width);
+        setInWindow(entry.isIntersecting);
+        if (entry.isIntersecting) setForced(false);
       }, "viewport"));
       return;
     }
     if (near()) return;
-    observeNear(node, entry => preserveAboveViewport(node, () => setNear(true), undefined, false, entry, 1200));
+    observeNear(node, () => setNear(true));
     onCleanup(() => unobserveNear(node));
   });
   createEffect(() => {
@@ -300,15 +298,7 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
     },
     { storage: initial => {
       const [read, write] = createSignal<boolean | undefined>(initial);
-      const anchored = ((value: boolean | undefined | ((previous: boolean | undefined) => boolean | undefined)) => {
-        let result: boolean | undefined;
-        const change = () => { result = write(value); };
-        const host = props.geometryHost();
-        if (host) preserveAboveViewport(host, change, undefined, true);
-        else change();
-        return result;
-      }) as typeof write;
-      return [read, anchored];
+      return [read, write];
     } }
   );
   let reentered = false;

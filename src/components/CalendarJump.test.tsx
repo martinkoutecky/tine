@@ -18,7 +18,7 @@ import { applySidebarSession, rightSidebar } from "../ui";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { GRAPH_CONFIG_DEFAULTS } from "../graphConfigDefaults.gen";
 import { journalClock, journalTitle, setJournalFormats } from "../journal";
-import { mockBackend } from "../interface/mock";
+import { mockBackend } from "../backends/mock";
 import { current } from "../navigation";
 import { maybeEditorIn } from "../tests/editorDriver";
 import { setToasts } from "../toasts";

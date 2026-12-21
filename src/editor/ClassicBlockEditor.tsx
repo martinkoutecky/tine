@@ -51,12 +51,12 @@ import { PRIMARY_SELECTION_GUARD_PLACEHOLDER } from "./textareaPrimarySelection"
 import { editorAssets } from "./editorAssets";
 import { EditorAutocomplete } from "./EditorAutocomplete";
 import { caretAtFirstRow, caretAtLastRow, caretColumnOnVisualRow, caretOffsetOnLastRow, textareaCaretLineRect } from "./caretRows";
-import { revealCaretColumn, revealCaretSettled } from "./caretReveal";
+import { revealCaret, revealCaretColumn } from "./caretReveal";
 import { commitBlockEditorExit, editorCommit } from "./commitExit";
 import { editorWindowFocus } from "./windowFocus";
 import { createCodeBodyEditor } from "./codeBodyEditor";
 import { codeBodyProjection, codeLanguageCaret } from "./codeFence";
-import { captureEditorScrollAnchor, nearestScrollableY, resizeBlockEditor } from "./scrollAnchor";
+import { nearestScrollableY, resizeBlockEditor } from "./scrollAnchor";
 import { commentKey } from "./commentKeys";
 import { EditorGate } from "./EditorGate";
 import { deleteEmptyCodeKey, outlineKeyIntent, sheetKeyIntent, type KeySplice } from "./keyIntent";
@@ -98,8 +98,6 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
   const position = () => rowPosition(embedNavExit?.rowHost, props.id, outlineScope, surfaceKey);
   const { viewPrev, viewNext } = marginNavigation(props.id, outlineScope, surfaceKey, () => pageFmt());
   let ref!: HTMLTextAreaElement;
-  let pendingScrollAnchor: ReturnType<typeof captureEditorScrollAnchor> | undefined;
-  onCleanup(() => pendingScrollAnchor?.cancel());
   let editorMounted = true;
   onCleanup(() => {
     editorMounted = false;
@@ -151,11 +149,6 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     hidden: () => editorParts().hidden, hide: hideFn, visible: editorValue, shown: () => textareaValue(),
     calc: isCalc, code: { join: body => codeView.join(body) }, element: () => ref, buffer: () => ref.value,
     write(apply, calc) {
-      // GH #515: capture once for the autosize frame, before live mirrors above react.
-      if (pendingScrollAnchor === undefined) {
-        pendingScrollAnchor = ref && documentOf(ref).activeElement === ref
-          ? captureEditorScrollAnchor(ref, nearestScrollableY(ref)) : null;
-      }
       autosize();
       keepCaretThroughRewrite(ref, !calc && !codeShown() && !compositionActive, apply);
     },
@@ -439,8 +432,6 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     autosizeRaf = requestFrame(ref, () => {
       autosizeRaf = undefined;
       resizeNow();
-      pendingScrollAnchor?.restore();
-      pendingScrollAnchor = undefined;
     });
   };
 
@@ -477,7 +468,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
       : typeof want === "number" ? want : null;
     codeView.enter(rawCaret ?? 0); // a restored range may outrun a shorter body; it is clamped below
     ref.value = codeShown()?.body ?? (historySelection ? editorValue() : ref.value);
-    ref.focus({ preventScroll: true }); // the engine's own focus scroll differs; revealCaretSettled (onMount) owns it (GH #745)
+    ref.focus({ preventScroll: true }); // the engine's own focus scroll differs; the editor's one caret reveal a frame after mounting owns it (GH #745)
     const v = ref.value;
     if (historySelection) {
       const offset = codeShown()?.open.length ?? 0;
@@ -528,13 +519,12 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
       owner: editingOwner(),
       surface: surfaceKey,
       selection: () => codeView.selection(ref.selectionStart, ref.selectionEnd),
-      viewport: () => ({ editor: ref, scroller: nearestScrollableY(ref) }),
       focused: () => !!ref && documentOf(ref).activeElement === ref,
     });
     onCleanup(unregisterHistoryTarget);
     focusMountedEditor(props.id, surfaceKey, () => ref, focusNow);
     resizeNow();
-    onCleanup(revealCaretSettled(ref, nearestScrollableY(ref)));
+    onCleanup(requestFrame(ref, () => revealCaret(ref, nearestScrollableY(ref))));
     // A split can change the editor's wrapping width after this mount-time
     // measurement. Observe width only so the height write in `resizeNow` cannot
     // feed an observer loop; `autosize` keeps repeated layout changes to one

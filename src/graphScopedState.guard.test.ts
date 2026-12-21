@@ -265,7 +265,7 @@ const LEGACY_COLLECTIONS = new Set([
   "src/inpageFind.ts#blockModelCache",
   "src/prefs/mediaEditorSettings.ts#commandKeys",
   "src/prefs/mediaEditorSettings.ts#commandReaders",
-  "src/interface/mock.ts#mockPluginEntries",
+  "src/backends/mock.ts#mockPluginEntries",
   "src/navigation/panes.ts#routers",
   "src/navigation/pdfNavigation.ts#intents",
   "src/pdf/pdfOwnership.ts#participants",

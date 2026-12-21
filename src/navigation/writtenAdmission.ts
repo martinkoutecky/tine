@@ -1,11 +1,11 @@
 import { backend } from "../interface";
-import { admitRead, followPageIdentity, loadedPage, loadRoutedPage, pageLoadRefusalMessage, pinPageNearViewport, rekeyPageIdentityByPath } from "../document";
+import { admitRead, followPageIdentity, loadedPage, loadRoutedPage, pageLoadRefusalMessage, pinPageNearViewport, rekeyPageIdentityByPath, writtenProposal } from "../document";
 import { t } from "../i18n";
 import { adoptsPathRead, fromFile, fromRow, matches, ownerFilePath } from "../names";
 import { graphOwner, readOwned, type Owner } from "../owned";
 import { pageIdentityKey } from "../pageIdentity";
 import { refreshPageIndex } from "../pageIndex";
-import { writtenProposal, type PageLocation, type Route } from "./routeTypes";
+import type { PageLocation, Route } from "./routeTypes";
 import type { PageRead } from "../types";
 import { followPagesInNavigation, renamePageInNavigation } from "../ui";
 import { rewritePageTargetAcrossPanes } from "./panes";

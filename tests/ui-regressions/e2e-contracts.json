@@ -2,6 +2,13 @@
   "schemaVersion": 1,
   "nativeLinuxSetup": "The shared suite launcher gives each native journey a disposable passwd-account home through the account-home preload shim, shared by app and CLI children (including HOME_OVERLAY runs). It observes a real app-held kernel owner lock, rejects owner-lock-unavailable and owner-endpoint-unavailable stderr, and retains per-process private debug logs. An intentional arbitration-fallback journey must supply TINE_E2E_EXPECT_OWNER_UNAVAILABLE with its reason; this never selects the real account home.",
   "scenarios": {
+    "scripts/e2e-reading-place.mjs": {
+      "setup": "Disposable account and synthetic graph in Linux WebKitGTK. Run main, old, attacks, loss, up, gaps, zoom, back, forward, tall, typing, fold, more, history, days, engine and restore separately and compare the measurements.",
+      "contracts": [{"class":"stateful-ux","userOutcome":"When content above changes, a visible reading row keeps its offset as far as the scroll range permits. Scrolling chooses a new row. Use surviving rows on return, including the inside of a tall card and async content above or below. The next change still preserves the reader after a window mounts or a result disappears.","blocking":false,"authority":"UI-READING-PLACE"}],
+      "acceptableVariations": ["Row identities and offsets depend on layout. Allow one pixel of rounding and keep a short page's editor in view when the range runs out."],
+      "nonRequirements": ["The eager lists use temporary spacers in gaps. The zoom session sets root CSS zoom directly. Neither simulates a specific mobile device."],
+      "stability": "burn-in"
+    },
     "scripts/e2e-1012-picker-untitled.mjs": {
       "setup": "Synthetic routed Plan page with one seed block; scratch HOME/XDG and account-home shim; run once with E2E_EDITOR=textarea and once with E2E_EDITOR=cm6, Linux native.",
       "contracts": [{"class":"exact-safety-interoperability","userOutcome":"A date picked through the date picker on an empty block of a routed page is saved as `-` then `  SCHEDULED: <date>`, the shape Logseq reads as a date, in the textarea and the CodeMirror editor.","blocking":true,"authority":"GH #1012"},{"class":"core-operation","userOutcome":"The next character typed after the pick goes into the block's title line, so the saved block is `- TODO x` then `  SCHEDULED: <date>`, and today's journal agenda lists it.","blocking":true}],

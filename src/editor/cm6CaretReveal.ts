@@ -1,13 +1,13 @@
 import { EditorView, type Rect } from "@codemirror/view";
 import { nearestScrollableY } from "./scrollAnchor";
-import { registerCaretRowSource, revealCaretRect, watchCaretReveal } from "./caretReveal";
+import { registerCaretRowSource, revealCaretRect } from "./caretReveal";
+import { requestFrame } from "../windowRealm";
 
-/** CM focus already uses preventScroll. Route its scroll requests and late
- * layout changes through the same pane/notice/pin policy as the textarea. */
+/** CM focus already uses preventScroll. Route its scroll requests through the same pane/notice/pin policy as the
+ * textarea; layout changes above the caret are the reader's place's (navigation/readingPlace). */
 export function cm6CaretReveal(view: EditorView) {
   const editor = view.contentDOM;
-  // A late image can turn a short page into a scrolling page. Keep watching
-  // its pane even before it overflows; other hosts retain CM's native scrolling.
+  // A short page can become a scrolling page; other hosts retain CM's native scrolling.
   const pane = nearestScrollableY(editor) ?? editor.closest<HTMLElement>(".main-content, .right-sidebar");
   let settling = view.hasFocus && pane !== null;
   const caret = () => view.hasFocus && editor.isConnected ? view.coordsAtPos(view.state.selection.main.head) : null;
@@ -22,7 +22,7 @@ export function cm6CaretReveal(view: EditorView) {
     }
   };
   const reveal = () => { settling = false; show(caret()); };
-  const stopWatch = watchCaretReveal(editor, pane, reveal);
+  const stopWatch = requestFrame(editor, reveal);
   // The keyboard-time follow (MobileKeyboardToolbar, GH #783) places the caret from this row, as for the textarea.
   const unregisterRow = registerCaretRowSource(editor, () => {
     if (!view.hasFocus || !editor.isConnected) return null;
@@ -38,8 +38,7 @@ export function cm6CaretReveal(view: EditorView) {
   };
   return { cancel, extension: EditorView.scrollHandler.of(() => {
     if (!pane) return false;
-    // Initial CM measurement may see interim window heights. The settling
-    // watcher owns that first reveal; subsequent typing reveals immediately.
+    // The first reveal waits one frame for CM's own measurement; subsequent typing reveals immediately.
     // CM calls this while it writes a measurement, when layout reads throw:
     // read the caret in its next measure cycle instead.
     if (!settling) view.requestMeasure({ key: show, read: caret, write: show });

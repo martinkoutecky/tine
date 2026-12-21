@@ -1,6 +1,7 @@
 import { clearOnBindingInvalidated } from "./binding";
 import { newIntersectionObserver, onEachWindow, windowOf } from "./windowRealm";
-import { batchViewportChanges, cachedScrollContainer } from "./navigation/leaf";
+import { cachedScrollContainer } from "./navigation/leaf";
+import { batch } from "solid-js";
 
 // Shared "near the viewport" lazy-mount primitive.
 // =================================================
@@ -44,7 +45,7 @@ function observerFor(el: Element, reach: NearReach = "around"): NearObserver | n
   const byReach = observers.get(root) ?? new Map<NearReach, NearObserver>();
   const existing = byReach.get(reach);
   if (existing) return existing;
-  const io = newIntersectionObserver(win, (entries) => batchViewportChanges(() => {
+  const io = newIntersectionObserver(win, (entries) => batch(() => {
     for (const e of entries) {
       nearTrackers.get(e.target)?.(e.isIntersecting);
       if (!e.isIntersecting) continue;

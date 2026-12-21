@@ -1,7 +1,6 @@
 import { For, Show, createEffect, createMemo, createSignal, onMount, onCleanup, untrack, useContext, type JSX } from "solid-js";
 import { SurfaceContext } from "../render";
 import { reservedGroupHeight } from "../reservedGroupHeight";
-import { preserveAboveViewport } from "../navigation/leaf";
 import type { RefGroup, PageKind } from "../types";
 import { openPageContextMenu } from "../ui";
 import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
@@ -97,7 +96,7 @@ export function QueryGroup(props: QueryGroupProps): JSX.Element {
   onMount(() => {
     if (!element) return;
     const node = element;
-    observeNear(node, entry => preserveAboveViewport(node, () => setNear(true), undefined, false, entry, 1200));
+    observeNear(node, () => setNear(true));
     onCleanup(() => unobserveNear(node));
   });
   return (

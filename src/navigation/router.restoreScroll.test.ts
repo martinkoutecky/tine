@@ -2,8 +2,8 @@
 import { fromRow } from "../names";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createPaneRouter } from "./router";
-import { pursueScroll } from "./routeScrollAnchor";
 import { registerOutlineWindow } from "./outlineViewport";
+import { holdReadingPlace } from "./readingPlace";
 import { createRoot } from "solid-js";
 
 // GH #848: a reference read can answer long after a page shows, so coming back to a deep position keeps
@@ -45,9 +45,46 @@ beforeEach(() => {
   vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => { frames.push(callback); return frames.length; });
   scroller = document.createElement("div");
   scroller.className = "main-content";
+  scroller.getBoundingClientRect = () => ({ top: 0, bottom: 800, height: 800 } as DOMRect);
   Object.defineProperty(scroller, "scrollHeight", { get: () => height });
   Object.defineProperty(scroller, "clientHeight", { get: () => 800 });
   document.body.append(scroller);
+});
+
+it("returns to the next surviving row once and lets live growth move the scroll from then on", async () => {
+  height = 20000;
+  let at = 9040;
+  const rows = ["lost", "survivor"].map((id, i) => {
+    const row = document.createElement("div");
+    row.dataset.blockId = id;
+    row.getBoundingClientRect = () => new DOMRect(0, at + 50 * i - scroller.scrollTop, 300, 40);
+    scroller.append(row);
+    return row;
+  });
+  const release = holdReadingPlace(scroller);
+  try {
+    const router = createPaneRouter("survivor");
+    router.setScrollerElement(scroller);
+    router.openPageTarget(fromRow({ name: "Deep", pageKind: "page" }));
+    router.restoreScrollFor(router.route());
+    await runFrames(2);
+    scroller.scrollTop = 9000;
+    scroller.dispatchEvent(new Event("scroll"));
+    await runFrames(2);
+    router.openPageTarget(fromRow({ name: "Away", pageKind: "page" }));
+    rows[0].remove();
+    scroller.scrollTop = 0;
+    at += 250;
+    router.goBack();
+    router.restoreScrollFor(router.route());
+    await runFrames(3);
+    expect(rows[1].getBoundingClientRect().top).toBe(90);
+    at += 625;
+    scroller.append(document.createElement("div"));
+    await runFrames(3);
+    expect(rows[1].getBoundingClientRect().top).toBe(90);
+    expect(frames).toHaveLength(0);
+  } finally { release(); }
 });
 
 afterEach(() => {
@@ -155,6 +192,7 @@ it("remembers deliberate user scrolling after an interrupted restore", async () 
   const router = await leaveDeepPage();
   await runFrames(2);
   document.dispatchEvent(new Event("wheel"));
+  await Promise.resolve(); // the scroll a wheel causes comes in a later task than the wheel
   height = 20_000;
   scroller.scrollTop = 2_000;
   scroller.dispatchEvent(new Event("scroll"));
@@ -190,10 +228,8 @@ it("remembers the reader's new position after a background tab closes during the
 
 it("remembers the reader's new position when the page is permanently shorter than the saved offset", async () => {
   const router = await leaveDeepPage();
-  const clock = vi.spyOn(performance, "now").mockReturnValue(performance.now() + 11_000);
-  await runFrames(1); // the existing pursuit ends with the shorter page
-  clock.mockRestore();
   height = 2_000;
+  await runFrames(600); // the reveal's frame budget ends a restore the shorter page cannot reach
   scroller.scrollTop = 500;
   router.goForward();
   router.restoreScrollFor(router.route());
@@ -210,12 +246,27 @@ it("puts the row that was in view back when the rows above it changed height", a
   scroller.append(row);
   (document as { elementFromPoint?: unknown }).elementFromPoint = () => row;
   let rowTopInContent = 9_010;
-  row.getBoundingClientRect = () => ({ top: rowTopInContent - scroller.scrollTop } as DOMRect);
-  await leaveDeepPage();
-  height = 20_000;
-  rowTopInContent = 9_510; // a group above measured 500 px taller than its reservation
-  await runFrames(2);
-  expect(scroller.scrollTop).toBe(9_500);
+  row.getBoundingClientRect = () => ({ top: rowTopInContent - scroller.scrollTop, height: 20 } as DOMRect);
+  const release = holdReadingPlace(scroller);
+  try {
+    const router = createPaneRouter(`restore-test-${Math.random()}`);
+    router.setScrollerElement(scroller);
+    router.openPageTarget(fromRow({ name: "Deep", pageKind: "page" }));
+    height = 20_000;
+    router.restoreScrollFor(router.route());
+    await runFrames(1);
+    scroller.scrollTop = 9_000;
+    scroller.dispatchEvent(new Event("scroll"));
+    await runFrames(1); // the hold takes the reader's row: reading-here, 10 px below the top
+    router.openPageTarget(fromRow({ name: "Other", pageKind: "page" }));
+    height = 800;
+    router.goBack();
+    router.restoreScrollFor(router.route());
+    height = 20_000;
+    rowTopInContent = 9_510; // a group above measured 500 px taller than its reservation
+    await runFrames(2);
+    expect(scroller.scrollTop).toBe(9_500);
+  } finally { release(); }
 });
 
 for (const [what, gesture] of [
@@ -270,11 +321,12 @@ it("keeps at most one interrupted restore waiting for the reader's scroll on a p
     if (type === "scroll") waiting.delete(listener);
     remove(type, listener, options);
   }) as typeof scroller.removeEventListener;
-  height = 800; // a short loading view: every visit is interrupted before it can position
+  const router = await leaveDeepPage(); // a short loading view: every visit is interrupted before it can position
   for (let visit = 0; visit < 100; visit++) {
-    pursueScroll({ target: 9_000, anchor: undefined, scroller: () => scroller, current: () => true, extend: async () => false, onPositioned: () => {} });
+    router.restoreScrollFor(router.route());
     await runFrames(1);
     document.dispatchEvent(new Event("pointerdown")); // Back/Forward clicks, no scrolling
+    await runFrames(1);
   }
   expect(waiting.size).toBeLessThanOrEqual(1);
 });
@@ -318,7 +370,7 @@ it("brings back the reading block when the windowing holds it unmounted and the 
   // The window geometry changed since the anchor was saved: the old 9,000 px now shows other blocks, and the reading
   // block sits at 15,000 px in a window the outline has not mounted.
   height = 20_000;
-  const rowAt = 15_000;
+  let rowAt = 9_040;
   const host = document.createElement("div");
   scroller.append(host);
   const mount = () => {
@@ -326,18 +378,213 @@ it("brings back the reading block when the windowing holds it unmounted and the 
     const row = document.createElement("div");
     row.className = "ls-block";
     row.setAttribute("data-block-id", "reading-block");
-    row.getBoundingClientRect = () => ({ top: rowAt - scroller.scrollTop } as DOMRect);
+    row.getBoundingClientRect = () => ({ top: rowAt - scroller.scrollTop, height: 20 } as DOMRect);
     host.append(row);
   };
+  mount();
+  const release = holdReadingPlace(scroller);
   const unregister = registerOutlineWindow(["reading-block"], host, mount);
   try {
-    pursueScroll({
-      target: 9_000, anchor: { id: "reading-block", offset: 40 }, scroller: () => scroller,
-      current: () => true, extend: async () => false, onPositioned: () => {},
-    });
+    const router = createPaneRouter(`restore-test-${Math.random()}`);
+    router.setScrollerElement(scroller);
+    router.openPageTarget(fromRow({ name: "Deep", pageKind: "page" }));
+    router.restoreScrollFor(router.route());
+    await runFrames(1);
+    scroller.scrollTop = 9_000;
+    scroller.dispatchEvent(new Event("scroll"));
+    await runFrames(1); // the hold takes reading-block, 40 px below the top
+    router.openPageTarget(fromRow({ name: "Other", pageKind: "page" }));
+    host.replaceChildren();
+    rowAt = 15_000;
+    router.goBack();
+    router.restoreScrollFor(router.route());
     await runFrames(40);
     const row = scroller.querySelector<HTMLElement>('[data-block-id="reading-block"]');
     expect(row).not.toBeNull();
     expect(row!.getBoundingClientRect().top - scroller.getBoundingClientRect().top).toBe(40);
-  } finally { unregister(); host.remove(); }
+  } finally { release(); unregister(); host.remove(); }
+});
+
+it("waits for the saved row while the returning page is still loading, then puts it back", async () => {
+  height = 20_000;
+  let rowAt = 9_040;
+  const row = document.createElement("div");
+  row.setAttribute("data-block-id", "late-row");
+  row.getBoundingClientRect = () => ({ top: rowAt - scroller.scrollTop, height: 20 } as DOMRect);
+  scroller.append(row);
+  const release = holdReadingPlace(scroller);
+  try {
+    const router = createPaneRouter(`restore-test-${Math.random()}`);
+    router.setScrollerElement(scroller);
+    router.openPageTarget(fromRow({ name: "Deep", pageKind: "page" }));
+    router.restoreScrollFor(router.route());
+    await runFrames(1);
+    scroller.scrollTop = 9_000;
+    scroller.dispatchEvent(new Event("scroll"));
+    await runFrames(1); // the hold takes late-row, 40 px below the top
+    router.openPageTarget(fromRow({ name: "Other", pageKind: "page" }));
+    row.remove();
+    router.goBack();
+    router.restoreScrollFor(router.route());
+    await runFrames(3); // the page is long enough for the saved offset, but its row has not mounted yet
+    rowAt = 9_640; // rows above it came in 600 px taller
+    scroller.append(row);
+    await runFrames(3);
+    expect(row.getBoundingClientRect().top - scroller.getBoundingClientRect().top).toBe(40);
+  } finally { release(); }
+});
+
+it("releases a quiet layout after losing every saved row once the destination is entered", async () => {
+  height = 20000;
+  const row = document.createElement("div");
+  row.dataset.blockId = "gone";
+  row.getBoundingClientRect = () => new DOMRect(0, 9040 - scroller.scrollTop, 300, 40);
+  scroller.append(row);
+  const release = holdReadingPlace(scroller);
+  try {
+    const router = createPaneRouter("lost");
+    router.setScrollerElement(scroller);
+    router.openPageTarget(fromRow({ name: "Deep", pageKind: "page" }));
+    router.restoreScrollFor(router.route());
+    await runFrames(2);
+    scroller.scrollTop = 9000;
+    scroller.dispatchEvent(new Event("scroll"));
+    await runFrames(2);
+    router.openPageTarget(fromRow({ name: "Away", pageKind: "page" }));
+    row.remove();
+    scroller.scrollTop = 0;
+    const setter = vi.spyOn(scroller, "scrollTop", "set");
+    router.goBack();
+    router.restoreScrollFor(router.route());
+    await runFrames(40);
+    expect(scroller.scrollTop).toBe(9000);
+    expect(setter).toHaveBeenCalledTimes(1);
+    expect(frames).toHaveLength(0);
+  } finally { release(); }
+});
+
+it("H8: keeps waiting when the saved row's target is clamped above max while content below mounts", async () => {
+  height = 4000;
+  const row = document.createElement("div");
+  row.dataset.blockId = "body-row";
+  row.getBoundingClientRect = () => new DOMRect(0, 1104 - scroller.scrollTop, 300, 40);
+  scroller.append(row);
+  const release = holdReadingPlace(scroller);
+  try {
+    const router = createPaneRouter("clamped-below");
+    router.setScrollerElement(scroller);
+    router.openPageTarget(fromRow({ name: "BodyPlusRefs", pageKind: "page" }));
+    router.restoreScrollFor(router.route());
+    await runFrames(2);
+    scroller.scrollTop = 1050;
+    scroller.dispatchEvent(new Event("scroll"));
+    await runFrames(2);
+    router.openPageTarget(fromRow({ name: "Away", pageKind: "page" }));
+    scroller.scrollTop = 0;
+    height = 1436; // max = 636 < 1050 while Linked References / Embed below has not mounted yet
+    router.goBack();
+    router.restoreScrollFor(router.route());
+    await runFrames(5);
+    expect(scroller.scrollTop).toBe(636);
+    expect(frames.length).toBeGreaterThan(0);
+    height = 4000; // async section below mounts
+    await runFrames(3);
+    expect(scroller.scrollTop).toBe(1050);
+    expect(row.getBoundingClientRect().top).toBe(54);
+    expect(frames).toHaveLength(0);
+  } finally { release(); }
+});
+
+it("H8: keeps waiting when the saved row's target is clamped at zero while a slow image above loads", async () => {
+  height = 2400;
+  let at = 1681;
+  const row = document.createElement("div");
+  row.dataset.blockId = "after-img";
+  row.getBoundingClientRect = () => new DOMRect(0, at - scroller.scrollTop, 300, 40);
+  scroller.append(row);
+  const release = holdReadingPlace(scroller);
+  try {
+    const router = createPaneRouter("clamped-above");
+    router.setScrollerElement(scroller);
+    router.openPageTarget(fromRow({ name: "SlowImgShort", pageKind: "page" }));
+    router.restoreScrollFor(router.route());
+    await runFrames(2);
+    scroller.scrollTop = 1450;
+    scroller.dispatchEvent(new Event("scroll"));
+    await runFrames(2);
+    router.openPageTarget(fromRow({ name: "Away", pageKind: "page" }));
+    scroller.scrollTop = 0;
+    height = 1000; // max = 200 < 1450 while the 1600 px image above has not loaded
+    at = 81; // anchored = 81 - 231 = -150, clamped to 0
+    router.goBack();
+    router.restoreScrollFor(router.route());
+    await runFrames(45); // > 30 quiet frames (e.g. 750 ms image)
+    expect(frames.length).toBeGreaterThan(0);
+    height = 2400;
+    at = 1681; // slow image arrives
+    await runFrames(3);
+    expect(scroller.scrollTop).toBe(1450);
+    expect(row.getBoundingClientRect().top).toBe(231);
+    expect(frames).toHaveLength(0);
+  } finally { release(); }
+});
+
+it("H9: does not abandon a restore after 30 quiet frames while the destination is not entered, and still releases on gesture", async () => {
+  height = 20000;
+  const row = document.createElement("div");
+  row.dataset.blockId = "gone-slow";
+  row.getBoundingClientRect = () => new DOMRect(0, 9040 - scroller.scrollTop, 300, 40);
+  scroller.append(row);
+  const release = holdReadingPlace(scroller);
+  try {
+    const router = createPaneRouter("slow-unentered");
+    router.setScrollerElement(scroller);
+    router.openPageTarget(fromRow({ name: "DeepSlow", pageKind: "page" }));
+    router.restoreScrollFor(router.route());
+    await runFrames(2);
+    scroller.scrollTop = 9000;
+    scroller.dispatchEvent(new Event("scroll"));
+    await runFrames(2);
+    router.openPageTarget(fromRow({ name: "Away", pageKind: "page" }));
+    row.remove();
+    scroller.scrollTop = 0;
+    height = 1000; // max = 200 < 9000 (!entered) while slow image or deep feed loads
+    router.goBack();
+    router.restoreScrollFor(router.route());
+    await runFrames(45); // > 30 quiet frames
+    expect(frames.length).toBeGreaterThan(0);
+    height = 20000; // slow image / deep feed arrives
+    await runFrames(3);
+    expect(scroller.scrollTop).toBe(9000);
+    await runFrames(35); // now entered, 30 quiet frames releases
+    expect(frames).toHaveLength(0);
+
+    // A user gesture while !entered still releases immediately.
+    router.openPageTarget(fromRow({ name: "Away", pageKind: "page" }));
+    scroller.scrollTop = 0;
+    height = 1000;
+    router.goBack();
+    router.restoreScrollFor(router.route());
+    await runFrames(5);
+    expect(frames.length).toBeGreaterThan(0);
+    document.dispatchEvent(new Event("wheel"));
+    await runFrames(2);
+    expect(frames).toHaveLength(0);
+  } finally { release(); }
+});
+
+it("claims scroll ownership synchronously on frame placement and on an immediate scroll after gesture", async () => {
+  const router = await leaveDeepPage();
+  height = 20_000;
+  for (const frame of frames.splice(0)) frame(0);
+  scroller.scrollTop = 1_234;
+  expect(router.snapshot().scrolls).toEqual([1_234]);
+
+  const interrupted = await leaveDeepPage();
+  for (const frame of frames.splice(0)) frame(0);
+  document.dispatchEvent(new Event("wheel"));
+  height = 20_000;
+  scroller.scrollTop = 2_345;
+  scroller.dispatchEvent(new Event("scroll"));
+  expect(interrupted.snapshot().scrolls).toEqual([2_345]);
 });

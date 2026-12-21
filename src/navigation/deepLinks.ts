@@ -50,3 +50,8 @@ export function parseTineLink(text: string): LinkRequest {
     return { graph: uuid(params.get("graph") ?? ""), page: value };
   throw new Error("Unsupported Tine link: expected a graph, page or block");
 }
+export type ExternalLink = { kind: "app"; route: AppRoute } | { kind: "tine"; request: LinkRequest };
+export function parseExternalLink(text: string): ExternalLink {
+  const route = parseAppRoute(text);
+  return route ? { kind: "app", route } : { kind: "tine", request: parseTineLink(text) };
+}

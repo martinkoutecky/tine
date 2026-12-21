@@ -1,6 +1,5 @@
 import { t as translate } from "../i18n";
 import { revealOutlineBlock } from "./outlineViewport";
-import { revealCommentMarginFor } from "../comments/commentMargin";
 // Tab-based routing with per-tab navigation history. Each tab holds a back/
 // forward stack of routes; the active tab's current route drives the page view.
 // Middle-click opens links in a new tab. The whole tab session is persisted, so
@@ -20,10 +19,9 @@ import { navReuseTabs } from "../prefs/state";
 import { isMobilePlatform } from "../nativeChrome";
 import type { PageKind } from "../types";
 import { retirePdfNavigationIntent } from "./pdfNavigation";
-import { applyQueryRoutePatch, type QueryRoutePatch } from "../query";
-import { type PageFollower, type PageLocation, type PageTarget, type Route, type QueryPresentation, type QueryRoute, type PdfRoute } from "./routeTypes";
+import { notifyNavigation, routeStateHandler, type PageFollower, type PageLocation, type PageTarget, type QueryPresentation, type QueryRoute, type QueryRoutePatch, type PdfRoute, type Route } from "./routeTypes";
 import { mainWindow } from "../windowRealm";
-import { captureScrollAnchor, pursueScroll, type ScrollAnchor } from "./routeScrollAnchor";
+import { readingPlaceOf, restoreReadingPlace, type ReadingPlace } from "./readingPlace";
 import {
   moveTabOutOfGroup as treeMoveOutOfGroup, moveTabSubtree, removeTabPromoting,
   rootSlot, setTabCollapsed as treeSetCollapsed, settleTabTree,
@@ -351,10 +349,11 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
   // starts at the top, and only a return to a previously-seen entry restores its
   // scroll.
   const scrollByRoute = new WeakMap<Route, number>();
-  const anchorByRoute = new WeakMap<Route, ScrollAnchor>();
+  const anchorByRoute = new WeakMap<Route, ReadingPlace>();
   // The active history entry changes before its asynchronous view is laid out.
   // Snapshots must not save that loading view's zero over the returning entry.
   let scrollOwner: ReturnType<typeof routeVisit> | null = routeVisit();
+  let unclaim: (() => void) | undefined; // an interrupted restore's one pending claim of the next scroll
   let scrollerElement: HTMLElement | null = null;
 
   let mobileHistoryDepth = 0;
@@ -409,7 +408,7 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     if ((visit.route.kind === "page" || visit.route.kind === "journals") && visit !== scrollOwner) return;
     const route = visit.route;
     scrollByRoute.set(route, el.scrollTop);
-    const anchor = captureScrollAnchor(el);
+    const anchor = readingPlaceOf(el);
     if (anchor) anchorByRoute.set(route, anchor);
     else anchorByRoute.delete(route);
   }
@@ -471,9 +470,10 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     }
   }
 
-  /** Restore the saved scroll for a route once its content has rendered. A route
-   *  with no saved offset (a new page) goes to the top; a deep one is pursued while
-   *  the page grows (`pursueScroll`). */
+  /** Restore the saved place for a route once its content has rendered, as a reveal of the reader's place
+   *  (`revealPlace`): the row that was first in view wins over the pixel offset once it exists, since rows above
+   *  it may have changed height; a deep offset in feed days not loaded yet pulls more in. A route with no saved
+   *  offset (a new page) goes to the top. Once placed, the hold keeps it (GH #848). */
   function restoreScrollFor(r: Route) {
     if (typeof requestAnimationFrame === "undefined") return; // no-DOM (unit tests)
     const visit = routeVisit();
@@ -485,9 +485,22 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     const current = () => stillBound(binding) && activeId() === tabId
       && routeVisit() === visit && sameRoute(route(), r);
     const target = scrollByRoute.get(entry) ?? 0;
-    const anchor = anchorByRoute.get(entry);
-    pursueScroll({ target, anchor, scroller: mainScroller, current, extend: extendFeedForScroll,
-      onPositioned: () => { scrollOwner = visit; } });
+    const place = anchorByRoute.get(entry);
+    const el = mainScroller();
+    if (!el) return;
+    unclaim?.();
+    unclaim = undefined;
+    restoreReadingPlace(el, place, target, current, extendFeedForScroll, placed => {
+      if (placed && current()) scrollOwner = visit;
+      // A gesture hands the view to the reader; only a scroll it causes makes this the reader's position, so a
+      // navigation click or Alt+Left does not save the still-loading view over the saved offset.
+      else if (current()) {
+        unclaim?.();
+        const claim = () => { unclaim = undefined; if (current()) scrollOwner = visit; };
+        el.addEventListener("scroll", claim, { once: true, passive: true });
+        unclaim = () => el.removeEventListener("scroll", claim);
+      }
+    });
   }
 
   // Navigate the active tab to a new route, pushing it onto the history stack
@@ -595,7 +608,7 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
   ) {
     const current = route();
     if (current.kind !== "query") return;
-    const next = applyQueryRoutePatch(current, patch);
+    const next = routeStateHandler("query")?.apply(current, patch) ?? null;
     if (!next) return;
     setTabs(tabs().map((tab) => {
       if (tab.id !== activeId()) return tab;
@@ -693,7 +706,7 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
         // query below can never match and the poll times out silently (GH #258).
         // Inside the poll because the page load is async.
         expandAncestors(id);
-        revealCommentMarginFor(id); // GH #845: a comment link shows a hidden margin
+        notifyNavigation({ kind: "reveal-block", blockId: id }); // GH #845: a comment link shows a hidden margin
       }
       const scroller = mainScroller();
       if (id) revealOutlineBlock(id, scroller);

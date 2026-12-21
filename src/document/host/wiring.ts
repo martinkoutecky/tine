@@ -21,7 +21,7 @@ import { bindingOwner, ownedWhen, readOwned, readOwnedResource, writeOwned } fro
 import { bumpPageInventoryRev } from "../../graphSession";
 import { changed, installOwnPublication, noteOwnPublication, pendingDataRevision } from "../../changeKeys";
 import type { GraphChange } from "../../graphAnswers";
-import { noteQueryInput } from "../../query";
+import { notifyDocumentChange } from "../changeNotice";
 import { dismissToast, pushToast } from "../../toasts";
 import { msg, renderEnglish, type Msg, type UiText } from "../../i18n";
 import type { BlockDto, MergeDecision, PageDto, PageKind } from "../../types";
@@ -603,7 +603,7 @@ function reportProblems(c: HostClient | null, names: string[]): void {
 export function markDirty(name: string, kinds: EditKind | EditKinds): void {
   const page = loadedPage(name);
   if (!page || pageReadOnly(page) || page.guide || deletedPages.has(name)) return;
-  noteQueryInput();
+  notifyDocumentChange({ kind: "input", page: name });
   const c = host();
   if (!c) {
     const pending = early.get(name) ?? [];

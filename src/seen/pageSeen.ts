@@ -18,7 +18,8 @@ import { dbg } from "../debug";
 import { onAppReturn } from "../windowRealm";
 import { emptyMarks, SEEN_PAGE_ROOT, changeCount, marksFromChanges, type RemovedMark, type SeenMarks } from "./marks";
 import { noteSeenAnswer, registerDisplayed, seenAvailable, seenRevision } from "./seenState";
-import { revealSeenItem } from "./reveal";
+import { seenItemStep } from "./reveal";
+import { revealPlace } from "../navigation/leaf";
 import { orderedChangeItems, stepTarget, type SeenCursor } from "./steps";
 
 export interface PageSeen {
@@ -97,7 +98,7 @@ export function createPageSeen(page: Accessor<{ name: string } | null>): PageSee
     cursor = { key: target.item.key, index: target.index };
     const token = ++stepping;
     setLanded({ index: target.index + 1, total: items.length, wrapped: target.wrapped, count: untrack(count) });
-    await revealSeenItem(target.item, scroller, () => token === stepping);
+    await revealPlace(scroller, seenItemStep(target.item, scroller), () => token === stepping, 24);
   };
 
   const changed = (id: string): boolean => {
