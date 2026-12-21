@@ -43,10 +43,15 @@ fn run(case: &str, ext: &str, link: bool, toggle: bool) -> bool {
         panic!()
     };
     let mut window = *dto;
-    let mut new = window.blocks[0].clone();
-    new.id = "f17c0000-0000-4000-8000-000000000001".into();
-    new.raw = "TODO omega".into();
-    window.blocks.insert(1, new);
+    let swap = case.contains("swap");
+    if swap {
+        window.blocks.swap(0, 1);
+    } else {
+        let mut new = window.blocks[0].clone();
+        new.id = "f17c0000-0000-4000-8000-000000000001".into();
+        new.raw = "TODO omega".into();
+        window.blocks.insert(1, new);
+    }
     let write = |live: &Live, dto: &PageDto, v| {
         let id = live.id();
         live.host
@@ -68,17 +73,24 @@ fn run(case: &str, ext: &str, link: bool, toggle: bool) -> bool {
     if let MailText::Page { dto } = reply.text {
         window = *dto;
     }
-    let before = body.replace(
-        &format!("{mark} TODO beta"),
-        &format!("{mark} TODO omega\n{mark} TODO beta"),
-    );
+    let before = if swap {
+        body.replace("alpha", "first")
+            .replace("beta", "alpha")
+            .replace("first", "beta")
+    } else {
+        body.replace(
+            &format!("{mark} TODO beta"),
+            &format!("{mark} TODO omega\n{mark} TODO beta"),
+        )
+    };
     live.until_disk(&key, &before);
     live.until_published(&[(key.clone(), reply.version, None)]);
     let mut version = reply.version;
     if !loading {
         live.until_indexed(&key, &before);
     }
-    let released = case.ends_with("released");
+    let race = case.contains("hold");
+    let released = race || case.ends_with("released");
     if released || case == "D1reopen" {
         live.close(&key);
         let deadline = Instant::now() + Duration::from_secs(10);
@@ -96,7 +108,62 @@ fn run(case: &str, ext: &str, link: bool, toggle: bool) -> bool {
         }
     }
     let start = Instant::now();
-    if loading {
+    if race {
+        // Release removes the key before completing watcher reconciliation.
+        drop(live.store.host_seam().writing(false));
+        if !loading {
+            probes::invalidate_cache(&live.store);
+        }
+        live.pause(true);
+        let id = live.id();
+        let held = live
+            .host
+            .open(live.host.session(), id, &PageId::from(rel.as_str()), "Note")
+            .unwrap();
+        assert_eq!(held.key, key);
+        assert!(live.held(&key));
+        assert!(live.indexed(&key).is_none());
+        if loading {
+            fs::remove_file(live.root.join(".tine-test-pause-load")).unwrap();
+            live.store.whole_graph().unwrap();
+        } else {
+            assert!(probes::rebuild_cache(&live.store));
+        }
+        assert!(probes::cache_built(&live.store));
+        assert!(live.indexed(&key).is_none());
+        if case.contains("repeat") {
+            assert!(probes::rebuild_cache(&live.store));
+            probes::invalidate_cache(&live.store);
+        }
+        live.pause(false);
+        let page = live.answer(&key, id).page.unwrap();
+        version = page.version;
+        let MailText::Page { dto } = page.text else {
+            panic!()
+        };
+        // Same content keeps the working set, including its undo entries.
+        assert_eq!(dto.blocks.len(), window.blocks.len());
+        for (incoming, retained) in dto.blocks.iter().zip(&window.blocks) {
+            assert_eq!(incoming.raw, retained.raw);
+        }
+        let same = dto
+            .blocks
+            .iter()
+            .zip(&window.blocks)
+            .all(|(a, b)| a.id == b.id);
+        eprintln!("MAIL\t{case}/{ext}/{link}/{toggle}\t{same}");
+        if case.contains("repeat") {
+            live.close(&key);
+            let deadline = Instant::now() + Duration::from_secs(10);
+            while live.held(&key) {
+                assert!(Instant::now() < deadline);
+                std::thread::yield_now();
+            }
+            drop(live.store.host_seam().writing(false));
+            assert!(probes::rebuild_cache(&live.store));
+            version = live.open(&rel).1.version;
+        }
+    } else if loading {
         assert!(live.indexed(&key).is_none());
         fs::remove_file(live.root.join(".tine-test-pause-load")).unwrap();
         live.store.whole_graph().unwrap();
@@ -138,7 +205,7 @@ fn run(case: &str, ext: &str, link: bool, toggle: bool) -> bool {
     let elapsed = start.elapsed().as_micros();
     live.until_indexed(&key, &before);
     let id = result(&live, link);
-    if released || warm || case == "cold" {
+    if (released && !race) || warm || case == "cold" {
         let (_, page) = live.open(&rel);
         version = page.version;
         let MailText::Page { dto } = page.text else {
@@ -308,3 +375,24 @@ shift!(shift_md_gap_swap, "md", "swap", true);
 shift!(shift_org_gap_delete, "org", "delete", true);
 shift!(shift_org_gap_swap, "org", "swap", true);
 shift!(shift_org_gap_split, "org", "split", true);
+
+#[test]
+fn unpublished_insert() {
+    matrix("D3hold");
+}
+#[test]
+fn unpublished_swap() {
+    matrix("D3holdswap");
+}
+#[test]
+fn unpublished_invalidated_insert() {
+    matrix("D2hold");
+}
+#[test]
+fn unpublished_invalidated_swap() {
+    matrix("D2holdswap");
+}
+#[test]
+fn unpublished_repeated_install_and_cold_release() {
+    matrix("D2holdrepeat");
+}
