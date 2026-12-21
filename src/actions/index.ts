@@ -95,3 +95,4 @@ export { focusOnMount } from "./focusOnMount";
 export { dismissOnOutsidePointer, dismissTopTransient, overlayWindowId, registerModalLayer, registerTransientLayer, topTransientLayer, type TransientLayer } from "./transientLayers";
 export { selectionActionLabel } from "./SelectionActionLabel";
 export { SELECTION_ACTIONS, type SelectionAction, essentialSelectionActions, secondarySelectionActions } from "./selectionActions";
+export { registerCommands, registerDynamicCommands, registerMenuSection, type CommandRegistry, type DynamicCommand, type DynamicCommandSource, type MenuActionItem } from "./commandRegistry";

@@ -10,9 +10,7 @@ import { For, Show, createMemo, createSignal, type JSX } from "solid-js";
 import { t } from "../i18n";
 import { ReferenceDisclosure } from "../components/ReferenceDisclosure";
 import { EmojiText } from "../render/emoji";
-import { current as currentRouter } from "../navigation/index";
-import { tabDepths } from "../navigation/index";
-import type { Tab } from "../navigation/index";
+import { current as currentRouter, tabsOf } from "../navigation/index";
 import { MAIN_WINDOW_ID } from "../windowRealm";
 import { openActionContextMenu } from "../ui";
 import { closeOffered, tabFullTitle, tabTitle } from "./TabBar";
@@ -25,33 +23,7 @@ const [tabsSectionExpanded, setTabsSectionExpanded] = createSignal(true);
  *  (the Favorites rule). */
 const INDENT_PX = 16;
 
-interface TabRow {
-  tab: Tab;
-  depth: number;
-  hasChildren: boolean;
-  /** A collapsed row hiding the active tab: it carries the active cue. */
-  hidesActive: boolean;
-}
-
-/** Drawn rows in tree order, skipping what a collapsed tab hides. A row's
- *  index is its `data-row-index`. */
-export function visibleTabRows(tabs: readonly Tab[], activeId: string | null = null): TabRow[] {
-  const depths = tabDepths(tabs);
-  const rows: TabRow[] = [];
-  let hiddenBelow = Infinity; // rows deeper than this are inside a collapsed tab
-  tabs.forEach((tab, i) => {
-    const depth = depths[i];
-    if (depth > hiddenBelow) {
-      if (tab.id === activeId) rows[rows.length - 1].hidesActive = true; // the collapsed row above
-      return;
-    }
-    hiddenBelow = Infinity;
-    const hasChildren = depths[i + 1] !== undefined && depths[i + 1] > depth;
-    rows.push({ tab, depth, hasChildren, hidesActive: false });
-    if (tab.collapsed && hasChildren) hiddenBelow = depth;
-  });
-  return rows;
-}
+type TabRow = ReturnType<typeof tabsOf>[number];
 
 /** Resolve a drop at `target` for the row at `from` over the rows that remain
  *  once the dragged subtree is lifted out: the tab it lands before, and the
@@ -78,7 +50,7 @@ const [dropDepth, setDropDepth] = createSignal(0);
 export function SidebarTabs(props: { onActiveNavigationComplete?: () => void }): JSX.Element {
   // The focused pane of the main window; the sidebar exists only there.
   const router = () => currentRouter(MAIN_WINDOW_ID);
-  const rows = createMemo(() => visibleTabRows(router().tabs(), router().activeId()));
+  const rows = createMemo(() => tabsOf(MAIN_WINDOW_ID));
   // The disclosure column appears once anything is nested; a flat list looks as v1 did.
   const nesting = createMemo(() => router().tabs().some((tab) => tab.parent !== null));
   const startDrag = (from: number, event: PointerEvent) => {

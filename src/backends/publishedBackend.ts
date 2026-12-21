@@ -3,37 +3,16 @@
  * owns publication identity, session state, assets and handoff policy.
  */
 import { filePref } from "../prefs";
-import type { Backend } from "./backend";
+import { OPTIONAL_METHODS, PUBLISHED_META_NAME, QUICK_SHARE_SNAPSHOT, QueryPrintRefusedError, isPublishedExport, isQuickShareViewer, publishedSnapshotUrl, type Backend, type GraphRead } from "../interface";
 import { graphIdentity, graphReads } from "./graphForwards";
-import { QueryPrintRefusedError } from "./queryPrintRefusal";
-import type { GraphRead } from "./publishedGraphRpc";
 import { openPublishedGraphWorker } from "./publishedGraphWorker";
 import { setQuickSharePrefix } from "../publishedPermalink";
 import { readBounded } from "../publishedSnapshot";
 import { loadQuickShare } from "../quickShare/quickShare";
 import { defaultWorkspaceSession } from "../workspaceDefault";
 
-/** `<meta name="tine-published" content="snapshot.json">` in the exported shell. */
-export const PUBLISHED_META_NAME = "tine-published";
-export const QUICK_SHARE_SNAPSHOT = "quick-share:2";
+export { OPTIONAL_METHODS, PUBLISHED_META_NAME, QUICK_SHARE_SNAPSHOT, isPublishedExport, isQuickShareViewer, publishedSnapshotUrl };
 export const PUBLISHED_READ_ONLY_MESSAGE = "This is a read-only published export.";
-
-/** The snapshot's relative URL when this document is a published export, else null. */
-export function publishedSnapshotUrl(doc: Document | undefined = globalThis.document): string | null {
-  const meta = doc?.querySelector(`meta[name="${PUBLISHED_META_NAME}"]`);
-  const content = meta?.getAttribute("content")?.trim();
-  return content ? content : null;
-}
-
-/** Whether this document is a published export (the one presentation flag). */
-export function isPublishedExport(): boolean {
-  return publishedSnapshotUrl() !== null;
-}
-
-/** Share mode has a stricter media policy than an author's own published site. */
-export function isQuickShareViewer(): boolean {
-  return publishedSnapshotUrl() === QUICK_SHARE_SNAPSHOT;
-}
 
 let publication: ReturnType<typeof openPublishedGraph> | undefined;
 
@@ -61,9 +40,6 @@ export function loadPublishedGraph(url = publishedSnapshotUrl() ?? "snapshot.jso
 }
 
 // ---- the backend --------------------------------------------------------------
-
-import { OPTIONAL_METHODS } from "./optionalMethods";
-export { OPTIONAL_METHODS } from "./optionalMethods";
 
 /** Build the browser publication backend. Its graph is opened once for all reads. */
 export function publishedBackend(load: () => Promise<{ name: string; read: GraphRead }> = loadPublishedGraph): Backend {

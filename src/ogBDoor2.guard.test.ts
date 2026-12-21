@@ -48,7 +48,7 @@ describe("OG-B-DOOR2 shared-answer boundaries", () => {
     expect(read("crates/tine-text/src/reference_evidence/walk.rs")).toContain("property_refs::read(");
     expect(read("crates/tine-text/src/reference_evidence/walk.rs")).not.toContain("is_linkable_property_separator");
     expect(read("src/render/block.ts")).not.toContain(".split(/[,，]/)");
-    expect(read("src/interface/mock.ts")).not.toContain(".split(/[,，]/)");
+    expect(read("src/backends/mock.ts")).not.toContain(".split(/[,，]/)");
     const source = read("crates/tine-store/src/reference_occurrences/plain_match.rs");
     expect(source, "I-4: imitate visit_plain_matches; never end a match inside a grapheme").toContain("end == boundary");
     expect(source).toContain(".grapheme_indices(true)");

@@ -1,18 +1,16 @@
 import { createSignal } from "solid-js";
 import {
   createPaneRouter, findReusableTab, installLastTabCloseHandler, installNavigationInterceptor, mainPaneRouter, makePdfRoute,
-  tabRoute, type AdoptedTab, type PaneSnapshot, type PaneRouter,
+  tabRoute, type AdoptedTab, type PaneSnapshot, type PaneRouter, type Tab,
 } from "./router";
 import { duplicateFeedRoute, fromRow, resolveForPlacement } from "../names";
-import type { Route, PageFollower, PageLocation, PdfRoute } from "./routeTypes";
+import { notifyNavigation, takeSplitAnchor, type ExternalPdfRead, type PageFollower, type PageLocation, type PdfRoute, type Route } from "./routeTypes";
 import { publishPdfNavigationIntent } from "./pdfNavigation";
-import { authorizeExternalPdf, type ExternalPdfRead } from "../pdf/externalPdfSource";
-import { setCellSel } from "../sheet/selection";
 import { pageByName, registerPaneRouteProvider, installHistoryRouteContextAdapter, loadedPage, node as docNode, feedNames, type HistoryRouteContext } from "../document";
 import { journalClock } from "../journal";
 import { isSinglePaneShell, pdfTakesOverPane } from "./viewportClass";
-import { clearSelection, exitPaneSelect, takeBlockSelectionForPaneReturn } from "../actions";
-import { nearestPane, nearestPaneInDirection, type PaneDirection } from "./paneGeometry";
+import { nearestPane, nearestPaneInDirection, type PaneDirection, type PaneEdgeSide } from "./paneGeometry";
+import { tabDepths } from "./tabTree";
 import { graphScopedSignal } from "../binding";
 import { MAIN_WINDOW_ID, activeWindowId, onEachWindow, setActiveWindowId, windowById, windowIdOf, windowOf } from "../windowRealm";
 
@@ -131,10 +129,7 @@ export function setFocusedPaneId(paneId: string) {
   const windowId = windowOfPane(paneId);
   const maximized = maximizedPanes()[windowId];
   if (maximized && maximized !== paneId) setMaximizedPaneId(windowId, null);
-  if (focusedPaneId() !== paneId) {
-    clearSelection();
-    setCellSel(null);
-  }
+  if (focusedPaneId() !== paneId) notifyNavigation({ kind: "pane-focus-changed", paneId });
   setFocusedPanes({ ...focusedPanes(), [windowId]: paneId });
 }
 
@@ -315,7 +310,7 @@ function splitSnapshotForNewPane(source: PaneRouter): PaneSnapshot {
   const snap = source.duplicateActiveSnapshot();
   const active = snap.tabs[0];
   if (active && tabRoute({ id: "snapshot", history: active.history, pos: active.pos, pinned: active.pinned, parent: null, collapsed: false }).kind === "journals") {
-    active.history = [routeForJournalsDuplicate(takeBlockSelectionForPaneReturn())];
+    active.history = [routeForJournalsDuplicate(takeSplitAnchor())];
     active.pos = 0;
     active.pinned = false;
   }
@@ -474,7 +469,7 @@ export function installPaneFocusTracking(): () => void {
     focusPane(paneId ?? (windowId === MAIN_WINDOW_ID ? "main" : firstPaneId(layoutRoot(windowId)) ?? "main"));
   };
   const pointerdown = (e: Event) => {
-    exitPaneSelect();
+    notifyNavigation({ kind: "pane-pointerdown" });
     // Background-tab presses and global chrome controls keep the pane they target.
     if ("button" in e && e.button === 1) return;
     if ((e.target as Element | null)?.closest?.("[data-pane-focus-neutral]")) return;
@@ -709,7 +704,7 @@ export function openPdf(filename: string, label: string, page?: number,
     const route = options.externalRead ? makePdfRoute(filename, label,
       { page: existing.route.page, scale: existing.route.scale }) : existing.route;
     if (options.externalRead) {
-      authorizeExternalPdf(route.viewId, filename, options.externalRead);
+      notifyNavigation({ kind: "authorize-external-pdf", viewId: route.viewId, filename, read: options.externalRead });
       router.replaceActiveRoute(route);
     }
     if (page !== undefined) router.updateActivePdfViewState({ page });
@@ -722,7 +717,7 @@ export function openPdf(filename: string, label: string, page?: number,
   // A phone shows one PDF per pane; a second view there would only replace it.
   if (options.anotherView && pdfTakesOverPane()) return null;
   const route = makePdfRoute(filename, label, { page, scale: options.scale });
-  if (options.externalRead) authorizeExternalPdf(route.viewId, filename, options.externalRead);
+  if (options.externalRead) notifyNavigation({ kind: "authorize-external-pdf", viewId: route.viewId, filename, read: options.externalRead });
   publishPdfNavigationIntent(route.viewId, { page, highlightId });
   if (pdfTakesOverPane() || options.inPlace) {
     paneRouter(sourcePaneId).openRoute(route);
@@ -831,7 +826,7 @@ export function dropWindowLayout(windowId: string) {
 function restoreHistoryRouteContext(context: HistoryRouteContext): boolean {
   const router = routers.get(context.paneId);
   if (!router) return false;
-  const route = context.route;
+  const route = context.route as Route;
   if (route.kind === "page") {
     const candidate = loadedPage(route.name);
     const page = candidate?.kind === route.pageKind
@@ -850,3 +845,54 @@ installHistoryRouteContextAdapter({
 installLastTabCloseHandler((paneId) => closePane(paneId));
 installNavigationInterceptor((paneId, r) => r.kind === "journals" && revealOpenJournalsFeed(windowOfPane(paneId), paneId));
 registerPaneRouteProvider(activePaneRoutes);
+
+export type TabMoveTarget =
+  | { kind: "tab"; paneId: string; index: number }
+  | { kind: "pane"; paneId: string }
+  | { kind: "split"; paneId: string; side: PaneEdgeSide }
+  | { kind: "seam"; path: number[] };
+
+export function moveTab(sourcePaneId: string, tabId: string, target: TabMoveTarget): boolean {
+  switch (target.kind) {
+    case "tab": return moveTabToPane(sourcePaneId, tabId, target.paneId, target.index);
+    case "pane": return moveTabToPane(sourcePaneId, tabId, target.paneId);
+    case "split": return !!moveTabToSplitPane(sourcePaneId, tabId, target.paneId, target.side);
+    case "seam": return !!moveTabToSeamSplit(sourcePaneId, tabId, target.path);
+  }
+}
+
+export function canCloseTab(router: PaneRouter, tab: Tab): boolean {
+  const windowId = windowOfPane(router.paneId);
+  return router.tabs().length > 1 || (router.tabRoute(tab).kind !== "journals"
+    && (layoutHasMultiplePanes(layoutRoot(windowId)) || windowId !== MAIN_WINDOW_ID));
+}
+
+export interface TabRow {
+  tab: Tab;
+  depth: number;
+  hasChildren: boolean;
+  hidesActive: boolean;
+}
+
+export function visibleTabRows(tabs: readonly Tab[], activeId: string | null = null): TabRow[] {
+  const depths = tabDepths(tabs);
+  const rows: TabRow[] = [];
+  let hiddenBelow = Infinity;
+  tabs.forEach((tab, i) => {
+    const depth = depths[i];
+    if (depth > hiddenBelow) {
+      if (tab.id === activeId) rows[rows.length - 1].hidesActive = true;
+      return;
+    }
+    hiddenBelow = Infinity;
+    const hasChildren = depths[i + 1] !== undefined && depths[i + 1] > depth;
+    rows.push({ tab, depth, hasChildren, hidesActive: false });
+    if (tab.collapsed && hasChildren) hiddenBelow = depth;
+  });
+  return rows;
+}
+
+export function tabsOf(windowId = currentLayoutWindowId()): TabRow[] {
+  const router = focusedRouter(windowId);
+  return visibleTabRows(router.tabs(), router.activeId());
+}

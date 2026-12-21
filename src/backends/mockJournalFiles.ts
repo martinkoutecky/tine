@@ -1,4 +1,4 @@
-import type { Backend } from "./backend";
+import type { Backend } from "../interface";
 
 /** The mock backend's journal-file host state: the conflict demo's inventory
  *  of duplicate days (demoed via `?conflicts`, whose journal files are fixture

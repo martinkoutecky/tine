@@ -1,4 +1,4 @@
-import { selectedJournalDay } from "../navigation/leaf";
+import { selectedJournalDay } from "../document";
 import { msg, t } from "../i18n";
 import { isRtlContext } from "../base/dom";
 import { createPeekBridge } from "./peekBridge";

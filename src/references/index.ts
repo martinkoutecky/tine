@@ -26,3 +26,29 @@ export { TodayTaskSummary } from "./view/TodayTaskSummary";
 export { UnlinkedReferences } from "./view/UnlinkedReferences";
 export { BlockRefCountBadge } from "./BlockRefCountBadge";
 export { BlockReferences } from "./BlockReferences";
+import { registerCommands, registerMenuSection } from "../actions";
+import { msg } from "../i18n";
+import { copyTargetBlockRefs, duplicateTargetBlocks, insertChildIntoTarget, mergeSelectedBlocks, removeAuthor, removeAuthorTarget, runSetDepth, searchSelectedText, setTargetChildrenCollapsed } from "./blockRefActions";
+import { editOccurrence, removeOccurrence, replaceOccurrenceWithEmbed, replaceOccurrenceWithTargetText, type OwnedOccurrence } from "./refOccurrence";
+
+registerCommands("references", {
+  "go/search-selection": searchSelectedText,
+  "select/copy-block-ref": () => { copyTargetBlockRefs(); },
+  "editor/duplicate-block": () => void duplicateTargetBlocks(),
+  "editor/duplicate-block-above": () => void duplicateTargetBlocks("above"),
+  "editor/insert-child-block": () => { insertChildIntoTarget(); },
+  "editor/merge-selected-blocks": () => { mergeSelectedBlocks(); },
+  "editor/remove-author": () => removeAuthor(),
+  "editor/collapse-children": () => { setTargetChildrenCollapsed(true); },
+  "editor/expand-children": () => { setTargetChildrenCollapsed(false); },
+  "editor/set-depth": (depth: number) => { runSetDepth(depth); },
+});
+registerMenuSection("block-author", ({ ids }: { ids: string[] }) =>
+  removeAuthorTarget(ids) !== null ? [{ label: msg("comment-remove-author"), run: () => removeAuthor(ids) }] : []);
+registerMenuSection("block-ref-occurrence", ({ occurrence, uuid }: { occurrence?: OwnedOccurrence; uuid: string }) =>
+  occurrence ? [
+    { label: msg("ref-occurrence-edit"), run: () => void editOccurrence(occurrence, occurrence.owner) },
+    { label: msg("ref-occurrence-remove-ref"), run: () => void removeOccurrence(occurrence) },
+    { label: msg("ref-occurrence-replace-text"), run: () => void replaceOccurrenceWithTargetText(occurrence, uuid) },
+    { label: msg("ref-occurrence-replace-embed"), run: () => void replaceOccurrenceWithEmbed(occurrence, uuid) },
+  ] : []);

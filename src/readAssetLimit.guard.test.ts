@@ -40,8 +40,8 @@ describe("read_asset size boundary (L-1)", () => {
     );
     expect(source("src/interface/backend.ts"), RULE).not.toMatch(/\breadAsset\s*\(/);
     for (const [path, check] of [
-      ["src/interface/mock.ts", "byteLength > maxBytes"],
-      ["src/interface/publishedBackend.ts", "readBounded(response, maxBytes,"],
+      ["src/backends/mock.ts", "byteLength > maxBytes"],
+      ["src/backends/publishedBackend.ts", "readBounded(response, maxBytes,"],
     ]) {
       const methods = source(path).match(/async readAsset\(name, maxBytes\) \{[\s\S]*?\n    \},/g);
       expect(methods, RULE).toHaveLength(1);

@@ -6,7 +6,7 @@ import { makePdfRoute } from "../../navigation/router";
 import type { PdfRoute } from "../../navigation/routeTypes";
 import { publishPdfNavigationIntent } from "../../navigation/pdfNavigation";
 import { backend } from "../../interface/backend";
-import { PUBLISHED_META_NAME } from "../../interface/publishedBackend";
+import { PUBLISHED_META_NAME } from "../../interface/publishedFlags";
 import { setToasts, toasts } from "../../toasts";
 import type { Highlight } from "../../interface/ipc.gen";
 import { loadFeed, resetStore } from "../../document";

@@ -7,10 +7,10 @@ import { answerCurrent, flushChangeKeys, releaseOutsideChange, tick } from "../c
 import { applyChangeSummary, setChangeSummaryBaseline } from "../changeSummary";
 import { resetStore } from "../document";
 import { setDoc } from "../document/model";
-import { graphIdentity, graphReads } from "../interface/graphForwards";
+import { graphIdentity, graphReads } from "../backends/graphForwards";
 import { bumpGraphEpoch, graphMeta, setGraphMeta } from "../graphSession";
 import { journalClock, setCurrentDayKeyForTest } from "../journal";
-import { openMockGraph } from "../interface/mockGraph";
+import { openMockGraph } from "../backends/mockGraph";
 import { graphOwner } from "../owned";
 import { bothFamilies } from "./queryTwin";
 import { initParser } from "../text/parse";

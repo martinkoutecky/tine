@@ -1,15 +1,20 @@
 ClipboardPayloadData  # why: private clipboard payload owned by document below actions; batch-unit-wactions-home
 ClipboardPayloadSlot  # why: private clipboard slot snapshot read by paste and copy callers; batch-unit-wactions-home
 CreatePageRefusal
+DayDestination  # why: moved from navigation/routeTypes to document/dayDestination (F3); batch/unit-finish-19a-lower
+DocumentChange  # why: typed working-set, history, reset and input notice fired by the document; batch/unit-finish-19a-lower
 ExportNode  # why: moved to its owner; batch/unit-finish-19a-moves
 FeedPage
 HeadingState  # why: the heading state a selection heading command passes to setHeadings; batch-crate-wactions-1
 HistoryRouteContext
 Node
 OutlineScope
+PageFollower  # why: moved with DayDestination to document/dayDestination; batch/unit-finish-19a-lower
 PageLoadRefusal  # why: GH #254 family: one typed answer to whether a page file took its name slot; batchJ1
+PageLocation  # why: moved with DayDestination to document/dayDestination; batch/unit-finish-19a-lower
 PasteIdLookup  # why: an editor carries the host's ID answers to the synchronous paste edit; batch-outline-paste
 PendingEdit  # why: a text edit staged by an editor and written only once the kernel answers; batch-og-wasm-enter-trap
+RenameTarget  # why: moved with DayDestination to document/dayDestination; batch/unit-finish-19a-lower
 ResultRow  # why: moved to its owner; batch/unit-finish-19a-moves
 ResultWriteTargetContext  # why: moved to its owner; batch/unit-finish-19a-moves
 ShareInboxListing  # why: the native share transport returns the document owner's intake view (ADR 0073); batch-crate-names-R2v
@@ -101,6 +106,7 @@ formatOfFile  # why: the day move holds a new destination in its file's format, 
 graphRewriteFrozen  # why: hide query crossing Undo while graph rewrites freeze edits; batch14q4a-followup
 hasMessageDate  # why: dated margin replies are messages with outline bodies (MC5/MC6, #891); batch-mc-messages-1111
 historyReplaying  # why: an editor that undo or redo closes during a composition saves nothing, so history keeps its stacks (GH #767); batch-fix-767-composition
+holdsDayDestination  # why: moved from navigation/routeTypes to document/dayDestination (F3); batch/unit-finish-19a-lower
 indentBlock
 indentRoots  # why: indent the subtree roots the block selection supplies, within its view scope; batch-crate-wactions-1
 insertEditorOutline  # why: a template completion and a multi-line paste in either editor choose where their outline goes and say why it was refused in one place; batch-og-enter-family-1109
@@ -114,6 +120,7 @@ installExternalChangeUiHandler
 installHistoryRouteContextAdapter
 installPageIdentityNavigation  # why: route/tab rekey must precede exact-path working-set identity adoption; batch11e
 installRenameRefreshHandler
+installShareReveal  # why: navigation installs Android share-receipt reveal hook without document importing navigation (F3); batch/unit-finish-19a-lower
 isBlockMoving
 isBlockRefUuid  # why: an unresolved ((id)) that is not a UUID is shown, never looked up (GH #589); batch20b
 isCommentId  # why: GH #891: one parsed comment discriminator for document structure and all editor surfaces; batch-fix-beta-mc-structure
@@ -122,6 +129,7 @@ isDirty
 isLoaded
 isOwnNumberedList  # why: the menu, keyboard and bullet share the parsed own-numbered facet; batch-outline-list-type
 isSaving
+journalFeedDestination  # why: moved from navigation/routeTypes to document/dayDestination (F3); batch/unit-finish-19a-lower
 journalFeedTarget  # why: a feed slot retains the ordinal and path after releasing its body; batch-crate-names-R2d1
 journalSectionsPage  # why: seeded sections page DTO uses the canonical guarded-create boundary (GH #605); batchSections
 journalTemplatePage
@@ -133,6 +141,7 @@ liveWriteTarget  # why: moved to its owner; batch/unit-finish-19a-moves
 loadFeed
 loadGuidePages
 loadRoutedPage  # why: route can be first graph load; arm saves without enabling capture scratch persistence; batch06d
+loadedDayDestination  # why: moved from navigation/routeTypes to document/dayDestination (F3); batch/unit-finish-19a-lower
 loadedJournalDestinations  # why: carry holds warm journal files without a body read or access to the working-set container; batch-crate-names-R2d4
 loadedPage
 loadedPageByPath  # why: day routes find their held file without looking up its title; batch-crate-names-R2d1
@@ -152,6 +161,7 @@ nextVisibleOrExtend
 node
 noticeChangedResults  # why: moved to its owner; batch/unit-finish-19a-moves
 onBlockRawChanged  # why: outline window geometry keeps one raw-change listener per window, not one tracked computation per row (BIGLOAD-090b); batch-og-bigload-090b
+onDocumentChange  # why: features subscribe to document working-set, history, reset and input notices without document importing features; batch/unit-finish-19a-lower
 onHostPageReady  # why: a refused load retries once HostClient's pending slot says the holder is replaceable; batch-unit-pagehost3
 onPageRawChanged  # why: one comment index per surface follows raw edits of its pages with one listener per page, not one per block (GH #891 review round 3); batch-og-mc010-popup
 openShareReceipt  # why: reveal a completed share's block by identity (ADR 0073); batch-crate-names-R2v
@@ -203,8 +213,10 @@ resolveResultRow  # why: moved to its owner; batch/unit-finish-19a-moves
 restoreTodayJournalInFeed
 retireFeedPages  # why: releases measured offscreen journal documents through the shared safety gate; batch-og-l10-03
 revealNode
+sameDayDestination  # why: moved from navigation/routeTypes to document/dayDestination (F3); batch/unit-finish-19a-lower
 sameLiveDraft  # why: a live resolution applies only to the exact draft the user reviewed (og 8e); batch21a
 seenPageSnapshot  # why: "changed since you last looked" sends the page's unsaved-inclusive text to the git read and maps block paths back to runtime ids (ADR 0079); batch-og-seen-ui
+selectedJournalDay  # why: moved from navigation/routeTypes to document/dayDestination (F3); batch/unit-finish-19a-lower
 selectionOrder  # why: the visible order a block selection is resolved against, a read of the outline; batch-crate-wactions-1
 setBlockProperty
 setCellProperty  # why: a table or board cell edits the first authored property line; batch-fix-key-spelling-step1
@@ -240,3 +252,4 @@ watchCapture  # why: a retried Quick Capture acknowledges only what a save of Ti
 withBlockMoving
 withUndoUnit
 writeFoldBatch  # why: shared batch file fold commit used by setCollapsedTrees, setCollapsed and fold owner; batch-unit-wactions
+writtenProposal  # why: moved with DayDestination to document/dayDestination (F3); batch/unit-finish-19a-lower

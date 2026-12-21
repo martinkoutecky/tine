@@ -53,6 +53,23 @@ it("GH #886: same-ID row replacement and removal update widths only in the ownin
   } finally { stop(); stopOther(); }
 });
 
+it("evicting a page from the working set clears its rows' matrix dimensions", () => {
+  ensurePageLoaded({
+    name: "evicted", title: "evicted", kind: "page", pre_block: null,
+    blocks: [{ id: "evict-row", raw: "row", collapsed: false, children: [{ id: "evict-cell", raw: "cell", collapsed: false, children: [] }] }],
+  });
+  let cols = 0;
+  const stop = observeMatrixDimensions("evict-grid", ["evict-row"], () => doc.byId["evict-row"]?.children.length ? 3 : 1, n => { cols = n; });
+  try {
+    expect(cols).toBe(3);
+    for (let i = 0; i < 85; i++) {
+      ensurePageLoaded({ name: `filler-${i}`, title: `filler-${i}`, kind: "page", pre_block: null, blocks: [] });
+    }
+    expect(doc.byId["evict-row"]).toBeUndefined();
+    expect(cols).toBe(1);
+  } finally { stop(); }
+});
+
 describe("buildMatrix", () => {
   it("fills trailing holes for ragged rows", () => {
     const matrix = buildMatrix([

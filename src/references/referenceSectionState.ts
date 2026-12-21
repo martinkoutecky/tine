@@ -1,4 +1,5 @@
 import { createSignal } from "solid-js";
+import { onDocumentChange } from "../document";
 import { pageIdentityKey } from "../pageIdentity";
 
 /** Session-only section and group disclosure state for reference panels.
@@ -51,3 +52,6 @@ export function resetReferenceSectionState(): void {
   groups.clear();
   setSearchRequest(null);
 }
+onDocumentChange((change) => {
+  if (change.kind === "reset") resetReferenceSectionState();
+});

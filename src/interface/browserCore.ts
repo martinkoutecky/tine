@@ -1,5 +1,6 @@
 import { base64ToBytes } from "./wasmBytes";
 import { BrowserCoreLoadError } from "./browserCoreError";
+export type { BrowserGraph } from "./wasm-core/lsdoc_wasm";
 
 // The one module that imports the core chunk. Its importers are the publication
 // worker and the browser mock's graph; vite.config.ts `browserCoreAssets` pins it.

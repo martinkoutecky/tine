@@ -45,8 +45,8 @@ const REALM_ALLOW: Record<string, string> = {
     "The quick-capture window is its own webview with its own JS realm; it never hosts workspace windows.",
   "src/main.tsx *":
     "Boots the main window's own #root (and the published-snapshot error text) before any workspace window exists.",
-  "src/interface/publishedBackend.ts *":
-    "The published static export runs in a browser tab with no Tauri and therefore no workspace windows.",
+  "src/interface/publishedFlags.ts *":
+    "Reads the main document's tine-published meta tag in a browser tab with no Tauri and no workspace windows.",
   "src/editor/MobileKeyboardToolbar.tsx *":
     "Mounted only in the main window's overlay layer (App.tsx passes it as WindowOverlays keyboardToolbar); workspace windows host no editing dock.",
   "src/actions/edgeSwipe.ts *":

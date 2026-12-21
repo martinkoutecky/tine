@@ -1,12 +1,11 @@
 import { PAGE_ICON_PROPERTIES, PAGE_ICON_PROPERTY } from "../pageIconImage";
-import { captureRenderedCommentSelection, collapseComments, commentMarginHidden, openSelectedComment, toggleCommentMargin } from "../comments";
 import { markPageSeenNow, seenAvailable, seenIdentityOf } from "../seen/seenState";
 import { pageIconPropertyInUse, readPageIconProperty } from "../pageIconBatch";
 import { Rich } from "../i18n/Rich";
 import { openRouteInNewWindow, workspaceWindowsSupported } from "../workspaceWindows";
 import { reportUiFailure } from "../uiFailure";
 import { For, Show, Switch, Match, createEffect, createSignal, onCleanup, type JSX } from "solid-js";
-import { contextMenu, closeContextMenu, isFavorite, toggleFavorite, openPageProps, openBlockProps, openExportModal, openPdfExport, openFormulaEditor, type ContextMenuAction, type CtxTarget, type SheetCellRemoveCtx } from "../ui";
+import { contextMenu, closeContextMenu, isFavorite, toggleFavorite, openPageProps, openBlockProps, openExportModal, openPdfExport, type ContextMenuAction, type SheetCellRemoveCtx } from "../ui";
 import { openShareDialog } from "../shareState";
 import { isMobilePlatform } from "../nativeChrome";
 import { touchPrimary } from "../inputCapability";
@@ -15,32 +14,26 @@ import { bindingOwner, graphOwner, ownedWhen, readOwned, writeOwned } from "../o
 import { graphMeta, setJournalTemplate } from "../graphSession";
 import { fromFile, fromRow, isGuide, matches } from "../names";
 import { current as currentRouter, open, removePageTargetAcrossPanes } from "../navigation";
-import { loadedDayDestination, type PageTarget } from "../navigation/leaf";
+import { type PageTarget } from "../navigation/leaf";
 import { backend } from "../interface";
 import { carryDay } from "./carry";
 import { sharesPageName } from "../conflictQueue";
 import { journalClock } from "../journal";
 import { BLOCK_COLOR_NAMES, BLOCK_COLOR_SWATCH } from "../blockColors";
-import { blockSubtreeMarkdown, deleteBlock, withUndoUnit, setBlockProperty, setPageProperty, toggleBlockProperty, toggleOwnNumberedList, isOwnNumberedList, blockProperty, blockWritable, setCollapsedTrees, flushPage, deletePage, restoreTodayJournalInFeed, reportPageLoadRefusal, blockPageReadOnly, loadedPage, buildClipboardPayload, insertOutlineBefore, blockExternalId, isConflicted, pageEditable, pageInstanceGeneration, pageReadOnly, threadRootOf, node as docNode } from "../document";
+import { blockSubtreeMarkdown, deleteBlock, withUndoUnit, setBlockProperty, setPageProperty, toggleBlockProperty, toggleOwnNumberedList, isOwnNumberedList, blockProperty, blockWritable, setCollapsedTrees, flushPage, deletePage, restoreTodayJournalInFeed, reportPageLoadRefusal, blockPageReadOnly, loadedDayDestination, loadedPage, buildClipboardPayload, insertOutlineBefore, blockExternalId, isConflicted, pageEditable, pageInstanceGeneration, pageReadOnly, threadRootOf, node as docNode } from "../document";
 import { deleteSelection, headingTargets, selectionClaim, selectionMarkdown, setSelectionHeading, menuTargetIds } from "./selection";
-import { cellSel, cellOwner } from "./cellSelection";
+import { markCommandConsumer, menuSection, menuSectionItems, runCommand, type MenuSectionRenderer } from "./commandRegistry";
+markCommandConsumer();
 import { imeOwnsKey } from "../base/shortcutKey";
 import { focusOnMount } from "./focusOnMount";
 import { copyBlockOutline, writeClipboardText } from "./clipboard";
 import { registerTransientLayer } from "./transientLayers";
 import { renameDestination, renameOrMergePage, renameOutcomeMessage } from "../graph"; // also installs the document rename's navigation refresh handler
 import { createNamedResolution } from "../nameIndex";
-import { editOccurrence, removeAuthor, removeAuthorTarget, removeOccurrence, replaceOccurrenceWithEmbed, replaceOccurrenceWithTargetText, type OwnedOccurrence } from "../references";
 import { favoriteBlock, favoritesPageShown, isFavoriteBlock, isFavoritesPage, unfavoriteBlock, writeFavoritesToConfig } from "../favorites";
 import { t, msg, render as renderUiText, type UiText, type Msg } from "../i18n";
-import {
-  boardGroupField as groupFieldForToken, formulaReferenceNames,
-  canFlatten, flatten, hierarchify, canConvertPipeTableToGrid, convertGridToPipeTable, convertPipeTableToGrid,
-  appendSheetCellChild, deleteColumn, setBoardGroupBy, cellBlockId, cellForBlockId, focusCell, setCellSel,
-  fieldIdsForBlocks, fieldLabel, isFieldId, type FieldId,
-} from "../sheet";
 import { startEditing } from "../editorController";
-import { copyStripCollapsed } from "../prefs/state";
+import { commentMarginHidden, copyStripCollapsed } from "../prefs/state";
 import { cutBlocks } from "./cut";
 import { copyBlockLink, copyTineLink } from "./blockLinkCopy";
 import type { PageKind } from "../types";
@@ -194,7 +187,7 @@ export function ContextMenu(): JSX.Element {
                   page={(m() as { page: string }).page}
                   pageKind={(m() as { pageKind: "journal" | "page" }).pageKind}
                   path={(m() as { path?: string }).path}
-                  occurrence={(m() as { occurrence?: OwnedOccurrence }).occurrence}
+                  occurrence={(m() as { occurrence?: unknown }).occurrence}
                   close={close}
                 />
               </Match>
@@ -221,7 +214,10 @@ export function ContextMenu(): JSX.Element {
                 </Show>
               </Match>
               <Match when={m().kind === "sheet"}>
-                <SheetMenu {...(m() as SheetMenuTarget)} close={close} />
+                {(() => {
+                  const SheetSection = menuSection("sheet") as MenuSectionRenderer | undefined;
+                  return SheetSection ? <SheetSection {...m()} close={close} /> : null;
+                })()}
               </Match>
               <Match when={m().kind === "action-menu"}>
                 <ActionMenu items={(m() as { items: readonly ContextMenuAction[] }).items} close={close} />
@@ -356,7 +352,7 @@ function CopyAsSubmenu(props: { items: MenuAction[]; page?: boolean; close: () =
 function BlockMenu(props: { id: string; x: number; y: number; close: () => void }): JSX.Element {
   // Margin dialogue: words selected in this block's rendered text when the menu
   // opened (the menu's own focus change can clear the DOM selection later).
-  const commentSelection = captureRenderedCommentSelection(props.id);
+  const commentSelection = runCommand("comment/capture-rendered-selection", props.id) ?? null;
   const hasChildren = () => (docNode(props.id)?.children.length ?? 0) > 0;
   const readOnly = () => blockPageReadOnly(props.id);
   // A heading command applies to the active selection when there is one (GH #240).
@@ -447,24 +443,11 @@ function SheetCellMenu(props: { id: string; surfaceId?: string; remove?: SheetCe
   };
   const deleteColumnHere = () => {
     const { gridId, col } = props.remove ?? {};
-    if (gridId != null && col != null) deleteColumn(gridId, col);
+    if (gridId != null && col != null) runCommand("sheet/delete-column", gridId, col);
     props.close();
   };
   const addChild = () => {
-    const active = cellSel();
-    const activeCell = active && active.kind !== "row-seam" && active.kind !== "col-seam" ? focusCell(active) : null;
-    const sel = activeCell && cellBlockId(activeCell) === props.id && (!props.surfaceId || activeCell.surfaceId === props.surfaceId)
-      ? activeCell
-      : props.surfaceId ? cellForBlockId(props.id, props.surfaceId) : null;
-    const child = appendSheetCellChild(props.id);
-    if (child) {
-      if (sel) {
-        setCellSel(sel);
-        startEditing(child, 0, cellOwner(sel));
-      } else {
-        startEditing(child, 0);
-      }
-    }
+    runCommand("sheet/add-cell-child", props.id, props.surfaceId);
     props.close();
   };
 
@@ -497,149 +480,6 @@ function SheetCellMenu(props: { id: string; surfaceId?: string; remove?: SheetCe
   );
 }
 
-function sheetFields(ownerId: string): FieldId[] {
-  return fieldIdsForBlocks(docNode(ownerId)?.children ?? []).filter(
-    (field): field is FieldId => field === "state" || field === "priority" || field.startsWith("prop:")
-  );
-}
-
-type SheetMenuTarget = Extract<CtxTarget, { kind: "sheet" }> & { x: number; y: number };
-
-function SheetMenu(props: SheetMenuTarget & { close: () => void }): JSX.Element {
-  const fields = () => sheetFields(props.ownerId);
-  const formulaFields = () => props.fields ?? formulaReferenceNames(fields());
-  const formulaActions = () => props.surface === "table" || props.surface === "board";
-  const doHierarchify = (field: FieldId) => {
-    hierarchify(props.ownerId, field);
-    props.close();
-  };
-  const doFlatten = () => {
-    flatten(props.ownerId);
-    props.close();
-  };
-  const boardField = () => (props.groupBy && isFieldId(props.groupBy) ? props.groupBy : null);
-  const boardGroupField = () => groupFieldForToken(props.groupBy);
-  const noGrouping = () => props.rowSource === "query" && props.groupBy === "";
-  const doGroupBy = (field: FieldId | "") => {
-    setBoardGroupBy(props.ownerId, field);
-    props.close();
-  };
-
-  return (
-    <>
-      <div
-        class="ctx-item"
-        onClick={() => {
-          open(props.ownerId);
-          props.close();
-        }}
-      >{t("context-menu-ui-open-as-full-page")}</div>
-      <div class="ctx-sep" />
-      <Show when={formulaActions()}>
-        <div
-          class="ctx-item"
-          onClick={() => {
-            openFormulaEditor({
-              mode: "add",
-              ownerId: props.ownerId,
-              schemaPage: props.schemaPage,
-              x: props.x,
-              y: props.y,
-              expr: "",
-              formulas: props.formulas ?? [],
-              fields: formulaFields(),
-            });
-            props.close();
-          }}
-        >{t("context-menu-ui-add-formula")}</div>
-        <div
-          class="ctx-item"
-          onClick={() => {
-            openFormulaEditor({
-              mode: "filter",
-              ownerId: props.ownerId,
-              schemaPage: props.schemaPage,
-              x: props.x,
-              y: props.y,
-              expr: props.filter ?? "",
-              formulas: props.formulas ?? [],
-              fields: formulaFields(),
-            });
-            props.close();
-          }}
-        >{t("context-menu-ui-edit-filter")}</div>
-        <div class="ctx-sep" />
-      </Show>
-      <Show when={props.surface === "board"}>
-        <div class="ctx-item ctx-submenu">
-          <span>{t("context-menu-ui-group-by")}</span>
-          <div class="ctx-submenu-menu">
-            <For each={props.groupFields}>
-              {(field) => (
-                <div
-                  class="ctx-item"
-                  classList={{ "ctx-active": !noGrouping() && field === boardGroupField() }}
-                  onClick={() => doGroupBy(field)}
-                >
-                  {!noGrouping() && field === boardGroupField() ? "✓ " : ""}
-                  {fieldLabel(field)}
-                </div>
-              )}
-            </For>
-            <Show when={props.rowSource === "query"}>
-              <div class="ctx-item" classList={{ "ctx-active": noGrouping() }} onClick={() => doGroupBy("")}>{t("context-menu-ui-no-grouping", { choice1: noGrouping() ? "yes" : "no" })}</div>
-            </Show>
-          </div>
-        </div>
-        <div class="ctx-sep" />
-      </Show>
-      <Show when={props.rowSource === "children"} fallback={<div class="ctx-item ctx-disabled">{t("context-menu-ui-no-structural-actions")}</div>}>
-      <Show when={props.surface === "grid"}>
-        <div
-          class="ctx-item"
-          onClick={() => {
-            convertGridToPipeTable(props.ownerId);
-            props.close();
-          }}
-        >{t("context-menu-ui-convert-to-pipe-table")}</div>
-        <div class="ctx-sep" />
-      </Show>
-      <Show when={props.surface === "board" && boardField()}>
-        {(field) => (
-          <div class="ctx-item" onClick={() => doHierarchify(field())}>{t("context-menu-ui-hierarchify-into-columns")}</div>
-        )}
-      </Show>
-      <Show
-        when={fields().length > 0}
-        fallback={<div class="ctx-item ctx-disabled">{t("context-menu-ui-hierarchify-by")}</div>}
-      >
-        <div class="ctx-item ctx-submenu">
-          <span>{t("context-menu-ui-hierarchify-by")}</span>
-          <div class="ctx-submenu-menu">
-            <For each={fields()}>
-              {(field) => (
-                <div class="ctx-item" onClick={() => doHierarchify(field)}>
-                  {fieldLabel(field)}
-                </div>
-              )}
-            </For>
-          </div>
-        </div>
-      </Show>
-      <div
-        class="ctx-item"
-        classList={{ "ctx-disabled": !canFlatten(props.ownerId) }}
-        onClick={() => {
-          if (canFlatten(props.ownerId)) doFlatten();
-        }}
-      >{t("context-menu-ui-flatten")}</div>
-      </Show>
-    </>
-  );
-}
-
-
-
 // Right-click (touch: long-press) menu for an INLINE block ref `((uuid))`. Most
 // items act on the referenced (target) block: open it in the sidebar, jump to it,
 // or copy a ref/embed. Edit link and Remove reference act on this one occurrence
@@ -650,7 +490,7 @@ function BlockRefMenu(props: {
   page: string;
   pageKind: "journal" | "page";
   path?: string;
-  occurrence?: OwnedOccurrence;
+  occurrence?: unknown;
   close: () => void;
 }): JSX.Element {
   const o = props.occurrence;
@@ -667,12 +507,7 @@ function BlockRefMenu(props: {
       label: msg("context-menu-ui-copy-block-embed"),
       run: () => reportCopy(writeClipboardText(`{{embed ((${props.uuid}))}}`), msg("context-menu-ui-copied-block-embed")),
     },
-    ...(o ? [
-      { label: msg("ref-occurrence-edit"), run: () => void editOccurrence(o, o.owner) },
-      { label: msg("ref-occurrence-remove-ref"), run: () => void removeOccurrence(o) },
-      { label: msg("ref-occurrence-replace-text"), run: () => void replaceOccurrenceWithTargetText(o, props.uuid) },
-      { label: msg("ref-occurrence-replace-embed"), run: () => void replaceOccurrenceWithEmbed(o, props.uuid) },
-    ] : []),
+    ...menuSectionItems("block-ref-occurrence", { occurrence: o, uuid: props.uuid }),
   ];
   return (
     <For each={items}>
@@ -906,7 +741,7 @@ function PageMenu(props: {
     ...(workspaceWindowsSupported() ? [{ id: "open-new-window", label: msg("context-menu-ui-open-in-new-window"), run: () => void openRouteInNewWindow(props.written !== undefined ? { kind: "written", text: props.written } : { ...target(), kind: "page" }) }] : []),
     { id: "favorite-toggle", label: fav() ? msg("context-menu-ui-remove-from-favorites") : msg("context-menu-ui-add-to-favorites"), run: () => toggleFavorite(props.name, props.pageKind) },
     ...(isFavoritesPage(props.name) && favoritesPageShown() ? [{ id: "favorites-write-config", label: msg("command-favorites-write-to-config"), run: () => void writeFavoritesToConfig() }] : []),
-    ...(props.fileActions ? [{ id: "comment-visibility", label: msg(commentMarginHidden() ? "comment-show" : "comment-hide"), run: toggleCommentMargin }] : []),
+    ...(props.fileActions ? [{ id: "comment-visibility", label: msg(commentMarginHidden() ? "comment-show" : "comment-hide"), run: () => { runCommand("ui/toggle-comment-margin"); } }] : []),
     { id: "copy-as", label: msg("context-menu-ui-copy-as"), children: [
       { id: "copy-page-ref", label: msg("context-menu-ui-copy-page-ref"), run: () => reportCopy(writeClipboardText(`[[${props.name}]]`), msg("context-menu-ui-copied-page-ref")) },
       // GH #418: the page-level counterpart of "Copy block embed"; Logseq spells a page embed {{embed [[PAGE]]}}.
@@ -1167,13 +1002,13 @@ function favoriteAction(id: string): MenuAction {
     : { label: msg("favorites-block-action"), run: () => void favoriteBlock(id) };
 }
 
-function blockActions(id: string, x: number, y: number, commentSelection: ReturnType<typeof captureRenderedCommentSelection> = null): MenuAction[] {
+function blockActions(id: string, x: number, y: number, commentSelection: unknown = null): MenuAction[] {
   const ids = menuTargetIds(id);
   const multi = ids.length > 1;
   const commentRoot = threadRootOf(id);
   const commentParent = commentRoot ? docNode(commentRoot)!.parent! : id;
   const owns = multi ? selectionClaim() : () => true; // the selection this menu opened on
-  const authorActions = removeAuthorTarget(ids) !== null ? [{ label: msg("comment-remove-author"), run: () => removeAuthor(ids) }] : [];
+  const authorActions = menuSectionItems("block-author", { ids });
   const text = () => multi ? selectionMarkdown() : blockSubtreeMarkdown(id, 0, true, copyStripCollapsed());
   const copy = () => reportCopy(copyBlockOutline("copy", text(), buildClipboardPayload(ids)), msg("context-menu-ui-copied", { count: ids.length }));
   const writable = ids.every(blockWritable);
@@ -1206,10 +1041,7 @@ function blockActions(id: string, x: number, y: number, commentSelection: Return
     { label: msg("context-menu-ui-zoom-into-block"), run: () => open(id) },
     { label: msg("context-menu-ui-open-in-new-tab"), run: () => { open(id, "background"); pushToast(msg("links-opened-in-new-tab")); } },
     // Margin dialogue (vision §3.7): comment on the words selected in this block.
-    ...(!multi && docNode(commentParent)?.children.some(child => threadRootOf(child) === child) ? [{ label: msg("comment-collapse-all"), run: () => collapseComments(commentParent) }] : []),
-    ...(commentSelection && !multi
-      ? [{ label: msg("command-comment-on-selection"), run: () => openSelectedComment(commentSelection) }]
-      : []),
+    ...menuSectionItems("block-comments", { multi, commentParent, commentSelection }),
     // GH #164: in the WRITABLE arm only; the read-only arm returned above.
     { label: msg("context-menu-ui-properties"), run: () => openBlockProps(id, x, y) },
     ...authorActions,
@@ -1238,9 +1070,7 @@ function blockActions(id: string, x: number, y: number, commentSelection: Return
         openExportModal(ids);
       },
     },
-    ...(canConvertPipeTableToGrid(id)
-      ? [{ label: msg("context-menu-ui-convert-to-grid"), run: () => { convertPipeTableToGrid(id); } }]
-      : []),
+    ...menuSectionItems("block-sheet", { id }),
     {
       label: msg("context-menu-ui-cut", { count: ids.length }),
       run: () => {

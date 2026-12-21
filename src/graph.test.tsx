@@ -7,6 +7,7 @@ import type { GraphMeta } from "./interface/ipc.gen";
 import type { JournalDayAnswer, PageDto, PageRead } from "./types";
 import { GRAPH_CONFIG_DEFAULTS } from "./graphConfigDefaults.gen";
 import type { Unsettled } from "./document";
+import { selectedJournalDay } from "./document/dayDestination";
 import { APP_IOS_DISPLAY_NAME } from "./appIdentity";
 import { expectOrderedIn } from "./testOrder.test.support";
 
@@ -165,6 +166,8 @@ async function loadHarness(
   vi.doMock("./document", () => ({
     resetStore, flushAllUnsettled, flushAll: async () => await flushAllUnsettled(false) === null, tryFreezeGraphRewrite, bindHost: vi.fn(async () => {}),
     installRenameRefreshHandler: vi.fn(),
+    installShareReveal: vi.fn(),
+    selectedJournalDay,
     favoritesArrangementPage: vi.fn(), favoritesArrangementBlocks: vi.fn(),
     createPage,
     CreatePageRefusal: class CreatePageRefusal extends Error { constructor(readonly reason: string) { super(reason); } },

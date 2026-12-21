@@ -1,10 +1,14 @@
 CellSel  # why: single-cell sheet selection shape owned by actions/cellSelection below sheet; batch-unit-wactions-home
 ColSeamSel  # why: column-seam sheet selection shape owned by actions/cellSelection below sheet; batch-unit-wactions-home
+CommandRegistry  # why: typed command and menu-section registry interface owned by actions; batch/unit-finish-19a-lower
+DynamicCommand  # why: feature-supplied dynamic palette command entry; batch/unit-finish-19a-lower
+DynamicCommandSource  # why: feature-supplied dynamic command provider registered by id; batch/unit-finish-19a-lower
 EditorNavigationKey  # why: branded navigation key event returned by editorKey; batch-unit-wactions-home
 EditorOriginalKey  # why: branded original key event returned by editorKey; batch-unit-wactions-home
 FoldCopy  # why: branded fold copy constructed only by copyIn/copiesIn; batch-unit-wactions
 FoldView  # why: branded fold view constructed only by fold owner; batch-unit-wactions
 LONG_PRESS_DELAY  # why: shared long-press hold threshold across outline and menus; batch-unit-wrender-home
+MenuActionItem  # why: menu action item returned by registered feature menu sections; batch/unit-finish-19a-lower
 MobileEditorCommandId  # why: mobile toolbar editor command union owned by editorCommandBridge; batch-unit-wactions-home
 OutlineBlankOwner  # why: the layout's blank-outline registration context; batch-crate-wactions-G
 QueryResultList  # why: registered query result fold list entry for collapse commands; batch-unit-wactions-home
@@ -102,7 +106,10 @@ primaryPress  # why: shares the primary gesture's modifier rule with sheet press
 queryResultFolds  # why: list registered query result fold views for bulk fold commands; batch-unit-wactions-home
 queryResultLists  # why: list registered query result lists for collapse commands; batch-unit-wactions-home
 readClipboardText  # why: read plain text from the OS clipboard through the single clipboard owner; batch-unit-wactions-home
+registerCommands  # why: features register command handlers by id without actions importing features; batch/unit-finish-19a-lower
+registerDynamicCommands  # why: features register dynamic palette command sources without actions importing features; batch/unit-finish-19a-lower
 registerFocusedEditorCommandBridge  # why: register the active block editor's mobile command bridge; batch-unit-wactions-home
+registerMenuSection  # why: features register context menu sections by id without actions importing features; batch/unit-finish-19a-lower
 registerModalLayer  # why: register a modal overlay in the transient layer stack; batch-unit-wactions-home
 registerOutlineBlankZone  # why: registers layout as empty space in its outline; batch-crate-wactions-G
 registerQueryResultFold  # why: register a query result fold view with collapseCommandSurface; batch-unit-wactions-home

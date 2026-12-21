@@ -2,24 +2,20 @@ import { t as translate } from "../i18n";
 import { For, Show, createEffect, createSignal, createUniqueId, onCleanup, onMount, type JSX } from "solid-js";
 import { FloatingPortal } from "../components/FloatingPortal";
 import { hoverIntent } from "../components/hoverIntent";
-import { resolveRouteBlock, routeTitle, type PaneRouter, type Tab } from "../navigation/index";
-import { moveTabToPane, moveTabToSeamSplit, moveTabToSplitPane, layoutHasMultiplePanes, layoutRoot, windowOfPane } from "../navigation/index";
-import type { Route } from "../navigation/index";
+import { canCloseTab, moveTab, resolveRouteBlock, routeTitle, type PaneRouter, type Tab } from "../navigation/index";
+import type { Route } from "../navigation/leaf";
 import { formatForBlock, node as docNode } from "../document";
 import { EmojiText } from "../render/emoji";
 import { blockSummary } from "../render/block";
 import { dismissOnOutsidePointer, registerTransientLayer } from "../actions";
-import { MAIN_WINDOW_ID, isHTMLElementNode, newResizeObserver, useOwnerWindow } from "../windowRealm";
+import { isHTMLElementNode, newResizeObserver, useOwnerWindow } from "../windowRealm";
 import { isRtlContext } from "../base/dom";
 
 /** One predicate for the strip's ✕ and the overview's close button: closing is
  *  effective when another tab remains, or when this lone non-feed tab can close
  *  its whole split pane (the router's closeTab hands it to the pane close). */
 export function closeOffered(router: PaneRouter, t: Tab): boolean {
-  // A workspace window's last pane closes the window itself (src/navigation/panes.ts closePane).
-  const windowId = windowOfPane(router.paneId);
-  return router.tabs().length > 1 || (router.tabRoute(t).kind !== "journals"
-    && (layoutHasMultiplePanes(layoutRoot(windowId)) || windowId !== MAIN_WINDOW_ID));
+  return canCloseTab(router, t);
 }
 
 const DRAG_THRESHOLD_PX = 4;
@@ -204,16 +200,7 @@ export function tabDropTargetAt(
 }
 
 function applyTabDrop(sourcePaneId: string, tabId: string, target: TabDropTarget): boolean {
-  switch (target.kind) {
-    case "tab":
-      return moveTabToPane(sourcePaneId, tabId, target.paneId, target.index);
-    case "pane":
-      return moveTabToPane(sourcePaneId, tabId, target.paneId);
-    case "split":
-      return !!moveTabToSplitPane(sourcePaneId, tabId, target.paneId, target.side);
-    case "seam":
-      return !!moveTabToSeamSplit(sourcePaneId, tabId, target.path);
-  }
+  return moveTab(sourcePaneId, tabId, target);
 }
 
 // Tab strip: click to activate, middle-click to close, double-click to pin,

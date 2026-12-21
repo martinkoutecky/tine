@@ -35,7 +35,7 @@ export const BASELINE = path.join(SRC, "i18n/literals-baseline.json");
 function skipped(rel) {
   return /\.test\.tsx?$/.test(rel)
     || rel.startsWith("src/i18n/")
-    || rel === "src/interface/mock.ts"
+    || rel === "src/backends/mock.ts"
     || rel.endsWith(".d.ts")
     || rel.endsWith(".gen.ts");
 }

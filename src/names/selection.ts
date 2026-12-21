@@ -1,13 +1,12 @@
 import { absentLinkIsJournal } from "../journal";
 import { resolveName } from "../nameIndex";
 import { resolvedTarget } from "../pageIndex";
-import type { Route } from "../navigation/leaf";
 import type { PageKind, PageRead } from "../types";
 import { canonicalDisplay, canonicalLink, isGuide, ownerFileOf } from "./inventory";
 import type {
   BrandedPageTarget, CaptureAction, CaptureCommand, FileTarget,
   FilterAddress, IntentBrand, LoadedSlotLike, MissingTargetDisposition,
-  NamedPageLocation, NonEmptyPath, PageRouteLike, RowInput,
+  NamedPageLocation, NonEmptyPath, PageRouteLike, RouteLike, RowInput,
 } from "./types";
 
 const brandTarget = <T extends NamedPageLocation>(location: T): T & IntentBrand => location as T & IntentBrand;
@@ -54,17 +53,19 @@ export function matches(held: LoadedSlotLike | null | undefined, target: Branded
 
 /** Whether two routes reach the same destination for tab reuse (exact history equality
  *  remains separate). Never equates a same-name stray with its canonical owner. */
-export function sameDestination(a: Route, b: Route, exactEqual: (left: Route, right: Route) => boolean): boolean {
+export function sameDestination<R extends RouteLike>(a: R, b: R, exactEqual: (left: R, right: R) => boolean): boolean {
   if (exactEqual(a, b)) return true;
-  if (a.kind !== "page" || b.kind !== "page" || a.block !== b.block || a.blockPos !== b.blockPos) return false;
-  if ((a.day !== undefined || b.day !== undefined) && a.path && b.path) {
-    return a.path === b.path && (a.day === undefined || b.day === undefined || a.day === b.day);
+  if (a.kind !== "page" || b.kind !== "page") return false;
+  const left = a as PageRouteLike, right = b as PageRouteLike;
+  if (left.block !== right.block || left.blockPos !== right.blockPos) return false;
+  if ((left.day !== undefined || right.day !== undefined) && left.path && right.path) {
+    return left.path === right.path && (left.day === undefined || right.day === undefined || left.day === right.day);
   }
-  if (a.pageKind !== b.pageKind) return false;
-  const physicalPath = (r: typeof a): string | undefined =>
+  if (left.pageKind !== right.pageKind) return false;
+  const physicalPath = (r: PageRouteLike): string | undefined =>
     r.path ?? ownerFileOf(resolvedTarget(r.name, r.pageKind));
-  const path = physicalPath(a);
-  return path !== undefined && path === physicalPath(b);
+  const path = physicalPath(left);
+  return path !== undefined && path === physicalPath(right);
 }
 
 /** Whether a pathless journal name is no longer valid under the current journal format. */

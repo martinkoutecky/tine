@@ -5,7 +5,7 @@ import * as css from "./prefs/customCss";
 import { GraphPublish } from "./references/view/GraphPublish";
 import { applyCustomCssChange, injectCustomCss } from "./graph";
 import { loadGlobalCss, openCssEditor, setCssEditorText, flushCssEditor, retireGraphCssEditor } from "./prefs/cssEditor";
-import * as published from "./interface/publishedBackend";
+import * as published from "./interface/publishedFlags";
 import { setToasts, toasts } from "./toasts";
 import { expectOrderedIn } from "./testOrder.test.support";
 

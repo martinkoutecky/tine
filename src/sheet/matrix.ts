@@ -1,4 +1,5 @@
 import { clearOnBindingInvalidated } from "../binding";
+import { onDocumentChange } from "../document";
 
 export interface MatrixCell {
   blockId: string | null;
@@ -172,6 +173,11 @@ export function clearMatrixDimensionCache(): void {
   dimensionsByRow.clear();
 }
 clearOnBindingInvalidated(clearMatrixDimensionCache);
+onDocumentChange((change) => {
+  if (change.kind === "rows") invalidateMatrixDimensionsForRows(change.rows);
+  else if (change.kind === "all-rows") invalidateAllMatrixDimensions();
+  else if (change.kind === "reset") clearMatrixDimensionCache();
+});
 
 export function matrixDimensionCacheSizeForTests(): number {
   return dimensionEntries.size;

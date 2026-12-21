@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { backendMembers } from "./backendMembers.test.support";
-import { publishedBackend } from "./interface/publishedBackend";
+import { publishedBackend } from "./backends/publishedBackend";
 import { PUBLISHED_ABSENT_METHODS, PUBLISHED_ANSWERED_METHODS,
   PUBLISHED_CONSTANT_METHODS, PUBLISHED_REFUSED_METHODS } from "./publishedBackend.methods.test.support";
 

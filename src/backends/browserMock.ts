@@ -2,8 +2,7 @@
  * import, only outside Tauri and outside a published export, and only in a
  * build that carries it (the dev server, the tests and `npm run build:mock`).
  * The desktop production bundle contains neither the mock nor the core. */
-import type { Backend } from "./backend";
-import { OPTIONAL_METHODS } from "./optionalMethods";
+import { OPTIONAL_METHODS, type Backend } from "../interface";
 
 /** Additional optional desktop hooks the browser mock omits beyond the shared native-only set. */
 const MOCK_EXTRA_ABSENT_METHODS = new Set([
