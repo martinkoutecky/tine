@@ -1,4 +1,4 @@
-import type { DayDestination as SelectedDay, Route } from "../navigation/leaf";
+import type { DayDestination as SelectedDay } from "../document";
 import type { PageKind } from "../types";
 
 declare const intentBrand: unique symbol;
@@ -40,4 +40,10 @@ export type MissingTargetDisposition =
   | { readonly kind: "empty"; readonly name: string; readonly pageKind: PageKind }
   | { readonly kind: "retire"; readonly target: BrandedPageTarget };
 
-export type PageRouteLike = Extract<Route, { kind: "page" }>;
+export type PageRouteLike = (NamedPageLocation | SelectedDay) & {
+  kind: "page";
+  block?: string;
+  blockPos?: number[];
+};
+
+export type RouteLike = PageRouteLike | { readonly kind: string };

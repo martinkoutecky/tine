@@ -2,7 +2,7 @@ import { msg } from "../i18n";
 import { batch } from "solid-js";
 import { backend } from "../interface";
 import { bindingOwner, graphOwner, readOwned, writeOwned, type Owner } from "../owned";
-import type { PageFollower, PageLocation, RenameTarget } from "../navigation/leaf";
+import type { PageFollower, PageLocation, RenameTarget } from "./dayDestination";
 import { endEdit } from "../editorController";
 import { flushAll, unpublishedPages } from "./host/wiring";
 import { forgetPage, reloadDisposition, reloadPageIfStillSafe } from "./workingSet";

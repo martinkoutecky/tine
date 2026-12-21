@@ -11,7 +11,6 @@ export { displayPropertyPatch, isLegacyBareColumnList, mergeQueryAggregateValue,
 export { SEARCH_SYNTAX, friendlySearchToDsl, friendlySearchToSavedDsl, matcherMatches, parseSearchQuery, savedDslToFriendlySearch, searchSubstringSpans } from "./searchQuery";
 export { type BothFamilies, resultTruncated, withoutHostBlock } from "./queryMacroSupport";
 export { queryWorkspaceDsl } from "./queryWorkspaceDsl";
-export { noteQueryInput } from "./querySubscription";
 export { nextResultIndex } from "./resultNavigation";
 export { type SidebarQuery, sameSidebarQuery, validSidebarQuery } from "./sidebarQuery";
 export { type QueryRoutePatch, applyQueryRoutePatch, normalizeQueryPresentation } from "./queryRoutePatch";

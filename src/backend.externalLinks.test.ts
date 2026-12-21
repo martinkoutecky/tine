@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { publishedBackend } from "./interface/publishedBackend";
-import { mockBackend } from "./interface/mock";
+import { publishedBackend } from "./backends/publishedBackend";
+import { mockBackend } from "./backends/mock";
 
 afterEach(() => {
   vi.unstubAllGlobals();

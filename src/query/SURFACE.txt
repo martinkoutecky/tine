@@ -76,7 +76,6 @@ nextResultIndex  # why: quick switcher wraps result selection; batch-crate-wfeat
 normalizeFriendlyPageMatchScope
 normalizeQueryDisplayDraft
 normalizeQueryPresentation  # why: session validates restored presentations; batch-crate-wfeatures-F1c
-noteQueryInput  # why: the document host reports accepted edits to the mounted-query scheduler; batch-query
 onPageFilter
 pageRefFilter
 pageRowFieldValue

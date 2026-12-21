@@ -1,6 +1,5 @@
 import { t as translate } from "../i18n";
 import { revealOutlineBlock } from "./outlineViewport";
-import { revealCommentMarginFor } from "../comments/commentMargin";
 // Tab-based routing with per-tab navigation history. Each tab holds a back/
 // forward stack of routes; the active tab's current route drives the page view.
 // Middle-click opens links in a new tab. The whole tab session is persisted, so
@@ -20,8 +19,7 @@ import { navReuseTabs } from "../prefs/state";
 import { isMobilePlatform } from "../nativeChrome";
 import type { PageKind } from "../types";
 import { retirePdfNavigationIntent } from "./pdfNavigation";
-import { applyQueryRoutePatch, type QueryRoutePatch } from "../query";
-import { type PageFollower, type PageLocation, type PageTarget, type Route, type QueryPresentation, type QueryRoute, type PdfRoute } from "./routeTypes";
+import { notifyNavigation, routeStateHandler, type PageFollower, type PageLocation, type PageTarget, type QueryPresentation, type QueryRoute, type QueryRoutePatch, type PdfRoute, type Route } from "./routeTypes";
 import { mainWindow } from "../windowRealm";
 import { readingPlaceOf, restoreReadingPlace, type ReadingPlace } from "./readingPlace";
 import {
@@ -610,7 +608,7 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
   ) {
     const current = route();
     if (current.kind !== "query") return;
-    const next = applyQueryRoutePatch(current, patch);
+    const next = routeStateHandler("query")?.apply(current, patch) ?? null;
     if (!next) return;
     setTabs(tabs().map((tab) => {
       if (tab.id !== activeId()) return tab;
@@ -708,7 +706,7 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
         // query below can never match and the poll times out silently (GH #258).
         // Inside the poll because the page load is async.
         expandAncestors(id);
-        revealCommentMarginFor(id); // GH #845: a comment link shows a hidden margin
+        notifyNavigation({ kind: "reveal-block", blockId: id }); // GH #845: a comment link shows a hidden margin
       }
       const scroller = mainScroller();
       if (id) revealOutlineBlock(id, scroller);

@@ -1,7 +1,7 @@
-import type { PageMail } from "./ipc.gen";
-import type { PageRefusal, PublishedRevision } from "./ipc.gen";
+import type { PageMail } from "../interface/ipc.gen";
+import type { PageRefusal, PublishedRevision } from "../interface/ipc.gen";
 import { RetiredGraph, type MockGraph, type MockGraphSession } from "./mockGraph";
-import type { Backend } from "./backend";
+import type { Backend } from "../interface";
 
 /** The graph a mock page host writes: the browser core's memory graph (`mockGraph.ts`). */
 export type PageHostGraph = Pick<MockGraph, "current" | "reset">;

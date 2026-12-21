@@ -5,7 +5,7 @@ it("the hosted Big fixture carries the same identity absence as native parser pr
   await initParser();
   vi.stubGlobal("location", { search: "?big" });
   try {
-    const { mockBackend } = await import("./interface/mock");
+    const { mockBackend } = await import("./backends/mock");
     const page = await mockBackend().getPage("Big", "page");
     expect(page?.blocks).toHaveLength(2000);
     for (const block of page!.blocks) {

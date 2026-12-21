@@ -89,9 +89,9 @@ function browserCoreAssets(inWorker: boolean, mode: string): Plugin {
   const src = normalizePath(fileURLToPath(new URL("./src/", import.meta.url)));
   const coreDir = `${src}interface/wasm-core/`;
   const loader = `${src}interface/browserCore.ts`;
-  const mockEntry = `${src}interface/mock.ts`;
-  const importer = inWorker ? `${src}interface/publishedGraph.worker.ts` : MOCK_MODES.has(mode) ? `${src}interface/mockGraph.ts` : null;
-  const isMock = (id: string) => id.startsWith(`${src}interface/mock`) || id.startsWith(`${src}mock`);
+  const mockEntry = `${src}backends/mock.ts`;
+  const importer = inWorker ? `${src}backends/publishedGraph.worker.ts` : MOCK_MODES.has(mode) ? `${src}backends/mockGraph.ts` : null;
+  const isMock = (id: string) => id.startsWith(`${src}backends/mock`) || id.startsWith(`${src}mock`);
   return {
     name: "browser-core-assets",
     apply: "build",
@@ -99,7 +99,7 @@ function browserCoreAssets(inWorker: boolean, mode: string): Plugin {
       const chunks = Object.values(bundle).filter((file) => file.type === "chunk");
       const coreChunks = chunks.filter((chunk) => chunk.moduleIds.some((id) => id.startsWith(coreDir)));
       if (!inWorker && !importer && chunks.some((chunk) => chunk.moduleIds.some(isMock))) {
-        this.error(`A ${mode} build must not contain the browser mock (src/interface/mock*)`);
+        this.error(`A ${mode} build must not contain the browser mock (src/backends/mock*)`);
       }
       // Modules the bundle emits (rollup's graph also lists tree-shaken ones).
       const emitted = new Set(chunks.flatMap((chunk) => chunk.moduleIds));
@@ -126,7 +126,7 @@ function browserCoreAssets(inWorker: boolean, mode: string): Plugin {
         // The mock itself loads lazily too: no entry and no static import reaches it.
         const mock = chunks.find((chunk) => chunk.moduleIds.includes(mockEntry));
         if (!mock || mock.isEntry || chunks.some((chunk) => chunk.imports.includes(mock.fileName))) {
-          this.error("Expected the browser mock (src/interface/mock.ts) in a chunk reached only by a dynamic import");
+          this.error("Expected the browser mock (src/backends/mock.ts) in a chunk reached only by a dynamic import");
         }
       }
     },

@@ -1,5 +1,5 @@
 import { fromRow } from "../names";
-import { journalFeedDestination } from "../navigation/routeTypes";
+import { journalFeedDestination } from "../document";
 import { flushChangeKeys } from "../changeKeys";
 import { editorIn, maybeEditorIn } from "../tests/editorDriver";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";

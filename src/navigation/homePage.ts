@@ -70,7 +70,12 @@ export async function openConfiguredHomePage(): Promise<HomeOutcome> {
 }
 
 /** `g h`: the configured home page, else the Journals feed (OG's default home). */
-export function goHome(): void {
+export function goHome(opts?: { background?: boolean }): void {
+  if (opts?.background) {
+    const name = configuredHomePage();
+    if (name) void openHomeBackground(name);
+    return;
+  }
   void openConfiguredHomePage().then((outcome) => {
     if (outcome === "unresolved") open({ kind: "journals" });
   });

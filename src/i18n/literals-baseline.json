@@ -37,7 +37,7 @@
 "src/editor/templateVars.ts\tprop:label\tTEMPLATE_VARS\ttoday",
 "src/editor/templateVars.ts\tprop:label\tTEMPLATE_VARS\ttomorrow",
 "src/editor/templateVars.ts\tprop:label\tTEMPLATE_VARS\tyesterday",
-"src/interface/mockJournalFiles.ts\tprop:title\tlistJournalConflicts\tFriday, 26-06-2026",
+"src/backends/mockJournalFiles.ts\tprop:title\tlistJournalConflicts\tFriday, 26-06-2026",
 {"site":"src/sheet/restructure.ts\tui-flow\tNONE_LABEL\t(none)","reason":"Grouping sentinel written into authored blocks and read back by flatten; graph content, never translated."},
 "src/toasts.ts\ttoast\tpushToastUnique\t{content}"
 ]

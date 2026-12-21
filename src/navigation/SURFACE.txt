@@ -1,27 +1,17 @@
-AppRoute  # why: deep-link route type read by moved shell chrome; batch/unit-finish-19a-moves
-EdgeRect  # why: moved to its owner; batch/unit-finish-19a-moves
 LayoutNode
 NavDirection  # why: type pane and sheet movement; batch-crate-wnavigation-7b
 OpenTarget
 PageLoadError  # why: load error view rendered by Page; batch/unit-finish-19a-moves
-PageTarget  # why: route target type read by moved shell chrome; batch/unit-finish-19a-moves
 PaneContext  # why: pane context for page and embed views; batch/unit-wnavigation-home
 PaneDirection  # why: moved to its owner; batch/unit-finish-19a-moves
-PaneEdgeRect  # why: moved to its owner; batch/unit-finish-19a-moves
 PaneEdgeSide  # why: moved to its owner; batch/unit-finish-19a-moves
-PaneGeometry  # why: moved to its owner; batch/unit-finish-19a-moves
-PaneRect  # why: moved to its owner; batch/unit-finish-19a-moves
 PaneRouter
 PaneSnapshot
 ParsedWindow  # why: reopen saved workspace windows; batch-navigation
 PersistedSession  # why: store workspace snapshots; batch-navigation
 PinnedPathRefusal  # why: classify path-pinned route load refusals; batch/step-wrender-components-owners
-Rect  # why: moved to its owner; batch/unit-finish-19a-moves
-Route  # why: route union type read by moved shell chrome; batch/unit-finish-19a-moves
-SeamRect  # why: moved to its owner; batch/unit-finish-19a-moves
 Tab
 Where
-WindowGeometry  # why: restore window bounds; batch-navigation
 WorkspaceWindowSession  # why: connect window lifecycle hooks; batch-navigation
 activePane  # why: route zoom keys using the focused pane's current route; batch-pane-focus
 adjustPaneSize
@@ -32,6 +22,7 @@ appBackAvailable  # why: probe swipe availability; batch-navigation
 applyParsedSession  # why: switch workspaces; batch-navigation
 blockLink  # why: copy authored block links; batch-navigation
 buildPersistedSession  # why: capture the active workspace; batch-navigation
+canCloseTab  # why: tab close predicate read by shell chrome instead of pane/window internals; batch/unit-finish-19a-lower
 closePane
 computePaneGeometry  # why: moved to its owner; batch/unit-finish-19a-moves
 configuredHomePage  # why: read configured graph home page for query macros; batch/unit-wnavigation-home
@@ -71,18 +62,13 @@ linkAuxClick
 linkMouseDown
 mainRouter
 makeQueryRoute
-mobileDrawerMode  # why: drawer layout predicate read by moved shell chrome; batch/unit-finish-19a-moves
 moveActiveTabInDirection
-moveTabToPane
-moveTabToSeamSplit
-moveTabToSplitPane
+moveTab  # why: unified tab move verb read by shell chrome instead of three moveTabTo* helpers; batch/unit-finish-19a-lower
 navDirectionForKey  # why: map sheet arrow keys; batch-crate-wnavigation-7b
-nearestPane  # why: moved to its owner; batch/unit-finish-19a-moves
 nearestPaneInDirection  # why: moved to its owner; batch/unit-finish-19a-moves
 observeViewportWindow  # why: observe visible blocks and references; batch-crate-wnavigation-7b
 open
 openConfiguredHomePage  # why: open configured home page on graph load without a saved session; batch/unit-wnavigation-home
-openHomeBackground  # why: home-tab opener read by moved shell chrome; batch/unit-finish-19a-moves
 openJournalDay  # why: follow inline journal links; batch-crate-wnavigation-7b
 openJournalsFromClick  # why: handle sidebar and toolbar gestures; batch-crate-wnavigation-7b
 openOutboundLink  # why: moved to its owner; batch/unit-finish-19a-moves
@@ -93,15 +79,13 @@ pageLink  # why: copy and report page links; batch-navigation
 pageTargetFromFeedPage
 pageTargetFromRoute
 paneRouter
-parseAppRoute  # why: deep-link parser read by moved shell chrome; batch/unit-finish-19a-moves
+parseExternalLink  # why: single external-link parser for shell deep-link intake; batch/unit-finish-19a-lower
 parsePersistedSession  # why: validate parked workspaces; batch-navigation
-parseTineLink  # why: deep-link parser read by moved shell chrome; batch/unit-finish-19a-moves
 pdfNavigationIntent  # why: moved with pdfNavigation.ts to its owner, named by pdf; batch-unit-finish-18b
 prepareWorkspaceRecovery  # why: recover the active workspace; batch-navigation
 readJournalTarget  # why: load journal feed days; batch-crate-wnavigation-7b
 refusedPageOpen  # why: compare resolved page read against exact path-pinned route selection; batch/step-wrender-components-owners
 removePageTargetAcrossPanes
-replaceSidebarItem  # why: right-sidebar replacement verb read by moved shell chrome; batch/unit-finish-19a-moves
 reportLinkOpenFailure  # why: moved to its owner; batch/unit-finish-19a-moves
 requestAppQuit  # why: dispatch the quit command; batch-crate-wnavigation-7b
 resetPaneLayoutToSingle
@@ -114,16 +98,14 @@ rewritePagesAcrossPanes
 routeTitle
 routedPage  # why: read the focused pane's page route for query and navigation context; batch-crate-wnavigation
 sameRoute
-scheduleSessionSave
 setSessionWorkspaceId  # why: associate saves with the active workspace; batch-navigation
 setSplitRatio
 splitPane
 splitPaneAtSeam
 splitRootAtEdge
 subscribeCurrentPage  # why: answer native page requests; batch-crate-wnavigation-7b
-tabDepths  # why: tab hierarchy depths read by moved shell chrome; batch/unit-finish-19a-moves
+tabsOf  # why: visible tab rows of a window read by sidebar chrome instead of tabDepths; batch/unit-finish-19a-lower
 togglePaneMaximize
 visibleLayoutNode
 whereOf
-windowOfPane
 withFileConsent  # why: moved with fileConsent.ts to its owner, named by render; batch/unit-finish-19a-moves

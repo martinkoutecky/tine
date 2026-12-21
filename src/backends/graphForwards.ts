@@ -1,9 +1,8 @@
 /** The one forward table from `Backend` graph questions to browser core
  * commands (ADR 0081). The published export and the browser mock both spread
  * it, so a question the core answers has exactly one browser adapter. */
-import type { Backend } from "./backend";
-import type { Commands, ConfigProblem, GraphMeta } from "./ipc.gen";
-import type { GraphRead } from "./publishedGraphRpc";
+import type { Backend, GraphRead } from "../interface";
+import type { Commands, ConfigProblem, GraphMeta } from "../interface/ipc.gen";
 
 type Reply<K extends keyof Commands> = Commands[K]["result"];
 
@@ -28,7 +27,7 @@ export function graphReads(graphRead: GraphRead) {
     pageBacklinkCounts: () => read("page_backlink_counts_json"),
     resolvePage: (name, kind) => read("resolve_page_json", name, kind === "journal"),
     pageAliasGroup: name => read("page_alias_group_json", name),
-    publishedPage: title => read<import("./ipc.gen").PageEntry | null>("published_page_json", title),
+    publishedPage: title => read<import("../interface/ipc.gen").PageEntry | null>("published_page_json", title),
     getPage: (name, kind) => read<Reply<"get_page">>("get_page_json", name, kind === undefined ? undefined : kind === "journal"),
     journalDay: day => read<Reply<"journal_day">>("get_page_by_path_json", "", BigInt(day)),
     async getPageByPath(path, source) {

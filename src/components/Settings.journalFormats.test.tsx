@@ -8,7 +8,7 @@ import { applyChangeSummary } from "../changeSummary";
 import { applyConfigDerivedState } from "../graph";
 import { backend } from "../interface/backend";
 import { applyTemplateVars } from "../editor/templateVars";
-import { mockBackend } from "../interface/mock";
+import { mockBackend } from "../backends/mock";
 import { setToasts, toasts } from "../toasts";
 import { type GraphMeta } from "../types";
 import golden from "../../tests/fixtures/og-journal-formats.json";

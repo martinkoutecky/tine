@@ -342,9 +342,6 @@ test("src/sheet is entered through its index only", () => {
     "src/site.test.tsx": 'export { SheetTable } from "./sheet/SheetTable";\n',
     "src/tests/driver.ts": 'export { config } from "../sheet/config";\n',
     "src/testSetup.render.ts": 'export type S = typeof import("./sheet/config");\n',
-    "src/document/history.ts": 'export { matrix } from "../sheet/matrix";\n',
-    "src/document/workingSet.ts": 'export { matrix } from "../sheet/matrix";\n',
-    "src/navigation/panes.ts": 'export { selection } from "../sheet/selection";\n',
     "src/query/queryDisplayDraft.ts": 'export { aggregate } from "../sheet/aggregate";\nexport { presentation } from "../sheet/tablePresentation";\n',
     "src/query/queryViewProperties.ts": 'export { aggregate } from "../sheet/aggregate";\n',
   };
@@ -355,8 +352,6 @@ test("src/sheet is entered through its index only", () => {
     "src/deep-dynamic.ts": 'export const lazy = () => import("./sheet/SheetTable");\n',
     "src/deep-reexport.ts": 'export { config } from "./sheet/config";\n',
     "src/deep-type.ts": 'import type { Config } from "./sheet/config";\nexport const c: Config = 1;\n',
-    "src/document/history.ts": 'export { config } from "../sheet/config";\n',
-    "src/navigation/panes.ts": 'export { SheetTable } from "../sheet";\n',
     "src/query/queryDisplayDraft.ts": 'export { SheetTable } from "../sheet";\n',
     "src/query/queryViewProperties.ts": 'export { presentation } from "../sheet/tablePresentation";\n',
   }), [
@@ -364,8 +359,6 @@ test("src/sheet is entered through its index only", () => {
     "sheet-index-only: src/deep-dynamic.ts -> src/sheet/SheetTable.tsx",
     "sheet-index-only: src/deep-reexport.ts -> src/sheet/config.ts",
     "sheet-index-only: src/deep-type.ts -> src/sheet/config.ts",
-    "sheet-document-matrix-only: src/document/history.ts -> src/sheet/config.ts",
-    "sheet-panes-selection-only: src/navigation/panes.ts -> src/sheet/index.ts",
     "sheet-query-aggregate-only: src/query/queryViewProperties.ts -> src/sheet/tablePresentation.ts",
     "sheet-query-draft-codecs-only: src/query/queryDisplayDraft.ts -> src/sheet/index.ts",
   ].sort());
@@ -390,16 +383,16 @@ test("feature folders are entered through their indexes only", () => {
     }), ["deep-dynamic", "deep-reexport", "deep-type"].map(source =>
       `${folder}-index-only: src/${source}.ts -> src/${folder}/view.ts`));
   }
-  const comments = {
-    "src/comments/index.ts": 'export { reveal } from "./commentMargin";\n',
-    "src/comments/commentMargin.ts": "export const reveal = 1;\n",
-    "src/navigation/router.ts": 'export { reveal } from "../comments/commentMargin";\n',
+  const pdf = {
+    "src/pdf/index.ts": 'export { own } from "./pdfOwnership";\n',
+    "src/pdf/pdfOwnership.ts": "export const own = 1;\n",
+    "src/graph.ts": 'export { own } from "./pdf/pdfOwnership";\n',
   };
-  assert.deepEqual(violations(comments), []);
+  assert.deepEqual(violations(pdf), []);
   assert.deepEqual(violations({
-    ...comments,
-    "src/navigation/router.ts": 'export { reveal } from "../comments";\n',
-  }), ["comments-router-margin-only: src/navigation/router.ts -> src/comments/index.ts"]);
+    ...pdf,
+    "src/graph.ts": 'export { own } from "./pdf";\n',
+  }), ["pdf-graph-ownership-only: src/graph.ts -> src/pdf/index.ts"]);
 });
 
 test("src/text and src/render/export are entered through their index only, and src/document never imports src/editor", () => {
@@ -464,21 +457,22 @@ test("src/interface is entered through its index only, and @tauri-apps/api/core 
     "src/interface/index.ts": 'export { backend } from "./backend";\n',
     "src/interface/backend.ts": 'import { invoke } from "@tauri-apps/api/core";\nexport const backend = () => invoke;\nexport type Backend = unknown;\n',
     "src/interface/wasmBytes.ts": "export const base64ToBytes = () => new Uint8Array();\n",
-    "src/interface/mock.ts": "export const mock = 1;\n",
+    "src/interface/browserCore.ts": "export const loadBrowserCore = () => 1;\n",
+    "src/interface/internal.ts": "export const secret = 1;\n",
     "src/interface/ipc.gen.ts": 'export const k = () => import("@tauri-apps/api/core");\n',
     "src/text/parse.ts": 'import { base64ToBytes } from "../interface/wasmBytes";\nexport const p = base64ToBytes;\n',
     "src/consumer.ts": 'import { backend } from "./interface";\nexport const z = backend;\n',
-    "src/deep.test.ts": 'import { mock } from "./interface/mock";\nimport { invoke } from "@tauri-apps/api/core";\nexport const t = [mock, invoke];\n',
+    "src/deep.test.ts": 'import { secret } from "./interface/internal";\nimport { invoke } from "@tauri-apps/api/core";\nexport const t = [secret, invoke];\n',
   };
   assert.deepEqual(violations(iface), []);
   assert.deepEqual(violations({
     ...iface,
     "src/deep-type.ts": 'import type { Backend } from "./interface/backend";\nexport type B = Backend;\n',
-    "src/deep-mock.ts": 'export const lazy = () => import("./interface/mock");\n',
+    "src/deep-internal.ts": 'export const lazy = () => import("./interface/internal");\n',
     "src/deep-wasm.ts": 'import { base64ToBytes } from "./interface/wasmBytes";\nexport const w = base64ToBytes;\n',
     "src/raw-invoke.ts": 'import { invoke } from "@tauri-apps/api/core";\nexport const run = invoke;\n',
   }), [
-    "interface-index-only: src/deep-mock.ts -> src/interface/mock.ts",
+    "interface-index-only: src/deep-internal.ts -> src/interface/internal.ts",
     "interface-index-only: src/deep-type.ts -> src/interface/backend.ts",
     "interface-wasm-bytes-only: src/deep-wasm.ts -> src/interface/wasmBytes.ts",
     "tauri-core-interface-only: src/raw-invoke.ts -> @tauri-apps/api/core",

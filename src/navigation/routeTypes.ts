@@ -1,79 +1,10 @@
-import type { JournalDayAnswer, PageKind, PageRead } from "../types";
-import type { FriendlyPageMatchScope, ViewKind, QueryDisplayDraft } from "../query";
-import type { BrandedPageTarget, NamedPageLocation } from "../names";
+import type { DisplayDraft as QueryDisplayDraft, FriendlyPageMatchScope, ViewKind } from "../interface/ipc.gen";
+import type { BrandedPageTarget } from "../names";
+import type { PageFollower, PageLocation, RenameTarget } from "../document";
 
-declare const selectedDay: unique symbol;
-
-/** A journal route holds the owner's exact file or creation proposal. */
-export type DayDestination = {
-  readonly [selectedDay]: true;
-  readonly name: string;
-  readonly pageKind: PageKind;
-  readonly path: string;
-  readonly day: number;
-  readonly proposed: boolean;
-};
-
-export type PageLocation = NamedPageLocation | DayDestination;
-
+export type { PageFollower, PageLocation, RenameTarget };
 /** The page address supplied to a route, including any file or day the caller holds. */
 export type PageTarget = BrandedPageTarget;
-
-/** The served claims, after a miss. Ordinary drafts remain pathless. */
-export function writtenProposal([name, path, day]: NonNullable<import("../interface/ipc.gen").Commands["written_proposal"]["result"]>): PageTarget {
-  return day === null
-    ? ({ name, pageKind: "page" } as BrandedPageTarget)
-    : dayDestination(name, "journal", path, day, true);
-}
-
-function dayDestination(name: string, pageKind: PageKind, path: string, day: number, proposed: boolean): DayDestination {
-  return { name, pageKind, path, day, proposed } as DayDestination;
-}
-
-/** Decode the day owner's direct answer, keeping the file's own ordinal. */
-export function selectedJournalDay(answer: JournalDayAnswer) {
-  if (answer.journal!.unreadable) {
-    const [path, reason] = answer.journal!.unreadable;
-    throw new Error(`${path}: ${reason}`);
-  }
-  const page = answer.page;
-  if (!page || page.day !== answer.journal!.day) return null;
-  return { page, target: dayDestination(page.name, page.kind, page.id, page.day, answer.journal!.proposed) };
-}
-
-/** Decode a feed row produced by the day owner. */
-export function journalFeedDestination(page: PageRead): DayDestination | undefined {
-  if (page.day === undefined) return undefined;
-  return dayDestination(page.name, page.kind, page.id, page.day, page.proposed === true);
-}
-
-type LoadedDay = { name: string; kind: PageKind; day?: number; id?: string; proposalPath?: string };
-
-/** Whether the day destination selected now matches the one held (path and file state): a held proposal that turned
- *  into an existing file on the same path was created by another writer, so a carry or share into it refuses instead
- *  of writing into a file the user did not confirm. */
-export function sameDayDestination(held: Pick<DayDestination, "path" | "proposed">, now: DayDestination): boolean {
-  return held.path === now.path && held.proposed === now.proposed;
-}
-
-/** Use the address of a file or proposal already admitted to the working set. */
-export function loadedDayDestination(page: LoadedDay): DayDestination | undefined {
-  const path = page.id ?? page.proposalPath;
-  if (!path || page.day === undefined) return undefined;
-  return dayDestination(page.name, page.kind, path, page.day, page.id === undefined);
-}
-
-/** Check the held slot and path in O(1), including after a proposal's first save. */
-export function holdsDayDestination(page: LoadedDay | undefined, target: DayDestination): boolean {
-  return page?.name === target.name && page.day === target.day && (page.id ?? page.proposalPath) === target.path;
-}
-
-/** A named rename can guard a file while its initiating route remains pathless. */
-export type RenameTarget = PageLocation & { expectedPath?: string };
-
-/** Where a page now lives, for a view that showed `page`; null when it is not
- *  the page that moved. A rename's one answer for views of a moved page. */
-export type PageFollower = (page: PageLocation) => PageLocation | null;
 
 export type QueryPresentation = ViewKind;
 
@@ -142,3 +73,23 @@ export function parseBlockPos(raw: unknown): number[] | null {
   if (!Array.isArray(raw) || raw.length === 0 || raw.length > 256) return null;
   return raw.every((n) => Number.isSafeInteger(n) && n >= 0 && n <= 1_000_000) ? raw.slice() as number[] : null;
 }
+
+export type QueryRoutePatch = Partial<Pick<QueryRoute,
+  "source" | "sourceKind" | "presentation" | "pageMatchScope" | "pagePresentation" | "blockPresentation" | "pageDisplay" | "blockDisplay">>;
+export interface RouteStateHandler<R = Route, P = unknown> { normalize: (raw: Record<string, unknown>) => R | null; apply: (current: R, patch: P) => R | null; }
+const routeStateHandlers: Record<string, RouteStateHandler<any, any>> = Object.create(null);
+export function registerRouteState<K extends Route["kind"], P = unknown>(kind: K, handler: RouteStateHandler<Extract<Route, { kind: K }>, P>): void { routeStateHandlers[kind] = handler; }
+export function routeStateHandler<K extends Route["kind"]>(kind: K): RouteStateHandler<Extract<Route, { kind: K }>, any> | undefined { return routeStateHandlers[kind]; }
+export type ExternalPdfRead = (signal: AbortSignal) => Promise<Uint8Array>;
+export type NavigationNotice =
+  | { readonly kind: "reveal-block"; readonly blockId: string } | { readonly kind: "pane-focus-changed"; readonly paneId: string }
+  | { readonly kind: "pane-pointerdown" } | { readonly kind: "authorize-external-pdf"; readonly viewId: string; readonly filename: string; readonly read: ExternalPdfRead };
+const navigationListeners: ((notice: NavigationNotice) => void)[] = [];
+export function onNavigationNotice(listener: (notice: NavigationNotice) => void): () => void {
+  navigationListeners.push(listener);
+  return () => { const i = navigationListeners.indexOf(listener); if (i >= 0) navigationListeners.splice(i, 1); };
+}
+export function notifyNavigation(notice: NavigationNotice): void { for (const listener of [...navigationListeners]) listener(notice); }
+let splitAnchorProvider: () => string | null = () => null;
+export function installSplitAnchorProvider(provider: () => string | null): void { splitAnchorProvider = provider; }
+export function takeSplitAnchor(): string | null { return splitAnchorProvider(); }

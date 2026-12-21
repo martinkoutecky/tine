@@ -2,7 +2,6 @@ import { createSignal } from "solid-js";
 import { backend } from "../interface";
 import type { WindowEvents } from "../interface/ipc.gen";
 import { filePref, readFileString } from "./index";
-import { rememberableLinkScheme } from "../names";
 import { loadPreference, preferenceChangedElsewhere, preferenceRevision, writePreference } from "./preferenceWrites";
 import { revisionOwner, writeOwned } from "../owned";
 import { msg, t } from "../i18n";
@@ -10,6 +9,9 @@ import { msg, t } from "../i18n";
 // A JSON array in the existing device-local string accessor: no graph writes or sync.
 const SETTING = filePref("always_open_link_schemes");
 const origin = crypto.randomUUID();
+let linkSchemePolicy: (scheme: string) => boolean = () => false;
+/** Names installs its scheme-rememberability policy so prefs stays below document/names. */
+export function installLinkSchemePolicy(policy: (scheme: string) => boolean): void { linkSchemePolicy = policy; }
 const [schemes, setSchemes] = createSignal(decode(SETTING.defaultValue));
 export const rememberedLinkSchemes = schemes;
 let loaded: Promise<void> | undefined;
@@ -32,7 +34,7 @@ function decode(value: string): string[] {
   const parsed: unknown = JSON.parse(value);
   return Array.isArray(parsed)
     ? [...new Set(parsed.filter((scheme): scheme is string => typeof scheme === "string")
-      .map(scheme => scheme.toLowerCase()).filter(rememberableLinkScheme))].sort()
+      .map(scheme => scheme.toLowerCase()).filter(linkSchemePolicy))].sort()
     : [];
 }
 
@@ -54,7 +56,7 @@ export function loadLinkSchemeSettings(): Promise<void> {
  * preference queue. A failure rolls back and reports. No I/O on normal opens. */
 export function setLinkSchemeRemembered(scheme: string, remember: boolean): void {
   scheme = scheme.toLowerCase();
-  if (!rememberableLinkScheme(scheme)) return;
+  if (!linkSchemePolicy(scheme)) return;
   const next = schemes().filter(value => value !== scheme);
   if (remember) next.push(scheme);
   next.sort();

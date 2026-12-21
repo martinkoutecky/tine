@@ -17,15 +17,15 @@ import { msg } from "./i18n";
 import { createEffect, createRoot } from "solid-js";
 import { clearDelegatedEvents, delegateEvents, DelegatedEvents } from "solid-js/web";
 import { invokeNative, invokeNativeIfReady, isTauri, isPublishedExport } from "./interface";
-import type { Commands, WindowEvents } from "./interface/ipc.gen";
+import type { Commands, WindowEvents, WindowGeometry } from "./interface/ipc.gen";
 import { platformKind } from "./nativeChrome";
 import { endEdit } from "./editorController";
 import { flushAll } from "./document";
 import {
   createWindowLayout, dropWindowLayout, installWorkspaceWindowCloser, restorePaneLayout, type LayoutNode,
-  scheduleSessionSave, type PaneSnapshot, type ParsedWindow, type WindowGeometry, type WorkspaceWindowSession,
+  type PaneSnapshot, type ParsedWindow, type WorkspaceWindowSession,
 } from "./navigation";
-import type { Route } from "./navigation/leaf";
+import { scheduleSessionSave, type Route } from "./navigation/leaf";
 import { pushToast } from "./toasts";
 import { applyZoomToWebview, interfaceZoom } from "./prefs/state";
 import { MAX_WORKSPACE_WINDOWS, isHTMLElementNode, mainWindow, registerWindow } from "./windowRealm";

@@ -1,5 +1,5 @@
 import { msg } from "../i18n";
-import { revealOutlineBlock } from "../navigation/leaf";
+import { onNavigationNotice, revealOutlineBlock } from "../navigation/leaf";
 import { blockIsGridView, blockIsOpaqueSheetView, blockSubtreeMarkdown, commentsFirst, cycleTasks, deleteRoots, depthsOf, indentRoots, mergeBlocks, moveRoots, node, outdentRoots, registerSelectedRootsProvider, selectionOrder, setHeadings, type HeadingState, type OutlineScope } from "../document";
 import { batch, createSignal, createRoot, createMemo, createComputed, getOwner, onCleanup, runWithOwner, untrack, type Accessor } from "solid-js";
 import { ChangeKeyRegistry } from "../changeKeyRegistry";
@@ -18,6 +18,7 @@ installEditingStarted((owner) => { editingStarted(owner); clearSelection(); });
 clearOnBindingInvalidated(() => { clearSelection(); resetCellSelection(); });
 // Eviction keeps the pages of selected blocks loaded.
 registerSelectedRootsProvider(topSelected);
+onNavigationNotice((notice) => { if (notice.kind === "pane-focus-changed") clearSelection(); });
 
 let activeSelectionScope: OutlineScope | null = null;
 type SelectionSurface = { parent?: SelectionSurface };

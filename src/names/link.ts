@@ -3,6 +3,7 @@
 // image classification, browser handoff, media HTTP policy, and published
 // asset URLs. All rules run in Rust through Wasm; this module only brands
 // `AssetName` and passes browser URL-parser facts where needed.
+import { installLinkSchemePolicy } from "../prefs/state";
 import {
   link_anchor_route,
   link_browser_handoff,
@@ -120,6 +121,7 @@ export function iconName(url: Extract<Url, { type: "search" | "file" | "page_ref
 export function linkScheme(dest: string): string | null { return link_scheme_name(head(dest)) ?? null; }
 export function refusedLinkScheme(scheme: string): boolean { return link_refused_scheme(scheme); }
 export function rememberableLinkScheme(scheme: string): boolean { return linkScheme(`${scheme}:`) === scheme && anchorDecision(`${scheme}:`) === "defer" && !NATIVE_SCHEMES.includes(scheme); }
+installLinkSchemePolicy(rememberableLinkScheme);
 export function anchorDecision(dest: string): AnchorDecision { return ROUTES[link_anchor_route(head(dest))]; }
 export function isSchemeLess(decision: AnchorDecision): boolean { return decision === "relative" || decision === "drive"; }
 export function anchorKeepsHref(decision: AnchorDecision): boolean { return decision === "relative" || decision === "web" || decision === "mail"; }

@@ -9,11 +9,10 @@ import { CommentSurface, openThreadsMacroBody, setCommentReviewAuthor } from "..
 import { resizeSidebar, commitSidebarWidth, setLeftSidebarReserve } from "../sidebarSizing";
 import { For, Match, Show, Switch, batch, createEffect, createSignal, createUniqueId, onCleanup, onMount, untrack, type JSX } from "solid-js";
 import { claimSidebarSlot, placeSidebarCard, rightSidebar, rightSidebarFocusRequest, rightSidebarOpen, toggleRightSidebar, closeRightSidebarItem, closeOtherRightSidebarItems, collapseOtherRightSidebarItems, moveRightSidebarItem, closeAllRightSidebarItems, setRightSidebarItemCollapsed, setAllRightSidebarItemsCollapsed, rightSidebarWidth, sidebarOpen, sidebarWidth, sidebarSurface, registerRightSidebarClosePreparation, removeDeletedFileFromNavigation, replaceSidebarBlock, type SidebarBlock, type SidebarItem, type SidebarPage, type SidebarQuery } from "../ui";
-import { replaceSidebarItem } from "../navigation/index";
+import { replaceSidebarItem } from "./sidebarReplace";
 import "../styles/rightSidebarReorder.css";
 import { graphEpoch } from "../graphSession";
-import { mobileDrawerMode } from "../navigation/index";
-import type { PageTarget } from "../navigation/index";
+import { mobileDrawerMode, type PageTarget } from "../navigation/leaf";
 import { FloatingPortal } from "../components/FloatingPortal";
 import { MobileDrawerPanel, dismissDrawerAndRestore } from "../components/MobileDrawerShell";
 import { nearestAncestors } from "../render/blockTrail";

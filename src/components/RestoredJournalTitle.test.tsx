@@ -8,7 +8,7 @@ import { applyConfigDerivedState } from "../graph";
 import { setGraphMeta } from "../graphSession";
 import { GRAPH_CONFIG_DEFAULTS } from "../graphConfigDefaults.gen";
 import { setJournalFormats } from "../journal";
-import { mockBackend } from "../interface/mock";
+import { mockBackend } from "../backends/mock";
 import { paneRouter, resetPaneLayoutToSingle, sameRoute } from "../navigation";
 import { PaneContext } from "../navigation";
 import type { Route } from "../navigation/leaf";

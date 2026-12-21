@@ -15,7 +15,7 @@ import { setGraphMeta, bumpGraphEpoch, bumpPageInventoryRev, graphConfig, graphM
 import { applyTaskWorkflow, setRightSidebar, seedFavorites, pruneSidebarBlocks, refreshJournalConflicts, refreshSyncConflicts, clearRecent, graphTransitioning, setGraphTransitioning, followPagesInNavigation, resetLeftSidebarSections, closePageProps, setAudioPlayer } from "./ui";
 import { dismissToast, pushToast } from "./toasts";
 import { restartTine } from "./update";
-import { bindHost, resetStore, flushAllUnsettled, createPage, CreatePageRefusal, isBlockMoving, isConflicted, isDirty, isSaving, loadedPage, mainPages, node as docNode, journalTemplatePage, demoJournalPage, installRenameRefreshHandler, renamePageOnDisk, favoritesArrangementPage, favoritesArrangementBlocks, tryFreezeGraphRewrite, ensurePageLoaded, journalWorkingPage } from "./document";
+import { bindHost, resetStore, flushAllUnsettled, createPage, CreatePageRefusal, isBlockMoving, isConflicted, isDirty, isSaving, loadedPage, mainPages, node as docNode, journalTemplatePage, demoJournalPage, installRenameRefreshHandler, renamePageOnDisk, favoritesArrangementPage, favoritesArrangementBlocks, tryFreezeGraphRewrite, ensurePageLoaded, journalWorkingPage, selectedJournalDay, type PageFollower, type PageLocation, type RenameTarget } from "./document";
 import { favoritesPublished, installFavoritesPageDoor } from "./favorites";
 import { clearAssetBlobCache } from "./assetCache";
 import {
@@ -23,7 +23,6 @@ import {
   rewritePagesAcrossPanes, open, hasRestoredSession, openConfiguredHomePage,
 } from "./navigation";
 import { fromRow } from "./names";
-import { selectedJournalDay, type PageFollower, type PageLocation, type RenameTarget } from "./navigation/leaf";
 import { journalClock, localDayKey, onDayRollover, setJournalFormats } from "./journal";
 import { changed } from "./changeKeys";
 import { errorFamily } from "./errorFamily";

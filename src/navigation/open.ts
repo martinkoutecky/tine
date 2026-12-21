@@ -29,7 +29,7 @@
 // default-suppression a gesture needs BEFORE the click finishes) and `linkAuxClick` (the completed middle-click).
 // Surfaces that skipped either half showed browser autoscroll / PRIMARY-paste or plain-click-only behavior
 // instead of the contract.
-import { blockRef, node } from "../document";
+import { blockRef, installShareReveal, node } from "../document";
 import { captureEditIntent, captureTyping } from "../editorController";
 import { latestOwner } from "../owned";
 import { fromRow, isGuide, resolveForPlacement } from "../names";
@@ -178,6 +178,7 @@ function loadedBlock(id: string): OpenTarget | null {
   const ref = blockRef(id);
   return fromRow({ name: ref.page, pageKind: ref.pageKind, path: ref.path, block: ref.uuid });
 }
+installShareReveal((day, block) => open({ ...day, block }, "here", { show: "in-page" }));
 
 /** The page route of the focused pane, or of a route snapshot the caller already read. O(1), no I/O. */
 function routedPage(route: Route = focusedRouter().route()): Extract<Route, { kind: "page" }> | undefined {

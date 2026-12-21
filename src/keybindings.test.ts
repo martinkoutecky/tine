@@ -37,7 +37,7 @@ import { clearSelection, hasSelection, moveSelection, selectBlock, selectedIds }
 import { loadSingle } from "./document/workingSet";
 import { doc, setDoc } from "./document/model";
 import { editingId, endEdit, startEditing } from "./editorController";
-import { pluginManager } from "./plugins/manager";
+import { pluginManager } from "./plugins";
 import { current as currentRouter } from "./navigation";
 import type { PaneSnapshot } from "./navigation/router";
 import type { GraphMeta } from "./types";

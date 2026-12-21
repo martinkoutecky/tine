@@ -20,8 +20,6 @@ import { COMMAND_POLICY, NativePassThrough } from "./ipc.gen";
 import type { GraphMeta, MergeDecision, PageDto, PageEntry, PageKind, WindowRead } from "../types";
 import { dbg } from "../debug";
 import type { EditKinds } from "../editKind";
-import { browserMockBackend } from "./browserMock";
-import { isPublishedExport, publishedBackend } from "./publishedBackend";
 
 import { nativeTineLinks, type NativeTineLinks } from "../nativeTineLinks";
 import { CLIPBOARD_BYTE_LIMIT_ERROR } from "./clipboardImage";
@@ -602,10 +600,22 @@ export type Backend =
   & Pick<BackendAdaptations, "publishedPage">;
 
 let _backend: Backend | null = null;
+let _browserBackend: (() => Backend) | null = null;
+
+/** The shell installs the browser backend factory (published export or dev mock) once at startup. */
+export function installBackend(factory: () => Backend): void {
+  if (_browserBackend) return;
+  _browserBackend = factory;
+  _backend = null;
+}
 
 export function backend(): Backend {
   if (!_backend) {
-    _backend = isTauri() ? new TauriBackend() : isPublishedExport() ? publishedBackend() : browserMockBackend();
+    const testFactory = (globalThis as Record<symbol, (() => Backend) | undefined>)[Symbol.for("tine.testBrowserBackend")];
+    if (isTauri()) _backend = new TauriBackend();
+    else if (_browserBackend) _backend = _browserBackend();
+    else if (testFactory) _backend = testFactory();
+    else throw new Error("No browser backend installed; call installBackend() at startup.");
   }
   return _backend;
 }

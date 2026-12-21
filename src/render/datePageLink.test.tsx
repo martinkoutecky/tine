@@ -1,4 +1,4 @@
-import { mockBackend } from "../interface/mock";
+import { mockBackend } from "../backends/mock";
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";

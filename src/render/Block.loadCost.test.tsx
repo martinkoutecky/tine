@@ -5,7 +5,7 @@ import { initParser } from "../text/parse";
 import { facetsOf, seedFacets } from "../text/facets";
 import { resetStore } from "../document";
 import { setDoc, type Node } from "../document/model";
-import { bigPageRaws } from "../interface/mockScrollFixtures";
+import { bigPageRaws } from "../backends/mockScrollFixtures";
 import { CommentIndexContext, createCommentIndex } from "../comments/commentIndex";
 import { resetNearObserverForTests } from "../lazyObserve";
 import { Block, SurfaceContext } from "./BlockView";

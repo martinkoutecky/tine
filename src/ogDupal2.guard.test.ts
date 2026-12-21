@@ -65,12 +65,12 @@ it("I-12: external opening, month stepping and option publication use components
   expect(check).not.toContain("fn trailing_newlines(");
 });
 it("I-12: board field and formula reference codecs belong to sheet/boardColumns.ts", () => {
-  for (const path of ["src/actions/ContextMenu.tsx", "src/sheet/SheetBoard.tsx", "src/sheet/SheetTable.tsx"]) {
+  for (const path of ["src/sheet/SheetMenu.tsx", "src/sheet/SheetBoard.tsx", "src/sheet/SheetTable.tsx"]) {
     const source = read(path);
     expect(source).toContain("formulaReferenceName");
     expect(source).not.toContain("function formulaReferenceName(");
   }
-  const menu = read("src/actions/ContextMenu.tsx");
+  const menu = read("src/sheet/SheetMenu.tsx");
   expect(menu).toContain("groupFieldForToken(props.groupBy)");
   expect(menu).not.toContain('raw.startsWith("formula.")');
 });

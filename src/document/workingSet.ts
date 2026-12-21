@@ -1,12 +1,12 @@
 import { type PageDto, type BlockDto, type PageKind, type PageRead } from "../types";
-import { fromFile as file } from "../names";
-import { journalFeedDestination, loadedDayDestination, selectedJournalDay, type DayDestination, type PageTarget, type Route } from "../navigation/leaf";
+import { fromFile as file, type BrandedPageTarget as PageTarget } from "../names";
+import { journalFeedDestination, loadedDayDestination, selectedJournalDay, type DayDestination } from "./dayDestination";
 import { activatePageInstance, pageInstanceGenerations, retirePageInstance } from "./instance";
 import { baseRevFor, deferExternalDelivery, deletePageOnDisk, deliverPendingChanges, forgetSaveState, hostBlocksReload, hostHolds, isConflicted, pageFrozen, rekeyPage, releaseHolds, setBaseRev, unsettledPages, untombstone } from "./host/wiring";
 import { clearCollapseEpochs, doc, editPages, hydrateWorkingSet, setDoc, setPageKind, setPageDay, writeWholePages, loadedPage, type ReadonlyFeedPage } from "./model";
 import { batch } from "solid-js";
 import { purgePageNodes, toFeedPage, reconcileLoadedPage, emptyPage, foldMarkedPageHeader, formatOfFile, lonePlaceholder, type WorkingPage } from "./convert";
-import { invalidateMatrixDimensionsForRows, clearMatrixDimensionCache } from "../sheet/matrix";
+import { notifyDocumentChange } from "./changeNotice";
 import { invalidateUndoForPage, clearUndoHistory, reshapeHistory } from "./history";
 import { captureBinding, bindingCurrent, clearOnBindingInvalidated, invalidateBinding } from "../binding";
 import { ownedWhen, type Owner } from "../owned";
@@ -23,7 +23,6 @@ import { localDayKey } from "../journal";
 import { graphRewriteFrozen } from "./graphRewriteState";
 import { pushToastUnique } from "../toasts";
 import { render, renderEnglish } from "../i18n";
-import { resetReferenceSectionState } from "../references/referenceSectionState";
 import { dbg } from "../debug";
 import { msg, type UiText } from "../i18n";
 import { admitRead, invalidatePageRead } from "./readAdmission";
@@ -133,7 +132,7 @@ function upsertPage(dto: WorkingPage, own = false) {
     if (editorChanges) reopenEditor(dto, carried);
   });
   if (!own) activatePageInstance(dto.name);
-  invalidateMatrixDimensionsForRows([...matrixRows, ...matrixRowsForPage(dto.name)]);
+  notifyDocumentChange({ kind: "rows", rows: [...matrixRows, ...matrixRowsForPage(dto.name)] });
   if (replacing && !own) invalidateUndoForPage(dto.name);
 }
 
@@ -455,7 +454,7 @@ export function forgetPage(name: string) {
     if (fi >= 0) s.feed.splice(fi, 1);
   });
   retirePageInstance(name);
-  invalidateMatrixDimensionsForRows(matrixRows);
+  notifyDocumentChange({ kind: "rows", rows: matrixRows });
 }
 
 /** Delete through the page host: ordinary input is published first; a conflict
@@ -527,8 +526,8 @@ export async function deletePage(
 // open in the right sidebar, the page being edited, and any page with unsaved
 // edits are all kept (evicting a dirty page would lose those edits).
 const WORKING_SET_CAP = 80;
-let paneRouteProvider: () => Route[] = () => [];
-export function registerPaneRouteProvider(provider: () => Route[]) {
+let paneRouteProvider: () => readonly { readonly kind: string; readonly name?: string }[] = () => [];
+export function registerPaneRouteProvider(provider: () => readonly { readonly kind: string; readonly name?: string }[]) {
   paneRouteProvider = provider;
 }
 let selectedRootsProvider: () => readonly string[] = () => [];
@@ -577,7 +576,7 @@ function pinnedPages(includeFeed = true): Set<string> {
   for (const draft of draftPins) { const name = draft(); if (name) pin.add(name); }
   for (const shown of viewportPins) { const name = shown(); if (name) pin.add(name); }
   for (const r of paneRouteProvider()) {
-    if (r.kind === "page") pin.add(r.name);
+    if (r.kind === "page" && r.name) pin.add(r.name);
   }
   for (const it of rightSidebar()) {
     const name = it.kind === "page" ? it.name : it.page;
@@ -621,7 +620,7 @@ export function retireFeedPages(offscreen: readonly string[]): string[] {
     invalidateUndoForPage(name);
     retirePageInstance(name);
   }
-  invalidateMatrixDimensionsForRows(matrixRows);
+  notifyDocumentChange({ kind: "rows", rows: matrixRows });
   return retired;
 }
 
@@ -660,7 +659,7 @@ export function evictIfNeeded() {
     }
   }));
   for (const name of evicted) retirePageInstance(name);
-  invalidateMatrixDimensionsForRows(matrixRows);
+  notifyDocumentChange({ kind: "rows", rows: matrixRows });
 }
 
 /** Clear the entire working set. Used for test isolation and when switching
@@ -678,8 +677,7 @@ export function resetStore() {
   // Release graph text and owner observers eagerly, before publishing new nodes.
   clearSeededFacets();
   clearParseCache();
-  clearMatrixDimensionCache();
-  resetReferenceSectionState();
+  notifyDocumentChange({ kind: "reset" });
   for (const name of pageInstanceGenerations.keys()) retirePageInstance(name);
   setDoc({ byId: {}, pages: [], feed: [], loaded: false });
   clearCollapseEpochs();

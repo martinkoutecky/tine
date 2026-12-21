@@ -21,3 +21,25 @@ export { commentEditorHide, commentFacts, marginNavigation, marginOutline } from
 export { MarginContext } from "./view/marginContext";
 export { type AuthorNeighbors, type ListRun, authorSiblingNeighbors } from "./authorRuns";
 export { QuoteHighlightContext, type QuotedRange } from "./quoteHighlight";
+import { registerCommands, registerMenuSection } from "../actions";
+import { node as docNode, threadRootOf } from "../document";
+import { msg } from "../i18n";
+import { captureRenderedCommentSelection, collapseComments, commentOnPaletteSelection, openSelectedComment, rememberEditorSelectionForPalette } from "./commentActions";
+import { toggleCommentMargin } from "./commentMargin";
+import { stepPageComment } from "./commentReview";
+import { openCommentReviewForFocusedPage, openCommentReviewInSidebar } from "./commentReviewQuery";
+
+registerCommands("comments", {
+  "comment/on-selection": commentOnPaletteSelection,
+  "comment/next": () => stepPageComment(1),
+  "comment/previous": () => stepPageComment(-1),
+  "comment/review": openCommentReviewForFocusedPage,
+  "comment/review-graph": () => openCommentReviewInSidebar("graph"),
+  "ui/toggle-comment-margin": toggleCommentMargin,
+  "comment/remember-palette-selection": rememberEditorSelectionForPalette,
+  "comment/capture-rendered-selection": captureRenderedCommentSelection,
+});
+registerMenuSection("block-comments", ({ multi, commentParent, commentSelection }: { multi: boolean; commentParent: string; commentSelection: ReturnType<typeof captureRenderedCommentSelection> }) => [
+  ...(!multi && docNode(commentParent)?.children.some(child => threadRootOf(child) === child) ? [{ label: msg("comment-collapse-all"), run: () => collapseComments(commentParent) }] : []),
+  ...(commentSelection && !multi ? [{ label: msg("command-comment-on-selection"), run: () => openSelectedComment(commentSelection) }] : []),
+]);

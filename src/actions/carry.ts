@@ -1,5 +1,5 @@
 import { backend } from "../interface";
-import { holdsDayDestination, journalFeedDestination, sameDayDestination, selectedJournalDay, type DayDestination } from "../navigation/leaf";
+import { holdsDayDestination, journalFeedDestination, sameDayDestination, selectedJournalDay, type DayDestination } from "../document";
 import { admitRead, admitSelectedJournalDay, carryUnfinished, ensurePageLoaded, flushPage, loadedJournalDestinations, pageByName, reportPageLoadRefusal } from "../document";
 import { msg, t } from "../i18n";
 import { journalClock, localDateFromDayKey, localDayKey } from "../journal";

@@ -11,7 +11,7 @@ import { bindTestHost } from "./document/host/wiring.test.support";
 import { setDoc } from "./document/model";
 import { setToasts } from "./toasts";
 import { renderEnglish } from "./i18n";
-import { mockBackend } from "./interface/mock";
+import { mockBackend } from "./backends/mock";
 
 beforeAll(() => initParser());
 

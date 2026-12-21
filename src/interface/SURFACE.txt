@@ -10,14 +10,21 @@ DiagnosticFrontendKind
 DiagnosticReport
 DiscardReason
 GitAutocommitStatus
+GraphRead  # why: browser backend forward table type moved to src/backends/; batch/unit-finish-19a-lower
+GraphReply  # why: published worker RPC reply type moved to src/backends/; batch/unit-finish-19a-lower
+GraphRequest  # why: published worker RPC request type moved to src/backends/; batch/unit-finish-19a-lower
 InstalledPluginRecord
 IpcCallArgs
 IpcPayload
 LoadGraphResult
 ManagedPlugin  # why: moved to its owner; batch/unit-finish-19a-moves
+OPTIONAL_METHODS  # why: shared optional backend member set read by src/backends/; batch/unit-finish-19a-lower
+PUBLISHED_META_NAME  # why: pure published-export meta flag owned by interface/publishedFlags; batch/unit-finish-19a-lower
 PdfAssetSource  # why: moved with pdfAssetSource.ts to its owner, named by pdf; batch/unit-finish-19a-moves
+PluginRegistryCacheEnvelope  # why: browser mock registry cache type moved to src/backends/; batch/unit-finish-19a-lower
 PluginRegistryCacheLoad
 PublishedQueryLimitError
+QUICK_SHARE_SNAPSHOT  # why: pure quick-share meta flag owned by interface/publishedFlags; batch/unit-finish-19a-lower
 QueryPrintRefusedError
 RegistryTheme  # why: moved to its owner; batch/unit-finish-19a-moves
 TypedCall
@@ -26,12 +33,13 @@ base64ToBytes
 browserPlatform
 clipboardSizeAllowed  # why: moved with clipboardImage.ts to its owner, named by editor; batch/unit-finish-19a-moves
 coalescedRead
+installBackend  # why: shell installs the browser backend factory at startup (Phase D); batch/unit-finish-19a-lower
 invokeNative
 invokeNativeIfReady
 isPublishedExport
 isQuickShareViewer
 isTauri
-loadPublishedGraph
+publishedSnapshotUrl  # why: pure published-export URL reader owned by interface/publishedFlags; batch/unit-finish-19a-lower
 readLatestOr
 readOr
 refreshReadsIdle

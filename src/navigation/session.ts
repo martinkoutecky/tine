@@ -3,8 +3,7 @@ import { isGuide } from "../names";
 import { msg, t, renderEnglish } from "../i18n";
 import { reportUiFailure } from "../uiFailure";
 import { backend } from "../interface";
-import { normalizeFriendlyPageMatchScope, normalizeQueryDisplayDraft, normalizeQueryPresentation } from "../query";
-import { parseBlockPos, type QueryRoute } from "./routeTypes";
+import { parseBlockPos, routeStateHandler } from "./routeTypes";
 import { blockPositionRef } from "../document";
 import { bindingOwner, readOwned, writeOwned, type WriteOwner } from "../owned";
 import { dismissToast, pushToastUnique } from "../toasts";
@@ -158,28 +157,7 @@ function validRoute(r: unknown, seenViewIds: Set<string>): Route | null {
   if (o.kind === "all-pages") return { kind: "all-pages" };
   if (o.kind === "namespaces") return { kind: "namespaces" };
   if (o.kind === "all-graphs") return { kind: "all-graphs" };
-  if (o.kind === "query") {
-    const presentation = normalizeQueryPresentation(o.presentation);
-    if (!(typeof o.id === "string" && o.id.length > 0 && o.id.length <= 128
-      && (o.sourceKind === "search" || o.sourceKind === "dsl")
-      && typeof o.source === "string" && o.source.length <= 65_536
-      && presentation)) return null;
-    // A malformed OPTIONAL field costs only that field: the tab (and its history
-    // entry) survives, and a bad membership mode is dropped, never widened.
-    const optional: Partial<QueryRoute> = {};
-    const scope = o.pageMatchScope === undefined ? null : normalizeFriendlyPageMatchScope(o.pageMatchScope);
-    if (scope) optional.pageMatchScope = scope;
-    if (o.resultKinds === "pages-and-blocks") optional.resultKinds = o.resultKinds;
-    for (const key of ["pagePresentation", "blockPresentation"] as const) {
-      const value = o[key] === undefined ? null : normalizeQueryPresentation(o[key]);
-      if (value) optional[key] = value;
-    }
-    for (const key of ["pageDisplay", "blockDisplay"] as const) {
-      const value = o[key] === undefined ? null : normalizeQueryDisplayDraft(o[key]);
-      if (value) optional[key] = value;
-    }
-    return { kind: "query", id: o.id, sourceKind: o.sourceKind, source: o.source, presentation, ...optional };
-  }
+  if (o.kind === "query") return routeStateHandler("query")?.normalize(o) ?? null;
   if (o.kind === "invalid") {
     const detail = o.message;
     if (typeof o.title !== "string" || !o.title || o.title.length > 256

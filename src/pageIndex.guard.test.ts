@@ -27,7 +27,7 @@ const DIRECT_RESOLVE = new Set([
 ]);
 // Backends that implement `page_open` (which resolves a page with no file yet),
 // including the test-only page-host fakes that stand in for the native port.
-const DEFINITIONS = new Set(["src/interface/backend.ts", "src/interface/mock.ts",
+const DEFINITIONS = new Set(["src/interface/backend.ts", "src/backends/mock.ts",
   "src/components/fileHost.test.support.ts", "src/diskHost.test.support.ts"]);
 const FORBIDDEN_NAMES = new Set(["aliasMap", "setAliasMap", "resolveAlias"]);
 const DELETED_METHODS = new Set(["listPages", "pageAliases", "referencedPageNames", "pageExistsBatch", "pageIsMissing"]);

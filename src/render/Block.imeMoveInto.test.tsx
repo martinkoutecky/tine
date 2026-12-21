@@ -11,7 +11,7 @@ import { installDiskHost } from "../diskHost.test.support";
 import { initParser } from "../text/parse";
 import { Block } from "./BlockView";
 import { journalTitle, localDayKey } from "../journal";
-import { loadedDayDestination } from "../navigation/routeTypes";
+import { loadedDayDestination } from "../document";
 import type { PageDto, PageRead } from "../types";
 
 // A day move or a carry into a page whose only block is its blank bullet drops that bullet. While an IME

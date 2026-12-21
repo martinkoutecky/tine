@@ -1,4 +1,4 @@
-import { beforeEach, vi } from "vitest";
+import { beforeAll, beforeEach, vi } from "vitest";
 import { delegateEvents, DelegatedEvents } from "solid-js/web";
 import "./testSetup.range";
 
@@ -18,6 +18,18 @@ vi.mock("./editor/cm6Setting", async importOriginal => {
   };
   await classic.choose();
   return setting;
+});
+beforeAll(async () => {
+  // Only install feature commands in tests that actually loaded actions/commandRegistry
+  // (avoids pulling unrelated feature modules into isolated component tests).
+  if (!(Symbol.for("tine.commandRegistryLoaded") in globalThis)) return;
+  const wasm = await import("./interface/wasm/lsdoc_wasm.js");
+  if (!("page_identity_key" in wasm)) return;
+  const doc = await import("./document");
+  if ("mergeWithPrev" in doc && "onDocumentChange" in doc
+    && "installHistoryRouteContextAdapter" in doc && "registerSelectedRootsProvider" in doc) {
+    await import("./shell/installFeatureCommands");
+  }
 });
 beforeEach(async () => {
   await classic.choose?.();
