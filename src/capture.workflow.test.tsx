@@ -11,6 +11,7 @@ const h = vi.hoisted(() => ({
   listeners: new Map<string, (e: { payload: unknown }) => void>(),
   config: undefined as undefined | ((change: GraphConfigChange) => void),
 }));
+vi.mock("./shell/installRenderSlots", () => ({}));
 vi.mock("./render", () => ({ Block: () => <textarea />,
   CaptureCtx: { Provider: (p: { children: unknown }) => p.children },
 }));

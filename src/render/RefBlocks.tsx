@@ -21,7 +21,7 @@ import { authored, fromRow } from "../names";
 import { PagePropertyValue } from "./PagePropertyValue";
 import { PropertyKey, visiblePageProperties } from "./PropertyKey";
 import { PropertyRows } from "./PropertyRows";
-import { BeginQuery } from "../query/BeginQuery";
+import { slots } from "./slots";
 import { inspectBeginQuery } from "./beginQuery";
 import { SourceTaskCheckbox } from "./SourceTaskCheckbox";
 import { takeTextPress } from "../actions";
@@ -319,7 +319,7 @@ function RefBlock(props: {
                           line={visibleBody(props.block.raw, format()).join("\n")} format={format()} />
                       </Show>
                     }>
-                      {(match) => <BeginQuery match={match()} currentPage={props.page} findHost={props.block.id} />}
+                      {(match) => { const { BeginQuery } = slots(); return <BeginQuery match={match()} currentPage={props.page} findHost={props.block.id} />; }}
                     </Show>
                   }
                 >

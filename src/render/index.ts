@@ -15,3 +15,4 @@ export { previewItems } from "./previewItems";
 export { RenderedSelectionToolbar } from "./RenderedSelectionToolbar";
 export { createQueryFold, embedHostSource } from "./macroFold";
 export { openRenderedSelectionInEditor, releaseHeldHandoffKey, swallowHeldHandoffRepeat } from "./renderedSelectionDelete";
+export { installRenderSlots, type RenderSlots } from "./slots";

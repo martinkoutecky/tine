@@ -131,9 +131,9 @@ module.exports = {
     },
     {
       name: "editor-classic-only",
-      comment: "ClassicBlockEditor stays out of src/editor/index.ts so Quick Capture and Settings do not load sheet/navigation through src/editor/index.ts; only BlockView and sheet editors mount Editor",
+      comment: "ClassicBlockEditor stays out of src/editor/index.ts so Quick Capture and Settings do not load sheet/navigation through src/editor/index.ts; only shell/installRenderSlots and sheet editors mount Editor",
       severity: "error",
-      from: { path: "^src/", pathNot: ["^src/editor/", "^src/render/BlockView\\.tsx$", "^src/sheet/Sheet(?:Board|Grid|Table)\\.tsx$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
+      from: { path: "^src/", pathNot: ["^src/editor/", "^src/shell/installRenderSlots\\.ts$", "^src/sheet/Sheet(?:Board|Grid|Table)\\.tsx$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
       to: { path: "^src/editor/ClassicBlockEditor\\.tsx$" },
     },
     {
@@ -237,7 +237,7 @@ module.exports = {
       comment: "The block outline renderer enters through src/render/index.ts",
       severity: "error",
       from: { path: "^src/", pathNot: ["^src/render/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
-      to: { path: "^src/render/(?:AnnotationBody|outlineWindowModel|MeasuredContentWindow|Block(?:Bullet|List|View)|body|DeferredStandaloneMacro|EmbedMacro|inline|OpeningText|PageEmbedHeader|PagePropertyValue|PeekPopup|PropertyKey|RefBlocks|Rendered|StickyAncestor|block/rowChrome)\\.tsx?$" },
+      to: { path: "^src/render/(?:AnnotationBody|outlineWindowModel|MeasuredContentWindow|Block(?:Bullet|List|View)|body|DeferredStandaloneMacro|EmbedMacro|inline|OpeningText|PageEmbedHeader|PagePropertyValue|PeekPopup|PropertyKey|RefBlocks|Rendered|slots|StickyAncestor|block/rowChrome)\\.tsx?$" },
     },
     {
       name: "render-popover-fit-only",

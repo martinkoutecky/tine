@@ -12,6 +12,7 @@ const h = vi.hoisted(() => ({
   abandoned: [] as Array<{ to: string; id: string; target: string }>,
   hide: vi.fn(),
 }));
+vi.mock("./shell/installRenderSlots", () => ({}));
 vi.mock("./render", () => ({ Block: () => null,
   CaptureCtx: { Provider: (p: { value: typeof h.api; children: unknown }) => { h.api = p.value; return p.children; } },
 }));

@@ -20,15 +20,18 @@ vi.mock("./editor/cm6Setting", async importOriginal => {
   return setting;
 });
 beforeAll(async () => {
-  // Only install feature commands in tests that actually loaded actions/commandRegistry
+  // Only install feature commands / render slots in tests that loaded their registries
   // (avoids pulling unrelated feature modules into isolated component tests).
-  if (!(Symbol.for("tine.commandRegistryLoaded") in globalThis)) return;
+  const needsCommands = Symbol.for("tine.commandRegistryLoaded") in globalThis;
+  const needsSlots = Symbol.for("tine.renderSlotsLoaded") in globalThis;
+  if (!needsCommands && !needsSlots) return;
   const wasm = await import("./interface/wasm/lsdoc_wasm.js");
   if (!("page_identity_key" in wasm)) return;
   const doc = await import("./document");
   if ("mergeWithPrev" in doc && "onDocumentChange" in doc
     && "installHistoryRouteContextAdapter" in doc && "registerSelectedRootsProvider" in doc) {
-    await import("./shell/installFeatureCommands");
+    if (needsCommands) await import("./shell/installFeatureCommands");
+    if (needsSlots) await import("./shell/installRenderSlots");
   }
 });
 beforeEach(async () => {

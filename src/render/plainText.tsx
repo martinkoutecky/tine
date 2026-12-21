@@ -4,7 +4,7 @@
 
 import type { JSX } from "solid-js";
 import type { Inline, Span } from "../text/ast";
-import type { QuotedRange } from "../comments";
+import type { QuotedRange } from "./slots";
 import { EmojiText } from "./emoji";
 import { typographic, typographicSegments } from "../text";
 import { glyphsShown } from "../inpageFind";

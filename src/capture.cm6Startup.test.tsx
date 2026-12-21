@@ -6,6 +6,7 @@ const h = vi.hoisted(() => ({ preload: vi.fn(async () => {}), listeners: new Set
 vi.mock("./appIdentity", () => ({ APP_UPDATE_CHANNEL: "beta", APP_PRODUCT_NAME: "Tine" }));
 vi.unmock("./editor/cm6Setting");
 vi.mock("./editor/EditorGate", () => ({ preloadCm6Editor: h.preload }));
+vi.mock("./shell/installRenderSlots", () => ({}));
 vi.mock("./render", () => ({ Block: () => null,
   CaptureCtx: { Provider: (props: { children: unknown }) => props.children },
 }));

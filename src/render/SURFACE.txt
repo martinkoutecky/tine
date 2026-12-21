@@ -19,12 +19,14 @@ PeekPopup
 PropertyKey
 RENDERED_BLOCK_ATTR  # why: the toolbar restores its selection on a rerendered instance; batch-rendered-selection
 RefBlocks
+RenderSlots  # why: record of feature and editor slots the shell installs for render; batch/unit-finish-19a-render
 Rendered
 RenderedSelectionToolbar  # why: moved with RenderedSelectionToolbar.tsx to its owner, named by actions; batch/unit-finish-19a-moves
 SurfaceContext
 createQueryFold  # why: moved with macroFold.ts to its owner, named by actions; batch/unit-finish-19a-moves
 detectMacro
 embedHostSource  # why: moved with macroFold.ts to its owner, named by actions; batch/unit-finish-19a-moves
+installRenderSlots  # why: shell installs feature and editor slots once at window start; batch/unit-finish-19a-render
 locateRenderedSelection  # why: toolbar, Delete and Comment share the rendered selection locator; batch-rendered-selection
 openRenderedSelectionInEditor  # why: moved with renderedSelectionDelete.ts to its owner, named by actions; batch/unit-finish-19a-moves
 previewItems  # why: CM6 consumes shown ranges and glyphs together; batch-crate-render-R56h

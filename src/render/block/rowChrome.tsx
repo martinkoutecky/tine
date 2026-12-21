@@ -2,7 +2,7 @@ import { t } from "../../i18n";
 import { createMemo, type JSX } from "solid-js";
 import { collapsibleDescendantIds } from "../../document";
 import { bulkCollapseTarget, copiesIn, folded, setFolds, type FoldView } from "../../actions";
-import { acceptsPluginColor, type PluginSettingValue } from "../../plugins";
+import { slots, type PluginSettingValue } from "../slots";
 
 // Row chrome of `Block` that only some rows need, split out so `Block.tsx` (over
 // the 1,500-line ceiling) does not grow (og I3, master 0350c00b6 / ce9a796fb).
@@ -25,7 +25,7 @@ export function threadLineSettings(enabled: boolean, setting: (key: string) => P
     active: setting("display") === "active",
     standard: setting("intensity") === "standard",
     thickness: typeof thickness === "number" && Number.isFinite(thickness) && thickness >= 0 && thickness <= 10 ? thickness : 1,
-    color: acceptsPluginColor(color) ? color : "",
+    color: slots().acceptsPluginColor(color) ? color : "",
     levels: setting("color-by-level") === true,
   };
 }

@@ -2,7 +2,6 @@
 import { For, Show, createSignal, useContext, type JSX } from "solid-js";
 import { backend } from "../interface";
 import { pageIdentityKey } from "../pageIdentity";
-import { blocksContainEdit, createMembershipResource } from "../resultMembership";
 import { graphOwner, readOwned } from "../owned";
 import { blockHasPageEmbed, pageByName, resolveBlockRef, resolveGuidePageDto, node as docNode } from "../document";
 import { nearestAncestors } from "./blockTrail";
@@ -12,7 +11,6 @@ import { bindOutlineSelection, copyIn, createOutlineOwner, folded } from "../act
 import { resolveBlockBatched } from "../resolveBatch";
 import { embedBlockTarget, embedMacroArg, embedPageTarget } from "../embedTarget";
 import { changed, pageChangeKey } from "../changeKeys";
-import { LiveRefGroup } from "../references";
 import { PageEmbedHeader } from "./PageEmbedHeader";
 import { PageRef } from "./inline";
 import { styleKnobValues } from "../prefs/themes";
@@ -26,11 +24,12 @@ import type { Span } from "../text/ast";
 import { blockRefTarget } from "../resolveBatch";
 import { open, whereOf, type OpenTarget, PaneContext } from "../navigation";
 import { authored, fromFile as file, fromRow, presentPageRead } from "../names";
-import { editOccurrence, occurrenceEditable, removeOccurrence, createShownOccurrence, useOccurrenceOwner } from "../references";
+import { slots } from "./slots";
 
 /** `span` is the macro's UTF-8 position in its host block's raw text (`blockId`); with
  *  it, the embed offers Edit link and Remove for this one occurrence (GH #417). */
 export function EmbedMacro(props: { body: string; blockId?: string; span?: Span }): JSX.Element {
+  const { LiveRefGroup, blocksContainEdit, createMembershipResource, createShownOccurrence, editOccurrence, occurrenceEditable, removeOccurrence, useOccurrenceOwner } = slots();
   const insidePeek = useContext(PeekContext);
   const linkDepth = useContext(LinkDepthContext);
   const collapseSurface = useContext(CollapseSurfaceContext);
