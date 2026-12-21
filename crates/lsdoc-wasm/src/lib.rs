@@ -1423,15 +1423,13 @@ pub fn ordered_list_glyph(index: u32, depth: u32) -> String {
 /// PDF identity with the existing preview/native suffix policy. O(filename bytes).
 #[wasm_bindgen]
 pub fn pdf_asset_key(filename: &str, preview: bool) -> String {
-    use tine_ops::pdf_key::PdfSuffix;
-    tine_ops::pdf_key::asset_key(
-        filename,
-        if preview {
-            PdfSuffix::Preview
-        } else {
-            PdfSuffix::Native
-        },
-    )
+    tine_ops::pdf_key::asset_key(filename, preview)
+}
+
+/// Rebase optimistic edits using the sidecar merge. Linear in supplied bytes.
+#[wasm_bindgen]
+pub fn replay_highlights(json: &str) -> Result<String, JsValue> {
+    tine_ops::pdf::replay(json).map_err(|e| JsValue::from_str(&e.to_string()))
 }
 
 /// Deduplicate JS-trimmed visible tag candidates in one batch via `tine_text::tags::members`.

@@ -126,7 +126,7 @@ export { retireFeedPages } from "./workingSet";
 export { carryUnfinished, dayMovePlan, moveDayBlocks } from "./edits/carry";
 export { cancelClipboardCutGrant, clearClipboardPayload, clipboardWriteRevision, peekClipboardPayload, type ClipboardPayloadData, type ClipboardPayloadSlot } from "./clipboardSlot";
 export { blockNodeBinding } from "./nodeBinding";
-export { annotationInfo, annotationInfoForBlock, isAnnotationBlock, pdfAssetFile, pdfFileForPage, pdfFileFromPreBlock } from "./annotation";
+export { annotationInfo, annotationInfoForBlock, isAnnotationBlock, pdfAssetFile, pdfFileForPage, resolveAnnotationPdf } from "./annotation";
 export { propertyEditorSession } from "./propertySession";
 export { ResultsTicket } from "./queryResultsEpoch";
 export { activeSurface, captureEditInstance, captureEditIntent, captureHistoryEditorContext, caretRequest, clearFocusSurface, editingId, editingOwner, editingSurface, endEdit, endEditForSurface, focusSurfaceFor, isEditingId, noteSurfaceFocused, prepareEditEntry, registerEditEntryGuard, registerEditExitGuard, registerHistoryEditorTarget, restoreHistoryEditorContext, startEditing, takeCaretFor, takeHistoryEditorSelectionFor, type CaretPos, type EditorSelection, installEditEffects } from "./editorController";

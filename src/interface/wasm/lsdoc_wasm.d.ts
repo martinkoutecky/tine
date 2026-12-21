@@ -431,6 +431,11 @@ export function render_block_html(raw: string, is_org: boolean): string;
 export function __tineReinstantiate(): void;
 
 /**
+ * Rebase optimistic edits using the sidecar merge. Linear in supplied bytes.
+ */
+export function replay_highlights(json: string): string;
+
+/**
  * Native date-token grammar (`tine_config::date::JournalFormat::resolve_token`):
  * the `yyyymmdd` ordinal the token names on `(year, month, day)`, or `None`.
  */
@@ -579,6 +584,7 @@ export interface InitOutput {
     readonly reference_target_name: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number];
     readonly removal_refs_json: (a: number, b: number, c: number) => [number, number, number, number];
     readonly render_block_html: (a: number, b: number, c: number) => [number, number];
+    readonly replay_highlights: (a: number, b: number) => [number, number, number, number];
     readonly resolve_date_token: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => number;
     readonly search_fold: (a: number, b: number, c: number) => [number, number];
     readonly search_matches: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => number;

@@ -1,6 +1,8 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { setDoc } from "../document/model";
-import { annotationInfoForBlock, pdfAssetFile, pdfFileForPage, pdfFileFromPreBlock, isAnnotationBlock } from "../document";
+import { annotationInfoForBlock, pdfAssetFile, pdfFileForPage, isAnnotationBlock } from "../document";
+
+const pdfFileFromPreBlock = (pre_block: string, format: "md" | "org" = "md") => pdfFileForPage({pre_block, format});
 
 // pdfFileForPage reduces an hls__ page's `file-path::` to a basename. A graph
 // edited on Windows can carry backslash paths, so the split must handle BOTH
