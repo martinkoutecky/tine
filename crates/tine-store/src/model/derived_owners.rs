@@ -37,9 +37,18 @@ impl Graph {
     /// row or error whose leaf collides with one of theirs. The caller is in
     /// a write section, which publishes the settled paths
     /// ([`crate::store::Writing::publish_retired`]).
-    fn transition(&self, change: impl FnOnce() -> Option<Vec<PathBuf>>) {
+    fn is_installed(&self, cache: &InstalledCache, path: &Path) -> bool {
+        cache
+            .pages
+            .as_deref()
+            .is_some_and(|pages| self.cached_page_index_for_path(pages, path).is_some())
+    }
+
+    fn transition(&self, change: impl FnOnce(&InstalledCache) -> Option<Vec<PathBuf>>) {
         let mut guard = self.derived.cache.write().unwrap();
-        let Some(spelled) = change() else { return };
+        let Some(spelled) = change(&guard) else {
+            return;
+        };
         self.held.bump();
         let generation = self.cache_generation();
         let affected = self.affected(&guard, &spelled, generation);
@@ -229,7 +238,7 @@ impl Graph {
     fn hold_indexed(&self, key: String, current: Option<Arc<[u8]>>) {
         let path = self.root.join(self.held.spellings().spelling(&key));
         let reference = self.hold_document(&path);
-        self.transition(|| {
+        self.transition(|_| {
             let mut keys = self.held.keys.write().unwrap();
             if keys.contains_key(&key) {
                 return None;
@@ -259,10 +268,28 @@ impl Graph {
     /// then. The caller holds the writer.
     pub(crate) fn release(&self, key: &str) -> Vec<PathBuf> {
         let path = self.root.join(self.held.spellings().spelling(key));
+        let retain = {
+            let guard = self.derived.cache.read().unwrap();
+            (!self.is_installed(&guard, &path))
+                .then(|| self.held.document(key))
+                .flatten()
+        }
+        .filter(|doc| non_positional(&self.rel_path(&path), doc));
         let mut reread = Vec::new();
-        self.transition(|| {
+        self.transition(|cache| {
             self.held.keys.write().unwrap().remove(key)?;
-            self.held.references.lock().unwrap().remove(key);
+            let had_ref = self.held.references.lock().unwrap().remove(key).is_some();
+            if had_ref && !self.is_installed(cache, &path) {
+                if let Some(doc) = retain {
+                    self.derived
+                        .cold_moves
+                        .lock()
+                        .unwrap()
+                        .ids
+                        .retained
+                        .insert(path.clone(), doc);
+                }
+            }
             let withheld = self.held.withheld.lock().unwrap().remove(key);
             reread.push(path.clone());
             reread.extend(withheld.into_iter().flatten());
@@ -275,13 +302,36 @@ impl Graph {
     /// table (a transition): the paths the watcher rereads. The caller
     /// holds the writer.
     pub(crate) fn release_all(&self) -> Vec<PathBuf> {
+        let candidates: Vec<(PathBuf, Arc<Document>)> = {
+            let spellings = self.held.spellings();
+            let guard = self.derived.cache.read().unwrap();
+            let refs = self.held.references.lock().unwrap();
+            refs.iter()
+                .filter_map(|(key, held)| {
+                    let path = self.root.join(spellings.spelling(key));
+                    (!self.is_installed(&guard, &path)).then(|| (path, Arc::clone(&held.doc)))
+                })
+                .collect()
+        };
+        let to_retain: Vec<(PathBuf, Arc<Document>)> = candidates
+            .into_iter()
+            .filter(|(path, doc)| non_positional(&self.rel_path(path), doc))
+            .collect();
         let mut reread = Vec::new();
-        self.transition(|| {
+        self.transition(|cache| {
             let keys: Vec<String> = (self.held.keys.write().unwrap().drain())
                 .map(|(key, _)| key)
                 .collect();
             self.held.references.lock().unwrap().clear();
             let spellings = std::mem::take(&mut *self.held.spellings.write().unwrap());
+            if !to_retain.is_empty() {
+                let mut gap = self.derived.cold_moves.lock().unwrap();
+                for (path, doc) in to_retain {
+                    if !self.is_installed(cache, &path) {
+                        gap.ids.retained.insert(path, doc);
+                    }
+                }
+            }
             reread.extend(
                 keys.iter()
                     .map(|key| self.root.join(spellings.spelling(key))),
@@ -304,7 +354,7 @@ impl Graph {
     /// installed at the new spelling. The caller holds the writer.
     pub(crate) fn respelled(&self, key: &str, from: &Path) {
         let to = self.root.join(self.held.spellings().spelling(key));
-        self.transition(|| {
+        self.transition(|_| {
             self.held
                 .indexed_of(key)
                 .map(|_| vec![from.to_path_buf(), to])
@@ -389,9 +439,14 @@ impl Graph {
                         self.held.remember(key, &row.1);
                         self.put_row(pages, row);
                     }
-                    // The owner's absence: settled like a transition.
+                    // The owner's absence or withheld row: settled like a transition.
                     None => {
                         self.settle(&mut guard, self.authority(&path), &path, before);
+                        if bytes.is_some() {
+                            if let Some(doc) = doc {
+                                self.held.remember(key, &Arc::new(doc.clone()));
+                            }
+                        }
                     }
                 }
             } else if bytes.is_some() {
@@ -414,6 +469,10 @@ impl Graph {
             if !renamed {
                 self.retag_name_memos(before, before + 1);
             }
+        }
+        if bytes.is_none() {
+            self.held.references.lock().unwrap().remove(key);
+            self.forget_identity(&path);
         }
         drop(guard);
         self.recent_writes.lock().unwrap().remove(&path);

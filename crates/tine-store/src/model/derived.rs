@@ -841,7 +841,7 @@ impl Graph {
                 })
                 .collect();
         }
-        let references = self.rebuild_ids(&mut built.pages, &owned);
+        let (references, retained) = self.rebuild_ids(&mut built.pages, &kept, &owned);
         // The launch pass observed every file's stamp before reading it; an
         // on-demand build did not, and stats each page here, as it does an
         // owner's row (E109).
@@ -1005,7 +1005,7 @@ impl Graph {
         let old_anchors =
             std::mem::replace(&mut *self.derived.vcs_anchored.write().unwrap(), anchored);
         let _held = std::mem::replace(&mut *self.held.references.lock().unwrap(), references);
-        let _gap = self.forget_cold_moves();
+        let _gap = self.install_cold_moves(retained);
         if replace {
             // The cache and its listing are visible at the new generation together.
             self.cache_gen.fetch_add(1, Ordering::Release);
@@ -1088,7 +1088,7 @@ impl Graph {
         // The loaded generation keeps its number, so the evaluator, the
         // reference index and the generation-keyed listing agree with it.
         self.cache_gen.store(cache_generation, Ordering::Release);
-        self.forget_cold_moves();
+        self.install_cold_moves(SharedMap::new());
         *self.derived.page_list_cache.write().unwrap() = Some((cache_generation, list));
         drop(guard);
         Ok(())
@@ -1200,6 +1200,7 @@ impl Graph {
         if !self.admits_row(&path, &disk.rev) {
             return;
         }
+        self.forget_retained(&path);
         self.derived.touched.lock().unwrap().insert(path.clone());
         let rel = entry.rel_path_str().to_owned();
         match self.cached_page_index_for_path(pages, &entry.path) {
@@ -1266,6 +1267,8 @@ impl Graph {
         if let Some(pages) = cache.pages.as_mut() {
             if let Some(i) = self.cached_page_index_for_path(pages, path) {
                 let pages = Arc::make_mut(pages);
+                let (entry, doc) = &pages[i];
+                self.retain_non_positional(&entry.path, doc);
                 if let Some(index) = self.derived.cache_index.write().unwrap().as_mut() {
                     index.remove(&pages[i].0, i);
                 }
@@ -1397,6 +1400,7 @@ mod owners;
 
 #[path = "derived_cold.rs"]
 mod cold;
+pub(in crate::model) use cold::non_positional;
 
 #[path = "derived_names.rs"]
 mod names;

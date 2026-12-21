@@ -355,7 +355,7 @@ pub fn tine_core::projection::markdown_page_dto(&str, &str, &str) -> tine_core::
 pub fn tine_core::projection::may_be_runtime_block_id(&str) -> bool
 pub fn tine_core::projection::page_dto_document(&tine_core::model::PageDto, bool) -> tine_text::doc::Document
 pub fn tine_core::projection::subtree_node_count(&tine_text::doc::DocBlock) -> usize
-pub fn tine_core::projection::visit_doc_runtime_ids<'a>(&'a [tine_text::doc::DocBlock], &str, impl core::ops::function::FnMut(&'a tine_text::doc::DocBlock, uuid::Uuid))
+pub fn tine_core::projection::visit_doc_runtime_ids<'a>(&'a [tine_text::doc::DocBlock], &str, impl core::ops::function::FnMut(&'a tine_text::doc::DocBlock, uuid::Uuid) -> bool) -> bool
 pub mod tine_core::query
 pub enum tine_core::query::QueryRows
 pub tine_core::query::QueryRows::Block

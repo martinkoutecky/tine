@@ -692,3 +692,101 @@ fn a_path_read_of_a_held_file_does_not_join_the_claimant_memo() {
     assert!(wrong.is_empty(), "{wrong:#?}");
     store.close();
 }
+
+#[test]
+fn release_installed_pages_skip_retain_and_uninstalled_short_circuits() {
+    let make_body = |n: usize| -> String { (0..n).map(|i| format!("- block {i}\n")).collect() };
+    // Installed unchanged and shifted pages leave retained empty on release and release_all.
+    let body = make_body(200);
+    let (_temp, store) = graph(&[
+        ("pages/a.md", body.as_bytes()),
+        ("pages/b.md", body.as_bytes()),
+    ]);
+    store.stop_watcher_for_tests();
+    let shifted_body = format!("- inserted\n{body}");
+    let mut saved = tine_text::doc::parse(&shifted_body);
+    saved.roots[0].uuid = "f3000000-0000-4000-8000-000000000001".into();
+    fs::write(store.graph.root.join("pages/a.md"), &shifted_body).unwrap();
+    hold_open(&store, "pages/a.md", || {});
+    {
+        let _w = store.writing();
+        store
+            .graph
+            .publish_owned(
+                "pages/a.md",
+                Some(Arc::from(shifted_body.as_bytes())),
+                Some(&saved),
+            )
+            .unwrap();
+    }
+    {
+        let _w = store.writing();
+        let _ = store.graph.release("pages/a.md");
+    }
+    assert!(
+        store
+            .graph
+            .derived
+            .cold_moves
+            .lock()
+            .unwrap()
+            .ids
+            .retained
+            .is_empty(),
+        "installed shifted page release must not leak into retained"
+    );
+    hold_open(&store, "pages/a.md", || {});
+    hold_open(&store, "pages/b.md", || {});
+    {
+        let _w = store.writing();
+        let _ = store.graph.release_all();
+    }
+    assert!(
+        store
+            .graph
+            .derived
+            .cold_moves
+            .lock()
+            .unwrap()
+            .ids
+            .retained
+            .is_empty(),
+        "installed release_all must not leak into retained"
+    );
+    // Uninstalled shifted page is retained on release, and non_positional short-circuits at block 0.
+    hold_open(&store, "pages/a.md", || {});
+    let config = store.graph.root.join("logseq/config.edn");
+    fs::create_dir_all(config.parent().unwrap()).unwrap();
+    fs::write(&config, r#"{:hidden ["pages/a.md"]}"#).unwrap();
+    store.refresh(Depth::Stamps).unwrap();
+    store.refresh(Depth::Rebuild).unwrap();
+    {
+        let _w = store.writing();
+        let _ = store.graph.release("pages/a.md");
+    }
+    let retained_doc = store
+        .graph
+        .derived
+        .cold_moves
+        .lock()
+        .unwrap()
+        .ids
+        .retained
+        .get(&store.graph.root.join("pages/a.md"))
+        .cloned()
+        .expect("uninstalled shifted page must be retained on release");
+    let mut visits = 0usize;
+    assert!(!tine_core::projection::visit_doc_runtime_ids(
+        &retained_doc.roots,
+        "pages/a.md",
+        |block, id| {
+            visits += 1;
+            block.uuid.as_uuid() == Some(id)
+        }
+    ));
+    assert_eq!(
+        visits, 1,
+        "non_positional must stop at the first shifted block"
+    );
+    store.close();
+}

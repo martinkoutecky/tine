@@ -81,6 +81,7 @@ impl serde::Serialize for BlockIndexState {
                             if let Some(id) = tine_text::authored::AuthoredId::of_doc_block(block) {
                                 authored.push(id.as_str());
                             }
+                            true
                         },
                     );
                     seq.serialize_element(&(slot, runtime, authored))?;

@@ -65,7 +65,8 @@ mod runtime_id_tests {
         let live = roots[0].uuid.to_string();
         let mut visited = Vec::new();
         visit_doc_runtime_ids(&roots, "pages/./new.md", |_, id| {
-            visited.push(id.to_string())
+            visited.push(id.to_string());
+            true
         });
         assert_eq!(roots[0].uuid, live);
         let mut loaded = roots;
@@ -102,6 +103,7 @@ mod runtime_id_tests {
             let mut expected = Vec::new();
             visit_doc_runtime_ids(&doc.roots, path, |block, id| {
                 expected.push((id.to_string(), block.property("id")));
+                true
             });
             assert_eq!(doc, live, "visitor changed live ids: {path}");
             clear(&mut doc.roots);
@@ -133,6 +135,19 @@ mod runtime_id_tests {
         ] {
             assert!(!may_be_runtime_block_id(id), "{id}");
         }
+    }
+
+    #[test]
+    fn visit_doc_runtime_ids_stops_on_false() {
+        let mut roots = vec![DocBlock::new("a"), DocBlock::new("b"), DocBlock::new("c")];
+        roots[0].children.push(DocBlock::new("a1"));
+        assign_doc_runtime_ids(&mut roots, "pages/p.md");
+        let mut visited = 0usize;
+        assert!(!visit_doc_runtime_ids(&roots, "pages/p.md", |_, _| {
+            visited += 1;
+            false
+        }));
+        assert_eq!(visited, 1);
     }
 }
 
@@ -224,19 +239,19 @@ pub fn assign_doc_runtime_ids(roots: &mut [DocBlock], owner_rel_path: &str) {
 
 /// Visit the structural ids a fresh load will assign, borrowing the original
 /// blocks and their cached projections without copying or changing live ids.
+/// Stops early and returns `false` as soon as `visit` returns `false`.
 pub fn visit_doc_runtime_ids<'a>(
     roots: &'a [DocBlock],
     owner_rel_path: &str,
-    mut visit: impl FnMut(&'a DocBlock, Uuid),
-) {
-    fn walk<'a>(blocks: &'a [DocBlock], parent: Uuid, visit: &mut dyn FnMut(&'a DocBlock, Uuid)) {
-        for (index, block) in blocks.iter().enumerate() {
-            let structural = structural_child(parent, index);
-            visit(block, structural);
-            walk(&block.children, structural, visit);
-        }
+    mut visit: impl FnMut(&'a DocBlock, Uuid) -> bool,
+) -> bool {
+    fn walk<'a>(b: &'a [DocBlock], p: Uuid, f: &mut dyn FnMut(&'a DocBlock, Uuid) -> bool) -> bool {
+        b.iter().enumerate().all(|(index, block)| {
+            let structural = structural_child(p, index);
+            f(block, structural) && walk(&block.children, structural, f)
+        })
     }
-    walk(roots, file_runtime_namespace(owner_rel_path), &mut visit);
+    walk(roots, file_runtime_namespace(owner_rel_path), &mut visit)
 }
 
 // The mutating loader and immutable checkpoint writer share both inputs to
