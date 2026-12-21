@@ -350,7 +350,7 @@ export function editorCompletions(props: CompletionAdapter) {
       const intended = () => {
         if (!current() || token !== pluginInvocation || !invocation.isCurrent()
           || editingId() !== block || editingOwner() !== ownerId || editingSurface() !== surface
-          || text() !== before || node(props.id).raw !== n.raw) return false;
+          || text() !== before || node(props.id).raw !== invocation.raw) return false;
         const s = props.selection();
         return s[0] === selection[0] && s[1] === selection[1]
           && sameAcTrigger(detectTrigger(text(), caret(), props.format()), t);

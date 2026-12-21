@@ -39,6 +39,6 @@ registerSlashCommands({
   list: () => pluginManager.slashCommands().map(({ pluginId, contribution: c }) => ({ pluginId, id: c.id, title: c.title, insertText: c.insertText })),
   invoke: (pluginId, contributionId, block) => {
     const snapshot = bindPluginBlockSnapshot(block);
-    return snapshot && { isCurrent: () => isPluginGraphOwnerCurrent(snapshot.owner), run: () => pluginManager.invokeSlashCommand(pluginId, contributionId, snapshot) };
+    return snapshot && { raw: snapshot.block.raw, isCurrent: () => isPluginGraphOwnerCurrent(snapshot.owner), run: () => pluginManager.invokeSlashCommand(pluginId, contributionId, snapshot) };
   },
 });

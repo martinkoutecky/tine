@@ -29,7 +29,7 @@ export interface CommentHost {
 export interface SlashCommandSource {
   list(): readonly { readonly pluginId: string; readonly id: string; readonly title: string; readonly insertText?: string }[];
   invoke(pluginId: string, contributionId: string, block: { id: string; raw: string; parentId: string | null; depth: number; format: "md" | "org" }):
-    { isCurrent(): boolean; run(): Promise<readonly { kind: string; text?: string }[]> } | null;
+    { readonly raw: string; isCurrent(): boolean; run(): Promise<readonly { kind: string; text?: string }[]> } | null;
 }
 
 export const EditorCellContext = createContext<SheetCellCtx | null>(null);
