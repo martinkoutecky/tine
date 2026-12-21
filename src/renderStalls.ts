@@ -1,7 +1,7 @@
 // GH #746: renderer work can block typing even when every IPC is fast.
 // Memory only; no input text, key, DOM target, URL or function name is retained.
 import { onEachWindow } from "./windowRealm";
-import type { RendererObserver, RendererStall as Stall } from "./ipc.gen";
+import type { RendererObserver, RendererStall as Stall } from "./interface/ipc.gen";
 export const STALL_LIMIT = 32;
 export const STALL_MS = 100;
 export function createStallBuffer(limit = STALL_LIMIT) {

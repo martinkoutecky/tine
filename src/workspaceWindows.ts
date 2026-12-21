@@ -16,9 +16,8 @@ import { msg } from "./i18n";
 // registered on all three desktop platforms (spike OG-SPIKEMW C7).
 import { createEffect, createRoot } from "solid-js";
 import { clearDelegatedEvents, delegateEvents, DelegatedEvents } from "solid-js/web";
-import { invokeNative, invokeNativeIfReady, isTauri } from "./interface";
-import type { Commands, WindowEvents } from "./ipc.gen";
-import { isPublishedExport } from "./interface";
+import { invokeNative, invokeNativeIfReady, isTauri, isPublishedExport } from "./interface";
+import type { Commands, WindowEvents } from "./interface/ipc.gen";
 import { platformKind } from "./nativeChrome";
 import { endEdit } from "./editorController";
 import { flushAll } from "./document";

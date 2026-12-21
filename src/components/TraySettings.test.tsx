@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { setToasts } from "../toasts";
-import { TraySettings } from "../prefs/view/TraySettings";
+import { TraySettings } from "../settings/TraySettings";
 
 afterEach(() => { document.body.innerHTML = ""; setToasts([]); vi.restoreAllMocks(); });
 

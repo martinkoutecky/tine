@@ -7,7 +7,7 @@ import { graphOwner } from "../owned";
 import { calcSource } from "../text";
 import { spaceAfterRefCompletion } from "../prefs/state";
 import { openDatePicker } from "../ui";
-import { ResultWriteTargetContext, liveWriteTarget } from "../query/queryResultIdentity";
+import { ResultWriteTargetContext, liveWriteTarget } from "../document";
 import { CaptureCtx } from "../render";
 import { EditorAutocomplete } from "./EditorAutocomplete";
 import { editorAssets } from "./editorAssets";

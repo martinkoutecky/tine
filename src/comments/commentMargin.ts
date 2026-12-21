@@ -6,7 +6,7 @@
 
 import { editingId, startEditing } from "../editorController";
 import { formatForBlock, node as docNode } from "../document";
-import { commentMarginHidden, forceCommentMarginShown, persistCommentMarginHidden } from "./commentMarginPref";
+import { commentMarginHidden, forceCommentMarginShown, persistCommentMarginHidden } from "../prefs/state";
 import { clearOnBindingInvalidated } from "../binding";
 import { threadRootOf } from "./margin";
 import { pushToast } from "../toasts";

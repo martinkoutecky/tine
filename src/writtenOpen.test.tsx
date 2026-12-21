@@ -20,8 +20,8 @@ import { AllPages } from "./references/view/AllPages";
 import { PaneTree } from "./App";
 import { backend } from "./interface/backend";
 import { invalidateBinding } from "./binding";
-import { RightSidebar } from "./navigation/RightSidebar";
-import { Sidebar } from "./navigation/Sidebar";
+import { RightSidebar } from "./shell/RightSidebar";
+import { Sidebar } from "./shell/Sidebar";
 import { bindHost, flushPage, loadRoutedPage, node, pageByName, resetStore, setRaw } from "./document";
 import { forgetPage } from "./document/workingSet";
 import { applyConfigDerivedState } from "./graph";
@@ -34,7 +34,7 @@ import { current, layoutRoot, resetPaneLayoutToSingle } from "./navigation";
 import { refreshPageIndex, resetPageIndex } from "./pageIndex";
 import { ContextMenu } from "./actions/ContextMenu";
 import { EmbedMacro } from "./render/EmbedMacro";
-import { NameIndex } from "./render/wasm/lsdoc_wasm";
+import { NameIndex } from "./interface/wasm/lsdoc_wasm";
 import { writtenProposal } from "./navigation/routeTypes";
 import { editorIn, maybeEditorIn } from "./tests/editorDriver";
 import { pointerClick } from "./tests/openingClickCases";
@@ -1463,7 +1463,7 @@ describe.each(["textarea", "cm6"] as const)("continued edits in %s", engine => {
   useEditorKind(engine);
   it.each(["caret", "home", "day"])("typing in the same editor retires a delayed %s visit", async kind => {
     const { api, root } = await fixture("Al");
-    const { followLinkUnderCaret } = await import("./navigation");
+    const { followLinkUnderCaret } = await import("./actions/followLink");
     setGraphMeta({ ...graphMeta()!, default_home: "Foo" });
     const block = root.querySelector<HTMLElement>(".page [data-block-id]")!;
     pointerClick(block.querySelector(".block-content")!);

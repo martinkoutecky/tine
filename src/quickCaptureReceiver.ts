@@ -11,7 +11,7 @@ import { captureTime } from "./shareShape";
 import {
   captureDestination, shouldRedirect, templateOutline,
 } from "./quickCaptureConfig";
-import type { WindowEvents } from "./ipc.gen";
+import type { WindowEvents } from "./interface/ipc.gen";
 
 /** Install the graph window's capture receiver. Each request is deduplicated
  * by id (100 completed ids retained); writes use the document capture door.

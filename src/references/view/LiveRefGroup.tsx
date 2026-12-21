@@ -3,12 +3,11 @@ import { nearestAncestors } from "../../render/blockTrail";
 import type { OutlineScope } from "../../document";
 import { ownSelectionSurface, topSelected, bindLiveOutlineSelection, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, registerOutlineBlankZone, clearResultFolds, copiesIn, embedView, fileView, folded, resultView, type FoldView, registerQueryResultFold, type QueryResultList } from "../../actions";
 import { createGraphResource } from "../../graphResource";
-import { backend } from "../../interface";
+import { backend, readOr } from "../../interface";
 import { graphOwner, latestOwner } from "../../owned";
-import { admitRead, beginPageHeaderEdit, blockPageReadOnly, collapseEpochOf, ensurePageLoaded, formatForBlock, liveDtoBlock, loadedPage, pinPageNearViewport, sourceFormatForPage, node as docNode } from "../../document";
+import { admitRead, beginPageHeaderEdit, blockPageReadOnly, collapseEpochOf, ensurePageLoaded, formatForBlock, liveDtoBlock, loadedPage, pinPageNearViewport, sourceFormatForPage, node as docNode, pageOpening, promotePagePreamble, pageInstanceGeneration, ResultWriteTargetContext, liveWriteTarget, noticeChangedResults, resolveResultRow } from "../../document";
 import { loadSourcePage } from "../../sourcePage";
-import { Block, BulletOpenContext, CollapseSurfaceContext, EmbedNavExitContext, OutlineScopeContext, RefBlocks, SurfaceContext } from "../../render";
-import { detectMacro } from "../../render";
+import { Block, BulletOpenContext, CollapseSurfaceContext, EmbedNavExitContext, OutlineScopeContext, RefBlocks, SurfaceContext, detectMacro, AncestorCrumb, BlockList } from "../../render";
 import { inPageFindOpen } from "../../inpageFind";
 import { isBlockEmbedMacro } from "../../render/blockParts";
 import { observeNear, trackNear, unobserveNear } from "../../lazyObserve";
@@ -16,10 +15,8 @@ import type { BlockDto, Format, PageKind, ReferenceBlockEvidence } from "../../t
 import { graphEpoch, graphMeta } from "../../graphSession";
 import { OccurrenceControls, ReferenceExcerptBlocks, occurrenceSelection } from "./ReferenceEvidence";
 import { editingId, startEditing } from "../../editorController";
-import { AncestorCrumb } from "../../render";
 import { LinkDepthContext } from "../../render/linkDepth";
 import { foldsByDefaultInResults } from "../refOpenLevel";
-import { readOr } from "../../interface";
 import { openPageProps } from "../../ui";
 import { open, whereOf, observeViewportWindow } from "../../navigation";
 import "./LiveRefGroup.css";
@@ -29,13 +26,11 @@ import { preserveAboveViewport, printingOutline, registerOutlineWindow } from ".
 import { useOwnerWindow } from "../../windowRealm";
 import { queueReferenceCommit, queueReferenceRead } from "../referenceAdmission";
 import { trackRetirementPin } from "../../retirementPins";
-import { BlockList } from "../../render";
 import { CommentSurface } from "../../comments";
-import { pageOpening, promotePagePreamble, pageInstanceGeneration } from "../../document";
 import { rendersAsPageHeader } from "../../text";
 import { t } from "../../i18n";
 import { retainResultDraft } from "../../query";
-import { ResultWriteTargetContext, liveWriteTarget, noticeChangedResults, resolveResultRow, resultWriteTarget, syntheticResultRowLive } from "../../query/queryResultIdentity";
+import { resultWriteTarget, syntheticResultRowLive } from "../../query/queryResultIdentity";
 
 // The "near the viewport" lazy-mount observer is shared app-wide (block bodies
 // use it too) — see src/lazyObserve.ts.

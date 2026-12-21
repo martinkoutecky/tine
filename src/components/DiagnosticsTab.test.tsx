@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import * as reload from "../reloadOnFocus";
-import { DIAGNOSTIC_PREVIEW_LIMIT, DiagnosticsTab, diagnosticReportPreview } from "../prefs/view/DiagnosticsTab";
+import { DIAGNOSTIC_PREVIEW_LIMIT, DiagnosticsTab, diagnosticReportPreview } from "../settings/DiagnosticsTab";
 import { refreshEverything, setRefreshEverything } from "../changeKeys";
 
 async function flush() {

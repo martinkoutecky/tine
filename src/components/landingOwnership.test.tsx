@@ -17,7 +17,7 @@ import { setGraphMeta } from "../graphSession";
 import { initParser } from "../text/parse";
 import { startEditing } from "../editorController";
 import { Block } from "../render/BlockView";
-import { Settings } from "../prefs/view/Settings";
+import { Settings } from "../settings/Settings";
 import type { BlockDto, PageDto } from "../types";
 import { bindTestHost } from "../document/host/wiring.test.support";
 

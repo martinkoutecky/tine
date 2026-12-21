@@ -12,7 +12,7 @@ import { msg, type Msg } from "./i18n";
  *  (`notices.json`, never in the graph). An unreadable answer costs no hint:
  *  recovery over refusal (a missing hint never harms the graph). */
 import { backend } from "./interface";
-import type { ExclusionOutcome } from "./ipc.gen";
+import type { ExclusionOutcome } from "./interface/ipc.gen";
 import { bindingOwner, readOwned, writeOwned } from "./owned";
 import { pushToast } from "./toasts";
 

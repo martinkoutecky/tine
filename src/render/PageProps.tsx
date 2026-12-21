@@ -1,4 +1,5 @@
-import { imeOwnsKey, dismissTopTransient, registerTransientLayer } from "../actions";
+import { dismissTopTransient, registerTransientLayer } from "../actions";
+import { imeOwnsKey } from "../base/shortcutKey";
 import { msg, t } from "../i18n";
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, type JSX } from "solid-js";
 import { pagePropsPanel, closePageProps, type PropsPanelScope } from "../ui";
@@ -6,9 +7,8 @@ import {
   formatForBlock, node, loadedPage, pageHeaderProperties, pageOpening, pageInstanceGeneration, propertyHomeEditable,
   setBlockProperty, setPageProperty,
 } from "../document";
-import { PAGE_PROP_SPECS, isEditablePropertyKey, FORM_MANAGED, hides, propertiesByIdentity, propertyKeyIdentities, type PagePropSpec } from "../text";
+import { PAGE_PROP_SPECS, isEditablePropertyKey, FORM_MANAGED, hides, propertiesByIdentity, propertyKeyIdentities, type PagePropSpec, facetsOf } from "../text";
 import { literalBlockLine } from "./block";
-import { facetsOf } from "../text";
 import { blockRegions } from "../text/parse";
 import { bindingCurrent, type Binding } from "../binding";
 import { pushToast } from "../toasts";

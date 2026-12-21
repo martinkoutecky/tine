@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { Settings } from "../prefs/view/Settings";
-import { Sidebar } from "../navigation/Sidebar";
+import { Settings } from "../settings/Settings";
+import { Sidebar } from "../shell/Sidebar";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
 import { closeSettings, openSettings, setLeftSidebarOpen, sidebarOpen } from "../ui";
 import { commandDefaults, installKeybindings, paletteCommands } from "../actions/keybindings";

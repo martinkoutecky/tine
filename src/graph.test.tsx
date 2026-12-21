@@ -1,9 +1,9 @@
 import { fromRow } from "./names";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderEnglish, type UiText } from "./i18n";
-import type { GraphFolderPickResult, PreparedGraphFolder } from "./ipc.gen";
+import type { GraphFolderPickResult, PreparedGraphFolder } from "./interface/ipc.gen";
 import type { Backend, LoadGraphResult } from "./interface/backend";
-import type { GraphMeta } from "./ipc.gen";
+import type { GraphMeta } from "./interface/ipc.gen";
 import type { JournalDayAnswer, PageDto, PageRead } from "./types";
 import { GRAPH_CONFIG_DEFAULTS } from "./graphConfigDefaults.gen";
 import type { Unsettled } from "./document";
@@ -208,7 +208,7 @@ async function loadHarness(
   vi.doMock("./guide", () => ({ maybeShowGuideAnnouncement: vi.fn() }));
   vi.doMock("./workspaces", () => ({ clearWorkspaces: vi.fn() }));
   vi.doMock("./navigation/session", () => ({ hasRestoredSession: vi.fn(() => false) }));
-  vi.doMock("./navigation/followLink", () => ({ followLinkUnderCaret: vi.fn(), openLinkUnderCaretInSidebar: vi.fn() }));
+  vi.doMock("./actions/followLink", () => ({ followLinkUnderCaret: vi.fn(), openLinkUnderCaretInSidebar: vi.fn() }));
   let typing = 0;
   const noteTyping = () => { typing++; };
   vi.doMock("./editorController", () => ({

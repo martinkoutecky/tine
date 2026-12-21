@@ -9,7 +9,7 @@ import { backend } from "../interface/backend";
 import { current } from "../navigation";
 import { layoutPaneIds, paneRouter, resetPaneLayoutToSingle } from "../navigation/panes";
 import { rightSidebar, setRightSidebar, setRightSidebarOpen, setFavorites } from "../ui";
-import { Sidebar } from "../navigation/Sidebar";
+import { Sidebar } from "../shell/Sidebar";
 import { NamespaceCrumb } from "../references/view/Namespace";
 import { LinkedReferences } from "../references/view/LinkedReferences";
 import { QueryMacro } from "../query/QueryMacro";

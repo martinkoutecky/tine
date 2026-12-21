@@ -1,7 +1,7 @@
 import { graphScopedSignal } from "./binding";
 import { backend } from "./interface";
 import { bindingOwner, readOwned } from "./owned";
-import type { Orphan } from "./ipc.gen";
+import type { Orphan } from "./interface/ipc.gen";
 
 export const [rootRecoveryOffers, setRootRecoveryOffers] = graphScopedSignal<Orphan[]>("binding");
 

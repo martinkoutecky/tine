@@ -1,11 +1,11 @@
 import { fromRow, resolveForPlacement } from "../names";
 import { describe, expect, it, vi } from "vitest";
-import { openKnownGraph, type KnownGraphOpenDeps } from "../navigation/Sidebar";
+import { openKnownGraph, type KnownGraphOpenDeps } from "../shell/Sidebar";
 import { favorites, isFavorite, setFavorites, toggleFavorite } from "../ui";
 import { pageIdentityKey } from "../pageIdentity";
 import { backend } from "../interface/backend";
 import { refreshPageIndex, resetPageIndex } from "../pageIndex";
-import type { PageInventoryEntryWire, ResolvedWire } from "../ipc.gen";
+import type { PageInventoryEntryWire, ResolvedWire } from "../interface/ipc.gen";
 
 // Seed the one page index the way the backend would answer (ported from the
 // deleted frontend alias-map seeding: the same names, now as inventory rows).

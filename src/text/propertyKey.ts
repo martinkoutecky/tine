@@ -1,4 +1,4 @@
-import { fold_property_keys } from "../render/wasm/lsdoc_wasm.js";
+import { fold_property_keys } from "../interface/wasm/lsdoc_wasm.js";
 import { clearOnBindingInvalidated } from "../binding";
 
 // The spellings one graph uses; let go with the graph.

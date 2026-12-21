@@ -5,9 +5,9 @@ import { clearParseCache, parseCacheStats, initParser } from "../text/parse";
 import { loadSingle } from "../document/workingSet";
 import { resetStore, orderedListMarker } from "../document";
 import type { PageDto } from "../types";
-import * as parserWasm from "./wasm/lsdoc_wasm.js";
+import * as parserWasm from "../interface/wasm/lsdoc_wasm.js";
 
-vi.mock("./wasm/lsdoc_wasm.js", { spy: true });
+vi.mock("../interface/wasm/lsdoc_wasm.js", { spy: true });
 
 beforeAll(initParser);
 

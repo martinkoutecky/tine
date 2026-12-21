@@ -6,7 +6,7 @@ import { backend } from "../interface/backend";
 import { endEdit, startEditing } from "../editorController";
 import { pageByName } from "../document";
 import { baseRevFor, hostHolds, isSaving } from "../document/host/wiring";
-import type { DiskToken } from "../ipc.gen";
+import type { DiskToken } from "../interface/ipc.gen";
 import type { TestHost } from "../document/host/wiring.test.support";
 
 /** Answer every Open as a host that read the file the window shows: the answer

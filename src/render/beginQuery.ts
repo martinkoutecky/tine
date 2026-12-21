@@ -1,7 +1,7 @@
 import type { Block as AstBlock, Format } from "../text/ast";
 import { parseBody } from "../text";
-import { query_edn_json } from "./wasm/lsdoc_wasm.js";
-import { BEGIN_QUERY_CLOSER, BEGIN_QUERY_OPENER } from "./wasm/lsdoc_wasm_bytes";
+import { query_edn_json } from "../interface/wasm/lsdoc_wasm.js";
+import { BEGIN_QUERY_CLOSER, BEGIN_QUERY_OPENER } from "../interface/wasm/lsdoc_wasm_bytes";
 import { queryListOptions, type QueryListOptions } from "./queryListOptions";
 
 // The BEGIN_QUERY recognizer, free of components so non-rendering callers (the find-in-page host

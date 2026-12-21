@@ -1,5 +1,6 @@
 import type { TypoSeg } from "./typography";
 import type { Span, SpanMap } from "../text/ast";
+import { utf8ByteLength } from "../text/utf16Cursor";
 import { literalBodySpan } from "./renderedText";
 import { FOREIGN_SOURCE_ATTR, hasForeignSourceWithin, mountedEditor, utf16ToUtf8ByteOffset } from "./shown";
 export { FOREIGN_SOURCE_ATTR, hasForeignSourceWithin, utf16ToUtf8ByteOffset };
@@ -24,10 +25,6 @@ export const editorProjection = mountedEditor(closestSpanElement, decodedPrefixL
 
 function clamp(n: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, n));
-}
-
-export function utf8ByteLength(text: string): number {
-  return UTF8.encode(text).length;
 }
 
 export function utf8ByteToUtf16Offset(text: string, byteOffset: number): number {

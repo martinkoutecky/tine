@@ -14,8 +14,8 @@ vi.mock("./model", async (importOriginal) => {
   const writeWholePages: typeof real.writeWholePages = (...args) => { writes.document++; return real.writeWholePages(...args); };
   return { ...real, editPages, writeWholePages, setDoc: Object.assign((...args: unknown[]) => { writes.document++; return (real.setDoc as (...a: unknown[]) => unknown)(...args); }, real.setDoc) };
 });
-vi.mock("../render/wasm/lsdoc_wasm.js", async (importOriginal) => {
-  const real = await importOriginal<typeof import("../render/wasm/lsdoc_wasm.js")>();
+vi.mock("../interface/wasm/lsdoc_wasm.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../interface/wasm/lsdoc_wasm.js")>();
   // The doors an outline verb uses, counted.
   const counted = (name: "raw_byte_of_editor" | "outline_reads_json") => (...args: never[]) => {
     wasm.calls[name] = (wasm.calls[name] ?? 0) + 1;

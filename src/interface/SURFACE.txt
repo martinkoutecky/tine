@@ -2,6 +2,8 @@ AliasOpenRefusal
 Backend
 BackupInfo
 BrowserCoreLoadError
+CLIPBOARD_BYTE_LIMIT_ERROR  # why: moved with clipboardImage.ts to its owner, named by copyImage.ts; batch/unit-finish-19a-moves
+CLIPBOARD_IMAGE_MAX_PIXELS  # why: moved with clipboardImage.ts to its owner, named by copyImage.ts; batch/unit-finish-19a-moves
 ConfirmOptions
 DiagnosticFrontendFields
 DiagnosticFrontendKind
@@ -12,13 +14,17 @@ InstalledPluginRecord
 IpcCallArgs
 IpcPayload
 LoadGraphResult
+ManagedPlugin  # why: moved to its owner; batch/unit-finish-19a-moves
+PdfAssetSource  # why: moved with pdfAssetSource.ts to its owner, named by pdf; batch/unit-finish-19a-moves
 PluginRegistryCacheLoad
 PublishedQueryLimitError
 QueryPrintRefusedError
+RegistryTheme  # why: moved to its owner; batch/unit-finish-19a-moves
 TypedCall
 backend
 base64ToBytes
 browserPlatform
+clipboardSizeAllowed  # why: moved with clipboardImage.ts to its owner, named by editor; batch/unit-finish-19a-moves
 coalescedRead
 invokeNative
 invokeNativeIfReady

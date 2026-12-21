@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { Block, SurfaceContext } from "./BlockView";
-import { RightSidebar } from "../navigation/RightSidebar";
+import { RightSidebar } from "../shell/RightSidebar";
 import { editorIn, editorsIn, type EditorDriver } from "../tests/editorDriver";
 import { editingId, editingOwner, endEdit } from "../editorController";
 import { resetStore } from "../document";

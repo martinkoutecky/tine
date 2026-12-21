@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { Served } from "../../types";
-import type { PageInventoryWire } from "../../ipc.gen";
+import type { PageInventoryWire } from "../../interface/ipc.gen";
 
 // UI-CM-SLASH-DAY-TREE-PARENT: the namespace tree lists `a/b/` and `a/c` below
 // `a`. That tree is generated output, not the block's text: selecting from its

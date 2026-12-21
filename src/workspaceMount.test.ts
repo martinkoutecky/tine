@@ -5,7 +5,7 @@ import { expectOrderedIn } from "./testOrder.test.support";
 describe("window-scoped workspace chrome", () => {
   it("mounts one switcher in App chrome and never inside the pane-scoped TabBar", () => {
     const app = readFileSync("src/App.tsx", "utf8");
-    const tabBar = readFileSync("src/navigation/TabBar.tsx", "utf8");
+    const tabBar = readFileSync("src/shell/TabBar.tsx", "utf8");
     const mounts = app.match(/<WorkspaceSwitcher\s*\/>/g) ?? [];
 
     expect(mounts).toHaveLength(1);

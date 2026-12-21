@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { backend } from "../interface/backend";
-import type { SeenChanges as SeenPageChanges } from "../ipc.gen";
+import type { SeenChanges as SeenPageChanges } from "../interface/ipc.gen";
 import { initParser } from "../text/parse";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";

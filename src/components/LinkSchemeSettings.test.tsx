@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
-import { ExternalLink, openOutboundLink } from "../render/ExternalLink";
+import { ExternalLink } from "../render/ExternalLink";
+import { openOutboundLink } from "../navigation";
 import { LinkSchemePrompt } from "./LinkSchemePrompt";
 import { initLinkSchemeSettings, rememberedLinkSchemes, setLinkSchemeRemembered } from "../prefs/linkSchemeSettings";
-import { Settings } from "../prefs/view/Settings";
+import { Settings } from "../settings/Settings";
 import { openSettings, closeSettings } from "../ui";
 import { dismissTopTransient } from "../actions/transientLayers";
 import { setToasts, toasts } from "../toasts";

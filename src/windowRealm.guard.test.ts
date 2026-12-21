@@ -85,13 +85,13 @@ const REALM_ALLOW: Record<string, string> = {
     "Mobile drawers classify and contain focus in the main window's sidebars; workspace windows are desktop-only and have no sidebars.",
   "src/components/MobileDrawerShell.tsx mainWindow.document.removeEventListener":
     "Mobile drawers classify and contain focus in the main window's sidebars; workspace windows are desktop-only and have no sidebars.",
-  "src/navigation/RightSidebar.tsx mainWindow.document.activeElement":
+  "src/shell/RightSidebar.tsx mainWindow.document.activeElement":
     "The right sidebar (its focus handling and resizer) exists only in the main window; workspace windows render no sidebars.",
-  "src/navigation/RightSidebar.tsx mainWindow.innerWidth":
+  "src/shell/RightSidebar.tsx mainWindow.innerWidth":
     "The right sidebar (its focus handling and resizer) exists only in the main window; workspace windows render no sidebars.",
-  "src/navigation/RightSidebar.tsx mainWindow.addEventListener":
+  "src/shell/RightSidebar.tsx mainWindow.addEventListener":
     "The right sidebar (its focus handling and resizer) exists only in the main window; workspace windows render no sidebars.",
-  "src/navigation/RightSidebar.tsx mainWindow.removeEventListener":
+  "src/shell/RightSidebar.tsx mainWindow.removeEventListener":
     "The right sidebar (its focus handling and resizer) exists only in the main window; workspace windows render no sidebars.",
   "src/mobileDrawers.ts mainWindow.document.querySelector":
     "Mobile drawers classify and contain focus in the main window's sidebars; workspace windows are desktop-only and have no sidebars.",

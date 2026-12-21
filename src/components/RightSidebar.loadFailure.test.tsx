@@ -5,7 +5,7 @@ import { initParser } from "../text/parse";
 import { resetStore } from "../document";
 import { applySidebarSession, rightSidebar, setRightSidebar } from "../ui";
 import { favorites, seedFavorites } from "../favorites";
-import { RightSidebar } from "../navigation/RightSidebar";
+import { RightSidebar } from "../shell/RightSidebar";
 
 beforeAll(async () => { await initParser(); });
 afterEach(() => { vi.restoreAllMocks(); applySidebarSession({ right: false, items: [] }); setRightSidebar([]); resetStore(); document.body.innerHTML = ""; });

@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  computePaneGeometry,
-  nearestPane,
-  nearestPaneInDirection,
-  readingOrderPanes,
-  stepPaneTarget,
-  type PaneTarget,
-} from "./actions/paneSelect";
+import { computePaneGeometry, readingOrderPanes, stepPaneTarget, type PaneTarget } from "./actions/paneSelect";
+import { nearestPane, nearestPaneInDirection } from "./navigation";
 import type { LayoutNode } from "./navigation/panes";
 
 const roundRect = (r: { x: number; y: number; w: number; h: number }) => ({

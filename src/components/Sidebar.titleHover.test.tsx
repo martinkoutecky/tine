@@ -1,6 +1,6 @@
 import { afterEach, expect, it } from "vitest";
 import { render } from "solid-js/web";
-import { Sidebar } from "../navigation/Sidebar";
+import { Sidebar } from "../shell/Sidebar";
 import { setFavorites, seedFavorites, setRecentPages } from "../ui";
 
 afterEach(() => { setFavorites([]); setRecentPages([]); document.body.innerHTML = ""; });

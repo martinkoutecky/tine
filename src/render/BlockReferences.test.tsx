@@ -56,7 +56,7 @@ describe("block referrer panel durable identity (GH #154)", () => {
         { id: "referrer-two", raw: `((${durable}))`, collapsed: false, children: [] },
       ],
     }] });
-    const { BlockReferences } = await import("./BlockReferences");
+    const { BlockReferences } = await import("../references/BlockReferences");
     const root = document.createElement("div");
     document.body.appendChild(root);
     const dispose = render(() => <BlockReferences id={transient} />, root);
@@ -127,7 +127,7 @@ it("collapses every block-reference location and reopens one source", async () =
     { page: "A", kind: "page", blocks: [{ id: "a", raw: "x", collapsed: false, children: [] }] },
     { page: "B", kind: "page", blocks: [{ id: "b", raw: "y", collapsed: false, children: [] }] },
   ] });
-  const { BlockReferences } = await import("./BlockReferences");
+  const { BlockReferences } = await import("../references/BlockReferences");
   const root = document.createElement("div");
   document.body.append(root);
   const dispose = render(() => <BlockReferences id="target" />, root);
@@ -155,7 +155,7 @@ it("shows a failure row instead of throwing, and Retry loads the references", as
     .mockResolvedValue({ rev: "0", answer: [
       { page: "A", kind: "page", blocks: [{ id: "a", raw: "x", collapsed: false, children: [] }] },
     ] });
-  const { BlockReferences } = await import("./BlockReferences");
+  const { BlockReferences } = await import("../references/BlockReferences");
   const root = document.createElement("div");
   document.body.append(root);
   const dispose = render(() => (

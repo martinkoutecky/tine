@@ -14,8 +14,8 @@
 // initialization is pending, deferring structural identity reads until ready.
 
 import { createSignal } from "solid-js";
-import init, { parse_block_bundle_json, parse_inline_json, edit_block_regions_json, editor_text_json, editor_offset_of_raw, raw_byte_of_editor, editor_text_join, editor_text_join_session, block_may_have_logbook, hide_policy_hides, outline_apply_json, outline_reads_json, outline_fits, paste_ids_json, paste_outline_json, removal_refs_json, lsdoc_tag, __tineReinstantiate } from "../render/wasm/lsdoc_wasm.js";
-import { WASM_B64, LSDOC_TAG } from "../render/wasm/lsdoc_wasm_bytes";
+import init, { parse_block_bundle_json, parse_inline_json, edit_block_regions_json, editor_text_json, editor_offset_of_raw, raw_byte_of_editor, editor_text_join, editor_text_join_session, block_may_have_logbook, hide_policy_hides, outline_apply_json, outline_reads_json, outline_fits, paste_ids_json, paste_outline_json, removal_refs_json, lsdoc_tag, __tineReinstantiate } from "../interface/wasm/lsdoc_wasm.js";
+import { WASM_B64, LSDOC_TAG } from "../interface/wasm/lsdoc_wasm_bytes";
 import type { Block, MacroInline, Inline } from "./ast";
 import type { OutlineNode } from "./outline";
 import { ParseRetention } from "./parseRetention";

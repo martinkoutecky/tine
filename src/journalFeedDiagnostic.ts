@@ -1,5 +1,5 @@
 import { recordDiagnostic } from "./debug";
-import type { JournalFeedCause, JournalFeedReason } from "./ipc.gen";
+import type { JournalFeedCause, JournalFeedReason } from "./interface/ipc.gen";
 
 /** Only fixed categories leave this function. Never stringify arbitrary graph
  * objects or send the native rejection text to the always-on recorder (I-5).

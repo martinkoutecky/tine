@@ -1,21 +1,20 @@
 import { t as translate } from "../i18n";
 import { stickyParents } from "../stickyParents";
 import { StickyAncestor } from "./StickyAncestor";
-import { splitProps, BUILTIN_HIDE } from "../text";
+import { splitProps, BUILTIN_HIDE, effectiveHeadingLevel, EMPTY_FACETS, type Facets } from "../text";
 import { Show, Switch, Match, For, createMemo, createSignal, createContext, useContext, createUniqueId, createEffect, type JSX } from "solid-js";
 import { pluginManager } from "../plugins";
 import { pageByName, blockPageReadOnly, graphRewriteFrozen, orderedListMarker, depthOf, blockExternalId, blockHasPageEmbed, blockHasQueryBody, type OutlineScope, node as docNode, blockNodeBinding } from "../document";
 import { isSelected, registerOutlineBlankZone, takeTextPress, copiesIn, copyIn, folded, setFolds, type FoldView, followBlockSwipe, bindRowHost, bindRowPosition, rowPosition, type RowHost, beginEditGesture, dragId, dropInd, bindCollapseCommandSurface, ownsBlockContextMenu, shouldOpenBlockContextMenu } from "../actions";
 import { BlockBullet } from "./BlockBullet";
 import { isEditingId, editingOwner, editingSurface } from "../editorController";
-import { effectiveHeadingLevel, EMPTY_FACETS, type Facets } from "../text";
 import { Rendered, detectMacro } from "./Rendered";
 import { SeenRemoved, useSeenRow, useSeenThread } from "../seen/SeenHeader";
 import { CollapseAllBorder, NO_THREAD_LINES, rowDecorationClasses, rowDecorationStyle, threadLineSettings, type ThreadLineDecoration } from "./block/rowChrome";
 import { openContextMenu, blockReferencesRequest } from "../ui";
 import { open } from "../navigation";
 import { parserReady } from "../text/parse";
-import { BlockReferences } from "./BlockReferences";
+import { BlockRefCountBadge, BlockReferences } from "../references";
 import { propertyEditorSession } from "./propertySession";
 import { blockListProps } from "./BlockList";
 import { childrenSheetConfig, SheetGrid, SheetTable, SheetBoard, SheetContainer } from "../sheet";
@@ -23,11 +22,9 @@ import { noteInstanceOwner } from "./renderedSelection";
 import { isBlockEmbedMacro } from "./blockParts";
 import {
   AuthorChip, CommentBelowChip, CommentComposer, CommentHeader, CommentMessages, CommentQuoteHeader, MarginMarker, QuoteHighlightProvider,
-  commentFacts, marginOutline, quoteInGroup,
+  commentFacts, marginOutline, quoteInGroup, type AuthorNeighbors,
 } from "../comments";
-import { BlockRefCountBadge } from "./BlockRefCountBadge";
 import { authorMarksHidden, noteLayoutDirAttr } from "../prefs/state";
-import type { AuthorNeighbors } from "./authorRuns";
 import { cm6EditorEnabled } from "../editor";
 import { Editor } from "../editor/ClassicBlockEditor";
 // (The rendered-property hidden predicate is render/block.ts isRenderHiddenProp,

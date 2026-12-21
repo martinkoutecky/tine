@@ -1,5 +1,5 @@
 import { dispatchFocusedEditorCommand } from "./editorCommandBridge";
-import { listenWebviewEvent } from "../ipc.gen";
+import { listenWebviewEvent } from "../interface/ipc.gen";
 
 /** The native menu can consume Cmd+Shift+V before JavaScript gets keydown.
  * Listen only on this webview window, so another graph never receives paste. */

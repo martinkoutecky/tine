@@ -20,7 +20,7 @@ import { render } from "solid-js/web";
 import { renderBlocks } from "./body";
 import { typographic } from "./typography";
 import { initParser, parseBlock } from "../text/parse";
-import { render_block_html } from "./wasm/lsdoc_wasm.js";
+import { render_block_html } from "../interface/wasm/lsdoc_wasm.js";
 
 beforeAll(async () => {
   await initParser();

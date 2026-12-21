@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const wasm = vi.hoisted(() => ({ down: false }));
-vi.mock("./render/wasm/lsdoc_wasm.js", async (importOriginal) => {
+vi.mock("./interface/wasm/lsdoc_wasm.js", async (importOriginal) => {
   const real = await importOriginal<Record<string, unknown>>();
   const out: Record<string, unknown> = {};
   for (const [name, value] of Object.entries(real)) {

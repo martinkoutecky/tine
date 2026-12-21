@@ -1,6 +1,6 @@
 import * as pdfjs from "pdfjs-dist";
 import type { PdfOwnership } from "../pdfOwnership";
-import type { Rect } from "../../ipc.gen";
+import type { Rect } from "../../interface/ipc.gen";
 import { isMobilePlatform } from "../../nativeChrome";
 import { viewportOf } from "../../windowRealm";
 

@@ -10,7 +10,7 @@ import { node as docNode, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import type { BlockDto } from "../types";
 import { endEdit } from "../editorController";
-import { commentMarginHidden, forceCommentMarginShown } from "./commentMarginPref";
+import { commentMarginHidden, forceCommentMarginShown } from "../prefs/commentMarginPref";
 import { registerReplyDraft, revealCommentMargin, revealCommentMarginFor, setCommentMarginVisible, toggleCommentMargin } from "./commentMargin";
 import { createComment } from "./commentActions";
 import { setToasts, toasts } from "../toasts";
@@ -51,11 +51,11 @@ describe("persistence", () => {
     toggleCommentMargin();
     expect(localStorage.getItem(KEY)).toBe("1");
     vi.resetModules();
-    const restarted = await import("./commentMarginPref");
+    const restarted = await import("../prefs/commentMarginPref");
     expect(restarted.commentMarginHidden()).toBe(true);
     localStorage.removeItem(KEY);
     vi.resetModules();
-    expect((await import("./commentMarginPref")).commentMarginHidden()).toBe(false);
+    expect((await import("../prefs/commentMarginPref")).commentMarginHidden()).toBe(false);
   });
 
   it("hides the margin when storage refuses to remember, and says it was not saved", async () => {

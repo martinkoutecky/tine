@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { Settings } from "../prefs/view/Settings";
+import { Settings } from "../settings/Settings";
 import { closeSettings, openSettings } from "../ui";
 import { toasts } from "../toasts";
 import { PLUGIN_MANIFEST_MAX_BYTES, PLUGIN_WASM_MAX_BYTES } from "../plugins/manifest";

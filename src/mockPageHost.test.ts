@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { PageMail } from "./ipc.gen";
+import type { PageMail } from "./interface/ipc.gen";
 import { RetiredGraph, type MockGraphSession } from "./interface/mockGraph";
 import { mockPageHost, type PageHostGraph } from "./interface/mockPageHost";
 import type { PageDto } from "./types";
-import type { PageWire, ResolvedWire } from "./ipc.gen";
+import type { PageWire, ResolvedWire } from "./interface/ipc.gen";
 import { wireBlockFixture } from "./tests/wireFixtures";
 
 const page = (raw: string): PageWire =>

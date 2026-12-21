@@ -13,7 +13,7 @@ import { focusedEditorCommandBridge } from "../actions/editorCommandBridge";
 import { closeDatePicker, datePicker } from "../ui";
 import { clearTransientLayersForTest } from "../actions/transientLayers";
 import { setGraphMeta } from "../graphSession";
-import type { CompletionPageEntry } from "../ipc.gen";
+import type { CompletionPageEntry } from "../interface/ipc.gen";
 import { isAnnotationBlock } from "../render/annotation";
 
 let dispose: (() => void) | undefined;

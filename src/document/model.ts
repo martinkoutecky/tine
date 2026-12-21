@@ -6,11 +6,10 @@ import { existingBlockId } from "../blockIdentity";
 import { graphConfig } from "../graphSession";
 import { graphConfigUnreadable } from "../graphConfig";
 import { bindLivePage, ownerFilePath, type BoundPage, type LivePagePostings } from "../names";
-import { page_file_format } from "../render/wasm/lsdoc_wasm.js";
-import { sheetConfigFromRaw } from "../sheet/config";
+import { page_file_format } from "../interface/wasm/lsdoc_wasm.js";
+import { sheetConfigFromRaw, flushFacetOwners } from "../text";
 import { beginResultsChange } from "../queryResultsEpoch";
 import { bindingCurrent, captureBinding, clearOnBindingInvalidated } from "../binding";
-import { flushFacetOwners } from "../text";
 import { pageIdentityKey } from "../pageIdentity";
 import { blockRegions, initParser, parserReady, pasteIds } from "../text/parse";
 

@@ -1,4 +1,5 @@
-import { focusOnMount, shortcutKey } from "../actions";
+import { focusOnMount } from "../actions";
+import { shortcutKey } from "../base/shortcutKey";
 import { t } from "../i18n";
 import { For, Show, createEffect, createMemo, createSignal, type JSX } from "solid-js";
 

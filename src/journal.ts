@@ -1,8 +1,8 @@
 import { createEffect, createSignal, untrack } from "solid-js";
 import { GRAPH_CONFIG_DEFAULTS } from "./graphConfigDefaults.gen";
-import { absent_link_is_journal, format_journal_date, journal_day_json, parse_journal_format_json } from "./render/wasm/lsdoc_wasm.js";
+import { absent_link_is_journal, format_journal_date, journal_day_json, parse_journal_format_json } from "./interface/wasm/lsdoc_wasm.js";
 import { onAppReturn } from "./windowRealm";
-import type { LocalClock } from "./ipc.gen";
+import type { LocalClock } from "./interface/ipc.gen";
 
 /** Journal dates and title formatting. `journalTitle` and `parseJournalTitle`
  * read the graph's active formats set by `setJournalFormats`;

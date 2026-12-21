@@ -3,9 +3,8 @@ import { isRenderHiddenProp } from "../block";
 import type { RenderedTextOptions } from "../renderedText";
 import type { Block, Format, Inline, ListItem, Span } from "../../text/ast";
 import type { ExportNode, MaxDepth } from "./exportText";
-import { isCommentPresentationKey } from "../../comments/comments";
+import { isCommentPresentationKey, HIDE_ALL, joinProps, splitProps } from "../../text";
 import { projectExportNodes } from "./exportProjection";
-import { HIDE_ALL, joinProps, splitProps } from "../../text";
 
 export interface MarkupExportOptions {
   includeComments?: boolean;

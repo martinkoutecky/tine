@@ -13,7 +13,7 @@
  *   know the listeners. */
 import { createSignal } from "solid-js";
 import { captureBinding, bindingCurrent } from "../binding";
-import { blockExternalId, blockWritable, ensureBlockId, insertOutlineAfter, insertOutlineBefore, insertOutlineChildren, moveBlocksRelative, node as docNode, type OutlineScope } from "../document";
+import { blockExternalId, blockWritable, ensureBlockId, insertOutlineAfter, insertOutlineBefore, insertOutlineChildren, moveBlocksRelative, node as docNode, type OutlineScope, bodyScopeOf } from "../document";
 import { clearSelection, extendSelectionTo, hasSelection, selectionScope, topSelected } from "./selection";
 import { movedPastOutlinePress } from "./press";
 import { dropSelection, setDragSelectionSuppressed } from "./dragSelectionGuard";
@@ -22,11 +22,10 @@ import { msg } from "../i18n";
 import { pushToast } from "../toasts";
 import { editingId, endEdit, startEditing } from "../editorController";
 import { blockDropPosition, type BlockDropPosition } from "./blockDropPosition";
-import { isRtlContext } from "../render/textDirection";
-import { textareaCaretPoints } from "../editor/leaf";
+import { isRtlContext } from "../base/dom";
+import { textareaCaretPoints } from "../base/caretGeometry";
 import { documentOf, isElementTag } from "../windowRealm";
 import { rowHostOf, rowPositionOf, selectAtPosition } from "./embedRowHost";
-import { bodyScopeOf } from "../document";
 
 // Pointer-based drag reorder (HTML5 DnD is unreliable in WebKitGTK).
 const [dragId, setDragId] = createSignal<string | null>(null);

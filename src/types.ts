@@ -1,10 +1,10 @@
 // Window models and shared wire type exports.
 
-import type { BlockDto as NativeBlockDto, BlockPreview as NativeBlockPreview, Commands, CompletionPageEntry, DiffRow, GraphMeta as NativeGraphMeta, JournalTitleSetting, PageDto as NativePageDto, PageWire, RefGroup as NativeRefGroup, RenameBlocked, RenameOffer, RewriteBlocked, TemplateDto as NativeTemplateDto } from "./ipc.gen";
+import type { BlockDto as NativeBlockDto, BlockPreview as NativeBlockPreview, Commands, CompletionPageEntry, DiffRow, GraphMeta as NativeGraphMeta, JournalTitleSetting, PageDto as NativePageDto, PageWire, RefGroup as NativeRefGroup, RenameBlocked, RenameOffer, RewriteBlocked, TemplateDto as NativeTemplateDto } from "./interface/ipc.gen";
 export type {
   BacklinkFilterContext, BacklinkFilterEntry, BacklinkFilterTarget, Format, PageKind,
   PageReadSource, ReferenceBlockEvidence, ReferenceKind, ReferenceOccurrence, Served,
-} from "./ipc.gen";
+} from "./interface/ipc.gen";
 
 /** Blocks authored in the window can omit the breadcrumb that serde defaults. */
 export type BlockDto = Omit<NativeBlockDto, "children" | "breadcrumb"> & {
@@ -17,7 +17,7 @@ export type {
   QueryExportRequest as QueryPublicationRequest,
   QueryExportPlan as QueryPublicationPlan,
   ExportReceipt as PublicationReceipt,
-} from "./ipc.gen";
+} from "./interface/ipc.gen";
 /** Editable page input, where serde fills the omitted revision and defaults. */
 type PageInputDefaults = "rev" | "format" | "read_only" | "guide";
 export type PageDto = Omit<NativePageDto, PageInputDefaults | "blocks"> & Partial<Pick<NativePageDto, PageInputDefaults>> & { blocks: BlockDto[] };
@@ -61,9 +61,9 @@ export type WindowRead<T> = T extends PageWire ? PageRead
   : T extends object ? { [K in keyof T]: WindowRead<T[K]> }
   : T;
 
-export type { MatchEvidence, MatchSpan, QueryDiagnostic, QueryPageScope } from "./ipc.gen";
+export type { MatchEvidence, MatchSpan, QueryDiagnostic, QueryPageScope } from "./interface/ipc.gen";
 
-export type { ExplainNode as QueryExplainNode } from "./ipc.gen";
+export type { ExplainNode as QueryExplainNode } from "./interface/ipc.gen";
 
 type SearchHitFields<T> = "is_comment" | "match_class" | (T extends { entity: "block" } ? "score" | "path" : never);
 type WorkspaceHit<T> = T extends unknown
@@ -71,10 +71,10 @@ type WorkspaceHit<T> = T extends unknown
     & (T extends { entity: "block" } ? { block: BlockDto } : unknown)
   : never;
 /** A native search hit or a row built by the query workspace from a query answer. */
-export type QueryHit = WorkspaceHit<import("./ipc.gen").QueryHit>;
+export type QueryHit = WorkspaceHit<import("./interface/ipc.gen").QueryHit>;
 /** What the results views show: a native search answer, or a query answer adapted to its shape. */
-export type QueryExecution = Omit<import("./ipc.gen").QueryExecution, "hits" | "has_more">
-  & { hits: QueryHit[]; has_more?: import("./ipc.gen").QueryHasMore; families?: QueryHit["entity"][] };
+export type QueryExecution = Omit<import("./interface/ipc.gen").QueryExecution, "hits" | "has_more">
+  & { hits: QueryHit[]; has_more?: import("./interface/ipc.gen").QueryHasMore; families?: QueryHit["entity"][] };
 
 /** Local metadata also holds the nullable refusal returned by the journal setting write. */
 export type GraphMeta = Omit<NativeGraphMeta, "journal_title_format_refusal">
@@ -84,4 +84,4 @@ export type GraphMeta = Omit<NativeGraphMeta, "journal_title_format_refusal">
  *  answers with `tine-config`'s defaults (`graphConfigDefaults.gen.ts`, rendered from Rust). */
 export type GraphConfig = Omit<GraphMeta, "root" | "display_root" | "session_id">;
 
-export type { PrintOpts } from "./ipc.gen";
+export type { PrintOpts } from "./interface/ipc.gen";

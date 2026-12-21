@@ -17,7 +17,7 @@ import {
 import type { Inline } from "../text/ast";
 import { backend } from "../interface/backend";
 import * as panes from "../navigation/panes";
-import * as outbound from "./ExternalLink";
+import * as outbound from "../navigation/outboundLink";
 import * as assetCache from "../assetCache";
 import { setGraphMeta } from "../graphSession";
 import type { GraphMeta } from "../types";

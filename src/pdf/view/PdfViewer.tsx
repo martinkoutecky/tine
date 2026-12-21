@@ -1,4 +1,5 @@
-import { shortcutKey, writeClipboardText, dismissOnOutsidePointer, registerTransientLayer } from "../../actions";
+import { writeClipboardText, dismissOnOutsidePointer, registerTransientLayer } from "../../actions";
+import { shortcutKey } from "../../base/shortcutKey";
 import { msg } from "../../i18n";
 import { createEffect, createMemo, createSignal, createUniqueId, on, onCleanup, onMount, untrack, type JSX } from "solid-js";
 import * as pdfjs from "pdfjs-dist";
@@ -15,7 +16,7 @@ import { pushToast } from "../../toasts";
 import { trackAssetWrite } from "../../document";
 import { areaHighlightPosition, assetKey, rectInPageSpace, rectWithSourceSpace, type PdfPageDimensions } from "../pdf";
 import { decideWheelZoomGesture, type WheelZoomGestureState } from "../../prefs/state";
-import type { Highlight, Rect } from "../../ipc.gen";
+import type { Highlight, Rect } from "../../interface/ipc.gen";
 import { isMac } from "../../nativeChrome";
 import { touchCapable } from "../../inputCapability";
 import { pdfTakesOverPane } from "../../navigation/leaf";

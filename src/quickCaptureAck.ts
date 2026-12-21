@@ -1,4 +1,4 @@
-import type { QuickCaptureAck } from "./ipc.gen";
+import type { QuickCaptureAck } from "./interface/ipc.gen";
 
 export const QUICK_CAPTURE_ACK_TIMEOUT_MS = 5000;
 export const QUICK_CAPTURE_ACK_MAX_RETRIES = 2;

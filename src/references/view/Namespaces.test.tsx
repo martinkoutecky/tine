@@ -7,7 +7,7 @@ import { resetTabsToJournals, tabRoute } from "../../navigation/router";
 import { current } from "../../navigation";
 import type { PaneRouter } from "../../navigation/router";
 import { contextMenu, resetLeftSidebarSections, setLeftSidebarOpen } from "../../ui";
-import type { PageInventoryEntryWire } from "../../ipc.gen";
+import type { PageInventoryEntryWire } from "../../interface/ipc.gen";
 import { withOrdinaryParent } from "../../namespaceInventory.test.support";
 import { Namespaces, NAMESPACES_ROW_HEIGHT } from "./Namespaces";
 

@@ -10,7 +10,7 @@ import {
 } from "../mobileDrawers";
 import { installMainViewportLayout, mobileDrawerMode } from "../navigation/leaf";
 import { mainWindow } from "../windowRealm";
-import { rootIsRtl } from "../render/textDirection";
+import { rootIsRtl } from "../base/dom";
 import { createDrawerMotion, dragMobileDrawer, settleMobileDrawer } from "../mobileDrawerMotion";
 
 type BackgroundSide = DrawerSide | "any";

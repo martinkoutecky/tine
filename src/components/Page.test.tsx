@@ -21,7 +21,7 @@ import { loadSingle, pinPageWhileDrafting, reloadPageIfStillSafe } from "../docu
 import { editingId, editingOwner, activeSurface, endEdit, startEditing } from "../editorController";
 import { journalTitle, localDayKey, parseJournalTitle, resyncCurrentDayForTest, setBackendClock, setCurrentDayKeyForTest } from "../journal";
 import type { JournalFeedPage, PageDto, PageRead } from "../types";
-import type { RefGroup } from "../ipc.gen";
+import type { RefGroup } from "../interface/ipc.gen";
 import { TagPageTable, TagTableToggle } from "../render/Page";
 import { PageView, reloadJournalsFeedFromStart } from "../render/Page";
 import { ContextMenu } from "../actions/ContextMenu";

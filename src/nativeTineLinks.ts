@@ -5,7 +5,7 @@
  * native app does. The share inbox loop hands its items to the document
  * owner to append. */
 import type { TypedCall } from "./interface";
-import { invokeNativeShowKeyboard, listenNativeInboxChanged, nativeLinkCommands, type CurrentPageRequest, type WindowEvents } from "./ipc.gen";
+import { invokeNativeShowKeyboard, listenNativeInboxChanged, nativeLinkCommands, type CurrentPageRequest, type WindowEvents } from "./interface/ipc.gen";
 import type { ShareInboxListing } from "./document";
 import type { WriteOwner } from "./owned";
 interface NativeShareInbox {

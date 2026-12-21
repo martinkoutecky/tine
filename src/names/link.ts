@@ -13,7 +13,7 @@ import {
   link_scheme_name,
   link_scheme_prefix_bytes,
   local_target_json,
-} from "../render/wasm/lsdoc_wasm.js";
+} from "../interface/wasm/lsdoc_wasm.js";
 import type { Url } from "../text/ast";
 
 declare const assetNameBrand: unique symbol;

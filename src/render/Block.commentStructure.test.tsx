@@ -5,7 +5,7 @@ import { render } from "solid-js/web";
 import { editingId, endEdit, startEditing } from "../editorController";
 import { insertEmptyChildBlock, node, pageByName, resetStore, setRaw } from "../document";
 import { loadSingle } from "../document/workingSet";
-import { persistCommentMarginHidden } from "../comments/commentMarginPref";
+import { persistCommentMarginHidden } from "../prefs/commentMarginPref";
 import { maybeEditorIn } from "../tests/editorDriver";
 import { beginDrag, dragId, dropInd } from "../actions/blockGestures";
 import { Block, SurfaceContext } from "./BlockView";

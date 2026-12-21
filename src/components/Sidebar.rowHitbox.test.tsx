@@ -30,7 +30,7 @@ import {
   setRecentPages,
 } from "../ui";
 import { refreshPageIndex } from "../pageIndex";
-import { Sidebar } from "../navigation/Sidebar";
+import { Sidebar } from "../shell/Sidebar";
 import { current } from "../navigation";
 
 function rect(left: number, top: number, width: number, height: number): DOMRect {

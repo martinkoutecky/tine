@@ -1,7 +1,7 @@
-// The window's query IR is the generated wire declaration (`src/ipc.gen.ts`, from the Rust types).
+// The window's query IR is the generated wire declaration (`src/interface/ipc.gen.ts`, from the Rust types).
 // This module keeps the functions that read it.
 
-import type { Filter, PrintDialect, QueryTextDialect, Source } from "../ipc.gen";
+import type { Filter, PrintDialect, QueryTextDialect, Source } from "../interface/ipc.gen";
 import { formFamilyForMacroName } from "../text";
 
 export type {
@@ -9,7 +9,7 @@ export type {
   Filter, Leaf, NearDir, ObservedType, OgQueryHint, PageRow, ParsedQuery, PrintDialect as QueryPrintDialect, Quant, Query,
   QueryReport, QueryRunAnswer as QueryResult, QueryStatistics, QueryStatisticsCell, QueryStatisticsGroup,
   QueryStatisticsMarker, QueryTextDialect, RegistryRow, RegistrySnapshot, Rel, Source, Span, Value,
-} from "../ipc.gen";
+} from "../interface/ipc.gen";
 
 /** The opaque trailing options map, or `""`. */
 export function sourceOptions(source: Source): string {

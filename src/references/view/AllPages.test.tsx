@@ -8,10 +8,10 @@ import { resetTabsToJournals, tabRoute } from "../../navigation/router";
 import { current as currentRouter } from "../../navigation";
 import type { PaneRouter } from "../../navigation/router";
 import { resetLeftSidebarSections, setLeftSidebarOpen } from "../../ui";
-import type { Commands, PageInventoryEntryWire } from "../../ipc.gen";
+import type { Commands, PageInventoryEntryWire } from "../../interface/ipc.gen";
 import { noteQueryInput, QUERY_QUIET_MS } from "../../query/querySubscription";
 import { AllPages, ALL_PAGES_ROW_HEIGHT } from "./AllPages";
-import { Sidebar } from "../../navigation/Sidebar";
+import { Sidebar } from "../../shell/Sidebar";
 import { applyGraphAnswers } from "../../graphAnswers";
 
 // GH #335: the full All Pages view. The user outcomes: every page is reachable

@@ -5,11 +5,10 @@ import { activeLocale, msg, render, t, type Msg } from "../i18n";
 import { TEMPLATE_VARS } from "./templateVars";
 import { tagRef } from "../tags";
 import { propertyKeyNorm } from "../propertyKey";
-import { EMPTY_QUERY_MACRO, EMPTY_QUERY_MACRO_CARET, isEditablePropertyKey, propertyValuePosition, codeFences, lineStartsInFence, type PropFormat as Format } from "../text";
-import { searchFold } from "../query";
+import { EMPTY_QUERY_MACRO, EMPTY_QUERY_MACRO_CARET, isEditablePropertyKey, propertyValuePosition, codeFences, lineStartsInFence, type PropFormat as Format, searchFold } from "../text";
 import { pageIdentityKey } from "../pageIdentity";
 import { referenceCompletion } from "./referenceCompletion";
-import type { ObjectiveMatchClass } from "../ipc.gen";
+import type { ObjectiveMatchClass } from "../interface/ipc.gen";
 
 // Deferred catalog messages; property getters resolve in the consuming computation.
 const UI_MESSAGES = {

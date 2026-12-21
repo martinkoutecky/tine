@@ -4,7 +4,7 @@ import { backend } from "../interface/backend";
 import { refreshPageIndex, resetPageIndex } from "../pageIndex";
 import { paneRouter, resetPaneLayoutToSingle } from "../navigation/panes";
 import { setNavReuseTabs } from "../prefs/navSettings";
-import { TabBar } from "../navigation/TabBar";
+import { TabBar } from "../shell/TabBar";
 import { InlineText } from "./inline";
 import { createPaneRouter } from "../navigation/router";
 import { type Route } from "../navigation/leaf";

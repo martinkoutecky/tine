@@ -1,8 +1,8 @@
 import { expect, it, vi } from "vitest";
 import { mountCapture } from "../tests/captureApp";
 import { parserReady } from "../text/parse";
-import initWasm from "./wasm/lsdoc_wasm.js";
-import { WASM_B64 } from "./wasm/lsdoc_wasm_bytes";
+import initWasm from "../interface/wasm/lsdoc_wasm.js";
+import { WASM_B64 } from "../interface/wasm/lsdoc_wasm_bytes";
 import { base64ToBytes } from "../interface/wasmBytes";
 
 vi.mock("../text/parse", async (original) => ({

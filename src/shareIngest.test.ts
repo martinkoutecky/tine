@@ -26,7 +26,7 @@ import { initParser } from "./text/parse";
 import { ingestShares, requestShareIngest } from "./shareIngest";
 import { resetShareAppendsForTests } from "./document/edits/share";
 import { nativeTineLinks } from "./nativeTineLinks";
-import type { BlockDto as NativeBlock, ShareRecovery } from "./ipc.gen";
+import type { BlockDto as NativeBlock, ShareRecovery } from "./interface/ipc.gen";
 import type { PageDto, PageRead } from "./types";
 import { current as currentRouter } from "./navigation";
 

@@ -17,7 +17,7 @@ import {
   visibleDiffRows,
 } from "./DiffRows";
 import type { MergeDecision } from "../types";
-import type { DiffRow } from "../ipc.gen";
+import type { DiffRow } from "../interface/ipc.gen";
 
 // Concord's fourth row outcome (ported from master for og 8c). Two things are
 // asserted here that nothing else covers:

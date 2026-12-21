@@ -1,5 +1,5 @@
 import { fromRow } from "../names";
-import type { MouseHistoryDirection, ShortcutBinding, WindowEvents } from "../ipc.gen";
+import type { MouseHistoryDirection, ShortcutBinding, WindowEvents } from "../interface/ipc.gen";
 import { setCurrentPageCollapsed, toggleCurrentPageCollapsed } from "./pageCollapse";
 import { ensureSeenAvailability, markGraphSeenNow, markPageSeenNow, seenAvailable } from "../seen/seenState";
 import { seenStepAvailable, stepSeenChange } from "../seen/stepper";
@@ -25,7 +25,7 @@ import {
   current as currentRouter, makeQueryRoute, open, pageTargetFromRoute, closePane, adjustPaneSize, focusPane, focusedPaneId,
   layoutHasMultiplePanes, layoutRoot, moveActiveTabInDirection, splitPane,
   togglePaneMaximize, installMouseHistory, routedPage,
-  openTodayInSidebar, requestAppQuit, followLinkUnderCaret, openLinkUnderCaretInSidebar, goHome,
+  openTodayInSidebar, requestAppQuit, goHome,
 } from "../navigation";
 import { pushToast } from "../toasts";
 import { msg, render, renderEnglish, type UiText, type Msg } from "../i18n";
@@ -38,11 +38,13 @@ import { journalTitle, parseJournalTitle, journalClock } from "../journal";
 import { undo, redo, toggleUndoRedoMode, node as docNode, loadedPage } from "../document";
 import { installBindings, isMac } from "./keys";
 import { editSelectedBlock, enterPaneSelectFromFocus, installDispatch } from "./dispatch";
+import { followLinkUnderCaret, openLinkUnderCaretInSidebar } from "./followLink";
 import { dispatchFocusedEditorCommand } from "./editorCommandBridge";
 import { bindingAlternatives } from "./shortcutBindings";
-import { nearestPaneInDirection, readingOrderPanes, type PaneDirection } from "./paneSelect";
+import { readingOrderPanes, type PaneDirection } from "./paneSelect";
+import { nearestPaneInDirection } from "../navigation";
 import { editingId } from "../editorController";
-import { releaseHeldHandoffKey } from "./renderedSelectionDelete";
+import { releaseHeldHandoffKey } from "../render";
 import { openInPageFind } from "../inpageFind";
 import { commentOnPaletteSelection, openCommentReviewForFocusedPage, openCommentReviewInSidebar, rememberEditorSelectionForPalette, stepPageComment, toggleCommentMargin } from "../comments";
 import { openGuide } from "../guide";

@@ -8,7 +8,7 @@ import {
   parseBody,
   stripPlanningLines,
 } from "../text/facets";
-import { inlineLabel } from "./inlineLabel";
+import { inlineLabel } from "../text/inlineLabel";
 import { initParser } from "../text/parse";
 
 describe("facet cache (audit P2)", () => {

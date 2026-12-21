@@ -11,7 +11,7 @@ import { fullChangeKeyFlushCount } from "./changeKeys";
 import { setDoc } from "./document/model";
 import { resetStore } from "./document/workingSet";
 import { recentPages, rightSidebar, setRecentPages, setRightSidebar } from "./ui";
-import type { RenameReport, RenamedPage } from "./ipc.gen";
+import type { RenameReport, RenamedPage } from "./interface/ipc.gen";
 
 afterEach(() => {
   vi.restoreAllMocks();

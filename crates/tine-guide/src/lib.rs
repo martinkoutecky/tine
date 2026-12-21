@@ -14,7 +14,7 @@ use tine_core::projection::markdown_page_dto;
 pub struct GuidePage {
     pub title: String,
     pub markdown: String,
-    #[cfg_attr(feature = "ts", ts(type = "import(\"./types\").PageDto"))]
+    #[cfg_attr(feature = "ts", ts(type = "import(\"../types\").PageDto"))]
     pub page: PageDto,
 }
 

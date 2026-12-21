@@ -14,7 +14,8 @@ import { computeSheetExport } from '../sheet/staticExport';
 import type { BlockDto, QueryHit } from '../types';
 import { toasts, setToasts } from '../toasts';
 import { openQueryResultsCopy } from './queryResultsCopy';
-import { samePagePropertyResult, resolveResultRow } from './queryResultIdentity';
+import { samePagePropertyResult } from './queryResultIdentity';
+import { resolveResultRow } from '../document';
 beforeAll(async () => { await initParser(); });
 afterEach(() => { resetStore(); closeExportModal(); setToasts([]); vi.restoreAllMocks(); document.body.replaceChildren(); });
 function load(raw: string) {

@@ -2,7 +2,7 @@ import { backend, type TypedCall } from "../../interface";
 import { clearOnBindingInvalidated } from "../../binding";
 import { loadedDayDestination, selectedJournalDay, type DayDestination } from "../../navigation/leaf";
 import { graphMeta } from "../../graphSession";
-import type { ShareContent, ShareIntakeItem, ShareRecovery } from "../../ipc.gen";
+import type { ShareContent, ShareIntakeItem, ShareRecovery } from "../../interface/ipc.gen";
 import { journalClock, journalTitle } from "../../journal";
 import { assetFileName, assetMarkdown } from "../../media";
 import { bindingOwner, readOwned, writeOwned, type WriteOwner } from "../../owned";

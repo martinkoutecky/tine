@@ -15,10 +15,10 @@ import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { editingId, endEdit, startEditing } from "../editorController";
 import { installKeybindings } from "../actions/keybindings";
-import type { ShortcutBinding } from "../ipc.gen";
+import type { ShortcutBinding } from "../interface/ipc.gen";
 import { current } from "../navigation";
 import { Block } from "./BlockView";
-import { ContentWidthFields } from "../prefs/view/ContentWidthFields";
+import { ContentWidthFields } from "../settings/ContentWidthFields";
 
 // GH #1040: on a Mac, Option with a left/right arrow or a letter is the text
 // system's (word motion, typed symbols such as ¬ or ∑). Option+Left/Right keep

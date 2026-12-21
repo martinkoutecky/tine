@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SELECTION_ACTIONS, essentialSelectionActions, secondarySelectionActions } from "./selectionActions";
+import { SELECTION_ACTIONS, essentialSelectionActions, secondarySelectionActions } from "../actions/selectionActions";
 
 describe("selection action registry", () => {
   it("exposes stable unique identities and keeps page links and code essential", () => {

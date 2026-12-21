@@ -5,7 +5,7 @@ import { setActiveLocale } from "../i18n";
 import { autoEmbedVideoLinks, initPasteSettings, setAutoEmbedVideoLinks } from "../prefs/pasteSettings";
 import { toasts, setToasts } from "../toasts";
 import { closeSettings, openSettings } from "../ui";
-import { Settings } from "../prefs/view/Settings";
+import { Settings } from "../settings/Settings";
 
 const tick = () => new Promise(resolve => setTimeout(resolve, 0));
 afterEach(async () => {

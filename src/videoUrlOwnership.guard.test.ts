@@ -158,7 +158,7 @@ function walk(dir: string, out: SourceEntry[]): void {
         entry.name === "examples" ||
         entry.name === "fixtures" ||
         entry.name === "mock" ||
-        p === "src/render/wasm" ||
+        p === "src/interface/wasm" ||
         p === "src/interface/wasm-core"
       ) {
         continue;
@@ -219,7 +219,7 @@ describe("Q37 video URL single-owner guard", () => {
       checkVideoUrlOwnership([
         {
           path: "src/shareShape.ts",
-          content: 'import { VIDEO } from "./render/wasm/lsdoc_wasm_bytes"; export const x = VIDEO.insert;',
+          content: 'import { VIDEO } from "./interface/wasm/lsdoc_wasm_bytes"; export const x = VIDEO.insert;',
         },
       ]).length,
     ).toBeGreaterThan(0);

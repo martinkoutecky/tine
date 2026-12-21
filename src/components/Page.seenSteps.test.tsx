@@ -4,7 +4,7 @@
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
-import type { SeenChanges as SeenPageChanges } from "../ipc.gen";
+import type { SeenChanges as SeenPageChanges } from "../interface/ipc.gen";
 import { initParser } from "../text/parse";
 import { node, resetStore } from "../document";
 import { editingId } from "../editorController";

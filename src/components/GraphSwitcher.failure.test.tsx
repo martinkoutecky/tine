@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
-import { GraphSwitcher } from "../navigation/Sidebar";
+import { GraphSwitcher } from "../shell/Sidebar";
 
 afterEach(() => { vi.restoreAllMocks(); document.body.innerHTML = ""; });
 const tick = async (n = 5) => { for (let i = 0; i < n; i++) await new Promise((r) => setTimeout(r, 0)); };

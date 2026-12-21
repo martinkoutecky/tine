@@ -20,7 +20,7 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PageKind } from "./types";
-import type { PageInventoryEntryWire } from "./ipc.gen";
+import type { PageInventoryEntryWire } from "./interface/ipc.gen";
 
 const backendMock = vi.hoisted(() => ({ pageInventory: vi.fn(), graphBindingGeneration: vi.fn(() => 1) }));
 vi.mock("./interface/backend", () => ({ backend: () => backendMock }));

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { backend } from "../interface/backend";
 import { render } from "solid-js/web";
-import { Settings } from "../prefs/view/Settings";
+import { Settings } from "../settings/Settings";
 import { closeSettings, openSettings } from "../ui";
 import {
   changeWideContentWidth,

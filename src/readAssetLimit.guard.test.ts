@@ -32,7 +32,7 @@ describe("read_asset size boundary (L-1)", () => {
   });
 
   it("requires and forwards the cap in generated and browser asset reads", () => {
-    const ipc = source("src/ipc.gen.ts");
+    const ipc = source("src/interface/ipc.gen.ts");
     expect(ipc, RULE).toContain("read_asset: { args: { name: string; maxBytes: number }; result: ArrayBuffer };");
     expect(ipc, RULE).toContain(
       'async readAsset(name: IpcPayload<"read_asset">["name"], maxBytes: IpcPayload<"read_asset">["maxBytes"]): Promise<Uint8Array> ' +

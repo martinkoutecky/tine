@@ -6,7 +6,7 @@ import { applyCustomCss, customCssDisabled, setCustomCssDisabled } from "./prefs
 import { runGlobalCommand } from "./actions/keybindings";
 import { applyCustomCssChange, injectCustomCss } from "./graph";
 import { CUSTOM_CSS_STYLE_ID } from "./prefs/lsShim";
-import { CustomCssSettings } from "./prefs/view/CustomCssSettings";
+import { CustomCssSettings } from "./settings/CustomCssSettings";
 import { setToasts, toasts } from "./toasts";
 
 const platform = vi.hoisted(() => ({ kind: "desktop" as "desktop" | "android" }));

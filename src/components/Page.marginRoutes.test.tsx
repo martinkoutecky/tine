@@ -11,7 +11,7 @@ import { endEdit } from "../editorController";
 import { paneRouter, resetPaneLayoutToSingle, restorePaneLayout } from "../navigation/panes";
 import { PaneContext } from "../navigation/paneContext";
 import type { PageRead } from "../types";
-import { changeCommentsInPopup } from "../comments/commentMarginPref";
+import { changeCommentsInPopup } from "../prefs/commentMarginPref";
 import { openCommentThread } from "../tests/commentEntry";
 
 let dispose: (() => void) | undefined;

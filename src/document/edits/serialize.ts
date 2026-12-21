@@ -1,10 +1,29 @@
 import { doc, formatForBlock, pageByName } from "../model";
 import { hideKeys, splitProps } from "../../text";
+import type { Format } from "../../text/ast";
 import { type ClipboardPayloadData, type ClipboardSourcePage, type ClipboardBlock, CLIPBOARD_PAYLOAD_MAX_BLOCKS, CLIPBOARD_PAYLOAD_MAX_RAW_BYTES } from "../clipboardSlot";
 import { pageInstanceGeneration } from "../instance";
 import { stampCutSource } from "../host/wiring";
-import { dashedOutlineBlockLines, type ExportNode } from "../../render/export";
 import { threadRootsOf } from "../commentThreads";
+
+export interface ExportNode {
+  id?: string;
+  hasParent?: boolean;
+  /** A checked reference beneath another checked reference. */
+  checked?: true;
+  comment?: { author: string | null; date: string | null };
+  raw: string;
+  format?: Format; // md when absent
+  children: ExportNode[];
+}
+
+/** Spell one Logseq Markdown block at a zero-based level, from raw text or prepared lines. */
+export function* dashedOutlineBlockLines(block: string | readonly string[], level: number): IterableIterator<string> {
+  const lines = typeof block === "string" ? block.split("\n") : block;
+  const tabs = "\t".repeat(level);
+  yield `${tabs}- ${lines[0] ?? ""}`.replace(/\s+$/, "");
+  for (let i = 1; i < lines.length; i++) yield lines[i] === "" ? "" : `${tabs}  ${lines[i]}`;
+}
 
 /** Serialize a block (and, normally, its subtree) to Logseq markdown.
  *  - `stripId`: drop the internal `id::` property line (fence-aware) — OG does this

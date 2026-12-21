@@ -1,7 +1,7 @@
 // Regex class escapes and the shared Unicode subset (master f02af3eff6; og-G2 row 26).
 import { describe, it, expect } from "vitest";
 import { parseSearchQuery, matcherMatches } from "./searchQuery";
-import { searchFold } from "./searchFold";
+import { searchFold } from "../text/searchFold";
 const hit = (q: string, text: string) => matcherMatches(parseSearchQuery(q), searchFold(text), text);
 
 describe("og-G2 f02af3ef: shared Unicode regex subset (master test)", () => {

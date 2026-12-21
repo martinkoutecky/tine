@@ -12,7 +12,7 @@ import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { endEdit, startEditing } from "../editorController";
 import { installKeybindings } from "../actions/keybindings";
-import type { ShortcutBinding } from "../ipc.gen";
+import type { ShortcutBinding } from "../interface/ipc.gen";
 import { Block } from "./BlockView";
 
 // GH #1044: Redo answers Logseq's two keys, mod+shift+z and mod+y: on a Mac,

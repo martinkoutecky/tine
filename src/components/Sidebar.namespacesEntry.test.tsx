@@ -4,10 +4,10 @@ import { backend } from "../interface/backend";
 import { bumpGraphEpoch } from "../graphSession";
 import { resetPageIndex } from "../pageIndex";
 import { resetTabsToJournals } from "../navigation/router";
-import type { PageInventoryEntryWire } from "../ipc.gen";
+import type { PageInventoryEntryWire } from "../interface/ipc.gen";
 import { withOrdinaryParent } from "../namespaceInventory.test.support";
 import { resetLeftSidebarSections, setLeftSidebarOpen } from "../ui";
-import { Sidebar } from "../navigation/Sidebar";
+import { Sidebar } from "../shell/Sidebar";
 import { current } from "../navigation";
 
 // GH #335 (D-20261101-L5): the sidebar Namespaces section KEEPS its inline tree and

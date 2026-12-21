@@ -4,7 +4,7 @@ import { captureBinding, invalidateBinding } from "./binding";
 import { bumpGraphEpoch, graphEpoch, graphMeta, setGraphMeta } from "./graphSession";
 import { applyGraphConfigChange, changeJournalTitleFormat } from "./graph";
 import { setToasts, toasts } from "./toasts";
-import type { JournalTitleSetting } from "./ipc.gen";
+import type { JournalTitleSetting } from "./interface/ipc.gen";
 
 afterEach(() => { setGraphMeta(null); setToasts([]); vi.restoreAllMocks(); });
 

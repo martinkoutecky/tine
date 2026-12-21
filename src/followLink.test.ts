@@ -1,11 +1,11 @@
 import { fromRow } from "./names";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { followLinkUnderCaret, openLinkUnderCaretInSidebar } from "./navigation";
+import { followLinkUnderCaret, openLinkUnderCaretInSidebar } from "./actions/followLink";
 import { current as currentRouter } from "./navigation";
 import * as navigation from "./navigation/open";
 import { backend } from "./interface/backend";
 import { setToasts, toasts } from "./toasts";
-import { setFileNameFormat } from "./render/pageRefs";
+import { setFileNameFormat } from "./text";
 
 const read = (text: string, caret: number, format: "md" | "org" = "md") => () => ({ text, caret, format });
 

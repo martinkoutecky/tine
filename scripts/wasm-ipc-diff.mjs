@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Diff oracle: prove the vendored wasm parser (src/render/wasm) and the Rust index
+// Diff oracle: prove the vendored wasm parser (src/interface/wasm) and the Rust index
 // parser (tine_text::render::parse_block) produce IDENTICAL ASTs over a real-graph
 // corpus — i.e. the duplicated bullet re-prepend (plan §3/§7C) has not drifted.
 //
@@ -24,11 +24,11 @@ if (corpora.length === 0) {
 }
 
 // --- load the vendored wasm exactly as the app does (base64 bytes, no fetch) ---
-const bytesTs = readFileSync(join(root, "src/render/wasm/lsdoc_wasm_bytes.ts"), "utf8");
+const bytesTs = readFileSync(join(root, "src/interface/wasm/lsdoc_wasm_bytes.ts"), "utf8");
 const b64 = bytesTs.match(/WASM_B64\s*=\s*"([^"]*)"/)?.[1];
 if (!b64) throw new Error("could not read WASM_B64 from lsdoc_wasm_bytes.ts");
 const wasmBytes = Buffer.from(b64, "base64");
-const glue = await import(join(root, "src/render/wasm/lsdoc_wasm.js"));
+const glue = await import(join(root, "src/interface/wasm/lsdoc_wasm.js"));
 await glue.default({ module_or_path: wasmBytes });
 
 let total = 0;

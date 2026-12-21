@@ -1,7 +1,7 @@
 import { absentLinkIsJournal, journalTitle, parseJournalTitle } from "../journal";
 import { pageIdentityKey } from "../pageIdentity";
 import { allPages, hasPageInventory, pageNameForPath, readInventoryKey, resolvedTarget } from "../pageIndex";
-import type { PageInventoryEntryWire, ResolvedWire } from "../ipc.gen";
+import type { PageInventoryEntryWire, ResolvedWire } from "../interface/ipc.gen";
 import type { PageKind } from "../types";
 import type { Description } from "./types";
 

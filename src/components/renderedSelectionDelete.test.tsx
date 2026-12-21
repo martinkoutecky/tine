@@ -5,7 +5,7 @@ import { resetStore } from "../document";
 import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
 import { editingId } from "../editorController";
 import { installKeybindings } from "../actions/keybindings";
-import { openRenderedSelectionInEditor } from "../actions/renderedSelectionDelete";
+import { openRenderedSelectionInEditor } from "../render/renderedSelectionDelete";
 import { Block } from "../render/BlockView";
 import { editorIn } from "../tests/editorDriver";
 import { RefBlocks } from "../render/RefBlocks";

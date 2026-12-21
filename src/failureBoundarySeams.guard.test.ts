@@ -23,7 +23,7 @@ const REQUIRED_SEAMS: Array<{ file: string; component: string }> = [
   // OG-MULTIWINDOW: the app overlays render in whichever window the user is in.
   ...["QuickSwitcher", "ContextMenu", "DatePicker", "FormulaEditor", "PageProps", "ExportModal", "PdfExportDialog", "QueryExportDialog", "Settings", "HelpPopup", "Lightbox", "AudioOverlay"].map(component => ({ file: "src/components/WindowOverlays.tsx", component })),
   { file: "src/components/WorkspaceWindowShell.tsx", component: "TabBar" },
-  { file: "src/navigation/RightSidebar.tsx", component: "SidebarItemView" },
+  { file: "src/shell/RightSidebar.tsx", component: "SidebarItemView" },
   { file: "src/query/QueryMacro.tsx", component: "QueryMacroContent" },
   { file: "src/query/QueryLivePreview.tsx", component: "QueryLivePreviewContent" },
   { file: "src/plugins/view/PluginsTab.tsx", component: "PluginsTabContent" },
@@ -31,8 +31,8 @@ const REQUIRED_SEAMS: Array<{ file: string; component: string }> = [
   { file: "src/render/Page.tsx", component: "LinkedReferences" },
   { file: "src/render/Page.tsx", component: "UnlinkedReferences" },
   { file: "src/render/Page.tsx", component: "PageConflictPanel" },
-  { file: "src/navigation/RightSidebar.tsx", component: "LinkedReferences" },
-  { file: "src/navigation/RightSidebar.tsx", component: "UnlinkedReferences" },
+  { file: "src/shell/RightSidebar.tsx", component: "LinkedReferences" },
+  { file: "src/shell/RightSidebar.tsx", component: "UnlinkedReferences" },
 ];
 
 const BOUNDARY = "FailureBoundary";

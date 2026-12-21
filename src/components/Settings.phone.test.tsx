@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { Settings } from "../prefs/view/Settings";
+import { Settings } from "../settings/Settings";
 import { PageView } from "../render/Page";
 import { backend } from "../interface/backend";
 import { closeSettings, openSettings, settingsOpen } from "../ui";
@@ -8,7 +8,7 @@ import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { resetStore } from "../document";
 import { installEdgeSwipe } from "../actions/edgeSwipe";
 import { dismissTopTransient } from "../actions/transientLayers";
-import { settingEntries } from "../prefs/view/settingsRegistry";
+import { settingEntries } from "../settings/settingsRegistry";
 import { setActiveLocale } from "../i18n";
 
 const tick = () => new Promise(resolve => setTimeout(resolve, 0));

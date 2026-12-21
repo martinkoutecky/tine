@@ -27,7 +27,7 @@ import slashFixturePart2 from "./fixtures/slash-ranking-prefix-base-15bbddc/part
 import slashFixturePart3 from "./fixtures/slash-ranking-prefix-base-15bbddc/part-3.json";
 import slashFixturePart4 from "./fixtures/slash-ranking-prefix-base-15bbddc/part-4.json";
 import { setActiveLocale } from "../i18n";
-import * as wasm from "../render/wasm/lsdoc_wasm.js";
+import * as wasm from "../interface/wasm/lsdoc_wasm.js";
 import { expectOrderedIn } from "../testOrder.test.support";
 
 it("keeps Unicode command input active and matches localized < labels (GH #107)", async () => {

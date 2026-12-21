@@ -4,7 +4,7 @@ import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { toasts, setToasts } from "../toasts";
 import { closeSettings, openSettings } from "../ui";
-import { Settings } from "../prefs/view/Settings";
+import { Settings } from "../settings/Settings";
 
 afterEach(() => { closeSettings(); document.body.innerHTML = ""; setToasts([]); vi.restoreAllMocks(); });
 

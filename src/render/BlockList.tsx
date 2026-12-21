@@ -21,7 +21,7 @@ import { createOutlineWindowGeometry, createOutlineWindowModel } from "./outline
 import { observeViewportWindow } from "../navigation";
 import { trackRetirementPin } from "../retirementPins";
 import { inPageFindOpen } from "../inpageFind";
-import { authorSiblingNeighbors, type AuthorNeighbors, type ListRun } from "./authorRuns";
+import { authorSiblingNeighbors, type AuthorNeighbors, type ListRun } from "../comments";
 import { copiesIn, folded, registerOutlineBlankZone } from "../actions";
 
 const GROUP = 24;

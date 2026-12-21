@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import { readPropertyValue, pagePropertyEntries } from "./text/properties";
 import { isPropertyLine } from "./render/block";
 import { propertyOccurrences } from "./sheet/renameField";
-import { block_reference_names } from "./render/wasm/lsdoc_wasm.js";
+import { block_reference_names } from "./interface/wasm/lsdoc_wasm.js";
 
 it("D05 property editing and hiding use accepted grammar and source spans", () => {
   expect(isPropertyLine("foo::bar")).toBe(false);

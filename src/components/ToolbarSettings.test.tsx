@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { ToolbarSettings } from "../prefs/view/ToolbarSettings";
+import { ToolbarSettings } from "../settings/ToolbarSettings";
 import { backend } from "../interface/backend";
 import { saveToolbarChoice, toolbarChoice } from "../prefs/toolbarChoice";
 

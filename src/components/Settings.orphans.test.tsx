@@ -10,7 +10,7 @@ vi.mock("../document", async (importOriginal) => ({
   ...await importOriginal<typeof import("../document")>(), flushAll: flush,
 }));
 
-import { Settings } from "../prefs/view/Settings";
+import { Settings } from "../settings/Settings";
 
 afterEach(() => { closeSettings(); vi.restoreAllMocks(); document.body.innerHTML = ""; });
 

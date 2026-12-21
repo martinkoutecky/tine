@@ -8,7 +8,7 @@ import { highlight } from "../../names";
 import { assetKey } from "../pdf";
 import { isPdfOwnershipCurrent, pdfOwnershipKey, registerPdfParticipant, trackPdfMutation, type PdfOwnership } from "../pdfOwnership";
 import { pushToast } from "../../toasts";
-import type { Highlight } from "../../ipc.gen";
+import type { Highlight } from "../../interface/ipc.gen";
 
 type Crop = { page: number; stamp: number };
 

@@ -40,8 +40,8 @@ it("I-12: page properties and raw history use the outline kernel to place or rem
 });
 it("I-12: external opening, month stepping and option publication use components/primitives.ts; raw formula commits use FormulaEditor.tsx createAstCommit", () => {
   for (const [path, prim] of [
-    ["src/prefs/view/AboutTab.tsx", "../../components/primitives"],
-    ["src/actions/HelpShortcuts.tsx", "../components/primitives"],
+    ["src/settings/AboutTab.tsx", "../components/primitives"],
+    ["src/settings/HelpShortcuts.tsx", "../components/primitives"],
   ] as const) {
     const source = read(path);
     expect(source).toContain(`from "${prim}"`);
@@ -57,7 +57,7 @@ it("I-12: external opening, month stepping and option publication use components
     expect(source).toContain("optionsUpdater(opts, setOpts,");
     expect(source).not.toContain("...patch");
   }
-  const formula = read("src/editor/FormulaEditor.tsx");
+  const formula = read("src/sheet/FormulaEditor.tsx");
   expect(formula.match(/parseAstText\(value\(\)\)/g)).toHaveLength(1);
   expect(formula.match(/= createAstCommit\(/g)).toHaveLength(2);
   const check = read("crates/tine-store/src/bin/tine-check.rs");

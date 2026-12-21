@@ -16,7 +16,7 @@ it("GH #824: the Reference previews switch sits beside the hover delay, is searc
   vi.resetModules();
   const { render } = await import("solid-js/web");
   const { backend } = await import("../interface/backend");
-  const { Settings } = await import("../prefs/view/Settings");
+  const { Settings } = await import("../settings/Settings");
   const ui = await import("../ui");
   const previews = await import("../prefs/hoverPreviewSettings");
   const { setGraphMeta, graphMeta } = await import("../graphSession");
@@ -84,7 +84,7 @@ it("GH #824: a refused change in Chinese Settings shows no English preference la
   vi.resetModules();
   const { render } = await import("solid-js/web");
   const { backend } = await import("../interface/backend");
-  const { Settings } = await import("../prefs/view/Settings");
+  const { Settings } = await import("../settings/Settings");
   const { Toasts } = await import("./Toasts");
   const { setActiveLocale } = await import("../i18n");
   const { setGraphMeta } = await import("../graphSession");

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Blob as NodeBlob } from "node:buffer";
-import { DESKTOP_RECORDING_MAX_BYTES } from "./render/wasm/lsdoc_wasm_bytes";
+import { DESKTOP_RECORDING_MAX_BYTES } from "./interface/wasm/lsdoc_wasm_bytes";
 import {
   cancelDesktopVoiceRecording,
   desktopVoiceRecordingActive,

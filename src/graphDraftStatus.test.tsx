@@ -8,7 +8,7 @@ import { submittedPages } from "./document/host/wiring.test.support";
 import { setToasts, toasts } from "./toasts";
 import { renderEnglish, type UiText } from "./i18n";
 
-import type { DraftStatus } from "./ipc.gen";
+import type { DraftStatus } from "./interface/ipc.gen";
 import type { GraphMeta } from "./types";
 import { GRAPH_CONFIG_DEFAULTS } from "./graphConfigDefaults.gen";
 

@@ -4,7 +4,7 @@ import { PropertyKey } from "./PropertyKey";
 import { PagePropertyValue } from "./PagePropertyValue";
 import { isRenderHiddenProp, propertyKeyNorm } from "./block";
 import { graphConfig } from "../graphSession";
-import { isCommentBlock, isCommentPresentationKey } from "../comments";
+import { isCommentBlock, isCommentPresentationKey } from "../text";
 import { node as docNode, threadRootOf } from "../document";
 
 // OG block.cljs property-cp/properties-cp: a linked key and one row per key.

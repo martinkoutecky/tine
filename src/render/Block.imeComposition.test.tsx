@@ -23,7 +23,7 @@ import { isDirty, pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import type { BlockDto, PageDto } from "../types";
-import type { CompletionPageEntry } from "../ipc.gen";
+import type { CompletionPageEntry } from "../interface/ipc.gen";
 import { Block } from "./BlockView";
 import { autoPairing, setAutoPairing } from "../ui";
 

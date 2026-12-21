@@ -1,9 +1,9 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 vi.mock("../appIdentity", () => ({ APP_UPDATE_CHANNEL: "stable", APP_PRODUCT_NAME: "Tine" }));
-import { Settings } from "../prefs/view/Settings";
+import { Settings } from "../settings/Settings";
 import { closeSettings, openSettings } from "../ui";
-import { settingEntries } from "../prefs/view/settingsRegistry";
+import { settingEntries } from "../settings/settingsRegistry";
 import { render as message } from "../i18n";
 
 afterEach(() => { closeSettings(); document.body.innerHTML = ""; });

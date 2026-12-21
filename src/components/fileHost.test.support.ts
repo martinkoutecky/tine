@@ -10,7 +10,7 @@ import { vi, type MockInstance } from "vitest";
 import { backend, type Backend } from "../interface/backend";
 import type { PageDto } from "../types";
 import { bindTestHost, type TestHost } from "../document/host/wiring.test.support";
-import type { MailPage } from "../ipc.gen";
+import type { MailPage } from "../interface/ipc.gen";
 
 export interface FileHost {
   host: TestHost;

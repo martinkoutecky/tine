@@ -5,7 +5,7 @@ import { backend } from "../../interface/backend";
 import { bumpGraphEpoch } from "../../graphSession";
 import { closeSwitcher, openSwitcher } from "../../ui";
 import { resetStore } from "../../document";
-import type { QueryExecution } from "../../ipc.gen";
+import type { QueryExecution } from "../../interface/ipc.gen";
 
 afterEach(() => { closeSwitcher(); resetStore(); vi.restoreAllMocks(); document.body.innerHTML = ""; });
 

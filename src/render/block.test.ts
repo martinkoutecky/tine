@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { authoredBlockExcerpt, authoredPreviewExcerpt, crumbLineLabel, firstBlockSourceLine, isPropertyLine, isRenderHiddenProp, pageProperties, visibleBody } from "./block";
 import { HIDE_ALL } from "../text";
-import { page_alias_spellings } from "./wasm/lsdoc_wasm.js";
-import * as wasm from "./wasm/lsdoc_wasm.js";
+import { page_alias_spellings } from "../interface/wasm/lsdoc_wasm.js";
+import * as wasm from "../interface/wasm/lsdoc_wasm.js";
 import { blockRegions } from "../text/parse";
 import type { Format } from "../types";
 

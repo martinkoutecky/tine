@@ -1,5 +1,5 @@
 import { afterEach, describe, it, expect, vi } from "vitest";
-import type { PageInventoryEntryWire } from "../../ipc.gen";
+import type { PageInventoryEntryWire } from "../../interface/ipc.gen";
 const mode = vi.hoisted(() => ({ published: false }));
 const inventory = vi.hoisted(() => ({ entries: [] as PageInventoryEntryWire[] }));
 vi.mock("../../interface/publishedBackend", () => ({ isPublishedExport: () => mode.published }));

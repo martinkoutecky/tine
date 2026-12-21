@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { fold_property_keys, is_render_hidden_property_identity } from "../render/wasm/lsdoc_wasm.js";
+import { fold_property_keys, is_render_hidden_property_identity } from "../interface/wasm/lsdoc_wasm.js";
 import { propertyKeyCanCreate, propertyKeyIdentities } from "../text";
 import { buildBoardColumns } from "./boardColumns";
 import { parseAuthoredFields, parseFields, serializeFields } from "./config";
@@ -7,8 +7,8 @@ import { filterFormulaRows, readFormulaRowField, type FormulaEvalRow } from "./f
 import { fieldIdsForRecords, tableFieldOrder } from "./tableFields";
 import type { FieldId } from "./fields";
 
-vi.mock("../render/wasm/lsdoc_wasm.js", async (original) => {
-  const wasm = await original<typeof import("../render/wasm/lsdoc_wasm.js")>();
+vi.mock("../interface/wasm/lsdoc_wasm.js", async (original) => {
+  const wasm = await original<typeof import("../interface/wasm/lsdoc_wasm.js")>();
   return {
     ...wasm,
     fold_property_keys: vi.fn(wasm.fold_property_keys),

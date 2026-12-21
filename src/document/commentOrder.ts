@@ -8,7 +8,7 @@
 
 import { untrack } from "solid-js";
 import { isCommentId } from "./commentThreads";
-import { commentMarginHidden } from "../comments/commentMarginPref";
+import { commentMarginHidden } from "../prefs/state";
 
 /** `children` with the comments first, each group in its stored order. Returns
  * the same array when no comment follows an ordinary child (the common case,

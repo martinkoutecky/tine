@@ -7,7 +7,11 @@ export { offsetInLiteral, rangeInLiteral } from "./inlineLiteral";
 export { propertiesByIdentity, propertyKeyCanCreate, propertyKeyIdentities } from "./propertyKey";
 export { type LiteralContainer, caretInDisplayMath, caretInFence, caretOnOpeningFence, codeBodyEnd, codeFences, codeSourceCaret, languageEntry, lineStartsInFence } from "./fences";
 export { BUILTIN_HIDE, FORM_MANAGED, HIDE_ALL, HIDE_ID, type HidePolicy, PAGE_PROP_SPECS, type PagePropSpec, type PropFormat, SHEET_CELL_HIDE, acceptedPropertyLine, caretOnPropertyLine, editorHidePolicy, hasLogbookDrawer, headerForFold, hideKeys, hides, isEditablePropertyKey, isEditorEmpty, isPageHeaderPropertiesOnly, isPropertiesOnly, joinProps, joinSession, multilineExitTrim, openingSegments, pagePartsWithProperty, pagePropertyEntries, propertyValuePosition, rawOffsetToVisibleOffset, readPropertyValue, rendersAsPageHeader, splitLogbook, splitPagePreamble, splitProps, visibleOffsetToRawByte, withoutLeadingBlankLines } from "./properties";
-export { commentEditorHide } from "./commentProperties";
+export { AUTHOR_KEY, COMMENT_DATE_KEY, COMMENT_QUOTE_KEY, COMMENT_QUOTE_PREFIX_KEY, COMMENT_QUOTE_SUFFIX_KEY, COMMENT_RESOLVED_KEY, type QuoteSelector, authorOf, commentDateOf, commentEditorHide, isCommentBlock, isCommentPresentationKey, quoteSelectorOf, storedAuthorOf } from "./commentProperties";
+export { previewDate, resolveDateOrdinal } from "./dateExpr";
+export { fileNameFormat, linkTargetName, setFileNameFormat } from "./pageRefs";
+export { AGGREGATE_FNS, SCHEMA_PROP_TYPES, SHEET_BUILTIN_FIELDS, type AggregateFn, type AggregateSegment, type FieldId, type FieldSpec, type FieldType, type SheetConfig, type SheetView, decodeAggregateSegment, decodeFormulaExpr, fieldIdentity, firstFieldsByIdentity, isAggregateFn, isSheetBuiltinField, parseAuthoredFields, parseFields, schemaByIdentity, schemaScalar, sheetConfig, sheetConfigFromRaw, visitFieldSchema } from "./sheetConfig";
+export { utf8ByteLength } from "./utf16Cursor";
 export { OUTLINE_MAX_SOURCE_CHARS, type OutlineNode, fitsUnderDepthCap, parseOutline, pastedPlainBlocks } from "./outline";
 export { nextMarker, setMarker } from "./marker";
 export { type RepMode, cycleMarkerSmart, markerLabelClickable, parseRepeater, planningTimestamp, scheduleParts, toggleMarkerLabel, toggleTaskDone } from "./repeat";
@@ -15,3 +19,5 @@ export { type Edit, type InlineFormat, insertLink, isPasteableUrl, killLineAfter
 export { type CalcLine, calcSource, evalCalc, serializeCalcExitCommit, wrapCalc } from "./calc";
 export { EMPTY_FACETS, type Facets, clearSeededFacets, effectiveHeadingLevel, facetsFromDto, facetsOf, headingPropertyFacets, isAnnotationProperties, knownIdentityAbsent, parseBody, renderedProperties, stripPlanningLines } from "./facets";
 export { acquireSeededFacets, flushFacetOwners } from "./seededFacets";
+export { inlineLabel } from "./inlineLabel";
+export { searchFold } from "./searchFold";

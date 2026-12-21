@@ -6,7 +6,7 @@ import { type PaneRouter, linkAuxClick, open as openAt, whereOf } from "../navig
 import { fromFile as file } from "../names";
 import { pushToast } from "../toasts";
 import { errorFamily } from "../errorFamily";
-import type { SyncConflict } from "../ipc.gen";
+import type { SyncConflict } from "../interface/ipc.gen";
 import { conflictQueue, refreshSyncConflicts, syncConflicts } from "../ui";
 import { liveConflictObjects, pendingConflictCount, type ReviewConflict } from "../liveConflicts";
 

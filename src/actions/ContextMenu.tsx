@@ -24,7 +24,7 @@ import { BLOCK_COLOR_NAMES, BLOCK_COLOR_SWATCH } from "../blockColors";
 import { blockSubtreeMarkdown, deleteBlock, withUndoUnit, setBlockProperty, setPageProperty, toggleBlockProperty, toggleOwnNumberedList, isOwnNumberedList, blockProperty, blockWritable, setCollapsedTrees, flushPage, deletePage, restoreTodayJournalInFeed, reportPageLoadRefusal, blockPageReadOnly, loadedPage, buildClipboardPayload, insertOutlineBefore, blockExternalId, isConflicted, pageEditable, pageInstanceGeneration, pageReadOnly, threadRootOf, node as docNode } from "../document";
 import { deleteSelection, headingTargets, selectionClaim, selectionMarkdown, setSelectionHeading, menuTargetIds } from "./selection";
 import { cellSel, cellOwner } from "./cellSelection";
-import { imeOwnsKey } from "./shortcutKey";
+import { imeOwnsKey } from "../base/shortcutKey";
 import { focusOnMount } from "./focusOnMount";
 import { copyBlockOutline, writeClipboardText } from "./clipboard";
 import { registerTransientLayer } from "./transientLayers";
@@ -46,7 +46,7 @@ import { copyBlockLink, copyTineLink } from "./blockLinkCopy";
 import type { PageKind } from "../types";
 import { openInPageFind } from "../inpageFind";
 import { isHTMLElementNode, requestFrame, viewportOf } from "../windowRealm";
-import { isRtlContext } from "../render/textDirection";
+import { isRtlContext } from "../base/dom";
 
 function reportCopy(write: Promise<void>, okMsg: Msg): void {
   void write.then(() => pushToast(okMsg, "success"))

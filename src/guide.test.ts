@@ -7,7 +7,7 @@ import * as navigation from "./navigation";
 import { dismissToast, setToasts, toasts } from "./toasts";
 import { graphMeta, pageInventoryRev, setGraphMeta } from "./graphSession";
 import { resetStore } from "./document";
-import type { GuideCopyResult, GuidePage } from "./ipc.gen";
+import type { GuideCopyResult, GuidePage } from "./interface/ipc.gen";
 
 async function seedMeta(root: string) {
   const meta = await backend().loadGraph("");

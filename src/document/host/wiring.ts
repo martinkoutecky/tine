@@ -6,14 +6,14 @@
 // page write is the host's (the audited save path).
 
 import { createComputed, createEffect, createRoot, createSignal, on, untrack } from "solid-js";
-import { backend } from "../../interface";
+import { backend, resetRefreshReads } from "../../interface";
 import type { AliasOpenRefusal } from "../../interface";
 import { captureTransferRollback } from "../history";
 import { benchEvent } from "../benchEvents";
 import { bindingCurrent, captureBinding, clearOnBindingInvalidated } from "../../binding";
 import type { ClipboardSourcePage } from "../clipboardSlot";
 import type { EditKinds } from "../../editKind";
-import type { DiskToken, EditKind, PageOperation, PageRefusal, PublishedNeed } from "../../ipc.gen";
+import type { DiskToken, EditKind, PageOperation, PageRefusal, PublishedNeed } from "../../interface/ipc.gen";
 import { editingId } from "../../editorController";
 import { pagePropertyEntries } from "../../text";
 import { errorFamily } from "../../errorFamily";
@@ -42,10 +42,9 @@ import { HostClient, reviewedDiskToken, type BaselineRev, type BlockWatch, type 
 import { runSequence } from "./planner";
 import { planSteps } from "./transferPlan";
 import type { HostPort } from "./protocol";
-import type { MailNotice, PageMail } from "../../ipc.gen";
+import type { MailNotice, PageMail } from "../../interface/ipc.gen";
 import { settle, UNBOUND, unpublishedAfterDrain, unsettled, type Unsettled } from "./settle";
 import { beginResultsChange, installResultsPendingGate, resetResultsEpoch } from "../../queryResultsEpoch";
-import { resetRefreshReads } from "../../interface";
 
 // ------------------------------------------------------------------ state
 

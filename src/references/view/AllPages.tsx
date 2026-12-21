@@ -6,7 +6,7 @@ import { fromFile, fromRow, rowOpening } from "../../names";
 import type { PageEntry } from "../../types";
 import { allPages, pageListLabels } from "../../pages";
 import { installPageIndex, referenceOnlyPages } from "../../pageIndex";
-import { hidden_from_all_pages } from "../../render/wasm/lsdoc_wasm";
+import { hidden_from_all_pages } from "../../interface/wasm/lsdoc_wasm";
 import { openPageContextMenu } from "../../ui";
 import { pageIcon } from "../../pageIconBatch";
 import { PageIcon } from "../../render/PageIcon";

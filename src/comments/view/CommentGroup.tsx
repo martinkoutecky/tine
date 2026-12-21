@@ -1,14 +1,13 @@
 import { createContext, createUniqueId, For, Show, useContext, type JSX } from "solid-js";
 import { Block, SurfaceContext } from "../../render";
 import { CommentQuoteHeader } from "./CommentParts";
-import { blockWritable, formatForBlock, node } from "../../document";
+import { blockWritable, formatForBlock, node, blockNodeBinding } from "../../document";
 import { ownSelectionSurface, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner } from "../../actions";
-import { anchorQuote, quoteSelectorOf } from "../comments";
-import { facetsOf } from "../../text";
+import { anchorQuote } from "../comments";
+import { quoteSelectorOf, facetsOf } from "../../text";
 import { appendThreadForPassage } from "../commentActions";
 import { t } from "../../i18n";
 import { passageKey } from "../commentGroups";
-import { blockNodeBinding } from "../../document";
 
 export const CommentGroupContext = createContext<() => readonly string[]>();
 export function quoteInGroup(id: string): () => boolean {

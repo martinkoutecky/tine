@@ -8,7 +8,7 @@ import { favorites, seedFavorites } from "./favorites";
 import { workflow } from "./ui";
 import type { GraphMeta } from "./types";
 import { initParser } from "./text/parse";
-import { linkTargetName } from "./render/pageRefs";
+import { linkTargetName } from "./text";
 
 beforeAll(() => initParser());
 

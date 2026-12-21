@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 const root = path.resolve(import.meta.dirname, "..");
 const app = fs.readFileSync(path.join(root, "src/App.tsx"), "utf8");
-const sidebar = fs.readFileSync(path.join(root, "src/navigation/Sidebar.tsx"), "utf8");
+const sidebar = fs.readFileSync(path.join(root, "src/shell/Sidebar.tsx"), "utf8");
 
 describe("single visible search entry (GH #100)", () => {
   it("keeps one labelled Search in the shared desktop/mobile navigation group", () => {

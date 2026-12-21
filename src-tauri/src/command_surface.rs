@@ -62,12 +62,13 @@ mod tests {
         assert_eq!(typed.into_iter().collect::<Vec<_>>(), KNOWN_COMMANDS);
 
         if std::env::var("TINE_REGENERATE_IPC").as_deref() == Ok("1") {
-            let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/ipc.gen.ts");
-            std::fs::write(path, file).expect("write src/ipc.gen.ts");
+            let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../src/interface/ipc.gen.ts");
+            std::fs::write(path, file).expect("write src/interface/ipc.gen.ts");
         } else {
             assert!(
-                file == include_str!("../../src/ipc.gen.ts"),
-                "src/ipc.gen.ts is stale. Run cargo test -p tine ipc_types_are_current with TINE_REGENERATE_IPC=1."
+                file == include_str!("../../src/interface/ipc.gen.ts"),
+                "src/interface/ipc.gen.ts is stale. Run cargo test -p tine ipc_types_are_current with TINE_REGENERATE_IPC=1."
             );
         }
     }

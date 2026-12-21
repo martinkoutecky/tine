@@ -80,7 +80,7 @@ describe("capture preference request ownership", () => {
     await initParser();
     const { initLinkSchemeSettings } = await import("./prefs/linkSchemeSettings");
     await initLinkSchemeSettings();
-    const { openOutboundLink } = await import("./render/ExternalLink");
+    const { openOutboundLink } = await import("./navigation/outboundLink");
     const pending = openOutboundLink("shortcuts://capture", false);
     await vi.waitFor(() => expect(document.querySelector('.link-scheme-prompt')).not.toBeNull());
     const form = document.querySelector<HTMLFormElement>('.link-scheme-prompt')!;

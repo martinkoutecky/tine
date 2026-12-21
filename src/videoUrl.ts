@@ -1,4 +1,4 @@
-import { VIDEO } from "./render/wasm/lsdoc_wasm_bytes";
+import { VIDEO } from "./interface/wasm/lsdoc_wasm_bytes";
 
 const INSERT_RE = new RegExp(VIDEO.insert);
 const FRAMES = VIDEO.frames.map(([kind, prefix, id, flags, before, after]) => ({

@@ -20,7 +20,7 @@ import { MarginContext, type MarginApi, type MarginPlacement } from "./marginCon
 import { countMarginMeasurePass, commentTier, marginColumnWidth, stackThreads } from "../margin";
 import { CommentIndexContext } from "../commentIndex";
 import { node, type FeedPage } from "../../document";
-import { commentMarginHidden } from "../commentMarginPref";
+import { commentMarginHidden } from "../../prefs/state";
 import { newResizeObserver, requestFrame } from "../../windowRealm";
 import { groupCommentEntries } from "../commentGroups";
 import type { CommentChildren } from "../commentChildren";

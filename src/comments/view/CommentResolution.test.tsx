@@ -9,15 +9,15 @@ import { endEdit, startEditing } from "../../editorController";
 import { bindTestHost } from "../../document/host/wiring.test.support";
 import { answerOpensFromDocument } from "../../document/host/documentHost.test.support";
 import { resetCommentAuthorNameForTests } from "../commentIdentity";
-import { persistCommentMarginHidden } from "../commentMarginPref";
+import { persistCommentMarginHidden } from "../../prefs/commentMarginPref";
 import { backend } from "../../interface/backend";
 import type { BlockDto, Format } from "../../types";
 import { CommentSurface } from "./CommentSurface";
-import { quotedSourceRanges } from "../../render/quoteHighlight";
+import { quotedSourceRanges } from "../quoteHighlight";
 import { editorIn } from "../../tests/editorDriver";
 import { setActiveLocale } from "../../i18n";
 import { pageByName, setDoc } from "../../document/model";
-import { utf8ByteLength } from "../../render/spans";
+import { utf8ByteLength } from "../../text/utf16Cursor";
 import { collapseComments } from "../commentActions";
 import { setCollapsed, insertEmptyChildBlock } from "../../document";
 

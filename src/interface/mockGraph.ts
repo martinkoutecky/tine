@@ -9,8 +9,8 @@ import type { BrowserGraph } from "./wasm-core/lsdoc_wasm";
 import { generatedFlagFiles } from "./mockScrollFixtures";
 import type { GraphAnswersChange } from "../graphAnswers";
 import type { PageDto } from "../types";
-import type { Commands, ResolvedWire } from "../ipc.gen";
-import type { PageRefusal } from "../ipc.gen";
+import type { Commands, ResolvedWire } from "./ipc.gen";
+import type { PageRefusal } from "./ipc.gen";
 
 const BASE_DIR = "../mock/graph/";
 const FLAGS_DIR = "../mock/flags/";

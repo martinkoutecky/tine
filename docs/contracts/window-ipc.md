@@ -3,7 +3,7 @@
 The window uses `Backend` from `src/backend.ts` for the native app, browser
 preview, and published exports. The Rust functions registered in
 `src-tauri/src/lib.rs` define the native command names, wire arguments, and
-successful results. The `ipc_types_are_current` test generates `src/ipc.gen.ts`
+successful results. The `ipc_types_are_current` test generates `src/interface/ipc.gen.ts`
 from those functions and checks that the checked-in file is current.
 The registry's `#[ordered]`, `#[refresh_read]`, `#[diagnostic]`, and `#[timed]`
 tags generate the window's command policy sets.

@@ -3,7 +3,7 @@ import { backend } from "./interface/backend";
 import { resetStore } from "./document";
 import { journalConflicts, journalMigrationSkipMessage, refreshJournalConflicts, refreshSyncConflicts, setJournalConflicts, setSyncConflicts, syncConflicts } from "./ui";
 import { toasts, setToasts } from "./toasts";
-import type { ConflictInventory, JournalConflict } from "./ipc.gen";
+import type { ConflictInventory, JournalConflict } from "./interface/ipc.gen";
 
 describe("late conflict lists (I-20)", () => {
   it("explains each migration refusal and the skipped count", () => {

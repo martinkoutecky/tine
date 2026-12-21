@@ -1,4 +1,4 @@
-import { shortcutKey } from "./shortcutKey";
+import { shortcutKey } from "../base/shortcutKey";
 import { editorCommandFor } from "./keys";
 
 declare const editorKeyRole: unique symbol;

@@ -46,7 +46,7 @@ fn window_constant_declarations() -> String {
 
 pub(crate) fn assert_window_constants_current() {
     let path =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/render/wasm/lsdoc_wasm_bytes.ts");
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/interface/wasm/lsdoc_wasm_bytes.ts");
     let source =
         fs::read_to_string(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
     let committed: Vec<_> = source

@@ -12,7 +12,7 @@ import { blockRef, setRaw } from "./document";
 import { toggleTaskAtSource } from "./render/SourceTaskCheckbox";
 import { undo, redo } from "./document/history";
 import { resultsActionable, captureResultsTicket, adoptResults } from "./queryResultsEpoch";
-import { resolveResultRow } from "./query/queryResultIdentity";
+import { resolveResultRow } from "./document";
 import type { PageDto } from "./types";
 
 installBlockEditorLifecycle();

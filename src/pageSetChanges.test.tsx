@@ -7,7 +7,7 @@ import { applyGraphChange, applyGraphChangesBulk, resetStore } from "./document"
 import { bumpGraphEpoch } from "./graphSession";
 import { resetTabsToJournals } from "./navigation/router";
 import type { PaneRouter } from "./navigation/router";
-import type { PageInventoryEntryWire } from "./ipc.gen";
+import type { PageInventoryEntryWire } from "./interface/ipc.gen";
 import { AllPages } from "./references/view/AllPages";
 
 // GH #543 R15-10 (queue card g8baTc): the frontend page lists (All pages, the

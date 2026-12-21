@@ -2,9 +2,9 @@
  * config overrides) it is matched against. The window's global dispatcher (src/actions/keybindings.ts) and the editors'
  * key handlers resolve keys through this one table, so every listed command is remappable from config.edn. The
  * dispatcher's ladder (which handler a key goes to) is src/actions/dispatch.ts. */
-import { shortcutKey } from "./shortcutKey";
+import { shortcutKey } from "../base/shortcutKey";
 import { bindingAlternatives } from "./shortcutBindings";
-import type { ShortcutBinding } from "../ipc.gen";
+import type { ShortcutBinding } from "../interface/ipc.gen";
 import { browserPlatform } from "../interface";
 import { isElementNode } from "../windowRealm";
 

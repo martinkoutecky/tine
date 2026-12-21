@@ -23,11 +23,11 @@ export type QuickShareError =
   | { kind: "refused"; message: string }
   | { kind: "records"; message: string };
 
-import type { QuickShareConnectStatus, QuickShareListing } from "../ipc.gen";
+import type { QuickShareConnectStatus, QuickShareListing } from "../interface/ipc.gen";
 export type {
   QuickShareConnectStart, QuickShareConnectStatus, QuickShareCreated, QuickShareFound,
   QuickShareConnectionTest, QuickShareListed, QuickShareListing, QuickSharePrepared,
-} from "../ipc.gen";
+} from "../interface/ipc.gen";
 
 /** The empty listing: the fallback while the listing is unread or failed. */
 export const QUICK_SHARE_OFF: Omit<QuickShareListing, "connectionTestAvailable"> =

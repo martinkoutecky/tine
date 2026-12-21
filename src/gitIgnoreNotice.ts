@@ -14,7 +14,7 @@ import { backend } from "./interface";
 import { bindingOwner, readOwned } from "./owned";
 import { clearOnBindingInvalidated } from "./binding";
 import { pushToast } from "./toasts";
-import type { LastAttempt } from "./ipc.gen";
+import type { LastAttempt } from "./interface/ipc.gen";
 
 /** Which lines one setup event names, straight from the backend's `gitignore_lines`. */
 export function ignoreLines(attempt: LastAttempt | undefined) {

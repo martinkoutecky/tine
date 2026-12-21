@@ -13,7 +13,7 @@ import * as P from "./panes";
 import { rightSidebar, setRightSidebar, type SidebarBlock } from "../ui";
 import { setNavReuseTabs } from "../prefs/navSettings";
 import { setRefClickZoom } from "../prefs/copySettings";
-import type { PageInventoryWire, PageInventoryEntryWire } from "../ipc.gen";
+import type { PageInventoryWire, PageInventoryEntryWire } from "../interface/ipc.gen";
 import { open, whereOf, type OpenTarget, type Where } from ".";
 
 const entry = (name: string, target: PageInventoryEntryWire["target"]): PageInventoryEntryWire =>

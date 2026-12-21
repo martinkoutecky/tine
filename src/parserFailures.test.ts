@@ -7,8 +7,8 @@ import { initParser } from "./text/parse";
 import { setToasts, toasts } from "./toasts";
 
 const wasm = vi.hoisted(() => ({ fail: false }));
-vi.mock("./render/wasm/lsdoc_wasm.js", async (importOriginal) => {
-  const real = await importOriginal<typeof import("./render/wasm/lsdoc_wasm.js")>();
+vi.mock("./interface/wasm/lsdoc_wasm.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./interface/wasm/lsdoc_wasm.js")>();
   const guard = <A extends unknown[], R>(fn: (...args: A) => R) => (...args: A): R => {
     if (wasm.fail) throw new Error("wasm trap");
     return fn(...args);

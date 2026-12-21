@@ -1,6 +1,6 @@
 import { msg } from "./i18n";
 import { configUnreadableText, errorFamily } from "./errorFamily";
-import { listenEvent, type BackupFailed, type JournalConflict, type ShortcutBinding } from "./ipc.gen";
+import { listenEvent, type BackupFailed, type JournalConflict, type ShortcutBinding } from "./interface/ipc.gen";
 import { reportUiFailure, reportUnreadableFiles } from "./uiFailure";
 import { graphConfig, graphMeta, bumpGraphEpoch } from "./graphSession";
 import { pushToast } from "./toasts";
@@ -155,7 +155,7 @@ export function changePreferredFormat(fmt: "md" | "org") {
   changeGraphSetting("preferred_format", fmt, (next) => backend().setPreferredFormat(next), msg("toast-save-page-format-failed"));
 }
 
-export function journalMigrationSkipMessage(result: import("./ipc.gen").MigrationResult): string | null {
+export function journalMigrationSkipMessage(result: import("./interface/ipc.gen").MigrationResult): string | null {
   const count = result.skipped.length;
   if (!count) return null;
   // A graph read-only for an unreadable config.edn skips every file for that one reason.

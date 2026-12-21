@@ -6,7 +6,7 @@
 //   and rename (`page_preamble::preamble_content_range`).
 import { beforeAll, describe, expect, it } from "vitest";
 import { initParser } from "./text/parse";
-import { hidden_from_all_pages } from "./render/wasm/lsdoc_wasm";
+import { hidden_from_all_pages } from "./interface/wasm/lsdoc_wasm";
 import { splitPagePreamble } from "./text/properties";
 
 beforeAll(async () => {

@@ -13,7 +13,7 @@ vi.mock("../interface/backend", async (importOriginal) => {
   return { ...actual, backend: () => sharingBackend as unknown as Backend, isTauri: () => false };
 });
 
-import { Settings } from "../prefs/view/Settings";
+import { Settings } from "../settings/Settings";
 
 afterEach(() => {
   closeSettings();

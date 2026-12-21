@@ -4,14 +4,14 @@
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
-import type { SeenChanges as SeenPageChanges } from "../ipc.gen";
+import type { SeenChanges as SeenPageChanges } from "../interface/ipc.gen";
 import type { BlockDto } from "../types";
 import { blockRegions, initParser } from "../text/parse";
 import { resetStore } from "../document";
 import { setGraphMeta } from "../graphSession";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { resetSeenForTests } from "../seen/seenState";
-import { persistCommentMarginHidden } from "../comments/commentMarginPref";
+import { persistCommentMarginHidden } from "../prefs/commentMarginPref";
 import { PageView } from "../render/Page";
 
 beforeAll(async () => { await initParser(); });

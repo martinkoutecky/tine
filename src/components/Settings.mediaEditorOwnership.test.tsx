@@ -4,7 +4,7 @@ import { backend } from "../interface/backend";
 import { MEDIA_EDITORS } from "../mediaEditors";
 import { mediaEditorCommand, setMediaEditorCommand } from "../prefs/mediaEditorSettings";
 import { closeSettings, openSettings } from "../ui";
-import { Settings } from "../prefs/view/Settings";
+import { Settings } from "../settings/Settings";
 
 const editor = MEDIA_EDITORS.find((entry) => entry.detectable)!;
 

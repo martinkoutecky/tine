@@ -5,7 +5,7 @@ import { graphEpoch, graphMeta } from "./graphSession";
 import { bindingOwner, readOwned } from "./owned";
 import type { PageKind } from "./types";
 import { parserReady } from "./text/parse";
-import { NameIndex } from "./render/wasm/lsdoc_wasm";
+import { NameIndex } from "./interface/wasm/lsdoc_wasm";
 
 type Destination = { path: string; title: string; kind: PageKind; day: number | null; diagnostic?: string };
 export type NameResolution = ({ kind: "existing"; id: string; others: string[]; destination: Destination | null }

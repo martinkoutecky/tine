@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { Settings } from "../prefs/view/Settings";
+import { Settings } from "../settings/Settings";
 import { closeSettings, openSettings } from "../ui";
 import { applyTheme, applyThemeTypography, selectedThemeColors, selectedThemeTypography } from "../prefs/themeGallery";
 import { installThemePackage, installedThemes, uninstallThemePackage } from "../prefs/themes/manager";

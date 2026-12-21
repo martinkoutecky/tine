@@ -16,3 +16,6 @@ export {
   type PluginRegistryCacheLoad, type TypedCall, backend, invokeNative, invokeNativeIfReady, isTauri,
   subscribeAndroidSafeBack,
 } from "./backend";
+export { CLIPBOARD_BYTE_LIMIT_ERROR, CLIPBOARD_IMAGE_MAX_PIXELS, clipboardSizeAllowed } from "./clipboardImage";
+export { type PdfAssetSource } from "./pdfAssetSource";
+export type { ManagedPlugin, RegistryTheme } from "./pluginTypes";

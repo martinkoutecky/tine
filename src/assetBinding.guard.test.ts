@@ -21,7 +21,7 @@ it("all asset writes and OS handoffs require an intent-time binding generation",
   // Every Tauri command file, not just commands.rs: a command split into its own
   // module (pdf_crop_rollback.rs) must not escape the binding rule.
   const rustDir = process.env.OG_SOURCE_DIR ? `${process.env.OG_SOURCE_DIR}/src-tauri/src` : "src-tauri/src";
-  const generated = source("src/ipc.gen.ts");
+  const generated = source("src/interface/ipc.gen.ts");
   const commandsBlock = generated.split("export interface Commands {\n")[1]!.split("\n}\n")[0]!;
   const registeredNames = [...commandsBlock.matchAll(/^  (\w+):/gm)].map((match) => match[1]);
   const rustSources = readdirSync(rustDir).filter((file) => file.endsWith(".rs"))

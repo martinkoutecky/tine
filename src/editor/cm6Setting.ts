@@ -2,7 +2,7 @@ import { msg } from "../i18n";
 // Device-local engine choice. Absence means CM6; stored choices remain explicit.
 import { createSignal } from "solid-js";
 import { backend } from "../interface";
-import type { WindowEvents } from "../ipc.gen";
+import type { WindowEvents } from "../interface/ipc.gen";
 import { filePref, readFileBool } from "../prefs";
 import { revisionOwner, writeOwned } from "../owned";
 import { loadPreference, preferenceRevision, preferenceChangedElsewhere, writePreference } from "../prefs/state";

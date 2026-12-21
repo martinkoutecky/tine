@@ -6,7 +6,7 @@ import { refreshPageIndex, resetPageIndex } from "../pageIndex";
 import { paneRouter, resetPaneLayoutToSingle } from "../navigation/panes";
 import { InlineText, PageRef } from "./inline";
 import { itemKind } from "../favoritesLayout";
-import type { PageInventoryEntryWire } from "../ipc.gen";
+import type { PageInventoryEntryWire } from "../interface/ipc.gen";
 import { PageView } from "./Page";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";

@@ -78,7 +78,7 @@ it("reports a slow outside-file Ask as slow then completed, and a fast one not a
     : Promise.resolve(null));
   const backend = await tauriBackend();
   await backend.startupGraphPath();
-  const { FileConsentAsk } = await import("./render/fileConsent");
+  const { FileConsentAsk } = await import("./navigation/fileConsent");
   vi.useFakeTimers();
   const slow = backend.openExternal("file:///home/someone/secret.txt", undefined, { purpose: "link", bindingGeneration: 3 });
   await vi.advanceTimersByTimeAsync(600);

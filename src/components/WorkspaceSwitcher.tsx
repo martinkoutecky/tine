@@ -1,4 +1,5 @@
-import { imeOwnsKey, dismissOnOutsidePointer, registerTransientLayer } from "../actions";
+import { dismissOnOutsidePointer, registerTransientLayer } from "../actions";
+import { imeOwnsKey } from "../base/shortcutKey";
 import { msg, t } from "../i18n";
 import { ReferenceDisclosure } from "./ReferenceDisclosure";
 import { ToolbarActionIcon } from "./ToolbarActionIcon";

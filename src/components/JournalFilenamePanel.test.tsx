@@ -4,7 +4,7 @@ import { render } from "solid-js/web";
 import { backend, type Backend } from "../interface/backend";
 import { invalidateBinding } from "../binding";
 import { setToasts, toasts } from "../toasts";
-import { JournalFilenamePanel } from "../prefs/view/JournalFilenamePanel";
+import { JournalFilenamePanel } from "../settings/JournalFilenamePanel";
 
 function mount(node: () => JSX.Element): { root: HTMLDivElement; dispose: () => void } {
   const root = document.createElement("div");

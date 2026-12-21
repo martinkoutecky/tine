@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import searchDslGolden from "../../tests/fixtures/i12-search-dsl-golden.json";
 import { SEARCH_SYNTAX, parseSearchQuery, matcherMatches, simpleTerm, matchHighlight, matchHighlights, friendlySearchToDsl, friendlySearchToSavedDsl, savedDslToFriendlySearch } from "./searchQuery";
-import { searchFold } from "./searchFold";
+import { searchFold } from "../text/searchFold";
 import sharedContract from "../../tests/fixtures/search-query-contract.json";
 
 // Mirrors crates/tine-query/src/search_query.rs tests — keep the two in sync.

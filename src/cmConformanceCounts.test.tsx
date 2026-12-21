@@ -30,7 +30,7 @@ import { bumpGraphEpoch } from "./graphSession";
 import { allPageNames, refreshPageIndex, resetPageIndex } from "./pageIndex";
 import { resetStore } from "./document";
 import { initParser } from "./text/parse";
-import { hidden_from_all_pages } from "./render/wasm/lsdoc_wasm";
+import { hidden_from_all_pages } from "./interface/wasm/lsdoc_wasm";
 import { GRAPH_CONFIG_DEFAULTS } from "./graphConfigDefaults.gen";
 import { setJournalFormats } from "./journal";
 import { resetReferenceSectionState } from "./references/referenceSectionState";
@@ -40,7 +40,7 @@ import { backlinkCountsByRow, countKey } from "./references/allPagesList";
 import { LinkedReferences } from "./references/view/LinkedReferences";
 import type { PaneRouter } from "./navigation/router";
 import type { RefGroup } from "./types";
-import type { PageInventoryEntryWire } from "./ipc.gen";
+import type { PageInventoryEntryWire } from "./interface/ipc.gen";
 
 vi.mock("./references/view/LiveRefGroup", () => ({ LiveRefGroup: () => <div class="test-ref-group" /> }));
 

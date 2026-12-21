@@ -1,7 +1,7 @@
 import { For, Show, createSignal, type JSX } from "solid-js";
 import type { CmpOp, Filter } from "./index";
 import { t } from "../i18n";
-import { previewDate } from "./index";
+import { previewDate } from "../text";
 
 /** Emits existing date leaves. The Rust engine resolves and compares the literal. */
 export function PlanningDatePick(props: { field: "scheduled" | "deadline"; initial?: Filter; onCommit: (filter: Filter) => void }): JSX.Element {

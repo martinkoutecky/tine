@@ -4,7 +4,7 @@
 // OG parity (Discussion #617 audit #9); the same keys a Logseq graph already carries.
 import { ednSlice, readEdn } from "../render/edn";
 import { propertyKeyNorm } from "../propertyKey";
-import { is_og_built_in_property } from "../render/wasm/lsdoc_wasm";
+import { is_og_built_in_property } from "../interface/wasm/lsdoc_wasm";
 
 /** A property column's key: an EDN keyword's colon dropped, then the engine's own
  *  normalisation (`propertyKeyNorm`), so it matches the key the engine stored. */

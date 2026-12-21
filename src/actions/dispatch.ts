@@ -3,13 +3,13 @@
  * Select All, the rendered-selection handoff, the editor's own keys and the global command list), the paste route to
  * the sheet, and the pointer and focus listeners that retire a blank-space selection or remember an outline hit for
  * the next Select All. `installDispatch` registers them on every Tine window and returns their disposer. */
-import { imeOwnsKey, shortcutKey } from "./shortcutKey";
+import { imeOwnsKey, shortcutKey } from "../base/shortcutKey";
 import { isTauri } from "../interface";
 import { msg } from "../i18n";
 import { pushToast } from "../toasts";
 import { blockIsGridView, buildClipboardPayload, node as docNode, pageVisibleOrder, visibleOrder } from "../document";
 import { editingId, startEditing } from "../editorController";
-import { openRenderedSelectionInEditor, swallowHeldHandoffRepeat } from "./renderedSelectionDelete";
+import { openRenderedSelectionInEditor, swallowHeldHandoffRepeat } from "../render";
 import { restoreDrawerFocus } from "../mobileDrawers";
 import { closePane, current as currentRouter, decodeNavIntent, focusPane, focusedPaneId, layoutPaneIds, layoutRoot, splitPane, splitPaneAtSeam, splitRootAtEdge } from "../navigation";
 import { cellBlockId, containingGridCell, enterGridEdit, handleCellSelectionKey, handleSheetPasteEvent, openGridTarget } from "../sheet";

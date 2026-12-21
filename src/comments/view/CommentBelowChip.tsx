@@ -1,7 +1,7 @@
 import { createMemo, Show } from "solid-js";
 import { createFoldedOpenRoots } from "../commentIndex";
 import { useSeenThread } from "../../seen/SeenHeader";
-import { commentMarginHidden } from "../commentMarginPref";
+import { commentMarginHidden } from "../../prefs/state";
 import { t } from "../../i18n";
 
 export function CommentBelowChip(props: { id: string; collapsed: boolean; expand: () => void }) {

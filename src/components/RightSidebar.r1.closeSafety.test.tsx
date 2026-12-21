@@ -19,7 +19,7 @@ import { applySidebarSession, closeRightSidebarSafely, dismissMobileDrawer, righ
 import { MobileDrawerController } from "./MobileDrawerShell";
 import { bindTestHost } from "../document/host/wiring.test.support";
 import { openAsLoaded } from "./hostConflict.test.support";
-import { RightSidebar } from "../navigation/RightSidebar";
+import { RightSidebar } from "../shell/RightSidebar";
 
 const PAGE_NAME = "R1 close safety";
 const BLOCK_ID = "r1-sidebar-block";

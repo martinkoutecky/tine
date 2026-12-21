@@ -7,10 +7,10 @@ import { graphOwner, latestOwner, readOwned } from "./owned";
 import { graphEpoch, pageInventoryRev } from "./graphSession";
 import { isQuickCaptureWindow } from "./windowRole";
 import { pageIdentityKey } from "./pageIdentity";
-import { hidden_from_all_pages } from "./render/wasm/lsdoc_wasm";
+import { hidden_from_all_pages } from "./interface/wasm/lsdoc_wasm";
 import type { PageEntry, PageKind, Served } from "./types";
-import type { PageInventoryDelta } from "./ipc.gen";
-import type { PageInventoryWire, PageInventoryEntryWire, ResolvedWire } from "./ipc.gen";
+import type { PageInventoryDelta } from "./interface/ipc.gen";
+import type { PageInventoryWire, PageInventoryEntryWire, ResolvedWire } from "./interface/ipc.gen";
 
 // The frontend's ONE name answerer: the latest `page_inventory` result, keyed by
 // the backend's `tine_names::page_key`. It answers a name by looking up

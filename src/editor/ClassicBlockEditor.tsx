@@ -5,7 +5,7 @@ import { codeWrapping } from "../codeDisplay";
 import { touchPrimary } from "../inputCapability";
 import { openJournalDatePicker } from "../journalSlash";
 import { autoPairing, typographyMode } from "../ui";
-import { ResultWriteTargetContext, liveWriteTarget } from "../query/queryResultIdentity";
+import { ResultWriteTargetContext, liveWriteTarget, pageByName, blockWritable, setRaw, makeOwnNumberedList, finishPageHeaderEdit, isBlockMoving, depthOf, pinPageWhileDrafting, node as docNode, blockNodeBinding, type PendingEdit } from "../document";
 import { captureBinding, bindingCurrent } from "../binding";
 import { inPageFindPreservesEditorBlur } from "../inpageFind";
 import { commentEditorHide, marginNavigation } from "../comments";
@@ -21,9 +21,9 @@ import {
   type CaretPos,
   takeHistoryEditorSelectionFor,
 } from "../editorController";
-import { codeFences, type Edit, SHEET_CELL_HIDE, HIDE_ALL, calcSource, evalCalc, codeSourceCaret } from "../text";
-import { pageByName, blockWritable, setRaw, makeOwnNumberedList, finishPageHeaderEdit, isBlockMoving, depthOf, pinPageWhileDrafting, node as docNode, blockNodeBinding, type PendingEdit } from "../document";
-import { editorKey, imeOwnsKey, registerFocusedEditorCommandBridge, registerTransientLayer, shortcutKey, takeTextPress, isPermittedTabGesture, isTabLikeEvent, rowPosition, selectAtPosition, type MobileEditorCommandId } from "../actions";
+import { codeFences, type Edit, SHEET_CELL_HIDE, HIDE_ALL, calcSource, evalCalc, codeSourceCaret, effectiveHeadingLevel, facetsOf, headingPropertyFacets } from "../text";
+import { editorKey, registerFocusedEditorCommandBridge, registerTransientLayer, takeTextPress, isPermittedTabGesture, isTabLikeEvent, rowPosition, selectAtPosition, type MobileEditorCommandId } from "../actions";
+import { imeOwnsKey, shortcutKey } from "../base/shortcutKey";
 import {
   SheetCellContext, editsLikeOutline, gridBlocksCommand,
   gridNestedBlock, gridOutlineScope, runGridOutline, structuralWriters,
@@ -32,7 +32,6 @@ import { AstBody, CaptureCtx, CollapseSurfaceContext, CopyButton, EmbedNavExitCo
 import { CodeLanguage, blurToOwnCodeLanguage } from "../render/CodeLanguage";
 import { BlockRenderBoundary } from "../render/BlockRenderBoundary";
 import { codeGutterStyle, LineGutter } from "../render/LineGutter";
-import { effectiveHeadingLevel, facetsOf, headingPropertyFacets } from "../text";
 import { propertyEditorSession } from "../render/propertySession";
 import { annotationInfo } from "../render/annotation";
 import { arrowLeave, blockDirAttr } from "../render/textDirection";
@@ -45,7 +44,7 @@ import { codeLanguageChange, editOnTypedChar, fullWidthOnCompositionEnd, propert
 import { restoreMovedSelection, keepCaretThroughRewrite, syncTextareaToStore } from "./restoreMovedSelection";
 import { focusMountedEditor } from "./surfaceFocus";
 import { captureKeyIntent } from "./captureKeys";
-import type { SelectionAction } from "./selectionActions";
+import type { SelectionAction } from "../actions";
 import { SelectionToolbar } from "./SelectionToolbar";
 import { selectionToolbarPlacement } from "./selectionToolbarPlacement";
 import { PRIMARY_SELECTION_GUARD_PLACEHOLDER } from "./textareaPrimarySelection";

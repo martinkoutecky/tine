@@ -4,7 +4,6 @@ ExportNode
 ExportOptions
 IndentStyle
 MaxDepth
-dashedOutlineBlockLines  # why: clipboard and text export share the Logseq Markdown block spelling; batch-export
 exportDepthProjection  # why: project grouped selections with their serializer depth; batch-export
 exportHtml
 exportMacroArg  # why: share embed arguments with preview resolution; batch-export

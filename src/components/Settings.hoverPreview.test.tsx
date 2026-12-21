@@ -7,7 +7,7 @@ it("GH #824: Editor exposes one searchable numeric hover delay and persists vali
   vi.resetModules();
   const { render } = await import("solid-js/web");
   const { backend } = await import("../interface/backend");
-  const { Settings } = await import("../prefs/view/Settings");
+  const { Settings } = await import("../settings/Settings");
   const ui = await import("../ui");
   const saved = vi.spyOn(backend(), "setAppString").mockResolvedValue();
   const root = document.createElement("div"); document.body.append(root);

@@ -1,10 +1,9 @@
 import { For, Show, createEffect, createResource, onCleanup } from "solid-js";
-import { backend } from "../interface";
+import { backend, readOr } from "../interface";
 import { t } from "../i18n";
 import { graphMeta } from "../graphSession";
-import { readOr } from "../interface";
 import { ResourceFailure } from "./ResourceFailure";
-import { graphNavigationActions, type GraphNavigationActions } from "../navigation/views";
+import { graphNavigationActions, type GraphNavigationActions } from "../shell/navigationViews";
 import { graphRowMenuActions } from "./graphRowMenu";
 import { canRevealInFileManager } from "../nativeChrome";
 import { writeClipboardText } from "../actions";

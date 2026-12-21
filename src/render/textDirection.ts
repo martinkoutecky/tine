@@ -16,6 +16,7 @@ import type { Block, Format, Inline, ListItem } from "../text/ast";
 import { parseBody } from "../text";
 import { parserReady } from "../text/parse";
 import { noteLayoutRtl } from "../prefs/state";
+import { isRtlContext } from "../base/dom";
 
 export type TextDirection = "rtl" | "ltr";
 
@@ -89,17 +90,6 @@ export function blockTextDirection(raw: string, format: Format): TextDirection |
 export function blockDirAttr(raw: string, format: Format, mirrored: boolean = noteLayoutRtl()): TextDirection | undefined {
   if (!mirrored && !ANY_RTL.test(raw)) return undefined;
   return blockTextDirection(raw, format) ?? undefined;
-}
-
-/** Does this element sit in a right-to-left context? Reads the `dir` attributes
- *  this feature sets, so it costs no style recalculation. */
-export function isRtlContext(el: Element): boolean {
-  return el.closest("[dir]")?.getAttribute("dir") === "rtl";
-}
-
-/** Is the interface itself mirrored? True only under a right-to-left language. */
-export function rootIsRtl(): boolean {
-  return typeof document !== "undefined" && document.documentElement.getAttribute("dir") === "rtl";
 }
 
 /** Textarea boundary fallback. There is no browser API for bidi caret affinity.

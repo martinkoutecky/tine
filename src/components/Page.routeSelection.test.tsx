@@ -14,7 +14,7 @@ import { applySidebarSession, closeSwitcher, openSwitcher, setRecentPages, setRi
 import { PageView } from "../render/Page";
 import { QuickSwitcher } from "../references/view/QuickSwitcher";
 import { SurfaceContext } from "../render/BlockView";
-import { RightSidebar } from "../navigation/RightSidebar";
+import { RightSidebar } from "../shell/RightSidebar";
 import { maybeEditorIn } from "../tests/editorDriver";
 import { dispatchFocusedEditorCommand } from "../actions/editorCommandBridge";
 import type { PageRead } from "../types";

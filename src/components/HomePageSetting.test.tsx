@@ -1,10 +1,10 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { HomePageSetting } from "../prefs/view/HomePageSetting";
+import { HomePageSetting } from "../settings/HomePageSetting";
 import { backend } from "../interface/backend";
 import { bumpGraphEpoch, graphMeta, setGraphMeta } from "../graphSession";
 import type { GraphMeta } from "../types";
-import type { CompletionPageEntry } from "../ipc.gen";
+import type { CompletionPageEntry } from "../interface/ipc.gen";
 
 afterEach(() => { vi.restoreAllMocks(); setGraphMeta(null); document.body.innerHTML = ""; });
 

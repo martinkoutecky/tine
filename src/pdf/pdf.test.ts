@@ -1,4 +1,4 @@
-import * as wasm from "../render/wasm/lsdoc_wasm.js";
+import * as wasm from "../interface/wasm/lsdoc_wasm.js";
 import { describe, expect, it, vi } from "vitest";
 import { highlight } from "../names";
 import { areaHighlightPosition, assetKey, rectInPageSpace, rectWithSourceSpace } from "./pdf";

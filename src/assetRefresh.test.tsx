@@ -4,7 +4,7 @@ import { render } from "solid-js/web";
 import { InlineText } from "./render/inline";
 import { initParser } from "./text/parse";
 import { backend } from "./interface/backend";
-import type { AssetChangedBatch } from "./ipc.gen";
+import type { AssetChangedBatch } from "./interface/ipc.gen";
 import { __assetCacheStatsForTests, assetVersion, clearAssetBlobCache, seedAssetBlob } from "./assetCache";
 import { subscribeAssetChanges } from "./assetRefresh";
 

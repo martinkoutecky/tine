@@ -1,9 +1,7 @@
 import { msg, type Msg } from "../i18n";
-import { splitProps, BUILTIN_HIDE } from "../text";
+import { splitProps, BUILTIN_HIDE, parseBody, inlineLabel } from "../text";
 import type { OutlineNode } from "../text";
 import type { Inline, TableBlock } from "../text/ast";
-import { parseBody } from "../text";
-import { inlineLabel } from "../render/inlineLabel";
 import { utf8ByteToUtf16Offset } from "../render/spans";
 import { blockIsGridView, blockPageReadOnly, deleteBlock, formatForBlock, insertEmptyChildBlock, setBlockProperty, setRaw, withUndoUnit, node as docNode } from "../document";
 import { pushToast } from "../toasts";

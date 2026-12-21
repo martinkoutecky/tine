@@ -9,8 +9,8 @@ import { changedAny, due, floor, maxRev, refreshEverything } from "../changeKeys
 import { resultsSettled } from "../queryResultsEpoch";
 import { onEachWindow } from "../windowRealm";
 
-export type { QueryRegistration, QuerySubscription } from "../ipc.gen";
-import type { QuerySubscription } from "../ipc.gen";
+export type { QueryRegistration, QuerySubscription } from "../interface/ipc.gen";
+import type { QuerySubscription } from "../interface/ipc.gen";
 export const QUERY_QUIET_MS = 1500;
 const [inputRevision, setInputRevision] = createSignal(0);
 let lastInput = -Infinity;

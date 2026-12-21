@@ -1167,7 +1167,7 @@ pub struct Bounds {
 
 /// One query. Its JSON is pinned by the golden fixtures under
 /// `crates/tine-core/src/query/fixtures/query-ir/` (the TypeScript mirror,
-/// `src/ipc.gen.ts` declares the wire variants for the window).
+/// `src/interface/ipc.gen.ts` declares the wire variants for the window).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct Query {

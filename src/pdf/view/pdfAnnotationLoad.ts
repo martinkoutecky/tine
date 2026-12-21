@@ -1,7 +1,7 @@
 import type { Backend } from "../../interface";
 import { msg } from "../../i18n";
 import { graphOwner, readOwned, type Owner } from "../../owned";
-import type { PdfState } from "../../ipc.gen";
+import type { PdfState } from "../../interface/ipc.gen";
 import { pushToast } from "../../toasts";
 
 /** Current annotation failures toast while the document remains readable.

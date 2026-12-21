@@ -21,7 +21,7 @@ import { startEditing } from "../../editorController";
 import { bindTestHost, mailPage, type TestHost } from "../host/wiring.test.support";
 import type { EditKinds } from "../../editKind";
 import type { BlockDto, PageDto, PageRead } from "../../types";
-import type { PageRefusal } from "../../ipc.gen";
+import type { PageRefusal } from "../../interface/ipc.gen";
 
 let serial = 0;
 const block = (raw: string): BlockDto => ({ id: `group-${++serial}`, raw, collapsed: false, children: [] });

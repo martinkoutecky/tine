@@ -1,32 +1,9 @@
-// Link targets and block references, read off the ONE lsdoc parse (never a regex
-// re-scan of raw). Which PAGES a block references is not answered here: that is
-// the reference evidence's walk (`reference_evidence/walk.rs`), which the window
-// asks through wasm (`block_reference_names`) and a rename asks natively
-// (`rename_would_change`), conceptual model step 2 batch 6.
-import { reference_target_name } from "./wasm/lsdoc_wasm.js";
-import { GRAPH_CONFIG_DEFAULTS } from "../graphConfigDefaults.gen";
-import type { GraphConfig } from "../types";
+// Block references, read off the ONE lsdoc parse (never a regex re-scan of raw).
+// Which PAGES a block references is not answered here: that is the reference
+// evidence's walk (`reference_evidence/walk.rs`), which the window asks through
+// wasm (`block_reference_names`) and a rename asks natively (`rename_would_change`).
 import { parseBody } from "../text";
 import type { Block, Format, Inline, ListItem } from "../text/ast";
-
-let legacyFileNames = GRAPH_CONFIG_DEFAULTS.file_name_format === "legacy";
-
-export function setFileNameFormat(format: GraphConfig["file_name_format"] = GRAPH_CONFIG_DEFAULTS.file_name_format): void {
-  legacyFileNames = format === "legacy";
-}
-
-/** Codec used by link targets; decoded-name caches depend on this as well as syntax. */
-export function fileNameFormat(): "legacy" | "triple-lowbar" {
-  return legacyFileNames ? "legacy" : "triple-lowbar";
-}
-
-/** The page an accepted link target names, by the native policy
- *  (`block_regions::reference_target_name`, filename candidates): an Org
- *  `[[file:…]]` link names the linked file's page, decoded with the graph's
- *  file-name format as the store names that file. O(target). */
-export function linkTargetName(kind: string, value: string, label: string, org: boolean): string | undefined {
-  return reference_target_name(kind, value, label, org, true, legacyFileNames);
-}
 
 /** Every block uuid `raw` references with `((uuid))`, in source order (may repeat), off
  *  one lsdoc parse (plus one per property value or macro argument that could hold one):

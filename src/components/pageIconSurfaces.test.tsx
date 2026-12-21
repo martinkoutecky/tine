@@ -11,8 +11,8 @@ import { applySidebarSession, seedFavorites, setRecentPages, setRightSidebar } f
 import { current } from "../navigation";
 import { installPageIndex, refreshPageIndex, resetPageIndex } from "../pageIndex";
 import type { PageDto } from "../types";
-import { Sidebar } from "../navigation/Sidebar";
-import { RightSidebar } from "../navigation/RightSidebar";
+import { Sidebar } from "../shell/Sidebar";
+import { RightSidebar } from "../shell/RightSidebar";
 import { clearAssetBlobCache } from "../assetCache";
 import { refreshAsset } from "../assetCache";
 import { PageView } from "../render/Page";

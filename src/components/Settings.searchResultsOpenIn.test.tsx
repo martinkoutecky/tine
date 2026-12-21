@@ -8,7 +8,7 @@ async function open() {
   vi.resetModules();
   const { render } = await import("solid-js/web");
   const { backend } = await import("../interface/backend");
-  const { Settings } = await import("../prefs/view/Settings");
+  const { Settings } = await import("../settings/Settings");
   const ui = await import("../ui");
   const nav = await import("../prefs/navSettings");
   nav.resetSearchResultsOpenInThisTabForTests(false);

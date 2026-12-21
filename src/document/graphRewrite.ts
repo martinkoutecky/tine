@@ -12,7 +12,7 @@ import { graphRewriteFrozen, tryFreezeGraphRewrite } from "./graphRewriteState";
 import { pushToast } from "../toasts";
 import { showRewriteRefusal } from "../renameRefusal";
 import { pageIdentityKey } from "../pageIdentity";
-import type { RenameReport, RenamedPage, RenameProbeText, TouchedPage } from "../ipc.gen";
+import type { RenameReport, RenamedPage, RenameProbeText, TouchedPage } from "../interface/ipc.gen";
 import { graphMeta, setGraphMeta } from "../graphSession";
 import { favoritesPublished } from "../favorites";
 import { activeElement, isHTMLElementNode } from "../windowRealm";
@@ -92,7 +92,7 @@ export async function renamePageOnDisk(
 
 /** A CLI rename is already published by this window's page host. Reuse the
  * same working-set and navigation refresh as a rename initiated here. */
-export async function applyOwnerPageRename(rename: import("../ipc.gen").OwnerPageRename): Promise<void> {
+export async function applyOwnerPageRename(rename: import("../interface/ipc.gen").OwnerPageRename): Promise<void> {
   await refreshAfterRename(rename.old, undefined, rename.report);
 }
 

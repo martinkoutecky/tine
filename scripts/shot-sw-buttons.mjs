@@ -11,7 +11,7 @@ const phase = process.argv[2] ?? "after";
 const out = `artifacts/sw-buttons/${phase}`;
 mkdirSync(out, { recursive: true });
 const files = ["ContextMenu", "Welcome", "UnsavedRecovery", "DiagnosticsTab", "GraphVerification", "ErrorToastHistory", "FailureBoundary", "PropertyType", "WorkspaceSwitcher", "QueryDisplay", "QueryPlanningDatePick"];
-const dirs = ["src/components", "src/render", "src/query", "src/prefs/view"];
+const dirs = ["src/components", "src/render", "src/query", "src/settings"];
 const paths = phase === "before"
   ? execFileSync("git", ["ls-tree", "-r", "--name-only", "HEAD", ...dirs], { encoding: "utf8" }).split("\n")
   : dirs.flatMap(dir => readdirSync(dir).map(name => `${dir}/${name}`));

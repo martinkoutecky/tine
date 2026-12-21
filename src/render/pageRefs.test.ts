@@ -1,7 +1,8 @@
 import { afterEach, beforeAll, expect, it } from "vitest";
 import { initParser } from "../text/parse";
-import { block_reference_names } from "./wasm/lsdoc_wasm.js";
-import { blockRefsInText, linkTargetName, setFileNameFormat } from "./pageRefs";
+import { block_reference_names } from "../interface/wasm/lsdoc_wasm.js";
+import { blockRefsInText } from "./pageRefs";
+import { linkTargetName, setFileNameFormat } from "../text";
 
 beforeAll(() => initParser());
 afterEach(() => setFileNameFormat(undefined));

@@ -6,8 +6,8 @@ import { parseIsoDateLike } from "./typed";
 
 /** How one sheet cell value is presented. The live cell renderer and the static
  *  export both read THIS answer; neither re-decides what a value looks like. */
-import type { CellView } from "../ipc.gen";
-export type { CellView } from "../ipc.gen";
+import type { CellView } from "../interface/ipc.gen";
+export type { CellView } from "../interface/ipc.gen";
 
 /** True for a declared enumerated field type. */
 export function isEnumFieldType(type: FieldType | undefined): type is { enum: readonly string[] } {

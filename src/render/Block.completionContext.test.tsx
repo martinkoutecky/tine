@@ -10,7 +10,7 @@ import { loadSingle } from "../document/workingSet";
 import { initParser } from "../text/parse";
 import { editorIn, type EditorDriver } from "../tests/editorDriver";
 import { Block } from "./BlockView";
-import type { CompletionPageEntry } from "../ipc.gen";
+import type { CompletionPageEntry } from "../interface/ipc.gen";
 
 beforeAll(() => initParser());
 afterEach(() => { endEdit("blur"); vi.restoreAllMocks(); resetStore(); document.body.innerHTML = ""; });

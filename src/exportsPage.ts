@@ -15,7 +15,7 @@ import { errorFamily } from "./errorFamily";
 import { graphConfig } from "./graphSession";
 import { graphOwner, readOwned } from "./owned";
 import { formatQueryMacro } from "./text";
-import { EXPORTS_OVERVIEW } from "./render/wasm/lsdoc_wasm_bytes";
+import { EXPORTS_OVERVIEW } from "./interface/wasm/lsdoc_wasm_bytes";
 import { EXPORTS_MARKER, markerQuery } from "./tineKeys";
 
 export const EXPORTS_PAGE_PROPERTY = EXPORTS_MARKER;

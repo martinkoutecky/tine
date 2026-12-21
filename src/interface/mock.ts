@@ -7,8 +7,8 @@
 // store's write paths beyond one page's text are refused.
 import { filePref } from "../prefs";
 import type { Backend, DiagnosticFrontendKind, InstalledPluginRecord, PluginRegistryCacheEnvelope } from "./backend";
-import type { Commands, Highlight } from "../ipc.gen";
-import { ASSET_INGRESS_MAX_BYTES } from "../render/wasm/lsdoc_wasm_bytes";
+import type { Commands, Highlight } from "./ipc.gen";
+import { ASSET_INGRESS_MAX_BYTES } from "./wasm/lsdoc_wasm_bytes";
 import { base64ToBytes } from "./wasmBytes";
 import { graphIdentity, graphReads, graphStoreReads } from "./graphForwards";
 import { mockConflictApi } from "./mockConflicts";

@@ -11,7 +11,7 @@ import { renameHelperRequest } from "./renameHelperDialogs";
 import { aliasDialogRequest } from "./renameAliasDialog";
 import { setToasts } from "./toasts";
 import type { AliasDialogOffer, BlockDto, DayMoveOffer, GraphMeta, PageDto, PageRead } from "./types";
-import type { RenameOffer } from "./ipc.gen";
+import type { RenameOffer } from "./interface/ipc.gen";
 
 // Crash and reopen across the rename helpers and the day move (card KC2SE,
 // reviews 2171d5664 / d4f72086d follow-up 1; contract rename-merge-domain.md

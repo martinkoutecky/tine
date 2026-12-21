@@ -2,7 +2,7 @@ import { backend } from "../interface";
 import { captureBinding } from "../binding";
 import { authoredBlockId } from "../document";
 import { editingId } from "../editorController";
-import type { CurrentPage } from "../ipc.gen";
+import type { CurrentPage } from "../interface/ipc.gen";
 import { ownedWhen, readOwned, readOwnedResource } from "../owned";
 import { isBlockRefUuid } from "../blockIdentity";
 import { blockLink, pageLink } from "./deepLinks";

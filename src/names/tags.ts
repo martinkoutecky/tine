@@ -1,4 +1,4 @@
-import { tag_member_key, tag_members } from "../render/wasm/lsdoc_wasm.js";
+import { tag_member_key, tag_members } from "../interface/wasm/lsdoc_wasm.js";
 import { visibleTagsOf } from "../text/parse";
 import type { Block } from "../text/ast";
 

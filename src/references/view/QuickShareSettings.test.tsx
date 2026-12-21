@@ -3,7 +3,7 @@ import { Suspense } from "solid-js";
 import { render } from "solid-js/web";
 import { backend } from "../../interface/backend";
 import { QuickShareSettings } from "./QuickShareSettings";
-import { Settings } from "../../prefs/view/Settings";
+import { Settings } from "../../settings/Settings";
 import { closeSettings, openSettings } from "../../ui";
 import { resetQuickShareGateForTest } from "../../quickShareGate";
 import { setToasts, toasts } from "../../toasts";

@@ -1,4 +1,4 @@
-import { canonical_group_field } from "../render/wasm/lsdoc_wasm.js";
+import { canonical_group_field } from "../interface/wasm/lsdoc_wasm.js";
 // Query display facts are read by query_parse in tine-core and written here
 // through src/document. This module only encodes the same property grammar.
 import type { QueryDisplayDraft, ViewSettings } from "./queryView";

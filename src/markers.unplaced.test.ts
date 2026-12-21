@@ -4,8 +4,8 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { initParser } from "./text/parse";
 
-vi.mock("./render/wasm/lsdoc_wasm.js", async (importOriginal) => {
-  const real = await importOriginal<typeof import("./render/wasm/lsdoc_wasm.js")>();
+vi.mock("./interface/wasm/lsdoc_wasm.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./interface/wasm/lsdoc_wasm.js")>();
   return {
     ...real,
     header_tokens_json: (raw: string, isOrg: boolean): string => {

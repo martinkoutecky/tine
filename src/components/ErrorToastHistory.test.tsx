@@ -5,7 +5,7 @@ import { backend } from "../interface/backend";
 import { initDebug, resetDebugForTests } from "../debug";
 import { ERROR_TOAST_HISTORY_LIMIT, recordErrorToastText, resetErrorToastHistoryForTests } from "../errorToastHistory";
 import { pushToast, setToasts } from "../toasts";
-import { DiagnosticsTab } from "../prefs/view/DiagnosticsTab";
+import { DiagnosticsTab } from "../settings/DiagnosticsTab";
 
 async function flush() {
   for (let i = 0; i < 12; i += 1) await Promise.resolve();

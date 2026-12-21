@@ -1,5 +1,5 @@
 import { onCleanup } from "solid-js";
-import { backend } from "../interface";
+import { backend, clipboardSizeAllowed } from "../interface";
 import { pageByName, node as docNode, formatForBlock, trackAssetWrite } from "../document";
 import { assetEditorIsCurrent, captureAssetEditor, importCaptureToOrigin, reportStaleAsset, type AssetEditorToken } from "../assetLanding";
 import { bindingCurrent } from "../binding";
@@ -10,8 +10,7 @@ import { MEDIA_EDITORS } from "../mediaEditors";
 import { resolveMediaEditorCommand } from "../prefs/state";
 import { refreshAssetOnReturn } from "../assetRefresh";
 import { seedAssetBlob } from "../assetCache";
-import { clipboardSizeAllowed } from "../actions/clipboardImage";
-import { ASSET_INGRESS_MAX_BYTES } from "../render/wasm/lsdoc_wasm_bytes";
+import { ASSET_INGRESS_MAX_BYTES } from "../interface/wasm/lsdoc_wasm_bytes";
 import { msg } from "../i18n";
 import { pushToast, dismissToast } from "../toasts";
 import { isRecordingAudio, setRecordingAudio, cancelDesktopVoiceRecording, desktopVoiceRecordingActive, startDesktopVoiceRecording, stopDesktopVoiceRecording } from "../mediaCapture";

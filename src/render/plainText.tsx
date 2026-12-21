@@ -4,11 +4,12 @@
 
 import type { JSX } from "solid-js";
 import type { Inline, Span } from "../text/ast";
-import type { QuotedRange } from "./quoteHighlight";
+import type { QuotedRange } from "../comments";
 import { EmojiText } from "./emoji";
 import { typographic, typographicSegments } from "./typography";
 import { glyphsShown } from "../inpageFind";
-import { plainSpanAttrs, glyphCopyAttrs, utf8ByteLength, utf8ByteToUtf16Offset } from "./spans";
+import { plainSpanAttrs, glyphCopyAttrs, utf8ByteToUtf16Offset } from "./spans";
+import { utf8ByteLength } from "../text/utf16Cursor";
 
 /** A plain run as text with its source span attributes. */
 export function renderPlain(sourceText: string, span: Span | undefined, spanMap: Extract<Inline, { k: "plain" }>["span_map"], spanMode: boolean): JSX.Element {

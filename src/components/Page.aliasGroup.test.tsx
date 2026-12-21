@@ -5,7 +5,7 @@ import { fromRow } from "../names";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { PageView } from "../render/Page";
-import { RightSidebar } from "../navigation/RightSidebar";
+import { RightSidebar } from "../shell/RightSidebar";
 import { applySidebarSession } from "../ui";
 import { backend } from "../interface/backend";
 import { initParser } from "../text/parse";
@@ -14,7 +14,7 @@ import { resetStore } from "../document";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { bumpPageInventoryRev } from "../graphSession";
 import { refreshPageIndex, resetPageIndex } from "../pageIndex";
-import type { AliasGroupWire, PageInventoryEntryWire } from "../ipc.gen";
+import type { AliasGroupWire, PageInventoryEntryWire } from "../interface/ipc.gen";
 import { current } from "../navigation";
 
 vi.mock("../references/view/LinkedReferences", () => ({ LinkedReferences: () => <div class="linked-references">Linked References</div> }));

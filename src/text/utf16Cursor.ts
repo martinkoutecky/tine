@@ -1,3 +1,9 @@
+const UTF8 = new TextEncoder();
+
+export function utf8ByteLength(text: string): number {
+  return UTF8.encode(text).length;
+}
+
 /** Converts UTF-8 byte offsets of `text` (the tree's positions) to UTF-16 offsets by walking it once.
  * Ascending queries continue from the previous answer (O(prefix) total, no allocation); a smaller
  * one restarts. A byte inside a code point rounds up to the end of that code point. */

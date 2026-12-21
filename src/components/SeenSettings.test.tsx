@@ -1,10 +1,10 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
-import type { SeenChanges as SeenPageChanges } from "../ipc.gen";
+import type { SeenChanges as SeenPageChanges } from "../interface/ipc.gen";
 import { setToasts } from "../toasts";
 import { noteSeenAnswer, resetSeenForTests } from "../seen/seenState";
-import { SeenSettings } from "../prefs/view/SeenSettings";
+import { SeenSettings } from "../settings/SeenSettings";
 
 afterEach(() => { vi.restoreAllMocks(); resetSeenForTests(); setToasts([]); document.body.replaceChildren(); });
 const answer = (available: boolean) => ({ available, reason: null, blocks: [], removed: [] }) as unknown as SeenPageChanges;

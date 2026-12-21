@@ -12,7 +12,7 @@ import { bindTestHost } from "../document/host/wiring.test.support";
 import { editorIn } from "../tests/editorDriver";
 import { backend } from "../interface/backend";
 import type { BlockDto } from "../types";
-import * as runs from "./authorRuns";
+import * as runs from "../comments/authorRuns";
 import * as commentChildren from "../comments/commentChildren";
 import * as commentIndex from "../comments/commentIndex";
 import * as documentModule from "../document";

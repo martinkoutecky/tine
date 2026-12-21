@@ -1,4 +1,4 @@
-import { highlight_page_asset, highlight_page_name } from "../render/wasm/lsdoc_wasm.js";
+import { highlight_page_asset, highlight_page_name } from "../interface/wasm/lsdoc_wasm.js";
 
 /** Compose the PDF highlight annotation page name from a sanitized asset key
  *  via `tine_names::HighlightName::from_asset`. */

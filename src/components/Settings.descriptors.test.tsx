@@ -1,10 +1,10 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { Settings } from "../prefs/view/Settings";
+import { Settings } from "../settings/Settings";
 import { closeSettings, openSettings } from "../ui";
 import { setActiveLocale } from "../i18n";
 import { installThemePackage, installedThemes, uninstallThemePackage } from "../prefs/themes/manager";
-import { settingEntries } from "../prefs/view/settingsRegistry";
+import { settingEntries } from "../settings/settingsRegistry";
 import { settingLabel } from "../prefs/view/settingsField";
 import type { ManagedPlugin } from "../plugins/manager";
 import { parsePluginManifest } from "../plugins/manifest";

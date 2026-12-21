@@ -10,7 +10,7 @@ import { msg } from "./i18n";
 // numbers — never the message or file name.
 
 import { backend, type DiagnosticFrontendFields, type DiagnosticFrontendKind } from "./interface";
-import type { DebugInfo } from "./ipc.gen";
+import type { DebugInfo } from "./interface/ipc.gen";
 import { platformKind } from "./nativeChrome";
 import { ownedWhen, writeOwned } from "./owned";
 import { recordErrorToastText } from "./errorToastHistory";

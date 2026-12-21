@@ -1,6 +1,6 @@
 import { parserReady, type BlockRegions } from "./text/parse";
-import { header_tokens_json, task_checkbox_state, __tineReinstantiate } from "./render/wasm/lsdoc_wasm.js";
-import { TASK_MARKERS } from "./render/wasm/lsdoc_wasm_bytes";
+import { header_tokens_json, task_checkbox_state, __tineReinstantiate } from "./interface/wasm/lsdoc_wasm.js";
+import { TASK_MARKERS } from "./interface/wasm/lsdoc_wasm_bytes";
 import { utf8ToUtf16Cursor } from "./text/utf16Cursor";
 import { reportUiFailure } from "./uiFailure";
 

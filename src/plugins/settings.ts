@@ -1,52 +1,15 @@
 import { schemaGuards } from "../schemaGuards";
 import { acceptsPluginColor } from "./color.mjs";
+import type { ManagedPlugin } from "../interface";
 export { acceptsPluginColor } from "./color.mjs";
-export type PluginSettingValue = string | number | boolean;
-export type PluginSettings = Record<string, PluginSettingValue>;
-
-interface PluginSettingBase {
-  key: string;
-  label: string;
-  description: string;
-}
-
-export interface PluginBooleanSetting extends PluginSettingBase {
-  type: "boolean";
-  default: boolean;
-}
-
-export interface PluginEnumSetting extends PluginSettingBase {
-  type: "enum";
-  default: string;
-  choices: Array<{ value: string; label: string }>;
-}
-
-export interface PluginNumberSetting extends PluginSettingBase {
-  type: "number";
-  default: number;
-  min: number;
-  max: number;
-  step?: number;
-}
-
-export interface PluginStringSetting extends PluginSettingBase {
-  type: "string";
-  default: string;
-  maxLength: number;
-}
-
-export interface PluginColorSetting extends PluginSettingBase {
-  type: "color";
-  /** Empty uses the host's theme color. Otherwise a literal CSS color. */
-  default: string;
-}
-
-export type PluginSettingDefinition =
-  | PluginBooleanSetting
-  | PluginEnumSetting
-  | PluginNumberSetting
-  | PluginColorSetting
-  | PluginStringSetting;
+export type PluginSettings = ManagedPlugin["settings"];
+export type PluginSettingValue = PluginSettings[string];
+export type PluginSettingDefinition = NonNullable<ManagedPlugin["manifest"]["settings"]>[number];
+export type PluginBooleanSetting = Extract<PluginSettingDefinition, { type: "boolean" }>;
+export type PluginEnumSetting = Extract<PluginSettingDefinition, { type: "enum" }>;
+export type PluginNumberSetting = Extract<PluginSettingDefinition, { type: "number" }>;
+export type PluginStringSetting = Extract<PluginSettingDefinition, { type: "string" }>;
+export type PluginColorSetting = Extract<PluginSettingDefinition, { type: "color" }>;
 
 
 /** A refused setting definition; `field` and `unknownField` as on `PluginManifestError`. */

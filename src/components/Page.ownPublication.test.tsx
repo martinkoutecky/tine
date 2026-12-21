@@ -11,14 +11,14 @@ import { PageView } from "../render/Page";
 import "../App"; // Use the application's removal/navigation/feed handler.
 import { localDayKey } from "../journal";
 import { setChangeSummaryBaseline } from "../changeSummary";
-import { Settings } from "../prefs/view/Settings";
+import { Settings } from "../settings/Settings";
 import { openSettings, closeSettings, setJournalConflicts, openPageContextMenu, closeContextMenu } from "../ui";
 import { paneRouter, splitPane, resetPaneLayoutToSingle } from "../navigation/panes";
 import { PaneContext } from "../navigation/paneContext";
 import { ContextMenu } from "../actions/ContextMenu";
 import { setConflictInventory } from "../conflictQueue";
 import type { PageRead } from "../types";
-import type { ConflictObject, SyncConflictDiff } from "../ipc.gen";
+import type { ConflictObject, SyncConflictDiff } from "../interface/ipc.gen";
 
 afterEach(() => {
   resetStore(); resetTabsToJournals(); setGraphMeta(null); setConflictPolicyAlwaysAsk(false);

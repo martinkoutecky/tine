@@ -7,7 +7,7 @@ import { resetStore } from "../../document";
 import { closeExportModal, openExportNodesModal } from "../../ui";
 import { clearTransientLayersForTest } from "../../actions/transientLayers";
 import type { RefGroup } from "../../types";
-import type { BlockDto } from "../../ipc.gen";
+import type { BlockDto } from "../../interface/ipc.gen";
 import { testPublishedBackend } from "../../publishedBackend.methods.test.support";
 import { ReferenceExportChooser } from "./ReferenceExportChooser";
 

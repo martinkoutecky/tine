@@ -7,7 +7,7 @@ import { graphOwner } from "./owned";
 import { clearOnBindingInvalidated } from "./binding";
 import { isQuickCaptureWindow } from "./windowRole";
 import { reportUiFailure } from "./uiFailure";
-import { mime_from_path } from "./render/wasm/lsdoc_wasm";
+import { mime_from_path } from "./interface/wasm/lsdoc_wasm";
 import { isStaticIconImage } from "./staticImage";
 
 // Cache of graph-asset blob URLs keyed by path relative to `assets/`. Without it

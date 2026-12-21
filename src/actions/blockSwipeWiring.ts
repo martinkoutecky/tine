@@ -1,8 +1,8 @@
 import { createEffect, onCleanup, untrack } from "solid-js";
 import { graphConfig } from "../graphSession";
 import { pageIdentityKey } from "../pageIdentity";
-import { block_reference_names } from "../render/wasm/lsdoc_wasm.js";
-import { canIndentBlock, childIds, pageRoots, nextVisible, node as docNode, pageByName, pageEditable } from "../document";
+import { block_reference_names } from "../interface/wasm/lsdoc_wasm.js";
+import { canIndentBlock, childIds, pageRoots, nextVisible, node as docNode, pageByName, pageEditable, threadRootOf } from "../document";
 import { clearSelection, indentSelection, outdentSelection } from "./selection";
 import { attachBlockSwipe, swipeDisabledByTags, type BlockSwipeAction } from "./blockSwipe";
 import { selectAtPosition, type RowPosition } from "./embedRowHost";
@@ -10,7 +10,6 @@ import { dispatchFocusedEditorCommand, focusedEditorCommandBridge } from "./edit
 import { touchGestures } from "../inputCapability";
 import type { Format } from "../text/ast";
 import { openContextMenu } from "../ui";
-import { threadRootOf } from "../document";
 
 /** A block's own refs for OG's `:mobile :gestures/disabled-in-block-with-tags`,
  *  case-folded: OG's `with-page-refs` joins headline tags, references, property

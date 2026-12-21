@@ -7,12 +7,13 @@ FoldView  # why: branded fold view constructed only by fold owner; batch-unit-wa
 LONG_PRESS_DELAY  # why: shared long-press hold threshold across outline and menus; batch-unit-wrender-home
 MobileEditorCommandId  # why: mobile toolbar editor command union owned by editorCommandBridge; batch-unit-wactions-home
 OutlineBlankOwner  # why: the layout's blank-outline registration context; batch-crate-wactions-G
-PaneDirection  # why: type directional pane navigation; batch-crate-wactions-7b
 QueryResultList  # why: registered query result fold list entry for collapse commands; batch-unit-wactions-home
 RangeSel  # why: cell-range sheet selection shape owned by actions/cellSelection below sheet; batch-unit-wactions-home
 RowDropTarget  # why: type the drop target of a row reorder drag; batch-unit-wrender-home
 RowHost  # why: host identity of a mounted embed row; batch-unit-wrender-home
 RowSeamSel  # why: row-seam sheet selection shape owned by actions/cellSelection below sheet; batch-unit-wactions-home
+SELECTION_ACTIONS  # why: moved with selectionActions.ts to its owner, named by editor; batch/unit-finish-19a-moves
+SelectionAction  # why: moved with selectionActions.ts to its owner, named by editor; batch/unit-finish-19a-moves
 SheetCellCtx  # why: sheet cell identity context owned by actions/cellSelection below sheet; batch-unit-wactions-home
 SheetPoint  # why: sheet row/col point owned by actions/cellSelection below sheet; batch-unit-wactions-home
 SheetSel  # why: union of sheet cell/range/seam selections owned by actions/cellSelection below sheet; batch-unit-wactions-home
@@ -63,6 +64,7 @@ editorCommandFor  # why: which editor command a key names, for the two editors a
 editorKey  # why: resolve bound editor command before Ctrl+P/N navigation aliasing; batch-unit-wactions-home
 embedView  # why: whole-block embed fold view for the fold owner; batch-unit-wactions
 enclosingSheetSurface  # why: Escape returns a nested selection to its enclosing surface; batch-crate-wactions-4k
+essentialSelectionActions  # why: moved with selectionActions.ts to its owner, named by editor; batch/unit-finish-19a-moves
 eventToBindingString  # why: names a key event as a binding string for the shortcut recorder; moved from src/keybindings.ts; batch-crate-wactions-3
 exitPaneSelect  # why: leave pane selection; batch-crate-wactions-7b
 expandBlockSelection
@@ -77,7 +79,6 @@ folded  # why: single fold state read for a shown copy; batch-unit-wactions
 followBlockSwipe  # why: attach block swipe listener to a block row; batch-unit-wrender-home
 hasSelection
 hasTextCaret  # why: whether the focused target has a text caret, for history keys and routed keyboard focus; batch-crate-wactions-K
-imeOwnsKey  # why: single answer to whether an IME composition owns a keydown event; batch-unit-wactions-home
 indentSelection
 installBlockSelectionDrag  # why: install cross-block pointer drag selection across windows; batch-unit-wactions-home
 installEdgeSwipe  # why: bind back and drawer gestures; batch-crate-wactions-7b
@@ -90,8 +91,6 @@ isWebviewReloadChord  # why: the webview's reload chords, which the dispatcher a
 mergeSelection
 moveSelection
 moveSelectionItems
-nearestPane  # why: choose a nearby pane; batch-crate-wactions-7b
-nearestPaneInDirection  # why: choose a pane in the requested direction; batch-crate-wactions-7b
 normalizeClipboardText  # why: normalize native clipboard CRLF and trailing newline for payload matching; batch-unit-wactions-home
 outdentSelection
 overlayWindowId  # why: resolve the window id of an overlay host element; batch-unit-wactions-home
@@ -116,11 +115,13 @@ rowPosition  # why: construct a RowPosition token for a mounted row; batch-unit-
 rowPositionOf  # why: read the bound RowPosition of a DOM row; batch-unit-wrender-home
 rowReorderClickSuppressed  # why: suppress click handlers immediately after a row reorder drag; batch-unit-wrender-home
 samePaneTarget  # why: compare pane targets; batch-crate-wactions-7b
+secondarySelectionActions  # why: moved with selectionActions.ts to its owner, named by editor; batch/unit-finish-19a-moves
 selectAtPosition  # why: select a block at its mounted RowPosition; batch-unit-wrender-home
 selectBlock
 selectBlockSubtree
 selectCells  # why: installs a cell selection; the block selection and the edit yield in the same module; batch-crate-wactions-2
 selectedIds
+selectionActionLabel  # why: moved with SelectionActionLabel.tsx to its owner, named by editor; batch/unit-finish-19a-moves
 selectionMarkdown
 selectionScope
 setDragSelectionSuppressed  # why: suppress native selection until drag release; batch-crate-wactions-7a
@@ -130,7 +131,6 @@ setSelectionHeading
 sheetControlAt  # why: says whether a control inside the receiving sheet host keeps the press with one DOM ancestor query; batch-crate-wactions-G
 sheetSurfaceKey  # why: names a hosted sheet for selection and nested editors; batch-crate-wactions-4k
 shortcutBindingsConflict  # why: whether two bindings collide under the dispatcher's normalization; moved from src/keybindings.ts; batch-crate-wactions-3
-shortcutKey  # why: canonical layout-independent key token for shortcuts and chords; batch-unit-wactions-home
 shortcutValue  # why: store recorded shortcut choices; batch-crate-wactions-7b
 shouldOpenBlockContextMenu  # why: single answer to whether right-click opens the block context menu; batch-unit-wactions-home
 shouldOpenTextContextMenu  # why: single answer to whether right-click opens the text selection context menu; batch-unit-wactions-home

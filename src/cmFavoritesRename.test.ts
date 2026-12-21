@@ -30,7 +30,7 @@ import { refreshAfterRename } from "./graph";
 import { applyOwnerPageRename, followPageIdentity, followRename } from "./document/graphRewrite";
 import { seedFavorites, favorites } from "./favorites";
 import { allPages, installPageIndex, refreshPageIndex, resetPageIndex } from "./pageIndex";
-import type { PageInventoryEntryWire } from "./ipc.gen";
+import type { PageInventoryEntryWire } from "./interface/ipc.gen";
 
 interface Scenario {
   id: string;

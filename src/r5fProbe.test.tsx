@@ -6,7 +6,7 @@ import { Block } from "./render/BlockView";
 import { resetPaneLayoutToSingle } from "./navigation/panes";
 import { openInPageFind, closeInPageFind, setInPageFindQuery, inPageFindMatches, refreshInPageFindHighlights } from "./inpageFind";
 import { replaceAllInPageFindMatches } from "./inpageReplace";
-vi.mock("./references", async original => ({ ...await original<typeof import("./references")>(), blockRefCount: (id: string) => id === "b" ? 1 : 0 }));
+vi.mock("./references/blockRefCounts", async original => ({ ...await original<typeof import("./references/blockRefCounts")>(), blockRefCount: (id: string) => id === "b" ? 1 : 0 }));
 installBlockEditorLifecycle();
 it.each(["", " \ue001"])("badge and hidden digit %s", async tail => {
   setGraphMeta({ block_hidden_properties: ["secret"] } as Parameters<typeof setGraphMeta>[0]);

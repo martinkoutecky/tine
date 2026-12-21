@@ -23,10 +23,10 @@ import { applyTaskWorkflow, datePicker } from "./ui";
 import { ensurePageLoaded, loadedPage, blockSubtreeMarkdown, deleteBlock, setRaw, node as docNode } from "./document";
 import { endEdit, startEditing } from "./editorController";
 import { installKeybindings } from "./actions/keybindings";
-import { imeOwnsKey } from "./actions/shortcutKey";
+import { imeOwnsKey } from "./base/shortcutKey";
 import { commandFor, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner,
   installMiddleClickPasteGuard, bindingAlternatives } from "./actions";
-import type { QuickCaptureAbandon, QuickCaptureRequest, ShortcutBinding, WindowEvents } from "./ipc.gen";
+import type { QuickCaptureAbandon, QuickCaptureRequest, ShortcutBinding, WindowEvents } from "./interface/ipc.gen";
 import { filePref } from "./prefs";
 import { backend, invokeNative } from "./interface";
 import { initPinyinMatchingSetting, pinyinMatchingEnabled } from "./prefs/state";

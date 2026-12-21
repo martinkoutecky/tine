@@ -3,15 +3,14 @@
 
 import type { Format } from "../text/ast";
 import { MARKERS, headerTokens } from "../markers";
-import { BUILTIN_HIDE, acceptedPropertyLine, pagePropertyEntries, splitProps, type HidePolicy, type PropFormat } from "../text";
+import { BUILTIN_HIDE, acceptedPropertyLine, pagePropertyEntries, splitProps, type HidePolicy, type PropFormat, inlineLabel } from "../text";
 import { blockRegions, parseBlock, parserReady, type BlockRegions } from "../text/parse";
-import { inlineLabel } from "./inlineLabel";
 import {
   authored_body_json,
   linkable_property_names,
   split_linkable_property as splitLinkableProperty,
   is_render_hidden_prop as isRenderHiddenPropNative,
-} from "./wasm/lsdoc_wasm.js";
+} from "../interface/wasm/lsdoc_wasm.js";
 import { PAGE_ICON_PROPERTIES } from "../pageIconImage";
 import { propertyKeyNorm } from "../propertyKey";
 export { splitLinkableProperty };
@@ -34,7 +33,7 @@ export { propertyKeyNorm };
 export function isRenderHiddenProp(key: string, userHidden: readonly string[] = []): boolean {
   return isRenderHiddenPropNative(key, userHidden as string[], false);
 }
-export { is_render_hidden_property_identity as isRenderHiddenPropertyIdentity } from "./wasm/lsdoc_wasm.js";
+export { is_render_hidden_property_identity as isRenderHiddenPropertyIdentity } from "../interface/wasm/lsdoc_wasm.js";
 export function isRenderHiddenPageProp(key: string, userHidden: readonly string[] = []): boolean {
   return isRenderHiddenPropNative(key, userHidden as string[], true);
 }

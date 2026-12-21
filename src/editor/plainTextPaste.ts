@@ -1,5 +1,6 @@
 import { browserPlatform } from "../interface";
-import { readClipboardText, imeOwnsKey, shortcutKey } from "../actions";
+import { readClipboardText } from "../actions";
+import { imeOwnsKey, shortcutKey } from "../base/shortcutKey";
 import { graphOwner, readOwned } from "../owned";
 import { msg } from "../i18n";
 import { pushToast } from "../toasts";

@@ -15,8 +15,8 @@ vi.mock("../document/model", async (importOriginal) => {
   const writeWholePages: typeof real.writeWholePages = (...args) => { writes.document++; return real.writeWholePages(...args); };
   return { ...real, editPages, writeWholePages, setDoc: Object.assign((...args: unknown[]) => { writes.document++; return (real.setDoc as (...a: unknown[]) => unknown)(...args); }, real.setDoc) };
 });
-vi.mock("./wasm/lsdoc_wasm.js", async (importOriginal) => {
-  const real = await importOriginal<typeof import("./wasm/lsdoc_wasm.js")>();
+vi.mock("../interface/wasm/lsdoc_wasm.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../interface/wasm/lsdoc_wasm.js")>();
   return {
     ...real,
     outline_apply_json: (request: string) => {

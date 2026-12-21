@@ -1,4 +1,4 @@
-import type { Rect } from "../../ipc.gen";
+import type { Rect } from "../../interface/ipc.gen";
 import type { PdfPageDimensions } from "../pdf";
 import { elementFromPointIn, isElementNode, selectionOf } from "../../windowRealm";
 

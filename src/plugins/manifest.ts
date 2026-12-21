@@ -1,19 +1,27 @@
 import { isPackageId, isPackageVersion } from "../packageIdentity";
 import { parsePluginGrammar } from "./grammar.mjs";
 import { schemaGuards } from "../schemaGuards";
-import { parsePluginSettingDefinitions, type PluginSettingDefinition } from "./settings";
+import { parsePluginSettingDefinitions } from "./settings";
+import type { ManagedPlugin } from "../interface";
+
+export type PluginManifest = ManagedPlugin["manifest"];
+export type PluginApiVersion = PluginManifest["apiVersion"];
+export type PluginPlatform = PluginManifest["platforms"][number];
+export type PluginCapability = PluginManifest["capabilities"][number];
+export type PluginCommandContribution = NonNullable<NonNullable<PluginManifest["contributions"]>["commands"]>[number];
+export type PluginSlashCommandContribution = NonNullable<NonNullable<PluginManifest["contributions"]>["slashCommands"]>[number];
+export type PluginBlockDecorationContribution = NonNullable<NonNullable<PluginManifest["contributions"]>["blockDecorations"]>[number];
+export type PluginPortProvenance = NonNullable<PluginManifest["portedFrom"]>;
 
 /** Plugin API versions this host runs, oldest first; the last is current. A
  *  version is added when a manifest an older host would refuse becomes valid
  *  (old hosts parse strictly), so the registry can keep offering older hosts the
  *  last package version they accept. 0.3 adds the `color` setting type. */
 export const SUPPORTED_PLUGIN_API_VERSIONS = ["0.2", "0.3"] as const;
-export type PluginApiVersion = (typeof SUPPORTED_PLUGIN_API_VERSIONS)[number];
 export const isSupportedPluginApiVersion = (value: unknown): value is PluginApiVersion =>
   (SUPPORTED_PLUGIN_API_VERSIONS as readonly unknown[]).includes(value);
 
 export const PLUGIN_PLATFORMS = ["desktop", "android", "ios"] as const;
-export type PluginPlatform = (typeof PLUGIN_PLATFORMS)[number];
 
 // STOP — read docs/adr/0052-ios-plugin-platform-apple-4-7-2.md before adding a
 // capability here. Every entry must be a semantic verb the HOST performs on the
@@ -35,65 +43,10 @@ export const PLUGIN_CAPABILITIES = [
   "settings.read",
   "settings.write",
 ] as const;
-export type PluginCapability = (typeof PLUGIN_CAPABILITIES)[number];
 /** Byte ceilings a plugin package must meet before it is read or compiled.
  *  Mirrors `MAX_MANIFEST_BYTES` / `MAX_WASM_BYTES` in src-tauri/src/plugins.rs. */
 export const PLUGIN_MANIFEST_MAX_BYTES = 64 * 1024;
 export const PLUGIN_WASM_MAX_BYTES = 8 * 1024 * 1024;
-
-export interface PluginCommandContribution {
-  id: string;
-  title: string;
-  description?: string;
-  defaultBinding?: string;
-  platforms?: PluginPlatform[];
-}
-
-export interface PluginSlashCommandContribution {
-  id: string;
-  title: string;
-  insertText?: string;
-  platforms?: PluginPlatform[];
-}
-
-export interface PluginBlockDecorationContribution {
-  id: string;
-  kind: "thread-lines" | "badge";
-  platforms?: PluginPlatform[];
-}
-
-export interface PluginPortProvenance {
-  ecosystem: "logseq" | "obsidian" | "other";
-  name: string;
-  source: string;
-  revision: string;
-  license: string;
-  authors: string[];
-  relationship: "behavioral-port" | "source-derived";
-}
-
-export interface PluginManifest {
-  schemaVersion: 1;
-  id: string;
-  name: string;
-  version: string;
-  apiVersion: PluginApiVersion;
-  description: string;
-  author: string;
-  license: string;
-  source: string;
-  entry: string;
-  platforms: PluginPlatform[];
-  capabilities: PluginCapability[];
-  settings?: PluginSettingDefinition[];
-  portedFrom?: PluginPortProvenance;
-  contributions?: {
-    commands?: PluginCommandContribution[];
-    slashCommands?: PluginSlashCommandContribution[];
-    blockDecorations?: PluginBlockDecorationContribution[];
-  };
-  aiDevelopment?: "none" | "assisted" | "primary";
-}
 
 /** A refused manifest. `field` is the path of the refused value (`id`,
  * `contributions.commands[0].title`, `capabilities.settings.read` for a missing

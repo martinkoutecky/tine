@@ -2,7 +2,7 @@ import { For, createSignal } from "solid-js";
 import { t, msg } from "../i18n";
 import { backend } from "../interface";
 import { rootRecoveryOffers, setRootRecoveryOffers, refreshRootRecovery } from "../rootRecoveryState";
-import type { Orphan } from "../ipc.gen";
+import type { Orphan } from "../interface/ipc.gen";
 import { refuseStaleWrite } from "../binding";
 import { bindingOwner, writeOwned } from "../owned";
 import { bindHost, consumedAnswer, flushAll, tryFreezeGraphRewrite } from "../document";

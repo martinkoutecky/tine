@@ -3,40 +3,8 @@ import { t, msg, render, type Msg } from "../i18n";
 import { Rich } from "../i18n/Rich";
 import { DialogActions } from "../components/DialogActions";
 import { isLeafLike } from "./queryIr";
-import {
-  MAX_QUERY_BUILDER_DEPTH,
-  anyTaskFilter,
-  betweenFilter,
-  contentFilter,
-  encodePropertyLeaf,
-  filterChildren,
-  groupWithPrevious,
-  isDisabledAt,
-  journalFilter,
-  namespaceFilter,
-  onPageFilter,
-  pageRefFilter,
-  pageTagsFilter,
-  priorityFilter,
-  propertyOperatorArity,
-  propertyOperators,
-  querySentence,
-  searchFilter,
-  taskFilter,
-  BETWEEN_FIELDS,
-  MARKERS,
-  PRIORITIES,
-  type BetweenField,
-  type BuilderLeafKind,
-  type GroupChoice,
-  type PhraseSegment,
-  type PropertyLeafTest,
-  type PropertyOperatorId,
-  registryRowFor,
-  effectiveTypeOf,
-  DATE_PRESETS,
-  previewDate,
-} from "./index";
+import { MAX_QUERY_BUILDER_DEPTH, anyTaskFilter, betweenFilter, contentFilter, encodePropertyLeaf, filterChildren, groupWithPrevious, isDisabledAt, journalFilter, namespaceFilter, onPageFilter, pageRefFilter, pageTagsFilter, priorityFilter, propertyOperatorArity, propertyOperators, querySentence, searchFilter, taskFilter, BETWEEN_FIELDS, MARKERS, PRIORITIES, type BetweenField, type BuilderLeafKind, type GroupChoice, type PhraseSegment, type PropertyLeafTest, type PropertyOperatorId, registryRowFor, effectiveTypeOf, DATE_PRESETS } from "./index";
+import { previewDate } from "../text";
 // The query sheet's parts: the resting sentence, the node model, the row
 // controls, value editors, the anchor line and the add-condition flow (SPEC
 // §7.2-§7.5). Split from `QuerySheet.tsx` along its seams (I-24).
@@ -53,7 +21,7 @@ import {
   type Accessor,
   type JSX,
 } from "solid-js";
-import { backend } from "../interface";
+import { backend, readOr } from "../interface";
 import { pinyinMatchingEnabled } from "../prefs/state";
 import type { Anchor, Cardinality, Diagnostic, Filter, ObservedType, Query, RegistryRow } from "./index";
 import { fitPopoverToViewport } from "../render/popoverFit";
@@ -62,7 +30,6 @@ import { QueryVocabularyPicker, type VocabularyChoice } from "./QueryVocabularyP
 import { PropertyType } from "./PropertyType";
 import { PlanningDatePick } from "./QueryPlanningDatePick";
 import type { QuerySheetDropTarget } from "./querySheetReorder";
-import { readOr } from "../interface";
 
 export { stop, Listbox, type ListboxOption };
 

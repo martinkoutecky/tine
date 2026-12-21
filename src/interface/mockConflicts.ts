@@ -3,7 +3,7 @@ import { msg, render } from "../i18n";
 // the derived conflict queue. The copy and its page are fixture files
 // (`src/mock/flags/conflicts/`); nothing here writes.
 import type { Backend } from "./backend";
-import type { ConflictObject } from "../ipc.gen";
+import type { ConflictObject } from "./ipc.gen";
 
 // Gated on the `?conflicts` flag, like the journal-day demo, so the reconcile
 // surfaces stay out of the marketing screenshots by default.

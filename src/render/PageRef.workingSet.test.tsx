@@ -8,7 +8,7 @@ import * as icons from "../pageIconBatch";
 import { PageRef } from "./inline";
 import { installPageIndex, patchPageIndex, resetPageIndex } from "../pageIndex";
 import { current } from "../navigation";
-import type { PageInventoryEntryWire } from "../ipc.gen";
+import type { PageInventoryEntryWire } from "../interface/ipc.gen";
 
 afterEach(() => { resetStore(); vi.restoreAllMocks(); document.body.replaceChildren(); });
 

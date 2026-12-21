@@ -3,7 +3,7 @@ import { msg, render, t } from "../i18n/index";
 // Initialize the app parser before calling this synchronous door. Parsing costs
 // O(query bytes + bounded compilation); membership O(text × terms); evidence
 // O(text × needle scalars), capped by limit. Invalid programs match nothing.
-import { search_query_json, search_matches, search_spans_json, search_substring_spans_json } from "../render/wasm/lsdoc_wasm.js";
+import { search_query_json, search_matches, search_spans_json, search_substring_spans_json } from "../interface/wasm/lsdoc_wasm.js";
 
 // Deferred catalog messages; property getters resolve in the consuming computation.
 const UI_MESSAGES = {

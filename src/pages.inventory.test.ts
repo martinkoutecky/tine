@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PageEntry, Served } from "./types";
-import type { PageInventoryWire, PageInventoryEntryWire } from "./ipc.gen";
+import type { PageInventoryWire, PageInventoryEntryWire } from "./interface/ipc.gen";
 
 const backendMock = vi.hoisted(() => ({
   pageInventory: vi.fn(),

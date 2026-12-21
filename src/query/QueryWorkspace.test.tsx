@@ -6,7 +6,7 @@ import { render } from "solid-js/web";
 import { tabRoute, type PaneRouter } from "../navigation/router";
 import type { QueryRoute } from "../navigation/routeTypes";
 import type { QueryExecution } from "../types";
-import type { ResolvedWire } from "../ipc.gen";
+import type { ResolvedWire } from "../interface/ipc.gen";
 import type { Query } from "./queryIr";
 import {
   clearTransientLayersForTest,

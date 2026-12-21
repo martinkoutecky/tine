@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { Settings } from "../prefs/view/Settings";
+import { Settings } from "../settings/Settings";
 import { setGraphConfigProblem } from "../graphConfig";
 import { closeSettings, openSettings } from "../ui";
 import { setActiveLocale } from "../i18n";

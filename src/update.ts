@@ -21,10 +21,9 @@ import { msg, t } from "./i18n";
 // INSTALL the user asked for is different: it records a fixed stage/cause in the
 // privacy-safe diagnostic report and says which stage failed (GH #343).
 
-import { browserPlatform } from "./interface";
+import { browserPlatform, isTauri, backend } from "./interface";
 import { APP_PRODUCT_NAME, APP_UPDATE_CHANNEL } from "./appIdentity";
 import { releaseVersion } from "../scripts/release-policy.mjs";
-import { isTauri, backend } from "./interface";
 import { dbg, recordDiagnostic } from "./debug";
 import { ownedWhen, readOwned } from "./owned";
 import { platformKind } from "./platform";
@@ -156,7 +155,7 @@ export async function isMsixPackaged(): Promise<boolean | "unknown"> {
   }
 }
 
-import type { UpdaterFailureCause, UpdaterFailureStage } from "./ipc.gen";
+import type { UpdaterFailureCause, UpdaterFailureStage } from "./interface/ipc.gen";
 export type { UpdaterFailureCause, UpdaterFailureStage };
 type UpdaterFailurePhase = "check" | "apply" | "install" | "relaunch";
 type UpdaterFailure = { stage: UpdaterFailureStage; cause: UpdaterFailureCause };

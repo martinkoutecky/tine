@@ -4,7 +4,8 @@ import type { MessageArgs } from "../i18n/messages.gen";
 // The visual builder's model — **over the IR, not over text** (SPEC §7.1, §7.4).
 
 import { MARKERS as TASK_MARKERS } from "../markers";
-import { DATE_PRESETS, resolveDateOrdinal } from "./dateExpr";
+import { DATE_PRESETS } from "./dateExpr";
+import { resolveDateOrdinal } from "../text";
 import type {
   Anchor,
   Attr,

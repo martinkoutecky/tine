@@ -1,4 +1,4 @@
-import { BLOCK_SURFACE_ATTR } from "../render/blockSurface";
+import { BLOCK_SURFACE_ATTR } from "../base/dom";
 import { isHTMLElementNode } from "../windowRealm";
 // Controls keep their own gesture. Entering edit first can remove them before click.
 const CONTROLS = [

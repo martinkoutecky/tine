@@ -1,5 +1,5 @@
 import { beforeAll, expect, it, vi } from "vitest";
-vi.mock("./wasm/lsdoc_wasm.js", async original => ({
+vi.mock("../interface/wasm/lsdoc_wasm.js", async original => ({
   ...await original<object>(),
   parse_block_bundle_json: vi.fn(() => { throw new Error("persistent parser trap"); }),
   __tineReinstantiate: vi.fn(),

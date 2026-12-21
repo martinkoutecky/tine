@@ -1,7 +1,7 @@
 import { iconName } from "./names";
 import propertyName from "../crates/tine-core/src/page_icon_property.txt?raw";
 import { parserReady } from "./text/parse";
-import { mime_from_path, page_file_format, parse_inline_json } from "./render/wasm/lsdoc_wasm";
+import { mime_from_path, page_file_format, parse_inline_json } from "./interface/wasm/lsdoc_wasm";
 import type { Inline } from "./text/ast";
 
 /** Shared with the store's icon index. Change this file's source policy once

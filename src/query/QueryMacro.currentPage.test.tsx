@@ -12,7 +12,7 @@ import { resetStore } from "../document";
 import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
 import { current as currentRouter } from "../navigation";
 import { resetPaneLayoutToSingle } from "../navigation/panes";
-import type { QueryExecution } from "../ipc.gen";
+import type { QueryExecution } from "../interface/ipc.gen";
 import type { RefGroup } from "../types";
 import { queryMacroExtent } from "../text/queryMacro";
 import { backendReadsQueries, blockRunResult, type QueryReading } from "../tests/queryReadingsTestkit";

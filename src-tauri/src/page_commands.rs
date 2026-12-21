@@ -19,7 +19,7 @@ use tine_store::{EditKind, PageRefusal};
 /// A window page input. The editable DTO may omit fields that the native
 /// response always serializes, including its default format and flags.
 #[derive(Deserialize)]
-#[cfg_attr(test, derive(ts_rs::TS), ts(type = "import(\"./types\").PageDto"))]
+#[cfg_attr(test, derive(ts_rs::TS), ts(type = "import(\"../types\").PageDto"))]
 pub(crate) struct PageInput(pub(crate) PageDto);
 
 /// Run `work` on the binding's running host, under the slot's host read

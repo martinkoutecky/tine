@@ -10,11 +10,11 @@ const dispatchAdapters = new Set(["src/editor/ClassicBlockEditor.tsx", "src/edit
 
 it("keeps editor typing and keyboard composition rules behind their owners", () => {
   const violations: string[] = [];
-  const files = ts.sys.readDirectory("src", [".ts", ".tsx"], ["**/*.test.*", "tests/**", "render/wasm*/**", "interface/wasm-core/**"]);
+  const files = ts.sys.readDirectory("src", [".ts", ".tsx"], ["**/*.test.*", "tests/**", "interface/wasm/**", "interface/wasm-core/**"]);
   for (const file of files) {
     const source = ts.sys.readFile(file)!;
-    if (file !== "src/actions/shortcutKey.ts" && /\.keyCode\s*[!=]==?\s*229\b/.test(source)) violations.push(`${file}: legacy composition key`);
-    if (file !== "src/actions/shortcutKey.ts" && (source.match(/\.isComposing\b/g)?.length ?? 0) > (compositionInputReads.get(file) ?? 0))
+    if (file !== "src/base/shortcutKey.ts" && /\.keyCode\s*[!=]==?\s*229\b/.test(source)) violations.push(`${file}: legacy composition key`);
+    if (file !== "src/base/shortcutKey.ts" && (source.match(/\.isComposing\b/g)?.length ?? 0) > (compositionInputReads.get(file) ?? 0))
       violations.push(`${file}: composition flag`);
     if (file !== "src/editor/cm6Typing.ts" && /\.compositionStarted\b/.test(source))
       violations.push(`${file}: CM composition flag`);

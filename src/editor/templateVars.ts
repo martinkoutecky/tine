@@ -5,7 +5,7 @@ import type { BlockDto } from "../types";
 // (Block.tsx) and the default journal template (graph.ts).
 
 import { journalTitle, journalClock } from "../journal";
-import { previewDate } from "../query";
+import { previewDate } from "../text";
 
 type NaturalDateParser = (text: string, reference?: Date) => Date | null;
 let parseEnglishDate: NaturalDateParser | null = null;

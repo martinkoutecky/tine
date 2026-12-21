@@ -25,9 +25,10 @@ describe("OG-DUPAL1 shared computation owners", () => {
     const clipboard = source("src/document/edits/serialize.ts");
     const exported = source("src/render/export/exportText.ts");
     expect(clipboard).not.toMatch(/raw\.split\("\\n"\)/);
-    expect(exported.match(/block\.split\("\\n"\)/g)).toHaveLength(1);
-    expect(clipboard.match(/dashedOutlineBlockLines\(/g)).toHaveLength(1);
-    expect(exported.match(/dashedOutlineBlockLines\(/g)).toHaveLength(2);
+    expect(clipboard.match(/block\.split\("\\n"\)/g)).toHaveLength(1);
+    expect(exported).not.toMatch(/block\.split\("\\n"\)/);
+    expect(clipboard.match(/dashedOutlineBlockLines\(/g)).toHaveLength(2);
+    expect(exported.match(/dashedOutlineBlockLines\(/g)).toHaveLength(1);
   });
   it("F10 I-12: clipboard selection ancestry belongs to edits/serialize.ts", () => {
     const text = source("src/document/edits/serialize.ts");

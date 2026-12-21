@@ -1,8 +1,7 @@
 import { backend } from "../interface";
-import { withFileConsent } from "./fileConsent";
+import { withFileConsent, openPdf } from "../navigation";
 import { t } from "../i18n";
 import { bindingOwner } from "../owned";
-import { openPdf } from "../navigation";
 import type { SpanDomAttrs } from "./spans";
 
 /** Only this host-generated handler can authorize the outside-file source.

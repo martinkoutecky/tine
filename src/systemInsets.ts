@@ -1,5 +1,5 @@
 import { isTauri } from "./interface";
-import type { AppPlatform } from "./ipc.gen";
+import type { AppPlatform } from "./interface/ipc.gen";
 import { platformKind } from "./nativeChrome";
 
 /** Which layer excludes the system bars: the native Android content root, or

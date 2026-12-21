@@ -11,7 +11,7 @@ import { renderEnglish } from "./i18n";
 import { renameHelperRequest } from "./renameHelperDialogs";
 import { setToasts, toasts } from "./toasts";
 import type { BlockDto, ContestedOffer, DayMoveOffer, GraphMeta, PageDto, PageRead } from "./types";
-import type { RenameOffer } from "./ipc.gen";
+import type { RenameOffer } from "./interface/ipc.gen";
 
 // The day move and the contested-name helper (D-20261111-CMDF, -MA, -MOA,
 // D-20261019-M2(6), D-20261115-HELP), driven through the rename the window

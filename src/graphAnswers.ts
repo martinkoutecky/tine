@@ -1,6 +1,6 @@
 /** Native publication answers, consumed identically by saves and notifications.
  * The caller owns the graph binding. No content metadata is derived here. */
-import type { Events, GraphAnswersChange as NativeGraphAnswersChange } from "./ipc.gen";
+import type { Events, GraphAnswersChange as NativeGraphAnswersChange } from "./interface/ipc.gen";
 import { graphEpoch, bumpPageAliasRev, bumpPageInventoryRev } from "./graphSession";
 import { patchPageIndex } from "./pageIndex";
 import { applyChangeSummary, type ChangeSummary } from "./changeSummary";

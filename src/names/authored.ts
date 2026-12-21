@@ -1,5 +1,5 @@
 import type { Accessor } from "solid-js";
-import { dto_authored_id } from "../render/wasm/lsdoc_wasm.js";
+import { dto_authored_id } from "../interface/wasm/lsdoc_wasm.js";
 import type { BlockDto, PageKind } from "../types";
 
 declare const boundPageBrand: unique symbol;

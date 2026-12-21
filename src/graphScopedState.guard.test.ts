@@ -12,7 +12,7 @@ import {
   requestBlockReferences, setQueryBuilderAutoOpen, journalConflicts, setJournalConflicts, syncConflicts, setSyncConflicts,
 } from "./ui";
 import { renderedBlocks } from "./lazyObserve";
-import type { SyncConflict } from "./ipc.gen";
+import type { SyncConflict } from "./interface/ipc.gen";
 
 // og 15a (K14a): a popup, editor or menu target mounted at the app root outlives
 // the page it was opened on. Runtime block ids are (page path, sibling position),
@@ -28,11 +28,11 @@ const CLASSIFIED: Record<string, string> = {
   "src/prefs/styleKnobs.ts#values": "the device preference style.knobs.v1 (knob ids and scalar choices), no graph content; it deliberately survives a graph switch, like the colour scheme",
   "src/actions/blockGestures.ts#dragId": "drag state; a click ends the drag in the old graph first, and beginDrag commits only while bindingCurrent (asyncOwnership guard)",
   "src/actions/blockGestures.ts#dropInd": "drop indicator of the same drag",
-  "src/navigation/RightSidebar.tsx#rsDropTarget": "right-sidebar drag state (a row index and side, not graph content); pointerup ends the drag in the old graph first",
-  "src/navigation/SidebarFavorites.tsx#dropTarget": "favorites drag state; a click ends the drag in the old graph first (K17b, no user path)",
-  "src/navigation/SidebarTabs.tsx#dropTarget": "sidebar Tabs drag state (a row index and side over tab rows, not graph content); pointerup ends the drag, and the commit goes to the pane router captured at drag start",
-  "src/navigation/DeepLinkGraphChoice.tsx#choice": "a pending choice among known graph roots for an external link (paths, not graph content); the chosen target is re-resolved through the graph-switch door, which refuses a missing page or block",
-  "src/navigation/TabBar.tsx#currentTabDropTarget": "tab drop target (pane/tab ids, not graph content)",
+  "src/shell/RightSidebar.tsx#rsDropTarget": "right-sidebar drag state (a row index and side, not graph content); pointerup ends the drag in the old graph first",
+  "src/shell/SidebarFavorites.tsx#dropTarget": "favorites drag state; a click ends the drag in the old graph first (K17b, no user path)",
+  "src/shell/SidebarTabs.tsx#dropTarget": "sidebar Tabs drag state (a row index and side over tab rows, not graph content); pointerup ends the drag, and the commit goes to the pane router captured at drag start",
+  "src/shell/DeepLinkGraphChoice.tsx#choice": "a pending choice among known graph roots for an external link (paths, not graph content); the chosen target is re-resolved through the graph-switch door, which refuses a missing page or block",
+  "src/shell/TabBar.tsx#currentTabDropTarget": "tab drop target (pane/tab ids, not graph content)",
   "src/document/model.ts#collapseEpochState": "a counter compared for equality by embed folds, never written back to a graph; cleared by resetStore (clearCollapseEpochs)",
   "src/actions/fold.ts#session": "presentation-only folds of read-only pages and result views, never written to a graph; keys include graphEpoch and clearOnBindingInvalidated drops them",
   "src/linkSchemePrompt.ts#request": "the pending link prompt (a URL or, tine#985, an outside file's display name; never written to a graph); clearOnBindingInvalidated cancels it, its `live` owner turns a late answer into cancel, and an outside file's agreed call carries the click's binding generation, which native refuses after a switch",
@@ -185,13 +185,13 @@ const BOUNDED_COLLECTIONS: Record<string, string> = {
   "src/lazyObserve.ts#nearObservers": "one IntersectionObserver per open Tine window; deleted when that window unregisters",
   "src/text/facets.ts#derived": "DERIVED_MAX=1024 LRU",
   "src/sheet/formulaEval.ts#parseCache": "clears above 500, at most 501 expressions",
-  "src/editor/FormulaEditor.tsx#CONDITION_OPS": "fixed COMPARISON_OPS + BOOLEAN_OPS vocabulary (8 entries), no additions",
-  "src/editor/FormulaEditor.tsx#VALUE_OPS": "fixed ARITHMETIC_OPS vocabulary (5 entries), no additions",
-  "src/editor/FormulaEditor.tsx#TRANSFORM_BY_NAME": "fixed TRANSFORMS vocabulary, no additions",
+  "src/sheet/FormulaEditor.tsx#CONDITION_OPS": "fixed COMPARISON_OPS + BOOLEAN_OPS vocabulary (8 entries), no additions",
+  "src/sheet/FormulaEditor.tsx#VALUE_OPS": "fixed ARITHMETIC_OPS vocabulary (5 entries), no additions",
+  "src/sheet/FormulaEditor.tsx#TRANSFORM_BY_NAME": "fixed TRANSFORMS vocabulary, no additions",
   "src/editor/autocomplete.ts#BARE_ORDER": "fixed literal command-label array, one tuple per label, no additions",
   "src/editor/autopair.ts#CLOSERS": "values of the fixed PAIRS literal, no additions",
   "src/markers.ts#OPEN_MARKERS": "subset of the generated task vocabulary, no additions",
-  "src/sheet/aggregate.ts#AGGREGATE_SET": "fixed 15-entry AGGREGATE_FNS vocabulary, no additions",
+  "src/text/sheetConfig.ts#AGGREGATE_SET": "fixed 15-entry AGGREGATE_FNS vocabulary, no additions",
 };
 
 interface Collection { key: string; scoped: boolean; fixed: boolean }
@@ -314,7 +314,7 @@ const CLASSIFIED_CONSUMERS: Record<string, string> = {
   "src/changeSummary.ts#latest": "read-only publication evidence; graphScopedSignal clears it at binding invalidation, the accessor checks graphEpoch, and it never writes graph content",
   "src/query/queryResultDrafts.ts#drafts": "read-only result retention leases, not a popup writer; graphScopedSignal clears them at binding invalidation, release checks its captured binding, and captureResultDraft guards the actual cell write",
   "src/render/Page.tsx#upcomingFeed": "reads graph-bound feed metadata for rendering only; the owned feed restart publishes it after its graph/surface admission checks",
-  "src/navigation/RightSidebar.tsx#rightSidebarFocusRequest": "scrolls and focuses the mounted card only; no graph write. The queued callback rechecks request identity, and graphScopedSignal clears the request on a graph switch",
+  "src/shell/RightSidebar.tsx#rightSidebarFocusRequest": "scrolls and focuses the mounted card only; no graph write. The queued callback rechecks request identity, and graphScopedSignal clears the request on a graph switch",
   "src/comments/view/CommentParts.tsx#replyFocusRequest": "focuses the mounted reply draft after editor teardown and consumes the request; no graph write. The graphScopedSignal reads null after binding invalidation, and the composer checks its own thread id, surface, request identity and connected input before focusing",
   "src/comments/view/CommentResolutionScope.tsx#replyFocusRequest": "reveals resolved cards only in the mounted page that owns the requested root; no graph write. The graphScopedSignal reads null on binding invalidation, and this component's state dies with its page",
   "src/actions/ContextMenu.tsx#contextMenu": "menu actions run synchronously on a click while the menu is mounted, and it is mounted only "
@@ -377,9 +377,9 @@ describe("graph-scoped UI state (I-20)", () => {
       "src/components/RenameAliasDialog.tsx#aliasDialogRequest",
       "src/components/RenameHelperDialog.tsx#renameHelperRequest",
       "src/components/RootRecoveryNotice.tsx#rootRecoveryOffers",
-      "src/editor/FormulaEditor.tsx#formulaEditor",
-      "src/prefs/view/AssetsSettings.tsx#orphanScan",
       "src/references/view/QuickShareAll.tsx#batchOwner",
+      "src/settings/AssetsSettings.tsx#orphanScan",
+      "src/sheet/FormulaEditor.tsx#formulaEditor",
     ]);
     const picker = readFileSync("src/components/DatePicker.tsx", "utf8");
     expect(picker.match(/if \(!bound\(\)\) return/g)?.length, `${RULE}: both DatePicker write paths check bound()`).toBe(2);

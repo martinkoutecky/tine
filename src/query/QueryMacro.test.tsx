@@ -14,7 +14,7 @@ import { type FeedPage, type Node as StoreNode } from "../document/model";
 import { doc, setDoc } from "../document/model";
 import { current as currentRouter } from "../navigation";
 import { journalTitle } from "../journal";
-import type { QueryExecution, QueryHit } from "../ipc.gen";
+import type { QueryExecution, QueryHit } from "../interface/ipc.gen";
 import type { RefGroup } from "../types";
 import { editingId, startEditing, endEdit } from "../editorController";
 import type { ParsedQuery, QueryResult, QueryTextDialect, Source } from "./queryIr";

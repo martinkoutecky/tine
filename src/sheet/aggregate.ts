@@ -2,86 +2,19 @@ import type { FieldValue } from "./fields";
 import { t } from "../i18n";
 import { isoDatePrefix, sheetNumber } from "./typed";
 import type { QueryAggFn } from "../query";
+import { AGGREGATE_FNS, decodeAggregateSegment, isAggregateFn, type AggregateFn, type AggregateSegment } from "../text";
 
-export type AggregateFn =
-  | "sum"
-  | "average"
-  | "median"
-  | "min"
-  | "max"
-  | "range"
-  | "stddev"
-  | "earliest"
-  | "latest"
-  | "empty"
-  | "filled"
-  | "unique"
-  | "checked"
-  | "unchecked"
-  | "count";
-
-export const AGGREGATE_FNS: readonly AggregateFn[] = [
-  "sum",
-  "average",
-  "median",
-  "min",
-  "max",
-  "range",
-  "stddev",
-  "earliest",
-  "latest",
-  "empty",
-  "filled",
-  "unique",
-  "checked",
-  "unchecked",
-  "count",
-];
+export { AGGREGATE_FNS, decodeAggregateSegment, isAggregateFn, type AggregateFn, type AggregateSegment };
 
 // Consumers may retain the table; each read resolves in the active locale.
 export const AGGREGATE_LABELS = Object.defineProperties({}, Object.fromEntries(
   AGGREGATE_FNS.map(fn => [fn, { enumerable: true, get: () => t("sheet-aggregate-name", { fn }) }]),
 )) as Record<AggregateFn, string>;
 
-const AGGREGATE_SET = new Set<string>(AGGREGATE_FNS);
-
-export function isAggregateFn(value: string): value is AggregateFn {
-  return AGGREGATE_SET.has(value);
-}
-
-export interface AggregateSegment { readonly keyStart: number; readonly keyEnd: number; readonly fn: string }
-const BARE_QUERY_COUNT: AggregateSegment = { keyStart: 0, keyEnd: 0, fn: "count" };
-const SPACE = /\s/;
 const QUERY_AGGREGATE_FNS: readonly string[] = ["count", "sum", "avg"];
 
 export function isQueryAggregateFn(value: string): value is QueryAggFn {
   return QUERY_AGGREGATE_FNS.includes(value);
-}
-
-/** Decode one stored aggregate segment, O(segment bytes), retaining spelling
- * and key spans for lossless rename. Sheet maps accept lowercase sheet functions;
- * query lists accept count/sum/avg and bare count, preserving duplicates. Rename
- * owns the union (case-insensitive) and leaves unreadable segments to its caller.
- * These are codecs for property VALUES, never readers of Logseq structure. */
-export function decodeAggregateSegment(segment: string, policy: "sheet" | "query" | "rename"): AggregateSegment | null {
-  if (policy === "query" && segment.trim().toLowerCase() === "count")
-    return BARE_QUERY_COUNT;
-  const eq = segment.indexOf("=");
-  if (eq < 0 || segment.indexOf("=", eq + 1) >= 0 || segment.includes(";")) return null;
-  let keyStart = 0, keyEnd = eq, fnStart = eq + 1, fnEnd = segment.length;
-  while (keyStart < keyEnd && SPACE.test(segment[keyStart])) keyStart++;
-  while (keyEnd > keyStart && SPACE.test(segment[keyEnd - 1])) keyEnd--;
-  while (fnStart < fnEnd && SPACE.test(segment[fnStart])) fnStart++;
-  while (fnEnd > fnStart && SPACE.test(segment[fnEnd - 1])) fnEnd--;
-  const fn = segment.slice(fnStart, fnEnd);
-  const normalized = fn.toLowerCase();
-  if (policy === "query") {
-    // Rust `parse_col_aggregate_segment` trims both sides of '='; the shared
-    // golden tests/fixtures/i12-col-aggregates-golden.json pins this policy.
-    if (!isQueryAggregateFn(normalized)) return null;
-  } else if (keyStart === keyEnd || (!isAggregateFn(normalized) && !(policy === "rename" && normalized === "avg"))
-    || (policy === "sheet" && fn !== normalized)) return null;
-  return { keyStart, keyEnd, fn };
 }
 
 /** Query aggregate spelling; ordered entries are never reduced to a map. */

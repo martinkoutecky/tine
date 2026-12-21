@@ -1,5 +1,5 @@
 import * as pdfjs from "pdfjs-dist";
-import type { PdfAssetSource } from "../pdfAssetSource";
+import type { PdfAssetSource } from "../../interface";
 
 /** Match the native IPC allocation ceiling even when pdf.js coalesces ranges. */
 export const PDF_RANGE_CHUNK_SIZE = 1_048_576;

@@ -1,4 +1,5 @@
-import { imeOwnsKey, dismissTopTransient, registerTransientLayer } from "../../actions";
+import { dismissTopTransient, registerTransientLayer } from "../../actions";
+import { imeOwnsKey } from "../../base/shortcutKey";
 import { t } from "../../i18n";
 import { For, Show, createEffect, createSignal, on, onCleanup, onMount, type JSX } from "solid-js";
 import {

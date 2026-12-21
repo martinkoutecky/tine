@@ -4,27 +4,27 @@
 // All of it is derived at render time from ordinary block properties. Slice 2
 // adds the main column's marker for comments drawn in the margin.
 
-import { imeOwnsKey, shouldOpenBlockContextMenu, registerTransientLayer } from "../../actions";
+import { shouldOpenBlockContextMenu, registerTransientLayer } from "../../actions";
+import { imeOwnsKey } from "../../base/shortcutKey";
 import { createEffect, createMemo, createSignal, createUniqueId, onCleanup, onMount, Show, type Accessor, type JSX } from "solid-js";
 import { DialogActions } from "../../components/DialogActions";
 import { t, activeLocale } from "../../i18n";
-import { anchorQuote, commentDateOf, type QuoteSelector } from "../comments";
+import { anchorQuote } from "../comments";
+import { commentDateOf, type QuoteSelector, facetsOf } from "../../text";
 import { AUTHOR_TINTS, authorTint } from "../commentIdentity";
-import { blockWritable, formatForBlock, node as docNode } from "../../document";
-import { threadRootOf } from "../../document";
+import { blockWritable, formatForBlock, node as docNode, threadRootOf } from "../../document";
 import { registerReplyDraft } from "../commentMargin";
 import { commentFromReplyDraft, deleteComment, submitReply, setThreadResolved } from "../commentActions";
 import { runWithCommentName } from "../commentNamePrompt";
 import { linkMouseDown } from "../../navigation";
-import { commentMarginHidden } from "../commentMarginPref";
+import { commentMarginHidden } from "../../prefs/state";
 import { openContextMenu } from "../../ui";
-import { QuoteHighlightContext, createQuotedSourceRanges, type QuoteCoverage, type QuotedRange } from "../../render/quoteHighlight";
+import { QuoteHighlightContext, createQuotedSourceRanges, type QuoteCoverage, type QuotedRange } from "../quoteHighlight";
 import type { Format } from "../../text/ast";
 import type { CommentChildren } from "../commentChildren";
 import { consumeReplyFocus, replyFocusRequest } from "../commentReplyFocus";
 import { commentDraftState } from "../commentDraftState";
 import { threadResolved } from "../commentResolution";
-import { facetsOf } from "../../text";
 
 /** Whether the block under `parentId` belongs to a comment's thread: some
  * ancestor (from `parentId` up) is a comment. O(depth) facet lookups. */

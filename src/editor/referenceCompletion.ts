@@ -3,7 +3,7 @@ import type { Format, Inline } from "../text/ast";
 import { parserReady } from "../text/parse";
 import { utf16ToUtf8ByteOffset } from "../render/spans";
 import { utf8ToUtf16Cursor } from "../text/utf16Cursor";
-import { parse_inline_json } from "../render/wasm/lsdoc_wasm.js";
+import { parse_inline_json } from "../interface/wasm/lsdoc_wasm.js";
 import { isBareTagPrefix } from "../tags";
 import type { Trigger } from "./autocomplete";
 import { offsetInLiteral } from "../text";

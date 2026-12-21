@@ -9,7 +9,7 @@ import { msg } from "../i18n";
 import { filePref } from ".";
 import { backend } from "../interface";
 import { pushToast } from "../toasts";
-import type { TrayStatus } from "../ipc.gen";
+import type { TrayStatus } from "../interface/ipc.gen";
 
 export const TRAY_SHOW = filePref("tray_show");
 export const TRAY_MINIMIZE = filePref("tray_minimize");

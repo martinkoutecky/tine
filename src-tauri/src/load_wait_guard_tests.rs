@@ -533,7 +533,7 @@ fn writer_and_fsync_tauri_commands_leave_the_ui_thread() {
 
 #[test]
 fn ordered_writes_match_the_frontend_ordered_lane() {
-    let (_, policy) = include_str!("../../src/ipc.gen.ts")
+    let (_, policy) = include_str!("../../src/interface/ipc.gen.ts")
         .split_once("export const COMMAND_POLICY = {")
         .expect("the generated IPC declares COMMAND_POLICY");
     let (_, ordered) = policy

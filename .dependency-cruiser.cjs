@@ -1,12 +1,10 @@
 const featureEntries = {
   comments: {
-    quote: ["(?:document/commentThreads|text/commentProperties|render/export/export(?:Markup|Projection))\\.ts", "comments\\.ts"],
-    "margin-pref": ["document/commentOrder\\.ts", "commentMarginPref\\.ts"],
     "router-margin": ["navigation/router\\.ts", "commentMargin\\.ts"],
   },
   references: {
     "section-state": ["document/workingSet\\.ts", "referenceSectionState\\.ts"],
-    "namespace-tree": ["navigation/Sidebar\\.tsx", "view/Namespace\\.tsx"],
+    "namespace-tree": ["shell/Sidebar\\.tsx", "view/Namespace\\.tsx"],
   },
   pdf: {
     "graph-ownership": ["graph\\.ts", "pdfOwnership\\.ts"],
@@ -43,27 +41,27 @@ module.exports = {
       comment: "src/prefs is entered through index, state, themes, settingsForm, cssEditor, smoothScroll or WindowOverlays views only (tests, test setup and mocks excepted)",
       severity: "error",
       from: { path: "^src/", pathNot: ["^src/prefs/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
-      to: { path: "^src/prefs/", pathNot: "^src/prefs/(?:(?:index|state|themes|settingsForm|cssEditor|smoothScroll)\\.ts|view/(?:Settings|CssEditor)\\.tsx)$" },
+      to: { path: "^src/prefs/", pathNot: "^src/prefs/(?:index|state|themes|settingsForm|cssEditor|smoothScroll)\\.ts$" },
     },
     {
       name: "prefs-settings-overlays-only",
       comment: "Settings (lazy chunk) and CssEditor (app overlay) are mounted only by WindowOverlays",
       severity: "error",
-      from: { path: "^src/", pathNot: ["^src/prefs/", "^src/components/WindowOverlays\\.tsx$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
-      to: { path: "^src/prefs/view/(?:Settings|CssEditor)\\.tsx$" },
+      from: { path: "^src/", pathNot: ["^src/settings/", "^src/components/WindowOverlays\\.tsx$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
+      to: { path: "^src/settings/(?:Settings|CssEditor)\\.tsx$" },
     },
     {
       name: "prefs-css-editor-only",
       comment: "src/prefs/cssEditor.ts imports graph/ui and stays out of prefs/themes so Quick Capture does not load graph state",
       severity: "error",
-      from: { path: "^src/", pathNot: ["^src/prefs/", "^src/(?:App|graph|actions/keybindings)\\.tsx?$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
+      from: { path: "^src/", pathNot: ["^src/prefs/", "^src/(?:App|graph|actions/keybindings|settings/(?:CssEditor|CustomCssSettings))\\.tsx?$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
       to: { path: "^src/prefs/cssEditor\\.ts$" },
     },
     {
       name: "prefs-smooth-scroll-only",
       comment: "src/prefs/smoothScroll.ts pulls lenis and stays out of prefs/state so Quick Capture does not load it",
       severity: "error",
-      from: { path: "^src/", pathNot: ["^src/prefs/", "^src/App\\.tsx$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
+      from: { path: "^src/", pathNot: ["^src/prefs/", "^src/(?:App|settings/Settings)\\.tsx$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
       to: { path: "^src/prefs/smoothScroll\\.ts$" },
     },
     {
@@ -71,7 +69,7 @@ module.exports = {
       comment: "src/navigation is entered through index, leaf or views only (tests and mocks excepted)",
       severity: "error",
       from: { path: "^src/", pathNot: ["^src/navigation/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$"] },
-      to: { path: "^src/navigation/", pathNot: "^src/navigation/(?:index|leaf|views)\\.ts$" },
+      to: { path: "^src/navigation/", pathNot: "^src/navigation/(?:index|leaf)\\.ts$" },
     },
     {
       name: "navigation-leaf-clean",
@@ -80,7 +78,7 @@ module.exports = {
       from: { path: "^src/navigation/(?:leaf|routeTypes|sessionPersistence|outlineViewport|scrollContainer|viewportClass)\\.ts$" },
       to: { pathNot: [
         "^src/navigation/(?:routeTypes|sessionPersistence|outlineViewport|scrollContainer|viewportClass)\\.ts$",
-        "^src/(?:windowRealm|binding|inputCapability|types|ipc\\.gen)\\.ts$",
+        "^src/(?:windowRealm|binding|inputCapability|types|interface/ipc\\.gen)\\.ts$",
         "^src/(?:names|query)/index\\.ts$",
         "^solid-js$",
         "^node_modules/solid-js/",
@@ -91,21 +89,14 @@ module.exports = {
       comment: "Enter actions through index, views, focusFullscreen, blockLinkCopy, or a locked narrow entry (tests and mocks excepted)",
       severity: "error",
       from: { path: "^src/", pathNot: ["^src/actions/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$"] },
-      to: { path: "^src/actions/", pathNot: "^src/actions/(?:index|views|focusFullscreen|blockLinkCopy|carry|clipboardImage|keybindings|nearestLink|shortcutKey|transientLayers)\\.ts$" },
+      to: { path: "^src/actions/", pathNot: "^src/actions/(?:index|views|focusFullscreen|blockLinkCopy|carry|keybindings|nearestLink|transientLayers)\\.ts$" },
     },
     {
       name: "actions-nearest-link-only",
-      comment: "Only navigation/followLink enters nearestLink directly without pulling actions/index",
+      comment: "Only actions modules enter nearestLink directly",
       severity: "error",
-      from: { path: "^src/", pathNot: ["^src/actions/", "^src/navigation/followLink\\.ts$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
+      from: { path: "^src/", pathNot: ["^src/actions/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
       to: { path: "^src/actions/nearestLink\\.ts$" },
-    },
-    {
-      name: "actions-shortcut-key-only",
-      comment: "Only navigation/navProtocol and capture enter the zero-import shortcutKey leaf directly so graph/navigation and Capture do not pull actions/index for imeOwnsKey",
-      severity: "error",
-      from: { path: "^src/", pathNot: ["^src/actions/", "^src/(?:navigation/navProtocol\\.ts|capture\\.tsx)$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
-      to: { path: "^src/actions/shortcutKey\\.ts$" },
     },
     {
       name: "actions-transient-layers-only",
@@ -122,17 +113,10 @@ module.exports = {
       to: { path: "^src/actions/carry\\.ts$" },
     },
     {
-      name: "actions-clipboard-image-only",
-      comment: "Only backend, copyImage and editorAssets enter the pure PNG/size clipboardImage leaf without pulling actions/index",
-      severity: "error",
-      from: { path: "^src/", pathNot: ["^src/actions/", "^src/(?:interface/backend|copyImage|editor/editorAssets)\\.ts$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
-      to: { path: "^src/actions/clipboardImage\\.ts$" },
-    },
-    {
       name: "actions-keybindings-only",
-      comment: "Only App, capture, Settings and QuickSwitcher enter keybindings directly so actions/index stays below navigation and features",
+      comment: "Only App, capture, Settings, HelpShortcuts and QuickSwitcher enter keybindings directly so actions/index stays below navigation and features",
       severity: "error",
-      from: { path: "^src/", pathNot: ["^src/actions/", "^src/(?:App|capture|prefs/view/Settings|references/view/QuickSwitcher)\\.tsx$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
+      from: { path: "^src/", pathNot: ["^src/actions/", "^src/(?:App|capture|settings/(?:Settings|HelpShortcuts)|references/view/QuickSwitcher)\\.tsx$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
       to: { path: "^src/actions/keybindings\\.ts$" },
     },
     {
@@ -147,7 +131,7 @@ module.exports = {
       comment: "src/editor is entered through src/editor/index.ts or its cycle-free leaf (src/editor/leaf.ts); narrow view entries stay locked below (tests, test setup and mocks excepted)",
       severity: "error",
       from: { path: "^src/", pathNot: ["^src/editor/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
-      to: { path: "^src/editor/", pathNot: "^src/editor/(?:index|leaf|ClassicBlockEditor|FormulaEditor|imeTrace)\\.tsx?$" },
+      to: { path: "^src/editor/", pathNot: "^src/editor/(?:index|leaf|ClassicBlockEditor|imeTrace)\\.tsx?$" },
     },
     {
       name: "editor-classic-only",
@@ -161,7 +145,7 @@ module.exports = {
       comment: "FormulaEditor stays out of src/editor/index.ts so Quick Capture does not load sheet/navigation; only WindowOverlays mounts it",
       severity: "error",
       from: { path: "^src/", pathNot: ["^src/components/WindowOverlays\\.tsx$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
-      to: { path: "^src/editor/FormulaEditor\\.tsx$" },
+      to: { path: "^src/sheet/FormulaEditor\\.tsx$" },
     },
     {
       name: "editor-ime-trace-only",
@@ -172,10 +156,10 @@ module.exports = {
     },
     {
       name: "editor-leaf-clean",
-      comment: "src/editor/leaf.ts and its geometry targets stay cycle-free: only windowRealm, never document/actions/render/sheet/query/ui/prefs/backend",
+      comment: "src/editor/leaf.ts and its geometry targets stay cycle-free: only windowRealm and src/base, never document/actions/render/sheet/query/ui/prefs/backend",
       severity: "error",
       from: { path: "^src/editor/(?:leaf|caretRows|scrollAnchor)\\.ts$" },
-      to: { pathNot: ["^src/editor/(?:caretRows|scrollAnchor)\\.ts$", "^src/windowRealm\\.ts$"] },
+      to: { pathNot: ["^src/editor/(?:caretRows|scrollAnchor)\\.ts$", "^src/base/", "^src/windowRealm\\.ts$"] },
     },
     {
       name: "editor-no-actions-keybindings",
@@ -197,16 +181,10 @@ module.exports = {
       severity: "error",
       from: { path: "^src/", pathNot: [
         "^src/sheet/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\.",
-        "^src/document/(history|model|workingSet)\\.ts$", "^src/query/(queryDisplayDraft|queryViewProperties)\\.ts$",
+        "^src/document/(history|workingSet)\\.ts$", "^src/query/(queryDisplayDraft|queryViewProperties)\\.ts$",
         "^src/navigation/panes\\.ts$",
       ] },
-      to: { path: "^src/sheet/", pathNot: "^src/sheet/index\\.ts$" },
-    },
-    {
-      name: "sheet-document-config-only",
-      severity: "error",
-      from: { path: "^src/document/model\\.ts$" },
-      to: { path: "^src/sheet/", pathNot: "^src/sheet/config\\.ts$" },
+      to: { path: "^src/sheet/", pathNot: "^src/sheet/(?:index\\.ts|FormulaEditor\\.tsx)$" },
     },
     {
       name: "sheet-document-matrix-only",
@@ -246,7 +224,7 @@ module.exports = {
       {
         name: `${folder}-settings-views-only`,
         severity: "error",
-        from: { path: "^src/", pathNot: [`^src/${folder}/`, "^src/prefs/view/Settings\\.tsx$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
+        from: { path: "^src/", pathNot: [`^src/${folder}/`, "^src/settings/Settings\\.tsx$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
         to: { path: `^src/${folder}/settingsViews\\.ts$` },
       },
       // Lower-level callers keep their existing dependency without loading feature views.
@@ -276,7 +254,7 @@ module.exports = {
       comment: "The block outline renderer enters through src/render/index.ts",
       severity: "error",
       from: { path: "^src/", pathNot: ["^src/render/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
-      to: { path: "^src/render/(?:AnnotationBody|outlineWindowModel|MeasuredContentWindow|Block(?:Bullet|List|RefCountBadge|References|View)|body|DeferredStandaloneMacro|EmbedMacro|inline|OpeningText|PageEmbedHeader|PagePropertyValue|PeekPopup|PropertyKey|RefBlocks|Rendered|StickyAncestor|block/rowChrome)\\.tsx?$" },
+      to: { path: "^src/render/(?:AnnotationBody|outlineWindowModel|MeasuredContentWindow|Block(?:Bullet|List|View)|body|DeferredStandaloneMacro|EmbedMacro|inline|OpeningText|PageEmbedHeader|PagePropertyValue|PeekPopup|PropertyKey|RefBlocks|Rendered|StickyAncestor|block/rowChrome)\\.tsx?$" },
     },
     {
       name: "render-popover-fit-only",
@@ -307,9 +285,9 @@ module.exports = {
     },
     {
       name: "prefs-controllers-clean",
-      comment: "Non-view modules in src/prefs/ never import other window units (document, editor, actions, navigation, render, features)",
+      comment: "Modules in src/prefs/ never import other window units (document, editor, actions, navigation, render, features)",
       severity: "error",
-      from: { path: "^src/prefs/", pathNot: ["^src/prefs/view/", "\\.test\\."] },
+      from: { path: "^src/prefs/", pathNot: ["\\.test\\."] },
       to: { path: "^src/(?:document|editor|actions|navigation|render|sheet|query|plugins|comments|pdf|references)/|^src/editorController\\.ts$" },
     },
     {
@@ -317,7 +295,7 @@ module.exports = {
       comment: "src/interface is entered through src/interface/index.ts only (text/parse enters the zero-import wasmBytes leaf directly to keep parse -> interface -> publishedBackend -> parse cycle-free; tests and test setup excepted)",
       severity: "error",
       from: { path: "^src/", pathNot: ["^src/interface/", "\\.test\\.", "\\.d\\.ts$", "^src/tests/", "^src/testSetup\\."] },
-      to: { path: "^src/interface/", pathNot: "^src/interface/(?:index|wasmBytes)\\.ts$" },
+      to: { path: "^src/interface/", pathNot: "^src/interface/(?:(?:index|wasmBytes|ipc\\.gen)\\.ts|wasm/lsdoc_wasm(?:_bytes\\.ts|\\.js))$" },
     },
     {
       name: "interface-wasm-bytes-only",
@@ -328,9 +306,9 @@ module.exports = {
     },
     {
       name: "tauri-core-interface-only",
-      comment: "Only src/interface and src/ipc.gen.ts may import @tauri-apps/api/core (tests excepted)",
+      comment: "Only src/interface may import @tauri-apps/api/core (tests excepted)",
       severity: "error",
-      from: { path: "^src/", pathNot: ["^src/interface/", "^src/ipc\\.gen\\.ts$", "\\.test\\.", "\\.d\\.ts$"] },
+      from: { path: "^src/", pathNot: ["^src/interface/", "\\.test\\.", "\\.d\\.ts$"] },
       to: { path: "(?:^|node_modules/)@tauri-apps/api/core$" },
     },
   ],

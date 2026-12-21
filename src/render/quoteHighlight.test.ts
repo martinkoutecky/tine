@@ -3,7 +3,7 @@ import { afterEach, beforeAll, expect, it } from "vitest";
 import { resetStore } from "../document";
 import { setDoc } from "../document/model";
 import { initParser } from "../text/parse";
-import { createQuotedSourceRanges } from "./quoteHighlight";
+import { createQuotedSourceRanges } from "../comments/quoteHighlight";
 
 beforeAll(initParser);
 afterEach(resetStore);

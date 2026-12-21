@@ -11,7 +11,7 @@ import { loadSingle } from "../document/workingSet";
 import { pageByName } from "../document/model";
 import type { BlockDto } from "../types";
 import { Block } from "../render/BlockView";
-import { RenderedSelectionToolbar } from "./RenderedSelectionToolbar";
+import { RenderedSelectionToolbar } from "../render/RenderedSelectionToolbar";
 import { captureRenderedCommentSelection, openSelectedComment } from "../comments";
 import { setGraphMeta } from "../graphSession";
 import { setTypographyModeSig, typographyMode } from "../ui";

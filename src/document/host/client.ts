@@ -12,14 +12,14 @@
 import type { AliasOpenRefusal } from "../../interface";
 import type { ClipboardSourcePage } from "../clipboardSlot";
 import type { EditKinds } from "../../editKind";
-import type { DiskToken, EditKind, OwedPage, PageRefusal, PublishedNeed, PublishedWait, UnsavedPage } from "../../ipc.gen";
+import type { DiskToken, EditKind, OwedPage, PageRefusal, PublishedNeed, PublishedWait, UnsavedPage } from "../../interface/ipc.gen";
 import type { GraphChange } from "../../graphAnswers";
 import type { Format, PageDto, PageKind } from "../../types";
 import { cutSourceMatches } from "../cutSource";
 import { inFileFormat, type Fold } from "../convert";
 import type { ExternalChangeUi } from "../external";
 import { STALE_VERSION, type HostPort } from "./protocol";
-import type { MailNotice, MailPage, PageMail } from "../../ipc.gen";
+import type { MailNotice, MailPage, PageMail } from "../../interface/ipc.gen";
 
 /** What the installed text's bytes were: a file revision, a proved absence, or unknown. */
 export type BaselineRev = { kind: "file"; rev: string } | { kind: "no-file" } | { kind: "unknown" };

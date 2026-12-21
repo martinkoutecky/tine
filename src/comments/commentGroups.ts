@@ -1,5 +1,6 @@
 // Presentation only: groups never change a thread's persisted parent or selector.
-import { anchorQuote, type QuoteAnchor, type QuoteSelector } from "./comments";
+import { anchorQuote, type QuoteAnchor } from "./comments";
+import { type QuoteSelector } from "../text";
 import { node, type Node } from "../document";
 import type { Format } from "../types";
 import { commentChildOf, type CommentChild } from "./commentChildren";

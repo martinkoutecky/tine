@@ -22,7 +22,7 @@ import { showRewriteRefusal } from "../renameRefusal";
 // transaction guarded by the diff's `base_rev`, which stages the replaced bytes
 // (the copy, or the marker file) in the recoverable trash in the same commit.
 import { Show, For, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, type JSX } from "solid-js";
-import { backend } from "../interface";
+import { backend, readOr } from "../interface";
 import { errorFamily } from "../errorFamily";
 import { bindingOwner, graphOwner, readOwned, writeOwned, type Owned } from "../owned";
 import { pushToast } from "../toasts";
@@ -32,7 +32,6 @@ import { fromFile as fileTarget } from "../names";
 import { ConflictFileRow } from "./JournalConflictFileRow";
 import { applyLiveResolution, conflictReason, flushPage, isConflicted, isDirty, isSaving, liveConflictDraft, node } from "../document";
 import { editingId } from "../editorController";
-import { readOr } from "../interface";
 import {
   DiffRowView,
   collectRows,
@@ -44,7 +43,7 @@ import {
   visibleDiffRows,
 } from "./DiffRows";
 import type { MergeDecision, PageDto } from "../types";
-import type { SyncConflictDiff } from "../ipc.gen";
+import type { SyncConflictDiff } from "../interface/ipc.gen";
 import type { ReviewConflict } from "../liveConflicts";
 import { listen, newIntersectionObserver, newResizeObserver, windowOf } from "../windowRealm";
 import { claimConflictReview, conflictReviewRequest, pageConflictToResolve } from "../liveConflicts";

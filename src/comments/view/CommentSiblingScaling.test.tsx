@@ -20,7 +20,7 @@ import { loadSingle } from "../../document/workingSet";
 import { insertEmptyChildBlock, resetStore } from "../../document";
 import { setDoc } from "../../document/model";
 import { pageByName } from "../../document/model";
-import { persistCommentMarginHidden } from "../commentMarginPref";
+import { persistCommentMarginHidden } from "../../prefs/commentMarginPref";
 import { bindTestHost } from "../../document/host/wiring.test.support";
 import { answerOpensFromDocument } from "../../document/host/documentHost.test.support";
 import { measure } from "../../keystrokeProbe.test.support";

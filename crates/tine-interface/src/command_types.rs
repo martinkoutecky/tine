@@ -203,7 +203,7 @@ fn render_forward(sig: &CommandSig, method: &str, empty_object: bool) -> String 
     }
 }
 
-/// An additional wire type exported to `src/ipc.gen.ts` (for example structured error payloads).
+/// An additional wire type exported to `src/interface/ipc.gen.ts` (for example structured error payloads).
 pub struct ExtraType(fn(&mut Declarations));
 
 impl ExtraType {

@@ -4,7 +4,7 @@ import { installKeybindings, paletteCommands } from "./actions/keybindings";
 import { commandFor, editorCommandFor, shortcutBindingsConflict } from "./actions";
 import { closeSwitcher, switcherOpen } from "./ui";
 import { bindingAlternatives, shortcutValue } from "./actions/shortcutBindings";
-import { shortcutConflicts, type ShortcutSettingRow } from "./actions/views";
+import { shortcutConflicts, type ShortcutSettingRow } from "./settings/HelpShortcuts";
 
 let dispose = () => {};
 afterEach(() => { dispose(); closeSwitcher(); });

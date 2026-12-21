@@ -1,6 +1,6 @@
 import { createSignal } from "solid-js";
 import { filePref, readFileString } from "../prefs";
-import { backend, type InstalledPluginRecord } from "../interface";
+import { backend, type InstalledPluginRecord, type ManagedPlugin } from "../interface";
 import { setRaw, node as docNode } from "../document";
 import { pushToast } from "../toasts";
 import { msg, rawText, render } from "../i18n";
@@ -36,17 +36,7 @@ import {
   type PluginSettings,
 } from "./settings";
 
-export interface ManagedPlugin {
-  manifest: PluginManifest;
-  storageId: string;
-  storageVersion: string;
-  sha256: string;
-  selected: boolean;
-  enabled: boolean;
-  running: boolean;
-  settings: PluginSettings;
-  error?: string;
-}
+export type { ManagedPlugin };
 
 export interface ManagedCommand {
   pluginId: string;

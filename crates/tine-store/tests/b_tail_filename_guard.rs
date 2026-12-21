@@ -2,7 +2,7 @@
 fn filename_codec_is_shared_by_native_and_wasm() {
     let _integration_guard = crate::integration_lock();
     let model = include_str!("../../tine-names/src/identity.rs");
-    let refs = include_str!("../../../src/render/pageRefs.ts");
+    let refs = include_str!("../../../src/text/pageRefs.ts");
     let filename = include_str!("../../tine-text/src/page_filename.rs");
     let regions = include_str!("../../tine-text/src/block_regions.rs");
     let wasm = include_str!("../../lsdoc-wasm/src/lib.rs");

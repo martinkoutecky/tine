@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { initParser } from "../text/parse";
 import { parseBody } from "../text/facets";
-import { inlineLabel } from "../render/inlineLabel";
+import { inlineLabel } from "../text/inlineLabel";
 import { blockPageReadOnly, formatForBlock, insertOutlineAfter, node as docNode, resetStore, undo, withUndoUnit } from "../document";
 import { visibleBody } from "../render/block";
 import { pageToDto } from "../document/convert";

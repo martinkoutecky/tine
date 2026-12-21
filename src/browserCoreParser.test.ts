@@ -3,7 +3,7 @@ import blocks from "../crates/tine-core/tests/fixtures/block-facets.json";
 import outline from "../crates/tine-outline/tests/fixtures/ops/m1.json";
 import { loadBrowserCore } from "./interface/browserCore";
 import { initParser } from "./text/parse";
-import * as parser from "./render/wasm/lsdoc_wasm.js";
+import * as parser from "./interface/wasm/lsdoc_wasm.js";
 
 it("the parser-only and browser core builds agree on the shared parser fixtures", async () => {
   const loaded = loadBrowserCore();

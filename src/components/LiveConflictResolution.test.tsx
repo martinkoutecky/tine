@@ -11,16 +11,16 @@ import { conflictReason, flushAll, flushPage, isConflicted, isDirty, loadFeed, p
 import { doc } from "../document/model";
 import { bindTestHost, type TestHost } from "../document/host/wiring.test.support";
 import { STALE_VERSION } from "../document/host/protocol";
-import type { MailPage, MailText } from "../ipc.gen";
+import type { MailPage, MailText } from "../interface/ipc.gen";
 import { liveConflictForPage, liveConflictObjects, type ReviewConflict } from "../liveConflicts";
 import { ConflictOverview } from "./ConflictOverview";
-import { ConflictQueueBadge } from "../navigation/Sidebar";
+import { ConflictQueueBadge } from "../shell/Sidebar";
 import type { PaneRouter } from "../navigation/router";
 import { setToasts, toasts } from "../toasts";
 import { PageConflictPanel, PageConflictResolution } from "./ConflictResolution";
 import { setConflictInventory } from "../conflictQueue";
 import type { PageDto } from "../types";
-import type { BlockDto, ConflictObject, DiffRow, PageDto as NativePage, SyncConflictDiff } from "../ipc.gen";
+import type { BlockDto, ConflictObject, DiffRow, PageDto as NativePage, SyncConflictDiff } from "../interface/ipc.gen";
 
 const PATH = "pages/P.md";
 const block = (id: string, raw: string): BlockDto => ({ id, raw, collapsed: false, children: [], breadcrumb: [] });

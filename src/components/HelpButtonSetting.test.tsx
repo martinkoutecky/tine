@@ -3,8 +3,8 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
-import { Settings } from "../prefs/view/Settings";
-import { HelpPopup } from "../actions/views";
+import { Settings } from "../settings/Settings";
+import { HelpPopup } from "../settings/HelpShortcuts";
 import * as ui from "../ui";
 import * as guide from "../guide";
 import { runGlobalCommand } from "../actions/keybindings";

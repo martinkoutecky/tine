@@ -16,7 +16,7 @@ const wasmMock = vi.hoisted(() => {
   return { init, parseBlockJson, reinstantiate, tag };
 });
 
-vi.mock("./wasm/lsdoc_wasm.js", () => ({
+vi.mock("../interface/wasm/lsdoc_wasm.js", () => ({
   default: wasmMock.init,
   parse_block_bundle_json: wasmMock.parseBlockJson,
   __tineReinstantiate: wasmMock.reinstantiate,
@@ -24,7 +24,7 @@ vi.mock("./wasm/lsdoc_wasm.js", () => ({
 }));
 
 import { initParser, isQuarantined, parseBlock } from "../text/parse";
-import { __tineReinstantiate } from "./wasm/lsdoc_wasm.js";
+import { __tineReinstantiate } from "../interface/wasm/lsdoc_wasm.js";
 
 beforeAll(async () => {
   await initParser();

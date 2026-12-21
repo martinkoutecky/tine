@@ -7,7 +7,7 @@ import { msg, render } from "./i18n";
 import { createSignal, untrack } from "solid-js";
 import { conflicts, liveConflictDraft, loadedPage } from "./document";
 import { conflictForPage, conflictQueue, syncConflicts } from "./conflictQueue";
-import type { ConflictObject, PageKind } from "./ipc.gen";
+import type { ConflictObject, PageKind } from "./interface/ipc.gen";
 
 type LiveConflict = Omit<ConflictObject, "source"> & {
   source: "live-save";

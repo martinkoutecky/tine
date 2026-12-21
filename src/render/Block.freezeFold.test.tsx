@@ -9,7 +9,7 @@ import { editingId, endEdit, startEditing } from "../editorController";
 import { editorIn, type EditorKind } from "../tests/editorDriver";
 import { useEditorKind } from "../tests/editorKind";
 import { CommentSurface } from "../comments/view/CommentSurface";
-import { persistCommentMarginHidden } from "../comments/commentMarginPref";
+import { persistCommentMarginHidden } from "../prefs/commentMarginPref";
 import { resetCommentAuthorNameForTests } from "../comments/commentIdentity";
 import { Block, SurfaceContext } from "./BlockView";
 import { BlockList } from "./BlockList";

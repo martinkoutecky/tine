@@ -1,7 +1,7 @@
 /** Per-graph publication evidence. Receiving stages keys; the existing refresh
  * gates release them after publication. */
 import { clearOnBindingInvalidated, graphScopedSignal } from "./binding";
-import type { ChangeSummary as NativeChangeSummary } from "./ipc.gen";
+import type { ChangeSummary as NativeChangeSummary } from "./interface/ipc.gen";
 import { graphEpoch } from "./graphSession";
 import { stageChangeKeys } from "./changeKeys";
 

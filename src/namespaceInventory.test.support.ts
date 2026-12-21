@@ -1,5 +1,5 @@
 import { pageIdentityKey } from "./pageIdentity";
-import type { PageInventoryEntryWire } from "./ipc.gen";
+import type { PageInventoryEntryWire } from "./interface/ipc.gen";
 
 /** The tree parent candidate the store answers for an ordinary page name
  *  (`InventoryEntry::parent`): the page its immediate nonempty prefix names,

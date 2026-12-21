@@ -9,7 +9,7 @@ import { utf8ToUtf16Cursor } from "./utf16Cursor";
 import { reportUiFailure } from "../uiFailure";
 import { graphConfig } from "../graphSession";
 
-import { property_line_json, page_regions_json, page_header_json, page_preamble_content_json, page_opening_groups_json, page_parts_with_property } from "../render/wasm/lsdoc_wasm.js";
+import { property_line_json, page_regions_json, page_header_json, page_preamble_content_json, page_opening_groups_json, page_parts_with_property } from "../interface/wasm/lsdoc_wasm.js";
 import { propertyKeyCanCreate } from "./propertyKey";
 import type { RegionProperty } from "./parse";
 

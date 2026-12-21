@@ -1,14 +1,14 @@
 import { clipboardEventFlavors } from "./clipboardFlavors";
-import { clearClipboardPayload, depthOf, insertEditorOutline, node, pasteClipboardPayload, peekClipboardPayload, lookupOutlinePasteIds, type PasteIdLookup, type PendingEdit } from "../document";
+import { clearClipboardPayload, depthOf, insertEditorOutline, node, pasteClipboardPayload, peekClipboardPayload, lookupOutlinePasteIds, type PasteIdLookup, type PendingEdit, pasteAsLinkEdit } from "../document";
 import { startEditing } from "../editorController";
-import { pasteAsLinkEdit } from "../references";
 import { copyBlockLink } from "../actions/blockLinkCopy";
 import { graphOwner, readOwned } from "../owned";
 import { reportUiFailure } from "../uiFailure";
 import { msg } from "../i18n";
 import { pushToast } from "../toasts";
 import { structuralSheetPasteNode, runGridOutline } from "../sheet";
-import { normalizeClipboardText, readClipboardText, shortcutKey, type EditorOriginalKey, type SheetCellCtx } from "../actions";
+import { normalizeClipboardText, readClipboardText, type EditorOriginalKey, type SheetCellCtx } from "../actions";
+import { shortcutKey } from "../base/shortcutKey";
 import { caretInDisplayMath, caretInFence, caretOnOpeningFence, fitsUnderDepthCap, OUTLINE_MAX_SOURCE_CHARS, pastedPlainBlocks, type Edit, type HidePolicy, type OutlineNode, isPasteableUrl, wrapLink, calcSource } from "../text";
 import { videoInsertion } from "../videoUrl";
 import { codeFenceOnly } from "./codeFence";

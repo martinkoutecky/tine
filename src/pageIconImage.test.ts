@@ -1,5 +1,5 @@
 import { beforeAll, expect, it, vi } from "vitest";
-import * as wasm from "./render/wasm/lsdoc_wasm.js";
+import * as wasm from "./interface/wasm/lsdoc_wasm.js";
 import { initParser } from "./text/parse";
 import { iconImage, PAGE_ICON_PROPERTIES, PAGE_ICON_PROPERTY } from "./pageIconImage";
 import { isStaticIconImage } from "./staticImage";

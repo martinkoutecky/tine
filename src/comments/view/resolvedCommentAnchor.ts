@@ -1,7 +1,6 @@
-import { anchorQuote, quoteSelectorOf } from "../comments";
+import { anchorQuote } from "../comments";
+import { quoteSelectorOf, BUILTIN_HIDE, facetsOf } from "../../text";
 import { formatForBlock, node } from "../../document";
-import { BUILTIN_HIDE } from "../../text";
-import { facetsOf } from "../../text";
 import { editorProjection } from "../../render/spans";
 
 /** Revealed resolved threads have no highlight element to measure. Reuse the

@@ -88,7 +88,7 @@ export type SpanMap = Array<[number, number, number]>;
 // ---------------------------------------------------------------------------
 
 /** Block format selector — picks the parser (Markdown `-` / Org `*` bullet). */
-export type { Format } from "../ipc.gen";
+export type { Format } from "../interface/ipc.gen";
 
 export type Block =
   | ParagraphBlock

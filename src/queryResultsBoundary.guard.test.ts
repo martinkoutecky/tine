@@ -22,7 +22,7 @@ it("I-12: result consumers use the shared boundary and never directly look up a 
     expect(bad, `${rule}: ${file}`).toEqual([]);
     expect(code, `${rule}: ${file}`).toMatch(/resolveResultRow|liveFormulaRowNode|SourceTaskCheckbox/);
   }
-  const boundary = readFileSync("src/query/queryResultIdentity.ts", "utf8");
+  const boundary = readFileSync("src/document/resultWriteTarget.ts", "utf8");
   expect(boundary, rule).toContain("resultsTicketActionable");
   expect(boundary, rule).not.toMatch(/contentFingerprint|sameQueryResult/);
 });

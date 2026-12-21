@@ -15,7 +15,7 @@ import { current } from "../navigation";
 import { fromRow, resolveForPlacement } from "../names";
 import { applySidebarSession, openSidebarTarget, openBlockInSidebar, rightSidebar, setRightSidebar } from "../ui";
 import { rowReorderClickSuppressed } from "../actions";
-import { RightSidebar } from "../navigation/RightSidebar";
+import { RightSidebar } from "../shell/RightSidebar";
 import type { PageDto } from "../types";
 
 function pageDto(name: string): PageDto {

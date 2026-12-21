@@ -252,8 +252,8 @@ describe("OG-P12 parser-owned properties, references and header spans", () => {
     expect(props).toContain("property_line_json(line)");
     expect(props).toContain("page_regions_json(source, true)");
   });
-  it("I-12: reference targets and accepted nested nodes use native block_regions policies; imitate render/pageRefs.ts", () => {
-    const frontend = readFileSync("src/render/pageRefs.ts", "utf8");
+  it("I-12: reference targets and accepted nested nodes use native block_regions policies; imitate text/pageRefs.ts", () => {
+    const frontend = readFileSync("src/text/pageRefs.ts", "utf8");
     expect(frontend).toContain("reference_target_name(");
     expect(frontend).not.toMatch(/decode_page_name|lastIndexOf|new RegExp|\.indexOf\(|\.match(?:All)?\(|\.exec\(|\.test\(/);
     // A block's page references are the evidence's own walk, in wasm too.

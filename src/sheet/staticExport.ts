@@ -1,5 +1,5 @@
 import { t } from "../i18n";
-import { isCommentBlock } from "../comments";
+import { isCommentBlock, facetsFromDto } from "../text";
 // Static-export sheets (family 7). The Rust publisher hands the app one
 // `SheetInput` per `tine.view` block; this module answers it with a pure DATA
 // fragment (`SheetExport`) computed by the SAME functions the live views call
@@ -9,7 +9,6 @@ import { isCommentBlock } from "../comments";
 // exports as `{view: "error"}` and Rust falls back to the plain outline plus a note.
 import { journalClock } from "../journal";
 import { isQuerySheetFace, queryBlockFace } from "../query";
-import { facetsFromDto } from "../text";
 import { authoredBlockExcerpt, authoredBlockLine } from "../render/block";
 import { formatForPage } from "../document";
 import { blockBackgroundColor } from "../blockColors";
@@ -31,8 +30,8 @@ import {
 import { formulaFieldId, formulaNameFromField, formulasOf, mergeFormulas } from "./formulaFields";
 import { fieldIdsForRecords, rowRaw, selectedTableFields, tableFieldOrder, tableRowTitle } from "./tableFields";
 import { queryColumnFieldId } from "./tablePresentation";
-import type { SheetExport, SheetInput } from "../ipc.gen";
-export type { SheetExport, SheetInput, SheetScope } from "../ipc.gen";
+import type { SheetExport, SheetInput } from "../interface/ipc.gen";
+export type { SheetExport, SheetInput, SheetScope } from "../interface/ipc.gen";
 
 type SheetBody<T extends SheetExport = SheetExport> =
   T extends SheetExport ? Omit<T, "page" | "path" | "fp" | "query"> : never;

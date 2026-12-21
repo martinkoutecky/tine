@@ -1,7 +1,7 @@
 import { fromRow } from "../names";
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { Settings } from "../prefs/view/Settings";
+import { Settings } from "../settings/Settings";
 import { ContextMenu } from "../actions/ContextMenu";
 import { CarryActions } from "../render/Page";
 import { closeSettings, openSettings, closeContextMenu, openPageContextMenu } from "../ui";

@@ -1,4 +1,4 @@
-import type { AppPlatform } from "../ipc.gen";
+import type { AppPlatform } from "../interface/ipc.gen";
 import type { SafeCloseCoordinator, SafeClosePrepareResult } from "./safeClose";
 import { dispatchAppBack, type AppBackDeps, type AppBackDisposition } from "./appBack";
 import { ownedWhen, readOwned, readOwnedResource } from "../owned";

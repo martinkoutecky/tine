@@ -1,4 +1,4 @@
-import type { BlockDto as WireBlock } from "../ipc.gen";
+import type { BlockDto as WireBlock } from "../interface/ipc.gen";
 import type { BlockDto } from "../types";
 
 /** Finish an authored fixture with the fields the Rust block reader always emits. */

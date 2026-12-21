@@ -4,7 +4,7 @@ import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { bumpGraphEpoch } from "../graphSession";
 import { setAudioPlayer } from "../ui";
-import { JournalTemplateField } from "../prefs/view/JournalTemplateField";
+import { JournalTemplateField } from "../settings/JournalTemplateField";
 import { ConflictFileRow } from "./JournalConflictFileRow";
 import { AudioOverlay } from "./AudioOverlay";
 import { QueryBuilder } from "../query/QueryBuilderView";

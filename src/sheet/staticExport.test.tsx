@@ -15,11 +15,11 @@ import { setDoc } from "../document/model";
 import { facetsOf } from "../text/facets";
 import { initParser } from "../text/parse";
 import { setWorkflow } from "../ui";
-import type { BlockDto } from "../ipc.gen";
+import type { BlockDto } from "../interface/ipc.gen";
 import type { CellView } from "./cellPresentation";
 import type { ViewSettings } from "../query";
 import { computeSheetExport, computeSheetExports, type SheetExport, type SheetInput } from "./staticExport";
-import type { QuerySource } from "../ipc.gen";
+import type { QuerySource } from "../interface/ipc.gen";
 
 const NOW = new Date(2026, 8, 29, 12, 0, 0);
 

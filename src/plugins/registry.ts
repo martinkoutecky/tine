@@ -3,7 +3,7 @@ import { isPackageId, isPackageVersion } from "../packageIdentity";
 import { schemaGuards } from "../schemaGuards";
 import { createSignal } from "solid-js";
 import { filePref, readFileString } from "../prefs";
-import { backend, type PluginRegistryCacheLoad } from "../interface";
+import { backend, type PluginRegistryCacheLoad, type RegistryTheme } from "../interface";
 import { ownedWhen, writeOwned } from "../owned";
 import {
   isSupportedPluginApiVersion,
@@ -34,8 +34,15 @@ const MAX_AUDIT_BYTES = 256 * 1024;
 const NETWORK_READ_TIMEOUT_MS = 15_000;
 const CACHE_LOAD_TIMEOUT_MS = 2_000;
 
-export type RegistryAuditRisk = "low" | "review" | "elevated";
-export type RegistryAuditDisposition = "publish" | "quarantine" | "reject";
+export type { RegistryTheme };
+export type RegistryThemeVersion = RegistryTheme["versions"][number];
+export type RegistryAuditRisk = RegistryThemeVersion["audit"]["risk"];
+export type RegistryAuditDisposition = RegistryThemeVersion["audit"]["automatedDisposition"];
+export interface RegistryVersion {
+  version: string; apiVersion: string; platforms: Array<"desktop" | "android" | "ios">;
+  capabilities: string[]; sha256: string; manifestSha256: string; manifestUrl: string; wasmUrl: string;
+  audit: RegistryThemeVersion["audit"]; publishedAt: string;
+}
 
 export interface SafetyFinding {
   severity: "info" | "low" | "medium" | "high" | "critical";
@@ -57,27 +64,6 @@ export interface PluginSafetyReport {
   manualApproval?: { by: string; note: string; approvedAt: string };
 }
 
-export interface RegistryVersion {
-  version: string;
-  apiVersion: string;
-  platforms: Array<"desktop" | "android" | "ios">;
-  capabilities: string[];
-  sha256: string;
-  manifestSha256: string;
-  manifestUrl: string;
-  wasmUrl: string;
-  audit: {
-    status: "passed";
-    url: string;
-    sha256: string;
-    risk: RegistryAuditRisk;
-    automatedDisposition: RegistryAuditDisposition;
-    manualApproval: boolean;
-    checkedAt: string;
-  };
-  publishedAt: string;
-}
-
 export interface RegistryPlugin {
   id: string;
   name: string;
@@ -86,26 +72,6 @@ export interface RegistryPlugin {
   license: string;
   aiDevelopment: "none" | "assisted" | "primary";
   versions: RegistryVersion[];
-}
-
-export interface RegistryThemeVersion {
-  version: string;
-  apiVersion: string;
-  modes: Array<"light" | "dark">;
-  manifestSha256: string;
-  manifestUrl: string;
-  audit: RegistryVersion["audit"];
-  publishedAt: string;
-}
-
-export interface RegistryTheme {
-  id: string;
-  name: string;
-  description: string;
-  source: string;
-  license: string;
-  aiDevelopment: "none" | "assisted" | "primary";
-  versions: RegistryThemeVersion[];
 }
 
 interface RegistryIndex {

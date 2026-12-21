@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { mockBackend, mockRefusalMessage } from "./interface/mock";
 import { mockFileTimes, mockGraphFiles } from "./interface/mockGraph";
-import type { PageMail } from "./ipc.gen";
+import type { PageMail } from "./interface/ipc.gen";
 import type { PageDto } from "./types";
 
 // The browser mock answers graph questions through the core over its fixture

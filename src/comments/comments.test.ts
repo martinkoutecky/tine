@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  anchorQuote, authorOf, commentRaw, isCommentBlock, isCommentPresentationKey, normalizeQuoteText,
-  quoteSelectorFor, quoteSelectorOf, QUOTE_CONTEXT_MAX,
-} from "./comments";
+import { anchorQuote, commentRaw, normalizeQuoteText, quoteSelectorFor, QUOTE_CONTEXT_MAX } from "./comments";
+import { authorOf, isCommentBlock, isCommentPresentationKey, quoteSelectorOf } from "../text";
 import { facetsOf } from "../text/facets";
 import { blockRegions } from "../text/parse";
 

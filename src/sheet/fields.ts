@@ -1,14 +1,14 @@
 import { msg, t } from "../i18n";
 import { formatForBlock, setRaw, setCellProperty, setSchedule, blockPageReadOnly, withUndoUnit, node as docNode } from "../document";
 import { hasTagMember, tagMemberKey } from "../names";
-import { facetsFromDto, facetsOf, parseBody, type Facets } from "../text";
+import { facetsFromDto, facetsOf, parseBody, type Facets, nextMarker, setMarker, cycleMarkerSmart, toggleMarkerLabel, setPriority, propertiesByIdentity, propertyKeyCanCreate } from "../text";
 import { visibleTagsOf } from "../text/parse";
 import { isRenderHiddenPropertyIdentity } from "../render/block";
-import { nextMarker, setMarker, cycleMarkerSmart, toggleMarkerLabel, setPriority, propertiesByIdentity, propertyKeyCanCreate } from "../text";
 import { leadingMarker } from "../markers";
 import { MARKERS } from "../markers";
 import { workflow, timetrackingEnabled, logbookWithSecondSupport } from "../ui";
-import { utf8ByteLength, utf8ByteToUtf16Offset } from "../render/spans";
+import { utf8ByteLength } from "../text/utf16Cursor";
+import { utf8ByteToUtf16Offset } from "../render/spans";
 import { tagRef } from "../tags";
 import { literalBlockOfLine } from "../render/literalLines";
 import { parseIsoDateLike } from "./typed";
@@ -18,15 +18,8 @@ import { fieldIdentity } from "./config";
 
 import { journalClock } from "../journal";
 import { pushToast } from "../toasts";
-export type FieldId =
-  | "state"
-  | "priority"
-  | "scheduled"
-  | "deadline"
-  | "tags"
-  | "page"
-  | `prop:${string}`
-  | `formula:${string}`;
+import type { FieldId } from "../text";
+export type { FieldId };
 
 export interface FieldValue {
   text: string;

@@ -31,7 +31,7 @@ import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { initParser } from "./text/parse";
 import { pagePropertyEntries } from "./text/properties";
-import { setFileNameFormat } from "./render/pageRefs";
+import { setFileNameFormat } from "./text";
 import { nearestLink } from "./actions/nearestLink";
 
 interface Case {

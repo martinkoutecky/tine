@@ -1,18 +1,18 @@
 import { Rich } from "../../i18n/Rich";
 import { msg, t } from "../../i18n";
 import { For, Show, createSignal, createEffect, createMemo, onCleanup, type JSX } from "solid-js";
-import { backend } from "../../interface";
+import { backend, coalescedRead, readOr } from "../../interface";
 import { bindingIdentity, captureBinding } from "../../binding";
 import { createPage } from "../../document";
 import { bindingOwner, graphOwner, latestOwner, readOwned, writeOwned, type Owned } from "../../owned";
-import { coalescedRead } from "../../interface";
 import { switcherOpen, closeSwitcher, switcherMode, switcherEmbryo, switcherPrefill, switcherPluginBlock, recentPages, isFavorite, openPageContextMenu } from "../../ui";
 import {
   current as currentRouter, makeQueryRoute, open, type OpenTarget, closePane, focusPane, layoutPaneIds, paneRouter, routedPage, sameRoute, whereOf,
   type Where,
 } from "../../navigation";
 import { authored, fromFile as file, fromRow, sameDestination } from "../../names";
-import { createLongPress, dismissTopTransient, imeOwnsKey, registerTransientLayer, shortcutKey, shouldOpenTextContextMenu } from "../../actions";
+import { createLongPress, dismissTopTransient, registerTransientLayer, shouldOpenTextContextMenu } from "../../actions";
+import { imeOwnsKey, shortcutKey } from "../../base/shortcutKey";
 import { graphMeta } from "../../graphSession";
 import { pushToast } from "../../toasts";
 import { paletteCommands } from "../../actions/keybindings";
@@ -21,11 +21,10 @@ import { nextResultIndex, SEARCH_SYNTAX } from "../../query";
 import { EmojiText } from "../../render/emoji";
 import { SearchResultRow } from "./SearchResultRow";
 import type { MatchSpan, PageKind, QueryExecution, Served } from "../../types";
-import type { ObjectiveMatchClass } from "../../ipc.gen";
+import type { ObjectiveMatchClass } from "../../interface/ipc.gen";
 import { rankLauncherItems, recordLauncherActivation, pinyinMatchingEnabled } from "../../prefs/state";
 import { createNamedResolution } from "../../nameIndex";
 import type { QueryPageScope } from "../../types";
-import { readOr } from "../../interface";
 import { ResourceFailure } from "../../components/ResourceFailure";
 import { queryAllWindows } from "../../windowRealm";
 import { createGraphResource } from "../../graphResource";

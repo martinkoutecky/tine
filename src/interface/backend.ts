@@ -15,8 +15,8 @@ import type {
   MediaCaptureResult, OpenPage, OpenReply, PageEntry as NativePageEntry, PrintDialect as QueryPrintDialect,
   Query, QueryPageScope, QuerySubscription, QueryTextDialect, RestoreReply, SheetExport, SheetScope,
   ViewSettings, FriendlyPageMatchScope,
-} from "../ipc.gen";
-import { COMMAND_POLICY, NativePassThrough } from "../ipc.gen";
+} from "./ipc.gen";
+import { COMMAND_POLICY, NativePassThrough } from "./ipc.gen";
 import type { GraphMeta, MergeDecision, PageDto, PageEntry, PageKind, WindowRead } from "../types";
 import { dbg } from "../debug";
 import type { EditKinds } from "../editKind";
@@ -24,9 +24,9 @@ import { browserMockBackend } from "./browserMock";
 import { isPublishedExport, publishedBackend } from "./publishedBackend";
 
 import { nativeTineLinks, type NativeTineLinks } from "../nativeTineLinks";
-import { CLIPBOARD_BYTE_LIMIT_ERROR } from "../actions/clipboardImage";
-import { ASSET_INGRESS_MAX_BYTES, ASSET_INGRESS_MAX_MIB } from "../render/wasm/lsdoc_wasm_bytes";
-import type { PdfAssetSource } from "../pdf";
+import { CLIPBOARD_BYTE_LIMIT_ERROR } from "./clipboardImage";
+import { ASSET_INGRESS_MAX_BYTES, ASSET_INGRESS_MAX_MIB } from "./wasm/lsdoc_wasm_bytes";
+import type { PdfAssetSource } from ".";
 
 // Encode asset bytes as one base64 string for save_* and Android image-copy
 // IPC (Android cannot receive raw InvokeBody). The old
@@ -44,7 +44,7 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-export type { BackupInfo, DebugInfo, DiagnosticFrontendKind, DiagnosticReport, DiscardReason, GpuEnv, InstalledPluginRecord, IpcCallArgs, IpcPayload, PluginRegistryCacheEnvelope, PluginRegistryCacheLoad, TypedCall } from "../ipc.gen";
+export type { BackupInfo, DebugInfo, DiagnosticFrontendKind, DiagnosticReport, DiscardReason, GpuEnv, InstalledPluginRecord, IpcCallArgs, IpcPayload, PluginRegistryCacheEnvelope, PluginRegistryCacheLoad, TypedCall } from "./ipc.gen";
 export type DiagnosticFrontendFields = Omit<Commands["diagnostic_frontend_event"]["args"], "kind">;
 
 /** What a native confirmation shows: the action it offers and the way back. */

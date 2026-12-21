@@ -38,10 +38,7 @@ src/filedrop.ts navigator.userAgent x1  # why: native-api; the native drop posit
 src/graph.ts isMobile x1  # why: native-api; folder picking and graph containers differ per host
 src/graph.ts platform-literal x14  # why: native-api; folder picking and graph containers differ per host; D-20261031-GCL clones choose Android shared storage
 src/graph.ts platformKind x4  # why: native-api; folder picking and graph containers differ per host
-src/navigation/Sidebar.tsx canRevealInFileManager x1  # why: native-api; reveal-in-file-manager is a desktop shell call
 src/navigation/androidBack.ts platform-literal x1  # why: host-event; Android back button is a host event
-src/navigation/deepLinkNavigation.ts platform-literal x1  # why: native-api; asks the Android host to raise the soft keyboard
-src/navigation/deepLinkNavigation.ts platformKind x1  # why: native-api; asks the Android host to raise the soft keyboard
 src/navigation/router.ts isMobilePlatform x1  # why: host-event; Android Back and iOS swipe-back drive the history API
 src/pdf/view/PdfViewer.tsx isMac x1  # why: os-convention; the area-highlight modifier is the OS convention
 src/pdf/view/pdfFind.ts isMobilePlatform x1  # why: memory-cap; find-text cache bytes
@@ -55,23 +52,26 @@ src/plugins/startup.ts platformKind x1  # why: native-api; plugin host initialis
 src/plugins/view/PluginsTab.tsx platformKind x1  # why: native-api; plugin manifests declare the platforms they support (ADR 0052)
 src/prefs/systemBars.ts appPlatform x1  # why: native-api; Android system-bar colouring
 src/prefs/systemBars.ts platform-literal x1  # why: native-api; Android system-bar colouring
-src/prefs/view/AboutTab.tsx platform-literal x6  # why: native-api; update and store channel differ per host
-src/prefs/view/AboutTab.tsx platformKind x1  # why: native-api; update and store channel differ per host
-src/prefs/view/CustomCssSettings.tsx isMac x1  # why: os-convention; the developer-tools shortcut hint names the OS chord
-src/prefs/view/CustomCssSettings.tsx platform-literal x1  # why: native-api; developer tools and CSS default-app handoff exist on desktop hosts only
-src/prefs/view/CustomCssSettings.tsx platformKind x1  # why: native-api; developer tools and CSS default-app handoff exist on desktop hosts only
-src/prefs/view/DiagnosticsTab.tsx isMobilePlatform x1  # why: native-api; saving a report file uses the desktop file dialog
-src/prefs/view/GraphFolderSetting.tsx canRevealInFileManager x1  # why: native-api; reveal-in-file-manager is a desktop shell call
-src/prefs/view/GraphVerification.tsx isMobilePlatform x1  # why: native-api; report export uses the desktop file dialog
-src/prefs/view/Settings.tsx isMac x2  # why: window-chrome; native frame toggle exists off macOS only
-src/prefs/view/Settings.tsx platform-literal x2  # why: native-api; plugins tab availability fails closed per host (ADR 0052)
-src/prefs/view/Settings.tsx platformKind x1  # why: native-api; plugins tab availability fails closed per host (ADR 0052)
 src/prefs/zoom.ts platform-literal x2  # why: native-api; desktop uses the native webview zoom, mobile hosts CSS zoom
 src/prefs/zoom.ts platformKind x1  # why: native-api; desktop uses the native webview zoom, mobile hosts CSS zoom
 src/references/view/GraphPublish.tsx platform-literal x1  # why: native-api; publish folder access differs per host
 src/references/view/GraphPublish.tsx platformKind x1  # why: native-api; publish folder access differs per host
 src/render/inline.tsx isMobilePlatform x2  # why: native-api; external media editor launches a desktop program; outside PDF filesystem access is desktop-only (GH #732)
+src/settings/AboutTab.tsx platform-literal x6  # why: native-api; update and store channel differ per host
+src/settings/AboutTab.tsx platformKind x1  # why: native-api; update and store channel differ per host
+src/settings/CustomCssSettings.tsx isMac x1  # why: os-convention; the developer-tools shortcut hint names the OS chord
+src/settings/CustomCssSettings.tsx platform-literal x1  # why: native-api; developer tools and CSS default-app handoff exist on desktop hosts only
+src/settings/CustomCssSettings.tsx platformKind x1  # why: native-api; developer tools and CSS default-app handoff exist on desktop hosts only
+src/settings/DiagnosticsTab.tsx isMobilePlatform x1  # why: native-api; saving a report file uses the desktop file dialog
+src/settings/GraphFolderSetting.tsx canRevealInFileManager x1  # why: native-api; reveal-in-file-manager is a desktop shell call
+src/settings/GraphVerification.tsx isMobilePlatform x1  # why: native-api; report export uses the desktop file dialog
+src/settings/Settings.tsx isMac x2  # why: window-chrome; native frame toggle exists off macOS only
+src/settings/Settings.tsx platform-literal x2  # why: native-api; plugins tab availability fails closed per host (ADR 0052)
+src/settings/Settings.tsx platformKind x1  # why: native-api; plugins tab availability fails closed per host (ADR 0052)
 src/shareShape.ts platform-literal x1  # why: host-event; share source (Android intent vs iOS extension) is a host event
+src/shell/Sidebar.tsx canRevealInFileManager x1  # why: native-api; reveal-in-file-manager is a desktop shell call
+src/shell/deepLinkNavigation.ts platform-literal x1  # why: native-api; asks the Android host to raise the soft keyboard
+src/shell/deepLinkNavigation.ts platformKind x1  # why: native-api; asks the Android host to raise the soft keyboard
 src/systemInsets.ts platform-literal x1  # why: native-api; Android reports insets natively
 src/systemInsets.ts platformKind x1  # why: native-api; Android reports insets natively
 src/ui.ts isMobilePlatform x1  # why: native-api; PDF export uses the desktop print pipeline

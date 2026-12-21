@@ -106,7 +106,7 @@ try {
 
   // Tab before/after follows DOM order (RTL strip begins on the right).
   const reorder = await page.evaluate(async () => {
-    const { tabDropTargetAt } = await import("/src/navigation/TabBar.tsx");
+    const { tabDropTargetAt } = await import("/src/shell/TabBar.tsx");
     const tab = document.querySelector(".tab[data-tab-id]"), r = tab.getBoundingClientRect();
     return { left: tabDropTargetAt(tab, r.left + 2, r.top + r.height / 2), right: tabDropTargetAt(tab, r.right - 2, r.top + r.height / 2) };
   });

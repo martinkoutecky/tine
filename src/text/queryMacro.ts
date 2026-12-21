@@ -1,7 +1,7 @@
 // Synchronous frontend client of the shared native query macro extent reader (I-12).
 
-import { query_macro_extents_json, is_query_macro_name, query_macro_is_tql } from "../render/wasm/lsdoc_wasm.js";
-import { MACRO_LITERAL_TEMPLATES, QUERY_MACRO_NAMES, QUERY_MACRO_TEMPLATES } from "../render/wasm/lsdoc_wasm_bytes";
+import { query_macro_extents_json, is_query_macro_name, query_macro_is_tql } from "../interface/wasm/lsdoc_wasm.js";
+import { MACRO_LITERAL_TEMPLATES, QUERY_MACRO_NAMES, QUERY_MACRO_TEMPLATES } from "../interface/wasm/lsdoc_wasm_bytes";
 import { expandTemplate } from "./expansionBudget";
 
 export { QUERY_MACRO_NAMES };

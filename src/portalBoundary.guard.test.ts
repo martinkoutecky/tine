@@ -13,7 +13,7 @@ const ALLOWED = new Set(["src/components/FloatingPortal.tsx"]);
 const EXPECTED_USERS = [
   "src/editor/EditorAutocomplete.tsx",
   "src/query/QueryBuilderView.tsx",
-  "src/navigation/TabBar.tsx",
+  "src/shell/TabBar.tsx",
   "src/render/PeekPopup.tsx",
 ];
 

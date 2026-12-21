@@ -10,12 +10,11 @@
 // loads; page review owns grouping in a scope, standalone views group on open,
 // and only the selected passage's threads are mounted.
 import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show, useContext, type Accessor, type JSX } from "solid-js";
-import { Block, SurfaceContext } from "../../render";
+import { Block, SurfaceContext, PeekPopup } from "../../render";
 import { MarginContext, type MarginApi } from "./marginContext";
 import { CommentGroup } from "./CommentGroup";
-import { PeekPopup } from "../../render";
 import { createPeekBridge } from "../../render/peekBridge";
-import type { QuoteCoverage } from "../../render/quoteHighlight";
+import type { QuoteCoverage } from "../quoteHighlight";
 import { commentTier } from "../margin";
 import { groupCommentEntries } from "../commentGroups";
 import { node, formatForBlock, threadRootOf } from "../../document";

@@ -20,7 +20,7 @@ export type PageLocation = NamedPageLocation | DayDestination;
 export type PageTarget = BrandedPageTarget;
 
 /** The served claims, after a miss. Ordinary drafts remain pathless. */
-export function writtenProposal([name, path, day]: NonNullable<import("../ipc.gen").Commands["written_proposal"]["result"]>): PageTarget {
+export function writtenProposal([name, path, day]: NonNullable<import("../interface/ipc.gen").Commands["written_proposal"]["result"]>): PageTarget {
   return day === null
     ? ({ name, pageKind: "page" } as BrandedPageTarget)
     : dayDestination(name, "journal", path, day, true);

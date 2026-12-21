@@ -7,8 +7,8 @@ import type { Fold } from "../convert";
 import { HostClient, type AssetWrites, type BaselineRev, type Content, type DocumentPort, type PageFacts } from "./client";
 import type { EditKinds } from "../../editKind";
 import type { HostPort } from "./protocol";
-import type { MailAnswer, MailNotice, MailPage, MailText, PageMail } from "../../ipc.gen";
-import type { DiskToken, OwedPage, PageRefusal, PublishedNeed, PublishedRevision, UnsavedPage } from "../../ipc.gen";
+import type { MailAnswer, MailNotice, MailPage, MailText, PageMail } from "../../interface/ipc.gen";
+import type { DiskToken, OwedPage, PageRefusal, PublishedNeed, PublishedRevision, UnsavedPage } from "../../interface/ipc.gen";
 
 export function page(name: string, text = "", rev?: string | null): PageDto {
   return { name, kind: "page", title: name, pre_block: null, format: "md", rev,

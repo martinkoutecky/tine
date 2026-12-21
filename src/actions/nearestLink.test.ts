@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { nearestLink } from "./nearestLink";
-import { setFileNameFormat } from "../render/pageRefs";
+import { setFileNameFormat } from "../text";
 import { parseBlock } from "../text/parse";
 import type { Block } from "../text/ast";
 

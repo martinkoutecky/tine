@@ -1,7 +1,7 @@
 // Mapping a backend `SeenPageChanges` reply onto the rendered page (ADR 0079).
 // Pure: the backend addresses blocks by zero-based structural paths into the
 // snapshot the page sent; the snapshot carries the runtime ids.
-import type { SeenChanges as SeenPageChanges } from "../ipc.gen";
+import type { SeenChanges as SeenPageChanges } from "../interface/ipc.gen";
 
 export interface SnapshotNode {
   id: string;

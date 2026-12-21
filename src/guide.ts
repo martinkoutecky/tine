@@ -1,13 +1,12 @@
 import { msg } from "./i18n";
 import { backend } from "./interface";
 import { bindingOwner, graphOwner, readOwned, writeOwned, type Owner, type WriteOwner } from "./owned";
-import { focusedSurfaceOwner } from "./navigation";
-import { open } from "./navigation";
+import { focusedSurfaceOwner, open } from "./navigation";
 import { fromRow, guideNameFor, guideTitleFrom, registerGuideTitles } from "./names";
 import { loadGuidePages, pageByName } from "./document";
 import { bumpPageInventoryRev, graphMeta, setGraphMeta } from "./graphSession";
 import { pushToast, setToasts, toasts } from "./toasts";
-import type { GuidePage } from "./ipc.gen";
+import type { GuidePage } from "./interface/ipc.gen";
 
 export const GUIDE_COPY_PREFIX = "tine-guide/";
 export const GUIDE_INDEX_TITLE = "Tine Guide";

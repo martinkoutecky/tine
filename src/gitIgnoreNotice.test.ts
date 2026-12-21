@@ -4,7 +4,7 @@ import { msg, renderEnglish } from "./i18n";
 import { setToasts, toasts } from "./toasts";
 import { maybeShowGitIgnoreNotice, resetGitIgnoreNoticeForTests } from "./gitIgnoreNotice";
 import type { GitAutocommitStatus } from "./interface/backend";
-import type { LastAttempt } from "./ipc.gen";
+import type { LastAttempt } from "./interface/ipc.gen";
 import { gitStatus, lastGitAttempt } from "./tests/gitStatus";
 
 const now = () => Promise.resolve();

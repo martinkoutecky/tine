@@ -1,4 +1,5 @@
-import { imeOwnsKey, registerTransientLayer, ctrlArrowAlias } from "../actions";
+import { registerTransientLayer, ctrlArrowAlias } from "../actions";
+import { imeOwnsKey } from "../base/shortcutKey";
 import { t } from "../i18n";
 import { DialogActions } from "./DialogActions";
 import { stepMonth } from "./primitives";

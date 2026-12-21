@@ -2,7 +2,7 @@ import type { Msg } from "../../i18n";
 import type { SettingsTabId } from "../../ui";
 import type { StyleKnob, InstalledTheme } from "../themes";
 import type { MediaEditor } from "../../mediaEditors";
-import type { ManagedPlugin, RegistryTheme } from "../../plugins";
+import type { ManagedPlugin, RegistryTheme } from "../../interface";
 import type { GalleryTheme } from "../../styles/themes";
 
 /** One setting's identity and display/search vocabulary. Localized text stays

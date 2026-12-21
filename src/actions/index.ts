@@ -73,8 +73,7 @@ export { attachBlockSwipe } from "./blockSwipe";
 export { bulkCollapseTarget } from "./collapseToggle";
 export { createNearBlockMount } from "./createNearBlockMount";
 export { flashTaskToggle } from "./justToggled";
-export { paneSel, samePaneTarget, exitPaneSelect,
-  nearestPane, nearestPaneInDirection, takeBlockSelectionForPaneReturn, type PaneDirection } from "./paneSelect";
+export { paneSel, samePaneTarget, exitPaneSelect, takeBlockSelectionForPaneReturn } from "./paneSelect";
 export { installEdgeSwipe } from "./edgeSwipe";
 export { createCollapsedRevision } from "./collapsedRevision";
 export { bindingAlternatives, shortcutValue } from "./shortcutBindings";
@@ -93,5 +92,6 @@ export { ctrlArrowAlias, editorKey, type EditorNavigationKey, type EditorOrigina
 export { blurFocusedEditor, dispatchFocusedEditorCommand, focusedEditorCommandBridge, registerFocusedEditorCommandBridge, type MobileEditorCommandId } from "./editorCommandBridge";
 export { focusableElements, trapTab } from "./focusableElements";
 export { focusOnMount } from "./focusOnMount";
-export { imeOwnsKey, shortcutKey } from "./shortcutKey";
 export { dismissOnOutsidePointer, dismissTopTransient, overlayWindowId, registerModalLayer, registerTransientLayer, topTransientLayer, type TransientLayer } from "./transientLayers";
+export { selectionActionLabel } from "./SelectionActionLabel";
+export { SELECTION_ACTIONS, type SelectionAction, essentialSelectionActions, secondarySelectionActions } from "./selectionActions";

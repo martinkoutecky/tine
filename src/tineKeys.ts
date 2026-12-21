@@ -7,7 +7,7 @@
 // `export::`) were renamed with no alias: reading the old name would keep the
 // collision with users' own properties.
 import { propertyKeyNorm } from "./propertyKey";
-import { tine_key_aliases } from "./render/wasm/lsdoc_wasm.js";
+import { tine_key_aliases } from "./interface/wasm/lsdoc_wasm.js";
 
 export const FAVORITES_MARKER = "tine.favorites";
 export const JOURNAL_SECTIONS_MARKER = "tine.journal-sections";

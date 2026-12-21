@@ -4,7 +4,7 @@ import { backend } from "../interface/backend";
 import { applySidebarSession, rightSidebar, setFavorites, setRecentPages } from "../ui";
 import { setToasts, toasts, toUiText } from "../toasts";
 import { renderEnglish } from "../i18n";
-import { GraphSwitcher, Sidebar } from "../navigation/Sidebar";
+import { GraphSwitcher, Sidebar } from "../shell/Sidebar";
 import { current as currentRouter, open } from "../navigation";
 import { mainPaneRouter, resetTabsToJournals, tabRoute } from "../navigation/router";
 import { type Route } from "../navigation/leaf";

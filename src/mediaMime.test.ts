@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import * as wasm from "./render/wasm/lsdoc_wasm";
+import * as wasm from "./interface/wasm/lsdoc_wasm";
 import fixtures from "../crates/tine-base/tests/fixtures/media-mime.json";
 import { acquireAssetBlob, acquireLocalImageBlob, clearAssetBlobCache, seedAssetBlob } from "./assetCache";
 import { backend } from "./interface/backend";

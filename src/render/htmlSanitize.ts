@@ -8,7 +8,7 @@ import {
   rawHtmlLocalImagePath,
   webUrlPrefix,
 } from "../names";
-import { color_only_styles } from "./wasm/lsdoc_wasm.js";
+import { color_only_styles } from "../interface/wasm/lsdoc_wasm.js";
 
 // The raw-HTML render policy — the single allowlist that both render surfaces
 // apply to raw inline/block HTML embedded in a Markdown/Org block (D-20261218-SAN).

@@ -5,9 +5,9 @@ import { setDoc, type Node } from "../document/model";
 import { Block } from "../render/BlockView";
 import { facetsOf, seedFacets } from "../text/facets";
 import { clearParseCache } from "../text/parse";
-import * as wasm from "../render/wasm/lsdoc_wasm.js";
+import * as wasm from "../interface/wasm/lsdoc_wasm.js";
 
-vi.mock("../render/wasm/lsdoc_wasm.js", { spy: true });
+vi.mock("../interface/wasm/lsdoc_wasm.js", { spy: true });
 
 afterEach(() => {
   resetStore();

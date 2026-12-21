@@ -5,7 +5,7 @@ import type { EditKinds } from "../../editKind";
 import type { PageDto } from "../../types";
 import type { Fold } from "../convert";
 import type { Answered, HostClient } from "./client";
-import type { PublishedNeed } from "../../ipc.gen";
+import type { PublishedNeed } from "../../interface/ipc.gen";
 
 export interface SequenceStep {
   source: string; receiver: string; sourceDto: PageDto; receiverDto: PageDto;

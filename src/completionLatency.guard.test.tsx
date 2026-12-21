@@ -8,7 +8,7 @@ import { loadSingle } from "./document/workingSet";
 import { resetStore } from "./document";
 import { openSwitcher, closeSwitcher } from "./ui";
 import { invalidateBinding } from "./binding";
-import type { CompletionPageEntry, QueryExecution } from "./ipc.gen";
+import type { CompletionPageEntry, QueryExecution } from "./interface/ipc.gen";
 
 // Work/wait budgets, not host wall time. This provider represents the complete
 // 10k name pool; each positive-limit call counts one native rank of that pool.

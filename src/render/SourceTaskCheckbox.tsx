@@ -13,14 +13,14 @@ import { t, msg } from "../i18n";
  * exact function the source block's own checkbox calls (`setRaw`: writability
  * check, undo entry, base-revision-guarded save of that page). */
 import { Show, type JSX } from "solid-js";
-import { formatForBlock, resolveBlockRef, node as docNode, type blockRef } from "../document";
+import { formatForBlock, resolveBlockRef, node as docNode, type blockRef, noticeChangedResults, resolveResultRow } from "../document";
 import { loadSourcePage } from "../sourcePage";
 import { bindingOwner } from "../owned";
 import { leadingMarker, taskCheckboxState } from "../markers";
 import { pushToast } from "../toasts";
 import { flashTaskToggle } from "../actions";
 import { toggleBlockCheckbox } from "./blockParts";
-import { noticeChangedResults, resolveResultRow, type ResultRow } from "../query/queryResultIdentity";
+import { type ResultRow } from "../query/queryResultIdentity";
 
 /** A durable reference to a block plus its exact owner page. */
 export type LoadedBlockRef = ReturnType<typeof blockRef>;

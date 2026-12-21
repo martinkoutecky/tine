@@ -12,7 +12,7 @@ import { closePane, focusPane, focusedPaneId, layoutPaneIds, paneRouter, resetPa
 import { resetStore } from "../../document";
 import { loadSingle } from "../../document/workingSet";
 import type { PageRead } from "../../types";
-import type { PageWire } from "../../ipc.gen";
+import type { PageWire } from "../../interface/ipc.gen";
 import { bindTestHost } from "../../document/host/wiring.test.support";
 import { openMockGraph } from "../../interface/mockGraph";
 import { mockPageHost } from "../../interface/mockPageHost";

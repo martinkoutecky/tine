@@ -6,7 +6,7 @@ import { layoutPaneIds, layoutRoot, paneRouter, resetPaneLayoutToSingle, restore
 import { resetStore } from "../document";
 import { clearTransientLayersForTest, registerTransientLayer } from "../actions/transientLayers";
 import { tabRoute, type PaneSnapshot } from "../navigation/router";
-import { TabBar, tabDragState } from "../navigation/TabBar";
+import { TabBar, tabDragState } from "../shell/TabBar";
 
 const pageSnapshot = (names: string[], activeIndex = 0): PaneSnapshot => ({
   tabs: names.map((name) => ({ history: [{ kind: "page", name, pageKind: "page" }], pos: 0, pinned: false })),

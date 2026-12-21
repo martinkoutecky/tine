@@ -16,7 +16,7 @@ import { createComment } from "../commentActions";
 import { bindTestHost } from "../../document/host/wiring.test.support";
 import { answerOpensFromDocument } from "../../document/host/documentHost.test.support";
 import { resetCommentAuthorNameForTests } from "../commentIdentity";
-import { persistCommentMarginHidden } from "../commentMarginPref";
+import { persistCommentMarginHidden } from "../../prefs/commentMarginPref";
 import type { BlockDto } from "../../types";
 
 let dispose: (() => void) | undefined;

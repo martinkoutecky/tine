@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { Served } from "../../types";
-import type { PageInventoryWire } from "../../ipc.gen";
+import type { PageInventoryWire } from "../../interface/ipc.gen";
 
 const backendMock = vi.hoisted(() => {
   const referenced = (name: string) => ({

@@ -1,5 +1,5 @@
 import { t } from "./i18n";
-import type { LineEndingsProbe, StaleLock, SyncStatus } from "./ipc.gen";
+import type { LineEndingsProbe, StaleLock, SyncStatus } from "./interface/ipc.gen";
 
 /** What the user can do about a sync problem (D-20261027-OF: a persistent indicator offers a fix). */
 export type GitSyncFix = "sync-now" | "sign-in" | "copy-command" | "open-folder" | "line-endings" | "line-endings-guide" | "remove-stale-lock";

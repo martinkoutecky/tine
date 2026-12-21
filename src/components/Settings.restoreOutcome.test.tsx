@@ -13,7 +13,7 @@ vi.mock("../document", async (importOriginal) => ({
 vi.mock("../graph", async (importOriginal) => ({
   ...await importOriginal<typeof import("../graph")>(), loadGraphPath: controls.load,
 }));
-import { Settings } from "../prefs/view/Settings";
+import { Settings } from "../settings/Settings";
 
 /** A restore the native side completed: the page host relaunched under a new session. */
 const RESTORED = { error: null, reloaded: { session: 2, nextId: 1 } };

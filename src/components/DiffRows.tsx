@@ -10,7 +10,7 @@ import { t } from "../i18n";
 // depth cap must render without a component per nesting level (I-22).
 import { For, Show, createMemo, createSignal, type JSX } from "solid-js";
 import type { MergeDecision } from "../types";
-import type { DiffRow, MergedProposal, RowKind, Suggestion } from "../ipc.gen";
+import type { DiffRow, MergedProposal, RowKind, Suggestion } from "../interface/ipc.gen";
 
 import { journalClock } from "../journal";
 /** Why this body is on offer. The two sources carry different guarantees:

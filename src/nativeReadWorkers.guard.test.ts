@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { COMMAND_POLICY } from "./ipc.gen";
+import { COMMAND_POLICY } from "./interface/ipc.gen";
 
 function rustFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {

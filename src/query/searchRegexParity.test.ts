@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
 import fixtures from "../../tests/fixtures/search-regex-unicode.json";
 import { parseSearchQuery, matcherMatches, matchHighlights } from "./searchQuery";
-import { searchFold } from "./searchFold";
-import { __tineReinstantiate } from "../render/wasm/lsdoc_wasm.js";
+import { searchFold } from "../text/searchFold";
+import { __tineReinstantiate } from "../interface/wasm/lsdoc_wasm.js";
 
 describe("OG-R1 native/browser Unicode regex contract", () => {
   it.each(fixtures)("$query on $text", (row) => {

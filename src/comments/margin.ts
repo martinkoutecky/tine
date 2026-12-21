@@ -4,10 +4,9 @@
 // arrow keys go when part of the outline is drawn beside it. Everything is
 // derived from the outline at render time, with a device-local display policy.
 
-import { nextVisible, prevVisible, node as docNode, type OutlineScope } from "../document";
+import { nextVisible, prevVisible, node as docNode, type OutlineScope, datedThreadRoot, commentThreadVisibleOrder } from "../document";
 import type { Format } from "../text/ast";
-import { commentsInPopup } from "./commentMarginPref";
-import { datedThreadRoot, commentThreadVisibleOrder } from "../document";
+import { commentsInPopup } from "../prefs/state";
 export { isCommentId, threadRootOf } from "../document";
 
 /** The narrowest main pane (its scroller's width, px) that gets the margin. The

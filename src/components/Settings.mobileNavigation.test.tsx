@@ -18,7 +18,7 @@ async function open(platform: "android" | "desktop") {
   stubPointer(platform !== "desktop");
   const { render } = await import("solid-js/web");
   const { backend } = await import("../interface/backend");
-  const { Settings } = await import("../prefs/view/Settings");
+  const { Settings } = await import("../settings/Settings");
   const ui = await import("../ui");
   const nav = await import("../prefs/navSettings");
   nav.resetMobileNavigationAtBottomForTests(false);

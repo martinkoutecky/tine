@@ -4,7 +4,7 @@ import { refuseStaleWrite } from "../binding";
 import { aliasDialogRequest, type AliasDialogAnswer, type AliasDialogRequest } from "../renameAliasDialog";
 import { renameRefusalMessage } from "../renameRefusal";
 import type { AliasDialogOffer } from "../types";
-import type { DialogPage, Effect as RenameEffect } from "../ipc.gen";
+import type { DialogPage, Effect as RenameEffect } from "../interface/ipc.gen";
 import { DialogActions } from "./DialogActions";
 import { RenameDialogFrame } from "./RenameDialogFrame";
 

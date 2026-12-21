@@ -1,6 +1,6 @@
 import { createContext, createEffect, createMemo, createSignal, Show, useContext, type JSX } from "solid-js";
 import { threadRootOf } from "../../document";
-import { commentMarginHidden } from "../commentMarginPref";
+import { commentMarginHidden } from "../../prefs/state";
 import { replyFocusRequest } from "../commentReplyFocus";
 import { t, msg } from "../../i18n";
 import { hasPendingReplyDraft } from "../commentMargin";

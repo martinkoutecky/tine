@@ -1,7 +1,7 @@
 import { createEffect, createSignal, onCleanup } from "solid-js";
 import type { DrawerSide } from "./mobileDrawers";
 import { mobileDrawerMode } from "./navigation/leaf";
-import { rootIsRtl } from "./render/textDirection";
+import { rootIsRtl } from "./base/dom";
 import { windowOf } from "./windowRealm";
 
 // OG 6e7afa8eb, container.css:78,394,428: 300ms ease transform,

@@ -1,7 +1,7 @@
 import {
   logbook_apply_marker_transition,
   logbook_info_json,
-} from "./render/wasm/lsdoc_wasm.js";
+} from "./interface/wasm/lsdoc_wasm.js";
 import { parserReady } from "./text/parse";
 import { reportUiFailure } from "./uiFailure";
 import type { Format } from "./types";

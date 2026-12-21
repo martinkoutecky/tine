@@ -4,7 +4,7 @@ import { backend } from "../interface/backend";
 import { bumpGraphEpoch } from "../graphSession";
 import { setToasts, toasts } from "../toasts";
 import { outlineMaxDepth } from "../text/outlineDepth.test.support";
-import type { ConflictInventory, ConflictObject, DiffRow, SyncConflictDiff } from "../ipc.gen";
+import type { ConflictInventory, ConflictObject, DiffRow, SyncConflictDiff } from "../interface/ipc.gen";
 
 // og 8c: the in-page resolver for the two artifact sources (a sync tool's
 // conflict copy, a VCS merge's markers). All content is synthetic.

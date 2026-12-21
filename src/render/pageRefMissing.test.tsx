@@ -4,7 +4,7 @@ import { backend } from "../interface/backend";
 import { installPageIndex, resetPageIndex, refreshPageIndex } from "../pageIndex";
 import { bumpPageInventoryRev } from "../graphSession";
 import type { Served } from "../types";
-import type { PageInventoryWire, ResolvedWire } from "../ipc.gen";
+import type { PageInventoryWire, ResolvedWire } from "../interface/ipc.gen";
 import { PageRef } from "./inline";
 import { initParser } from "../text/parse";
 import { open } from "../navigation";

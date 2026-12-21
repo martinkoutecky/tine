@@ -1,4 +1,5 @@
-import { imeOwnsKey, shortcutKey, registerModalLayer, shouldOpenTextContextMenu } from "../actions";
+import { registerModalLayer, shouldOpenTextContextMenu, focusableElements } from "../actions";
+import { imeOwnsKey, shortcutKey } from "../base/shortcutKey";
 import { createMembershipResource } from "../resultMembership";
 import { createSearchResultRows } from "./searchResultRows";
 import {
@@ -14,8 +15,8 @@ import {
   on,
   type JSX,
 } from "solid-js";
-import { backend, invokeNative, isTauri } from "../interface";
-import type { Commands } from "../ipc.gen";
+import { backend, invokeNative, isTauri, readLatestOr, readOr } from "../interface";
+import type { Commands } from "../interface/ipc.gen";
 import { pinyinMatchingEnabled } from "../prefs/state";
 import { bindingIdentity, captureBinding } from "../binding";
 import { bindingOwner, advanceRevision, currentRevision, graphOwner, latestOwner, ownedWhen, readOwned, revisionOwner, writeOwned } from "../owned";
@@ -75,9 +76,7 @@ import { dslBlockHits } from "./blockHits";
 import { searchResultsOpenInThisTab } from "../prefs/state";
 import { steppedResultIndex } from "./resultNavigation";
 import { openPageContextMenu } from "../ui";
-import { readLatestOr, readOr } from "../interface";
 import { documentOf } from "../windowRealm";
-import { focusableElements } from "../actions";
 import type { QueryTextDialect } from "./index";
 import { QueryOgHint, queryPageTarget } from "./QueryResultParts";
 import { t, msg, render } from "../i18n";

@@ -4,7 +4,7 @@ import { AstBody } from "./body";
 import { initParser } from "../text/parse";
 import * as extents from "../text/queryMacro";
 import * as reconciliation from "./queryItems";
-import * as wasm from "./wasm/lsdoc_wasm.js";
+import * as wasm from "../interface/wasm/lsdoc_wasm.js";
 
 vi.mock("../query/QueryMacro", () => ({ QueryMacro: () => <span>Query fixture</span> }));
 beforeAll(initParser);

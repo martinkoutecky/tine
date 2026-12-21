@@ -1,7 +1,7 @@
 // I-4/I-12: the native EDN reader supplies authored structure.
 // These clients never discover delimiters or edit spans in JavaScript.
 import { journalFormats } from "../journal";
-import { query_edn_json } from "./wasm/lsdoc_wasm.js";
+import { query_edn_json } from "../interface/wasm/lsdoc_wasm.js";
 import { QueryPrintRefusedError } from "../interface";
 
 function call<T>(source: string, operation: string, value = ""): T {

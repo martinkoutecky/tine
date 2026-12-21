@@ -1,6 +1,6 @@
 // Window facade over the page host's commands, and its page-mail event.
 import type { Backend } from "../../interface";
-import type { OwedPage, PublishedNeed, PublishedWait, UnsavedPage } from "../../ipc.gen";
+import type { OwedPage, PublishedNeed, PublishedWait, UnsavedPage } from "../../interface/ipc.gen";
 
 /** The host's "this request carries no current version" (`binding.rs` `STALE`):
  * input sent on it is admitted as stale and becomes a conflict, never a write

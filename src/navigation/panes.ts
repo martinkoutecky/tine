@@ -11,14 +11,8 @@ import { setCellSel } from "../sheet/selection";
 import { pageByName, registerPaneRouteProvider, installHistoryRouteContextAdapter, loadedPage, node as docNode, feedNames, type HistoryRouteContext } from "../document";
 import { journalClock } from "../journal";
 import { isSinglePaneShell, pdfTakesOverPane } from "./viewportClass";
-import {
-  clearSelection,
-  exitPaneSelect,
-  nearestPane,
-  nearestPaneInDirection,
-  takeBlockSelectionForPaneReturn,
-  type PaneDirection,
-} from "../actions";
+import { clearSelection, exitPaneSelect, takeBlockSelectionForPaneReturn } from "../actions";
+import { nearestPane, nearestPaneInDirection, type PaneDirection } from "./paneGeometry";
 import { graphScopedSignal } from "../binding";
 import { MAIN_WINDOW_ID, activeWindowId, onEachWindow, setActiveWindowId, windowById, windowIdOf, windowOf } from "../windowRealm";
 

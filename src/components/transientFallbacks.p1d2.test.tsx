@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { type JSX } from "solid-js";
 import { render } from "solid-js/web";
-import { HelpPopup } from "../actions/views";
+import { HelpPopup } from "../settings/HelpShortcuts";
 import { InPageFind } from "../references/view/InPageFind";
 import { PageProps } from "../render/PageProps";
 import { installKeybindings } from "../actions/keybindings";

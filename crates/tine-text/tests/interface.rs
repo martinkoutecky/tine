@@ -117,7 +117,7 @@ const READER_FILES: &[&str] = &[
     "crates/tine-render/src/render/query_source.rs",
     "crates/tine-text/src/reference_evidence/walk.rs",
     "src/render/spans.ts",
-    "src/render/quoteHighlight.ts",
+    "src/comments/quoteHighlight.ts",
     "src/render/queryItems.ts",
     "src/editor/cm6Preview.ts",
     "src/render/previewItems.ts",

@@ -7,7 +7,7 @@ import { EmbedMacro } from "../render/EmbedMacro";
 import { QueryMacro } from "../query/QueryMacro";
 import { LinkedReferences } from "../references/view/LinkedReferences";
 import { UnlinkedReferences } from "../references/view/UnlinkedReferences";
-import { BlockReferences } from "../render/BlockReferences";
+import { BlockReferences } from "../references/BlockReferences";
 import { startEditing, endEdit } from "../editorController";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 import { resetSharedQueryResultsForTests } from "../query/queryResultCache";

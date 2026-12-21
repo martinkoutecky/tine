@@ -6,12 +6,12 @@ import { installMainViewportLayout } from "../navigation/leaf";
 import { resetTabsToJournals } from "../navigation/router";
 import type { LoadGraphPathOutcome } from "../graph";
 import type { PageEntry } from "../types";
-import type { PageInventoryEntryWire } from "../ipc.gen";
+import type { PageInventoryEntryWire } from "../interface/ipc.gen";
 import { withOrdinaryParent } from "../namespaceInventory.test.support";
 import { resetPageIndex } from "../pageIndex";
 import { activeDrawer, closeContextMenu, closeSwitcher, completeActiveLeftNavigation, resetLeftSidebarSections, setFavorites, setLeftSidebarOpen, setRecentPages, setRightSidebar, setRightSidebarOpen, sidebarOpen } from "../ui";
 import { bumpGraphEpoch } from "../graphSession";
-import { Sidebar, type GraphNavigationActions } from "../navigation/Sidebar";
+import { Sidebar, type GraphNavigationActions } from "../shell/Sidebar";
 import { current as currentRouter } from "../navigation";
 
 type MutableMedia = MediaQueryList & { matches: boolean; emit(): void };

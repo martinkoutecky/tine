@@ -7,7 +7,7 @@
 import { pushUndo, withUndoUnit } from "./history";
 import { unwrap } from "solid-js/store";
 import type { EditKinds } from "../editKind";
-import type { EditKind } from "../ipc.gen";
+import type { EditKind } from "../interface/ipc.gen";
 import type { PageDto } from "../types";
 import type { OutlineNode } from "../text";
 import { outlineApply, outlineReads } from "../text/parse";

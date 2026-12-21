@@ -1,4 +1,4 @@
-import type { GitStatus, LastAttempt } from "../ipc.gen";
+import type { GitStatus, LastAttempt } from "../interface/ipc.gen";
 
 export function lastGitAttempt(overrides: Partial<LastAttempt> = {}): LastAttempt {
   return {

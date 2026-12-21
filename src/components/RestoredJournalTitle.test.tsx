@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { flushPage, resetStore } from "../document";
-import type { PageMail } from "../ipc.gen";
+import type { PageMail } from "../interface/ipc.gen";
 import { bindHost } from "../document/host/wiring";
 import { applyConfigDerivedState } from "../graph";
 import { setGraphMeta } from "../graphSession";
@@ -18,7 +18,7 @@ import { setToasts } from "../toasts";
 import { applySidebarSession, rightSidebar } from "../ui";
 import { SurfaceContext } from "../render/BlockView";
 import { PageView } from "../render/Page";
-import { RightSidebar } from "../navigation/RightSidebar";
+import { RightSidebar } from "../shell/RightSidebar";
 
 afterEach(() => {
   applySidebarSession({ right: false, items: [] });

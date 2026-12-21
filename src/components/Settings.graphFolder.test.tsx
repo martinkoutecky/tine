@@ -1,13 +1,13 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { Suspense } from "solid-js";
 import { render } from "solid-js/web";
-import { Settings } from "../prefs/view/Settings";
+import { Settings } from "../settings/Settings";
 import { closeSettings, openSettings } from "../ui";
 import { backend } from "../interface/backend";
 import { setGraphMeta } from "../graphSession";
 import { setToasts, toasts } from "../toasts";
 import type { GraphMeta } from "../types";
-import { GraphFolderSetting } from "../prefs/view/GraphFolderSetting";
+import { GraphFolderSetting } from "../settings/GraphFolderSetting";
 import * as nativeChrome from "../nativeChrome";
 
 // GH #447 (UI-GRAPH-FOLDER-REVEAL-447): Settings → Graph says where the open

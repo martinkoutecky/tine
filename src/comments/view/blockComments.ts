@@ -3,19 +3,19 @@
 
 import { createMemo, getOwner, runWithOwner, useContext, type Accessor } from "solid-js";
 import type { OutlineScope } from "../../document";
-import { storedAuthorOf, quoteSelectorOf } from "../comments";
+import { storedAuthorOf, quoteSelectorOf } from "../../text";
 import { authorTint, isOwnAuthor } from "../commentIdentity";
 import { marginNext, marginPrev, outlineNext, outlinePrev, threadRootOf } from "../margin";
 import { inCommentThread } from "./CommentParts";
 import { MarginContext } from "./marginContext";
-import { commentMarginHidden } from "../commentMarginPref";
-import { authorRunContinues, authorThreadSides, lastRow, type AuthorNeighbors, type RowSides } from "../../render/authorRuns";
+import { commentMarginHidden } from "../../prefs/state";
+import { authorRunContinues, authorThreadSides, lastRow, type AuthorNeighbors, type RowSides } from "../authorRuns";
 import { threadResolved } from "../commentResolution";
 import { useResolvedComments } from "./CommentResolutionScope";
 import { editingId } from "../../editorController";
 import { createCommentChildren, createCommentIndexFor, type CommentIndex } from "../commentIndex";
 import { NO_COMMENT_CHILDREN } from "../commentChildren";
-import { createQuoteCoverage } from "../../render/quoteHighlight";
+import { createQuoteCoverage } from "../quoteHighlight";
 import { commentBodyChildren, datedThreadRoot, hasMessageDate } from "../../document";
 export { commentEditorHide } from "../../text";
 

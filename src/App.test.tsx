@@ -3,7 +3,7 @@ import type { PageDto, PageRead } from "./types";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { setToasts, toasts } from "./toasts";
 import { backend } from "./interface/backend";
-import * as deepLinkNavigation from "./navigation/deepLinkNavigation";
+import * as deepLinkNavigation from "./shell/deepLinkNavigation";
 import { installMobileExternalLinkHandler } from "./App";
 import { App } from "./App";
 import { render } from "solid-js/web";

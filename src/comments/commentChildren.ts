@@ -3,8 +3,8 @@
 // one owner that keeps these answers current for a surface, and that every
 // reader asks, is `commentIndex.ts` (GH #891 review round 3, PRINCIPLES 12).
 
-import { quoteSelectorOf, resolvedOf, type QuoteSelector } from "./comments";
-import { facetsOf } from "../text";
+import { resolvedOf } from "./comments";
+import { quoteSelectorOf, type QuoteSelector, facetsOf } from "../text";
 import type { Format } from "../text/ast";
 
 export interface CommentChild { readonly id: string; readonly selector: QuoteSelector; readonly resolved: boolean }

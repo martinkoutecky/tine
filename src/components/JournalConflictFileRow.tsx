@@ -1,11 +1,11 @@
-import { imeOwnsKey, registerTransientLayer } from "../actions";
+import { registerTransientLayer } from "../actions";
+import { imeOwnsKey } from "../base/shortcutKey";
 import { t } from "../i18n";
 import { DialogActions } from "./DialogActions";
 import { Show, createEffect, createSignal, onCleanup, type JSX } from "solid-js";
-import { backend } from "../interface";
+import { backend, readOr } from "../interface";
 import { graphOwner, readOwned } from "../owned";
-import type { JournalFile } from "../ipc.gen";
-import { readOr } from "../interface";
+import type { JournalFile } from "../interface/ipc.gen";
 import { createGraphResource } from "../graphResource";
 import { renameDestination } from "../graph";
 

@@ -174,7 +174,7 @@ pub enum MailText {
     /// The page's bytes, parsed.
     Page {
         /// The parsed page.
-        #[cfg_attr(feature = "ts", ts(type = "import(\"./types\").PageDto"))]
+        #[cfg_attr(feature = "ts", ts(type = "import(\"../types\").PageDto"))]
         dto: Box<PageDto>,
     },
     /// Bytes the parser cannot take (they stay the host's buffer).

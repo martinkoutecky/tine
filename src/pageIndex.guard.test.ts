@@ -96,7 +96,7 @@ export function nameAnswererViolations(file: string, source: string): string[] {
       report(node, `deleted command "${node.text}"`);
     }
     if (ts.isStringLiteralLike(node) && node.text === "page_inventory" && file !== "src/interface/backend.ts" &&
-        !ts.isLiteralTypeNode(node.parent) && !(file === "src/ipc.gen.ts" &&
+        !ts.isLiteralTypeNode(node.parent) && !(file === "src/interface/ipc.gen.ts" &&
           (generatedInventoryForward(node) || generatedPolicyMember(node)))) {
       report(node, "page_inventory invoked outside the native backend");
     }
@@ -156,11 +156,11 @@ describe("page index guard (Rule 3: one answerer, frontend included)", () => {
     expect(nameAnswererViolations("src/publishedPermalink.ts", loop)).toHaveLength(2);
     expect(nameAnswererViolations("src/publishedPermalink.ts", 'await backend().resolvePage(name, "page");')).toEqual([]);
     expect(nameAnswererViolations("src/pageIndex.ts", "await backend().pageInventory();")).toEqual([]);
-    expect(nameAnswererViolations("src/ipc.gen.ts", 'type Command = "page_inventory";')).toEqual([]);
-    expect(nameAnswererViolations("src/ipc.gen.ts", 'class NativePassThrough { pageInventory() { return this.call("page_inventory"); } }')).toEqual([]);
-    expect(nameAnswererViolations("src/ipc.gen.ts", 'class NativePassThrough { other() { return this.call("page_inventory"); } }')).toHaveLength(1);
-    expect(nameAnswererViolations("src/ipc.gen.ts", 'const COMMAND_POLICY = { timed: new Set(["page_inventory"]) as ReadonlySet<string> } as const;')).toEqual([]);
-    expect(nameAnswererViolations("src/ipc.gen.ts", 'const COMMAND_POLICY = { timed: new Set([invoke("page_inventory")]) as ReadonlySet<string> } as const;')).toHaveLength(1);
+    expect(nameAnswererViolations("src/interface/ipc.gen.ts", 'type Command = "page_inventory";')).toEqual([]);
+    expect(nameAnswererViolations("src/interface/ipc.gen.ts", 'class NativePassThrough { pageInventory() { return this.call("page_inventory"); } }')).toEqual([]);
+    expect(nameAnswererViolations("src/interface/ipc.gen.ts", 'class NativePassThrough { other() { return this.call("page_inventory"); } }')).toHaveLength(1);
+    expect(nameAnswererViolations("src/interface/ipc.gen.ts", 'const COMMAND_POLICY = { timed: new Set(["page_inventory"]) as ReadonlySet<string> } as const;')).toEqual([]);
+    expect(nameAnswererViolations("src/interface/ipc.gen.ts", 'const COMMAND_POLICY = { timed: new Set([invoke("page_inventory")]) as ReadonlySet<string> } as const;')).toHaveLength(1);
     expect(nameAnswererViolations("src/components/Planted.tsx", 'invoke("page_inventory");')).toHaveLength(1);
   });
 

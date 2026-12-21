@@ -1,4 +1,4 @@
-import { page_identity_key } from "./render/wasm/lsdoc_wasm.js";
+import { page_identity_key } from "./interface/wasm/lsdoc_wasm.js";
 
 /** Native tine_names::page_key via synchronous WASM: Rust Unicode trim, contextual
  * lowercase, one boundary slash per side, then NFC. O(name bytes), no IPC.

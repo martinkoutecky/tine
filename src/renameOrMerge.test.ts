@@ -8,7 +8,7 @@ import { invalidateBinding } from "./binding";
 import { resetStore } from "./document";
 import { recentPages, setRecentPages, rightSidebar, setRightSidebar } from "./ui";
 import { renderEnglish, type Msg } from "./i18n";
-import type { RenameBlocked, RenameOffer } from "./ipc.gen";
+import type { RenameBlocked, RenameOffer } from "./interface/ipc.gen";
 
 const offer = (value: RenameOffer) => vi.spyOn(backend(), "renameOffer").mockResolvedValue(value);
 

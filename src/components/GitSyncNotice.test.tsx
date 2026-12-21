@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { GitSyncNotice } from "./GitSyncNotice";
 import { backend } from "../interface/backend";
-import type { SyncStatus } from "../ipc.gen";
+import type { SyncStatus } from "../interface/ipc.gen";
 import { gitStatus, lastGitAttempt } from "../tests/gitStatus";
 import { setGraphMeta } from "../graphSession";
 import { settingsOpen, settingsTabRequest, closeSettings } from "../ui";

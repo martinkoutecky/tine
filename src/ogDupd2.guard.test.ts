@@ -31,7 +31,7 @@ it("I-12 D16: export syntax belongs to the AST visitor in render/export/exportMa
 });
 it("I-12 D17: journal format grammar belongs to native date::Format", () => {
   const source = readFileSync("src/journal.ts","utf8");
-  expect(callsImported("src/journal.ts", "parse_journal_format_json", "src/render/wasm/lsdoc_wasm", "parseJournalWith"), "I-12: imitate parseJournalWith's parse_journal_format_json").toBe(true);
+  expect(callsImported("src/journal.ts", "parse_journal_format_json", "src/interface/wasm/lsdoc_wasm", "parseJournalWith"), "I-12: imitate parseJournalWith's parse_journal_format_json").toBe(true);
   expect(source).not.toMatch(/function daysInMonth|function ordinal|const MONTHS|const matchName/);
   expect(source).toContain("const parts = journalParts(name);");
 });

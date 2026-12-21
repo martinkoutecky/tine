@@ -1,18 +1,17 @@
 import { initLauncherRankingSetting, initPinyinMatchingSetting } from "./prefs/state";
 import { Rich } from "./i18n/Rich";
-import type { AppPlatform, ShortcutBinding, WindowEvents } from "./ipc.gen";
-import { DeepLinkGraphChoice, RightSidebar, Sidebar, TabBar, installTineLinks, tabDropHighlightsPane, tabSplitPreviewSideForPane } from "./navigation/views";
+import type { AppPlatform, ShortcutBinding, WindowEvents } from "./interface/ipc.gen";
+import { DeepLinkGraphChoice, RightSidebar, Sidebar, TabBar, installTineLinks, tabDropHighlightsPane, tabSplitPreviewSideForPane } from "./shell/navigationViews";
 import { installShareIngest } from "./shareIngest";
 import { resizeSidebar, commitSidebarWidth } from "./sidebarSizing";
 import { For, Match, Show, Suspense, Switch, createEffect, createMemo, createSignal, on, onCleanup, onMount, type JSX } from "solid-js";
 import { JournalsIcon } from "./components/JournalsIcon";
-import { ShareIcon } from "./references";
+import { ShareIcon, AllPages, Namespaces, InPageFind } from "./references";
 import { PageView, reloadJournalsFeedFromStart, type JournalsFeedOwner } from "./render/Page";
 import { QueryWorkspace } from "./query/ui";
-import { SurfaceContext } from "./render";
+import { SurfaceContext, RenderedSelectionToolbar } from "./render";
 import { ConflictBar } from "./components/ConflictBar";
 import { ConflictOverview } from "./components/ConflictOverview";
-import { AllPages, Namespaces } from "./references";
 import { AllGraphs } from "./components/AllGraphs";
 import { KeyedPdfViewer } from "./pdf";
 import { WorkspaceSwitcher } from "./components/WorkspaceSwitcher";
@@ -26,14 +25,12 @@ import { CalendarJump } from "./components/CalendarJump";
 import { installReloadOnFocus, refreshingFromDisk, subscribeWatcherFreshness, trackGraphChangeApplication } from "./reloadOnFocus";
 import { subscribeAssetChanges } from "./assetRefresh";
 import { initConflictPolicy } from "./conflictPolicy";
-import { RenderedSelectionToolbar } from "./actions/views";
 import {
   DrawerBackground,
   MobileDrawerController,
   MobileDrawerPanel,
   dismissDrawerAndRestore,
 } from "./components/MobileDrawerShell";
-import { InPageFind } from "./references";
 import { installKeybindings } from "./actions/keybindings";
 import { installFileDrop } from "./filedrop";
 import { applyCustomCssChange, applyGraphConfigChange, installDailyJournalTemplate, loadGraphPath } from "./graph";
@@ -57,7 +54,7 @@ import { mobileDrawerMode, pdfTakesOverPane, tabStripFits, type InvalidRoute, ty
 import { theme, toggleTheme, sidebarOpen, toggleSidebar, rightSidebarOpen, toggleRightSidebar, openSwitcher, sidebarWidth, openSettings, settingsOpen, welcomeOpen, closeWelcome, shortcutOverrides, wideMode, documentMode, focusMode, dimInactiveBlocks, exitFocusMode, installBackupFailureFeedback, refreshSyncConflicts, graphTransitioning, setGraphTransitioning, activeDrawer, completeActiveLeftNavigation, dismissMobileDrawer, setLeftSidebarOpen } from "./ui";
 import { openShareDialog } from "./shareState";
 import { graphConfig, graphMeta, firstLoadDone, setFirstLoadDone, graphEpoch, setStartupOpenFailure } from "./graphSession";
-import { applyGraphChange, installAliasDraftRouteHandler, installExternalChangeUiHandler } from "./document";
+import { applyGraphChange, installAliasDraftRouteHandler, installExternalChangeUiHandler, flushAll, readUnsavedReport, subscribeOwnerFlush, pageByName } from "./document";
 
 installAliasDraftRouteHandler((name, kind) => open(fromRow({ name, pageKind: kind })));
 import { pushToast } from "./toasts";
@@ -66,12 +63,11 @@ import { OwnerProtectionNotice } from "./components/OwnerProtectionNotice";
 import { GitSyncNotice } from "./components/GitSyncNotice";
 import { restoreDrawerFocus } from "./mobileDrawers";
 import { dragOpeningMobileDrawer, settleMobileDrawer } from "./mobileDrawerMotion";
-import { flushAll, readUnsavedReport, subscribeOwnerFlush, pageByName } from "./document";
-import { dismissTopTransient, installBlockSelectionDrag, paneSurface, installEdgeSwipe, paneSel, samePaneTarget, shortcutKey, topTransientLayer } from "./actions";
+import { dismissTopTransient, installBlockSelectionDrag, paneSurface, installEdgeSwipe, paneSel, samePaneTarget, topTransientLayer } from "./actions";
+import { shortcutKey } from "./base/shortcutKey";
 import { installQuickCaptureReceiver } from "./quickCaptureReceiver";
 export { installQuickCaptureReceiver } from "./quickCaptureReceiver";
-import { backend, isTauri, subscribeAndroidSafeBack } from "./interface";
-import { isPublishedExport } from "./interface";
+import { backend, isTauri, subscribeAndroidSafeBack, isPublishedExport } from "./interface";
 import { openPublishedPermalink, publishedPermalinkForWorkspace, replacePublishedPermalink } from "./publishedPermalink";
 import { maybeShowDefenderHint } from "./defenderHint";
 import { maybeShowGitIgnoreNotice } from "./gitIgnoreNotice";
@@ -83,7 +79,7 @@ import { warnIfSoftwareRendering } from "./gpu";
 import { initSmoothScroll } from "./prefs/smoothScroll";
 import { captureRenderedCommentSelection, initCommentIdentity, initCommentNamePrompt, openSelectedComment, probeGraphGit } from "./comments";
 import { MobileKeyboardToolbar, initCm6EditorSetting, preloadChosenEditor } from "./editor";
-import { rootIsRtl } from "./render/textDirection";
+import { rootIsRtl } from "./base/dom";
 import { initDebug, dbg, recordDiagnostic, recordSessionActive } from "./debug";
 import { WindowControls, ResizeGrips, installWindowChrome, maximized } from "./components/WindowChrome";
 import { initNativeChrome, isMac, isMobilePlatform, osDrawsWindowControls, touchGesturePlatform } from "./nativeChrome";

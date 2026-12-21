@@ -1,8 +1,8 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { AnnotationVisibilitySettings } from "../prefs/view/AnnotationVisibilitySettings";
+import { AnnotationVisibilitySettings } from "../settings/AnnotationVisibilitySettings";
 import { authorMarksHidden, setAuthorMarksHidden } from "../prefs/authorMarksPref";
-import { commentMarginHidden, forceCommentMarginShown, commentsInPopup, changeCommentsInPopup } from "../comments/commentMarginPref";
+import { commentMarginHidden, forceCommentMarginShown, commentsInPopup, changeCommentsInPopup } from "../prefs/commentMarginPref";
 import { setActiveLocale } from "../i18n";
 import { setToasts, toasts } from "../toasts";
 import { backend } from "../interface/backend";

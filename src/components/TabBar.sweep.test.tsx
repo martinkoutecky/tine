@@ -1,5 +1,5 @@
 import { afterEach, expect, it } from "vitest";
-import { tabDropTargetAt } from "../navigation/TabBar";
+import { tabDropTargetAt } from "../shell/TabBar";
 
 afterEach(() => { document.body.innerHTML = ""; });
 

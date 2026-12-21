@@ -19,7 +19,7 @@ import { setDoc, type FeedPage, type Node } from "../document/model";
 import { facetsOf } from "../text/facets";
 import { initParser } from "../text/parse";
 import { setWorkflow } from "../ui";
-import type { BlockDto } from "../ipc.gen";
+import type { BlockDto } from "../interface/ipc.gen";
 import type { CellView } from "./cellPresentation";
 import { createFormulaFilterMemo, createFormulaResultsMemo, formulaResultKey, formulaValueText } from "./formulaEval";
 import { computeSheetExports } from "./staticExport";

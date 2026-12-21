@@ -13,7 +13,7 @@ import { applyGraphChange, ensurePageLoaded, flushAll, flushPage, installExterna
 import { doc } from "./model";
 import { setToasts } from "../toasts";
 import type { PageDto } from "../types";
-import type { MailPage } from "../ipc.gen";
+import type { MailPage } from "../interface/ipc.gen";
 import { answerOpensFromDocument } from "./host/documentHost.test.support";
 import { bindTestHost, type TestHost } from "./host/wiring.test.support";
 

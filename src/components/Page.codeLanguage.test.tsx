@@ -13,7 +13,7 @@ import { PageView } from "../render/Page";
 import { paneRouter, resetPaneLayoutToSingle, splitPane } from "../navigation/panes";
 import { PaneContext } from "../navigation";
 import { SurfaceContext } from "../render/BlockView";
-import { RightSidebar } from "../navigation/RightSidebar";
+import { RightSidebar } from "../shell/RightSidebar";
 import { applySidebarSession } from "../ui";
 import { AstBody } from "../render/body";
 import { parseBlock } from "../text/parse";

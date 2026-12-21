@@ -8,7 +8,7 @@ import { blockProperty, pageByName, readPageProperty, resetStore, setPagePropert
 import { expandBlockSelection, extendSelectionTo, selectBlock, selectedIds } from "../actions";
 import { editingId, endEdit } from "../editorController";
 import { type Node as StoreNode } from "../document/model";
-import type { RenameReport } from "../ipc.gen";
+import type { RenameReport } from "../interface/ipc.gen";
 import { doc, setDoc } from "../document/model";
 import { closeContextMenu, closeExportModal, closePageProps, exportModal, openContextMenu, openPageContextMenu, pagePropsPanel } from "../ui";
 import { closeShareDialog, shareTarget } from "../shareState";
@@ -22,7 +22,7 @@ import { bindTestHost } from "../document/host/wiring.test.support";
 import { conflictedInHost, openAsLoaded } from "./hostConflict.test.support";
 import { reloadPage } from "../document/workingSet";
 import { noteSeenAnswer, resetSeenForTests } from "../seen/seenState";
-import { commentMarginHidden, persistCommentMarginHidden } from "../comments/commentMarginPref";
+import { commentMarginHidden, persistCommentMarginHidden } from "../prefs/commentMarginPref";
 import { setConflictInventory } from "../conflictQueue";
 import { setBaseRev, untombstone } from "../document/host/wiring";
 import { isFavorite, seedFavorites } from "../favorites";

@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { previewDate } from "./dateExpr";
+import { previewDate } from "../text";
 import { betweenFilter, filterPhrase } from "./queryBuilder";
-import { resolve_date_token } from "../render/wasm/lsdoc_wasm.js";
+import { resolve_date_token } from "../interface/wasm/lsdoc_wasm.js";
 import golden from "../../tests/fixtures/i12-date-token-golden.json";
 
 // Fixed reference so relative math is deterministic: 2026-06-16.

@@ -4,7 +4,7 @@ import { render } from "solid-js/web";
 import { applySidebarSession, setRightSidebar } from "../ui";
 import { loadSingle } from "../document/workingSet";
 import { resetStore } from "../document";
-import { RightSidebar } from "../navigation/RightSidebar";
+import { RightSidebar } from "../shell/RightSidebar";
 
 const { load } = vi.hoisted(() => ({ load: vi.fn() }));
 vi.mock("../render/BlockView", async (original) => {

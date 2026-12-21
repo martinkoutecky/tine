@@ -5,7 +5,7 @@
 // window is broadcast to the others.
 import { createSignal } from "solid-js";
 import { backend } from "../interface";
-import type { WindowEvents } from "../ipc.gen";
+import type { WindowEvents } from "../interface/ipc.gen";
 import { filePref, readFileString } from "../prefs";
 import { ownedWhen, readOwned } from "../owned";
 import { preferenceChangedElsewhere } from "../prefs/state";

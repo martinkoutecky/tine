@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { App } from "../App";
-import { Settings } from "../prefs/view/Settings";
+import { Settings } from "../settings/Settings";
 import * as ui from "../ui";
 import * as ws from "../workspaces";
 import { buildPersistedSession } from "../navigation/session";

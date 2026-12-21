@@ -1,4 +1,4 @@
-export { copyTargetBlockRefs, duplicateTargetBlocks, insertChildIntoTarget, mergeSelectedBlocks, pasteAsLinkEdit, removeAuthor, removeAuthorTarget, runSetDepth, searchSelectedText, setTargetChildrenCollapsed } from "./blockRefActions";
+export { copyTargetBlockRefs, duplicateTargetBlocks, insertChildIntoTarget, mergeSelectedBlocks, removeAuthor, removeAuthorTarget, runSetDepth, searchSelectedText, setTargetChildrenCollapsed } from "./blockRefActions";
 export { blockRefCount } from "./blockRefCounts";
 export { OccurrenceHostContext, type OwnedOccurrence, createShownOccurrence, editOccurrence, occurrenceEditable, removeOccurrence, replaceOccurrenceWithEmbed, replaceOccurrenceWithTargetText, useOccurrenceOwner } from "./refOccurrence";
 export { queueReferenceCommit } from "./referenceAdmission";
@@ -24,3 +24,5 @@ export { TaggedPages } from "./view/TaggedPages";
 export { JournalSectionsHeader, TodaySections } from "./view/TodaySections";
 export { TodayTaskSummary } from "./view/TodayTaskSummary";
 export { UnlinkedReferences } from "./view/UnlinkedReferences";
+export { BlockRefCountBadge } from "./BlockRefCountBadge";
+export { BlockReferences } from "./BlockReferences";

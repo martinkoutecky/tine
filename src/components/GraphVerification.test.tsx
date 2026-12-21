@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
-import { DiagnosticsTab } from "../prefs/view/DiagnosticsTab";
+import { DiagnosticsTab } from "../settings/DiagnosticsTab";
 
 async function flush() {
   for (let i = 0; i < 12; i += 1) await Promise.resolve();

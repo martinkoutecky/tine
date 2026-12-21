@@ -19,7 +19,7 @@ import { Block, SurfaceContext } from "../../render/BlockView";
 import { createMarginSurface } from "./MarginColumn";
 import { MarginContext } from "./marginContext";
 import { CommentResolutionScope } from "./CommentResolutionScope";
-import { forceCommentMarginShown } from "../commentMarginPref";
+import { forceCommentMarginShown } from "../../prefs/commentMarginPref";
 import { revealCommentMargin, setCommentMarginVisible } from "../commentMargin";
 
 const PAGE = "MarginHidden";

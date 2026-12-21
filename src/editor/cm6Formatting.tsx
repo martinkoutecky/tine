@@ -1,6 +1,6 @@
 import { createSignal, useContext } from "solid-js";
 import type { EditorView, ViewUpdate } from "@codemirror/view";
-import type { SelectionAction } from "./selectionActions";
+import type { SelectionAction, EditorOriginalKey } from "../actions";
 import type { Edit } from "../text";
 import { doubleRefKind } from "./autopair";
 import { selectionWrapOnKey } from "./typingRules";
@@ -8,7 +8,6 @@ import { CaptureCtx } from "../render";
 import { SelectionToolbar } from "./SelectionToolbar";
 import { selectionToolbarPlacement } from "./selectionToolbarPlacement";
 import { touchPrimary } from "../inputCapability";
-import type { EditorOriginalKey } from "../actions";
 
 /** The selection toolbar and the formatting edit path. CM owns the selection,
  * including its active end; no DOM draft or second undo stack. */

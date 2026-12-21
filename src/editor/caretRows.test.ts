@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { caretAtFirstRow, caretAtLastRow, caretRowTarget, textareaCaretLineRect, textareaCaretPoints } from "./caretRows";
+import { caretAtFirstRow, caretAtLastRow, caretRowTarget, textareaCaretLineRect } from "./caretRows";
+import { textareaCaretPoints } from "../base/caretGeometry";
 
 afterEach(() => vi.restoreAllMocks());
 

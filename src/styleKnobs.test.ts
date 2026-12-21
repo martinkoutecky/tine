@@ -1,8 +1,8 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { settingMatches } from "./prefs/view/settingsSearch";
-import { settingEntries } from "./prefs/view/settingsRegistry";
+import { settingMatches } from "./settings/settingsSearch";
+import { settingEntries } from "./settings/settingsRegistry";
 import { renderEnglish } from "./i18n";
 import {
   KNOBS,
@@ -186,7 +186,7 @@ describe("guards", () => {
   });
 
   it("the Settings control is rendered from the table, with no per-knob code (K1)", () => {
-    const source = readFileSync("src/prefs/view/StyleKnobsSettings.tsx", "utf8");
+    const source = readFileSync("src/settings/StyleKnobsSettings.tsx", "utf8");
     for (const k of KNOBS) {
       expect(source, `StyleKnobsSettings.tsx must not name the knob ${k.id}; add a row to KNOBS instead`).not.toContain(`"${k.id}"`);
     }

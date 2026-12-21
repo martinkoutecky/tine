@@ -1,11 +1,11 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "./interface/backend";
-import { openTineLink } from "./navigation/deepLinkNavigation";
-import type { LinkTarget } from "./ipc.gen";
+import { openTineLink } from "./shell/deepLinkNavigation";
+import type { LinkTarget } from "./interface/ipc.gen";
 import { copyTineLink } from "./actions/blockLinkCopy";
 import { pageLink, blockLink } from "./navigation/deepLinks";
-import { DeepLinkGraphChoice } from "./navigation/views";
+import { DeepLinkGraphChoice } from "./shell/navigationViews";
 import { ContextMenu } from "./actions/ContextMenu";
 import { openPageContextMenu, openContextMenu, closeContextMenu, setSwitcherOpen, switcherOpen, switcherPrefill } from "./ui";
 import { resetPageIndex } from "./pageIndex";

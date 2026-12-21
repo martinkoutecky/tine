@@ -1,10 +1,10 @@
 import type { PageKind } from "../types";
 import type { PageRow } from "./queryIr";
-import type { ViewKind } from "../ipc.gen";
+import type { ViewKind } from "../interface/ipc.gen";
 
 /** The choices used by the route normalizer and the view pickers. */
 export const VIEW_KINDS = ["search", "list", "table", "board"] as const satisfies readonly ViewKind[];
-export type { AggFn, DisplayDraft as QueryDisplayDraft, Field, FriendlyPageMatchScope, ViewKind, ViewSettings } from "../ipc.gen";
+export type { AggFn, DisplayDraft as QueryDisplayDraft, Field, FriendlyPageMatchScope, ViewKind, ViewSettings } from "../interface/ipc.gen";
 
 /** A query's scoped block presentation takes precedence over the surface's fallback. */
 export const queryBlockFace = <T extends ViewKind | "grid" | null>(presentation: ViewKind | null | undefined, fallback: T): ViewKind | T =>

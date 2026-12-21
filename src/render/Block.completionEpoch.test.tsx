@@ -9,7 +9,7 @@ import { bumpGraphEpoch } from "../graphSession";
 import { initParser } from "../text/parse";
 import { editorIn } from "../tests/editorDriver";
 import { Block } from "./BlockView";
-import type { CompletionPageEntry } from "../ipc.gen";
+import type { CompletionPageEntry } from "../interface/ipc.gen";
 
 beforeAll(() => initParser());
 afterEach(() => { vi.restoreAllMocks(); resetStore(); document.body.innerHTML = ""; });

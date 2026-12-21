@@ -1,4 +1,4 @@
-import type { Commands } from "../ipc.gen";
+import type { Commands } from "../interface/ipc.gen";
 import type { PageEntry } from "../types";
 import { comparePageListNames, pageListLabels } from "../pages";
 

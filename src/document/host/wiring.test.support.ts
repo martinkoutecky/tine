@@ -11,7 +11,7 @@ import { vi } from "vitest";
 import { backend } from "../../interface/backend";
 import type { PageDto } from "../../types";
 import { bindHost } from "./wiring";
-import type { MailNotice, MailPage, PageMail } from "../../ipc.gen";
+import type { MailNotice, MailPage, PageMail } from "../../interface/ipc.gen";
 
 let listener: ((mail: PageMail) => void) | null = null;
 let session = 0;

@@ -1,6 +1,6 @@
 import { For, Show, createEffect, createSignal, onCleanup, untrack, type JSX } from "solid-js";
 import { backend } from "../interface";
-import type { GitStatus, SyncStatus } from "../ipc.gen";
+import type { GitStatus, SyncStatus } from "../interface/ipc.gen";
 import { graphEpoch, graphMeta } from "../graphSession";
 import { bindingOwner, graphOwner, readOwned, writeOwned } from "../owned";
 import { writeClipboardText } from "../actions";

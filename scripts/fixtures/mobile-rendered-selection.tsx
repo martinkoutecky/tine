@@ -6,7 +6,7 @@ import { node, pageByName } from "../../src/document/model";
 import { editingId, startEditing } from "../../src/editorController";
 import { Block } from "../../src/render/BlockView";
 import { MobileKeyboardToolbar } from "../../src/editor/MobileKeyboardToolbar";
-import { RenderedSelectionToolbar } from "../../src/actions/views";
+import { RenderedSelectionToolbar } from "../../src/render";
 import "../../src/styles/inter.css";
 import "../../src/styles/theme.css";
 import "../../src/styles/app.css";

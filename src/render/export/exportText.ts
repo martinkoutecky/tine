@@ -6,8 +6,10 @@
 
 import { cleanInline, expandExportNodes } from "./exportMarkup";
 import { renderedBlockText, type RenderedTextOptions } from "../renderedText";
-import type { Format } from "../../text/ast";
+import { dashedOutlineBlockLines, type ExportNode } from "../../document";
 import { projectExportNodes, exportCommentLabel, exportSourceRaw } from "./exportProjection";
+
+export type { ExportNode };
 
 // dashes  = Logseq outline: `\t`×level + "- " + text (paste back into Logseq).
 // spaces  = indentation preserved with spaces, NO bullet (portable indented text).
@@ -58,17 +60,6 @@ export const DEFAULT_EXPORT_OPTIONS: ExportOptions = {
   resolveRefsFully: false,
 };
 
-export interface ExportNode {
-  id?: string;
-  hasParent?: boolean;
-  /** A checked reference beneath another checked reference. */
-  checked?: true;
-  comment?: { author: string | null; date: string | null };
-  raw: string;
-  format?: Format; // md when absent
-  children: ExportNode[];
-}
-
 /** One block's export lines: rendered (AST flattening) or source (resolved markup + parser-owned cleanup). Both honor removeProperties/stripLinks/removeTags; emphasis
  *  markers only exist in source. */
 function blockExportLines(n: ExportNode, opts: ExportOptions): string[] {
@@ -88,14 +79,6 @@ function blockExportLines(n: ExportNode, opts: ExportOptions): string[] {
   }
   const raw = exportSourceRaw(n, opts.removeProperties);
   return cleanInline(raw, n.format ?? "md", {...opts, preserveCommentMetadata: !!n.comment, resolveBlockRef:undefined}).split("\n");
-}
-
-/** Spell one Logseq Markdown block at a zero-based level, from raw text or prepared lines. */
-export function* dashedOutlineBlockLines(block: string | readonly string[], level: number): IterableIterator<string> {
-  const lines = typeof block === "string" ? block.split("\n") : block;
-  const tabs = "\t".repeat(level);
-  yield `${tabs}- ${lines[0] ?? ""}`.replace(/\s+$/, "");
-  for (let i = 1; i < lines.length; i++) yield lines[i] === "" ? "" : `${tabs}  ${lines[i]}`;
 }
 
 /** Serialize an export-node forest to text per `opts`. */

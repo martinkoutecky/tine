@@ -1,3 +1,3 @@
 export * from "./view/settingsField";
 export * from "./view/settingDefinitions";
-export { pluginSetting, type SettingDescriptor } from "./view/settingsDescriptor";
+export { communityThemeSetting, galleryThemeSetting, installedThemeSetting, knobSetting, mediaEditorSetting, pluginSetting, type SettingDescriptor } from "./view/settingsDescriptor";

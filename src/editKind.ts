@@ -1,4 +1,4 @@
-import type { EditKind } from "./ipc.gen";
+import type { EditKind } from "./interface/ipc.gen";
 
 export type EditKinds = readonly [EditKind, ...EditKind[]];
 

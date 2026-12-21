@@ -1,7 +1,5 @@
 import { createEffect, createUniqueId, For, onCleanup, Show, type Accessor, type JSX } from "solid-js";
-import { essentialSelectionActions, secondarySelectionActions, type SelectionAction } from "./selectionActions";
-import { selectionActionLabel } from "./SelectionActionLabel";
-import { registerTransientLayer } from "../actions";
+import { essentialSelectionActions, secondarySelectionActions, type SelectionAction, selectionActionLabel, registerTransientLayer } from "../actions";
 import { touchPrimary } from "../inputCapability";
 import { t } from "../i18n";
 

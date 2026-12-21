@@ -7,7 +7,7 @@ import policy from "../../fixtures/html-sanitize-policy.json";
 // Every call into the wasm colour rule, whatever the export's name, so the
 // crossing count below holds for a single-value export and a batched one alike.
 const colourCalls = vi.hoisted(() => ({ count: 0 }));
-vi.mock("./wasm/lsdoc_wasm.js", async (original) => {
+vi.mock("../interface/wasm/lsdoc_wasm.js", async (original) => {
   const actual = await original<Record<string, unknown>>();
   const counted = (name: string, f: unknown) =>
     typeof f === "function" && name.startsWith("color_only_style")

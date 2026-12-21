@@ -1,14 +1,8 @@
 import { typographicSegments } from "./typography";
 import { describe, expect, it } from "vitest";
 import { BUILTIN_HIDE, rawOffsetToVisibleOffset } from "../text/properties";
-import {
-  beyondFinalGlyph,
-  literalSpanAttrs,
-  glyphCopyAttrs, plainSpanAttrs,
-  utf16ToUtf8ByteOffset,
-  utf8ByteLength,
-  utf8ByteToUtf16Offset,
-} from "./spans";
+import { beyondFinalGlyph, literalSpanAttrs, glyphCopyAttrs, plainSpanAttrs, utf16ToUtf8ByteOffset, utf8ByteToUtf16Offset } from "./spans";
+import { utf8ByteLength } from "../text/utf16Cursor";
 import { PlainRuns } from "./shown";
 import { parseBlock } from "../text/parse";
 

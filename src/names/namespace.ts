@@ -1,8 +1,8 @@
-import { namespace_ancestors } from "../render/wasm/lsdoc_wasm.js";
+import { namespace_ancestors } from "../interface/wasm/lsdoc_wasm.js";
 import { pageIdentityKey } from "../pageIdentity";
 import { allPageNameKeys, isNamespaceName, isNamespacePage } from "../pageIndex";
 import { comparePageListNames } from "../pages";
-import type { PageInventoryEntryWire } from "../ipc.gen";
+import type { PageInventoryEntryWire } from "../interface/ipc.gen";
 import type { PageKind } from "../types";
 import { namespaceEntryRow, namespaceEntryTarget } from "./inventory";
 

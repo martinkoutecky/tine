@@ -1,5 +1,5 @@
 import { msg, render } from "../i18n";
-import type { DisplayKnownGraph } from "../ipc.gen";
+import type { DisplayKnownGraph } from "../interface/ipc.gen";
 import type { LoadGraphPathOutcome } from "../graph";
 import type { ContextMenuAction } from "../ui";
 import { copyTineLink } from "../actions/blockLinkCopy";

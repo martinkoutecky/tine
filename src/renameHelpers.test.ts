@@ -13,7 +13,7 @@ import { setToasts, toasts } from "./toasts";
 import { aliasDialogRequest, type AliasDialogAnswer } from "./renameAliasDialog";
 import { renderEnglish } from "./i18n";
 import type { AliasDialogOffer, GraphMeta, PageDto } from "./types";
-import type { RenameOffer } from "./ipc.gen";
+import type { RenameOffer } from "./interface/ipc.gen";
 
 // The rename helpers (D-20261115-HELP, D-20261116-TAGH): the window performs
 // the backend's offered edits as ordinary page edits through the page host's
