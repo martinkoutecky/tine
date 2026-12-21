@@ -6,10 +6,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use tine_base::format::Format;
 use tine_config::date::JournalFormat;
+use tine_names::inventory::InventoryScope;
 use tine_names::{Day, PageId};
-use tine_store::io_error::store_error;
 use tine_store::store::{DayDepth, DaySelection};
-use tine_store::{Area, FileEntry, GraphRev, InventoryScope, Store, StoreError, WholeGraph};
+use tine_store::{Area, FileEntry, GraphRev, Store, StoreError, WholeGraph};
 
 /// A day-based page of the journal feed. The cursor records the last examined
 /// day, including a journal that disappeared between inventory and read.
@@ -171,7 +171,7 @@ pub(crate) fn select_day(
             match store.journal_destination(day, depth)?.into_selection().1 {
                 DaySelection::File(_, Ok(read)) => (Some(read.into()), None),
                 DaySelection::File(path, Err(error)) => {
-                    (None, Some((path, store_error(error).to_string())))
+                    (None, Some((path, std::io::Error::from(error).to_string())))
                 }
                 DaySelection::Claim(path) => (Some(row(path, title(), false)), None),
                 DaySelection::Proposed(path) => (Some(row(path, title(), true)), None),
@@ -298,8 +298,7 @@ pub fn feed_page_through(
         before_day,
         as_of_day,
         |day, _| {
-            let destination =
-                select_day(PageSource::Live(store), day, DayDepth::Read).map_err(store_error)?;
+            let destination = select_day(PageSource::Live(store), day, DayDepth::Read)?;
             Ok(feed_destination(destination, referenced.contains(&day)))
         },
     )?;
@@ -320,10 +319,7 @@ fn upcoming_days(
 ) -> io::Result<Vec<PageWire>> {
     let mut upcoming = Vec::new();
     for &day in referenced.range((std::ops::Bound::Excluded(as_of), std::ops::Bound::Unbounded)) {
-        if let Some(page) = select_day(source, day, DayDepth::Claim)
-            .map_err(store_error)?
-            .page
-        {
+        if let Some(page) = select_day(source, day, DayDepth::Claim)?.page {
             upcoming.push(page);
         }
     }
@@ -482,7 +478,7 @@ pub(crate) fn feed_from_index(
         references,
     );
     let mut page = collect_indexed_feed(entries, limit, through, as_of, |day, _| {
-        let destination = select_day(source, day, DayDepth::Read).map_err(store_error)?;
+        let destination = select_day(source, day, DayDepth::Read)?;
         Ok(feed_destination(destination, referenced.contains(&day)))
     })?;
     page.view_rev = Some(graph.rev());
@@ -686,7 +682,7 @@ fn format(store: &Store) -> JournalFormat {
 fn listing(store: &Store) -> io::Result<(Vec<FileEntry>, Vec<String>)> {
     #[cfg(test)]
     JOURNAL_LISTINGS.with(|count| count.set(count.get() + 1));
-    tine_store::parsed_text::area_listing(store, Area::Journals)
+    store.area_listing(Area::Journals)
 }
 
 #[cfg(test)]

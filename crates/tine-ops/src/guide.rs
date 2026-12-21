@@ -16,7 +16,6 @@ use tine_pagehost::PageHost;
 use tine_store::{Area, OpenError, Store, Why};
 
 use tine_engine::io_error::tx_error;
-use tine_store::io_error::{load_error, store_error, why_error};
 
 #[derive(Debug, Clone, serde::Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -91,7 +90,7 @@ fn create_if_absent(
     rel: &str,
     bytes: &[u8],
 ) -> io::Result<bool> {
-    let id = store.file_id(area, rel).map_err(store_error)?;
+    let id = store.file_id(area, rel)?;
     let Some(page) = store.as_page(&id) else {
         let tx = store.transaction(None);
         return create_asset_if_absent(tx.create(&id, Content::Bytes(bytes.to_vec())));
@@ -115,7 +114,7 @@ fn create_if_absent(
             created = false;
             Ok(None)
         }
-        Err(why) => Err(why_error(why)),
+        Err(why) => Err(std::io::Error::from(why)),
     };
     tine_pagehost::host_write::operation(
         host,
@@ -149,7 +148,7 @@ pub fn copy_guide_into_graph(
     let mut created_pages = Vec::new();
     let mut skipped_pages = Vec::new();
     for template in GUIDE_TEMPLATES {
-        let graph = store.plan_view().map_err(load_error)?;
+        let graph = store.plan_view()?;
         let name = guide_copy_page_name(template.title);
         let dest = graph
             .names()

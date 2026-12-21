@@ -446,7 +446,7 @@ pub fn query_rename_macros() -> &'static dyn tine_names::rename::QueryMacros {
 #[cfg(test)]
 mod subgraph_tests;
 pub(crate) use inventory::InventoryDelta;
-pub use inventory::{Inventory, InventoryScope};
+use tine_names::inventory::{Inventory, InventoryScope};
 #[cfg(test)]
 mod legacy_request_tests;
 #[cfg(any(test, feature = "test-faults"))]
@@ -2374,7 +2374,7 @@ impl FileRev {
         if tine_names::file_kind::is_graph_text_path(path) {
             tine_base::cost_counters::hash_read();
         }
-        let mut hash = tine_base::hash::FNV1A64_OFFSET_BASIS;
+        let mut hash = tine_base::hash::fnv1a64(&[]);
         let mut buf = [0u8; 64 * 1024];
         loop {
             let count = file.read(&mut buf)?;
@@ -2425,30 +2425,38 @@ pub enum SaveBase {
     ResolvingMarkers(FileRev),
 }
 
-/// Inputs for the query-plan graph search.
-pub struct SearchRequest {
-    /// Search expression.
-    pub text: String,
-    /// Request-local name expansion; legacy callers pass false.
-    pub transliteration: bool,
-    /// Restrict search to this physical page id, including a chosen twin; an
-    /// alias does not broaden the scope. An absent file produces an empty
-    /// result; check existence separately if it matters.
-    pub within: Option<PageId>,
-    /// Maximum page hits requested.
-    pub page_limit: usize,
-    /// Maximum block hits requested.
-    pub block_limit: usize,
-    /// Include an explanation of query planning.
-    pub explain: bool,
-    /// Page membership: names/aliases, contained block text, or both. Defaults
-    /// to names when absent; a file-scoped request remains block-only.
-    pub page_match_scope: Option<tine_query::ir::FriendlyPageMatchScope>,
-    /// Effective Pages Display view; sort and sample apply before admission.
-    pub page_view: Option<tine_query::ir::ViewSettings>,
-    /// Effective Blocks Display view, independent of the Pages section.
-    pub block_view: Option<tine_query::ir::ViewSettings>,
+pub(crate) mod raw_search {
+    use super::PageId;
+
+    /// Inputs for the query-plan graph search.
+    pub struct SearchRequest {
+        /// Search expression.
+        pub text: String,
+        /// Request-local name expansion; legacy callers pass false.
+        pub transliteration: bool,
+        /// Restrict search to this physical page id, including a chosen twin; an
+        /// alias does not broaden the scope. An absent file produces an empty
+        /// result; check existence separately if it matters.
+        pub within: Option<PageId>,
+        /// Maximum page hits requested.
+        pub page_limit: usize,
+        /// Maximum block hits requested.
+        pub block_limit: usize,
+        /// Include an explanation of query planning.
+        pub explain: bool,
+        /// Page membership: names/aliases, contained block text, or both. Defaults
+        /// to names when absent; a file-scoped request remains block-only.
+        pub page_match_scope: Option<tine_query::ir::FriendlyPageMatchScope>,
+        /// Effective Pages Display view; sort and sample apply before admission.
+        pub page_view: Option<tine_query::ir::ViewSettings>,
+        /// Effective Blocks Display view, independent of the Pages section.
+        pub block_view: Option<tine_query::ir::ViewSettings>,
+    }
 }
+
+#[cfg(any(test, feature = "test-faults"))]
+pub use raw_search::SearchRequest;
+
 /// Test oracle: syntax for [`WholeGraph::query`], the legacy block-group bridge.
 /// Production queries run through [`WholeGraph::query_ir`].
 #[cfg(any(test, feature = "test-faults"))]
@@ -2655,7 +2663,7 @@ impl QueryError {
 
     /// Check serialized search bytes including adapter fields; direct
     /// `WholeGraph::search` callers already receive bounded results.
-    pub fn bridge_search_hits(hits: usize, bytes: usize) -> Option<Self> {
+    pub(crate) fn search_budget_error(hits: usize, bytes: usize) -> Option<Self> {
         (hits > RESULT_BRIDGE_MAX_ROWS || bytes > RESULT_BRIDGE_MAX_BYTES).then_some(
             Self::bridge_result_too_large(Budget::SearchHits, hits, Some(bytes)),
         )
@@ -2974,9 +2982,9 @@ impl WholeGraph {
     /// page before applying the requested hit limits. An authored sort retains
     /// all matching candidates in memory, O(matches x depth) pointers and O(matches log
     /// matches) ordering, before the independent section samples and bounds.
-    pub fn search(
+    pub(crate) fn run_search(
         &self,
-        req: &SearchRequest,
+        req: &raw_search::SearchRequest,
         cancel: &Cancel,
     ) -> Result<QueryExecution, QueryError> {
         let scope = match &req.within {
@@ -3183,7 +3191,7 @@ impl WholeGraph {
     /// Literal `((` block search, O(B) per call, at most `limit` blocks.
     /// Frequent calls on large graphs repeat that scan. Checks `cancel`
     /// before each page and block; cancellation returns no partial result.
-    pub fn find_blocks(
+    pub(crate) fn literal_blocks(
         &self,
         text: &str,
         limit: usize,
@@ -3501,7 +3509,7 @@ mod rev5_tests {
         fs::write(pages.join("Café.md"), "- file wins over alias\n").unwrap();
         let store = Store::open(&root, Default::default()).unwrap().0;
         let view = store.whole_graph().unwrap();
-        let inventory = view.inventory(crate::InventoryScope::All);
+        let inventory = view.inventory(tine_names::inventory::InventoryScope::All);
         let ordered_names: Vec<_> = inventory.0.iter().map(|entry| entry.name.clone()).collect();
         let mut legacy_order = ordered_names.clone();
         legacy_order.sort_by(|a, b| {
@@ -3830,7 +3838,7 @@ mod rev5_tests {
         assert!(store
             .whole_graph()
             .unwrap()
-            .inventory(crate::InventoryScope::All)
+            .inventory(tine_names::inventory::InventoryScope::All)
             .0
             .iter()
             .any(|entry| entry.name == "Present"));

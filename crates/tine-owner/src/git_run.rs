@@ -218,23 +218,23 @@ pub struct Repo {
 /// mutation. Parent repositories and linked worktrees retain their existing
 /// scope: Git's selected gitdir/commondir, never arbitrary redirected children.
 pub struct GitMutationGuard {
-    graph: tine_store::BoundDirectory,
-    worktree: tine_store::BoundDirectory,
-    directories: Vec<tine_store::BoundDirectory>,
+    graph: tine_store::root_binding::BoundDirectory,
+    worktree: tine_store::root_binding::BoundDirectory,
+    directories: Vec<tine_store::root_binding::BoundDirectory>,
     store: Option<Arc<tine_store::Store>>,
     git: &'static GitEnvironment,
 }
 
 impl GitMutationGuard {
     fn new(root: &Path, repo: &Repository, git: &'static GitEnvironment) -> std::io::Result<Self> {
-        let graph = tine_store::BoundDirectory::new(root)?;
-        let worktree = tine_store::BoundDirectory::new(
+        let graph = tine_store::root_binding::BoundDirectory::new(root)?;
+        let worktree = tine_store::root_binding::BoundDirectory::new(
             repo.workdir()
                 .ok_or_else(|| std::io::Error::other("git worktree unavailable"))?,
         )?;
-        let mut directories = vec![tine_store::BoundDirectory::new(repo.path())?];
+        let mut directories = vec![tine_store::root_binding::BoundDirectory::new(repo.path())?];
         if std::fs::canonicalize(repo.commondir())? != std::fs::canonicalize(repo.path())? {
-            directories.push(tine_store::BoundDirectory::new(repo.commondir())?);
+            directories.push(tine_store::root_binding::BoundDirectory::new(repo.commondir())?);
         }
         Ok(Self {
             graph,

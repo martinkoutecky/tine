@@ -12,7 +12,8 @@ use tine_config::Config;
 use tine_files::storage_diag::StorageCounters;
 use tine_names::{Day, PageId};
 
-use crate::{BoundDirectory, GraphRev, Store, StoreError};
+use crate::root_binding::BoundDirectory;
+use crate::{GraphRev, Store, StoreError};
 
 pub use crate::{
     model::entry_identity::{Identity as EntryIdentity, Spellings},

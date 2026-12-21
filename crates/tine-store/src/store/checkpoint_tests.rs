@@ -443,7 +443,7 @@ fn pre_reference_only_checkpoints_are_rebuilt() {
     let graph = store.view(crate::Purpose::Lookup).unwrap();
     assert_eq!(load_outcome(&store), "format");
     let absent: Vec<String> = graph
-        .inventory(crate::InventoryScope::All)
+        .inventory(tine_names::inventory::InventoryScope::All)
         .0
         .iter()
         .filter(|entry| (entry.target).is_absent())

@@ -4,9 +4,10 @@
 //! (`crates/lsdoc-wasm`) serialize through these types.
 use serde::Serialize;
 use tine_core::query_plan::ObjectiveMatchClass;
+use tine_names::inventory::InventoryScope;
 use tine_names::Row;
 use tine_names::{Day, PageEntry, PageId, Target};
-use tine_store::{InventoryScope, Served, WholeGraph};
+use tine_store::{Served, WholeGraph};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]

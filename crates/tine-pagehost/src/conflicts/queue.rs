@@ -3,7 +3,6 @@
 //! graph and refreshed per published change. Split from `conflicts.rs`.
 
 use std::io;
-use tine_store::io_error::store_error;
 
 use crate::concord_queue::{
     decidable_row_count, ConflictInventory, ConflictObject, ConflictSide, ConflictSource,
@@ -16,9 +15,9 @@ use tine_store::{Area, Store};
 use tine_text::vcs_markers::vcs_conflict_markers;
 
 use super::{
-    area_listing, duplicate_journal_diff, format, graph_text_stem, id, marker_row_name,
-    page_answer_of, sort_copies, store_failed, sync_conflict_diff, sync_copies, sync_copy_entry,
-    sync_copy_winner, vcs_marker_conflict_diff, Unreadable,
+    duplicate_journal_diff, format, graph_text_stem, id, marker_row_name, page_answer_of,
+    sort_copies, store_failed, sync_conflict_diff, sync_copies, sync_copy_entry, sync_copy_winner,
+    vcs_marker_conflict_diff, Unreadable,
 };
 
 /// Queue objects for every duplicate journal day: the keeper is Mine, each
@@ -124,13 +123,13 @@ fn marker_entry(store: &Store, file: &FileId) -> io::Result<Option<VcsMarkerConf
     let (bytes, _) = match store.read(file, Some(tine_store::PARSE_INPUT_MAX_BYTES)) {
         Ok(value) => value,
         Err(tine_store::StoreError::NotFound(_)) => return Ok(None),
-        Err(error) => return Err(store_error(error)),
+        Err(error) => return Err(std::io::Error::from(error)),
     };
     if !tine_text::vcs_markers::has_vcs_anchor(&bytes) {
         return Ok(None);
     }
     let text = std::str::from_utf8(&bytes)
-        .map_err(|_| store_error(tine_store::StoreError::Undecodable))?;
+        .map_err(|_| std::io::Error::from(tine_store::StoreError::Undecodable))?;
     let markers = vcs_conflict_markers(text, format(file));
     if markers.is_empty() {
         return Ok(None);
@@ -159,7 +158,7 @@ fn list_vcs_marker_pages(
 ) -> io::Result<Vec<VcsMarkerConflict>> {
     let mut out = Vec::new();
     for area in [Area::Journals, Area::Pages] {
-        for entry in area_listing(store, area)?.0 {
+        for entry in store.area_listing(area)?.0 {
             let found = marker_entry(store, &entry.id);
             out.extend(bad.file(entry.id.as_str(), found)?.flatten());
         }
@@ -268,7 +267,9 @@ fn name_objects(store: &Store, names: Option<&[String]>) -> io::Result<Vec<Confl
         .map_err(|error| io::Error::other(format!("{error:?}")))?;
     let config = store.config();
     let journals = &config.journals_dir;
-    let inventory = view.inventory(tine_store::InventoryScope::ConflictingFiles(names));
+    let inventory = view.inventory(tine_names::inventory::InventoryScope::ConflictingFiles(
+        names,
+    ));
     let mut buckets = std::collections::BTreeMap::<String, Vec<_>>::new();
     for entry in &inventory.0 {
         buckets
@@ -513,7 +514,7 @@ impl ConflictQueue {
                 match store.open_read(&file) {
                     Ok(_) => Ok(true),
                     Err(tine_store::StoreError::NotFound(_)) => Ok(false),
-                    Err(error) => Err(store_error(error)),
+                    Err(error) => Err(std::io::Error::from(error)),
                 }
             };
             let mut copies: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
@@ -577,9 +578,9 @@ impl ConflictQueue {
                 .map_err(|error| io::Error::other(format!("{error:?}")))?;
             for file in files {
                 names.extend(
-                    view.inventory(tine_store::InventoryScope::File(&tine_names::PageId::from(
-                        file.as_str(),
-                    )))
+                    view.inventory(tine_names::inventory::InventoryScope::File(
+                        &tine_names::PageId::from(file.as_str()),
+                    ))
                     .0
                     .iter()
                     .map(|e| e.name.clone()),
@@ -645,7 +646,7 @@ impl ConflictQueue {
                 inventory.queue.extend(bad.file(&marked.path, object)?);
             }
             if journals {
-                bad.journals_listing = area_listing(store, Area::Journals)?.1;
+                bad.journals_listing = store.area_listing(Area::Journals)?.1;
                 inventory.queue.extend(journal_objects(store, &mut bad)?);
             }
             sort_queue(&mut inventory.queue);

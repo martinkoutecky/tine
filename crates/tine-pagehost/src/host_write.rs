@@ -8,8 +8,8 @@ use std::borrow::Cow;
 use std::io;
 use tine_engine::{HostOp, Input};
 use tine_names::PageId;
-use tine_store::feature_refusal::{busy, capitalized, feature_refusal, FeatureRefusal};
-use tine_store::io_error::{why_error, CheckRefused, MergeRefused, RealizationError};
+use tine_store::feature_refusal::{capitalized, FeatureRefusal};
+use tine_store::io_error::{CheckRefused, MergeRefused, RealizationError};
 
 /// A complete attempt, including rediscovery of participants before any flush.
 /// Only the outer budget consumes a change of scope. An inner host retry keeps
@@ -85,6 +85,13 @@ impl crate::HostInputs {
     }
 }
 
+// Host write attempts on this thread: the bound a test counts.
+#[cfg(any(test, feature = "test-faults"))]
+thread_local! {
+    /// Number of retry attempts made on this thread.
+    pub static ATTEMPTS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 // Outer attempts rebuild their scope. A host operation can only replan within it.
 fn retry<T>(
     exhausted: &'static str,
@@ -94,11 +101,11 @@ fn retry<T>(
     use FeatureRefusal::{Rediscover, Replan};
     for _ in 0..4 {
         #[cfg(any(test, feature = "test-faults"))]
-        tine_store::io_error::ATTEMPTS.with(|n| n.set(n.get() + 1));
+        ATTEMPTS.with(|n| n.set(n.get() + 1));
         match next() {
             Ok(Some(value)) => return Ok(value),
             Ok(None) => continue,
-            Err(e) => match feature_refusal(&e) {
+            Err(e) => match FeatureRefusal::of(&e) {
                 Some(Replan) => continue,
                 Some(Rediscover) if outer => continue,
                 _ => return Err(e),
@@ -129,7 +136,7 @@ pub fn plan(tx: tine_engine::PagePlan<'_>) -> io::Result<HostOp> {
         tine_store::Why::Failed(error) if error.kind == io::ErrorKind::WouldBlock => {
             io::Error::new(error.kind, FeatureRefusal::PlanningBusy(error.message))
         }
-        why => why_error(why),
+        why => std::io::Error::from(why),
     })
 }
 
@@ -242,7 +249,7 @@ fn refusal_error(refusal: ApplyRefusal, what: &'static str) -> io::Error {
         // Another operation, a rename or a path lock held the
         // pages past OPERATION_WAIT, or a rename held them past a flush's
         // deadline: not only a rename.
-        ApplyRefusal::Busy => busy(Some(what)),
+        ApplyRefusal::Busy => FeatureRefusal::busy(Some(what)),
         ApplyRefusal::Refused => error(
             io::ErrorKind::Other,
             format!("Tine could not run {what}; nothing changed."),
@@ -277,10 +284,12 @@ fn refusal_error(refusal: ApplyRefusal, what: &'static str) -> io::Error {
 
 /// The check that blocked a rewrite, including internal merge writer faults
 /// that are presented as a failed P2 check. No page reads.
-pub fn rewrite_check(error: &io::Error) -> Option<Cow<'_, CheckRefused>> {
-    CheckRefused::of(error)
-        .map(Cow::Borrowed)
-        .or_else(|| MergeRefused::of(error)?.check_refused().map(Cow::Owned))
+pub fn rewrite_failure(error: &io::Error) -> Option<Result<Cow<'_, CheckRefused>, &MergeRefused>> {
+    if let Some(check) = CheckRefused::of(error) {
+        return Some(Ok(Cow::Borrowed(check)));
+    }
+    let merge = MergeRefused::of(error)?;
+    Some(merge.check_refused().map(Cow::Owned).ok_or(merge))
 }
 
 /// Store rewrite refusal data for the window's localized explanation.
@@ -288,7 +297,7 @@ pub fn rewrite_check(error: &io::Error) -> Option<Cow<'_, CheckRefused>> {
 pub fn rewrite_refusal(error: &io::Error) -> Option<serde_json::Value> {
     use serde_json::json;
     use RealizationError as M;
-    match feature_refusal(error) {
+    match FeatureRefusal::of(error) {
         Some(FeatureRefusal::Busy(Some("rename"))) => {
             return Some(json!({"kind": "pageWriteBusy"}))
         }
@@ -297,12 +306,14 @@ pub fn rewrite_refusal(error: &io::Error) -> Option<serde_json::Value> {
         }
         _ => {}
     }
-    if let Some(check) = rewrite_check(error) {
-        return Some(json!({
-            "kind": "checkRefused", "guarantee": check.guarantee, "file": check.file
-        }));
-    }
-    let merge = MergeRefused::of(error)?;
+    let merge = match rewrite_failure(error)? {
+        Ok(check) => {
+            return Some(json!({
+                "kind": "checkRefused", "guarantee": check.guarantee, "file": check.file
+            }))
+        }
+        Err(merge) => merge,
+    };
     let kind = match &merge.reason {
         M::HeaderChildren => "headerChildren",
         M::HiddenOccurrence => "hiddenOccurrence",
@@ -324,7 +335,6 @@ pub fn rewrite_refusal(error: &io::Error) -> Option<serde_json::Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tine_store::feature_refusal::{rename_refusal, rename_unsaved, unsaved_page};
 
     #[test]
     fn incomplete_spelling_reports_entry_first_changes_and_an_ordinary_retry() {
@@ -344,7 +354,7 @@ mod tests {
 
     #[test]
     fn busy_host_rename_uses_the_shared_retry_message() {
-        let err = rename_refusal(
+        let err = FeatureRefusal::rename_refusal(
             refusal_error(ApplyRefusal::Busy, "the rename"),
             |_| unreachable!(),
         );
@@ -363,7 +373,7 @@ mod tests {
 
     #[test]
     fn unsaved_renamed_page_names_the_operation_in_the_shared_retry_message() {
-        let err = rename_unsaved("Draft".to_owned());
+        let err = FeatureRefusal::rename_unsaved("Draft".to_owned());
         assert_eq!(err.kind(), io::ErrorKind::WouldBlock);
         assert_eq!(
             err.to_string(),
@@ -386,7 +396,7 @@ mod tests {
             "the merge",
         );
         assert_eq!(error.kind(), io::ErrorKind::WouldBlock);
-        assert_eq!(unsaved_page(&error), Some(&participant));
+        assert_eq!(FeatureRefusal::unsaved_page(&error), Some(&participant));
         assert_eq!(
             error.to_string(),
             "“pages/alias/Plan.md” has changes Tine could not save. Save or discard them, then try again."
@@ -396,7 +406,6 @@ mod tests {
     #[test]
     fn attempt_and_operation_do_not_retry_ordinary_would_block_or_planning_busy() {
         use std::sync::Arc;
-        use tine_store::io_error::ATTEMPTS;
 
         // Plain WouldBlock must never be retried by Attempt::run.
         ATTEMPTS.with(|n| n.set(0));
@@ -411,7 +420,7 @@ mod tests {
         // Typed Busy and PlanningBusy must not retry either.
         ATTEMPTS.with(|n| n.set(0));
         let err = Attempt::run(Attempt::RENAME, |_| -> io::Result<()> {
-            Err(busy(Some("rename")))
+            Err(FeatureRefusal::busy(Some("rename")))
         })
         .unwrap_err();
         assert_eq!(err.kind(), io::ErrorKind::WouldBlock);
@@ -470,7 +479,7 @@ mod tests {
         )
         .unwrap_err();
         assert!(matches!(
-            feature_refusal(&err),
+            FeatureRefusal::of(&err),
             Some(FeatureRefusal::Rediscover)
         ));
         assert_eq!(ATTEMPTS.with(|n| n.get()), 1);
@@ -482,7 +491,6 @@ mod tests {
     #[test]
     fn attempt_commit_retries_staged_non_page_conflict_and_exhausts_cleanly() {
         use tine_engine::WriteEngine;
-        use tine_store::io_error::ATTEMPTS;
 
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().join("graph");
@@ -537,7 +545,6 @@ mod tests {
     fn inner_operation_exhaustion_does_not_restart_outer_attempt() {
         use std::sync::Arc;
         use tine_engine::WriteEngine;
-        use tine_store::io_error::ATTEMPTS;
 
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().join("graph");

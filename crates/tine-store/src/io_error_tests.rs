@@ -4,7 +4,7 @@ use tine_base::io_error::IoError;
 #[test]
 fn planning_busy_keeps_its_message_and_retryable_kind() {
     let message = "Tine is still finishing another change to these pages. Try again in a moment.";
-    let error = why_error(Why::Failed(IoError {
+    let error = std::io::Error::from(Why::Failed(IoError {
         kind: io::ErrorKind::WouldBlock,
         message: message.into(),
     }));
@@ -16,7 +16,7 @@ fn planning_busy_keeps_its_message_and_retryable_kind() {
 fn a_config_refusal_after_a_partial_save_keeps_its_family_and_what_was_saved() {
     // Review of HVgII: the PDF highlights sidecar is saved, then planning the
     // annotation page is refused because config.edn became unreadable.
-    let refused = why_error(Why::Refused(Refusal::ConfigUnreadable(IoError {
+    let refused = std::io::Error::from(Why::Refused(Refusal::ConfigUnreadable(IoError {
         kind: io::ErrorKind::InvalidData,
         message: "invalid utf-8 sequence of 1 bytes from index 35".into(),
     })));

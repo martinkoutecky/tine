@@ -100,7 +100,7 @@ impl tine_owner::verbs::Binding for GraphSlot {
         english_shell_text(id)
     }
 
-    fn search_lanes(&self) -> &tine_graph_features::search::SearchLanes {
+    fn search_lanes(&self) -> &tine_store::search::SearchLanes {
         &self.block_search_lanes
     }
 

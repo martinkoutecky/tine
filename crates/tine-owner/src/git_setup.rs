@@ -17,7 +17,8 @@ pub fn init_graph(
 ) -> Result<(), String> {
     git_run::serialized(|| {
         store.check_graph_root().map_err(|e| format!("{e:?}"))?;
-        let directory = tine_store::BoundDirectory::new(root).map_err(|e| e.to_string())?;
+        let directory =
+            tine_store::root_binding::BoundDirectory::new(root).map_err(|e| e.to_string())?;
         directory
             .check_path(&root.join(".git"))
             .map_err(|e| e.to_string())?;
@@ -39,7 +40,8 @@ pub fn init_graph(
             .no_reinit(true);
         let repo =
             git2::Repository::init_opts(root, &options).map_err(|e| e.message().to_owned())?;
-        let metadata = tine_store::BoundDirectory::new(repo.path()).map_err(|e| e.to_string())?;
+        let metadata = tine_store::root_binding::BoundDirectory::new(repo.path())
+            .map_err(|e| e.to_string())?;
         for file in ["config", "config.lock"] {
             metadata
                 .check_path(&repo.path().join(file))

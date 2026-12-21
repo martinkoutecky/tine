@@ -10,7 +10,7 @@ use std::sync::Arc;
 use tine_base::format::Format;
 use tine_engine::WriteEngine;
 use tine_names::{page_title::page_title_from_header, refs, FileId, PageId, PageKind, Target};
-use tine_store::{parsed_text::text_file, query_rename_macros as qm};
+use tine_store::query_rename_macros as qm;
 #[path = "pages_rename_plan.rs"]
 mod rename_plan;
 pub use rename_plan::{RenameBlocked, RenameChoice, RenamedPage};
@@ -75,7 +75,7 @@ pub fn source_path_for_os_handoff(
     path: Option<&str>,
 ) -> Result<std::path::PathBuf, PageReadError> {
     let id = if let Some(path) = path.filter(|path| !path.trim().is_empty()) {
-        let file = text_file(store, path).map_err(|_| {
+        let file = store.text_file(path).map_err(|_| {
             PageReadError::Store(StoreError::InvalidTarget("invalid page path".into()))
         })?;
         store.as_page(&file).ok_or_else(|| {
@@ -104,15 +104,15 @@ pub fn source_path_for_os_handoff(
 
 use tine_engine::io_error::tx_error;
 use tine_pagehost::host_write::{self, Attempt};
-use tine_store::feature_refusal::{busy, rename_refusal};
-use tine_store::io_error::{load_error, store_error, MergeRefused};
+use tine_store::feature_refusal::FeatureRefusal;
+use tine_store::io_error::MergeRefused;
 
 fn error(kind: io::ErrorKind, message: &str) -> io::Error {
     io::Error::new(kind, message)
 }
 
 fn view(store: &Store) -> io::Result<tine_store::WholeGraph> {
-    store.whole_graph().map_err(load_error)
+    store.whole_graph().map_err(std::io::Error::from)
 }
 
 /// Whether a page FILENAME in the pages area that the view does not admit (a
@@ -129,7 +129,7 @@ fn view(store: &Store) -> io::Result<tine_store::WholeGraph> {
 /// create never duplicates an identity a non-portable file still holds.
 fn retained_legacy_page_identity_exists(store: &Store, name: &str) -> io::Result<bool> {
     let format = store.config().file_name_format;
-    let listing = store.scan_area(Area::Pages, None).map_err(store_error)?;
+    let listing = store.scan_area(Area::Pages, None)?;
     Ok(listing.files.iter().any(|file| {
         let path = std::path::Path::new(&file.rel);
         file.page.is_none()
@@ -256,9 +256,11 @@ pub fn rename_affects_texts(
     new: &str,
     texts: &[RenameProbeText],
 ) -> io::Result<Vec<bool>> {
-    let graph = store.plan_view().map_err(load_error)?;
+    let graph = store.plan_view()?;
     let old_key = refs::normalize(old);
-    let owned = graph.inventory(tine_store::InventoryScope::FilesAtOrUnder(&old_key));
+    let owned = graph.inventory(tine_names::inventory::InventoryScope::FilesAtOrUnder(
+        &old_key,
+    ));
     let config = store.config();
     let days = config.config.journal_format();
     let map = tine_names::rename::Substitution::namespace_map(
@@ -286,10 +288,6 @@ pub fn rename_affects_texts(
 
 fn physical(target: &Target) -> Vec<PageId> {
     target.all_claimants()
-}
-
-fn read_text(store: &Store, file: &FileId) -> io::Result<(String, FileRev)> {
-    tine_store::parsed_text::read(store, file)
 }
 
 /// Rename a page and its file-backed namespace descendants in one transaction.
@@ -424,9 +422,9 @@ pub struct IdentityFollow {
 /// walk of graph text), one inventory scan of it, plus the config step
 /// (O(config.edn bytes)).
 pub fn follow_page_identity(store: &Store, path: &str, old: &str) -> io::Result<IdentityFollow> {
-    let graph = store.plan_view().map_err(load_error)?;
+    let graph = store.plan_view()?;
     let name = graph
-        .inventory(tine_store::InventoryScope::All)
+        .inventory(tine_names::inventory::InventoryScope::All)
         .0
         .iter()
         .find(|entry| {
@@ -498,7 +496,7 @@ fn rename_page_after_inventory(
         let first = match view(store).and_then(plan) {
             Ok(first) if !first.map.0.is_empty() || first.unchanged => first,
             _ => {
-                store.plan_view().map_err(load_error)?;
+                store.plan_view()?;
                 view(store).and_then(plan)?
             }
         };
@@ -529,7 +527,9 @@ fn multi_rename(
     (unsaved_paths, unsaved_keys): (&[String], &[String]),
 ) -> io::Result<RenameReport> {
     let (single, input) = first.scope(store)?;
-    let before_flush = host.inputs().map_err(|_| busy(Some("rename")))?;
+    let before_flush = host
+        .inputs()
+        .map_err(|_| FeatureRefusal::busy(Some("rename")))?;
     let mut inputs = single.then(|| before_flush.clone());
     if let Some(inputs) = &inputs {
         first.include_inputs(store, inputs)?;
@@ -555,7 +555,7 @@ fn multi_rename(
             // publication after the walk; the commit expects the view it
             // planned from.
             let attempt = walked.take().map_or_else(|| store.plan_view(), Ok);
-            let attempt = attempt.map_err(load_error)?;
+            let attempt = attempt?;
             walked = Some(attempt.clone());
             let retained = initial
                 .take()
@@ -564,7 +564,7 @@ fn multi_rename(
             let (planned, mut plan) = match retained {
                 Some(first) => (attempt, first),
                 None => {
-                    let latest = attempt.latest(store).map_err(load_error)?;
+                    let latest = attempt.latest(store)?;
                     (latest.clone(), plan((*latest).clone())?)
                 }
             };
@@ -572,7 +572,10 @@ fn multi_rename(
             // The commit decides on the bytes `pages` read.
             if !reused {
                 inputs = if single {
-                    Some(host.inputs().map_err(|_| busy(Some("rename")))?)
+                    Some(
+                        host.inputs()
+                            .map_err(|_| FeatureRefusal::busy(Some("rename")))?,
+                    )
                 } else {
                     None
                 };
@@ -609,7 +612,7 @@ fn multi_rename(
             }
         },
     )
-    .map_err(|error| rename_refusal(error, |page| unsaved_error(&graph, page)))?;
+    .map_err(|error| FeatureRefusal::rename_refusal(error, |page| unsaved_error(&graph, page)))?;
     let (mut report, (lookup, merged_old, days)) = built.expect("planned before the operation");
     commit_config_after(store, &mut report, &lookup, merged_old.as_ref(), &days)?;
     Ok(report)
@@ -745,7 +748,8 @@ fn rename_transaction<'s>(
         let planned = reads.contains_key(&id);
         let (content, rev) = match reads.remove(&id) {
             Some(read) => read,
-            None => read_text(store, &file)
+            None => store
+                .read_text(&file)
                 .map_err(|e| error(e.kind(), &format!("{}: {e}", file.as_str())))?,
         };
         let syntax = Format::from_path(id.as_str().as_ref());
@@ -1055,7 +1059,7 @@ pub fn rename_file_to_page(
     if name.is_empty() {
         return Err(error(io::ErrorKind::InvalidInput, "empty page name"));
     }
-    let src = text_file(store, src_rel)?;
+    let src = store.text_file(src_rel)?;
     let format = Format::from_path(src.as_str().as_ref());
     let rescue = tine_names::Operation::Rescue { name, format };
     let taken = || {
@@ -1070,15 +1074,15 @@ pub fn rename_file_to_page(
     // refuse like a live claimant (external-editor / multi-device graph;
     // master 46a0e8c27). A try then resolves on the newest publication; the
     // host rechecks the destination's name slot at admission.
-    let walked = store.plan_view().map_err(load_error)?;
+    let walked = store.plan_view()?;
     if retained_legacy_page_identity_exists(store, name)? {
         return Err(taken());
     }
     let destination = walked.names().destination(&rescue).map_err(|_| taken())?;
     let leaf = destination.proposal().ok_or_else(taken)?.leaf();
-    let to = store.file_id(Area::Pages, leaf).map_err(store_error)?;
+    let to = store.file_id(Area::Pages, leaf)?;
     let unclaimed = || {
-        let latest = walked.latest(store).map_err(load_error)?;
+        let latest = walked.latest(store)?;
         match latest.names().destination(&rescue) {
             // The destination path `to` was taken from must still be the one
             // checked: a config.edn published since the walk moves it (refused,
@@ -1101,7 +1105,7 @@ pub fn rename_file_to_page(
     let mut cleanup_rev = None;
     let plan = || {
         unclaimed()?;
-        let (_, rev) = store.read(&src, max).map_err(store_error)?;
+        let (_, rev) = store.read(&src, max)?;
         if store.as_page(&src).is_none() {
             // C2: destination through the host, source retained until Applied.
             cleanup_rev = Some(rev.clone());
@@ -1156,8 +1160,8 @@ fn merge_pages_checked(
     dst_rel: &str,
     check: impl Fn() -> io::Result<()>,
 ) -> io::Result<()> {
-    let src = text_file(store, src_rel)?;
-    let dst = text_file(store, dst_rel)?;
+    let src = store.text_file(src_rel)?;
+    let dst = store.text_file(dst_rel)?;
     if src == dst {
         return Err(RewriteBlocked::SameFile {
             file: src_rel.into(),
@@ -1261,8 +1265,8 @@ fn merged_survivor(
         }
         .error());
     }
-    let (src_text, src_rev) = read_text(store, &src.file())?;
-    let (dst_text, dst_rev) = read_text(store, &dst.file())?;
+    let (src_text, src_rev) = store.read_text(&src.file())?;
+    let (dst_text, dst_rev) = store.read_text(&dst.file())?;
     let format = Format::from_path(src.as_str().as_ref());
     for (id, text) in [(src, &src_text), (dst, &dst_text)] {
         if tine_text::vcs_markers::has_vcs_anchor(text.as_bytes())
@@ -1282,7 +1286,11 @@ fn merged_survivor(
         }
     }
     // Parsed from the bytes whose revisions guard the write (A-V4b).
-    let page = |id, text: &str| store.page_of(id, text.as_bytes()).map_err(store_error);
+    let page = |id, text: &str| {
+        store
+            .page_of(id, text.as_bytes())
+            .map_err(std::io::Error::from)
+    };
     let source = page(src, &src_text)?.doc;
     let doc = page(dst, &dst_text)?.doc;
     let config = store.config();

@@ -778,7 +778,7 @@ fn a_deleted_area_highlights_unremovable_image_is_reported_and_a_missing_one_is_
 
 #[test]
 fn malformed_sidecar_refuses_immediately_without_replacing_file() {
-    use tine_store::io_error::ATTEMPTS;
+    use tine_pagehost::host_write::ATTEMPTS;
 
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
@@ -805,7 +805,7 @@ fn malformed_sidecar_refuses_immediately_without_replacing_file() {
 
 #[test]
 fn sidecar_changing_before_annotation_read_remerges_without_false_partial_error() {
-    use tine_store::io_error::ATTEMPTS;
+    use tine_pagehost::host_write::ATTEMPTS;
 
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();

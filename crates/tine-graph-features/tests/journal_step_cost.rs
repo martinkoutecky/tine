@@ -155,7 +155,7 @@ fn measure(enforce_cost: bool) {
                 ALLOCATIONS.with(|count| count.set(Some(0)));
                 let started = Instant::now();
                 std::hint::black_box(
-                    graph.inventory(tine_store::InventoryScope::ReferencedJournals),
+                    graph.inventory(tine_names::inventory::InventoryScope::ReferencedJournals),
                 );
                 let reference_time = started.elapsed();
                 let reference_allocations = ALLOCATIONS.with(|count| count.replace(None).unwrap());

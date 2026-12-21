@@ -19,7 +19,9 @@ use tine_core::model::{BlockDto, PageDto};
 use tine_engine::{HostExpected, Input};
 use tine_names::{PageId, Target};
 use tine_pagehost::{ApplyRefusal, HostReadError};
-use tine_store::{feature_refusal, EditKind, Refusal, SaveBase, StoreError, WholeGraph, Why};
+use tine_store::{
+    feature_refusal::FeatureRefusal, EditKind, Refusal, SaveBase, StoreError, WholeGraph, Why,
+};
 use tine_text::authored::IdOperand;
 use tine_text::block_regions::{self, BlockRegions};
 use tine_text::doc::DocBlock;
@@ -58,7 +60,7 @@ pub(crate) fn flush_window(
         Some(Flushed::Unsaved) => Err(refused(
             "unsaved",
             page,
-            feature_refusal::unsaved_in_app(name),
+            FeatureRefusal::unsaved_in_app(name),
         )),
         Some(Flushed::NoAnswer) => Err(refused(
             "page-busy",
@@ -184,9 +186,9 @@ pub fn apply_refused(refusal: ApplyRefusal, page: &PageId) -> ErrorBody {
         ApplyRefusal::Unsaved { spelling: blocked, .. } => refused(
             "unsaved",
             Some(page),
-            feature_refusal::unsaved_in_app(Some(blocked.as_str())),
+            FeatureRefusal::unsaved_in_app(Some(blocked.as_str())),
         ),
-        ApplyRefusal::Busy => refused("page-busy", Some(page), feature_refusal::busy(None).to_string()),
+        ApplyRefusal::Busy => refused("page-busy", Some(page), FeatureRefusal::busy(None).to_string()),
         ApplyRefusal::Refused => refused("host", Some(page), "the page host refused the write; nothing changed"),
         ApplyRefusal::DraftFailed => with_page(
             "draft-failed",
@@ -740,6 +742,14 @@ fn written(
     )
 }
 
+pub(crate) fn missing_page(page: &PageId) -> ErrorBody {
+    ErrorBody::new(
+        "not-found",
+        format!("{} does not exist", page.as_str()),
+        false,
+    )
+}
+
 pub(crate) fn store_refused(log: Log, error: StoreError, page: &PageId) -> ErrorBody {
     match error {
         StoreError::TooLarge { limit, len } => ErrorBody::new(
@@ -747,11 +757,7 @@ pub(crate) fn store_refused(log: Log, error: StoreError, page: &PageId) -> Error
             format!("the page is {len} bytes, over the {limit}-byte parse limit"),
             false,
         ),
-        StoreError::NotFound(_) => ErrorBody::new(
-            "not-found",
-            format!("{} does not exist", page.as_str()),
-            false,
-        ),
+        StoreError::NotFound(_) => missing_page(page),
         StoreError::Closed => busy(),
         other => internal(log, Diag::StoreFailed, format!("{other:?}")),
     }

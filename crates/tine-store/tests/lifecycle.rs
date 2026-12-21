@@ -206,7 +206,7 @@ fn whole_graph_taken_before_close_keeps_answering() {
     let view = store.whole_graph().unwrap();
     store.close();
     assert!(view
-        .inventory(tine_store::InventoryScope::All)
+        .inventory(tine_names::inventory::InventoryScope::All)
         .0
         .iter()
         .any(|entry| entry.name == "A"));

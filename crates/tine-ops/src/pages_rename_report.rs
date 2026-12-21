@@ -223,7 +223,7 @@ impl<'g> StepChecks<'g> {
 
     /// The file's page name before the rename, and whether it is a journal.
     pub(super) fn entry(&self, id: &tine_names::PageId) -> (String, bool) {
-        let scope = tine_store::InventoryScope::File(id);
+        let scope = tine_names::inventory::InventoryScope::File(id);
         let inventory = self.graph.inventory(scope);
         let first = inventory.0.first();
         first

@@ -163,25 +163,6 @@ fn format(is_org: bool) -> &'static str {
     }
 }
 
-/// The name run of an accepted page link node (`[[x]]`, Org `[[x][label]]`,
-/// Markdown `[label]([[x]])`), relative to the node. O(node bytes).
-pub(crate) fn page_link_run(node: &str, org: bool) -> Option<Range<usize>> {
-    if node.len() < 4 {
-        return None;
-    }
-    if org {
-        return Some(2..node.find("][").unwrap_or(node.len() - 2));
-    }
-    if node.starts_with("[[") {
-        return Some(2..node.len() - 2);
-    }
-    let split = node.rfind("](")?;
-    let target = node.get(split + 2..node.len() - 1)?;
-    let lead = target.len() - target.trim_start().len();
-    let start = split + 2 + lead + 2;
-    Some(start..start + target.trim().len().checked_sub(4)?)
-}
-
 /// Marks each reference member wholly inside a macro of the ordinary parse
 /// `nodes` (the reference walk rewrites it as that macro's argument; an embed
 /// is its site). A reference that only starts inside one (`{{x [[a}} b]]`)
@@ -257,8 +238,8 @@ impl Read<'_> {
                 ..
             } => {
                 let t = token(span)?;
-                let run = page_link_run(&self.text[t.clone()], self.org)
-                    .map(|r| t.start + r.start..t.start + r.end);
+                let run = crate::links::page_link_run(&self.text[t.clone()], self.org)
+                    .map(|r| r.at(t.start));
                 Some((v.trim().to_owned(), t, run, Kind::Link))
             }
             Inline::NestedLink { content, span } => {

@@ -39,9 +39,14 @@ use tine_files::storage_diag::{StorageCounters, UncertainProof};
 use tine_store::host_seam::{
     directory_identity, read_parse_open_file, DayProposal, Spellings, Stamp,
 };
-use tine_store::{BoundDirectory, FileRev, Store};
+use tine_store::root_binding::BoundDirectory;
+use tine_store::{FileRev, Store};
 
 pub(super) type Observed = std::sync::mpsc::Sender<io::Result<()>>;
+
+pub(super) fn store_error_message(error: tine_store::StoreError) -> String {
+    io::Error::from(error).to_string()
+}
 
 pub(super) fn observation_failed(
     os_error: Option<i32>,

@@ -15,7 +15,7 @@ use tine_store::{Area, Store, StoreError, TrashKind};
 
 use tine_engine::io_error::tx_error;
 use tine_pagehost::host_write::Attempt;
-use tine_store::io_error::{load_error, store_error, AssetReferenced};
+use tine_store::io_error::AssetReferenced;
 
 const COMPOUND_EXTS: &[&str] = &[".drawio.svg", ".excalidraw.svg", ".excalidraw.png"];
 const MIB: usize = 1024 * 1024;
@@ -245,7 +245,7 @@ pub fn import_asset_file(store: &Store, name: &str, source: Content) -> io::Resu
 /// (disk/permission failure). Includes set-aside duplicate-day page files.
 /// Cost O(asset entries + P + B + set-aside file bytes); no writes.
 pub fn orphan_assets(store: &Store) -> io::Result<Vec<AssetInfo>> {
-    let listing = store.scan_area(Area::Assets, None).map_err(store_error)?;
+    let listing = store.scan_area(Area::Assets, None)?;
     if let Some((name, error)) = listing.unreadable.into_iter().next() {
         return Err(io::Error::new(
             error.kind,
@@ -290,16 +290,16 @@ pub fn orphan_assets(store: &Store) -> io::Result<Vec<AssetInfo>> {
 /// reports the v0.6.5 `no such asset` error.
 pub fn trash_asset(store: &Store, name: &str) -> io::Result<TrashOutcome> {
     validate_name(name)?;
-    let id = store.file_id(Area::Assets, name).map_err(store_error)?;
+    let id = store.file_id(Area::Assets, name)?;
     let moved = Attempt::run(Attempt::ASSET, |attempt| {
         let rev = match store.read(&id, None) {
             Ok((_, rev)) => rev,
             Err(StoreError::NotFound(_)) => {
                 return Err(io::Error::new(io::ErrorKind::NotFound, "no such asset"))
             }
-            Err(error) => return Err(store_error(error)),
+            Err(error) => return Err(std::io::Error::from(error)),
         };
-        let plan = store.plan_view().map_err(load_error)?;
+        let plan = store.plan_view()?;
         let tx = store.transaction(None);
         let tx = tx.trash(&id, rev, tine_engine::TrashIf::UnreferencedAsset(&plan));
         attempt.commit(tx)

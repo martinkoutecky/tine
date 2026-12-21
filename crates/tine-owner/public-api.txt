@@ -714,7 +714,7 @@ pub fn tine_owner::verbs::Binding::log(&self) -> tine_owner::verbs::Log
 pub fn tine_owner::verbs::Binding::query_run<T>(&self, impl core::ops::function::FnOnce(&tine_store::store::Cancel) -> T) -> T
 pub fn tine_owner::verbs::Binding::renamed(&self, &str, &str, core::option::Option<&str>, tine_names::identity::PageKind, &tine_ops::pages::rename_report::RenameReport)
 pub fn tine_owner::verbs::Binding::root_key(&self) -> &std::path::Path
-pub fn tine_owner::verbs::Binding::search_lanes(&self) -> &tine_graph_features::search::SearchLanes
+pub fn tine_owner::verbs::Binding::search_lanes(&self) -> &tine_store::search::SearchLanes
 pub fn tine_owner::verbs::Binding::shell_text(&self, &'static str) -> &'static str
 pub fn tine_owner::verbs::Binding::store(&self) -> &alloc::sync::Arc<tine_store::store::Store>
 pub fn tine_owner::verbs::Binding::turn_wait(&self) -> core::time::Duration

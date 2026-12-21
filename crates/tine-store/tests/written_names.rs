@@ -288,7 +288,7 @@ fn ordinary_trailing_slash_collision_keeps_journal_winner_and_separate_inventory
         assert!(link.is_journal, "{spelling}");
     }
 
-    let all = view.inventory(tine_store::InventoryScope::All);
+    let all = view.inventory(tine_names::inventory::InventoryScope::All);
     let journal = all
         .0
         .iter()
@@ -353,7 +353,7 @@ fn slashed_title_format_unifies_written_referenced_journals_query_and_cli() {
 
     // Card 1: ReferencedJournals and fileless_names must recognize 18.12.2026 and /19.12.2026/
     let ref_days: Vec<Day> = view
-        .inventory(tine_store::InventoryScope::ReferencedJournals)
+        .inventory(tine_names::inventory::InventoryScope::ReferencedJournals)
         .0
         .iter()
         .filter_map(|e| e.day)

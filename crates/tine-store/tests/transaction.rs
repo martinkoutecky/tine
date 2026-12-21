@@ -976,7 +976,7 @@ fn transaction_journal_create_updates_day_and_view() {
         Some(id.as_str())
     );
     assert!(view
-        .inventory(tine_store::InventoryScope::All)
+        .inventory(tine_names::inventory::InventoryScope::All)
         .0
         .iter()
         .any(|entry| entry.name == "Sep 25th, 2026"));

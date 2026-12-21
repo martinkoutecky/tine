@@ -4,7 +4,7 @@
 use super::*;
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read};
-use tine_config::layout;
+use tine_config::layout::contains_at;
 use tine_files::atomic_file::EntryKind;
 use tine_files::file_source::DirItem;
 use tine_names::claims::{page_file_claim, set_page_file_claim};
@@ -26,7 +26,7 @@ impl Graph {
     }
 
     pub(crate) fn in_journals(&self, path: &Path) -> bool {
-        layout::contains_at(&self.current_config().journals_dir, &self.root, path)
+        contains_at(&self.current_config().journals_dir, &self.root, path)
     }
 
     /// Whether the unreadable graph-text entry `failed` (a row of
@@ -171,7 +171,7 @@ mod cold_index_tests {
             .whole_graph()
             .expect("one page's title panic stopped the initial load");
         assert!(view
-            .inventory(crate::InventoryScope::All)
+            .inventory(tine_names::inventory::InventoryScope::All)
             .0
             .iter()
             .any(|entry| entry.name == "Links"));
@@ -548,9 +548,7 @@ impl Graph {
             } else if let Some(name) = page {
                 let entry = listed_entry(self, formats, path.clone());
                 let claimed = match entry {
-                    Some(entry) if layout::contains_at(journals, &self.root, &path) => {
-                        Ok(Some(entry))
-                    }
+                    Some(entry) if contains_at(journals, &self.root, &path) => Ok(Some(entry)),
                     Some(mut entry) => effective_page_name(
                         &self.source,
                         &path,
@@ -713,7 +711,7 @@ pub(crate) fn journal_listing_covers(
     root: &Path,
     path: &Path,
 ) -> bool {
-    layout::contains_at(&config.journals_dir, root, path)
+    contains_at(&config.journals_dir, root, path)
         || path
             .file_stem()
             .and_then(|stem| stem.to_str())
@@ -738,7 +736,7 @@ fn list_pages(
     }
     let mut failures = Vec::new();
     let walk_errors = walk_graph_page_files(graph, root, root, &config, |path| {
-        let in_journals = layout::contains_at(&config.journals_dir, root, &path);
+        let in_journals = contains_at(&config.journals_dir, root, &path);
         match kind {
             Some(PageKind::Page) if in_journals => return,
             Some(PageKind::Journal) if !journal_listing_covers((&format, &config), root, &path) => {
@@ -866,7 +864,7 @@ pub(super) fn listed_entry(
     path: PathBuf,
 ) -> Option<PageEntry> {
     let stem = path.file_stem().and_then(|stem| stem.to_str())?;
-    let (name, kind, date_key) = if layout::contains_at(journals, &graph.root, &path) {
+    let (name, kind, date_key) = if contains_at(journals, &graph.root, &path) {
         let (name, date_key) = super::journal_stem_name(format, stem);
         (name, PageKind::Journal, date_key)
     } else {

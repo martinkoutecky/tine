@@ -1568,7 +1568,19 @@ score: number,
  * Primary relevance band.
  */
 match_class: ObjectiveMatchClass, };
-export type QueryPageScope = { name: string, pageKind: PageKind, path?: string | null, };
+export type QueryPageScope = { 
+/**
+ * Written page name.
+ */
+name: string, 
+/**
+ * Page or journal.
+ */
+pageKind: PageKind, 
+/**
+ * Physical page when supplied.
+ */
+path?: string | null, };
 export type QueryRegistration = { 
 /**
  * `narrow`, `quiet`, or conservative `full` scheduling.

@@ -250,8 +250,9 @@ fn own_save_during_initial_parse_does_not_restart() {
 fn create_during_cold_load_is_in_first_complete_view() {
     let _integration = crate::integration_lock();
     use tine_core::model::{BlockDto, PageDto};
+    use tine_names::inventory::InventoryScope;
     use tine_store::test_host_probes as probes;
-    use tine_store::{Cancel, EditKind, InventoryScope, SaveBase, SearchRequest, Store};
+    use tine_store::{Cancel, EditKind, SaveBase, SearchRequest, Store};
 
     let root = crate::test_support::fresh_dir("tine-cold-create-");
     fs::create_dir_all(root.join("pages")).unwrap();
@@ -1227,7 +1228,8 @@ fn whole_graph_concurrent_reader_writer_watcher_loop() {
     let _integration = crate::integration_lock();
     use std::sync::atomic::AtomicUsize;
     use tine_base::clock::Instant;
-    use tine_store::{Depth, EditKind, InventoryScope, QueryDialect, SaveBase, Store};
+    use tine_names::inventory::InventoryScope;
+    use tine_store::{Depth, EditKind, QueryDialect, SaveBase, Store};
     let root = crate::test_support::fresh_dir("tine-d3-loop-");
     fs::create_dir_all(root.join("pages")).unwrap();
     fs::write(root.join("pages/Writer.md"), "- [[Target]] initial\n").unwrap();
@@ -1344,7 +1346,7 @@ fn view_answers(view: &tine_store::WholeGraph) -> Vec<(&'static str, String)> {
             "inventory",
             format!(
                 "{:?}",
-                view.inventory(tine_store::InventoryScope::All)
+                view.inventory(tine_names::inventory::InventoryScope::All)
                     .0
                     .iter()
                     .map(|entry| &entry.name)
@@ -1465,7 +1467,8 @@ fn view_answers(view: &tine_store::WholeGraph) -> Vec<(&'static str, String)> {
 fn whole_graph_view_is_stable_across_external_publication() {
     let _integration = crate::integration_lock();
     use tine_engine::{Content, TxOutcome, WriteEngine as _};
-    use tine_store::{Depth, EditKind, InventoryScope, SaveBase, Store};
+    use tine_names::inventory::InventoryScope;
+    use tine_store::{Depth, EditKind, SaveBase, Store};
     let root = crate::test_support::fresh_dir("tine-d3-stability-");
     fs::create_dir_all(root.join("pages")).unwrap();
     fs::write(root.join("pages/Source.md"), "- [[Target]] before\n").unwrap();

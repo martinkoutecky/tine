@@ -6,7 +6,6 @@ use tine_engine::io_error::{commit_retry, tx_error};
 use tine_engine::Rollback;
 use tine_engine::TxOutcome;
 use tine_names::FileId;
-use tine_store::io_error::*;
 use tine_store::Store;
 use tine_store::Why;
 

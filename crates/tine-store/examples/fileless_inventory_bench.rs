@@ -17,7 +17,7 @@ fn main() {
     }
     let start = Instant::now();
     let view = store.whole_graph().unwrap();
-    let inventory = view.inventory(tine_store::InventoryScope::All);
+    let inventory = view.inventory(tine_names::inventory::InventoryScope::All);
     let build_ms = start.elapsed().as_secs_f64() * 1000.0;
     let id = tine_names::PageId::from("pages/CM bench.md");
     let writer = test_host_writer::HostWriter::start(&store);
@@ -49,7 +49,7 @@ fn main() {
                     held = store
                         .whole_graph()
                         .unwrap()
-                        .inventory(tine_store::InventoryScope::All)
+                        .inventory(tine_names::inventory::InventoryScope::All)
                         .0
                         .clone();
                 }

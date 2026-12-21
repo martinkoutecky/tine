@@ -38,7 +38,6 @@ tine-outline = { path = "../tine-outline" }
 tine-text = { path = "../tine-text" }
 # The save step hooks (`atomic_file::on_step`) of the swap tests.
 tine-files = { path = "../tine-files", features = ["test-faults"] }
-tine-graph-features = { path = ".", features = ["test-faults"] }
 serde_json = { workspace = true }
 sha2 = "0.10"
 tempfile = "3"

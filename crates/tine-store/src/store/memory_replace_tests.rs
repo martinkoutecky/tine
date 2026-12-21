@@ -203,7 +203,11 @@ fn a_config_change_applies() {
         )
     );
     assert_opens_alike(&view, &files);
-    assert!(!format!("{:?}", view.inventory(crate::InventoryScope::All)).contains("Hidden"));
+    assert!(!format!(
+        "{:?}",
+        view.inventory(tine_names::inventory::InventoryScope::All)
+    )
+    .contains("Hidden"));
     let changes = apply(&mut files, &[("logseq/config.edn", None)]);
     view.replace_files(changes).unwrap();
     assert!(view.config().problem.is_none());

@@ -7,10 +7,11 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tine_engine::transaction::WriteEngine;
+use tine_names::inventory::InventoryScope;
 use tine_names::PageId;
 use tine_names::PageKind;
 use tine_names::Row as InventoryEntry;
-use tine_store::{EditKind, InventoryScope, SaveBase, Store};
+use tine_store::{EditKind, SaveBase, Store};
 
 fn graph(files: &[(&str, &str)]) -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();

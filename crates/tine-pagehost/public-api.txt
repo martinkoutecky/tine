@@ -171,7 +171,7 @@ pub fn tine_pagehost::host_write::operation(&tine_pagehost::PageHost, tine_engin
 pub fn tine_pagehost::host_write::operation_with_inputs(&tine_pagehost::PageHost, tine_engine::transaction::host_op::Input, &[tine_names::identity::PageId], &'static str, &'static str, impl core::ops::function::FnMut() -> std::io::error::Result<core::option::Option<(tine_engine::transaction::host_op::HostOp, core::option::Option<tine_pagehost::HostInputs>)>>) -> std::io::error::Result<()>
 pub fn tine_pagehost::host_write::pages<'a>(&tine_store::store::Store, impl core::iter::traits::collect::IntoIterator<Item = &'a tine_names::identity::FileId>) -> alloc::vec::Vec<tine_names::identity::PageId>
 pub fn tine_pagehost::host_write::plan(tine_engine::transaction::PagePlan<'_>) -> std::io::error::Result<tine_engine::transaction::host_op::HostOp>
-pub fn tine_pagehost::host_write::rewrite_check(&std::io::error::Error) -> core::option::Option<alloc::borrow::Cow<'_, tine_store::io_error::CheckRefused>>
+pub fn tine_pagehost::host_write::rewrite_failure(&std::io::error::Error) -> core::option::Option<core::result::Result<alloc::borrow::Cow<'_, tine_store::io_error::CheckRefused>, &tine_store::io_error::MergeRefused>>
 pub fn tine_pagehost::host_write::rewrite_refusal(&std::io::error::Error) -> core::option::Option<serde_json::value::Value>
 pub fn tine_pagehost::host_write::spelling_incomplete(&tine_pagehost::ApplyRefusal) -> core::option::Option<&'static str>
 pub mod tine_pagehost::journals

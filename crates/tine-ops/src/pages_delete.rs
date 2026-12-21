@@ -10,8 +10,6 @@ use tine_pagehost::{PageHost, PageOperation};
 use tine_store::{Area, FileRev, Store, StoreError, WholeGraph};
 
 use super::{error, rewrite_refusal, RewriteBlocked};
-use tine_store::io_error::{load_error, store_error};
-use tine_store::parsed_text::text_file;
 use RewriteBlocked::StaleSource;
 
 /// Delete one named page or journal through the page host (GH #620, STEP3
@@ -33,7 +31,7 @@ pub fn delete_page_expected(
     kind: PageKind,
     expected_path: Option<&str>,
 ) -> io::Result<PageOperation> {
-    let graph = store.plan_view().map_err(load_error)?;
+    let graph = store.plan_view()?;
     let target = match delete_target(&graph, name, kind, expected_path) {
         Ok(id) => id,
         Err(e) if e.kind() == io::ErrorKind::PermissionDenied => {
@@ -46,10 +44,10 @@ pub fn delete_page_expected(
     };
     let Some(id) = target else {
         if let Some(path) = expected_path.filter(|path| !path.trim().is_empty()) {
-            let file = text_file(store, path)?;
+            let file = store.text_file(path)?;
             match store.read(&file, Some(tine_store::PARSE_INPUT_MAX_BYTES)) {
                 Err(StoreError::NotFound(_)) => {}
-                Err(error) => return Err(store_error(error)),
+                Err(error) => return Err(std::io::Error::from(error)),
                 Ok(_) => return Ok(PageOperation::Stale),
             }
             // A conflicted draft of the vanished file is kept recoverably
@@ -60,9 +58,7 @@ pub fn delete_page_expected(
         }
         return Ok(PageOperation::Applied);
     };
-    let (checked, _) = store
-        .read(&id.file(), Some(tine_store::PARSE_INPUT_MAX_BYTES))
-        .map_err(store_error)?;
+    let (checked, _) = store.read(&id.file(), Some(tine_store::PARSE_INPUT_MAX_BYTES))?;
     Ok(host.delete(session, &id, Some(&checked[..])))
 }
 
@@ -144,7 +140,7 @@ pub fn delete_page_file(
     match store.read(&file, Some(tine_store::PARSE_INPUT_MAX_BYTES)) {
         // A conflicted draft of the vanished file is kept recoverably.
         Err(StoreError::NotFound(_)) => Ok(host.delete(session, &page, None)),
-        Err(error) => Err(store_error(error)),
+        Err(error) => Err(std::io::Error::from(error)),
         Ok((checked, rev)) if rev == FileRev::from(base_rev.to_owned()) => {
             Ok(host.delete(session, &page, Some(&checked[..])))
         }

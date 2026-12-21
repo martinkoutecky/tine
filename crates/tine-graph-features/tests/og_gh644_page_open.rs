@@ -8,8 +8,9 @@
 //! must not refuse the graph.
 use std::fs;
 use tine_interface::page_read_wire::{get_page, PageSource};
+use tine_names::inventory::InventoryScope;
 use tine_names::PageKind;
-use tine_store::{InventoryScope, Store};
+use tine_store::Store;
 
 fn graph(files: &[(&str, &str)]) -> (tempfile::TempDir, Store) {
     let dir = tempfile::tempdir().unwrap();

@@ -17,14 +17,16 @@ use tine_store::{Area, FileRev, SaveBase, Store, StoreError};
 
 use tine_engine::io_error::commit_retry;
 use tine_pagehost::host_write::{self, Attempt};
-use tine_store::io_error::{after_partial, load_error, store_error};
+use tine_store::io_error::after_partial;
 
 fn asset(store: &Store, rel: &str) -> io::Result<FileId> {
-    store.file_id(Area::Assets, rel).map_err(store_error)
+    store
+        .file_id(Area::Assets, rel)
+        .map_err(std::io::Error::from)
 }
 
 fn optional(store: &Store, id: &FileId) -> io::Result<Option<(String, FileRev)>> {
-    match tine_store::parsed_text::read(store, id) {
+    match store.read_text(id) {
         Ok(value) => Ok(Some(value)),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error),
@@ -118,12 +120,8 @@ fn sidecar(
 }
 
 fn page_id(store: &Store, name: &str) -> io::Result<(PageId, Option<(String, FileRev)>)> {
-    let md = store
-        .file_id(Area::Pages, &format!("{name}.md"))
-        .map_err(store_error)?;
-    let org = store
-        .file_id(Area::Pages, &format!("{name}.org"))
-        .map_err(store_error)?;
+    let md = store.file_id(Area::Pages, &format!("{name}.md"))?;
+    let org = store.file_id(Area::Pages, &format!("{name}.org"))?;
     let a = optional(store, &md)?;
     let b = optional(store, &org)?;
     if a.is_some() && b.is_some() {
@@ -140,7 +138,7 @@ fn page_id(store: &Store, name: &str) -> io::Result<(PageId, Option<(String, Fil
     }
     // A page found by name under another file name (an encoded one: `%`,
     // `#`, ...) is written over its current text, not created.
-    let view = store.plan_view().map_err(load_error)?;
+    let view = store.plan_view()?;
     let dest = view.resolve(&tine_names::generated_pdf(name));
     if let Some(id) = dest.claimant() {
         let existing = optional(store, &id.file())?;
@@ -261,7 +259,7 @@ pub fn write_pdf_area_image(
         let baseline = match store.read(&file, Some(tine_store::PARSE_INPUT_MAX_BYTES)) {
             Ok((_, rev)) => Some(rev),
             Err(StoreError::NotFound(_)) => None,
-            Err(error) => return Err(store_error(error)),
+            Err(error) => return Err(std::io::Error::from(error)),
         };
         let tx = store.transaction(None);
         let tx = match baseline {
@@ -344,10 +342,7 @@ fn rollback_pdf_area_file(
                 "PDF sidecar still references area image; refusing crop rollback",
             ));
         }
-        let crop_rev = store
-            .read(file, Some(tine_store::PARSE_INPUT_MAX_BYTES))
-            .map_err(store_error)?
-            .1;
+        let crop_rev = store.read(file, Some(tine_store::PARSE_INPUT_MAX_BYTES))?.1;
         let mut tx = store.transaction(None);
         tx.expect(&sidecar_id, sidecar_rev);
         let tx = tx.trash(file, crop_rev, tine_engine::TrashIf::Any);
@@ -478,9 +473,7 @@ fn annotation(store: &Store, name: &str, old_name: &str, migrate: bool) -> io::R
         } else {
             "md"
         };
-        let file = store
-            .file_id(Area::Pages, &format!("{name}.{ext}"))
-            .map_err(store_error)?;
+        let file = store.file_id(Area::Pages, &format!("{name}.{ext}"))?;
         page = store.as_page(&file).expect("annotation page");
     }
     let annotation = Annotation {

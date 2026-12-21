@@ -135,13 +135,12 @@ pub(super) fn save_content(
     let old = base.map(|(_, old, _)| old);
     let dto_is_org = Format::from_path(path).is_org();
     if let Some(existing_doc) = old {
-        let first = doc.roots.first().map(|f| (f.raw(), !f.children.is_empty()));
         if existing_doc
             .pre_block
             .as_deref()
             .is_some_and(|pre| !pre.is_empty())
             && doc.pre_block.as_deref().unwrap_or("").is_empty()
-            && tine_text::page_header::header_root(first)
+            && doc.roots.first().is_some_and(|root| root.is_header_root())
         {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,

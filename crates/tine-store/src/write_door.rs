@@ -48,12 +48,15 @@ pub use crate::model::write_rules::{
 };
 pub use crate::model::write_target::WriteTarget;
 #[cfg(any(test, feature = "test-faults"))]
-pub use crate::model::TEST_RENAME_WRITER_BUG_SENTINEL;
-#[cfg(any(test, feature = "test-faults"))]
 pub use crate::store::faults::{inject_external_delete, FaultPoint};
-/// Page text that makes the title read panic, for tests.
+
 #[cfg(any(test, feature = "test-faults"))]
-pub const TEST_TITLE_READ_PANIC_SENTINEL: &str = crate::model::TEST_TITLE_READ_PANIC_SENTINEL;
+impl FaultPoint {
+    /// Trigger a deterministic writer bug.
+    pub const RENAME_WRITER_BUG: &str = crate::model::TEST_RENAME_WRITER_BUG_SENTINEL;
+    /// Trigger a deterministic title read panic.
+    pub const TITLE_READ_PANIC: &str = crate::model::TEST_TITLE_READ_PANIC_SENTINEL;
+}
 
 /// The write engine's handle on one store. It holds no lock: what changes the
 /// index is asked of the write section it hands out.

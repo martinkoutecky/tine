@@ -17,17 +17,19 @@ use tine_config::edit::{self, check_root};
 
 use tine_engine::Content;
 use tine_names::FileId;
+use tine_store::io_error::config_unreadable;
 use tine_store::{Area, FileRev, Store};
 
 use tine_pagehost::host_write::Attempt;
-use tine_store::io_error::{config_unreadable, store_error};
 
 fn config_id(store: &Store) -> io::Result<FileId> {
-    store.file_id(Area::Meta, "config.edn").map_err(store_error)
+    store
+        .file_id(Area::Meta, "config.edn")
+        .map_err(std::io::Error::from)
 }
 
 fn read_config(store: &Store, id: &FileId) -> io::Result<Option<(String, FileRev)>> {
-    match tine_store::parsed_text::read(store, id) {
+    match store.read_text(id) {
         Ok(value) => Ok(Some(value)),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error),

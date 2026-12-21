@@ -2,8 +2,8 @@
 //! the library builds, in the integration target, under the module path it had.
 use crate::test_host_writer::HostWriter;
 use std::sync::Arc;
-use tine_graph_features::search::{scoped_search_after_scope, Scope, SearchLanes};
 use tine_names::{PageId, PageKind};
+use tine_store::search::{scoped_search_after_scope, Scope, SearchLanes};
 use tine_store::{SaveBase, Store};
 
 /// Test helper over the `WholeGraph::query` test oracle (the legacy advanced

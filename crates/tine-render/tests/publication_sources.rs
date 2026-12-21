@@ -256,7 +256,7 @@ fn assert_private_pages_matter(store: &Store) {
     );
     let group = tine_interface::inventory_wire::alias_group_wire(&view, "Alpha");
     assert!(group.pages.iter().any(|name| name == "Gamma"), "{group:?}");
-    let inventory = view.inventory(tine_store::InventoryScope::All);
+    let inventory = view.inventory(tine_names::inventory::InventoryScope::All);
     let empty = inventory
         .0
         .iter()

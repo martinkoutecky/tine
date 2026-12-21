@@ -72,10 +72,12 @@ pub(super) fn link(
     work();
     let range = &reference.range;
     let node = &raw[range.clone()];
-    let label_name = matches!(url, Url::File { .. });
-    let local = if !label_name {
-        crate::property_refs::page_link_run(node, org)
-    } else if org {
+    if !matches!(url, Url::File { .. }) {
+        let extent = crate::links::page_link_run(node, org)
+            .map_or_else(|| range.clone(), |run| run.at(range.start));
+        return NameSlot::whole(extent);
+    }
+    let local = if org {
         node.find("][").map(|at| at + 2..node.len() - 2)
     } else if node.starts_with("[[") {
         Some(2..node.len() - 2)
@@ -87,9 +89,6 @@ pub(super) fn link(
         return NameSlot::whole(range.clone());
     };
     let extent = range.start + local.start..range.start + local.end;
-    if !label_name {
-        return NameSlot::whole(extent);
-    }
     let (span, exact, text) = match label.first() {
         Some(Inline::Plain { text, span, .. }) => (span, true, text.as_str()),
         Some(Inline::Code { text, span, .. } | Inline::Verbatim { text, span, .. }) => {

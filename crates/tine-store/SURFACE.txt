@@ -174,7 +174,7 @@ fn store::Store::as_page
 fn store::Store::file_id
 # Conflict review and page operations share this admission from a relative
 # graph-text path. Store::file_id accepts an area and tail already resolved.
-fn parsed_text::text_file
+fn parsed_text::Store::text_file
 fn store::Store::day_file_or_proposal
 # Windows nightly 2026-11-19 (K folded_occupant): as_page types a path with no
 # disk read, so it cannot say that `pages/B.md` reaches the listed `pages/b.md`
@@ -208,7 +208,7 @@ fn parsed_text::admit_bytes
 # Ops step 4 (26 -> 27): `parsed_text::read`, a file's text admitted as parser input (size,
 # UTF-8, nesting), moved here from tine-graph-features unchanged; `Store::read` answers bytes
 # without the admission, and the two limits above are its parts.
-fn parsed_text::read
+fn parsed_text::Store::read_text
 field store::PageRead.doc
 field store::PageRead.id
 field store::PageRead.read_only
@@ -298,7 +298,7 @@ fn store::ConfigState::source
 enum store::SaveBase
 enum store::StoreError
 
-## Transaction steps (ceiling: 100)
+## Transaction steps (ceiling: 97)
 # finish-17a split (150 -> 100): the write engine (`transaction`, `tx_error`, `commit_retry`)
 # left `tine-store` for `crates/tine-engine`. What remains here is the store's refusal
 # vocabulary (`page_save`, `io_error`) and the write door (`write_door`, fenced to `tine-engine`
@@ -384,10 +384,7 @@ struct store::PageLocks
 struct write_door::Door
 # io_error maps a store outcome to io::Error for every crate above the store, with the refusal
 # types it attaches; no existing item answers that with a parameter.
-fn io_error::store_error
-fn io_error::load_error
 fn io_error::config_unreadable
-fn io_error::why_error
 fn io_error::after_partial
 enum io_error::IncompleteTransaction
 enum io_error::RealizationError
@@ -447,7 +444,7 @@ fn store::Store::journal_feed_file
 # Ops step 6 (15 -> 16): `parsed_text::area_listing`, one area's listing with each unreadable entry worded
 # `dir/name: reason`, moved here from tine-graph-features' conflicts unchanged; `Store::scan_area` answers
 # the raw listing, and a parameter cannot add the wording conflicts and the journal operations report.
-fn parsed_text::area_listing
+fn parsed_text::Store::area_listing
 struct store::FileEntry
 struct store::FileMeta
 struct store::Listing
@@ -492,7 +489,7 @@ field restore::RestoreFailed.phase
 field restore::RestoreFailed.cause
 field restore::RestoreFailed.done
 
-## WholeGraph: Names (ceiling: 23)
+## WholeGraph: Names (ceiling: 21)
 # Sealed name-owner inventory over this captured view's claims.
 fn store::WholeGraph::names
 # A published address selects a unique exact title in this graph. page_owner
@@ -509,7 +506,6 @@ fn store::WholeGraph::journal_title
 enum store::CorpusScope
 # CLI read handles use InventoryScope::File(PageId) on the existing inventory
 # question: one named file via the existing page-position map, no new operation.
-enum store::InventoryScope
 # The captured journal loader needs a point lookup by exact day.
 # A bounded inventory window cannot distinguish the queried day from an older one
 # without visiting another day.
@@ -558,7 +554,6 @@ fn store::WholeGraph::page_modified
 # WholeGraph question returns its config, and a parameter on another question
 # cannot carry it; `config` is the view's own, read in O(1).
 fn store::WholeGraph::config
-struct store::Inventory
 fn store::query_rename_macros
 struct store::WholeGraph
 
@@ -581,7 +576,17 @@ fn store::WholeGraph::block_referrers
 fn store::WholeGraph::blocks
 fn store::WholeGraph::preview_block
 
-## WholeGraph: Search/Query (ceiling: 21)
+## WholeGraph: Search/Query (ceiling: 16)
+# Relocate the eight existing graph-features items. WholeGraph::search and
+# find_blocks consume a request. Neither owns the caller's sequence or lanes.
+field search::Scope.kind
+field search::Scope.name
+field search::Scope.path
+fn search::SearchLanes::close_workspace
+fn search::find_blocks_sequenced
+fn search::run_graph_search_sequenced
+struct search::Scope
+struct search::SearchLanes
 # GH #151: SearchRequest has no per-request expansion policy; the new bool is
 # the manager-approved parameter, rather than a sibling search/completion API.
 enum store::IrRequest
@@ -589,22 +594,9 @@ enum store::IrAnswer
 enum store::Budget
 enum store::FacetPolicy
 enum store::QueryError
-field store::SearchRequest.block_limit
-field store::SearchRequest.block_view
-field store::SearchRequest.page_match_scope
-field store::SearchRequest.explain
-field store::SearchRequest.page_limit
-field store::SearchRequest.page_view
-field store::SearchRequest.transliteration
-field store::SearchRequest.text
-field store::SearchRequest.within
-fn store::QueryError::bridge_search_hits
 fn store::WholeGraph::export_query_subtrees
-fn store::WholeGraph::find_blocks
 fn store::WholeGraph::query_ir
-fn store::WholeGraph::search
 struct store::Cancel
-struct store::SearchRequest
 
 ## WholeGraph: View meta (ceiling: 5)
 # AB template picker brief explicitly requires template_names alongside templates;
@@ -683,20 +675,19 @@ fn watch::Stamp::with_rev
 fn watch::directory_identity
 fn watch::mark_observer_thread
 enum feature_refusal::FeatureRefusal
-fn feature_refusal::feature_refusal
-fn feature_refusal::busy
+fn feature_refusal::FeatureRefusal::of
+fn feature_refusal::FeatureRefusal::busy
 fn feature_refusal::capitalized
-fn feature_refusal::rename_refusal
-fn feature_refusal::rename_unsaved
-fn feature_refusal::unsaved_in_app
-fn feature_refusal::unsaved_page
-fn feature_refusal::draft_failed
+fn feature_refusal::FeatureRefusal::rename_refusal
+fn feature_refusal::FeatureRefusal::rename_unsaved
+fn feature_refusal::FeatureRefusal::unsaved_in_app
+fn feature_refusal::FeatureRefusal::unsaved_page
+fn feature_refusal::FeatureRefusal::draft_failed
 # SB1-ACCEPT2 merge with SB2-DIAG: both branches added one re-export (13 -> 14).
-## Re-exports (ceiling: 24)
+## Re-exports (ceiling: 22)
 use store::answer_changes::GraphAnswers
 # The page and file identity types moved to tine-names (18 -> 17).
 # SB1's existing app-facing directory identity/containment witness, above.
-use crate::root_binding::BoundDirectory
 use crate::storage_diag::DraftAdoptionReason
 # GX4 S4: typed parameters/results for the existing reader registration door.
 use crate::store::change_summary::{QueryRegistration,QuerySubscription}
@@ -718,10 +709,7 @@ use write_door::crate::store::page_read::DayPath
 use write_door::crate::store::writing::{PageLocks,Writing}
 use crate::publish::{DestinationOccupied,PublishDest,PublishFailed,PublishReceipt,SiteWriter}
 use crate::restore::{RestoreFailed,RestoreFile,RestoreReport}
-use crate::store::{query_rename_macros,Area,Budget,Cancel,Change,ChangeKind,ConfigState,CorpusScope,Depth,FacetPolicy,FileEntry,FileMeta,FileRev,GraphAccessInspection,GraphRev,Inventory,InventoryScope,IrAnswer,IrRequest,Listing,LoadError,OpenError,OpenOptions,Origin,PageRead,PageReadSource,PageRefusal,PlanView,Purpose,QueryError,SaveBase,SearchRequest,Served,Store,StoreError,Subscription,SubscriptionEnd,TrashKind,WatchBatch,WatchMode,WholeGraph,}
-# Card hB9Zjw: the inventory types moved beside their implementation in
-# store/inventory.rs (size ratchet seam); the same items, re-exported by store.
-use store::inventory::{Inventory,InventoryScope}
+use crate::store::{query_rename_macros,Area,Budget,Cancel,Change,ChangeKind,ConfigState,CorpusScope,Depth,FacetPolicy,FileEntry,FileMeta,FileRev,GraphAccessInspection,GraphRev,IrAnswer,IrRequest,Listing,LoadError,OpenError,OpenOptions,Origin,PageRead,PageReadSource,PageRefusal,PlanView,Purpose,QueryError,SaveBase,Served,Store,StoreError,Subscription,SubscriptionEnd,TrashKind,WatchBatch,WatchMode,WholeGraph,}
 # The plan view lives beside its producer in store/plan_view.rs; the same item, re-exported by store.
 use store::plan_view::PlanView
 # GH #863: PageRead moved beside its producer in store/page_read.rs with its

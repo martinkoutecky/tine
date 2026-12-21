@@ -6,9 +6,9 @@ use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
-use tine_graph_features::search::SearchLanes;
 use tine_names::{PageId, PageKind};
 use tine_pagehost::{ApplyRefusal, DraftOwnership, PageHost, PageOperation};
+use tine_store::search::SearchLanes;
 use tine_store::{Cancel, EditKind, LoadError, Store, WholeGraph};
 
 const BUSY: &str = "Tine is still finishing another change to these pages. Try again in a moment.";

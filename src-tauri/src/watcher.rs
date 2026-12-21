@@ -790,7 +790,7 @@ mod tests {
         let inventory = store
             .whole_graph()
             .unwrap()
-            .inventory(tine_store::InventoryScope::All);
+            .inventory(tine_names::inventory::InventoryScope::All);
         assert!(inventory.0.iter().all(|entry| entry.name != "Missing"));
         atomic_write(
             root.path(),

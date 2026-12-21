@@ -481,7 +481,7 @@ fn direct_first_read_publishes_creation_and_updates_name_claimants() {
         Some(&id)
     );
     assert!(view
-        .inventory(tine_store::InventoryScope::All)
+        .inventory(tine_names::inventory::InventoryScope::All)
         .0
         .iter()
         .any(|entry| entry.name == "Arrived"));
@@ -523,7 +523,7 @@ fn direct_first_read_updates_journal_day_and_derived_answers() {
         Some(&id)
     );
     assert!(view
-        .inventory(tine_store::InventoryScope::All)
+        .inventory(tine_names::inventory::InventoryScope::All)
         .0
         .iter()
         .any(|entry| entry.name == "Sep 25th, 2026"));

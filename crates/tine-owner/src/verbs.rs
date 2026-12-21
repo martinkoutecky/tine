@@ -5,11 +5,12 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use tine_base::format::Format;
 use tine_interface::query_error_wire::{query_error, reference_error};
+use tine_names::inventory::InventoryScope;
 use tine_names::{Day, PageId, PageKind};
 use tine_ops::pages::RenameReport;
 use tine_pagehost::{HostRead, HostReadError};
 use tine_query::wire_parse::QueryTextDialect;
-use tine_store::{InventoryScope, StoreError, WholeGraph};
+use tine_store::{StoreError, WholeGraph};
 
 use crate::endpoint::busy;
 use crate::git_run;
@@ -43,7 +44,7 @@ pub trait Binding {
     fn flush_window(&self, page: Option<&str>) -> Option<crate::write::Flushed>;
     /// An English shell catalog entry.
     fn shell_text(&self, id: &'static str) -> &'static str;
-    fn search_lanes(&self) -> &tine_graph_features::search::SearchLanes;
+    fn search_lanes(&self) -> &tine_store::search::SearchLanes;
     /// `work` under a fresh cancellation flag registered on the binding.
     fn query_run<T>(&self, work: impl FnOnce(&tine_store::Cancel) -> T) -> T;
     /// `page.current`'s answer.
@@ -231,7 +232,7 @@ pub fn answer_owner_verb(b: &impl Binding, request: &Request) -> Result<Value, E
                 blocks,
             } = parse(args)?;
             let view = whole_graph(b)?;
-            let execution = tine_graph_features::search::run_graph_search_sequenced(
+            let execution = tine_store::search::run_graph_search_sequenced(
                 &view,
                 b.search_lanes(),
                 text,

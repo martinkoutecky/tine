@@ -33,7 +33,7 @@ pub(crate) struct InventoryDeltaWire {
 }
 
 pub(crate) fn inventory_delta_wire(
-    (keys, entries): (&[String], &tine_store::Inventory),
+    (keys, entries): (&[String], &tine_names::inventory::Inventory),
 ) -> InventoryDeltaWire {
     InventoryDeltaWire {
         keys: keys.to_vec(),
@@ -342,7 +342,7 @@ mod inventory_adapter_tests {
             store
                 .whole_graph()
                 .unwrap()
-                .inventory(tine_store::InventoryScope::File(&target))
+                .inventory(tine_names::inventory::InventoryScope::File(&target))
                 .0[0]
                 .name
                 .clone(),

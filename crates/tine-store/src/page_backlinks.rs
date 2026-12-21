@@ -307,7 +307,7 @@ mod tests {
         };
         let (files, references) = view.page_backlink_counts();
         let names: HashMap<String, String> = view
-            .inventory(crate::InventoryScope::All)
+            .inventory(tine_names::inventory::InventoryScope::All)
             .0
             .iter()
             .filter_map(|entry| {

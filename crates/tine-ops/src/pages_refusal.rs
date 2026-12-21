@@ -2,8 +2,7 @@
 //! the interface's explicit save-then-rename helper (D-20261116-P3H).
 use super::*;
 use tine_engine::WriteEngine;
-use tine_store::io_error::{store_error, MergeRefused};
-use tine_store::parsed_text::text_file;
+use tine_store::io_error::MergeRefused;
 
 /// Pre-write refusals shared by name renames and physical file merges.
 /// The file context and legal next step survive both window and CLI boundaries;
@@ -106,13 +105,13 @@ pub(super) fn realization_refused(
 
 /// Refuse unsaved input only on pages the rename would rewrite.
 pub(super) fn unsaved_error(graph: &tine_store::WholeGraph, path: &str) -> io::Error {
-    let inventory = graph.inventory(tine_store::InventoryScope::All);
+    let inventory = graph.inventory(tine_names::inventory::InventoryScope::All);
     let name = inventory
         .0
         .iter()
         .find(|entry| physical(&entry.target).iter().any(|id| id.as_str() == path))
         .map_or(path, |entry| entry.name.as_str());
-    tine_store::feature_refusal::rename_unsaved(name.to_owned())
+    tine_store::feature_refusal::FeatureRefusal::rename_unsaved(name.to_owned())
 }
 
 /// Save exactly `path` without an edit, using the normal save preparation and
@@ -121,7 +120,7 @@ pub(super) fn unsaved_error(graph: &tine_store::WholeGraph, path: &str) -> io::E
 /// prevents the caller's subsequent rename. Cost: one page read and one save,
 /// plus the host's flush of pending input on that page; no graph walk.
 pub fn save_page_unchanged(store: &Store, host: &PageHost, path: &str) -> io::Result<()> {
-    let file = text_file(store, path)?;
+    let file = store.text_file(path)?;
     let page = store
         .as_page(&file)
         .ok_or_else(|| error(io::ErrorKind::InvalidInput, "invalid page path"))?;
@@ -132,7 +131,7 @@ pub fn save_page_unchanged(store: &Store, host: &PageHost, path: &str) -> io::Re
         "the save",
         "page changed repeatedly during save",
         || {
-            let parsed = store.page(&page).map_err(store_error)?;
+            let parsed = store.page(&page)?;
             let mut tx = store.page_plan(Some(tine_store::EditKind::SaveBlock));
             tx.save_page(
                 &[tine_store::EditKind::SaveBlock],

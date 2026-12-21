@@ -136,7 +136,7 @@ impl std::fmt::Display for NotUtf8 {
 impl std::error::Error for NotUtf8 {}
 
 /// [`NotUtf8`] as the `io::Error` the read paths return; readers outside the
-/// store get it from `io_error::store_error(StoreError::Undecodable)`.
+/// store get it from `std::io::Error::from(StoreError::Undecodable)`.
 pub(crate) fn not_utf8() -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, NotUtf8)
 }
@@ -2799,8 +2799,8 @@ impl Graph {
         Ok(graph)
     }
 
-    pub(crate) fn bound_directory(&self) -> crate::BoundDirectory {
-        crate::BoundDirectory::graph(self.root.clone(), self.root_binding.clone())
+    pub(crate) fn bound_directory(&self) -> crate::root_binding::BoundDirectory {
+        crate::root_binding::BoundDirectory::graph(self.root.clone(), self.root_binding.clone())
     }
 
     /// `InvalidInput`: the target is outside the graph (a refusal). Any other
@@ -2826,11 +2826,14 @@ impl Graph {
     }
 
     /// The bound directory [`Self::ensure_asset_write_target`] checks under.
-    pub(crate) fn assets_bound(&self) -> crate::BoundDirectory {
+    pub(crate) fn assets_bound(&self) -> crate::root_binding::BoundDirectory {
         if !self.assets_external() {
             return self.bound_directory();
         }
-        crate::BoundDirectory::assets(self.assets_root.clone(), self.root_binding.clone())
+        crate::root_binding::BoundDirectory::assets(
+            self.assets_root.clone(),
+            self.root_binding.clone(),
+        )
     }
 
     /// Durably create the folder holding `target`, with every missing folder

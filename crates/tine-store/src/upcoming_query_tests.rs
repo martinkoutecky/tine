@@ -81,7 +81,7 @@ fn rows(graph: &crate::WholeGraph, tql: &str, today: JournalDate) -> Vec<String>
 
 fn upcoming_days(graph: &crate::WholeGraph, today: JournalDate) -> BTreeSet<i64> {
     graph
-        .inventory(crate::InventoryScope::ReferencedJournals)
+        .inventory(tine_names::inventory::InventoryScope::ReferencedJournals)
         .0
         .iter()
         .filter_map(|entry| entry.day)

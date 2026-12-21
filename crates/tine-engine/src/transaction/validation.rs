@@ -173,7 +173,7 @@ pub(crate) fn rewrite_move(
     let destination_name = tine_names::decode_page_name(stem, spelling.names);
     let source = std::str::from_utf8(old).map_err(|_| Why::Refused(Refusal::Undecodable))?;
     #[cfg(any(test, feature = "test-faults"))]
-    if source.contains(crate::write_door::TEST_TITLE_READ_PANIC_SENTINEL) {
+    if source.contains(crate::write_door::FaultPoint::TITLE_READ_PANIC) {
         panic!("deterministic test sentinel for a rename title-read panic");
     }
     let Some(title) = tine_names::page_title::page_title_from_header(source, format) else {

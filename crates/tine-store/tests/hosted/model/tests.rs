@@ -775,7 +775,7 @@ fn migrate_recovers_title_named_org_journals() {
     let names: Vec<String> = store
         .whole_graph()
         .unwrap()
-        .inventory(tine_store::InventoryScope::All)
+        .inventory(tine_names::inventory::InventoryScope::All)
         .0
         .iter()
         .filter(|e| e.is_journal)
@@ -825,7 +825,7 @@ fn warmed_save_cache_upsert_keeps_future_and_duplicate_days_out_of_feed() {
     assert!(store
         .whole_graph()
         .unwrap()
-        .inventory(tine_store::InventoryScope::All)
+        .inventory(tine_names::inventory::InventoryScope::All)
         .0
         .iter()
         .any(|e| e.name == "Jul 17th, 2030"));
@@ -838,7 +838,7 @@ fn warmed_save_cache_upsert_keeps_future_and_duplicate_days_out_of_feed() {
         duplicate
             .whole_graph()
             .unwrap()
-            .inventory(tine_store::InventoryScope::All)
+            .inventory(tine_names::inventory::InventoryScope::All)
             .0
             .iter()
             .filter(|e| e.day == Some(tine_names::Day::from_ordinal(20300717).unwrap()))
