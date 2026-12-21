@@ -7,7 +7,7 @@
 import { batch } from "solid-js";
 import { blockWritable, deleteBlock, formatForBlock, insertEmptyChildBlock, node as docNode, setRaw, setBlockProperty, threadRootOf, withUndoUnit, type Node, editingId, endEdit, startEditing } from "../document";
 import { graphScopedSignal, refuseStaleWrite } from "../binding";
-import { anchorQuote, commentRaw, replyRaw, normalizeQuoteText, quoteSelectorFor, stampCommentDate } from "./comments";
+import { anchorQuote, commentRaw, replyRaw, normalizeQuoteText, captureQuote, stampCommentDate } from "./comments";
 import { quoteSelectorOf, COMMENT_RESOLVED_KEY, type QuoteSelector, facetsOf, splitProps, BUILTIN_HIDE } from "../text";
 import { locateRenderedSelection, type LocatedRenderedSelection } from "../render";
 import { pushToast } from "../toasts";
@@ -72,9 +72,9 @@ export function createComment(parentId: string, text: string, start: number, end
   if (!parent || !blockWritable(parentId)) return null;
   const format = formatForBlock(parentId);
   const root = threadRootOf(parentId, format);
-  const selector = quoteSelectorFor(text, start, end, parent.raw, format);
+  const { selector, anchor } = captureQuote(text, start, end, parent.raw, format);
   if (focus && !root) {
-    const last = lastCommentOnPassage(parent, selector, format);
+    const last = lastCommentOnPassage(parent, anchor, format);
     if (last) return batch(() => {
       endEdit("page-navigation");
       revealCommentMargin();
@@ -105,7 +105,7 @@ export function appendThreadForPassage(commentId: string, surface: string | null
   // New roots obey the same context-to-uniqueness writer as editor selections,
   // including when the source thread is legacy text without context properties.
   const freshSelector = anchor.kind === "range"
-    ? quoteSelectorFor(parent.raw, anchor.start, anchor.end, parent.raw, format) : selector;
+    ? captureQuote(parent.raw, anchor.start, anchor.end, parent.raw, format).selector : selector;
   const parentRaw = parent.raw;
   const sourceRaw = comment.raw;
   let id: string | null = null;
