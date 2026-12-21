@@ -1,13 +1,13 @@
 import { msg } from "../i18n";
-import { FeedPage, Node, doc, editPages, loadedPage, setDoc, hasLoadedIdentityCollision } from "./model";
+import { FeedPage, Node, doc, documentWriteCount, editPages, loadedPage, setDoc, hasLoadedIdentityCollision } from "./model";
 import { capturePages, markDirty as addDirty, persistTransfer, transferInProgress } from "./host/wiring";
 import { activatePageInstance, pageInstanceGeneration, pageInstanceGenerations } from "./instance";
 import { sidebar } from "./sidebar";
 import { type HistoryEditorContext, captureHistoryEditorContext, editingId, admitExit, prepareEditEntry, restoreHistoryEditorContext } from "./editorController";
 import { unwrap } from "solid-js/store";
-import { batch, createSignal } from "solid-js";
+import { batch, createSignal, untrack } from "solid-js";
 import { purgePageNodes } from "./convert";
-import { notifyDocumentChange } from "./changeNotice";
+import { notifyDocumentChange, onDocumentChange } from "./changeNotice";
 import { pageWritable } from "./edits/properties";
 import { graphRewriteFrozen } from "./graphRewriteState";
 import { pushToast } from "../toasts";
@@ -449,6 +449,7 @@ export function withUndoUnit<T>(tag: string, pages: string[], fn: () => T): T | 
   const undoBefore = undoStack.slice();
   const redoBefore = redoStack.slice();
   const tagBefore = lastUndoTag;
+  const writesBefore = documentWriteCount();
   pushUndo(tag, pages);
   undoSuppressionDepth++;
   let suppressed = true;
@@ -456,7 +457,7 @@ export function withUndoUnit<T>(tag: string, pages: string[], fn: () => T): T | 
     suppressed = false;
     undoSuppressionDepth--;
     const entry = undoStack[undoStack.length - 1];
-    if (entry) applyEntry(entry);
+    if (documentWriteCount() !== writesBefore && entry) applyEntry(entry);
     undoStack.length = 0;
     undoStack.push(...undoBefore);
     redoStack = redoBefore;
@@ -499,13 +500,21 @@ export function redo() { replay("redo"); }
 function replay(direction: "undo" | "redo"): boolean {
   // A transfer in progress holds its pages' host text apart from the display.
   if (graphRewriteFrozen() || transferInProgress()) return false;
-  const stack = direction === "undo" ? undoStack : redoStack;
-  const i = historyIndex(stack);
+  const currentStack = () => (direction === "undo" ? undoStack : redoStack);
+  const initialStack = currentStack();
+  const i = historyIndex(initialStack);
   if (i < 0) return false;
+  const chosen = initialStack[i];
+  const rev = untrack(historyRev);
   const exit = admitExit(direction);
   if (!exit) return false;
-  const chosen = stack[i];
-  if (chosen.context.editor && (!prepareEditEntry() || stack[i] !== chosen || historyIndex(stack) !== i)) return false;
+  let changed = false;
+  const stop = chosen.context.editor ? onDocumentChange(() => { changed = true; }) : undefined;
+  try {
+    if (chosen.context.editor && (!prepareEditEntry() || changed)) return false;
+  } finally { stop?.(); }
+  const stack = currentStack();
+  if (untrack(historyRev) !== rev || stack[i] !== chosen || historyIndex(stack) !== i) return false;
   const entry = i === stack.length - 1 ? stack.pop()! : stack.splice(i, 1)[0];
   const stale = staleInstances(entry);
   if (stale.length) { discardStaleHistory(stale); return false; }

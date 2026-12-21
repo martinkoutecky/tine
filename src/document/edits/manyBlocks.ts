@@ -4,7 +4,8 @@ import { prepareReferenceChangeNotice, removalExit } from "./blocks";
 import { existingBlockId } from "./identity";
 import { captureReferenceChangeCount } from "../../toasts";
 import { OutlineScope, visibleOrder } from "../tree";
-import { doc, editPages, bumpCollapseEpochs, writeRaw } from "../model";
+import { doc, editPages, bumpCollapseEpochs, pageByName, writeRaw } from "../model";
+import { sidebar } from "../sidebar";
 import { commitBlockEdit, commitOutlineChange, noteOutlineRefusal, outlineChange } from "../kernel";
 import { previousBodySibling } from "../bodyStructure";
 import { blockWritable, rawWithHeading, type HeadingState } from "./properties";
@@ -86,6 +87,7 @@ export function outdentRoots(ids: readonly string[], scope: OutlineScope | null)
 /** Delete the live subtree roots `ids` as one change. Returns the prepared
  *  reference notice for the caller to show, or null when the kernel refused. */
 export function deleteRoots(ids: string[]): { tag: string; show: () => void } | null {
+  if (!ids.length) return null;
   const pages = [...new Set(ids.map((id) => doc.byId[id].page))];
   // One change for the whole selection — deleting each block separately fires a
   // reactive update per block (15 reflows for 15 bullets); one mutation
@@ -95,7 +97,19 @@ export function deleteRoots(ids: string[]): { tag: string; show: () => void } | 
   const exit = removalExit(change, "delete-selection");
   if (!exit) return null;
   const notice = prepareReferenceChangeNotice(ids, true);
-  commitOutlineChange(change, notice.tag, pages, undefined, exit);
+  const removedSidebarIds = new Set<string>();
+  for (const patch of change.pages) {
+    const format = pageByName(patch.name)?.format ?? "md";
+    for (const key of patch.deleted) {
+      removedSidebarIds.add(key);
+      const durable = existingBlockId(doc.byId[key].raw, format);
+      if (durable) removedSidebarIds.add(durable);
+    }
+  }
+  commitOutlineChange(change, notice.tag, pages, undefined, () => {
+    sidebar?.removeBlocks(removedSidebarIds);
+    exit();
+  });
   return notice;
 }
 

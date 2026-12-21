@@ -755,11 +755,11 @@ function removeCellsOrClear(sel: CellSel | RangeSel): boolean {
     const fullRows = rect.left === 0 && rect.right === bounds.cols - 1;
     const fullCols = rect.top === 0 && rect.bottom === rows - 1;
     if (fullRows) {
-      deleteRows(sel.gridId, rect.top, rect.bottom);
+      if (!deleteRows(sel.gridId, rect.top, rect.bottom)) return false;
       return reselectAfterRemoval(sel, clampCell(sel.gridId, { row: rect.top, col: 0 }, sel.surfaceId));
     }
     if (fullCols) {
-      deleteColumns(sel.gridId, rect.left, rect.right);
+      if (!deleteColumns(sel.gridId, rect.left, rect.right)) return false;
       return reselectAfterRemoval(sel, clampCell(sel.gridId, { row: 0, col: rect.left }, sel.surfaceId));
     }
   }
@@ -770,14 +770,14 @@ function deleteFromSeam(sel: RowSeamSel | ColSeamSel, side: "before" | "after"):
   if (sel.kind === "row-seam") {
     const row = side === "before" ? sel.at - 1 : sel.at;
     if (row < 0 || row >= rowsForGrid(sel.gridId).length) return true;
-    deleteRow(sel.gridId, row);
+    if (!deleteRow(sel.gridId, row)) return false;
     return reselectAfterRemoval(sel, clampCell(sel.gridId, { row, col: sel.anchor.col }, sel.surfaceId));
   }
 
   const col = side === "before" ? sel.at - 1 : sel.at;
   const bounds = boundsForGrid(sel.gridId, sel.surfaceId);
   if (col < 0 || col >= bounds.cols) return true;
-  deleteColumn(sel.gridId, col);
+  if (!deleteColumn(sel.gridId, col)) return false;
   return reselectAfterRemoval(sel, clampCell(sel.gridId, { row: sel.anchor.row, col }, sel.surfaceId));
 }
 

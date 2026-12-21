@@ -1,5 +1,5 @@
 import { msg, t } from "../i18n";
-import { blockIsGridView, blockPageReadOnly, blockProperty, blockSubtreeMarkdown, clipboardWriteRevision, deleteBlock, formatForBlock, insertEmptyChildBlock, insertOutlineChildren, depthOf, replaceChildOrders, setRaw, blockWritable, setBlockProperty, undo, withUndoUnit, node as docNode } from "../document";
+import { blockIsGridView, blockPageReadOnly, blockProperty, blockSubtreeMarkdown, clipboardWriteRevision, deleteBlock, deleteRoots, formatForBlock, insertEmptyChildBlock, insertOutlineChildren, depthOf, replaceChildOrders, setRaw, blockWritable, setBlockProperty, undo, withUndoUnit, node as docNode } from "../document";
 import { copyRich, type SheetPoint } from "../actions";
 import { captureBinding, bindingCurrent } from "../binding";
 import { SHEET_CELL_HIDE, FORM_MANAGED, fitsUnderDepthCap, hideKeys, joinProps, splitProps, splitLogbook, parseOutline, type OutlineNode } from "../text";
@@ -236,12 +236,13 @@ export function insertRow(gridId: string, at: number): string | null {
   return result ?? null;
 }
 
-export function deleteRow(gridId: string, row: number): void {
+export function deleteRow(gridId: string, row: number): boolean {
   const rows = gridRows(gridId);
   const page = gridPage(gridId);
-  if (!rows || !page || row < 0 || row >= rows.length) return;
-  withUndoUnit("sheet:delete-row", [page], () => deleteBlock(rows[row]));
+  if (!rows || !page || row < 0 || row >= rows.length) return false;
+  if (!deleteBlock(rows[row])) return false;
   invalidateMatrixDimensions(gridId);
+  return true;
 }
 
 export function insertColumn(gridId: string, at: number): void {
@@ -261,57 +262,68 @@ export function insertColumn(gridId: string, at: number): void {
   invalidateMatrixDimensions(gridId);
 }
 
-export function deleteColumn(gridId: string, col: number): void {
+export function deleteColumn(gridId: string, col: number): boolean {
   const rows = gridRows(gridId);
   const page = gridPage(gridId);
-  if (!rows || !page) return;
+  if (!rows || !page) return false;
   const cols = colCount(rows);
-  if (col < 0 || col >= cols) return;
-  withUndoUnit("sheet:delete-column", [page], () => {
-    for (const rowId of rows) {
-      const cellId = docNode(rowId)?.children[col];
-      if (cellId) deleteBlock(cellId);
-    }
+  if (col < 0 || col >= cols) return false;
+  const targets = rows.map((rowId) => docNode(rowId)?.children[col]).filter((id): id is string => !!id);
+  const ok = withUndoUnit("sheet:delete-column", [page], () => {
+    if (targets.length && !deleteRoots(targets)) return false;
     writeColWidths(gridId, shiftedForDelete(colWidths(gridId), col));
     writeColAggregates(gridId, shiftedAggregates(colAggregates(gridId), (m) => shiftedForDelete(m, col)));
+    return true;
   });
+  if (!ok) return false;
   invalidateMatrixDimensions(gridId);
+  return true;
 }
 
-export function deleteRows(gridId: string, top: number, bottom: number): void {
+export function deleteRows(gridId: string, top: number, bottom: number): boolean {
   const rows = gridRows(gridId);
   const page = gridPage(gridId);
-  if (!rows || !page) return;
+  if (!rows || !page) return false;
   const lo = Math.max(0, Math.min(top, bottom));
   const hi = Math.min(rows.length - 1, Math.max(top, bottom));
-  if (lo > hi) return;
-  // Delete high-to-low so the captured row-id snapshot stays valid, all under
-  // one undo unit.
-  withUndoUnit("sheet:delete-rows", [page], () => {
-    for (let r = hi; r >= lo; r--) if (rows[r]) deleteBlock(rows[r]);
-  });
+  if (lo > hi) return false;
+  const notice = deleteRoots(rows.slice(lo, hi + 1));
+  if (!notice) return false;
+  notice.show();
   invalidateMatrixDimensions(gridId);
+  return true;
 }
 
-export function deleteColumns(gridId: string, left: number, right: number): void {
+export function deleteColumns(gridId: string, left: number, right: number): boolean {
   const rows = gridRows(gridId);
   const page = gridPage(gridId);
-  if (!rows || !page) return;
+  if (!rows || !page) return false;
   const cols = colCount(rows);
   const lo = Math.max(0, Math.min(left, right));
   const hi = Math.min(cols - 1, Math.max(left, right));
-  if (lo > hi) return;
-  withUndoUnit("sheet:delete-columns", [page], () => {
-    for (let c = hi; c >= lo; c--) {
-      for (const rowId of rows) {
-        const cellId = docNode(rowId)?.children[c];
-        if (cellId) deleteBlock(cellId);
-      }
-      writeColWidths(gridId, shiftedForDelete(colWidths(gridId), c));
-      writeColAggregates(gridId, shiftedAggregates(colAggregates(gridId), (m) => shiftedForDelete(m, c)));
+  if (lo > hi) return false;
+  const targets: string[] = [];
+  for (let c = hi; c >= lo; c--) {
+    for (const rowId of rows) {
+      const cellId = docNode(rowId)?.children[c];
+      if (cellId) targets.push(cellId);
     }
+  }
+  const ok = withUndoUnit("sheet:delete-columns", [page], () => {
+    if (targets.length && !deleteRoots(targets)) return false;
+    let widths = colWidths(gridId);
+    let aggregates = colAggregates(gridId);
+    for (let c = hi; c >= lo; c--) {
+      widths = shiftedForDelete(widths, c);
+      aggregates = shiftedAggregates(aggregates, (m) => shiftedForDelete(m, c));
+    }
+    writeColWidths(gridId, widths);
+    writeColAggregates(gridId, aggregates);
+    return true;
   });
+  if (!ok) return false;
   invalidateMatrixDimensions(gridId);
+  return true;
 }
 
 export function materializeCell(gridId: string, row: number, col: number): string | null {
@@ -488,20 +500,21 @@ function isCompactGridCell(id: string): boolean {
   return blockIsGridView(id);
 }
 
-export function wrapCompactGridCell(cellId: string): string | null {
+export function wrapCompactGridCell(cellId: string, preserveFirstChild = false): string | null {
   const node = docNode(cellId);
   if (!node || !isCompactGridCell(cellId)) return null;
-  const rowIds = [...node.children];
+  const kept = preserveFirstChild && node.children.length ? [node.children[0]] : [];
+  const rowIds = preserveFirstChild ? node.children.slice(1) : [...node.children];
   for (const rowId of rowIds) if (!docNode(rowId)) return null;
 
   const fmt = formatForBlock(cellId);
   const { visible, hidden } = compactGridConfigSplit(node.raw, fmt);
-  const hostId = insertEmptyChildBlock(cellId, 0);
+  const hostId = insertEmptyChildBlock(cellId, kept.length);
   if (!hostId) return null;
   // joinProps wraps the config in a :PROPERTIES: drawer for org; md passes through.
   const config = hidden || (fmt === "org" ? ":tine.view: grid" : "tine.view:: grid");
   setRaw(hostId, joinProps("", config, fmt), { timetracking: false });
-  if (!replaceChildOrders({ [cellId]: [hostId], [hostId]: rowIds })) {
+  if (!replaceChildOrders({ [cellId]: [...kept, hostId], [hostId]: rowIds })) {
     deleteBlock(hostId);
     return null;
   }
@@ -733,17 +746,25 @@ export function splatStructuralSheetSelection(
   }
   const result =
     withSheetUndo(sel.gridId, "sheet:paste-splat", () => {
-      if (!ensureGridRows(sel.gridId, anchor.row + height - 1)) return false;
+      const existingChildren: string[] = [];
       let overwroteNonEmpty = false;
+      for (let r = 0; r < height; r++) {
+        const row = rows[r];
+        for (let c = 0; c < row.children.length; c++) {
+          const existing = cellIdAt(sel.gridId, anchor.row + r, anchor.col + c);
+          if (!existing) continue;
+          if (cellHasVisibleTextOrChildren(existing)) overwroteNonEmpty = true;
+          existingChildren.push(...(docNode(existing)?.children ?? []));
+        }
+      }
+      if (existingChildren.length && !deleteRoots(existingChildren)) return false;
+      if (!ensureGridRows(sel.gridId, anchor.row + height - 1)) return false;
       for (let r = 0; r < height; r++) {
         const row = rows[r];
         for (let c = 0; c < row.children.length; c++) {
           const srcCell = row.children[c];
           const target = materializeCell(sel.gridId, anchor.row + r, anchor.col + c);
           if (!target) return false;
-          if (cellHasVisibleTextOrChildren(target)) overwroteNonEmpty = true;
-          const existingChildren = [...(docNode(target)?.children ?? [])];
-          for (const child of existingChildren) deleteBlock(child);
           writeCellVisible(target, srcCell.raw);
           if (srcCell.children.length && !insertOutlineChildren(target, srcCell.children)) return false;
         }

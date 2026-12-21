@@ -2,7 +2,7 @@
 // (CM6 and the textarea), so the two never drift. Table title cells and board cards keep
 // today's sheet keys; only cells of a `tine.view:: grid` edit like an outline.
 import { batch } from "solid-js";
-import { blockIsGridView, blockIsOpaqueSheetView, deleteBlock, node, splitBlock, withUndoUnit, type OutlineScope, editingId, editingOwner, startEditing, takeCaretFor, type CaretPos } from "../document";
+import { blockIsGridView, blockIsOpaqueSheetView, deleteBlock, node, splitBlock, type OutlineScope, editingId, editingOwner, startEditing, takeCaretFor, type CaretPos } from "../document";
 import { cellOwner, isPermittedTabGesture, sheetSurfaceKey, type SheetCellCtx } from "../actions";
 import { registerCellHost, type SheetKeyCtx } from "../editor";
 import { SHEET_CELL_HIDE, splitProps } from "../text";
@@ -102,10 +102,9 @@ function removeEmptyFirstChild(host: string, after?: () => void): void {
   const k = node(host).children[0];
   const child = k ? node(k) : undefined;
   if (!child || child.raw.trim() !== "" || child.children.length) return;
-  batch(() => withUndoUnit(`grid:remove-empty-child:${host}`, [child.page], () => {
-    deleteBlock(k);
-    if (!node(k)) after?.();
-  }));
+  batch(() => {
+    if (deleteBlock(k)) after?.();
+  });
 }
 
 /** Shared grid key policy. Editors supply their own visual-edge measurements;
@@ -113,7 +112,7 @@ function removeEmptyFirstChild(host: string, after?: () => void): void {
 export function gridEditKey(e: KeyboardEvent, ctx: {
   id: string; cell: SheetCellCtx; command: string | null; raw: string; start: number; end: number;
   commit(raw: string): void; softNewline(): void; edge: GridMove | null; col: number;
-  literal(): boolean; splitTail(): unknown;
+  literal(): boolean; splitTail(afterApply?: () => boolean): unknown;
 }): boolean {
   const { id, cell, command, raw, start, end, commit } = ctx;
   const host = cellBlockId(cell), nested = id !== host;
@@ -132,10 +131,7 @@ export function gridEditKey(e: KeyboardEvent, ctx: {
     if (e.shiftKey || ctx.literal()) { ctx.softNewline(); return true; }
     // Alt+Enter is an alias. The compact-grid wrapper keeps its rows intact;
     // the new text child precedes that hosted grid, as it does any other child.
-    batch(() => withUndoUnit(`grid:enter:${id}`, [node(id).page], () => {
-      if (blockIsGridView(id) && !wrapCompactGridCell(id)) return;
-      ctx.splitTail();
-    }));
+    batch(() => ctx.splitTail(blockIsGridView(id) ? () => wrapCompactGridCell(id, true) !== null : undefined));
     return true;
   }
   if (plain && start === end) {
@@ -176,7 +172,7 @@ function sheetCellKey(e: KeyboardEvent, ctx: SheetKeyCtx): boolean {
     const edge = ctx.edge();
     return gridEditKey(e, { id, cell, command: ctx.command, raw: raw(), start, end, commit, softNewline: ctx.softNewline,
       literal: () => ctx.literal(raw()),
-      splitTail: () => splitBlock(id, start, false, false, null, ctx.hide(), ctx.deleteSelection(start, end), undefined, "tail_to_first_child"),
+      splitTail: (afterApply) => splitBlock(id, start, false, false, null, ctx.hide(), ctx.deleteSelection(start, end), undefined, "tail_to_first_child", undefined, afterApply),
       edge: edge?.move ?? null, col: edge?.col ?? 0 });
   }
   const open = (key: string, offset: number) => startEditing(key, offset, cellOwner(cell));

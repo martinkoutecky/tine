@@ -176,7 +176,10 @@ export function flatten(parentId: string): boolean {
     const orders: Record<string, readonly string[]> = { [parentId]: order };
     for (const group of groups) orders[group.id] = [];
     if (!replaceChildOrders(orders)) throw new Error("failed to flatten rows");
-    for (const group of groups) if (!group.retain) deleteBlock(group.id);
+    for (const group of groups) {
+      if (!group.retain) deleteBlock(group.id);
+      if (!group.retain && docNode(group.id)) return false;
+    }
     return true;
   }) ?? false;
 }

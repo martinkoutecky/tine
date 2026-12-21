@@ -197,6 +197,7 @@ export function splitBlock(
   occurrenceCollapsed?: boolean,
   intent?: "tail_to_first_child",
   editorText?: string,
+  afterApplyInUnit?: () => boolean,
 ) {
   const node = doc.byId[id];
   if (!node || !blockWritable(id)) return;
@@ -219,7 +220,13 @@ export function splitBlock(
   // With `pending` the gesture is one undo unit: one Undo restores the selected text and the single block.
   const enter = change.focus && admitEditing(change.focus.key, change.focus.editorOffset ?? 0, editingSurface, "enter-split");
   if (change.focus && !enter) return false;
-  commitOutlineChange(change, "split", [node.page], undefined, enter ?? undefined, undefined, pending && (() => pending.write()));
+  let unitOk = true;
+  commitOutlineChange(
+    change, "split", [node.page], undefined, enter ?? undefined, undefined,
+    pending && (() => pending.write()),
+    afterApplyInUnit && (() => (unitOk = afterApplyInUnit())),
+  );
+  if (!unitOk) return false;
 }
 
 /** Tab: make the block the last child of its previous sibling. Returns false
@@ -435,14 +442,14 @@ export function removalExit(change: OutlineChange, reason: "delete-selection" | 
   return active && change.pages.some(page => page.deleted.includes(active)) ? admitExit(reason) : () => {};
 }
 
-/** Remove a block and its subtree (outline::delete). */
-export function deleteBlock(id: string) {
-  if (!blockWritable(id)) return;
+/** Remove a block and its subtree (outline::delete). Returns false when refused. */
+export function deleteBlock(id: string): boolean {
+  if (!blockWritable(id)) return false;
   const pageName = doc.byId[id].page;
   const change = outlineChange({ verb: "delete", keys: [id] }, [pageName]);
-  if ("refused" in change) return;
+  if ("refused" in change) return false;
   const exit = removalExit(change, "delete-block");
-  if (!exit) return;
+  if (!exit) return false;
   const notice = prepareReferenceChangeNotice([id], true);
   const format = pageByName(pageName)?.format ?? "md";
   const removedSidebarIds = new Set<string>();
@@ -456,6 +463,7 @@ export function deleteBlock(id: string) {
     exit();
   });
   notice.show();
+  return true;
 }
 
 /** The one seeder of an empty page's first block: the phantom empty bullet of a

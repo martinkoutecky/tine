@@ -29,10 +29,20 @@ export function commitBlockEdit(tag: string, pages: string | readonly string[], 
 export function commitOutlineChange(
   change: OutlineChange, tag: string, pages = outlineChangePages(change), preservedIds?: readonly string[],
   afterApply?: () => void, aroundApply?: (apply: () => void) => void, beforeApply?: () => void,
-) {
+  afterApplyInUnit?: () => boolean,
+): Promise<TransferResult> {
   const apply = () => aroundApply ? aroundApply(() => applyOutlineChange(change)) : applyOutlineChange(change);
-  if (beforeApply) withUndoUnit(tag, pages, () => { beforeApply(); apply(); });
-  else { pushUndo(tag, pages, preservedIds); apply(); }
+  if (beforeApply || afterApplyInUnit) {
+    const ok = withUndoUnit(tag, pages, () => {
+      beforeApply?.();
+      apply();
+      return afterApplyInUnit ? afterApplyInUnit() : true;
+    });
+    if (!ok) return Promise.resolve({ receiver: null });
+  } else {
+    pushUndo(tag, pages, preservedIds);
+    apply();
+  }
   afterApply?.();
   return markOutlineDirty(change);
 }

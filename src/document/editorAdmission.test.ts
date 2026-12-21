@@ -16,9 +16,10 @@ import {
   takeHistoryEditorSelectionFor,
 } from "./editorController";
 import { deleteBlock, indentBlock, mergeWithNext, outdentBlock, setRaw, splitBlock } from "./edits/blocks";
+import { setCellProperty } from "./edits/properties";
 import { deleteRoots } from "./edits/manyBlocks";
 import { renamePageOnDisk } from "./graphRewrite";
-import { redo, undo, undoTopTag } from "./history";
+import { historyPageOnlyMode, redo, toggleUndoRedoMode, undo, undoTopTag } from "./history";
 import { draftPinned, loadFeed, loadSingle, reloadDisposition, resetStore } from "./workingSet";
 
 beforeAll(() => initParser());
@@ -265,5 +266,47 @@ describe("document admission before mutation", () => {
     expect(editingId()).toBe("aa");
     expect(takeCaretFor("aa")).toBe(4);
     expect(doc.byId.aa).toBeDefined();
+  });
+
+  it.each([
+    { kind: "raw" as const, pageOnly: false },
+    { kind: "raw" as const, pageOnly: true },
+    { kind: "snap" as const, pageOnly: false },
+    { kind: "snap" as const, pageOnly: true },
+  ])("refuses stale $kind redo after an entry guard commits a property (pageOnly=$pageOnly)", ({ kind, pageOnly }) => {
+    primeTwoBlocks();
+    if (historyPageOnlyMode() !== pageOnly) toggleUndoRedoMode();
+    try {
+      if (kind === "raw") {
+        setRaw("aa", "edited");
+      } else {
+        indentBlock("bb", 1);
+      }
+      noteSurfaceFocused("main");
+      startEditing("aa", 2, "pane", "main");
+      expect(undo()).toBe(true);
+      expect(doc.byId.aa.raw).toBe("sample");
+      expect(doc.byId.bb.parent).toBeNull();
+
+      noteSurfaceFocused("main");
+      startEditing("aa", 2, "pane", "main");
+      let committed = false;
+      const commitProp = registerEditEntryGuard(() => {
+        if (!committed) {
+          committed = true;
+          return setCellProperty("aa", "status", "done");
+        }
+        return true;
+      });
+      try {
+        redo();
+        expect(doc.byId.aa.raw).toBe("sample\nstatus:: done");
+        expect(doc.byId.bb.parent).toBeNull();
+      } finally {
+        commitProp();
+      }
+    } finally {
+      if (historyPageOnlyMode()) toggleUndoRedoMode();
+    }
   });
 });

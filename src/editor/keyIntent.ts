@@ -1,7 +1,8 @@
 import { copyIn, folded, rowPosition, type FoldView, type RowHost, type SheetCellCtx } from "../actions";
 import {
   nextVisible, prevVisible, bodyScopeOf, deleteBlock, exitMultilineBlock, indentBlock, insertOutlineAfter,
-  isAnnotationBlock, mergeWithNext, mergeWithPrev, node, outdentBlock, pageByName, removeOwnNumberedList, setRaw, stopOwnNumberedListOnEmptyEnter,
+  isAnnotationBlock, mergeWithNext, mergeWithPrev, node, onDocumentChange, outdentBlock, pageByName, prepareEditEntry,
+  removeOwnNumberedList, setRaw, stopOwnNumberedListOnEmptyEnter,
   type OutlineScope, type PendingEdit,
 } from "../document";
 import { startEditing, type EditorSelection } from "../document";
@@ -26,7 +27,12 @@ const outlineWriters: StructuralWriters = {
   mergeWithPrev,
   mergeWithNext,
   deleteEmptyLeaf(id, focus, surface) {
-    deleteBlock(id);
+    let changed = false;
+    const stop = onDocumentChange(() => { changed = true; });
+    try {
+      if (!prepareEditEntry() || changed) return false;
+    } finally { stop(); }
+    if (!deleteBlock(id)) return false;
     startEditing(focus, 0, null, surface);
     return true;
   },
@@ -84,7 +90,7 @@ export function deleteEmptyCodeKey(e: KeyboardEvent, read: () => string, ctx: {
   e.preventDefault();
   const currentPage = node(id).page;
   const adjacent = [prevVisible(id, scope, "merge"), nextVisible(id, scope, "merge")].find(key => key && node(key)?.page === currentPage);
-  if (adjacent) { deleteBlock(id); startEditing(adjacent, 0, null, surface); }
+  if (adjacent) { if (deleteBlock(id)) startEditing(adjacent, 0, null, surface); }
   else setRaw(id, "", { timetracking: false });
   return true;
 }
@@ -176,8 +182,11 @@ export function outlineKeyIntent(e: KeyboardEvent, read: () => KeyBuffer, ctx: O
   if (back) {
     if (removeOwnNumberedList(id)) { ctx.caret(0); return true; }
     ctx.flushDomDraft?.(raw);
-    if (writers.mergeWithPrev(id, scope, surface)) return true;
-    const current = node(id), next = nextVisible(id, scope, "merge");
+    const current = node(id), prev = prevVisible(id, scope, "merge");
+    if (prev && current && node(prev)?.page === current.page) {
+      return writers.mergeWithPrev(id, scope, surface);
+    }
+    const next = nextVisible(id, scope, "merge");
     return !!(current && !current.children.length && next && node(next)?.page === current.page
       && isEditorEmpty(current.raw, ctx.emptyHide ?? ctx.hide(), format) && writers.deleteEmptyLeaf(id, next, surface));
   }

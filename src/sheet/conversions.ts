@@ -3,7 +3,7 @@ import { splitProps, BUILTIN_HIDE, parseBody, inlineLabel } from "../text";
 import type { OutlineNode } from "../text";
 import type { Inline, TableBlock } from "../text/ast";
 import { utf8ByteToUtf16Offset } from "../render/spans";
-import { blockIsGridView, blockPageReadOnly, deleteBlock, formatForBlock, insertEmptyChildBlock, setBlockProperty, setRaw, withUndoUnit, node as docNode } from "../document";
+import { blockIsGridView, blockPageReadOnly, deleteRoots, formatForBlock, insertEmptyChildBlock, setBlockProperty, setRaw, withUndoUnit, node as docNode } from "../document";
 import { pushToast } from "../toasts";
 import { sheetConfigFromRaw } from "./config";
 
@@ -225,11 +225,11 @@ export function convertGridToPipeTable(id: string): boolean {
   }
 
   return withUndoUnit("sheet:grid-to-pipe-table", [page], () => {
+    // Delete the rows where they stand before mutating the host block so a held
+    // editor inside any row refuses atomically with zero writes.
+    if (rows.length && !deleteRoots(rows)) return false;
     stripTineSheetProps(id);
     appendTableToHead(id, table);
-    // Delete the rows where they stand: a verb sees only blocks reachable from
-    // the page's roots (outline kernel read set), never a detached subtree.
-    for (const rowId of rows) deleteBlock(rowId);
     if (docNode(id)?.children.length) throw new Error("failed to delete grid rows");
     return true;
   }) ?? false;

@@ -1,10 +1,15 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { initParser } from "../text/parse";
-import { blockProperty, blockIsGridView, blockSubtreeMarkdown, resetStore, undo } from "../document";
+import { blockProperty, blockIsGridView, blockSubtreeMarkdown, editingId, endEdit, isDirty, noteSurfaceFocused, redo, registerEditEntryGuard, registerEditExitGuard, resetStore, setRaw, splitBlock, startEditing, undo, undoTopTag } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { pageToDto } from "../document/convert";
 import { doc, setDoc } from "../document/model";
+import { SHEET_CELL_HIDE } from "../text";
+import { cellSel } from "../actions";
+import { gridEditKey } from "./gridEditMove";
+import { handleCellSelectionKey, setCellSel } from "./selection";
+import { convertGridToPipeTable } from "./conversions";
 import type { BlockDto, PageDto } from "../types";
 import {
   deleteColumn,
@@ -864,5 +869,177 @@ describe("sheet hidden metadata transfer class", () => {
     await copySheetSelection(copied);
     expect(splatStructuralSheetSelection({ kind: "cell", gridId: "dst", row: 0, col: 0 }, text)).toBeTruthy();
     expect(doc.byId.target.raw).toBe("Source\nuser:: kept\nid:: target\ncollapsed:: false\ntine.plugin:: target");
+  });
+
+  it("refused grid Enter leaves compact nested grid, ordinary cell, pending selection, and redo intact", () => {
+    const nestedRow = blk("", [blk("Inner")]);
+    const compactCell = blk("Nested grid\ntine.view:: grid", [nestedRow]);
+    compactCell.properties = [["tine.view", "grid"]];
+    const plainCell = blk("Plain cell");
+    const grid = blk("Grid\ntine.view:: grid", [
+      blk("", [plainCell, compactCell]),
+    ]);
+    grid.properties = [["tine.view", "grid"]];
+    loadSingle({ name: "Sheet", kind: "page", title: "Sheet", pre_block: null, blocks: [grid] });
+
+    // Seed a redo entry that must survive refused Enter.
+    setRaw(plainCell.id, "Edited plain");
+    expect(undo()).toBe(true);
+    expect(doc.byId[plainCell.id].raw).toBe("Plain cell");
+
+    const fireEnter = (id: string, col: number, raw: string, start: number, end: number, altKey: boolean) => {
+      let pendingWrites = 0;
+      const nextVisible = raw.slice(0, start) + raw.slice(end);
+      const pendingRaw = id === compactCell.id ? `${nextVisible}\ntine.view:: grid` : nextVisible;
+      const e = new KeyboardEvent("keydown", { key: "Enter", altKey, bubbles: true, cancelable: true });
+      gridEditKey(e, {
+        id,
+        cell: { gridId: grid.id, surfaceId: "main", row: 0, col },
+        command: null,
+        raw,
+        start,
+        end,
+        commit: () => {},
+        softNewline: () => {},
+        edge: null,
+        col: 0,
+        literal: () => false,
+        splitTail: (afterApply?: () => boolean) => splitBlock(
+          id,
+          start,
+          false,
+          false,
+          null,
+          SHEET_CELL_HIDE,
+          { raw: pendingRaw, editorText: nextVisible, write: () => { pendingWrites++; setRaw(id, pendingRaw, { timetracking: false }); } },
+          undefined,
+          "tail_to_first_child",
+          undefined,
+          afterApply,
+        ),
+      });
+      return pendingWrites;
+    };
+
+    noteSurfaceFocused("main");
+    startEditing(compactCell.id, 6, "cell", "main");
+    const denyEntry = registerEditEntryGuard(() => false);
+    try {
+      expect(fireEnter(compactCell.id, 1, "Nested grid", 3, 7, false)).toBe(0);
+      expect(fireEnter(compactCell.id, 1, "Nested grid", 3, 7, true)).toBe(0);
+      expect(doc.byId[compactCell.id].raw).toBe("Nested grid\ntine.view:: grid");
+      expect(doc.byId[compactCell.id].children).toEqual([nestedRow.id]);
+      expect(blockIsGridView(compactCell.id)).toBe(true);
+      expect(editingId()).toBe(compactCell.id);
+      expect(undoTopTag()).toBeNull();
+
+      expect(fireEnter(plainCell.id, 0, "Plain cell", 2, 5, false)).toBe(0);
+      expect(doc.byId[plainCell.id].raw).toBe("Plain cell");
+      expect(doc.byId[plainCell.id].children).toEqual([]);
+      expect(undoTopTag()).toBeNull();
+    } finally {
+      denyEntry();
+    }
+
+    // Prior redo must still be intact after refused grid Enter.
+    redo();
+    expect(doc.byId[plainCell.id].raw).toBe("Edited plain");
+    expect(undo()).toBe(true);
+
+    // Once admitted, Enter on the compact nested grid wraps and splits in one undo step.
+    noteSurfaceFocused("main");
+    startEditing(compactCell.id, 6, "cell", "main");
+    expect(fireEnter(compactCell.id, 1, "Nested grid", 3, 7, false)).toBe(1);
+    expect(doc.byId[compactCell.id].raw).toBe("Nes");
+    expect(doc.byId[compactCell.id].children).toHaveLength(2);
+    const [bullet, host] = doc.byId[compactCell.id].children;
+    expect(doc.byId[bullet].raw).toBe("grid");
+    expect(doc.byId[host].raw).toBe("tine.view:: grid");
+    expect(doc.byId[host].children).toEqual([nestedRow.id]);
+    expect(editingId()).toBe(bullet);
+
+    expect(undo()).toBe(true);
+    expect(doc.byId[compactCell.id].raw).toBe("Nested grid\ntine.view:: grid");
+    expect(doc.byId[compactCell.id].children).toEqual([nestedRow.id]);
+    endEdit("page-navigation");
+  });
+
+  it("refuses compound sheet deletions and structural paste atomically when a target holds a refused editor", async () => {
+    const r0c0 = blk("R0C0", [blk("OldChild0")]);
+    const r0c1 = blk("R0C1");
+    const r0c2 = blk("R0C2");
+    const heldChild = blk("HeldChild");
+    const r1c0 = blk("R1C0");
+    const r1c1 = blk("R1C1", [heldChild]);
+    const r1c2 = blk("R1C2");
+    const r2c0 = blk("R2C0");
+    const r2c1 = blk("R2C1");
+    const r2c2 = blk("R2C2");
+    const row0 = blk("", [r0c0, r0c1, r0c2]);
+    const row1 = blk("", [r1c0, r1c1, r1c2]);
+    const row2 = blk("", [r2c0, r2c1, r2c2]);
+    const grid = blk("Grid\ntine.view:: grid\ntine.col-widths:: 0=120,1=150,2=180\ntine.col-aggregates:: 0=count,1=sum,2=avg", [row0, row1, row2]);
+    grid.properties = [["tine.view", "grid"], ["tine.col-widths", "0=120,1=150,2=180"], ["tine.col-aggregates", "0=count,1=sum,2=avg"]];
+    const srcGrid = blk("Src\ntine.view:: grid", [
+      blk("", [blk("P00"), blk("P01")]),
+      blk("", [blk("P10"), blk("P11")]),
+    ]);
+    srcGrid.properties = [["tine.view", "grid"]];
+    loadSingle({ name: "Sheet", kind: "page", title: "Sheet", pre_block: null, blocks: [grid, srcGrid] });
+
+    const copied = { kind: "range", gridId: srcGrid.id, anchor: { row: 0, col: 0 }, focus: { row: 1, col: 1 } } as const;
+    const { text: copiedText } = sheetSelectionText(copied);
+    await copySheetSelection(copied);
+
+    const snapshot = () => JSON.stringify(pageToDto("Sheet"));
+    const before = snapshot();
+    expect(isDirty("Sheet")).toBe(false);
+
+    noteSurfaceFocused("main");
+    startEditing(heldChild.id, 0, "cell", "main");
+    const denyExit = registerEditExitGuard(() => false);
+    try {
+      // Single row, multi-row, single column, multi-column deletions must all refuse with zero writes.
+      expect(deleteRow(grid.id, 1)).toBe(false);
+      expect(deleteRows(grid.id, 0, 2)).toBe(false);
+      expect(deleteColumn(grid.id, 1)).toBe(false);
+      expect(deleteColumns(grid.id, 0, 2)).toBe(false);
+      expect(snapshot()).toBe(before);
+      expect(blockProperty(grid.id, "tine.col-widths")).toBe("0=120,1=150,2=180");
+      expect(blockProperty(grid.id, "tine.col-aggregates")).toBe("0=count,1=sum,2=avg");
+      expect(isDirty("Sheet")).toBe(false);
+      expect(undoTopTag()).toBeNull();
+
+      // Structural paste over cells including a held child must delete nothing and write nothing.
+      expect(splatStructuralSheetSelection({ kind: "cell", gridId: grid.id, row: 0, col: 0 }, copiedText)).toBeNull();
+      expect(snapshot()).toBe(before);
+      expect(isDirty("Sheet")).toBe(false);
+      expect(undoTopTag()).toBeNull();
+
+      // Grid-to-pipe-table conversion must refuse cleanly without mutating or throwing.
+      expect(convertGridToPipeTable(grid.id)).toBe(false);
+      expect(snapshot()).toBe(before);
+      expect(isDirty("Sheet")).toBe(false);
+
+      // Selection deletion via seam and full-axis ranges must not advance selection on refusal.
+      setCellSel({ kind: "row-seam", gridId: grid.id, surfaceId: "main", at: 1, col: 0, anchor: { row: 1, col: 0 } });
+      const rowSeamBefore = cellSel();
+      expect(handleCellSelectionKey(new KeyboardEvent("keydown", { key: "Delete", bubbles: true, cancelable: true }))).toBe(false);
+      expect(cellSel()).toEqual(rowSeamBefore);
+
+      setCellSel({ kind: "col-seam", gridId: grid.id, surfaceId: "main", at: 1, row: 0, anchor: { row: 0, col: 1 } });
+      const colSeamBefore = cellSel();
+      expect(handleCellSelectionKey(new KeyboardEvent("keydown", { key: "Delete", bubbles: true, cancelable: true }))).toBe(false);
+      expect(cellSel()).toEqual(colSeamBefore);
+
+      setCellSel({ kind: "range", gridId: grid.id, surfaceId: "main", anchor: { row: 0, col: 0 }, focus: { row: 2, col: 2 } });
+      const rangeBefore = cellSel();
+      expect(handleCellSelectionKey(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true }))).toBe(false);
+      expect(cellSel()).toEqual(rangeBefore);
+      expect(snapshot()).toBe(before);
+    } finally {
+      denyExit();
+      endEdit("page-navigation");
+    }
   });
 });

@@ -146,7 +146,11 @@ export function editPages(pages: readonly string[] | null, write: (state: DocSta
   })]);
 }
 
+let writeSeq = 0;
+export const documentWriteCount = (): number => writeSeq;
+
 function writeDocument(pages: readonly string[] | null, wholePages: boolean, args: unknown[]): void {
+  writeSeq++;
   const fieldOnly = args.length === 4 && ((args[0] === "byId" && ["raw", "loadedRaw", "collapsed"].includes(String(args[2])))
     || (args[0] === "pages" && ["preBlock", "title"].includes(String(args[2]))));
   const structural = !fieldOnly && args[0] !== "feed" && args[0] !== "loaded";
