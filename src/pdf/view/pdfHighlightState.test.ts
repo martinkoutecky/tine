@@ -4,7 +4,7 @@ import { backend } from "../../interface/backend";
 import { activatePdfOwnership, drainPdfWork, resetPdfOwnershipForTest } from "../pdfOwnership";
 import type { Highlight } from "../../interface/ipc.gen";
 import {
-  acquirePdfHighlightState, createPdfHighlightState, pdfHighlightSessionCount, rebasePdfHighlights, unusedPdfCrops,
+  acquirePdfHighlightState, createPdfHighlightState, pdfHighlightSessionCount, replayEdits, unusedPdfCrops,
 } from "./pdfHighlightState";
 
 const rect = { left: 2, top: 4, width: 6, height: 8 };
@@ -168,16 +168,16 @@ describe("PDF highlight state", () => {
     const a = highlight("a");
     const b = highlight("b");
     const diskOnly = highlight("disk");
-    expect(rebasePdfHighlights([a, b], [{ ...a, color: "green" }], [
+    expect(replayEdits([a, b], [{ ...a, color: "green" }], [
       { ...a, text: "disk text" }, { ...b, color: "blue" }, diskOnly,
     ])).toEqual([{ ...a, color: "green", text: "disk text" }, diskOnly]);
   });
 
   it("keeps a locally changed highlight when disk deleted its baseline", () => {
     const original = highlight("a");
-    expect(rebasePdfHighlights([original], [{ ...original, color: "green" }], []))
+    expect(replayEdits([original], [{ ...original, color: "green" }], []))
       .toEqual([{ ...original, color: "green" }]);
-    expect(rebasePdfHighlights([original], [original], [])).toEqual([]);
+    expect(replayEdits([original], [original], [])).toEqual([]);
   });
 
   it("retires a crop only after neither committed nor optimistic highlights use it", () => {

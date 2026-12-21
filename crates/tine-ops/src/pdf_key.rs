@@ -2,18 +2,13 @@
 //! Existing suffix policies are explicit: persistence accepts .pdf/.PDF,
 //! preview accepts ASCII case variants. Neither adapter owns sanitization.
 
-#[derive(Clone, Copy)]
-pub enum PdfSuffix {
-    Native,
-    Preview,
-}
-
-pub fn asset_key(pdf_filename: &str, suffix: PdfSuffix) -> String {
-    let stem = match suffix {
-        PdfSuffix::Native => pdf_filename
+/// Preview accepts mixed-case extensions. Persistence uses Logseq's two spellings.
+pub fn asset_key(pdf_filename: &str, preview: bool) -> String {
+    let stem = match preview {
+        false => pdf_filename
             .strip_suffix(".pdf")
             .or_else(|| pdf_filename.strip_suffix(".PDF")),
-        PdfSuffix::Preview => pdf_filename
+        true => pdf_filename
             .get(pdf_filename.len().saturating_sub(4)..)
             .filter(|tail| tail.eq_ignore_ascii_case(".pdf"))
             .map(|_| &pdf_filename[..pdf_filename.len() - 4]),
@@ -79,13 +74,10 @@ mod tests {
             "a/b:c.pdf",
             "résumé.pdf",
         ] {
-            assert_eq!(
-                asset_key(filename, PdfSuffix::Native),
-                asset_key(filename, PdfSuffix::Preview)
-            );
+            assert_eq!(asset_key(filename, false), asset_key(filename, true));
         }
-        assert_eq!(asset_key("Paper.PdF", PdfSuffix::Native), "Paper.PdF");
-        assert_eq!(asset_key("Paper.PdF", PdfSuffix::Preview), "Paper");
+        assert_eq!(asset_key("Paper.PdF", false), "Paper.PdF");
+        assert_eq!(asset_key("Paper.PdF", true), "Paper");
         assert_eq!(legacy_asset_key("Paper-1.pdf"), "paper_1");
     }
 }

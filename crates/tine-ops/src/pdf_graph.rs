@@ -33,41 +33,6 @@ fn optional(store: &Store, id: &FileId) -> io::Result<Option<(String, FileRev)>>
     }
 }
 
-fn merge_highlight(loaded: &Highlight, local: &Highlight, disk: &Highlight) -> Highlight {
-    let local_geometry = local.page != loaded.page || local.position != loaded.position;
-    Highlight {
-        id: local.id.clone(),
-        page: if local_geometry {
-            local.page
-        } else {
-            disk.page
-        },
-        position: if local_geometry {
-            &local.position
-        } else {
-            &disk.position
-        }
-        .clone(),
-        color: if local.color != loaded.color {
-            &local.color
-        } else {
-            &disk.color
-        }
-        .clone(),
-        text: if local.text != loaded.text {
-            &local.text
-        } else {
-            &disk.text
-        }
-        .clone(),
-        image: if local.image != loaded.image {
-            local.image
-        } else {
-            disk.image
-        },
-    }
-}
-
 #[cfg(test)]
 #[path = "pdf_graph_tests.rs"]
 mod tests;
@@ -370,40 +335,12 @@ fn merge(
 ) -> io::Result<Merged> {
     valid_edn(raw)?;
     let disk = pdf::parse_highlights(raw);
-    let have: HashSet<&str> = highlights.iter().map(|h| h.id.as_str()).collect();
-    let disk_by_id: HashMap<&str, &Highlight> = disk.iter().map(|h| (h.id.as_str(), h)).collect();
-    if highlights.iter().any(|local| {
-        base.get(local.id.as_str())
-            .is_some_and(|loaded| *loaded != local && !disk_by_id.contains_key(local.id.as_str()))
-    }) || base.iter().any(|(id, loaded)| {
-        !have.contains(id)
-            && disk_by_id
-                .get(id)
-                .is_some_and(|current| *current != *loaded)
-    }) {
-        return Err(io::Error::new(
-            io::ErrorKind::WouldBlock,
-            "highlight edit conflicts with a concurrent deletion or edit; local changes remain unsaved",
-        ));
-    }
-    let mut merged: Vec<Highlight> = highlights
-        .iter()
-        .filter_map(|local| {
-            match (
-                base.get(local.id.as_str()),
-                disk_by_id.get(local.id.as_str()),
-            ) {
-                (Some(loaded), Some(current)) => Some(merge_highlight(loaded, local, current)),
-                (Some(loaded), None) if *loaded == local => None,
-                _ => Some(local.clone()),
-            }
-        })
-        .collect();
-    for item in &disk {
-        if !have.contains(item.id.as_str()) && !base.contains_key(item.id.as_str()) {
-            merged.push(item.clone());
-        }
-    }
+    let merged = pdf::commit(base, highlights, &disk).ok_or_else(|| {
+        io::Error::new(
+        io::ErrorKind::WouldBlock,
+        "highlight edit conflicts with a concurrent deletion or edit; local changes remain unsaved",
+    )
+    })?;
     // Only highlights this write knows were deleted lose their page block;
     // an annotation whose sidecar entry is unreadable or not yet synced is
     // not ours to remove (L01 H1/H2).

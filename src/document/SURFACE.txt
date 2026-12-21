@@ -200,7 +200,6 @@ pasteAsLinkEdit  # why: moved to its owner; batch/unit-finish-19a-moves
 pasteClipboardPayload
 pdfAssetFile  # why: moved non-rendering helper from render to document; batch-unit-finish-19a-editor
 pdfFileForPage  # why: moved non-rendering helper from render to document; batch-unit-finish-19a-editor
-pdfFileFromPreBlock  # why: moved non-rendering helper from render to document; batch-unit-finish-19a-editor
 peekClipboardPayload  # why: editors and cut inspect the document-owned private payload slot; batch-unit-wactions-home
 persistBlockRefTarget
 pinPageNearViewport  # why: a page a live reference row shows near the viewport is not evicted, or rows evict each other for ever (GH #849); batch-fix-beta-scroll-848-849
@@ -231,6 +230,7 @@ replaceChildOrders
 reportPageLoadRefusal  # why: every refused load is reported the same way; batchJ1
 reportQueryFoldOption  # why: a query macro reports its authored :collapsed? default so the bullet and arrow share one fold; batch-og-query-fold-arrow
 resetStore
+resolveAnnotationPdf  # why: resolve an owned annotation before routing; batch-residue-rust-pdf
 resolveBlockRef
 resolveConflict  # why: one conflict resolution intent; batch03
 resolveGuideBlockRef

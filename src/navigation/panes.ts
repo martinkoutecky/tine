@@ -630,10 +630,13 @@ export function adjustPaneSize(paneId: string, axis: "width" | "height", grow: b
   return false;
 }
 
+function companionPane(source: string): string | null {
+  const root = layoutRoot(windowOfPane(source));
+  return nearestPane(root, source) ?? layoutPaneIds(root).find(id => id !== source) ?? null;
+}
+
 export function openRouteInOtherPane(route: Route, sourcePaneId = focusedPaneId()): string | null {
-  const root = layoutRoot(windowOfPane(sourcePaneId));
-  const ids = layoutPaneIds(root);
-  let target = nearestPane(root, sourcePaneId) ?? ids.find((id) => id !== sourcePaneId) ?? null;
+  let target = companionPane(sourcePaneId);
   const created = !target;
   if (!target) target = splitPane(sourcePaneId, "row", { focusNew: false, automatic: true });
   if (!target) return null;
@@ -693,8 +696,6 @@ export function openPdf(filename: string, label: string, page?: number,
   highlightId?: string, options: OpenPdfOptions = {}): PdfRoute | null {
   const sourcePaneId = options.sourcePaneId && allPaneIds().includes(options.sourcePaneId)
     ? options.sourcePaneId : focusedPaneId();
-  const sourceRoot = layoutRoot(windowOfPane(sourcePaneId));
-  const ids = layoutPaneIds(sourceRoot);
   const existing = options.anotherView ? null : pdfTab(filename);
   if (existing) {
     const router = paneRouter(existing.paneId);
@@ -723,7 +724,7 @@ export function openPdf(filename: string, label: string, page?: number,
     paneRouter(sourcePaneId).openRoute(route);
     return route;
   }
-  const companion = nearestPane(sourceRoot, sourcePaneId) ?? ids.find((id) => id !== sourcePaneId) ?? null;
+  const companion = companionPane(sourcePaneId);
   if (companion) {
     paneRouter(companion).openInNewTab(route, !options.background);
     if (!options.background) focusPane(companion);
@@ -743,7 +744,7 @@ export function openPdfNotes(sourcePaneId: string, notesPage: string, block?: st
     else router.openPageTarget(fromRow({ name: notesPage, pageKind: "page" }));
     return sourcePaneId;
   }
-  const targetPaneId = nearestPane(layoutRoot(windowOfPane(sourcePaneId)), sourcePaneId);
+  const targetPaneId = companionPane(sourcePaneId);
   if (targetPaneId) {
     const router = paneRouter(targetPaneId);
     const existing = findReusableTab(router.tabs(), { notesPage });

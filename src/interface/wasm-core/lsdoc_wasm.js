@@ -2701,6 +2701,32 @@ function __tine_raw_render_block_html(raw, is_org) {
 }
 
 /**
+ * Rebase optimistic edits using the sidecar merge. Linear in supplied bytes.
+ * @param {string} json
+ * @returns {string}
+ */
+function __tine_raw_replay_highlights(json) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passStringToWasm0(json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.replay_highlights(ptr0, len0);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+}
+
+/**
  * Native date-token grammar (`tine_config::date::JournalFormat::resolve_token`):
  * the `yyyymmdd` ordinal the token names on `(year, month, day)`, or `None`.
  * @param {string} tok
@@ -3533,6 +3559,7 @@ export const raw_byte_of_editor = __tineGuard("raw_byte_of_editor", __tine_raw_r
 export const reference_target_name = __tineGuard("reference_target_name", __tine_raw_reference_target_name);
 export const removal_refs_json = __tineGuard("removal_refs_json", __tine_raw_removal_refs_json);
 export const render_block_html = __tineGuard("render_block_html", __tine_raw_render_block_html);
+export const replay_highlights = __tineGuard("replay_highlights", __tine_raw_replay_highlights);
 export const resolve_date_token = __tineGuard("resolve_date_token", __tine_raw_resolve_date_token);
 export const search_fold = __tineGuard("search_fold", __tine_raw_search_fold);
 export const search_matches = __tineGuard("search_matches", __tine_raw_search_matches);

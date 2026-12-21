@@ -3,8 +3,11 @@
 // the highlight text and clicking the swatch jumps to the PDF. Detection + the
 // bits the renderer needs, kept out of Block.tsx.
 
-import { readPageProperty, pageHeaderProperties } from "./edits/properties";
-import type { BlockDto, Format } from "../types";
+import { pageHeaderProperties } from "./edits/properties";
+import { loadedPage } from "./model";
+import { backend } from "../interface";
+import { graphOwner, readOwned } from "../owned";
+import type { BlockDto, Format, PageDto, PageKind } from "../types";
 import { facetsOf, isAnnotationProperties } from "../text";
 import { pdf_asset_file } from "../interface/wasm/lsdoc_wasm.js";
 
@@ -33,13 +36,23 @@ export function annotationInfoForBlock(block: Pick<BlockDto, "raw" | "properties
   return annotationInfo(block.properties ?? facetsOf(block.raw, format).properties);
 }
 
-/** Resolve a page pre-block's PDF path to the asset basename. Logseq writes
- * `file-path::` in Markdown and `#+FILE-PATH:` in Org; both values extend to
- * end-of-line so filenames containing spaces remain usable. */
-export function pdfFileFromPreBlock(preBlock: string | null | undefined, format: Format = "md"): string | null {
-  const properties = pageHeaderProperties({ name: "", kind: "page", title: "",
-    preBlock: preBlock ?? null, roots: [], format, readOnly: true, guide: false });
-  return pdfBasename(properties.find(([key]) => key === "file-path")?.[1]);
+/** Resolve one file-path property from a live header or a read preamble. */
+export function pdfFileForPage(source: string | Pick<PageDto, "pre_block" | "format">): string | null {
+  const page = typeof source === "string" ? loadedPage(source) : source;
+  const path = page && pageHeaderProperties(page).find(([key]) => key.toLowerCase() === "file-path")?.[1];
+  return path ? pdfAssetFile(path) || null : null;
+}
+
+/** Supply the current annotation target once, synchronously for a live path.
+ * One owned read on a miss. A retired read has no consumer. */
+export async function resolveAnnotationPdf(name: string, kind: PageKind, use: (file: string | null) => void) {
+  let file = pdfFileForPage(name);
+  if (!file) {
+    const read = await readOwned(graphOwner(), backend().getPage(name, kind));
+    if (read.kind === "stale") return;
+    file = read.value && pdfFileForPage(read.value);
+  }
+  use(file);
 }
 
 /** The PDF's name for the reader and the sidecar keys: its path under
@@ -48,15 +61,4 @@ export function pdfFileFromPreBlock(preBlock: string | null | undefined, format:
  * absolute path elsewhere) keeps only its basename. O(path bytes). */
 export function pdfAssetFile(path: string): string {
   return pdf_asset_file(path);
-}
-
-function pdfBasename(path: string | null | undefined): string | null {
-  if (!path) return null;
-  return pdfAssetFile(path) || null;
-}
-
-/** Resolve the PDF filename for an annotation block from its owning hls__ page's
- *  `file-path::` property. */
-export function pdfFileForPage(pageName: string): string | null {
-  return pdfBasename(readPageProperty(pageName, "file-path"));
 }

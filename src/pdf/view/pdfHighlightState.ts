@@ -1,3 +1,4 @@
+import { replay_highlights } from "../../interface/wasm/lsdoc_wasm.js";
 import { msg, t } from "../../i18n";
 import { createSignal } from "solid-js";
 import { backend } from "../../interface";
@@ -15,27 +16,10 @@ type Crop = { page: number; stamp: number };
 /** Rebase local field edits and deletions from the committed set onto a fresh
  * disk set. Disk-only additions survive; a changed local highlight survives a
  * disk deletion. Cost is linear in the number of highlights. */
-export function rebasePdfHighlights(committed: Highlight[], visible: Highlight[], disk: Highlight[]): Highlight[] {
-  const old = new Map(committed.map((h) => [h.id, h]));
-  const local = new Map(visible.map((h) => [h.id, h]));
-  const diskIds = new Set(disk.map((h) => h.id));
-  const next = disk.filter((h) => !old.has(h.id) || local.has(h.id)).map((h) => {
-    const before = old.get(h.id), edit = local.get(h.id);
-    if (!before || !edit) return edit ?? h;
-    const geometryChanged = edit.page !== before.page || JSON.stringify(edit.position) !== JSON.stringify(before.position);
-    return {
-      ...h,
-      page: geometryChanged ? edit.page : h.page,
-      position: geometryChanged ? edit.position : h.position,
-      color: edit.color !== before.color ? edit.color : h.color,
-      text: edit.text !== before.text ? edit.text : h.text,
-      image: edit.image !== before.image ? edit.image : h.image,
-    };
-  });
-  for (const h of visible) {
-    if (!diskIds.has(h.id) && (!old.has(h.id) || JSON.stringify(h) !== JSON.stringify(old.get(h.id)))) next.push(h);
-  }
-  return next;
+export function replayEdits(committed: Highlight[], visible: Highlight[], disk: Highlight[]): Highlight[] {
+  // Keep geometry opaque to the bridge. JS coordinates retain their exact precision.
+  const input = JSON.stringify([committed, visible, disk], (k, v) => k === "position" ? JSON.stringify(v) : v);
+  return JSON.parse(replay_highlights(input), (k, v) => k === "position" ? JSON.parse(v) : v);
 }
 
 /** Return pending area crops absent from both the committed response and the
@@ -193,7 +177,7 @@ export function createPdfHighlightState(options: PdfHighlightStateOptions) {
       // this write's snapshot onto the merged result, so a highlight the merge
       // added (another device, OG) is not sent back as a deletion, and an edit
       // that restores an earlier value still counts as an edit.
-      if (!landingOwner()) setHighlights(rebasePdfHighlights(submitted, highlights(), result.value));
+      if (!landingOwner()) setHighlights(replayEdits(submitted, highlights(), result.value));
       for (const [id, crop] of pendingCrops) {
         if (result.value.some((h) => h.id === id && h.image === crop.stamp)) pendingCrops.delete(id);
       }
@@ -272,7 +256,7 @@ export function createPdfHighlightState(options: PdfHighlightStateOptions) {
     try {
       const result = await readOwned(graphCurrent, backend().readHighlights(filename));
       if (result.kind === "stale") return;
-      const next = rebasePdfHighlights(committed, highlights(), result.value);
+      const next = replayEdits(committed, highlights(), result.value);
       committed = result.value;
       edit(next);
       setConflict(false);
@@ -310,7 +294,7 @@ export function createPdfHighlightState(options: PdfHighlightStateOptions) {
       return true;
     }
     loaded = true;
-    setHighlights(rebasePdfHighlights(committed, highlights(), items));
+    setHighlights(replayEdits(committed, highlights(), items));
     committed = items;
     return true;
   };

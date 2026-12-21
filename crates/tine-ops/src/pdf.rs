@@ -61,6 +61,85 @@ pub struct PdfState {
     pub scale: Option<f64>,
 }
 
+trait Entry: Clone + PartialEq {
+    fn id(&self) -> &str;
+    fn overlay(&self, base: &Self, disk: &Self) -> Self;
+}
+
+macro_rules! entry {
+    (native, $h:ident, id) => ($h.id.as_str());
+    (wire, $h:ident, id) => ($h["id"].as_str().unwrap());
+    (native, $h:ident, $k:ident) => ($h.$k);
+    (wire, $h:ident, $k:ident) => ($h[stringify!($k)]);
+    (impl $r:ident, $t:ty, $(($($k:ident),+)),+) => {
+        impl Entry for $t {
+            fn id(&self) -> &str { entry!($r, self, id) }
+            fn overlay(&self, base: &Self, disk: &Self) -> Self {
+                let mut next = disk.clone();
+                $(if $(entry!($r, self, $k) != entry!($r, base, $k))||+ {
+                    $(entry!($r, next, $k).clone_from(&entry!($r, self, $k));)+
+                })+
+                next
+            }
+        }
+    };
+    ($($g:tt)*) => {
+        #[cfg(feature = "store")]
+        entry!(impl native, Highlight, $($g)*);
+        entry!(impl wire, serde_json::Value, $($g)*);
+    };
+}
+entry!((page, position), (color), (text), (image));
+
+type Base<'a, H> = HashMap<&'a str, &'a H>;
+
+/// Apply a queued edit or Keep Mine over a newer sidecar. O(input bytes).
+pub fn replay(json: &str) -> serde_json::Result<String> {
+    let input: serde_json::Value = serde_json::from_str(json)?;
+    let rows = |i: usize| input[i].as_array().unwrap().as_slice();
+    let old = rows(0).iter().map(|h| (h.id(), h)).collect();
+    serde_json::to_string(&reconcile(&old, rows(1), rows(2), false).unwrap())
+}
+
+#[cfg(feature = "store")]
+pub(crate) fn commit(
+    base: &Base<Highlight>,
+    local: &[Highlight],
+    disk: &[Highlight],
+) -> Option<Vec<Highlight>> {
+    reconcile(base, local, disk, true)
+}
+
+// Commit keeps submitted order and refuses edit/delete conflicts. Replay
+// keeps fresh order and applies local intent even across such a conflict.
+fn reconcile<H: Entry>(base: &Base<H>, local: &[H], disk: &[H], commit: bool) -> Option<Vec<H>> {
+    let (first, rest) = if commit { (local, disk) } else { (disk, local) };
+    let seen: HashSet<_> = first.iter().map(H::id).collect();
+    let other: HashMap<_, _> = rest.iter().map(|h| (h.id(), h)).collect();
+    let mut next = Vec::with_capacity(first.len());
+    for (primary, rows) in [(true, first), (false, rest)] {
+        for h in rows {
+            if !primary && seen.contains(h.id()) {
+                continue;
+            }
+            let old = base.get(h.id()).copied();
+            let peer = primary.then(|| other.get(h.id()).copied()).flatten();
+            // A native deletion compares the same last disk occurrence as an edit.
+            let current = if commit && !primary { other[h.id()] } else { h };
+            next.push(match (old, peer) {
+                (Some(b), Some(d)) if commit => h.overlay(b, d),
+                (Some(b), Some(l)) => l.overlay(b, h),
+                (None, Some(l)) if !commit => l.clone(),
+                (Some(b), None) if b == current => continue,
+                (Some(_), None) if commit => return None,
+                (Some(_), None) if primary => continue,
+                _ => h.clone(),
+            });
+        }
+    }
+    Some(next)
+}
+
 // ----------------------------------------------------------------- EDN <-> model
 
 fn kw(s: &str) -> Edn {
@@ -444,7 +523,7 @@ pub(crate) fn parse_sidecar(source: &str) -> Option<Edn> {
 /// every non-alphanumeric to `_`, which diverged from OG and collided distinct
 /// PDFs — see `legacy_asset_key` for the read-fallback/migration path.)
 pub fn asset_key(pdf_filename: &str) -> String {
-    crate::pdf_key::asset_key(pdf_filename, crate::pdf_key::PdfSuffix::Native)
+    crate::pdf_key::asset_key(pdf_filename, false)
 }
 
 /// Read-fallback identity for highlights from pre-launch Tine versions.
