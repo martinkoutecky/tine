@@ -147,9 +147,7 @@ impl Graph {
     pub(crate) fn in_memory_with_config(files: Vec<MemoryFile>) -> io::Result<Graph> {
         let root = PathBuf::from(MEMORY_ROOT);
         let files = Files::new(&root, files)?;
-        let graph = Self::open_from(root, FileSource::Memory(Arc::new(files)));
-        graph.require_open_layout()?;
-        Ok(graph)
+        Self::checked_source(root, FileSource::Memory(Arc::new(files)))
     }
 
     /// Replace files of a graph [`Self::in_memory_with_config`] built
@@ -175,11 +173,12 @@ impl Graph {
                 .expect("a read that keeps no previous config answers");
             self.set_config_read(read)
         });
+        let config = self.current_config();
         let replaced: Vec<Replaced> = (undo.iter())
             .map(|(rel, before)| Replaced {
                 rel: rel.clone(),
                 existed: before.is_some(),
-                page: super::graph_text_eligible(&self.root, &self.root.join(rel), &self.config),
+                page: super::graph_text_eligible(&self.root, &self.root.join(rel), &config),
             })
             .collect();
         let checked = (replaced.iter().zip(&written))
@@ -198,8 +197,8 @@ impl Graph {
             (self.memory_files()?.replace(inverse)).expect("an inverse change applies");
             return Err(error);
         }
-        if reread {
-            self.install_config(self.config.clone());
+        if before.is_some_and(|(old, _, _)| old.build_key() != config.build_key()) {
+            self.invalidate_cache();
         }
         Ok((replaced, reread))
     }

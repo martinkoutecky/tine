@@ -58,7 +58,7 @@ pub fn publication_page_identities(
                 })
         })
         .transpose()?;
-    Ok((graph.config, pages, generated))
+    Ok(((*graph.current_config()).clone(), pages, generated))
 }
 
 // `same_file::Handle` keeps its Windows handle open without FILE_SHARE_DELETE,
