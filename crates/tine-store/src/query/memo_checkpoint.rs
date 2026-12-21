@@ -1,8 +1,9 @@
 //! The query memo in launch-checkpoint form (storage spec §7.6, ADR 0070):
-//! the memo of the captured generation, written whole and loaded back as that
-//! generation's memo. The launch diff then carries it exactly as any
-//! publication carries a memo (`ReadSnapshot::carry_memos_from`); nothing
-//! here decides validity.
+//! the memo of the captured generation, minus link-reading plans and block
+//! answers referencing pages whose live runtime ids differ from launch
+//! positional ids (`exclude_sources`). The launch diff then carries the
+//! remaining entries exactly as any publication carries a memo
+//! (`ReadSnapshot::carry_memos_from`).
 //!
 //! Result DTOs keep their JSON shape (internally tagged and flattened serde
 //! forms that a positional format cannot read), so they travel as JSON text
@@ -92,6 +93,23 @@ struct MemoParts {
 /// One generation's query memo, as captured (clones of `Arc`s; the encoding
 /// work happens when it is serialized, off the store writer).
 pub(crate) struct MemoState(Memo);
+
+impl MemoState {
+    /// Drop memoized block answers referencing any page key in `changed`.
+    /// Page-only answers carry physical paths and no block write targets, so
+    /// they stay warm even if another page's title matches a path string.
+    pub(crate) fn exclude_sources(&mut self, changed: &HashSet<String>) {
+        self.0.entries.retain(|_, entry| {
+            matches!(
+                &entry.answer,
+                Answer::Result(Ok(result))
+                    if matches!(result.rows, super::QueryRows::Page { .. })
+            ) || entry.pages.is_disjoint(changed)
+        });
+        self.0.lru.retain(|key| self.0.entries.contains_key(key));
+        self.0.bytes = self.0.entries.values().map(|entry| entry.bytes).sum();
+    }
+}
 
 impl QueryMemo {
     /// This memo as it stands, or `None` when nothing was ever memoized.

@@ -308,6 +308,7 @@ pub(super) struct ChangeSummary {
     props: BTreeMap<String, BTreeSet<String>>,
     inventory_changed: bool,
     full: bool,
+    id_epoch: u64,
     #[serde(skip)]
     day: Option<i64>,
 }
@@ -344,6 +345,7 @@ impl Snapshot {
             rev: self.rev.0.to_string(),
             inventory_changed,
             full: names_changed || paths.len() > 32,
+            id_epoch: self.id_epoch,
             day: Some(tine_core::date::JournalDate::today().ordinal_key()),
             ..Default::default()
         };

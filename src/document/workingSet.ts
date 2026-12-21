@@ -1,12 +1,12 @@
 import { type PageDto, type BlockDto, type PageKind } from "../types";
 import { activatePageInstance, pageInstanceGeneration, pageInstanceGenerations, retirePageInstance } from "./instance";
-import { baseRevFor, deletePageOnDisk, forgetSaveState, hostBlocksReload, hostHolds, isConflicted, pageFrozen, rekeyPage, releaseHolds, setBaseRev, unsettledPages, untombstone } from "./host/wiring";
+import { advanceResultsEpoch, baseRevFor, deletePageOnDisk, forgetSaveState, hostBlocksReload, hostHolds, isConflicted, pageFrozen, rekeyPage, releaseHolds, setBaseRev, unsettledPages, untombstone } from "./host/wiring";
 import { clearCollapseEpochs, doc, hydrateWorkingSet, setDoc, setPageKind, FeedPage, pageByName } from "./model";
 import { batch } from "solid-js";
 import { produce } from "solid-js/store";
-import { purgePageNodes, toFeedPage, reconcileLoadedPage, emptyPage, foldMarkedPageHeader, formatOfFile } from "./convert";
+import { purgePageNodes, toFeedPage, reconcileLoadedPage, emptyPage, foldMarkedPageHeader, formatOfFile, toLoadablePage, trimBlockTrailingSpace } from "./convert";
 import { invalidateAllMatrixDimensions, clearMatrixDimensionCache } from "../sheet/matrix";
-import { invalidateUndoForPage, clearUndoHistory } from "./history";
+import { invalidateUndoForPage, clearUndoHistory, rekeyHistory } from "./history";
 import { captureBinding, bindingCurrent, invalidateBinding } from "../binding";
 import { readOwned, type Owner, bindingOwner } from "../owned";
 import { backend } from "../backend";
@@ -75,26 +75,27 @@ function upsertPage(dto: PageDto & { id?: string }) {
   // nothing" bug. If the incoming content is identical to what we already have, just
   // refresh the save baseline and keep the working copy + undo intact. A GENUINE
   // external change (content differs) still reloads + invalidates (data-safety #42).
-  if (existing && pageContentMatches(dto, existing)) {
+  const contentMatch = existing ? matchPageContent(dto, existing) : null;
+  if (contentMatch?.sameIds) {
     adoptFileKind(dto);
     setBaseRev(dto.name, dto.rev ?? null);
     return;
   }
-  // Replacing an already-loaded copy means the page's content changed under us
-  // (a conflict-resolution / watcher reload). Any undo entry predating this reload
-  // is stale — replaying it would clobber the just-loaded (external) version, so
-  // drop those entries. (A first load has no prior entries → no-op.)
   const replacing = !!existing;
+  const oldGen = contentMatch ? pageInstanceGeneration(dto.name) : null;
   // Admission has already protected unsaved input and pinned compositions.
-  // Keep an unchanged editor mounted; if its own block changes, carry its
-  // context to that block's new copy with the caret clamped. The old editor's
-  // removal blur neither writes nor ends the carried edit (`replacedUnderEditor`).
+  // Keep an unchanged editor mounted; if its own block changes (or its runtime
+  // id shifts on an identical-content rebuild), carry its context to that
+  // block's new copy with the caret clamped. The old editor's removal blur
+  // neither writes nor ends the carried edit (`replacedUnderEditor`).
   const carried = existing ? editorOnPage(dto) : null;
   const sameFile = existing && existing.id === dto.id && existing.kind === dto.kind;
   const edited = editingId();
-  // Carry only an editor whose own loaded block changes. An offscreen update
-  // keeps the focused textarea and its native selection exactly as they are.
-  const editorChanges = edited && carried && (!sameFile || !dtoHasSameEditor(dto, edited));
+  const editorChanges = edited && carried && (
+    contentMatch
+      ? contentMatch.idMap.get(edited) !== edited
+      : (!sameFile || !dtoHasSameEditor(dto, edited))
+  );
   // Record the load baseline (the on-disk rev) so saves conflict against it.
   setBaseRev(dto.name, dto.rev ?? null);
   batch(() => {
@@ -114,7 +115,13 @@ function upsertPage(dto: PageDto & { id?: string }) {
   });
   activatePageInstance(dto.name);
   invalidateAllMatrixDimensions();
-  if (replacing) invalidateUndoForPage(dto.name);
+  if (contentMatch) {
+    adoptFileKind(dto);
+    rekeyHistory(dto.name, oldGen, pageInstanceGeneration(dto.name), contentMatch.idMap);
+    advanceResultsEpoch();
+  } else if (replacing) {
+    invalidateUndoForPage(dto.name);
+  }
 }
 
 /** Whether a file holds a journal day is the store's answer (`page_entry_in`:
@@ -197,35 +204,35 @@ function reopenEditor(pageName: string, carried: CarriedEditor): void {
   else startEditing(id, 0);
 }
 
-/** Whether a reload DTO carries the SAME content (page-property pre-block + every
- *  block's raw + tree shape, ignoring block ids) as the page already in memory —
- *  i.e. a self-write echo, not a real external change. Lets `upsertPage` skip a
- *  needless reload that would otherwise reset block identities and invalidate the
- *  undo history for content we already hold. */
-function pageContentMatches(dto: PageDto & { id?: string }, page: FeedPage): boolean {
-  if ((dto.id ?? "") !== (page.id ?? "")) return false;
-  if ((dto.format ?? "md") !== page.format) return false;
-  // An open page-header editor is the pre-block shown as a root (J5): compare
-  // the file's form, or the host's answer to the editor's own Open reads as
-  // a change and the reload moves the editor off the header.
+/** Match `dto` against an already-loaded `page` by content (pre-block + every
+ *  block's raw + tree shape). Returns null when content differs; otherwise
+ *  returns the 1-to-1 `oldId -> newId` map and whether every block id already
+ *  matches. Same content + same ids is a no-op echo; same content + shifted ids
+ *  reconciles ids in place while preserving an open editor and undo history. */
+function matchPageContent(
+  dto: PageDto & { id?: string },
+  page: FeedPage,
+): { idMap: Map<string, string>; sameIds: boolean } | null {
+  if ((dto.id ?? "") !== (page.id ?? "")) return null;
+  if ((dto.format ?? "md") !== page.format) return null;
   const folded = foldMarkedPageHeader(page);
-  if (!folded || (dto.pre_block ?? null) !== (folded.preBlock ?? null)) return false;
+  if (!folded || (dto.pre_block ?? null) !== (folded.preBlock ?? null)) return null;
   const roots = folded.rootIds;
-  // A file with no body (0 bytes, or page properties only) is shown as one empty
-  // bullet (`toLoadablePage`, `ensureEmptyBlock`), and saving that bullet writes
-  // no body: the same content. Otherwise the host's answer to the Open that a
-  // click on the bullet sends (or the echo of emptying a page) replaced the page
-  // under the new editor, which found no block and closed (GH #689).
+  const idMap = new Map<string, string>();
   if (dto.blocks.length === 0 && roots.length === 1) {
     const only = doc.byId[roots[0]];
-    if (only && only.raw.trim() === "" && only.children.length === 0) return true; // same rule as pageToDto
+    if (only && only.raw.trim() === "" && only.children.length === 0) return { idMap, sameIds: true };
   }
-  const eq = (b: BlockDto, id: string): boolean => {
+  if (dto.blocks.length !== roots.length) return null;
+  let sameIds = true;
+  const visit = (b: BlockDto, id: string): boolean => {
     const n = doc.byId[id];
-    if (!n || n.raw !== b.raw || n.children.length !== b.children.length) return false;
-    return b.children.every((cb, i) => eq(cb, n.children[i]));
+    if (!n || (n.raw !== b.raw && (n.loadedRaw === n.raw || trimBlockTrailingSpace(n.raw) !== b.raw)) || n.children.length !== b.children.length) return false;
+    if (b.id && b.id !== id) { sameIds = false; idMap.set(id, b.id); }
+    else idMap.set(id, id);
+    return b.children.every((cb, i) => visit(cb, n.children[i]));
   };
-  return dto.blocks.length === roots.length && dto.blocks.every((b, i) => eq(b, roots[i]));
+  return dto.blocks.every((b, i) => visit(b, roots[i])) ? { idMap, sameIds } : null;
 }
 
 /** Why a requested page file did not take its name slot (GH #254 family;
@@ -282,10 +289,12 @@ export function ensurePageLoaded(dto: PageDto & { id?: string }): PageLoadRefusa
   const existing = doc.pages.find((p) => p.name === dto.name);
   if (existing && (existing.id ?? "") === (dto.id ?? "")) {
     // Same-content hydration still carries new disk authority (master
-    // ba80a151e9a2): after a Concord resolution the winner can be open with an
-    // older baseline, and the next ordinary edit would look like a new
-    // conflict. Only a clean page whose content equals the DTO adopts its rev.
-    if (dto.rev !== undefined && reloadDisposition(dto.name) === "reload" && pageContentMatches(dto, existing)) setBaseRev(dto.name, dto.rev);
+    // ba80a151e9a2) and fresh runtime block ids after an index rebuild.
+    if (dto.rev !== undefined && reloadDisposition(dto.name) === "reload") {
+      const match = matchPageContent(dto, existing);
+      if (match && !match.sameIds) { upsertPage(dto); return null; }
+      if (match) setBaseRev(dto.name, dto.rev);
+    }
     adoptFileKind(dto);
     return null;
   }
@@ -512,6 +521,40 @@ export function reloadPageIfStillSafe(name: string, dto: PageDto & { id?: string
   if (reloadDisposition(name, dto.id ?? null) !== "reload") return false;
   upsertPage(dto);
   return true;
+}
+
+/** Drop clean offscreen working-set pages and refresh clean visible/held ones
+ * after the store assigns fresh positional runtime block ids (`idEpoch` move).
+ * Called inside `beginResultsChange()` so no result action runs mid-refresh. */
+export async function refreshForRebuild(): Promise<void> {
+  const owner = bindingOwner();
+  const pins = pinnedPages(true);
+  const snapshot = doc.pages.filter((page) => !page.guide && !page.readOnly && !!page.id)
+    .map((page) => ({ name: page.name, kind: page.kind, id: page.id! }));
+  for (const page of snapshot) {
+    if (!owner()) return;
+    if (!pageByName(page.name)) continue;
+    if (!pins.has(page.name) && reloadDisposition(page.name) === "reload") {
+      forgetPage(page.name);
+      continue;
+    }
+    if (hostBlocksReload(page.name)) continue;
+    if (isBlockMoving() || draftPinned(page.name)) {
+      whenPageReplaceable(page.name, "rebuild-refresh", () => {
+        void refreshForRebuild().catch((error) => reportUiFailure("page-refresh", error));
+      });
+      continue;
+    }
+    const result = await readOwned(owner, backend().getPageByPath(page.id));
+    if (result.kind !== "current" || !result.value) continue;
+    const current = doc.pages.find((p) => p.name === page.name);
+    if (!current || hostBlocksReload(page.name) || isBlockMoving() || draftPinned(page.name)) continue;
+    const loaded = toLoadablePage(result.value, page.name);
+    // Rebuild refresh rekeys identical content and reloads a clean same-rev
+    // parser-reshaped page (e.g. Org heading split); genuine disk edits
+    // (different rev) follow normal watcher / PageHost conflict and Always-Ask delivery.
+    if (matchPageContent(loaded, current) || (loaded.rev != null && loaded.rev === baseRevFor(page.name))) upsertPage(loaded);
+  }
 }
 
 /** After a PDF highlight write changed an `hls__` page on disk, refresh its

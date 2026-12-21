@@ -3366,7 +3366,6 @@ impl Graph {
         }
         // A failed read must not fall through to a stale cached DTO.
         let content = read?;
-        let rev = Some(content_rev(&content));
         // Serve from the cache if it's ALREADY built, but never trigger a build
         // here: a cold-cache `with_pages` would synchronously parse the entire
         // graph just to return one page, making first paint scale with graph size
@@ -3378,18 +3377,13 @@ impl Graph {
         if cache_ready {
             if let Some(mut dto) = self.peek_cached_page(entry) {
                 dto.read_only = read_only_org(&entry.path, &content);
-                dto.rev = rev;
+                dto.rev = Some(content_rev(&content));
                 return Ok(dto);
             }
         }
         // Cache miss: parse the bytes we already read (propagate the original read
         // error if it failed).
-        let mut doc = parse_doc(&entry.path, &content);
-        assign_doc_runtime_ids(&mut doc.roots, entry.rel_path_str());
-        let mut dto = page_dto(entry, &doc);
-        dto.read_only = read_only_org(&entry.path, &content);
-        dto.rev = rev;
-        Ok(dto)
+        Ok(self.dto_of(entry, &entry.path, &content, None))
     }
 
     /// Directly read the caller-selected file, including a duplicate-day stray;
@@ -3405,7 +3399,7 @@ impl Graph {
             Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
             Err(e) => return Err(e),
         };
-        Ok(Some(Self::dto_of(&entry, abs, &content)))
+        Ok(Some(self.dto_of(&entry, abs, &content, None)))
     }
 
     /// The DTO of `bytes` as the page file at `abs`, as a read of that file
@@ -3416,6 +3410,17 @@ impl Graph {
         abs: &Path,
         bytes: &[u8],
     ) -> io::Result<Option<PageDto>> {
+        self.page_dto_for_bytes_with_own(abs, bytes, None)
+    }
+
+    /// [`Self::page_dto_for_bytes`], keeping `own`'s runtime block ids on exact
+    /// content equality when an unsaved host buffer precedes its publication.
+    pub(crate) fn page_dto_for_bytes_with_own(
+        &self,
+        abs: &Path,
+        bytes: &[u8],
+        own: Option<&tine_core::doc::Document>,
+    ) -> io::Result<Option<PageDto>> {
         validate_parse_bytes_for_path(bytes, abs)?;
         let content = std::str::from_utf8(bytes)
             .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
@@ -3424,11 +3429,26 @@ impl Graph {
         let Some(entry) = self.page_entry_in(abs, Some(content)) else {
             return Ok(None);
         };
-        Ok(Some(Self::dto_of(&entry, abs, content)))
+        Ok(Some(self.dto_of(&entry, abs, content, own)))
     }
 
-    fn dto_of(entry: &PageEntry, abs: &Path, content: &str) -> PageDto {
+    fn dto_of(
+        &self,
+        entry: &PageEntry,
+        abs: &Path,
+        content: &str,
+        own: Option<&tine_core::doc::Document>,
+    ) -> PageDto {
         let mut doc = parse_doc(abs, content);
+        if let Some(own) = own.filter(|own| **own == doc) {
+            carry_saved_runtime_ids(&mut doc.roots, &own.roots);
+        } else {
+            self.with_cached(abs, |row| {
+                if let Some((_, indexed)) = row.filter(|(_, indexed)| **indexed == doc) {
+                    carry_saved_runtime_ids(&mut doc.roots, &indexed.roots);
+                }
+            });
+        }
         assign_doc_runtime_ids(&mut doc.roots, entry.rel_path_str());
         let mut dto = page_dto(entry, &doc);
         dto.read_only = read_only_org(abs, content);

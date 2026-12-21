@@ -196,7 +196,11 @@ fn page_mail(store: &Store, key: PageKey, mail: Mail, facts: MailFacts) -> PageM
             },
             None => MailText::NoFile,
             Some(bytes) => match crate::bench_events::mail_parse(&facts.spelling, || {
-                graph.page_dto_for_bytes(&graph.root.join(&facts.spelling), bytes)
+                graph.page_dto_for_bytes_with_own(
+                    &graph.root.join(&facts.spelling),
+                    bytes,
+                    facts.submitted.as_ref(),
+                )
             }) {
                 Ok(Some(dto)) => MailText::Page { dto: Box::new(dto) },
                 Ok(None) => MailText::Unreadable {

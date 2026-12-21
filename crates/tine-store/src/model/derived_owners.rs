@@ -7,6 +7,29 @@
 use super::*;
 
 impl Graph {
+    /// Current runtime-id epoch: advances whenever the cache assigns fresh
+    /// positional runtime ids.
+    pub(crate) fn id_epoch(&self) -> u64 {
+        self.derived.id_epoch.load(Ordering::Acquire)
+    }
+
+    /// Install or clear the non-blocking callback invoked after `id_epoch`
+    /// advances and the cache write lock has been released.
+    pub(crate) fn on_rebuild(&self, hook: Option<Arc<dyn Fn() + Send + Sync>>) {
+        *self.derived.on_rebuild.lock().unwrap() = hook;
+    }
+
+    pub(super) fn mark_rebuilt(&self) {
+        self.derived.id_epoch.fetch_add(1, Ordering::Release);
+    }
+
+    pub(super) fn notify_rebuild(&self) {
+        let hook = self.derived.on_rebuild.lock().unwrap().clone();
+        if let Some(hook) = hook {
+            hook();
+        }
+    }
+
     /// The running host's spelling table becomes the held keys' (one table,
     /// owned by the host, B1). The caller holds the writer.
     pub(crate) fn attach_spellings(&self, spellings: Arc<Spellings>) {
@@ -31,15 +54,24 @@ impl Graph {
         let affected = self.affected(guard.as_deref(), spelled);
         let mut memo = Memo::default();
         let mut settled = false;
+        let mut rekeyed = false;
         for path in &affected {
-            settled |= self.settle(guard.as_mut(), &mut memo, path);
+            let (moved, positional) = self.settle(guard.as_mut(), &mut memo, path);
+            settled |= moved;
+            rekeyed |= positional;
         }
         // The generation-keyed listings named settled pages as before.
         if settled {
             let paths: Vec<&Path> = affected.iter().map(PathBuf::as_path).collect();
             self.move_generation(guard.is_none(), &paths);
         }
+        if rekeyed {
+            self.mark_rebuilt();
+        }
         drop(guard);
+        if rekeyed {
+            self.notify_rebuild();
+        }
     }
 
     /// `spelled` and every cached row or recorded error whose leaf folds as
@@ -90,9 +122,10 @@ impl Graph {
     /// moves nothing leaves it the published generation's, which a launch
     /// checkpoint capture requires (else every capture is "unpublished"
     /// until the next publication).
-    fn settle(&self, cache: Option<&mut Arc<Pages>>, memo: &mut Memo, path: &Path) -> bool {
+    fn settle(&self, cache: Option<&mut Arc<Pages>>, memo: &mut Memo, path: &Path) -> (bool, bool) {
+        let mut positional = false;
         match self.authority_in(memo, path) {
-            Authority::Disk => return false,
+            Authority::Disk => return (false, false),
             Authority::Owner(key, bytes) => {
                 let at = self.root.join(self.held.spellings().spelling(&key));
                 if at != path {
@@ -100,11 +133,14 @@ impl Graph {
                 } else if let Some(cache) = cache {
                     let rev = std::str::from_utf8(&bytes).ok().map(content_rev);
                     if self.derived.disk_revs.read().unwrap().get(path) == rev.as_ref() {
-                        return false;
+                        return (false, false);
                     } else {
                         let pages = Arc::make_mut(cache);
                         match self.owned_row(&key, &bytes, None) {
-                            Some(row) => self.put_row(pages, row),
+                            Some(row) => {
+                                self.put_row(pages, row);
+                                positional = true;
+                            }
                             None => {
                                 self.retire_row(Some(pages), path, true);
                             }
@@ -117,7 +153,7 @@ impl Graph {
             }
         }
         self.held.retired.lock().unwrap().insert(path.to_path_buf());
-        true
+        (true, positional)
     }
 
     /// Hand `key`'s index to its owner. A new hold settles the page and its
@@ -225,6 +261,7 @@ impl Graph {
                 .map(|(key, _)| key)
                 .collect();
             self.held.claims.lock().unwrap().clear();
+            *self.derived.on_rebuild.lock().unwrap() = None;
             let spellings = std::mem::take(&mut *self.held.spellings.write().unwrap());
             reread.extend(
                 keys.iter()

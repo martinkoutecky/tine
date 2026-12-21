@@ -1,15 +1,20 @@
 import { createContext } from "solid-js";
-import { existingBlockId } from "../blockIdentity";
+import { blockDtoExternalId, existingBlockId } from "../blockIdentity";
 import { pushToast } from "../toasts";
 import { t } from "../i18n";
 import type { BlockDto, Format, PageDto, PageKind } from "../types";
 import { blockRegions } from "../render/parse";
-import { formatForPage, node, pageByName, pageInstanceGeneration, pageRoots, type Node as ReadonlyNode } from "../document";
-import { resultTicket, resultsActionable, resultsEpoch, resultsTicketActionable } from "../queryResultsEpoch";
+import { formatForPage, node, pageByName, pageInstanceGeneration, pageRoots, resolveBlockRef, type Node as ReadonlyNode } from "../document";
+import { rebuildEpochOf, resultTicket, resultsActionable, resultsEpoch, resultsRerun, resultsTicketActionable } from "../queryResultsEpoch";
+export { rebuildEpochOf };
 import { bindingCurrent, captureBinding } from "../binding";
 
-export interface ResultRow { id: string; page: string; kind?: PageKind; path?: string; dto?: BlockDto; detached?: boolean }
+export interface ResultRow { id: string; page: string; kind?: PageKind; path?: string; dto?: BlockDto; detached?: boolean; backlink?: boolean }
 const mounted = new WeakMap<BlockDto, { source: ReadonlyNode; instance: number | null }>();
+function rebuildCurrent(dto: BlockDto): boolean {
+  const stamped = rebuildEpochOf(dto);
+  return stamped === undefined || stamped === resultsRerun();
+}
 const dtoIndexes = new WeakMap<PageDto, Map<string, BlockDto[]>>();
 function dtoIndex(page: PageDto): Map<string, BlockDto[]> {
   let index = dtoIndexes.get(page);
@@ -46,7 +51,7 @@ export function resolveResultRow(row: ResultRow, mode: "action" | "mount" = "act
     if (!row.dto || sourcePage.name !== row.page || sourcePage.kind !== row.kind || (row.path && sourcePage.id !== row.path)) return null;
     const format = sourcePage.format ?? "md";
     const index = dtoIndex(sourcePage);
-    if (resultsTicketActionable(resultTicket(row.dto))) {
+    if (resultsTicketActionable(resultTicket(row.dto)) && rebuildCurrent(row.dto)) {
       const matches = index.get(row.dto.id) ?? [];
       return matches.length === 1 ? matches[0] : null;
     }
@@ -64,8 +69,20 @@ export function resolveResultRow(row: ResultRow, mode: "action" | "mount" = "act
   const page = pageByName(row.page);
   if (!page || (row.kind && page.kind !== row.kind) || (row.path && page.id !== row.path)) return null;
   if (!row.dto) { const source = node(row.id); return source?.page === row.page ? source : null; }
-  const ticket = resultTicket(row.dto);
-  const retained = mode === "mount" ? mounted.get(row.dto) : undefined;
+  const instance = pageInstanceGeneration(row.page);
+  const retained = mounted.get(row.dto);
+  const retainedLive = retained && node(retained.source.id) === retained.source
+    && retained.source.page === row.page && retained.instance === instance
+    ? retained.source : undefined;
+  const freshRebuild = rebuildCurrent(row.dto);
+  if (row.backlink) {
+    if (!freshRebuild || (mode === "action" && !resultsActionable())) return null;
+    const id = resolveBlockRef({ uuid: blockDtoExternalId(row.dto), page: row.page, pageKind: row.kind ?? page.kind, ...(row.path ? { path: row.path } : {}) }, { navigation: true });
+    const live = id === row.dto.id ? node(id) : undefined;
+    if (!live || live.page !== row.page) return null;
+    mounted.set(row.dto, { source: live, instance });
+    return live;
+  }
   // Eviction is hydration, not an epoch: a retained source must still be live.
   // Display outlives an epoch while the source page instance is unchanged: a
   // structural edit elsewhere (Enter on today's journal) must not drop every
@@ -73,9 +90,9 @@ export function resolveResultRow(row: ResultRow, mode: "action" | "mount" = "act
   // runtime id; installing backend content over a loaded page (the only same-ID
   // merge, workingSet upsertPage) starts a new instance and retires the row.
   // Actions keep the strict epoch.
-  if (retained && node(retained.source.id) === retained.source && retained.source.page === row.page
-    && retained.instance === pageInstanceGeneration(row.page)) return retained.source;
-  const current = resultsTicketActionable(ticket);
+  if (mode === "mount" && retainedLive && freshRebuild) return retainedLive;
+  const ticket = resultTicket(row.dto);
+  const current = freshRebuild && resultsTicketActionable(ticket);
   let source = current ? node(row.dto.id) : undefined;
   if (source?.page !== row.page) source = undefined;
   // Projected results already carry the parser's negative identity fact. Keep
@@ -97,7 +114,7 @@ export function resolveResultRow(row: ResultRow, mode: "action" | "mount" = "act
     if (candidates.length === 1) source = candidates[0];
   }
   if (!source || source.page !== row.page) return null;
-  if (mode === "mount") mounted.set(row.dto, { source, instance: pageInstanceGeneration(row.page) });
+  mounted.set(row.dto, { source, instance });
   return source;
 }
 

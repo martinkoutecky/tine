@@ -95,6 +95,11 @@ const ALLOWED_GRAPH_UNIT_CALLS: &[(&str, &str, &str)] = &[
         "invalidate_cache",
     ),
     (
+        "crates/tine-store/src/stable_min_tests.rs",
+        "run_case",
+        "invalidate_cache",
+    ),
+    (
         "crates/tine-store/src/model.rs",
         "search_cache_isolates_one_page_projection_panic",
         "warm_cache_cancellable",

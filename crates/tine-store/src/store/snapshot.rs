@@ -330,6 +330,8 @@ impl Snapshot {
             .flat_map(|entries| graph.reconcile_journal_claimants(entries))
             .collect();
         let cache_generation = graph.cache_generation();
+        let id_epoch = graph.id_epoch();
+        let rebuild = rebuild || old.is_some_and(|old| old.id_epoch != id_epoch);
         let mut changed_paths: Vec<String> = files
             .iter()
             .filter(|(id, _, _)| {
@@ -387,6 +389,7 @@ impl Snapshot {
             graph: evaluator,
             rev,
             cache_generation,
+            id_epoch,
             config,
             journal_format,
             list,

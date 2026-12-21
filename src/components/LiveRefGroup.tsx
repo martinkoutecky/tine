@@ -2,9 +2,8 @@ import { For, Show, createEffect, createMemo, createResource, createSignal, crea
 import { nearestAncestors } from "../render/blockTrail";
 import { backend } from "../backend";
 import { graphOwner, latestOwner, readOwned } from "../owned";
-import { beginPageHeaderEdit, blockProperty, blockRef, resolveBlockRef, collapseEpochOf, ensurePageLoaded, formatForBlock, formatForPage, pageByName, pinPageNearViewport, setBlockProperty, setCollapsed, setCollapsedBlocks, node as docNode } from "../document";
+import { beginPageHeaderEdit, blockProperty, blockRef, collapseEpochOf, ensurePageLoaded, formatForBlock, formatForPage, pageByName, pinPageNearViewport, setBlockProperty, setCollapsed, setCollapsedBlocks, node as docNode } from "../document";
 import { loadSourcePage } from "../sourcePage";
-import { blockDtoExternalId } from "../blockIdentity";
 import { Block, BulletOpenContext, CollapseSurfaceContext, EmbedNavExitContext, OutlineScopeContext, SurfaceContext, type CollapseSurfaceApi } from "./Block";
 import { RefBlocks } from "./RefBlocks";
 import { detectMacro } from "./Rendered";
@@ -20,7 +19,7 @@ import { LinkDepthContext } from "./linkDepth";
 import { readOr } from "../resourceRead";
 import { openBlockInSidebar, openPageProps } from "../ui";
 import "./LiveRefGroup.css";
-import { ResultWriteTargetContext, liveWriteTarget, noticeChangedResults, resolveResultRow, resultWriteTarget, syntheticResultRowLive } from "./queryResultIdentity";
+import { ResultWriteTargetContext, liveWriteTarget, noticeChangedResults, rebuildEpochOf, resolveResultRow, resultWriteTarget, syntheticResultRowLive } from "./queryResultIdentity";
 import { reservedGroupHeight } from "../reservedGroupHeight";
 import { preserveAboveViewport } from "../scrollContainer";
 import { registerQueryResultFold } from "../collapseCommandSurface";
@@ -48,7 +47,7 @@ const content = (value: object) => {
 function keepUnchanged<T extends object>(previous: Map<string, T> | undefined, entries: [string, T][]): Map<string, T> {
   return new Map(entries.map(([id, next]) => {
     const old = previous?.get(id);
-    return [id, old && content(old) === content(next) ? old : next];
+    return [id, old && content(old) === content(next) && rebuildEpochOf(old) === rebuildEpochOf(next) ? old : next];
   }));
 }
 
@@ -222,19 +221,7 @@ function MountedRefGroup(props: LiveRefGroupProps & { geometryHost: () => HTMLEl
       const source = docNode(id);
       return source?.page === props.page ? source : undefined;
     }
-    if (props.surface !== "query") {
-      // Every DTO -> live row crosses the same page-qualified boundary. A
-      // remapped duplicate stays on its DTO: passing its old key to Block or
-      // outline navigation would expose a different page's node (GH #748).
-      // A runtime locator stays valid on that page when Copy block ref stamps
-      // its first authored id; the row keeps its live key until the next load.
-      const source = resolveBlockRef({ uuid: blockDtoExternalId(dto), page: props.page, pageKind: props.kind, ...(props.path ? { path: props.path } : {}) }, { navigation: true });
-      // Hydration needs source identity, not write permission. Published pages
-      // are read-only too: Block guards edits and uses presentation-only folds,
-      // while the shallow membership DTO has no descendants to render.
-      return source === id ? docNode(id) : undefined;
-    }
-    const source = resolveResultRow({ id, dto, page: props.page, kind: props.kind, path: props.path }, "mount");
+    const source = resolveResultRow({ id, dto, page: props.page, kind: props.kind, path: props.path, ...(props.surface === "query" ? {} : { backlink: true }) }, "mount");
     return source?.id === id ? source : undefined;
   };
   const ready = () => readOr(readyResource, undefined, "reference group source page") && queryReady();

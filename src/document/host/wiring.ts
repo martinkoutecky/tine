@@ -11,7 +11,7 @@ import { captureTransferRollback } from "../history";
 import { benchEvent } from "../../benchEvents";
 import { captureBinding, clearOnBindingInvalidated } from "../../binding";
 import type { ClipboardSourcePage } from "../../clipboard";
-import { conflictPolicyAlwaysAsk, holdExternalChange } from "../../conflictPolicy";
+import { conflictPolicyAlwaysAsk, dismissHeldExternalChange, holdExternalChange } from "../../conflictPolicy";
 import type { EditKind, EditKinds } from "../../editKind";
 import { editingId } from "../../editorController";
 import { pagePropertyEntries } from "../../editor/properties";
@@ -38,7 +38,8 @@ import { runSequence } from "./planner";
 import { planSteps } from "./transferPlan";
 import type { DiskToken, HostPort, MailNotice, PageMail, PageOperation, PageRefusal } from "./protocol";
 import { settle, unpublishedAfterDrain } from "./settle";
-import { beginResultsChange, installResultsPendingGate, resetResultsEpoch } from "../../queryResultsEpoch";
+import { advanceResultsEpoch, beginResultsChange, installResultsPendingGate, resetResultsEpoch } from "../../queryResultsEpoch";
+export { advanceResultsEpoch };
 import { refreshReadsIdle, resetRefreshReads } from "../../refreshReads";
 
 // ------------------------------------------------------------------ state
@@ -614,6 +615,7 @@ export function forgetSaveState(name: string): void {
   early.delete(name);
   titleIntents.delete(name);
   landedAliasDrafts.delete(name);
+  dismissHeldExternalChange(name);
 }
 
 /** A multi-page transfer is running: undo and redo wait (they would replay

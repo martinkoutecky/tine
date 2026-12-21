@@ -347,6 +347,8 @@ pub(super) struct MailFacts {
     /// False when the mail's page is exactly the state the window submitted
     /// (R3), or for a notice-only mail: the text is not sent again.
     pub content: bool,
+    /// Unsaved submitted document for an open/mail preceding publication (S1).
+    pub submitted: Option<Document>,
     pub refused: Option<Refusal>,
     /// The key's current spelling, to parse its bytes as that file.
     pub spelling: String,
@@ -465,6 +467,9 @@ pub(super) struct Book {
     /// No window owns the session any more (`orphan_stop`): the window
     /// crash ran once for that owner. A window reload clears it.
     orphaned: bool,
+    /// Set by `Graph::on_rebuild` when the cache assigns fresh positional ids:
+    /// clean subscribed pages receive a fresh DTO push on the next collect.
+    pub(super) ids_rebuilt: bool,
 }
 
 impl Book {
@@ -643,9 +648,16 @@ impl Book {
             work(Work::Book, 1);
             *id > applied
         });
+        let rebuilt = std::mem::take(&mut self.ids_rebuilt);
         let pages = &host.pages;
         let job = host.job.as_ref().map(|job| (&job.page, job.version));
         self.versions.retain(|page, versions| {
+            if rebuilt
+                && pages.get(page).is_some_and(|p| p.clean())
+                && !self.retry.contains_key(page)
+            {
+                return false;
+            }
             versions.retain(|version, _| {
                 work(Work::Book, 1);
                 pages.get(page).is_some_and(|p| p.version == *version)
@@ -667,6 +679,10 @@ impl Book {
                 }
                 _ => false,
             };
+            let submitted = mail.page.as_ref().and_then(|s| {
+                let h = self.versions.get(&page)?.get(&s.version)?;
+                (!exact && h.bytes == s.buf).then(|| h.document.clone())
+            });
             let refused = mail
                 .answer
                 .as_ref()
@@ -677,6 +693,7 @@ impl Book {
                 MailFacts {
                     notice: Notice::default(),
                     content: !exact,
+                    submitted,
                     refused,
                     spelling: String::new(),
                     binding: BindingNotice::default(),
@@ -701,7 +718,14 @@ impl Book {
             .collect();
         for page in quiet {
             let notice = (progress.notice(&page), self.binding_notice(&page));
-            if self.notices.get(&page) != Some(&notice) {
+            let refresh = rebuilt
+                && progress
+                    .host
+                    .pages
+                    .get(&page)
+                    .is_some_and(|p| p.clean() && !p.conflict && p.buf.is_some())
+                && !self.retry.contains_key(&page);
+            if refresh || self.notices.get(&page) != Some(&notice) {
                 delivery.mail.push((
                     page.clone(),
                     Mail {
@@ -711,7 +735,8 @@ impl Book {
                     },
                     MailFacts {
                         notice: Notice::default(),
-                        content: false,
+                        content: refresh,
+                        submitted: None,
                         refused: None,
                         spelling: String::new(),
                         binding: BindingNotice::default(),

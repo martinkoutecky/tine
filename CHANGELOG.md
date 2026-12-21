@@ -8,6 +8,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 
 ## [Unreleased]
 
+### Fixed
+
+- Clicking a task checkbox or editing a block inline from a query result or Linked References now updates only that block across cold page reopens, Org heading splits, graph rescans, config rebuilds, saves during initial load, and warm restarts from a launch checkpoint, while keeping a clean focused editor open across background rebuilds (REG-STABLE-IDS-MIN).
+
 ## [0.9.3] - 2026-11-26
 
 ### Fixed

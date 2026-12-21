@@ -3,15 +3,17 @@
 //! and observed mtimes, plus the read evaluator's eager indexes — captured for
 //! the checkpoint file and installed back at launch without rebuilding any of
 //! it. The file format, the writer and the launch path live in
-//! `store/checkpoint.rs`. The dump is deliberately dumb: whatever the published
-//! generation holds is written and loaded whole, including its lazily built
-//! half ([`DerivedState`]: referenced names, alias tables, the
+//! `store/checkpoint.rs`. The dump writes the published generation, including
+//! its lazily built half ([`DerivedState`]: referenced names, alias tables, the
 //! query index and both memos) in whatever state it is at capture: built
-//! parts are written, unbuilt parts stay unbuilt. A loaded generation is then
-//! carried across the launch diff by the same rules as any published one
-//! (`ReadSnapshot::capture`, `carry_memos_from`); nothing here decides
-//! validity. The graph-level `find_entry_cache` is not part of the published
-//! generation and is not written.
+//! parts are written, unbuilt parts stay unbuilt. Because launch restores
+//! positional runtime block ids (`PagesIn::into_pages`), `prepare_launch_memos`
+//! drops memoized block answers referencing any page whose live ids differ from
+//! positional ids before encoding; link-reading query plans are omitted by
+//! `MemoState`. A loaded generation is then carried across the launch diff by
+//! the same rules as any published one (`ReadSnapshot::capture`,
+//! `carry_memos_from`). The graph-level `find_entry_cache` is not part of the
+//! published generation and is not written.
 use super::*;
 use persistent::EntryListParts;
 use tine_core::doc::{CheckpointBlock, CheckpointBlocks};
@@ -97,6 +99,53 @@ pub(crate) struct GraphState<P> {
     icon_index: Option<Arc<page_icons::IconIndex>>,
     block_ref_counts: Option<Arc<SharedMap<String, usize>>>,
     derived: DerivedState,
+}
+
+impl GraphState<PagesOut> {
+    /// Off the writer. Launch restores positional runtime ids (`PagesIn`), so
+    /// drop memoized block answers whose source pages currently hold shifted
+    /// live ids. Unaffected memos and page-only answers stay warm.
+    pub(crate) fn prepare_launch_memos(&mut self) {
+        let derived = &mut self.derived;
+        if derived.query_memo.is_none() && derived.derived_cache.is_none() {
+            return;
+        }
+        let mut changed = HashSet::new();
+        for (entry, doc) in self.pages.0.iter() {
+            let mut moved = false;
+            tine_core::projection::visit_doc_runtime_ids(
+                &doc.roots,
+                entry.rel_path_str(),
+                |block, id| {
+                    if !moved {
+                        moved = block.uuid
+                            != &*id
+                                .hyphenated()
+                                .encode_lower(&mut uuid::Uuid::encode_buffer());
+                    }
+                },
+            );
+            if moved {
+                changed.insert(tine_core::refs::page_key(&entry.name));
+            }
+        }
+        if changed.is_empty() {
+            return;
+        }
+        if let Some(memo) = &mut derived.query_memo {
+            memo.exclude_sources(&changed);
+        }
+        if let Some(DerivedCacheState(cache)) = &mut derived.derived_cache {
+            cache.results.retain(|_, (answer, _)| {
+                !answer
+                    .groups
+                    .iter()
+                    .any(|g| changed.contains(&tine_core::refs::page_key(&g.page)))
+            });
+            cache.lru.retain(|key| cache.results.contains_key(key));
+            cache.bytes = cache.results.values().map(|(_, bytes)| bytes).sum();
+        }
+    }
 }
 
 impl GraphState<PagesIn> {

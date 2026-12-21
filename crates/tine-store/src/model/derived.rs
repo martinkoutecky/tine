@@ -194,6 +194,12 @@ pub(crate) struct Derived {
     touched: Mutex<BTreeSet<PathBuf>>,
     /// Moves made while no cache is installed (`derived_cold.rs`).
     cold_moves: Mutex<cold::ColdMoves>,
+    /// Incremented whenever the cache assigns fresh positional runtime ids
+    /// (whole-cache build/invalidation, journal claimant promotion, or owner
+    /// settle). Published on `ChangeSummary` so caches and window copies refresh.
+    id_epoch: std::sync::atomic::AtomicU64,
+    /// Non-blocking PageHost hook fired after unlocking `cache` on id_epoch bumps.
+    on_rebuild: Mutex<Option<Arc<dyn Fn() + Send + Sync>>>,
 }
 
 impl Default for Derived {
@@ -213,6 +219,8 @@ impl Default for Derived {
             vcs_anchored: RwLock::new(HashSet::new()),
             touched: Mutex::new(BTreeSet::new()),
             cold_moves: Default::default(),
+            id_epoch: std::sync::atomic::AtomicU64::new(0),
+            on_rebuild: Mutex::new(None),
         }
     }
 }
@@ -250,16 +258,6 @@ pub(crate) enum Named {
     Absent,
     /// Not graph text.
     NotAPage,
-}
-
-/// Copy `saved`'s runtime identities onto `into`, a tree of equal content.
-fn keep_runtime_ids(into: &mut [DocBlock], saved: &[DocBlock]) {
-    for (block, saved) in into.iter_mut().zip(saved) {
-        if !saved.uuid.is_empty() {
-            block.uuid.clone_from(&saved.uuid);
-        }
-        keep_runtime_ids(&mut block.children, &saved.children);
-    }
 }
 
 impl Graph {
@@ -347,7 +345,7 @@ impl Graph {
         }))
         .ok()?;
         if let Some(saved) = saved.filter(|saved| **saved == doc) {
-            keep_runtime_ids(&mut doc.roots, &saved.roots);
+            carry_saved_runtime_ids(&mut doc.roots, &saved.roots);
         }
         Some((entry, Arc::new(doc), disk))
     }
@@ -416,9 +414,17 @@ impl Graph {
                     .and_then(|key| self.owned_row(&key, &bytes, None))
                 {
                     let mut cache = self.derived.cache.write().unwrap();
-                    if let Some(pages) = cache.as_mut() {
+                    let promoted = if let Some(pages) = cache.as_mut() {
                         self.put_row(Arc::make_mut(pages), row);
                         self.move_generation(false, &[&winner.path]);
+                        self.mark_rebuilt();
+                        true
+                    } else {
+                        false
+                    };
+                    drop(cache);
+                    if promoted {
+                        self.notify_rebuild();
                     }
                 }
             }
@@ -1090,7 +1096,9 @@ impl Graph {
             // rebuild against it. Bumped after the content, as everywhere.
             self.cache_gen.fetch_add(1, Ordering::Release);
         }
+        self.mark_rebuilt();
         drop(guard);
+        self.notify_rebuild();
         true
     }
 
@@ -1219,7 +1227,9 @@ impl Graph {
         // The generation-keyed block index then rebuilds against fresh
         // content too.
         self.cache_gen.fetch_add(1, Ordering::Release);
+        self.mark_rebuilt();
         drop(guard);
+        self.notify_rebuild();
     }
 
     /// The forced rebuild re-reads the listing: the generation-keyed memos

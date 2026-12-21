@@ -1,10 +1,10 @@
 import { msg } from "../i18n";
 import { applyGraphAnswers } from "../graphAnswers";
-import { beginResultsChange } from "../queryResultsEpoch";
+import { advanceResultsEpoch, beginResultsChange } from "../queryResultsEpoch";
 import { changeSummary } from "../changeSummary";
 import { changeKeyPending } from "../changeKeys";
 import { backend, type GraphChange, type GraphAnswersChange } from "../backend";
-import { captureBinding, bindingCurrent } from "../binding";
+import { captureBinding, bindingCurrent, clearOnBindingInvalidated } from "../binding";
 import { conflictPolicyAlwaysAsk, holdExternalChange, installHeldExternalChangeApplier } from "../conflictPolicy";
 import { pushToast } from "../toasts";
 import { readOwned, bindingOwner } from "../owned";
@@ -13,7 +13,20 @@ import { toLoadablePage } from "./convert";
 import { doc, feedNames, pageByName } from "./model";
 import { acceptHeldPush, hostHolds, isConflicted } from "./host/wiring";
 import { deferExternalReload, installDeferredReloadReplay } from "./deferredReload";
-import { rekeyPageIdentityByPath, reloadDisposition, reloadPageIfStillSafe, reportPageLoadRefusal, restoreTodayJournalInFeed } from "./workingSet";
+import { forgetPage, refreshForRebuild, rekeyPageIdentityByPath, reloadDisposition, reloadPageIfStillSafe, reportPageLoadRefusal, restoreTodayJournalInFeed } from "./workingSet";
+
+let lastIdEpoch = 0;
+clearOnBindingInvalidated(() => { lastIdEpoch = 0; });
+
+async function syncRebuildIdEpoch(binding: ReturnType<typeof captureBinding>): Promise<boolean> {
+  const epoch = changeSummary()?.idEpoch;
+  if (epoch === undefined || epoch === lastIdEpoch) return false;
+  lastIdEpoch = epoch;
+  advanceResultsEpoch(true);
+  bumpDataRev(true);
+  await refreshForRebuild();
+  return bindingCurrent(binding);
+}
 
 /** Route and feed actions belong to the app; the document module owns the
  * decision to call them. The snapshot keeps one watcher event on one UI view. */
@@ -59,7 +72,9 @@ export async function applyGraphChange(c: GraphChange, bypassPolicy = false): Pr
     // A CLI reload and the publication feed can carry the same evidence in
     // either order. Its second delivery must not turn an already released
     // precise key into the missing-summary full-refresh fallback (GH #907).
-    if (!c.answers?.summary || previous !== changeSummary() || changeKeyPending("publication")) bumpDataRev(!!c.answers?.summary);
+    const rebuilt = await syncRebuildIdEpoch(binding);
+    if (!bindingCurrent(binding)) return;
+    if (!rebuilt && (!c.answers?.summary || previous !== changeSummary() || changeKeyPending("publication"))) bumpDataRev(!!c.answers?.summary);
     if (c.created || c.removed) bumpPageInventoryRev();
     await applyObservedChange(c, captureExternalChangeUi?.(), bypassPolicy);
   }
@@ -77,12 +92,16 @@ export async function applyGraphChangesBulk(bulk: { changes: GraphChange[]; bind
   const previous = changeSummary();
   applyGraphAnswers(bulk.answers);
   const changes = bulk.changes;
-  if (!changes.length) return;
+  const idEpochMoved = changeSummary()?.idEpoch !== undefined && changeSummary()?.idEpoch !== lastIdEpoch;
+  if (!changes.length && !idEpochMoved) return;
   const finish = beginResultsChange();
   try {
   for (const change of changes) applyGraphAnswers(change.answers);
+  const rebuilt = await syncRebuildIdEpoch(binding);
+  if (!bindingCurrent(binding)) return;
+  if (!changes.length) return;
   const hasSummary = !!bulk.answers?.summary || changes.some(change => !!change.answers?.summary);
-  if (!hasSummary || previous !== changeSummary() || changeKeyPending("publication")) bumpDataRev(hasSummary);
+  if (!rebuilt && (!hasSummary || previous !== changeSummary() || changeKeyPending("publication"))) bumpDataRev(hasSummary);
   if (changes.some((c) => c.created || c.removed)) bumpPageInventoryRev();
   const ui = captureExternalChangeUi?.();
   let restart = false, conflicts = 0;
@@ -129,6 +148,7 @@ async function applyObservedChange(c: GraphChange, ui: ExternalChangeUi | undefi
   }
   if (c.removed) {
     ui?.leaveRemovedPage(c.name);
+    if (!ui?.pageOpen(currentName) && pageByName(currentName) && reloadDisposition(currentName) === "reload") forgetPage(currentName);
     if (c.kind === "journal" && ui?.journalsOpen) {
       // Another file holding today's name keeps it out of the feed (og J1);
       // the restart below retries once that holder is replaceable.

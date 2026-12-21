@@ -644,7 +644,11 @@ impl Core {
                     (HashSet::new(), journal_set_changed),
                 );
             }
-        } else if !files.is_empty() || config_changed || unreadable_changed {
+        } else if !files.is_empty()
+            || config_changed
+            || unreadable_changed
+            || self.changes.id_epoch_stale(&self.load)
+        {
             self.changes.publish_watched(
                 Origin::External,
                 files,

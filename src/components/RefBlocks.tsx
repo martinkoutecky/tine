@@ -241,7 +241,7 @@ function RefBlock(props: {
               {/* GH #518: ticks the SOURCE block through its own checkbox path
                   (OG block-checkbox on a referenced block). */}
               <SourceTaskCheckbox marker={facets().marker} target={refTarget}
-                result={props.queryResult ? { id: props.block.id, dto: props.block, page: props.page ?? "", kind: props.pageKind, path: props.path } : undefined} />{" "}
+                result={props.page ? { id: props.block.id, dto: props.block, page: props.page, kind: props.pageKind, path: props.path, ...(props.queryResult ? {} : { backlink: true }) } : undefined} />{" "}
             </Show>
             <Show when={facets().marker}>
               <span class={`block-marker marker-${facets().marker?.toLowerCase()}`}>

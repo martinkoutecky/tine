@@ -365,6 +365,8 @@ export interface ChangeSummary {
   props: Record<string, string[]>;
   inventoryChanged: boolean;
   full: boolean;
+  /** Monotonic runtime block-id epoch from the store; advances on rebuilds. */
+  idEpoch?: number;
 }
 
 /** `graph-custom-css-changed`: an outside actor created, replaced or deleted

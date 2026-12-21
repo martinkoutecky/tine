@@ -7,7 +7,7 @@ import { graphOwner, readOwned } from "./owned";
 import { readOr, readLatestOr } from "./resourceRead";
 import { bindingIdentity } from "./binding";
 import type { BlockDto, RefGroup } from "./types";
-import { adoptResults, captureResultsTicket, resultsEpoch, resultsSettled } from "./queryResultsEpoch";
+import { adoptResults, captureResultsTicket, resultsActionable, resultsEpoch, resultsRerun, resultsSettled, stampRebuildEpoch } from "./queryResultsEpoch";
 import { resultDrafts } from "./queryResultDrafts";
 
 export function blocksContainEdit(blocks: BlockDto[], id: string): boolean {
@@ -56,7 +56,7 @@ export function createMembershipResource<S, T>(
   let release = 0;
   let alive = true;
   let resolvedScope = "";
-  let answered: { input: S | undefined | null | false; scope: string; revision: unknown; epoch: number; release: number; guarded: boolean } | undefined;
+  let answered: { input: S | undefined | null | false; scope: string; revision: unknown; epoch: number; forced: number; release: number; guarded: boolean; settled: boolean } | undefined;
   onCleanup(() => { alive = false; });
   const inputs = createMemo(source);
   const currentScope = () => `${bindingIdentity()}\0${graphEpoch()}\0${identity()}`;
@@ -66,8 +66,9 @@ export function createMembershipResource<S, T>(
     const revision = invalidate() ? revisionSource() : 0;
     // A suppressed (collapsed) read is display-only: never stamped, so never acted on.
     const guarded = guardResults && invalidate();
-    const epoch = guarded ? resultsEpoch() : 0;
+    const epoch = guarded ? resultsEpoch() : 0, forced = resultsRerun();
     const settled = !guarded || resultsSettled();
+    const fullySettled = resultsActionable();
     const id = editingId();
     if (scope !== nextScope) {
       scope = nextScope;
@@ -75,7 +76,7 @@ export function createMembershipResource<S, T>(
       retained = undefined;
     }
     const draft = snapshot === undefined ? undefined : resultDrafts().find(draft => untrack(() => contains(snapshot!, draft.id)));
-    if (draft) return { input, scope, revision, epoch, settled, guarded, release, held: true };
+    if (draft) return { input, scope, revision, epoch, forced, settled, fullySettled, guarded, release, held: true };
     if (retained && guarded && retained.epoch !== epoch) { retained = undefined; release++; }
     if (id && snapshot !== undefined && (!guarded || snapshotEpoch === epoch) && untrack(() => contains(snapshot!, id))) {
       retained = { id, page: untrack(() => docNode(id)?.page), epoch };
@@ -83,11 +84,11 @@ export function createMembershipResource<S, T>(
     if (retained) {
       const page = retained.page;
       const unsettled = page && (isDirty(page) || isSaving(page) || isConflicted(page) || pendingDataRevision());
-      if (id === retained.id || unsettled) return { input, scope, revision, epoch, settled, guarded, release, held: true };
+      if (id === retained.id || unsettled) return { input, scope, revision, epoch, forced, settled, fullySettled, guarded, release, held: true };
       retained = undefined;
       release++;
     }
-    return { input, scope, revision, epoch, settled, guarded, release, held: false };
+    return { input, scope, revision, epoch, forced, settled, fullySettled, guarded, release, held: false };
   });
   // Holding never starts another scan. Keep a stable source token during the
   // session, even across many autosave revisions; release starts exactly once.
@@ -96,7 +97,7 @@ export function createMembershipResource<S, T>(
     if (next.held && previous?.scope === next.scope) return previous;
     return next;
   }, undefined, { equals: (a, b) => a?.scope === b?.scope && a?.input === b?.input
-    && a?.revision === b?.revision && a?.release === b?.release && (scopedRevision || a?.epoch === b?.epoch) && a?.settled === b?.settled && a?.guarded === b?.guarded });
+    && a?.revision === b?.revision && a?.release === b?.release && a?.forced === b?.forced && (scopedRevision || a?.epoch === b?.epoch) && a?.settled === b?.settled && a?.fullySettled === b?.fullySettled && a?.guarded === b?.guarded });
   const [resource, actions] = createResource(
     () => runnable()?.input && runnable()?.settled ? runnable() : undefined,
     async (started) => {
@@ -105,7 +106,8 @@ export function createMembershipResource<S, T>(
       if (answered && snapshot !== undefined && answered.scope === started.scope
         && answered.input === started.input && answered.revision === started.revision
         && (scopedRevision || answered.epoch === started.epoch) && answered.release === started.release
-        && answered.guarded === started.guarded) {
+        && answered.forced === started.forced && answered.guarded === started.guarded
+        && (answered.settled || !started.fullySettled)) {
         // Only renew provenance when the native dependency key proves that
         // this answer is unchanged. A delayed relevant refresh keeps its old
         // ticket and the existing live-source check continues to refuse edits.
@@ -119,15 +121,17 @@ export function createMembershipResource<S, T>(
       const owner = graphOwner(() => alive && request().scope === started.scope
         && !request().held && runnable() === started);
       if (request().held) return snapshot;
-      const ticket = captureResultsTicket();
+      const ticket = captureResultsTicket(), startedActionable = resultsActionable();
       const result = await readOwned(owner, load(started.input as S));
       if (result.kind === "stale") return request().scope === started.scope && request().held ? snapshot : undefined;
       if (request().held) return snapshot;
       if (runnable() !== started) return undefined;
       if (result.value === undefined) return snapshot;
       if (started.guarded && adoptResults(result.value, ticket) === undefined) return snapshot;
+      const stampedSettled = startedActionable && resultsActionable() && started.forced === resultsRerun();
+      stampRebuildEpoch(result.value, stampedSettled ? started.forced : -1);
       snapshot = result.value;
-      answered = started;
+      answered = { ...started, settled: stampedSettled };
       snapshotEpoch = ticket.epoch;
       resolvedScope = started.scope;
       return result.value;

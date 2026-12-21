@@ -3,6 +3,7 @@ import { Node, FeedPage, DocState, doc, freshId } from "./model";
 import { facetsFromDto } from "../render/facets";
 import { acquireSeededFacets } from "../render/seededFacets";
 import { trimBlockTrailingSpace } from "../editor/format";
+export { trimBlockTrailingSpace };
 import { BLOCK_SCOPED_PROPERTY_KEYS, canonicalPageHeaderDraft, hides, isPropertiesOnly } from "../editor/properties";
 import { commentEditorHide } from "../editor/commentProperties";
 import { blockRegions } from "../render/parse";

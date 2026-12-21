@@ -185,6 +185,38 @@ export function invalidateUndoForPage(name: string) {
   bumpHistory();
 }
 
+/** Advance page-instance generations and remap raw-edit targets after an
+ * identical-content runtime-id refresh (e.g. an index rebuild). Stop remapping
+ * RawEntry ids once a SnapEntry touching `name` is encountered (scanning from
+ * stack top) because replaying that SnapEntry restores pre-rebuild block ids. */
+export function rekeyHistory(
+  name: string,
+  oldGen: number | null,
+  newGen: number | null,
+  idMap: ReadonlyMap<string, string>,
+): void {
+  if (oldGen === null || newGen === null || oldGen === newGen) return;
+  const remap = (entries: UndoEntry[]) => {
+    let pastSnap = false;
+    for (let i = entries.length - 1; i >= 0; i--) {
+      const entry = entries[i];
+      if (entry.instances[name] !== oldGen) continue;
+      entry.instances[name] = newGen;
+      if (entry.kind === "snap" && entryTouchesPage(entry, name)) {
+        pastSnap = true;
+      } else if (!pastSnap && entry.kind === "raw" && entry.page === name) {
+        entry.id = idMap.get(entry.id) ?? entry.id;
+        if (entry.context.editor) {
+          const next = idMap.get(entry.context.editor.blockId);
+          if (next) entry.context = { ...entry.context, editor: { ...entry.context.editor, blockId: next } };
+        }
+      }
+    }
+  };
+  remap(undoStack);
+  remap(redoStack);
+}
+
 /** The page-instance generations an entry is recorded against. An entry
  *  describes ONE loaded instance of each page: eviction keeps history, and a
  *  re-open installs a fresh instance holding what the file says NOW, so replaying

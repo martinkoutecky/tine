@@ -76,7 +76,9 @@ const MAGIC: &[u8; 8] = b"TINECKPT";
 /// query answers change for unchanged graph files; older caches rebuild.
 /// 22 (REG-BARE-TASK-HIDDEN-ROWS review r6): block regions carry lsdoc's
 /// headline end where it is not the first line's end (`headline_end`).
-pub(crate) const FORMAT: u32 = 22;
+/// 23 (fix-stable-ids-min): checkpoint memos omit block answers referencing
+/// pages whose live runtime block ids differ from launch positional ids.
+pub(crate) const FORMAT: u32 = 23;
 /// The lsdoc release tine-core parses with (`crates/tine-core/Cargo.toml`;
 /// `checkpoint_tests::the_parser_tag_matches_the_lsdoc_pin` keeps them equal).
 pub(crate) const PARSER: &str = "lsdoc v0.5.11";
@@ -598,6 +600,7 @@ impl ChangeFeed {
         state.rev += 1;
         let mut snapshot = Snapshot {
             cache_generation: self.graph.cache_generation(),
+            id_epoch: self.graph.id_epoch(),
             graph: evaluator,
             rev: GraphRev(state.rev),
             config,
@@ -1106,7 +1109,8 @@ impl Publisher {
         (self.write_captured(body, config_key), held)
     }
 
-    fn write_captured(&self, body: Body<PagesOut>, config_key: [u8; 32]) -> CheckpointWrite {
+    fn write_captured(&self, mut body: Body<PagesOut>, config_key: [u8; 32]) -> CheckpointWrite {
+        body.graph.prepare_launch_memos();
         let (bytes, raw_bytes) = match encode(&self.graph.root, config_key, &body) {
             Ok(encoded) => encoded,
             Err(error) => return CheckpointWrite::Failed(error),

@@ -24,7 +24,8 @@ import { editingId, editingOwner } from "../editorController";
 import type { RefGroup } from "../types";
 import { installKeybindings } from "../keybindings";
 import { setToasts, toasts } from "../toasts";
-import { adoptResults, captureResultsTicket } from "../queryResultsEpoch";
+import { adoptResults, captureResultsTicket, resultsEpoch, resultsRerun } from "../queryResultsEpoch";
+import { createMembershipResource } from "../resultMembership";
 const saveFixture = vi.hoisted(() => ({ actual: null as Record<string, unknown> | null, markDirty: vi.fn(), persistTransfer: vi.fn(async () => true) }));
 const draftHandoffDisposers: (() => void)[] = [];
 vi.mock("../document/host/wiring", () => new Proxy({}, {
@@ -272,6 +273,46 @@ describe("SheetTable", () => {
     expect(editingId()).toBeNull();
     expect(maybeEditorIn(root)).toBeNull();
     expect(doc.byId[shared].raw).toBe("Loaded page row");
+    dispose();
+  });
+
+  it("B3: does not enter a reactive rerun loop when a block has trailing whitespace", async () => {
+    setDoc({
+      byId: {
+        table: node("table", "Table\ntine.view:: table", null),
+        trail: { ...node("trail", "TODO trail ", null), loadedRaw: "TODO orig", page: "Trail" },
+      },
+      pages: [
+        page(["table"]),
+        { ...page(["trail"]), name: "Trail", title: "Trail", kind: "page" },
+      ],
+      feed: ["Sheet"], loaded: true,
+    });
+    const rerunBefore = resultsRerun();
+    const epochBefore = resultsEpoch();
+    let loads = 0;
+    const load = vi.fn(async (): Promise<RefGroup[]> => {
+      loads++;
+      if (loads > 10) return [];
+      return [{ page: "Trail", kind: "page", blocks: [{ id: "trail", raw: "TODO trail", collapsed: false, children: [] }] }];
+    });
+    const { dispose } = mount(() => {
+      const [groups] = createMembershipResource(
+        () => "b3-query",
+        () => "b3-scope",
+        load,
+        () => false,
+        () => true,
+        true,
+      );
+      return <ActualSheetTable ownerId="table" rowSource="query" groups={groups() ?? []} />;
+    });
+    await vi.waitFor(() => expect(loads).toBeGreaterThanOrEqual(1));
+    await tick();
+    await tick();
+    expect(loads).toBe(1);
+    expect(resultsRerun()).toBe(rerunBefore);
+    expect(resultsEpoch()).toBe(epochBefore);
     dispose();
   });
 

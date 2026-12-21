@@ -1,10 +1,11 @@
 import { editorIn, maybeEditorIn } from "../tests/editorDriver";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
 import { ensurePageLoaded, isSelected, node, resetStore, selectedIds, setBlockProperty } from "../document";
 import { editingId, endEdit } from "../editorController";
 import { installKeybindings } from "../keybindings";
-import { adoptResults, captureResultsTicket } from "../queryResultsEpoch";
+import { adoptResults, captureResultsTicket, resultsRerun, stampRebuildEpoch } from "../queryResultsEpoch";
 import type { BlockDto, PageDto } from "../types";
 import { LiveRefGroup } from "./LiveRefGroup";
 import { ReferenceExcerptBlocks } from "./ReferenceEvidence";
@@ -127,5 +128,21 @@ describe("reference row source identity", () => {
         expect(root.querySelector(".block-task-checkbox")).toBeNull();
       } finally { dispose(); }
     }
+  });
+
+  it("ref upgrades a backlink row when a settled rebuild epoch replaces an unsettled -1 stamp", async () => {
+    const unsettled = { ...block("owned", "TODO Source text"), marker: "TODO" };
+    stampRebuildEpoch(unsettled, -1);
+    const settled = { ...block("owned", "TODO Source text"), marker: "TODO" };
+    stampRebuildEpoch(settled, resultsRerun());
+    ensurePageLoaded(page("B", [settled]));
+    const [rows, setRows] = createSignal<BlockDto[]>([unsettled]);
+    const { root, dispose } = mount(() => <LiveRefGroup page="B" kind="page" blocks={rows()} surface="ref" eager />);
+    try {
+      await expect.poll(() => root.textContent).toContain("Source text");
+      expect(root.querySelector(".block-task-checkbox")).toBeNull();
+      setRows([settled]);
+      await expect.poll(() => root.querySelector(".block-task-checkbox")).not.toBeNull();
+    } finally { dispose(); }
   });
 });

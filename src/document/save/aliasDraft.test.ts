@@ -16,10 +16,10 @@ import type { BlockDto, PageDto, PageRead } from "../../types";
 // draft a second time.
 
 const OWNER = "pages/Owner.md";
-let serial = 0;
-const block = (raw: string): BlockDto => ({ id: `alias-${++serial}`, raw, collapsed: false, children: [] });
+const block = (id: string, raw: string): BlockDto => ({ id, raw, collapsed: false, children: [] });
 const page = (name: string, raws: string[], rev: string): PageRead => ({
-  id: `pages/${name}.md`, name, title: name, kind: "page", pre_block: null, rev, blocks: raws.map(block),
+  id: `pages/${name}.md`, name, title: name, kind: "page", pre_block: null, rev,
+  blocks: raws.map((raw, i) => block(`alias-${name}-${i}`, raw)),
 });
 const raws = (dto: PageDto) => dto.blocks.map((b) => b.raw);
 const draft = (raws: string[]) => ({ ...page("Draft", raws, "x"), id: undefined, rev: undefined });
@@ -67,7 +67,7 @@ function ownerFile(host: TestHost, initial: string[], during?: (writes: number) 
 }
 
 beforeAll(() => initParser());
-beforeEach(() => { serial = 0; resetStore(); setToasts([]); });
+beforeEach(() => { resetStore(); setToasts([]); });
 afterEach(() => { vi.restoreAllMocks(); resetStore(); });
 
 describe("alias draft landing", () => {

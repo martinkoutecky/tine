@@ -342,6 +342,7 @@ struct Snapshot {
     graph: Arc<ReadSnapshot>,
     rev: GraphRev,
     cache_generation: u64,
+    id_epoch: u64,
     config: ConfigState,
     journal_format: Arc<JournalFormat>,
     list: Arc<EntryList>,
@@ -487,6 +488,12 @@ impl ChangeFeed {
         before_notify: impl FnOnce(),
     ) -> GraphRev {
         self.publish_watched(origin, files, config_changed, pages, before_notify, None)
+    }
+
+    pub(crate) fn id_epoch_stale(&self, load: &LoadState) -> bool {
+        let ready = matches!(*load.status.lock().unwrap(), LoadStatus::Ready);
+        let epoch = self.snapshot.read().unwrap().as_ref().map(|s| s.id_epoch);
+        ready && epoch.is_some_and(|e| e != self.graph.id_epoch())
     }
 
     pub(crate) fn publish_watched(

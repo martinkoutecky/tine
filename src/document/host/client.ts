@@ -642,7 +642,7 @@ export class HostClient {
     this.observe(page, mail.page);
     const content = this.contentOf(mail.page);
     if (!content) { this.onChange(); this.maybeClose(page); return; }
-    if (page.phase.kind === "idle" && page.editSeq === page.sentSeq && !this.holds(page) && !this.doc.holdsPush(page.name))
+    if (page.phase.kind === "idle" && page.editSeq === page.sentSeq && !this.holds(page) && (this.isSameRev(page, content) || !this.doc.holdsPush(page.name)))
       this.install(page, content, mail.page.version);
     else page.held = { content, version: mail.page.version };
     this.onChange();
@@ -682,10 +682,15 @@ export class HostClient {
     return [...page.refs].some((ref) => ref.pin) || this.doc.holds(page.name);
   }
 
+  private isSameRev(page: Page, content: Content): boolean {
+    const base = this.installed.get(page.name)?.rev ?? this.doc.facts(page.name)?.rev;
+    return content.kind === "page" && base?.kind === "file" && content.dto.rev === base.rev;
+  }
+
   private reevaluate(page: Page, acceptPush = false): void {
     if (!page.held || page.phase.kind !== "idle") return;
     if (page.editSeq > page.sentSeq) { page.held = null; return; }
-    if (this.holds(page) || (!acceptPush && this.doc.holdsPush(page.name))) return;
+    if (this.holds(page) || (!acceptPush && !this.isSameRev(page, page.held.content) && this.doc.holdsPush(page.name))) return;
     const { content, version } = page.held;
     this.install(page, content, version);
   }

@@ -249,8 +249,14 @@ impl PageHost {
         // Recovered pages are held before launch reads them (§5), by the
         // host's keys and spelling table (B1).
         let watched = store.clone();
+        let rebuild_shared = Arc::downgrade(&this.driver.shared);
         let held = this.driver.shared.call_writer(&store.writer, move |state| {
             watched.watch.forward_held(forward, spellings);
+            watched.graph.on_rebuild(Some(Arc::new(move || {
+                if let Some(shared) = rebuild_shared.upgrade() {
+                    shared.notify(|state| state.book.ids_rebuilt = true);
+                }
+            })));
             for (key, _) in &recovered {
                 watched.watch.hold(key.clone());
             }
