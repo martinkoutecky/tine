@@ -9,9 +9,9 @@ import type { PageInventoryEntryWire, ResolvedWire } from "../interface/ipc.gen"
 
 // Seed the one page index the way the backend would answer (ported from the
 // deleted frontend alias-map seeding: the same names, now as inventory rows).
-async function seedIndex(...rows: Array<[name: string, target: ResolvedWire]>) {
-  const entries: PageInventoryEntryWire[] = rows.map(([name, target]) => ({
-    key: pageIdentityKey(name), name, is_journal: false, day: null, target,
+async function seedIndex(...rows: Array<[name: string, target: ResolvedWire, link?: PageInventoryEntryWire["link"]]>) {
+  const entries: PageInventoryEntryWire[] = rows.map(([name, target, link]) => ({
+    key: pageIdentityKey(name), name, is_journal: false, day: null, target, ...(link && { link }),
   }));
   vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { unreadable: [], entries } });
   resetPageIndex();
@@ -47,7 +47,7 @@ describe("favorite alias navigation", () => {
   const resolved = (name: string) => resolveForPlacement(fromRow({ name, pageKind: "page" }));
 
   it("resolves an alias to its canonical page", async () => {
-    await seedIndex(["Canonical", file("pages/Canonical.md")], ["shortcut", { kind: "alias", owners: ["pages/Canonical.md"] }]);
+    await seedIndex(["Canonical", file("pages/Canonical.md")], ["shortcut", { kind: "alias", owners: ["pages/Canonical.md"] }, { name: "Canonical", kind: "page" }]);
     expect(resolved("Shortcut")).toEqual({ name: "Canonical", pageKind: "page" });
 
     setFavorites([{ name: "Shortcut", kind: "page" }]);

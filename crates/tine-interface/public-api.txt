@@ -112,6 +112,7 @@ pub tine_interface::inventory_wire::PageInventoryEntryWire::namespace_excluded: 
 pub tine_interface::inventory_wire::PageInventoryEntryWire::namespace_parent: bool
 pub tine_interface::inventory_wire::PageInventoryEntryWire::not_namespace: bool
 pub tine_interface::inventory_wire::PageInventoryEntryWire::parent: core::option::Option<tine_interface::inventory_wire::LinkWire>
+pub tine_interface::inventory_wire::PageInventoryEntryWire::persisted: core::option::Option<tine_interface::inventory_wire::LinkWire>
 pub tine_interface::inventory_wire::PageInventoryEntryWire::target: tine_interface::inventory_wire::ResolvedWire
 impl core::clone::Clone for tine_interface::inventory_wire::PageInventoryEntryWire
 pub fn tine_interface::inventory_wire::PageInventoryEntryWire::clone(&self) -> tine_interface::inventory_wire::PageInventoryEntryWire

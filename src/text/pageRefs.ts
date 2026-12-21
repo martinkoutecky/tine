@@ -1,3 +1,6 @@
+import { localTarget } from "../names";
+import { inlineLabel } from "./inlineLabel";
+import type { LinkInline } from "./ast";
 import { reference_target_name } from "../interface/wasm/lsdoc_wasm.js";
 import { GRAPH_CONFIG_DEFAULTS } from "../graphConfigDefaults.gen";
 import type { GraphConfig } from "../types";
@@ -17,6 +20,9 @@ export function fileNameFormat(): "legacy" | "triple-lowbar" {
  *  (`block_regions::reference_target_name`, filename candidates): an Org
  *  `[[file:…]]` link names the linked file's page, decoded with the graph's
  *  file-name format as the store names that file. O(target). */
-export function linkTargetName(kind: string, value: string, label: string, org: boolean): string | undefined {
-  return reference_target_name(kind, value, label, org, true, legacyFileNames);
+export function linkTargetName(link: LinkInline, org: boolean): string | undefined {
+  const { url, label } = link;
+  if (url.type !== "page_ref" && url.type !== "search" && url.type !== "file") return;
+  if (localTarget(link, org ? (label?.length ? "org-link" : "org-bare") : "md-link").route.kind === "refused_malformed") return;
+  return reference_target_name(url.type, url.v, label ? inlineLabel(label, "bare") : "", org, true, legacyFileNames);
 }

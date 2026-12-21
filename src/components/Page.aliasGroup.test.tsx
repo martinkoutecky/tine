@@ -37,6 +37,7 @@ const existing = (name: string): PageInventoryEntryWire => ({
 const alias = (name: string, owners: string[]): PageInventoryEntryWire => ({
   key: name.toLowerCase(), name, is_journal: false, day: null,
   target: { kind: "alias", owners: owners.map((owner) => `pages/${owner}.md`) },
+  link: { name: owners[0], kind: "page" },
 });
 
 /** A chain Alpha -alias-> Beta -alias-> Gamma, with fileless `al` (Alpha's)

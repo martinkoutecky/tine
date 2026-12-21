@@ -37,6 +37,10 @@
       "is_journal": false,
       "key": "a",
       "name": "a",
+      "persisted": {
+        "kind": "page",
+        "name": "A"
+      },
       "target": {
         "id": "pages/A.md",
         "kind": "existing",

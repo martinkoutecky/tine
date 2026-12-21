@@ -19,6 +19,7 @@ import { clearSeededFacets } from "../text";
 import { clearParseCache } from "../text/parse";
 import { isBlockMoving } from "./edits/moves";
 import { ensureEmptyBlock } from "./edits/blocks";
+import { missing_feed_head } from "../interface/wasm/lsdoc_wasm.js";
 import { localDayKey } from "../journal";
 import { graphRewriteFrozen } from "./graphRewriteState";
 import { pushToastUnique } from "../toasts";
@@ -356,10 +357,14 @@ export function loadedJournalDestinations(): ReadonlyMap<number, DayDestination 
 
 /** Admit the exact read or proposal selected for a day, through the same
  * working set and host as other edits. An unreadable day rejects the read. */
-export async function admitJournalDay(day: number, owner: Owner, after: string): Promise<AdmittedJournalDay | null> {
+export function admitJournalDay(day: number, owner: Owner, after: string): Promise<AdmittedJournalDay | null> {
+  return withJournalDay(day, owner, selected => admitSelectedJournalDay(selected, after));
+}
+
+async function withJournalDay<T>(day: number, owner: Owner, apply: (day: NonNullable<ReturnType<typeof selectedJournalDay>>) => T): Promise<T | null> {
   const result = await admitRead(ownedWhen(owner), async () => selectedJournalDay(await backend().journalDay(day)),
     selected => selected ? [selected.target.name] : [],
-    selected => selected ? admitSelectedJournalDay(selected, after) : null);
+    selected => selected ? apply(selected) : null);
   return result.kind === "current" ? result.value : null;
 }
 
@@ -804,14 +809,12 @@ function rememberFeedTarget(page: WorkingPage): void {
  * cap); no disk write or failure is exposed here. */
 export function loadFeed(dtos: WorkingPage[], opts: { endEdit?: boolean; preserveExisting?: boolean; mergeByDay?: boolean; isRequestLive?: () => boolean } = {}): "published" | "stale" | PageLoadRefusal {
   if (opts.isRequestLive?.() === false) return "stale";
-  const incoming: string[] = [];
   const prepared: WorkingPage[] = [];
   const seen = new Set<string>();
   for (const input of dtos) {
     const d = feedPageOwner(input);
     if (seen.has(d.name)) continue;
     seen.add(d.name);
-    incoming.push(d.name);
     prepared.push(d);
     // A calendar rollover adds the new day while keeping every mounted older
     // feed page, including its editor and any unsaved text, as the same object.
@@ -823,17 +826,20 @@ export function loadFeed(dtos: WorkingPage[], opts: { endEdit?: boolean; preserv
     if (refusal) return refusal;
   }
   if (opts.isRequestLive?.() === false) return "stale";
-  if (!opts.preserveExisting) feedTargets.clear();
-  for (const page of prepared) rememberFeedTarget(page);
-  const names = opts.preserveExisting
-    ? [...incoming, ...doc.feed.filter((name) => !seen.has(name))]
-    : incoming;
-  if (opts.mergeByDay) names.sort((a, b) => (feedTargets.get(b)?.day ?? 0) - (feedTargets.get(a)?.day ?? 0));
-  setDoc("feed", names);
+  publishFeed(prepared, seen, opts.preserveExisting, opts.mergeByDay);
   setDoc("loaded", true);
   if (opts.endEdit !== false) endEdit("page-navigation");
   evictIfNeeded();
   return "published";
+}
+
+function publishFeed(pages: WorkingPage[], seen: Set<string>, preserve = false, byDay = false): void {
+  if (!preserve) feedTargets.clear();
+  for (const page of pages) rememberFeedTarget(page);
+  const names = pages.map(page => page.name);
+  if (preserve) for (const name of doc.feed) if (!seen.has(name)) names.push(name);
+  if (byDay) names.sort((a, b) => (feedTargets.get(b)?.day ?? 0) - (feedTargets.get(a)?.day ?? 0));
+  setDoc("feed", names);
 }
 
 /** Append more pages to the journals feed (infinite scroll). A day whose name
@@ -857,23 +863,15 @@ export function appendFeed(dtos: WorkingPage[]): PageLoadRefusal[] {
 
 /** Restore today's first feed row after an in-place deletion (#17). The day
  *  owner supplies any surviving file or a guarded proposal for the next edit. */
-export async function restoreTodayJournalInFeed(owner: Owner): Promise<PageLoadRefusal | null> {
-  const day = localDayKey();
+export function restoreTodayJournalInFeed(owner: Owner): Promise<PageLoadRefusal | null> {
   const first = doc.feed[0];
-  if (first !== undefined && (journalFeedTarget(first)?.day ?? loadedPage(first)?.day) === day) return null;
-  const result = await admitRead(ownedWhen(owner), () => backend().journalDay(day), answer => {
-    const selected = selectedJournalDay(answer);
-    return selected ? [selected.target.name] : [];
-  }, answer => {
-    const selected = selectedJournalDay(answer);
-    if (!selected) return null;
-    const input = journalWorkingPage(selected.page, selected.target);
+  const held = first === undefined ? undefined : journalFeedTarget(first)?.day ?? loadedPage(first)?.day;
+  const day = missing_feed_head(localDayKey(), held);
+  if (day === undefined) return Promise.resolve(null);
+  return withJournalDay(day, owner, ({page, target}) => {
+    const input = journalWorkingPage(page, target);
     const refusal = ensurePageLoaded(input);
-    if (!refusal) {
-      rememberFeedTarget(input);
-      setDoc("feed", [input.name, ...doc.feed.filter(name => name !== input.name)]);
-    }
+    if (!refusal) publishFeed([input], new Set([input.name]), true);
     return refusal;
   });
-  return result.kind === "current" ? result.value : null;
 }

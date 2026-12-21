@@ -351,6 +351,15 @@ pub struct LinkDestination {
     pub is_journal: bool,
 }
 
+impl From<&PageEntry> for LinkDestination {
+    fn from(entry: &PageEntry) -> Self {
+        Self {
+            name: entry.name.clone(),
+            is_journal: entry.kind == PageKind::Journal,
+        }
+    }
+}
+
 /// What kind of row [`Inventory::row`] constructs.
 #[derive(Clone, Copy, Debug)]
 pub enum Subject<'g> {
@@ -390,6 +399,9 @@ pub struct Row {
     pub day: Option<Day>,
     /// What a `[[name]]` link opens, only when it differs from this entry's own `(name, kind)`.
     pub link: Option<LinkDestination>,
+    /// What a stored page route of this name opens, only when it differs from what a
+    /// `[[name]]` link opens (`link`, or this entry's own name).
+    pub persisted: Option<LinkDestination>,
     /// Listed only because a listed name lies under it.
     pub namespace_parent: bool,
     /// The namespace tree parent candidate as an entity target.
@@ -407,6 +419,7 @@ impl Row {
             is_journal,
             day,
             link: None,
+            persisted: None,
             namespace_parent: false,
             parent: None,
             namespace_day: false,

@@ -48,6 +48,10 @@
       "is_journal": false,
       "key": "zed",
       "name": "zed",
+      "persisted": {
+        "kind": "page",
+        "name": "ZED"
+      },
       "target": {
         "id": "pages/a.md",
         "kind": "existing",

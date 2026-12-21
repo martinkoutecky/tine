@@ -81,12 +81,8 @@ function collectCandidates(text: string, blocks: Block[], format: Format): Neare
       else if (inline.k === "link" && !inline.image) {
         const url = inline.url;
         if (url.type === "page_ref" || url.type === "search" || url.type === "file") {
-          const check = url.type === "file" || (format === "org" && url.type === "page_ref" && (url.v.includes(":") || url.v.includes("%")));
-          const refused = check && localTarget({ url, full: inline.full }, format === "org" ? (inline.label?.length ? "org-link" : "org-bare") : "md-link").route.kind === "refused_malformed";
-          if (!refused) {
-            const name = linkTargetName(url.type, url.v, inline.label ? inlineLabel(inline.label, "bare") : "", format === "org");
-            if (name) consider(inline, "page", name, url.type === "file");
-          }
+          const name = linkTargetName(inline, format === "org");
+          if (name) consider(inline, "page", name, url.type === "file");
         }
         else if (url.type === "block_ref") consider(inline, "block", url.v);
         else if (url.type === "complex") {

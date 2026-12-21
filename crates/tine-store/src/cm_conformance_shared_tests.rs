@@ -1124,7 +1124,7 @@ fn resolved_wire(r: &tine_names::Target) -> Value {
 /// - `journalTitleFormat` / `journalFileFormat`: what GraphMeta hands
 ///   `setJournalFormats`;
 /// - `inventory`: `page_inventory`'s entries, built as `src-tauri`'s
-///   `entry_wire` builds them (with `link`);
+///   `entry_wire` builds them (with `link` and `persisted`);
 /// - `spellings`: per spelling the model answers for, the native parse's day,
 ///   the model's page and the backend's own answer (`navigate`);
 /// - `open`: per name the click path can route to (every spelling and every
@@ -1152,11 +1152,11 @@ pub fn frontend_case(
                 "day": e.day.map(|d| d.ordinal()),
                 "target": resolved_wire(&e.target),
             });
-            if let Some(link) = &e.link {
-                wire["link"] = json!({
-                    "name": link.name,
-                    "kind": if link.is_journal { "journal" } else { "page" },
-                });
+            for (field, to) in [("link", &e.link), ("persisted", &e.persisted)] {
+                if let Some(to) = to {
+                    let kind = if to.is_journal { "journal" } else { "page" };
+                    wire[field] = json!({ "name": to.name, "kind": kind });
+                }
             }
             if e.namespace_parent {
                 wire["namespace_parent"] = json!(true);

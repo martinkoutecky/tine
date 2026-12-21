@@ -1169,6 +1169,11 @@ key: string, name: string, is_journal: boolean, day: number | null, target: Reso
  */
 link?: LinkWire, 
 /**
+ * What a stored page route of this name opens, sent only when it differs
+ * from what a `[[name]]` link opens.
+ */
+persisted?: LinkWire, 
+/**
  * Listed only because a listed name lies under it (`n` for `n/y`):
  * sent only when true. The namespace views read it; none re-derives
  * prefixes.

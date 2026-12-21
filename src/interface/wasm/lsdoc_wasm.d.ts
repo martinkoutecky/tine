@@ -226,6 +226,11 @@ export function lsdoc_tag(): string;
 export function mime_from_path(path: string): string;
 
 /**
+ * Same head selection for a held feed as for a fresh page.
+ */
+export function missing_feed_head(today: number, first?: number | null): number | undefined;
+
+/**
  * Non-empty namespace ancestor prefixes of `name` in ascending length order
  * (`tine_names::namespace_prefixes`).
  */
@@ -547,6 +552,7 @@ export interface InitOutput {
     readonly logbook_info_json: (a: number, b: number, c: number) => [number, number];
     readonly lsdoc_tag: () => [number, number];
     readonly mime_from_path: (a: number, b: number) => [number, number];
+    readonly missing_feed_head: (a: number, b: number) => number;
     readonly nameindex_apply: (a: number, b: number, c: number) => [number, number, number];
     readonly nameindex_load: (a: number, b: number, c: number) => [number, number, number];
     readonly nameindex_new: (a: bigint) => number;

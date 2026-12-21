@@ -422,3 +422,35 @@ fn ordinary_trailing_slash_collision_keeps_one_resolve_answer_for_journal_and_ro
     assert_eq!(parent.name, "Nov 9th, 2026");
     assert!(parent.is_journal);
 }
+
+#[test]
+fn rows_name_the_page_a_stored_route_opens_only_when_a_link_opens_another() {
+    let date = Some(2026_11_04);
+    let entries = [
+        entry("Twin", Some("pages/a.md"), None),
+        entry("twin", Some("pages/b.md"), None),
+        entry("low", Some("pages/c.md"), None),
+        entry("Low", Some("pages/d.md"), None),
+        entry("2026_11_04", Some("pages/2026_11_04.md"), None),
+        entry("Nov 4th, 2026", Some("journals/2026_11_04.md"), date),
+    ];
+    let claims = claims_for(Config::default(), &entries, AliasClaims::default());
+    let inv = Inventory::new(&claims);
+    let opens = |entry: &PageEntry| {
+        let row = inv.full_row(tine_names::Subject::ClaimedSpelling {
+            spelling: &entry.name,
+            entry,
+        });
+        let pair = |to: tine_names::LinkDestination| (to.name, to.is_journal);
+        (row.link.map(pair), row.persisted.map(pair))
+    };
+    let to = |name: &str, is_journal| Some((name.to_owned(), is_journal));
+
+    assert_eq!(opens(&entries[0]), (None, None));
+    assert_eq!(opens(&entries[1]), (None, to("Twin", false)));
+    assert_eq!(opens(&entries[2]), (None, None));
+    assert_eq!(opens(&entries[3]), (None, to("low", false)));
+    let dated = (to("Nov 4th, 2026", true), to("2026_11_04", false));
+    assert_eq!(opens(&entries[4]), dated);
+    assert_eq!(opens(&entries[5]), (None, None));
+}

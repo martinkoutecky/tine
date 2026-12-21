@@ -250,10 +250,7 @@ impl<'g> Inventory<'g> {
     pub fn link_destination(&self, name: &str) -> LinkDestination {
         let target = self.resolve(&crate::identity::written(name));
         if let Some(entry) = self.opened_entry(&target) {
-            return LinkDestination {
-                name: entry.name.clone(),
-                is_journal: entry.kind == PageKind::Journal,
-            };
+            return entry.into();
         }
         if let Some(p) = target.proposal().filter(|p| p.kind() == PageKind::Journal) {
             let masked = self
@@ -418,27 +415,24 @@ impl<'g> Inventory<'g> {
     }
 
     fn apply_link(&self, row: &mut Row) {
-        if row.target.is_existing() && !row.name.bytes().any(|b| b.is_ascii_digit()) {
+        let dated = row.name.bytes().any(|b| b.is_ascii_digit());
+        if row.target.is_existing() && !dated {
+            // A losing spelling of a shared page name still opens the winner's file.
+            if !row.target.alternates().is_empty() {
+                let winner = self.opened_entry(&row.target);
+                row.persisted = winner.filter(|e| e.name != row.name).map(Into::into);
+            }
             return;
         }
-        let alias = row
-            .target
-            .is_alias()
-            .then(|| {
-                row.target
-                    .file()
-                    .and_then(|id| self.entry_for_owner(id))
-                    .map(|e| LinkDestination {
-                        name: e.name.clone(),
-                        is_journal: e.kind == PageKind::Journal,
-                    })
-            })
-            .flatten();
-        let link = row
-            .link
-            .take()
-            .or(alias)
+        let opened = self.opened_entry(&row.target);
+        let declarer = opened.filter(|_| row.target.is_alias());
+        let link = (row.link.take())
+            .or_else(|| declarer.map(Into::into))
             .unwrap_or_else(|| self.link_destination(&row.name));
+        let page = declarer
+            .and_then(|e| self.claims.winner_in_bucket(&e.name, e.kind, None))
+            .or(opened);
+        row.persisted = page.map(Into::into).filter(|persisted| *persisted != link);
         if link.is_journal != row.is_journal || link.name != row.name {
             row.link = Some(link);
         }
@@ -459,10 +453,7 @@ impl<'g> Inventory<'g> {
                 let target = resolved
                     .claimant()
                     .and_then(|id| self.entry_for_owner(id))
-                    .map(|p| LinkDestination {
-                        name: p.name.clone(),
-                        is_journal: p.kind == PageKind::Journal,
-                    })
+                    .map(LinkDestination::from)
                     .unwrap_or_else(|| {
                         let day = self.claims.format().parse_written(prefix);
                         LinkDestination {

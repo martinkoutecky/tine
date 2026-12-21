@@ -31,22 +31,22 @@ it("names an Org file link's page with the graph's file-name format (UI-CM-ORG-F
   // Legacy, the default: the store names Ten___Child.org "Ten___Child" and a.b.org "a/b".
   for (const legacy of [undefined, "legacy"] as const) {
     setFileNameFormat(legacy);
-    expect(linkTargetName("file", "./Ten___Child.org", "ten", true)).toBe("Ten___Child");
-    expect(linkTargetName("file", "./a.b.org", "ab", true)).toBe("a/b");
+    expect(linkTargetName({ k: "link", full: "", url: { type: "file", v: "./Ten___Child.org" }, label: [{ k: "plain", text: "ten" }] }, true)).toBe("Ten___Child");
+    expect(linkTargetName({ k: "link", full: "", url: { type: "file", v: "./a.b.org" }, label: [{ k: "plain", text: "ab" }] }, true)).toBe("a/b");
   }
   setFileNameFormat("triple-lowbar");
-  expect(linkTargetName("file", "./Ten___Child.org", "ten", true)).toBe("Ten/Child");
-  expect(linkTargetName("file", "./a.b.org", "ab", true)).toBe("a.b");
-  expect(linkTargetName("file", "../pages/Ten___Child.org", "ten", true)).toBe("Ten/Child");
+  expect(linkTargetName({ k: "link", full: "", url: { type: "file", v: "./Ten___Child.org" }, label: [{ k: "plain", text: "ten" }] }, true)).toBe("Ten/Child");
+  expect(linkTargetName({ k: "link", full: "", url: { type: "file", v: "./a.b.org" }, label: [{ k: "plain", text: "ab" }] }, true)).toBe("a.b");
+  expect(linkTargetName({ k: "link", full: "", url: { type: "file", v: "../pages/Ten___Child.org" }, label: [{ k: "plain", text: "ten" }] }, true)).toBe("Ten/Child");
 });
 
 it("decodes percent-escaped Org file names", () => {
-  expect(linkTargetName("file", "../pages/A%3AB.org", "title", true)).toBe("A:B");
+  expect(linkTargetName({ k: "link", full: "", url: { type: "file", v: "../pages/A%3AB.org" }, label: [{ k: "plain", text: "title" }] }, true)).toBe("A:B");
 });
 
 it("decodes triple-lowbar file names", () => {
   setFileNameFormat("triple-lowbar");
-  expect(linkTargetName("file", "../pages/A%5F%5F%5FB___Child%25.org", "title", true)).toBe("A___B/Child%");
+  expect(linkTargetName({ k: "link", full: "", url: { type: "file", v: "../pages/A%5F%5F%5FB___Child%25.org" }, label: [{ k: "plain", text: "title" }] }, true)).toBe("A___B/Child%");
 });
 
 it("reads block references in the text, its property values and macro arguments, not in code", () => {
