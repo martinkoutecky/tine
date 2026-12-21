@@ -115,7 +115,7 @@ export function occurrences(haystack: string, needle: string): number[] {
   return out;
 }
 
-/** The selector for a text selection [start, end) of `editorText`, the editor's
+/** The selector and raw anchor for a text selection [start, end) of `editorText`, the editor's
  * view of the parent whose current raw text is `parentRaw`. The quote is the
  * normalised selection. Context starts at 32 chars, trimmed at word boundaries,
  * and grows until the occurrence is unique. Empty context marks a boundary;
@@ -124,19 +124,18 @@ export function occurrences(haystack: string, needle: string): number[] {
  * later second occurrence of the quoted words cannot re-anchor the comment
  * (ADR 0075, D-20261018-MC2). An empty selection quotes the whole block (`quote === ""`).
  * Cost O(parent length × occurrences × log(parent length)) in the repeated case. */
-export function quoteSelectorFor(editorText: string, start: number, end: number, parentRaw: string, format: Format = "md"): QuoteSelector {
+export function captureQuote(editorText: string, start: number, end: number, parentRaw: string, format: Format = "md"): { selector: QuoteSelector; anchor: QuoteAnchor } {
   const lo = Math.max(0, Math.min(start, end, editorText.length));
   const hi = Math.min(editorText.length, Math.max(start, end));
   const quote = normalizeQuoteText(editorText.slice(lo, hi));
-  if (!quote) return { quote: "", prefix: null, suffix: null };
+  if (!quote) return { selector: { quote, prefix: null, suffix: null }, anchor: { kind: "whole" } };
   // Which occurrence of the quote (counted in the editor's text) was selected.
   const editor = normalizeWithMap(editorText);
-  let selectedAt = editor.starts.findIndex((rawIndex) => rawIndex >= lo);
-  if (selectedAt === -1) selectedAt = editor.text.length;
-  const ordinal = occurrences(editor.text, quote).filter((at) => at < selectedAt).length;
-  const parent = normalizeWithMap(parentRaw);
+  const parent = editorText === parentRaw ? editor : normalizeWithMap(parentRaw);
   const found = occurrences(parent.text, quote);
-  if (found.length === 0) return { quote, prefix: null, suffix: null };
+  const inEditor = editor === parent ? found : occurrences(editor.text, quote);
+  const ordinal = inEditor.filter(at => editor.starts[at] < lo).length;
+  if (!found.length) return { selector: { quote, prefix: null, suffix: null }, anchor: { kind: "stale" } };
   const at = found[Math.min(ordinal, found.length - 1)];
   const after = at + quote.length;
   const bounds = contentBounds(parentRaw, format);
@@ -152,8 +151,8 @@ export function quoteSelectorFor(editorText: string, start: number, end: number,
     const prefix = wordBoundaryStart(parent.text, from, wholeCodePoints(parent.text.slice(from, at))).trim();
     const suffix = wordBoundaryEnd(parent.text, to, wholeCodePoints(parent.text.slice(after, to))).trim();
     const selector = { quote, prefix, suffix };
-    const anchor = anchorQuote(parentRaw, selector, format);
-    if ((anchor.kind === "range" && anchor.start === parent.starts[at]) || (from === first && to === last)) return selector;
+    const anchor = matchQuote(parent, quote, found, selector, () => bounds);
+    if ((anchor.kind === "range" && anchor.start === parent.starts[at]) || (from === first && to === last)) return { selector, anchor };
   }
 }
 
@@ -195,14 +194,17 @@ export function anchorQuote(parentRaw: string, selector: QuoteSelector, format: 
   const quote = normalizeQuoteText(selector.quote);
   if (!quote) return { kind: "whole" };
   const parent = normalizeWithMap(parentRaw);
-  const found = occurrences(parent.text, quote);
-  if (found.length === 0) return { kind: "stale" };
+  return matchQuote(parent, quote, occurrences(parent.text, quote), selector, () => contentBounds(parentRaw, format));
+}
+
+function matchQuote(parent: Normalized, quote: string, found: number[], selector: QuoteSelector, body: () => { start: number; end: number }): QuoteAnchor {
+  if (!found.length) return { kind: "stale" };
   let best = found[0];
   let tied = false;
   if (found.length > 1) {
     const prefix = normalizeQuoteText(selector.prefix ?? "");
     const suffix = normalizeQuoteText(selector.suffix ?? "");
-    const bounds = selector.prefix === "" || selector.suffix === "" ? contentBounds(parentRaw, format) : null;
+    const bounds = selector.prefix === "" || selector.suffix === "" ? body() : null;
     let bestScore = -1;
     for (const at of found) {
       const textScore = commonSuffixLength(parent.text.slice(Math.max(0, at - prefix.length - 1), at).trimEnd(), prefix)

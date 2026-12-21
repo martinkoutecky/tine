@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { anchorQuote, commentRaw, normalizeQuoteText, quoteSelectorFor, QUOTE_CONTEXT_MAX } from "./comments";
+import { anchorQuote, commentRaw, normalizeQuoteText, captureQuote, QUOTE_CONTEXT_MAX } from "./comments";
 import { authorOf, isCommentBlock, isCommentPresentationKey, quoteSelectorOf } from "../text";
 import { facetsOf } from "../text/facets";
 import { blockRegions } from "../text/parse";
+
+const quoteSelectorFor = (...args: Parameters<typeof captureQuote>) => {
+  const captured = captureQuote(...args);
+  expect(captured.anchor).toEqual(anchorQuote(args[3], captured.selector, args[4]));
+  return captured.selector;
+};
 
 const sliceOf = (raw: string, anchor: ReturnType<typeof anchorQuote>) =>
   anchor.kind === "range" ? raw.slice(anchor.start, anchor.end) : anchor.kind;
@@ -140,6 +146,8 @@ describe("margin comment anchor (vision §3.7)", () => {
     expect(anchorQuote("anything", { quote: "", prefix: null, suffix: null })).toEqual({ kind: "whole" });
     expect(quoteSelectorFor("some text", 4, 4, "some text")).toEqual({ quote: "", prefix: null, suffix: null });
     expect(quoteSelectorFor("some   text", 4, 7, "some   text")).toEqual({ quote: "", prefix: null, suffix: null });
+    expect(captureQuote("a phrase", 0, 8, "the text was rewritten")).toEqual({ selector: { quote: "a phrase", prefix: null, suffix: null }, anchor: { kind: "stale" } });
+    expect(captureQuote("a x a", 2, 3, "a x a\nk:: a x a").anchor).toEqual({ kind: "ambiguous" });
   });
 });
 

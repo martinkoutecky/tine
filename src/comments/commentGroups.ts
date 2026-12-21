@@ -1,6 +1,5 @@
 // Presentation only: groups never change a thread's persisted parent or selector.
 import { anchorQuote, type QuoteAnchor } from "./comments";
-import { type QuoteSelector } from "../text";
 import { node, type Node } from "../document";
 import type { Format } from "../types";
 import { commentChildOf, type CommentChild } from "./commentChildren";
@@ -27,8 +26,8 @@ export function groupCommentEntries(parentRaw: string, entries: readonly Comment
 }
 
 /** Last thread on this passage in file order, including resolved threads. */
-export function lastCommentOnPassage(parent: Node, selector: QuoteSelector, format: Format): string | undefined {
-  const key = passageKey(anchorQuote(parent.raw, selector, format));
+export function lastCommentOnPassage(parent: Node, anchor: QuoteAnchor, format: Format): string | undefined {
+  const key = passageKey(anchor);
   if (key === null) return;
   for (let index = parent.children.length - 1; index >= 0; index--) {
     const id = parent.children[index];
