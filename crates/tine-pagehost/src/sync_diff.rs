@@ -1149,50 +1149,19 @@ fn rebuild_with_raw(side: &DocBlock, raw: String, children: Vec<DocBlock>) -> Do
     b
 }
 
-/// Deep-copy a conflict-side block, dropping each primary persisted id the
-/// merged page already holds (`owned`), so keeping the copy beside the winner
-/// can't write an id twice. Only primary `id` rows matching `owned` are
-/// removed (an emptied Org `:PROPERTIES:` drawer goes too); independently
-/// authored `custom_id`, distinct later `id` rows, blank rows, Markdown
-/// drawers, and post-LOGBOOK Org drawers stay untouched.
+/// Deep-copy a conflict-side block, dropping this block's own removable
+/// winning id when the merged page already holds it (`owned`), so keeping the
+/// copy beside the winner can't write an id twice. Only this block's own
+/// winning primary `id` rows are removed (an emptied Org `:PROPERTIES:` drawer
+/// goes too); independently authored `custom_id`, distinct later `id` rows,
+/// blank rows, Markdown drawers, and post-LOGBOOK Org drawers stay untouched.
 fn strip_held_ids(b: &DocBlock, owned: &std::collections::HashSet<String>) -> DocBlock {
-    let raw = b.raw();
-    let regions = &b.projection().regions;
-    let next = if regions
-        .id
-        .as_deref()
-        .is_some_and(|p| p.primary && owned.contains(&p.value))
+    let next = if tine_text::authored::AuthoredId::of_doc_block(b)
+        .is_some_and(|id| owned.contains(id.as_str()))
     {
-        let drop_row = |p: &tine_text::block_regions::Property| {
-            p.primary
-                && tine_base::property_key::normalized_property_key_eq(&p.key, "id")
-                && owned.contains(p.value.trim())
-        };
-        let mut ranges: Vec<(usize, usize)> = regions
-            .properties
-            .iter()
-            .filter(|p| drop_row(p))
-            .map(|p| (p.line.0, p.line.1))
-            .collect();
-        if b.is_org() {
-            for (start, end) in regions.property_drawer_boundaries(raw) {
-                let mut rows = regions
-                    .properties
-                    .iter()
-                    .filter(|p| p.line.0 >= start && p.line.0 < end)
-                    .peekable();
-                if rows.peek().is_some() && rows.all(drop_row) {
-                    for at in [start, end] {
-                        let s = raw[..at].rfind('\n').map_or(0, |i| i + 1);
-                        let e = raw[at..].find('\n').map_or(raw.len(), |i| at + i + 1);
-                        ranges.push((s, e));
-                    }
-                }
-            }
-        }
-        strip_line_ranges(raw, ranges)
+        b.projection().regions.strip_primary_id(b.raw(), b.is_org())
     } else {
-        raw.to_string()
+        b.raw().to_string()
     };
     let mut nb = DocBlock::new(next);
     nb.set_org(b.is_org());
@@ -1202,37 +1171,6 @@ fn strip_held_ids(b: &DocBlock, owned: &std::collections::HashSet<String>) -> Do
         .map(|c| strip_held_ids(c, owned))
         .collect();
     nb
-}
-
-fn strip_line_ranges(raw: &str, mut ranges: Vec<(usize, usize)>) -> String {
-    ranges.sort_by_key(|r| r.0);
-    let mut merged: Vec<(usize, usize)> = Vec::new();
-    for (s, e) in ranges {
-        if let Some(last) = merged.last_mut().filter(|last| last.1 >= s) {
-            last.1 = last.1.max(e);
-        } else {
-            merged.push((s, e));
-        }
-    }
-    let prev_end = merged.iter().rev().nth(1).map_or(0, |r| r.1);
-    if let Some((s, _)) = merged
-        .last_mut()
-        .filter(|(s, e)| *e == raw.len() && *s > 0 && !raw.ends_with('\n'))
-    {
-        if raw[..*s].ends_with("\r\n") && *s >= prev_end + 2 {
-            *s -= 2;
-        } else if raw[..*s].ends_with('\n') && *s > prev_end {
-            *s -= 1;
-        }
-    }
-    let mut out = String::with_capacity(raw.len());
-    let mut at = 0;
-    for (s, e) in merged {
-        out.push_str(&raw[at..s]);
-        at = e;
-    }
-    out.push_str(&raw[at..]);
-    out
 }
 
 fn row_id(prefix: &str, n: usize) -> String {

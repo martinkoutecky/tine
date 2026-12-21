@@ -401,6 +401,153 @@ fn merge_keep_both_preserves_custom_id_distinct_ids_and_nonprimary_drawers() {
     );
 }
 
+#[test]
+fn merge_keep_both_preserves_later_distinct_id_even_when_held_elsewhere() {
+    let u = "6512bd43-d9ca-4e3b-9f7a-1a2b3c4d5e6f";
+    let v = "750e8400-e29b-41d4-a716-446655440000";
+    let make = |raw: String, org: bool| {
+        let mut b = DocBlock::new(raw);
+        b.set_org(org);
+        b
+    };
+
+    // Mine holds both U and V on two retained root blocks (so page-wide `owned` = {U, V}).
+    // Keep Both on block 0 must drop only block 0's own winning id (U), never a later distinct V.
+    let dec = HashMap::from([("0".to_string(), "both".to_string())]);
+    for (org, mine_u, mine_v, theirs_u, want_copy) in [
+        // Blank-led Markdown with later distinct V held elsewhere.
+        (
+            false,
+            format!("mine-u\nid:: {u}"),
+            format!("mine-v\nid:: {v}"),
+            format!("theirs-u\nid:: \nid:: {u}\nid:: {v}"),
+            format!("theirs-u\nid:: \nid:: {v}"),
+        ),
+        // Blank-led Markdown with repeated later distinct V rows.
+        (
+            false,
+            format!("mine-u\nid:: {u}"),
+            format!("mine-v\nid:: {v}"),
+            format!("theirs-u\nid:: \nid:: {u}\nid:: {v}\nid:: {v}"),
+            format!("theirs-u\nid:: \nid:: {v}\nid:: {v}"),
+        ),
+        // Non-blank-led Markdown with later distinct V held elsewhere.
+        (
+            false,
+            format!("mine-u\nid:: {u}"),
+            format!("mine-v\nid:: {v}"),
+            format!("theirs-u\nid:: {u}\nid:: {v}"),
+            format!("theirs-u\nid:: {v}"),
+        ),
+        // Blank-led Org head drawer with later distinct V held elsewhere.
+        (
+            true,
+            format!("mine-u\n:PROPERTIES:\n:id: {u}\n:END:"),
+            format!("mine-v\n:PROPERTIES:\n:id: {v}\n:END:"),
+            format!("theirs-u\n:PROPERTIES:\n:id:\n:id: {u}\n:id: {v}\n:END:"),
+            format!("theirs-u\n:PROPERTIES:\n:id:\n:id: {v}\n:END:"),
+        ),
+        // Blank-led Org head drawer with repeated later distinct V rows.
+        (
+            true,
+            format!("mine-u\n:PROPERTIES:\n:id: {u}\n:END:"),
+            format!("mine-v\n:PROPERTIES:\n:id: {v}\n:END:"),
+            format!("theirs-u\n:PROPERTIES:\n:id:\n:id: {u}\n:id: {v}\n:id: {v}\n:END:"),
+            format!("theirs-u\n:PROPERTIES:\n:id:\n:id: {v}\n:id: {v}\n:END:"),
+        ),
+        // Non-blank-led Org head drawer with later distinct V held elsewhere.
+        (
+            true,
+            format!("mine-u\n:PROPERTIES:\n:id: {u}\n:END:"),
+            format!("mine-v\n:PROPERTIES:\n:id: {v}\n:END:"),
+            format!("theirs-u\n:PROPERTIES:\n:id: {u}\n:id: {v}\n:END:"),
+            format!("theirs-u\n:PROPERTIES:\n:id: {v}\n:END:"),
+        ),
+        // Blank-led duplicate of own winning id drops both U rows and keeps blank + V.
+        (
+            false,
+            format!("mine-u\nid:: {u}"),
+            format!("mine-v\nid:: {v}"),
+            format!("theirs-u\nid:: \nid:: {u}\nid:: {u}\nid:: {v}"),
+            format!("theirs-u\nid:: \nid:: {v}"),
+        ),
+        // Org head drawer stripped without touching a later prose body drawer with the same id.
+        (
+            true,
+            format!("mine-u\n:PROPERTIES:\n:id: {u}\n:END:"),
+            format!("mine-v\n:PROPERTIES:\n:id: {v}\n:END:"),
+            format!("theirs-u\n:PROPERTIES:\n:id: {u}\n:END:\nbody\n:PROPERTIES:\n:id: {u}\n:END:"),
+            format!("theirs-u\nbody\n:PROPERTIES:\n:id: {u}\n:END:"),
+        ),
+    ] {
+        let mine = vec![make(mine_u.clone(), org), make(mine_v.clone(), org)];
+        let theirs = vec![make(theirs_u.clone(), org), make(mine_v.clone(), org)];
+        let merged = merge_blocks(&mine, &theirs, &dec).unwrap();
+        assert_eq!(merged.len(), 3, "org={org} theirs={theirs_u:?}");
+        assert_eq!(merged[0].raw(), mine_u);
+        assert_eq!(merged[1].raw(), want_copy, "org={org} theirs={theirs_u:?}");
+        assert_eq!(merged[2].raw(), mine_v);
+    }
+
+    // V held by a retained descendant of mine's block still preserves later V on the copy.
+    for (org, mine_parent_raw, mine_child_raw, theirs_raw, want_copy) in [
+        (
+            false,
+            format!("mine-u\nid:: {u}"),
+            format!("child-v\nid:: {v}"),
+            format!("theirs-u\nid:: \nid:: {u}\nid:: {v}"),
+            format!("theirs-u\nid:: \nid:: {v}"),
+        ),
+        (
+            true,
+            format!("mine-u\n:PROPERTIES:\n:id: {u}\n:END:"),
+            format!("child-v\n:PROPERTIES:\n:id: {v}\n:END:"),
+            format!("theirs-u\n:PROPERTIES:\n:id:\n:id: {u}\n:id: {v}\n:END:"),
+            format!("theirs-u\n:PROPERTIES:\n:id:\n:id: {v}\n:END:"),
+        ),
+    ] {
+        let mut mine_parent = make(mine_parent_raw, org);
+        mine_parent.children.push(make(mine_child_raw, org));
+        let theirs = vec![make(theirs_raw.clone(), org)];
+        let merged = merge_blocks(&[mine_parent], &theirs, &dec).unwrap();
+        assert_eq!(merged.len(), 2, "org={org} theirs={theirs_raw:?}");
+        assert_eq!(merged[1].raw(), want_copy, "org={org}");
+    }
+
+    // Incoming-only block (`Node::Theirs`) and its descendant use the same rule when both U and V
+    // are owned elsewhere (under a retained root block on `mine`).
+    for (org, mine_u, mine_v, incoming_raw, want_incoming) in [
+        (
+            false,
+            format!("mine-u\nid:: {u}"),
+            format!("mine-v\nid:: {v}"),
+            format!("incoming\nid:: \nid:: {u}\nid:: {v}"),
+            format!("incoming\nid:: \nid:: {v}"),
+        ),
+        (
+            true,
+            format!("mine-u\n:PROPERTIES:\n:id: {u}\n:END:"),
+            format!("mine-v\n:PROPERTIES:\n:id: {v}\n:END:"),
+            format!("incoming\n:PROPERTIES:\n:id:\n:id: {u}\n:id: {v}\n:END:"),
+            format!("incoming\n:PROPERTIES:\n:id:\n:id: {v}\n:END:"),
+        ),
+    ] {
+        let mut holder = make("holder".to_string(), org);
+        holder.children.push(make(mine_u, org));
+        holder.children.push(make(mine_v, org));
+        let mut incoming_parent = make(incoming_raw.clone(), org);
+        incoming_parent.children.push(make(incoming_raw, org));
+        let merged = merge_blocks(&[holder], &[incoming_parent], &HashMap::new()).unwrap();
+        assert_eq!(merged.len(), 2, "org={org}");
+        assert_eq!(merged[1].raw(), want_incoming, "org={org} root");
+        assert_eq!(
+            merged[1].children[0].raw(),
+            want_incoming,
+            "org={org} child"
+        );
+    }
+}
+
 // --- 3-way (diff3 against a base) ---------------------------------------
 
 /// Flatten (kind, verdict, suggestion) over the whole row tree.

@@ -191,6 +191,20 @@ impl BlockRegions {
         (key, ids)
     }
 
+    /// Remove this block's own removable (primary) winning ID rows, keeping
+    /// distinct later `id` rows, blank rows, `custom_id`, Markdown drawers,
+    /// and post-LOGBOOK Org drawers intact. An emptied Org head drawer is
+    /// removed by [`BlockRegions::remove_properties`].
+    pub fn strip_primary_id(&self, raw: &str, org: bool) -> String {
+        let Some(winner) = self.id.as_deref().filter(|p| p.primary) else {
+            return raw.to_string();
+        };
+        let value = winner.value.as_str();
+        self.remove_properties(raw, org, &|p| {
+            p.sheet_field && p.primary && is_id(&p.key) && p.value.trim() == value
+        })
+    }
+
     /// First mismatch in an ordinary body replacement. Compare the final
     /// parsed rows once, preserving order and multiplicity even for blanks.
     pub fn id_change<'a>(&'a self, raw: &str, next: &str, org: bool) -> Option<(&'a str, String)> {
@@ -308,5 +322,86 @@ mod tests {
 
         let blank_only = vec!["id".into(), "".into()];
         assert_eq!(AuthoredId::of_flat_properties(&blank_only), None);
+    }
+
+    #[test]
+    fn strip_primary_id_drops_only_own_winning_primary_rows() {
+        let u = LOWER;
+        let v = "750e8400-e29b-41d4-a716-446655440000";
+        for (org, raw, want) in [
+            (false, format!("one\nid:: {u}"), "one".to_string()),
+            (
+                false,
+                format!("one\nid:: \nid:: {u}\nid:: {v}"),
+                format!("one\nid:: \nid:: {v}"),
+            ),
+            (
+                false,
+                format!("one\nid:: \nid:: {u}\nID:: {u}\nid:: {v}"),
+                format!("one\nid:: \nid:: {v}"),
+            ),
+            (
+                false,
+                format!("one\nid:: {u}\ncustom_id:: keep"),
+                "one\ncustom_id:: keep".to_string(),
+            ),
+            (
+                false,
+                format!("one\n:PROPERTIES:\n:id: {u}\n:END:"),
+                format!("one\n:PROPERTIES:\n:id: {u}\n:END:"),
+            ),
+            (
+                false,
+                format!("one\nid:: {u}\n```\nid:: {u}\n```"),
+                format!("one\n```\nid:: {u}\n```"),
+            ),
+            (
+                false,
+                format!("one\nid:: {u}\n> quote\n> id:: {u}"),
+                format!("one\n> quote\n> id:: {u}"),
+            ),
+            (
+                true,
+                format!("one\n:PROPERTIES:\n:id: {u}\n:END:"),
+                "one".to_string(),
+            ),
+            (
+                true,
+                format!("one\r\n:PROPERTIES:\r\n:id: {u}\r\n:END:"),
+                "one".to_string(),
+            ),
+            (
+                true,
+                format!("one\n:PROPERTIES:\n:id:\n:id: {u}\n:id: {v}\n:END:"),
+                format!("one\n:PROPERTIES:\n:id:\n:id: {v}\n:END:"),
+            ),
+            (
+                true,
+                format!("one\n:PROPERTIES:\n:id: {u}\n:id: {u}\n:END:"),
+                "one".to_string(),
+            ),
+            (
+                true,
+                format!("one\n:LOGBOOK:\n:END:\n:PROPERTIES:\n:id: {u}\n:END:"),
+                format!("one\n:LOGBOOK:\n:END:\n:PROPERTIES:\n:id: {u}\n:END:"),
+            ),
+            (
+                true,
+                format!("one\n:PROPERTIES:\n:id: {u}\n:END:\nbody\n:PROPERTIES:\n:id: {u}\n:END:"),
+                format!("one\nbody\n:PROPERTIES:\n:id: {u}\n:END:"),
+            ),
+            (
+                true,
+                format!("one\n:PROPERTIES:\n:id: {u}\n:END:\n#+id: {u}"),
+                format!("one\n#+id: {u}"),
+            ),
+        ] {
+            let regions = parse(&raw, org);
+            assert_eq!(
+                regions.strip_primary_id(&raw, org),
+                want,
+                "org={org} raw={raw:?}"
+            );
+        }
     }
 }
