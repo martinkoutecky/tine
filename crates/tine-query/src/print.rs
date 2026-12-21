@@ -137,15 +137,17 @@ pub fn query_print(
 }
 
 /// Whether `candidate` reads back through the shared EDN macro reader as one
-/// whole bare symbol denoting `expected` (no trivia, metadata, or trailing bytes).
+/// whole bare symbol denoting `expected` (no trivia, metadata, or trailing bytes),
+/// and contains no EDN reader dispatch (`\`, `^`) that Logseq's reader would split.
 fn reads_as_macro_symbol(candidate: &str, expected: &str) -> bool {
-    matches!(
-        tine_base::edn::macro_form_at(candidate, 0),
-        Ok(form)
-            if form.span == (0..candidate.len())
-                && matches!(form.leaf, Some(tine_base::edn::Edn::Symbol(_)))
-                && crate::og::collection_name(candidate, &form).is_some_and(|(name, _)| name == expected)
-    )
+    !candidate.contains(['\\', '^'])
+        && matches!(
+            tine_base::edn::macro_form_at(candidate, 0),
+            Ok(form)
+                if form.span == (0..candidate.len())
+                    && matches!(form.leaf, Some(tine_base::edn::Edn::Symbol(_)))
+                    && crate::og::collection_name(candidate, &form).is_some_and(|(name, _)| name == expected)
+        )
 }
 
 /// Respell the operand of an authored page selector in its existing family.

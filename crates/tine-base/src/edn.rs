@@ -778,7 +778,7 @@ impl<'a> Reader<'a> {
                 self.i += ch.len_utf8();
                 if !(macro_terminator(ch, false) || invalid_constituent(ch)) {
                     // Upstream's token scanner throws at a non-constituent.
-                    if self.token(false, true) {
+                    if self.token(false, true, false) {
                         return None;
                     }
                 }
@@ -803,7 +803,7 @@ impl<'a> Reader<'a> {
             b'#' if self.s[start..].starts_with(b"#:") => {
                 self.i += 2;
                 let namespace_start = self.i;
-                let invalid = self.token(false, true);
+                let invalid = self.token(false, true, false);
                 let namespace = &self.src[namespace_start..self.i];
                 if invalid
                     || !valid_name(namespace)
@@ -874,7 +874,7 @@ impl<'a> Reader<'a> {
                 if self.s[self.i..].starts_with(b"[[") {
                     self.i += self.src[self.i..].find("]]")? + 2;
                 } else {
-                    self.token(false, false);
+                    self.token(false, false, true);
                 }
                 leaf = Some(Edn::Symbol(self.src[start..self.i].into()));
                 Kind::Atom
@@ -927,9 +927,10 @@ impl<'a> Reader<'a> {
                 // The token scanner throws at a non-constituent; the number scanner reads past
                 // it, and query macro splitting keeps an opaque symbol whatever it holds.
                 let refusing = !numeric && (keyword || self.mode != Mode::Macro);
-                // A DSL name can start with a digit. Neither punctuation
-                // character inside 1:30 or 1#Old begins a new operand.
-                if self.token(numeric && self.mode != Mode::Macro, refusing) {
+                let joined = self.mode == Mode::Macro;
+                // A DSL name can start with a digit or contain `\` / `^`; none of those
+                // splits a running macro token into a second operand.
+                if self.token(numeric && !joined, refusing, joined) {
                     return None;
                 }
                 if self.i == start {
@@ -992,9 +993,14 @@ impl<'a> Reader<'a> {
     /// non-constituent ends the read (upstream's token scanner throws there): then the
     /// scanner stops at the first one and returns true. Otherwise (numbers, opaque macro
     /// symbols) it does not look for them.
-    fn token(&mut self, numeric: bool, refusing: bool) -> bool {
+    fn token(&mut self, numeric: bool, refusing: bool, joined: bool) -> bool {
         while let Some(c) = self.src[self.i..].chars().next() {
-            if macro_terminator(c, numeric) {
+            let stop = if joined {
+                macro_word_terminator(c)
+            } else {
+                macro_terminator(c, numeric)
+            };
+            if stop {
                 break;
             }
             if refusing && invalid_constituent(c) {
@@ -1087,18 +1093,18 @@ impl<'a> Reader<'a> {
             let c = self.s[self.i];
             if c == b'\\' {
                 self.i += 1;
-                let n = *self.s.get(self.i)?;
-                self.i += 1;
-                out.push(match n {
-                    b'n' => u16::from(b'\n'),
-                    b't' => u16::from(b'\t'),
-                    b'r' => u16::from(b'\r'),
-                    b'b' => 8,
-                    b'f' => 12,
-                    b'"' | b'\\' => u16::from(n),
-                    b'u' => self.hex4()?,
-                    b'0'..=b'7' => {
-                        let mut value = u32::from(n - b'0');
+                let ch = self.src.get(self.i..)?.chars().next()?;
+                self.i += ch.len_utf8();
+                out.push(match ch {
+                    'n' => u16::from(b'\n'),
+                    't' => u16::from(b'\t'),
+                    'r' => u16::from(b'\r'),
+                    'b' => 8,
+                    'f' => 12,
+                    '"' | '\\' => ch as u16,
+                    'u' => self.hex4()?,
+                    '0'..='7' => {
+                        let mut value = u32::from(ch as u8 - b'0');
                         for _ in 0..2 {
                             let c = self.src.get(self.i..)?.chars().next()?;
                             if macro_terminator(c, true) {
@@ -1183,13 +1189,12 @@ fn qualify(name: &mut String, namespace: &str) {
     }
 }
 
+fn macro_word_terminator(c: char) -> bool {
+    js_whitespace(c) || matches!(c, ',' | ';' | '(' | ')' | '[' | ']' | '{' | '}' | '"')
+}
+
 fn macro_terminator(c: char, numeric: bool) -> bool {
-    js_whitespace(c)
-        || matches!(
-            c,
-            ',' | ';' | '(' | ')' | '[' | ']' | '{' | '}' | '"' | '^' | '\\'
-        )
-        || (numeric && matches!(c, ':' | '#'))
+    macro_word_terminator(c) || matches!(c, '^' | '\\') || (numeric && matches!(c, ':' | '#'))
 }
 
 /// End of a line comment in the EDN string reader. CR terminates a comment

@@ -1378,6 +1378,93 @@ mod tests {
     }
 
     #[test]
+    fn query_collection_joined_tokens_and_invalid_multibyte_escapes() {
+        let days = tine_config::date::JournalFormat::default();
+        let today = tine_config::date::JournalDate::from_ordinal(20260904);
+        let rewrite = |text: &str, from: &str, to: &str| -> String {
+            let map = HashMap::from([(from.to_lowercase(), to.to_owned())]);
+            crate::refs::rename_proposal(text, false, &map, test_fmt())
+                .unwrap()
+                .text
+        };
+
+        // F3: `\` and `^` inside a running macro token keep the whole authored word as one name.
+        let joined: &[(&str, &[&str])] = &[
+            (r"(tags [Old\B])", &[r"Old\B"]),
+            (r"(page-tags (:Old\space))", &[r"Old\space"]),
+            (r"(tags [#Old\u0041])", &[r"Old\u0041"]),
+            ("(tags [Old^:x Next])", &["Old^:x", "Next"]),
+            (r"(tags [Old\東京])", &[r"Old\東京"]),
+            ("(tags [Old^:x])", &["Old^:x"]),
+        ];
+        for (form, want_names) in joined {
+            let (query, _) =
+                tine_query::parse_query_text(form, tine_query::QueryDialect::Og, today);
+            assert!(
+                query.diagnostics.is_empty(),
+                "{form}: unexpected diagnostics {:?}",
+                query.diagnostics
+            );
+            let got_names: Vec<String> = tine_query::og::page_name_arguments(form, &days)
+                .into_iter()
+                .map(|(_, name)| name)
+                .collect();
+            assert_eq!(got_names, *want_names, "{form}");
+            let doc = format!("- {{{{query {form}}}}}\n");
+            assert_eq!(
+                rewrite(&doc, "Old", "New"),
+                doc,
+                "{form}: renaming Old must leave joined token as written"
+            );
+        }
+        // Writer still quotes new names that Logseq's EDN reader cannot read bare (D-20261221-QRQ).
+        assert_eq!(
+            rewrite("- {{query (tags [Old])}}\n", "Old", r"A\B"),
+            "- {{query (tags [\"A\\\\B\"])}}\n"
+        );
+        assert_eq!(
+            rewrite("- {{query (tags [Old])}}\n", "Old", "a^b"),
+            "- {{query (tags [\"a^b\"])}}\n"
+        );
+        // `\` and `^` at the start of a token keep character and metadata meaning.
+        assert_eq!(
+            rewrite("- {{query (tags [^:x Old])}}\n", "Old", "New"),
+            "- {{query (tags [^:x New])}}\n"
+        );
+        assert_eq!(
+            rewrite("- {{query (tags [\\a])}}\n", "a", "New"),
+            "- {{query (tags [\\a])}}\n"
+        );
+
+        // F1: invalid multibyte string escapes report a char boundary and diagnose without panicking.
+        let invalid_escapes = [
+            "(tags [\"\\é\"])",
+            "(task (\"\\汉\"))",
+            "(priority #{\"\\😀\"})",
+            "(page-tags [#_ \"\\é\" A])",
+            "(tags [^\"\\é\" A])",
+        ];
+        for form in invalid_escapes {
+            let (query, _) =
+                tine_query::parse_query_text(form, tine_query::QueryDialect::Og, today);
+            assert!(
+                query
+                    .diagnostics
+                    .iter()
+                    .any(|d| d.kind == tine_query::ir::DiagnosticKind::Syntax),
+                "{form}: expected Syntax diagnostic, got {:?}",
+                query.diagnostics
+            );
+            assert!(
+                tine_query::og::page_name_arguments(form, &days).is_empty(),
+                "{form}: expected no page names"
+            );
+            let doc = format!("- {{{{query {form}}}}}\n");
+            assert_eq!(rewrite(&doc, "Old", "New"), doc, "{form}");
+        }
+    }
+
+    #[test]
     fn certificates_keep_the_minimum_partition_and_linear_rewrite_budget() {
         for n in [1, 64, 512] {
             let text = "- [[Old]]\n".repeat(n);
