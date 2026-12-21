@@ -7,7 +7,6 @@ import { blockDirAttr } from "./textDirection";
 import { AstBody } from "./body";
 import { startEditing } from "../editorController";
 import { DeferredStandaloneMacro } from "./DeferredStandaloneMacro";
-import { QueryMacro } from "../query/QueryMacro";
 import { EmbedMacro } from "./EmbedMacro";
 import { timetrackingEnabled, openDatePicker } from "../ui";
 import { PropertyRows } from "./PropertyRows";
@@ -20,7 +19,7 @@ import { blockBackgroundColor } from "../blockColors";
 import { isQuarantined, parseBlock, parserReady, soleBlockMacro } from "../text/parse";
 import { renderedClickOffset } from "./renderedSelection";
 import { CalGlyph, ClockBadge, toggleBlockMarkerLabel, toggleBlockCheckbox } from "./blockParts";
-import { OccurrenceHostContext } from "../references";
+import { slots } from "./slots";
 import type { Span } from "../text/ast";
 import { BlockRenderBoundary } from "./BlockRenderBoundary";
 
@@ -76,6 +75,7 @@ function RenderedContent(props: {
   inertBody?: boolean;
 }): JSX.Element {
   // In a query result, Scheduled/Deadline resolve the result row again at commit.
+  const { OccurrenceHostContext, QueryMacro } = slots();
   const resultTarget = useContext(ResultWriteTargetContext);
   const node = props.node;
   const fmt = props.fmt;

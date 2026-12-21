@@ -1,5 +1,6 @@
 import { t } from "./i18n";
 import "./backends/installBrowserBackend";
+import "./shell/installRenderSlots";
 import { dbg, initDebug } from "./debug";
 import { Toasts } from "./components/Toasts";
 import { LinkSchemePrompt } from "./components/LinkSchemePrompt";

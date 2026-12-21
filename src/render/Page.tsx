@@ -14,13 +14,11 @@ import { For, Show, batch, createEffect, createMemo, createSignal, onCleanup, on
 import { admitRead, emptyPage, mainPages, pageByName, loadFeed, appendFeed, loadRoutedPage, setFeedExtender, pageAliasNames, readPageProperties, readPageProperty, setPageProperty, appendToTodayJournal, ensureEmptyBlock, insertEmptyChildBlock, promotePagePreamble, beginPageHeaderEdit, pageHeaderProperties, isBlockMoving, isDirty, isSaving, installPageIdentityNavigation, type FeedPage, node as docNode, feedNames, isLoaded, loadedDayDestination, loadedPage, pinPageWhileDrafting, journalFeedTarget, isConflicted, loadedPageByPath, pageEditable, pageReadOnly, pageLoadRefusalMessage, reportPageLoadRefusal, onHostPageReady, type PageLoadRefusal } from "../document";
 import { isFavorite, toggleFavorite, openPageContextMenu, carryDays, showCarryButtons, contextMenu, renamePageInNavigation, removeDeletedFileFromNavigation } from "../ui";
 import { openShareDialog } from "../shareState";
-import { QuickShareAll, ShareIcon, AliasGroupHeader, LinkedReferences, TaggedPages, JournalSectionsHeader, TodaySections, UnlinkedReferences, TodayTaskSummary, NamespaceCrumb, NamespaceHierarchy } from "../references";
 import { graphConfig, graphEpoch, graphMeta } from "../graphSession";
 import { graphConfigUnreadable } from "../graphConfig";
 import { changed } from "../changeKeys";
 import { EXPORTS_MARKER, JOURNAL_SECTIONS_MARKER, hasMarker } from "../tineKeys";
 import { captureBinding, clearOnBindingInvalidated, graphScopedSignal } from "../binding";
-import { createTagTableAvailabilityResource, createTagTableResource, SheetTable } from "../sheet";
 import { graphOwner, latestOwner, readOwned, type Owner } from "../owned";
 import { ownSelectionSurface, paneSurface, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, registerOutlineBlankZone, takeTextPress, focusPageTrailing, shouldOpenTextContextMenu } from "../actions";
 import { carryDay, carryPrevDay, carryDaysBack } from "../actions/carry";
@@ -42,7 +40,7 @@ import { copyGuideIntoGraph, ensureGuidePagesLoaded } from "../guide";
 import { rendersAsPageHeader } from "../text";
 import { ResourceFailure } from "../components/ResourceFailure";
 import { newIntersectionObserver, onAppReturn, requestFrame, useOwnerWindow, useWindowId } from "../windowRealm";
-import { CommentResolutionScope, CommentSurface, MarginContext, createMarginSurface, revealCommentMarginFor, type AuthorNeighbors } from "../comments";
+import { slots, type AuthorNeighbors } from "./slots";
 import { SeenHeader, SeenRemoved, SeenRows } from "../seen/SeenHeader";
 import { createPageSeen } from "../seen/pageSeen";
 import { markSeenOnLeave } from "../seen/leave";
@@ -330,6 +328,7 @@ export async function reloadJournalsFeedFromStart(owner: JournalsFeedOwner): Pro
  * Reference and query children, including Agenda and optional tag tables,
  * may await whole-graph parsing and traverse graph-wide blocks. */
 export function PageView(): JSX.Element {
+  const { LinkedReferences, NamespaceHierarchy, TaggedPages, TodaySections, UnlinkedReferences } = slots();
   const pane = paneContextFromContext();
   const router = pane.router;
   const retryKey = `page-route:${useWindowId()}:${pane.paneId}`;
@@ -777,6 +776,7 @@ function UpcomingJournals(props: { pages: PageRead[] }): JSX.Element {
 // Keep its resource and result trees unmounted until this day approaches the
 // viewport, using the same one-shot observer as block bodies/reference groups.
 function JournalLinkedReferences(props: { name: string }): JSX.Element {
+  const { LinkedReferences } = slots();
   const [near, setNear] = createSignal(false);
   let el!: HTMLDivElement;
   onMount(() => {
@@ -794,6 +794,7 @@ function JournalLinkedReferences(props: { name: string }): JSX.Element {
 
 // A single zoomed-in block (its subtree) with an ancestor breadcrumb.
 function ZoomedView(props: { id: string }): JSX.Element {
+  const { CommentSurface, revealCommentMarginFor } = slots();
   const pane = paneContextFromContext();
   const router = pane.router;
   const ancestors = (): string[] => {
@@ -866,6 +867,7 @@ function ZoomedView(props: { id: string }): JSX.Element {
 }
 
 function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.Element }): JSX.Element {
+  const { AliasGroupHeader, CommentResolutionScope, JournalSectionsHeader, MarginContext, NamespaceCrumb, QuickShareAll, ShareIcon, TodayTaskSummary, createMarginSurface } = slots();
   const pane = paneContextFromContext();
   const router = pane.router;
   // "Changed since you last looked": the routed single page only (ADR 0079).
@@ -1248,7 +1250,7 @@ export function TagTableToggle(props: { page: FeedPage }): JSX.Element {
   // page property this button toggles, so it offers no toggle and asks nothing
   // (master GH #549).
   const live = !isPublishedExport();
-  const [available] = createTagTableAvailabilityResource(() => props.page.name, () => live && props.page.kind === "page");
+  const [available] = slots().createTagTableAvailabilityResource(() => props.page.name, () => live && props.page.kind === "page");
   const enabled = () => tagTableEnabled(props.page.name);
   const visible = () => live && props.page.kind === "page" && (enabled() || readOr(available, false, "tag table toggle"));
   return (
@@ -1264,7 +1266,7 @@ export function TagTableToggle(props: { page: FeedPage }): JSX.Element {
 }
 
 export function TagPageTable(props: { pageName: string }): JSX.Element {
-  const [groupsResource, { refetch }] = createTagTableResource(() => props.pageName);
+  const [groupsResource, { refetch }] = slots().createTagTableResource(() => props.pageName);
   // A rejected read (the query lifecycle reports its own failures as `error`, so this
   // is the unanticipated case) must not throw into render: readOr, and the
   // failure row because an empty table would claim "no tagged blocks".
@@ -1280,14 +1282,14 @@ export function TagPageTable(props: { pageName: string }): JSX.Element {
     <div class="tag-page-table">
       <ResourceFailure of={groupsResource} what="the tag table" onRetry={() => void refetch()} />
       <Show when={!answer()?.error} fallback={<div role="alert">{t("page-ui-tag-table-couldn-t-load", { error: answer()?.error ?? "" })}</div>}>
-        <SheetTable
+        {(() => { const { SheetTable } = slots(); return <SheetTable
           ownerId={`tag-page:${encodeURIComponent(props.pageName)}`}
           rowSource="query"
           groups={answer()?.groups ?? []}
           addRow={addRow}
           addRowLabel={t("page-ui-add-row", { value1: tagRef(props.pageName) })}
           schemaPage={props.pageName}
-        />
+        />; })()}
       </Show>
     </div>
   );

@@ -22,11 +22,10 @@ import { isPropertyLine } from "./block";
 import { TableV2, tableV2Options, type TableV2Options } from "./tableV2";
 import { isQuarantined, parsedPropertiesOf, parserReady } from "../text/parse";
 import { createNearBlockMount } from "../actions";
-import { BeginQuery } from "../query/BeginQuery";
+import { slots } from "./slots";
 import { inspectBeginQuery } from "./beginQuery";
 import { readOr } from "../interface";
 import "./codeBlock.css";
-import { QueryMacro } from "../query/QueryMacro";
 import { hasQueryMacroCandidate, queryItems } from "./queryItems";
 import { PeekContext } from "./PeekPopup";
 import { CodeLanguage } from "./CodeLanguage";
@@ -385,9 +384,8 @@ function renderBody(raw: string, format: Format, blockId?: string, headingLevel?
   const blocks = bodyBlocks(parsed, raw);
   // A hover preview never mounts a live query (GH #735; same rule as inline query macros).
   const beginQuery = inPeek ? null : inspectBeginQuery(raw, format, blocks);
-  return beginQuery
-    ? <BeginQuery match={beginQuery} currentPage={blockId ? docNode(blockId)?.page : undefined} findHost={blockId} />
-    : <BodySourceContext.Provider value={{ raw, codeEditAction }}>
+  if (beginQuery) { const { BeginQuery } = slots(); return <BeginQuery match={beginQuery} currentPage={blockId ? docNode(blockId)?.page : undefined} findHost={blockId} />; }
+  return <BodySourceContext.Provider value={{ raw, codeEditAction }}>
         {renderBlocks(blocks, blockId, headingLevel, macroExpansion, format, tableV2Options(properties))}
       </BodySourceContext.Provider>;
 }
@@ -463,6 +461,7 @@ export function AstBody(props: { raw: string; blockId?: string; format?: Format;
       <Show when={parserReady()} fallback={<span class="ast-fallback"><PlaceholderText raw={props.raw} /></span>}>
         <Show when={queryRuns()} fallback={renderBody(props.raw, props.format ?? "md", props.blockId, props.headingLevel, props.macroExpansion ?? false, insidePeek, props.codeEditAction, props.untitled)}>
           <Index each={queryRuns()}>{(run, blockIndex) => {
+            const { QueryMacro } = slots();
             const content = <Index each={run().entries}>{entry => <Show when={!!entry().extent}
               fallback={renderInlines([entry().inline], props.blockId, true, false, props.format, props.raw)}>
               <QueryMacro body={`${entry().extent!.name} ${entry().extent!.argument}`} blockId={props.blockId}

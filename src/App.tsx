@@ -1,3 +1,4 @@
+import "./shell/installRenderSlots";
 import { initLauncherRankingSetting, initPinyinMatchingSetting } from "./prefs/state";
 import { Rich } from "./i18n/Rich";
 import type { AppPlatform, ShortcutBinding, WindowEvents } from "./interface/ipc.gen";

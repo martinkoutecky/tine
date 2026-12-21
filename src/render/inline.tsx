@@ -16,7 +16,6 @@ import { For, Show, createEffect, createRenderEffect, createMemo, createResource
 import { Dynamic } from "solid-js/web";
 import { isPdfTarget } from "../media";
 import { linkAuxClick, linkMouseDown, open, whereOf, openJournalDay, PaneContext, openOutboundLink, reportLinkOpenFailure } from "../navigation";
-import { editOccurrence, occurrenceEditable, removeOccurrence, createShownOccurrence, useOccurrenceOwner, NamespaceMacro } from "../references";
 import { openWrittenContextMenu, openPageContextMenu, openBlockRefContextMenu, openLightbox, setAudioPlayer } from "../ui";
 import { PageReferenceLabel } from "./PageReferenceLabel";
 import { graphEpoch, graphMeta } from "../graphSession";
@@ -39,7 +38,7 @@ import { pageIdentityKey } from "../pageIdentity";
 import { pageIcon } from "../pageIconBatch";
 import { PageIcon } from "./PageIcon";
 import { FOREIGN_SOURCE_ATTR, coarseSpanAttrs, literalSpanAttrs, utf8ByteToUtf16Offset, type SpanDomAttrs } from "./spans";
-import { QuoteHighlightContext } from "../comments";
+import { slots } from "./slots";
 import { renderPlain, renderQuotedPlain } from "./plainText";
 import { literalBlockOfLine } from "./literalLines";
 import { visibleBody } from "./block";
@@ -61,13 +60,10 @@ import { blockRefTarget, resolveBlockBatched } from "../resolveBatch";
 import { SourceTaskCheckbox } from "./SourceTaskCheckbox";
 import { blockRef, setRaw, flushPage, formatForPage, formatForBlock, isBlockRefUuid, node as docNode, pageHeaderProperties } from "../document";
 import { builtin_macro } from "../interface/wasm/lsdoc_wasm.js";
-import { QueryMacro } from "../query/QueryMacro";
 import { EmbedMacro } from "./EmbedMacro";
 import { VideoMacro, TweetMacro, YoutubeTimestamp, ClozeMacro, ZoteroMacro } from "./MediaMacros";
 import { PeekPopup, PeekContext, capBlockTree } from "./PeekPopup";
 import { annotationInfoForBlock } from "./annotation";
-import { openAnnotationPdf } from "../pdf";
-import { PdfAreaImage } from "../pdf";
 import { createLongPress, isLongPressContextMenu, shouldOpenTextContextMenu } from "../actions";
 import { hiccupToHtml } from "./hiccup";
 import { LinkDepthContext, MAX_DEPTH_OF_LINKS } from "./linkDepth";
@@ -97,13 +93,13 @@ function renderMacroBody(raw: string, blockId?: string, userArgs?: string[], raw
   const body = raw.trimStart();
   // A preview must not mount a live query editor through an inline macro.
   if (useContext(PeekContext) && (rawMacro || isQueryMacroName(body.split(" ", 1)[0]))) return <code>{`{{${raw}}}`}</code>;
-  if (rawMacro) return <QueryMacro body={`${rawMacro.name} ${rawMacro.argument}`} blockId={blockId} sourceExtent={rawMacro} sourceRaw={blockId ? docNode(blockId)?.raw.slice(rawMacro.start, rawMacro.end) : undefined} />;
+  if (rawMacro) { const { QueryMacro } = slots(); return <QueryMacro body={`${rawMacro.name} ${rawMacro.argument}`} blockId={blockId} sourceExtent={rawMacro} sourceRaw={blockId ? docNode(blockId)?.raw.slice(rawMacro.start, rawMacro.end) : undefined} />; }
   const um = /^(\S+)\s*([\s\S]*)$/.exec(body);
   const unknown = <span class="macro" {...(coarseSpanAttrs(span) ?? {})}>{`{{${raw}}}`}</span>;
   if (!um) return unknown;
   const name = um[1];
   switch (builtin_macro(name)) {
-    case "query": return <QueryMacro body={body} blockId={blockId} sourceOffset={sourceOffset} />;
+    case "query": { const { QueryMacro } = slots(); return <QueryMacro body={body} blockId={blockId} sourceOffset={sourceOffset} />; }
     case "embed": return <EmbedMacro body={body} blockId={blockId} span={span} />;
     case "youtube-timestamp": return <YoutubeTimestamp body={body} />;
     case "video": return <VideoMacro body={body} />;
@@ -116,7 +112,9 @@ function renderMacroBody(raw: string, blockId?: string, userArgs?: string[], raw
     case "zotero": return <ZoteroMacro body={body} />;
     case "namespace": {
       const root = body.replace(/^namespace\s+/i, "").trim();
-      return root ? <NamespaceMacro root={root} /> : unknown;
+      if (!root) return unknown;
+      const { NamespaceMacro } = slots();
+      return <NamespaceMacro root={root} />;
     }
   }
   const args = userArgs ?? (um[2].trim() ? um[2].split(",").map((a) => a.trim()) : []);
@@ -135,7 +133,7 @@ function renderMacroBody(raw: string, blockId?: string, userArgs?: string[], raw
 
 const paint: Paint<{ blockId: string | undefined; spanMode: boolean; macroExpansion: boolean; format: Format | undefined }> = {
   plain({ blockId, spanMode }, s) {
-    const quoted = spanMode && blockId ? useContext(QuoteHighlightContext) : null;
+    const quoted = spanMode && blockId ? useContext(slots().QuoteHighlightContext) : null;
     // Reactive only under a parent that may hold comments: a comment added,
     // edited or removed re-marks this run without re-rendering the block.
     if (quoted && quoted.blockId === blockId) {
@@ -1136,6 +1134,7 @@ function UserMacroView(props: { name: string; template: string; args: string[]; 
 // referenced block (mirrors OG); a missing target, or an id that is not a
 // UUID, shows its source `((id))` in full, as OG does (GH #589).
 function BlockRefView(props: { face: Extract<Face, { kind: "ref" }>; blockId?: string }): JSX.Element {
+  const { PdfAreaImage, createShownOccurrence, editOccurrence, occurrenceEditable, openAnnotationPdf, removeOccurrence, useOccurrenceOwner } = slots();
   const { id, span, spanAttrs, bind, owner: source } = props.face;
   const linkDepth = useContext(LinkDepthContext);
   if (linkDepth >= MAX_DEPTH_OF_LINKS) {

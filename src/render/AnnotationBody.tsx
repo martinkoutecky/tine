@@ -2,7 +2,7 @@ import { t } from "../i18n";
 import { Show, type JSX } from "solid-js";
 import { InlineText } from "./inline";
 import { formatForPage } from "../document";
-import { HL_COLOR_BG, HL_COLOR_SOLID, PdfAreaImage, openAnnotationPdf } from "../pdf";
+import { slots } from "./slots";
 import type { Format } from "../types";
 
 // The colored, clickable swatch rendered for a PDF highlight (annotation) block:
@@ -16,6 +16,7 @@ export function AnnotationBody(props: {
   format?: Format;
   areaStamp?: string;
 }): JSX.Element {
+  const { HL_COLOR_BG, HL_COLOR_SOLID, PdfAreaImage, openAnnotationPdf } = slots();
   const openHighlightPdf = (e: MouseEvent) => {
     e.stopPropagation();
     openAnnotationPdf(props.page, props.hlPage, props.highlightId);

@@ -21,7 +21,7 @@ import { createOutlineWindowGeometry, createOutlineWindowModel } from "./outline
 import { observeViewportWindow } from "../navigation";
 import { trackRetirementPin } from "../retirementPins";
 import { inPageFindOpen } from "../inpageFind";
-import { authorSiblingNeighbors, type AuthorNeighbors, type ListRun } from "../comments";
+import { slots, type AuthorNeighbors, type ListRun } from "./slots";
 import { copiesIn, folded, registerOutlineBlankZone } from "../actions";
 
 const GROUP = 24;
@@ -107,7 +107,7 @@ export function BlockList(props: { ids: readonly string[]; render?: (id: string,
  * and lifetime as BlockList, no document mutation. */
 export function blockListProps(idsOf: () => readonly string[], render?: (id: string, neighbours: AuthorNeighbors) => JSX.Element, run?: ListRun): { readonly each: readonly OutlineEntry[]; children: (entry: OutlineEntry) => JSX.Element } {
   onCleanup(listenForOutlinePrint());
-  const siblings = authorSiblingNeighbors(idsOf, run);
+  const siblings = slots().authorSiblingNeighbors(idsOf, run);
   const renderRow = (id: string) => render ? render(id, siblings.neighbours(id)) : <Block id={id} authorNeighbors={siblings.neighbours(id)} />;
   const collapseSurface = useContext(CollapseSurfaceContext);
   const copyOf = (() => { const c = useContext(FoldCopiesContext); return c?.view === collapseSurface ? c.copyOf : copiesIn(collapseSurface); })();

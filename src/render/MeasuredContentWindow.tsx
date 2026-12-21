@@ -4,7 +4,7 @@ import { reservedGroupHeight } from "../reservedGroupHeight";
 import { printingOutline } from "../navigation/leaf";
 import { inPageFindOpen } from "../inpageFind";
 import { trackRetirementPin } from "../retirementPins";
-import { queueReferenceCommit } from "../references";
+import { slots } from "./slots";
 
 /** Small chunks for exceptional DTO headers. Uses the outline scroller
  * observer, measured geometry and anchor transactions, with no text cache. */
@@ -20,7 +20,7 @@ export function MeasuredContentWindow(props: { heightKey: string; estimate: numb
     if (!wanted()) { setMounted(false); return; }
     if (mounted()) return;
     let current = true;
-    void queueReferenceCommit(() => setMounted(true),
+    void slots().queueReferenceCommit(() => setMounted(true),
       () => alive && current && wanted(), { host });
     onCleanup(() => { current = false; });
   });

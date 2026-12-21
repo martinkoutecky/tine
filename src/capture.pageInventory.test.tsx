@@ -13,6 +13,7 @@ import { initParser } from "./text/parse";
 import type { GraphMeta } from "./types";
 import { mountCapture } from "./tests/captureApp";
 
+vi.mock("./shell/installRenderSlots", () => ({}));
 vi.mock("./render", () => ({ Block: () => null,
   CaptureCtx: { Provider: (p: { children: unknown }) => p.children },
 }));

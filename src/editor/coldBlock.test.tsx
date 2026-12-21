@@ -4,6 +4,7 @@ import { expect, it, vi } from "vitest";
 it("cold capture Block mounts before parser init and publishes identity when ready", async () => {
   // Capture paints its seeded empty editor before this WebView initializes wasm.
   vi.resetModules();
+  await import("../shell/installRenderSlots");
   const { render } = await import("solid-js/web");
   const { Block } = await import("../render/BlockView");
   const { cm6EditorEnabled } = await import("./cm6Setting");

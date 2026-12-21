@@ -3,7 +3,6 @@ import { stickyParents } from "../stickyParents";
 import { StickyAncestor } from "./StickyAncestor";
 import { splitProps, BUILTIN_HIDE, effectiveHeadingLevel, EMPTY_FACETS, type Facets } from "../text";
 import { Show, Switch, Match, For, createMemo, createSignal, createContext, useContext, createUniqueId, createEffect, type JSX } from "solid-js";
-import { pluginManager } from "../plugins";
 import { pageByName, blockPageReadOnly, graphRewriteFrozen, orderedListMarker, depthOf, blockExternalId, blockHasPageEmbed, blockHasQueryBody, type OutlineScope, node as docNode, blockNodeBinding } from "../document";
 import { isSelected, registerOutlineBlankZone, takeTextPress, copiesIn, copyIn, folded, setFolds, type FoldView, followBlockSwipe, bindRowHost, bindRowPosition, rowPosition, type RowHost, beginEditGesture, dragId, dropInd, bindCollapseCommandSurface, ownsBlockContextMenu, shouldOpenBlockContextMenu } from "../actions";
 import { BlockBullet } from "./BlockBullet";
@@ -14,19 +13,12 @@ import { CollapseAllBorder, NO_THREAD_LINES, rowDecorationClasses, rowDecoration
 import { openContextMenu, blockReferencesRequest } from "../ui";
 import { open } from "../navigation";
 import { parserReady } from "../text/parse";
-import { BlockRefCountBadge, BlockReferences } from "../references";
 import { propertyEditorSession } from "./propertySession";
 import { blockListProps } from "./BlockList";
-import { childrenSheetConfig, SheetGrid, SheetTable, SheetBoard, SheetContainer } from "../sheet";
 import { noteInstanceOwner } from "./renderedSelection";
 import { isBlockEmbedMacro } from "./blockParts";
-import {
-  AuthorChip, CommentBelowChip, CommentComposer, CommentHeader, CommentMessages, CommentQuoteHeader, MarginMarker, QuoteHighlightProvider,
-  commentFacts, marginOutline, quoteInGroup, type AuthorNeighbors,
-} from "../comments";
+import { slots, type AuthorNeighbors } from "./slots";
 import { authorMarksHidden, noteLayoutDirAttr } from "../prefs/state";
-import { cm6EditorEnabled } from "../editor";
-import { Editor } from "../editor/ClassicBlockEditor";
 // (The rendered-property hidden predicate is render/block.ts isRenderHiddenProp,
 // shared with body.tsx's renderProps; its list is Rust's render_facets.rs.)
 
@@ -74,6 +66,7 @@ export const FoldCopiesContext = createContext<{ view: FoldView | null; copyOf: 
 /** Render and edit one document block through the document door. Work scales
  * with its visible descendants; a failed structured paste shows fixed text. */
 export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded?: boolean; authorNeighbors?: AuthorNeighbors }): JSX.Element {
+  const { Editor, cm6EditorEnabled, BlockRefCountBadge, BlockReferences, childrenSheetConfig, SheetGrid, SheetTable, SheetBoard, SheetContainer, AuthorChip, CommentBelowChip, CommentComposer, CommentHeader, CommentMessages, CommentQuoteHeader, MarginMarker, QuoteHighlightProvider, commentFacts, marginOutline, quoteInGroup, hasDeclarativeDecoration, declarativeDecorationSetting } = slots();
   // Share one node read across this block's derivations.
   const node = createMemo(blockNodeBinding(() => props.id).node);
   const propertySession = propertyEditorSession();
@@ -128,8 +121,8 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
   // Bulletless comments keep their own presentation instead of outline threading.
   const threadLineDecoration = (withoutBullet: boolean): ThreadLineDecoration => {
     if (!(hasChildren() && sheet().view === null) || withoutBullet) return NO_THREAD_LINES;
-    return threadLineSettings(pluginManager.hasDeclarativeDecoration("thread-lines"),
-      key => pluginManager.declarativeDecorationSetting("thread-lines", key));
+    return threadLineSettings(hasDeclarativeDecoration("thread-lines"),
+      key => declarativeDecorationSetting("thread-lines", key));
   };
   const headingLevel = createMemo(() => effectiveHeadingLevel(blockFacets(), depthOf(props.id)));
   // Editor-only: page load never runs splitProps over every block's text.

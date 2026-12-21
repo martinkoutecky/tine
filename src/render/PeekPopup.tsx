@@ -8,7 +8,7 @@ import { PropertyKey, visiblePageProperties } from "./PropertyKey";
 import { FloatingPortal } from "../components/FloatingPortal";
 import { placePopover } from "./popoverFit";
 import { RefBlocks } from "./RefBlocks";
-import { LiveRefGroup } from "../references";
+import { slots } from "./slots";
 import { editingId, endEdit } from "../editorController";
 import type { BlockDto } from "../types";
 import { dismissOnOutsidePointer, registerTransientLayer } from "../actions";
@@ -311,8 +311,8 @@ export function PeekPopup(props: {
           <Show when={props.page} fallback={
             <RefBlocks blocks={props.blocks()} page={props.page} pageKind={props.pageKind} path={props.path} sourceFormat={props.format} readOnly pageBody onOpenBlock={openSource} />
           }>
-            {(page) => <LiveRefGroup page={page()} kind={props.pageKind ?? "page"} path={props.path} format={props.format} blocks={props.blocks()}
-              surface="preview" surfaceKey={surfaceKey} eager onOpenBlock={openSource} />}
+            {(page) => { const { LiveRefGroup } = slots(); return <LiveRefGroup page={page()} kind={props.pageKind ?? "page"} path={props.path} format={props.format} blocks={props.blocks()}
+              surface="preview" surfaceKey={surfaceKey} eager onOpenBlock={openSource} />; }}
           </Show>
           </>}>{customContent()}</Show>
         </PeekContext.Provider>
