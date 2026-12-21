@@ -299,6 +299,108 @@ fn merge_keep_both_strips_duplicate_id() {
     assert!(merged[1].raw().contains("their text"));
 }
 
+#[test]
+fn merge_keep_both_preserves_custom_id_distinct_ids_and_nonprimary_drawers() {
+    let u = "6512bd43-d9ca-4e3b-9f7a-1a2b3c4d5e6f";
+    let v = "750e8400-e29b-41d4-a716-446655440000";
+    let dec = HashMap::from([("0".to_string(), "both".to_string())]);
+    for (org, mine_raw, theirs_raw, want_theirs) in [
+        // Markdown drawer: readable legacy drawer gives sync no authority to delete visible text.
+        (
+            false,
+            format!("mine\nid:: {u}"),
+            format!("theirs\n:PROPERTIES:\n:id: {u}\n:custom_id: keep\n:END:"),
+            format!("theirs\n:PROPERTIES:\n:id: {u}\n:custom_id: keep\n:END:"),
+        ),
+        // Ordinary primary id alongside custom_id or later distinct id: strip only the held id row.
+        (
+            false,
+            format!("mine\nid:: {u}"),
+            format!("theirs\nid:: {u}\ncustom_id:: keep"),
+            "theirs\ncustom_id:: keep".to_string(),
+        ),
+        (
+            false,
+            format!("mine\nid:: {u}"),
+            format!("theirs\nid:: {u}\nid:: {v}"),
+            format!("theirs\nid:: {v}"),
+        ),
+        // Blank-led id with custom_id or distinct id: preserve blank, custom_id, and V.
+        (
+            false,
+            format!("mine\nid:: {u}"),
+            format!("theirs\nid:: \nid:: {u}\ncustom_id:: keep"),
+            "theirs\nid:: \ncustom_id:: keep".to_string(),
+        ),
+        (
+            false,
+            format!("mine\nid:: {u}"),
+            format!("theirs\nid:: \nid:: {u}\nid:: {v}"),
+            format!("theirs\nid:: \nid:: {v}"),
+        ),
+        // Duplicate of the same held id: remove both copies.
+        (
+            false,
+            format!("mine\nid:: {u}"),
+            format!("theirs\nid:: {u}\nid:: {u}"),
+            "theirs".to_string(),
+        ),
+        // Org head drawer with custom_id or distinct id: keep non-held rows.
+        (
+            true,
+            format!("mine\n:PROPERTIES:\n:id: {u}\n:END:"),
+            format!("theirs\n:PROPERTIES:\n:id: {u}\n:custom_id: keep\n:END:"),
+            "theirs\n:PROPERTIES:\n:custom_id: keep\n:END:".to_string(),
+        ),
+        (
+            true,
+            format!("mine\n:PROPERTIES:\n:id: {u}\n:END:"),
+            format!("theirs\n:PROPERTIES:\n:id: {u}\n:id: {v}\n:END:"),
+            format!("theirs\n:PROPERTIES:\n:id: {v}\n:END:"),
+        ),
+        // Org head drawer with only held id: drawer is emptied and removed.
+        (
+            true,
+            format!("mine\n:PROPERTIES:\n:id: {u}\n:END:"),
+            format!("theirs\n:PROPERTIES:\n:id: {u}\n:END:"),
+            "theirs".to_string(),
+        ),
+        // Org post-LOGBOOK drawer: non-primary, left untouched like develop.
+        (
+            true,
+            format!("mine\n:PROPERTIES:\n:id: {u}\n:END:"),
+            format!("theirs\n:LOGBOOK:\n:END:\n:PROPERTIES:\n:id: {u}\n:custom_id: keep\n:END:"),
+            format!("theirs\n:LOGBOOK:\n:END:\n:PROPERTIES:\n:id: {u}\n:custom_id: keep\n:END:"),
+        ),
+    ] {
+        let mut mine = DocBlock::new(mine_raw.clone());
+        let mut theirs = DocBlock::new(theirs_raw.clone());
+        mine.set_org(org);
+        theirs.set_org(org);
+        let merged = merge_blocks(&[mine], &[theirs], &dec).unwrap();
+        assert_eq!(merged.len(), 2, "org={org} theirs={theirs_raw:?}");
+        assert_eq!(merged[0].raw(), mine_raw, "org={org}");
+        assert_eq!(
+            merged[1].raw(),
+            want_theirs,
+            "org={org} theirs={theirs_raw:?}"
+        );
+    }
+    // Incoming-only descendant holding an already-owned id follows the same rule.
+    let mut parent = DocBlock::new("parent");
+    let mut child = DocBlock::new(format!(
+        "child\n:PROPERTIES:\n:id: {u}\n:custom_id: keep\n:END:"
+    ));
+    child.set_org(false);
+    parent.children.push(child);
+    let mine = vec![DocBlock::new(format!("mine\nid:: {u}"))];
+    let merged = merge_blocks(&mine, &[parent], &HashMap::new()).unwrap();
+    assert_eq!(
+        merged[1].children[0].raw(),
+        format!("child\n:PROPERTIES:\n:id: {u}\n:custom_id: keep\n:END:")
+    );
+}
+
 // --- 3-way (diff3 against a base) ---------------------------------------
 
 /// Flatten (kind, verdict, suggestion) over the whole row tree.

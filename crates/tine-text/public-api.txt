@@ -656,7 +656,7 @@ pub fn tine_text::editor_text::editor_caret(&str, bool, &tine_text::editor_text:
 pub fn tine_text::editor_text::is_js_whitespace(char) -> bool
 pub fn tine_text::editor_text::join(&str, &str, bool) -> core::result::Result<alloc::string::String, alloc::string::String>
 pub fn tine_text::editor_text::join_preserving(&str, &str, bool, &str, &tine_text::editor_text::HidePolicy) -> core::result::Result<alloc::string::String, alloc::string::String>
-pub fn tine_text::editor_text::join_session(&str, &str, bool, &str, &tine_text::editor_text::HidePolicy, bool) -> core::result::Result<(alloc::string::String, bool, bool), alloc::string::String>
+pub fn tine_text::editor_text::join_session(&str, &str, bool, &str, &tine_text::editor_text::HidePolicy, bool, bool) -> core::result::Result<(alloc::string::String, bool, bool, bool), alloc::string::String>
 pub fn tine_text::editor_text::join_with(&str, &str, bool, &tine_text::block_regions::BlockRegions) -> core::result::Result<alloc::string::String, alloc::string::String>
 pub fn tine_text::editor_text::js_blank(&str) -> bool
 pub fn tine_text::editor_text::js_trim(&str) -> &str

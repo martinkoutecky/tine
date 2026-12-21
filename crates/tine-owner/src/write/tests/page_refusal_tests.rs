@@ -300,3 +300,84 @@ fn id_rows_survive_edit_and_reopen() {
         warm.close();
     }
 }
+
+#[test]
+fn block_add_anchor_stamping_preserves_blank_id_rows_and_folded_directives() {
+    for (file, anchor_before, place_key) in [
+        ("pages/a.md", "- one\n  id:: \n  #+id: keep\n", "under"),
+        (
+            "pages/a.md",
+            "- one\n  k:: v\n  #+id: keep\n  id:: \n",
+            "after",
+        ),
+        ("pages/a.md", "- one\n  id:: \n  id:: \n", "before"),
+        ("pages/a.md", "- one\n  k:: v\n  #+id: keep\n", "under"),
+        (
+            "pages/a.md",
+            "- one\n  :PROPERTIES:\n  :id:\n  :END:\n",
+            "after",
+        ),
+        (
+            "pages/a.org",
+            "* one\n:PROPERTIES:\n:id:\n:END:\n#+id: keep\n",
+            "under",
+        ),
+        (
+            "pages/a.org",
+            "* one\n:PROPERTIES:\n:k: v\n:END:\n#+id: keep\n",
+            "after",
+        ),
+    ] {
+        let slot = UnsavedWindow::seed(file, anchor_before, false);
+        let verb = |name: &str, args| {
+            crate::verbs::answer_owner_verb(
+                &slot,
+                &crate::wire::Request {
+                    id: 1,
+                    verb: name.into(),
+                    args,
+                },
+            )
+        };
+        let page = verb("page.show", json!({"name": "a"})).unwrap();
+        let handle = format!(
+            "a/{}",
+            page["page"]["blocks"][0]["handle"].as_str().unwrap()
+        );
+        verb(
+            "block.add",
+            json!({ place_key: handle, "content": "added" }),
+        )
+        .unwrap();
+        let saved = std::fs::read_to_string(slot.root.join(file)).unwrap();
+        assert!(
+            saved.contains(anchor_before.trim_end()),
+            "anchor altered for {file} ({place_key}):\n{saved}"
+        );
+        assert!(saved.contains("added"), "{saved}");
+        slot.store.close();
+    }
+
+    // Ordinary ID-less anchor still receives a stamped UUID.
+    let slot = UnsavedWindow::seed("pages/a.md", "- one\n", false);
+    let verb = |name: &str, args| {
+        crate::verbs::answer_owner_verb(
+            &slot,
+            &crate::wire::Request {
+                id: 1,
+                verb: name.into(),
+                args,
+            },
+        )
+    };
+    let page = verb("page.show", json!({"name": "a"})).unwrap();
+    let handle = format!(
+        "a/{}",
+        page["page"]["blocks"][0]["handle"].as_str().unwrap()
+    );
+    verb("block.add", json!({ "under": handle, "content": "child" })).unwrap();
+    let saved = std::fs::read_to_string(slot.root.join("pages/a.md")).unwrap();
+    assert!(saved.contains("id:: "), "{saved}");
+    assert!(saved.contains("child"), "{saved}");
+    slot.store.close();
+}

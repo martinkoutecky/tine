@@ -16,9 +16,9 @@ function withRetainedProperties(facts: Facets, retained: [string, string][], own
 
 export function propertyEditorSession() {
   let edited: { raw: string; format: PropFormat; hide: HidePolicy; hiddenFacts: [string, string][]; parts: ReturnType<typeof splitProps>; facets: Facets; identity: BlockIdentityFacts } | undefined;
-  let replaced: { raw: string; format: PropFormat; hide: HidePolicy } | undefined;
+  let state: { raw: string; format: PropFormat; hide: HidePolicy; replaced: boolean; assigning: boolean } | undefined;
   return {
-    begin() { edited = undefined; replaced = undefined; },
+    begin() { edited = undefined; state = undefined; },
     identity(raw: string, format: PropFormat): BlockIdentityFacts {
       return edited?.raw === raw && edited.format === format ? edited.identity
         : { raw, format, value: existingBlockId(raw, format) };
@@ -28,16 +28,18 @@ export function propertyEditorSession() {
     },
     split(raw: string, hide: HidePolicy, format: PropFormat) {
       hide = editorHidePolicy(hide);
-      if (replaced && (replaced.raw !== raw || replaced.format !== format || replaced.hide !== hide)) replaced = undefined;
+      if (state && (state.raw !== raw || state.format !== format || state.hide !== hide)) state = undefined;
       if (edited?.raw === raw && edited.format === format && edited.hide === hide) return edited.parts;
       edited = undefined;
       return splitProps(raw, hide, format);
     },
     join(visible: string, hidden: string, previous: string, hide: HidePolicy, format: PropFormat) {
       hide = editorHidePolicy(hide);
-      const was = replaced?.raw === previous && replaced.format === format && replaced.hide === hide;
-      const [raw, now, typedDrawer, id] = joinSession(visible, hidden, format, previous, hide, was);
-      replaced = now ? { raw, format, hide } : undefined;
+      const same = state?.raw === previous && state.format === format && state.hide === hide;
+      const [raw, now, typedDrawer, id, assigning] = joinSession(
+        visible, hidden, format, previous, hide, same && state!.replaced, same && state!.assigning,
+      );
+      state = now || assigning ? { raw, format, hide, replaced: now, assigning } : undefined;
       const own = visible.includes(format === "org" ? ":" : "::")
         ? blockRegions(visible, format).properties.filter((p) => p.primary) : [];
       const previousHidden = () => {

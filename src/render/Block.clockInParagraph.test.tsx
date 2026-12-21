@@ -140,6 +140,21 @@ it("retains a draft that would lose a Markdown drawer ID and lets the user corre
   }
 });
 
+it("accepts typing a new id character by character into an id-less block", () => {
+  const { textarea, blockId, dispose } = mountPage("one", true, "md");
+  try {
+    setToasts([]);
+    textarea!.select(3, 3);
+    const typed = "\nid:: 6512bd43-d9ca-4e3b-9f7a-1a2b3c4d5e6f";
+    for (const ch of typed) typeChar(textarea!, ch);
+    expect(doc.byId[blockId].raw).toBe("one" + typed);
+    expect(toasts()).toEqual([]);
+  } finally {
+    dispose();
+    setToasts([]);
+  }
+});
+
 it.each(['md', 'org'] as const)('review r2 refused genuine join keeps the buffer and reports recovery (%s)', format => {
   const raw = `plain\n:LOGBOOK:\n${CLOCK}\n:END:`;
   const { root, textarea, blockId, dispose } = mountPage(raw, true, format, true);

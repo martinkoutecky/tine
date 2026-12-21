@@ -412,8 +412,8 @@ export function joinProps(visible: string, hidden: string, format: PropFormat = 
   // below the body (REG-HIDDEN-PROPS-STAY-IN-THE-GROUP, GH #684, #721 F3).
   return editorTextJoin(visible, hidden, format);
 }
-export function joinSession(visible: string, hidden: string, format: PropFormat, source: string, hide: HidePolicy, replaced: boolean): [string, boolean, boolean, string | null | undefined] {
-  return editorTextJoinSession(visible, hidden, format, source, policyText(hide), replaced);
+export function joinSession(visible: string, hidden: string, format: PropFormat, source: string, hide: HidePolicy, replaced: boolean, assigning = false): [string, boolean, boolean, string | null | undefined, boolean] {
+  return editorTextJoinSession(visible, hidden, format, source, policyText(hide), replaced, assigning);
 }
 
 /** First value for `key` (case-insensitive) in a property block, or null. */

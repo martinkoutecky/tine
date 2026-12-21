@@ -1430,16 +1430,17 @@ function __tine_raw_editor_text_join(visible, hidden, is_org, visible_regions, s
 
 /**
  * One editor-session commit (`editor_text::join_session`), returning JSON
- * `[raw, replaced, typedDrawer, authoredId]`.
+ * `[raw, replaced, typedDrawer, authoredId, assigning]`.
  * @param {string} visible
  * @param {string} hidden
  * @param {boolean} is_org
  * @param {string} source
  * @param {string} policy
  * @param {boolean} replaced
+ * @param {boolean} assigning
  * @returns {string}
  */
-function __tine_raw_editor_text_join_session(visible, hidden, is_org, source, policy, replaced) {
+function __tine_raw_editor_text_join_session(visible, hidden, is_org, source, policy, replaced, assigning) {
     let deferred6_0;
     let deferred6_1;
     try {
@@ -1451,7 +1452,7 @@ function __tine_raw_editor_text_join_session(visible, hidden, is_org, source, po
         const len2 = WASM_VECTOR_LEN;
         const ptr3 = passStringToWasm0(policy, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
         const len3 = WASM_VECTOR_LEN;
-        const ret = wasm.editor_text_join_session(ptr0, len0, ptr1, len1, is_org, ptr2, len2, ptr3, len3, replaced);
+        const ret = wasm.editor_text_join_session(ptr0, len0, ptr1, len1, is_org, ptr2, len2, ptr3, len3, replaced, assigning);
         var ptr5 = ret[0];
         var len5 = ret[1];
         if (ret[3]) {

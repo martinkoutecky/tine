@@ -24,6 +24,43 @@ it.each([
   expect(() => session.join("two\n" + replacement, hidden, raw, HIDE_ALL, format)).toThrow();
   expect(session.join("two\n" + rows, hidden, raw, HIDE_ALL, format)).toBe("two\n" + rows);
 });
+
+it.each([
+  ["md", "one", ["one\nid:: ", "one\nid:: 6", "one\nid:: 6512bd43-d9ca-4e3b-9f7a-1a2b3c4d5e6f"]],
+  ["md", "one", ["one\nID:: ", "one\nID:: 6", "one\nID:: 6512bd43-d9ca-4e3b-9f7a-1a2b3c4d5e6f"]],
+  ["md", "one", ["one\nid:: 6512", "one\nid:: 6512b", "one\nid:: 6512bd43-d9ca-4e3b-9f7a-1a2b3c4d5e6f"]],
+  ["md", "one", ["one\n:PROPERTIES:\n:id:\n:END:", "one\n:PROPERTIES:\n:id: 6\n:END:", "one\n:PROPERTIES:\n:id: 6512bd43-d9ca-4e3b-9f7a-1a2b3c4d5e6f\n:END:"]],
+  ["org", "one", ["one\n:PROPERTIES:\n:id:\n:END:", "one\n:PROPERTIES:\n:id: 6\n:END:", "one\n:PROPERTIES:\n:id: 6512bd43-d9ca-4e3b-9f7a-1a2b3c4d5e6f\n:END:"]],
+  ["md", "one: note", ["one: note\nid:: ", "one: note\nid:: 6", "one: note\nid:: 6512bd43-d9ca-4e3b-9f7a-1a2b3c4d5e6f"]],
+  ["md", "one\ncollapsed:: true", ["one\nid:: ", "one\nid:: 6", "one\nid:: 6512bd43-d9ca-4e3b-9f7a-1a2b3c4d5e6f"]],
+] as const)("accepts incremental id typing across consecutive session commits when %s block began without an id (%s)", (format, initial, steps) => {
+  const session = propertyEditorSession();
+  session.begin();
+  let raw: string = initial;
+  for (const visible of steps) {
+    const { hidden } = session.split(raw, HIDE_ALL, format);
+    raw = session.join(visible, hidden, raw, HIDE_ALL, format);
+  }
+  expect(raw).toContain("6512bd43-d9ca-4e3b-9f7a-1a2b3c4d5e6f");
+  // Re-entering the editor protects the newly assigned id.
+  session.begin();
+  const { hidden } = session.split(raw, HIDE_ALL, format);
+  const replaced = format === "org"
+    ? "one\n:PROPERTIES:\n:id: 750e8400-e29b-41d4-a716-446655440000\n:END:"
+    : "one\nid:: 750e8400-e29b-41d4-a716-446655440000";
+  expect(() => session.join(replaced, hidden, raw, HIDE_ALL, format)).toThrow();
+});
+
+it("resets incremental id assignment if an external write stamps an id mid-session", () => {
+  const session = propertyEditorSession();
+  session.begin();
+  let raw = session.join("one\nid:: 6", "", "one", HIDE_ALL, "md");
+  expect(raw).toBe("one\nid:: 6");
+  // External stamp changes raw out-of-band; split and join must protect the new id.
+  const stamped = "one\nid:: 6512bd43-d9ca-4e3b-9f7a-1a2b3c4d5e6f";
+  const { hidden } = session.split(stamped, HIDE_ALL, "md");
+  expect(() => session.join("one\nid:: 750e8400-e29b-41d4-a716-446655440000", hidden, stamped, HIDE_ALL, "md")).toThrow();
+});
 afterEach(() => { resetStore(); clearSeededFacets(); vi.restoreAllMocks(); });
 
 it("uses the parser-owned absence fact for loaded rows without parsing every offscreen block", () => {

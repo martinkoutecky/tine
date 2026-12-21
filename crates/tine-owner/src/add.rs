@@ -274,17 +274,27 @@ pub fn add_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> 
             }
             if let Some(path) = &path {
                 let block = block_at_mut(&mut next.blocks, path).expect("resolved path");
-                if block_regions::parse(&block.raw, org).id.is_none() {
-                    block.raw = block_regions::edit(
-                        &block.raw,
-                        org,
-                        Edit::Property {
-                            key: "id".into(),
-                            value: Some(uuid::Uuid::new_v4().to_string()),
-                            exact: false,
-                        },
-                    )
-                    .map_err(|e| refused("kernel", Some(page), e))?;
+                let regions = block_regions::parse(&block.raw, org);
+                if regions.id.is_none()
+                    && !regions.properties.iter().any(|p| {
+                        p.sheet_field
+                            && tine_base::property_key::normalized_property_key_eq(
+                                p.key_range.slice(&block.raw),
+                                "id",
+                            )
+                    })
+                {
+                    block.raw = regions
+                        .apply(
+                            &block.raw,
+                            org,
+                            Edit::Property {
+                                key: "id".into(),
+                                value: Some(uuid::Uuid::new_v4().to_string()),
+                                exact: false,
+                            },
+                        )
+                        .map_err(|e| refused("kernel", Some(page), e))?;
                 }
             }
             let arena = crate::arena::Arena::of(&next);

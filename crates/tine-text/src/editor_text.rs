@@ -539,9 +539,11 @@ pub fn join_with(
 }
 
 /// Commit one editor buffer in an active session, returning
-/// `(raw, replaced, typed_drawer)`. The owner alone decides retained LOGBOOK
-/// history: once `replaced` is set, any hidden LOGBOOK in `hidden` is stripped
-/// here and typed drawers stay canonical.
+/// `(raw, replaced, typed_drawer, assigning)`. The owner alone decides retained
+/// LOGBOOK history and whether the edit began without an authored ID row: once
+/// `replaced` is set, any hidden LOGBOOK in `hidden` is stripped here and typed
+/// drawers stay canonical; once `assigning` is set, consecutive commits in the
+/// same session may finish typing a newly added ID row.
 pub fn join_session(
     visible: &str,
     hidden: &str,
@@ -549,7 +551,8 @@ pub fn join_session(
     source: &str,
     hide: &HidePolicy,
     replaced: bool,
-) -> Result<(String, bool, bool), String> {
+    assigning: bool,
+) -> Result<(String, bool, bool, bool), String> {
     let r = block_regions::may_have_logbook(visible).then(|| block_regions::parse(visible, is_org));
     let typed = r.as_ref().is_some_and(has_logbook);
     let (props, had_drawer) = if (replaced || typed) && block_regions::may_have_logbook(hidden) {
@@ -559,7 +562,8 @@ pub fn join_session(
         (hidden.to_string(), false)
     };
     let replaced = replaced || (typed && had_drawer);
-    let regions = block_regions::parse(source, is_org);
+    let regions =
+        (!assigning || (!typed && !props.is_empty())).then(|| block_regions::parse(source, is_org));
     let raw = if typed && replaced {
         replace_logbook(visible, props, is_org)?
     } else if let Some(r) = r.as_ref().filter(|_| typed) {
@@ -567,12 +571,27 @@ pub fn join_session(
     } else if props.is_empty() {
         visible.to_string()
     } else {
-        rejoin(visible, &props, is_org, source, hide, &regions)?
+        rejoin(
+            visible,
+            &props,
+            is_org,
+            source,
+            hide,
+            regions.as_ref().unwrap(),
+        )?
     };
-    if regions.id_change(source, &raw, is_org).is_some() {
+    let assigning = assigning
+        || regions
+            .as_ref()
+            .is_none_or(|r| r.id_rows(source, is_org).next().is_none());
+    if !assigning
+        && regions
+            .as_ref()
+            .is_some_and(|r| r.id_change(source, &raw, is_org).is_some())
+    {
         return Err("identity-change".into());
     }
-    Ok((raw, replaced, typed))
+    Ok((raw, replaced, typed, assigning))
 }
 
 /// Set a block's text as typing `text` into its editor would (Spec §2.4
@@ -1999,49 +2018,86 @@ mod tests {
 
             // Keystroke 1: typed drawer after body -> canonical M2 layout, replaced=true.
             let vis1 = format!("DOING x\nbody\n{new}");
-            let (raw1, rep1, typed1) = join_session(
+            let (raw1, rep1, typed1, a1) = join_session(
                 &vis1,
                 &s0.hidden,
                 is_org,
                 &raw0,
                 &HidePolicy::Builtin,
                 false,
+                false,
             )
             .unwrap();
             assert_eq!(raw1, format!("DOING x\n{props}\n{new}\nbody"));
             assert!(rep1);
             assert!(typed1);
+            assert!(!a1);
 
             // Keystroke 2: body edit with stale hidden still containing old LOGBOOK stays canonical.
             let vis2 = format!("DOING x\nbody2\n{new}");
-            let (raw2, rep2, typed2) =
-                join_session(&vis2, &s0.hidden, is_org, &raw1, &HidePolicy::Builtin, rep1).unwrap();
+            let (raw2, rep2, typed2, a2) = join_session(
+                &vis2,
+                &s0.hidden,
+                is_org,
+                &raw1,
+                &HidePolicy::Builtin,
+                rep1,
+                a1,
+            )
+            .unwrap();
             assert_eq!(raw2, format!("DOING x\n{props}\n{new}\nbody2"));
             assert!(rep2);
             assert!(typed2);
+            assert!(!a2);
 
             // Keystroke 3: breaking `:END:` with stale hidden neither resurrects old clock nor duplicates new.
             let vis3 = format!("{vis1} suffix");
-            let (raw3, rep3, typed3) =
-                join_session(&vis3, &s0.hidden, is_org, &raw2, &HidePolicy::Builtin, rep2).unwrap();
+            let (raw3, rep3, typed3, a3) = join_session(
+                &vis3,
+                &s0.hidden,
+                is_org,
+                &raw2,
+                &HidePolicy::Builtin,
+                rep2,
+                a2,
+            )
+            .unwrap();
             assert!(!raw3.contains("2026-10-20"));
             assert_eq!(raw3.matches("2026-10-21").count(), 1);
             assert!(raw3.contains(id));
             assert!(rep3);
             assert!(!typed3);
+            assert!(!a3);
 
             // Keystroke 4: restoring `:END:` roundtrips canonically.
             let s3 = split(&raw3, is_org, &HidePolicy::Builtin);
-            let (raw4, rep4, typed4) =
-                join_session(&vis1, &s3.hidden, is_org, &raw3, &HidePolicy::Builtin, rep3).unwrap();
+            let (raw4, rep4, typed4, a4) = join_session(
+                &vis1,
+                &s3.hidden,
+                is_org,
+                &raw3,
+                &HidePolicy::Builtin,
+                rep3,
+                a3,
+            )
+            .unwrap();
             assert_eq!(raw4, raw1);
             assert!(rep4);
             assert!(typed4);
+            assert!(!a4);
 
             // Keystroke 5: two drawers merge canonically into one drawer.
             let vis5 = format!("DOING x\nbody\n{new}\n{third}");
-            let (raw5, _, _) =
-                join_session(&vis5, &s0.hidden, is_org, &raw4, &HidePolicy::Builtin, rep4).unwrap();
+            let (raw5, _, _, _) = join_session(
+                &vis5,
+                &s0.hidden,
+                is_org,
+                &raw4,
+                &HidePolicy::Builtin,
+                rep4,
+                a4,
+            )
+            .unwrap();
             assert_eq!(
                 raw5,
                 format!("DOING x\n{props}\n:LOGBOOK:\nCLOCK: [2026-10-21 Wed 09:00:00]\nCLOCK: [2026-10-22 Thu 10:00:00]\n:END:\nbody")
@@ -2049,24 +2105,26 @@ mod tests {
 
             // Paste-identical-drawer (`next === raw`) then break `:END:` with stale hidden: no duplication.
             let vis_same = format!("DOING x\n{old}");
-            let (same1, same_rep, _) = join_session(
+            let (same1, same_rep, _, same_a) = join_session(
                 &vis_same,
                 &s0.hidden,
                 is_org,
                 &raw0,
                 &HidePolicy::Builtin,
                 false,
+                false,
             )
             .unwrap();
             assert_eq!(same1, raw0);
             assert!(same_rep);
-            let (same2, _, _) = join_session(
+            let (same2, _, _, _) = join_session(
                 &format!("{vis_same} suffix"),
                 &s0.hidden,
                 is_org,
                 &same1,
                 &HidePolicy::Builtin,
                 same_rep,
+                same_a,
             )
             .unwrap();
             assert_eq!(same2.matches("2026-10-20").count(), 1);
@@ -2074,12 +2132,13 @@ mod tests {
             // Block WITHOUT prior LOGBOOK keeps non-M2 typed layout (`replaced = false`).
             let no_prior = format!("DOING x\n{props}");
             let sn = split(&no_prior, is_org, &HidePolicy::Builtin);
-            let (rawn, repn, typedn) = join_session(
+            let (rawn, repn, typedn, _) = join_session(
                 &vis1,
                 &sn.hidden,
                 is_org,
                 &no_prior,
                 &HidePolicy::Builtin,
+                false,
                 false,
             )
             .unwrap();
@@ -2089,12 +2148,13 @@ mod tests {
 
             // Fenced literal `:LOGBOOK:` retains hidden history.
             let fenced = format!("DOING x\n```\n{new}\n```");
-            let (rawf, repf, typedf) = join_session(
+            let (rawf, repf, typedf, _) = join_session(
                 &fenced,
                 &s0.hidden,
                 is_org,
                 &raw0,
                 &HidePolicy::Builtin,
+                false,
                 false,
             )
             .unwrap();
@@ -2102,6 +2162,117 @@ mod tests {
             assert!(!typedf);
             assert!(rawf.contains("2026-10-20"));
         }
+    }
+
+    #[test]
+    fn join_session_allows_incremental_new_id_and_protects_preexisting_rows() {
+        let u = "6512bd43-d9ca-4e3b-9f7a-1a2b3c4d5e6f";
+        for (is_org, initial, steps) in [
+            (
+                false,
+                "one",
+                vec![
+                    "one\nid:: ".to_string(),
+                    "one\nid:: 6".to_string(),
+                    format!("one\nid:: {u}"),
+                ],
+            ),
+            (
+                false,
+                "one",
+                vec![
+                    "one\nID:: ".to_string(),
+                    "one\nID:: 6".to_string(),
+                    format!("one\nID:: {u}"),
+                ],
+            ),
+            (
+                false,
+                "one",
+                vec![
+                    "one\nid:: 6512".to_string(),
+                    "one\nid:: 6512b".to_string(),
+                    format!("one\nid:: {u}"),
+                ],
+            ),
+            (
+                false,
+                "one",
+                vec![
+                    "one\n:PROPERTIES:\n:id:\n:END:".to_string(),
+                    "one\n:PROPERTIES:\n:id: 6\n:END:".to_string(),
+                    format!("one\n:PROPERTIES:\n:id: {u}\n:END:"),
+                ],
+            ),
+            (
+                true,
+                "one",
+                vec![
+                    "one\n:PROPERTIES:\n:id:\n:END:".to_string(),
+                    "one\n:PROPERTIES:\n:id: 6\n:END:".to_string(),
+                    format!("one\n:PROPERTIES:\n:id: {u}\n:END:"),
+                ],
+            ),
+            (
+                false,
+                "one\ncollapsed:: true",
+                vec![
+                    "one\nid:: ".to_string(),
+                    "one\nid:: 6".to_string(),
+                    format!("one\nid:: {u}"),
+                ],
+            ),
+        ] {
+            let s0 = split(initial, is_org, &HidePolicy::Builtin);
+            let mut raw = initial.to_string();
+            let mut rep = false;
+            let mut assigning = false;
+            for vis in steps {
+                let (next, next_rep, _, next_assigning) = join_session(
+                    &vis,
+                    &s0.hidden,
+                    is_org,
+                    &raw,
+                    &HidePolicy::Builtin,
+                    rep,
+                    assigning,
+                )
+                .unwrap();
+                raw = next;
+                rep = next_rep;
+                assigning = next_assigning;
+                assert!(assigning);
+            }
+            assert!(raw.contains(u), "{raw:?}");
+            // New session (assigning = false) protects the now-existing id.
+            let s1 = split(&raw, is_org, &HidePolicy::Builtin);
+            let replaced = if is_org {
+                "one\n:PROPERTIES:\n:id: 750e8400-e29b-41d4-a716-446655440000\n:END:"
+            } else {
+                "one\nid:: 750e8400-e29b-41d4-a716-446655440000"
+            };
+            let err = join_session(
+                replaced,
+                &s1.hidden,
+                is_org,
+                &raw,
+                &HidePolicy::Builtin,
+                false,
+                false,
+            );
+            assert_eq!(err.err().as_deref(), Some("identity-change"));
+        }
+        // A pre-existing blank row is still protected when the edit begins.
+        let err = join_session(
+            "one\nid:: 6",
+            "",
+            false,
+            "one\nid:: ",
+            &HidePolicy::Builtin,
+            false,
+            false,
+        );
+        assert_eq!(err.err().as_deref(), Some("identity-change"));
     }
 
     #[test]
