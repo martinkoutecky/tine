@@ -12,6 +12,8 @@ import { startEditing } from "../document/editorController";
 import { setGraphMeta } from "../graphSession";
 import { localDayKey } from "../journal";
 import { editorIn } from "../tests/editorDriver";
+import { editorClipboard, type EditorClipboardAdapter } from "./editorClipboard";
+import type { EditorOriginalKey } from "../actions";
 import type { BlockDto, PageRead } from "../types";
 
 const shape = (blocks: BlockDto[]): unknown[] => blocks.map(b => [b.raw, shape(b.children)]);
@@ -187,4 +189,19 @@ it("keeps a captured star line and its following child in Org", async () => {
     expectReload("* Earlier\n* Parent\n* ** literal stars\n** Child\n",
       [["Earlier", []], ["Parent", []], ["** literal stars", [["Child", []]]]]);
   } finally { graph.free(); }
+});
+
+it("takes a clipboard snapshot only for copy", () => {
+  let snapshots = 0;
+  const clip = editorClipboard({
+    snapshot: () => { snapshots++; return { from: 0, to: 1, text: "a", hasFocus: true }; },
+  } as EditorClipboardAdapter);
+  const event = (key: string, ctrlKey = false, altKey = false, shiftKey = false) =>
+    new KeyboardEvent("keydown", { key, ctrlKey, altKey, shiftKey }) as EditorOriginalKey;
+  for (const e of [event("x"), event("c"), event("ArrowRight"), event("c", true, true), event("c", true, false, true)])
+    expect(clip.keydown(e)).toBe(false);
+  const ordinary = snapshots;
+  expect(clip.keydown(event("c", true))).toBe(false);
+  clip.dispose();
+  expect([ordinary, snapshots - ordinary]).toEqual([0, 1]);
 });

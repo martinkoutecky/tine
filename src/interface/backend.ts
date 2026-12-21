@@ -162,6 +162,7 @@ class TauriBackend extends NativePassThrough {
    *  refresh read is counted until it settles (src/refreshReads.ts). */
   private dispatch<K extends JsonCommand>(cmd: K, args?: IpcPayload<K>, bindingGeneration = this.bindingGeneration): Promise<Commands[K]["result"]> {
     const issued = this.ordered(cmd, () => this.issue(cmd, args, bindingGeneration));
+    if (cmd === "list_templates" && args !== undefined) return issued;
     return COMMAND_POLICY.refreshRead.has(cmd) ? trackRefreshRead(issued) : issued;
   }
 

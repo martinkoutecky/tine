@@ -63,3 +63,18 @@ it("counts the reads the block-referrer panel, the reference filter and All page
   await all;
   expect(reads.refreshReadsInFlight()).toBe(0);
 });
+
+it("releases the round after the picker while Daily waits for its disk view", async () => {
+  const { b, reads } = await tauriBackend();
+  let resolve!: (value: unknown) => void;
+  invoke.mockImplementation((cmd: string, args?: { name?: string }) => cmd === "list_templates" && args?.name
+    ? new Promise(done => { resolve = done; }) : Promise.resolve([]));
+  const named = b.listTemplates("Daily"), picker = b.listTemplates();
+  const issued = reads.refreshReadsInFlight();
+  await picker;
+  const pending = reads.refreshReadsInFlight();
+  resolve([]);
+  expect(await named).toEqual([]);
+  expect(invoke.mock.calls.filter(([cmd]) => cmd === "list_templates")).toHaveLength(2);
+  expect([issued, pending, reads.refreshReadsInFlight()]).toEqual([1, 0, 0]);
+});
