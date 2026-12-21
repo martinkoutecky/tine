@@ -48,7 +48,14 @@ impl Graph {
 
     /// The held key `path` names, if it names one.
     pub(crate) fn held_key(&self, path: &Path) -> Option<String> {
-        match self.held_identity(path) {
+        if self.held.is_empty() {
+            return None;
+        }
+        let found = self.held.candidates(&fold_leaf(path.file_name()?));
+        if found.is_empty() {
+            return None;
+        }
+        match self.identify_in(&mut Memo::default(), path, &|_| found.clone()) {
             Identity::Key(key) => Some(key),
             _ => None,
         }

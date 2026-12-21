@@ -23,8 +23,13 @@ fn result(live: &Live, link: bool) -> String {
 
 fn run(case: &str, ext: &str, link: bool, toggle: bool) -> bool {
     let mark = if ext == "org" { "*" } else { "-" };
-    let rel = format!("pages/Note.{ext}");
-    let body = ["alpha", "beta", "gamma", "zeta"]
+    let rel = if case.contains("journal") {
+        format!("journals/Jun 27th, 2026.{ext}")
+    } else {
+        format!("pages/Note.{ext}")
+    };
+    let third = if case == "F1twins" { "beta" } else { "gamma" };
+    let body = ["alpha", "beta", third, "zeta"]
         .map(|s| format!("{mark} TODO {s} [[Target]]\n"))
         .concat();
     let mut files = vec![
@@ -78,9 +83,10 @@ fn run(case: &str, ext: &str, link: bool, toggle: bool) -> bool {
             .replace("beta", "alpha")
             .replace("first", "beta")
     } else {
-        body.replace(
+        body.replacen(
             &format!("{mark} TODO beta"),
             &format!("{mark} TODO omega\n{mark} TODO beta"),
+            1,
         )
     };
     live.until_disk(&key, &before);
@@ -91,14 +97,19 @@ fn run(case: &str, ext: &str, link: bool, toggle: bool) -> bool {
     }
     let race = case.contains("hold");
     let released = race || case.ends_with("released");
-    if released || case == "D1reopen" {
+    if (released && case != "Xmidreleased")
+        || case == "D1reopen"
+        || case.starts_with("F1")
+        || case == "Xdelete"
+        || case == "Xunreadable"
+    {
         live.close(&key);
         let deadline = Instant::now() + Duration::from_secs(10);
         while live.held(&key) {
             assert!(Instant::now() < deadline);
             std::thread::yield_now();
         }
-        if !released {
+        if !released && case != "Xdelete" && case != "Xunreadable" {
             let (_, page) = live.open(&rel);
             version = page.version;
             let MailText::Page { dto } = page.text else {
@@ -108,7 +119,43 @@ fn run(case: &str, ext: &str, link: bool, toggle: bool) -> bool {
         }
     }
     let start = Instant::now();
-    if race {
+    if case == "Xdelete" || case == "Xunreadable" {
+        drop(live.store.host_seam().writing(false));
+        let abs = live.root.join(&rel);
+        let saved_bytes = fs::read(&abs).unwrap();
+        if case == "Xdelete" {
+            fs::remove_file(&abs).unwrap();
+        } else {
+            fs::write(&abs, [0xffu8, 0xfe, 0x00]).unwrap();
+        }
+        live.store.refresh(Depth::Stamps).unwrap();
+        if case == "Xunreadable" {
+            live.store.refresh(Depth::Rebuild).unwrap();
+        }
+        fs::write(&abs, &saved_bytes).unwrap();
+        live.store.refresh(Depth::Stamps).unwrap();
+        if case == "Xunreadable" {
+            live.store.refresh(Depth::Rebuild).unwrap();
+        }
+    } else if case.starts_with("F1") || case.starts_with("X") {
+        exclude(&live, &rel, case, || {
+            if case == "Xwrite" {
+                let mut moved = window.clone();
+                moved.blocks.swap(0, 2);
+                let id = live.id();
+                let res = live.host.submit(
+                    live.host.session(),
+                    id,
+                    &key,
+                    &moved,
+                    version,
+                    None,
+                    &[EditKind::SaveBlock],
+                );
+                assert!(res.is_err(), "submit to hidden file must be refused");
+            }
+        });
+    } else if race {
         // Release removes the key before completing watcher reconciliation.
         drop(live.store.host_seam().writing(false));
         if !loading {
@@ -205,13 +252,13 @@ fn run(case: &str, ext: &str, link: bool, toggle: bool) -> bool {
     let elapsed = start.elapsed().as_micros();
     live.until_indexed(&key, &before);
     let id = result(&live, link);
-    if (released && !race) || warm || case == "cold" {
+    if (released && !race) || case == "Xdelete" || case == "Xunreadable" || warm || case == "cold" {
         let (_, page) = live.open(&rel);
         version = page.version;
         let MailText::Page { dto } = page.text else {
             panic!()
         };
-        if !released {
+        if !released && case != "Xdelete" && case != "Xunreadable" {
             window = *dto;
         }
     }
@@ -228,9 +275,9 @@ fn run(case: &str, ext: &str, link: bool, toggle: bool) -> bool {
         window.blocks[slot].raw.push_str(" EDITED");
     }
     let want = if toggle {
-        before.replace("TODO beta", replacement)
+        before.replacen("TODO beta", replacement, 1)
     } else {
-        before.replace("beta [[Target]]", "beta [[Target]] EDITED")
+        before.replacen("beta [[Target]]", "beta [[Target]] EDITED", 1)
     };
     let answer = write(&live, &window, version);
     live.until_published(&[(key.clone(), answer.version, None)]);
@@ -305,7 +352,7 @@ fn check_shift(ext: &str, change: &str, gap: bool) {
         panic!()
     };
     let mut window = *dto;
-    match change {
+    match change.trim_start_matches("exclude") {
         "delete" => {
             window.blocks.remove(0);
         }
@@ -345,7 +392,9 @@ fn check_shift(ext: &str, change: &str, gap: bool) {
     if change == "split" {
         assert!(before.iter().any(|(raw, _)| raw == "TODO added"));
     }
-    if gap {
+    if change.starts_with("exclude") {
+        exclude(&live, &rel, "F1file", || {});
+    } else if gap {
         for _ in 0..2 {
             probes::invalidate_cache(&live.store);
         }
@@ -395,4 +444,401 @@ fn unpublished_invalidated_swap() {
 #[test]
 fn unpublished_repeated_install_and_cold_release() {
     matrix("D2holdrepeat");
+}
+
+fn exclude(live: &Live, rel: &str, case: &str, during: impl FnOnce()) {
+    let canonical = live.root.join("journals/2026_06_27.md");
+    let config = live.root.join("logseq/config.edn");
+    fs::create_dir_all(config.parent().unwrap()).unwrap();
+    if case.contains("journal") {
+        fs::write(&canonical, "- canonical\n").unwrap();
+    } else {
+        let hidden = match case {
+            "F1dir" => r#"{:hidden ["pages/"]}"#.to_string(),
+            "F1broken" => r#"{:hidden ["archive" "unterminated"#.to_string(),
+            _ => format!(r#"{{:hidden ["{rel}"]}}"#),
+        };
+        fs::write(&config, hidden).unwrap();
+    }
+    live.store.refresh(Depth::Stamps).unwrap();
+    live.store.refresh(Depth::Rebuild).unwrap();
+    during();
+    if case == "Xmidreleased" {
+        live.close(rel);
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while live.held(rel) {
+            assert!(Instant::now() < deadline);
+            std::thread::yield_now();
+        }
+        drop(live.store.host_seam().writing(false));
+        live.store.refresh(Depth::Rebuild).unwrap();
+    }
+    if case.contains("journal") {
+        fs::remove_file(canonical).unwrap();
+    } else {
+        assert!(live.indexed(rel).is_none());
+        fs::write(config, "{}\n").unwrap();
+    }
+    live.store.refresh(Depth::Stamps).unwrap();
+    live.store.refresh(Depth::Rebuild).unwrap();
+}
+
+#[test]
+fn excluded_file() {
+    matrix("F1file");
+}
+#[test]
+fn excluded_directory() {
+    matrix("F1dir");
+}
+#[test]
+fn excluded_invalid_config() {
+    matrix("F1broken");
+}
+#[test]
+fn excluded_journal() {
+    matrix("F1journal");
+}
+#[test]
+fn excluded_original_window() {
+    matrix("Xoriginal");
+}
+#[test]
+fn excluded_permutation() {
+    matrix("F1swap");
+}
+#[test]
+fn excluded_released() {
+    matrix("Xreleased");
+}
+#[test]
+fn excluded_duplicates() {
+    matrix("F1twins");
+}
+#[test]
+fn excluded_release_in_gap() {
+    matrix("Xmidreleased");
+}
+#[test]
+fn excluded_refuses_submit_in_gap() {
+    matrix("Xwrite");
+}
+#[test]
+fn excluded_journal_after_release() {
+    matrix("Xjournalreleased");
+}
+#[test]
+fn transient_delete_recreate() {
+    matrix("Xdelete");
+}
+#[test]
+fn transient_unreadable_restore() {
+    matrix("Xunreadable");
+}
+shift!(excluded_delete_md, "md", "excludedelete", false);
+shift!(excluded_delete_org, "org", "excludedelete", false);
+shift!(excluded_split_org, "org", "excludesplit", false);
+
+fn setup_shifted_note(ext: &str) -> (Live, String, String, PageDto, u64, String) {
+    let mark = if ext == "org" { "*" } else { "-" };
+    let rel = format!("pages/Note.{ext}");
+    let body = ["alpha", "beta", "gamma", "zeta"]
+        .map(|s| format!("{mark} TODO {s} [[Target]]\n"))
+        .concat();
+    let files = vec![
+        (rel.as_str(), body.as_str()),
+        ("pages/Target.md", "- target\n"),
+    ];
+    let live = Live::build(&files, false, WatchMode::Poll);
+    let (key, page) = live.open(&rel);
+    let MailText::Page { dto } = page.text else {
+        panic!()
+    };
+    let mut window = *dto;
+    let mut new = window.blocks[0].clone();
+    new.id = "f17c0000-0000-4000-8000-000000000001".into();
+    new.raw = "TODO omega".into();
+    window.blocks.insert(1, new);
+    let id = live.id();
+    live.host
+        .submit(
+            live.host.session(),
+            id,
+            &key,
+            &window,
+            page.version,
+            None,
+            &[EditKind::SaveBlock],
+        )
+        .unwrap();
+    let reply = live.answer(&key, id);
+    assert!(reply.answer.unwrap().took);
+    let saved = reply.page.unwrap();
+    if let MailText::Page { dto } = saved.text {
+        window = *dto;
+    }
+    let before = body.replacen(
+        &format!("{mark} TODO beta"),
+        &format!("{mark} TODO omega\n{mark} TODO beta"),
+        1,
+    );
+    live.until_disk(&key, &before);
+    live.until_published(&[(key.clone(), saved.version, None)]);
+    live.until_indexed(&key, &before);
+    (live, rel, key, window, saved.version, before)
+}
+
+#[test]
+fn cold_window_open_after_config_restore_keeps_shifted_ids() {
+    for mode in ["hidden_file", "hidden_dir", "broken_config"] {
+        for ext in ["md", "org"] {
+            for link in [false, true] {
+                for toggle in [true, false] {
+                    let (live, rel, key, mut window, version, before) = setup_shifted_note(ext);
+                    let shifted_beta_id = window.blocks[2].id.clone();
+                    let config = live.root.join("logseq/config.edn");
+                    fs::create_dir_all(config.parent().unwrap()).unwrap();
+                    let hidden = match mode {
+                        "hidden_dir" => r#"{:hidden ["pages/"]}"#.to_string(),
+                        "broken_config" => r#"{:hidden ["archive" "unterminated"#.to_string(),
+                        _ => format!(r#"{{:hidden ["{rel}"]}}"#),
+                    };
+                    fs::write(&config, hidden).unwrap();
+                    live.store.refresh(Depth::Stamps).unwrap();
+                    live.store.refresh(Depth::Rebuild).unwrap();
+                    assert!(live.indexed(&key).is_none());
+
+                    // Restore config.edn and pause the rebuild right before install_built so
+                    // guard.pages is None, ids.previous is the excluded Pages, and ids.retained is empty.
+                    let pause = std::sync::Arc::new((
+                        std::sync::Mutex::new((false, false)),
+                        std::sync::Condvar::new(),
+                    ));
+                    probes::set_install_lock_pause(
+                        &live.store,
+                        Some(std::sync::Arc::clone(&pause)),
+                    );
+                    fs::write(&config, "{}\n").unwrap();
+                    let store = std::sync::Arc::clone(&live.store);
+                    let refresh = std::thread::spawn(move || {
+                        store.refresh(Depth::Stamps).unwrap();
+                        store.refresh(Depth::Rebuild).unwrap();
+                    });
+                    {
+                        let (lock, cvar) = &*pause;
+                        let mut state = lock.lock().unwrap();
+                        while !state.0 {
+                            state = cvar.wait(state).unwrap();
+                        }
+                    }
+                    assert!(!probes::cache_built(&live.store));
+                    assert!(live.held(&key));
+
+                    // Bridge::deliver -> page_mail -> page_dto_for_bytes -> kept_row runs without
+                    // store.writer during the cold rebuild window and must keep shifted keys.
+                    window = live
+                        .store
+                        .host_seam()
+                        .page_dto_for_bytes(&PageId::from(rel.as_str()), before.as_bytes(), None)
+                        .unwrap()
+                        .unwrap();
+                    assert_eq!(
+                        window.blocks[2].id, shifted_beta_id,
+                        "cold-window Open mail must keep shifted beta id ({mode}/{ext}/{link}/{toggle})"
+                    );
+
+                    probes::set_install_lock_pause(&live.store, None);
+                    {
+                        let (lock, cvar) = &*pause;
+                        lock.lock().unwrap().1 = true;
+                        cvar.notify_all();
+                    }
+                    refresh.join().unwrap();
+                    live.until_indexed(&key, &before);
+
+                    let id = result(&live, link);
+                    let slot = window.blocks.iter().position(|b| b.id == id).unwrap();
+                    assert_eq!(slot, 2, "{mode}/{ext}/{link}/{toggle}");
+                    let replacement = if toggle {
+                        "DONE beta"
+                    } else {
+                        "TODO beta EDITED"
+                    };
+                    window.blocks[slot].raw = window.blocks[slot]
+                        .raw
+                        .replace("TODO", if toggle { "DONE" } else { "TODO" });
+                    if !toggle {
+                        window.blocks[slot].raw.push_str(" EDITED");
+                    }
+                    let want = if toggle {
+                        before.replacen("TODO beta", replacement, 1)
+                    } else {
+                        before.replacen("beta [[Target]]", "beta [[Target]] EDITED", 1)
+                    };
+                    let req = live.id();
+                    live.host
+                        .submit(
+                            live.host.session(),
+                            req,
+                            &key,
+                            &window,
+                            version,
+                            None,
+                            &[EditKind::SaveBlock],
+                        )
+                        .unwrap();
+                    let answer = live.answer(&key, req);
+                    assert!(answer.answer.unwrap().took);
+                    live.until_published(&[(key.clone(), answer.page.unwrap().version, None)]);
+                    let actual = live.disk(&key);
+                    live.host.stop();
+                    assert_eq!(actual, want, "{mode}/{ext}/{link}/{toggle}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn held_unpublished_store_page_after_intervening_rebuild_keeps_shifted_ids() {
+    for ext in ["md", "org"] {
+        let (live, rel, key, window, _version, before) = setup_shifted_note(ext);
+        let shifted_beta_id = window.blocks[2].id.clone();
+
+        live.close(&key);
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while live.held(&key) {
+            assert!(Instant::now() < deadline);
+            std::thread::yield_now();
+        }
+        drop(live.store.host_seam().writing(false));
+        probes::invalidate_cache(&live.store);
+
+        live.pause(true);
+        let req = live.id();
+        let held = live
+            .host
+            .open(
+                live.host.session(),
+                req,
+                &PageId::from(rel.as_str()),
+                "Note",
+            )
+            .unwrap();
+        assert_eq!(held.key, key);
+        assert!(live.held(&key));
+        assert!(live.indexed(&key).is_none());
+
+        assert!(probes::rebuild_cache(&live.store));
+        assert!(probes::cache_built(&live.store));
+        assert!(live.indexed(&key).is_none());
+
+        // Store::page hits Source::HeldUnindexed -> dto_of -> kept_row with warm Pages missing the row.
+        let read = live.store.page(&PageId::from(rel.as_str())).unwrap();
+        assert_eq!(
+            read.doc.blocks[2].id, shifted_beta_id,
+            "held-unpublished Store::page must keep shifted beta id ({ext})"
+        );
+
+        live.pause(false);
+        let page = live.answer(&key, req).page.unwrap();
+        let MailText::Page { dto } = page.text else {
+            panic!()
+        };
+        assert_eq!(dto.blocks[2].id, shifted_beta_id);
+        live.until_indexed(&key, &before);
+        assert_eq!(result(&live, false), shifted_beta_id);
+        assert_eq!(result(&live, true), shifted_beta_id);
+        live.host.stop();
+    }
+}
+
+#[test]
+fn deleted_excluded_and_cold_pages_clear_retired_ids() {
+    for ext in ["md", "org"] {
+        // F2a: warm deletion of an omitted (:hidden) held page clears retired identity evidence.
+        {
+            let (live, rel, key, window, _version, before) = setup_shifted_note(ext);
+            let shifted_beta_id = window.blocks[2].id.clone();
+            let config = live.root.join("logseq/config.edn");
+            fs::create_dir_all(config.parent().unwrap()).unwrap();
+            fs::write(&config, format!(r#"{{:hidden ["{rel}"]}}"#)).unwrap();
+            live.store.refresh(Depth::Stamps).unwrap();
+            live.store.refresh(Depth::Rebuild).unwrap();
+            assert!(live.indexed(&key).is_none());
+
+            // Remove the hidden file and let the held owner observe NoFile -> publish_owned(None).
+            fs::remove_file(live.root.join(&rel)).unwrap();
+            live.store.refresh(Depth::Stamps).unwrap();
+            let gone = live.wait(&key, "nofile", |mail| {
+                mail.page
+                    .as_ref()
+                    .is_some_and(|p| matches!(p.text, MailText::NoFile))
+            });
+            live.until_published(&[(key.clone(), gone.page.unwrap().version, None)]);
+            live.close(&key);
+            let deadline = Instant::now() + Duration::from_secs(10);
+            while live.held(&key) {
+                assert!(Instant::now() < deadline);
+                std::thread::yield_now();
+            }
+            drop(live.store.host_seam().writing(false));
+
+            fs::write(&config, "{}\n").unwrap();
+            fs::write(live.root.join(&rel), &before).unwrap();
+            live.store.refresh(Depth::Stamps).unwrap();
+            live.store.refresh(Depth::Rebuild).unwrap();
+            live.until_indexed(&key, &before);
+            let recreated_beta_id = result(&live, false);
+            live.host.stop();
+            assert_ne!(
+                recreated_beta_id, shifted_beta_id,
+                "F2a warm-excluded deletion must not reuse retired shifted id ({ext})"
+            );
+        }
+
+        // F2b: cold deletion with ids.previous populated clears retired identity evidence.
+        {
+            let (live, rel, key, window, _version, before) = setup_shifted_note(ext);
+            let shifted_beta_id = window.blocks[2].id.clone();
+            probes::invalidate_cache(&live.store);
+            assert!(!probes::cache_built(&live.store));
+
+            let deleted = live.host.delete(
+                live.host.session(),
+                &PageId::from(rel.as_str()),
+                Some(before.as_bytes()),
+            );
+            assert!(
+                matches!(deleted, PageOperation::Applied),
+                "cold delete page ({ext}): {deleted:?}"
+            );
+            assert!(!live.root.join(&rel).exists());
+            let (_, gone) = live.open(&rel);
+            assert!(
+                matches!(gone.text, MailText::NoFile),
+                "cold delete must be observed as NoFile ({ext}): {:?}",
+                gone.text
+            );
+            live.until_published(&[(key.clone(), gone.version, None)]);
+            live.close(&key);
+            let deadline = Instant::now() + Duration::from_secs(10);
+            while live.held(&key) {
+                assert!(Instant::now() < deadline);
+                std::thread::yield_now();
+            }
+            drop(live.store.host_seam().writing(false));
+
+            fs::write(live.root.join(&rel), &before).unwrap();
+            live.store.refresh(Depth::Stamps).unwrap();
+            live.store.refresh(Depth::Rebuild).unwrap();
+            live.until_indexed(&key, &before);
+            let recreated_beta_id = result(&live, false);
+            live.host.stop();
+            assert_ne!(
+                recreated_beta_id, shifted_beta_id,
+                "F2b cold deletion must not reuse retired shifted id ({ext})"
+            );
+        }
+    }
 }

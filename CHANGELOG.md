@@ -68,6 +68,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - A page link in the HTML export whose text is a date such as `2026-11-04` links that journal day. Under journal title and filename formats that read the same digits differently, a journal's own title opens its own day in the HTML export and through a copied `tine://page/…` address.
 
 ### Fixed
+- Editing or toggling a block from a query or backlink after a page temporarily leaves the index (through `:hidden`, an unreadable `config.edn`, a transient delete, or a transient unreadable file) now updates the block you clicked instead of a sibling, while an explicit page deletion clears its retired block keys (internal REG-EXCLUDE-IDS).
 - Editing or toggling a block from a query or backlink after an index rebuild finishes while reopening a page now updates the block you clicked instead of a sibling (internal REG-OPEN-HOLD-IDS).
 - Editing or toggling a block from a query or backlink after a graph rescan, a preferred-format setting change, or a save made while the graph finishes loading now updates the block you clicked instead of a sibling (internal REG-REBUILD-BLOCK-IDS).
 - Editing or toggling a block from a query or backlink restored after reopening Tine now updates the block you clicked instead of an earlier sibling after a block insertion (internal REG-WARM-MEMO-BLOCK-IDS).
