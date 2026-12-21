@@ -98,11 +98,10 @@ export function editorClipboard(ctx: EditorClipboardAdapter) {
   };
   const keydown = (e: EditorOriginalKey): boolean => {
     if (plainPaste.keydown(e, capturePlainPaste)) return e.defaultPrevented;
+    if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || shortcutKey(e) !== "c") return false;
     const s = ctx.snapshot();
-    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && shortcutKey(e) === "c" && s.from === s.to) {
-      ctx.commit(s.text); void copyBlockLink(ctx.id, "ref"); return true;
-    }
-    return false;
+    if (s.from !== s.to) return false;
+    ctx.commit(s.text); void copyBlockLink(ctx.id, "ref"); return true;
   };
   const paste = (e: ClipboardEvent): boolean => {
     const raw = plainPaste.consume();

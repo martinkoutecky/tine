@@ -381,6 +381,8 @@ export interface ProducedOccurrence {
   readonly anchor: FindAnchor;
 }
 
+const coarseKey = (span: Span, selector?: string) => `c:${span[0]}:${span[1]}:${selector ?? ""}`;
+
 function stepUtf8(text: string, vp: { u: number; b: number }, target: number): number {
   if (target < vp.u) vp.u = vp.b = 0;
   if (target > vp.u) { vp.b += utf16ToUtf8ByteOffset(text.slice(vp.u, target), target - vp.u); vp.u = target; }
@@ -458,8 +460,7 @@ export function findBlockOccurrences(model: BlockFindModel, findSpans: (text: st
       }
       const hostOrd = sameHost && fHost ? nextOrd(`l:${fHost[0]}:${fHost[1]}`) : -1;
       if (sameCoarse && fMeta.kind === "coarse" && fMeta.span) {
-        const [s0, s1] = fMeta.span;
-        anchor = { kind: "coarse-span", span: fMeta.span, localOrdinal: nextOrd(`c:${s0}:${s1}:${fMeta.fallbackSelector ?? ""}`), localCount: 0, fallbackSelector: fMeta.fallbackSelector };
+        anchor = { kind: "coarse-span", span: fMeta.span, localOrdinal: nextOrd(coarseKey(fMeta.span, fMeta.fallbackSelector)), localCount: 0, fallbackSelector: fMeta.fallbackSelector };
       } else if (sameChrome && fMeta.kind === "chrome") {
         anchor = { kind: "chrome", selector: fMeta.selector, localOrdinal: nextOrd(`h:${fMeta.selector}`) };
       } else if (fMeta.kind === "plain" && last.meta.kind === "plain" && byteStart >= 0 && byteEnd > byteStart) {
@@ -471,7 +472,7 @@ export function findBlockOccurrences(model: BlockFindModel, findSpans: (text: st
   for (const occ of out) {
     if (occ.anchor.kind === "coarse-span") {
       const a = occ.anchor;
-      a.localCount = ord.get(`c:${a.span[0]}:${a.span[1]}:${a.fallbackSelector ?? ""}`) ?? 1;
+      a.localCount = ord.get(coarseKey(a.span, a.fallbackSelector)) ?? 1;
     } else if (occ.anchor.kind === "plain-bytes" && occ.anchor.coarse) {
       const c = occ.anchor.coarse;
       c.localCount = ord.get(`l:${c.span[0]}:${c.span[1]}`) ?? 1;
@@ -540,7 +541,7 @@ export function findRootRanges(
     }
     return null;
   };
-  const subCache = new Map<HTMLElement, Range[]>();
+  const subCache = new Map<HTMLElement | string, Range[]>();
   const rangesIn = (el: HTMLElement) => {
     let cached = subCache.get(el);
     if (!cached) { const { text, pieces } = findParts(el); cached = pieces(findSpans(text), createRangeIn); subCache.set(el, cached); }
@@ -556,11 +557,16 @@ export function findRootRanges(
       const rs = el && !ownSel(el, "[data-so][data-se]").length ? rangesIn(el) : [];
       return rs.length === anchor.coarse.localCount ? rs[anchor.coarse.localOrdinal] ?? null : null;
     }
-    if (anchor.kind === "chrome") return ownSel(root, anchor.selector).flatMap(rangesIn)[anchor.localOrdinal] ?? null;
-    const match = coarseTarget(root, anchor.span), sel = anchor.fallbackSelector;
-    const sub = match && sel ? ownSel(match, sel) : [];
-    const els = sub.length ? sub : match ? [match] : sel ? ownSel(root, sel) : [];
-    return els.flatMap(rangesIn)[anchor.localOrdinal] ?? null;
+    const sel = anchor.kind === "chrome" ? anchor.selector : anchor.fallbackSelector;
+    const key = anchor.kind === "chrome" ? `h:${anchor.selector}` : coarseKey(anchor.span, sel);
+    let ranges = subCache.get(key);
+    if (!ranges) {
+      const match = anchor.kind === "chrome" ? null : coarseTarget(root, anchor.span);
+      const sub = match && sel ? ownSel(match, sel) : [];
+      const els = sub.length ? sub : match ? [match] : sel ? ownSel(root, sel) : [];
+      subCache.set(key, ranges = els.flatMap(rangesIn));
+    }
+    return ranges[anchor.localOrdinal] ?? null;
   });
 }
 

@@ -316,3 +316,32 @@ it("skips foreign-source chrome and fallback chips when locating own highlights"
   const [chipRange] = findRootRanges(root, "a", raw, chipOccs, findAll("2026-10-22"), createRangeIn);
   expect(chipRange?.startContainer.parentElement?.closest(".own-chip")).not.toBeNull();
 });
+
+it("paints 1000 visible property hits in one selector pass", () => {
+  const root = document.createElement("div"), n = 1000, value = "x ".repeat(n);
+  root.dataset.renderedBlock = "a";
+  root.innerHTML = '<div class="block-properties"><span class="prop-value">' + value + "</span></div>";
+  const raw = "hello\nfield:: " + value;
+  const spans = (s: string) => Array.from(s.matchAll(/x/g), m => ({ start: m.index!, end: m.index! + 1 }));
+  const hits = findBlockOccurrences(buildBlockFindModel(raw, "md"), spans).map((o, ordinalInBlock) => ({ ...o, ordinalInBlock }));
+  expect(hits).toHaveLength(n);
+  const q = vi.spyOn(root, "querySelectorAll");
+  const ranges = findRootRanges(root, "a", raw, hits, spans, createRangeIn);
+  expect(ranges.every(r => r?.toString() === "x")).toBe(true);
+  expect(ranges[n - 1]?.startOffset).toBe(1998);
+  expect(q.mock.calls.length).toBeLessThanOrEqual(1);
+});
+
+it("shares flattened ranges per coarse span without crossing into another target", () => {
+  const root = document.createElement("div");
+  root.dataset.renderedBlock = "a";
+  root.innerHTML = '<span data-so="0" data-sce="3">x x</span><span data-so="4" data-sce="7">x x</span>';
+  const hits = [0, 1, 2, 3].map(ordinalInBlock => ({
+    ordinalInBlock,
+    anchor: { kind: "coarse-span" as const, span: (ordinalInBlock < 2 ? [0, 3] : [4, 7]) as [number, number], localOrdinal: ordinalInBlock % 2, localCount: 2 },
+  }));
+  const query = vi.spyOn(root, "querySelectorAll");
+  const ranges = findRootRanges(root, "a", "x x x x", hits, () => [{ start: 0, end: 1 }, { start: 2, end: 3 }], createRangeIn);
+  expect(ranges.map(r => [r?.startContainer.parentElement?.dataset.so, r?.startOffset])).toEqual([["0", 0], ["0", 2], ["4", 0], ["4", 2]]);
+  expect(query).toHaveBeenCalledTimes(2);
+});

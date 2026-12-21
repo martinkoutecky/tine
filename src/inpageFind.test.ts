@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { initParser } from "./text/parse";
+import { clearParseCache, initParser } from "./text/parse";
 import {
   clearInPageFindRenderedTextCacheForTests,
   inPageFindMatches,
@@ -368,4 +368,29 @@ describe("in-page find model", () => {
       delete (Element.prototype as unknown as { scrollIntoView?: unknown }).scrollIntoView;
     }
   });
+
+  it.each([3000, 4097, 8192])("reuses the bounded Find working set and releases it on close at %i", (n) => {
+    resetStore();
+    loadFeed([{
+      name: "P", title: "P", kind: "page", pre_block: null, format: "md",
+      blocks: Array.from({ length: n }, (_, i) => ({
+        id: "b" + i, collapsed: false, raw: "body " + i + "\nfield:: needle " + i, children: [],
+      })),
+    }]);
+    resetPaneLayoutToSingle(pageSnapshot("P"));
+    clearParseCache();
+    clearInPageFindRenderedTextCacheForTests();
+    const results: { q: string; calls: number; hits: number }[] = [];
+    for (const q of ["need", "needle", "needle "]) {
+      resetRenderedBlockTextCallCountForTests();
+      if (q !== "needle") openInPageFind();
+      setInPageFindQuery(q);
+      const matches = inPageFindMatches();
+      results.push({ q, calls: renderedBlockTextCallCountForTests(), hits: matches.length });
+      expect(matches).toHaveLength(n);
+      if (q !== "need") { closeInPageFind({ restoreFocus: false }); setInPageFindQuery(""); }
+    }
+    expect(results[1].calls).toBeLessThanOrEqual(2 * Math.max(0, n - 4096));
+    expect(results[2].calls).toBe(results[0].calls);
+  }, 30000);
 });
