@@ -28,7 +28,7 @@ import * as blockRender from "../render/block";
 import { renderedBlocks, resetNearObserverForTests } from "../lazyObserve";
 import { openSwitcher, closeSwitcher } from "../ui";
 import { openCalmQuery } from "../tests/calmQueryActions";
-import { beginResultsChange, installResultsPendingGate } from "../queryResultsEpoch";
+import { beginResultsChange, installResultsPendingGate } from "../document/queryResultsEpoch";
 
 // These component fixtures do not bind a page host. Their source edits update
 // the working set; native coverage exercises actual publication and the epoch

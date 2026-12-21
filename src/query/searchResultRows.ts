@@ -4,7 +4,7 @@ import type { QueryHit } from "../types";
 import { bindingIdentity } from "../binding";
 import { graphEpoch } from "../graphSession";
 import { authoredOfProperties } from "../names";
-import { adoptResults, resultTicket, resultsEpoch, resultsSettled } from "../queryResultsEpoch";
+import { ResultsTicket } from "../document";
 
 /** Runtime ids may be positional after an external reparse. Prefer authored
  * identity; unchanged anonymous rows retain their content within the exact file. */
@@ -37,7 +37,7 @@ export function createSearchResultRows(
   let alive = true;
   onCleanup(() => { alive = false; });
   createEffect(() => {
-    resultsEpoch(); resultsSettled(); hits();
+    ResultsTicket.epoch(); ResultsTicket.settled(); hits();
     // Reconciliation owns display DTOs, while the membership resource owns
     // the proof that an answer can be acted on. Transfer only current tickets;
     // never make a retained/coalesced answer actionable by ourselves.
@@ -46,8 +46,7 @@ export function createSearchResultRows(
       const current = new Map(keyedHits(hits()).map(({ key, hit }) => [key, hit]));
       for (const row of rows) {
         const hit = current.get(row.key);
-        const ticket = hit && resultTicket(hit);
-        if (ticket) adoptResults(row.hit, ticket);
+        if (hit) ResultsTicket.inherit(hit, row.hit);
       }
     });
   });

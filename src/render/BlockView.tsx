@@ -4,7 +4,7 @@ import { StickyAncestor } from "./StickyAncestor";
 import { splitProps, BUILTIN_HIDE, effectiveHeadingLevel, EMPTY_FACETS, type Facets } from "../text";
 import { Show, Switch, Match, For, createMemo, createSignal, createContext, useContext, createUniqueId, createEffect, type JSX } from "solid-js";
 import { pageByName, blockPageReadOnly, graphRewriteFrozen, orderedListMarker, depthOf, blockExternalId, blockHasPageEmbed, blockHasQueryBody, type OutlineScope, node as docNode, blockNodeBinding } from "../document";
-import { isSelected, registerOutlineBlankZone, takeTextPress, copiesIn, copyIn, folded, setFolds, type FoldView, followBlockSwipe, bindRowHost, bindRowPosition, rowPosition, type RowHost, beginEditGesture, dragId, dropInd, bindCollapseCommandSurface, ownsBlockContextMenu, shouldOpenBlockContextMenu } from "../actions";
+import { isSelected, registerOutlineBlankZone, takeTextPress, copiesIn, copyIn, folded, setFolds, type FoldView, followBlockSwipe, bindRowHost, bindRowPosition, rowPosition, type RowHost, beginEditGesture, dragId, dropInd, bindCollapseCommandSurface, opensRowContextMenu } from "../actions";
 import { BlockBullet } from "./BlockBullet";
 import { isEditingId, editingOwner, editingSurface } from "../editorController";
 import { Rendered, detectMacro } from "./Rendered";
@@ -222,7 +222,7 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
         }}
         onContextMenu={(e) => {
           // GH #726: a nested result/embed row owns its menu (contextMenuPolicy).
-          if (!ownsBlockContextMenu(e.target, mainEl) || !shouldOpenBlockContextMenu(e.target)) return;
+          if (!opensRowContextMenu(e.target, mainEl)) return;
           e.preventDefault();
           openContextMenu(e.clientX, e.clientY, position().id);
         }}

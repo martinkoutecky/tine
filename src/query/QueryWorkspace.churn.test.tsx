@@ -10,7 +10,7 @@ import type { PaneRouter } from "../navigation/router";
 import type { QueryRoute } from "../navigation/routeTypes";
 import type { QueryExecution } from "../types";
 import type { QuerySubscription } from "./querySubscription";
-import { beginResultsChange } from "../queryResultsEpoch";
+import { beginResultsChange } from "../document/queryResultsEpoch";
 
 beforeAll(initParser);
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); document.body.innerHTML = ""; });

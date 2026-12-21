@@ -1,6 +1,6 @@
 import { For, Show, createMemo, createSignal, type JSX } from "solid-js";
 import { unwrap } from "solid-js/store";
-import { adoptResults, resultTicket } from "../queryResultsEpoch";
+import { ResultsTicket } from "../document";
 import { t } from "../i18n";
 import type { QueryHit, RefGroup } from "../types";
 import { openQueryResultsCopy } from "./queryResultsCopy";
@@ -33,8 +33,7 @@ export function QueryResultsSelection(props: { hits: QueryHit[] }): JSX.Element 
         // Display rows reconcile in place. Keep the selected source and its
         // provenance independent of later position/content updates (GH #907).
         const frozen = structuredClone(unwrap(hit));
-        const ticket = resultTicket(hit);
-        if (ticket) adoptResults(frozen, ticket);
+        ResultsTicket.inherit(hit, frozen);
         return frozen;
       });
       setSnapshot(hits); setSelected(new Set(hits));

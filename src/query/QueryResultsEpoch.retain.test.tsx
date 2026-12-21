@@ -4,7 +4,7 @@ import { initParser } from "../text/parse";
 import { insertEmptyChildBlock, resetStore } from "../document";
 import { reloadPage } from "../document/workingSet";
 import { doc, setDoc } from "../document/model";
-import { adoptResults, captureResultsTicket } from "../queryResultsEpoch";
+import { ResultsTicket } from "../document/queryResultsEpoch";
 import { LiveRefGroup } from "../references/view/LiveRefGroup";
 import type { BlockDto } from "../types";
 
@@ -28,7 +28,7 @@ async function load() {
 async function mountResult() {
   // The result DTO carries no children: only the live block shows "Live child".
   const hit: BlockDto = { id: "task", raw: "TODO Selected", marker: "TODO", collapsed: false, children: [] };
-  expect(adoptResults(hit, captureResultsTicket())).toBe(hit);
+  expect(ResultsTicket.capture().adopt(hit)).toBe(hit);
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => <LiveRefGroup page="Source" kind="page" path="pages/Source.md" blocks={[hit]} surface="query" eager />, root);
   await new Promise((resolve) => setTimeout(resolve, 0));

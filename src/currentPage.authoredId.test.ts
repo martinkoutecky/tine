@@ -49,6 +49,8 @@ it("links a block that carries an authored id, and only that block", () => {
   load([{ id: runtimeId, raw: `Authored\nid:: ${authoredId}` }, { id: "7e57ab1e-0000-4000-8000-000000000003", raw: "Plain" }]);
   editing(runtimeId);
   expect(currentPage()).toMatchObject({ kind: "current-page", name: "Loaded", block_url: `tine://block/${authoredId}` });
+  state.editing = null;
+  expect(currentPage()).toMatchObject({ block_url: null });
 });
 
 it("prints no block link for a loaded block without an id::, though its runtime UUID looks like one", () => {

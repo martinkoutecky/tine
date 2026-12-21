@@ -96,10 +96,10 @@ mergeSelection
 moveSelection
 moveSelectionItems
 normalizeClipboardText  # why: normalize native clipboard CRLF and trailing newline for payload matching; batch-unit-wactions-home
+opensRowContextMenu  # why: actions owns the single row block-menu predicate; batch/unit-finish-20-window
 outdentSelection
 overlayWindowId  # why: resolve the window id of an overlay host element; batch-unit-wactions-home
 ownSelectionSurface
-ownsBlockContextMenu  # why: single answer to whether a block row owns a contextmenu event; batch-unit-wactions-home
 paneSel  # why: read the active pane target; batch-crate-wactions-7b
 paneSurface  # why: the one spelling of the selection surface key of a pane's outline; batch-crate-wactions-1
 primaryPress  # why: shares the primary gesture's modifier rule with sheet presses; batch-crate-wactions-G

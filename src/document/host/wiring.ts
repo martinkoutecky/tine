@@ -44,7 +44,7 @@ import { planSteps } from "./transferPlan";
 import type { HostPort } from "./protocol";
 import type { MailNotice, PageMail } from "../../interface/ipc.gen";
 import { settle, UNBOUND, unpublishedAfterDrain, unsettled, type Unsettled } from "./settle";
-import { beginResultsChange, installResultsPendingGate, resetResultsEpoch } from "../../queryResultsEpoch";
+import { beginResultsChange, installResultsPendingGate, resetResultsEpoch } from "../queryResultsEpoch";
 
 // ------------------------------------------------------------------ state
 

@@ -26,12 +26,10 @@ vi.mock("./windowRealm", async (original) => ({
   activeWindow: () => ({ document: { hasFocus: () => state.focused } }),
   activeWindowId: () => state.window, activeElement: () => state.element,
 }));
-vi.mock("./editorController", async (original) => ({
-  ...await original<typeof import("./editorController")>(), editingId: () => state.editing,
-}));
 vi.mock("./document", async (original) => ({
   ...await original<typeof import("./document")>(),
-  node: () => ({ page: state.sourcePage }), authoredBlockId: () => state.authored,
+  node: () => ({ page: state.sourcePage }),
+  editingAddress: (id: string) => state.editing === id ? state.authored : undefined,
 }));
 import { currentPage as snapshot, subscribeCurrentPage } from "./navigation/currentPage";
 import { focusedRouter as currentRouter } from "./navigation/panes";

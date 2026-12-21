@@ -17,7 +17,7 @@ vi.mock("../document", async (importOriginal) => ({
   isConflicted: () => false,
   applyGraphChange: doc.applyGraphChange,
 }));
-import { PageConflictResolution } from "./ConflictResolution";
+import { PageConflictResolution } from "../render/ConflictResolution";
 import { conflictQueue, setConflictInventory } from "../conflictQueue";
 import { setJournalConflicts } from "../ui";
 import { ConflictOverview } from "./ConflictOverview";

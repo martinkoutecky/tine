@@ -105,8 +105,7 @@ export { commentsFirst } from "./commentOrder";
 export { bodyScopeOf, commentBodyChildren, commentMessageIds, commentThreadVisibleOrder, datedThreadRoot, hasMessageDate, isCommentId, threadRootOf, threadRootsOf } from "./commentThreads";
 export type { OutlineScope } from "./tree";
 export { historyReplaying, installHistoryRouteContextAdapter, redo, toggleUndoRedoMode, undo, undoTopTag, withUndoUnit } from "./history";
-export type { HistoryRouteContext } from "./history";
-export { blockHasFoldableBody, blockHasPageEmbed, blockHasQueryBody, canIndentBlock, deleteBlock, ensureEmptyBlock, exitMultilineBlock, indentBlock, insertEmptyChildBlock, insertOutlineAfter, insertOutlineBefore, insertSiblingAfterSubtree, insertOutlineChildren, insertEditorOutline, mergeWithNext, mergeWithPrev, outdentBlock, replaceChildOrders, rawToWrite, revealNode, setCollapsed, setRaw, splitBlock } from "./edits/blocks";
+export { captureTyping, editingAddress, blockHasFoldableBody, blockHasPageEmbed, blockHasQueryBody, canIndentBlock, deleteBlock, ensureEmptyBlock, exitMultilineBlock, indentBlock, insertEmptyChildBlock, insertOutlineAfter, insertOutlineBefore, insertSiblingAfterSubtree, insertOutlineChildren, insertEditorOutline, mergeWithNext, mergeWithPrev, outdentBlock, replaceChildOrders, rawToWrite, revealNode, setCollapsed, setRaw, splitBlock } from "./edits/blocks";
 export type { PendingEdit } from "./edits/blocks";
 export type { HeadingState } from "./edits/properties";
 export { reportQueryFoldOption, storedFold } from "./edits/queryFoldOption";
@@ -116,10 +115,10 @@ export { appendToTodayJournal, appendQueryBlock, captureToPage } from "./edits/c
 export { installShareReveal, listShareIntake, openShareReceipt, type ShareInboxListing } from "./edits/share";
 export { beginPageHeaderEdit, blockPageReadOnly, blockProperty, blockWritable, pageEditable, propertyHomeEditable, collapsibleDescendantIds, expandAncestors, finishPageHeaderEdit, isOwnNumberedList, makeOwnNumberedList, orderedListMarker, pageAliasNames, pageHeaderProperties, pageOpening, promotePagePreamble, readPageProperties, readPageProperty, readSchedule, removeOwnNumberedList, setBlockProperty, setCellProperty, setCollapsedDeep, setCollapsedTrees, setEmbedRootFold, setHeading, setPageProperty, setSchedule, stopOwnNumberedListOnEmptyEnter, toggleBlockProperty, toggleListItemAtIndex, toggleOwnNumberedList, writeFoldBatch } from "./edits/properties";
 export { ensurePagePropertyOnKeyPage } from "./edits/propertyDeclaration";
-export { authoredBlockId, blockExternalId, blockPositionRef, blockRef, ensureBlockId, existingBlockId, isBlockRefUuid, liveDtoBlock, persistBlockRefTarget, resolveBlockRef, settleBlockRef } from "./edits/identity";
+export { blockExternalId, blockPositionRef, blockRef, ensureBlockId, existingBlockId, isBlockRefUuid, liveDtoBlock, persistBlockRefTarget, resolveBlockRef, settleBlockRef } from "./edits/identity";
 export { blockSubtreeMarkdown, buildClipboardPayload, dashedOutlineBlockLines, exportNodesFor, type ExportNode } from "./edits/serialize";
 export { pasteAsLinkEdit } from "./edits/pasteAsLink";
-export { ResultWriteTargetContext, dtoIndex, liveWriteTarget, noticeChangedResults, resolveResultRow, type ResultRow } from "./resultWriteTarget";
+export { ResultWriteTargetContext, liveWriteTarget, noticeChangedResults, resolveResultRow, type ResultRow } from "./resultWriteTarget";
 export { cycleTasks, deleteRoots, indentRoots, mergeBlocks, outdentRoots, setHeadings } from "./edits/manyBlocks";
 export { extendFeedForScroll, isBlockMoving, moveBlocksRelative, moveBlockFeed, moveItem, moveRoots, nextVisibleOrExtend, setFeedExtender, withBlockMoving } from "./edits/moves";
 export { installPageIdentityNavigation, rekeyPageIdentityByPath } from "./workingSet";
@@ -130,3 +129,4 @@ export { cancelClipboardCutGrant, clearClipboardPayload, clipboardWriteRevision,
 export { blockNodeBinding } from "./nodeBinding";
 export { annotationInfo, annotationInfoForBlock, isAnnotationBlock, pdfAssetFile, pdfFileForPage, pdfFileFromPreBlock } from "./annotation";
 export { propertyEditorSession } from "./propertySession";
+export { ResultsTicket } from "./queryResultsEpoch";

@@ -2,13 +2,14 @@ import { flushChangeKeys } from "./changeKeys";
 import { afterEach, expect, it, vi } from "vitest";
 import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
-import { createMembershipResource, blocksContainEdit } from "./resultMembership";
+import { createMembershipResource, blocksContainEdit } from "./query/resultMembership";
 import { startEditing, endEdit } from "./editorController";
 import { bumpGraphEpoch } from "./graphSession";
 import type { BlockDto } from "./types";
 
 const save = vi.hoisted(() => ({ dirty: false, saving: false, pending: false, conflict: false, instance: 0, page: "Source" }));
-vi.mock("./document", () => ({
+vi.mock("./document", async () => ({
+  ...await import("./document/queryResultsEpoch"),
   node: () => ({ page: save.page }),
   pageInstanceGeneration: () => save.instance,
   isDirty: () => save.dirty, isSaving: () => save.saving,
@@ -39,7 +40,7 @@ function deferred<T>() {
 const turn = () => new Promise((done) => setTimeout(done, 0));
 
 it.each([true, false])("GH #944: a deferred replacement keeps the previous answer (expanded: %s)", async expanded => {
-  const { installResultsPendingGate, resultTicket, resultsTicketCurrent } = await import("./queryResultsEpoch");
+  const { installResultsPendingGate, ResultsTicket } = await import("./document/queryResultsEpoch");
   let publishing = false;
   installResultsPendingGate(() => publishing, "own-work");
   const [revision, setRevision] = createSignal(0);
@@ -67,7 +68,7 @@ it.each([true, false])("GH #944: a deferred replacement keeps the previous answe
     pending.resolve(expanded ? [] : undefined); await turn();
     expect(root.textContent).toBe("task");
     expect(answer()).toBe(original);
-    expect(resultsTicketCurrent(resultTicket(original))).toBe(false);
+    expect(ResultsTicket.current(original)).toBe(false);
     expect(load).toHaveBeenCalledTimes(2);
     publishing = false;
     setRevision(2);
@@ -144,7 +145,7 @@ it("embedded descendant editing retains the containing answer", () => {
 
 it.each([["replacement", true], ["transfer", true], ["replacement", false], ["transfer", false]] as const)(
   "source %s retires a held answer (after local split: %s)", async (change, localSplit) => {
-  const { beginResultsChange } = await import("./queryResultsEpoch");
+  const { beginResultsChange } = await import("./document/queryResultsEpoch");
   const load = vi.fn(async () => ({ rev: "0", answer: ["task"] }));
   const root = document.createElement("div"); document.body.append(root);
   disposals.push(render(() => {
@@ -166,7 +167,7 @@ it.each([["replacement", true], ["transfer", true], ["replacement", false], ["tr
 });
 
 it("D-10: a suppressed (collapsed) guarded read is not rerun by structural result epochs", async () => {
-  const { beginResultsChange } = await import("./queryResultsEpoch");
+  const { beginResultsChange } = await import("./document/queryResultsEpoch");
   const [expanded, setExpanded] = createSignal(false);
   const load = vi.fn(async (_id: string) => ({ rev: "0", answer: ["task"] }));
   const root = document.createElement("div"); document.body.append(root);
@@ -184,7 +185,7 @@ it("D-10: a suppressed (collapsed) guarded read is not rerun by structural resul
 });
 
 it("GH #907: a precise reader reuses an unrelated epoch but never renews a coalesced stale answer's action ticket", async () => {
-  const { beginResultsChange, resultTicket, resultsTicketCurrent } = await import("./queryResultsEpoch");
+  const { beginResultsChange, ResultsTicket } = await import("./document/queryResultsEpoch");
   const [revision, setRevision] = createSignal(0);
   const [due, setDue] = createSignal(0n);
   const load = vi.fn(async () => ({ rev: String(due()), answer: { rows: [{ id: "task", raw: "TODO original" }] } }));
@@ -197,16 +198,16 @@ it("GH #907: a precise reader reuses an unrelated epoch but never renews a coale
   }, root));
   await turn();
   const original = answer()!;
-  expect(resultsTicketCurrent(resultTicket(original.rows[0]))).toBe(true);
+  expect(ResultsTicket.current(original.rows[0])).toBe(true);
   beginResultsChange()(); await turn();
   expect(load).toHaveBeenCalledTimes(1);
   expect(answer()).toBe(original);
-  expect(resultsTicketCurrent(resultTicket(original.rows[0]))).toBe(true);
+  expect(ResultsTicket.current(original.rows[0])).toBe(true);
   setDue(1n);
   beginResultsChange()(); await turn();
   expect(load).toHaveBeenCalledTimes(1);
-  expect(resultsTicketCurrent(resultTicket(original.rows[0]))).toBe(false);
+  expect(ResultsTicket.current(original.rows[0])).toBe(false);
   setRevision(1); await turn();
   expect(load).toHaveBeenCalledTimes(2);
-  expect(resultsTicketCurrent(resultTicket(answer()!.rows[0]))).toBe(true);
+  expect(ResultsTicket.current(answer()!.rows[0])).toBe(true);
 });

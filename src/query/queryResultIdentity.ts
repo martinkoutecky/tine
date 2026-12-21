@@ -1,18 +1,9 @@
-import type { BlockDto, Format, PageDto } from "../types";
+import type { BlockDto, Format } from "../types";
 import { blockRegions } from "../text/parse";
-import { dtoIndex, loadedPage, node, noticeChangedResults, pageInstanceGeneration, resolveResultRow, type Node as ReadonlyNode, type ResultRow } from "../document";
-import { resultTicket, resultsActionable, resultsTicketActionable } from "../queryResultsEpoch";
+import { loadedPage, node, noticeChangedResults, pageInstanceGeneration, resolveResultRow, ResultsTicket, type Node as ReadonlyNode, type ResultRow } from "../document";
 import { bindingCurrent, captureBinding } from "../binding";
 
 export type { ResultRow };
-
-/** Match a shallow reference against an exact source page read for export.
- * Index the source once per read, then check the runtime key and original
- * body so a reused positional key cannot silently export a different row. */
-export function referenceExportSource(reference: BlockDto, sourcePage: PageDto): BlockDto | null {
-  const matches = dtoIndex(sourcePage).get(reference.id);
-  return matches?.length === 1 && matches[0].raw === reference.raw ? matches[0] : null;
-}
 
 const mountedSynthetic = new WeakMap<BlockDto, number | null>();
 /** Whether a synthetic result row (a page's properties or the prose before its
@@ -22,7 +13,7 @@ const mountedSynthetic = new WeakMap<BlockDto, number | null>();
  * move does not drop it; a page replacement does. */
 export function syntheticResultRowLive(dto: BlockDto, page: string): boolean {
   const instance = pageInstanceGeneration(page);
-  if (resultsTicketActionable(resultTicket(dto))) { mountedSynthetic.set(dto, instance); return true; }
+  if (ResultsTicket.resultsTicketActionable(dto)) { mountedSynthetic.set(dto, instance); return true; }
   return mountedSynthetic.has(dto) && mountedSynthetic.get(dto) === instance;
 }
 
@@ -34,7 +25,7 @@ export function captureResultDraft(row: ResultRow): () => ReadonlyNode | null {
   const page = loadedPage(row.page);
   const binding = captureBinding();
   const instance = pageInstanceGeneration(row.page);
-  return () => source && bindingCurrent(binding) && resultsActionable()
+  return () => source && bindingCurrent(binding) && ResultsTicket.actionable()
     && loadedPage(row.page) === page && node(source.id) === source && pageInstanceGeneration(row.page) === instance ? source : null;
 }
 

@@ -24,7 +24,7 @@ import { editingId, editingOwner } from "../editorController";
 import type { RefGroup } from "../types";
 import { installKeybindings } from "../actions/keybindings";
 import { setToasts, toasts } from "../toasts";
-import { adoptResults, captureResultsTicket } from "../queryResultsEpoch";
+import { ResultsTicket } from "../document/queryResultsEpoch";
 const saveFixture = vi.hoisted(() => ({ actual: null as Record<string, unknown> | null, markDirty: vi.fn(), persistTransfer: vi.fn(async () => true) }));
 const draftHandoffDisposers: (() => void)[] = [];
 vi.mock("../document/host/wiring", () => new Proxy({}, {
@@ -38,7 +38,7 @@ vi.mock("../document/host/wiring", () => new Proxy({}, {
 function SheetTable(props: ComponentProps<typeof ActualSheetTable>): JSX.Element {
   const groups = createMemo(() => {
     const next = props.groups;
-    if (next) untrack(() => adoptResults(next, captureResultsTicket()));
+    if (next) untrack(() => ResultsTicket.capture().adopt(next));
     return next;
   });
   return <ActualSheetTable {...props} groups={groups()} />;

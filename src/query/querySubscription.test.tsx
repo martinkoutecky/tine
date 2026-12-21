@@ -5,8 +5,8 @@ import { backend } from "../interface/backend";
 import { createQuerySubscription, noteQueryInput, QUERY_QUIET_MS, type QueryRegistration, type QuerySubscription } from "./querySubscription";
 import { bumpGraphEpoch } from "../graphSession";
 import { applyChangeSummary } from "../changeSummary";
-import { installResultsPendingGate, resultsSettled } from "../queryResultsEpoch";
-import { createMembershipResource } from "../resultMembership";
+import { installResultsPendingGate, ResultsTicket } from "../document/queryResultsEpoch";
+import { createMembershipResource } from "./resultMembership";
 import { answerCurrent, flushChangeKeys, setRefreshEverything, tick } from "../changeKeys";
 import type { ChangeSummary } from "../changeSummary";
 
@@ -45,8 +45,8 @@ function mount(request: QuerySubscription = { kind: "full" }) {
 }
 
 it.each([8, 32])("input does not revisit %i idle query subscriptions", async size => {
-  const gates = await import("../queryResultsEpoch");
-  const probe = vi.spyOn(gates, "resultsSettled");
+  const gates = await import("../document/queryResultsEpoch");
+  const probe = vi.spyOn(gates.ResultsTicket, "settled");
   const root = document.createElement("div"); document.body.append(root);
   dispose = render(() => {
     for (let i = 0; i < size; i++) {
@@ -193,7 +193,7 @@ it("full registrations coalesce graph-wide fallback reads throughout continuous 
 });
 
 it.each(["input", "publication"])("renewal re-arms after a later %s instead of starting a read", async cause => {
-  const read = vi.fn(() => expect(resultsSettled()).toBe(true));
+  const read = vi.fn(() => expect(ResultsTicket.settled()).toBe(true));
   const root = document.createElement("div"); document.body.append(root);
   dispose = render(() => {
     const subscription = createQuerySubscription(() => ({ kind: "registry" }));

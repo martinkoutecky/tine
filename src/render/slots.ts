@@ -2,9 +2,10 @@ import type { Accessor, Context, JSX, Resource } from "solid-js";
 import type { BlockDto, Format, PageKind, RefGroup, Served } from "../types";
 import type { ManagedPlugin } from "../interface";
 import type { FeedPage, Node as ReadonlyNode } from "../document";
-import type { createOutlineOwner } from "../actions";
+import { registerCommands, type createOutlineOwner } from "../actions";
 import type { MacroExtent, QuoteSelector, SheetConfig } from "../text";
 import type { Span } from "../text/ast";
+import { openRenderedSelectionInEditor } from "./renderedSelectionDelete";
 import type { BeginQueryMatch } from "./beginQuery";
 import type { propertyEditorSession } from "../document";
 
@@ -29,6 +30,9 @@ export interface RenderSlots {
 
 let installed: RenderSlots | null = null;
 const missing = new Proxy({} as RenderSlots, { get(_, name) { throw new Error(`Render slot "${String(name)}" read before installRenderSlots()`); } });
-export function installRenderSlots(next: RenderSlots): void { installed = next; }
+export function installRenderSlots(next: RenderSlots): void {
+  installed = next;
+  registerCommands("render", { "render/open-selection": openRenderedSelectionInEditor });
+}
 export const slots = (): RenderSlots => installed ?? missing;
 (globalThis as Record<symbol, unknown>)[Symbol.for("tine.renderSlotsLoaded")] = true;

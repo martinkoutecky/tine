@@ -7,7 +7,7 @@ import { initParser } from "../text/parse";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { setDoc } from "../document/model";
-import { adoptResults, captureResultsTicket } from "../queryResultsEpoch";
+import { ResultsTicket } from "../document/queryResultsEpoch";
 import type { BlockDto, PageDto, RefGroup } from "../types";
 import { QueryGroups } from "./QueryGroup";
 import { LiveRefGroup } from "../references/view/LiveRefGroup";
@@ -118,7 +118,7 @@ describe("query results group matches by parent (GH #619 item 1)", () => {
       q1: { id: "q1", raw: "TODO One", collapsed: false, parent: "queue", page: "Tasks", children: [] },
     }, pages: [{ id: "pages/Tasks.md", name: "Tasks", kind: "page", title: "Tasks", preBlock: null, roots: ["queue"], format: "md", readOnly: false, guide: false }], feed: ["Tasks"], loaded: true } as never);
     const rows = [{ ...one, breadcrumb: [rawParent] }];
-    adoptResults(rows, captureResultsTicket());
+    ResultsTicket.capture().adopt(rows);
     const after = mount(() => <LiveRefGroup page="Tasks" kind="page" path="pages/Tasks.md" blocks={rows} surface="query" showBreadcrumb eager />);
     try {
       await expect.poll(() => after.root.querySelector('[role="button"].ref-crumb strong')?.textContent).toBe("Queue");

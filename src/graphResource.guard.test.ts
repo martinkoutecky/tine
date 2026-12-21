@@ -14,7 +14,7 @@ const RULE = "a createResource whose fetcher (or a same-file function it calls) 
 
 // Shrink-only: each entry names where its key carries graphEpoch.
 const CLASSIFIED: Record<string, string> = {
-  "src/resultMembership.ts": "createMembershipResource is its own keyed mechanism: `currentScope` (bindingIdentity + graphEpoch + identity) is part of every request token, so an epoch move re-reads",
+  "src/query/resultMembership.ts": "createMembershipResource is its own keyed mechanism: `currentScope` (bindingIdentity + graphEpoch + identity) is part of every request token, so an epoch move re-reads",
 };
 
 type Sources = Map<string, string>;

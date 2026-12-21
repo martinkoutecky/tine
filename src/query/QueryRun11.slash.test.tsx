@@ -7,7 +7,7 @@ import { render } from 'solid-js/web';
 import { initParser } from '../text/parse';
 import { resetStore } from '../document';
 import { doc, setDoc } from '../document/model';
-import { adoptResults, beginResultsChange, captureResultsTicket } from '../queryResultsEpoch';
+import { beginResultsChange, ResultsTicket } from '../document/queryResultsEpoch';
 import { endEdit } from '../editorController';
 import { LiveRefGroup } from '../references/view/LiveRefGroup';
 import { DatePicker } from '../components/DatePicker';
@@ -25,7 +25,7 @@ async function mount() {
     hit: { id: 'hit', raw, collapsed: false, parent: 'ancestor', page: 'Source', children: [] },
   }, pages: [{ id: 'pages/Source.md', name: 'Source', kind: 'page', title: 'Source', preBlock: null, roots: ['ancestor'], format: 'md', readOnly: false, guide: false }], feed: ['Source'], loaded: true });
   const blocks: BlockDto[] = [{ id: 'hit', raw, collapsed: false, children: [] }];
-  adoptResults(blocks, captureResultsTicket());
+  ResultsTicket.capture().adopt(blocks);
   const root = document.createElement('div'); document.body.append(root);
   dispose = render(() => <><LiveRefGroup page="Source" kind="page" path="pages/Source.md" blocks={blocks} surface="query" showBreadcrumb eager /><DatePicker /></>, root);
   await Promise.resolve();

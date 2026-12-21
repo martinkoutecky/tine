@@ -5,7 +5,7 @@ import { testPublishedBackend } from "../../publishedBackend.methods.test.suppor
 import { blockWritable, isDirty, node, resetStore } from "../../document";
 import { editingId, endEdit } from "../../editorController";
 import { bumpGraphEpoch } from "../../graphSession";
-import { adoptResults, captureResultsTicket } from "../../queryResultsEpoch";
+import { ResultsTicket } from "../../document/queryResultsEpoch";
 import { initParser } from "../../text/parse";
 import { LiveRefGroup } from "./LiveRefGroup";
 
@@ -34,7 +34,7 @@ async function fixture(collapsed = false) {
 
 it.each(["embed", "ref", "preview", "query"] as const)("hydrates a published %s from its read-only source page", async (surface) => {
   const { api, group } = await fixture();
-  if (surface === "query") adoptResults(group.blocks, captureResultsTicket());
+  if (surface === "query") ResultsTicket.capture().adopt(group.blocks);
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => <LiveRefGroup {...group} surface={surface} eager />, root);
   try {

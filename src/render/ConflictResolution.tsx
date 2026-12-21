@@ -29,7 +29,7 @@ import { pushToast } from "../toasts";
 import { conflictQueue, journalConflicts, refreshJournalConflicts, refreshSyncConflicts, settleArtifactConflict } from "../ui";
 import { open } from "../navigation";
 import { fromFile as fileTarget } from "../names";
-import { ConflictFileRow } from "./JournalConflictFileRow";
+import { ConflictFileRow } from "../components/JournalConflictFileRow";
 import { applyLiveResolution, conflictReason, flushPage, isConflicted, isDirty, isSaving, liveConflictDraft, node } from "../document";
 import { editingId } from "../editorController";
 import {
@@ -41,7 +41,7 @@ import {
   seedSuggestedExceptArtifact,
   seedSuggestedOrNoLoss,
   visibleDiffRows,
-} from "./DiffRows";
+} from "../components/DiffRows";
 import type { MergeDecision, PageDto } from "../types";
 import type { SyncConflictDiff } from "../interface/ipc.gen";
 import type { ReviewConflict } from "../liveConflicts";

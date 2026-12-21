@@ -5,7 +5,7 @@ import { render } from 'solid-js/web';
 import { initParser } from '../text/parse';
 import { resetStore, node } from '../document';
 import { doc, setDoc } from '../document/model';
-import { adoptResults, beginResultsChange, captureResultsTicket } from '../queryResultsEpoch';
+import { beginResultsChange, ResultsTicket } from '../document/queryResultsEpoch';
 import { LiveRefGroup } from '../references/view/LiveRefGroup';
 import { DatePicker } from '../components/DatePicker';
 import { closeDatePicker, datePicker } from '../ui';
@@ -22,7 +22,7 @@ async function openAncestor(which: string) {
     hit: { id: 'hit', raw: 'Selected result', collapsed: false, parent: 'ancestor', page: 'Source', children: [] },
   }, pages: [{ id: 'pages/Source.md', name: 'Source', kind: 'page', title: 'Source', preBlock: null, roots: ['ancestor'], format: 'md', readOnly: false, guide: false }], feed: ['Source'], loaded: true });
   const blocks: BlockDto[] = [{ id: 'hit', raw: 'Selected result', collapsed: false, children: [] }];
-  adoptResults(blocks, captureResultsTicket());
+  ResultsTicket.capture().adopt(blocks);
   const root = document.createElement('div'); document.body.append(root);
   dispose = render(() => <><LiveRefGroup page="Source" kind="page" path="pages/Source.md" blocks={blocks} surface="query" showBreadcrumb eager /><DatePicker /></>, root);
   await Promise.resolve();

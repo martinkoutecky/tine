@@ -41,7 +41,7 @@ vi.mock("./prefs/state", async (importOriginal) => ({
   initSpellcheckSettings: async () => {},
   initRefCompletionSettings: async () => {},
 }));
-vi.mock("./lsShimInstall", () => ({}));
+vi.mock("./plugins/lsShimInstall", () => ({}));
 vi.mock("@tauri-apps/api/event", () => ({
   listen: async (name: string, listener: (event: { payload?: unknown }) => void) => {
     h.listeners.set(name, listener);

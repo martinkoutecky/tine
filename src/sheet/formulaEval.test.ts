@@ -6,7 +6,7 @@ import { initParser } from "../text/parse";
 import { resetStore } from "../document";
 import { type FeedPage, type Node } from "../document/model";
 import { setDoc } from "../document/model";
-import { adoptResults, captureResultsTicket } from "../queryResultsEpoch";
+import { ResultsTicket } from "../document/queryResultsEpoch";
 import {
   createFormulaResultsMemo,
   fieldValueToFormulaValue,
@@ -173,7 +173,7 @@ describe("formula eval context", () => {
       kind: "journal" as const,
       dto: { id: loaded.id, raw: "Journal DTO\nscore:: 9", collapsed: false, children: [], properties: [["score", "9"] as [string, string]] },
     };
-    adoptResults([pageRow, journalRow], captureResultsTicket());
+    ResultsTicket.capture().adopt([pageRow, journalRow]);
 
     expect(formulaRowKey(pageRow)).not.toBe(formulaRowKey(journalRow));
     expect(liveFormulaRowNode(pageRow)?.raw).toBe(loaded.raw);

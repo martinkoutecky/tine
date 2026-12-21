@@ -4,7 +4,7 @@ import { closeExportModal, exportModal } from "../ui";
 import { openQueryResultsCopy, uniqueResultRoots } from "../query/queryResultsCopy";
 import { bumpGraphEpoch } from "../graphSession";
 import type { BlockDto, RefGroup } from "../types";
-import { adoptResults, captureResultsTicket, resultsSettled } from "../queryResultsEpoch";
+import { ResultsTicket } from "../document/queryResultsEpoch";
 import { initParser } from "../text/parse";
 import { beginPageHeaderEdit, ensurePageLoaded, resetStore } from "../document";
 
@@ -22,7 +22,7 @@ it.each(["md", "org"] as const)("copies the %s preamble itself before and after 
     if (loaded) ensurePageLoaded(source);
     const groups: RefGroup[] = [{ page: "Copy", kind: "page", path: source.id,
       blocks: [{ ...block("page-preamble:Page:copy", "Prose [[Target]]"), page_preamble: true }] }];
-    adoptResults(groups, captureResultsTicket());
+    ResultsTicket.capture().adopt(groups);
     await openQueryResultsCopy(groups);
     const modal = exportModal();
     expect(modal && "nodes" in modal && modal.nodes).toMatchObject([{ raw: "Copy", children: [{ raw: "Prose [[Target]]", children: [] }] }]);
@@ -36,7 +36,7 @@ it("copies duplicate matched descendants only once under the journal date title"
   vi.spyOn(backend(), "getPageByPath").mockResolvedValue({ id: "journals/2026_10_13.md", name: "Oct 13th, 2026", title: "Oct 13th, 2026", kind: "journal", pre_block: null,
     blocks: [block("p", "Parent", [child])] });
   const groups: RefGroup[] = [{ page: "Oct 13th, 2026", kind: "journal", path: "journals/2026_10_13.md", blocks: [block("p", "Parent", [child]), child] }];
-  adoptResults(groups, captureResultsTicket());
+  ResultsTicket.capture().adopt(groups);
   await openQueryResultsCopy(groups);
   const modal = exportModal();
   expect(modal && "nodes" in modal && modal.nodes).toMatchObject([{ raw: "Oct 13th, 2026", format: "md", children: [
@@ -67,7 +67,7 @@ it("hydrates the selected source subtree without copying unrelated roots", async
   vi.spyOn(backend(), "getPageByPath").mockResolvedValue({ id: "pages/Copy.md", name: "Copy", title: "Copy", kind: "page", pre_block: null,
     blocks: [block("p", "Parent", [block("c", "Child")]), block("x", "Unrelated")] });
   const groups: RefGroup[] = [{ page: "Copy", kind: "page", path: "pages/Copy.md", blocks: [block("p", "Parent")] }];
-  adoptResults(groups, captureResultsTicket());
+  ResultsTicket.capture().adopt(groups);
   await openQueryResultsCopy(groups);
   const modal = exportModal();
   expect(modal && "nodes" in modal && modal.nodes[0].children[0].children[0].raw).toBe("Child");
@@ -101,9 +101,9 @@ it.each([["unloaded"], ["loaded"], ["loaded, header open"]] as const)("copies th
   // once that settles, as a rerun adopts it.
   if (state === "loaded, header open") {
     expect(beginPageHeaderEdit("Groups")).toBeTruthy();
-    await vi.waitFor(() => expect(resultsSettled()).toBe(true));
+    await vi.waitFor(() => expect(ResultsTicket.settled()).toBe(true));
   }
-  adoptResults(groups, captureResultsTicket());
+  ResultsTicket.capture().adopt(groups);
   await openQueryResultsCopy(groups);
   const modal = exportModal();
   expect(modal && "nodes" in modal && modal.nodes).toMatchObject([{ raw: "Groups", children: [

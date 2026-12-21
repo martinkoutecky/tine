@@ -22,7 +22,7 @@ import { resetNearObserverForTests } from "../lazyObserve";
 import { paletteCommands, installKeybindings } from "../actions/keybindings";
 import { setGraphMeta } from "../graphSession";
 import { setGraphConfigProblem } from "../graphConfig";
-import { advanceResultsEpoch } from "../queryResultsEpoch";
+import { advanceResultsEpoch } from "../document/queryResultsEpoch";
 import { editorIn } from "../tests/editorDriver";
 import { editingId } from "../editorController";
 import type { BlockDto, RefGroup } from "../types";

@@ -1,7 +1,7 @@
 import { installRenderSlots } from "../render";
 import { BeginQuery } from "../query/BeginQuery";
 import { QueryMacro } from "../query/QueryMacro";
-import { blocksContainEdit, createMembershipResource } from "../resultMembership";
+import { blocksContainEdit, createMembershipResource } from "../query/resultMembership";
 import { childrenSheetConfig, createTagTableAvailabilityResource, createTagTableResource, SheetBoard, SheetContainer, SheetGrid, SheetTable } from "../sheet";
 import { AliasGroupHeader, BlockRefCountBadge, BlockReferences, createShownOccurrence, editOccurrence, JournalSectionsHeader, LinkedReferences, LiveRefGroup, NamespaceCrumb, NamespaceHierarchy, NamespaceMacro, OccurrenceHostContext, occurrenceEditable, queueReferenceCommit, QuickShareAll, removeOccurrence, ShareIcon, TaggedPages, TodaySections, TodayTaskSummary, UnlinkedReferences, useOccurrenceOwner } from "../references";
 import { AuthorChip, authorSiblingNeighbors, CommentBelowChip, CommentComposer, commentFacts, CommentHeader, CommentMessages, CommentQuoteHeader, CommentResolutionScope, CommentSurface, createMarginSurface, MarginContext, MarginMarker, marginOutline, QuoteHighlightContext, QuoteHighlightProvider, quoteInGroup, revealCommentMarginFor } from "../comments";

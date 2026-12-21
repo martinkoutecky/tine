@@ -2,12 +2,11 @@
  * host owns classification; this module only schedules affected readers. */
 import { createEffect, createMemo, createSignal, onCleanup, untrack, type Accessor } from "solid-js";
 import { backend } from "../interface";
-import { onDocumentChange } from "../document";
+import { onDocumentChange, ResultsTicket } from "../document";
 import { captureBinding } from "../binding";
 import { bindingOwner, readOwned } from "../owned";
 import { graphEpoch } from "../graphSession";
 import { changedAny, due, floor, maxRev, refreshEverything } from "../changeKeys";
-import { resultsSettled } from "../queryResultsEpoch";
 import { onEachWindow } from "../windowRealm";
 
 export type { QueryRegistration, QuerySubscription } from "../interface/ipc.gen";
@@ -88,7 +87,7 @@ export function createQuerySubscription(question: Accessor<QuerySubscription | u
     if (current === quietRevision()) return;
     const quiet = waitsForQuiet();
     if (quiet) inputRevision();
-    const settled = resultsSettled();
+    const settled = ResultsTicket.settled();
     if (!settled) return;
     // External writers do not advance the typing clock. Bound Search refreshes
     // to one release per window, even under an uninterrupted publication stream.
@@ -99,7 +98,7 @@ export function createQuerySubscription(question: Accessor<QuerySubscription | u
     const timer = setTimeout(() => {
       // Both are rechecked at execution: no stale-publication run can slip
       // between a timer and a newly accepted edit or publication wait.
-      if (resultsSettled() && (!quiet || quietDelay() === 0)) {
+      if (ResultsTicket.settled() && (!quiet || quietDelay() === 0)) {
         coalesceUntil = 0; setQuietRevision(current);
       }
       else setRetryRevision(n => n + 1);
@@ -110,7 +109,7 @@ export function createQuerySubscription(question: Accessor<QuerySubscription | u
   const ready = async () => {
     const started = subscription();
     const released = untrack(revision);
-    const gatesOpen = () => resultsSettled() && (!started.readStarted
+    const gatesOpen = () => ResultsTicket.settled() && (!started.readStarted
       || !untrack(waitsForQuiet) || quietDelay() === 0);
     const rearm = () => { setRetryRevision(n => n + 1); return false; };
     // Resource inputs/epochs can change independently of the scheduled key.

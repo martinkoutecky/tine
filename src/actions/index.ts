@@ -87,7 +87,7 @@ export { bindRowHost, bindRowPosition, rowPosition, rowPositionOf, selectAtPosit
 export { installBlockSelectionDrag } from "./blockDrag";
 export { copyRich, normalizeClipboardText, readClipboardText, writeClipboardAssetFile, writeClipboardImage, writeClipboardText, writeClipboardTextStrict } from "./clipboard";
 export { bindCollapseCommandSurface, collapseCommandRow, queryResultFolds, queryResultLists, registerQueryResultFold, registerQueryResultList, type QueryResultList } from "./collapseCommandSurface";
-export { ownsBlockContextMenu, shouldOpenBlockContextMenu, shouldOpenTextContextMenu } from "./contextMenuPolicy";
+export { opensRowContextMenu, shouldOpenBlockContextMenu, shouldOpenTextContextMenu } from "./contextMenuPolicy";
 export { ctrlArrowAlias, editorKey, type EditorNavigationKey, type EditorOriginalKey } from "./ctrlArrowAlias";
 export { blurFocusedEditor, dispatchFocusedEditorCommand, focusedEditorCommandBridge, registerFocusedEditorCommandBridge, type MobileEditorCommandId } from "./editorCommandBridge";
 export { focusableElements, trapTab } from "./focusableElements";

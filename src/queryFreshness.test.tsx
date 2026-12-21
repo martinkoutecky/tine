@@ -10,7 +10,7 @@ import { bumpGraphEpoch, graphEpoch } from "./graphSession";
 import { createAnswerDay, journalClock, setCurrentDayKeyForTest } from "./journal";
 import { resetSharedQueryResultsForTests, sharedQueryResult } from "./query/queryResultCache";
 import { createQuerySubscription } from "./query/querySubscription";
-import { createMembershipResource } from "./resultMembership";
+import { createMembershipResource } from "./query/resultMembership";
 import type { Served } from "./types";
 
 type Snapshot = { text: string; day?: number };

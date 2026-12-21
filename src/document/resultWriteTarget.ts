@@ -5,13 +5,13 @@ import { t } from "../i18n";
 import type { BlockDto, PageDto, PageKind } from "../types";
 import { formatForPage, loadedPage, node, pageRoots, type ReadonlyNode } from "./model";
 import { pageInstanceGeneration } from "./instance";
-import { resultTicket, resultsActionable, resultsEpoch, resultsTicketActionable } from "../queryResultsEpoch";
+import { ResultsTicket } from "./queryResultsEpoch";
 import { bindingCurrent, captureBinding } from "../binding";
 
 export interface ResultRow { id: string; page: string; kind?: PageKind; path?: string; dto?: BlockDto; detached?: boolean }
 const mounted = new WeakMap<BlockDto, { source: ReadonlyNode; instance: number | null }>();
 const dtoIndexes = new WeakMap<PageDto, Map<string, BlockDto[]>>();
-export function dtoIndex(page: PageDto): Map<string, BlockDto[]> {
+function dtoIndex(page: PageDto): Map<string, BlockDto[]> {
   let index = dtoIndexes.get(page);
   if (index) return index;
   index = new Map();
@@ -21,6 +21,12 @@ export function dtoIndex(page: PageDto): Map<string, BlockDto[]> {
   } };
   visit(page.blocks); dtoIndexes.set(page, index); return index;
 }
+
+/** A shallow reference has no live write ticket. Export only a unique exact source. */
+resolveResultRow.reference = (row: BlockDto, page: PageDto): BlockDto | null => {
+  const matches = dtoIndex(page).get(row.id);
+  return matches?.length === 1 && matches[0].raw === row.raw ? matches[0] : null;
+};
 
 /** I-12: the only result -> live-node boundary. An already promoted node is
  * a live object, retained while its editor has ordinary unpublished input.
@@ -34,13 +40,13 @@ export function resolveResultRow(row: ResultRow, mode: "action" | "mount" = "act
     if (!row.dto || sourcePage.name !== row.page || sourcePage.kind !== row.kind || (row.path && sourcePage.id !== row.path)) return null;
     const format = sourcePage.format ?? "md";
     const index = dtoIndex(sourcePage);
-    if (resultsTicketActionable(resultTicket(row.dto))) {
+    if (ResultsTicket.resultsTicketActionable(row.dto)) {
       const matches = index.get(row.dto.id) ?? [];
       return matches.length === 1 ? matches[0] : null;
     }
     const durable = existingBlockId(row.dto.raw, format);
     // Authored identity survives replacement, not a held or in-flight change.
-    if (!durable || !resultsActionable()) return null;
+    if (!durable || !ResultsTicket.actionable()) return null;
     const matches: BlockDto[] = [];
     const visit = (blocks: BlockDto[]) => { for (const block of blocks) {
       if (durable ? existingBlockId(block.raw, format) === durable : block.id === row.dto!.id) matches.push(block);
@@ -52,7 +58,6 @@ export function resolveResultRow(row: ResultRow, mode: "action" | "mount" = "act
   const page = loadedPage(row.page);
   if (!page || (row.kind && page.kind !== row.kind) || (row.path && page.id !== row.path)) return null;
   if (!row.dto) { const source = node(row.id); return source?.page === row.page ? source : null; }
-  const ticket = resultTicket(row.dto);
   const retained = mode === "mount" ? mounted.get(row.dto) : undefined;
   // Eviction is hydration, not an epoch: a retained source must still be live.
   // Display outlives an epoch while the source page instance is unchanged: a
@@ -63,12 +68,12 @@ export function resolveResultRow(row: ResultRow, mode: "action" | "mount" = "act
   // Actions keep the strict epoch.
   if (retained && node(retained.source.id) === retained.source && retained.source.page === row.page
     && retained.instance === pageInstanceGeneration(row.page)) return retained.source;
-  const current = resultsTicketActionable(ticket);
+  const current = ResultsTicket.resultsTicketActionable(row.dto);
   let live = current ? node(row.dto.id) : undefined;
   if (live?.page !== row.page) live = undefined;
   // Projected results already carry the parser's negative identity fact. Keep
   // missing positional rows cheap; older/unprojected DTOs still ask the parser.
-  const durable = !live && row.dto.has_id !== false && resultsActionable() && existingBlockId(row.dto.raw, formatForPage(row.page));
+  const durable = !live && row.dto.has_id !== false && ResultsTicket.actionable() && existingBlockId(row.dto.raw, formatForPage(row.page));
   if (durable) {
     const candidates: ReadonlyNode[] = [];
     const pending = [...pageRoots(row.page)];
@@ -102,10 +107,10 @@ export const ResultWriteTargetContext = createContext<(id: string) => (() => str
  * unsettled without moving the epoch, and must not refuse. Also the query
  * editor's own pickers. */
 export function liveWriteTarget(id: string): () => string | null {
-  const epoch = resultsEpoch();
+  const epoch = ResultsTicket.epoch();
   const binding = captureBinding();
   return () => {
-    const current = bindingCurrent(binding) && resultsEpoch() === epoch && !!node(id);
+    const current = bindingCurrent(binding) && ResultsTicket.epoch() === epoch && !!node(id);
     if (!current) noticeChangedResults(1);
     return current ? id : null;
   };

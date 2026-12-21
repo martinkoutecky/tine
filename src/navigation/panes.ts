@@ -6,7 +6,7 @@ import {
 import { duplicateFeedRoute, fromRow, resolveForPlacement } from "../names";
 import { notifyNavigation, takeSplitAnchor, type ExternalPdfRead, type PageFollower, type PageLocation, type PdfRoute, type Route } from "./routeTypes";
 import { publishPdfNavigationIntent } from "./pdfNavigation";
-import { pageByName, registerPaneRouteProvider, installHistoryRouteContextAdapter, loadedPage, node as docNode, feedNames, type HistoryRouteContext } from "../document";
+import { pageByName, registerPaneRouteProvider, installHistoryRouteContextAdapter, loadedPage, node as docNode, feedNames } from "../document";
 import { journalClock } from "../journal";
 import { isSinglePaneShell, pdfTakesOverPane } from "./viewportClass";
 import { nearestPane, nearestPaneInDirection, type PaneDirection, type PaneEdgeSide } from "./paneGeometry";
@@ -823,24 +823,23 @@ export function dropWindowLayout(windowId: string) {
 
 /** Undo history's route context: the focused pane and its route when a step is recorded; restored on undo or redo
  * when that pane and (for a page) the loaded page are still there. */
-function restoreHistoryRouteContext(context: HistoryRouteContext): boolean {
-  const router = routers.get(context.paneId);
-  if (!router) return false;
-  const route = context.route as Route;
-  if (route.kind === "page") {
-    const candidate = loadedPage(route.name);
-    const page = candidate?.kind === route.pageKind
-      && (route.path === undefined || candidate.id === route.path) ? candidate : undefined;
-    if (!page) return false;
-  }
-  if (!allPaneIds().includes(context.paneId)) return false;
-  setFocusedPaneId(context.paneId);
-  router.replaceActiveRoute({ ...route });
-  return true;
-}
 installHistoryRouteContextAdapter({
   capture: () => ({ paneId: focusedRouter().paneId, route: { ...focusedRouter().route() } }),
-  restore: restoreHistoryRouteContext,
+  restore(context) {
+    const router = routers.get(context.paneId);
+    if (!router) return false;
+    const route = context.route as Route;
+    if (route.kind === "page") {
+      const candidate = loadedPage(route.name);
+      const page = candidate?.kind === route.pageKind
+        && (route.path === undefined || candidate.id === route.path) ? candidate : undefined;
+      if (!page) return false;
+    }
+    if (!allPaneIds().includes(context.paneId)) return false;
+    setFocusedPaneId(context.paneId);
+    router.replaceActiveRoute({ ...route });
+    return true;
+  },
 });
 installLastTabCloseHandler((paneId) => closePane(paneId));
 installNavigationInterceptor((paneId, r) => r.kind === "journals" && revealOpenJournalsFeed(windowOfPane(paneId), paneId));

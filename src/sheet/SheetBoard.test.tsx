@@ -20,7 +20,7 @@ import { backend } from "../interface/backend";
 import { installKeybindings } from "../actions/keybindings";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 import { clearTransientLayersForTest, registerTransientLayer } from "../actions/transientLayers";
-import { adoptResults, captureResultsTicket } from "../queryResultsEpoch";
+import { ResultsTicket } from "../document/queryResultsEpoch";
 import { editingId, endEdit, startEditing } from "../editorController";
 import { DRAG_SELECTION_CLASS } from "../actions/dragSelectionGuard";
 
@@ -34,7 +34,7 @@ vi.mock("../document/host/wiring", () => new Proxy({}, {
 function SheetBoard(props: ComponentProps<typeof ActualSheetBoard>): JSX.Element {
   const groups = createMemo(() => {
     const next = props.groups;
-    if (next) untrack(() => adoptResults(next, captureResultsTicket()));
+    if (next) untrack(() => ResultsTicket.capture().adopt(next));
     return next;
   });
   return <ActualSheetBoard {...props} groups={groups()} />;
@@ -176,7 +176,7 @@ function queryGroups(ids: string[]): RefGroup[] {
       children: [],
     })),
   }];
-  return adoptResults(groups, captureResultsTicket()) ?? groups;
+  return ResultsTicket.capture().adopt(groups) ?? groups;
 }
 
 function boardColumnBlockIds(root: ParentNode, col: number): string[] {
@@ -202,7 +202,7 @@ describe("SheetBoard", () => {
       { page: "Twin", kind: "page", blocks: [{ id: shared, raw: "TODO Page DTO", collapsed: false, children: [] }] },
       { page: "Twin", kind: "journal", format: "md", blocks: [{ id: shared, raw: "DOING Journal DTO", marker: "DOING", collapsed: false, children: [] }] },
     ];
-    adoptResults(groups, captureResultsTicket());
+    ResultsTicket.capture().adopt(groups);
     const { root, dispose } = mount(() => (
       <SheetBoard ownerId="board" rowSource="query" groupBy="state" groups={groups} />
     ));

@@ -4,9 +4,9 @@ import { readJournalFeedWindow, reportUnreadableJournals, responseMatches } from
 import { pageIcon } from "../pageIconBatch";
 import { Rich } from "../i18n/Rich";
 import { AncestorCrumb, Block, BlockList, OutlineScopeContext, PagePropertyValue, PageRef, PropertyKey } from ".";
-import { ExternalChangeBar } from "../components/ExternalChangeBar";
+import { ExternalChangeBar } from "./ExternalChangeBar";
 import { JournalFeedDays } from "./JournalFeedDays";
-import { PageConflictPanel } from "../components/ConflictResolution";
+import { PageConflictPanel } from "./ConflictResolution";
 import { fromFile, fromRow, isGuide, matches, resolveMissingTarget } from "../names";
 import { t, msg } from "../i18n";
 import { reportUiFailure } from "../uiFailure";

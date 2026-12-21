@@ -18,12 +18,11 @@ import { sharedQueryResult } from "./queryResultCache";
 import { readLatestOr } from "../interface";
 import { createAnswerDay } from "../journal";
 import { authoredPreviewExcerpt } from "../render/block";
-import { sourceFormatForPage } from "../document";
+import { sourceFormatForPage, ResultsTicket } from "../document";
 import { bothFamilies } from "./queryTwin";
 import { SearchResultRow } from "../references";
 import type { BothFamilies, ExecutionContext, PageRow, Query, ViewSettings } from "./index";
 import type { RefGroup } from "../types";
-import { captureResultsTicket, resultsEpoch, resultsSettled, resultsTicketCurrent } from "../queryResultsEpoch";
 import { createGraphResource } from "../graphResource";
 
 const errorText = (error: unknown): string => (error instanceof Error ? error.message : String(error));
@@ -95,11 +94,11 @@ function QueryLivePreviewContent(props: Parameters<typeof QueryLivePreview>[0]):
   }, answerDay.day, () => [`ir-preview\0${questionKey()}`, `ir-twin\0preview\0${questionKey()}`]);
   const request = createMemo<PreviewRequest | undefined>(() => {
     const query = props.query();
-    if (!query || !resultsSettled()) return undefined;
+    if (!query || !ResultsTicket.settled()) return undefined;
     const view = props.view();
     const both = props.both?.() === true;
     const question = questionKey();
-    return { query, view, context: context(), both, question, key: JSON.stringify([question, resultsEpoch(), subscription.revision()]) };
+    return { query, view, context: context(), both, question, key: JSON.stringify([question, ResultsTicket.epoch(), subscription.revision()]) };
   }, undefined, { equals: (a, b) => a?.key === b?.key });
 
   const [settled, setSettled] = createSignal<PreviewRequest | undefined>(untrack(request));
@@ -116,14 +115,14 @@ function QueryLivePreviewContent(props: Parameters<typeof QueryLivePreview>[0]):
     const scope = `${graphMeta()?.root ?? ""}\0${graphEpoch()}`;
     if (!await subscription.ready()) return undefined;
     const floor = subscription.floor();
-    const ticket = captureResultsTicket();
+    const ticket = ResultsTicket.capture();
     if (!ticket.settled) return undefined;
     const landed = await readOwned(owner, sharedQueryResult(
       scope,
       `ir-preview\0${req.question}`, floor,
       () => backend().queryRun(req.query, req.view, req.context),
     ));
-    if (landed.kind === "stale" || !resultsTicketCurrent(ticket)) return undefined;
+    if (landed.kind === "stale" || !ticket.current()) return undefined;
     const result = landed.value.answer;
     const diagnostics = (result.diagnostics ?? []).filter((d) => !d.disabled).map((d) => d.message);
     const asOfDay = result.as_of_day ?? null;
@@ -132,7 +131,7 @@ function QueryLivePreviewContent(props: Parameters<typeof QueryLivePreview>[0]):
         scope, key: `preview\0${req.question}`, floor, query: req.query, view: req.view,
         context: req.context, own: landed.value, hostBlockId: props.hostBlockId,
       });
-      if (!twin || !resultsTicketCurrent(ticket)) return undefined;
+      if (!twin || !ticket.current()) return undefined;
       const blocks = previewRows(twin.blockGroups);
       return {
         key: req.key, anchor: result.anchor, blocks, pages: twin.both.pages,

@@ -1,6 +1,6 @@
 import { registerModalLayer, shouldOpenTextContextMenu, focusableElements } from "../actions";
 import { imeOwnsKey, shortcutKey } from "../base/shortcutKey";
-import { createMembershipResource } from "../resultMembership";
+import { createMembershipResource } from "./resultMembership";
 import { createSearchResultRows } from "./searchResultRows";
 import {
   For,

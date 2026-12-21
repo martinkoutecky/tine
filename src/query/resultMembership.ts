@@ -1,15 +1,14 @@
 import { createMemo, createResource, createSignal, onCleanup, untrack, type Accessor, type Resource } from "solid-js";
-import { editingId } from "./editorController";
-import { graphEpoch } from "./graphSession";
-import { answerCurrent, changed, pendingDataRevision, tick, type Stamp } from "./changeKeys";
-import { changeSummary } from "./changeSummary";
-import { node as docNode, isConflicted, isDirty, isSaving, pageInstanceGeneration } from "./document";
-import { graphOwner, readOwned } from "./owned";
-import { readOr, readLatestOr } from "./interface";
-import { bindingIdentity } from "./binding";
-import type { BlockDto, RefGroup, Served } from "./types";
-import { adoptResults, captureResultsTicket, resultsEpoch, resultsSettled } from "./queryResultsEpoch";
-import { resultDrafts } from "./query";
+import { editingId } from "../editorController";
+import { graphEpoch } from "../graphSession";
+import { answerCurrent, changed, pendingDataRevision, tick, type Stamp } from "../changeKeys";
+import { changeSummary } from "../changeSummary";
+import { node as docNode, isConflicted, isDirty, isSaving, pageInstanceGeneration, ResultsTicket } from "../document";
+import { graphOwner, readOwned } from "../owned";
+import { readOr, readLatestOr } from "../interface";
+import { bindingIdentity } from "../binding";
+import type { BlockDto, RefGroup, Served } from "../types";
+import { resultDrafts } from "./queryResultDrafts";
 
 export function blocksContainEdit(blocks: BlockDto[], id: string): boolean {
   return blocks.some((block) => block.id === id || blocksContainEdit(block.children, id));
@@ -67,8 +66,8 @@ export function createMembershipResource<S, T>(
     const revision = invalidate() ? revisionSource() : 0;
     // A suppressed (collapsed) read is display-only: never stamped, so never acted on.
     const guarded = guardResults && invalidate();
-    const epoch = guarded ? resultsEpoch() : 0;
-    const settled = !guarded || resultsSettled();
+    const epoch = guarded ? ResultsTicket.epoch() : 0;
+    const settled = !guarded || ResultsTicket.settled();
     const id = editingId();
     if (scope !== nextScope) {
       scope = nextScope;
@@ -125,8 +124,8 @@ export function createMembershipResource<S, T>(
         // this answer is unchanged. A delayed relevant refresh keeps its old
         // ticket and the existing live-source check continues to refuse edits.
         if (started.guarded && current) {
-          const ticket = captureResultsTicket();
-          adoptResults(snapshot, ticket);
+          const ticket = ResultsTicket.capture();
+          ticket.adopt(snapshot);
           snapshotEpoch = ticket.epoch;
         }
         answered = started;
@@ -135,7 +134,7 @@ export function createMembershipResource<S, T>(
       const owner = graphOwner(() => alive && request().scope === started.scope
         && !request().held && runnable() === started);
       if (request().held) return snapshot;
-      const ticket = captureResultsTicket();
+      const ticket = ResultsTicket.capture();
       const startedTick = tick();
       const result = await readOwned(owner, load(started.input as S));
       if (result.kind === "stale") return request().scope === started.scope && request().held ? snapshot : undefined;
@@ -147,7 +146,7 @@ export function createMembershipResource<S, T>(
       const keep = sameRequest && shown && freshness?.ownDue
         && at.rev <= BigInt(changeSummary()?.rev ?? "0") && answerCurrent(shown, freshness.ownDue());
       const next = keep && snapshot !== undefined ? snapshot : result.value.answer;
-      if (started.guarded && adoptResults(next, ticket) === undefined) return snapshot;
+      if (started.guarded && ticket.adopt(next) === undefined) return snapshot;
       snapshot = next;
       answered = started;
       snapshotEpoch = ticket.epoch;

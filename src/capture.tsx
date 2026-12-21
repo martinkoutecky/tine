@@ -50,7 +50,7 @@ import { CAPTURE_SCRATCH_NAME, createCaptureScratchPage } from "./captureSeed";
 // variable definitions → white background, invisible bullets (size 0), no
 // selection highlight, and data-theme="dark" did nothing.
 import "./styles/theme.css";
-import "./lsShimInstall";
+import "./plugins/lsShimInstall";
 import "./styles/inter.css";
 import "@fontsource-variable/noto-emoji/wght.css";
 import { installEditableEmojiPlatform } from "./editableEmoji";

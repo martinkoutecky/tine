@@ -17,7 +17,6 @@ import { filePref, readFileBool } from "./prefs";
 import { graphScopedSignal } from "./binding";
 import { advanceRevision, currentRevision, readOwned, revisionOwner, writeOwned } from "./owned";
 import { pushToast } from "./toasts";
-import { installResultsPendingGate } from "./queryResultsEpoch";
 
 const SETTING = filePref("concord_always_ask");
 const [alwaysAsk, setAlwaysAsk] = createSignal(SETTING.defaultValue);
@@ -51,7 +50,6 @@ export async function initConflictPolicy(): Promise<void> {
 // Page name -> the newest held change. Graph-scoped: a graph switch drops it,
 // so a held change never applies in another graph.
 const [heldChanges, setHeldChanges] = graphScopedSignal<Record<string, GraphChange>>();
-installResultsPendingGate(() => Object.keys(heldChanges() ?? {}).length > 0);
 
 /** Whether page `name` has an external change waiting for its owner. */
 export function heldExternalChangeFor(name: string | undefined): boolean {
@@ -80,7 +78,10 @@ export function clearHeldExternalChanges(): void { setHeldChanges(null); }
 let applier: ((change: GraphChange) => void) | null = null;
 /** Installed once by the watcher handler: the bar re-enters the SAME
  *  external-change path, never a private reload. */
-export function installHeldExternalChangeApplier(handler: (change: GraphChange) => void): void { applier = handler; }
+export function installHeldExternalChangeApplier(handler: (change: GraphChange) => void): () => boolean {
+  applier = handler;
+  return () => Object.keys(heldChanges() ?? {}).length > 0;
+}
 
 /** "Reload from disk": re-dispatch with the policy bypassed for this change;
  *  every other gate (disposition, editing, deferred replay) still applies. */

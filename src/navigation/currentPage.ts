@@ -1,7 +1,6 @@
 import { backend } from "../interface";
 import { captureBinding } from "../binding";
-import { authoredBlockId } from "../document";
-import { editingId } from "../editorController";
+import { editingAddress } from "../document";
 import type { CurrentPage } from "../interface/ipc.gen";
 import { ownedWhen, readOwned, readOwnedResource } from "../owned";
 import { isBlockRefUuid } from "../blockIdentity";
@@ -23,12 +22,11 @@ export function currentPage(graphId: string): CurrentPage {
   const element = activeElement();
   const block = element?.closest("[data-block-id]");
   const key = block?.getAttribute("data-block-id");
-  const editing = key && key === editingId()
-    && element?.closest("[data-pane-id]")?.getAttribute("data-pane-id") === router.paneId;
+  const authored = key && element?.closest("[data-pane-id]")?.getAttribute("data-pane-id") === router.paneId
+    ? editingAddress(key) : undefined;
   const name = page ? page.name
-    : editing ? element?.closest("[data-page-name]")?.getAttribute("data-page-name") : null;
+    : authored !== undefined ? element?.closest("[data-page-name]")?.getAttribute("data-page-name") : null;
   if (name) {
-    const authored = editing && key ? authoredBlockId(key) : null;
     const block_url = authored && isBlockRefUuid(authored) ? blockLink(authored) : null;
     return { kind: "current-page", name, url: pageLink(name, graphId), block_url };
   }

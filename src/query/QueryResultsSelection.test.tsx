@@ -6,7 +6,7 @@ import { backend } from "../interface/backend";
 import { closeExportModal, exportModal } from "../ui";
 import { QueryResultsSelection } from "./QueryResultsSelection";
 import type { QueryHit } from "../types";
-import { adoptResults, beginResultsChange, captureResultsTicket } from "../queryResultsEpoch";
+import { beginResultsChange, ResultsTicket } from "../document/queryResultsEpoch";
 import { setToasts, toasts } from "../toasts";
 import { applyGraphChangesBulk, resetStore } from "../document";
 
@@ -17,7 +17,7 @@ it("GH #907: a frozen selection keeps its old positional source when retained di
     block: { id: "position-1", raw: "Upcoming task", collapsed: false, children: [], has_id: false },
     display_text: "Upcoming task", evidence: [],
   }]);
-  adoptResults(hits, captureResultsTicket());
+  ResultsTicket.capture().adopt(hits);
   vi.spyOn(backend(), "getPageByPath").mockResolvedValue({
     id: "pages/Planning.md", name: "Planning", title: "Planning", kind: "page", pre_block: null,
     blocks: [{ id: "position-2", raw: "Upcoming task", collapsed: false, children: [] }],
@@ -29,7 +29,7 @@ it("GH #907: a frozen selection keeps its old positional source when retained di
     const finish = beginResultsChange();
     setHits(produce(list => { const hit = list[0]; if (hit.entity === "block") hit.block.id = "position-2"; }));
     finish();
-    adoptResults(hits, captureResultsTicket());
+    ResultsTicket.capture().adopt(hits);
     [...root.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent === "Copy results")!.click();
     await vi.waitFor(() => expect(toasts().some(toast => toast.message.includes("1 results changed since the query ran"))).toBe(true));
     expect(exportModal()).toBeNull();
@@ -44,7 +44,7 @@ it.each([
   const block = { id: "old-position", raw, collapsed: false, children: [], has_id: false };
   const hits: QueryHit[] = [{ entity: "block", page: "Planning", kind: "page", path: "pages/Planning.md",
     block, display_text: raw, evidence: [] }];
-  adoptResults(hits, captureResultsTicket());
+  ResultsTicket.capture().adopt(hits);
   vi.spyOn(backend(), "getPageByPath").mockResolvedValue({
     id: "pages/Planning.md", name: "Planning", title: "Planning", kind: "page", pre_block: null,
     blocks: [{ ...block, raw: replacement }],
@@ -97,7 +97,7 @@ it("copies only selected Search results under their page or date title", async (
     { entity: "page", page: { name: "Skip", path: "pages/Skip.md", kind: "page", date_key: null }, display_text: "Skip", evidence: [], score: 0 },
     { entity: "block", page: "Oct 13th, 2026", kind: "journal", path: "journals/2026_10_13.md", block, display_text: "Selected", evidence: [] },
   ];
-  adoptResults(hits, captureResultsTicket());
+  ResultsTicket.capture().adopt(hits);
   vi.spyOn(backend(), "getPageByPath").mockResolvedValue({ id: "journals/2026_10_13.md", name: "Oct 13th, 2026", title: "Oct 13th, 2026", kind: "journal", pre_block: null, blocks: [block] });
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => <QueryResultsSelection hits={hits} />, root);

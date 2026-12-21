@@ -1,5 +1,5 @@
 import { t } from "../i18n";
-import { DiskOrMineChoice } from "./DiskOrMineChoice";
+import { DiskOrMineChoice } from "../components/DiskOrMineChoice";
 // Concord P5, the "always ask" surface (master). Renders only while the policy
 // holds an external change to this page: a calm bar above the page, never a
 // modal. "Reload from disk" re-enters the ordinary external-change handler;

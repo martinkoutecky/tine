@@ -10,7 +10,7 @@ import { backend } from "../interface";
 import { graphConfig } from "../graphSession";
 import { pageIdentityKey } from "../pageIdentity";
 import { graphOwner, latestOwner, readOwned } from "../owned";
-import { captureTyping } from "../editorController";
+import { captureTyping } from "../document";
 import { focusedSurfaceOwner } from "./focusedSurface";
 import { open } from "./open";
 import { allPaneIds, focusedPaneId, focusedRouter as current, paneRouter } from "./panes";

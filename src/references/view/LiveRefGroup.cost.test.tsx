@@ -4,7 +4,7 @@ import { render } from "solid-js/web";
 import { backend } from "../../interface/backend";
 import { ensurePageLoaded, resetStore } from "../../document";
 import { resetNearObserverForTests } from "../../lazyObserve";
-import { adoptResults, captureResultsTicket } from "../../queryResultsEpoch";
+import { ResultsTicket } from "../../document/queryResultsEpoch";
 import { queueReferenceCommit, queueReferenceRead } from "../referenceAdmission";
 import { initParser } from "../../text/parse";
 import type { BlockDto, PageRead } from "../../types";
@@ -174,7 +174,7 @@ it.each(["query", "block embed", "page embed"] as const)("reads and renders a vi
   const host = document.createElement("div");
   document.body.append(host);
   const groups = Array.from({ length: 13 }, (_, i) => ({ page: source(i).name, kind: "page" as const, blocks: [result(i)] }));
-  if (surface === "query") adoptResults(groups.flatMap(group => group.blocks), captureResultsTicket());
+  if (surface === "query") ResultsTicket.capture().adopt(groups.flatMap(group => group.blocks));
   const pending = new Map<string, (dto: PageRead | null) => void>();
   const read = vi.spyOn(backend(), "getPage").mockImplementation(name => new Promise(resolve => pending.set(name, resolve)));
   const dispose = render(() => <For each={groups}>{group => surface === "query" ? <QueryGroup group={() => group} />

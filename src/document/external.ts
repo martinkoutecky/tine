@@ -1,6 +1,6 @@
 import { msg } from "../i18n";
 import { applyGraphAnswers, type GraphChange, type GraphChangesBulk } from "../graphAnswers";
-import { beginResultsChange } from "../queryResultsEpoch";
+import { beginResultsChange, installResultsPendingGate } from "./queryResultsEpoch";
 import { changeSummary } from "../changeSummary";
 import { releaseOutsideChange } from "../changeKeys";
 import { backend } from "../interface";
@@ -34,7 +34,7 @@ export function replayObservedChange(change: GraphChange, own: boolean, ui?: Ext
 
 // "Always ask" (conflictPolicy.ts): Reload from disk re-enters this handler with
 // the policy bypassed for that one change.
-installHeldExternalChangeApplier((change) => void applyGraphChange(change, true));
+installResultsPendingGate(installHeldExternalChangeApplier((change) => void applyGraphChange(change, true)));
 
 let captureExternalChangeUi: (() => ExternalChangeUi) | null = null;
 export function installExternalChangeUiHandler(capture: () => ExternalChangeUi): void {

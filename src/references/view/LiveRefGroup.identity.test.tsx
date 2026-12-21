@@ -5,7 +5,7 @@ import { ensurePageLoaded, node, resetStore, setBlockProperty } from "../../docu
 import { isSelected, selectedIds } from "../../actions";
 import { editingId, endEdit } from "../../editorController";
 import { installKeybindings } from "../../actions/keybindings";
-import { adoptResults, captureResultsTicket } from "../../queryResultsEpoch";
+import { ResultsTicket } from "../../document/queryResultsEpoch";
 import type { BlockDto, PageDto } from "../../types";
 import { LiveRefGroup } from "./LiveRefGroup";
 import { ReferenceExcerptBlocks } from "./ReferenceEvidence";
@@ -36,7 +36,7 @@ describe("reference row source identity", () => {
     ensurePageLoaded(page("A", [copy("Original")]));
     const rows = [copy("Copied")];
     ensurePageLoaded(page("B", rows));
-    if (surface === "query") adoptResults(rows, captureResultsTicket());
+    if (surface === "query") ResultsTicket.capture().adopt(rows);
     const { root, dispose } = mount(() => <LiveRefGroup page="B" kind="page" path="pages/B.md" blocks={rows} surface={surface} eager />);
     try {
       await expect.poll(() => root.textContent).toContain("Copied");
