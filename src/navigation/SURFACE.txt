@@ -32,7 +32,6 @@ appBackAvailable  # why: probe swipe availability; batch-navigation
 applyParsedSession  # why: switch workspaces; batch-navigation
 blockLink  # why: copy authored block links; batch-navigation
 buildPersistedSession  # why: capture the active workspace; batch-navigation
-captureReadingViewport  # why: hold reading position during page and code reflow (moved from render per wnavigation-PLAN §3 step 8); batch-unit-wrender-home
 closePane
 computePaneGeometry  # why: moved to its owner; batch/unit-finish-19a-moves
 configuredHomePage  # why: read configured graph home page for query macros; batch/unit-wnavigation-home
@@ -56,6 +55,7 @@ followChangedIdentity  # why: move config.edn home and favorites when a file's t
 goHome  # why: navigate to configured home page or journals feed; batch/unit-wnavigation-home
 graphLink  # why: copy graph links; batch-navigation
 hasRestoredSession  # why: choose the graph landing; batch-navigation
+holdReadingPlace  # why: the reader's place (K21), one hold per pane scroller; batch-unit-finish-18c
 installAndroidBackHandler  # why: listen for native Back; batch-navigation
 installMouseHistory  # why: install mouse Back and Forward handling per window; batch-crate-wnavigation
 installPaneFocusTracking  # why: track pane focus across registered app windows; batch-pane-focus
@@ -99,7 +99,6 @@ parseTineLink  # why: deep-link parser read by moved shell chrome; batch/unit-fi
 pdfNavigationIntent  # why: moved with pdfNavigation.ts to its owner, named by pdf; batch-unit-finish-18b
 prepareWorkspaceRecovery  # why: recover the active workspace; batch-navigation
 readJournalTarget  # why: load journal feed days; batch-crate-wnavigation-7b
-readingScrollerSelector  # why: find reading panes for code reflow (moved from render per wnavigation-PLAN §3 step 8); batch-unit-wrender-home
 refusedPageOpen  # why: compare resolved page read against exact path-pinned route selection; batch/step-wrender-components-owners
 removePageTargetAcrossPanes
 replaceSidebarItem  # why: right-sidebar replacement verb read by moved shell chrome; batch/unit-finish-19a-moves

@@ -1,4 +1,4 @@
-import { admitWrittenRoute, adoptPageRead } from "../navigation/index";
+import { admitWrittenRoute, adoptPageRead, holdReadingPlace } from "../navigation/index";
 import { t } from "../i18n";
 import { graphOwner } from "../owned";
 import { beginRowReorderDrag, dismissOnOutsidePointer, ownSelectionSurface, registerTransientLayer, rowReorderClickSuppressed, sidebarControlAt, type RowDropTarget } from "../actions";
@@ -7,7 +7,7 @@ import { AncestorCrumb, Block, BlockList, OutlineScopeContext, SurfaceContext } 
 import { fromRow, isObsoletePlaceholder, matches as matchesSlot, resolveMissingTarget } from "../names";
 import { CommentSurface, openThreadsMacroBody, setCommentReviewAuthor } from "../comments";
 import { resizeSidebar, commitSidebarWidth, setLeftSidebarReserve } from "../sidebarSizing";
-import { For, Match, Show, Switch, batch, createEffect, createSignal, createUniqueId, onCleanup, untrack, type JSX } from "solid-js";
+import { For, Match, Show, Switch, batch, createEffect, createSignal, createUniqueId, onCleanup, onMount, untrack, type JSX } from "solid-js";
 import { claimSidebarSlot, placeSidebarCard, rightSidebar, rightSidebarFocusRequest, rightSidebarOpen, toggleRightSidebar, closeRightSidebarItem, closeOtherRightSidebarItems, collapseOtherRightSidebarItems, moveRightSidebarItem, closeAllRightSidebarItems, setRightSidebarItemCollapsed, setAllRightSidebarItemsCollapsed, rightSidebarWidth, sidebarOpen, sidebarWidth, sidebarSurface, registerRightSidebarClosePreparation, removeDeletedFileFromNavigation, replaceSidebarBlock, type SidebarBlock, type SidebarItem, type SidebarPage, type SidebarQuery } from "../ui";
 import { replaceSidebarItem } from "../navigation/index";
 import "../styles/rightSidebarReorder.css";
@@ -185,7 +185,11 @@ export function RightSidebar(): JSX.Element {
             }}>✕</button>
           </div>
         </div>
-        <div class="right-sidebar-body" ref={body}>
+        <div class="right-sidebar-body" ref={(element) => {
+          // The drawer mounts the sidebar each time it opens (H2): hold the reader's place for each mount.
+          body = element;
+          onMount(() => { const scroller = element.closest<HTMLElement>(".right-sidebar"); if (scroller) onCleanup(holdReadingPlace(scroller)); });
+        }}>
           <Show
             when={rightSidebar().length > 0}
             fallback={

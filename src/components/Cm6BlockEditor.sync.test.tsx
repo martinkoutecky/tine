@@ -6,6 +6,7 @@ import { endEdit, startEditing } from "../editorController";
 import { node, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { initParser } from "../text/parse";
+import { holdReadingPlace } from "../navigation/readingPlace";
 
 let dispose: (() => void) | undefined;
 const frames = new Map<number, FrameRequestCallback>();
@@ -56,18 +57,27 @@ function mount(pins = 0, initiallyScrollable = true) {
   return { pane, view, raw, caretTop, setTop: (value: number) => { top = value; }, grow: () => { scrollHeight = 2000; } };
 }
 
-it("CM6 re-reveals the caret when a late image above it loads, then yields to the user", () => {
+// K21: a late image above the open editor is a height change above the reader's place, which the pane's hold keeps
+// (the focused editor is the place). A scroll by the user moves the place; the hold keeps the new one.
+it("CM6 keeps its caret where it was when a late image above it loads, and keeps where the user scrolls it", async () => {
   const f = mount();
+  const release = holdReadingPlace(f.pane); // the pane scroller's hold, as PaneScroller installs it
   step(45);
   expect(f.pane.scrollTop).toBe(1000);
+  const shown = f.caretTop();
   f.setTop(850);
   const image = document.createElement("img"); f.pane.append(image);
+  await Promise.resolve();
   image.dispatchEvent(new Event("load")); step(2);
-  expect(f.caretTop() + 20).toBeLessThanOrEqual(600);
-  const after = f.pane.scrollTop;
-  f.pane.dispatchEvent(new Event("wheel")); f.setTop(1200);
-  image.dispatchEvent(new Event("load")); step(2);
-  expect(f.pane.scrollTop).toBe(after);
+  expect(f.caretTop()).toBe(shown);
+  f.pane.dispatchEvent(new Event("wheel")); f.pane.scrollTop += 100; f.pane.dispatchEvent(new Event("scroll")); step(1);
+  const scrolled = f.caretTop();
+  f.setTop(1200);
+  const second = document.createElement("img"); f.pane.append(second);
+  await Promise.resolve();
+  second.dispatchEvent(new Event("load")); step(2);
+  expect(f.caretTop()).toBe(scrolled);
+  release();
   expect(document.activeElement).toBe(f.view.contentDOM);
   expect(node("sync").raw).toBe(f.raw);
 });
@@ -81,13 +91,17 @@ it.each([0, 2])("CM6 reveals below a sticky seen notice and %i ancestor pins", p
   expect(node("sync").raw).toBe(f.raw);
 });
 
-it("CM6 follows a late image that makes an initially short pane scrollable", () => {
-  const f = mount(0, false); step(45);
+it("CM6 follows a late image that makes an initially short pane scrollable", async () => {
+  const f = mount(0, false);
+  const release = holdReadingPlace(f.pane);
+  step(45);
   f.grow(); f.setTop(850);
   const image = document.createElement("img"); f.pane.append(image);
+  await Promise.resolve();
   image.dispatchEvent(new Event("load")); step(2);
   expect(f.caretTop() + 20).toBeLessThanOrEqual(600);
   expect(node("sync").raw).toBe(f.raw);
+  release();
 });
 
 it("CM6 desktop toolbar follows the selected line, flips below a notice, and hides outside its pane", async () => {

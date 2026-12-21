@@ -15,15 +15,13 @@ import { setGraphMeta } from "../graphSession";
 import { startEditing, endEdit } from "../editorController";
 import { resetNearObserverForTests } from "../lazyObserve";
 import type { GraphMeta, PageRead, JournalFeedPage } from "../types";
-import * as viewportAnchor from "../navigation/readingViewportAnchor";
-import { current as currentRouter } from "../navigation";
+import { current as currentRouter, holdReadingPlace } from "../navigation";
 
 beforeAll(initParser);
 
-it("GF4: immediate completion merges before first paint without viewport anchor work", async () => {
+it("GF4: immediate completion merges before first paint", async () => {
   const frames: FrameRequestCallback[] = [];
   vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => { frames.push(callback); return frames.length; });
-  const capture = vi.spyOn(viewportAnchor, "captureReadingViewport");
   const day = (name: string): PageRead => ({ id: `journals/${name}.md`, name, title: name, kind: "journal", pre_block: null, blocks: [] });
   const current = day(journalTitle(new Date()));
   const old = day("Jan 1st, 2000");
@@ -36,7 +34,6 @@ it("GF4: immediate completion merges before first paint without viewport anchor 
     await vi.waitFor(() => expect(host.querySelectorAll("h1.journal-title")).toHaveLength(3));
     expect(feed).toHaveBeenCalledTimes(2);
     expect(frames.length).toBeGreaterThan(0);
-    expect(capture).not.toHaveBeenCalled();
     for (const callback of frames.splice(0)) callback(performance.now());
     expect([...host.querySelectorAll("h1.journal-title")].map(el => el.textContent?.trim())).toEqual([current.name, late.name, old.name]);
     expect(host.scrollTop).toBe(0);
@@ -69,12 +66,17 @@ it("GF4: bodies render while references load, then late days preserve the focuse
     startEditing("gf4-old");
     await vi.waitFor(() => expect(maybeEditorIn(host)).not.toBeNull());
     const editor = editorIn(host);
+    // The pane scroller holds the reader's place (navigation/readingPlace); the focused editor is the place.
+    vi.spyOn(host, "getBoundingClientRect").mockReturnValue({ top: 0, bottom: 500 } as DOMRect);
+    const releaseHold = holdReadingPlace(host);
     editor.focus();
     host.scrollTop = 100;
+    host.dispatchEvent(new Event("scroll"));
     // jsdom has no layout: model the displacement caused by a day inserted
     // above the viewport and require the scroller to compensate for it.
     let lateHeight = 0;
-    vi.spyOn(editor.element, "getBoundingClientRect").mockImplementation(() => ({ top: 30 + (host.querySelectorAll(".page-section").length === 2 ? 0 : 140 + lateHeight) - (host.scrollTop - 100) } as DOMRect));
+    vi.spyOn(editor.element, "getBoundingClientRect").mockImplementation(() => { const top = 30 + (host.querySelectorAll(".page-section").length === 2 ? 0 : 140 + lateHeight) - (host.scrollTop - 100); return { top, bottom: top + 20 } as DOMRect; });
+    await new Promise(resolve => requestAnimationFrame(resolve));
     const value = editor.value();
     finish({ upcoming: [], pages: [current, late, old], view_rev: "1", as_of_day: journalClock.shown(), done: true, next_before_day: null });
     await vi.waitFor(() => expect(host.querySelectorAll(".page-section")).toHaveLength(3));
@@ -87,10 +89,15 @@ it("GF4: bodies render while references load, then late days preserve the focuse
     lateHeight = 40; // The inserted day's linked references finish later.
     resize([], {} as ResizeObserver);
     expect(host.scrollTop).toBe(280);
+    // A wheel that scrolls moves the place to where the reader is now (C2916 D1); the hold keeps that.
     host.dispatchEvent(new Event("wheel"));
+    host.scrollTop = 270;
+    host.dispatchEvent(new Event("scroll"));
+    await new Promise(resolve => requestAnimationFrame(resolve));
     lateHeight = 80;
     resize([], {} as ResizeObserver);
-    expect(host.scrollTop).toBe(280);
+    expect(host.scrollTop).toBe(310);
+    releaseHold();
   } finally { dispose(); }
 });
 

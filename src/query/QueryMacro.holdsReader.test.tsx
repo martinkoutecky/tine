@@ -13,7 +13,7 @@ import { blockRunResult } from "../tests/queryReadingsTestkit";
 import { resetSharedQueryResultsForTests } from "./queryResultCache";
 import { resetNearObserverForTests } from "../lazyObserve";
 import type { RefGroup } from "../types";
-import * as scrollContainer from "../navigation/scrollContainer";
+import { holdReadingPlace } from "../navigation/readingPlace";
 
 beforeAll(async () => { await initParser(); });
 afterEach(() => {
@@ -73,58 +73,61 @@ function mount() {
 
 const runs = () => (backend().queryRun as unknown as { mock: { calls: unknown[] } }).mock.calls.length;
 
-// GH #944 (Jioqls): on the Journals page the agenda and the default queries sit above the block being ticked. When
-// their rerun changes their height, everything below moves unless the reader is held. The held restore needs the
-// geometry snapshot taken before the new rows commit.
+// GH #944. Model the changing height of the live query above a visible row.
+function readerBelow(root: HTMLElement) {
+  const scroller = document.createElement("div");
+  const marker = document.createElement("div");
+  marker.dataset.blockId = "below";
+  document.body.append(scroller);
+  scroller.append(root, marker);
+  scroller.scrollTop = 500;
+  scroller.getBoundingClientRect = () => new DOMRect(0, 0, 600, 400);
+  const y = () => 550 + (root.querySelector('[data-block-id="todo"]') ? 100 : 0) - scroller.scrollTop;
+  marker.getBoundingClientRect = () => new DOMRect(0, y(), 600, 40);
+  return { y, release: holdReadingPlace(scroller) };
+}
+
 describe("GH #944: a rerun that replaces an answer holds the reader", () => {
-  it("snapshots the reader before the second answer commits, and not for the first", async () => {
+  it("holds the row through the first and second answers", async () => {
     load("{{query (task TODO)}}");
-    const real = scrollContainer.preserveAboveViewport;
-    // The snapshot call carries an empty change; the row of the old answer is still in the DOM when it is taken.
-    const snapshots: boolean[] = [];
-    vi.spyOn(scrollContainer, "preserveAboveViewport").mockImplementation((el, change, ...rest) => {
-      if (String(change).replace(/\s+/g, "") === "()=>{}") snapshots.push(document.querySelector('[data-block-id="todo"]') !== null);
-      real(el, change, ...rest);
-    });
-    const { dispose } = mount();
+    const { root, dispose } = mount();
+    const reader = readerBelow(root);
+    const top = reader.y();
     try {
       await settle();
       expect(runs()).toBeGreaterThan(0);
-      expect(snapshots).toEqual([]);
+      await vi.waitFor(() => expect(root.querySelector('[data-block-id="todo"]')).not.toBeNull());
+      expect(reader.y()).toBe(top);
       vi.spyOn(backend(), "queryRun").mockImplementation(async () => ({ rev: "0", answer: blockRunResult([{ page: "Tasks", kind: "page", blocks: [] }]) }));
       flushChangeKeys(true);
-      await vi.waitFor(() => expect(snapshots).toEqual([true]), { timeout: 4000 });
+      await vi.waitFor(() => expect(root.querySelector('[data-block-id="todo"]')).toBeNull());
       await settle();
-      expect(snapshots).toEqual([true]);
-    } finally { dispose(); }
+      expect(reader.y()).toBe(top);
+    } finally { reader.release(); dispose(); }
   });
 
-  // Review round 1 (d5dcd0549): the Journals sections hide while empty, so the last tick that empties one removes its
-  // host, and the tick that refills it adds a new one. The snapshot is taken on the section's slot, which stays.
   it("a section hidden while empty holds the reader when its answer empties and refills", async () => {
     load("{{query (task TODO)}}");
-    const real = scrollContainer.preserveAboveViewport;
-    const snapshots: Element[] = [];
-    vi.spyOn(scrollContainer, "preserveAboveViewport").mockImplementation((el, change, ...rest) => {
-      if (String(change).replace(/\s+/g, "") === "()=>{}") snapshots.push(el);
-      real(el, change, ...rest);
-    });
     const root = document.createElement("div");
     document.body.appendChild(root);
     const dispose = render(() => <QueryMacro body="query (task TODO)" title="Scheduled & Deadline" hideWhenEmpty builtIn />, root);
+    const reader = readerBelow(root);
+    const top = reader.y();
     try {
       await vi.waitFor(() => expect(root.querySelector(".query-slot .query-block")).not.toBeNull(), { timeout: 4000 });
+      expect(reader.y()).toBe(top);
       const slot = root.querySelector(".query-slot")!;
       vi.spyOn(backend(), "queryRun").mockImplementation(async () => ({ rev: "0", answer: blockRunResult([]) }));
       flushChangeKeys(true);
       await vi.waitFor(() => expect(root.querySelector(".query-block")).toBeNull(), { timeout: 4000 });
+      expect(reader.y()).toBe(top);
       vi.spyOn(backend(), "queryRun").mockImplementation(async () => ({ rev: "0", answer: blockRunResult([{ page: "Tasks", kind: "page", blocks: [{
         id: "todo", raw: "TODO Result row", marker: "TODO", collapsed: false, children: [] }] }]) }));
       flushChangeKeys(true);
       await vi.waitFor(() => expect(root.querySelector(".query-slot .query-block")).not.toBeNull(), { timeout: 4000 });
       await settle();
-      expect(snapshots).toEqual([slot, slot]);
+      expect(reader.y()).toBe(top);
       expect(slot.isConnected).toBe(true);
-    } finally { dispose(); }
+    } finally { reader.release(); dispose(); }
   });
 });

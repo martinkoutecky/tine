@@ -1,7 +1,6 @@
-import { createComputed, createContext, createSignal, onCleanup, onMount, untrack, useContext } from "solid-js";
+import { batch, createComputed, createContext, createSignal, onCleanup, onMount, untrack, useContext } from "solid-js";
 import { clearOnBindingInvalidated } from "./binding";
 import { newResizeObserver, windowOf } from "./windowRealm";
-import { batchViewportChanges, preserveAboveViewport } from "./navigation/leaf";
 
 const heights = new Map<string, { width: number; height: number }>();
 /** Chunk geometry belongs to the lightweight occurrence, without its text. */
@@ -14,7 +13,7 @@ function trackSize(el: Element, receive: (entry: ResizeObserverEntry) => void) {
   let shared = observers.get(win);
   if (!shared) {
     const targets = new Map<Element, (entry: ResizeObserverEntry) => void>();
-    const observer = newResizeObserver(el, entries => batchViewportChanges(() => {
+    const observer = newResizeObserver(el, entries => batch(() => {
       for (const entry of entries) targets.get(entry.target)?.(entry);
     }));
     if (!observer) return () => {};
@@ -57,7 +56,7 @@ export function reservedGroupHeight(keyOf: () => string | undefined, element: ()
     if (el) stop = trackSize(el, entry => {
       const width = entry.borderBoxSize[0]?.inlineSize ?? entry.contentRect?.width ?? 0;
       if (!keepMeasured && remembered && remembered.width !== width && !untrack(mounted)) {
-        preserveAboveViewport(el, () => setReserved(0));
+        setReserved(0);
       }
       if (!untrack(mounted)) return;
       const height = entry.borderBoxSize[0]?.blockSize ?? entry.contentRect.height;

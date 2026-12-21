@@ -6,7 +6,6 @@ import { topSelected } from "../actions";
 import { editingId } from "../editorController";
 import { graphOwner } from "../owned";
 import { newIntersectionObserver, newResizeObserver, requestFrame, useOwnerWindow } from "../windowRealm";
-import { captureReadingViewport } from "../navigation";
 import { t } from "../i18n";
 import { reportUiFailure } from "../uiFailure";
 import { clearOnBindingInvalidated } from "../binding";
@@ -139,10 +138,7 @@ function JournalDay(props: { name: string; children: (page: FeedPage) => JSX.Ele
       const owner = graphOwner(() => live);
       await admitRead(owner, () => readJournalTarget(target, owner), () => [props.name], dto => {
         if (!dto) throw new Error("The selected journal file is no longer available.");
-        const anchor = captureReadingViewport(el.parentElement!);
         const refusal = ensurePageLoaded(dto);
-        anchor?.restore();
-        requestFrame(el, () => { anchor?.restore(); anchor?.release(); });
         if (refusal) { reportPageLoadRefusal(refusal); setFailed(true); }
       });
     } catch (error) {

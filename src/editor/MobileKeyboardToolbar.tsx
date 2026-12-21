@@ -5,7 +5,7 @@ import { dispatchFocusedEditorCommand, blurFocusedEditor, focusedEditorCommandBr
 import { redo, undo } from "../document";
 import { touchPrimary } from "../inputCapability";
 import { isRecordingAudio } from "../mediaCapture";
-import { revealCaretAboveKeyboard, scrollToClearToolbar, watchCaretReveal } from "./caretReveal";
+import { revealCaretAboveKeyboard, scrollToClearToolbar } from "./caretReveal";
 import { isElementNode } from "../windowRealm";
 import { cssInterfaceZoom } from "../prefs/state";
 
@@ -207,8 +207,9 @@ export function MobileKeyboardToolbar(props: MobileKeyboardToolbarProps = {}): J
         bottom: toolbarRef ? toolbarRevealTop(toolbarRef.getBoundingClientRect().top) : viewportKeyboardTop(),
       });
       // Both editor engines follow the same late scrolls (event-driven, no polling). The CM6 editor supplies
-      // its caret row through `registerCaretRowSource`; the textarea measures its own.
-      settleCaret = watchCaretReveal(editor, scroller, reveal, 2, 40, Infinity, true);
+      // its caret row through `registerCaretRowSource`; the textarea measures its own. Height changes above the
+      // caret are the reader's place's (navigation/readingPlace), not this follow's.
+      settleCaret = followKeyboardScrolls(editor, scroller, reveal);
     };
     const updateAfterResize = () => {
       updateViewport();
@@ -527,4 +528,27 @@ export function MobileKeyboardToolbar(props: MobileKeyboardToolbarProps = {}): J
       </div>
     </Show>
   );
+}
+
+/** Reveal after a frame, then again one frame after each late WebView, visual-viewport or pane scroll (GH #783),
+ *  until blur, user input or the returned stop. */
+function followKeyboardScrolls(editor: HTMLElement, scroller: HTMLElement, reveal: () => void): () => void {
+  const vv = window.visualViewport;
+  const inputs = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
+  let frame = requestAnimationFrame(reveal);
+  const late = () => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => { if (document.activeElement === editor) reveal(); else stop(); });
+  };
+  const stop = () => {
+    cancelAnimationFrame(frame);
+    for (const target of [vv, window, scroller]) target?.removeEventListener("scroll", late, target === scroller);
+    editor.removeEventListener("blur", stop);
+    for (const type of inputs) scroller.removeEventListener(type, stop, true);
+  };
+  // The scroller's own and inner scrolls; the window's and the visual viewport's own (a scroller's does not bubble).
+  for (const target of [vv, window, scroller]) target?.addEventListener("scroll", late, { passive: true, capture: target === scroller });
+  editor.addEventListener("blur", stop);
+  for (const type of inputs) scroller.addEventListener(type, stop, { passive: true, capture: true });
+  return stop;
 }

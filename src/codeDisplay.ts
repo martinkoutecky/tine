@@ -10,8 +10,6 @@ import { backend } from "./interface";
 import { filePref, readFileString } from "./prefs";
 import { pushToast } from "./toasts";
 import { advanceRevision, currentRevision, readOwned, revisionOwner, writeOwned } from "./owned";
-import { captureReadingViewport, readingScrollerSelector } from "./navigation";
-import { isElementTag, queryAllWindowsAll, requestFrame } from "./windowRealm";
 
 const SETTING = filePref("code_line_wrapping");
 const slot = {};
@@ -28,22 +26,8 @@ export async function initCodeDisplay(): Promise<void> {
 }
 
 export function changeCodeWrapping(value: boolean): void {
-  // The global preference reflows every mounted surface, including inactive
-  // splits and workspace windows. The viewport anchor selects a focused
-  // editor when present and owns the whole reflow, including browser clamping.
-  // The editor commit anchor's stricter scroll-owner contract stays unchanged.
-  const anchors = value === codeWrapping() ? [] : queryAllWindowsAll<HTMLElement>(readingScrollerSelector).map(scroller => {
-    const anchor = captureReadingViewport(scroller);
-    const focused = scroller.ownerDocument.activeElement;
-    if (isElementTag(focused, "textarea") && scroller.contains(focused)) {
-      // Wait for Solid's current batch to schedule Block's coalesced autosize,
-      // then restore in that same frame after the editor has measured its body.
-      return { restore: () => queueMicrotask(() => requestFrame(scroller, () => anchor?.restore())) };
-    }
-    return anchor;
-  });
+  // The global preference reflows every mounted surface; the reader's place (navigation/readingPlace) holds through it.
   setWrapping(value);
-  for (const anchor of anchors) anchor?.restore();
   const owner = revisionOwner(slot, advanceRevision(slot));
   void writeOwned(owner, backend().setAppString(SETTING.key, value ? "1" : "0"))
     .catch(error => pushToast(msg("code-display-could-not-remember-code-wrapping", { error: String(error) }), "error"));

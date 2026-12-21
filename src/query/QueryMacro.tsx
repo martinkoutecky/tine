@@ -6,7 +6,6 @@ import { Rich } from "../i18n/Rich";
 import { TableWrap } from "../render/TableWrap";
 import { For, Show, Switch, Match, createComputed, createEffect, createMemo, createSignal, createUniqueId, onCleanup, useContext, type JSX } from "solid-js";
 import { reservedGroupHeight } from "../reservedGroupHeight";
-import { preserveAboveViewport } from "../navigation/leaf";
 import { SurfaceContext, createQueryFold } from "../render";
 import { backend, isPublishedExport, isQuickShareViewer, PublishedQueryLimitError, QueryPrintRefusedError, readLatestOr, readOr } from "../interface";
 import { filePref, readFileBool } from "../prefs";
@@ -787,23 +786,8 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
     // otherwise clamp scrollTop at the bottom even if restored in the same frame.
     else queueMicrotask(() => {
       if (!queryAlive) return;
-      if (queryEl) preserveAboveViewport(queryEl, () => setAnswerShell(true), undefined, true);
-      else setAnswerShell(true);
+      setAnswerShell(true);
     });
-  });
-  // GH #944: a rerun that changes this answer's height while it sits above the reader (the Journals feed's agenda and
-  // default queries, after a task tick) moves everything below it. Engines without native scroll anchoring (WebKit)
-  // would jump; Chromium already compensated, which preserveAboveViewport detects. The snapshot is taken here, in a pure
-  // computation, before Solid commits the new rows; the restore runs in the microtask after that commit.
-  // A section hidden while empty snapshots its slot, which stays in the DOM when the answer hides or reveals it.
-  let slotEl: HTMLDivElement | undefined;
-  let adoptedAnswer: QueryOperation | undefined;
-  createComputed(() => {
-    const shown = displayed();
-    const previous = adoptedAnswer;
-    adoptedAnswer = shown;
-    const host = slotEl ?? queryEl;
-    if (previous && shown && previous !== shown && host?.isConnected && queryAlive) preserveAboveViewport(host, () => {}, undefined, true);
   });
   /** GH #850: the gear closes the builder's inline editor when it is already open. */
   const closeEdit = () => setEditRequest({ n: (editRequest()?.n ?? 0) + 1, tab: editRequest()?.tab ?? "filter", close: true });
@@ -1349,7 +1333,7 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
     </Show>
   );
   // GH #944: a section hidden while empty keeps a stable slot, so a rerun that hides or reveals it can hold the reader.
-  return props.hideWhenEmpty ? <div ref={slotEl} class="query-slot">{view}</div> : view;
+  return props.hideWhenEmpty ? <div class="query-slot">{view}</div> : view;
 }
 
 // A {{embed ((uuid))}} or {{embed [[Page]]}} block.

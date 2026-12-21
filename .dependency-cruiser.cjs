@@ -73,11 +73,11 @@ module.exports = {
     },
     {
       name: "navigation-leaf-clean",
-      comment: "src/navigation/leaf.ts and its five leaf modules stay cycle-free and view-free so document, ui, capture and Settings never pull navigation runtime or views",
+      comment: "src/navigation/leaf.ts and its six leaf modules stay cycle-free and view-free so document, ui, capture and Settings never pull navigation runtime or views",
       severity: "error",
-      from: { path: "^src/navigation/(?:leaf|routeTypes|sessionPersistence|outlineViewport|scrollContainer|viewportClass)\\.ts$" },
+      from: { path: "^src/navigation/(?:leaf|routeTypes|sessionPersistence|outlineViewport|readingPlace|scrollContainer|viewportClass)\\.ts$" },
       to: { pathNot: [
-        "^src/navigation/(?:routeTypes|sessionPersistence|outlineViewport|scrollContainer|viewportClass)\\.ts$",
+        "^src/navigation/(?:routeTypes|sessionPersistence|outlineViewport|readingPlace|scrollContainer|viewportClass)\\.ts$",
         "^src/(?:windowRealm|binding|inputCapability|types|interface/ipc\\.gen)\\.ts$",
         "^src/(?:names|query)/index\\.ts$",
         "^solid-js$",

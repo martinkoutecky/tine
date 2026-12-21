@@ -906,8 +906,7 @@ export function QueryWorkspace(props: QueryWorkspaceProps): JSX.Element {
    *  matching pages". A failed read is shown as a failure, never as pending. */
   const awaitingAnswer = () => !!source().trim() && !execution.error && (execution.loading || executed() === undefined);
   const hits = createSearchResultRows(() => executed()?.hits ?? [],
-    () => JSON.stringify([props.route.id, source().trim(), sourceKind(), explain(), pageMatchScope(), pageView(), blockView(), props.route.resultKinds, pinyinMatchingEnabled()]),
-    () => workspace);
+    () => JSON.stringify([props.route.id, source().trim(), sourceKind(), explain(), pageMatchScope(), pageView(), blockView(), props.route.resultKinds, pinyinMatchingEnabled()]));
   const pageHits = () => hits().filter((hit): hit is QueryPageHit => hit.entity === "page");
   const blockHits = () => hits().filter((hit): hit is Extract<QueryHit, { entity: "block" }> => hit.entity === "block");
   const boardGroups = createMemo(() => {

@@ -72,7 +72,7 @@ import { openPublishedPermalink, publishedPermalinkForWorkspace, replacePublishe
 import { maybeShowDefenderHint } from "./defenderHint";
 import { maybeShowGitIgnoreNotice } from "./gitIgnoreNotice";
 import { bindingOwner, graphOwner, latestOwner, ownedWhen, readOwned, readOwnedResource, writeOwned, type Owned, type Owner } from "./owned";
-import { focusedSurfaceOwner } from "./navigation";
+import { focusedSurfaceOwner, holdReadingPlace } from "./navigation";
 import { anchorDecision } from "./names";
 import { parserFailed } from "./text/parse";
 import { warnIfSoftwareRendering } from "./gpu";
@@ -337,6 +337,7 @@ function PaneScroller(props: {
     setNaturalOverflow(inner.scrollHeight > scroller.clientHeight + 1);
   };
   onMount(() => {
+    onCleanup(holdReadingPlace(scroller));
     measure();
     const cancelFrame = requestFrame(scroller, measure);
     const observer = newResizeObserver(scroller, measure);

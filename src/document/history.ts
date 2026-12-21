@@ -4,7 +4,7 @@ import { capturePages, markDirty as addDirty, persistTransfer, transferInProgres
 import { activatePageInstance, pageInstanceGeneration, pageInstanceGenerations } from "./instance";
 import type { Route } from "../navigation/leaf";
 import { type HistorySidebarContext, captureHistorySidebarContext, restoreHistorySidebarContext } from "../ui";
-import { type HistoryEditorContext, captureHistoryEditorContext, captureRawHistoryViewport, editingId, endEdit, restoreHistoryEditorContext } from "../editorController";
+import { type HistoryEditorContext, captureHistoryEditorContext, editingId, endEdit, restoreHistoryEditorContext } from "../editorController";
 import { unwrap } from "solid-js/store";
 import { batch, createSignal } from "solid-js";
 import { purgePageNodes } from "./convert";
@@ -514,7 +514,6 @@ function replay(direction: "undo" | "redo"): boolean {
     pushToast(msg("history-redo-skipped-a-block-with-the-same-id"), "error");
     return false;
   }
-  const restoreViewport = entry.kind === "raw" ? captureRawHistoryViewport(entry.id) : undefined;
   const before = entry.kind === "snap" && entry.dirty.length > 1 ? capturePages(entry.dirty) : null;
   replaying = true;
   try {
@@ -525,7 +524,6 @@ function replay(direction: "undo" | "redo"): boolean {
     bumpHistory();
     endEdit(direction);
     restoreEntryContext(entry.context);
-    restoreViewport?.();
   } finally { replaying = false; }
   return true;
 }

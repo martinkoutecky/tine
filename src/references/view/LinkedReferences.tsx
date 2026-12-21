@@ -1,6 +1,6 @@
 import { createReferenceGroupCollapse } from "../referenceGroupCollapse";
 import { t } from "../../i18n";
-import { For, Show, createResource, createSignal, createMemo, createEffect, mergeProps, on, onCleanup, onMount, type JSX } from "solid-js";
+import { For, Show, createResource, createSignal, createMemo, createEffect, mergeProps, on, onCleanup, type JSX } from "solid-js";
 import { backend, readOr } from "../../interface";
 import { classifyReferenceLoadError, referenceLoadErrorMessage, type ReferenceLoadError } from "../referenceLoadError";
 import { graphOwner, latestOwner, readOwned } from "../../owned";
@@ -26,7 +26,6 @@ import { readPageProperty, setPageProperty } from "../../document";
 import { parseReferenceFilters, writeReferenceFilters } from "../referenceFilters";
 import { referenceKey, referenceRevision, registerUnlinkedReader } from "../referenceKeys";
 import { StaleReferenceCount } from "./StaleReferenceCount";
-import { trackViewportAnchor } from "../../navigation/leaf";
 import { pref, updatePref } from "../../prefs";
 
 // One identity fold for chips, filters and group merging: the old private `norm`
@@ -420,7 +419,7 @@ export function ReferenceSection(input: { name: string; unlinked?: boolean; jour
       <Show when={exportChooserOpen()}>
         <ReferenceExportChooser subject={heading()} groups={shown()} onClose={() => setExportChooserOpen(false)} />
       </Show>
-      <div ref={el => onMount(() => onCleanup(trackViewportAnchor(el)))} class={`${section}-references`}
+      <div class={`${section}-references`}
         {...{
           [FIND_REFERENCES_ATTR]: section, [FIND_REFERENCES_PAGE_ATTR]: props.name,
           // Unlinked answers only once opened; known-empty has nothing to search.
