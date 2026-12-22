@@ -5,7 +5,8 @@ use tine_base::format::Format;
 use tine_core::model::{BlockDto, PageDto};
 use tine_names::{PageId, PageKind};
 use tine_ops::pages;
-use tine_store::{Area, RestoreFile, SaveBase, Store};
+use tine_pagehost::RestoreFile;
+use tine_store::{Area, SaveBase, Store};
 
 const CLIENT_FIXTURES: &str = "../tine-graph-features/tests/fixtures";
 
@@ -107,21 +108,21 @@ fn save_and_restore_emit_parseable_page_trees() {
 
     let snapshot = root.join("snapshot.md");
     fs::write(&snapshot, b"title:: Restored\n- restored body [[Saved]]\n").unwrap();
-    store
-        .restore(
-            tine_store::EditKind::ReplacePage,
-            vec![RestoreFile {
-                area: Area::Pages,
-                rel: "Restored.md".into(),
-                bytes: fs::read(&snapshot).unwrap(),
-            }],
-            None,
-        )
-        .unwrap();
+    tine_pagehost::PageHost::restore(
+        tine_store::EditKind::ReplacePage,
+        &store,
+        vec![RestoreFile {
+            area: Area::Pages,
+            rel: "Restored.md".into(),
+            bytes: fs::read(&snapshot).unwrap(),
+        }],
+        None,
+    )
+    .unwrap();
     let restored = fs::read_to_string(root.join("pages/Restored.md")).unwrap();
     let parsed = lsdoc::parse_format(&restored, "md");
     assert!(!parsed.blocks.is_empty() && parsed.refs.page.contains(&"Saved".into()),
-        "I-4: restored raw page must keep Logseq block and reference semantics; exemplar Store::restore");
+        "I-4: restored raw page must keep Logseq block and reference semantics; exemplar PageHost::restore");
     drop(store);
     fs::remove_dir_all(root).unwrap();
 }

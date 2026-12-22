@@ -545,6 +545,7 @@ pub fn tine_pagehost::PageHost::discard(&self, u64, u64, &str) -> core::result::
 pub fn tine_pagehost::PageHost::move_blocks(&self, u64, u64, (&str, &tine_core::model::PageDto, u64), (&str, &tine_core::model::PageDto, u64), &[tine_outline::edit_kind::EditKind]) -> core::result::Result<(), tine_store::store::page_refusal::PageRefusal>
 pub fn tine_pagehost::PageHost::open(&self, u64, u64, &tine_names::identity::PageId, &str) -> core::result::Result<tine_pagehost::Opened, tine_store::store::page_refusal::PageRefusal>
 pub fn tine_pagehost::PageHost::open_journal_proposal(&self, u64, u64, &tine_names::identity::PageId, tine_names::identity::Day) -> core::result::Result<tine_pagehost::Opened, tine_store::store::page_refusal::PageRefusal>
+pub fn tine_pagehost::PageHost::restore(tine_outline::edit_kind::EditKind, &tine_store::store::Store, alloc::vec::Vec<tine_pagehost::RestoreFile>, core::option::Option<(&[alloc::string::String], bool)>) -> core::result::Result<tine_pagehost::RestoreReport, tine_pagehost::RestoreFailed>
 pub fn tine_pagehost::PageHost::submit_admitted(&self, &tine_pagehost::Admission, u64, &tine_core::model::PageDto, u64, core::option::Option<&tine_pagehost::DiskToken>, &[tine_outline::edit_kind::EditKind]) -> core::result::Result<(), tine_store::store::page_refusal::PageRefusal>
 pub fn tine_pagehost::PageHost::window_reloaded(&self) -> tine_pagehost::Reloaded
 impl tine_pagehost::PageHost
@@ -605,6 +606,22 @@ impl core::marker::Copy for tine_pagehost::Reloaded
 impl core::marker::StructuralPartialEq for tine_pagehost::Reloaded
 impl serde_core::ser::Serialize for tine_pagehost::Reloaded
 pub fn tine_pagehost::Reloaded::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_pagehost::RestoreFailed
+pub tine_pagehost::RestoreFailed::cause: tine_base::io_error::IoError
+pub tine_pagehost::RestoreFailed::done: tine_pagehost::RestoreReport
+pub tine_pagehost::RestoreFailed::phase: alloc::string::String
+impl core::fmt::Debug for tine_pagehost::RestoreFailed
+pub fn tine_pagehost::RestoreFailed::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct tine_pagehost::RestoreFile
+pub tine_pagehost::RestoreFile::area: tine_store::store::Area
+pub tine_pagehost::RestoreFile::bytes: alloc::vec::Vec<u8>
+pub tine_pagehost::RestoreFile::rel: alloc::string::String
+pub struct tine_pagehost::RestoreReport
+pub tine_pagehost::RestoreReport::graph_rev: tine_store::store::GraphRev
+pub tine_pagehost::RestoreReport::kept_external: alloc::vec::Vec<tine_names::identity::FileId>
+pub tine_pagehost::RestoreReport::recovery: alloc::vec::Vec<std::path::PathBuf>
+impl core::fmt::Debug for tine_pagehost::RestoreReport
+pub fn tine_pagehost::RestoreReport::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct tine_pagehost::Stopped
 impl tine_pagehost::Stopped
 pub fn tine_pagehost::Stopped::relaunch(self) -> core::result::Result<tine_pagehost::PageHost, alloc::string::String>

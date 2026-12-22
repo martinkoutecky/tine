@@ -2,7 +2,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use tine_names::Day;
-use tine_store::{Area, OpenOptions, RestoreFile, Store, TrashKind};
+use tine_pagehost::RestoreFile;
+use tine_store::{Area, OpenOptions, Store, TrashKind};
 
 fn scratch(tag: &str) -> PathBuf {
     let path = crate::test_support::fresh_dir(&format!("tine-store-restore-{tag}-"));
@@ -242,9 +243,13 @@ fn generated_restore_copy_error_worker() {
             0
         );
     }
-    let error = store
-        .restore(tine_store::EditKind::ReplacePage, case.files(), None)
-        .unwrap_err();
+    let error = tine_pagehost::PageHost::restore(
+        tine_store::EditKind::ReplacePage,
+        &store,
+        case.files(),
+        None,
+    )
+    .unwrap_err();
     assert_eq!(
         error.cause.kind,
         std::io::ErrorKind::FileTooLarge,
@@ -358,9 +363,12 @@ fn generated_restore_step_errors_conserve_live_recovery_and_indexes() {
             }
             let result = std::thread::scope(|scope| {
                 let task = scope.spawn(|| {
-                    graph
-                        .store
-                        .restore(tine_store::EditKind::ReplacePage, case.files(), None)
+                    tine_pagehost::PageHost::restore(
+                        tine_store::EditKind::ReplacePage,
+                        &graph.store,
+                        case.files(),
+                        None,
+                    )
                 });
                 if fail {
                     wait_paused(&graph.root);
@@ -460,9 +468,13 @@ fn restore_recovery_roots_live_on_the_filesystems_they_detach_from() {
     let store = graph(&graph_root, None);
     fs::write(graph_root.join("pages/secret.md"), b"live").unwrap();
     fs::write(graph_root.join("assets/doc.edn"), b"live").unwrap();
-    let report = store
-        .restore(tine_store::EditKind::ReplacePage, Vec::new(), None)
-        .unwrap();
+    let report = tine_pagehost::PageHost::restore(
+        tine_store::EditKind::ReplacePage,
+        &store,
+        Vec::new(),
+        None,
+    )
+    .unwrap();
     assert_eq!(report.recovery.len(), 2);
     // Recovery roots are reported under the canonical root `Store::open`
     // binds (on Windows a `\\?\` long-name path).
@@ -494,8 +506,7 @@ fn restore_does_not_publish_recovery_sidecars_as_live_assets() {
     fs::write(graph_root.join("assets/doc.edn"), b"live").unwrap();
     store.whole_graph().unwrap();
     let subscription = store.subscribe();
-    store
-        .restore(tine_store::EditKind::ReplacePage, Vec::new(), None)
+    tine_pagehost::PageHost::restore(tine_store::EditKind::ReplacePage, &store, Vec::new(), None)
         .unwrap();
     let change = subscription
         .try_recv()
@@ -519,13 +530,13 @@ fn restore_refuses_config_with_unsafe_directories_before_retiring_pages() {
     fs::write(graph_root.join("pages/live.md"), b"- keep me\n").unwrap();
     let source = root.join("bad-config.edn");
     fs::write(&source, b"{:pages-directory \"../outside\"}\n").unwrap();
-    assert!(store
-        .restore(
-            tine_store::EditKind::ReplacePage,
-            vec![input(&source, Area::Meta, "config.edn")],
-            None
-        )
-        .is_err());
+    assert!(tine_pagehost::PageHost::restore(
+        tine_store::EditKind::ReplacePage,
+        &store,
+        vec![input(&source, Area::Meta, "config.edn")],
+        None
+    )
+    .is_err());
     assert_eq!(
         fs::read(graph_root.join("pages/live.md")).unwrap(),
         b"- keep me\n"
@@ -545,13 +556,13 @@ fn restore_journal_updates_day_and_view() {
     store.whole_graph().unwrap();
     let source = root.join("journal.org");
     fs::write(&source, b"* restored\n").unwrap();
-    store
-        .restore(
-            tine_store::EditKind::ReplacePage,
-            vec![input(&source, Area::Journals, "2026_09_25.org")],
-            None,
-        )
-        .unwrap();
+    tine_pagehost::PageHost::restore(
+        tine_store::EditKind::ReplacePage,
+        &store,
+        vec![input(&source, Area::Journals, "2026_09_25.org")],
+        None,
+    )
+    .unwrap();
     assert_eq!(
         store
             .day_file_or_proposal(Day::from_ordinal(20260925).unwrap())
@@ -597,9 +608,13 @@ fn restore_recovery_symlink_cannot_redirect_or_replace_outside() {
     let outside_target = outside.join("restore-1/pages/secret.md");
     fs::write(&outside_target, b"outside sentinel").unwrap();
     symlink(&outside, graph_root.join("logseq/.recycle")).unwrap();
-    assert!(store
-        .restore(tine_store::EditKind::ReplacePage, Vec::new(), None)
-        .is_err());
+    assert!(tine_pagehost::PageHost::restore(
+        tine_store::EditKind::ReplacePage,
+        &store,
+        Vec::new(),
+        None
+    )
+    .is_err());
     assert_eq!(fs::read(&live).unwrap(), b"live graph data");
     assert_eq!(fs::read(&outside_target).unwrap(), b"outside sentinel");
     drop(store);
@@ -620,8 +635,14 @@ fn restore_recovery_path_swap_stays_on_the_bound_directory() {
     fs::write(outside.join("pages/secret.md"), b"outside sentinel").unwrap();
     fs::write(graph_root.join(".tine-restore-test-pause"), b"pause").unwrap();
     std::thread::scope(|scope| {
-        let task =
-            scope.spawn(|| store.restore(tine_store::EditKind::ReplacePage, Vec::new(), None));
+        let task = scope.spawn(|| {
+            tine_pagehost::PageHost::restore(
+                tine_store::EditKind::ReplacePage,
+                &store,
+                Vec::new(),
+                None,
+            )
+        });
         wait_paused(&graph_root);
         let recovery = recovery_dir(&graph_root);
         let displaced = recovery.with_extension("displaced");
@@ -661,8 +682,9 @@ fn restore_live_path_swap_cannot_move_or_publish_outside() {
     fs::write(graph_root.join(".tine-restore-test-pause"), b"pause").unwrap();
     std::thread::scope(|scope| {
         let task = scope.spawn(|| {
-            store.restore(
+            tine_pagehost::PageHost::restore(
                 tine_store::EditKind::ReplacePage,
+                &store,
                 vec![input(&snapshot, Area::Pages, "new.md")],
                 None,
             )
@@ -700,8 +722,9 @@ fn restore_recovery_never_replaces_an_existing_entry() {
     fs::write(graph_root.join(".tine-restore-test-pause"), b"pause").unwrap();
     std::thread::scope(|scope| {
         let task = scope.spawn(|| {
-            store.restore(
+            tine_pagehost::PageHost::restore(
                 tine_store::EditKind::ReplacePage,
+                &store,
                 vec![input(&snapshot, Area::Pages, "secret.md")],
                 None,
             )
@@ -737,8 +760,9 @@ fn partial_restore_reports_completed_files_and_preserves_the_failing_target() {
     fs::write(graph_root.join(".tine-restore-test-pause"), b"pause").unwrap();
     std::thread::scope(|scope| {
         let task = scope.spawn(|| {
-            store.restore(
+            tine_pagehost::PageHost::restore(
                 tine_store::EditKind::ReplacePage,
+                &store,
                 vec![
                     input(&first, Area::Pages, "First.md"),
                     input(&second, Area::Pages, "Second.md"),
@@ -789,20 +813,20 @@ fn restore_asset_sidecars_dir_restores_sidecars_and_leaves_binary_assets() {
     fs::write(assets.join("nested/stale.edn"), b"stale\n").unwrap();
     fs::write(assets.join("image.png"), b"keep").unwrap();
     fs::write(assets.join("nested/image.png"), b"keep").unwrap();
-    let report = store
-        .restore(
-            tine_store::EditKind::ReplacePage,
-            vec![
-                input(&snapshot.join("doc.edn"), Area::Assets, "doc.edn"),
-                input(
-                    &snapshot.join("nested/hl.edn"),
-                    Area::Assets,
-                    "nested/hl.edn",
-                ),
-            ],
-            None,
-        )
-        .unwrap();
+    let report = tine_pagehost::PageHost::restore(
+        tine_store::EditKind::ReplacePage,
+        &store,
+        vec![
+            input(&snapshot.join("doc.edn"), Area::Assets, "doc.edn"),
+            input(
+                &snapshot.join("nested/hl.edn"),
+                Area::Assets,
+                "nested/hl.edn",
+            ),
+        ],
+        None,
+    )
+    .unwrap();
     assert_eq!(report.restored, 2);
     assert_eq!(fs::read(assets.join("doc.edn")).unwrap(), b"new\n");
     assert_eq!(
@@ -835,20 +859,20 @@ fn graph_text_backup_and_restore_include_nested_pages() {
     fs::write(graph_root.join("pages/client-a/Deep.md"), b"corrupt\n").unwrap();
     fs::write(graph_root.join("pages/client-a/Stale.md"), b"stale\n").unwrap();
     fs::write(graph_root.join("pages/client-a/notes.txt"), b"keep\n").unwrap();
-    let report = store
-        .restore(
-            tine_store::EditKind::ReplacePage,
-            vec![
-                input(&snapshot.join("Top.md"), Area::Pages, "Top.md"),
-                input(
-                    &snapshot.join("client-a/Deep.md"),
-                    Area::Pages,
-                    "client-a/Deep.md",
-                ),
-            ],
-            None,
-        )
-        .unwrap();
+    let report = tine_pagehost::PageHost::restore(
+        tine_store::EditKind::ReplacePage,
+        &store,
+        vec![
+            input(&snapshot.join("Top.md"), Area::Pages, "Top.md"),
+            input(
+                &snapshot.join("client-a/Deep.md"),
+                Area::Pages,
+                "client-a/Deep.md",
+            ),
+        ],
+        None,
+    )
+    .unwrap();
     assert_eq!(
         fs::read(graph_root.join("pages/client-a/Deep.md")).unwrap(),
         b"deep\n"
@@ -908,26 +932,26 @@ fn complete_restore_crosses_from_app_data_to_a_distinct_live_filesystem() {
     ] {
         fs::write(live_root.join(rel), bytes).unwrap();
     }
-    let report = store
-        .restore(
-            tine_store::EditKind::ReplacePage,
-            vec![
-                input(
-                    &snapshot.join("journals/2026_07_15.md"),
-                    Area::Journals,
-                    "2026_07_15.md",
-                ),
-                input(&snapshot.join("pages/Kept.md"), Area::Pages, "Kept.md"),
-                input(&snapshot.join("assets/doc.edn"), Area::Assets, "doc.edn"),
-                input(
-                    &snapshot.join("logseq/config.edn"),
-                    Area::Meta,
-                    "config.edn",
-                ),
-            ],
-            None,
-        )
-        .unwrap();
+    let report = tine_pagehost::PageHost::restore(
+        tine_store::EditKind::ReplacePage,
+        &store,
+        vec![
+            input(
+                &snapshot.join("journals/2026_07_15.md"),
+                Area::Journals,
+                "2026_07_15.md",
+            ),
+            input(&snapshot.join("pages/Kept.md"), Area::Pages, "Kept.md"),
+            input(&snapshot.join("assets/doc.edn"), Area::Assets, "doc.edn"),
+            input(
+                &snapshot.join("logseq/config.edn"),
+                Area::Meta,
+                "config.edn",
+            ),
+        ],
+        None,
+    )
+    .unwrap();
     assert_eq!(
         fs::read(live_root.join("pages/Kept.md")).unwrap(),
         b"snapshot page\n"
@@ -983,13 +1007,13 @@ fn approved_external_assets_restore_keeps_recovery_on_target() {
     let source = root.join("source.edn");
     fs::write(&source, b"new").unwrap();
     fs::write(assets.join("old.edn"), b"old").unwrap();
-    let report = store
-        .restore(
-            tine_store::EditKind::ReplacePage,
-            vec![input(&source, Area::Assets, "new.edn")],
-            None,
-        )
-        .unwrap();
+    let report = tine_pagehost::PageHost::restore(
+        tine_store::EditKind::ReplacePage,
+        &store,
+        vec![input(&source, Area::Assets, "new.edn")],
+        None,
+    )
+    .unwrap();
     assert_eq!(fs::read(assets.join("new.edn")).unwrap(), b"new");
     assert!(!assets.join("old.edn").exists());
     assert!(report.recovery[1].starts_with(
@@ -1028,21 +1052,21 @@ fn graph_restore_places_text_anywhere_and_retires_by_the_recorded_scope() {
     fs::write(snapshot.join("Deep.org"), "* deep").unwrap();
     fs::write(snapshot.join("Kept.md"), "kept new").unwrap();
     let recorded = ["private".to_owned()];
-    let report = store
-        .restore(
-            tine_store::EditKind::ReplacePage,
-            vec![
-                input(&snapshot.join("Root.md"), Area::Graph, "Root.md"),
-                input(
-                    &snapshot.join("Deep.org"),
-                    Area::Graph,
-                    "archive/deep/Deep.org",
-                ),
-                input(&snapshot.join("Kept.md"), Area::Graph, "pages/Kept.md"),
-            ],
-            Some((&recorded, false)),
-        )
-        .unwrap();
+    let report = tine_pagehost::PageHost::restore(
+        tine_store::EditKind::ReplacePage,
+        &store,
+        vec![
+            input(&snapshot.join("Root.md"), Area::Graph, "Root.md"),
+            input(
+                &snapshot.join("Deep.org"),
+                Area::Graph,
+                "archive/deep/Deep.org",
+            ),
+            input(&snapshot.join("Kept.md"), Area::Graph, "pages/Kept.md"),
+        ],
+        Some((&recorded, false)),
+    )
+    .unwrap();
     assert_eq!(report.restored, 3);
     assert_eq!(fs::read(graph_root.join("Root.md")).unwrap(), b"new root");
     assert_eq!(
@@ -1098,13 +1122,13 @@ fn graph_restore_refuses_text_outside_its_recorded_scope() {
         (Area::Graph, "New.md", Some((&[][..], true))),
         (Area::Graph, "New.md", None),
     ] {
-        assert!(store
-            .restore(
-                tine_store::EditKind::ReplacePage,
-                vec![input(&source, area, rel)],
-                scope,
-            )
-            .is_err());
+        assert!(tine_pagehost::PageHost::restore(
+            tine_store::EditKind::ReplacePage,
+            &store,
+            vec![input(&source, area, rel)],
+            scope,
+        )
+        .is_err());
         assert_eq!(fs::read(graph_root.join("pages/Live.md")).unwrap(), b"live");
     }
     drop(store);
@@ -1129,13 +1153,13 @@ fn restore_makes_the_recovery_tree_durable_before_publishing_replacements() {
     let source = root.join("A.md");
     fs::write(&source, b"- from backup\n").unwrap();
     tine_files::directory_durability::take_synced_directories();
-    let report = store
-        .restore(
-            tine_store::EditKind::ReplacePage,
-            vec![input(&source, Area::Pages, "sub/A.md")],
-            None,
-        )
-        .unwrap();
+    let report = tine_pagehost::PageHost::restore(
+        tine_store::EditKind::ReplacePage,
+        &store,
+        vec![input(&source, Area::Pages, "sub/A.md")],
+        None,
+    )
+    .unwrap();
     let synced = tine_files::directory_durability::take_synced_directories();
     let recovery = &report.recovery[0];
     let canonical = fs::canonicalize(&graph_root).unwrap();

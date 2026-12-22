@@ -280,6 +280,7 @@ impl<'ast> Visit<'ast> for Mutations {
                     | "create_dir_all"
                     | "publish"
                     | "publish_if"
+                    | "publish_if_and_sync"
                     | "withdraw_file_to_conflict_if"
                     | "create_folder_of"
                     | "graph_directory"

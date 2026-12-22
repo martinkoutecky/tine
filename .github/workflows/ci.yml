@@ -463,9 +463,9 @@ jobs:
           echo "Resolved Tine app-data acceptance base: $base"
           cargo test -p tine-pagehost --lib m3_c6_ -- --nocapture --test-threads=1
           cargo test -p tine-pagehost --lib storage_acceptance_tests -- --ignored --nocapture --test-threads=1
-      - name: macOS restore destination-identity tests (Store owns case and Unicode folding)
+      - name: macOS restore destination-identity tests (PageHost::restore owns case and Unicode folding)
         if: ${{ !cancelled() }}
-        run: "cargo test --no-fail-fast -p tine-store --lib -- restore:: --nocapture"
+        run: "cargo test --no-fail-fast -p tine-pagehost --lib -- restore:: --nocapture"
       # A-CASE-DISTINCT: the native C8 witness on default case-insensitive APFS, and
       # F-M3S-1 volume acceptance on the same volume.
       - name: macOS case-folding witness and storage volume acceptance (C8, F-M3S-1)

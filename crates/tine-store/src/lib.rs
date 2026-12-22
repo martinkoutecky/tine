@@ -109,8 +109,6 @@ pub mod publish;
 pub mod query;
 pub mod query_plan;
 pub(crate) mod reference_occurrences;
-#[cfg(not(target_arch = "wasm32"))]
-pub mod restore;
 pub mod root_binding;
 pub mod search;
 #[cfg(test)]
@@ -133,8 +131,6 @@ pub mod write_door;
 pub use page_save::{Guarantee, Refusal, Why};
 #[cfg(not(target_arch = "wasm32"))]
 pub use publish::{DestinationOccupied, PublishDest, PublishFailed, PublishReceipt, SiteWriter};
-#[cfg(not(target_arch = "wasm32"))]
-pub use restore::{RestoreFailed, RestoreFile, RestoreReport};
 pub use store::change_summary::{QueryRegistration, QuerySubscription};
 #[cfg(any(test, feature = "test-faults"))]
 pub use store::checkpoint::CheckpointWrite;

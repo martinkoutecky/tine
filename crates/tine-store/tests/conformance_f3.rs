@@ -36,7 +36,7 @@ fn restore_id(name: &str) -> bool {
         && seq.bytes().all(|b| b.is_ascii_digit())
 }
 
-/// Store::restore's two same-filesystem namespaces (storage-contract.md and
+/// PageHost::restore's two same-filesystem namespaces (storage-contract.md and
 /// restore.rs API contract). Validate the reported pair before trusting it.
 pub(super) fn restore_recovery(root: &Path, reported: &[PathBuf]) -> Vec<PathBuf> {
     let root = fs::canonicalize(root).unwrap();

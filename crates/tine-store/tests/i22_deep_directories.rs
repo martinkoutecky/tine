@@ -108,9 +108,13 @@ fn restore_retires_extras_from_a_deep_page_directory_iteratively() {
     fs::write(leaf.join("stray.md"), b"- stray\n").unwrap();
     let store = Store::open(&root, Default::default()).unwrap().0;
     on_small_stack(|| {
-        let report = store
-            .restore(tine_store::EditKind::ReplacePage, Vec::new(), None)
-            .unwrap();
+        let report = tine_pagehost::PageHost::restore(
+            tine_store::EditKind::ReplacePage,
+            &store,
+            Vec::new(),
+            None,
+        )
+        .unwrap();
         assert!(!report.recovery.is_empty());
     });
     assert!(!leaf.join("stray.md").exists(), "the stray page is retired");

@@ -339,7 +339,8 @@ fn create_during_cold_load_is_in_first_complete_view() {
 fn own_page_writes_stay_in_view_with_notify_and_poll() {
     let _integration = crate::integration_lock();
     use tine_engine::{Content, WriteEngine as _};
-    use tine_store::{Area, EditKind, OpenOptions, RestoreFile, SaveBase, Store, WatchMode};
+    use tine_pagehost::RestoreFile;
+    use tine_store::{Area, EditKind, OpenOptions, SaveBase, Store, WatchMode};
     for mode in [WatchMode::Notify, WatchMode::Poll] {
         let root = crate::test_support::fresh_dir(&format!("tine-own-view-{mode:?}-"));
         fs::create_dir_all(root.join("pages")).unwrap();
@@ -406,17 +407,17 @@ fn own_page_writes_stay_in_view_with_notify_and_poll() {
         drop(host_writer);
         let source = root.join("restore-source.md");
         fs::write(&source, "- restored word\n").unwrap();
-        store
-            .restore(
-                EditKind::ReplacePage,
-                vec![RestoreFile {
-                    area: Area::Pages,
-                    rel: "C.md".into(),
-                    bytes: fs::read(&source).unwrap(),
-                }],
-                None,
-            )
-            .unwrap();
+        tine_pagehost::PageHost::restore(
+            EditKind::ReplacePage,
+            &store,
+            vec![RestoreFile {
+                area: Area::Pages,
+                rel: "C.md".into(),
+                bytes: fs::read(&source).unwrap(),
+            }],
+            None,
+        )
+        .unwrap();
         let restored = store.whole_graph().unwrap();
         assert!((restored.resolve(&tine_names::persisted_page("C"))).is_existing());
         assert!(!(restored.resolve(&tine_names::persisted_page("B"))).is_existing());

@@ -25,6 +25,10 @@ pub use page_host::{
     DraftStatus, HostInputs, HostRead, HostReadError, Opened, PageHost, PageMail, PageOperation,
     PublishedRevision, Reloaded, StopMode, StopState, Stopped, UnsavedPage,
 };
+#[cfg(not(target_arch = "wasm32"))]
+mod restore;
+#[cfg(not(target_arch = "wasm32"))]
+pub use restore::{RestoreFailed, RestoreFile, RestoreReport};
 #[cfg(test)]
 mod page_state;
 pub mod run_revert;

@@ -244,6 +244,12 @@ export function readWriterSiteCounts(root) {
   // neither the total nor the persisted formats grow.
   baseline["crates/tine-store/src/model.rs"] -= 4;
   baseline["crates/tine-store/src/model/write_rules.rs"] = 4;
+  // Backup restore moved from tine-store to tine-pagehost, its no-replace create
+  // staying behind the store's RestoreSession. Transfer the four sites it had;
+  // neither the total nor the persisted formats grow.
+  baseline["crates/tine-store/src/restore.rs"] -= 4;
+  baseline["crates/tine-pagehost/src/restore.rs"] = 3;
+  baseline["crates/tine-store/src/store/restore.rs"] = 1;
   // Engine split (finish-17a): transfer the write engine's baseline writer-site
   // allowance into crates/tine-engine; neither the total nor persisted formats grow.
   for (const file of Object.keys(baseline)) {

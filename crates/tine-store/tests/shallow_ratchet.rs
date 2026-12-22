@@ -1020,10 +1020,6 @@ fn public_paths_are_only_inputs_and_handoffs() {
             "recovery site to user",
         ),
         (
-            "restore::RestoreReport.recovery",
-            "recovery locations to user",
-        ),
-        (
             "model::atomic_copy_new",
             "write engine only: the write engine writes these paths through checked targets (finish plan 17a)",
         ),

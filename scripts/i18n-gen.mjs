@@ -16,7 +16,7 @@ import {
 const ROOT = path.resolve(import.meta.dirname, "..");
 const TS_OUT = path.join(ROOT, "src/i18n/messages.gen.ts");
 const RS_OUT = path.join(ROOT, "src-tauri/src/i18n_shell.gen.rs");
-const PAGE_WRITE_OUT = path.join(ROOT, "crates/tine-store/src/host_write_messages.gen.rs");
+const PAGE_WRITE_OUT = path.join(ROOT, "crates/tine-store/src/store/host_write_messages.gen.rs");
 
 function pageWriteDiagnostics(source) {
   const serializer = new FluentSerializer();

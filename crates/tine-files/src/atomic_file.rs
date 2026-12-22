@@ -796,6 +796,19 @@ impl PreparedWrite {
         self.publish(create)?;
         sync_target_directory(&dir)
     }
+
+    /// [`Self::publish_if`], then fsync the target's directory when publication landed.
+    pub fn publish_if_and_sync(
+        &mut self,
+        expected: Option<&[u8]>,
+        last: impl FnOnce() -> io::Result<()>,
+    ) -> io::Result<Published> {
+        let published = self.publish_if(expected, last)?;
+        if matches!(published, Published::Done | Published::Kept { .. }) {
+            sync_target_directory(self.target.parent().unwrap_or_else(|| Path::new(".")))?;
+        }
+        Ok(published)
+    }
 }
 
 /// The outcome of a guarded publication ([`PreparedWrite::publish_if`]).
@@ -1220,7 +1233,7 @@ fn count_write(bytes: u64) {
 
 /// Fsync `dir`'s entries ([`super::directory_durability::sync_directory_entry`]),
 /// counted like a file fsync.
-pub fn sync_target_directory(dir: &Path) -> io::Result<()> {
+fn sync_target_directory(dir: &Path) -> io::Result<()> {
     count_fsync();
     super::directory_durability::sync_directory_entry(dir)
 }

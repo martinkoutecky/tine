@@ -26,6 +26,9 @@ ts-rs = { workspace = true, optional = true }
 sha2 = "0.10"
 uuid = { workspace = true }
 
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+cap-std = "4.0.2"
+
 [dev-dependencies]
 tine-testhost = { path = "../tine-testhost", features = ["host"] }
 libc = "0.2"

@@ -47,6 +47,7 @@ fn store_entries_take_a_kind(source: &str) -> Result<(), String> {
     for (entry, kind_taking) in [
         (".transaction(", ".transaction(Some(tine_store::EditKind::"),
         (".restore(", ".restore(tine_store::EditKind::"),
+        ("::restore(", "::restore(tine_store::EditKind::"),
     ] {
         let (calls, kinded) = (
             source.matches(entry).count(),
@@ -257,7 +258,7 @@ fn every_tauri_page_writer_reaches_a_kind_taking_store_entry() {
     ));
     assert!(calls(
         body(BACKUP, "restore_from_backup_source"),
-        ".restore(tine_store::EditKind::ReplacePage"
+        "PageHost::restore(tine_store::EditKind::ReplacePage"
     ));
     for (file, source) in [
         ("src-tauri/src/backup.rs", BACKUP_SNAPSHOT),
@@ -289,7 +290,7 @@ fn backup_census_rejects_a_writer_without_a_kind() {
     let kindless =
         "fn snapshot_repair() { store.transaction(None).unwrap(); }\n#[cfg(test)]\nmod tests {}";
     assert!(store_entries_take_a_kind(kindless).is_err());
-    let restore = "fn r() { store.restore(files, None) }";
+    let restore = "fn r() { PageHost::restore(&store, files, None) }";
     assert!(store_entries_take_a_kind(restore).is_err());
     let kinded = "fn r() { store.transaction(Some(tine_store::EditKind::ReplacePage)) }";
     assert!(store_entries_take_a_kind(kinded).is_ok());

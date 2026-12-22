@@ -15,6 +15,8 @@ use tine_names::{Day, PageId};
 use crate::root_binding::BoundDirectory;
 use crate::{GraphRev, Store, StoreError};
 
+#[cfg(not(target_arch = "wasm32"))]
+pub use crate::store::restore::RestoreSession;
 pub use crate::{
     model::entry_identity::{Identity as EntryIdentity, Spellings},
     model::read_parse_open_file,

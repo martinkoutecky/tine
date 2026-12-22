@@ -470,24 +470,18 @@ field publish::PublishReceipt.site
 field publish::PublishReceipt.files
 field publish::PublishReceipt.previous_kept
 
-# og-backup-zip (R9): a restore source is verified bytes in memory, not a
-# path plus length re-checked at copy time (source, len -> bytes; 15 -> 14).
-## Restore (ceiling: 14)
-fn restore::Store::restore
-struct restore::RestoreFile
-struct restore::RestoreReport
-struct restore::RestoreFailed
-field restore::RestoreFile.area
-field restore::RestoreFile.rel
-field restore::RestoreFile.bytes
-# test-oracle: tests check how many files a restore copied; the app reports recovery locations only.
-field restore::RestoreReport.restored
-field restore::RestoreReport.recovery
-field restore::RestoreReport.kept_external
-field restore::RestoreReport.graph_rev
-field restore::RestoreFailed.phase
-field restore::RestoreFailed.cause
-field restore::RestoreFailed.done
+# batch/residue-data: restore orchestration moved to tine-pagehost::PageHost::restore;
+# tine-store exposes only one bounded RestoreSession capability via HostStore (14 -> 9).
+## Restore (ceiling: 9)
+struct store::restore::RestoreSession
+fn store::restore::HostStore::begin_restore
+fn store::restore::RestoreSession::admit_file
+fn store::restore::RestoreSession::check_live
+fn store::restore::RestoreSession::bounds
+fn store::restore::RestoreSession::layout
+fn store::restore::RestoreSession::in_scope
+fn store::restore::RestoreSession::write_new
+fn store::restore::RestoreSession::finish
 
 ## WholeGraph: Names (ceiling: 21)
 # Sealed name-owner inventory over this captured view's claims.
@@ -612,7 +606,7 @@ fn store::WholeGraph::page_icons
 fn store::WholeGraph::property_facets
 fn store::WholeGraph::templates
 
-## Page host (ceiling: 65)
+## Page host (ceiling: 66)
 # PageHost, page_state and host_write moved to crates/tine-pagehost (step-pagehost-move,
 # D-20261219-HMU); HostOp and the engine's host-check/case-move verbs moved to crates/tine-engine
 # (finish-17a split, 92 -> 65). This section budgets the narrow store-to-host seam
@@ -637,6 +631,8 @@ fn host_seam::trash_payload
 fn model::HostStore::bytes_hold_block_id
 fn model::HostStore::note_page
 fn model::HostStore::page_dto_for_bytes
+# Conflict and revert results are keyed and named here, not in tine-pagehost (65 -> 66).
+fn model::HostStore::page_dto_for_document
 fn store::HostStore::try_writing
 fn store::HostStore::writing
 struct store::Writing
@@ -692,6 +688,7 @@ use crate::storage_diag::DraftAdoptionReason
 # GX4 S4: typed parameters/results for the existing reader registration door.
 use crate::store::change_summary::{QueryRegistration,QuerySubscription}
 use crate::tine_outline::edit_kind
+use host_seam::crate::store::restore::RestoreSession
 use host_seam::crate::{model::entry_identity::{IdentityasEntryIdentity,Spellings},model::read_parse_open_file,model::write_target::WriteTarget,store::page_read::DayProposal,store::writing::{NoSection,Writing},watch::{directory_identity,mark_observer_thread,Stamp,OBSERVED_WAIT},}
 use crate::edit_kind::EditKind
 use crate::model::PARSE_INPUT_MAX_BYTES
@@ -708,7 +705,6 @@ use write_door::crate::store::apply::Landing
 use write_door::crate::store::page_read::DayPath
 use write_door::crate::store::writing::{PageLocks,Writing}
 use crate::publish::{DestinationOccupied,PublishDest,PublishFailed,PublishReceipt,SiteWriter}
-use crate::restore::{RestoreFailed,RestoreFile,RestoreReport}
 use crate::store::{query_rename_macros,Area,Budget,Cancel,Change,ChangeKind,ConfigState,CorpusScope,Depth,FacetPolicy,FileEntry,FileMeta,FileRev,GraphAccessInspection,GraphRev,IrAnswer,IrRequest,Listing,LoadError,OpenError,OpenOptions,Origin,PageRead,PageReadSource,PageRefusal,PlanView,Purpose,QueryError,SaveBase,Served,Store,StoreError,Subscription,SubscriptionEnd,TrashKind,WatchBatch,WatchMode,WholeGraph,}
 # The plan view lives beside its producer in store/plan_view.rs; the same item, re-exported by store.
 use store::plan_view::PlanView

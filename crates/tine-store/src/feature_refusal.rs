@@ -4,7 +4,7 @@
 use std::io;
 use tine_names::PageId;
 
-#[path = "host_write_messages.gen.rs"]
+#[path = "store/host_write_messages.gen.rs"]
 mod messages;
 
 /// Keep the feature refusal's type for callers that know more about the page.
