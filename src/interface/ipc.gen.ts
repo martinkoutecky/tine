@@ -2241,10 +2241,9 @@ export interface Events {
   "backup-failed": BackupFailed;
   "capture-apply-shortcuts": { [key in string]: ShortcutBinding };
   "capture-apply-theme": CaptureTheme;
-  "capture-focus-editor": null;
   "capture-request-shortcuts": CaptureWindowTarget;
   "capture-request-theme": CaptureWindowTarget;
-  "capture-shown": null;
+  "capture-shown": number;
   "cm6-editor-setting-changed": PreferenceOrigin;
   "conflicts-changed": null;
   "editor-paste-plain": null;
@@ -2288,7 +2287,7 @@ export interface Commands {
   block_referrers: { args: { uuid: string }; result: Served<Array<RefGroup>> };
   cancel_graph_verification: { args: { operationId: string }; result: void };
   cancel_recording: { args: Record<string, never>; result: MediaCaptureResult };
-  capture_frontend_ready: { args: Record<string, never>; result: void };
+  capture_frontend_ready: { args: { generation?: number | null }; result: number | null };
   capture_graph_binding: { args: Record<string, never>; result: CaptureGraphBindingResult };
   capture_import_asset: { args: { path: string; name?: string | null; bindingGeneration?: number | null }; result: string };
   capture_photo: { args: Record<string, never>; result: MediaCaptureResult };

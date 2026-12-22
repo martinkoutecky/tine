@@ -212,9 +212,11 @@ const OWNERS: &[(&str, &str, usize, &str, &str)] = &[
         // GH #623: save_session's two fsyncs run on the blocking pool; the
         // command future awaits and reaps the result before replying.
         // +1 GH #623: reveal_known_graph waits for dbus-send there.
-        2,
-        "command future",
-        "caller awaits blocking result",
+        // +1 Quick Capture: `capture_opened` (once per process, its `Once`)
+        // records the first successful show with one atomic settings write.
+        3,
+        "command future; capture_opened's Once",
+        "caller awaits blocking result; capture_opened is detached and returns after its one write (an exit mid-write leaves the previous file)",
     ),
     (
         "src-tauri/src/state.rs",

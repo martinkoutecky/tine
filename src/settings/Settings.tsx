@@ -76,7 +76,7 @@ import { bindingOwner, graphOwner, latestOwner, readOwned, writeOwned } from "..
 import { readOr } from "../interface";
 import { activeWindow, listen } from "../windowRealm";
 import { settingsPhoneLayout } from "../navigation/leaf";
-import { filePref, pref, setPref } from "../prefs";
+import { filePref, pref, readFileString, setPref } from "../prefs";
 const TABS: { id: SettingDescriptor["tab"]; label: Msg }[] = [
   { id: "appearance", label: msg("settings-ui-appearance") },
   { id: "themes", label: msg("themes-themes") },
@@ -887,11 +887,20 @@ function EditorTab(props: { search: string }): JSX.Element {
 }
 
 function JournalsTab(props: { search: string }): JSX.Element {
+  const ready = filePref("keep_capture_ready");
+  const [keepReady, setKeepReady] = createSignal(ready.defaultValue);
   // Quick-capture Enter behaviour (app-level setting, read by the capture window).
   const [captureEnterFiles, setCaptureEnterFiles] = createSignal(filePref("capture_enter_files").defaultValue);
   let captureChanged = false;
   let captureAlive = true;
   onCleanup(() => { captureAlive = false; });
+  // Re-read on focus: Quick Capture's first show stores "on".
+  const loadKeepReady = () => loadPreference(keepReady, setKeepReady, () => readFileString(backend(), ready),
+    value => value, t("settings-capture-ready"), () => captureAlive);
+  void loadKeepReady();
+  onCleanup(listen(activeWindow(), "focus", loadKeepReady));
+  const toggleKeepReady = () => writePreference(keepReady, setKeepReady, keepReady() === "on" ? "off" : "on",
+    value => backend().setAppString(ready.key, value), msg("settings-capture-ready-failed"));
   loadPreference(captureEnterFiles, setCaptureEnterFiles, () => backend().getCaptureEnterFiles(),
     (value) => value, "capture Enter preference", () => captureAlive && !captureChanged);
   const toggleCaptureEnter = () => {
@@ -1003,6 +1012,9 @@ function JournalsTab(props: { search: string }): JSX.Element {
 
         >
           <Toggle on={captureEnterFiles()} onClick={toggleCaptureEnter} />
+        </Field>
+        <Field setting={settings["settings-capture-ready"]}>
+          <Toggle on={keepReady() === "on"} onClick={toggleKeepReady} />
         </Field>
       </AdvancedSection>
 

@@ -183,23 +183,10 @@ try {
     connectionRetryTimeout: 60_000,
   });
   await waitForWindow(COLD_CAPTURE ? "Quick Capture" : "Tine", 20_000);
-  const handles = await browser.getWindowHandles();
-  if (handles.length !== 2) throw new Error(`expected main + hidden capture WebViews, got ${handles.length}`);
-  let mainHandle;
-  let captureHandle;
-  const webviews = [];
-  for (const handle of handles) {
-    await browser.switchToWindow(handle);
-    const title = await browser.getTitle();
-    webviews.push({ handle, title, url: await browser.getUrl() });
-    if (matchesWindowName(title, "Quick Capture")) captureHandle = handle;
-    else mainHandle = handle;
-  }
-  if (!mainHandle || !captureHandle) {
-    throw new Error(`could not identify Tine WebViews: ${JSON.stringify({ webviews, mainHandle, captureHandle })}`);
-  }
   if (!COLD_CAPTURE) {
-    await browser.switchToWindow(mainHandle);
+    const initial = await browser.getWindowHandles();
+    if (initial.length !== 1) throw Error("expected only main before first capture");
+    await browser.switchToWindow(initial[0]);
     // This scenario exercises the normal global-shortcut path: hand off to an
     // app that is already running. GitHub's cold WebKit/portal startup can expose
     // a titled main window before its native surfaces have settled; launching the
@@ -220,6 +207,21 @@ try {
 
   }
 
+  const handles = await browser.getWindowHandles();
+  if (handles.length !== 2) throw new Error(`expected main + requested capture WebViews, got ${handles.length}`);
+  let mainHandle;
+  let captureHandle;
+  const webviews = [];
+  for (const handle of handles) {
+    await browser.switchToWindow(handle);
+    const title = await browser.getTitle();
+    webviews.push({ handle, title, url: await browser.getUrl() });
+    if (matchesWindowName(title, "Quick Capture")) captureHandle = handle;
+    else mainHandle = handle;
+  }
+  if (!mainHandle || !captureHandle) {
+    throw new Error(`could not identify Tine WebViews: ${JSON.stringify({ webviews, mainHandle, captureHandle })}`);
+  }
   // Model the short interval between seeing the newly painted window and a
   // human's first keystroke, while still proving that focus remains native.
   await sleep(300);
@@ -536,8 +538,11 @@ try {
   if (!restartedMain) throw new Error("fresh process lacked its graph window");
   await browser.switchToWindow(restartedMain);
   await browser.$(".ls-block").waitForExist({ timeout: 20_000 });
+  await browser.waitUntil(async () => (await browser.getWindowHandles()).length === 2, {
+    timeout: 10_000, timeoutMsg: "first successful use did not prepare Capture at restart",
+  });
   const restartedCapture = await (async () => {
-    for (const handle of restartedHandles) {
+    for (const handle of await browser.getWindowHandles()) {
       await browser.switchToWindow(handle);
       if (matchesWindowName(await browser.getTitle(), "Quick Capture")) return handle;
     }
@@ -659,14 +664,45 @@ try {
   while (captureVisible() && Date.now() < wmCloseDeadline) await sleep(50);
   if (captureVisible()) throw new Error("Quick Capture stayed visible after a window-manager close request");
   const wmReopen = spawn(APP, ["--capture"], { env, stdio: ["ignore", driverLog, driverLog], detached: true });
-  await waitForForwarderExit(wmReopen, 5_000);
+  const forwarded = waitForForwarderExit(wmReopen, 5_000);
+  await waitForWindow("Quick Capture", 10_000);
+  xdo("type", "--delay", "14", AFTER);
+  await forwarded;
   wmReopen.unref();
   await waitForWindow("Quick Capture", 10_000);
   await browser.switchToWindow(restartedCapture);
-  await expectAutocompleteValue(`${CANCELLED}${PREEDIT}`, "a window-manager close request lost the Quick Capture draft or left it unusable");
-  for (const key of AFTER) await browser.keys([key]);
+  // The whole retained draft and the immediate native burst must both survive.
   await expectAutocompleteValue(`${CANCELLED}${PREEDIT}${AFTER}`, "ordinary typing after the cancelled composition did not reach Quick Capture");
   await browser.saveScreenshot(path.join(ARTIFACT_DIR, "quick-capture-ime-2-reopened-typed.png"));
+  // A page that does not answer (suspended or hung) is stood in for by a busy
+  // loop. Native still closes the window on a close request and still opens it
+  // on the next --capture; the page catches up afterwards with its draft.
+  const BUSY_MS = 6_000;
+  const busyPage = () => browser.execute((ms) => {
+    setTimeout(() => { const until = Date.now() + ms; while (Date.now() < until) { /* busy */ } }, 0);
+  }, BUSY_MS);
+  const whileBusy = async (what, done) => {
+    const deadline = Date.now() + BUSY_MS - 2_000;
+    while (!done()) {
+      if (Date.now() > deadline) throw new Error(`${what} while the Quick Capture page was busy`);
+      await sleep(50);
+    }
+  };
+  // A script runs on the page's main thread, so this returns once it is free.
+  const recovered = () => browser.execute(() => 0);
+  await busyPage();
+  xdo("key", "alt+F4");
+  await whileBusy("a close request did not hide Quick Capture", () => !captureVisible());
+  await recovered();
+  await busyPage();
+  const busyReopen = spawn(APP, ["--capture"], { env, stdio: ["ignore", driverLog, driverLog], detached: true });
+  await waitForForwarderExit(busyReopen, 5_000);
+  busyReopen.unref();
+  await whileBusy("--capture did not open Quick Capture", () => captureVisible());
+  await recovered();
+  await waitForWindow("Quick Capture", 10_000);
+  await expectAutocompleteValue(`${CANCELLED}${PREEDIT}${AFTER}`, "the draft did not survive closing and opening an unresponsive Quick Capture");
+  console.log("PASS: an unresponsive Quick Capture page was closed by a close request and opened again by --capture, keeping its draft");
   await browser.keys(["Control", "Shift", "Enter"]);
   const filed = await waitForFileText(journalPath, text => text.includes(`${CANCELLED}${PREEDIT}${AFTER}`)).catch(async (error) => {
     const page = await browser.execute(() => document.body.innerText).catch(() => "?");

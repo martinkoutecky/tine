@@ -553,29 +553,85 @@ impl GraphRegistry {
 
 /// Owns each native show from request through one frozen graph selection.
 /// Beginning revokes the older lease; completion can consume only the current
-/// pending request. Generation checks also own delayed focus callbacks. O(1),
+/// pending request. Generation checks also own delayed window callbacks. O(1),
 /// memory only; a cold launch remains pending until a graph is published.
 #[derive(Default)]
 pub(crate) struct CaptureShow {
-    generation: u64,
+    pub(crate) generation: u64,
     pending: bool,
+    mapped: bool,
     binding: Option<CaptureGraphBinding>,
+    opening: Option<Instant>,
 }
 
 impl CaptureShow {
     fn begin(&mut self) -> u64 {
         self.generation += 1;
         self.pending = true;
+        self.mapped = false;
         self.binding = None;
         self.generation
     }
 
     fn complete(&mut self, generation: u64, binding: CaptureGraphBinding) -> bool {
-        if self.generation != generation || !self.pending {
+        if self.generation != generation || !self.pending || self.binding.is_some() {
             return false;
         }
-        self.pending = false;
         self.binding = Some(binding);
+        true
+    }
+
+    /// One attempt through listener registration. Only an unregistered shell
+    /// can time out. A live editor is never reloaded.
+    #[cfg(desktop)]
+    pub(crate) fn prepare(&mut self, exists: bool) -> Option<Instant> {
+        match self.opening {
+            Some(start) if start.elapsed() < Duration::from_secs(10) => return None,
+            None if exists => return None,
+            _ => {}
+        }
+        self.opening = Some(Instant::now());
+        self.opening
+    }
+
+    #[cfg(desktop)]
+    pub(crate) fn failed(&mut self, attempt: Instant) {
+        if self.opening == Some(attempt) {
+            self.opening = None;
+        }
+    }
+
+    #[cfg(desktop)]
+    pub(crate) fn listening(&mut self) -> Option<u64> {
+        self.opening = None;
+        (self.pending && self.binding.is_some()).then_some(self.generation)
+    }
+
+    /// The page registered its listener, or nothing is being prepared.
+    #[cfg(desktop)]
+    pub(crate) fn registered(&self) -> bool {
+        self.opening.is_none()
+    }
+
+    /// The one mapping of a show, by the editor's answer or by the fallback.
+    #[cfg(desktop)]
+    pub(crate) fn map(&mut self, generation: u64) -> bool {
+        self.generation == generation && !std::mem::replace(&mut self.mapped, true)
+    }
+
+    /// The fallback's claim for an unanswered show. Visible when armed and
+    /// hidden at the deadline means the user dismissed it.
+    #[cfg(desktop)]
+    pub(crate) fn unanswered(&mut self, generation: u64, was: bool, visible: bool) -> bool {
+        (visible || !was) && self.map(generation)
+    }
+
+    fn admit(&mut self, generation: u64) -> bool {
+        if self.generation != generation || !self.pending || self.binding.is_none() {
+            return false;
+        }
+        self.opening = None;
+        self.pending = false;
         true
     }
 }
@@ -616,15 +672,20 @@ impl AppState {
     pub(crate) fn bind_capture_graph(&self, target: WindowKey, binding_generation: u64) {
         let generation = self.begin_capture_show();
         assert!(self.complete_capture_show(generation, target, binding_generation));
+        assert!(self.capture_graph.lock().unwrap().admit(generation));
+    }
+
+    pub(crate) fn capture(&self) -> std::sync::MutexGuard<'_, CaptureShow> {
+        self.capture_graph.lock().unwrap()
     }
 
     pub(crate) fn begin_capture_show(&self) -> u64 {
-        self.capture_graph.lock().unwrap().begin()
+        self.capture().begin()
     }
 
     pub(crate) fn pending_capture_show(&self) -> Option<u64> {
         let show = self.capture_graph.lock().unwrap();
-        show.pending.then_some(show.generation)
+        (show.pending && show.binding.is_none()).then_some(show.generation)
     }
 
     pub(crate) fn complete_capture_show(
@@ -642,14 +703,20 @@ impl AppState {
         )
     }
 
-    pub(crate) fn capture_show_is_current(&self, generation: u64) -> bool {
-        let show = self.capture_graph.lock().unwrap();
-        show.generation == generation && show.binding.is_some()
+    #[cfg(desktop)]
+    pub(crate) fn admit_capture(&self, generation: u64) -> bool {
+        let graphs = self.graphs.read().unwrap();
+        let mut show = self.capture_graph.lock().unwrap();
+        show.binding.as_ref().is_some_and(|b| {
+            graphs
+                .slot(&b.target)
+                .is_some_and(|s| s.binding_generation == b.binding_generation)
+        }) && show.admit(generation)
     }
 
     pub(crate) fn bound_capture_show(&self) -> Option<u64> {
         let show = self.capture_graph.lock().unwrap();
-        show.binding.as_ref().map(|_| show.generation)
+        (!show.pending && show.binding.is_some()).then_some(show.generation)
     }
 
     pub(crate) fn capture_graph_binding(&self) -> Option<CaptureGraphBinding> {
@@ -905,6 +972,113 @@ mod tests {
     }
 
     #[test]
+    #[cfg(desktop)]
+    fn capture_preparation_joins_retries_and_leaves_the_editor_alone() {
+        let mut show = CaptureShow::default();
+        let first = show.prepare(false).unwrap();
+        assert_eq!(show.prepare(false), None);
+        show.failed(first);
+        let hung = show.prepare(false).unwrap() - Duration::from_secs(11);
+        show.opening = Some(hung);
+        let retry = show.prepare(true).unwrap();
+        show.failed(hung);
+        assert_eq!(show.opening, Some(retry));
+        assert_eq!(show.listening(), None);
+        assert_eq!(show.prepare(true), None);
+    }
+
+    /// A listening page and a show bound to `main`'s graph, not yet answered.
+    #[cfg(desktop)]
+    fn unanswered_show(root: &Path) -> (AppState, u64) {
+        let state = AppState {
+            graphs: RwLock::new(GraphRegistry::default()),
+            graph_load: Mutex::new(()),
+            last_focused: Mutex::new(None),
+            capture_graph: Mutex::new(Default::default()),
+            next_window: AtomicU64::new(1),
+        };
+        let slot = graph(root);
+        let binding = slot.binding_generation;
+        state
+            .graphs
+            .write()
+            .unwrap()
+            .bind("main".into(), slot)
+            .unwrap();
+        assert_eq!(state.capture_graph.lock().unwrap().listening(), None);
+        let show = state.begin_capture_show();
+        assert!(state.complete_capture_show(show, "main".into(), binding));
+        assert!(state.capture_graph.lock().unwrap().registered());
+        (state, show)
+    }
+
+    #[cfg(desktop)]
+    fn claim(state: &AppState, show: u64, was: bool, visible: bool) -> bool {
+        state
+            .capture_graph
+            .lock()
+            .unwrap()
+            .unanswered(show, was, visible)
+    }
+
+    /// A suspended page never answers. Its show is still mapped, once,
+    /// and has no outside-file prompt authority until the page answers.
+    #[test]
+    #[cfg(desktop)]
+    fn a_suspended_page_gets_its_window_once_without_prompt_authority() {
+        let dir = tempfile::tempdir().unwrap();
+        let (state, show) = unanswered_show(dir.path());
+        assert!(claim(&state, show, false, false));
+        assert!(!claim(&state, show, false, false));
+        assert_eq!(state.bound_capture_show(), None);
+    }
+
+    /// The graph is switched between request and answer. The answer is
+    /// refused and the window is still mapped.
+    #[test]
+    #[cfg(desktop)]
+    fn a_stale_binding_refuses_the_answer_but_still_gets_its_window() {
+        let dir = tempfile::tempdir().unwrap();
+        let (state, show) = unanswered_show(dir.path());
+        state.graphs.write().unwrap().remove("main");
+        assert!(!state.admit_capture(show));
+        assert!(claim(&state, show, false, false));
+        assert_eq!(state.bound_capture_show(), None);
+    }
+
+    #[test]
+    #[cfg(desktop)]
+    fn a_superseded_show_is_not_mapped() {
+        let dir = tempfile::tempdir().unwrap();
+        let (state, show) = unanswered_show(dir.path());
+        state.begin_capture_show();
+        assert!(!claim(&state, show, false, false));
+    }
+
+    /// Visible when the fallback was armed and hidden at its deadline: the user
+    /// dismissed this show, so it is not brought back.
+    #[test]
+    #[cfg(desktop)]
+    fn a_dismissed_show_is_not_mapped_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let (state, show) = unanswered_show(dir.path());
+        assert!(!claim(&state, show, true, false));
+        // Still on screen from the previous show: the fallback refits it.
+        assert!(claim(&state, show, true, true));
+    }
+
+    #[test]
+    #[cfg(desktop)]
+    fn a_late_answer_after_the_fallback_is_admitted_but_not_mapped_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let (state, show) = unanswered_show(dir.path());
+        assert!(claim(&state, show, false, false));
+        assert!(state.admit_capture(show));
+        assert!(!state.capture_graph.lock().unwrap().map(show));
+        assert_eq!(state.bound_capture_show(), Some(show));
+    }
+
+    #[test]
     fn pending_capture_show_is_completed_once_and_newer_show_revokes_it() {
         let mut show = CaptureShow::default();
         let first = show.begin();
@@ -919,6 +1093,9 @@ mod tests {
         );
         assert!(show.pending);
         assert!(show.complete(second, binding.clone()));
+        assert!(!show.admit(first));
+        assert!(show.admit(second));
+        assert!(!show.admit(second));
         assert_eq!(show.binding, Some(binding));
         assert!(!show.complete(
             second,

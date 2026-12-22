@@ -389,6 +389,31 @@ pub(crate) fn last_graph_path(app: &tauri::AppHandle) -> Option<String> {
         })
 }
 
+/// Only an unchosen device can learn from a successful presentation.
+/// Recheck inside the atomic update, including on an external edit retry.
+#[cfg(desktop)]
+pub(crate) fn capture_opened(app: &tauri::AppHandle) {
+    static FIRST: std::sync::Once = std::sync::Once::new();
+    FIRST.call_once(|| {
+        let app = app.clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            let pref = file_prefs::KEEP_CAPTURE_READY;
+            if device_string(&app, pref).is_empty() {
+                if let Err(error) = update_settings(&app, learn_capture) {
+                    crate::debug::diag_private("capture-setting", error);
+                }
+            }
+        });
+    });
+}
+
+fn learn_capture(json: &mut serde_json::Value) {
+    let key = file_prefs::KEEP_CAPTURE_READY.key();
+    if json.get(key).is_none() {
+        json[key] = "on".into();
+    }
+}
+
 /// Quick-capture Enter behaviour (app-level, in tine-settings.json): true → a
 /// plain Enter files the capture; false (default) → Enter makes a new block and
 /// Cmd/Ctrl+Enter files.
@@ -1213,6 +1238,18 @@ mod tests {
         assert_eq!(approvals["/graphs/a"], "/media/retargeted");
         assert_eq!(approvals["/graphs/b"], "/media/two");
         assert_eq!(json["unrelated"], true);
+    }
+
+    #[test]
+    fn capture_learns_only_an_absent_choice() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = settings_path_in(dir.path());
+        update_settings_at(&path, learn_capture).unwrap();
+        let key = file_prefs::KEEP_CAPTURE_READY.key();
+        assert_eq!(read_settings_value_at(&path).unwrap()[key], "on");
+        update_settings_at(&path, |j| j[key] = "off".into()).unwrap();
+        update_settings_at(&path, learn_capture).unwrap();
+        assert_eq!(read_settings_value_at(&path).unwrap()[key], "off");
     }
 
     #[test]
