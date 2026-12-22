@@ -226,12 +226,16 @@ impl<C> MemoryTree<C> {
             nodes: vec![Node::Dir(Box::default())],
             free: Vec::new(),
         };
-        let files = files.into_iter();
-        out.replace(
-            files
-                .map(|(rel, content, modified)| (rel, Some((content, modified))))
-                .collect(),
-        )?;
+        // One file at a time: the check's own tree stays small on a graph of any size.
+        for (rel, content, modified) in files {
+            let held = out.replace(vec![(rel, Some((content, modified)))])?.pop();
+            if let Some((rel, Some(_))) = held {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    format!("a path is given twice: {rel:?}"),
+                ));
+            }
+        }
         Ok(out)
     }
 

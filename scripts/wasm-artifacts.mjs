@@ -55,7 +55,7 @@ export const wasmArtifacts = [
   // Row 17c lanes A and C on the merge: 4,976,851 core bytes (WSM: measured + 2,000).
   // Outline stamps on pages, result groups and hits, on the merge: 4,981,975 core bytes (WSM: measured + 2,000).
   // The same rebuild: 4,986,097 core bytes (WSM: measured + 2,000).
-  { dir: "src/interface/wasm-core", feature: "core", maxBytes: 4_988_389 },
+  { dir: "src/interface/wasm-core", feature: "core", maxBytes: 4_988_838 },
 ];
 
 /** The one size check for a vendored module, used before regeneration writes

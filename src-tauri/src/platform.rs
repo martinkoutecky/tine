@@ -127,11 +127,11 @@ fn copy_asset_file(path: &std::path::Path) -> Result<(), String> {
         #[cfg(target_os = "linux")]
         if matches!(*context, Some(ClipboardContext::X11(_))) {
             // clipboard-rs answers a paste in one request. One over the server's limit ends its thread, which still
-            // owns the clipboard and then answers no format: offer only what fits beside the 24-byte header.
+            // owns the clipboard and then answers no format: offer only what fits, padded, beside the 28-byte header.
             let (server, _) = x11rb::connect(None).map_err(|e| e.to_string())?;
             let limit = x11rb::connection::RequestConnection::maximum_request_bytes(&server);
             contents
-                .retain(|content| !matches!(content, Other(_, bytes) if bytes.len() + 24 > limit));
+                .retain(|content| !matches!(content, Other(_, bytes) if bytes.len().next_multiple_of(4) + 28 > limit));
         }
         context
             .as_ref()
