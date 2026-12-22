@@ -4,7 +4,7 @@ import { pageIconPropertyInUse, readPageIconProperty } from "../pageIconBatch";
 import { Rich } from "../i18n/Rich";
 import { openRouteInNewWindow, workspaceWindowsSupported } from "../workspaceWindows";
 import { reportUiFailure } from "../uiFailure";
-import { For, Show, Switch, Match, createEffect, createSignal, onCleanup, type JSX } from "solid-js";
+import { For, Show, Switch, Match, createEffect, createMemo, createSignal, on, onCleanup, type JSX } from "solid-js";
 import { contextMenu, closeContextMenu, isFavorite, toggleFavorite, openPageProps, openBlockProps, openExportModal, openPdfExport, type ContextMenuAction, type SheetCellRemoveCtx, pageActions } from "../ui";
 import { isMobilePlatform } from "../nativeChrome";
 import { touchPrimary } from "../inputCapability";
@@ -19,9 +19,9 @@ import { carryDay } from "./carry";
 import { sharesPageName } from "../conflictQueue";
 import { journalClock } from "../journal";
 import { BLOCK_COLOR_NAMES, BLOCK_COLOR_SWATCH } from "../blockColors";
-import { blockSubtreeMarkdown, deleteBlock, withUndoUnit, setBlockProperty, setPageProperty, toggleBlockProperty, toggleOwnNumberedList, isOwnNumberedList, blockProperty, blockWritable, setCollapsedTrees, flushPage, deletePage, restoreTodayJournalInFeed, reportPageLoadRefusal, blockPageReadOnly, loadedDayDestination, loadedPage, buildClipboardPayload, insertOutlineBefore, blockExternalId, isConflicted, pageEditable, pageInstanceGeneration, pageReadOnly, threadRootOf, node as docNode, startEditing } from "../document";
-import { deleteSelection, commandTargetIds, selectionClaim, selectionMarkdown, setSelectionHeading, menuTargetIds } from "./selection";
-import { markCommandConsumer, menuSection, menuSectionItems, runCommand, type MenuSectionRenderer } from "./commandRegistry";
+import { blockSubtreeMarkdown, deleteBlock, withUndoUnit, setBlockProperty, setPageProperty, toggleOwnNumberedList, isOwnNumberedList, blockProperty, blockWritable, setCollapsedTrees, flushPage, deletePage, restoreTodayJournalInFeed, reportPageLoadRefusal, blockPageReadOnly, loadedDayDestination, loadedPage, buildClipboardPayload, insertOutlineBefore, liveWriteTarget, blockExternalId, isConflicted, pageEditable, pageInstanceGeneration, pageReadOnly, threadRootOf, node as docNode, startEditing } from "../document";
+import { deleteSelection, commandTargetIds, hasSelection, selectedIds, selectionClaim, selectionMarkdown, setSelectionHeading, menuTargetIds } from "./selection";
+import { markCommandConsumer, menuSection, menuSectionItems, runCommand, type MenuActionItem, type MenuSectionRenderer } from "./commandRegistry";
 markCommandConsumer();
 import { imeOwnsKey } from "../base/shortcutKey";
 import { focusOnMount } from "./focusOnMount";
@@ -306,12 +306,10 @@ function ActionMenu(props: { items: readonly ContextMenuAction[]; close: () => v
 /** "Show children as → Outline / Grid / Table" — flips the block's `tine.view` so its
  *  child bullets render as a sheet (or back to an outline). Shared by the plain-bullet
  *  BlockMenu and the in-sheet SheetCellMenu so both entry points behave identically. */
-function ShowChildrenAsSubmenu(props: { id: string; close: () => void }): JSX.Element {
+function ShowChildrenAsSubmenu(props: { id: string; act: MenuAct }): JSX.Element {
   const view = () => blockProperty(props.id, "tine.view") ?? "outline";
-  const setView = (next: "outline" | "grid" | "table") => {
-    setBlockProperty(props.id, "tine.view", next === "outline" ? null : next);
-    props.close();
-  };
+  const setView = (next: "outline" | "grid" | "table") =>
+    props.act(() => { setBlockProperty(props.id, "tine.view", next === "outline" ? null : next); });
   const label = (view: "outline" | "grid" | "table", active: boolean) => t("context-menu-child-view", { view, active: active ? "yes" : "no" });
   return (
     <div class="ctx-item ctx-submenu">
@@ -324,6 +322,9 @@ function ShowChildrenAsSubmenu(props: { id: string; close: () => void }): JSX.El
     </div>
   );
 }
+
+/** Runs one menu entry and closes the menu. */
+type MenuAct = (run: () => void) => void;
 
 interface MenuAction {
   id?: string;
@@ -347,32 +348,40 @@ function CopyAsSubmenu(props: { items: MenuAction[]; page?: boolean; close: () =
 }
 
 function BlockMenu(props: { id: string; x: number; y: number; close: () => void }): JSX.Element {
+  // The block and whether it stood for a multi-selection are fixed as the menu opens, and asked again at each
+  // click: an outside change can have put another block under the same key.
+  const opened = createMemo(on(() => props.id, id => ({ target: liveWriteTarget(id), multi: menuTargetIds(id).length > 1 })));
+  const act: MenuAct = run => { if (opened().target()) run(); props.close(); };
+  // A heading command applies to the active selection when there is one (GH #240).
+  const setHeading = (state: Parameters<typeof setSelectionHeading>[1]) => {
+    if (hasSelection()) { setSelectionHeading(props.id, state); props.close(); }
+    else act(() => { setSelectionHeading(props.id, state); });
+  };
   // Margin dialogue: words selected in this block's rendered text when the menu
   // opened (the menu's own focus change can clear the DOM selection later).
   const commentSelection = runCommand("comment/capture-rendered-selection", props.id) ?? null;
   const hasChildren = () => (docNode(props.id)?.children.length ?? 0) > 0;
   const readOnly = () => blockPageReadOnly(props.id);
-  // A heading command applies to the active selection when there is one (GH #240).
   const headingsWritable = () => commandTargetIds(false, props.id).every(blockWritable);
   return (
     <>
       <Show when={!readOnly()}>
         {/* Color row */}
-        <ColorPalette id={props.id} close={props.close} />
+        <ColorPalette id={props.id} act={act} />
       </Show>
 
       <Show when={headingsWritable()}>
         {/* Heading row */}
         <div class="ctx-row ctx-headings">
-          <button class="ctx-h" title={t("context-menu-ui-automatic-heading")} onClick={() => { setSelectionHeading(props.id, true); props.close(); }}>{t("context-menu-ui-auto")}</button>
+          <button class="ctx-h" title={t("context-menu-ui-automatic-heading")} onClick={() => setHeading(true)}>{t("context-menu-ui-auto")}</button>
           <For each={[1, 2, 3, 4, 5, 6]}>
             {(h) => (
-              <button class="ctx-h" title={t("context-menu-ui-heading", { h: h })} onClick={() => { setSelectionHeading(props.id, h); props.close(); }}>
+              <button class="ctx-h" title={t("context-menu-ui-heading", { h: h })} onClick={() => setHeading(h)}>
                 H{h}
               </button>
             )}
           </For>
-          <button class="ctx-h" title={t("context-menu-ui-remove-heading")} onClick={() => { setSelectionHeading(props.id, null); props.close(); }}>
+          <button class="ctx-h" title={t("context-menu-ui-remove-heading")} onClick={() => setHeading(null)}>
             ⌫
           </button>
         </div>
@@ -380,7 +389,7 @@ function BlockMenu(props: { id: string; x: number; y: number; close: () => void 
 
       <Show when={!readOnly() || headingsWritable()}><div class="ctx-sep" /></Show>
 
-      <For each={blockActions(props.id, props.x, props.y, commentSelection)}>
+      <For each={blockActions(props.id, props.x, props.y, opened(), commentSelection)}>
         {(it) => (
           <div
             class="ctx-item"
@@ -396,22 +405,22 @@ function BlockMenu(props: { id: string; x: number; y: number; close: () => void 
           block actually has children to lay out. */}
       <Show when={hasChildren() && !readOnly()}>
         <div class="ctx-sep" />
-        <ShowChildrenAsSubmenu id={props.id} close={props.close} />
+        <ShowChildrenAsSubmenu id={props.id} act={act} />
       </Show>
 
       <div class="ctx-sep" />
-      <MakeTemplate id={props.id} close={props.close} />
+      <MakeTemplate id={props.id} target={opened().target} close={props.close} />
     </>
   );
 }
 
-function ColorPalette(props: { id: string; close: () => void }): JSX.Element {
+function ColorPalette(props: { id: string; act: MenuAct }): JSX.Element {
   return (
     <div class="ctx-row ctx-colors">
       <button
         class="ctx-color ctx-color-none"
         title={t("context-menu-ui-no-background")}
-        onClick={() => { setBlockProperty(props.id, "background-color", null); props.close(); }}
+        onClick={() => props.act(() => { setBlockProperty(props.id, "background-color", null); })}
       >
         ✕
       </button>
@@ -421,7 +430,7 @@ function ColorPalette(props: { id: string; close: () => void }): JSX.Element {
             class="ctx-color"
             title={c}
             style={{ background: BLOCK_COLOR_SWATCH[c] }}
-            onClick={() => { toggleBlockProperty(props.id, "background-color", c); props.close(); }}
+            onClick={() => props.act(() => { setBlockProperty(props.id, "background-color", blockProperty(props.id, "background-color") === c ? null : c); })}
           />
         )}
       </For>
@@ -448,11 +457,13 @@ function SheetCellMenu(props: { id: string; surfaceId?: string; remove?: SheetCe
     props.close();
   };
 
+  const act: MenuAct = run => { run(); props.close(); };
+
   return (
     <>
-      <ColorPalette id={props.id} close={props.close} />
+      <ColorPalette id={props.id} act={act} />
       <div class="ctx-sep" />
-      <ShowChildrenAsSubmenu id={props.id} close={props.close} />
+      <ShowChildrenAsSubmenu id={props.id} act={act} />
       <div
         class="ctx-item"
         onClick={addChild}
@@ -521,7 +532,7 @@ function BlockRefMenu(props: {
 // an inline name field (+ an "Include parent block" toggle when the block has
 // children), and on submit marks the block with `template:: <name>`. The block
 // stays where it is; that property is the template. Insert it later via `/<name>`.
-function MakeTemplate(props: { id: string; close: () => void }): JSX.Element {
+function MakeTemplate(props: { id: string; target: () => string | null; close: () => void }): JSX.Element {
   const [editing, setEditing] = createSignal(false);
   const [name, setName] = createSignal("");
   // OG default: the toggle starts ON when the block has children — the named
@@ -536,8 +547,7 @@ function MakeTemplate(props: { id: string; close: () => void }): JSX.Element {
     // The menu can close or be replaced while the name inventory is read, and
     // `props` then reads through a retired `Match` accessor (it throws, or names
     // another block). Everything the submission needs is captured here (I-20).
-    const id = props.id;
-    const close = props.close;
+    const { id, target, close } = props;
     const asksToOmitParent = hasChildren() && !includeParent();
     const owner = bindingOwner();
     let existing;
@@ -552,6 +562,7 @@ function MakeTemplate(props: { id: string; close: () => void }): JSX.Element {
       pushToast(msg("context-menu-ui-a-template-named-already-exists", { title: title }), "error");
       return;
     }
+    if (!target()) return close();
     // A permission/read-only change can land while the name read is pending.
     if (!blockWritable(id)) {
       reportUiFailure("template-write", "read-only");
@@ -992,20 +1003,26 @@ function RenamePage(props: {
 
 /** Add the block to Favorites, or remove it when it already is one (GH #725).
  *  Membership is the durable id's: a block without an `id::` yet is not a favorite. */
-function favoriteAction(id: string): MenuAction {
+function favoriteAction(id: string): MenuActionItem {
   const durable = blockExternalId(id);
   return durable && isFavoriteBlock(durable)
     ? { label: msg("favorites-block-remove-action"), run: () => unfavoriteBlock(durable) }
     : { label: msg("favorites-block-action"), run: () => void favoriteBlock(id) };
 }
 
-function blockActions(id: string, x: number, y: number, commentSelection: unknown = null): MenuAction[] {
-  const ids = menuTargetIds(id);
-  const multi = ids.length > 1;
+function blockActions(id: string, x: number, y: number, { target, multi }: { target: () => string | null; multi: boolean }, commentSelection: unknown): MenuAction[] {
+  // An install carries the selection, so a multi menu reads it again; the pointer's block is only `target`'s to name.
+  const ids = multi ? selectedIds() : [id];
   const commentRoot = threadRootOf(id);
   const commentParent = commentRoot ? docNode(commentRoot)!.parent! : id;
   const owns = multi ? selectionClaim() : () => true; // the selection this menu opened on
-  const authorActions = menuSectionItems("block-author", { ids });
+  const one = (run: () => void) => () => { if (target()) run(); };
+  const all = !multi ? one : (run: () => void) => () => {
+    if (ids.length && owns()) run();
+    else pushToast(msg("document-block-changed"), "error");
+  };
+  const section = (guard: typeof one, items: readonly MenuActionItem[]) => items.map(item => ({ ...item, run: guard(item.run) }));
+  const authorActions = section(all, menuSectionItems("block-author", { ids }));
   const text = () => multi ? selectionMarkdown() : blockSubtreeMarkdown(id, 0, true, copyStripCollapsed());
   const copy = () => reportCopy(copyBlockOutline("copy", text(), buildClipboardPayload(ids)), msg("context-menu-ui-copied", { count: ids.length }));
   const writable = ids.every(blockWritable);
@@ -1021,66 +1038,66 @@ function blockActions(id: string, x: number, y: number, commentSelection: unknow
   if (!writable) {
     return [
       ...authorActions,
-      { label: msg("context-menu-ui-open-in-sidebar"), run: () => open(id, "sidebar") },
-      { label: msg("context-menu-ui-zoom-into-block"), run: () => open(id) },
-      { label: msg("context-menu-ui-open-in-new-tab"), run: () => { open(id, "background"); pushToast(msg("links-opened-in-new-tab")); } },
-      { label: msg("context-menu-ui-copy", { count: ids.length }), run: copy },
+      { label: msg("context-menu-ui-open-in-sidebar"), run: one(() => open(id, "sidebar")) },
+      { label: msg("context-menu-ui-zoom-into-block"), run: one(() => open(id)) },
+      { label: msg("context-menu-ui-open-in-new-tab"), run: one(() => { open(id, "background"); pushToast(msg("links-opened-in-new-tab")); }) },
+      { label: msg("context-menu-ui-copy", { count: ids.length }), run: all(copy) },
       {
         label: msg("context-menu-ui-copy-export-as"),
-        run: () => {
+        run: all(() => {
           openExportModal(ids);
-        },
+        }),
       },
     ];
   }
   return [
-    { label: msg("context-menu-ui-open-in-sidebar"), run: () => open(id, "sidebar") },
-    { label: msg("context-menu-ui-zoom-into-block"), run: () => open(id) },
-    { label: msg("context-menu-ui-open-in-new-tab"), run: () => { open(id, "background"); pushToast(msg("links-opened-in-new-tab")); } },
+    { label: msg("context-menu-ui-open-in-sidebar"), run: one(() => open(id, "sidebar")) },
+    { label: msg("context-menu-ui-zoom-into-block"), run: one(() => open(id)) },
+    { label: msg("context-menu-ui-open-in-new-tab"), run: one(() => { open(id, "background"); pushToast(msg("links-opened-in-new-tab")); }) },
     // Margin dialogue (vision §3.7): comment on the words selected in this block.
-    ...menuSectionItems("block-comments", { multi, commentParent, commentSelection }),
+    ...section(one, menuSectionItems("block-comments", { multi, commentParent, commentSelection })),
     // GH #164: in the WRITABLE arm only; the read-only arm returned above.
-    { label: msg("context-menu-ui-properties"), run: () => openBlockProps(id, x, y) },
+    { label: msg("context-menu-ui-properties"), run: one(() => openBlockProps(id, x, y)) },
     ...authorActions,
     // The keyboard route to "a block above this one" is Enter at offset 0, which
     // splits; a code block owns its Enter key, so a code block first on a page
     // (or first in any subtree) left the top unreachable (GH #480).
     {
       label: msg("context-menu-ui-insert-block-above"),
-      run: () => {
+      run: one(() => {
         const inserted = insertOutlineBefore(id, [{ raw: "", children: [] }]);
         if (inserted) startEditing(inserted, 0);
-      },
+      }),
     },
     // OG lists these as top-level rows (content.cljs block-context-menu-content:
     // Copy block ref, Copy block embed, Copy block URL), not behind a submenu (GH #725).
-    { label: multi ? msg("context-menu-ui-copy-block-refs") : msg("context-menu-ui-copy-block-ref"), run: () => void copyBlockLink(ids, "ref") },
-    { label: multi ? msg("context-menu-ui-copy-block-embeds") : msg("context-menu-ui-copy-block-embed"), run: () => void copyBlockLink(ids, "embed") },
-    { label: msg("context-menu-ui-copy-link"), run: () => void copyTineLink({ blocks: ids }) },
-    ...(!multi ? [favoriteAction(id)] : []),
-    { label: msg("context-menu-ui-copy", { count: ids.length }), run: copy },
+    { label: multi ? msg("context-menu-ui-copy-block-refs") : msg("context-menu-ui-copy-block-ref"), run: all(() => void copyBlockLink(ids, "ref")) },
+    { label: multi ? msg("context-menu-ui-copy-block-embeds") : msg("context-menu-ui-copy-block-embed"), run: all(() => void copyBlockLink(ids, "embed")) },
+    { label: msg("context-menu-ui-copy-link"), run: all(() => void copyTineLink({ blocks: ids })) },
+    ...(!multi ? section(one, [favoriteAction(id)]) : []),
+    { label: msg("context-menu-ui-copy", { count: ids.length }), run: all(copy) },
     // Open the export modal for the whole selection (if this block is part of a
     // multi-selection) or just this block's subtree — preview + indent/remove opts.
     {
       label: msg("context-menu-ui-copy-export-as"),
-      run: () => {
+      run: all(() => {
         openExportModal(ids);
-      },
+      }),
     },
-    ...menuSectionItems("block-sheet", { id }),
+    ...section(one, menuSectionItems("block-sheet", { id })),
     {
       label: msg("context-menu-ui-cut", { count: ids.length }),
-      run: () => {
+      run: all(() => {
         void cutBlocks(ids, text(), () => !multi || owns() ? text() : "", () => multi ? deleteSelection() : deleteBlock(id))
           .catch(() => pushToast(msg("context-menu-ui-couldn-t-cut-clipboard-write-failed", { count: ids.length }), "error"));
-      },
+      }),
     },
     {
       label: numbered ? msg("context-menu-ui-remove-numbered-list") : msg("context-menu-ui-numbered-list"),
-      run: () => mutate("number-selection", toggleOwnNumberedList),
+      run: all(() => mutate("number-selection", toggleOwnNumberedList)),
     },
-    { label: msg("context-menu-ui-collapse-all"), run: () => setCollapsedTrees(ids, true) },
-    { label: msg("context-menu-ui-expand-all"), run: () => setCollapsedTrees(ids, false) },
+    { label: msg("context-menu-ui-collapse-all"), run: all(() => setCollapsedTrees(ids, true)) },
+    { label: msg("context-menu-ui-expand-all"), run: all(() => setCollapsedTrees(ids, false)) },
     ...(tmplName
       ? [
           {
@@ -1089,6 +1106,6 @@ function blockActions(id: string, x: number, y: number, commentSelection: unknow
           },
         ]
       : []),
-    { label: msg("context-menu-ui-delete", { count: ids.length }), run: () => { if (multi ? owns() : blockWritable(id)) multi ? deleteSelection() : deleteBlock(id); }, danger: true },
+    { label: msg("context-menu-ui-delete", { count: ids.length }), run: all(() => { if (multi) deleteSelection(); else deleteBlock(id); }), danger: true },
   ];
 }

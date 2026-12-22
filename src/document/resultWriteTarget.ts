@@ -67,7 +67,7 @@ function blockInRead({ id, stamp, dto }: ResultRow, page: PageDto): BlockDto | n
 
 /** What a deferred control writes to, asked at its commit; null after a notice.
  * A result row is resolved again from its opening descriptor. A live id (an open
- * property draft, a breadcrumb ancestor, the query editor's own pickers) keeps
+ * property draft, a breadcrumb ancestor, a block menu, the query editor's own pickers) keeps
  * that exact block while its page is the same loaded instance: hydration or
  * replacement retires it, the user's own edits do not. */
 export function liveWriteTarget(from: string | ResultRow): () => string | null {
@@ -77,7 +77,7 @@ export function liveWriteTarget(from: string | ResultRow): () => string | null {
   return () => {
     const live = !bindingCurrent(binding) ? null : row ? resolveResultRow(row)
       : opened && node(id) === opened && pageInstanceGeneration(opened.page) === instance ? opened : null;
-    if (!live) noticeChangedResults(1);
+    if (!live) row ? noticeChangedResults(1) : pushToast(t("document-block-changed"), "error");
     return live?.id ?? null;
   };
 }

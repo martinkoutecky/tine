@@ -1,29 +1,36 @@
 import { msg } from "../i18n";
 import { onNavigationNotice, revealOutlineBlock } from "../navigation/leaf";
 import { installEditEffects, blockIsGridView, blockIsOpaqueSheetView, blockSubtreeMarkdown, commentsFirst, cycleTasks, deleteRoots, depthsOf, indentRoots, mergeBlocks, moveRoots, node, outdentRoots, registerSelectedRootsProvider, selectionOrder, setHeadings, type HeadingState, type OutlineScope, activeSurface, editingId, endEdit } from "../document";
-import { batch, createSignal, createRoot, createMemo, createComputed, getOwner, onCleanup, onMount, on, runWithOwner, untrack, type Accessor } from "solid-js";
+import { batch, createSignal, createRoot, createMemo, createComputed, getOwner, onCleanup, onMount, runWithOwner, untrack, type Accessor } from "solid-js";
 import { ChangeKeyRegistry } from "../changeKeyRegistry";
 import { checkEditorFocus } from "./editorFocus";
 import { cellSel, writeCellSel, type SheetSel } from "./cellSelection";
 import { captureBinding, clearOnBindingInvalidated } from "../binding";
 import { copyStripCollapsed } from "../prefs/state";
 import { pushToast } from "../toasts";
-import { activeDocument, queryAllWindows, requestFrame } from "../windowRealm";
+import { activeWindow, queryAllWindows, requestFrame, useOwnerWindow } from "../windowRealm";
 
 // An edit that starts: the cell selection yields (unless the owner starts with `sheet:`), then the block selection.
 installEditEffects(checkEditorFocus, owner => owner?.startsWith("sheet:") ? clearSelection() : retireSelection());
 // I-20: selected ids and cells name blocks of the bound graph; a same-id block in the next
 // graph must not inherit the selection (Delete would remove it).
 clearOnBindingInvalidated(retireSelection);
-// Eviction keeps the pages of selected blocks loaded.
-registerSelectedRootsProvider(topSelected);
+// Eviction keeps the pages of selected blocks loaded; an install carries the selection to their new keys.
+registerSelectedRootsProvider(selectionHold);
 onNavigationNotice(notice => { if (notice.kind === "pane-focus-changed") retireSelection(); });
 
 let activeSelectionScope: OutlineScope | null = null;
-/** `embed`: its host block, and the exact text there that shows it (undefined where the host does not spell it out). */
-type SelectionSurface = { route: unknown; parent?: SelectionSurface; embed?: { host: string; text: () => string | undefined } };
+/** `embed` watches, under the caller's Solid owner, for the text that shows it to leave its host, then calls `end`. */
+type SelectionSurface = { document: Document; route: unknown; parent?: SelectionSurface; embed?: (end: () => void) => void };
 let cellPlace: SelectionSurface | undefined;
-let releaseEmbeds: (() => void) | undefined;
+const [cellOrigin, setCellOrigin] = createSignal<SelectionSurface>();
+// The outer place of the selected cells. It watches the enclosing embeds for as long as the selection
+// lasts, even while the sheet is folded or scrolled out; a read inside a batch installs the watches there.
+const cellHome = createRoot(() => createMemo(() => {
+  let place = cellOrigin();
+  for (; place?.parent; place = place.parent) place.embed?.(clearCellSelection);
+  return place;
+}));
 // Ifods deliberately retires selection on every route change; Logseq comparison is in the receipt.
 const selectionSurfaces = new Map<string, SelectionSurface>();
 let selectedSurfaces: Set<SelectionSurface> | undefined;
@@ -36,8 +43,9 @@ let selectedSurfaceKey: string | undefined;
  * render effects have registered an equivalent place. O(1) plus notifications.
  * Call under the component's Solid owner; `parent` is its enclosing SurfaceContext key. */
 export function ownSelectionSurface<T>(surface: string, route?: () => T, parent?: string, options?: { equals?: (a: T, b: T) => boolean; embed?: SelectionSurface["embed"] }): void {
+  const { document } = useOwnerWindow();
   createComputed(() => {
-    const owner: SelectionSurface = { route: route?.(), parent: parent ? selectionSurfaces.get(parent) : undefined, embed: options?.embed };
+    const owner: SelectionSurface = { document, route: route?.(), parent: parent ? selectionSurfaces.get(parent) : undefined, embed: options?.embed };
     selectionSurfaces.set(surface, owner);
     onCleanup(() => {
       if (selectionSurfaces.get(surface) === owner) selectionSurfaces.delete(surface);
@@ -64,20 +72,19 @@ export function selectionScope(): OutlineScope | null { return activeSelectionSc
 
 const [selAnchor, setSelAnchor] = createSignal<string | null>(null);
 const [selFocus, setSelFocus] = createSignal<string | null>(null);
-// The interval is the whole outline (GH #793). Blank-space Ctrl/Cmd+A: a fresh
-// object per gesture over frozen roots, so a pending Cut knows its own. Ladder
-// top: whole while the topology keeps the same `tops` array (it is reused only
-// while the top-level rows stay equal); once a refresh changed them it selects
-// nothing, even if the old rows return. Endpoint ids cannot say "whole" when a
-// query lists a row twice.
-type Whole = { tops?: readonly string[] };
-const [whole, setWhole] = createSignal<false | Whole>(false);
-const [selectionView, setSelectionView] = createSignal<{ id: string; scope: OutlineScope | null } | null>(null);
+/** One selection gesture; each makes a fresh object. `whole`: the interval is
+ * the whole outline (GH #793), which endpoint ids cannot say when a query lists
+ * a row twice; `blank` over frozen roots (a pending Cut knows its own gesture),
+ * else the ladder's top. `held`: the roots it chose, noted once the outline
+ * first changes under it. From then on it selects those roots or nothing. */
+type Choice = { whole?: { blank: boolean }; held?: readonly string[] };
+const [choice, setChoice] = createSignal<Choice>({});
+const [selectionView, setSelectionView] = createSignal<{ id: string; scope: OutlineScope | null; document: Document } | null>(null);
 
 // View topology belongs to the selection, not its moving endpoints. Rebuild
 // only when the view/tree changes; keypresses use its index and subtree ends.
 let topologyGeneration = 0;
-const selectionTopology = createRoot(() => createMemo((last?: { tops: readonly string[] }) => {
+const selectionTopology = createRoot(() => createMemo(() => {
   const view = selectionView();
   const order = view ? selectionOrder(view.id, view.scope) : [];
   const index = new Map<string, number>();
@@ -86,7 +93,6 @@ const selectionTopology = createRoot(() => createMemo((last?: { tops: readonly s
   const previous: number[] = [];
   const stack: number[] = [];
   const stacked = new Map<string, number>();
-  const tops: string[] = [];
   const depths = depthsOf(order);
   for (let at = 0; at < order.length; at++) {
     let ancestor: number | undefined;
@@ -99,7 +105,6 @@ const selectionTopology = createRoot(() => createMemo((last?: { tops: readonly s
       end[popped] = at - 1;
       stacked.delete(order[popped]);
     }
-    if (ancestor === undefined) tops.push(order[at]);
     stacked.set(order[at], stack.length);
     stack.push(at);
     let prev = at - 1;
@@ -112,8 +117,7 @@ const selectionTopology = createRoot(() => createMemo((last?: { tops: readonly s
     previous.push(prev);
   }
   for (const at of stack) end[at] = order.length - 1;
-  return { order, index, end, previous, tops: last && sameIds(last.tops, tops) ? last.tops : tops, generation: ++topologyGeneration,
-    duplicates: index.size !== order.length };
+  return { order, index, end, previous, generation: ++topologyGeneration, duplicates: index.size !== order.length };
 }));
 
 function nestedGridRoot(id: string, index: ReadonlyMap<string, number>, scope: OutlineScope | null): boolean {
@@ -130,18 +134,39 @@ function nestedGridRoot(id: string, index: ReadonlyMap<string, number>, scope: O
 // Keep that interval, rather than enumerating its old contents on every key.
 // Repeated query rows need an explicit union of their subtrees; distinct query
 // rows use the same interval and ancestor membership as an ordinary outline.
-const selectionState = createRoot(() => createMemo(() => {
+type SelectionState = { choice: Choice; topology: ReturnType<typeof selectionTopology>; lo: number; hi: number;
+  exact: { roots: string[]; rootSet: Set<string> } | null };
+const selectionState = createRoot(() => createMemo((last?: SelectionState) => {
+  const now = selectionInterval();
+  // A new gesture chooses from what is shown now: nothing to compare, per key or drag step.
+  if (last && last.choice === now.choice && last.topology !== now.topology) now.choice.held ??= heldBy(last);
+  const { held } = now.choice;
+  if (!held) return now;
+  const roots = selectionRoots(now)!;
+  if (sameIds(roots, held)) return now;
+  const chosen = new Set(held), shown = held.filter(id => !ancestorIn(id, chosen));
+  if (sameIds(roots, shown)) return now;
+  // Rows a refresh took away for the moment select nothing until they return. Any
+  // other difference ends the selection, even if the old rows return.
+  if (shown.every(id => now.topology.index.has(id))) now.choice.held = [];
+  return { ...now, lo: 0, hi: -1, exact: null };
+}));
+const heldBy = (state: SelectionState) => { const roots = selectionRoots(state)!; return roots.length ? roots : undefined; };
+function ancestorIn(id: string, roots: ReadonlySet<string>): boolean {
+  for (let p = node(id)?.parent; p; p = node(p)?.parent) if (roots.has(p)) return true;
+  return false;
+}
+
+function selectionInterval(): SelectionState {
   const a = selAnchor();
   const f = selFocus();
+  const gesture = choice();
   const topology = selectionTopology();
   const { order, index, end, duplicates } = topology;
   const i = a ? index.get(a) : undefined;
   const j = f ? index.get(f) : undefined;
   let lo = 0, hi = -1;
-  const w = whole();
-  // A marker alone answers what is selected: the whole outline while it still
-  // names these top-level rows, nothing once a refresh changed them.
-  if (w) { if (!w.tops || w.tops === topology.tops) hi = order.length - 1; }
+  if (gesture.whole) hi = order.length - 1;
   else if (i !== undefined && j !== undefined) {
     lo = Math.min(i, j);
     let last = order[Math.max(i, j)];
@@ -156,9 +181,9 @@ const selectionState = createRoot(() => createMemo(() => {
   } else if (a !== null && a === f && nestedGridRoot(a, index, selectionView()?.scope ?? null)) {
     // A nested grid sits inside an opaque sheet, so page/outline order stops at its
     // enclosing sheet; carry it as a real root of the snapshot in O(1) cached reads.
-    return { topology, lo, hi, exact: { roots: [a], rootSet: new Set([a]) } };
+    return { choice: gesture, topology, lo, hi, exact: { roots: [a], rootSet: new Set([a]) } };
   }
-  if (!duplicates) return { topology, lo, hi, exact: null };
+  if (!duplicates) return { choice: gesture, topology, lo, hi, exact: null };
   // O(view rows in range): keep the selected roots only. Membership is an
   // ancestor walk and the descendant list is materialized on demand, so an
   // endpoint step never pays for folded subtrees.
@@ -169,18 +194,14 @@ const selectionState = createRoot(() => createMemo(() => {
   }
   // Query rows may list a child before its (folded) parent: keep only roots no
   // selected ancestor already carries, so each block is emitted once.
-  const covered = (id: string) => {
-    for (let p = node(id)?.parent; p; p = node(p)?.parent) if (rootSet.has(p)) return true;
-    return false;
-  };
-  if (roots.some(covered)) {
-    const kept = roots.filter((id) => !covered(id));
+  if (roots.some((id) => ancestorIn(id, rootSet))) {
+    const kept = roots.filter((id) => !ancestorIn(id, rootSet));
     rootSet.clear();
     for (const id of kept) rootSet.add(id);
     roots.splice(0, roots.length, ...kept);
   }
-  return { topology, lo, hi, exact: { roots, rootSet } };
-}));
+  return { choice: gesture, topology, lo, hi, exact: { roots, rootSet } };
+}
 
 /** Subtree ids of `roots` in display preorder; stops and returns null once more
  *  than `limit` ids would be listed, so callers can bound their work. */
@@ -323,7 +344,12 @@ export function selectBlock(id: string, scope: OutlineScope | null = null, surfa
   selectAllHead = null;
   keyboardPath = [];
   keyboardTopology = null;
-  batch(() => { setSelectionView({ id, scope }); setSelAnchor(id); setSelFocus(id); setWhole(false); });
+  batch(() => {
+    setSelectionView({ id, scope, document: owner?.document ?? activeWindow().document });
+    setSelAnchor(id);
+    setSelFocus(id);
+    setChoice({ held: [id] });
+  });
 }
 
 /** A rendered outline and its selection lifetime. */
@@ -334,38 +360,52 @@ export interface OutlineSelectionTarget {
 export function clearSelection() {
   selectedSurfaces = undefined;
   selectedSurfaceKey = undefined;
-  batch(() => { setSelAnchor(null); setSelFocus(null); setSelectionView(null); setWhole(false); });
+  batch(() => { setSelAnchor(null); setSelFocus(null); setSelectionView(null); setChoice({}); });
   activeSelectionScope = null;
   selectAllHead = null;
   keyboardPath = [];
   keyboardTopology = null;
 }
 function retireSelection() { clearSelection(); clearCellSelection(); }
+/** Input in another window than the selection's ends it before that window reads it. O(1). */
+export function enterSelectionDocument(document: Document): void {
+  const home = untrack(selectionView)?.document ?? cellPlace?.document;
+  if (home && home !== document) retireSelection();
+}
+/** The held roots and what an install does to them: each has one new key, or the selection ends. O(selected roots). */
+function selectionHold() {
+  const held = choice().held ?? topSelected(), focus = selFocus();
+  const reversed = held.length > 1 && !!focus && (focus === held[0] || ancestorIn(focus, new Set([held[0]])));
+  return { ids: held, advance(change: { resolve(id: string): string | null }) {
+    const keys = held.map(id => change.resolve(id)).filter(id => id !== null);
+    if (keys.length !== held.length) return clearSelection();
+    const { whole } = choice(), view = selectionView()!;
+    const first = keys[0], last = keys[keys.length - 1], anchor = reversed ? last : first;
+    if (whole?.blank) activeSelectionScope = frozenScope(Object.getPrototypeOf(view.scope), keys);
+    if (selectAllHead) selectAllHead = anchor;
+    batch(() => {
+      setSelectionView({ ...view, id: anchor, scope: activeSelectionScope });
+      setSelAnchor(anchor);
+      setSelFocus(reversed ? first : last);
+      setChoice({ whole, held: keys });
+    });
+  } };
+}
 export function clearCellSelection() {
-  releaseEmbeds?.();
-  releaseEmbeds = cellPlace = undefined;
+  cellPlace = setCellOrigin(undefined);
   writeCellSel(null);
 }
 
-/** Installs a cell selection; the block selection and the edit yield first. An enclosing embed's text is
- * watched even while the sheet is folded or scrolled out: the selection ends once its host no longer contains it,
- * and outlives any other change of that host (its fold, its colour, text beside the embed). */
+/** Installs a cell selection; the block selection and the edit yield first. It ends once an enclosing embed's
+ * text leaves its host, and outlives any other change of that host (its fold, its colour, text beside the embed). */
 export function selectCells(sel: SheetSel): void {
   const owner = selectionSurfaces.get(sel.surfaceId);
   clearSelection();
   endEdit("select-block");
   if (owner && selectionSurfaces.get(sel.surfaceId) !== owner) return;
   if (untrack(cellSel)?.surfaceId !== sel.surfaceId) {
-    releaseEmbeds?.();
-    cellPlace = owner;
-    releaseEmbeds = owner?.parent && createRoot(stop => {
-      while (cellPlace?.parent) {
-        const { embed } = cellPlace, raw = () => embed && node(embed.host)?.raw, source = embed?.text() ?? raw();
-        if (source) createComputed(on(createMemo(() => raw()?.includes(source)), clearCellSelection, { defer: true }));
-        cellPlace = cellPlace.parent;
-      }
-      return stop;
-    }, null);
+    setCellOrigin(owner ?? { document: activeWindow().document, route: undefined });
+    cellPlace = untrack(cellHome);
   }
   writeCellSel(sel);
 }
@@ -375,13 +415,13 @@ export function extendSelectionTo(id: string, scope: OutlineScope | null = activ
   clearCellSelection();
   if (selAnchor() === null) {
     activeSelectionScope = scope;
-    setSelectionView({ id, scope });
+    setSelectionView({ id, scope, document: activeWindow().document });
     setSelAnchor(id);
   }
   if (scope !== activeSelectionScope || !selectionTopology().index.has(id)) return;
   selectAllHead = null;
   keyboardPath = [];
-  batch(() => { setWhole(false); setSelFocus(id); });
+  batch(() => { setChoice({}); setSelFocus(id); });
 }
 export function hasSelection(): boolean { return topSelected().length > 0; }
 /** Selected subtrees or just their roots, falling back to `pointer` when given, else to a live edit. */
@@ -398,7 +438,7 @@ export function menuTargetIds(id: string): string[] {
   return selected.length > 1 && selected.includes(id) ? selected : [id];
 }
 /** The blank-space Ctrl/Cmd+A gesture that made the selection, or null. O(1). */
-export function blankOutlineSelection(): object | null { const w = whole(); return w && !w.tops ? w : null; }
+export function blankOutlineSelection(): object | null { const { whole } = choice(); return whole?.blank ? whole : null; }
 /** Retire only the gesture that started the pending Cut. O(1). */
 export function releaseBlankSelection(gesture: object | null): void {
   if (gesture && gesture === blankOutlineSelection()) clearSelection();
@@ -448,7 +488,7 @@ export function moveSelection(dir: 1 | -1, extend: boolean) {
   const next = order[ni];
   selectAllHead = null;
   batch(() => {
-    setWhole(false);
+    setChoice({});
     setSelFocus(next);
     if (!extend) setSelAnchor(next);
   });
@@ -472,11 +512,11 @@ export function selectBlockSubtree(id: string, scope: OutlineScope | null = null
 export function expandBlockSelection(target?: OutlineSelectionTarget): boolean | undefined {
   if (target) {
     // Read the live roots once: a later result refresh must not change what Delete removes.
-    const scope: OutlineScope = Object.create(target.scope, { roots: { value: [...target.scope.roots] } });
+    const scope = frozenScope(target.scope, [...target.scope.roots]);
     const id = scope.roots.find(id => !!node(id));
     if (!id) return false;
     selectBlock(id, scope, target.surface);
-    selectWhole({});
+    selectWhole(true);
     return true;
   }
   if (blankOutlineSelection()) return;
@@ -484,18 +524,17 @@ export function expandBlockSelection(target?: OutlineSelectionTarget): boolean |
   const a = selAnchor();
   const f = selFocus();
   if (!a || !f) return;
-  const { order, index, end, tops } = selectionTopology();
+  const { order, index, end } = selectionTopology();
   // Whole-outline selection is the top of the ladder: a press keeps a live marker
   // and renews an expired one over the current rows. A page body keeps Beta's test.
-  const w = whole();
-  if (w) {
-    if (w.tops !== tops && order.length) selectWhole(ladderTop());
+  if (choice().whole) {
+    if (!hasSelection() && order.length) selectWhole();
     return;
   }
   if (order.length < 2) return;
   const { lo, hi } = selectionState();
   if (activeSelectionScope ? lo === 0 && hi === order.length - 1 : a === order[0] && end[index.get(f)!] === order.length - 1) {
-    if (activeSelectionScope) selectWhole(ladderTop());
+    if (activeSelectionScope) selectWhole();
     return;
   }
   let head = selectAllHead;
@@ -512,20 +551,21 @@ export function expandBlockSelection(target?: OutlineSelectionTarget): boolean |
       head = parent;
     } else {
       selectAllHead = null;
-      selectWhole(ladderTop());
+      selectWhole();
       return;
     }
   }
-  batch(() => { setSelAnchor(head); setSelFocus(head); });
+  batch(() => { setSelAnchor(head); setSelFocus(head); setChoice({}); });
   selectAllHead = head;
 }
 
-/** The ladder's whole-outline marker; a page body (no scope) keeps Beta's endpoints. */
-const ladderTop = (): Whole | false => activeSelectionScope ? { tops: selectionTopology().tops } : false;
+const frozenScope = (scope: OutlineScope, roots: string[]): OutlineScope => Object.create(scope, { roots: { value: roots } });
 function sameIds(a: readonly string[], b: readonly string[]) { return a === b || (a.length === b.length && a.every((id, at) => id === b[at])); }
-function selectWhole(marker: Whole | false) {
+/** The whole outline; at the ladder's top a page body (no scope) keeps Beta's endpoints. */
+function selectWhole(blank = false) {
   const { order } = selectionTopology();
-  batch(() => { setSelAnchor(order[0]); setSelFocus(order[order.length - 1]); setWhole(marker); });
+  const whole = activeSelectionScope ? { blank } : undefined;
+  batch(() => { setSelAnchor(order[0]); setSelFocus(order[order.length - 1]); setChoice({ whole }); });
 }
 
 /** Cycle every non-empty block in the active selection as one document
@@ -550,7 +590,7 @@ function scrollBlockRowIntoView(id: string) {
   requestFrame(undefined, () => {
     const sel = typeof CSS !== "undefined" && CSS.escape ? CSS.escape(id) : id;
     revealOutlineBlock(id);
-    const row = activeDocument().querySelector(`.ls-block[data-block-id="${sel}"] > .block-main`)
+    const row = activeWindow().document.querySelector(`.ls-block[data-block-id="${sel}"] > .block-main`)
       ?? queryAllWindows(`.ls-block[data-block-id="${sel}"] > .block-main`);
     row?.scrollIntoView({ block: "nearest" });
   });

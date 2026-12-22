@@ -691,6 +691,7 @@ export interface MessageArgs {
   "diff-rows-show-all-lines": { "line_count": string | number };
   "diff-rows-suggested": {};
   "diff-rows-unchanged": {};
+  "document-block-changed": {};
   "document-create-unreadable": { "hasOwner": number; "name": string | number; "owner": string | number };
   "document-draft-refused": { "name": string | number };
   "document-draft-unwritten": { "name": string | number };

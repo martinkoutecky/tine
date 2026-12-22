@@ -74,6 +74,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 
 ### Fixed
 - Ticking a task or editing a field in a query or in Linked References never changes a different block when the page was changed outside Tine a moment before. This does not yet cover a scheduled or deadline picker that was already open (UI-RESULT-ROW-OUTLINE).
+- After a page changes outside Tine, a selection stays on the blocks you chose. If one can no longer be identified, or something arrives between them, the selection ends instead of acting on other blocks (UI-HELD-SELECTION).
+- A block menu that was open when its block changed elsewhere does nothing and says so (UI-HELD-SELECTION).
+- A key or paste in another window no longer acts on this window's selection (UI-HELD-SELECTION).
+- Removing an embed ends the cell selection made in it, also in page properties; editing beside the embed keeps it (UI-SHEET-EMBED).
 - Leaving a sheet's page, closing its sidebar card, or removing the embed that shows it now clears its cell selection. Two cases still keep it: a block that holds two different embeds, and an embed in a page's header property. Delete, paste or typing could still change the sheet you had left (internal UI-SHEET-DEPARTURE).
 - Releasing a column line after leaving the sheet's page no longer resizes that sheet or selects a place there to insert a column (internal UI-SHEET-DEPARTURE).
 - Pages left out of a published site no longer use up its limits on sheets. A graph with many private tables and boards could publish its public ones as plain outlines (internal REG-PRIVATE-SHEET-LIMIT).
