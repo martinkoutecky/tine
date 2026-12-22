@@ -938,11 +938,9 @@ fn outline_request<'a, T: serde::Deserialize<'a>>(input: &'a str) -> Result<T, J
     }
     let mut decoder = serde_json::Deserializer::from_str(input);
     decoder.disable_recursion_limit();
-    let value = T::deserialize(&mut decoder)
-        .map_err(|e| JsValue::from_str(&format!("Invalid outline request: {e}")))?;
-    decoder
-        .end()
-        .map_err(|e| JsValue::from_str(&format!("Invalid outline request: {e}")))?;
+    let invalid = |e| JsValue::from_str(&format!("Invalid outline request: {e}"));
+    let value = T::deserialize(&mut decoder).map_err(invalid)?;
+    decoder.end().map_err(invalid)?;
     Ok(value)
 }
 
@@ -986,9 +984,7 @@ fn with_search<T>(
         let at = cache
             .iter()
             .position(|(q, p, _)| q == query && *p == remove_accents);
-        let at = if let Some(at) = at {
-            at
-        } else {
+        let at = at.unwrap_or_else(|| {
             if cache.len() == 4 {
                 cache.remove(0);
             }
@@ -998,7 +994,7 @@ fn with_search<T>(
                 tine_query::search_query::Matcher::parse_with_policy(query, remove_accents),
             ));
             cache.len() - 1
-        };
+        });
         f(&cache[at].2)
     })
 }
