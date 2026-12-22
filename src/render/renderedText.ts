@@ -42,6 +42,8 @@ export interface RenderedPiece { start: number; end: number; text: string; write
 
 interface PieceCollector {
   buf: RenderedPiece[]; format: Format; regions: () => BlockRegions;
+  /** The one row per field the block draws, in place of its first property group (`renderBlocks`). */
+  fields: [string, string][];
   /** `base`: the first byte in the block of the source being drawn. `unmarked`: a line drawn by itself (a property value,
    *  an annotation), so nothing in it marks its own element. `html`: the HTML drawn so far, before the sanitizer. */
   base: number; unmarked?: boolean; html: string[]; locked: boolean; host?: PieceHost;
@@ -494,8 +496,11 @@ export function shownBlock<C>(b: Block, o: RenderedTextOptions | null, p?: Block
       if (!o) return p!.properties(context!, b);
       if (o.removeProperties) return [];
       const c = collector, [s0, s1] = b.span ?? [0, 0];
+      // A field's value stands on its last line: among the block's own lines, or inside this quoted group.
+      const own = c?.fields === b.props;
       const rows = c && !c.locked && !c.regions().quarantined && !isAnnotationProperties(b.props)
-        ? c.regions().properties.filter(rp => rp.line[0] >= s0 && rp.line[1] <= s1) : [];
+        ? c.regions().properties.filter(rp => own ? rp.sheet_field !== false : rp.line[0] >= s0 && rp.line[1] <= s1) : [];
+      const last = new Map(rows.map(rp => [propertyKeyNorm(rp.key), rp]));
       // Find reads the rows PropertyRows draws: one per key, at its first place, with its last value.
       const drawn = c ? [...new Map(b.props.map(([k], i) => [propertyKeyNorm(k), i])).values()] : b.props.map((_, i) => i);
       let emitted = 0;
@@ -504,8 +509,10 @@ export function shownBlock<C>(b: Block, o: RenderedTextOptions | null, p?: Block
         if (isRenderHiddenProp(k, o.hiddenProperties)) return [];
         if (emitted++) emit("\n");
         if (!c) return [`${k}:: ${v}`];
-        const base = rows[i]?.key.toLowerCase() === k.toLowerCase() ? rows[i].value_range[0] : undefined;
-        const key = propertyKeyNorm(k);
+        const key = propertyKeyNorm(k), row = last.get(key);
+        // The drawn value keeps the odd spaces the region leaves out of its value.
+        const lead = row ? v.indexOf(row.value) : -1;
+        const base = lead < 0 ? undefined : row!.value_range[0] - UTF8.encode(v.slice(0, lead)).length;
         return [emit(key, "none", undefined, { property: key, selector: ".prop-key" }) + emit(":: ") + propertyValue(key, v, base, o)];
       });
     }
@@ -549,18 +556,18 @@ export function renderedBlockText(raw: string, format: Format, o: RenderedTextOp
   const prev = collector, prevSource = source;
   let regions: BlockRegions | undefined, bytes: Uint8Array | undefined;
   const active: PieceCollector | null = output === "pieces"
-    ? { buf: [], locked: isQuarantined(blocks), format, regions: () => regions ??= blockRegions(raw, format), base: 0, html: [] } : null;
+    ? { buf: [], locked: isQuarantined(blocks), format, regions: () => regions ??= blockRegions(raw, format), base: 0, html: [], fields: renderedProperties(blocks, format) } : null;
   collector = active;
   source = () => bytes ??= UTF8.encode(raw);
   try {
-    // Find reads what the row draws: one property group, and of a PDF annotation its first line alone.
-    const entries = active && renderedProperties(blocks, format);
+    // Find reads what the row draws: every field at the first property group, and of a PDF annotation its first line alone.
+    const group = blocks.find(b => b.kind === "properties");
     const line = active && isAnnotationProperties(facetsOf(raw, format).properties) ? authoredBlockLine(raw, format, "") : null;
     const lines = line === null ? [] : [lineText(line, sourceIn(line, blocks.find(b => b.kind !== "properties" && b.span?.[1])?.span)?.[0], o)];
     for (const b of blocks) {
-      if (active && (b.kind === "properties" ? b.props !== entries : line !== null)) continue;
+      if (active && (b.kind === "properties" ? b !== group : line !== null)) continue;
       const mark = active?.buf.length ?? 0;
-      const ls = shownBlock(b, o);
+      const ls = shownBlock(active && b.kind === "properties" ? { ...b, props: active.fields } : b, o);
       if (!ls.length || (isInlineFlow(b) && ls.every(l => !l.trim()))) { if (active) active.buf.length = mark; continue; }
       if (isInlineFlow(b) && blocks.length === 1 && ls.length === 1) {
         return active ? { text: ls[0], pieces: finalizePieces(active.buf, ls[0].length), html: active.html } : output === "lines" ? ls : ls[0];

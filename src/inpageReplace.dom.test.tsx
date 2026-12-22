@@ -1374,9 +1374,13 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
   });
 
   it.each<[name: string, raw: string, format: "md" | "org", hits: number, all: string]>([
-    ["a second property group", "a\nkey:: cat\nbody\nkey:: cat", "md", 1, "a\nkey:: X\nbody\nkey:: cat"],
-    ["a second group with its own key", "a\nkey:: cat\nbody\nother:: cat", "md", 1, "a\nkey:: X\nbody\nother:: cat"],
-    ["a second group in bold", "a\nkey:: cat\nbody\nkey:: **cat**", "md", 1, "a\nkey:: X\nbody\nkey:: **cat**"],
+    ["a property written twice", "a\nkey:: cat\nbody\nkey:: cat", "md", 1, "a\nkey:: cat\nbody\nkey:: X"],
+    ["a second group with its own key", "a\nkey:: cat\nbody cat\nother:: cat", "md", 3, "a\nkey:: X\nbody X\nother:: X"],
+    ["the same name spelled two ways", "a\nmy_key:: cat\nbody\nmy-key:: a cat", "md", 1, "a\nmy_key:: cat\nbody\nmy-key:: a X"],
+    ["the same line in a quote, below and above", "> key:: cat\n\nb\nkey:: a cat", "md", 2, "> key:: X\n\nb\nkey:: a X"],
+    ["a second group in bold", "a\nkey:: cat\nbody\nkey:: **cat**", "md", 1, "a\nkey:: cat\nbody\nkey:: **X**"],
+    ["a value between no-break spaces", "a\nkey:: \u00a0cat\u00a0", "md", 1, "a\nkey:: \u00a0X\u00a0"],
+    ["an Org value with a space after it", "a\n:PROPERTIES:\n:Key:  cat \n:END:", "org", 1, "a\n:PROPERTIES:\n:Key:  X \n:END:"],
     ["an annotation's second line", "[[cat]]\ncat\nls-type:: annotation\nhl-page:: 3", "md", 1, "[[cat]]\ncat\nls-type:: annotation\nhl-page:: 3"],
     ["an annotation's first line", "cat *é cat*\ncat\nls-type:: annotation\nhl-page:: 3", "md", 2, "X *é X*\ncat\nls-type:: annotation\nhl-page:: 3"],
     ["an annotation after its properties", "ls-type:: annotation\nhl-page:: 3\né cat\ncat", "md", 1, "ls-type:: annotation\nhl-page:: 3\né X\ncat"],
