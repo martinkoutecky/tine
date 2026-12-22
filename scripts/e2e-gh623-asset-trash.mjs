@@ -58,7 +58,7 @@ try {
   await browser.waitUntil(async () => (await toastTexts()).some((text) => text.includes("moved to trash")), { timeout: 15_000, timeoutMsg: `no success toast; saw ${JSON.stringify(await toastTexts())}` });
   if ((await toastTexts()).some((text) => text.includes("Couldn't") || text.includes("referenced"))) throw new Error(`failure toast: ${JSON.stringify(await toastTexts())}`);
   if (fs.existsSync(path.join(GRAPH, "assets/x.png"))) throw new Error("x.png was not moved out of assets/");
-  const trashDir = path.join(GRAPH, "logseq/.tine-trash/assets");
+  const trashDir = path.join(GRAPH, "logseq/.recycle");
   if (!(fs.existsSync(trashDir) && fs.readdirSync(trashDir).some((entry) => entry.endsWith("x.png")))) throw new Error("x.png is not in the recoverable trash");
   if (read("pages/Photos.md").includes("x.png")) throw new Error("Photos.md still references x.png");
   proof.steps.push("a file nobody else uses is saved away from the block, then trashed (no 'asset is referenced' failure)");

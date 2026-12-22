@@ -86,7 +86,7 @@ try {
     assert.equal(cli(["page","show","FilelessLinks"]).page.blocks[0].raw,"[[RenamedRef]] [[NewGhost]] [[NewGhost/child]] [[Home]]");
     assert(fs.existsSync(path.join(graph, `pages/NewGhost___child.${format}`)));
     for (const name of ["RefOnly", "RenamedRef", "Ghost", "NewGhost"]) assert(!fs.existsSync(path.join(graph, `pages/${name}.${format}`)));
-    fs.mkdirSync(path.join(graph,"logseq/.tine-trash/pages"),{recursive:true});
+    fs.mkdirSync(path.join(graph,"logseq/.recycle"),{recursive:true});
     fs.chmodSync(path.join(graph,"logseq"),0o555);
     let partial;
     try { partial = cli(["page","rename","Home","MovedHome"],8); }

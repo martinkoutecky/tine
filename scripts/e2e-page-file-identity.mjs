@@ -94,7 +94,7 @@ async function exerciseEmptyDeleteConfirmation() {
     await browser.execute(() => document.querySelectorAll(".toast-close").forEach(button => button.click()));
   }
   assert.deepEqual(unexpected, []);
-  assert.ok(!fs.existsSync(`${graph}/logseq/.tine-trash`));
+  for (const trash of [".recycle", ".tine-trash"]) assert.ok(!fs.existsSync(`${graph}/logseq/${trash}`));
   console.log("PASS page actions, journal title and link Delete keep files created during confirmation");
 
   await openPageByLink(browser, "Late Link");

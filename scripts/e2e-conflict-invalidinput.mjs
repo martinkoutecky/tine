@@ -81,7 +81,7 @@ try {
     const file = path.join(dir, entry.name);
     return entry.isDirectory() ? recoverable(file) : fs.readFileSync(file, "utf8") === theirs;
   });
-  assert.ok(recoverable(path.join(graph, "logseq/.tine-trash")), "reviewed copy is not recoverable");
+  assert.ok(recoverable(path.join(graph, "logseq/.recycle")), "reviewed copy is not recoverable");
   shot("resolved.png");
   fs.writeFileSync(path.join(out, "proof.json"), JSON.stringify({ ...proof, outcome: "PASS", resolved }, null, 2));
   console.log(`PASS CONFLICT-INVALIDINPUT: ${out}`);
