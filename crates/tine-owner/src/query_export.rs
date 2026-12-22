@@ -41,9 +41,7 @@ pub fn publish(
     if matches!(args.source, Source::Inline { .. }) {
         inline_name?;
     }
-    let graph = store
-        .plan_view()
-        .map_err(|e| format!("graph load failed: {e:?}"))?;
+    let graph = store.plan_view().map_err(|e| e.to_string())?;
     let mut request = match args.source {
         Source::Uuid { uuid } => query_request_by_uuid(&graph, &uuid, name, args.force),
         Source::Inline { query } => Ok(query_request_inline(query, inline_name?, args.force)),

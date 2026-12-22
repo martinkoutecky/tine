@@ -41,7 +41,7 @@
     },
     "scripts/e2e-gh944-fold-tick.mjs": {
       "setup":"Synthetic graph (today plus eight older days, a Tasks page, a Refs page linking every older day, and a routed page with a query above a task), scratch HOME/XDG and account-home shim; embedded origin, 1280x800 window.",
-      "contracts":[{"class":"stateful-ux","userOutcome":"Folding, unfolding or ticking a block on the Journals feed does not move the block under the pointer while the page still scrolls, by bullet-side toggle or checkbox click and by keyboard, in today's journal and in an older day, whether or not the task is listed in Scheduled & Deadline.","blocking":false,"authority":"GH #944 comment 11"},{"class":"stateful-ux","userOutcome":"Ticking a task on a routed page shortens the query listing that task while it crosses the viewport top, and the task remains in place below the query.","blocking":false,"authority":"GH #944"}],
+      "contracts":[{"class":"stateful-ux","userOutcome":"Folding, unfolding or ticking a block on the Journals feed does not move the block under the pointer while the page still scrolls, by bullet-side toggle or checkbox click and by keyboard, in today's journal and in an older day, whether or not the task is listed in Scheduled & Deadline.","blocking":false,"authority":"GH #944 comment 11"},{"class":"stateful-ux","userOutcome":"Ticking a task on a routed page shortens the query listing that task while it crosses the viewport top, and the task remains in place below the query.","blocking":false,"authority":"GH #944"},{"class":"stateful-ux","userOutcome":"Opening a task that a list above also shows and pressing Escape leaves the task where it was, not at the other copy.","blocking":false,"authority":"GH #944"}],
       "acceptableVariations":["Movement because the page no longer needs to scroll (D-20261112-C837) or scrolls to its new end; lines inserted by the action itself below the block."],
       "nonRequirements":["No typing jitter (scripts/e2e-gh944-journal-agenda.mjs), no release burn-in."],
       "stability":"burn-in"
@@ -776,7 +776,7 @@
       "stability":"burn-in"
     },
     "scripts/e2e-image-copy.mjs": {
-      "contracts": [{"class":"core-operation","userOutcome":"Inline JPEG and PNG copy and lightbox copy show progress and publish an image on the Linux system clipboard; decoded clipboard dimensions match the source.","blocking":true}],
+      "contracts": [{"class":"core-operation","userOutcome":"Inline JPEG and PNG copy and lightbox copy show progress and publish an image on the Linux system clipboard; decoded clipboard dimensions match the source. A photo whose PNG is over the X server's request limit offers its file only, and the clipboard still answers afterwards.","blocking":true}],
       "acceptableVariations":["Copy duration, PNG compression, styling and clipboard target ordering may vary while image data and progress remain available."],
       "nonRequirements":["A fixed latency threshold, exact pixels, batch image operations, or native runtime certification outside Linux X11 WebKitGTK."],
       "stability":"burn-in"

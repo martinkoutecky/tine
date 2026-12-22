@@ -19,7 +19,12 @@ We will compile `lsdoc` to **WebAssembly** (a small `crates/lsdoc-wasm` wrapper,
 `cdylib`) and parse **synchronously in the browser**, giving one parser everywhere:
 Rust `lsdoc` for the backend index, `lsdoc`-WASM for the frontend render. Specifics:
 **vendor a prebuilt, base64-inlined `.wasm`** committed under `src/render/wasm/` and
-instantiate it from those bytes. The WASM returns a **JSON
+instantiate it from those bytes. The production build emits those bytes once, as
+`assets/parser-<sha256>.wasm` beside the app chunk (`vite.config.ts`), and
+`initParser()` fetches that file with its integrity value and passes the bytes on;
+the browser mock and the quick-share viewer decode the inlined copy. A live or query
+export copies the production bundle, so an exported site contains the file too. The
+WASM returns a **JSON
 string** the frontend `JSON.parse`s, matching the existing IPC encoding exactly. The
 pinned `lsdoc` tag is **stamped into the bytes module and asserted at boot** against
 `tine-core`'s pin.
@@ -43,6 +48,7 @@ takes linear work in the Wasm size and does not open a graph.
   old parser (hence the boot-time version assert). One-time `initParser()` cost
   before first paint in both windows.
 - **Rejected alternatives:** `serde-wasm-bindgen` (different encoding to re-verify),
-  `vite-plugin-wasm` + TLA (custom-protocol/MIME risk under WebKitGTK — kept only as
-  a fallback), and building WASM in the 3-OS release CI (would force `wasm-pack`
+  `vite-plugin-wasm` + TLA (it instantiates from the response, so it depends on the
+  MIME type; explicit bytes do not, and the fetch over the custom protocol was measured
+  under WebKitGTK), and building WASM in the 3-OS release CI (would force `wasm-pack`
   onto every runner).

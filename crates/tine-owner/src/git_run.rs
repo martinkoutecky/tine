@@ -368,6 +368,14 @@ pub(crate) fn admit_repo(root: &Path, git: &'static GitEnvironment) -> Result<Re
 }
 
 impl Repo {
+    /// Sync writes the whole work tree, so it needs the graph to be all of it (G5, ADR §1).
+    pub(crate) fn check_top_folder(&self) -> Result<(), &'static str> {
+        if self.prefix.as_os_str().is_empty() {
+            return Ok(());
+        }
+        Err("sync needs the graph folder to be the repository's top folder; a pull would change files outside the graph")
+    }
+
     fn check_raw_content(&self, path: &str) -> Result<(), ErrorBody> {
         if let Some(attr) =
             raw_content_conversion(&self.repo, Path::new(path)).map_err(git_failed)?

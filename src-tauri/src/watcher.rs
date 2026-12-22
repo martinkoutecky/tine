@@ -88,7 +88,7 @@ pub(crate) async fn set_watch_mode(
 }
 
 /// Spotlight's page updates include edits made by this window.
-fn spotlight_events(change: &Change) -> crate::spotlight::Changed {
+fn spotlight_events(change: &Change, events: &[GraphChange]) -> crate::spotlight::Changed {
     if change.origin == Origin::Own {
         // Own publications intentionally have no Change::pages entries. The
         // existing answer envelope carries affected old/new name keys, including
@@ -101,10 +101,9 @@ fn spotlight_events(change: &Change) -> crate::spotlight::Changed {
             .filter_map(|name| name.as_str().map(|name| (name.to_owned(), None, false)))
             .collect();
     }
-    window_events(change)
-        .0
-        .into_iter()
-        .map(|event| (event.name, Some(event.kind), event.removed))
+    events
+        .iter()
+        .map(|event| (event.name.clone(), Some(event.kind), event.removed))
         .collect()
 }
 
@@ -494,7 +493,7 @@ fn config_event_payload(change: &Change, slot: &GraphSlot) -> Option<serde_json:
 fn dispatch(app: &tauri::AppHandle, label: &str, slot: &Arc<GraphSlot>, change: Change) {
     let binding_generation = slot.binding_generation;
     let (events, copies_changed) = window_events(&change);
-    crate::spotlight::observe(app, label, slot, spotlight_events(&change));
+    crate::spotlight::observe(app, label, slot, || spotlight_events(&change, &events));
     let conflicts_dirty = concord_observe(slot, &change) || copies_changed;
     if conflicts_dirty {
         // Synchronous on this subscription bridge thread (I-21: no new worker).
@@ -939,7 +938,7 @@ mod tests {
         // Spotlight indexes edits from this window too; those edits must still
         // produce no external page-reload event.
         assert!(events.is_empty());
-        let spotlight = spotlight_events(&change);
+        let spotlight = spotlight_events(&change, &events);
         assert_eq!(spotlight, vec![("a".into(), None, false)]);
         let payloads = publication_event_payloads(events, 7, &change);
         assert_eq!(payloads.len(), 1);
@@ -1150,7 +1149,7 @@ mod tests {
         assert!(!changes.is_empty(), "physical evidence is still published");
         for change in &changes {
             assert!(window_events(change).0.is_empty());
-            assert!(spotlight_events(change).is_empty());
+            assert!(spotlight_events(change, &[]).is_empty());
             assert!(change
                 .files
                 .iter()

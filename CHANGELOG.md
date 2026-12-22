@@ -16,6 +16,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - Block references use the first nonblank ID, including IDs in Markdown property drawers. Editing a block refuses a replacement that would erase its ID rows (REG-BLOCK-ID-ROWS).
 - Carrying unfinished tasks into a journal day that had no file yet now refuses (leaving tasks untouched) if another writer creates that day's file before the carry admits it.
 - A plain click on **Journals** now brings forward an existing background Journals tab in another pane and focuses that pane, matching modified Journals clicks.
+- A site made with live export or query export now contains the block parser as a file, `app/assets/parser-….wasm`. The web host has to serve it like the site's other files.
+- When a graph cannot be loaded, the message gives the reason in words instead of an internal value.
+- Git sync and **Turn off line-ending conversion for this repository** now refuse a graph that is not its repository's top folder with the same explanation as pulling does.
 - Sync conflict union on linkable properties (such as `tags::`) now trims plain members like Logseq, preserves link targets such as `[[x,y]]`, and skips incoming `#tag`/`[[link]]` spellings already present in mine.
 - Reopening the open graph or starting with another path spelling of the remembered graph now treats it as the same graph instead of closing windows or clearing the sidebar, recents, and tabs.
 - Desktop clipboard image paste now encodes PNG bytes losslessly in Rust within the decoder and asset byte limits.
@@ -76,6 +79,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - Global search does less work on graphs with many page headers: it skips simple property lists with numbers or commas (such as `tags:: tag1,tag2`) that do not contain the searched word, when the search is a word of plain letters.
 
 ### Fixed
+- **Copy image** on a very large photo (its PNG over 16 MB) no longer leaves a clipboard that answers nothing, on Linux under X11 or its fallback. Such a photo is now copied as a file only; smaller ones still copy as a file and as an image.
+- The **Keep Quick Capture ready** switch no longer shows, or turns up in the settings search, on Android and iOS, which have no Quick Capture window.
+- After leaving a page right after a scroll and coming back, you are at the place you left, not at the one before the scroll. Coming back also finds the right offset after the page grew and the cards of every column in view on a board.
+- A page that changes while your finger is on it no longer jumps when you let go.
+- Opening a task that a query or Scheduled & Deadline above also shows and pressing Escape no longer jumps to the other copy (GH #944).
+- Newer text that waits for you to finish editing a page is no longer lost when Tine then notes that the page's file changed.
+- A page that was loading while the window reconnected to the part of Tine that saves no longer stays at "Loading".
+- Making a page again whose file is gone keeps the text Tine recovered for it after a crash, instead of replacing it with an empty page.
+- If the part of Tine that saves stops, the page you edit says so instead of staying silent.
+- The unsaved changes panel says "Loading…" until it knows, instead of first claiming that nothing is unsaved.
+- After an action that wrote nothing, Undo takes back the last real change at once.
+- Undoing a move between two pages in "Page only" undo mode no longer leaves the block listed on both pages or loses newer typing on the other page. When a newer step on the other page has to be undone first, Tine keeps the step and names that page; redo does the same.
+- The unsaved changes panel says "Not saved", not "Saving", for a page with typing the saving part of Tine has not taken yet.
+- A page file that is too large, or that is not UTF-8 text, is now described in plain words.
+- When you swap or move blocks and then outdent, indent or undo, Tine no longer sometimes saves a neighbouring block with one indentation too many or too few, or with another line ending.
+- Moving a row in a large grid is faster: Tine reads only the lists the move changes, not the whole grid.
 - While an input method or voice keyboard is still composing, the text on screen is now saved as you go, like typed text. Before, it was saved only when the keyboard finished or the editor closed, and could be lost (GH #767). Pasting while a word is still being composed no longer loses the pasted text.
 - On Android, text that a keyboard or dictation app copies and pastes in one step is no longer lost (internal: UI-GH767-PASTE-DURING-COMPOSITION).
 - On Android, the last word composed just before a pasted image, a pasted link or text pasted as plain text arrives in the block is no longer lost. After "Paste as link" the word stays and no link is made, as when you type meanwhile (internal: UI-GH767-PASTE-DURING-COMPOSITION).

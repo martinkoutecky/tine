@@ -276,7 +276,7 @@ fn save_model_id(store: &tine_store::Store, id: &tine_names::PageId, doc: &PageD
     let path = probes::root(store).join(id.as_str());
     let old = fs::read(&path).unwrap();
     let (bytes, (parsed, _)) =
-        tine_engine::serialize_host_input(&store, &id.file(), doc, Some(&old)).unwrap();
+        tine_engine::serialize_host_input(&store, &id.file(), doc, Some(&old), None).unwrap();
     fs::write(&path, &bytes).unwrap();
     let stamp = tine_store::host_seam::Stamp::of_path(&path);
     let writing = store.host_seam().writing(false);

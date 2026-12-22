@@ -187,7 +187,7 @@ export function editorAssets(ctx: {
       }
       if (skipped) {
         pushToast(
-          msg("editor-block-skipped-item-folders-and-byte-only-files-over-64-mib-aren-t-pasted", { count: skipped }),
+          msg("editor-block-skipped-item-folders-and-oversized-byte-only-files-aren-t-pasted", { count: skipped, mib: ASSET_INGRESS_MAX_BYTES / 2 ** 20 }),
           "error"
         );
       } else if (nativeUnavailable && !eventFiles.length) {

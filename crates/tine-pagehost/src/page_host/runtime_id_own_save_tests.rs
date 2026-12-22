@@ -188,3 +188,81 @@ fn an_own_save_that_reparses_into_a_new_block_after_a_move_keeps_every_runtime_i
     );
     live.host.stop();
 }
+
+/// The file after two structural saves of a page holding `before`: the first
+/// edit writes `between`. The second save must know the old blocks by the ids
+/// the window sent, whether or not the index has taken the first save
+/// (`indexed`).
+fn after_two_saves(
+    before: &str,
+    first: impl FnOnce(&mut Vec<BlockDto>),
+    between: &str,
+    second: impl FnOnce(&mut Vec<BlockDto>),
+    indexed: bool,
+) -> String {
+    let live = Live::new(&[("pages/a.md", before)]);
+    let (key, opened) = live.open("pages/a.md");
+    let MailText::Page { dto } = &opened.text else {
+        panic!("{:?}", opened.text)
+    };
+    let mut dto: PageDto = (**dto).clone();
+    let save = |dto: &PageDto, version: u64| {
+        let id = live.id();
+        live.host
+            .submit(live.host.session(), id, &key, dto, version, None, &[])
+            .unwrap();
+        live.answer(&key, id).answer.unwrap().version
+    };
+    if !indexed {
+        live.index_faults(u32::MAX);
+    }
+    first(&mut dto.blocks);
+    let version = save(&dto, opened.version);
+    live.until_disk(&key, between);
+    if indexed {
+        live.until_indexed(&key, between);
+    }
+    second(&mut dto.blocks);
+    let version = save(&dto, version);
+    live.index_faults(0);
+    live.until_published(&[(key.clone(), version, None)]);
+    let written = live.disk(&key);
+    live.host.stop();
+    written
+}
+
+#[test]
+fn an_outdent_after_an_indexed_swap_gives_every_child_its_new_indentation() {
+    let written = after_two_saves(
+        "- top\n\t- P\n\t\t- p\n\t\t-\n",
+        |roots| roots[0].children[0].children.reverse(),
+        "- top\n\t- P\n\t\t-\n\t\t- p\n",
+        |roots| {
+            let parent = roots[0].children.remove(0);
+            roots.push(parent);
+        },
+        true,
+    );
+    assert_eq!(written, "- top\n- P\n\t-\n\t- p\n");
+}
+
+#[test]
+fn a_new_block_after_an_indent_the_index_lacks_gets_its_own_indentation() {
+    let written = after_two_saves(
+        "- top\n\t-\n\t-\n",
+        |roots| {
+            let last = roots[0].children.remove(1);
+            roots[0].children[0].children.push(last);
+        },
+        "- top\n\t-\n\t\t-\n",
+        |roots| {
+            let new = BlockDto {
+                id: "new".into(),
+                ..Default::default()
+            };
+            roots[0].children.insert(0, new);
+        },
+        false,
+    );
+    assert_eq!(written, "- top\n\t-\n\t-\n\t\t-\n");
+}

@@ -344,10 +344,11 @@ impl<'a> Door<'a> {
         file: &FileId,
         doc: &PageDto,
         old: Option<&[u8]>,
+        base: Option<&Document>,
         resolving: bool,
     ) -> Result<(Vec<u8>, (Document, bool)), Why> {
         let path = self.0.graph.root.join(file.as_str());
-        crate::page_save::serialize_page_at(&self.0.graph, &path, doc, old, resolving)
+        crate::page_save::serialize_page_at(&self.0.graph, &path, doc, old, base, resolving)
     }
 
     /// Record one commit's timing in the launch diagnostics.

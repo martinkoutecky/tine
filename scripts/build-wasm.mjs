@@ -31,9 +31,11 @@ const rustflags = [
 ].filter(Boolean).join(" ");
 
 // Build and validate both modules (glue, size) before replacing any vendored file.
-const windowConstants = execFileSync("cargo", ["run", "--locked", "--quiet", "-p", "tine-ops", "--example", "wasm_window_constants"], {
+const constants = (...args) => execFileSync("cargo", ["run", "--locked", "--quiet", "-p", "tine-ops", "--example", "wasm_window_constants", "--", ...args], {
   cwd: root, encoding: "utf8",
 });
+const windowConstants = constants();
+const kotlinLimits = constants("--kotlin");
 const built = wasmArtifacts.map(build);
 for (const { dir, rawBytes, maxBytes } of built) assertWithinCeiling(dir, rawBytes, maxBytes);
 for (const { dir, rawBytes, base64Chars, files } of built) {
@@ -42,6 +44,7 @@ for (const { dir, rawBytes, base64Chars, files } of built) {
   for (const [name, content] of Object.entries(files)) writeFileSync(join(outDir, name), content);
   console.log(`vendored → ${dir}/ (${rawBytes} raw bytes, ${base64Chars} base64 chars)`);
 }
+writeFileSync(join(root, "src-tauri/gen/android/app/src/main/java/page/tine/app/SizeLimits.kt"), kotlinLimits);
 
 function build({ dir, feature, maxBytes }) {
   const tmp = mkdtempSync(join(tmpdir(), "lsdoc-wasm-"));
@@ -52,7 +55,8 @@ function build({ dir, feature, maxBytes }) {
     cwd: root, stdio: "inherit", env: { ...process.env, LSDOC_TAG: coreTag, RUSTFLAGS: rustflags },
   });
 
-  // 1) Base64-inline the wasm bytes (no fetch under Tauri custom-protocol).
+  // 1) The wasm bytes as base64, the one vendored copy: vite.config.ts emits the
+  //    parser from it as a file in the production build; other builds decode it.
   const wasm = readFileSync(join(tmp, "lsdoc_wasm_bg.wasm"));
   const b64 = wasm.toString("base64");
   let bytesTs =

@@ -228,6 +228,7 @@ impl<'a> PagePlan<'a> {
                     &file,
                     doc,
                     old.as_deref(),
+                    None,
                     *markers == Markers::Resolve,
                 )?;
                 Ok(Prepared {
@@ -513,7 +514,11 @@ impl<'a> PagePlan<'a> {
                 if let Some(plan) = orphan_of {
                     self.check_orphan_asset(section, file, plan)?;
                 }
-                if file.as_str().starts_with("logseq/.tine-trash/") {
+                // The earlier Tine's trash only: a pull applies a deletion made in Logseq's own `TRASH_REL`.
+                let folder = file.as_str().rsplit_once('/').map_or("", |(dir, _)| dir);
+                if crate::write_door::is_trash_rel(folder)
+                    && !folder.starts_with(crate::write_door::TRASH_REL)
+                {
                     return Err(Why::Refused(Refusal::InvalidTarget(file.as_str().into())));
                 }
                 let opaque_rev = self.oversized_page_rev(file, expected)?;
@@ -660,11 +665,13 @@ pub fn check_admission(
 }
 
 /// Serialize an editor `PageDto` against `old` bytes under the store's content firewalls.
+/// `base`: the page with those bytes that `doc` was edited from, with its block ids.
 pub fn serialize_host_input(
     store: &Store,
     file: &FileId,
     doc: &PageDto,
     old: Option<&[u8]>,
+    base: Option<&Document>,
 ) -> Result<(Vec<u8>, (Document, bool)), Why> {
     let door = store.write_door();
     let tx = store.page_plan(None);
@@ -676,7 +683,7 @@ pub fn serialize_host_input(
         };
         door.check_root().is_err_and(moved).then_some(()).ok_or(why)
     })?;
-    tx.serialize_page_at(file, doc, old, false)
+    tx.serialize_page_at(file, doc, old, base, false)
 }
 
 impl PagePlan<'_> {
@@ -691,8 +698,9 @@ impl PagePlan<'_> {
         file: &FileId,
         doc: &PageDto,
         old: Option<&[u8]>,
+        base: Option<&Document>,
         resolving: bool,
     ) -> Result<(Vec<u8>, (Document, bool)), Why> {
-        self.door().serialize_page(file, doc, old, resolving)
+        self.door().serialize_page(file, doc, old, base, resolving)
     }
 }

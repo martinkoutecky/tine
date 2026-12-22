@@ -31,10 +31,13 @@ pub const MAX_RECORDING_BYTES: u64 = 32 * MIB as u64;
 /// Keep the legacy trash error display path while the store owns its layout.
 /// Cost O(error text); the original I/O failure remains visible.
 pub fn error_for_user(store: &Store, error: io::Error) -> String {
-    error.to_string().replace(
-        "logseq/.recycle",
-        &store.config().asset_trash_location.display().to_string(),
-    )
+    let full = store.config().asset_trash_location;
+    // The error names the folder from the graph's root: its last two names.
+    let root = full.ancestors().nth(2).unwrap_or(&full);
+    let shown = full.strip_prefix(root).unwrap_or(&full);
+    error
+        .to_string()
+        .replace(&*shown.to_string_lossy(), &full.to_string_lossy())
 }
 
 /// How a [`trash_asset`] that did not fail ended (GH #623). `Referenced` is a
