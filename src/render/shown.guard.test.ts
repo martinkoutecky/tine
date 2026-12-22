@@ -8,7 +8,7 @@ it("accounts for every preview container and leaf", () => {
     paragraph: "inline", heading: "inline", bullet: "inline", footnote_def: "inline",
     quote: "children", custom: "children", list: "items", table: "cells",
     src: null, raw_html: null, displayed_math: null, drawer: null, directive: null,
-    comment: null, example: null, latex_env: null, properties: null, hr: null, hiccup: null,
+    comment: null, export: null, comment_block: null, example: null, latex_env: null, properties: null, hr: null, hiccup: null,
   } satisfies Record<BlockKind, string | null>;
   const inlines = {
     emphasis: "children", subscript: "children", superscript: "children", tag: "children", link: "label",

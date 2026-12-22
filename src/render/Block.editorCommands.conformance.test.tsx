@@ -130,8 +130,9 @@ const outline = (ids: readonly string[]): string => ids.map(id => {
   const n = node(id);
   return `${id}${n.collapsed ? "+" : ""}:${n.raw}${n.children.length ? `[${outline(n.children)}]` : ""}`;
 }).join(" ");
-const generated = (text: string) => text.replace(/\bb[0-9a-z]{6,}-\d+\b/g, "new").replace(/\d{4}-\d\d-\d\dT\d\d:\d\dZ/g, "DATE")
-  .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "<uuid>");
+// UUIDs first: one that starts `b…-1234-` also matches the temporary-id shape.
+const generated = (text: string) => text.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "<uuid>")
+  .replace(/\bb[0-9a-z]{6,}-\d+\b/g, "new").replace(/\d{4}-\d\d-\d\dT\d\d:\d\dZ/g, "DATE");
 const pages = () => ["P", "Src", "HostPage"].filter(name => pageByName(name)).map(name => `${name}: ${outline(pageByName(name)!.roots)}`).join(" | ");
 const settle = async () => { for (let i = 0; i < 6; i++) await new Promise(resolve => setTimeout(resolve, 5)); };
 

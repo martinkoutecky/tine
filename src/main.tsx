@@ -1,4 +1,5 @@
 import { msg, t } from "./i18n";
+import "./backends/installBrowserBackend";
 import { render } from "solid-js/web";
 import { App } from "./App";
 import { installWorkspaceWindowSession, restoreSession } from "./navigation";
@@ -9,7 +10,6 @@ import { pushToast } from "./toasts";
 import { startCommunityExtensions } from "./plugins";
 import { backend, isTauri, isPublishedExport, isQuickShareViewer } from "./interface";
 import { loadPublishedGraph } from "./backends/publishedBackend";
-import "./backends/installBrowserBackend";
 import { startUiLanguage } from "./i18n/preference";
 import { installBackendClock } from "./journal";
 import { QuickShareFailure, QuickShareBanner } from "./quickShare/viewer";

@@ -304,3 +304,100 @@ fn a_journal_title_creates_the_same_file_as_the_calendars_first_save() {
         fs::read(calendar_root.path().join(id.as_str())).unwrap()
     );
 }
+
+/// Creating a page refuses while the host holds text for it that never reached
+/// disk: here, text recovered from the last run's draft on a disk that is
+/// still full. The text is kept, and no empty page is written in its place.
+#[test]
+fn create_refuses_while_recovered_text_for_the_page_is_held() {
+    use tine_pagehost::host_faults::{fail, Phase};
+    use tine_store::feature_refusal::FeatureRefusal;
+    let _guard = crate::integration_lock();
+    let (root, store) = store();
+    let app = tempfile::tempdir().unwrap();
+    let id = tine_names::PageId::from("pages/Work.md");
+    let (deliver, mail) = mpsc::channel();
+    let start = || {
+        fail(Phase::PageTemp, std::io::ErrorKind::StorageFull, 1_000);
+        let deliver = deliver.clone();
+        PageHost::start(
+            &store,
+            app.path(),
+            "recovered",
+            DraftOwnership::Owned,
+            |_, _| {},
+            move |message| {
+                let _ = deliver.send(serde_json::to_value(message).unwrap());
+            },
+        )
+        .unwrap()
+    };
+    let answer = |id: u64| {
+        std::iter::from_fn(|| mail.recv_timeout(Duration::from_secs(10)).ok())
+            .find(|message| message["answer"]["id"].as_u64() == Some(id))
+            .expect("the window's answer")
+    };
+
+    let typed_in = start();
+    let window = serde_json::to_value(typed_in.window_reloaded()).unwrap();
+    let session = window["session"].as_u64().unwrap();
+    let next = window["nextId"].as_u64().unwrap();
+    let opened = typed_in.open(session, next, &id, "Work").unwrap();
+    let opened = serde_json::to_value(opened).unwrap();
+    let version = answer(next)["page"]["version"].as_u64().unwrap();
+    let dto = PageDto {
+        stamp: None,
+        name: "Work".into(),
+        title: "Work".into(),
+        kind: PageKind::Page,
+        pre_block: None,
+        blocks: vec![BlockDto {
+            raw: "typed before the crash".into(),
+            ..Default::default()
+        }],
+        rev: None,
+        format: store.config().preferred_format,
+        read_only: false,
+        guide: false,
+    };
+    let key = opened["key"].as_str().unwrap();
+    typed_in
+        .submit(
+            session,
+            next + 1,
+            key,
+            &dto,
+            version,
+            None,
+            &[EditKind::SaveBlock],
+        )
+        .unwrap();
+    assert_eq!(answer(next + 1)["answer"]["took"], true);
+    let deadline = std::time::Instant::now() + Duration::from_secs(30);
+    let drafts = app.path().join("drafts-v2/recovered");
+    let recorded = || {
+        let entries = fs::read_dir(&drafts).into_iter().flatten().flatten();
+        entries.map(|entry| entry.path()).any(|path| {
+            path.extension().is_none_or(|ext| ext != "tmp")
+                && fs::read(path).is_ok_and(|bytes| {
+                    String::from_utf8_lossy(&bytes).contains("typed before the crash")
+                })
+        })
+    };
+    while !recorded() {
+        assert!(std::time::Instant::now() < deadline, "no draft was written");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    drop(typed_in);
+    assert!(!root.path().join(id.as_str()).exists());
+
+    let host = start();
+    let held = || host.read(&id).unwrap().bytes.expect("the recovered text");
+    assert!(held().starts_with(b"- typed before the crash"));
+    let Err(error) = create_written(&store, &host, "Work") else {
+        panic!("Create must refuse while the page's text is unsaved");
+    };
+    assert_eq!(FeatureRefusal::unsaved_page(&error), Some(&id), "{error:?}");
+    assert!(held().starts_with(b"- typed before the crash"));
+    assert!(!root.path().join(id.as_str()).exists());
+}

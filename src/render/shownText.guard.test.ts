@@ -71,13 +71,13 @@ it("reads loaded Find text through the one reduction, with no forwarder or secon
   const shown = readFileSync("src/render/shown.ts", "utf8");
   const find = readFileSync("src/inpageFind.ts", "utf8");
   const replace = readFileSync("src/inpageReplace.ts", "utf8");
-  const forwards = (s: string) => /export\s*\{[^}]*\b(findParts|buildBlockFindModel|findBlockOccurrences|findRootRanges)\b[^}]*\}\s*from/.test(s);
+  const forwards = (s: string) => /export\s*\{[^}]*\b(findParts|buildBlockFindModel|placeHits|locateHits)\b[^}]*\}\s*from/.test(s);
   const textOwner = (s: string) => /from "solid-js"/.test(s.replace('import type { JSX } from "solid-js";', ""))
     || /from "\.\/(shown|inline|body)"/.test(s);
   const findPolicy = (s: string) => /\b(renderedBlockText|parseBlock|isRenderHiddenProp|textContent|innerText)\b|\b(resolveBlockRef|resolveMacro)\s*:/.test(s);
   expect(textOwner(owner)).toBe(false);
   for (const s of [owner, shown, find, replace]) expect(forwards(s)).toBe(false);
-  expect(find).toMatch(/import \{ buildBlockFindModel, findBlockOccurrences, findParts, findRootRanges,[^}]*\} from "\.\/render\/shown";/);
+  expect(find).toMatch(/import \{ buildBlockFindModel, findParts, locateHits, placeHits,[^}]*\} from "\.\/render\/shown";/);
   expect(findPolicy(find)).toBe(false);
   expect(findPolicy(replace)).toBe(false);
   const loaded = shown.slice(shown.indexOf("const renderedTextOptions"), shown.indexOf("type Slot"));
@@ -89,7 +89,7 @@ it("reads loaded Find text through the one reduction, with no forwarder or secon
   expect(textOwner(owner.replace('import type { JSX } from "solid-js";', 'import { JSX } from "solid-js";'))).toBe(true);
   expect(textOwner(owner + '\nimport { findParts } from "./shown";')).toBe(true);
   expect(findPolicy(find + '\nimport { renderedBlockText } from "./render/renderedText";')).toBe(true);
-  expect(findPolicy(find.replace("buildBlockFindModel(raw, format, hidden, linkable)", "root.textContent"))).toBe(true);
+  expect(findPolicy(find.replace("buildBlockFindModel(raw, format, options)", "root.textContent"))).toBe(true);
   expect(findPolicy(find + "\nconst hidden = isRenderHiddenProp(key);")).toBe(true);
   expect(findPolicy(find + "\nconst o = { resolveMacro: (n) => null };")).toBe(true);
 });

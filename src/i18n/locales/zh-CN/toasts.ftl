@@ -276,7 +276,8 @@ inpage-replace-nothing-was-replaced-this-page-cannot-be-edited = 未替换任何
 
 inpage-replace-replace-changes-only-the-page-you-opened-find = 替换仅更改你打开查找功能的页面。
 
-inpage-replace-this-match-is-inside-a-link-or-markup = 此匹配位于链接或标记中，请编辑块以更改。
+inpage-replace-cannot-replace-match = 此匹配无法在此处替换，请编辑块以更改。
+inpage-replace-footnote-name = 脚注名称必须在所有位置同时更改。请使用“全部替换”。
 
 inpage-replace-changed = 匹配项已更改，请检查高亮显示的匹配项后再次替换。
 inpage-replace-no-matches-on-this-page-to-replace = 此页面没有可替换的匹配。

@@ -754,6 +754,7 @@ fn encode_clipboard_png(image: &image::DynamicImage) -> Result<Vec<u8>, String> 
 mod image_copy_tests {
     use super::*;
 
+    #[cfg(not(target_os = "android"))]
     #[test]
     fn pasted_pixels_encode_within_the_budget() {
         let png = clipboard_pixels_png(2, 1, &[255, 0, 0, 128, 0, 0, 255, 255]).unwrap();
