@@ -321,6 +321,8 @@ const CLASSIFIED_CONSUMERS: Record<string, string> = {
   "src/actions/ContextMenu.tsx#contextMenu": "menu actions run synchronously on a click while the menu is mounted, and it is mounted only "
     + "while its target is bound (reads null after a switch). Every action that awaits before writing captures bindingOwner() first "
     + "and applies nothing when stale (make template, rename, delete, open file, copy as Markdown)",
+  "src/graph.ts#pendingJournalTemplate": "wakes the daily template owner when its lookup ends; the name read is not used, and every write there checks its own graph owner first",
+  "src/render/Page.tsx#pendingJournalTemplate": "draws the quiet line beneath the page it names; no write",
   "src/render/Page.tsx#contextMenu": "reads whether its own page-actions menu is open (aria state); no write",
   "src/render/PeekPopup.tsx#contextMenu": "reads only the page menu's opener identity to suspend hover/outside dismissal while its own menu is open; no graph write or delayed target action",
   "src/actions/rowReorder.ts#contextMenu": "compares the open menu's identity with the one its own touch hold opened (GH #921), only to close that menu when the held row starts dragging and to own the release's click; never acts on the menu's target or writes the graph",

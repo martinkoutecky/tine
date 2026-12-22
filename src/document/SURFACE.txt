@@ -3,7 +3,6 @@ ClipboardPayloadData  # why: private clipboard payload owned by document below a
 ClipboardPayloadSlot  # why: private clipboard slot snapshot read by paste and copy callers; batch-unit-wactions-home
 CreatePageRefusal
 DayDestination  # why: moved from navigation/routeTypes to document/dayDestination (F3); batch/unit-finish-19a-lower
-DocumentChange  # why: typed working-set, history, reset and input notice fired by the document; batch/unit-finish-19a-lower
 EditorSelection  # why: document owns the moved EditorSelection entry; batch/unit-finish-20-shell
 ExportNode  # why: moved to its owner; batch/unit-finish-19a-moves
 FeedPage
@@ -19,9 +18,7 @@ RenameTarget  # why: moved with DayDestination to document/dayDestination; batch
 ResultRow  # why: moved to its owner; batch/unit-finish-19a-moves
 ResultWriteTargetContext  # why: moved to its owner; batch/unit-finish-19a-moves
 ResultsTicket  # why: document owns the query results generation and ticket; batch/unit-finish-20-window
-UnsavedEntry  # why: one entry of the host-authoritative unsaved-changes report (GH #540); batch-unit-pagehost3
 UnsavedReport  # why: host-authoritative unsaved-changes report with IPC-failure completeness and fallback pages (GH #540); batch-unit-pagehost3
-UnsavedState  # why: the state label each unsaved page shows in that panel (GH #540); batch20b
 activeSurface  # why: document owns the moved activeSurface entry; batch/unit-finish-20-shell
 admitPageFile  # why: capture and carry load the file their write must land in, refusing a second file; batchJ1
 admitRead  # why: all asynchronous working-set admissions compare captured local generations; each retry requires a newer relevant generation; batch-feed-admission-1114
@@ -52,7 +49,6 @@ blockWritable
 bodyScopeOf  # why: dated margin replies are messages with outline bodies (MC5/MC6, #891); batch-mc-messages-1111
 buildClipboardPayload
 canIndentBlock  # why: the swipe indent cue asks the kernel indent verb instead of restating its depth rule (outline kernel twin 14); batch-outline-kernel
-cancelClipboardCutGrant  # why: cut revokes its in-memory grant on failure without document importing actions; batch-unit-wactions-home
 captureEditInstance  # why: document owns the moved captureEditInstance entry; batch/unit-finish-20-shell
 captureEditIntent  # why: document owns the moved captureEditIntent entry; batch/unit-finish-20-shell
 captureEmptyPage  # why: the tine://capture route admits today's journal exactly as the capture append does (ADR 0073); batchNativeIntegrations
@@ -65,13 +61,13 @@ carryUnfinished
 childIds
 clearClipboardPayload  # why: OS clipboard writes clear the document-owned private payload slot; batch-unit-wactions-home
 clearFocusSurface  # why: document owns the moved clearFocusSurface entry; batch/unit-finish-20-shell
-clipboardWriteRevision  # why: O(1) clipboard replacement token shared by cut and sheet copy; batch-unit-wactions-home
 collapseEpochOf  # why: query bulk-fold requests reject stale source collapse generations (GH #792); batch21c
 collapsibleDescendantIds
 commentBodyChildren  # why: rendering and navigation share the dated message body; batch-comment-ownership
 commentMessageIds  # why: dated margin replies are messages with outline bodies (MC5/MC6, #891); batch-mc-messages-1111
 commentThreadVisibleOrder  # why: dated margin replies are messages with outline bodies (MC5/MC6, #891); batch-mc-messages-1111
 commentsFirst  # why: a block's comments show and navigate right under it, before its other children, when drawn inline (GH #110); batch-fix-margin-comments
+commitClipboardWrite  # why: clipboard owner guards outline and sheet removals after writes; batch-residue-window-document
 conflictReason  # why: conflict bar reason text; batch03
 conflicts
 consumedAnswer  # why: backup restore waits on the host answer watermark; batch-og-s3b
@@ -84,7 +80,6 @@ deleteBlock
 deletePage
 deleteRoots  # why: delete the subtree roots the block selection supplies; the caller shows the returned notice; batch-crate-wactions-1
 deliverPendingChanges  # why: returning to the window replays pending external changes owned by HostClient; batch-unit-pagehost3
-demoJournalPage
 depthOf
 depthsOf  # why: the block selection's topology memo reads the depths of its visible order; batch-crate-wactions-1
 editingAddress  # why: document owns authored address lookup for the active editing block; batch/unit-finish-20-window
@@ -147,6 +142,7 @@ isEditingId  # why: document owns the moved isEditingId entry; batch/unit-finish
 isLoaded
 isOwnNumberedList  # why: the menu, keyboard and bullet share the parsed own-numbered facet; batch-outline-list-type
 isSaving
+journalDraft  # why: the daily template owner's one observation of a drafted page before it appends; batch/step-template-early
 journalFeedDestination  # why: moved from navigation/routeTypes to document/dayDestination (F3); batch/unit-finish-19a-lower
 journalFeedTarget  # why: a feed slot retains the ordinal and path after releasing its body; batch-crate-names-R2d1
 journalSectionsPage  # why: seeded sections page DTO uses the canonical guarded-create boundary (GH #605); batchSections

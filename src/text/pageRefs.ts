@@ -1,5 +1,5 @@
 import { localTarget } from "../names";
-import { inlineLabel } from "./inlineLabel";
+import { labelText } from "./labelText";
 import type { LinkInline } from "./ast";
 import { reference_target_name } from "../interface/wasm/lsdoc_wasm.js";
 import { GRAPH_CONFIG_DEFAULTS } from "../graphConfigDefaults.gen";
@@ -24,5 +24,5 @@ export function linkTargetName(link: LinkInline, org: boolean): string | undefin
   const { url, label } = link;
   if (url.type !== "page_ref" && url.type !== "search" && url.type !== "file") return;
   if (localTarget(link, org ? (label?.length ? "org-link" : "org-bare") : "md-link").route.kind === "refused_malformed") return;
-  return reference_target_name(url.type, url.v, label ? inlineLabel(label, "bare") : "", org, true, legacyFileNames);
+  return reference_target_name(url.type, url.v, label ? labelText(label, "bare") : "", org, true, legacyFileNames);
 }

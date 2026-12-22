@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { initParser } from "../text/parse";
 import { parseBody } from "../text/facets";
-import { inlineLabel } from "../text/inlineLabel";
+import { labelText } from "../text/labelText";
 import { blockPageReadOnly, formatForBlock, insertOutlineAfter, node as docNode, resetStore, undo, withUndoUnit } from "../document";
 import { visibleBody } from "../render/block";
 import { pageToDto } from "../document/convert";
@@ -199,7 +199,7 @@ describe("sheet pipe-table/grid conversions", () => {
     expect(escapedPipeCellsRoundTrip()).toBe(false);
     const table = parseBody("T\n| a\\|b | c |\n| --- | --- |\n| x | y |", "md").find((b) => b.kind === "table");
     if (!table || table.kind !== "table") throw new Error("expected table");
-    expect(table.header?.map((cell) => inlineLabel(cell, "bare"))).not.toEqual(["a|b", "c"]);
+    expect(table.header?.map((cell) => labelText(cell, "bare"))).not.toEqual(["a|b", "c"]);
   });
 
   it("refuses grid-to-table cells containing pipe while escaped pipes do not round-trip", () => {

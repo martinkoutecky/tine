@@ -385,6 +385,7 @@ fn render_body_html(blocks: &[Block], org: bool, ctx: &Ctx, depth: u8) -> String
         ctx: &'a Ctx<'b>,
         depth: u8,
         org: bool,
+        snippet: bool,
     }
     impl lsdoc::RenderHooks for StaticHooks<'_, '_> {
         fn code_block(&mut self, lang: &str, code: &str, out: &mut String) {
@@ -406,16 +407,18 @@ fn render_body_html(blocks: &[Block], org: bool, ctx: &Ctx, depth: u8) -> String
             out.push_str(&format!("<span class=\"{cls}\">{l}{}{r}</span>", esc(tex)));
         }
         fn raw_html(&mut self, raw: &str, out: &mut String) {
-            out.push_str(&tine_names::html_sanitize::sanitize(raw));
+            out.push_str(&tine_names::html_sanitize::sanitize(raw, false));
         }
         fn hiccup_rendered(&mut self, out: &mut String, start: usize) {
-            let clean = tine_names::html_sanitize::sanitize(&out[start..]);
+            let clean = tine_names::html_sanitize::sanitize(&out[start..], false);
             out.truncate(start);
             out.push_str(&clean);
         }
         fn export_snippet(&mut self, name: &str, content: &str, out: &mut String) {
             if name == "html" {
-                out.push_str(&tine_names::html_sanitize::sanitize(content));
+                // Raw: the whole block is cleaned below.
+                self.snippet = true;
+                out.push_str(content);
             }
         }
         fn page_ref_open(&mut self, page: &str, has_label: bool, out: &mut String) -> &'static str {
@@ -522,8 +525,20 @@ fn render_body_html(blocks: &[Block], org: bool, ctx: &Ctx, depth: u8) -> String
             }
         }
     }
-    let mut hooks = StaticHooks { ctx, depth, org };
-    lsdoc::render_html_with(blocks, &render_opts(org), &mut hooks)
+    let mut hooks = StaticHooks {
+        ctx,
+        depth,
+        org,
+        snippet: false,
+    };
+    let html = lsdoc::render_html_with(blocks, &render_opts(org), &mut hooks);
+    // The only way out for a raw snippet. Cleaning the block at once lets a tag
+    // open in one snippet and close in another; an unclosed one ends here.
+    if hooks.snippet {
+        tine_names::html_sanitize::sanitize(&html, true)
+    } else {
+        html
+    }
 }
 
 /// Plain text of a block's (already property/planning-filtered) body, off the same
@@ -2013,7 +2028,8 @@ pub(crate) fn publish_graph(
     // the site works offline / over file://). External .js ⇒ serde escaping +
     // no `</script>`-in-content break.
     let data = format!(
-        "window.__tinePages={};\nwindow.__tineBlocks={};\n",
+        // `var` first: a snippet's `id="exports"` must not look like a module loader.
+        "var exports, module;\nwindow.__tinePages={};\nwindow.__tineBlocks={};\n",
         serde_json::to_string(&sidebar_pages).unwrap_or_else(|_| "[]".into()),
         serde_json::to_string(&all_blocks).unwrap_or_else(|_| "[]".into()),
     );
@@ -2244,7 +2260,7 @@ mod tests {
     #[test]
     fn hiccup_export_equals_the_shared_sanitizer() {
         for (name, hiccup, html, must_contain) in hiccup_sanitize_cases() {
-            let want = tine_names::html_sanitize::sanitize(&html);
+            let want = tine_names::html_sanitize::sanitize(&html, false);
             for needle in &must_contain {
                 assert!(
                     want.contains(needle.as_str()),
