@@ -1,6 +1,6 @@
 import { type PageDto, type BlockDto, type PageKind, type PageRead } from "../types";
 import { fromFile as file, type BrandedPageTarget as PageTarget } from "../names";
-import { journalFeedDestination, loadedDayDestination, selectedJournalDay, type DayDestination } from "./dayDestination";
+import { holdsCommittedFile, holdsLoadedAddress, journalFeedDestination, loadedDayDestination, selectedJournalDay, type DayDestination } from "./dayDestination";
 import { activatePageInstance, pageInstanceGenerations, retirePageInstance } from "./instance";
 import { baseRevFor, deferExternalDelivery, deletePageOnDisk, deliverPendingChanges, forgetSaveState, hostBlocksReload, hostHolds, isConflicted, pageFrozen, rekeyPage, releaseHolds, setBaseRev, unsettledPages, untombstone } from "./host/wiring";
 import { clearCollapseEpochs, doc, editPages, hydrateWorkingSet, setDoc, setPageKind, setPageDay, writeWholePages, loadedPage, type ReadonlyFeedPage } from "./model";
@@ -389,8 +389,12 @@ export function admitSelectedJournalDay({ page, target }: NonNullable<ReturnType
  * answers the target: the slot the file now holds, which is the resolved
  * page's own name (another spelling, an alias or a date can resolve to it),
  * and that file (null: none yet, the slot under `absent`'s name). "stale"
- * when `owner` retired; a failed read rejects. */
-export async function admitPageFile(name: string, kind: PageKind, owner: Owner, absent: PageDto): Promise<PageAdmission> {
+ * when `owner` retired; a failed read rejects. With `reuseAt`, a loaded page
+ * that already holds that file (null: none yet) is admitted without a read. */
+export async function admitPageFile(
+  name: string, kind: PageKind, owner: Owner, absent: PageDto, reuseAt?: string | null,
+): Promise<PageAdmission> {
+  if (reuseAt !== undefined && holdsCommittedFile(loadedPage(name), reuseAt)) return { kind: "admitted", target: { name, file: reuseAt } };
   const result = await admitRead(owner, () => backend().getPage(name, kind), dto => [name, ...(dto ? [dto.name] : [])], (dto): PageAdmission => {
     const page: PageDto & { id?: string } = dto ?? absent;
     const refusal = ensurePageLoaded(page, true);
@@ -410,8 +414,8 @@ export interface AdmittedJournalDay extends AdmittedPage {
 /** Whether the slot still holds the selected file and its admitted revision. */
 export function journalAdmissionCurrent({ name, file, revision, target }: AdmittedJournalDay): boolean {
   const page = loadedPage(name);
-  return !!page && (page.id ?? page.proposalPath) === file && baseRevFor(name) === revision
-    && page.day === target.day && (page.id === undefined) === target.proposed;
+  return holdsLoadedAddress(page, file) && baseRevFor(name) === revision
+    && page!.day === target.day && (page!.id === undefined) === target.proposed;
 }
 export type PageAdmission = { readonly kind: "stale" } | { readonly kind: "refused"; readonly refusal: PageLoadRefusal }
   | { readonly kind: "admitted"; readonly target: AdmittedPage };

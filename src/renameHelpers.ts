@@ -102,9 +102,7 @@ export async function applyHelperEdits(edits: readonly HelperEdit[]): Promise<Ap
  *  DS-12). False when the graph changed or another file holding the name has
  *  unsaved input (said). */
 async function admit(owner: Owner, name: string, kind: PageKind, at: string | null, file?: string): Promise<boolean> {
-  const loaded = loadedPage(name);
-  if (loaded && (loaded.id ?? null) === at) return true;
-  const admitted = await admitPageFile(name, kind, owner, emptyPage(name, kind, file ? formatOfFile(file) : undefined));
+  const admitted = await admitPageFile(name, kind, owner, emptyPage(name, kind, file ? formatOfFile(file) : undefined), at);
   if (admitted.kind === "stale") return false;
   if (admitted.kind === "refused") { reportPageLoadRefusal(admitted.refusal); return false; }
   return !!loadedPage(name);

@@ -499,3 +499,50 @@ fn merge_keeps_edits_held_pages_have_not_indexed() {
     drop(store);
     fs::remove_dir_all(root).unwrap();
 }
+
+/// A merge answered for a name no file holds is refused, but only after the
+/// moves' own refusals: the user must act on an occupied file first.
+#[test]
+fn a_merge_into_a_free_name_reports_an_occupied_move_first() {
+    let _integration_guard = crate::integration_lock();
+    let files = [("pages/Old.md", "- old\n"), ("pages/Other.md", "- other\n")];
+    for (into, want) in [
+        ("pages/Other.md", "belongs to the page"),
+        ("pages/Gone.md", "no longer holds the name you chose"),
+    ] {
+        let (root, store) = fixture("free-merge", &files);
+        let choice = pages::RenameChoice::MergeInto(into);
+        let error = hosted(&store, |host| {
+            pages::rename_page_as(&store, host, "Old", "Free", None, choice, &[], &[])
+        })
+        .err()
+        .unwrap();
+        assert!(error.to_string().contains(want), "{into}: {error}");
+        for (rel, body) in files {
+            assert_eq!(read(&root, rel), body);
+        }
+    }
+}
+
+/// A journal file no date names has no page file to move: its own name again
+/// changes nothing, whatever case its file is spelled in.
+#[test]
+fn renaming_an_undated_journal_file_to_the_same_name_changes_nothing() {
+    let _integration_guard = crate::integration_lock();
+    let (root, store) = fixture("undated-journal", &[("journals/alpha.md", "- a\n")]);
+    let result = hosted(&store, |host| {
+        pages::rename_page_as(
+            &store,
+            host,
+            "Alpha",
+            "Alpha",
+            None,
+            pages::RenameChoice::Rename,
+            &[],
+            &[],
+        )
+    })
+    .unwrap();
+    assert_eq!(format!("{:?}", result.outcome), "Unchanged");
+    assert_eq!(read(&root, "journals/alpha.md"), "- a\n");
+}
