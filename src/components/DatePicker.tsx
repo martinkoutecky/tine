@@ -5,7 +5,7 @@ import { DialogActions } from "./DialogActions";
 import { stepMonth } from "./primitives";
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, type JSX } from "solid-js";
 import { datePicker, closeDatePicker, firstDayOfWeek, type DatePickerTarget } from "../ui";
-import { readSchedule, setSchedule } from "../document";
+import { setSchedule } from "../document";
 import {
   fieldLabel, readField, writeFieldVisibly, type FieldId, daysInCalendarMonth,
   parseIsoDateLike, utcCalendarMillis,
@@ -33,7 +33,7 @@ const fieldDate = (y: number, m: number, d: number) => `${y}-${pad2(m + 1)}-${pa
 export function DatePicker(): JSX.Element {
   return (
     <Show when={datePicker()} keyed>
-      {(dp) => <Picker bid={dp.blockId} which={dp.which} x={dp.x} y={dp.y} resolveWriteTarget={dp.resolveWriteTarget} />}
+      {(dp) => <Picker {...dp} />}
     </Show>
   );
 }
@@ -47,7 +47,7 @@ function propDateSelection(bid: string, field: FieldId): { y: number; m: number;
   return parseIsoDateLike(value);
 }
 
-function Picker(props: { bid: string; which: DatePickerTarget; x: number; y: number; resolveWriteTarget?: () => string | null }): JSX.Element {
+function Picker(props: NonNullable<ReturnType<typeof datePicker>>): JSX.Element {
   let root: HTMLDivElement | undefined;
   const binding = captureBinding();
   const ownerWindow = useOwnerWindow();
@@ -71,8 +71,8 @@ function Picker(props: { bid: string; which: DatePickerTarget; x: number; y: num
     onCleanup(unregister);
   });
   const today = journalClock.now();
-  const scheduleSel = isScheduleTarget(props.which) ? readSchedule(props.bid, props.which) : null;
-  const sel = scheduleSel ?? (isScheduleTarget(props.which) || "insertJournal" in props.which ? null : propDateSelection(props.bid, props.which.field));
+  const scheduleSel = props.plan?.initial;
+  const sel = scheduleSel ?? (isScheduleTarget(props.which) || "insertJournal" in props.which ? null : propDateSelection(props.blockId, props.which.field));
   const y = sel?.y ?? today.getFullYear(), m = sel?.m ?? today.getMonth();
   const [view, setView] = createSignal({ y, m });
   const [cursor, setCursor] = createSignal({ y, m, d: sel?.d ?? today.getDate() });
@@ -124,7 +124,11 @@ function Picker(props: { bid: string; which: DatePickerTarget; x: number; y: num
   };
   const writePickedDate = (y: number, m: number, d: number) => {
     if (!bound()) return false;
-    const bid = props.resolveWriteTarget ? props.resolveWriteTarget() : props.bid;
+    if (typeof props.which === "object" && "insertJournal" in props.which) {
+      props.which.insertJournal(journalTitle(localCalendarDate(y, m, d)!));
+      return true;
+    }
+    const bid = props.resolveWriteTarget?.();
     if (!bid) return false;
     const picked = fieldDate(y, m, d);
     if (isScheduleTarget(props.which)) {
@@ -134,10 +138,6 @@ function Picker(props: { bid: string; which: DatePickerTarget; x: number; y: num
       // line, and the next character goes into that title line).
       const editor = opener?.tagName === "TEXTAREA" ? opener as HTMLTextAreaElement : undefined;
       keepCaretThroughRewrite(editor, true, () => setSchedule(bid, which, { y, m, d }, repeater(), time()));
-      return true;
-    }
-    if ("insertJournal" in props.which) {
-      props.which.insertJournal(journalTitle(localCalendarDate(y, m, d)!));
       return true;
     }
     const fieldTime = props.which.fieldType === "datetime" ? propDateSelection(bid, props.which.field)?.time : null;
@@ -295,7 +295,7 @@ function Picker(props: { bid: string; which: DatePickerTarget; x: number; y: num
               class="dp-btn dp-clear"
               onClick={() => {
                 if (!bound()) return;
-                const bid = props.resolveWriteTarget ? props.resolveWriteTarget() : props.bid;
+                const bid = props.resolveWriteTarget?.();
                 if (!bid) return;
                 if (isScheduleTarget(props.which) && !writeFieldVisibly(bid, props.which, "")) return;
                 else if (typeof props.which === "object" && "field" in props.which && !writeFieldVisibly(bid, props.which.field, "")) return;

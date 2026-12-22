@@ -105,13 +105,13 @@ export function observeReleases(observer: ReleaseObserver): () => void {
   return () => { observers.delete(observer); };
 }
 
-/** An outside change releases immediately when its summary is absent or its
- * publication key is still staged. Repeated evidence can release still-staged
- * keys without a full refresh. */
-export function releaseOutsideChange(hasSummary: boolean, rev?: string): void {
-  const pages = new Set([...pending].filter(key => key.startsWith("page:")).map(key => key.slice(5)));
+/** An outside change to `changed` (null: its summary is absent) releases
+ * immediately when it has no summary or its publication key is still staged.
+ * Repeated evidence can release still-staged keys without a full refresh. */
+export function releaseOutsideChange(changed: readonly string[] | null, rev?: string): void {
+  const pages = new Set(changed?.filter(name => pending.has(`page:${name}`)));
   if (pages.size) for (const observer of observers) for (const key of observer.outside?.(pages) ?? []) pending.add(key);
-  if (!hasSummary || pending.has("publication")) flushChangeKeys(hasSummary, rev);
+  if (!changed || pending.has("publication")) flushChangeKeys(!!changed, rev);
 }
 
 /** Read-only: derived membership waits for the coalesced own release. */

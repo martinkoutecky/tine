@@ -58,7 +58,7 @@ async function split(org: boolean, delay = 0) {
   return { root, graph, files, read, close() { dispose(); graph.free(); } };
 }
 
-it.each([0, 100])("Escape cannot select the new Org sibling (delay %i)", async delay => {
+it.each([0, 100])("Escape selects gamma or nothing, never the new Org sibling (delay %i)", async delay => {
   const { root, files, close } = await split(true, delay);
   try {
     expect(editorIn(root).value()).toBe("gamma");
@@ -66,12 +66,13 @@ it.each([0, 100])("Escape cannot select the new Org sibling (delay %i)", async d
     if (delay) expect(selectionMarkdown()).toContain("gamma");
     await tick(delay + 2);
     expect(texts()).toEqual(["alpha", "beta", "nested", "gamma"]);
-    expect.soft(selectionMarkdown()).toBe("");
-    expect.soft(topSelected()).toEqual([]);
+    // The selected block keeps its selection under the key its own save gave it.
+    expect.soft(topSelected().map(id => doc.byId[id].raw)).toEqual(delay ? ["gamma"] : []);
     deleteSelection();
     await tick(420);
-    expect(texts()).toEqual(["alpha", "beta", "nested", "gamma"]);
-    expect(files).toEqual(["* alpha\n* beta\n* nested\n* gamma\n"]);
+    expect(texts()).toEqual(delay ? ["alpha", "beta", "nested"] : ["alpha", "beta", "nested", "gamma"]);
+    expect(files[0]).toBe("* alpha\n* beta\n* nested\n* gamma\n");
+    expect(files.slice(1)).toEqual(delay ? ["* alpha\n* beta\n* nested\n"] : []);
   } finally { close(); }
 });
 

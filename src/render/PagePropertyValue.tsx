@@ -2,6 +2,7 @@ import { createMemo, For, Show, useContext, type JSX } from "solid-js";
 import type { Format } from "../text/ast";
 import { propertyKeyNorm, propertyValueFace } from "./block";
 import { graphConfig } from "../graphSession";
+import { EmbedProperty } from "./EmbedMacro";
 import { InlineText, PageRef } from "./inline";
 import { QueryLocationContext, queryBlockLocation, queryPageLocation } from "./queryLocation";
 
@@ -30,7 +31,9 @@ export function PagePropertyValue(props: {
     <Show when={names().length > 0}
       fallback={<Show when={face() === "inline"} fallback={props.value}>
         <QueryLocationContext.Provider value={location()}>
-          <InlineText text={props.value} format={props.format} blockId={props.blockId} macroExpansion={props.macroExpansion} />
+          <EmbedProperty.Provider value={props}>
+            <InlineText text={props.value} format={props.format} blockId={props.blockId} macroExpansion={props.macroExpansion} />
+          </EmbedProperty.Provider>
         </QueryLocationContext.Provider>
       </Show>}>
       <For each={names()}>

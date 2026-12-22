@@ -40,3 +40,4 @@ document-wiring-couldn-t-read-the-page-is-an-alias-of-its = { $value1 } خوان
 document-wiring-changed-since-was-added-to-it-copy-the-rest-of = «{ $value1 }» پس از افزوده شدن «{ $value2 }» تغییر کرده است؛ بقیهٔ «{ $value3 }» را دستی کپی کنید.
 document-wiring-moved-into-its-alias-owner = «{ $value1 }» به صاحب نام مستعارش «{ $value2 }» منتقل شد.
 document-transfer-rolled-back = جابه‌جایی ذخیره نشد. بلوک‌ها و ورودی صفحه بازگردانده شدند.
+document-block-changed = این بلوک جای دیگری تغییر کرد، بنابراین کاری انجام نشد. آن را باز کنید و دوباره تلاش کنید.

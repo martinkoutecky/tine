@@ -1,12 +1,13 @@
 // Block and page embeds ({{embed ((uuid))}} / {{embed [[page]]}}), split out of Macro.tsx (size ratchet).
-import { For, Show, createSignal, useContext, type JSX } from "solid-js";
+import { For, Show, createComputed, createContext, createSignal, on, untrack, useContext, type JSX } from "solid-js";
 import { backend } from "../interface";
+import { utf8ToUtf16Cursor } from "../text/utf16Cursor";
 import { pageIdentityKey } from "../pageIdentity";
 import { graphOwner, readOwned } from "../owned";
-import { blockHasPageEmbed, pageByName, resolveBlockRef, resolveGuidePageDto, node as docNode } from "../document";
+import { blockHasPageEmbed, pageByName, pageHeaderProperties, resolveBlockRef, resolveGuidePageDto, node as docNode } from "../document";
 import { nearestAncestors } from "./blockTrail";
 import { AncestorCrumb } from "./AncestorCrumb";
-import { CollapseSurfaceContext } from "./BlockView";
+import { CollapseSurfaceContext, SurfaceContext } from "./BlockView";
 import { bindOutlineSelection, copyIn, createOutlineOwner, folded } from "../actions";
 import { resolveBlockBatched } from "../resolveBatch";
 import { embedBlockTarget, embedMacroArg, embedPageTarget } from "../embedTarget";
@@ -26,9 +27,37 @@ import { open, whereOf, type OpenTarget, PaneContext } from "../navigation";
 import { authored, fromFile as file, fromRow, presentPageRead } from "../names";
 import { slots } from "./slots";
 
+/** The property value being drawn: its embeds' spans index `value`, not the block. */
+export const EmbedProperty = createContext<{ value: string; blockId?: string; page?: { name?: string }; propertyKey?: string; macroExpansion?: boolean }>();
+/** The span of the user macro written in the text, for the embeds it expands to. */
+export const Invocation = createContext<Span>();
+
+/** Which written `{{…}}` shows this embed: a surface key that names it, and a watch that
+ *  ends a selection made in it once that exact text is gone from its block or page property. */
+function embedSource(id: string | undefined, span: Span | undefined, body: string) {
+  const surface = useContext(SurfaceContext), property = useContext(EmbedProperty);
+  const page = id ? undefined : property?.page?.name, key = page && property?.propertyKey;
+  const inValue = property && !property.macroExpansion && property.blockId === id;
+  const raw = inValue ? property.value : id && docNode(id)?.raw;
+  if (!raw || !span || (!id && !page)) return;
+  const offset = utf8ToUtf16Cursor(raw), text = raw.slice(offset(span[0]), offset(span[1]));
+  const header = () => pageByName(page!);
+  const changed = () => id ? docNode(id)?.raw : [header()?.preBlock, docNode(header()?.roots[0]!)?.raw];
+  const present = () => {
+    if (id) return docNode(id)?.raw.includes(text);
+    const host = header();
+    return host && pageHeaderProperties(host).some(([name, value]) => name === key && value.includes(text));
+  };
+  return {
+    surfaceKey: `embed:${JSON.stringify([surface, id, page, key, text, body])}`, // a CSS selector finds its cells: no control character
+    embed: (end: () => void) => createComputed(on(changed, () => { if (!present()) end(); }, { defer: true })),
+  };
+}
+
 /** `span` is the macro's UTF-8 position in its host block's raw text (`blockId`); with
- *  it, the embed offers Edit link and Remove for this one occurrence (GH #417). */
-export function EmbedMacro(props: { body: string; blockId?: string; span?: Span }): JSX.Element {
+ *  it, the embed offers Edit link and Remove for this one occurrence (GH #417).
+ *  `written` is the span of the macro the text spells, also where a user macro drew this embed. */
+export function EmbedMacro(props: { body: string; blockId?: string; span?: Span; written?: Span }): JSX.Element {
   const { LiveRefGroup, blocksContainEdit, createMembershipResource, createShownOccurrence, editOccurrence, occurrenceEditable, removeOccurrence, useOccurrenceOwner } = slots();
   const insidePeek = useContext(PeekContext);
   const linkDepth = useContext(LinkDepthContext);
@@ -188,7 +217,10 @@ export function EmbedMacro(props: { body: string; blockId?: string; span?: Span 
                 sourceFormat={embedded()!.format} blocks={embedded()!.blocks} readOnly pageBody localFolds />
             </LinkDepthContext.Provider>
           }>
-            <LiveRefGroup selectionOwner={outlineOwner} page={embedded()!.page} kind={embedded()!.kind} path={embedded()!.path} format={embedded()!.format} stamp={embedded()!.stamp} blocks={embedded()!.blocks} embedId={embedded()!.embedId} wholePage={!!pageTarget()} hostBlockId={props.blockId} shownEmbed={occurrence()} surface="embed" />
+            {untrack(() => { // once per draw: the group keeps the key and watch it starts with
+              const origin = embedSource(props.blockId, props.written ?? props.span, props.body);
+              return <LiveRefGroup selectionOwner={outlineOwner} page={embedded()!.page} kind={embedded()!.kind} path={embedded()!.path} format={embedded()!.format} stamp={embedded()!.stamp} blocks={embedded()!.blocks} embedId={embedded()!.embedId} wholePage={!!pageTarget()} hostBlockId={props.blockId} surfaceKey={origin?.surfaceKey} embed={origin?.embed} surface="embed" />;
+            })}
           </Show>
         </Show>
       </Show>

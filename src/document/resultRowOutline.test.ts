@@ -83,6 +83,18 @@ it("reloading the last recorded outline walks no save history", () => {
   expect(outlineKnown("Source", "s0")).toBe(false);
 });
 
+it("a page keeps its newest 4,096 outlines, and one an undo came back to counts as new", () => {
+  recordOutline("Source", "s0", false);
+  const save = (from: number, to: number) => { for (let i = from; i <= to; i++) recordOutline("Source", `s${i}`, true); };
+  save(1, 4000);
+  recordOutline("Source", "s1", true);
+  save(4001, 8000);
+  const known = Array.from({ length: 8001 }, (_, i) => `s${i}`).filter(stamp => outlineKnown("Source", stamp));
+  expect(known).toHaveLength(4096);
+  expect(known.slice(0, 2)).toEqual(["s1", "s3906"]);
+  expect(known.at(-1)).toBe("s8000");
+});
+
 it("equal bytes under other keys replace the page: its new rows act, its old ones do not", () => {
   ensurePageLoaded(source("s0"));
   ensurePageLoaded({ ...source("s0", [block("c", "TODO alpha"), block("d", "TODO beta")]), stamp: "rekeyed" });
