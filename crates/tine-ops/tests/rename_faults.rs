@@ -739,8 +739,8 @@ fn generated_graphs_link_oracle_matches_rename_and_merge() {
     assert_eq!(verified_cases, 36);
 }
 
-/// U+FEFF at the edge of a name shows nothing and is not part of the name
-///: such a link opens the page and follows its rename, and two
+/// U+FEFF at the edge of a name shows nothing and is not part of the name:
+/// such a link opens the page and follows its rename, and two
 /// files that differ only by it are one page, refused until one is renamed.
 #[test]
 fn a_byte_mark_at_the_edge_is_no_part_of_a_name() {
