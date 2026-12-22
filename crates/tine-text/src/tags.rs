@@ -37,12 +37,12 @@ pub fn members<'a>(candidates: impl IntoIterator<Item = &'a str>) -> Vec<String>
 pub fn tag_for(name: &str) -> String {
     let bare = format!("#{name}");
     let breaks = |c| crate::editor_text::is_js_whitespace(c) || matches!(c, '[' | ']');
+    // Before the parse: completion asks about everything typed after a `#`, a whole heading included.
+    if name.starts_with('+') || name.contains(breaks) {
+        return format!("#[[{name}]]");
+    }
     match crate::bound::parse_inline_bounded(&bare, "md").as_deref() {
-        Some([Inline::Tag { children, .. }])
-            if !name.starts_with('+')
-                && !name.chars().any(breaks)
-                && matches!(children[..], [Inline::Plain { .. }]) =>
-        {
+        Some([Inline::Tag { children, .. }]) if matches!(children[..], [Inline::Plain { .. }]) => {
             bare
         }
         _ => format!("#[[{name}]]"),

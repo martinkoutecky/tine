@@ -547,8 +547,8 @@ function publishPageIndex(): void {
   setPageRecordByName(reconcile(tokens));
 }
 
-/** The page held under exactly this name: the one a block (`node.page`), an edit, a capture or a route is on.
- *  A name written another way finds nothing, never another page. Ready before the parser. O(1). */
+/** The page held under exactly this name: takes a page's own name, the one a block (`node.page`), an edit, a capture
+ *  or a route is on. For a name someone wrote (a link, a tag) it finds nothing: ask `loadedPageByKey`. Ready before the parser. O(1). */
 export function loadedPage(name: SlotName): ReadonlyFeedPage | undefined {
   const key = `page:${name}`;
   void pageRecordByName[key];
@@ -579,7 +579,7 @@ export function loadedPageByKey(key: PageKey): ReadonlyFeedPage | undefined {
   return pages.find(page => page.id === owner) ?? pages.at(-1);
 }
 
-/** Both lookups in one, for the editors, the wiring, `editorAssets.ts` and `EmbedMacro.tsx` until they ask `loadedPage`. */
+/** Both lookups in one, for `editorAssets.ts` and `EmbedMacro.tsx` until they ask `loadedPage`. */
 export function pageByName(name: string): ReadonlyFeedPage | undefined {
   return loadedPage(name) ?? (parserReady() ? loadedPageByKey(pageIdentityKey(name)) : undefined);
 }

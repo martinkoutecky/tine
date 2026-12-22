@@ -161,7 +161,10 @@ pub fn respell_page_operand(family: FormFamily, token: &str, to: &str, tag: &str
     } else if token.starts_with("[[") {
         format!("[[{to}]]")
     } else if token.starts_with('#') {
-        if reads_as_macro_symbol(tag, to) {
+        // A query reads fewer characters in a bare tag than a line of text does.
+        let whole = |(range, name): &(_, String)| *range == (0..tag.len()) && name == to;
+        let read = crate::og::page_name_arguments(tag, &JournalFormat::default());
+        if reads_as_macro_symbol(tag, to) && matches!(&read[..], [one] if whole(one)) {
             tag.to_owned()
         } else {
             format!("#[[{to}]]")

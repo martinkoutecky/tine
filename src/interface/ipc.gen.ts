@@ -1047,6 +1047,8 @@ file: string,
  */
 reason: string, };
 export type MouseHistoryDirection = "back" | "forward";
+export type NameAnswer = { "kind": "existing", id: PageId, others: Array<PageId>, destination: NameDestination | null, day: number | null, } | { "kind": "alias", owners: Array<PageId>, destination: NameDestination | null, day: number | null, } | { "kind": "absent", id: PageId, day: number | null, } | { "kind": "unknown" };
+export type NameDestination = { path: PageId, title: string, kind: PageKind, day: number | null, diagnostic?: string, };
 export type NearDir = "out" | "in" | "both";
 export type NoCurrentPage = "no-owner-endpoint" | "no-focused-window" | "not-page" | "journals";
 export type ObjectiveMatchClass = "exact" | "prefix" | "substring" | "fuzzy" | "transliteration" | "body_evidence";
@@ -2300,7 +2302,7 @@ export interface Commands {
   close_graph_window: { args: Record<string, never>; result: void };
   close_search_workspace: { args: { workspace: string }; result: void };
   conflict_inventory: { args: Record<string, never>; result: ConflictInventory };
-  copy_asset_file_to_clipboard: { args: { name: string }; result: void };
+  copy_asset_file_to_clipboard: { args: { name: string }; result: boolean };
   copy_guide_into_graph: { args: { title: string }; result: GuideCopyResult };
   copy_image_to_clipboard: { args: Uint8Array | { bytesB64: string }; result: void };
   create_graph: { args: { dir: string; name: string }; result: CreatedGraph };

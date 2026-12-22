@@ -3,15 +3,10 @@ import { backend } from "./interface";
 import { bindingCurrent, captureBinding, clearOnBindingInvalidated, type Binding } from "./binding";
 import { graphEpoch, graphMeta } from "./graphSession";
 import { bindingOwner, readOwned } from "./owned";
+import type { NameAnswer } from "./interface/ipc.gen";
 import type { PageKind } from "./types";
 import { parserReady } from "./text/parse";
 import { NameIndex } from "./interface/wasm/lsdoc_wasm";
-
-type Destination = { path: string; title: string; kind: PageKind; day: number | null; diagnostic?: string };
-export type NameResolution = ({ kind: "existing"; id: string; others: string[]; destination: Destination | null }
-  | { kind: "alias"; owners: string[]; destination: Destination | null }
-  | { kind: "absent"; id: string }) & { day: number | null };
-export type NameAnswer = NameResolution | { kind: "unknown" };
 
 const unknown: NameAnswer = { kind: "unknown" };
 const [revision, changed] = createSignal(0);

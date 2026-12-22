@@ -1,6 +1,7 @@
 /** Transport-only invalidation. Staging never starts a read: own publications
  * from this window drain at the post-publication/refresh-hold bump. The
  * foreign revision handler requests release of staged keys on arrival. */
+import { PAGE_ICON_PROPERTIES } from "./graphConfigDefaults.gen";
 import { batch, createSignal, untrack } from "solid-js";
 import { ChangeKeyRegistry } from "./changeKeyRegistry";
 import { clearOnBindingInvalidated } from "./binding";
@@ -189,7 +190,7 @@ export function stageChangeKeys(change: ChangeSummary): void {
   }
   for (const [name, props] of Object.entries(change.props)) {
     for (const prop of props) pending.add(`prop:${prop}`);
-    if (props.some(prop => prop === "icon" || prop === "tine.icon")) pending.add(`icon:${name}`);
+    if (props.some(prop => PAGE_ICON_PROPERTIES.includes(prop))) pending.add(`icon:${name}`);
   }
   if (timer) clearTimeout(timer);
   const ticket = ++serial;

@@ -99,7 +99,7 @@ function plainTail(line: string, title: number, caret: number, end: number, form
 export function referenceCompletion(raw: string, before: string, lineStart: number, caret: number, format: Format): Trigger | null {
   const marker = Math.max(before.lastIndexOf("[["), before.lastIndexOf("(("));
   const hash = before.lastIndexOf("#");
-  const tag = hash >= 0 && (hash === 0 || /\s/u.test(before[hash - 1])) && isBareTagPrefix(before.slice(hash + 1));
+  const tag = hash >= 0 && (hash === 0 || /\s/u.test(before[hash - 1])) && parserReady() && isBareTagPrefix(before.slice(hash + 1));
   if (marker === -1 && !tag) return null;
 
   const newline = raw.indexOf("\n", caret);

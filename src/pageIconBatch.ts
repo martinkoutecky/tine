@@ -11,7 +11,7 @@ import { clearOnBindingInvalidated } from "./binding";
 import { isQuickCaptureWindow } from "./windowRole";
 import { loadedPage, loadedPageByKey, pageHeaderProperties } from "./document";
 import { pushToast } from "./toasts";
-import { PAGE_ICON_PROPERTIES } from "./pageIconImage";
+import { PAGE_ICON_PROPERTIES } from "./graphConfigDefaults.gen";
 import { iconOwnerPath } from "./names";
 
 const iconRevision = (key: string) => changed(`icon:${key}`);

@@ -9,8 +9,6 @@
 import { propertyKeyNorm } from "./propertyKey";
 import { LEGACY_KEY_ALIASES } from "./graphConfigDefaults.gen";
 
-export { JOURNAL_SECTIONS_MARKER } from "./graphConfigDefaults.gen"; // for Settings.tsx and TodaySections.tsx, until Settings.tsx is free
-
 /** `key` normalized, with a legacy spelling mapped to the key it stands for. */
 export function canonicalPropertyKey(key: string): string {
   const norm = propertyKeyNorm(key);

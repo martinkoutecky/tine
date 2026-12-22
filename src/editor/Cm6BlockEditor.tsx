@@ -3,7 +3,7 @@ import { createEffect, createMemo, createSignal, For, Show, getOwner, onCleanup,
 import { Annotation, Compartment, EditorSelection, EditorState, StateEffect, StateField, type Transaction } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, keymap, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import { cursorLineDown, cursorLineUp, defaultKeymap } from "@codemirror/commands";
-import { annotationInfo, depthOf, finishPageHeaderEdit, isBlockMoving, nextVisible, node, pageByName, prevVisible, propertyEditorSession, type OutlineScope, type PendingEdit, blockNodeBinding, captureEditIntent, editingId, editingOwner, endEdit, noteSurfaceFocused, registerHistoryEditorTarget, takeCaretFor, takeHistoryEditorSelectionFor, type CaretPos } from "../document";
+import { annotationInfo, depthOf, finishPageHeaderEdit, isBlockMoving, nextVisible, node, loadedPage, prevVisible, propertyEditorSession, type OutlineScope, type PendingEdit, blockNodeBinding, captureEditIntent, editingId, editingOwner, endEdit, noteSurfaceFocused, registerHistoryEditorTarget, takeCaretFor, takeHistoryEditorSelectionFor, type CaretPos } from "../document";
 import { focusMountedEditor } from "./surfaceFocus";
 import { cm6CaretReveal } from "./cm6CaretReveal";
 import { cm6EmptyCaret } from "./cm6EmptyCaret";
@@ -54,7 +54,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
   propertySession.begin();
   const binding = blockNodeBinding(() => props.id, () => alive);
   const { shownNode } = binding;
-  const format = pageByName(shownNode.page)?.format === "org" ? "org" : "md";
+  const format = loadedPage(shownNode.page)?.format === "org" ? "org" : "md";
   const current = () => alive && binding.current() && edit.writable();
   const cell = useContext(EditorCellContext);
   const capture = useContext(CaptureCtx);

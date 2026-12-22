@@ -1,12 +1,10 @@
 import { iconName } from "./names";
-import propertyName from "../crates/tine-index/src/page_icon_property.txt?raw";
+import { PAGE_ICON_PROPERTIES } from "./graphConfigDefaults.gen";
 import { parserReady } from "./text/parse";
 import { mime_from_path, page_file_format, parse_inline_json } from "./interface/wasm/lsdoc_wasm";
 import type { Inline } from "./text/ast";
 
-/** Shared with the store's icon index. Change this file's source policy once
- * to switch the property used by the title, menu, loaded and unloaded pages. */
-export const PAGE_ICON_PROPERTIES = propertyName.trim().split(/\s+/);
+export { PAGE_ICON_PROPERTIES }; // for ContextMenu.tsx, until it is free
 export const PAGE_ICON_PROPERTY = PAGE_ICON_PROPERTIES[0];
 
 /** Syntax classification stays separate from transport eligibility: a refused

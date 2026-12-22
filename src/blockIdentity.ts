@@ -1,7 +1,7 @@
 import type { Format } from "./types";
 import type { Inline } from "./text/ast";
 import { is_block_id, parse_inline_json } from "./interface/wasm/lsdoc_wasm.js";
-import { blockRegions, type BlockIdentityFacts } from "./text/parse";
+import { blockRegions, parserReady, type BlockIdentityFacts } from "./text/parse";
 import { knownIdentityAbsent } from "./text";
 
 /** Whether a reference can name a block by `id`: the core's one shape (`AuthoredId::parse`). */
@@ -9,6 +9,7 @@ export { is_block_id as isBlockRefUuid } from "./interface/wasm/lsdoc_wasm.js";
 
 /** Whether the parser reads `text` as one bare `((id))` with an id a block can have. O(text), for a paste. */
 export function isBlockRefSyntax(text: string): boolean {
+  if (!text.startsWith("((") || !parserReady()) return false; // a long paste is not parsed
   const [link, more] = (JSON.parse(parse_inline_json(text, false)) ?? []) as Inline[];
   return !more && link?.k === "link" && !link.label && link.url.type === "block_ref" && is_block_id(link.url.v);
 }

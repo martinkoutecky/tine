@@ -15,4 +15,15 @@ describe("an editor commit before the parser is ready", () => {
     expect(joinProps(`${visible} edited`, hidden, "md")).toBe(`${raw} edited`);
     expect(joinProps("* org", hidden, "org")).toBe("* org");
   });
+
+  it("offers a menu, or none, for every trigger and pastes an id as text", async () => {
+    vi.resetModules();
+    const { parserReady } = await import("../text/parse");
+    const { detectTrigger } = await import("./autocomplete");
+    const { isBlockRefSyntax } = await import("../blockIdentity");
+    expect(parserReady()).toBe(false);
+    const kinds = ["#", "#a", "x #a", "[[a", "::", "/a"].map(raw => detectTrigger(raw, raw.length)?.kind ?? null);
+    expect(kinds).toEqual([null, null, null, "page", "property-name", "command"]);
+    expect(isBlockRefSyntax("((6501b0f0-0000-4000-8000-000000000000))")).toBe(false);
+  });
 });
