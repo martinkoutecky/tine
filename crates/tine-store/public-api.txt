@@ -1017,7 +1017,7 @@ pub fn tine_store::write_door::Door<'a>::respelled_target(self, &tine_names::ide
 pub fn tine_store::write_door::Door<'a>::rev(self) -> tine_store::store::GraphRev
 pub fn tine_store::write_door::Door<'a>::section(self) -> tine_store::host_seam::Writing<'a>
 pub fn tine_store::write_door::Door<'a>::section_by(self, std::time::Instant) -> core::option::Option<tine_store::host_seam::Writing<'a>>
-pub fn tine_store::write_door::Door<'a>::serialize_page(self, &tine_names::identity::FileId, &tine_index::model::PageDto, core::option::Option<&[u8]>, bool) -> core::result::Result<(alloc::vec::Vec<u8>, (tine_text::doc::Document, bool)), tine_store::page_save::Why>
+pub fn tine_store::write_door::Door<'a>::serialize_page(self, &tine_names::identity::FileId, &tine_index::model::PageDto, core::option::Option<&[u8]>, core::option::Option<&tine_text::doc::Document>, bool) -> core::result::Result<(alloc::vec::Vec<u8>, (tine_text::doc::Document, bool)), tine_store::page_save::Why>
 pub fn tine_store::write_door::Door<'a>::spelled_destination(self, &tine_names::identity::FileId) -> std::io::error::Result<std::path::PathBuf>
 pub fn tine_store::write_door::Door<'a>::spelled_target(self, &tine_names::identity::FileId) -> std::io::error::Result<tine_store::host_seam::WriteTarget>
 pub fn tine_store::write_door::Door<'a>::target(self, &tine_names::identity::FileId) -> core::result::Result<tine_store::host_seam::WriteTarget, tine_store::store::StoreError>

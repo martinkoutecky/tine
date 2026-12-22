@@ -379,7 +379,9 @@ pub enum Verb {
     /// A new empty block at child position `at` of `parent`.
     InsertEmptyChild { parent: Key, at: usize },
     /// Set distinct parents' child lists together. The pooled children must
-    /// match the old lists, fit at their new depth, and form no cycles.
+    /// match the old lists and form no cycles. A child that goes under a deeper
+    /// parent (as the parents stand before the change) must fit there: only then
+    /// is its subtree read.
     ReplaceChildOrders { orders: Vec<(Key, Vec<Key>)> },
 }
 
@@ -464,7 +466,7 @@ impl Verb {
             Verb::InsertEmptyChild { parent, .. } => vec![read(parent, false)],
             Verb::ReplaceChildOrders { orders } => orders
                 .iter()
-                .map(|(parent, _)| read(parent, true))
+                .map(|(parent, _)| read(parent, false))
                 .collect(),
         }
     }

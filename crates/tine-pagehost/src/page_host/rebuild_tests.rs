@@ -21,6 +21,14 @@ fn result(live: &Live, link: bool) -> String {
         .clone()
 }
 
+/// An outside writer that replaces the file whole. `fs::write` empties it
+/// first, and the live watcher can read that empty page as real contents.
+fn write_whole(path: &Path, bytes: &[u8]) {
+    let next = path.with_extension("next");
+    fs::write(&next, bytes).unwrap();
+    fs::rename(&next, path).unwrap();
+}
+
 fn run(case: &str, ext: &str, link: bool, toggle: bool) -> bool {
     let mark = if ext == "org" { "*" } else { "-" };
     let rel = if case.contains("journal") {
@@ -126,13 +134,13 @@ fn run(case: &str, ext: &str, link: bool, toggle: bool) -> bool {
         if case == "Xdelete" {
             fs::remove_file(&abs).unwrap();
         } else {
-            fs::write(&abs, [0xffu8, 0xfe, 0x00]).unwrap();
+            write_whole(&abs, &[0xff, 0xfe, 0x00]);
         }
         live.store.refresh(Depth::Stamps).unwrap();
         if case == "Xunreadable" {
             live.store.refresh(Depth::Rebuild).unwrap();
         }
-        fs::write(&abs, &saved_bytes).unwrap();
+        write_whole(&abs, &saved_bytes);
         live.store.refresh(Depth::Stamps).unwrap();
         if case == "Xunreadable" {
             live.store.refresh(Depth::Rebuild).unwrap();
@@ -785,7 +793,7 @@ fn deleted_excluded_and_cold_pages_clear_retired_ids() {
             drop(live.store.host_seam().writing(false));
 
             fs::write(&config, "{}\n").unwrap();
-            fs::write(live.root.join(&rel), &before).unwrap();
+            write_whole(&live.root.join(&rel), before.as_bytes());
             live.store.refresh(Depth::Stamps).unwrap();
             live.store.refresh(Depth::Rebuild).unwrap();
             live.until_indexed(&key, &before);
@@ -829,7 +837,7 @@ fn deleted_excluded_and_cold_pages_clear_retired_ids() {
             }
             drop(live.store.host_seam().writing(false));
 
-            fs::write(live.root.join(&rel), &before).unwrap();
+            write_whole(&live.root.join(&rel), before.as_bytes());
             live.store.refresh(Depth::Stamps).unwrap();
             live.store.refresh(Depth::Rebuild).unwrap();
             live.until_indexed(&key, &before);

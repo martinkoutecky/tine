@@ -24,6 +24,59 @@ fn run_pinned(cases: Vec<Case>, survivor: &dyn Fn(&Case) -> Option<String>) {
     assert_eq!(failures, 0, "unexpected matrix outcomes");
 }
 
+/// What an attempt on a loaded machine came to.
+enum Late {
+    /// Refused as busy before it was admitted: nothing changed, so ask again.
+    Busy,
+    /// Admitted, but the host outlasted the caller's wait: it still completes.
+    Uncertain,
+}
+
+/// `attempt`'s answer, None when the host confirmed it only after the caller's
+/// wait. A busy refusal is asked again; every other error is the answer.
+fn answered<T, E>(
+    host: &tine_pagehost::PageHost,
+    late: impl Fn(&E) -> Option<Late>,
+    mut attempt: impl FnMut() -> Result<T, E>,
+) -> Result<Option<T>, E> {
+    for _ in 0..10 {
+        match attempt() {
+            Ok(value) => return Ok(Some(value)),
+            Err(error) => match late(&error) {
+                Some(Late::Busy) => {}
+                Some(Late::Uncertain) => {
+                    let settled = host.quiesce_for_tests(std::time::Duration::from_secs(30));
+                    assert!(settled, "the host settles");
+                    return Ok(None);
+                }
+                None => return Err(error),
+            },
+        }
+    }
+    attempt().map(Some)
+}
+
+fn late_merge(error: &std::io::Error) -> Option<Late> {
+    use tine_store::feature_refusal::FeatureRefusal::{self, Busy, PlanningBusy};
+    match FeatureRefusal::of(error) {
+        Some(Busy(_) | PlanningBusy(_)) => Some(Late::Busy),
+        _ => (error.kind() == std::io::ErrorKind::TimedOut).then_some(Late::Uncertain),
+    }
+}
+
+fn late_save(refused: &crate::test_host_writer::SaveRefused) -> Option<Late> {
+    use crate::test_host_writer::SaveRefused::{Host, Planned};
+    use tine_pagehost::ApplyRefusal::{Busy, Uncertain};
+    match refused {
+        Host(Busy) => Some(Late::Busy),
+        Host(Uncertain) => Some(Late::Uncertain),
+        Planned(tine_store::Why::Failed(error)) if error.kind == std::io::ErrorKind::WouldBlock => {
+            Some(Late::Busy)
+        }
+        _ => None,
+    }
+}
+
 // Callers hold the shared integration lock: a second read guard here would
 // deadlock behind a waiting cost probe (std's RwLock prefers writers).
 fn run_batch(cases: &[Case], survivor: &dyn Fn(&Case) -> Option<String>) -> usize {
@@ -52,12 +105,14 @@ fn run_batch(cases: &[Case], survivor: &dyn Fn(&Case) -> Option<String>) -> usiz
     let (mut merged, mut refused) = (0, std::collections::BTreeMap::new());
     let started = std::time::Instant::now();
     for (n, (case, (source, target, a, b, src, dst))) in cases.iter().zip(&files).enumerate() {
-        let result = if case.rename {
-            pages::rename_or_merge_page(&store, &host, source, target, None, Some(b), &[])
-                .map(|_| ())
-        } else {
-            pages::merge_pages(&store, &host, a, b).map(|_| ())
-        };
+        let result = answered(&host, late_merge, || {
+            if case.rename {
+                pages::rename_or_merge_page(&store, &host, source, target, None, Some(b), &[])
+                    .map(|_| ())
+            } else {
+                pages::merge_pages(&store, &host, a, b).map(|_| ())
+            }
+        });
         let label = || {
             format!(
                 "case {n}, org={}, rename={}, source={src:?}, target={dst:?}",
@@ -112,14 +167,16 @@ fn run_batch(cases: &[Case], survivor: &dyn Fn(&Case) -> Option<String>) -> usiz
         );
         let id = tine_names::PageId::from(b.as_str());
         let loaded = store.page(&id).unwrap();
-        crate::test_host_writer::save_on(
-            &host,
-            &store,
-            tine_store::EditKind::SaveBlock,
-            &id,
-            tine_store::SaveBase::Existing(loaded.rev),
-            &loaded.doc,
-        )
+        answered(&host, late_save, || {
+            crate::test_host_writer::save_on(
+                &host,
+                &store,
+                tine_store::EditKind::SaveBlock,
+                &id,
+                tine_store::SaveBase::Existing(loaded.rev.clone()),
+                &loaded.doc,
+            )
+        })
         .unwrap();
         assert_eq!(
             fs::read_to_string(root.path().join(b)).unwrap(),

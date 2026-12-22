@@ -15,9 +15,8 @@ import { loadedDayDestination } from "../document";
 import type { PageDto, PageRead } from "../types";
 
 // A day move or a carry into a page whose only block is its blank bullet drops that bullet. While an IME
-// composition runs in it (Android keyboards, CJK input), the word being typed exists only in the editor, so the
-// store still reads the bullet as blank: the move must keep the bullet, and the word lands when the
-// composition ends. Both editors run this file: the textarea and CodeMirror each hold a composition.
+// composition runs in it (Android keyboards, CJK input), the word being typed is in the
+// store as it is composed, so the bullet is not blank: the move must keep the bullet and its word. Both editors run this file: the textarea and CodeMirror each hold a composition.
 
 let dispose: (() => void) | undefined;
 let disk: Map<string, PageDto & { rev: string }>;
@@ -42,7 +41,7 @@ async function host(pages: (PageRead & { rev: string })[]) {
 }
 
 /** Show `name`'s blank bullet (the view seeds it), open the editor on it and begin a composition of `word`
- *  through the editor's own composition events: the word is in the editor, not in the store. */
+ *  through the editor's own composition events: the word is in the editor and in the store. */
 function composeInBullet(name: string, word: string): EditorDriver {
   const bullet = ensureEmptyBlock(name, { afterProperties: true })!;
   startEditing(bullet, 0);
@@ -51,7 +50,7 @@ function composeInBullet(name: string, word: string): EditorDriver {
   const editor = maybeEditorIn(root)!;
   editor.compositionStart();
   editor.input(word, word.length, { inputType: "insertCompositionText", data: word, isComposing: true });
-  expect(raws(name)).toEqual([""]);
+  expect(raws(name)).toEqual([word]);
   return editor;
 }
 
@@ -69,7 +68,7 @@ it("a day move into a page keeps the word being composed in its blank bullet", a
   const { moved, persisted } = moveDayBlocks("Src", "P", "Moved to [[P]]");
   expect(moved).toBe(1);
   // Judged and applied in the call itself: the bullet stays, the note lands below it.
-  expect(raws("P")).toEqual(["", "moved note"]);
+  expect(raws("P")).toEqual(["hello", "moved note"]);
   expect(await persisted).toBeTruthy();
   await endComposition(editor, "hello");
   expect(raws("P")).toEqual(["hello", "moved note"]);
@@ -85,7 +84,7 @@ it("a carry into today's journal keeps the word being composed in its blank bull
   const editor = composeInBullet(today.name, "hello");
   const { moved, persisted } = carryUnfinished(loadedDayDestination(today)!, [loadedDayDestination(donor)!], true, null);
   expect(moved).toBe(1);
-  expect(raws(today.name)).toEqual(["", "TODO carry me"]);
+  expect(raws(today.name)).toEqual(["hello", "TODO carry me"]);
   expect(await persisted).toBe(true);
   await endComposition(editor, "hello");
   expect(raws(today.name)).toEqual(["hello", "TODO carry me"]);

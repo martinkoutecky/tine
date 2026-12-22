@@ -468,7 +468,10 @@ thread_local! {
 /// tree bound.
 fn parse_framed(raw: &str, format: Format, untitled: bool) -> (Vec<Block>, Positions) {
     #[cfg(test)]
-    PARSES.with(|n| n.set(n.get() + 1));
+    {
+        PARSES.with(|n| n.set(n.get() + 1));
+        bound::count_parse(raw);
+    }
     admit_block_source(raw);
     #[cfg(test)]
     LEAD_SCANS.with(|n| n.set(n.get() + 1));
@@ -489,6 +492,29 @@ fn parse_framed(raw: &str, format: Format, untitled: bool) -> (Vec<Block>, Posit
         blocks = lsdoc::parse_with_source_parts(&input, "md");
     }
     (bounded_blocks(blocks), positions)
+}
+
+/// The parses, the bytes handed to the parser and the bytes of leading trim
+/// `run` spends on this thread.
+#[cfg(test)]
+pub(crate) fn read_work(run: impl FnOnce()) -> (usize, usize, usize) {
+    bound::PARSED.with(|n| n.set((0, 0)));
+    bound::LEAD_BYTES.with(|n| n.set(0));
+    run();
+    let (parses, bytes) = bound::PARSED.with(|n| n.get());
+    (parses, bytes, bound::LEAD_BYTES.with(|n| n.get()))
+}
+
+/// Doubled input: as many parses, over at most twice the bytes and trim, with
+/// 16 bytes to spare for fixed framing.
+#[cfg(test)]
+pub(crate) fn assert_linear(name: &str, run: impl Fn(usize), n: usize) {
+    let (small, large) = (read_work(|| run(n)), read_work(|| run(2 * n)));
+    assert!(small.0 > 0, "{name}: no parse was counted");
+    assert!(
+        large.0 == small.0 && large.1 <= 2 * small.1 + 16 && large.2 <= 2 * small.2 + 16,
+        "{name}: (parses, parsed bytes, trimmed bytes) {small:?} -> {large:?} for doubled input"
+    );
 }
 
 #[cfg(test)]

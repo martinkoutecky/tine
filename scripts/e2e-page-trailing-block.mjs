@@ -1,5 +1,5 @@
 // Real routed-page pointer/keyboard activation and disk round-trip for GH #158.
-// This deliberately drives the target and textarea through WebDriver: DOM state
+// This deliberately drives the target and the editor through WebDriver: DOM state
 // helpers are evidence only, never the way text is entered or saved.
 import { spawn, spawnSync } from "node:child_process";
 import { remote } from "webdriverio";
@@ -14,6 +14,7 @@ import {
   tauriCapabilities,
   webdriverServerArgs,
 } from "./e2e-capabilities.mjs";
+import { BLOCK_EDITOR, editorState } from "./lib/e2e-block-editor.mjs";
 import { ensureMainWindow } from "./lib/e2e-main-window.mjs";
 import { openPageByName } from "./lib/e2e-navigation.mjs";
 import { waitForFileText } from "./e2e-file-poll.mjs";
@@ -62,21 +63,21 @@ const driver = spawn(
 
 let browser;
 async function activeEditorReceipt(label) {
-  const receipt = await browser.execute(() => {
+  // Editors mounted in the block that holds the focus, one request.
+  const focus = await browser.execute((selector) => {
     const active = document.activeElement;
     const row = active?.closest?.("[data-block-id]");
     return {
-      activeTag: active?.tagName ?? null,
       id: row?.getAttribute("data-block-id") ?? null,
-      selectionStart: active instanceof HTMLTextAreaElement ? active.selectionStart : null,
-      selectionEnd: active instanceof HTMLTextAreaElement ? active.selectionEnd : null,
-      textareaCount: row?.querySelectorAll("textarea").length ?? 0,
+      editorCount: row?.querySelectorAll(selector).length ?? 0,
       inRightSidebar: !!active?.closest?.(".right-sidebar"),
     };
-  });
+  }, BLOCK_EDITOR);
+  const state = focus.id ? await editorState(browser, `[data-block-id="${focus.id}"]`) : null;
+  const receipt = { ...focus, kind: state?.kind ?? null, focused: state?.focused ?? false, selectionStart: state?.start ?? null, selectionEnd: state?.end ?? null };
   fs.writeFileSync(path.join(ARTIFACTS, `${label}-active.json`), JSON.stringify(receipt, null, 2) + "\n");
-  if (receipt.activeTag !== "TEXTAREA" || receipt.textareaCount !== 1 || receipt.selectionStart !== 0 || receipt.selectionEnd !== 0 || receipt.inRightSidebar) {
-    throw new Error(`${label} did not mount one focused main-surface textarea: ${JSON.stringify(receipt)}`);
+  if (!receipt.focused || receipt.editorCount !== 1 || receipt.selectionStart !== 0 || receipt.selectionEnd !== 0 || receipt.inRightSidebar) {
+    throw new Error(`${label} did not mount one focused main-surface editor: ${JSON.stringify(receipt)}`);
   }
   return receipt;
 }
@@ -98,10 +99,11 @@ try {
   await openPageByName(browser, PAGE, { entry: process.platform === "win32" ? "button" : "shortcut" });
 
   // Literal pointer path: WebDriver clicks the target, then ordinary keyboard
-  // text enters the mounted textarea immediately.
+  // text enters the mounted editor immediately.
   await (await target()).click();
   const pointer = await activeEditorReceipt("pointer");
-  await (await browser.$(`[data-block-id="${pointer.id}"] textarea`)).addValue("native trailing text");
+  if (!pointer.id) throw new Error("the new block has no id");
+  await browser.keys("native trailing text");
   await browser.keys("Tab");
   const persisted = await waitForFileText(PAGE_FILE, (text) => text.includes("native trailing text"), { timeoutMs: 10_000 });
   if ((persisted.match(/native trailing text/g) || []).length !== 1) throw new Error(`pointer text duplicated: ${JSON.stringify(persisted)}`);

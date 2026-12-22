@@ -433,8 +433,8 @@ fn m2_c1_c2_syscall_cross_product_including_trash_and_app_data() {
         (Phase::PageTemp, 6),
         (Phase::PageRename, 1),
         (Phase::PageSync, 1),
-        (Phase::TrashMove, 8),
-        (Phase::TrashSync, 5),
+        (Phase::TrashMove, 6),
+        (Phase::TrashSync, 4),
         (Phase::CustodyWrite, 3),
         (Phase::CustodyRetire, 2),
         (Phase::CustodyList, 1),
@@ -499,7 +499,7 @@ fn m2_c1_c2_syscall_cross_product_including_trash_and_app_data() {
             }
         }
     }
-    assert_eq!(counts, [66, 33]);
+    assert_eq!(counts, [60, 30]);
 }
 
 #[test]

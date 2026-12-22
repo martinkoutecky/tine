@@ -45,7 +45,8 @@ try {
       && ["auto", "scroll"].includes(getComputedStyle(element).overflowX)).length);
   const pdf = await page.pdf({ format: "A5", preferCSSPageSize: true, printBackground: true });
   fs.writeFileSync(path.join(out, "math.pdf"), pdf);
-  const document = await getDocument({ data: new Uint8Array(pdf) }).promise;
+  const loading = getDocument({ data: new Uint8Array(pdf) });
+  const document = await loading.promise;
   let text = "";
   try {
     for (let number = 1; number <= document.numPages; number++) {
@@ -64,7 +65,7 @@ try {
         fs.writeFileSync(path.join(out, `page-${number}.png`), canvas.canvas.toBuffer("image/png"));
       } finally { document.canvasFactory.destroy(canvas); }
     }
-  } finally { await document.destroy(); }
+  } finally { await loading.destroy(); }
   proof.oxygenAtoms = [...text].filter(char => char === "O").length;
   assert.equal(proof.scrollports, 0, "Printed formulas must not be clipped in interactive scrollports");
   assert.equal(proof.oxygenAtoms, proof.expectedOxygenAtoms, "Every equation retains all of its oxygen atoms in the PDF");

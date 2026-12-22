@@ -111,7 +111,7 @@ describe("IME composition", () => {
               compositionStart(textarea);
               composingInput(textarea, opener);
               expect(textarea.value()).toBe(opener);
-              expect(setRawSpy).not.toHaveBeenCalled();
+              expect(doc.byId["ime-composition"].raw).toBe(opener); // stored as composed, normalized at the end
               await compositionEnd(textarea);
             } else {
               input(textarea, opener[0]);
@@ -174,21 +174,21 @@ describe("IME composition", () => {
       // No compositionstart: the composing flag on the input is the only signal.
       composingInput(textarea, "n");
       composingInput(textarea, "ni");
+      expect(doc.byId["ime-composition"].raw).toBe("ni");
       // The engine may interleave a plain input before compositionend; the
-      // transaction is still open, so it must not commit half a composition.
+      // transaction is still open and the text is already stored.
       input(textarea, "ni");
-      expect(doc.byId["ime-composition"].raw).toBe("");
-      expect(setRawSpy).not.toHaveBeenCalled();
+      expect(setRawSpy).toHaveBeenCalledTimes(2);
 
       await compositionEnd(textarea);
       expect(doc.byId["ime-composition"].raw).toBe("ni");
-      expect(setRawSpy).toHaveBeenCalledTimes(1);
+      expect(setRawSpy).toHaveBeenCalledTimes(2);
     } finally {
       dispose();
     }
   });
 
-  it("keeps intermediate page-reference input transaction-local, commits once on end, and ignores the trailing duplicate input", async () => {
+  it("stores each step of a composed page reference, writes nothing more on its end, and ignores the trailing duplicate input", async () => {
     vi.useFakeTimers();
     const quickSwitch = vi.spyOn(backend(), "quickSwitch").mockResolvedValue([]);
     loadSingle(page(""));
@@ -207,28 +207,28 @@ describe("IME composition", () => {
       composingInput(textarea, "[[Pa");
 
       expect(textarea.value()).toBe("[[Pa");
-      expect(doc.byId["ime-composition"].raw).toBe("");
-      expect(setRawSpy).not.toHaveBeenCalled();
+      expect(doc.byId["ime-composition"].raw).toBe("[[Pa");
+      expect(setRawSpy).toHaveBeenCalledTimes(2);
       if (textarea.kind === "textarea") expect(autosize).not.toHaveBeenCalled();
       await vi.advanceTimersByTimeAsync(100);
       expect(quickSwitch).not.toHaveBeenCalled();
 
       await compositionEnd(textarea);
       expect(doc.byId["ime-composition"].raw).toBe("[[Pa");
-      expect(setRawSpy).toHaveBeenCalledTimes(1);
+      expect(setRawSpy).toHaveBeenCalledTimes(2);
       if (textarea.kind === "textarea") expect(autosize).toHaveBeenCalledTimes(1);
       await vi.advanceTimersByTimeAsync(100);
       expect(quickSwitch).toHaveBeenLastCalledWith("Pa", 100, { pageName: "IME composition", blockId: "ime-composition", originalRaw: "", session: expect.any(String) }, false);
 
       input(textarea, "[[Pa");
-      expect(setRawSpy).toHaveBeenCalledTimes(1);
+      expect(setRawSpy).toHaveBeenCalledTimes(2);
       if (textarea.kind === "textarea") expect(autosize).toHaveBeenCalledTimes(1);
       await vi.advanceTimersByTimeAsync(100);
       expect(quickSwitch).toHaveBeenCalledTimes(1);
 
       input(textarea, "[[Par");
       expect(doc.byId["ime-composition"].raw).toBe("[[Par");
-      expect(setRawSpy).toHaveBeenCalledTimes(2);
+      expect(setRawSpy).toHaveBeenCalledTimes(3);
       if (textarea.kind === "textarea") expect(autosize).toHaveBeenCalledTimes(2);
       await vi.advanceTimersByTimeAsync(100);
       expect(quickSwitch).toHaveBeenLastCalledWith("Par", 100, { pageName: "IME composition", blockId: "ime-composition", originalRaw: "", session: expect.any(String) }, false);
@@ -251,8 +251,8 @@ describe("IME composition", () => {
       compositionStart(textarea);
       composingInput(textarea, "【");
       composingInput(textarea, "【【");
-      expect(setRawSpy).not.toHaveBeenCalled();
-      expect(doc.byId["ime-composition"].raw).toBe("");
+      expect(doc.byId["ime-composition"].raw).toBe("【【");
+      expect(setRawSpy).toHaveBeenCalledTimes(2);
 
       const finished = compositionEnd(textarea);
       textarea.element.blur();
@@ -261,7 +261,7 @@ describe("IME composition", () => {
       expect(textarea.value()).toBe("[[]]");
       expect(textarea.selection()[0]).toBe(2);
       expect(doc.byId["ime-composition"].raw).toBe("[[]]");
-      expect(setRawSpy).toHaveBeenCalledTimes(1);
+      expect(setRawSpy).toHaveBeenCalledTimes(3);
     } finally {
       dispose();
     }
@@ -291,10 +291,10 @@ describe("IME composition", () => {
 
       expect(event.defaultPrevented).toBe(false);
       expect(textarea.value()).toBe("[[Pa]]");
-      expect(doc.byId["ime-composition"].raw).toBe("[[P]]");
+      expect(doc.byId["ime-composition"].raw).toBe("[[Pa]]");
       expect(pageByName("IME composition")?.roots).toEqual(["ime-composition"]);
-      expect(setRawSpy).not.toHaveBeenCalled();
-      expect(isDirty("IME composition")).toBe(false);
+      expect(setRawSpy).toHaveBeenCalledTimes(1);
+      expect(isDirty("IME composition")).toBe(true);
       expect(document.body.querySelector(".autocomplete .ac-label")?.textContent).toBe("Parity Target");
 
       await compositionEnd(textarea);
@@ -331,10 +331,10 @@ describe("IME composition", () => {
 
       expect(event.defaultPrevented).toBe(false);
       expect(textarea.value()).toBe("[[Pa]]");
-      expect(doc.byId["ime-composition"].raw).toBe("[[P]]");
+      expect(doc.byId["ime-composition"].raw).toBe("[[Pa]]");
       expect(pageByName("IME composition")?.roots).toEqual(["ime-composition"]);
-      expect(setRawSpy).not.toHaveBeenCalled();
-      expect(isDirty("IME composition")).toBe(false);
+      expect(setRawSpy).toHaveBeenCalledTimes(1);
+      expect(isDirty("IME composition")).toBe(true);
       expect(document.body.querySelector(".autocomplete .ac-label")?.textContent).toBe("Parity Target");
 
       await compositionEnd(textarea);

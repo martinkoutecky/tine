@@ -477,6 +477,19 @@ describe("R4 createPage", () => {
     expect(host.last("wait").needs).toEqual([{ key: "pages/New.md", version: 2 }]);
   });
 
+  it("a page whose text the host recovered without a file is 'exists', and that text stays", async () => {
+    const ctx = await setup();
+    const { host, client, doc } = ctx;
+    const made = client.createPage("P", page("P", "fresh page"));
+    await tick();
+    client.receive(mail(7, KEY, mailPage(1, { kind: "page", dto: page("P", "recovered") }, { risk: true, disk: { kind: "no-file" } }),
+      applied(host.last("open").id, 1)));
+    await tick();
+    expect(host.count("submit")).toBe(0);
+    expect(await made).toEqual({ kind: "exists" });
+    expect(doc.text("P")).toBe("recovered");
+  });
+
   it("an existing file is 'exists' with nothing written; a changed expected file is sent stale", async () => {
     const ctx = await setup();
     const { host, client } = ctx;
@@ -566,6 +579,23 @@ describe("S8 session rebind", () => {
     await rebinding;
     await tick();
     expect([client.isOpen("P"), versionOf(client, "P")]).toEqual([true, 2]);
+  });
+});
+
+describe("S8 rebind wakes waiting loads", () => {
+  it("a load waiting for a page runs again after the host reconnects", async () => {
+    const ctx = await setup();
+    const { client } = ctx;
+    await opened(ctx, "P", 3);
+    let runs = 0;
+    client.onPageReady("P", "route", () => { runs += 1; });
+    client.onPageReady("Q", "sidebar", () => { runs += 1; });
+    ctx.host.session = 8;
+    await client.rebind();
+    await tick();
+    client.drainReady(() => true, () => {});
+    await tick();
+    expect(runs).toBe(2);
   });
 });
 
@@ -810,5 +840,45 @@ describe("close and move edges", () => {
     const answer = await client.move("A", "B", page("A", ""), page("B", "y\nx"), ["move-blocks"]);
     expect([answer.took, doc.text("A"), doc.text("B"), client.isDirty("A"), client.isDirty("B")])
       .toEqual([false, "x", "y", false, false]);
+  });
+});
+
+describe("newer host text that waits while the page is edited", () => {
+  const newer = (text: string) => mail(7, KEY, mailPage(5, { kind: "page", dto: page("P", text, "r5") }, { disk: { kind: "file", rev: "r5" } }));
+  const note = { name: "P", kind: "page" as const, path: KEY, created: false, removed: false };
+
+  it.each([false, true])("a later file note (removed: %s) does not displace it", async (removed) => {
+    const ctx = await setup();
+    const { doc, client } = ctx;
+    await opened(ctx, "P", 3);
+    const unpin = client.acquire("P", { pin: true });
+    client.receive(newer("newest"));
+    client.deferDelivery("P", { ...note, removed });
+    unpin();
+    expect(doc.text("P")).toBe("newest");
+  });
+
+  it("a removal note is kept when what waits is that the file is gone, so the page closes", async () => {
+    const ctx = await setup();
+    const { client } = ctx;
+    await opened(ctx, "P", 3);
+    const unpin = client.acquire("P", { pin: true });
+    client.receive(mail(7, KEY, mailPage(5, { kind: "no-file" }, { disk: { kind: "no-file" } })));
+    client.deferDelivery("P", { ...note, removed: true });
+    const ran: boolean[] = [];
+    unpin();
+    client.drainReady(() => true, (change) => { ran.push(change.removed); });
+    expect(ran).toEqual([true]);
+  });
+
+  it("Reload from disk installs it after such a note", async () => {
+    const ctx = await setup();
+    const { doc, client } = ctx;
+    await opened(ctx, "P", 3);
+    doc.pushHeld.add("P");
+    client.receive(newer("newest"));
+    client.deferDelivery("P", note);
+    client.release("P", true);
+    expect(doc.text("P")).toBe("newest");
   });
 });

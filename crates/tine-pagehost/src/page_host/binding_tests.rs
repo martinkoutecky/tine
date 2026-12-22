@@ -154,7 +154,8 @@ fn q8_a_conflict_loop_retains_only_live_handoffs_and_a_late_publication_gets_its
         delivery.kinds,
         vec![(PageKey::from("a.md"), vec![EditKind::SaveBlock])]
     );
-    assert!(u.book.versions.is_empty());
+    // The next save compares with this page and its ids (K09).
+    assert_eq!(u.book.versions["a.md"].len(), 1);
 }
 
 #[test]
@@ -959,8 +960,13 @@ fn q1_trace(
     // against C it passes.
     let dto = live.dto(&key, corrupt);
     let against = |bytes: &str| {
-        live.host
-            .serialize(live.host.session(), &key, &dto, Some(&text(bytes)), &[])
+        live.host.serialize(
+            live.host.session(),
+            &key,
+            &dto,
+            Some(&(text(bytes), None)),
+            &[],
+        )
     };
     assert!(against(a).is_err_and(|refusal| refused(&refusal)));
     assert!(against(c).is_ok());

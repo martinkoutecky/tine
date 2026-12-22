@@ -37,12 +37,11 @@
       "contracts":[{"class":"stateful-ux","userOutcome":"Scheduled & Deadline stays present while typing characters and creating blocks in today's journal, expanded and collapsed, in the feed and on a routed journal page.","blocking":false,"authority":"GH #944 comment 5"}],
       "acceptableVariations":["Position changes caused by inserted lines, row text, geometry and refresh timing may vary."],
       "nonRequirements":["No Windows runtime certification, release burn-in or unrelated folding scroll-clamp assertion."],
-      "stability":"quarantined",
-      "quarantineReason":"WebKitWebDriver screenshot GET times out on the individually routed journal after folding. Presence/input assertions remain intact; capture errors are rethrown after collecting all four semantic phases. See RECEIPT-fix-944-agenda.md."
+      "stability":"burn-in"
     },
     "scripts/e2e-gh944-fold-tick.mjs": {
       "setup":"Synthetic graph (today plus eight older days, a Tasks page, a Refs page linking every older day, and a routed page with a query above a task), scratch HOME/XDG and account-home shim; embedded origin, 1280x800 window.",
-      "contracts":[{"class":"stateful-ux","userOutcome":"Folding, unfolding or ticking a block on the Journals feed does not move the block under the pointer while the page still scrolls, by bullet-side toggle or checkbox click and by keyboard, in today's journal and in an older day, whether or not the task is listed in Scheduled & Deadline.","blocking":false,"authority":"GH #944 comment 11"},{"class":"stateful-ux","userOutcome":"Ticking a task on a routed page shortens the query listing that task while it crosses the viewport top, and the task remains in place below the query.","blocking":false,"authority":"GH #944"}],
+      "contracts":[{"class":"stateful-ux","userOutcome":"Folding, unfolding or ticking a block on the Journals feed does not move the block under the pointer while the page still scrolls, by bullet-side toggle or checkbox click and by keyboard, in today's journal and in an older day, whether or not the task is listed in Scheduled & Deadline.","blocking":false,"authority":"GH #944 comment 11"},{"class":"stateful-ux","userOutcome":"Ticking a task on a routed page shortens the query listing that task while it crosses the viewport top, and the task remains in place below the query.","blocking":false,"authority":"GH #944"},{"class":"stateful-ux","userOutcome":"Opening a task that a list above also shows and pressing Escape leaves the task where it was, not at the other copy.","blocking":false,"authority":"GH #944"}],
       "acceptableVariations":["Movement because the page no longer needs to scroll (D-20261112-C837) or scrolls to its new end; lines inserted by the action itself below the block."],
       "nonRequirements":["No typing jitter (scripts/e2e-gh944-journal-agenda.mjs), no release burn-in."],
       "stability":"burn-in"
@@ -394,7 +393,7 @@
       "stability":"burn-in"
     },
     "scripts/e2e-quick-share-viewer.mjs": {
-      "setup": "Build the quick-share viewer (npm run build:quick-share-viewer); QUICK_SHARE_VIEWER_DIR selects the matching built viewer. Every build offers quick share links (D-20261117-QSG).",
+      "setup": "Needs a debug app (npm run build, then cargo build --features custom-protocol): release builds have no mock GitHub address, and the journey refuses them before launch. Build the quick-share viewer (npm run build:quick-share-viewer); QUICK_SHARE_VIEWER_DIR selects the matching built viewer. Every build offers quick share links (D-20261117-QSG).",
       "contracts": [{"class":"stateful-ux","userOutcome":"A native share dialog uploads its reviewed pages to mocked GitHub, records the share without its key in the graph, and the built browser viewer renders the uploaded copy and follows a shared page link while preserving the secret prefix. After a page edit, Re-share from Exports previews membership, waits for confirmation, updates one gist and shows the edit at the same link without a duplicate definition. Delete changes nothing when declined and removes the gist and graph marker when confirmed.","blocking":true,"authority":"UI-QUICK-SHARE-VIEWER-G1; UI-QUICK-SHARE-EXPORT-ACTIONS; UI-QUICK-SHARE-RESHARE; generation 1 DESIGN sections 3.7, 3.8, 5 and 8"}],
       "acceptableVariations": ["Dialog layout, connection timing and rendered styling may vary."],
       "nonRequirements": ["No live GitHub writes, real Pages deployment, mobile device HTTPS, exact pixels or complete enumeration of envelope boundary cases."],
@@ -625,8 +624,7 @@
       ],
       "acceptableVariations":["The race may produce a conflict, refusal or successful serialization; exact keystroke timings depend on WebDriver and host load."],
       "nonRequirements":["Automatic merge policy, macOS certification, reproducing a particular scheduler interleaving, or a timing budget based on WebDriver round trips."],
-      "stability":"quarantined",
-      "quarantineReason":"Diagnostic journey: release burn-in and macOS reproduction remain outstanding."
+      "stability":"burn-in"
     },
     "scripts/e2e-cli-writes.mjs": {
       "setup": "App, serve and CLI share the disposable account home even under HOME_OVERLAY; asserts the app's kernel lease after serve-to-app handover.",

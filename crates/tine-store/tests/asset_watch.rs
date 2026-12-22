@@ -152,6 +152,9 @@ fn a_backslash_in_an_external_asset_name_keeps_its_own_id() {
                 std::fs::write(&nested_path, b"nested").unwrap();
             }
             let (store, subscription) = open(root, WatchMode::Poll, None);
+            // Only `refresh` observes the edit: the poll thread could report
+            // the truncated file, or the same edit, on its own.
+            store.stop_watcher_for_tests();
             std::fs::write(&literal_path, b"external edit").unwrap();
             store.refresh(Depth::Stamps).unwrap();
             let mut observed = Vec::new();

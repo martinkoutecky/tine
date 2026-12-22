@@ -5,7 +5,7 @@
 // base-revision guard accepts. These tests drive the real undo()/redo() entry points.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { initParser } from "../text/parse";
-import { beginPageHeaderEdit, deleteBlock, ensurePageLoaded, finishPageHeaderEdit, flushAll, isDirty, loadFeed, pageByName, redo, resetStore, setRaw, splitBlock, undo } from "./index";
+import { beginPageHeaderEdit, deleteBlock, ensurePageLoaded, finishPageHeaderEdit, flushAll, isDirty, loadFeed, pageByName, redo, resetStore, setRaw, splitBlock, undo, withUndoUnit } from "./index";
 import { installPageContent } from "./workingSet";
 import { doc } from "./model";
 import { pageToDto } from "./convert";
@@ -135,4 +135,15 @@ describe("undo refuses an entry whose page instance is gone (GH #305)", () => {
     expect(raws("P")).toEqual(["alpha", "beta"]);
     expect(doc.byId["new-0-0"].raw).toBe("child");
   });
+});
+
+it("undo after an action that changed nothing takes back the last real change, and redo survives it", () => {
+  loadFeed([page("P", ["first"])]);
+  setRaw(pageByName("P")!.roots[0], "typed");
+  withUndoUnit("nothing", ["P"], () => undefined);
+  expect(undo()).toBe(true);
+  expect(raws("P")).toEqual(["first"]);
+  withUndoUnit("nothing", ["P"], () => undefined);
+  redo();
+  expect(raws("P")).toEqual(["typed"]);
 });
