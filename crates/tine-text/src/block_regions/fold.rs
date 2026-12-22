@@ -32,13 +32,15 @@ impl BlockRegions {
     pub fn set_swallowed_region(&mut self, region: usize) {
         self.swallowed_region.0 = (region < self.property_regions.len()).then_some(region);
     }
-    /// Reads the highest-priority fold state in one pass over this block's rows.
+    /// Last accepted boolean wins. Other authored text is not an override.
     pub fn fold_state(&self) -> FoldState {
         self.properties
             .iter()
-            .map(fold_row)
-            .max()
-            .unwrap_or(FoldState::Absent)
+            .fold(FoldState::Absent, |state, p| match fold_row(p) {
+                FoldState::Absent => state,
+                FoldState::Authored => state.max(FoldState::Authored),
+                value => value,
+            })
     }
 
     /// Whether any primary `collapsed` row says `true`. Scans this block's rows.
@@ -53,36 +55,25 @@ impl BlockRegions {
         value: Option<bool>,
     ) -> Result<String, String> {
         let rows = self.properties.iter();
-        let mut folded = rows.clone().filter(|p| is_folded(p));
-        let open = |p: &Property| fold_row(p) == FoldState::Expanded;
-        let remove = |p: &Property| (p.line, String::new());
-        let (collapsed, edits) = match value {
-            None => return Ok(self.remove_properties(raw, org, &is_folded)),
-            Some(false) => {
-                if rows.clone().any(open) {
-                    return Ok(self.remove_properties(raw, org, &is_folded));
-                }
-                if let Some(row) = folded.next() {
-                    let mut edits = vec![row.refill(raw, "false")];
-                    edits.extend(folded.map(remove));
-                    return Ok(splice(raw, edits));
-                }
-                (false, Vec::new())
-            }
-            Some(true) => {
-                let accepted = |p: &Property| org || !self.is_swallowed(p);
-                if folded.clone().any(accepted) {
-                    return Ok(raw.to_string());
-                }
-                let mut edits: Vec<_> = folded.map(remove).collect();
-                if let Some(row) = rows.clone().filter(|p| open(p)).find(|p| accepted(p)) {
-                    edits.push(row.refill(raw, "true"));
-                    return Ok(splice(raw, edits));
-                }
-                (true, edits)
-            }
+        let Some(collapsed) = value else {
+            // Implicit expansion preserves an explicit false override.
+            return Ok(self.remove_properties(raw, org, &is_folded));
         };
-
+        // Folding moves the rows a final quote swallowed out of it; unfolding
+        // changes every row where it is.
+        let (stuck, own): (Vec<_>, Vec<_>) = rows
+            .clone()
+            .filter(|p| fold_row(p) >= FoldState::Expanded)
+            .partition(|p| collapsed && self.is_swallowed(p));
+        let mut edits: Vec<_> = stuck.iter().map(|p| (p.line, String::new())).collect();
+        if let Some(last) = own.last() {
+            if is_folded(last) == collapsed {
+                return Ok(raw.to_string());
+            }
+            let value = if collapsed { "true" } else { "false" };
+            edits.extend(own.iter().map(|p| p.refill(raw, value)));
+            return Ok(splice(raw, edits));
+        }
         let row = [
             ["collapsed:: false", "collapsed:: true"],
             [":collapsed: false", ":collapsed: true"],

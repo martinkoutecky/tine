@@ -11,7 +11,6 @@
 // both quoteSelectorOf and the editor's hidden-property projection.
 
 import { editBlock, editorText, parserReady, rawByteOfEditor } from "../text/parse";
-import { propertyKeyNorm } from "../propertyKey";
 import type { Format } from "../text/ast";
 import { utf8ToUtf16Cursor } from "../text/utf16Cursor";
 import { journalClock } from "../journal";
@@ -23,6 +22,7 @@ import {
   COMMENT_QUOTE_SUFFIX_KEY,
   COMMENT_RESOLVED_KEY,
   type QuoteSelector,
+  propertiesByIdentity,
 } from "../text";
 
 /** Initial context budget; repeated passages can require more (GH #891). */
@@ -226,8 +226,7 @@ function matchQuote(parent: Normalized, quote: string, found: number[], selector
 // --- reading the format -----------------------------------------------------
 
 export function resolvedOf(properties: readonly (readonly [string, string])[]): boolean {
-  for (const [k, v] of properties) if (propertyKeyNorm(k) === COMMENT_RESOLVED_KEY) return v.trim().toLowerCase() === "true";
-  return false;
+  return propertiesByIdentity(properties).get(COMMENT_RESOLVED_KEY)?.[1].trim().toLowerCase() === "true";
 }
 
 /** Creation only: editing a message retains its existing hidden properties. */

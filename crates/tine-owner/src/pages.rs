@@ -66,7 +66,7 @@ pub(crate) fn create_named_page(slot: &impl Binding, args: &Value) -> Result<Val
         args.rev.as_deref(),
         true,
         |doc, _, _, _| {
-            Ok(Planned {
+            Ok(Planned::Write {
                 doc: doc.clone(),
                 changed: vec![],
             })
@@ -364,7 +364,7 @@ pub(crate) fn block_reference(
             } else {
                 resolve_on(doc, page, &Handle::parse(&uuid)?, &uuid, true)?;
             }
-            Ok(Planned {
+            Ok(Planned::Write {
                 doc: next,
                 changed: vec![path],
             })

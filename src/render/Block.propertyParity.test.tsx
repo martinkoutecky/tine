@@ -23,8 +23,8 @@ it("renders OG property rows and key navigation without changing raw content", a
   try {
     const rows = host.querySelectorAll(".block-properties .prop");
     expect(rows).toHaveLength(2);
-    expect(rows[0].textContent).toContain("property before block content 2");
-    expect(rows[1].textContent).toContain("test before");
+    expect(rows[0].textContent).toContain("property after block content 2");
+    expect(rows[1].textContent).toContain("test after");
     const link = rows[0].querySelector<HTMLAnchorElement>(".page-ref")!;
     expect(link).not.toBeNull();
     const read = vi.spyOn(backend(), "getPage").mockResolvedValue(null);

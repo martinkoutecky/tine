@@ -320,13 +320,15 @@ fn has_logbook(r: &BlockRegions) -> bool {
         .any(|d| d.name.eq_ignore_ascii_case("LOGBOOK"))
 }
 
+/// Hidden row groups as one text, the empty ones left out.
+fn rows(groups: &[&str]) -> String {
+    let groups: Vec<_> = groups.iter().copied().filter(|g| !g.is_empty()).collect();
+    groups.join("\n")
+}
+
 fn replace_logbook(visible: &str, properties: String, is_org: bool) -> Result<String, String> {
     let (text, supplied) = logbook_parts(visible, is_org);
-    let retained = [properties, supplied.join("\n")]
-        .into_iter()
-        .filter(|s| !s.is_empty())
-        .collect::<Vec<_>>()
-        .join("\n");
+    let retained = rows(&[&properties, &supplied.join("\n")]);
     join_with(
         &text,
         &retained,
@@ -336,6 +338,9 @@ fn replace_logbook(visible: &str, properties: String, is_org: bool) -> Result<St
 }
 
 fn logbook_parts(raw: &str, is_org: bool) -> (String, Vec<String>) {
+    if !block_regions::may_have_logbook(raw) {
+        return (raw.to_string(), Vec::new());
+    }
     let regions = block_regions::parse(raw, is_org);
     let drawers: Vec<_> = regions
         .drawers
@@ -523,8 +528,8 @@ pub fn join_with(
     if drawers.is_empty() {
         return Ok(raw);
     }
-    // Merge preserves both histories in one drawer: survivor rows first, then
-    // absorbed rows, without trimming/reformatting clock or other drawer lines.
+    // Merge preserves every history in one drawer, in the order of `hidden`,
+    // without trimming/reformatting clock or other drawer lines.
     let mut drawer = drawers[0].clone();
     for extra in &drawers[1..] {
         let first_regions = block_regions::parse(&drawer, is_org);
@@ -1112,8 +1117,9 @@ pub struct Absorbed {
 
 /// The survivor's editor text followed by the absorbed block's (with a line
 /// break between two non-empty texts when `line_break`), over the survivor's
-/// hidden rows, plus the absorbed `id::` row when it is `referenced`; the
-/// absorbed block's other hidden rows and clocks are dropped. Refuses when
+/// hidden rows, the absorbed `id::` row when it is `referenced` and the
+/// absorbed clocks (before the survivor's, in one drawer); the absorbed
+/// block's other hidden rows are dropped. Refuses when
 /// either text has an opaque region, or the absorbed `id::` is referenced and
 /// the survivor has one too.
 pub fn absorb(
@@ -1137,26 +1143,38 @@ pub fn absorb(
     let keep = split_with(survivor, is_org, &keep_regions, hide);
     let lost = split_with(absorbed, is_org, &gone_regions, hide);
     let mut hidden = keep.hidden;
-    // OG move-to-prev-block strips properties and the absorbed logbook. Keep
-    // the same rule for Delete, whose OG unreferenced path differs (F2).
-    let id_moved = referenced && gone_regions.id.is_some();
-    if id_moved {
-        if keep_regions.id.is_some() {
-            return Err(Refusal::ReferencedIdentity);
-        }
-        for p in gone_regions.id_rows(absorbed, is_org).filter(|p| p.primary) {
-            if !hidden.is_empty() {
-                hidden.push('\n');
-            }
-            hidden.push_str(p.line.slice(absorbed).trim_end_matches(['\r', '\n']));
-        }
-    }
     let between = if line_break && !keep.visible.is_empty() && !lost.visible.is_empty() {
         "\n"
     } else {
         ""
     };
     let visible = format!("{}{between}{}", keep.visible, lost.visible);
+    // OG move-to-prev-block strips properties and the absorbed logbook; the
+    // clocks are the user's record, so Tine keeps them.
+    // The same rule serves Delete, whose OG unreferenced path differs (F2).
+    // The join can also free a drawer that the absorbed block's quote held.
+    let (visible, freed) = logbook_parts(&visible, is_org);
+    let clocks = rows(&[&logbook_hidden(absorbed, is_org), &freed.join("\n")]);
+    let id_moved = referenced && gone_regions.id.is_some();
+    if id_moved {
+        if keep_regions.id.is_some() {
+            return Err(Refusal::ReferencedIdentity);
+        }
+        for p in gone_regions.id_rows(absorbed, is_org).filter(|p| p.primary) {
+            let row = p.line.slice(absorbed).trim_end_matches(['\r', '\n']);
+            hidden = rows(&[&hidden, row]);
+        }
+    }
+    if !clocks.is_empty() {
+        // Stopping a task closes only the last clock, so the survivor's stay
+        // last: its running clock must still find its end.
+        let own = block_regions::parse(&hidden, false).drawers;
+        let mut own = own
+            .iter()
+            .filter(|d| d.name.eq_ignore_ascii_case("LOGBOOK"));
+        let (head, tail) = hidden.split_at(own.next().map_or(hidden.len(), |d| d.range.0));
+        hidden = rows(&[head.trim_end_matches('\n'), &clocks, tail]);
+    }
     let raw = join_or_refuse(&visible, &hidden, is_org)?;
     let (check, src) = if id_moved {
         (&gone_regions, absorbed)
@@ -2290,5 +2308,40 @@ mod tests {
             true,
         );
         assert_eq!(res.err(), Some(Refusal::ReferencedIdentity));
+    }
+
+    /// Each half's clocks survive a join, and the survivor's running clock is
+    /// still the one a later stop closes.
+    #[test]
+    fn a_join_keeps_both_clock_histories_and_the_running_clock_last() {
+        let done = "CLOCK: [2026-12-22 Tue 10:00:00]--[2026-12-22 Tue 10:05:00] =>  00:05:00";
+        let open = "CLOCK: [2026-12-22 Tue 09:00:00]";
+        let task = |text: &str, clock: &str| format!("{text}\n:LOGBOOK:\n{clock}\n:END:");
+        for org in [false, true] {
+            let join = |a: &str, b: &str| {
+                absorb(a, b, org, &HidePolicy::Builtin, false, false)
+                    .unwrap()
+                    .raw
+            };
+            assert_eq!(join("a", &task("DONE b", done)), task("aDONE b", done));
+            assert_eq!(join("", &task("DOING b", open)), task("DOING b", open));
+            let both = join(&task("DOING a", open), &task("DONE b", done));
+            assert_eq!(both, task("DOING aDONE b", &format!("{done}\n{open}")));
+            let regions = block_regions::parse(&both, org);
+            let last = regions.drawers[0].clocks.last().unwrap();
+            assert_eq!(last.slice(&both).trim_end(), open);
+            // The join frees a drawer that the absorbed block's quote held.
+            let quoted = absorb(
+                &task("DOING a", open),
+                &task("> b", done),
+                org,
+                &HidePolicy::Builtin,
+                false,
+                false,
+            )
+            .unwrap();
+            assert_eq!(quoted.raw, task("DOING a> b", &format!("{done}\n{open}")));
+            assert_eq!(quoted.end, "DOING a> b".len());
+        }
     }
 }

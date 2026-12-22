@@ -1082,6 +1082,12 @@ fn plan_request(
     if renamed.is_empty() {
         map = RenameMap::default();
     }
+    let corpus = graph.corpus(None, false).pages;
+    let files = || {
+        let unreadable = graph.unreadable_files().iter().map(|(file, _)| file);
+        (corpus.iter().map(|page| page.id.as_str())).chain(unreadable.map(FileId::as_str))
+    };
+    map.list_files(files());
     // Links to a file follow it: a moved file, a merge's source to its
     // survivor, and the file a page without one would have.
     for (from, to) in &moves {
@@ -1099,22 +1105,9 @@ fn plan_request(
             Holder::Files(files) => files.into_iter().next(),
             _ => None,
         };
-        let files = listed.get_or_insert_with(|| {
-            graph
-                .corpus(None, false)
-                .pages
-                .iter()
-                .map(|page| tine_names::page_key(page.id.as_str()))
-                .chain(
-                    graph
-                        .unreadable_files()
-                        .iter()
-                        .map(|(file, _)| tine_names::page_key(file.as_str())),
-                )
-                .collect()
-        });
+        let folded = listed.get_or_insert_with(|| files().map(tine_names::page_key).collect());
         map.move_unwritten(name, image, held.as_ref(), &config.config, |path| {
-            files.contains(&tine_names::page_key(path))
+            folded.contains(&tine_names::page_key(path))
         });
     }
     let map = Arc::new(map);

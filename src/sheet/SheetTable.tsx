@@ -9,7 +9,7 @@ import { renderedSheetRows, TitleBody } from "./SheetTableBody";
 export { resetSheetRowVirtualizationForTests } from "./SheetTableBody";
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, useContext, type JSX } from "solid-js";
 import { blockPageReadOnly, blockProperty, blockWritable, formatForBlock, insertEmptyChildBlock, loadedPage, propertyHomeEditable, readPageProperty, readPageProperties, setBlockProperty, setPageProperty, setRaw, withUndoUnit, node as docNode, pinPageWhileDrafting, editingId, editingOwner, prepareEditEntry, registerEditEntryGuard, liveWriteTarget } from "../document";
-import { facetsOf, BUILTIN_HIDE, propertyKeyCanCreate } from "../text";
+import { facetsOf, BUILTIN_HIDE, propertiesByIdentity, propertyKeyCanCreate } from "../text";
 import { observeNear, unobserveNear } from "../lazyObserve";
 import { isLegacyBareColumnList, retainResultDraft } from "../query";
 import { SheetCellContext } from "./context";
@@ -99,7 +99,7 @@ export function SheetTable(props: {
   const [extraFields, setExtraFields] = createSignal<FieldId[]>([]);
   const [addingColumn, setAddingColumn] = createSignal(false);
   const [renamingField, setRenamingField] = createSignal<{ field: FieldId; value: string } | null>(null);
-  const [editingProp, setEditingProp] = createSignal<{ rowId: string; field: FieldId; initial: string; rows: RowRecord[]; fields: FieldId[]; resolve: ReturnType<typeof liveWriteTarget> } | null>(null);
+  const [editingProp, setEditingProp] = createSignal<{ rowId: string; field: FieldId; opened: string; initial: string; rows: RowRecord[]; fields: FieldId[]; resolve: ReturnType<typeof liveWriteTarget> } | null>(null);
   let releaseDraft: (() => void) | undefined;
   const closePropInput = () => { setEditingProp(null); releaseDraft?.(); releaseDraft = undefined; };
   onCleanup(() => releaseDraft?.());
@@ -186,7 +186,7 @@ export function SheetTable(props: {
   createEffect(() => props.onDefaultColumns?.([...defaultFields().values()].map(queryColumnName).filter((field): field is string => field !== null)));
   const requestedFields = createMemo(() => {
     const selected = props.rowSource === "query" ? props.queryDisplay?.view.columns : undefined;
-    const explicit = props.rowSource === "query" && hostProperties().some(([key]) => key.toLowerCase() === "tine.columns");
+    const explicit = props.rowSource === "query" && propertiesByIdentity(hostProperties()).has("tine.columns");
     return selected?.length || explicit ? tableFieldOrder([], [], (selected ?? []).map(queryColumnFieldId), []) : null;
   });
   const columnsByIdentity = createMemo(() => {
@@ -203,6 +203,8 @@ export function SheetTable(props: {
 
   const columns = createMemo(() => ["title" as const, ...fields()]);
   const tableWidths = createTableColumnResize(props.ownerId, props.schemaPage, () => props.hostProperties);
+  // Settings belong to the column the view names, whatever spelling its rows show.
+  const columnWidth = (column: "title" | FieldId) => tableWidths.widths().get(column === "title" ? column : queryField(column));
   const columnIndex = createMemo(() => new Map(columns().map((column, index) => [column, index] as const)));
   const hasActionColumn = () => props.rowSource === "children" || !!props.addRow;
   const actionColumn = () => hasActionColumn() ? "96px" : "";
@@ -211,7 +213,7 @@ export function SheetTable(props: {
   // an uncapped `max-content` track made one long value blow the table out
   // horizontally. Users can still resize wider (stableColumns overrides this).
   const baseGridColumns = createMemo(() => [...columns().map((column, index) =>
-    tableWidths.widths().has(column) ? `${tableWidths.widths().get(column)}px`
+    columnWidth(column) !== undefined ? `${columnWidth(column)}px`
       : index === 0 ? "fit-content(420px)" : "fit-content(320px)"), actionColumn()].join(" "));
   const editingInThisTable = () => editingInSheet(editingOwner(), props.ownerId, surfaceId);
   const gridColumns = createMemo(() => {
@@ -219,12 +221,12 @@ export function SheetTable(props: {
     if (!stable || tableWidths.resizing()) return baseGridColumns();
     const tracks = stable.trim().split(/\s+/);
     columns().forEach((column, index) => {
-      const width = tableWidths.widths().get(column);
+      const width = columnWidth(column);
       if (width !== undefined) tracks[index] = `${width}px`;
     });
     return tracks.join(" ");
   });
-  const queryFooter = (field: FieldId) => queryTableFooter(props.queryDisplay, field);
+  const queryFooter = (field: FieldId) => queryTableFooter(props.queryDisplay, queryField(field));
   const hasAggregates = createMemo(() =>
     props.queryDisplay
       ? fields().some((field) => queryFooter(field)?.fn != null)
@@ -676,7 +678,8 @@ export function SheetTable(props: {
     if (!row || !liveFormulaRowNode(row)) return;
     releaseDraft?.();
     releaseDraft = retainResultDraft(rowId);
-    setEditingProp({ rowId, field, initial: initial ?? readField(rowId, field)?.text ?? "", rows, fields: fields(), resolve: liveWriteTarget(rowId) });
+    const opened = readField(rowId, field)?.text ?? "";
+    setEditingProp({ rowId, field, opened, initial: initial ?? opened, rows, fields: fields(), resolve: liveWriteTarget(rowId) });
   };
   const propUsesInlineInput = (field: FieldId): boolean => {
     const type = declaredSpec(field)?.type;
@@ -1007,6 +1010,7 @@ export function SheetTable(props: {
                       inRange={inRange(rowIndex(), fieldIndex() + 1)}
                       near={near()}
                       editing={editingProp()?.rowId === row.id && editingProp()?.field === field}
+                      opened={editingProp()?.opened ?? ""}
                       initial={editingProp()?.initial ?? ""}
                       resolveDraft={() => {
                         const draft = editingProp();
@@ -1046,9 +1050,9 @@ export function SheetTable(props: {
                 ownerId={props.ownerId}
                 columnKey={field}
                 fn={props.queryDisplay ? null : config().colAggregates.get(field) ?? null}
-                query={queryFooter(queryField(field))}
+                query={queryFooter(field)}
                 values={props.queryDisplay ? [] : sortedRows().map((row) => rowFieldValue(row, field))}
-                showEmpty={footerPinned() && (!props.queryDisplay || queryFooter(queryField(field)) !== undefined)}
+                showEmpty={footerPinned() && (!props.queryDisplay || queryFooter(field) !== undefined)}
               />
             )}
           </For>
@@ -1216,6 +1220,7 @@ function FieldCell(props: {
   inRange: boolean;
   near: boolean;
   editing: boolean;
+  opened: string;
   initial: string;
   resolveDraft: () => string | null;
   updateDraft: (value: string) => void;
@@ -1247,13 +1252,15 @@ function FieldCell(props: {
   const [inputInvalid, setInputInvalid] = createSignal(false);
   const commit = (value: string): boolean => {
     const trimmed = value.trim();
-    if (props.fieldType === "number" && trimmed && !isPlainDecimalNumber(trimmed)) {
-      setInputInvalid(true);
-      return false;
+    // Leaving a box as it opened is no edit: it must not clear or refill a line it never showed.
+    if (trimmed !== props.opened.trim()) {
+      if (props.fieldType === "number" && trimmed && !isPlainDecimalNumber(trimmed)) {
+        setInputInvalid(true);
+        return false;
+      }
+      const target = props.resolveDraft();
+      if (!target || !writeFieldVisibly(target, props.field, value)) return false;
     }
-    const target = props.resolveDraft();
-    if (!target) return false;
-    if (!writeFieldVisibly(target, props.field, value)) return false;
     props.closePropInput();
     setInputInvalid(false);
     return true;

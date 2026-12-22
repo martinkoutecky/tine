@@ -38,13 +38,13 @@ describe("propertyKeyNorm", () => {
   });
 });
 
-it("direct AST rendering uses the same earliest-group and last-value rule as live blocks", () => {
+it("direct AST rendering uses the same last-value rule as live blocks", () => {
   const raw = "status:: first\nSTATUS:: last\nid:: hidden\nbody\nstatus:: trailing";
   const host = document.createElement("div");
   const dispose = render(() => renderBlocks(parseBody(raw, "md")), host);
   try {
     expect(host.querySelectorAll(".prop")).toHaveLength(1);
-    expect(host.querySelector(".prop-value")?.textContent).toBe("last");
+    expect(host.querySelector(".prop-value")?.textContent).toBe("trailing");
     expect(host.querySelector(".prop-key .page-ref")?.textContent).toBe("status");
   } finally { dispose(); }
 });

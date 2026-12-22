@@ -45,21 +45,22 @@ pub fn compare_sort_decorations(
         .unwrap_or(Ordering::Equal)
 }
 
-/// The first property whose folded key matches `field`, in source order.
-pub fn first_property<'a>(
+/// The effective property whose folded key matches `field`, in source order.
+pub fn field_value<'a>(
     properties: impl IntoIterator<Item = (&'a str, &'a str)>,
     field: &str,
 ) -> Option<&'a str> {
     let field = fold_property_key(field);
     properties
         .into_iter()
-        .find(|(key, _)| fold_property_key(key) == field)
+        .filter(|(key, _)| fold_property_key(key) == field)
+        .last()
         .map(|(_, value)| value)
 }
 
 /// The existing saved-sort property rule, independent of a row DTO.
 ///
-/// Match the first property whose normalized key equals the requested field,
+/// Match the effective property whose normalized key equals the requested field,
 /// lowercase its value for lexical ordering, and invoke the row kind's fallback
 /// only when no property matched. The fallback is lowercased here by the same
 /// rule, so callers provide exact row text rather than a pre-normalized shadow.
@@ -68,7 +69,7 @@ pub fn lexical_property_sort_text<'a>(
     field: &str,
     fallback: impl FnOnce() -> String,
 ) -> String {
-    first_property(properties, field).map_or_else(|| fallback().to_lowercase(), str::to_lowercase)
+    field_value(properties, field).map_or_else(|| fallback().to_lowercase(), str::to_lowercase)
 }
 
 #[cfg(test)]
@@ -98,11 +99,11 @@ mod tests {
     }
 
     #[test]
-    fn lexical_property_uses_first_normalized_match_and_lazy_unicode_fallback() {
+    fn lexical_property_uses_last_normalized_match_and_lazy_unicode_fallback() {
         let fallback_calls = Cell::new(0);
         let properties = [
-            ("  Project_Name ", "ŽLUŤOUČKÝ"),
-            ("project-name", "later duplicate"),
+            ("  Project_Name ", "earlier duplicate"),
+            ("project-name", "ŽLUŤOUČKÝ"),
         ];
         let present = lexical_property_sort_text(properties, "project name", || {
             fallback_calls.set(fallback_calls.get() + 1);

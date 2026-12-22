@@ -45,7 +45,8 @@ it.each(["eager", "deferred"])("keeps the %s WebAssembly call budget for a 1,000
   try {
     expect(root.querySelectorAll(".sheet-title-cell")).toHaveLength(200);
     // One call per drawn row asks the core which of its lines show (1.4 us each), one-line rows included.
-    expect(counts()).toBeLessThanOrEqual(mode === "eager" ? 695 : 268);
+    // Three or four more fold the property keys the table asks about, whatever its row count.
+    expect(counts()).toBeLessThanOrEqual(mode === "eager" ? 698 : 270);
     expect(vi.mocked(wasm.parse_block_bundle_json).mock.calls.length).toBeLessThanOrEqual(mode === "eager" ? 230 : 30);
     vi.clearAllMocks();
     setRaw(ids[0], "edited עברית");

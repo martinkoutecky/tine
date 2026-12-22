@@ -3,9 +3,10 @@
 //! `TINE_UPDATE_GRAPH_CONFIG_DEFAULTS=1` rewrites the file.
 use std::path::Path;
 use tine_config::{date::JournalFormat, Config};
-use tine_index::model::{GraphMeta, PAGE_ICON_PROPERTIES};
+use tine_index::model::GraphMeta;
 use tine_text::tine_keys::{
     EXPORTS_MARKER, FAVORITES_MARKER, JOURNAL_SECTIONS_MARKER, LEGACY_KEY_ALIASES,
+    PAGE_ICON_PROPERTIES,
 };
 
 #[test]

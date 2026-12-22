@@ -238,7 +238,7 @@ pub fn add_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> 
             if header {
                 next.pre_block = Some(blocks.remove(0).raw);
                 if blocks.is_empty() {
-                    return Ok(Planned {
+                    return Ok(Planned::Write {
                         doc: next,
                         changed: vec![],
                     });
@@ -349,7 +349,7 @@ pub fn add_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> 
                 .collect();
             let (next, mut changed) = arena.apply(&next, &change, &keys);
             changed.sort();
-            Ok(Planned { doc: next, changed })
+            Ok(Planned::Write { doc: next, changed })
         },
     )
 }

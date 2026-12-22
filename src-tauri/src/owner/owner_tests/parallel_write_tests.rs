@@ -323,7 +323,7 @@ fn write_with_outside_changes(graph: &Graph, changes: usize) -> Result<Value, St
             }
             let mut next = doc.clone();
             next.blocks[0].raw = format!("{} cli", next.blocks[0].raw);
-            Ok(tine_owner::write::Planned {
+            Ok(tine_owner::write::Planned::Write {
                 doc: next,
                 changed: vec![vec![0]],
             })

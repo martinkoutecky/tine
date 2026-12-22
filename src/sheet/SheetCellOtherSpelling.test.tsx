@@ -1,4 +1,4 @@
-// Sheet edit gestures keep the first authored property spelling.
+// Sheet edit gestures keep each authored property spelling.
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
@@ -90,7 +90,7 @@ function expectWritten(id: string, raw: string, undoBefore: string | null) {
   expect(toasts().filter((t) => t.kind === "error")).toEqual([]);
 }
 
-describe("cells read and update the row's first authored property", () => {
+describe("cells read the last value and update every matching property", () => {
   it.each([["\n"], ["\r\n"]])("typing in a Ready text column beside `ready:: false` (newline %j)", (nl) => {
     const raw = `Row${nl}ready:: false`;
     load({
@@ -129,7 +129,7 @@ describe("cells read and update the row's first authored property", () => {
       }
     });
 
-  it("a row holding `Ready:: yes` and `ready:: true` edits and clears only the first line", () => {
+  it("a row holding `Ready:: yes` and `ready:: true` edits and clears both lines", () => {
     const raw = "Row\nReady:: yes\nready:: true";
     load({
       table: node("table", "Table\ntine.view:: table\ntine.fields:: Ready=text;ready=checkbox", null, ["r1"]),
@@ -137,12 +137,42 @@ describe("cells read and update the row's first authored property", () => {
     }, "table");
     const { root, dispose } = mount(() => <Block id="table" />);
     const undoBefore = undoTopTag();
-    expect(cell(root, 0, "prop:Ready").textContent).toContain("yes");
-    typeInto(root, cell(root, 0, "prop:Ready"), "maybe");
-    expectWritten("r1", "Row\nReady:: maybe\nready:: true", undoBefore);
-    typeInto(root, cell(root, 0, "prop:Ready"), "");
-    expect(doc.byId.r1.raw).toBe("Row\nready:: true");
     expect(cell(root, 0, "prop:Ready").textContent).toContain("true");
+    typeInto(root, cell(root, 0, "prop:Ready"), "maybe");
+    expectWritten("r1", "Row\nReady:: maybe\nready:: maybe", undoBefore);
+    typeInto(root, cell(root, 0, "prop:Ready"), "");
+    expect(doc.byId.r1.raw).toBe("Row");
+    expect(cell(root, 0, "prop:Ready").textContent).not.toContain("maybe");
+    dispose();
+  });
+
+  it.each([
+    ["Row\nReady:: true\nready:: false", "false"], ["Row\nReady:: true\nready:: false", " false "], ["Row\nother:: x", ""],
+    ["Row\nReady:: a\nReady::", ""], ["Row\nReady::\nReady:: a", "a"], ["Row\nReady::", ""],
+  ])("a cell of %j closed as it opened (%j) writes nothing", (raw, value) => {
+    load({
+      table: node("table", "Table\ntine.view:: table\ntine.fields:: Ready=text", null, ["r1"]),
+      r1: node("r1", raw, "table"),
+    }, "table");
+    const { root, dispose } = mount(() => <Block id="table" />);
+    const undoBefore = undoTopTag();
+    typeInto(root, cell(root, 0, "prop:Ready"), value);
+    expect([doc.byId.r1.raw, undoTopTag()]).toEqual([raw, undoBefore]);
+    expect(root.querySelector("input.sheet-prop-input")).toBeNull();
+    dispose();
+  });
+
+  it("leaving an untouched cell keeps a value that changed while it was open", () => {
+    load({
+      table: node("table", "Table\ntine.view:: table\ntine.fields:: Ready=text", null, ["r1"]),
+      r1: node("r1", "Row\nReady:: a", "table"),
+    }, "table");
+    const { root, dispose } = mount(() => <Block id="table" />);
+    cell(root, 0, "prop:Ready").dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true, button: 0 }));
+    setDoc("byId", "r1", "raw", "Row\nReady:: b");
+    root.querySelector("input.sheet-prop-input")!.dispatchEvent(new FocusEvent("blur"));
+    expect(doc.byId.r1.raw).toBe("Row\nReady:: b");
+    expect(root.querySelector("input.sheet-prop-input")).toBeNull();
     dispose();
   });
 
@@ -179,11 +209,11 @@ describe("cells read and update the row's first authored property", () => {
     added.dispose();
   });
 
-  it("the enum menu and the date picker update only their first authored lines", () => {
-    // The enum chip shows `status:: todo`; the row also holds `Status::`.
+  it("the enum menu and the date picker update every authored line", () => {
+    // The chip shows the last accepted enum option.
     const raw = "Row\nstatus:: todo\nStatus:: done\nDue:: 2026-07-08";
     load({
-      table: node("table", "Table\ntine.view:: table\ntine.fields:: status=enum:todo,doing;due=date", null, ["r1"]),
+      table: node("table", "Table\ntine.view:: table\ntine.fields:: status=enum:todo,doing,done;due=date", null, ["r1"]),
       r1: node("r1", raw, "table"),
     }, "table");
     const { root, dispose } = mount(() => (
@@ -194,13 +224,15 @@ describe("cells read and update the row's first authored property", () => {
       </>
     ));
     const undoBefore = undoTopTag();
-    cell(root, 0, "prop:status").querySelector<HTMLElement>(".sheet-tag-chip")!.click();
+    const chip = cell(root, 0, "prop:status").querySelector<HTMLElement>(".sheet-tag-chip")!;
+    expect(chip.textContent).toContain("done");
+    chip.click();
     clickMenuItem("doing");
-    expectWritten("r1", "Row\nstatus:: doing\nStatus:: done\nDue:: 2026-07-08", undoBefore);
+    expectWritten("r1", "Row\nstatus:: doing\nStatus:: doing\nDue:: 2026-07-08", undoBefore);
     cell(root, 0, "prop:due").click();
     const day10 = [...root.querySelectorAll<HTMLElement>(".date-picker .dp-cell")].find((el) => el.textContent?.trim() === "10");
     day10!.click();
-    expect(doc.byId.r1.raw).toBe("Row\nstatus:: doing\nStatus:: done\nDue:: 2026-07-10");
+    expect(doc.byId.r1.raw).toBe("Row\nstatus:: doing\nStatus:: doing\nDue:: 2026-07-10");
     expect(saveFixture.markDirty).toHaveBeenCalledTimes(2);
     dispose();
   });
@@ -279,8 +311,8 @@ describe("after a write the control shows the saved value and the gesture is ove
       }
     });
 
-  it("a `ready` checkbox follows the first line when the other spelling is also present", () => {
-    const raw = "Row\nReady:: yes\nready:: true";
+  it("a `ready` checkbox follows the last line when the other spelling is also present", () => {
+    const raw = "Row\nReady:: true\nready:: yes";
     load({
       table: node("table", "Table\ntine.view:: table\ntine.fields:: ready=checkbox;Ready=text", null, ["r1"]),
       r1: node("r1", raw, "table"),
@@ -288,7 +320,7 @@ describe("after a write the control shows the saved value and the gesture is ove
     const { root, dispose } = mount(() => <Block id="table" />);
     expect(cell(root, 0, "prop:ready").textContent).toContain("yes");
     expect(cell(root, 0, "prop:ready").querySelector('input[type="checkbox"]')).toBeNull();
-    setDoc("byId", "r1", "raw", "Row\nReady:: false\nready:: true");
+    setDoc("byId", "r1", "raw", "Row\nReady:: true\nready:: false");
     const box = cell(root, 0, "prop:ready").querySelector<HTMLInputElement>('input[type="checkbox"]')!;
     expect(box.checked).toBe(false);
     box.click();
@@ -377,11 +409,12 @@ describe("after a write the control shows the saved value and the gesture is ove
       dismiss();
       expect(picker(), name).toBeNull();
       expect(document.querySelector(".dp-overlay"), name).toBeNull();
-      const [first, ...rest] = lines.split("\n");
-      const [key, value] = first.split(":: ");
-      const picked = name === "day selection" ? `2026-07-10${value.slice(10)}` : value;
-      const expected = name === "Clear" ? ["Row", ...rest] : ["Row", `${key}:: ${picked}`, ...rest];
-      expect(doc.byId.r1.raw, name).toBe(expected.join("\n"));
+      const all = lines.split("\n");
+      const value = all.at(-1)!.split(":: ")[1];
+      const picked = "2026-07-10" + value.slice(10);
+      const expected = name === "Clear" ? [] : name === "day selection"
+        ? all.map(line => line.split(":: ")[0] + ":: " + picked) : all;
+      expect(doc.byId.r1.raw, name).toBe(["Row", ...expected].join("\n"));
       expect(toasts().filter((t) => t.kind === "error"), name).toEqual([]);
       expect(writes.calls(), name).toHaveLength(1);
       dispose();
@@ -440,15 +473,12 @@ it.each([
     expectWritten("r1", existing.replace("old", "updated"), undoBefore);
     const undoAfter = undoTopTag();
     typeInto(root, cell(root, 1, "prop:Due Date"), "");
-    expect(root.querySelector<HTMLInputElement>("input.sheet-prop-input")?.value).toBe("");
+    expect(root.querySelector("input.sheet-prop-input")).toBeNull();
     expect(doc.byId.r2.raw).toBe(missing);
     expect(undoTopTag()).toBe(undoAfter);
     expect(saveFixture.markDirty).toHaveBeenCalledTimes(1);
-    expect(toasts().filter((toast) => toast.kind === "error")).toHaveLength(1);
-    setToasts([]);
-    const editor = root.querySelector<HTMLInputElement>("input.sheet-prop-input")!;
-    editor.value = "Friday";
-    keydown(editor, "Enter");
+    expect(toasts().filter((toast) => toast.kind === "error")).toEqual([]);
+    typeInto(root, cell(root, 1, "prop:Due Date"), "Friday");
     expect(doc.byId.r2.raw).toBe(inserted);
     expect(cell(root, 1, "prop:Due Date").textContent).toContain("Friday");
     expect(root.querySelector("input.sheet-prop-input")).toBeNull();

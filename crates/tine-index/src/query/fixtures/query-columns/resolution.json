@@ -212,7 +212,7 @@
     }
   },
   {
-    "why": "first occurrence of a key wins, as in the current reader",
+    "why": "last occurrence of a key wins, as in every reader of a repeated property",
     "properties": [
       [
         "tine.columns",
@@ -226,7 +226,7 @@
     "resolution": {
       "kind": "named",
       "columns": [
-        "a"
+        "b"
       ]
     }
   },

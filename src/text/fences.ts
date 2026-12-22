@@ -14,7 +14,7 @@ import type { Format } from "./ast";
 export const isCalcLang = (lang: string) => lang === "calc";
 
 export interface LiteralContainer {
-  kind: "src" | "example" | "other";
+  kind: "src" | "example";
   /** Lower-cased language id of the info string ("" when none). */
   lang: string;
   /** Drawn and edited as a calculator ({@link isCalcLang}). */
@@ -47,7 +47,7 @@ export function codeFences(raw: string, format: Format = "md"): LiteralContainer
     if (!regions.quarantined) {
       const at = utf8ToUtf16Cursor(raw);
       for (const b of regions.literal_blocks) {
-        if (b.kind === "other") continue;
+        if (b.kind !== "src" && b.kind !== "example") continue;
         const start = at(b.range[0]);
         const delimEnd = at(b.delim_end);
         const openEnd = at(b.open_end);

@@ -453,10 +453,9 @@ fn check(page: bool, c: &Case, t: &mut Tally) {
     }
     t.sets[usize::from(!page)] += 1;
     let (want, mut starts) = written(&c.raw, &rows_in_place, &stuck, typed);
-    // Add's head row, only where the block writer adds one before the
-    // key's first row (a legacy trailer row).
+    // A replacement may need insertion only for recovered swallowed rows.
     let mut added = None;
-    if out != want && !page && !c.org && out.len() > want.len() {
+    if out != want && !stuck.is_empty() && !page && !c.org && out.len() > want.len() {
         let d = out.len() - want.len();
         let common = out
             .bytes()
@@ -593,7 +592,7 @@ fn a_witness_set_writes_only_the_values_of_the_keys_rows() {
     let t = table(&witnesses());
     assert_eq!(
         (t.sets, t.added, t.stuck, t.blank, t.skipped),
-        ([77, 136], 29, 20, 17, 346)
+        ([77, 136], 17, 20, 17, 346)
     );
 }
 
@@ -843,4 +842,22 @@ fn a_new_property_goes_to_the_header_root_only_beside_an_empty_preamble() {
     assert_eq!(page(["", "#+a: 1"], true), ["#+icon: x", "#+a: 1"]);
     // An accepted row is refilled where it is.
     assert_eq!(page(["a:: 1", "icon:: y"], false), ["a:: 1", "icon:: x"]);
+}
+
+/// The icon in force: the first of the icon properties with a value, over every header part,
+/// each read by the page's fields (last line of a name, no literal).
+#[test]
+fn a_page_header_names_its_icon() {
+    let icon = |parts: &[&str], org| block_regions::BlockRegions::page_values(parts, org, false).1;
+    let own = |value: &str| Some(("tine.icon", value.to_owned()));
+    let logseq = |value: &str| Some(("icon", value.to_owned()));
+    for (parts, org, want) in [
+        (&["icon:: a\ntine.icon:: b"][..], false, own("b")),
+        (&["tine.icon::\nicon:: a"], false, logseq("a")),
+        (&["Icon:: a", "icon:: b"], false, logseq("b")),
+        (&["#+ICON: a"], true, logseq("a")),
+        (&["```\nicon:: a\n```"], false, None),
+    ] {
+        assert_eq!(icon(parts, org), want, "{parts:?}");
+    }
 }

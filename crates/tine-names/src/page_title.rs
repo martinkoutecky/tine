@@ -153,6 +153,18 @@ mod page_title_tests {
     use tine_base::format::Format;
     use tine_text::block_regions;
 
+    /// A title after a byte mark is the page's title, at its place in the file.
+    #[test]
+    fn a_byte_mark_hides_no_title() {
+        for (text, format) in [
+            ("\u{feff}title:: Old\n\n- one\n", Format::Md),
+            ("\u{feff}#+TITLE: Old\r\n* one\r\n", Format::Org),
+        ] {
+            let span = super::own_title_span(text, format, "Old").unwrap();
+            assert_eq!(&text[span], "Old");
+        }
+    }
+
     /// REG-PROP-VALUE-LEAD: in every form, block and page, a property's row holds the parser's
     /// value trimmed as Logseq trims it, and a page's title reads the same value.
     #[test]

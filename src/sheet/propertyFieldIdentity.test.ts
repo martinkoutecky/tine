@@ -30,20 +30,20 @@ function record(id: string, properties: [string, string][]): FormulaEvalRow {
   return { id, page: "Sheet", stamp: undefined, dto: { id, raw: "row", collapsed: false, children: [], properties } };
 }
 
-it("declared labels win and observed fields use first document order", () => {
+it("declared labels win, observed fields use first document order and a repeated field reads its last line", () => {
   const rows = [record("1", [["Status", "open"], ["status", "shadow"], ["due_date", "soon"], ["Tags", "own"], ["ID", "hidden"]]),
     record("2", [["status", "done"], ["due-date", "late"]])];
   rows[0].dto!.tags = ["tag"];
   const declared = parseFields("status=enum:open,done;due_date=text;due-date=number");
   const observed = fieldIdsForRecords(rows, false);
-  expect(observed).toEqual(["tags", "prop:Status", "prop:due_date", "prop:Tags"]);
+  expect(observed).toEqual(["tags", "prop:status", "prop:due_date", "prop:Tags"]);
   expect([...tableFieldOrder(observed, [], declared.map(spec => spec.field), []).values()])
     .toEqual(["prop:status", "prop:due_date", "tags", "prop:Tags"]);
-  expect(rows.map(row => readFormulaRowField(row, "prop:status")?.raw)).toEqual(["open", "done"]);
+  expect(rows.map(row => readFormulaRowField(row, "prop:status")?.raw)).toEqual(["shadow", "done"]);
   const filter = filterFormulaRows(rows, 'Status == "done"', new Map(), new Date("2026-07-08T12:00:00Z"));
   expect(filter.rows.map(row => row.id)).toEqual(["2"]);
   expect(buildBoardColumns(rows, "prop:Status", declared, { workflow: "todo" })
-    .map(col => [col.key, col.rows.map(row => row.id)])).toEqual([["open", ["1"]], ["done", ["2"]], [null, []]]);
+    .map(col => [col.key, col.rows.map(row => row.id)])).toEqual([["open", []], ["done", ["2"]], ["shadow", ["1"]], [null, []]]);
 });
 
 it("preserves authored schema aliases during an unrelated type change", () => {
@@ -92,7 +92,7 @@ it("folds the distinct spellings once for a 1,000-row, 10-column read", () => {
   rows[0].dto!.properties = [[keys[0], "known spelling"]];
   expect(readFormulaRowField(rows[0], column, identity)?.raw).toBe("known spelling");
   expect(folds).not.toHaveBeenCalled();
-  rows[0].dto!.properties = [["column-0", "new"], ["unseen_extra", "extra"], ["column-0", "shadow"]];
-  expect(readFormulaRowField(rows[0], column, identity)?.raw).toBe("new");
+  rows[0].dto!.properties = [["column-0", "new"], ["unseen_extra", "extra"], ["column-0", "last"]];
+  expect(readFormulaRowField(rows[0], column, identity)?.raw).toBe("last");
   expect(folds.mock.calls).toEqual([[["column-0", "unseen_extra"]]]);
 });

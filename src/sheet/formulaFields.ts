@@ -1,5 +1,6 @@
 import { decodeFormulaExpr, formulaNameValid } from "./formula";
 import type { FieldId } from "./fields";
+import { propertyKeyNorm } from "../propertyKey";
 
 const FORMULA_PREFIX = "tine.formula.";
 
@@ -7,7 +8,7 @@ export function formulasOf(props: readonly [string, string][]): ReadonlyMap<stri
   const out = new Map<string, string>();
   for (const [rawKey, rawValue] of props) {
     const key = rawKey.trim();
-    if (!key.toLowerCase().startsWith(FORMULA_PREFIX)) continue;
+    if (!propertyKeyNorm(key).startsWith(FORMULA_PREFIX)) continue;
     const name = key.slice(FORMULA_PREFIX.length).trim();
     if (!formulaNameValid(name)) continue;
     out.set(name, decodeFormulaExpr(rawValue.trim()));

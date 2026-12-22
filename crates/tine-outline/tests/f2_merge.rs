@@ -148,15 +148,21 @@ fn f2_merge_keeps_both_identities_resolvable_when_ids_collide() {
 }
 
 #[test]
-fn f2_merge_keeps_only_survivor_clocks_like_og_backspace() {
+fn f2_merge_keeps_both_clock_histories_with_the_survivor_last() {
+    // Intentional difference from OG, whose Backspace drops the absorbed
+    // drawer. The survivor's rows stay last: a stop closes the last clock.
     for format in [Format::Md, Format::Org] {
-        for keep in [
-            "one",
-            "one\n:LOGBOOK:\nCLOCK: [2026-10-20 Tue 08:00:00]\n:END:",
-        ] {
+        for own in ["", "CLOCK: [2026-10-20 Tue 08:00:00]\n"] {
+            let keep = match own {
+                "" => "one".into(),
+                own => format!("one\n:LOGBOOK:\n{own}:END:"),
+            };
             let gone = "two\n:LOGBOOK:\nCLOCK: [2026-10-21 Wed 09:00:00]\n:END:";
-            let change = merge(format, keep, gone, false).unwrap();
-            assert_eq!(survivor(&change), keep.replacen("one", "onetwo", 1));
+            let change = merge(format, &keep, gone, false).unwrap();
+            assert_eq!(
+                survivor(&change),
+                format!("onetwo\n:LOGBOOK:\nCLOCK: [2026-10-21 Wed 09:00:00]\n{own}:END:")
+            );
         }
     }
 }

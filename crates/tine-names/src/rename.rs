@@ -3,7 +3,7 @@
 //! source selection (T1/K33), and rename/merge effect preview (T13).
 
 use std::borrow::Cow;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use tine_base::key_fold::page_key;
 use tine_base::property_key::fold_property_key;
@@ -41,6 +41,8 @@ pub struct RenameMap {
     keys: HashMap<String, String>,
     /// Folded old graph path to new graph path.
     files: HashMap<String, String>,
+    /// The graph paths of the files that stay, as they are spelled.
+    staying: HashSet<String>,
     days: Option<JournalFormat>,
 }
 
@@ -62,12 +64,20 @@ impl RenameMap {
             pages,
             keys,
             files: HashMap::new(),
+            staying: HashSet::new(),
             days: days.cloned(),
         }
     }
 
+    /// The files of the graph (graph paths): each stays, and keeps the links
+    /// to it, unless [`Self::move_file`] moves it afterwards.
+    pub fn list_files<'a>(&mut self, files: impl Iterator<Item = &'a str>) {
+        self.staying = files.map(str::to_owned).collect();
+    }
+
     /// Links to `from` lead to `to` after the rename (graph paths).
     pub fn move_file(&mut self, from: &str, to: &str) {
+        self.staying.remove(from);
         self.files
             .insert(page_key(from).into_string(), to.to_owned());
     }
@@ -151,7 +161,7 @@ impl RenameMap {
     /// The new destination of a link to a file the rename moves; `None` for
     /// any other link.
     pub fn map_link(&self, link: &FileLink) -> Option<Result<String, SiteRefusal>> {
-        link.follow(&self.files)
+        link.follow(&self.files, &self.staying)
             .map(|to| to.ok_or(SiteRefusal::NativeSpelling))
     }
 

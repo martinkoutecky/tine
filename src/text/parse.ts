@@ -78,11 +78,13 @@ const quarantined = new WeakSet<Block[]>();
 export type ByteRange = [number, number];
 export interface RegionProperty {
   key: string; value: string; line: ByteRange; key_range: ByteRange; value_range: ByteRange; region: number; primary: boolean;
+  /** Only `false`, on a line that belongs to a quote or a list item, not to the block's own properties. */
+  sheet_field?: false;
 }
 /** A block-level literal container lsdoc accepted; offsets are UTF-8 bytes. `close_start` begins the
  * container's last non-blank line (its closer); `delim_end` ends the opener's delimiter token. */
 export interface RegionLiteralBlock {
-  kind: "src" | "example" | "other"; lang: string; range: ByteRange; open_end: number; close_start: number; delim_end: number;
+  kind: "src" | "example" | "quote" | "other"; lang: string; range: ByteRange; open_end: number; close_start: number; delim_end: number;
 }
 /** The editor-state policy for a fence still being typed (named policy in `block_regions.rs`). */
 export interface RegionOpenFence { lang: string; start: number; open_end: number; delim_end: number }

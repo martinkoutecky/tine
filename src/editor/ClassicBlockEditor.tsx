@@ -427,7 +427,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
   const textareaValue = createMemo(() => isCalc() ? (calcLive() ?? "") : (codeShown()?.body ?? editorValue()));
   // Redrawing the textarea under an open composition resets the keyboard, so it waits for the end (finishComposition).
   // Undo and redo do not wait. A text whose save was refused stays on screen.
-  const redrawn = (text: string) => compositionActive() && !historyReplaying() || edit.recovery.held() ? ref.value : text;
+  const redrawn = (text: string) => compositionActive() && !historyReplaying() || edit.recovery.held() ? ref.value : (codeView.redrawn(), text);
   const editMixedContext = (event: MouseEvent, side: "before" | "after") => {
     const context = mixedCodeContext();
     if (!context || !takeTextPress(event, "mixed-code")) return;
@@ -600,20 +600,20 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     refreshAutocompleteAfterInput();
   };
   /** Store what no input event reported, take over what others wrote to the block meanwhile, then normalize. */
-  const finishComposition = () => {
+  const finishComposition = (pasted = false) => {
     const before = compositionBefore() ?? ref.value;
     if (ref.value !== compositionEndValue) edit.commit(ref.value);
     keepCaretThroughRewrite(ref, true, () => setCompositionBefore(null));
     const caret = ref.selectionStart, normal = codeLanguageChange(before, ref.value, pageFmt(), isCalc() || !!codeShown())
-      ?? (caret === ref.selectionEnd ? fullWidthOnCompositionEnd(ref.value, caret, autoPairing()) : null);
+      ?? (caret === ref.selectionEnd && !pasted ? fullWidthOnCompositionEnd(ref.value, caret, autoPairing()) : null);
     if (normal) {
       ref.value = normal.value;
       ref.setSelectionRange(normal.caret, normal.caret);
     }
     commit(compositionEndValue = ref.value);
   };
-  const onCompositionEnd = () => {
-    finishComposition();
+  const onCompositionEnd = (e: CompositionEvent) => {
+    finishComposition(e.detail === 1); // editorClipboard's own end
     endCompositionHold();
     autosize();
     refreshAutocompleteAfterInput();

@@ -18,12 +18,12 @@ body content.
 Window labels read the authored body from these bundled header and metadata ranges.
 First-line labels keep the markup of the first visible authored line.
 
-Document loads, templates, outline import and clipboard paste fold a block when
-any primary `collapsed` row has the value `true`. A primary `false` overrides
-an embed's source fold when there is no primary `true`. Native property
+Document loads, templates, outline import and clipboard paste read a block's fold
+from its last primary `collapsed` row whose value is `true` or `false`. A `false`
+there overrides an embed's source fold. Native property
 inventories retain the parser's top-level declaration order and value
 spellings for query and ID lookup, with the existing recovery for a final
-quote's author. The first normalized key match supplies the declared value
+quote's author. The last normalized key match supplies the declared value
 except for block identity. The first nonblank authored ID in source order
 wins, including Markdown property drawers and Org head drawers following
 LOGBOOK. Blank rows, duplicate IDs and later values stay in the source.
@@ -42,16 +42,16 @@ primary IDs when it decides which IDs to keep and which key to assign on a
 move. A block without a nonblank ID falls back to the cut source's runtime
 key, subject to collisions.
 
-A numbered block has `number` as its own first list-type declaration after
+A numbered block has `number` as its own last list-type declaration after
 property-key folding and editor whitespace trimming. The block DTO and draft
 parse bundle carry the positive `own_numbered` facet. The menu and glyph use
 the cached facet. The outline kernel, numbered-list edit and static export
 use the same text rule.
 
-A fold edit uses the same primary rows. Expanding clears the true contributors
-and retains other same-key source bytes. An explicit expansion for a query or
-an embed retains a primary false row or writes one. A collapse can fill
-one primary false row or add a new primary row. The placement follows the
+A fold edit uses the same primary rows. Expanding clears the rows that say `true`
+and retains other same-key source bytes. A collapse, and an explicit expansion for
+a query or an embed, writes its value into every primary row that says `true` or
+`false`, or adds one row when there is none. The placement follows the
 block's source format.
 The edit operates on one block using its existing regions. Generic property
 edits retain their own rules for editing the authored property inventory.
@@ -70,17 +70,20 @@ line-leading timestamp's range, which also covers CLOSED.
 projects visible body, normalizes planning, inserts drawer rows and closes a
 clock row. It uses regions for exactly the supplied raw and format. Clock value
 interpretation lives in `logbook.rs`; the actual replacement goes through the
-region door. New Org drawers follow title, accepted planning, drawer, body;
-creating a drawer hoists accepted planning even when authored below body text.
-Literal planning lookalikes remain in place. Markdown built-in identity/collapse
+region door. New Org drawers follow title, accepted planning, drawer, body, or
+come first when the block opens with a quote that would swallow them; creating
+one moves no other line. Leaving the editor hoists accepted planning, and
+literal planning lookalikes remain in place. Markdown built-in identity/collapse
 metadata keeps trailer placement. Debug builds reparse edits and compare the
 header, unrelated metadata/drawers/planning and literal source slices.
 
-A table or board cell finds the first authored property from the block's
-property facets using the core property-key identity. Setting the cell replaces
-that line's value in place. Clearing it removes that line. Other authored lines
-remain intact, and a new line uses the column label. Ordinary block property
-edits use the ASCII case match and their existing property placement rules.
+A field of a block is every top-level property line with the same core
+property-key identity, and its value is the last of those lines
+(`BlockRegions::declares`). A cell, a panel and the CLI all edit it alike:
+setting a new value refills every line in place, setting the shown value writes
+nothing, and clearing removes every line. A same-named line inside a quote, a
+list item, a box or code stays. `id` lines are never merged into one; a cell edits
+the one the format reads. A new line from a cell uses the column label.
 
 Where a block's title ends and its rows begin is lsdoc's headline node: its
 source span, mapped to raw by `tine_text::Positions`, the one parsed-to-stored conversion.
@@ -142,7 +145,8 @@ traps quarantine the block as literal; structural edits refuse quarantine.
 
 Backspace-at-start and Delete-at-end share `outline::merge` in Markdown and Org,
 on routed pages and journals (F2, D-20261026-F2). The survivor keeps its hidden
-properties and clocks; absorbed hidden properties and clocks are dropped.
+properties and clocks and takes the absorbed clocks before its own; absorbed hidden
+properties are dropped.
 An absorbed durable ID transfers with `IdTransferred` only when referenced and
 the survivor has no ID. An unreferenced absorbed ID is dropped. The frontend
 uses the existing graph reference-count index, including block refs and embeds;
@@ -151,9 +155,8 @@ When both blocks have IDs and the absorbed one is referenced, merge refuses
 `referenced_identity` without mutation, keeping both targets resolvable. OG
 `delete-block!` / `delete-concat` at `6e7afa8eb` instead replace the survivor UUID
 and `update-block-refs` rewrites its graph-wide referrers; Tine's page-local merge
-cannot perform that rewrite. Clock dropping follows OG's `move-to-prev-block`;
-OG's unreferenced forward Delete can retain absorbed raw metadata and clocks,
-an intentional difference to keep Tine's two entry methods consistent.
+cannot perform that rewrite. Keeping the clocks differs from OG's
+`move-to-prev-block`, which drops them; both of Tine's entry methods keep them.
 
 Editor literal decisions are the parser's, asked through this door and never recomputed from
 content (I-12). Typography adds no parse to ordinary input handling: a parse (`inlineLiteral.ts`,
