@@ -29,7 +29,7 @@
  * The writes (`cycleSelectionTasks`, `indentSelection`, `outdentSelection`,
  * `deleteSelection`, `mergeSelection`, `setSelectionHeading`,
  * `moveSelectionItems`) read the selection here and hand the blocks to the
- * document's verbs; `headingTargets(pointerId)` names the blocks a heading
+ * document's verbs; `commandTargetIds(false, pointerId)` names the blocks a heading
  * command acts on.
  *
  * The cell selection: `cellSel(gridId?)` is the selected cells (a cell, range or seam) or null; with a grid id it

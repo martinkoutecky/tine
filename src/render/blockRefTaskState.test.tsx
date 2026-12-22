@@ -49,10 +49,10 @@ function setupTaskTarget(id: string, raw: string, refText: string, format: "md" 
 }
 
 describe("block-reference task state rendering (GH #518)", () => {
-  it.each(MARKERS.flatMap(state => (["md", "org"] as const).map(format => ({ state, format }))))(
+  it.each(MARKERS.all.flatMap(state => (["md", "org"] as const).map(format => ({ state, format }))))(
     "renders the $state marker in a $format target",
     async ({ state, format }) => {
-      const id = `51800000-0000-4000-8000-0000000000${String(MARKERS.indexOf(state)).padStart(2, "0")}`;
+      const id = `51800000-0000-4000-8000-0000000000${String(MARKERS.all.indexOf(state)).padStart(2, "0")}`;
       const raw = `${state} buy milk`;
       const source = parseBody(raw, format)[0];
       expect(source && "marker" in source ? source.marker : null).toBe(state);

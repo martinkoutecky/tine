@@ -29,7 +29,9 @@ it("all Cut entry points use the guarded copy-before-delete path", () => {
 it("all Cut writers keep a token even without a private payload", () => {
   for (const path of ["src/actions/cut.ts", "src/sheet/mutations.ts"]) {
     const source = readFileSync(join(process.cwd(), path), "utf8");
-    expect(source, `I-2: ${path} must check clipboardWriteRevision before deletion; src/actions/cut.ts::cutBlocks is the exemplar`).toMatch(/clipboardWriteRevision\(\) === ownership/);
+    expect(source).toMatch(/\bcommitClipboardWrite\(/);
+    const guard = readFileSync("src/document/clipboardSlot.ts", "utf8");
+    expect(guard).toMatch(/await pending;[\s\S]*token === writeRevision && generation === slot\?\.generation[\s\S]*owned && sourceCurrent\(\)[\s\S]*if \(current\) remove\(\)/);
   }
   const direct = productionFiles(join(process.cwd(), "src"))
     .filter((path) => !/\/(?:clipboard|backend|mock)\.ts$/.test(path))

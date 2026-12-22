@@ -4,7 +4,7 @@ import { TASK_MARKERS } from "./interface/wasm/lsdoc_wasm_bytes";
 import { utf8ToUtf16Cursor } from "./text/utf16Cursor";
 import { reportUiFailure } from "./uiFailure";
 
-export const MARKERS = TASK_MARKERS[0];
+export const MARKERS = { all: TASK_MARKERS[0], logseq: TASK_MARKERS[2] };
 
 /** "Closed" markers — a task in one of these is finished/dropped (not an open task,
  *  not carried forward). `done` chip styling keys off this too. */
@@ -21,7 +21,7 @@ export function chainStep(marker: string | null | undefined): { chain: readonly 
 /** "Open" (unfinished) task markers = all markers minus the closed ones. Used by
  *  "carry unfinished tasks" and any open-task scan. */
 export const OPEN_MARKERS: ReadonlySet<string> = new Set(
-  MARKERS.filter((m) => !DONE_MARKERS.includes(m))
+  MARKERS.all.filter((m) => !DONE_MARKERS.includes(m))
 );
 
 /** Where a recognized leading marker sits in the block raw. `start`/`end` are
@@ -61,7 +61,7 @@ let memo: { raw: string; format: "md" | "org"; tokens: HeaderTokens } | undefine
  */
 export function headerTokens(raw: string, format: "md" | "org" = "md", header?: BlockRegions["header"]): HeaderTokens {
   const none = { marker: null, priority: null, unplaced: false };
-  if (!parserReady() || (!MARKERS.some((m) => raw.includes(m)) && !raw.includes("[#"))) return none;
+  if (!parserReady() || (!MARKERS.all.some((m) => raw.includes(m)) && !raw.includes("[#"))) return none;
   if (memo?.raw !== raw || memo.format !== format) {
     if (!header) {
       let json: string | undefined;

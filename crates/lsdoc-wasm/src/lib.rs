@@ -51,6 +51,16 @@ pub fn last_panic() -> String {
     LAST_PANIC.with(|slot| slot.try_borrow().map(|s| s.clone()).unwrap_or_default())
 }
 
+/// `value` as JSON text. Every type sent to the window serializes.
+fn json(value: &(impl serde::Serialize + ?Sized)) -> String {
+    serde_json::to_string(value).unwrap()
+}
+
+/// An error as the exception the window catches.
+fn refusal(error: impl ToString) -> JsValue {
+    JsValue::from_str(&error.to_string())
+}
+
 /// Native page-name key: O(name bytes), no I/O; Rust trim/lowercase/slashes/NFC.
 #[wasm_bindgen]
 pub fn page_identity_key(name: &str) -> String {
@@ -113,11 +123,10 @@ pub fn page_parts_with_property(
     key: &str,
     value: Option<String>,
 ) -> Result<String, JsValue> {
-    let parts: Vec<String> =
-        serde_json::from_str(parts_json).map_err(|e| JsValue::from_str(&e.to_string()))?;
+    let parts: Vec<String> = serde_json::from_str(parts_json).map_err(refusal)?;
     let next = tine_text::block_regions::set_page_properties(&parts, is_org, key, value.as_deref())
         .map_err(|e| JsValue::from_str(&e))?;
-    Ok(serde_json::to_string(&next).unwrap())
+    Ok(json(&next))
 }
 
 /// The alias spellings a page declares (census Q7): the store's own answer,
@@ -179,21 +188,14 @@ pub fn hidden_from_all_pages(name: &str) -> bool {
 /// range the store's reference answer reads too).
 #[wasm_bindgen]
 pub fn page_preamble_content_json(raw: &str, is_org: bool) -> String {
-    serde_json::to_string(
-        &tine_text::page_preamble::preamble_split(raw, is_org).map(|(r, h)| (r.0, r.1, h)),
-    )
-    .unwrap()
+    json(&tine_text::page_preamble::preamble_split(raw, is_org).map(|(r, h)| (r.0, r.1, h)))
 }
 
-/// Opening text's property nodes as UTF-8 byte ranges `[[start, end], ...]`
-/// in source order (I-12: the one answerer, `page_preamble::opening_groups`).
+/// Opening text's pieces `[[is group, text], ...]` in source order; empty body
+/// text is a blank line (I-12: the one answerer, `page_preamble::opening_pieces`).
 #[wasm_bindgen]
 pub fn page_opening_groups_json(text: &str, is_org: bool) -> String {
-    let groups: Vec<[usize; 2]> = tine_text::page_preamble::opening_groups(text, is_org)
-        .into_iter()
-        .map(|r| [r.0, r.1])
-        .collect();
-    serde_json::to_string(&groups).unwrap()
+    json(&tine_text::page_preamble::opening_pieces(text, is_org))
 }
 
 /// Comparison identities, then an ASCII mask string in input order. Each
@@ -251,7 +253,7 @@ use tine_text::{bound, BlockText};
 #[wasm_bindgen]
 pub fn property_line_json(line: &str) -> String {
     let pair = lsdoc::markdown_property_line(line).map(|(k, v)| (&line[k], &line[v]));
-    serde_json::to_string(&pair).unwrap()
+    json(&pair)
 }
 
 /// Whole-preamble property ownership, with parser-owned literals excluded.
@@ -259,14 +261,14 @@ pub fn property_line_json(line: &str) -> String {
 #[wasm_bindgen]
 pub fn page_regions_json(raw: &str, is_org: bool) -> String {
     let regions = block_regions::parse_document(raw, is_org);
-    serde_json::to_string(&regions.page_properties().collect::<Vec<_>>()).unwrap()
+    json(&regions.page_properties().collect::<Vec<_>>())
 }
 
 /// Accepted marker/priority of one block with their byte spans (`block_regions::header_tokens`).
 /// O(block bytes); no regions walk.
 #[wasm_bindgen]
 pub fn header_tokens_json(raw: &str, is_org: bool) -> String {
-    serde_json::to_string(&block_regions::header_tokens(raw, is_org)).unwrap()
+    json(&block_regions::header_tokens(raw, is_org))
 }
 
 /// Authored display lines from the window's already parsed source offsets.
@@ -298,7 +300,7 @@ pub fn authored_body_json(
     )
     .collect();
     let label = crumb_label(std::borrow::Cow::Borrowed(&lines[0]));
-    serde_json::to_string(&(&lines, (label != lines[0]).then_some(label))).unwrap()
+    json(&(&lines, (label != lines[0]).then_some(label)))
 }
 
 /// Markdown page header (the parser's page properties, whether they are the
@@ -306,7 +308,7 @@ pub fn authored_body_json(
 /// O(preamble bytes); no I/O.
 #[wasm_bindgen]
 pub fn page_header_json(raw: &str) -> String {
-    serde_json::to_string(&block_regions::page_header(raw)).unwrap()
+    json(&block_regions::page_header(raw))
 }
 
 /// Shared native target classification on an accepted AST link. O(target).
@@ -331,14 +333,11 @@ pub fn reference_target_name(
     )
 }
 
-/// Balanced `[[…]]` name byte ranges (flat `[start, end, ...]`, inner first)
-/// inside an accepted NestedLink node; O(node bytes).
+/// The names a nested link accepts, `[[start byte, end byte, name], ...]` in the
+/// block (`block_regions::nested_targets`). O(content and emitted names).
 #[wasm_bindgen]
-pub fn nested_reference_ranges(content: &str) -> Vec<u32> {
-    block_regions::nested_reference_ranges(content)
-        .into_iter()
-        .flat_map(|r| [r.start as u32, r.end as u32])
-        .collect()
+pub fn nested_reference_ranges(content: &str, source: &str, start: usize, end: usize) -> String {
+    json(&block_regions::nested_targets(content, source, start, end))
 }
 
 /// MIME from the final case-insensitive path extension; O(path bytes), no I/O.
@@ -454,14 +453,13 @@ fn now_parts() -> logbook::TimestampParts {
 /// `blocks` is a JSON array of `[raw, isOrg]`. Returns `{targets, removed_with}`.
 #[wasm_bindgen]
 pub fn removal_refs_json(blocks: &str, with_content: bool) -> Result<String, JsValue> {
-    let blocks: Vec<(String, bool)> =
-        serde_json::from_str(blocks).map_err(|e| JsValue::from_str(&e.to_string()))?;
+    let blocks: Vec<(String, bool)> = serde_json::from_str(blocks).map_err(refusal)?;
     let removed: Vec<(&str, bool)> = blocks
         .iter()
         .map(|(raw, org)| (raw.as_str(), *org))
         .collect();
     let refs = tine_outline::outline::removal_refs::removal_refs(&removed, with_content);
-    Ok(serde_json::to_string(&refs).unwrap())
+    Ok(json(&refs))
 }
 
 #[wasm_bindgen]
@@ -500,10 +498,10 @@ pub fn parse_block_bundle_json(raw: &str, is_org: bool, untitled: bool) -> Strin
     let mut bundle = format!(
         "{{\"blocks\":{},\"regions\":{},\"fold\":{},\"render_planning\":{},\"sole_macro\":{}",
         text.json(),
-        serde_json::to_string(&regions).unwrap(),
-        serde_json::to_string(&regions.fold_state()).unwrap(),
-        serde_json::to_string(&render_planning).unwrap(),
-        serde_json::to_string(&sole_macro).unwrap(),
+        json(&regions),
+        json(&regions.fold_state()),
+        json(&render_planning),
+        json(&sole_macro),
     );
     if own_numbered {
         bundle.push_str(",\"own_numbered\":true");
@@ -515,9 +513,9 @@ pub fn parse_block_bundle_json(raw: &str, is_org: bool, untitled: bool) -> Strin
         } else {
             ",["
         });
-        bundle.push_str(&serde_json::to_string(key).unwrap());
+        bundle.push_str(&json(key));
         bundle.push(',');
-        bundle.push_str(&serde_json::to_string(value).unwrap());
+        bundle.push_str(&json(value));
         bundle.push(']');
     });
     if bundle.len() != props_start {
@@ -541,9 +539,9 @@ pub fn parse_block_bundle_json(raw: &str, is_org: bool, untitled: bool) -> Strin
                 let range = positions.covers(span);
                 (range.start, range.end)
             });
-            bundle.push_str(&serde_json::to_string(name).unwrap());
+            bundle.push_str(&json(name));
             bundle.push(',');
-            bundle.push_str(&serde_json::to_string(&span).unwrap());
+            bundle.push_str(&json(&span));
             bundle.push(']');
         });
         if bundle.len() != start {
@@ -557,8 +555,7 @@ pub fn parse_block_bundle_json(raw: &str, is_org: bool, untitled: bool) -> Strin
 /// Own numbered-list state of one block's ordered property pairs.
 #[wasm_bindgen]
 pub fn own_numbered(properties: &str) -> Result<bool, JsValue> {
-    let pairs: Vec<(String, String)> =
-        serde_json::from_str(properties).map_err(|error| JsValue::from_str(&error.to_string()))?;
+    let pairs: Vec<(String, String)> = serde_json::from_str(properties).map_err(refusal)?;
     Ok(block_text::own_numbered(
         pairs
             .iter()
@@ -732,7 +729,7 @@ pub fn editor_text_json(
 ) -> Result<String, JsValue> {
     let r = regions_from_js(raw, regions)?;
     let p = hide_policy(policy)?;
-    Ok(serde_json::to_string(&editor_text::split_with(raw, is_org, &r, &p)).unwrap())
+    Ok(json(&editor_text::split_with(raw, is_org, &r, &p)))
 }
 
 /// The editor (UTF-16) offset of raw UTF-16 offset `raw_utf16`.
@@ -825,14 +822,13 @@ pub fn editor_text_join_session(
         block_regions::from_blocks(&raw, is_org, &BlockText::titled(&raw, text_format(is_org)))
             .id
             .map(|p| p.value);
-    Ok(serde_json::to_string(&(raw, replaced, typed, id, assigning)).unwrap())
+    Ok(json(&(raw, replaced, typed, id, assigning)))
 }
 
 /// Whether hide `policy` hides property `key` (`HidePolicy::hides`).
 #[wasm_bindgen]
 pub fn hide_policy_hides(policy: &str, key: &str, properties: &str) -> Result<bool, JsValue> {
-    let properties: Vec<(String, String)> =
-        serde_json::from_str(properties).map_err(|e| JsValue::from_str(&e.to_string()))?;
+    let properties: Vec<(String, String)> = serde_json::from_str(properties).map_err(refusal)?;
     Ok(hide_policy(policy)?.hides_properties(
         key,
         properties.iter().map(|(k, v)| (k.as_str(), v.as_str())),
@@ -842,8 +838,7 @@ pub fn hide_policy_hides(policy: &str, key: &str, properties: &str) -> Result<bo
 /// The same own-property discriminator that editor_text uses to hide comment metadata.
 #[wasm_bindgen]
 pub fn comment_quote(properties: &str) -> Result<Option<String>, JsValue> {
-    let properties: Vec<(String, String)> =
-        serde_json::from_str(properties).map_err(|e| JsValue::from_str(&e.to_string()))?;
+    let properties: Vec<(String, String)> = serde_json::from_str(properties).map_err(refusal)?;
     Ok(
         editor_text::comment_quote(properties.iter().map(|(k, v)| (k.as_str(), v.as_str())))
             .map(str::to_owned),
@@ -855,7 +850,7 @@ pub fn comment_quote(properties: &str) -> Result<Option<String>, JsValue> {
 /// window reads the stable `tine/…` markers exactly as the backend does.
 #[wasm_bindgen]
 pub fn tine_key_aliases() -> String {
-    serde_json::to_string(tine_text::tine_keys::LEGACY_KEY_ALIASES).unwrap()
+    json(tine_text::tine_keys::LEGACY_KEY_ALIASES)
 }
 
 /// Whether the nodes fit under the depth cap with their roots at depth
@@ -869,13 +864,13 @@ pub fn outline_fits(nodes: &str, first: usize) -> bool {
 #[wasm_bindgen]
 pub fn paste_ids_json(nodes: &str, is_org: bool) -> Result<String, JsValue> {
     let nodes: Vec<outline::OutlineNode> = outline_request(nodes)?;
-    Ok(serde_json::to_string(&outline::paste_ids(&nodes, is_org)).unwrap())
+    Ok(json(&outline::paste_ids(&nodes, is_org)))
 }
 
-/// Parse clipboard text (`plain == false`: outline; `plain == true`: admission + parse).
+/// Parse clipboard text (`plain` false: outline; true: plain-text admission; absent: sheet-cell admission).
 #[wasm_bindgen]
-pub fn paste_outline_json(text: &str, is_org: bool, plain: bool) -> String {
-    serde_json::to_string(&tine_text::paste_outline(text, text_format(is_org), plain)).unwrap()
+pub fn paste_outline_json(text: &str, is_org: bool, plain: Option<bool>) -> String {
+    json(&tine_text::paste_outline(text, text_format(is_org), plain))
 }
 
 fn hide_policy(policy: &str) -> Result<editor_text::HidePolicy, JsValue> {
@@ -914,7 +909,7 @@ pub fn outline_apply_json(request: &str) -> Result<String, JsValue> {
 #[wasm_bindgen]
 pub fn outline_reads_json(verb: &str) -> Result<String, JsValue> {
     let verb: outline::Verb = outline_request(verb)?;
-    serde_json::to_string(&verb.reads()).map_err(|e| JsValue::from_str(&e.to_string()))
+    serde_json::to_string(&verb.reads()).map_err(refusal)
 }
 
 /// An imported forest has two JSON containers per outline level. Serde's
@@ -977,13 +972,12 @@ pub fn search_substring_spans_json(
     limit: usize,
     remove_accents: bool,
 ) -> String {
-    serde_json::to_string(&tine_query::search_query::substring_spans(
+    json(&tine_query::search_query::substring_spans(
         text,
         needle,
         limit,
         remove_accents,
     ))
-    .unwrap()
 }
 
 /// Compile once per hot query (four retained matchers maximum). No raw handles
@@ -1057,7 +1051,7 @@ pub fn search_spans_json(
         } else {
             m.spans(text, limit, remove_accents)
         };
-        serde_json::to_string(&spans).unwrap()
+        json(&spans)
     })
 }
 
@@ -1071,9 +1065,7 @@ pub fn query_edn_json(source: &str, operation: &str, value: &str) -> String {
         "observe-first" | "observe-stream" | "observe-strict" => {
             tine_base::edn::observe(source, operation)
         }
-        "begin_query" => {
-            serde_json::to_string(&tine_query::query_edn::inspect_begin_query(source)).unwrap()
-        }
+        "begin_query" => json(&tine_query::query_edn::inspect_begin_query(source)),
         "begin_query_payload" => match tine_query::begin_query_payload(source) {
             Some(payload) => {
                 // Both skipped edges are ASCII, so the byte counts also index
@@ -1084,27 +1076,21 @@ pub fn query_edn_json(source: &str, operation: &str, value: &str) -> String {
             }
             None => "null".into(),
         },
-        "options" => serde_json::to_string(&tine_query::query_edn::options(source)).unwrap(),
-        "title" => {
-            serde_json::to_string(&tine_query::query_edn::edit_title(source, value)).unwrap()
-        }
+        "options" => json(&tine_query::query_edn::options(source)),
+        "title" => json(&tine_query::query_edn::edit_title(source, value)),
         "read" => {
             use tine_base::edn;
-            serde_json::to_string(&edn::read(source, edn::QUERY_BYTES, edn::Mode::SpanCodec))
-                .unwrap()
+            json(&edn::read(source, edn::QUERY_BYTES, edn::Mode::SpanCodec))
         }
-        "image_meta" => {
-            serde_json::to_string(&tine_base::edn::read_image_metadata(source)).unwrap()
-        }
+        "image_meta" => json(&tine_base::edn::read_image_metadata(source)),
         "split" => {
             let (file, title) = value.split_once('\0').unwrap_or(("", ""));
             with_journal_format(file, title, |format| {
-                serde_json::to_string(&tine_query::query_edn::split_trailing_map(source, format))
-                    .unwrap()
+                json(&tine_query::query_edn::split_trailing_map(source, format))
             })
         }
-        "quote" => serde_json::to_string(&tine_base::edn::quote(source)).unwrap(),
-        "unquote" => serde_json::to_string(&tine_base::edn::read_string(source)).unwrap(),
+        "quote" => json(&tine_base::edn::quote(source)),
+        "unquote" => json(&tine_base::edn::read_string(source)),
         _ => "null".into(),
     }
 }
@@ -1113,7 +1099,7 @@ pub fn query_edn_json(source: &str, operation: &str, value: &str) -> String {
 /// JSON offsets are UTF-8 bytes. Unterminated candidates are omitted.
 #[wasm_bindgen]
 pub fn query_macro_extents_json(raw: &str) -> String {
-    serde_json::to_string(&tine_query::query_macro_extents(raw)).unwrap()
+    json(&tine_query::query_macro_extents(raw))
 }
 
 /// Whether a parser-tokenized macro name is a query; O(name bytes), no I/O.
@@ -1160,12 +1146,11 @@ fn with_date_format<T>(pattern: &str, f: impl FnOnce(&tine_config::date::Format)
 #[wasm_bindgen]
 pub fn parse_journal_format_json(text: &str, pattern: &str) -> String {
     with_date_format(pattern, |format| {
-        serde_json::to_string(
+        json(
             &format
                 .parse(text)
                 .map(|d| serde_json::json!({"y":d.year,"m":d.month,"d":d.day})),
         )
-        .unwrap()
     })
 }
 
@@ -1261,11 +1246,10 @@ pub fn query_suffix_json(raw: &str, is_org: bool, base: usize) -> String {
 /// tree admission. O(value bytes); null refuses excessive depth, no I/O.
 #[wasm_bindgen]
 pub fn parse_inline_json(raw: &str, is_org: bool) -> String {
-    serde_json::to_string(&bound::parse_inline_bounded(
+    json(&bound::parse_inline_bounded(
         raw,
         if is_org { "org" } else { "md" },
     ))
-    .unwrap()
 }
 
 /// PDF reader/writer asset identity. O(path bytes), no parse or filesystem I/O.
@@ -1431,7 +1415,7 @@ pub fn pdf_asset_key(filename: &str, preview: bool) -> String {
 /// Rebase optimistic edits using the sidecar merge. Linear in supplied bytes.
 #[wasm_bindgen]
 pub fn replay_highlights(json: &str) -> Result<String, JsValue> {
-    tine_ops::pdf::replay(json).map_err(|e| JsValue::from_str(&e.to_string()))
+    tine_ops::pdf::replay(json).map_err(refusal)
 }
 
 /// Deduplicate JS-trimmed visible tag candidates in one batch via `tine_text::tags::members`.

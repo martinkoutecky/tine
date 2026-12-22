@@ -45,7 +45,7 @@ function firstVisibleLine(id: string): string {
 function parseLabel(field: WritableGroupField, label: string): string | null | undefined {
   const text = label.trim();
   if (text === NONE_LABEL) return null;
-  if (field === "state") return MARKERS.includes(text as (typeof MARKERS)[number]) ? text : undefined;
+  if (field === "state") return MARKERS.all.includes(text as (typeof MARKERS.all)[number]) ? text : undefined;
   if (field === "priority") {
     const m = /^\[#([ABC])\]$/.exec(text) ?? /^([ABC])$/.exec(text);
     return m ? m[1] : undefined;

@@ -827,3 +827,20 @@ fn a_key_owns_the_rows_the_shared_identity_joins() {
         Ok("Due_Date:: c\ndue-date:: c\n\nBody".to_string())
     );
 }
+
+#[test]
+fn a_new_property_goes_to_the_header_root_only_beside_an_empty_preamble() {
+    let page = |parts: [&str; 2], org| {
+        let parts = parts.map(str::to_owned);
+        set(&parts, org, "icon", Some("x")).unwrap()
+    };
+    assert_eq!(page(["", "a:: 1"], false), ["", "icon:: x\na:: 1"]);
+    assert_eq!(page(["", ""], false), ["", "icon:: x"]);
+    assert_eq!(
+        page(["a:: 1\r\n", "b:: 2"], false),
+        ["icon:: x\r\na:: 1\r\n", "b:: 2"]
+    );
+    assert_eq!(page(["", "#+a: 1"], true), ["#+icon: x", "#+a: 1"]);
+    // An accepted row is refilled where it is.
+    assert_eq!(page(["a:: 1", "icon:: y"], false), ["a:: 1", "icon:: x"]);
+}

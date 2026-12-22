@@ -12,7 +12,7 @@ import { renderEnglish } from "../i18n/index";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ADVANCED_PHRASE, JOURNAL_ANY_RANGE, MAX_QUERY_BUILDER_DEPTH, anyTaskFilter, isAnyTaskStatus, OG_TASK_MARKERS, betweenFilter, builderLeafKind, contentFilter, encodePropertyLeaf, escapeLike, filterLabel, filterValueLabel, filterPhrase, isEmptyFilter, journalFilter, namespaceFilter, onPageFilter, pageRefFilter, pageTagsFilter, planningFilter, plainLikeSubstring, priorityFilter, propertyFilter, propertyLeafTest, propertyOperatorArity, propertyOperatorLabel, propertyOperators, querySentence, readLikePattern, searchFilter, taskFilter, type PropertyOperatorId } from "./queryBuilder";
+import { ADVANCED_PHRASE, JOURNAL_ANY_RANGE, MAX_QUERY_BUILDER_DEPTH, anyTaskFilter, isAnyTaskStatus, betweenFilter, builderLeafKind, contentFilter, encodePropertyLeaf, escapeLike, filterLabel, filterValueLabel, filterPhrase, isEmptyFilter, journalFilter, namespaceFilter, onPageFilter, pageRefFilter, pageTagsFilter, planningFilter, plainLikeSubstring, priorityFilter, propertyFilter, propertyLeafTest, propertyOperatorArity, propertyOperatorLabel, propertyOperators, querySentence, readLikePattern, searchFilter, taskFilter, type PropertyOperatorId } from "./queryBuilder";
 import { addChild, builderRoot, filterChildren, groupSelected, groupWithPrevious, isDisabledAt, moveAcross, moveSibling, removeAt, replaceAt, setOp, toggleDisabledAt, unwrapAt, wrapAt } from "./queryTree";
 
 it("treats an empty or as false, matching the engine", () => {
@@ -1262,8 +1262,7 @@ describe("task Any status (GH #619 item 2)", () => {
     expect(filterLabel(filter)).toBe("task: Any status");
     expect(filterValueLabel(filter)).toBe("Any status");
     // OG's own marker set, not Tine's STARTED, so OG can read the text.
-    expect(OG_TASK_MARKERS).not.toContain("STARTED");
-    expect(OG_TASK_MARKERS).toHaveLength(10);
+    expect(filter).toEqual(taskFilter(["NOW", "LATER", "DOING", "DONE", "CANCELED", "CANCELLED", "IN-PROGRESS", "TODO", "WAIT", "WAITING"]));
   });
 
   it("does not call a partial selection `Any status`", () => {

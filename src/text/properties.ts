@@ -124,7 +124,7 @@ function pageHeaderBadLine(raw: string): { line: number; text: string; afterBlan
 
 /** The ONE predicate for "this first root's raw is a page header" (Rust:
  * `PageHeader::candidate` / `is_page_header_candidate`, untrimmed). Display
- * (`firstPropertiesId`, Block), edit (`pagePropertyParts`, `beginPageHeaderEdit`,
+ * (`firstPropertiesId`, Block), edit (`headerSources`, `beginPageHeaderEdit`,
  * `setRaw` title intent) and save-time promotion (`headerForFold`) all call it. */
 export function isPropertiesOnly(raw: string): boolean {
   return pageHeader(raw).candidate;
@@ -210,24 +210,14 @@ export function splitPagePreamble(raw: string | null | undefined, format: Format
 
 /** A page's opening text split at its property nodes (D-20261119-PG):
  *  `group` pieces are top-level `key:: value` groups or `#+key: value`
- *  lines, whole source lines; the pieces between are block text. In source
- *  order, joining to `text`. The parser's answer
- *  (`page_preamble::opening_groups`); without a parser, one text piece.
+ *  lines, whole source lines; the pieces between are block text, an empty one
+ *  per blank line. In source order. The parser's answer
+ *  (`page_preamble::opening_pieces`); without a parser, one text piece.
  *  O(text bytes). */
 export function openingSegments(text: string, format: Format): { text: string; group: boolean }[] {
   if (!parserReady()) return [{ text, group: false }];
-  const groups = JSON.parse(page_opening_groups_json(text, format === "org")) as [number, number][];
-  const at = utf8ToUtf16Cursor(text);
-  const out: { text: string; group: boolean }[] = [];
-  let done = 0;
-  for (const [s, e] of groups) {
-    const start = at(s), end = at(e);
-    if (start > done) out.push({ text: text.slice(done, start), group: false });
-    out.push({ text: text.slice(start, end), group: true });
-    done = end;
-  }
-  if (done < text.length) out.push({ text: text.slice(done), group: false });
-  return out;
+  const pieces: [boolean, string][] = JSON.parse(page_opening_groups_json(text, format === "org"));
+  return pieces.map(([group, text]) => ({ group, text }));
 }
 
 /** The preamble prose (see {@link splitPagePreamble}). Without a parser (not
@@ -412,8 +402,29 @@ export function joinProps(visible: string, hidden: string, format: PropFormat = 
   // below the body (REG-HIDDEN-PROPS-STAY-IN-THE-GROUP, GH #684, #721 F3).
   return editorTextJoin(visible, hidden, format);
 }
-export function joinSession(visible: string, hidden: string, format: PropFormat, source: string, hide: HidePolicy, replaced: boolean, assigning = false): [string, boolean, boolean, string | null | undefined, boolean] {
-  return editorTextJoinSession(visible, hidden, format, source, policyText(hide), replaced, assigning);
+/** Save an edit session's `visible` text over `source` with its `hidden` part, and say what the session shows next.
+ *  `buffer` is present when a plain split of the saved `raw` would show something else than what was typed:
+ *  - a hidden property or drawer typed by hand stays in the text until exit; reentry splits and hides it;
+ *  - saving gathered later Markdown properties into the first group OG reads. That layout stays out of the live
+ *    text and caret, as in OG `handler/editor.cljs::wrap-parse-block` / `editor-on-change!`;
+ *  - an Org block keeps its hidden rows beside its visible ones.
+ *  `hiddenFacts` are the source's hidden properties (`retained` when the session already holds them) and `count` the
+ *  visible text's own ones. O(text bytes); the rejoined Org text is not parsed again. */
+export function joinSession(visible: string, hidden: string, format: PropFormat, source: string, hide: HidePolicy, replaced: boolean, assigning: boolean, retained?: [string, string][]) {
+  const [raw, now, drawer, id, next] = editorTextJoinSession(visible, hidden, format, source, policyText(hide), replaced, assigning);
+  const own = visible.includes(format === "org" ? ":" : "::") ? blockRegions(visible, format).properties.filter(p => p.primary) : [];
+  const result = { raw, replaced: now, id, assigning: next };
+  if (!own.length && !drawer) return result;
+  if (!retained) {
+    const prior = blockRegions(source, format).properties.filter(p => p.primary).map((p): [string, string] => [p.key, p.value]);
+    retained = prior.filter(([key]) => hides(hide, key, prior));
+  }
+  const properties = [...own.map((p): [string, string] => [p.key, p.value]), ...retained];
+  const typed = drawer || own.some(p => hides(hide, p.key, properties));
+  if (!typed && (!hidden || (format === "md" && splitProps(raw, hide, format).visible === visible))) return result;
+  const split = typed || format === "md" ? { visible, hidden: "" } : splitProps(visible, hide, format);
+  const parts = { visible: split.visible, hidden: [split.hidden, hidden].filter(Boolean).join("\n") };
+  return { ...result, buffer: { parts, hiddenFacts: retained, count: own.length } };
 }
 
 /** First value for `key` (case-insensitive) in a property block, or null. */

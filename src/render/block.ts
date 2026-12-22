@@ -3,7 +3,7 @@
 
 import type { Format } from "../text/ast";
 import { MARKERS, headerTokens } from "../markers";
-import { BUILTIN_HIDE, acceptedPropertyLine, firstBlockSourceLine, literalBlockLine, pagePropertyEntries, type PropFormat, inlineLabel } from "../text";
+import { BUILTIN_HIDE, acceptedPropertyLine, firstBlockSourceLine, literalBlockLine, pagePropertyEntries, type PropFormat, labelText } from "../text";
 import { blockRegions, parseBlock, parserReady, type BlockRegions } from "../text/parse";
 import {
   authored_body_json,
@@ -152,7 +152,7 @@ const MAX_TITLE = 32;
 export function blockSummary(raw: string, format: PropFormat, truncate = true): string {
   const line = firstBlockSourceLine(raw, format, BUILTIN_HIDE);
   const first = line && parserReady() ? parseBlock(line, format === "org")[0] : undefined;
-  const text = first && "inline" in first && Array.isArray(first.inline) ? inlineLabel(first.inline, "bare") : line;
+  const text = first && "inline" in first && Array.isArray(first.inline) ? labelText(first.inline, "bare") : line;
   const marker = first && "marker" in first && first.marker ? `${first.marker} ` : "";
   const plain = (marker + text).replace(/\s+/g, " ").trim();
   return truncate && plain.length > MAX_TITLE ? plain.slice(0, MAX_TITLE - 1).trimEnd() + "…" : plain;

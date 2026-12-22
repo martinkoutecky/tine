@@ -2,7 +2,7 @@
 //
 // Transcribed from OG rather than invented, because this is a keyboard contract
 // users already have muscle memory for:
-// `frontend/util/thingatpt.cljs` `extract-nearest-link-from-text`, driven by
+// `frontend/handler/editor.cljs` `extract-nearest-link-from-text`, driven by
 // `frontend/handler/editor.cljs` `get-nearest-page-or-url` / `get-nearest-page`
 // and bound at `frontend/modules/shortcut/config.cljs:214` (`:editor/follow-link`,
 // `mod+o`) and `:217` (`:editor/open-link-in-sidebar`, `mod+shift+o`).
@@ -26,7 +26,7 @@ export interface NearestLink {
 
 import { parseBlock, blockRegions } from "../text/parse";
 import { nested_reference_ranges } from "../interface/wasm/lsdoc_wasm.js";
-import { fileNameFormat, linkTargetName, inlineLabel } from "../text";
+import { fileNameFormat, linkTargetName, labelText } from "../text";
 import { utf8ToUtf16Cursor } from "../text/utf16Cursor";
 import type { Block, Inline, ListItem, Format } from "../text/ast";
 import { localTarget } from "../names";
@@ -44,7 +44,9 @@ export function nearestLink(text: string, caret: number, options: { includeUrls?
   const codec = fileNameFormat();
   let cached = candidatesByAst.get(blocks);
   if (!cached || cached.codec !== codec) {
-    cached = { codec, links: collectCandidates(text, blocks, options.format ?? "md") };
+    const links: NearestLink[] = [];
+    collectCandidates(links, blocks, text, options.format, 0);
+    cached = { codec, links: links.sort((a, b) => a.start - b.start) };
     candidatesByAst.set(blocks, cached);
   }
   let best: NearestLink | null = null, bestScore = -Infinity;
@@ -65,19 +67,18 @@ export function nearestLink(text: string, caret: number, options: { includeUrls?
   return best;
 }
 
-function collectCandidates(text: string, blocks: Block[], format: Format): NearestLink[] {
-  const candidates: NearestLink[] = [];
+function collectCandidates(candidates: NearestLink[], blocks: Block[], text: string, format: Format, base: number): void {
   const cursor = utf8ToUtf16Cursor(text);
   const considerRange = (s0: number, s1: number, kind: NearestLinkKind, value: string, file = false) => {
     if (!value.trim()) return;
-    candidates.push({ kind, value: value.trim(), start: cursor(s0), end: cursor(s1), ...(file ? { file: true as const } : {}) });
+    candidates.push({ kind, value: value.trim(), start: base + cursor(s0), end: base + cursor(s1), ...(file ? { file: true as const } : {}) });
   };
   const consider = (inline: Inline, kind: NearestLinkKind, value: string, file = false) => {
     if (inline.span) considerRange(inline.span[0], inline.span[1], kind, value, file);
   };
   const inlines = (nodes: readonly Inline[]) => {
     for (const inline of nodes) {
-      if (inline.k === "tag") consider(inline, "tag", inlineLabel(inline.children, "bare"));
+      if (inline.k === "tag") consider(inline, "tag", labelText(inline.children, "bare"));
       else if (inline.k === "link" && !inline.image) {
         const url = inline.url;
         if (url.type === "page_ref" || url.type === "search" || url.type === "file") {
@@ -92,19 +93,9 @@ function collectCandidates(text: string, blocks: Block[], format: Format): Neare
         if (inline.label) inlines(inline.label);
       } else if (inline.k === "nested_link" && inline.span) {
         const [spanStart, spanEnd] = inline.span;
-        const ranges = nested_reference_ranges(inline.content);
-        if (ranges.length === 0) {
-          considerRange(spanStart, spanEnd, "page", inline.content);
-        } else {
-          const exact = text.slice(cursor(spanStart), cursor(spanEnd)) === inline.content;
-          const inner = utf8ToUtf16Cursor(inline.content);
-          for (let i = 0; i + 1 < ranges.length; i += 2) {
-            const n0 = ranges[i], n1 = ranges[i + 1];
-            const name = inline.content.slice(inner(n0), inner(n1));
-            if (exact) considerRange(spanStart + n0 - 2, spanStart + n1 + 2, "page", name);
-            else considerRange(spanStart, spanEnd, "page", name);
-          }
-        }
+        const source = text.slice(cursor(spanStart), cursor(spanEnd));
+        const links: [number, number, string][] = JSON.parse(nested_reference_ranges(inline.content, source, spanStart, spanEnd));
+        for (const [a, b, name] of links) considerRange(a, b, "page", name);
       } else if (inline.k === "emphasis" || inline.k === "subscript" || inline.k === "superscript") inlines(inline.children);
     }
   };
@@ -132,10 +123,6 @@ function collectCandidates(text: string, blocks: Block[], format: Format): Neare
     const end = valueCursor(property.value_range[1]);
     const value = text.slice(offset, end);
     const valueBlocks = parseBlock(value, format === "org");
-    for (const candidate of collectCandidates(value, valueBlocks, format)) {
-      candidates.push({ ...candidate, start: offset + candidate.start, end: offset + candidate.end });
-    }
+    collectCandidates(candidates, valueBlocks, value, format, base + offset);
   }
-  candidates.sort((a, b) => a.start - b.start);
-  return candidates;
 }

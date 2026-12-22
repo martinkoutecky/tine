@@ -24,8 +24,11 @@ pub fn parse_document(raw: &str, is_org: bool) -> BlockRegions {
 
 /// Write `value` into every page-header row of `key` (`Property::refill`),
 /// remove every row when `value` is blank/`None`, or prepend a new page
-/// property to `parts[0]` (Markdown `key:: value`, Org `#+lower: value`, keeping
-/// `parts[0]`'s newline convention). Key admission uses the single owner
+/// property (Markdown `key:: value`, Org `#+lower: value`). `parts` is the
+/// preamble, then the Markdown header root when the page has one: a new
+/// property goes to that root when the preamble is empty, else to the
+/// preamble, keeping that part's newline convention. Key admission uses the
+/// single owner
 /// [`crate::property_keys::block_property_key_formats`]. O(total source bytes).
 pub fn set_page_properties(
     parts: &[String],
@@ -33,6 +36,7 @@ pub fn set_page_properties(
     key: &str,
     value: Option<&str>,
 ) -> Result<Vec<String>, String> {
+    let insert = usize::from(!org && matches!(parts, [preamble, _] if preamble.is_empty()));
     let trimmed = value.map(crate::editor_text::js_trim);
     if !parts.is_empty() && !valid_property_input(key, trimmed) {
         return Err("Invalid page property edit".into());
@@ -46,7 +50,7 @@ pub fn set_page_properties(
         if r.quarantined {
             return Err("page properties could not be parsed".into());
         }
-        headed |= idx == 0 && !org && r.page_properties().next().is_some();
+        headed |= idx == insert && !org && r.page_properties().next().is_some();
         let hit = |p: &Property| same_field(p.key_range.slice(raw), key);
         out.push(if let Some(v) = val.as_deref() {
             let e: Vec<_> = r
@@ -70,15 +74,15 @@ pub fn set_page_properties(
             format!("{key}:: {v}")
         };
         let keep = |l: &&str| headed && l.ends_with('\n') && l.trim().is_empty();
-        let (blank, rest) = out[0].split_at(
-            out[0]
-                .split_inclusive('\n')
+        let part = &mut out[insert];
+        let (blank, rest) = part.split_at(
+            part.split_inclusive('\n')
                 .take_while(keep)
                 .map(str::len)
                 .sum(),
         );
-        let sep = (!rest.is_empty()).then(|| newline(&out[0])).unwrap_or("");
-        out[0] = format!("{blank}{line}{sep}{rest}");
+        let sep = (!rest.is_empty()).then(|| newline(part)).unwrap_or("");
+        *part = format!("{blank}{line}{sep}{rest}");
     }
     Ok(out)
 }
