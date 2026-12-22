@@ -103,6 +103,8 @@ export type Block =
   | DrawerBlock
   | DirectiveBlock
   | CommentBlock
+  | ExportBlock
+  | CommentRegionBlock
   | ExampleBlock
   | LatexEnvBlock
   | PropertiesBlock
@@ -241,6 +243,21 @@ export interface DirectiveBlock {
 export interface CommentBlock {
   kind: "comment";
   text: string;
+  span?: Span;
+}
+
+/** `#+BEGIN_EXPORT name … #+END_EXPORT`, in either format. Drawn nowhere. */
+export interface ExportBlock {
+  kind: "export";
+  name: string;
+  content: string;
+  span?: Span;
+}
+
+/** `#+BEGIN_COMMENT … #+END_COMMENT`, in either format. Drawn nowhere. */
+export interface CommentRegionBlock {
+  kind: "comment_block";
+  content: string;
   span?: Span;
 }
 
