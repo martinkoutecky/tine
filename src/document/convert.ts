@@ -40,10 +40,6 @@ export function journalTemplatePage(title: string, blocks: BlockDto[], existing?
   return { name: title, kind: "journal", title, pre_block: existing?.pre_block ?? null, blocks, format: existing?.format };
 }
 
-export function demoJournalPage(title: string): PageDto {
-  return { name: title, kind: "journal", title, pre_block: null, blocks: [{ id: "", raw: "👋 This is **today's journal** — your daily notes land here. Try your quick-capture hotkey, or open [[Welcome to Tine]] for the tour.", collapsed: false, children: [] }] };
-}
-
 /** A saved query workspace: one query block whose properties are written where
  *  the page's FORMAT keeps them. Markdown appends `key:: value` lines (the bytes
  *  it always wrote); Org puts them in a `:PROPERTIES:` drawer, because a markdown

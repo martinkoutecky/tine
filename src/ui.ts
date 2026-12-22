@@ -1403,6 +1403,7 @@ interface PageActions {
   share(page: string): void;
   switchGraph(): void;
   requestDailyJournalTemplate(date: Date): void;
+  pendingJournalTemplate: () => string | null;
   renameOrMergePage(from: string, to: string, target?: RenameTarget, refreshed?: (owner: Owner) => void,
     recovered?: (outcome: "renamed" | "merged") => void): Promise<RenameOutcome>;
   renameOutcomeMessage(outcome: RenameOutcome, from: string, to: string): Msg | null;

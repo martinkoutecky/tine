@@ -2,6 +2,7 @@
 
 # Remaining interface text (GH #107). Inline code and syntax stay unchanged.
 page-open-failed = Couldn't open this page: <code>{ $error }</code>
+page-journal-template-pending = Your daily template may appear here when the graph loads.
 page-no-journals = No journal entries found in this graph.
 # Keep the graph directory names unchanged; the link opens the graph picker.
 page-no-journals-hint = Make sure you opened a Logseq graph (a folder with <code>journals/</code> + <code>pages/</code>). Use <a>{ page-ui-open-graph }</a>

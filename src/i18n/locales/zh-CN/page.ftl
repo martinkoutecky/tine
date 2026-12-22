@@ -1,5 +1,6 @@
 page-open-failed = 无法打开此页面：<code>{ $error }</code>
 
+page-journal-template-pending = 图谱加载完成后，你的日记模板可能会显示在这里。
 page-no-journals = 此图谱中没有日记。
 
 page-no-journals-hint = 请确认打开的是 Logseq 图谱（包含 <code>journals/</code> 和 <code>pages/</code> 的文件夹）。使用 <a>{ page-ui-open-graph }</a>
