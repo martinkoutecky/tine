@@ -8,11 +8,10 @@ import { registerFindSheet, sheetFindChild } from "./find";
 import { renderedSheetRows, TitleBody } from "./SheetTableBody";
 export { resetSheetRowVirtualizationForTests } from "./SheetTableBody";
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, useContext, type JSX } from "solid-js";
-import { blockPageReadOnly, blockProperty, blockWritable, formatForBlock, insertEmptyChildBlock, loadedPage, propertyHomeEditable, readPageProperty, readPageProperties, setBlockProperty, setPageProperty, setRaw, withUndoUnit, node as docNode, pinPageWhileDrafting, noticeChangedResults, editingId, editingOwner, prepareEditEntry, registerEditEntryGuard } from "../document";
+import { blockPageReadOnly, blockProperty, blockWritable, formatForBlock, insertEmptyChildBlock, loadedPage, propertyHomeEditable, readPageProperty, readPageProperties, setBlockProperty, setPageProperty, setRaw, withUndoUnit, node as docNode, pinPageWhileDrafting, editingId, editingOwner, prepareEditEntry, registerEditEntryGuard, liveWriteTarget } from "../document";
 import { facetsOf, BUILTIN_HIDE, propertyKeyCanCreate } from "../text";
 import { observeNear, unobserveNear } from "../lazyObserve";
 import { isLegacyBareColumnList, retainResultDraft } from "../query";
-import { captureResultDraft, resultWriteTarget } from "../query/queryResultIdentity";
 import { SheetCellContext } from "./context";
 import {
   handleCellSelectionKey,
@@ -100,7 +99,7 @@ export function SheetTable(props: {
   const [extraFields, setExtraFields] = createSignal<FieldId[]>([]);
   const [addingColumn, setAddingColumn] = createSignal(false);
   const [renamingField, setRenamingField] = createSignal<{ field: FieldId; value: string } | null>(null);
-  const [editingProp, setEditingProp] = createSignal<{ rowId: string; field: FieldId; initial: string; rows: RowRecord[]; fields: FieldId[]; resolve: ReturnType<typeof captureResultDraft> } | null>(null);
+  const [editingProp, setEditingProp] = createSignal<{ rowId: string; field: FieldId; initial: string; rows: RowRecord[]; fields: FieldId[]; resolve: ReturnType<typeof liveWriteTarget> } | null>(null);
   let releaseDraft: (() => void) | undefined;
   const closePropInput = () => { setEditingProp(null); releaseDraft?.(); releaseDraft = undefined; };
   onCleanup(() => releaseDraft?.());
@@ -293,7 +292,7 @@ export function SheetTable(props: {
       __sheetTableTestHooks.onIndexRow?.(row.id);
       const rowKey = formulaRowKey(row);
       byRowKey.set(rowKey, index);
-      if (liveFormulaRowNode(row, "mount")) {
+      if (liveFormulaRowNode(row)) {
         if (byBlockId.has(row.id)) byBlockId.set(row.id, null);
         else byBlockId.set(row.id, { row: index, rowKey });
       }
@@ -677,7 +676,7 @@ export function SheetTable(props: {
     if (!row || !liveFormulaRowNode(row)) return;
     releaseDraft?.();
     releaseDraft = retainResultDraft(rowId);
-    setEditingProp({ rowId, field, initial: initial ?? readField(rowId, field)?.text ?? "", rows, fields: fields(), resolve: captureResultDraft(row) });
+    setEditingProp({ rowId, field, initial: initial ?? readField(rowId, field)?.text ?? "", rows, fields: fields(), resolve: liveWriteTarget(rowId) });
   };
   const propUsesInlineInput = (field: FieldId): boolean => {
     const type = declaredSpec(field)?.type;
@@ -1011,7 +1010,7 @@ export function SheetTable(props: {
                       initial={editingProp()?.initial ?? ""}
                       resolveDraft={() => {
                         const draft = editingProp();
-                        return draft?.rowId === row.id && draft.field === field ? draft.resolve()?.id ?? null : null;
+                        return draft?.rowId === row.id && draft.field === field ? draft.resolve() : null;
                       }}
                       updateDraft={(initial) => setEditingProp(draft => draft?.rowId === row.id && draft.field === field ? { ...draft, initial } : draft)}
                       openPropInput={openPropInput}
@@ -1144,7 +1143,7 @@ function TitleCell(props: {
       onDblClick={onDoubleClick}
       onContextMenu={openCellMenu}
     >
-      <Show when={props.near && liveFormulaRowNode(props.row, "mount")}>
+      <Show when={props.near && liveFormulaRowNode(props.row)}>
         <button
           class="sheet-cell-handle"
           title={t("sheet-sheet-table-cell-menu")}
@@ -1253,7 +1252,7 @@ function FieldCell(props: {
       return false;
     }
     const target = props.resolveDraft();
-    if (!target) { noticeChangedResults(1); return false; }
+    if (!target) return false;
     if (!writeFieldVisibly(target, props.field, value)) return false;
     props.closePropInput();
     setInputInvalid(false);
@@ -1261,7 +1260,7 @@ function FieldCell(props: {
   };
   const openEnumMenu = (e: MouseEvent, values: readonly string[]) => {
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const resolve = resultWriteTarget(props.row);
+    const resolve = liveWriteTarget(props.row);
     const write = (value: string) => { const target = resolve(); if (target) writeFieldVisibly(target, props.field, value); };
     openActionContextMenu(rect.left, rect.bottom + 4, [
       ...values.map((label): ContextMenuAction => ({
@@ -1284,7 +1283,7 @@ function FieldCell(props: {
     else if (props.field === "priority") cycleField(props.row.id, "priority");
     else if (props.field === "scheduled" || props.field === "deadline") {
       const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-      openDatePicker(props.row.id, props.field, rect.left, rect.bottom + 4, resultWriteTarget(props.row));
+      openDatePicker(props.row.id, props.field, rect.left, rect.bottom + 4, liveWriteTarget(props.row));
     }
     else if (props.field.startsWith("prop:")) {
       const type = props.fieldType;
@@ -1295,7 +1294,7 @@ function FieldCell(props: {
         if (!writeFieldVisibly(props.row.id, props.field, cur === "true" ? "false" : "true")) e.preventDefault();
       } else if (type === "date" || type === "datetime") {
         const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-        openDatePicker(props.row.id, { field: props.field as `prop:${string}`, fieldType: type }, rect.left, rect.bottom + 4, resultWriteTarget(props.row));
+        openDatePicker(props.row.id, { field: props.field as `prop:${string}`, fieldType: type }, rect.left, rect.bottom + 4, liveWriteTarget(props.row));
       } else if (isEnumFieldType(type)) {
         openEnumMenu(e, type.enum);
       }

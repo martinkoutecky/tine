@@ -50,7 +50,8 @@ pub(super) fn execute_blocks(
         let mut heap = BinaryHeap::new();
         let mut has_more = false;
         let mut index = 0usize;
-        for (page_index, (entry, doc)) in pages.iter().enumerate() {
+        for (page_index, page) in pages.iter().enumerate() {
+            let (entry, doc) = page;
             if cancelled() {
                 return None;
             }
@@ -91,7 +92,7 @@ pub(super) fn execute_blocks(
                             let candidate = ScoredBlock {
                                 relevance,
                                 index: candidate_index,
-                                page: entry,
+                                page,
                                 block,
                                 is_comment,
                                 keys,
@@ -133,9 +134,10 @@ pub(super) fn execute_blocks(
                         .map(|ancestor| crate::query::crumb_line(ancestor))
                         .collect();
                     QueryHit::Block {
-                        page: winner.page.name.clone(),
-                        kind: winner.page.kind,
-                        path: winner.page.rel_path.clone().unwrap(),
+                        page: winner.page.0.name.clone(),
+                        kind: winner.page.0.kind,
+                        path: winner.page.0.rel_path.clone().unwrap(),
+                        stamp: Some(crate::model::outline::stamp(&winner.page.1)),
                         block: dto,
                         is_comment: winner.is_comment,
                         display_text: text.original.into_owned(),

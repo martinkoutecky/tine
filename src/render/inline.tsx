@@ -362,7 +362,7 @@ export function PageRef(props: PageRefOrigin & { name: string; alias?: JSX.Eleme
           path={preview()!.id}
           pageKind={preview()!.kind}
           properties={pageHeaderProperties(preview()!)}
-          format={preview()!.format}
+          format={preview()!.format} stamp={preview()!.stamp}
           truncatedCount={() => capped().truncated}
           onPointerEnter={peek.popupEnter}
           onPointerLeave={peek.popupLeave}
@@ -1297,7 +1297,7 @@ function BlockRefView(props: { face: Extract<Face, { kind: "ref" }>; blockId?: s
           blocks={() => capped().blocks}
           page={preview()!.group.page}
           path={preview()!.group.path}
-          format={preview()!.group.format}
+          format={preview()!.group.format} stamp={preview()!.group.stamp}
           pageKind={preview()!.group.kind}
           blockId={id}
           truncatedCount={previewTruncated}

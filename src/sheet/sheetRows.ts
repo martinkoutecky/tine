@@ -1,3 +1,4 @@
+import { resultRow } from "../query/queryResultIdentity";
 import { node as docNode } from "../document";
 import type { RefGroup } from "../types";
 import type { FormulaEvalRow } from "./formulaEval";
@@ -14,5 +15,5 @@ export function sheetSourceRows(
     const owner = docNode(ownerId);
     return (owner?.children ?? []).map((id) => ({ id, page: docNode(id)?.page ?? owner?.page ?? "" }));
   }
-  return (groups ?? []).flatMap((g) => g.blocks.map((b) => ({ id: b.id, page: g.page, kind: g.kind, path: g.path, format: g.format, dto: b })));
+  return (groups ?? []).flatMap((g) => g.blocks.map((b) => ({ ...resultRow(g, b), format: g.format })));
 }

@@ -142,6 +142,7 @@ fn page_mail(store: &Store, key: PageKey, mail: Mail, facts: MailFacts) -> PageM
         text: match &page.buf {
             _ if !facts.content => MailText::Unchanged {
                 rev: page.buf.as_deref().map(FileRev::from_bytes),
+                stamp: own.map(|doc| tine_core::model::PageDto::outline_stamp(&doc.roots)),
             },
             None => MailText::NoFile,
             Some(bytes) => match tine_base::bench_events::mail_parse(&facts.spelling, || {

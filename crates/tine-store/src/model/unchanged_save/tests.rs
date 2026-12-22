@@ -95,6 +95,7 @@ fn guarded_save_is_the_single_depth_gate_for_md_and_org_dtos() {
             title: "Deep".into(),
             pre_block: None,
             blocks: vec![cur],
+            stamp: None,
             rev: None,
             format,
             read_only: false,

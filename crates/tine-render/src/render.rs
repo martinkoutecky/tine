@@ -102,6 +102,7 @@ impl<'a> RenderGraph<'a> {
                 page: page.name.clone(),
                 kind: page.kind,
                 format: Some(Format::from_path(page.id.as_str().as_ref())),
+                stamp: None,
                 blocks,
                 evidence: Vec::new(),
             },

@@ -64,7 +64,7 @@ it("retires a mounted result when its page is replaced, even with equal text and
   try {
     // A watcher or conflict reload installs backend content over the loaded
     // page: the same runtime id now names a block with another subtree.
-    reloadPage({ id: "pages/Source.md", name: "Source", title: "Source", kind: "page", pre_block: null, rev: "r2",
+    reloadPage({ id: "pages/Source.md", name: "Source", title: "Source", kind: "page", pre_block: null, rev: "r2", stamp: "later",
       blocks: [{ id: "task", raw: "TODO Selected", marker: "TODO", collapsed: false,
         children: [{ id: "child", raw: "Replacement child", collapsed: false, children: [] }] }] });
     await Promise.resolve();

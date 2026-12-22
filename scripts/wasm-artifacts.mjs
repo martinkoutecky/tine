@@ -52,7 +52,8 @@ export const wasmArtifacts = [
   // text unit 3 save_page and unified pair_lines measured 4,971,566 core bytes.
   // Text unit 3 on the merge: 4,974,200 core bytes (WSM: measured + 2,000).
   // Row 17c lanes A and C on the merge: 4,976,851 core bytes (WSM: measured + 2,000).
-  { dir: "src/interface/wasm-core", feature: "core", maxBytes: 4_978_851 },
+  // Outline stamps on pages, result groups and hits: 4,981,611 core bytes (WSM: measured + 2,000).
+  { dir: "src/interface/wasm-core", feature: "core", maxBytes: 4_983_611 },
 ];
 
 /** The one size check for a vendored module, used before regeneration writes

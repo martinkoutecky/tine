@@ -1,10 +1,11 @@
+import { liveResultRow, resultRow } from "../../query/queryResultIdentity";
 import { For, Show, batch, createEffect, createMemo, createSignal, createUniqueId, on, onCleanup, onMount, untrack, useContext, type JSX, type Signal } from "solid-js";
 import { nearestAncestors } from "../../render/blockTrail";
 import { ownSelectionSurface, topSelected, bindLiveOutlineSelection, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, registerOutlineBlankZone, clearResultFolds, copiesIn, embedView, fileView, folded, resultView, type FoldView, registerQueryResultFold, type QueryResultList } from "../../actions";
 import { createGraphResource } from "../../graphResource";
 import { backend, readOr } from "../../interface";
 import { graphOwner, latestOwner } from "../../owned";
-import { admitRead, beginPageHeaderEdit, blockPageReadOnly, collapseEpochOf, ensurePageLoaded, formatForBlock, liveDtoBlock, loadedPage, pinPageNearViewport, sourceFormatForPage, node as docNode, pageOpening, promotePagePreamble, pageInstanceGeneration, ResultWriteTargetContext, liveWriteTarget, noticeChangedResults, resolveResultRow, ResultsTicket, editingId, startEditing } from "../../document";
+import { admitRead, beginPageHeaderEdit, blockPageReadOnly, collapseEpochOf, ensurePageLoaded, formatForBlock, loadedPage, outlineKnown, pinPageNearViewport, sourceFormatForPage, node as docNode, pageOpening, promotePagePreamble, pageInstanceGeneration, ResultWriteTargetContext, liveWriteTarget, noticeChangedResults, editingId, startEditing } from "../../document";
 import { loadSourcePage } from "../../sourcePage";
 import { Block, BulletOpenContext, CollapseSurfaceContext, EmbedNavExitContext, OutlineScopeContext, RefBlocks, SurfaceContext, detectMacro, AncestorCrumb, BlockList } from "../../render";
 import { inPageFindOpen, openPageProps, type RefOccurrence as ShownEmbed } from "../../ui";
@@ -27,7 +28,6 @@ import { CommentSurface } from "../../comments";
 import { rendersAsPageHeader } from "../../text";
 import { t } from "../../i18n";
 import { retainResultDraft } from "../../query";
-import { resultWriteTarget, syntheticResultRowLive } from "../../query/queryResultIdentity";
 
 // The "near the viewport" lazy-mount observer is shared app-wide (block bodies
 // use it too) — see src/lazyObserve.ts.
@@ -76,6 +76,8 @@ interface LiveRefGroupProps {
   kind: PageKind;
   path?: string;
   format?: Format;
+  /** The outline the shown blocks were read from. */
+  stamp?: string;
   blocks: BlockDto[];
   embedId?: string;
   /** A page transclusion renders the loaded page's current roots, rather than
@@ -330,19 +332,12 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
       const source = docNode(id);
       return source?.page === props.page ? source : undefined;
     }
-    if (props.surface !== "query") {
-      // Every DTO -> live row crosses the same page-qualified boundary. A
-      // remapped duplicate stays on its DTO: passing its old key to Block or
-      // outline navigation would expose a different page's node (GH #748).
-      // A runtime locator stays valid on that page when Copy block ref stamps
-      // its first authored id; the row keeps its live key until the next load.
-      // Hydration needs source identity, not write permission. Published pages
-      // are read-only too: Block guards edits and uses presentation-only folds,
-      // while the shallow membership DTO has no descendants to render.
-      return liveDtoBlock(dto, { page: props.page, kind: props.kind, path: props.path }) ? docNode(id) : undefined;
-    }
-    const source = resolveResultRow({ id, dto, page: props.page, kind: props.kind, path: props.path }, "mount");
-    return source?.id === id ? source : undefined;
+    // A row that no longer names its block stays on its DTO: passing its old key
+    // to Block or outline navigation would expose a different block (GH #748).
+    // Hydration needs source identity, not write permission. Published pages
+    // are read-only too: Block guards edits and uses presentation-only folds,
+    // while the shallow membership DTO has no descendants to render.
+    return liveResultRow(resultRow(props, dto)) ?? undefined;
   };
   const ready = () => readOr(readyResource, undefined, "reference group source page") && queryReady();
   createEffect(() => props.onSourceMounted(!!ready() && !!loadedPage(props.page)));
@@ -372,12 +367,10 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
     // ticket. Its stale DTO must not hide the editor whose exact live source
     // this group still owns. Other rows still resolve through liveNode.
     || (!!promotedPreambleId() && props.blocks.some(block => block.page_preamble))
-    // A synthetic row follows the ordinary rows' mount rule (syntheticResultRowLive):
-    // neither the user's own typing and save (results unsettled, epoch unmoved) nor
-    // a structural edit (epoch moved, page instance unchanged) swaps the whole group
-    // to static rows and unmounts the editor being typed in.
+    // A synthetic row (a page's properties, or the prose before its first block)
+    // has no live block of its own; the page's outline answers for it.
     || props.blocks.every(block => block.page_property || block.page_preamble
-      ? (block.page_preamble && !!promotedPreambleId()) || syntheticResultRowLive(block, props.page)
+      ? (block.page_preamble && !!promotedPreambleId()) || outlineKnown(props.page, props.stamp)
       : !!liveNode(block.id)));
   // OG groups a page's matches by `:block/parent` and renders ONE breadcrumb per
   // parent group (block.cljs custom-query-results: `(group-by :block/parent ..)` +
@@ -454,8 +447,7 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
   };
   const promoteLoadedPreamble = (hit: BlockDto): void => {
     const page = loadedPage(props.page);
-    if (!page || (props.surface === "query" && !ResultsTicket.resultsTicketActionable(hit))
-      || pageOpening(page).content !== hit.raw) {
+    if (!page || pageOpening(page).content !== hit.raw) {
       if (props.surface === "query") noticeChangedResults(1);
       return;
     }
@@ -728,7 +720,7 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
           const root = rootOf(id);
           const dto = root ? dtoById(root) : undefined;
           if (!root || !dto) return liveWriteTarget(id);
-          const row = resultWriteTarget({ id: root, dto, page: props.page, kind: props.kind, path: props.path });
+          const row = liveWriteTarget(resultRow(props, dto));
           return () => {
             const resolved = row();
             if (resolved === null) return null;
@@ -813,7 +805,7 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
                           : <RefBlocks blocks={[readOnlyRow(d())]} page={props.page} pageKind={props.kind} path={props.path}
                               sourceFormat={sourceFormat()} pageBody={props.surface === "embed"} localFolds={props.surface === "embed"}
                               readOnly={!d().page_property && !liveNode(id)}
-                              queryResult={props.surface === "query"}
+                              stamp={props.stamp}
                               onEditPreamble={d().page_preamble ? () => { void editPreamble(d()); } : undefined}
                               onEditPageProperties={(event) => { void editPageProperties(event); }} />}
                     </Show>

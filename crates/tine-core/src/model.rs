@@ -111,6 +111,11 @@ pub struct RefGroup {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub format: Option<Format>,
+    /// The source page's outline stamp ([`PageDto::outline_stamp`]);
+    /// none for groups the store did not build.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub stamp: Option<String>,
     /// Matching blocks or projected subtrees.
     pub blocks: Vec<BlockDto>,
     /// Result-only source evidence keyed by block id. Empty for ordinary query
@@ -130,6 +135,7 @@ mod query_ipc_block_tests {
             page: "Tasks".into(),
             kind: PageKind::Page,
             format: None,
+            stamp: None,
             blocks: vec![BlockDto {
                 id: "test-block".into(),
                 raw: "TODO a task".into(),
@@ -450,6 +456,11 @@ pub struct PageDto {
     pub pre_block: Option<String>,
     /// Ordered root blocks.
     pub blocks: Vec<BlockDto>,
+    /// Outline stamp of these blocks ([`PageDto::outline_stamp`]);
+    /// none on a page the window made. Ignored by saves.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub stamp: Option<String>,
     /// Raw-byte `FileRev` string of the on-disk content when loaded. The store's
     /// guarded save uses the separate `SaveBase` argument, not this field;
     /// callers should pass the revision they edited from as that base.
@@ -469,6 +480,31 @@ pub struct PageDto {
     /// before disk access even if the caller supplies a real `PageId`.
     #[serde(default)]
     pub guide: bool,
+}
+
+impl PageDto {
+    /// Names one outline: the hash of its blocks' runtime ids, texts and child
+    /// counts in order. Two answers about a page carry one stamp exactly when
+    /// every block of one is that block of the other. 64 bits, compared only
+    /// between versions of one page: n versions meet by chance with probability
+    /// n^2/2^65. Checkpointed answers hold it, so it is a fixed hash
+    /// (`checkpoint::FORMAT`), the same on every target. The preamble has no blocks and is left out. O(page).
+    pub fn outline_stamp(roots: &[tine_text::doc::DocBlock]) -> String {
+        fn feed(blocks: &[tine_text::doc::DocBlock], mut hash: u64) -> u64 {
+            use tine_base::hash::fnv1a64_extend as extend;
+            hash = extend(hash, &(blocks.len() as u64).to_le_bytes());
+            for block in blocks {
+                for text in [&*block.uuid.text(), block.raw()] {
+                    hash = extend(hash, &(text.len() as u64).to_le_bytes());
+                    hash = extend(hash, text.as_bytes());
+                }
+                hash = feed(&block.children, hash);
+            }
+            hash
+        }
+        let seed = tine_base::hash::FNV1A64_OFFSET_BASIS;
+        format!("{:016x}", feed(roots, seed))
+    }
 }
 /// Effective graph settings returned when opening a store.
 #[deny(missing_docs)]

@@ -1,5 +1,5 @@
 import { createComputed, createSignal, onCleanup, useContext } from "solid-js";
-import { blockWritable, formatForBlock, liveDtoBlock, node as docNode, reportQueryFoldOption } from "../document";
+import { blockWritable, formatForBlock, node as docNode, reportQueryFoldOption, resolveBlockRef } from "../document";
 import { copyIn, folded, setFolds } from "../actions";
 import { embedBlockTarget, embedMacroArg } from "../embedTarget";
 import { resolvedBlockRefSync } from "../resolveBatch";
@@ -11,7 +11,7 @@ import { isBlockEmbedMacro } from "./blockParts";
  *  for the fold commands, or null when the host keeps its own answer. It
  *  qualifies when the host has no children of its own and is writable, and its
  *  source is resolved, loaded, writable, not itself such a host, and still the
- *  block the resolved answer names (the mounted row's identity check). Cost:
+ *  one block with the embedded id. Cost:
  *  one macro detection of the host (and of a qualifying source) and one cache
  *  lookup; no IPC. */
 export function embedHostSource(hostId: string): string | null {
@@ -20,7 +20,7 @@ export function embedHostSource(hostId: string): string | null {
   const macro = detectMacro(host.raw, formatForBlock(hostId));
   const uuid = isBlockEmbedMacro(macro) ? embedBlockTarget(embedMacroArg(macro!.inner)) : null;
   const group = uuid ? resolvedBlockRefSync(uuid) : null;
-  const source = group?.blocks[0] ? liveDtoBlock(group.blocks[0], group) : null;
+  const source = group ? resolveBlockRef({ uuid: uuid!, page: group.page, pageKind: group.kind, ...(group.path ? { path: group.path } : {}) }) : null;
   if (!source || !blockWritable(source)) return null;
   return isBlockEmbedMacro(detectMacro(docNode(source)!.raw, formatForBlock(source))) ? null : source;
 }

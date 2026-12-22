@@ -23,6 +23,7 @@ fn long_title(chars: usize) -> String {
 
 fn dto(name: &str, raw: &str) -> PageDto {
     PageDto {
+        stamp: None,
         name: name.into(),
         kind: PageKind::Page,
         title: name.into(),

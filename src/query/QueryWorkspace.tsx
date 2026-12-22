@@ -1,3 +1,4 @@
+import { resultRow } from "./queryResultIdentity";
 import { registerModalLayer, shouldOpenTextContextMenu, focusableElements } from "../actions";
 import { imeOwnsKey, shortcutKey } from "../base/shortcutKey";
 import { createMembershipResource } from "./resultMembership";
@@ -796,7 +797,8 @@ export function QueryWorkspace(props: QueryWorkspaceProps): JSX.Element {
     if (props.route.resultKinds === PAGES_AND_BLOCKS) return { kind: "full" };
     const dsl = queryWorkspaceDsl(source().trim());
     return { kind: "source", source: dsl.argument, dialect: dsl.dialect };
-  }, answerDay.day, () => !source().trim() || sourceKind() === "search" ? [] : [questionKey(), `ir-twin\0${questionKey()}`]);
+  }, answerDay.day, () => !source().trim() || sourceKind() === "search" ? [] : [questionKey(), `ir-twin\0${questionKey()}`],
+    () => (executed()?.hits ?? []).flatMap(hit => hit.entity === "block" ? [hit] : []));
   const [execution] = createMembershipResource(
     () => ({
       id: props.route.id,
@@ -930,9 +932,7 @@ export function QueryWorkspace(props: QueryWorkspaceProps): JSX.Element {
   const registry = createQueryRegistryAccess(() => pageDisplayOpen() || blockDisplayOpen());
   const pageColumns = createMemo(() => [...new Set(["kind", ...pageHits().flatMap(hit =>
     hit.row?.properties.map(([key]) => key) ?? [])])]);
-  const blockColumns = createMemo(() => queryRecordColumns(blockHits().map(hit => ({
-    id: hit.block.id, page: hit.page, kind: hit.kind, path: hit.path, dto: hit.block,
-  }))));
+  const blockColumns = createMemo(() => queryRecordColumns(blockHits().map(hit => resultRow(hit, hit.block))));
   const sectionControl = (kind: "page" | "block") => <QueryDisplay
     rowKind={() => kind}
     defaultColumns={() => kind === "page" ? ["kind"] : []}
@@ -1066,7 +1066,7 @@ export function QueryWorkspace(props: QueryWorkspaceProps): JSX.Element {
     `query:${props.route.id}:${hit.entity}:${hit.entity === "page" ? hit.page.name : hit.block.id}`;
   const task = (hit: Extract<QueryHit, { entity: "block" }>) => <SourceTaskCheckbox marker={hit.block.marker}
     target={() => ({ uuid: authored(hit.block).external, page: hit.page, pageKind: hit.kind, path: hit.path })}
-    result={{ id: hit.block.id, page: hit.page, kind: hit.kind, path: hit.path, dto: hit.block }} />;
+    result={resultRow(hit, hit.block)} />;
   /** Everything one save attempt publishes, frozen at submit. */
   const captureSave = () => ({
     token: ++saveToken,

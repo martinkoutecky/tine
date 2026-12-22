@@ -2556,6 +2556,7 @@ mod bridge_matching_blocks_tests {
             format: None,
             page: "Budget".into(),
             kind: PageKind::Page,
+            stamp: None,
             blocks,
             evidence: Vec::new(),
         }

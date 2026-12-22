@@ -154,7 +154,6 @@ journalTemplatePage
 journalWorkingPage  # why: feed, route and template reads use one admission of the selected day; batch-crate-names-R2d1
 listShareIntake  # why: read the native inbox and keep the recovery record in the document owner (ADR 0073); batch-crate-names-R2v
 liveConflictDraft  # why: the in-page resolver reviews a disk-changed editor draft with the revision it was edited from (og 8e); batch21a
-liveDtoBlock  # why: an embed row and the fold commands share one source identity check (GH #1032); batch-fix-1032-embed-fold
 liveWriteTarget  # why: moved to its owner; batch/unit-finish-19a-moves
 loadFeed
 loadGuidePages
@@ -186,7 +185,9 @@ onPageRawChanged  # why: one comment index per surface follows raw edits of its 
 orderedListMarker
 outdentBlock
 outdentRoots  # why: outdent the subtree roots the block selection supplies, within its view scope; batch-crate-wactions-1
+outlineKnown  # why: a synthetic result row (page properties, preamble) has no block, so its group asks for the page outline; batch-fix-result-rows
 pageAliasNames  # why: the page header alias list is the store answer through wasm (census Q7); batch-cm-keys
+pageAnswered  # why: a task click on a row that shows this window's own save waits for the host reply that names it; batch-fix-result-rows
 pageByName
 pageEditable  # why: the one answer to whether the user can edit a page, asked by every page edit affordance; batch-crate-wdocument-3a
 pageHeaderProperties  # why: one answerer for the rendered page header and the properties panel (Rule 3); batch14q5-followup

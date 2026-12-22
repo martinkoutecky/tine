@@ -1,3 +1,4 @@
+import { resultRow } from "./queryResultIdentity";
 import { blockWritable, collapseEpochOf, evictIfNeeded, node, loadedPage, pinPageWhileDrafting, setCollapsedDeep, withUndoUnit, noticeChangedResults, resolveResultRow } from "../document";
 import { loadSourcePage } from "../sourcePage";
 import { graphOwner } from "../owned";
@@ -10,7 +11,7 @@ import type { BlockDto, RefGroup } from "../types";
 export function queryResultsHaveCollapsed(groups: RefGroup[]): boolean {
   for (const group of groups) for (const block of group.blocks) {
     if (block.page_property || block.page_preamble) continue;
-    const source = resolveResultRow({ id: block.id, dto: block, page: group.page, kind: group.kind, path: group.path }, "mount");
+    const source = resolveResultRow(resultRow(group, block));
     if (source) {
       const pending = [source.id];
       const seen = new Set<string>();
@@ -62,7 +63,7 @@ export async function collapseQueryResults(groups: RefGroup[], collapsed: boolea
     let changed = 0;
     for (const group of groups) {
       for (const block of group.blocks.filter(block => !block.page_property && !block.page_preamble)) {
-        const source = resolveResultRow({ id: block.id, dto: block, page: group.page, kind: group.kind, path: group.path });
+        const source = resolveResultRow(resultRow(group, block));
         if (!source) changed++;
         else selected.add(source.id);
       }

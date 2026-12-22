@@ -79,7 +79,7 @@ describe("async ownership guard", () => {
       /admitRead\(bindingOwner\(\(\) => host\(\) === c\), \(\) => backend\(\)\.getPageByPath\(ownerPath\)/,
       /await c\.drain\(\[owner\]\)/,
       /host\(\) !== c \|\| pageInstanceGeneration\(name\) !== generation/,
-      /!c\.isOpen\(owner\) \|\| c\.busy\(owner\) \|\| c\.conflicted\(owner\)\) return;\n[^]*installPageContent\(owner, text\)/,
+      /!c\.isOpen\(owner\) \|\| c\.busy\(owner\) \|\| c\.conflicted\(owner\)\) return;\n[^]*installWindowText\(owner, text\)/,
     ]);
     expect(section("src/document/host/wiring.ts", "async function landAliasDraft(", "\n}\n"),
       `${RULE}: no alias-owner busy-check copies; exemplar HostClient.busy`).not.toMatch(/is(?:Dirty|Saving|Conflicted)\(owner\)/);

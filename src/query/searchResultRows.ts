@@ -1,10 +1,9 @@
-import { createEffect, onCleanup, untrack, type Accessor } from "solid-js";
+import { createEffect, untrack, type Accessor } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
 import type { QueryHit } from "../types";
 import { bindingIdentity } from "../binding";
 import { graphEpoch } from "../graphSession";
 import { authored } from "../names";
-import { ResultsTicket } from "../document";
 
 /** Runtime ids may be positional after an external reparse. Prefer authored
  * identity; unchanged anonymous rows retain their content within the exact file. */
@@ -34,22 +33,6 @@ export function createSearchResultRows(
 ) {
   const [rows, setRows] = createStore<{ key: string; hit: QueryHit }[]>([]);
   let scope = "";
-  let alive = true;
-  onCleanup(() => { alive = false; });
-  createEffect(() => {
-    ResultsTicket.epoch(); ResultsTicket.settled(); hits();
-    // Reconciliation owns display DTOs, while the membership resource owns
-    // the proof that an answer can be acted on. Transfer only current tickets;
-    // never make a retained/coalesced answer actionable by ourselves.
-    queueMicrotask(() => {
-      if (!alive) return;
-      const current = new Map(keyedHits(hits()).map(({ key, hit }) => [key, hit]));
-      for (const row of rows) {
-        const hit = current.get(row.key);
-        if (hit) ResultsTicket.inherit(hit, row.hit);
-      }
-    });
-  });
   createEffect(() => {
     const nextScope = `${bindingIdentity()}\0${graphEpoch()}\0${identity()}`;
     const next = keyedHits(hits()).map(({ key, hit }) => ({ key, hit: structuredClone(hit) }));

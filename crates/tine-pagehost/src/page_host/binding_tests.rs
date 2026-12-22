@@ -648,7 +648,7 @@ fn open_submit_and_mail_round_trip_through_a_real_store() {
     assert_eq!(answer.outcome, AnswerOutcome::Applied);
     // P1: the unchanged text's revision is the DTO revision of the buffer,
     // so the window can match it against the text it installed.
-    let MailText::Unchanged { rev } = mail.page.unwrap().text else {
+    let MailText::Unchanged { rev, .. } = mail.page.unwrap().text else {
         panic!("an answer that took the submit carries no text");
     };
     let typed = live.dto(&key, "- one\n- two\n").rev;

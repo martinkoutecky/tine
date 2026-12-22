@@ -4,7 +4,7 @@ import type { RefGroup } from "./types";
 const flushed = vi.hoisted(() => ({ cb: null as null | ((affected?: Set<string>) => void) }));
 vi.mock("./changeKeys", async (original) => ({
   ...await original<typeof import("./changeKeys")>(),
-  onChangeKeysFlushed: (cb: (affected?: Set<string>) => void) => { flushed.cb = cb; },
+  observeReleases: (observer: { flushed(affected?: Set<string>): void }) => { flushed.cb = observer.flushed; },
 }));
 
 import { backend } from "./interface/backend";

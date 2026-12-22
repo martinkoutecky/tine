@@ -158,6 +158,7 @@ fn page_with_blocks(doc: &PageDto, blocks: Vec<BlockDto>) -> PageDto {
         title,
         pre_block,
         blocks: _,
+        stamp: _,
         rev,
         format,
         read_only,
@@ -169,6 +170,7 @@ fn page_with_blocks(doc: &PageDto, blocks: Vec<BlockDto>) -> PageDto {
         title: title.clone(),
         pre_block: pre_block.clone(),
         blocks,
+        stamp: None,
         rev: rev.clone(),
         format: *format,
         read_only: *read_only,
@@ -217,6 +219,7 @@ mod tests {
             tree = vec![node];
         }
         let doc = PageDto {
+            stamp: None,
             name: "deep".into(),
             kind: tine_names::PageKind::Page,
             title: "Deep title".into(),
@@ -243,6 +246,7 @@ mod tests {
     #[test]
     fn a_page_round_trips_through_the_arena_and_a_move_lands() {
         let doc = PageDto {
+            stamp: None,
             name: "p".into(),
             blocks: vec![block("a", vec![block("a1", vec![])]), block("b", vec![])],
             kind: tine_names::PageKind::Page,

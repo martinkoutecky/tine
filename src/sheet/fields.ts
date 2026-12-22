@@ -61,7 +61,7 @@ interface GroupKeysOptions {
 
 function facetsForInput(input: GroupKeyInput): Facets | null {
   const id = typeof input === "string" ? input : input.id;
-  const n = typeof input === "string" ? docNode(id) : liveFormulaRowNode(input, "mount");
+  const n = typeof input === "string" ? docNode(id) : liveFormulaRowNode(input);
   if (n) return facetsOf(n.raw, formatForBlock(id));
   return typeof input === "string" || !input.dto ? null : facetsFromDto(input.dto);
 }
@@ -341,7 +341,7 @@ export function groupKeysForBlock(input: GroupKeyInput, field: FieldId, opts: Gr
     const id = typeof input === "string" ? input : input.id;
     const page = typeof input === "string" ? docNode(id)?.page ?? "" : input.page;
     const value = evaluateFormulaForRow(
-      { id, page, kind: typeof input === "string" ? undefined : input.kind, dto: typeof input === "string" ? undefined : input.dto },
+      typeof input === "string" ? { id, page } : input,
       field.slice("formula:".length),
       formulas,
       opts.now ?? journalClock.now()
@@ -356,7 +356,7 @@ export function groupKeysForBlock(input: GroupKeyInput, field: FieldId, opts: Gr
   }
 
   const id = typeof input === "string" ? input : input.id;
-  if (typeof input === "string" ? docNode(id) : liveFormulaRowNode(input, "mount")) return [groupKeyForBlock(id, field, identity)];
+  if (typeof input === "string" ? docNode(id) : liveFormulaRowNode(input)) return [groupKeyForBlock(id, field, identity)];
 
   if (typeof input === "string" || !input.dto) return [null];
   const facets = facetsFromDto(input.dto);

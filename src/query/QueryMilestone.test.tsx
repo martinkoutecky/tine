@@ -32,7 +32,7 @@ it('does not toggle the matching locator of a different graph after the load awa
 it('does not bulk-fold a replacement at a stale result runtime locator', async () => {
   const old = { id: 'same', raw: 'Original query match', collapsed: false, children: [] };
   load('Unrelated replacement after external insertion');
-  await collapseQueryResults([{ page: 'Source', kind: 'page', path: 'pages/Source.md', blocks: [old] }], true);
+  await collapseQueryResults([{ page: 'Source', kind: 'page', path: 'pages/Source.md', stamp: 'earlier', blocks: [old] }], true);
   expect(blockProperty('same', 'collapsed')).toBeNull();
   expect(toasts().map(toast => toast.message)).toEqual(['1 results changed since the query ran; run it again']);
 });
@@ -44,7 +44,7 @@ it('refuses the whole selection when positional provenance is unavailable', asyn
       { id: 'kept', raw: 'Selected', collapsed: false, children: [{ id: 'c', raw: 'Child', collapsed: false, children: [] }] },
     ],
   });
-  await openQueryResultsCopy([{ page: 'Source', kind: 'page', path: 'pages/Source.md', blocks: [
+  await openQueryResultsCopy([{ page: 'Source', kind: 'page', path: 'pages/Source.md', stamp: 'earlier', blocks: [
     { id: 'same', raw: 'Old match', collapsed: false, children: [] },
     { id: 'kept', raw: 'Selected', collapsed: false, children: [] },
   ] }]);
@@ -52,16 +52,17 @@ it('refuses the whole selection when positional provenance is unavailable', asyn
   expect(JSON.stringify(exportModal())).not.toContain('Replacement');
   expect(toasts().map(toast => toast.message)).toEqual(['2 results changed since the query ran; run it again']);
 });
-it('retains authored identity across content edits and locator changes, in Markdown and Org', () => {
+it('retains authored identity across locator changes while the text is the shown one, in Markdown and Org', () => {
   const uuid = '4e719cb2-ec4b-4ff7-9fd9-8f3ae6dfffea';
   for (const format of ['md', 'org'] as const) {
     const property = format === 'md' ? `\nid:: ${uuid}` : `\n:PROPERTIES:\n:id: ${uuid}\n:END:`;
     const dto = { id: 'old', raw: 'Original' + property, collapsed: false, children: [] };
-    const source = { name: 'Source', kind: 'page' as const, title: 'Source', pre_block: null, format, blocks: [{ ...dto, id: 'new', raw: 'Edited' + property }] };
+    const source = { name: 'Source', kind: 'page' as const, title: 'Source', pre_block: null, format, stamp: 'later', blocks: [{ ...dto, id: 'new' }] };
     const row = { id: 'old', dto, page: 'Source', kind: 'page' as const };
-    expect(resolveResultRow(row, 'action', source)?.id).toBe('new');
-    expect(resolveResultRow(row, 'action', { ...source, blocks: [{ ...dto, raw: 'Original' }] })).toBeNull();
-    expect(resolveResultRow({ ...row, dto: { ...dto, raw: 'Original' } }, 'action', source)).toBeNull();
+    expect(resolveResultRow(row, source)?.id).toBe('new');
+    expect(resolveResultRow(row, { ...source, blocks: [{ ...dto, id: 'new', raw: 'Edited' + property }] })).toBeNull();
+    expect(resolveResultRow(row, { ...source, blocks: [{ ...dto, raw: 'Original' }] })).toBeNull();
+    expect(resolveResultRow({ ...row, dto: { ...dto, raw: 'Original' } }, source)).toBeNull();
   }
 });
 it('validates read-only page-property selections against the hydrated header', () => {
@@ -70,7 +71,7 @@ it('validates read-only page-property selections against the hydrated header', (
   expect(samePagePropertyResult(hit, 'related:: [[Replacement]]', 'md')).toBe(false);
 });
 it('does not copy a replacement at a frozen Search selection runtime locator', async () => {
-  const old: QueryHit[] = [{ entity: 'block', page: 'Source', kind: 'page', path: 'pages/Source.md', block: { id: 'same', raw: 'Original graph selection', collapsed: false, children: [] }, display_text: 'Original graph selection', evidence: [] }];
+  const old: QueryHit[] = [{ entity: 'block', page: 'Source', kind: 'page', path: 'pages/Source.md', stamp: 'earlier', block: { id: 'same', raw: 'Original graph selection', collapsed: false, children: [] }, display_text: 'Original graph selection', evidence: [] }];
   const [hits, setHits] = createSignal(old);
   const root=document.createElement('div'); document.body.append(root);
   const dispose = render(() => <QueryResultsSelection hits={hits()} />, root);

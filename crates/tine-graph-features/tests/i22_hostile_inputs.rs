@@ -342,6 +342,7 @@ fn hostile_child() {
             &id,
             SaveBase::Existing(FileRev::from("missing".to_string())),
             &tine_core::model::PageDto {
+                stamp: None,
                 name: "Hostile".into(),
                 title: "Hostile".into(),
                 kind: tine_names::PageKind::Page,

@@ -32,6 +32,7 @@ pub(crate) mod index_oracle_tests;
 mod md_fidelity_corpus_tests;
 pub(crate) mod memory_graph;
 pub(crate) mod namespace_parents;
+pub(crate) mod outline;
 mod page_icons;
 mod page_identity;
 pub(crate) mod page_parse;
@@ -555,6 +556,7 @@ impl crate::host_seam::HostStore<'_> {
             name,
             kind,
             blocks: doc.roots.iter().map(block_to_dto).collect(),
+            stamp: Some(PageDto::outline_stamp(&doc.roots)),
             pre_block: doc.pre_block,
             rev: None,
             format: Format::from_path(page.as_str().as_ref()),

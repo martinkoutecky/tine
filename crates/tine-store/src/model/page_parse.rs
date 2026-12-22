@@ -228,6 +228,7 @@ pub(crate) fn page_dto(entry: &PageEntry, doc: &Document) -> PageDto {
         title: entry.name.clone(),
         pre_block: doc.pre_block.clone(),
         blocks: doc.roots.iter().map(block_to_dto).collect(),
+        stamp: Some(PageDto::outline_stamp(&doc.roots)),
         rev: None,
         format: Format::from_path(&entry.path),
         read_only: false,

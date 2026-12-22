@@ -9,7 +9,7 @@ import { render } from "solid-js/web";
 import { For } from "solid-js";
 import { backend } from "../interface/backend";
 import { initParser } from "../text/parse";
-import { blockProperty, liveDtoBlock, pageByName, redo, resetStore, setRaw, undo, undoTopTag } from "../document";
+import { blockProperty, pageByName, redo, resetStore, setRaw, undo, undoTopTag } from "../document";
 import { hasSelection, selectBlock, topSelected } from "../actions";
 import { ensurePageLoaded, loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
@@ -328,12 +328,10 @@ describe("the source identity check shared by the embed row and the fold command
     loadSingle(page("Fixture", [block("p", "Parent", [block("h1", `{{embed ((${U}))}}`)])]));
     ensurePageLoaded(source);
     await resolveBlockBatched(U);
-    expect(liveDtoBlock(dto, { page: "Source", kind: "page" })).toBe("s1");
     expect(embedHostSource("h1")).toBe("s1");
     // The block is still resident and the answer still cached, but its id is gone.
     setRaw("s1", "Source one");
     expect(doc.byId.s1).toBeDefined();
-    expect(liveDtoBlock(dto, { page: "Source", kind: "page" })).toBeNull();
     expect(embedHostSource("h1")).toBeNull();
     expect(pageByName("Source")).toBeDefined();
   });

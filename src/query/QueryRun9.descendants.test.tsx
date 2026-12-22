@@ -6,6 +6,7 @@ import { render } from 'solid-js/web';
 import { initParser } from '../text/parse';
 import { resetStore } from '../document';
 import { doc, setDoc } from '../document/model';
+import { replacedOutside } from '../document/outside.test.support';
 import { beginResultsChange, ResultsTicket } from '../document/queryResultsEpoch';
 import { LiveRefGroup } from '../references/view/LiveRefGroup';
 import { Block, SurfaceContext } from '../render/BlockView';
@@ -47,7 +48,7 @@ it.each(['scheduled', 'deadline'])('nested query descendant %s refuses replaceme
   await open(root, 'child', which);
   const finish = beginResultsChange();
   setDoc('byId', 'child', { ...doc.byId.child, raw: raw.replace('Selected', 'Replacement') });
-  finish(); await Promise.resolve();
+  finish(); replacedOutside(); await Promise.resolve();
   const before = doc.byId.child.raw;
   done(root);
   console.info(JSON.stringify({ journey: `nested ${which} replacement`, expected: before, observed: doc.byId.child.raw, pickerOpen: datePicker() !== null }));
@@ -62,7 +63,7 @@ it.each(['scheduled', 'deadline'])('top-level query result %s refuses replacemen
   await open(root, 'same', which);
   const finish = beginResultsChange();
   setDoc('byId', 'same', { ...doc.byId.same, raw: raw.replace('Selected', 'Replacement') });
-  finish(); await Promise.resolve();
+  finish(); replacedOutside(); await Promise.resolve();
   const before = doc.byId.same.raw;
   done(root);
   expect(doc.byId.same.raw).toBe(before);

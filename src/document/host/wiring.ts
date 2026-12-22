@@ -32,10 +32,10 @@ import { isBlockMoving } from "../edits/moves";
 import { adoptFoldedPageHeader, pageWritable, reportInvalidPageHeaderOnExit } from "../edits/properties";
 import { graphRewriteFrozen, onGraphRewriteThaw } from "../graphRewriteState";
 import { replayObservedChange, type ExternalChangeUi } from "../external";
-import { pageInstanceGeneration, rekeyPageInstance } from "../instance";
+import { pageInstanceGeneration, recordOutline, rekeyPageInstance } from "../instance";
 import { doc, loadedPage, loadedPageByPath, pageReadOnly, setPageId } from "../model";
 import { ownerFileOf } from "../../names";
-import { alwaysAskHolds, draftPinned, ensurePageLoaded, forgetPage, installPageContent, rekeyPageIdentityByPath, reloadDisposition, reportPageLoadRefusal, textPinned } from "../workingSet";
+import { alwaysAskHolds, draftPinned, ensurePageLoaded, forgetPage, installPageContent, installWindowText, rekeyPageIdentityByPath, reloadDisposition, reportPageLoadRefusal, textPinned } from "../workingSet";
 import { admitRead, invalidatePageRead } from "../readAdmission";
 import { applyOwnerPageRename } from "../graphRewrite";
 import { HostClient, reviewedDiskToken, type BaselineRev, type BlockWatch, type DocumentPort, type HostCutSource } from "./client";
@@ -76,7 +76,7 @@ installResultsPendingGate(() => {
   hostRevision();
   return pendingDataRevision() || early.size > 0
     || !!client?.names().some(name => client!.busy(name) || client!.owes(name));
-}, "own-work");
+});
 installResultsPendingGate(() => {
   hostRevision();
   return transferPages.size > 0
@@ -96,6 +96,9 @@ function ensureClient(): HostClient {
   }
   return client;
 }
+
+/** Resolves once the host has answered what this window last sent for `name`. */
+export const pageAnswered = (name: string): Promise<void> => host()?.whenIdle(name) ?? Promise.resolve();
 
 /** Whether the graph publication belongs to a save submitted by this window. */
 export function windowWrotePublication(writerSession: number | undefined): boolean {
@@ -169,7 +172,7 @@ const documentPort: DocumentPort = {
   holds: textPinned,
   holdsPush: (name, content) => alwaysAskHolds(name, content),
   tombstoned: (name) => deletedPages.has(name),
-  took: invalidatePageRead,
+  took(name, stamp) { invalidatePageRead(name); recordOutline(name, stamp, true); },
   published: (name, rev) => { baseRev.set(name, rev); },
   released: invalidatePageRead,
 };
@@ -183,7 +186,7 @@ function portFor(current: () => boolean): DocumentPort {
     ...documentPort,
     install: (name, content) => { if (current()) documentPort.install(name, content); },
     holdsPush: (name, content) => current() && documentPort.holdsPush(name, content),
-    took: (name) => { if (current()) documentPort.took(name); },
+    took: (name, stamp) => { if (current()) documentPort.took(name, stamp); },
     published: (name, rev) => { if (current()) documentPort.published(name, rev); },
     released: name => { if (current()) documentPort.released(name); },
   };
@@ -1077,7 +1080,7 @@ export function persistTransfer(before: ReadonlyMap<string, PageDto>, kinds: Edi
   if (cannotRun) {
     const rollback = transferRollbacks.get(before);
     if (rollback) rollback();
-    else for (const [name, dto] of before) installPageContent(name, dto);
+    else for (const [name, dto] of before) installWindowText(name, dto);
     // Selection edits and undo/redo also reach this boundary without preflight.
     if (!refuseConflictedMove(new Set(edges.flat()))) pushToast(msg("document-transfer-rolled-back"), "error");
     return Promise.resolve(false);
@@ -1116,7 +1119,7 @@ async function transfer(c: HostClient, endpoints: string[], before: ReadonlyMap<
     // (compared by block identity, so a successful transfer keeps its nodes).
     for (const [name, text] of held) {
       const shown = client === c && loadedPage(name) ? pageToDto(name) : undefined;
-      if (shown !== undefined && !(shown && sameText(shown, text))) installPageContent(name, text);
+      if (shown !== undefined && !(shown && sameText(shown, text))) installWindowText(name, text);
     }
     setHostRevision((n) => n + 1);
     // The endpoints take input again: the storage A/B's `unfreeze` (bench only).
@@ -1194,7 +1197,7 @@ async function landAliasDraft(c: HostClient, name: string, ownerPath: string): P
       pushToast(msg("document-wiring-changed-since-was-added-to-it-copy-the-rest-of", { value1: owner, value2: name, value3: name }), "error");
       return;
     }
-    installPageContent(owner, text);
+    installWindowText(owner, text);
     // The owner now holds this copy even if its submission or publication
     // fails. Keep the draft recoverable; a retry replaces this exact copy.
     landedAliasDrafts.set(name, { owner: ownerPath, blocks: aliasDraftBlocks(draft), generation });

@@ -3,6 +3,7 @@ import { render } from "solid-js/web";
 import { initParser } from "../text/parse";
 import { applyGraphChange, blockProperty, insertEmptyChildBlock, resetStore } from "../document";
 import { doc, setDoc } from "../document/model";
+import { replacedOutside } from "../document/outside.test.support";
 import { backend } from "../interface/backend";
 import { beginResultsChange, ResultsTicket } from "../document/queryResultsEpoch";
 import { QueryResultTask } from "./QueryResultTask";
@@ -34,7 +35,7 @@ it("refuses a task click when an external notification arrives during source hyd
   const hit = adopt(block("same", "TODO Selected"));
   vi.spyOn(backend(), "getPageByPath").mockImplementation(async () => {
     await applyGraphChange({ name: "Unloaded", kind: "page", created: false, removed: false });
-    return { id: "pages/Source.md", name: "Source", title: "Source", kind: "page", pre_block: null,
+    return { id: "pages/Source.md", name: "Source", title: "Source", kind: "page", pre_block: null, stamp: "later",
       blocks: [block("same", "TODO Unrelated replacement")] };
   });
   const root = document.createElement("div"); document.body.append(root);
@@ -46,21 +47,21 @@ it("refuses a task click when an external notification arrives during source hyd
   } finally { dispose(); }
 });
 
-it("refuses a click after a local structural insert, even when its text still matches", async () => {
+it("a click after a local structural insert acts on the block it shows", async () => {
   await load();
   const hit = adopt(block("same", "TODO Selected"));
   insertEmptyChildBlock("same", 0);
   const { toggleTaskAtSource } = await import("../render/SourceTaskCheckbox");
   expect(await toggleTaskAtSource({ uuid: "same", page: "Source", pageKind: "page", path: "pages/Source.md" }, false,
-    { id: hit.id, dto: hit, page: "Source", kind: "page", path: "pages/Source.md" })).toBe("stale");
-  expect(doc.byId.same.raw).toBe("TODO Selected");
+    { id: hit.id, dto: hit, page: "Source", kind: "page", path: "pages/Source.md" })).not.toBe("stale");
+  expect(doc.byId.same.raw).toContain("DONE Selected");
   expect(ResultsTicket.settled()).toBe(false); // unpublished local input is not a fresh result boundary
 });
 
 it("refuses equal-text replacements in bulk fold and copy (R2)", async () => {
   await load("Repeated heading");
   const groups = adopt([group([block("same", "Repeated heading", [block("old-child", "Selected subtree")])])]);
-  await applyGraphChange({ name: "Unloaded", kind: "page", created: false, removed: false });
+  replacedOutside();
   await collapseQueryResults(groups, true);
   expect(blockProperty("same", "collapsed")).toBeNull();
   await openQueryResultsCopy(groups);
@@ -72,7 +73,7 @@ it("refuses the whole copy if an external change arrives after an earlier group 
   const groups = adopt([group([block("same", "TODO Selected")]), { page: "Later", kind: "page" as const, path: "pages/Later.md", blocks: [block("later", "Later")] }]);
   vi.spyOn(backend(), "getPageByPath").mockImplementation(async () => {
     await applyGraphChange({ name: "Unloaded", kind: "page", created: false, removed: false });
-    return { id: "pages/Later.md", name: "Later", title: "Later", kind: "page", pre_block: null, blocks: [block("later", "Later")] };
+    return { id: "pages/Later.md", name: "Later", title: "Later", kind: "page", pre_block: null, stamp: "later", blocks: [block("later", "Later")] };
   });
   await openQueryResultsCopy(groups);
   expect(exportModal()).toBeNull();
@@ -81,6 +82,7 @@ it("refuses the whole copy if an external change arrives after an earlier group 
 
 it("renders stale List and Table rows from their result snapshot (R3)", async () => {
   await load("TODO [#B] Replacement");
+  replacedOutside();
   const hit = block("same", "TODO Selected");
   setDoc("byId", "query", { id: "query", raw: "{{query (task TODO)}}\ntine.columns:: priority", collapsed: false, parent: null, page: "Source", children: [] });
   await Promise.resolve();

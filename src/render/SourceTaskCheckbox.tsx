@@ -13,7 +13,7 @@ import { t, msg } from "../i18n";
  * exact function the source block's own checkbox calls (`setRaw`: writability
  * check, undo entry, base-revision-guarded save of that page). */
 import { Show, type JSX } from "solid-js";
-import { formatForBlock, resolveBlockRef, node as docNode, type blockRef, noticeChangedResults, resolveResultRow, type ResultRow } from "../document";
+import { formatForBlock, resolveBlockRef, node as docNode, type blockRef, noticeChangedResults, pageAnswered, resolveResultRow, type ResultRow } from "../document";
 import { loadSourcePage } from "../sourcePage";
 import { bindingOwner } from "../owned";
 import { leadingMarker, taskCheckboxState } from "../markers";
@@ -36,7 +36,12 @@ export async function toggleTaskAtSource(ref: LoadedBlockRef, expectChecked: boo
   const owner = bindingOwner();
   if (!(await loadSourcePage(ref, "The task was not changed."))) return "refused";
   if (!owner()) return "stale";
-  const source = result ? resolveResultRow(result) : null;
+  let source = result ? resolveResultRow(result) : null;
+  if (result && !source) {
+    // The row can show this window's own save before the host's reply says so.
+    await pageAnswered(ref.page);
+    source = owner() ? resolveResultRow(result) : null;
+  }
   if (result && !source) { noticeChangedResults(1); return "stale"; }
   const id = source?.id ?? resolveBlockRef(ref);
   if (id === null || !docNode(id)) {

@@ -580,6 +580,7 @@ fn host_preview(
             page: indexed.page.clone(),
             kind: indexed.kind,
             format: None,
+            stamp: None,
             blocks,
             evidence: Vec::new(),
         },

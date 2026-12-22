@@ -7,6 +7,7 @@ use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
 use std::collections::{BinaryHeap, HashMap, HashSet};
+use std::sync::Arc;
 use tine_base::format::Format;
 use tine_base::search_fold::{canonical_fold, literal_fold};
 use tine_core::query_plan::{
@@ -18,7 +19,7 @@ use tine_query::ir::FriendlyPageMatchScope;
 use tine_query::ir::{SortDir, ViewSettings};
 use tine_query::search_query::{Matcher, Term};
 use tine_query::sort::{compare_sort_decorations, SortDecor};
-use tine_text::doc::DocBlock;
+use tine_text::doc::{DocBlock, Document};
 pub(crate) mod completion;
 
 #[cfg(any(test, feature = "test-faults"))]
@@ -953,7 +954,7 @@ impl BlockRelevance {
 struct ScoredBlock<'a> {
     relevance: BlockRelevance,
     index: usize,
-    page: &'a PageEntry,
+    page: &'a (PageEntry, Arc<Document>),
     block: &'a DocBlock,
     is_comment: bool,
     /// The authored sort keys of a sorted search, with their directions in
@@ -989,7 +990,8 @@ impl Ord for ScoredBlock<'_> {
             compare_sort_decorations(&self.keys, &other.keys, self.ascending)
         };
         by.then_with(|| {
-            (self.page.rel_path_str(), self.index).cmp(&(other.page.rel_path_str(), other.index))
+            (self.page.0.rel_path_str(), self.index)
+                .cmp(&(other.page.0.rel_path_str(), other.index))
         })
     }
 }
@@ -1200,6 +1202,7 @@ pub(crate) fn block_hits_to_groups(hits: Vec<QueryHit>) -> Vec<tine_core::model:
             page,
             kind,
             path,
+            stamp,
             block,
             ..
         } = hit
@@ -1216,6 +1219,7 @@ pub(crate) fn block_hits_to_groups(hits: Vec<QueryHit>) -> Vec<tine_core::model:
             page,
             kind,
             format: Some(Format::from_path(path.as_str().as_ref())),
+            stamp,
             blocks: vec![block],
             evidence: Vec::new(),
         });

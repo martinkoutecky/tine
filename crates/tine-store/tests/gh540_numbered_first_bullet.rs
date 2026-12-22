@@ -24,6 +24,7 @@ fn block(id: &str, raw: &str, children: Vec<BlockDto>) -> BlockDto {
 
 fn page(name: &str, blocks: Vec<BlockDto>) -> PageDto {
     PageDto {
+        stamp: None,
         name: name.into(),
         kind: PageKind::Page,
         title: name.into(),

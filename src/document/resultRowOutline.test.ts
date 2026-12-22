@@ -1,0 +1,117 @@
+import { afterEach, beforeAll, expect, it, vi } from "vitest";
+import { createRoot } from "solid-js";
+import { initParser } from "../text/parse";
+import { backend } from "../interface/backend";
+import { authored } from "../names";
+import { applyGraphChange, ensurePageLoaded, loadedPage, resetStore, resolveResultRow, setRaw, undo } from ".";
+import { doc } from "./model";
+import { installWindowText, reloadPage } from "./workingSet";
+import { bindTestHost } from "./host/wiring.test.support";
+import { installDiskHost } from "../diskHost.test.support";
+import { toggleTaskAtSource } from "../render/SourceTaskCheckbox";
+import { createQuerySubscription } from "../query/querySubscription";
+import { referenceRevision } from "../references/referenceKeys";
+import { bumpGraphEpoch } from "../graphSession";
+import { flushChangeKeys } from "../changeKeys";
+import { applyChangeSummary } from "../changeSummary";
+import type { PageDto } from "../types";
+
+beforeAll(initParser);
+afterEach(() => { resetStore(); vi.useRealTimers(); vi.restoreAllMocks(); });
+const path = "pages/Source.md", tick = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+const block = (id: string, raw: string) => ({ id, raw, collapsed: false, children: [] });
+const source = (stamp: string, blocks = [block("a", "TODO alpha"), block("b", "TODO beta")], name = "Source"): PageDto & { id: string } =>
+  ({ id: `pages/${name}.md`, name, title: name, kind: "page", format: "md", pre_block: null, blocks, rev: stamp, stamp, read_only: false, guide: false });
+const row = (stamp: string, id = "b", raw = "TODO beta") => ({ id, page: "Source", kind: "page" as const, path, stamp, dto: block(id, raw) });
+const evict = () => { for (let i = 0; i < 81; i++) ensurePageLoaded(source("other", [], `Other${i}`)); expect(loadedPage("Source")).toBeUndefined(); };
+
+/** The window bound to a host that keeps keys and stamps each save s1, s2, ... */
+async function bound(delay = 0) {
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+  let disk = source("s0"), saves = 0;
+  ensurePageLoaded(disk);
+  const host = await bindTestHost();
+  installDiskHost({ ...host, deliver(mail) {
+    const text = mail.page?.text;
+    setTimeout(() => host.deliver(mail.answer?.took && text?.kind === "unchanged"
+      ? { ...mail, page: { ...mail.page!, text: { ...text, stamp: disk.stamp } } } : mail), delay);
+  } }, { read: () => disk, write(_key, dto) { const at = `s${++saves}`; disk = { ...disk, ...dto, rev: at, stamp: at }; return at; } });
+  return { saves: () => saves, disk: () => disk };
+}
+
+it("rows read before and after an own save act, across undo", async () => {
+  const { saves } = await bound();
+  setRaw("a", "TODO alpha changed"); await tick(800);
+  expect(saves()).toBe(1);
+  for (const stamp of ["s0", "s1"]) expect(resolveResultRow(row(stamp))?.id).toBe("b");
+  undo(); await tick(800);
+  expect(saves()).toBe(2);
+  for (const stamp of ["s0", "s1", "s2"]) expect(resolveResultRow(row(stamp))?.id).toBe("b");
+  expect(resolveResultRow(row("never"))).toBeNull();
+});
+
+it("a row that shows an own save before the host's reply waits for it", async () => {
+  const { saves } = await bound(50);
+  setRaw("a", "TODO alpha changed");
+  while (!saves()) await tick(10);
+  expect(resolveResultRow(row("s1"))).toBeNull();
+  const click = toggleTaskAtSource({ uuid: authored(row("s1").dto).external, page: "Source", pageKind: "page", path }, false, row("s1"));
+  await tick(60);
+  expect(await click).toBe("toggled");
+  expect(doc.byId.b.raw).toContain("DONE beta");
+});
+
+it("an evicted page continues its own saves, and nothing else", async () => {
+  const { disk } = await bound();
+  setRaw("a", "TODO alpha changed"); await tick(800);
+  evict(); ensurePageLoaded(disk());
+  expect(resolveResultRow(row("s0"))?.id).toBe("b");
+  evict(); ensurePageLoaded(source("outside", [block("a", "TODO new"), block("b", "TODO alpha")]));
+  expect(resolveResultRow(row("s0"))).toBeNull();
+  expect(resolveResultRow(row("s1"))).toBeNull();
+});
+
+it("equal bytes under other keys replace the page: its new rows act, its old ones do not", () => {
+  ensurePageLoaded(source("s0"));
+  ensurePageLoaded({ ...source("s0", [block("c", "TODO alpha"), block("d", "TODO beta")]), stamp: "rekeyed" });
+  expect(resolveResultRow(row("rekeyed", "d"))?.raw).toBe("TODO beta");
+  expect(resolveResultRow(row("s0"))).toBeNull();
+});
+
+it("an outside text without a stamp retires every older row; one this window made retires none", () => {
+  ensurePageLoaded(source("s0"));
+  installWindowText("Source", { ...source("s0", [block("a", "TODO other"), block("b", "TODO beta")]), stamp: undefined });
+  expect(resolveResultRow(row("s0"))?.raw).toBe("TODO beta");
+  reloadPage({ ...source("outside", [block("a", "TODO new"), block("b", "TODO alpha")]), stamp: undefined });
+  expect(resolveResultRow(row("s0"))).toBeNull();
+});
+
+it("a page with unsaved text keeps its rows while its file changes outside", async () => {
+  await bound();
+  setRaw("a", "TODO typed");
+  ensurePageLoaded(source("outside", [block("a", "TODO new"), block("b", "TODO alpha")]));
+  expect(doc.byId.b.raw).toBe("TODO beta");
+  expect(resolveResultRow(row("s0"))?.raw).toBe("TODO beta");
+  expect(resolveResultRow(row("outside", "b", "TODO alpha"))).toBeNull();
+});
+
+it.each([true, false])("an outside edit elsewhere on a shown page rereads its answers (loaded: %s)", async loaded => {
+  vi.spyOn(backend(), "getPage").mockResolvedValue(source("s1"));
+  const host = backend(), register = host.registerQuerySubscription;
+  host.registerQuerySubscription = async () => ({ mode: "narrow", rev: "1" });
+  bumpGraphEpoch(); if (loaded) ensurePageLoaded(source("s0"));
+  await createRoot(async dispose => {
+    const none = { blocks: [], linksTo: [], textTo: [], tagsTo: [], tagTableTo: [], tagTableMembershipTo: [], refsTo: [], queryTo: [], props: {}, inventoryChanged: false, full: false };
+    applyChangeSummary({ rev: "1", pages: [], ...none }); flushChangeKeys(true);
+    const query = createQuerySubscription(() => ({ kind: "full" }), undefined, undefined, () => [{ page: "Source" }]);
+    const other = createQuerySubscription(() => ({ kind: "full" }), undefined, undefined, () => [{ page: "Elsewhere" }]);
+    const links = referenceRevision(() => "links:hub"); links.remember([{ page: "Source", kind: "page", blocks: [] }]);
+    await Promise.resolve(); await Promise.resolve();
+    const before = [query.due(), links.due(), other.due()];
+    await applyGraphChange({ name: "Source", kind: "page", path, created: false, removed: false, answers: { rev: "2", summary: { rev: "2", pages: ["source"], ...none } } } as never);
+    expect(query.due()).toBeGreaterThan(before[0]);
+    expect(links.due()).toBeGreaterThan(before[1]);
+    expect(other.due()).toBe(before[2]); // an answer without the page stays
+    dispose();
+  }).finally(() => { host.registerQuerySubscription = register; });
+});

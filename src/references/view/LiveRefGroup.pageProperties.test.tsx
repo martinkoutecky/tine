@@ -434,7 +434,7 @@ describe("synthetic row beside an ordinary row in a query group (card hCP6Js)", 
   it.each(Object.keys(syntheticRows))("keeps the editor mounted while the user's own typing leaves results unsettled (%s)", async (kind) => {
     // Only the own-work gate: the editor opens, then the save window starts.
     const [typing, setTyping] = createSignal(false);
-    installResultsPendingGate(typing, "own-work");
+    installResultsPendingGate(typing);
     ensurePageLoaded(sourcePage());
     const rows = [syntheticRows[kind](), body()];
     ResultsTicket.capture().adopt(rows);
@@ -495,7 +495,7 @@ describe("synthetic row beside an ordinary row in a query group (card hCP6Js)", 
       await vi.waitFor(() => expect(liveBody(root)).not.toBeNull());
       // A watcher or conflict reload installs changed backend content over the loaded page.
       const changed = sourcePage();
-      reloadPage({ ...changed, rev: "r2", blocks: [...changed.blocks, { id: "extra", raw: "Extra block", collapsed: false, children: [] }] } as PageRead);
+      reloadPage({ ...changed, rev: "r2", stamp: "r2", blocks: [...changed.blocks, { id: "extra", raw: "Extra block", collapsed: false, children: [] }] } as PageRead);
       await vi.waitFor(() => expect(liveBody(root)).toBeNull());
       expect(root.textContent).toContain("Body block");
     } finally { dispose(); }

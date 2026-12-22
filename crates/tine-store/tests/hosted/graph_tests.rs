@@ -240,6 +240,7 @@ fn search_cache_reflects_saves_and_deletes() {
     // Saving a page with the token must be visible to a subsequent search
     // without any disk re-scan (cache upsert).
     let page = PageDto {
+        stamp: None,
         name: "Fresh".into(),
         kind: PageKind::Page,
         title: "Fresh".into(),
@@ -295,6 +296,7 @@ fn search_finds_user_properties_but_ignores_hidden_metadata() {
 
     // GH #870 / D-20261105-SP: user properties count; hidden OG metadata does not.
     let page = PageDto {
+        stamp: None,
         name: "Meta".into(),
         kind: PageKind::Page,
         title: "Meta".into(),
@@ -680,6 +682,7 @@ fn consecutive_self_saves_do_not_conflict() {
     let store = std::sync::Arc::new(store);
     let host_writer = crate::test_host_writer::HostWriter::start(&store);
     let mk = |raw: &str| PageDto {
+        stamp: None,
         name: "D".into(),
         kind: PageKind::Page,
         title: "D".into(),
@@ -750,6 +753,7 @@ fn noop_save_does_not_bump_cache_generation() {
     let host_writer = crate::test_host_writer::HostWriter::start(&store);
     let _ = store.whole_graph().unwrap();
     let mk = |raw: &str| PageDto {
+        stamp: None,
         name: "N".into(),
         kind: PageKind::Page,
         title: "N".into(),
@@ -828,6 +832,7 @@ fn self_write_marker_does_not_outlive_its_save() {
     let host_writer = crate::test_host_writer::HostWriter::start(&store);
     let _ = store.whole_graph().unwrap();
     let page = PageDto {
+        stamp: None,
         name: "C".into(),
         kind: PageKind::Page,
         title: "C".into(),
@@ -893,6 +898,7 @@ fn disk_rev_fast_path_is_fresh_and_detects_external_change() {
     let host_writer = crate::test_host_writer::HostWriter::start(&store);
     let _ = store.whole_graph().unwrap();
     let page = PageDto {
+        stamp: None,
         name: "R".into(),
         kind: PageKind::Page,
         title: "R".into(),
@@ -972,6 +978,7 @@ fn self_write_is_not_reported_as_external_change() {
 
     let path = root.join("pages").join("W.md");
     let page = PageDto {
+        stamp: None,
         name: "W".into(),
         kind: PageKind::Page,
         title: "W".into(),
