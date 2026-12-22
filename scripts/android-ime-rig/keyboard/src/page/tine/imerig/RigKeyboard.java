@@ -103,7 +103,11 @@ public class RigKeyboard extends InputMethodService {
             }
             case "paste": // the current keyboard may set the clipboard; dictation tools deliver their text this way
                 getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("rig", s.getString("text")));
-                return ic.performContextMenuAction(android.R.id.paste);
+                if (!s.has("settle")) return ic.performContextMenuAction(android.R.id.paste);
+                // An ordinary paste: the text was copied some time before.
+                main.postDelayed(() -> Log.i(TAG, "RIG settled paste -> "
+                    + getCurrentInputConnection().performContextMenuAction(android.R.id.paste)), s.getLong("settle"));
+                return true;
             case "hide": requestHideSelf(0); return true;
             default: throw new IllegalArgumentException("unknown op " + op);
         }

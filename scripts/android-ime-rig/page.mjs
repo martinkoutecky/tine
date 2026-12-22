@@ -11,6 +11,15 @@ export const RECORD = `(() => {
     document.addEventListener(type, add("element"), true);
   document.addEventListener("focusin", e => { const c = e.target.editContext; if (!c || seen.has(c)) return; seen.add(c);
     log.push("editContext in use"); for (const type of ["textupdate", "compositionstart", "compositionend"]) c.addEventListener(type, add("editContext")); }, true);
+  // A paste: what the event carried, who stopped it, and the block's text right after and a little later.
+  document.addEventListener("paste", e => {
+    const at = () => Math.round(performance.now() - t0), root = e.target.closest?.(".cm-content"), ec = document.activeElement?.editContext;
+    const show = () => JSON.stringify([root ? root.textContent : e.target.value ?? "", ec ? ec.text + " @" + ec.selectionStart : "", root ? root.isConnected : "", document.hasFocus(), document.activeElement === root]);
+    log.push([at(), "paste", e.target.tagName + "." + e.target.className, JSON.stringify([...e.clipboardData.types]),
+      JSON.stringify(e.clipboardData.getData("text/plain")), show()].join(" | "));
+    queueMicrotask(() => log.push(at() + " | paste stopped " + e.defaultPrevented + " | " + show()));
+    for (const ms of [0, 20, 60, 150, 400]) setTimeout(() => log.push(at() + " | paste +" + ms + " | " + e.defaultPrevented + " | " + show()), ms);
+  }, true);
   document.addEventListener("visibilitychange", () => log.push("visibility " + document.visibilityState));
   return true;
 })()`;
