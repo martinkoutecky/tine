@@ -19,6 +19,8 @@
       },
       {
         "label": "capture",
+        "create": false,
+        "backgroundThrottling": "disabled",
         "url": "capture.html",
         "title": "Quick Capture",
         "width": 600,

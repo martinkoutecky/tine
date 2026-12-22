@@ -266,8 +266,7 @@ fn reopen_stuck(app: &tauri::AppHandle, stuck: Vec<std::path::PathBuf>) {
 /// GH #967: a window-manager close request (Alt+F4, Cmd+W, a taskbar or
 /// task-switcher close) on Quick Capture hides the window like losing focus
 /// does, so the draft stays and the next capture shortcut shows it again. A
-/// real close would destroy the window, lose the text, and leave `show_capture`
-/// a no-op until restart (the window exists only from `tauri.conf.json`).
+/// real close would destroy the editor and lose the draft.
 /// Quitting is unaffected: it ends through `app.exit` and `destroy`, neither of
 /// which sends a close request, and the process exits when the last graph
 /// window goes, not when Quick Capture does.
@@ -276,23 +275,97 @@ fn capture_window_event<R: tauri::Runtime>(window: &tauri::Window<R>, event: &ta
     if let tauri::WindowEvent::CloseRequested { api, .. } = event {
         if window.label() == "capture" {
             api.prevent_close();
-            let _ = window.hide();
+            // The page hides itself; one that cannot is hidden a second later.
+            if let Some(state) = window.try_state::<AppState>() {
+                let show = state.capture().generation;
+                capture_later(window.app_handle(), show, &[1000], |window| {
+                    let _ = window.hide();
+                });
+            }
         }
     }
 }
 
-/// Show + focus the always-on-top quick-capture mini window (created hidden at
-/// startup). Each show resets it to the small base size and anchors it near the
-/// top of the screen so the frontend can grow it downward (multiple blocks, an
-/// autocomplete popup, the date picker) without running off the bottom edge.
-/// No-op if the window is missing.
+/// Run `act` on the capture window after each of `delays` (ms from now) while
+/// `show` is still the current show.
 #[cfg(desktop)]
-pub(crate) fn show_capture(app: &tauri::AppHandle) {
-    if app.get_webview_window("capture").is_none() {
+fn capture_later<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    show: u64,
+    delays: &'static [u64],
+    act: impl Fn(tauri::WebviewWindow<R>) + Clone + Send + 'static,
+) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let mut elapsed = 0;
+        for &at in delays {
+            std::thread::sleep(std::time::Duration::from_millis(at - elapsed));
+            elapsed = at;
+            let (handle, act) = (app.clone(), act.clone());
+            let _ = app.run_on_main_thread(move || {
+                let current = handle.state::<AppState>().capture().generation == show;
+                if let Some(window) = handle.get_webview_window("capture").filter(|_| current) {
+                    act(window);
+                }
+            });
+        }
+    });
+}
+
+/// One hidden shell, built off the command thread (WebView2). An explicit
+/// request during preparation joins it through the listener handshake.
+#[cfg(desktop)]
+fn prepare_capture(app: &tauri::AppHandle) {
+    let existing = app.get_webview_window("capture");
+    let state = app.state::<AppState>();
+    let Some(attempt) = state.capture().prepare(existing.is_some()) else {
+        return;
+    };
+    if let Some(window) = existing {
+        let _ = window.reload();
         return;
     }
+    let app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let config = app
+            .config()
+            .app
+            .windows
+            .iter()
+            .find(|w| w.label == "capture")
+            .unwrap();
+        let build = |with_identity: bool| {
+            let builder = tauri::WebviewWindowBuilder::from_config(&app, config)?;
+            #[cfg(target_os = "linux")]
+            let builder = if with_identity {
+                youtube_identity::configure(builder, &app)
+            } else {
+                builder
+            };
+            builder.build()
+        };
+        let result = build(true);
+        #[cfg(target_os = "linux")]
+        let result = result.or_else(|_| build(false));
+        match result {
+            Ok(window) => {
+                #[cfg(target_os = "linux")]
+                let _ =
+                    app.run_on_main_thread(move || linux_window_identity::apply_to_window(&window));
+            }
+            Err(error) => {
+                app.state::<AppState>().capture().failed(attempt);
+                debug::diag_private("startup-window-failed", error.to_string());
+            }
+        }
+    });
+}
+
+#[cfg(desktop)]
+pub(crate) fn show_capture(app: &tauri::AppHandle) {
     let state = app.state::<AppState>();
     let show_generation = state.begin_capture_show();
+    prepare_capture(app);
     match graph::refresh_capture_graph_binding(&state, show_generation) {
         Ok(Some(_)) => {}
         Ok(None) => return, // A newer show already owns this window.
@@ -307,7 +380,32 @@ pub(crate) fn show_capture(app: &tauri::AppHandle) {
             return;
         }
     }
-    present_capture(app, show_generation);
+    announce_capture(app, show_generation);
+}
+
+/// Tell the page about a bound show. A listening page that has not answered
+/// within a second still gets its window (suspended page, stale binding).
+#[cfg(desktop)]
+fn announce_capture(app: &tauri::AppHandle, show: u64) {
+    let _ = app.emit_to("capture", event_surface::CAPTURE_SHOWN, show);
+    if app.state::<AppState>().capture().registered() {
+        await_capture_page(app, show);
+    }
+}
+
+#[cfg(desktop)]
+fn await_capture_page(app: &tauri::AppHandle, show: u64) {
+    let was = app
+        .get_webview_window("capture")
+        .is_some_and(|window| window.is_visible().unwrap_or(false));
+    capture_later(app, show, &[1000], move |window| {
+        let visible = window.is_visible().unwrap_or(false);
+        let state = window.state::<AppState>();
+        let claimed = state.capture().unanswered(show, was, visible);
+        if claimed {
+            let _ = present_capture(window, show);
+        }
+    });
 }
 
 #[cfg(desktop)]
@@ -335,136 +433,80 @@ fn complete_pending_capture_show(app: &tauri::AppHandle, label: String, binding_
             })
         };
         if completed {
-            present_capture(&ready_app, show_generation);
+            announce_capture(&ready_app, show_generation);
         }
     });
 }
 
-#[cfg(desktop)]
-fn present_capture(app: &tauri::AppHandle, show_generation: u64) {
-    if !app
-        .state::<AppState>()
-        .capture_show_is_current(show_generation)
-    {
-        return;
-    }
-    if let Some(w) = app.get_webview_window("capture") {
-        let _ = w.set_size(tauri::LogicalSize::new(600.0, 92.0));
-        if let Ok(Some(mon)) = w.current_monitor() {
-            let size = mon.size().to_logical::<f64>(mon.scale_factor());
-            let x = ((size.width - 600.0) / 2.0).max(0.0);
-            let y = size.height * 0.18;
-            let _ = w.set_position(tauri::LogicalPosition::new(x, y));
-        } else {
-            let _ = w.center();
-        }
-        let _ = w.show();
-        // Do not activate until the frontend acknowledges that its textarea and
-        // capture-shown listener exist. Activating a newly mapped window first
-        // lets a fast typist send keys into an unready WebView; Plasma can also
-        // reject that too-early focus request before the surface is paint-ready.
-        let _ = app.emit(event_surface::CAPTURE_SHOWN, ());
-
-        // The frontend-ready acknowledgement is the preferred path, but it is
-        // deliberately not the only one: WebKitGTK may throttle a hidden
-        // auxiliary WebView enough to miss/delay its event listener. Start the
-        // same bounded activation sequence after the newly mapped window has
-        // had one paint turn. Visibility checks make this harmless if the user
-        // closes capture again in the meantime.
-        let focus_app = app.clone();
-        std::thread::spawn(move || {
-            std::thread::sleep(std::time::Duration::from_millis(
-                CAPTURE_INITIAL_FOCUS_DELAY_MS,
-            ));
-            let main_thread_app = focus_app.clone();
-            let _ = focus_app.run_on_main_thread(move || {
-                if main_thread_app
-                    .get_webview_window("capture")
-                    .and_then(|window| window.is_visible().ok())
-                    .unwrap_or(false)
-                {
-                    activate_capture_window(&main_thread_app, show_generation);
-                }
-            });
-        });
-    }
-}
-
-#[cfg(desktop)]
-const CAPTURE_INITIAL_FOCUS_DELAY_MS: u64 = 120;
 #[cfg(desktop)]
 const CAPTURE_FOCUS_RETRY_DELAYS_MS: [u64; 5] = [40, 120, 260, 520, 900];
 
-/// Activate Quick Capture only after its frontend has mounted the editor. The
-/// bounded retries are intentional: KWin/Plasma may reject a focus request made
-/// in the same turn as mapping a frameless window because it is not ready for
-/// painting yet. Every retry follows an explicit `tine --capture` user action.
+/// Map the window for `show`: base size, near the top centre, shown, focused.
 #[cfg(desktop)]
-fn activate_capture_window(app: &tauri::AppHandle, show_generation: u64) {
-    if !app
-        .state::<AppState>()
-        .capture_show_is_current(show_generation)
-    {
-        return;
+fn present_capture(window: tauri::WebviewWindow, show: u64) -> Result<(), String> {
+    let _ = window.set_size(tauri::LogicalSize::new(600.0, 92.0));
+    if let Ok(Some(mon)) = window.current_monitor() {
+        let size = mon.size().to_logical::<f64>(mon.scale_factor());
+        let x = ((size.width - 600.0) / 2.0).max(0.0);
+        let y = size.height * 0.18;
+        let _ = window.set_position(tauri::LogicalPosition::new(x, y));
+    } else {
+        let _ = window.center();
     }
-    let Some(window) = app.get_webview_window("capture") else {
-        return;
-    };
-    if !window.is_visible().unwrap_or(false) {
-        return;
-    }
+    window.show().map_err(|error| error.to_string())?;
+    settings::capture_opened(window.app_handle());
     let _ = window.unminimize();
     let _ = window.set_focus();
-    let _ = app.emit_to("capture", event_surface::CAPTURE_FOCUS_EDITOR, ());
-
-    let app = app.clone();
-    std::thread::spawn(move || {
-        let mut elapsed = 0;
-        for at in CAPTURE_FOCUS_RETRY_DELAYS_MS {
-            std::thread::sleep(std::time::Duration::from_millis(at - elapsed));
-            elapsed = at;
-            let focus_app = app.clone();
-            let _ = app.run_on_main_thread(move || {
-                let Some(window) = focus_app.get_webview_window("capture") else {
-                    return;
-                };
-                if window.is_visible().unwrap_or(false)
-                    && focus_app
-                        .state::<AppState>()
-                        .capture_show_is_current(show_generation)
-                {
-                    let _ = window.set_focus();
-                    let _ = focus_app.emit_to("capture", event_surface::CAPTURE_FOCUS_EDITOR, ());
-                }
-            });
-        }
-    });
+    // KWin may reject the first focus request before paint.
+    capture_later(
+        window.app_handle(),
+        show,
+        &CAPTURE_FOCUS_RETRY_DELAYS_MS,
+        |window| {
+            if window.is_visible().unwrap_or(false) && !window.is_focused().unwrap_or(false) {
+                let _ = window.set_focus();
+            }
+        },
+    );
+    Ok(())
 }
 
+/// No number registers the listener and reconciles a missed event. An editor
+/// acknowledgement for the leased show admits it, and maps the window unless the
+/// unanswered-page fallback already did.
 #[tine_interface::command]
 fn capture_frontend_ready(
     window: tauri::WebviewWindow,
     app: tauri::AppHandle,
-) -> Result<(), String> {
+    generation: Option<u64>,
+) -> Result<Option<u64>, String> {
     #[cfg(desktop)]
     {
         if window.label() != "capture" {
             return Err("capture activation is only available to the capture window".into());
         }
-        if !window.is_visible().map_err(|error| error.to_string())? {
-            return Err("capture window is hidden".into());
+        let state = app.state::<AppState>();
+        let Some(show_generation) = generation else {
+            let pending = state.capture().listening();
+            if let Some(show) = pending {
+                await_capture_page(&app, show);
+            }
+            return Ok(pending);
+        };
+        if state.admit_capture(show_generation) {
+            if state.capture().map(show_generation) {
+                present_capture(window, show_generation)?;
+            } else if window.is_visible().unwrap_or(false) {
+                // The fallback already mapped it: a late answer only takes focus.
+                let _ = window.set_focus();
+            }
         }
-        let generation = app
-            .state::<AppState>()
-            .bound_capture_show()
-            .ok_or("capture graph is not ready")?;
-        activate_capture_window(&app, generation);
-        Ok(())
+        Ok(None)
     }
 
     #[cfg(not(desktop))]
     {
-        let _ = (window, app);
+        let _ = (window, app, generation);
         Err("quick capture is only available on desktop".into())
     }
 }
@@ -528,7 +570,7 @@ mod multi_window_tests {
 
     #[test]
     fn capture_activation_retries_after_the_frontend_ready_handshake() {
-        assert_eq!(CAPTURE_INITIAL_FOCUS_DELAY_MS, 120);
+        assert!(!include_str!("lib.rs").contains(concat!("CAPTURE_INITIAL_", "FOCUS_DELAY_MS")));
         assert_eq!(CAPTURE_FOCUS_RETRY_DELAYS_MS, [40, 120, 260, 520, 900]);
         assert!(CAPTURE_FOCUS_RETRY_DELAYS_MS
             .windows(2)
@@ -961,8 +1003,6 @@ pub fn run() {
     // Desktop builds `main` in setup so the workspace-window door can attach.
     #[cfg(desktop)]
     let main_window = workspace_windows::take_main_config(&mut context);
-    #[cfg(target_os = "linux")]
-    let youtube_windows = youtube_identity::prepare(&mut context);
     let builder = tauri::Builder::default()
         .register_uri_scheme_protocol("tine-media", |ctx, request| {
             media_protocol::respond(ctx, request)
@@ -1212,11 +1252,12 @@ pub fn run() {
             if let Some(config) = &main_window {
                 workspace_windows::create_main(app, config, start_hidden);
             }
-            // After main: the first window the process creates is the one a
-            // WebDriver session attaches to (GH og-catfix; the order main,
-            // capture, about is what every native journey assumes).
-            #[cfg(target_os = "linux")]
-            youtube_identity::create_windows(app, &youtube_windows);
+            #[cfg(desktop)]
+            if settings::device_string(app.handle(), settings::file_prefs::KEEP_CAPTURE_READY)
+                == "on"
+            {
+                prepare_capture(app.handle());
+            }
             #[cfg(desktop)]
             if let cli::LaunchRequest::Link(url) = cli::launch_request_env() {
                 deep_links::receive_url(app.handle(), url);
@@ -1225,9 +1266,6 @@ pub fn run() {
             #[cfg(target_os = "linux")]
             {
                 if let Some(window) = app.get_webview_window("main") {
-                    linux_window_identity::apply_to_window(&window);
-                }
-                if let Some(window) = app.get_webview_window("capture") {
                     linux_window_identity::apply_to_window(&window);
                 }
             }
@@ -1373,6 +1411,51 @@ mod window_state_policy_tests {
         for label in ["main", "graph-1"] {
             assert!(!survives_a_close_request(label), "{label}");
         }
+    }
+
+    /// A close (or retry, or unanswered-page fallback) scheduled for a show acts
+    /// on the capture window only while that show is still the current one.
+    #[cfg(desktop)]
+    #[test]
+    fn a_delayed_capture_action_runs_only_for_the_show_it_was_scheduled_for() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use std::sync::Arc;
+        use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
+
+        let app = tauri::test::mock_builder()
+            .manage(crate::AppState {
+                graphs: Default::default(),
+                graph_load: Default::default(),
+                last_focused: Default::default(),
+                capture_graph: Default::default(),
+                next_window: Default::default(),
+            })
+            .build(tauri::test::mock_context(tauri::test::noop_assets()))
+            .unwrap();
+        WebviewWindowBuilder::new(&app, "capture", WebviewUrl::default())
+            .build()
+            .unwrap();
+        let [superseded, current] = [(); 2].map(|_| Arc::new(AtomicUsize::new(0)));
+        let state = app.state::<crate::AppState>();
+        for (ran, delays) in [(&superseded, &[20u64][..]), (&current, &[60][..])] {
+            let show = state.begin_capture_show();
+            let ran = ran.clone();
+            crate::capture_later(app.handle(), show, delays, move |_| {
+                ran.fetch_add(1, Ordering::SeqCst);
+            });
+        }
+        let started = std::time::Instant::now();
+        app.run(move |handle, event| {
+            if matches!(event, tauri::RunEvent::MainEventsCleared)
+                && started.elapsed() > std::time::Duration::from_millis(400)
+            {
+                for window in handle.webview_windows().into_values() {
+                    window.destroy().unwrap();
+                }
+            }
+        });
+        assert_eq!(superseded.load(Ordering::SeqCst), 0);
+        assert_eq!(current.load(Ordering::SeqCst), 1);
     }
 
     #[cfg(desktop)]
