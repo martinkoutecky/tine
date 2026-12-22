@@ -102,7 +102,7 @@ final class Other: NSObject, NSApplicationDelegate, NSTextViewDelegate {
   let view = NSTextView(frame: NSRect(x: 0, y: 0, width: 500, height: 300))
   init(_ out: String) { self.out = out }
   func applicationDidFinishLaunching(_ n: Notification) {
-    window.title = "Other app"; view.delegate = self; window.contentView = view
+    window.title = "Other app"; window.level = .floating; view.delegate = self; window.contentView = view
     window.makeKeyAndOrderFront(nil); window.makeFirstResponder(view); NSApp.activate(ignoringOtherApps: true)
     try! "".write(toFile: out, atomically: true, encoding: .utf8)
   }

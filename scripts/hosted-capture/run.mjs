@@ -20,6 +20,14 @@ const log = (...parts) => {
 };
 const help = (args, timeout = 30_000, env = process.env) =>
   execFileSync(helper, args.map(String), { encoding: "utf8", timeout, env }).split(/\r?\n/).filter(Boolean).map(l => JSON.parse(l));
+// The app can outlive the helper that starts it and would keep a pipe open, so
+// this one answer goes through a file.
+function helpToFile(args, timeout, env) {
+  const file = path.join(out, "answer.json");
+  const fd = fs.openSync(file, "w");
+  try { execFileSync(helper, args.map(String), { timeout, env, stdio: ["ignore", fd, "ignore"] }); } finally { fs.closeSync(fd); }
+  return JSON.parse(fs.readFileSync(file, "utf8"));
+}
 const stem = (() => { const d = new Date(); return `${d.getFullYear()}_${String(d.getMonth() + 1).padStart(2, "0")}_${String(d.getDate()).padStart(2, "0")}`; })();
 const alivePid = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
 async function until(what, fn, ms) {
@@ -78,7 +86,7 @@ class Device {
     if (!alivePid(this.pid)) throw new Error("the app exited after launch");
   }
   async quit() {
-    if (!this.pid) return;
+    if (!this.pid) { if (WIN) try { execFileSync("taskkill", ["/IM", "tine.exe", "/T", "/F"], { stdio: "ignore" }); } catch {} return; }
     const pid = this.pid;
     if (WIN) help(["quit", this.main()?.id ?? 0]); else process.kill(pid, "SIGTERM");
     try { await until("the app to quit", () => !alivePid(pid), 20_000); } catch (e) { log(this.name, e.message, "- killed"); this.kill(); }
@@ -94,7 +102,7 @@ class Device {
   /** `tine --capture`, then `text` the moment Quick Capture is in front. */
   capture(text, { delay = 0, timeout = 30_000, gap = 15 } = {}) {
     const env = this.pid ? { ...this.env, TINE_DEBUG: "0" } : this.logEnv();
-    const [r] = help(["capture", this.exe, this.pid || 0, timeout, delay, gap, this.file(text)], timeout + 60_000, env);
+    const r = helpToFile(["capture", this.exe, this.pid || 0, timeout, delay, gap, this.file(text)], timeout + 60_000, env);
     if (!this.pid) this.pid = r.pid;
     log(this.name, "capture", r);
     if (!r.ok) { shot(`${this.name}-no-capture`); throw new Error(`Quick Capture did not come to the front: ${JSON.stringify({ r, windows: this.windows(), front: help(["front"]) })}`); }
@@ -199,7 +207,9 @@ const scenarios = {
       }
     } finally { await d.quit(); }
   },
-  async draft(n) {
+  draft: n => scenarios.keptDraft(n, "close"),
+  leave: n => scenarios.keptDraft(`leave-${n}`, "leave"),
+  async keptDraft(n, how) {
     const d = new Device(`draft-${n}`, { cdp: WIN ? 9333 : 0 });
     try {
       await step(`draft-${n}`, d, async () => {
@@ -207,7 +217,13 @@ const scenarios = {
         await other.front();
         d.capture("a draft kept");
         await sleep(400);
-        d.chord("close");
+        let hiddenBy = "leaving for the other app";
+        if (how === "close") {
+          await step(`close-chord-${n}`, d, async () => { d.chord("close"); await d.hidden(4000); return "hidden"; });
+          if (results[`close-chord-${n}`].ok) hiddenBy = "the close chord";
+        }
+        await sleep(500);
+        await other.front();
         await d.hidden();
         await sleep(1500);
         if (!alivePid(d.pid)) throw new Error("the app ended with the close");
@@ -216,7 +232,7 @@ const scenarios = {
         const r = d.capture(" and typed on");
         const page = d.cdp ? await d.page().catch(e => String(e)) : help(["focus"])[0];
         const filed = await d.file_(["a draft kept and typed on"]);
-        return { reopenShownMs: r.visibleMs, page, filed };
+        return { hiddenBy, reopenShownMs: r.visibleMs, page, filed };
       });
     } finally { await d.quit(); }
   },

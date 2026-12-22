@@ -69,7 +69,7 @@ jobs:
         os: [windows-latest, macos-15, macos-26]
         source: [branch, control]
         part:
-          - { name: core, run: "first*3,cold*3,draft*2,counts" }
+          - { name: core, run: "first*3,cold*3,draft*2,leave,counts" }
           - { name: hidden, run: "hidden" }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
