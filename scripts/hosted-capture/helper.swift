@@ -60,13 +60,35 @@ let codes: [Character: CGKeyCode] = ["a":0,"s":1,"d":2,"f":3,"h":4,"g":5,"z":6,"
 func type(_ text: String, _ gap: UInt32) {
   for c in text { if let k = codes[c] { key(k) } else { key(0, [], String(c)) }; usleep(gap * 1000) }
 }
+// Modifiers go down and up as keys of their own, as on a keyboard; a flag
+// alone would leave the system believing the key is still held.
 func chord(_ name: String) {
+  let mods: [(CGKeyCode, CGEventFlags)], code: CGKeyCode
   switch name {
-  case "close": key(13, .maskCommand)                    // Cmd+W
-  case "submit": key(36, [.maskCommand, .maskShift])     // Cmd+Shift+Enter
-  case "escape": key(53)
+  case "close": mods = [(55, .maskCommand)]; code = 13                       // Cmd+W
+  case "submit": mods = [(55, .maskCommand), (56, .maskShift)]; code = 36    // Cmd+Shift+Enter
+  case "escape": mods = []; code = 53
   default: fatalError(name)
   }
+  var flags: CGEventFlags = []
+  func one(_ k: CGKeyCode, _ down: Bool) { let e = CGEvent(keyboardEventSource: source, virtualKey: k, keyDown: down)!; e.flags = flags; e.post(tap: .cghidEventTap); usleep(20_000) }
+  for (k, f) in mods { flags.insert(f); one(k, true) }
+  one(code, true); one(code, false)
+  for (k, f) in mods.reversed() { flags.remove(f); one(k, false) }
+}
+/// The menu item that carries Cmd+W: its name, whether it is enabled, and press it.
+func closeItem(_ pid: Int32) -> [String: Any] {
+  let app = AXUIElementCreateApplication(pid)
+  guard let bar = ax(app, kAXMenuBarAttribute) else { return ["found": false] }
+  func kids(_ e: AXUIElement) -> [AXUIElement] { ax(e, kAXChildrenAttribute) as? [AXUIElement] ?? [] }
+  for top in kids(bar as! AXUIElement) { for menu in kids(top) { for item in kids(menu) {
+    if ax(item, kAXMenuItemCmdCharAttribute) as? String == "W", (ax(item, kAXMenuItemCmdModifiersAttribute) as? Int ?? 0) == 0 {
+      let enabled = ax(item, kAXEnabledAttribute) as? Bool ?? false
+      let r = AXUIElementPerformAction(item, kAXPressAction as CFString)
+      return ["found": true, "title": ax(item, kAXTitleAttribute) as? String ?? "", "enabled": enabled, "press": Int(r.rawValue)]
+    }
+  } } }
+  return ["found": false]
 }
 func now() -> Int { Int(DispatchTime.now().uptimeNanoseconds / 1_000_000) }
 func read(_ path: String) -> String { try! String(contentsOfFile: path, encoding: .utf8) }
@@ -122,6 +144,7 @@ case "click":
   for t in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] { CGEvent(mouseEventSource: source, mouseType: t, mouseCursorPosition: p, mouseButton: .left)!.post(tap: .cghidEventTap); usleep(60_000) }
   usleep(400_000); print(json(front()))
 case "type": type(read(a[2]), UInt32(a[3])!); usleep(200_000)
+case "closeitem": print(json(closeItem(Int32(a[2])!)))
 case "chord": chord(a[2]); usleep(200_000)
 case "capture": capture(a[2], Int32(a[3])!, Int(a[4])!, Int(a[5])!, UInt32(a[6])!, read(a[7]))
 case "other":

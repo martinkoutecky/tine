@@ -65,6 +65,7 @@ class Device {
       this.exe = path.join(folder, "tine.exe");
       fs.copyFileSync(appArg, this.exe);
       this.settings = path.join(folder, "tine-data", ID, "roaming", "tine-settings.json");
+      if (cdp) this.env.TAURI_WEBVIEW_AUTOMATION = this.env.TAURI_AUTOMATION = "true";
       if (cdp) this.env.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = `--remote-debugging-port=${cdp}`;
     } else {
       this.exe = path.resolve(appArg);
@@ -78,11 +79,11 @@ class Device {
   windows() { return this.pid ? help(["windows", this.pid]) : []; }
   captures() { return this.windows().filter(w => (WIN ? w.title === "Quick Capture" : w.width === 600)); }
   main() { return this.windows().find(w => w.visible && w.width > 700 && (WIN ? w.title.startsWith("Tine") : true)); }
-  async launch() {
+  async launch(settle = 6000) {
     const child = spawn(this.exe, [], { env: this.logEnv(), stdio: "ignore" });
     this.pid = child.pid;
     await until("the main window", () => this.main(), 90_000);
-    await sleep(6000);
+    await sleep(settle);
     if (!alivePid(this.pid)) throw new Error("the app exited after launch");
   }
   async quit() {
@@ -221,6 +222,11 @@ const scenarios = {
         if (how === "close") {
           await step(`close-chord-${n}`, d, async () => { d.chord("close"); await d.hidden(4000); return "hidden"; });
           if (results[`close-chord-${n}`].ok) hiddenBy = "the close chord";
+          else if (!WIN) {
+            shot(`${d.name}-after-chord`);
+            await step(`close-menu-${n}`, d, async () => { const item = help(["closeitem", d.pid]); log("the menu item with Cmd+W", item); await d.hidden(4000); return item; });
+            if (results[`close-menu-${n}`].ok) hiddenBy = "the menu item";
+          }
         }
         await sleep(500);
         await other.front();
@@ -236,9 +242,35 @@ const scenarios = {
       });
     } finally { await d.quit(); }
   },
+  /** Asked for as soon as the main window shows, and twice in a row. */
+  async early(n) {
+    const d = new Device(`early-${n}`);
+    try {
+      await step(`early-${n}`, d, async () => {
+        await d.launch(0);
+        const r = d.capture(PLAIN);
+        return { shownMs: r.visibleMs, frontMs: r.frontMs, filed: await d.file_([PLAIN]) };
+      });
+    } finally { await d.quit(); }
+  },
+  async twice(n) {
+    const d = new Device(`twice-${n}`);
+    try {
+      await step(`twice-${n}`, d, async () => {
+        await d.launch();
+        await other.front();
+        spawn(d.exe, ["--capture"], { env: { ...d.env, TINE_DEBUG: "0" }, stdio: "ignore" });
+        await sleep(100);
+        const r = d.capture(PLAIN);
+        const windows = d.captures().length;
+        if (windows !== 1) throw new Error(`${windows} capture windows`);
+        return { shownMs: r.visibleMs, frontMs: r.frontMs, windows, filed: await d.file_([PLAIN]) };
+      });
+    } finally { await d.quit(); }
+  },
   async counts() {
     const d = new Device("counts", { cdp: WIN ? 9334 : 0 });
-    const count = async () => ({ windows: 1 + d.captures().length, ...(d.cdp ? { webviews: (await d.targets()).length } : { webContentProcesses: Number(execFileSync("bash", ["-c", "pgrep -f com.apple.WebKit.WebContent | wc -l"], { encoding: "utf8" })) }), keep: d.keep() });
+    const count = async () => ({ windows: 1 + d.captures().length, ...(d.cdp ? { webviews: await d.targets().then(t => t.length, String) } : { webContentProcesses: Number(execFileSync("bash", ["-c", "pgrep -f com.apple.WebKit.WebContent | wc -l"], { encoding: "utf8" })) }), keep: d.keep() });
     const seen = [];
     try {
       await step("counts", d, async () => {
@@ -248,7 +280,7 @@ const scenarios = {
         await d.quit(); await d.launch(); seen.push({ at: "restart", ...await count() });
         let how = "settings file";
         if (d.cdp) {
-          const r = await d.eval(u => !u.includes("capture.html"), `window.__TAURI_INTERNALS__.invoke("set_app_string", { key: "keep_capture_ready", value: "off" }).then(() => "ok", e => "refused " + e)`);
+          const r = await d.eval(u => !u.includes("capture.html"), `window.__TAURI_INTERNALS__.invoke("set_app_string", { key: "keep_capture_ready", value: "off" }).then(() => "ok", e => "refused " + e)`).catch(String);
           log("switch off by command:", r);
           if (r === "ok") how = "the command the switch sends";
         }
@@ -295,7 +327,7 @@ for (const item of which.split(",")) {
 other.child.kill();
 fs.writeFileSync(path.join(out, "result.json"), JSON.stringify(results, null, 2));
 // Only text evidence is uploaded from the devices.
-for (const d of fs.readdirSync(path.join(out, "devices"))) for (const big of ["portable", "home"]) fs.rmSync(path.join(out, "devices", d, big), { recursive: true, force: true, maxRetries: 5, retryDelay: 1000 });
+for (const d of fs.readdirSync(path.join(out, "devices"))) for (const big of ["portable", "home"]) try { fs.rmSync(path.join(out, "devices", d, big), { recursive: true, force: true, maxRetries: 5, retryDelay: 1000 }); } catch (e) { log("cleanup", e.code); }
 const table = Object.entries(results).map(([k, v]) => `| ${k} | ${v.ok ? "pass" : "FAIL"} | \`${JSON.stringify(v.detail).slice(0, 700).replaceAll("|", "\\|").replaceAll("`", "'")}\` |`).join("\n");
 if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `| step | result | detail |\n|---|---|---|\n${table}\n`);
 process.exitCode = Object.values(results).every(r => r.ok) ? 0 : 1;
