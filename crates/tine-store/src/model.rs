@@ -531,10 +531,15 @@ impl crate::host_seam::HostStore<'_> {
         let (kind, name) = match self.0.page_of(page, pre.as_bytes()) {
             Ok(read) => (read.doc.kind, read.doc.name),
             Err(_) => {
-                let config = self.0.graph.current_config();
+                let graph = &self.0.graph;
+                let journals = &graph.current_config().journals_dir;
                 let leaf = page.as_str().rsplit('/').next().unwrap_or(page.as_str());
                 (
-                    if tine_config::layout::contains(&config.journals_dir, page.as_str()) {
+                    if tine_config::layout::contains_at(
+                        journals,
+                        &graph.root,
+                        &graph.root.join(page.as_str()),
+                    ) {
                         PageKind::Journal
                     } else {
                         PageKind::Page
