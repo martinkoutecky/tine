@@ -146,7 +146,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
   const clipboard = editorClipboard({
     id: props.id, format: () => format, current, commit, stage, literal, assets, cell,
     sheet: !!cell && !cellHost().gridNestedBlock(props.id, cell), hide: () => hiddenProperties,
-    ready: () => current() && !!view?.dom.isConnected, composing: () => typing.active(),
+    ready: () => current() && !!view?.dom.isConnected, composing: () => typing.active(), flush: () => typing.beforeKey(),
     snapshot: () => {
       const s = view!.state.selection.main;
       return { text: view!.state.doc.toString(), from: s.from, to: s.to, hasFocus: view!.hasFocus };
@@ -368,7 +368,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
           input: event => { if (typing.input(event as InputEvent) && !typing.active()) completion.input(); return false; },
           compositionstart: () => { typing.begin(); return false; },
           compositionend: () => { typing.end(); return false; },
-          paste: event => { typing.beforeKey(); return clipboard.paste(event); }, // the paste would drop a DOM change CM still holds
+          paste: event => clipboard.paste(event),
           contextmenu: (event, v) => {
             if (!codeEditing() || touchPrimary() || !v.state.selection.main.empty) return false;
             event.preventDefault(); event.stopPropagation();

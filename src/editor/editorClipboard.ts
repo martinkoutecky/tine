@@ -1,7 +1,7 @@
 import { clipboardEventFlavors } from "./clipboardFlavors";
 import { clearClipboardPayload, depthOf, insertEditorOutline, node, pasteClipboardPayload, peekClipboardPayload, lookupOutlinePasteIds, type PasteIdLookup, type PendingEdit, pasteAsLinkEdit, startEditing } from "../document";
 import { copyBlockLink } from "../actions/blockLinkCopy";
-import { graphOwner, readOwned } from "../owned";
+import { bindingOwner, graphOwner, readOwned } from "../owned";
 import { reportUiFailure } from "../uiFailure";
 import { msg } from "../i18n";
 import { pushToast } from "../toasts";
@@ -35,6 +35,8 @@ export interface EditorClipboardAdapter {
   ready(): boolean;
   /** An input method's composition is open: a paste is inserted as plain text, commands wait. */
   composing(): boolean;
+  /** Take in a DOM change the engine still holds; an insertion would drop it. */
+  flush?(): void;
   literal(): boolean;
   commit(text: string): void;
   stage(text: string): PendingEdit;
@@ -107,24 +109,31 @@ export function editorClipboard(ctx: EditorClipboardAdapter) {
     ctx.commit(s.text); void copyBlockLink(ctx.id, "ref"); return true;
   };
   const paste = (e: ClipboardEvent): boolean => {
-    const raw = plainPaste.consume();
-    const text = e.clipboardData?.getData("text/plain") ?? "";
-    if (!ctx.ready()) { pushToast(msg("editor-block-edit-refused", { detail: "" }), "error", { copyText: text }); return true; }
-    // The redraw cancels the browser's composition without an event; unreported, Enter would stay with the keyboard.
-    const editor = e.currentTarget;
-    if (ctx.composing()) queueMicrotask(() => editor?.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true })));
-    if (raw) { if (text) ctx.insertLiteral(text); return true; }
+    const raw = plainPaste.consume(), data = e.clipboardData, editor = e.currentTarget;
+    const plain = data?.getData("text/plain") ?? "", html = data?.getData("text/html") ?? "";
     // Claim companion path text synchronously; accept paths only from native ingress.
-    const html = e.clipboardData?.getData("text/html") ?? "";
-    const { eventFiles, ...flavors } = clipboardEventFlavors(e.clipboardData, text);
-    if (flavors.hasFiles) {
-      const before = ctx.snapshot();
-      void ctx.assets.pasteClipboardFiles(eventFiles, flavors.canFallbackToText ? () => {
-        if (ctx.unchanged(before)) pasteText(e, flavors.text, html, true);
+    const { eventFiles, ...flavors } = clipboardEventFlavors(data, plain);
+    const land = (text: string, insertPlain: boolean): boolean => {
+      if (!ctx.ready()) { pushToast(msg("editor-block-edit-refused", { detail: "" }), "error", { copyText: text }); return true; }
+      ctx.flush?.();
+      const composing = ctx.composing(), before = ctx.snapshot();
+      let handled = true;
+      if (raw) { if (text) ctx.insertLiteral(text); }
+      else if (flavors.hasFiles) void ctx.assets.pasteClipboardFiles(eventFiles, flavors.canFallbackToText ? () => {
+        if (ctx.unchanged(before)) pasteText(e, text, html, true);
       } : undefined);
-      return true;
-    }
-    return pasteText(e, flavors.text, html, flavors.text !== text);
+      else handled = pasteText(e, text, html, insertPlain);
+      // The redraw cancels the browser's composition without an event; unreported, Enter would stay with the keyboard.
+      // Queued after the insertion's own redraw: the end stores the text on screen.
+      if (composing) queueMicrotask(() => editor?.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true })));
+      return handled;
+    };
+    if (flavors.text || flavors.hasFiles || !data?.types.includes("text/plain")) return land(raw ? plain : flavors.text, flavors.text !== plain);
+    // Chromium lists the text but withholds it once the clipboard changed after the event was made, as when a keyboard
+    // sets the clipboard and pastes at once (GH #767). Read it; it lands at the caret of that moment.
+    void readOwned(bindingOwner(), readClipboardText()).then(read => { if (read.kind === "current") land(read.value, true); },
+      () => pushToast(msg("editor-block-couldn-t-read-the-clipboard"), "error"));
+    return true;
   };
   const pasteText = (e: ClipboardEvent, text: string, html: string, insertPlain: boolean): boolean => {
     // Dictation tools deliver by paste, possibly inside a composition (GH #767). An outline or a rewrite of the block would

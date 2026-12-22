@@ -2,6 +2,7 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { editorIn, type EditorDriver } from "../tests/editorDriver";
+import * as clipboard from "../actions/clipboard";
 import { backend } from "../interface/backend";
 import { endEdit, startEditing } from "../document/editorController";
 import { pageByName, redo, resetStore, setRaw, tryFreezeGraphRewrite, undo } from "../document";
@@ -149,4 +150,109 @@ it("a paste into a block that takes no edits says so and offers the text", () =>
     expect(raws()).toEqual(["first ", "second"]);
     expect(toasts().map(toast => [toast.kind, toast.copyText])).toEqual([["error", "pasted"]]);
   } finally { release(); }
+});
+
+// Chromium lists `text/plain` but returns no text once the clipboard changed after the event was made, as when a
+// keyboard sets the clipboard and pastes at once (seen on Android, GH #767).
+const withheld = { text: "" };
+const clipboardHolds = (text: string) => vi.spyOn(clipboard, "readClipboardText").mockResolvedValue(text);
+function clipboardAnswersLater() {
+  let answer!: (text: string) => void;
+  vi.spyOn(clipboard, "readClipboardText").mockReturnValue(new Promise(resolve => { answer = resolve; }));
+  return (text: string) => { answer(text); return settle(); };
+}
+
+it("a paste whose text the browser withholds inserts the clipboard's line at the caret", async () => {
+  clipboardHolds("pasted");
+  const editor = mount("first  end");
+  editor.select(6);
+  expect(editor.paste(withheld).defaultPrevented).toBe(true);
+  await settle();
+  expect(raws()).toEqual(["first pasted end", "second"]);
+  expect(editor.value()).toBe("first pasted end");
+  expect(editor.selection()).toEqual([12, 12]);
+});
+
+it("withheld text of several lines becomes the blocks the same paste makes when its text is there", async () => {
+  mount("").paste({ text: "- one\n- two" });
+  await settle();
+  const whole = raws();
+  expect(whole).toContain("two");
+  dispose!(); endEdit("page-navigation"); resetStore(); document.body.replaceChildren();
+  clipboardHolds("- one\n- two");
+  mount("").paste(withheld);
+  await settle();
+  expect(raws()).toEqual(whole);
+});
+
+it.each([["one line", "pasted"], ["several lines", "- one\n- two"]])(
+  "withheld text of %s goes in as it is during a composition, after what was composed meanwhile", async (_name, text) => {
+    const answer = clipboardAnswersLater();
+    const editor = composing("first he");
+    const ended = vi.fn(() => raws()[0]);
+    editor.element.addEventListener("compositionend", ended);
+    editor.paste(withheld);
+    await settle();
+    expect(ended).not.toHaveBeenCalled();
+    compose(editor, "first hello");
+    await answer(text);
+    expect(ended.mock.results.map(result => result.value)).toEqual([`first hello${text}`]);
+    expect(raws()).toEqual([`first hello${text}`, "second"]);
+    expect(editor.value()).toBe(`first hello${text}`);
+    undo();
+    await settle();
+    expect(raws()).toEqual(["first ", "second"]);
+  });
+
+it.each([["with its text", "pasted"], ["whose text is withheld", ""]])(
+  "a paste %s is kept when the composition has no text yet", async (_name, text) => {
+    clipboardHolds("pasted");
+    const editor = composing();
+    editor.paste({ text });
+    await settle();
+    expect(raws()).toEqual(["first pasted", "second"]);
+    expect(editor.value()).toBe("first pasted");
+  });
+
+it("withheld text pasted as plain text stays in the block as it is", async () => {
+  clipboardHolds("- one\n- two");
+  const editor = mount();
+  editor.keydown({ key: "V", code: "KeyV", ctrlKey: true, shiftKey: true });
+  editor.paste(withheld);
+  await settle();
+  expect(raws()).toEqual(["first - one\n- two", "second"]);
+});
+
+it.each([["no composition", false], ["an open composition", true]])(
+  "an event that lists text over a clipboard with only an image links the image, with %s", async (_name, open) => {
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:asset", revokeObjectURL: () => {} }));
+    const read = clipboardHolds("");
+    vi.spyOn(backend(), "readClipboardImage").mockResolvedValue(new Uint8Array([137, 80, 78, 71]));
+    vi.spyOn(backend(), "saveAsset").mockImplementation(async name => name);
+    const editor = open ? composing("first hello") : mount("first hello");
+    editor.paste(withheld);
+    await settle();
+    expect(read).toHaveBeenCalledOnce();
+    expect(raws()[0]).toMatch(/^first hello!\[.*\]\(\.\.\/assets\/.+\.png\)$/);
+    expect(editor.value()).toBe(raws()[0]);
+  });
+
+it.each([["no composition", false], ["an open composition", true]])(
+  "withheld text that arrives after its block closed is offered to copy, with %s", async (_name, open) => {
+    const answer = clipboardAnswersLater();
+    const editor = open ? composing("first hello") : mount("first hello");
+    editor.paste(withheld);
+    startEditing("b", 0);
+    await settle();
+    await answer("pasted");
+    expect(raws()).toEqual(["first hello", "second"]);
+    expect(toasts().map(toast => [toast.kind, toast.copyText])).toEqual([["error", "pasted"]]);
+  });
+
+it("a withheld paste says so when the clipboard cannot be read", async () => {
+  vi.spyOn(clipboard, "readClipboardText").mockRejectedValue(new Error("unavailable"));
+  mount().paste(withheld);
+  await settle();
+  expect(raws()).toEqual(["first ", "second"]);
+  expect(toasts().map(toast => toast.message)).toEqual(["Couldn't read the clipboard"]);
 });

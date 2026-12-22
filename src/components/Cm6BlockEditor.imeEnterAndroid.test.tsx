@@ -15,6 +15,7 @@ import { pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { recordImeTrace } from "../editor/imeTrace";
+import * as clipboard from "../actions/clipboard";
 
 /** Frames are held, so a test decides when CodeMirror's deferred DOM flush runs. */
 let frames: FrameRequestCallback[] = [];
@@ -92,6 +93,24 @@ it("a tap on another block inside that frame keeps the late final text", async (
   startEditing("b", 0);
   await runFrames();
   expect(texts()).toEqual(["hello 你好", "next"]);
+});
+
+it("a paste whose withheld text arrives inside that frame keeps the late final text", async () => {
+  let answer!: (text: string) => void;
+  vi.spyOn(clipboard, "readClipboardText").mockReturnValue(new Promise(resolve => { answer = resolve; }));
+  const view = mount();
+  const content = view.contentDOM;
+  content.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+  content.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "你好" }));
+  await settle();
+  content.dispatchEvent(Object.defineProperty(new Event("paste", { bubbles: true, cancelable: true }), "clipboardData",
+    { value: { types: ["text/plain"], items: [], getData: () => "" } }));
+  lateFinalText(content, "hello 你好");
+  await settle();
+  answer("pasted");
+  await settle();
+  await runFrames();
+  expect(texts()).toEqual(["hello 你好pasted", "next"]);
 });
 
 /** The parts of the browser's EditContext CodeMirror uses (Chrome on Android, CM 6.43). */
