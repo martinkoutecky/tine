@@ -97,9 +97,6 @@ function ensureClient(): HostClient {
   return client;
 }
 
-/** Resolves once the host has answered what this window last sent for `name`. */
-export const pageAnswered = (name: string): Promise<void> => host()?.whenIdle(name) ?? Promise.resolve();
-
 /** Whether the graph publication belongs to a save submitted by this window. */
 export function windowWrotePublication(writerSession: number | undefined): boolean {
   return writerSession !== undefined && writerSession === host()?.session;
