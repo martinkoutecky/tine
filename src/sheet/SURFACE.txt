@@ -3,6 +3,7 @@ BinaryOp
 DelimitedKind
 FieldId
 FormulaEvalRow
+QUERY_AGGREGATE_FNS  # why: the one list of a query's totals, named by query; batch/step-fields-text
 QUERY_SORT_BUILTINS
 SHEET_BUILTIN_FIELDS
 SheetBoard

@@ -1,8 +1,8 @@
 import { t } from "../i18n";
 import { Show, createEffect, createMemo, onCleanup, type Accessor, type JSX } from "solid-js";
-import { aggregate, AGGREGATE_FNS, AGGREGATE_LABELS, type AggregateFn } from "./aggregate";
+import { aggregate, AGGREGATE_FNS, AGGREGATE_LABELS, QUERY_AGGREGATE_FNS, type AggregateFn } from "./aggregate";
 import type { FieldValue } from "./fields";
-import type { QueryAggFn } from "../query";
+import type { AggFn } from "../interface/ipc.gen";
 import { setColumnAggregate } from "./mutations";
 import { aggregateFooterPinned, setAggregateFooterPinned, toggleAggregateFooterPinned } from "./selection";
 import type { SheetContainerOverlay } from "./SheetContainerOverlay";
@@ -77,14 +77,13 @@ export function useSheetFooterCorner(opts: {
  *  names have no query reader — so a query cell states its own choice, its own
  *  already-computed value, and its own writer. */
 export interface QueryFooterCell {
-  fn: QueryAggFn | null;
+  fn: AggFn | null;
   /** The value, computed by the caller through the ONE query summary. */
   text: string;
-  set?: (fn: QueryAggFn | null) => void;
+  set?: (fn: AggFn | null) => void;
 }
 
-const QUERY_AGGREGATE_FNS: readonly QueryAggFn[] = ["count", "sum", "avg"];
-const queryAggregateLabel = (fn: QueryAggFn) => AGGREGATE_LABELS[fn === "avg" ? "average" : fn];
+const queryAggregateLabel = (fn: AggFn) => AGGREGATE_LABELS[fn === "avg" ? "average" : fn];
 
 function aggregateMenuItem<T>(label: () => string, value: T, current: T, set: (value: T) => void): ContextMenuAction {
   return { get label() { return current === value ? `✓ ${label()}` : label(); }, run: () => set(value) };
@@ -109,7 +108,7 @@ export function SheetAggregateFooterCell(props: {
     const query = props.query;
     if (query) {
       if (!query.set) return;
-      const item = (label: () => string, value: QueryAggFn | null) => aggregateMenuItem(label, value, query.fn ?? null, (value) => query.set?.(value));
+      const item = (label: () => string, value: AggFn | null) => aggregateMenuItem(label, value, query.fn ?? null, (value) => query.set?.(value));
       openActionContextMenu(rect.left, rect.bottom + 4, [
         item(() => t("sheet-aggregate-none"), null),
         ...QUERY_AGGREGATE_FNS.map(fn => item(() => queryAggregateLabel(fn), fn)),

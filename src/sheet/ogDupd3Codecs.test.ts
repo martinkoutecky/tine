@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { decodeAggregateSegment } from "./aggregate";
+import { decodeAggregateSegment, decodeQueryAggregate } from "./aggregate";
 import { parseFields, sheetConfig } from "./config";
 import { rewriteAggregateValue, rewriteSchemaValueLosslessly } from "./renameField";
 import { mergeQueryAggregateValue } from "../query/queryViewProperties";
@@ -26,10 +26,7 @@ it("D35: aggregate codecs retain their named sheet, query and rename policies", 
 
 it("I-12: the query aggregate codec agrees with the engine's parse_col_aggregates on the shared golden", () => {
   for (const [value, want] of golden.cases as [string, [string, string][]][]) {
-    const got = value.split(";").flatMap((segment) => {
-      const decoded = decodeAggregateSegment(segment, "query");
-      return decoded ? [[segment.slice(decoded.keyStart, decoded.keyEnd), decoded.fn.toLowerCase()]] : [];
-    });
+    const got = value.split(";").map(decodeQueryAggregate).filter(Boolean);
     expect(got, JSON.stringify(value)).toEqual(want);
   }
 });
@@ -39,7 +36,7 @@ it("D35: schema rename keeps unknown tokens and whitespace; type admission remai
   expect(parseFields(raw)).toEqual([{ field: "prop:cost", type: "number" }, { field: "state", type: "builtin" }]);
   expect(rewriteSchemaValueLosslessly(raw, "cost", "price")).toEqual({ ok: true,
     value: " price = number ; other = future=type ; state=state" });
-  expect(rewriteSchemaValueLosslessly("cost=number;COST=unknown", "cost", "price").ok).toBe(false);
+  expect(rewriteSchemaValueLosslessly("cost=number;cost=unknown", "cost", "price").ok).toBe(false);
 });
 
 it("D35: stored query field tokens share punctuation rules with distinct draft/builtin bounds", () => {

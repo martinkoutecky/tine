@@ -2,7 +2,7 @@ import { canonical_group_field } from "../interface/wasm/lsdoc_wasm.js";
 // Query display facts are read by query_parse in tine-index and written here
 // through src/document. This module only encodes the same property grammar.
 import type { QueryDisplayDraft, ViewSettings } from "./queryView";
-import { decodeAggregateSegment, encodeQueryAggregate } from "../sheet/aggregate";
+import { decodeQueryAggregate, encodeQueryAggregate } from "../sheet/aggregate";
 export type DisplayNamespace = "legacy" | "page" | "block";
 
 /** Native canonical grouping grammar via synchronous WASM (O(value bytes)).
@@ -38,11 +38,7 @@ export function displayPropertyPatch(view: ViewSettings, scope: DisplayNamespace
  * list returns undefined so an unrelated edit cannot rewrite authored text. */
 export function mergeQueryAggregateValue(raw: string | null, next: NonNullable<ViewSettings["aggregates"]>): string | null | undefined {
   const segments = raw?.split(";") ?? [];
-  const parse = (segment: string): [string, "count" | "sum" | "avg"] | null => {
-    const decoded = decodeAggregateSegment(segment, "query");
-    return decoded ? [segment.slice(decoded.keyStart, decoded.keyEnd), decoded.fn.toLowerCase() as "count" | "sum" | "avg"] : null;
-  };
-  const parsed = segments.map(parse);
+  const parsed = segments.map(decodeQueryAggregate);
   const owned = parsed.filter((entry): entry is NonNullable<typeof entry> => entry !== null);
   if (JSON.stringify(owned) === JSON.stringify(next)) return undefined;
   let taken = 0;

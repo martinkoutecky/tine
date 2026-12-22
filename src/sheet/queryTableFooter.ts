@@ -1,5 +1,6 @@
 import type { QueryFooterCell } from "./SheetAggregateFooter";
-import { querySummary, type QueryAggFn } from "../query";
+import { querySummary } from "../query";
+import type { AggFn } from "../interface/ipc.gen";
 import type { QueryStatistics, ViewSettings } from "../query";
 import type { FieldId } from "./fields";
 import { queryFieldEncodable } from "./tablePresentation";
@@ -26,7 +27,7 @@ export function queryTableFooter(control: QueryDisplayControl | undefined, field
   const key = field.slice(5);
   // The existing query aggregate property grammar cannot carry these keys.
   if (key !== key.trim() || !queryFieldEncodable(key)) return undefined;
-  const fn = (): QueryAggFn | null =>
+  const fn = (): AggFn | null =>
     (control.statisticsView?.aggregates ?? control.view.aggregates ?? []).find(([k]) => k === key)?.[1] ?? null;
   return {
     get fn() { return fn(); },

@@ -1,12 +1,14 @@
-import { decodeAggregateSegment } from "./aggregate";
-import { isSheetBuiltinField, parseAuthoredFields, sheetConfig, visitFieldSchema, type FieldSpec } from "./config";
+import { decodeAggregateSegment, isAnyTotal } from "./aggregate";
+import { fieldIdentity, isSheetBuiltinField, parseAuthoredFields, sheetConfig, visitFieldSchema, type FieldSpec } from "./config";
 import { astToExpr, decodeFormulaExpr, encodeFormulaExpr, formulaNameValid, parseFormula, type Ast } from "./formula";
 import { blockRegions } from "../text/parse";
 import type { Format } from "../text/ast";
+import { propertiesByIdentity } from "../text";
 
 const PROPERTY_NAME = /^[A-Za-z_][A-Za-z0-9_-]*$/;
 const FORMULA_LITERAL_NAMES = new Set(["true", "false", "null"]);
 const PARTICIPATING_KEYS = new Set(["tine.fields", "tine.filter", "tine.group-by", "tine.col-aggregates"]);
+const PLACES_NAMED = 3;
 const FORMULA_PREFIX = "tine.formula.";
 
 export interface RenameSource {
@@ -93,33 +95,15 @@ export function propertyOccurrences(raw: string, format: Format): readonly Prope
   });
 }
 
-// Rename guards authored spans. Unlike column identity, case variants
-// conflict under JS lowercase, but separators remain distinct.
-function renameCase(key: string): string {
-  return key.toLowerCase();
-}
+/** The core's one spelling of a property name, as everywhere else. */
+const identityOf = (name: string): string => fieldIdentity(`prop:${name}`).slice("prop:".length);
+const sameField = (a: string, b: string): boolean => identityOf(a) === identityOf(b);
 
+/** The located lines, reduced as the core projects them, are the block's properties. */
 function agreesWithFacets(located: readonly PropertyOccurrence[], pairs: RenameSource["recognizedProperties"]): boolean {
-  return located.length === pairs.length && located.every(({ key, value }, i) =>
-    renameCase(key.trim()) === renameCase(pairs[i][0].trim()) && value.trim() === pairs[i][1].trim());
-}
-
-type Match = number | "ambiguous" | undefined;
-
-// Only a single exact spelling authorizes a splice. A case variant alone
-// also blocks it, including in an unrecognized schema segment.
-function includeSpelling(found: Match, name: string, key: string, index: number): Match {
-  if (key === name) return found === undefined ? index : "ambiguous";
-  return renameCase(key) === renameCase(name) ? "ambiguous" : found;
-}
-
-function rowMatch(items: readonly PropertyOccurrence[], name: string): Match {
-  let found: Match;
-  for (let i = 0; i < items.length; i++) {
-    found = includeSpelling(found, name, items[i].key, i);
-    if (found === "ambiguous") break;
-  }
-  return found;
+  const lines = propertiesByIdentity(located.map(({ key, value }) => [key, value] as const));
+  const fields = propertiesByIdentity(pairs);
+  return lines.size === fields.size && [...lines].every(([field, [, value]]) => fields.get(field)?.[1].trim() === value.trim());
 }
 
 function recognizedOccurrences(source: RenameSource): readonly PropertyOccurrence[] | string {
@@ -138,19 +122,10 @@ function replaceAll(raw: string, replacements: readonly Replacement[]): string {
   return out;
 }
 
-/** Lossless raw-key helper used by the planner and directly regression-tested. */
-export function renameCanonicalPropertyKey(
-  raw: string,
-  format: Format,
-  oldName: string,
-  newName: string,
-): { ok: true; raw: string; count: number } | { ok: false; error: string } {
-  const occurrences = propertyOccurrences(raw, format);
-  const match = rowMatch(occurrences, oldName);
-  if (match === "ambiguous") return { ok: false, error: `The property ${oldName} is duplicated or has ambiguous casing.` };
-  if (match === undefined) return { ok: true, count: 0, raw };
-  const { keyStart, keyEnd } = occurrences[match];
-  return { ok: true, count: 1, raw: raw.slice(0, keyStart) + newName + raw.slice(keyEnd) };
+/** `raw` with every line of the field renamed: a field written twice stays one field. */
+export function renameCanonicalPropertyKey(raw: string, format: Format, oldName: string, newName: string): string {
+  const lines = propertyOccurrences(raw, format).filter(({ key }) => key === oldName);
+  return replaceAll(raw, lines.map(({ keyStart, keyEnd }) => ({ start: keyStart, end: keyEnd, value: newName })));
 }
 
 function sameSpecsExceptRename(before: readonly FieldSpec[], after: readonly FieldSpec[], oldField: string, newField: string): boolean {
@@ -167,16 +142,11 @@ export function rewriteSchemaValueLosslessly(
   newName: string,
 ): { ok: true; value: string } | { ok: false; error: string } {
   const segments = value.split(";");
-  let match: Match;
-  let start = 0;
-  visitFieldSchema(segments, (_segment, index, name, offset) => {
-    match = includeSpelling(match, oldName, name, index);
-    if (match === index) start = offset;
-  });
-  if (typeof match !== "number") {
-    return { ok: false, error: `The declared field ${oldName} is missing, duplicated, or has ambiguous casing.` };
-  }
-  segments[match] = segments[match].slice(0, start) + newName + segments[match].slice(start + oldName.length);
+  const found: { index: number; start: number }[] = [];
+  visitFieldSchema(segments, (_segment, index, name, start) => { if (name === oldName) found.push({ index, start }); });
+  if (found.length !== 1) return { ok: false, error: `The table's columns must name ${oldName} once. No fields were renamed.` };
+  const [{ index, start }] = found;
+  segments[index] = segments[index].slice(0, start) + newName + segments[index].slice(start + oldName.length);
   const candidate = segments.join(";");
   if (!sameSpecsExceptRename(parseAuthoredFields(value), parseAuthoredFields(candidate), `prop:${oldName}`, `prop:${newName}`)) {
     return { ok: false, error: "The field schema could not be renamed losslessly." };
@@ -187,7 +157,7 @@ export function rewriteSchemaValueLosslessly(
 export function rewriteFieldAst(ast: Ast, oldName: string, newName: string): { ast: Ast; changed: boolean } {
   switch (ast.kind) {
     case "field":
-      return ast.name === oldName ? { ast: { ...ast, name: newName }, changed: true } : { ast, changed: false };
+      return sameField(ast.name, oldName) ? { ast: { ...ast, name: newName }, changed: true } : { ast, changed: false };
     case "literal":
     case "formulaRef":
       return { ast, changed: false };
@@ -251,7 +221,7 @@ function rewriteExpression(value: string, oldName: string, newName: string):
 function rewriteGroupBy(value: string, oldName: string, newName: string): string | null {
   const parsed = sheetConfig([["tine.group-by", value]]).groupBy;
   if (parsed == null && value.trim()) return null;
-  return parsed === `prop:${oldName}` ? replaceTrimmedValue(value, `prop:${newName}`) : value;
+  return parsed?.startsWith("prop:") && sameField(parsed.slice(5), oldName) ? replaceTrimmedValue(value, `prop:${newName}`) : value;
 }
 
 function replaceTrimmedValue(original: string, value: string): string {
@@ -266,27 +236,25 @@ function replaceTrimmedValue(original: string, value: string): string {
  *  to a name that no longer exists, and this helper cannot tell where the key
  *  ends inside it — so the rename refuses instead of guessing. */
 function mentionsRenamedField(segment: string, oldName: string): boolean {
-  return renameCase(segment).includes(`prop:${renameCase(oldName)}`);
+  return identityOf(segment).includes(fieldIdentity(`prop:${oldName}`));
 }
 
 /** Rename exact prop:<oldName> keys in the stored aggregate union, O(value
  * bytes), without dropping repeated keys, bare count or unsupported segments.
- * Refuse ambiguous casing or unreadable segments mentioning the renamed field;
+ * Refuse another spelling of it or unreadable segments mentioning the renamed field;
  * all other bytes and segment order survive unchanged. */
 export function rewriteAggregateValue(
   value: string,
   oldName: string,
   newName: string,
 ): { ok: true; value: string } | { ok: false; error: string } {
-  const before = value.split(";");
-  const after = [...before];
+  const segments = value.split(";");
   const oldKey = `prop:${oldName}`;
   const newKey = `prop:${newName}`;
-  for (let i = 0; i < before.length; i += 1) {
-    const segment = before[i];
+  for (const [i, segment] of segments.entries()) {
     if (!segment.trim()) continue;
     const shape = decodeAggregateSegment(segment, "rename");
-    if (!shape) {
+    if (!shape || !isAnyTotal(shape.fn)) {
       if (mentionsRenamedField(segment, oldName)) {
         return { ok: false, error: "The column aggregate configuration is malformed or ambiguous." };
       }
@@ -294,59 +262,24 @@ export function rewriteAggregateValue(
     }
     const key = segment.slice(shape.keyStart, shape.keyEnd);
     if (key === oldKey) {
-      after[i] = segment.slice(0, shape.keyStart) + newKey + segment.slice(shape.keyEnd);
-    } else if (renameCase(key) === renameCase(oldKey)) {
-      return { ok: false, error: "The column aggregate configuration has ambiguous field casing." };
+      segments[i] = segment.slice(0, shape.keyStart) + newKey + segment.slice(shape.keyEnd);
+    } else if (sameField(key, oldKey)) {
+      return { ok: false, error: `The table's column totals spell ${oldName} another way. No fields were renamed.` };
     }
   }
-  // Prove ordered segment preservation; a Map would collapse repeated keys
-  // and discard bare count or unknown segments.
-  if (before.length !== after.length) {
-    return { ok: false, error: "The column aggregate configuration could not be preserved." };
-  }
-  for (let i = 0; i < before.length; i += 1) {
-    if (before[i] === after[i]) continue;
-    const b = decodeAggregateSegment(before[i], "rename");
-    const intended = b !== null
-      && before[i].slice(b.keyStart, b.keyEnd) === oldKey
-      && after[i] === before[i].slice(0, b.keyStart) + newKey + before[i].slice(b.keyEnd);
-    if (!intended) {
-      return { ok: false, error: "The column aggregate configuration could not be preserved." };
-    }
-  }
-  return { ok: true, value: after.join(";") };
+  return { ok: true, value: segments.join(";") };
 }
 
-function formulaEntriesFromOccurrences(
-  occurrences: readonly PropertyOccurrence[],
-): { entries: Map<string, PropertyOccurrence>; error?: string } {
-  const entries = new Map<string, PropertyOccurrence>();
-  for (const occurrence of occurrences) {
-    const lower = renameCase(occurrence.key);
-    if (!lower.startsWith(FORMULA_PREFIX)) continue;
-    const name = occurrence.key.slice(FORMULA_PREFIX.length).trim();
-    if (!formulaNameValid(name)) continue;
-    const identity = renameCase(name);
-    if (entries.has(identity)) return { entries, error: `Formula ${name} is duplicated or has ambiguous casing.` };
-    entries.set(identity, occurrence);
-  }
-  return { entries };
-}
+type FormulaEntry<T> = { name: string; entry: T };
 
-function pageFormulaEntries(
-  props: readonly (readonly [string, string])[],
-): { entries: Map<string, string>; error?: string } {
-  const entries = new Map<string, string>();
-  for (const [rawKey, rawValue] of props) {
-    const key = rawKey.trim();
-    if (!renameCase(key).startsWith(FORMULA_PREFIX)) continue;
-    const name = key.slice(FORMULA_PREFIX.length).trim();
-    if (!formulaNameValid(name)) continue;
-    const identity = renameCase(name);
-    if (entries.has(identity)) return { entries, error: `Page formula ${name} is duplicated or has ambiguous casing.` };
-    entries.set(identity, rawValue);
+/** The formulas among `fields`, keyed by the identity of their property. */
+function formulaEntries<T>(fields: Iterable<readonly [identity: string, key: string, entry: T]>): Map<string, FormulaEntry<T>> {
+  const entries = new Map<string, FormulaEntry<T>>();
+  for (const [identity, key, entry] of fields) {
+    const name = key.trim().slice(FORMULA_PREFIX.length).trim();
+    if (identity.startsWith(FORMULA_PREFIX) && formulaNameValid(name)) entries.set(identity, { name, entry });
   }
-  return { entries };
+  return entries;
 }
 
 function uniqueConfigOccurrences(occurrences: readonly PropertyOccurrence[]):
@@ -354,12 +287,28 @@ function uniqueConfigOccurrences(occurrences: readonly PropertyOccurrence[]):
   | { ok: false; error: string } {
   const byKey = new Map<string, PropertyOccurrence>();
   for (const occurrence of occurrences) {
-    const key = renameCase(occurrence.key);
+    const key = identityOf(occurrence.key);
     if (!PARTICIPATING_KEYS.has(key) && !key.startsWith(FORMULA_PREFIX)) continue;
     if (byKey.has(key)) return { ok: false, error: `The owner has duplicate ${occurrence.key} properties.` };
     byKey.set(key, occurrence);
   }
   return { ok: true, byKey };
+}
+
+/** Why the rename would make two fields one, naming where; null when it would not. A place is in the way
+ *  when it has the new name, or another spelling of the old one: the column shows it too, and would lose it. */
+function nameTaken(oldName: string, newName: string, schema: string, rows: ReadonlyMap<RenameSource, readonly PropertyOccurrence[]>): string | null {
+  const taken = (key: string) => key !== oldName && (sameField(key, newName) || sameField(key, oldName));
+  const places: { key: string; where: string }[] = [];
+  visitFieldSchema(schema, (_segment, _index, key) => { if (taken(key)) places.push({ key, where: "the table's columns" }); });
+  for (const [row, lines] of rows) {
+    const line = lines.find(({ key }) => taken(key));
+    if (line) places.push({ key: line.key, where: `"${row.raw.split("\n", 1)[0].slice(0, 40)}"` });
+  }
+  if (!places.length) return null;
+  const more = places.length - PLACES_NAMED;
+  return `${places[0].key} is already used in ${places.slice(0, PLACES_NAMED).map(({ where }) => where).join(", ")}`
+    + `${more > 0 ? ` and ${more} more` : ""}. No fields were renamed.`;
 }
 
 function exactPropertyDelta(
@@ -387,7 +336,7 @@ export function planSheetFieldRename(input: PlanSheetFieldRenameInput): SheetFie
   }
   if (FORMULA_LITERAL_NAMES.has(newName)) return fail(`${newName} is reserved by the formula language.`);
   if (newName === oldName) return fail("Enter a different field name.");
-  if (isSheetBuiltinField(renameCase(newName))) return fail(`${newName} is a built-in field name.`);
+  if (isSheetBuiltinField(identityOf(newName))) return fail(`${newName} is a built-in field name.`);
   if (input.rows.some((row) => row.page !== input.owner.page)) {
     return fail("All direct rows must belong to the table owner's page.");
   }
@@ -404,29 +353,15 @@ export function planSheetFieldRename(input: PlanSheetFieldRenameInput): SheetFie
   if (!declared.some((spec) => spec.field === input.oldField && spec.type !== "builtin")) {
     return fail(`${oldName} is not a declared property field.`);
   }
-  for (const spec of declared) {
-    if (spec.field === input.oldField) continue;
-    const name = spec.field.startsWith("prop:") ? spec.field.slice(5) : spec.field;
-    if (renameCase(name) === renameCase(newName)) return fail(`A declared field already uses ${newName}.`);
-  }
-  let schemaCollision = false;
-  visitFieldSchema(fieldsOccurrence.value, (_segment, _index, name) => {
-    if (name !== oldName && renameCase(name) === renameCase(newName)) schemaCollision = true;
-  });
-  if (schemaCollision) return fail(`The field schema already contains ${newName}, including in an unrecognized segment.`);
 
-  const rowOccurrences = new Map<string, readonly PropertyOccurrence[]>();
+  const rowOccurrences = new Map<RenameSource, readonly PropertyOccurrence[]>();
   for (const row of input.rows) {
     const result = recognizedOccurrences(row);
     if (typeof result === "string") return fail(result);
-    if (rowMatch(result, oldName) === "ambiguous") {
-      return fail(`Row ${row.id} has a duplicated or ambiguously-cased ${oldName} property.`);
-    }
-    if (result.some((item) => item.key !== oldName && renameCase(item.key) === renameCase(newName))) {
-      return fail(`Row ${row.id} already has a ${newName} property.`);
-    }
-    rowOccurrences.set(row.id, result);
+    rowOccurrences.set(row, result);
   }
+  const taken = nameTaken(oldName, newName, fieldsOccurrence.value, rowOccurrences);
+  if (taken) return fail(taken);
 
   const schema = rewriteSchemaValueLosslessly(fieldsOccurrence.value, oldName, newName);
   if (!schema.ok) return fail(schema.error);
@@ -436,18 +371,16 @@ export function planSheetFieldRename(input: PlanSheetFieldRenameInput): SheetFie
     value: schema.value,
   }];
 
-  const localFormulaResult = formulaEntriesFromOccurrences(ownerOccurrences);
-  if (localFormulaResult.error) return fail(localFormulaResult.error);
-  const pageFormulaResult = pageFormulaEntries(input.pageProperties ?? []);
-  if (pageFormulaResult.error) return fail(pageFormulaResult.error);
-
-  for (const [name, value] of pageFormulaResult.entries) {
-    if (localFormulaResult.entries.has(name)) continue;
+  const localFormulas = formulaEntries([...uniqueConfig.byKey].map(([identity, line]) => [identity, line.key, line] as const));
+  const pageFormulas = formulaEntries([...propertiesByIdentity(input.pageProperties ?? [])]
+    .map(([identity, [key, value]]) => [identity, key, value] as const));
+  for (const [identity, { name, entry: value }] of pageFormulas) {
+    if (localFormulas.has(identity)) continue;
     const rewritten = rewriteExpression(value, oldName, newName);
     if (!rewritten.ok) return fail(`Page formula ${name} cannot be parsed: ${rewritten.error}`);
     if (rewritten.changed) return fail(`Formula ${name} is page-owned; graph-wide field rename is not available yet.`);
   }
-  for (const [name, occurrence] of localFormulaResult.entries) {
+  for (const { name, entry: occurrence } of localFormulas.values()) {
     const rewritten = rewriteExpression(occurrence.value, oldName, newName);
     if (!rewritten.ok) return fail(`Formula ${name} cannot be parsed: ${rewritten.error}`);
     if (rewritten.changed) replacements.push({ start: occurrence.valueStart, end: occurrence.valueEnd, value: rewritten.value });
@@ -482,25 +415,23 @@ export function planSheetFieldRename(input: PlanSheetFieldRenameInput): SheetFie
   if (input.recognizeProperties && !agreesWithFacets(ownerAfter, input.recognizeProperties(ownerRaw, input.owner.format))) {
     return fail("The renamed owner does not round-trip through the canonical property parser.");
   }
-  const fieldsAfter = ownerAfter.find((item) => renameCase(item.key) === "tine.fields");
+  const fieldsAfter = ownerAfter.find((item) => sameField(item.key, "tine.fields"));
   if (!fieldsAfter || !sameSpecsExceptRename(declared, parseAuthoredFields(fieldsAfter.value), input.oldField, `prop:${newName}`)) {
     return fail("The owner rewrite changed more than the requested field identity.");
   }
 
   const rows: RenameRawCandidate[] = [];
-  for (const row of input.rows) {
-    const before = rowOccurrences.get(row.id)!;
+  for (const [row, before] of rowOccurrences) {
     const renamed = renameCanonicalPropertyKey(row.raw, row.format, oldName, newName);
-    if (!renamed.ok) return fail(renamed.error);
-    if (renamed.count === 0) continue;
-    const after = propertyOccurrences(renamed.raw, row.format);
+    if (renamed === row.raw) continue;
+    const after = propertyOccurrences(renamed, row.format);
     if (!exactPropertyDelta(before, after, oldName, newName)) {
       return fail(`The row ${row.id} rewrite changed more than its property key.`);
     }
-    if (input.recognizeProperties && !agreesWithFacets(after, input.recognizeProperties(renamed.raw, row.format))) {
+    if (input.recognizeProperties && !agreesWithFacets(after, input.recognizeProperties(renamed, row.format))) {
       return fail(`The renamed row ${row.id} does not round-trip through the canonical property parser.`);
     }
-    rows.push({ id: row.id, raw: renamed.raw });
+    rows.push({ id: row.id, raw: renamed });
   }
 
   return {

@@ -205,6 +205,19 @@ fn a_cell_without_another_spelling_writes_what_the_plain_edit_writes() {
 }
 
 #[test]
+fn a_space_named_column_never_writes_a_built_in_property() {
+    for key in ["Created At", "Custom Id", "Updated At", "Background Color"] {
+        for org in [false, true] {
+            assert_eq!(
+                edit("Row", org, cell(key, Some("x"))),
+                Err("Invalid property edit".into()),
+                "{key} {org}"
+            );
+        }
+    }
+}
+
+#[test]
 fn a_cell_with_repeated_identical_spellings_only_edits_the_first() {
     for nl in NEWLINES {
         let raw = format!("Row{nl}ready:: a{nl}ready:: b");
