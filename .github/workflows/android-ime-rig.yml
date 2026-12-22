@@ -1,0 +1,146 @@
+name: Android keyboard rig
+run-name: Android keyboard rig / ${{ github.ref_name }} / ${{ github.sha }}
+
+# A scripted keyboard types into the real app in an emulator's WebView (GH #767); see
+# scripts/android-ime-rig/README.md. Evidence only: no gate or release waits for it, and a red run
+# means text was lost or the rig failed, as its table says.
+on:
+  push:
+    branches: ["rig/android-ime*"]
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "Sequence names, comma-separated (empty: all; the job of the other file then fails)"
+        default: ""
+      exits:
+        description: "Exits, comma-separated (empty: all)"
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-ime-rig-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build the app and the keyboard
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    env:
+      CARGO_BUILD_JOBS: "4"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_DEV_INCREMENTAL: "false"
+      GRADLE_OPTS: -Dorg.gradle.workers.max=2 -Dorg.gradle.jvmargs=-Xmx2048m
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: dtolnay/rust-toolchain@1.96.0
+        with:
+          targets: x86_64-linux-android
+      # The same key as android-safeback.yml: the same target and profile.
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+          shared-key: android-safeback-x86_64
+          cache-on-failure: true
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install pinned Android build toolchain
+        run: |
+          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-36" "platforms;android-35" \
+            "build-tools;35.0.0" "ndk;26.3.11579264" "platform-tools" > /dev/null
+          NDK="$ANDROID_SDK_ROOT/ndk/26.3.11579264"
+          for v in NDK_HOME ANDROID_NDK_HOME ANDROID_NDK_ROOT ANDROID_NDK_LATEST_HOME; do
+            echo "$v=$NDK" >> "$GITHUB_ENV"
+          done
+          # As in release.yml, prevent Tauri from discovering a newer runner NDK.
+          find "$ANDROID_SDK_ROOT/ndk" -mindepth 1 -maxdepth 1 -type d ! -name "26.3.11579264" -exec rm -rf {} +
+          rm -rf "$ANDROID_SDK_ROOT/ndk-bundle"
+          "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" --version
+      - name: Test the rig's own logic and build the keyboard
+        run: |
+          mkdir -p rig-apks
+          node --test scripts/android-ime-rig/model.test.mjs
+          bash scripts/android-ime-rig/keyboard/build.sh rig-apks/keyboard.apk
+      - run: npm ci
+      - name: Build the x86_64 debug app
+        run: |
+          node scripts/release-workflow-inputs.mjs android-config
+          npx tauri android build --debug --target x86_64 --apk --ci
+          mapfile -t apks < <(find src-tauri/gen/android/app/build/outputs/apk -name '*-debug.apk')
+          [ "${#apks[@]}" -eq 1 ] || { printf 'expected one app APK, found %d\n' "${#apks[@]}" >&2; exit 1; }
+          cp "${apks[0]}" rig-apks/tine.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-ime-rig-apks
+          path: rig-apks
+          if-no-files-found: error
+          retention-days: 7
+
+  type:
+    name: Type (${{ matrix.device.editor }}, API ${{ matrix.device.api }}, ${{ matrix.sequences }})
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        # The plain Android image of 37.2 ships WebView 153. API 36 is the image ci.yml is known to boot
+        # on hosted runners. The classic editor is the control.
+        device:
+          - { api: "37.2", target: default, editor: cm6 }
+          - { api: "37.2", target: default, editor: classic }
+          - { api: "36", target: google_apis, editor: cm6 }
+        # Two files, two emulators: each finishes in about half the time.
+        sequences: [sequences, sequences-voice-input]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v5
+        with:
+          name: android-ime-rig-apks
+          path: rig-apks
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Type, leave the block, compare the file
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          RIG_ONLY: ${{ inputs.only }}
+          RIG_EXITS: ${{ inputs.exits }}
+          RIG_EDITOR: ${{ matrix.device.editor }}
+          RIG_SEQUENCES: ${{ matrix.sequences }}
+        with:
+          api-level: ${{ matrix.device.api }}
+          arch: x86_64
+          target: ${{ matrix.device.target }}
+          ram-size: 4096M
+          emulator-boot-timeout: 900
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash scripts/android-ime-rig/ci.sh rig-apks artifacts/android-ime
+      - name: Result table
+        if: always()
+        run: cat artifacts/android-ime/results.md >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Upload screenshots, logs, files and the table
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.sequences }}-${{ matrix.device.editor }}-api${{ matrix.device.api }}-${{ github.run_attempt }}
+          path: artifacts/android-ime
+          if-no-files-found: warn
+          retention-days: 14
