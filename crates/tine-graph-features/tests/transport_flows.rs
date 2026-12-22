@@ -1,6 +1,6 @@
 use crate::test_host_writer::HostWriter;
 use std::sync::Arc;
-use tine_core::model::{BlockDto, PageDto};
+use tine_index::model::{BlockDto, PageDto};
 use tine_names::{PageId, PageKind};
 use tine_ops::assets;
 use tine_store::{OpenOptions, SaveBase, Store};

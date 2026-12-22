@@ -5,7 +5,7 @@
 //! rule 3). The printed page's embedded blocks come from `WholeGraph::blocks`,
 //! which answers from the exact block-owner index.
 use super::*;
-use tine_core::CorpusPage;
+use tine_index::CorpusPage;
 
 impl<'a> From<Option<&'a str>> for CorpusScope<'a> {
     fn from(name: Option<&'a str>) -> Self {
@@ -43,12 +43,12 @@ impl WholeGraph {
         &self,
         scope: impl Into<CorpusScope<'a>>,
         active_only: bool,
-    ) -> tine_core::Corpus {
+    ) -> tine_index::Corpus {
         let name = match scope.into() {
             CorpusScope::Page(name) => name,
             CorpusScope::BlockIdCandidates(uuid) => {
                 let operand = tine_text::authored::IdOperand::handle(uuid);
-                return tine_core::Corpus {
+                return tine_index::Corpus {
                     pages: self
                         .graph
                         .block_id_candidate_pages(&operand)
@@ -62,7 +62,7 @@ impl WholeGraph {
                                     .contains_key(entry.rel_path_str())
                         })
                         .filter_map(|(entry, document)| {
-                            Some(tine_core::CorpusPage {
+                            Some(tine_index::CorpusPage {
                                 id: entry.rel_path.clone()?,
                                 name: entry.name.clone(),
                                 kind: entry.kind,
@@ -93,7 +93,7 @@ impl WholeGraph {
             pages
                 .iter()
                 .filter_map(|(entry, document)| {
-                    Some(tine_core::CorpusPage {
+                    Some(tine_index::CorpusPage {
                         id: entry.rel_path.clone()?,
                         name: entry.name.clone(),
                         kind: entry.kind,
@@ -102,12 +102,12 @@ impl WholeGraph {
                 })
                 .collect()
         };
-        tine_core::Corpus { pages }
+        tine_index::Corpus { pages }
     }
 
     /// See [`WholeGraph::corpus`]: the parsed pages whose `page_key` is
     /// `name`'s, in page order.
-    pub(super) fn corpus_named(&self, name: &str) -> tine_core::Corpus {
+    pub(super) fn corpus_named(&self, name: &str) -> tine_index::Corpus {
         let key = tine_names::page_key(name);
         let mut found: Vec<(usize, CorpusPage)> = Vec::new();
         for claimant in self._snapshot.names.claimants_named(name) {
@@ -151,7 +151,7 @@ impl WholeGraph {
                 "corpus(Some(name)) drifted from a corpus scan for {name:?}"
             );
         }
-        tine_core::Corpus {
+        tine_index::Corpus {
             pages: found.into_iter().map(|(_, page)| page).collect(),
         }
     }

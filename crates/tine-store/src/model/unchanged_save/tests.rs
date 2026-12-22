@@ -76,13 +76,13 @@ fn the_pure_function_parses_and_serializes_once() {
 fn guarded_save_is_the_single_depth_gate_for_md_and_org_dtos() {
     use crate::{PageRefusal, WholeGraph};
     let nested = |format: Format, depth: usize| -> PageDto {
-        let mut cur = tine_core::model::BlockDto {
+        let mut cur = tine_index::model::BlockDto {
             id: format!("b{}", depth - 1),
             raw: format!("l{}", depth - 1),
             ..Default::default()
         };
         for level in (0..depth - 1).rev() {
-            cur = tine_core::model::BlockDto {
+            cur = tine_index::model::BlockDto {
                 id: format!("b{level}"),
                 raw: format!("l{level}"),
                 children: vec![cur],

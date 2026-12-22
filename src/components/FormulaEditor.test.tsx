@@ -113,7 +113,7 @@ function openValueEditor(expr = '"todo"') {
 describe("FormulaEditor", () => {
   it("K14a/I-20: a graph switch closes the editor and never writes into the new graph", () => {
     // Runtime ids derive from (graph-relative path, sibling path): today's journal's
-    // first block has the SAME id in every graph (crates/tine-core/src/projection.rs).
+    // first block has the SAME id in every graph (crates/tine-index/src/projection.rs).
     const sharedId = "journal-root-0";
     const journal = (): FeedPage => ({ ...page([sharedId]), name: "Sep 28th, 2026", kind: "journal", title: "Sep 28th, 2026" });
     const load = (raw: string) => setDoc({

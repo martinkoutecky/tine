@@ -8,8 +8,8 @@ use tine_engine::transaction::WriteEngine;
 
 use crate::test_host_writer::{HostWriter, SaveRefused};
 use tine_base::format::Format;
-use tine_core::model::{BlockDto, PageDto};
 use tine_engine::{Content, TxOutcome};
+use tine_index::model::{BlockDto, PageDto};
 use tine_names::{PageId, PageKind};
 use tine_pagehost::host_faults::{abort_before, fail, Phase};
 use tine_store::{Area, EditKind, FaultPoint, FileRev, Refusal, SaveBase, Store, StoreError, Why};
@@ -862,12 +862,12 @@ fn hostile_page_content_is_a_refusal_not_an_io_failure() {
     ));
 
     let mut doc = fresh("New", PageKind::Page);
-    let mut nested = tine_core::model::BlockDto {
+    let mut nested = tine_index::model::BlockDto {
         raw: "leaf".into(),
         ..Default::default()
     };
     for _ in 0..513 {
-        nested = tine_core::model::BlockDto {
+        nested = tine_index::model::BlockDto {
             raw: "parent".into(),
             children: vec![nested],
             ..Default::default()

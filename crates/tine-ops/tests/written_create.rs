@@ -2,7 +2,7 @@ use std::fs;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc, Barrier};
 use std::time::Duration;
-use tine_core::model::{BlockDto, PageDto};
+use tine_index::model::{BlockDto, PageDto};
 use tine_names::PageKind;
 use tine_ops::pages::{create_written, written_proposal, WrittenCreate};
 use tine_pagehost::{host_write::AFTER_FLUSH, DraftOwnership, PageHost};

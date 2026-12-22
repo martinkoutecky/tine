@@ -1,6 +1,6 @@
 use crate::reference_occurrences as evidence;
 use tine_config::Config;
-use tine_core::model::ReferenceKind;
+use tine_index::model::ReferenceKind;
 use tine_text::doc::DocBlock;
 
 #[test]

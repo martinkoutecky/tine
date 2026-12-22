@@ -5,8 +5,8 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use tine_core::model::{BacklinkFilterContext, BacklinkFilterTarget, GraphMeta, RefGroup};
-use tine_core::BlockPreview;
+use tine_index::model::{BacklinkFilterContext, BacklinkFilterTarget, GraphMeta, RefGroup};
+use tine_index::BlockPreview;
 use tine_store::{ConfigState, FacetPolicy, QueryError, Served, WholeGraph};
 
 use crate::query_error_wire::query_error;

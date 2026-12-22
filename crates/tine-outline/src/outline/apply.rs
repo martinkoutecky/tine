@@ -106,6 +106,6 @@ pub fn apply_with_policy(
         Verb::InsertEmptyChild { parent, at } => insert_empty_child(&mut cx, parent, *at)?,
         Verb::ReplaceChildOrders { orders } => reorder::replace_child_orders(&mut cx, orders)?,
     }
-    header_root_kept(&cx, verb)?;
+    header::header_root_kept(&cx, verb)?;
     Ok(cx.finish())
 }

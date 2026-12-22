@@ -61,7 +61,7 @@ use validation::{
     validate_page_content, validate_stream,
 };
 
-use tine_core::model::PageDto;
+use tine_index::model::PageDto;
 use tine_text::doc::Document;
 
 #[cfg(test)]
@@ -437,7 +437,7 @@ struct Undo {
 /// ```compile_fail,E0599
 /// use tine_names::PageId;
 /// use tine_store::{EditKind, SaveBase, Store, WriteEngine};
-/// use tine_core::model::PageDto;
+/// use tine_index::model::PageDto;
 /// fn feature_write(store: &Store, page: &PageId, doc: &PageDto) {
 ///     let mut tx = store.transaction(Some(EditKind::ReplacePage));
 ///     tx.save_page(&[EditKind::ReplacePage], page, SaveBase::CreateNew, doc);
@@ -772,7 +772,7 @@ impl<'a> PagePlan<'a> {
     /// the view may be stale; each referrer needs its own file read.
     ///
     /// `read` is the text the caller read at `expected`, if any. With it the
-    /// rewrite is computed once here (`tine_core::refs::rename_rewrite`) and
+    /// rewrite is computed once here (`tine_index::refs::rename_rewrite`) and
     /// reported: [`RewriteEffect::Unchanged`] queues nothing unless `title` is
     /// [`TitleRebind::Own`]; a changing rewrite is kept for preflight, which
     /// still stages the file against `expected` and reuses the kept bytes only

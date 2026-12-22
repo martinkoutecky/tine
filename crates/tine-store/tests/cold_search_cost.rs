@@ -36,7 +36,7 @@ fn a_block_only_first_search_derives_no_page_facts() {
     assert_eq!(result.hits.len(), 1);
     assert!(matches!(
         result.hits[0],
-        tine_core::query_plan::QueryHit::Block { .. }
+        tine_index::query_plan::QueryHit::Block { .. }
     ));
     assert_eq!(
         cost_counters::snapshot().query_facts_derived,

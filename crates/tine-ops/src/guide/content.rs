@@ -1,13 +1,13 @@
 //! Bundled Guide content: the canonical Guide pages and the embedded assets.
 //! Pure data; `tine_ops::guide` writes it into a graph. It sits
-//! downstream of `tine-core` so that editing a Guide page rebuilds only this
+//! downstream of `tine-index` so that editing a Guide page rebuilds only this
 //! crate and its consumers. The new-graph `logseq/config.edn` is not Guide
 //! content: the store writes it for every new graph
 //! (`tine_config::NEW_GRAPH_CONFIG_EDN`).
 
 use std::collections::HashMap;
-use tine_core::model::PageDto;
-use tine_core::projection::markdown_page_dto;
+use tine_index::model::PageDto;
+use tine_index::projection::markdown_page_dto;
 
 #[derive(Debug, Clone, serde::Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]

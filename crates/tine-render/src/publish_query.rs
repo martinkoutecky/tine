@@ -21,7 +21,7 @@ use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
 use std::io;
 use std::path::Path;
-use tine_core::query::{QueryResult, QueryRows};
+use tine_index::query::{QueryResult, QueryRows};
 use tine_names::{page_key, PageKind};
 use tine_query::ir::ExecutionContext;
 use tine_query::wire_parse::{
@@ -177,7 +177,7 @@ fn parse_and_run(
 pub(crate) struct Planned<'a> {
     pub(crate) home_title: &'a str,
     pub(crate) plan: QueryExportPlan,
-    pub(crate) selected: tine_core::Corpus,
+    pub(crate) selected: tine_index::Corpus,
 }
 
 pub(crate) fn resolve_plan<'a>(
@@ -295,7 +295,7 @@ fn resolve_plan_review<'a>(
             .iter()
             .any(|page| page_key(&page.name) == page_key(host))
     });
-    let selected = tine_core::Corpus { pages: chosen };
+    let selected = tine_index::Corpus { pages: chosen };
     let pages: Vec<ExportPage> = selected
         .pages
         .iter()
@@ -401,7 +401,7 @@ fn previous_membership(bytes: Option<Vec<u8>>) -> Option<Vec<String>> {
 fn collect_static(
     store: &Store,
     graph: &WholeGraph,
-    corpus: &tine_core::Corpus,
+    corpus: &tine_index::Corpus,
     sheets: &SheetIndex,
     query_export: bool,
     asset_budget: u64,
@@ -521,7 +521,7 @@ fn app_files(
 /// bytes); no graph writes.
 fn read_export_assets(
     store: &Store,
-    corpus: &tine_core::Corpus,
+    corpus: &tine_index::Corpus,
     budget: u64,
     warnings: &mut Vec<String>,
 ) -> Result<Vec<(String, Vec<u8>)>, tine_store::StoreError> {

@@ -3,7 +3,7 @@
 // gives the recorded answer; and develop's renderer still does what the row
 // records (rendered and clicked for real). A row whose owner answer differs
 // from the renderer's must say which decision or rule explains the change.
-// The Rust side (crates/tine-core/src/local_target_tests.rs) checks the owner,
+// The Rust side (crates/tine-index/src/local_target_tests.rs) checks the owner,
 // the asset collector and export against the same rows.
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";

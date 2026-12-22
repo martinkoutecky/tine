@@ -4,7 +4,7 @@ import { backend } from "./interface/backend";
 import { setGraphMeta } from "./graphSession";
 import { ensureExportsPage, exportsMarker, pageSelectorMacro, pageSelectorQuery, selectorPageName } from "./exportsPage";
 import { EXPORTS_OVERVIEW } from "./interface/wasm/lsdoc_wasm_bytes";
-import selectorFixture from "../crates/tine-core/src/query/fixtures/share/page_selector.json";
+import selectorFixture from "../crates/tine-index/src/query/fixtures/share/page_selector.json";
 
 const created = vi.hoisted(() => ({ calls: [] as [string, unknown][], refuse: new Set<string>() }));
 vi.mock("./document", async (original) => ({

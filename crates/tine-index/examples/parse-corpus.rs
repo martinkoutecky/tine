@@ -7,7 +7,7 @@
 //! frontend wasm parser and the Rust index parser stay identical (guards the
 //! duplicated bullet re-prepend, plan §7C/§3).
 //!
-//! Usage: cargo run -q -p tine-core --example parse-corpus -- <block-raws.json>
+//! Usage: cargo run -q -p tine-index --example parse-corpus -- <block-raws.json>
 
 use serde_json::Value;
 use std::{env, fs};

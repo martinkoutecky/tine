@@ -10,7 +10,7 @@
 
 use std::fs;
 
-use tine_core::model::BlockDto;
+use tine_index::model::BlockDto;
 use tine_names::PageId;
 use tine_store::{EditKind, SaveBase, Store};
 

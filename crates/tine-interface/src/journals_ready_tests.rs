@@ -232,7 +232,7 @@ fn virtual_day(store: &Store, day: Day) -> PageWire {
         id: store.day_file_or_proposal(day),
         day: Some(day.ordinal()),
         proposed: None,
-        doc: tine_core::model::PageDto {
+        doc: tine_index::model::PageDto {
             stamp: None,
             name: title.clone(),
             title,

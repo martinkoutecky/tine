@@ -2,7 +2,7 @@
 
 use serde_json::{json, Value};
 use tine_base::format::Format;
-use tine_core::model::{BlockDto, PageDto};
+use tine_index::model::{BlockDto, PageDto};
 use tine_names::PageId;
 use tine_text::editor_text::{split, HidePolicy};
 

@@ -101,7 +101,7 @@ pub fn unchanged_save(
                 roots: old
                     .roots
                     .iter()
-                    .map(|b| tine_core::projection::dto_block_to_doc(&block_to_dto(b), is_org))
+                    .map(|b| tine_index::projection::dto_block_to_doc(&block_to_dto(b), is_org))
                     .collect(),
                 org: is_org,
             };

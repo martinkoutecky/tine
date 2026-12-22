@@ -14,7 +14,7 @@ impl Config {
     /// The pattern names every field (no `..`), so a new `Config` field does not
     /// compile until it is classified here, and tine-store's
     /// `the_config_key_is_exactly_what_the_build_reads` scans tine-store and
-    /// every tine-core and tine-config function that receives a `Config`: a
+    /// every tine-index and tine-config function that receives a `Config`: a
     /// field read there that is bound `_` below fails it, as does a keyed field
     /// no longer read.
     pub fn build_key(&self) -> [u8; 32] {

@@ -362,7 +362,7 @@ fn short_year_stems_read_like_other_non_date_files() {
 fn a_short_year_file_and_the_padded_day_can_be_edited_separately() {
     use std::sync::Arc;
     use tine_base::format::Format;
-    use tine_core::model::{BlockDto, PageDto};
+    use tine_index::model::{BlockDto, PageDto};
 
     let _guard = crate::integration_lock();
     let day = Day::from_ordinal(261102).unwrap();
@@ -564,7 +564,7 @@ fn configured_file_names_use_their_own_year_field() {
 #[test]
 fn a_short_year_link_reopens_the_page_it_created() {
     use tine_base::format::Format;
-    use tine_core::model::{BlockDto, PageDto};
+    use tine_index::model::{BlockDto, PageDto};
     let _guard = crate::integration_lock();
     let mut missed = Vec::new();
     for (format, config, name, stem, ext) in [

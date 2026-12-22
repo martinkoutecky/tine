@@ -73,7 +73,7 @@ impl Store {
                 id,
                 approved_external_assets,
             } => {
-                if tine_core::projection::may_be_runtime_block_id(id) {
+                if tine_index::projection::may_be_runtime_block_id(id) {
                     return LinkInspection {
                         identity,
                         target_possible: true,

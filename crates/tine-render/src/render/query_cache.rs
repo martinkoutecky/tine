@@ -4,8 +4,8 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
-use tine_core::model::RefGroup;
-use tine_core::query::PageRow;
+use tine_index::model::RefGroup;
+use tine_index::query::PageRow;
 
 #[derive(Clone)]
 pub(crate) struct BoundedGroups {
@@ -85,7 +85,9 @@ impl QueryCache {
                     .map(|s| s.len() + 24)
                     .sum::<usize>(),
             )
-            .saturating_add(tine_core::model::ref_groups_estimated_bytes(&groups.groups))
+            .saturating_add(tine_index::model::ref_groups_estimated_bytes(
+                &groups.groups,
+            ))
             .saturating_add(
                 groups
                     .pages
@@ -106,7 +108,7 @@ impl QueryCache {
 pub(crate) type SharedQueryCache = RefCell<QueryCache>;
 
 use crate::render::RenderGraph;
-use tine_core::query::QueryRows;
+use tine_index::query::QueryRows;
 use tine_query::ir::ExecutionContext;
 use tine_query::wire_parse::{
     anchored_view, bind_current_page, parse_query_pair, QueryTextDialect,

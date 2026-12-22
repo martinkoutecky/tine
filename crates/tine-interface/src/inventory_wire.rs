@@ -3,7 +3,7 @@
 //! commands (`src-tauri/src/commands/discovery.rs`) and the browser core
 //! (`crates/lsdoc-wasm`) serialize through these types.
 use serde::Serialize;
-use tine_core::query_plan::ObjectiveMatchClass;
+use tine_index::query_plan::ObjectiveMatchClass;
 use tine_names::inventory::InventoryScope;
 use tine_names::Row;
 use tine_names::{Day, PageEntry, PageId, Target};

@@ -24,15 +24,6 @@ pub fn parse_block(raw: &str, is_org: bool) -> BlockText {
     BlockText::titled(raw, text_format(is_org))
 }
 
-/// OG-compatible inline references for one block body — the index path. Fed the
-/// re-bulleted form (like OG) so a `TODO [#A]` marker/priority isn't mis-read as
-/// a `#A` tag. Returns page names (original case) + UUID-gated block ids, each
-/// sorted+deduped (`lsdoc::refs`). Tine layers tags::/alias::/namespace + rename
-/// on top of this; `refs.rs` keeps that app-layer.
-pub fn block_refs(raw: &str, is_org: bool) -> lsdoc::ast::Refs {
-    BlockText::projected(raw, text_format(is_org)).1
-}
-
 /// One block body → its read and its references in a SINGLE parse
 /// ([`BlockText::projected`]). `lsdoc::parse` and `lsdoc::refs` each call
 /// `parse_format` internally, so calling both parses the same block twice; this

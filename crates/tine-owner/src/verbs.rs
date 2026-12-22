@@ -550,7 +550,7 @@ const PREVIEW_BYTES: usize = (32 << 20) - 4 * 1024;
 fn host_preview(
     b: &impl Binding,
     page: &PageId,
-    indexed: &tine_core::model::RefGroup,
+    indexed: &tine_index::model::RefGroup,
     uuid: &str,
     max_nodes: usize,
 ) -> Result<Option<Value>, ErrorBody> {
@@ -575,8 +575,8 @@ fn host_preview(
     let mut bytes = PREVIEW_BYTES;
     let blocks: Vec<_> = bounded(root, &mut nodes, &mut bytes).into_iter().collect();
     let emitted = max_nodes - nodes;
-    let preview = tine_core::model::BlockPreview {
-        group: tine_core::model::RefGroup {
+    let preview = tine_index::model::BlockPreview {
+        group: tine_index::model::RefGroup {
             page: indexed.page.clone(),
             kind: indexed.kind,
             format: None,
@@ -602,7 +602,7 @@ fn host_preview(
     Ok(Some(value))
 }
 
-fn node_count(block: &tine_core::model::BlockDto) -> usize {
+fn node_count(block: &tine_index::model::BlockDto) -> usize {
     1 + block.children.iter().map(node_count).sum::<usize>()
 }
 
@@ -610,18 +610,18 @@ fn node_count(block: &tine_core::model::BlockDto) -> usize {
 /// each node charged as the store's projector charges it (id, text,
 /// properties, tags, breadcrumb, overhead).
 fn bounded(
-    block: &tine_core::model::BlockDto,
+    block: &tine_index::model::BlockDto,
     nodes: &mut usize,
     bytes: &mut usize,
-) -> Option<tine_core::model::BlockDto> {
+) -> Option<tine_index::model::BlockDto> {
     if *nodes == 0 || block.raw.len().saturating_add(block.id.len()) > *bytes {
         return None;
     }
-    let mut kept = tine_core::model::BlockDto {
+    let mut kept = tine_index::model::BlockDto {
         children: Vec::new(),
         ..block.clone()
     };
-    let cost = tine_core::model::block_dto_estimated_bytes(&kept);
+    let cost = tine_index::model::block_dto_estimated_bytes(&kept);
     if cost > *bytes {
         return None;
     }

@@ -676,6 +676,7 @@ fn names_table_first_build_probe() {
 /// running a `between` query does not allocate per compared row.
 #[test]
 fn between_query_allocations_do_not_grow_with_row_count() {
+    let _integration_guard = crate::exclusive_integration_lock();
     let make_graph = |rows: usize| {
         let dir = tempfile::tempdir().unwrap();
         fs::create_dir_all(dir.path().join("journals")).unwrap();

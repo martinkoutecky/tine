@@ -51,7 +51,7 @@ try {
   await browser.execute(() => document.querySelector(".query-export-modal .export-btn-primary").click());
   await browser.waitUntil(() => fs.readFileSync(path.join(leaf, "app/snapshot.json"), "utf8").includes("Updated folder sentinel"), { timeout: 30_000 });
   if (fs.existsSync(path.join(leaf, "previous.txt"))) throw new Error("old leaf was not replaced");
-  const recovery = path.join(graph, "logseq/.tine-trash/conflicts");
+  const recovery = path.join(graph, "logseq/.recycle");
   if (!fs.readdirSync(recovery, { recursive: true }).some(name => String(name).endsWith("previous.txt"))) throw new Error("previous export not retained in recovery");
   proof.steps.push("snapshot contains edited source; previous leaf preserved in recovery");
   await browser.$(".quick-share-all").click();

@@ -2,7 +2,7 @@
 //! publishes a new generation. Compare its carried memos against a memo-free
 //! capture of the same parsed pages, and verify an older view stays unchanged.
 
-use tine_core::BlockDto;
+use tine_index::BlockDto;
 use tine_names::PageId;
 use tine_store::test_host_probes as probes;
 use tine_store::{CheckpointWrite, EditKind, OpenOptions, SaveBase, Store};

@@ -118,7 +118,7 @@ export function header_tokens_json(raw: string, is_org: boolean): string;
 /**
  * Whether All pages leaves this name out (a UUID, a drawing, an OG built-in
  * page; I-12: the one answerer, `tine_text::reference_evidence::hidden_from_all_pages`, shared
- * with tine-core).
+ * with tine-index).
  */
 export function hidden_from_all_pages(name: string): boolean;
 
@@ -410,11 +410,11 @@ export function reference_target_name(kind: string, value: string, label: string
 
 /**
  * The lsdoc git tag this wasm was built against (set by `build:wasm` via the
- * `LSDOC_TAG` env, read from tine-core's Cargo.toml — the single source of truth).
+ * `LSDOC_TAG` env, read from tine-index's Cargo.toml — the single source of truth).
  * Surfaced to the frontend for diagnostics; the hard stale-wasm guard lives in the
- * build:wasm script (it refuses to build if this crate's pin ≠ tine-core's pin).
+ * build:wasm script (it refuses to build if this crate's pin ≠ tine-index's pin).
  * See docs/wasm-parse-plan.md §7D.
- * What removing blocks does to block references (`tine_outline::removal_refs`):
+ * What removing blocks does to block references (`tine_outline::outline::removal_refs`):
  * `blocks` is a JSON array of `[raw, isOrg]`. Returns `{targets, removed_with}`.
  */
 export function removal_refs_json(blocks: string, with_content: boolean): string;

@@ -296,7 +296,7 @@ impl GraphSlot {
     }
 }
 
-pub(crate) fn graph_meta(slot: &GraphSlot) -> tine_core::model::GraphMeta {
+pub(crate) fn graph_meta(slot: &GraphSlot) -> tine_index::model::GraphMeta {
     let mut meta = tine_interface::graph_read_wire::graph_meta_wire(
         slot.root_key.display().to_string(),
         &slot.store.config(),

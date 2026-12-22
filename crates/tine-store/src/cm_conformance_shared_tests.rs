@@ -3,7 +3,7 @@
 //! (`tine-graph-features`, the name, alias and published tests). Both crates
 //! include this one file by `#[path]`; it is test-only code. It names the
 //! store crate only as `super::store_crate`, which each includer defines, and
-//! otherwise depends on `tine_core` and `serde_json` alone.
+//! otherwise depends on `tine_index` and `serde_json` alone.
 //!
 //! What lives here: the extraction of Tine's given functions into the bridge's
 //! input (names, titles, aliases, outline, occurrences), the bridge call, the
@@ -31,8 +31,8 @@ use tine_base::format::Format;
 use tine_base::property_key::fold_property_key;
 use tine_config::date::{JournalDate, JournalFormat};
 use tine_config::{Config, FileNameFormat};
-use tine_core::model::RefGroup;
-use tine_core::query::QueryRows;
+use tine_index::model::RefGroup;
+use tine_index::query::QueryRows;
 use tine_names::page_title::page_title_from_preamble;
 use tine_names::{decode_page_name, encode_page_name, page_key, PageId};
 use tine_query::ir::ExecutionContext;

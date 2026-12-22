@@ -3,7 +3,7 @@
 //! read provenance.
 
 use serde::Serialize;
-use tine_core::model::PageDto;
+use tine_index::model::PageDto;
 use tine_names::{Day, PageId, PageKind};
 use tine_store::store::DayDepth;
 use tine_store::Store;

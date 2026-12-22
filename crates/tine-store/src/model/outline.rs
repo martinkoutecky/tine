@@ -16,7 +16,7 @@ pub(crate) fn stamp(doc: &Arc<Document>) -> String {
     if let Some(stamp) = known(&STAMPS.lock().unwrap()) {
         return stamp;
     }
-    let stamp = tine_core::model::PageDto::outline_stamp(&doc.roots);
+    let stamp = tine_index::model::PageDto::outline_stamp(&doc.roots);
     let mut held = STAMPS.lock().unwrap();
     let stamps = held.get_or_insert_with(HashMap::new);
     if stamps.len() == stamps.capacity() {

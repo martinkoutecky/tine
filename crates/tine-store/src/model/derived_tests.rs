@@ -776,7 +776,7 @@ fn release_installed_pages_skip_retain_and_uninstalled_short_circuits() {
         .cloned()
         .expect("uninstalled shifted page must be retained on release");
     let mut visits = 0usize;
-    assert!(!tine_core::projection::visit_doc_runtime_ids(
+    assert!(!tine_index::projection::visit_doc_runtime_ids(
         &retained_doc.roots,
         "pages/a.md",
         |block, id| {

@@ -21,7 +21,7 @@ fn store_at(root: &std::path::Path) -> Store {
 fn save_named(
     store: &std::sync::Arc<Store>,
     name: &str,
-    edit: impl FnOnce(&mut tine_core::model::PageDto),
+    edit: impl FnOnce(&mut tine_index::model::PageDto),
 ) {
     let host_writer = crate::test_host_writer::HostWriter::start(store);
     let id = store
@@ -216,7 +216,7 @@ fn backlinks_include_bare_tags_page_properties() {
 #[test]
 fn search_cache_reflects_saves_and_deletes() {
     let _integration = crate::integration_lock();
-    use tine_core::model::{BlockDto, PageDto};
+    use tine_index::model::{BlockDto, PageDto};
     use tine_names::PageKind;
 
     // Isolated temp graph so we can mutate it freely.
@@ -284,7 +284,7 @@ fn search_cache_reflects_saves_and_deletes() {
 #[test]
 fn search_finds_user_properties_but_ignores_hidden_metadata() {
     let _integration = crate::integration_lock();
-    use tine_core::model::{BlockDto, PageDto};
+    use tine_index::model::{BlockDto, PageDto};
     use tine_names::PageKind;
 
     let root = crate::test_support::fresh_dir("tine-search-meta-");
@@ -673,7 +673,7 @@ fn consecutive_self_saves_do_not_conflict() {
     // conflict. Each save returns the new baseline rev, which the next save passes
     // back (exactly what the frontend does) — so our own write is never mistaken
     // for an external edit.
-    use tine_core::model::{BlockDto, PageDto};
+    use tine_index::model::{BlockDto, PageDto};
     use tine_names::PageKind;
 
     let root = crate::test_support::fresh_dir("tine-selfsave-");
@@ -743,7 +743,7 @@ fn noop_save_does_not_bump_cache_generation() {
     // unchanged page) must NOT bump cache_gen — that key invalidates every
     // memoized query/backlink/derived result, so a no-op re-save would force a
     // whole-graph requery on every open dashboard. A real edit still bumps it.
-    use tine_core::model::{BlockDto, PageDto};
+    use tine_index::model::{BlockDto, PageDto};
     use tine_names::PageKind;
 
     let root = crate::test_support::fresh_dir("tine-noopgen-");
@@ -822,7 +822,7 @@ fn self_write_marker_does_not_outlive_its_save() {
     // later suppress a REAL external change that restores Tine's earlier bytes
     // (a delete+recreate). Before this fix, the stale marker made
     // the recreate look like our own write and it was silently dropped.
-    use tine_core::model::{BlockDto, PageDto};
+    use tine_index::model::{BlockDto, PageDto};
     use tine_names::PageKind;
 
     let root = crate::test_support::fresh_dir("tine-marker-life-");
@@ -888,7 +888,7 @@ fn disk_rev_fast_path_is_fresh_and_detects_external_change() {
     // B1: an unchanged file syncs to a no-op via the disk_rev fast-path (no
     // reparse), but a genuine external edit is still detected — the rev must
     // never mask a change, and the served content must update.
-    use tine_core::model::{BlockDto, PageDto};
+    use tine_index::model::{BlockDto, PageDto};
     use tine_names::PageKind;
 
     let root = crate::test_support::fresh_dir("tine-diskrev-");
@@ -966,7 +966,7 @@ fn self_write_is_not_reported_as_external_change() {
     // report a false external change. Post-save, disk_revs reflects the write and
     // suppresses the poll (the short-lived marker covers only the in-flight
     // window). Uses the multi-line `> quote` shape that surfaced the original bug.
-    use tine_core::model::{BlockDto, PageDto};
+    use tine_index::model::{BlockDto, PageDto};
     use tine_names::PageKind;
 
     let root = crate::test_support::fresh_dir("tine-selfwrite-");

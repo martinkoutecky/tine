@@ -34,7 +34,7 @@ import type {
 import type { ViewSettings } from "./queryView";
 
 const FIXTURE_DIR = fileURLToPath(
-  new URL("../../crates/tine-core/src/query/fixtures/query-ir", import.meta.url),
+  new URL("../../crates/tine-index/src/query/fixtures/query-ir", import.meta.url),
 );
 const read = <T>(name: string): T => JSON.parse(readFileSync(join(FIXTURE_DIR, `${name}.json`), "utf8"));
 

@@ -3,7 +3,7 @@ use tine_store::Store;
 #[test]
 fn b_query_cross_row_atom_uniqueness_and_prefix_matching_reach_the_store() {
     let _integration_guard = crate::integration_lock();
-    use tine_core::query::QueryRows;
+    use tine_index::query::QueryRows;
     use tine_query::ir::{
         Anchor, Attr, CmpOp, ExecutionContext, Filter, Quant, Query, Rel, Source, Value,
         ViewSettings,

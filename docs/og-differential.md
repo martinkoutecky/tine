@@ -27,7 +27,7 @@ master's Rust `tine_core::doc::serialize_with` and
 `scripts/og-master-page-oracle.rs`, copied into the scratch worktree as
 `crates/tine-core/examples/og_diff_pages.rs`.
 It is not a hand-transcribed expectation. The og integration test
-`crates/tine-core/tests/og_differential_pages.rs` invokes og's corresponding
+`crates/tine-index/tests/og_differential_pages.rs` invokes og's corresponding
 Rust serializers and compares byte slices, reporting the page path on failure.
 Nine of ten match at this revision. The baseline difference is
 `pages/Whitespace.md`: master preserves its one leading blank line; og
@@ -57,7 +57,7 @@ cp scripts/og-master-page-oracle.rs test-results/master-ddf408c/crates/tine-core
 cargo run --quiet --release --manifest-path test-results/master-ddf408c/Cargo.toml -p tine-core --example og_diff_pages -- scripts/fixtures/og-differential-pages.json > scripts/fixtures/og-master-pages-golden.json
 cp scripts/og-master-rename-oracle.rs test-results/master-ddf408c/crates/tine-core/examples/og_rename_oracle.rs
 cargo run --quiet --release --manifest-path test-results/master-ddf408c/Cargo.toml -p tine-core --example og_rename_oracle -- scripts/fixtures/og-rename-input.json > scripts/fixtures/og-master-rename-golden.json
-cargo test -p tine-core --test integration og_differential_pages::
+cargo test -p tine-index --test integration og_differential_pages::
 cargo test -p tine-store --test integration og_differential_rename::
 ```
 

@@ -1,0 +1,796 @@
+pub mod tine_index
+pub mod tine_index::corpus
+pub struct tine_index::corpus::Corpus
+pub tine_index::corpus::Corpus::pages: alloc::vec::Vec<tine_index::corpus::CorpusPage>
+impl tine_index::corpus::Corpus
+pub fn tine_index::corpus::Corpus::asset_refs(&self) -> std::collections::hash::set::HashSet<alloc::string::String>
+pub fn tine_index::corpus::Corpus::block_ref_counts(&self) -> std::collections::hash::map::HashMap<alloc::string::String, usize>
+impl core::clone::Clone for tine_index::corpus::Corpus
+pub fn tine_index::corpus::Corpus::clone(&self) -> tine_index::corpus::Corpus
+impl core::default::Default for tine_index::corpus::Corpus
+pub fn tine_index::corpus::Corpus::default() -> tine_index::corpus::Corpus
+pub struct tine_index::corpus::CorpusPage
+pub tine_index::corpus::CorpusPage::document: alloc::sync::Arc<tine_text::doc::Document>
+pub tine_index::corpus::CorpusPage::id: tine_names::identity::PageId
+pub tine_index::corpus::CorpusPage::kind: tine_names::identity::PageKind
+pub tine_index::corpus::CorpusPage::name: alloc::string::String
+impl core::clone::Clone for tine_index::corpus::CorpusPage
+pub fn tine_index::corpus::CorpusPage::clone(&self) -> tine_index::corpus::CorpusPage
+pub mod tine_index::model
+pub enum tine_index::model::ReferenceKind
+pub tine_index::model::ReferenceKind::Explicit
+pub tine_index::model::ReferenceKind::Plain
+impl core::clone::Clone for tine_index::model::ReferenceKind
+pub fn tine_index::model::ReferenceKind::clone(&self) -> tine_index::model::ReferenceKind
+impl core::cmp::Eq for tine_index::model::ReferenceKind
+impl core::cmp::Ord for tine_index::model::ReferenceKind
+pub fn tine_index::model::ReferenceKind::cmp(&self, &tine_index::model::ReferenceKind) -> core::cmp::Ordering
+impl core::cmp::PartialEq for tine_index::model::ReferenceKind
+pub fn tine_index::model::ReferenceKind::eq(&self, &tine_index::model::ReferenceKind) -> bool
+impl core::cmp::PartialOrd for tine_index::model::ReferenceKind
+pub fn tine_index::model::ReferenceKind::partial_cmp(&self, &tine_index::model::ReferenceKind) -> core::option::Option<core::cmp::Ordering>
+impl core::fmt::Debug for tine_index::model::ReferenceKind
+pub fn tine_index::model::ReferenceKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_index::model::ReferenceKind
+impl core::marker::StructuralPartialEq for tine_index::model::ReferenceKind
+impl serde_core::ser::Serialize for tine_index::model::ReferenceKind
+pub fn tine_index::model::ReferenceKind::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_index::model::ReferenceKind
+pub fn tine_index::model::ReferenceKind::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_index::model::AssetInfo
+pub tine_index::model::AssetInfo::modified: core::option::Option<u64>
+pub tine_index::model::AssetInfo::name: alloc::string::String
+pub tine_index::model::AssetInfo::size: u64
+impl core::clone::Clone for tine_index::model::AssetInfo
+pub fn tine_index::model::AssetInfo::clone(&self) -> tine_index::model::AssetInfo
+impl core::fmt::Debug for tine_index::model::AssetInfo
+pub fn tine_index::model::AssetInfo::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_index::model::AssetInfo
+pub fn tine_index::model::AssetInfo::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_index::model::AssetInfo
+pub fn tine_index::model::AssetInfo::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_index::model::BacklinkFilterContext
+pub tine_index::model::BacklinkFilterContext::entries: alloc::vec::Vec<tine_index::model::BacklinkFilterEntry>
+pub tine_index::model::BacklinkFilterContext::truncated: bool
+impl core::clone::Clone for tine_index::model::BacklinkFilterContext
+pub fn tine_index::model::BacklinkFilterContext::clone(&self) -> tine_index::model::BacklinkFilterContext
+impl core::default::Default for tine_index::model::BacklinkFilterContext
+pub fn tine_index::model::BacklinkFilterContext::default() -> tine_index::model::BacklinkFilterContext
+impl core::fmt::Debug for tine_index::model::BacklinkFilterContext
+pub fn tine_index::model::BacklinkFilterContext::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_index::model::BacklinkFilterContext
+pub fn tine_index::model::BacklinkFilterContext::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_index::model::BacklinkFilterContext
+pub fn tine_index::model::BacklinkFilterContext::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_index::model::BacklinkFilterEntry
+pub tine_index::model::BacklinkFilterEntry::block_id: alloc::string::String
+pub tine_index::model::BacklinkFilterEntry::facets: alloc::vec::Vec<alloc::string::String>
+pub tine_index::model::BacklinkFilterEntry::kind: tine_names::identity::PageKind
+pub tine_index::model::BacklinkFilterEntry::page: alloc::string::String
+pub tine_index::model::BacklinkFilterEntry::text: alloc::string::String
+pub tine_index::model::BacklinkFilterEntry::truncated: bool
+impl core::clone::Clone for tine_index::model::BacklinkFilterEntry
+pub fn tine_index::model::BacklinkFilterEntry::clone(&self) -> tine_index::model::BacklinkFilterEntry
+impl core::fmt::Debug for tine_index::model::BacklinkFilterEntry
+pub fn tine_index::model::BacklinkFilterEntry::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_index::model::BacklinkFilterEntry
+pub fn tine_index::model::BacklinkFilterEntry::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_index::model::BacklinkFilterEntry
+pub fn tine_index::model::BacklinkFilterEntry::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_index::model::BacklinkFilterTarget
+pub tine_index::model::BacklinkFilterTarget::block_id: alloc::string::String
+pub tine_index::model::BacklinkFilterTarget::kind: tine_names::identity::PageKind
+pub tine_index::model::BacklinkFilterTarget::page: alloc::string::String
+impl core::clone::Clone for tine_index::model::BacklinkFilterTarget
+pub fn tine_index::model::BacklinkFilterTarget::clone(&self) -> tine_index::model::BacklinkFilterTarget
+impl core::fmt::Debug for tine_index::model::BacklinkFilterTarget
+pub fn tine_index::model::BacklinkFilterTarget::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_index::model::BacklinkFilterTarget
+pub fn tine_index::model::BacklinkFilterTarget::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_index::model::BacklinkFilterTarget
+pub fn tine_index::model::BacklinkFilterTarget::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_index::model::BlockDto
+pub tine_index::model::BlockDto::breadcrumb: alloc::vec::Vec<alloc::string::String>
+pub tine_index::model::BlockDto::children: alloc::vec::Vec<tine_index::model::BlockDto>
+pub tine_index::model::BlockDto::collapsed: bool
+pub tine_index::model::BlockDto::comment: bool
+pub tine_index::model::BlockDto::deadline: core::option::Option<alloc::string::String>
+pub tine_index::model::BlockDto::has_id: core::option::Option<bool>
+pub tine_index::model::BlockDto::heading_level: core::option::Option<u8>
+pub tine_index::model::BlockDto::id: alloc::string::String
+pub tine_index::model::BlockDto::marker: core::option::Option<alloc::string::String>
+pub tine_index::model::BlockDto::own_numbered: bool
+pub tine_index::model::BlockDto::page_preamble: bool
+pub tine_index::model::BlockDto::page_property: bool
+pub tine_index::model::BlockDto::priority: core::option::Option<alloc::string::String>
+pub tine_index::model::BlockDto::properties: alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
+pub tine_index::model::BlockDto::raw: alloc::string::String
+pub tine_index::model::BlockDto::scheduled: core::option::Option<alloc::string::String>
+pub tine_index::model::BlockDto::tags: alloc::vec::Vec<alloc::string::String>
+impl core::clone::Clone for tine_index::model::BlockDto
+pub fn tine_index::model::BlockDto::clone(&self) -> tine_index::model::BlockDto
+impl core::default::Default for tine_index::model::BlockDto
+pub fn tine_index::model::BlockDto::default() -> tine_index::model::BlockDto
+impl core::fmt::Debug for tine_index::model::BlockDto
+pub fn tine_index::model::BlockDto::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_index::model::BlockDto
+pub fn tine_index::model::BlockDto::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_index::model::BlockDto
+pub fn tine_index::model::BlockDto::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_index::model::BlockPreview
+pub tine_index::model::BlockPreview::group: tine_index::model::RefGroup
+pub tine_index::model::BlockPreview::truncated: usize
+impl core::clone::Clone for tine_index::model::BlockPreview
+pub fn tine_index::model::BlockPreview::clone(&self) -> tine_index::model::BlockPreview
+impl core::fmt::Debug for tine_index::model::BlockPreview
+pub fn tine_index::model::BlockPreview::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_index::model::BlockPreview
+pub fn tine_index::model::BlockPreview::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_index::model::BlockPreview
+pub fn tine_index::model::BlockPreview::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_index::model::BoundedRefGroups
+pub tine_index::model::BoundedRefGroups::exceeded: bool
+pub tine_index::model::BoundedRefGroups::groups: alloc::sync::Arc<alloc::vec::Vec<tine_index::model::RefGroup>>
+pub tine_index::model::BoundedRefGroups::total: usize
+impl core::clone::Clone for tine_index::model::BoundedRefGroups
+pub fn tine_index::model::BoundedRefGroups::clone(&self) -> tine_index::model::BoundedRefGroups
+impl core::fmt::Debug for tine_index::model::BoundedRefGroups
+pub fn tine_index::model::BoundedRefGroups::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct tine_index::model::GraphMeta
+pub tine_index::model::GraphMeta::block_hidden_properties: alloc::vec::Vec<alloc::string::String>
+pub tine_index::model::GraphMeta::default_home: core::option::Option<alloc::string::String>
+pub tine_index::model::GraphMeta::default_journal_queries: alloc::vec::Vec<tine_config::JournalQuery>
+pub tine_index::model::GraphMeta::default_journal_template: core::option::Option<alloc::string::String>
+pub tine_index::model::GraphMeta::disable_scheduled_and_deadline_query: bool
+pub tine_index::model::GraphMeta::display_root: alloc::string::String
+pub tine_index::model::GraphMeta::doc_mode_enter_for_new_block: bool
+pub tine_index::model::GraphMeta::enable_journals: bool
+pub tine_index::model::GraphMeta::enable_search_remove_accents: bool
+pub tine_index::model::GraphMeta::enable_timetracking: bool
+pub tine_index::model::GraphMeta::enable_tooltip: bool
+pub tine_index::model::GraphMeta::favorites: alloc::vec::Vec<alloc::string::String>
+pub tine_index::model::GraphMeta::favorites_page: core::option::Option<alloc::string::String>
+pub tine_index::model::GraphMeta::file_name_format: alloc::string::String
+pub tine_index::model::GraphMeta::guide_announced: bool
+pub tine_index::model::GraphMeta::journal_config_diagnostics: alloc::vec::Vec<alloc::string::String>
+pub tine_index::model::GraphMeta::journal_file_name_format: alloc::string::String
+pub tine_index::model::GraphMeta::journal_page_title_format: alloc::string::String
+pub tine_index::model::GraphMeta::journal_title_format_refusal: core::option::Option<tine_config::JournalTitleFormatRefusal>
+pub tine_index::model::GraphMeta::linkable_property_keys: alloc::vec::Vec<alloc::string::String>
+pub tine_index::model::GraphMeta::linked_references_collapsed_threshold: u32
+pub tine_index::model::GraphMeta::logbook_enabled_in_all_blocks: bool
+pub tine_index::model::GraphMeta::logbook_enabled_in_timestamped_blocks: bool
+pub tine_index::model::GraphMeta::logbook_with_second_support: bool
+pub tine_index::model::GraphMeta::logical_outdenting: bool
+pub tine_index::model::GraphMeta::macros: std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>
+pub tine_index::model::GraphMeta::mobile_gestures_disabled_in_block_with_tags: alloc::vec::Vec<alloc::string::String>
+pub tine_index::model::GraphMeta::preferred_format: alloc::string::String
+pub tine_index::model::GraphMeta::preferred_workflow: alloc::string::String
+pub tine_index::model::GraphMeta::property_pages_enabled: bool
+pub tine_index::model::GraphMeta::quick_capture_default_page: core::option::Option<alloc::string::String>
+pub tine_index::model::GraphMeta::quick_capture_insert_today: bool
+pub tine_index::model::GraphMeta::quick_capture_redirect_page: bool
+pub tine_index::model::GraphMeta::quick_capture_template_media: core::option::Option<alloc::string::String>
+pub tine_index::model::GraphMeta::quick_capture_template_text: core::option::Option<alloc::string::String>
+pub tine_index::model::GraphMeta::ref_default_open_blocks_level: i32
+pub tine_index::model::GraphMeta::root: alloc::string::String
+pub tine_index::model::GraphMeta::scheduled_future_days: core::option::Option<i32>
+pub tine_index::model::GraphMeta::session_id: alloc::string::String
+pub tine_index::model::GraphMeta::shortcuts: std::collections::hash::map::HashMap<alloc::string::String, tine_config::ShortcutBinding>
+pub tine_index::model::GraphMeta::show_brackets: bool
+pub tine_index::model::GraphMeta::start_of_week: u32
+impl tine_index::model::GraphMeta
+pub fn tine_index::model::GraphMeta::from_config(alloc::string::String, &tine_config::Config, &tine_config::date::JournalFormat) -> Self
+impl core::clone::Clone for tine_index::model::GraphMeta
+pub fn tine_index::model::GraphMeta::clone(&self) -> tine_index::model::GraphMeta
+impl core::fmt::Debug for tine_index::model::GraphMeta
+pub fn tine_index::model::GraphMeta::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_index::model::GraphMeta
+pub fn tine_index::model::GraphMeta::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_index::model::JournalConflict
+pub tine_index::model::JournalConflict::files: alloc::vec::Vec<tine_index::model::JournalFile>
+pub tine_index::model::JournalConflict::title: alloc::string::String
+impl core::clone::Clone for tine_index::model::JournalConflict
+pub fn tine_index::model::JournalConflict::clone(&self) -> tine_index::model::JournalConflict
+impl core::fmt::Debug for tine_index::model::JournalConflict
+pub fn tine_index::model::JournalConflict::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_index::model::JournalConflict
+pub fn tine_index::model::JournalConflict::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_index::model::JournalConflict
+pub fn tine_index::model::JournalConflict::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_index::model::JournalFile
+pub tine_index::model::JournalFile::canonical: bool
+pub tine_index::model::JournalFile::name: alloc::string::String
+pub tine_index::model::JournalFile::path: alloc::string::String
+pub tine_index::model::JournalFile::preview: alloc::string::String
+pub tine_index::model::JournalFile::preview_error: core::option::Option<alloc::string::String>
+impl core::clone::Clone for tine_index::model::JournalFile
+pub fn tine_index::model::JournalFile::clone(&self) -> tine_index::model::JournalFile
+impl core::fmt::Debug for tine_index::model::JournalFile
+pub fn tine_index::model::JournalFile::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_index::model::JournalFile
+pub fn tine_index::model::JournalFile::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_index::model::JournalFile
+pub fn tine_index::model::JournalFile::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_index::model::PageDto
+pub tine_index::model::PageDto::blocks: alloc::vec::Vec<tine_index::model::BlockDto>
+pub tine_index::model::PageDto::format: tine_base::format::Format
+pub tine_index::model::PageDto::guide: bool
+pub tine_index::model::PageDto::kind: tine_names::identity::PageKind
+pub tine_index::model::PageDto::name: alloc::string::String
+pub tine_index::model::PageDto::pre_block: core::option::Option<alloc::string::String>
+pub tine_index::model::PageDto::read_only: bool
+pub tine_index::model::PageDto::rev: core::option::Option<alloc::string::String>
+pub tine_index::model::PageDto::stamp: core::option::Option<alloc::string::String>
+pub tine_index::model::PageDto::title: alloc::string::String
+impl tine_index::model::PageDto
+pub fn tine_index::model::PageDto::outline_stamp(&[tine_text::doc::DocBlock]) -> alloc::string::String
+impl core::clone::Clone for tine_index::model::PageDto
+pub fn tine_index::model::PageDto::clone(&self) -> tine_index::model::PageDto
+impl core::fmt::Debug for tine_index::model::PageDto
+pub fn tine_index::model::PageDto::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_index::model::PageDto
+pub fn tine_index::model::PageDto::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_index::model::PageDto
+pub fn tine_index::model::PageDto::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_index::model::RefGroup
+pub tine_index::model::RefGroup::blocks: alloc::vec::Vec<tine_index::model::BlockDto>
+pub tine_index::model::RefGroup::evidence: alloc::vec::Vec<tine_index::model::ReferenceBlockEvidence>
+pub tine_index::model::RefGroup::format: core::option::Option<tine_base::format::Format>
+pub tine_index::model::RefGroup::kind: tine_names::identity::PageKind
+pub tine_index::model::RefGroup::page: alloc::string::String
+pub tine_index::model::RefGroup::stamp: core::option::Option<alloc::string::String>
+impl core::clone::Clone for tine_index::model::RefGroup
+pub fn tine_index::model::RefGroup::clone(&self) -> tine_index::model::RefGroup
+impl core::fmt::Debug for tine_index::model::RefGroup
+pub fn tine_index::model::RefGroup::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_index::model::RefGroup
+pub fn tine_index::model::RefGroup::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_index::model::RefGroup
+pub fn tine_index::model::RefGroup::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_index::model::ReferenceBlockEvidence
+pub tine_index::model::ReferenceBlockEvidence::block_id: alloc::string::String
+pub tine_index::model::ReferenceBlockEvidence::occurrences: alloc::vec::Vec<tine_index::model::ReferenceOccurrence>
+pub tine_index::model::ReferenceBlockEvidence::total: usize
+pub tine_index::model::ReferenceBlockEvidence::truncated: bool
+impl core::clone::Clone for tine_index::model::ReferenceBlockEvidence
+pub fn tine_index::model::ReferenceBlockEvidence::clone(&self) -> tine_index::model::ReferenceBlockEvidence
+impl core::cmp::Eq for tine_index::model::ReferenceBlockEvidence
+impl core::cmp::PartialEq for tine_index::model::ReferenceBlockEvidence
+pub fn tine_index::model::ReferenceBlockEvidence::eq(&self, &tine_index::model::ReferenceBlockEvidence) -> bool
+impl core::fmt::Debug for tine_index::model::ReferenceBlockEvidence
+pub fn tine_index::model::ReferenceBlockEvidence::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_index::model::ReferenceBlockEvidence
+impl serde_core::ser::Serialize for tine_index::model::ReferenceBlockEvidence
+pub fn tine_index::model::ReferenceBlockEvidence::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_index::model::ReferenceBlockEvidence
+pub fn tine_index::model::ReferenceBlockEvidence::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_index::model::ReferenceOccurrence
+pub tine_index::model::ReferenceOccurrence::canonical: alloc::string::String
+pub tine_index::model::ReferenceOccurrence::kind: tine_index::model::ReferenceKind
+pub tine_index::model::ReferenceOccurrence::matched_name: alloc::string::String
+pub tine_index::model::ReferenceOccurrence::rule: alloc::string::String
+pub tine_index::model::ReferenceOccurrence::span: tine_index::model::ReferenceSpan
+impl core::clone::Clone for tine_index::model::ReferenceOccurrence
+pub fn tine_index::model::ReferenceOccurrence::clone(&self) -> tine_index::model::ReferenceOccurrence
+impl core::cmp::Eq for tine_index::model::ReferenceOccurrence
+impl core::cmp::PartialEq for tine_index::model::ReferenceOccurrence
+pub fn tine_index::model::ReferenceOccurrence::eq(&self, &tine_index::model::ReferenceOccurrence) -> bool
+impl core::fmt::Debug for tine_index::model::ReferenceOccurrence
+pub fn tine_index::model::ReferenceOccurrence::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_index::model::ReferenceOccurrence
+impl serde_core::ser::Serialize for tine_index::model::ReferenceOccurrence
+pub fn tine_index::model::ReferenceOccurrence::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_index::model::ReferenceOccurrence
+pub fn tine_index::model::ReferenceOccurrence::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_index::model::ReferenceSpan
+pub tine_index::model::ReferenceSpan::end: usize
+pub tine_index::model::ReferenceSpan::start: usize
+impl core::clone::Clone for tine_index::model::ReferenceSpan
+pub fn tine_index::model::ReferenceSpan::clone(&self) -> tine_index::model::ReferenceSpan
+impl core::cmp::Eq for tine_index::model::ReferenceSpan
+impl core::cmp::PartialEq for tine_index::model::ReferenceSpan
+pub fn tine_index::model::ReferenceSpan::eq(&self, &tine_index::model::ReferenceSpan) -> bool
+impl core::fmt::Debug for tine_index::model::ReferenceSpan
+pub fn tine_index::model::ReferenceSpan::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_index::model::ReferenceSpan
+impl core::marker::StructuralPartialEq for tine_index::model::ReferenceSpan
+impl serde_core::ser::Serialize for tine_index::model::ReferenceSpan
+pub fn tine_index::model::ReferenceSpan::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_index::model::ReferenceSpan
+pub fn tine_index::model::ReferenceSpan::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_index::model::SyncConflict
+pub tine_index::model::SyncConflict::base_name: alloc::string::String
+pub tine_index::model::SyncConflict::base_path: core::option::Option<alloc::string::String>
+pub tine_index::model::SyncConflict::kind: tine_names::identity::PageKind
+pub tine_index::model::SyncConflict::path: alloc::string::String
+pub tine_index::model::SyncConflict::preview: alloc::string::String
+pub tine_index::model::SyncConflict::tag: alloc::string::String
+impl core::clone::Clone for tine_index::model::SyncConflict
+pub fn tine_index::model::SyncConflict::clone(&self) -> tine_index::model::SyncConflict
+impl core::fmt::Debug for tine_index::model::SyncConflict
+pub fn tine_index::model::SyncConflict::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_index::model::SyncConflict
+pub fn tine_index::model::SyncConflict::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_index::model::SyncConflict
+pub fn tine_index::model::SyncConflict::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_index::model::TemplateDto
+pub tine_index::model::TemplateDto::blocks: alloc::vec::Vec<tine_index::model::BlockDto>
+pub tine_index::model::TemplateDto::kind: tine_names::identity::PageKind
+pub tine_index::model::TemplateDto::name: alloc::string::String
+pub tine_index::model::TemplateDto::page: alloc::string::String
+impl core::clone::Clone for tine_index::model::TemplateDto
+pub fn tine_index::model::TemplateDto::clone(&self) -> tine_index::model::TemplateDto
+impl core::fmt::Debug for tine_index::model::TemplateDto
+pub fn tine_index::model::TemplateDto::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_index::model::TemplateDto
+pub fn tine_index::model::TemplateDto::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_index::model::TemplateDto
+pub fn tine_index::model::TemplateDto::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_index::model::TrashStats
+pub tine_index::model::TrashStats::bytes: u64
+pub tine_index::model::TrashStats::conflicts: u64
+pub tine_index::model::TrashStats::count: u64
+pub tine_index::model::TrashStats::journals: u64
+pub tine_index::model::TrashStats::other: u64
+pub tine_index::model::TrashStats::pages: u64
+impl core::clone::Clone for tine_index::model::TrashStats
+pub fn tine_index::model::TrashStats::clone(&self) -> tine_index::model::TrashStats
+impl core::default::Default for tine_index::model::TrashStats
+pub fn tine_index::model::TrashStats::default() -> tine_index::model::TrashStats
+impl core::fmt::Debug for tine_index::model::TrashStats
+pub fn tine_index::model::TrashStats::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_index::model::TrashStats
+impl serde_core::ser::Serialize for tine_index::model::TrashStats
+pub fn tine_index::model::TrashStats::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_index::model::TrashStats
+pub fn tine_index::model::TrashStats::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub fn tine_index::model::block_dto_estimated_bytes(&tine_index::model::BlockDto) -> usize
+pub fn tine_index::model::ref_groups_estimated_bytes(&[tine_index::model::RefGroup]) -> usize
+pub mod tine_index::projection
+pub fn tine_index::projection::assign_doc_runtime_ids(&mut [tine_text::doc::DocBlock], &str)
+pub fn tine_index::projection::block_to_bounded_dto(&tine_text::doc::DocBlock, &mut usize, &mut usize) -> core::option::Option<tine_index::model::BlockDto>
+pub fn tine_index::projection::block_to_dto(&tine_text::doc::DocBlock) -> tine_index::model::BlockDto
+pub fn tine_index::projection::block_to_shallow_dto(&tine_text::doc::DocBlock) -> tine_index::model::BlockDto
+pub fn tine_index::projection::dto_block_to_doc(&tine_index::model::BlockDto, bool) -> tine_text::doc::DocBlock
+pub fn tine_index::projection::markdown_page_dto(&str, &str, &str) -> tine_index::model::PageDto
+pub fn tine_index::projection::may_be_runtime_block_id(&str) -> bool
+pub fn tine_index::projection::page_dto_document(&tine_index::model::PageDto, bool) -> tine_text::doc::Document
+pub fn tine_index::projection::subtree_node_count(&tine_text::doc::DocBlock) -> usize
+pub fn tine_index::projection::visit_doc_runtime_ids<'a>(&'a [tine_text::doc::DocBlock], &str, impl core::ops::function::FnMut(&'a tine_text::doc::DocBlock, uuid::Uuid) -> bool) -> bool
+pub mod tine_index::query
+pub enum tine_index::query::QueryRows
+pub tine_index::query::QueryRows::Block
+pub tine_index::query::QueryRows::Block::groups: alloc::vec::Vec<tine_index::model::RefGroup>
+pub tine_index::query::QueryRows::Page
+pub tine_index::query::QueryRows::Page::pages: alloc::vec::Vec<tine_index::query::PageRow>
+impl core::clone::Clone for tine_index::query::QueryRows
+pub fn tine_index::query::QueryRows::clone(&self) -> tine_index::query::QueryRows
+impl core::fmt::Debug for tine_index::query::QueryRows
+pub fn tine_index::query::QueryRows::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_index::query::QueryRows
+pub fn tine_index::query::QueryRows::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_index::query::QueryRows
+pub fn tine_index::query::QueryRows::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_index::query::AdvancedResult
+pub tine_index::query::AdvancedResult::groups: alloc::vec::Vec<tine_index::model::RefGroup>
+pub tine_index::query::AdvancedResult::ignored: alloc::vec::Vec<alloc::string::String>
+pub tine_index::query::AdvancedResult::ran: alloc::vec::Vec<alloc::string::String>
+pub tine_index::query::AdvancedResult::supported: bool
+impl core::clone::Clone for tine_index::query::AdvancedResult
+pub fn tine_index::query::AdvancedResult::clone(&self) -> tine_index::query::AdvancedResult
+impl core::fmt::Debug for tine_index::query::AdvancedResult
+pub fn tine_index::query::AdvancedResult::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_index::query::AdvancedResult
+pub fn tine_index::query::AdvancedResult::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_index::query::AdvancedResult
+pub fn tine_index::query::AdvancedResult::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_index::query::PageRow
+pub tine_index::query::PageRow::journal_day: core::option::Option<i64>
+pub tine_index::query::PageRow::kind: tine_names::identity::PageKind
+pub tine_index::query::PageRow::name: alloc::string::String
+pub tine_index::query::PageRow::path: alloc::string::String
+pub tine_index::query::PageRow::properties: alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
+impl core::clone::Clone for tine_index::query::PageRow
+pub fn tine_index::query::PageRow::clone(&self) -> tine_index::query::PageRow
+impl core::cmp::Eq for tine_index::query::PageRow
+impl core::cmp::PartialEq for tine_index::query::PageRow
+pub fn tine_index::query::PageRow::eq(&self, &tine_index::query::PageRow) -> bool
+impl core::fmt::Debug for tine_index::query::PageRow
+pub fn tine_index::query::PageRow::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_index::query::PageRow
+impl serde_core::ser::Serialize for tine_index::query::PageRow
+pub fn tine_index::query::PageRow::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_index::query::PageRow
+pub fn tine_index::query::PageRow::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_index::query::QueryExportBatch
+pub tine_index::query::QueryExportBatch::omitted_queries: usize
+pub tine_index::query::QueryExportBatch::results: alloc::vec::Vec<tine_index::query::QueryExportResult>
+impl core::clone::Clone for tine_index::query::QueryExportBatch
+pub fn tine_index::query::QueryExportBatch::clone(&self) -> tine_index::query::QueryExportBatch
+impl core::fmt::Debug for tine_index::query::QueryExportBatch
+pub fn tine_index::query::QueryExportBatch::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_index::query::QueryExportBatch
+pub fn tine_index::query::QueryExportBatch::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_index::query::QueryExportBatch
+pub fn tine_index::query::QueryExportBatch::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_index::query::QueryExportResult
+pub tine_index::query::QueryExportResult::groups: alloc::vec::Vec<tine_index::model::RefGroup>
+pub tine_index::query::QueryExportResult::key: alloc::string::String
+pub tine_index::query::QueryExportResult::omitted_nodes: usize
+pub tine_index::query::QueryExportResult::shown: usize
+pub tine_index::query::QueryExportResult::total: usize
+impl core::clone::Clone for tine_index::query::QueryExportResult
+pub fn tine_index::query::QueryExportResult::clone(&self) -> tine_index::query::QueryExportResult
+impl core::fmt::Debug for tine_index::query::QueryExportResult
+pub fn tine_index::query::QueryExportResult::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_index::query::QueryExportResult
+pub fn tine_index::query::QueryExportResult::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_index::query::QueryExportResult
+pub fn tine_index::query::QueryExportResult::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_index::query::QueryExportSpec
+pub tine_index::query::QueryExportSpec::dialect: tine_query::parse::QueryDialect
+pub tine_index::query::QueryExportSpec::key: alloc::string::String
+pub tine_index::query::QueryExportSpec::query: alloc::string::String
+impl core::clone::Clone for tine_index::query::QueryExportSpec
+pub fn tine_index::query::QueryExportSpec::clone(&self) -> tine_index::query::QueryExportSpec
+impl core::fmt::Debug for tine_index::query::QueryExportSpec
+pub fn tine_index::query::QueryExportSpec::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_index::query::QueryExportSpec
+pub fn tine_index::query::QueryExportSpec::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_index::query::QueryExportSpec
+pub fn tine_index::query::QueryExportSpec::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_index::query::QueryResult
+pub tine_index::query::QueryResult::as_of_day: core::option::Option<i64>
+pub tine_index::query::QueryResult::diagnostics: alloc::vec::Vec<tine_query::ir::Diagnostic>
+pub tine_index::query::QueryResult::exceeded: bool
+pub tine_index::query::QueryResult::matched_total: core::option::Option<usize>
+pub tine_index::query::QueryResult::report: tine_query::ir::QueryReport
+pub tine_index::query::QueryResult::rows: tine_index::query::QueryRows
+pub tine_index::query::QueryResult::statistics: core::option::Option<tine_query::ir::QueryStatistics>
+pub tine_index::query::QueryResult::total: usize
+impl core::clone::Clone for tine_index::query::QueryResult
+pub fn tine_index::query::QueryResult::clone(&self) -> tine_index::query::QueryResult
+impl core::fmt::Debug for tine_index::query::QueryResult
+pub fn tine_index::query::QueryResult::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_index::query::QueryResult
+pub fn tine_index::query::QueryResult::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_index::query::QueryResult
+pub fn tine_index::query::QueryResult::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub mod tine_index::query_plan
+pub enum tine_index::query_plan::ObjectiveMatchClass
+pub tine_index::query_plan::ObjectiveMatchClass::BodyEvidence
+pub tine_index::query_plan::ObjectiveMatchClass::Exact
+pub tine_index::query_plan::ObjectiveMatchClass::Fuzzy
+pub tine_index::query_plan::ObjectiveMatchClass::Prefix
+pub tine_index::query_plan::ObjectiveMatchClass::Substring
+pub tine_index::query_plan::ObjectiveMatchClass::Transliteration
+impl tine_index::query_plan::ObjectiveMatchClass
+pub fn tine_index::query_plan::ObjectiveMatchClass::rank(self) -> i32
+impl core::clone::Clone for tine_index::query_plan::ObjectiveMatchClass
+pub fn tine_index::query_plan::ObjectiveMatchClass::clone(&self) -> tine_index::query_plan::ObjectiveMatchClass
+impl core::cmp::Eq for tine_index::query_plan::ObjectiveMatchClass
+impl core::cmp::PartialEq for tine_index::query_plan::ObjectiveMatchClass
+pub fn tine_index::query_plan::ObjectiveMatchClass::eq(&self, &tine_index::query_plan::ObjectiveMatchClass) -> bool
+impl core::fmt::Debug for tine_index::query_plan::ObjectiveMatchClass
+pub fn tine_index::query_plan::ObjectiveMatchClass::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_index::query_plan::ObjectiveMatchClass
+impl core::marker::StructuralPartialEq for tine_index::query_plan::ObjectiveMatchClass
+impl serde_core::ser::Serialize for tine_index::query_plan::ObjectiveMatchClass
+pub fn tine_index::query_plan::ObjectiveMatchClass::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_index::query_plan::ObjectiveMatchClass
+pub fn tine_index::query_plan::ObjectiveMatchClass::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum tine_index::query_plan::QueryHit
+pub tine_index::query_plan::QueryHit::Block
+pub tine_index::query_plan::QueryHit::Block::block: tine_index::model::BlockDto
+pub tine_index::query_plan::QueryHit::Block::display_text: alloc::string::String
+pub tine_index::query_plan::QueryHit::Block::evidence: alloc::vec::Vec<tine_index::query_plan::MatchEvidence>
+pub tine_index::query_plan::QueryHit::Block::is_comment: bool
+pub tine_index::query_plan::QueryHit::Block::kind: tine_names::identity::PageKind
+pub tine_index::query_plan::QueryHit::Block::match_class: tine_index::query_plan::ObjectiveMatchClass
+pub tine_index::query_plan::QueryHit::Block::page: alloc::string::String
+pub tine_index::query_plan::QueryHit::Block::path: tine_names::identity::PageId
+pub tine_index::query_plan::QueryHit::Block::score: i32
+pub tine_index::query_plan::QueryHit::Block::stamp: core::option::Option<alloc::string::String>
+pub tine_index::query_plan::QueryHit::Page
+pub tine_index::query_plan::QueryHit::Page::display_text: alloc::string::String
+pub tine_index::query_plan::QueryHit::Page::evidence: alloc::vec::Vec<tine_index::query_plan::MatchEvidence>
+pub tine_index::query_plan::QueryHit::Page::is_comment: bool
+pub tine_index::query_plan::QueryHit::Page::match_class: tine_index::query_plan::ObjectiveMatchClass
+pub tine_index::query_plan::QueryHit::Page::matched_alias: core::option::Option<alloc::string::String>
+pub tine_index::query_plan::QueryHit::Page::page: tine_names::identity::PageEntry
+pub tine_index::query_plan::QueryHit::Page::row: core::option::Option<tine_index::query::PageRow>
+pub tine_index::query_plan::QueryHit::Page::score: i32
+impl core::clone::Clone for tine_index::query_plan::QueryHit
+pub fn tine_index::query_plan::QueryHit::clone(&self) -> tine_index::query_plan::QueryHit
+impl core::fmt::Debug for tine_index::query_plan::QueryHit
+pub fn tine_index::query_plan::QueryHit::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_index::query_plan::QueryHit
+pub fn tine_index::query_plan::QueryHit::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_index::query_plan::QueryHit
+pub fn tine_index::query_plan::QueryHit::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum tine_index::query_plan::TextField
+pub tine_index::query_plan::TextField::PageName
+pub tine_index::query_plan::TextField::VisibleContent
+impl core::clone::Clone for tine_index::query_plan::TextField
+pub fn tine_index::query_plan::TextField::clone(&self) -> tine_index::query_plan::TextField
+impl core::cmp::Eq for tine_index::query_plan::TextField
+impl core::cmp::PartialEq for tine_index::query_plan::TextField
+pub fn tine_index::query_plan::TextField::eq(&self, &tine_index::query_plan::TextField) -> bool
+impl core::fmt::Debug for tine_index::query_plan::TextField
+pub fn tine_index::query_plan::TextField::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_index::query_plan::TextField
+impl core::marker::StructuralPartialEq for tine_index::query_plan::TextField
+impl serde_core::ser::Serialize for tine_index::query_plan::TextField
+pub fn tine_index::query_plan::TextField::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_index::query_plan::TextField
+pub fn tine_index::query_plan::TextField::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub enum tine_index::query_plan::TextMatchMode
+pub tine_index::query_plan::TextMatchMode::Contains
+pub tine_index::query_plan::TextMatchMode::Fragments
+pub tine_index::query_plan::TextMatchMode::Fuzzy
+pub tine_index::query_plan::TextMatchMode::Phrase
+pub tine_index::query_plan::TextMatchMode::Regex
+pub tine_index::query_plan::TextMatchMode::Words
+impl core::clone::Clone for tine_index::query_plan::TextMatchMode
+pub fn tine_index::query_plan::TextMatchMode::clone(&self) -> tine_index::query_plan::TextMatchMode
+impl core::cmp::Eq for tine_index::query_plan::TextMatchMode
+impl core::cmp::PartialEq for tine_index::query_plan::TextMatchMode
+pub fn tine_index::query_plan::TextMatchMode::eq(&self, &tine_index::query_plan::TextMatchMode) -> bool
+impl core::fmt::Debug for tine_index::query_plan::TextMatchMode
+pub fn tine_index::query_plan::TextMatchMode::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_index::query_plan::TextMatchMode
+impl core::marker::StructuralPartialEq for tine_index::query_plan::TextMatchMode
+impl serde_core::ser::Serialize for tine_index::query_plan::TextMatchMode
+pub fn tine_index::query_plan::TextMatchMode::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_index::query_plan::TextMatchMode
+pub fn tine_index::query_plan::TextMatchMode::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_index::query_plan::ExplainNode
+pub tine_index::query_plan::ExplainNode::children: alloc::vec::Vec<tine_index::query_plan::ExplainNode>
+pub tine_index::query_plan::ExplainNode::clause_id: core::option::Option<u32>
+pub tine_index::query_plan::ExplainNode::description: alloc::string::String
+impl core::clone::Clone for tine_index::query_plan::ExplainNode
+pub fn tine_index::query_plan::ExplainNode::clone(&self) -> tine_index::query_plan::ExplainNode
+impl core::cmp::Eq for tine_index::query_plan::ExplainNode
+impl core::cmp::PartialEq for tine_index::query_plan::ExplainNode
+pub fn tine_index::query_plan::ExplainNode::eq(&self, &tine_index::query_plan::ExplainNode) -> bool
+impl core::fmt::Debug for tine_index::query_plan::ExplainNode
+pub fn tine_index::query_plan::ExplainNode::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_index::query_plan::ExplainNode
+impl serde_core::ser::Serialize for tine_index::query_plan::ExplainNode
+pub fn tine_index::query_plan::ExplainNode::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_index::query_plan::ExplainNode
+pub fn tine_index::query_plan::ExplainNode::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_index::query_plan::MatchEvidence
+pub tine_index::query_plan::MatchEvidence::clause_id: u32
+pub tine_index::query_plan::MatchEvidence::field: tine_index::query_plan::TextField
+pub tine_index::query_plan::MatchEvidence::mode: tine_index::query_plan::TextMatchMode
+pub tine_index::query_plan::MatchEvidence::score: core::option::Option<i32>
+pub tine_index::query_plan::MatchEvidence::spans: alloc::vec::Vec<tine_index::query_plan::MatchSpan>
+impl core::clone::Clone for tine_index::query_plan::MatchEvidence
+pub fn tine_index::query_plan::MatchEvidence::clone(&self) -> tine_index::query_plan::MatchEvidence
+impl core::cmp::Eq for tine_index::query_plan::MatchEvidence
+impl core::cmp::PartialEq for tine_index::query_plan::MatchEvidence
+pub fn tine_index::query_plan::MatchEvidence::eq(&self, &tine_index::query_plan::MatchEvidence) -> bool
+impl core::fmt::Debug for tine_index::query_plan::MatchEvidence
+pub fn tine_index::query_plan::MatchEvidence::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_index::query_plan::MatchEvidence
+impl serde_core::ser::Serialize for tine_index::query_plan::MatchEvidence
+pub fn tine_index::query_plan::MatchEvidence::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_index::query_plan::MatchEvidence
+pub fn tine_index::query_plan::MatchEvidence::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_index::query_plan::MatchSpan
+pub tine_index::query_plan::MatchSpan::end: usize
+pub tine_index::query_plan::MatchSpan::start: usize
+impl core::clone::Clone for tine_index::query_plan::MatchSpan
+pub fn tine_index::query_plan::MatchSpan::clone(&self) -> tine_index::query_plan::MatchSpan
+impl core::cmp::Eq for tine_index::query_plan::MatchSpan
+impl core::cmp::PartialEq for tine_index::query_plan::MatchSpan
+pub fn tine_index::query_plan::MatchSpan::eq(&self, &tine_index::query_plan::MatchSpan) -> bool
+impl core::fmt::Debug for tine_index::query_plan::MatchSpan
+pub fn tine_index::query_plan::MatchSpan::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_index::query_plan::MatchSpan
+impl core::marker::StructuralPartialEq for tine_index::query_plan::MatchSpan
+impl serde_core::ser::Serialize for tine_index::query_plan::MatchSpan
+pub fn tine_index::query_plan::MatchSpan::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_index::query_plan::MatchSpan
+pub fn tine_index::query_plan::MatchSpan::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_index::query_plan::QueryDiagnostic
+pub tine_index::query_plan::QueryDiagnostic::code: alloc::string::String
+pub tine_index::query_plan::QueryDiagnostic::message: alloc::string::String
+pub tine_index::query_plan::QueryDiagnostic::span: core::option::Option<tine_index::query_plan::MatchSpan>
+impl core::clone::Clone for tine_index::query_plan::QueryDiagnostic
+pub fn tine_index::query_plan::QueryDiagnostic::clone(&self) -> tine_index::query_plan::QueryDiagnostic
+impl core::cmp::Eq for tine_index::query_plan::QueryDiagnostic
+impl core::cmp::PartialEq for tine_index::query_plan::QueryDiagnostic
+pub fn tine_index::query_plan::QueryDiagnostic::eq(&self, &tine_index::query_plan::QueryDiagnostic) -> bool
+impl core::fmt::Debug for tine_index::query_plan::QueryDiagnostic
+pub fn tine_index::query_plan::QueryDiagnostic::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_index::query_plan::QueryDiagnostic
+impl serde_core::ser::Serialize for tine_index::query_plan::QueryDiagnostic
+pub fn tine_index::query_plan::QueryDiagnostic::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_index::query_plan::QueryDiagnostic
+pub fn tine_index::query_plan::QueryDiagnostic::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_index::query_plan::QueryExecution
+pub tine_index::query_plan::QueryExecution::cancelled: bool
+pub tine_index::query_plan::QueryExecution::diagnostics: alloc::vec::Vec<tine_index::query_plan::QueryDiagnostic>
+pub tine_index::query_plan::QueryExecution::explanation: tine_index::query_plan::QueryExplanation
+pub tine_index::query_plan::QueryExecution::has_more: tine_index::query_plan::QueryHasMore
+pub tine_index::query_plan::QueryExecution::hits: alloc::vec::Vec<tine_index::query_plan::QueryHit>
+impl core::clone::Clone for tine_index::query_plan::QueryExecution
+pub fn tine_index::query_plan::QueryExecution::clone(&self) -> tine_index::query_plan::QueryExecution
+impl core::fmt::Debug for tine_index::query_plan::QueryExecution
+pub fn tine_index::query_plan::QueryExecution::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_index::query_plan::QueryExecution
+pub fn tine_index::query_plan::QueryExecution::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_index::query_plan::QueryExecution
+pub fn tine_index::query_plan::QueryExecution::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_index::query_plan::QueryExplanation
+pub tine_index::query_plan::QueryExplanation::branches: alloc::vec::Vec<tine_index::query_plan::ExplainNode>
+impl core::clone::Clone for tine_index::query_plan::QueryExplanation
+pub fn tine_index::query_plan::QueryExplanation::clone(&self) -> tine_index::query_plan::QueryExplanation
+impl core::cmp::Eq for tine_index::query_plan::QueryExplanation
+impl core::cmp::PartialEq for tine_index::query_plan::QueryExplanation
+pub fn tine_index::query_plan::QueryExplanation::eq(&self, &tine_index::query_plan::QueryExplanation) -> bool
+impl core::fmt::Debug for tine_index::query_plan::QueryExplanation
+pub fn tine_index::query_plan::QueryExplanation::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_index::query_plan::QueryExplanation
+impl serde_core::ser::Serialize for tine_index::query_plan::QueryExplanation
+pub fn tine_index::query_plan::QueryExplanation::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_index::query_plan::QueryExplanation
+pub fn tine_index::query_plan::QueryExplanation::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_index::query_plan::QueryHasMore
+pub tine_index::query_plan::QueryHasMore::blocks: bool
+pub tine_index::query_plan::QueryHasMore::pages: bool
+impl core::clone::Clone for tine_index::query_plan::QueryHasMore
+pub fn tine_index::query_plan::QueryHasMore::clone(&self) -> tine_index::query_plan::QueryHasMore
+impl core::default::Default for tine_index::query_plan::QueryHasMore
+pub fn tine_index::query_plan::QueryHasMore::default() -> tine_index::query_plan::QueryHasMore
+impl core::fmt::Debug for tine_index::query_plan::QueryHasMore
+pub fn tine_index::query_plan::QueryHasMore::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_index::query_plan::QueryHasMore
+pub fn tine_index::query_plan::QueryHasMore::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_index::query_plan::QueryHasMore
+pub fn tine_index::query_plan::QueryHasMore::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_index::BlockDto
+pub tine_index::BlockDto::breadcrumb: alloc::vec::Vec<alloc::string::String>
+pub tine_index::BlockDto::children: alloc::vec::Vec<tine_index::model::BlockDto>
+pub tine_index::BlockDto::collapsed: bool
+pub tine_index::BlockDto::comment: bool
+pub tine_index::BlockDto::deadline: core::option::Option<alloc::string::String>
+pub tine_index::BlockDto::has_id: core::option::Option<bool>
+pub tine_index::BlockDto::heading_level: core::option::Option<u8>
+pub tine_index::BlockDto::id: alloc::string::String
+pub tine_index::BlockDto::marker: core::option::Option<alloc::string::String>
+pub tine_index::BlockDto::own_numbered: bool
+pub tine_index::BlockDto::page_preamble: bool
+pub tine_index::BlockDto::page_property: bool
+pub tine_index::BlockDto::priority: core::option::Option<alloc::string::String>
+pub tine_index::BlockDto::properties: alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
+pub tine_index::BlockDto::raw: alloc::string::String
+pub tine_index::BlockDto::scheduled: core::option::Option<alloc::string::String>
+pub tine_index::BlockDto::tags: alloc::vec::Vec<alloc::string::String>
+impl core::clone::Clone for tine_index::model::BlockDto
+pub fn tine_index::model::BlockDto::clone(&self) -> tine_index::model::BlockDto
+impl core::default::Default for tine_index::model::BlockDto
+pub fn tine_index::model::BlockDto::default() -> tine_index::model::BlockDto
+impl core::fmt::Debug for tine_index::model::BlockDto
+pub fn tine_index::model::BlockDto::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_index::model::BlockDto
+pub fn tine_index::model::BlockDto::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_index::model::BlockDto
+pub fn tine_index::model::BlockDto::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_index::BlockPreview
+pub tine_index::BlockPreview::group: tine_index::model::RefGroup
+pub tine_index::BlockPreview::truncated: usize
+impl core::clone::Clone for tine_index::model::BlockPreview
+pub fn tine_index::model::BlockPreview::clone(&self) -> tine_index::model::BlockPreview
+impl core::fmt::Debug for tine_index::model::BlockPreview
+pub fn tine_index::model::BlockPreview::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_index::model::BlockPreview
+pub fn tine_index::model::BlockPreview::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_index::model::BlockPreview
+pub fn tine_index::model::BlockPreview::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_index::Corpus
+pub tine_index::Corpus::pages: alloc::vec::Vec<tine_index::corpus::CorpusPage>
+impl tine_index::corpus::Corpus
+pub fn tine_index::corpus::Corpus::asset_refs(&self) -> std::collections::hash::set::HashSet<alloc::string::String>
+pub fn tine_index::corpus::Corpus::block_ref_counts(&self) -> std::collections::hash::map::HashMap<alloc::string::String, usize>
+impl core::clone::Clone for tine_index::corpus::Corpus
+pub fn tine_index::corpus::Corpus::clone(&self) -> tine_index::corpus::Corpus
+impl core::default::Default for tine_index::corpus::Corpus
+pub fn tine_index::corpus::Corpus::default() -> tine_index::corpus::Corpus
+pub struct tine_index::CorpusPage
+pub tine_index::CorpusPage::document: alloc::sync::Arc<tine_text::doc::Document>
+pub tine_index::CorpusPage::id: tine_names::identity::PageId
+pub tine_index::CorpusPage::kind: tine_names::identity::PageKind
+pub tine_index::CorpusPage::name: alloc::string::String
+impl core::clone::Clone for tine_index::corpus::CorpusPage
+pub fn tine_index::corpus::CorpusPage::clone(&self) -> tine_index::corpus::CorpusPage
+pub struct tine_index::GraphMeta
+pub tine_index::GraphMeta::block_hidden_properties: alloc::vec::Vec<alloc::string::String>
+pub tine_index::GraphMeta::default_home: core::option::Option<alloc::string::String>
+pub tine_index::GraphMeta::default_journal_queries: alloc::vec::Vec<tine_config::JournalQuery>
+pub tine_index::GraphMeta::default_journal_template: core::option::Option<alloc::string::String>
+pub tine_index::GraphMeta::disable_scheduled_and_deadline_query: bool
+pub tine_index::GraphMeta::display_root: alloc::string::String
+pub tine_index::GraphMeta::doc_mode_enter_for_new_block: bool
+pub tine_index::GraphMeta::enable_journals: bool
+pub tine_index::GraphMeta::enable_search_remove_accents: bool
+pub tine_index::GraphMeta::enable_timetracking: bool
+pub tine_index::GraphMeta::enable_tooltip: bool
+pub tine_index::GraphMeta::favorites: alloc::vec::Vec<alloc::string::String>
+pub tine_index::GraphMeta::favorites_page: core::option::Option<alloc::string::String>
+pub tine_index::GraphMeta::file_name_format: alloc::string::String
+pub tine_index::GraphMeta::guide_announced: bool
+pub tine_index::GraphMeta::journal_config_diagnostics: alloc::vec::Vec<alloc::string::String>
+pub tine_index::GraphMeta::journal_file_name_format: alloc::string::String
+pub tine_index::GraphMeta::journal_page_title_format: alloc::string::String
+pub tine_index::GraphMeta::journal_title_format_refusal: core::option::Option<tine_config::JournalTitleFormatRefusal>
+pub tine_index::GraphMeta::linkable_property_keys: alloc::vec::Vec<alloc::string::String>
+pub tine_index::GraphMeta::linked_references_collapsed_threshold: u32
+pub tine_index::GraphMeta::logbook_enabled_in_all_blocks: bool
+pub tine_index::GraphMeta::logbook_enabled_in_timestamped_blocks: bool
+pub tine_index::GraphMeta::logbook_with_second_support: bool
+pub tine_index::GraphMeta::logical_outdenting: bool
+pub tine_index::GraphMeta::macros: std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>
+pub tine_index::GraphMeta::mobile_gestures_disabled_in_block_with_tags: alloc::vec::Vec<alloc::string::String>
+pub tine_index::GraphMeta::preferred_format: alloc::string::String
+pub tine_index::GraphMeta::preferred_workflow: alloc::string::String
+pub tine_index::GraphMeta::property_pages_enabled: bool
+pub tine_index::GraphMeta::quick_capture_default_page: core::option::Option<alloc::string::String>
+pub tine_index::GraphMeta::quick_capture_insert_today: bool
+pub tine_index::GraphMeta::quick_capture_redirect_page: bool
+pub tine_index::GraphMeta::quick_capture_template_media: core::option::Option<alloc::string::String>
+pub tine_index::GraphMeta::quick_capture_template_text: core::option::Option<alloc::string::String>
+pub tine_index::GraphMeta::ref_default_open_blocks_level: i32
+pub tine_index::GraphMeta::root: alloc::string::String
+pub tine_index::GraphMeta::scheduled_future_days: core::option::Option<i32>
+pub tine_index::GraphMeta::session_id: alloc::string::String
+pub tine_index::GraphMeta::shortcuts: std::collections::hash::map::HashMap<alloc::string::String, tine_config::ShortcutBinding>
+pub tine_index::GraphMeta::show_brackets: bool
+pub tine_index::GraphMeta::start_of_week: u32
+impl tine_index::model::GraphMeta
+pub fn tine_index::model::GraphMeta::from_config(alloc::string::String, &tine_config::Config, &tine_config::date::JournalFormat) -> Self
+impl core::clone::Clone for tine_index::model::GraphMeta
+pub fn tine_index::model::GraphMeta::clone(&self) -> tine_index::model::GraphMeta
+impl core::fmt::Debug for tine_index::model::GraphMeta
+pub fn tine_index::model::GraphMeta::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_index::model::GraphMeta
+pub fn tine_index::model::GraphMeta::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub struct tine_index::PageDto
+pub tine_index::PageDto::blocks: alloc::vec::Vec<tine_index::model::BlockDto>
+pub tine_index::PageDto::format: tine_base::format::Format
+pub tine_index::PageDto::guide: bool
+pub tine_index::PageDto::kind: tine_names::identity::PageKind
+pub tine_index::PageDto::name: alloc::string::String
+pub tine_index::PageDto::pre_block: core::option::Option<alloc::string::String>
+pub tine_index::PageDto::read_only: bool
+pub tine_index::PageDto::rev: core::option::Option<alloc::string::String>
+pub tine_index::PageDto::stamp: core::option::Option<alloc::string::String>
+pub tine_index::PageDto::title: alloc::string::String
+impl tine_index::model::PageDto
+pub fn tine_index::model::PageDto::outline_stamp(&[tine_text::doc::DocBlock]) -> alloc::string::String
+impl core::clone::Clone for tine_index::model::PageDto
+pub fn tine_index::model::PageDto::clone(&self) -> tine_index::model::PageDto
+impl core::fmt::Debug for tine_index::model::PageDto
+pub fn tine_index::model::PageDto::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_index::model::PageDto
+pub fn tine_index::model::PageDto::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_index::model::PageDto
+pub fn tine_index::model::PageDto::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_index::RefGroup
+pub tine_index::RefGroup::blocks: alloc::vec::Vec<tine_index::model::BlockDto>
+pub tine_index::RefGroup::evidence: alloc::vec::Vec<tine_index::model::ReferenceBlockEvidence>
+pub tine_index::RefGroup::format: core::option::Option<tine_base::format::Format>
+pub tine_index::RefGroup::kind: tine_names::identity::PageKind
+pub tine_index::RefGroup::page: alloc::string::String
+pub tine_index::RefGroup::stamp: core::option::Option<alloc::string::String>
+impl core::clone::Clone for tine_index::model::RefGroup
+pub fn tine_index::model::RefGroup::clone(&self) -> tine_index::model::RefGroup
+impl core::fmt::Debug for tine_index::model::RefGroup
+pub fn tine_index::model::RefGroup::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for tine_index::model::RefGroup
+pub fn tine_index::model::RefGroup::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_index::model::RefGroup
+pub fn tine_index::model::RefGroup::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>

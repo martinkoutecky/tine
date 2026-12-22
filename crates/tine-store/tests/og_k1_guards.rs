@@ -90,7 +90,7 @@ fn fixed_byte_prefixes_are_checked_throughout_core_and_store() {
     // tine-guide, tine-config and tine-query hold code that moved out of
     // tine-core and stays under its guard.
     for source in [
-        "tine-core/src",
+        "tine-index/src",
         "tine-ops/src/guide",
         "tine-config/src",
         "tine-query/src",

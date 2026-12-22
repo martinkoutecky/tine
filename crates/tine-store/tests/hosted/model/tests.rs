@@ -7,9 +7,9 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Arc;
 use tine_base::format::Format;
-use tine_core::model::BlockDto;
-use tine_core::model::PageDto;
 use tine_engine::transaction::WriteEngine;
+use tine_index::model::BlockDto;
+use tine_index::model::PageDto;
 use tine_names::PageKind;
 use tine_store::test_host_probes as probes;
 use tine_store::WholeGraph;
@@ -352,7 +352,7 @@ fn completion_reference_baseline_survives_live_save_and_reload() {
 
 /// The advanced bridge's answer at its 20,000-row and 32 MiB bounds (the
 /// view's public `query`, which runs the snapshot's memoized advanced query).
-fn advanced_result(snapshot: &WholeGraph, source: &str) -> tine_core::query::AdvancedResult {
+fn advanced_result(snapshot: &WholeGraph, source: &str) -> tine_index::query::AdvancedResult {
     match snapshot
         .query(source, tine_store::QueryDialect::Advanced)
         .unwrap()
@@ -366,7 +366,7 @@ fn advanced_cached_arc(
     snapshot: &WholeGraph,
     source: &str,
     max_rows: usize,
-) -> Arc<tine_core::query::AdvancedResult> {
+) -> Arc<tine_index::query::AdvancedResult> {
     let max_bytes = 32 * 1024 * 1024;
     match probes::view_advanced_query_memo(snapshot, source, max_rows, max_bytes) {
         Some(result) => result,
@@ -382,25 +382,25 @@ trait Bounded {
         query: &str,
         rows: usize,
         bytes: usize,
-    ) -> tine_core::model::BoundedRefGroups;
+    ) -> tine_index::model::BoundedRefGroups;
     fn backlinks_bounded(
         &self,
         name: &str,
         rows: usize,
         bytes: usize,
-    ) -> tine_core::model::BoundedRefGroups;
+    ) -> tine_index::model::BoundedRefGroups;
     fn unlinked_refs_bounded(
         &self,
         name: &str,
         rows: usize,
         bytes: usize,
-    ) -> tine_core::model::BoundedRefGroups;
+    ) -> tine_index::model::BoundedRefGroups;
     fn block_referrers_bounded(
         &self,
         uuid: &str,
         rows: usize,
         bytes: usize,
-    ) -> tine_core::model::BoundedRefGroups;
+    ) -> tine_index::model::BoundedRefGroups;
 }
 
 impl Bounded for WholeGraph {
@@ -409,7 +409,7 @@ impl Bounded for WholeGraph {
         query: &str,
         rows: usize,
         bytes: usize,
-    ) -> tine_core::model::BoundedRefGroups {
+    ) -> tine_index::model::BoundedRefGroups {
         probes::view_bounded(self, "simple_query", query, rows, bytes)
     }
     fn backlinks_bounded(
@@ -417,7 +417,7 @@ impl Bounded for WholeGraph {
         name: &str,
         rows: usize,
         bytes: usize,
-    ) -> tine_core::model::BoundedRefGroups {
+    ) -> tine_index::model::BoundedRefGroups {
         probes::view_bounded(self, "backlinks", name, rows, bytes)
     }
     fn unlinked_refs_bounded(
@@ -425,7 +425,7 @@ impl Bounded for WholeGraph {
         name: &str,
         rows: usize,
         bytes: usize,
-    ) -> tine_core::model::BoundedRefGroups {
+    ) -> tine_index::model::BoundedRefGroups {
         probes::view_bounded(self, "unlinked", name, rows, bytes)
     }
     fn block_referrers_bounded(
@@ -433,7 +433,7 @@ impl Bounded for WholeGraph {
         uuid: &str,
         rows: usize,
         bytes: usize,
-    ) -> tine_core::model::BoundedRefGroups {
+    ) -> tine_index::model::BoundedRefGroups {
         probes::view_bounded(self, "referrers", uuid, rows, bytes)
     }
 }
@@ -3417,7 +3417,7 @@ fn warmed_duplicate_name_cache_keeps_physical_owners_distinct() {
         assert_eq!(
             hits.iter().any(|hit| matches!(
                 hit,
-                tine_core::query_plan::QueryHit::Block { path: hit_path, .. } if hit_path == path
+                tine_index::query_plan::QueryHit::Block { path: hit_path, .. } if hit_path == path
             )),
             path == logical_winner_rel,
             "search includes only the active claimant; physical reads still retain {path:?}"

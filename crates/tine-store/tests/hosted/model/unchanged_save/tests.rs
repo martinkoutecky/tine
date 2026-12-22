@@ -220,12 +220,12 @@ fn preamble_drop_refusal_keeps_develop_untrimmed_any_format_set() {
         let mut dto = read.doc.clone();
         dto.pre_block = None;
         dto.blocks = vec![
-            tine_core::model::BlockDto {
+            tine_index::model::BlockDto {
                 id: "b1".into(),
                 raw: first_raw.into(),
                 ..Default::default()
             },
-            tine_core::model::BlockDto {
+            tine_index::model::BlockDto {
                 id: "b2".into(),
                 raw: "after".into(),
                 ..Default::default()
@@ -279,12 +279,12 @@ fn preamble_drop_refusal_keeps_develop_untrimmed_any_format_set() {
 #[test]
 fn new_markdown_page_promotes_trailing_newline_first_root_header() {
     let _integration = crate::integration_lock();
-    let save_new = |rel: &str, blocks: Vec<tine_core::model::BlockDto>| -> String {
+    let save_new = |rel: &str, blocks: Vec<tine_index::model::BlockDto>| -> String {
         let dir = crate::test_support::fresh_dir("tine-d1-promote-");
         fs::create_dir_all(dir.join("pages")).unwrap();
         let store = Arc::new(tine_store::Store::open(&dir, Default::default()).unwrap().0);
         let id = PageId::from(rel);
-        let dto = tine_core::model::PageDto {
+        let dto = tine_index::model::PageDto {
             stamp: None,
             name: "d1".into(),
             kind: tine_names::PageKind::Page,
@@ -313,7 +313,7 @@ fn new_markdown_page_promotes_trailing_newline_first_root_header() {
     // Solo childless first root `title:: X\n` promotes into unbulleted preamble.
     let solo = save_new(
         "pages/d1-solo.md",
-        vec![tine_core::model::BlockDto {
+        vec![tine_index::model::BlockDto {
             id: "b1".into(),
             raw: "title:: X\n".into(),
             ..Default::default()
@@ -325,12 +325,12 @@ fn new_markdown_page_promotes_trailing_newline_first_root_header() {
     let with_tail = save_new(
         "pages/d1-tail.md",
         vec![
-            tine_core::model::BlockDto {
+            tine_index::model::BlockDto {
                 id: "b1".into(),
                 raw: "title:: X\n".into(),
                 ..Default::default()
             },
-            tine_core::model::BlockDto {
+            tine_index::model::BlockDto {
                 id: "b2".into(),
                 raw: "tail".into(),
                 ..Default::default()
@@ -342,10 +342,10 @@ fn new_markdown_page_promotes_trailing_newline_first_root_header() {
     // Control: a first root with children is never promoted.
     let with_child = save_new(
         "pages/d1-child.md",
-        vec![tine_core::model::BlockDto {
+        vec![tine_index::model::BlockDto {
             id: "b1".into(),
             raw: "title:: X\n".into(),
-            children: vec![tine_core::model::BlockDto {
+            children: vec![tine_index::model::BlockDto {
                 id: "c1".into(),
                 raw: "child".into(),
                 ..Default::default()

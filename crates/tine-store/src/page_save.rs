@@ -7,7 +7,7 @@ use std::io;
 use std::path::Path;
 
 use tine_base::io_error::IoError;
-use tine_core::model::PageDto;
+use tine_index::model::PageDto;
 use tine_names::{FileId, PageId};
 use tine_text::doc::Document;
 

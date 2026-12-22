@@ -235,7 +235,7 @@ export function parseJournalWith(s: string, fmt: string): JournalDateParts | nul
 const parsedDays: ({file:string; title:string; input:string; parts:JournalDateParts|null} | undefined)[] = Array(64);
 let parsedDaySlot = 0;
 
-/** The graph's one date answerer, `tine_core::date::JournalFormat::parse`
+/** The graph's one date answerer, `tine_index::date::JournalFormat::parse`
  * run through wasm (the same Rust code the backend runs; D-20261102-JDL: the
  * native list, the configured file-name format included). Explicit formats,
  * for callers that are not the open graph (the browser mock). O(name), no I/O. */

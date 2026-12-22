@@ -1,5 +1,5 @@
 import { iconName } from "./names";
-import propertyName from "../crates/tine-core/src/page_icon_property.txt?raw";
+import propertyName from "../crates/tine-index/src/page_icon_property.txt?raw";
 import { parserReady } from "./text/parse";
 import { mime_from_path, page_file_format, parse_inline_json } from "./interface/wasm/lsdoc_wasm";
 import type { Inline } from "./text/ast";

@@ -541,7 +541,11 @@ fn a_namespace_rename_in_a_settled_graph_syncs_the_trash_once_per_child() {
     );
     // Exactly the first-use case's ten, less the trash folder's three
     // ancestors: pin() only bounds above, and a lost sync is a protocol change.
-    assert_eq!(counts[2], ("fsyncs", 7), "{few:?} vs {many:?}");
+    // Windows counts six: it writes no custody marker (three fewer) and cannot
+    // witness the ancestors, so it bills the whole chain (`.recycle`, `logseq`,
+    // the root). None of those three is a flush there (`sync_directory_witness`).
+    let fsyncs = if cfg!(windows) { 6 } else { 7 };
+    assert_eq!(counts[2], ("fsyncs", fsyncs), "{few:?} vs {many:?}");
 }
 
 /// PC-3, shared rename map and O(1) title match. A namespace rename queues

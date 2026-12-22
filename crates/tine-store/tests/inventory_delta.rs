@@ -224,7 +224,7 @@ struct Delta {
 fn save(
     store: &Arc<Store>,
     id: &str,
-    edit: impl FnOnce(&mut tine_core::model::PageDto),
+    edit: impl FnOnce(&mut tine_index::model::PageDto),
 ) -> (bool, Option<Vec<Delta>>) {
     let id = PageId::from(id);
     let sub = store.subscribe();
@@ -269,7 +269,7 @@ fn apply(held: &mut BTreeMap<(bool, String, String), String>, delta: &Delta) {
     held.extend(image(&delta.entries));
 }
 
-fn set_block(raw: &str) -> impl FnOnce(&mut tine_core::model::PageDto) + '_ {
+fn set_block(raw: &str) -> impl FnOnce(&mut tine_index::model::PageDto) + '_ {
     move |doc| doc.blocks[0].raw = raw.to_owned()
 }
 
@@ -328,7 +328,7 @@ fn fileless_dates_are_one_journal_in_full_and_incremental_inventory() {
             let tine_store::IrAnswer::Result(result) = answer else {
                 panic!("page result")
             };
-            let tine_core::query::QueryRows::Page { pages } = result.rows else {
+            let tine_index::query::QueryRows::Page { pages } = result.rows else {
                 panic!("page rows")
             };
             let page = pages
@@ -511,7 +511,7 @@ fn a_date_named_pages_file_is_the_day_and_its_alias_delta_patches() {
         else {
             panic!("title reference query")
         };
-        let shape = |groups: &[tine_core::model::RefGroup]| {
+        let shape = |groups: &[tine_index::model::RefGroup]| {
             groups
                 .iter()
                 .map(|group| (group.page.clone(), group.blocks.len()))
@@ -617,7 +617,7 @@ fn assert_patch_edit(
     store: &Arc<Store>,
     id: &str,
     raw: &str,
-    edit: impl FnOnce(&mut tine_core::model::PageDto),
+    edit: impl FnOnce(&mut tine_index::model::PageDto),
 ) -> usize {
     let before = inventory(store);
     let mut held = before.clone();
@@ -709,7 +709,7 @@ fn deltas_track_aliases_spellings_journals_and_namespaces() {
     // Own alias edits: a new alias, a second owner of an existing alias,
     // then removal.
     let alias = |pre: Option<&'static str>| {
-        move |doc: &mut tine_core::model::PageDto| doc.pre_block = pre.map(str::to_owned)
+        move |doc: &mut tine_index::model::PageDto| doc.pre_block = pre.map(str::to_owned)
     };
     for pre in [Some("alias:: Fresh Alias"), Some("alias:: Nick"), None] {
         let mut held = inventory(&store);
@@ -1041,7 +1041,7 @@ fn a_delta_keeps_the_link_answer_fresh() {
         })
     };
     let pre = |text: Option<&'static str>| {
-        move |doc: &mut tine_core::model::PageDto| doc.pre_block = text.map(str::to_owned)
+        move |doc: &mut tine_index::model::PageDto| doc.pre_block = text.map(str::to_owned)
     };
     let steps: [(&str, Option<&'static str>); 4] = [
         ("journals/2026_06_27.md", Some("alias:: Launch")),
@@ -1529,7 +1529,7 @@ fn real_file_opening_is_independent_of_content_and_alias_edits() {
         ("pages/Notes.md", "- [[ML]]\n"),
         ("pages/ML.md", ""),
     ]);
-    let step = |store: &Arc<Store>, id: &str, edit: &dyn Fn(&mut tine_core::model::PageDto)| {
+    let step = |store: &Arc<Store>, id: &str, edit: &dyn Fn(&mut tine_index::model::PageDto)| {
         let mut held = inventory(store);
         let (changed, deltas) = save(store, id, |doc| edit(doc));
         match deltas {
@@ -1542,8 +1542,8 @@ fn real_file_opening_is_independent_of_content_and_alias_edits() {
     };
     assert_eq!(window_link(&store, "ML").0, "ML");
     let typed = |text: &'static str| {
-        move |doc: &mut tine_core::model::PageDto| {
-            doc.blocks = vec![tine_core::model::BlockDto {
+        move |doc: &mut tine_index::model::PageDto| {
+            doc.blocks = vec![tine_index::model::BlockDto {
                 raw: text.to_owned(),
                 ..Default::default()
             }];
@@ -1560,7 +1560,7 @@ fn real_file_opening_is_independent_of_content_and_alias_edits() {
     );
     assert_eq!(window_link(&store, "ML"), ("ML".into(), false));
     let pre = |text: Option<&'static str>| {
-        move |doc: &mut tine_core::model::PageDto| doc.pre_block = text.map(str::to_owned)
+        move |doc: &mut tine_index::model::PageDto| doc.pre_block = text.map(str::to_owned)
     };
     assert!(!step(&store, "pages/Machine Learning.md", &pre(None)));
     assert_eq!(window_link(&store, "ML"), ("ML".into(), false));
@@ -1972,7 +1972,7 @@ fn an_alias_month_travels_in_the_delta() {
         ("pages/Owner.md", "- owner\n"),
     ]);
     let pre = |text: Option<&'static str>| {
-        move |doc: &mut tine_core::model::PageDto| doc.pre_block = text.map(str::to_owned)
+        move |doc: &mut tine_index::model::PageDto| doc.pre_block = text.map(str::to_owned)
     };
     let day = (page("2026/11"), true);
     assert_eq!(tree_place(&store, true, "2026/11/02"), day);

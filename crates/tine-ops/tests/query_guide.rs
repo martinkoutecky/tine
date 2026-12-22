@@ -27,6 +27,7 @@ fn tql(source: &str) -> Query {
 
 #[test]
 fn comment_output_choice_is_in_the_onboarding_guide() {
+    let _integration_guard = crate::integration_lock();
     let guide = include_str!("../src/guide/templates/share-pages.md");
     for expected in [
         "Include comments",
@@ -42,6 +43,7 @@ fn comment_output_choice_is_in_the_onboarding_guide() {
 
 #[test]
 fn folder_query_home_is_explained_in_the_onboarding_guide() {
+    let _integration_guard = crate::integration_lock();
     let guide = include_str!("../src/guide/templates/share-pages.md");
     assert!(guide.contains("query's result count in your graph"));
     assert!(guide.contains("runs live on the export's home page"));
@@ -50,6 +52,7 @@ fn folder_query_home_is_explained_in_the_onboarding_guide() {
 
 #[test]
 fn gh852_recognised_result_sorts_are_in_the_onboarding_guide() {
+    let _integration_guard = crate::integration_lock();
     let model = include_str!("../src/guide/templates/query-model.md");
     assert!(model.contains(FIRST));
     assert!(model.contains("(get h :block/scheduled (get h :block/deadline))"));
@@ -63,6 +66,7 @@ fn gh852_recognised_result_sorts_are_in_the_onboarding_guide() {
 
 #[test]
 fn audit_rn_b_guide_names_binding_refusal_edn_strings_and_static_notices() {
+    let _integration_guard = crate::integration_lock();
     let page = tine_ops::guide::bundled_guide_pages()
         .into_iter()
         .find(|page| page.title == "Reference/Tine query model")
@@ -86,6 +90,7 @@ fn audit_rn_b_guide_names_binding_refusal_edn_strings_and_static_notices() {
 /// anonymized graph contains no `{{query}}` at all, so it cannot supply one.
 #[test]
 fn the_shipped_query_corpus_round_trips_through_the_tql_printer() {
+    let _integration_guard = crate::integration_lock();
     const CORPUS: &[&str] = &[
         include_str!("../src/guide/templates/showcase.md"),
         include_str!("../src/guide/templates/sheets.md"),

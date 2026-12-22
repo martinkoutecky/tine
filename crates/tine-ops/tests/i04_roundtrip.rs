@@ -2,7 +2,7 @@ use crate::test_host_writer::HostWriter;
 use std::fs;
 use std::path::Path;
 use tine_base::format::Format;
-use tine_core::model::{BlockDto, PageDto};
+use tine_index::model::{BlockDto, PageDto};
 use tine_names::{PageId, PageKind};
 use tine_ops::pages;
 use tine_pagehost::RestoreFile;

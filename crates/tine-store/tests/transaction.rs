@@ -6,9 +6,9 @@ use std::sync::{mpsc, Arc, Barrier};
 use std::time::Duration;
 
 use tine_base::format::Format;
-use tine_core::model::{BlockDto, PageDto};
 use tine_engine::transaction::WriteEngine;
 use tine_engine::{Content, RenameMap, RewriteEffect, StepResult, TitleRebind, TxOutcome};
+use tine_index::model::{BlockDto, PageDto};
 use tine_names::{FileId, PageId, PageKind};
 use tine_store::{Area, FileRev, OpenOptions, Refusal, SaveBase, Store, WatchMode, Why};
 

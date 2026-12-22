@@ -3,7 +3,7 @@
 use std::ops::Range;
 use std::sync::OnceLock;
 use tine_base::property_key::fold_property_key;
-use tine_core::model::{ReferenceKind, ReferenceOccurrence, ReferenceSpan};
+use tine_index::model::{ReferenceKind, ReferenceOccurrence, ReferenceSpan};
 use tine_names::{page_key, refs};
 use tine_text::reference_evidence::{ProjectedPageRef, ReferenceSource};
 

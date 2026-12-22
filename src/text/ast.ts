@@ -1,7 +1,7 @@
 // lsdoc AST — TypeScript mirror of the FROZEN serde wire contract.
 // ===========================================================================
 // This is a HAND-MAINTAINED 1:1 mirror of lsdoc's serde-serialized parse tree,
-// for deserializing what the Rust backend (`tine-core`) sends per block. The
+// for deserializing what the Rust backend (`tine-index`) sends per block. The
 // authoritative sources, in priority order, are:
 //
 //   1. the lsdoc repo's src/projection.rs — the Rust types (serde attrs)

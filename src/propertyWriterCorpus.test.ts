@@ -12,7 +12,7 @@ import { pageProperties } from "./render/block";
 // model that produced the bug - so a packet touching a save path takes a real
 // graph as an acceptance gate. That gate is worth nothing if it is a one-off
 // script that vanishes with the packet. This is the TypeScript analogue of
-// `crates/tine-core/src/direct_move_recovery_corpus_tests.rs`, whose `#[ignore]`
+// `crates/tine-index/src/direct_move_recovery_corpus_tests.rs`, whose `#[ignore]`
 // is spelled `describe.skipIf` here: absent ANON_GRAPH it does not run, and it
 // is never part of the fast loop.
 //

@@ -7,7 +7,7 @@
 //! a `((uuid))` there counts as a block referrer. Page properties in the same
 //! pre-block stay page-property rows.
 
-use tine_core::model::BlockDto;
+use tine_index::model::BlockDto;
 use tine_store::Store;
 
 /// The row flag, read off the wire shape (the window reads the same).

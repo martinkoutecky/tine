@@ -1,7 +1,7 @@
 //! Event names and payloads shared by the native app and its windows.
 
 use serde::Serialize;
-use tine_core::model::GraphMeta;
+use tine_index::model::GraphMeta;
 use tine_interface::graph_change_wire::GraphChange;
 use tine_names::PageKind;
 use tine_ops::pages::RenameReport;

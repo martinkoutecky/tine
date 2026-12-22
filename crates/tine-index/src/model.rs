@@ -502,8 +502,7 @@ impl PageDto {
             }
             hash
         }
-        let seed = tine_base::hash::FNV1A64_OFFSET_BASIS;
-        format!("{:016x}", feed(roots, seed))
+        format!("{:016x}", feed(roots, tine_base::hash::fnv1a64(&[])))
     }
 }
 /// Effective graph settings returned when opening a store.

@@ -332,7 +332,7 @@ describe("filterValueLabel: the row's value cell holds VALUES", () => {
 describe("filterLabel is total over the IR", () => {
   const fixture = JSON.parse(
     readFileSync(
-      join(fileURLToPath(new URL("../..", import.meta.url)), "crates/tine-core/src/query/fixtures/query-ir/filter.json"),
+      join(fileURLToPath(new URL("../..", import.meta.url)), "crates/tine-index/src/query/fixtures/query-ir/filter.json"),
       "utf8",
     ),
   ) as Filter;

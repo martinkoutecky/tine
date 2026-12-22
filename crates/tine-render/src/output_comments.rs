@@ -2,7 +2,7 @@
 //! admitted blocks once, dropping a root's entire thread; page roots stay body
 //! blocks. No I/O or live-document mutations. The predicate is the editor's
 //! Rust discriminator, also used by the window through wasm.
-use tine_core::{model::BlockDto, CorpusPage};
+use tine_index::{model::BlockDto, CorpusPage};
 use tine_text::doc::DocBlock;
 
 #[cfg(test)]

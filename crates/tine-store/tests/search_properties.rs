@@ -1,5 +1,5 @@
 use std::sync::{atomic::AtomicBool, Arc};
-use tine_core::query_plan::QueryHit;
+use tine_index::query_plan::QueryHit;
 use tine_store::{Cancel, QueryDialect, QueryResult, SearchRequest, Store};
 
 #[test]

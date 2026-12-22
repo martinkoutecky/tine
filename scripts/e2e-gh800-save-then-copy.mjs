@@ -139,8 +139,8 @@ try {
     const p = path.join(dir, entry.name);
     return entry.isDirectory() ? recoverable(p, want) : fs.readFileSync(p, "utf8") === want;
   });
-  assert.ok(recoverable(path.join(graph, "logseq/.tine-trash"), copyText), "the folded copy is not recoverable");
-  assert.ok(recoverable(path.join(graph, "logseq/.tine-trash"), diskBefore), "the disk version replaced by the live resolution is not recoverable");
+  assert.ok(recoverable(path.join(graph, "logseq/.recycle"), copyText), "the folded copy is not recoverable");
+  assert.ok(recoverable(path.join(graph, "logseq/.recycle"), diskBefore), "the disk version replaced by the live resolution is not recoverable");
   shot("resolved.png");
   fs.writeFileSync(path.join(out, "proof.json"), JSON.stringify({ ...proof, outcome: "PASS", merged, resolved }, null, 2));
   console.log(`PASS GH800-SAVE-THEN-COPY: ${out}`);

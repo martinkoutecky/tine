@@ -21,14 +21,14 @@ wasm-opt = ["-Oz", "--reorder-functions"]
 [features]
 core = ["dep:tine-store", "dep:tine-interface", "dep:tine-pagehost", "tine-ops/store"]
 # The differential reader test adds decoded observations to query_edn_json.
-edn-oracle = ["tine-core/test-faults"]
+edn-oracle = ["tine-index/test-faults"]
 
 [dependencies]
 unicode-normalization = "0.1"
 # The core's own modules (dates, EDN, render facets, reference evidence, ...),
 # which this crate once compiled in by path.
 tine-config = { path = "../tine-config" }
-tine-core = { path = "../tine-core" }
+tine-index = { path = "../tine-index" }
 # The page-name key (`page_identity_key`); page and file identity (the browser graph).
 tine-names = { path = "../tine-names" }
 # The PDF key (`pdf_asset_key`).

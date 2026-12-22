@@ -2606,7 +2606,7 @@ dependencies = [
  "serde_json",
  "tine-base",
  "tine-config",
- "tine-core",
+ "tine-index",
  "tine-interface",
  "tine-names",
  "tine-ops",
@@ -5150,9 +5150,9 @@ dependencies = [
  "tempfile",
  "tine-base",
  "tine-config",
- "tine-core",
  "tine-engine",
  "tine-files",
+ "tine-index",
  "tine-interface",
  "tine-ios-folder-picker-native",
  "tine-ios-native-integrations",
@@ -5206,33 +5206,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "tine-core"
-version = "0.10.0-beta.3"
-dependencies = [
- "chrono",
- "lsdoc",
- "memchr",
- "postcard",
- "pretty_assertions",
- "regex",
- "serde",
- "serde_json",
- "sha2",
- "tine-base",
- "tine-config",
- "tine-core",
- "tine-names",
- "tine-outline",
- "tine-query",
- "tine-text",
- "ts-rs",
- "unicode-normalization",
- "unicode-segmentation",
- "url",
- "uuid",
-]
-
-[[package]]
 name = "tine-engine"
 version = "0.10.0-beta.3"
 dependencies = [
@@ -5240,8 +5213,8 @@ dependencies = [
  "tempfile",
  "tine-base",
  "tine-config",
- "tine-core",
  "tine-files",
+ "tine-index",
  "tine-names",
  "tine-pagehost",
  "tine-store",
@@ -5275,9 +5248,9 @@ dependencies = [
  "tempfile",
  "tine-base",
  "tine-config",
- "tine-core",
  "tine-engine",
  "tine-files",
+ "tine-index",
  "tine-interface",
  "tine-names",
  "tine-ops",
@@ -5292,6 +5265,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "tine-index"
+version = "0.10.0-beta.3"
+dependencies = [
+ "chrono",
+ "lsdoc",
+ "memchr",
+ "postcard",
+ "pretty_assertions",
+ "regex",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tine-base",
+ "tine-config",
+ "tine-index",
+ "tine-names",
+ "tine-query",
+ "tine-text",
+ "ts-rs",
+ "unicode-normalization",
+ "unicode-segmentation",
+ "url",
+ "uuid",
+]
+
+[[package]]
 name = "tine-interface"
 version = "0.10.0-beta.3"
 dependencies = [
@@ -5300,7 +5299,7 @@ dependencies = [
  "tempfile",
  "tine-base",
  "tine-config",
- "tine-core",
+ "tine-index",
  "tine-interface-macros",
  "tine-names",
  "tine-query",
@@ -5364,8 +5363,8 @@ dependencies = [
  "tempfile",
  "tine-base",
  "tine-config",
- "tine-core",
  "tine-engine",
+ "tine-index",
  "tine-names",
  "tine-ops",
  "tine-outline",
@@ -5408,9 +5407,9 @@ dependencies = [
  "tempfile",
  "tine-base",
  "tine-config",
- "tine-core",
  "tine-engine",
  "tine-files",
+ "tine-index",
  "tine-interface",
  "tine-names",
  "tine-ops",
@@ -5443,9 +5442,9 @@ dependencies = [
  "tempfile",
  "tine-base",
  "tine-config",
- "tine-core",
  "tine-engine",
  "tine-files",
+ "tine-index",
  "tine-names",
  "tine-pagehost",
  "tine-query",
@@ -5496,7 +5495,7 @@ dependencies = [
  "time",
  "tine-base",
  "tine-config",
- "tine-core",
+ "tine-index",
  "tine-interface",
  "tine-names",
  "tine-ops",
@@ -5531,9 +5530,9 @@ dependencies = [
  "tempfile",
  "tine-base",
  "tine-config",
- "tine-core",
  "tine-engine",
  "tine-files",
+ "tine-index",
  "tine-interface",
  "tine-names",
  "tine-ops",
@@ -5559,8 +5558,8 @@ version = "0.10.0-beta.3"
 dependencies = [
  "serde_json",
  "tempfile",
- "tine-core",
  "tine-engine",
+ "tine-index",
  "tine-names",
  "tine-pagehost",
  "tine-store",

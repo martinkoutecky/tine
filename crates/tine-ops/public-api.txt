@@ -22,12 +22,12 @@ pub const tine_ops::assets::ASSET_INGRESS_MAX_BYTES: usize
 pub const tine_ops::assets::ASSET_INGRESS_MAX_MIB: usize
 pub const tine_ops::assets::MAX_PHOTO_BYTES: u64
 pub const tine_ops::assets::MAX_RECORDING_BYTES: u64
-pub fn tine_ops::assets::asset_trash_stats(&tine_store::store::Store) -> core::result::Result<tine_core::model::TrashStats, tine_store::store::StoreError>
+pub fn tine_ops::assets::asset_trash_stats(&tine_store::store::Store) -> core::result::Result<tine_index::model::TrashStats, tine_store::store::StoreError>
 pub fn tine_ops::assets::choose_import_name(core::option::Option<&str>, core::option::Option<&str>) -> core::result::Result<alloc::string::String, alloc::string::String>
 pub fn tine_ops::assets::error_for_user(&tine_store::store::Store, std::io::error::Error) -> alloc::string::String
 pub fn tine_ops::assets::import_asset(&tine_store::store::Store, &str, tine_engine::transaction::Content) -> std::io::error::Result<alloc::string::String>
 pub fn tine_ops::assets::import_asset_file(&tine_store::store::Store, &str, tine_engine::transaction::Content) -> std::io::error::Result<alloc::string::String>
-pub fn tine_ops::assets::orphan_assets(&tine_store::store::Store) -> std::io::error::Result<alloc::vec::Vec<tine_core::model::AssetInfo>>
+pub fn tine_ops::assets::orphan_assets(&tine_store::store::Store) -> std::io::error::Result<alloc::vec::Vec<tine_index::model::AssetInfo>>
 pub fn tine_ops::assets::path_for_os_handoff(&tine_store::store::Store, &str) -> core::result::Result<std::path::PathBuf, tine_ops::assets::AssetAccessError>
 pub fn tine_ops::assets::path_for_os_open(&tine_store::store::Store, &str) -> core::result::Result<std::path::PathBuf, tine_ops::assets::AssetAccessError>
 pub fn tine_ops::assets::read_asset(&tine_store::store::Store, &str, u64) -> core::result::Result<alloc::vec::Vec<u8>, tine_ops::assets::AssetAccessError>
@@ -141,7 +141,7 @@ impl serde_core::ser::Serialize for tine_ops::guide::GuideCopyResult
 pub fn tine_ops::guide::GuideCopyResult::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 pub struct tine_ops::guide::GuidePage
 pub tine_ops::guide::GuidePage::markdown: alloc::string::String
-pub tine_ops::guide::GuidePage::page: tine_core::model::PageDto
+pub tine_ops::guide::GuidePage::page: tine_index::model::PageDto
 pub tine_ops::guide::GuidePage::title: alloc::string::String
 impl core::clone::Clone for tine_ops::guide::GuidePage
 pub fn tine_ops::guide::GuidePage::clone(&self) -> tine_ops::guide::GuidePage
@@ -267,7 +267,7 @@ pub fn tine_ops::pages::merge_payload::RealizationFailure::fmt(&self, &mut core:
 impl core::fmt::Display for tine_ops::pages::merge_payload::RealizationFailure
 pub fn tine_ops::pages::merge_payload::RealizationFailure::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_ops::pages::merge_payload::RealizationFailure
-pub fn tine_ops::pages::merge_payload::propose(&tine_core::model::PageDto, &str, &tine_core::model::PageDto, &str, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, bool, tine_names::refs::RenameFormat<'_>) -> core::result::Result<tine_ops::pages::merge_payload::MergeProposal, tine_ops::pages::merge_payload::RealizationFailure>
+pub fn tine_ops::pages::merge_payload::propose(&tine_index::model::PageDto, &str, &tine_index::model::PageDto, &str, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, bool, tine_names::refs::RenameFormat<'_>) -> core::result::Result<tine_ops::pages::merge_payload::MergeProposal, tine_ops::pages::merge_payload::RealizationFailure>
 pub enum tine_ops::pages::Disposition
 pub tine_ops::pages::Disposition::NormalizedKey
 pub tine_ops::pages::Disposition::Unspellable
@@ -635,7 +635,7 @@ impl serde_core::ser::Serialize for tine_ops::pages::TouchedPage
 pub fn tine_ops::pages::TouchedPage::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 pub struct tine_ops::pages::WrittenProposal
 pub tine_ops::pages::WrittenProposal::day: core::option::Option<tine_names::identity::Day>
-pub tine_ops::pages::WrittenProposal::dto: tine_core::model::PageDto
+pub tine_ops::pages::WrittenProposal::dto: tine_index::model::PageDto
 pub fn tine_ops::pages::create_written(&tine_store::store::Store, &tine_pagehost::page_host::binding::PageHost, &str) -> std::io::error::Result<tine_ops::pages::WrittenCreate>
 pub fn tine_ops::pages::delete_page_expected(&tine_store::store::Store, &tine_pagehost::page_host::binding::PageHost, u64, &str, tine_names::identity::PageKind, core::option::Option<&str>) -> std::io::error::Result<tine_pagehost::page_host::binding::PageOperation>
 pub fn tine_ops::pages::delete_page_file(&tine_store::store::Store, &tine_pagehost::page_host::binding::PageHost, u64, &str, &str) -> std::io::error::Result<tine_pagehost::page_host::binding::PageOperation>
@@ -741,4 +741,4 @@ pub mod tine_ops::pdf_key
 pub fn tine_ops::pdf_key::asset_key(&str, bool) -> alloc::string::String
 pub fn tine_ops::pdf_key::legacy_asset_key(&str) -> alloc::string::String
 pub mod tine_ops::templates
-pub fn tine_ops::templates::view_templates(&tine_store::store::WholeGraph, core::option::Option<&str>) -> alloc::vec::Vec<tine_core::model::TemplateDto>
+pub fn tine_ops::templates::view_templates(&tine_store::store::WholeGraph, core::option::Option<&str>) -> alloc::vec::Vec<tine_index::model::TemplateDto>

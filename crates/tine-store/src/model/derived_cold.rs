@@ -52,7 +52,7 @@ impl RebuildIds {
 /// Whether any block in `doc` carries a runtime id different from the
 /// positional id a fresh parse at `rel` would assign.
 pub(in crate::model) fn non_positional(rel: &str, doc: &Document) -> bool {
-    !tine_core::projection::visit_doc_runtime_ids(&doc.roots, rel, |block, id| {
+    !tine_index::projection::visit_doc_runtime_ids(&doc.roots, rel, |block, id| {
         block.uuid.as_uuid() == Some(id)
     })
 }

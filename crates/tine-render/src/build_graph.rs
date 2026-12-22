@@ -10,8 +10,8 @@
 use std::collections::{BTreeSet, HashMap};
 use std::io;
 use std::sync::Arc;
-use tine_core::model::GraphMeta;
-use tine_core::{Corpus, CorpusPage};
+use tine_index::model::GraphMeta;
+use tine_index::{Corpus, CorpusPage};
 use tine_store::WholeGraph;
 
 pub(crate) type MemoryFile = (String, Arc<Vec<u8>>);
@@ -122,7 +122,7 @@ mod tests {
         let store = tine_store::Store::open(dir.path(), options).unwrap().0;
         let view = store.whole_graph().unwrap();
         let pages = view.corpus(None, true).pages;
-        let kinds = |pages: &[tine_core::CorpusPage]| {
+        let kinds = |pages: &[tine_index::CorpusPage]| {
             let mut kinds: Vec<_> = (pages.iter())
                 .map(|p| format!("{} {} {:?}", p.id.as_str(), p.name, p.kind))
                 .collect();

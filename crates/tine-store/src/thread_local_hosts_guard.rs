@@ -116,7 +116,13 @@ fn thread_locals_that_own_a_thread_drop_it_off_the_loader_lock() {
         .map(|p| {
             let text = std::fs::read_to_string(p).unwrap();
             (
-                p.strip_prefix(&root).unwrap_or(p).display().to_string(),
+                // `/` on every platform: the checks below split on it.
+                p.strip_prefix(&root)
+                    .unwrap_or(p)
+                    .components()
+                    .map(|part| part.as_os_str().to_string_lossy())
+                    .collect::<Vec<_>>()
+                    .join("/"),
                 comment.replace_all(&text, "").into_owned(),
             )
         })

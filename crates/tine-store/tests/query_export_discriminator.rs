@@ -8,7 +8,7 @@ use std::fs;
 
 use tine_query::QueryDialect;
 
-use tine_core::query::QueryExportSpec;
+use tine_index::query::QueryExportSpec;
 use tine_store::{OpenOptions, Store};
 
 #[test]

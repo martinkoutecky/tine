@@ -14,7 +14,7 @@ use std::path::Path;
 use std::sync::Arc;
 use tine_base::edn::{self, Edn};
 use tine_config::Config;
-use tine_core::{Corpus, CorpusPage};
+use tine_index::{Corpus, CorpusPage};
 use tine_names::PageKind;
 use tine_store::WholeGraph;
 

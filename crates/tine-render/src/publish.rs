@@ -35,7 +35,7 @@ pub enum SheetScope {
 }
 
 fn page_keys<'a>(
-    pages: impl Iterator<Item = &'a tine_core::CorpusPage>,
+    pages: impl Iterator<Item = &'a tine_index::CorpusPage>,
 ) -> std::collections::HashSet<String> {
     pages
         .map(|page| tine_names::page_key(&page.name).into_string())

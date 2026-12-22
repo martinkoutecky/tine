@@ -43,7 +43,7 @@ impl WholeGraph {
         editor: Option<(&str, &str, &str)>,
         transliteration: bool,
         session: Option<&str>,
-    ) -> Vec<(PageEntry, tine_core::query_plan::ObjectiveMatchClass)> {
+    ) -> Vec<(PageEntry, tine_index::query_plan::ObjectiveMatchClass)> {
         let identity = editor.map(|(page, block, original)| {
             session
                 .map(str::to_owned)
@@ -182,7 +182,7 @@ mod tests {
 
     #[test]
     fn pinyin_expansion_never_changes_saved_macro_query_results() {
-        use tine_core::query::QueryRows;
+        use tine_index::query::QueryRows;
         use tine_query::ir::ExecutionContext;
         use tine_query::registry::Registry;
         use tine_query::{parse_query_input, QueryInput};

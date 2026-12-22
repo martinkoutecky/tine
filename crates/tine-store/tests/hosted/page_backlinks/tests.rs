@@ -6,7 +6,7 @@ use std::sync::Arc;
 fn save(
     store: &Arc<tine_store::Store>,
     path: &str,
-    edit: impl FnOnce(&mut tine_core::PageDto),
+    edit: impl FnOnce(&mut tine_index::PageDto),
 ) -> serde_json::Value {
     let changes = store.subscribe();
     let id = tine_names::PageId::from(path);

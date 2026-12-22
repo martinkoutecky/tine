@@ -2,7 +2,7 @@
 use crate::publication_sources::{parsed_query, run_query};
 use crate::quick_share::snapshot_graph;
 use std::fs;
-use tine_core::query_plan::QueryHit;
+use tine_index::query_plan::QueryHit;
 use tine_query::ir::FriendlyPageMatchScope;
 use tine_query::wire_parse::QueryTextDialect;
 use tine_render::{print, publish_query, quick_share};
@@ -23,7 +23,7 @@ fn detached_export_hydration_carries_comment_roots_and_replies() {
             .unwrap()
             .unwrap();
         let batch = whole
-            .export_query_subtrees(&[tine_core::query::QueryExportSpec {
+            .export_query_subtrees(&[tine_index::query::QueryExportSpec {
                 key: id.into(),
                 query: query.into(),
                 dialect: Default::default(),
@@ -87,7 +87,7 @@ fn reference_rows_carry_comment_roots_and_replies() {
     .unwrap();
     let store = Store::open(scratch.path(), Default::default()).unwrap().0;
     let whole = store.whole_graph().unwrap();
-    let membership = |groups: &[tine_core::model::RefGroup]| {
+    let membership = |groups: &[tine_index::model::RefGroup]| {
         let mut rows: Vec<(String, bool)> = groups
             .iter()
             .flat_map(|group| &group.blocks)
@@ -220,7 +220,7 @@ fn comments_off_keeps_header_answer(name: &str, argument: &str, marker: &str, fl
     .unwrap();
     let core = snapshot_graph(&snapshot);
     let result = run_query(&core, &parsed_query(&core, argument, &[]), Some(name));
-    let tine_core::query::QueryRows::Block { groups } = result.rows else {
+    let tine_index::query::QueryRows::Block { groups } = result.rows else {
         panic!("expected block rows")
     };
     assert_eq!(
@@ -352,7 +352,7 @@ fn a_query_home_with_comments_off_contains_only_the_published_body_and_its_ids()
         &parsed_query(&core, &request.argument, &[]),
         Some("Body export"),
     );
-    let tine_core::query::QueryRows::Block { groups } = result.rows else {
+    let tine_index::query::QueryRows::Block { groups } = result.rows else {
         panic!("expected block rows")
     };
     let mut rows: Vec<_> = groups.iter().flat_map(|group| &group.blocks).collect();

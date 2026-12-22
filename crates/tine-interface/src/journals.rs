@@ -152,7 +152,7 @@ pub(crate) fn select_day(
     let row = |id: PageId, title: String, proposed: bool| PageWire {
         day: Some(day.ordinal()),
         proposed: proposed.then_some(DayProposal(())),
-        doc: tine_core::model::PageDto {
+        doc: tine_index::model::PageDto {
             name: title.clone(),
             title,
             kind: tine_names::PageKind::Journal,
@@ -496,7 +496,7 @@ mod journals_ready_tests;
 #[cfg(test)]
 mod journal_feed_tests {
     use super::*;
-    use tine_core::model::PageDto;
+    use tine_index::model::PageDto;
 
     fn entry(day: i64) -> (Day, PageId) {
         (

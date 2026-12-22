@@ -6,7 +6,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-use tine_core::model::{BlockDto, PageDto};
+use tine_index::model::{BlockDto, PageDto};
 use tine_names::PageId;
 use tine_store::{EditKind, SaveBase, Store};
 

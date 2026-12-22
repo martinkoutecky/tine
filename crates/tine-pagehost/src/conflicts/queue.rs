@@ -8,7 +8,7 @@ use crate::concord_queue::{
     decidable_row_count, ConflictInventory, ConflictObject, ConflictSide, ConflictSource,
     MarkerConflictDiff, SideRole, VcsMarkerConflict,
 };
-use tine_core::model::SyncConflict;
+use tine_index::model::SyncConflict;
 use tine_names::file_kind::sync_conflict_base;
 use tine_names::{FileId, PageId, PageKind};
 use tine_store::{Area, Store};
@@ -63,7 +63,7 @@ fn journal_objects(store: &Store, bad: &mut Unreadable) -> io::Result<Vec<Confli
         let Some(first) = strays.first() else {
             continue;
         };
-        let side = |role, file: &tine_core::model::JournalFile| ConflictSide {
+        let side = |role, file: &tine_index::model::JournalFile| ConflictSide {
             role,
             label: file.name.clone(),
             path: Some(file.path.clone()),

@@ -1,7 +1,7 @@
 //! Single-page print document client.
 
 use std::io;
-use tine_core::{Corpus, CorpusPage};
+use tine_index::{Corpus, CorpusPage};
 use tine_store::{Store, WholeGraph};
 
 use crate::render::{self, RenderGraph, SheetExport, SheetIndex};
