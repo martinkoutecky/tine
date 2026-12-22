@@ -24,7 +24,7 @@ import { NamespaceTree } from "../references/view/Namespace";
 import { CloneGraphDialog } from "../components/CloneGraphDialog";
 import { SidebarFavorites } from "./SidebarFavorites";
 import { SidebarTabs } from "./SidebarTabs";
-import { graphRowMenuActions } from "../components/graphRowMenu";
+import { graphRowMenuActions, opensNewWindow } from "../components/graphRowMenu";
 import { favoriteCount } from "../favorites";
 import { registerTransientLayer, writeClipboardText } from "../actions";
 import { canRevealInFileManager } from "../nativeChrome";
@@ -356,7 +356,7 @@ export function GraphSwitcher(props: {
                   }));
                 }}
                 onClick={(event) => {
-                  const newWindow = event.shiftKey;
+                  const newWindow = opensNewWindow(event);
                   close();
                   const attempt = () => void props.actions.openKnown(graph.path, newWindow)
                     .then((outcome) => {

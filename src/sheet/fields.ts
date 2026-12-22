@@ -95,6 +95,8 @@ function normalizeFirstLineCut(raw: string, cutAt: number): string {
   if (leftWs || rightWs) {
     const before = left.slice(0, left.length - leftWs.length);
     const after = right.slice(rightWs.length);
+    // Punctuation that followed the tag closes up to the word before it.
+    if (before && !rightWs && /^[,.;:!?]/.test(after)) return `${before}${after}${rest}`;
     if (before && after) line = `${before} ${after}`;
     else if (!before && left.length > 0 && after) line = `${left}${after}`;
     else line = `${before}${after}`;
@@ -113,8 +115,7 @@ function removeTagFromRaw(raw: string, tag: string): string | null {
 }
 
 function addTagToRaw(raw: string, tag: string): string {
-  const nl = raw.indexOf("\n");
-  const lineEnd = nl === -1 ? raw.length : nl;
+  const lineEnd = raw.search(/\r?\n|$/);
   const first = raw.slice(0, lineEnd).replace(/[ \t]+$/, "");
   const rest = raw.slice(lineEnd);
   return `${first}${first ? " " : ""}${tagRef(tag)}${rest}`;

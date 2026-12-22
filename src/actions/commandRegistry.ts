@@ -5,7 +5,7 @@ export type CommandHandler = (...args: any[]) => any;
 export type MenuActionItem = { id?: string; label: Msg; run: () => void; danger?: boolean };
 export type MenuSectionContributor = (ctx: any) => readonly MenuActionItem[];
 export type MenuSectionRenderer = (props: any) => JSX.Element;
-export interface DynamicCommand { readonly id: string; readonly title: string; readonly defaultBinding?: string; run(focusedBlock?: unknown): Promise<void>; }
+export interface DynamicCommand { readonly id: string; readonly title: string; readonly defaultBinding?: string; /** `null`: chosen when no block was edited. Absent: ask now. */ run(focusedBlock?: unknown | null): Promise<void>; }
 export interface DynamicCommandSource { commands(): readonly DynamicCommand[]; captureFocusedBlock(): unknown | null; }
 export interface CommandRegistry {
   registerCommands(feature: string, handlers: Readonly<Record<string, CommandHandler>>): void;

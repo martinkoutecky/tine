@@ -378,7 +378,7 @@ export function SheetTable(props: {
   const writeSchemaFields = (next: readonly FieldSpec[]) => {
     const home = schemaHome() ?? createSchemaHome();
     if (!home || !schemaWriteAllowed()) return;
-    const value = serializeFields(next, schemaFields());
+    const value = serializeFields(next, home.value);
     // Declaring a schema writes `tine.fields`, which on a query block may still
     // hold the note's column list. Rescue it into `tine.columns` in the same undo
     // unit, only when `tine.columns` is absent (a present value always wins).

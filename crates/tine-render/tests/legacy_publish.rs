@@ -460,6 +460,33 @@ fn publish_gives_distinct_nonempty_files_on_slug_collision() {
 }
 
 #[test]
+fn a_printed_page_shows_the_text_of_a_block_on_another_page() {
+    let _integration_guard = crate::integration_lock();
+    let dir = crate::test_support::fresh_dir("tine-print-ref-");
+    fs::create_dir_all(dir.join("pages")).unwrap();
+    let id = "6512bd43-0000-4000-8000-000000000001";
+    fs::write(
+        dir.join("pages/Host.md"),
+        format!("- See (({id}))\n- And [the plan]((({id})))\n- Gone ((6512bd43-0000-4000-8000-00000000dead))\n"),
+    )
+    .unwrap();
+    fs::write(
+        dir.join("pages/Other.md"),
+        format!("- Order the **timber**\n  id:: {id}\n"),
+    )
+    .unwrap();
+    let g = Store::open(&dir, Default::default()).unwrap().0;
+    let html = print::page_print_html(&g, "Host", PrintOpts::default())
+        .unwrap()
+        .expect("page exists");
+    assert!(html.contains("Order the timber"), "{html}");
+    assert!(html.contains("the plan"), "{html}");
+    assert!(!html.contains(id), "{html}");
+    assert!(html.contains("((6512bd43-0000-4000-8000-00000000dead))"));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn page_print_html_is_self_contained_with_inlined_image() {
     let _integration_guard = crate::integration_lock();
     let dir = crate::test_support::fresh_dir("tine-print-");

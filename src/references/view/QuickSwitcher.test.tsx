@@ -537,7 +537,7 @@ describe("QuickSwitcher search syntax help", () => {
   it.each([
     ["Ctrl", { ctrlKey: true }],
     ["Command", { metaKey: true }],
-  ] as const)("does not reinterpret %s-Shift-Enter as sidebar activation", async (_label, modifier) => {
+  ] as const)("opens the sidebar on %s-Shift-Enter", async (_label, modifier) => {
     vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: {
       hits: [{
         entity: "page",
@@ -566,12 +566,12 @@ describe("QuickSwitcher search syntax help", () => {
       key: "Enter", shiftKey: true, ...modifier, bubbles: true, cancelable: true,
     }));
 
-    expect(rightSidebar()).toEqual([]);
-    expect(currentRouter().route()).toMatchObject({ kind: "page", name: "Ordinary target", pageKind: "page" });
+    expect(rightSidebar()).toEqual([{ kind: "page", name: "Ordinary target", pageKind: "page", path: "pages/ordinary-target.md" }]);
+    expect(currentRouter().route()).toMatchObject({ kind: "journals" });
     dispose();
   });
 
-  it("keeps Alt other-pane precedence when Shift is also held", async () => {
+  it("Shift+Alt+Enter opens the sidebar without opening another pane", async () => {
     vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: {
       hits: [{
         entity: "page",
@@ -601,12 +601,9 @@ describe("QuickSwitcher search syntax help", () => {
     }));
 
     const targetPane = layoutPaneIds().find((id) => id !== "main");
-    expect(rightSidebar()).toEqual([]);
+    expect(rightSidebar()).toEqual([{ kind: "page", name: "Other-pane target", pageKind: "page", path: "pages/other-pane-target.md" }]);
     expect(currentRouter().route()).toMatchObject({ kind: "journals" });
-    expect(targetPane).toBeDefined();
-    expect(paneRouter(targetPane!).route()).toMatchObject({
-      kind: "page", name: "Other-pane target", pageKind: "page",
-    });
+    expect(targetPane).toBeUndefined();
     dispose();
   });
 

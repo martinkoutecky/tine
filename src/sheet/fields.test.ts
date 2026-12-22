@@ -212,6 +212,16 @@ describe("writeTagDelta", () => {
     expect(doc.byId.a.raw).toBe("Title #[[multi word]]\nbody");
   });
 
+  it("keeps the punctuation and the line end around a changed tag", () => {
+    loadOne("Start #a/b, end");
+    expect(writeTagDelta("a", { remove: "a/b", add: "next" })).toBe(true);
+    expect(doc.byId.a.raw).toBe("Start, end #next");
+
+    loadOne("First\r\nsecond");
+    expect(writeTagDelta("a", { add: "next" })).toBe(true);
+    expect(doc.byId.a.raw).toBe("First #next\r\nsecond");
+  });
+
   it("does not rewrite when the tag already exists case-insensitively", () => {
     loadOne("Title #Alpha");
     expect(writeTagDelta("a", { add: "alpha" })).toBe(true);

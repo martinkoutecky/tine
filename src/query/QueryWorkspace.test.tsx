@@ -1,5 +1,5 @@
 import { flushChangeKeys } from "../changeKeys";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { initParser } from "../text/parse";
 import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
@@ -22,7 +22,7 @@ import {
 } from "./QueryWorkspace";
 import { bumpGraphEpoch, pageInventoryRev } from "../graphSession";
 import { startEditing, endEdit } from "../document/editorController";
-import { backend } from "../interface/backend";
+import { backend, QueryPrintRefusedError } from "../interface/backend";
 import { resetStore } from "../document";
 import { contextMenu, closeAllRightSidebarItems, rightSidebar } from "../ui";
 import { resetPaneLayoutToSingle, paneRouter, layoutPaneIds, openRouteInOtherPane } from "../navigation/panes";
@@ -31,6 +31,14 @@ import { setActiveLocale } from "../i18n";
 import { current as currentRouter } from "../navigation";
 
 beforeAll(initParser);
+// The native printer: it gives the text back, or refuses one no macro can hold.
+beforeEach(() => {
+  vi.spyOn(backend(), "printQuery").mockImplementation(async query => {
+    const text = "original" in query.source ? query.source.original : "";
+    if (text.includes("}")) throw new QueryPrintRefusedError("syntax", { kind: "syntax", message: "`}` cannot appear inside a query macro" } as never);
+    return text;
+  });
+});
 
 afterEach(() => {
   clearTransientLayersForTest();
@@ -64,9 +72,10 @@ describe("D-18 workspace date-window serialization", () => {
   });
   it("a typed Tine macro that Logseq syntax could also express is saved as typed, not as {{query}}", async () => {
     const source = "{{tine-query @block and task in ('TODO')}}";
-    const query: Query = { anchor: "block", filter: { kind: "true" }, source: { kind: "builder" }, diagnostics: [] };
+    const query: Query = { anchor: "block", filter: { kind: "true" }, source: { kind: "tql", original: "@block and task in ('TODO')", og_options: "" }, diagnostics: [] };
     vi.spyOn(backend(), "parseQuery").mockResolvedValue({ query, view: {} });
     vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(true);
+    vi.spyOn(backend(), "printQuery").mockResolvedValue("@block and task in ('TODO')");
     expect(await serializeWorkspaceDsl(source)).toEqual({ query: source, properties: [] });
     vi.restoreAllMocks();
   });
@@ -187,6 +196,14 @@ describe("materializeQueryWorkspace", () => {
     if (!result.ok) throw new Error(result.message);
     expect(result.page.blocks[0].raw).toBe('{{query (search "café $1 $2 \uD800")}}');
     expect(deps.createPage).toHaveBeenCalledWith(result.page, 1);
+  });
+
+  it("refuses a search whose text no query macro can hold, and writes nothing", async () => {
+    const deps = materializeDeps();
+    const result = await materializeQueryWorkspace({ title: "Braces", sourceKind: "search", source: "a } b",
+      presentation: "list", routeId: "braces" }, deps);
+    expect(result).toMatchObject({ ok: false, kind: "error", message: expect.stringContaining("`}`") });
+    expect(deps.createPage).not.toHaveBeenCalled();
   });
 
   it("materializes independent Display settings through the scoped writer", async () => {

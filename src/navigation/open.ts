@@ -20,10 +20,7 @@
 // opened the other pane on Alt+click/Alt+Enter, and ordinary links had no mouse+modifier route to it after #283
 // gave Ctrl/Cmd+click to background tabs. Interfaces stay modifier-free: there is no setting for this contract.
 //
-// Modifier precedence mirrors the switcher's guard chain (GH #288): a PURE Shift keeps the sidebar and a PURE
-// Ctrl/Cmd keeps the background tab; Alt claims every chord it participates in (Shift+Alt and Ctrl+Alt
-// included), and combined modifiers without Alt (shift+ctrl) keep plain-click meaning, so no novel chord shadows
-// the established ones.
+// On primary clicks and Enter, Shift takes precedence (Logseq open-page-ref), then Alt, then Ctrl/Cmd.
 //
 // GH #207 made the two halves around the click decision equally shared: `linkMouseDown` (the
 // default-suppression a gesture needs BEFORE the click finishes) and `linkAuxClick` (the completed middle-click).
@@ -63,13 +60,11 @@ interface OpenOptions {
 
 /** The destination a gesture means ("tab" is never a gesture): a click's or a key press's modifiers, and for a
  *  pointer its button. `allows` names the destinations the surface can open (all when absent); a modified click
- *  meaning another one opens here. `anyShift`: every Shift chord means the sidebar, not only a pure Shift
- *  (Logseq's Journals Shift-click, GH #1050). */
+ *  meaning another one opens here. */
 function whereOf(e: Pick<MouseEvent, "shiftKey" | "ctrlKey" | "metaKey" | "altKey"> & { button?: number },
-  opts: { allows?: readonly Where[]; anyShift?: boolean } = {}): Exclude<Where, "tab"> {
+  opts: { allows?: readonly Where[] } = {}): Exclude<Where, "tab"> {
   if (e.button === 1) return "background";
-  const where = e.shiftKey && (opts.anyShift || !e.ctrlKey && !e.metaKey && !e.altKey) ? "sidebar"
-    : !e.shiftKey && (e.ctrlKey || e.metaKey) && !e.altKey ? "background" : e.altKey ? "pane" : "here";
+  const where = e.shiftKey ? "sidebar" : e.altKey ? "pane" : e.ctrlKey || e.metaKey ? "background" : "here";
   return !opts.allows || opts.allows.includes(where) ? where : "here";
 }
 

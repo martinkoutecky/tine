@@ -471,7 +471,11 @@ fn render_body_html(blocks: &[Block], org: bool, ctx: &Ctx, depth: u8) -> String
                     ));
                 }
                 None => {
-                    let text = label.map_or_else(|| esc(&format!("(({id}))")), esc);
+                    let text = label
+                        .map(str::to_owned)
+                        .or_else(|| self.ctx.printed_target(id))
+                        .unwrap_or_else(|| format!("(({id}))"));
+                    let text = esc(&text);
                     out.push_str(&format!("<span class=\"block-ref\">{text}</span>"));
                 }
             }
@@ -710,6 +714,17 @@ impl Ctx<'_> {
 
     pub(super) fn allows_page(&self, page: &str) -> bool {
         self.published.is_none_or(|set| set.allows_page(page))
+    }
+
+    /// The text of a referenced block on another page, for a print of one page:
+    /// paper has nowhere to link to. A published site says nothing about a block
+    /// it does not hold.
+    fn printed_target(&self, id: &str) -> Option<String> {
+        let graph = self.graph.filter(|_| self.published.is_none())?;
+        let hit = graph.lookups.block(graph.corpus, graph.whole, id)?;
+        let (block, comment) = hit.block();
+        let text = ref_target_text(block.raw(), block.is_org());
+        ((!comment || graph.include_comments) && !text.is_empty()).then_some(text)
     }
 
     fn allows_file(&self, page: &str, path: &str) -> bool {
@@ -1508,8 +1523,7 @@ body.print ul.outline ul{border-left:none}
 /// the page's display name (as shown in the app / `PageEntry.name`). Returns
 /// `Ok(None)` if no such page file exists. Block references resolve within this
 /// page (in-page `((ref))` → an in-document anchor); a ref to a block on another
-/// page degrades to its label / muted text (there's no second file to link to),
-/// which is correct for a single-page export.
+/// page prints that block's text unlinked (there's no second file to link to).
 pub fn page_print_html(
     graph: &RenderGraph<'_>,
     name: &str,
@@ -1639,7 +1653,9 @@ const APP_JS: &str = r#"(function () {
   function renderPages() {
     if (!nav) return;
     var favs = pages.filter(function (p) { return p.favorite; });
-    var journals = pages.filter(function (p) { return p.journal; }).sort(function (a, b) { return compareSidebarTitles(b, a); });
+    var journals = pages.filter(function (p) { return p.journal; }).sort(function (a, b) {
+      return (b.day ?? -Infinity) - (a.day ?? -Infinity) || compareSidebarTitles(b, a);
+    });
     var plain = pages.filter(function (p) { return !p.journal; }).sort(compareSidebarTitles);
     nav.innerHTML = section('Favorites', favs) + section('Journals', journals) + section('Pages', plain);
   }
@@ -1882,14 +1898,13 @@ pub(crate) fn publish_graph(
     // Project authorized pages from the caller's corpus. `entries` is sorted by
     // name, so slug assignment is deterministic. Query hydration stays within
     // this public projection.
-    let mut public: Vec<(&str, PageKind, Arc<doc::Document>, &str)> = Vec::new();
+    let mut public: Vec<(&str, PageKind, doc::Document, &PageId)> = Vec::new();
     for e in entries {
         if !selection.includes(e) {
             continue;
         }
         let mut parsed = e.document.as_ref().clone();
         tine_index::projection::assign_doc_runtime_ids(&mut parsed.roots, e.id.as_str());
-        let parsed = Arc::new(parsed);
         if source_identity_counts
             .get(tine_names::page_key(&e.name).as_str())
             .copied()
@@ -1901,7 +1916,7 @@ pub(crate) fn publish_graph(
             );
             continue;
         }
-        public.push((e.name.as_str(), e.kind, Arc::clone(&parsed), e.id.as_str()));
+        public.push((e.name.as_str(), e.kind, parsed, &e.id));
     }
 
     // Assign unique filenames to physical exported pages; a link asks the
@@ -1931,19 +1946,16 @@ pub(crate) fn publish_graph(
         collect_block_refs(&parsed.roots, &slug_of(name), &mut refs);
     }
 
-    let published = PublishedSet::from_allowed(public.iter().map(|(name, _, _, file)| {
-        (
-            tine_names::page_key(name),
-            PageId::from(*file),
-            slug_of(name),
-        )
-    }));
+    let published =
+        PublishedSet::from_allowed(public.iter().map(|(name, _, _, file)| {
+            (tine_names::page_key(name), (*file).clone(), slug_of(name))
+        }));
     let public_files: HashMap<&str, String> = (public.iter())
-        .map(|(name, _, _, file)| (*file, slug_of(name)))
+        .map(|(name, _, _, file)| (file.as_str(), slug_of(name)))
         .collect();
     let page_docs: HashMap<&str, &doc::Document> = public
         .iter()
-        .map(|(_, _, parsed, file)| (*file, parsed.as_ref()))
+        .map(|(_, _, parsed, file)| (file.as_str(), parsed))
         .collect();
     let mut reverse_refs = ReverseRefIndex::new();
     for (name, _, parsed, _) in &public {
@@ -1965,7 +1977,6 @@ pub(crate) fn publish_graph(
     let mut all_blocks: Vec<serde_json::Value> = Vec::new();
     let mut sidebar_pages: Vec<serde_json::Value> = Vec::new();
     let mut welcome_html: Option<String> = None;
-    let mut count = 0;
     // Every rendered surface uses this export's selected documents and slugs.
     let ctx = Ctx {
         current_page: None,
@@ -1979,7 +1990,7 @@ pub(crate) fn publish_graph(
         pages: Some(&page_docs),
         files: Some(&public_files),
     };
-    for (name, kind, parsed, _) in &public {
+    for (name, kind, parsed, id) in &public {
         let key = tine_names::page_key(name);
         let slug = slug_of(name);
         let file = format!("{slug}.html");
@@ -2014,14 +2025,17 @@ pub(crate) fn publish_graph(
             tag
         ));
         let favorite = favorite_keys.contains(key.as_str());
-        sidebar_pages.push(json!({
+        let mut record = json!({
             "title": *name,
             "ref": key,
             "slug": slug,
             "journal": journal,
             "favorite": favorite,
-        }));
-        count += 1;
+        });
+        if journal {
+            record["day"] = graph.whole.file_day(id).into();
+        }
+        sidebar_pages.push(record);
     }
 
     // Embedded search data, read by app.js as `<script>` globals (never fetched, so
@@ -2048,7 +2062,7 @@ pub(crate) fn publish_graph(
     emit("pages.html", pages_html.as_bytes())?;
     let entry_html = welcome_html.unwrap_or(pages_html);
     emit("index.html", entry_html.as_bytes())?;
-    Ok(count)
+    Ok(sidebar_pages.len())
 }
 
 #[cfg(test)]

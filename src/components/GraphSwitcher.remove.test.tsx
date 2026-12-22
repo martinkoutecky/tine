@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { closeContextMenu, contextMenu } from "../ui";
+import * as nativeChrome from "../nativeChrome";
 import { dismissTopTransient } from "../actions/transientLayers";
 import { GraphSwitcher } from "../shell/Sidebar";
 
@@ -51,6 +52,19 @@ describe("graph switcher rows (GH #1015)", () => {
       (rows[1]!.lastElementChild as HTMLElement).click();
       await vi.waitFor(() => expect(openKnown).toHaveBeenCalledWith("/home", false));
       expect(forget).not.toHaveBeenCalled();
+    } finally { dispose(); }
+  });
+
+  it.each([[true], [false]])("Shift+click asks for a new window only where there are windows (%s)", async windows => {
+    vi.spyOn(nativeChrome, "canRevealInFileManager").mockReturnValue(windows);
+    vi.spyOn(backend(), "listKnownGraphs").mockResolvedValue([
+      { name: "Work", path: "/work", display_path: "/work" },
+      { name: "Home", path: "/home", display_path: "/home" },
+    ]);
+    const { root, dispose, openKnown } = mountSwitcher();
+    try {
+      (await openRows(root))[1]!.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
+      await vi.waitFor(() => expect(openKnown).toHaveBeenCalledWith("/home", windows));
     } finally { dispose(); }
   });
 
