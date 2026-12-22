@@ -5,7 +5,7 @@ import { ownSelectionSurface, topSelected, bindLiveOutlineSelection, bindOutline
 import { createGraphResource } from "../../graphResource";
 import { backend, readOr } from "../../interface";
 import { graphOwner, latestOwner } from "../../owned";
-import { admitRead, beginPageHeaderEdit, blockPageReadOnly, collapseEpochOf, ensurePageLoaded, formatForBlock, loadedPage, outlineKnown, pinPageNearViewport, sourceFormatForPage, node as docNode, pageOpening, promotePagePreamble, pageInstanceGeneration, ResultWriteTargetContext, liveWriteTarget, noticeChangedResults, editingId, startEditing } from "../../document";
+import { admitRead, beginPageHeaderEdit, blockPageReadOnly, collapseEpochOf, ensurePageLoaded, formatForBlock, loadedPage, outlineKnown, pinPageNearViewport, sourceFormatForPage, node as docNode, pageOpening, promotePagePreamble, pageInstanceGeneration, noticeChangedResults, editingId, startEditing } from "../../document";
 import { loadSourcePage } from "../../sourcePage";
 import { Block, BulletOpenContext, CollapseSurfaceContext, EmbedNavExitContext, OutlineScopeContext, RefBlocks, SurfaceContext, detectMacro, AncestorCrumb, BlockList } from "../../render";
 import { inPageFindOpen, openPageProps } from "../../ui";
@@ -705,27 +705,6 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
         <BulletOpenContext.Provider value={props.surface === "preview" ? props.onOpenBlock ?? null : null}>
         <CollapseSurfaceContext.Provider value={foldView}>
         <SurfaceContext.Provider value={surface}>
-        <ResultWriteTargetContext.Provider value={(id) => {
-          if (props.surface !== "query") return undefined;
-          // A live descendant answers to the result row it is shown under: that
-          // row resolves again at commit, and the block must still be inside it.
-          const rootOf = (blockId: string) => {
-            let current = docNode(blockId) as ReturnType<typeof docNode> | undefined;
-            while (current && !dtoById(current.id)) current = current.parent ? docNode(current.parent) : undefined;
-            return current?.id;
-          };
-          const root = rootOf(id);
-          const dto = root ? dtoById(root) : undefined;
-          if (!root || !dto) return liveWriteTarget(id);
-          const row = liveWriteTarget(resultRow(props, dto));
-          return () => {
-            const resolved = row();
-            if (resolved === null) return null;
-            if (resolved === root && rootOf(id) === root) return id;
-            noticeChangedResults(1);
-            return null;
-          };
-        }}>
         {/* GH #415: Up from the first row of an embed's ROOT row exits the embed
             into the host page; the other rows stay surface-local. */}
         <EmbedNavExitContext.Provider value={
@@ -831,7 +810,6 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
         </LinkDepthContext.Provider>
         </OutlineScopeContext.Provider>
         </EmbedNavExitContext.Provider>
-        </ResultWriteTargetContext.Provider>
         </SurfaceContext.Provider>
         </CollapseSurfaceContext.Provider>
         </BulletOpenContext.Provider>

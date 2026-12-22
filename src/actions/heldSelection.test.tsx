@@ -2,16 +2,18 @@ import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { createEffect, createRoot, createSignal, type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import { initParser } from "../text/parse";
-import { captureToPage, ensurePageLoaded, loadFeed, node, pageByName, resetStore, undo } from "../document";
+import { applyGraphChange, captureToPage, ensurePageLoaded, loadFeed, node, pageByName, resetStore, undo } from "../document";
 import { LiveRefGroup } from "../references/view/LiveRefGroup";
 import { backend } from "../interface/backend";
 import { ContextMenu } from "./ContextMenu";
 import { cellSel, selectCells } from "./index";
 import { Block } from "../render";
-import { closeContextMenu, openContextMenu } from "../ui";
+import { closeContextMenu, closeDatePicker, datePicker, openContextMenu } from "../ui";
+import { DatePicker } from "../components/DatePicker";
 import { setToasts, toasts } from "../toasts";
 import type { BlockDto } from "../types";
-import { editorIn } from "../tests/editorDriver";
+import { editorIn, maybeEditorIn } from "../tests/editorDriver";
+import { recordOutline } from "../document/instance";
 import { reloadPage } from "../document/workingSet";
 import { registerWindow } from "../windowRealm";
 import { clearSelection, cycleSelectionTasks, deleteSelection, expandBlockSelection, extendSelectionTo, selectBlock, selectedIds, topSelected } from "./selection";
@@ -21,7 +23,7 @@ beforeAll(initParser);
 let dispose: (() => void) | undefined;
 afterEach(() => {
   dispose?.(); dispose = undefined;
-  closeContextMenu(); clearSelection(); resetStore(); setToasts([]); vi.restoreAllMocks();
+  closeContextMenu(); closeDatePicker(); clearSelection(); resetStore(); setToasts([]); vi.restoreAllMocks();
   document.body.replaceChildren();
 });
 function mount(view: () => JSX.Element) {
@@ -60,6 +62,20 @@ it("a preamble edit keeps twins under the same known outline", () => {
   expect(selectedIds()).toEqual(["1"]);
   reloadPage(page("beta", "beta", "more"));
   expect(selectedIds()).toEqual([]);
+});
+
+it("a selection whose outline was dropped stays through another page's change and never lands on another block", async () => {
+  ensurePageLoaded(page("beta", "beta"));
+  selectBlock("1");
+  for (let i = 0; i <= 4096; i++) recordOutline("P", `save${i}`, true);
+  await applyGraphChange({ name: "Q", kind: "page", created: false, removed: false,
+    answers: { rev: "1", writerSession: null, blockRefCounts: {}, summary: { rev: "1", full: false, pages: ["q"], blocks: [], linksTo: [], props: {}, inventoryChanged: false } } } as never);
+  expect(selectedIds()).toEqual(["1"]);
+  reloadPage(page("first", "beta", "beta"));
+  expect(selectedIds()).toEqual([]);
+  deleteSelection();
+  expect(["0", "1", "2"].map(id => node(id).raw)).toEqual(["first", "beta", "beta"]);
+  expect(undo()).toBe(false);
 });
 
 it.each(["inserted", "beta"])("a range cannot absorb %s", extra => {
@@ -175,7 +191,7 @@ it.each([["ref", false], ["ref", true], ["query", false], ["query", true], ["emb
     await vi.waitFor(() => expect(live()).toBeTruthy());
     live()!.querySelector(".block-content")!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
     document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, button: 0 }));
-    await vi.waitFor(() => expect(root.querySelector(".block-editor")).toBeTruthy());
+    await vi.waitFor(() => expect(maybeEditorIn(root)).toBeTruthy());
     editorIn(root).keydown({ key: "Escape", bubbles: true, cancelable: true });
     expect(topSelected().map(id => node(id).raw)).toEqual([chosen]);
     const changed = source("changed", "more");
@@ -244,4 +260,47 @@ it.each(["local", "foreign"])("a cell selected in this window: %s Delete and pas
     }
     expect(undo()).toBe(side === "local");
   } finally { off(); close(); iframe.remove(); }
+});
+
+it.each([
+  ["source", false], ["ref", false], ["query", false], ["query", true],
+] as const)("a date picked from a %s line (child of a result: %s) goes to its own block or nowhere", async (surface, nested) => {
+  const task = (text: string) => `TODO ${text}\nSCHEDULED: <2026-10-14 Wed>`;
+  const source = (...texts: string[]) => {
+    const plain = page(...texts.map(task));
+    const dto = { ...plain, blocks: plain.blocks.map(block => ({ ...block, marker: "TODO", scheduled: "2026-10-14 Wed" })) };
+    if (!nested) return dto;
+    return { ...dto, blocks: [{ id: uuid, raw: `Parent\nid:: ${uuid}`, has_id: true, collapsed: false, children: dto.blocks }] };
+  };
+  const first = source("alpha", "beta");
+  vi.spyOn(backend(), "getPage").mockResolvedValue(first as never);
+  ensurePageLoaded(first as never);
+  const root = mount(() => <>{surface === "source" ? <Block id="1" />
+    : <LiveRefGroup page="P" kind="page" path={first.id} surface={surface} eager stamp={first.stamp} blocks={structuredClone(first.blocks) as BlockDto[]} />}
+    <DatePicker /></>);
+  const pick = async () => {
+    const chip = () => root.querySelector<HTMLElement>('.ls-block:not(.ref-block)[data-block-id="1"] .date-chip.scheduled');
+    await vi.waitFor(() => expect(chip()).toBeTruthy());
+    chip()!.click();
+    root.querySelector<HTMLElement>('[data-day="20"]')!.click();
+  };
+  const done = () => [...root.querySelectorAll<HTMLElement>(".dp-btn")].find(el => el.textContent === "Done")!.click();
+  const raws = () => ["0", "1", "2"].map(id => node(id)?.raw);
+
+  await pick();
+  reloadPage(source("first", "alpha", "beta") as never);
+  done();
+  expect(raws()).toEqual([task("first"), task("alpha"), "TODO beta\nSCHEDULED: <2026-10-20 Tue>"]);
+  expect(datePicker()).toBeNull();
+  expect(undo()).toBe(true);
+  expect(raws()).toEqual(["first", "alpha", "beta"].map(task));
+
+  reloadPage(first as never);
+  await pick();
+  reloadPage(source("alpha", "gamma") as never);
+  done();
+  expect(raws()).toEqual([task("alpha"), task("gamma"), undefined]);
+  expect(datePicker()).not.toBeNull();
+  expect(toasts().map(toast => toast.message)).toEqual([expect.stringContaining("This block changed elsewhere")]);
+  expect(undo()).toBe(false);
 });

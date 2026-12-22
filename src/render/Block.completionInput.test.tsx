@@ -7,6 +7,7 @@ import { pageByName, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { initParser } from "../text/parse";
 import { editorIn, type EditorDriver } from "../tests/editorDriver";
+import { setPreserveEditorBlur } from "../ui";
 import { Block } from "./BlockView";
 import type { CompletionPageEntry } from "../interface/ipc.gen";
 
@@ -15,9 +16,9 @@ afterEach(() => { vi.restoreAllMocks(); resetStore(); document.body.innerHTML = 
 const flush = async () => { for (let i = 0; i < 40; i++) await Promise.resolve(); };
 const row: CompletionPageEntry = { name: "Topic", kind: "page", path: "pages/Topic.md", date_key: null, match_class: "prefix" };
 
-function mount() {
+function mount(raw = "") {
   loadSingle({ name: "Completion input", title: "Completion input", kind: "page", pre_block: null,
-    blocks: [{ id: "completion-input", raw: "", collapsed: false, children: [] }] });
+    blocks: [{ id: "completion-input", raw, collapsed: false, children: [] }] });
   startEditing("completion-input", 0);
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => <For each={pageByName("Completion input")?.roots ?? []}>{id => <Block id={id} />}</For>, root);
@@ -95,6 +96,24 @@ it.each(["block", "command", "property-name", "property-value"])("%s keeps its e
       expect(facets).toHaveBeenCalledWith(kind === "property-name" ? { keys: true } : { key: "alpha" });
       expect(document.querySelector(".autocomplete")?.textContent).toContain(kind === "property-name" ? "alpha" : "two");
     }
+  } finally { dispose(); }
+});
+
+it.each([
+  ["added stays on offer", "", "see [[Added]] ", "the keyboard"], ["removed is no longer offered", "[[Removed]] ", "see ", "the keyboard"],
+  ["added stays on offer", "", "see [[Added]] ", "opening Find"], ["removed is no longer offered", "[[Removed]] ", "see ", "opening Find"],
+])("a page name %s after a composition that opened no menu (%j to %j, ended by %s)", async (_what, before, composed, ended) => {
+  const read = vi.spyOn(backend(), "quickSwitch").mockResolvedValue([row]);
+  const { editor, dispose } = mount(before);
+  try {
+    editor.compositionStart();
+    editor.input(composed, composed.length, { inputType: "insertCompositionText", data: composed, isComposing: true });
+    if (ended === "the keyboard") editor.compositionEnd(composed);
+    else { setPreserveEditorBlur(true); editor.blur(); setPreserveEditorBlur(false); editor.focus(); }
+    await flush();
+    expect(document.querySelector(".autocomplete")).toBeNull();
+    editor.input(`${composed}[[T`, composed.length + 3, { inputType: "insertText", data: "T" }); await flush();
+    expect(read.mock.lastCall?.[2]).toMatchObject({ originalRaw: composed });
   } finally { dispose(); }
 });
 

@@ -8,7 +8,8 @@ import { GRAPH_CONFIG_DEFAULTS } from "../graphConfigDefaults.gen";
 import { journalTitle, localCalendarDate, setJournalTitleFormat } from "../journal";
 import { initParser } from "../text/parse";
 import { loadSingle } from "../document/workingSet";
-import { readSchedule, resetStore, node, setRaw } from "../document";
+import { resetStore, node, setRaw } from "../document";
+import { readSchedule } from "../document/edits/properties";
 import { closeDatePicker, datePicker } from "../ui";
 import { clearTransientLayersForTest } from "../actions/transientLayers";
 

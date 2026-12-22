@@ -1,7 +1,7 @@
 import { graphConfig } from "../graphSession";
 import { t } from "../i18n";
-import { Show, Switch, Match, useContext, type JSX } from "solid-js";
-import { pageByName, blockPageReadOnly, blockExternalId, type OutlineScope, type Node as ReadonlyNode, ResultWriteTargetContext, startEditing, annotationInfo } from "../document";
+import { Show, Switch, Match, type JSX } from "solid-js";
+import { pageByName, blockPageReadOnly, blockExternalId, type OutlineScope, type Node as ReadonlyNode, startEditing, annotationInfo } from "../document";
 import { authoredBlockLine } from "./block";
 import { renderedProperties, type Facets, codeSourceCaret, markerLabelClickable, queryMacroExtent, type MacroExtent, isQueryMacroName, HIDE_ALL, splitProps, BUILTIN_HIDE, rawOffsetToVisibleOffset } from "../text";
 import { blockDirAttr } from "../text";
@@ -75,7 +75,6 @@ function RenderedContent(props: {
 }): JSX.Element {
   // In a query result, Scheduled/Deadline resolve the result row again at commit.
   const { OccurrenceHostContext, QueryMacro } = slots();
-  const resultTarget = useContext(ResultWriteTargetContext);
   const node = props.node;
   const fmt = props.fmt;
   // Header facets (marker/priority/heading/scheduled/deadline/properties) off the
@@ -244,7 +243,7 @@ function RenderedContent(props: {
           title={t("rendered-scheduled-click-to-change")}
           onClick={(e) => {
             e.stopPropagation();
-            openDatePicker(props.id, "scheduled", e.clientX, e.clientY, resultTarget(props.id));
+            openDatePicker(props.id, "scheduled", e.clientX, e.clientY);
           }}
         >
           <CalGlyph /> {facets().scheduled}
@@ -256,7 +255,7 @@ function RenderedContent(props: {
           title={t("rendered-deadline-click-to-change")}
           onClick={(e) => {
             e.stopPropagation();
-            openDatePicker(props.id, "deadline", e.clientX, e.clientY, resultTarget(props.id));
+            openDatePicker(props.id, "deadline", e.clientX, e.clientY);
           }}
         >
           <CalGlyph /> {facets().deadline}

@@ -30,9 +30,11 @@ export function retirePageInstance(name: string): void {
 
 /** The outlines page `name` descends from by this window's own edits: the one
  * installed, and one per save the host took. A result row may act on the page
- * when the stamp it was read under is here. Uncapped (an answer may stay shown
- * through any number of saves). Kept over an eviction: a reload of the last one
- * continues the descent. Not in the page object, which undo replaces. */
+ * when the stamp it was read under is here: the newest RECENT, far more than
+ * the saves an answer stays shown through (own saves reread it when they
+ * pause). Kept over an eviction: a reload of the last one continues the
+ * descent. Not in the page object, which undo replaces. */
+const RECENT = 4096;
 interface Outlines { known: Set<string | undefined>; last: string | undefined }
 const outlines = new Map<string, Signal<Outlines>>();
 clearOnBindingInvalidated(() => outlines.clear());
@@ -51,9 +53,14 @@ export function recordOutline(name: string, stamp: string | undefined, descends:
   if (stamp === undefined && descends) return true;
   const [read, write] = outline(name), { known, last } = untrack(read);
   const kept = descends || last === stamp ? known : new Set<string | undefined>();
-  write({ known: kept.add(stamp), last: stamp });
+  kept.delete(stamp); // an outline an undo came back to counts as new
+  if (kept.add(stamp).size > RECENT) kept.delete(kept.values().next().value);
+  write({ known: kept, last: stamp });
   return stamp !== undefined && kept === known;
 }
+
+/** What a held action was made on: the keys of its blocks, and how it takes their keys after an install. */
+export interface Hold { ids: readonly string[]; advance: (change: OutlineChange) => void }
 
 /** Which key each held block has after one install. A block kept under the
  * same known outline keeps its key. Otherwise its exact text must occur once in

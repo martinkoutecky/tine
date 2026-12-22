@@ -1,7 +1,8 @@
 import { type PageDto, type BlockDto, type PageKind, type PageRead } from "../types";
 import { fromFile as file, type BrandedPageTarget as PageTarget } from "../names";
 import { holdsCommittedFile, holdsLoadedAddress, journalFeedDestination, loadedDayDestination, selectedJournalDay, type DayDestination } from "./dayDestination";
-import { activatePageInstance, OutlineChange, outlineKnown, pageInstanceGenerations, recordOutline, retirePageInstance } from "./instance";
+import { activatePageInstance, OutlineChange, type Hold, outlineKnown, pageInstanceGenerations, recordOutline, retirePageInstance } from "./instance";
+import { planningHold } from "./resultWriteTarget";
 import { baseRevFor, deferExternalDelivery, deletePageOnDisk, deliverPendingChanges, forgetSaveState, hostBlocksReload, hostHolds, isConflicted, pageFrozen, rekeyPage, releaseHolds, setBaseRev, unsettledPages, untombstone } from "./host/wiring";
 import { clearCollapseEpochs, doc, editPages, hydrateWorkingSet, setDoc, setPageKind, setPageDay, writeWholePages, loadedPage, type ReadonlyFeedPage } from "./model";
 import { batch, untrack } from "solid-js";
@@ -115,8 +116,8 @@ function upsertPage(dto: WorkingPage, own = false, made = false) {
   // context to that block's new copy with the caret clamped. The old editor's
   // removal blur neither writes nor ends the carried edit (`replacedUnderEditor`).
   const carried = existing ? editorOnPage(dto) : null;
-  const hold = existing && !made ? selectionHoldOn(dto.name) : undefined;
-  const change = hold && OutlineChange.before(dto.name, hold.ids);
+  const holds = existing && !made ? holdsOn(dto.name) : [];
+  const change = holds.length ? OutlineChange.before(dto.name, holds.flatMap((hold) => hold.ids)) : undefined;
   const matrixRows = matrixRowsForPage(dto.name, change?.old);
   let after: string[] = [];
   const sameFile = existing && existing.id === dto.id && existing.kind === dto.kind;
@@ -145,7 +146,8 @@ function upsertPage(dto: WorkingPage, own = false, made = false) {
     const continued = (!made || !!dto.stamp) && recordOutline(dto.name, dto.stamp, false);
     after = matrixRowsForPage(dto.name, change?.now);
     // In the same batch: no reader sees the new outline with the old keys.
-    if (hold && change) hold.advance(change.done(sameOutline, continued));
+    const answer = change?.done(sameOutline, continued);
+    for (const hold of holds) hold.advance(answer!);
   });
   notifyDocumentChange({ kind: "rows", rows: [...matrixRows, ...after] });
   if (replacing && !own) invalidateUndoForPage(dto.name);
@@ -479,7 +481,7 @@ export function loadGuidePages(dtos: PageDto[]) {
  *  dirty, not conflicted — and is silently lost at close. */
 export function forgetPage(name: string) {
   const matrixRows = matrixRowsForPage(name);
-  selectionHoldOn(name)?.advance(OutlineChange.lost);
+  for (const hold of holdsOn(name)) hold.advance(OutlineChange.lost);
   feedTargets.delete(name);
   forgetSaveState(name);
   // The page is leaving the working set; a stale undo snapshot must not be able to
@@ -568,17 +570,14 @@ let paneRouteProvider: () => readonly { readonly kind: string; readonly name?: s
 export function registerPaneRouteProvider(provider: () => readonly { readonly kind: string; readonly name?: string }[]) {
   paneRouteProvider = provider;
 }
-/** What a held action was made on: the keys of its blocks, and how it takes their keys after an install. */
-interface Hold { ids: readonly string[]; advance: (change: OutlineChange) => void }
 let selectedRootsProvider: () => Hold = () => ({ ids: [], advance: () => {} });
 /** The block selection's held roots. Eviction keeps their pages loaded; an install tells them their new keys. */
 export function registerSelectedRootsProvider(provider: () => Hold) {
   selectedRootsProvider = provider;
 }
-function selectionHoldOn(name: string): Hold | undefined {
-  const hold = untrack(selectedRootsProvider);
-  return hold.ids.some((id) => doc.byId[id]?.page === name) ? hold : undefined;
-}
+/** The selection and the open date picker, whose pages eviction keeps loaded. */
+const holds = () => [selectedRootsProvider(), planningHold()].filter((hold) => hold !== undefined);
+const holdsOn = (name: string) => untrack(holds).filter((hold) => hold.ids.some((id) => doc.byId[id]?.page === name));
 const draftPins = new Set<() => string | null | undefined>();
 /** Keep the page a draft outside the block editor will write to (e.g. a sheet
  * prop cell, the page-title rename input) from being evicted OR replaced by a
@@ -628,7 +627,7 @@ function pinnedPages(includeFeed = true): Set<string> {
   for (const name of unsettledPages()) pin.add(name);
   const ed = editingId();
   if (ed && doc.byId[ed]) pin.add(doc.byId[ed].page);
-  for (const id of selectedRootsProvider().ids) if (doc.byId[id]) pin.add(doc.byId[id].page);
+  for (const { ids } of holds()) for (const id of ids) if (doc.byId[id]) pin.add(doc.byId[id].page);
   return pin;
 }
 

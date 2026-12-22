@@ -1,12 +1,12 @@
-import { createContext } from "solid-js";
+import { readSchedule } from "./edits/properties";
 import { existingBlockId } from "../blockIdentity";
 import { pushToast } from "../toasts";
 import { t } from "../i18n";
 import type { BlockDto, PageDto, PageKind, RefGroup } from "../types";
 import { loadedPage, node, type ReadonlyNode } from "./model";
-import { outlineKnown, pageInstanceGeneration } from "./instance";
+import { outlineKnown, pageInstanceGeneration, type Hold } from "./instance";
 import { resolveBlockRef } from "./edits/identity";
-import { bindingCurrent, captureBinding } from "../binding";
+import { bindingCurrent, captureBinding, clearOnBindingInvalidated } from "../binding";
 
 type RowSource = Pick<RefGroup, "page" | "path"> & { kind?: PageKind };
 /** One shown answer row. `stamp` is its page's outline when the row was read;
@@ -82,9 +82,25 @@ export function liveWriteTarget(from: string | ResultRow): () => string | null {
   };
 }
 
-/** A query result surface's deferred-control target: `liveWriteTarget` of the
- * result row, or of a live ancestor/descendant shown with it; undefined outside query results (ordinary source editing). */
-export const ResultWriteTargetContext = createContext<(id: string) => (() => string | null) | undefined>(() => undefined);
+/** The open date picker's block. A sheet row keeps its own descriptor (`row`) instead. */
+let plan: Hold | undefined;
+clearOnBindingInvalidated(() => { plan = undefined; });
+export const planningHold = () => plan;
+
+/** What the one open date picker of a Scheduled or Deadline line shows first and writes to, wherever the line is
+ * shown. An install carries it to the block's new key, or it refuses from then on. Null releases it. O(1). */
+export function planningTarget(open: { blockId: string; which: "scheduled" | "deadline"; row?: () => string | null } | null) {
+  plan = undefined;
+  if (!open) return;
+  let resolve = open.row ?? liveWriteTarget(open.blockId);
+  const hold: Hold = { ids: [open.blockId], advance(change) {
+    const id = change.resolve(hold.ids[0]);
+    hold.ids = id ? [id] : [];
+    resolve = liveWriteTarget(id ?? "");
+  } };
+  if (!open.row) plan = hold;
+  return { initial: readSchedule(open.blockId, open.which), resolve: () => resolve() };
+}
 
 export function noticeChangedResults(count: number): void {
   if (count) pushToast(t("query-calm-results-changed", { count }), "error");

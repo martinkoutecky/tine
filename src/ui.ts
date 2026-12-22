@@ -9,7 +9,7 @@ import { isMobilePlatform, setFocusFullscreen } from "./nativeChrome";
 import { createEffect, createRoot, createSignal } from "solid-js";
 import type { MovedDayNotes } from "./renameHelpers";
 import type { PageKind, RenameRefusal } from "./types";
-import { installSidebar, type ExportNode, type renamePageOnDisk, type RenameTarget } from "./document";
+import { installSidebar, planningTarget, type ExportNode, type renamePageOnDisk, type RenameTarget } from "./document";
 import type { Span } from "./text/ast";
 import { backend, isTauri } from "./interface";
 import { pageIdentityKey } from "./pageIdentity";
@@ -640,12 +640,14 @@ export type DatePickerTarget =
   | { insertJournal: (title: string) => void }
   | { field: `prop:${string}`; fieldType: "date" | "datetime" };
 export const [datePicker, setDatePicker] = graphScopedSignal<
-  { blockId: string; which: DatePickerTarget; x: number; y: number; resolveWriteTarget?: () => string | null }
+  { blockId: string; which: DatePickerTarget; x: number; y: number; plan?: ReturnType<typeof planningTarget>; resolveWriteTarget?: () => string | null }
 >();
 export function openDatePicker(blockId: string, which: DatePickerTarget, x: number, y: number, resolveWriteTarget?: () => string | null) {
-  setDatePicker({ blockId, which, x, y, resolveWriteTarget });
+  const plan = planningTarget(typeof which === "string" ? { blockId, which, row: resolveWriteTarget } : null);
+  setDatePicker({ blockId, which, x, y, plan, resolveWriteTarget: plan?.resolve ?? resolveWriteTarget });
 }
 export function closeDatePicker() {
+  planningTarget(null);
   setDatePicker(null);
 }
 

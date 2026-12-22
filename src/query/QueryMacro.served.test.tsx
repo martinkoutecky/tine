@@ -200,7 +200,7 @@ it("an outside change with a revision and no summary refreshes an older query", 
   const first = pane("query (task TODO)");
   await vi.waitFor(() => expect(first.textContent).toContain("Result 1"));
   rev = "2";
-  releaseOutsideChange(false, rev);
+  releaseOutsideChange(null, rev);
   await vi.waitFor(() => expect(first.textContent).toContain("Result 2"));
   expect(run).toHaveBeenCalledTimes(2);
 });
@@ -323,7 +323,7 @@ it("a new Store for the same graph can answer below a retired binding's floor", 
   const page = pane("query (task TODO)");
   await vi.waitFor(() => expect(page.textContent).toContain("retired-a"));
   const oldRevision = replies[0]!.rev;
-  releaseOutsideChange(false, oldRevision);
+  releaseOutsideChange(null, oldRevision);
   applyChangeSummary({ rev: String(BigInt(oldRevision) + 1n), full: true, pages: [], blocks: [],
     linksTo: [], props: {}, inventoryChanged: false, queryTo: [] });
   await bind("/B", other);

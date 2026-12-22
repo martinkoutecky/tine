@@ -7,7 +7,6 @@ import { graphOwner } from "../owned";
 import { calcSource } from "../text";
 import { spaceAfterRefCompletion } from "../prefs/state";
 import { openDatePicker } from "../ui";
-import { ResultWriteTargetContext, liveWriteTarget } from "../document";
 import { CaptureCtx } from "../render";
 import { EditorAutocomplete } from "./EditorAutocomplete";
 import { editorAssets } from "./editorAssets";
@@ -31,7 +30,6 @@ export function cm6Completions(props: {
   assets: ReturnType<typeof editorAssets>;
 }) {
   const cap = useContext(CaptureCtx);
-  const inResults = useContext(ResultWriteTargetContext);
   const view = () => props.view()!;
   const text = () => view().state.doc.toString();
   const caret = () => view().state.selection.main.head;
@@ -64,7 +62,6 @@ export function cm6Completions(props: {
     },
     languagePicker: props.languagePicker, closed: () => props.languagePicker(false),
     element: () => view().contentDOM,
-    resultTarget: () => inResults(props.id) ? liveWriteTarget(props.id) : undefined,
     openJournal: () => openJournal(), assets: props.assets,
     quickSwitch: cap ? (query, limit) => cap.quickSwitch(query, limit) : undefined,
   });
