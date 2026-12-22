@@ -53,6 +53,7 @@ export function editorClipboard(ctx: EditorClipboardAdapter) {
   const available = () => ctx.ready() && !ctx.composing();
   const plainPaste = plainTextPaste();
   const clearRaw = plainPaste.clearRaw;
+  let engineText = "";
   const capturePlainPaste = () => {
     const before = ctx.snapshot();
     return {
@@ -178,7 +179,11 @@ export function editorClipboard(ctx: EditorClipboardAdapter) {
     // URI-only payloads and asynchronous recovery have no browser text default.
     if (insertPlain && text) { ctx.insertLiteral(text); return true; }
     ctx.assets.pasteImage(e);
+    engineText = text;
     return false;
   };
-  return { paste, keydown, commands, clearRaw, dispose: plainPaste.dispose };
+  /** The text for an engine that inserts a paste itself after `paste` returned false: the one read there. The event may
+   *  withhold it from a second read (GH #767). Good for one paste; any other input is returned as it is. */
+  const engineInput = (text: string) => { const read = engineText; engineText = ""; return read || text; };
+  return { paste, keydown, commands, clearRaw, engineInput, dispose: plainPaste.dispose };
 }
