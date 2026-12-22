@@ -1,5 +1,4 @@
 [
-  "src/selectionColdCost.test.ts",
   "src/selectionSubtreeUnits.test.ts",
   "src/render/OpeningText.test.tsx",
   "src/comments/view/CommentSiblingScaling.test.tsx",

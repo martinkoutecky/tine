@@ -53,17 +53,9 @@ const owner = accountHomeFixture(run, run, env);
 Object.assign(env, owner.env);
 const port = Number(process.env.E2E_DRIVER_PORT || 4944), nativePort = Number(process.env.E2E_NATIVE_PORT || 4945);
 const results = { commit: process.env.TINE_SOURCE_REVISION || 'working-tree', app, graph, platform: process.platform,
-  manifest, cadenceMs: 450, phases: [], transitions: [], captureFailures: [], sampling: 'every rAF plus before/keydown/after; section presence and rows' };
+  manifest, cadenceMs: 450, phases: [], transitions: [], sampling: 'every rAF plus before/keydown/after; section presence and rows' };
 let browser, target, driver, log;
 let stage = 'startup';
-let captureError;
-async function capture(name) {
-  try { await browser.saveScreenshot(path.join(run, name)); }
-  catch (error) {
-    results.captureFailures.push({ stage, name, error: String(error) });
-    captureError ??= error;
-  }
-}
 try {
   target = await startWebdriverApplication(app, env, nativePort);
   log = fs.openSync(path.join(run, 'driver.log'), 'w');
@@ -91,7 +83,6 @@ try {
     width: innerWidth, height: innerHeight, date: new Date().toString(), url: location.href }));
   const appUrl = new URL(results.environment.url);
   if (appUrl.protocol !== 'tauri:' && appUrl.hostname !== 'tauri.localhost') throw new Error(`Expected embedded app assets, got ${appUrl.origin}`);
-  await capture('00-start.png');
   const todayTitle = await browser.execute(() => document.querySelector('.page-section .page-title').textContent.trim());
   for (const phase of ['expanded', 'collapsed', 'routed-expanded', 'routed-collapsed']) {
     stage = phase;
@@ -181,7 +172,6 @@ try {
       allMutations: recorded.mutations });
     if (summary.some(k => k.events !== 1 || k.frames < 2)) throw new Error('missing key event or animation-frame samples');
     if (raw.some(k => k.frames.some(f => f.editorHeight === null))) throw new Error('active editor disappeared during sampling');
-    await capture(`01-${phase}.png`);
     await browser.keys('Escape');
     fs.writeFileSync(path.join(out, 'gh944-probe.json'), JSON.stringify(results, null, 2));
   }
@@ -194,10 +184,8 @@ try {
     `missing-list frames=${p.summary.reduce((n, k) => n + k.missingListFrames, 0)}`,
   ].join(', ')).join('; '));
   if (results.phases.some(p => p.missingListFrames) || results.transitions.some(p => p.missingListFrames)) throw new Error('GH #944: Scheduled & Deadline disappeared while typing or folding');
-  results.semanticPassed = true;
-  if (captureError) throw captureError;
 } catch (error) {
-  if (!captureError) try { await browser?.saveScreenshot(path.join(run, 'failure.png')); } catch {}
+  try { await browser?.saveScreenshot(path.join(run, 'failure.png')); } catch {}
   try { results.failureState = await browser?.execute(() => ({ active: document.activeElement?.outerHTML.slice(0, 1000),
     agenda: document.querySelector('.agenda-block')?.outerHTML,
     probeFrames: window.__gh944?.frames,
@@ -205,8 +193,7 @@ try {
     dialogs: [...document.querySelectorAll('[role="dialog"]')].map(dialog => dialog.textContent.slice(0, 1000)) })); } catch {}
   results.failure = { stage, journey: 'GH944 journal agenda typing', expected: 'section stays present while typing, every key and frame recorded',
     observed: String(error), classification: String(error).includes('Scheduled & Deadline disappeared') || results.phases.some(phase => phase.missingListFrames) ? 'product'
-      : results.semanticPassed && captureError ? 'infrastructure (screenshot endpoint; semantic checks passed)'
-        : 'ambiguous (setup/input/infrastructure; inspect driver.log and screenshot)' };
+      : 'ambiguous (setup/input/infrastructure; inspect driver.log and screenshot)' };
   throw error;
 } finally {
   fs.writeFileSync(path.join(out, 'gh944-probe.json'), JSON.stringify(results, null, 2));

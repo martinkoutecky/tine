@@ -6,6 +6,7 @@ import { touchPrimary } from "../inputCapability";
 import { openJournalDatePicker } from "../journalSlash";
 import { autoPairing, typographyMode, inPageFindPreservesEditorBlur } from "../ui";
 import { ResultWriteTargetContext, annotationInfo, liveWriteTarget, loadedPage, blockWritable, setRaw, makeOwnNumberedList, finishPageHeaderEdit, isBlockMoving, depthOf, pinPageWhileDrafting, prevVisible, nextVisible, propertyEditorSession, node as docNode, blockNodeBinding, type PendingEdit } from "../document";
+import { historyReplaying } from "../document";
 import { captureBinding, bindingCurrent } from "../binding";
 import { documentHasFocus, documentOf, isElementTag, listen, newResizeObserver, requestFrame, viewportOf } from "../windowRealm";
 import {
@@ -143,7 +144,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     calc: isCalc, code: { join: body => codeView.join(body) }, element: () => ref, buffer: () => ref.value,
     write(apply, calc) {
       autosize();
-      keepCaretThroughRewrite(ref, !calc && !codeShown() && !compositionActive, apply);
+      keepCaretThroughRewrite(ref, !calc && !codeShown() && !compositionActive(), apply);
     },
   });
   function stage(text: string): PendingEdit {
@@ -175,7 +176,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
   const completion = editorCompletions({
     id: props.id, format: pageFmt,
     current: () => editorMounted && !!liveNode() && !!ref?.isConnected,
-    composing: () => compositionActive,
+    composing: () => compositionActive(),
     // CM6-D9: a projected code body is code, as in CM6 (detectTrigger owns the raw-fence rule).
     suppressTriggers: () => isCalc() || isAnnot() || !!sheetCell || codeShown() !== null,
     text: () => ref.value, caret: () => ref.selectionStart,
@@ -375,11 +376,9 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
       const start = ref.selectionStart, end = ref.selectionEnd;
       const newRaw = ref.value.slice(0, start) + markdown + ref.value.slice(end);
       commit(newRaw);
-      const pos = start + markdown.length;
       queueMicrotask(() => {
-        if (!current() || ref.value !== newRaw) return;
-        ref.value = newRaw;
-        ref.setSelectionRange(pos, pos);
+        if (!current()) return;
+        syncTextareaToStore(ref, newRaw, textareaValue(), start + markdown.length);
         ref.focus();
         autosize();
       });
@@ -404,7 +403,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     sheet: !!sheetCell && !cellHost().gridNestedBlock(props.id, sheetCell),
     hide: hideFn, assets,
     current: () => editorMounted,
-    available: () => editorMounted && !!ref?.isConnected && blockWritable(props.id) && !compositionActive,
+    ready: () => editorMounted && !!ref?.isConnected && blockWritable(props.id), composing: () => compositionActive(),
     literal: () => isCalc() || codeShown() !== null,
     commit, stage,
     snapshot: () => ({
@@ -429,6 +428,9 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
   };
 
   const textareaValue = createMemo(() => isCalc() ? (calcLive() ?? "") : (codeShown()?.body ?? editorValue()));
+  // Redrawing the textarea under an open composition resets the keyboard, so it waits for the end (finishComposition).
+  // Undo and redo do not wait. A text whose save was refused stays on screen.
+  const redrawn = (text: string) => compositionActive() && !historyReplaying() || edit.recovery.held() ? ref.value : text;
   const editMixedContext = (event: MouseEvent, side: "before" | "after") => {
     const context = mixedCodeContext();
     if (!context || !takeTextPress(event, "mixed-code")) return;
@@ -535,42 +537,42 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     }
   });
 
-  // IMEs replace the textarea's transient composition range many times before
-  // committing. Keep that range DOM-local: every setRaw() also dirties the page
-  // and starts its save/reparse work. The finalized value has one canonical
-  // commit at compositionend instead.
-  let compositionActive = false;
+  // Text on screen is in the store, composing or not (GH #767, the rule of cm6Typing.ts): a voice keyboard may
+  // never end its composition. Normalization, completion and redrawing the textarea wait for the end.
+  /** The text before the open composition; null when none is open. */
+  const [compositionBefore, setCompositionBefore] = createSignal<string | null>(null);
+  const compositionActive = () => compositionBefore() !== null;
+  /** The last text a composition stored. */
   let compositionEndValue: string | null = null;
-  // The composing text is not in the store yet, so a page reload from disk must
-  // wait for it: hold the page for the composition (a deferred reload replays
+  // A page reload from disk would replace the textarea under the keyboard:
+  // hold the page for the composition (a deferred reload replays
   // when the hold is released). Ending the hold also ends the transaction: a
   // blur or teardown with no compositionend must not leave input swallowed.
   let releaseCompositionHold: (() => void) | null = null;
   const endCompositionHold = () => {
-    compositionActive = false;
+    setCompositionBefore(null);
     releaseCompositionHold?.();
     releaseCompositionHold = null;
   };
   onCleanup(endCompositionHold);
   const beginComposition = () => {
-    compositionActive = true;
+    setCompositionBefore(before => before ?? textareaValue());
     compositionEndValue = null;
     completion.pause();
     releaseCompositionHold ??= pinPageWhileDrafting(() => docNode(props.id)?.page ?? null);
   };
   const onInput = (e: InputEvent) => {
     // Some supported IMEs omit compositionstart but mark their composing input
-    // (master f1c7de6e2). Enter the same transaction so the not-yet-committed
-    // text stays DOM-local until compositionend.
-    if (e.isComposing) {
-      if (!compositionActive) beginComposition();
+    // (master f1c7de6e2). Enter the same transaction.
+    if (e.isComposing && !compositionActive()) beginComposition();
+    if (compositionActive()) {
+      edit.commit(compositionEndValue = ref.value);
       return;
     }
-    if (compositionActive) return;
     // Chromium-family engines can emit one ordinary input after compositionend.
     // Its DOM value has already committed above; suppress only that duplicate,
     // never a subsequent real edit with different text.
-    const duplicate = compositionEndValue === ref.value;
+    const duplicate = compositionEndValue === ref.value && textareaValue() === ref.value;
     compositionEndValue = null;
     if (duplicate) return;
     if (e.inputType === "insertText" && e.data?.length === 1) {
@@ -600,17 +602,21 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     autosize();
     refreshAutocompleteAfterInput();
   };
-  const onCompositionEnd = () => {
-    compositionActive = false;
-    if (ref.selectionStart === ref.selectionEnd) {
-      const edit = fullWidthOnCompositionEnd(ref.value, ref.selectionStart, autoPairing());
-      if (edit) {
-        ref.value = edit.value;
-        ref.setSelectionRange(edit.caret, edit.caret);
-      }
+  /** Store what no input event reported, take over what others wrote to the block meanwhile, then normalize. */
+  const finishComposition = () => {
+    const before = compositionBefore() ?? ref.value;
+    if (ref.value !== compositionEndValue) edit.commit(ref.value);
+    keepCaretThroughRewrite(ref, true, () => setCompositionBefore(null));
+    const caret = ref.selectionStart, normal = codeLanguageChange(before, ref.value, pageFmt(), isCalc() || !!codeShown())
+      ?? (caret === ref.selectionEnd ? fullWidthOnCompositionEnd(ref.value, caret, autoPairing()) : null);
+    if (normal) {
+      ref.value = normal.value;
+      ref.setSelectionRange(normal.caret, normal.caret);
     }
-    commit(ref.value);
-    compositionEndValue = ref.value;
+    commit(compositionEndValue = ref.value);
+  };
+  const onCompositionEnd = () => {
+    finishComposition();
     endCompositionHold();
     autosize();
     refreshAutocompleteAfterInput();
@@ -632,7 +638,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     text: { text: () => ref.value, start: () => ref.selectionStart, apply: applyEdit, move: moveCaret },
     table: editorCommandTable({
       ...keyMode, ...keyRow, cell: sheetCell, surface: surfaceKey, embedExit: embedNavExit, collapse: collapseSurface, capture: !!cap,
-      ready: () => !compositionActive, current: () => binding.current() && edit.writable(), element: () => ref, text: () => ref.value,
+      ready: () => !compositionActive(), current: () => binding.current() && edit.writable(), element: () => ref, text: () => ref.value,
       selection: () => ({ start: ref.selectionStart, end: ref.selectionEnd, direction: ref.selectionDirection, codeBodyStart: codeShown()?.open.length }),
       commit, edit: applyEdit, splice: spliceKey, softNewline: softNewlineCmd, closeCompletion: closeAc,
       // Shift+Up/Down select the block only from its first/last VISUAL row (source-`\n` pre-filter +
@@ -651,7 +657,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
         };
       },
     }),
-    completion: completion.menuCommands(() => !compositionActive && !!ref?.isConnected),
+    completion: completion.menuCommands(() => !compositionActive() && !!ref?.isConnected),
     clipboard: clipboard.commands,
     capture: () => { if (!cap) return false; commit(ref.value); cap.submit(); return true; },
     upload: () => { void uploadAsset(); },
@@ -725,7 +731,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
 
   const onKeyDown = (e: KeyboardEvent) => cellHost().runGridOutline(sheetCell, () => {
     // IME owns its key events until compositionend commits the finalized value.
-    if (imeOwnsKey(e, compositionActive)) return;
+    if (imeOwnsKey(e, compositionActive())) return;
     const key = editorKey(e);
     handleOutlineKey(key);
     ctrlArrowCaret(ref, key);
@@ -819,6 +825,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
 
   const onBlur = (e: FocusEvent) => {
     clipboard.dispose();
+    if (compositionActive()) finishComposition();
     queueMicrotask(endCompositionHold); // an IME cancelled by blur may send no compositionend (L9-18); after the commits below
     // The palette must retain the source occurrence until its contextual
     // Select embedding block action runs. Blur still commits the draft.
@@ -933,7 +940,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
         // A frozen page (a delete, transfer, rename or graph switch) takes
         // no input at all, so nothing typed is shown and then dropped (Q-TS2).
         readOnly={!blockWritable(props.id)}
-        value={textareaValue()}
+        value={redrawn(textareaValue())}
         placeholder={cap?.bulletHint?.() || PRIMARY_SELECTION_GUARD_PLACEHOLDER}
         onInput={onInput}
         onCompositionStart={beginComposition}

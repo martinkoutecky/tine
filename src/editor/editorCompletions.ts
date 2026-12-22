@@ -73,6 +73,8 @@ export function editorCompletions(props: CompletionAdapter) {
   let pluginInvocation = 0;
   let lastDetection: { raw: string; position: number; format: ReturnType<CompletionAdapter["format"]>; trigger: Trigger | null } | undefined;
   let completionOriginalRaw: string | null = null;
+  /** The block before the open composition: its half-composed names are no pages to offer. */
+  let pausedRaw: string | undefined;
   let completionLease: { pageName: string; blockId: string; originalRaw: string; session: string } | null = null;
   const releaseLease = (lease: NonNullable<typeof completionLease>) => {
     void readOwned(ownedWhen(() => true), backend().quickSwitch("", 0, lease, false))
@@ -448,8 +450,9 @@ export function editorCompletions(props: CompletionAdapter) {
     if (next.kind !== "page" && next.kind !== "tag") releaseCompletionLease();
     if ((next.kind === "page" || next.kind === "tag")
       && (!previous || previous.kind !== next.kind || previous.start !== next.start)) {
-      releaseCompletionLease(); completionOriginalRaw = props.rawBeforeCommit();
+      releaseCompletionLease(); completionOriginalRaw = pausedRaw ?? props.rawBeforeCommit();
     }
+    pausedRaw = undefined;
     setAc({ ...next }); setAcIndex(0); setAcBlockState(next.kind === "block" ? "pending" : null);
     if (next.kind === "block" || !previous || previous.kind !== next.kind || previous.start !== next.start
       || ((next.kind === "page" || next.kind === "tag") && !next.query.trim())) setAcItems([]);
@@ -551,5 +554,5 @@ export function editorCompletions(props: CompletionAdapter) {
   });
   return { ac, acItems, acBlockState, acIndex, setAcIndex, acVisible, closeAc, selectAc,
     updateAutocomplete, refresh, selectionChanged, openLanguagePicker, keydown, menuCommands,
-    pause: () => { clearTimeout(timer); latestOwner(autocompleteScope, "suggestions"); pageReads.cancel(); } };
+    pause: () => { pausedRaw ??= node(props.id)?.raw; clearTimeout(timer); latestOwner(autocompleteScope, "suggestions"); pageReads.cancel(); } };
 }

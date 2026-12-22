@@ -744,16 +744,19 @@ mod tests {
         .0;
         store.whole_graph().unwrap();
         let subscription = store.subscribe();
-        atomic_write(root.path(), REFERRER, &format!("- See (({TARGET}))\n"));
+        // Dated before the rename: the poll must never see the file at another time.
+        let dated = root.path().join(".dated");
+        std::fs::write(&dated, format!("- See (({TARGET}))\n")).unwrap();
         std::fs::File::options()
             .write(true)
-            .open(root.path().join(REFERRER))
+            .open(&dated)
             .unwrap()
             .set_times(
                 std::fs::FileTimes::new()
                     .set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(MODIFIED)),
             )
             .unwrap();
+        std::fs::rename(dated, root.path().join(REFERRER)).unwrap();
         store.refresh(tine_store::Depth::Stamps).unwrap();
         let change = subscription.try_recv().unwrap().expect("publication");
         let mut answers = serde_json::to_value(&change).unwrap();

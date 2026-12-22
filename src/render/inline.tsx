@@ -33,7 +33,8 @@ import { inlineRun, type Paint, shownInline, timestampText } from "./renderedTex
 import { EmojiText } from "./emoji";
 import { renderRawHtml, renderSanitizedHtml } from "./rawHtml";
 export { renderRawHtml, renderSanitizedHtml } from "./rawHtml";
-import { PageRefCue, describeWritten, fromRow, isGuide, resolveGuideLinkName } from "../names";
+import { PageRefCue } from "./PageRefCue";
+import { describeWritten, fromRow, isGuide, resolveGuideLinkName } from "../names";
 import { pageIdentityKey } from "../pageIdentity";
 import { pageIcon } from "../pageIconBatch";
 import { PageIcon } from "./PageIcon";

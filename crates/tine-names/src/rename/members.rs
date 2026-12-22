@@ -30,6 +30,12 @@ pub struct AliasLineEdit {
     pub after: Option<String>,
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Header reads, bytes read and members keyed on this thread.
+    static READS: std::cell::Cell<[usize; 3]> = const { std::cell::Cell::new([0; 3]) };
+}
+
 /// A file's editable member line of one key family, read by [`NativeDocument`]:
 /// exactly one line of the family, whose key occurs once, all members with
 /// source coordinates, and no other text besides members and commas.
@@ -82,6 +88,11 @@ fn read_editable_members(
         }
         at = gap.1;
     }
+    #[cfg(test)]
+    READS.with(|n| {
+        let [reads, bytes, keyed] = n.get();
+        n.set([reads + 1, bytes + text.len(), keyed + members.names.len()]);
+    });
     let members = members
         .names
         .iter()
@@ -172,7 +183,10 @@ pub fn release_alias_line(text: &str, org: bool, alias: &str) -> Option<AliasLin
 mod tests {
     use super::*;
 
-    /// PC-1: the union and its line checks are linear in the tags.
+    /// PC-1: the union and its line checks are linear in the tags: each input
+    /// line and the united line is read once, and each of its members keyed
+    /// once. One read's own work is counted in `tine-text`
+    /// (`a_header_read_is_linear_in_drawers_and_tags`).
     #[test]
     fn the_tag_union_is_linear_in_the_tags() {
         let n = 16_384;
@@ -184,13 +198,18 @@ mod tests {
         };
         let kept = format!("tags:: {}, shared\n\n- kept\n", line("k"));
         let gone = format!("tags:: shared, {}\n\n- gone\n", line("g"));
-        let started = std::time::Instant::now();
+        READS.with(|n| n.set([0; 3]));
         let united = merge_members(&kept, &gone, false).expect("a union").united;
-        let elapsed = started.elapsed();
         assert_eq!(united.matches(", ").count(), 2 * n);
-        assert!(
-            elapsed < std::time::Duration::from_millis(1_200),
-            "{elapsed:?} for {n} tags per page"
+        let united_line = format!("tags:: {united}\n");
+        assert_eq!(
+            READS.with(|n| n.get()),
+            [
+                3,
+                kept.len() + gone.len() + united_line.len(),
+                2 * (n + 1) + (2 * n + 1)
+            ],
+            "header reads, bytes read, members keyed"
         );
     }
 
