@@ -543,13 +543,15 @@ export function inPageFindSources(blockId: string, matches: readonly InPageFindM
 }
 
 /** What single Replace changes for the active match: the source of the very text that is highlighted, or, while no copy
- *  draws that part of the block (an open editor, a sheet title's properties), of a hit whose text alone proves it. "all-only": Replace All alone may change it. */
-export function inPageFindActiveSource(): WritableSourceRange | "all-only" | null {
+ *  draws that part of the block (an open editor, a sheet title's properties), of a hit whose text alone proves it. "all-only": Replace All alone may change it.
+ *  In HTML the block is drawn again with `replacement`, once per click. */
+export function inPageFindActiveSource(replacement: string): WritableSourceRange | "all-only" | null {
   const match = inPageFindMatches()[state.activeIndex()];
   const source = match && !match.surfaceId ? inPageFindSources(match.blockId, [match])[0] : null;
   if (!source || source.by === "all") return source && "all-only";
   const drawing = activeDrawing(match);
-  return (drawing ? drawing.exact : drawing === undefined && source.by === "any") ? source : null;
+  return (drawing ? drawing.exact && (source.by !== "html" || blockFindModel(match.blockId)!.redraws(source, drawing.range, replacement))
+    : drawing === undefined && source.by === "any") ? source : null;
 }
 
 /** The first copy that draws this match, including offscreen copies. Null: drawn otherwise. Undefined: no copy draws its part of the block. */

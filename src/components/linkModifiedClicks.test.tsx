@@ -125,16 +125,16 @@ describe("modified-click contract on internal links (GH #283)", () => {
     }
   });
 
-  it("combined modifiers (shift+ctrl) do not shadow anything — plain click semantics", async () => {
+  it("Shift+Ctrl opens the sidebar and leaves the current page alone", async () => {
     vi.spyOn(backend(), "getPage").mockResolvedValue(null);
     vi.spyOn(backend(), "writtenProposal").mockResolvedValue(["Target Page", "pages/Target Page.md", null]);
     const { anchor, dispose } = mountPageRef();
     try {
       const before = tabsCount();
       click(anchor(), { shiftKey: true, ctrlKey: true });
-      await vi.waitFor(() => expect(activeRouteName()).toBe("Target Page")); // navigated like a plain click
+      expect(activeRouteName()).toBe("journals");
       expect(tabsCount()).toBe(before);
-      expect(rightSidebar()).toHaveLength(0);
+      expect(rightSidebar()).toMatchObject([{ kind: "page", name: "Target Page" }]);
     } finally {
       dispose();
     }
@@ -341,7 +341,7 @@ describe("Alt+click opens the link in the other pane (GH #438)", () => {
     }
   });
 
-  it("modifier precedence matches the switcher ladder (GH #288): a pure Shift/Ctrl still wins, Alt claims the rest", () => {
+  it("Shift takes precedence over Alt and Alt over Ctrl", () => {
     const { anchor, dispose } = mountPageRef();
     try {
       current().openPageTarget(fromRow({ name: "Elsewhere", pageKind: "page" }));
@@ -352,10 +352,9 @@ describe("Alt+click opens the link in the other pane (GH #438)", () => {
       expect(layoutPaneIds().length).toBe(2);
       expect(otherPaneRoute()).toEqual({ kind: "written", text: "Target Page" });
       expect(tabsCount()).toBe(mainTabs);
-      // Shift+Alt also goes to the pane, never the sidebar.
       click(anchor(), { altKey: true, shiftKey: true });
       expect(otherPaneRoute()).toEqual({ kind: "written", text: "Target Page" });
-      expect(rightSidebar()).toHaveLength(0);
+      expect(rightSidebar()).toMatchObject([{ kind: "page", name: "Target Page" }]);
       expect(activeRouteName()).toBe("Elsewhere");
     } finally {
       dispose();

@@ -292,7 +292,7 @@ line: queries run, and nested directives and drawers are hidden. A piece is
 parsed again on its own; between top-level nodes that gives the nodes the
 whole text's parse has (`opening_groups_and_pieces_share_one_untitled_parse`).
 A click enters
-editing by the same predicate as a block (`forbidsEditEntry`): a link,
+editing by the same predicate as a block (`takeTextPress`): a link,
 disclosure or media control keeps its click and the file is untouched. A
 checklist checkbox in it has no block line to tick, so it is inert, and a press
 on it is a press on the text. While the header is edited, the frontend keeps the

@@ -32,7 +32,7 @@ registerDynamicCommands("plugins", {
     id: `plugin:${pluginId}:${contribution.id}`,
     title: contribution.title,
     defaultBinding: contribution.defaultBinding,
-    run: (block?: unknown) => pluginManager.invokeCommand(pluginId, contribution.id, (block as OwnedPluginBlockSnapshot | undefined) ?? pluginFocusedBlock() ?? undefined),
+    run: (block: unknown = pluginFocusedBlock()) => pluginManager.invokeCommand(pluginId, contribution.id, (block as OwnedPluginBlockSnapshot | null) ?? undefined),
   })),
 });
 registerSlashCommands({

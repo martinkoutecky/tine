@@ -17,6 +17,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - Setting a property in an Org block that starts with a quote now works, and no longer moves `SCHEDULED:` or `DEADLINE:` lines out of the text.
 - Query tables find a column's width and total when the row and the column spell the property differently.
 - Opening a table cell and leaving it unchanged writes nothing.
+- Shift with any other modifier now opens a link in the right sidebar everywhere, on a click and on Enter in the quick switcher. Before, Shift+Alt opened the other pane and Shift+Ctrl/Cmd acted like a plain click (GH #283, #438).
+- The sidebar of a published site lists journals newest first by date, whatever the title format.
+- A search whose text no query block can hold (for example one containing `}`) is no longer saved as a block that shows its source: Tine says why and saves nothing.
+- Printing a page shows the text of a referenced block that lives on another page, not its identifier, and a formula wider than the paper shrinks to fit instead of losing its end (GH #915).
+- A property value you are typing stays in its field when the page is briefly locked, for example by a delete that does not go through. If it is not saved once the page is free, click into the field again.
+- Changing, adding or removing one table column keeps the other columns' `tine.fields` text as written, including parts Tine does not know.
+- Removing a tag closes the space before punctuation, except where a task marker, a heading or a web address needs it, and adding one to a line that ends in CR LF puts the tag before the line end.
+- A plugin command chosen from the command palette with no block being edited no longer runs on a block you start editing afterwards.
+- A graph row in the graph menu opens a new window on Shift only where Tine has more than one window, as in **All graphs**.
+- Copying query results reads each source page once.
+- Only a code block marked exactly `calc` is a calculator, in the editor as in the page and in Logseq. `Calc` and `CALC` edit as code.
+- Find in page and copied text show a macro as you wrote it: `{{query (page "A,B")}}` no longer gains a space after the comma.
+- **Replace** in HTML or Hiccup draws the block again first and changes it only if exactly the highlighted word changes. Before, a word joined from two Hiccup strings could change another place, such as a link address, and a typed tag or quote could break the block. **Replace** now says it cannot replace such a match (GH #208).
+- Find in page no longer counts or replaces two things a block does not show: a second group of properties, and the lines of a PDF highlight after its first.
 - HTML tables typed in a note, and tables written as Hiccup, show as tables in the app, in shared links, on published pages and in print. Before, their cells ran together as plain text. Column and row spans, header scope and alignment are kept; of a table's styles, only colours are.
 - An `@@html: …@@` snippet can no longer run scripts on a published page: scripts, event handlers such as `onclick`, and script links are removed. Tables, styles, inline SVG drawings and YouTube or Vimeo frames still come out. Page-wide tags (`<link>`, `<meta>`, `<base>`), plug-ins (`<object>`, `<embed>`) and drop-down lists (`<select>`) are left out too. A tag may still open in one snippet and close in a later one in the same block; one you leave open now ends with its block instead of swallowing the rest of the page.
 - Quick Capture uses less memory before first use: it is prepared the first time you open it, and from then on at launch. The **Keep Quick Capture ready** switch in Settings → Journals → Advanced controls this; to keep it off, switch it on and then off (UI-CAPTURE-FIRST-KEY).

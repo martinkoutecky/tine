@@ -66,35 +66,43 @@ export function serializeColAggregates(aggregates: ReadonlyMap<string, Aggregate
     .join(";");
 }
 
-export function serializeFields(fields: readonly FieldSpec[], authored: readonly FieldSpec[] = []): string {
-  const out: string[] = [];
-  const seen = new Set<FieldId>();
-  const retained = new Set(authored.map((spec) => spec.field));
-  const occupied = new Set<FieldId>();
+/** The type of one declaration as `tine.fields` spells it, or null when it cannot be written. */
+function fieldToken({ field, type }: FieldSpec): string | null {
+  if (isSheetBuiltinField(field)) return type === "builtin" ? field : null;
+  if (typeof type === "string") return type !== "builtin" && isSchemaPropType(type) ? type : null;
+  const values = type.enum.map((v) => v.trim()).filter(Boolean);
+  return values.length > 0 && values.every(schemaScalar) ? `enum:${values.join(",")}` : null;
+}
+
+/** `tine.fields` declaring `fields`, as an edit of the `stored` value: a declaration whose type did not
+ * change keeps its bytes, and a part Tine cannot read stays behind the kept declaration it followed. A repeated
+ * name reads as its first declaration, so a repeat is dropped. */
+export function serializeFields(fields: readonly FieldSpec[], stored = ""): string {
+  const authored = new Map<FieldId, { segment: string; token: string | null }>();
+  const unread = new Map<FieldId | null, string[]>();
+  const kept = new Set(fields.map((spec) => spec.field));
+  let last: FieldId | null = null;
+  for (const segment of stored.split(";")) {
+    if (!segment.trim()) continue;
+    const spec = parseAuthoredFields(segment)[0];
+    if (!spec) unread.set(last, [...unread.get(last) ?? [], segment]);
+    else if (!authored.has(spec.field)) {
+      authored.set(spec.field, { segment, token: fieldToken(spec) });
+      if (kept.has(spec.field)) last = spec.field;
+    }
+  }
+  const out = [...unread.get(null) ?? []];
+  const seen = new Set<FieldId>(), occupied = new Set<FieldId>();
   for (const spec of fields) {
-    if (isSheetBuiltinField(spec.field)) {
-      if (spec.type !== "builtin" || seen.has(spec.field)) continue;
-      seen.add(spec.field);
-      out.push(`${spec.field}=${spec.field}`);
-      continue;
-    }
-    if (!spec.field.startsWith("prop:")) continue;
-    const name = spec.field.slice(5).trim();
-    const spelling: FieldId = `prop:${name}`;
-    if (!schemaScalar(name) || seen.has(spelling)) continue;
-    let token: string | null = null;
-    if (typeof spec.type === "string") {
-      if (spec.type !== "builtin" && isSchemaPropType(spec.type)) token = spec.type;
-    } else {
-      const values = spec.type.enum.map((v) => v.trim()).filter(Boolean);
-      if (values.length > 0 && values.every(schemaScalar)) token = `enum:${values.join(",")}`;
-    }
-    if (!token) continue;
-    const identity = fieldIdentity(spelling);
-    if (occupied.has(identity) && !retained.has(spelling)) continue;
-    seen.add(spelling);
+    const name = spec.field.replace(/^prop:/, "").trim();
+    const field: FieldId = isSheetBuiltinField(spec.field) ? spec.field : `prop:${name}`;
+    const token = fieldToken(spec);
+    if (!token || seen.has(field) || (field !== spec.field && !spec.field.startsWith("prop:")) || !schemaScalar(name)) continue;
+    const identity = fieldIdentity(field), before = authored.get(field);
+    if (occupied.has(identity) && !before) continue;
+    seen.add(field);
     occupied.add(identity);
-    out.push(`${name}=${token}`);
+    out.push(before?.token === token ? before.segment : `${name}=${token}`, ...unread.get(field) ?? []);
   }
   return out.join(";");
 }

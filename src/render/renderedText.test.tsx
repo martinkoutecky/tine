@@ -116,6 +116,21 @@ describe("renderedBlockText", () => {
     ).toBe("Roses are red, violets are blue.");
   });
 
+  it("shows a macro nothing stands in for as it was written, commas and all", () => {
+    for (const raw of ['a é {{query (page "A,B")}} b', '{{query (page "A, B")}}', "{{unknown a,b}}"]) {
+      expect(renderedBlockText(raw, "md", O)).toBe(raw);
+    }
+    const shown: [string, "md" | "org", string][] = [
+      ["é\n| a |\n|---|\n| {{unknown a,b}} |", "md", "{{unknown a,b}}"], ["* {{unknown a,b}}", "md", "{{unknown a,b}}"],
+      ["[l {{unknown a,b}}](https://a.org)", "md", "{{unknown a,b}}"], ["é /{{unknown a,b}}/", "org", "{{unknown a,b}}"],
+      ["body é\nkey:: é {{unknown a,b}}", "md", "key:: é {{unknown a,b}}"],
+    ];
+    for (const [raw, format, text] of shown) {
+      expect(renderedBlockText(raw, format, O), raw).toContain(text);
+      expect(renderedBlockText(raw, format, { ...O, typographicGlyphs: false }, "pieces").text, raw).toContain(text);
+    }
+  });
+
   it("keeps built-in macro names literal when the resolver returns null", () => {
     expect(
       renderedBlockText("{{query (task TODO)}}", "md", {
@@ -234,7 +249,7 @@ describe("renderedBlockText pieces provenance invariant", () => {
     expect(piece("k:: v ![alt](a.png)", "alt")?.[0]).toBe("none");
     expect(renderedBlockText("<div><xmp>a</xmp><noembed>b</noembed><noframes>c</noframes>d<plaintext>e</div>", "md", FIND_OPTS, "pieces").text).toBe("d");
     expect(piece("[^n] x", "n")).toEqual(["all", [2, 3], { span: [0, 4] }]);
-    expect(piece('<b title="t">caf&eacute; t</b>', " t")).toEqual(["single", [24, 26], { span: [0, 30] }]);
+    expect(piece('<b title="t">caf&eacute; t</b>', " t")).toEqual(["html", [24, 26], { span: [0, 30] }]);
     expect(renderedBlockText("#+BEGIN_QUERY\nneedle\n#+END_QUERY", "md", FIND_OPTS, "pieces").pieces.every(p => p.write === "none")).toBe(true);
   });
 });

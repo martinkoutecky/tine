@@ -17,6 +17,16 @@ function loadedSourcePage(group: RefGroup) {
   return page?.kind === group.kind && (!group.path || page.id === group.path) ? page : undefined;
 }
 
+/** The source pages of one copy, each read once however many result groups name it. */
+function sourcePages(owner: Owner) {
+  const pages = new Map<string, Awaited<ReturnType<typeof readSourcePage>>>();
+  return async (group: RefGroup) => {
+    const key = JSON.stringify([group.path ?? null, group.kind, group.page]);
+    if (!pages.has(key)) pages.set(key, await readSourcePage(group, owner));
+    return pages.get(key)!;
+  };
+}
+
 async function readSourcePage(group: RefGroup, owner: Owner) {
   const result = await readOwned(owner, group.path ? backend().getPageByPath(group.path) : backend().getPage(group.page, group.kind));
   if (result.kind === "stale") return null;
@@ -33,6 +43,7 @@ async function readSourcePage(group: RefGroup, owner: Owner) {
  * if a source or the chooser has gone away. */
 export async function openReferenceResultsCopy(groups: RefGroup[], current: Owner): Promise<boolean> {
   const owner = graphOwner(current);
+  const sourcePage = sourcePages(owner);
   const forest: ExportNode[] = [];
   let count = 0;
   try {
@@ -41,9 +52,9 @@ export async function openReferenceResultsCopy(groups: RefGroup[], current: Owne
       const loaded = loadedSourcePage(group);
       const outline = group.blocks.filter(block => !block.page_property && !block.page_preamble);
       const headers = group.blocks.filter(block => block.page_property || block.page_preamble);
-      const sourcePage = loaded ? null : await readSourcePage(group, owner);
-      if (!loaded && !sourcePage) return false;
-      const format = loaded?.format ?? sourcePage?.format ?? "md";
+      const source = loaded ? null : await sourcePage(group);
+      if (!loaded && !source) return false;
+      const format = loaded?.format ?? source?.format ?? "md";
       const children = blockDtosToExportNodes(headers, format);
       if (loaded) {
         const ids = outline.map(block => {
@@ -52,11 +63,11 @@ export async function openReferenceResultsCopy(groups: RefGroup[], current: Owne
           return id;
         });
         children.push(...exportNodesFor([...new Set(ids)], true));
-      } else if (sourcePage) {
+      } else if (source) {
         const roots = outline.map(block => {
-          const source = resolveResultRow(resultRow(group, block), sourcePage);
-          if (!source) throw new Error("reference moved");
-          return source;
+          const row = resolveResultRow(resultRow(group, block), source);
+          if (!row) throw new Error("reference moved");
+          return row;
         });
         const references = new Map(roots.map((root, index) => [root.id, outline[index]]));
         for (const root of exportNodesFor.roots(roots)) {
@@ -86,55 +97,36 @@ export async function openQueryResultsCopy(groups: RefGroup[], pages: Pick<PageE
   let changed = 0;
   let count = pages.length;
   const validators: (() => boolean)[] = [];
+  const sourcePage = sourcePages(owner);
+  const projections = new Map<string, Map<string, ExportNode>>();
   try {
     for (const group of groups) {
       if (!owner()) return;
       const loaded = loadedSourcePage(group);
-      let format = loaded?.format ?? "md";
-      let children: ExportNode[];
-      if (loaded) {
-        const ids: string[] = [];
-        const propertyRoots: BlockDto[] = [];
-        for (const block of group.blocks) {
-          validators.push(() => block.page_property || block.page_preamble ? samePreBlockResult(block, pageOpening(loaded!), format)
-            : !!resolveResultRow(resultRow(group, block)));
-          if (block.page_property || block.page_preamble) {
-            if (samePreBlockResult(block, pageOpening(loaded!), format)) propertyRoots.push(block);
-            else changed++;
-            continue;
-          }
-          const source = resolveResultRow(resultRow(group, block));
-          if (!source) changed++;
-          else ids.push(source.id);
-        }
-        count += ids.length + propertyRoots.length;
-        children = [...blockDtosToExportNodes(propertyRoots, format), ...exportNodesFor(ids)];
-      } else {
-        const dto = await readSourcePage(group, owner);
-        if (!dto) return;
-        const sourceFormat = dto.format ?? "md";
-        format = sourceFormat;
-        const opening = splitPagePreamble(dto.pre_block, sourceFormat);
-        const roots: BlockDto[] = [];
-        for (const block of group.blocks) {
-          validators.push(() => block.page_property || block.page_preamble ? samePreBlockResult(block, opening, sourceFormat)
-            : !!resolveResultRow(resultRow(group, block), dto));
-          if (block.page_property || block.page_preamble) {
-            if (samePreBlockResult(block, opening, sourceFormat)) roots.push(block);
-            else changed++;
-            continue;
-          }
-          const source = resolveResultRow(resultRow(group, block), dto);
-          if (!source) changed++;
-          else roots.push(source);
-        }
-        count += roots.length;
-        const projected = projectExportNodes(blockDtosToExportNodes(dto.blocks, sourceFormat));
-        const byId = new Map<string, ExportNode>();
-        const index = (nodes: ExportNode[]) => { for (const node of nodes) { if (node.id) byId.set(node.id, node); index(node.children); } };
-        index(projected);
-        children = exportNodesFor.roots(roots).map(block => byId.get(block.id) ?? blockDtosToExportNodes([block], sourceFormat)[0]);
+      const cold = loaded ? undefined : await sourcePage(group);
+      if (cold === null) return;
+      const format = (loaded ?? cold)?.format ?? "md";
+      const coldOpening = cold && splitPagePreamble(cold.pre_block, format);
+      const isHeader = (block: BlockDto) => block.page_property || block.page_preamble;
+      const find = (block: BlockDto) => !isHeader(block) ? cold ? resolveResultRow(resultRow(group, block), cold) : resolveResultRow(resultRow(group, block))
+        : samePreBlockResult(block, coldOpening ?? pageOpening(loaded!), format) ? block : null;
+      const headers: BlockDto[] = [], rows: BlockDto[] = [];
+      for (const block of group.blocks) {
+        validators.push(() => !!find(block));
+        const source = find(block);
+        if (!source) changed++;
+        else (isHeader(block) ? headers : rows).push(source as BlockDto);
       }
+      count += headers.length + rows.length;
+      let byId = cold && projections.get(cold.id);
+      if (cold && !byId) {
+        projections.set(cold.id, byId = new Map());
+        const index = (nodes: ExportNode[]) => { for (const node of nodes) { if (node.id) byId!.set(node.id, node); index(node.children); } };
+        index(projectExportNodes(blockDtosToExportNodes(cold.blocks, format)));
+      }
+      const children = [...blockDtosToExportNodes(headers, format), ...(byId
+        ? exportNodesFor.roots(rows).map(block => byId!.get(block.id) ?? blockDtosToExportNodes([block], format)[0])
+        : exportNodesFor(rows.map(row => row.id)))];
       if (children.length) forest.push({ raw: group.page, format, children });
     }
     if (owner()) {

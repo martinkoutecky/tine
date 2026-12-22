@@ -17,15 +17,11 @@ import { calloutParts } from "./previewItems";
 import { hiccupToHtml } from "./hiccup";
 import { createExpansionGate, expandTemplate, templateExpansionSize, MACRO_EXPANSION_LIMIT_LABEL, MAX_MACRO_EXPANSION_DEPTH } from "../text/expansionBudget";
 import { typographic } from "../text";
-import { isRenderHiddenProp, propertyKeyNorm, propertyValueFace } from "./block";
-import { isAnnotationProperties } from "../text";
-import { formatMacroLiteral } from "../text";
+import { authoredBlockLine, isRenderHiddenProp, propertyKeyNorm, propertyValueFace } from "./block";
+import { facetsOf, isAnnotationProperties, isCalcLang, renderedProperties } from "../text";
 import type { Block, Format, Inline, ListItem, Span, SpanMap, TimestampInline, TimestampPoint } from "../text/ast";
 
 const UTF8 = new TextEncoder();
-
-/** Single owner of "is this fenced code block a calc block?". Matches develop's renderer. */
-export const isCalcLang = (lang: string) => lang === "calc";
 
 /** Symmetric delimiter body span for inline code/verbatim; shared with spans.ts. */
 export function literalBodySpan(text: string, span: Span | undefined): Span | undefined {
@@ -36,8 +32,9 @@ export function literalBodySpan(text: string, span: Span | undefined): Span | un
   return [span[0] + delimiter, span[1] - delimiter];
 }
 
-/** Which Replace may write a piece: any; only a single one, at the drawn place; only Replace All; none. */
-export type PieceWrite = "any" | "single" | "all" | "none";
+/** Which Replace may write a piece: any; only a single one, at the drawn place ("html": when the HTML drawn again
+ *  changes there alone, `BlockFindModel.redraws`); only Replace All; none. */
+export type PieceWrite = "any" | "single" | "html" | "all" | "none";
 /** The element that draws a run of pieces: the one with this source `span`, or this property's row; `selector` narrows it. */
 export interface PieceHost { span?: Span; property?: string; selector?: string }
 /** One run of the text Find searches: the block's bytes it copies (if any), who may write them, and what draws it. */
@@ -45,12 +42,14 @@ export interface RenderedPiece { start: number; end: number; text: string; write
 
 interface PieceCollector {
   buf: RenderedPiece[]; format: Format; regions: () => BlockRegions;
-  /** The source being drawn (the block, or one property value) and its first byte in the block. */
-  bytes: () => Uint8Array; base: number;
-  locked: boolean; host?: PieceHost;
+  /** `base`: the first byte in the block of the source being drawn. `unmarked`: a line drawn by itself (a property value,
+   *  an annotation), so nothing in it marks its own element. `html`: the HTML drawn so far, before the sanitizer. */
+  base: number; unmarked?: boolean; html: string[]; locked: boolean; host?: PieceHost;
 }
 
 let collector: PieceCollector | null = null;
+/** The source being drawn (the block, or one property value), which the spans of its parts index. */
+let source = (): Uint8Array => new Uint8Array();
 
 function emit(text: string, write: PieceWrite = "none", span?: Span, host?: PieceHost, map?: SpanMap): string {
   if (collector && text) {
@@ -64,17 +63,18 @@ function emit(text: string, write: PieceWrite = "none", span?: Span, host?: Piec
 const drawn = (text: string, span?: Span, selector?: string) => emit(text, "none", undefined, { span, selector });
 
 /** Collect `fn`'s pieces under an element (drawn by `outer`, when one is already open) or another source. */
-function within<T>(scope: Partial<PieceCollector>, fn: () => T, outer: PieceHost | null | undefined = collector?.host): T {
+function within<T>(scope: Partial<PieceCollector>, fn: () => T, outer: PieceHost | null | undefined = collector?.host, bytes = source): T {
   if (!collector) return fn();
-  const prev = collector;
+  const prev = collector, prevSource = source;
+  source = bytes;
   collector = { ...prev, ...scope, host: outer ?? scope.host, locked: prev.locked || !!scope.locked };
-  try { return fn(); } finally { collector = prev; }
+  try { return fn(); } finally { collector = prev; source = prevSource; }
 }
 
 /** Where `text` is written inside the construct at `span`: its only occurrence there. */
 function sourceIn(text: string, span: Span | undefined): Span | undefined {
   if (!collector || !span || !text) return undefined;
-  const sub = UTF8.encode(text), hay = collector.bytes();
+  const sub = UTF8.encode(text), hay = source();
   let found: Span | undefined;
   for (let i = span[0], end = Math.min(hay.length, span[1]) - sub.length; i <= end; i++) {
     if (sub.every((b, j) => hay[i + j] === b)) { if (found) return undefined; found = [i, i + sub.length]; }
@@ -88,11 +88,12 @@ const HTML_UNDRAWN = /<!--[\s\S]*?(?:-->|$)|<(style|script|title|template|noscri
 /** The text `html` draws. Single Replace writes it where the drawing proves it; Replace All and an open editor skip it. */
 function htmlText(html: string, span: Span | undefined): string {
   if (!collector) return html;
+  collector.html.push(html);
   const host = { span }, whole = sourceIn(html, span);
   let out = "", from = 0, byte = 0;
   const text = (to: number) => {
     const run = html.slice(from, to), n = UTF8.encode(run).length;
-    out += emit(run, "single", whole ? [whole[0] + byte, whole[0] + byte + n] : sourceIn(run, span), host);
+    out += emit(run, "html", whole ? [whole[0] + byte, whole[0] + byte + n] : sourceIn(run, span), host);
     byte += n;
   };
   for (const m of html.matchAll(HTML_UNDRAWN)) {
@@ -107,7 +108,7 @@ function htmlText(html: string, span: Span | undefined): string {
 
 function footnoteNameSpan(span: Span | undefined, name: string): Span | undefined {
   if (!collector || !span || !name) return undefined;
-  const rb = collector.bytes(), len = UTF8.encode(name).length;
+  const rb = source(), len = UTF8.encode(name).length;
   let i = span[0];
   while (i < span[1] && (rb[i] === 32 || rb[i] === 9)) i++;
   const pre = rb[i] === 91 && rb[i + 1] === 94 ? 2
@@ -220,8 +221,10 @@ function resolvedBlockRefText(uuid: string, o: RenderedTextOptions): string {
   return expandResolved(uuid, resolved, o, (text) => (o.resolveBlockRefsFully ? text : (text.split("\n")[0] ?? "")));
 }
 
-function resolvedMacroText(name: string, args: string[], o: RenderedTextOptions): string {
-  const fallback = formatMacroLiteral(name, args.length ? args.join(", ") : undefined);
+/** A macro nothing stands in for shows as it was written: its arguments are split
+ *  at commas, which a query's text may itself hold. */
+function resolvedMacroText({ name, args, span }: Extract<Inline, { k: "macro" }>, o: RenderedTextOptions): string {
+  const fallback = new TextDecoder().decode(source().subarray(...span!));
   if (resolveGate.depth() >= MAX_MACRO_EXPANSION_DEPTH) return fallback;
   const resolved = o.resolveMacro?.(name, args);
   if (!resolved) return fallback;
@@ -348,7 +351,7 @@ export function shownInline<C>(nodes: Inline | Inline[], o: RenderedTextOptions 
         const mark = collector?.buf.length ?? 0;
         const explicit = s.full.startsWith("![") || (s.full.startsWith("[") && (!s.full.startsWith("[[") || s.full.includes("][") || !s.full.endsWith("]]")));
         // A loaded image draws no caption, so only its own element may prove one; a property value marks no such element.
-        const value = collector?.host?.property !== undefined;
+        const value = !!collector?.unmarked;
         const label = s.label?.length ? within({ host: { span: s.span }, locked: !explicit || (s.image && value) }, () => shownInline(s.label!, o),
           s.image && !value ? null : undefined) : "";
         if (label) out += label;
@@ -360,7 +363,7 @@ export function shownInline<C>(nodes: Inline | Inline[], o: RenderedTextOptions 
         break;
       }
       case "nested_link": if (!o) return p!.nested_link(context!, s); out += drawn(o.stripLinks ? s.content : `[[${s.content}]]`, s.span); break;
-      case "macro": if (!o) return p!.macro(context!, s); out += drawn(resolvedMacroText(s.name, s.args, o), s.span); break;
+      case "macro": if (!o) return p!.macro(context!, s); out += drawn(resolvedMacroText(s, o), s.span); break;
       case "latex": if (!o) return p!.latex(context!, s); out += drawn(latexInlineText(s, o), s.span); break;
       case "timestamp": if (!o) return p!.timestamp(context!, s); out += drawn(timestampText(s).text, s.span, ".date-chip"); break;
       case "fnref": if (!o) return p!.fnref(context!, s); out += footnoteName(s); break;
@@ -390,16 +393,20 @@ export function inlineRun(text: string, format: Format): Inline[] {
   return parseBlock(text, format === "org").flatMap(b => isInlineFlow(b) ? b.inline : []);
 }
 
+/** The text a line drawn by itself shows (`InlineText`): its inline run, or its source. `base` is its first byte in the
+ *  block; without one it is only read. */
+function lineText(text: string, base: number | undefined, o: RenderedTextOptions, host?: PieceHost, literal = false): string {
+  const { format } = collector!, bytes = UTF8.encode(text), run = literal ? [] : inlineRun(text, format);
+  return within({ host, base: base ?? 0, locked: base === undefined, unmarked: true },
+    () => run.length ? shownInline(run, o) : emit(text, "any", [0, bytes.length]), undefined, () => bytes);
+}
+
 /** The text a property row draws for its value (`propertyValueFace`). `base` is the value's first byte in the block, if known. */
 function propertyValue(key: string, value: string, base: number | undefined, o: RenderedTextOptions): string {
-  const { format } = collector!, bytes = UTF8.encode(value), face = propertyValueFace(key, value, format, o.linkableProperties ?? []);
+  const face = propertyValueFace(key, value, collector!.format, o.linkableProperties ?? []), host = { property: key, selector: ".prop-value" };
   // An icon's path names a file: Replace leaves it alone.
-  const path = face === "icon" && /\/|\.\w+$/.test(value);
-  return within({ host: { property: key, selector: ".prop-value" }, base: base ?? 0, bytes: () => bytes, locked: base === undefined || path }, () => {
-    if (typeof face !== "string") return emit(face.join(", "));
-    const run = face === "inline" ? inlineRun(value, format) : [];
-    return run.length ? shownInline(run, o) : emit(value, "any", [0, bytes.length]);
-  });
+  return typeof face !== "string" ? emit(face.join(", "), "none", undefined, host)
+    : lineText(value, face === "icon" && /\/|\.\w+$/.test(value) ? undefined : base, o, host, face !== "inline");
 }
 
 function emailText(v: unknown): string {
@@ -535,31 +542,36 @@ export function renderedBlockTextCallCountForTests(): number {
  *  consecutive inline-flow blocks are newline-joined; structural blocks stack. */
 export function renderedBlockText(raw: string, format: Format, o: RenderedTextOptions): string;
 export function renderedBlockText(raw: string, format: Format, o: RenderedTextOptions, output: "lines"): string[];
-export function renderedBlockText(raw: string, format: Format, o: RenderedTextOptions, output: "pieces"): { text: string; pieces: RenderedPiece[] };
-export function renderedBlockText(raw: string, format: Format, o: RenderedTextOptions, output?: "lines" | "pieces"): string | string[] | { text: string; pieces: RenderedPiece[] } {
+export function renderedBlockText(raw: string, format: Format, o: RenderedTextOptions, output: "pieces"): { text: string; pieces: RenderedPiece[]; html: string[] };
+export function renderedBlockText(raw: string, format: Format, o: RenderedTextOptions, output?: "lines" | "pieces"): string | string[] | { text: string; pieces: RenderedPiece[]; html: string[] } {
   renderedBlockTextCallCount++;
   const blocks = parseBlock(raw, format === "org");
-  const prev = collector;
+  const prev = collector, prevSource = source;
   let regions: BlockRegions | undefined, bytes: Uint8Array | undefined;
   const active: PieceCollector | null = output === "pieces"
-    ? { buf: [], locked: isQuarantined(blocks), format, regions: () => regions ??= blockRegions(raw, format), bytes: () => bytes ??= UTF8.encode(raw), base: 0 } : null;
+    ? { buf: [], locked: isQuarantined(blocks), format, regions: () => regions ??= blockRegions(raw, format), base: 0, html: [] } : null;
   collector = active;
+  source = () => bytes ??= UTF8.encode(raw);
   try {
-    const lines: string[] = [];
+    // Find reads what the row draws: one property group, and of a PDF annotation its first line alone.
+    const entries = active && renderedProperties(blocks, format);
+    const line = active && isAnnotationProperties(facetsOf(raw, format).properties) ? authoredBlockLine(raw, format, "") : null;
+    const lines = line === null ? [] : [lineText(line, sourceIn(line, blocks.find(b => b.kind !== "properties" && b.span?.[1])?.span)?.[0], o)];
     for (const b of blocks) {
+      if (active && (b.kind === "properties" ? b.props !== entries : line !== null)) continue;
       const mark = active?.buf.length ?? 0;
       const ls = shownBlock(b, o);
       if (!ls.length || (isInlineFlow(b) && ls.every(l => !l.trim()))) { if (active) active.buf.length = mark; continue; }
       if (isInlineFlow(b) && blocks.length === 1 && ls.length === 1) {
-        return active ? { text: ls[0], pieces: finalizePieces(active.buf, ls[0].length) } : output === "lines" ? ls : ls[0];
+        return active ? { text: ls[0], pieces: finalizePieces(active.buf, ls[0].length), html: active.html } : output === "lines" ? ls : ls[0];
       }
       if (active && lines.length) active.buf.splice(mark, 0, newline());
       lines.push(...ls);
     }
     while (lines.length > 1 && !lines[lines.length - 1].trim()) lines.pop();
     const text = lines.join("\n");
-    return active ? { text, pieces: finalizePieces(active.buf, text.length) } : output === "lines" ? text.split("\n") : text;
-  } finally { collector = prev; }
+    return active ? { text, pieces: finalizePieces(active.buf, text.length), html: active.html } : output === "lines" ? text.split("\n") : text;
+  } finally { collector = prev; source = prevSource; }
 }
 
 function finalizePieces(buf: RenderedPiece[], limit: number): RenderedPiece[] {

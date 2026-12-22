@@ -51,7 +51,7 @@ it("preserves authored schema aliases during an unrelated type change", () => {
   const authored = parseAuthoredFields(source);
   expect(parseFields(source).map(spec => spec.field)).toEqual(["prop:Status", "prop:count"]);
   const edited = authored.map(spec => spec.field === "prop:count" ? { ...spec, type: "number" as const } : spec);
-  expect(serializeFields(edited, authored)).toBe("Status=text;status=enum:open,done;count=number");
+  expect(serializeFields(edited, source)).toBe("Status=text;status=enum:open,done;count=number");
   expect(serializeFields(authored)).toBe("Status=text;count=text");
 });
 

@@ -63,7 +63,7 @@ export function openTodayInSidebar(): void {
  *  and Alt in the other pane, or here when the layout has no other pane. Logseq has no tabs or panes and treats these
  *  as a plain click. True when the feed is shown where the click was (a drawer then closes, as on a plain click). */
 export function openJournalsFromClick(event: MouseEvent): boolean {
-  const dest = whereOf(event, { anyShift: true });
+  const dest = whereOf(event);
   if (dest === "sidebar") {
     openTodayInSidebar();
     return false;

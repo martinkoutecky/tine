@@ -82,6 +82,26 @@ it.each(["same", "later"])("resolves every selected row of an unloaded page from
   expect(await visits(1000)).toBe(await visits(10));
 });
 
+it("reads each source page once however its rows interleave", async () => {
+  const id = (page: string, i: number) => `${page}-${i}`;
+  const read = vi.spyOn(backend(), "getPageByPath").mockImplementation(async path => {
+    const name = path === "pages/A.md" ? "A" : "B";
+    return { id: path, name, title: name, kind: "page", pre_block: null, blocks: Array.from({ length: 500 }, (_, i) => block(id(name, i), `${name} ${i}`)) } as never;
+  });
+  const groups: RefGroup[] = Array.from({ length: 1000 }, (_, i) => {
+    const name = i % 2 ? "B" : "A";
+    return { page: name, kind: "page", path: `pages/${name}.md`, blocks: [block(id(name, i >> 1), `${name} ${i >> 1}`)] };
+  });
+  ResultsTicket.capture().adopt(groups);
+  await openQueryResultsCopy(groups);
+  const modal = exportModal();
+  expect(modal && "nodes" in modal && modal.nodes.map(node => node.children[0].raw)).toEqual(groups.map(group => group.blocks[0].raw));
+  expect(read).toHaveBeenCalledTimes(2);
+  closeExportModal(); read.mockClear();
+  await openReferenceResultsCopy(groups, () => true);
+  expect(read).toHaveBeenCalledTimes(2);
+});
+
 it("hydrates the selected source subtree without copying unrelated roots", async () => {
   vi.spyOn(backend(), "getPageByPath").mockResolvedValue({ id: "pages/Copy.md", name: "Copy", title: "Copy", kind: "page", pre_block: null,
     blocks: [block("p", "Parent", [block("c", "Child")]), block("x", "Unrelated")] });

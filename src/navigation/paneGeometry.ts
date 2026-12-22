@@ -73,25 +73,19 @@ export function computePaneGeometry(root: LayoutNode, rect: Rect = ROOT_RECT): P
   };
 }
 
-function center(rect: Rect): { x: number; y: number } {
-  return { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 };
-}
+const center = (rect: Rect) => ({ x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 });
 
-function isAhead(from: { x: number; y: number }, to: { x: number; y: number }, dir: PaneDirection): boolean {
-  switch (dir) {
-    case "left": return to.x < from.x - EPS;
-    case "right": return to.x > from.x + EPS;
-    case "up": return to.y < from.y - EPS;
-    case "down": return to.y > from.y + EPS;
-  }
-}
-
-function primaryDistance(from: { x: number; y: number }, to: { x: number; y: number }, dir: PaneDirection): number {
-  return dir === "left" || dir === "right" ? Math.abs(to.x - from.x) : Math.abs(to.y - from.y);
-}
-
-function crossDistance(from: { x: number; y: number }, to: { x: number; y: number }, dir: PaneDirection): number {
-  return dir === "left" || dir === "right" ? Math.abs(to.y - from.y) : Math.abs(to.x - from.x);
+/** The candidates whose centre lies in `dir` from `from`'s, nearest first: by distance along the direction,
+ * then across it, then by `tie`. The one answer for pane focus, pane moves and pane selection. */
+export function inDirection<T extends { rect: Rect }>(from: Rect, candidates: readonly T[], dir: PaneDirection, tie: (a: T, b: T) => number): T[] {
+  const c0 = center(from), horizontal = dir === "left" || dir === "right", sign = dir === "left" || dir === "up" ? -1 : 1;
+  return candidates.map((candidate) => {
+    const c = center(candidate.rect), dx = c.x - c0.x, dy = c.y - c0.y;
+    return { candidate, along: sign * (horizontal ? dx : dy), across: Math.abs(horizontal ? dy : dx) };
+  }).filter(({ along }) => along > EPS)
+    .sort((a, b) => Math.abs(a.along - b.along) > EPS ? a.along - b.along
+      : Math.abs(a.across - b.across) > EPS ? a.across - b.across : tie(a.candidate, b.candidate))
+    .map(({ candidate }) => candidate);
 }
 
 export function nearestPane(root: LayoutNode, sourcePaneId: string, exclude = sourcePaneId): string | null {
@@ -115,19 +109,6 @@ export function nearestPaneInDirection(root: LayoutNode, sourcePaneId: string, d
   const geom = computePaneGeometry(root);
   const source = geom.panes.find((p) => p.paneId === sourcePaneId);
   if (!source) return null;
-  const from = center(source.rect);
-  const candidates = geom.panes
-    .filter((p) => p.paneId !== sourcePaneId)
-    .map((p) => ({ paneId: p.paneId, c: center(p.rect) }))
-    .filter((p) => isAhead(from, p.c, dir))
-    .sort((a, b) => {
-      const ap = primaryDistance(from, a.c, dir);
-      const bp = primaryDistance(from, b.c, dir);
-      if (Math.abs(ap - bp) > EPS) return ap - bp;
-      const ac = crossDistance(from, a.c, dir);
-      const bc = crossDistance(from, b.c, dir);
-      if (Math.abs(ac - bc) > EPS) return ac - bc;
-      return a.paneId.localeCompare(b.paneId);
-    });
-  return candidates[0]?.paneId ?? null;
+  return inDirection(source.rect, geom.panes.filter((p) => p.paneId !== sourcePaneId), dir,
+    (a, b) => a.paneId.localeCompare(b.paneId))[0]?.paneId ?? null;
 }

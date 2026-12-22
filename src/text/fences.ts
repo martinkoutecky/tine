@@ -10,10 +10,15 @@ import { utf8ToUtf16Cursor } from "./utf16Cursor";
 import { literalSpans } from "./inlineLiteral";
 import type { Format } from "./ast";
 
+/** Is a code container with this authored language a calculator? Exact, as Logseq's `(= lang "calc")`: ```Calc is code. */
+export const isCalcLang = (lang: string) => lang === "calc";
+
 export interface LiteralContainer {
   kind: "src" | "example";
   /** Lower-cased language id of the info string ("" when none). */
   lang: string;
+  /** Drawn and edited as a calculator ({@link isCalcLang}). */
+  calc: boolean;
   /** UTF-16 offsets: whole container (trailing blank lines included, to the end of the text for an open fence). */
   start: number;
   end: number;
@@ -47,14 +52,14 @@ export function codeFences(raw: string, format: Format = "md"): LiteralContainer
         const delimEnd = at(b.delim_end);
         const openEnd = at(b.open_end);
         const closeStart = at(b.close_start);
-        fences.push({ kind: b.kind, lang: b.lang.toLowerCase(), start, end: at(b.range[1]), openEnd, closeStart, delimEnd, closed: true });
+        fences.push({ kind: b.kind, lang: b.lang.toLowerCase(), calc: isCalcLang(b.lang), start, end: at(b.range[1]), openEnd, closeStart, delimEnd, closed: true });
       }
       const o = regions.open_fence;
       if (o) {
         const start = at(o.start);
         const delimEnd = at(o.delim_end);
         const openEnd = at(o.open_end);
-        fences.push({ kind: "src", lang: o.lang.toLowerCase(), start, end: raw.length, openEnd: raw[openEnd - 1] === "\n" ? openEnd : raw.length + 1, closeStart: raw.length + 1, delimEnd, closed: false });
+        fences.push({ kind: "src", lang: o.lang.toLowerCase(), calc: isCalcLang(o.lang), start, end: raw.length, openEnd: raw[openEnd - 1] === "\n" ? openEnd : raw.length + 1, closeStart: raw.length + 1, delimEnd, closed: false });
       }
     }
   }
