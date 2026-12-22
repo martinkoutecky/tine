@@ -81,6 +81,19 @@ it("M1: Enter right after the keyboard's late final composition change keeps the
   expect(texts()).toEqual(["hello 你好", "", "next"]);
 });
 
+it("a tap on another block inside that frame keeps the late final text", async () => {
+  const view = mount();
+  const content = view.contentDOM;
+  content.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+  content.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "你好" }));
+  await settle();
+  lateFinalText(content, "hello 你好");
+  await settle();
+  startEditing("b", 0);
+  await runFrames();
+  expect(texts()).toEqual(["hello 你好", "next"]);
+});
+
 /** The parts of the browser's EditContext CodeMirror uses (Chrome on Android, CM 6.43). */
 class FakeEditContext extends EventTarget {
   text: string; selectionStart: number; selectionEnd: number;
@@ -173,6 +186,7 @@ it("the opt-in Enter trace records event names, codes and lengths, and none of t
   const text = await trace;
   expect(text).toMatch(/^EditContext=false focused editor=true editContext=false doc=6 dom=6 domLines=1/);
   expect(text).toMatch(/element compositionend dataLength=2 doc=6 /);
+  expect(text).toMatch(/domLines=1 stored=6/);
   expect(text).toMatch(/element keydown key=Enter keyCode=13 isComposing=false/);
   expect(text).not.toMatch(/你|好|hello|next/);
   expect(texts()).toEqual(["hello 你好", "", "next"]);

@@ -31,8 +31,10 @@ export interface EditorClipboardAdapter {
   hide(): HidePolicy;
   assets: ReturnType<typeof editorAssets>;
   current(): boolean;
-  /** Ready for paste/command execution (current, connected, and not composing). */
-  available(): boolean;
+  /** The block takes edits: current, connected and writable. */
+  ready(): boolean;
+  /** An input method's composition is open: a paste is inserted as plain text, commands wait. */
+  composing(): boolean;
   literal(): boolean;
   commit(text: string): void;
   stage(text: string): PendingEdit;
@@ -46,23 +48,24 @@ export interface EditorClipboardAdapter {
  * policy for both editors. Text updates delegate through the engine adapter;
  * outline and identity changes go through the document commands. */
 export function editorClipboard(ctx: EditorClipboardAdapter) {
+  const available = () => ctx.ready() && !ctx.composing();
   const plainPaste = plainTextPaste();
   const clearRaw = plainPaste.clearRaw;
   const capturePlainPaste = () => {
     const before = ctx.snapshot();
     return {
-      current: () => ctx.available() && before.hasFocus && ctx.unchanged(before) && ctx.snapshot().hasFocus,
+      current: () => available() && before.hasFocus && ctx.unchanged(before) && ctx.snapshot().hasFocus,
       insert: (text: string) => ctx.insertLiteral(text),
     };
   };
   const insertOutline = (nodes: OutlineNode[], tag: string, asChildren = false) => {
     const host = node(ctx.id);
-    if (!host || !ctx.available()) return;
+    if (!host || !available()) return;
     if (!fitsUnderDepthCap(depthOf(ctx.id) + (asChildren ? 1 : 0), nodes)) {
       pushToast(msg("editor-block-pasted-outline-is-too-deep"), "error"); return;
     }
     const rawAtPaste = ctx.snapshot().text, pageAtPaste = host.page;
-    const owner = graphOwner(() => ctx.available() && ctx.snapshot().text === rawAtPaste
+    const owner = graphOwner(() => available() && ctx.snapshot().text === rawAtPaste
       && node(ctx.id)?.page === pageAtPaste);
     const insert = (lookup: PasteIdLookup | null) => {
       if (!lookup || !owner()) return;
@@ -78,7 +81,7 @@ export function editorClipboard(ctx: EditorClipboardAdapter) {
   };
   const pasteAsLink = async () => {
     const before = ctx.snapshot();
-    const owner = graphOwner(() => ctx.available() && ctx.snapshot().text === before.text);
+    const owner = graphOwner(() => available() && ctx.snapshot().text === before.text);
     let clipboard: string;
     try {
       const result = await readOwned(owner, readClipboardText());
@@ -93,8 +96,8 @@ export function editorClipboard(ctx: EditorClipboardAdapter) {
     ctx.apply(edit);
   };
   const commands: Record<string, () => boolean> = {
-    "editor/paste-as-link": () => { if (!ctx.available()) return false; void pasteAsLink(); return true; },
-    "editor/paste-plain": () => { if (!ctx.available()) return false; plainPaste.request(capturePlainPaste); return true; },
+    "editor/paste-as-link": () => { if (!available()) return false; void pasteAsLink(); return true; },
+    "editor/paste-plain": () => { if (!available()) return false; plainPaste.request(capturePlainPaste); return true; },
   };
   const keydown = (e: EditorOriginalKey): boolean => {
     if (plainPaste.keydown(e, capturePlainPaste)) return e.defaultPrevented;
@@ -105,8 +108,11 @@ export function editorClipboard(ctx: EditorClipboardAdapter) {
   };
   const paste = (e: ClipboardEvent): boolean => {
     const raw = plainPaste.consume();
-    if (!ctx.available()) return true;
     const text = e.clipboardData?.getData("text/plain") ?? "";
+    if (!ctx.ready()) { pushToast(msg("editor-block-edit-refused", { detail: "" }), "error", { copyText: text }); return true; }
+    // The redraw cancels the browser's composition without an event; unreported, Enter would stay with the keyboard.
+    const editor = e.currentTarget;
+    if (ctx.composing()) queueMicrotask(() => editor?.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true })));
     if (raw) { if (text) ctx.insertLiteral(text); return true; }
     // Claim companion path text synchronously; accept paths only from native ingress.
     const html = e.clipboardData?.getData("text/html") ?? "";
@@ -121,6 +127,9 @@ export function editorClipboard(ctx: EditorClipboardAdapter) {
     return pasteText(e, flavors.text, html, flavors.text !== text);
   };
   const pasteText = (e: ClipboardEvent, text: string, html: string, insertPlain: boolean): boolean => {
+    // Dictation tools deliver by paste, possibly inside a composition (GH #767). An outline or a rewrite of the block would
+    // end that composition, so the text goes in as it is.
+    if (text && ctx.composing()) { ctx.insertLiteral(text); return true; }
     const fmt = ctx.format(), s = ctx.snapshot(), source = s.text;
     const code = codeFenceOnly(source, fmt) !== null;
     const syntaxSensitive = ctx.literal() || ctx.sheet || calcSource(source) !== null || code

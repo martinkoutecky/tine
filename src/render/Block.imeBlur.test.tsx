@@ -52,9 +52,9 @@ describe("a composition abandoned by blur", () => {
     vi.spyOn(document, "hasFocus").mockReturnValue(false);
     const { editor, dispose } = editorWithPreedit("あ");
     try {
-      expect(doc.byId["ime-blur"].raw).toBe("");
+      expect(doc.byId["ime-blur"].raw).toBe("あ"); // stored as composed
       editor.reportBlur(); // blur without compositionend
-      expect(doc.byId["ime-blur"].raw).toBe("あ"); // the blur commits the live buffer first; ending the preedit must not defer or lose it
+      expect(doc.byId["ime-blur"].raw).toBe("あ"); // ending the preedit must not lose it
       await Promise.resolve(); // CM finishes the ended preedit in a microtask
       editor.input("あい", 2, { inputType: "insertText", data: "い" });
       expect(doc.byId["ime-blur"].raw).toBe("あい");
@@ -63,18 +63,18 @@ describe("a composition abandoned by blur", () => {
     }
   });
 
-  it("keeps a later composition a composition: the preedit stays local until its own compositionend", async () => {
+  it("keeps a later composition a composition: its text is normalized only at its own compositionend", async () => {
     vi.spyOn(document, "hasFocus").mockReturnValue(false);
     const { editor, dispose } = editorWithPreedit("あ");
     try {
       editor.reportBlur();
       await Promise.resolve();
       editor.compositionStart(new CompositionEvent("compositionstart", { bubbles: true }));
-      editor.input("あか", 2, { inputType: "insertCompositionText", data: "か", isComposing: true });
-      expect(doc.byId["ime-blur"].raw).toBe("あ");
+      editor.input("あ【【", 3, { inputType: "insertCompositionText", data: "【【", isComposing: true });
+      expect(doc.byId["ime-blur"].raw).toBe("あ【【");
       editor.compositionEnd(new CompositionEvent("compositionend", { bubbles: true }));
       await Promise.resolve();
-      expect(doc.byId["ime-blur"].raw).toBe("あか");
+      expect(doc.byId["ime-blur"].raw).toBe("あ[[]]");
     } finally {
       dispose();
     }

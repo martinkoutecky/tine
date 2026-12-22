@@ -79,7 +79,7 @@ it("normalizes a delayed final composition flush and releases command ownership"
   try {
     view.contentDOM.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
     view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: "【" }, selection: { anchor: 1 }, userEvent: "input.type.compose" });
-    expect(doc.byId["ime-enter"].raw).toBe("enter 한 tail");
+    expect(doc.byId["ime-enter"].raw).toBe("【");
     view.contentDOM.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
     await Promise.resolve();
     expect(doc.byId["ime-enter"].raw).toBe("【");
