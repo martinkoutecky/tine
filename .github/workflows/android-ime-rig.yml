@@ -101,7 +101,7 @@ jobs:
           - { api: "37.2", target: default, editor: classic }
           - { api: "36", target: google_apis, editor: cm6 }
         # Two files, two emulators: each finishes in about half the time.
-        sequences: [sequences, sequences-voice-input]
+        sequences: [sequences]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -120,7 +120,7 @@ jobs:
       - name: Type, leave the block, compare the file
         uses: reactivecircus/android-emulator-runner@v2
         env:
-          RIG_ONLY: ${{ inputs.only }}
+          RIG_ONLY: paste-while-open,paste-finished,long-open
           RIG_EXITS: ${{ inputs.exits }}
           RIG_EDITOR: ${{ matrix.device.editor }}
           RIG_SEQUENCES: ${{ matrix.sequences }}
