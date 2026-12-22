@@ -136,19 +136,24 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
       ?? { viewPrev: () => prevVisible(props.id, scope), viewNext: () => nextVisible(props.id, scope) }),
   });
   const sheet = cell ? cm6SheetKeys(props.id, cell, commit, { format: () => format, calc: isCalc, code: () => code() !== null, hide: () => hiddenProperties, deleteSelection }) : null;
+  /** Insert at the caret, however late. Text CodeMirror still holds goes in first; the insertion would drop it (GH #767). */
+  const insertAtCaret = (text: string) => {
+    typing.beforeKey();
+    view!.dispatch(view!.state.replaceSelection(text), { userEvent: "input.paste", scrollIntoView: true });
+  };
   const assets = editorAssets({ id: props.id, element: () => view!.contentDOM, mounted: current, capture: !!capture,
     insert: markup => {
       if (!view) return;
-      typing.beforeKey(); // text CodeMirror still holds goes in first; the insertion would drop it (GH #767)
-      view.dispatch(view.state.replaceSelection(markup), { userEvent: "input.paste", scrollIntoView: true });
+      insertAtCaret(markup);
       view.focus();
     },
   });
   const clipboard = editorClipboard({
     id: props.id, format: () => format, current, commit, stage, literal, assets, cell,
     sheet: !!cell && !cellHost().gridNestedBlock(props.id, cell), hide: () => hiddenProperties,
-    ready: () => current() && !!view?.dom.isConnected, composing: () => typing.active(), flush: () => typing.beforeKey(),
+    ready: () => current() && !!view?.dom.isConnected, composing: () => typing.active(),
     snapshot: () => {
+      typing.beforeKey();
       const s = view!.state.selection.main;
       return { text: view!.state.doc.toString(), from: s.from, to: s.to, hasFocus: view!.hasFocus };
     },
@@ -156,7 +161,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
       && view.state.selection.main.from === before.from && view.state.selection.main.to === before.to,
     apply: edit => view!.dispatch({ changes: { from: 0, to: view!.state.doc.length, insert: edit.text },
       selection: { anchor: edit.start, head: edit.end }, userEvent: "input.paste", scrollIntoView: true }),
-    insertLiteral: text => view!.dispatch(view!.state.replaceSelection(text), { userEvent: "input.paste", scrollIntoView: true }),
+    insertLiteral: insertAtCaret,
   });
   const completion = cm6Completions({ ...props, format, current, composing: () => typing.active(), literal, sheet: !!cell, view: () => view, visible, rawBeforeCommit: edit.rawBeforeCommit,
     stageDelete: (from, to) => deleteSelection(view!, from, to),

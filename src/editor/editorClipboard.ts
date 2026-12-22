@@ -35,11 +35,11 @@ export interface EditorClipboardAdapter {
   ready(): boolean;
   /** An input method's composition is open: a paste is inserted as plain text, commands wait. */
   composing(): boolean;
-  /** Take in a DOM change the engine still holds; an insertion would drop it. */
-  flush?(): void;
   literal(): boolean;
   commit(text: string): void;
   stage(text: string): PendingEdit;
+  /** The text on screen: the engine first takes in a DOM change it still holds. An edit made from a snapshot replaces
+   *  the whole text, so after a wait it is applied only if a new snapshot has the same text. */
   snapshot(): ClipboardSnapshot;
   unchanged(snap: ClipboardSnapshot): boolean;
   apply(edit: Edit): void;
@@ -115,8 +115,7 @@ export function editorClipboard(ctx: EditorClipboardAdapter) {
     const { eventFiles, ...flavors } = clipboardEventFlavors(data, plain);
     const land = (text: string, insertPlain: boolean): boolean => {
       if (!ctx.ready()) { pushToast(msg("editor-block-edit-refused", { detail: "" }), "error", { copyText: text }); return true; }
-      ctx.flush?.();
-      const composing = ctx.composing(), before = ctx.snapshot();
+      const before = ctx.snapshot(), composing = ctx.composing(); // in this order: the snapshot can end a composition
       let handled = true;
       if (raw) { if (text) ctx.insertLiteral(text); }
       else if (flavors.hasFiles) void ctx.assets.pasteClipboardFiles(eventFiles, flavors.canFallbackToText ? () => {

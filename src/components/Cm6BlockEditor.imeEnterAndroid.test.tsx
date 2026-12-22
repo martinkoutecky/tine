@@ -16,6 +16,7 @@ import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { recordImeTrace } from "../editor/imeTrace";
 import * as clipboard from "../actions/clipboard";
+import { dispatchFocusedEditorCommand } from "../actions/editorCommandBridge";
 import { backend } from "../interface/backend";
 
 /** Frames are held, so a test decides when CodeMirror's deferred DOM flush runs. */
@@ -137,6 +138,42 @@ it("an image whose file is saved inside that frame keeps the late final text", a
   await runFrames();
   expect(texts()[0]).toMatch(/^hello 你好!\[.*\]\(\.\.\/assets\/.+\.png\)$/);
   expect(view.state.doc.toString()).toBe(texts()[0]);
+});
+
+/** `request` asks for a paste, a word is composed, and its late final text is held when the paste's `answer` arrives. */
+async function heldUnderPaste(request: (content: HTMLElement) => void, answer: () => void) {
+  const view = mount();
+  const content = view.contentDOM;
+  request(content);
+  content.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+  content.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "你好" }));
+  await settle();
+  lateFinalText(content, "hello 你好");
+  await settle();
+  expect(view.state.doc.toString()).toBe("hello "); // CodeMirror still holds the change
+  answer();
+  for (let i = 0; i < 5; i++) await settle();
+  await runFrames();
+  expect(view.state.doc.toString()).toBe(texts()[0]);
+}
+
+it.each([
+  // The block changed while the clipboard was read, so the link is not made, as after ordinary typing.
+  ["paste as link", "editor/paste-as-link", "hello 你好"],
+  ["paste as plain text", "editor/paste-plain", "hello 你好https://example.com/x"],
+] as const)("%s whose clipboard text arrives inside that frame keeps the late final text", async (_name, command, expected) => {
+  let answer!: (text: string) => void;
+  vi.spyOn(clipboard, "readClipboardText").mockReturnValue(new Promise(resolve => { answer = resolve; }));
+  await heldUnderPaste(() => expect(dispatchFocusedEditorCommand(command)).toBe(true), () => answer("https://example.com/x"));
+  expect(texts()).toEqual([expected, "next"]);
+});
+
+it("a file paste that turns out to hold only a link inside that frame keeps the late final text", async () => {
+  let answer!: () => void;
+  vi.spyOn(backend(), "clipboardFiles").mockReturnValue(new Promise(resolve => { answer = () => resolve({ files: [], skipped: 0, truncated: false }); }));
+  await heldUnderPaste(content => content.dispatchEvent(Object.defineProperty(new Event("paste", { bubbles: true, cancelable: true }), "clipboardData",
+    { value: { types: ["Files", "text/plain"], items: [], getData: (type: string) => type === "text/plain" ? "https://example.com/x" : "" } })), () => answer());
+  expect(texts()).toEqual(["hello 你好https://example.com/x", "next"]);
 });
 
 /** The parts of the browser's EditContext CodeMirror uses (Chrome on Android, CM 6.43). */
