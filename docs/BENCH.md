@@ -129,12 +129,12 @@ budget. Override binaries or output with `TINE_STARTUP_BASELINE`,
 
 `npm run bench` drives the **mock** backend, so it can only see frontend
 render/scroll cost — never graph-scale core scans (page lookups, queries, publish,
-the switcher). Those live in `tine-core` over a real directory graph, so they have
+the switcher). Those live in `tine-store` over a real directory graph, so they have
 their own harness: the `graph_scale_bench` example.
 
 ```bash
 source scripts/env.sh
-cargo run --release --example graph_scale_bench -p tine-core -- 2000 10000
+cargo run --release --example graph_scale_bench -p tine-store -- 2000 10000
 ```
 
 It generates a synthetic graph (N pages incl. ~15% **nested** under `pages/ns-*/`,

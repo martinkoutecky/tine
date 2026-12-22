@@ -37,7 +37,11 @@ pub(crate) async fn publish_query_plan(
 ) -> Result<QueryExportPlan, String> {
     let slot = slot_for_context(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
-        publish_query::plan_query(&slot.store, &request).map_err(|e| e.to_string())
+        let graph = slot
+            .store
+            .plan_view()
+            .map_err(|e| format!("graph load failed: {e:?}"))?;
+        publish_query::plan_query(&slot.store, &graph, &request).map_err(|e| e.to_string())
     })
     .await
     .map_err(|e| e.to_string())?

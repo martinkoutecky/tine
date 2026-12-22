@@ -18,6 +18,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - Desktop clipboard image paste now encodes PNG bytes losslessly in Rust within the decoder and asset byte limits.
 - A journal Favorite is now keyed by its day across date spellings (`2026_11_02` and `Nov 2nd, 2026`; a journal alias favorite is not yet merged with its date entry), and after a page merge, Favorites keep the first entry of each page or day opened in the merged graph (including across aliases).
 - Quick Switcher's learned ranking starts over once per graph (its stored key now uses the graph's session identifier).
+- The query builder's live results no longer briefly show an answer from before your notes changed while the query was being prepared; they wait for the fresh one.
 - Pasting HTML links and images now preserves non-web schemes (such as `obsidian://`, `zotero://`, and `file://`) as authored while still dropping `javascript:`, `vbscript:`, and non-image `data:` addresses.
 - Advanced queries with a plain `not` now follow DataScript's variable scope: a variable inside `not` that was not bound earlier stays local to it (even when a later clause reuses the name), and Tine refuses a leading `not` whose variable has no prior binding (a limit of Tine's query planner; Logseq answers some of these).
 - Static sheet export now applies host query properties written with capitals (such as `Tine.View::` and `Tine.Columns::`), matching the app.
@@ -68,12 +69,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - A middle-click in All pages, Namespaces or the search workspace now opens the background tab in the active pane, as everywhere else.
 - The journal filename migration no longer refuses to rename a journal because a same-day file that is not a Markdown or Org file (an image, a .txt file) sits beside it; it follows the duplicate journal days list.
 - A page link in the HTML export whose text is a date such as `2026-11-04` links that journal day. Under journal title and filename formats that read the same digits differently, a journal's own title opens its own day in the HTML export and through a copied `tine://page/…` address.
-- Recolouring a PDF highlight while an earlier highlight change is still being saved now merges only the changed highlight instead of every highlight in that PDF.
-- Global search does less work on graphs with many page headers: it skips simple property lists with numbers or commas (such as `tags:: tag1,tag2`) that do not contain the searched word.
+- Recolouring a PDF highlight while an earlier change is still being saved handles only the recoloured highlight, as long as no highlight was added, removed or reordered meanwhile.
+- Global search does less work on graphs with many page headers: it skips simple property lists with numbers or commas (such as `tags:: tag1,tag2`) that do not contain the searched word, when the search is a word of plain letters.
 
 ### Fixed
 - Ticking a task or editing a field in a query or in Linked References never changes a different block when the page was changed outside Tine a moment before. This does not yet cover a scheduled or deadline picker that was already open (UI-RESULT-ROW-OUTLINE).
-- Leaving a sheet's page, closing its sidebar card, or removing the embed that shows it now clears its cell selection. Delete, paste or typing could still change the sheet you had left (internal UI-SHEET-DEPARTURE).
+- Leaving a sheet's page, closing its sidebar card, or removing the embed that shows it now clears its cell selection. Two cases still keep it: a block that holds two different embeds, and an embed in a page's header property. Delete, paste or typing could still change the sheet you had left (internal UI-SHEET-DEPARTURE).
 - Releasing a column line after leaving the sheet's page no longer resizes that sheet or selects a place there to insert a column (internal UI-SHEET-DEPARTURE).
 - Pages left out of a published site no longer use up its limits on sheets. A graph with many private tables and boards could publish its public ones as plain outlines (internal REG-PRIVATE-SHEET-LIMIT).
 - Published sites and printed pages render `embed` and `namespace` macros written with capitals, such as `{{EMBED [[Page]]}}`, as the app does. They used to appear as raw text (internal REG-STATIC-MACRO-CASE).

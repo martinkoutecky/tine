@@ -100,7 +100,7 @@ fn publish_keys_pages_like_the_reader() {
             ],
         );
         let req = request(home);
-        let outcome = plan_query(&store, &req)
+        let outcome = plan_query(&store, &store.plan_view().unwrap(), &req)
             .and_then(|plan| publish_query(&store, &req, &plan.fingerprint, &bundle()));
         let Ok(_) = outcome else {
             homes.push(format!("home {home:?}: publish failed: {outcome:?}"));
@@ -149,7 +149,7 @@ fn publish_keys_pages_like_the_reader() {
             store.close();
             continue;
         }
-        let outcome = plan_query(&store, &request("Out"));
+        let outcome = plan_query(&store, &store.plan_view().unwrap(), &request("Out"));
         owners.push(format!(
             "{label} ({a}, {b}): {}",
             match outcome {

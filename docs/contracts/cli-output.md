@@ -285,7 +285,7 @@ Read by the text output: `hits[].entity`, `hits[].display_text`, `hits[].page`.
 `tine query TEXT [--tql]`. Runs the query text a `{{query …}}` macro holds (Logseq simple or
 advanced form, decided by the one Rust discriminator) or, with `--tql`, a `{{tine-query …}}`
 macro's text. Semantics are the query engine's and D-18's; nothing here decides what a form means.
-Kind `query`. The payload is `tine_index::query::ir::QueryResult` with `schema`, `kind` and, when
+Kind `query`. The payload is `tine_index::query::QueryResult` with `schema`, `kind` and, when
 present, `og_hint` added. Errors: `bad-args` when the query does not parse (`detail.diagnostics`
 holds the parser's diagnostics; an advanced form is not refused here, it runs and reports), `too-large`.
 
@@ -295,7 +295,7 @@ holds the parser's diagnostics; an advanced form is not refused here, it runs an
 | `kind` | string | always | no | `"query"` |
 | `anchor` | string | always | no | `"block"` (rows are `groups`) or `"page"` (rows are `pages`) |
 | `groups` | array of `RefGroup` | optional | no | block-anchored rows, grouped by page |
-| `pages` | array of `tine_index::query::ir::PageRow` | optional | no | page-anchored rows: `path`, `name`, `kind`, `journal_day?`, `properties` |
+| `pages` | array of `tine_index::query::PageRow` | optional | no | page-anchored rows: `path`, `name`, `kind`, `journal_day?`, `properties` |
 | `diagnostics` | array of `Diagnostic` | always | yes | the query's enabled and disabled diagnostics (`message`, `kind`, `disabled`, `suggestions`, `span?`); a non-disabled one means the query returned nothing. The text output prints each |
 | `report` | `QueryReport` | always | no | what an advanced form ran and ignored |
 | `report.ran` | array of string | always | no | the clauses of an advanced form that ran |

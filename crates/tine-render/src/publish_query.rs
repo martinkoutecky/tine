@@ -348,23 +348,21 @@ fn resolve_plan_review<'a>(
     })
 }
 
-/// The view a selection output (query review, confirm, quick share, the CLI's query sources) and the sheet step of
-/// every export outside a print (`publish::sheet_export_inputs`) read: after the initial parse and one stat walk of
-/// graph text and `config.edn` (`Store::plan_view`). A file written before the walk is seen; one that keeps its length
-/// and timestamp may be missed. Cost: one planning refresh (`Store::plan_view`'s).
-pub fn selection_view(store: &Store) -> io::Result<PlanView> {
-    store
-        .plan_view()
-        .map_err(|e| io::Error::other(format!("graph load failed: {e:?}")))
+/// A graph view an export asked for, or the refusal its load error becomes.
+pub(crate) fn loaded<T>(view: Result<T, impl std::fmt::Debug>) -> io::Result<T> {
+    view.map_err(|e| io::Error::other(format!("graph load failed: {e:?}")))
 }
 
 /// Resolve one query through og's in-memory answerer and return the complete
 /// owner-page set with a source-revision fingerprint. No output is written.
-pub fn plan_query(store: &Store, request: &QueryExportRequest) -> io::Result<QueryExportPlan> {
-    let graph = selection_view(store)?;
+pub fn plan_query(
+    store: &Store,
+    graph: &PlanView,
+    request: &QueryExportRequest,
+) -> io::Result<QueryExportPlan> {
     // Match the existing export byte ceiling. Only the read-only review asks
     // for membership evidence; confirmation and quick-share preparation do not.
-    Ok(resolve_plan_review(store, &graph, request, Some(MAX_EXPORT_BYTES as u64))?.plan)
+    Ok(resolve_plan_review(store, graph, request, Some(MAX_EXPORT_BYTES as u64))?.plan)
 }
 
 fn previous_membership(bytes: Option<Vec<u8>>) -> Option<Vec<String>> {
@@ -655,7 +653,7 @@ fn publish_at(
     sheets: Vec<SheetExport>,
     epoch: i64,
 ) -> io::Result<ExportReceipt> {
-    let graph = selection_view(store)?;
+    let graph = loaded(store.plan_view())?;
     let planned = resolve_plan(store, &graph, request)?;
     if planned.plan.fingerprint != fingerprint {
         return Err(refusal("query export changed; review it again"));
@@ -824,9 +822,7 @@ fn live(
     if name.trim().is_empty() || name.len() > 256 {
         return Err(refusal("live export name is invalid"));
     }
-    let graph = store
-        .view(Purpose::Export)
-        .map_err(|e| io::Error::other(format!("graph load failed: {e:?}")))?;
+    let graph = loaded(store.view(Purpose::Export))?;
     let mut corpus = graph.corpus(None, true);
     let selection = render::PageSelection::every_page(all_pages);
     corpus.pages.retain(|page| selection.includes(page));
@@ -888,9 +884,7 @@ pub fn publish_static(
     if name.trim().is_empty() || name.len() > 256 {
         return Err(refusal("static export name is invalid"));
     }
-    let graph = store
-        .view(Purpose::Export)
-        .map_err(|e| io::Error::other(format!("graph load failed: {e:?}")))?;
+    let graph = loaded(store.view(Purpose::Export))?;
     let mut corpus = graph.corpus(None, true);
     let selection = render::PageSelection::every_page(all_pages);
     corpus.pages.retain(|page| selection.includes(page));

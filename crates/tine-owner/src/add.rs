@@ -11,7 +11,7 @@ use tine_text::page_header;
 
 use crate::claimants::{journal_write_page, plan_view};
 use crate::handles::{block_at, block_at_mut, resolve_on, Handle};
-use crate::verbs::{internal, parse, parse_journal_day, whole_graph, Binding, Diag, Log};
+use crate::verbs::{internal, parse, parse_journal_day, Binding, Diag, Log};
 use crate::wire::ErrorBody;
 use crate::write::{
     creation_turn, handle_page, outline_refused, page_turn, refused, store_refused,
@@ -71,7 +71,7 @@ pub fn add_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> 
     // resolves on the index view it was minted from (`handle_page`); a name or
     // a day decides the write on a plan view (T7).
     let (page, held) = if let Some(handle) = &handle {
-        (handle_page(slot, &whole_graph(slot)?, handle)?, None)
+        (handle_page(slot, handle, None)?, None)
     } else if let Some(name) = &args.page {
         if name.trim().is_empty() {
             return Err(ErrorBody::new("bad-args", "page name is empty", false));

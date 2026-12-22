@@ -313,10 +313,10 @@ Writer (refused at prepare, with the reason): 200 shared pages; document JSON
 32 MiB; `P` 6 MiB; envelope text 8 MiB. Prepare also runs the viewer's
 admission checks, so a share a viewer would refuse is never created. JSON depth
 counts nested containers, a block costing two (its object and its `children`):
-prepare counts them without recursion before it reads the document back, so a
-page up to 253 blocks deep is shared, which is every page the app opens (128
-levels), and a deeper document is refused as nesting too deeply.
-One scanner in the core counts for prepare, the viewer and the title of a share
+the count runs without recursion before a document is read back, so a page up to
+253 blocks deep can be read, which is every page the app opens (128 levels), and a
+deeper document is refused as nesting too deeply.
+One scanner in the core counts for the viewer and for reading the title of a share
 being re-shared, on the document's bytes and before any JSON decoding.
 
 Viewer (enforced while reading): envelope text 8.5 MiB; decoded envelope
