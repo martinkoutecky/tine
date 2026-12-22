@@ -37,8 +37,7 @@
       "contracts":[{"class":"stateful-ux","userOutcome":"Scheduled & Deadline stays present while typing characters and creating blocks in today's journal, expanded and collapsed, in the feed and on a routed journal page.","blocking":false,"authority":"GH #944 comment 5"}],
       "acceptableVariations":["Position changes caused by inserted lines, row text, geometry and refresh timing may vary."],
       "nonRequirements":["No Windows runtime certification, release burn-in or unrelated folding scroll-clamp assertion."],
-      "stability":"quarantined",
-      "quarantineReason":"WebKitWebDriver screenshot GET times out on the individually routed journal after folding. Presence/input assertions remain intact; capture errors are rethrown after collecting all four semantic phases. See RECEIPT-fix-944-agenda.md."
+      "stability":"burn-in"
     },
     "scripts/e2e-gh944-fold-tick.mjs": {
       "setup":"Synthetic graph (today plus eight older days, a Tasks page, a Refs page linking every older day, and a routed page with a query above a task), scratch HOME/XDG and account-home shim; embedded origin, 1280x800 window.",
@@ -625,8 +624,7 @@
       ],
       "acceptableVariations":["The race may produce a conflict, refusal or successful serialization; exact keystroke timings depend on WebDriver and host load."],
       "nonRequirements":["Automatic merge policy, macOS certification, reproducing a particular scheduler interleaving, or a timing budget based on WebDriver round trips."],
-      "stability":"quarantined",
-      "quarantineReason":"Diagnostic journey: release burn-in and macOS reproduction remain outstanding."
+      "stability":"burn-in"
     },
     "scripts/e2e-cli-writes.mjs": {
       "setup": "App, serve and CLI share the disposable account home even under HOME_OVERLAY; asserts the app's kernel lease after serve-to-app handover.",

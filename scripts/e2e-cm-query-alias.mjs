@@ -90,7 +90,8 @@ try {
   assert.ok(!(await queryShows("unrelated line")), "a block that names no page of the group is not listed");
 
   stage = "open Machine Learning beside the query";
-  assert.ok(await browser.execute(() => {
+  // The row's text shows before its page is loaded; the link comes with the finished row.
+  await browser.waitUntil(() => browser.execute(() => {
     // The link's text keeps its brackets (`[[Machine Learning]]`); its data-ref
     // is the page identity key.
     const link = [...document.querySelectorAll(".main-content .query-block a.page-ref[data-ref]")]
@@ -98,7 +99,7 @@ try {
     if (!(link instanceof HTMLElement)) return false;
     link.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true, button: 0 }));
     return true;
-  }), "the result's [[Machine Learning]] link is clickable");
+  }), { timeout: 30_000, timeoutMsg: "the result's [[Machine Learning]] link never became clickable" });
   await browser.$(".right-sidebar .block-content-wrapper").waitForExist({ timeout: 15_000 });
 
   stage = "edit the alias away: the mounted query drops the block";

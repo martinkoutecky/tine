@@ -590,7 +590,7 @@ mod tests {
 
     /// Review 28d081755 F1 (PC-3): mapping the groups measures the leading
     /// trim once, not twice per group, so whitespace before many groups costs
-    /// one scan. Counted, and timed at 2,000 groups after 16 KB of lead.
+    /// one scan. Counted at 2,000 and 4,000 groups after 16 and 32 KB of lead.
     #[test]
     fn opening_groups_cost_is_linear() {
         let text_of = |groups: usize| {
@@ -606,24 +606,12 @@ mod tests {
         assert_eq!(groups.len(), 2_000);
         let scans = crate::block_text::LEAD_SCANS.with(|n| n.replace(0));
         assert!(scans <= 1, "{scans} leading-trim scans for one call");
-        // Doubling the input must not quadruple the time (one scan per group
-        // was quadratic: ~1.1 s at 2,000 groups against ~12 ms linear). The
-        // fastest of three runs keeps a loaded machine's noise out.
-        let fastest = |text: &str| {
-            (0..3)
-                .map(|_| {
-                    let started = std::time::Instant::now();
-                    std::hint::black_box(opening_groups(text, false));
-                    started.elapsed()
-                })
-                .min()
-                .unwrap()
+        // Doubling the input must not quadruple the work (one scan per group
+        // was quadratic: ~1.1 s at 2,000 groups against ~12 ms linear).
+        let read = |groups| {
+            opening_groups(&text_of(groups), false);
         };
-        let (small, large) = (fastest(&text_of(2_000)), fastest(&text_of(4_000)));
-        assert!(
-            large < small * 3,
-            "{small:?} -> {large:?} for doubled input"
-        );
+        crate::block::assert_linear("opening groups", read, 2_000);
     }
 
     /// Review e852e1b58: opening text is read with an empty title, so a task
