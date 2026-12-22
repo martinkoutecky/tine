@@ -154,7 +154,7 @@ interface Page {
   stash: PageMail[];
   /** The authoring baseline an Open compares (S5): fixed when the Open is sent. */
   baseline: (PageFacts & { version: number | null; entry: boolean }) | null;
-  observed: { disk: DiskToken | null; conflict: boolean } | null;
+  observed: { disk: DiskToken | null; conflict: boolean; held: boolean } | null;
   notice: MailNotice | null;
   /** Single pending delivery slot for this page: withheld host content (`mail`)
    * or a deferred watcher/read change (`reread` / `removed`). */
@@ -294,6 +294,7 @@ export class HostClient {
   async rebind(): Promise<void> {
     const pages = [...this.pages.values()];
     const acquired = pages.filter((page) => page.refs.size).map((page) => [page.name, page.refs] as const);
+    const waiting = pages.flatMap((page) => [...page.readyWaiters.values()]);
     for (const page of pages) this.drop(page);
     this.unrouted = [];
     this.installed.clear();
@@ -310,6 +311,7 @@ export class HostClient {
         this.open(page);
       }
       for (const mail of early) this.receive(mail);
+      for (const wake of waiting) wake(); // each load asks again, and waits again if its page is still held
     }
   }
 
@@ -397,6 +399,8 @@ export class HostClient {
   deferDelivery(name: string, change: GraphChange, own = false, ui?: ExternalChangeUi): void {
     if (this.retired) return;
     const page = this.state(name);
+    // Newer host content waits here: it holds what this note asks to read, or the note only says why it is gone.
+    if (page.delivery?.kind === "mail" && !(change.removed && page.delivery.content.kind === "no-file")) return;
     page.delivery = { kind: change.removed ? "removed" : "reread", change, own, ui: own ? ui : undefined };
     this.onChange();
   }
@@ -686,7 +690,8 @@ export class HostClient {
       const disk = page.observed?.disk ?? null;
       const expected = options.expected ?? { kind: "no-file" };
       const current = sameToken(disk, expected);
-      if (!current && (!options.expected || options.requireExpected)) return { kind: "exists" };
+      // Without a file the host can still hold the page's text, recovered after a crash.
+      if (options.expected ? !current && options.requireExpected : !current || page.observed?.held) return { kind: "exists" };
       // The page is held in the format of its host-supplied file path (ORG-CREATED-FORMAT).
       const held = inFileFormat(dto, page.path!);
       this.doc.install(name, { kind: "page", dto: held });
@@ -1089,7 +1094,9 @@ export class HostClient {
 
   private observe(page: Page, mail: MailPage): void {
     const fresh = !sameToken(page.observed?.disk, mail.disk);
-    page.observed = { disk: mail.disk ?? null, conflict: mail.conflict };
+    const { text } = mail;
+    page.observed = { disk: mail.disk ?? null, conflict: mail.conflict,
+      held: text.kind === "page" || (text.kind === "unchanged" && (!!text.rev || !!page.observed?.held)) };
     // Host observation proving the file exists supersedes any deferred removal (Quint C7).
     if (mail.disk?.kind === "file" && page.delivery?.kind === "removed") page.delivery = null;
     // A new disk observation holding a pending revision's bytes proves the

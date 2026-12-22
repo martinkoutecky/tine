@@ -1276,6 +1276,7 @@ export interface MessageArgs {
   "help-unbound": {};
   "help-welcome-screen": {};
   "help-works-on-pages-block-references-bullets-and": {};
+  "history-newer-step-on-another-page": { "direction": string | number; "page": string | number };
   "history-redo-skipped-a-block-with-the-same-id": {};
   "history-undo-history-for-this-page-was-discarded-the": {};
   "home-page-couldn-t-open-the-home-page": { "error": string | number; "name": string | number };

@@ -230,6 +230,11 @@ history-undo-history-for-this-page-was-discarded-the = 此页面的撤销历史�
 
 history-redo-skipped-a-block-with-the-same-id = 已跳过重做：相同 id 的块现已存在
 
+history-newer-step-on-another-page = { $direction ->
+    [redo] 需要先重做“{ $page }”上较新的步骤。请转到该页面重做。
+   *[undo] 需要先撤销“{ $page }”上较新的步骤。请转到该页面撤销。
+}
+
 favorites-could-not-read-the-favorites-page = 无法读取收藏页面“{ $page }”：{ $error }
 
 favorites-write-to-config-confirm = 用收藏页面按顺序列出的 { $count } 个页面替换 config.edn 中的收藏？分组和块收藏不包括在内。

@@ -110,16 +110,15 @@ describe("setBlockProperty (non-cell callers) is unchanged", () => {
     expect(doc.byId.r.raw).toBe("Row\nOwner:: b");
   });
 
-  it("a failed write inside an undo unit keeps develop's history and dirty state", () => {
-    // The core adds to an Org drawer only before a whole `:END:` line. On
-    // develop the unit completes (the callback returns undefined) and marks
-    // nothing dirty; a false result would roll back and mark the page.
+  it("a failed write inside an undo unit leaves no step and nothing dirty", () => {
+    // The core adds to an Org drawer only before a whole `:END:` line. The
+    // callback returns undefined, and the unit wrote nothing.
     const raw = "#+BEGIN_QUERY\n(and)\n#+END_QUERY\n:PROPERTIES:\n:ready: false\n:END: trailing";
     load(raw, "org");
     const result = withUndoUnit("query:breadcrumbs", ["Sheet"], () => setBlockProperty("r", "tine.breadcrumbs", "false"));
     expect(result).toBeUndefined();
     expect(doc.byId.r.raw).toBe(raw);
-    expect(undoTopTag()).toBe("query:breadcrumbs");
+    expect(undoTopTag()).toBeNull();
     expect(saveFixture.markDirty).not.toHaveBeenCalled();
     expect(errors()).toEqual(["Properties drawer has no parser-owned closer"]);
   });

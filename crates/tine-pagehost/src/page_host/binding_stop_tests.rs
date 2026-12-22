@@ -383,3 +383,26 @@ fn review_p1_m2_an_orphan_stop_finishes_once_draft_io_is_repaired() {
         "- recovered\n"
     );
 }
+
+/// The window keeps `not-admitted` silent, so a driver that ended must answer
+/// with a failure the person is shown.
+#[test]
+fn a_submit_after_the_driver_ended_is_a_failure() {
+    let mut live = Live::new(&[("pages/a.md", "- one\n")]);
+    let (key, page) = live.open("pages/a.md");
+    let _ = live
+        .host
+        .driver
+        .shared
+        .call_writer(&live.store.clone(), |_, _| panic!("a writer action panics"));
+    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| live.host.driver.join()));
+    let dto = live.dto(&key, "- one\n- typed\n");
+    let answer = live
+        .host
+        .submit(0, live.id(), &key, &dto, page.version, None, &[]);
+    assert!(
+        matches!(answer, Err(PageRefusal::Failed { .. })),
+        "{answer:?}"
+    );
+    std::mem::forget(live);
+}
