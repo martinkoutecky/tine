@@ -44,12 +44,13 @@ it.each(["eager", "deferred"])("keeps the %s WebAssembly call budget for a 1,000
   const dispose = render(() => <Block id="table" />, root);
   try {
     expect(root.querySelectorAll(".sheet-title-cell")).toHaveLength(200);
-    expect(counts()).toBeLessThanOrEqual(mode === "eager" ? 695 : 207);
+    // One call per drawn row asks the core which of its lines show (1.4 us each), one-line rows included.
+    expect(counts()).toBeLessThanOrEqual(mode === "eager" ? 695 : 268);
     expect(vi.mocked(wasm.parse_block_bundle_json).mock.calls.length).toBeLessThanOrEqual(mode === "eager" ? 230 : 30);
     vi.clearAllMocks();
     setRaw(ids[0], "edited עברית");
     expect(root.querySelector(".sheet-title-cell")?.textContent).toContain("edited");
-    expect(counts()).toBeLessThanOrEqual(mode === "eager" ? 2 : 1);
+    expect(counts()).toBeLessThanOrEqual(mode === "eager" ? 3 : 2);
     expect(vi.mocked(wasm.parse_block_bundle_json).mock.calls.length).toBeLessThanOrEqual(mode === "eager" ? 1 : 0);
   } finally {
     dispose();
