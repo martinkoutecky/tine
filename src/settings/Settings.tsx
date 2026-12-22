@@ -1007,13 +1007,10 @@ function JournalsTab(props: { search: string; desktop: boolean }): JSX.Element {
       <JournalTemplateField />
 
       <AdvancedSection tab="journals" forceOpen={advancedMatch("journals", props.search)}>
-        <Field
-          setting={settings["settings-ui-quick-capture-enter-key"]}
-
-        >
-          <Toggle on={captureEnterFiles()} onClick={toggleCaptureEnter} />
-        </Field>
         <Show when={props.desktop}>
+          <Field setting={settings["settings-ui-quick-capture-enter-key"]}>
+            <Toggle on={captureEnterFiles()} onClick={toggleCaptureEnter} />
+          </Field>
           <Field setting={settings["settings-capture-ready"]}>
             <Toggle on={keepReady() === "on"} onClick={toggleKeepReady} />
           </Field>

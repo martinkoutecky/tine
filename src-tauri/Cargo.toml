@@ -125,6 +125,12 @@ tine-ios-native-integrations = { path = "ios-native-integrations" }
 [target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
 signal-hook-registry = "=1.4.8"
 
+# The Close Window menu item sends `performClose:` itself (src/paste_menu.rs).
+# Both are already in Cargo.lock through tauri, at these versions.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6.4"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSApplication", "NSResponder"] }
+
 # Quick share's GitHub transport (DESIGN §3.3) on Linux, macOS, Android and
 # iOS: rustls with the platform verifier and the ring provider, the updater's
 # own rustls stack (no aws-lc). Android's JVM hook and AAR are wired below

@@ -3056,6 +3056,7 @@ mod asset_manifest_tests {
             .markdown;
         assert!(guide.contains("Tine does not register a system-wide hotkey itself"));
         assert!(guide.contains("Keep Quick Capture ready"));
+        assert!(guide.contains("hides the box and keeps the draft"));
         assert!(guide.contains("first time you open"));
         assert!(guide.contains("does nothing"));
         assert!(guide.contains("works *inside* the capture box"));

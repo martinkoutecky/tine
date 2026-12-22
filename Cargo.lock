@@ -5130,6 +5130,8 @@ dependencies = [
  "libc",
  "libgit2-sys",
  "notify",
+ "objc2",
+ "objc2-app-kit",
  "reqwest",
  "rustls",
  "rustls-platform-verifier",
