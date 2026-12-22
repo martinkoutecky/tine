@@ -17,9 +17,24 @@ type Crop = { page: number; stamp: number };
  * disk set. Disk-only additions survive; a changed local highlight survives a
  * disk deletion. Cost is linear in the number of highlights. */
 export function replayEdits(committed: Highlight[], visible: Highlight[], disk: Highlight[]): Highlight[] {
+  // Same unique ids in the same order mean one output per slot.
+  // An untouched local object contributes no delta, even if disk changed. This,
+  // and sharing the disk rows with the result, relies on highlights never being
+  // changed in place: every edit makes a new object.
+  const sets = [committed, visible, disk];
+  const aligned = committed.length === visible.length && visible.length === disk.length
+    && committed.every((h, i) => h.id === visible[i].id && h.id === disk[i].id)
+    && new Set(committed.map(h => h.id)).size === committed.length;
+  const changed: number[] = [];
+  if (aligned) visible.forEach((h, i) => { if (h !== committed[i]) changed.push(i); });
+  const rows = aligned ? sets.map(set => changed.map(i => set[i])) : sets;
   // Keep geometry opaque to the bridge. JS coordinates retain their exact precision.
-  const input = JSON.stringify([committed, visible, disk], (k, v) => k === "position" ? JSON.stringify(v) : v);
-  return JSON.parse(replay_highlights(input), (k, v) => k === "position" ? JSON.parse(v) : v);
+  const input = JSON.stringify(rows, (k, v) => k === "position" ? JSON.stringify(v) : v);
+  const merged: Highlight[] = JSON.parse(replay_highlights(input), (k, v) => k === "position" ? JSON.parse(v) : v);
+  if (!aligned) return merged;
+  const result = disk.slice();
+  changed.forEach((i, j) => { result[i] = merged[j]; });
+  return result;
 }
 
 /** Return pending area crops absent from both the committed response and the

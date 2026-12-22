@@ -68,6 +68,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - A middle-click in All pages, Namespaces or the search workspace now opens the background tab in the active pane, as everywhere else.
 - The journal filename migration no longer refuses to rename a journal because a same-day file that is not a Markdown or Org file (an image, a .txt file) sits beside it; it follows the duplicate journal days list.
 - A page link in the HTML export whose text is a date such as `2026-11-04` links that journal day. Under journal title and filename formats that read the same digits differently, a journal's own title opens its own day in the HTML export and through a copied `tine://page/…` address.
+- Recolouring a PDF highlight while an earlier highlight change is still being saved now merges only the changed highlight instead of every highlight in that PDF.
 
 ### Fixed
 - Leaving a sheet's page, closing its sidebar card, or removing the embed that shows it now clears its cell selection. Delete, paste or typing could still change the sheet you had left (internal UI-SHEET-DEPARTURE).
