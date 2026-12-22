@@ -1199,9 +1199,9 @@ async function landAliasDraft(c: HostClient, name: string, ownerPath: string): P
     const ownerText = c.doc.project(owner)?.dto;
     if (!draft || !ownerText || host() !== c || pageInstanceGeneration(name) !== generation
       || !c.isOpen(owner) || c.busy(owner) || c.conflicted(owner)) return;
-    // An editor open on the owner may hold input not yet in the store (an IME
-    // composition is DOM-local): replacing the owner's text under it would
-    // drop that input. The draft stays; its next edit lands again (P9).
+    // An editor open on the owner may hold input not yet in the store:
+    // replacing the owner's text under it would drop that input. The draft
+    // stays; its next edit lands again (P9).
     const editing = editingId();
     if (editing && doc.byId[editing]?.page === owner) return;
     const landed = landedAliasDrafts.get(name);
@@ -1268,8 +1268,8 @@ async function answerOwnerFlush(id: number, page: string, generation: number, al
   } catch {
     saved = false; // a failed barrier is unsaved text, never success
   }
-  // Text a component holds outside the document (an IME composition, a
-  // title or sheet-cell edit) is not saved by the barrier (review 5 R2).
+  // Text a component holds outside the document (a title or sheet-cell edit)
+  // is not saved by the barrier (review 5 R2).
   if (all ? doc.pages.some((p) => draftPinned(p.name)) : draftPinned(page)) saved = false;
   // A rebinding during the barrier leaves the request with no answer: the
   // owner it came from refuses its write (review 5 R3).

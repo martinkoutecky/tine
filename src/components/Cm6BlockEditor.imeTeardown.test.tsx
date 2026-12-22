@@ -90,7 +90,7 @@ it("a block written since its composition began is not overwritten by the laggin
   // editor is unmounted before its view is brought up to date.
   batch(() => { setRaw("a", "first hello", { timetracking: false }); startEditing("b", 0); });
   await Promise.resolve(); await Promise.resolve();
-  expect(view.state.doc.toString()).toBe("first hello world");
+  expect(view.state.doc.toString()).toBe("first hello");
   expect(doc.byId.a.raw).toBe("first hello");
 });
 
@@ -101,27 +101,27 @@ const editorOf = (id: string) => {
   return view;
 };
 
-it("Undo while a composition is held keeps what it undid redoable, and the held text is not written", async () => {
+it("text of an open composition is in the store at once, and Undo takes it back on screen and in the store", async () => {
   mount();
   setRaw("b", "second!");
-  composeThroughEditContext(editorOf("a"), ["hello"], false);
+  const view = editorOf("a");
+  composeThroughEditContext(view, ["hello", "hello world"], false);
+  expect(doc.byId.a.raw).toBe("first hello world");
   expect(undo()).toBe(true);
   await Promise.resolve();
-  expect(doc.byId.b.raw).toBe("second");
-  expect(doc.byId.a.raw).toBe("first ");
+  expect([doc.byId.a.raw, doc.byId.b.raw]).toEqual(["first ", "second!"]);
+  expect(EditorView.findFromDOM(document.querySelector(".cm-content")!)!.state.doc.toString()).toBe("first ");
   redo();
-  expect(doc.byId.b.raw).toBe("second!");
+  expect(doc.byId.a.raw).toBe("first hello world");
 });
 
-it("Redo while a composition is held keeps the entries after the one it replays", async () => {
-  mount();
-  setRaw("b", "second!"); setRaw("c", "third!");
-  undo(); undo();
-  expect([doc.byId.b.raw, doc.byId.c.raw]).toEqual(["second", "third"]);
-  composeThroughEditContext(editorOf("a"), ["hello"], false);
-  redo();
+it("a line another writer adds during the composition and the composed text are both kept", async () => {
+  const view = mount();
+  composeThroughEditContext(view, ["hello world"], false);
+  const id = "\nid:: 6581f0a0-0000-4000-8000-000000000001";
+  setRaw("a", doc.byId.a.raw + id);
+  expect(view.state.doc.toString()).toBe("first hello world"); // the keyboard's text is not redrawn under it
+  startEditing("b", 0);
   await Promise.resolve();
-  redo();
-  expect([doc.byId.b.raw, doc.byId.c.raw]).toEqual(["second!", "third!"]);
-  expect(doc.byId.a.raw).toBe("first ");
+  expect(doc.byId.a.raw).toBe(`first hello world${id}`);
 });

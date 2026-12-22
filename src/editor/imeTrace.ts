@@ -1,4 +1,5 @@
 import { focusedEditorCommandBridge } from "../actions";
+import { node } from "../document";
 import { activeElement, documentOf } from "../windowRealm";
 
 // GH #767: which events a keyboard sends for one Enter press in a block editor. Console-only, like
@@ -21,13 +22,13 @@ const NAMED_KEYS = new Set(["Enter", "Backspace", "Delete", "Tab", "Escape", "Ar
 type Content = HTMLElement & { editContext?: EventTarget | null };
 const focusedContent = () => activeElement()?.closest?.(".cm-content") as Content | null ?? null;
 
-/** The focused editor's document length against the text the page shows. */
+/** The focused editor's document length against the text the page shows and the block's stored text (with its hidden lines). */
 function lengths(): string {
   const content = focusedContent();
   if (!content) return "editor=none";
-  const live = focusedEditorCommandBridge()?.textCaret?.();
+  const bridge = focusedEditorCommandBridge(), live = bridge?.textCaret?.();
   return `doc=${live ? live.text.length : "?"} dom=${content.textContent?.length ?? 0}`
-    + ` domLines=${content.querySelectorAll(".cm-line").length}`;
+    + ` domLines=${content.querySelectorAll(".cm-line").length} stored=${bridge && node(bridge.blockId)?.raw.length}`;
 }
 
 function describe(event: Event, on: string, start: number): string {
