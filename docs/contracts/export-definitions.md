@@ -11,7 +11,7 @@ name tree; it does not copy the corpus or visit unrelated page names.
 An export definition is an ordinary query block (`{{query …}}` or
 `{{tine-query …}}`) that carries a destination property on the block:
 `tine.export:: <folder>` or `tine.share:: <login>/<gist_id>`. It can live on any
-page. `tine_core::export_definition` is the one answer to "is this block a
+page. `tine_render::export_definition` is the one answer to "is this block a
 definition" (`is_definition`, `DESTINATION_KEYS`); the OG-readable query
 listing every definition is `definitions_query()`,
 `(or (property tine.export) (property tine.share))`.
@@ -160,7 +160,7 @@ never an alias.
 A query macro creates no page reference (OG `graph_parser/block.cljs`), but a
 rename rewrites the page-name arguments of **every** query like links
 (D-20261031-CMQ; what a rename rewrites is the module doc of
-`crates/tine-core/src/refs_rename.rs`).
+`crates/tine-names/src/refs_rename.rs`).
 For a definition this means every quoted page name of an active TQL `name`
 comparison (`=`, `!=`, `in`, `not in`, and a block row's `page.name`) that
 names a renamed page, namespace descendants included. A new page created under
@@ -169,7 +169,7 @@ the old name is therefore not what the definition shares.
 - Found by the TQL parser (`tine_query::tql::page_name_literals`) inside
   the macro extents of blocks the outline parser delimits, Markdown and Org; the
   rest of the file is byte-identical.
-- Part of `tine_core::refs::rename_rewrite`, the one rename rewrite the planner,
+- Part of `tine_names::refs_rename::rename_rewrite`, the one rename rewrite the planner,
   the store transaction and the page host share, so the rename's existing guarded
   write path writes it. The planner adds to its candidates every page holding a
   query macro whose argument spells a renamed name (an in-memory scan of the
@@ -199,8 +199,8 @@ contains a renamed name (or the name is escaped); the rewrite adds one outline
 and query parse per candidate page holding a query macro, and one more read of
 each property value that holds one (counted by `refs_rename::tests`).
 
-Tests: `crates/tine-graph-features/tests/query_publication.rs` (left-out pages, exports page, query text) and `crates/tine-core/src/export_definition.rs` (spelling, round trip,
+Tests: `crates/tine-render/tests/query_publication.rs` (left-out pages, exports page, query text) and `crates/tine-render/src/export_definition.rs` (spelling, round trip,
 Markdown, Org, CRLF, scope) and
-`crates/tine-graph-features/tests/share_selector.rs` (empty page exported; a
+`crates/tine-render/tests/share_selector.rs` (empty page exported; a
 rename through the page host carries definitions and ordinary queries, leaves
 an alias, and a new page under the old name is not selected).
