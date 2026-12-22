@@ -663,12 +663,34 @@ pub(super) fn report_rewritten_names(
     }
 }
 
-/// O3: "An answer where nothing was asked is refused". Scenario: the answer
-/// is stale (another instance, an external editor or a sync delivery changed
-/// the names between the question and the answer), or a caller answered a
+/// The files holding the destination besides the source's, classified once:
+/// O4's capture check and O3's authorization both read it.
+enum DestinationAvailability {
+    Empty,
+    Unique(PageId),
+    Contested(Vec<PageId>),
+}
+
+/// O3's one answer for the destination. `Stale`: an answer where nothing was
+/// asked. The names changed between the question and the answer (another
+/// instance, an external editor, a sync delivery), or a caller answered a
 /// question the planner never asked.
-fn unasked(file: &str) -> io::Error {
-    RewriteBlocked::StaleMerge { file: file.into() }.error()
+enum DestinationPlan {
+    Plain,
+    Merge(PageId),
+    Held(RenameBlocked),
+    Stale(String),
+    Blocked(RenameBlocked),
+}
+
+impl DestinationPlan {
+    fn into_error(self) -> io::Error {
+        match self {
+            Self::Stale(file) => RewriteBlocked::StaleMerge { file }.error(),
+            Self::Held(b) | Self::Blocked(b) => b.error(),
+            Self::Plain | Self::Merge(_) => unreachable!(),
+        }
+    }
 }
 
 pub(super) fn plan_rename(
@@ -730,10 +752,6 @@ fn plan_request(
     released: bool,
     #[cfg(test)] after_inventory: &dyn Fn(),
 ) -> io::Result<RenamePlan> {
-    let merge_into = match choice {
-        RenameChoice::MergeInto(into) => Some(into),
-        _ => None,
-    };
     // The planning context: every format decision below uses this config,
     // and commit checks it is still the view's (B2).
     let config = store.config();
@@ -749,21 +767,24 @@ fn plan_request(
     // SPEC §5.3: the selected physical member defines the entire map.
     // Keep `new` for checking that this member still holds the requested
     // spelling. Descendants, referrers and reports use the selection too.
-    let selected = merge_into
-        .and_then(|into| {
-            let inventory = graph.inventory(tine_names::inventory::InventoryScope::File(
-                &PageId::from(into),
-            ));
-            let entry = inventory.0.first()?;
-            if let Some(day) = entry.day.filter(|_| entry.is_journal) {
-                let day = day.date();
-                if journal_format.parse_written(&entry.name) != Some(day) {
-                    return Some(day.file_stem());
-                }
+    let selected = match choice {
+        RenameChoice::MergeInto(into) => Some(into),
+        _ => None,
+    }
+    .and_then(|into| {
+        let inventory = graph.inventory(tine_names::inventory::InventoryScope::File(
+            &PageId::from(into),
+        ));
+        let entry = inventory.0.first()?;
+        if let Some(day) = entry.day.filter(|_| entry.is_journal) {
+            let day = day.date();
+            if journal_format.parse_written(&entry.name) != Some(day) {
+                return Some(day.file_stem());
             }
-            Some(entry.name.clone())
-        })
-        .unwrap_or_else(|| new.to_owned());
+        }
+        Some(entry.name.clone())
+    })
+    .unwrap_or_else(|| new.to_owned());
     let old_key = refs::normalize(old);
     // Only file-claimed names move: the full inventory's alias and
     // reference-only name discovery is not needed here (GH #623).
@@ -794,6 +815,13 @@ fn plan_request(
         !entry.is_journal && journal_format.parse_written(&entry.name).is_none()
     };
     let destination = holder(&graph, new);
+    let primary_source = owned
+        .0
+        .iter()
+        .filter(moves_with)
+        .find(|entry| refs::normalize(&entry.name) == old_key)
+        .and_then(|entry| physical(&entry.target).into_iter().next());
+    let same_key = refs::normalize(new) == old_key;
     // O3 first (Lean `selectCore` before `authorize`): a name another page
     // declares as an alias is refused for every answer, naming the page it
     // opens. An alias only the source's own file declares is the source's
@@ -801,15 +829,9 @@ fn plan_request(
     // no file declares nothing, except that respelling an alias's own key is
     // a rename (CM12 C13). Decided here only.
     if let Holder::Aliases(owners) = &destination {
-        let own_file = owned
-            .0
-            .iter()
-            .filter(moves_with)
-            .find(|entry| refs::normalize(&entry.name) == old_key)
-            .and_then(|entry| physical(&entry.target).into_iter().next());
-        let held = match own_file {
-            Some(id) => owners.iter().any(|owner| *owner != id),
-            None => refs::normalize(new) != old_key,
+        let held = match primary_source.as_ref() {
+            Some(id) => owners.iter().any(|owner| owner != id),
+            None => !same_key,
         };
         if held && !released {
             return Err(alias_held(&graph, new, owners).error());
@@ -833,31 +855,37 @@ fn plan_request(
     }
     // CM-OWN-CHILD, M-Q6: refused for a rename and a merge alike
     // (D-20261103-CMA).
+    let own_child = || RenameBlocked::OwnChild {
+        old: old.into(),
+        new: new.into(),
+    };
     if own_child_used(&graph, &old_key, new) {
-        return Err(RenameBlocked::OwnChild {
-            old: old.to_owned(),
-            new: new.to_owned(),
-        }
-        .error());
+        return Err(own_child().error());
     }
-    // The merge survivor O4 excepts: the one file other than the source's
-    // that holds `new` (O3's one holder), whether or not the merge is
-    // answered yet, so the question is asked only of an available merge.
-    let survivor = match &destination {
-        Holder::Files(files) => {
-            let others: Vec<PageId> = files
+    // O4 excepts the one file a merge would survive in, whether or not the
+    // merge is answered yet, so the question is asked only of an available
+    // merge.
+    use DestinationAvailability as Av;
+    use DestinationPlan as Plan;
+    let availability = match &destination {
+        Holder::Files(files) if source.is_some() || !same_key => {
+            let mut others: Vec<PageId> = files
                 .iter()
                 .filter(|id| source.as_ref() != Some(*id))
                 .cloned()
                 .collect();
-            match <[PageId; 1]>::try_from(others) {
-                Ok([one]) => Some(one),
-                Err(_) => None,
+            match others.len() {
+                0 => Av::Empty,
+                1 => Av::Unique(others.pop().unwrap()),
+                _ => Av::Contested(others),
             }
         }
-        Holder::Free | Holder::Aliases(_) => None,
+        _ => Av::Empty,
     };
-    if let Some(capture) = touched.capture(survivor.as_ref()) {
+    if let Some(capture) = touched.capture(match &availability {
+        Av::Unique(owner) => Some(owner),
+        _ => None,
+    }) {
         return Err(capture.error());
     }
     // A request is "this page, that spelling": unchanged when `new` is the
@@ -871,9 +899,49 @@ fn plan_request(
         .find(|entry| refs::normalize(&entry.name) == old_key)
         .map_or(old, |entry| entry.name.as_str());
     let source_name = source.as_ref().map(|_| own.to_owned());
+    // A merge into a file the rename moves merges a page into its own
+    // namespace child (M-Q6).
+    let moving: HashSet<PageId> = owned
+        .0
+        .iter()
+        .filter(moves_with)
+        .flat_map(|entry| physical(&entry.target))
+        .collect();
+    let primary_is_file = primary_source.is_some();
+    let free = matches!(availability, Av::Empty);
+    let name = if primary_is_file { &selected } else { new };
+    let mut dest_plan = Some(
+        match (if own == new { Av::Empty } else { availability }, choice) {
+            (Av::Empty, RenameChoice::Rename) => Plan::Plain,
+            (Av::Unique(owner), RenameChoice::MergeInto(into)) if owner.as_str() == into => {
+                if primary_is_file && moving.contains(&owner) {
+                    Plan::Blocked(own_child())
+                } else {
+                    Plan::Merge(owner)
+                }
+            }
+            (Av::Unique(owner), RenameChoice::Rename) => {
+                Plan::Held(if primary_is_file && moving.contains(&owner) {
+                    own_child()
+                } else {
+                    RenameBlocked::Taken {
+                        into: owner.as_str().into(),
+                    }
+                })
+            }
+            (Av::Contested(_), RenameChoice::MergeInto(into)) if !primary_is_file => {
+                Plan::Stale(into.into())
+            }
+            (Av::Contested(files), _) => Plan::Blocked(RenameBlocked::Contested {
+                name: name.into(),
+                files: files.into_iter().map(|id| id.as_str().into()).collect(),
+            }),
+            (_, RenameChoice::MergeInto(into)) => Plan::Stale(into.into()),
+        },
+    );
     if own == new {
-        if merge_into.is_some() {
-            return Err(unasked(merge_into.unwrap()));
+        if let Some(refusal) = dest_plan.take().filter(|p| !matches!(p, Plan::Plain)) {
+            return Err(refusal.into_error());
         }
         return Ok(RenamePlan {
             graph,
@@ -894,14 +962,6 @@ fn plan_request(
             unchanged: true,
         });
     }
-    // A merge into a file the rename moves merges a page into its own
-    // namespace child (M-Q6).
-    let moving: HashSet<PageId> = owned
-        .0
-        .iter()
-        .filter(moves_with)
-        .flat_map(|entry| physical(&entry.target))
-        .collect();
     // Every identity the rename moves, with the file it moves from: the
     // rename map's pairs and the report's answer are this one list.
     let mut renamed = Vec::new();
@@ -914,7 +974,6 @@ fn plan_request(
     let mut moved_titles_to_rebind = HashSet::<PageId>::new();
     let mut destinations = HashSet::new();
     let mut identities = HashSet::new();
-    let mut primary_is_file = false;
     let mut merge = None;
     // A plain rename whose new name is held: decided after every other
     // entry, so a refusal the user must act on first is the one reported.
@@ -932,60 +991,23 @@ fn plan_request(
         };
         tine_names::validate_claimants(&ids, None).map_err(rewrite_refusal)?;
         let id = ids[0].clone();
-        // O3 decides the source's own destination here: a journal day is
-        // taken by its journal (M-Q7); an alias holder was decided above
-        // (here only the source's own alias is left). Every other touched
-        // name is O4's, decided once above (`Touched::capture`).
-        let mut taken = match primary.then_some(&destination) {
-            None | Some(Holder::Free | Holder::Aliases(_)) => Vec::new(),
-            Some(Holder::Files(files)) => files.clone(),
-        };
-        taken.retain(|claimant| *claimant != id);
         if primary {
-            if let [survivor] = taken.as_slice() {
-                let merge_allowed = !moving.contains(survivor);
-                match choice {
-                    RenameChoice::MergeInto(into) if survivor.as_str() == into => {
-                        if !merge_allowed {
-                            return Err(RenameBlocked::OwnChild {
-                                old: old.to_owned(),
-                                new: new.to_owned(),
-                            }
-                            .error());
-                        }
-                        identities.insert(refs::normalize(&new_name));
-                        renamed.push(renames(entry, &new_name, Some(&id)));
-                        merge = Some((id, survivor.clone()));
-                        primary_is_file = true;
-                        continue;
-                    }
-                    RenameChoice::Rename => {
-                        held = Some(if merge_allowed {
-                            RenameBlocked::Taken {
-                                into: survivor.as_str().to_owned(),
-                            }
-                        } else {
-                            RenameBlocked::OwnChild {
-                                old: old.to_owned(),
-                                new: new.to_owned(),
-                            }
-                        });
-                        primary_is_file = true;
-                        continue;
-                    }
-                    _ => {}
+            match dest_plan.take().unwrap() {
+                Plan::Plain => {}
+                // Nothing to merge into: the moves' own refusals come first.
+                plan @ Plan::Stale(_) if free => held = Some(plan),
+                Plan::Merge(survivor) => {
+                    identities.insert(refs::normalize(&new_name));
+                    renamed.push(renames(entry, &new_name, Some(&id)));
+                    merge = Some((id, survivor));
+                    continue;
                 }
+                plan @ Plan::Held(_) => {
+                    held = Some(plan);
+                    continue;
+                }
+                refusal => return Err(refusal.into_error()),
             }
-        }
-        if !taken.is_empty() {
-            if taken.len() == 1 {
-                return Err(unasked(merge_into.unwrap()));
-            }
-            return Err(RenameBlocked::Contested {
-                name: new_name,
-                files: taken.iter().map(|id| id.as_str().to_owned()).collect(),
-            }
-            .error());
         }
         let format = Format::from_path(id.as_str().as_ref());
         let parent = id.as_str().rsplit_once('/').map(|(parent, _)| parent);
@@ -1014,7 +1036,6 @@ fn plan_request(
             // title in New's file. Finish that rewrite in place on retry.
             renamed.push(renames(entry, &new_name, Some(&id)));
             moved_titles_to_rebind.insert(id);
-            primary_is_file |= primary;
             continue;
         }
         // R14: the destination file is listed and is another page's (a
@@ -1041,55 +1062,29 @@ fn plan_request(
             }
             .error());
         }
-        if primary {
-            primary_is_file = true;
-        }
         renamed.push(renames(entry, &new_name, Some(&id)));
         moves.insert(id, to);
     }
     if let Some(held) = held {
-        return Err(held.error());
+        return Err(held.into_error());
     }
     // v0.6.5 model.rs 3654: reference-only pages have no move, but refs
     // change. Onto an existing page that repoints them, which is OG
     // `merge-pages!` of a page with no blocks, so it needs the confirmation.
     let mut ref_merge = false;
-    if !primary_is_file && old != new {
-        // CM12 C13: respelling an alias's own key is a rename, even when
-        // several pages declare it. No source owner is selected.
-        let taken = match &destination {
-            Holder::Files(files) if refs::normalize(new) != old_key => files.clone(),
-            // An alias holder was decided above (O3).
-            Holder::Free | Holder::Files(_) | Holder::Aliases(_) => Vec::new(),
-        };
-        match (choice, taken.as_slice()) {
-            (_, []) => {}
-            (RenameChoice::MergeInto(into), [owner]) if owner.as_str() == into => {
-                ref_merge = true;
-            }
-            (RenameChoice::MergeInto(_), _) => {}
-            (_, [owner]) => {
-                return Err(RenameBlocked::Taken {
-                    into: owner.as_str().to_owned(),
-                }
-                .error())
-            }
-            (_, _) => {
-                return Err(RenameBlocked::Contested {
-                    name: new.into(),
-                    files: taken.iter().map(|id| id.as_str().to_owned()).collect(),
-                }
-                .error())
-            }
+    if !primary_is_file {
+        match dest_plan.take().unwrap() {
+            Plan::Plain => {}
+            Plan::Merge(_) => ref_merge = true,
+            refusal => return Err(refusal.into_error()),
         }
-        renamed.push(RenamedPage {
-            from: old.to_owned(),
-            to: selected,
-            path: None,
-        });
-    }
-    if merge_into.is_some() && merge.is_none() && !ref_merge {
-        return Err(unasked(merge_into.unwrap()));
+        if old != new {
+            renamed.push(RenamedPage {
+                from: old.to_owned(),
+                to: selected,
+                path: None,
+            });
+        }
     }
     let pairs = renamed
         .iter()

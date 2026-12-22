@@ -1,6 +1,6 @@
 import { backend, type TypedCall } from "../../interface";
 import { clearOnBindingInvalidated } from "../../binding";
-import { loadedDayDestination, sameDayDestination, selectedJournalDay, type DayDestination } from "../dayDestination";
+import { holdsLoadedAddress, loadedAddress, loadedDayDestination, sameDayDestination, selectedJournalDay, type DayDestination } from "../dayDestination";
 import { graphMeta } from "../../graphSession";
 import { ShareReceipt, type ShareInboxListing } from "../../nativeTineLinks";
 type ShareAppend = Awaited<ReturnType<ShareInboxListing["appendToDay"]>>;
@@ -74,7 +74,7 @@ interface WatchedShare {
 function adoptAdmittedPath(entry: WatchedShare): ReturnType<typeof pageByName> {
   const page = pageByName(entry.day);
   if (entry.path === undefined && page && pageInstanceGeneration(entry.day) === entry.instance) {
-    entry.path = page.id ?? page.proposalPath;
+    entry.path = loadedAddress(page);
   }
   return page;
 }
@@ -160,7 +160,7 @@ async function appendToDay(
   }
   if (mine) {
     const page = adoptAdmittedPath(mine);
-    if (!page || (page.id ?? page.proposalPath) !== mine.path
+    if (!holdsLoadedAddress(page, mine.path)
       || (mine.path === undefined && pageInstanceGeneration(mine.day) !== mine.instance)
       || (selected && selected.target.path !== mine.path)) return retry;
     mine.watch ??= watchCapture(mine.day, mine.ids);
@@ -190,8 +190,7 @@ async function appendToDay(
   };
   const inserted = (ids: string[], day: string) => {
     if (!ids.length) return;
-    const page = pageByName(day);
-    appended.set(id, { day, path: page?.id ?? page?.proposalPath, instance: pageInstanceGeneration(day), ids, watch: watchCapture(day, ids) });
+    appended.set(id, { day, path: loadedAddress(pageByName(day)), instance: pageInstanceGeneration(day), ids, watch: watchCapture(day, ids) });
   };
   let append: Promise<boolean>;
   if (selected) {
