@@ -158,7 +158,7 @@ async function savedQuery(input: Pick<MaterializeQueryInput, "source" | "sourceK
   }
   if (input.sourceKind === "search") {
     const argument = friendlySearchToSavedDsl(source);
-    return { query: await authoredMacro(argument, current(await readOwned(bindingOwner(), backend().parseQuery(argument, "macro_query")))), properties };
+    return { query: await authoredMacro(current(await readOwned(bindingOwner(), backend().parseQuery(argument, "macro_query")))), properties };
   }
   const saved = current(await readOwned(bindingOwner(), deps.serializeDsl(source)));
   // A converted DSL workspace becomes one ordinary query block. Its effective
@@ -177,12 +177,12 @@ function current<T>(read: { kind: "current"; value: T } | { kind: "stale" }): T 
   return read.value;
 }
 
-/** A query macro around text as it was typed. The printer checks that the block
- *  will read back as that macro and refuses, naming the character, when it would not. */
-async function authoredMacro(argument: string, { query, view }: ParsedQuery): Promise<string> {
+/** A query macro around the typed form as the printer answers it: the printer checks that this
+ *  text reads back as that macro and refuses, naming the character, when it would not. */
+async function authoredMacro({ query, view }: ParsedQuery): Promise<string> {
   const { kind } = query.source;
   const target = kind === "advanced" ? "advanced_macro" : kind === "tql" ? "tql_macro" : "og";
-  current(await readOwned(bindingOwner(), backend().printQuery(query, view, target, true)));
+  const argument = current(await readOwned(bindingOwner(), backend().printQuery(query, view, target, true)));
   return formatQueryMacro(argument, kind === "tql" ? "tql" : "edn");
 }
 
@@ -196,7 +196,7 @@ export async function serializeWorkspaceDsl(source: string): Promise<{ query: st
   const { query, view } = parsed;
   if (query.source.kind === "advanced" || current(await readOwned(owner, api.queryOgExpressible(query, view)))) {
     // The argument is in the dialect it was typed in: a Tine macro stays one.
-    return { query: await authoredMacro(input.argument, parsed), properties: [] };
+    return { query: await authoredMacro(parsed), properties: [] };
   }
   const printed = current(await readOwned(owner, api.printQuery(query, view, "tql_macro")));
   // TQL keeps conditions in text and view directives on the owning block.

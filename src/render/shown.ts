@@ -191,7 +191,10 @@ export class ShownText {
 // leaving checkboxes inert without a matching raw source.
 // Only code widgets read editability; prose must not observe page-host revisions.
 export type CodeEditAction = Accessor<((sourceByte: number) => void) | undefined>;
-export const BodySourceContext = createContext<{ raw?: string; codeEditAction?: CodeEditAction }>();
+export const BodySourceContext = createContext<{ raw?: string; source?: SourceText; codeEditAction?: CodeEditAction }>();
+export type SourceText = (span: Span) => string;
+/** Reads parser spans of `raw` as text. Spans in document order cost one walk of `raw` together. */
+export const sourceText = (raw: string): SourceText => { const at = utf8ToUtf16Cursor(raw); return ([start, end]) => raw.slice(at(start), at(end)); };
 
 const slots = new WeakMap<Element, { root: Node; code: Element; text: HTMLElement }>();
 

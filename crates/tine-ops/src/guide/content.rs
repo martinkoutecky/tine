@@ -1015,7 +1015,10 @@ mod rename_guide_tests {
         // GH #283/#438: one modified-click contract for internal links.
         let tips = include_str!("templates/tips.md");
         assert!(tips.contains("all take the same modified clicks"));
-        assert!(tips.contains("opens the right sidebar (also with any other modifier held)"));
+        assert!(tips.contains("opens the right sidebar (also with any other modifier held, where the sidebar is offered)"));
+        assert!(include_str!("templates/find-and-revisit.md").contains(
+            "A search no query block can hold, for example one containing `}`, is refused"
+        ));
         assert!(tips.contains("**Ctrl/Cmd-click** or **middle-click** opens a background tab"));
         assert!(tips.contains("**Alt-click** opens the other pane"));
         assert!(tips.contains("an outline bullet's dot"));

@@ -79,19 +79,19 @@ function fieldToken({ field, type }: FieldSpec): string | null {
  * name reads as its first declaration, so a repeat is dropped. */
 export function serializeFields(fields: readonly FieldSpec[], stored = ""): string {
   const authored = new Map<FieldId, { segment: string; token: string | null }>();
-  const unread = new Map<FieldId | null, string[]>();
+  const unread = new Map<FieldId | null, string[]>([[null, []]]);
   const kept = new Set(fields.map((spec) => spec.field));
   let last: FieldId | null = null;
   for (const segment of stored.split(";")) {
     if (!segment.trim()) continue;
     const spec = parseAuthoredFields(segment)[0];
-    if (!spec) unread.set(last, [...unread.get(last) ?? [], segment]);
+    if (!spec) unread.get(last)!.push(segment);
     else if (!authored.has(spec.field)) {
       authored.set(spec.field, { segment, token: fieldToken(spec) });
-      if (kept.has(spec.field)) last = spec.field;
+      if (kept.has(spec.field)) unread.set(last = spec.field, []);
     }
   }
-  const out = [...unread.get(null) ?? []];
+  const out = [...unread.get(null)!];
   const seen = new Set<FieldId>(), occupied = new Set<FieldId>();
   for (const spec of fields) {
     const name = spec.field.replace(/^prop:/, "").trim();

@@ -1,6 +1,6 @@
 import { flushChangeKeys } from "../changeKeys";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { initParser } from "../text/parse";
+import { initParser, parseBlock } from "../text/parse";
 import { queryMacroExtent } from "../text";
 import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
@@ -89,6 +89,23 @@ describe("D-18 workspace date-window serialization", () => {
     vi.spyOn(backend(), "parseQuery").mockResolvedValue({ query, view: {} });
     const result = await materializeQueryWorkspace({ title: "Map", sourceKind: "dsl", source, presentation: "list", routeId: "map" }, materializeDeps({ serializeDsl: serializeWorkspaceDsl }));
     expect(result.ok && queryMacroExtent(result.page.blocks[0].raw)?.argument).toBe(source);
+    vi.restoreAllMocks();
+  });
+  // The printed arguments are what the native printer answers for these sources (print.rs, the test of the gap).
+  it.each([
+    [`{{query (task TODO) {:title "T"} }}`, "og", `(task TODO) {:title "T"}`],
+    [`{{query [:find (pull ?b [*])] {:title "T"}\t}}`, "advanced", `[:find (pull ?b [*])] {:title "T"}`],
+    [`{{tine-query @block {:title "T"}  }}`, "tql", `@block {:title "T"}`],
+  ] as const)("a typed query with a gap before its closing braces is saved as a query block: %s", async (source, kind, printed) => {
+    const query: Query = { anchor: "block", filter: { kind: "true" }, source: { kind, original: printed.split(" {")[0], og_options: `{:title "T"}` }, diagnostics: [] };
+    vi.spyOn(backend(), "parseQuery").mockResolvedValue({ query, view: {} });
+    vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(true);
+    vi.spyOn(backend(), "printQuery").mockResolvedValue(printed);
+    const result = await materializeQueryWorkspace({ title: "Gap", sourceKind: "dsl", source, presentation: "list", routeId: "gap" }, materializeDeps({ serializeDsl: serializeWorkspaceDsl }));
+    if (!result.ok) throw new Error(result.message);
+    const { raw } = result.page.blocks[0];
+    for (const org of [false, true]) expect(parseBlock(raw, org)[0]).toHaveProperty("inline.0.name", kind === "tql" ? "tine-query" : "query");
+    expect(queryMacroExtent(raw)?.argument).toBe(printed);
     vi.restoreAllMocks();
   });
   it("saves the engine's Tine query spelling for an agenda window", async () => {
@@ -206,7 +223,7 @@ describe("materializeQueryWorkspace", () => {
     const result = await materializeQueryWorkspace({ title: "Literal search", sourceKind: "search", source,
       presentation: "list", routeId: "literal-search" }, deps);
     if (!result.ok) throw new Error(result.message);
-    expect(result.page.blocks[0].raw).toBe('{{query (search "café $1 $2 \uD800")}}');
+    expect(result.page.blocks[0].raw).toBe('{{query (search "café $1 $2 \uFFFD")}}');
     expect(deps.createPage).toHaveBeenCalledWith(result.page, 1);
   });
 

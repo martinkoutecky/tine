@@ -1,6 +1,7 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { AstBody } from "./body";
+import { InlineText } from "./inline";
 import { initParser } from "../text/parse";
 import * as extents from "../text/queryMacro";
 import * as reconciliation from "./queryItems";
@@ -31,6 +32,20 @@ it("does no query scanning or reconciliation for 1000 ordinary headings with an 
     expect(native).not.toHaveBeenCalled();
     expect(reconcile.mock.calls.length).toBe(0);
   } finally { dispose(); }
+});
+it.each([
+  ["a paragraph", "Zoë {{unknown a,b}}"],
+  ["marked text", "**Zoë {{unknown a,  b}}** {{unknown  c}}"],
+  ["an empty last argument", "{{unknown a, }}"],
+  ["a link's label", "[{{unknown a,b}}](https://example.test)"],
+  ["a line with a query beside it", "{{unknown a,b}} {{query (task TODO)}} **{{unknown a,b}}**"],
+])("shows an unresolved macro as it is written, in the block and in one drawn line: %s", (_where, raw) => {
+  const written = raw.match(/\{\{unknown[^}]*\}\}/g);
+  for (const format of ["md", "org"] as const) for (const draw of [() => <AstBody raw={raw} format={format} />, () => <InlineText text={raw} format={format} />]) {
+    const root = document.createElement("div");
+    const dispose = render(draw, root);
+    try { expect(root.textContent!.match(/\{\{unknown[^}]*\}\}/g), format).toEqual(written); } finally { dispose(); }
+  }
 });
 it("scans a raw value once and reconciles only parser-confirmed query flows", () => {
   const scan = vi.spyOn(extents, "queryMacroExtents");

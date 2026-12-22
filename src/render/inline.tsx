@@ -40,6 +40,7 @@ import { pageIcon } from "../pageIconBatch";
 import { PageIcon } from "./PageIcon";
 import { FOREIGN_SOURCE_ATTR, coarseSpanAttrs, literalSpanAttrs, utf8ByteToUtf16Offset, type SpanDomAttrs } from "./spans";
 import { slots } from "./slots";
+import { BodySourceContext, sourceText, type SourceText } from "./shown";
 import { renderPlain, renderQuotedPlain } from "./plainText";
 import { literalBlockOfLine } from "../text";
 import { visibleBody } from "./block";
@@ -87,17 +88,18 @@ import { createGraphResource } from "../graphResource";
 
 // Shared `{{macro}}` dispatch, keyed off a reconstructed body string for built-ins.
 // User macros get parser-supplied args from the AST path so quoted commas survive.
+// `shown` is the macro as the text spells it, for one nothing stands in for.
 // The query arm prefers the RAW source slice (`rawMacro`): mldoc splits macro
 // arguments on commas and stops before the first `}`, so the AST body loses an
 // options map's closing brace and a literal comma.
-function renderMacroBody(raw: string, blockId?: string, userArgs?: string[], rawMacro?: MacroExtent, span?: Span, sourceOffset?: number, written?: Span): JSX.Element {
+function renderMacroBody(raw: string, blockId?: string, userArgs?: string[], rawMacro?: MacroExtent, span?: Span, sourceOffset?: number, written?: Span, shown = () => `{{${raw}}}`): JSX.Element {
   const body = raw.trimStart();
   // A preview must not mount a live query editor through an inline macro.
-  if (useContext(PeekContext) && (rawMacro || isQueryMacroName(body.split(" ", 1)[0]))) return <code>{`{{${raw}}}`}</code>;
+  if (useContext(PeekContext) && (rawMacro || isQueryMacroName(body.split(" ", 1)[0]))) return <code>{shown()}</code>;
   if (rawMacro) { const { QueryMacro } = slots(); return <QueryMacro body={`${rawMacro.name} ${rawMacro.argument}`} blockId={blockId} sourceExtent={rawMacro} sourceRaw={blockId ? docNode(blockId)?.raw.slice(rawMacro.start, rawMacro.end) : undefined} />; }
   const um = /^(\S+)\s*([\s\S]*)$/.exec(body);
-  const unknown = <span class="macro" {...(coarseSpanAttrs(span) ?? {})}>{`{{${raw}}}`}</span>;
-  if (!um) return unknown;
+  const unknown = () => <span class="macro" {...(coarseSpanAttrs(span) ?? {})}>{shown()}</span>;
+  if (!um) return unknown();
   const name = um[1];
   switch (builtin_macro(name)) {
     case "query": { const { QueryMacro } = slots(); return <QueryMacro body={body} blockId={blockId} sourceOffset={sourceOffset} />; }
@@ -113,7 +115,7 @@ function renderMacroBody(raw: string, blockId?: string, userArgs?: string[], raw
     case "zotero": return <ZoteroMacro body={body} />;
     case "namespace": {
       const root = body.replace(/^namespace\s+/i, "").trim();
-      if (!root) return unknown;
+      if (!root) return unknown();
       const { NamespaceMacro } = slots();
       return <NamespaceMacro root={root} />;
     }
@@ -126,7 +128,7 @@ function renderMacroBody(raw: string, blockId?: string, userArgs?: string[], raw
     return macros && Object.prototype.hasOwnProperty.call(macros, name) ? macros[name] : undefined;
   });
   return (
-    <Show when={template() !== undefined ? { text: template()! } : undefined} keyed fallback={unknown}>
+    <Show when={template() !== undefined ? { text: template()! } : undefined} keyed fallback={unknown()}>
       {(macro) => <Invocation.Provider value={written}>
         <UserMacroView name={name} template={macro.text} args={args} blockId={blockId} sourceOffset={sourceOffset} />
       </Invocation.Provider>}
@@ -134,7 +136,7 @@ function renderMacroBody(raw: string, blockId?: string, userArgs?: string[], raw
   );
 }
 
-const paint: Paint<{ blockId: string | undefined; spanMode: boolean; macroExpansion: boolean; format: Format | undefined }> = {
+const paint: Paint<{ blockId: string | undefined; spanMode: boolean; macroExpansion: boolean; format: Format | undefined; source: SourceText | undefined }> = {
   plain({ blockId, spanMode }, s) {
     const quoted = spanMode && blockId ? useContext(slots().QuoteHighlightContext) : null;
     // Reactive only under a parent that may hold comments: a comment added,
@@ -151,8 +153,8 @@ const paint: Paint<{ blockId: string | undefined; spanMode: boolean; macroExpans
       </span>
     ),
   br: ({ spanMode }, s) => <br {...((spanMode ? coarseSpanAttrs(s.span) : undefined) ?? {})} />,
-  group({ blockId, spanMode, macroExpansion, format }, s, tag) {
-    const inner = renderInlines(s.children, blockId, spanMode, macroExpansion, format);
+  group({ blockId, spanMode, macroExpansion, format, source }, s, tag) {
+    const inner = renderInlines(s.children, blockId, spanMode, macroExpansion, format, undefined, source);
     const attrs = (spanMode ? coarseSpanAttrs(s.span) : undefined) ?? {};
     switch (tag) {
       case "strong": return <strong {...attrs}>{inner}</strong>;
@@ -165,12 +167,12 @@ const paint: Paint<{ blockId: string | undefined; spanMode: boolean; macroExpans
     }
     return inner;
   },
-  link: ({ blockId, spanMode, macroExpansion, format }, s) => drawFace(linkFace(s, format, spanMode, macroExpansion), blockId, spanMode, macroExpansion, format),
+  link: ({ blockId, spanMode, macroExpansion, format, source }, s) => drawFace(linkFace(s, format, spanMode, macroExpansion), blockId, spanMode, macroExpansion, format, source),
   nested_link: ({ blockId, spanMode }, s) => <PageRef origin="written" name={s.content} blockId={blockId} spanAttrs={spanMode ? coarseSpanAttrs(s.span) : undefined} />,
   target: ({ spanMode }, s) => <span class="org-target" {...((spanMode ? coarseSpanAttrs(s.span) : undefined) ?? {})}>{s.text}</span>,
   tag: ({ blockId, spanMode }, s) => <PageRef origin="written" name={labelText(s.children, "drawn")} blockId={blockId} tag spanAttrs={spanMode ? coarseSpanAttrs(s.span) : undefined} />,
-  macro: ({ blockId, spanMode, macroExpansion }, s) => renderMacroBody(macroBody(s), blockId, s.args, macroExpansion ? undefined : rawQueryMacro(s, blockId),
-      hostSpan(s, spanMode, macroExpansion), s.span?.[0], macroExpansion ? useContext(Invocation) : s.span),
+  macro: ({ blockId, spanMode, macroExpansion, source }, s) => renderMacroBody(macroBody(s), blockId, s.args, macroExpansion ? undefined : rawQueryMacro(s, blockId),
+      hostSpan(s, spanMode, macroExpansion), s.span?.[0], macroExpansion ? useContext(Invocation) : s.span, s.span && source && (() => source(s.span!))),
   latex: ({ spanMode }, s) => <MathView tex={s.body} display={s.mode === "Displayed"} spanAttrs={spanMode ? coarseSpanAttrs(s.span) : undefined} />,
   timestamp: (_, s) => renderTimestamp(s),
   fnref: ({ spanMode }, s) => <sup class="footnote-ref" {...((spanMode ? coarseSpanAttrs(s.span) : undefined) ?? {})}>{s.name}</sup>,
@@ -197,8 +199,9 @@ export function renderInlines(
   macroExpansion = false,
   format?: Format,
   sourceRaw?: string,
+  source = sourceRaw === undefined ? useContext(BodySourceContext)?.source : sourceText(sourceRaw),
 ): JSX.Element {
-  const context = { blockId, spanMode, macroExpansion, format };
+  const context = { blockId, spanMode, macroExpansion, format, source };
   const draw = (s: Inline) => shownInline(s, null, paint, context);
   if (inlines.some((s) => s.k === "macro" && isQueryMacroName(s.name))) {
     const raw = sourceRaw ?? (blockId ? docNode(blockId)?.raw : undefined);
@@ -448,8 +451,8 @@ function referenceBody(alias?: string) {
 }
 
 type Face = ReturnType<typeof linkFace>;
-function drawFace(face: Face, blockId: string | undefined, spanMode: boolean, macroExpansion: boolean, format?: Format): JSX.Element {
-  const rich = (xs: Inline[]) => renderInlines(xs, blockId, spanMode, macroExpansion, format);
+function drawFace(face: Face, blockId: string | undefined, spanMode: boolean, macroExpansion: boolean, format?: Format, source?: SourceText): JSX.Element {
+  const rich = (xs: Inline[]) => renderInlines(xs, blockId, spanMode, macroExpansion, format, undefined, source);
   switch (face.kind) {
     case "ref": return <BlockRefView face={face} blockId={blockId} />;
     case "page": {
