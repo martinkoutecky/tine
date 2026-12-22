@@ -26,7 +26,6 @@ use tine_names::PageId;
 use tine_store::Store;
 use tine_text::doc::Document;
 
-use crate::conflicts::dto;
 use tine_text::doc::parse_page;
 
 /// One agent commit's effect on the page: its text before and after.
@@ -88,7 +87,7 @@ pub fn revert_page(
     let fmt = Format::from_path(page.as_str().as_ref());
     let (doc, changed, kept) = revert_doc(current, steps, fmt)?;
     Ok(RevertedPage {
-        doc: dto(store, page, doc),
+        doc: store.host_seam().page_dto_for_document(page, doc),
         changed,
         kept,
     })

@@ -280,7 +280,7 @@ fn command(
             json!(changes)
         }
         "restore" => {
-            // Exact saved-stop/relaunch lifecycle used around Store::restore; the restore
+            // Exact saved-stop/relaunch lifecycle used around PageHost::restore; the restore
             // multi-file protocol is a separate model and is intentionally not injected.
             let old = live.take().unwrap();
             let Live {

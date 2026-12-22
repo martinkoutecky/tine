@@ -114,6 +114,7 @@ pub fn tine_files::atomic_file::PreparedWrite::prepare(&std::path::Path, tine_fi
 pub fn tine_files::atomic_file::PreparedWrite::publish(self, bool) -> std::io::error::Result<()>
 pub fn tine_files::atomic_file::PreparedWrite::publish_and_sync(self, bool) -> std::io::error::Result<()>
 pub fn tine_files::atomic_file::PreparedWrite::publish_if(&mut self, core::option::Option<&[u8]>, impl core::ops::function::FnOnce() -> std::io::error::Result<()>) -> std::io::error::Result<tine_files::atomic_file::Published>
+pub fn tine_files::atomic_file::PreparedWrite::publish_if_and_sync(&mut self, core::option::Option<&[u8]>, impl core::ops::function::FnOnce() -> std::io::error::Result<()>) -> std::io::error::Result<tine_files::atomic_file::Published>
 impl core::ops::drop::Drop for tine_files::atomic_file::PreparedWrite
 pub fn tine_files::atomic_file::PreparedWrite::drop(&mut self)
 pub fn tine_files::atomic_file::atomic_update(&std::path::Path, &std::sync::poison::mutex::Mutex<()>, impl core::ops::function::Fn(&str) -> std::io::error::Result<alloc::string::String>) -> std::io::error::Result<()>
@@ -130,7 +131,6 @@ pub fn tine_files::atomic_file::prefixed_name(&str, &str) -> alloc::string::Stri
 pub fn tine_files::atomic_file::rename_replace(&std::path::Path, &std::path::Path) -> std::io::error::Result<()>
 pub fn tine_files::atomic_file::sync_existing(&std::path::Path) -> std::io::error::Result<()>
 pub fn tine_files::atomic_file::sync_file_handle(&std::fs::File) -> std::io::error::Result<()>
-pub fn tine_files::atomic_file::sync_target_directory(&std::path::Path) -> std::io::error::Result<()>
 pub fn tine_files::atomic_file::temp_path(&std::path::Path, u64, tine_files::atomic_file::TempTag) -> std::path::PathBuf
 pub fn tine_files::atomic_file::uncounted<R>(impl core::ops::function::FnOnce() -> R) -> R
 pub mod tine_files::destination_alias

@@ -68,6 +68,7 @@ use page_parse::{
 };
 
 use crate::reference_occurrences::{BlockSignature, ReferenceFilter};
+use crate::store::TrashKind;
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::{self, Read};
@@ -514,6 +515,52 @@ impl crate::host_seam::HostStore<'_> {
             .graph
             .page_dto_and_day(&self.0.graph.root.join(page.as_str()), bytes, submitted)
             .map(|read| read.map(|(doc, _)| doc))
+    }
+
+    /// Project `doc`, a document already assembled in memory, for `page`: a
+    /// merge's result, before it is saved. Its live keys stay and every block
+    /// has its own key (GH #800). The page is named and kinded as the store
+    /// will once the document is saved: both depend only on the path and the
+    /// preamble (the `title::`), so they are read from its pre-block (census
+    /// Q2, REG-CM-MERGED-PAGE-DTO-NAME; a day in pages/ is a journal, K SPEC
+    /// §2.1). A target the store cannot name keeps its directory's kind and
+    /// raw stem. O(blocks); nothing is parsed but the pre-block.
+    pub fn page_dto_for_document(&self, page: &tine_names::PageId, mut doc: Document) -> PageDto {
+        assign_doc_runtime_ids(&mut doc.roots, page.as_str());
+        let pre = doc.pre_block.as_deref().unwrap_or("");
+        let (kind, name) = match self.0.page_of(page, pre.as_bytes()) {
+            Ok(read) => (read.doc.kind, read.doc.name),
+            Err(_) => {
+                let graph = &self.0.graph;
+                let journals = &graph.current_config().journals_dir;
+                let leaf = page.as_str().rsplit('/').next().unwrap_or(page.as_str());
+                (
+                    if tine_config::layout::contains_at(
+                        journals,
+                        &graph.root,
+                        &graph.root.join(page.as_str()),
+                    ) {
+                        PageKind::Journal
+                    } else {
+                        PageKind::Page
+                    },
+                    leaf.rsplit_once('.')
+                        .map_or("", |(stem, _)| stem)
+                        .to_owned(),
+                )
+            }
+        };
+        PageDto {
+            title: name.clone(),
+            name,
+            kind,
+            blocks: doc.roots.iter().map(block_to_dto).collect(),
+            pre_block: doc.pre_block,
+            rev: None,
+            format: Format::from_path(page.as_str().as_ref()),
+            read_only: false,
+            guide: false,
+        }
     }
 
     /// Record a host page write (`Some(bytes)`) or deletion (`None`) for VCS marker tracking.
@@ -4499,15 +4546,6 @@ fn decode_page_name(stem: &str, fmt: FileNameFormat) -> String {
     tine_names::decode_page_name(stem, fmt)
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum TrashEntryKind {
-    Asset,
-    Page,
-    Journal,
-    Conflict,
-    Other,
-}
-
 pub(crate) const LEGACY_TRASH_REL: &str = "logseq/.tine-trash";
 const LEGACY_TRASH_BUCKETS: [&str; 5] = ["assets", "pages", "journals", "conflicts", "other"];
 const LEGACY_ASSET_EXTS: &[&str] = &[
@@ -4556,12 +4594,12 @@ pub(crate) fn host_trash_path(root: &Path, payload: &str) -> Option<PathBuf> {
     }
 }
 
-pub(crate) fn trash_dir_kind(path: &Path) -> Option<TrashEntryKind> {
+fn trash_dir_kind(path: &Path) -> Option<TrashKind> {
     match path.file_name().and_then(|s| s.to_str()) {
-        Some("assets") => Some(TrashEntryKind::Asset),
-        Some("pages") => Some(TrashEntryKind::Page),
-        Some("journals") => Some(TrashEntryKind::Journal),
-        Some("conflicts") => Some(TrashEntryKind::Conflict),
+        Some("assets") => Some(TrashKind::Asset),
+        Some("pages") => Some(TrashKind::Page),
+        Some("journals") => Some(TrashKind::Journal),
+        Some("conflicts") => Some(TrashKind::Conflict),
         _ => None,
     }
 }
@@ -4574,15 +4612,15 @@ pub(crate) fn trash_dir_kind(path: &Path) -> Option<TrashEntryKind> {
 /// unstamped `.recycle` entries, text, extensionless files, unknown types, and
 /// `pages/` files never purge. A journal is recognised by the graph's one date
 /// answerer ([`JournalFormat::is_canonical_stem`]).
-pub(crate) fn classify_legacy_trash_entry(
+fn classify_legacy_trash_entry(
     path: &Path,
     ft: fs::FileType,
     format: &JournalFormat,
     journals_dir: &str,
     flat_recycle: bool,
-) -> TrashEntryKind {
+) -> TrashKind {
     let Some(name) = ft.is_file().then(|| path.file_name()?.to_str()).flatten() else {
-        return TrashEntryKind::Other;
+        return TrashKind::Legacy;
     };
     let (tine_stamped, original) = match name.split_once("__") {
         Some((p, rest)) => (
@@ -4599,7 +4637,7 @@ pub(crate) fn classify_legacy_trash_entry(
             .split_once("__")
             .is_some_and(|(tag, _)| !tag.is_empty() && !tag.contains('_'));
     if tagged || path_is_sync_conflict(original_path) {
-        return TrashEntryKind::Conflict;
+        return TrashKind::Conflict;
     }
     let ext = original_path
         .extension()
@@ -4614,9 +4652,9 @@ pub(crate) fn classify_legacy_trash_entry(
                 .unwrap_or(s)
         });
         return if stem.is_some_and(|s| format.is_canonical_stem(s)) {
-            TrashEntryKind::Journal
+            TrashKind::Journal
         } else {
-            TrashEntryKind::Page
+            TrashKind::Page
         };
     }
     let asset = if flat_recycle {
@@ -4628,10 +4666,75 @@ pub(crate) fn classify_legacy_trash_entry(
         legacy_name_is_asset(original)
     };
     if asset {
-        TrashEntryKind::Asset
+        TrashKind::Asset
     } else {
-        TrashEntryKind::Other
+        TrashKind::Legacy
     }
+}
+
+/// Visit entries under one graph trash root (`logseq/.recycle/` when
+/// `flat_recycle`, else legacy `logseq/.tine-trash/`). Every file decision asks
+/// [`classify_legacy_trash_entry`] once; `purge_only` skips non-asset buckets
+/// and yields only purgeable asset files.
+pub(crate) fn visit_trash_root(
+    root: &Path,
+    flat_recycle: bool,
+    format: &JournalFormat,
+    journals_dir: &str,
+    purge_only: bool,
+    mut on_entry: impl FnMut(
+        TrashKind,
+        &fs::DirEntry,
+        fs::FileType,
+        Option<&std::ffi::OsStr>,
+    ) -> io::Result<()>,
+) -> io::Result<()> {
+    let entries = match fs::read_dir(root) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(error),
+    };
+    let classify = |entry: &fs::DirEntry, ft: fs::FileType, flat: bool| {
+        classify_legacy_trash_entry(&entry.path(), ft, format, journals_dir, flat)
+    };
+    for entry in entries {
+        let entry = entry?;
+        let ft = entry.file_type()?;
+        if !ft.is_dir() {
+            let kind = classify(&entry, ft, flat_recycle);
+            if !purge_only || kind == TrashKind::Asset {
+                on_entry(kind, &entry, ft, None)?;
+            }
+            continue;
+        }
+        // `.recycle` is flat: a folder in it is no bucket (check-pagehost2-trash F1).
+        let Some(bucket) = (!flat_recycle)
+            .then(|| trash_dir_kind(&entry.path()))
+            .flatten()
+        else {
+            if !purge_only {
+                on_entry(TrashKind::Legacy, &entry, ft, None)?;
+            }
+            continue;
+        };
+        if purge_only && bucket != TrashKind::Asset {
+            continue;
+        }
+        let dir_name = entry.file_name();
+        for child in fs::read_dir(entry.path())? {
+            let child = child?;
+            let child_ft = child.file_type()?;
+            let kind = if bucket == TrashKind::Asset {
+                classify(&child, child_ft, false)
+            } else {
+                bucket
+            };
+            if !purge_only || kind == TrashKind::Asset {
+                on_entry(kind, &child, child_ft, Some(dir_name.as_os_str()))?;
+            }
+        }
+    }
+    Ok(())
 }
 
 fn legacy_name_is_asset(name: &str) -> bool {
@@ -6285,7 +6388,7 @@ mod tests {
         tine_ops::assets::trash_asset(&store, "junk2.png").unwrap();
         let local_store = model_store(&dir);
         let stats = local_store.trash_stats().unwrap();
-        assert_eq!(stats[0], (crate::store::TrashKind::Asset, 2, 5));
+        assert_eq!(stats[0], (TrashKind::Asset, 2, 5));
         assert_eq!(local_store.purge_asset_trash().unwrap(), (2, 5));
         assert_eq!(local_store.trash_stats().unwrap()[0].1, 0);
         // Emptying a never-created trash is a no-op, not an error.
@@ -6296,6 +6399,23 @@ mod tests {
         assert_eq!(empty.purge_asset_trash().unwrap(), (0, 0));
         let _ = fs::remove_dir_all(&dir);
         let _ = fs::remove_dir_all(&dir2);
+    }
+
+    #[test]
+    fn purge_asset_trash_reports_what_a_failed_run_deleted() {
+        let dir = scratch("partial-purge");
+        fs::create_dir_all(dir.join(TRASH_REL)).unwrap();
+        fs::write(
+            dir.join(TRASH_REL).join("1700000000-1__assets_pic.png"),
+            b"abc",
+        )
+        .unwrap();
+        // The second trash root is a file, so listing it fails.
+        fs::write(dir.join(LEGACY_TRASH_REL), b"x").unwrap();
+        let store = model_store(&dir);
+        let (_, count, bytes) = store.purge_asset_trash().unwrap_err();
+        assert_eq!((count, bytes), (1, 3));
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -6335,7 +6455,7 @@ mod tests {
             .unwrap()
             .0;
         let stats = store.trash_stats().unwrap();
-        assert_eq!(stats[0], (crate::store::TrashKind::Asset, 1, 3));
+        assert_eq!(stats[0], (TrashKind::Asset, 1, 3));
         assert_eq!(stats[1].1, 2, "page and assets/*.md are protected-counted");
         assert_eq!(store.purge_asset_trash().unwrap(), (1, 3));
         assert!(
@@ -6388,17 +6508,17 @@ mod tests {
         let default_format = JournalFormat::default();
         assert_eq!(
             classify_legacy_trash_entry(&diary, ft, &default_format, "diary", true),
-            TrashEntryKind::Journal
+            TrashKind::Journal
         );
         assert_eq!(
             classify_legacy_trash_entry(&diary, ft, &default_format, "journals", true),
-            TrashEntryKind::Page
+            TrashKind::Page
         );
-        assert_eq!(kind(&custom, &configured), TrashEntryKind::Journal);
-        assert_eq!(kind(&iso, &configured), TrashEntryKind::Journal);
-        assert_eq!(kind(&page, &configured), TrashEntryKind::Page);
+        assert_eq!(kind(&custom, &configured), TrashKind::Journal);
+        assert_eq!(kind(&iso, &configured), TrashKind::Journal);
+        assert_eq!(kind(&page, &configured), TrashKind::Page);
         let default = JournalFormat::default();
-        assert_eq!(kind(&custom, &default), TrashEntryKind::Page);
+        assert_eq!(kind(&custom, &default), TrashKind::Page);
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -6415,7 +6535,7 @@ mod tests {
             .trash_stats()
             .unwrap()
             .into_iter()
-            .find(|(kind, _, _)| *kind == crate::store::TrashKind::Legacy)
+            .find(|(kind, _, _)| *kind == TrashKind::Legacy)
             .unwrap();
         assert_eq!(legacy.1, 1);
         assert_eq!(legacy.2, 5);
@@ -6449,10 +6569,7 @@ mod tests {
         let store = crate::store::Store::open(&dir, Default::default())
             .unwrap()
             .0;
-        assert_eq!(
-            store.trash_stats().unwrap()[0],
-            (crate::store::TrashKind::Asset, 2, 11)
-        );
+        assert_eq!(store.trash_stats().unwrap()[0], (TrashKind::Asset, 2, 11));
         assert_eq!(store.purge_asset_trash().unwrap(), (2, 11));
         for name in [
             "pages/1__Page.md",
@@ -6487,21 +6604,15 @@ mod tests {
         let ft = fs::metadata(&file).unwrap().file_type();
         let format = JournalFormat::default();
         for (name, kind) in [
-            (
-                "1700000000-1__markers__pages_X.md",
-                TrashEntryKind::Conflict,
-            ),
-            ("1700000000-2__tx-old__pages_X.md", TrashEntryKind::Conflict),
+            ("1700000000-1__markers__pages_X.md", TrashKind::Conflict),
+            ("1700000000-2__tx-old__pages_X.md", TrashKind::Conflict),
             (
                 "1700000000-3__tx-undo__journals_2026_01_01.md",
-                TrashEntryKind::Conflict,
+                TrashKind::Conflict,
             ),
-            (
-                "1700000000-4__respell__pages_X.md",
-                TrashEntryKind::Conflict,
-            ),
-            ("1700000000-5__pages_a__b.md", TrashEntryKind::Page),
-            ("1700000000-6__pages_X.md", TrashEntryKind::Page),
+            ("1700000000-4__respell__pages_X.md", TrashKind::Conflict),
+            ("1700000000-5__pages_a__b.md", TrashKind::Page),
+            ("1700000000-6__pages_X.md", TrashKind::Page),
         ] {
             assert_eq!(
                 classify_legacy_trash_entry(&dir.join(name), ft, &format, "journals", true),
@@ -6556,10 +6667,7 @@ mod tests {
         let store = crate::store::Store::open(&dir, Default::default())
             .unwrap()
             .0;
-        assert_eq!(
-            store.trash_stats().unwrap()[0],
-            (crate::store::TrashKind::Asset, 1, 4)
-        );
+        assert_eq!(store.trash_stats().unwrap()[0], (TrashKind::Asset, 1, 4));
         assert_eq!(store.purge_asset_trash().unwrap(), (1, 4));
         for (name, _) in &purged {
             assert!(!recycle.join(name).exists(), "{name} should be purged");
@@ -6623,7 +6731,7 @@ mod tests {
             .0;
         let stats = store.trash_stats().unwrap();
         // Assets: old.png (4) + loose-old.pdf (5) + new.png (6) = 3 files, 15 bytes
-        assert_eq!(stats[0], (crate::store::TrashKind::Asset, 3, 15));
+        assert_eq!(stats[0], (TrashKind::Asset, 3, 15));
         // Pages: assets/3__Note.md + pages/6__OldPage.md + 1700000000-1__pages_NewPage.md = 3
         assert_eq!(stats[1].1, 3, "pages across both folders: {stats:?}");
         // Journals: journals/7__2026_09_25.md + 1700000000-2__journals_2026_09_26.md = 2

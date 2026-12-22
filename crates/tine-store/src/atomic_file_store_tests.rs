@@ -260,7 +260,7 @@ fn the_write_recipe_has_one_create_and_one_file_sync() {
         if stem.contains("test")
             || matches!(
                 relative.as_str(),
-                "tine-store/src/restore.rs" | "tine-store/src/publish.rs"
+                "tine-pagehost/src/restore.rs" | "tine-store/src/publish.rs"
             )
         {
             continue;

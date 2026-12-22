@@ -8,7 +8,8 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use tauri::Manager;
 use tine_names::file_kind::{is_asset_sidecar, is_graph_text};
-use tine_store::{Area, RestoreFile, Store};
+use tine_pagehost::RestoreFile;
+use tine_store::{Area, Store};
 
 mod archive;
 mod naming;

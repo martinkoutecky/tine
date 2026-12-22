@@ -8,7 +8,8 @@ use tine_core::model::{BlockDto, PageDto};
 use tine_names::PageKind;
 use tine_ops::pages;
 use tine_pagehost::conflicts;
-use tine_store::{Area, FaultPoint, OpenOptions, RestoreFile, Store};
+use tine_pagehost::RestoreFile;
+use tine_store::{Area, FaultPoint, OpenOptions, Store};
 
 /// Renames are the page host's (STEP3 §7): each runs through a host started
 /// for it under its own app data, as the app's graph binding runs one.
@@ -123,8 +124,9 @@ fn crash_restore_worker() {
             bytes: std::fs::read(root.join("snapshot").join(rel)).unwrap(),
         })
         .collect();
-    let _ = store.restore(tine_store::EditKind::ReplacePage, files, None);
-    panic!("I-2: restore fault did not abort; exemplar Store::restore");
+    let _ =
+        tine_pagehost::PageHost::restore(tine_store::EditKind::ReplacePage, &store, files, None);
+    panic!("I-2: restore fault did not abort; exemplar PageHost::restore");
 }
 
 #[test]
@@ -152,7 +154,7 @@ fn restore_kill_reopen_keeps_live_or_recovery_bytes() {
             .unwrap();
         assert!(
             !output.status.success(),
-            "I-2: restore child must abort at boundary {boundary}; exemplar Store::restore"
+            "I-2: restore child must abort at boundary {boundary}; exemplar PageHost::restore"
         );
         let reopened = open(&root);
         reopened.whole_graph().unwrap();
@@ -161,10 +163,10 @@ fn restore_kill_reopen_keeps_live_or_recovery_bytes() {
             let new = format!("new {name}");
             let live = fs::read(root.join(format!("pages/{name}.md"))).ok();
             assert!(live.as_deref() == Some(old.as_bytes()) || live.as_deref() == Some(new.as_bytes()) || live.is_none(),
-                "I-2: restore left torn bytes for {name} at boundary {boundary}; exemplar Store::restore");
+                "I-2: restore left torn bytes for {name} at boundary {boundary}; exemplar PageHost::restore");
             assert!(
                 live.as_deref() == Some(old.as_bytes()) || recovery_has(&root, old.as_bytes()),
-                "I-2: restore lost old {name} at boundary {boundary}; exemplar Store::restore"
+                "I-2: restore lost old {name} at boundary {boundary}; exemplar PageHost::restore"
             );
         }
         drop(reopened);
@@ -181,7 +183,12 @@ fn generated_restore_crash_worker() {
     let root = PathBuf::from(std::env::var("TINE_CRASH_ROOT").unwrap());
     let case = crate::restore::generated_case(seed.parse().unwrap());
     let store = open(&root);
-    let _ = store.restore(tine_store::EditKind::ReplacePage, case.files(), None);
+    let _ = tine_pagehost::PageHost::restore(
+        tine_store::EditKind::ReplacePage,
+        &store,
+        case.files(),
+        None,
+    );
     panic!("generated restore missed the requested durable cut");
 }
 
@@ -260,9 +267,13 @@ fn generated_restore_abort_every_cut_conserves_payloads_and_external_arrivals() 
             fs::write(graph.root.join(&target), &external).unwrap();
             let retry = open(&graph.root);
             fresh(&retry, &graph.root, &["Before", "After"], &at);
-            let report = retry
-                .restore(tine_store::EditKind::ReplacePage, case.files(), None)
-                .unwrap();
+            let report = tine_pagehost::PageHost::restore(
+                tine_store::EditKind::ReplacePage,
+                &retry,
+                case.files(),
+                None,
+            )
+            .unwrap();
             assert_eq!(report.restored as usize, case.inputs.len(), "{at}");
             let retry_recovery = restore_recovery(&graph.root, &report.recovery);
             recovery.extend(retry_recovery.iter().cloned());
@@ -318,8 +329,13 @@ fn crash_graph_restore_worker() {
             bytes: std::fs::read(root.join("snapshot").join(rel)).unwrap(),
         })
         .collect();
-    let _ = store.restore(tine_store::EditKind::ReplacePage, files, Some((&[], false)));
-    panic!("I-2: graph restore fault did not abort; exemplar Store::restore");
+    let _ = tine_pagehost::PageHost::restore(
+        tine_store::EditKind::ReplacePage,
+        &store,
+        files,
+        Some((&[], false)),
+    );
+    panic!("I-2: graph restore fault did not abort; exemplar PageHost::restore");
 }
 
 /// og-B whole-graph restore: text outside `pages/` and `journals/` (a root
@@ -348,7 +364,7 @@ fn graph_restore_kill_reopen_keeps_live_or_recovery_bytes() {
             .unwrap();
         assert!(
             !output.status.success(),
-            "I-2: graph restore child must abort at boundary {boundary}; exemplar Store::restore"
+            "I-2: graph restore child must abort at boundary {boundary}; exemplar PageHost::restore"
         );
         let reopened = open(&root);
         reopened.whole_graph().unwrap();
@@ -357,16 +373,16 @@ fn graph_restore_kill_reopen_keeps_live_or_recovery_bytes() {
             let new = format!("new {rel}");
             let live = fs::read(root.join(rel)).ok();
             assert!(live.as_deref() == Some(old.as_bytes()) || live.as_deref() == Some(new.as_bytes()) || live.is_none(),
-                "I-2: graph restore left torn bytes for {rel} at boundary {boundary}; exemplar Store::restore");
+                "I-2: graph restore left torn bytes for {rel} at boundary {boundary}; exemplar PageHost::restore");
             assert!(
                 live.as_deref() == Some(old.as_bytes()) || recovery_has(&root, old.as_bytes()),
-                "I-2: graph restore lost old {rel} at boundary {boundary}; exemplar Store::restore"
+                "I-2: graph restore lost old {rel} at boundary {boundary}; exemplar PageHost::restore"
             );
         }
         assert!(
             fs::read(root.join("archive/Stale.md")).is_ok_and(|bytes| bytes == b"stale")
                 || recovery_has(&root, b"stale"),
-            "I-2: graph restore lost a retired page at boundary {boundary}; exemplar Store::restore"
+            "I-2: graph restore lost a retired page at boundary {boundary}; exemplar PageHost::restore"
         );
         drop(reopened);
         fs::remove_dir_all(root).unwrap();
@@ -637,8 +653,8 @@ fn durable_transition_inventory_names_crash_proofs() {
             "AbortAfterUndoWithdraw",
         ),
         (
-            "crates/tine-store/src/restore.rs",
-            "pub fn restore",
+            "crates/tine-pagehost/src/restore.rs",
+            "pub(crate) fn restore",
             "restore_abort_boundary()",
         ),
         (

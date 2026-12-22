@@ -9,8 +9,9 @@ use tine_engine::WriteEngine;
 
 use tine_engine::{Content, TxOutcome};
 use tine_names::FileId;
+use tine_pagehost::RestoreFile;
 use tine_store::{
-    Area, ChangeKind, Depth, EditKind, LoadError, OpenOptions, Origin, Refusal, RestoreFile, Store,
+    Area, ChangeKind, Depth, EditKind, LoadError, OpenOptions, Origin, Refusal, Store,
     Subscription, WatchMode, Why,
 };
 
@@ -123,8 +124,9 @@ fn configured_directory_under_a_file_gets_the_open_refusal_on_every_disk_config_
         TxOutcome::NotCommitted { why: Why::Refused(Refusal::InvalidTarget(message)), .. }
             if message == reason
     ));
-    let restore = store.restore(
+    let restore = tine_pagehost::PageHost::restore(
         EditKind::ReplacePage,
+        &store,
         vec![RestoreFile {
             area: Area::Meta,
             rel: "config.edn".into(),
@@ -478,9 +480,7 @@ fn restore_config_changes_and_identical_repeats_follow_restore_evidence() {
             },
         ]
     };
-    store
-        .restore(EditKind::ReplacePage, changed(), None)
-        .unwrap();
+    tine_pagehost::PageHost::restore(EditKind::ReplacePage, &store, changed(), None).unwrap();
     assert_eq!(store.config().favorites, ["B"]);
     let change = subscription.recv().unwrap();
     assert_eq!(change.origin, Origin::Own);
@@ -490,9 +490,7 @@ fn restore_config_changes_and_identical_repeats_follow_restore_evidence() {
         .any(|(id, kind, _)| id.as_str() == "logseq/config.edn" && *kind == ChangeKind::Modified));
 
     // Identical restore publishes no new event, and a subsequent refresh is quiet.
-    store
-        .restore(EditKind::ReplacePage, changed(), None)
-        .unwrap();
+    tine_pagehost::PageHost::restore(EditKind::ReplacePage, &store, changed(), None).unwrap();
     store.refresh(Depth::Bytes).unwrap();
     assert!(subscription.try_recv().unwrap().is_none());
 

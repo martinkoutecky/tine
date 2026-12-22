@@ -118,11 +118,9 @@ pub fn replace_if(
     let mut prepared =
         PreparedWrite::prepare(path, Source::Bytes(bytes), Mode::Default, TempTag::Replace)?;
     after_temp_sync()?;
-    match prepared.publish_if(Some(old), || Ok(()))? {
+    match prepared.publish_if_and_sync(Some(old), || Ok(()))? {
         // `Kept`: the bytes are at `path`, the displaced version beside it.
-        Published::Done | Published::Kept { .. } => tine_files::atomic_file::sync_target_directory(
-            path.parent().unwrap_or_else(|| Path::new(".")),
-        ),
+        Published::Done | Published::Kept { .. } => Ok(()),
         Published::Changed { absent } => Err(changed(absent)),
     }
 }

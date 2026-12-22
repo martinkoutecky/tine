@@ -66,7 +66,7 @@ fn child(root: &Path, worker: &str, boundary: usize) {
         .output()
         .unwrap();
     assert!(!output.status.success() && output.status.code() != Some(101),
-        "I-2: child must abort at durable boundary {boundary}; exemplar OneChange::commit / Store::restore: {}",
+        "I-2: child must abort at durable boundary {boundary}; exemplar OneChange::commit / PageHost::restore: {}",
         String::from_utf8_lossy(&output.stdout));
 }
 

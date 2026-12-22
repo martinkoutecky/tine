@@ -2,7 +2,7 @@
 //! along the snapshot/restore seam). Creating, listing and pruning snapshots
 //! stays in the parent module; this module only reads a published snapshot,
 //! checks it against its manifest, and hands the verified files to
-//! `Store::restore`, the graph's one guarded restore write path.
+//! `PageHost::restore`, the graph's one guarded restore write path.
 
 use super::*;
 
@@ -146,7 +146,7 @@ type Verified = (Vec<RestoreFile>, Option<(Vec<String>, bool)>);
 
 /// Restore the snapshot `id` (`zip:<name>` or `dir:<name>`, from
 /// `list_backups`). Every byte is read and verified before the pre-restore
-/// safety snapshot, and `Store::restore` writes exactly those bytes; a
+/// safety snapshot, and `PageHost::restore` writes exactly those bytes; a
 /// refusal before then writes nothing anywhere.
 fn restore_from_backup_source(
     id: &str,
@@ -196,8 +196,7 @@ fn restore_from_backup_source(
     let scope_ref = scope
         .as_ref()
         .map(|(hidden, failed_closed)| (hidden.as_slice(), *failed_closed));
-    store
-        .restore(tine_store::EditKind::ReplacePage, files, scope_ref)
+    tine_pagehost::PageHost::restore(tine_store::EditKind::ReplacePage, store, files, scope_ref)
         .map_err(|error| format_restore_failure(&error))?;
     Ok(())
 }
@@ -251,7 +250,7 @@ fn verified_zip(
     let policy = &manifest.graph_text_policy;
     let scope = (policy.hidden.clone(), policy.hidden_parse_failed_closed);
     // Whether two names are one file at their destination is Store's
-    // question (`Store::restore`'s destination preflight, E2): this path
+    // question (`PageHost::restore`'s destination preflight, E2): this path
     // only maps entries to areas.
     // Sidecars are graph-relative (`assets/`) and go to the graph's current
     // assets target through Store's approved-target guard (D5).
@@ -376,7 +375,7 @@ fn require_safety_snapshot(snapshot: BackupOutcome, live_n: usize) -> Result<(),
     Ok(())
 }
 
-fn format_restore_failure(error: &tine_store::RestoreFailed) -> String {
+fn format_restore_failure(error: &tine_pagehost::RestoreFailed) -> String {
     let recovery = error
         .done
         .recovery
@@ -736,10 +735,10 @@ mod tests {
         let root = scratch("restore-wire-error");
         let store = Store::open(&root, Default::default()).unwrap().0;
         let recovery = root.join("logseq/.recycle/restore-1");
-        let error = tine_store::RestoreFailed {
+        let error = tine_pagehost::RestoreFailed {
             phase: "copy pages".into(),
             cause: std::io::Error::new(std::io::ErrorKind::PermissionDenied, "copy failed").into(),
-            done: tine_store::RestoreReport {
+            done: tine_pagehost::RestoreReport {
                 restored: 1,
                 recovery: vec![recovery.clone()],
                 kept_external: Vec::new(),

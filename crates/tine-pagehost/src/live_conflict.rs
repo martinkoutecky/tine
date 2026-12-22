@@ -28,7 +28,7 @@ use tine_names::FileId;
 use tine_store::{FileRev, Store};
 use tine_text::doc::Document;
 
-use crate::conflicts::{choose_pre, dto, format, id, invalid_path, merge_refused};
+use crate::conflicts::{choose_pre, format, id, invalid_path, merge_refused};
 use tine_text::doc::parse_page;
 
 /// The disk revision of a missing file.
@@ -181,8 +181,7 @@ pub fn merge_live_conflict(
     .map_err(merge_refused)?;
     let pre_block = choose_pre(pre_choice, fmt, &mine, &theirs)?;
     let org = fmt == Format::Org;
-    Ok(dto(
-        store,
+    Ok(store.host_seam().page_dto_for_document(
         &page,
         Document {
             pre_block,

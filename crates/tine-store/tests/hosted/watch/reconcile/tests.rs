@@ -64,17 +64,17 @@ fn restore_retires_read_uncertainty_and_terminal_refusals() {
         } else {
             assert!(probes::unsettled_read_paths(&store).contains(&path));
         }
-        store
-            .restore(
-                tine_store::EditKind::SaveBlock,
-                vec![tine_store::RestoreFile {
-                    area: tine_store::Area::Pages,
-                    rel: "Restored.md".into(),
-                    bytes: b"- restored\n".to_vec(),
-                }],
-                None,
-            )
-            .unwrap();
+        tine_pagehost::PageHost::restore(
+            tine_store::EditKind::SaveBlock,
+            &store,
+            vec![tine_pagehost::RestoreFile {
+                area: tine_store::Area::Pages,
+                rel: "Restored.md".into(),
+                bytes: b"- restored\n".to_vec(),
+            }],
+            None,
+        )
+        .unwrap();
         assert!(
             store.referenced_assets().is_ok(),
             "restore left the inventory refused"
@@ -112,7 +112,7 @@ fn an_identical_restore_revalidates_content_before_retiring_uncertainty() {
         probes::reconcile_all(&store, false).unwrap();
         assert!(store.referenced_assets().is_err());
         let files = (0..20)
-            .map(|n| tine_store::RestoreFile {
+            .map(|n| tine_pagehost::RestoreFile {
                 area: tine_store::Area::Pages,
                 rel: format!("P{n}.md"),
                 bytes: fs::read(dir.path().join(format!("pages/P{n}.md"))).unwrap(),
@@ -121,8 +121,7 @@ fn an_identical_restore_revalidates_content_before_retiring_uncertainty() {
         // Restore writes the exact same complete file set. The file-feed
         // byte diff is empty, but its old read uncertainty still must be
         // replaced by an authoritative parse, including a real refusal.
-        store
-            .restore(tine_store::EditKind::SaveBlock, files, None)
+        tine_pagehost::PageHost::restore(tine_store::EditKind::SaveBlock, &store, files, None)
             .unwrap();
         assert!(probes::unsettled_read_paths(&store).is_empty());
         assert_eq!(store.referenced_assets().is_ok(), valid);

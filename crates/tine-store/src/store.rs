@@ -33,6 +33,8 @@
 
 use tine_files::path_identity::canonical_existing_path;
 mod page_identity;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod restore;
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::fs::{self, File};
 use std::io::Read;
@@ -42,9 +44,7 @@ use std::sync::{Arc, Condvar, Mutex, RwLock};
 use std::time::SystemTime;
 use tine_base::{clock::Instant, io_error::IoError, persistent::Map as SharedMap};
 
-use crate::model::{
-    classify_legacy_trash_entry, trash_dir_kind, trash_root, trash_roots, TrashEntryKind,
-};
+use crate::model::{trash_root, trash_roots, visit_trash_root};
 
 use serde::{Deserialize, Serialize};
 use tine_config::date::{JournalDate, JournalFormat};
@@ -842,18 +842,6 @@ pub enum TrashKind {
     Legacy,
 }
 
-impl From<TrashEntryKind> for TrashKind {
-    fn from(kind: TrashEntryKind) -> Self {
-        match kind {
-            TrashEntryKind::Asset => Self::Asset,
-            TrashEntryKind::Page => Self::Page,
-            TrashEntryKind::Journal => Self::Journal,
-            TrashEntryKind::Conflict => Self::Conflict,
-            TrashEntryKind::Other => Self::Legacy,
-        }
-    }
-}
-
 fn add_trash_count(counts: &mut [(u64, u64); 5], kind: TrashKind, bytes: u64) {
     let index = match kind {
         TrashKind::Asset => 0,
@@ -896,35 +884,6 @@ fn trash_entry_bytes(path: &std::path::Path) -> std::io::Result<u64> {
         }
     }
     Ok(bytes)
-}
-
-fn remove_trash_entry_counted(
-    path: &crate::model::WriteTarget,
-    removed_bytes: &mut u64,
-    remove_file: &mut impl FnMut(&crate::model::WriteTarget) -> std::io::Result<()>,
-) -> std::io::Result<()> {
-    // Post-order with an explicit stack: a directory is removed after its
-    // children, and depth costs heap, not stack (I-22).
-    let mut pending = vec![(path.clone(), false)];
-    while let Some((path, emptied)) = pending.pop() {
-        if emptied {
-            crate::model::remove_graph_dir(&path)?;
-            continue;
-        }
-        let metadata = fs::symlink_metadata(&path)?;
-        if metadata.is_dir() {
-            pending.push((path.clone(), true));
-            for child in fs::read_dir(&path)? {
-                pending.push((path.below(child?.file_name()), false));
-            }
-        } else {
-            remove_file(&path)?;
-            if metadata.is_file() {
-                *removed_bytes = removed_bytes.saturating_add(metadata.len());
-            }
-        }
-    }
-    Ok(())
 }
 
 impl Store {
@@ -1580,71 +1539,26 @@ impl Store {
         let mut counts = [(0, 0); 5];
         let format = self.graph.current_journal_format();
         let journals_dir = self.graph.current_config().journals_dir.clone();
-        let entry_len = |entry: &fs::DirEntry, ft: fs::FileType| -> Result<u64, StoreError> {
-            Ok(if ft.is_file() {
-                entry.metadata().map_err(StoreError::from_io)?.len()
-            } else {
-                0
-            })
-        };
         for (trash, flat_recycle) in trash_roots(&self.graph.root) {
-            let entries = match fs::read_dir(trash) {
-                Ok(entries) => Some(entries),
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
-                Err(error) => return Err(StoreError::from_io(error)),
-            };
-            for entry in entries.into_iter().flatten() {
-                let entry = entry.map_err(StoreError::from_io)?;
-                let kind = entry.file_type().map_err(StoreError::from_io)?;
-                if !kind.is_dir() {
-                    let k = classify_legacy_trash_entry(
-                        &entry.path(),
-                        kind,
-                        &format,
-                        &journals_dir,
-                        flat_recycle,
-                    );
-                    add_trash_count(&mut counts, TrashKind::from(k), entry_len(&entry, kind)?);
-                    continue;
-                }
-                // `.recycle` is flat: a folder in it is no bucket (check-pagehost2-trash F1).
-                let typed = (!flat_recycle)
-                    .then(|| trash_dir_kind(&entry.path()))
-                    .flatten();
-                let Some(typed) = typed else {
-                    let bytes = trash_entry_bytes(&entry.path()).map_err(StoreError::from_io)?;
-                    add_trash_count(&mut counts, TrashKind::Legacy, bytes);
-                    continue;
-                };
-                for child in fs::read_dir(entry.path()).map_err(StoreError::from_io)? {
-                    let child = child.map_err(StoreError::from_io)?;
-                    let ft = child.file_type().map_err(StoreError::from_io)?;
-                    let (bucket, bytes) = if typed == TrashEntryKind::Asset && ft.is_dir() {
-                        // Never purged (review 29f8aaa92 F5): a folder may hold text.
-                        (
-                            TrashEntryKind::Other,
-                            trash_entry_bytes(&child.path()).map_err(StoreError::from_io)?,
-                        )
-                    } else if typed == TrashEntryKind::Asset {
-                        (
-                            classify_legacy_trash_entry(
-                                &child.path(),
-                                ft,
-                                &format,
-                                &journals_dir,
-                                false,
-                            ),
-                            entry_len(&child, ft)?,
-                        )
+            visit_trash_root(
+                &trash,
+                flat_recycle,
+                &format,
+                &journals_dir,
+                false,
+                |kind, entry, ft, _| {
+                    let bytes = if ft.is_dir() {
+                        trash_entry_bytes(&entry.path())?
+                    } else if ft.is_file() {
+                        entry.metadata()?.len()
                     } else {
-                        (
-                            typed,
-                            trash_entry_bytes(&child.path()).map_err(StoreError::from_io)?,
-                        )
+                        0
                     };
-                    add_trash_count(&mut counts, TrashKind::from(bucket), bytes);
-                }
-            }
+                    add_trash_count(&mut counts, kind, bytes);
+                    Ok(())
+                },
+            )
+            .map_err(StoreError::from_io)?;
         }
         let asset_recovery = self
             .graph
@@ -1665,14 +1579,9 @@ impl Store {
     }
 
     /// Permanently remove typed asset entries and loose legacy entries whose
-    /// filenames classify as assets,
-    /// including directories. Legacy pages and other kinds stay recoverable.
-    /// On error, returns completed top-level entry count and all bytes already
-    /// deleted, including bytes removed from a directory that was only partly
-    /// purged. A partly purged directory is not counted as a completed entry.
-    /// Cost: O(asset trash entries + bytes). The success tuple is
-    /// `(completed entry count, deleted bytes)`; an error adds those two
-    /// partial counts after the error value.
+    /// filenames classify as assets. Legacy pages and other kinds stay recoverable.
+    /// Folders are never purged. On error, returns the entries and bytes
+    /// already deleted. Cost: O(asset trash entries).
     pub fn purge_asset_trash(&self) -> Result<(u64, u64), (StoreError, u64, u64)> {
         let _writer = self.writer.lock().unwrap();
         if self.is_closed() {
@@ -1681,62 +1590,30 @@ impl Store {
         let mut removed = (0, 0);
         let format = self.graph.current_journal_format();
         let journals_dir = self.graph.current_config().journals_dir.clone();
-        let fail = |r: (u64, u64)| move |e| (StoreError::from_io(e), r.0, r.1);
         for (trash_dir, flat_recycle) in trash_roots(&self.graph.root) {
             let trash = self
                 .graph
                 .ensure_write_target(&trash_dir)
-                .map_err(fail(removed))?;
-            let entries = match fs::read_dir(&trash) {
-                Ok(entries) => entries,
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
-                Err(error) => return Err(fail(removed)(error)),
-            };
-            for entry in entries {
-                let entry = entry.map_err(fail(removed))?;
-                let ft = entry.file_type().map_err(fail(removed))?;
-                let path = trash.below(entry.file_name());
-                if ft.is_dir() {
-                    // `.recycle` is flat: a folder in it is never purged (check F1).
-                    if flat_recycle || trash_dir_kind(&path) != Some(TrashEntryKind::Asset) {
-                        continue;
-                    }
-                    for asset in fs::read_dir(&path).map_err(fail(removed))? {
-                        let asset = asset.map_err(fail(removed))?;
-                        let asset_ft = asset.file_type().map_err(fail(removed))?;
-                        let asset = path.below(asset.file_name());
-                        // A folder in the bucket may hold text: never purged (review 29f8aaa92 F5).
-                        if asset_ft.is_dir()
-                            || classify_legacy_trash_entry(
-                                &asset,
-                                asset_ft,
-                                &format,
-                                &journals_dir,
-                                false,
-                            ) != TrashEntryKind::Asset
-                        {
-                            continue;
-                        }
-                        remove_trash_entry_counted(&asset, &mut removed.1, &mut |p| {
-                            crate::model::remove_graph_file(p)
-                        })
-                        .map_err(fail(removed))?;
-                        removed.0 += 1;
-                    }
-                } else if classify_legacy_trash_entry(
-                    &path,
-                    ft,
-                    &format,
-                    &journals_dir,
-                    flat_recycle,
-                ) == TrashEntryKind::Asset
-                {
-                    let bytes = entry.metadata().map_err(fail(removed))?.len();
-                    crate::model::remove_graph_file(&path).map_err(fail(removed))?;
+                .map_err(|e| (StoreError::from_io(e), removed.0, removed.1))?;
+            visit_trash_root(
+                &trash,
+                flat_recycle,
+                &format,
+                &journals_dir,
+                true,
+                |_, entry, _, bucket| {
+                    let target = match bucket {
+                        Some(dir) => trash.below(dir).below(entry.file_name()),
+                        None => trash.below(entry.file_name()),
+                    };
+                    let bytes = entry.metadata()?.len();
+                    crate::model::remove_graph_file(&target)?;
                     removed.0 += 1;
-                    removed.1 += bytes;
-                }
-            }
+                    removed.1 = removed.1.saturating_add(bytes);
+                    Ok(())
+                },
+            )
+            .map_err(|e| (StoreError::from_io(e), removed.0, removed.1))?;
         }
         Ok(removed)
     }
@@ -3848,28 +3725,6 @@ mod rev5_tests {
         store.close();
         drop(store);
         fs::remove_dir_all(root).unwrap();
-    }
-
-    #[test]
-    fn partial_directory_purge_reports_deleted_bytes() {
-        let dir = crate::test_support::fresh_dir("tine-partial-purge-");
-        fs::create_dir_all(&dir).unwrap();
-        fs::write(dir.join("one"), b"abc").unwrap();
-        fs::write(dir.join("two"), b"def").unwrap();
-        let mut bytes = 0;
-        let mut calls = 0;
-        let dir = crate::model::checked_write_target(&dir, &dir, "purge fixture", None).unwrap();
-        let failure = remove_trash_entry_counted(&dir, &mut bytes, &mut |path| {
-            calls += 1;
-            if calls == 2 {
-                return Err(std::io::Error::other("injected removal failure"));
-            }
-            fs::remove_file(path)
-        });
-        assert!(failure.is_err());
-        assert_eq!(bytes, 3);
-        assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
-        fs::remove_dir_all(dir).unwrap();
     }
 
     /// Stop the host's publication of the save that writes `written`, past

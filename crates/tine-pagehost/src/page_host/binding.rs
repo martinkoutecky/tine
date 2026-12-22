@@ -920,6 +920,19 @@ fn admit(
 }
 
 impl PageHost {
+    /// Replace the graph's live page, journal, asset-sidecar and config set
+    /// with `files`; unlisted live text is retired into recovery folders.
+    /// Contract: `crate::restore::restore`.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn restore(
+        kind: tine_store::EditKind,
+        store: &Store,
+        files: Vec<crate::RestoreFile>,
+        graph_text: Option<(&[String], bool)>,
+    ) -> Result<crate::RestoreReport, crate::RestoreFailed> {
+        crate::restore::restore(kind, store, files, graph_text)
+    }
+
     /// Plan, lock, revalidate on the driver (§1), waiting for its answer
     /// as long as it runs. None once it is stopping or ended.
     fn locked<R: Send + 'static>(

@@ -783,7 +783,7 @@ pub(super) struct Verified {
 }
 
 /// Full verification for restore: [`check`]'s walk, keeping every payload
-/// file's verified bytes for `Store::restore`.
+/// file's verified bytes for `PageHost::restore`.
 pub(super) fn verify(src: &mut impl Source) -> Result<Verified, Problem> {
     let mut files = Vec::new();
     let manifest = verify_each(src, |bytes| files.push(bytes))?;

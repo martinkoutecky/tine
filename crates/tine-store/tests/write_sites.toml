@@ -455,6 +455,16 @@ mutations = ".publish=1, sync_target_directory=1"
 
 [[site]]
 file = "crates/tine-files/src/atomic_file.rs"
+fn = "PreparedWrite::publish_if_and_sync"
+domain = "primitive"
+guard = ""
+test = ""
+oracle = false
+note = "Shared I/O primitive; target policy belongs to the caller. Own body is censused separately; no independent oracle claim."
+mutations = ".publish_if=1, sync_target_directory=1"
+
+[[site]]
+file = "crates/tine-files/src/atomic_file.rs"
 fn = "atomic_write_new"
 domain = "primitive"
 guard = ""
@@ -711,7 +721,7 @@ guard = ""
 test = ""
 oracle = false
 note = "Shared I/O primitive; target policy belongs to the caller. Own body is censused separately; no independent oracle claim."
-mutations = ".publish_if=1, PreparedWrite::prepare=1, atomic_file::sync_target_directory=1"
+mutations = ".publish_if_and_sync=1, PreparedWrite::prepare=1"
 
 [[site]]
 file = "crates/tine-store/src/model/write_rules.rs"
@@ -1004,40 +1014,40 @@ note = "Graph publish stages/recovery (also used for external exports); cap-std 
 mutations = ".create_dir_all=1, .create_new=1, .sync_all=1, .write=1, .write_all=1, OpenOptions::new=1, directory_durability::sync_directory_entry=1"
 
 [[site]]
-file = "crates/tine-store/src/restore.rs"
-fn = "copy_new"
+file = "crates/tine-store/src/store/restore.rs"
+fn = "RestoreSession::write_new"
 domain = "graph"
-guard = "crates/tine-store/src/restore.rs#real_parent"
+guard = "crates/tine-pagehost/src/restore.rs#real_parent"
 test = "crates/tine-store/tests/i02_crash_gaps.rs#restore_kill_reopen_keeps_live_or_recovery_bytes"
 oracle = false
-note = "real_parent checks the live parent on cap-std handles (creates missing folders, rejects symlink/non-directory components); then the shared no-replace create by path. Outside HostIo oracle; native crash journey covers live-or-recovery preservation."
+note = "Takes a bound WriteTarget checked by real_parent in tine-pagehost::restore; keeps WriteTarget::below and model::atomic_write_new private to tine-store (CN5). Outside HostIo oracle; native crash journey covers live-or-recovery preservation."
 mutations = "model::atomic_write_new=1"
 
 [[site]]
-file = "crates/tine-store/src/restore.rs"
+file = "crates/tine-pagehost/src/restore.rs"
 fn = "move_if_present"
 domain = "graph"
-guard = "crates/tine-store/src/restore.rs#real_parent"
+guard = "crates/tine-pagehost/src/restore.rs#real_parent"
 test = "crates/tine-store/tests/i02_crash_gaps.rs#restore_kill_reopen_keeps_live_or_recovery_bytes"
 oracle = false
 note = "cap-std live/recovery directory handles; real_parent rejects symlink/non-directory components. Outside HostIo oracle; native crash journey covers live-or-recovery preservation."
 mutations = ".create_new=1, .write=1, OpenOptions::new=1, atomic_file::sync_file_handle=1, directory_durability::sync_directory_entry=2, no_replace::rename_noreplace_dir=1"
 
 [[site]]
-file = "crates/tine-store/src/restore.rs"
+file = "crates/tine-pagehost/src/restore.rs"
 fn = "real_parent"
 domain = "graph"
-guard = "crates/tine-store/src/restore.rs#real_parent"
+guard = "crates/tine-pagehost/src/restore.rs#real_parent"
 test = "crates/tine-store/tests/i02_crash_gaps.rs#restore_kill_reopen_keeps_live_or_recovery_bytes"
 oracle = false
 note = "cap-std live/recovery directory handles; real_parent rejects symlink/non-directory components. Outside HostIo oracle; native crash journey covers live-or-recovery preservation."
 mutations = ".create_dir=1, directory_durability::sync_directory_entry=1"
 
 [[site]]
-file = "crates/tine-store/src/restore.rs"
+file = "crates/tine-pagehost/src/restore.rs"
 fn = "reserve"
 domain = "graph"
-guard = "crates/tine-store/src/restore.rs#real_parent"
+guard = "crates/tine-pagehost/src/restore.rs#real_parent"
 test = "crates/tine-store/tests/i02_crash_gaps.rs#restore_kill_reopen_keeps_live_or_recovery_bytes"
 oracle = false
 note = "cap-std live/recovery directory handles; real_parent rejects symlink/non-directory components. Outside HostIo oracle; native crash journey covers live-or-recovery preservation."
@@ -1060,18 +1070,8 @@ domain = "graph"
 guard = "crates/tine-store/src/store.rs#Store::purge_asset_trash"
 test = "crates/tine-store/tests/i22_deep_directories.rs#deep_trash_directory_is_counted_iteratively_and_kept_by_purge"
 oracle = false
-note = "Purge checks the trash root with ensure_write_target; helper receives listing-derived child paths. No per-child binding guard; A-ROOT-BOUND still applies."
-mutations = "model::remove_graph_file=2"
-
-[[site]]
-file = "crates/tine-store/src/store.rs"
-fn = "remove_trash_entry_counted"
-domain = "graph"
-guard = "crates/tine-store/src/store.rs#Store::purge_asset_trash"
-test = "crates/tine-store/tests/i22_deep_directories.rs#deep_trash_directory_is_counted_iteratively_and_kept_by_purge"
-oracle = false
-note = "Purge checks the trash root with ensure_write_target; helper receives listing-derived child paths. No per-child binding guard; A-ROOT-BOUND still applies."
-mutations = "model::remove_graph_dir=1"
+note = "Purge checks the trash root with ensure_write_target; visit_trash_root yields only purgeable asset files and derives targets from listed entry names. No per-child binding guard; A-ROOT-BOUND still applies."
+mutations = "model::remove_graph_file=1"
 
 [[site]]
 file = "crates/tine-store/src/store/checkpoint.rs"

@@ -62,6 +62,9 @@ impl tine_store::host_seam::HostStore<'_>
 pub fn tine_store::host_seam::HostStore<'_>::bytes_hold_block_id(&self, &tine_names::identity::PageId, &[u8], &str) -> bool
 pub fn tine_store::host_seam::HostStore<'_>::note_page(&self, &tine_names::identity::PageId, core::option::Option<&[u8]>)
 pub fn tine_store::host_seam::HostStore<'_>::page_dto_for_bytes(&self, &tine_names::identity::PageId, &[u8], core::option::Option<&tine_text::doc::Document>) -> std::io::error::Result<core::option::Option<tine_core::model::PageDto>>
+pub fn tine_store::host_seam::HostStore<'_>::page_dto_for_document(&self, &tine_names::identity::PageId, tine_text::doc::Document) -> tine_core::model::PageDto
+impl<'a> tine_store::host_seam::HostStore<'a>
+pub fn tine_store::host_seam::HostStore<'a>::begin_restore(&self, core::option::Option<(&[alloc::string::String], bool)>) -> core::result::Result<(tine_store::store::restore::RestoreSession<'a>, tine_store::store::GraphRev), (tine_store::store::GraphRev, std::io::error::Error)>
 impl<'a> tine_store::host_seam::HostStore<'a>
 pub fn tine_store::host_seam::HostStore<'a>::try_writing(&self) -> core::result::Result<tine_store::host_seam::Writing<'a>, tine_store::host_seam::NoSection<'a>>
 pub fn tine_store::host_seam::HostStore<'a>::writing(&self, bool) -> tine_store::host_seam::Writing<'a>
@@ -76,6 +79,15 @@ pub fn tine_store::host_seam::HostView::fmt(&self, &mut core::fmt::Formatter<'_>
 pub struct tine_store::host_seam::NoSection<'s>(_)
 impl tine_store::host_seam::NoSection<'_>
 pub fn tine_store::host_seam::NoSection<'_>::panic_if_poisoned(self)
+pub struct tine_store::host_seam::RestoreSession<'a>
+impl tine_store::store::restore::RestoreSession<'_>
+pub fn tine_store::store::restore::RestoreSession<'_>::admit_file(&self, tine_store::store::Area, &str, &[u8]) -> std::io::error::Result<()>
+pub fn tine_store::store::restore::RestoreSession<'_>::bounds(&self) -> (&tine_store::root_binding::BoundDirectory, &tine_store::root_binding::BoundDirectory, bool)
+pub fn tine_store::store::restore::RestoreSession<'_>::check_live(&mut self) -> core::result::Result<(), (&'static str, std::io::error::Error)>
+pub fn tine_store::store::restore::RestoreSession<'_>::finish(self, bool, bool) -> tine_store::store::GraphRev
+pub fn tine_store::store::restore::RestoreSession<'_>::in_scope(&self, tine_store::store::Area, &str, bool) -> bool
+pub fn tine_store::store::restore::RestoreSession<'_>::layout(&self) -> (alloc::string::String, alloc::string::String, &'static str, &'static str)
+pub fn tine_store::store::restore::RestoreSession<'_>::write_new(&self, &tine_store::host_seam::WriteTarget, &str, &[u8]) -> std::io::error::Result<()>
 pub struct tine_store::host_seam::Spellings(_)
 impl tine_store::host_seam::Spellings
 pub fn tine_store::host_seam::Spellings::candidates(&self, &str, impl core::ops::function::Fn(&str) -> bool) -> alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
@@ -331,23 +343,6 @@ pub fn tine_store::publish::publication_page_identities(alloc::vec::Vec<(alloc::
 pub fn tine_store::publish::query_publication_destination(&tine_store::store::Store, &str, core::option::Option<u64>) -> std::io::error::Result<(alloc::string::String, bool, core::option::Option<alloc::string::String>, core::option::Option<alloc::vec::Vec<u8>>)>
 pub mod tine_store::query
 pub mod tine_store::query_plan
-pub mod tine_store::restore
-pub struct tine_store::restore::RestoreFailed
-pub tine_store::restore::RestoreFailed::cause: tine_base::io_error::IoError
-pub tine_store::restore::RestoreFailed::done: tine_store::restore::RestoreReport
-pub tine_store::restore::RestoreFailed::phase: alloc::string::String
-impl core::fmt::Debug for tine_store::restore::RestoreFailed
-pub fn tine_store::restore::RestoreFailed::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub struct tine_store::restore::RestoreFile
-pub tine_store::restore::RestoreFile::area: tine_store::store::Area
-pub tine_store::restore::RestoreFile::bytes: alloc::vec::Vec<u8>
-pub tine_store::restore::RestoreFile::rel: alloc::string::String
-pub struct tine_store::restore::RestoreReport
-pub tine_store::restore::RestoreReport::graph_rev: tine_store::store::GraphRev
-pub tine_store::restore::RestoreReport::kept_external: alloc::vec::Vec<tine_names::identity::FileId>
-pub tine_store::restore::RestoreReport::recovery: alloc::vec::Vec<std::path::PathBuf>
-impl core::fmt::Debug for tine_store::restore::RestoreReport
-pub fn tine_store::restore::RestoreReport::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub mod tine_store::root_binding
 pub struct tine_store::root_binding::BoundDirectory
 impl tine_store::root_binding::BoundDirectory
@@ -372,6 +367,16 @@ pub fn tine_store::search::SearchLanes::default() -> tine_store::search::SearchL
 pub fn tine_store::search::find_blocks_sequenced(&tine_store::store::WholeGraph, &tine_store::search::SearchLanes, &str, usize, core::option::Option<&str>, core::option::Option<u64>) -> core::result::Result<alloc::vec::Vec<tine_core::model::RefGroup>, tine_store::store::QueryError>
 pub fn tine_store::search::run_graph_search_sequenced(&tine_store::store::WholeGraph, &tine_store::search::SearchLanes, alloc::string::String, usize, usize, core::option::Option<&str>, core::option::Option<u64>, bool, core::option::Option<tine_store::search::Scope>, core::option::Option<tine_query::ir::FriendlyPageMatchScope>, core::option::Option<tine_query::ir::ViewSettings>, core::option::Option<tine_query::ir::ViewSettings>, bool) -> core::result::Result<tine_store::store::Served<tine_core::query_plan::QueryExecution>, tine_store::store::QueryError>
 pub mod tine_store::store
+pub mod tine_store::store::restore
+pub struct tine_store::store::restore::RestoreSession<'a>
+impl tine_store::store::restore::RestoreSession<'_>
+pub fn tine_store::store::restore::RestoreSession<'_>::admit_file(&self, tine_store::store::Area, &str, &[u8]) -> std::io::error::Result<()>
+pub fn tine_store::store::restore::RestoreSession<'_>::bounds(&self) -> (&tine_store::root_binding::BoundDirectory, &tine_store::root_binding::BoundDirectory, bool)
+pub fn tine_store::store::restore::RestoreSession<'_>::check_live(&mut self) -> core::result::Result<(), (&'static str, std::io::error::Error)>
+pub fn tine_store::store::restore::RestoreSession<'_>::finish(self, bool, bool) -> tine_store::store::GraphRev
+pub fn tine_store::store::restore::RestoreSession<'_>::in_scope(&self, tine_store::store::Area, &str, bool) -> bool
+pub fn tine_store::store::restore::RestoreSession<'_>::layout(&self) -> (alloc::string::String, alloc::string::String, &'static str, &'static str)
+pub fn tine_store::store::restore::RestoreSession<'_>::write_new(&self, &tine_store::host_seam::WriteTarget, &str, &[u8]) -> std::io::error::Result<()>
 pub enum tine_store::store::Area
 pub tine_store::store::Area::Assets
 pub tine_store::store::Area::Graph
@@ -854,8 +859,6 @@ impl tine_store::store::Store
 pub fn tine_store::store::Store::referenced_assets(&self) -> std::io::error::Result<alloc::sync::Arc<std::collections::hash::set::HashSet<alloc::string::String>>>
 impl tine_store::store::Store
 pub fn tine_store::store::Store::register_reader_while_live(&self, alloc::string::String, core::option::Option<tine_store::QuerySubscription>, &alloc::sync::Arc<core::sync::atomic::AtomicBool>) -> core::result::Result<tine_store::QueryRegistration, tine_store::store::LoadError>
-impl tine_store::store::Store
-pub fn tine_store::store::Store::restore(&self, tine_outline::edit_kind::EditKind, alloc::vec::Vec<tine_store::restore::RestoreFile>, core::option::Option<(&[alloc::string::String], bool)>) -> core::result::Result<tine_store::restore::RestoreReport, tine_store::restore::RestoreFailed>
 impl tine_store::store::Store
 pub fn tine_store::store::Store::write_door(&self) -> tine_store::write_door::Door<'_>
 impl core::ops::drop::Drop for tine_store::store::Store
@@ -1597,22 +1600,6 @@ pub tine_store::QueryRegistration::mode: alloc::string::String
 pub tine_store::QueryRegistration::rev: alloc::string::String
 impl serde_core::ser::Serialize for tine_store::QueryRegistration
 pub fn tine_store::QueryRegistration::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-pub struct tine_store::RestoreFailed
-pub tine_store::RestoreFailed::cause: tine_base::io_error::IoError
-pub tine_store::RestoreFailed::done: tine_store::restore::RestoreReport
-pub tine_store::RestoreFailed::phase: alloc::string::String
-impl core::fmt::Debug for tine_store::restore::RestoreFailed
-pub fn tine_store::restore::RestoreFailed::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub struct tine_store::RestoreFile
-pub tine_store::RestoreFile::area: tine_store::store::Area
-pub tine_store::RestoreFile::bytes: alloc::vec::Vec<u8>
-pub tine_store::RestoreFile::rel: alloc::string::String
-pub struct tine_store::RestoreReport
-pub tine_store::RestoreReport::graph_rev: tine_store::store::GraphRev
-pub tine_store::RestoreReport::kept_external: alloc::vec::Vec<tine_names::identity::FileId>
-pub tine_store::RestoreReport::recovery: alloc::vec::Vec<std::path::PathBuf>
-impl core::fmt::Debug for tine_store::restore::RestoreReport
-pub fn tine_store::restore::RestoreReport::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct tine_store::Served<T>
 impl<T> tine_store::store::Served<T>
 pub fn tine_store::store::Served<T>::into_answer(self) -> T
@@ -1681,8 +1668,6 @@ impl tine_store::store::Store
 pub fn tine_store::store::Store::referenced_assets(&self) -> std::io::error::Result<alloc::sync::Arc<std::collections::hash::set::HashSet<alloc::string::String>>>
 impl tine_store::store::Store
 pub fn tine_store::store::Store::register_reader_while_live(&self, alloc::string::String, core::option::Option<tine_store::QuerySubscription>, &alloc::sync::Arc<core::sync::atomic::AtomicBool>) -> core::result::Result<tine_store::QueryRegistration, tine_store::store::LoadError>
-impl tine_store::store::Store
-pub fn tine_store::store::Store::restore(&self, tine_outline::edit_kind::EditKind, alloc::vec::Vec<tine_store::restore::RestoreFile>, core::option::Option<(&[alloc::string::String], bool)>) -> core::result::Result<tine_store::restore::RestoreReport, tine_store::restore::RestoreFailed>
 impl tine_store::store::Store
 pub fn tine_store::store::Store::write_door(&self) -> tine_store::write_door::Door<'_>
 impl core::ops::drop::Drop for tine_store::store::Store

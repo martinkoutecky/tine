@@ -424,15 +424,21 @@ fn one_no_replace_owner_covers_all_shipped_targets() {
             fs::read_to_string(root.join("src/model.rs")).unwrap(),
         ),
         (
-            "src/restore.rs",
-            fs::read_to_string(root.join("src/restore.rs")).unwrap(),
+            "../tine-pagehost/src/restore.rs",
+            fs::read_to_string(root.join("../tine-pagehost/src/restore.rs")).unwrap(),
+        ),
+        (
+            "src/store/restore.rs",
+            fs::read_to_string(root.join("src/store/restore.rs")).unwrap(),
         ),
     ] {
         assert_eq!(second_owner(&source), None,
             "I-16/I-12: only no_replace.rs owns no-replace rename; exemplar no_replace.rs; in {path}");
     }
-    assert!(!fs::read_to_string(root.join("src/restore.rs")).unwrap().contains("from_dir.rename("),
-        "I-16: restore may not fall back to replacing Dir::rename; exemplar no_replace.rs rename_noreplace_dir");
+    for path in ["../tine-pagehost/src/restore.rs", "src/store/restore.rs"] {
+        assert!(!fs::read_to_string(root.join(path)).unwrap().contains("from_dir.rename("),
+            "I-16: restore may not fall back to replacing Dir::rename; exemplar no_replace.rs rename_noreplace_dir");
+    }
 }
 
 /// The owner scan, shared by the real check and its negative test.

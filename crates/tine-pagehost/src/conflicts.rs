@@ -19,7 +19,6 @@ use crate::sync_diff::{self, SyncConflictDiff};
 use crate::PageHost;
 use tine_base::format::Format;
 use tine_core::model::{PageDto, SyncConflict};
-use tine_core::projection::{assign_doc_runtime_ids, block_to_dto};
 use tine_engine::Input;
 use tine_engine::WriteEngine;
 use tine_names::file_kind::sync_conflict_base;
@@ -624,46 +623,6 @@ pub(crate) fn merge_refused(refusal: sync_diff::MergeRefused) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidInput, refusal.to_string())
 }
 
-pub(crate) fn dto(store: &Store, id: &PageId, mut doc: Document) -> PageDto {
-    // A merge keeps the draft's live keys beside freshly parsed blocks: never
-    // hand the window two blocks under one key (GH #800).
-    assign_doc_runtime_ids(&mut doc.roots, id.as_str());
-    // The page is named and kinded as the store will once this document is
-    // saved: both depend only on the path and the preamble (the `title::`),
-    // so the store's answer reads them from the merged pre-block (census Q2,
-    // REG-CM-MERGED-PAGE-DTO-NAME; a day in pages/ is a journal, K SPEC
-    // §2.1). A target the store cannot name keeps its directory's kind and raw
-    // stem.
-    let pre = doc.pre_block.as_deref().unwrap_or("");
-    let (kind, name) = page_answer_of(store, id, pre.as_bytes()).unwrap_or_else(|| {
-        let kind = if tine_config::layout::contains(&store.config().journals_dir, id.as_str()) {
-            PageKind::Journal
-        } else {
-            PageKind::Page
-        };
-        let stem = id
-            .as_str()
-            .rsplit('/')
-            .next()
-            .unwrap_or(id.as_str())
-            .rsplit_once('.')
-            .map_or("", |(stem, _)| stem);
-        (kind, stem.to_owned())
-    });
-    PageDto {
-        title: name.clone(),
-        name,
-        kind,
-        pre_block: doc.pre_block,
-        blocks: doc.roots.iter().map(block_to_dto).collect(),
-        rev: None,
-        format: format(&id.file()),
-        read_only: false,
-
-        guide: false,
-    }
-}
-
 /// Merge the selected blocks into the winner, then trash the copy in one
 /// guarded transaction. Stale UI revisions yield `winner changed on disk` or
 /// `conflict copy changed on disk`; Org round-trip refusal is unchanged.
@@ -909,8 +868,7 @@ fn folded(
     .map_err(merge_refused)?;
     let pre_block = choose_pre(pre_choice, fmt, &mine_doc, &their_doc)?;
     let org = fmt == Format::Org;
-    let doc = dto(
-        store,
+    let doc = store.host_seam().page_dto_for_document(
         page,
         Document {
             pre_block,
@@ -1282,8 +1240,7 @@ fn marker_resolution(
     .map_err(merge_refused)?;
     let pre_block = choose_pre(pre_choice, fmt, &mine, &theirs)?;
     let org = fmt == Format::Org;
-    Ok(dto(
-        store,
+    Ok(store.host_seam().page_dto_for_document(
         page,
         Document {
             pre_block,
