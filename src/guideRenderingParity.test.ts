@@ -1,5 +1,10 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
+it("the Guide explains the daily template after early typing and its separate Undo (UI-TEMPLATE-EARLY)", () => {
+  const guide = readFileSync("crates/tine-ops/src/guide/templates/journals-tasks-scheduling.md", "utf8");
+  expect(guide).toContain("added below your notes");
+  expect(guide).toContain("remove the template and keep your notes");
+});
 it("the Guide explains where a carry goes across midnight", () => {
   const guide = readFileSync("crates/tine-ops/src/guide/templates/journals-tasks-scheduling.md", "utf8");
   expect(guide).toContain("the journal that was current when you started the action, even if midnight passes");
