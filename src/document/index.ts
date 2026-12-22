@@ -89,12 +89,12 @@
  * the same safe-reload gate, bypassing the outside-change policy. Working-set
  * read admission uses local generations, with one bounded reread; see
  * `docs/storage-contract.md`. */
-export { onDocumentChange, type DocumentChange } from "./changeNotice";
+export { onDocumentChange } from "./changeNotice";
 export { holdsDayDestination, journalFeedDestination, loadedDayDestination, sameDayDestination, selectedJournalDay, writtenProposal, type DayDestination, type PageFollower, type PageLocation, type RenameTarget } from "./dayDestination";
 export { blockIsGridView, blockIsOpaqueSheetView, collapseEpochOf, node, onBlockRawChanged, onPageRawChanged, someBlockInTrees, childIds, pageRoots, loadedPage, loadedPageByPath, feedNames, isLoaded, formatForBlock, formatForPage, mainPages, pageByName, pageReadOnly, sourceFormatForPage } from "./model";
 export type { ReadonlyFeedPage as FeedPage, ReadonlyNode as Node } from "./model";
 export { trackAssetWrite } from "./assetWrites";
-export { applyLiveResolution, bindHost, conflictReason, conflicts, consumedAnswer, createPage, CreatePageRefusal, deliverPendingChanges, flushAll, flushAllUnsettled, flushPage, installAliasDraftRouteHandler, isConflicted, journalDraft, liveConflictDraft, isDirty, isSaving, onHostPageReady, readUnsavedReport, resolveConflict, subscribeOwnerFlush, watchCapture, type UnsavedEntry, type UnsavedReport, type UnsavedState } from "./host/wiring";
+export { applyLiveResolution, bindHost, conflictReason, conflicts, consumedAnswer, createPage, CreatePageRefusal, deliverPendingChanges, flushAll, flushAllUnsettled, flushPage, installAliasDraftRouteHandler, isConflicted, journalDraft, liveConflictDraft, isDirty, isSaving, onHostPageReady, readUnsavedReport, resolveConflict, subscribeOwnerFlush, watchCapture, type UnsavedReport } from "./host/wiring";
 export { applyGraphChange, applyGraphChangesBulk, installExternalChangeUiHandler } from "./external";
 export { admitRead } from "./readAdmission";
 export { evictIfNeeded } from "./workingSet";

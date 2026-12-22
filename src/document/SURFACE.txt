@@ -3,7 +3,6 @@ ClipboardPayloadData  # why: private clipboard payload owned by document below a
 ClipboardPayloadSlot  # why: private clipboard slot snapshot read by paste and copy callers; batch-unit-wactions-home
 CreatePageRefusal
 DayDestination  # why: moved from navigation/routeTypes to document/dayDestination (F3); batch/unit-finish-19a-lower
-DocumentChange  # why: typed working-set, history, reset and input notice fired by the document; batch/unit-finish-19a-lower
 EditorSelection  # why: document owns the moved EditorSelection entry; batch/unit-finish-20-shell
 ExportNode  # why: moved to its owner; batch/unit-finish-19a-moves
 FeedPage
@@ -19,9 +18,7 @@ RenameTarget  # why: moved with DayDestination to document/dayDestination; batch
 ResultRow  # why: moved to its owner; batch/unit-finish-19a-moves
 ResultWriteTargetContext  # why: moved to its owner; batch/unit-finish-19a-moves
 ResultsTicket  # why: document owns the query results generation and ticket; batch/unit-finish-20-window
-UnsavedEntry  # why: one entry of the host-authoritative unsaved-changes report (GH #540); batch-unit-pagehost3
 UnsavedReport  # why: host-authoritative unsaved-changes report with IPC-failure completeness and fallback pages (GH #540); batch-unit-pagehost3
-UnsavedState  # why: the state label each unsaved page shows in that panel (GH #540); batch20b
 activeSurface  # why: document owns the moved activeSurface entry; batch/unit-finish-20-shell
 admitPageFile  # why: capture and carry load the file their write must land in, refusing a second file; batchJ1
 admitRead  # why: all asynchronous working-set admissions compare captured local generations; each retry requires a newer relevant generation; batch-feed-admission-1114
