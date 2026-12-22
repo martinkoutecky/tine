@@ -2628,6 +2628,9 @@ export interface MessageArgs {
   "settings-available-snapshots": {};
   "settings-back-to-list": {};
   "settings-backup-load-failed": { "error": string | number };
+  "settings-capture-ready": {};
+  "settings-capture-ready-failed": {};
+  "settings-capture-ready-hint": {};
   "settings-close": {};
   "settings-cm6-description": {};
   "settings-cm6-label": {};

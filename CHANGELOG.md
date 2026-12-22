@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 ## [Unreleased]
 
 ### Changed
+- Quick Capture uses less memory before first use: it is prepared the first time you open it, and from then on at launch. The **Keep Quick Capture ready** switch in Settings → Journals → Advanced controls this; to keep it off, switch it on and then off (UI-CAPTURE-FIRST-KEY).
 - Keep Both preserves other ID rows and custom properties on conflict copies. If two blocks would still share an ID, the conflict stays open for another choice (REG-CONFLICT-ID-ROWS).
 - Block references use the first nonblank ID, including IDs in Markdown property drawers. Editing a block refuses a replacement that would erase its ID rows (REG-BLOCK-ID-ROWS).
 - Carrying unfinished tasks into a journal day that had no file yet now refuses (leaving tasks untouched) if another writer creates that day's file before the carry admits it.

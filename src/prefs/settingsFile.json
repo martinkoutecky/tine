@@ -18,6 +18,7 @@
   "experimental_cm6_editor": true,
   "hover_preview_delay_seconds": "1",
   "html_export_directory": "",
+  "keep_capture_ready": "",
   "link_autocomplete_policy": "",
   "link_first_match": false,
   "mobile_navigation_at_bottom": false,

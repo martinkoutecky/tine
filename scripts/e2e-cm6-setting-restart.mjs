@@ -133,16 +133,9 @@ try {
     proof.steps.push(`journal after a click: ${JSON.stringify(await browser.execute(() => ({ cm6: !!document.querySelector('[data-block-editor="cm6"]'), textarea: !!document.querySelector("textarea.block-editor") })))}`);
     await browser.keys("Escape");
   }
-  // Quick Capture is a second, hidden WebView created at startup.
-  await new Promise((r) => setTimeout(r, 1500));
-  const captureKinds = [];
-  for (const handle of await browser.getWindowHandles()) {
-    await browser.switchToWindow(handle);
-    const title = await browser.getTitle();
-    if (!/Quick Capture/.test(title)) { proof.mainHandle = handle; continue; }
-    captureKinds.push(await browser.execute(() => ({ cm6: !!document.querySelector('.capture-shell [data-block-editor="cm6"]'), textarea: !!document.querySelector(".capture-shell textarea") })));
-  }
-  proof.steps.push(`hidden Quick Capture editor after launch: ${JSON.stringify(captureKinds)}`);
+  const initial = await browser.getWindowHandles();
+  if (initial.length !== 1) throw Error("expected only main before first use of Quick Capture");
+  proof.mainHandle = initial[0];
   // The global-shortcut path: a second `--capture` process hands off to the running app.
   const second = spawn(APP, ["--capture"], { env, stdio: "ignore", detached: true });
   await new Promise((resolve, reject) => { second.once("exit", (code) => code === 0 ? resolve() : reject(new Error(`--capture forwarder exited ${code}`))); setTimeout(() => reject(new Error("--capture forwarder timed out")), 10_000); });
