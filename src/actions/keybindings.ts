@@ -47,6 +47,8 @@ import { openGuide } from "../guide";
 import { installPlainPasteMenu } from "./plainPasteMenu";
 import { favoritesPageShown, writeFavoritesToConfig } from "../favorites";
 import { captureDynamicFocusedBlock, dynamicCommandSources, markCommandConsumer, runCommand } from "./commandRegistry";
+import { isQuickCaptureWindow } from "../windowRole";
+import { reportUiFailure } from "../uiFailure";
 markCommandConsumer();
 
 /** Open the adjacent journal route (+1 next, -1 previous) from the current
@@ -61,6 +63,15 @@ export function goAdjacentJournal(dir: 1 | -1): void {
 }
 function currentPluginBlock(): Parameters<typeof openCommandPalette>[0] {
   return (captureDynamicFocusedBlock() as Parameters<typeof openCommandPalette>[0]) ?? null;
+}
+
+/** `tab/close`. Quick Capture has no tabs: it asks its window to close, and the
+ * window's close-request handlers hide it, draft kept. O(1). */
+function closeTabOrCapture(): void {
+  if (!isQuickCaptureWindow()) return currentRouter().closeActiveTab();
+  void import("@tauri-apps/api/window")
+    .then(({ getCurrentWindow }) => getCurrentWindow().close())
+    .catch((error) => reportUiFailure("window-action", error));
 }
 
 export type ShortcutScope = "global" | "editor" | "select";
@@ -189,7 +200,7 @@ const COMMANDS: CommandDef[] = [
   // mod+w is a mod-chord, so it clears the while-editing guard and reaches the
   // generic dispatch loop below — closes the active tab even mid-edit (like a
   // browser). The last tab can't be closed, so this never quits the app.
-  { id: "tab/close", binding: "mod+w", label: msg("command-tab-close"), scope: "global", run: () => currentRouter().closeActiveTab(), global: true },
+  { id: "tab/close", binding: "mod+w", label: msg("command-tab-close"), scope: "global", run: closeTabOrCapture, global: true },
   // Reopen the most-recently-closed tab (browser-style). mod-chord ⇒ fires even
   // mid-edit, like mod+w.
   { id: "tab/reopen-closed", binding: "mod+shift+t", label: msg("command-tab-reopen-closed"), scope: "global", run: () => currentRouter().reopenClosedTab(), global: true },
