@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Test keyboard for scripts/android-ime-rig. Never part of the shipped app. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="page.tine.imerig" android:versionCode="1" android:versionName="1">
+    <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="35" />
+    <application android:label="Tine IME rig" android:debuggable="true">
+        <service android:name=".RigKeyboard" android:exported="true"
+            android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter><action android:name="android.view.InputMethod" /></intent-filter>
+            <meta-data android:name="android.view.im" android:resource="@xml/method" />
+        </service>
+        <!-- A bare WebView with a textarea and a contenteditable: checks the keyboard without Tine. -->
+        <activity android:name=".SelfTest" android:exported="true"
+            android:windowSoftInputMode="adjustResize|stateHidden">
+            <intent-filter><action android:name="android.intent.action.MAIN" /></intent-filter>
+        </activity>
+    </application>
+</manifest>
