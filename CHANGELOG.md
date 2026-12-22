@@ -9,6 +9,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 ## [Unreleased]
 
 ### Changed
+- HTML tables typed in a note, and tables written as Hiccup, show as tables in the app, in shared links, on published pages and in print. Before, their cells ran together as plain text. Column and row spans, header scope and alignment are kept; of a table's styles, only colours are.
+- An `@@html: …@@` snippet can no longer run scripts on a published page: scripts, event handlers such as `onclick`, and script links are removed. Tables, styles, inline SVG drawings and YouTube or Vimeo frames still come out. Page-wide tags (`<link>`, `<meta>`, `<base>`), plug-ins (`<object>`, `<embed>`) and drop-down lists (`<select>`) are left out too. A tag may still open in one snippet and close in a later one in the same block; one you leave open now ends with its block instead of swallowing the rest of the page.
 - Keep Both preserves other ID rows and custom properties on conflict copies. If two blocks would still share an ID, the conflict stays open for another choice (REG-CONFLICT-ID-ROWS).
 - Block references use the first nonblank ID, including IDs in Markdown property drawers. Editing a block refuses a replacement that would erase its ID rows (REG-BLOCK-ID-ROWS).
 - Carrying unfinished tasks into a journal day that had no file yet now refuses (leaving tasks untouched) if another writer creates that day's file before the carry admits it.
