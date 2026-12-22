@@ -521,6 +521,8 @@ fn a_merge_into_a_free_name_reports_an_occupied_move_first() {
         for (rel, body) in files {
             assert_eq!(read(&root, rel), body);
         }
+        drop(store);
+        fs::remove_dir_all(root).unwrap();
     }
 }
 
@@ -545,4 +547,6 @@ fn renaming_an_undated_journal_file_to_the_same_name_changes_nothing() {
     .unwrap();
     assert_eq!(format!("{:?}", result.outcome), "Unchanged");
     assert_eq!(read(&root, "journals/alpha.md"), "- a\n");
+    drop(store);
+    fs::remove_dir_all(root).unwrap();
 }

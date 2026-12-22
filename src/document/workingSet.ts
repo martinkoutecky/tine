@@ -394,7 +394,7 @@ export function admitSelectedJournalDay({ page, target }: NonNullable<ReturnType
 export async function admitPageFile(
   name: string, kind: PageKind, owner: Owner, absent: PageDto, reuseAt?: string | null,
 ): Promise<PageAdmission> {
-  if (reuseAt !== undefined && holdsCommittedFile(loadedPage(name), reuseAt)) return { kind: "admitted", target: { name, file: reuseAt } };
+  if (reuseAt !== undefined && owner() && holdsCommittedFile(loadedPage(name), reuseAt)) return { kind: "admitted", target: { name, file: reuseAt } };
   const result = await admitRead(owner, () => backend().getPage(name, kind), dto => [name, ...(dto ? [dto.name] : [])], (dto): PageAdmission => {
     const page: PageDto & { id?: string } = dto ?? absent;
     const refusal = ensurePageLoaded(page, true);
