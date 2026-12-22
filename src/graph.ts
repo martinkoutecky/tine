@@ -15,7 +15,7 @@ import { setGraphMeta, bumpGraphEpoch, bumpPageInventoryRev, graphConfig, graphM
 import { applyTaskWorkflow, setRightSidebar, seedFavorites, pruneSidebarBlocks, refreshJournalConflicts, refreshSyncConflicts, clearRecent, followPagesInNavigation, resetLeftSidebarSections, closePageProps, setAudioPlayer } from "./ui";
 import { dismissToast, pushToast } from "./toasts";
 import { restartTine } from "./update";
-import { bindHost, resetStore, flushAllUnsettled, createPage, CreatePageRefusal, flushPage, insertOutlineAfter, isConflicted, journalDraft, loadedPage, loadedPageByPath, mainPages, node as docNode, journalTemplatePage, demoJournalPage, installRenameRefreshHandler, renamePageOnDisk, favoritesArrangementPage, favoritesArrangementBlocks, tryFreezeGraphRewrite, ensurePageLoaded, journalWorkingPage, selectedJournalDay, type PageFollower, type PageLocation, type RenameTarget, endEdit } from "./document";
+import { bindHost, resetStore, flushAllUnsettled, createPage, CreatePageRefusal, flushPage, insertOutlineAfter, isConflicted, journalDraft, loadedPage, loadedPageByPath, mainPages, node as docNode, journalTemplatePage, installRenameRefreshHandler, renamePageOnDisk, favoritesArrangementPage, favoritesArrangementBlocks, tryFreezeGraphRewrite, ensurePageLoaded, journalWorkingPage, selectedJournalDay, type PageFollower, type PageLocation, type RenameTarget, endEdit } from "./document";
 import { favoritesPublished, installFavoritesPageDoor } from "./favorites";
 import { clearAssetBlobCache } from "./assetCache";
 import {
@@ -1109,7 +1109,9 @@ async function seedTodayJournal(): Promise<void> {
     const existing = selected.page;
     const input = journalWorkingPage(existing, selected.target);
     if (ensurePageLoaded(input, true)) return;
-    await createPage(input.name, { ...demoJournalPage(existing.title), name: existing.name }, {
+    const demo = "👋 This is **today's journal** — your daily notes land here. Try your quick-capture hotkey, or open [[Welcome to Tine]] for the tour.";
+    const seed = journalTemplatePage(existing.title, [{ id: "", raw: demo, collapsed: false, children: [] }]);
+    await createPage(input.name, { ...seed, name: existing.name }, {
       baseRev: existing.rev ?? null,
       bindingGeneration: binding.backendGeneration,
     });
