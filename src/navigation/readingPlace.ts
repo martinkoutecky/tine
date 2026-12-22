@@ -5,7 +5,14 @@ import { isKeyboardEventValue, newResizeObserver, onEachWindow, requestFrame, wi
  * Keep only keys and offsets in history. Live layout costs two rects for a connected row. Let the
  * engine anchor first (as in Logseq) and correct only the remaining displacement. */
 class Candidate {
-  constructor(readonly id: string, private readonly offset: number) {}
+  constructor(readonly id: string, private readonly offset: number, private readonly at: number) {}
+
+  /** The copy of this row nearest to where it was in the content (the same block can be shown twice). */
+  nearest(scroller: HTMLElement, copies: Element[]): Element {
+    const origin = scroller.getBoundingClientRect().top - scroller.scrollTop;
+    const far = (row: Element) => Math.abs(row.getBoundingClientRect().top - origin - this.at);
+    return copies.length < 2 ? copies[0] : copies.map(row => [row, far(row)] as const).reduce((a, b) => b[1] < a[1] ? b : a)[0];
+  }
 
   displacement(scroller: HTMLElement, row: Element): number {
     const view = scroller.getBoundingClientRect();
@@ -70,27 +77,53 @@ function rowId(el: Element): string {
   return row.textContent ?? "";
 }
 
+/** The rows of `root` that meet the view, in document order. An element's children follow each other down the
+ * page or stand side by side from one top edge, so the first one in view is found by halving: rows off screen are not
+ * measured, and every column of a board is entered. An element without height can still hold rows
+ * (the page title's wrapper has no box of its own), so it is entered when it is rendered at all. */
+function* rowsInView(root: Element, view: DOMRect): Generator<readonly [Element, DOMRect]> {
+  const children = root.children;
+  let from = 0;
+  for (let to = children.length; from < to;) {
+    const middle = (from + to) >> 1;
+    let probe = middle, box = children[probe].getBoundingClientRect();
+    while (box.height <= 0 && ++probe < to) box = children[probe].getBoundingClientRect();
+    if (box.height > 0 && box.top <= view.top) from = probe + 1;
+    else to = middle;
+  }
+  // Back over the line of children that covers the top edge: columns start together and may end apart.
+  for (let at = from - 1, line: number | undefined; at >= 0; at--) {
+    const box = children[at].getBoundingClientRect();
+    if (box.height > 0 && box.top < (line ??= box.top) - 0.5) break;
+    from = at;
+  }
+  for (; from < children.length; from++) {
+    const child = children[from], box = child.getBoundingClientRect();
+    if (box.height > 0 ? box.bottom <= view.top : windowOf(child).getComputedStyle(child).display === "none") continue;
+    if (box.height > 0 && box.top >= view.bottom) return;
+    if (box.height > 0 && child.matches(ROWS)) yield [child, box];
+    yield* rowsInView(child, view);
+  }
+}
+
 // The first visible successor that survives a deletion can keep its own offset.
 function visiblePlaces(scroller: HTMLElement) {
   const view = scroller.getBoundingClientRect();
   const active = scroller.ownerDocument.activeElement;
   const places: Candidate[] = [];
+  const add = (row: Element, top: number) => places.push(new Candidate(rowId(row), top - view.top, top - view.top + scroller.scrollTop));
   let first: Element | null = null;
   let covering: Element | null = null;
+  let host: Element | null = null; // the row that holds the editor
   if (active && active !== scroller && scroller.contains(active) && active.matches(EDITOR)) {
     const box = active.getBoundingClientRect();
     if (box.bottom > view.top && box.top < view.bottom) {
       first = active;
-      places.push(new Candidate(rowId(active), box.top - view.top));
+      host = active.closest(ROWS);
+      add(active, box.top);
     }
   }
-  if (scroller.scrollTop > 0) for (const row of scroller.querySelectorAll(ROWS)) {
-    const box = row.getBoundingClientRect();
-    if (box.height <= 0 || box.bottom <= view.top) continue;
-    if (box.top >= view.bottom) {
-      if (first) break;
-      continue;
-    }
+  if (scroller.scrollTop > 0) for (const [row, box] of rowsInView(scroller, view)) {
     if ((first === active && row.contains(active)) || row.closest(".sticky-ancestor")) continue;
     if (box.top < view.top - 0.5) {
       const body = row.querySelector(":scope > .block-main");
@@ -98,13 +131,13 @@ function visiblePlaces(scroller: HTMLElement) {
       continue;
     }
     first ??= row;
-    places.push(new Candidate(rowId(row), box.top - view.top));
+    add(row, box.top);
   }
   if (covering) {
     first ??= covering;
-    places.push(new Candidate(rowId(covering), covering.getBoundingClientRect().top - view.top));
+    add(covering, covering.getBoundingClientRect().top);
   }
-  return { first, places };
+  return { first, places, host };
 }
 
 // The same lookup serves replacement, return from a reload, and route restore. Bound the
@@ -113,15 +146,16 @@ function findPlace(scroller: HTMLElement, places: Candidate[]) {
   const ranks = new Map<string, number>();
   for (let i = places.length - 1; i >= 0; i--) ranks.set(places[i].id, i);
   let best = places.length;
-  let row: Element | null = null;
+  let copies: Element[] = [];
   for (const candidate of scroller.querySelectorAll(ROWS)) {
     const rank = ranks.get(rowId(candidate));
-    if (rank === undefined || rank >= best || candidate.closest(".sticky-ancestor")) continue;
-    row = candidate;
+    if (rank === undefined || rank > best || candidate.closest(".sticky-ancestor")) continue;
+    if (rank < best) copies = [];
+    copies.push(candidate);
     best = rank;
-    if (!best) break;
   }
-  return { row, place: places[best] };
+  const place = places[best];
+  return { row: place?.nearest(scroller, copies) ?? null, place };
 }
 
 /** Hold the reader's place in `scroller` until the returned release (its unmount). One hold per scroller. */
@@ -132,11 +166,13 @@ export function holdReadingPlace(scroller: HTMLElement): () => void {
   let clamped = false;
   // The scrollTop the hold last saw or wrote: any other value is someone else's scroll, which moves the place.
   let known = scroller.scrollTop;
+  let range = scroller.scrollHeight;
   let frame: (() => void) | undefined;
   const capture = () => {
     frame?.();
     frame = undefined;
     known = scroller.scrollTop;
+    range = scroller.scrollHeight;
     interrupted = undefined;
     clamped = false;
     view = visiblePlaces(scroller);
@@ -149,11 +185,12 @@ export function holdReadingPlace(scroller: HTMLElement): () => void {
     if (top < known && Math.abs(top - (scroller.scrollHeight - scroller.clientHeight)) <= 1) { known = top; clamped = true; return false; }
     return true;
   };
-  const hold = { place: () => view.places.length ? new ReadingPlace(view.places) : null, capture, layout: 0 };
+  const hold = { place: () => { if (frame) capture(); return view.places.length ? new ReadingPlace(view.places) : null; }, capture, layout: 0 };
   const restore = () => {
     hold.layout++;
     if (moved()) { capture(); return; }
-    if (touching.has(scroller)) return;
+    // The finger owns the view: what it shows now is the place, unless its row is away for a moment.
+    if (touching.has(scroller)) { if (view.first && scroller.contains(view.first)) capture(); return; }
     const preferred = view.places[0];
     let row = view.first;
     let place = preferred;
@@ -164,6 +201,7 @@ export function holdReadingPlace(scroller: HTMLElement): () => void {
     } else if (row && !scroller.contains(row)) {
       const active = scroller.ownerDocument.activeElement;
       if (row.matches(EDITOR) && active?.matches(EDITOR) && scroller.contains(active) && rowId(active) === preferred.id) row = active;
+      else if (view.host && scroller.contains(view.host) && rowId(view.host) === preferred.id) row = view.host;
       else ({ row, place } = findPlace(scroller, view.places));
     }
     const gap = clamped;
@@ -178,8 +216,9 @@ export function holdReadingPlace(scroller: HTMLElement): () => void {
       scroller.scrollTop += displacement;
       known = scroller.scrollTop;
     }
-    if (place !== preferred) view = visiblePlaces(scroller);
-    else view.first = row;
+    const grown = range !== (range = scroller.scrollHeight);
+    if (place !== preferred || grown) view = visiblePlaces(scroller);
+    if (place === preferred) view = { ...view, first: row, places: [preferred, ...view.places.filter(other => other.id !== preferred.id)] };
   };
   const scrolled = () => { if (moved()) frame ??= requestFrame(scroller, capture); };
   const resize = newResizeObserver(scroller, restore);

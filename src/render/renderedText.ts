@@ -14,6 +14,7 @@ import type { JSX } from "solid-js";
 
 import { blockRegions, isQuarantined, parseBlock, type BlockRegions } from "../text/parse";
 import { calloutParts } from "./previewItems";
+import { hiccupToHtml } from "./hiccup";
 import { createExpansionGate, expandTemplate, templateExpansionSize, MACRO_EXPANSION_LIMIT_LABEL, MAX_MACRO_EXPANSION_DEPTH } from "../text/expansionBudget";
 import { typographic } from "../text";
 import { isRenderHiddenProp, propertyKeyNorm, propertyValueFace } from "./block";
@@ -35,119 +36,87 @@ export function literalBodySpan(text: string, span: Span | undefined): Span | un
   return [span[0] + delimiter, span[1] - delimiter];
 }
 
-export type RenderedPieceMeta =
-  | { kind: "plain"; span: Span; spanMap?: SpanMap; hostSpan?: Span }
-  | { kind: "coarse"; span?: Span; fallbackSelector?: string; writeSpan?: Span; writeSpanMap?: SpanMap; noWrite?: true; hostSpan?: Span; /** Text is source: only the drawing proves it. */ drawn?: true }
-  | { kind: "chrome"; selector: string; writeSpan?: Span };
-
-export interface RenderedPiece { start: number; end: number; text: string; meta: RenderedPieceMeta }
+/** Which Replace may write a piece: any; only a single one, at the drawn place; only Replace All; none. */
+export type PieceWrite = "any" | "single" | "all" | "none";
+/** The element that draws a run of pieces: the one with this source `span`, or this property's row; `selector` narrows it. */
+export interface PieceHost { span?: Span; property?: string; selector?: string }
+/** One run of the text Find searches: the block's bytes it copies (if any), who may write them, and what draws it. */
+export interface RenderedPiece { start: number; end: number; text: string; write: PieceWrite; span?: Span; map?: SpanMap; host?: PieceHost }
 
 interface PieceCollector {
-  buf: RenderedPiece[]; quarantined: boolean; format: Format; regions: () => BlockRegions; rawBytes: () => Uint8Array;
-  forceCoarse?: { span?: Span; keepWrite: boolean }; hostSpan?: Span; callout?: { lead: Inline; span?: Span; text: string; empty: boolean };
+  buf: RenderedPiece[]; format: Format; regions: () => BlockRegions;
+  /** The source being drawn (the block, or one property value) and its first byte in the block. */
+  bytes: () => Uint8Array; base: number;
+  locked: boolean; host?: PieceHost;
 }
 
 let collector: PieceCollector | null = null;
 
-function emit(text: string, meta: RenderedPieceMeta): string {
+function emit(text: string, write: PieceWrite = "none", span?: Span, host?: PieceHost, map?: SpanMap): string {
   if (collector && text) {
-    const fc = collector.forceCoarse, deny = collector.quarantined || (fc && !fc.keepWrite), hs = collector.hostSpan;
-    const w = !deny && (meta.kind === "plain" ? { writeSpan: meta.span, writeSpanMap: meta.spanMap }
-      : meta.kind === "coarse" && meta.writeSpan ? { writeSpan: meta.writeSpan, writeSpanMap: meta.writeSpanMap } : undefined);
-    const drawn = meta.kind === "coarse" && meta.drawn ? { drawn: true as const } : undefined;
-    const resolved: RenderedPieceMeta = fc ? { kind: "coarse", span: fc.span, ...(deny ? { noWrite: true as const } : w), ...drawn }
-      : deny && meta.kind === "coarse" ? { kind: "coarse", span: meta.span, fallbackSelector: meta.fallbackSelector, noWrite: true } : meta;
-    collector.buf.push({ start: 0, end: 0, text, meta: hs && (resolved.kind === "plain" || resolved.kind === "coarse") ? { ...resolved, hostSpan: hs } : resolved });
+    const { base, locked } = collector;
+    collector.buf.push({ start: 0, end: 0, text, write: locked || !span ? "none" : write, host: collector.host ?? host,
+      span: span && [base + span[0], base + span[1]], map: map?.length ? map.map(([t, s, n]) => [t, base + s, n]) : undefined });
   }
   return text;
 }
-const coarse = (text: string, span?: Span, fallbackSelector?: string, writeSpan?: Span, writeSpanMap?: SpanMap) =>
-  emit(text, { kind: "coarse", span, fallbackSelector, writeSpan, writeSpanMap });
-const noWrite = (text: string, span?: Span, fallbackSelector?: string) =>
-  emit(text, { kind: "coarse", span, fallbackSelector, noWrite: true });
+/** Text whose drawing is not its source: found, never written. */
+const drawn = (text: string, span?: Span, selector?: string) => emit(text, "none", undefined, { span, selector });
 
-/** Byte equality of drawn text with its source runs: the one proof that drawn text is written text. */
-export function proveRuns(textBytes: Uint8Array, rawBytes: Uint8Array, span: Span, spanMap?: SpanMap): SpanMap | null {
-  const runs: SpanMap = spanMap?.length ? spanMap : [[0, span[0], span[1] - span[0]]];
-  for (const [t, s, len] of runs) {
-    if (t + len > textBytes.length || s + len > rawBytes.length) return null;
-    for (let i = 0; i < len; i++) if (textBytes[t + i] !== rawBytes[s + i]) return null;
-  }
-  return runs;
+/** Collect `fn`'s pieces under an element (drawn by `outer`, when one is already open) or another source. */
+function within<T>(scope: Partial<PieceCollector>, fn: () => T, outer: PieceHost | null | undefined = collector?.host): T {
+  if (!collector) return fn();
+  const prev = collector;
+  collector = { ...prev, ...scope, host: outer ?? scope.host, locked: prev.locked || !!scope.locked };
+  try { return fn(); } finally { collector = prev; }
 }
 
-/** Where `sub` sits in `hay[s0..s1]` when it occurs there exactly once, else -1: the one locator inside a coarse span. */
-export function findUniqueBytes(hay: Uint8Array, sub: Uint8Array, s0: number, s1: number): number {
-  let found = -1;
-  for (let i = Math.max(0, s0), end = Math.min(hay.length, s1) - sub.length; sub.length && i <= end; i++) {
-    if (sub.every((b, j) => hay[i + j] === b)) { if (found >= 0) return -1; found = i; }
+/** Where `text` is written inside the construct at `span`: its only occurrence there. */
+function sourceIn(text: string, span: Span | undefined): Span | undefined {
+  if (!collector || !span || !text) return undefined;
+  const sub = UTF8.encode(text), hay = collector.bytes();
+  let found: Span | undefined;
+  for (let i = span[0], end = Math.min(hay.length, span[1]) - sub.length; i <= end; i++) {
+    if (sub.every((b, j) => hay[i + j] === b)) { if (found) return undefined; found = [i, i + sub.length]; }
   }
   return found;
 }
 
-/** Markup (HTML and hiccup) Find text is the source, so only the mounted drawing proves a hit is drawn text;
- *  single Replace writes it where the block's own drawing proves it, Replace All and an open editor skip it. */
-const markup = (text: string, span?: Span, writeSpan?: Span) =>
-  emit(text, { kind: "coarse", span, writeSpan, drawn: true });
+/** What an HTML run draws no text for: comments, elements the sanitizer drops whole, tags. Then one character reference. */
+const HTML_UNDRAWN = /<!--[\s\S]*?(?:-->|$)|<(style|script|title|template|noscript|iframe|svg|math|audio|video|noembed|noframes|xmp|plaintext)\b[\s\S]*?(?:<\/\1\s*>|$)|<[A-Za-z/?!](?:"[^"]*"|'[^']*'|[^"'>])*(?:>|$)|(&(?:#\w+|\w+);?)/gi;
 
-function emitHtml(text: string, span: Span | undefined): string {
-  if (!collector || !text) return text;
-  let base = -1;
-  if (span && !collector.quarantined) {
-    const tb = UTF8.encode(text);
-    base = span[1] - span[0] === tb.length ? span[0] : findUniqueBytes(collector.rawBytes(), tb, span[0], span[1]);
-  }
-  let i = 0, textStart = 0, byteOff = 0;
-  const flush = (end: number) => {
-    if (end <= textStart) return;
-    const seg = text.slice(textStart, end), len = UTF8.encode(seg).length;
-    if (base >= 0) markup(seg, span, [base + byteOff, base + byteOff + len]);
-    else noWrite(seg, span);
-    byteOff += len;
+/** The text `html` draws. Single Replace writes it where the drawing proves it; Replace All and an open editor skip it. */
+function htmlText(html: string, span: Span | undefined): string {
+  if (!collector) return html;
+  const host = { span }, whole = sourceIn(html, span);
+  let out = "", from = 0, byte = 0;
+  const text = (to: number) => {
+    const run = html.slice(from, to), n = UTF8.encode(run).length;
+    out += emit(run, "single", whole ? [whole[0] + byte, whole[0] + byte + n] : sourceIn(run, span), host);
+    byte += n;
   };
-  while (i < text.length) {
-    if (text[i] === "<" && (text.startsWith("<!--", i) || (i + 1 < text.length && /[A-Za-z/?!]/.test(text[i + 1])))) {
-      flush(i);
-      let end = text.length;
-      if (text.startsWith("<!--", i)) { const close = text.indexOf("-->", i + 4); if (close >= 0) end = close + 3; }
-      else for (let j = i + 2, q = ""; j < text.length; j++) {
-        const ch = text[j];
-        if (q) { if (ch === q) q = ""; } else if (ch === '"' || ch === "'") q = ch; else if (ch === ">") { end = j + 1; break; }
-      }
-      const tag = text.slice(i, end);
-      noWrite(tag, span);
-      byteOff += UTF8.encode(tag).length;
-      i = textStart = end;
-      continue;
-    }
-    i++;
+  for (const m of html.matchAll(HTML_UNDRAWN)) {
+    text(m.index);
+    from = m.index + m[0].length;
+    byte += UTF8.encode(m[0]).length;
+    if (m[2]) out += emit(new DOMParser().parseFromString(m[2], "text/html").body.textContent ?? "", "none", undefined, host);
   }
-  flush(text.length);
-  return text;
+  text(html.length);
+  return out;
 }
 
 function footnoteNameSpan(span: Span | undefined, name: string): Span | undefined {
   if (!collector || !span || !name) return undefined;
-  const rb = collector.rawBytes(), len = UTF8.encode(name).length;
+  const rb = collector.bytes(), len = UTF8.encode(name).length;
   let i = span[0];
   while (i < span[1] && (rb[i] === 32 || rb[i] === 9)) i++;
   const pre = rb[i] === 91 && rb[i + 1] === 94 ? 2
     : rb[i] === 91 && rb[i + 1] === 102 && rb[i + 2] === 110 && rb[i + 3] === 58 ? 4 : 0;
   return pre && i + pre + len <= span[1] ? [i + pre, i + pre + len] : undefined;
 }
-
-function withCoarse<T>(span: Span | undefined, keepWrite: boolean, fn: () => T): T {
-  if (!collector) return fn();
-  const prev = collector.forceCoarse;
-  collector.forceCoarse = { span: prev?.span ?? span, keepWrite: (prev?.keepWrite ?? true) && keepWrite };
-  try { return fn(); } finally { collector.forceCoarse = prev; }
-}
-
-function withHostSpan<T>(span: Span | undefined, fn: () => T): T {
-  if (!collector || !span || collector.hostSpan) return fn();
-  collector.hostSpan = span;
-  try { return fn(); } finally { collector.hostSpan = undefined; }
-}
+/** A footnote's name is written at its reference and its definition, so only Replace All, which changes both, writes it. */
+const footnoteName = (b: { name: string; span?: Span }, selector?: string) =>
+  emit("[") + emit(b.name, "all", footnoteNameSpan(b.span, b.name), { span: b.span, selector }) + emit("]");
 
 /** The `<…>`(active) / `[…]`(inactive) display text of a timestamp inline —
  *  shared with the renderer (render/inline.tsx) so there is one formatter.
@@ -344,35 +313,24 @@ export function shownInline<C>(nodes: Inline | Inline[], o: RenderedTextOptions 
     switch (s.k) {
       case "plain": {
         if (!o) return p!.plain(context!, s);
-        if (literal && collector?.callout?.lead === s) {
-          const { span, text, empty } = collector.callout, pre = s.text.slice(0, s.text.length - text.length), preBytes = UTF8.encode(pre).length;
-          const wMap = s.span_map?.flatMap(([t, src, len]) => {
-            const cut = Math.max(0, preBytes - t);
-            return cut < len ? [[t + cut - preBytes, src + cut, len - cut] as [number, number, number]] : [];
-          });
-          out += noWrite(pre, empty ? span : undefined, empty ? ".callout-title" : undefined)
-            + (text ? coarse(text, span, ".callout-title", s.span && [s.span[0] + preBytes, s.span[1]], wMap) : "");
-          break;
-        }
-        out += literal && s.span && !collector?.quarantined
-          ? emit(s.text, { kind: "plain", span: s.span, spanMap: s.span_map }) : noWrite(literal ? s.text : typographic(s.text), s.span);
+        out += literal ? emit(s.text, "any", s.span, undefined, s.span_map) : typographic(s.text);
         break;
       }
       case "code":
       case "verbatim": {
         if (!o) return p!.literal(context!, s);
-        const body = collector && !collector.quarantined ? literalBodySpan(s.text, s.span) : undefined;
-        out += body ? emit(s.text, { kind: "plain", span: body }) : noWrite(s.text, s.span);
+        const body = literalBodySpan(s.text, s.span);
+        out += body ? emit(s.text, "any", body) : drawn(s.text, s.span);
         break;
       }
-      case "inline_html": if (!o) return p!.inline_html(context!, s); out += emitHtml(s.text, s.span); break;
-      case "target": if (!o) return p!.target(context!, s); out += coarse(s.text, s.span); break;
+      case "inline_html": if (!o) return p!.inline_html(context!, s); out += htmlText(s.text, s.span); break;
+      case "target": if (!o) return p!.target(context!, s); out += emit(s.text, "any", sourceIn(s.text, s.span), { span: s.span }); break;
       case "break":
-      case "hardbreak": if (!o) return p!.br(context!, s); out += noWrite("\n", s.span); break;
+      case "hardbreak": if (!o) return p!.br(context!, s); out += emit("\n"); break;
       case "tag":
         if (!o) return p!.tag(context!, s);
         if (o.removeTags) break;
-        out += noWrite("#", s.span) + withCoarse(s.span, false, () => shownInline(s.children, o));
+        out += within({ host: { span: s.span }, locked: true }, () => emit("#") + shownInline(s.children, o));
         break;
       case "emphasis": if (!o) return p!.group(context!, s, style[(s as Extract<Inline, { k: "emphasis" }>).emph]);
       // fall through
@@ -389,27 +347,31 @@ export function shownInline<C>(nodes: Inline | Inline[], o: RenderedTextOptions 
         if (!o) return p!.link(context!, s);
         const mark = collector?.buf.length ?? 0;
         const explicit = s.full.startsWith("![") || (s.full.startsWith("[") && (!s.full.startsWith("[[") || s.full.includes("][") || !s.full.endsWith("]]")));
-        const label = s.label?.length
-          ? (!explicit ? withCoarse(s.span, false, () => shownInline(s.label!, o))
-            : !s.image && s.url.type !== "block_ref" ? withHostSpan(s.span, () => shownInline(s.label!, o))
-            : withCoarse(s.span, true, () => shownInline(s.label!, o)))
-          : "";
+        // A loaded image draws no caption, so only its own element may prove one; a property value marks no such element.
+        const value = collector?.host?.property !== undefined;
+        const label = s.label?.length ? within({ host: { span: s.span }, locked: !explicit || (s.image && value) }, () => shownInline(s.label!, o),
+          s.image && !value ? null : undefined) : "";
         if (label) out += label;
         else {
           if (collector) collector.buf.length = mark;
-          out += noWrite(s.url.type === "page_ref" ? (o.stripLinks ? s.url.v : `[[${s.url.v}]]`)
+          out += drawn(s.url.type === "page_ref" ? (o.stripLinks ? s.url.v : `[[${s.url.v}]]`)
             : s.url.type === "block_ref" ? resolvedBlockRefText(s.url.v, o) : linkDestination(s.url, s.full), s.span);
         }
         break;
       }
-      case "nested_link": if (!o) return p!.nested_link(context!, s); out += noWrite(o.stripLinks ? s.content : `[[${s.content}]]`, s.span); break;
-      case "macro": if (!o) return p!.macro(context!, s); out += noWrite(resolvedMacroText(s.name, s.args, o), s.span); break;
-      case "latex": if (!o) return p!.latex(context!, s); out += noWrite(latexInlineText(s, o), s.span); break;
-      case "timestamp": if (!o) return p!.timestamp(context!, s); out += noWrite(timestampText(s).text, s.span, ".date-chip"); break;
-      case "fnref": if (!o) return p!.fnref(context!, s); out += noWrite("[") + coarse(s.name, s.span, undefined, footnoteNameSpan(s.span, s.name)) + noWrite("]"); break;
-      case "email": if (!o) return p!.email(context!, s); out += coarse(typeof s.text === "string" ? s.text : emailText(s.text), s.span); break;
-      case "entity": if (!o) return p!.entity(context!, s); out += noWrite(s.unicode, s.span); break;
-      case "hiccup": if (!o) return p!.hiccup(context!, s); out += markup(s.v, s.span); break;
+      case "nested_link": if (!o) return p!.nested_link(context!, s); out += drawn(o.stripLinks ? s.content : `[[${s.content}]]`, s.span); break;
+      case "macro": if (!o) return p!.macro(context!, s); out += drawn(resolvedMacroText(s.name, s.args, o), s.span); break;
+      case "latex": if (!o) return p!.latex(context!, s); out += drawn(latexInlineText(s, o), s.span); break;
+      case "timestamp": if (!o) return p!.timestamp(context!, s); out += drawn(timestampText(s).text, s.span, ".date-chip"); break;
+      case "fnref": if (!o) return p!.fnref(context!, s); out += footnoteName(s); break;
+      case "email": {
+        if (!o) return p!.email(context!, s);
+        const text = typeof s.text === "string" ? s.text : emailText(s.text);
+        out += emit(text, "any", sourceIn(text, s.span), { span: s.span });
+        break;
+      }
+      case "entity": if (!o) return p!.entity(context!, s); out += drawn(s.unicode, s.span); break;
+      case "hiccup": if (!o) return p!.hiccup(context!, s); out += hiccupText(s); break;
       default: if (!o) return undefined;
     }
     next = xs[i++];
@@ -417,22 +379,27 @@ export function shownInline<C>(nodes: Inline | Inline[], o: RenderedTextOptions 
   return out;
 }
 
-/** A property value's pieces: its text is the source, and only the text its row draws as plain text is written. */
+/** Hiccup is drawn as its HTML, or as written when it has none. */
+const hiccupText = (s: { v: string; span?: Span }) => {
+  const html = collector && hiccupToHtml(s.v);
+  return html === null ? emit(s.v, "single", s.span, { span: s.span }) : htmlText(html, s.span);
+};
+
+/** The inline run of a one-line text (a property value, a breadcrumb); empty when it has none and is drawn as written. */
+export function inlineRun(text: string, format: Format): Inline[] {
+  return parseBlock(text, format === "org").flatMap(b => isInlineFlow(b) ? b.inline : []);
+}
+
+/** The text a property row draws for its value (`propertyValueFace`). `base` is the value's first byte in the block, if known. */
 function propertyValue(key: string, value: string, base: number | undefined, o: RenderedTextOptions): string {
-  const c = collector!, selector = ".block-properties .prop-value", bytes = UTF8.encode(value), text = new TextDecoder();
-  const face = base === undefined ? [] : propertyValueFace(key, value, c.format, o.linkableProperties ?? []);
-  const runs: [number, number][] = face === "literal" ? [[0, bytes.length]] : face !== "inline" ? []
-    : renderedBlockText(value, c.format, o, "pieces").pieces.flatMap(p => {
-      const proved = p.meta.kind === "plain" ? proveRuns(UTF8.encode(p.text), bytes, p.meta.span, p.meta.spanMap) : null;
-      return (proved ?? []).map(([, s, len]): [number, number] => [s, s + len]);
-    }).sort((a, b) => a[0] - b[0]);
-  let pos = 0;
-  for (const [s, e] of [...runs, [bytes.length, bytes.length]]) {
-    emit(text.decode(bytes.subarray(pos, s)), { kind: "chrome", selector });
-    emit(text.decode(bytes.subarray(s, e)), { kind: "chrome", selector, writeSpan: [base! + s, base! + e] });
-    pos = e;
-  }
-  return value;
+  const { format } = collector!, bytes = UTF8.encode(value), face = propertyValueFace(key, value, format, o.linkableProperties ?? []);
+  // An icon's path names a file: Replace leaves it alone.
+  const path = face === "icon" && /\/|\.\w+$/.test(value);
+  return within({ host: { property: key, selector: ".prop-value" }, base: base ?? 0, bytes: () => bytes, locked: base === undefined || path }, () => {
+    if (typeof face !== "string") return emit(face.join(", "));
+    const run = face === "inline" ? inlineRun(value, format) : [];
+    return run.length ? shownInline(run, o) : emit(value, "any", [0, bytes.length]);
+  });
 }
 
 function emailText(v: unknown): string {
@@ -443,37 +410,36 @@ function emailText(v: unknown): string {
   return "";
 }
 
-function joinBlockLines(blocks: Block[], o: RenderedTextOptions): string[] {
-  const out: string[] = [];
+function joinBlockLines(blocks: Block[], o: RenderedTextOptions, out: string[] = []): string[] {
   for (const b of blocks) {
     const mark = collector?.buf.length ?? 0;
     const ls = shownBlock(b, o);
     if (!ls.length) { if (collector) collector.buf.length = mark; continue; }
-    if (collector && out.length) collector.buf.splice(mark, 0, { start: 0, end: 0, text: "\n", meta: { kind: "coarse" } });
+    if (collector && out.length) collector.buf.splice(mark, 0, newline());
     out.push(...ls);
   }
   return out;
 }
+const newline = (): RenderedPiece => ({ start: 0, end: 0, text: "\n", write: "none" });
 
 function listItemLines(item: ListItem, depth: number, o: RenderedTextOptions, index: number): string[] {
   const pad = "  ".repeat(depth), bullet = item.ordered ? `${item.number ?? index + 1}. ` : "- ";
-  coarse(`${pad}${bullet}`);
+  emit(`${pad}${bullet}`);
   const bodyMark = collector?.buf.length ?? 0;
-  const head = item.name?.length ? shownInline(item.name, o) + coarse(": ") : "";
+  const head = item.name?.length ? shownInline(item.name, o) + emit(": ") : "";
   const body = joinBlockLines(item.content, o).join("\n");
   if (collector) for (const p of collector.buf.splice(bodyMark)) {
     if (!p.text.includes("\n")) { collector.buf.push(p); continue; }
-    const splitMeta: RenderedPieceMeta = p.meta.kind === "chrome" ? p.meta : { kind: "coarse", span: p.meta.span, noWrite: true };
-    p.text.split("\n").forEach((part, k) => { if (k) coarse(`\n${pad}  `); if (part) emit(part, splitMeta); });
+    p.text.split("\n").forEach((part, k) => { if (k) emit(`\n${pad}  `); if (part) collector!.buf.push({ ...p, text: part, write: "none", span: undefined }); });
   }
   const bodyLines = (head + body).split("\n");
   const lines = [`${pad}${bullet}${bodyLines[0] ?? ""}`, ...bodyLines.slice(1).map(l => `${pad}  ${l}`)];
-  item.items.forEach((child, i) => { coarse("\n"); lines.push(...listItemLines(child, depth + 1, o, i)); });
+  item.items.forEach((child, i) => { emit("\n"); lines.push(...listItemLines(child, depth + 1, o, i)); });
   return lines;
 }
 
 type Flow = "paragraph" | "heading" | "bullet";
-export type Blocks<C> = { [K in Exclude<Block["kind"], Flow | "src" | "example" | "drawer" | "directive" | "comment">]: (context: C, item: Extract<Block, { kind: K }>) => JSX.Element } & {
+export type Blocks<C> = { [K in Exclude<Block["kind"], Flow | "src" | "example" | "drawer" | "directive" | "comment" | "export" | "comment_block">]: (context: C, item: Extract<Block, { kind: K }>) => JSX.Element } & {
   flow(context: C, item: Extract<Block, { kind: Flow }>, size?: number | null): JSX.Element;
   fence(context: C, item: Extract<Block, { kind: "src" | "example" }>, lang: string): JSX.Element;
 };
@@ -488,39 +454,40 @@ export function shownBlock<C>(b: Block, o: RenderedTextOptions | null, p?: Block
     case "bullet": {
       if (!o) return p!.flow(context!, b);
       const prefix = b.kind === "paragraph" ? ""
-        : (b.marker ? emit(b.marker, { kind: "chrome", selector: ".block-marker" }) + coarse(" ") : "")
-          + (b.priority ? emit(`[#${b.priority}]`, { kind: "chrome", selector: ".block-priority" }) + coarse(" ") : "");
+        : (b.marker ? drawn(b.marker, undefined, ".block-marker") + emit(" ") : "")
+          + (b.priority ? drawn(`[#${b.priority}]`, undefined, ".block-priority") + emit(" ") : "");
       return (prefix + shownInline(b.inline, o)).split("\n");
     }
     case "src":
     case "example": {
       if (!o) return p!.fence(context!, b, "lang" in b ? b.lang : "");
       const body = b.code.replace(/\n$/, "");
-      const lb = collector && !collector.quarantined && b.span
+      const lb = collector && b.span
         ? collector.regions().literal_blocks.find(l => l.range[0] === b.span![0] && l.range[1] === b.span![1] && l.open_end < l.close_start) : undefined;
-      return coarse(body, b.span, isCalcLang("lang" in b ? b.lang : "") ? ".calc-in" : "code", lb && [lb.open_end, Math.min(lb.close_start, lb.open_end + UTF8.encode(body).length)]).split("\n");
+      return emit(body, "any", lb && [lb.open_end, Math.min(lb.close_start, lb.open_end + UTF8.encode(body).length)],
+        { span: b.span, selector: isCalcLang("lang" in b ? b.lang : "") ? ".calc-in" : "code" }).split("\n");
     }
     case "quote": {
       if (!o) return p!.quote(context!, b);
-      const prev = collector?.callout, parts = collector ? calloutParts(b) : undefined;
-      if (collector && parts) { const { text, empty } = parts.split(); collector.callout = { lead: parts.lead, span: b.span, text, empty }; }
-      try { return joinBlockLines(b.children, o); } finally { if (collector) collector.callout = prev; }
+      const callout = collector && calloutParts(b)?.split();
+      if (!callout) return joinBlockLines(b.children, o);
+      return joinBlockLines(callout.body, o, [within({ host: { span: b.span, selector: ":scope > .callout-title" } }, () => shownInline([callout.head, ...callout.markup], o))]);
     }
-    case "custom": return o ? (b.name.toLowerCase() === "query" ? withCoarse(b.span, false, () => joinBlockLines(b.children, o)) : joinBlockLines(b.children, o)) : p!.custom(context!, b);
-    case "list": return o ? b.items.flatMap((item, i) => { if (i) coarse("\n"); return listItemLines(item, 0, o, i); }) : p!.list(context!, b);
+    case "custom": return o ? (b.name.toLowerCase() === "query" ? within({ host: { span: b.span }, locked: true }, () => joinBlockLines(b.children, o)) : joinBlockLines(b.children, o)) : p!.custom(context!, b);
+    case "list": return o ? b.items.flatMap((item, i) => { if (i) emit("\n"); return listItemLines(item, 0, o, i); }) : p!.list(context!, b);
     case "table": {
       if (!o) return p!.table(context!, b);
-      const row = (cells: Inline[][]) => cells.map((c, idx) => (idx ? coarse(" | ") : "") + shownInline(c, o)).join("");
+      const row = (cells: Inline[][]) => cells.map((c, idx) => (idx ? emit(" | ") : "") + shownInline(c, o)).join("");
       const lines: string[] = [];
       if (b.header) lines.push(row(b.header));
-      for (const r of b.rows) { if (lines.length) coarse("\n"); lines.push(row(r)); }
+      for (const r of b.rows) { if (lines.length) emit("\n"); lines.push(row(r)); }
       return lines;
     }
     case "properties": {
       if (!o) return p!.properties(context!, b);
       if (o.removeProperties) return [];
       const c = collector, [s0, s1] = b.span ?? [0, 0];
-      const rows = c && !c.quarantined && !c.regions().quarantined && !isAnnotationProperties(b.props)
+      const rows = c && !c.locked && !c.regions().quarantined && !isAnnotationProperties(b.props)
         ? c.regions().properties.filter(rp => rp.line[0] >= s0 && rp.line[1] <= s1) : [];
       // Find reads the rows PropertyRows draws: one per key, at its first place, with its last value.
       const drawn = c ? [...new Map(b.props.map(([k], i) => [propertyKeyNorm(k), i])).values()] : b.props.map((_, i) => i);
@@ -528,20 +495,23 @@ export function shownBlock<C>(b: Block, o: RenderedTextOptions | null, p?: Block
       return drawn.flatMap(i => {
         const [k, v] = b.props[i];
         if (isRenderHiddenProp(k, o.hiddenProperties)) return [];
-        if (emitted++) coarse("\n");
+        if (emitted++) emit("\n");
         if (!c) return [`${k}:: ${v}`];
         const base = rows[i]?.key.toLowerCase() === k.toLowerCase() ? rows[i].value_range[0] : undefined;
-        return [emit(k, { kind: "chrome", selector: ".block-properties .prop-key" }) + emit(":: ", { kind: "coarse" }) + propertyValue(k, v, base, o)];
+        const key = propertyKeyNorm(k);
+        return [emit(key, "none", undefined, { property: key, selector: ".prop-key" }) + emit(":: ") + propertyValue(key, v, base, o)];
       });
     }
-    case "hr": return o ? [noWrite("---", b.span)] : p!.hr(context!, b);
-    case "displayed_math": return o ? noWrite(`$$\n${b.text}\n$$`, b.span).split("\n") : p!.displayed_math(context!, b);
-    case "raw_html": return o ? emitHtml(b.text, b.span).split("\n") : p!.raw_html(context!, b);
-    case "latex_env": return o ? noWrite(`\\begin{${b.name}}\n${b.content.replace(/\n$/, "")}\n\\end{${b.name}}`, b.span).split("\n") : p!.latex_env(context!, b);
-    case "footnote_def": return o ? [noWrite("[") + coarse(b.name, b.span, ":scope > .footnote-ref:first-child", footnoteNameSpan(b.span, b.name)) + noWrite("] ") + shownInline(b.inline, o)] : p!.footnote_def(context!, b);
-    case "hiccup": return o ? [markup(b.v, b.span)] : p!.hiccup(context!, b);
+    case "hr": return o ? [drawn("---", b.span)] : p!.hr(context!, b);
+    case "displayed_math": return o ? drawn(`$$\n${b.text}\n$$`, b.span).split("\n") : p!.displayed_math(context!, b);
+    case "raw_html": return o ? htmlText(b.text, b.span).split("\n") : p!.raw_html(context!, b);
+    case "latex_env": return o ? drawn(`\\begin{${b.name}}\n${b.content.replace(/\n$/, "")}\n\\end{${b.name}}`, b.span).split("\n") : p!.latex_env(context!, b);
+    case "footnote_def": return o ? [footnoteName(b, ":scope > .footnote-ref:first-child") + emit(" ") + shownInline(b.inline, o)] : p!.footnote_def(context!, b);
+    case "hiccup": return o ? [hiccupText(b)] : p!.hiccup(context!, b);
     case "drawer":
     case "directive":
+    case "export":
+    case "comment_block":
     case "comment": return o ? [] : null;
   }
 }
@@ -570,9 +540,9 @@ export function renderedBlockText(raw: string, format: Format, o: RenderedTextOp
   renderedBlockTextCallCount++;
   const blocks = parseBlock(raw, format === "org");
   const prev = collector;
-  let regionsCache: BlockRegions | undefined, rawBytesCache: Uint8Array | undefined;
+  let regions: BlockRegions | undefined, bytes: Uint8Array | undefined;
   const active: PieceCollector | null = output === "pieces"
-    ? { buf: [], quarantined: isQuarantined(blocks), format, regions: () => regionsCache ??= blockRegions(raw, format), rawBytes: () => rawBytesCache ??= UTF8.encode(raw) } : null;
+    ? { buf: [], locked: isQuarantined(blocks), format, regions: () => regions ??= blockRegions(raw, format), bytes: () => bytes ??= UTF8.encode(raw), base: 0 } : null;
   collector = active;
   try {
     const lines: string[] = [];
@@ -583,7 +553,7 @@ export function renderedBlockText(raw: string, format: Format, o: RenderedTextOp
       if (isInlineFlow(b) && blocks.length === 1 && ls.length === 1) {
         return active ? { text: ls[0], pieces: finalizePieces(active.buf, ls[0].length) } : output === "lines" ? ls : ls[0];
       }
-      if (active && lines.length) active.buf.splice(mark, 0, { start: 0, end: 0, text: "\n", meta: { kind: "coarse" } });
+      if (active && lines.length) active.buf.splice(mark, 0, newline());
       lines.push(...ls);
     }
     while (lines.length > 1 && !lines[lines.length - 1].trim()) lines.pop();
@@ -596,7 +566,7 @@ function finalizePieces(buf: RenderedPiece[], limit: number): RenderedPiece[] {
   const out: RenderedPiece[] = [];
   for (let i = 0, pos = 0; i < buf.length && pos < limit; i++) {
     const p = buf[i], take = Math.min(p.text.length, limit - pos);
-    if (take > 0) { out.push({ start: pos, end: pos + take, text: take === p.text.length ? p.text : p.text.slice(0, take), meta: take === p.text.length ? p.meta : { kind: "coarse" } }); pos += take; }
+    if (take > 0) { out.push({ ...p, start: pos, end: pos + take, text: p.text.slice(0, take) }); pos += take; }
   }
   return out;
 }

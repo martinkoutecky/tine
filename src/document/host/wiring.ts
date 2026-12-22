@@ -402,6 +402,22 @@ export function isDirty(name: string): boolean {
   return early.has(name) || !!host()?.isDirty(name);
 }
 
+/** What decides whether the window may add to a journal the user is drafting:
+ * its loaded instance, the file revision its text stands on, the block being
+ * edited there, and `held` when the text is not the user's alone (a conflict or
+ * an undelivered outside change). O(1), reactive. */
+export function journalDraft(name: string) {
+  const edited = editingId();
+  return {
+    instance: pageInstanceGeneration(name),
+    rev: baseRevFor(name) ?? null,
+    editing: edited && doc.byId[edited]?.page === name ? edited : null,
+    dirty: isDirty(name),
+    settling: isSaving(name) || isBlockMoving(name),
+    held: isConflicted(name) || !!host()?.holdsContent(name),
+  };
+}
+
 /** Sent and not yet answered. */
 export function isSaving(name: string): boolean {
   hostRevision();
@@ -509,13 +525,15 @@ export async function readUnsavedReport(): Promise<UnsavedReport> {
   }
   const byKey = new Map<string, UnsavedEntry>();
   const listedNames = new Set<string>();
+  const untaken = [...preUntaken, ...localUntakenEntries(c)], untakenNames = new Set(untaken.map((local) => local.name));
   for (const h of hostPages) {
     const name = c.nameOfKey(h.key) ?? loadedPageByPath(h.path)?.name ?? h.path;
-    const state: UnsavedState = h.conflict ? "Conflict" : h.failing ? "Not saved" : "Saving";
+    // Input the host has not taken is not being saved, whatever older text it is saving.
+    const state: UnsavedState = h.conflict ? "Conflict" : h.failing || untakenNames.has(name) ? "Not saved" : "Saving";
     byKey.set(h.key, { name, state, path: h.path, page: pageToDto(name) });
     listedNames.add(name);
   }
-  for (const local of [...preUntaken, ...localUntakenEntries(c)]) {
+  for (const local of untaken) {
     if (listedNames.has(local.name)) continue;
     const key = c.keyOf(local.name) ?? local.path ?? local.name;
     if (byKey.has(key)) continue;
@@ -1181,9 +1199,9 @@ async function landAliasDraft(c: HostClient, name: string, ownerPath: string): P
     const ownerText = c.doc.project(owner)?.dto;
     if (!draft || !ownerText || host() !== c || pageInstanceGeneration(name) !== generation
       || !c.isOpen(owner) || c.busy(owner) || c.conflicted(owner)) return;
-    // An editor open on the owner may hold input not yet in the store (an IME
-    // composition is DOM-local): replacing the owner's text under it would
-    // drop that input. The draft stays; its next edit lands again (P9).
+    // An editor open on the owner may hold input not yet in the store:
+    // replacing the owner's text under it would drop that input. The draft
+    // stays; its next edit lands again (P9).
     const editing = editingId();
     if (editing && doc.byId[editing]?.page === owner) return;
     const landed = landedAliasDrafts.get(name);
@@ -1250,8 +1268,8 @@ async function answerOwnerFlush(id: number, page: string, generation: number, al
   } catch {
     saved = false; // a failed barrier is unsaved text, never success
   }
-  // Text a component holds outside the document (an IME composition, a
-  // title or sheet-cell edit) is not saved by the barrier (review 5 R2).
+  // Text a component holds outside the document (a title or sheet-cell edit)
+  // is not saved by the barrier (review 5 R2).
   if (all ? doc.pages.some((p) => draftPinned(p.name)) : draftPinned(page)) saved = false;
   // A rebinding during the barrier leaves the request with no answer: the
   // owner it came from refuses its write (review 5 R3).

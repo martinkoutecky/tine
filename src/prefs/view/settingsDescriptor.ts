@@ -17,6 +17,7 @@ export type SettingDescriptor = {
   aliases?: string[];
   level?: "advanced";
   touchOnly?: true;
+  desktopOnly?: true;
   /** Open the installed plugin's settings form before finding its row. */
   pluginKey?: string;
 };

@@ -441,6 +441,47 @@ fn a_duplicate_day_fold_attributes_unsaved_input_opened_through_an_alias() {
     fs::remove_dir_all(root).unwrap();
 }
 
+/// A window opens `page` and types text the host holds unsaved. Returns the
+/// host's key for it.
+fn hold_unsaved<M: serde::Serialize>(
+    store: &Store,
+    host: &PageHost,
+    mail: &mpsc::Receiver<M>,
+    page: &PageId,
+    title: &str,
+) -> String {
+    let window = serde_json::to_value(host.window_reloaded()).unwrap();
+    let session = window["session"].as_u64().unwrap();
+    let id = window["nextId"].as_u64().unwrap();
+    let opened = host.open(session, id, page, title).unwrap();
+    let opened = serde_json::to_value(opened).unwrap();
+    let key = opened["key"].as_str().unwrap();
+    let answer = |id| loop {
+        let mail = mail.recv_timeout(Duration::from_secs(10)).unwrap();
+        let mail = serde_json::to_value(mail).unwrap();
+        if mail["answer"]["id"].as_u64() == Some(id) {
+            break mail;
+        }
+    };
+    let opened = answer(id);
+    let version = opened["page"]["version"].as_u64().unwrap();
+    let mut edited = store.page(page).unwrap().doc;
+    edited.pre_block = Some("Unsaved input\n".into());
+    // Input typed against an earlier version stays with the host for review.
+    host.submit(
+        session,
+        id + 1,
+        key,
+        &edited,
+        version - 1,
+        None,
+        &[tine_store::EditKind::SaveBlock],
+    )
+    .unwrap();
+    assert_eq!(answer(id + 1)["answer"]["took"], true);
+    key.to_owned()
+}
+
 fn assert_unsaved_duplicate_day(
     root: &Path,
     blocked: usize,
@@ -474,38 +515,9 @@ fn assert_unsaved_duplicate_day(
 
     let participant = PageId::from([keeper, stray][blocked]);
     let page = live_path(participant.as_str());
-    let window = serde_json::to_value(host.window_reloaded()).unwrap();
-    let session = window["session"].as_u64().unwrap();
-    let id = window["nextId"].as_u64().unwrap();
-    let opened = host
-        .open(session, id, &participant, &days[0].title)
-        .unwrap();
-    let opened = serde_json::to_value(opened).unwrap();
-    let key = opened["key"].as_str().unwrap();
-    let answer = |id| loop {
-        let mail = serde_json::to_value(rx.recv_timeout(Duration::from_secs(10)).unwrap()).unwrap();
-        if mail["answer"]["id"].as_u64() == Some(id) {
-            break mail;
-        }
-    };
-    let opened = answer(id);
-    let version = opened["page"]["version"].as_u64().unwrap();
-    let mut edited = store.page(&participant).unwrap().doc;
-    edited.pre_block = Some("Unsaved input\n".into());
-    // Input typed against an earlier version stays with the host for review.
-    host.submit(
-        session,
-        id + 1,
-        key,
-        &edited,
-        version - 1,
-        None,
-        &[tine_store::EditKind::SaveBlock],
-    )
-    .unwrap();
-    assert_eq!(answer(id + 1)["answer"]["took"], true);
+    let key = hold_unsaved(&store, &host, &rx, &participant, &days[0].title);
     if page != participant {
-        host.respell_for_tests(key, &participant, &page);
+        host.respell_for_tests(&key, &participant, &page);
         assert_eq!(host.read(&participant).unwrap().page, page);
     }
     let error = conflicts::resolve_duplicate_journal_day(
@@ -794,6 +806,41 @@ fn a_marker_resolution_with_a_host_writes_the_resolved_page() {
         "the marker bytes are not recoverable in conflict trash"
     );
     let _ = fs::remove_dir_all(hosted);
+}
+
+/// A marker resolution refuses while the page has unsaved typed text: the
+/// marked file stays as it was and the host keeps the text.
+#[test]
+fn a_marker_resolution_refuses_unsaved_input() {
+    let _integration_guard = crate::integration_lock();
+    let root = graph("markers-unsaved");
+    fs::write(root.join(MARKED), MARKED_TEXT).unwrap();
+    let before = tree(&root);
+    let app_data = tempfile::tempdir().unwrap();
+    let store = open(&root);
+    let (tx, rx) = mpsc::channel();
+    let host = PageHost::start(
+        &store,
+        app_data.path(),
+        "markers-unsaved",
+        tine_pagehost::DraftOwnership::Owned,
+        |_, _| {},
+        move |mail| drop(tx.send(mail)),
+    )
+    .unwrap();
+    let review = marker_review(&store);
+    let page = PageId::from(MARKED);
+    hold_unsaved(&store, &host, &rx, &page, "Marked");
+    let error = resolve_markers(&store, &host, &review)
+        .expect_err("the resolution must refuse unsaved input");
+    assert_eq!(error.kind(), std::io::ErrorKind::AlreadyExists);
+    assert_eq!(error.to_string(), "file changed on disk");
+    let held = host.read(&page).unwrap().bytes.unwrap();
+    assert!(held.starts_with(b"Unsaved input"));
+    drop(host);
+    store.close();
+    assert_eq!(tree(&root), before, "no file changed");
+    let _ = fs::remove_dir_all(root);
 }
 
 /// After a failed or killed resolution the resolved input reaches the page at

@@ -1624,7 +1624,7 @@ impl Store {
     /// proportional to the path length; no content read or graph parse.
     pub fn file_id(&self, area: Area, rel: &str) -> Result<FileId, StoreError> {
         if area == Area::Meta
-            && (rel.starts_with(".tine-") || rel == ".recycle" || rel.starts_with(".recycle/"))
+            && (rel.starts_with(".tine-") || crate::model::is_trash_rel(&format!("logseq/{rel}")))
         {
             return Err(StoreError::InvalidTarget(rel.into()));
         }
@@ -1669,7 +1669,7 @@ impl Store {
                 return Err(StoreError::TooLarge { limit, len });
             }
         }
-        let mut bytes = Vec::new();
+        let mut bytes = Vec::with_capacity(len as usize);
         if let Some(limit) = max_bytes {
             input
                 .take(limit.saturating_add(1))
@@ -2443,6 +2443,17 @@ pub enum LoadError {
     },
     /// Store closed while the caller waited.
     Closed,
+}
+
+/// What the user reads when the graph cannot be loaded.
+impl std::fmt::Display for LoadError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let reason = match self {
+            Self::Failed { reason } => reason,
+            Self::Closed => "it was closed",
+        };
+        write!(f, "the graph could not be loaded: {reason}")
+    }
 }
 
 /// A whole-graph request failed before returning a partial answer.
@@ -3514,6 +3525,10 @@ mod rev5_tests {
             .reconcile_raced(&std::collections::HashSet::from([path]));
         assert!(changes.try_recv().unwrap().is_none());
         assert!(matches!(store.whole_graph(), Err(LoadError::Failed { .. })));
+        assert_eq!(
+            store.whole_graph().err().unwrap().to_string(),
+            "the graph could not be loaded: injected failure"
+        );
 
         store.refresh(crate::Depth::Stamps).unwrap();
         assert!(store

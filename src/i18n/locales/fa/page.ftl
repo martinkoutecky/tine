@@ -1,4 +1,5 @@
 page-open-failed = این صفحه باز نشد: <code>{ $error }</code>
+page-journal-template-pending = پس از بارگیری گراف، ممکن است قالب روزنوشت شما اینجا نمایش داده شود.
 page-no-journals = در این گراف روزنوشتی پیدا نشد.
 page-no-journals-hint = مطمئن شوید یک گراف Logseq را باز کرده‌اید (پوشه‌ای با <code>journals/</code> و <code>pages/</code>). از <a>{ page-ui-open-graph }</a> استفاده کنید
 page-guide-read-only = صفحهٔ راهنمای همراه برنامه؛ فقط‌خواندنی و بدون نوشتن در گراف شما.

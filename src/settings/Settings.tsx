@@ -110,10 +110,9 @@ export function Settings(): JSX.Element {
   const [settingsPlatform] = createResource(platformKind);
   // Unknown native platforms fail closed: do not reveal a package host whose
   // platform policy could not be established (ADR 0052; master b89a9e77f).
-  const pluginsAvailable = () => {
-    const platform = readOr(settingsPlatform, undefined, "settings-platform");
-    return platform === "desktop" || platform === "android";
-  };
+  const hostPlatform = () => readOr(settingsPlatform, undefined, "settings-platform");
+  const onDesktop = () => hostPlatform() === "desktop";
+  const pluginsAvailable = () => onDesktop() || hostPlatform() === "android";
   // Sharing appears where quick share is on (DESIGN §5: off in shipped builds until its viewer is deployed).
   // A session-wide signal primed at graph load, not a resource: a resource read here would suspend the
   // whole dialog (GH #409), and a read per open inserted the tab after the list painted.
@@ -123,7 +122,7 @@ export function Settings(): JSX.Element {
     (entry.id !== "plugins" || pluginsAvailable()) && (entry.id !== "sharing" || sharingAvailable())));
   const matches = createMemo(() => {
     const query = settingsQuery();
-    return query.trim() ? rankedSettingMatches(settingEntries().filter((entry) => availableTabs().some((tab) => tab.id === entry.tab) && (touchPrimary() || !entry.touchOnly)), query) : [];
+    return query.trim() ? rankedSettingMatches(settingEntries().filter((entry) => availableTabs().some((tab) => tab.id === entry.tab) && (touchPrimary() || !entry.touchOnly) && (onDesktop() || !entry.desktopOnly)), query) : [];
   });
   // A setting whose field mounts after an async load (Developer tools waits for
   // the platform probe) is not in the DOM when the tab opens, so the lookup is
@@ -338,7 +337,7 @@ export function Settings(): JSX.Element {
                 <EditorTab search={revealedQuery()} />
               </Show>
               <Show when={tab() === "journals"}>
-                <JournalsTab search={revealedQuery()} />
+                <JournalsTab search={revealedQuery()} desktop={onDesktop()} />
               </Show>
               <Show when={tab() === "files"}>
                 <FilesTab search={revealedQuery()} />
@@ -886,7 +885,7 @@ function EditorTab(props: { search: string }): JSX.Element {
   );
 }
 
-function JournalsTab(props: { search: string }): JSX.Element {
+function JournalsTab(props: { search: string; desktop: boolean }): JSX.Element {
   const ready = filePref("keep_capture_ready");
   const [keepReady, setKeepReady] = createSignal(ready.defaultValue);
   // Quick-capture Enter behaviour (app-level setting, read by the capture window).
@@ -1007,15 +1006,14 @@ function JournalsTab(props: { search: string }): JSX.Element {
       <JournalTemplateField />
 
       <AdvancedSection tab="journals" forceOpen={advancedMatch("journals", props.search)}>
-        <Field
-          setting={settings["settings-ui-quick-capture-enter-key"]}
-
-        >
-          <Toggle on={captureEnterFiles()} onClick={toggleCaptureEnter} />
-        </Field>
-        <Field setting={settings["settings-capture-ready"]}>
-          <Toggle on={keepReady() === "on"} onClick={toggleKeepReady} />
-        </Field>
+        <Show when={props.desktop}>
+          <Field setting={settings["settings-ui-quick-capture-enter-key"]}>
+            <Toggle on={captureEnterFiles()} onClick={toggleCaptureEnter} />
+          </Field>
+          <Field setting={settings["settings-capture-ready"]}>
+            <Toggle on={keepReady() === "on"} onClick={toggleKeepReady} />
+          </Field>
+        </Show>
       </AdvancedSection>
 
       <Field

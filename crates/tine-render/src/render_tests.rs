@@ -271,7 +271,7 @@ mod tests {
     #[test]
     fn published_and_printed_hiccup_match_the_shared_sanitizer() {
         for (name, hiccup, html, _) in super::super::tests::hiccup_sanitize_cases() {
-            let want = tine_names::html_sanitize::sanitize(&html);
+            let want = tine_names::html_sanitize::sanitize(&html, false);
             let dir = tempfile::tempdir().unwrap();
             fs::create_dir_all(dir.path().join("pages")).unwrap();
             fs::write(
@@ -673,10 +673,11 @@ fn static_video_export_embeds_youtube_links_other_providers_and_keeps_provider_m
 }
 
 /// HTML export snippets (`@@html: …@@`) reach published pages, print/PDF, and
-/// sheet cells through the same sanitizer policy (`fixtures/html-sanitize-policy.json`)
-/// and `ExportUrl` rule as typed raw HTML and Hiccup, in both Markdown and Org.
+/// sheet cells through the policy's `export.snippet` list, which keeps all but
+/// scripts (D-20261222-XHT), and the same `ExportUrl` rule as typed raw HTML and
+/// Hiccup, in both Markdown and Org.
 #[test]
-fn export_snippets_follow_the_shared_sanitizer_policy() {
+fn export_snippets_keep_everything_but_scripts() {
     let html_snippets = [
         r#"<a href="javascript:alert(1)">js-link</a>"#,
         r#"<a href="data:text/html,<script>alert(1)</script>">data-link</a>"#,
@@ -693,6 +694,10 @@ fn export_snippets_follow_the_shared_sanitizer_policy() {
         r#"<audio src="../assets/clip.mp3"></audio>"#,
         r#"<audio src="vbscript:x"><source src="javascript:alert(1)"></audio>"#,
         r#"<script>steal()</script><img src="x" onerror="steal()">"#,
+        r#"<table border="1"><tr><td style="text-align:right">cell</td></tr></table>"#,
+        r#"<iframe src="https://www.youtube.com/embed/x" allowfullscreen></iframe>"#,
+        r#"<div style="display:none"><b>unclosed"#,
+        r#"</div></li></ul></main>closers"#,
     ];
 
     // 1. Unit parity against the shared sanitizer across Markdown and Org
@@ -711,7 +716,7 @@ fn export_snippets_follow_the_shared_sanitizer_policy() {
         files: None,
     };
     for snippet in html_snippets {
-        let want = tine_names::html_sanitize::sanitize(snippet);
+        let want = tine_names::html_sanitize::sanitize(snippet, true);
         let raw = format!("@@html: {snippet}@@");
         for org in [false, true] {
             let got = render_body_html(&body_blocks(&raw, org), org, &ctx, 0);
@@ -798,7 +803,6 @@ fn export_snippets_follow_the_shared_sanitizer_policy() {
         "vbscript:",
         "data:text/html",
         "data:image/png",
-        "data-asset=",
         "<script",
         "onerror",
         "steal()",
@@ -813,6 +817,11 @@ fn export_snippets_follow_the_shared_sanitizer_policy() {
         r#"<a rel="noopener noreferrer">js-link</a>"#,
         r#"<a rel="noopener noreferrer">data-link</a>"#,
         r#"<a rel="noopener noreferrer">vbs-link</a>"#,
+        r#"<table border="1"><tbody><tr><td style="text-align:right">cell</td></tr></tbody></table>"#,
+        r#"<iframe src="https://www.youtube.com/embed/x" allowfullscreen=""></iframe>"#,
+        // A block is closed on its own, so its bullet ends where it did.
+        r#"<div style="display:none"><b>unclosed</b></div></div></li>"#,
+        r#"<div class="b">closers</div></li>"#,
     ];
 
     for (surface, html) in [
@@ -825,7 +834,8 @@ fn export_snippets_follow_the_shared_sanitizer_policy() {
         let end = html[start..]
             .find("</main>")
             .map_or(html.len(), |i| start + i);
-        let body = &html[start..end];
+        // An authored `data-*` value stays as text; nothing in a page reads this one.
+        let body = &html[start..end].replace(r#" data-asset="javascript:alert(1)""#, "");
         for bad in forbidden {
             assert!(
                 !body.contains(bad),
@@ -854,6 +864,186 @@ fn export_snippets_follow_the_shared_sanitizer_policy() {
         "sheet cell leaked javascript:\n{sheet_body}"
     );
     store.close();
+}
+
+/// Publish `pages` (file name, text) and return the site's files and each
+/// page's printout, under `print:<page>`.
+fn site_and_prints(pages: &[(&str, &str)]) -> HashMap<String, String> {
+    let dir = tempfile::tempdir().unwrap();
+    fs::create_dir_all(dir.path().join("pages")).unwrap();
+    for (name, text) in pages {
+        fs::write(dir.path().join("pages").join(name), text).unwrap();
+    }
+    let store = Store::open(dir.path(), Default::default()).unwrap().0;
+    let whole = store.whole_graph().unwrap();
+    let corpus = whole.corpus(None, false);
+    let graph = RenderGraph::new(&corpus, &whole, &store, None);
+    let mut files = HashMap::<String, String>::new();
+    publish_graph(&graph, PageSelection::AllButOptedOut, &mut |name, bytes| {
+        files.insert(name.to_owned(), String::from_utf8(bytes.to_vec()).unwrap());
+        Ok(())
+    })
+    .unwrap();
+    for (name, _) in pages {
+        let page = name.split('.').next().unwrap();
+        let print = crate::print::page_print_html(&store, page, Default::default());
+        if let Some(html) = print.unwrap() {
+            files.insert(format!("print:{page}"), html);
+        }
+    }
+    store.close();
+    files
+}
+
+/// The part of a page or printout that holds the notes.
+fn notes_of(html: &str) -> &str {
+    let start = html.find("<h1 class=\"page\"").expect("page body");
+    let end = html[start..]
+        .find("</main>")
+        .map_or(html.len(), |i| start + i);
+    &html[start..end]
+}
+
+/// Tags pair up across the snippets of one block, around Tine's own markup, and
+/// a tag left open ends with its block.
+#[test]
+fn a_tag_may_open_in_one_snippet_and_close_in_another_of_its_block() {
+    let pairs = "- @@html: <b>@@ text @@html: </b>@@\n\
+- @@html: <div style=\"color:red\">@@ `code` $x$ [l](https://ok.test) @@html: </div>@@\n\
+- @@html: <details><summary>@@ more @@html: </summary>@@ **inside** @@html: </details>@@\n\
+- @@html: <section><textarea>@@ open\n\
+- next\n\
+- @@html: <a title=\"@@ x @@html: \" onclick=\"steal()\">@@ split\n";
+    let files = site_and_prints(&[("Pairs.md", pairs)]);
+    for surface in ["pairs.html", "print:Pairs"] {
+        let html = notes_of(&files[surface]);
+        for want in [
+            "<b> text </b>",
+            "<div style=\"color:red\"> <code class=\"inline-code\">code</code> <span class=\"math\">\\(x\\)</span> <a class=\"external-link\" href=\"https://ok.test\" rel=\"noopener noreferrer\">l</a> </div>",
+            "<details><summary> more </summary> <strong>inside</strong> </details>",
+            "<section><textarea> open</textarea></section></div></li>",
+            "next</div></li>",
+        ] {
+            assert!(html.contains(want), "[{surface}] missing {want}:\n{html}");
+        }
+        assert!(!html.contains("onclick"), "[{surface}]\n{html}");
+    }
+}
+
+/// Every place that renders a block's inline content, or its text, gives a
+/// snippet cleaned or not at all.
+#[test]
+fn no_surface_emits_a_raw_snippet() {
+    const ID: &str = "64b9c0e2-0000-0000-0000-000000000001";
+    let attack =
+        "@@html: <b>@@ seen @@html: </b><script>steal()</script><img src=x onerror=steal()>@@";
+    let source = format!(
+        "title:: Source @@html: <img src=x onerror=steal()>@@\n\n- TODO {attack}\n  id:: {ID}\n\t- child {attack}\n- | {attack} |\n- # {attack}\n- > {attack}\n- **{attack}** [{attack}](https://ok.test)\n"
+    );
+    let uses = format!(
+        "- (({ID}))\n- {{{{embed (({ID}))}}}}\n- {{{{query (task TODO)}}}}\n- {{{{embed (({ID}))}}}} beside {attack}\n- {{{{namespace Source}}}}\n"
+    );
+    let org = format!("* TODO {attack}\n** {{{{embed (({ID}))}}}} beside {attack}\n");
+    let files = site_and_prints(&[
+        ("Source.md", source.as_str()),
+        ("Uses.md", uses.as_str()),
+        ("UsesOrg.org", org.as_str()),
+    ]);
+    let mut cleaned = 0;
+    for (name, html) in &files {
+        if name.ends_with(".html") || name.starts_with("print:") {
+            let html = notes_of(html);
+            // As typed, the picture's `src` has no quotes; cleaned, it has.
+            for raw in ["<script", "<img src=x"] {
+                assert!(!html.contains(raw), "[{name}] {raw}\n{html}");
+            }
+            cleaned += html.matches("<b> seen </b><img src=\"x\">").count();
+        }
+    }
+    // Page, printout, reference, embed, query result; the block with its own
+    // snippet around an embed that holds one.
+    assert!(cleaned >= 20, "only {cleaned} cleaned snippets");
+    // Search text has no snippet at all (in bold or a link label the parser reads
+    // none, so there the marker is plain text, which the page's search escapes).
+    let index = &files["search-index.js"];
+    assert_eq!(index.matches(r#""text":"seen""#).count(), 5, "{index}");
+}
+
+/// A block that holds a snippet is cleaned whole, so everything the renderer
+/// itself writes must be in the snippet list. Each block is rendered twice,
+/// once with a word and once with a harmless snippet in the same place.
+#[test]
+fn tines_own_markup_survives_beside_a_snippet() {
+    let kitchen = [
+        include_str!("../../../src/fixtures/kitchen-sink.md"),
+        include_str!("../../../src/mock/graph/pages/kitchen-sink.md"),
+        "- unsafe: [a](javascript:x) ![b](javascript:x) ((missing)) [[Not There]] #missing\n\
+- contact: [mail](mailto:a@b.c) <a@b.c> [call](tel:123)\n\
+- typed: <kbd>k</kbd> <table><tr><td colspan=\"2\">c</td></tr></table>\n\
+- hiccup: [:table [:tr [:td {:style {:color \"red\"}} \"h\"]]]\n\
+- media: ![](../assets/a.mp4) ![](../assets/a.mp3) ![q's \"t\"](../assets/a.png)\n\
+- embeds: {{embed [[Some Page]]}} {{embed ((nope))}} {{namespace Some}} {{namespace None}} {{query (task WAITING)}} {{video https://vimeo.com/76979871}}\n",
+    ]
+    .concat();
+    let org = "* bold *b* /i/ _u_ +s+ ~v~ =c= x^{2} y_{1} \\alpha\n* link [[https://ok.test][l]] <2026-06-20 Sat>\n\
+* source\n#+BEGIN_SRC rust\nlet a = \"<b>\";\n#+END_SRC\n* quote\n#+BEGIN_QUOTE\nq\n#+END_QUOTE\n\
+* note\n#+BEGIN_NOTE\nn\n#+END_NOTE\n* example\n#+BEGIN_EXAMPLE\ne\n#+END_EXAMPLE\n* table\n| a | b |\n|---+---|\n| 1 | 2 |\n\
+* list\n1. one\n2. two\n- [X] done\n- term :: meaning\n* latex\n\\begin{equation}\nx\n\\end{equation}\n* foot[fn:1]\n[fn:1] text\n";
+    let with = |text: &str, mark: &str| -> String {
+        let lines: Vec<&str> = text.lines().collect();
+        let marked = lines.iter().enumerate().map(|(i, line)| {
+            let opens = line.trim_start().starts_with("- ") && !line.starts_with("- [")
+                || line.starts_with("* ");
+            // A reference shows its target's text, where a snippet has none.
+            let target = lines
+                .get(i + 1)
+                .is_some_and(|l| l.trim_start().starts_with("id::"));
+            if !opens || target {
+                return format!("{line}\n");
+            }
+            let text = line.trim_end();
+            format!("{text} {mark}{}\n", &line[text.len()..])
+        });
+        marked.collect()
+    };
+    let render = |mark: &str| {
+        let some = "- some page\n\t- TODO child of `it`\n";
+        site_and_prints(&[
+            ("Kitchen.md", with(&kitchen, mark).as_str()),
+            ("KitchenOrg.org", with(org, mark).as_str()),
+            ("Some Page.md", some),
+            ("Some Page___Below.md", "- below\n"),
+        ])
+    };
+    let (plain, snippet) = (render("SNIPPETHERE"), render("@@html: <wbr>@@"));
+    for surface in [
+        "kitchen.html",
+        "kitchenorg.html",
+        "print:Kitchen",
+        "print:KitchenOrg",
+    ] {
+        // "Referenced by" shows a block's text, where a snippet has none.
+        let want = notes_of(&plain[surface]).replace(" SNIPPETHERE</a></li>", "</a></li>");
+        let want = want.replace("SNIPPETHERE", "<wbr>").replace("&#39;", "'");
+        let got = notes_of(&snippet[surface]).replace(" rel=\"noopener noreferrer\"", "");
+        assert!(got.matches("<wbr>").count() > 10, "[{surface}] no snippets");
+        for (want, got) in want.split("<li id=").zip(got.split("<li id=")) {
+            // The parser writes a flag with an empty value: the same attribute.
+            let got = got
+                .replace(" controls=\"\"", " controls")
+                .replace(" allowfullscreen=\"\"", " allowfullscreen");
+            assert_eq!(
+                got, want,
+                "[{surface}] a snippet in this block removed or changed Tine's own markup. If the \
+                 renderer writes a new tag or attribute, add it to `export.snippet` in \
+                 fixtures/html-sanitize-policy.json."
+            );
+        }
+        assert_eq!(
+            want.matches("<li id=").count(),
+            got.matches("<li id=").count()
+        );
+    }
 }
 
 #[test]
@@ -909,7 +1099,7 @@ fn publish_graph_matches_favorites_and_welcome_by_page_key() {
     // KEY-C27: favorites match by page_key (case, boundary slash, Greek Final_Sigma, NFD).
     let index_js = &files["search-index.js"];
     let pages_json = index_js
-        .strip_prefix("window.__tinePages=")
+        .strip_prefix("var exports, module;\nwindow.__tinePages=")
         .unwrap()
         .split(";\nwindow.__tineBlocks=")
         .next()

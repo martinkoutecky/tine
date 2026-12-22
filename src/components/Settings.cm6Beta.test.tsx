@@ -37,7 +37,11 @@ it("the Quick Capture switch is off when unstored, stores on or off, and re-read
     });
     search.value = "Keep Quick Capture ready";
     search.dispatchEvent(new InputEvent("input", { bubbles: true }));
-    root.querySelector<HTMLButtonElement>(".settings-search-result")!.click();
+    (await vi.waitFor(() => { // The row waits for the host to say it is a desktop.
+      const result = root.querySelector<HTMLButtonElement>(".settings-search-result");
+      expect(result).toBeTruthy();
+      return result!;
+    })).click();
     const toggle = await vi.waitFor(() => {
       const found = root.querySelector<HTMLButtonElement>('[data-setting-id="settings-capture-ready"] [role="switch"]');
       expect(found?.getAttribute("aria-checked")).toBe("false");

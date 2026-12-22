@@ -24,7 +24,6 @@ import java.io.FileOutputStream
 // app's FileProvider (the Android-sanctioned way to put an image on the
 // clipboard). The pasting app, this WebView included, reads the image through
 // that URI.
-private const val MAX_CLIP_BYTES = 64L * 1024L * 1024L
 private const val MAX_CLIP_PIXELS = 64L * 1024L * 1024L
 
 @TauriPlugin
@@ -59,8 +58,8 @@ class ClipboardImagePlugin(private val activity: Activity) : Plugin(activity) {
             if (cursor.moveToFirst() && index >= 0 && !cursor.isNull(index)) cursor.getLong(index) else null
           }
         }.getOrNull()
-        if (reportedSize != null && reportedSize > MAX_CLIP_BYTES) {
-          throw IllegalArgumentException("Image exceeds the 64 MiB limit")
+        if (reportedSize != null && reportedSize > ASSET_INGRESS_MAX_BYTES) {
+          throw IllegalArgumentException("Image exceeds the $ASSET_INGRESS_MAX_MIB MiB limit")
         }
         val bytes = resolver.openInputStream(uri)?.use { input ->
           val out = ByteArrayOutputStream()
@@ -68,8 +67,8 @@ class ClipboardImagePlugin(private val activity: Activity) : Plugin(activity) {
           while (true) {
             val count = input.read(chunk)
             if (count < 0) break
-            if (out.size().toLong() + count > MAX_CLIP_BYTES) {
-              throw IllegalArgumentException("Image exceeds the 64 MiB limit")
+            if (out.size().toLong() + count > ASSET_INGRESS_MAX_BYTES) {
+              throw IllegalArgumentException("Image exceeds the $ASSET_INGRESS_MAX_MIB MiB limit")
             }
             out.write(chunk, 0, count)
           }
@@ -93,11 +92,11 @@ class ClipboardImagePlugin(private val activity: Activity) : Plugin(activity) {
             try {
               val out = object : ByteArrayOutputStream() {
                 override fun write(buffer: ByteArray, offset: Int, length: Int) {
-                  if (size().toLong() + length > MAX_CLIP_BYTES) throw IllegalArgumentException("Image exceeds the 64 MiB limit")
+                  if (size().toLong() + length > ASSET_INGRESS_MAX_BYTES) throw IllegalArgumentException("Image exceeds the $ASSET_INGRESS_MAX_MIB MiB limit")
                   super.write(buffer, offset, length)
                 }
                 override fun write(value: Int) {
-                  if (size().toLong() >= MAX_CLIP_BYTES) throw IllegalArgumentException("Image exceeds the 64 MiB limit")
+                  if (size().toLong() >= ASSET_INGRESS_MAX_BYTES) throw IllegalArgumentException("Image exceeds the $ASSET_INGRESS_MAX_MIB MiB limit")
                   super.write(value)
                 }
               }
@@ -119,8 +118,8 @@ class ClipboardImagePlugin(private val activity: Activity) : Plugin(activity) {
     var staged: File? = null
     try {
       val bytes = Base64.decode(invoke.getArgs().getString("bytesB64"), Base64.DEFAULT)
-      if (bytes.isEmpty() || bytes.size > MAX_CLIP_BYTES) {
-        invoke.reject("Image is empty or exceeds the 64 MiB limit")
+      if (bytes.isEmpty() || bytes.size > ASSET_INGRESS_MAX_BYTES) {
+        invoke.reject("Image is empty or exceeds the $ASSET_INGRESS_MAX_MIB MiB limit")
         return
       }
       val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }

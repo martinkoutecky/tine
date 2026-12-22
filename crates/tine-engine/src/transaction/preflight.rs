@@ -21,14 +21,22 @@ impl<'a> PagePlan<'a> {
         })
     }
 
+    /// A plan runs only in its own store's write section: its view,
+    /// set-aside reads and section come from one store.
+    pub(super) fn own_section(&self, section: &Writing<'_>) -> Result<(), Why> {
+        if std::ptr::eq(section.store(), self.store) {
+            return Ok(());
+        }
+        Err(Why::Refused(Refusal::InvalidTarget(
+            "another store's write section".into(),
+        )))
+    }
+
     pub(super) fn preflight_names(
         &self,
         section: &Writing<'_>,
     ) -> Result<Vec<FileId>, (usize, Why)> {
-        debug_assert!(
-            std::ptr::eq(section.store(), self.store),
-            "another store's write section"
-        );
+        self.own_section(section).map_err(|why| (0, why))?;
         if self.door().is_closed() {
             return Err((0, Why::Refused(Refusal::Closed)));
         }
@@ -72,10 +80,7 @@ impl<'a> PagePlan<'a> {
         &mut self,
         section: &Writing<'_>,
     ) -> Result<Vec<Prepared>, (usize, Why)> {
-        debug_assert!(
-            std::ptr::eq(section.store(), self.store),
-            "another store's write section"
-        );
+        self.own_section(section).map_err(|why| (0, why))?;
         let mut allocated = HashSet::new();
         let mut prepared = Vec::new();
         let mut titles = validation::TitleIndexes::default();
@@ -223,6 +228,7 @@ impl<'a> PagePlan<'a> {
                     &file,
                     doc,
                     old.as_deref(),
+                    None,
                     *markers == Markers::Resolve,
                 )?;
                 Ok(Prepared {
@@ -508,7 +514,11 @@ impl<'a> PagePlan<'a> {
                 if let Some(plan) = orphan_of {
                     self.check_orphan_asset(section, file, plan)?;
                 }
-                if file.as_str().starts_with("logseq/.tine-trash/") {
+                // The earlier Tine's trash only: a pull applies a deletion made in Logseq's own `TRASH_REL`.
+                let folder = file.as_str().rsplit_once('/').map_or("", |(dir, _)| dir);
+                if crate::write_door::is_trash_rel(folder)
+                    && !folder.starts_with(crate::write_door::TRASH_REL)
+                {
                     return Err(Why::Refused(Refusal::InvalidTarget(file.as_str().into())));
                 }
                 let opaque_rev = self.oversized_page_rev(file, expected)?;
@@ -655,11 +665,13 @@ pub fn check_admission(
 }
 
 /// Serialize an editor `PageDto` against `old` bytes under the store's content firewalls.
+/// `base`: the page with those bytes that `doc` was edited from, with its block ids.
 pub fn serialize_host_input(
     store: &Store,
     file: &FileId,
     doc: &PageDto,
     old: Option<&[u8]>,
+    base: Option<&Document>,
 ) -> Result<(Vec<u8>, (Document, bool)), Why> {
     let door = store.write_door();
     let tx = store.page_plan(None);
@@ -671,7 +683,7 @@ pub fn serialize_host_input(
         };
         door.check_root().is_err_and(moved).then_some(()).ok_or(why)
     })?;
-    tx.serialize_page_at(file, doc, old, false)
+    tx.serialize_page_at(file, doc, old, base, false)
 }
 
 impl PagePlan<'_> {
@@ -686,8 +698,9 @@ impl PagePlan<'_> {
         file: &FileId,
         doc: &PageDto,
         old: Option<&[u8]>,
+        base: Option<&Document>,
         resolving: bool,
     ) -> Result<(Vec<u8>, (Document, bool)), Why> {
-        self.door().serialize_page(file, doc, old, resolving)
+        self.door().serialize_page(file, doc, old, base, resolving)
     }
 }

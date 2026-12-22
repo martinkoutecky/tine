@@ -1009,6 +1009,14 @@ the launch index does not vouch for files that arrived after it. Proof:
 `crates/tine-store/tests/hosted/store/panic_isolation_tests.rs`
 (`an_own_create_a_capture_missed_is_named_after_refresh`).
 
+Which old block each block of a saved page continues decides only the white
+space and line endings its lines keep. A save compares with the page the window
+last sent, with the block ids that window still uses: the host keeps it while
+it holds that version of the page (one document per held page that was saved).
+Without one, as in the first save after an open, the ids are the page row's, or
+those a fresh read gives. Proof
+`crates/tine-pagehost/src/page_host/runtime_id_own_save_tests.rs`.
+
 While a page host holds a page (STEP3 §5, amendment A-V4), its publication
 consumer is the page's only index writer
 (R13). Invariant (G) (A-H2): every installed row about a held page (its
@@ -1712,7 +1720,10 @@ host's last admitted request. Every mutating page command (`page_open`,
 carries the session and is not admitted under any other (`NotAdmitted`; a
 delete answers `Refused`), so a command from an earlier window, owner
 binding or host instance never applies. Mail carries the session it was
-collected under, and the window drops mail of any other. Proof
+collected under, and the window drops mail of any other. A driver that ended
+(a panic) answers `Failed`, which the window shows: saving has stopped. Proof
+`crates/tine-pagehost/src/page_host/binding_stop_tests.rs`
+(`a_submit_after_the_driver_ended_is_a_failure`) and
 `crates/tine-pagehost/src/page_host/binding_tests.rs`
 `e101_every_host_instance_and_reload_draws_a_fresh_session`.
 
@@ -2301,6 +2312,7 @@ ordinary sync, external editors, user actions, malformed files, or graph lifecyc
 | `transaction.rs::prepare_steps::InvalidTarget` | 1 | A non-page transaction receives a page source or destination through a dynamic file ID, including a configured page directory or a unique candidate. Refuse the whole transaction before any mutation; page changes require a host plan. |
 | `transaction.rs::prepare_steps::FileTextRealization` | 1 | The same complete-text/title refusal raised by a rewrite or move is annotated with that step's on-disk input file before its index is discarded. No new refusal condition: imported or externally edited text cannot be certified, or changing a title's references would change its page identity. The typed window and CLI boundary retains the exact reason and file, offers an edit instruction for title identity, and attributes other certificate failures to Tine. |
 | `transaction.rs::prepare_steps::TextRealization` | 2 | The census counts the match on an existing text refusal and its fallback for a step without file context. This adds no refusal condition; file-bearing rewrite/move failures take FileTextRealization instead. |
+| `transaction.rs::own_section::InvalidTarget` | 1 | A defect in Tine runs a plan made for one open graph in another open graph's write section (two graph windows). The plan's checks would then read one graph while the section guards the other; refuse the whole plan before any step changes disk. |
 | `transaction.rs::preflight_names::Closed` | 1 | A graph is closed while a queued save or plan waits; refuse its old binding. |
 | `transaction.rs::preflight_names::RepeatedFile` | 1 | A multi-step action names one file twice; refuse before any write or operation. |
 | `transaction.rs::plan::InvalidTarget` | 5 | A plugin or frontend defect passes a non-page effect, a read-only expectation or an unsupported shape to a page host planner, or imported oversized page bytes cannot be staged within the existing parse cap; refuse before publication and keep every source. A byte-preserving non-page-to-page move stages only the page destination; its source cleanup belongs in a separate guarded transaction (§3.1c C2, P3 re-review rescue correction). |

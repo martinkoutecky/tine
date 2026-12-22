@@ -37,11 +37,7 @@ fn journal_objects(store: &Store, bad: &mut Unreadable) -> io::Result<Vec<Confli
         // instead ([`name_objects`]); only all-journals days are folded here.
         let view = match &view {
             Some(view) => view,
-            None => view.insert(
-                store
-                    .whole_graph()
-                    .map_err(|error| io::Error::other(format!("{error:?}")))?,
-            ),
+            None => view.insert(store.whole_graph()?),
         };
         let target = view.resolve(&tine_names::day(day_val));
         if let Some(id) = target.claimant() {
@@ -262,9 +258,7 @@ fn sort_queue(queue: &mut [ConflictObject]) {
 /// elsewhere (`pages/2026-11-02.md` beside `journals/2026_11_02.md`,
 /// CM-DAYFILE) is listed here, every file kept, none merged.
 fn name_objects(store: &Store, names: Option<&[String]>) -> io::Result<Vec<ConflictObject>> {
-    let view = store
-        .whole_graph()
-        .map_err(|error| io::Error::other(format!("{error:?}")))?;
+    let view = store.whole_graph()?;
     let config = store.config();
     let journals = &config.journals_dir;
     let inventory = view.inventory(tine_names::inventory::InventoryScope::ConflictingFiles(
@@ -573,9 +567,7 @@ impl ConflictQueue {
                 })
                 .map(|o| o.page_name.clone())
                 .collect();
-            let view = store
-                .whole_graph()
-                .map_err(|error| io::Error::other(format!("{error:?}")))?;
+            let view = store.whole_graph()?;
             for file in files {
                 names.extend(
                     view.inventory(tine_names::inventory::InventoryScope::File(

@@ -230,6 +230,11 @@ history-undo-history-for-this-page-was-discarded-the = 此页面的撤销历史�
 
 history-redo-skipped-a-block-with-the-same-id = 已跳过重做：相同 id 的块现已存在
 
+history-newer-step-on-another-page = { $direction ->
+    [redo] 需要先重做“{ $page }”上较新的步骤。请转到该页面重做。
+   *[undo] 需要先撤销“{ $page }”上较新的步骤。请转到该页面撤销。
+}
+
 favorites-could-not-read-the-favorites-page = 无法读取收藏页面“{ $page }”：{ $error }
 
 favorites-write-to-config-confirm = 用收藏页面按顺序列出的 { $count } 个页面替换 config.edn 中的收藏？分组和块收藏不包括在内。
@@ -271,7 +276,8 @@ inpage-replace-nothing-was-replaced-this-page-cannot-be-edited = 未替换任何
 
 inpage-replace-replace-changes-only-the-page-you-opened-find = 替换仅更改你打开查找功能的页面。
 
-inpage-replace-this-match-is-inside-a-link-or-markup = 此匹配位于链接或标记中，请编辑块以更改。
+inpage-replace-cannot-replace-match = 此匹配无法在此处替换，请编辑块以更改。
+inpage-replace-footnote-name = 脚注名称必须在所有位置同时更改。请使用“全部替换”。
 
 inpage-replace-changed = 匹配项已更改，请检查高亮显示的匹配项后再次替换。
 inpage-replace-no-matches-on-this-page-to-replace = 此页面没有可替换的匹配。

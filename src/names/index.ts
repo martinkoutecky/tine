@@ -1,4 +1,3 @@
-export { PageRefCue, type PageRefCueProps } from "./cue";
 export {
   authored, bindLivePage, exactAuthoredId, exactClaims,
   type AuthoredIds, type BoundPage, type ExactAuthoredId, type LiveClaims, type LivePagePostings,

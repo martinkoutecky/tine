@@ -65,7 +65,7 @@ pub fn serialize_host_input_for_test(
     doc: &tine_index::model::PageDto,
     on_disk: Option<&[u8]>,
 ) -> Result<Vec<u8>, Why> {
-    crate::serialize_host_input(store, file, doc, on_disk).map(|(bytes, _)| bytes)
+    crate::serialize_host_input(store, file, doc, on_disk, None).map(|(bytes, _)| bytes)
 }
 
 pub fn push_creation_check(

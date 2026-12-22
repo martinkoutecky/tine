@@ -12,16 +12,27 @@ pub fn admit_bytes<'a>(bytes: &'a [u8], file: &FileId) -> io::Result<&'a str> {
 }
 
 pub(crate) fn admit_bytes_format(bytes: &[u8], format: Format) -> io::Result<&str> {
-    let len = bytes.len() as u64;
+    admit(bytes.len(), std::str::from_utf8(bytes), format)
+}
+
+/// As [`admit_bytes_format`], for a buffer that becomes the text without a copy.
+pub(crate) fn admit_owned(bytes: Vec<u8>, format: Format) -> io::Result<String> {
+    admit(bytes.len(), String::from_utf8(bytes), format)
+}
+
+/// The one admission rule: `text`, decoded from `len` bytes.
+fn admit<T: AsRef<str>, E>(len: usize, text: Result<T, E>, format: Format) -> io::Result<T> {
+    let len = len as u64;
     if len > crate::PARSE_INPUT_MAX_BYTES {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
             crate::model::ParseInputTooLarge { len },
         ));
     }
-    let text = std::str::from_utf8(bytes).map_err(|_| crate::model::not_utf8())?;
-    if !tine_text::parse_depth::within_limit(text, crate::model::PARSE_INPUT_MAX_DEPTH)
-        || (format == Format::Org && !tine_text::org::headline_levels_within_limit(text, 128))
+    let text = text.map_err(|_| crate::model::not_utf8())?;
+    let source = text.as_ref();
+    if !tine_text::parse_depth::within_limit(source, crate::model::PARSE_INPUT_MAX_DEPTH)
+        || (format == Format::Org && !tine_text::org::headline_levels_within_limit(source, 128))
     {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
@@ -35,7 +46,10 @@ impl Store {
     /// The text of `file` and its revision, admitted as parser input (size, UTF-8, nesting).
     pub fn read_text(&self, file: &FileId) -> io::Result<(String, FileRev)> {
         let (bytes, rev) = self.read(file, Some(crate::PARSE_INPUT_MAX_BYTES))?;
-        Ok((admit_bytes(&bytes, file)?.to_owned(), rev))
+        Ok((
+            admit_owned(bytes, Format::from_path(file.as_str().as_ref()))?,
+            rev,
+        ))
     }
 
     /// The pages or journals listing (callers pass `Area::Pages` or

@@ -125,6 +125,12 @@ tine-ios-native-integrations = { path = "ios-native-integrations" }
 [target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
 signal-hook-registry = "=1.4.8"
 
+# The Close Window menu item sends `performClose:` itself (src/paste_menu.rs).
+# Both are already in Cargo.lock through tauri, at these versions.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6.4"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSApplication", "NSResponder"] }
+
 # Quick share's GitHub transport (DESIGN §3.3) on Linux, macOS, Android and
 # iOS: rustls with the platform verifier and the ring provider, the updater's
 # own rustls stack (no aws-lc). Android's JVM hook and AAR are wired below
@@ -201,6 +207,8 @@ gdkwayland-sys = { version = "0.18.2", features = ["v3_24_22"] }
 # while the single-instance plugin forwards `--capture`. XInitThreads must run
 # before any GTK/Xlib call or XCB can abort the short-lived forwarder.
 x11 = { version = "2.21.0", features = ["xlib"] }
+# The X server's request limit, which bounds a copied image; clipboard-rs already locks this version.
+x11rb = "0.13.2"
 # SIGKILL WebKitGTK's helper subprocesses at quit so they don't run their GL/EGL
 # driver atexit teardown (which double-frees → SIGABRT coredump on many Mesa/driver
 # combos). See platform::kill_webkit_children and GH #28.

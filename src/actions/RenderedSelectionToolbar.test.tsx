@@ -248,7 +248,7 @@ describe("rendered-selection toolbar: exact, owned mapping (GH #375 review r1)",
     } finally { hasFocus.mockRestore(); page.dispose(); }
   });
 
-  it("commits A's text still being composed before ending its edit", () => {
+  it("keeps A's text still being composed when it ends its edit", () => {
     load("md", blocks("alpha selected omega"));
     startEditing("first", 0);
     const page = mountPage();
@@ -258,7 +258,7 @@ describe("rendered-selection toolbar: exact, owned mapping (GH #375 review r1)",
       editor.element.focus();
       editor.compositionStart(new CompositionEvent("compositionstart", { bubbles: true }));
       editor.input("draft still composing", undefined, { inputType: "", data: null, isComposing: true });
-      expect(docNode("first").raw).toBe("first block");
+      expect(docNode("first").raw).toBe("draft still composing");
       selectText(row(page.root, "second"), "selected");
       expect(docNode("first").raw).toBe("draft still composing");
       expect(editingId()).toBeNull();

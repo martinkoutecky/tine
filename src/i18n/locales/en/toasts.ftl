@@ -250,6 +250,11 @@ graph-rewrite-rename-failed = Rename failed: { $error }
 history-undo-history-for-this-page-was-discarded-the = Undo history for this page was discarded: the page was reloaded since those edits
 
 history-redo-skipped-a-block-with-the-same-id = Redo skipped: a block with the same id now exists
+# $page is a page name; $direction is "undo" or "redo".
+history-newer-step-on-another-page = { $direction ->
+    [redo] A newer step on “{ $page }” has to be redone first. Go to that page and redo it there.
+   *[undo] A newer step on “{ $page }” has to be undone first. Go to that page and undo it there.
+}
 
 # $error is an untranslated diagnostic from the operating system or backend.
 favorites-could-not-read-the-favorites-page = Could not read the Favorites page "{ $page }": { $error }
@@ -300,7 +305,8 @@ inpage-replace-nothing-was-replaced-this-page-cannot-be-edited = Nothing was rep
 
 inpage-replace-replace-changes-only-the-page-you-opened-find = Replace changes only the page you opened Find in.
 
-inpage-replace-this-match-is-inside-a-link-or-markup = This match is inside a link or markup; edit the block to change it.
+inpage-replace-cannot-replace-match = This match can't be replaced here; edit the block to change it.
+inpage-replace-footnote-name = A footnote name must change everywhere at once. Use Replace all.
 
 inpage-replace-changed = Matches changed; check the highlighted match and replace again
 inpage-replace-no-matches-on-this-page-to-replace = No matches on this page to replace.

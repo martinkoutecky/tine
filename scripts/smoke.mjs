@@ -86,21 +86,22 @@ try {
   await page.locator(".query-collapse").first().click();
   await sleep(150);
 
-  // 2b) The query builder bar renders on the standalone query block, parsing the
-  //     existing DSL into chips, and the add-filter picker works end to end:
-  //     "+" -> pick "Scheduled" -> a new chip appears (the DSL was rewritten).
-  const qbBar = await page.locator(".qb-bar").count();
-  if (qbBar === 0) fail("query builder bar did not render");
-  const chipsBefore = await page.locator(".qb-bar .qb-chip").count();
-  if (chipsBefore === 0) fail("builder parsed no chips from the existing query DSL");
-  await page.locator(".qb-add").first().click();
-  await page.waitForSelector(".qb-picker", { timeout: 2000 });
-  await page.locator(".qb-picker .qb-menu-item", { hasText: "Scheduled" }).first().click();
-  await sleep(250);
-  const chipsAfter = await page.locator(".qb-bar .qb-chip").count();
-  if (chipsAfter <= chipsBefore) fail(`add-filter did not add a chip (${chipsBefore} -> ${chipsAfter})`);
-  const hasScheduled = await page.locator(".qb-bar .qb-chip", { hasText: "scheduled" }).count();
-  if (hasScheduled === 0) fail("the added 'scheduled' chip is not present");
+  // 2b) The query's own editor opens from its actions menu, reads the existing
+  //     DSL into condition rows, and offers the condition picker. The mock has
+  //     no query printer, so a picked condition is refused: the block says so
+  //     and keeps its conditions. (Adding one for real: QuerySheet.test.tsx.)
+  await page.locator(".query-collapse").first().click(); // unfold again
+  await page.locator(".query-block .qc-actions > summary").first().click();
+  await page.getByRole("button", { name: "Edit query", exact: true }).first().click();
+  const conditions = page.locator(".qc-panel .qs-sheet .qs-rows > *");
+  await conditions.first().waitFor({ timeout: 5000 });
+  const conditionsBefore = await conditions.allTextContents();
+  if (!conditionsBefore.some(row => row.includes("TODO | DOING"))) fail(`the sheet did not read the query's task condition: ${JSON.stringify(conditionsBefore)}`);
+  await page.locator(".qc-panel .qs-add").click();
+  await page.getByRole("option", { name: "In a journal page", exact: true }).click();
+  await page.locator(".query-block", { hasText: "The query wasn't changed" }).first().waitFor({ timeout: 5000 });
+  const conditionsAfter = await conditions.allTextContents();
+  if (JSON.stringify(conditionsAfter) !== JSON.stringify(conditionsBefore)) fail(`a refused condition changed the sheet: ${JSON.stringify(conditionsAfter)}`);
 
   // 3) Shift-click a bullet opens that block LIVE in the right sidebar — i.e.
   //    the editable <Block> (with a .block-content-wrapper + collapse toggle),
@@ -126,7 +127,7 @@ try {
     console.error("SMOKE FAIL: console/page errors:\n" + errors.join("\n"));
     process.exit(1);
   }
-  console.log(`SMOKE OK: feed=${blocks} blocks, query rendered+collapsible, builder bar add-filter works, sidebar renders live editable <Block>`);
+  console.log(`SMOKE OK: feed=${blocks} blocks, query rendered+collapsible, query sheet reads, picks and refuses a condition, sidebar renders live editable <Block>`);
   process.exit(0);
 } catch (e) {
   fail(String(e));

@@ -60,17 +60,19 @@ async function snapshot() {
 }
 async function settled() {
   const expectedTokens = model.map(text => text.split(" ").at(-1));
-  const expectedMatches = model.filter(text => text.startsWith("TODO [[Target]]")).map(text => text.split(" ").at(-1)).sort();
+  // The finished row, exactly: its page, the count of the one reference to it, its text. A result shows a read-only
+  // stand-in until its page is loaded, so the right membership alone can still be a half-mounted row.
+  const expectedRows = model.flatMap((text, i) => text.startsWith("TODO [[Target]]") ? [`Source ${i}1 ${text}`] : []).sort();
   let answer;
   await browser.waitUntil(async () => {
     answer = await snapshot();
     if (answer.title !== "Differential" || answer.queries !== 1 || answer.busy || answer.refs.length !== 2) return false;
     if (!expectedTokens.every(token => answer.refs.some(text => text.includes(token)))) return false;
-    // Token membership is an independent model witness as well as a settlement
+    // The rows are an independent model witness as well as a settlement
     // condition; unchanged or empty stale answers cannot pass by agreeing.
-    const actualMatches = answer.results.flatMap(text => [...text.matchAll(/(?:initial-\d|seed-\d+-step-\d+)/g)].map(match => match[0])).sort();
-    return JSON.stringify(actualMatches) === JSON.stringify(expectedMatches);
-  }, { timeout: 30_000, interval: 100, timeoutMsg: `frontend did not reach model state ${JSON.stringify(model)}` });
+    return JSON.stringify(answer.results) === JSON.stringify(expectedRows);
+  }, { timeout: 30_000, interval: 100, timeoutMsg: `frontend did not reach model state ${JSON.stringify(model)}` })
+    .catch(error => { throw new Error(`${error.message}; last: ${JSON.stringify(answer)}`); });
   return answer;
 }
 

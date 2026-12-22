@@ -152,7 +152,7 @@ pub fn tine_engine::transaction::check_creating_owner(&tine_store::store::Store,
 pub fn tine_engine::transaction::complete_case_moves(&tine_store::store::writing::Writing<'_>)
 pub fn tine_engine::transaction::respell_page(&tine_store::store::writing::Writing<'_>, &str, &tine_names::identity::PageId, &tine_names::identity::PageId, &[u8], impl core::ops::function::FnOnce()) -> core::result::Result<tine_store::store::GraphRev, tine_store::page_save::Why>
 pub fn tine_engine::transaction::retain_spelling_inputs(&tine_store::store::writing::Writing<'_>, &[(tine_names::identity::PageId, core::option::Option<&[u8]>)], &[(tine_names::identity::PageId, alloc::sync::Arc<[u8]>)]) -> core::result::Result<(), tine_store::page_save::Why>
-pub fn tine_engine::transaction::serialize_host_input(&tine_store::store::Store, &tine_names::identity::FileId, &tine_index::model::PageDto, core::option::Option<&[u8]>) -> core::result::Result<(alloc::vec::Vec<u8>, (tine_text::doc::Document, bool)), tine_store::page_save::Why>
+pub fn tine_engine::transaction::serialize_host_input(&tine_store::store::Store, &tine_names::identity::FileId, &tine_index::model::PageDto, core::option::Option<&[u8]>, core::option::Option<&tine_text::doc::Document>) -> core::result::Result<(alloc::vec::Vec<u8>, (tine_text::doc::Document, bool)), tine_store::page_save::Why>
 pub enum tine_engine::Content
 pub tine_engine::Content::Bytes(alloc::vec::Vec<u8>)
 pub tine_engine::Content::Stream
@@ -358,4 +358,4 @@ pub fn tine_engine::check_creating_owner(&tine_store::store::Store, &tine_names:
 pub fn tine_engine::complete_case_moves(&tine_store::store::writing::Writing<'_>)
 pub fn tine_engine::respell_page(&tine_store::store::writing::Writing<'_>, &str, &tine_names::identity::PageId, &tine_names::identity::PageId, &[u8], impl core::ops::function::FnOnce()) -> core::result::Result<tine_store::store::GraphRev, tine_store::page_save::Why>
 pub fn tine_engine::retain_spelling_inputs(&tine_store::store::writing::Writing<'_>, &[(tine_names::identity::PageId, core::option::Option<&[u8]>)], &[(tine_names::identity::PageId, alloc::sync::Arc<[u8]>)]) -> core::result::Result<(), tine_store::page_save::Why>
-pub fn tine_engine::serialize_host_input(&tine_store::store::Store, &tine_names::identity::FileId, &tine_index::model::PageDto, core::option::Option<&[u8]>) -> core::result::Result<(alloc::vec::Vec<u8>, (tine_text::doc::Document, bool)), tine_store::page_save::Why>
+pub fn tine_engine::serialize_host_input(&tine_store::store::Store, &tine_names::identity::FileId, &tine_index::model::PageDto, core::option::Option<&[u8]>, core::option::Option<&tine_text::doc::Document>) -> core::result::Result<(alloc::vec::Vec<u8>, (tine_text::doc::Document, bool)), tine_store::page_save::Why>

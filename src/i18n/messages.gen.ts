@@ -760,7 +760,7 @@ export interface MessageArgs {
   "editor-block-recording-run-record-again-to-stop": {};
   "editor-block-recording-tap-the-mic-again-to-stop": {};
   "editor-block-selection-formatting": {};
-  "editor-block-skipped-item-folders-and-byte-only-files-over-64-mib-aren-t-pasted": { "count": number };
+  "editor-block-skipped-item-folders-and-oversized-byte-only-files-aren-t-pasted": { "count": number; "mib": string | number };
   "editor-block-template": { "name": string | number };
   "editor-block-the-clipboard-doesn-t-hold-a-link-or-a-block-ref": {};
   "editor-case-sensitive-regular-expression": {};
@@ -1275,6 +1275,7 @@ export interface MessageArgs {
   "help-unbound": {};
   "help-welcome-screen": {};
   "help-works-on-pages-block-references-bullets-and": {};
+  "history-newer-step-on-another-page": { "direction": string | number; "page": string | number };
   "history-redo-skipped-a-block-with-the-same-id": {};
   "history-undo-history-for-this-page-was-discarded-the": {};
   "home-page-couldn-t-open-the-home-page": { "error": string | number; "name": string | number };
@@ -1305,13 +1306,14 @@ export interface MessageArgs {
   "in-page-find-search-journals": {};
   "in-page-find-search-references-linked": {};
   "in-page-find-search-references-unlinked": {};
+  "inpage-replace-cannot-replace-match": {};
   "inpage-replace-changed": {};
+  "inpage-replace-footnote-name": {};
   "inpage-replace-no-matches-on-this-page-to-replace": {};
   "inpage-replace-nothing-was-replaced-this-page-cannot-be-edited": {};
   "inpage-replace-replace-changes-only-the-page-you-opened-find": {};
   "inpage-replace-result": { "count": number; "skipped": number };
   "inpage-replace-skipped": { "count": number };
-  "inpage-replace-this-match-is-inside-a-link-or-markup": {};
   "journal-agenda-title": {};
   "journal-config-diagnostic": { "message": string | number };
   "journal-conflict-file-row-append-this-file-s-blocks-to-the-canonical": {};
@@ -1480,6 +1482,7 @@ export interface MessageArgs {
   "page-icon-set": {};
   "page-icon-stale": {};
   "page-icon-ui-could-not-load-page-icons-they-will-retry-when": {};
+  "page-journal-template-pending": {};
   "page-merge-alias-owner": {};
   "page-merge-missing-name-range": {};
   "page-no-journals": {};

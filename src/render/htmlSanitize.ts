@@ -20,7 +20,8 @@ import { color_only_styles } from "../interface/wasm/lsdoc_wasm.js";
 // app, ammonia in the Rust static export), but BOTH read the one table in
 // `fixtures/html-sanitize-policy.json`: shared `tags`, `genericAttributes`,
 // `tagAttributes`, `styleProperties`, and `schemes`, plus `export` fields
-// (`linkRel`, `denyDataAttributes`) for static HTML publication.
+// (`linkRel`, `denyDataAttributes`, and `snippet`, the wider list for an
+// `@@html: ...@@` snippet, which the app does not draw) for static publication.
 // `fixtures/html-sanitize-cases.json` checks their shared safety outcomes.
 //
 // Four intentional browser-only engine differences live in `rawHtmlPresentation`
@@ -40,7 +41,7 @@ import { color_only_styles } from "../interface/wasm/lsdoc_wasm.js";
 // of) `style`, and build DOMPurify's URI rule from the policy's scheme lists.
 
 /** Tags that survive sanitization — inline text formatting plus a small set of
- *  containers, links, images, and native playback elements (shared table).
+ *  containers, tables, links, images, and native playback elements (shared table).
  *  Deliberately excludes `<iframe>`, `<script>`, `<object>`, `<embed>`, forms,
  *  and anything executable. (The app renders a sandboxed-https `<iframe>` via a
  *  SEPARATE path in `renderRawHtml`, layered above this allowlist.) */

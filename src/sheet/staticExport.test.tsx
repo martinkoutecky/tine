@@ -3,7 +3,9 @@
 // SheetGrid components and also fed to `computeSheetExport` as detached DTOs; the two
 // observations agree cell for cell; query export totals use exported rows. A sheet feature the
 // export cannot see (or renders differently) fails here, not in a user's published site.
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { render } from "solid-js/web";
@@ -385,5 +387,13 @@ describe("Rust hand-off chain", () => {
     // The two query-backed blocks are answered from their result rows; the query-face
     // grid stays a result list (no export), exactly as the live query block does.
     expect(JSON.parse(actual).map((x: SheetExport) => !!x.query)).toEqual([false, false, false, true, true]);
+  });
+
+  // The Guide build runs the evaluator outside a browser: its imports must load there.
+  it("the Guide build's command line gives the same exports", () => {
+    const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "sheet-export-cli-")), "exports.json");
+    execFileSync("npx", ["--no-install", "vite-node", "scripts/sheet-export-cli.ts", path.join(dir, "inputs.json"), out],
+      { env: { ...process.env, SOURCE_DATE_EPOCH: String(NOW.getTime() / 1000) }, stdio: "pipe" });
+    expect(JSON.parse(fs.readFileSync(out, "utf8"))).toEqual(JSON.parse(fs.readFileSync(path.join(dir, "exports.json"), "utf8")));
   });
 });

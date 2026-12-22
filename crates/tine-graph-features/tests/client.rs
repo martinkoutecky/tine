@@ -648,7 +648,7 @@ fn config_invalid_utf8_error_keeps_its_cause_in_the_typed_config_family() {
     assert_eq!(error.kind(), std::io::ErrorKind::InvalidData);
     assert_eq!(
         error.to_string(),
-        "config-unreadable: stream did not contain valid UTF-8"
+        "config-unreadable: the file is not UTF-8 text"
     );
     assert_eq!(
         fs::read(new_root.join("logseq/config.edn")).unwrap(),
@@ -670,7 +670,7 @@ fn config_invalid_utf8_seen_at_open_has_the_same_cause_as_one_read_at_save() {
     assert_eq!(error.kind(), std::io::ErrorKind::InvalidData);
     assert_eq!(
         error.to_string(),
-        "config-unreadable: stream did not contain valid UTF-8"
+        "config-unreadable: the file is not UTF-8 text"
     );
     assert_eq!(fs::read(root.join("logseq/config.edn")).unwrap(), b"\xff");
 }
