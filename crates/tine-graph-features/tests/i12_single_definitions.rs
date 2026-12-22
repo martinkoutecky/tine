@@ -106,6 +106,7 @@ fn shared_answers_have_one_definition() {
     for file in [
         "crates/tine-ops/src/pages.rs",
         "crates/tine-pagehost/src/restore.rs",
+        "crates/tine-store/src/store/restore.rs",
         "src-tauri/src/backup.rs",
         "src-tauri/src/backup/restore.rs",
         "crates/tine-store/src/model.rs",
