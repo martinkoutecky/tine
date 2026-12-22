@@ -6,6 +6,7 @@
   "windows": ["capture"],
   "permissions": [
     "core:default",
+    "core:window:allow-close",
     "core:window:allow-hide",
     "core:window:allow-set-size",
     "core:window:allow-is-visible",
