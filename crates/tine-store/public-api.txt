@@ -1010,7 +1010,7 @@ pub fn tine_store::write_door::Door<'a>::create_folder_of(self, &tine_store::hos
 pub fn tine_store::write_door::Door<'a>::day_owner(self, tine_names::identity::Day) -> core::result::Result<tine_store::write_door::DayPath, tine_store::store::StoreError>
 pub fn tine_store::write_door::Door<'a>::held_claimant(self, &tine_names::identity::PageEntry, core::option::Option<&tine_names::identity::FileId>) -> core::option::Option<tine_names::identity::FileId>
 pub fn tine_store::write_door::Door<'a>::is_closed(self) -> bool
-pub fn tine_store::write_door::Door<'a>::occupant_at(self, &tine_names::identity::FileId) -> std::io::error::Result<core::option::Option<tine_names::identity::FileId>>
+pub fn tine_store::write_door::Door<'a>::occupant_at(self, &tine_names::identity::FileId, &std::path::Path) -> std::io::error::Result<core::option::Option<tine_names::identity::FileId>>
 pub fn tine_store::write_door::Door<'a>::own_target(self, &str) -> std::io::error::Result<tine_store::host_seam::WriteTarget>
 pub fn tine_store::write_door::Door<'a>::page_entry(self, &tine_names::identity::FileId, core::option::Option<&str>) -> core::option::Option<tine_names::identity::PageEntry>
 pub fn tine_store::write_door::Door<'a>::path(self, &str) -> std::path::PathBuf

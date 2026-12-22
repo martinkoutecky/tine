@@ -440,11 +440,10 @@ impl<'a> PagePlan<'a> {
                 let config = self.store.config();
                 let new = match (&old, renames) {
                     (Some(old), Some(map)) => {
-                        let path = self.spelled_path(to)?;
                         // The planning read's rewrite, when it was made from
                         // these staged bytes and this syntax.
-                        let same_syntax =
-                            Format::from_path(&path) == Format::from_path(Path::new(file.as_str()));
+                        let same_syntax = Format::from_path(Path::new(to.as_str()))
+                            == Format::from_path(Path::new(file.as_str()));
                         let reused = match kept {
                             Some(prepared) if same_syntax => prepared.reuse_proposal(file, old)?,
                             _ => None,

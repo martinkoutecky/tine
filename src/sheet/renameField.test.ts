@@ -3,7 +3,7 @@ import { AGGREGATE_FNS, isAggregateFn } from "./aggregate";
 import { initParser } from "../text/parse";
 import { facetsOf } from "../text/facets";
 beforeAll(initParser);
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { astToExpr, parseFormula } from "./formula";
 import {
   planSheetFieldRename,
@@ -41,6 +41,18 @@ describe("Sheet field rename planner", () => {
     expect(renameCanonicalPropertyKey(raw, "org", "qty", "amount")).toBe(raw.replace(":qty:", ":amount:"));
     const md = "Žluťoučký\r\nqty:: 2\r\ncafé:: note";
     expect(renameCanonicalPropertyKey(md, "md", "qty", "amount")).toBe(md.replace("qty::", "amount::"));
+  });
+
+  it("copies a text once, however many of its lines carry the field", () => {
+    const raw = "row" + "\nqty:: 1".repeat(500), slice = String.prototype.slice;
+    let copied = 0;
+    const spy = vi.spyOn(String.prototype, "slice").mockImplementation(function (this: string, a, b) {
+      const part = slice.call(this, a, b); copied += part.length; return part;
+    });
+    const renamed = renameCanonicalPropertyKey(raw, "md", "qty", "price");
+    spy.mockRestore();
+    expect(renamed).toBe("row" + "\nprice:: 1".repeat(500));
+    expect(copied).toBeLessThan(3 * raw.length);
   });
 
   it("round-trips an Org owner and rows with canonical facet verification", () => {

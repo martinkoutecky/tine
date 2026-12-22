@@ -24,6 +24,25 @@ use crate::host_seam::{Stamp, WriteTarget};
 use crate::root_binding::BoundDirectory;
 use crate::{FileRev, GraphRev, PageReadSource, Store, WholeGraph};
 
+type DestinationHook = Option<Box<dyn FnMut()>>;
+thread_local! {
+    static DESTINATION_HOOK: std::cell::RefCell<DestinationHook> = const { std::cell::RefCell::new(None) };
+}
+
+/// Run `hook` before each destination this thread resolves on disk at its
+/// requested spelling.
+pub fn before_destination_resolutions(hook: DestinationHook) {
+    DESTINATION_HOOK.with(|slot| *slot.borrow_mut() = hook);
+}
+
+pub(crate) fn resolving_destination() {
+    DESTINATION_HOOK.with(|slot| {
+        if let Some(hook) = slot.borrow_mut().as_mut() {
+            hook();
+        }
+    });
+}
+
 pub type TestPause = crate::store::TestPause;
 
 pub fn pause_at_hook(hook: &Mutex<Option<TestPause>>) {

@@ -1087,7 +1087,6 @@ fn plan_request(
         let unreadable = graph.unreadable_files().iter().map(|(file, _)| file);
         (corpus.iter().map(|page| page.id.as_str())).chain(unreadable.map(FileId::as_str))
     };
-    map.list_files(files());
     // Links to a file follow it: a moved file, a merge's source to its
     // survivor, and the file a page without one would have.
     for (from, to) in &moves {
@@ -1110,6 +1109,9 @@ fn plan_request(
             folded.contains(&tine_names::page_key(path))
         });
     }
+    let source = merge.iter().map(|(source, _)| source);
+    let moved: HashSet<&str> = moves.keys().chain(source).map(PageId::as_str).collect();
+    map.list_files(files().filter(|file| !moved.contains(file)));
     let map = Arc::new(map);
     // v0.6.5 model.rs 3681-3690 (warm index) and OG `:block/refs`: the
     // pages that explicitly reference a renamed name, plus every moved page.

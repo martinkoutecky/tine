@@ -208,3 +208,84 @@ fn a_plan_refuses_another_stores_section() {
     store.close();
     other.close();
 }
+
+/// DS-8: another program swaps the destination's folder for a link that leads
+/// out of the graph, before each resolution of the destination in turn. The
+/// swaps fall after the plan's check and between the move's two writes too;
+/// each refuses, writes nothing outside, and keeps the page's bytes.
+#[cfg(unix)]
+#[test]
+fn a_destination_folder_swapped_for_a_link_out_is_refused_at_every_step() {
+    let (mut after_plan, mut between_writes) = (0, 0);
+    for swap_at in 1.. {
+        let (dir, store) = graph(PAGE);
+        let elsewhere = tempfile::tempdir().unwrap();
+        let outside = elsewhere.path().to_owned();
+        let folder = dir.path().join("pages/sub");
+        let aside = dir.path().join("pages/aside");
+        fs::create_dir(&folder).unwrap();
+        let from = store.file_id(Area::Pages, "Old.md").unwrap();
+        let to = store.file_id(Area::Pages, "sub/New.md").unwrap();
+        let mut tx = store.page_plan(Some(EditKind::RenamePage));
+        tx.move_file(&from, store.read(&from, None).unwrap().1, &to, Some(&map()));
+        let seen = std::rc::Rc::new(std::cell::Cell::new((0, false)));
+        let hook = {
+            let (seen, folder, aside, outside) =
+                (seen.clone(), folder.clone(), aside.clone(), outside.clone());
+            move || {
+                let count = seen.get().0 + 1;
+                seen.set((count, seen.get().1));
+                if count == swap_at {
+                    seen.set((count, folder.join("New.md").exists()));
+                    fs::rename(&folder, &aside).unwrap();
+                    std::os::unix::fs::symlink(&outside, &folder).unwrap();
+                }
+            }
+        };
+        tine_store::test_host_probes::before_destination_resolutions(Some(Box::new(hook)));
+        let outcome = tx.commit_timed(&mut crate::write_door::SaveTiming::start(1));
+        tine_store::test_host_probes::before_destination_resolutions(None);
+        let (resolutions, first_written) = seen.get();
+        if resolutions < swap_at {
+            assert!(matches!(outcome, crate::TxOutcome::Committed { .. }));
+            store.close();
+            break;
+        }
+        assert!(
+            matches!(outcome, crate::TxOutcome::NotCommitted { .. }),
+            "swap {swap_at}: {outcome:?}"
+        );
+        assert_eq!(fs::read_dir(&outside).unwrap().count(), 0, "swap {swap_at}");
+        let kept = if first_written {
+            between_writes += 1;
+            aside.join("New.md")
+        } else {
+            after_plan += usize::from(swap_at > 1);
+            dir.path().join("pages/Old.md")
+        };
+        assert_eq!(fs::read_to_string(kept).unwrap(), PAGE, "swap {swap_at}");
+        store.close();
+    }
+    assert!(after_plan >= 2 && between_writes >= 1);
+}
+
+/// Each resolution walks the destination's folders on disk: one when the plan
+/// checks the destination, one before the step, one at each of its two writes.
+#[test]
+fn a_moved_file_resolves_its_destination_four_times() {
+    let (dir, store) = graph(PAGE);
+    let from = store.file_id(Area::Pages, "Old.md").unwrap();
+    let to = store.file_id(Area::Pages, "New.md").unwrap();
+    let mut tx = store.page_plan(Some(EditKind::RenamePage));
+    tx.move_file(&from, store.read(&from, None).unwrap().1, &to, Some(&map()));
+    let resolved = std::rc::Rc::new(std::cell::Cell::new(0));
+    let count = resolved.clone();
+    let hook = move || count.set(count.get() + 1);
+    tine_store::test_host_probes::before_destination_resolutions(Some(Box::new(hook)));
+    let outcome = tx.commit_timed(&mut crate::write_door::SaveTiming::start(1));
+    tine_store::test_host_probes::before_destination_resolutions(None);
+    assert_eq!(resolved.get(), 4);
+    assert!(matches!(outcome, crate::TxOutcome::Committed { .. }));
+    assert!(dir.path().join("pages/New.md").exists());
+    store.close();
+}

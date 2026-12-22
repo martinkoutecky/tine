@@ -1048,6 +1048,10 @@ fn public_paths_are_only_inputs_and_handoffs() {
             "write engine only: the write engine writes these paths through checked targets (finish plan 17a)",
         ),
         (
+            "write_door::Door::occupant_at",
+            "write engine only: the write engine writes these paths through checked targets (finish plan 17a)",
+        ),
+        (
             "write_door::Door::path",
             "write engine only: the write engine writes these paths through checked targets (finish plan 17a)",
         ),

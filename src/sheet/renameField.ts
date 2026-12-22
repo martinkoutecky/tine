@@ -115,11 +115,12 @@ function recognizedOccurrences(source: RenameSource): readonly PropertyOccurrenc
 }
 
 function replaceAll(raw: string, replacements: readonly Replacement[]): string {
-  let out = raw;
-  for (const replacement of [...replacements].sort((a, b) => b.start - a.start)) {
-    out = out.slice(0, replacement.start) + replacement.value + out.slice(replacement.end);
+  let out = "", at = 0;
+  for (const { start, end, value } of [...replacements].sort((a, b) => a.start - b.start)) {
+    out += raw.slice(at, start) + value;
+    at = end;
   }
-  return out;
+  return out + raw.slice(at);
 }
 
 /** `raw` with every line of the field renamed: a field written twice stays one field. */

@@ -20,7 +20,7 @@
 //! function the engine called before, with no added I/O, lock or allocation.
 
 use std::io::{self, Read};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use tine_base::clock::Instant;
 use tine_index::model::PageDto;
@@ -233,10 +233,9 @@ impl<'a> Door<'a> {
         self.0.spelled_destination(file)
     }
 
-    /// Which file occupies `to` at its checked spelling, if any.
-    pub fn occupant_at(self, to: &FileId) -> io::Result<Option<FileId>> {
-        let spelled = self.0.spelled_destination(to)?;
-        self.0.occupant_at(to, &spelled)
+    /// Which file occupies `to`, if any; `spelled` is its [`Self::spelled_destination`].
+    pub fn occupant_at(self, to: &FileId, spelled: &Path) -> io::Result<Option<FileId>> {
+        self.0.occupant_at(to, spelled)
     }
 
     /// The page `file` is, named from `text` when given.

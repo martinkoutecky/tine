@@ -104,6 +104,8 @@ impl Store {
     /// remain occupied at its requested location. The caller has checked
     /// `file` ([`Self::path_for_os_handoff`]).
     pub(crate) fn spelled_destination(&self, file: &FileId) -> std::io::Result<PathBuf> {
+        #[cfg(any(test, feature = "test-faults"))]
+        crate::test_host_probes::resolving_destination();
         let candidate = self.graph.root.join(file.as_str());
         let parent = candidate.parent().unwrap();
         let (existing, resolved) =

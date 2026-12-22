@@ -135,6 +135,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - The unsaved changes panel says "Not saved", not "Saving", for a page with typing the saving part of Tine has not taken yet.
 - A page file that is too large, or that is not UTF-8 text, is now described in plain words.
 - When you swap or move blocks and then outdent, indent or undo, Tine no longer sometimes saves a neighbouring block with one indentation too many or too few, or with another line ending.
+- Renaming a namespace with thousands of pages and links to their files is faster.
 - Moving a row in a large grid is faster: Tine reads only the lists the move changes, not the whole grid.
 - While an input method or voice keyboard is still composing, the text on screen is now saved as you go, like typed text. Before, it was saved only when the keyboard finished or the editor closed, and could be lost (GH #767). Pasting while a word is still being composed no longer loses the pasted text.
 - On Android, text that a keyboard or dictation app copies and pastes in one step is no longer lost (internal: UI-GH767-PASTE-DURING-COMPOSITION).
