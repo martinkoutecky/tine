@@ -1187,14 +1187,13 @@ fn loaded_delete_new_open_during_install_gets_a_modelled_push() {
 }
 
 /// The system calls inside each custody HostIo call of a deletion on a fresh
-/// trash chain: marker temp, rename, directory sync; three mkdirs, three
-/// parent syncs, the move; payload stat (no sync), `pages/` and three ancestor
-/// syncs;
+/// trash chain: marker temp, rename, directory sync; two mkdirs, two parent
+/// syncs, the move; the sync of `.recycle` and of its two ancestors;
 /// marker unlink and its directory sync (REVIEW-2b-r2 R1).
 const CUSTODY_CALLS: [(Phase, usize); 4] = [
     (Phase::CustodyWrite, 3),
-    (Phase::TrashMove, 7),
-    (Phase::TrashSync, 4),
+    (Phase::TrashMove, 5),
+    (Phase::TrashSync, 3),
     (Phase::CustodyRetire, 2),
 ];
 
