@@ -623,10 +623,11 @@ export interface Command {
 }
 
 /** Install the global shortcut handler, merging config overrides over defaults.
- *  Returns a disposer. */
-export function installKeybindings(overrides: Record<string, ShortcutBinding> = {}): () => void {
+ *  A window without tabs says what `tab/close` does there. Returns a disposer. */
+export function installKeybindings(overrides: Record<string, ShortcutBinding> = {}, closeWindow?: () => void): () => void {
   overridesApplied = overrides;
-  const allCommands = [...COMMANDS, ...pluginCommandDefs()];
+  const builtIn = closeWindow ? COMMANDS.map(c => c.id === "tab/close" ? { ...c, run: closeWindow } : c) : COMMANDS;
+  const allCommands = [...builtIn, ...pluginCommandDefs()];
   const knownIds = new Set(allCommands.map((command) => command.id));
   if (Object.keys(overrides).some((id) => !knownIds.has(id))) {
     // Keep user-authored config values out of console sinks (I-5). The original

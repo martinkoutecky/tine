@@ -257,6 +257,11 @@ function Capture() {
     }
   };
 
+  // The close-request handlers (below, and the native one) hide the window and keep the draft.
+  const requestClose = () => void import("@tauri-apps/api/window")
+    .then(({ getCurrentWindow }) => getCurrentWindow().close())
+    .catch(error => reportUiFailure("window-action", error));
+
   const loadPref = () => {
     const owner = latestOwner(captureScope, "enter-files", () => captureAlive);
     void readOwned(owner, backend().getCaptureEnterFiles())
@@ -581,7 +586,7 @@ function Capture() {
     // same as the main window — defaults until the main window sends the merged
     // map (see the capture-apply-shortcuts listener). Its global handler is
     // harmless here.
-    disposeKeys = installKeybindings();
+    disposeKeys = installKeybindings({}, requestClose);
     onCleanup(() => disposeKeys());
     loadPref();
     void initPinyinMatchingSetting();
@@ -628,7 +633,7 @@ function Capture() {
         );
         const unKeys = await listen("capture-apply-shortcuts", (e) => {
           disposeKeys();
-          disposeKeys = installKeybindings(e.payload ?? {});
+          disposeKeys = installKeybindings(e.payload ?? {}, requestClose);
           setShortcuts(e.payload ?? {}); // keep the hint's submit shortcut current
         });
         const { getCurrentWindow } = await import("@tauri-apps/api/window");
