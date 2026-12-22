@@ -308,8 +308,10 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
 
   async function mountAndFind(raw: string, query: string, mode: "read" | "edit" | "title", format: "md" | "org" = "md") {
     const { AstBody } = await import("./render/body");
+    const { facetsOf } = await import("./text/facets");
     resetStore();
-    loadSingle({ ...page(NAME, [blk("a", raw)]), format });
+    // Loaded DTO facets are authoritative: supply the parsed properties a real host sends.
+    loadSingle({ ...page(NAME, [{ ...blk("a", raw), properties: facetsOf(raw, format).properties }]), format });
     const mounted = mount(() => mode === "title" ? (
       <main data-pane-id="main">
         <div class="sheet-cell sheet-title-cell" data-block-id="a">
@@ -1132,10 +1134,11 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
         allReplaced: 1, allSkipped: 1,
       },
       {
-        name: "md annotation with fenced note:: stays fence-aware",
+        name: "md annotation with a fence its row does not draw",
         raw: "needle here\n```\nnote:: needle\n```\nls-type:: annotation\nhl-page:: 3\nnote:: needle",
-        format: "md", query: "needle", propIndex: 2,
-        allReplaced: 2, allSkipped: 1,
+        format: "md", query: "needle", propIndex: 1, bodyIndex: 0,
+        bodyReplaced: "X here\n```\nnote:: needle\n```\nls-type:: annotation\nhl-page:: 3\nnote:: needle",
+        allReplaced: 1, allSkipped: 1,
       },
     ];
 
@@ -1174,8 +1177,7 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
               : { replaced: 0, skipped: c.allSkipped, refused: "unprovable" },
           );
           if (c.allReplaced === 0) expect(doc.byId.a.raw, `${c.name} all raw (${mode})`).toBe(c.raw);
-          else if (c.allReplaced === 1 && c.bodyReplaced) expect(doc.byId.a.raw, `${c.name} all raw (${mode})`).toBe(c.bodyReplaced);
-          else expect(doc.byId.a.raw, `${c.name} all raw (${mode})`).toBe("X here\n```\nnote:: X\n```\nls-type:: annotation\nhl-page:: 3\nnote:: needle");
+          else expect(doc.byId.a.raw, `${c.name} all raw (${mode})`).toBe(c.bodyReplaced);
         } finally {
           endEdit("blur");
           setInPageFindQuery("");
@@ -1322,6 +1324,85 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
           dispose();
         }
       }
+    }
+  });
+
+  // Single Replace writes HTML and Hiccup only where the block, drawn again, differs at the highlighted word alone.
+  it.each<[name: string, raw: string, query: string, k: number, replacement: string, after: string | null]>([
+    ["strings joined into another string's word", '[:b "cat" [:i "c" "at"]]', "cat", 1, "X", null],
+    ["strings joined into an address", '[:a {:href "https://cat.org"} "c" "at" [:i "c" "at"]]', "cat", 0, "X", null],
+    ["strings joined into a title", '[:b {:title "cat"} "c" "at"]', "cat", 0, "X", null],
+    ["strings joined into a class", '[:b {:class "cat"} "c" "at"]', "cat", 0, "X", null],
+    ["strings joined into a colour", '[:b {:style "color:red"} "r" "ed"]', "red", 0, "blue", null],
+    ["strings joined into an attribute nobody sees", '[:b {:data-x "cat"} "c" "at"]', "cat", 0, "X", null],
+    ["a word hidden in dropped markup", "<div><svg><svg></svg>cat</svg>&#99;&#97;&#116;</div>", "cat", 0, "X", null],
+    ["text beside an iframe", '<div><iframe src="https://a.org"></iframe>cat</div>', "cat", 0, "X", null],
+    ["the same words drawn after a wrong write", '[:b "ha" [:i "h" "a"]]', "ha", 1, "haha", null],
+    ["a typed bracket that ends the string", 'a [:b "cat"] b', "cat", 0, '"] x', null],
+    ["a typed tag", "a <b>cat</b> d", "cat", 0, "</b>", null],
+    ["a typed entity", "<b>cat</b>", "cat", 0, "&lt;", null],
+    ["a quote in a Hiccup string", '[:b "cat"]', "cat", 0, 'a"b', null],
+    ["two words for a bare symbol", "[:b cat]", "cat", 0, "a b", null],
+    ["the second of two equal words", "<b>ha</b><i>ha</i>", "ha", 1, "haha", "<b>ha</b><i>haha</i>"],
+    ["a Hiccup string", '[:b "cat" [:i "dog"]]', "dog", 0, "X", '[:b "cat" [:i "X"]]'],
+    ["a bare ampersand", "<b>cat</b>", "cat", 0, "R&D", "<b>R&D</b>"],
+    ["a less-than sign", "<b>cat</b>", "cat", 0, "a < b", "<b>a < b</b>"],
+    ["a heart in raw HTML", "<div>cat</div>", "cat", 0, "<3", "<div><3</div>"],
+    ["a heart that turns inline tags into text", "<b>cat</b>", "cat", 0, "<3", null],
+    ["nothing", "a <b>my cat</b> b", "cat", 0, "", "a <b>my </b> b"],
+    ["nothing, which turns the empty tags into text", "a <b>cat</b> b", "cat", 0, "", null],
+    ["text after a comment and an entity", "<div><!-- cat --> a &amp; cat</div>", "cat", 0, "X", "<div><!-- cat --> a &amp; X</div>"],
+    ["a table", "<table><tr><td>a</td><td>cat</td></tr></table>", "cat", 0, "X", "<table><tr><td>a</td><td>X</td></tr></table>"],
+    ["preformatted text", "<pre>a\ncat</pre>", "cat", 0, "X", "<pre>a\nX</pre>"],
+    ["one of two fragments", "a <b>cat</b> <i>cat</i>", "cat", 1, "dog", "a <b>cat</b> <i>dog</i>"],
+    ["a property value", "body\nkey:: a <b>cat</b>", "cat", 0, "dog", "body\nkey:: a <b>dog</b>"],
+    ["Hiccup drawn as written", "[:b cat {]", "cat", 0, "X", "[:b X {]"],
+  ])("draws the block again before writing: %s", async (_, raw, query, k, replacement, after) => {
+    const { activateInPageFindIndex, refreshInPageFindHighlights } = await import("./inpageFind");
+    const { replaceActiveInPageFindMatch } = await import("./inpageReplace");
+    const { dispose } = await mountAndFind(raw, query, "read");
+    try {
+      expect(inPageFindMatches().length).toBeGreaterThan(k);
+      activateInPageFindIndex(k);
+      await frame();
+      await refreshInPageFindHighlights();
+      expect(replaceActiveInPageFindMatch(replacement)).toEqual(after === null ? { replaced: 0, skipped: 1, refused: "unprovable" } : { replaced: 1, skipped: 0 });
+      expect(doc.byId.a.raw).toBe(after ?? raw);
+    } finally {
+      dispose();
+    }
+  });
+
+  it.each<[name: string, raw: string, format: "md" | "org", hits: number, all: string]>([
+    ["a second property group", "a\nkey:: cat\nbody\nkey:: cat", "md", 1, "a\nkey:: X\nbody\nkey:: cat"],
+    ["a second group with its own key", "a\nkey:: cat\nbody\nother:: cat", "md", 1, "a\nkey:: X\nbody\nother:: cat"],
+    ["a second group in bold", "a\nkey:: cat\nbody\nkey:: **cat**", "md", 1, "a\nkey:: X\nbody\nkey:: **cat**"],
+    ["an annotation's second line", "[[cat]]\ncat\nls-type:: annotation\nhl-page:: 3", "md", 1, "[[cat]]\ncat\nls-type:: annotation\nhl-page:: 3"],
+    ["an annotation's first line", "cat *é cat*\ncat\nls-type:: annotation\nhl-page:: 3", "md", 2, "X *é X*\ncat\nls-type:: annotation\nhl-page:: 3"],
+    ["an annotation after its properties", "ls-type:: annotation\nhl-page:: 3\né cat\ncat", "md", 1, "ls-type:: annotation\nhl-page:: 3\né X\ncat"],
+    ["an annotation drawn as written", "> cat\nls-type:: annotation\nhl-page:: 3", "md", 1, "> X\nls-type:: annotation\nhl-page:: 3"],
+    ["an Org annotation", "é cat\ncat\n:PROPERTIES:\n:ls-type: annotation\n:hl-page: 3\n:END:", "org", 1, "é X\ncat\n:PROPERTIES:\n:ls-type: annotation\n:hl-page: 3\n:END:"],
+  ])("counts and writes only what the row draws: %s", async (_, raw, format, hits, all) => {
+    const { replaceAllInPageFindMatches } = await import("./inpageReplace");
+    const { dispose } = await mountAndFind(raw, "cat", "read", format);
+    try {
+      expect(inPageFindMatches()).toHaveLength(hits);
+      replaceAllInPageFindMatches("X");
+      expect(doc.byId.a.raw).toBe(all);
+    } finally {
+      dispose();
+    }
+  });
+
+  it("does not take an annotation's image caption for the word drawn beside it", async () => {
+    const { replaceActiveInPageFindMatch } = await import("./inpageReplace");
+    const raw = "![cat](https://a.org/a.png)#cat\nls-type:: annotation\nhl-page:: 3";
+    const { dispose } = await mountAndFind(raw, "cat", "read");
+    try {
+      replaceActiveInPageFindMatch("X");
+      expect(doc.byId.a.raw).toBe(raw);
+    } finally {
+      dispose();
     }
   });
 

@@ -83,7 +83,6 @@ impl<'a> PagePlan<'a> {
         self.own_section(section).map_err(|why| (0, why))?;
         let mut allocated = HashSet::new();
         let mut prepared = Vec::new();
-        let mut titles = validation::TitleIndexes::default();
         for index in 0..self.steps.len() {
             let (rewrite, mut check) = self.steps[index].take_certified();
             let carried = check.as_mut().and_then(|check| check.observed.take());
@@ -102,8 +101,7 @@ impl<'a> PagePlan<'a> {
                 let mut observed = None;
                 let held = (rewrite, carried);
                 #[allow(unused_mut)]
-                let mut next =
-                    this.preflight(step, section, &allocated, &mut titles, held, &mut observed)?;
+                let mut next = this.preflight(step, section, &allocated, held, &mut observed)?;
                 #[cfg(any(test, feature = "test-faults"))]
                 model_check::writer_bug(step, &mut next);
                 if let Some(check) = &check {
@@ -173,7 +171,6 @@ impl<'a> PagePlan<'a> {
         step: &Step,
         section: &Writing<'_>,
         allocated: &HashSet<FileId>,
-        titles: &mut validation::TitleIndexes,
         certified: (
             Option<Box<PreparedRewrite>>,
             Option<Arc<tine_names::cm_check::Content>>,
@@ -372,22 +369,21 @@ impl<'a> PagePlan<'a> {
                 let old = self.stage(&file, expected)?;
                 let path = self.path(&file)?;
                 let config = self.store.config();
-                let name_format = config.file_name_format;
-                let days = config.config.journal_format();
-                let format = tine_names::refs::RenameFormat::new(
-                    name_format,
-                    &days,
-                    crate::query_rename_macros(),
-                );
                 let reused = kept
-                    .map(|prepared| prepared.reuse(&file, &old, name_format))
+                    .map(|prepared| prepared.reuse(&file, &old))
                     .transpose()?
                     .flatten()
                     .map(|(text, _certificate)| text);
                 // The writer's reading describes the prepared text only.
                 let carried = carried.filter(|_| reused.is_some());
                 let new = if *rebind_title {
-                    let (new, read) = rewrite_move(&old, &path, renames, titles, format, None)?;
+                    let (new, read) = rewrite_move(
+                        &old,
+                        Path::new(file.as_str()),
+                        renames,
+                        config.file_name_format,
+                        None,
+                    )?;
                     *observed = read;
                     new
                 } else if let Some(new) = reused.map(String::into_bytes) {
@@ -396,7 +392,7 @@ impl<'a> PagePlan<'a> {
                     *observed = carried;
                     new
                 } else {
-                    let (new, read) = rewrite(&old, &path, renames, format)?;
+                    let (new, read) = rewrite(&old, Path::new(file.as_str()), renames)?;
                     *observed = read;
                     new
                 };
@@ -404,14 +400,7 @@ impl<'a> PagePlan<'a> {
                 // validation walks; its byte bound is already known.
                 validation::page_bytes(&file, &new)?;
                 if !merge && tine_config::layout::contains(&config.pages_dir, file.as_str()) {
-                    validation::title_identity(
-                        &old,
-                        &new,
-                        Format::from_path(&path),
-                        renames,
-                        titles,
-                        &days,
-                    )?;
+                    validation::title_identity(&old, &new, Format::from_path(&path), renames)?;
                 }
                 refuse_marker_rewrite(&old, &new, Format::from_path(&path))?;
                 if merge {
@@ -449,28 +438,21 @@ impl<'a> PagePlan<'a> {
                 let absent = self.available_move_destination(file, to)?;
                 self.twin(to, Some(file), absent)?;
                 let config = self.store.config();
-                let days = config.config.journal_format();
                 let new = match (&old, renames) {
                     (Some(old), Some(map)) => {
                         let path = self.spelled_path(to)?;
-                        let name_format = config.file_name_format;
-                        let format = tine_names::refs::RenameFormat::new(
-                            name_format,
-                            &days,
-                            crate::query_rename_macros(),
-                        );
                         // The planning read's rewrite, when it was made from
-                        // these staged bytes, this format and this syntax.
+                        // these staged bytes and this syntax.
                         let same_syntax =
                             Format::from_path(&path) == Format::from_path(Path::new(file.as_str()));
                         let reused = match kept {
-                            Some(prepared) if same_syntax => {
-                                prepared.reuse_proposal(file, old, name_format)?
-                            }
+                            Some(prepared) if same_syntax => prepared.reuse_proposal(file, old)?,
                             _ => None,
                         };
                         let carried = reused.as_ref().and(carried);
-                        let (new, read) = rewrite_move(old, &path, map, titles, format, reused)?;
+                        let names = config.file_name_format;
+                        let (new, read) =
+                            rewrite_move(old, Path::new(to.as_str()), map, names, reused)?;
                         *observed = read.or(carried);
                         Some(new)
                     }
@@ -488,8 +470,6 @@ impl<'a> PagePlan<'a> {
                             new,
                             Format::from_path(&self.path(file)?),
                             map,
-                            titles,
-                            &days,
                         )?;
                     }
                     refuse_marker_rewrite(old, new, Format::from_path(&self.path(file)?))?;

@@ -96,6 +96,12 @@ pub fn lf_form(text: &str) -> std::borrow::Cow<'_, str> {
     }
 }
 
+/// The byte order mark a page file may start with, and the page after it. No
+/// line has the mark: a reader never sees it, and a save writes it back.
+pub(crate) fn byte_mark(file: &str) -> (&str, &str) {
+    file.split_at(if file.starts_with('\u{feff}') { 3 } else { 0 })
+}
+
 /// One block's header line.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Slot {
@@ -140,6 +146,7 @@ impl Layout {
     /// Read `text`, whose [`lf_form`] is `lf` (lsdoc reads the outline from
     /// it), as a page in `format`. One bounded outline parse, O(bytes).
     pub fn read(text: &str, lf: &str, format: Format) -> Result<Self, Refusal> {
+        let lf = byte_mark(lf).1;
         let events =
             bound::parse_outline_bounded(lf, format == Format::Org).ok_or(Refusal::Unowned)?;
         Self::outlined(text, lf, format, &events)
@@ -218,7 +225,7 @@ impl Layout {
     /// The lines of `text` and its trailer, nothing numbered. O(bytes).
     fn lexed(text: &str, format: Format) -> Self {
         let bytes = text.as_bytes();
-        let (mut lines, mut start) = (Vec::new(), 0);
+        let (mut lines, mut start) = (Vec::new(), byte_mark(text).0.len());
         while start < bytes.len() {
             let text_end =
                 memchr::memchr2(b'\n', b'\r', &bytes[start..]).map_or(bytes.len(), |at| start + at);

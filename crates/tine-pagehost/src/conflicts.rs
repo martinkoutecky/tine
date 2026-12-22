@@ -409,7 +409,7 @@ pub(crate) fn pre_regions(text: &str, fmt: Format) -> PreRegions {
                 .insert(p.line.0, (p.key.to_ascii_lowercase(), p.value.clone()));
         }
     }
-    for block in &regions.literal_blocks {
+    for block in regions.literal_blocks.iter().filter(|b| b.kind != "quote") {
         let start = text[..block.range.0].rfind('\n').map_or(0, |at| at + 1);
         found
             .containers

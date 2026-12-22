@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { anchorQuote, commentRaw, normalizeQuoteText, captureQuote, QUOTE_CONTEXT_MAX } from "./comments";
+import { anchorQuote, commentRaw, normalizeQuoteText, captureQuote, QUOTE_CONTEXT_MAX, resolvedOf } from "./comments";
 import { authorOf, isCommentBlock, isCommentPresentationKey, quoteSelectorOf } from "../text";
 import { facetsOf } from "../text/facets";
 import { blockRegions } from "../text/parse";
@@ -160,6 +160,9 @@ describe("margin comment format", () => {
     expect(isCommentBlock([], true)).toBe(false);
     expect(authorOf([["Tine.Author", " claude "]])).toBe("claude");
     expect(authorOf([["tine.author", ""]])).toBeNull();
+    // An export hands in every authored line; the last one is the value.
+    expect(authorOf([["tine.author", "Ada"], ["Tine_Author", "x"], ["tine.author", "Bob"]])).toBe("Bob");
+    expect(resolvedOf([["tine.resolved", "true"], ["tine.resolved", "false"]])).toBe(false);
     expect(quoteSelectorOf([["tine.quote", "q"], ["tine.quote-prefix", "p"], ["tine.quote_suffix", "s"]]))
       .toEqual({ quote: "q", prefix: "p", suffix: "s" });
     expect(isCommentPresentationKey("tine.author", false)).toBe(true);

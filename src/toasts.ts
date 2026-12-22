@@ -59,9 +59,9 @@ export function pushToast(
   const message = renderEnglish(text);
   const key = textKey(text);
   // A repeated identical error (a retrying write) is one toast with a count,
-  // not a growing wall of red; every occurrence is still recorded.
+  // not a growing wall of red; every occurrence is still recorded. Another text to copy is another error.
   const repeated = kind === "error" && !opts.action && !opts.onDismiss ? toasts().find((toast) =>
-    toast.kind === "error" && toast.key === key && !toast.action && !toast.onDismiss) : undefined;
+    toast.kind === "error" && toast.key === key && toast.copyText === opts.copyText && !toast.action && !toast.onDismiss) : undefined;
   if (repeated) {
     setToasts(toasts().map((toast) => toast.id === repeated.id ? { ...toast, count: (toast.count ?? 1) + 1 } : toast));
     errorToastRecorder?.(message);

@@ -43,7 +43,7 @@ export function isPropertyLine(line: string): boolean {
 }
 
 /** A page-property text's properties as `[key, value]` pairs, in file order,
- *  duplicates kept. The grammar is text/properties.ts `pagePropertyEntries`
+ *  one value per field. The grammar is text/properties.ts `pagePropertyEntries`
  *  (fence-aware Markdown header; Org `#+KEY:` directives and `:PROPERTIES:`
  *  drawer lines, keys lowercased), the one answerer every page-property reader
  *  derives from. Cost O(text). */
@@ -72,7 +72,7 @@ function isQuotedPagePropertyValue(value: string): boolean {
 export function propertyValueFace(key: string, value: string, format: Format, linkable: readonly string[]): string[] | "literal" | "icon" | "inline" {
   const quoted = isQuotedPagePropertyValue(value);
   const names = isLinkablePropertyKey(key, linkable) && !quoted ? linkable_property_names(value, format === "org") : [];
-  return names.length ? names : PAGE_ICON_PROPERTIES.includes(key.toLowerCase()) ? "icon" : quoted ? "literal" : "inline";
+  return names.length ? names : PAGE_ICON_PROPERTIES.includes(propertyKeyNorm(key)) ? "icon" : quoted ? "literal" : "inline";
 }
 
 /** Normalize one implicit page value for alias resolution / display. */
@@ -89,8 +89,8 @@ const authoredBodies = new WeakMap<BlockRegions, AuthoredBody>();
 
 /** Authored display lines from one raw block. The core supplies the header tokens and metadata
  * regions. Preserve inline markup, omitting metadata lines and the display heading prefix.
- * A one-line body without possible metadata uses the light header read. Other bodies are
- * projected once per retained block parse. */
+ * A one-line body without possible metadata uses the light header read; the core's
+ * `body_lines` alone says what shows. Other bodies are projected once per retained block parse. */
 function authoredBody(raw: string, format: Format): AuthoredBody {
   const needsRegions = raw.includes("\n") || raw.includes(":");
   const parsed = needsRegions ? blockRegions(raw, format) : undefined;
@@ -98,7 +98,6 @@ function authoredBody(raw: string, format: Format): AuthoredBody {
   const cached = regions && authoredBodies.get(regions);
   if (cached) return cached;
   const { marker, priority } = headerTokens(raw, format, regions?.header);
-  if (!needsRegions && !marker && !priority && !raw.startsWith("#") && raw.trim()) return [[raw], null];
   const metadata = regions
     ? [...regions.property_regions, ...regions.planning.map(token => token.line), ...regions.drawers.map(drawer => drawer.range)].flat()
     : [];

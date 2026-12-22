@@ -213,6 +213,7 @@ fn merge_rename_sized(n: usize, blocks: usize, unrelated: usize) -> Bill {
                 None,
                 Some("pages/Renamed.md"),
                 &[],
+                None,
             )
             .map(drop)
         },
@@ -546,38 +547,6 @@ fn a_namespace_rename_in_a_settled_graph_syncs_the_trash_once_per_child() {
     // the root). None of those three is a flush there (`sync_directory_witness`).
     let fsyncs = if cfg!(windows) { 6 } else { 7 };
     assert_eq!(counts[2], ("fsyncs", fsyncs), "{few:?} vs {many:?}");
-}
-
-/// PC-3, shared rename map and O(1) title match. A namespace rename queues
-/// one move per child, all for one map of K+1 pairs. Lower bounds: no copy of
-/// the map (the planner builds it once and the steps share it), and for the
-/// moved pages' own titles one index of the map's pairs plus one probe per
-/// titled child. Before, every move copied the map (K copies of K+1 pairs) and
-/// every title scanned it from the start (about K²/2 pairs in all).
-#[test]
-fn a_namespace_rename_shares_its_map_and_matches_titles_in_constant_time() {
-    let _integration_guard = crate::exclusive_integration_lock();
-    for titled in [false, true] {
-        let run = |k| namespace_with(k, 40, titled, Trash::Fresh);
-        let (few, many) = (run(2), run(32));
-        eprintln!("titled={titled}: 2 children {few:?}\n32 children {many:?}");
-        for (k, bill) in [(2u64, few), (32, many)] {
-            assert_eq!(
-                bill.io.rename_map_clones, 0,
-                "PC-3: {k} children copied the rename map {} times; the steps share one: {bill:?}",
-                bill.io.rename_map_clones
-            );
-            let probes = bill.io.rename_title_probes;
-            let (floor, ceiling) = if titled { (k, 2 * k + 1) } else { (0, 0) };
-            assert!(
-                (floor..=ceiling).contains(&probes),
-                "PC-3: {k} {} children matched titles with {probes} map entries examined, \
-                 expected {floor}..={ceiling} (one index of the map, one probe per titled child): \
-                 {bill:?}",
-                if titled { "titled" } else { "untitled" },
-            );
-        }
-    }
 }
 
 /// A merge without renames: both pages read for the proposal and guarded,

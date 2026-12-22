@@ -161,9 +161,9 @@ pub fn tine_ops::guide::bundled_guide_pages() -> alloc::vec::Vec<tine_ops::guide
 pub fn tine_ops::guide::copy_guide_into_graph(&tine_store::store::Store, &tine_pagehost::page_host::binding::PageHost, &str) -> std::io::error::Result<tine_ops::guide::GuideCopyResult>
 pub fn tine_ops::guide::create_demo_graph(&std::path::Path, &str) -> core::result::Result<std::path::PathBuf, tine_store::store::OpenError>
 pub fn tine_ops::guide::guide_copy_page_name(&str) -> alloc::string::String
-pub fn tine_ops::guide::guide_link_renames() -> std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>
+pub fn tine_ops::guide::guide_link_renames() -> tine_names::rename::RenameMap
 pub fn tine_ops::guide::guide_page_name(&str) -> alloc::string::String
-pub fn tine_ops::guide::rewrite_bundled_guide_links(&str, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, &dyn tine_names::rename::query::QueryMacros) -> alloc::string::String
+pub fn tine_ops::guide::rewrite_bundled_guide_links(&str, &tine_names::rename::RenameMap, &dyn tine_names::rename::query::QueryMacros) -> alloc::string::String
 pub mod tine_ops::journals
 pub struct tine_ops::journals::JournalFilenameMigration
 pub tine_ops::journals::JournalFilenameMigration::from: alloc::string::String
@@ -267,7 +267,7 @@ pub fn tine_ops::pages::merge_payload::RealizationFailure::fmt(&self, &mut core:
 impl core::fmt::Display for tine_ops::pages::merge_payload::RealizationFailure
 pub fn tine_ops::pages::merge_payload::RealizationFailure::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_ops::pages::merge_payload::RealizationFailure
-pub fn tine_ops::pages::merge_payload::propose(&tine_index::model::PageDto, &str, &tine_index::model::PageDto, &str, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, bool, tine_names::refs::RenameFormat<'_>) -> core::result::Result<tine_ops::pages::merge_payload::MergeProposal, tine_ops::pages::merge_payload::RealizationFailure>
+pub fn tine_ops::pages::merge_payload::propose(&tine_index::model::PageDto, &str, &tine_index::model::PageDto, &str, &tine_names::rename::RenameMap, bool, [tine_names::refs::RenameFormat<'_>; 2]) -> core::result::Result<tine_ops::pages::merge_payload::MergeProposal, tine_ops::pages::merge_payload::RealizationFailure>
 pub enum tine_ops::pages::Disposition
 pub tine_ops::pages::Disposition::NormalizedKey
 pub tine_ops::pages::Disposition::Unspellable
@@ -329,6 +329,10 @@ pub tine_ops::pages::RenameBlocked::NotAPage::name: alloc::string::String
 pub tine_ops::pages::RenameBlocked::OwnChild
 pub tine_ops::pages::RenameBlocked::OwnChild::new: alloc::string::String
 pub tine_ops::pages::RenameBlocked::OwnChild::old: alloc::string::String
+pub tine_ops::pages::RenameBlocked::PropertyHeld
+pub tine_ops::pages::RenameBlocked::PropertyHeld::new: alloc::string::String
+pub tine_ops::pages::RenameBlocked::PropertyHeld::old: alloc::string::String
+pub tine_ops::pages::RenameBlocked::PropertyHeld::pages: alloc::vec::Vec<alloc::string::String>
 pub tine_ops::pages::RenameBlocked::Taken
 pub tine_ops::pages::RenameBlocked::Taken::into: alloc::string::String
 impl tine_ops::pages::RenameBlocked
@@ -647,7 +651,7 @@ pub fn tine_ops::pages::named_rewrite_target(&tine_store::store::WholeGraph, &st
 pub fn tine_ops::pages::rename_affects_texts(&tine_store::store::Store, &str, &str, &[tine_ops::pages::RenameProbeText]) -> std::io::error::Result<alloc::vec::Vec<bool>>
 pub fn tine_ops::pages::rename_file_to_page(&tine_store::store::Store, &tine_pagehost::page_host::binding::PageHost, &str, &str) -> std::io::error::Result<()>
 pub fn tine_ops::pages::rename_offer(&tine_store::store::Store, &str, &str, core::option::Option<&str>) -> std::io::error::Result<tine_ops::pages::RenameOffer>
-pub fn tine_ops::pages::rename_or_merge_page(&tine_store::store::Store, &tine_pagehost::page_host::binding::PageHost, &str, &str, core::option::Option<&str>, core::option::Option<&str>, &[alloc::string::String]) -> std::io::error::Result<tine_ops::pages::RenameReport>
+pub fn tine_ops::pages::rename_or_merge_page(&tine_store::store::Store, &tine_pagehost::page_host::binding::PageHost, &str, &str, core::option::Option<&str>, core::option::Option<&str>, &[alloc::string::String], core::option::Option<tine_store::store::plan_view::PlanView>) -> std::io::error::Result<tine_ops::pages::RenameReport>
 pub fn tine_ops::pages::rename_page_as(&tine_store::store::Store, &tine_pagehost::page_host::binding::PageHost, &str, &str, core::option::Option<&str>, tine_ops::pages::RenameChoice<'_>, &[alloc::string::String], &[alloc::string::String]) -> std::io::error::Result<tine_ops::pages::RenameReport>
 pub fn tine_ops::pages::save_page_unchanged(&tine_store::store::Store, &tine_pagehost::page_host::binding::PageHost, &str) -> std::io::error::Result<()>
 pub fn tine_ops::pages::source_path_for_os_handoff(&tine_store::store::Store, &str, tine_names::identity::PageKind, core::option::Option<&str>) -> core::result::Result<std::path::PathBuf, tine_ops::pages::PageReadError>

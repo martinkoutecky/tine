@@ -950,7 +950,7 @@ export function openSidebarTarget(target: PageTarget): void {
 function sameSlot(item: SidebarItem, card: SidebarPage | SidebarBlock) {
   return card.kind === "block"
     ? item.kind === "block" && item.uuid === card.uuid
-    : item.kind === "page" && !item.written && item.pageKind === card.pageKind && item.name === card.name;
+    : item.kind === "page" && !item.written && sidebarItemKey(item) === sidebarItemKey(card);
 }
 
 function conflicts(item: SidebarItem, card: SidebarPage | SidebarBlock) {

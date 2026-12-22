@@ -52,7 +52,7 @@ fn retitle(
         None,
         false,
         |_, page, _| {
-            Ok(tine_owner::write::Planned {
+            Ok(tine_owner::write::Planned::Write {
                 doc: store.page_of(page, text.as_bytes()).unwrap().doc,
                 changed: Vec::new(),
             })

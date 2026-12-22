@@ -53,7 +53,7 @@ pub fn prop_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody>
             let path = resolve_on(doc, page, &handle, text, args.rev.is_some())?;
             let mut next = doc.clone();
             let block = block_at_mut(&mut next.blocks, &path).expect("resolved path");
-            block.raw = tine_text::block_regions::edit(
+            let raw = tine_text::block_regions::edit(
                 &block.raw,
                 doc.format == Format::Org,
                 tine_text::block_regions::Edit::Property {
@@ -63,7 +63,11 @@ pub fn prop_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody>
                 },
             )
             .map_err(|e| refused("kernel", Some(page), e))?;
-            Ok(Planned {
+            if block.raw == raw {
+                return Ok(Planned::Unchanged(crate::handles::handle_of(doc, &path)));
+            }
+            block.raw = raw;
+            Ok(Planned::Write {
                 doc: next,
                 changed: vec![path],
             })
@@ -114,8 +118,11 @@ pub fn prop_page(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> 
                 args.value.as_deref(),
             )
             .map_err(|e| refused("kernel", Some(page), e))?;
+            if parts[0] == next.pre_block.as_deref().unwrap_or_default() {
+                return Ok(Planned::Unchanged(None));
+            }
             next.pre_block = parts.into_iter().next().filter(|s| !s.trim().is_empty());
-            Ok(Planned {
+            Ok(Planned::Write {
                 doc: next,
                 changed: vec![],
             })

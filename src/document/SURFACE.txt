@@ -184,13 +184,13 @@ outdentRoots  # why: outdent the subtree roots the block selection supplies, wit
 outlineKnown  # why: a synthetic result row (page properties, preamble) has no block, so its group asks for the page outline; batch-fix-result-rows
 pageAliasNames  # why: the page header alias list is the store answer through wasm (census Q7); batch-cm-keys
 pageEditable  # why: the one answer to whether the user can edit a page, asked by every page edit affordance; batch-crate-wdocument-3a
+pageHeaderIcon  # why: the icon in force of a loaded page, one answer with the store's index; batch-step-fields-text
 pageHeaderProperties  # why: one answerer for the rendered page header and the properties panel (Rule 3); batch14q5-followup
 pageInstanceGeneration  # why: shown query results stay live while their source page instance is unchanged; batch-query-epoch-flicker
 pageLoadRefusalMessage  # why: a surface shows why its page did not load inline; batchJ1
 pageOpening  # why: one answer for where a page header ends and its opening text, kept while the header is edited (D-20261119-PG); batch-cm-nightly-reds
 pageReadOnly  # why: graph config and intrinsic Org restrictions share one reactive presentation check; batch-config-unreadable-1113
 pageRoots
-pageVisibleOrder
 pasteAsLinkEdit  # why: moved to its owner; batch/unit-finish-19a-moves
 pasteClipboardPayload
 pdfAssetFile  # why: moved non-rendering helper from render to document; batch-unit-finish-19a-editor
@@ -239,7 +239,7 @@ seenPageSnapshot  # why: "changed since you last looked" sends the page's unsave
 selectedJournalDay  # why: moved from navigation/routeTypes to document/dayDestination (F3); batch/unit-finish-19a-lower
 selectionOrder  # why: the visible order a block selection is resolved against, a read of the outline; batch-crate-wactions-1
 setBlockProperty
-setCellProperty  # why: a table or board cell edits the first authored property line; batch-fix-key-spelling-step1
+setCellProperty  # why: a table or board cell edits all matching property lines; batch-fix-key-spelling-step1
 setCollapsed
 setCollapsedDeep
 setCollapsedTrees  # why: GH #785 batches page and selected subtree folding into one save notification per page; batch-sweep-nav

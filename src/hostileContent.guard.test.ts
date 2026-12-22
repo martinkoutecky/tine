@@ -20,8 +20,9 @@ function tsxSources(root: string): string[] {
 
 describe("I-22 hostile-content link shape (master b61bb9d25303)", () => {
   it("every component/render anchor with an href opens natively instead of navigating the WebView", () => {
-    const offenders = [...tsxSources("src/components"), ...tsxSources("src/editor"), ...tsxSources("src/render")].flatMap((path) => {
-      if (path === "src/render/ExternalLink.tsx") return [];
+    const offenders = tsxSources("src").flatMap((path) => {
+      // A quick share opens in the reader's own browser, where a link is a link.
+      if (path === "src/render/ExternalLink.tsx" || path.startsWith("src/quickShare/")) return [];
       const text = source(path);
       return [...text.matchAll(/<a\b[\s\S]{0,240}?\bhref\s*=/g)].flatMap((match) => {
         // A hand-written anchor must cancel the default navigation itself.

@@ -42,7 +42,7 @@ beforeEach(async () => {
   vi.spyOn(backend(), "writeRich").mockResolvedValue();
   vi.spyOn(backend(), "resolveBlocks").mockImplementation(async (ids) => ids.map(() => null));
   installHistoryRouteContextAdapter({
-    capture: () => ({ paneId: "main", route: { kind: "page", name: route } }), restore: () => true,
+    capture: () => ({ paneId: "main", page: route, route: { kind: "page", name: route } }), restore: () => true,
   });
   const pages = [
     page("Source", [block(STAY, "stay"), block(MOVED, `moved\nid:: ${MOVED}`)]),

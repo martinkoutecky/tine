@@ -9,7 +9,7 @@ import { QUICK_SHARE_OFF, quickShareErrorText, type QuickSharePrepared } from ".
 import type { PageKind, QueryPublicationRequest, QueryPublicationPlan } from "../../types";
 import { exportSheets } from "../../sheet";
 import { initQueryExportBudget, queryExportBudgetBytes } from "../../query/ui";
-import { queryMacroExtents } from "../../text";
+import { propertiesByIdentity, queryMacroExtents } from "../../text";
 import { queryWorkspaceDsl } from "../../query";
 import { registerModalLayer, trapTab } from "../../actions";
 import { pushToast } from "../../toasts";
@@ -70,7 +70,7 @@ function BatchDialog(props: { close: () => void; target: object }): JSX.Element 
       await initQueryExportBudget();
       for (const group of result.value.answer.groups) for (const block of group.blocks) {
         if (!owner()) return;
-        const folder = block.properties?.find(([key]) => key.toLowerCase() === EXPORT_PROPERTY)?.[1].trim();
+        const folder = propertiesByIdentity(block.properties ?? []).get(EXPORT_PROPERTY)?.[1].trim();
         if (folder) {
           const title = `${group.page} (${folder})`;
           try {
@@ -87,7 +87,7 @@ function BatchDialog(props: { close: () => void; target: object }): JSX.Element 
             else { seen.add(`folder:${plan.value.folder}`); add({ title, definition: { id: block.id, raw: block.raw, page: group.page, kind: group.kind }, folder: { request, plan: plan.value } }); }
           } catch (failure) { if (owner()) add({ title, note: quickShareErrorText(failure) }); }
         }
-        const value = block.properties?.find(([key]) => key.toLowerCase() === SHARE_PROPERTY)?.[1].trim();
+        const value = propertiesByIdentity(block.properties ?? []).get(SHARE_PROPERTY)?.[1].trim();
         if (!value) continue;
         const gist = shareGistId(value);
         const row = listed.value.shares.find(row => row.gistId === gist);

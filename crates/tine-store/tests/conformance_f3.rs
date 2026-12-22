@@ -481,6 +481,7 @@ fn generated_semantic_rename_merge_matches_independent_bytes_and_fresh_indexes()
                         Some(&source),
                         (mode == 2).then_some(dest.as_str()),
                         &[],
+                        None,
                     )
                     .unwrap_or_else(|e| panic!("{at}: {e}"));
                 }

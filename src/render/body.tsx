@@ -1,5 +1,5 @@
 import { calloutParts } from "./previewItems";
-import { isCalcLang, isInlineFlow, type Blocks, shownBlock } from "./renderedText";
+import { isInlineFlow, type Blocks, shownBlock } from "./renderedText";
 import { bindCard, BodySourceContext, type CodeEditAction } from "./shown";
 import { t } from "../i18n";
 import { codeWrapping } from "../codeDisplay";
@@ -11,7 +11,7 @@ import { TableWrap, longCellClass } from "./TableWrap";
 import { For, Index, Show, createMemo, createRenderEffect, createResource, useContext, type JSX } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { renderInlines, renderRawHtml, renderSanitizedHtml, MathView, CopyButton } from "./inline";
-import { labelText, evalCalc, parseBody, renderedProperties, stripPlanningLines } from "../text";
+import { labelText, evalCalc, isCalcLang, parseBody, renderedProperties, stripPlanningLines } from "../text";
 import { EmojiText } from "./emoji";
 import type { Block as AstBlock, Inline as AstInline, ListItem as AstListItem, Format } from "../text/ast";
 import { hiccupToHtml } from "./hiccup";
@@ -200,7 +200,9 @@ export function renderBlocks(
   const context = { blockId, macroExpansion, format, tableOptions };
   const draw = (b: AstBlock) => shownBlock(b, null, paint, context);
   const propertyEntries = renderedProperties(blocks, format);
-  const displayBlocks = blocks.filter(block => block.kind !== "properties" || block.props === propertyEntries);
+  const first = blocks.find(block => block.kind === "properties");
+  const displayBlocks = blocks.filter(block => block.kind !== "properties" || block === first)
+    .map(block => block === first ? { ...first, props: propertyEntries } : block);
   const content = (
     <For each={displayBlocks}>
       {(b, i) => b.kind === "src" || b.kind === "example" ? draw(b) : (

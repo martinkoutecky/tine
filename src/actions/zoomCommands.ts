@@ -1,7 +1,7 @@
 import { msg } from "../i18n";
 import { node as docNode, captureHistoryEditorContext, editingId, restoreHistoryEditorContext } from "../document";
 import { commandTargetIds, paneSurface, surfacePane } from "./index";
-import { mainRouter, paneRouter, resolveRouteBlock, type PaneRouter, current, open } from "../navigation";
+import { paneRouter, resolveRouteBlock, type PaneRouter, current, open } from "../navigation";
 import { pushToast } from "../toasts";
 
 // GH #799. Keyboard twins of the bullet click (zoom in) and the breadcrumb
@@ -16,7 +16,7 @@ import { pushToast } from "../toasts";
  *  focused pane (a sidebar occurrence, like its bullet, zooms the focused pane). */
 function zoomRouter(surface: string | null | undefined): PaneRouter {
   const pane = surfacePane(surface);
-  return pane === "main" ? mainRouter() : pane ? paneRouter(pane) : current();
+  return pane ? paneRouter(pane) : current();
 }
 
 function keepEditing(id: string, context: NonNullable<ReturnType<typeof captureHistoryEditorContext>>, router: PaneRouter): void {

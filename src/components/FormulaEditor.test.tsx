@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
 import { FormulaEditor } from "../sheet/FormulaEditor";
 import { initParser } from "../text/parse";
-import { blockProperty, resetStore } from "../document";
+import { blockProperty, readPageProperty, resetStore, tryFreezeGraphRewrite } from "../document";
 import { type FeedPage, type Node as StoreNode } from "../document/model";
 import { doc, setDoc } from "../document/model";
 import { closeFormulaEditor, openFormulaEditor } from "../ui";
@@ -273,6 +273,24 @@ describe("FormulaEditor", () => {
     expect(face?.textContent).toContain("THEN");
     expect(face?.textContent).toContain("ELSE");
     expect(root.querySelector(".formula-editor-textarea")).toBeNull();
+    dispose();
+  });
+
+  it.each([
+    [{ kind: "block" as const, id: "table" }, () => blockProperty("table", "tine.formula.kept")],
+    [{ kind: "page" as const, name: "Sheet" }, () => readPageProperty("Sheet", "tine.formula.kept")],
+  ])("Save during a graph-wide rename keeps the typed formula in its window (%o)", (home, stored) => {
+    loadEditorDoc();
+    const { root, dispose } = mount(() => <FormulaEditor />);
+    const thaw = tryFreezeGraphRewrite()!;
+    openFormulaEditor({ mode: "edit", ownerId: "table", x: 10, y: 10, name: "kept", expr: "1 + 2", formulas: [], fields: [], home });
+    saveButton(root).click();
+    expect(root.querySelector(".formula-editor-btn")).not.toBeNull();
+    expect(stored()).toBeNull();
+    thaw();
+    saveButton(root).click();
+    expect(root.querySelector(".formula-editor-btn")).toBeNull();
+    expect(decodeFormulaExpr(stored() ?? "")).toBe("1 + 2");
     dispose();
   });
 

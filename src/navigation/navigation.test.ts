@@ -211,7 +211,7 @@ describe("open(target, where, opts)", () => {
       [`${name} key`, { ...m }], [`${name} click`, { ...m, button: 0 }], [`${name} middle`, { ...m, button: 1 }],
     ] as const);
     const options = [{}, { allows: ["here"] }, { allows: ["here", "pane"] }, { allows: ["here", "background"] },
-      { allows: ["here", "background", "pane"] }, { anyShift: true }] as const;
+      { allows: ["here", "background", "pane"] }, { allows: ["here", "background", "sidebar", "pane"] }] as const;
     const table = Object.fromEntries(gestures.map(([name, m]) => [name, options.map((o) =>
       whereOf({ shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, ...m }, o)).join(" ")]));
     const keyed = {
@@ -219,11 +219,11 @@ describe("open(target, where, opts)", () => {
       shift: "sidebar here here here here sidebar",
       ctrl: "background here here background background background",
       meta: "background here here background background background",
-      "ctrl+shift": "here here here here here sidebar",
+      "ctrl+shift": "sidebar here here here here sidebar",
       alt: "pane here pane here pane pane",
-      "alt+shift": "pane here pane here pane sidebar",
+      "alt+shift": "sidebar here here here here sidebar",
       "ctrl+alt": "pane here pane here pane pane",
-      "meta+shift+alt": "pane here pane here pane sidebar",
+      "meta+shift+alt": "sidebar here here here here sidebar",
     };
     const middle = "background background background background background background";
     expect(table).toEqual(Object.fromEntries(Object.entries(keyed).flatMap(([name, row]) => [

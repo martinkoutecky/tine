@@ -1,4 +1,5 @@
 import { msg, render } from "../i18n";
+import { canRevealInFileManager } from "../nativeChrome";
 import type { DisplayKnownGraph } from "../interface/ipc.gen";
 import type { LoadGraphPathOutcome } from "../graph";
 import type { ContextMenuAction } from "../ui";
@@ -6,6 +7,10 @@ import { copyTineLink } from "../actions/blockLinkCopy";
 import { pushToast } from "../toasts";
 import { bindingOwner, writeOwned } from "../owned";
 import { reportGraphOpenFailure } from "../graphOpenFailure";
+
+/** Whether a click or Enter on a graph's row opens another window: Shift, where the
+ *  app has more than one. Every list of graphs asks here. */
+export const opensNewWindow = (event: { shiftKey: boolean }): boolean => event.shiftKey && canRevealInFileManager();
 
 export interface GraphRowMenuDeps {
   openKnown(path: string, newWindow: boolean): Promise<LoadGraphPathOutcome>;

@@ -1990,7 +1990,7 @@ mod tests {
     }
 
     #[test]
-    fn gh741_logbook_merge_keeps_only_survivor_history_per_f2() {
+    fn gh741_logbook_merge_keeps_both_histories() {
         for format in [Format::Md, Format::Org] {
             let first = ":LOGBOOK:\nCLOCK: [2026-10-20 Tue 08:00:00]\n:END:";
             let second = ":LOGBOOK:\nCLOCK: [2026-10-21 Wed 09:00:00]  \n:END:";
@@ -2018,12 +2018,13 @@ mod tests {
                     .find(|b| b.key == "a")
                     .unwrap()
                     .raw;
-                let expected = if keep_drawer {
-                    format!("onetwo\n{first}")
+                let own = if keep_drawer {
+                    "CLOCK: [2026-10-20 Tue 08:00:00]\n"
                 } else {
-                    "onetwo".to_string()
+                    ""
                 };
-                assert_eq!(raw, &expected);
+                let gone = "CLOCK: [2026-10-21 Wed 09:00:00]  \n";
+                assert_eq!(raw, &format!("onetwo\n:LOGBOOK:\n{gone}{own}:END:"));
             }
         }
     }

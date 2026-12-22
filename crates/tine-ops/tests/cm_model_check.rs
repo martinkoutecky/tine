@@ -1284,15 +1284,16 @@ fn nonlabel_spellings_keep_the_readers_name_or_report_the_site() {
             true,
             "* [[file:Old.org][label]]\n",
             "a]b",
-            "* [[file:Old.org][label]]\n",
+            "* [[file:a%5Db.org][label]]\n",
             "label",
-            1,
+            0,
         ),
     ] {
         let path = if org { "pages/r.org" } else { "pages/r.md" };
+        let source = if org { "pages/Old.org" } else { "pages/Old.md" };
         let (root, store) = fixture(
             "check-nonlabel-spelling",
-            &[("pages/Old.md", "- source\n"), (path, before)],
+            &[(source, "- source\n"), (path, before)],
         );
         let app_data = tempfile::tempdir().unwrap();
         let host = tine_pagehost::PageHost::start_for_tests(&store, app_data.path()).unwrap();
@@ -1325,7 +1326,7 @@ fn nonlabel_spellings_keep_the_readers_name_or_report_the_site() {
         let reading = tine_names::cm_check::observe(
             after,
             if org { Format::Org } else { Format::Md },
-            tine_config::FileNameFormat::Legacy,
+            "pages/Page.md",
             tine_store::query_rename_macros(),
         );
         let sites: Vec<_> = reading
@@ -1408,8 +1409,8 @@ fn macro_file_labels_share_the_name_run_and_keep_the_macro_guard() {
         (
             false,
             "- {{renderer [Old](file:Old.md)}}\n- [[Old]]\n",
-            "- {{renderer [New](file:Old.md)}}\n- [[New]]\n",
-            "- {{renderer [Old](file:Old.md)}}\n- [[bad}name]]\n",
+            "- {{renderer [New](file:New.md)}}\n- [[New]]\n",
+            "- {{renderer [Old](file:bad%7Dname.md)}}\n- [[bad}name]]\n",
         ),
         (
             true,
@@ -1549,18 +1550,16 @@ fn a_fallback_rewrite_move_is_checked() {
         &src,
         rev,
         &dst,
-        tine_engine::MoveRewrite::Rewrite(Arc::new(tine_engine::RenameMap(vec![(
-            "A".into(),
-            "C".into(),
-        )]))),
+        tine_engine::MoveRewrite::Rewrite(Arc::new(tine_names::rename::RenameMap::new(
+            [("A", "C")],
+            None,
+        ))),
     );
     tx.check(
         &src,
         tine_engine::RenameCheck {
             plan: Arc::new(tine_engine::CheckPlan {
-                old: Some("A".into()),
-                destination: "C".into(),
-                days: tine_config::date::JournalFormat::default(),
+                map: Arc::new(tine_names::rename::RenameMap::new([("A", "C")], None)),
                 names: tine_config::FileNameFormat::Legacy,
             }),
             page: "A".into(),

@@ -7,7 +7,7 @@ import { imeOwnsKey, shortcutKey } from "../base/shortcutKey";
 import { isTauri } from "../interface";
 import { msg } from "../i18n";
 import { pushToast } from "../toasts";
-import { blockIsGridView, buildClipboardPayload, node as docNode, pageVisibleOrder, visibleOrder, editingId, startEditing } from "../document";
+import { blockIsGridView, buildClipboardPayload, node as docNode, visibleOrder, editingId, startEditing } from "../document";
 import { restoreDrawerFocus, dismissMobileDrawer, exitFocusMode, focusMode, openSwitcher } from "../ui";
 import { closePane, current as currentRouter, decodeNavIntent, focusPane, focusedPaneId, layoutPaneIds, layoutRoot, splitPane, splitPaneAtSeam, splitRootAtEdge } from "../navigation";
 import { markCommandConsumer, runCommand } from "./commandRegistry";
@@ -92,7 +92,7 @@ export function enterPaneSelectFromFocus(): void {
 function firstVisibleBlockInFocusedPane(): string | null {
   const currentRoute = currentRouter().route();
   return currentRoute.kind === "page"
-    ? pageVisibleOrder(currentRoute.name)[0] ?? null
+    ? visibleOrder(currentRoute.name)[0] ?? null
     : visibleOrder()[0] ?? null;
 }
 

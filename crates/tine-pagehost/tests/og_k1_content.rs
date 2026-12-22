@@ -29,16 +29,13 @@ fn k1_keep_both_handles_unicode_org_first_line() {
 fn k1_org_reference_rename_handles_unicode_directives() {
     for directive in ["#+aaaaaé", "#+aaaé", "#+猫猫", "#+💡💡"] {
         let raw = format!("* Example [[Old]]\n{directive}\n");
-        let renames = HashMap::from([(refs::normalize("Old"), "New".to_string())]);
+        let renames = tine_names::rename::RenameMap::new([("Old", "New")], None);
         assert_eq!(
-            refs::rename_rewrite_keyed(
+            refs::rename_rewrite(
                 &raw,
                 true,
                 &renames,
-                refs::RenameFormat::with_names(
-                    tine_config::FileNameFormat::TripleLowbar,
-                    tine_store::query_rename_macros(),
-                ),
+                refs::RenameFormat::new("pages/Page.md", tine_store::query_rename_macros(),),
             ),
             format!("* Example [[New]]\n{directive}\n")
         );

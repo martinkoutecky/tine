@@ -5,6 +5,9 @@
  * Code clicks select a body; block navigation retains the editable raw wrapper.
  * `shown` projects the visible buffer; `join` splices the body into original raw
  * `source`, preserving hidden metadata too (source defaults to the visible raw).
+ * While a composition or a held draft keeps the body on screen, another writer can change the block around it: `join`
+ * then finds the one code with the same opening line and the body it last stored, and throws when there is no such one.
+ * It answers null only when no body is on screen. The editor calls `redrawn` whenever it draws the block's text.
  * `enter` takes a visible-source UTF-16 range and selects a body only if it contains the range.
  * `leaveOnKey` consumes boundary arrows/Backspace and restores raw coordinates.
  * `leaveRange` supplies that same transition to editors with state-owned selections.
@@ -26,6 +29,17 @@ export function createCodeBodyEditor(visibleRaw: Accessor<string>, format: Acces
   };
   const [region, setRegion] = createSignal<ReturnType<typeof capture>>(null);
   const [rawMode, setRawMode] = createSignal(false);
+  /** The body on screen, as last shown or stored. */
+  let onScreen: { open: string; body: string } | null = null;
+  const openingLine = (open: string) => open.slice(open.lastIndexOf("\n", open.length - 2) + 1);
+  const recapture = (held: { open: string; body: string }) => {
+    const text = visibleRaw();
+    const same = codeFences(text, format()).map(f => codeBodyProjection(text, format(), f.openEnd))
+      .filter(p => p?.body === held.body && openingLine(p.open) === openingLine(held.open));
+    const pair = same.length === 1 ? capture(same[0]!) : null;
+    if (!pair) throw "identity-change";
+    return setRegion(pair);
+  };
   const shown = createMemo(() => {
     if (!enabled() || rawMode()) return null;
     const text = visibleRaw(), pair = region(), p = pair?.visible;
@@ -36,7 +50,7 @@ export function createCodeBodyEditor(visibleRaw: Accessor<string>, format: Acces
       // first nonempty body inserts one; keep that structural byte out of view.
       const separator = p.open.endsWith("\r\n") ? "\r\n" : "\n";
       if (!p.close.startsWith("\n") && !p.close.startsWith("\r\n") && body.endsWith(separator)) body = body.slice(0, -separator.length);
-      return { ...p, body };
+      return onScreen = { ...p, body };
     }
     return null;
   });
@@ -75,6 +89,7 @@ export function createCodeBodyEditor(visibleRaw: Accessor<string>, format: Acces
     return true;
   };
   return { shown, mixed, enter, leaveOnKey, leaveRange,
+    redrawn: () => { if (!shown()) onScreen = null; },
     // OG extensions/code.cljs render!: Esc saves the code editor and calls
     // edit-block! with :max. Stay raw for this editing session so native
     // selection cannot immediately hide the delimiters again (GH #865).
@@ -87,7 +102,7 @@ export function createCodeBodyEditor(visibleRaw: Accessor<string>, format: Acces
     },
     join: (body: string) => {
       const p = shown();
-      const captured = p && (region() ?? capture(p));
+      const captured = p ? region() ?? capture(p) : onScreen && enabled() && !rawMode() ? recapture(onScreen) : null;
       // Raw wrappers also retain hidden metadata in its original position.
       if (!captured) return null;
       return codeBodyJoin(captured.source, body);

@@ -4,7 +4,7 @@ import { t } from "../i18n";
 import { graphMeta } from "../graphSession";
 import { ResourceFailure } from "./ResourceFailure";
 import { graphNavigationActions, type GraphNavigationActions } from "../shell/navigationViews";
-import { graphRowMenuActions } from "./graphRowMenu";
+import { graphRowMenuActions, opensNewWindow } from "./graphRowMenu";
 import { canRevealInFileManager } from "../nativeChrome";
 import { writeClipboardText } from "../actions";
 import { reportGraphOpenFailure } from "../graphOpenFailure";
@@ -47,11 +47,11 @@ export function AllGraphs(props: { actions?: GraphNavigationActions } = {}) {
       <For each={rows()}>{graph => <div class="all-graphs-row" role="group" aria-label={graph.name} style={{ "margin-bottom": "16px" }}>
         <button data-graph-open title={graph.display_path}
           aria-current={graph.path === graphMeta()?.root ? "true" : undefined}
-          onClick={event => attempt(() => actions().openKnown(graph.path, event.shiftKey && canRevealInFileManager()))}
+          onClick={event => attempt(() => actions().openKnown(graph.path, opensNewWindow(event)))}
           onKeyDown={event => {
             if (event.key === "Enter") {
               event.preventDefault(); event.stopPropagation();
-              attempt(() => actions().openKnown(graph.path, event.shiftKey && canRevealInFileManager()));
+              attempt(() => actions().openKnown(graph.path, opensNewWindow(event)));
             }
           }}>{graph.name}</button>
         <div>{graph.display_path}</div>

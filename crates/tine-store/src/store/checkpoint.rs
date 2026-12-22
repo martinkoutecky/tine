@@ -180,7 +180,10 @@ const MAGIC: &[u8; 8] = b"TINECKPT";
 // answers whose source pages no longer match positional launch block keys.
 // 50: rebuild ID postings and cached regions from ordered authored rows.
 // 51: memo answers carry their pages' outline stamps.
-pub(crate) const FORMAT: u32 = 51;
+// 52: rebuild names: a byte mark at the edge of a page name is no part of it.
+// 53: rebuild projected fields, postings, template names and cached query results;
+// a page that starts with a byte mark reads its first line.
+pub(crate) const FORMAT: u32 = 53;
 /// The lsdoc release tine-index parses with (`crates/tine-index/Cargo.toml`;
 /// `checkpoint_tests::the_parser_tag_matches_the_lsdoc_pin` keeps them equal).
 pub(crate) const PARSER: &str = "lsdoc v0.5.18";

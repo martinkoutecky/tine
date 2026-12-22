@@ -1,6 +1,5 @@
 use super::{home_query, QueryExportRequest, QueryTextDialect};
 use serde::Deserialize;
-use tine_config::FileNameFormat;
 use tine_names::refs::{rename_rewrite, RenameFormat};
 
 #[derive(Deserialize)]
@@ -61,11 +60,8 @@ fn native_query_writes_match_reference_bytes() {
                 let actual = rename_rewrite(
                     &source,
                     false,
-                    &[("Old".into(), name)],
-                    RenameFormat::with_names(
-                        FileNameFormat::TripleLowbar,
-                        tine_store::query_rename_macros(),
-                    ),
+                    &tine_names::rename::RenameMap::new([("Old", name)], None),
+                    RenameFormat::new("pages/Page.md", tine_store::query_rename_macros()),
                 );
                 (case, expected, actual)
             }

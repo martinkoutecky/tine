@@ -121,6 +121,9 @@ function Panel(props: { scope: PropsPanelScope; x: number; y: number; binding: B
   const rows = createMemo(() => rowsFor(props.scope, own(), existing()), undefined, { equals: sameKeys });
   // An unknown or no-longer-loaded page/block shows the read-only notice, never an edit row.
   const writable = createMemo(() => propertyHomeEditable(props.scope));
+  // Fields once shown stay, locked, while the page cannot be written: a delete that
+  // comes back, or a page that turns read-only, must not discard a typed value.
+  const shown = createMemo<boolean>((was) => was || writable(), false);
   const subject = untrack(() => subjectOf(props.scope));
   const name = props.scope.kind === "page" ? props.scope.name : node(props.scope.id)?.page;
   const instance = untrack(() => name ? pageInstanceGeneration(name) : null);
@@ -129,7 +132,7 @@ function Panel(props: { scope: PropsPanelScope; x: number; y: number; binding: B
     const value = property(key)?.[1] ?? "";
     return props.scope.kind === "block" ? value.trim() : value;
   };
-  const write = (key: string, value: string | null) => writeOne(props.scope, props.binding, subject, instance, property(key)?.[0] ?? key, value);
+  const write = (key: string, value: string | null) => writable() && writeOne(props.scope, props.binding, subject, instance, property(key)?.[0] ?? key, value);
   const format = props.scope.kind === "page" ? (loadedPage(props.scope.name)?.format ?? "md") : formatForBlock(props.scope.id);
   const heading = createMemo(() => scopeLabel(props.scope));
   return (
@@ -145,12 +148,12 @@ function Panel(props: { scope: PropsPanelScope; x: number; y: number; binding: B
         <div class="pp-head">
           {heading().title} <span class="pp-page">{heading().subject}</span>
         </div>
-        <Show
-          when={writable()}
-          fallback={<div class="pp-hint">{t("page-props-read-only", { kind: props.scope.kind })}</div>}
-        >
-          <For each={rows()}>{(spec) => <Field saved={savedValue(spec.key)} spec={spec} format={format} write={write} />}</For>
-          <AddRow exists={(key) => !!property(key)} own={own} format={format} write={write} />
+        <Show when={!writable()}><div class="pp-hint">{t("page-props-read-only", { kind: props.scope.kind })}</div></Show>
+        <Show when={shown()}>
+          <fieldset class="pp-fields" disabled={!writable()}>
+            <For each={rows()}>{(spec) => <Field saved={savedValue(spec.key)} spec={spec} format={format} write={write} />}</For>
+            <AddRow exists={(key) => !!property(key)} own={own} format={format} write={write} />
+          </fieldset>
         </Show>
         <div class="pp-foot">
           <button class="pp-done" onClick={closePageProps}>{t("page-props-done")}</button>

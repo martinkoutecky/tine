@@ -629,7 +629,13 @@ fn property_leaves_are_two_valued_over_atoms() {
     case(
         graph,
         "(property size 5)",
-        &["numeric property", "mixed numeric and text"],
+        // The mixed block's last `size::` line is its value: `large`.
+        &["numeric property"],
+    );
+    case(
+        graph,
+        "(property size large)",
+        &["text property", "mixed numeric and text"],
     );
     case(graph, "(property missing anything)", &[]);
 }

@@ -1,6 +1,7 @@
 use super::io::Phase;
 use super::model_fs::{Fault, ModelFs};
 use super::*;
+use tine_base::format::Format;
 
 #[path = "mutation_tests.rs"]
 mod mutation_tests;
@@ -39,14 +40,7 @@ fn review_f8_production_rename_rebinds_title_with_durable_custody_and_recovery()
         h.fs.external("a.md", text("title:: A\n- body\n"), true);
         h.fs.external("b.md", text("title:: Referrer\n- [[A]]\n"), true);
         assert_eq!(
-            h.rename(
-                "a.md",
-                "c.md",
-                &BTreeSet::from(["b.md".into()]),
-                "A",
-                "C",
-                tine_config::FileNameFormat::TripleLowbar
-            ),
+            h.rename("a.md", "c.md", &BTreeSet::from(["b.md".into()]), "A", "C",),
             Disposition::Pending
         );
         assert!(h.pages.values().all(Page::clean));
@@ -693,14 +687,7 @@ fn a_paired_operation_draft_stays_whole_through_a_refresh() {
         h.fs.external("b.md", text("- [[A]] unrelated"), true);
         open(&mut h, "b.md");
         assert_eq!(
-            h.rename(
-                "a.md",
-                "c.md",
-                &BTreeSet::new(),
-                "A",
-                "C",
-                tine_config::FileNameFormat::TripleLowbar
-            ),
+            h.rename("a.md", "c.md", &BTreeSet::new(), "A", "C",),
             Disposition::Pending
         );
         drain(&mut h);
@@ -742,14 +729,7 @@ fn unclean_referrer_refuses_rename_without_io_or_buffer_side_effects() {
     let before = h.pages.clone();
     let version = h.version;
     assert_eq!(
-        h.rename(
-            "a.md",
-            "c.md",
-            &BTreeSet::from(["b.md".into()]),
-            "A",
-            "C",
-            tine_config::FileNameFormat::TripleLowbar
-        ),
+        h.rename("a.md", "c.md", &BTreeSet::from(["b.md".into()]), "A", "C",),
         Disposition::Refused
     );
     assert_eq!(h.pages, before);
@@ -1913,4 +1893,58 @@ fn departure_asks_its_draft_failures_only_after_the_cheap_rejects() {
 /// The model scheduler's query-macro hooks: machine files name no `crate::` path outside `page_host`.
 pub(super) fn query_macros() -> &'static dyn tine_names::rename::QueryMacros {
     tine_store::query_rename_macros()
+}
+
+/// The model scheduler's rename policy: rewrite references, rebind the
+/// moved page's title. Production supplies planned HostOp effects.
+impl<F: HostIo> Host<F> {
+    fn rewrite(bytes: &Text, key: &str, from: &str, to: &str) -> Result<Text, ()> {
+        let Some(bytes) = bytes else { return Ok(None) };
+        let text = std::str::from_utf8(bytes).map_err(|_| ())?;
+        Ok(Some(Arc::from(
+            tine_names::refs::rename_rewrite(
+                text,
+                Format::from_path(std::path::Path::new(key)) == Format::Org,
+                &tine_names::rename::RenameMap::new([(from, to)], None),
+                tine_names::refs::RenameFormat::new("pages/Page.md", query_macros()),
+            )
+            .into_bytes(),
+        )))
+    }
+
+    /// Referrer discovery's index portion belongs to the caller; held buffers
+    /// are checked here so an unindexed held reference is never missed.
+    pub(super) fn rename(
+        &mut self,
+        source: &str,
+        target: &str,
+        referrers: &BTreeSet<PageKey>,
+        from: &str,
+        to: &str,
+    ) -> Disposition {
+        self.rename_with(source, target, referrers, |bytes, key, moving| {
+            if !moving {
+                return Self::rewrite(bytes, key, from, to);
+            }
+            let Some(raw) = bytes else { return Ok(None) };
+            let text = std::str::from_utf8(raw).map_err(|_| ())?;
+            let syntax = Format::from_path(std::path::Path::new(source));
+            if tine_names::page_title::own_title_span(text, syntax, from).is_none() {
+                return Ok(bytes.clone());
+            }
+            // The title's one producer, with no reference edits: the title
+            // only, as a move rebinds it.
+            let org = syntax == Format::Org;
+            let none = Default::default();
+            let mut proposal = tine_names::refs::rename_proposal(
+                text,
+                org,
+                &none,
+                tine_names::refs::RenameFormat::new("pages/Page.md", query_macros()),
+            )
+            .map_err(drop)?;
+            proposal.rebind_title(org, to).map_err(drop)?;
+            Ok(Some(Arc::from(proposal.text.into_bytes())))
+        })
+    }
 }

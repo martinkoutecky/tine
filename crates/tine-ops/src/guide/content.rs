@@ -5,7 +5,6 @@
 //! content: the store writes it for every new graph
 //! (`tine_config::NEW_GRAPH_CONFIG_EDN`).
 
-use std::collections::HashMap;
 use tine_index::model::PageDto;
 use tine_index::projection::markdown_page_dto;
 
@@ -193,29 +192,20 @@ pub fn guide_copy_page_name(title: &str) -> String {
     format!("{GUIDE_COPY_PREFIX}{title}")
 }
 
-pub fn guide_link_renames() -> HashMap<String, String> {
-    GUIDE_TEMPLATES
+pub fn guide_link_renames() -> tine_names::rename::RenameMap {
+    let pairs = GUIDE_TEMPLATES
         .iter()
-        .map(|template| {
-            (
-                tine_names::page_key(template.title).into_string(),
-                guide_copy_page_name(template.title),
-            )
-        })
-        .collect()
+        .map(|template| (template.title, guide_copy_page_name(template.title)));
+    tine_names::rename::RenameMap::new(pairs, None)
 }
 
 pub fn rewrite_bundled_guide_links(
     markdown: &str,
-    renames: &HashMap<String, String>,
+    renames: &tine_names::rename::RenameMap,
     queries: &dyn tine_names::rename::QueryMacros,
 ) -> String {
-    // Markdown has no `file:` page links, so the filename format is not consulted.
-    let fmt = tine_names::refs::RenameFormat::with_names(
-        tine_config::FileNameFormat::TripleLowbar,
-        queries,
-    );
-    tine_names::refs::rename_rewrite_keyed(markdown, false, renames, fmt)
+    let at = tine_names::refs::RenameFormat::new("pages/Page.md", queries);
+    tine_names::refs::rename_rewrite(markdown, false, renames, at)
 }
 
 #[cfg(test)]
@@ -975,7 +965,7 @@ mod search_guide_tests {
         for text in [
             "`Ready::` and `ready::` share a column, as do `a_b::` and `a-b::`",
             "the spelling declared in its schema or the first spelling in the rows",
-            "edits only the first matching property line and keeps its spelling",
+            "Changing it updates every matching line and keeps each key’s spelling",
             "uses the column's spelling when it fits the row's format",
             "`Due Date` adds `due-date::` in Markdown or `:due-date:` in an Org property drawer",
             "The column still reads `Due Date`",
@@ -1025,6 +1015,7 @@ mod rename_guide_tests {
         // GH #283/#438: one modified-click contract for internal links.
         let tips = include_str!("templates/tips.md");
         assert!(tips.contains("all take the same modified clicks"));
+        assert!(tips.contains("opens the right sidebar (also with any other modifier held)"));
         assert!(tips.contains("**Ctrl/Cmd-click** or **middle-click** opens a background tab"));
         assert!(tips.contains("**Alt-click** opens the other pane"));
         assert!(tips.contains("an outline bullet's dot"));

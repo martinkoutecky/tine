@@ -1075,6 +1075,8 @@ fn publish_graph_matches_favorites_and_welcome_by_page_key() {
         "title:: Über\npublic:: true\n\n- uber\n",
     )
     .unwrap();
+    fs::create_dir_all(dir.path().join("journals")).unwrap();
+    fs::write(dir.path().join("journals/1960_11_29.md"), "- journal\n").unwrap();
     fs::create_dir_all(dir.path().join("logseq")).unwrap();
     fs::write(
         dir.path().join("logseq/config.edn"),
@@ -1105,6 +1107,11 @@ fn publish_graph_matches_favorites_and_welcome_by_page_key() {
         .next()
         .unwrap();
     let pages: Vec<serde_json::Value> = serde_json::from_str(pages_json).unwrap();
+    let journal = pages.iter().find(|p| p["journal"] == true).unwrap();
+    assert_eq!(journal["day"], 19601129);
+    assert!(pages
+        .iter()
+        .all(|p| p["journal"] == true || p.get("day").is_none()));
     let fav_by_title: HashMap<&str, bool> = pages
         .iter()
         .map(|p| {

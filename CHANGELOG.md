@@ -9,6 +9,37 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 ## [Unreleased]
 
 ### Changed
+- When a block has a property on several lines, the last line is its value everywhere, and an edit in a table or panel changes all of its lines.
+- Renaming a table column to a name some rows already use, also as `due_date` beside `due-date`, now refuses and names where. A rename also follows the field in formulas, filters and grouping that spell it another way.
+- A table column named like one of Logseq's own properties, such as `Created At`, no longer writes that property.
+- Enter inside a closed `#+BEGIN_…` box, such as a note, tip or quote, adds a line to the box instead of splitting the block, as in Logseq. A box directly under a list item's text still splits.
+- Joining a block into the one above keeps its recorded clock times.
+- Setting a property in an Org block that starts with a quote now works, and no longer moves `SCHEDULED:` or `DEADLINE:` lines out of the text.
+- Query tables find a column's width and total when the row and the column spell the property differently.
+- Opening a table cell and leaving it unchanged writes nothing.
+- A page file that starts with a byte order mark reads its first block or title correctly and keeps the mark.
+- A block that follows a definition list stays its own block when the page is read again: saving the edited list puts an empty line between them. If the next block is itself a definition, it can still be swallowed.
+- Tine's own properties, a PDF page's `file-path` and page fields in query cards are found in every spelling, such as `file_path::`.
+- Text being composed in a code block, for example by a voice keyboard, no longer replaces the whole block when the block changes elsewhere meanwhile, such as when it gets an `id::`. If the code itself changed, the text is kept as a draft with a message.
+- Text pasted while a word is being composed keeps its full-width brackets, and each refused paste offers its own text to copy.
+- Shift with any other modifier now opens a link in the right sidebar everywhere, on a click and on Enter in the quick switcher. Before, Shift+Alt opened the other pane and Shift+Ctrl/Cmd acted like a plain click (GH #283, #438).
+- The sidebar of a published site lists journals newest first by date, whatever the title format.
+- A search whose text no query block can hold (for example one containing `}`) is no longer saved as a block that shows its source: Tine says why and saves nothing.
+- Printing a page shows the text of a referenced block that lives on another page, not its identifier, and a formula wider than the paper shrinks to fit instead of losing its end (GH #915).
+- A property value you are typing stays in its field when the page is briefly locked, for example by a delete that does not go through. If it is not saved once the page is free, click into the field again.
+- Quick capture into a page that holds one empty bullet, such as an empty journal day, takes that bullet's place instead of leaving it above the captured text, as in Logseq. A bullet you are composing text in with an input method stays.
+- Up from the first line of an embed under a comment goes to the row above the embed instead of doing nothing.
+- A page has one card in the right sidebar, whichever capitalisation its link used, as in Logseq.
+- A page that cannot be edited no longer offers **Table** beside its title.
+- Changing, adding or removing one table column keeps the other columns' `tine.fields` text as written, including parts Tine does not know.
+- Removing a tag closes the space before punctuation, except where a task marker, a heading or a web address needs it, and adding one to a line that ends in CR LF puts the tag before the line end.
+- A plugin command chosen from the command palette with no block being edited no longer runs on a block you start editing afterwards.
+- A graph row in the graph menu opens a new window on Shift only where Tine has more than one window, as in **All graphs**.
+- Copying query results reads each source page once.
+- Only a code block marked exactly `calc` is a calculator, in the editor as in the page and in Logseq. `Calc` and `CALC` edit as code.
+- Find in page and copied text show a macro as you wrote it: `{{query (page "A,B")}}` no longer gains a space after the comma.
+- **Replace** in HTML or Hiccup draws the block again first and changes it only if exactly the highlighted word changes. Before, a word joined from two Hiccup strings could change another place, such as a link address, and a typed tag or quote could break the block. **Replace** now says it cannot replace such a match (GH #208).
+- Find in page no longer counts or replaces two things a block does not show: a second group of properties, and the lines of a PDF highlight after its first.
 - HTML tables typed in a note, and tables written as Hiccup, show as tables in the app, in shared links, on published pages and in print. Before, their cells ran together as plain text. Column and row spans, header scope and alignment are kept; of a table's styles, only colours are.
 - An `@@html: …@@` snippet can no longer run scripts on a published page: scripts, event handlers such as `onclick`, and script links are removed. Tables, styles, inline SVG drawings and YouTube or Vimeo frames still come out. Page-wide tags (`<link>`, `<meta>`, `<base>`), plug-ins (`<object>`, `<embed>`) and drop-down lists (`<select>`) are left out too. A tag may still open in one snippet and close in a later one in the same block; one you leave open now ends with its block instead of swallowing the rest of the page.
 - Quick Capture uses less memory before first use: it is prepared the first time you open it, and from then on at launch. The **Keep Quick Capture ready** switch in Settings → Journals → Advanced controls this; to keep it off, switch it on and then off (UI-CAPTURE-FIRST-KEY).
@@ -82,6 +113,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - Global search does less work on graphs with many page headers: it skips simple property lists with numbers or commas (such as `tags:: tag1,tag2`) that do not contain the searched word, when the search is a word of plain letters.
 
 ### Fixed
+- Renaming a page changes links to files only when they lead to the page's own file. Before, an Org link to a drawing, an asset or a file in another folder was changed too when that file had the page's name. A Markdown link to the page's file (`[x](../pages/Old.md)`) now follows the rename as well, percent-encoding only characters a bare Markdown link needs (such as spaces or parentheses) while keeping accented letters readable; after a merge it leads to the page that was kept, written from the kept file's folder.
+- Renaming a page that is used as a property now follows hyphenated property keys (`old-name::` for page "Old Name") across blocks, page headers and Org drawers, and refuses before writing when some blocks already have both properties (when the new key would be written), naming those pages. Before, such a block ended up with two lines of one property and showed only one of the values.
+- Renaming a page when a link writes one of its sub-pages in other capitals (`[[Old/kid]]` for `Old/Kid`), or changing only the capitals of such a page, no longer stops with "this is a bug in Tine". Renaming a page used as a property to a built-in property name (`title`, `icon`) goes through and leaves that property as it was, and renaming a tag to a name starting with `$` brackets it (`#[[$ABC]]`) so it does not close earlier math on the line.
+- Renaming a page keeps `#tag` in a query: `#tag Old` becomes `#tag New`, not `#New`.
+- `tine page rename` and `tine block add` read the graph's file list once instead of twice, and renaming many journal files at once no longer searches the whole list for each file.
+- An invisible byte mark (U+FEFF) at the start or end of a page name is no longer part of the name, as in Logseq: such a link opens the page and follows its rename. Two files whose names differ only by it are now one page, listed under the page name conflicts, and a rename of that page stops until one of them is renamed or merged.
 - **Copy image** on a very large photo (its PNG over 16 MB) no longer leaves a clipboard that answers nothing, on Linux under X11 or its fallback. Such a photo is now copied as a file only; smaller ones still copy as a file and as an image.
 - The **Keep Quick Capture ready** switch no longer shows, or turns up in the settings search, on Android and iOS, which have no Quick Capture window.
 - After leaving a page right after a scroll and coming back, you are at the place you left, not at the one before the scroll. Coming back also finds the right offset after the page grew and the cards of every column in view on a board.

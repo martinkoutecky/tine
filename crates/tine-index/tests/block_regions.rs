@@ -230,7 +230,7 @@ fn removing_adjacent_duplicate_metadata_preserves_the_body() {
 }
 
 #[test]
-fn legacy_trailing_property_moves_to_the_head_without_touching_body() {
+fn legacy_trailing_property_stays_in_place_without_touching_body() {
     let raw = "Title\nbody\nold:: legacy";
     let out = parse(raw, false)
         .apply(
@@ -243,8 +243,7 @@ fn legacy_trailing_property_moves_to_the_head_without_touching_body() {
             },
         )
         .unwrap();
-    // The head gets the row; the trailer row is refilled in place, not deleted.
-    assert_eq!(out, "Title\nold:: new\nbody\nold:: new");
+    assert_eq!(out, "Title\nbody\nold:: new");
 }
 
 #[test]
@@ -554,10 +553,14 @@ fn fold_edits_round_trip_without_rewriting_other_rows() {
             let duplicates = with_rows(&[true_row, true_row]);
             assert_eq!(write(&duplicates, None), source);
             let expanded = write(&duplicates, Some(false));
-            assert_eq!(expanded, with_rows(&[false_row]));
+            assert_eq!(expanded, with_rows(&[false_row, false_row]));
+            let mixed = with_rows(&[true_row, false_row]);
+            assert!(!read(&mixed));
+            assert_eq!(write(&mixed, Some(false)), mixed);
+            assert_eq!(write(&mixed, Some(true)), duplicates);
             assert!(!read(&expanded));
             assert_eq!(write(&expanded, Some(false)), expanded);
-            assert_eq!(write(&expanded, Some(true)), folded);
+            assert_eq!(write(&expanded, Some(true)), duplicates);
         }
     }
 }
@@ -1069,9 +1072,9 @@ fn replace_and_clear_below_an_empty_first_line() {
     );
 }
 
-/// The edit-exit tidy-up and a new Org properties drawer both hoist planning
-/// written below an opening logbook; on a block without title text the hoisted
-/// planning goes after an empty first line, and tidying again is a fixed point.
+/// The edit-exit tidy-up hoists planning written below an opening logbook; on a
+/// block without title text the hoisted planning goes after an empty first line,
+/// and tidying again is a fixed point. A new Org properties drawer moves nothing.
 #[test]
 fn hoisted_planning_goes_after_an_empty_first_line() {
     for nl in ["\n", "\r\n"] {
@@ -1104,12 +1107,7 @@ fn hoisted_planning_goes_after_an_empty_first_line() {
                 },
             )
             .unwrap();
-        assert_eq!(
-            out,
-            format!(
-                "{nl}SCHEDULED: <2026-10-03 Sat>{nl}:PROPERTIES:{nl}:foo: bar{nl}:END:{nl}{lb}"
-            )
-        );
+        assert_eq!(out, format!(":PROPERTIES:{nl}:foo: bar{nl}:END:{nl}{raw}"));
     }
 }
 

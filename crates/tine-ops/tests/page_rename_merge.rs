@@ -89,6 +89,7 @@ fn rename_collision_merges_content_and_rewrites_graph_refs() {
             Some("pages/Old.md"),
             Some("pages/New.md"),
             &[],
+            None,
         )
     })
     .unwrap();
@@ -130,7 +131,16 @@ fn rename_merge_keeps_survivor_identity_and_joins_aliases() {
         ],
     );
     hosted(&store, |host| {
-        pages::rename_or_merge_page(&store, host, "Old", "New", None, Some("pages/New.md"), &[])
+        pages::rename_or_merge_page(
+            &store,
+            host,
+            "Old",
+            "New",
+            None,
+            Some("pages/New.md"),
+            &[],
+            None,
+        )
     })
     .unwrap();
     let merged = read(&root, "pages/New.md");
@@ -185,12 +195,22 @@ fn rename_merge_refuses_before_writing_when_its_confirmation_is_stale() {
             None,
             Some("pages/Other.md"),
             &[],
+            None,
         )
     });
     assert!(wrong.is_err());
     // A namespace child whose target exists refuses the whole operation.
     let child = hosted(&store, |host| {
-        pages::rename_or_merge_page(&store, host, "Old", "New", None, Some("pages/New.md"), &[])
+        pages::rename_or_merge_page(
+            &store,
+            host,
+            "Old",
+            "New",
+            None,
+            Some("pages/New.md"),
+            &[],
+            None,
+        )
     });
     assert_eq!(child.unwrap_err().kind(), std::io::ErrorKind::AlreadyExists);
     for (rel, body) in files {
@@ -208,7 +228,16 @@ fn rename_merge_refuses_mixed_formats() {
         &[("pages/Old.org", "* old\n"), ("pages/New.md", "- new\n")],
     );
     let result = hosted(&store, |host| {
-        pages::rename_or_merge_page(&store, host, "Old", "New", None, Some("pages/New.md"), &[])
+        pages::rename_or_merge_page(
+            &store,
+            host,
+            "Old",
+            "New",
+            None,
+            Some("pages/New.md"),
+            &[],
+            None,
+        )
     });
     assert_eq!(result.unwrap_err().kind(), std::io::ErrorKind::InvalidInput);
     assert_eq!(read(&root, "pages/Old.org"), "* old\n");
@@ -308,7 +337,7 @@ fn renaming_onto_another_pages_alias_is_refused_naming_it() {
     };
     for into in [None, Some("pages/Owner.md")] {
         let refusal = hosted(&store, |host| {
-            pages::rename_or_merge_page(&store, host, "Old", "New", None, into, &[])
+            pages::rename_or_merge_page(&store, host, "Old", "New", None, into, &[], None)
         })
         .unwrap_err();
         assert_eq!(pages::RenameBlocked::of(&refusal), Some(&held), "{into:?}");
@@ -351,6 +380,7 @@ fn reference_only_rename_onto_an_existing_page_needs_the_confirmation() {
             None,
             Some("pages/Other.md"),
             &[],
+            None,
         )
     });
     assert_eq!(stale.unwrap_err().kind(), std::io::ErrorKind::NotFound);
@@ -363,6 +393,7 @@ fn reference_only_rename_onto_an_existing_page_needs_the_confirmation() {
             None,
             Some("pages/New.md"),
             &[],
+            None,
         )
     })
     .unwrap();
@@ -379,7 +410,7 @@ fn case_only_rename_reports_renamed() {
     let _integration_guard = crate::integration_lock();
     let (root, store) = fixture("case-only", &[("pages/Old.md", "- body\n")]);
     let outcome = hosted(&store, |host| {
-        pages::rename_or_merge_page(&store, host, "Old", "old", None, None, &[])
+        pages::rename_or_merge_page(&store, host, "Old", "old", None, None, &[], None)
     })
     .unwrap();
     assert_eq!(outcome.outcome, pages::RenameOutcome::Renamed);
@@ -393,7 +424,7 @@ fn case_only_rename_reports_renamed() {
         .collect();
     assert_eq!(listed, ["old.md"]);
     let renamed = hosted(&store, |host| {
-        pages::rename_or_merge_page(&store, host, "Old", "Fresh", None, None, &[])
+        pages::rename_or_merge_page(&store, host, "Old", "Fresh", None, None, &[], None)
     })
     .unwrap();
     assert_eq!(renamed.outcome, pages::RenameOutcome::Renamed);
@@ -421,7 +452,16 @@ fn org_merge_keeps_the_source_directives() {
         ],
     );
     hosted(&store, |host| {
-        pages::rename_or_merge_page(&store, host, "Old", "New", None, Some("pages/New.org"), &[])
+        pages::rename_or_merge_page(
+            &store,
+            host,
+            "Old",
+            "New",
+            None,
+            Some("pages/New.org"),
+            &[],
+            None,
+        )
     })
     .unwrap();
     let merged = read(&root, "pages/New.org");

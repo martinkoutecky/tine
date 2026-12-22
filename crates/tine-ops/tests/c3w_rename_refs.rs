@@ -32,7 +32,7 @@ fn rn_c_rename_keeps_org_inline_literals_and_updates_file_links() {
     ] {
         let rel = format!("pages/Notes.{ext}");
         let (root, store) = fixture(&[
-            ("pages/Target.md", "- target\n"),
+            ("pages/Target.org", "* target\n"),
             (&rel, "* [[Target]] and =[[Target]]= and ~[[Target]]~\n* [[file:./Target.org][target file]]\n"),
         ]);
         if namespace {
@@ -50,7 +50,7 @@ fn rn_c_rename_keeps_org_inline_literals_and_updates_file_links() {
                 )
                 .unwrap();
             }
-            pages::rename_or_merge_page(&store, host, "Target", "Renamed", None, None, &[])
+            pages::rename_or_merge_page(&store, host, "Target", "Renamed", None, None, &[], None)
         })
         .unwrap();
         if namespace {
@@ -109,7 +109,7 @@ fn w3_rename_rewrites_references_after_an_unmatched_opener_and_fullwidth_tags() 
         ),
     ]);
     hosted(&store, |host| {
-        pages::rename_or_merge_page(&store, host, "Target", "Renamed", None, None, &[])
+        pages::rename_or_merge_page(&store, host, "Target", "Renamed", None, None, &[], None)
     })
     .unwrap();
     assert!(root.join("pages/Renamed.md").exists());
@@ -173,7 +173,7 @@ fn a_link_in_prose_before_the_first_bullet_is_rewritten_on_every_page() {
             "Held",
         )
         .unwrap();
-        pages::rename_or_merge_page(&store, host, "Target", "Renamed", None, None, &[])
+        pages::rename_or_merge_page(&store, host, "Target", "Renamed", None, None, &[], None)
     })
     .unwrap();
     let read = |rel: &str| fs::read_to_string(root.join(rel)).unwrap();
@@ -216,7 +216,7 @@ fn query_collection_authored_atom_names_do_not_collide_on_rename() {
             ("pages/Org01.org", "* {{query (tags [01])}}\n"),
         ]);
         hosted(&store, |host| {
-            pages::rename_or_merge_page(&store, host, "1", "Renamed", None, None, &[])
+            pages::rename_or_merge_page(&store, host, "1", "Renamed", None, None, &[], None)
         })
         .unwrap();
         assert_eq!(
@@ -246,7 +246,7 @@ fn query_collection_authored_atom_names_do_not_collide_on_rename() {
             ("pages/QueryBoth.md", "- {{query (tags [01 1])}}\n"),
         ]);
         hosted(&store, |host| {
-            pages::rename_or_merge_page(&store, host, "01", "Renamed", None, None, &[])
+            pages::rename_or_merge_page(&store, host, "01", "Renamed", None, None, &[], None)
         })
         .unwrap();
         assert_eq!(
@@ -264,7 +264,7 @@ fn query_collection_authored_atom_names_do_not_collide_on_rename() {
             ("pages/Probe.md", "- {{query (tags [01])}}\n"),
         ]);
         hosted(&store, |host| {
-            pages::rename_or_merge_page(&store, host, "1", "Renamed", None, None, &[])
+            pages::rename_or_merge_page(&store, host, "1", "Renamed", None, None, &[], None)
         })
         .unwrap();
         assert_eq!(
@@ -282,7 +282,7 @@ fn query_collection_authored_atom_names_do_not_collide_on_rename() {
             ("pages/ProbeNeg0.md", "- {{query (tags [-0])}}\n"),
         ]);
         hosted(&store, |host| {
-            pages::rename_or_merge_page(&store, host, "0", "Renamed", None, None, &[])
+            pages::rename_or_merge_page(&store, host, "0", "Renamed", None, None, &[], None)
         })
         .unwrap();
         assert_eq!(
@@ -312,7 +312,7 @@ fn query_collection_authored_atom_names_do_not_collide_on_rename() {
         let (root, store) =
             fixture(&[(&page_rel, "- source\n"), ("pages/Probe.md", &probe_before)]);
         hosted(&store, |host| {
-            pages::rename_or_merge_page(&store, host, from, "Renamed", None, None, &[])
+            pages::rename_or_merge_page(&store, host, from, "Renamed", None, None, &[], None)
         })
         .unwrap();
         assert_eq!(
@@ -333,7 +333,7 @@ fn query_collection_authored_atom_names_do_not_collide_on_rename() {
             ("pages/Probe.md", "- {{query (tags [\\a])}}\n"),
         ]);
         hosted(&store, |host| {
-            pages::rename_or_merge_page(&store, host, from, "Renamed", None, None, &[])
+            pages::rename_or_merge_page(&store, host, from, "Renamed", None, None, &[], None)
         })
         .unwrap();
         assert_eq!(
@@ -368,7 +368,7 @@ fn assert_adjacent_collection_token_stays_whole(
             ("pages/Probe.md", &probe_before),
         ]);
         hosted(&store, |host| {
-            pages::rename_or_merge_page(&store, host, from, to, None, None, &[])
+            pages::rename_or_merge_page(&store, host, from, to, None, None, &[], None)
         })
         .unwrap();
         assert_eq!(

@@ -402,7 +402,7 @@ try {
     log(`  editing-block surface: ${JSON.stringify(surf)}`);
     await probe(`after click(${mainIdx})`);
     // CORROBORATION: edit-mode caret ArrowDown should still move between blocks
-    // (nextVisible has a pageVisibleOrder fallback) even though block-select can't.
+    // (nextVisible has a visibleOrder fallback) even though block-select can't.
     await browser.keys([Key.ArrowDown]);
     await sleep(400);
     await probe("routed-page edit ArrowDown (caret nav)");

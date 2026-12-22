@@ -34,6 +34,7 @@ pub(crate) mod host_op;
 mod io_helpers;
 mod model_check;
 pub use model_check::{CheckPlan, RenameCheck};
+use tine_names::rename::RenameMap;
 mod move_file;
 pub use move_file::{complete_case_moves, respell_page, retain_spelling_inputs};
 mod plan;
@@ -125,49 +126,26 @@ pub enum TrashIf<'a> {
     UnreferencedAsset(&'a crate::PlanView),
 }
 
-/// Old page or tag name to new name, compared using normalized references.
-/// Matching trims surrounding space, removes one boundary slash, then uses
-/// Unicode lowercase plus NFC: a `Foo` entry
-/// does not rewrite `Foo/Child`. Destination spelling is written as supplied;
-/// bare tags use brackets for multiword names.
-/// Rewrites `[[page]]`, bare and bracketed tags, supported Org page links,
-/// embeds containing those references, and bare `tags::` values. Other
-/// reference-bearing property values can be found by `explicit_referrers`
-/// without being rewritten. Code spans are not rewritten. Bracketed references
-/// inside `alias::`, `title::`, and query arguments are rewritten because the
-/// raw-text rewriter scans those regions too.
-///
-/// The page planner supplies the selected-member substitution, so every site
-/// follows the same destination.
-#[derive(Debug, Default)]
-pub struct RenameMap(pub Vec<(String, String)>);
-
-// Copying a map is O(entries), so a plan's steps share one through an `Arc`
-// (PC-3); the count lets a test pin that no step copies it.
-impl Clone for RenameMap {
-    fn clone(&self) -> Self {
-        #[cfg(feature = "test-faults")]
-        tine_base::cost_counters::rename_map_clone();
-        Self(self.0.clone())
-    }
+/// How a rename reads the file at graph path `path`.
+fn rename_format(path: &str) -> tine_names::refs::RenameFormat<'_> {
+    tine_names::refs::RenameFormat::new(path, crate::query_rename_macros())
 }
 
 /// What a page move does to the moved file's bytes: keep them, rewrite its
 /// references and own title for a [`RenameMap`], or the same rewrite with the
 /// reference proposal the caller already made from its planning read of
 /// `old` (so preflight does not walk the page again). An `Option<&RenameMap>`
-/// converts: `None` keeps the bytes, `Some` rewrites. The map is shared, not
-/// copied, per step: a namespace rename queues one move per child.
+/// converts: `None` keeps the bytes, `Some` rewrites.
 #[derive(Debug)]
 pub enum MoveRewrite {
     /// Move the bytes unchanged.
     Verbatim,
     /// Rewrite the moved file for this rename.
     Rewrite(Arc<RenameMap>),
-    /// Rewrite for `renames`, reusing `proposal`, made from `old` under
-    /// `format`. Preflight reuses it only when the staged bytes equal `old`,
-    /// the configured format is `format`, the source and destination have
-    /// the same syntax and the certificate checks; otherwise it recomputes.
+    /// Rewrite for `renames`, reusing `proposal`, made from `old`. Preflight
+    /// reuses it only when the staged bytes equal `old`, the source and
+    /// destination have the same syntax and the certificate checks; otherwise
+    /// it recomputes.
     Prepared {
         /// The rename the proposal was made for.
         renames: Arc<RenameMap>,
@@ -175,8 +153,6 @@ pub enum MoveRewrite {
         old: String,
         /// Its reference rewrite and certificate.
         proposal: tine_names::refs::RenameProposal,
-        /// The filename format it was made under.
-        format: tine_config::FileNameFormat,
     },
 }
 
@@ -779,8 +755,7 @@ impl<'a> PagePlan<'a> {
     /// reported: [`RewriteEffect::Unchanged`] queues nothing unless `title` is
     /// [`TitleRebind::Own`]; a changing rewrite is kept for preflight, which
     /// still stages the file against `expected` and reuses the kept bytes only
-    /// when the staged bytes are byte-identical to `read` and the filename
-    /// format is unchanged, otherwise it recomputes (GH #623). Without `read`
+    /// when the staged bytes are byte-identical to `read`, otherwise it recomputes (GH #623). Without `read`
     /// the step is always queued and [`RewriteEffect::Changes`] is reported;
     /// commit reports [`StepResult::Unchanged`] for a no-op.
     ///
@@ -808,25 +783,12 @@ impl<'a> PagePlan<'a> {
         let effect = match read {
             None => RewriteEffect::Changes,
             Some(text) => {
-                let config = self.store.config();
-                let name_format = config.file_name_format;
-                let days = config.config.journal_format();
                 let is_org = Format::from_path(Path::new(file.as_str())).is_org();
-                let keyed = |pairs: &[(String, String)]| {
-                    pairs
-                        .iter()
-                        .map(|(a, b)| (tine_names::page_key(a).into_string(), b.clone()))
-                        .collect()
-                };
                 let proposal = tine_names::refs::rename_proposal(
                     text,
                     is_org,
-                    &keyed(&renames.0),
-                    tine_names::refs::RenameFormat::new(
-                        name_format,
-                        &days,
-                        crate::query_rename_macros(),
-                    ),
+                    renames,
+                    rename_format(file.as_str()),
                 );
                 let Ok(proposal) = proposal else {
                     self.steps.push(Step::Rewrite {
@@ -848,7 +810,6 @@ impl<'a> PagePlan<'a> {
                             file.clone(),
                             text.to_owned(),
                             new,
-                            name_format,
                             proposal.trace,
                             false,
                         )));
@@ -907,14 +868,12 @@ impl<'a> PagePlan<'a> {
                 renames,
                 old,
                 proposal,
-                format,
             } => (
                 Some(renames),
                 Some(Box::new(PreparedRewrite::new(
                     file.clone(),
                     old,
                     proposal.text,
-                    format,
                     proposal.trace,
                     false,
                 ))),

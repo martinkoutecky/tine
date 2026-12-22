@@ -70,17 +70,20 @@ line-leading timestamp's range, which also covers CLOSED.
 projects visible body, normalizes planning, inserts drawer rows and closes a
 clock row. It uses regions for exactly the supplied raw and format. Clock value
 interpretation lives in `logbook.rs`; the actual replacement goes through the
-region door. New Org drawers follow title, accepted planning, drawer, body;
-creating a drawer hoists accepted planning even when authored below body text.
-Literal planning lookalikes remain in place. Markdown built-in identity/collapse
+region door. New Org drawers follow title, accepted planning, drawer, body, or
+come first when the block opens with a quote that would swallow them; creating
+one moves no other line. Leaving the editor hoists accepted planning, and
+literal planning lookalikes remain in place. Markdown built-in identity/collapse
 metadata keeps trailer placement. Debug builds reparse edits and compare the
 header, unrelated metadata/drawers/planning and literal source slices.
 
-A table or board cell finds the first authored property from the block's
-property facets using the core property-key identity. Setting the cell replaces
-that line's value in place. Clearing it removes that line. Other authored lines
-remain intact, and a new line uses the column label. Ordinary block property
-edits use the ASCII case match and their existing property placement rules.
+A field of a block is every top-level property line with the same core
+property-key identity, and its value is the last of those lines
+(`BlockRegions::declares`). A cell, a panel and the CLI all edit it alike:
+setting a new value refills every line in place, setting the shown value writes
+nothing, and clearing removes every line. A same-named line inside a quote, a
+list item, a box or code stays. `id` lines are never merged into one; a cell edits
+the one the format reads. A new line from a cell uses the column label.
 
 Where a block's title ends and its rows begin is lsdoc's headline node: its
 source span, mapped to raw by `tine_text::Positions`, the one parsed-to-stored conversion.

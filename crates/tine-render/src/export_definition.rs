@@ -51,7 +51,6 @@ pub fn is_definition(block: &DocBlock) -> bool {
 #[cfg(test)]
 mod tests {
     use tine_config::date::JournalFormat;
-    use tine_config::FileNameFormat;
     use tine_query::print::{query_print, PrintDialect};
     use tine_query::registry::Registry;
     use tine_query::wire_parse::{parse_query_pair, QueryTextDialect};
@@ -60,11 +59,8 @@ mod tests {
         tine_names::refs::rename_rewrite(
             text,
             org,
-            &[(from.to_owned(), to.to_owned())],
-            tine_names::refs::RenameFormat::with_names(
-                FileNameFormat::TripleLowbar,
-                tine_store::query_rename_macros(),
-            ),
+            &tine_names::rename::RenameMap::new([(from, to)], None),
+            tine_names::refs::RenameFormat::new("pages/Page.md", tine_store::query_rename_macros()),
         )
     }
 

@@ -193,7 +193,7 @@ fn page_renames_with_a_host_write_the_renamed_graph() {
         move |store: &Store, host: &PageHost| {
             format!(
                 "{:?}",
-                pages::rename_or_merge_page(store, host, old, new, None, into, &[])
+                pages::rename_or_merge_page(store, host, old, new, None, into, &[], None)
             )
         }
     };
@@ -654,7 +654,7 @@ fn a_host_rename_does_not_wait_for_a_referrer_it_skips() {
         ],
     );
     let report = finishes_while_held(&host, "pages/m.md", || {
-        pages::rename_or_merge_page(&store, &host, "Old", "New", None, None, &[]).unwrap()
+        pages::rename_or_merge_page(&store, &host, "Old", "New", None, None, &[], None).unwrap()
     });
     assert_eq!(report.skipped_conflicted_referrers, ["pages/m.md"]);
     assert_eq!(
@@ -691,7 +691,7 @@ fn a_refusing_rename_does_not_reserve_a_referrer_it_skips() {
         ],
     );
     let report = finishes_while_held(&host, "pages/m.md", || {
-        pages::rename_or_merge_page(&store, &host, "Old", "New", None, None, &[]).unwrap()
+        pages::rename_or_merge_page(&store, &host, "Old", "New", None, None, &[], None).unwrap()
     });
     assert_eq!(report.skipped_conflicted_referrers, ["pages/m.md"]);
     assert!(!fs::read_to_string(dir.join("pages/New.md"))

@@ -1,7 +1,7 @@
 import { msg, rawText } from "../../i18n";
 import type { PageDto } from "../../types";
 import { ordered_list_glyph, page_alias_spellings, with_own_numbered } from "../../interface/wasm/lsdoc_wasm.js";
-import { scheduleParts, planningTimestamp, headerForFold, withoutLeadingBlankLines, isPropertiesOnly, splitPagePreamble, isPageHeaderPropertiesOnly, splitProps, joinProps, BUILTIN_HIDE, pagePropertyEntries, pagePartsWithProperty, isEditorEmpty, facetsOf } from "../../text";
+import { scheduleParts, planningTimestamp, headerForFold, withoutLeadingBlankLines, isPropertiesOnly, splitPagePreamble, isPageHeaderPropertiesOnly, splitProps, joinProps, BUILTIN_HIDE, pageIconEntry, pagePropertyEntries, readPropertyValue, pagePartsWithProperty, isEditorEmpty, facetsOf, propertyKeyIdentities } from "../../text";
 import { blockRegions, editBlock, parserReady } from "../../text/parse";
 import { bumpCollapseEpochs, doc, editPages, formatForBlock, loadedPage, pageReadOnly, setDoc, freshId, writeRaw, type DocState, type Node, type ReadonlyFeedPage, type SlotName } from "../model";
 import { orgRawWithProperty } from "./identity";
@@ -15,18 +15,6 @@ import { blockHasFoldableBody, blockHasPageEmbed } from "./blocks";
 import { queryOptionFolds, storedFold } from "./queryFoldOption";
 import { applyOutlineChange, commitBlockEdit, outlineChange } from "../kernel";
 
-/** Pure Markdown property rewrite for one compound store mutation. It scans only
- * the canonical head (title — or, when the first line is itself a property, no
- * title — planning, contiguous properties) plus the legacy trailing property
- * block, so a `key::` lookalike in body text is never touched or reordered. A
- * line of a code/src/example block (`literalBlockOfLine`) is never a head or
- * trailing property, and a new property never lands inside one: when the head
- * position is inside a block that opens on the title line (a whole-block code
- * fence), the property goes at the end instead (C3 L13; a named OG divergence,
- * see editor/literalLines.ts). Keys match case-insensitively, like
- * blockProperty/facetsOf: the first head match is replaced in place with the
- * file's spelling, and every other match (head or trailing, any case) is
- * removed. Existing order is kept. */
 function markdownRawWithProperty(raw: string, key: string, value: string | null): string {
   return editBlock(raw, "md", { kind: "property", key, value });
 }
@@ -38,11 +26,7 @@ function markdownRawWithProperty(raw: string, key: string, value: string | null)
 export function blockProperty(id: string, key: string): string | null {
   const node = doc.byId[id];
   if (!node) return null;
-  const lower = key.toLowerCase();
-  for (const [k, v] of facetsOf(node.raw, formatForBlock(id)).properties) {
-    if (k.toLowerCase() === lower) return v.trim();
-  }
-  return null;
+  return readPropertyValue(facetsOf(node.raw, formatForBlock(id)).properties, key)?.trim() ?? null;
 }
 
 /** Read-only affordance for blocks and sheets, using the store's write gate. */
@@ -73,10 +57,11 @@ export function pageEditable(name: SlotName): boolean {
   return !!page && !pageReadOnly(page) && !page.guide && !pageFrozen(name);
 }
 
-/** {@link pageEditable} for a page home, {@link blockWritable} for a block home:
- * where a property panel, formula, schema or column width is written. */
+/** {@link pageEditable} for the page that holds the home: where a property panel,
+ * formula, schema or column width is written. */
 export function propertyHomeEditable(home: { kind: "block"; id: string } | { kind: "page"; name: string } | null): boolean {
-  return !!home && (home.kind === "block" ? blockWritable(home.id) : pageEditable(home.name));
+  const page = home?.kind === "block" ? doc.byId[home.id]?.page : home?.name;
+  return page !== undefined && pageEditable(page);
 }
 
 export function blockWritable(id: string): boolean {
@@ -87,9 +72,9 @@ export function blockWritable(id: string): boolean {
 /** Set/remove a block property on one block or a batch. Read-only and unchanged
  * blocks are skipped. Parser edits cost O(target bytes), the undo snapshot and
  * guarded save O(affected page bytes): one snapshot and store publication per
- * batch, one save notification per page. */
-export function setBlockProperty(target: string | readonly string[], key: string, value: string | null) {
-  applyBlockProperty(target, { kind: "property", key, value, exact: false });
+ * batch, one save notification per page. False: refused, nothing written. */
+export function setBlockProperty(target: string | readonly string[], key: string, value: string | null): boolean {
+  return applyBlockProperty(target, { kind: "property", key, value, exact: false });
 }
 
 /** Save an embed root's explicit override on its host, with one guarded page save if the raw changes. */
@@ -97,7 +82,7 @@ export function setEmbedRootFold(id: string, collapsed: boolean): void {
   applyBlockProperty(id, { kind: "fold", value: collapsed });
 }
 
-/** Edit the first authored line of the cell's property. True includes a valid
+/** Set or clear the cell's field. True includes a valid
  * no-op. On refusal, an edit error goes to the supplied reporter. Cost is one `editBlock`. */
 export function setCellProperty(id: string, key: string, value: string | null, onError?: (error: unknown) => void): boolean {
   return applyBlockProperty(id, { kind: "property", key, value, exact: true }, onError);
@@ -154,35 +139,26 @@ function headerSources(page: ReadonlyFeedPage, first = pageHeaderRoot(page)) {
     ...(first ? [first.originatedFromPageHeader ? withoutLeadingBlankLines(first.raw) : first.raw] : [])];
 }
 
-/** Every page-property line of this loaded page as `[key, value]`, in file
- *  order with duplicates — exactly what the page header renders (Page.tsx calls
- *  this with `exclude` = a first root it shows as a block). Grammar:
- *  text/properties.ts `pagePropertyEntries`. Reactive for loaded pages (reads
- *  the store). A DTO preamble reads only that preamble; it
- *  never consults a similarly named loaded page. Cost O(source bytes). */
+/** Page fields in first-appearance order, last values. A DTO owns its preamble.
+ * Loaded pages include their editable header root. O(header bytes). */
 export function pageHeaderProperties(page: ReadonlyFeedPage | Pick<PageDto, "pre_block" | "format">, exclude: string | null = null, authored = false): [string, string][] {
-  if ("pre_block" in page) {
-    return pagePropertyEntries(page.pre_block, page.format ?? "md", authored).map((e) => [e.key, e.value]);
+  let parts: string | null | string[];
+  if ("pre_block" in page) parts = page.pre_block;
+  else {
+    const first = pageHeaderRoot(page);
+    parts = headerSources(page, first);
+    if (first && first.id === exclude) parts.pop();
   }
-  const first = pageHeaderRoot(page);
-  return headerSources(page, first).flatMap((text, i) => !text || (i && first?.id === exclude) ? [] :
-    pagePropertyEntries(text, page.format, authored).map((e): [string, string] => [e.key, e.value]));
+  return pagePropertyEntries(parts, page.format ?? "md", authored).map(e => [e.key, e.value]);
 }
 
-/** This page's properties, the ONE answerer the properties panel and
- *  {@link readPageProperty} use: {@link pageHeaderProperties} with the first
- *  spelling of each key (case-insensitive) kept. Markdown: the fence-aware
- *  canonical header of the pre-block, then a properties-only / header-editor
- *  first root — never prose or fenced `key::` lookalikes. Org: `#+key:`
- *  directives (space optional) and `:PROPERTIES:` drawer lines, keys lowercased.
- *  Every listed key is written back to the line it was read from by
- *  {@link setPageProperty}. Missing/unloaded page → []. Reactive. Cost
- *  O(pre-block + first-root bytes). */
+/** The property in force as this page's icon, and its value (`BlockRegions::page_values`). O(header bytes). */
+export const pageHeaderIcon = (page?: ReadonlyFeedPage) => page && pageIconEntry(headerSources(page), page.format ?? "md");
+
+/** A loaded page's fields in O(header bytes). */
 export function readPageProperties(pageName: string): [string, string][] {
   const page = loadedPage(pageName);
-  if (!page) return [];
-  const seen = new Set<string>();
-  return pageHeaderProperties(page).filter(([key]) => !seen.has(key.toLowerCase()) && !!seen.add(key.toLowerCase()));
+  return page ? pageHeaderProperties(page) : [];
 }
 
 /** The alias spellings this loaded page declares, as the page header lists
@@ -203,8 +179,7 @@ export function pageAliasNames(page: ReadonlyFeedPage): string[] {
 /** Value of page property `key` (case-insensitive) as {@link readPageProperties}
  *  lists it, or null. Cost as readPageProperties. */
 export function readPageProperty(pageName: string, key: string): string | null {
-  const lower = key.toLowerCase();
-  return readPageProperties(pageName).find(([k]) => k.toLowerCase() === lower)?.[1] ?? null;
+  return readPropertyValue(readPageProperties(pageName), key);
 }
 
 /** Set/clear a page property on the lines {@link readPageProperties} lists it
@@ -217,11 +192,12 @@ export function readPageProperty(pageName: string, key: string): string | null {
  *  remains intact if its last key clears; that invalid draft cannot save until
  *  its children move out. `header`: as {@link pagePropertyEdit}'s, by id
  *  (null: no header root; a header since deleted counts as none). */
-export function setPageProperty(pageName: SlotName, key: string, value: string | null, header?: string | null) {
+export function setPageProperty(pageName: SlotName, key: string, value: string | null, header?: string | null): boolean {
   const edit = pagePropertyEdit(pageName, key, value, header === undefined ? undefined : header ? doc.byId[header] ?? null : null);
-  if (!edit) return;
-  if (key.toLowerCase() === "title") noteTitleIdentityIntent(pageName);
+  if (!edit) return pageWritable(pageName);
+  if (propertyKeyIdentities([key])[0] === "title") noteTitleIdentityIntent(pageName);
   commitBlockEdit(`pageprop:${pageName}:${key}`, pageName, edit);
+  return true;
 }
 
 /** {@link setPageProperty}'s change alone, against the page as it stands

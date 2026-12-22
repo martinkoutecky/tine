@@ -2,7 +2,8 @@ import { canonical_group_field } from "../interface/wasm/lsdoc_wasm.js";
 // Query display facts are read by query_parse in tine-index and written here
 // through src/document. This module only encodes the same property grammar.
 import type { QueryDisplayDraft, ViewSettings } from "./queryView";
-import { decodeAggregateSegment, encodeQueryAggregate } from "../sheet/aggregate";
+import { propertiesByIdentity } from "../text";
+import { decodeQueryAggregate, encodeQueryAggregate } from "../sheet/aggregate";
 export type DisplayNamespace = "legacy" | "page" | "block";
 
 /** Native canonical grouping grammar via synchronous WASM (O(value bytes)).
@@ -38,11 +39,7 @@ export function displayPropertyPatch(view: ViewSettings, scope: DisplayNamespace
  * list returns undefined so an unrelated edit cannot rewrite authored text. */
 export function mergeQueryAggregateValue(raw: string | null, next: NonNullable<ViewSettings["aggregates"]>): string | null | undefined {
   const segments = raw?.split(";") ?? [];
-  const parse = (segment: string): [string, "count" | "sum" | "avg"] | null => {
-    const decoded = decodeAggregateSegment(segment, "query");
-    return decoded ? [segment.slice(decoded.keyStart, decoded.keyEnd), decoded.fn.toLowerCase() as "count" | "sum" | "avg"] : null;
-  };
-  const parsed = segments.map(parse);
+  const parsed = segments.map(decodeQueryAggregate);
   const owned = parsed.filter((entry): entry is NonNullable<typeof entry> => entry !== null);
   if (JSON.stringify(owned) === JSON.stringify(next)) return undefined;
   let taken = 0;
@@ -79,7 +76,7 @@ export function queryScopedDisplayPropertyPatch(input: {
   properties: readonly (readonly [string, string])[];
 }): [string, string | null][] {
   const prefix = `tine.${input.scope}-`;
-  const current = (key: string) => input.properties.find(([name]) => name.toLowerCase() === key)?.[1];
+  const current = (key: string) => propertiesByIdentity(input.properties).get(key)?.[1];
   const writes: [string, string | null][] = [];
   const set = (name: string, value: string | null | undefined) => {
     const key = `${prefix}${name}`;

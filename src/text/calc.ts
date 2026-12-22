@@ -21,7 +21,7 @@ export interface CalcLine {
 
 function calcFence(text: string): LiteralContainer | null {
   const fence = codeFences(text)[0];
-  return fence && fence.lang === "calc" && !text.slice(0, fence.start).includes("\n") && text.slice(0, fence.start).trim() === "" ? fence : null;
+  return fence && fence.calc && !text.slice(0, fence.start).includes("\n") && text.slice(0, fence.start).trim() === "" ? fence : null;
 }
 
 /** If `text` is a ```calc fenced block (the parser's source container with language `calc`, on the

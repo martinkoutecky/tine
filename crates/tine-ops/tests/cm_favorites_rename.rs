@@ -52,6 +52,7 @@ fn favorites_after_rename_through_the_rust_entry() {
                 None,
                 scenario.into.as_deref(),
                 &[],
+                None,
             )
             .map(drop)
         };

@@ -1,6 +1,7 @@
 // Device-local query display choices are validated before they enter a route or
 // session. This module does not parse a query or persist graph content.
 import type { FriendlyPageMatchScope, QueryDisplayDraft, ViewSettings, ViewKind } from "./queryView";
+import type { AggFn } from "../interface/ipc.gen";
 import { canonicalGroupField } from "./queryViewProperties";
 import { queryFieldEncodable } from "../sheet/tablePresentation";
 import { isQueryAggregateFn } from "../sheet/aggregate";
@@ -42,7 +43,7 @@ export function normalizeQueryDisplayDraft(value: unknown): QueryDisplayDraft | 
   if (source.aggregates !== undefined) {
     if (!tuples(source.aggregates) || !source.aggregates.every(([field, fn]) =>
       validField(field, fn === "count") && isQueryAggregateFn(fn))) return null;
-    draft.aggregates = source.aggregates.map(([field, fn]) => [field, fn as "count" | "sum" | "avg"]);
+    draft.aggregates = source.aggregates.map(([field, fn]) => [field, fn as AggFn]);
   }
   if (source.group_by !== undefined) {
     // The empty string is the explicit clear; anything else must read back as a
@@ -67,7 +68,7 @@ export function queryDisplaySettings(draft: QueryDisplayDraft | undefined, parse
     ...(source.sort === undefined ? {} : { sort: source.sort.map(([f, d]) => [f, d] as [string, "asc" | "desc"]) }),
     ...(source.group_by === undefined ? {} : { group_by: source.group_by }),
     ...(source.columns === undefined ? {} : { columns: [...source.columns] }),
-    ...(source.aggregates === undefined ? {} : { aggregates: source.aggregates.map(([f, a]) => [f, a] as [string, "count" | "sum" | "avg"]) }),
+    ...(source.aggregates === undefined ? {} : { aggregates: source.aggregates.map(([f, a]) => [f, a] as [string, AggFn]) }),
     ...(source.sample === undefined ? {} : { sample: source.sample }),
   };
 }

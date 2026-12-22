@@ -197,7 +197,7 @@ pub fn cli_handle(page: &str) -> Address<'_> {
 /// Query/filter facet spelling: trimmed non-empty display text paired with its
 /// folded [`PageKey`].
 pub fn facet(name: &str) -> Option<(&str, PageKey)> {
-    let trimmed = name.trim();
+    let trimmed = PageKey::trim(name);
     (!trimmed.is_empty()).then(|| (trimmed, page_key(trimmed)))
 }
 

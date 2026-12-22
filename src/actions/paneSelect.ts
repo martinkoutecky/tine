@@ -1,7 +1,7 @@
 import { createSignal } from "solid-js";
-import { computePaneGeometry, type LayoutNode, type PaneDirection, type PaneEdgeSide } from "../navigation";
+import { computePaneGeometry, inDirection, type LayoutNode, type PaneDirection, type PaneEdgeSide } from "../navigation";
 import { installSplitAnchorProvider, onNavigationNotice } from "../navigation/leaf";
-export { computePaneGeometry, type PaneDirection, type PaneEdgeSide };
+export type { PaneDirection };
 type PaneGeometry = ReturnType<typeof computePaneGeometry>;
 type PaneRect = PaneGeometry["panes"][number];
 type Rect = PaneRect["rect"];
@@ -37,8 +37,6 @@ export function samePaneTarget(a: PaneTarget | null, b: PaneTarget | null): bool
   return samePath(a.path, (b as Extract<PaneTarget, { kind: "seam" }>).path);
 }
 
-const center = (rect: Rect) => ({ x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 });
-
 function targetRect(geom: PaneGeometry, target: PaneTarget): Rect | null {
   switch (target.kind) {
     case "pane":
@@ -60,13 +58,6 @@ function allTargets(geom: PaneGeometry): PaneTarget[] {
     ...geom.edges.map((e): PaneTarget => ({ kind: "edge", side: e.side })),
   ];
 }
-
-const isAhead = (from: { x: number; y: number }, to: { x: number; y: number }, dir: PaneDirection): boolean =>
-  dir === "left" ? to.x < from.x - EPS : dir === "right" ? to.x > from.x + EPS : dir === "up" ? to.y < from.y - EPS : to.y > from.y + EPS;
-const primaryDistance = (from: { x: number; y: number }, to: { x: number; y: number }, dir: PaneDirection): number =>
-  dir === "left" || dir === "right" ? Math.abs(to.x - from.x) : Math.abs(to.y - from.y);
-const crossDistance = (from: { x: number; y: number }, to: { x: number; y: number }, dir: PaneDirection): number =>
-  dir === "left" || dir === "right" ? Math.abs(to.y - from.y) : Math.abs(to.x - from.x);
 
 function targetRank(t: PaneTarget): number {
   if (t.kind === "seam") return 0;
@@ -154,37 +145,21 @@ export function stepPaneTarget(root: LayoutNode, target: PaneTarget | null, dir:
     const isLateral = horizSide ? dir === "left" || dir === "right" : dir === "up" || dir === "down";
     if (isLateral) {
       const lineCoord = horizSide ? currentRect.y : currentRect.x;
-      const c0 = center(currentRect);
-      const along = geom.paneEdges
+      const along = inDirection(currentRect, geom.paneEdges
         .filter((e) => e.side === current.side && e.paneId !== current.paneId)
-        .filter((e) => Math.abs((horizSide ? e.rect.y : e.rect.x) - lineCoord) < EPS)
-        .map((e) => ({ e, c: center(e.rect) }))
-        .filter((x) => isAhead(c0, x.c, dir))
-        .sort((a, b) => primaryDistance(c0, a.c, dir) - primaryDistance(c0, b.c, dir));
-      if (along[0]) return { kind: "pane-edge", paneId: along[0].e.paneId, side: current.side };
+        .filter((e) => Math.abs((horizSide ? e.rect.y : e.rect.x) - lineCoord) < EPS), dir, () => 0);
+      if (along[0]) return { kind: "pane-edge", paneId: along[0].paneId, side: current.side };
     }
   }
 
-  const from = center(currentRect);
   const fromSpan = crossSpan(currentRect, dir);
   const candidates = allTargets(geom)
     .filter((candidate) => !samePaneTarget(candidate, current))
     .map((candidate) => ({ candidate, rect: targetRect(geom, candidate) }))
     .filter((x): x is { candidate: PaneTarget; rect: Rect } => !!x.rect)
-    .map((x) => ({ ...x, c: center(x.rect) }))
-    .filter((x) => isAhead(from, x.c, dir))
     .filter((x) => beyondLeadingBoundary(currentRect, x.rect, dir))
-    .filter((x) => spansOverlap(fromSpan, crossSpan(x.rect, dir)))
-    .sort((a, b) => {
-      const ap = primaryDistance(from, a.c, dir);
-      const bp = primaryDistance(from, b.c, dir);
-      if (Math.abs(ap - bp) > EPS) return ap - bp;
-      const ac = crossDistance(from, a.c, dir);
-      const bc = crossDistance(from, b.c, dir);
-      if (Math.abs(ac - bc) > EPS) return ac - bc;
-      return targetRank(a.candidate) - targetRank(b.candidate);
-    });
-  return candidates[0]?.candidate ?? current;
+    .filter((x) => spansOverlap(fromSpan, crossSpan(x.rect, dir)));
+  return inDirection(currentRect, candidates, dir, (a, b) => targetRank(a.candidate) - targetRank(b.candidate))[0]?.candidate ?? current;
 }
 
 export function readingOrderPanes(root: LayoutNode): PaneRect[] {

@@ -6,10 +6,6 @@ use std::sync::Arc;
 use tine_base::format::Format;
 use tine_names::PageKind;
 
-/// A page's icon properties, highest precedence first (D-20261018-IC1): Tine's own, then
-/// Logseq's. The first is the one Tine writes.
-pub const PAGE_ICON_PROPERTIES: &[&str] = &["tine.icon", "icon"];
-
 /// Editable block tree node and derived display facets.
 #[deny(missing_docs)]
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

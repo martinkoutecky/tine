@@ -227,6 +227,16 @@ describe.each([["stays readable", Infinity], ["can be read only once", 1]])("a p
   });
 });
 
+it("a text dropped after a paste goes in as it was dropped", () => {
+  const view = mount();
+  view.contentDOM.dispatchEvent(Object.defineProperty(new Event("paste", { bubbles: true, cancelable: true }),
+    "clipboardData", { value: { types: ["text/plain"], files: [], items: [], getData: () => "pasted" } }));
+  expect(texts()).toEqual(["hello pasted", "next"]);
+  // CodeMirror passes a paste and a drop through these filters.
+  const drop = view.state.facet(EditorView.clipboardInputFilter).reduce((text, filter) => filter(text, view.state), "dropped");
+  expect(drop).toBe("dropped");
+});
+
 it("a paste of no text after an ordinary one does not insert the earlier text again", () => {
   const view = mount();
   for (const text of ["pasted", ""]) view.contentDOM.dispatchEvent(Object.defineProperty(new Event("paste", { bubbles: true, cancelable: true }),

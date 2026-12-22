@@ -1,11 +1,10 @@
 import { graphConfig } from "../../graphSession";
 import { msg } from "../../i18n";
-import { prepareReferenceChangeNotice, removalExit } from "./blocks";
+import { commitRemoval, prepareReferenceChangeNotice, removalExit } from "./blocks";
 import { existingBlockId } from "./identity";
 import { captureReferenceChangeCount } from "../../toasts";
 import { OutlineScope, visibleOrder } from "../tree";
-import { doc, editPages, bumpCollapseEpochs, loadedPage, writeRaw } from "../model";
-import { sidebar } from "../sidebar";
+import { doc, editPages, bumpCollapseEpochs, writeRaw } from "../model";
 import { commitBlockEdit, commitOutlineChange, noteOutlineRefusal, outlineChange } from "../kernel";
 import { previousBodySibling } from "../bodyStructure";
 import { blockWritable, rawWithHeading, type HeadingState } from "./properties";
@@ -97,19 +96,7 @@ export function deleteRoots(ids: string[]): { tag: string; show: () => void } | 
   const exit = removalExit(change, "delete-selection");
   if (!exit) return null;
   const notice = prepareReferenceChangeNotice(ids, true);
-  const removedSidebarIds = new Set<string>();
-  for (const patch of change.pages) {
-    const format = loadedPage(patch.name)?.format ?? "md";
-    for (const key of patch.deleted) {
-      removedSidebarIds.add(key);
-      const durable = existingBlockId(doc.byId[key].raw, format);
-      if (durable) removedSidebarIds.add(durable);
-    }
-  }
-  commitOutlineChange(change, notice.tag, pages, undefined, () => {
-    sidebar?.removeBlocks(removedSidebarIds);
-    exit();
-  });
+  commitRemoval(change, notice.tag, pages, exit);
   return notice;
 }
 

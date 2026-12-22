@@ -59,7 +59,7 @@ afterEach(() => {
 });
 
 describe("properties panel — arbitrary keys (GH #164)", () => {
-  it("joins separator spellings under the first property and guards against adding an alias", () => {
+  it("joins separator spellings under the first label and last value and guards against adding an alias", () => {
     loadPage("Notes", "Due_Date:: first\ndue-date:: second\nİ:: dotted\ni̇:: lower");
     openPageProps("Notes", 20, 20);
     const { host, dispose } = mount(() => <PageProps />);
@@ -67,7 +67,7 @@ describe("properties panel — arbitrary keys (GH #164)", () => {
       expect(fieldLabels(host)).toEqual(expect.arrayContaining(["Due_Date", "İ", "i̇"]));
       expect(fieldLabels(host)).not.toContain("due-date");
       const field = [...host.querySelectorAll(".pp-field")].find(el => el.querySelector(".pp-label")?.textContent === "Due_Date");
-      expect(field?.querySelector("input")?.value).toBe("first");
+      expect(field?.querySelector("input")?.value).toBe("second");
       typeInto(host.querySelector<HTMLInputElement>("input.pp-add-key")!, "due-date");
       expect(host.querySelector<HTMLButtonElement>("button.pp-add-commit")?.disabled).toBe(true);
     } finally {

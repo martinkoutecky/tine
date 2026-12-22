@@ -1242,19 +1242,20 @@ function __tine_raw_page_preamble_content_json(raw, is_org) {
 }
 
 /**
- * Whole-preamble property ownership, with parser-owned literals excluded.
- * O(preamble bytes); no block wrapper or I/O.
- * @param {string} raw
+ * `[fields, icon]` of a page header: its property ownership, with parser-owned literals
+ * excluded, and the `[property, value]` in force as its icon, or null. O(preamble bytes); no block wrapper or I/O.
+ * @param {string[]} parts
  * @param {boolean} is_org
+ * @param {boolean} authored
  * @returns {string}
  */
-function __tine_raw_page_regions_json(raw, is_org) {
+function __tine_raw_page_regions_json(parts, is_org, authored) {
     let deferred2_0;
     let deferred2_1;
     try {
-        const ptr0 = passStringToWasm0(raw, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const ptr0 = passArrayJsValueToWasm0(parts, wasm.__wbindgen_malloc);
         const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.page_regions_json(ptr0, len0, is_org);
+        const ret = wasm.page_regions_json(ptr0, len0, is_org, authored);
         deferred2_0 = ret[0];
         deferred2_1 = ret[1];
         return getStringFromWasm0(ret[0], ret[1]);

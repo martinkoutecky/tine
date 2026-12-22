@@ -81,6 +81,30 @@ describe("print document privilege boundary", () => {
     } finally { vi.restoreAllMocks(); }
   });
 
+  it("prints only when the fonts are ready, also those the layout asked for while it settled", async () => {
+    vi.spyOn(documentStore, "flushAll").mockResolvedValue(true);
+    vi.spyOn(backend(), "pagePrintHtml").mockResolvedValue("<html><body><main></main></body></html>");
+    try {
+      await exportPagePdf("Fonts");
+      const frame = document.querySelector<HTMLIFrameElement>('iframe[aria-hidden="true"]')!, win = frame.contentWindow!;
+      let late!: () => void;
+      const fonts = { ready: Promise.resolve() };
+      Object.defineProperty(win.document, "fonts", { configurable: true, value: fonts });
+      const print = vi.fn();
+      Object.assign(win, { print, focus: vi.fn() });
+      const load = frame.onload as () => Promise<void>;
+      frame.onload = null; // jsdom fires its own load later
+      const loaded = load();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      fonts.ready = new Promise((resolve) => { late = resolve; });
+      await new Promise((resolve) => setTimeout(resolve, 450));
+      expect(print).not.toHaveBeenCalled();
+      late();
+      await loaded;
+      expect(print).toHaveBeenCalledOnce();
+    } finally { window.dispatchEvent(new Event("pagehide")); vi.restoreAllMocks(); }
+  });
+
   it("renders math and code locally while removing every executable or remote resource", async () => {
     expect(PRINT_IFRAME_SANDBOX.split(/\s+/)).not.toContain("allow-scripts");
     const local = document.createElement("link");

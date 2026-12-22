@@ -1255,7 +1255,7 @@ export function TagTableToggle(props: { page: FeedPage }): JSX.Element {
   const live = !isPublishedExport();
   const [available] = slots().createTagTableAvailabilityResource(() => props.page.name, () => live && props.page.kind === "page");
   const enabled = () => tagTableEnabled(props.page.name);
-  const visible = () => live && props.page.kind === "page" && (enabled() || readOr(available, false, "tag table toggle"));
+  const visible = () => live && props.page.kind === "page" && pageEditable(props.page.name) && (enabled() || readOr(available, false, "tag table toggle"));
   return (
     <Show when={visible()}>
       <button

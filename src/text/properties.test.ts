@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { page_header_json } from "../interface/wasm/lsdoc_wasm.js";
 import { caretInFence } from "./fences";
 import {
   multilineExitTrim,
@@ -23,7 +24,8 @@ const upsertPropertyLine = (block: string | null, key: string, value: string | n
 
 describe("canonical Markdown page-header grammar (GH #163)", () => {
   it("accepts Unicode/plugin keys; a blank line ends the header (OG's first property node)", () => {
-    expect(pagePropertyEntries("klíč:: hodnota", "md")).toEqual([{ key: "klíč", value: "hodnota", line: 0 }]);
+    expect(JSON.parse(page_header_json("klíč:: hodnota")).entries[0].line).toBe(0);
+    expect(pagePropertyEntries("klíč:: hodnota", "md")).toEqual([{ key: "klíč", value: "hodnota" }]);
     expect(pagePropertyEntries("e\u0301/plugin.key:: value", "md").map((e) => e.key)).toEqual(["e\u0301/plugin.key"]);
     expect(isPageHeaderPropertiesOnly("alias:: book\nklíč:: hodnota")).toBe(true);
     expect(isPageHeaderPropertiesOnly("alias:: book\n\nklíč:: hodnota")).toBe(false);

@@ -8,7 +8,7 @@ import { loadedPage } from "./model";
 import { backend } from "../interface";
 import { graphOwner, readOwned } from "../owned";
 import type { BlockDto, Format, PageDto, PageKind } from "../types";
-import { facetsOf, isAnnotationProperties } from "../text";
+import { facetsOf, isAnnotationProperties, readPropertyValue } from "../text";
 import { pdf_asset_file } from "../interface/wasm/lsdoc_wasm.js";
 
 /** True for a PDF highlight (annotation) block. */
@@ -39,7 +39,7 @@ export function annotationInfoForBlock(block: Pick<BlockDto, "raw" | "properties
 /** Resolve one file-path property from a live header or a read preamble. */
 export function pdfFileForPage(source: string | Pick<PageDto, "pre_block" | "format">): string | null {
   const page = typeof source === "string" ? loadedPage(source) : source;
-  const path = page && pageHeaderProperties(page).find(([key]) => key.toLowerCase() === "file-path")?.[1];
+  const path = page && readPropertyValue(pageHeaderProperties(page), "file-path");
   return path ? pdfAssetFile(path) || null : null;
 }
 

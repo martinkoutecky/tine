@@ -374,15 +374,8 @@ fn guide_copy_rewrites_interguide_page_refs_only() {
         .markdown;
     let mut sample = index.to_string();
     sample.push_str("\n- [[Martin]] #demo #sheets-demo\n- [read showcase]([[Feature showcase]])\n- {{embed [[Features/Tips & shortcuts]]}}\n- {{query [[Features/Quick capture]]}}\n");
-    let renames: HashMap<String, String> = copied
-        .iter()
-        .map(|title| {
-            (
-                tine_names::page_key(title).into_string(),
-                guide_copy_page_name(title.trim()),
-            )
-        })
-        .collect();
+    let pairs = (copied.iter()).map(|title| (title, guide_copy_page_name(title.trim())));
+    let renames = tine_names::rename::RenameMap::new(pairs, None);
     let out = rewrite_bundled_guide_links(&sample, &renames, tine_store::query_rename_macros());
     assert!(
         out.contains("[[tine-guide/Features/Sheets]]"),

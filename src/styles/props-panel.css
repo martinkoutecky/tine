@@ -57,3 +57,9 @@
 .pp-error {
   color: var(--tine-danger-color, var(--palette-danger));
 }
+.pp-fields {
+  border: 0;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}

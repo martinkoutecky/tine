@@ -18,7 +18,9 @@ pub fn title_property_in(
 ) -> Option<std::ops::Range<usize>> {
     regions
         .page_properties()
-        .find(|p| p.key.eq_ignore_ascii_case("title") && !p.value.is_empty())
+        .filter(|p| p.key.eq_ignore_ascii_case("title"))
+        .last()
+        .filter(|p| !p.value.is_empty())
         .map(|p| p.value_range.0..p.value_range.1)
 }
 
@@ -124,7 +126,7 @@ pub fn page_header_text<'a>(
 /// Page properties owned by lsdoc, including Org directives and head drawers.
 /// O(input bytes + AST nodes), without I/O; literal/prose entries are excluded.
 pub fn page_property_lines(text: &str, is_org: bool) -> Vec<(String, String)> {
-    page_property_lines_in(&crate::block_regions::parse_document(text, is_org), is_org)
+    crate::block_regions::BlockRegions::page_values(&[text], is_org, false).0
 }
 
 /// Projected key spelling of a page property: Org folds ASCII case (keeping
@@ -155,6 +157,17 @@ pub fn page_property_lines_in(
             )
         })
         .collect()
+}
+
+impl crate::doc::Document {
+    /// The icon in force in a file's preamble ([`page_values`](crate::block_regions::BlockRegions::page_values)).
+    /// O(preamble bytes), one parse.
+    pub fn page_icon(&self) -> Option<String> {
+        let preamble = self.pre_block.as_deref()?;
+        let (_, icon) =
+            crate::block_regions::BlockRegions::page_values(&[preamble], self.org, false);
+        icon.map(|(_, value)| value)
+    }
 }
 
 /// The alias spellings one page header declares, as authored: the members of

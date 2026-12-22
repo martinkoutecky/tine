@@ -9,9 +9,8 @@ import { pageIdentityKey } from "./pageIdentity";
 import { parserReady } from "./text/parse";
 import { clearOnBindingInvalidated } from "./binding";
 import { isQuickCaptureWindow } from "./windowRole";
-import { loadedPage, loadedPageByKey, pageHeaderProperties } from "./document";
+import { loadedPage, loadedPageByKey, pageHeaderIcon } from "./document";
 import { pushToast } from "./toasts";
-import { PAGE_ICON_PROPERTIES } from "./graphConfigDefaults.gen";
 import { iconOwnerPath } from "./names";
 
 const iconRevision = (key: string) => changed(`icon:${key}`);
@@ -89,7 +88,7 @@ export function pageIcon(name: string): string {
   const key = parserReady() ? pageIdentityKey(name) : undefined;
   if (key === undefined) return "";
   const page = loadedPageByKey(key);
-  if (page) return loadedIcon(page)?.value ?? "";
+  if (page) return pageHeaderIcon(page)?.[1] ?? "";
   if (isQuickCaptureWindow()) return "";
   ensureRev();
   const revision = iconRevision(key);
@@ -107,25 +106,14 @@ export function pageIcon(name: string): string {
 /** Loaded-page lookup, with the shared policy's property precedence
  *  (`tine.icon::`, then the OG-compatible `icon::`). */
 export function readPageIconProperty(name: string): string {
-  return loadedIcon(loadedPage(name))?.value ?? "";
-}
-
-function loadedIcon(page: ReturnType<typeof loadedPage>) {
-  if (!page) return;
-  const entries = pageHeaderProperties(page);
-  for (const property of PAGE_ICON_PROPERTIES) {
-    const key = property.toLowerCase();
-    for (const [candidate, value] of entries) {
-      if (candidate.toLowerCase() === key && value.trim()) return { property, value: value.trim() };
-    }
-  }
+  return pageHeaderIcon(loadedPage(name))?.[1] ?? "";
 }
 
 /** The property currently supplying a loaded page's icon (first nonblank in
  *  policy order), or "" when it has none. The menu edits this one in place so a
  *  page written for OG (`icon:: 🏁`) keeps a single, OG-visible property. */
 export function pageIconPropertyInUse(name: string): string {
-  return loadedIcon(loadedPage(name))?.property ?? "";
+  return pageHeaderIcon(loadedPage(name))?.[0] ?? "";
 }
 
 /** Relative image links belong to the page supplying the icon. Alias claimants

@@ -1,13 +1,13 @@
 import { copyIn, folded, rowPosition, type FoldView, type RowHost, type SheetCellCtx } from "../actions";
 import {
   nextVisible, prevVisible, bodyScopeOf, deleteBlock, exitMultilineBlock, indentBlock, insertOutlineAfter,
-  isAnnotationBlock, mergeWithNext, mergeWithPrev, node, onDocumentChange, outdentBlock, loadedPage, prepareEditEntry,
+  isAnnotationBlock, mergeWithNext, mergeWithPrev, node, outdentBlock, loadedPage, prepareEditEntry,
   removeOwnNumberedList, setRaw, stopOwnNumberedListOnEmptyEnter,
   type OutlineScope, type PendingEdit,
 } from "../document";
 import { startEditing, type EditorSelection } from "../document";
 import { msg } from "../i18n";
-import { caretInDisplayMath, caretInFence, caretOnOpeningFence, caretOnPropertyLine, isEditorEmpty, isPropertiesOnly, listLineAt, multilineExitTrim, type HidePolicy, calcSource } from "../text";
+import { caretInDisplayMath, caretInFence, caretOnOpeningFence, enterAddsLine, isEditorEmpty, isPropertiesOnly, listLineAt, multilineExitTrim, type HidePolicy, calcSource } from "../text";
 import { pushToast } from "../toasts";
 import { autoPairing, documentMode, docModeEnterForNewBlock } from "../ui";
 import { codeBodyExitTrim } from "./codeFence";
@@ -27,12 +27,7 @@ const outlineWriters: StructuralWriters = {
   mergeWithPrev,
   mergeWithNext,
   deleteEmptyLeaf(id, focus, surface) {
-    let changed = false;
-    const stop = onDocumentChange(() => { changed = true; });
-    try {
-      if (!prepareEditEntry() || changed) return false;
-    } finally { stop(); }
-    if (!deleteBlock(id)) return false;
+    if (prepareEditEntry() !== "same" || !deleteBlock(id)) return false;
     startEditing(focus, 0, null, surface);
     return true;
   },
@@ -128,9 +123,8 @@ function enterOutline({ raw, start, end }: KeyBuffer, ctx: OutlineKeys): boolean
       return true;
     }
   }
-  if (properties && caretOnPropertyLine(raw, start)) return ctx.softNewline();
   if (literal === "calc" && ctx.nativeCalcNewline) return false;
-  if (literal) return ctx.softNewline();
+  if (literal || enterAddsLine(raw, start, format, properties)) return ctx.softNewline();
   if (stopOwnNumberedListOnEmptyEnter(id, raw)) { ctx.caret(0); return true; }
   const line = ctx.checkCalcDraft && calcSource(raw) !== null ? null : listLineAt(raw, start, format);
   if (line) {

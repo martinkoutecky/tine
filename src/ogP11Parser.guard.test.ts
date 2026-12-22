@@ -252,7 +252,7 @@ describe("OG-P12 parser-owned properties, references and header spans", () => {
       expect(propertyOrMarkerScanners(props.slice(start, next < 0 ? undefined : next))).toEqual([]);
     }
     expect(props).toContain("property_line_json(line)");
-    expect(props).toContain("page_regions_json(source, true)");
+    expect(props).toContain('page_regions_json(parts, format === "org", authored)');
   });
   it("I-12: reference targets and accepted nested nodes use native block_regions policies; imitate text/pageRefs.ts", () => {
     const frontend = readFileSync("src/text/pageRefs.ts", "utf8");

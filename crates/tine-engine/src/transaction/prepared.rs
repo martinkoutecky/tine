@@ -2,7 +2,6 @@
 //! the queued step for its own preflight, so the rewrite is computed once per
 //! file and not again under the writer and page locks (GH #623).
 use super::*;
-use tine_config::FileNameFormat;
 
 impl PagePlan<'_> {
     pub(super) fn record_kinds(&mut self, kinds: &[crate::EditKind]) {
@@ -19,7 +18,7 @@ impl PagePlan<'_> {
     /// Queue certified physical bytes from the planning read. `Some(renames)`
     /// permits a stale reference rewrite to be recomputed; `None` is a merge
     /// survivor and refuses a mismatch rather than recomputing only references.
-    /// Preflight checks the revision, exact old bytes, filename format and
+    /// Preflight checks the revision, exact old bytes and
     /// complete-text certificate under the Org and conflict-marker firewalls.
     /// O(file bytes), no additional I/O beyond the ordinary staged rewrite.
     pub fn rewrite_refs_prepared(
@@ -29,7 +28,6 @@ impl PagePlan<'_> {
         expected: FileRev,
         text: (String, String),
         renames: Option<&Arc<RenameMap>>,
-        format: FileNameFormat,
         certificate: tine_text::text_trace::TextTrace,
     ) {
         self.record_kinds(kinds);
@@ -42,7 +40,6 @@ impl PagePlan<'_> {
                 id.file(),
                 text.0,
                 text.1,
-                format,
                 certificate,
                 renames.is_none(),
             ))),
@@ -82,7 +79,7 @@ impl PagePlan<'_> {
 /// Freshness: preflight still stages the file under the base-revision guard
 /// and reuses the rewritten bytes only when the staged bytes are identical to
 /// the prepared old bytes (a full byte comparison; `FileRev` is not
-/// collision-resistant) and the configured filename format is unchanged; the
+/// collision-resistant); the
 /// rename map is the step's own, since both are built in the same call. The rewrite is a pure function of those
 /// inputs and the path, so reuse gives exactly the bytes preflight would
 /// compute. Reference rewrites recompute on a mismatch; strict merge survivors
@@ -94,7 +91,6 @@ pub(super) struct PreparedRewrite {
     file: FileId,
     old: String,
     new: String,
-    name_format: FileNameFormat,
     certificate: tine_text::text_trace::TextTrace,
     strict: bool,
 }
@@ -103,12 +99,11 @@ impl PreparedRewrite {
     pub(super) fn is_merge(&self) -> bool {
         self.strict
     }
-    /// Prepared output for the caller's `old` bytes and filename format.
+    /// Prepared output for the caller's `old` bytes.
     pub(super) fn new(
         file: FileId,
         old: String,
         new: String,
-        name_format: FileNameFormat,
         certificate: tine_text::text_trace::TextTrace,
         strict: bool,
     ) -> Self {
@@ -116,14 +111,13 @@ impl PreparedRewrite {
             file,
             old,
             new,
-            name_format,
             certificate,
             strict,
         }
     }
 
     /// The prepared text and its certificate when `file`'s staged `old`
-    /// bytes and the filename format still match what this rewrite was
+    /// bytes still match what this rewrite was
     /// prepared from, with its certificate checked. On mismatch, reference
     /// rewrites return `None` for recomputation; merges refuse. O(file bytes)
     /// comparison, no parse. Consumes the rewrite: no later stage reads it, so
@@ -134,11 +128,8 @@ impl PreparedRewrite {
         self: Box<Self>,
         file: &FileId,
         old: &[u8],
-        name_format: FileNameFormat,
     ) -> Result<Option<(String, tine_text::text_trace::TextTrace)>, Why> {
-        let matches =
-            self.file == *file && self.old.as_bytes() == old && self.name_format == name_format;
-        if !matches {
+        if self.file != *file || self.old.as_bytes() != old {
             if self.strict {
                 return Err(Why::Refused(Refusal::TextRealization(
                     tine_text::text_trace::TraceError::Partition,
@@ -164,16 +155,15 @@ impl PreparedRewrite {
         self: Box<Self>,
         file: &FileId,
         old: &[u8],
-        name_format: FileNameFormat,
     ) -> Result<Option<tine_names::refs::RenameProposal>, Why> {
-        Ok(self.reuse(file, old, name_format)?.map(|(text, trace)| {
-            tine_names::refs::RenameProposal {
+        Ok(self
+            .reuse(file, old)?
+            .map(|(text, trace)| tine_names::refs::RenameProposal {
                 text,
                 trace,
                 unrealized: Vec::new(),
                 rewritten: Default::default(),
                 observed: None,
-            }
-        }))
+            }))
     }
 }

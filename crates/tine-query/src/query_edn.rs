@@ -247,6 +247,14 @@ pub fn split_trailing_map(source: &str, format: &JournalFormat) -> (String, Stri
     (body.into(), options.into())
 }
 
+/// Whether the last byte of a macro argument closes a map: its options, the last of its option
+/// values, or a query that is one map itself.
+pub(crate) fn ends_in_map(source: &str, format: &JournalFormat) -> bool {
+    edn::forms(source, Mode::Macro, &|tok| date_token(tok, format))
+        .and_then(|mut forms| forms.pop())
+        .is_some_and(|last| last.kind == Kind::Map && last.span.end == source.len())
+}
+
 fn macro_spans<'a>(source: &'a str, forms: &[Form]) -> (&'a str, &'a str) {
     let unchanged = || (source.trim(), "");
     if let [vector, stream @ .., key, _] = forms {

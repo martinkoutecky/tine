@@ -7,6 +7,7 @@ import { containingGridCell, gridEntry } from "./gridNeighbour";
 import { appendSheetCellChild, deleteColumn, setBoardGroupBy, structuralSheetPasteNode } from "./mutations";
 import { cellBlockId, cellForBlockId, focusCell, handleCellSelectionKey, handleSheetPasteEvent, moveCellAfterEdit, selectCellAfterEdit, selectTopRowSeamAfterEdit, setCellSel } from "./selection";
 import { SheetMenu } from "./SheetMenu";
+export { QUERY_AGGREGATE_FNS } from "./aggregate";
 export { boardGroupField, formulaReferenceNames } from "./boardColumns";
 export { childrenSheetConfig } from "./childrenSheet";
 export { SHEET_BUILTIN_FIELDS, sheetConfig } from "./config";

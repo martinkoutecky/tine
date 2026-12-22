@@ -1,25 +1,32 @@
 import type { FieldValue } from "./fields";
 import { t } from "../i18n";
 import { isoDatePrefix, sheetNumber } from "./typed";
-import type { QueryAggFn } from "../query";
+import type { AggFn } from "../interface/ipc.gen";
 import { AGGREGATE_FNS, decodeAggregateSegment, isAggregateFn, type AggregateFn, type AggregateSegment } from "../text";
 
 export { AGGREGATE_FNS, decodeAggregateSegment, isAggregateFn, type AggregateFn, type AggregateSegment };
+
+// The generated type names every total a query has; a new one does not compile until it is listed.
+const QUERY_TOTALS: Record<AggFn, true> = { count: true, sum: true, avg: true };
+export const QUERY_AGGREGATE_FNS = Object.keys(QUERY_TOTALS) as readonly AggFn[];
+export const isQueryAggregateFn = (value: string): value is AggFn => Object.hasOwn(QUERY_TOTALS, value);
+/** Whether a sheet or a query has this total, in any case. */
+export const isAnyTotal = (fn: string): boolean => isAggregateFn(fn.toLowerCase()) || isQueryAggregateFn(fn.toLowerCase());
 
 // Consumers may retain the table; each read resolves in the active locale.
 export const AGGREGATE_LABELS = Object.defineProperties({}, Object.fromEntries(
   AGGREGATE_FNS.map(fn => [fn, { enumerable: true, get: () => t("sheet-aggregate-name", { fn }) }]),
 )) as Record<AggregateFn, string>;
 
-const QUERY_AGGREGATE_FNS: readonly string[] = ["count", "sum", "avg"];
-
-export function isQueryAggregateFn(value: string): value is QueryAggFn {
-  return QUERY_AGGREGATE_FNS.includes(value);
+/** Query aggregate spelling; ordered entries are never reduced to a map. */
+export function encodeQueryAggregate([field, fn]: readonly [string, AggFn]): string {
+  return field ? `${field}=${fn}` : fn;
 }
 
-/** Query aggregate spelling; ordered entries are never reduced to a map. */
-export function encodeQueryAggregate([field, fn]: readonly [string, QueryAggFn]): string {
-  return field ? `${field}=${fn}` : fn;
+/** One stored segment as its query total, or null when it is none. */
+export function decodeQueryAggregate(segment: string): [string, AggFn] | null {
+  const decoded = decodeAggregateSegment(segment, "query"), fn = decoded?.fn.toLowerCase() ?? "";
+  return decoded && isQueryAggregateFn(fn) ? [segment.slice(decoded.keyStart, decoded.keyEnd), fn] : null;
 }
 
 function textOf(value: FieldValue | string | null | undefined): string {

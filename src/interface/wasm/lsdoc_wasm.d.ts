@@ -323,10 +323,10 @@ export function page_parts_with_property(parts_json: string, is_org: boolean, ke
 export function page_preamble_content_json(raw: string, is_org: boolean): string;
 
 /**
- * Whole-preamble property ownership, with parser-owned literals excluded.
- * O(preamble bytes); no block wrapper or I/O.
+ * `[fields, icon]` of a page header: its property ownership, with parser-owned literals
+ * excluded, and the `[property, value]` in force as its icon, or null. O(preamble bytes); no block wrapper or I/O.
  */
-export function page_regions_json(raw: string, is_org: boolean): string;
+export function page_regions_json(parts: string[], is_org: boolean, authored: boolean): string;
 
 export function parse_block_bundle_json(raw: string, is_org: boolean, untitled: boolean): string;
 
@@ -576,7 +576,7 @@ export interface InitOutput {
     readonly page_opening_groups_json: (a: number, b: number, c: number) => [number, number];
     readonly page_parts_with_property: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number, number];
     readonly page_preamble_content_json: (a: number, b: number, c: number) => [number, number];
-    readonly page_regions_json: (a: number, b: number, c: number) => [number, number];
+    readonly page_regions_json: (a: number, b: number, c: number, d: number) => [number, number];
     readonly parse_block_bundle_json: (a: number, b: number, c: number, d: number) => [number, number];
     readonly parse_block_json: (a: number, b: number, c: number) => [number, number];
     readonly parse_inline_json: (a: number, b: number, c: number) => [number, number];

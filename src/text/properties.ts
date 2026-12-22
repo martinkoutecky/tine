@@ -10,8 +10,7 @@ import { reportUiFailure } from "../uiFailure";
 import { graphConfig } from "../graphSession";
 
 import { property_line_json, page_regions_json, page_header_json, page_preamble_content_json, page_opening_groups_json, page_parts_with_property } from "../interface/wasm/lsdoc_wasm.js";
-import { propertyKeyCanCreate } from "./propertyKey";
-import type { RegionProperty } from "./parse";
+import { propertiesByIdentity, propertyKeyCanCreate, propertyKeyIdentities } from "./propertyKey";
 
 // Deferred catalog messages; property getters resolve in the consuming computation.
 const UI_MESSAGES = {
@@ -172,6 +171,20 @@ export function caretOnPropertyLine(raw: string, caret: number): boolean {
   const line = raw.slice(lineStart, nextNewline === -1 ? raw.length : nextNewline);
   const property = acceptedPropertyLine(line);
   return property !== null && line.startsWith(property.key) && !property.key.startsWith("#");
+}
+
+/** Whether Enter at the caret adds a line to the block instead of splitting it, outside code and math:
+ *  on a property line of a page header block, or in a `#+BEGIN_…` box, from after its start to before the
+ *  end of its closer line (OG `thingatpt.cljs` `org-admonition&src-at-point`): note, tip, quote, query, export. */
+export function enterAddsLine(raw: string, offset: number, format: Format, header: boolean): boolean {
+  if (header && caretOnPropertyLine(raw, offset)) return true;
+  if (!raw.includes("#+") || !parserReady()) return false;
+  const at = utf8ToUtf16Cursor(raw);
+  return blockRegions(raw, format).literal_blocks.some(b => {
+    const from = at(b.range[0]), end = at(b.range[1]);
+    const start = from + raw.slice(from, end).search(/\S/);
+    return raw.startsWith("#+", start) && start < offset && offset < raw.slice(0, end).trimEnd().length;
+  });
 }
 
 /** Split a Markdown page preamble into real page-property lines and ordinary
@@ -427,56 +440,45 @@ export function joinSession(visible: string, hidden: string, format: PropFormat,
   return { ...result, buffer: { parts, hiddenFacts: retained, count: own.length } };
 }
 
-/** First value for `key` (case-insensitive) in a property block, or null. */
-export function readPropertyValue(block: string | null, key: string): string | null {
-  if (!block) return null;
-  const property = blockRegions(block).properties.find((p) => p.primary && p.key.toLowerCase() === key.toLowerCase());
-  if (property) return property.value;
-  return null;
+/** One field in a page header or projected block. O(keys) cold, O(1) cached. */
+export function readPropertyValue(block: string | null | readonly (readonly [string, string])[], key: string): string | null {
+  if (!block?.length) return null;
+  const rows = typeof block === "string" ? pagePropertyEntries(block, "md").map((p): [string, string] => [p.key, p.value]) : block;
+  return propertiesByIdentity(rows).get(propertyKeyIdentities([key])[0])?.[1] ?? null;
 }
 
-/** One page property line: `key` (Org keys lowercased, as OG/mldoc store
- *  them), trimmed `value`, and `line`, its 0-based line index in the text. */
-export interface PagePropertyEntry {
-  key: string;
-  value: string;
-  line: number;
+type PageFields = [fields: [string, string][], icon: [property: string, value: string] | null];
+/** As {@link NO_HEADER}: before the parser is ready, and after a trap that was reported. */
+const NO_FIELDS: PageFields = [[], null];
+let lastPage: { key: string; fields: PageFields } | undefined;
+
+/** One field per identity from the parser-owned header parts. Cost as {@link pageFields}. */
+export function pagePropertyEntries(text: string | null | undefined | string[], format: PropFormat, authored = false) {
+  return pageFields(text, format, authored)[0].map(([key, value]) => ({ key, value }));
 }
 
-let lastPageEntries: { raw: string; authored: boolean; entries: PagePropertyEntry[] } | undefined;
+/** The property in force as the page's icon, and its value; the core picks both. Cost as {@link pageFields}. */
+export const pageIconEntry = (parts: string[], format: PropFormat) => pageFields(parts, format, false)[1];
 
-/** Accepted whole-preamble properties, in file order. Markdown's are the parser-accepted page header
- * (`pageHeader`); Org uses parser-owned directives and drawers, excluding literal src/example
- * regions. Both cost O(text) cold and O(properties) for a repeated read of one retained source. */
-export function pagePropertyEntries(text: string | null | undefined, format: PropFormat, authored = false): PagePropertyEntry[] {
-  if (!text) return [];
-  if (format === "md") return pageHeader(text).entries.map((e) => ({ ...e }));
-  const source = text;
-  if (lastPageEntries?.raw === source && lastPageEntries.authored === authored) return lastPageEntries.entries.map((e) => ({ ...e }));
-  const regions = JSON.parse(page_regions_json(source, true)) as RegionProperty[];
-  const bytes = new TextEncoder().encode(source);
-  const decoder = new TextDecoder();
-  let byte = 0, line = 0;
-  const entries = regions.map((p) => {
-    line += decoder.decode(bytes.subarray(byte, p.line[0])).split("\n").length - 1;
-    byte = p.line[0];
-    const key = authored ? decoder.decode(bytes.subarray(...p.key_range)) : p.key.toLowerCase();
-    return { key, value: p.value, line };
-  });
-  lastPageEntries = { raw: source, authored, entries };
-  return entries.map((e) => ({ ...e }));
+/** The core's read of a page header (`BlockRegions::page_values`). O(header bytes), one parse for repeated
+ *  reads of the same parts; none (reported) when the parser traps. */
+function pageFields(text: string | null | undefined | string[], format: PropFormat, authored: boolean): PageFields {
+  const parts = typeof text === "string" ? [text] : text;
+  if (!parts?.some(Boolean) || !parserReady()) return NO_FIELDS;
+  const key = JSON.stringify([parts, format, authored]);
+  if (lastPage?.key !== key) {
+    try {
+      lastPage = { key, fields: JSON.parse(page_regions_json(parts, format === "org", authored)) };
+    } catch (error) {
+      reportUiFailure("page-header-read", error);
+      return NO_FIELDS;
+    }
+  }
+  return lastPage!.fields;
 }
 
-/** Set (or, for a null/blank value, remove) page property `key` across `parts`
- *  — the texts a page's properties are read from, in file order, each parsed on
- *  its own by {@link pagePropertyEntries}. The first case-insensitive match is
- *  replaced in place (Markdown keeps the file's key spelling; Org writes the
- *  lowercased key), every other match is removed, and a new key is prepended
- *  to `parts[0]` (Logseq's insert-property order). Unrelated lines keep their
- *  bytes. A removal that empties an Org drawer drops the drawer; one that
- *  removes a Markdown header's first line also drops the blank separators that
- *  would otherwise detach the rest of the header. Returns the new texts, same
- *  length as `parts`. Cost O(total text). */
+/** Refill or clear every matching page row in place, or prepend a missing
+ * field to the first part. O(total text). */
 export function pagePartsWithProperty(parts: string[], format: PropFormat, key: string, value: string | null): string[] {
   try {
     return JSON.parse(page_parts_with_property(JSON.stringify(parts), format === "org", key, value ?? undefined));

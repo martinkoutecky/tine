@@ -2493,6 +2493,7 @@ export interface MessageArgs {
   "rename-refused-merge-conflict-markers": { "file": string | number };
   "rename-refused-not-a-page": { "name": string | number };
   "rename-refused-own-child": { "new": string | number; "old": string | number };
+  "rename-refused-property-held": { "new": string | number; "old": string | number; "pages": string | number };
   "rename-refused-read-only-org": { "file": string | number };
   "rename-refused-same-file": { "file": string | number };
   "rename-refused-stale-merge": { "file": string | number };

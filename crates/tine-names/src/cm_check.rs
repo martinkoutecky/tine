@@ -11,8 +11,8 @@
 //! the writer also uses, so this check does not catch an error in them (the
 //! witness-matrix tests do).
 //!
-//! The interface: [`observe`] or [`observe_parsed`] (a page to [`Content`], given the
-//! graph's file-name codec, which reads an Org `file:` link's stem), [`expected`],
+//! The interface: [`observe`] or [`observe_parsed`] (a page to [`Content`], given its
+//! folder, which its relative links start from), [`expected`],
 //! [`matches`], [`expected_path`] and [`skip_file`]. Pure: no I/O, no graph
 //! state.
 
@@ -20,7 +20,8 @@ use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
-use crate::rename::{propose, retained_inner, QueryMacros, SiteSpec, Substitution};
+use crate::link::FileLink;
+use crate::rename::{propose, retained_inner, QueryMacros, RenameMap, SiteSpec};
 use tine_base::format::Format;
 use tine_config::FileNameFormat;
 
@@ -70,9 +71,9 @@ pub struct Site {
     /// A file label's original parsing context and name run. Like `within`,
     /// this is input to the spelling rule, erased before comparison.
     pub label: Option<Arc<crate::rename::FileLabel>>,
-    /// Syntax and complete Org file-link context used only for spelling.
+    /// Syntax, and a [`SiteKind::FilePath`]'s whole link, used only for spelling.
     pub org: bool,
-    pub file_link: Option<Arc<str>>,
+    pub file_link: Option<Arc<FileLink>>,
     /// The sites the parser reports inside this one, each with its range in
     /// `native`, in source order: the inner levels of a nested link (the
     /// enclosing name is a site too), the link that spells a tag `#[[x]]`.
@@ -157,11 +158,10 @@ pub struct Semantic {
 }
 
 /// The rename every site is checked against: Lean `old` and
-/// `Plan.destination`, backed by `crate::rename::Substitution`.
+/// `Plan.destination` as the rename's one map; an empty map is the plan of a
+/// merge that renames nothing (`merge_pages`).
 pub struct Rename<'a> {
-    destination: &'a str,
-    days: Option<&'a tine_config::date::JournalFormat>,
-    substitution: Substitution<'a>,
+    map: &'a RenameMap,
     queries: &'a dyn QueryMacros,
     /// Each query macro read so far ([`Self::macro_legal`]), held by its
     /// observation (the `Arc` keeps the address from being reused).
@@ -169,37 +169,9 @@ pub struct Rename<'a> {
 }
 
 impl<'a> Rename<'a> {
-    pub fn new(
-        old: &'a str,
-        destination: &'a str,
-        days: Option<&'a tine_config::date::JournalFormat>,
-        names: FileNameFormat,
-        queries: &'a dyn QueryMacros,
-    ) -> Self {
-        let pages = std::collections::HashMap::from([(
-            crate::page_key(old).into_string(),
-            destination.to_owned(),
-        )]);
+    pub fn new(map: &'a RenameMap, queries: &'a dyn QueryMacros) -> Self {
         Self {
-            destination,
-            days,
-            substitution: Substitution::from_keyed(pages, names, days),
-            queries,
-            macros: Default::default(),
-        }
-    }
-
-    /// The empty plan: a merge that renames nothing (`merge_pages`), whose
-    /// survivor is checked by [`expected`]'s merge with every site kept.
-    pub fn none(
-        days: Option<&'a tine_config::date::JournalFormat>,
-        names: FileNameFormat,
-        queries: &'a dyn QueryMacros,
-    ) -> Self {
-        Self {
-            destination: "",
-            days,
-            substitution: Substitution::from_keyed(Default::default(), names, days),
+            map,
             queries,
             macros: Default::default(),
         }
@@ -222,15 +194,14 @@ impl<'a> Rename<'a> {
             .map(|(at, native, name)| (*at..*at + native.len(), name.clone()))
             .collect();
         let mut fallback = None;
-        let days = self
-            .days
+        let days = (self.map.days())
             .unwrap_or_else(|| fallback.insert(tine_config::date::JournalFormat::default()));
         let legal = crate::rename::propose_query_macro(
             &q.argument,
             &q.argument,
             0,
             &tokens,
-            &self.substitution,
+            self.map,
             &q.name,
             self.queries,
             days,
@@ -242,22 +213,15 @@ impl<'a> Rename<'a> {
 
     /// Lean `nameMap` / `mappedName`: a day stays, else `nsSubst`.
     fn mapped_name<'s>(&'s self, name: &'s str) -> Cow<'s, str> {
-        self.substitution
-            .map_site(name)
-            .unwrap_or(Cow::Borrowed(name))
+        self.map.map_site(name).unwrap_or(Cow::Borrowed(name))
     }
 
     /// Lean `Date13.target P D [] s`: a day, else the page key.
     fn identity(&self, name: &str) -> Result<tine_config::date::JournalDate, String> {
-        self.days
+        self.map
+            .days()
             .and_then(|days| days.parse_written(name))
             .ok_or_else(|| crate::page_key(name).into_string())
-    }
-
-    /// Lean `titlePrefix`: bytes of the title's spelling that the old name
-    /// (or its namespace prefix) occupies; 0 for a day or no match.
-    fn title_prefix(&self, name: &str) -> usize {
-        self.substitution.map_prefix(name)
     }
 }
 
@@ -294,8 +258,26 @@ fn site_result(rename: &Rename, skip: bool, s: &Site) -> Site {
     if matches!(s.kind, SiteKind::Task | SiteKind::Priority) || skip {
         return s.clone();
     }
+    if let Some(link) = &s.file_link {
+        return match rename.map.map_link(link) {
+            Some(Ok(to)) => Site {
+                slot: 0..to.len(),
+                name: to.clone(),
+                native: to,
+                ..s.clone()
+            },
+            _ => s.clone(),
+        };
+    }
     let s = inner_results(rename, s);
-    let n = rename.mapped_name(&s.name);
+    let n = if s.kind == SiteKind::PropertyKey {
+        rename
+            .map
+            .map_property_key(&s.name)
+            .unwrap_or(Cow::Borrowed(&s.name))
+    } else {
+        rename.mapped_name(&s.name)
+    };
     if n == s.name {
         return s.into_owned();
     }
@@ -308,7 +290,10 @@ fn site_result(rename: &Rename, skip: bool, s: &Site) -> Site {
             s.kind
         };
         fn flatten<'a>(site: &'a Site, out: &mut Vec<(&'a str, &'a str)>) {
-            out.push((&site.name, &site.native));
+            // A link's path is no reference (`reads_reference`'s inner names).
+            if site.kind != SiteKind::FilePath {
+                out.push((&site.name, &site.native));
+            }
             for (_, child) in &site.inner {
                 flatten(child, out);
             }
@@ -326,7 +311,6 @@ fn site_result(rename: &Rename, skip: bool, s: &Site) -> Site {
             nested: s.nested,
             split_line: s.context == Context::SplitLine,
             label: s.label.as_deref(),
-            file_link: s.file_link.as_deref(),
             inner: &inner,
             ..SiteSpec::new(
                 owner_kind,
@@ -336,16 +320,14 @@ fn site_result(rename: &Rename, skip: bool, s: &Site) -> Site {
                 s.rule.unwrap_or("explicit_link"),
             )
         };
-        propose(&spec, &n, rename.substitution.file_name_format())
-            .ok()
-            .map(|edit| {
-                let name = if s.kind == SiteKind::PropertyKey {
-                    edit.replacement
-                } else {
-                    n.into_owned()
-                };
-                (name, edit.native)
-            })
+        propose(&spec, &n).ok().map(|edit| {
+            let name = if s.kind == SiteKind::PropertyKey {
+                edit.replacement
+            } else {
+                n.into_owned()
+            };
+            (name, edit.native)
+        })
     };
     match proposed {
         Some((k, raw)) => Site {
@@ -403,7 +385,7 @@ fn inner_results<'s>(rename: &Rename, s: &'s Site) -> Cow<'s, Site> {
 fn kept_inner<'a>(rename: &Rename, s: &'a Site) -> impl Iterator<Item = &'a Site> {
     retained_inner(
         s.slot.clone(),
-        rename.title_prefix(&s.name),
+        (rename.map.map_prefix(&s.name)).map_or(0, |(_, bytes)| bytes),
         s.inner.iter().map(|(range, site)| (range.clone(), site)),
     )
     .map(|(_, i)| i)
@@ -476,8 +458,10 @@ fn title_parts(rename: &Rename, skip: bool, s: &Site, parts: &[Part]) -> Vec<Par
     if skip {
         return parts.to_vec();
     }
-    let n = rename.title_prefix(&s.name);
-    let head = (n != 0).then(|| Part::Text(rename.destination.to_owned()));
+    // Lean `titlePrefix`: the bytes the old name (or its namespace prefix)
+    // occupies in the title's spelling; none for a day or no match.
+    let (head, n) = (rename.map.map_prefix(&s.name)).map_or((None, 0), |(to, n)| (Some(to), n));
+    let head = head.map(|to| Part::Text(to.to_owned()));
     head.into_iter()
         .chain(drop_parts(n, parts).into_iter().map(|part| match part {
             Part::Text(t) => Part::Text(t),
@@ -823,7 +807,13 @@ fn is_permutation(a: &[Header], b: &[Header]) -> bool {
 /// Lean `expectedPath`: where a file the plan keeps must be. `path` is
 /// graph-relative with `/`; `page` is the name the file's page has (Lean
 /// `P.name f`); `fixed` is Lean's "a journal or the merge survivor".
-pub fn expected_path(rename: &Rename, path: &str, page: &str, fixed: bool) -> String {
+pub fn expected_path(
+    rename: &Rename,
+    names: FileNameFormat,
+    path: &str,
+    page: &str,
+    fixed: bool,
+) -> String {
     let n = rename.mapped_name(page);
     if fixed || n == page {
         return path.to_owned();
@@ -836,7 +826,7 @@ pub fn expected_path(rename: &Rename, path: &str, page: &str, fixed: bool) -> St
     format!(
         "{}{}{extension}",
         &path[..stem_start],
-        crate::encode_page_name(&n, rename.substitution.file_name_format())
+        crate::encode_page_name(&n, names)
     )
 }
 

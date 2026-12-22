@@ -150,6 +150,40 @@ pub fn tine_pagehost::conflicts::trash_identical_sync_copies(&tine_store::store:
 pub fn tine_pagehost::conflicts::trash_sync_conflict(&tine_store::store::Store, core::option::Option<&tine_pagehost::PageHost>, &str) -> std::io::error::Result<()>
 pub fn tine_pagehost::conflicts::vcs_marker_conflict_diff(&tine_store::store::Store, &str) -> std::io::error::Result<core::option::Option<tine_pagehost::concord_queue::MarkerConflictDiff>>
 pub mod tine_pagehost::host_write
+pub enum tine_pagehost::host_write::HostRefusal
+pub tine_pagehost::host_write::HostRefusal::AliasSpelling
+pub tine_pagehost::host_write::HostRefusal::AliasSpelling::alias: alloc::string::String
+pub tine_pagehost::host_write::HostRefusal::AliasSpelling::file: alloc::string::String
+pub tine_pagehost::host_write::HostRefusal::BodyLayout
+pub tine_pagehost::host_write::HostRefusal::BodyLayout::file: alloc::string::String
+pub tine_pagehost::host_write::HostRefusal::CheckRefused(tine_store::io_error::CheckRefused)
+pub tine_pagehost::host_write::HostRefusal::DirectiveEscape
+pub tine_pagehost::host_write::HostRefusal::DirectiveEscape::file: alloc::string::String
+pub tine_pagehost::host_write::HostRefusal::HeaderChildren
+pub tine_pagehost::host_write::HostRefusal::HeaderChildren::file: alloc::string::String
+pub tine_pagehost::host_write::HostRefusal::HiddenOccurrence
+pub tine_pagehost::host_write::HostRefusal::HiddenOccurrence::file: alloc::string::String
+pub tine_pagehost::host_write::HostRefusal::IndentedBody
+pub tine_pagehost::host_write::HostRefusal::IndentedBody::file: alloc::string::String
+pub tine_pagehost::host_write::HostRefusal::PageWriteBusy
+pub tine_pagehost::host_write::HostRefusal::PageWriteUnsaved
+pub tine_pagehost::host_write::HostRefusal::PageWriteUnsaved::page: alloc::string::String
+pub tine_pagehost::host_write::HostRefusal::SurvivorIdentity
+pub tine_pagehost::host_write::HostRefusal::SurvivorIdentity::file: alloc::string::String
+pub tine_pagehost::host_write::HostRefusal::TitleIdentity
+pub tine_pagehost::host_write::HostRefusal::TitleIdentity::file: alloc::string::String
+impl tine_pagehost::host_write::HostRefusal
+pub fn tine_pagehost::host_write::HostRefusal::of(&std::io::error::Error) -> core::option::Option<Self>
+impl core::clone::Clone for tine_pagehost::host_write::HostRefusal
+pub fn tine_pagehost::host_write::HostRefusal::clone(&self) -> tine_pagehost::host_write::HostRefusal
+impl core::cmp::Eq for tine_pagehost::host_write::HostRefusal
+impl core::cmp::PartialEq for tine_pagehost::host_write::HostRefusal
+pub fn tine_pagehost::host_write::HostRefusal::eq(&self, &tine_pagehost::host_write::HostRefusal) -> bool
+impl core::fmt::Debug for tine_pagehost::host_write::HostRefusal
+pub fn tine_pagehost::host_write::HostRefusal::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_pagehost::host_write::HostRefusal
+impl serde_core::ser::Serialize for tine_pagehost::host_write::HostRefusal
+pub fn tine_pagehost::host_write::HostRefusal::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 pub struct tine_pagehost::host_write::Attempt(_)
 impl tine_pagehost::host_write::Attempt
 pub const tine_pagehost::host_write::Attempt::ASSET: &'static str
@@ -172,7 +206,6 @@ pub fn tine_pagehost::host_write::operation_with_inputs(&tine_pagehost::PageHost
 pub fn tine_pagehost::host_write::pages<'a>(&tine_store::store::Store, impl core::iter::traits::collect::IntoIterator<Item = &'a tine_names::identity::FileId>) -> alloc::vec::Vec<tine_names::identity::PageId>
 pub fn tine_pagehost::host_write::plan(tine_engine::transaction::PagePlan<'_>) -> std::io::error::Result<tine_engine::transaction::host_op::HostOp>
 pub fn tine_pagehost::host_write::rewrite_failure(&std::io::error::Error) -> core::option::Option<core::result::Result<alloc::borrow::Cow<'_, tine_store::io_error::CheckRefused>, &tine_store::io_error::MergeRefused>>
-pub fn tine_pagehost::host_write::rewrite_refusal(&std::io::error::Error) -> core::option::Option<serde_json::value::Value>
 pub fn tine_pagehost::host_write::spelling_incomplete(&tine_pagehost::ApplyRefusal) -> core::option::Option<&'static str>
 pub mod tine_pagehost::journals
 pub fn tine_pagehost::journals::journal_conflicts(&tine_store::store::Store) -> std::io::error::Result<alloc::vec::Vec<tine_index::model::JournalConflict>>

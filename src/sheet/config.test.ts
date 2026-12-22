@@ -4,6 +4,7 @@ import {
   parseTableColumnWidths,
   serializeColAggregates,
   serializeColWidths,
+  parseAuthoredFields,
   serializeFields,
   serializeTableColumnWidths,
   sheetConfig,
@@ -164,6 +165,23 @@ describe("sheetConfig", () => {
         { field: "prop:owner", type: "number" },
       ])
     ).toBe("status=enum:todo,doing,done;state=state;owner=text");
+  });
+
+  it("an edit of one column keeps what it did not touch: spacing, unknown types, malformed parts", () => {
+    const stored = "junk;first=text; Due Date =text;future=unknown;second=number";
+    const authored = parseAuthoredFields(stored);
+    const typed = authored.map((spec) => spec.field === "prop:first" ? { ...spec, type: "number" as const } : spec);
+    expect(serializeFields(typed, stored)).toBe("junk;first=number; Due Date =text;future=unknown;second=number");
+    expect(serializeFields(authored.slice(1), stored)).toBe("junk; Due Date =text;future=unknown;second=number");
+    expect(serializeFields(authored.filter((spec) => spec.field !== "prop:Due Date"), stored)).toBe("junk;first=text;future=unknown;second=number");
+    expect(serializeFields([...authored].reverse(), stored)).toBe("junk;second=number; Due Date =text;future=unknown;first=text");
+    expect(serializeFields([...authored, { field: "prop:new", type: "date" }], stored)).toBe(`${stored};new=date`);
+    // A name declared twice reads as its first declaration; the repeat must not bring a removed column back.
+    const twice = "a=text;b=text;a=number", [a, b] = parseAuthoredFields(twice);
+    expect(serializeFields([b], twice)).toBe("b=text");
+    expect(serializeFields([b, a], twice)).toBe("b=text;a=text");
+    const only = "a=text;a=number";
+    expect(serializeFields(parseAuthoredFields(only).filter(spec => spec.field !== "prop:a"), only)).toBe("");
   });
 
   it("round-trips schemas accepted by parseFields through serializeFields", () => {

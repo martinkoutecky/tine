@@ -593,7 +593,7 @@ export function paletteCommands(
     english: cmd.title,
     binding: bindingAlternatives(overridesApplied[cmd.id] ?? cmd.defaultBinding ?? "").join(", "),
     run: () => {
-      void cmd.run(focusedPluginBlock ?? undefined)
+      void cmd.run(focusedPluginBlock)
         .catch((error) => pushToast(msg("commands-plugin-command-failed", { error: String(error) }), "error"));
     },
   })));

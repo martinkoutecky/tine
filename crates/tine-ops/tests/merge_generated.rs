@@ -413,9 +413,7 @@ fn header_aliases(doc: &tine_index::model::PageDto, org: bool) -> Vec<String> {
         doc.blocks.first().map(|b| b.raw.as_str()),
     )
     .into_iter()
-    .flat_map(|header| tine_text::page_header::page_property_lines(header, org))
-    .filter(|(k, _)| tine_text::property_keys::is_page_alias_property_key(k))
-    .flat_map(|(_, value)| tine_text::property_refs::linkable_names(&value, org))
+    .flat_map(|header| tine_text::reference_evidence::header_alias_members(header, org))
     .collect()
 }
 
@@ -801,10 +799,8 @@ pub fn run(case: &Case) -> Run {
         &src,
         &Default::default(),
         case.org,
-        tine_names::refs::RenameFormat::with_names(
-            store.config().file_name_format,
-            tine_store::query_rename_macros(),
-        ),
+        [tine_names::refs::RenameFormat::new("pages/Page.md", tine_store::query_rename_macros());
+            2],
     );
     if let Err(error) = pages::merge_pages(&store, &host, &source, &target) {
         let unchanged = fs::read_to_string(dir.path().join(&source)).ok() == Some(src)

@@ -1,6 +1,6 @@
 //! Generated property and directive rename cases (REG-MD-DIRECTIVE-RENAME-WS): every input is a template `{pre}{NAME}{post}`, a key or value line
 //! put in a block shape and a line ending. The flags are the expected outcome (one per shape:
-//! `R` renamed, `U` unchanged, `.` no such input), selected from its families with the runs space,
+//! `R` renamed, `M` renamed and the U+FEFF beside the name goes with it, `U` unchanged, `.` no such input), selected from its families with the runs space,
 //! several spaces, tab, NBSP, NEL, FF, U+001A, U+FEFF and U+3000; every line ending agrees.
 //! Then the value lines (REG-PROP-VALUE-LEAD, `value_cases`), the bare-CR raw blocks and the
 //! NEL-led prose. `tine-graph-features` reads this file too (its publishing test), so it names
@@ -53,13 +53,18 @@ pub(crate) fn cases() -> Vec<Case> {
         for (line, flags) in lines {
             let at = line.to_ascii_lowercase().find("old").unwrap();
             let renamed = format!("{}{new}{}", &line[..at], &line[at + 3..]);
+            let marked = renamed.replace('\u{feff}', "");
             for (&(shape, org), flag) in shapes.iter().zip(flags.bytes()) {
                 if flag == b'.' {
                     continue;
                 }
                 for eol in eols {
                     let put = |l: &str| shape.replace("{L}", l).replace('\n', eol);
-                    let want = put(if flag == b'R' { &renamed } else { line });
+                    let want = put(match flag {
+                        b'R' => &renamed,
+                        b'M' => &marked,
+                        _ => line,
+                    });
                     let text = put(line);
                     out.push(Case { text, org, want });
                 }
@@ -99,8 +104,8 @@ const DIRECTIVE_KEYS: &[(&str, &str)] = &[
     ("#+\u{1a}old: value", "UUUUUUUUUUUU"),
     ("#+old\u{1a}: value", "UUUUUUUUUUUU"),
     ("\u{feff}#+old: value", "UUURURRUURUR"),
-    ("#+\u{feff}old: value", "UUUUUUUUUUUU"),
-    ("#+old\u{feff}: value", "UUUUUUUUUUUU"),
+    ("#+\u{feff}old: value", "MMMMMMMMMMMM"),
+    ("#+old\u{feff}: value", "MMMMMMMMMMMM"),
     ("\u{3000}#+old: value", "UUURURRUURUR"),
     ("#+\u{3000}old: value", "RRRRRRRRRRRR"),
     ("#+old\u{3000}: value", "RRRRRRRRRRRR"),
@@ -213,8 +218,8 @@ const PROPERTY_KEYS: &[(&str, &str)] = &[
     ("\u{1a}old:: value", "RUUR.."),
     ("old\u{1a}:: value", "UUUU.."),
     ("old::\u{1a}value", "UUUU.."),
-    ("\u{feff}old:: value", "URRR.."),
-    ("old\u{feff}:: value", "UUUU.."),
+    ("\u{feff}old:: value", "MRRR.."),
+    ("old\u{feff}:: value", "MMMM.."),
     ("old::\u{feff}value", "UUUU.."),
     ("\u{3000}old:: value", "RRRR.."),
     ("old\u{3000}:: value", "RRRR.."),
@@ -232,8 +237,8 @@ const PROPERTY_KEYS: &[(&str, &str)] = &[
     (":old\u{c}: value", "....RR"),
     (":\u{1a}old: value", "....UU"),
     (":old\u{1a}: value", "....UU"),
-    (":\u{feff}old: value", "....UU"),
-    (":old\u{feff}: value", "....UU"),
+    (":\u{feff}old: value", "....MM"),
+    (":old\u{feff}: value", "....MM"),
     (":\u{3000}old: value", "....RR"),
     (":old\u{3000}: value", "....RR"),
 ];

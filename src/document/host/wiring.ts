@@ -15,7 +15,7 @@ import type { ClipboardSourcePage } from "../clipboardSlot";
 import type { EditKinds } from "../../editKind";
 import type { DiskToken, EditKind, PageOperation, PageRefusal, PublishedNeed } from "../../interface/ipc.gen";
 import { editingId } from "../editorController";
-import { pagePropertyEntries } from "../../text";
+import { pagePropertyEntries, propertyKeyIdentities } from "../../text";
 import { errorFamily } from "../../errorFamily";
 import { bindingOwner, ownedWhen, readOwned, readOwnedResource, writeOwned } from "../../owned";
 import { bumpPageInventoryRev } from "../../graphSession";
@@ -646,7 +646,7 @@ async function settleTitleIdentity(name: string, path: string, dto: PageDto): Pr
   const c = host();
   const generation = pageInstanceGeneration(name);
   let effective = pagePropertyEntries(dto.pre_block, dto.format === "org" ? "org" : "md")
-    .find((entry) => entry.key.toLowerCase() === "title")?.value;
+    .find((entry) => propertyKeyIdentities([entry.key])[0] === "title")?.value;
   if (!effective && titleIntents.has(name) && c) {
     if (!await settle(c, [name])) return;
     try {

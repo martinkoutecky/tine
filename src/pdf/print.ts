@@ -16,6 +16,7 @@ import { pushToast } from "../toasts";
 import { flushAll } from "../document";
 import type { PrintOpts } from "../types";
 import { mainWindow } from "../windowRealm";
+import { fitMathToPaper } from "./fitMath";
 
 /** The default export options (match the Rust `PrintOpts::default`). */
 export const DEFAULT_PRINT_OPTS: PrintOpts = {
@@ -201,9 +202,10 @@ export async function exportPagePdf(name: string, opts: PrintOpts = DEFAULT_PRIN
     // reach Tauri's privileged parent/IPC surface.
     iframe.setAttribute("sandbox", PRINT_IFRAME_SANDBOX);
     // Off-screen + hidden: the print engine paginates the document at page width
-    // regardless of the iframe's on-screen box, so a 0-size hidden frame prints fine.
+    // regardless of the iframe's on-screen box, so a hidden frame of no height prints
+    // fine. Its width is only there to measure formulas in.
     iframe.style.cssText =
-      "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
+      "position:fixed;right:0;bottom:0;width:800px;height:0;border:0;visibility:hidden";
     iframe.srcdoc = html;
 
     iframe.onload = async () => {
@@ -216,11 +218,12 @@ export async function exportPagePdf(name: string, opts: PrintOpts = DEFAULT_PRIN
       try {
         // Let the locally bundled styles/fonts settle so pagination measures the
         // final, already-typeset static layout.
-        const fonts = iframe!.contentDocument?.fonts;
-        if (fonts?.ready) await fonts.ready;
+        await win.document.fonts?.ready;
         await new Promise((r) => setTimeout(r, 400));
+        await win.document.fonts?.ready; // a face the layout asked for meanwhile
         if (done) return;
         if (!owner()) { cleanup(); return; }
+        fitMathToPaper(win.document);
         win.addEventListener("afterprint", cleanup, { once: true });
         win.focus();
         win.print();

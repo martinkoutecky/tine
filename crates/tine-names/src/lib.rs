@@ -54,20 +54,11 @@
 //! ```
 //!
 //! ```compile_fail,E0451
-//! fn fabricate_file_reference() -> tine_names::link::FileReference {
-//!     tine_names::link::FileReference {
-//!         stem_range: 0..1,
-//!         page_name: "A".into(),
-//!     }
-//! }
-//! ```
-//!
-//! ```compile_fail,E0451
-//! fn fabricate_substitution() -> tine_names::rename::Substitution<'static> {
-//!     tine_names::rename::Substitution {
+//! fn fabricate_rename_map() -> tine_names::rename::RenameMap {
+//!     tine_names::rename::RenameMap {
 //!         pages: Default::default(),
 //!         keys: Default::default(),
-//!         file_name_format: tine_config::FileNameFormat::TripleLowbar,
+//!         files: Default::default(),
 //!         days: None,
 //!     }
 //! }

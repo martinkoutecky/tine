@@ -20,7 +20,7 @@ impl IconIndex {
             let mut icons = self.icons.get(&key).cloned().unwrap_or_default();
             if added {
                 real.insert(slot, ());
-                if let Some(icon) = pre_block_icon(entry, doc) {
+                if let Some(icon) = doc.page_icon() {
                     icons.insert(slot, icon);
                 }
             } else {
@@ -68,7 +68,7 @@ impl IconIndex {
                 if let (Some((_, (a, ad))), Some((_, (b, bd)))) = (was, now) {
                     if a.kind == b.kind
                         && a.name == b.name
-                        && pre_block_icon(a, ad) == pre_block_icon(b, bd)
+                        && ad.page_icon() == bd.page_icon()
                         && crate::query::document_aliases(ad) == crate::query::document_aliases(bd)
                     {
                         continue;
@@ -152,17 +152,4 @@ impl ReadSnapshot {
             })
             .collect()
     }
-}
-
-/// The first nonblank parser-owned icon property for this file's format.
-/// O(preblock bytes + AST nodes); no graph scan or I/O.
-pub(super) fn pre_block_icon(entry: &PageEntry, doc: &Document) -> Option<String> {
-    let org = Format::from_path(&entry.path) == Format::Org;
-    let properties = tine_text::page_header::page_property_lines(doc.pre_block.as_deref()?, org);
-    PAGE_ICON_PROPERTIES.iter().find_map(|property| {
-        properties
-            .iter()
-            .find(|(key, value)| key.eq_ignore_ascii_case(property) && !value.trim().is_empty())
-            .map(|(_, value)| value.clone())
-    })
 }

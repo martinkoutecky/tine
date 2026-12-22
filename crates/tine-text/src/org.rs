@@ -151,7 +151,7 @@ pub fn serialize_org_detect(doc: &Document, existing: Option<&str>) -> String {
 /// terminator is read as `\n`: a CRLF or lone-CR page round-trips exactly when
 /// its LF twin does.
 pub fn org_round_trips(content: &str) -> bool {
-    let content = normalize_line_endings(content);
+    let content = normalize_line_endings(crate::byte_mark(content).1);
     serialize_org_with(&parse_org(&content), trailing_newlines(&content)) == *content
 }
 

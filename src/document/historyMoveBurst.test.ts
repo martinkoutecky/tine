@@ -86,7 +86,7 @@ describe("a held selection move is one undo step (master 45279b9c9)", () => {
     const [a] = loadedPage("P")!.roots;
     selectBlock(a);
     await moveSelectionItems(1);
-    installHistoryRouteContextAdapter({ capture: () => ({ paneId: "main", route: { kind: "page", name: "Other", pageKind: "page" } }), restore: () => false });
+    installHistoryRouteContextAdapter({ capture: () => ({ paneId: "main", page: "Other", route: { kind: "page", name: "Other", pageKind: "page" } }), restore: () => false });
     createRoot((dispose) => {
       const tag = createMemo(() => undoTopTag());
       expect(tag()).toBe("move-sel");

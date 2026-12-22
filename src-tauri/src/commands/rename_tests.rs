@@ -108,6 +108,7 @@ fn names_rewrite_replies_keep_their_serde_shapes() {
         None,
         None,
         &[],
+        None,
     ))
     .unwrap();
     let report = to_value(renamed).unwrap();
@@ -356,7 +357,7 @@ fn merge_input_trace_failures_keep_their_own_file() {
     let store = tine_store::Store::open(root.path(), Default::default())
         .unwrap()
         .0;
-    let links = std::collections::HashMap::from([("a".into(), "B".into())]);
+    let links = tine_names::rename::RenameMap::new([("a", "B")], None);
     for source_fails in [false, true] {
         let text = "title:: A/[[A]]\n\n- body\n";
         let (source, target) = if source_fails {
@@ -377,10 +378,9 @@ fn merge_input_trace_failures_keep_their_own_file() {
             source,
             &links,
             false,
-            tine_names::refs::RenameFormat::with_names(
-                store.config().file_name_format,
-                tine_store::query_rename_macros(),
-            ),
+            ["pages/target.md", "pages/source.md"].map(|path| {
+                tine_names::refs::RenameFormat::new(path, tine_store::query_rename_macros())
+            }),
         )
         .unwrap_err();
         assert_eq!(

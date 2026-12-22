@@ -544,14 +544,7 @@ fn refs_only_rerun_excludes_a_held_target_that_references_the_source() {
         open(&mut h, key);
     }
     assert_eq!(
-        h.rename(
-            "c.md",
-            "a.md",
-            &BTreeSet::from(["b.md".into()]),
-            "C",
-            "A",
-            tine_config::FileNameFormat::TripleLowbar
-        ),
+        h.rename("c.md", "a.md", &BTreeSet::from(["b.md".into()]), "C", "A",),
         Disposition::Pending
     );
     drain(&mut h);

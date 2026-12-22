@@ -34,9 +34,9 @@ describe("rawWithBlockId", () => {
     expect(
       rawWithBlockId("TODO t\nSCHEDULED: <2026-06-25 Thu>\nbody", "U", "org")
     ).toBe("TODO t\nSCHEDULED: <2026-06-25 Thu>\n:PROPERTIES:\n:id: U\n:END:\nbody");
-    // planning lines are lifted above the drawer even when they trail the body
+    // a planning line below the body stays where it is: a new drawer moves no line
     expect(rawWithBlockId("TODO t\nbody\nDEADLINE: <2026-06-25 Thu>", "U", "org")).toBe(
-      "TODO t\nDEADLINE: <2026-06-25 Thu>\n:PROPERTIES:\n:id: U\n:END:\nbody"
+      "TODO t\n:PROPERTIES:\n:id: U\n:END:\nbody\nDEADLINE: <2026-06-25 Thu>"
     );
   });
 

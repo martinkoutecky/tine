@@ -610,6 +610,25 @@ describe("plugin command context", () => {
     dispose();
   });
 
+  it("a palette command chosen with no edited block runs without one, whatever is edited since", async () => {
+    setGraphMeta(pluginGraphMeta);
+    setDoc({
+      byId: { block: { id: "block", raw: "Edited since", collapsed: false, parent: null, page: "Page", children: [] } },
+      pages: [{ name: "Page", kind: "page", title: "Page", preBlock: null, roots: ["block"], format: "md", readOnly: false, guide: false }],
+      feed: ["Page"],
+      loaded: true,
+    });
+    vi.spyOn(pluginManager, "commands").mockReturnValue([
+      { pluginId: "page.tine.query-filter", contribution: { id: "hide-completed", title: "Hide completed" } },
+    ]);
+    const invoke = vi.spyOn(pluginManager, "invokeCommand").mockResolvedValue(undefined);
+    const command = paletteCommands(null).find((item) => item.id === "plugin:page.tine.query-filter:hide-completed");
+    startEditing("block", 0);
+    command?.run();
+    await Promise.resolve();
+    expect(invoke).toHaveBeenCalledWith("page.tine.query-filter", "hide-completed", undefined);
+  });
+
   it("carries the edited block through Ctrl-K input focus and palette close", async () => {
     setGraphMeta(pluginGraphMeta);
     setDoc({

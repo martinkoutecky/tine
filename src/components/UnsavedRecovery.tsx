@@ -8,7 +8,7 @@ import { DialogActions } from "./DialogActions";
 import { For, Show, createSignal, onCleanup, onMount, type JSX } from "solid-js";
 import { flushAll, readUnsavedReport, type UnsavedReport } from "../document";
 import { fromFile as file, fromRow } from "../names";
-import { mainRouter, open } from "../navigation";
+import { open, paneRouter } from "../navigation";
 import { writeClipboardText, registerModalLayer } from "../actions";
 import { closeUnsavedRecovery, unsavedRecoveryOpen } from "../unsavedRecovery";
 import { DEFAULT_EXPORT_OPTIONS, exportOutline, type ExportNode } from "../render/export";
@@ -93,7 +93,7 @@ function RecoveryPanel(): JSX.Element {
         <button class="settings-btn" type="button" onClick={() => {
           const kind = entry.page?.kind ?? "page";
           closeUnsavedRecovery();
-          open(entry.path ? file(entry.path, entry.name, kind) : fromRow({ name: entry.name, pageKind: kind }), "here", { router: mainRouter(), inPlace: true });
+          open(entry.path ? file(entry.path, entry.name, kind) : fromRow({ name: entry.name, pageKind: kind }), "here", { router: paneRouter("main"), inPlace: true });
         }}>{entry.state === "Conflict" ? t("unsaved-recovery-open-page-to-resolve-the-conflict") : t("unsaved-recovery-open-page")}</button>
         <Show when={entry.page} fallback={<p>{t("unsaved-recovery-no-page-draft-is-available-in-this-window")}</p>}>
           {(page) => <RecoveryDraft page={page()} />}

@@ -16,7 +16,7 @@ thread_local! {
 }
 type Contributions = Arc<[(u32, u32)]>;
 
-fn visit_source_blocks(
+pub(super) fn visit_source_blocks(
     entry: &PageEntry,
     doc: &Document,
     config: &tine_config::Config,
@@ -117,7 +117,7 @@ fn source_target_names(
                     {
                         key.to_owned()
                     }
-                    _ => reference.name.trim().to_owned(),
+                    _ => tine_names::PageKey::trim(&reference.name).to_owned(),
                 });
                 false
             });
@@ -350,7 +350,7 @@ impl BacklinkMembership {
                         {
                             key
                         }
-                        _ => reference.name.trim(),
+                        _ => tine_names::PageKey::trim(&reference.name),
                     };
                     // The spelling's own panel, not any panel its fold reaches:
                     // `done-at::` also reaches `Done At` (property folding), but

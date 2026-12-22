@@ -159,37 +159,75 @@ pub fn visit_block_properties<'a>(
     regions: &'a crate::block_regions::BlockRegions,
     mut visit: impl FnMut(&'a str, &'a str),
 ) {
-    let mut has_author = false;
+    let mut fields = Fields::default();
     for (key, value) in declared_properties(text) {
-        has_author |= key.eq_ignore_ascii_case(crate::tine_keys::AUTHOR);
-        visit(key, value);
+        fields.push(key, value);
     }
-    if !has_author {
-        crate::swallowed_rows::visit_author_facet(regions, visit);
+    if !fields.slots.contains_key(crate::tine_keys::AUTHOR) {
+        crate::swallowed_rows::visit_author_facet(regions, |k, v| fields.push(k, v));
+    }
+    for (key, value) in fields.rows {
+        visit(key, value);
     }
 }
 
-/// Borrow the first declared value for a normalized key. Scans only the supplied block's
+/// One slot per field in authored order. Identity rows remain source evidence.
+#[derive(Default)]
+pub(crate) struct Fields<'a> {
+    slots: std::collections::HashMap<String, usize>,
+    rows: Vec<(&'a str, &'a str)>,
+}
+
+impl<'a> Fields<'a> {
+    pub(crate) fn push(&mut self, key: &'a str, value: &'a str) {
+        let slot = if crate::authored::is_id(key) {
+            self.rows.len()
+        } else {
+            *self
+                .slots
+                .entry(tine_base::property_key::fold_property_key(key))
+                .or_insert(self.rows.len())
+        };
+        if slot == self.rows.len() {
+            self.rows.push((key, value));
+        } else {
+            self.rows[slot].1 = value;
+        }
+    }
+
+    /// The value in force of a folded `key`. O(1).
+    pub(crate) fn value(&self, key: &str) -> Option<&'a str> {
+        self.slots.get(key).map(|&slot| self.rows[slot].1)
+    }
+
+    pub(crate) fn pairs(self) -> Vec<(&'a str, &'a str)> {
+        self.rows
+    }
+}
+
+/// Borrow the effective value for a normalized key. Scans only the supplied block's
 /// declarations and preserves the parser's value bytes.
 pub(crate) fn declared_property_value<'a>(
     properties: impl Iterator<Item = (&'a str, &'a str)>,
     key: &str,
 ) -> Option<&'a str> {
     let key = folded_property_key_bytes(key);
-    properties.into_iter().find_map(|(name, value)| {
-        folded_property_key_bytes(name)
-            .eq(key.clone())
-            .then_some(value)
-    })
+    properties
+        .filter_map(|(name, value)| {
+            folded_property_key_bytes(name)
+                .eq(key.clone())
+                .then_some(value)
+        })
+        .last()
 }
 
-/// The first declared list type, with the editor's value trimming. The scan is
+/// The effective list type, with the editor's value trimming. The scan is
 /// confined to the supplied declarations, which may come from a cached parse.
 fn list_type<'a>(properties: impl Iterator<Item = (&'a str, &'a str)>) -> Option<&'a str> {
     declared_property_value(properties, ORDER_LIST_KEY).map(js_trim)
 }
 
-/// Whether the first own list declaration is numbered, without parsing again.
+/// Whether the own list declaration is numbered, without parsing again.
 pub fn own_numbered<'a>(properties: impl Iterator<Item = (&'a str, &'a str)>) -> bool {
     list_type(properties) == Some(NUMBERED_LIST_TYPE)
 }

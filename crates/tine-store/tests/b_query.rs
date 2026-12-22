@@ -1,7 +1,7 @@
 use tine_store::Store;
 
 #[test]
-fn b_query_cross_row_atom_uniqueness_and_prefix_matching_reach_the_store() {
+fn b_query_last_line_atom_uniqueness_and_prefix_matching_reach_the_store() {
     let _integration_guard = crate::integration_lock();
     use tine_index::query::QueryRows;
     use tine_query::ir::{
@@ -21,7 +21,8 @@ fn b_query_cross_row_atom_uniqueness_and_prefix_matching_reach_the_store() {
         .join(",");
     std::fs::write(
         dir.path().join("pages/Atoms.md"),
-        format!("- alpha\n  tags:: {first}\n  tags:: {second}\n"),
+        // The last line of a repeated property is its value: `old` is no atom.
+        format!("- alpha\n  tags:: old\n  tags:: {first},{second}\n"),
     )
     .unwrap();
     let store = Store::open(dir.path(), Default::default()).unwrap().0;

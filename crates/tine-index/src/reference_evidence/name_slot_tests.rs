@@ -210,11 +210,8 @@ fn nested_candidate_confirmation_keeps_one_source_parse_per_block() {
             let proposal = tine_names::refs::rename_proposal(
                 &text,
                 org,
-                &std::collections::HashMap::from([("a [[x]]".to_owned(), "b [[Y]]".to_owned())]),
-                tine_names::refs::RenameFormat::with_names(
-                    tine_config::FileNameFormat::TripleLowbar,
-                    &NoQueries,
-                ),
+                &tine_names::rename::RenameMap::new([("a [[x]]", "b [[Y]]")], None),
+                tine_names::refs::RenameFormat::new("pages/Page.md", &NoQueries),
             )
             .unwrap();
             assert_eq!(
@@ -452,11 +449,8 @@ fn rename_proposal_keeps_one_source_parse_per_block() {
             let proposal = tine_names::refs::rename_proposal(
                 &text,
                 false,
-                &std::collections::HashMap::from([("old".to_owned(), "New".to_owned())]),
-                tine_names::refs::RenameFormat::with_names(
-                    tine_config::FileNameFormat::TripleLowbar,
-                    &NoQueries,
-                ),
+                &tine_names::rename::RenameMap::new([("old", "New")], None),
+                tine_names::refs::RenameFormat::new("pages/Page.md", &NoQueries),
             )
             .unwrap();
             assert_eq!(

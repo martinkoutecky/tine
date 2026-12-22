@@ -26,7 +26,8 @@
     "oldName": "due_date",
     "newName": "deadline-date",
     "input": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: due_date=text\n  - R1\n    due_date:: today\n  - R2\n    due-date:: tomorrow\n- Unchanged sibling\n",
-    "output": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: deadline-date=text\n  - R1\n    deadline-date:: today\n  - R2\n    due-date:: tomorrow\n- Unchanged sibling\n"
+    "output": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: due_date=text\n  - R1\n    due_date:: today\n  - R2\n    due-date:: tomorrow\n- Unchanged sibling\n",
+    "refused": true
   },
   {
     "name": "new exact collision",
@@ -41,21 +42,24 @@
     "oldName": "qty",
     "newName": "item_count",
     "input": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: qty=number\n  - R1\n    qty:: 2\n    item-count:: kept\n- Unchanged sibling\n",
-    "output": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: item_count=number\n  - R1\n    item_count:: 2\n    item-count:: kept\n- Unchanged sibling\n"
+    "output": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: qty=number\n  - R1\n    qty:: 2\n    item-count:: kept\n- Unchanged sibling\n",
+    "refused": true
   },
   {
     "name": "schema old underscore variant",
     "oldName": "due_date",
     "newName": "deadline-date",
     "input": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: due_date=text;due-date=text\n  - R1\n    due_date:: today\n- Unchanged sibling\n",
-    "output": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: deadline-date=text;due-date=text\n  - R1\n    deadline-date:: today\n- Unchanged sibling\n"
+    "output": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: due_date=text;due-date=text\n  - R1\n    due_date:: today\n- Unchanged sibling\n",
+    "refused": true
   },
   {
     "name": "schema new underscore variant",
     "oldName": "qty",
     "newName": "item_count",
     "input": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: qty=number;item-count=text\n  - R1\n    qty:: 2\n- Unchanged sibling\n",
-    "output": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: item_count=number;item-count=text\n  - R1\n    item_count:: 2\n- Unchanged sibling\n"
+    "output": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: qty=number;item-count=text\n  - R1\n    qty:: 2\n- Unchanged sibling\n",
+    "refused": true
   },
   {
     "name": "new built-in collision",
@@ -77,31 +81,27 @@
     "oldName": "İ",
     "newName": "amount",
     "input": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: İ=text\n  - R1\n    İ:: one\n    i̇:: two\n- Unchanged sibling\n",
-    "output": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: İ=text\n  - R1\n    İ:: one\n    i̇:: two\n- Unchanged sibling\n",
-    "refused": true
+    "output": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: amount=text\n  - R1\n    amount:: one\n    i̇:: two\n- Unchanged sibling\n"
   },
   {
     "name": "old non-ASCII variant / sharp S",
     "oldName": "ẞ",
     "newName": "amount",
     "input": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: ẞ=text\n  - R1\n    ẞ:: one\n    ß:: two\n- Unchanged sibling\n",
-    "output": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: ẞ=text\n  - R1\n    ẞ:: one\n    ß:: two\n- Unchanged sibling\n",
-    "refused": true
+    "output": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: amount=text\n  - R1\n    amount:: one\n    ß:: two\n- Unchanged sibling\n"
   },
   {
     "name": "old non-ASCII variant / titlecase digraph",
     "oldName": "ǅ",
     "newName": "amount",
     "input": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: ǅ=text\n  - R1\n    ǅ:: one\n    ǆ:: two\n- Unchanged sibling\n",
-    "output": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: ǅ=text\n  - R1\n    ǅ:: one\n    ǆ:: two\n- Unchanged sibling\n",
-    "refused": true
+    "output": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: amount=text\n  - R1\n    amount:: one\n    ǆ:: two\n- Unchanged sibling\n"
   },
   {
     "name": "old non-ASCII variant / final sigma context",
     "oldName": "ΟΣ",
     "newName": "amount",
     "input": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: ΟΣ=text\n  - R1\n    ΟΣ:: one\n    Ος:: two\n- Unchanged sibling\n",
-    "output": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: ΟΣ=text\n  - R1\n    ΟΣ:: one\n    Ος:: two\n- Unchanged sibling\n",
-    "refused": true
+    "output": "- Table\n  tine.view:: table\n  TiNe.FiElDs:: amount=text\n  - R1\n    amount:: one\n    Ος:: two\n- Unchanged sibling\n"
   }
 ]

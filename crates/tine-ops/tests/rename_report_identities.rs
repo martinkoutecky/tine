@@ -38,7 +38,7 @@ fn renamed_as(
     let app_data = tempfile::tempdir().unwrap();
     let host = tine_pagehost::PageHost::start_for_tests(&store, app_data.path()).unwrap();
     let report =
-        pages::rename_or_merge_page(&store, &host, old, new, None, merge_into, &[]).unwrap();
+        pages::rename_or_merge_page(&store, &host, old, new, None, merge_into, &[], None).unwrap();
     (root, report)
 }
 
@@ -147,6 +147,7 @@ fn every_applied_rewrite_target_contributes_its_reference_only_name() {
     let (root, report) = renamed(
         &[
             ("pages/Old.md", "- parent\n"),
+            ("pages/Old___file.org", "* child\n"),
             ("pages/Ref.md", md),
             ("pages/Org.org", org),
         ],
@@ -166,7 +167,7 @@ fn every_applied_rewrite_target_contributes_its_reference_only_name() {
         pairs(&report),
         [
             ("Old", "New", Some("pages/Old.md")),
-            ("Old/file", "New/file", None),
+            ("Old/file", "New/file", Some("pages/Old___file.org")),
             ("Old/link", "New/link", None),
             ("Old/macro", "New/macro", None),
             ("Old/org", "New/org", None),

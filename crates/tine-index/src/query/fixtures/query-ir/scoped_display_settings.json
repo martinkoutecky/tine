@@ -135,12 +135,22 @@
     }
   },
   {
-    "name": "first normalized property spelling wins",
+    "name": "last normalized property spelling wins even when unreadable",
     "properties": [
       [" TINE.PAGE_DISPLAY ", "1"],
       ["tine.page-display", "0"],
       [" TINE.PAGE_SORT ", "name desc"],
       ["tine.page-sort", "ignored asc"]
+    ],
+    "expected": { "unreadable_settings": ["tine.page-display"] }
+  },
+  {
+    "name": "last normalized property spelling wins for display and sort",
+    "properties": [
+      ["tine.page-display", "0"],
+      [" TINE.PAGE_DISPLAY ", "1"],
+      ["tine.page-sort", "ignored asc"],
+      [" TINE.PAGE_SORT ", "name desc"]
     ],
     "expected": {
       "page_display": {

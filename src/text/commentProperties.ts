@@ -1,8 +1,8 @@
 import { comment_quote } from "../interface/wasm/lsdoc_wasm.js";
-import { propertiesByIdentity, propertyKeyIdentities } from "./propertyKey";
+import { propertyKeyIdentities } from "./propertyKey";
 import { facetsOf } from "./facets";
 import type { Format } from "./ast";
-import { BUILTIN_HIDE, SHEET_CELL_HIDE, type HidePolicy } from "./properties";
+import { BUILTIN_HIDE, SHEET_CELL_HIDE, readPropertyValue, type HidePolicy } from "./properties";
 
 export const COMMENT_QUOTE_KEY = "tine.quote";
 export const COMMENT_QUOTE_PREFIX_KEY = "tine.quote-prefix";
@@ -19,7 +19,7 @@ export interface QuoteSelector {
 }
 
 function propertyValue(properties: readonly (readonly [string, string])[], key: string, trim = true): string | null {
-  const value = propertiesByIdentity(properties).get(key)?.[1] ?? null;
+  const value = readPropertyValue(properties, key) ?? null;
   return trim && value !== null ? value.trim() : value;
 }
 
@@ -41,7 +41,7 @@ export function authorOf(properties: readonly (readonly [string, string])[]): st
 
 /** Stored author facet value for CSS attribution, including empty values; O(properties). */
 export function storedAuthorOf(properties: readonly (readonly [string, string])[]): string | null {
-  return propertyValue(properties, AUTHOR_KEY, false);
+  return readPropertyValue(properties, AUTHOR_KEY);
 }
 
 export function commentDateOf(properties: readonly (readonly [string, string])[]): string | null {

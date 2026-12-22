@@ -657,7 +657,7 @@ impl Run<'_> {
         let new = format!("Ren{}", self.renamed);
         let source = PageId::from(rel.as_str());
         let target = PageId::from(format!("pages/{new}.md"));
-        let map = tine_engine::RenameMap(vec![(name.clone(), new.clone())]);
+        let map = tine_names::rename::RenameMap::new([(name.clone(), new.clone())], None);
         let mut outcome = Err(RenameRefusal::Refused);
         for _ in 0..20 {
             let view = live.store.whole_graph().unwrap();

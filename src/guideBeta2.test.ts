@@ -77,7 +77,7 @@ it("the Guide explains editor shortcut priority and the sheet caret", () => {
   const sheets = guide("sheets");
   expect(sheets).toContain("Inside display math, Enter adds a line.");
   expect(sheets).toContain("Typing `::` in a cell leaves the caret after the colons");
-  expect(sheets).toContain("A cell edits only the first matching property line and keeps its spelling.");
+  expect(sheets).toContain("A cell shows the last value. Changing it updates every matching line and keeps each key’s spelling. Clearing it removes all those lines.");
   expect(sheets).toContain("`Due Date` adds `due-date::` in Markdown or `:due-date:` in an Org property drawer.");
   expect(sheets).toContain("If a row cannot take its group label as a field value, Tine shows an error and keeps the original groups and rows.");
 });

@@ -56,7 +56,7 @@ it.each<[Kind, boolean, boolean]>([
     expect(pageEditable("P")).toBe(editable);
     expect(pageWritable("P")).toBe(writable);
     expect(propertyHomeEditable({ kind: "page", name: "P" })).toBe(editable);
-    if (kind !== "not loaded") expect(propertyHomeEditable({ kind: "block", id: "P-b" })).toBe(writable);
+    if (kind !== "not loaded") expect(propertyHomeEditable({ kind: "block", id: "P-b" })).toBe(editable);
   } finally { await release(); }
 });
 

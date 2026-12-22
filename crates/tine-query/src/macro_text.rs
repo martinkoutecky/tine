@@ -18,7 +18,7 @@
 //!    Rejoining them is lossy by construction, so this reader never joins.
 //! 3. **Can this argument survive as macro bytes?** [`macro_safe`] — the exact
 //!    §4.3.1 lexical rule: no CR/LF, no `#{`, and no `}` except the final
-//!    closing brace of the trailing options map.
+//!    closing brace of the trailing options map, or of a query that ends in a map.
 //! 4. **Does the real parser actually read it back?** [`recognizable_macro`] —
 //!    because (3) is necessary and not sufficient. The already pinned `lsdoc`
 //!    inline parser is run in BOTH Markdown and Org modes and must produce the
@@ -114,9 +114,10 @@ pub fn split_trailing_map(
 /// The exact §4.3.1 lexical rule, shared by all three macro dialects.
 ///
 /// The complete argument is refused when it contains CR or LF, `#{`, or a `}`
-/// anywhere except the final closing brace of its trailing options map — and
-/// that brace must be the argument's last byte, so it immediately precedes the
-/// outer `}}` with no inserted space. This keeps existing flat options maps
+/// anywhere except the final closing brace of its trailing options map, or those of
+/// an EDN query that itself ends in a map (`{:query …}`) — and that brace must be
+/// the argument's last byte, so it immediately precedes the outer `}}` with no
+/// inserted space. This keeps existing flat options maps
 /// working while avoiding the document parser's early-close failure.
 ///
 /// **An unmatched form `{` is not by itself a refusal** (measured: a lone `{`
@@ -151,21 +152,24 @@ pub fn macro_safe(
             "unreadable EDN options; the query was not changed",
         );
     }
-    // With options, the ONE legal `}` is the argument's last byte. Without
-    // them, no `}` is legal at all.
-    let allowed = (!options.is_empty())
-        .then(|| argument.len().checked_sub(1))
-        .flatten()
-        .filter(|at| argument.as_bytes()[*at] == b'}');
-    for (at, _) in argument.match_indices('}') {
-        if Some(at) != allowed {
-            return refuse(
-                at,
-                "`}` cannot appear inside a query macro except as the options map's final brace",
-            );
-        }
+    // The only legal `}` close the map the argument ends in.
+    let inner = argument.len() - map_end(argument, &options, family, format);
+    if let Some(at) = argument[..inner].find('}') {
+        let message =
+            "`}` cannot appear inside a query macro except as the options map's final brace";
+        return refuse(at, message);
     }
     Ok(())
+}
+
+/// How many bytes at the argument's end are the closing braces of the map it ends in, which the
+/// raw reader takes and the document parser leaves outside the macro. TQL options are flat.
+fn map_end(argument: &str, options: &str, family: FormFamily, format: &JournalFormat) -> usize {
+    let braces = argument.len() - argument.trim_end_matches('}').len();
+    match family {
+        FormFamily::Edn => braces * usize::from(crate::query_edn::ends_in_map(argument, format)),
+        FormFamily::Tql => braces.min(usize::from(!options.is_empty())),
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -289,10 +293,10 @@ pub fn recognizable_macro(
     };
     let family = macro_dialect(name);
     let (_, options) = split_trailing_map(argument, family, format);
-    // The options map's closing brace is consumed by the outer `}}`, so the AST
-    // span stops one byte short of the wrapper. That is the ONLY byte allowed
-    // outside it (measured on lsdoc and on mldoc 1.5.7).
-    let expected_end = wrapped.len() - usize::from(!options.is_empty());
+    // A final map's closing braces are consumed by the outer `}}`, so the AST
+    // span stops that many bytes short of the wrapper. They are the ONLY bytes
+    // allowed outside it (measured on lsdoc and on mldoc 1.5.7).
+    let expected_end = wrapped.len() - map_end(argument, &options, family, format);
 
     for format in ["md", "org"] {
         let Some(nodes) = parse_inline(&wrapped, format) else {

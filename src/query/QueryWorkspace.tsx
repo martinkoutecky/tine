@@ -157,10 +157,10 @@ async function savedQuery(input: Pick<MaterializeQueryInput, "source" | "sourceK
     })) if (value !== null) properties.push([key, value]);
   }
   if (input.sourceKind === "search") {
-    return { query: formatQueryMacro(friendlySearchToSavedDsl(source)), properties };
+    const argument = friendlySearchToSavedDsl(source);
+    return { query: await authoredMacro(argument, current(await readOwned(bindingOwner(), backend().parseQuery(argument, "macro_query")))), properties };
   }
-  const saved = await readOwned(bindingOwner(), deps.serializeDsl(source));
-  if (saved.kind === "stale") throw new Error(render(SUPERSEDED_MESSAGE));
+  const saved = current(await readOwned(bindingOwner(), deps.serializeDsl(source)));
   // A converted DSL workspace becomes one ordinary query block. Its effective
   // display must also be singular so the saved block keeps its sort/sample.
   if (input.blockDisplay && queryWorkspaceDsl(source).dialect === "macro_tql") {
@@ -168,7 +168,22 @@ async function savedQuery(input: Pick<MaterializeQueryInput, "source" | "sourceK
       if (value !== null) properties.push([key, value]);
     }
   }
-  return { query: saved.value.query, properties: [...saved.value.properties, ...properties] };
+  return { query: saved.query, properties: [...saved.properties, ...properties] };
+}
+
+/** The answer, while the input it was asked for is still the one on screen. */
+function current<T>(read: { kind: "current"; value: T } | { kind: "stale" }): T {
+  if (read.kind === "stale") throw new Error(render(SUPERSEDED_MESSAGE));
+  return read.value;
+}
+
+/** A query macro around text as it was typed. The printer checks that the block
+ *  will read back as that macro and refuses, naming the character, when it would not. */
+async function authoredMacro(argument: string, { query, view }: ParsedQuery): Promise<string> {
+  const { kind } = query.source;
+  const target = kind === "advanced" ? "advanced_macro" : kind === "tql" ? "tql_macro" : "og";
+  current(await readOwned(bindingOwner(), backend().printQuery(query, view, target, true)));
+  return formatQueryMacro(argument, kind === "tql" ? "tql" : "edn");
 }
 
 /** Preserve authored OG text when expressible; convert Tine-only conditions
@@ -177,22 +192,18 @@ export async function serializeWorkspaceDsl(source: string): Promise<{ query: st
   const api = backend();
   const owner = graphOwner();
   const input = queryWorkspaceDsl(source);
-  const parsed = await readOwned(owner, api.parseQuery(input.argument, input.dialect));
-  if (parsed.kind === "stale") throw new Error(render(SUPERSEDED_MESSAGE));
-  const { query, view } = parsed.value;
-  const expressible = query.source.kind === "advanced" ? null : await readOwned(owner, api.queryOgExpressible(query, view));
-  if (expressible?.kind === "stale") throw new Error(render(SUPERSEDED_MESSAGE));
-  if (query.source.kind === "advanced" || expressible?.value) {
+  const parsed = current(await readOwned(owner, api.parseQuery(input.argument, input.dialect)));
+  const { query, view } = parsed;
+  if (query.source.kind === "advanced" || current(await readOwned(owner, api.queryOgExpressible(query, view)))) {
     // The argument is in the dialect it was typed in: a Tine macro stays one.
-    return { query: input.dialect === "macro_tql" ? input.text : formatQueryMacro(input.argument), properties: [] };
+    return { query: await authoredMacro(input.argument, parsed), properties: [] };
   }
-  const printed = await readOwned(owner, api.printQuery(query, view, "tql_macro"));
-  if (printed.kind === "stale") throw new Error(render(SUPERSEDED_MESSAGE));
+  const printed = current(await readOwned(owner, api.printQuery(query, view, "tql_macro")));
   // TQL keeps conditions in text and view directives on the owning block.
   const properties: Array<[string, string]> = [];
   if (view.sort?.length) properties.push(["tine.sort", view.sort.map(([field, direction]) => `${field} ${direction}`).join("; ")]);
   if (view.sample != null) properties.push(["tine.sample", String(view.sample)]);
-  return { query: formatQueryMacro(printed.value, "tql"), properties };
+  return { query: formatQueryMacro(printed, "tql"), properties };
 }
 
 /** Is the input this attempt captured still the one the user is looking at?

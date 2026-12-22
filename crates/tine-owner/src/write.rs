@@ -180,9 +180,12 @@ pub(crate) fn handle_page(
 
 /// What a computation hands the write path: the page as the command means
 /// it, and the paths of the blocks it changed (for the reply's handles).
-pub struct Planned {
-    pub doc: PageDto,
-    pub changed: Vec<Vec<usize>>,
+pub enum Planned {
+    Write {
+        doc: PageDto,
+        changed: Vec<Vec<usize>>,
+    },
+    Unchanged(Option<String>),
 }
 
 /// A host refusal as the protocol's code.
@@ -581,7 +584,14 @@ pub(crate) fn write_page_in_turn(
                 ));
             }
         }
-        let planned = compute(&current.doc, &read.page, &bytes, absent)?;
+        let (doc, changed) = match compute(&current.doc, &read.page, &bytes, absent)? {
+            Planned::Write { doc, changed } => (doc, changed),
+            Planned::Unchanged(block) => {
+                let name = &current.doc.name;
+                let handles = block.into_iter().map(|h| format!("{name}/{h}")).collect();
+                return Ok(written(&read.page, name, &current.rev, handles, 0));
+            }
+        };
         let mut tx = slot.store().page_plan(Some(kind));
         tx.save_page(
             &[kind],
@@ -591,7 +601,7 @@ pub(crate) fn write_page_in_turn(
             } else {
                 SaveBase::Existing(current.rev.clone())
             },
-            &planned.doc,
+            &doc,
         );
         let mut op = match tx.plan() {
             Ok(op) => op,
@@ -634,11 +644,11 @@ pub(crate) fn write_page_in_turn(
             ));
         };
         let reparsed = &saved.document;
-        if !same_tree(&planned.doc.blocks, &reparsed.roots)
-            || planned.doc.pre_block.as_deref().map(str::trim_end)
+        if !same_tree(&doc.blocks, &reparsed.roots)
+            || doc.pre_block.as_deref().map(str::trim_end)
                 != reparsed.pre_block.as_deref().map(str::trim_end)
         {
-            let d = &planned.doc;
+            let d = &doc;
             let first = d
                 .blocks
                 .first()
@@ -663,13 +673,24 @@ pub(crate) fn write_page_in_turn(
         match slot.with_host(|host| host.apply(op))? {
             Ok(()) => {
                 let rev = tine_store::FileRev::from_bytes(&new_bytes);
+                let handles = changed
+                    .iter()
+                    .take(REPLY_HANDLES)
+                    .filter_map(|path| {
+                        let (first, rest) = path.split_first()?;
+                        let block = rest
+                            .iter()
+                            .try_fold(reparsed.roots.get(*first)?, |b, i| b.children.get(*i))?;
+                        Some(handle(path, block.raw(), is_org(&doc)))
+                    })
+                    .map(|h| format!("{}/{h}", saved.name))
+                    .collect();
                 let mut reply = written(
                     &read.page,
                     &saved.name,
-                    &reparsed.roots,
-                    is_org(&planned.doc),
                     &rev,
-                    &planned.changed,
+                    handles,
+                    changed.len().saturating_sub(REPLY_HANDLES),
                 );
                 // A write that changed the page's name (its `title::`) moves
                 // home and favorites through the rename's config step and
@@ -713,27 +734,10 @@ pub(crate) fn write_page_in_turn(
 fn written(
     page: &PageId,
     name: &str,
-    roots: &[DocBlock],
-    org: bool,
     rev: &tine_store::FileRev,
-    changed: &[Vec<usize>],
+    handles: Vec<String>,
+    more: usize,
 ) -> Value {
-    // Whole handles (`page/pos~fp`), so an agent chains them as printed.
-    let handles: Vec<String> = changed
-        .iter()
-        .take(REPLY_HANDLES)
-        .filter_map(|path| {
-            let raw = path
-                .split_first()
-                .and_then(|(first, rest)| {
-                    rest.iter()
-                        .try_fold(roots.get(*first)?, |block, i| block.children.get(*i))
-                })?
-                .raw();
-            Some(handle(path, raw, org))
-        })
-        .map(|handle| format!("{name}/{handle}"))
-        .collect();
     ok(
         ReplyKind::Written,
         json!({
@@ -741,7 +745,7 @@ fn written(
             "name": name,
             "rev": String::from(rev.clone()),
             "blocks": handles,
-            "more": changed.len().saturating_sub(REPLY_HANDLES),
+            "more": more,
         }),
     )
 }
@@ -902,7 +906,7 @@ pub(crate) fn edit_block(slot: &impl Binding, args: &Value) -> Result<Value, Err
                 );
                 return Err(refused("identity-change", Some(page), msg));
             }
-            Ok(Planned {
+            Ok(Planned::Write {
                 doc: next,
                 changed: vec![path],
             })
@@ -964,7 +968,7 @@ pub(crate) fn move_block(slot: &impl Binding, args: &Value) -> Result<Value, Err
             )
             .map_err(|reason| outline_refused(reason, page, "move"))?;
             let (next, changed) = arena.apply(doc, &change, &[key]);
-            Ok(Planned { doc: next, changed })
+            Ok(Planned::Write { doc: next, changed })
         },
     )
 }
@@ -1078,7 +1082,7 @@ pub(crate) fn delete_block(slot: &impl Binding, args: &Value) -> Result<Value, E
             )
             .map_err(|reason| outline_refused(reason, page, "delete"))?;
             let (next, changed) = arena.apply(doc, &change, &[key]);
-            Ok(Planned { doc: next, changed })
+            Ok(Planned::Write { doc: next, changed })
         },
     )?;
     reply["kind"] = json!(ReplyKind::Deleted.as_str());
