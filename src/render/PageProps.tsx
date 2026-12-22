@@ -3,7 +3,7 @@ import { imeOwnsKey } from "../base/shortcutKey";
 import { msg, t } from "../i18n";
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, type JSX } from "solid-js";
 import { createStore } from "solid-js/store";
-import { pagePropsPanel, closePageProps, type PropsPanel, type PropsPanelScope } from "../ui";
+import { pagePropsPanel, closePageProps, type PropsPanelScope } from "../ui";
 import {
   formatForBlock, node, loadedPage, pageHeaderProperties, pageOpening, pageInstanceGeneration, propertyHomeEditable,
   confirmDiscardUntaken, pinPageWhileDrafting, setBlockProperty, setPageProperty,
@@ -112,6 +112,7 @@ function holdFor(scope: PropsPanelScope) {
   const [added, setAdded] = createStore<Added>({ key: "", value: "", submitted: false });
   return { name, block: scope.kind === "block" ? node(scope.id) : undefined, subject: subjectOf(scope), instance: name ? pageInstanceGeneration(name) : null, drafts, setDrafts, added, setAdded };
 }
+type PropsPanel = NonNullable<ReturnType<typeof pagePropsPanel>>;
 const held = new WeakMap<PropsPanel, ReturnType<typeof holdFor>>();
 
 function Panel(props: { panel: PropsPanel; scope: PropsPanelScope; x: number; y: number; binding: Binding }): JSX.Element {

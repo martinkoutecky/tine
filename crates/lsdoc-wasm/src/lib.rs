@@ -512,16 +512,11 @@ pub fn parse_block_bundle_json(raw: &str, is_org: bool, untitled: bool) -> Strin
     let props_start = bundle.len();
     block_text::visit_block_properties(&text, &regions, |key, value, start| {
         bundle.push_str(if bundle.len() == props_start {
-            ",\"properties\":[["
+            ",\"properties\":["
         } else {
-            ",["
+            ","
         });
-        bundle.push_str(&json(key));
-        bundle.push(',');
-        bundle.push_str(&json(value));
-        bundle.push(',');
-        bundle.push_str(&json(&start));
-        bundle.push(']');
+        bundle.push_str(&json(&(key, value, start)));
     });
     if bundle.len() != props_start {
         bundle.push(']');

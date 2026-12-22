@@ -341,7 +341,7 @@ export type PropsPanelScope = { kind: "page"; name: string } | { kind: "block"; 
  *  and after a store reset or a reload of its page/block the panel refuses every write visibly and closes (PageProps.tsx writeOne).
  *  An unknown/unloaded block id or page opens a read-only notice, never an edit row. Nothing here persists; O(1). */
 export const [pagePropsPanel, setPagePropsPanel] = createSignal<PropsPanel | null>(null);
-export interface PropsPanel { scope: PropsPanelScope; x: number; y: number; binding: ReturnType<typeof captureBinding>; leave?: () => true | Promise<boolean> }
+interface PropsPanel { scope: PropsPanelScope; x: number; y: number; binding: ReturnType<typeof captureBinding>; leave?: () => true | Promise<boolean> }
 function openPropsPanel(scope: PropsPanelScope, x: number, y: number) {
   const next: PropsPanel = { scope, x, y, binding: captureBinding() };
   const left = pagePropsPanel()?.leave?.() ?? true;
