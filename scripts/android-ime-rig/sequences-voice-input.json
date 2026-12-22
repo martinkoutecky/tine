@@ -1,0 +1,29 @@
+{
+  "format": "voice-input sequences v1",
+  "note": "Android InputConnection calls, in order. Start: block text `start`, caret at its end, block tapped. `expect` is the block's text after every exit that adds nothing. Positions count from the start of the editable text. ms is a pause after the previous call. A sequence whose last call leaves a composition open must NOT be finished by the rig before the exit: that is the case under test.",
+  "blocks": ["hello ", "next", "see [[Other]]"],
+  "sequences": [
+    { "id": "ended", "style": "composition ended normally", "start": "hello ", "calls": [
+      ["setComposingText", "voice", 1], ["delay", 60], ["setComposingText", "voice text", 1], ["delay", 60], ["finishComposingText"] ], "expect": "hello voice text" },
+    { "id": "committed", "style": "composition ended by commitText", "start": "hello ", "calls": [
+      ["setComposingText", "voice", 1], ["delay", 60], ["setComposingText", "voice text", 1], ["delay", 60], ["commitText", "voice text", 1] ], "expect": "hello voice text" },
+    { "id": "neverEnded", "style": "one composition for the whole dictation, never ended", "start": "hello ", "calls": [
+      ["setComposingText", "voice", 1], ["delay", 80], ["setComposingText", "voice text", 1], ["delay", 80], ["setComposingText", "voice text goes on", 1] ], "expect": "hello voice text goes on" },
+    { "id": "endedAfterExit", "style": "the keyboard ends its composition only after the tap", "start": "hello ", "calls": [
+      ["setComposingText", "voice text", 1], ["exit"], ["delay", 30], ["finishComposingText"] ], "expect": "hello voice text" },
+    { "id": "region", "style": "composition re-opened on existing text", "start": "hello wrld", "calls": [
+      ["setComposingRegion", 6, 10], ["delay", 40], ["setComposingText", "world again", 1] ], "expect": "hello world again" },
+    { "id": "regionEnded", "style": "composition re-opened on existing text, then ended", "start": "hello wrld", "calls": [
+      ["setComposingRegion", 6, 10], ["delay", 40], ["setComposingText", "world again", 1], ["delay", 40], ["finishComposingText"] ], "expect": "hello world again" },
+    { "id": "oneCommit", "style": "one commitText, no composition", "start": "hello ", "calls": [
+      ["commitText", "voice text in one go", 1] ], "expect": "hello voice text in one go" },
+    { "id": "chunks", "style": "several commitText, no composition", "start": "hello ", "calls": [
+      ["commitText", "one ", 1], ["delay", 50], ["commitText", "two ", 1], ["delay", 50], ["commitText", "three", 1] ], "expect": "hello one two three" },
+    { "id": "wholeReplace", "style": "whole block replaced", "start": "hello ", "calls": [
+      ["setComposingRegion", 0, 6], ["commitText", "Hello, this is the whole text.", 1] ], "expect": "Hello, this is the whole text." },
+    { "id": "corrections", "style": "growing composition that corrects earlier words", "start": "hello ", "calls": [
+      ["setComposingText", "i scream", 1], ["delay", 60], ["setComposingText", "ice cream is", 1], ["delay", 60], ["setComposingText", "Ice cream is cold", 1], ["delay", 60], ["commitText", "Ice cream is cold.", 1], ["delay", 60], ["setComposingText", "next sentence", 1] ], "expect": "hello Ice cream is cold.next sentence" },
+    { "id": "typedAfterOpen", "style": "a composition is ended, then typing goes on as new compositions", "start": "hello ", "calls": [
+      ["setComposingText", "你", 1], ["commitText", "你好", 1], ["delay", 40], ["setComposingText", "shi", 1], ["delay", 40], ["commitText", "世界", 1] ], "expect": "hello 你好世界" }
+  ]
+}
