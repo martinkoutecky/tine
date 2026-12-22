@@ -85,12 +85,10 @@ pub fn sheet_export_inputs(
         return Ok(render::sheet_inputs(&corpus, Some(&graph), None));
     }
     // The view the export these sheets feed reads (index T6): every byte for a live export.
-    let whole = match scope {
-        Some(SheetScope::Live { .. }) => store
-            .view(Purpose::Export)
-            .map_err(|e| io::Error::other(format!("graph load failed: {e:?}")))?,
-        _ => (*crate::publish_query::selection_view(store)?).clone(),
-    };
+    let whole = crate::publish_query::loaded(match scope {
+        Some(SheetScope::Live { .. }) => store.view(Purpose::Export),
+        _ => store.plan_view().map(|plan| (*plan).clone()),
+    })?;
     let mut corpus = whole.corpus(None, true);
     // Page order comes from directory enumeration, which differs by platform;
     // hand sheets over by page name so the handoff and the sheets past its limit are stable.

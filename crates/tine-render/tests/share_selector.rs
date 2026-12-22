@@ -48,7 +48,12 @@ fn request(argument: &str, dialect: QueryTextDialect) -> QueryExportRequest {
 }
 
 fn selected(store: &Store, argument: &str, dialect: QueryTextDialect) -> (String, Vec<String>) {
-    let plan = plan_query(store, &request(argument, dialect)).unwrap();
+    let plan = plan_query(
+        store,
+        &store.plan_view().unwrap(),
+        &request(argument, dialect),
+    )
+    .unwrap();
     (
         plan.anchor,
         plan.pages.into_iter().map(|p| p.name).collect(),
@@ -78,7 +83,7 @@ fn the_selector_exports_a_page_with_no_blocks_and_page_keeps_its_block_meaning()
         "the selector stays an ordinary term the builder can combine"
     );
     let request = request("@page and name = 'Empty'", tql);
-    let plan = plan_query(&store, &request).unwrap();
+    let plan = plan_query(&store, &store.plan_view().unwrap(), &request).unwrap();
     let receipt = publish_query(&store, &request, &plan.fingerprint, &bundle()).unwrap();
     assert_eq!(receipt.pages, 1);
     assert!(PathBuf::from(&receipt.path).join("empty.html").exists());

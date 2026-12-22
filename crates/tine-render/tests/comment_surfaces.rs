@@ -203,7 +203,7 @@ fn comments_off_keeps_header_answer(name: &str, argument: &str, marker: &str, fl
         include_query_text: true,
         include_comments: Some(false),
     };
-    let plan = publish_query::plan_query(&store, &request).unwrap();
+    let plan = publish_query::plan_query(&store, &store.plan_view().unwrap(), &request).unwrap();
     assert_eq!(plan.row_count, 1, "{name} retains its ordinary header row");
     let bundle = vec![("index.html".into(), b"<head></head>".to_vec())];
     let receipt = publish_query::publish_query_with_sheets(
@@ -328,7 +328,7 @@ fn a_query_home_with_comments_off_contains_only_the_published_body_and_its_ids()
         include_query_text: true,
         include_comments: Some(false),
     };
-    let plan = publish_query::plan_query(&store, &request).unwrap();
+    let plan = publish_query::plan_query(&store, &store.plan_view().unwrap(), &request).unwrap();
     let bundle = vec![("index.html".into(), b"<head></head>".to_vec())];
     let receipt = publish_query::publish_query_with_sheets(
         &store,
@@ -619,8 +619,10 @@ fn comment_surface_inventory() {
     );
     let mut without = request.clone();
     without.include_comments = Some(false);
-    let with_plan = publish_query::plan_query(&store, &request).unwrap();
-    let without_plan = publish_query::plan_query(&store, &without).unwrap();
+    let with_plan =
+        publish_query::plan_query(&store, &store.plan_view().unwrap(), &request).unwrap();
+    let without_plan =
+        publish_query::plan_query(&store, &store.plan_view().unwrap(), &without).unwrap();
     assert_ne!(with_plan.fingerprint, without_plan.fingerprint);
     assert!(!without_plan.include_comments);
     let prepared = quick_share::prepare(&store, &without, "2026-11-13T00:00:00Z").unwrap();
@@ -634,7 +636,7 @@ fn comment_surface_inventory() {
         .properties
         .push(("tine.comments".into(), "false".into()));
     assert!(
-        !publish_query::plan_query(&store, &without)
+        !publish_query::plan_query(&store, &store.plan_view().unwrap(), &without)
             .unwrap()
             .include_comments
     );
@@ -668,7 +670,7 @@ fn comment_surface_inventory() {
             assert!(!snapshot.contains("REPLYMARKER"));
         }
     }
-    let plan = publish_query::plan_query(&store, &without).unwrap();
+    let plan = publish_query::plan_query(&store, &store.plan_view().unwrap(), &without).unwrap();
     let query = publish_query::publish_query_with_sheets(
         &store,
         &without,

@@ -8,7 +8,7 @@ use tine_text::page_header;
 
 use crate::claimants::{journal_write_page, plan_view, resolve_write_page};
 use crate::handles::{block_at_mut, resolve_on, Handle};
-use crate::verbs::{parse, parse_journal_day, whole_graph, Binding};
+use crate::verbs::{parse, parse_journal_day, Binding};
 use crate::wire::ErrorBody;
 use crate::write::{handle_page, refused, write_page, Planned};
 
@@ -34,7 +34,7 @@ pub fn prop_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody>
         .as_deref()
         .ok_or_else(|| ErrorBody::new("bad-args", "block.prop needs a handle", false))?;
     let handle = Handle::parse(text)?;
-    let page = handle_page(slot, &whole_graph(slot)?, &handle)?;
+    let page = handle_page(slot, &handle, None)?;
     let value = if args.key.eq_ignore_ascii_case(tine_text::tine_keys::AUTHOR) {
         args.value
             .as_deref()

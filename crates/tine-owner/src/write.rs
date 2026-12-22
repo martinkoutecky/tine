@@ -126,7 +126,8 @@ fn plan_failed(log: Log, error: tine_base::io_error::IoError, page: &PageId) -> 
 }
 
 /// The page a handle writes in this publication: its own page, or the page
-/// holding the `id::`. Every caller passes the index view (`whole_graph`):
+/// holding the `id::`. A `target` (the other end of a move) must resolve to
+/// the same page. Both resolve on one index view (`whole_graph`):
 /// handles are minted from it (`page.show`, `block.show`), so a handle names
 /// the page it was read on, also during a title change the index has not
 /// published yet (`page_show_uses_the_indexed_name_during_a_title_change`).
@@ -135,35 +136,46 @@ fn plan_failed(log: Log, error: tine_base::io_error::IoError, page: &PageId) -> 
 /// CLI-DUPNAME), also when an `id::` names a block on such a page.
 pub(crate) fn handle_page(
     slot: &impl Binding,
-    graph: &WholeGraph,
     handle: &Handle,
+    target: Option<&Handle>,
 ) -> Result<PageId, ErrorBody> {
-    match handle {
-        Handle::At { page, .. } => resolve_write_page(slot, graph, page),
-        // Graph-wide: an id on two pages is `ambiguous`, never the first match
-        // (ambiguous block id).
-        Handle::Uuid(uuid) => match graph
-            .authored_id_pages(&tine_text::authored::IdOperand::handle(uuid))
-            .as_slice()
-        {
-            [page] => resolve_write_page(slot, graph, page),
-            [] => Err(ErrorBody::new(
-                "not-found",
-                format!("no block has id:: {uuid}"),
-                true,
+    whole_graph(slot).and_then(|graph| {
+        let resolve = |handle: &Handle| match handle {
+            Handle::At { page, .. } => resolve_write_page(slot, &graph, page),
+            // Graph-wide: an id on two pages is `ambiguous`, never the first match
+            // (ambiguous block id).
+            Handle::Uuid(uuid) => match graph
+                .authored_id_pages(&tine_text::authored::IdOperand::handle(uuid))
+                .as_slice()
+            {
+                [page] => resolve_write_page(slot, &graph, page),
+                [] => Err(ErrorBody::new(
+                    "not-found",
+                    format!("no block has id:: {uuid}"),
+                    true,
+                )),
+                pages => {
+                    let mut body = ErrorBody::new(
+                        "ambiguous",
+                        format!("blocks on several pages have id:: {uuid}; fix the duplicate id first"),
+                        false,
+                    );
+                    body.detail =
+                        Some(json!({ "admitted": false, "handle": uuid, "candidates": pages }));
+                    Err(body)
+                }
+            },
+        };
+        let page = resolve(handle)?;
+        match target {
+            Some(target) if resolve(target)? != page => Err(refused(
+                "cross-page",
+                Some(&page),
+                "moving a block to another page is not supported yet; both blocks must be on one page",
             )),
-            pages => {
-                let mut body = ErrorBody::new(
-                    "ambiguous",
-                    format!("blocks on several pages have id:: {uuid}; fix the duplicate id first"),
-                    false,
-                );
-                body.detail =
-                    Some(json!({ "admitted": false, "handle": uuid, "candidates": pages }));
-                Err(body)
-            }
-        },
-    }
+            _ => Ok(page),
+        }
+    })
 }
 
 /// What a computation hands the write path: the page as the command means
@@ -810,7 +822,7 @@ pub(crate) fn edit_block(slot: &impl Binding, args: &Value) -> Result<Value, Err
         author_property,
     } = parse(args)?;
     let handle = Handle::parse(&text)?;
-    let page = handle_page(slot, &whole_graph(slot)?, &handle)?;
+    let page = handle_page(slot, &handle, None)?;
     // Clock-only changes leave a visible-text fingerprint unchanged. A
     // full-buffer replacement must therefore carry the read's file revision.
     // Check before flushing drafts or entering the guarded save path, using
@@ -910,16 +922,7 @@ pub(crate) fn move_block(slot: &impl Binding, args: &Value) -> Result<Value, Err
     } = parse(args)?;
     let handle = Handle::parse(&text)?;
     let target = Handle::parse(&to_text)?;
-    let graph = whole_graph(slot)?;
-    let page = handle_page(slot, &graph, &handle)?;
-    if handle_page(slot, &graph, &target)? != page {
-        return Err(refused(
-            "cross-page",
-            Some(&page),
-            "moving a block to another page is not supported yet; both blocks must be on one page",
-        ));
-    }
-    drop(graph);
+    let page = handle_page(slot, &handle, Some(&target))?;
     if !matches!(at.as_str(), "under" | "after" | "before") {
         return Err(ErrorBody::new(
             "bad-args",
@@ -1016,7 +1019,7 @@ pub(crate) fn delete_block(slot: &impl Binding, args: &Value) -> Result<Value, E
         yes,
     } = parse(args)?;
     let handle = Handle::parse(&text)?;
-    let page = handle_page(slot, &whole_graph(slot)?, &handle)?;
+    let page = handle_page(slot, &handle, None)?;
     let mut deleted = (String::new(), 0usize);
     let mut removed = (String::new(), 0usize);
     let mut format = Format::Md;

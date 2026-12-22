@@ -14,6 +14,7 @@ import type { Filter, QueryResult } from "./queryIr";
 import { QueryLivePreview, PREVIEW_DEBOUNCE_MS, PREVIEW_ROWS } from "./QueryLivePreview";
 import { journalClock, localDayKey, setCurrentDayKeyForTest } from "../journal";
 import * as doc from "../document";
+import { advanceResultsEpoch } from "../document/queryResultsEpoch";
 import * as renderBlock from "../render/block";
 import type { RefGroup } from "../types";
 
@@ -150,6 +151,45 @@ describe("live results in the sheet", () => {
       await settled();
       expect(run.mock.calls.length - before).toBe(1);
     } finally { view.dispose(); }
+  });
+
+  // The request's ticket travels through the debounce, the preflight and both result families: an
+  // answer for the results the request was made on never lands once those results have changed.
+  it.each(["preflight", "own answer", "second family"] as const)("results that change during the %s hide the late answer until the re-asked one lands", async (stage) => {
+    const twin = stage === "second family";
+    const parse = backend().parseQuery.bind(backend());
+    vi.spyOn(backend(), "printQuery").mockResolvedValue("@page and task TODO");
+    vi.spyOn(backend(), "parseQuery").mockImplementation(async (text, ...rest) => {
+      const parsed = await parse(text.startsWith("@page") ? "-- task TODO" : text, ...rest);
+      return text.startsWith("@page") ? { ...parsed, query: { ...parsed.query, anchor: "page" as const } } : parsed;
+    });
+    let release = () => {};
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    const register = vi.fn(async () => { if (stage === "preflight") await held; return { mode: "narrow", rev: "0" }; });
+    const registrar = backend() as { registerQuerySubscription?: unknown };
+    registrar.registerQuerySubscription = register; // The mock backend has no registration.
+    let changed = false;
+    const run = vi.spyOn(backend(), "queryRun").mockImplementation(async (query) => {
+      const answer = groupOf(changed ? "the re-asked answer" : "the late answer");
+      if (!changed && (twin ? query.anchor === "page" : stage === "own answer")) await held;
+      return { rev: "0", answer: query.anchor === "page" ? { ...answer, anchor: "page", pages: [], matched_total: 0 } as QueryResult : answer };
+    });
+    const host = document.createElement("div");
+    document.body.append(host);
+    const query = { anchor: "block" as const, filter: WIDE, source: { kind: "builder" as const } };
+    const dispose = render(() => <QueryLivePreview query={() => query} view={() => ({})} both={() => twin} />, host);
+    try {
+      await vi.waitFor(() => expect(stage === "preflight" ? register : run).toHaveBeenCalledTimes(twin ? 2 : 1));
+      advanceResultsEpoch();
+      release();
+      await wait(50);
+      expect(host.textContent).not.toContain("the late answer");
+      expect(run).toHaveBeenCalledTimes(stage === "preflight" ? 0 : twin ? 2 : 1);
+      changed = true;
+      resetSharedQueryResultsForTests();
+      await vi.waitFor(() => expect(host.textContent).toContain("the re-asked answer"));
+      expect(host.textContent).not.toContain("the late answer");
+    } finally { dispose(); delete registrar.registerQuerySubscription; }
   });
 
   it("says so when nothing matches, and shows the engine's error instead of an empty void", async () => {

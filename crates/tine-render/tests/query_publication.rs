@@ -62,7 +62,7 @@ fn query_publish_inventory_work_tracks_only_selected_pages() {
             include_query_text: false,
             include_comments: None,
         };
-        let plan = plan_query(&store, &request).unwrap();
+        let plan = plan_query(&store, &store.plan_view().unwrap(), &request).unwrap();
         assert_eq!(plan.pages.len(), 1);
         tine_base::cost_counters::reset();
         let receipt = publish_query(&store, &request, &plan.fingerprint, &bundle()).unwrap();
@@ -133,7 +133,8 @@ fn uuid_query_resolution_visits_only_candidate_blocks_at_graph_scale() {
         tine_base::cost_counters::take_query_uuid_blocks(uuid);
         tine_base::cost_counters::reset();
         let started = std::time::Instant::now();
-        let request = query_request_by_uuid(&store, uuid, None, false).unwrap();
+        let request =
+            query_request_by_uuid(&store.plan_view().unwrap(), uuid, None, false).unwrap();
         assert_eq!(request.current_page.as_deref(), Some("Query"));
         let count = tine_base::cost_counters::take_query_uuid_blocks(uuid);
         eprintln!(
@@ -189,7 +190,7 @@ fn uuid_query_resolution_preserves_all_refusals() {
             fs::write(root.path().join(format!("pages/{index}.md")), text).unwrap();
         }
         let store = Store::open(root.path(), Default::default()).unwrap().0;
-        let error = query_request_by_uuid(&store, uuid, None, false)
+        let error = query_request_by_uuid(&store.plan_view().unwrap(), uuid, None, false)
             .unwrap_err()
             .to_string();
         assert!(error.contains(expected), "{error}");
@@ -213,7 +214,7 @@ fn uuid_query_selector_uses_the_document_parser_and_host_context() {
         let raw = raw.replace('\n', "\n  ");
         fs::write(graph.join("pages/Host.md"), format!("- {raw}\n  id:: {uuid}\n  query-table:: true\n  query-properties:: [:block]\n")).unwrap();
         let store = Store::open(&graph, Default::default()).unwrap().0;
-        let request = query_request_by_uuid(&store, uuid, None, false).unwrap();
+        let request = query_request_by_uuid(&store.plan_view().unwrap(), uuid, None, false).unwrap();
         assert_eq!(request.argument, argument);
         assert_eq!(request.dialect, dialect);
         assert_eq!(request.current_page.as_deref(), Some("Host"));
@@ -249,7 +250,7 @@ fn generated_query_home_preserves_legacy_table_columns_and_sort() {
         include_query_text: true,
         include_comments: None,
     };
-    let plan = plan_query(&store, &request).unwrap();
+    let plan = plan_query(&store, &store.plan_view().unwrap(), &request).unwrap();
     publish_query(&store, &request, &plan.fingerprint, &bundle()).unwrap();
     let snapshot: serde_json::Value = serde_json::from_slice(
         &fs::read(graph.join("published-queries/legacy/app/snapshot.json")).unwrap(),
@@ -292,19 +293,19 @@ fn folder_membership_review_is_read_only_and_ignores_unavailable_snapshots() {
         include_query_text: false,
         include_comments: None,
     };
-    assert!(plan_query(&store, &request)
+    assert!(plan_query(&store, &store.plan_view().unwrap(), &request)
         .unwrap()
         .previous_pages
         .is_none());
     assert!(!graph.join("published-queries").exists());
     let app = graph.join("published-queries/saved/app");
     fs::create_dir_all(&app).unwrap();
-    assert!(plan_query(&store, &request)
+    assert!(plan_query(&store, &store.plan_view().unwrap(), &request)
         .unwrap()
         .previous_pages
         .is_none());
     fs::write(app.join("snapshot.json"), b"invalid").unwrap();
-    assert!(plan_query(&store, &request)
+    assert!(plan_query(&store, &store.plan_view().unwrap(), &request)
         .unwrap()
         .previous_pages
         .is_none());
@@ -313,7 +314,7 @@ fn folder_membership_review_is_read_only_and_ignores_unavailable_snapshots() {
         br#"{"schema":2,"pages":[{"name":"Old","path":"pages/Old.md"}]}"#,
     )
     .unwrap();
-    assert!(plan_query(&store, &request)
+    assert!(plan_query(&store, &store.plan_view().unwrap(), &request)
         .unwrap()
         .previous_pages
         .is_none());
@@ -321,7 +322,9 @@ fn folder_membership_review_is_read_only_and_ignores_unavailable_snapshots() {
         br#"{"pages":[{"name":"generated","path":""},{"name":"Old","path":"pages/Old.md"}]}"#;
     fs::write(app.join("snapshot.json"), snapshot).unwrap();
     assert_eq!(
-        plan_query(&store, &request).unwrap().previous_pages,
+        plan_query(&store, &store.plan_view().unwrap(), &request)
+            .unwrap()
+            .previous_pages,
         Some(vec!["Old".into()])
     );
     assert_eq!(fs::read(app.join("snapshot.json")).unwrap(), snapshot);
@@ -343,7 +346,7 @@ fn folder_membership_review_is_read_only_and_ignores_unavailable_snapshots() {
         // Replace only the disposable fixture snapshot with an escaping symlink.
         fs::rename(app.join("snapshot.json"), app.join("original.json")).unwrap();
         std::os::unix::fs::symlink(&outside, app.join("snapshot.json")).unwrap();
-        assert!(plan_query(&store, &request)
+        assert!(plan_query(&store, &store.plan_view().unwrap(), &request)
             .unwrap()
             .previous_pages
             .is_none());
@@ -369,7 +372,7 @@ fn query_publication_reviews_owner_pages_and_rejects_a_stale_plan() {
         include_query_text: false,
         include_comments: None,
     };
-    let plan = plan_query(&store, &request).unwrap();
+    let plan = plan_query(&store, &store.plan_view().unwrap(), &request).unwrap();
     assert_eq!(plan.anchor, "block");
     assert_eq!(plan.row_count, 1);
     assert_eq!(plan.pages.len(), 1);
@@ -385,10 +388,10 @@ fn query_publication_reviews_owner_pages_and_rejects_a_stale_plan() {
     assert!(publish_query(&store, &request, &plan.fingerprint, &bundle()).is_err());
     assert!(!graph.join("published-queries/my-todos").exists());
 
-    let fresh = plan_query(&store, &request).unwrap();
+    let fresh = plan_query(&store, &store.plan_view().unwrap(), &request).unwrap();
     let receipt = publish_query(&store, &request, &fresh.fingerprint, &bundle()).unwrap();
     assert_eq!(receipt.pages, 1);
-    let repeat = plan_query(&store, &request).unwrap();
+    let repeat = plan_query(&store, &store.plan_view().unwrap(), &request).unwrap();
     assert_eq!(
         serde_json::to_value(&repeat).unwrap()["previousPages"],
         serde_json::json!(["Public"])
@@ -434,7 +437,7 @@ fn query_publication_reviews_owner_pages_and_rejects_a_stale_plan() {
         replace: true,
         ..request.clone()
     };
-    let plan = plan_query(&store, &with_text).unwrap();
+    let plan = plan_query(&store, &store.plan_view().unwrap(), &with_text).unwrap();
     assert_ne!(
         plan.fingerprint, fresh.fingerprint,
         "changing the query-text choice requires a new review"
@@ -541,7 +544,7 @@ fn query_export_nested_queries_do_not_disclose_outside_match_counts() {
         include_query_text: false,
         include_comments: None,
     };
-    let plan = plan_query(&store, &request).unwrap();
+    let plan = plan_query(&store, &store.plan_view().unwrap(), &request).unwrap();
     let receipt = publish_query(&store, &request, &plan.fingerprint, &bundle()).unwrap();
     let html = fs::read_to_string(PathBuf::from(receipt.path).join("public.html")).unwrap();
     assert!(html.contains("No matching blocks."));
@@ -610,7 +613,7 @@ fn selected_static_page_keeps_outside_references_inert() {
         include_query_text: false,
         include_comments: None,
     };
-    let plan = plan_query(&store, &request).unwrap();
+    let plan = plan_query(&store, &store.plan_view().unwrap(), &request).unwrap();
     publish_query(&store, &request, &plan.fingerprint, &bundle()).unwrap();
     let html = fs::read_to_string(graph.join("published-queries/selected/public.html")).unwrap();
     assert!(html.contains("ref-outside"), "{html}");
@@ -655,7 +658,7 @@ fn live_export_artifact_cost_is_bounded_per_selected_block() {
             include_query_text: false,
             include_comments: None,
         };
-        let plan = plan_query(&store, &request).unwrap();
+        let plan = plan_query(&store, &store.plan_view().unwrap(), &request).unwrap();
         let receipt = publish_query(&store, &request, &plan.fingerprint, &bundle()).unwrap();
         let bytes = bytes_under(&PathBuf::from(&receipt.path));
         eprintln!(
@@ -706,7 +709,7 @@ fn build_real_query_site_for_browser_smoke() {
         include_query_text: true,
         include_comments: None,
     };
-    let plan = plan_query(&store, &request).unwrap();
+    let plan = plan_query(&store, &store.plan_view().unwrap(), &request).unwrap();
     let dist = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../dist");
     let mut built = vec![(
         "index.html".into(),
@@ -812,7 +815,7 @@ fn query_export_uses_the_graph_leaf_and_reports_missing_assets() {
         include_query_text: false,
         include_comments: None,
     };
-    let plan = plan_query(&store, &request).unwrap();
+    let plan = plan_query(&store, &store.plan_view().unwrap(), &request).unwrap();
     let receipt = publish_query(&store, &request, &plan.fingerprint, &bundle()).unwrap();
     // The receipt reports the Store's resolved root, as master does (verbatim `\\?\` form on Windows).
     assert_eq!(
@@ -859,7 +862,7 @@ fn query_export_default_budget_accepts_assets_above_the_old_ceiling() {
         include_query_text: false,
         include_comments: None,
     };
-    let plan = plan_query(&store, &request).unwrap();
+    let plan = plan_query(&store, &store.plan_view().unwrap(), &request).unwrap();
     let result = publish_query(&store, &request, &plan.fingerprint, &bundle());
     assert!(
         result.is_ok(),
@@ -900,7 +903,7 @@ fn query_leaf_assets_survive_a_move_and_budget_refusal_leaves_old_output() {
         include_query_text: false,
         include_comments: None,
     };
-    let plan = plan_query(&store, &request).unwrap();
+    let plan = plan_query(&store, &store.plan_view().unwrap(), &request).unwrap();
     let first = publish_query(&store, &request, &plan.fingerprint, &bundle()).unwrap();
     let old_html = fs::read(PathBuf::from(&first.path).join("public.html")).unwrap();
     assert!(first.warnings.is_empty(), "{:?}", first.warnings);
@@ -928,7 +931,7 @@ fn query_leaf_assets_survive_a_move_and_budget_refusal_leaves_old_output() {
         fs::read(PathBuf::from(replacement.retired.unwrap()).join("public.html")).unwrap(),
         old_html
     );
-    let separate = plan_query(&store, &request)
+    let separate = plan_query(&store, &store.plan_view().unwrap(), &request)
         .unwrap()
         .suggested_folder
         .unwrap();
@@ -999,7 +1002,7 @@ fn query_export_leaves_out_private_pages_and_the_exports_page() {
         include_query_text: false,
         include_comments: None,
     };
-    let plan = plan_query(&store, &request).unwrap();
+    let plan = plan_query(&store, &store.plan_view().unwrap(), &request).unwrap();
     let names: Vec<_> = plan.pages.iter().map(|p| p.name.as_str()).collect();
     assert_eq!(names, ["Public"]);
     let mut left: Vec<_> = plan
@@ -1036,7 +1039,7 @@ fn query_export_leaves_out_private_pages_and_the_exports_page() {
         replace: true,
         ..request.clone()
     };
-    let plan = plan_query(&store, &ticked).unwrap();
+    let plan = plan_query(&store, &store.plan_view().unwrap(), &ticked).unwrap();
     assert_eq!(plan.row_count, 4, "the review counts source graph results");
     publish_query(&store, &ticked, &plan.fingerprint, &bundle()).unwrap();
     let text =
@@ -1081,7 +1084,7 @@ fn query_export_refuses_when_every_selected_page_is_left_out() {
         include_query_text: false,
         include_comments: None,
     };
-    let error = plan_query(&store, &request).unwrap_err();
+    let error = plan_query(&store, &store.plan_view().unwrap(), &request).unwrap_err();
     assert!(error.to_string().contains("private"), "{error}");
     store.close();
 }

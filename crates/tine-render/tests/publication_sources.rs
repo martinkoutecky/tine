@@ -337,7 +337,7 @@ fn query_export(
     request: &QueryExportRequest,
 ) -> (Value, BTreeMap<String, String>) {
     let store = graph(&root.join("graph"), files);
-    let plan = plan_query(&store, request).unwrap();
+    let plan = plan_query(&store, &store.plan_view().unwrap(), request).unwrap();
     let receipt = publish_query(&store, request, &plan.fingerprint, &bundle()).unwrap();
     store.close();
     let site = Path::new(&receipt.path);
@@ -604,7 +604,7 @@ fn the_query_home_keeps_its_authored_argument_and_presentation() {
     request.properties = vec![("tine.breadcrumbs".into(), "false".into())];
     let dir = tempfile::tempdir().unwrap();
     let store = graph(dir.path(), &files);
-    let plan = plan_query(&store, &request).unwrap();
+    let plan = plan_query(&store, &store.plan_view().unwrap(), &request).unwrap();
     assert_eq!(plan.row_count, 2);
     assert_eq!(
         serde_json::to_value(&plan).unwrap()["usesCurrentPage"],
@@ -662,7 +662,7 @@ fn export_review_reports_the_dependency_of_the_effective_inputs() {
         (r#"[#_ :current-page "literal"]"#, 2, false),
     ] {
         request.argument = format!("{{:query {vector} :inputs {inputs}}}");
-        let plan = plan_query(&store, &request).unwrap();
+        let plan = plan_query(&store, &store.plan_view().unwrap(), &request).unwrap();
         assert_eq!(plan.row_count, count);
         assert_eq!(plan.uses_current_page, depends);
     }

@@ -70,7 +70,7 @@ fn review_lists_a_page_saved_on_disk_and_not_yet_published() {
     let _guard = crate::integration_lock();
     let (_tmp, root, store) = graph();
     fs::write(root.join("pages/Late.md"), "kind:: zqx\n\n- late body\n").unwrap();
-    let plan = plan_query(&store, &request("Review")).unwrap();
+    let plan = plan_query(&store, &store.plan_view().unwrap(), &request("Review")).unwrap();
     let mut names: Vec<_> = plan.pages.iter().map(|page| page.name.as_str()).collect();
     names.sort();
     assert_eq!(names, ["Late", "Seen"]);
@@ -81,7 +81,7 @@ fn confirm_after_a_disk_edit_asks_for_a_fresh_review_then_publishes_the_edit() {
     let _guard = crate::integration_lock();
     let (_tmp, root, store) = graph();
     let request = request("Confirm");
-    let reviewed = plan_query(&store, &request).unwrap();
+    let reviewed = plan_query(&store, &store.plan_view().unwrap(), &request).unwrap();
     fs::write(
         root.join("pages/Seen.md"),
         "kind:: zqx\n\n- new body, longer\n",
@@ -95,7 +95,7 @@ fn confirm_after_a_disk_edit_asks_for_a_fresh_review_then_publishes_the_edit() {
         "{refused}"
     );
     assert!(!Path::new(&reviewed.path).exists(), "no output folder");
-    let fresh = plan_query(&store, &request).unwrap();
+    let fresh = plan_query(&store, &store.plan_view().unwrap(), &request).unwrap();
     let receipt = publish_query_at(&store, &request, &fresh.fingerprint, &bundle(), 0).unwrap();
     assert!(tree_contains(Path::new(&receipt.path), "new body, longer"));
     assert!(!tree_contains(Path::new(&receipt.path), "old body"));
@@ -126,6 +126,6 @@ fn uuid_source_finds_a_query_block_saved_on_disk_and_not_yet_published() {
         format!("- {{{{query (task TODO)}}}}\n  id:: {UUID}\n"),
     )
     .unwrap();
-    let request = query_request_by_uuid(&store, UUID, None, false).unwrap();
+    let request = query_request_by_uuid(&store.plan_view().unwrap(), UUID, None, false).unwrap();
     assert_eq!(request.current_page.as_deref(), Some("Late"));
 }

@@ -137,7 +137,12 @@ fn query_export_source_bytes_match_dialog() {
         include_query_text: false,
         include_comments: None,
     };
-    let plan = tine_render::publish_query::plan_query(&graph.store, &request).unwrap();
+    let plan = tine_render::publish_query::plan_query(
+        &graph.store,
+        &graph.store.plan_view().unwrap(),
+        &request,
+    )
+    .unwrap();
     let expected = tine_render::publish_query::publish_query_at(
         &graph.store,
         &request,
