@@ -3,7 +3,9 @@
 //! Both engines (browser DOMPurify, static-export ammonia) read the one policy
 //! table in `fixtures/html-sanitize-policy.json` (I-12, D-20261218-SAN): shared
 //! tags, per-tag attributes, colour-only style properties, and URL schemes, plus
-//! `export` fields (`linkRel`, `denyDataAttributes`) for static publication.
+//! `export` fields (`linkRel`, `denyDataAttributes`) for static publication, and
+//! `export.snippet`, the wider list for an `@@html: ...@@` snippet, which keeps
+//! everything but scripts ([`sanitize_snippet`], D-20261222-XHT).
 //! Media tags (`audio`/`video`/`source`) follow OG 6e7afa8eb's raw-HTML DOMPurify path
 //! (src/main/frontend/security.cljs:5-11, components/block.cljs:3258-3261); keep the set
 //! bounded to media, never iframe/object/embed. `autoplay` stays absent.
@@ -24,13 +26,26 @@ use tine_text::editor_text::{is_js_whitespace, js_trim};
 struct ExportPolicy {
     link_rel: String,
     deny_data_attributes: Vec<String>,
+    snippet: Kept,
 }
+/// What one kind of HTML keeps: the policy's top level for HTML typed in a
+/// note (and Hiccup), `export.snippet` for an `@@html: ...@@` snippet.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Policy {
+struct Kept {
     tags: Vec<String>,
     generic_attributes: Vec<String>,
+    #[serde(default)]
+    generic_attribute_prefixes: Vec<String>,
     tag_attributes: HashMap<String, Vec<String>>,
+    /// `style` stays as written instead of colour declarations only.
+    #[serde(default)]
+    any_style: bool,
+}
+#[derive(Deserialize)]
+struct Policy {
+    #[serde(flatten)]
+    typed: Kept,
     export: ExportPolicy,
 }
 const POLICY_JSON: &str = include_str!("../../../fixtures/html-sanitize-policy.json");
@@ -258,60 +273,75 @@ fn is_data_url(value: &str) -> bool {
         .all(|&want| bytes.next().is_some_and(|b| b.to_ascii_lowercase() == want))
 }
 
-/// Sanitize a raw-HTML fragment to the shared allowlist. Event handlers,
-/// `<iframe>`/`<script>`, and `javascript:` URIs are stripped; `style` keeps
-/// only colour declarations; `href`/`src` are limited to safe schemes.
+/// Sanitize HTML typed in a note, or transcribed Hiccup, to the shared
+/// allowlist. Event handlers, `<iframe>`/`<script>`, and `javascript:` URIs are
+/// stripped; `style` keeps only colour declarations; `href`/`src` are limited
+/// to safe schemes.
 pub fn sanitize(html: &str) -> String {
-    let policy = policy();
-    let tags: HashSet<&str> = policy.tags.iter().map(String::as_str).collect();
-    let generic = policy
-        .generic_attributes
-        .iter()
-        .map(String::as_str)
-        .chain(["style"])
-        .collect();
-    let tag_attrs = policy
+    clean(html, &policy().typed)
+}
+
+/// Sanitize a block's HTML that holds export snippets: everything stays but
+/// scripts, event handlers and script links (D-20261222-XHT). Which site a kept `<iframe>` may load is
+/// the published page's own `frame-src`; print loads none.
+pub fn sanitize_snippet(html: &str) -> String {
+    clean(html, &policy().export.snippet)
+}
+
+fn clean(html: &str, kept: &'static Kept) -> String {
+    let export = &policy().export;
+    let set = |names: &'static [String]| names.iter().map(String::as_str).collect::<HashSet<_>>();
+    let mut generic = set(&kept.generic_attributes);
+    generic.insert("style");
+    let tag_attrs = kept
         .tag_attributes
         .iter()
-        .map(|(tag, attrs)| (tag.as_str(), attrs.iter().map(String::as_str).collect()))
+        .map(|(tag, attrs)| (tag.as_str(), set(attrs)))
         .collect();
     Builder::default()
-        .tags(tags)
+        // ammonia drops `<style>` with its text unless the list keeps the tag.
+        .rm_clean_content_tags(set(&kept.tags))
+        .tags(set(&kept.tags))
         .generic_attributes(generic)
+        .generic_attribute_prefixes(set(&kept.generic_attribute_prefixes))
         .tag_attributes(tag_attrs)
         .url_schemes(crate::link::html_schemes())
-        .attribute_filter(|_element, attribute, value| {
-            if attribute == "style" {
-                let kept = color_only_style(value);
-                return (!kept.is_empty()).then(|| kept.into());
+        .attribute_filter(|element, attribute, value| {
+            if attribute == "style" && !kept.any_style {
+                let color = color_only_style(value);
+                return (!color.is_empty()).then(|| color.into());
+            }
+            // A drawing reuses its own shapes, never an outside file's.
+            if element == "use" && attribute == "href" && !value.starts_with('#') {
+                return None;
             }
             // A link keeps its destination only under the export's link rule; an
-            // anchor that fails keeps its text, as a Markdown link does.
-            if attribute == "href" {
+            // anchor that fails keeps its text, as a Markdown link does. An SVG
+            // picture's `href` is a source; ammonia reads no URL in the other two.
+            if attribute == "href" && element != "image"
+                || matches!(attribute, "background" | "cite")
+            {
                 return crate::link::ExportUrl::read(value).map(|_| value.into());
             }
             // DOMPurify permits data: only in media-tag data-URI attributes
             // (src); `href` already returned through `ExportUrl::read` above, so
-            // mirror the `poster` exclusion here.
-            let deny = policy
-                .export
-                .deny_data_attributes
-                .iter()
-                .any(|a| a == attribute);
+            // mirror the `poster` exclusion here. A frame would run its document.
+            let deny =
+                element == "iframe" || export.deny_data_attributes.iter().any(|a| a == attribute);
             if deny && is_data_url(value) {
                 None
             } else {
                 Some(value.into())
             }
         })
-        .link_rel(Some(&policy.export.link_rel))
+        .link_rel(Some(&export.link_rel))
         .clean(html)
         .to_string()
 }
 
 #[cfg(test)]
 mod tests {
-    use super::sanitize;
+    use super::{sanitize, sanitize_snippet};
     use serde::Deserialize;
 
     /// The colour rule's `\s` class is the outline's one JavaScript
@@ -342,18 +372,21 @@ mod tests {
         must_not_contain: Vec<String>,
     }
     #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
     struct Cases {
         cases: Vec<Case>,
+        snippet_cases: Vec<Case>,
     }
 
-    // Same fixtures the TS/DOMPurify side runs — this asserts the two render
-    // surfaces enforce the same policy.
+    // `cases` are the ones the TS/DOMPurify side runs, so the two render surfaces
+    // enforce the same policy; `snippetCases` are the export's own.
     #[test]
     fn contract_fixtures() {
         let raw = include_str!("../../../fixtures/html-sanitize-cases.json");
         let parsed: Cases = serde_json::from_str(raw).expect("fixtures parse");
-        for c in parsed.cases {
-            let out = sanitize(&c.input);
+        let typed = parsed.cases.iter().map(|c| (c, sanitize(&c.input)));
+        let snippets = parsed.snippet_cases.iter();
+        for (c, out) in typed.chain(snippets.map(|c| (c, sanitize_snippet(&c.input)))) {
             for needle in &c.must_contain {
                 assert!(
                     out.contains(needle.as_str()),
@@ -368,6 +401,41 @@ mod tests {
                     c.name
                 );
             }
+        }
+    }
+
+    /// Every tag and attribute the snippet list names comes out again, so the
+    /// policy lists nothing the parser's spelling or ammonia's own tables drop.
+    #[test]
+    fn every_name_in_the_snippet_list_survives() {
+        let kept = &super::policy().export.snippet;
+        let around = [
+            ("", ""),
+            ("<svg>", "</svg>"),
+            ("<math>", "</math>"),
+            ("<table>", "</table>"),
+            ("<table><tr>", "</tr></table>"),
+            ("<table><colgroup>", "</colgroup></table>"),
+        ];
+        for tag in &kept.tags {
+            let survives = around.iter().any(|(open, close)| {
+                // An animation element stays only when what it animates may.
+                let element = format!("<{tag} attributeName=\"transform\" values=\"0\"></{tag}>");
+                sanitize_snippet(&format!("{open}{element}{close}")).contains(&format!("<{tag}"))
+            });
+            assert!(survives, "<{tag}>");
+        }
+        for attribute in &kept.generic_attributes {
+            let survives = ["p", "svg", "math"].iter().any(|tag| {
+                sanitize_snippet(&format!("<{tag} {attribute}=\"1\">x</{tag}>"))
+                    .contains(&format!(" {attribute}=\"1\""))
+            });
+            assert!(survives, "{attribute}");
+        }
+        for never in [
+            "script", "select", "template", "base", "meta", "link", "object", "embed",
+        ] {
+            assert!(!kept.tags.iter().any(|tag| tag == never), "<{never}>");
         }
     }
 

@@ -285,6 +285,7 @@ pub fn tine_names::file_kind::sync_conflict_base(&str) -> core::option::Option<&
 pub mod tine_names::html_sanitize
 pub fn tine_names::html_sanitize::color_only_styles(&str, &[u32]) -> (alloc::string::String, alloc::vec::Vec<u32>)
 pub fn tine_names::html_sanitize::sanitize(&str) -> alloc::string::String
+pub fn tine_names::html_sanitize::sanitize_snippet(&str) -> alloc::string::String
 pub mod tine_names::identity
 pub enum tine_names::identity::PageKind
 pub tine_names::identity::PageKind::Journal

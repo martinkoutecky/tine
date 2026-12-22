@@ -88,7 +88,7 @@ fn publish_emits_sidebar_search_and_block_anchors() {
     // embedded search data: pages + blocks globals, favorite flag, stripped text
     let sidx = fs::read_to_string(out.join("search-index.js")).unwrap();
     assert!(
-        sidx.starts_with("window.__tinePages="),
+        sidx.starts_with("var exports, module;\nwindow.__tinePages="),
         "{}",
         &sidx[..60.min(sidx.len())]
     );
@@ -409,7 +409,9 @@ fn publish_gives_distinct_nonempty_files_on_slug_collision() {
     // The embedded page index (`__tinePages`) is the single source of truth
     // name -> slug; parse it back out.
     let sidx = fs::read_to_string(out.join("search-index.js")).unwrap();
-    let after = sidx.strip_prefix("window.__tinePages=").unwrap();
+    let after = sidx
+        .strip_prefix("var exports, module;\nwindow.__tinePages=")
+        .unwrap();
     let json = &after[..after.find(";\n").unwrap()];
     let pages: Vec<serde_json::Value> = serde_json::from_str(json).unwrap();
     assert_eq!(pages.len(), 3, "three pages in the index");
