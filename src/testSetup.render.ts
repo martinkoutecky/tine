@@ -14,7 +14,8 @@ vi.mock("./editor/cm6Setting", async importOriginal => {
     if (setting.cm6EditorEnabled()) setting.setCm6EditorEnabled(false);
     await vi.waitFor(() => {
       if (!preferenceReadCurrent(setting.cm6EditorEnabled, preferenceRevision(setting.cm6EditorEnabled))) throw new Error("classic choice is still being saved");
-    });
+      // The hook timeout (vitest.render.config.ts): a loaded machine can take over waitFor's 1 s while files are collected.
+    }, { timeout: 60_000 });
   };
   await classic.choose();
   return setting;

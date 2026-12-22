@@ -83,7 +83,7 @@ async function startupPermalinkChanges(mode) {
             super.postMessage(request, ...transfer);
           }
         };
-      }, initial === "page" ? { method: "resolve_page_json", argument: "Project" }
+      }, initial === "page" ? { method: "published_page_json", argument: "Project" }
         : { method: "resolve_blocks_json", argument: JSON.stringify([firstBlock]) });
       await tab.goto(address + start);
       await tab.waitForFunction(() => typeof window.releasePermalink === "function");

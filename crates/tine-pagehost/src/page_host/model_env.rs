@@ -70,7 +70,7 @@ impl Env {
             if let Some(dir) = key.strip_prefix("dir/") {
                 dir.rsplit_once('/').map_or("", |(p, _)| p).into()
             } else if key.starts_with("trash/") {
-                "logseq/.tine-trash/pages".into()
+                "logseq/.recycle".into()
             } else if let Some(page) = key.strip_prefix("temp/page/") {
                 self.parent(&format!("graph/{page}"))
             } else if let Some(page) = key.strip_prefix("graph/") {

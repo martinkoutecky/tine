@@ -1,29 +1,31 @@
 import { describe, expect, it, vi } from "vitest";
-import { createCaptureBlurGate, resettleIfVisible } from "./captureVisibility";
+import { createCaptureBlurGate, captureRequests } from "./captureVisibility";
 
-describe("resettleIfVisible", () => {
-  it("recovers focus setup when the initial capture-shown event was missed", async () => {
-    const resettle = vi.fn();
-
-    await resettleIfVisible({ isVisible: async () => true }, resettle);
-
-    expect(resettle).toHaveBeenCalledOnce();
+describe("captureRequests", () => {
+  it("recovers a missed request once after subscribing", async () => {
+    const prepare = vi.fn(async () => {});
+    const receive = captureRequests(prepare);
+    await receive(1);
+    await receive(1);
+    expect(prepare).toHaveBeenCalledExactlyOnceWith(1);
   });
 
-  it("does not focus a capture window that is still hidden", async () => {
-    const resettle = vi.fn();
-
-    await resettleIfVisible({ isVisible: async () => false }, resettle);
-
-    expect(resettle).not.toHaveBeenCalled();
+  it("ignores idle preload and a stale registration reply", async () => {
+    const prepare = vi.fn(async () => {});
+    const receive = captureRequests(prepare);
+    await receive(null);
+    expect(prepare).not.toHaveBeenCalled();
+    await receive(2);
+    await receive(1);
+    expect(prepare).toHaveBeenCalledExactlyOnceWith(2);
   });
 
-  it("waits for an asynchronous visible-window readiness barrier", async () => {
+  it("waits for an asynchronous editor readiness barrier", async () => {
     let release!: () => void;
     const barrier = new Promise<void>((resolve) => { release = resolve; });
     const resettle = vi.fn(async () => { await barrier; });
     let finished = false;
-    const recovery = resettleIfVisible({ isVisible: async () => true }, resettle).then(() => { finished = true; });
+    const recovery = captureRequests(resettle)(3).then(() => { finished = true; });
 
     await Promise.resolve();
     expect(resettle).toHaveBeenCalledOnce();

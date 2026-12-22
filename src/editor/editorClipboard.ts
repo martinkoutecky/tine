@@ -1,7 +1,7 @@
 import { clipboardEventFlavors } from "./clipboardFlavors";
 import { clearClipboardPayload, depthOf, insertEditorOutline, node, pasteClipboardPayload, peekClipboardPayload, lookupOutlinePasteIds, type PasteIdLookup, type PendingEdit, pasteAsLinkEdit, startEditing } from "../document";
 import { copyBlockLink } from "../actions/blockLinkCopy";
-import { graphOwner, readOwned } from "../owned";
+import { bindingOwner, graphOwner, readOwned } from "../owned";
 import { reportUiFailure } from "../uiFailure";
 import { msg } from "../i18n";
 import { pushToast } from "../toasts";
@@ -31,11 +31,15 @@ export interface EditorClipboardAdapter {
   hide(): HidePolicy;
   assets: ReturnType<typeof editorAssets>;
   current(): boolean;
-  /** Ready for paste/command execution (current, connected, and not composing). */
-  available(): boolean;
+  /** The block takes edits: current, connected and writable. */
+  ready(): boolean;
+  /** An input method's composition is open: a paste is inserted as plain text, commands wait. */
+  composing(): boolean;
   literal(): boolean;
   commit(text: string): void;
   stage(text: string): PendingEdit;
+  /** The text on screen: the engine first takes in a DOM change it still holds. An edit made from a snapshot replaces
+   *  the whole text, so after a wait it is applied only if a new snapshot has the same text. */
   snapshot(): ClipboardSnapshot;
   unchanged(snap: ClipboardSnapshot): boolean;
   apply(edit: Edit): void;
@@ -46,23 +50,25 @@ export interface EditorClipboardAdapter {
  * policy for both editors. Text updates delegate through the engine adapter;
  * outline and identity changes go through the document commands. */
 export function editorClipboard(ctx: EditorClipboardAdapter) {
+  const available = () => ctx.ready() && !ctx.composing();
   const plainPaste = plainTextPaste();
   const clearRaw = plainPaste.clearRaw;
+  let engineText = "";
   const capturePlainPaste = () => {
     const before = ctx.snapshot();
     return {
-      current: () => ctx.available() && before.hasFocus && ctx.unchanged(before) && ctx.snapshot().hasFocus,
+      current: () => available() && before.hasFocus && ctx.unchanged(before) && ctx.snapshot().hasFocus,
       insert: (text: string) => ctx.insertLiteral(text),
     };
   };
   const insertOutline = (nodes: OutlineNode[], tag: string, asChildren = false) => {
     const host = node(ctx.id);
-    if (!host || !ctx.available()) return;
+    if (!host || !available()) return;
     if (!fitsUnderDepthCap(depthOf(ctx.id) + (asChildren ? 1 : 0), nodes)) {
       pushToast(msg("editor-block-pasted-outline-is-too-deep"), "error"); return;
     }
     const rawAtPaste = ctx.snapshot().text, pageAtPaste = host.page;
-    const owner = graphOwner(() => ctx.available() && ctx.snapshot().text === rawAtPaste
+    const owner = graphOwner(() => available() && ctx.snapshot().text === rawAtPaste
       && node(ctx.id)?.page === pageAtPaste);
     const insert = (lookup: PasteIdLookup | null) => {
       if (!lookup || !owner()) return;
@@ -78,7 +84,7 @@ export function editorClipboard(ctx: EditorClipboardAdapter) {
   };
   const pasteAsLink = async () => {
     const before = ctx.snapshot();
-    const owner = graphOwner(() => ctx.available() && ctx.snapshot().text === before.text);
+    const owner = graphOwner(() => available() && ctx.snapshot().text === before.text);
     let clipboard: string;
     try {
       const result = await readOwned(owner, readClipboardText());
@@ -93,8 +99,8 @@ export function editorClipboard(ctx: EditorClipboardAdapter) {
     ctx.apply(edit);
   };
   const commands: Record<string, () => boolean> = {
-    "editor/paste-as-link": () => { if (!ctx.available()) return false; void pasteAsLink(); return true; },
-    "editor/paste-plain": () => { if (!ctx.available()) return false; plainPaste.request(capturePlainPaste); return true; },
+    "editor/paste-as-link": () => { if (!available()) return false; void pasteAsLink(); return true; },
+    "editor/paste-plain": () => { if (!available()) return false; plainPaste.request(capturePlainPaste); return true; },
   };
   const keydown = (e: EditorOriginalKey): boolean => {
     if (plainPaste.keydown(e, capturePlainPaste)) return e.defaultPrevented;
@@ -104,23 +110,35 @@ export function editorClipboard(ctx: EditorClipboardAdapter) {
     ctx.commit(s.text); void copyBlockLink(ctx.id, "ref"); return true;
   };
   const paste = (e: ClipboardEvent): boolean => {
-    const raw = plainPaste.consume();
-    if (!ctx.available()) return true;
-    const text = e.clipboardData?.getData("text/plain") ?? "";
-    if (raw) { if (text) ctx.insertLiteral(text); return true; }
+    const raw = plainPaste.consume(), data = e.clipboardData, editor = e.currentTarget;
+    const plain = data?.getData("text/plain") ?? "", html = data?.getData("text/html") ?? "";
     // Claim companion path text synchronously; accept paths only from native ingress.
-    const html = e.clipboardData?.getData("text/html") ?? "";
-    const { eventFiles, ...flavors } = clipboardEventFlavors(e.clipboardData, text);
-    if (flavors.hasFiles) {
-      const before = ctx.snapshot();
-      void ctx.assets.pasteClipboardFiles(eventFiles, flavors.canFallbackToText ? () => {
-        if (ctx.unchanged(before)) pasteText(e, flavors.text, html, true);
+    const { eventFiles, ...flavors } = clipboardEventFlavors(data, plain);
+    const land = (text: string, insertPlain: boolean): boolean => {
+      if (!ctx.ready()) { pushToast(msg("editor-block-edit-refused", { detail: "" }), "error", { copyText: text }); return true; }
+      const before = ctx.snapshot(), composing = ctx.composing(); // in this order: the snapshot can end a composition
+      let handled = true;
+      if (raw) { if (text) ctx.insertLiteral(text); }
+      else if (flavors.hasFiles) void ctx.assets.pasteClipboardFiles(eventFiles, flavors.canFallbackToText ? () => {
+        if (ctx.unchanged(before)) pasteText(e, text, html, true);
       } : undefined);
-      return true;
-    }
-    return pasteText(e, flavors.text, html, flavors.text !== text);
+      else handled = pasteText(e, text, html, insertPlain);
+      // The redraw cancels the browser's composition without an event; unreported, Enter would stay with the keyboard.
+      // Queued after the insertion's own redraw: the end stores the text on screen.
+      if (composing) queueMicrotask(() => editor?.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true })));
+      return handled;
+    };
+    if (flavors.text || flavors.hasFiles || !data?.types.includes("text/plain")) return land(raw ? plain : flavors.text, flavors.text !== plain);
+    // Chromium lists the text but withholds it once the clipboard changed after the event was made, as when a keyboard
+    // sets the clipboard and pastes at once (GH #767). Read it; it lands at the caret of that moment.
+    void readOwned(bindingOwner(), readClipboardText()).then(read => { if (read.kind === "current") land(read.value, true); },
+      () => pushToast(msg("editor-block-couldn-t-read-the-clipboard"), "error"));
+    return true;
   };
   const pasteText = (e: ClipboardEvent, text: string, html: string, insertPlain: boolean): boolean => {
+    // Dictation tools deliver by paste, possibly inside a composition (GH #767). An outline or a rewrite of the block would
+    // end that composition, so the text goes in as it is.
+    if (text && ctx.composing()) { ctx.insertLiteral(text); return true; }
     const fmt = ctx.format(), s = ctx.snapshot(), source = s.text;
     const code = codeFenceOnly(source, fmt) !== null;
     const syntaxSensitive = ctx.literal() || ctx.sheet || calcSource(source) !== null || code
@@ -161,7 +179,11 @@ export function editorClipboard(ctx: EditorClipboardAdapter) {
     // URI-only payloads and asynchronous recovery have no browser text default.
     if (insertPlain && text) { ctx.insertLiteral(text); return true; }
     ctx.assets.pasteImage(e);
+    engineText = text;
     return false;
   };
-  return { paste, keydown, commands, clearRaw, dispose: plainPaste.dispose };
+  /** The text for an engine that inserts a paste itself after `paste` returned false: the one read there. The event may
+   *  withhold it from a second read (GH #767). Good for one paste; any other input is returned as it is. */
+  const engineInput = (text: string) => { const read = engineText; engineText = ""; return read || text; };
+  return { paste, keydown, commands, clearRaw, engineInput, dispose: plainPaste.dispose };
 }

@@ -57,7 +57,8 @@ export const SURFACES = Object.freeze({
   // D-20261110-TT adds Logseq's preview on/off switch (`:ui/enable-tooltip?`) beside it.
   "settings.editor.advanced": settingsAdvanced("editor", SHIP === "experiment" ? 12 : 11),
   "settings.journals.open": settingsOpen("journals", 13),
-  "settings.journals.advanced": settingsAdvanced("journals", 1),
+  // Two since the "Keep Quick Capture ready" switch: its window is built on first use unless the switch is on.
+  "settings.journals.advanced": settingsAdvanced("journals", 2),
   "settings.files.open": settingsOpen("files", 7),
   "settings.files.advanced": settingsAdvanced("files", 3),
   "settings.backups.open": settingsOpen("backups", 3),

@@ -376,6 +376,9 @@ settings-ui-marker-transitions-write-og-compatible-logbook-clock-rows-saved = Ma
         [yes] on
        *[no] off
     }.
+settings-capture-ready = Keep Quick Capture ready
+settings-capture-ready-hint = On gets Quick Capture ready at launch: it opens faster and uses more memory. Opening it the first time turns this on. To keep it off, switch it on and then off. Changes take effect next launch.
+settings-capture-ready-failed = Could not save the Quick Capture startup setting.
 settings-ui-quick-capture-enter-key = Quick-capture Enter key
 settings-ui-in-the-quick-capture-window-on-enter-files-the = In the quick-capture window: ON → Enter files the capture. OFF → Enter starts a new block; the “Quick-capture: file to today’s journal” shortcut files (default Ctrl+Shift+Enter, remappable under Keyboard shortcuts). Ctrl+Enter stays free for cycling the task marker.
 settings-ui-agenda-window = Agenda window

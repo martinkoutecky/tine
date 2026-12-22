@@ -42,7 +42,7 @@ vi.mock("@tauri-apps/api/event", () => ({
 }));
 vi.mock("@tauri-apps/api/window", () => ({
   getCurrentWindow: () => ({ label: "capture", isVisible: async () => false,
-    onFocusChanged: async () => () => {}, hide: async () => {} }),
+    onCloseRequested: async () => () => {}, onFocusChanged: async () => () => {}, hide: async () => {} }),
 }));
 
 describe("capture preference request ownership", () => {
@@ -57,7 +57,7 @@ describe("capture preference request ownership", () => {
     await mountCapture();
     await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(1));
     await vi.waitFor(() => expect(h.listeners.has("capture-shown")).toBe(true));
-    h.listeners.get("capture-shown")!({});
+    h.listeners.get("capture-shown")!({ payload: 1 });
     await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2));
     second(true);
     await vi.waitFor(() => expect(h.captureApi?.enterFiles()).toBe(true));
@@ -66,7 +66,7 @@ describe("capture preference request ownership", () => {
     await Promise.resolve();
     expect(h.captureApi?.enterFiles()).toBe(true);
     read.mockRejectedValueOnce(new Error("private capture preference detail"));
-    h.listeners.get("capture-shown")!({});
+    h.listeners.get("capture-shown")!({ payload: 2 });
     await vi.waitFor(() => expect(toasts().some((toast) => toast.message === "Couldn't load the capture setting.")).toBe(true));
     expect(toasts().map((toast) => toast.message).join(" ")).not.toContain("private capture preference detail");
     read.mockRestore();

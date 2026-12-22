@@ -89,6 +89,7 @@ The inventory includes gated controls (CM6, desktop, touch, Sharing) even where 
 | `settings-ui-task-workflow` | `settings-ui-task-workflow` | Task workflow | Basic |
 | `settings-ui-time-tracking` | `settings-ui-time-tracking` | Time tracking | Basic |
 | `settings-ui-quick-capture-enter-key` | `settings-ui-quick-capture-enter-key` | Quick-capture Enter key | Advanced |
+| `settings-capture-ready` | `settings-capture-ready` | Keep Quick Capture ready | Advanced |
 | `settings-ui-agenda-window` | `settings-ui-agenda-window` | Agenda window | Basic |
 
 <!-- tab:editor -->

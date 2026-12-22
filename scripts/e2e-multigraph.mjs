@@ -192,12 +192,12 @@ try {
   if (!(await bodyEventually("ALPHA_SENTINEL")).ok) throw new Error("alpha's journal did not return after switching back");
 
   const initial = await browser.getWindowHandles();
-  // Tauri exposes the hidden static capture webview as a WebDriver handle too.
-  if (initial.length !== 2) throw new Error(`expected main + hidden capture, got ${initial.length}`);
+  // A fresh device has no Capture handle until its first request.
+  if (initial.length !== 1) throw new Error(`expected main alone, got ${initial.length}`);
   const alpha = await browser.getWindowHandle();
 
   forwarded.push(spawn(APP, [B], { env: { ...env, TINE_GRAPH: "" }, stdio: "ignore" }));
-  await browser.waitUntil(async () => (await browser.getWindowHandles()).length === 3, {
+  await browser.waitUntil(async () => (await browser.getWindowHandles()).length === 2, {
     timeout: WAIT_TIMEOUT,
     timeoutMsg: "forwarded beta launch did not create a second window",
   });
@@ -218,7 +218,7 @@ try {
   forwarded.push(spawn(APP, [B], { env: { ...env, TINE_GRAPH: "" }, stdio: "ignore" }));
   await sleep(1500);
   const afterDuplicate = await browser.getWindowHandles();
-  if (afterDuplicate.length !== 3) {
+  if (afterDuplicate.length !== 2) {
     throw new Error(`duplicate beta launch created ${afterDuplicate.length} windows`);
   }
 
@@ -296,7 +296,7 @@ try {
 
   // Closing beta must leave alpha and the process alive.
   await browser.closeWindow();
-  await browser.waitUntil(async () => (await browser.getWindowHandles()).length === 2, {
+  await browser.waitUntil(async () => (await browser.getWindowHandles()).length === 1, {
     timeout: 10000,
     timeoutMsg: "closing beta did not leave exactly one graph window",
   });
@@ -307,12 +307,12 @@ try {
   if (productFailures.length) throw new Error(`product failures: ${JSON.stringify(productFailures)}`);
   console.log(JSON.stringify({
     lateEditLandedInOwnGraph: true,
-    graphWindows: handles.length - 1,
+    graphWindows: handles.length,
     betaName,
     betaTarget,
     alphaTarget,
     explicitActivationObserved: true,
-    duplicateGraphWindowCount: afterDuplicate.length - 1,
+    duplicateGraphWindowCount: afterDuplicate.length,
     watcherIsolated: true,
     quickCaptureIsolated: true,
     peerCloseKeptAlpha: true,

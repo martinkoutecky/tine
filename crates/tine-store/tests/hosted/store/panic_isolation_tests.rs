@@ -169,13 +169,15 @@ fn a_panic_no_row_reproduces_fails_the_load_and_lists_nothing() {
 /// Many bad files, a regression on something common rather than a
 /// bad file, cost one panicking build per probe without bound, under the
 /// writer and at every launch. They cost the probe budget, then the load fails
-/// with no page blamed, as before probing; a repair recovers it.
+/// with no page blamed, as before probing; a repair recovers it. Naming k bad
+/// rows takes at least 2k builds, when the folder lists them together, so the
+/// 36 here exceed the budget in any listing order.
 #[test]
 fn many_bad_pages_fail_the_load_within_the_probe_budget() {
     let _integration = crate::integration_lock();
     let bad = format!("- {TEST_INDEX_PANIC_SENTINEL}\n");
     let root = graph_with_bad_page("probe-budget", &bad, 40);
-    for i in (0..40).step_by(2) {
+    for i in 0..35 {
         fs::write(root.join(format!("pages/Filler {i:02}.md")), &bad).unwrap();
     }
     let store = Arc::new(Store::open(&root, Default::default()).unwrap().0);
@@ -194,7 +196,7 @@ fn many_bad_pages_fail_the_load_within_the_probe_budget() {
         "{builds} probe builds"
     );
     store.stop_watcher_for_tests();
-    for i in (0..40).step_by(2) {
+    for i in 0..35 {
         fs::write(root.join(format!("pages/Filler {i:02}.md")), "- fixed\n").unwrap();
     }
     fs::write(root.join("pages/Bad.md"), "- fixed\n").unwrap();

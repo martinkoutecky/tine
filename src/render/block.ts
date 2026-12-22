@@ -68,11 +68,11 @@ function isQuotedPagePropertyValue(value: string): boolean {
 }
 
 /** How a property value is drawn: its page-link names (a linkable key), its source as literal text
- *  (quoted, or an icon), or its parsed inline text. One answer for the row renderer and for Find/Replace. */
-export function propertyValueFace(key: string, value: string, format: Format, linkable: readonly string[]): string[] | "literal" | "inline" {
+ *  (quoted, or an icon's), or its parsed inline text. One answer for the row renderer and for Find/Replace. */
+export function propertyValueFace(key: string, value: string, format: Format, linkable: readonly string[]): string[] | "literal" | "icon" | "inline" {
   const quoted = isQuotedPagePropertyValue(value);
   const names = isLinkablePropertyKey(key, linkable) && !quoted ? linkable_property_names(value, format === "org") : [];
-  return names.length ? names : quoted || PAGE_ICON_PROPERTIES.includes(key.toLowerCase()) ? "literal" : "inline";
+  return names.length ? names : PAGE_ICON_PROPERTIES.includes(key.toLowerCase()) ? "icon" : quoted ? "literal" : "inline";
 }
 
 /** Normalize one implicit page value for alias resolution / display. */

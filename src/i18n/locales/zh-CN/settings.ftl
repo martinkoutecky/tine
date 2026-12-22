@@ -574,6 +574,9 @@ settings-ui-marker-transitions-write-og-compatible-logbook-clock-rows-saved = �
    *[no] 关闭
     }。
 
+settings-capture-ready = 让快速记录随时就绪
+settings-capture-ready-hint = 开启后，快速记录在启动时即准备就绪：打开更快，但占用更多内存。首次打开它会自动开启此项。要保持关闭，请先开启再关闭。更改将在下次启动时生效。
+settings-capture-ready-failed = 无法保存快速记录启动设置。
 settings-ui-quick-capture-enter-key = 快速记录 Enter 键
 
 settings-ui-in-the-quick-capture-window-on-enter-files-the = 快速记录窗口中：开启则 Enter 归档记录；关闭则 Enter 新建块，使用“快速记录：归档到今天的日记”快捷键归档（默认 Ctrl+Shift+Enter，可在键盘快捷键中重新绑定）。Ctrl+Enter 仍用于循环切换任务标记。

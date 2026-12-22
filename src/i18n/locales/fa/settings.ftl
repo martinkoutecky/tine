@@ -286,6 +286,9 @@ settings-ui-marker-transitions-write-og-compatible-logbook-clock-rows-saved = ت
         [yes] روشن
        *[no] خاموش
     } است.
+settings-capture-ready = یادداشت سریع را آماده نگه دار
+settings-capture-ready-hint = در حالت روشن، یادداشت سریع هنگام اجرای برنامه آماده می‌شود: زودتر باز می‌شود و حافظهٔ بیشتری مصرف می‌کند. اولین بار باز کردن آن این گزینه را روشن می‌کند. برای خاموش نگه داشتن، آن را روشن و سپس خاموش کنید. تغییرها از اجرای بعدی اعمال می‌شوند.
+settings-capture-ready-failed = تنظیم آغاز به کار یادداشت سریع ذخیره نشد.
 settings-ui-quick-capture-enter-key = کلید Enter در یادداشت سریع
 settings-ui-in-the-quick-capture-window-on-enter-files-the = در پنجرهٔ یادداشت سریع: روشن: Enter یادداشت را ثبت می‌کند. خاموش: Enter بلوک جدید می‌سازد و میان‌بر «یادداشت سریع: ثبت در روزنوشت امروز» ثبت می‌کند (پیش‌فرض Ctrl+Shift+Enter، قابل تغییر در میان‌برهای صفحه‌کلید). Ctrl+Enter برای چرخش نشانگر وظیفه آزاد می‌ماند.
 settings-ui-agenda-window = بازهٔ دستور کار

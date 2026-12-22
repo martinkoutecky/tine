@@ -183,12 +183,40 @@ fn a_prepared_step_keeps_neither_its_certificate_nor_its_reading() {
 }
 
 /// A plan's checks run only in its own store's write section: its view,
-/// set-aside reads and section come from one store.
+/// set-aside reads and section come from one store. Both checks refuse, in a
+/// release build too, and neither graph changes.
 #[test]
-#[should_panic(expected = "another store's write section")]
 fn a_plan_refuses_another_stores_section() {
-    let (_a, store) = graph(PAGE);
-    let (_b, other) = graph(PAGE);
-    let plan = store.page_plan(None);
-    let _ = plan.preflight_names(&other.host_seam().writing(false));
+    let (dir_a, store) = graph(PAGE);
+    let (dir_b, other) = graph(PAGE);
+    let file = store.file_id(Area::Pages, "New.md").unwrap();
+    let mut plan = store.page_plan(Some(EditKind::ReplacePage));
+    plan.create(&file, crate::Content::Bytes(b"- new\n".to_vec()));
+    {
+        let foreign = other.host_seam().writing(false);
+        let why = plan.own_section(&foreign).unwrap_err();
+        assert!(matches!(why, Why::Refused(_)), "{why:?}");
+        let expected = format!("{:?}", Some((0, why)));
+        for refused in [
+            plan.preflight_names(&foreign).err(),
+            plan.prepare_steps(&foreign).err(),
+        ] {
+            assert_eq!(format!("{refused:?}"), expected);
+        }
+    }
+    for dir in [&dir_a, &dir_b] {
+        assert!(!dir.path().join("pages/New.md").exists());
+        assert_eq!(
+            fs::read_to_string(dir.path().join("pages/Old.md")).unwrap(),
+            PAGE
+        );
+    }
+    // The same plan passes both checks in its own section.
+    {
+        let own = store.host_seam().writing(false);
+        assert_eq!(plan.preflight_names(&own).unwrap(), [file]);
+        assert!(plan.prepare_steps(&own).is_ok());
+    }
+    store.close();
+    other.close();
 }

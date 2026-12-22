@@ -489,10 +489,10 @@ mod tests {
         assert_eq!(count, 307 * 17 * 7);
     }
 
-    /// Acceptance 11: `storable`, and both writers through it, take time linear
-    /// in the value on the r9 review's witness, where each read exposes one more
-    /// character to drop (the repeated read took 529-621 ms at n = 4096). The
-    /// fastest of three runs keeps a loaded machine's noise out.
+    /// Acceptance 11: `storable`, and both writers through it, parse a number
+    /// of bytes linear in the value on the r9 review's witness, where each read
+    /// exposes one more character to drop (the repeated read parsed once per
+    /// character: 529-621 ms at n = 4096).
     #[test]
     fn storable_cost_is_linear() {
         use crate::block_regions::{edit, Edit};
@@ -521,21 +521,7 @@ mod tests {
             }),
         ];
         for (name, path) in paths {
-            let fastest = |text: &str| {
-                (0..3)
-                    .map(|_| {
-                        let started = std::time::Instant::now();
-                        path(text);
-                        started.elapsed()
-                    })
-                    .min()
-                    .unwrap()
-            };
-            let (small, large) = (fastest(&typed(4096)), fastest(&typed(8192)));
-            assert!(
-                large < small * 3,
-                "{name}: {small:?} -> {large:?} for doubled input"
-            );
+            crate::block::assert_linear(name, |n| path(&typed(n)), 4096);
         }
         assert_eq!(storable(&typed(4096)), "z".repeat(4096));
     }

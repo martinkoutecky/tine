@@ -26,6 +26,8 @@ const BLOCK_REQUIRED_KEYS = {
   drawer: ["kind", "name"],
   directive: ["kind", "name", "value"],
   comment: ["kind", "text"],
+  export: ["kind", "name", "content"],
+  comment_block: ["kind", "content"],
   example: ["kind", "code"],
   latex_env: ["kind", "name", "content"],
   properties: ["kind", "props"],
@@ -403,10 +405,10 @@ const FIXTURES: Record<string, Fixture> = {
     },
   },
   "org drawer directive and comment blocks": {
-    raw: "Task\n:LOGBOOK:\nCLOCK: [2026-07-06 Mon 10:00]--[2026-07-06 Mon 11:00]\n:END:\n#+CAPTION: A caption\n# a comment",
+    raw: "Task\n:LOGBOOK:\nCLOCK: [2026-07-06 Mon 10:00]--[2026-07-06 Mon 11:00]\n:END:\n#+CAPTION: A caption\n# a comment\n#+BEGIN_COMMENT\nc\n#+END_COMMENT\n#+BEGIN_EXPORT html\ne\n#+END_EXPORT",
     format: "org",
     assert(blocks, name) {
-      expectKinds(blocks, ["bullet", "drawer", "directive", "comment"], name);
+      expectKinds(blocks, ["bullet", "drawer", "directive", "comment", "comment_block", "export"], name);
       expect(blockAt(blocks, 1, "drawer", name), msg(name, "drawer fields")).toMatchObject({ name: "logbook", span: [5, 75] });
       expect(blockAt(blocks, 2, "directive", name), msg(name, "directive fields")).toMatchObject({
         name: "CAPTION",
@@ -415,7 +417,7 @@ const FIXTURES: Record<string, Fixture> = {
       });
       expect(blockAt(blocks, 3, "comment", name), msg(name, "comment fields")).toMatchObject({
         text: "a comment",
-        span: [96, 107],
+        span: [96, 108],
       });
     },
   },
@@ -608,6 +610,8 @@ function visitBlock(value: unknown, path: string, ctx: VisitCtx): void {
     case "drawer":
     case "directive":
     case "comment":
+    case "comment_block":
+    case "export":
     case "example":
     case "latex_env":
     case "hr":

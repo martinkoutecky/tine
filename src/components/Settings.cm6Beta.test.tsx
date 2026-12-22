@@ -21,6 +21,39 @@ afterEach(() => {
   setCm6EditorEnabled(false); document.body.innerHTML = ""; vi.restoreAllMocks();
 });
 
+it("the Quick Capture switch is off when unstored, stores on or off, and re-reads a first use on focus", async () => {
+  let stored: string | undefined;
+  const save = vi.spyOn(backend(), "setAppString").mockImplementation(async (_key, value) => { stored = value ?? undefined; });
+  vi.spyOn(backend(), "getAppString").mockImplementation(async (key, fallback) => key === "keep_capture_ready" ? stored ?? fallback : fallback);
+  const root = document.createElement("div");
+  document.body.append(root);
+  const dispose = render(() => <Settings />, root);
+  try {
+    openSettings("journals");
+    const search = await vi.waitFor(() => {
+      const input = root.querySelector<HTMLInputElement>(".settings-search-input");
+      expect(input).toBeTruthy();
+      return input!;
+    });
+    search.value = "Keep Quick Capture ready";
+    search.dispatchEvent(new InputEvent("input", { bubbles: true }));
+    root.querySelector<HTMLButtonElement>(".settings-search-result")!.click();
+    const toggle = await vi.waitFor(() => {
+      const found = root.querySelector<HTMLButtonElement>('[data-setting-id="settings-capture-ready"] [role="switch"]');
+      expect(found?.getAttribute("aria-checked")).toBe("false");
+      return found!;
+    });
+    stored = "on"; // Quick Capture's first show, while Settings stays open.
+    window.dispatchEvent(new Event("focus"));
+    await vi.waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("true"));
+    for (const value of ["off", "on", "off"]) {
+      toggle.click();
+      await vi.waitFor(() => expect(save).toHaveBeenLastCalledWith("keep_capture_ready", value));
+    }
+    expect(save.mock.calls.map(call => call[1])).not.toContain(null);
+  } finally { dispose(); }
+});
+
 it("Beta search explains the classic opt-out and switching back mounts a document-backed CM6 editor", async () => {
   const save = vi.spyOn(backend(), "setAppBool").mockResolvedValue();
   vi.spyOn(backend(), "getAppBool").mockImplementation(async (_key, fallback) => fallback);

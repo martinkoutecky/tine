@@ -157,6 +157,19 @@ describe.each(["textarea", "cm6"] as const)("%s commit and exit parity", kind =>
     expect(resumed.selection()).toEqual([3, 8]);
   });
 
+  it("keeps the typed caret when WebKit delivers input before window focus", () => {
+    const { editor } = mount("fox");
+    editor.select(3, 3);
+    vi.mocked(document.hasFocus).mockReturnValue(false);
+    editor.blur();
+    editor.input("foxa");
+    editor.select(4, 4);
+    editor.element.dispatchEvent(new Event("input", { bubbles: true }));
+    vi.mocked(document.hasFocus).mockReturnValue(true);
+    window.dispatchEvent(new Event("focus"));
+    expect(editor.selection()).toEqual([4, 4]);
+  });
+
   it("D6 moving to another Tine window finishes the suspended edit", () => {
     const { editor, id } = mount("TODO ship it\nsome note");
     editor.input("TODO ship it\nsome note\nSCHEDULED: <2026-07-06 Mon>");

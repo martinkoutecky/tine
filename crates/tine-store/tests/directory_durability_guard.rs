@@ -29,6 +29,7 @@ fn directory_sync_has_one_owner_and_no_discarded_result() {
     rust_files(&crate_root.join("src"), &mut files);
     rust_files(&crate_root.join("../tine-files/src"), &mut files);
     rust_files(&crate_root.join("../tine-owner/src"), &mut files);
+    rust_files(&crate_root.join("../tine-engine/src"), &mut files);
     rust_files(&crate_root.join("../../src-tauri/src"), &mut files);
     for path in files {
         if path == owner {
