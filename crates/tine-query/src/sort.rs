@@ -46,7 +46,7 @@ pub fn compare_sort_decorations(
 }
 
 /// The effective property whose folded key matches `field`, in source order.
-pub fn field_value<'a>(
+pub(crate) fn field_value<'a>(
     properties: impl IntoIterator<Item = (&'a str, &'a str)>,
     field: &str,
 ) -> Option<&'a str> {
@@ -60,16 +60,14 @@ pub fn field_value<'a>(
 
 /// The existing saved-sort property rule, independent of a row DTO.
 ///
-/// Match the effective property whose normalized key equals the requested field,
-/// lowercase its value for lexical ordering, and invoke the row kind's fallback
-/// only when no property matched. The fallback is lowercased here by the same
-/// rule, so callers provide exact row text rather than a pre-normalized shadow.
-pub fn lexical_property_sort_text<'a>(
-    properties: impl IntoIterator<Item = (&'a str, &'a str)>,
-    field: &str,
+/// Lowercase the requested field's value for lexical ordering, and invoke the row
+/// kind's fallback only when the row has none. The fallback is lowercased here by
+/// the same rule, so callers provide exact row text rather than a pre-normalized shadow.
+pub fn lexical_property_sort_text(
+    value: Option<&str>,
     fallback: impl FnOnce() -> String,
 ) -> String {
-    field_value(properties, field).map_or_else(|| fallback().to_lowercase(), str::to_lowercase)
+    value.map_or_else(|| fallback().to_lowercase(), str::to_lowercase)
 }
 
 #[cfg(test)]
@@ -105,7 +103,7 @@ mod tests {
             ("  Project_Name ", "earlier duplicate"),
             ("project-name", "ŽLUŤOUČKÝ"),
         ];
-        let present = lexical_property_sort_text(properties, "project name", || {
+        let present = lexical_property_sort_text(field_value(properties, "project name"), || {
             fallback_calls.set(fallback_calls.get() + 1);
             "unused".into()
         });
@@ -116,11 +114,10 @@ mod tests {
             "a present property never parses fallback text"
         );
 
-        let missing =
-            lexical_property_sort_text(std::iter::empty::<(&str, &str)>(), "missing", || {
-                fallback_calls.set(fallback_calls.get() + 1);
-                "VISIBLE Ä".into()
-            });
+        let missing = lexical_property_sort_text(None, || {
+            fallback_calls.set(fallback_calls.get() + 1);
+            "VISIBLE Ä".into()
+        });
         assert_eq!(missing, "visible ä");
         assert_eq!(fallback_calls.get(), 1);
     }

@@ -66,20 +66,42 @@ text omit the planning tokens from the body. These consumers use
 or building structural regions. Structural edits still use the first
 line-leading timestamp's range, which also covers CLOSED.
 
-`BlockRegions::apply` sets/removes properties and planning, strips copy metadata,
+`BlockRegions::apply` sets/removes properties and planning, strips copy metadata
+(in every spelling of its keys: `custom-id` is `custom_id`),
 projects visible body, normalizes planning, inserts drawer rows and closes a
 clock row. It uses regions for exactly the supplied raw and format. Clock value
 interpretation lives in `logbook.rs`; the actual replacement goes through the
-region door. New Org drawers follow title, accepted planning, drawer, body, or
-come first when the block opens with a quote that would swallow them; creating
-one moves no other line. Leaving the editor hoists accepted planning, and
-literal planning lookalikes remain in place. Markdown built-in identity/collapse
-metadata keeps trailer placement. Debug builds reparse edits and compare the
+region door. Leaving the editor hoists accepted planning in a block with a title;
+in a block that opens with a table, a quote, a footnote or a box, a date stays
+where it was typed. Literal planning lookalikes remain in place. Debug builds reparse edits and compare the
 header, unrelated metadata/drawers/planning and literal source slices.
+
+Where a row Tine writes stands (a property, an id, a fold, a date, a clock, the
+editor's hidden rows) is one answer, `block_regions/place.rs`, from what the
+block's first line holds:
+
+| First line | Example | Property row, date, clock |
+|---|---|---|
+| a title | `Title`, `TODO Title` | after the title and its dates |
+| no title: a table, quote, footnote, or a box that never ends | `[^1]: x` | before the content; a date after an empty first line |
+| a task, priority or heading mark, and such content on the same line | `TODO > q` | at the end of the block; the line stays whole |
+
+Markdown id, fold and list rows go to the end of the block where the parser reads
+them there, else to the place in the table. The parser is asked after the write,
+so no list of texts decides. The end is not taken right under a `>` quote, unless
+rows already stand there: under a mark the row goes after one empty line, which
+stays when the row is taken away. In Org the end of such a block is taken without an
+empty line only where a drawer would be read, so a later row never leans on an
+earlier one. An Org drawer is read only at the title or on the first line, so an
+Org property on a marked line still breaks that line. Taking the date back from a
+block without a title also takes the empty first line. A typed text that leaves no readable
+place for the block's id, such as `$$` right after `\end{align}`, is refused with a
+notice and kept in the editor (`Block.clockInParagraph.test.tsx`). One edit parses the block one to five times.
 
 A field of a block is every top-level property line with the same core
 property-key identity, and its value is the last of those lines
-(`BlockRegions::declares`). A cell, a panel and the CLI all edit it alike:
+(`BlockRegions::declares`); of several `id` lines it is the first that is not blank,
+also when a query sorts, groups or totals by `id`. A cell, a panel and the CLI all edit it alike:
 setting a new value refills every line in place, setting the shown value writes
 nothing, and clearing removes every line. A same-named line inside a quote, a
 list item, a box or code stays. `id` lines are never merged into one; a cell edits
@@ -237,8 +259,9 @@ editing session (#865, OG `extensions/code.cljs` `render!`). The next Escape
 uses ordinary raw-editor block selection. Both Markdown and Org use this owner.
 
 Unit cost: no new persisted record, index or transport. Edits are bounded to one
-block; cached optimized edits need zero ownership parses, raw entry points need
-one, and changed debug edits add a preservation reparse. No page/graph parse.
+block; an edit of an existing row on cached regions needs zero ownership parses, a
+new row the parses its place asks for, raw entry points one more, and changed debug
+edits add a preservation reparse. No page/graph parse.
 Publication's format-bearing raw identity lookups currently parse once per call;
 they do not reuse the already-parsed document block's regions.
 

@@ -9,6 +9,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 ## [Unreleased]
 
 ### Changed
+- Folding, colouring or dating a block that is a table, a quote box or a footnote no longer writes into it: the row goes above the content, or below it for a fold. On a task or heading whose own line opens a table, a box or a quote (`TODO | a |`), the row goes to the end of the block and the line stays whole, in Org except for properties. Under a `>` quote or a footnote an empty line goes before the row.
+- A footnote or a definition list can be typed into a block that other blocks refer to, and **Copy block reference** works on it.
+- A date typed below a table, quote or box that opens its block stays where you typed it.
+- Editing a query keeps the parts Tine cannot read as you wrote them.
+- A query table sorts, groups and totals by the `id` its cell shows, the first one that is not blank.
+- Applying a template drops `custom-id` and `template_including_parent` too, the other spellings of rows it already dropped.
+- `tine journal 2026-05-04` is 4 May whatever the graph's date format, and `yesterday` and `-7d` work too, as in `--journal=`.
 - When a block has a property on several lines, the last line is its value everywhere, and an edit in a table or panel changes all of its lines.
 - Renaming a table column to a name some rows already use, also as `due_date` beside `due-date`, now refuses and names where. A rename also follows the field in formulas, filters and grouping that spell it another way.
 - A table column named like one of Logseq's own properties, such as `Created At`, no longer adds that property to a row that does not have it.

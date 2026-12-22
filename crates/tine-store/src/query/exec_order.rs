@@ -5,8 +5,9 @@
 
 use tine_config::date::JournalDate;
 use tine_names::{PageEntry, PageKind};
-use tine_query::sort::{field_value, lexical_property_sort_text, SortDecor};
+use tine_query::sort::{lexical_property_sort_text, SortDecor};
 use tine_query::statistics::StatisticsFold;
+use tine_text::block_text::declared_property_value;
 use tine_text::doc::DocBlock;
 
 /// Preserve OG's pulled attribute types for an advanced result transform.
@@ -69,12 +70,10 @@ pub(super) fn base_order(a: &PageEntry, b: &PageEntry) -> std::cmp::Ordering {
         .then_with(|| a.rel_path_str().as_bytes().cmp(b.rel_path_str().as_bytes()))
 }
 
-fn property_owned(properties: &[(String, String)], field: &str) -> Option<String> {
-    field_value(
-        properties.iter().map(|(k, v)| (k.as_str(), v.as_str())),
-        field,
-    )
-    .map(str::to_owned)
+/// The value a cell shows of `field`: sorting, grouping and totals read this one.
+fn property<'a>(properties: &'a [(String, String)], field: &str) -> Option<&'a str> {
+    let rows = properties.iter().map(|(k, v)| (k.as_str(), v.as_str()));
+    declared_property_value(rows, field)
 }
 
 /// One row's aggregate inputs: `count` reads no value; every other function
@@ -88,7 +87,7 @@ pub(super) fn statistics_values(
         .iter()
         .map(|(field, op)| match op {
             tine_query::ir::AggFn::Count => None,
-            _ => property_owned(properties, field.as_str()),
+            _ => property(properties, field.as_str()).map(str::to_owned),
         })
         .collect()
 }
@@ -102,10 +101,8 @@ pub(super) fn statistics_keys(
         None => Vec::new(),
         Some(field) if field.starts_with("formula:") => Vec::new(),
         Some(field) => special(field).unwrap_or_else(|| {
-            vec![property_owned(
-                properties,
-                field.strip_prefix("prop:").unwrap_or(field),
-            )]
+            let field = field.strip_prefix("prop:").unwrap_or(field);
+            vec![property(properties, field).map(str::to_owned)]
         }),
     };
     if keys.is_empty() {
@@ -143,11 +140,7 @@ pub(crate) fn block_sort_decor(
                 .map_or_else(|| "~".to_string(), str::to_owned),
         ),
         _ => SortDecor::Text(lexical_property_sort_text(
-            projection
-                .properties()
-                .iter()
-                .map(|(key, value)| (key.as_str(), value.as_str())),
-            field,
+            property(projection.properties(), field),
             || {
                 block
                     .visible_text()
@@ -180,10 +173,7 @@ pub(crate) fn page_sort_decor(
         "day" | "journal-day" | "journal_day" => SortDecor::Num(entry.date_key.unwrap_or(i64::MIN)),
         _ if is_recency_field(field) => SortDecor::Num(page_recency),
         _ => SortDecor::Text(lexical_property_sort_text(
-            properties
-                .iter()
-                .map(|(key, value)| (key.as_str(), value.as_str())),
-            field,
+            property(properties, field),
             || entry.name.clone(),
         )),
     }

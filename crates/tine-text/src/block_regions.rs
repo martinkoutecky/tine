@@ -25,11 +25,13 @@ use tine_base::property_key::fold_property_key;
 
 mod fold;
 mod page;
+mod place;
 mod preservation;
 mod property_drawers;
 mod scan;
 pub use fold::FoldState;
 pub use page::{parse_document, set_page_properties};
+use place::Opening;
 pub use scan::{top_level_render_planning, RenderPlanning};
 use scan::{visit_blocks, PlanningScan};
 
@@ -470,20 +472,23 @@ pub(crate) fn trimmed_range(raw: &str, range: Range) -> Range {
 
 /// Parse one raw block with the same read render uses. No page work.
 pub fn parse(raw: &str, is_org: bool) -> BlockRegions {
-    #[cfg(not(target_arch = "wasm32"))]
-    let text = match std::panic::catch_unwind(|| BlockText::titled(raw, text_format(is_org))) {
-        Ok(text) => text,
-        Err(_) => {
-            return BlockRegions {
-                literals: vec![Range(0, raw.len())],
-                quarantined: true,
-                ..BlockRegions::default()
-            }
-        }
+    let Some(text) = read(raw, is_org) else {
+        return BlockRegions {
+            literals: vec![Range(0, raw.len())],
+            quarantined: true,
+            ..BlockRegions::default()
+        };
     };
-    #[cfg(target_arch = "wasm32")]
-    let text = BlockText::titled(raw, text_format(is_org));
     from_blocks(raw, is_org, &text)
+}
+
+/// One parse, or `None` for text the parser panics on (in the browser that ends the call).
+fn read(raw: &str, is_org: bool) -> Option<BlockText> {
+    let text = || BlockText::titled(raw, text_format(is_org));
+    #[cfg(not(target_arch = "wasm32"))]
+    return std::panic::catch_unwind(text).ok();
+    #[cfg(target_arch = "wasm32")]
+    Some(text())
 }
 
 /// Derive regions from render's existing read of `raw`; O(block bytes), zero parses.
@@ -803,7 +808,10 @@ impl BlockRegions {
             .chain(open.filter(|p| !scheduled(p)))
             .collect();
         let at = self.title_end(raw, org);
-        if entries.is_empty() || entries.iter().any(|p| p.line.0 < at) {
+        if entries.is_empty()
+            || entries.iter().any(|p| p.line.0 < at)
+            || self.opening(raw, org) != Opening::Title
+        {
             return raw.to_string();
         }
         let mut text = entries
@@ -819,18 +827,9 @@ impl BlockRegions {
         if let Some((_, replacement)) = edits.iter_mut().find(|(r, _)| r.0 == at) {
             *replacement = text;
         } else {
-            edits.push((Range(at, at), Self::planning_line(raw, at, text)));
+            edits.push((Range(at, at), Self::below_title_line(raw, at, &text)));
         }
         splice(raw, edits)
-    }
-    /// Planning written where a block without title text begins goes after an
-    /// empty first line: a block's first line is its title, and Logseq takes no date from it.
-    fn planning_line(raw: &str, at: usize, text: String) -> String {
-        if at == 0 {
-            format!("{}{text}", newline(raw))
-        } else {
-            text
-        }
     }
     /// Where rows after the title go: after lsdoc's headline, or around a
     /// container the block opens with.
@@ -841,7 +840,13 @@ impl BlockRegions {
         // If the first thing is a literal container, insert after it, never into it.
         if let Some(r) = self.literals.iter().find(|r| r.0 == lead) {
             whole_line(raw, *r).1
-        } else if !org && self.drawers.iter().any(|d| d.range.0 == lead) {
+        } else if let Some(d) = (self.drawers.iter()).find(|d| !org && d.range.0 == lead) {
+            // On a task's or heading's own line: after it, or the row would
+            // come before the marker.
+            let header = &self.header;
+            if header.marker.is_some() || header.priority.is_some() || header.heading.is_some() {
+                return whole_line(raw, d.range).1;
+            }
             // A Markdown block that opens with a drawer (`- :LOGBOOK:`) has no
             // title: metadata goes before the drawer, never into it. Properties
             // follow OG `frontend.util.property/insert-property`, which prepends
@@ -859,13 +864,11 @@ impl BlockRegions {
         }
     }
     pub(crate) fn head_end(&self, raw: &str, org: bool) -> usize {
-        let mut at = self.title_end(raw, org);
-        loop {
-            if let Some(p) = self.planning.iter().find(|p| p.line.0 == at) {
-                at = p.line.1;
-            } else {
-                break;
-            }
+        self.after_planning(self.title_end(raw, org))
+    }
+    fn after_planning(&self, mut at: usize) -> usize {
+        while let Some(p) = self.planning.iter().find(|p| p.line.0 == at) {
+            at = p.line.1;
         }
         at
     }
@@ -889,25 +892,30 @@ impl BlockRegions {
         if self.quarantined {
             return Err("Drawer reattachment refused: block parsing is quarantined".into());
         }
-        let mut at = self.head_end(raw, org);
+        let opening = self.opening(raw, org);
         // A titleless Org PROPERTIES drawer starts on the first line. The
         // title heuristic points inside it; never insert between its rows.
-        if let Some(r) = self.property_regions.iter().find(|r| r.0 <= at && at < r.1) {
-            at = r.1;
-        }
+        let clear = |at: usize| {
+            (self.property_regions.iter())
+                .find(|r| r.0 <= at && at < r.1)
+                .map_or(at, |r| r.1)
+        };
         // Verify ownership, not spelling: lazy quotes/lists and other parser
         // containers can consume an otherwise byte-perfect restored drawer.
         // Also retain every existing property (including primary ownership and
         // id) and drawer. This runs in release as well as debug builds.
-        let canonical = self.inserted(raw, at, drawer);
-        if self.insertion_preserves_metadata(raw, org, drawer, &canonical) {
-            return Ok(canonical);
+        let keeps = |out: &String| self.insertion_preserves_metadata(raw, org, drawer, out);
+        if opening == Opening::Marked {
+            if let Some(out) = self.at_end(raw, org, drawer, true).filter(keeps) {
+                return Ok(out);
+            }
         }
-        // A drawer before a container cannot be its lazy continuation. Try this
-        // parser-verified layout without maintaining a syntax allowlist.
-        let before = self.inserted(raw, 0, drawer);
-        if self.insertion_preserves_metadata(raw, org, drawer, &before) {
-            return Ok(before);
+        let title = clear(self.row_place(raw, org, &opening));
+        for at in [title, clear(self.head_end(raw, org)), 0] {
+            let out = self.inserted(raw, at, drawer);
+            if keeps(&out) {
+                return Ok(out);
+            }
         }
         Err("Drawer reattachment refused: metadata ownership would change".into())
     }
@@ -1031,61 +1039,39 @@ impl BlockRegions {
                     .ok_or("Properties drawer has no parser-owned closer")?;
                 (close, lines.to_string())
             } else {
-                // After the title and its planning; before a quote the block
-                // opens with, which would swallow it. No other line moves.
                 let raw = splice(raw, edits);
                 let text = format!(":PROPERTIES:{}{lines}{row_end}:END:", newline(&raw));
-                let out = self.inserted(&raw, parse(&raw, org).head_end(&raw, org), &text);
-                let owned = parse(&out, org).own_org_region(&out).is_some();
-                return Ok(if owned {
-                    out
-                } else {
-                    self.inserted(&raw, 0, &text)
+                let regions = parse(&raw, org);
+                let at = regions.row_place(&raw, org, &regions.opening(&raw, org));
+                let out = self.inserted(&raw, at, &text);
+                // A drawer is the block's own at the title or on the first line.
+                return Ok(match parse(&out, org).own_org_region(&out) {
+                    Some(_) => out,
+                    None => self.inserted(&raw, 0, &text),
                 });
             }
         } else {
-            // New metadata goes before a quote, never after it, where the quote
-            // swallows it as a lazy line: above a titleless quote's first line, and
-            // after the title of a block that ends in a quote (GH #721 F3).
-            let quote = if self.literal_at(0) {
-                None
-            } else {
-                crate::swallowed_rows::quote_tail(raw)
-            };
-            let ends_in_quote = quote.as_ref().is_some_and(|t| t.start.is_some());
-            let at = if self.literal_at(0) || (trailer && !ends_in_quote) {
-                raw.len()
-            } else if let Some(first) = quote
-                .as_ref()
-                .and_then(|t| t.titleless)
-                .filter(|_| ends_in_quote || !trailer)
-            {
-                first
-            } else {
-                // After the head properties, but not a property region the final
-                // quote swallowed or follows.
-                let (head, limit) = (
-                    self.head_end(raw, org),
-                    quote.as_ref().and_then(|t| t.start).unwrap_or(usize::MAX),
-                );
-                let head_reg = self
-                    .property_regions
-                    .iter()
-                    .enumerate()
-                    .find(|(_, r)| r.1 <= limit && at_head(raw, head, r.0));
-                head_reg.map_or(head, |(idx, r)| {
-                    let tail = self
-                        .properties
-                        .iter()
-                        .filter(|p| p.primary && p.region == idx);
-                    let drawer = self.properties_drawer_at(raw, r.0)
-                        && self.insertion_close(raw, idx).is_some();
-                    tail.map(|p| p.line.1)
-                        .max()
-                        .unwrap_or(if drawer { head } else { r.1 })
-                })
-            };
-            (at, lines.to_string())
+            let opening = self.opening(raw, org);
+            if trailer || self.literal_at(0) || opening == Opening::Marked {
+                // Rows taken out of a final quote were the block's last lines.
+                let kept = splice(raw, edits.clone());
+                if let Some(out) = self.at_end(&kept, org, lines, opening == Opening::Marked) {
+                    return Ok(out);
+                }
+            }
+            // After the properties that already stand there.
+            let head = self.row_place(raw, org, &opening);
+            let group =
+                (self.property_regions.iter().enumerate()).find(|(_, r)| at_head(raw, head, r.0));
+            let at = group.map_or(head, |(idx, r)| {
+                let tail = (self.properties.iter()).filter(|p| p.primary && p.region == idx);
+                let drawer =
+                    self.properties_drawer_at(raw, r.0) && self.insertion_close(raw, idx).is_some();
+                tail.map(|p| p.line.1)
+                    .max()
+                    .unwrap_or(if drawer { head } else { r.1 })
+            });
+            (at, lines.strip_suffix('\r').unwrap_or(lines).to_string())
         };
         let prefix = if at > 0 && !raw[..at].ends_with('\n') {
             newline(raw)
@@ -1212,24 +1198,19 @@ impl BlockRegions {
                         );
                         splice(raw, edits)
                     } else {
-                        let at = self.title_end(raw, org);
-                        self.inserted(raw, at, &Self::planning_line(raw, at, text))
+                        self.write_planning(raw, org, &which, &text)
                     }
                 } else {
-                    splice(
-                        raw,
-                        matches
-                            .iter()
-                            .map(|p| (Self::planning_removal(raw, p), String::new()))
-                            .collect(),
-                    )
+                    let edits = matches
+                        .iter()
+                        .map(|p| (Self::planning_removal(raw, p), String::new()));
+                    self.without_planning_line(raw, org, &splice(raw, edits.collect()))
                 }
             }
             Edit::StripCopy { template } => {
                 let keys = crate::property_keys::STRIP_COPY_KEYS[usize::from(template)];
                 self.remove_properties(raw, org, &|p| {
-                    keys.iter()
-                        .any(|k| p.key_range.slice(raw).eq_ignore_ascii_case(k))
+                    keys.iter().any(|k| same_field(p.key_range.slice(raw), k))
                 })
             }
             Edit::Visible => {

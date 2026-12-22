@@ -1295,3 +1295,73 @@ fn a_page_hop_prints_as_the_page_row_itself_at_page() {
         assert!(saved.contains(page), "{block} (macro): {saved}");
     }
 }
+
+/// A part of a `{{query}}` Tine cannot read is kept as written when another
+/// part changes, whatever the part is, and never reads as an empty list.
+#[test]
+fn a_part_that_cannot_be_read_survives_an_edit_of_another_part_byte_for_byte() {
+    let mut parts: Vec<String> = Vec::new();
+    for list in [
+        "[2026Plan Old]",
+        "[2024-01-01  Old]",
+        "#{Old Old}",
+        "[a (b)]",
+        "[1.2.3, \"x y\"]",
+    ] {
+        parts.extend(["task", "priority", "page-tags"].map(|head| format!("({head} {list})")));
+    }
+    parts.extend(
+        [
+            "(unknown-head  \"a  b\" [[C]])",
+            "(between -7d)",
+            "(property)",
+            "(namespace)",
+            "(page)",
+            "(page-property)",
+            "(not (task [2026Plan]))",
+            "(all-page-tags x)",
+        ]
+        .map(String::from),
+    );
+    let format = JournalFormat::default();
+    let day = JournalDate::from_ordinal(20261224);
+    let (mut lost, mut driven) = (Vec::new(), 0);
+    for part in &parts {
+        for (written, edited) in [
+            (
+                format!("(and {part} (task TODO))"),
+                format!("(and {part} (task DOING))"),
+            ),
+            (
+                format!("(and (task TODO) {part})"),
+                format!("(and (task DOING) {part})"),
+            ),
+            (
+                format!("(or (task TODO) (and {part} [[P]]))"),
+                format!("(or (task DOING) (and {part} [[P]]))"),
+            ),
+        ] {
+            let (mut query, view) = crate::og::parse_og(&written, day, &format);
+            if !format!("{:?}", query.filter).contains("Raw") {
+                continue; // Read whole: the ordinary printer's tests cover it.
+            }
+            driven += 1;
+            let doing = crate::og::parse_og("(task DOING)", day, &format).0.filter;
+            let (Filter::And { items } | Filter::Or { items }) = &mut query.filter else {
+                panic!("{written}: {:?}", query.filter);
+            };
+            let task = |f: &Filter| crate::og::parse_og("(task TODO)", day, &format).0.filter == *f;
+            let at = items
+                .iter()
+                .position(task)
+                .unwrap_or_else(|| panic!("{written}: {items:?}"));
+            items[at] = doing;
+            let printed = super::print_og(&query, &view, false, &format);
+            if printed.as_deref().ok() != Some(edited.as_str()) {
+                lost.push(format!("{written} -> {printed:?}"));
+            }
+        }
+    }
+    assert!(driven > 40, "{driven} unread parts");
+    assert!(lost.is_empty(), "{}", lost.join("\n"));
+}

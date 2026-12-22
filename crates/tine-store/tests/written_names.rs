@@ -463,6 +463,28 @@ fn slash_wrapped_title_page_does_not_hide_journal_from_feed() {
     }
 }
 
+/// A command-line date is a date token, read as a query bound is: a strict
+/// `YYYY-MM-DD` is that day in every graph, any other text goes by the titles.
+#[test]
+fn a_journal_argument_in_iso_form_is_that_day_under_a_crossed_title_format() {
+    use tine_config::date::JournalFormat;
+    use tine_names::{read_journal_argument, Day};
+    let fmt = JournalFormat::new(None, Some("yyyy-dd-MM"));
+    let today = Day::from_ordinal(20261224).unwrap();
+    for (text, day) in [
+        ("2026-05-04", 20260504),
+        ("2026-31-12", 20261231),
+        ("2026-5-4", 20260405),
+        ("2026_05_04", 20260504),
+        ("today", 20261224),
+        ("yesterday", 20261223),
+    ] {
+        let read = read_journal_argument(Some(text), &fmt, today).unwrap();
+        assert_eq!(read, Day::from_ordinal(day).unwrap(), "{text}");
+    }
+    assert!(read_journal_argument(Some("no date"), &fmt, today).is_err());
+}
+
 #[test]
 fn cli_journal_argument_matches_written_on_crossed_formats() {
     use tine_names::Day;

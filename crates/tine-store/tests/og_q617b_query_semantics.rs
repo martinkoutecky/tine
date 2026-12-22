@@ -821,3 +821,93 @@ fn journal_result_groups_run_newest_first_when_no_sort_is_given() {
         ]
     );
 }
+
+/// A head without its argument adds no condition inside a group, as OG builds
+/// no clause for it: the rest of the query still runs. Alone it is reported.
+#[test]
+fn a_head_without_its_argument_adds_no_condition_beside_a_readable_one() {
+    let _integration_guard = crate::integration_lock();
+    let (_dir, graph) = fixture();
+    let todo = set(&graph, "(task TODO)");
+    assert_eq!(todo.len(), 3, "{todo:?}");
+    for head in ["property", "namespace", "page", "page-property"] {
+        for q in [
+            format!("(and (task TODO) ({head}))"),
+            format!("(and ({head}) (task TODO))"),
+            format!("(or (task TODO) ({head}))"),
+        ] {
+            assert_eq!(set(&graph, &q), todo, "{q}");
+        }
+        let today = tine_config::date::JournalDate::today();
+        let input = QueryInput::MacroQuery;
+        let alone = parse_query_input(&format!("({head})"), input, today, Registry::none()).0;
+        assert!(alone.is_invalid(), "({head})");
+    }
+}
+
+/// Sorting, grouping and totals read the id the cell shows: the first that is
+/// not blank. The other `id` lines stay where they are.
+#[test]
+fn sorting_and_grouping_by_id_use_the_id_the_cell_shows_in_markdown_and_org() {
+    let _integration_guard = crate::integration_lock();
+    for org in [false, true] {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir(dir.path().join("pages")).unwrap();
+        std::fs::create_dir(dir.path().join("journals")).unwrap();
+        let mut text = String::new();
+        for (title, ids) in [
+            ("two", ["b2", "z4"]),
+            ("first", ["", "a1"]),
+            ("last", ["c3", ""]),
+        ] {
+            text += &match org {
+                false => format!("- TODO {title}\n  id:: {}\n  id:: {}\n", ids[0], ids[1]),
+                true => format!(
+                    "* TODO {title}\n:PROPERTIES:\n:id: {}\n:id: {}\n:END:\n",
+                    ids[0], ids[1]
+                ),
+            };
+        }
+        let file = dir
+            .path()
+            .join(if org { "pages/Ids.org" } else { "pages/Ids.md" });
+        std::fs::write(&file, &text).unwrap();
+        let store = Store::open(dir.path(), Default::default()).unwrap().0;
+        let graph = store.whole_graph().unwrap();
+        let (query, view) = parse_query_input(
+            "(and (task TODO) (sort-by id asc) (group-by id) (aggregate count))",
+            QueryInput::MacroQuery,
+            tine_config::date::JournalDate::today(),
+            Registry::none(),
+        );
+        let context = ExecutionContext::default();
+        let request = IrRequest::Run {
+            query: &query,
+            view: &view,
+            context: &context,
+        };
+        let answer = graph.query_ir(request, &tine_store::Cancel::default());
+        let IrAnswer::Result(result) = answer.map(|a| a.expect("never cancelled")).unwrap() else {
+            panic!("query_ir(Run) returns a result");
+        };
+        let QueryRows::Block { groups } = result.rows else {
+            panic!("block rows");
+        };
+        // What a cell shows of each row, in result order.
+        let cells: Vec<String> = (groups.iter().flat_map(|g| &g.blocks))
+            .map(|b| {
+                let mut ids = b.properties.iter().filter(|(key, _)| key == "id");
+                ids.find(|(_, v)| !v.trim().is_empty()).unwrap().1.clone()
+            })
+            .collect();
+        assert_eq!(cells, ["a1", "b2", "c3"], "org {org}");
+        let stats = result.statistics.unwrap().groups.unwrap();
+        let mut keys: Vec<_> = (stats.iter())
+            .map(|g| (g.key.clone().unwrap_or_default(), g.count))
+            .collect();
+        keys.sort();
+        let expected = cells.iter().map(|id| (id.clone(), 1)).collect::<Vec<_>>();
+        assert_eq!(keys, expected, "org {org}");
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), text);
+    }
+}

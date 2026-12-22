@@ -410,9 +410,9 @@ export function visibleOffsetToRawByte(raw: string, visibleOffset: number, hide:
 export function joinProps(visible: string, hidden: string, format: PropFormat = "md", source?: string, hide: HidePolicy = BUILTIN_HIDE): string {
   // `hide` is the policy that split `hidden` from `source`: the splice re-splits with it.
   if (source !== undefined) return editorTextJoin(visible, hidden, format, source, policyText(hide));
-  // The kernel places the rows: at the end of the block's own property group,
-  // else before a final quote (its lazy continuation would swallow them), else
-  // below the body (REG-HIDDEN-PROPS-STAY-IN-THE-GROUP, GH #684, #721 F3).
+  // The kernel places the rows: at the end of the block's own property group, else
+  // at the end of the block where its reader finds them, else after the title, or before
+  // the content of a block without one (REG-HIDDEN-PROPS-STAY-IN-THE-GROUP, GH #684, #721 F3).
   return editorTextJoin(visible, hidden, format);
 }
 /** Save an edit session's `visible` text over `source` with its `hidden` part, and say what the session shows next.

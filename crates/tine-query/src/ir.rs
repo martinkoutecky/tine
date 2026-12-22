@@ -361,7 +361,8 @@ pub enum Filter {
     Off {
         inner: Box<Filter>,
     },
-    /// An unparsed or unknown span. ALWAYS paired with a diagnostic.
+    /// An unparsed or unknown span. ALWAYS paired with a diagnostic, except OG's
+    /// dropped clause ([`Filter::is_dropped_clause`]), which is no error.
     ///
     /// **Lossless by contract (§4.3.2, R4).** `text` is the exact UTF-8 payload
     /// the author wrote and `kind` is the diagnostic that rejected it; both
@@ -475,18 +476,21 @@ impl Filter {
     /// it adds no condition. It stays in the tree so the form prints back as
     /// written, and [`Query::evaluable_filter`] removes it exactly like a
     /// disabled subtree — for an OG source only: Tine's own dialect reads
-    /// `task in ()` literally (an empty set, matching nothing).
+    /// `task in ()` literally (an empty set, matching nothing). Any other head
+    /// without its argument, `(property)`, is kept as its text and dropped too.
     pub fn is_dropped_clause(&self) -> bool {
-        matches!(
-            self,
+        match self {
+            Filter::Raw { kind, .. } => *kind == DiagnosticKind::NotApplicable,
             Filter::Leaf {
-                leaf: Leaf::Attr {
-                    attr: Attr::Task | Attr::Priority,
-                    op: CmpOp::In,
-                    value: Value::List { items },
-                },
-            } if items.is_empty()
-        )
+                leaf:
+                    Leaf::Attr {
+                        attr: Attr::Task | Attr::Priority,
+                        op: CmpOp::In,
+                        value: Value::List { items },
+                    },
+            } => items.is_empty(),
+            _ => false,
+        }
     }
 
     /// Whether any node of the tree is an `Off` subtree.
