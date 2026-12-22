@@ -271,7 +271,7 @@ mod tests {
     #[test]
     fn published_and_printed_hiccup_match_the_shared_sanitizer() {
         for (name, hiccup, html, _) in super::super::tests::hiccup_sanitize_cases() {
-            let want = tine_names::html_sanitize::sanitize(&html);
+            let want = tine_names::html_sanitize::sanitize(&html, false);
             let dir = tempfile::tempdir().unwrap();
             fs::create_dir_all(dir.path().join("pages")).unwrap();
             fs::write(
@@ -716,7 +716,7 @@ fn export_snippets_keep_everything_but_scripts() {
         files: None,
     };
     for snippet in html_snippets {
-        let want = tine_names::html_sanitize::sanitize_snippet(snippet);
+        let want = tine_names::html_sanitize::sanitize(snippet, true);
         let raw = format!("@@html: {snippet}@@");
         for org in [false, true] {
             let got = render_body_html(&body_blocks(&raw, org), org, &ctx, 0);

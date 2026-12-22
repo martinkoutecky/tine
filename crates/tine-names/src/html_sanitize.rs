@@ -5,7 +5,7 @@
 //! tags, per-tag attributes, colour-only style properties, and URL schemes, plus
 //! `export` fields (`linkRel`, `denyDataAttributes`) for static publication, and
 //! `export.snippet`, the wider list for an `@@html: ...@@` snippet, which keeps
-//! everything but scripts ([`sanitize_snippet`], D-20261222-XHT).
+//! everything but scripts ([`sanitize`], D-20261222-XHT).
 //! Media tags (`audio`/`video`/`source`) follow OG 6e7afa8eb's raw-HTML DOMPurify path
 //! (src/main/frontend/security.cljs:5-11, components/block.cljs:3258-3261); keep the set
 //! bounded to media, never iframe/object/embed. `autoplay` stays absent.
@@ -276,20 +276,17 @@ fn is_data_url(value: &str) -> bool {
 /// Sanitize HTML typed in a note, or transcribed Hiccup, to the shared
 /// allowlist. Event handlers, `<iframe>`/`<script>`, and `javascript:` URIs are
 /// stripped; `style` keeps only colour declarations; `href`/`src` are limited
-/// to safe schemes.
-pub fn sanitize(html: &str) -> String {
-    clean(html, &policy().typed)
-}
-
-/// Sanitize a block's HTML that holds export snippets: everything stays but
-/// scripts, event handlers and script links (D-20261222-XHT). Which site a kept `<iframe>` may load is
-/// the published page's own `frame-src`; print loads none.
-pub fn sanitize_snippet(html: &str) -> String {
-    clean(html, &policy().export.snippet)
-}
-
-fn clean(html: &str, kept: &'static Kept) -> String {
+/// to safe schemes. With `snippet`, a block's HTML that holds export snippets:
+/// everything stays but scripts, event handlers and script links
+/// (D-20261222-XHT). Which site a kept `<iframe>` may load is the published
+/// page's own `frame-src`; print loads none.
+pub fn sanitize(html: &str, snippet: bool) -> String {
     let export = &policy().export;
+    let kept = if snippet {
+        &export.snippet
+    } else {
+        &policy().typed
+    };
     let set = |names: &'static [String]| names.iter().map(String::as_str).collect::<HashSet<_>>();
     let mut generic = set(&kept.generic_attributes);
     generic.insert("style");
@@ -341,8 +338,14 @@ fn clean(html: &str, kept: &'static Kept) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{sanitize, sanitize_snippet};
     use serde::Deserialize;
+
+    fn sanitize(html: &str) -> String {
+        super::sanitize(html, false)
+    }
+    fn sanitize_snippet(html: &str) -> String {
+        super::sanitize(html, true)
+    }
 
     /// The colour rule's `\s` class is the outline's one JavaScript
     /// whitespace set, for every char.

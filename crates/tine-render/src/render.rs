@@ -407,10 +407,10 @@ fn render_body_html(blocks: &[Block], org: bool, ctx: &Ctx, depth: u8) -> String
             out.push_str(&format!("<span class=\"{cls}\">{l}{}{r}</span>", esc(tex)));
         }
         fn raw_html(&mut self, raw: &str, out: &mut String) {
-            out.push_str(&tine_names::html_sanitize::sanitize(raw));
+            out.push_str(&tine_names::html_sanitize::sanitize(raw, false));
         }
         fn hiccup_rendered(&mut self, out: &mut String, start: usize) {
-            let clean = tine_names::html_sanitize::sanitize(&out[start..]);
+            let clean = tine_names::html_sanitize::sanitize(&out[start..], false);
             out.truncate(start);
             out.push_str(&clean);
         }
@@ -535,7 +535,7 @@ fn render_body_html(blocks: &[Block], org: bool, ctx: &Ctx, depth: u8) -> String
     // The only way out for a raw snippet. Cleaning the block at once lets a tag
     // open in one snippet and close in another; an unclosed one ends here.
     if hooks.snippet {
-        tine_names::html_sanitize::sanitize_snippet(&html)
+        tine_names::html_sanitize::sanitize(&html, true)
     } else {
         html
     }
@@ -2260,7 +2260,7 @@ mod tests {
     #[test]
     fn hiccup_export_equals_the_shared_sanitizer() {
         for (name, hiccup, html, must_contain) in hiccup_sanitize_cases() {
-            let want = tine_names::html_sanitize::sanitize(&html);
+            let want = tine_names::html_sanitize::sanitize(&html, false);
             for needle in &must_contain {
                 assert!(
                     want.contains(needle.as_str()),

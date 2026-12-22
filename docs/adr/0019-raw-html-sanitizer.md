@@ -154,7 +154,7 @@ lsdoc is untouched.
   `<script>`, no event-handler attribute, no script link. Tables, any `style`,
   `<style>`, inline SVG and MathML, headings, lists, form fields and frames stay.
   Writing the marker is a deliberate act, and Logseq's own rule for a snippet
-  (DOMPurify's defaults plus `iframe`) is as wide. `html_sanitize::sanitize_snippet`
+  (DOMPurify's defaults plus `iframe`) is as wide. `html_sanitize::sanitize` with `snippet`
   applies it to published pages, print, PDF and sheet cells.
 - **The wider list is data in the one policy file** (`export.snippet`), with the
   same reader, link rule (`ExportUrl`) and `data:` rule as the typed list. It is
