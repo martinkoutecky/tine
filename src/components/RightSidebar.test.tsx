@@ -4,7 +4,7 @@ import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { editingId, endEdit, startEditing } from "../document/editorController";
 import { initParser } from "../text/parse";
-import { blockRef, blockPositionRef, ensureBlockId, flushAll, isDirty, pageByName, resetStore } from "../document";
+import { blockRef, blockPositionRef, ensureBlockId, flushAll, isDirty, loadedPage, resetStore } from "../document";
 import { bindTestHost } from "../document/host/wiring.test.support";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
@@ -220,7 +220,7 @@ describe("reopening a sidebar block", () => {
       await expect.poll(() => getPage.mock.calls).toEqual([[name, "page"]]);
       await expect.poll(() => root.textContent).toContain("This block is no longer available.");
       expect(root.textContent).not.toContain(winner.blocks[0].raw);
-      expect(pageByName(name)?.id).toBe(other.id);
+      expect(loadedPage(name)?.id).toBe(other.id);
       expect(editingId()).toBe(other.blocks[0].id);
     } finally {
       dispose();
@@ -448,7 +448,7 @@ describe("right sidebar collection disclosures", () => {
     try {
       await vi.waitFor(() => {
         expect(root.textContent).toContain("Noncanonical exact content");
-        expect(pageByName(page.name)?.id).toBe("pages/duplicates/Sidebar test.md");
+        expect(loadedPage(page.name)?.id).toBe("pages/duplicates/Sidebar test.md");
       });
       expect(getPageByPath).toHaveBeenCalledWith("pages/duplicates/Sidebar test.md");
       expect(getPage).not.toHaveBeenCalled();
@@ -662,7 +662,7 @@ describe("right sidebar page with nothing to type into (GH #483)", () => {
     try {
       await vi.waitFor(() => expect(backend().getPageByPath).toHaveBeenCalledWith("pages/Missing pinned page.md"));
       await new Promise<void>(resolve => queueMicrotask(resolve));
-      expect(pageByName("Missing pinned page")).toBeUndefined();
+      expect(loadedPage("Missing pinned page")).toBeUndefined();
       expect(root.querySelector(".right-sidebar .ls-block")).toBeNull();
     } finally { dispose(); }
   });
@@ -671,7 +671,7 @@ describe("right sidebar page with nothing to type into (GH #483)", () => {
     const { root, dispose } = mount([{ kind: "page", name: "Unreadable page", pageKind: "page" }]);
     try {
       await vi.waitFor(() => expect(root.textContent).toContain("Could not load this sidebar page"));
-      expect(pageByName("Unreadable page")).toBeUndefined();
+      expect(loadedPage("Unreadable page")).toBeUndefined();
       expect(root.querySelector(".right-sidebar .ls-block")).toBeNull();
     } finally { dispose(); }
   });

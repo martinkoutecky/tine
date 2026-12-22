@@ -8,7 +8,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { initParser } from "../text/parse";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { layoutPaneIds, paneRouter, resetPaneLayoutToSingle } from "../navigation/panes";
 import { rightSidebar, setRightSidebar } from "../ui";
@@ -51,7 +51,7 @@ function mountBullet(): { bullet: HTMLElement; dispose: () => void } {
   const host = document.createElement("div");
   document.body.appendChild(host);
   const dispose = render(
-    () => <For each={pageByName("Bullets")?.roots ?? []}>{(id) => <Block id={id} />}</For>,
+    () => <For each={loadedPage("Bullets")?.roots ?? []}>{(id) => <Block id={id} />}</For>,
     host,
   );
   return {

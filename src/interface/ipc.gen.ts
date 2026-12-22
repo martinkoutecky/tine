@@ -412,6 +412,7 @@ view_rev: GraphRev | null,
  */
 unreadable?: Array<string>, };
 export type Field = string;
+export type FilePurpose = "link" | "link-agreed" | "link-agreed-remember";
 export type FileRev = string;
 export type Filter = { "kind": "and", items: Array<Filter>, } | { "kind": "or", items: Array<Filter>, } | { "kind": "not", inner: Filter, } | { "kind": "leaf", leaf: Leaf, } | { "kind": "off", inner: Filter, } | { "kind": "raw", text: string, 
 /**
@@ -1047,6 +1048,8 @@ file: string,
  */
 reason: string, };
 export type MouseHistoryDirection = "back" | "forward";
+export type NameAnswer = { "kind": "existing", id: PageId, others: Array<PageId>, destination: NameDestination | null, day: number | null, } | { "kind": "alias", owners: Array<PageId>, destination: NameDestination | null, day: number | null, } | { "kind": "absent", id: PageId, day: number | null, } | { "kind": "unknown" };
+export type NameDestination = { path: PageId, title: string, kind: PageKind, day: number | null, diagnostic?: string, };
 export type NearDir = "out" | "in" | "both";
 export type NoCurrentPage = "no-owner-endpoint" | "no-focused-window" | "not-page" | "journals";
 export type ObjectiveMatchClass = "exact" | "prefix" | "substring" | "fuzzy" | "transliteration" | "body_evidence";
@@ -2300,7 +2303,7 @@ export interface Commands {
   close_graph_window: { args: Record<string, never>; result: void };
   close_search_workspace: { args: { workspace: string }; result: void };
   conflict_inventory: { args: Record<string, never>; result: ConflictInventory };
-  copy_asset_file_to_clipboard: { args: { name: string }; result: void };
+  copy_asset_file_to_clipboard: { args: { name: string }; result: boolean };
   copy_guide_into_graph: { args: { title: string }; result: GuideCopyResult };
   copy_image_to_clipboard: { args: Uint8Array | { bytesB64: string }; result: void };
   create_graph: { args: { dir: string; name: string }; result: CreatedGraph };
@@ -2389,8 +2392,8 @@ export interface Commands {
   merge_pages: { args: { src: string; dst: string; saveFirst?: string | null }; result: void };
   name_snapshot: { args: Record<string, never>; result: string };
   open_asset: { args: { name: string }; result: void };
-  open_external: { args: { url: string; confirmedScheme?: string | null; purpose?: string | null; show?: number | null }; result: void };
-  open_graph_file: { args: { path: string; purpose?: string | null }; result: void };
+  open_external: { args: { url: string; confirmedScheme?: string | null; purpose?: FilePurpose | null; show?: number | null }; result: void };
+  open_graph_file: { args: { path: string; purpose?: FilePurpose | null }; result: void };
   open_graph_window: { args: { path: string }; result: LoadGraphResult };
   open_page_file: { args: { name: string; kind: PageKind; path?: string | null; reveal: boolean }; result: void };
   open_pdf: { args: { pdf: string; label: string }; result: PdfState };
@@ -2450,7 +2453,7 @@ export interface Commands {
   read_clipboard_image: { args: Record<string, never>; result: ArrayBuffer };
   read_css_file: { args: { global: boolean }; result: CssFile };
   read_custom_css: { args: Record<string, never>; result: string };
-  read_external_pdf: { args: { url: string; purpose?: string | null }; result: ArrayBuffer };
+  read_external_pdf: { args: { url: string; purpose?: FilePurpose | null }; result: ArrayBuffer };
   read_highlights: { args: { pdf: string }; result: Array<Highlight> };
   read_journal_file: { args: { name: string }; result: string };
   read_local_image: { args: { path: string }; result: ArrayBuffer };

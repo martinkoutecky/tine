@@ -9,7 +9,7 @@ import { initParser } from "../text/parse";
 import { backend } from "../interface/backend";
 import type { GraphChange } from "../graphAnswers";
 import { clearHeldExternalChanges, heldExternalChangeFor, setConflictPolicyAlwaysAsk } from "../conflictPolicy";
-import { applyGraphChange, deliverPendingChanges, ensurePageLoaded, installExternalChangeUiHandler, installPageIdentityNavigation, loadFeed, onHostPageReady, pageByName, pinPageWhileDrafting, rekeyPageIdentityByPath, resetStore, setRaw, withBlockMoving } from "./index";
+import { applyGraphChange, deliverPendingChanges, ensurePageLoaded, installExternalChangeUiHandler, installPageIdentityNavigation, loadFeed, onHostPageReady, loadedPage, pinPageWhileDrafting, rekeyPageIdentityByPath, resetStore, setRaw, withBlockMoving } from "./index";
 import { registerPaneRouteProvider } from "./workingSet";
 import { doc } from "./model";
 import { editingId, endEdit, startEditing } from "./editorController";
@@ -22,7 +22,7 @@ const block = (raw: string): BlockDto => ({ id: `dr-${++serial}`, raw, collapsed
 const page = (name: string, raws: string[]): PageDto & { id: string; rev: string } => ({
   id: `pages/${name}.md`, name, title: name, kind: "page", pre_block: null, rev: `rev-${serial}`, blocks: raws.map(block),
 });
-const raws = (name: string) => pageByName(name)?.roots.map((id) => doc.byId[id].raw) ?? [];
+const raws = (name: string) => loadedPage(name)?.roots.map((id) => doc.byId[id].raw) ?? [];
 const changed = (name: string): GraphChange => ({ name, kind: "page", created: false, removed: false });
 
 let disk: PageDto & { id: string; rev: string };
@@ -60,7 +60,7 @@ describe("an external change declined mid-edit is replayed (GH #337)", () => {
   };
   /** P open in the host for the editor (its Open answered). */
   async function editing(): Promise<string> {
-    const id = pageByName("P")!.roots[0];
+    const id = loadedPage("P")!.roots[0];
     startEditing(id, 0);
     await vi.waitFor(() => expect(backend().pageOpen).toHaveBeenCalled());
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -77,7 +77,7 @@ describe("an external change declined mid-edit is replayed (GH #337)", () => {
     pushed(["from disk"]);
     await vi.waitFor(() => expect(raws("P")).toEqual(["from disk"]));
     // The caret is never stolen: the editor is still on P's (only) block.
-    expect(editingId()).toBe(pageByName("P")!.roots[0]);
+    expect(editingId()).toBe(loadedPage("P")!.roots[0]);
     expect(reads).toBe(0);
   });
 
@@ -127,10 +127,10 @@ describe("an external change declined mid-edit is replayed (GH #337)", () => {
 
   it("never clobbers: a page that became dirty meanwhile keeps its edit", async () => {
     load("P", ["mine"]);
-    startEditing(pageByName("P")!.roots[0], 0);
+    startEditing(loadedPage("P")!.roots[0], 0);
     disk = page("P", ["from disk"]);
     await applyGraphChange(changed("P"));
-    setRaw(pageByName("P")!.roots[0], "typed but not saved");
+    setRaw(loadedPage("P")!.roots[0], "typed but not saved");
     pushed(["from disk"]);
     endEdit("blur");
     await new Promise((resolve) => setTimeout(resolve, 20));
@@ -154,7 +154,7 @@ describe("an external change declined mid-edit is replayed (GH #337)", () => {
 
   it("a graph switch while the edited page's Open is in flight never shows the old graph's text", async () => {
     load("P", ["mine"]);
-    startEditing(pageByName("P")!.roots[0], 0);
+    startEditing(loadedPage("P")!.roots[0], 0);
     disk = page("P", ["from disk"]);
     await applyGraphChange(changed("P"));
     resetStore();

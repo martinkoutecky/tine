@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { For } from "solid-js";
-import { loadFeed, nextVisible, pageByName } from "../document";
+import { loadFeed, nextVisible, loadedPage } from "../document";
 import { doc } from "../document/model";
 import { editingId, startEditing } from "../document/editorController";
 import { Block } from "./BlockView";
@@ -15,14 +15,14 @@ describe("journal feed empty-day editing", () => {
       journal("Today", [blk("today-empty", "")]),
       journal("Yesterday", [blk("yesterday-empty", "")]),
     ]);
-    const today = pageByName("Today")!;
-    const yesterday = pageByName("Yesterday")!;
+    const today = loadedPage("Today")!;
+    const yesterday = loadedPage("Yesterday")!;
     const todayRoot = today.roots[0];
     expect(nextVisible(todayRoot)).toBe(yesterday.roots[0]);
 
     startEditing(todayRoot, 0);
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Today")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("Today")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
 
     try {
@@ -32,7 +32,7 @@ describe("journal feed empty-day editing", () => {
       textarea!.select(0, 0);
       textarea!.keydown({ key: "Backspace", bubbles: true, cancelable: true });
 
-      expect(pageByName("Today")!.roots).toEqual([todayRoot]);
+      expect(loadedPage("Today")!.roots).toEqual([todayRoot]);
       expect(doc.byId[todayRoot].raw).toBe("");
       expect(editingId()).toBe(todayRoot);
     } finally {

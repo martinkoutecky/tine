@@ -7,7 +7,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type MockIn
 import { render } from "solid-js/web";
 import { backend, type Backend } from "../interface/backend";
 import { initParser } from "../text/parse";
-import { conflictReason, flushAll, flushPage, isConflicted, isDirty, loadFeed, pageByName, resetStore, setRaw } from "../document";
+import { conflictReason, flushAll, flushPage, isConflicted, isDirty, loadFeed, loadedPage, resetStore, setRaw } from "../document";
 import { doc } from "../document/model";
 import { bindTestHost, type TestHost } from "../document/host/wiring.test.support";
 import { STALE_VERSION } from "../document/host/protocol";
@@ -33,7 +33,7 @@ const view = (text: string) => ({ uuid: "", text, child_count: 0 });
 const rows: DiffRow[] = [{ id: "0", kind: "modified", mine: view("mine"), theirs: view("theirs"), children: [] }];
 const review = (conflictRev: string): SyncConflictDiff => ({ base_rev: "r1", conflict_rev: conflictRev, rows,
   mine_pre: null, theirs_pre: null, pre_differs: false, blocks_identical: false });
-const raw = () => doc.byId[pageByName("P")!.roots[0]]?.raw;
+const raw = () => doc.byId[loadedPage("P")!.roots[0]]?.raw;
 
 // The native host for PATH: the file on disk, the buffer's version, and whether
 // the window's input conflicts with the file. A submit authored on the current

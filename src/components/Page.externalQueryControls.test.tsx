@@ -3,7 +3,7 @@
 import { For } from "solid-js";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { backend } from "../interface/backend";
-import { blockProperty, pageByName, resetStore } from "../document";
+import { blockProperty, loadedPage, resetStore } from "../document";
 import { doc } from "../document/model";
 import { installPageContent, loadSingle } from "../document/workingSet";
 import { initParser } from "../text/parse";
@@ -37,7 +37,7 @@ it("a pending query reparse cannot let retained controls overwrite the external 
   vi.spyOn(backend(), "printQuery").mockImplementation(async query => "original" in query.source ? query.source.original : "");
   vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(true);
   loadSingle(dto(7));
-  const mounted = mount(() => <For each={pageByName("Review") ? [pageByName("Review")!] : []}>{p => <div class="page-blocks"><BlockList ids={p.roots} /></div>}</For>);
+  const mounted = mount(() => <For each={loadedPage("Review") ? [loadedPage("Review")!] : []}>{p => <div class="page-blocks"><BlockList ids={p.roots} /></div>}</For>);
   dispose = mounted.dispose;
   const { root } = mounted;
   await openCalmQuery(root, "View");
@@ -74,7 +74,7 @@ it("an untouched query sample field cannot revert an external sample edit on blu
   vi.spyOn(backend(), "printQuery").mockResolvedValue("(task TODO)");
   vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(true);
   loadSingle(dto(7));
-  const mounted = mount(() => <For each={pageByName("Review") ? [pageByName("Review")!] : []}>{p => <div class="page-blocks"><BlockList ids={p.roots} /></div>}</For>);
+  const mounted = mount(() => <For each={loadedPage("Review") ? [loadedPage("Review")!] : []}>{p => <div class="page-blocks"><BlockList ids={p.roots} /></div>}</For>);
   dispose = mounted.dispose;
   const { root } = mounted;
   await vi.waitFor(() => expect(root.querySelector(".query-block")).not.toBeNull());
@@ -101,7 +101,7 @@ it("an edited query sample draft of the older value is refused, not written over
   vi.spyOn(backend(), "printQuery").mockResolvedValue("(task TODO)");
   vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(true);
   loadSingle(dto(7));
-  const mounted = mount(() => <For each={pageByName("Review") ? [pageByName("Review")!] : []}>{p => <div class="page-blocks"><BlockList ids={p.roots} /></div>}</For>);
+  const mounted = mount(() => <For each={loadedPage("Review") ? [loadedPage("Review")!] : []}>{p => <div class="page-blocks"><BlockList ids={p.roots} /></div>}</For>);
   dispose = mounted.dispose;
   const { root } = mounted;
   await vi.waitFor(() => expect(root.querySelector(".query-block")).not.toBeNull());
@@ -132,7 +132,7 @@ const mountSampleQuery = async () => {
   vi.spyOn(backend(), "printQuery").mockResolvedValue("(task TODO)");
   vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(true);
   loadSingle(dto(7));
-  const mounted = mount(() => <For each={pageByName("Review") ? [pageByName("Review")!] : []}>{p => <div class="page-blocks"><BlockList ids={p.roots} /></div>}</For>);
+  const mounted = mount(() => <For each={loadedPage("Review") ? [loadedPage("Review")!] : []}>{p => <div class="page-blocks"><BlockList ids={p.roots} /></div>}</For>);
   dispose = mounted.dispose;
   await openCalmQuery(mounted.root, "View");
   return mounted.root.querySelector<HTMLInputElement>('[aria-label="Sample size"]')!;

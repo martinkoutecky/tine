@@ -40,9 +40,10 @@ mod tests {
             KNOWN_COMMANDS,
             &policies,
             crate::event_surface::signatures(),
-            &[tine_interface::ExtraType::of::<
-                tine_ops::pages::RewriteBlocked,
-            >()],
+            &[
+                tine_interface::ExtraType::of::<tine_ops::pages::RewriteBlocked>(),
+                tine_interface::ExtraType::of::<tine_names::ResolvedWire>(),
+            ],
         );
         let (_, commands) = file.split_once("export interface Commands {\n").unwrap();
         let (typed, by_hand) = commands.split_once("}\n\ntype OneName<").unwrap();

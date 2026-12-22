@@ -6,7 +6,7 @@ import { Block, SurfaceContext } from "./BlockView";
 import { blockRegions, initParser } from "../text/parse";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
-import { pageByName, resetStore, setRaw, setCollapsed, setBlockProperty, deleteBlock, undo } from "../document";
+import { loadedPage, resetStore, setRaw, setCollapsed, setBlockProperty, deleteBlock, undo } from "../document";
 import { endEdit, startEditing } from "../document/editorController";
 import { bindTestHost } from "../document/host/wiring.test.support";
 import { editorIn } from "../tests/editorDriver";
@@ -38,7 +38,7 @@ const b = (id: string, by: string | null = "Ada", children: BlockDto[] = [], bod
 function mount(blocks: BlockDto[], second = false, format: "md" | "org" = "md", idsFor?: () => readonly string[]) {
   loadSingle({ name: "Runs", title: "Runs", kind: "page", format, pre_block: null, blocks });
   const root = document.createElement("div"); document.body.append(root);
-  dispose = render(() => <><div class="main"><BlockList ids={idsFor?.() ?? pageByName("Runs")!.roots} /></div>
+  dispose = render(() => <><div class="main"><BlockList ids={idsFor?.() ?? loadedPage("Runs")!.roots} /></div>
     {second && <div class="copy"><SurfaceContext.Provider value="embed:test"><BlockList ids={["b", "c"]} /></SurfaceContext.Provider></div>}</>, root);
   return root;
 }
@@ -101,7 +101,7 @@ it("names compare by key (case, spaces), data-author keeps the stored text", () 
 it("a results list keeps hits apart, and the outline rules apply inside one hit", () => {
   loadSingle({ name: "Runs", title: "Runs", kind: "page", format: "md", pre_block: null, blocks: [b("a", "Ada", [b("k")]), b("b")] });
   const root = document.createElement("div"); document.body.append(root);
-  dispose = render(() => <BlockList ids={pageByName("Runs")!.roots} results />, root);
+  dispose = render(() => <BlockList ids={loadedPage("Runs")!.roots} results />, root);
   expect([runOf(root, "a"), runOf(root, "k"), runOf(root, "b")]).toEqual(["down", "up", ""]);
 });
 
@@ -239,7 +239,7 @@ it.each([8, 32])("a view re-emitting the same %i sibling IDs does not recompute 
   mount(Array.from({ length: count }, (_, i) => b(`row${i}`)), false, "md", () => {
     // View filters can observe body changes but retain the same membership.
     void doc.byId[`row${middle}`].raw;
-    return [...pageByName("Runs")!.roots];
+    return [...loadedPage("Runs")!.roots];
   });
   const comparisons = vi.spyOn(runs, "authorRunContinues");
   setRaw(`row${middle}`, "edited words\ntine.author:: Ada");
@@ -433,8 +433,8 @@ const mountScoped = (blocks: BlockDto[]) => {
   loadSingle({ name: "Runs", title: "Runs", kind: "page", format: "md", pre_block: null, blocks });
   const root = document.createElement("div"); document.body.append(root);
   dispose = render(() => {
-    const index = commentIndex.createCommentIndex(() => pageByName("Runs")!.roots);
-    return <commentIndex.CommentIndexContext.Provider value={index}><BlockList ids={pageByName("Runs")!.roots} /></commentIndex.CommentIndexContext.Provider>;
+    const index = commentIndex.createCommentIndex(() => loadedPage("Runs")!.roots);
+    return <commentIndex.CommentIndexContext.Provider value={index}><BlockList ids={loadedPage("Runs")!.roots} /></commentIndex.CommentIndexContext.Provider>;
   }, root);
 };
 const mountPlain = (blocks: BlockDto[]) => { mount(blocks); };

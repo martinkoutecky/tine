@@ -3,7 +3,7 @@ import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { endEdit, startEditing } from "../document/editorController";
 import { initParser } from "../text/parse";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { editorIn } from "../tests/editorDriver";
 import { Block } from "./BlockView";
@@ -21,7 +21,7 @@ function edit(raw: string, properties?: [string, string][], heading_level?: numb
   loadSingle({ name: "HeadingEdit", title: "HeadingEdit", kind: "page", pre_block: null, format: "md",
     blocks: [{ id: "h", raw, collapsed: false, properties, heading_level, children: [] }] });
   const root = document.createElement("div"); document.body.append(root);
-  render(() => <For each={pageByName("HeadingEdit")?.roots ?? []}>{id => <Block id={id} />}</For>, root);
+  render(() => <For each={loadedPage("HeadingEdit")?.roots ?? []}>{id => <Block id={id} />}</For>, root);
   startEditing("h", 0);
   return { root, editor: editorIn(root) };
 }

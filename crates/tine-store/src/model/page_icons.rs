@@ -159,12 +159,10 @@ impl ReadSnapshot {
 pub(super) fn pre_block_icon(entry: &PageEntry, doc: &Document) -> Option<String> {
     let org = Format::from_path(&entry.path) == Format::Org;
     let properties = tine_text::page_header::page_property_lines(doc.pre_block.as_deref()?, org);
-    include_str!("../../../tine-index/src/page_icon_property.txt")
-        .split_whitespace()
-        .find_map(|property| {
-            properties
-                .iter()
-                .find(|(key, value)| key.eq_ignore_ascii_case(property) && !value.trim().is_empty())
-                .map(|(_, value)| value.clone())
-        })
+    PAGE_ICON_PROPERTIES.iter().find_map(|property| {
+        properties
+            .iter()
+            .find(|(key, value)| key.eq_ignore_ascii_case(property) && !value.trim().is_empty())
+            .map(|(_, value)| value.clone())
+    })
 }

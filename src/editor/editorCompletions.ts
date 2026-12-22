@@ -153,7 +153,7 @@ export function editorCompletions(props: CompletionAdapter) {
         .sort((left, right) => right.score - left.score || left.index - right.index)
         .slice(0, 100)
         .map(({ key }) => ({ label: key, propertyName: key }));
-      const created = propertyKeyFold(t.query);
+      const created = t.query && propertyKeyFold(t.query); // `::` alone asks before the parser is ready
       if (created && !keys.includes(created)) {
         ranked.unshift({ get label() { return translate("editor-block-create", { name: String(created) }); }, propertyName: created });
       }
@@ -313,7 +313,7 @@ export function editorCompletions(props: CompletionAdapter) {
   const selectAc = (item: AcItem) => {
     const t = ac(); if (!t || !current() || props.composing()) return;
     if (item.propertyName) {
-      const key = propertyKeyFold(item.propertyName);
+      const key = item.propertyName;
       const result = applyCompletion(text(), t.start, t.end, `${key}:: `);
       apply(result.raw, result.caret);
       const valueTrigger: Trigger = { kind: "property-value", query: "", start: result.caret, end: result.caret, property: key };

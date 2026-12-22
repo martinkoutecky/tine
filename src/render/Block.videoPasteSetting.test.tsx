@@ -2,7 +2,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { startEditing } from "../document/editorController";
@@ -37,7 +37,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("GH #861 pasted video links (%s)"
       pre_block: null, blocks: [{ id: ID, raw, collapsed: false, children: [] }] });
     startEditing(ID, 7);
     const root = document.createElement("div"); document.body.append(root);
-    const dispose = render(() => <For each={pageByName("Video links")?.roots ?? []}>{id => <Block id={id} />}</For>, root);
+    const dispose = render(() => <For each={loadedPage("Video links")?.roots ?? []}>{id => <Block id={id} />}</For>, root);
     const editor = editorIn(root); expect(editor.kind).toBe(kind);
     editor.focus(); editor.select(7, 7);
     return { editor, dispose };

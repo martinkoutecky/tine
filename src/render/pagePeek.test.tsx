@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
-import { pageByName } from "../document";
+import { loadedPage } from "../document";
 import { AstBody } from "./body";
 import { initParser } from "../text/parse";
 import { installKeybindings } from "../actions/keybindings";
@@ -108,7 +108,7 @@ describe("page hover-peek (GH #40)", () => {
       expect(await waitFor(() => !!popup())).toBe(true);
       // The editable preview (D-20261023-VQ) loads its source page; compare
       // with a right-click made in that same state.
-      expect(await waitFor(() => !!pageByName("Tine"))).toBe(true);
+      expect(await waitFor(() => !!loadedPage("Tine"))).toBe(true);
       link.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 }));
       const expected = ids();
       expect(expected).toContain("open-sidebar");

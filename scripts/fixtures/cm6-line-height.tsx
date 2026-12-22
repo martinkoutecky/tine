@@ -3,7 +3,7 @@ import { createSignal, For, Show } from "solid-js";
 import { EditorView } from "@codemirror/view";
 import { initParser } from "../../src/text/parse";
 import { loadSingle } from "../../src/document/workingSet";
-import { pageByName } from "../../src/document/model";
+import { loadedPage } from "../../src/document/model";
 import { Block, SurfaceContext } from "../../src/render/BlockView";
 import { createMarginSurface } from "../../src/comments/view/MarginColumn";
 import { MarginContext } from "../../src/comments/view/marginContext";
@@ -121,7 +121,7 @@ const [wrapMargin, setWrapMargin] = createSignal(false);
 const [wrapWidth, setWrapWidth] = createSignal(640);
 function WrapFixture() {
   const [outline, setOutline] = createSignal<HTMLElement>();
-  const margin = createMarginSurface({ page: () => pageByName("Wrap"), eligible: () => wrapMargin(), outline });
+  const margin = createMarginSurface({ page: () => loadedPage("Wrap"), eligible: () => wrapMargin(), outline });
   return <div id="wrap-fixture" classList={{ "main-content": wrapPane() === "main", "right-sidebar": wrapPane() === "sidebar" }}
     style={{ width: `${wrapWidth()}px`, "max-width": "none", "flex-shrink": 0 }}>
     <div classList={{ "main-content-inner": wrapPane() === "main", "right-sidebar-body": wrapPane() === "sidebar" }}>
@@ -129,7 +129,7 @@ function WrapFixture() {
         <SurfaceContext.Provider value={wrapPane() === "main" ? "main" : "sidebar:wrap"}>
           <MarginContext.Provider value={margin.placement}>
             <div class="page-blocks" classList={{ "margin-active": margin.active() }} ref={setOutline}>
-              <For each={pageByName("Wrap")!.roots}>{id => <Block id={id} />}</For>
+              <For each={loadedPage("Wrap")!.roots}>{id => <Block id={id} />}</For>
             </div>
             <margin.Column />
           </MarginContext.Provider>
@@ -139,8 +139,8 @@ function WrapFixture() {
   </div>;
 }
 render(() => <><main class="main-content" style={{ padding: "40px", width: "640px", display: wrapping() ? "none" : undefined }}>
-  <For each={pageByName("LH")!.roots}>{id => <Block id={id} />}</For>
-  <For each={pageByName("Cursor")!.roots}>{id => <Block id={id} />}</For>
+  <For each={loadedPage("LH")!.roots}>{id => <Block id={id} />}</For>
+  <For each={loadedPage("Cursor")!.roots}>{id => <Block id={id} />}</For>
 </main><Show when={wrapping()}><WrapFixture /></Show></>, document.getElementById("root")!);
 
 // In-page probe, so any driver (Playwright Chromium, WebKitGTK's WebKitWebDriver) runs the identical measurement.

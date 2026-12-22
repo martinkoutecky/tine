@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { initParser } from "../../text/parse";
 import { backend } from "../../interface/backend";
-import { beginPageHeaderEdit, finishPageHeaderEdit, flushAll, pageByName, resetStore, setRaw } from "..";
+import { beginPageHeaderEdit, finishPageHeaderEdit, flushAll, loadedPage, resetStore, setRaw } from "..";
 import { doc } from "../model";
 import { loadSingle } from "../workingSet";
 import { pageToDto } from "../convert";
@@ -26,7 +26,7 @@ it.each(["Src", "Dst"])("L9-07: refuses a transfer with an invalid %s header wit
   expect(pageToDto(invalid)).toBeNull();
   const submit = vi.spyOn(backend(), "pageSubmit");
   const move = vi.spyOn(backend(), "pageMove");
-  await moveBlocksRelative(["Src"], pageByName("Dst")!.roots.at(-1)!, "after");
+  await moveBlocksRelative(["Src"], loadedPage("Dst")!.roots.at(-1)!, "after");
   await flushAll();
   expect(doc.byId.Src.page).toBe("Src");
   expect(doc.byId[header].raw).toBe("tags:: x\nhalf typed");

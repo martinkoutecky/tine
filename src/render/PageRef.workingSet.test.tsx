@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { batch, For } from "solid-js";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
-import { ensurePageLoaded, pageByName, resetStore, setPageProperty } from "../document";
+import { ensurePageLoaded, loadedPage, resetStore, setPageProperty } from "../document";
 import * as icons from "../pageIconBatch";
 import { PageRef } from "./inline";
 import { installPageIndex, patchPageIndex, resetPageIndex } from "../pageIndex";
@@ -49,13 +49,13 @@ it("updates a mounted alternate-date link after the canonical day's alias owner 
 it("resolves newly loaded names inside an enclosing reactive batch, including prototype-like names", () => {
   batch(() => {
     for (const name of ["Fresh batch page", "constructor", "__proto__", "toString"]) {
-      expect(pageByName(name)).toBeUndefined();
+      expect(loadedPage(name)).toBeUndefined();
       ensurePageLoaded({ name, title: name, id: `pages/${name}.md`, kind: "page", pre_block: "", format: "md", blocks: [] });
-      expect(pageByName(name)?.id).toBe(`pages/${name}.md`);
+      expect(loadedPage(name)?.id).toBe(`pages/${name}.md`);
     }
   });
   resetStore();
-  expect(pageByName("constructor")).toBeUndefined();
+  expect(loadedPage("constructor")).toBeUndefined();
 });
 
 it("loading unrelated sources does not reevaluate retained property-link icons, while the target's live icon still updates", async () => {

@@ -17,9 +17,7 @@ import { writtenDestination } from "./names";
 import { pageIdentityKey } from "./pageIdentity";
 import { parseBlock } from "./text/parse";
 import { reference_target_name } from "./interface/wasm/lsdoc_wasm.js";
-import { FAVORITES_MARKER } from "./tineKeys";
 
-export const FAVORITES_PAGE_PROPERTY = FAVORITES_MARKER;
 export const DEFAULT_FAVORITES_PAGE = "Favorites";
 
 export interface FavNode {

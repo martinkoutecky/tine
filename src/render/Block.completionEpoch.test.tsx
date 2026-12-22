@@ -3,7 +3,7 @@ import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { startEditing } from "../document/editorController";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { bumpGraphEpoch } from "../graphSession";
 import { initParser } from "../text/parse";
@@ -28,7 +28,7 @@ it.each(["[[", "#"])("%s list asks again when the epoch moves under its read", a
     blocks: [{ id: "completion-epoch", raw: "", collapsed: false, children: [] }] });
   startEditing("completion-epoch", 0);
   const root = document.createElement("div"); document.body.append(root);
-  const dispose = render(() => <For each={pageByName("Completion epoch")?.roots ?? []}>{id => <Block id={id} />}</For>, root);
+  const dispose = render(() => <For each={loadedPage("Completion epoch")?.roots ?? []}>{id => <Block id={id} />}</For>, root);
   const editor = editorIn(root);
   try {
     for (const char of `${trigger}T`) { editor.type(char); await flush(); }
@@ -50,7 +50,7 @@ it("an epoch move with no list open asks nothing", async () => {
     blocks: [{ id: "completion-idle", raw: "", collapsed: false, children: [] }] });
   startEditing("completion-idle", 0);
   const root = document.createElement("div"); document.body.append(root);
-  const dispose = render(() => <For each={pageByName("Completion idle")?.roots ?? []}>{id => <Block id={id} />}</For>, root);
+  const dispose = render(() => <For each={loadedPage("Completion idle")?.roots ?? []}>{id => <Block id={id} />}</For>, root);
   try {
     bumpGraphEpoch(); await flush();
     expect(read).not.toHaveBeenCalled();

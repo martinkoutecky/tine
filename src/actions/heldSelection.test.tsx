@@ -2,7 +2,7 @@ import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { createEffect, createRoot, createSignal, For, type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import { initParser } from "../text/parse";
-import { applyGraphChange, captureToPage, ensurePageLoaded, loadFeed, node, pageByName, resetStore, undo } from "../document";
+import { applyGraphChange, captureToPage, ensurePageLoaded, loadFeed, node, loadedPage, resetStore, undo } from "../document";
 import { LiveRefGroup } from "../references/view/LiveRefGroup";
 import { backend } from "../interface/backend";
 import { ContextMenu } from "./ContextMenu";
@@ -108,7 +108,7 @@ const day = (at: number, ...texts: string[]) => ({
   pre_block: null, stamp: texts.join(","), rev: texts.join(","),
   blocks: texts.map((raw, index) => ({ id: `d${at}-${index}`, raw, collapsed: false, children: [] })),
 });
-const days = () => [22, 20, 18].flatMap(at => pageByName(`Dec ${at}`)?.roots.map(id => node(id).raw) ?? []);
+const days = () => [22, 20, 18].flatMap(at => loadedPage(`Dec ${at}`)?.roots.map(id => node(id).raw) ?? []);
 
 it.each([
   ["the feed refreshes", undefined],
@@ -169,7 +169,7 @@ it("Select All over an outline moves with its rows and drops no newcomer in", ()
   reloadPage(page("first", "alpha", "beta"));
   expect(topSelected()).toEqual(["1", "2"]);
   deleteSelection();
-  expect(pageByName("P")!.roots.map(id => node(id).raw)).toEqual(["first"]);
+  expect(loadedPage("P")!.roots.map(id => node(id).raw)).toEqual(["first"]);
 });
 
 const uuid = "ab000000-0000-4000-8000-000000000022";
@@ -201,7 +201,7 @@ it.each([["ref", false], ["ref", true], ["query", false], ["query", true], ["emb
     await vi.waitFor(() => expect(live()?.dataset.blockId).toBe(changed.blocks.at(-1)!.id));
     expect(topSelected().map(id => node(id).raw)).toEqual([chosen]);
     deleteSelection();
-    expect(pageByName("P")!.roots.map(id => node(id).raw)).toEqual(["changed", "more"]);
+    expect(loadedPage("P")!.roots.map(id => node(id).raw)).toEqual(["changed", "more"]);
   });
 
 it.each(["Delete block", "H2", "yellow"])("%s in a menu opened before a line arrived above changes nothing and says why", name => {
@@ -213,7 +213,7 @@ it.each(["Delete block", "H2", "yellow"])("%s in a menu opened before a line arr
   expect(entry(), name).toBeTruthy();
   reloadPage(page("first", "alpha", "beta"));
   entry().click();
-  expect(pageByName("P")!.roots.map(id => node(id).raw)).toEqual(["first", "alpha", "beta"]);
+  expect(loadedPage("P")!.roots.map(id => node(id).raw)).toEqual(["first", "alpha", "beta"]);
   expect(toasts().map(toast => toast.message)).toEqual([expect.stringContaining("This block changed elsewhere")]);
   expect(undo()).toBe(false);
 
@@ -230,10 +230,10 @@ it("a menu on a multi-selection acts on the chosen blocks under their new keys",
   openContextMenu(1, 1, "2");
   reloadPage(page("first", "alpha", "beta", "gamma"));
   [...root.querySelectorAll<HTMLElement>(".ctx-item")].find(el => el.textContent?.trim() === "Delete blocks")!.click();
-  expect(pageByName("P")!.roots.map(id => node(id).raw)).toEqual(["first", "alpha"]);
+  expect(loadedPage("P")!.roots.map(id => node(id).raw)).toEqual(["first", "alpha"]);
 });
 
-const texts = () => pageByName("P")!.roots.map(id => node(id).raw);
+const texts = () => loadedPage("P")!.roots.map(id => node(id).raw);
 const entryIn = (root: HTMLElement, name: string) => [...root.querySelectorAll<HTMLElement>(".ctx-item, .ctx-h")]
   .find(el => el.textContent?.trim() === name || el.title === name);
 const key = (init: KeyboardEventInit) =>
@@ -298,7 +298,7 @@ it.each(["Shift+Down", "Shift+click"])("%s after a block arrived inside a range 
   const off = installKeybindings();
   try {
     ensurePageLoaded(page("alpha", "beta", "gamma"));
-    const root = mount(() => <For each={pageByName("P")!.roots}>{id => <Block id={id} />}</For>);
+    const root = mount(() => <For each={loadedPage("P")!.roots}>{id => <Block id={id} />}</For>);
     const extend = (id: string) => {
       if (how === "Shift+Down") return key({ key: "ArrowDown", shiftKey: true });
       root.querySelector(`.ls-block[data-block-id="${id}"] .block-content`)!

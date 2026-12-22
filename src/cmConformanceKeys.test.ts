@@ -28,7 +28,7 @@ import { initParser } from "./text/parse";
 import { pageIdentityKey } from "./pageIdentity";
 import { keyOf } from "./seen/displayed";
 import { orderAcItems } from "./editor/autocomplete";
-import { pageAliasNames, pageByName } from "./document";
+import { pageAliasNames, loadedPage } from "./document";
 import { loadSingle, resetStore } from "./document/workingSet";
 
 const FIXTURES = path.resolve(__dirname, "../crates/tine-store/tests/fixtures/cm-conformance");
@@ -96,7 +96,7 @@ function headerDiffs(headers: Header[]): string[] {
     const name = h.path.replace(/^pages\//, "").replace(/\.(md|org)$/, "");
     const blocks = h.firstRoot === null ? [] : [{ id: `${name}-r0`, raw: h.firstRoot, collapsed: false, children: [] }];
     loadSingle({ name, kind: "page", title: name, pre_block: h.preBlock, format: h.format, blocks });
-    const page = pageByName(name);
+    const page = loadedPage(name);
     const shown = page ? keys(pageAliasNames(page)) : [];
     const store = keys(h.declared);
     if (JSON.stringify(shown) !== JSON.stringify(store)) {

@@ -100,13 +100,13 @@ fn read_pdf_in_slot(
 #[tine_interface::command]
 pub(crate) async fn read_external_pdf(
     url: String,
-    purpose: Option<String>,
+    purpose: Option<Purpose>,
     state: GraphContext<'_>,
 ) -> Result<tauri::ipc::Response, String> {
     let slot = crate::state::slot_for_context(&state)?;
     #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
     {
-        let purpose = Purpose::parse(purpose.as_deref())?;
+        let purpose = purpose.unwrap_or_default();
         crate::state::off_ui(move || read_pdf_in_slot(&slot, &url, purpose)).await
     }
     #[cfg(any(target_os = "ios", target_os = "android"))]

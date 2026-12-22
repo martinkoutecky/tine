@@ -10,7 +10,7 @@ import { initParser } from "../text/parse";
 import { pasteOutlineInto } from "../tests/pasteOutline";
 import { doc } from "./model";
 import { pageToDto } from "./convert";
-import { loadFeed, pageByName, mergeWithPrev, mergeWithNext, insertOutlineAfter, insertOutlineChildren, insertEmptyChildBlock, replaceChildOrders, splitBlock, captureToPage, blockSubtreeMarkdown, buildClipboardPayload, exportNodesFor, indentBlock, moveBlocksRelative, resetStore } from ".";
+import { loadFeed, loadedPage, mergeWithPrev, mergeWithNext, insertOutlineAfter, insertOutlineChildren, insertEmptyChildBlock, replaceChildOrders, splitBlock, captureToPage, blockSubtreeMarkdown, buildClipboardPayload, exportNodesFor, indentBlock, moveBlocksRelative, resetStore } from ".";
 
 // og 15b (I-22 / I-4): the frontend's one outline ceiling is the backend's
 // admission cap. A benign page AT the cap loads, serializes, exports and
@@ -59,7 +59,7 @@ describe("outline depth cap", () => {
     for (let level: BlockDto[] = dto.blocks; level.length; level = level[0].children) depth++;
     expect(depth).toBe(outlineMaxDepth());
 
-    const root = pageByName("Deep")!.roots[0];
+    const root = loadedPage("Deep")!.roots[0];
     const nodes = exportNodesFor([root]);
     expect(exportOutline(nodes, DEFAULT_EXPORT_OPTIONS)).toContain(`level ${outlineMaxDepth()}`);
     expect(exportHtml(nodes, { stripLinks: false, removeEmphasis: false, removeTags: false })).toContain(`level ${outlineMaxDepth()}`);
@@ -69,7 +69,7 @@ describe("outline depth cap", () => {
     const markdown = blockSubtreeMarkdown(root);
     const reparsed = parseOutline(markdown);
     expect(outlineDepth(reparsed)).toBe(outlineMaxDepth());
-    const anchor = pageByName("Target")!.roots[0];
+    const anchor = loadedPage("Target")!.roots[0];
     expect(insertOutlineAfter(anchor, reparsed)).not.toBe(anchor);
     const pasted = pageToDto("Target")!.blocks[1];
     let pastedDepth = 0;
@@ -79,7 +79,7 @@ describe("outline depth cap", () => {
 
   it("every inserter refuses a result one level past the cap and accepts one at it", () => {
     loadFeed([page("Host", [{ id: id(1), raw: "host", collapsed: false, children: [] }, { id: id(2), raw: "", collapsed: false, children: [] }])]);
-    const [host, empty] = pageByName("Host")!.roots;
+    const [host, empty] = loadedPage("Host")!.roots;
     const before = subtreeSize();
 
     // Children of a root land at depth 2.
@@ -96,7 +96,7 @@ describe("outline depth cap", () => {
 
   it("a hostile, very deep pasted outline is refused without overflowing the stack", () => {
     loadFeed([page("Host", [{ id: id(1), raw: "host", collapsed: false, children: [] }])]);
-    const host = pageByName("Host")!.roots[0];
+    const host = loadedPage("Host")!.roots[0];
     const before = subtreeSize();
     const nodes = deepOutline(50_000);
     expect(() => insertOutlineAfter(host, nodes)).not.toThrow();
@@ -109,7 +109,7 @@ describe("outline depth cap", () => {
       { id: id(900), raw: "host", collapsed: false, children: [] },
       ...deepDto(outlineMaxDepth()),
     ])]);
-    const [host, deep] = pageByName("Deep")!.roots;
+    const [host, deep] = loadedPage("Deep")!.roots;
     const before = pageToDto("Deep");
     expect(indentBlock(deep, 0)).toBe(false);
     expect(await moveBlocksRelative([deep], host, "child")).toBe(false);
@@ -156,6 +156,6 @@ describe("outline depth cap", () => {
     vi.spyOn(backend(), "getPage").mockResolvedValue(null);
     const text = Array.from({ length: outlineMaxDepth() + 1 }, (_, level) => `${"  ".repeat(level)}- n${level}`).join("\n");
     expect(await captureToPage("Captured", text)).toBe(false);
-    expect(pageByName("Captured")?.roots.length ?? 0).toBe(0);
+    expect(loadedPage("Captured")?.roots.length ?? 0).toBe(0);
   });
 });

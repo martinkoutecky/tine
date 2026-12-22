@@ -6,7 +6,7 @@ import { startEditing } from "./document/editorController";
 import { initParser } from "./text/parse";
 import { resetStore } from "./document";
 import { loadSingle } from "./document/workingSet";
-import { pageByName } from "./document/model";
+import { loadedPage } from "./document/model";
 import { Block } from "./render/BlockView";
 import { installTextareaPrimarySelectionGuard } from "./editor/textareaPrimarySelection";
 
@@ -33,7 +33,7 @@ describe("textarea PRIMARY-selection guard (GH #530)", () => {
       { id: "one", raw: "single line block", collapsed: false, children: [] },
     ] });
     startEditing("one", 0);
-    const mounted = mount(() => <For each={pageByName("Primary")?.roots ?? []}>{(id) => <Block id={id} />}</For>);
+    const mounted = mount(() => <For each={loadedPage("Primary")?.roots ?? []}>{(id) => <Block id={id} />}</For>);
     try {
       const editor = editorIn(mounted.root);
       // WebKitGTK textarea serialization quirk; other editors have no native placeholder.

@@ -4,7 +4,7 @@ import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
 import { backend } from "../interface/backend";
 import { initParser } from "../text/parse";
-import { feedNames, pageByName, resetStore, setRaw, setPageProperty, flushPage, isDirty } from "../document";
+import { feedNames, loadedPage, resetStore, setRaw, setPageProperty, flushPage, isDirty } from "../document";
 import { pageToDto } from "../document/convert";
 import { type FeedPage, type Node as StoreNode, doc, setDoc } from "../document/model";
 import { endEdit, startEditing } from "../document/editorController";
@@ -140,8 +140,8 @@ describe("batch 11e page identity and journal continuity", () => {
       expect(submittedPages(save)[0].pre_block).toContain("title:: Effective");
       expect(mainPaneRouter.route()).toMatchObject({ kind: "page", name: "Effective", path: id });
       expect(recentPages()).toContainEqual({ name: "Effective", kind: "page", path: id });
-      expect(pageByName("Effective")?.id).toBe(id);
-      expect(pageByName("Physical")).toBeUndefined();
+      expect(loadedPage("Effective")?.id).toBe(id);
+      expect(loadedPage("Physical")).toBeUndefined();
       expect(doc.byId.body?.page).toBe("Effective");
       setRaw("body", "Saved after title change", { timetracking: false });
       expect(isDirty("Effective")).toBe(true);
@@ -175,8 +175,8 @@ describe("batch 11e page identity and journal continuity", () => {
       expect(await flushPage("Effective")).toBe(true);
       // The file's effective name is read once the host published the edit.
       await vi.waitFor(() => expect(mainPaneRouter.route()).toMatchObject({ kind: "page", name: "Physical", path: id }));
-      expect(pageByName("Physical")?.id).toBe(id);
-      expect(pageByName("Effective")).toBeUndefined();
+      expect(loadedPage("Physical")?.id).toBe(id);
+      expect(loadedPage("Effective")).toBeUndefined();
     } finally { mounted.dispose(); }
   });
 
@@ -192,8 +192,8 @@ describe("batch 11e page identity and journal continuity", () => {
     const { root, dispose } = mount(() => <PageView />);
     try {
       await vi.waitFor(() => expect(mainPaneRouter.route()).toMatchObject({ kind: "page", name: "Effective", path: id }));
-      expect(pageByName("Effective")?.id).toBe(id);
-      expect(pageByName("Physical")).toBeUndefined();
+      expect(loadedPage("Effective")?.id).toBe(id);
+      expect(loadedPage("Physical")).toBeUndefined();
       expect(recentPages()).toContainEqual({ name: "Effective", kind: "page", path: id });
       expect(root.textContent).toContain("Keep edit");
     } finally { dispose(); clearRecent(); }
@@ -212,7 +212,7 @@ describe("batch 11e page identity and journal continuity", () => {
       expect(mainPaneRouter.route()).toMatchObject({ kind: "page", name: "Physical" });
       expect(byName).toHaveBeenCalledExactlyOnceWith("Physical", "page");
       expect(byPath).not.toHaveBeenCalled();
-      expect(pageByName("Physical")?.id).toBeUndefined();
+      expect(loadedPage("Physical")?.id).toBeUndefined();
       expect(mounted.root.textContent).not.toContain("Existing body");
     } finally { mounted.dispose(); }
   });

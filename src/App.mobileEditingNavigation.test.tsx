@@ -17,7 +17,7 @@ vi.mock("./inputCapability", async (importOriginal) => ({
 import { App } from "./App";
 import { backend } from "./interface/backend";
 import { initParser } from "./text/parse";
-import { pageByName, resetStore } from "./document";
+import { loadedPage, resetStore } from "./document";
 import { endEdit, editingId, startEditing } from "./document/editorController";
 import { bindTestHost, submittedPages } from "./document/host/wiring.test.support";
 import { resetPaneLayoutToSingle } from "./navigation/panes";
@@ -102,7 +102,7 @@ async function openTine(bottom: boolean) {
   mainPaneRouter.openPageTarget(fromRow({ name: "Tine", pageKind: "page" }));
   expect(current().route()).toMatchObject({ kind: "page", name: "Tine" });
   const id = await until(host, () => {
-    const first = pageByName("Tine")?.roots[0];
+    const first = loadedPage("Tine")?.roots[0];
     return first && host.querySelector(`[data-block-id="${first}"]`) ? first : null;
   });
   startEditing(id, 0);
@@ -156,7 +156,7 @@ describe("navigation buttons in the editing toolbar (GH #598)", { timeout: 30_00
       expect(editingId(), "the edit ended").toBeNull();
       await until(host, () => current().route().kind === "journals" ? current().route() : null);
       expect(current().route(), "Back navigated").toMatchObject({ kind: "journals" });
-      expect(pageByName("Tine")!.roots[0]).toBe(id);
+      expect(loadedPage("Tine")!.roots[0]).toBe(id);
       await until(host, () => lastSubmit()?.blocks[0].raw === "typed on the phone" ? true : null);
       expect(lastSubmit()?.blocks[0].raw).toBe("typed on the phone");
     } finally { dispose(); host.remove(); }

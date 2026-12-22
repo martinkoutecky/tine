@@ -7,7 +7,7 @@ import { createMemo, createRoot, getOwner } from "solid-js";
 import { initParser, blockRegions } from "../text/parse";
 import { resetStore, setRaw, insertEmptyChildBlock, indentBlock } from "../document";
 import { loadSingle } from "../document/workingSet";
-import { pageByName } from "../document/model";
+import { loadedPage } from "../document/model";
 import { createCommentIndex } from "./commentIndex";
 import type { BlockDto } from "../types";
 
@@ -20,7 +20,7 @@ beforeAll(() => initParser());
 afterEach(() => resetStore());
 
 function watch(): { runs: () => number; has: () => boolean; dispose: () => void } {
-  const page = pageByName("M")!;
+  const page = loadedPage("M")!;
   let runs = 0;
   let has!: () => boolean;
   const dispose = createRoot((d) => {
@@ -66,7 +66,7 @@ describe("the comment index at open (BIGLOAD-090b)", () => {
   it("subscribes to O(1) sources on a 2,000-block page, not one per block", () => {
     const blocks = Array.from({ length: 1000 }, (_, i) => block(`p${i}`, `parent ${i}`, [block(`c${i}`, `child ${i}`)]));
     loadSingle({ name: "M", kind: "page", title: "M", pre_block: null, blocks });
-    const page = pageByName("M")!;
+    const page = loadedPage("M")!;
     let owner!: { sources: unknown[] | null };
     createRoot((dispose) => {
       const index = createCommentIndex(() => page.roots);

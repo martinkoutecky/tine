@@ -10,7 +10,7 @@ import { render } from "solid-js/web";
 import { PageProps } from "./PageProps";
 import { closePageProps, openBlockProps, openPageProps } from "../ui";
 import { clearTransientLayersForTest } from "../actions/transientLayers";
-import { blockProperty, pageByName, readPageProperty, resetStore } from "../document";
+import { blockProperty, loadedPage, readPageProperty, resetStore } from "../document";
 import { doc } from "../document/model";
 import { loadSingle } from "../document/workingSet";
 import { initParser } from "../text/parse";
@@ -193,7 +193,7 @@ describe("properties panel — arbitrary keys (GH #164)", () => {
       typeInto(status, "final");
       status.dispatchEvent(new FocusEvent("blur", { bubbles: true }));
       await tick();
-      expect(pageByName("OrgNotes")?.preBlock).toBe("#+title: OrgNotes\n#+status: final");
+      expect(loadedPage("OrgNotes")?.preBlock).toBe("#+title: OrgNotes\n#+status: final");
     } finally {
       dispose();
     }

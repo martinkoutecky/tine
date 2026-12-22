@@ -6,7 +6,7 @@ import { backend } from "../../interface/backend";
 import { bumpGraphEpoch, graphEpoch } from "../../graphSession";
 import { applyGraphAnswers } from "../../graphAnswers";
 import { sharedQueryResult } from "../../query/queryResultCache";
-import { doc, pageByName, setDoc } from "../model";
+import { doc, loadedPage, setDoc } from "../model";
 import { pageToDto, toFeedPage } from "../convert";
 import { ensurePageLoaded, installPageIdentityNavigation, reloadPageIfStillSafe, resetStore } from "../workingSet";
 import { bindHost, markDirty } from "./wiring";
@@ -138,7 +138,7 @@ it("a header's removal, Undo and Redo write the exact outline through the native
   try {
     await pump(1);
     const header = beginPageHeaderEdit(name)!;
-    const marks = () => pageByName(name)!.roots.filter(id => doc.byId[id].originatedFromPageHeader);
+    const marks = () => loadedPage(name)!.roots.filter(id => doc.byId[id].originatedFromPageHeader);
     const expectFile = async (text: string) => {
       await settled([name], 1);
       expect(await peer.rpc({ op: "file_text", path })).toBe(text);
@@ -147,7 +147,7 @@ it("a header's removal, Undo and Redo write the exact outline through the native
     setRaw(header, "", { timetracking: false });
     finishPageHeaderEdit(header);
     await expectFile(removed);
-    const successor = pageByName(name)!.roots[0];
+    const successor = loadedPage(name)!.roots[0];
     expect(marks()).toEqual([successor]);
 
     expect(undo()).toBe(true);
@@ -225,7 +225,7 @@ async function step(order: number, during?: () => void, nativeArg?: Record<strin
 }
 
 function type(name: string, text: string): void {
-  const page = pageByName(name)!;
+  const page = loadedPage(name)!;
   setDoc("byId", page.roots[0], "raw", text);
   markDirty(name, "save-block");
 }
@@ -375,7 +375,7 @@ it("seeded real window custody and native-publication mirrors equal a cold windo
         client.sendNow(name);
         await step(choose(2), () => type(name, `title newer ${n} [[Target]]${choose(2) ? `\n((${TARGET}))` : ""}`));
         name = next;
-        expect(pageByName(name)?.id).toBe("pages/Alpha.md");
+        expect(loadedPage(name)?.id).toBe("pages/Alpha.md");
         hit("title-rekey");
         await settled([name], choose(2)); await mirrors(choose(2));
       }

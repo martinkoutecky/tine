@@ -4,6 +4,16 @@ const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke, convertFileSrc: (path: string) => path }));
 afterEach(() => { vi.unstubAllGlobals(); vi.resetModules(); invoke.mockReset(); });
 
+it.each([true, false])("passes the file copy result %s through one bound call", async (copied) => {
+  vi.stubGlobal("window", { __TAURI_INTERNALS__: {} });
+  const { backend } = await import("./interface/backend");
+  invoke.mockResolvedValueOnce({ binding_generation: 7 });
+  await backend().loadGraph("graph");
+  invoke.mockClear().mockResolvedValue(copied);
+  expect(await backend().copyAssetFileToClipboard("a.png")).toBe(copied);
+  expect(invoke.mock.calls).toEqual([["copy_asset_file_to_clipboard", { name: "a.png", bindingGeneration: 7 }]]);
+});
+
 it.each(["android", "desktop"])("uses the supported bounded image transport on %s", async (platform) => {
   vi.stubGlobal("window", { __TAURI_INTERNALS__: {} });
   invoke.mockImplementation(async (cmd: string) => cmd === "app_platform" ? platform : null);

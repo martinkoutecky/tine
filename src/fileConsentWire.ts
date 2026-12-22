@@ -1,10 +1,11 @@
-// The outside-file Ask on the wire (tine#985). No imports: the backend decodes
+// The outside-file Ask on the wire (tine#985). No runtime imports: the backend decodes
 // it, and the consent driver (which imports the prompt, which imports the
 // binding, which imports the backend) must not sit in the backend's import graph.
+import type { Commands } from "./interface/ipc.gen";
 
-/** Why a `file:` call is made. The native side answers the first `link` call
- * with an Ask when the target is not proven inside the graph. */
-export type FilePurpose = "link" | "link-agreed" | "link-agreed-remember";
+/** Why a `file:` call is made: the native side's own list (`outside_file::Purpose`). It answers
+ * the first `link` call with an Ask when the target is not proven inside the graph. */
+export type FilePurpose = NonNullable<Commands["open_graph_file"]["args"]["purpose"]>;
 /** A note link's `file:` call: its purpose, the click's binding generation and,
  * on an agreed Quick Capture call, the native show its Ask named. */
 export interface FileLinkCall { purpose: FilePurpose; bindingGeneration: number; show?: number }

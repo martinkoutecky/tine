@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { backend } from "../../interface/backend";
-import { isConflicted, loadFeed, pageByName, resetStore, setRaw } from "../index";
+import { isConflicted, loadFeed, loadedPage, resetStore, setRaw } from "../index";
 import { doc } from "../model";
 import { initParser } from "../../text/parse";
 import { setToasts, toasts } from "../../toasts";
@@ -74,7 +74,7 @@ describe("alias draft landing", () => {
   it("a retry after a mid-save edit replaces the landed copy instead of appending the draft again", async () => {
     loadFeed([draft(["a", "b"])]);
     const host = await bindTestHost();
-    const [, second] = pageByName("Draft")!.roots;
+    const [, second] = loadedPage("Draft")!.roots;
     // The user keeps typing in the draft while its first landing is saved.
     const { disk, ownerSubmit } = ownerFile(host, ["owner"], (writes) => { if (writes === 1) setRaw(second, "b2"); });
     setRaw(second, "b1");
@@ -83,18 +83,18 @@ describe("alias draft landing", () => {
     // The draft kept its later text; the next landing (the user's next edit
     // re-opens it) replaces the landed copy.
     await vi.waitFor(() => expect(vi.mocked(backend().pageOpen).mock.calls.filter((c) => c[2].name === "Draft")).toHaveLength(2));
-    expect(pageByName("Draft")!.roots.map((id) => doc.byId[id].raw)).toEqual(["a", "b2"]);
+    expect(loadedPage("Draft")!.roots.map((id) => doc.byId[id].raw)).toEqual(["a", "b2"]);
     setRaw(second, "b3");
-    await vi.waitFor(() => expect(pageByName("Draft")).toBeUndefined(), { timeout: 2000 });
+    await vi.waitFor(() => expect(loadedPage("Draft")).toBeUndefined(), { timeout: 2000 });
     expect(submittedPages(ownerSubmit, "Owner")).toHaveLength(2);
     expect(disk.raws).toEqual(["owner", "a", "b3"]);
-    expect(pageByName("Owner")!.roots.map((id) => doc.byId[id].raw)).toEqual(["owner", "a", "b3"]);
+    expect(loadedPage("Owner")!.roots.map((id) => doc.byId[id].raw)).toEqual(["owner", "a", "b3"]);
   });
 
   it("a landed draft whose owner changed since never writes over that change, and the draft keeps its text", async () => {
     loadFeed([draft(["a"])]);
     const host = await bindTestHost();
-    const [first] = pageByName("Draft")!.roots;
+    const [first] = loadedPage("Draft")!.roots;
     const { disk, ownerSubmit } = ownerFile(host, ["owner"], (writes) => { if (writes === 1) setRaw(first, "a2"); });
     setRaw(first, "a1");
     await vi.waitFor(() => expect(vi.mocked(backend().pageOpen).mock.calls.filter((c) => c[2].name === "Draft")).toHaveLength(2),
@@ -113,7 +113,7 @@ describe("alias draft landing", () => {
       === "“Owner” changed since “Draft” was added to it; copy the rest of “Draft” over by hand.") || isConflicted("Owner")).toBe(true),
     { timeout: 2000 });
     expect(disk.raws).toEqual(["owner", "rewritten elsewhere"]);
-    expect(pageByName("Draft")!.roots.map((id) => doc.byId[id].raw)).toEqual(["a3"]);
+    expect(loadedPage("Draft")!.roots.map((id) => doc.byId[id].raw)).toEqual(["a3"]);
   });
 });
 
@@ -122,18 +122,18 @@ describe("alias owner replacement protects uncommitted input", () => {
     loadFeed([draft(["draft"]), page("Owner", ["owner"], "owner-0")]);
     const host = await bindTestHost();
     const { disk, ownerSubmit } = ownerFile(host, ["owner"]);
-    const ownerRoot = pageByName("Owner")!.roots[0];
+    const ownerRoot = loadedPage("Owner")!.roots[0];
     const getOwner = vi.mocked(backend().getPageByPath);
     startEditing(ownerRoot, 0, null); // IME value is still DOM-local; no setRaw.
     try {
-      setRaw(pageByName("Draft")!.roots[0], "draft edited");
+      setRaw(loadedPage("Draft")!.roots[0], "draft edited");
       await vi.waitFor(() => expect(getOwner).toHaveBeenCalled(), { timeout: 2000 });
       expect(doc.byId[ownerRoot]?.raw).toBe("owner");
     } finally { endEdit("page-navigation"); }
     // The anchor: once the owner's editor is gone, the next draft edit lands.
     // Its save is the owner's first, so the refused landing wrote nothing.
-    expect(pageByName("Draft"), "the landing under the owner's editor must be refused, keeping the draft").toBeDefined();
-    setRaw(pageByName("Draft")!.roots[0], "draft edited again");
+    expect(loadedPage("Draft"), "the landing under the owner's editor must be refused, keeping the draft").toBeDefined();
+    setRaw(loadedPage("Draft")!.roots[0], "draft edited again");
     await vi.waitFor(() => expect(submittedPages(ownerSubmit, "Owner")).toHaveLength(1), { timeout: 2000 });
     expect(raws(submittedPages(ownerSubmit, "Owner")[0])).toEqual(["owner", "draft edited again"]);
     expect(disk.raws).toEqual(["owner", "draft edited again"]);

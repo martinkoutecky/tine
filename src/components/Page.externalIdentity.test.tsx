@@ -1,6 +1,6 @@
 import { For } from "solid-js";
 import { afterEach, expect, it } from "vitest";
-import { pageByName } from "../document";
+import { loadedPage } from "../document";
 import { installPageContent, loadSingle } from "../document/workingSet";
 import { editingId, startEditing } from "../document/editorController";
 import { blk, installBlockEditorLifecycle, mount, page } from "../tests/blockEditorTestkit";
@@ -25,7 +25,7 @@ it.each(["main", "rs:page:Large", "pane:split"])("%s retains its large outline a
   // An acknowledged earlier edit can leave older source-preservation metadata
   // behind; adopting the new disk baseline must not replace this same editor.
   setDoc("byId", "second", "loadedRaw", "Earlier loaded source");
-  const mounted = mount(() => <SurfaceContext.Provider value={surface}><For each={pageByName("Large") ? [pageByName("Large")!] : []}>{p =>
+  const mounted = mount(() => <SurfaceContext.Provider value={surface}><For each={loadedPage("Large") ? [loadedPage("Large")!] : []}>{p =>
     <div class="page-blocks"><BlockList ids={p.roots} /></div>
   }</For></SurfaceContext.Provider>);
   dispose = mounted.dispose;

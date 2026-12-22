@@ -5,7 +5,7 @@ import { backend } from "../interface/backend";
 import { AstBody } from "./body";
 import { initParser } from "../text/parse";
 import { clearTransientLayersForTest, dismissTopTransient } from "../actions/transientLayers";
-import { ensurePageLoaded, isDirty, node, pageByName, resetStore } from "../document";
+import { ensurePageLoaded, isDirty, node, loadedPage, resetStore } from "../document";
 import { deleteSelection, isSelected, selectedIds } from "../actions";
 import { current } from "../navigation";
 import { installKeybindings } from "../actions/keybindings";
@@ -64,7 +64,7 @@ async function openPeek(blocks: unknown[] = defaultBlocks, source: object = {}, 
   link.dispatchEvent(new PointerEvent("pointerenter", { bubbles: false, pointerType: "mouse", isPrimary: true }));
   link.dispatchEvent(new MouseEvent("mouseenter", { bubbles: false }));
   await advance(OPEN_MS);
-  expect(await waitFor(() => !!popup()?.querySelector(".ls-block") && !!pageByName("Probe"))).toBe(true);
+  expect(await waitFor(() => !!popup()?.querySelector(".ls-block") && !!loadedPage("Probe"))).toBe(true);
   if (live) expect(await waitFor(() => !!popup()?.querySelector(".ls-block:not(.ref-block)"))).toBe(true);
   return { card: popup()!, link, dispose: () => { dispose(); host.remove(); } };
 }

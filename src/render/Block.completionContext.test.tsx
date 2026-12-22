@@ -5,7 +5,7 @@ import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { endEdit, startEditing } from "../document/editorController";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { initParser } from "../text/parse";
 import { editorIn, type EditorDriver } from "../tests/editorDriver";
@@ -29,7 +29,7 @@ function mount(raw: string, caret: number) {
     blocks: [{ id: "context", raw, collapsed: false, children: [] }] });
   startEditing("context", caret);
   const root = document.createElement("div"); document.body.append(root);
-  const dispose = render(() => <For each={pageByName("Completion context")?.roots ?? []}>{id => <Block id={id} />}</For>, root);
+  const dispose = render(() => <For each={loadedPage("Completion context")?.roots ?? []}>{id => <Block id={id} />}</For>, root);
   return { editor: editorIn(root), dispose };
 }
 

@@ -1,6 +1,6 @@
 import { backend } from "../interface";
 import { holdsDayDestination, journalFeedDestination, sameDayDestination, selectedJournalDay, type DayDestination } from "../document";
-import { admitRead, admitSelectedJournalDay, carryUnfinished, ensurePageLoaded, flushPage, loadedJournalDestinations, pageByName, reportPageLoadRefusal } from "../document";
+import { admitRead, admitSelectedJournalDay, carryUnfinished, ensurePageLoaded, flushPage, loadedJournalDestinations, loadedPage, reportPageLoadRefusal } from "../document";
 import { msg, t } from "../i18n";
 import { journalClock, localDateFromDayKey, localDayKey } from "../journal";
 import { open } from "../navigation";
@@ -87,7 +87,7 @@ export async function carryDay(donor: DayDestination | undefined): Promise<void>
     return;
   }
   const owner = bindingOwner();
-  await carryInto(day, owner, async receiver => [holdsDayDestination(pageByName(donor.name), donor)
+  await carryInto(day, owner, async receiver => [holdsDayDestination(loadedPage(donor.name), donor)
     ? donor : await loadExactDonor(donor, receiver, owner)]);
 }
 

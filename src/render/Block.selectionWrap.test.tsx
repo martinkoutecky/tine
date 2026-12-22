@@ -4,7 +4,7 @@ import { render } from "solid-js/web";
 import { editingId, startEditing } from "../document/editorController";
 import { installKeybindings } from "../actions/keybindings";
 import { initParser } from "../text/parse";
-import { pageByName, resetStore, undo } from "../document";
+import { loadedPage, resetStore, undo } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import type { BlockDto } from "../types";
@@ -37,7 +37,7 @@ function mountEditor(raw = "before selected after", format: "md" | "org" = "md")
   loadSingle({ name: "Wrap", kind: "page", title: "Wrap", pre_block: null, blocks: [block], format });
   startEditing(block.id, 0);
   const mounted = mount(() => (
-    <For each={pageByName("Wrap")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+    <For each={loadedPage("Wrap")?.roots ?? []}>{(id) => <Block id={id} />}</For>
   ));
   return { ...mounted, editor: editorIn(mounted.root) };
 }

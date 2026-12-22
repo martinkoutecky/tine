@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { EXPORTS_MARKER, FAVORITES_MARKER, JOURNAL_SECTIONS_MARKER } from "./graphConfigDefaults.gen";
 import {
-  EXPORTS_MARKER, FAVORITES_MARKER, JOURNAL_SECTIONS_MARKER,
   canonicalPropertyKey, hasMarker, keySpellings, markerChangeKeys, markerQuery,
 } from "./tineKeys";
 
 // D-20261102-PNS (Discussion #825): Tine writes `tine.<name>`; the page markers
 // stable wrote as `tine/<name>` are still read, through the one alias table in
-// tine_text::tine_keys (served to the window by the wasm parser).
+// tine_text::tine_keys.
 describe("tine.* keys and the stable marker spellings", () => {
   it("reads a stable page's slash marker as the dot key", () => {
     expect(canonicalPropertyKey("tine/favorites")).toBe(FAVORITES_MARKER);

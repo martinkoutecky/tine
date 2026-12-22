@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { backend } from "./interface/backend";
 import { copyBlockOutline } from "./actions/clipboard";
-import { buildClipboardPayload, clearClipboardPayload, deleteBlock, ensurePageLoaded, flushPage, insertEditorOutline, insertOutlineAfter, loadFeed, pageByName, pasteClipboardPayload, peekClipboardPayload, lookupOutlinePasteIds, redo, resetStore, setRaw, toggleUndoRedoMode, undo, type ClipboardPayloadData } from "./document";
+import { buildClipboardPayload, clearClipboardPayload, deleteBlock, ensurePageLoaded, flushPage, insertEditorOutline, insertOutlineAfter, loadFeed, loadedPage, pasteClipboardPayload, peekClipboardPayload, lookupOutlinePasteIds, redo, resetStore, setRaw, toggleUndoRedoMode, undo, type ClipboardPayloadData } from "./document";
 import { type ClipboardBlock } from "./document/clipboardSlot";
 import { markDirty } from "./document/host/wiring";
 import { forgetPage, reloadPage } from "./document/workingSet";
@@ -95,7 +95,7 @@ function failWrites(count: number): void {
 const written = (name?: string) => writes.filter((dto) => name === undefined || dto.name === name);
 
 function roots(name: string): string[] {
-  return [...pageByName(name)!.roots];
+  return [...loadedPage(name)!.roots];
 }
 
 async function record(
@@ -449,7 +449,7 @@ describe("clipboard payload insertion and identity validation", () => {
     for (let i = 0; i < 79; i++) {
       ensurePageLoaded(page(`Eviction ${i}`, [block(`eviction-${i}`, String(i))]));
     }
-    expect(pageByName("Source")).toBeUndefined();
+    expect(loadedPage("Source")).toBeUndefined();
 
     await paste();
 

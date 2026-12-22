@@ -3,7 +3,7 @@ import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { initParser } from "../text/parse";
 import { clearSeededFacets } from "../text/facets";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import type { BlockDto, PageDto } from "../types";
 
@@ -26,7 +26,7 @@ function mount(page: PageDto) {
   const host = document.createElement("div");
   document.body.appendChild(host);
   const dispose = render(
-    () => <For each={pageByName(page.name)?.roots ?? []}>{(id) => <Block id={id} />}</For>,
+    () => <For each={loadedPage(page.name)?.roots ?? []}>{(id) => <Block id={id} />}</For>,
     host,
   );
   return { host, dispose };

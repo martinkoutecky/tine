@@ -1,7 +1,7 @@
 import { editorIn } from "../tests/editorDriver";
 import { describe, expect, it, vi } from "vitest";
 import { For } from "solid-js";
-import { pageByName } from "../document";
+import { loadedPage } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { startEditing } from "../document/editorController";
@@ -18,7 +18,7 @@ describe("calc block persistence on blur", () => {
   it("retains ordinary block text after the calc fence when an expression changes", () => {
     const original = "```calc\n1 + 1\n```\nordinary text";
     loadSingle(page("Calc suffix", [blk("calc-suffix", original)]));
-    const id = pageByName("Calc suffix")!.roots[0];
+    const id = loadedPage("Calc suffix")!.roots[0];
     startEditing(id, 0);
     const { root, dispose } = mount(() => <Block id={id} />);
     try {
@@ -38,11 +38,11 @@ describe("calc block persistence on blur", () => {
 
   it("stays a calc block on blur and preserves expression order", () => {
     loadSingle(page("Calc", [blk("calc-1", "```calc\n1 + 1\n```")]));
-    const id = pageByName("Calc")!.roots[0];
+    const id = loadedPage("Calc")!.roots[0];
 
     startEditing(id, 0);
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Calc")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>
+      <For each={loadedPage("Calc")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>
     ));
 
     try {
@@ -73,11 +73,11 @@ describe("calc block persistence on blur", () => {
 describe("calculator slash-command activation", () => {
   it("enters live calculator mode immediately without a blur and refocus", async () => {
     loadSingle(page("Calc slash", [blk("calc-slash", "/Calculator")]));
-    const id = pageByName("Calc slash")!.roots[0];
+    const id = loadedPage("Calc slash")!.roots[0];
 
     startEditing(id, "/Calculator".length);
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Calc slash")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>
+      <For each={loadedPage("Calc slash")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>
     ));
 
     try {

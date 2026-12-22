@@ -7,7 +7,7 @@ import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { WASM_B64 } from "./src/interface/wasm/lsdoc_wasm_bytes";
+import { PUBLISHED_META_NAME, QUICK_SHARE_GENERATION, QUICK_SHARE_SNAPSHOT, WASM_B64 } from "./src/interface/wasm/lsdoc_wasm_bytes";
 import { pdfjsAssets } from "./scripts/vite-pdfjs-assets";
 
 // Build timestamp, shown in Settings so it's easy to confirm the running binary is
@@ -144,8 +144,12 @@ function quickShareRoute(): Plugin {
       const assets = /^  (?:<script type="module"[^>]*><\/script>|<link rel="(?:stylesheet|modulepreload)"[^>]*>)\n/gm;
       const tags = Array.from(html.matchAll(assets), match => match[0]).join("");
       const script = html.match(/<script id="viewer-route">([\s\S]*?)<\/script>/)![1].replace(/\r\n?/g, "\n");
-      return html.replace(assets, "").replace("</head>", `<template id="viewer-assets">\n${tags}</template>\n</head>`)
+      const page = html.replace(assets, "").replace("</head>", `<template id="viewer-assets">\n${tags}</template>\n</head>`)
+        .replace("%PUBLISHED_META_NAME%", PUBLISHED_META_NAME).replace("%QUICK_SHARE_SNAPSHOT%", QUICK_SHARE_SNAPSHOT)
         .replace("sha256-viewer-route", `sha256-${createHash("sha256").update(script).digest("base64")}`);
+      const unfilled = page.match(/%[A-Z_]+%/);
+      if (unfilled) throw new Error(`quick-share.html: nothing fills ${unfilled[0]}`);
+      return page;
     } },
   };
 }
@@ -159,7 +163,7 @@ const wasm = digest && { name: "parser-" + digest.toString("hex") + ".wasm", int
 const outDir = viewer ? "artifacts/quick-share-viewer/build" : "dist";
 return {
   publicDir: viewer ? false : "public",
-  base: viewer ? "/s/2/" : "./",
+  base: viewer ? `/s/${QUICK_SHARE_GENERATION}/` : "./",
   // Published readers use native emoji (editableEmoji.ts); the viewer needs
   // neither the desktop SVG bundle nor its root-relative development server.
   plugins: [solid(), parser && wasm && { name: "parser-asset", buildStart() {

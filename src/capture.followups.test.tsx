@@ -1,6 +1,6 @@
 import { beforeAll, expect, it, vi } from "vitest";
 import { backend } from "./interface/backend";
-import { pageByName, setRaw, insertOutlineAfter, blockSubtreeMarkdown } from "./document";
+import { loadedPage, setRaw, insertOutlineAfter, blockSubtreeMarkdown } from "./document";
 import { CAPTURE_SCRATCH_NAME } from "./captureSeed";
 import { initParser } from "./text/parse";
 import { mountCapture } from "./tests/captureApp";
@@ -39,7 +39,7 @@ beforeAll(async () => {
   await mountCapture();
   await vi.waitFor(() => expect(h.api).not.toBeNull());
 });
-const roots = () => pageByName(CAPTURE_SCRATCH_NAME)!.roots;
+const roots = () => loadedPage(CAPTURE_SCRATCH_NAME)!.roots;
 const scratch = () => roots().map(id => blockSubtreeMarkdown(id)).join("\n");
 async function submit() {
   const before = h.requests.length; h.api!.submit();

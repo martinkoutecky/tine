@@ -14,7 +14,7 @@ import type { Format, PageDto, PageRead } from "../types";
 import {
   buildClipboardPayload, deleteBlock, ensurePageLoaded, flushPage, indentBlock,
   insertEditorOutline, insertEmptyChildBlock, insertOutlineAfter, installHistoryRouteContextAdapter,
-  installPageIdentityNavigation, loadRoutedPage, moveBlocksRelative, moveItem, pageByName,
+  installPageIdentityNavigation, loadRoutedPage, moveBlocksRelative, moveItem, loadedPage,
   pasteClipboardPayload, redo, rekeyPageIdentityByPath, resetStore, lookupOutlinePasteIds,
   type PasteIdLookup,
   setBlockProperty, setHeadings, setPageProperty, setRaw, splitBlock, toggleUndoRedoMode, undo,
@@ -83,8 +83,8 @@ it("rechecks the loaded claim even after its page settled during the indexed loo
         return String(graph.version(file));
       },
     });
-    const targetKey = pageByName("Target")!.roots[0];
-    const holderKey = pageByName("Holder")!.roots[0];
+    const targetKey = loadedPage("Target")!.roots[0];
+    const holderKey = loadedPage("Holder")!.roots[0];
     expect(holderKey).not.toBe(ID);
     expect(loadedHolders([ID])).toEqual(new Set());
     let finish!: () => void;
@@ -128,8 +128,8 @@ async function pageOnlyUndoTrace(same: (label: string) => void) {
       },
     });
     vi.spyOn(backend(), "writeRich").mockResolvedValue();
-    const key = pageByName("Source")!.roots[1];
-    const target = pageByName("Target")!.roots[0];
+    const key = loadedPage("Source")!.roots[1];
+    const target = loadedPage("Target")!.roots[0];
     await copyBlockOutline("cut", "clipboard", buildClipboardPayload([key])!);
     deleteBlock(key);
     expect(await flushPage("Source")).toBe(true);
@@ -144,7 +144,7 @@ async function pageOnlyUndoTrace(same: (label: string) => void) {
     expect(toggleUndoRedoMode()).toBe("Page only");
     pageOnly = true;
     expect(undo()).toBe(false); // the paste on Target is the newer step
-    expect(pageByName("Source")!.roots).not.toContain(key);
+    expect(loadedPage("Source")!.roots).not.toContain(key);
     expect(doc.byId[key]).toMatchObject({ page: "Target", children: [child] });
     same("page-only Undo");
     expect(insertEmptyChildBlock(target, 0)).toBeTruthy();
@@ -199,7 +199,7 @@ it("settles claim changes after a host lookup starts, including structural write
     expect(doc.byId[inserted].raw).toBe(heldBefore ? pasted.raw : "Pasted");
     deleteBlock(inserted);
     if (operation === "structural") {
-      deleteBlock(pageByName("Holder")!.roots[1]);
+      deleteBlock(loadedPage("Holder")!.roots[1]);
       expect(await flushPage("Holder")).toBe(true);
     }
     lookup.mockRestore();
@@ -225,7 +225,7 @@ it("counts actual holders of inherited names and preserves both plain-paste rows
       },
     });
     vi.spyOn(backend(), "resolveBlocks").mockImplementation(async ids => ids.map(() => null));
-    const target = pageByName("Target")!.roots[0];
+    const target = loadedPage("Target")!.roots[0];
     const inherited = ["constructor", "__proto__", "toString", "hasOwnProperty"];
     expect(loadedHolders(inherited)).toEqual(new Set());
     for (const id of inherited.slice(0, 2)) {
@@ -287,7 +287,7 @@ it("matches the develop walk after each operation in generated editing sequences
 
   for (let i = 0; i < 96; i++) {
     const page = next() < 0x80000000 ? pageA : pageB;
-    const [head, ...rest] = pageByName(page.name)!.roots;
+    const [head, ...rest] = loadedPage(page.name)!.roots;
     const target = rest[next() % rest.length] ?? head;
     const id = ids[next() % ids.length];
     const label = `operation ${i} in ${page.name}`;
@@ -333,11 +333,11 @@ it("matches the develop walk after each operation in generated editing sequences
   expect(await moveBlocksRelative([moving], "B-head", "after")).toBe(true);
   same("cross-page move");
   await vi.waitFor(() => expect(transferInProgress()).toBe(false));
-  const moved = pageByName("B")!.roots.find(key => doc.byId[key].raw.includes("Move"))!;
+  const moved = loadedPage("B")!.roots.find(key => doc.byId[key].raw.includes("Move"))!;
   const payload = buildClipboardPayload([moved]);
   expect(payload).not.toBeNull();
   await copyBlockOutline("copy", "clipboard", payload);
-  expect(await pasteClipboardPayload(pageByName("A")!.roots[0], peekClipboardPayload()!)).toBeTruthy();
+  expect(await pasteClipboardPayload(loadedPage("A")!.roots[0], peekClipboardPayload()!)).toBeTruthy();
   same("private copy");
 
   expect(await flushPage("A")).toBe(true);
@@ -355,11 +355,11 @@ it("matches the develop walk after each operation in generated editing sequences
   setRaw("New", claim("New draft", ID));
   same("draft edit");
   expect(await flushPage("New")).toBe(true);
-  expect(pageByName("New")?.id).toBeTruthy();
+  expect(loadedPage("New")?.id).toBeTruthy();
   same("first save");
 
   for (let i = 0; i < 80; i++) expect(ensurePageLoaded(filed(`Extra${i}`, "md", [dto(`extra${i}`, claim("Extra", ids[i % ids.length]))]))).toBeNull();
-  expect(pageByName("Renamed")).toBeUndefined();
+  expect(loadedPage("Renamed")).toBeUndefined();
   same("eviction at working set cap");
   resetStore();
   vi.restoreAllMocks();
@@ -398,7 +398,7 @@ it("reads claims only from written blocks or pages, and imports in one lookup", 
   checkReads(0);
   expect(doc.pages).toHaveLength(80);
   expect(ensurePageLoaded(filed("Blank", "md", []))).toBeNull();
-  expect(pageByName("Other0")).toBeUndefined();
+  expect(loadedPage("Other0")).toBeUndefined();
   checkReads(0);
 
   const lookup = vi.spyOn(model, "loadedHolders");
@@ -416,12 +416,12 @@ it("reads claims only from written blocks or pages, and imports in one lookup", 
   });
   const draft = { ...filed("Draft", "md", [dto("draft")]), id: undefined, rev: undefined };
   expect(loadRoutedPage(draft)).toBeNull();
-  expect(pageByName("Draft")?.id).toBeUndefined();
+  expect(loadedPage("Draft")?.id).toBeUndefined();
   setRaw("draft", claim("Draft", OTHER));
   loadedHolders([OTHER]);
   reads.mockClear();
   expect(await flushPage("Draft")).toBe(true);
-  expect(pageByName("Draft")?.id).toBeTruthy();
+  expect(loadedPage("Draft")?.id).toBeTruthy();
   checkReads(0);
   checkReads(0);
 });

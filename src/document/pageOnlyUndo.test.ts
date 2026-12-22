@@ -6,7 +6,7 @@ import { backend } from "../interface/backend";
 import { copyBlockOutline } from "../actions/clipboard";
 import {
   buildClipboardPayload, clearClipboardPayload, deleteBlock, installHistoryRouteContextAdapter, loadFeed,
-  moveBlocksRelative, pageByName, pasteClipboardPayload, peekClipboardPayload, redo, resetStore, setRaw,
+  moveBlocksRelative, loadedPage, pasteClipboardPayload, peekClipboardPayload, redo, resetStore, setRaw,
   toggleUndoRedoMode, undo,
 } from "./index";
 import { historyPageOnlyMode } from "./history";
@@ -30,7 +30,7 @@ const page = (name: string, blocks: BlockDto[]): PageDto => ({
 let route = "Source";
 const on = (name: string) => { route = name; };
 /** Each root's first line, with the page its node names when that is another page. */
-const texts = (name: string) => pageByName(name)!.roots.map((id) => {
+const texts = (name: string) => loadedPage(name)!.roots.map((id) => {
   const node = doc.byId[id];
   return node.page === name ? node.raw.split("\n")[0] : `${node.raw.split("\n")[0]} (of ${node.page})`;
 });

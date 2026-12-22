@@ -8,7 +8,7 @@ import { SheetTable } from "../sheet/SheetTable";
 import { DatePicker } from "../components/DatePicker";
 import { initParser } from "../text/parse";
 import { loadSingle } from "../document/workingSet";
-import { node, pageByName, resetStore } from "../document";
+import { node, loadedPage, resetStore } from "../document";
 import { readSchedule } from "../document/edits/properties";
 import { setDoc } from "../document/model";
 import { editingId, endEdit, startEditing } from "../document/editorController";
@@ -46,7 +46,7 @@ function mount(raw = "selected text") {
   startEditing("task", 0);
   const root = document.createElement("main"); root.className = "main-content"; document.body.append(root);
   dispose = render(() => <>
-    <For each={pageByName("Dock")?.roots ?? []}>{id => <Block id={id} />}</For>
+    <For each={loadedPage("Dock")?.roots ?? []}>{id => <Block id={id} />}</For>
     <MobileKeyboardToolbar /><DatePicker />
   </>, root);
   return root;

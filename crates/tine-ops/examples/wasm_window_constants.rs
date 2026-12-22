@@ -38,6 +38,11 @@ fn window_constant_declarations() -> String {
         "query": query_templates,
         "literal": [format_macro_literal("$1", None), format_macro_literal("$1", Some("$2"))],
     });
+    let (published_meta, quick_share) = (
+        tine_render::PUBLISHED_META_NAME,
+        tine_render::QUICK_SHARE_SNAPSHOT,
+    );
+    let share_generation = tine_render::quick_share::GENERATION;
     let render = tine_text::render::window_vocabulary();
     let (video, labels) = (&render["video"], &render["labels"]);
     let media_mime: std::collections::BTreeMap<&str, &str> =
@@ -48,6 +53,9 @@ fn window_constant_declarations() -> String {
          export const QUERY_MACRO_NAMES = {macro_names} as const;\n\
          export const MACRO_TEMPLATES = {macro_templates} as const;\n\
          export const EXPORTS_OVERVIEW = {exports_overview};\n\
+         export const PUBLISHED_META_NAME = {published_meta:?};\n\
+         export const QUICK_SHARE_SNAPSHOT = {quick_share:?};\n\
+         export const QUICK_SHARE_GENERATION = {share_generation};\n\
          export const BEGIN_QUERY_OPENER = {query_opener};\n\
          export const BEGIN_QUERY_CLOSER = {query_closer};\n\
          export const ASSET_INGRESS_MAX_MIB = {ASSET_INGRESS_MAX_MIB};\n\

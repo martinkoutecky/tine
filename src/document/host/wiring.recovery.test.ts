@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { backend } from "../../interface/backend";
 import { loadRoutedPage } from "../workingSet";
-import { bindHost, isConflicted, pageByName, node, resetStore } from "../index";
+import { bindHost, isConflicted, loadedPage, node, resetStore } from "../index";
 import { bindTestHost, mailPage } from "./wiring.test.support";
 import type { PageDto } from "../../types";
 
@@ -21,6 +21,6 @@ it.each([false,true])("recovery refreshes a view-only loaded page from host cust
     return {key:page.path!,path:page.path!,baselineEntry:false};
   });
   await bindHost({refreshLoaded:true});
-  expect(node(pageByName("P")!.roots[0])?.raw).toBe("recovered input");
+  expect(node(loadedPage("P")!.roots[0])?.raw).toBe("recovered input");
   expect(isConflicted("P")).toBe(conflict);
 });

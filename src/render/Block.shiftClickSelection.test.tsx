@@ -3,7 +3,7 @@ import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { Block, SurfaceContext } from "./BlockView";
 import { editingId, endEdit } from "../document/editorController";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { clearSelection, hasSelection, selectedIds, selectionMarkdown } from "../actions";
 import { loadFeed, loadSingle } from "../document/workingSet";
 import { initParser } from "../text/parse";
@@ -32,7 +32,7 @@ function mount(kind: "page" | "journal", surface: string) {
   const host = document.createElement("div");
   document.body.append(host);
   const dispose = render(() => <SurfaceContext.Provider value={surface}>
-    <For each={pageByName(page.name)?.roots ?? []}>{id => <Block id={id} />}</For>
+    <For each={loadedPage(page.name)?.roots ?? []}>{id => <Block id={id} />}</For>
   </SurfaceContext.Provider>, host);
   return { host, dispose };
 }

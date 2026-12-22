@@ -131,7 +131,7 @@ try {
       await tab.evaluate(async () => {
         const doc = await import("/src/document/index.ts");
         const route = (await import("/src/navigation/router.ts")).route();
-        (await import("/src/document/editorController.ts")).startEditing(doc.pageByName(route.name).roots[0], 0);
+        (await import("/src/document/editorController.ts")).startEditing(doc.loadedPage(route.name).roots[0], 0);
       });
       await editor.waitFor();
       const closer = raw.lastIndexOf("```") + 3;
@@ -153,7 +153,7 @@ try {
         await tab.evaluate(async ({ rawCaret }) => {
           const doc = await import("/src/document/index.ts");
           const route = (await import("/src/navigation/router.ts")).route();
-          (await import("/src/document/editorController.ts")).startEditing(doc.pageByName(route.name).roots[0], rawCaret);
+          (await import("/src/document/editorController.ts")).startEditing(doc.loadedPage(route.name).roots[0], rawCaret);
         }, { rawCaret });
         await editor.waitFor();
         const before = await state();

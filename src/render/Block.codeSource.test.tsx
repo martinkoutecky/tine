@@ -1,6 +1,6 @@
 import { For } from "solid-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { node, pageByName } from "../document";
+import { node, loadedPage } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { endEdit, startEditing } from "../document/editorController";
 import { editorIn } from "../tests/editorDriver";
@@ -20,7 +20,7 @@ const raw = "```js\nconst x = 1;\n```";
 
 function outline() {
   loadSingle(page("Code source", [blk("before", "before"), blk("code", raw), blk("after", "")]));
-  return mount(() => <For each={pageByName("Code source")!.roots}>{id => <Block id={id} />}</For>);
+  return mount(() => <For each={loadedPage("Code source")!.roots}>{id => <Block id={id} />}</For>);
 }
 
 describe.each([false, true])("standalone code source (GH #879; touch primary: %s)", touch => {

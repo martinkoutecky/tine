@@ -2,7 +2,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createSignal, type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import { initParser } from "../../text/parse";
-import { isDirty, pageByName, resetStore, visibleOrder } from "../../document";
+import { isDirty, loadedPage, resetStore, visibleOrder } from "../../document";
 import { clearSelection, copyIn, fileView, installBlockSelectionDrag, rowPositionOf, selectedIds, setFolds } from "../../actions";
 import { bindTestHost } from "../../document/host/wiring.test.support";
 import { backend } from "../../interface/backend";
@@ -188,7 +188,7 @@ describe("LiveRefGroup reference context", () => {
     finish({ ...page, id: "pages/source.md" });
     await Promise.resolve();
     await Promise.resolve();
-    expect(pageByName(page.name), "I-20: a retired LiveRefGroup cannot populate the shared page store").toBeUndefined();
+    expect(loadedPage(page.name), "I-20: a retired LiveRefGroup cannot populate the shared page store").toBeUndefined();
   });
 
   it("bounds a hit breadcrumb to the final three ancestors and marks omitted context", async () => {

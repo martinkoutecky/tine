@@ -9,7 +9,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { initParser } from "../text/parse";
 import { backend } from "../interface/backend";
 import type { GraphChange } from "../graphAnswers";
-import { applyGraphChange, ensurePageLoaded, flushAll, flushPage, installExternalChangeUiHandler, isConflicted, pageByName, resetStore, setRaw } from "./index";
+import { applyGraphChange, ensurePageLoaded, flushAll, flushPage, installExternalChangeUiHandler, isConflicted, loadedPage, resetStore, setRaw } from "./index";
 import { doc } from "./model";
 import { setToasts } from "../toasts";
 import type { PageDto } from "../types";
@@ -23,7 +23,7 @@ const dto = (rev: string, raw: string): PageDto & { id: string; rev: string } =>
   blocks: [{ id: "b1", raw, collapsed: false, children: [] }],
 });
 const event = (patch: Partial<GraphChange>): GraphChange => ({ name: NAME, kind: "page", created: false, removed: false, ...patch });
-const raws = () => pageByName(NAME)?.roots.map((id) => doc.byId[id].raw) ?? [];
+const raws = () => loadedPage(NAME)?.roots.map((id) => doc.byId[id].raw) ?? [];
 
 let disk: (PageDto & { id: string; rev: string }) | null;
 let host: TestHost;
@@ -52,7 +52,7 @@ async function dirtyThenRemoved() {
   ensurePageLoaded(dto("rev-1", "original"));
   const admitted: Array<{ id: number; key: string }> = [];
   submit = vi.spyOn(backend(), "pageSubmit").mockImplementation(async (_session, id, sent) => { admitted.push({ id, key: sent }); return null; });
-  setRaw(pageByName(NAME)!.roots[0], "mine");
+  setRaw(loadedPage(NAME)!.roots[0], "mine");
   void flushPage(NAME);
   await vi.waitFor(() => expect(admitted).toHaveLength(1));
   key = admitted[0].key;

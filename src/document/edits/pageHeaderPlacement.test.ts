@@ -5,7 +5,7 @@ import { endEdit, startEditing } from "../editorController";
 import { focusPane, focusedPaneId, resetPaneLayoutToSingle, splitPane } from "../../navigation/panes";
 import type { PageRead } from "../../types";
 import { beginPageHeaderEdit, ensureEmptyBlock, finishPageHeaderEdit, flushPage, loadRoutedPage,
-  pageByName, promotePagePreamble, redo, resetStore, resolveConflict, setPageProperty, setRaw, undo } from "..";
+  loadedPage, promotePagePreamble, redo, resetStore, resolveConflict, setPageProperty, setRaw, undo } from "..";
 import { bindTestHost } from "../host/wiring.test.support";
 import { outlineChange } from "../kernel";
 import { doc } from "../model";
@@ -72,7 +72,7 @@ it.each(samples)("%s keeps its roots and exact file bytes through page-header ed
           expect(writes, `${sequence}: ${label}`).toBe(0);
         }
         writes = 0;
-        const roots = pageByName(name)!.roots.map(id => {
+        const roots = loadedPage(name)!.roots.map(id => {
           if (!ids.has(id)) ids.set(id, ids.size + 1);
           const root = doc.byId[id];
           return [ids.get(id), root.raw, root.originatedFromPageHeader === true];
@@ -134,7 +134,7 @@ it.each(samples)("%s keeps its roots and exact file bytes through page-header ed
         await record("promote", !!promotePagePreamble(name));
         await replay();
       } else if (sequence === "active block") {
-        const body = pageByName(name)!.roots.at(-1);
+        const body = loadedPage(name)!.roots.at(-1);
         if (body) startEditing(body, 0);
         setPageProperty(name, "status", "active");
         await record("add while editing");

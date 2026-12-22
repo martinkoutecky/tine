@@ -9,7 +9,7 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { backend } from "./interface";
 import { assetFileName, assetMarkdown } from "./media";
 import { matrixGridNode, delimitedCellCount, parseDelimitedText, type DelimitedKind } from "./sheet";
-import { formatForBlock, insertOutlineAfter, pageByName, trackAssetWrite, withUndoUnit, node as docNode } from "./document";
+import { formatForBlock, insertOutlineAfter, loadedPage, trackAssetWrite, withUndoUnit, node as docNode } from "./document";
 import { browserPlatform } from "./interface";
 import { interfaceZoom } from "./prefs/state";
 import { pushToast } from "./toasts";
@@ -101,7 +101,7 @@ export async function installFileDrop(): Promise<() => void> {
     const dropRoot = graphMeta()?.root;
     const dropPage = docNode(afterId).page;
     const owner = bindingOwner(() => graphMeta()?.root === dropRoot && docNode(afterId)?.page === dropPage);
-    const pagePath = pageByName(dropPage)?.id;
+    const pagePath = loadedPage(dropPage)?.id;
     const format = formatForBlock(afterId);
 
     try {

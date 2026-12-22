@@ -9,7 +9,7 @@ import { clearResultFolds, copyIn, folded, resultView } from "../actions";
 import { ContextMenu } from "../actions/ContextMenu";
 import { initParser } from "../text/parse";
 import { backend } from "../interface/backend";
-import { blockProperty, pageByName, resetStore, setRaw, undo } from "../document";
+import { blockProperty, loadedPage, resetStore, setRaw, undo } from "../document";
 import { type FeedPage, type Node as StoreNode } from "../document/model";
 import { doc, setDoc } from "../document/model";
 import { current as currentRouter } from "../navigation";
@@ -1552,7 +1552,7 @@ describe("QueryMacro through query_parse + query_run", () => {
         expect(editor?.value()).toBe("Prose [[Target]]");
         return editor!;
       });
-      expect(editingId()).toBe(pageByName("Source")!.roots[0]);
+      expect(editingId()).toBe(loadedPage("Source")!.roots[0]);
       expect(doc.byId.query.raw).toBe(queryRaw);
       expect(root.querySelector(".query-block")).not.toBeNull();
       // Clearing the reference while replacing prose must not remove its

@@ -4,7 +4,7 @@ import { backend } from "../interface";
 import { utf8ToUtf16Cursor } from "../text/utf16Cursor";
 import { pageIdentityKey } from "../pageIdentity";
 import { graphOwner, readOwned } from "../owned";
-import { blockHasPageEmbed, pageByName, pageHeaderProperties, resolveBlockRef, resolveGuidePageDto, node as docNode } from "../document";
+import { blockHasPageEmbed, loadedPage, pageHeaderProperties, resolveBlockRef, resolveGuidePageDto, node as docNode } from "../document";
 import { nearestAncestors } from "./blockTrail";
 import { AncestorCrumb } from "./AncestorCrumb";
 import { CollapseSurfaceContext, SurfaceContext } from "./BlockView";
@@ -41,7 +41,7 @@ function embedSource(id: string | undefined, span: Span | undefined, body: strin
   const raw = inValue ? property.value : id && docNode(id)?.raw;
   if (!raw || !span || (!id && !page)) return;
   const offset = utf8ToUtf16Cursor(raw), text = raw.slice(offset(span[0]), offset(span[1]));
-  const header = () => pageByName(page!);
+  const header = () => loadedPage(page!);
   const changed = () => id ? docNode(id)?.raw : [header()?.preBlock, docNode(header()?.roots[0]!)?.raw];
   const present = () => {
     if (id) return docNode(id)?.raw.includes(text);
@@ -73,7 +73,7 @@ export function EmbedMacro(props: { body: string; blockId?: string; span?: Span;
     const sourcePage = props.blockId ? docNode(props.blockId)?.page : undefined;
     const targetPage = pageTarget();
     return !!sourcePage
-      && pageByName(sourcePage)?.kind === "page"
+      && loadedPage(sourcePage)?.kind === "page"
       && !!targetPage
       && pageIdentityKey(sourcePage) === pageIdentityKey(targetPage);
   };

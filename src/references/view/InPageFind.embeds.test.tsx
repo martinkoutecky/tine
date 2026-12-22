@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../../interface/backend";
-import { ensurePageLoaded, pageByName, resetStore } from "../../document";
+import { ensurePageLoaded, loadedPage, resetStore } from "../../document";
 import { closeInPageFind, inPageFindMatches, openInPageFind, setInPageFindQuery } from "../../inpageFind";
 import { resetNearObserverForTests } from "../../lazyObserve";
 import { resetSharedQueryResultsForTests } from "../../query/queryResultCache";
@@ -134,13 +134,13 @@ it.each([
     if (sourceRows) {
       Viewport.approach(".live-ref-group", Infinity, false);
       for (let i = 0; i < 81; i++) ensurePageLoaded(page(`Unrelated ${i}`, []));
-      expect(pageByName("Embedded")).toBeDefined();
+      expect(loadedPage("Embedded")).toBeDefined();
       await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
       expect(inPageFindMatches()).toHaveLength(after);
       expect(host.querySelector('.inpage-find-bar')?.textContent).not.toContain("not searched yet");
       closeInPageFind({ restoreFocus: false });
       for (let i = 81; i < 162; i++) ensurePageLoaded(page(`Unrelated ${i}`, []));
-      expect(pageByName("Embedded")).toBeUndefined();
+      expect(loadedPage("Embedded")).toBeUndefined();
       const readsBeforeReopen = reads.mock.calls.length + pathReads.mock.calls.length;
       openInPageFind();
       expect(reads.mock.calls.length + pathReads.mock.calls.length).toBe(readsBeforeReopen);

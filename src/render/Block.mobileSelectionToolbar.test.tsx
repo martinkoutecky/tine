@@ -6,7 +6,7 @@ import { startEditing } from "../document/editorController";
 import { initParser } from "../text/parse";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
-import { pageByName } from "../document/model";
+import { loadedPage } from "../document/model";
 import type { BlockDto } from "../types";
 import { Block } from "./BlockView";
 
@@ -45,7 +45,7 @@ async function mountEditor(mobile: boolean) {
   loadSingle({ name: "Mobile selection", kind: "page", title: "Mobile selection", pre_block: null, blocks: [block] });
   startEditing(block.id, 0);
   const mounted = mount(() => (
-    <For each={pageByName("Mobile selection")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+    <For each={loadedPage("Mobile selection")?.roots ?? []}>{(id) => <Block id={id} />}</For>
   ));
   const textarea = maybeEditorIn(mounted.root)!;
   textarea.element.focus();

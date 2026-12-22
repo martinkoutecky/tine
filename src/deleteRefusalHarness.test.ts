@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { initParser } from "./text/parse";
 import { backend } from "./interface/backend";
-import { deletePage, pageByName, resetStore } from "./document";
+import { deletePage, loadedPage, resetStore } from "./document";
 import { loadSingle } from "./document/workingSet";
 import { resetPaneLayoutToSingle } from "./navigation/panes";
 import { bindTestHost } from "./document/host/wiring.test.support";
@@ -141,7 +141,7 @@ describe("delete-refusal Phase 0 window + compiled-wasm harness", () => {
     const roResult = await deletePage("Doomed", "page", undefined, undefined, whyRo);
     cases["win_ro_delegation::workingSet"] = {
       outcome: roResult ? "applied" : "refused",
-      kept: pageByName("Doomed") !== undefined,
+      kept: loadedPage("Doomed") !== undefined,
       calls: removeRo.mock.calls.length,
       message: whyRo.mock.calls[0]?.[0] ? renderEnglish(whyRo.mock.calls[0][0]) : "",
     };
@@ -154,7 +154,7 @@ describe("delete-refusal Phase 0 window + compiled-wasm harness", () => {
     const lockResult = await deletePage("Doomed", "page", undefined, undefined, whyLock);
     cases["A8_unowned_window::wiring"] = {
       outcome: lockResult ? "applied" : "refused",
-      kept: pageByName("Doomed") !== undefined,
+      kept: loadedPage("Doomed") !== undefined,
       calls: removeLock.mock.calls.length,
       message: whyLock.mock.calls[0]?.[0] ? renderEnglish(whyLock.mock.calls[0][0]) : "",
     };

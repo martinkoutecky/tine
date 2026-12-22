@@ -3,7 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { initParser } from "../text/parse";
-import { pageByName, resetStore, undo } from "../document";
+import { loadedPage, resetStore, undo } from "../document";
 import { doc } from "../document/model";
 import { loadSingle } from "../document/workingSet";
 import { current } from ".";
@@ -24,7 +24,7 @@ function mount(name: string): () => void {
   const root = document.createElement("div");
   document.body.appendChild(root);
   return render(
-    () => <For each={pageByName(name)?.roots ?? []}>{(bid) => <Block id={bid} />}</For>,
+    () => <For each={loadedPage(name)?.roots ?? []}>{(bid) => <Block id={bid} />}</For>,
     root
   );
 }

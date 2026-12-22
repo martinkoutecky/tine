@@ -1,7 +1,7 @@
 import { copyIn, folded, rowPosition, type FoldView, type RowHost, type SheetCellCtx } from "../actions";
 import {
   nextVisible, prevVisible, bodyScopeOf, deleteBlock, exitMultilineBlock, indentBlock, insertOutlineAfter,
-  isAnnotationBlock, mergeWithNext, mergeWithPrev, node, onDocumentChange, outdentBlock, pageByName, prepareEditEntry,
+  isAnnotationBlock, mergeWithNext, mergeWithPrev, node, onDocumentChange, outdentBlock, loadedPage, prepareEditEntry,
   removeOwnNumberedList, setRaw, stopOwnNumberedListOnEmptyEnter,
   type OutlineScope, type PendingEdit,
 } from "../document";
@@ -115,7 +115,7 @@ function enterOutline({ raw, start, end }: KeyBuffer, ctx: OutlineKeys): boolean
     return true;
   }
   const format = ctx.format(), literal = literalEnterKind(raw, start, format, ctx);
-  const current = node(id), page = pageByName(current.page);
+  const current = node(id), page = loadedPage(current.page);
   const properties = page?.format === "md" && page.roots[0] === id && (current.originatedFromPageHeader
     || (!page.preBlock && (isPropertiesOnly(raw) || (raw.endsWith("\n") && isPropertiesOnly(raw.slice(0, -1))))));
   const kind = literal && literal !== "opening" ? literal : properties ? "properties" : null;

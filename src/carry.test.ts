@@ -3,7 +3,7 @@ import { backend } from "./interface/backend";
 import { carryDay, carryDaysBack, carryPrevDay } from "./actions/carry";
 import { loadedDayDestination } from "./document";
 import { journalTitle, localDayKey } from "./journal";
-import { ensurePageLoaded, pageByName, resetStore, setRaw } from "./document";
+import { ensurePageLoaded, loadedPage, resetStore, setRaw } from "./document";
 import { initParser } from "./text/parse";
 import { forgetPage, loadSingle } from "./document/workingSet";
 import { doc } from "./document/model";
@@ -83,7 +83,7 @@ describe("carry binding", () => {
     finish(answer(today.day!, today));
     await carrying;
     expect(doc.feed).toEqual(["New graph"]);
-    expect(pageByName(journalTitle(new Date()))).toBeUndefined();
+    expect(loadedPage(journalTitle(new Date()))).toBeUndefined();
     expect(await flushAll()).toBe(true);
     expectNoPageWrites(writes);
     vi.restoreAllMocks();
@@ -112,7 +112,7 @@ describe("carry binding", () => {
     loadSingle(stray);
     ensurePageLoaded(sourceDto);
     installDiskHost(await bindTestHost(), disk);
-    setRaw(pageByName(today)!.roots[0], "stray edited");
+    setRaw(loadedPage(today)!.roots[0], "stray edited");
     vi.spyOn(backend(), "journalDay").mockResolvedValue(answer(canonical.day!, canonical));
 
     await carryDay(loadedDayDestination(sourceDto));
@@ -121,10 +121,10 @@ describe("carry binding", () => {
     // The unsaved input itself is written, to its own file; the tasks reach no file.
     expect(writes.some(([path, dto]) => path === `pages/${today}.md` && JSON.stringify(dto).includes("stray edited"))).toBe(true);
     expect(JSON.stringify(writes)).not.toContain("TODO carry me");
-    expect(pageByName(source)!.roots.map((id) => doc.byId[id].raw)).toEqual(["TODO carry me"]);
+    expect(loadedPage(source)!.roots.map((id) => doc.byId[id].raw)).toEqual(["TODO carry me"]);
     expect(toasts().some((toast) => toast.kind === "error" && toast.message.includes(`pages/${today}.md`))).toBe(true);
-    expect(pageByName(today)!.id).toBe(`pages/${today}.md`);
-    expect(pageByName(today)!.roots.map((id) => doc.byId[id].raw)).toEqual(["stray edited"]);
+    expect(loadedPage(today)!.id).toBe(`pages/${today}.md`);
+    expect(loadedPage(today)!.roots.map((id) => doc.byId[id].raw)).toEqual(["stray edited"]);
     vi.restoreAllMocks();
   });
 
@@ -159,7 +159,7 @@ describe("carry binding", () => {
     expect(JSON.stringify(written(`pages/${today}.md`))).not.toContain("TODO carry me");
     // The source file no longer holds the carried task.
     expect(JSON.stringify(written("journals/source.md").at(-1))).not.toContain("TODO carry me");
-    const todayRaws = pageByName(today)!.roots.map((id) => doc.byId[id].raw);
+    const todayRaws = loadedPage(today)!.roots.map((id) => doc.byId[id].raw);
     expect(todayRaws.filter((raw) => raw.includes("TODO carry me"))).toHaveLength(1);
     expect(todayRaws).toContain("morning");
     vi.restoreAllMocks();
@@ -266,7 +266,7 @@ describe("held carry destinations", () => {
     const { today, cold, paused, release, saved } = await fixture({ proposed: true });
     const carrying = carryDay(loadedDayDestination(cold));
     await paused;
-    setRaw(pageByName(today.name)!.roots[0], "saved while carry was pending");
+    setRaw(loadedPage(today.name)!.roots[0], "saved while carry was pending");
     expect(await flushAll()).toBe(true);
     expect(saved(today)).toEqual(["saved while carry was pending"]);
     release();
@@ -279,7 +279,7 @@ describe("held carry destinations", () => {
     const { today, cold, warm, paused, release, saved } = await fixture();
     const carrying = carryDaysBack(2);
     await paused;
-    setRaw(pageByName(warm.name)!.roots[1], "warm note edited");
+    setRaw(loadedPage(warm.name)!.roots[1], "warm note edited");
     expect(await flushAll()).toBe(true);
     expect(saved(warm)).toEqual(["TODO warm", "warm note edited"]);
     release();

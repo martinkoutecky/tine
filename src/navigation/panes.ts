@@ -6,7 +6,7 @@ import {
 import { duplicateFeedRoute, fromRow, resolveForPlacement } from "../names";
 import { notifyNavigation, takeSplitAnchor, type ExternalPdfRead, type PageFollower, type PageLocation, type PdfRoute, type Route } from "./routeTypes";
 import { publishPdfNavigationIntent } from "./pdfNavigation";
-import { pageByName, registerPaneRouteProvider, installHistoryRouteContextAdapter, loadedPage, node as docNode, feedNames } from "../document";
+import { registerPaneRouteProvider, installHistoryRouteContextAdapter, loadedPage, node as docNode, feedNames } from "../document";
 import { journalClock } from "../journal";
 import { isSinglePaneShell, pdfTakesOverPane } from "./viewportClass";
 import { nearestPane, nearestPaneInDirection, type PaneDirection, type PaneEdgeSide } from "./paneGeometry";
@@ -303,7 +303,7 @@ function routeForJournalsDuplicate(anchor: string | null): Route {
   const name =
     (selectedDay && feedNames().includes(selectedDay) ? selectedDay : undefined) ??
     (feedNames().includes(today) ? today : feedNames()[0] ?? today);
-  return duplicateFeedRoute(name, pageByName(name));
+  return duplicateFeedRoute(name, loadedPage(name));
 }
 
 function splitSnapshotForNewPane(source: PaneRouter): PaneSnapshot {

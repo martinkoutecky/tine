@@ -41,7 +41,7 @@ vi.mock("../interface/wasm/lsdoc_wasm.js", async (importOriginal) => {
 });
 
 import { initParser } from "../text/parse";
-import { exitMultilineBlock, indentBlock, isDirty, pageByName, resetStore, setRaw, splitBlock, undo, undoTopTag } from ".";
+import { exitMultilineBlock, indentBlock, isDirty, loadedPage, resetStore, setRaw, splitBlock, undo, undoTopTag } from ".";
 import { doc } from "./model";
 import { loadSingle } from "./workingSet";
 import { setToasts, toasts } from "../toasts";
@@ -60,16 +60,16 @@ it("a failed Enter changes nothing, says so, and leaves the next Enter and Tab w
   load();
   wasm.failNextApply = true;
   expect(() => splitBlock("last", "last block".length)).not.toThrow();
-  expect(pageByName("Third")!.roots).toEqual(["first", "last"]);
+  expect(loadedPage("Third")!.roots).toEqual(["first", "last"]);
   expect(doc.byId.last.raw).toBe("last block");
   expect(isDirty("Third")).toBe(false);
   expect(failures()).toHaveLength(1);
   // Nothing was pushed to undo for the refused edit.
   undo();
-  expect(pageByName("Third")!.roots).toEqual(["first", "last"]);
+  expect(loadedPage("Third")!.roots).toEqual(["first", "last"]);
 
   splitBlock("last", "last block".length);
-  const roots = pageByName("Third")!.roots;
+  const roots = loadedPage("Third")!.roots;
   expect(roots).toHaveLength(3);
   indentBlock(roots[2], 0);
   expect(doc.byId.last.children).toEqual([roots[2]]);
@@ -80,7 +80,7 @@ it("a failed Tab changes nothing and says so", () => {
   load();
   wasm.failNextApply = true;
   expect(() => indentBlock("last", 0)).not.toThrow();
-  expect(pageByName("Third")!.roots).toEqual(["first", "last"]);
+  expect(loadedPage("Third")!.roots).toEqual(["first", "last"]);
   expect(doc.byId.first.children).toEqual([]);
   expect(failures()).toHaveLength(1);
 });
@@ -127,7 +127,7 @@ it("a pending edit is written only once the kernel has answered, and the kernel 
 
   splitBlock("last", 0, false, false, null, undefined, { raw: " block", write });
   expect(write).toHaveBeenCalledTimes(1);
-  expect(pageByName("Third")!.roots.map((id) => doc.byId[id].raw)).toEqual(["first", "", " block"]);
+  expect(loadedPage("Third")!.roots.map((id) => doc.byId[id].raw)).toEqual(["first", "", " block"]);
   expect(undoTopTag()).toBe("split");
 });
 
@@ -152,7 +152,7 @@ it("a failed multiline exit writes no trim, enters no undo unit and keeps the bl
   expect(isDirty("Third")).toBe(false);
   expect(doc.byId.last).toBe(slot);
   expect(doc.byId.last.raw).toBe("```js\nconst x = 1\n\n```");
-  expect(pageByName("Third")!.roots).toEqual(["first", "last"]);
+  expect(loadedPage("Third")!.roots).toEqual(["first", "last"]);
   expect(failures()).toHaveLength(1);
   // The kernel was asked once for the insert and nothing else.
   expect(parserDoors()).toEqual({ offset: 0, reads: 0, apply: 1 });
@@ -160,11 +160,11 @@ it("a failed multiline exit writes no trim, enters no undo unit and keeps the bl
   const sibling = exitMultilineBlock("last", { raw: trimmed, write });
   expect(write).toHaveBeenCalledTimes(1);
   expect(doc.byId.last.raw).toBe(trimmed);
-  expect(pageByName("Third")!.roots).toEqual(["first", "last", sibling]);
+  expect(loadedPage("Third")!.roots).toEqual(["first", "last", sibling]);
   expect(doc.byId[sibling!].raw).toBe("");
   expect(undoTopTag()).toBe("multiline-exit:last");
   // One Undo: the blank line is back and the sibling is gone.
   undo();
   expect(doc.byId.last.raw).toBe("```js\nconst x = 1\n\n```");
-  expect(pageByName("Third")!.roots).toEqual(["first", "last"]);
+  expect(loadedPage("Third")!.roots).toEqual(["first", "last"]);
 });

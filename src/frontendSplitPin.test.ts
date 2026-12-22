@@ -3,7 +3,7 @@ import { backend } from "./interface/backend";
 import { carryDay, carryDaysBack, carryPrevDay } from "./actions/carry";
 import { journalTitle, localDayKey } from "./journal";
 import { loadedDayDestination } from "./document";
-import { resetStore, loadFeed, pageByName, setRaw, moveBlocksRelative, moveBlockFeed, moveItem, promotePagePreamble, persistBlockRefTarget, ensureBlockId, flushPage, flushAll, isDirty, deletePage, undo } from "./document";
+import { resetStore, loadFeed, loadedPage, setRaw, moveBlocksRelative, moveBlockFeed, moveItem, promotePagePreamble, persistBlockRefTarget, ensureBlockId, flushPage, flushAll, isDirty, deletePage, undo } from "./document";
 import { markDirty } from "./document/host/wiring";
 import { moveSelectionItems, selectBlock, extendSelectionTo, selectedIds, outdentSelection } from "./actions";
 import { forgetPage } from "./document/workingSet";
@@ -25,7 +25,7 @@ const page = (name: string, blocks: BlockDto[], kind: "page" | "journal" = "jour
   name, title: name, kind, id: `${kind === "journal" ? "journals" : "pages"}/${name}.md`,
   rev: `initial-${name}`, pre_block, blocks,
 });
-const raws = (name: string) => pageByName(name)!.roots.map((id) => doc.byId[id].raw);
+const raws = (name: string) => loadedPage(name)!.roots.map((id) => doc.byId[id].raw);
 const deferred = <T,>() => {
   let resolve!: (value: T) => void;
   let reject!: (error: Error) => void;
@@ -84,7 +84,7 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 /** Drag `id` onto the top of Newer, before its first block. */
-const dragToNewer = (id: string) => moveBlocksRelative([id], pageByName("Newer")!.roots[0], "before");
+const dragToNewer = (id: string) => moveBlocksRelative([id], loadedPage("Newer")!.roots[0], "before");
 
 describe("cross-page moves save as ordered host moves", () => {
   const moves = [
@@ -242,7 +242,7 @@ describe("carry chooses source days and persists through host moves", () => {
     expect(raws(today)).toContain("TODO recent");
     expect(raws(today)).not.toContain("TODO old");
     expect(raws(recent)).not.toContain("TODO recent");
-    expect(pageByName(old)).toBeUndefined();
+    expect(loadedPage(old)).toBeUndefined();
     expect(disk.saved(today)).toContain("TODO recent");
     expect(disk.saved(old)).toEqual(["TODO old"]);
   });
@@ -423,7 +423,7 @@ describe("history invalidation through page lifecycle", () => {
     setRaw(a.id, "edited");
     forgetPage("Notes");
     undo();
-    expect(pageByName("Notes")).toBeUndefined();
+    expect(loadedPage("Notes")).toBeUndefined();
     expect(doc.byId[a.id]).toBeUndefined();
   });
 
@@ -438,7 +438,7 @@ describe("history invalidation through page lifecycle", () => {
     const sentBeforeUndo = disk.spies.submit.mock.calls.length;
     undo();
     expect(await flushAll()).toBe(true);
-    expect(pageByName("Notes")).toBeUndefined();
+    expect(loadedPage("Notes")).toBeUndefined();
     expect(removed).toHaveBeenCalled();
     expect(disk.spies.submit.mock.calls.length, "undo after a delete sends nothing").toBe(sentBeforeUndo);
     expect(disk.spies.move).not.toHaveBeenCalled();

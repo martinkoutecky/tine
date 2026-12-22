@@ -17,7 +17,7 @@ import { ContextMenu } from "../actions/ContextMenu";
 import { QuickSwitcher } from "../references/view/QuickSwitcher";
 import { Block } from "../render/BlockView";
 import { closeContextMenu, closeSwitcher, openContextMenu, openPageContextMenu, openSwitcher, setRecentPages, setRightSidebar } from "../ui";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { initParser } from "../text/parse";
 import { layoutPaneIds, paneRouter, resetPaneLayoutToSingle } from "../navigation/panes";
@@ -102,7 +102,7 @@ describe("GH #705 + D-20261018-W1: modified-click and chord paths open a backgro
   it("Ctrl/Cmd+click on an outline bullet opens a tab", () => {
     loadSingle(page());
     const host = document.body.appendChild(document.createElement("div"));
-    const dispose = render(() => <For each={pageByName("P")?.roots ?? []}>{(id) => <Block id={id} />}</For>, host);
+    const dispose = render(() => <For each={loadedPage("P")?.roots ?? []}>{(id) => <Block id={id} />}</For>, host);
     try {
       const bullet = host.querySelector<HTMLElement>('[data-block-id="A"] > .block-main .bullet-container')!;
       const before = tabCount();

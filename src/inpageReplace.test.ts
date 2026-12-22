@@ -6,7 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { initParser } from "./text/parse";
 import { backend } from "./interface/backend";
 import type { GraphChange } from "./graphAnswers";
-import { applyGraphChange, ensurePageLoaded, flushPage, isConflicted, pageByName, resetStore, undo } from "./document";
+import { applyGraphChange, ensurePageLoaded, flushPage, isConflicted, loadedPage, resetStore, undo } from "./document";
 import { doc } from "./document/model";
 import { activateInPageFindIndex, closeInPageFind, inPageFindActiveIndex, inPageFindMatches, openInPageFind, setInPageFindQuery, clearInPageFindRenderedTextCacheForTests } from "./inpageFind";
 import { replaceActiveInPageFindMatch, replaceAllInPageFindMatches } from "./inpageReplace";
@@ -145,7 +145,7 @@ const pageDto = (name: string, blocks: BlockDto[], extra: Pick<PageDto, "read_on
 const raws = (name: string) => {
   const out: string[] = [];
   const walk = (ids: readonly string[]) => { for (const id of ids) { out.push(doc.byId[id].raw); walk(doc.byId[id].children); } };
-  walk(pageByName(name)?.roots ?? []);
+  walk(loadedPage(name)?.roots ?? []);
   return out;
 };
 const pageSnapshot = (name: string): PaneSnapshot => ({ tabs: [{ history: [{ kind: "page", name, pageKind: "page" }], pos: 0, pinned: false }], activeIndex: 0 });
@@ -205,7 +205,7 @@ describe("replace through the find panel's state", () => {
 
   it("a read-only page is never written and says so", () => {
     ensurePageLoaded(pageDto("Locked", [block("foo")], { read_only: true }));
-    expect(pageByName("Locked")!.readOnly).toBe(true);
+    expect(loadedPage("Locked")!.readOnly).toBe(true);
     findOn("Locked", "foo");
     expect(replaceAllInPageFindMatches("bar").replaced).toBe(0);
     expect(raws("Locked")).toEqual(["foo"]);

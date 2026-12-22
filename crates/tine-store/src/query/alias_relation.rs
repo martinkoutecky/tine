@@ -40,21 +40,17 @@ pub(crate) fn alias_group_members(
     let (_, component, _) = graph_equivalent_page_names(graph, target, false);
     let own = tine_names::page_key(target).into_string();
     let format = graph.config().journal_format();
-    let own_day = real
-        .opening_entry(&own)
-        .is_none_or(|entry| entry.kind == PageKind::Journal)
-        .then(|| format.parse_written(target))
-        .flatten();
+    let own_day = match real.opening_entry(&own) {
+        Some(entry) => entry.date_key,
+        None => format.parse_written(target).map(|day| day.ordinal_key()),
+    };
     let mut members = std::collections::BTreeMap::new();
     for key in component {
         if key == own {
             continue;
         }
         if let Some(entry) = real.opening_entry(&key) {
-            if entry.kind == PageKind::Journal
-                && own_day.is_some()
-                && format.parse_written(&entry.name) == own_day
-            {
+            if own_day.is_some() && entry.date_key == own_day {
                 continue;
             }
             members.insert((entry.kind == PageKind::Journal, key.clone()), key);
@@ -69,7 +65,7 @@ pub(crate) fn alias_group_members(
             {
                 continue;
             }
-            if own_day.is_some() && day == own_day {
+            if own_day.is_some() && day.map(|d| d.ordinal_key()) == own_day {
                 continue;
             }
             let masked = day.is_some()
@@ -482,6 +478,30 @@ impl AliasRelation {
 mod tests {
     use super::*;
     use std::collections::{BTreeMap, BTreeSet, HashMap};
+
+    #[test]
+    fn a_journal_is_not_its_own_alias_when_its_title_does_not_parse() {
+        use std::fs;
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        fs::create_dir(root.join("logseq")).unwrap();
+        fs::create_dir(root.join("journals")).unwrap();
+        fs::write(
+            root.join("logseq/config.edn"),
+            r#"{:journal/page-title-format "yyyy-MMMch-dd"}"#,
+        )
+        .unwrap();
+        fs::write(root.join("journals/2026_03_02.md"), "alias:: D\n\n- note\n").unwrap();
+        let store = crate::Store::open(root, Default::default()).unwrap().0;
+        let graph = store.whole_graph().unwrap().test_read_snapshot();
+        for spelling in ["2026-03-02", "2026_03_02", "Mar 2nd, 2026"] {
+            assert_eq!(
+                alias_group_members(&graph, spelling),
+                vec![((false, "d".into()), "D".into())]
+            );
+        }
+        store.close();
+    }
 
     /// xorshift: a seeded, dependency-free sequence.
     struct Rng(u64);

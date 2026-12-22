@@ -4,7 +4,7 @@ import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { startEditing, endEdit, editingId } from "../document/editorController";
 import { initParser } from "../text/parse";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { readSchedule } from "../document/edits/properties";
 import { selectBlock, selectedIds } from "../actions";
 import { loadSingle } from "../document/workingSet";
@@ -34,7 +34,7 @@ function mountPage(raws: string[], editing: number, caret: number) {
     blocks: raws.map((raw, i) => ({ id: `b${i}`, raw, collapsed: false, children: [] })) });
   startEditing(`b${editing}`, caret);
   const root = document.createElement("div"); document.body.append(root);
-  dispose = render(() => <><For each={pageByName("P")?.roots ?? []}>{(id) => <Block id={id} />}</For><DatePicker /></>, root);
+  dispose = render(() => <><For each={loadedPage("P")?.roots ?? []}>{(id) => <Block id={id} />}</For><DatePicker /></>, root);
   return root;
 }
 
@@ -120,7 +120,7 @@ describe("Ctrl+P / Ctrl+N move between blocks like Up / Down (GH #986)", () => {
     loadSingle({ name: "P", kind: "page", title: "P", format: "md", pre_block: null,
       blocks: ["a", "b", "c"].map(id => ({ id, raw: id, collapsed: false, children: [] })) });
     const root = document.createElement("div"); document.body.append(root);
-    dispose = render(() => <For each={pageByName("P")?.roots ?? []}>{(id) => <Block id={id} />}</For>, root);
+    dispose = render(() => <For each={loadedPage("P")?.roots ?? []}>{(id) => <Block id={id} />}</For>, root);
     keys = installKeybindings();
     selectBlock("b");
     document.body.dispatchEvent(new KeyboardEvent("keydown", { ...DOWN, bubbles: true, cancelable: true }));

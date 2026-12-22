@@ -6,7 +6,7 @@ import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { initParser } from "../text/parse";
-import { ensurePageLoaded, pageByName, pinPageWhileDrafting, resetStore } from "../document";
+import { ensurePageLoaded, loadedPage, pinPageWhileDrafting, resetStore } from "../document";
 import { doc } from "../document/model";
 import { journalClock, journalTitle, localDayKey } from "../journal";
 import { resetTabsToJournals } from "../navigation/router";
@@ -35,7 +35,7 @@ it("keeps a second file holding today's name out of the feed, reports it, and lo
   vi.stubGlobal("IntersectionObserver", class { observe() {} unobserve() {} disconnect() {} });
   const today = journalTitle(journalClock.now());
   ensurePageLoaded(file(today, "pages/stray.md", "stray text"));
-  expect(pageByName(today)!.id).toBe("pages/stray.md");
+  expect(loadedPage(today)!.id).toBe("pages/stray.md");
   const unpin = pinPageWhileDrafting(() => today);
   const response: JournalFeedPage = { upcoming: [], pages: [file(today, "journals/today.md", "canonical text") as PageRead], next_before_day: null, done: true, view_rev: "1", as_of_day: localDayKey() };
   vi.spyOn(backend(), "journalFeedPage").mockResolvedValue(response);
@@ -52,7 +52,7 @@ it("keeps a second file holding today's name out of the feed, reports it, and lo
     // In place, as master: the open Journals view fills once the name is free.
     await vi.waitFor(() => expect(root.textContent).toContain("canonical text"));
     expect(doc.feed).toContain(today);
-    expect(pageByName(today)!.id).toBe("journals/today.md");
+    expect(loadedPage(today)!.id).toBe("journals/today.md");
     expect(root.textContent).not.toContain("pages/stray.md");
   } finally { unpin(); dispose(); }
 });

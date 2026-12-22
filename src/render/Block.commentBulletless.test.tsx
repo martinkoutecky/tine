@@ -10,7 +10,7 @@ import { editingId, endEdit } from "../document/editorController";
 import { blockRegions, initParser } from "../text/parse";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
-import { pageByName } from "../document/model";
+import { loadedPage } from "../document/model";
 import type { BlockDto, PageDto } from "../types";
 import { contextMenu, setContextMenu } from "../ui";
 import { dragId } from "../actions/blockGestures";
@@ -30,7 +30,7 @@ function mount(blocks: BlockDto[]): { root: HTMLElement; dispose: () => void } {
   const root = document.createElement("div");
   document.body.appendChild(root);
   const dispose = render((): JSX.Element => (
-    <For each={pageByName(PAGE)?.roots ?? []}>{(id) => <Block id={id} />}</For>
+    <For each={loadedPage(PAGE)?.roots ?? []}>{(id) => <Block id={id} />}</For>
   ), root);
   openCommentThread(root);
   return { root: document.body, dispose };

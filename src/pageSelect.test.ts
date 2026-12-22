@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { ensurePageLoaded, pageByName, resetStore } from "./document";
+import { ensurePageLoaded, loadedPage, resetStore } from "./document";
 import { selectBlock, isSelected, moveSelection, selectedIds } from "./actions";
 import type { PageDto } from "./types";
 
@@ -13,7 +13,7 @@ function page(name: string): PageDto {
 describe("block selection on a routed (non-feed) page", () => {
   it("selects and walks blocks on a page loaded via ensurePageLoaded (not the feed)", () => {
     ensurePageLoaded(page("SelTest"));
-    const roots = pageByName("SelTest")!.roots;
+    const roots = loadedPage("SelTest")!.roots;
     expect(roots.length).toBe(3);
 
     // Esc-from-editing calls selectBlock; the block should become selected.

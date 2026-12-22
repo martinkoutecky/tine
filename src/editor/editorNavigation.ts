@@ -1,4 +1,4 @@
-import { beginPageHeaderEdit, node, pageByName, prevVisible, type OutlineScope, startEditing } from "../document";
+import { beginPageHeaderEdit, node, loadedPage, prevVisible, type OutlineScope, startEditing } from "../document";
 import { surfacePane } from "../actions";
 import { isMac } from "../nativeChrome";
 import { cellHost } from "./hosts";
@@ -33,7 +33,7 @@ export function navigateBlockVertical(
   const exiting = !forward && ctx.embedExit !== null && (!target || ctx.embedExit.firstRoot() === ctx.id);
   if (exiting) target = prevVisible(ctx.embedExit!.hostBlockId, null, "body");
   if (!forward && !target && !ctx.scope && surfacePane(ctx.surface) !== null
-    && pageByName(node(ctx.id).page)?.roots[0] === ctx.id) target = beginPageHeaderEdit(node(ctx.id).page);
+    && loadedPage(node(ctx.id).page)?.roots[0] === ctx.id) target = beginPageHeaderEdit(node(ctx.id).page);
   if (!forward && !exiting && target && cellHost().enterGridFromOutline(target, "below", gridCol, ctx.surface, ctx.navigationSurface ?? undefined, () => ctx.commit(ctx.text()))) return true;
   if (target) {
     startEditing(target, { col, edge: forward ? "first" : "last" }, null, exiting ? null : ctx.navigationSurface);

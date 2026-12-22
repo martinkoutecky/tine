@@ -1377,6 +1377,35 @@ mod tests {
         );
     }
 
+    /// A query reads fewer characters in a bare tag than a line of text does (`og::tokenize`).
+    #[test]
+    fn a_renamed_query_tag_is_bare_only_when_the_query_reads_it_whole() {
+        let map = |to: &str| HashMap::from([("old".into(), to.to_owned())]);
+        for (to, text_tag, query_tag) in [
+            ("New", "#New", "#New"),
+            ("a/b_c.d-e", "#a/b_c.d-e", "#a/b_c.d-e"),
+            ("Two Words", "#[[Two Words]]", "#[[Two Words]]"),
+            ("c++", "#c++", "#[[c++]]"),
+            ("C&C", "#C&C", "#[[C&C]]"),
+            ("\u{1f4da}Books", "#\u{1f4da}Books", "#[[\u{1f4da}Books]]"),
+            ("a[b", "#[[a[b]]", "#[[a[b]]"),
+        ] {
+            for query in [
+                "#Old",
+                "(and #Old [[Q]])",
+                "(or #Old [[Q]])",
+                "(not #Old)",
+                "(page-tags #Old)",
+            ] {
+                let text = format!("- #Old {{{{query {query}}}}}\n");
+                let got = crate::refs::rename_proposal(&text, false, &map(to), test_fmt());
+                let want = format!("- {text_tag} {{{{query {query}}}}}\n");
+                let want = want.replace("#Old", query_tag);
+                assert_eq!(got.unwrap().text, want, "{to} in {query}");
+            }
+        }
+    }
+
     #[test]
     fn query_collection_joined_tokens_and_invalid_multibyte_escapes() {
         let days = tine_config::date::JournalFormat::default();

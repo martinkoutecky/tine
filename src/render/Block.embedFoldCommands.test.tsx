@@ -9,7 +9,7 @@ import { render } from "solid-js/web";
 import { For } from "solid-js";
 import { backend } from "../interface/backend";
 import { initParser } from "../text/parse";
-import { blockProperty, pageByName, redo, resetStore, resolveResultRow, setRaw, undo, undoTopTag, type ResultRow } from "../document";
+import { blockProperty, loadedPage, redo, resetStore, resolveResultRow, setRaw, undo, undoTopTag, type ResultRow } from "../document";
 import { hasSelection, selectBlock, topSelected } from "../actions";
 import { ensurePageLoaded, loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
@@ -336,7 +336,7 @@ describe("the source identity check shared by the embed row and the fold command
     expect(doc.byId.s1).toBeDefined();
     expect(resolveResultRow(row)).toBeNull();
     expect(embedHostSource("h1")).toBeNull();
-    expect(pageByName("Source")).toBeDefined();
+    expect(loadedPage("Source")).toBeDefined();
   });
 
   it.each([

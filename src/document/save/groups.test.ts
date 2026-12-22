@@ -9,7 +9,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { backend } from "../../interface/backend";
 import { ensurePageLoaded, flushAll, flushPage, insertEmptyChildBlock,
-  isConflicted, loadFeed, moveBlocksRelative, pageByName, resetStore, setRaw, undo } from "../index";
+  isConflicted, loadFeed, moveBlocksRelative, loadedPage, resetStore, setRaw, undo } from "../index";
 import { cycleSelectionTasks, deleteSelection, extendSelectionTo, selectBlock } from "../../actions";
 import { doc } from "../model";
 import { carryUnfinished } from "../edits/carry";
@@ -29,8 +29,8 @@ const page = (name: string, raws: string[], id = `pages/${name}.md`): PageRead =
   id, name, title: name, kind: "page", pre_block: null, rev: `initial-${name}`, blocks: raws.map(block),
 });
 /** Drag `id` onto the top of page `name`, before its first block. */
-const dragToTop = (id: string, name: string) => moveBlocksRelative([id], pageByName(name)!.roots[0], "before");
-const memory = (name: string) => pageByName(name)?.roots.map((id) => doc.byId[id].raw) ?? [];
+const dragToTop = (id: string, name: string) => moveBlocksRelative([id], loadedPage(name)!.roots[0], "before");
+const memory = (name: string) => loadedPage(name)?.roots.map((id) => doc.byId[id].raw) ?? [];
 const raws = (dto: PageDto) => dto.blocks.map((b) => b.raw);
 const deferred = <T,>() => {
   let resolve!: (value: T) => void;
@@ -294,8 +294,8 @@ describe("multi-page edits on the page host", () => {
     const { log, control } = hostRequests(host, pages);
     const pending = deferred<void>();
     control.hold = pending.promise;
-    setRaw(pageByName("A")!.roots[0], "a edited");
-    setRaw(pageByName("B")!.roots[0], "b edited");
+    setRaw(loadedPage("A")!.roots[0], "a edited");
+    setRaw(loadedPage("B")!.roots[0], "b edited");
     const first = flushPage("A");
     await vi.waitFor(() => expect(log).toHaveLength(1));
     for (let i = 0; i < 85; i++) ensurePageLoaded(page(`Extra ${i}`, []));
@@ -308,9 +308,9 @@ describe("multi-page edits on the page host", () => {
 
   it("F4: a page with unsent input cannot be replaced by a later path-pinned load", async () => {
     await load([page("A", ["local"], "pages/original.md"), page("B", ["b"])]);
-    setRaw(pageByName("A")!.roots[0], "local edited");
+    setRaw(loadedPage("A")!.roots[0], "local edited");
     ensurePageLoaded(page("A", ["stray"], "pages/stray.md"));
-    expect(pageByName("A")?.id).toBe("pages/original.md");
+    expect(loadedPage("A")?.id).toBe("pages/original.md");
     expect(memory("A")).toEqual(["local edited"]);
   });
 
@@ -322,9 +322,9 @@ describe("multi-page edits on the page host", () => {
     const open = vi.mocked(api.pageOpen).getMockImplementation()!;
     vi.mocked(api.pageOpen).mockImplementation(async (session, id, target) =>
       target.name === "Draft" && target.path === null ? { reason: "alias" as const, owners: ["pages/Owner.md"] } : open(session, id, target));
-    setRaw(pageByName("Owner")!.roots[0], "owner edited");
-    setRaw(pageByName("Draft")!.roots[0], "X typed");
-    await vi.waitFor(() => expect(pageByName("Draft")).toBeUndefined(), { timeout: 2000 });
+    setRaw(loadedPage("Owner")!.roots[0], "owner edited");
+    setRaw(loadedPage("Draft")!.roots[0], "X typed");
+    await vi.waitFor(() => expect(loadedPage("Draft")).toBeUndefined(), { timeout: 2000 });
     const texts = log.filter((request) => request.pages[0].name === "Owner").map((request) => raws(request.pages[0]));
     expect(texts.at(-1)).toEqual(["owner edited", "X typed"]);
     expect(texts.every((text) => text[0] === "owner edited")).toBe(true);
@@ -355,7 +355,7 @@ describe("multi-page edits on the page host", () => {
         : await load([{ ...page(today, []), kind: "journal", blocks: many("today"), day: localDayKey() },
           { ...page(old, []), kind: "journal", blocks: source, day: 20260920 }]);
       if (intent === "drag") await dragToTop(source[0].id, "B");
-      else expect(carryUnfinished(loadedDayDestination(pageByName(today)!)!, [loadedDayDestination(pageByName(old)!)!], false, null).moved).toBe(1);
+      else expect(carryUnfinished(loadedDayDestination(loadedPage(today)!)!, [loadedDayDestination(loadedPage(old)!)!], false, null).moved).toBe(1);
       expect(await flushAll()).toBe(true);
       await vi.waitFor(() => expect(log).toHaveLength(1));
       expect(log.map((request) => request.request)).toEqual(["move"]);

@@ -156,6 +156,7 @@ loadRoutedPage  # why: route can be first graph load; arm saves without enabling
 loadedDayDestination  # why: moved from navigation/routeTypes to document/dayDestination (F3); batch/unit-finish-19a-lower
 loadedJournalDestinations  # why: carry holds warm journal files without a body read or access to the working-set container; batch-crate-names-R2d4
 loadedPage
+loadedPageByKey  # why: the loaded page a written name means, by identity key; batch/step-open-by-name
 loadedPageByPath  # why: day routes find their held file without looking up its title; batch-crate-names-R2d1
 lookupOutlinePasteIds  # why: reports off-screen ID holders for an editor outline paste; batch-outline-paste
 mainPages
@@ -182,7 +183,6 @@ outdentBlock
 outdentRoots  # why: outdent the subtree roots the block selection supplies, within its view scope; batch-crate-wactions-1
 outlineKnown  # why: a synthetic result row (page properties, preamble) has no block, so its group asks for the page outline; batch-fix-result-rows
 pageAliasNames  # why: the page header alias list is the store answer through wasm (census Q7); batch-cm-keys
-pageByName
 pageEditable  # why: the one answer to whether the user can edit a page, asked by every page edit affordance; batch-crate-wdocument-3a
 pageHeaderProperties  # why: one answerer for the rendered page header and the properties panel (Rule 3); batch14q5-followup
 pageInstanceGeneration  # why: shown query results stay live while their source page instance is unchanged; batch-query-epoch-flicker

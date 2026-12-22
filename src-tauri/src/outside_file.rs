@@ -40,8 +40,11 @@ const POSIX_MAX_HOPS: usize = 40;
 const POSIX_MAX_HOPS: usize = 32;
 const WINDOWS_MAX_HOPS: usize = 63;
 
-/// Why the call is made. Absent means `Settings`, the strictest.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// Why the call is made. Absent means `Settings`, the strictest. The window's type is
+/// generated from this one (`FilePurpose` in `src/interface/ipc.gen.ts`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "FilePurpose"))]
+#[serde(rename_all = "kebab-case")]
 pub(crate) enum Purpose {
     /// A note link's first call.
     Link,
@@ -50,19 +53,9 @@ pub(crate) enum Purpose {
     /// Open, with "allow for this graph" ticked.
     LinkAgreedRemember,
     /// Settings' manifest buttons: never asks, never uses the grant.
+    #[default]
+    #[serde(skip)]
     Settings,
-}
-
-impl Purpose {
-    pub(crate) fn parse(purpose: Option<&str>) -> Result<Self, String> {
-        match purpose {
-            None | Some("settings") => Ok(Self::Settings),
-            Some("link") => Ok(Self::Link),
-            Some("link-agreed") => Ok(Self::LinkAgreed),
-            Some("link-agreed-remember") => Ok(Self::LinkAgreedRemember),
-            Some(other) => Err(format!("unknown file link purpose {other}")),
-        }
-    }
 }
 
 /// The caller's binding, already checked against its lease.

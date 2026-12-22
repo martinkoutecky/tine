@@ -4,7 +4,7 @@ import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { editingId, startEditing } from "../document/editorController";
 import { initParser } from "../text/parse";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { noteLayoutRtl, setNoteLayoutRtl } from "../prefs/noteLayoutSetting";
 import { Block } from "./BlockView";
@@ -17,10 +17,10 @@ afterEach(() => { dispose(); dispose = () => {}; setNoteLayoutRtl(false); resetS
 function mount(raws: string[]) {
   loadSingle({ name: "P", kind: "page", title: "P", pre_block: null, blocks: raws.map((raw, i) => ({ id: `b${i}`, raw, collapsed: false, children: [] })) });
   const root = document.body.appendChild(document.createElement("div"));
-  dispose = render(() => <For each={pageByName("P")?.roots ?? []}>{id => <Block id={id} />}</For>, root);
+  dispose = render(() => <For each={loadedPage("P")?.roots ?? []}>{id => <Block id={id} />}</For>, root);
   return root;
 }
-const roots = () => pageByName("P")!.roots;
+const roots = () => loadedPage("P")!.roots;
 
 describe("a right-to-left block in the outline (GH #823)", () => {
   it("has the same direction rendered and in the editor, and Latin source does not flip it", () => {
@@ -57,12 +57,12 @@ describe("a right-to-left block in the outline (GH #823)", () => {
 
   it("the note layout setting mirrors rows and writes nothing into the text", () => {
     const root = mount(["plain words", FA]);
-    const before = pageByName("P")!.roots.length;
+    const before = loadedPage("P")!.roots.length;
     expect(root.querySelector(".ls-block")!.hasAttribute("dir")).toBe(false);
     setNoteLayoutRtl(true);
     expect(noteLayoutRtl()).toBe(true);
     expect(root.querySelector(".ls-block")!.getAttribute("dir")).toBe("rtl");
     expect(root.querySelectorAll(".block-content")[0].getAttribute("dir")).toBe("ltr");
-    expect(pageByName("P")!.roots.length).toBe(before);
+    expect(loadedPage("P")!.roots.length).toBe(before);
   });
 });

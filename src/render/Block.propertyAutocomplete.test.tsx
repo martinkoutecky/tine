@@ -5,7 +5,7 @@ import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { startEditing } from "../document/editorController";
 import { initParser } from "../text/parse";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import type { BlockDto, PageDto } from "../types";
@@ -121,7 +121,7 @@ describe("property name/value autocomplete", () => {
     loadSingle(page(""));
     startEditing("property-authoring", 0);
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Property authoring")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("Property authoring")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
 
     try {
@@ -156,7 +156,7 @@ describe("property name/value autocomplete", () => {
     loadSingle(page(""));
     startEditing("property-authoring", 0);
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Property authoring")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("Property authoring")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
 
     try {
@@ -180,7 +180,7 @@ describe("property name/value autocomplete", () => {
     loadSingle(page("prefix\nalpha:: suffix"));
     startEditing("property-authoring", "prefix\nalpha::".length);
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Property authoring")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("Property authoring")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
 
     try {
@@ -211,7 +211,7 @@ describe("property name/value autocomplete", () => {
     loadSingle(page(""));
     startEditing("property-authoring", 0);
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Property authoring")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("Property authoring")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
 
     try {
@@ -240,7 +240,7 @@ describe("property name/value autocomplete", () => {
     loadSingle(page("ordinary prose ::\n```\n::"));
     startEditing("property-authoring", "ordinary prose ::".length);
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Property authoring")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("Property authoring")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
 
     try {
@@ -266,7 +266,7 @@ describe("property name/value autocomplete", () => {
     loadSingle(page(""));
     startEditing("property-authoring", 0);
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Property authoring")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("Property authoring")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
 
     try {

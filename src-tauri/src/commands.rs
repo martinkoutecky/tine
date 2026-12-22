@@ -1507,13 +1507,13 @@ fn read_text_file_from_path(p: &std::path::Path, state: &AppState) -> Result<Str
 #[tine_interface::command]
 pub(crate) async fn open_graph_file(
     path: String,
-    purpose: Option<String>,
+    purpose: Option<crate::outside_file::Purpose>,
     state: GraphContext<'_>,
 ) -> Result<(), String> {
     let slot = slot_for_context(&state)?;
     #[cfg(desktop)]
     {
-        let purpose = crate::outside_file::Purpose::parse(purpose.as_deref())?;
+        let purpose = purpose.unwrap_or_default();
         crate::state::off_ui(move || {
             crate::outside_file::open_graph_relative(
                 &slot.root_key,

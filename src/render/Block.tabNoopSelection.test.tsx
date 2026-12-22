@@ -5,7 +5,7 @@ import { render } from 'solid-js/web';
 import { startEditing } from '../document/editorController';
 import { installKeybindings } from '../actions/keybindings';
 import { initParser } from '../text/parse';
-import { pageByName, resetStore } from '../document';
+import { loadedPage, resetStore } from '../document';
 import { loadSingle } from '../document/workingSet';
 import { doc } from '../document/model';
 import { Block } from './BlockView';
@@ -26,7 +26,7 @@ describe('exploratory GH519 newer selection wins',()=>{
         loadSingle({name:'Probe',kind:'page',title:'Probe',pre_block:null,blocks:[current]});
         startEditing('current',0);keys=installKeybindings();
         const root=document.createElement('div');document.body.append(root);
-        dispose=render(()=><For each={pageByName('Probe')?.roots??[]}>{id=><Block id={id}/>}</For>,root);
+        dispose=render(()=><For each={loadedPage('Probe')?.roots??[]}>{id=><Block id={id}/>}</For>,root);
         const editor=()=>editorIn(root);
         await vi.waitFor(()=>expect(document.activeElement).toBe(editor().element));
         editor().select(start,end,direction);

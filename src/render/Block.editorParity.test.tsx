@@ -4,7 +4,7 @@ import { Cm6BlockEditor } from "../editor/Cm6BlockEditor";
 import { CaptureCtx, type CaptureApi } from "./BlockView";
 import { Editor } from "../editor/ClassicBlockEditor";
 import { backend } from "../interface/backend";
-import { blockProperty, isDirty, node, pageByName, resetStore } from "../document";
+import { blockProperty, isDirty, node, loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { endEdit, startEditing } from "../document/editorController";
 import { editorIn, type EditorKind } from "../tests/editorDriver";
@@ -130,7 +130,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("editor parity: %s", kind => {
     const caret = location === "start" ? 0 : location === "end" ? raw.length : raw.indexOf("item");
     editor.select(caret);
     editor.keydown({ key, ctrlKey: true });
-    expect(pageByName("Parity")!.roots).toEqual(["previous", "parity", "next"]);
+    expect(loadedPage("Parity")!.roots).toEqual(["previous", "parity", "next"]);
     expect(node("previous").raw).toBe("previous");
     expect(node("next").raw).toBe("next");
     // At a list marker, CodeMirror can apply word deletion inside the block.
@@ -144,7 +144,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("editor parity: %s", kind => {
     const { editor } = mount(kind, "first second", { neighbors: true });
     editor.select(6);
     editor.keydown({ key: "Enter", altKey: true });
-    expect(pageByName("Parity")!.roots).toEqual(["previous", "parity", "next"]);
+    expect(loadedPage("Parity")!.roots).toEqual(["previous", "parity", "next"]);
     expect(node("parity").raw).toBe("first second");
   });
 
@@ -192,7 +192,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("editor parity: %s", kind => {
     expect(editor.value()).toBe("Highlighted text");
     editor.select(5, selected ? 10 : 5);
     editor.keydown({ key: "Enter" });
-    const roots = pageByName("Parity")!.roots;
+    const roots = loadedPage("Parity")!.roots;
     expect(roots.slice(0, 2)).toEqual(["previous", "parity"]);
     expect(roots[3]).toBe("next");
     expect(roots).toHaveLength(4);
@@ -206,7 +206,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("editor parity: %s", kind => {
     const { editor } = mount(kind, highlight, { neighbors: true });
     editor.select(key === "Backspace" ? 0 : editor.value().length);
     editor.keydown({ key });
-    expect(pageByName("Parity")!.roots).toEqual(["previous", "parity", "next"]);
+    expect(loadedPage("Parity")!.roots).toEqual(["previous", "parity", "next"]);
     expect(node("parity").raw).toBe(highlight);
     expect(node("previous").raw).toBe("previous");
     expect(node("next").raw).toBe("next");
@@ -219,7 +219,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("editor parity: %s", kind => {
     editor.keydown({ key: "Enter" });
     expect(api.submit).toHaveBeenCalledOnce();
     expect(node("parity").raw).toBe("file this thought");
-    expect(pageByName("Parity")!.roots).toEqual(["parity"]);
+    expect(loadedPage("Parity")!.roots).toEqual(["parity"]);
   });
 
   it("keeps ordinary Enter splitting in new-block mode", () => {
@@ -227,7 +227,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("editor parity: %s", kind => {
     editor.select(6);
     editor.keydown({ key: "Enter" });
     expect(api.submit).not.toHaveBeenCalled();
-    const roots = pageByName("Parity")!.roots;
+    const roots = loadedPage("Parity")!.roots;
     expect(roots).toHaveLength(2);
     expect(roots.map(id => node(id).raw)).toEqual(["first ", "second"]);
   });
@@ -236,7 +236,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("editor parity: %s", kind => {
     const { editor, api } = mount(kind, undefined, { capture: true, enterFiles });
     editor.keydown({ key: "Enter", ctrlKey: true, shiftKey: true });
     expect(api.submit).toHaveBeenCalledOnce();
-    expect(pageByName("Parity")!.roots).toEqual(["parity"]);
+    expect(loadedPage("Parity")!.roots).toEqual(["parity"]);
   });
 
   it.each([false, true])("honors a remapped file chord in either Enter mode (enterFiles=%s)", enterFiles => {
@@ -244,7 +244,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("editor parity: %s", kind => {
     const { editor, api } = mount(kind, undefined, { capture: true, enterFiles });
     editor.keydown({ key: "K", altKey: true, shiftKey: true });
     expect(api.submit).toHaveBeenCalledOnce();
-    expect(pageByName("Parity")!.roots).toEqual(["parity"]);
+    expect(loadedPage("Parity")!.roots).toEqual(["parity"]);
   });
 
   it("cancels the capture on Escape", () => {
@@ -273,7 +273,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("editor parity: %s", kind => {
     expect(api.submit).not.toHaveBeenCalled();
     expect(api.cancel).not.toHaveBeenCalled();
     expect(node("parity").raw).toBe("captured thought");
-    expect(pageByName("Parity")!.roots).toEqual(["parity"]);
+    expect(loadedPage("Parity")!.roots).toEqual(["parity"]);
   });
 
   it.each(motions.flatMap(motion => [false, true].map(remapped => ({ ...motion, remapped }))))(

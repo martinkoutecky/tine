@@ -4,7 +4,7 @@ import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { startEditing } from "../document/editorController";
 import { initParser } from "../text/parse";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { holdReadingPlace } from "../navigation/readingPlace";
 import { Block } from "./BlockView";
@@ -48,7 +48,7 @@ describe("live growth above the active editor", () => {
       Object.defineProperty(scroller, "clientHeight", { value: 500, configurable: true });
       scroller.getBoundingClientRect = () => ({ top: 0, bottom: 500, height: 500 } as DOMRect);
       document.body.append(scroller);
-      dispose = render(() => <For each={pageByName("Probe")?.roots ?? []}>{(id) => <Block id={id} />}</For>, scroller);
+      dispose = render(() => <For each={loadedPage("Probe")?.roots ?? []}>{(id) => <Block id={id} />}</For>, scroller);
       const editor = editorIn(scroller);
       editor.focus();
       scroller.scrollTop = 50;

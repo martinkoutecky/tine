@@ -8,7 +8,7 @@ use tine_ops::assets::{ASSET_INGRESS_MAX_BYTES, ASSET_INGRESS_MAX_MIB};
 pub(crate) async fn copy_asset_file_to_clipboard(
     name: String,
     state: GraphContext<'_>,
-) -> Result<(), String> {
+) -> Result<bool, String> {
     #[cfg(desktop)]
     {
         let path = {
@@ -16,14 +16,14 @@ pub(crate) async fn copy_asset_file_to_clipboard(
             tine_ops::assets::path_for_os_handoff(&slot.store, &name)
                 .map_err(crate::commands::feature_asset_access_error)?
         };
-        return tauri::async_runtime::spawn_blocking(move || copy_asset_file(&path))
+        tauri::async_runtime::spawn_blocking(move || copy_asset_file(&path).map(|()| true))
             .await
-            .map_err(|error| error.to_string())?;
+            .map_err(|error| error.to_string())?
     }
     #[cfg(not(desktop))]
     {
         let _ = (name, state);
-        Err("file clipboard is desktop-only".into())
+        Ok(false)
     }
 }
 
@@ -1112,7 +1112,7 @@ pub(crate) async fn open_external(
     app: tauri::AppHandle,
     url: String,
     confirmed_scheme: Option<String>,
-    purpose: Option<String>,
+    purpose: Option<crate::outside_file::Purpose>,
     show: Option<u64>,
     state: GraphContext<'_>,
 ) -> Result<(), String> {
@@ -1131,7 +1131,7 @@ pub(crate) async fn open_external(
             }
             #[cfg(desktop)]
             {
-                let purpose = crate::outside_file::Purpose::parse(purpose.as_deref())?;
+                let purpose = purpose.unwrap_or_default();
                 let caller = crate::outside_file::Caller::of(&state, purpose, show)?;
                 return crate::state::off_ui(move || {
                     crate::outside_file::open_local(

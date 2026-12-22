@@ -485,12 +485,8 @@ class TauriBackend extends NativePassThrough {
     }
     await this.writeText(text);
   }
-  async copyAssetFileToClipboard(name: IpcPayload<"copy_asset_file_to_clipboard">["name"]) {
-    const generation = this.bindingGeneration;
-    const platform = await this.appPlatform();
-    if (platform === "android" || platform === "ios") return false;
-    await this.assetCall("copy_asset_file_to_clipboard", { name }, generation);
-    return true;
+  copyAssetFileToClipboard(name: IpcPayload<"copy_asset_file_to_clipboard">["name"]) {
+    return this.assetCall("copy_asset_file_to_clipboard", { name }, this.bindingGeneration);
   }
   async copyImageToClipboard(bytes: Uint8Array): Promise<void> {
     if (bytes.byteLength > ASSET_INGRESS_MAX_BYTES) throw new Error(CLIPBOARD_BYTE_LIMIT_ERROR);

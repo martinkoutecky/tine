@@ -5,7 +5,7 @@ import { render } from "solid-js/web";
 import { CollapseSurfaceContext } from "../render/BlockView";
 import { clearResultFolds, copyIn, resultView, setFolds, type FoldView } from "../actions";
 import { backend } from "../interface/backend";
-import { node, pageByName, resetStore, outdentBlock, splitBlock, deleteBlock } from "../document";
+import { node, loadedPage, resetStore, outdentBlock, splitBlock, deleteBlock } from "../document";
 import { extendSelectionTo, selectedIds, selectBlock } from "../actions";
 import { editingId, endEdit, startEditing } from "../document/editorController";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
@@ -139,14 +139,14 @@ it("occurrence-local collapse compacts large outline geometry without changing t
       .reduce((sum, spacer) => sum + parseFloat(spacer.style.height), 0);
     const expanded = reserved();
     expect(expanded).toBeGreaterThan(0);
-    setFolds(pageByName("Window")!.roots.map((id) => copyIn(collapse, id)), true, "collapse-all");
+    setFolds(loadedPage("Window")!.roots.map((id) => copyIn(collapse, id)), true, "collapse-all");
     // Folding keeps the list windowed (GH #795); what must compact is the space it reserves.
     expect(reserved()).toBeLessThan(expanded / 10);
     expect(host.querySelector('[data-block-id="window-0"]')).toBeNull();
     revealOutlineBlock("branch-49", host);
     expect(host.querySelector('[data-block-id="branch-49"]')).not.toBeNull();
     expect(node("branch-0")?.collapsed).toBe(false);
-    setFolds(pageByName("Window")!.roots.map((id) => copyIn(collapse, id)), false, "collapse-all");
+    setFolds(loadedPage("Window")!.roots.map((id) => copyIn(collapse, id)), false, "collapse-all");
     revealOutlineBlock("window-1999", host);
     expect(host.querySelector('[data-block-id="window-1999"]')).not.toBeNull();
     expect(host.querySelectorAll(".ls-block").length).toBeLessThan(150);
@@ -364,7 +364,7 @@ it.each(["ArrowDown", "ArrowUp", "Enter", "Backspace", "Tab"])("%s keeps the liv
       expect(maybeEditorIn(host.querySelector<HTMLElement>(`[data-block-id="${current}"]`)!)).not.toBeNull();
       if (key === "ArrowDown") expect(current).toBe("window-23");
       if (key === "ArrowUp" || key === "Backspace") expect(current).toBe("window-22");
-      if (key === "Enter") { expect(current).not.toBe(source); expect(pageByName("Window")!.roots).toHaveLength(2001); }
+      if (key === "Enter") { expect(current).not.toBe(source); expect(loadedPage("Window")!.roots).toHaveLength(2001); }
       if (key === "Tab") expect(node("window-23")?.parent).toBe("window-22");
     });
     if (key === "Backspace") {
