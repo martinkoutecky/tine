@@ -340,7 +340,7 @@ impl PageHost {
                 let day_proposal = match journal.as_ref() {
                     Some((key, page, day)) => {
                         match store.host_seam().admit_journal_proposal(*day, page) {
-                            Ok(Some(proposal)) => Some((key, proposal)),
+                            Ok(Ok(proposal)) => Some((key, proposal)),
                             _ => return Wait::Ready(Err(ApplyRefusal::Changed)),
                         }
                     }

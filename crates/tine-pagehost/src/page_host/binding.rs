@@ -1084,24 +1084,20 @@ impl PageHost {
             .shared
             .admission_writer(&self.store, move |writing, state| {
                 let proposal = if let Some(day) = proposal {
-                    let (seam, failed) = (store.host_seam(), |error| PageRefusal::Failed {
-                        message: super::production::store_error_message(error),
-                    });
-                    let vacant = seam
+                    let vacant = store
+                        .host_seam()
                         .admit_journal_proposal(day, &spelling)
-                        .map_err(failed)?;
-                    if vacant.is_none() {
-                        let files = seam.day_files(day).map_err(failed)?;
-                        return Err(match &files[..] {
-                            [] => PageRefusal::Failed {
-                                message: "Journal destination changed before editing.".into(),
-                            },
-                            files => PageRefusal::DayFiles {
-                                files: files.iter().map(|file| file.as_str().into()).collect(),
-                            },
-                        });
-                    }
-                    vacant
+                        .map_err(|error| PageRefusal::Failed {
+                            message: super::production::store_error_message(error),
+                        })?;
+                    Some(vacant.map_err(|files| match &files[..] {
+                        [] => PageRefusal::Failed {
+                            message: "Journal destination changed before editing.".into(),
+                        },
+                        files => PageRefusal::DayFiles {
+                            files: files.iter().map(|file| file.as_str().into()).collect(),
+                        },
+                    })?)
                 } else {
                     None
                 };
