@@ -3053,6 +3053,8 @@ mod asset_manifest_tests {
             .unwrap()
             .markdown;
         assert!(guide.contains("Tine does not register a system-wide hotkey itself"));
+        assert!(guide.contains("Keep Quick Capture ready"));
+        assert!(guide.contains("first time you open"));
         assert!(guide.contains("does nothing"));
         assert!(guide.contains("works *inside* the capture box"));
         for platform in ["**Linux**", "**Windows**", "**macOS**"] {

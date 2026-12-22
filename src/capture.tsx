@@ -36,7 +36,7 @@ import { startUiLanguage } from "./i18n/preference";
 import { reportUiFailure } from "./uiFailure";
 import { latestOwner, ownedWhen, readOwned, readOwnedResource, type Owner } from "./owned";
 import { installBackendClock } from "./journal";
-import { createCaptureBlurGate, resettleIfVisible } from "./captureVisibility";
+import { createCaptureBlurGate, captureRequests } from "./captureVisibility";
 import {
   QUICK_CAPTURE_ACK_TIMEOUT_MS,
   createQuickCaptureRequestId,
@@ -130,10 +130,6 @@ function Capture() {
     startEditing(rid, 0, null);
   };
 
-  // The window is created hidden at startup, so the editor's onMount fit to a
-  // 0-height layout and focus was a no-op. Re-fit + focus the live textarea when
-  // the window is actually shown (the *first editing* textarea — capture starts
-  // with the caret in the first/only block).
   const refit = () => {
     const ta = captureEditor();
     if (!ta) return;
@@ -193,59 +189,9 @@ function Capture() {
     }
   };
 
-  // Re-fit the window to its CURRENT content. Run on every (re)show — both the
-  // Rust `capture-shown` event and a focus-gained event — because this window is
-  // created `focus: false` and frameless, so a WM may not deliver a focus event
-  // on show; relying on focus alone left the window stuck at a previously-grown
-  // size. Clearing `lastH` lets it shrink back down (the churn guard would else
-  // suppress it), and re-fitting across a few ticks catches layout settling.
-  const resettle = () => {
-    lastH = 0;
-    scheduleFit();
-    requestAnimationFrame(() => { refit(); scheduleFit(); });
-    setTimeout(() => { refit(); scheduleFit(); }, 80);
-    setTimeout(scheduleFit, 220);
-  };
-  const activateNativeWindow = async () => {
-    try {
-      await invokeNative("capture_frontend_ready");
-    } catch {
-      // not in Tauri, hidden again, or shutting down
-    }
-  };
   const captureScope = {};
   let captureAlive = true;
   onCleanup(() => { captureAlive = false; });
-  const activateWhenEditorReady = () => {
-    const owner = latestOwner(captureScope, "activation", () => captureAlive);
-    const tryActivate = (attempt: number) => {
-      if (!owner()) return;
-      const editor = captureEditor();
-      if (editor) {
-        refit();
-        void activateNativeWindow();
-        return;
-      }
-      // The editor deliberately ends its editing session when the always-on-top
-      // capture window is hidden. Re-enter edit mode on show; otherwise the
-      // native window can be focused while the block is still rendered as
-      // read-only text, and typing has no destination until the user clicks it.
-      if (attempt === 0) {
-        const root = roots()[0];
-        const block = root ? docNode(root) : undefined;
-        if (root) startEditing(root, block?.raw.length ?? 0, null);
-      }
-      // The capture shell mounts before its Block editor on a cold WebView.
-      // Do not ask the WM for focus until real keyboard input has somewhere to
-      // land. A short bounded retry also covers the first parser initialization.
-      if (attempt < 300) setTimeout(() => tryActivate(attempt + 1), 16);
-    };
-    tryActivate(0);
-  };
-  const resettleAndActivate = () => {
-    resettle();
-    activateWhenEditorReady();
-  };
   // Quick Capture is a separate WebView, so its module-local completion-policy
   // signal starts at the default and it has no graph binding. Do not acknowledge
   // an activation until this WebView has read the persisted policy *and* leased
@@ -264,16 +210,28 @@ function Capture() {
       applyTaskWorkflow(result.value);
     return result;
   };
-  const refreshPolicyThenResettleAndActivate = async () => {
+  let loadedEditor: ReturnType<typeof preloadChosenEditor>;
+  const prepareShow = captureRequests(async generation => {
+    endCaptureShow();
+    void initPinyinMatchingSetting();
+    loadPref();
+    void requestTheme();
+    void requestShortcuts();
     const owner = latestOwner(captureScope, "policy", () => captureAlive);
-    const result = await readOwned(owner, Promise.all([initCm6EditorSetting(), initLinkDefault(), refreshCaptureConfig(owner)]));
+    const result = await readOwned(owner, Promise.all([initCm6EditorSetting().then(loadedEditor), initLinkDefault(), refreshCaptureConfig(owner)]));
     if (result.kind === "stale") return;
     // The editor opened at startup (before the stored CodeMirror choice was
     // read) or before a Settings change: end that session so the activation
     // below opens the editor kind the setting names.
     if (captureEditorIsCm6() !== cm6EditorEnabled()) endEdit("blur");
-    resettleAndActivate();
-  };
+    resumeScratchEditor();
+    await Promise.resolve();
+    const editor = captureEditor(".page-blocks");
+    if (!owner() || !editor || document.activeElement !== editor) return;
+    lastH = 0;
+    await invokeNative("capture_frontend_ready", { generation });
+    scheduleFit();
+  });
   const blurGate = createCaptureBlurGate();
   let fitRaf: number | undefined;
   const scheduleFit = () => {
@@ -288,6 +246,7 @@ function Capture() {
   // ends them (a native close request hides too: native refuses that show).
   endCaptureShow();
   const hideWindow = async () => {
+    latestOwner(captureScope, "policy");
     endCaptureShow();
     blurGate.disarm();
     try {
@@ -632,7 +591,7 @@ function Capture() {
     void initPasteSettings();
     // Resolve and preload the stored editor choice while the window is hidden.
     void initCm6EditorSetting();
-    preloadChosenEditor();
+    loadedEditor = preloadChosenEditor();
     seed();
     let stopConfig = () => {};
     onCleanup(() => stopConfig());
@@ -672,47 +631,33 @@ function Capture() {
           disposeKeys = installKeybindings(e.payload ?? {});
           setShortcuts(e.payload ?? {}); // keep the hint's submit shortcut current
         });
-        // Rust's show event refits even without a focus event and refreshes
-        // preferences, theme and shortcuts changed while hidden.
-        const unShown = await listen("capture-shown", () => {
-          endCaptureShow();
-          void initPinyinMatchingSetting();
-          loadPref();
-          void refreshPolicyThenResettleAndActivate();
-          void requestTheme();
-          void requestShortcuts();
-        });
-        const unFocusEditor = await listen("capture-focus-editor", refit);
-        // Cold `tine --capture` can show + emit before this asynchronously
-        // imported listener exists. Reconcile the current window state once the
-        // listener is installed, so that missed first event cannot leave the
-        // visible capture editor unfocused (GH #117). A later show still follows
-        // the normal event path above.
         const { getCurrentWindow } = await import("@tauri-apps/api/window");
-        await resettleIfVisible(getCurrentWindow(), refreshPolicyThenResettleAndActivate);
+        // Let WebKit process the close chord before hiding its keyboard target.
+        const unClose = await getCurrentWindow().onCloseRequested(event => {
+          event.preventDefault();
+          void hideWindow();
+        });
+        const unShown = await listen("capture-shown", e => {
+          void prepareShow(e.payload).catch(error => reportUiFailure("capture-preference", error));
+        });
         onCleanup(() => {
           unTheme();
           unKeys();
           unShown();
-          unFocusEditor();
+          unClose();
         });
+        await prepareShow(await invokeNative("capture_frontend_ready", { generation: null }));
       } catch {
         // not in Tauri
       }
     })();
-    void requestTheme();
-    void requestShortcuts();
-
     void (async () => {
       try {
         const { getCurrentWindow } = await import("@tauri-apps/api/window");
         await getCurrentWindow().onFocusChanged(({ payload: focused }) => {
           if (focused) {
             blurGate.focusChanged(true);
-            loadPref(); // pick up a Settings change made while we were hidden
-            void requestTheme(); // and a theme change
-            void requestShortcuts(); // and a shortcut remap
-            resettle();
+            scheduleFit();
           } else {
             // Dismiss on blur. The draft is preserved (only Esc/submit clear it)
             // so an accidental focus loss can't lose text. A newly mapped

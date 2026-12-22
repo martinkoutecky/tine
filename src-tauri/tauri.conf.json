@@ -21,6 +21,7 @@
       },
       {
         "label": "capture",
+        "create": false,
         "url": "capture.html",
         "title": "Quick Capture",
         "width": 600,
