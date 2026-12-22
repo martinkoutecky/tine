@@ -2,7 +2,7 @@ import { beforeAll, expect, it, vi } from "vitest";
 import { BUILTIN_HIDE, SHEET_CELL_HIDE } from "../text/properties";
 import { setGraphMeta } from "../graphSession";
 import { initParser } from "../text/parse";
-import { buildBlockFindModel, findBlockOccurrences, findParts, findRootRanges, ShownText } from "./shown";
+import { buildBlockFindModel, findParts, locateHits, ShownText } from "./shown";
 import { createRangeIn } from "../windowRealm";
 import { editorProjection, encodeSpanMap } from "./spans";
 
@@ -291,6 +291,7 @@ it("keeps the sheet and block hide policies distinct at every emoji boundary", (
 });
 
 it("skips foreign-source chrome and fallback chips when locating own highlights", () => {
+  const options = { stripLinks: false, hiddenProperties: [], linkableProperties: [] };
   const raw = "see {{embed ((6501f00a-0000-4000-8000-000000000001))}}\nSCHEDULED: <2026-10-22 Thu>\nkey:: needle";
   const root = document.createElement("div");
   root.setAttribute("data-rendered-block", "a");
@@ -298,37 +299,36 @@ it("skips foreign-source chrome and fallback chips when locating own highlights"
     '<span data-so="0" data-se="4">see </span>',
     '<div class="embed-block" data-foreign-source="embed">',
     '  <span class="date-chip scheduled">2026-10-22 Thu</span>',
-    '  <span class="block-properties"><span class="prop"><span class="prop-key">other</span>: <span class="prop-value">needle</span></span></span>',
+    '  <span class="block-properties"><span class="block-property" data-property="key"><span class="prop-key">other</span>: <span class="prop-value">needle</span></span></span>',
     "</div>",
     '<span class="date-chip scheduled own-chip">2026-10-22 Thu</span>',
-    '<span class="block-properties own-props"><span class="prop"><span class="prop-key">key</span>: <span class="prop-value">needle</span></span></span>',
+    '<span class="block-properties own-props"><span class="block-property" data-property="key"><span class="prop-key">key</span>: <span class="prop-value">needle</span></span></span>',
   ].join("");
   const findAll = (q: string) => (text: string) => {
     const out: { start: number; end: number }[] = [];
     for (let i = text.indexOf(q); i >= 0; i = text.indexOf(q, i + q.length)) out.push({ start: i, end: i + q.length });
     return out;
   };
-  const model = buildBlockFindModel(raw, "md");
-  const propOccs = findBlockOccurrences(model, findAll("needle")).map((occ, ordinalInBlock) => ({ ordinalInBlock, anchor: occ.anchor }));
-  const [propRange] = findRootRanges(root, "a", raw, propOccs, findAll("needle"), createRangeIn);
+  const model = buildBlockFindModel(raw, "md", options);
+  const at = (q: string) => locateHits(root, "a", model, findAll(q)(model.text), findAll(q), createRangeIn)[0]?.range;
+  const propRange = at("needle");
   expect(propRange?.startContainer.parentElement?.closest(".own-props")).not.toBeNull();
-  const chipOccs = findBlockOccurrences(model, findAll("2026-10-22")).map((occ, ordinalInBlock) => ({ ordinalInBlock, anchor: occ.anchor }));
-  const [chipRange] = findRootRanges(root, "a", raw, chipOccs, findAll("2026-10-22"), createRangeIn);
+  const chipRange = at("2026-10-22");
   expect(chipRange?.startContainer.parentElement?.closest(".own-chip")).not.toBeNull();
 });
 
 it("paints 1000 visible property hits in one selector pass", () => {
   const root = document.createElement("div"), n = 1000, value = "x ".repeat(n);
   root.dataset.renderedBlock = "a";
-  root.innerHTML = '<div class="block-properties"><span class="prop-value">' + value + "</span></div>";
+  root.innerHTML = '<div class="block-properties"><span class="block-property" data-property="field"><span class="prop-value">' + value + "</span></span></div>";
   const raw = "hello\nfield:: " + value;
   const spans = (s: string) => Array.from(s.matchAll(/x/g), m => ({ start: m.index!, end: m.index! + 1 }));
-  const hits = findBlockOccurrences(buildBlockFindModel(raw, "md"), spans).map((o, ordinalInBlock) => ({ ...o, ordinalInBlock }));
+  const model = buildBlockFindModel(raw, "md", { stripLinks: false, hiddenProperties: [], linkableProperties: [] }), hits = spans(model.text);
   expect(hits).toHaveLength(n);
   const q = vi.spyOn(root, "querySelectorAll");
-  const ranges = findRootRanges(root, "a", raw, hits, spans, createRangeIn);
-  expect(ranges.every(r => r?.toString() === "x")).toBe(true);
-  expect(ranges[n - 1]?.startOffset).toBe(1998);
+  const drawn = locateHits(root, "a", model, hits, spans, createRangeIn);
+  expect(drawn.every(d => d?.exact && d.range.toString() === "x")).toBe(true);
+  expect(drawn[n - 1]?.range.startOffset).toBe(1998);
   expect(q.mock.calls.length).toBeLessThanOrEqual(1);
 });
 
@@ -336,12 +336,11 @@ it("shares flattened ranges per coarse span without crossing into another target
   const root = document.createElement("div");
   root.dataset.renderedBlock = "a";
   root.innerHTML = '<span data-so="0" data-sce="3">x x</span><span data-so="4" data-sce="7">x x</span>';
-  const hits = [0, 1, 2, 3].map(ordinalInBlock => ({
-    ordinalInBlock,
-    anchor: { kind: "coarse-span" as const, span: (ordinalInBlock < 2 ? [0, 3] : [4, 7]) as [number, number], localOrdinal: ordinalInBlock % 2, localCount: 2 },
-  }));
+  const hosts = [{ span: [0, 3] as [number, number] }, { span: [4, 7] as [number, number] }];
+  const pieces = [[0, "x x"], [3, " "], [4, "x x"]].map(([start, text], i) => ({ start: start as number, end: (start as number) + (text as string).length, text: text as string, write: "none" as const, host: i === 1 ? undefined : hosts[i / 2] }));
   const query = vi.spyOn(root, "querySelectorAll");
-  const ranges = findRootRanges(root, "a", "x x x x", hits, () => [{ start: 0, end: 1 }, { start: 2, end: 3 }], createRangeIn);
+  const ranges = locateHits(root, "a", { raw: "x x x x", text: "x x x x", pieces }, [0, 2, 4, 6].map(start => ({ start, end: start + 1 })),
+    () => [{ start: 0, end: 1 }, { start: 2, end: 3 }], createRangeIn).map(d => d?.range);
   expect(ranges.map(r => [r?.startContainer.parentElement?.dataset.so, r?.startOffset])).toEqual([["0", 0], ["0", 2], ["4", 0], ["4", 2]]);
   expect(query).toHaveBeenCalledTimes(2);
 });

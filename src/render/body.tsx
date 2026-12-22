@@ -230,16 +230,13 @@ export function renderBlocks(
 function renderQuote(b: Extract<AstBlock, { kind: "quote" }>, blockId?: string, macroExpansion = false, format: Format = "md", tableOptions?: TableV2Options): JSX.Element {
   const parts = calloutParts(b);
   if (parts) {
-    const {type, text: titleText, markup: titleMarkup, body: bodyChildren, empty: titleEmpty} = parts.split();
+    const { type, head, markup, body } = parts.split();
     return (
       <div class={`callout callout-${type}`} {...(coarseSpanAttrs(b.span) ?? {})}>
         <div class="callout-title">
-          <Show when={!titleEmpty} fallback={type.toUpperCase()}>
-            {titleText}
-            {renderInlines(titleMarkup, blockId, true, macroExpansion, format)}
-          </Show>
+          {head.text}{renderInlines(markup, blockId, true, macroExpansion, format)}
         </div>
-        <div class="callout-body">{renderBlocks(bodyChildren, blockId, undefined, macroExpansion, format, tableOptions)}</div>
+        <div class="callout-body">{renderBlocks(body, blockId, undefined, macroExpansion, format, tableOptions)}</div>
       </div>
     );
   }

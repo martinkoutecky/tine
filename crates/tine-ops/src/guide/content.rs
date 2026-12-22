@@ -315,6 +315,8 @@ mod journal_guide_tests {
             "**Replace all**",
             "as one **Undo** step",
             "a link's address and hidden properties such as `id::` are never changed",
+            "A footnote's name changes only with **Replace all**",
+            "the file path in an `icon::` property stays as it is",
             "**⋯** menu → **Find in page**",
         ] {
             assert!(

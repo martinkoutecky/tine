@@ -25,7 +25,7 @@ export function PropertyRows(props: {
   });
   return <Show when={visible().length > 0}>
     <span class="block-properties">
-      <For each={visible()}>{([key, value]) => <span class="prop block-property">
+      <For each={visible()}>{([key, value]) => <span class="prop block-property" data-property={key}>
         <span class="prop-key block-property-key"><PropertyKey name={key} blockId={props.blockId} /></span>{": "}
         <span class="prop-value block-property-val"><PagePropertyValue propertyKey={key} value={value} format={props.format} blockId={props.blockId} macroExpansion={props.macroExpansion} /></span>
       </span>}</For>

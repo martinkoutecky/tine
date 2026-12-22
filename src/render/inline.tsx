@@ -28,8 +28,8 @@ import {
 import { copyImageFromSrc } from "../copyImage";
 import { parseBlock, parserReady } from "../text/parse";
 import { mime_from_path } from "../interface/wasm/lsdoc_wasm";
-import type { Inline, MacroInline, TimestampInline, EmailValue, Block as AstBlock, Format, Span } from "../text/ast";
-import { type Paint, shownInline, timestampText } from "./renderedText";
+import type { Inline, MacroInline, TimestampInline, EmailValue, Format, Span } from "../text/ast";
+import { inlineRun, type Paint, shownInline, timestampText } from "./renderedText";
 import { EmojiText } from "./emoji";
 import { renderRawHtml, renderSanitizedHtml } from "./rawHtml";
 export { renderRawHtml, renderSanitizedHtml } from "./rawHtml";
@@ -1039,17 +1039,6 @@ function MediaEmbed(props: {
   );
 }
 
-/** The inline run of a parsed block: the concatenated `inline` of its inline-flow
- *  blocks (paragraph/bullet/heading). `InlineText` callers pass a single line of
- *  inline markup, so this is normally one block's inlines. */
-function blockInlines(blocks: AstBlock[]): Inline[] {
-  const out: Inline[] = [];
-  for (const b of blocks) {
-    if (b.kind === "paragraph" || b.kind === "bullet" || b.kind === "heading") out.push(...b.inline);
-  }
-  return out;
-}
-
 /** Render a single line of inline markup (a property value, breadcrumb, ref-block
  *  preview line, …) — anything NOT a full block body. Parses via the in-browser
  *  wasm parser (src/text/parse.ts) and renders the inline run; `blockId` is
@@ -1064,7 +1053,7 @@ export function InlineText(props: { text: string; blockId?: string; format?: For
   // content is never dropped — matching the old inline-only renderer.
   const inlines = createMemo(() => {
     if (props.format === null || !parserReady()) return null;
-    const inline = blockInlines(parseBlock(props.text, props.format === "org"));
+    const inline = inlineRun(props.text, props.format ?? "md");
     // A reference has already separated its task state from the body. A task
     // word still in that body is literal content (e.g. `TODO TODO buy milk`),
     // even though the block parser projects it as a header facet on reparse.
