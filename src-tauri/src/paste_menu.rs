@@ -1,5 +1,6 @@
-//! Extend Tauri's existing macOS Edit menu; both entry methods use the
-//! frontend's shared plain-text paste action, never WebKit's rich paste.
+//! Extend Tauri's default macOS menu with a plain-text paste in Edit (both entry
+//! methods use the frontend's shared plain-text paste action, never WebKit's
+//! rich paste) and a Close Window item that also reaches Quick Capture.
 
 // Desktop unit builds also type-check the wiring on Linux/Windows, without
 // needing a display or pretending to execute AppKit.
@@ -8,6 +9,25 @@ mod macos {
     use tauri::{menu::MenuItem, Emitter, EventTarget, Manager};
 
     const ITEM: &str = "tine-paste-plain";
+    const CLOSE_ITEM: &str = "tine-close-window";
+
+    #[derive(Debug, PartialEq)]
+    enum Close {
+        /// Quick Capture is borderless, where AppKit ignores `performClose:`;
+        /// only `close()` reaches its close-request handlers.
+        QuickCapture,
+        /// `performClose:` to the first responder, as the predefined item does.
+        FirstResponder,
+    }
+
+    /// What the Close Window item does while the Tine window `focused` is in
+    /// front; `None` for any other menu event.
+    fn close_action(id: &str, focused: Option<&str>) -> Option<Close> {
+        (id == CLOSE_ITEM).then(|| match focused {
+            Some("capture") => Close::QuickCapture,
+            _ => Close::FirstResponder,
+        })
+    }
 
     fn paste_target(
         event: &tauri::menu::MenuEvent,
@@ -45,14 +65,46 @@ mod macos {
                 break;
             }
         }
+        // The predefined Close Window item (File and Window menus) can only send
+        // `performClose:`, so an ordinary item takes its place.
+        for item in menu.items()? {
+            let Some(submenu) = item.as_submenu() else {
+                continue;
+            };
+            for (position, item) in submenu.items()?.iter().enumerate() {
+                let Some(predefined) = item.as_predefined_menuitem() else {
+                    continue;
+                };
+                let text = predefined.text()?;
+                if text != "Close Window" {
+                    continue;
+                }
+                let close = MenuItem::with_id(app, CLOSE_ITEM, text, true, Some("Cmd+W"))?;
+                submenu.remove_at(position)?;
+                submenu.insert(&close, position)?;
+            }
+        }
         app.on_menu_event(|app, event| {
-            let target = paste_target(&event, || {
-                app.webview_windows()
-                    .into_values()
-                    .find(|window| window.is_focused().unwrap_or(false))
-                    .map(|window| window.label().to_string())
-            });
-            if let Some(target) = target {
+            let focused = app
+                .webview_windows()
+                .into_values()
+                .find(|window| window.is_focused().unwrap_or(false))
+                .map(|window| window.label().to_string());
+            match close_action(event.id().as_ref(), focused.as_deref()) {
+                Some(Close::QuickCapture) => {
+                    if let Some(window) = app.get_webview_window("capture") {
+                        if let Err(error) = window.close() {
+                            crate::debug::diag_private("close-menu", error.to_string());
+                        }
+                    }
+                }
+                Some(Close::FirstResponder) => {
+                    #[cfg(target_os = "macos")]
+                    perform_close();
+                }
+                None => {}
+            }
+            if let Some(target) = paste_target(&event, || focused) {
                 if let Err(error) =
                     app.emit_to(target, crate::event_surface::EDITOR_PASTE_PLAIN, ())
                 {
@@ -61,6 +113,18 @@ mod macos {
             }
         });
         Ok(())
+    }
+
+    #[cfg(target_os = "macos")]
+    fn perform_close() {
+        use objc2::{sel, MainThreadMarker};
+        use objc2_app_kit::NSApplication;
+        // Menu events arrive on the main thread.
+        if let Some(main_thread) = MainThreadMarker::new() {
+            let app = NSApplication::sharedApplication(main_thread);
+            // SAFETY: `performClose:` accepts any sender, none included.
+            unsafe { app.sendAction_to_from(sel!(performClose:), None, None) };
+        }
     }
 
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -102,6 +166,23 @@ mod macos {
                 paste_target(&other, || panic!("unrelated menu event")),
                 None
             );
+        }
+
+        #[test]
+        fn menu_close_asks_quick_capture_to_close_and_leaves_the_rest_to_appkit() {
+            assert_eq!(
+                close_action(CLOSE_ITEM, Some("capture")),
+                Some(Close::QuickCapture)
+            );
+            // A graph window, and the About panel (no Tine window focused).
+            for focused in [Some("main"), Some("graph-1"), None] {
+                assert_eq!(
+                    close_action(CLOSE_ITEM, focused),
+                    Some(Close::FirstResponder),
+                    "{focused:?}"
+                );
+            }
+            assert_eq!(close_action(ITEM, Some("capture")), None);
         }
     }
 }
