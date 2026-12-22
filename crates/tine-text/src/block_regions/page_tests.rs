@@ -453,10 +453,9 @@ fn check(page: bool, c: &Case, t: &mut Tally) {
     }
     t.sets[usize::from(!page)] += 1;
     let (want, mut starts) = written(&c.raw, &rows_in_place, &stuck, typed);
-    // Add's head row, only where the block writer adds one before the
-    // key's first row (a legacy trailer row).
+    // A replacement may need insertion only for recovered swallowed rows.
     let mut added = None;
-    if out != want && !page && !c.org && out.len() > want.len() {
+    if out != want && !stuck.is_empty() && !page && !c.org && out.len() > want.len() {
         let d = out.len() - want.len();
         let common = out
             .bytes()
@@ -593,7 +592,7 @@ fn a_witness_set_writes_only_the_values_of_the_keys_rows() {
     let t = table(&witnesses());
     assert_eq!(
         (t.sets, t.added, t.stuck, t.blank, t.skipped),
-        ([77, 136], 29, 20, 17, 346)
+        ([77, 136], 17, 20, 17, 346)
     );
 }
 

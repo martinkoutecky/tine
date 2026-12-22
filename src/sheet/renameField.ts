@@ -72,7 +72,7 @@ function fail(error: string): SheetFieldRenamePlanResult {
   return { ok: false, error };
 }
 
-/** Accepted property key/value spans; UTF-8 transport coordinates are mapped
+/** Key/value spans of the lines a block's properties are read from; UTF-8 transport coordinates are mapped
  * to the editor's UTF-16 without recognizing source grammar. Cost O(raw). */
 export function propertyOccurrences(raw: string, format: Format): readonly PropertyOccurrence[] {
   const bytes = new TextEncoder().encode(raw);
@@ -85,7 +85,7 @@ export function propertyOccurrences(raw: string, format: Format): readonly Prope
     byte = next;
     return offset;
   };
-  return blockRegions(raw, format).properties.filter((p) => p.primary).map((p) => {
+  return blockRegions(raw, format).properties.filter((p) => p.sheet_field !== false).map((p) => {
     at(p.line[0]);
     const index = line;
     const keyStart = at(p.key_range[0]), keyEnd = at(p.key_range[1]);

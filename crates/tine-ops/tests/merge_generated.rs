@@ -413,9 +413,7 @@ fn header_aliases(doc: &tine_index::model::PageDto, org: bool) -> Vec<String> {
         doc.blocks.first().map(|b| b.raw.as_str()),
     )
     .into_iter()
-    .flat_map(|header| tine_text::page_header::page_property_lines(header, org))
-    .filter(|(k, _)| tine_text::property_keys::is_page_alias_property_key(k))
-    .flat_map(|(_, value)| tine_text::property_refs::linkable_names(&value, org))
+    .flat_map(|header| tine_text::reference_evidence::header_alias_members(header, org))
     .collect()
 }
 

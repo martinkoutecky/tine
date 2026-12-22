@@ -177,6 +177,7 @@ pub fn tine_text::block_regions::BlockRegions::id_change<'a>(&'a self, &str, &st
 pub fn tine_text::block_regions::BlockRegions::strip_primary_id(&self, &str, bool) -> alloc::string::String
 impl tine_text::block_regions::BlockRegions
 pub fn tine_text::block_regions::BlockRegions::page_properties(&self) -> impl core::iter::traits::iterator::Iterator<Item = &tine_text::block_regions::Property>
+pub fn tine_text::block_regions::BlockRegions::page_values(&[impl core::convert::AsRef<str>], bool, bool) -> alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
 impl core::clone::Clone for tine_text::block_regions::BlockRegions
 pub fn tine_text::block_regions::BlockRegions::clone(&self) -> tine_text::block_regions::BlockRegions
 impl core::cmp::PartialEq for tine_text::block_regions::BlockRegions

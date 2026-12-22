@@ -84,7 +84,14 @@ pub(super) fn visit_blocks(
                 }
                 visit_blocks(raw, org, children, coords, out, planning, false);
             }
-            Block::Quote { children, .. } => {
+            Block::Quote { children, span, .. } => {
+                // `#+BEGIN_QUOTE` is a box; a `>` quote has no closer line.
+                let boxed = raw_range(raw, span, coords)
+                    .filter(|r| r.slice(raw).trim_start().starts_with("#+"));
+                if let Some(r) = boxed {
+                    out.literal_blocks
+                        .push(LiteralBlock::new(raw, "quote", "", r));
+                }
                 visit_blocks(raw, org, children, coords, out, planning, false)
             }
             Block::FootnoteDef { inline, .. } => {
@@ -116,12 +123,9 @@ pub(super) fn visit_blocks(
                     }
                     // Each key keeps the spelling of its first accepted entry.
                     let mut names = HashMap::new();
-                    for property in props {
-                        let name = &property.0;
-                        names.entry(name.to_ascii_lowercase()).or_insert(name);
-                    }
                     // The parse's entries (one per prop) say where each sits.
-                    for (property, entry) in props.iter().zip(entries) {
+                    for (i, (property, entry)) in props.iter().zip(entries).enumerate() {
+                        let first = *names.entry(property.0.to_ascii_lowercase()).or_insert(i);
                         let (directive, appropriate) = match entry.syntax {
                             EntrySyntax::Markdown => (false, !org),
                             EntrySyntax::Drawer => (false, org),
@@ -140,7 +144,7 @@ pub(super) fn visit_blocks(
                         // Other-format entries own spans (template id removal), not
                         // metadata; a `#+` line's references count (OG hoists it).
                         out.properties.push(Property {
-                            key: names[&property.0.to_ascii_lowercase()].clone(),
+                            key: props[first].0.clone(),
                             value: value_range.slice(raw).to_string(),
                             line,
                             key_range,

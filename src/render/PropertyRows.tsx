@@ -8,7 +8,6 @@ import { isCommentBlock, isCommentPresentationKey } from "../text";
 import { node as docNode, threadRootOf } from "../document";
 
 // OG block.cljs property-cp/properties-cp: a linked key and one row per key.
-// Duplicate values collapse in file order (last wins), as extract-properties.
 export function PropertyRows(props: {
   entries: [string, string][]; format: Format; blockId?: string; macroExpansion?: boolean;
 }): JSX.Element {
@@ -18,8 +17,7 @@ export function PropertyRows(props: {
     const comment = props.blockId !== undefined
       && (isCommentBlock(props.entries, (docNode(props.blockId)?.parent ?? null) !== null)
         || props.entries.some(([key]) => ["tine.date", "tine.resolved"].includes(propertyKeyNorm(key))) && threadRootOf(props.blockId, props.format) !== null);
-    return [...new Map(props.entries.map(([key, value]) =>
-      [propertyKeyNorm(key), value] as const))].filter(([key]) =>
+    return props.entries.map(([key, value]) => [propertyKeyNorm(key), value] as const).filter(([key]) =>
       !isRenderHiddenProp(key, graphConfig().block_hidden_properties)
       && (props.blockId === undefined || !isCommentPresentationKey(key, comment)));
   });

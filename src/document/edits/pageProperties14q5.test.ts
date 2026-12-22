@@ -48,9 +48,8 @@ describe("readPageProperties is the rendered page-property set (B1)", () => {
       ["#+TITLE:Book\n:PROPERTIES:\n:owner: ann\n:END:\n#+tags: x", "org"],
     ] as [string, Format][]) {
       load("P", preBlock, ["body"], format);
-      const seen = new Set<string>();
-      const firstWins = pageProperties(preBlock, format).filter(([k]) => !seen.has(k.toLowerCase()) && !!seen.add(k.toLowerCase()));
-      expect(readPageProperties("P")).toEqual(firstWins);
+      expect(readPageProperties("P")).toEqual(pageProperties(preBlock, format));
+      if (format === "md") expect(readPageProperties("P")).toEqual([["b", "3"], ["a", "2"]]);
       resetStore();
     }
   });
@@ -103,7 +102,7 @@ describe("readPageProperties is the rendered page-property set (B1)", () => {
 describe("block property Remove/replace is case-insensitive (G3 required neighbor)", () => {
   it("Remove clears every differently-cased duplicate, head and trailing", () => {
     load("B", null, ["title\nowner:: old\nOWNER:: newer\nbody\nOwner:: tail"]);
-    expect(blockProperty("B-0", "owner")).toBe("old");
+    expect(blockProperty("B-0", "owner")).toBe("tail");
     setBlockProperty("B-0", "owner", null);
     expect(blockProperty("B-0", "owner")).toBeNull();
     expect(doc.byId["B-0"].raw).toBe("title\nbody");
@@ -114,7 +113,7 @@ describe("block property Remove/replace is case-insensitive (G3 required neighbo
     setBlockProperty("B-0", "owner", "new");
     // Every row of the key is refilled; none is deleted (W1g, r7).
     expect(doc.byId["B-0"].raw).toBe("title\nOwner:: new\nstatus:: x\nOWNER:: new");
-    expect(facetsOf(doc.byId["B-0"].raw, "md").properties).toEqual([["Owner", "new"], ["status", "x"], ["OWNER", "new"]]);
+    expect(facetsOf(doc.byId["B-0"].raw, "md").properties).toEqual([["Owner", "new"], ["status", "x"]]);
   });
 
   it("a properties-only block (property on its first line) can be removed", () => {

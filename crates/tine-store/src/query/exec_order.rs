@@ -5,7 +5,7 @@
 
 use tine_config::date::JournalDate;
 use tine_names::{PageEntry, PageKind};
-use tine_query::sort::{first_property, lexical_property_sort_text, SortDecor};
+use tine_query::sort::{field_value, lexical_property_sort_text, SortDecor};
 use tine_query::statistics::StatisticsFold;
 use tine_text::doc::DocBlock;
 
@@ -70,7 +70,7 @@ pub(super) fn base_order(a: &PageEntry, b: &PageEntry) -> std::cmp::Ordering {
 }
 
 fn property_owned(properties: &[(String, String)], field: &str) -> Option<String> {
-    first_property(
+    field_value(
         properties.iter().map(|(k, v)| (k.as_str(), v.as_str())),
         field,
     )
@@ -78,7 +78,7 @@ fn property_owned(properties: &[(String, String)], field: &str) -> Option<String
 }
 
 /// One row's aggregate inputs: `count` reads no value; every other function
-/// reads the row's first value of the named property.
+/// reads the row's effective value of the named property.
 pub(super) fn statistics_values(
     fold: &StatisticsFold,
     properties: &[(String, String)],

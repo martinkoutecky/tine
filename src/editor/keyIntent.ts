@@ -7,7 +7,7 @@ import {
 } from "../document";
 import { startEditing, type EditorSelection } from "../document";
 import { msg } from "../i18n";
-import { caretInDisplayMath, caretInFence, caretOnOpeningFence, caretOnPropertyLine, isEditorEmpty, isPropertiesOnly, listLineAt, multilineExitTrim, type HidePolicy, calcSource } from "../text";
+import { caretInDisplayMath, caretInFence, caretOnOpeningFence, enterAddsLine, isEditorEmpty, isPropertiesOnly, listLineAt, multilineExitTrim, type HidePolicy, calcSource } from "../text";
 import { pushToast } from "../toasts";
 import { autoPairing, documentMode, docModeEnterForNewBlock } from "../ui";
 import { codeBodyExitTrim } from "./codeFence";
@@ -128,9 +128,8 @@ function enterOutline({ raw, start, end }: KeyBuffer, ctx: OutlineKeys): boolean
       return true;
     }
   }
-  if (properties && caretOnPropertyLine(raw, start)) return ctx.softNewline();
   if (literal === "calc" && ctx.nativeCalcNewline) return false;
-  if (literal) return ctx.softNewline();
+  if (literal || enterAddsLine(raw, start, format, properties)) return ctx.softNewline();
   if (stopOwnNumberedListOnEmptyEnter(id, raw)) { ctx.caret(0); return true; }
   const line = ctx.checkCalcDraft && calcSource(raw) !== null ? null : listLineAt(raw, start, format);
   if (line) {

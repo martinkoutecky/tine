@@ -37,11 +37,11 @@ describe("property mutation across page formats", () => {
     expect(joinProps(raw, ":collapsed: true", "org")).toBe(own.replace(":id: own-id", ":collapsed: true"));
   });
 
-  it("sets an Org property in its own drawer, leaving a body drawer alone", () => {
+  it("sets an Org property in the body drawer that already holds it", () => {
     const raw = "* Heading\nBody\n:PROPERTIES:\n:owner: body\n:END:";
     loadSingle({ name: "Test", kind: "page", title: "Test", pre_block: null, blocks: [{ id: "body", raw, collapsed: false, children: [] }], format: "org" });
     setBlockProperty("body", "owner", "own");
-    expect(doc.byId.body.raw).toBe("* Heading\n:PROPERTIES:\n:owner: own\n:END:\nBody\n:PROPERTIES:\n:owner: body\n:END:");
+    expect(doc.byId.body.raw).toBe("* Heading\nBody\n:PROPERTIES:\n:owner: own\n:END:");
   });
   it("writes, reads, updates and removes Org page directives", () => {
     loadSingle({ name: "Test", kind: "page", title: "Test", pre_block: "#+TITLE: Book", blocks: [{ id: "body", raw: "* Body", collapsed: false, children: [] }], format: "org" });

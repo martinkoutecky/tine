@@ -1,6 +1,7 @@
 import { blockRegions, editBlock } from "./text/parse";
 import { expect, it } from "vitest";
 import { readPropertyValue, pagePropertyEntries } from "./text/properties";
+import { facetsOf } from "./text/facets";
 import { isPropertyLine } from "./render/block";
 import { propertyOccurrences } from "./sheet/renameField";
 import { block_reference_names } from "./interface/wasm/lsdoc_wasm.js";
@@ -8,7 +9,7 @@ import { block_reference_names } from "./interface/wasm/lsdoc_wasm.js";
 it("D05 property editing and hiding use accepted grammar and source spans", () => {
   expect(isPropertyLine("foo::bar")).toBe(false);
   expect(isPropertyLine("klíč:: hodnota")).toBe(true);
-  expect(readPropertyValue("```\nfoo:: ghost\n```\nfoo:: real", "foo")).toBe("real");
+  expect(readPropertyValue(facetsOf("```\nfoo:: ghost\n```\nfoo:: real", "md").properties, "foo")).toBe("real");
   expect(editBlock("```\nfoo:: ghost\n```\nfoo:: real", "md", { kind: "property", key: "foo", value: "new" })).toBe("```\nfoo:: ghost\n```\nfoo:: new");
   expect(propertyOccurrences("row\n  klíč:: hodnota", "md").map(p => p.key)).toEqual(["klíč"]);
 });

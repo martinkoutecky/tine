@@ -218,7 +218,7 @@
     }
   },
   {
-    "why": "property keys are matched normalized, and the first occurrence wins",
+    "why": "property keys are matched normalized, and the last occurrence wins",
     "properties": [
       [
         "Tine.Group-Field",
@@ -231,7 +231,7 @@
     ],
     "resolution": {
       "kind": "field",
-      "field": "tags"
+      "field": "state"
     }
   },
   {

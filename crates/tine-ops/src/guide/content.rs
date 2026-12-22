@@ -975,7 +975,7 @@ mod search_guide_tests {
         for text in [
             "`Ready::` and `ready::` share a column, as do `a_b::` and `a-b::`",
             "the spelling declared in its schema or the first spelling in the rows",
-            "edits only the first matching property line and keeps its spelling",
+            "Changing it updates every matching line and keeps each key’s spelling",
             "uses the column's spelling when it fits the row's format",
             "`Due Date` adds `due-date::` in Markdown or `:due-date:` in an Org property drawer",
             "The column still reads `Due Date`",

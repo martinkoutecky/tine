@@ -43,7 +43,7 @@ export function isPropertyLine(line: string): boolean {
 }
 
 /** A page-property text's properties as `[key, value]` pairs, in file order,
- *  duplicates kept. The grammar is text/properties.ts `pagePropertyEntries`
+ *  one value per field. The grammar is text/properties.ts `pagePropertyEntries`
  *  (fence-aware Markdown header; Org `#+KEY:` directives and `:PROPERTIES:`
  *  drawer lines, keys lowercased), the one answerer every page-property reader
  *  derives from. Cost O(text). */

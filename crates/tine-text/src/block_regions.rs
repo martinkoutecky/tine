@@ -673,7 +673,7 @@ pub enum Edit {
     Property {
         key: String,
         value: Option<String>,
-        /// A cell writes the first matching property line in authored order.
+        /// A sheet may create the folded spelling of a space-named key.
         #[serde(default)]
         exact: bool,
     },
@@ -769,16 +769,32 @@ impl BlockRegions {
             Range(p.line.0, p.timestamp.1)
         }
     }
+    /// The row `key`'s value is read from: the last that [`Self::declares`] it.
     pub fn property(&self, key: &str) -> Option<&Property> {
-        self.properties
-            .iter()
-            .find(|p| p.key.eq_ignore_ascii_case(key))
+        if crate::authored::is_id(key) {
+            return self.id.as_deref();
+        }
+        self.properties.iter().rfind(|p| self.declares(p, key))
+    }
+
+    /// Whether `p` is one of the rows `key`'s value is read from, so one a set
+    /// or a clear changes: a top-level declaration (the reader's
+    /// `declared_properties`), or a row its final quote swallowed. A same-named
+    /// line inside a quote or a list item is that text's own. An identity row
+    /// is any row the format reads.
+    fn declares(&self, p: &Property, key: &str) -> bool {
+        let read = if crate::authored::is_id(key) {
+            p.primary
+        } else {
+            p.sheet_field || self.is_swallowed(p)
+        };
+        read && same_field(&p.key, key)
     }
 
     pub fn literal_at(&self, at: usize) -> bool {
         self.literals.iter().any(|r| r.contains(at))
     }
-    fn hoist_planning(&self, raw: &str, org: bool, after: &str) -> String {
+    fn hoist_planning(&self, raw: &str, org: bool) -> String {
         let open = self.planning.iter().filter(|p| p.kind != "Closed");
         let scheduled = |p: &&Planning| p.kind == "Scheduled";
         let entries: Vec<_> = open
@@ -795,10 +811,6 @@ impl BlockRegions {
             .map(|p| p.timestamp.slice(raw))
             .collect::<Vec<_>>()
             .join(newline(raw));
-        if !after.is_empty() {
-            text.push_str(newline(raw));
-            text.push_str(after);
-        }
         text.push_str(newline(raw));
         let mut edits: Vec<_> = entries
             .iter()
@@ -856,32 +868,6 @@ impl BlockRegions {
             }
         }
         at
-    }
-    /// Whether property region `index` is contiguous with the head: the region
-    /// starting at the block start or at `head_end`, then each region starting
-    /// at or before the furthest end so far. Two regions overlap when lsdoc
-    /// splits a line at a bare CR (`:END:\r:PROPERTIES:`). Regions are visited
-    /// in start order by a scan per step, O(regions²) over a block's few
-    /// regions, rather than sorting them.
-    fn in_head_chain(&self, raw: &str, org: bool, index: usize) -> bool {
-        let head = self.head_end(raw, org);
-        let (mut end, mut previous) = (None::<usize>, None);
-        loop {
-            let Some((i, r)) = (self.property_regions.iter().enumerate())
-                .filter(|(i, r)| previous.is_none_or(|p| (r.0, *i) > p))
-                .min_by_key(|(i, r)| (r.0, *i))
-            else {
-                return false;
-            };
-            previous = Some((r.0, i));
-            let chained = at_head(raw, head, r.0) || end.is_some_and(|end| r.0 <= end);
-            if chained {
-                end = Some(end.map_or(r.1, |end| end.max(r.1)));
-            }
-            if i == index {
-                return chained;
-            }
-        }
     }
     fn inserted(&self, raw: &str, at: usize, text: &str) -> String {
         let nl = newline(raw);
@@ -960,9 +946,8 @@ impl BlockRegions {
         raw: &str,
         org: bool,
         values: Vec<(String, String)>,
-        only_add: bool,
+        sheet: bool,
     ) -> Result<String, String> {
-        let own = self.own_org_region(raw);
         let mut edits = Vec::new();
         let mut add = Vec::new();
         let mut add_trailer = false;
@@ -974,16 +959,19 @@ impl BlockRegions {
             let matching: Vec<_> = self
                 .properties
                 .iter()
-                .filter(|p| {
-                    !only_add
-                        && (!org || Some(p.region) == own)
-                        && same_field(p.key_range.slice(raw), &key)
-                })
+                .filter(|p| self.declares(p, &key))
                 .collect();
+            if matching
+                .last()
+                .is_some_and(|p| p.value == value && !self.is_swallowed(p))
+                && !crate::authored::is_id(&key)
+            {
+                continue;
+            }
             // Rows the final quote swallowed are not accepted properties: OG loads
             // them as quote text, so a write moves them before the quote, or the
             // old value stays beside the new one (GH #721 F1).
-            let (stuck, matching): (Vec<_>, Vec<_>) = if org || only_add {
+            let (stuck, matching): (Vec<_>, Vec<_>) = if org {
                 (Vec::new(), matching)
             } else {
                 matching.into_iter().partition(|p| self.is_swallowed(p))
@@ -991,17 +979,20 @@ impl BlockRegions {
             edits.extend(stuck.iter().map(|p| (p.line, String::new())));
             // Every accepted row of the key gets the value.
             edits.extend(matching.iter().map(|p| p.refill(raw, &value)));
-            // A legacy trailing user property also gets a row at the head.
-            let trailer = ["id", "collapsed", "logseq.order-list-type"]
-                .iter()
-                .any(|t| same_field(t, &key));
-            let legacy = matching.first().is_some_and(|first| {
-                !org && !trailer && !self.in_head_chain(raw, org, first.region)
-            });
-            if matching.is_empty() || legacy {
-                let folded =
-                    (!stuck.is_empty() && matching.is_empty()).then(|| fold_property_key(&key));
-                let write_key = folded.as_deref().unwrap_or(&key);
+            if matching.is_empty() {
+                let trailer = ["id", "collapsed", "logseq.order-list-type"]
+                    .iter()
+                    .any(|t| same_field(t, &key));
+                let folded = fold_property_key(&key);
+                let fallback = sheet
+                    && crate::property_keys::sheet_property_key_fallback_formats(&key, &folded)
+                        & (1 << u8::from(org))
+                        != 0;
+                let write_key = if fallback || !stuck.is_empty() {
+                    &folded
+                } else {
+                    &key
+                };
                 if crate::property_keys::block_property_key_formats(write_key)
                     & (1 << u8::from(org))
                     == 0
@@ -1040,18 +1031,17 @@ impl BlockRegions {
                     .ok_or("Properties drawer has no parser-owned closer")?;
                 (close, lines.to_string())
             } else {
-                let at = self.head_end(raw, org);
-                let text = format!(":PROPERTIES:{}{lines}{row_end}:END:", newline(raw));
-                // OG places accepted planning above a new drawer even when
-                // authored below body content. Literal lookalikes are absent.
-                if self
-                    .planning
-                    .iter()
-                    .any(|p| p.kind != "Closed" && p.line.0 >= at)
-                {
-                    return Ok(self.hoist_planning(raw, org, &text));
-                }
-                (at, text)
+                // After the title and its planning; before a quote the block
+                // opens with, which would swallow it. No other line moves.
+                let raw = splice(raw, edits);
+                let text = format!(":PROPERTIES:{}{lines}{row_end}:END:", newline(&raw));
+                let out = self.inserted(&raw, parse(&raw, org).head_end(&raw, org), &text);
+                let owned = parse(&out, org).own_org_region(&out).is_some();
+                return Ok(if owned {
+                    out
+                } else {
+                    self.inserted(&raw, 0, &text)
+                });
             }
         } else {
             // New metadata goes before a quote, never after it, where the quote
@@ -1138,40 +1128,10 @@ impl BlockRegions {
     }
     /// Apply an operation using these regions from EXACTLY this raw source.
     /// Reuses regions except drawer restoration's ownership reparse; debug also checks literals.
-    fn remove_fields(&self, raw: &str, org: bool, keys: &[&str], own: bool, fold: bool) -> String {
-        let own_reg = own.then(|| self.own_org_region(raw)).flatten();
-        self.remove_properties(raw, org, &|p| {
-            let k = p.key_range.slice(raw);
-            (!own || Some(p.region) == own_reg)
-                && keys.iter().any(|w| {
-                    if fold {
-                        same_field(k, w)
-                    } else {
-                        k.eq_ignore_ascii_case(w)
-                    }
-                })
-        })
-    }
-
     pub fn apply(&self, raw: &str, org: bool, edit: Edit) -> Result<String, String> {
         if self.quarantined {
             return Err("Structural edit refused: block parsing is quarantined".into());
         }
-        let (first, folded_insertion) = match &edit {
-            Edit::Property {
-                key, exact: true, ..
-            } => {
-                use crate::property_keys::sheet_property_key_fallback_formats as fallback_formats;
-                use tine_base::property_key::{fold_property_key, normalized_property_key_eq};
-                let folded = fold_property_key(key);
-                let first = self.properties.iter().find(|p| {
-                    p.sheet_field && normalized_property_key_eq(p.key_range.slice(raw), &folded)
-                });
-                let fallback = fallback_formats(key, &folded) >> u8::from(org) & 1;
-                (first, (first.is_none() && fallback != 0).then_some(folded))
-            }
-            _ => (None, None),
-        };
         #[cfg(debug_assertions)]
         let (property_keys, all_properties, planning_kind, drawer_name) = match &edit {
             Edit::Fold { .. } => (vec!["collapsed".into()], false, None, None),
@@ -1203,36 +1163,24 @@ impl BlockRegions {
                 if !valid_property_input(&key, value.as_deref()) {
                     return Err("Invalid property edit".into());
                 }
-                // A row the final quote swallowed is quote text to Logseq, so a cell
-                // on such a key writes what the plain edit writes: the row is moved
-                // out or removed, never left beside the new value.
-                let named = first.map_or(key.as_str(), |p| p.key_range.slice(raw));
-                let has_sw = self
-                    .properties
-                    .iter()
-                    .any(|p| self.is_swallowed(p) && same_field(p.key_range.slice(raw), named));
-                if exact && !org && has_sw {
+                // The window supplies row spans without the cached identity. An `id`
+                // the format does not read is still the row the cell shows.
+                let shown =
+                    |p: &&Property| p.sheet_field && same_field(p.key_range.slice(raw), &key);
+                let row = (self.id_rows(raw, org).next())
+                    .or_else(|| self.properties.iter().find(shown))
+                    .filter(|_| exact && crate::authored::is_id(&key));
+                if let Some(id) = row {
                     match value {
-                        Some(v) => self.set_values(raw, org, vec![(named.into(), v)], false)?,
-                        None => self.remove_properties(raw, org, &|p| {
-                            same_field(p.key_range.slice(raw), named)
-                        }),
-                    }
-                } else if let Some(first) = first {
-                    match value {
-                        Some(value) => splice(
-                            raw,
-                            vec![first.refill(raw, &crate::block_text::storable(&value))],
-                        ),
-                        None => self.remove_properties(raw, org, &|p| p.line == first.line),
+                        Some(v) => {
+                            splice(raw, vec![id.refill(raw, &crate::block_text::storable(&v))])
+                        }
+                        None => self.remove_properties(raw, org, &|p| p.line == id.line),
                     }
                 } else if let Some(value) = value {
-                    let key = folded_insertion.unwrap_or(key);
                     self.set_values(raw, org, vec![(key, value)], exact)?
-                } else if exact {
-                    raw.to_string()
                 } else {
-                    self.remove_fields(raw, org, &[key.as_str()], org, true)
+                    self.remove_properties(raw, org, &|p| self.declares(p, &key))
                 }
             }
             Edit::Properties { values } => self.set_values(raw, org, values, false)?,
@@ -1279,7 +1227,10 @@ impl BlockRegions {
             }
             Edit::StripCopy { template } => {
                 let keys = crate::property_keys::STRIP_COPY_KEYS[usize::from(template)];
-                self.remove_fields(raw, org, keys, false, false)
+                self.remove_properties(raw, org, &|p| {
+                    keys.iter()
+                        .any(|k| p.key_range.slice(raw).eq_ignore_ascii_case(k))
+                })
             }
             Edit::Visible => {
                 let own = org.then(|| self.own_org_region(raw)).flatten();
@@ -1300,7 +1251,7 @@ impl BlockRegions {
                 if self.planning.is_empty() || self.literal_at(0) {
                     raw.to_string()
                 } else {
-                    self.hoist_planning(raw, org, "")
+                    self.hoist_planning(raw, org)
                         .trim_end_matches('\n')
                         .to_string()
                 }

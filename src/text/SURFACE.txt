@@ -49,7 +49,6 @@ calcSource  # why: extract calc body shared by renderer and editor; batch-unit-w
 caretInDisplayMath
 caretInFence
 caretOnOpeningFence
-caretOnPropertyLine
 clearSeededFacets  # why: moved with facets.ts to its owner, named by document; batch-unit-finish-18b
 codeBodyEnd  # why: closed fence payload end shared by shown and codeFence; batch-unit-wrender-home
 codeFences
@@ -61,6 +60,7 @@ decodeAggregateSegment  # why: moved to its owner; batch/unit-finish-19a-moves
 decodeFormulaExpr  # why: moved to its owner; batch/unit-finish-19a-moves
 editorHidePolicy
 effectiveHeadingLevel  # why: moved with facets.ts to its owner, named by editor, render, sheet; batch-unit-finish-18b
+enterAddsLine  # why: one answer to whether Enter keeps the block, property lines and boxes; batch/step-fields-text
 evalCalc  # why: evaluate calc block lines shared by renderer and editor; batch-unit-wrender-home
 facetsFromDto  # why: moved with facets.ts to its owner, named by document, render, sheet; batch-unit-finish-18b
 facetsOf  # why: moved with facets.ts to its owner, named by comments, document, editor, query, references, render, sheet; batch-unit-finish-18b
@@ -120,7 +120,7 @@ parseRepeater
 pastedPlainBlocks
 planningTimestamp
 previewDate  # why: moved to its owner; batch/unit-finish-19a-moves
-propertiesByIdentity  # why: prepare the first authored property of each identity for a snapshot; batch-crate-wfeatures
+propertiesByIdentity  # why: index the projected fields for a snapshot; batch-crate-wfeatures
 propertyKeyCanCreate  # why: use the core admission rule before creating a block property; batch-crate-wfeatures
 propertyKeyIdentities  # why: prepare a batch of field names through the core owner; batch-crate-wfeatures
 propertyValuePosition

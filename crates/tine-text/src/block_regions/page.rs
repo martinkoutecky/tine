@@ -1,6 +1,33 @@
 use super::*;
 
 impl BlockRegions {
+    /// Effective page fields across header parts in file order. O(header bytes).
+    pub fn page_values(
+        parts: &[impl AsRef<str>],
+        org: bool,
+        authored: bool,
+    ) -> Vec<(String, String)> {
+        let read = |s| (s, parse_document(s, org));
+        let parsed: Vec<_> = parts.iter().map(|s| read(s.as_ref())).collect();
+        let mut fields = crate::block_text::Fields::default();
+        for (raw, r) in &parsed {
+            for p in r.page_properties() {
+                fields.push(p.key_range.slice(raw), &p.value);
+            }
+        }
+        fields
+            .pairs()
+            .into_iter()
+            .map(|(k, v)| {
+                (
+                    crate::page_header::projected_page_property_key(k, org && !authored)
+                        .into_owned(),
+                    v.to_string(),
+                )
+            })
+            .collect()
+    }
+
     /// Page metadata in source order: native Markdown properties, or the head
     /// Org drawer and Org directives. Literal and body-drawer entries excluded.
     pub fn page_properties(&self) -> impl Iterator<Item = &Property> {
@@ -45,7 +72,7 @@ pub fn set_page_properties(
         .map(crate::block_text::storable)
         .filter(|v| !v.is_empty());
     let (mut found, mut headed, mut out) = (false, false, Vec::with_capacity(parts.len()));
-    for (idx, raw) in parts.iter().enumerate() {
+    for (idx, raw) in parts.iter().enumerate().rev() {
         let r = parse_document(raw, org);
         if r.quarantined {
             return Err("page properties could not be parsed".into());
@@ -53,17 +80,18 @@ pub fn set_page_properties(
         headed |= idx == insert && !org && r.page_properties().next().is_some();
         let hit = |p: &Property| same_field(p.key_range.slice(raw), key);
         out.push(if let Some(v) = val.as_deref() {
-            let e: Vec<_> = r
-                .page_properties()
-                .filter(|p| hit(p))
-                .map(|p| p.refill(raw, v))
-                .collect();
+            let rows: Vec<_> = r.page_properties().filter(|p| hit(p)).collect();
+            if !found && rows.last().is_some_and(|p| p.value == v) && !crate::authored::is_id(key) {
+                return Ok(parts.to_vec());
+            }
+            let e: Vec<_> = rows.into_iter().map(|p| p.refill(raw, v)).collect();
             found |= !e.is_empty();
             splice(raw, e)
         } else {
             r.remove_properties(raw, org, &|p| (p.primary || p.directive) && hit(p))
         });
     }
+    out.reverse();
     if let (false, Some(v)) = (found || out.is_empty(), val.as_deref()) {
         if crate::property_keys::block_property_key_formats(key) & (1 << u8::from(org)) == 0 {
             return Err("Invalid page property key".into());

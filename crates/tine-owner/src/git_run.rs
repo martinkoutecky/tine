@@ -1332,7 +1332,7 @@ pub(crate) fn run_revert(slot: &impl Binding, args: &Value) -> Result<Value, Err
                 if !write {
                     return Err(ErrorBody::new(DRY_RUN, "", false));
                 }
-                Ok(crate::write::Planned {
+                Ok(crate::write::Planned::Write {
                     doc: reverted.doc,
                     changed: Vec::new(),
                 })

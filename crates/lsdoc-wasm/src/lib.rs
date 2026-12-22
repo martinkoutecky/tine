@@ -259,9 +259,9 @@ pub fn property_line_json(line: &str) -> String {
 /// Whole-preamble property ownership, with parser-owned literals excluded.
 /// O(preamble bytes); no block wrapper or I/O.
 #[wasm_bindgen]
-pub fn page_regions_json(raw: &str, is_org: bool) -> String {
-    let regions = block_regions::parse_document(raw, is_org);
-    json(&regions.page_properties().collect::<Vec<_>>())
+pub fn page_regions_json(parts: Vec<String>, is_org: bool, authored: bool) -> String {
+    let values = block_regions::BlockRegions::page_values(&parts, is_org, authored);
+    json(&values)
 }
 
 /// Accepted marker/priority of one block with their byte spans (`block_regions::header_tokens`).

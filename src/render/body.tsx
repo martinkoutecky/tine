@@ -200,7 +200,9 @@ export function renderBlocks(
   const context = { blockId, macroExpansion, format, tableOptions };
   const draw = (b: AstBlock) => shownBlock(b, null, paint, context);
   const propertyEntries = renderedProperties(blocks, format);
-  const displayBlocks = blocks.filter(block => block.kind !== "properties" || block.props === propertyEntries);
+  const first = blocks.find(block => block.kind === "properties");
+  const displayBlocks = blocks.filter(block => block.kind !== "properties" || block === first)
+    .map(block => block === first ? { ...first, props: propertyEntries } : block);
   const content = (
     <For each={displayBlocks}>
       {(b, i) => b.kind === "src" || b.kind === "example" ? draw(b) : (

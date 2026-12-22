@@ -240,7 +240,7 @@ seenPageSnapshot  # why: "changed since you last looked" sends the page's unsave
 selectedJournalDay  # why: moved from navigation/routeTypes to document/dayDestination (F3); batch/unit-finish-19a-lower
 selectionOrder  # why: the visible order a block selection is resolved against, a read of the outline; batch-crate-wactions-1
 setBlockProperty
-setCellProperty  # why: a table or board cell edits the first authored property line; batch-fix-key-spelling-step1
+setCellProperty  # why: a table or board cell edits all matching property lines; batch-fix-key-spelling-step1
 setCollapsed
 setCollapsedDeep
 setCollapsedTrees  # why: GH #785 batches page and selected subtree folding into one save notification per page; batch-sweep-nav

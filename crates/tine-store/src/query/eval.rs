@@ -177,7 +177,7 @@ fn planning_text<'a>(
                     && !regions
                         .literal_blocks
                         .iter()
-                        .any(|literal| literal.range.contains(*at))
+                        .any(|b| b.kind != "quote" && b.range.contains(*at))
             })
             .map(|(at, _)| raw[at + marker.len()..].trim_start())
             .find(|rest| rest.starts_with('<'))
