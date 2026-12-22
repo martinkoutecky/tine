@@ -15,7 +15,7 @@ export function dslBlockHits(groups: RefGroup[], face: "macro" | "workspace", hi
       const display_text = authoredBlockExcerpt(block.raw, source);
       hits.push(face === "workspace"
         ? { entity: "block", page, kind, path, stamp, block, display_text, evidence: [] }
-        : { entity: "block", page, kind, block, display_text, evidence: [] });
+        : { entity: "block", page, kind, stamp, block, display_text, evidence: [] });
     }
   }
   return hits;

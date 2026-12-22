@@ -58,7 +58,7 @@ it('retains authored identity across locator changes while the text is the shown
     const property = format === 'md' ? `\nid:: ${uuid}` : `\n:PROPERTIES:\n:id: ${uuid}\n:END:`;
     const dto = { id: 'old', raw: 'Original' + property, collapsed: false, children: [] };
     const source = { name: 'Source', kind: 'page' as const, title: 'Source', pre_block: null, format, stamp: 'later', blocks: [{ ...dto, id: 'new' }] };
-    const row = { id: 'old', dto, page: 'Source', kind: 'page' as const };
+    const row = { id: 'old', dto, page: 'Source', kind: 'page' as const, stamp: undefined };
     expect(resolveResultRow(row, source)?.id).toBe('new');
     expect(resolveResultRow(row, { ...source, blocks: [{ ...dto, id: 'new', raw: 'Edited' + property }] })).toBeNull();
     expect(resolveResultRow(row, { ...source, blocks: [{ ...dto, raw: 'Original' }] })).toBeNull();

@@ -3,7 +3,7 @@ import { blockRegions } from "../text/parse";
 import { resolveResultRow, type Node, type ResultRow } from "../document";
 
 /** The row `dto` of an answer group (or of a hit, which carries the same fields). */
-export function resultRow({ page, kind, path, stamp }: Omit<ResultRow, "id">, dto: BlockDto): ResultRow & { dto: BlockDto } {
+export function resultRow({ page, kind, path, stamp }: Pick<ResultRow, "page" | "kind" | "path"> & { stamp?: string }, dto: BlockDto): ResultRow & { dto: BlockDto } {
   return { id: dto.id, page, kind, path, stamp, dto };
 }
 

@@ -8,9 +8,12 @@ import { outlineKnown, pageInstanceGeneration } from "./instance";
 import { resolveBlockRef } from "./edits/identity";
 import { bindingCurrent, captureBinding } from "../binding";
 
-type RowSource = Pick<RefGroup, "page" | "path" | "stamp"> & { kind?: PageKind };
-/** One shown answer row. `stamp` is its page's outline when the row was read. */
-export interface ResultRow extends RowSource { id: string; dto?: BlockDto; detached?: boolean }
+type RowSource = Pick<RefGroup, "page" | "path"> & { kind?: PageKind };
+/** One shown answer row. `stamp` is its page's outline when the row was read;
+ * a required key, so no row can be built that forgets it. `embed`: the root row
+ * of a whole-block embed, which stands for its block only while the id the embed
+ * names is still that block's alone (GH #1032). */
+export interface ResultRow extends RowSource { id: string; stamp: string | undefined; dto?: BlockDto; detached?: boolean; embed?: boolean }
 
 /** I-12: the only result -> live-node boundary. A row acts on the block it
  * shows. Its key names that block when the loaded page is, or descends by this
@@ -18,7 +21,8 @@ export interface ResultRow extends RowSource { id: string; dto?: BlockDto; detac
  * Otherwise only a unique `id::` on the row's own text does; any other row
  * answers null until its answer is read again. Reactive; O(1), or one lookup
  * in the page's id index. A row with no DTO is a live key already. With `read`,
- * the same question of a page read but not loaded (Copy / export), O(page). */
+ * the same question of a page read but not loaded (Copy / export): one walk of
+ * that page for all its rows. */
 export function resolveResultRow(row: ResultRow, read: PageDto & { id?: string }): BlockDto | null;
 export function resolveResultRow(row: ResultRow): ReadonlyNode | null;
 export function resolveResultRow(row: ResultRow, read?: PageDto & { id?: string }): ReadonlyNode | BlockDto | null {
@@ -28,23 +32,37 @@ export function resolveResultRow(row: ResultRow, read?: PageDto & { id?: string 
   if (read) return blockInRead(row, read);
   const at = (id: string | null) => { const live = id === null ? undefined : node(id); return live?.page === row.page ? live : null; };
   if (!row.dto) return at(row.id);
-  const live = outlineKnown(row.page, row.stamp) ? at(row.dto.id) : null;
-  const id = !live && row.dto.has_id !== false && existingBlockId(row.dto.raw, page.format ?? "md");
+  const dto = row.dto, authored = () => dto.has_id === false ? null : existingBlockId(dto.raw, page.format ?? "md");
+  const named = (uuid: string, navigation = false) =>
+    resolveBlockRef({ uuid, page: page.name, pageKind: page.kind, ...(page.id ? { path: page.id } : {}) }, { navigation });
+  if (row.embed && named(authored() ?? dto.id, true) !== dto.id) return null;
+  const live = outlineKnown(row.page, row.stamp) ? at(dto.id) : null;
+  const id = live ? null : authored();
   if (!id) return live;
-  const named = at(resolveBlockRef({ uuid: id, page: page.name, pageKind: page.kind, ...(page.id ? { path: page.id } : {}) }));
+  const other = at(named(id));
   // `loadedRaw`: the shown text may have been typed over since the page loaded.
-  return named && [named.raw, named.loadedRaw].includes(row.dto.raw) ? named : null;
+  return other && [other.raw, other.loadedRaw].includes(dto.raw) ? other : null;
 }
 
+/** A read page's blocks by key, and by `id::`; each built once, when first asked. */
+const readIndexes = { key: new WeakMap<PageDto, Map<string, BlockDto[]>>(), named: new WeakMap<PageDto, Map<string, BlockDto[]>>() };
+
 function blockInRead({ id, stamp, dto }: ResultRow, page: PageDto): BlockDto | null {
-  const authored = (raw = "") => existingBlockId(raw, page.format ?? "md"), named = authored(dto?.raw);
-  const matches: BlockDto[] = [];
-  const visit = (blocks: BlockDto[]) => { for (const block of blocks) {
-    if (page.stamp === stamp ? block.id === id : !!named && authored(block.raw) === named) matches.push(block);
-    visit(block.children);
-  } };
-  visit(page.blocks);
-  return matches.length === 1 && matches[0].raw === dto?.raw ? matches[0] : null;
+  const by = page.stamp === stamp ? "key" : "named";
+  const keyOf = (block: Pick<BlockDto, "id" | "raw">) => by === "key" ? block.id : existingBlockId(block.raw, page.format ?? "md");
+  let index = readIndexes[by].get(page);
+  if (!index) {
+    const built = index = new Map<string, BlockDto[]>();
+    const visit = (blocks: BlockDto[]) => { for (const block of blocks) {
+      const key = keyOf(block), same = key ? built.get(key) : undefined;
+      if (same) same.push(block); else if (key) built.set(key, [block]);
+      visit(block.children);
+    } };
+    visit(page.blocks);
+    readIndexes[by].set(page, built);
+  }
+  const key = dto && keyOf({ id, raw: dto.raw }), matches = key ? index.get(key) : undefined;
+  return matches?.length === 1 && matches[0].raw === dto?.raw ? matches[0] : null;
 }
 
 /** What a deferred control writes to, asked at its commit; null after a notice.

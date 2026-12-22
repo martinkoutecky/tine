@@ -33,10 +33,11 @@ export function retirePageInstance(name: string): void {
  * when the stamp it was read under is here. Uncapped (an answer may stay shown
  * through any number of saves). Kept over an eviction: a reload of the last one
  * continues the descent. Not in the page object, which undo replaces. */
-const outlines = new Map<string, Signal<Set<string | undefined>>>();
+interface Outlines { known: Set<string | undefined>; last: string | undefined }
+const outlines = new Map<string, Signal<Outlines>>();
 clearOnBindingInvalidated(() => outlines.clear());
 const outline = (name: string) => {
-  const held = outlines.get(name) ?? createSignal(new Set([undefined as string | undefined]), { equals: false });
+  const held = outlines.get(name) ?? createSignal<Outlines>({ known: new Set([undefined]), last: undefined });
   outlines.set(name, held);
   return held;
 };
@@ -47,15 +48,13 @@ const outline = (name: string) => {
  * outside text without one leaves no stamped row to act. */
 export function recordOutline(name: string, stamp: string | undefined, descends: boolean): void {
   if (stamp === undefined && descends) return;
-  const [read, write] = outline(name), known = untrack(read);
-  const kept = descends || [...known].pop() === stamp ? known : new Set<string | undefined>();
-  // Re-added last: the newest outline is the one a reload may continue from.
-  kept.delete(stamp);
-  write(kept.add(stamp));
+  const [read, write] = outline(name), { known, last } = untrack(read);
+  const kept = descends || last === stamp ? known : new Set<string | undefined>();
+  write({ known: kept.add(stamp), last: stamp });
 }
 
 /** Whether loaded page `name` is, or descends from, the outline `stamp`. Reactive. */
-export const outlineKnown = (name: string, stamp: string | undefined): boolean => outline(name)[0]().has(stamp);
+export const outlineKnown = (name: string, stamp: string | undefined): boolean => outline(name)[0]().known.has(stamp);
 
 /** Move an instance's generation to its new name (a title-identity rename keeps the instance). */
 export function rekeyPageInstance(oldName: string, newName: string): void {

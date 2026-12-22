@@ -13,7 +13,7 @@ export function sheetSourceRows(
 ): FormulaEvalRow[] {
   if (rowSource === "children") {
     const owner = docNode(ownerId);
-    return (owner?.children ?? []).map((id) => ({ id, page: docNode(id)?.page ?? owner?.page ?? "" }));
+    return (owner?.children ?? []).map((id) => ({ id, page: docNode(id)?.page ?? owner?.page ?? "", stamp: undefined }));
   }
   return (groups ?? []).flatMap((g) => g.blocks.map((b) => ({ ...resultRow(g, b), format: g.format })));
 }

@@ -39,7 +39,7 @@ it("refuses a task click when an external notification arrives during source hyd
       blocks: [block("same", "TODO Unrelated replacement")] };
   });
   const root = document.createElement("div"); document.body.append(root);
-  const dispose = render(() => <QueryResultTask row={{ id: hit.id, dto: hit, page: "Source", kind: "page", path: "pages/Source.md" }} />, root);
+  const dispose = render(() => <QueryResultTask row={{ id: hit.id, dto: hit, page: "Source", kind: "page", path: "pages/Source.md", stamp: undefined }} />, root);
   try {
     root.querySelector('[role="checkbox"]')!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
     await vi.waitFor(() => expect(toasts()).toHaveLength(1));
@@ -53,7 +53,7 @@ it("a click after a local structural insert acts on the block it shows", async (
   insertEmptyChildBlock("same", 0);
   const { toggleTaskAtSource } = await import("../render/SourceTaskCheckbox");
   expect(await toggleTaskAtSource({ uuid: "same", page: "Source", pageKind: "page", path: "pages/Source.md" }, false,
-    { id: hit.id, dto: hit, page: "Source", kind: "page", path: "pages/Source.md" })).not.toBe("stale");
+    { id: hit.id, dto: hit, page: "Source", kind: "page", path: "pages/Source.md", stamp: undefined })).not.toBe("stale");
   expect(doc.byId.same.raw).toContain("DONE Selected");
   expect(ResultsTicket.settled()).toBe(false); // unpublished local input is not a fresh result boundary
 });

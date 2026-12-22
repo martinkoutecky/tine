@@ -87,7 +87,7 @@ export function SheetBoard(props: {
    *  one column holding every result. An ordinary board has no such state. */
   const ungrouped = () => props.rowSource === "query" && props.groupBy === "";
   const childRows = createMemo(() => (docNode(props.ownerId)?.children ?? [])
-    .map(id => ({ id, page: docNode(props.ownerId)?.page ?? "" })));
+    .map(id => ({ id, page: docNode(props.ownerId)?.page ?? "", stamp: undefined })));
   const childFields = createRecordFieldsMemo(childRows, () => false);
   const [drag, setDrag] = createSignal<{ id: string; col: number; row: number; overCol: number | null } | null>(null);
   let boardElement: HTMLDivElement | undefined;

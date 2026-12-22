@@ -40,7 +40,7 @@ beforeAll(async () => {
 });
 
 it.each([8, 32])("GH #886: editing one formula row copies only its own outputs, K=%i", K => {
-  const rows = Array.from({ length: K }, (_, i) => ({ id: `r${i}`, page: "Sheet" }));
+  const rows = Array.from({ length: K }, (_, i) => ({ id: `r${i}`, page: "Sheet", stamp: undefined }));
   const page: FeedPage = { name: "Sheet", title: "Sheet", kind: "page", preBlock: null,
     roots: rows.map(row => row.id), format: "md", readOnly: false, guide: false };
   setDoc({ byId: Object.fromEntries(rows.map(row => [row.id, { ...row, raw: "Row\nscore:: 1",
@@ -62,7 +62,7 @@ it.each([8, 32])("GH #886: editing one formula row copies only its own outputs, 
 });
 
 it.each([8, 32])("GH #886: keyed formula consumers follow only their row and retire removed rows, K=%i", K => {
-  const initial = Array.from({ length: K }, (_, i) => ({ id: `dto${i}`, page: "P", detached: true,
+  const initial = Array.from({ length: K }, (_, i) => ({ id: `dto${i}`, page: "P", stamp: undefined, detached: true,
     dto: { id: `dto${i}`, raw: "Row", collapsed: false, children: [], properties: [["score", "1"] as [string, string]] } }));
   createRoot(dispose => {
     const [rows, setRows] = createSignal(initial);
@@ -118,7 +118,7 @@ describe("formula eval context", () => {
       const [unrelated, setUnrelated] = createSignal(0);
       let evaluations = 0;
       const results = createFormulaResultsMemo({
-        rows: () => [{ id: "r1", page: "Sheet" }],
+        rows: () => [{ id: "r1", page: "Sheet", stamp: undefined }],
         formulas: () => new Map([["total", "1 + 1"]]),
         now: () => new Date(2026, 0, 1),
         onEvaluate: () => {
@@ -163,13 +163,13 @@ describe("formula eval context", () => {
 
     const pageRow = {
       id: loaded.id,
-      page: page.name,
+      page: page.name, stamp: undefined,
       kind: "page" as const,
       dto: { id: loaded.id, raw: "Page DTO\nscore:: 7", collapsed: false, children: [], properties: [["score", "7"] as [string, string]] },
     };
     const journalRow = {
       id: loaded.id,
-      page: page.name,
+      page: page.name, stamp: undefined,
       kind: "journal" as const,
       dto: { id: loaded.id, raw: "Journal DTO\nscore:: 9", collapsed: false, children: [], properties: [["score", "9"] as [string, string]] },
     };
@@ -185,7 +185,7 @@ describe("formula eval context", () => {
   it("keeps a multi-word tag one member when tags become a formula list", () => {
     const row = {
       id: "t1",
-      page: "P",
+      page: "P", stamp: undefined,
       kind: "page" as const,
       dto: { id: "t1", raw: "Task\ntags:: [[big idea]], plain", collapsed: false, children: [], tags: ["big idea", "plain"], properties: [["tags", "[[big idea]], plain"] as [string, string]] },
     };
@@ -196,7 +196,7 @@ describe("formula eval context", () => {
   it("shows a multi-word tag as one chip in table cells and board cards", () => {
     const row = {
       id: "t2",
-      page: "P",
+      page: "P", stamp: undefined,
       kind: "page" as const,
       dto: { id: "t2", raw: "Task", collapsed: false, children: [], tags: ["big idea", "plain"], properties: [] },
     };

@@ -337,7 +337,7 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
     // Hydration needs source identity, not write permission. Published pages
     // are read-only too: Block guards edits and uses presentation-only folds,
     // while the shallow membership DTO has no descendants to render.
-    return liveResultRow(resultRow(props, dto)) ?? undefined;
+    return liveResultRow({ ...resultRow(props, dto), embed: props.surface === "embed" }) ?? undefined;
   };
   const ready = () => readOr(readyResource, undefined, "reference group source page") && queryReady();
   createEffect(() => props.onSourceMounted(!!ready() && !!loadedPage(props.page)));

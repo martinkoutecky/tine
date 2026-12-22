@@ -29,7 +29,7 @@ describe("dslBlockHits", () => {
     expect(macro).toHaveLength(2);
     expect(ws).toHaveLength(2);
 
-    expect(Object.keys(macro[0])).toEqual(["entity", "page", "kind", "block", "display_text", "evidence"]);
+    expect(Object.keys(macro[0])).toEqual(["entity", "page", "kind", "stamp", "block", "display_text", "evidence"]);
     expect(Object.hasOwn(macro[0], "path")).toBe(false);
     expect(Object.hasOwn(macro[1], "path")).toBe(false);
 

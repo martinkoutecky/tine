@@ -92,7 +92,7 @@ it('control: a task given result provenance refuses the same hydration replaceme
     await applyGraphChange({ name: 'Unloaded', kind: 'page', created: false, removed: false });
     return { id: 'pages/Source.md', name: 'Source', title: 'Source', kind: 'page', format: 'md', pre_block: null, stamp: 'later', blocks: [hit('TODO Replacement')] };
   });
-  const root = mount(() => <QueryResultTask row={{ id: 'same', page: 'Source', kind: 'page', path: 'pages/Source.md', dto: selected }} />);
+  const root = mount(() => <QueryResultTask row={{ id: 'same', page: 'Source', kind: 'page', path: 'pages/Source.md', stamp: undefined, dto: selected }} />);
   root.querySelector('[role="checkbox"]')!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
   await vi.waitFor(() => expect(doc.byId.same).toBeDefined());
   await new Promise(resolve => setTimeout(resolve, 0));

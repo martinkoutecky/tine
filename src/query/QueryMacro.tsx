@@ -36,6 +36,7 @@ import { QueryResultSections } from "./QueryResultSections";
 import { QueryOgHint, QueryPageRows, QueryResultsRegion, QueryStatisticsSummary, queryPageTarget, type QueryView } from "./QueryResultParts";
 import type { Format, QueryPublicationRequest, RefGroup, Served } from "../types";
 import { sharedQueryResult } from "./queryResultCache";
+import { resultRow } from "./queryResultIdentity";
 import { bothFamilies } from "./queryTwin";
 import { QueryLocationContext, queryBlockLocation } from "../render/queryLocation";
 import { LinkDepthContext, LinkDepthWarning, MAX_DEPTH_OF_LINKS } from "../render/linkDepth";
@@ -1289,15 +1290,14 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
                                 onMouseDown={linkMouseDown}
                                 onClick={(e) => {
                                   const bh = blockHit();
-                                  openQueryResult({ id: bh.block.id, page: bh.page, kind: bh.kind, path: bh.path, dto: bh.block }, e);
+                                  openQueryResult(resultRow(bh, bh.block), e);
                                 }}
                                 onAuxClick={(e) => linkAuxClick(e, () => {
                                   const bh = blockHit();
                                   open(fromRow({ name: bh.page, pageKind: bh.kind, path: bh.path, block: bh.block.page_preamble ? undefined : authored(bh.block).external }), "background");
                                 })}
                               >
-                                <QueryResultTask row={{ id: blockHit().block.id, page: blockHit().page, kind: blockHit().kind,
-                                  path: blockHit().path, dto: blockHit().block }} />
+                                <QueryResultTask row={resultRow(blockHit(), blockHit().block)} />
                                 <SearchResultRow
                                   page={blockHit().page}
                                   breadcrumb={blockHit().block.breadcrumb ?? []}

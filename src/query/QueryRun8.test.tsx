@@ -159,18 +159,18 @@ it.each(["shared", "missing"])("R8-3: fresh authored result %s resolves its uniq
   setDoc("byId", "dup~B", { id: "dup~B", raw: "B\nid:: shared", page: "B", parent: null, children: [], collapsed: false });
   await Promise.resolve();
   const hit = dto(locator, "B\nid:: shared"); ResultsTicket.capture().adopt(hit);
-  expect(resolveResultRow({ id: locator, page: "B", kind: "page", dto: hit })?.id).toBe("dup~B");
+  expect(resolveResultRow({ id: locator, page: "B", kind: "page", stamp: undefined, dto: hit })?.id).toBe("dup~B");
 });
 
 it("R8-3: stale ID-less locators and ambiguous authored IDs still refuse", async () => {
   const groups = await fixture();
   replacedOutside();
-  expect(resolveResultRow({ id: "same", page: "Source", dto: groups[0].blocks[0] })).toBeNull();
+  expect(resolveResultRow({ id: "same", page: "Source", stamp: undefined, dto: groups[0].blocks[0] })).toBeNull();
   setDoc("byId", "same", "raw", "First\nid:: shared");
   setDoc("byId", "query", "raw", "Second\nid:: shared");
   await Promise.resolve();
   const hit = dto("missing", "Selected\nid:: shared"); ResultsTicket.capture().adopt(hit);
-  expect(resolveResultRow({ id: "missing", page: "Source", dto: hit })).toBeNull();
+  expect(resolveResultRow({ id: "missing", page: "Source", stamp: undefined, dto: hit })).toBeNull();
 });
 
 it("R8-4: one external notification starts one settled reread", async () => {
@@ -187,7 +187,7 @@ it("R8-4: host work leaves the shown rows usable and reuses the current answer o
   const root = mount(() => { const [answer] = createMembershipResource(() => "question", () => "scope", load, () => false, () => true, true); return <span>{answer()?.length}</span>; });
   await vi.waitFor(() => expect(root.textContent).toBe("1"));
   const [hit] = (await load.mock.results[0].value).answer;
-  const row = { id: hit.id, page: "Source", dto: hit };
+  const row = { id: hit.id, page: "Source", stamp: undefined, dto: hit };
   expect(resolveResultRow(row)?.id).toBe("same");
   setBusy(true); expect(ResultsTicket.capture().settled).toBe(false);
   expect(resolveResultRow(row)?.id).toBe("same");
@@ -205,7 +205,7 @@ it("own save work and a held change delay reruns but leave result actions availa
   const root = mount(() => { const [answer] = createMembershipResource(() => "question", () => "scope", load, () => false, () => true, true); return <span>{answer()?.length}</span>; });
   await vi.waitFor(() => expect(root.textContent).toBe("1"));
   const [hit] = (await load.mock.results[0].value).answer;
-  const row = { id: hit.id, page: "Source", dto: hit };
+  const row = { id: hit.id, page: "Source", stamp: undefined, dto: hit };
   setSaving(true);
   expect(ResultsTicket.capture().settled).toBe(false);
   expect(resolveResultRow(row)?.id).toBe("same");
@@ -231,7 +231,7 @@ it("an authored-ID result finds its block after an installed change only on the 
   await fixture();
   setDoc("byId", "same", "raw", "Selected\nid:: same-authored"); await Promise.resolve();
   const hit = dto("missing", "Selected\nid:: same-authored");
-  const row = { id: "missing", page: "Source", dto: hit };
+  const row = { id: "missing", page: "Source", stamp: undefined, dto: hit };
   replacedOutside();
   expect(resolveResultRow(row)?.id).toBe("same");
   setDoc("byId", "same", { ...doc.byId.same, raw: "Changed\nid:: same-authored", loadedRaw: "Changed\nid:: same-authored" }); await Promise.resolve();

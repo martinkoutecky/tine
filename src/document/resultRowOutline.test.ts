@@ -5,6 +5,7 @@ import { backend } from "../interface/backend";
 import { authored } from "../names";
 import { applyGraphChange, ensurePageLoaded, loadedPage, resetStore, resolveResultRow, setRaw, undo } from ".";
 import { doc } from "./model";
+import { outlineKnown, recordOutline } from "./instance";
 import { installWindowText, reloadPage } from "./workingSet";
 import { bindTestHost } from "./host/wiring.test.support";
 import { installDiskHost } from "../diskHost.test.support";
@@ -69,6 +70,17 @@ it("an evicted page continues its own saves, and nothing else", async () => {
   evict(); ensurePageLoaded(source("outside", [block("a", "TODO new"), block("b", "TODO alpha")]));
   expect(resolveResultRow(row("s0"))).toBeNull();
   expect(resolveResultRow(row("s1"))).toBeNull();
+});
+
+it("reloading the last recorded outline walks no save history", () => {
+  recordOutline("Source", "s0", false);
+  for (let i = 1; i <= 1000; i++) recordOutline("Source", `s${i}`, true);
+  const walks = vi.spyOn(Set.prototype, Symbol.iterator);
+  recordOutline("Source", "s1000", false);
+  expect(walks).not.toHaveBeenCalled();
+  expect(outlineKnown("Source", "s0")).toBe(true);
+  recordOutline("Source", "s999", false); // known, but not the last: an outside text
+  expect(outlineKnown("Source", "s0")).toBe(false);
 });
 
 it("equal bytes under other keys replace the page: its new rows act, its old ones do not", () => {
