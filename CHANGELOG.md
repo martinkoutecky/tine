@@ -26,7 +26,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - The sidebar of a published site lists journals newest first by date, whatever the title format.
 - A search whose text no query block can hold (for example one containing `}`) is no longer saved as a block that shows its source: Tine says why and saves nothing.
 - Printing a page shows the text of a referenced block that lives on another page, not its identifier, and a formula wider than the paper shrinks to fit instead of losing its end (GH #915).
-- A property value you are typing stays in its field when Tine cannot write it yet, for example during a rename across the graph, a backup restore, or a delete that does not go through. The panel stays open until the value is written: press Enter, **Add** or **Done** again once Tine has finished. Escape drops it.
+- A property value you typed stays in the properties panel when Tine cannot write it yet, for example during a rename across the graph, a backup restore, or a delete that does not go through, also when you add or remove other properties meanwhile. Enter, **Done**, a click outside and Back write it and close the panel only when nothing is left unwritten. Escape drops it.
 - A formula stays in its open window when the page is locked and the formula cannot be saved.
 - Quick capture into a page that holds one empty bullet, such as an empty journal day, takes that bullet's place instead of leaving it above the captured text, as in Logseq. A bullet you are composing text in with an input method stays.
 - Up from the first line of an embed under a comment goes to the row above the embed instead of doing nothing.

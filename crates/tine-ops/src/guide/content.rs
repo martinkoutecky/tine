@@ -1882,6 +1882,8 @@ mod rename_guide_tests {
             "right-click a block for **Properties…**",
             "**Add a property**",
             "does not have to be plain ASCII",
+            "stays in the form until Tine can save it",
+            "**Escape** to drop it",
             "offers no property editing at all",
         ] {
             assert!(
