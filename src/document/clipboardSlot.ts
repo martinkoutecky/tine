@@ -1,6 +1,7 @@
 // Private, per-webview block clipboard payload slot and cut grant.
 // Never reaches the OS clipboard: text/plain + text/html remain the only OS flavors.
 
+import { bindingCurrent, captureBinding } from "../binding";
 import type { Format, PageKind } from "../types";
 
 export const CLIPBOARD_PAYLOAD_MAX_BLOCKS = 10_000;
@@ -46,9 +47,23 @@ let slot: ClipboardPayloadSlot | null = null;
 let nextGeneration = 0;
 let writeRevision = 0;
 
-/** O(1) per-webview ownership token for every clipboard replacement, even without a private payload. */
-export function clipboardWriteRevision(): number {
-  return writeRevision;
+/** Run a clipboard `write`, then act on it only while this continuation still owns the clipboard (same graph
+ * binding, no newer write, same private payload): `copied` runs, and `remove` runs when `sourceCurrent()`. A stale
+ * source, or a cut root that outlives `remove`, spends the matching cut grant and so leaves a copy. A rejected
+ * write rejects here and removes nothing. */
+export async function commitClipboardWrite(
+  write: () => Promise<void>, sourceCurrent: () => boolean, remove: () => void,
+  survivors?: () => boolean, copied?: () => void,
+): Promise<void> {
+  const binding = captureBinding();
+  const pending = write();
+  const token = writeRevision, generation = slot?.generation;
+  await pending;
+  const owned = bindingCurrent(binding) && token === writeRevision && generation === slot?.generation;
+  if (owned) copied?.();
+  const current = owned && sourceCurrent();
+  if (current) remove();
+  if (generation !== undefined && (!current || survivors?.())) consumeClipboardCutGrant(generation);
 }
 
 /** Read the live private slot. Callers must treat the returned payload as immutable. */
@@ -96,11 +111,4 @@ export function consumeClipboardCutGrant(expectedGeneration: number): ConsumedCu
   const grant = { generation: slot.generation, sourcePages: slot.sourcePages };
   slot = { ...slot, op: "copy" };
   return grant;
-}
-
-/** Downgrade only a matching in-memory Cut grant to Copy. The caller decides
- * whether the source still qualifies. This leaves OS clipboard text and source
- * blocks alone; stale/missing grants are O(1) no-ops. */
-export function cancelClipboardCutGrant(expectedGeneration: number): void {
-  consumeClipboardCutGrant(expectedGeneration);
 }

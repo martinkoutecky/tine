@@ -174,60 +174,89 @@ pub fn walk_inlines_mut<E>(
     Ok(())
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
-fn emit_inline_text<const DRAWN: bool>(
+enum LabelPart<'a> {
+    Text(&'a str),
+    Inlines(&'a [Inline]),
+}
+
+/// The field holding an inline kind's label text: a string as it is, or inlines read in turn. This one list makes
+/// the Rust reader and the window's table ([`window_vocabulary`]). A kind that is not listed has no text.
+macro_rules! label_parts {
+    ($($kind:ident $key:literal $field:ident $part:ident,)*) => {
+        fn label_part(inline: &Inline) -> LabelPart<'_> {
+            match inline {
+                $(Inline::$kind { $field, .. } => LabelPart::$part($field),)*
+                _ => LabelPart::Text(""),
+            }
+        }
+        const LABEL_FIELDS: &[(&str, &str)] = &[$(($key, stringify!($field))),*];
+    };
+}
+label_parts! {
+    Plain "plain" text Text,
+    Code "code" text Text,
+    Verbatim "verbatim" text Text,
+    Target "target" text Text,
+    NestedLink "nested_link" content Text,
+    Entity "entity" unicode Text,
+    Latex "latex" body Text,
+    Hiccup "hiccup" v Text,
+    Emphasis "emphasis" children Inlines,
+    Subscript "subscript" children Inlines,
+    Superscript "superscript" children Inlines,
+    Tag "tag" children Inlines,
+    Link "link" label Inlines,
+}
+
+/// How label text spells what its kinds leave open: what comes before a tag's name, whether a block reference has
+/// text, and whether an unlabelled URL shows its whole destination or only the part after the scheme.
+const SPELLINGS: [(&str, bool, bool); 3] =
+    [("", true, false), ("#", false, true), ("#", true, true)];
+/// Names and tab summaries.
+const BARE: usize = 0;
+/// Search text.
+const SEARCH: usize = 1;
+/// Labels as the window draws them.
+const DRAWN: usize = 2;
+
+fn emit_inline_text<const SPELLING: usize>(
     inlines: &[Inline],
     out: &mut String,
-    complex_dest: &mut impl FnMut(&Url, &str, &mut String),
+    full_dest: &mut impl FnMut(&Url, &str, &mut String),
 ) {
+    let (tag, block_refs, full_url) = SPELLINGS[SPELLING];
     for inline in inlines {
         match inline {
-            Inline::Plain { text, .. }
-            | Inline::Code { text, .. }
-            | Inline::Verbatim { text, .. }
-            | Inline::Target { text, .. } => out.push_str(text),
-            Inline::Emphasis { children, .. }
-            | Inline::Subscript { children, .. }
-            | Inline::Superscript { children, .. } => {
-                emit_inline_text::<DRAWN>(children, out, complex_dest);
+            Inline::Tag { .. } => out.push_str(tag),
+            Inline::Link { url, .. } if !block_refs && matches!(url, Url::BlockRef { .. }) => {
+                continue
             }
-            Inline::Tag { children, .. } => {
-                if DRAWN {
-                    out.push('#');
-                }
-                emit_inline_text::<DRAWN>(children, out, complex_dest);
-            }
-            Inline::Link { url, .. } if DRAWN && matches!(url, Url::BlockRef { .. }) => {}
-            Inline::Link { label, .. } if !label.is_empty() => {
-                emit_inline_text::<DRAWN>(label, out, complex_dest);
-            }
-            Inline::Link { url, full, .. } if DRAWN && matches!(url, Url::Complex { .. }) => {
-                complex_dest(url, full, out);
-            }
-            Inline::Link { url, .. } => out.push_str(match url {
+            Inline::Link {
+                url, label, full, ..
+            } if label.is_empty() => match url {
                 Url::PageRef { v }
                 | Url::BlockRef { v }
                 | Url::Search { v }
                 | Url::File { v }
-                | Url::EmbedData { v } => v,
-                Url::Complex { link, .. } => link.as_deref().unwrap_or_default(),
-            }),
-            Inline::NestedLink { content, .. } => out.push_str(content),
-            Inline::Entity { unicode, .. } => out.push_str(unicode),
-            Inline::Latex { body, .. } => out.push_str(body),
-            Inline::Hiccup { v, .. } => out.push_str(v),
+                | Url::EmbedData { v } => out.push_str(v),
+                Url::Complex { .. } if full_url => full_dest(url, full, out),
+                Url::Complex { link, .. } => out.push_str(link.as_deref().unwrap_or_default()),
+            },
             _ => {}
+        }
+        match label_part(inline) {
+            LabelPart::Text(text) => out.push_str(text),
+            LabelPart::Inlines(inlines) => emit_inline_text::<SPELLING>(inlines, out, full_dest),
         }
     }
 }
 
 pub(crate) fn bare_inline_text(inlines: &[Inline], out: &mut String) {
-    emit_inline_text::<false>(inlines, out, &mut |_, _, _| {});
+    emit_inline_text::<BARE>(inlines, out, &mut |_, _, _| {});
 }
 
 /// Flatten a block tree into whitespace-collapsed search plain text, sharing the
-/// single inline-text rule with [`bare_inline_text`] (`#` prefix on tags, block
-/// references omitted, unlabelled complex links delegated to `complex_dest`).
+/// one label-text rule ([`SEARCH`]); an unlabelled URL goes to `complex_dest`.
 pub fn flatten_search_blocks(
     blocks: &[Block],
     mut complex_dest: impl FnMut(&Url, &str, &mut String),
@@ -240,14 +269,14 @@ pub fn flatten_search_blocks(
                 | Block::Heading { inline, .. }
                 | Block::FootnoteDef { inline, .. } => {
                     out.push(' ');
-                    emit_inline_text::<true>(inline, out, dest);
+                    emit_inline_text::<SEARCH>(inline, out, dest);
                 }
                 Block::List { items, .. } => {
                     let mut stack: Vec<&ListItem> = items.iter().rev().collect();
                     while let Some(it) = stack.pop() {
                         if !it.name.is_empty() {
                             out.push(' ');
-                            emit_inline_text::<true>(&it.name, out, dest);
+                            emit_inline_text::<SEARCH>(&it.name, out, dest);
                         }
                         walk(&it.content, out, dest);
                         stack.extend(it.items.iter().rev());
@@ -266,7 +295,7 @@ pub fn flatten_search_blocks(
                 Block::Table { header, rows, .. } => {
                     for cell in header.iter().flatten().chain(rows.iter().flatten()) {
                         out.push(' ');
-                        emit_inline_text::<true>(cell, out, dest);
+                        emit_inline_text::<SEARCH>(cell, out, dest);
                     }
                 }
                 _ => {}
@@ -337,17 +366,23 @@ pub fn static_youtube_id(u: &str) -> Option<&str> {
     rest.split(['?', '&', '#']).next()
 }
 
-/// Window video-URL insertion and iframe frame definitions for `wasm_window_constants`.
-pub fn window_video() -> serde_json::Value {
+/// Definitions the window shares, for `wasm_window_constants`: `video`, URL insertion and iframe frames; `labels`, the
+/// field each inline kind's label text is in and the window's two spellings. Both spellings show block references.
+pub fn window_vocabulary() -> serde_json::Value {
     let e = |s: &str| s.replace('.', r"\.");
-    serde_json::json!({
+    let spelling = |s: usize| serde_json::json!({"tag": SPELLINGS[s].0, "full": SPELLINGS[s].2});
+    let fields: std::collections::BTreeMap<_, _> = LABEL_FIELDS.iter().copied().collect();
+    let labels =
+        serde_json::json!({"fields": fields, "bare": spelling(BARE), "drawn": spelling(DRAWN)});
+    let video = serde_json::json!({
         "insert": format!(r"^(?:(?:https?:)?//)?(?:(?:www.)?(?:{BILI}/|loom.com/(?:share|embed)/|(?:player.)?{VIMEO}/)|(?:(?:www|m).)?(?:{YT}/|{SHORT}|y2u.be/|youtube-nocookie.com/))[\w-]\S*$"),
         "frames": [
             ["youtube", format!(r"(?:{}/(?:watch\?v=|embed/)|{})", e(YT), e(SHORT)), r"[\w-]{11}", "", format!("https://www.{YT}/embed/"), "?enablejsapi=1"],
             ["vimeo", format!("{}/", e(VIMEO)), r"\d+", "", format!("https://player.{VIMEO}/video/"), ""],
             ["bilibili", format!("{}/video/", e(BILI)), "BV[0-9A-Za-z]+", "i", format!("https://player.{BILI}/player.html?bvid="), "&high_quality=1"],
         ]
-    })
+    });
+    serde_json::json!({"video": video, "labels": labels})
 }
 
 #[cfg(test)]
@@ -625,12 +660,68 @@ mod tests {
     }
 
     #[test]
-    fn window_video_exports_ordered_frames_and_insert_pattern() {
-        let v = super::window_video();
+    fn window_vocabulary_exports_ordered_frames_and_insert_pattern() {
+        let v = &super::window_vocabulary()["video"];
         assert!(v["insert"].as_str().unwrap().contains("youtube.com/"));
         let frames = v["frames"].as_array().unwrap();
         let kinds: Vec<&str> = frames.iter().map(|f| f[0].as_str().unwrap()).collect();
         assert_eq!(kinds, ["youtube", "vimeo", "bilibili"]);
+    }
+
+    /// The window applies the table to the serialized tree, so read that tree here by the table alone.
+    #[test]
+    fn window_label_table_reads_the_serialized_tree_as_the_flattener_does() {
+        use serde_json::Value;
+        fn read(nodes: &[Value], fields: &Value, spelling: &Value, out: &mut String) {
+            for node in nodes {
+                let kind = node["k"].as_str().unwrap();
+                if kind == "tag" {
+                    out.push_str(spelling["tag"].as_str().unwrap());
+                }
+                match fields.get(kind).map(|f| &node[f.as_str().unwrap()]) {
+                    Some(Value::String(text)) => out.push_str(text),
+                    Some(Value::Array(inlines)) => read(inlines, fields, spelling, out),
+                    _ if kind == "link" && node["url"]["type"] == "complex" => {
+                        out.push_str(node["url"]["link"].as_str().unwrap_or_default());
+                    }
+                    _ if kind == "link" => out.push_str(node["url"]["v"].as_str().unwrap()),
+                    _ => {}
+                }
+            }
+        }
+        let labels = &super::window_vocabulary()["labels"];
+        let mut kinds = std::collections::BTreeSet::new();
+        for (text, org) in [
+            ("a `c` **b *i ~~s~~*** #t #[[n t]] [l **x**](P) [[Q]] ((6512f0a2-1111-4111-8111-111111111111))", false),
+            ("https://a.test/x [e](https://a.test) [[a [[b]] c]] $x^2$ \\Delta {{m a}} [:b \"h\"] <b>r</b> [^1]", false),
+            ("a@b.test @@html: s@@ <2026-01-02 Fri> one\\\ntwo", false),
+            ("=v= ~c~ /i/ a_{s} b^{p} <<target>> [[P][l =v=]] [[file:a.org]] [[Q]] #t \\alpha $y$", true),
+        ] {
+            let mut blocks = parse_block(text, org);
+            let _: Result<(), ()> = super::walk_inlines_mut(&mut blocks, |inlines| {
+                let json = serde_json::to_value(&*inlines).unwrap();
+                let nodes = json.as_array().unwrap();
+                kinds.extend(nodes.iter().map(|n| n["k"].as_str().unwrap().to_owned()));
+                // The window formats a whole destination itself; both sides write the link part here.
+                let mut dest = |url: &Url, _: &str, out: &mut String| {
+                    if let Url::Complex { link, .. } = url {
+                        out.push_str(link.as_deref().unwrap_or_default());
+                    }
+                };
+                let (mut bare, mut drawn) = (String::new(), String::new());
+                super::emit_inline_text::<{ super::BARE }>(inlines, &mut bare, &mut dest);
+                super::emit_inline_text::<{ super::DRAWN }>(inlines, &mut drawn, &mut dest);
+                for (name, flat) in [("bare", bare), ("drawn", drawn)] {
+                    let mut table = String::new();
+                    read(nodes, &labels["fields"], &labels[name], &mut table);
+                    assert_eq!(table, flat, "{name} {text}");
+                }
+                Ok(())
+            });
+        }
+        for (kind, _) in super::LABEL_FIELDS {
+            assert!(kinds.contains(*kind), "no sample of {kind} in {kinds:?}");
+        }
     }
 
     #[test]

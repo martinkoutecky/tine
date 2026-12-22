@@ -1001,7 +1001,7 @@ const METRIC_LIST = [
   ["query.longTaskMaxMs", "ms", "longest gap during the query journey", { absFloor: 20 }],
   ["delete.ipcMs", "ms", "delete command round trip"],
   ["delete.sourceGoneMs", "ms", "delete command start -> source file gone"],
-  ["delete.trashEntryMs", "ms", "delete command start -> entry present in .tine-trash"],
+  ["delete.trashEntryMs", "ms", "delete command start -> entry present in the trash folder"],
   ["delete.toastMs", "ms", "delete command start -> 'Deleted' toast"],
   ["delete.custodyCompleteMs", "ms", "source gone and trash entry present"],
   ["delete.custodyEventMs", "ms", "candidate: custody_complete bench event", { candidateOnly: true }],

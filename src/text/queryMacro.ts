@@ -1,7 +1,7 @@
 // Synchronous frontend client of the shared native query macro extent reader (I-12).
 
 import { query_macro_extents_json, is_query_macro_name, query_macro_is_tql } from "../interface/wasm/lsdoc_wasm.js";
-import { MACRO_LITERAL_TEMPLATES, QUERY_MACRO_NAMES, QUERY_MACRO_TEMPLATES } from "../interface/wasm/lsdoc_wasm_bytes";
+import { MACRO_TEMPLATES, QUERY_MACRO_NAMES } from "../interface/wasm/lsdoc_wasm_bytes";
 import { expandTemplate } from "./expansionBudget";
 
 export { QUERY_MACRO_NAMES };
@@ -11,7 +11,7 @@ export type FormFamily = "edn" | "tql";
 
 /** Fill the Rust query writer's template with the original argument. */
 export function formatQueryMacro(argument: string, family: FormFamily = "edn"): string {
-  return expandTemplate(QUERY_MACRO_TEMPLATES[family === "tql" ? 1 : 0], [argument]);
+  return expandTemplate(MACRO_TEMPLATES.query[family === "tql" ? 1 : 0], [argument]);
 }
 
 export const EMPTY_QUERY_MACRO = formatQueryMacro("");
@@ -19,7 +19,7 @@ export const EMPTY_QUERY_MACRO_CARET = EMPTY_QUERY_MACRO.length - 2;
 
 /** Project a parser-supplied macro name and its formatted argument into literal text. */
 export function formatMacroLiteral(name: string, argument?: string): string {
-  const template = MACRO_LITERAL_TEMPLATES[argument === undefined ? 0 : 1];
+  const template = MACRO_TEMPLATES.literal[argument === undefined ? 0 : 1];
   return expandTemplate(template, [name, argument ?? ""]);
 }
 

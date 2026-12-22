@@ -20,7 +20,7 @@ import { sharesPageName } from "../conflictQueue";
 import { journalClock } from "../journal";
 import { BLOCK_COLOR_NAMES, BLOCK_COLOR_SWATCH } from "../blockColors";
 import { blockSubtreeMarkdown, deleteBlock, withUndoUnit, setBlockProperty, setPageProperty, toggleBlockProperty, toggleOwnNumberedList, isOwnNumberedList, blockProperty, blockWritable, setCollapsedTrees, flushPage, deletePage, restoreTodayJournalInFeed, reportPageLoadRefusal, blockPageReadOnly, loadedDayDestination, loadedPage, buildClipboardPayload, insertOutlineBefore, blockExternalId, isConflicted, pageEditable, pageInstanceGeneration, pageReadOnly, threadRootOf, node as docNode, startEditing } from "../document";
-import { deleteSelection, headingTargets, selectionClaim, selectionMarkdown, setSelectionHeading, menuTargetIds } from "./selection";
+import { deleteSelection, commandTargetIds, selectionClaim, selectionMarkdown, setSelectionHeading, menuTargetIds } from "./selection";
 import { markCommandConsumer, menuSection, menuSectionItems, runCommand, type MenuSectionRenderer } from "./commandRegistry";
 markCommandConsumer();
 import { imeOwnsKey } from "../base/shortcutKey";
@@ -353,7 +353,7 @@ function BlockMenu(props: { id: string; x: number; y: number; close: () => void 
   const hasChildren = () => (docNode(props.id)?.children.length ?? 0) > 0;
   const readOnly = () => blockPageReadOnly(props.id);
   // A heading command applies to the active selection when there is one (GH #240).
-  const headingsWritable = () => headingTargets(props.id).length > 0 && headingTargets(props.id).every(blockWritable);
+  const headingsWritable = () => commandTargetIds(false, props.id).every(blockWritable);
   return (
     <>
       <Show when={!readOnly()}>

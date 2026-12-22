@@ -307,7 +307,7 @@ pub(crate) fn block_reference(
 ) -> Result<Value, ErrorBody> {
     let args: RefArgs = parse(args)?;
     let handle = Handle::parse(&args.handle)?;
-    let page = write::handle_page(slot, &whole_graph(slot)?, &handle)?;
+    let page = write::handle_page(slot, &handle, None)?;
     let mut uuid = String::new();
     let mut reply = write::write_page(
         slot,

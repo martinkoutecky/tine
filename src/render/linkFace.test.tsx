@@ -5,7 +5,7 @@ import { AstBody } from "./body";
 import { initParser } from "../text/parse";
 import { QuoteHighlightContext } from "../comments/quoteHighlight";
 import * as page from "./PageReferenceLabel";
-import * as label from "../text/inlineLabel";
+import * as label from "../text/labelText";
 import * as plain from "./plainText";
 import { renderInlines } from "./inline";
 import { setGraphMeta } from "../graphSession";
@@ -21,7 +21,7 @@ it.each(["[needle](Page)", "[needle]([[Page]])", "[**needle**](Page)", "[needleð
     const host = document.createElement("section");
     const mounts = vi.spyOn(page, "PageReferenceLabel");
     const leaves = vi.spyOn(plain, "renderPlain");
-    const flat = vi.spyOn(label, "inlineLabel");
+    const flat = vi.spyOn(label, "labelText");
     const stop = render(() => <AstBody raw={raw} format="md" />, host);
     try {
       expect(mounts).toHaveBeenCalledTimes(1);
@@ -73,7 +73,7 @@ it.each([
   ["[**needle**](a.pdf)", 1, 0],
   ["[needle](((missing)))", 1, 1],
 ] as const)("only flattens a consumed label for %s", (raw, walks, renders) => {
-  const flat = vi.spyOn(label, "inlineLabel");
+  const flat = vi.spyOn(label, "labelText");
   const leaves = vi.spyOn(plain, "renderPlain");
   const host = document.createElement("section");
   const dispose = render(() => <AstBody raw={raw} format="md" />, host);

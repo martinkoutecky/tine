@@ -130,7 +130,7 @@ impl<'de> serde_core::de::Deserialize<'de> for tine_render::publish_query::Query
 pub fn tine_render::publish_query::QueryExportRequest::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub const tine_render::publish_query::QUERY_EXPORT_DEFAULT_ASSET_BUDGET_BYTES: u64
 pub fn tine_render::publish_query::export_epoch() -> std::io::error::Result<i64>
-pub fn tine_render::publish_query::plan_query(&tine_store::store::Store, &tine_render::publish_query::QueryExportRequest) -> std::io::error::Result<tine_render::publish_query::QueryExportPlan>
+pub fn tine_render::publish_query::plan_query(&tine_store::store::Store, &tine_store::store::plan_view::PlanView, &tine_render::publish_query::QueryExportRequest) -> std::io::error::Result<tine_render::publish_query::QueryExportPlan>
 pub fn tine_render::publish_query::publish_live(&tine_store::store::Store, &std::path::Path, &str, bool, bool, &[(alloc::string::String, alloc::vec::Vec<u8>)]) -> std::io::error::Result<tine_render::publish_query::ExportReceipt>
 pub fn tine_render::publish_query::publish_live_home(&tine_store::store::Store, &std::path::Path, &str, bool, bool, core::option::Option<&str>, &[(alloc::string::String, alloc::vec::Vec<u8>)]) -> std::io::error::Result<tine_render::publish_query::ExportReceipt>
 pub fn tine_render::publish_query::publish_live_with_sheets(&tine_store::store::Store, &std::path::Path, &str, bool, bool, &[(alloc::string::String, alloc::vec::Vec<u8>)], alloc::vec::Vec<tine_render::SheetExport>) -> std::io::error::Result<tine_render::publish_query::ExportReceipt>
@@ -138,10 +138,9 @@ pub fn tine_render::publish_query::publish_query(&tine_store::store::Store, &tin
 pub fn tine_render::publish_query::publish_query_at(&tine_store::store::Store, &tine_render::publish_query::QueryExportRequest, &str, &[(alloc::string::String, alloc::vec::Vec<u8>)], i64) -> std::io::error::Result<tine_render::publish_query::ExportReceipt>
 pub fn tine_render::publish_query::publish_query_with_sheets(&tine_store::store::Store, &tine_render::publish_query::QueryExportRequest, &str, &[(alloc::string::String, alloc::vec::Vec<u8>)], alloc::vec::Vec<tine_render::SheetExport>) -> std::io::error::Result<tine_render::publish_query::ExportReceipt>
 pub fn tine_render::publish_query::publish_static(&tine_store::store::Store, &std::path::Path, &str, bool, bool) -> std::io::error::Result<tine_render::publish_query::ExportReceipt>
-pub fn tine_render::publish_query::query_request_by_uuid(&tine_store::store::Store, &str, core::option::Option<&str>, bool) -> std::io::error::Result<tine_render::publish_query::QueryExportRequest>
+pub fn tine_render::publish_query::query_request_by_uuid(&tine_store::store::plan_view::PlanView, &str, core::option::Option<&str>, bool) -> std::io::error::Result<tine_render::publish_query::QueryExportRequest>
 pub fn tine_render::publish_query::query_request_inline(alloc::string::String, &str, bool) -> tine_render::publish_query::QueryExportRequest
 pub fn tine_render::publish_query::query_request_on_page(&tine_store::store::WholeGraph, &tine_names::identity::PageId, core::option::Option<&str>, bool) -> std::io::error::Result<tine_render::publish_query::QueryExportRequest>
-pub fn tine_render::publish_query::selection_view(&tine_store::store::Store) -> std::io::error::Result<tine_store::store::plan_view::PlanView>
 pub mod tine_render::quick_share
 pub enum tine_render::quick_share::OpenError
 pub tine_render::quick_share::OpenError::NewerEnvelope(u8)

@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import { ensureMainWindow } from "./lib/e2e-main-window.mjs";
 import { accountHomeFixture, assertAppLease } from "./lib/e2e-account-home.mjs";
 import { waitForFileText } from "./e2e-file-poll.mjs";
+import { currentPageTitle } from "./lib/e2e-navigation.mjs";
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const TMP_ROOT = path.resolve(process.env.E2E_TMP_ROOT || process.env.TMPDIR || "/tmp");
@@ -30,6 +31,9 @@ const NATIVE_PORT = Number(process.env.E2E_NATIVE_PORT || 4445);
 const now = new Date();
 const jname = `${now.getFullYear()}_${String(now.getMonth() + 1).padStart(2, "0")}_${String(now.getDate()).padStart(2, "0")}`;
 const JFILE = `${G}/journals/${jname}.md`;
+// Its title in the default format, "MMM do, yyyy".
+const ordinal = day => day + (day % 100 >= 11 && day % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][day % 10] ?? "th");
+const dayTitle = `${now.toLocaleString("en-US", { month: "short" })} ${ordinal(now.getDate())}, ${now.getFullYear()}`;
 
 const GRID_MD = [
   "- grid host",
@@ -595,7 +599,9 @@ try {
     // The first click leaves the journals feed for the day's own page, and a selection ends with the view it was
     // made in. On that page the board and the card's block are together, so a click there only selects.
     await card.click();
-    await sleep(1500);
+    await browser.waitUntil(async () => (await currentPageTitle(browser)) === dayTitle,
+      { timeout: 15000, interval: 100, timeoutMsg: `a board card's first click never opened ${dayTitle}` });
+    await sleep(300);
     const opened = await browser.execute(selector => ({
       selected: document.querySelectorAll(".sheet-cell-selected").length,
       editing: document.activeElement?.matches(selector) === true,

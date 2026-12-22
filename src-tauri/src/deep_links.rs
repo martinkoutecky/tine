@@ -175,15 +175,6 @@ fn target_in_store(
     // A lookup: never the launch checkpoint, which lacks a target made while
     // Tine was closed (a block that got its `id::` after it was written, GH #181).
     let view = store.view(Purpose::Lookup).map_err(|e| format!("{e:?}"))?;
-    target_in_view(store, &view, root, request)
-}
-
-fn target_in_view(
-    store: &Store,
-    view: &tine_store::WholeGraph,
-    root: &str,
-    request: &LinkRequest,
-) -> Result<Option<LinkTarget>, String> {
     let mut target = LinkTarget {
         root: root.into(),
         display_root: tine_base::graph_paths::display_graph_path(root),
@@ -885,7 +876,6 @@ mod tests {
         std::fs::write(root.join("pages/Owner.md"), "alias:: Al\n\n- owner\n").unwrap();
         std::fs::write(root.join("journals/2026_11_04.md"), "- November 4\n").unwrap();
         let store = Store::open(root, Default::default()).unwrap().0;
-        let view = store.view(tine_store::Purpose::Lookup).unwrap();
         let text = root.display().to_string();
         for (page, expected) in [
             ("al", Some("pages/Owner.md")),
@@ -899,7 +889,7 @@ mod tests {
                 block: None,
             };
             let before = tine_base::cost_counters::name_work().0;
-            let found = target_in_view(&store, &view, &text, &request).unwrap();
+            let found = target_in_store(&store, &text, &request).unwrap();
             assert_eq!(
                 tine_base::cost_counters::name_work().0 - before,
                 1,

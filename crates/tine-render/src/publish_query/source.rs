@@ -11,16 +11,14 @@ thread_local! {
 }
 
 /// Resolve one persisted block UUID to the dialog's query publication input.
-/// Reads [`selection_view`] (one stat walk, source reads only of moved files), then O(log I +
-/// candidate-page blocks); no writes. The body parser owns query recognition; an ambiguous UUID
-/// or multi-query block refuses.
+/// Reads only the caller's [`PlanView`]: O(log I + candidate-page blocks), no walk, no writes. The
+/// body parser owns query recognition; an ambiguous UUID or multi-query block refuses.
 pub fn query_request_by_uuid(
-    store: &Store,
+    graph: &PlanView,
     uuid: &str,
     name: Option<&str>,
     replace: bool,
 ) -> io::Result<QueryExportRequest> {
-    let graph = selection_view(store)?;
     let corpus = graph.corpus(tine_store::CorpusScope::BlockIdCandidates(uuid), true);
     let mut found = None;
     for page in &corpus.pages {
@@ -261,7 +259,7 @@ mod tests {
         let id = resolved.claimant().expect("fixture page").clone();
         for error in [
             query_request_on_page(&graph, &id, None, false).unwrap_err(),
-            query_request_by_uuid(&store, uuid, None, false).unwrap_err(),
+            query_request_by_uuid(&store.plan_view().unwrap(), uuid, None, false).unwrap_err(),
         ] {
             assert_eq!(
                 error.to_string(),
@@ -270,7 +268,9 @@ mod tests {
         }
         let request = query_request_inline(argument, "Large", false);
         assert_eq!(
-            plan_query(&store, &request).unwrap_err().to_string(),
+            plan_query(&store, &store.plan_view().unwrap(), &request)
+                .unwrap_err()
+                .to_string(),
             "query exceeds the export parser limit"
         );
         store.close();

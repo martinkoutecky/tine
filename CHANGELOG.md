@@ -20,6 +20,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - Desktop clipboard image paste now encodes PNG bytes losslessly in Rust within the decoder and asset byte limits.
 - A journal Favorite is now keyed by its day across date spellings (`2026_11_02` and `Nov 2nd, 2026`; a journal alias favorite is not yet merged with its date entry), and after a page merge, Favorites keep the first entry of each page or day opened in the merged graph (including across aliases).
 - Quick Switcher's learned ranking starts over once per graph (its stored key now uses the graph's session identifier).
+- The query builder's live results no longer briefly show an answer from before your notes changed while the query was being prepared; they wait for the fresh one.
 - Pasting HTML links and images now preserves non-web schemes (such as `obsidian://`, `zotero://`, and `file://`) as authored while still dropping `javascript:`, `vbscript:`, and non-image `data:` addresses.
 - Advanced queries with a plain `not` now follow DataScript's variable scope: a variable inside `not` that was not bound earlier stays local to it (even when a later clause reuses the name), and Tine refuses a leading `not` whose variable has no prior binding (a limit of Tine's query planner; Logseq answers some of these).
 - Static sheet export now applies host query properties written with capitals (such as `Tine.View::` and `Tine.Columns::`), matching the app.

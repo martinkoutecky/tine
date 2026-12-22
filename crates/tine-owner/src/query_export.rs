@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use tine_render::publish_query::{
     plan_query, publish_query_at, query_request_by_uuid, query_request_inline,
-    query_request_on_page, selection_view, ExportReceipt,
+    query_request_on_page, ExportReceipt,
 };
 use tine_store::{DestinationOccupied, Store};
 
@@ -30,24 +30,24 @@ pub enum Source {
     Page { page: String },
 }
 
-/// Run publication in the owning Store, preserving review and confirmation. The uuid and page
-/// lookups, review and confirm each read after one stat walk (`selection_view`, one stamp per
-/// graph file); query evaluation and selected-page output keep the publisher's costs and refusals.
+/// Resolve and review on one planning walk. Confirmation rechecks the fingerprint on a fresh walk.
 pub fn publish(
     store: &Store,
     args: Args,
     bundle: &[(String, Vec<u8>)],
 ) -> Result<ExportReceipt, String> {
     let name = args.name.as_deref();
+    let inline_name = name.ok_or("inline --query requires --name");
+    if matches!(args.source, Source::Inline { .. }) {
+        inline_name?;
+    }
+    let graph = store
+        .plan_view()
+        .map_err(|e| format!("graph load failed: {e:?}"))?;
     let mut request = match args.source {
-        Source::Uuid { uuid } => query_request_by_uuid(store, &uuid, name, args.force),
-        Source::Inline { query } => Ok(query_request_inline(
-            query,
-            name.ok_or("inline --query requires --name")?,
-            args.force,
-        )),
+        Source::Uuid { uuid } => query_request_by_uuid(&graph, &uuid, name, args.force),
+        Source::Inline { query } => Ok(query_request_inline(query, inline_name?, args.force)),
         Source::Page { page } => {
-            let graph = selection_view(store).map_err(|e| e.to_string())?;
             let id = crate::verbs::resolve_read_page(&graph, &page).map_err(|e| e.message)?;
             query_request_on_page(&graph, &id, name, args.force)
         }
@@ -56,7 +56,8 @@ pub fn publish(
     if args.no_comments {
         request.include_comments = Some(false);
     }
-    let plan = plan_query(store, &request).map_err(|e| e.to_string())?;
+    let plan = plan_query(store, &graph, &request).map_err(|e| e.to_string())?;
+    drop(graph);
     DestinationOccupied::refuse(plan.exists, args.force).map_err(|_: DestinationOccupied| {
         format!("output already exists at {}; use --force to replace it (the previous export is kept in recovery)", plan.path)
     })?;

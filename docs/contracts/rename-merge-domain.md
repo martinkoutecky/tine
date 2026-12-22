@@ -280,7 +280,7 @@ Opening text is read with an empty title
 recognized: a task word or priority on its first line is ordinary text with
 no task chrome or behaviour (opening text is not a task), and nothing is
 lifted or put back. That one reading answers both questions. The parser names
-the property groups (`page_preamble::opening_groups`): every top-level
+the property groups (`page_preamble::opening_pieces`): every top-level
 `key:: value` group or `#+key: value` line of the untitled parse, as whole
 source lines (a task line is prose, so `TODO k:: v` is no group). Each group
 shows exactly as written, one line per source line (a Windows line end is

@@ -202,7 +202,7 @@ export function writeField(id: string, field: FieldId, value: string, refuse = (
   const trimmed = value.trim();
 
   if (field === "state") {
-    const target = trimmed && MARKERS.includes(trimmed as (typeof MARKERS)[number]) ? trimmed : null;
+    const target = trimmed && MARKERS.all.includes(trimmed as (typeof MARKERS.all)[number]) ? trimmed : null;
     const cur = leadingMarker(n.raw);
     let raw: string;
     if (target && target === nextMarker(cur, workflow())) {
