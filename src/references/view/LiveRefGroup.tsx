@@ -1,6 +1,5 @@
 import { For, Show, batch, createEffect, createMemo, createSignal, createUniqueId, on, onCleanup, onMount, untrack, useContext, type JSX, type Signal } from "solid-js";
 import { nearestAncestors } from "../../render/blockTrail";
-import type { OutlineScope } from "../../document";
 import { ownSelectionSurface, topSelected, bindLiveOutlineSelection, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, registerOutlineBlankZone, clearResultFolds, copiesIn, embedView, fileView, folded, resultView, type FoldView, registerQueryResultFold, type QueryResultList } from "../../actions";
 import { createGraphResource } from "../../graphResource";
 import { backend, readOr } from "../../interface";
@@ -634,14 +633,11 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
   const foldCopies = copiesIn(foldView);
   const liveRow = (id: string) => ready() && (!props.excerpt || contextRootIds().has(id)) && liveNode(id);
   const liveRoots = () => ready() ? groupedIds().filter(liveRow) : [];
-  const scope: OutlineScope = {
+  const scope = bindLiveOutlineSelection(useContext(OutlineBlankOwner), { surface, scope: {
     get roots() { return liveRoots(); },
     collapsed: (id) => contextRootIds().has(id) ? false : folded(foldCopies(id)),
-    navOnly: true,
     splitAsChild: props.surface === "query" || props.surface === "ref" ? id => resultRootIds().has(id) : undefined,
-  };
-  const owner = useContext(OutlineBlankOwner);
-  if (owner) bindLiveOutlineSelection(owner, { scope, surface });
+  } });
   // GH #792: the one-level fold commands treat a query block's result rows as its children.
   if (props.surface === "query") onCleanup(registerQueryResultFold({
     hostId: () => props.hostBlockId,

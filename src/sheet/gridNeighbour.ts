@@ -49,7 +49,7 @@ function cellCtx(gridId: string, row: number, col: number, surfaceId: string): S
   return { gridId, row, col, surfaceId };
 }
 
-function blockAt(gridId: string, row: number, col: number): string | null {
+export function blockAt(gridId: string, row: number, col: number): string | null {
   const rowId = children(gridId)[row];
   return rowId ? children(rowId)[col] ?? null : null;
 }

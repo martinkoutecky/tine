@@ -171,13 +171,13 @@ function RefBlock(props: {
   const sourceId = createMemo(() => props.pageBody && !props.localFolds && props.page ? resolveBlockRef(refTarget()) : null);
   const history = createBulletHistory(() => props.block.page_property || props.block.page_preamble ? null : resolveBlockRef(refTarget()),
     () => props.block.page_property ? t("macro-ref-blocks-page-property-reference") : t("macro-ref-blocks-shift-click-sidebar-ctrl-cmd-click-or-middle-click-new"));
-  const folded = () => {
-    if (!props.pageBody || !hasKids()) return false;
-    if (props.localFolds) return localFold() ?? props.block.collapsed;
-    const id = sourceId();
+  const home = (id: string | null) => {
     const stored = (id ? docNode(id)?.collapsed : undefined) ?? props.block.collapsed;
-    return id && blockWritable(id) ? stored : (localFold() ?? stored);
+    return id && blockWritable(id)
+      ? { source: id, value: stored }
+      : { source: null, value: localFold() ?? stored };
   };
+  const folded = () => !!props.pageBody && hasKids() && home(sourceId()).value;
   let alive = true;
   let folding = false;
   onCleanup(() => { alive = false; });
@@ -193,8 +193,8 @@ function RefBlock(props: {
       // load a preview DTO (which may be capped) as a whole source document.
       const loaded = ref.page && await loadSourcePage(ref, "The source fold was not changed.");
       if (!owner()) return;
-      const id = loaded ? resolveBlockRef(ref) : null;
-      if (id && blockWritable(id)) {
+      const id = home(loaded ? resolveBlockRef(ref) : null).source;
+      if (id) {
         setLocalFold(undefined);
         setCollapsed(id, next); // ordinary undo and guarded save path
       } else setLocalFold(next);

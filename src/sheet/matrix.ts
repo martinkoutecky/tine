@@ -24,7 +24,7 @@ export interface MatrixWindowOptions {
   visibleCols: number;
 }
 
-/** Build only an already-sliced row window. Unlike buildMatrix, this never
+/** Build only an already-sliced row window. This never
  * copies or scans row metadata outside that window. */
 export function buildMatrixWindow(
   rows: readonly { id: string; cellIds: readonly string[] }[],
@@ -187,40 +187,4 @@ export function pendingMatrixDimensionScansForTests(): number {
   let pending = 0;
   for (const entry of dimensionEntries.values()) if (entry.scanTimer !== null) pending++;
   return pending;
-}
-
-export interface MatrixBuildOptions {
-  visibleRows?: number;
-  visibleRowStart?: number;
-  visibleCols?: number;
-  visibleColStart?: number;
-}
-
-export function buildMatrix(
-  rows: readonly { id: string; cellIds: readonly string[] }[],
-  options: MatrixBuildOptions = {},
-): SheetMatrix {
-  const rowCount = rows.length;
-  let cols = 1;
-  for (const row of rows) cols = Math.max(cols, row.cellIds.length);
-
-  const visibleRowStart = Math.max(0, Math.min(Math.max(0, rowCount - 1), options.visibleRowStart ?? 0));
-  const visibleRows = Math.max(0, Math.min(rowCount - visibleRowStart, options.visibleRows ?? rowCount));
-  const visibleColStart = Math.max(0, Math.min(cols - 1, options.visibleColStart ?? 0));
-  const visibleCols = Math.max(0, Math.min(cols - visibleColStart, options.visibleCols ?? cols));
-  const cells: MatrixCell[] = [];
-  for (let row = visibleRowStart; row < visibleRowStart + visibleRows; row++) {
-    const cellIds = rows[row].cellIds;
-    for (let col = visibleColStart; col < visibleColStart + visibleCols; col++) {
-      const blockId = cellIds[col] ?? null;
-      cells.push({ blockId, row, col, rowSpan: 1, colSpan: 1 });
-    }
-  }
-
-  return {
-    rows: rowCount,
-    cols,
-    rowIds: rows.map((row) => row.id),
-    cells,
-  };
 }

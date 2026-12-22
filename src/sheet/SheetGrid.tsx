@@ -330,7 +330,6 @@ function SheetGridInner(props: { id: string; depth: number }): JSX.Element {
   onCleanup(registerSheetViewAdapter(props.id, {
     reveal: ensureSelectionVisible,
     bounds: () => ({ rows: rowIds().length, cols: rowIds().length ? fullColumnCount() : 0 }),
-    blockIdAt: (row, col) => blockChildren(rowIds()[row] ?? "")[col] ?? null,
   }, surfaceId));
 
   const captureStableColumns = () => {
