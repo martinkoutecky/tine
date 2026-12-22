@@ -82,6 +82,7 @@ hides
 insertLink
 isAggregateFn  # why: moved to its owner; batch/unit-finish-19a-moves
 isAnnotationProperties  # why: moved with facets.ts to its owner, named by render; batch-unit-finish-18b
+isCalcLang  # why: body and editors ask one rule for a calculator block; batch/step-window
 isCommentBlock  # why: moved to its owner; batch/unit-finish-19a-moves
 isCommentPresentationKey  # why: moved to its owner; batch/unit-finish-19a-moves
 isEditablePropertyKey

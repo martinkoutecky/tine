@@ -89,8 +89,8 @@ const authoredBodies = new WeakMap<BlockRegions, AuthoredBody>();
 
 /** Authored display lines from one raw block. The core supplies the header tokens and metadata
  * regions. Preserve inline markup, omitting metadata lines and the display heading prefix.
- * A one-line body without possible metadata uses the light header read. Other bodies are
- * projected once per retained block parse. */
+ * A one-line body without possible metadata uses the light header read; the core's
+ * `body_lines` alone says what shows. Other bodies are projected once per retained block parse. */
 function authoredBody(raw: string, format: Format): AuthoredBody {
   const needsRegions = raw.includes("\n") || raw.includes(":");
   const parsed = needsRegions ? blockRegions(raw, format) : undefined;
@@ -98,7 +98,6 @@ function authoredBody(raw: string, format: Format): AuthoredBody {
   const cached = regions && authoredBodies.get(regions);
   if (cached) return cached;
   const { marker, priority } = headerTokens(raw, format, regions?.header);
-  if (!needsRegions && !marker && !priority && !raw.startsWith("#") && raw.trim()) return [[raw], null];
   const metadata = regions
     ? [...regions.property_regions, ...regions.planning.map(token => token.line), ...regions.drawers.map(drawer => drawer.range)].flat()
     : [];

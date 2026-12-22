@@ -316,7 +316,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
           if (isCalc()) return [];
           const projected = code();
           if (projected) return [{ from: 0, to: state.doc.length, lang: projected.lang }];
-          return codeFences(state.doc.toString(), format).filter(f => f.lang !== "calc" && f.openEnd < f.closeStart)
+          return codeFences(state.doc.toString(), format).filter(f => !f.calc && f.openEnd < f.closeStart)
             .map(f => ({ from: f.openEnd, to: Math.min(f.closeStart, state.doc.length), lang: f.kind === "example" ? "" : f.lang }));
         }),
         decorations, glyphLayer, wrapping.of(!isCalc() && (!codeEditing() || codeWrapping()) ? EditorView.lineWrapping : []),

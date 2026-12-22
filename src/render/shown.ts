@@ -1,8 +1,9 @@
-import { isCalcLang, renderedBlockText, type PieceHost, type PieceWrite, type RenderedPiece, type RenderedTextOptions } from "./renderedText";
+import { renderedBlockText, type PieceHost, type PieceWrite, type RenderedPiece, type RenderedTextOptions } from "./renderedText";
 import { createContext, onCleanup, onMount, useContext, type Accessor } from "solid-js";
 import { codeBodyEnd, codeFences, rawOffsetToVisibleOffset, splitProps, visibleOffsetToRawByte, type HidePolicy, type PropFormat } from "../text";
 import { utf16ToUtf8ByteOffset, utf8ToUtf16Cursor } from "../text/utf16Cursor";
 import type { Format, Span, SpanMap } from "../text/ast";
+import { rawHtmlPresentation } from "./htmlSanitize";
 export { utf16ToUtf8ByteOffset };
 
 const UTF8 = new TextEncoder();
@@ -11,8 +12,12 @@ const UTF8 = new TextEncoder();
 export type FindTextOptions = Required<Pick<RenderedTextOptions, "stripLinks" | "hiddenProperties" | "linkableProperties">>;
 const renderedTextOptions = { typographicGlyphs: false, removeTags: false, removeProperties: false };
 
-export function buildBlockFindModel(raw: string, format: Format, options: FindTextOptions): BlockFindModel {
-  return { raw, ...renderedBlockText(raw, format, { ...renderedTextOptions, ...options }, "pieces") };
+/** What Find reads of a block. `redraws`: whether writing `replacement` over an "html" source changes the HTML drawn at the
+ *  text highlighted at `range` and nowhere else. */
+export function buildBlockFindModel(raw: string, format: Format, options: FindTextOptions) {
+  const draw = (text: string) => renderedBlockText(text, format, { ...renderedTextOptions, ...options }, "pieces"), drawn = draw(raw);
+  return { raw, ...drawn, redraws: ({ start, end }: FindHit, range: Range, replacement: string) =>
+    redrawsOnlyHit(drawn.html, draw(raw.slice(0, start) + replacement + raw.slice(end)).html, range, replacement) };
 }
 
 type Slot<N = Text | HTMLImageElement> = { node: N; start: number; end: number };
@@ -225,7 +230,7 @@ function shownCard(root: Element, card: Element, buffer: () => string, format: P
     current = current === root ? null : current.nextElementSibling;
   }
   const visible = buffer();
-  const fence = codeFences(visible, format).filter(f => !isCalcLang(f.lang))[index];
+  const fence = codeFences(visible, format).filter(f => !f.calc)[index];
   if (!fence?.closed) return null;
   const bodyStart = fence.openEnd, length = codeBodyEnd(visible, fence) - bodyStart;
   function offset(point?: Boundary | null) {
@@ -376,7 +381,7 @@ export function mountedEditor(
 declare const WRITABLE_SOURCE_BRAND: unique symbol;
 /** The bytes of a block one Find hit was drawn from: the only value Replace writes over. Made by `placeHits` alone. */
 export interface WritableSourceRange { readonly [WRITABLE_SOURCE_BRAND]: true; readonly raw: string; readonly start: number; readonly end: number; readonly by: Exclude<PieceWrite, "none"> }
-export interface BlockFindModel { readonly raw: string; readonly text: string; readonly pieces: readonly RenderedPiece[] }
+export type BlockFindModel = Readonly<ReturnType<typeof buildBlockFindModel>>;
 export type FindHit = { start: number; end: number };
 type FindSpans = (text: string) => FindHit[];
 
@@ -407,6 +412,17 @@ export function placeHits(model: BlockFindModel, hits: readonly FindHit[]) {
     const host = over[0]?.host;
     return { from, to, source, host: over.every(p => p.host === host) ? host : undefined };
   });
+}
+
+/** Joined strings, entities and dropped markup make one word's source another's, so the HTML drawn before and after a write
+ *  is compared, not its text. An iframe draws no HTML, so it refuses. O(HTML of the block), once per click. */
+function redrawsOnlyHit(before: readonly string[], after: readonly string[], range: Range, replacement: string): boolean {
+  const [old, now] = [before, after].map(html => html.map(h =>
+    new DOMParser().parseFromString(`<body>${rawHtmlPresentation(h, true).html}`, "text/html").body));
+  const host = range.startContainer.parentElement?.closest(".raw-html"), changed = old.find((body, i) => body.innerHTML !== now[i]?.innerHTML);
+  const at = host && changed && ShownText.read(changed, "inverse").point(ShownText.read(host, range).caret!, "start");
+  at?.node.replaceData(at.offset, range.endOffset - range.startOffset, replacement);
+  return !!at && old.length === now.length && old.every((body, i) => body.innerHTML === now[i].innerHTML);
 }
 
 /** UTF-8 offset of every UTF-16 position of `text`. */

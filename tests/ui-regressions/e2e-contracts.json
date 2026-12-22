@@ -136,9 +136,8 @@
     "scripts/e2e-math-print.mjs": {
       "contracts": [{"class":"flexible-presentation-heuristic","userOutcome":"Grouped inline and display equations retain all atoms on A5 paper, with no interactive scrollport clipping.","blocking":false,"authority":"GH #915 sibling investigation; UI-GH915-MATH-NARROW-PAPER"}],
       "acceptableVariations": ["Pagination, typography and fitting strategy may vary; all equation content must survive."],
-      "nonRequirements": ["No native print-dialog certification or new paper-fitting policy in the screen-math lane."],
-      "stability":"quarantined",
-      "quarantineReason":"A5 loses two oxygen atoms with the original unconstrained math CSS as well as the candidate. Screen-only containment prevents additional scrollport clipping, but fitting grouped math to small physical paper needs a product decision. The assertion remains intact."
+      "nonRequirements": ["No native print-dialog certification."],
+      "stability":"burn-in"
     },
     "scripts/e2e-math-overflow.mjs": {
       "contracts": [{"class":"flexible-presentation-heuristic","userOutcome":"Inline and display equations have reachable starts and ends within narrow routed main, split, sidebar, embed, query, hover preview and phone-width panes; ordinary KaTeX breaks and short inline baselines survive. Chromium compositor touch pans scroll inline/display formulas in production component rows and movable board cards, cancelling card dragging; code/table/sheet scrollers also pan with and without row exemptions.","blocking":false,"authority":"GH #915; UI-GH915-MATH-REACHABLE"}],

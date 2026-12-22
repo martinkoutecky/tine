@@ -21,7 +21,7 @@ export function codeLanguageCaret(text: string, format: "md" | "org", bodyStart?
  *  `calc` blocks have their own editing mode and are never code wrappers. */
 function wrapperOf(text: string, format: "md" | "org"): LiteralContainer | null {
   const fence = codeFences(text, format)[0];
-  return fence && fence.start === 0 && fence.lang !== "calc" ? fence : null;
+  return fence && fence.start === 0 && !fence.calc ? fence : null;
 }
 
 /** Whole-block fenced-code shape, matching what the renderer puts into a
@@ -60,7 +60,7 @@ export interface CodeBodyProjection {
  *  O(block text), using the cached parser regions; never recognizes syntax. */
 export function codeBodyProjection(text: string, format: "md" | "org", caret?: number): CodeBodyProjection | null {
   const fence = caret === undefined ? wrapperOf(text, format) : codeFences(text, format).find(f =>
-    f.lang !== "calc" && f.openEnd <= caret && (caret < f.closeStart || f.openEnd === f.closeStart && caret === f.closeStart));
+    !f.calc && f.openEnd <= caret && (caret < f.closeStart || f.openEnd === f.closeStart && caret === f.closeStart));
   // Incomplete wrappers (no closer yet) are still being authored; content after the
   // closer other than blank lines is mixed.
   if (!fence || !fence.closed || (caret === undefined && text.slice(fence.end).trim() !== "")) return null;

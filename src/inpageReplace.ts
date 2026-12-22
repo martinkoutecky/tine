@@ -101,7 +101,7 @@ export function replaceActiveInPageFindMatch(replacement = inPageReplaceText()):
     return { replaced: 0, skipped: 0, refused: "changed" };
   }
   if (!blockWritable(match.blockId)) return reportRefusedUnit();
-  const node = docNode(match.blockId)!, source = inPageFindActiveSource();
+  const node = docNode(match.blockId)!, source = inPageFindActiveSource(replacement);
   if (!source || source === "all-only") {
     pushToast(msg(source ? "inpage-replace-footnote-name" : "inpage-replace-cannot-replace-match"), "info");
     activateInPageFindIndex(index + 1);
@@ -147,7 +147,7 @@ export function replaceAllInPageFindMatches(replacement = inPageReplaceText()): 
   for (const [id, hits] of byBlock) {
     const node = docNode(id);
     if (!node) continue;
-    const writable = inPageFindSources(id, hits).filter(s => s !== null).filter(s => s.by !== "single");
+    const writable = inPageFindSources(id, hits).filter(s => s !== null).filter(s => s.by === "any" || s.by === "all");
     skipped += hits.length - writable.length;
     if (!writable.length) continue;
     const next = spliceSources(node.raw, writable, replacement);

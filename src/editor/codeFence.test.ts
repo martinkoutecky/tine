@@ -18,7 +18,8 @@ describe("codeFenceOnly", () => {
 
   it("excludes calc fences (they have their own editor mode)", () => {
     expect(codeFenceOnly("```calc\n1 + 1\n```", "md")).toBeNull();
-    expect(codeFenceOnly("```CALC\n1 + 1\n```", "md")).toBeNull();
+    // Only the exact word draws as a calculator (block body, Logseq), so only it edits as one.
+    expect(codeFenceOnly("```CALC\n1 + 1\n```", "md")).toEqual({ lang: "calc" });
   });
 
   it("rejects mixed content: text around the fence", () => {
