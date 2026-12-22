@@ -18,21 +18,22 @@ fn accepted_share_parses_each_source_once() {
     ];
     cost_counters::reset();
     let started = std::time::Instant::now();
-    share_admission::check_sizes(
+    let admitted = share_admission::check_sizes(
         "Share",
         "",
         files.iter().map(|(path, text)| (path.len(), text.len())),
     )
     .unwrap();
     let (graph, _) = WholeGraph::from_files(files, Vec::new(), false).unwrap();
-    share_admission::check_blocks(
-        graph
-            .corpus(None, false)
-            .pages
-            .iter()
-            .map(|p| p.document.as_ref()),
-    )
-    .unwrap();
+    admitted
+        .check_blocks(
+            graph
+                .corpus(None, false)
+                .pages
+                .iter()
+                .map(|p| p.document.as_ref()),
+        )
+        .unwrap();
     let count = cost_counters::snapshot();
     eprintln!(
         "share_open sources=2 blocks=20000 outline_parses={} elapsed={:?}",

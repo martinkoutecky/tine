@@ -288,11 +288,11 @@ pub fn flatten_search_blocks(
 }
 
 /// Dispatch for a parser-tokenized macro name. Built-ins take precedence over
-/// configuration. The empty result means the renderer can look up the name.
+/// configuration. Static output admits only literal video for network media.
 /// O(name bytes).
-pub fn builtin_macro(name: &str) -> &'static str {
+pub fn builtin_macro(name: &str, static_site: bool) -> Option<&'static str> {
     if tine_base::macro_names::is_query_macro_name(name.trim_end_matches('}')) {
-        return "query";
+        return Some("query");
     }
     for (prefix, kind) in [
         ("embed", "embed"),
@@ -317,10 +317,10 @@ pub fn builtin_macro(name: &str) -> &'static str {
                 .get(prefix.len())
                 .is_some_and(|b| b.is_ascii_alphanumeric() || *b == b'_')
         {
-            return kind;
+            return (!static_site || kind != "video" || name == "video").then_some(kind);
         }
     }
-    ""
+    None
 }
 
 const YT: &str = "youtube.com";

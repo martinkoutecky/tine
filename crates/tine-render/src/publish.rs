@@ -93,7 +93,7 @@ pub fn sheet_export_inputs(
     };
     let mut corpus = whole.corpus(None, true);
     // Page order comes from directory enumeration, which differs by platform;
-    // hand sheets over by page name so the handoff and its MAX_SHEETS cut are stable.
+    // hand sheets over by page name so the handoff and the sheets past its limit are stable.
     corpus.pages.sort_by(|a, b| a.name.cmp(&b.name));
     crate::output_comments::project(&mut corpus.pages, include_comments);
     let mut graph = RenderGraph::new(&corpus, &whole, store, None);

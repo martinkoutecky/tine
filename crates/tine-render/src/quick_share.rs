@@ -12,7 +12,9 @@
 use crate::publication_snapshot::{self, HomePage};
 use crate::publish_query::{resolve_plan, ExportPage, LeftOutPage, QueryExportRequest};
 use crate::render;
-use crate::share_admission::{MAX_BLOCKS, MAX_PAGES as VIEWER_MAX_PAGES, MAX_STRING_BYTES};
+use crate::share_admission::{
+    admits_depth, MAX_BLOCKS, MAX_PAGES as VIEWER_MAX_PAGES, MAX_STRING_BYTES,
+};
 use base64::Engine as _;
 use flate2::{read::GzDecoder, write::GzEncoder, Compression};
 use ring::aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM};
@@ -247,7 +249,7 @@ pub fn validate_legacy_document(document: &[u8]) -> io::Result<serde_json::Value
     if document.len() > MAX_DOCUMENT_BYTES {
         return Err(refusal("the shared pages exceed the 32 MiB share limit"));
     }
-    if !json_nesting_within(document, VIEWER_MAX_DEPTH) {
+    if !admits_depth(document) {
         return Err(refusal("the shared pages nest too deeply to share"));
     }
     // serde's default ceiling is 128 containers, and a block costs two (its
@@ -298,7 +300,7 @@ pub fn validate_legacy_document(document: &[u8]) -> io::Result<serde_json::Value
             )));
         }
     }
-    // Bounded by `json_nesting_within` above.
+    // Bounded by `admits_depth` above.
     fn walk(v: &serde_json::Value) -> Result<(), &'static str> {
         match v {
             serde_json::Value::String(s) if s.len() > MAX_STRING_BYTES => {
@@ -330,6 +332,9 @@ pub fn read_share_summary(document: &[u8]) -> io::Result<(String, String, Vec<St
     if document.len() > MAX_DOCUMENT_BYTES {
         return Err(refusal("the shared pages exceed the 32 MiB share limit"));
     }
+    if !admits_depth(document) {
+        return Err(refusal("This share is nested too deeply."));
+    }
     let document: publication_snapshot::ShareDocument<'_> =
         serde_json::from_slice(document).map_err(io::Error::other)?;
     if document.quick_share != GENERATION {
@@ -338,37 +343,6 @@ pub fn read_share_summary(document: &[u8]) -> io::Result<(String, String, Vec<St
     document.snapshot.share_summary()
 }
 
-/// Whether `json` holds at most `max` containers inside one another, counted
-/// without recursion (the viewer's "JSON depth"). Strings are skipped, so a
-/// bracket in text does not count.
-fn json_nesting_within(json: &[u8], max: usize) -> bool {
-    let (mut depth, mut quoted, mut escaped) = (0usize, false, false);
-    for &byte in json {
-        if quoted {
-            match byte {
-                _ if escaped => escaped = false,
-                b'\\' => escaped = true,
-                b'"' => quoted = false,
-                _ => {}
-            }
-            continue;
-        }
-        match byte {
-            b'"' => quoted = true,
-            b'{' | b'[' => {
-                depth += 1;
-                if depth > max {
-                    return false;
-                }
-            }
-            b'}' | b']' => depth = depth.saturating_sub(1),
-            _ => {}
-        }
-    }
-    true
-}
-
-const VIEWER_MAX_DEPTH: usize = 512;
 const LEGACY_MAX_QUERIES: usize = 256;
 
 /// Prepare a share of the pages `request` selects, stamped `created_at`
@@ -414,39 +388,21 @@ pub fn prepare(
                     "a shared page is private or the exports page; nothing was shared",
                 ));
             }
-            let (title, home) = if corpus.pages.len() == 1 {
-                (corpus.pages[0].name.clone(), None)
-            } else {
-                let title = planned.home_title.to_owned();
-                // The synthetic home must not shadow a name the build graph
-                // answers (a shared page or journal, an alias of one or of
-                // several shared pages): its links would open the list.
-                // Threat: malformed input, a share name colliding with a
-                // shared name. Recovery: the user names the share otherwise.
-                let home = HomePage::new(private_graph, &corpus.pages, &title).map_err(|_| {
-                    refusal(format!(
-                        "the home name \"{title}\" is taken by a shared page, alias, or journal date; give the share another name"
-                    ))
-                })?;
-                (title, Some(home))
-            };
-            let home_name = home
-                .as_ref()
-                .map_or(title.as_str(), |home| home.name.as_str());
+            let (home, source) =
+                HomePage::selection(private_graph, &corpus.pages, planned.home_title, true, None)?;
+            let title = source.as_ref().map_or(&*home, |_| planned.home_title);
             let snapshot = publication_snapshot::snapshot(
                 &graph,
                 &corpus,
                 files,
-                &title,
+                title,
                 created_at,
-                home_name,
-                home.as_ref()
-                    .map(|home| home.source(&corpus.pages, None))
-                    .transpose()?,
+                &home,
+                source,
                 true,
                 &mut warnings,
             )?;
-            Ok((title, snapshot))
+            Ok((title.to_owned(), snapshot))
         },
     )?;
 
@@ -478,6 +434,7 @@ pub fn prepare(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::share_admission::VIEWER_MAX_DEPTH;
 
     /// A page's blocks cost two containers a level (the block and its
     /// `children`), so the viewer's 512 admits a page 253 blocks deep. Parsed
@@ -504,9 +461,17 @@ mod tests {
             validate_legacy_document(arrays(VIEWER_MAX_DEPTH + 1).as_bytes()).unwrap_err();
         assert!(refused.to_string().contains("nest too deeply"), "{refused}");
         // The scan counts containers, not brackets inside text.
-        assert!(json_nesting_within(br#"{"a":"[[[[\"[[["}"#, 1));
-        assert!(!json_nesting_within(br#"{"a":[{"b":1}]}"#, 2));
-        assert!(json_nesting_within(br#"{"a":[{"b":1}]}"#, 3));
+        let text = "[".repeat(VIEWER_MAX_DEPTH);
+        let admits = |json: String| admits_depth(json.as_bytes());
+        assert!(admits(format!(r#"{{"a":"{text}\"{text}"}}"#)));
+        assert!(admits(format!(
+            r#"{{"a\\":{}}}"#,
+            arrays(VIEWER_MAX_DEPTH - 1)
+        )));
+        assert!(!admits(format!(
+            r#"{{"a\\":{}}}"#,
+            arrays(VIEWER_MAX_DEPTH)
+        )));
     }
 
     #[test]

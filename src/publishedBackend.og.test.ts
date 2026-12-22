@@ -155,6 +155,23 @@ it("admits up to 256 distinct live query locations per opened share", async () =
   expect(await parse("opening/begin")).toHaveProperty("json");
 });
 
+it.each([true, false])("reports a failed graph engine load as fatal (share: %s)", async (isShare) => {
+  vi.resetModules();
+  vi.doMock("./interface/wasm-core/runtime", () => { throw new Error("offline"); });
+  const worker = { onmessage: undefined as ((event: { data: GraphRequest }) => Promise<void>) | undefined,
+    postMessage: vi.fn<(reply: GraphReply) => void>() };
+  vi.stubGlobal("self", worker);
+  try {
+    await import("./backends/publishedGraph.worker");
+    const snapshot = { schema: 2, name: "Example", exported_at: "", files: [] };
+    const document = new TextEncoder().encode(JSON.stringify(isShare ? { quick_share: 2, snapshot } : snapshot));
+    await worker.onmessage!({ data: { id: 1, method: "open", args: [document.buffer, isShare, undefined] } as GraphRequest });
+    expect(worker.postMessage.mock.lastCall![0]).toMatchObject({ id: 1, fatal: true, error: expect.stringContaining("Browser graph engine unavailable") });
+  } finally {
+    vi.doUnmock("./interface/wasm-core/runtime");
+  }
+});
+
 it("bounds the preview and returns detached metadata for an authored ID", async () => {
   const text = `- Root #tag\n  id:: ${uuid}\n  key:: value\n` + "  - child\n".repeat(20000);
   const api = testPublishedBackend({ "pages/Preview.md": text });

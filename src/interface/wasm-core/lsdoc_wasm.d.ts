@@ -134,6 +134,11 @@ export class BrowserGraph {
      */
     search_json(query: string, limit: number): string;
     /**
+     * Whether a share document nests within the viewer's limit, checked on its
+     * bytes before any JSON decoding; O(bytes).
+     */
+    static share_depth(bytes: Uint8Array): boolean;
+    /**
      * Submit a page DTO (the desktop `PageDto` JSON) for the page file
      * `key`, typed on `version` (a key starts at 1; each write moves it).
      * Serializes over the file's current text with the store's one page
@@ -711,6 +716,7 @@ export interface InitOutput {
     readonly browsergraph_resolve_page_json: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly browsergraph_run_graph_search_json: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number, number];
     readonly browsergraph_search_json: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+    readonly browsergraph_share_depth: (a: number, b: number) => number;
     readonly browsergraph_submit_page_json: (a: number, b: number, c: number, d: number, e: number, f: bigint) => [number, number, number, number];
     readonly browsergraph_tagged_pages_json: (a: number, b: number, c: number) => [number, number, number, number];
     readonly browsergraph_version: (a: number, b: number, c: number) => bigint;

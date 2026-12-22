@@ -1,12 +1,12 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { backend } from "../interface/backend";
 import { closeExportModal, exportModal } from "../ui";
-import { openQueryResultsCopy, uniqueResultRoots } from "../query/queryResultsCopy";
+import { openQueryResultsCopy } from "../query/queryResultsCopy";
 import { bumpGraphEpoch } from "../graphSession";
 import type { BlockDto, RefGroup } from "../types";
 import { ResultsTicket } from "../document/queryResultsEpoch";
 import { initParser } from "../text/parse";
-import { beginPageHeaderEdit, ensurePageLoaded, resetStore } from "../document";
+import { beginPageHeaderEdit, exportNodesFor, ensurePageLoaded, resetStore } from "../document";
 
 beforeAll(initParser);
 
@@ -58,7 +58,7 @@ it.each([64, 128])("reads each child list once across 50 chains of depth %s", de
     }
     roots.push(children[0]);
   }
-  const deduped = uniqueResultRoots(rows);
+  const deduped = exportNodesFor.roots(rows);
   expect(reads).toBe(50 * depth);
   expect(deduped.map(row => row.id)).toEqual(roots.map(row => row.id));
 });

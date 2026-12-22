@@ -970,6 +970,18 @@ class __tine_raw_BrowserGraph {
         }
     }
     /**
+     * Whether a share document nests within the viewer's limit, checked on its
+     * bytes before any JSON decoding; O(bytes).
+     * @param {Uint8Array} bytes
+     * @returns {boolean}
+     */
+    static share_depth(bytes) {
+        const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.browsergraph_share_depth(ptr0, len0);
+        return ret !== 0;
+    }
+    /**
      * Submit a page DTO (the desktop `PageDto` JSON) for the page file
      * `key`, typed on `version` (a key starts at 1; each write moves it).
      * Serializes over the file's current text with the store's one page
@@ -3239,6 +3251,13 @@ function isLikeNone(x) {
 function passArray32ToWasm0(arg, malloc) {
     const ptr = malloc(arg.length * 4, 4) >>> 0;
     getUint32ArrayMemory0().set(arg, ptr / 4);
+    WASM_VECTOR_LEN = arg.length;
+    return ptr;
+}
+
+function passArray8ToWasm0(arg, malloc) {
+    const ptr = malloc(arg.length * 1, 1) >>> 0;
+    getUint8ArrayMemory0().set(arg, ptr / 1);
     WASM_VECTOR_LEN = arg.length;
     return ptr;
 }

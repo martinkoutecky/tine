@@ -1125,7 +1125,7 @@ pub fn is_query_macro_name(name: &str) -> bool {
 /// Renderer dispatch for a parser-tokenized macro name, O(name bytes).
 #[wasm_bindgen]
 pub fn builtin_macro(name: &str) -> String {
-    tine_text::render::builtin_macro(name).into()
+    String::from(tine_text::render::builtin_macro(name, false).unwrap_or(""))
 }
 
 /// The raw reader's literal grammar for a macro name; O(name bytes), no I/O.

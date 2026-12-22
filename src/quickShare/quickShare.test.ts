@@ -9,7 +9,7 @@ import blockedGists from "./blocked-gists.json";
 import {
   b64uDecode,
   b64uEncode,
-  decodeShareDocument,
+  decodeShareDocument as decode,
   gunzipBounded,
   loadQuickShare,
   openEnvelope,
@@ -20,6 +20,8 @@ import limits from "../../docs/contracts/quick-share-limits.json";
 import { loadBrowserCore } from "../interface/browserCore";
 import { replacePublishedPermalink, setQuickSharePrefix } from "../publishedPermalink";
 
+const { BrowserGraph } = await loadBrowserCore();
+const decodeShareDocument = (bytes: Uint8Array) => decode(bytes, BrowserGraph.share_depth);
 const FIXTURES = new URL("../../tests/fixtures/quick-share/g2/", import.meta.url);
 const locator = (caseName: string) => new URL(readFileSync(new URL(`${caseName}/link.txt`, FIXTURES), "utf8").trim());
 const KEY = new TextEncoder().encode("tine-quick-share-fixture-key-32b");

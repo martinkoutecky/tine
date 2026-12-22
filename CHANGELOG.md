@@ -70,6 +70,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - A page link in the HTML export whose text is a date such as `2026-11-04` links that journal day. Under journal title and filename formats that read the same digits differently, a journal's own title opens its own day in the HTML export and through a copied `tine://page/…` address.
 
 ### Fixed
+- Pages left out of a published site no longer use up its limits on sheets. A graph with many private tables and boards could publish its public ones as plain outlines (internal REG-PRIVATE-SHEET-LIMIT).
+- Published sites and printed pages render `embed` and `namespace` macros written with capitals, such as `{{EMBED [[Page]]}}`, as the app does. They used to appear as raw text (internal REG-STATIC-MACRO-CASE).
+- Tine no longer reads the title and pages of a share link nested too deeply for the share viewer to open (internal REG-SHARE-DEPTH).
 - When two page files have titles that differ only in capitals (`low` and `Low`), opening the page from a favorite, tab or sidebar now shows the title of the file that opens, not the other file's.
 - In simple query collections (`[…]`, `#{…}`, `(…)`), `;` comments and `#_` discarded items are not read as page names, duplicate set items, `::` keywords, unreadable numbers (such as `2024-01-01` and `2026Plan`), and metadata on numeric-leading items (such as `^:x 1:30`) are refused, and trailing display option maps split cleanly after `#tag` queries.
 - Renaming a page referenced in a simple query macro now keeps `#_` discarded operands and non-symbol metadata forms intact (while letting sibling macros follow), preserves distinct numeric spellings such as `01` vs `1`, and quotes or brackets renamed operands that EDN would otherwise misread (such as `#[[_foo]]`, `"a]b"`, `"01"`, `"true"`, `"nil"`, `"a;b"`, and `"2026Plan"`).

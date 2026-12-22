@@ -61,17 +61,12 @@ fn namespace_identity_membership_in_print_and_publish() {
         // Both full and preselected publication retain the same membership,
         // with the existing export admission filter applied afterwards.
         let mut published = String::new();
-        publish_graph(
-            &graph,
-            PageSelection::AllButOptedOut,
-            &[],
-            &mut |file, bytes| {
-                if file == "host.html" {
-                    published = String::from_utf8(bytes.to_vec()).unwrap();
-                }
-                Ok(())
-            },
-        )
+        publish_graph(&graph, PageSelection::AllButOptedOut, &mut |file, bytes| {
+            if file == "host.html" {
+                published = String::from_utf8(bytes.to_vec()).unwrap();
+            }
+            Ok(())
+        })
         .unwrap();
         // Publication already refuses ambiguous physical identities, even
         // though print can list their semantic owner. Preserve that filter.
@@ -97,17 +92,12 @@ fn namespace_identity_membership_in_print_and_publish() {
         let mut graph = RenderGraph::new(&selected, &whole, &store, None);
         graph.lookups.keyed = keyed;
         let mut published = String::new();
-        publish_graph(
-            &graph,
-            PageSelection::Preselected,
-            &[],
-            &mut |file, bytes| {
-                if file == "host.html" {
-                    published = String::from_utf8(bytes.to_vec()).unwrap();
-                }
-                Ok(())
-            },
-        )
+        publish_graph(&graph, PageSelection::Preselected, &mut |file, bytes| {
+            if file == "host.html" {
+                published = String::from_utf8(bytes.to_vec()).unwrap();
+            }
+            Ok(())
+        })
         .unwrap();
         let namespace = published
             .split("<div class=\"namespace-macro\">")

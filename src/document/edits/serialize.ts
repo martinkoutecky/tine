@@ -139,16 +139,36 @@ export function exportNodesFor(ids: string[], retainCheckedDescendants = false):
     .filter((x): x is ExportNode => x != null);
 }
 
-function selectionRoots(ids: string[], selected: ReadonlySet<string>): string[] {
+function selectionRoots(ids: string[], selected: ReadonlySet<string>, parent = (id: string) => doc.byId[id]?.parent ?? null): string[] {
   const covered = new Map<string, boolean>();
   const hasSelectedAtOrAbove = (id: string | null): boolean => {
     if (id === null) return false;
     if (selected.has(id)) return true;
     const known = covered.get(id);
     if (known !== undefined) return known;
-    const result = hasSelectedAtOrAbove(doc.byId[id]?.parent ?? null);
+    const result = hasSelectedAtOrAbove(parent(id));
     covered.set(id, result);
     return result;
   };
-  return ids.filter(id => !hasSelectedAtOrAbove(doc.byId[id]?.parent ?? null));
+  return ids.filter(id => !hasSelectedAtOrAbove(parent(id)));
 }
+
+/** The rows of `rows` outside every other row's subtree, each id once, in order:
+ *  `selectionRoots` for rows not in the working set, whose own `children` give the
+ *  parents. O(distinct row objects), no I/O. */
+exportNodesFor.roots = <T extends { id: string; children: T[] }>(rows: T[]): T[] => {
+  const parents = new Map<string, string>();
+  const visited = new Set<T>();
+  const visit = (row: T) => {
+    if (visited.has(row)) return;
+    visited.add(row);
+    for (const child of row.children) {
+      parents.set(child.id, row.id);
+      visit(child);
+    }
+  };
+  rows.forEach(visit);
+  const ids = [...new Set(rows.map(row => row.id))];
+  const kept = new Set(selectionRoots(ids, new Set(ids), id => parents.get(id) ?? null));
+  return rows.filter(row => kept.delete(row.id));
+};

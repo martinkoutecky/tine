@@ -32,8 +32,9 @@ describe("OG-DUPAL1 shared computation owners", () => {
   });
   it("F10 I-12: clipboard selection ancestry belongs to edits/serialize.ts", () => {
     const text = source("src/document/edits/serialize.ts");
-    // One memoised ancestry walk answers "is an ancestor selected" (GH #793).
-    expect(text.match(/doc\.byId\[id\]\?\.parent/g)).toHaveLength(2);
-    expect(text.match(/selectionRoots\(/g)).toHaveLength(3);
+    // One memoised ancestry walk answers "is an ancestor selected" (GH #793), for
+    // live and for cold selections: the owner and its three callers.
+    expect(text.match(/doc\.byId\[id\]\?\.parent/g)).toHaveLength(1);
+    expect(text.match(/selectionRoots\(/g)).toHaveLength(4);
   });
 });

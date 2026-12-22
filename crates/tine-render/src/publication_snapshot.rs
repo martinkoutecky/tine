@@ -71,6 +71,83 @@ pub(crate) struct HomePage {
 }
 
 impl HomePage {
+    const WELCOME: &'static str = "welcome to tine";
+
+    /// A static site's welcome slug and the exported page keys its favorites
+    /// mark, out of the final public `slugs` (keyed by `page_key`).
+    pub(crate) fn static_site<'a>(
+        slugs: &'a HashMap<String, String>,
+        config: &Config,
+    ) -> (Option<&'a String>, HashSet<&'a str>) {
+        let marks = config.publication_marks(|name| {
+            let key = tine_base::key_fold::FoldedKey::new(name);
+            Some(slugs.get_key_value(key.as_str())?.0.as_str())
+        });
+        (slugs.get(Self::WELCOME), marks)
+    }
+
+    /// Whether a query block's property travels to the generated home with it.
+    /// `QueryMacro.tsx` sends the same display-only keys from the same file.
+    pub(crate) fn carries(key: &str) -> bool {
+        key.starts_with("tine.")
+            || key == "query-table"
+            || include!("../../../docs/contracts/query-display-keys.json").contains(&key)
+    }
+
+    /// A live export's home: the requested page or a refusal, else the
+    /// configured home, the welcome page, the first page, or none.
+    pub(crate) fn live(
+        graph: &WholeGraph,
+        corpus: &Corpus,
+        requested: Option<&str>,
+    ) -> io::Result<String> {
+        let find = |wanted: &str| {
+            let wanted = tine_names::page_key(wanted);
+            let mut pages = corpus.pages.iter();
+            pages.find(|page| tine_names::page_key(&page.name) == wanted)
+        };
+        let missing = || refusal("the requested home page is not among the exported pages");
+        let home = match requested {
+            Some(name) => Some(find(name).ok_or_else(missing)?),
+            None => (graph.config().config.default_home.as_deref())
+                .and_then(find)
+                .or_else(|| find(Self::WELCOME))
+                .or_else(|| corpus.pages.first()),
+        };
+        Ok(home.map(|page| page.name.clone()).unwrap_or_default())
+    }
+
+    /// The home of a selected export and its generated source. A share of one
+    /// page opens on that page; any other selection gets a generated home.
+    pub(crate) fn selection(
+        graph: &WholeGraph,
+        pages: &[CorpusPage],
+        title: &str,
+        share: bool,
+        query: Option<&str>,
+    ) -> io::Result<(String, Option<MemoryFile>)> {
+        if let (true, [only]) = (share, pages) {
+            return Ok((only.name.clone(), None));
+        }
+        // The generated home must not shadow a name the build graph answers (a
+        // selected page or journal, or an alias): its links would open the list.
+        let mut home = Self::new(graph, pages, title);
+        let mut suffix = " (export)";
+        while let (false, Err(name)) = (share, &home) {
+            home = Self::new(graph, pages, &format!("{name}{suffix}"));
+            suffix = " 2";
+        }
+        // Threat: malformed input, a share name colliding with a shared name.
+        // Recovery: the user names the share otherwise.
+        let home = home.map_err(|_| {
+            refusal(format!(
+                "the home name \"{title}\" is taken by a shared page, alias, or journal date; give the share another name"
+            ))
+        })?;
+        let source = home.source(pages, query)?;
+        Ok((home.name, Some(source)))
+    }
+
     pub fn new(graph: &WholeGraph, pages: &[CorpusPage], name: &str) -> Result<Self, String> {
         let config = graph.config();
         let name = tine_text::doc::normalize_line_endings(name).replace('\n', " ");
@@ -168,7 +245,7 @@ fn page_macros(corpus: &Corpus, config: &Config) -> HashSet<String> {
                 let Some(template) = config.macros.get(&name) else {
                     continue;
                 };
-                if !tine_text::render::builtin_macro(&name).is_empty() {
+                if tine_text::render::builtin_macro(&name, false).is_some() {
                     continue;
                 }
                 let slots = reached.entry(name).or_insert_with(|| {
@@ -225,14 +302,11 @@ pub(crate) fn snapshot(
     let reduced = reduced_config(&config, home, &names);
     files.extend(generated.iter().cloned());
     files.push((CONFIG_PATH.into(), Arc::new(reduced.into_bytes())));
-    if quick_share {
-        crate::share_admission::check_sizes(
-            name,
-            exported_at,
-            files.iter().map(|(path, text)| (path.len(), text.len())),
-        )
+    let sizes = files.iter().map(|(path, text)| (path.len(), text.len()));
+    let admitted = quick_share
+        .then(|| crate::share_admission::check_sizes(name, exported_at, sizes))
+        .transpose()
         .map_err(|error| refusal(error.to_string()))?;
-    }
     let (read_config, pages, home_document) = tine_store::publish::publication_page_identities(
         files.clone(),
         generated
@@ -265,9 +339,10 @@ pub(crate) fn snapshot(
             "published sources did not read back as the same pages; nothing was published"
         }));
     }
-    if quick_share {
+    if let Some(admitted) = admitted {
         let documents = corpus.pages.iter().map(|page| page.document.as_ref());
-        crate::share_admission::check_blocks(documents.chain(home_document.as_ref()))
+        admitted
+            .check_blocks(documents.chain(home_document.as_ref()))
             .map_err(|error| refusal(error.to_string()))?;
     }
     let files = files
