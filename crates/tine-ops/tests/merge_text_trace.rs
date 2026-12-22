@@ -2057,7 +2057,7 @@ fn a_merge_never_publishes_a_survivor_the_store_cannot_open() {
     let error = unchanged_after(&files, |store, host| {
         pages::merge_pages(store, host, "pages/src.md", "pages/dst.md")
     });
-    assert!(error.to_string().contains("byte parse limit"), "{error}");
+    assert!(error.to_string().contains("64 MiB limit"), "{error}");
     let error = unchanged_after(&files, |store, host| {
         pages::rename_page_as(
             store,
@@ -2071,7 +2071,7 @@ fn a_merge_never_publishes_a_survivor_the_store_cannot_open() {
         )
         .map(drop)
     });
-    assert!(error.to_string().contains("byte parse limit"), "{error}");
+    assert!(error.to_string().contains("64 MiB limit"), "{error}");
 }
 
 #[test]
@@ -2091,7 +2091,7 @@ fn a_rename_never_publishes_a_page_the_store_cannot_open() {
         let error = unchanged_after(&files, |store, host| {
             pages::rename_page_expected(store, host, "a", &long, None)
         });
-        assert!(error.to_string().contains("byte parse limit"), "{error}");
+        assert!(error.to_string().contains("64 MiB limit"), "{error}");
     }
 }
 

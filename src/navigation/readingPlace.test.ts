@@ -197,13 +197,14 @@ it("holds a focused editor even at the very top, where reading rows are not held
 
 it("waits for the visible window on an upward jump past overscan", async () => {
   const below = row({ "data-block-id": "old" }, 7_000);
-  row({ "data-block-id": "edge" }, 2_800);
+  scroller.prepend(row({ "data-block-id": "edge" }, 2_800));
   const release = holdReadingPlace(scroller);
   await userScroll(7_000);
   await userScroll(2_000);
   expect(readingPlaceOf(scroller)).toBeNull();
   below.remove();
   const here = row({ "data-block-id": "new" }, 2_040);
+  scroller.prepend(here);
   await settle();
   shift(500, 300);
   resized();
@@ -261,7 +262,7 @@ it.each([0.75, 1.5, 2])("corrects a live and a saved place once at CSS zoom %s",
     expect(saved.target(scroller)).toBe(2_300);
     rect.mockClear();
     resized();
-    expect(rect).toHaveBeenCalledTimes(1);
+    expect(rect).toHaveBeenCalledTimes(3); // the correction, then the row once to find it and once to keep it
     expect(offsetOf(here)).toBe(20 * zoom);
   } finally { release(); root.style.zoom = ""; }
 });
@@ -394,5 +395,181 @@ it("keeps the first surviving saved key at its own offset, including the partial
   shift(0, 100);
   expect(saved.target(scroller)).toBe(1500);
   expect(offsetOf(tail)).toBe(490);
+  release();
+});
+
+it("closing the editor keeps the block in place when an earlier list shows the same block", async () => {
+  row({ "data-block-id": "task" }, 1_000); // its copy in Scheduled & Deadline, above the day
+  for (let i = 0; i < 60; i++) if (i !== 21) row({ "data-block-id": `b${i}` }, i * 100 + 3);
+  const own = row({ "data-block-id": "task" }, 2_103);
+  const editor = document.createElement("textarea");
+  editor.getBoundingClientRect = () => own.getBoundingClientRect();
+  own.append(editor);
+  const release = holdReadingPlace(scroller);
+  await userScroll(1_700);
+  editor.focus();
+  await runFrames();
+  const before = offsetOf(own);
+  editor.remove(); // Escape
+  await settle();
+  expect(offsetOf(own)).toBe(before);
+  release();
+});
+
+it("closing the editor survives a growing list when an earlier list shows the same block", async () => {
+  row({ "data-block-id": "task" }, 1_000); // its copy in Scheduled & Deadline, above the day
+  for (let i = 0; i < 60; i++) if (i !== 21) row({ "data-block-id": `b${i}` }, i * 100 + 3);
+  const own = row({ "data-block-id": "task" }, 2_103);
+  const editor = document.createElement("textarea");
+  editor.getBoundingClientRect = () => own.getBoundingClientRect();
+  own.append(editor);
+  const release = holdReadingPlace(scroller);
+  await userScroll(1_700);
+  editor.focus();
+  await runFrames();
+  const before = offsetOf(own);
+  shift(500, 900); editor.remove(); // Escape while a list above grows
+  await settle();
+  expect(offsetOf(own)).toBe(before);
+  release();
+});
+
+const hundred = (id = (i: number) => `b${i}`) => Array.from({ length: 100 }, (_, i) => row({ "data-block-id": id(i) }, i * 100));
+const savedIds = () => (readingPlaceOf(scroller) as unknown as { candidates: { id: string }[] }).candidates.map(({ id }) => id);
+
+it("leaving in the same frame as a scroll saves the scrolled place", async () => {
+  hundred();
+  const release = holdReadingPlace(scroller);
+  await userScroll(2_000);
+  scroller.scrollTop = 5_000;
+  scroller.dispatchEvent(new Event("scroll")); // its frame has not run
+  expect(readingPlaceOf(scroller)).toMatchObject({ candidates: { 0: { id: "b50", offset: 0 } } });
+  release();
+});
+
+it("finds a replaced row at its own copy, not at an earlier copy of the same block", async () => {
+  const old = hundred(i => i === 5 || i === 50 ? "twice" : `b${i}`)[50];
+  const release = holdReadingPlace(scroller);
+  await userScroll(5_000);
+  old.replaceWith(row({ "data-block-id": "twice" }, 5_000));
+  await settle();
+  expect(top).toBe(5_000);
+  release();
+});
+
+it("a row that outlives the first one keeps the offset it had last", async () => {
+  const rows = hundred();
+  const release = holdReadingPlace(scroller);
+  await userScroll(2_000);
+  shift(2_100, 200); // the first row grew
+  resized();
+  const before = offsetOf(rows[21]);
+  rows[20].remove();
+  await settle();
+  expect(offsetOf(rows[21])).toBe(before);
+  release();
+});
+
+it("does not take back, after a touch, what the finger was shown", async () => {
+  hundred();
+  const release = holdReadingPlace(scroller);
+  await userScroll(2_000);
+  scroller.dispatchEvent(new Event("touchstart", { bubbles: true }));
+  shift(1_000, 300);
+  resized();
+  scroller.dispatchEvent(new Event("touchend", { bubbles: true }));
+  scroller.dispatchEvent(new Event("scrollend", { bubbles: true }));
+  resized();
+  await settle();
+  expect(top).toBe(2_000);
+  release();
+});
+
+it("saves the cards in view of every column of a board", async () => {
+  for (let c = 0; c < 3; c++) {
+    const column = row({}, 0);
+    column.getBoundingClientRect = () => ({ top: -top, bottom: 4_000 - top, height: 4_000 } as DOMRect);
+    for (let i = 0; i < 40; i++) column.append(row({ "data-block-id": `c${c}-${i}` }, i * 100));
+  }
+  const release = holdReadingPlace(scroller);
+  await userScroll(1_000);
+  expect(new Set(savedIds().map(id => id.slice(0, 2)))).toEqual(new Set(["c0", "c1", "c2"]));
+  release();
+});
+
+/** A query shown as a board, its columns starting together and ending apart. */
+function board(...sizes: number[]) {
+  return sizes.map((size, c) => {
+    const column = row({}, 0);
+    column.getBoundingClientRect = () => ({ top: tops.get(column)! - top, bottom: tops.get(column)! + size * 100 - top, height: size * 100 } as DOMRect);
+    for (let i = 0; i < size; i++) column.append(row({ "data-block-id": `c${c}-${i}` }, i * 100));
+    return column;
+  });
+}
+
+it.each([[60, 5, 5], [5, 60, 5], [5, 5, 60]])("holds the reader's card on a board with columns of %i, %i and %i results", async (...sizes) => {
+  const columns = board(...sizes);
+  const release = holdReadingPlace(scroller);
+  await userScroll(2_000);
+  const card = columns[sizes.indexOf(60)].children[20];
+  shift(0, 300); // the text above the board grew
+  resized();
+  expect(offsetOf(card)).toBe(0);
+  release();
+});
+
+it("comes back to the card that was on top of a board whose columns end apart", async () => {
+  board(60, 5, 5);
+  const release = holdReadingPlace(scroller);
+  await userScroll(2_000);
+  const place = readingPlaceOf(scroller)!;
+  release();
+  scroller.replaceChildren(); tops.clear(); top = 0;
+  board(60, 5, 5);
+  expect(place.target(scroller)).toBe(2_000);
+});
+
+it("keeps a partly scrolled journal title beside its page buttons", async () => {
+  const wrapper = document.createElement("div");
+  wrapper.style.display = "contents";
+  const title = row({ class: "journal-title" }, 990, "h1");
+  title.textContent = "Dec 22nd, 2026";
+  wrapper.append(title);
+  scroller.append(wrapper);
+  row({ class: "page-title-actions" }, 990);
+  const release = holdReadingPlace(scroller);
+  await userScroll(1_000);
+  expect(savedIds()).toEqual(["Dec 22nd, 2026"]);
+  release();
+});
+
+it("keeps a journal title whose wrapper has no box of its own", async () => {
+  row({ "data-block-id": "above" }, 900);
+  const wrapper = document.createElement("div"); // `.page-title-main`: a contents box measures 0 by 0
+  wrapper.style.display = "contents";
+  const title = row({ class: "journal-title" }, 1_020, "h1");
+  title.textContent = "Dec 22nd, 2026";
+  wrapper.append(title);
+  scroller.append(wrapper);
+  row({ "data-block-id": "below" }, 1_200);
+  const release = holdReadingPlace(scroller);
+  await userScroll(1_000);
+  expect(savedIds()).toEqual(["Dec 22nd, 2026", "below"]);
+  release();
+});
+
+it("a scroll measures the rows near the view, not the page", async () => {
+  let measured = 0;
+  for (let i = 0; i < 2_000; i++) {
+    const el = row({ "data-block-id": `b${i}` }, i * 100), rect = el.getBoundingClientRect;
+    el.getBoundingClientRect = () => { measured++; return rect(); };
+  }
+  height = 200_000;
+  const release = holdReadingPlace(scroller);
+  await userScroll(150_000);
+  measured = 0;
+  await userScroll(150_100);
+  expect(measured).toBeGreaterThan(0);
+  expect(measured).toBeLessThanOrEqual(24); // the page has 2,000 rows
   release();
 });

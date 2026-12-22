@@ -43,7 +43,7 @@ fn submit_bytes_equal_the_desktop_hosts() {
         dto.blocks[0].raw.push_str(" edited");
         dto.blocks.remove(1);
         let (desktop, _) =
-            tine_engine::serialize_host_input(&store, &id.file(), &dto, Some(old.as_bytes()))
+            tine_engine::serialize_host_input(&store, &id.file(), &dto, Some(old.as_bytes()), None)
                 .unwrap();
         let rev = probes::rev_u64(memory.rev());
         let (browser, change, _) = memory.submit_page(&id, &dto, true).unwrap();
@@ -66,7 +66,7 @@ fn submit_bytes_equal_the_desktop_hosts() {
         // A creation: no old text on either side.
         let fresh = PageId::from(rel.replace("pages/", "pages/New "));
         let (desktop, _) =
-            tine_engine::serialize_host_input(&store, &fresh.file(), &dto, None).unwrap();
+            tine_engine::serialize_host_input(&store, &fresh.file(), &dto, None, None).unwrap();
         assert_eq!(memory.submit_page(&fresh, &dto, true).unwrap().0, desktop);
     }
     // Refusals are the host's and write nothing: a Guide DTO, a path that
