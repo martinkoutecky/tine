@@ -3,15 +3,17 @@
 //! and observed mtimes, plus the read evaluator's eager indexes — captured for
 //! the checkpoint file and installed back at launch without rebuilding any of
 //! it. The file format, the writer and the launch path live in
-//! `store/checkpoint.rs`. The dump is deliberately dumb: whatever the published
-//! generation holds is written and loaded whole, including its lazily built
+//! `store/checkpoint.rs`. The dump is deliberately dumb: what the published
+//! generation holds is written and loaded, including its lazily built
 //! half ([`DerivedState`]: referenced names, alias tables, the
 //! query index and both memos) in whatever state it is at capture: built
-//! parts are written, unbuilt parts stay unbuilt. A loaded generation is then
+//! parts are written, unbuilt parts stay unbuilt. One exception: memo answers
+//! from a page whose runtime ids a restart would not reproduce are dropped
+//! before writing (`prepare_launch_memos`). A loaded generation is then
 //! carried across the launch diff by the same rules as any published one
-//! (`ReadSnapshot::capture`, `carry_memos_from`); nothing here decides
-//! validity. The graph-level `find_entry_cache` is not part of the published
-//! generation and is not written.
+//! (`ReadSnapshot::capture`, `carry_memos_from`). The graph-level
+//! `find_entry_cache` is not part of the published generation and is not
+//! written.
 use super::*;
 use persistent::EntryListParts;
 use tine_base::format::Format;

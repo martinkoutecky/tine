@@ -1,7 +1,7 @@
 // UI-GH746-REFRESH-ROUNDS-DO-NOT-PILE-UP (related to GH #746): while a key is
 // held the page is published about once a second, and 700 ms after each
 // publication the broad refresh made whole-graph views refetch. The host
-// never cancels a superseded read, so once a refresh round took longer than the
+// does not cancel a superseded read, so once a refresh round took longer than the
 // publication interval the rounds overlapped and piled up, and typing stalled
 // more and more. Now at most one save-driven round is in flight: publications
 // during it coalesce into exactly one trailing bump, after the last of them.

@@ -456,7 +456,7 @@ pub trait WriteEngine {
     fn page_plan(&self, kind: Option<crate::EditKind>) -> PagePlan<'_>;
 
     /// Stage a byte-exact copy of `old`, the bytes of a conflicted page file
-    /// `file`, under `logseq/.tine-trash/conflicts/<stamp>__markers__<name>`
+    /// `file`, under `logseq/.recycle/<stamp>__markers__<path>`
     /// (no-replace, fsync'd), before a host operation resolves them (DESIGN
     /// §3.4 pre): a crash leaves the old file plus its copy, or the resolved
     /// file plus the copy, never a lost side. A refused operation leaves the
@@ -600,7 +600,7 @@ impl<'a> PagePlan<'a> {
     /// No disk I/O until the page host runs the plan. `ResolvingMarkers` is the
     /// one save allowed to replace a file carrying VCS conflict markers
     /// (R-VCS-MARKERS): the host first stages a byte-exact copy of the old file
-    /// under `logseq/.tine-trash/conflicts/<stamp>__markers__<name>` (one extra
+    /// under `logseq/.recycle/<stamp>__markers__<path>` (one extra
     /// write + fsync of the old bytes). A refused operation leaves that copy.
     /// The host's cost includes page bytes and O(P) graph metadata on
     /// publication.

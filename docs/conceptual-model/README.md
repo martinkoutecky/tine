@@ -147,14 +147,14 @@ concurrent edits belong to the storage composition.
 
 ## Executable checks
 
-- `tine-core/src/cm_check`: independent expected observations and comparison.
-- `tine-store/src/transaction/model_check.rs`: P2/P3 on final staged bytes,
+- `tine-names/src/cm_check`: independent expected observations and comparison.
+- `tine-engine/src/transaction/model_check.rs`: P2/P3 on final staged bytes,
   before any guarded write.
 - `tine-ops/tests/cm_witness.rs`: K's requests through the real
   offer, host and writers; expected paths and observations come from the model
   fixture. Refusals preserve file bytes. Deliberately wrong output rows are
   injected into the checker rather than treated as refused user requests.
-- The shared fixture is `crates/tine-core/src/cm_check/witness-fixtures-r6.json`,
+- The shared fixture is `crates/tine-names/src/cm_check/witness-fixtures-r6.json`,
   a byte copy of K's generated header-key matrix: 35 name requests, one physical
   merge control, 17 negatives, and four negative-answer annotations.
 - `cm_requests`, `cm_touched`, `cm_report`, `cm_settings`, `cm_merge_o6`,
@@ -176,8 +176,8 @@ refuses on a folding filesystem and permits the distinct path otherwise.
 No unlisted skip or zero-row run passes.
 
 ```bash
-cargo test -p tine-graph-features --test integration cm_witness
-cargo test -p tine-core cm_check
+cargo test -p tine-ops --test integration cm_witness
+cargo test -p tine-names cm_check
 CM_REQUIRE_BRIDGE=1 CM_STATIC_BRIDGE=/path/to/cm-bridge-k \
   cargo test -p tine-store --lib conceptual_model_conformance
 ```

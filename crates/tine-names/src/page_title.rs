@@ -4,8 +4,8 @@ use tine_base::format::Format;
 use tine_text::block_text::text_format;
 use tine_text::page_header::{markdown_property_line, page_header_text, title_property_in};
 
-/// First nonempty `title::` in the preamble; Org also accepts `#+title:` and
-/// `:title:`. The preamble is exactly the page model's `pre_block`: the text
+/// The preamble's title, when nonempty: Markdown's `title::`, Org's `#+title:`
+/// or `:title:`. The preamble is exactly the page model's `pre_block`: the text
 /// before the first block-opening line as the outline authority
 /// (`tine_text::doc`, lsdoc) reads it. A leading unbulleted `# heading` is
 /// a block, so a `title::` under it is that block's property, not the page's

@@ -2,16 +2,18 @@
 
 Prior decisions: follow D-20261107-MC3 §9 and ADR 0079 first-parent attribution.
 
-Hovering a block bullet adds last-change information to its existing gesture
-tooltip. Desktop bullets reuse the clock badge's tooltip surface so asynchronously
+Resting the pointer on a block bullet for 500 ms opens its gesture tooltip and
+adds last-change information to it; the history is read then, and leaving sooner
+reads nothing. Desktop bullets reuse the clock badge's tooltip surface so asynchronously
 loaded dates update visibly; there is no competing native-title popup. A committed
 block shows its newest body-changing commit's timestamp,
 formatted in local time using `Date.toLocaleString()` (the Settings convention).
-A changed or never-committed body says **Changed, not yet committed**. A graph
-outside git says **Unknown**. An older unresolved lineage says **Unknown —
-history limit reached**. No creation time or graph property is stored.
-Fallback reference rows whose current source is unavailable also say **Unknown**;
-loaded live references and embeds use their source page's current snapshot.
+A changed or never-committed body says **Changed, not yet committed**. A block
+with no date (a graph outside git) shows the gesture help alone. An older
+unresolved lineage says **Unknown — history limit reached**. No creation time or
+graph property is stored. Fallback reference rows whose current source is
+unavailable show the gesture help alone; loaded live references and embeds use
+their source page's current snapshot.
 
 `get_page_last_changed(path, current_text)` takes a graph-relative path and the
 existing unsaved-inclusive page snapshot. It returns tagged facts keyed by

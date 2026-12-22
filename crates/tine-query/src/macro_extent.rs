@@ -109,7 +109,7 @@ fn protected_end(text: &str, at: usize, edn: bool) -> Option<usize> {
 }
 
 /// Index just past an EDN double-quoted string opening at `at`; end of input if
-/// unterminated. Only `\` escapes the next byte (`edn.ts::strClose`).
+/// unterminated. Only `\` escapes the next byte.
 fn edn_string_end(text: &str, at: usize) -> usize {
     tine_base::edn::string_end(text, at).unwrap_or(text.len())
 }
@@ -134,8 +134,8 @@ pub(super) fn sql_quoted_end(text: &str, at: usize, quote: u8) -> usize {
 }
 
 /// Index just past a `[[page ref]]` opening at `at`; end of input if
-/// unterminated. Page refs do not nest, so the first `]]` closes it
-/// (`edn.ts::pageRefEnd`) — which is what makes `[[a}}b]]` opaque to the scan.
+/// unterminated. Page refs do not nest, so the first `]]` closes it, which is
+/// what makes `[[a}}b]]` opaque to the scan.
 pub(super) fn page_ref_end(text: &str, at: usize) -> usize {
     match text[at + 2..].find("]]") {
         Some(offset) => at + 2 + offset + 2,
@@ -163,7 +163,7 @@ pub struct MacroExtent {
 
 /// The first query macro in `raw`, or `None`.
 ///
-/// Brace-, string- and page-ref-aware (`edn.ts::queryMacroExtent`): a `}}`
+/// Brace-, string- and page-ref-aware: a `}}`
 /// inside a string, a nested `{…}` options map, or a `[[page]]` ref does not end
 /// it early — which is exactly what a lazy `/\{\{query.*?\}\}/` gets wrong.
 ///

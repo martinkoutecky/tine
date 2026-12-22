@@ -299,13 +299,13 @@ export function fullWidthRefReplace(value: string, caret: number): { value: stri
  *  `fullWidthRefReplace` and the selection wrap produce (`【` → `]`, `（` → `)`). */
 const FULL_WIDTH_CLOSERS: Readonly<Record<string, string>> = { "】": "]", "）": ")" };
 
-/** GH #53: typing through a full-width closer, like `autoPairEdit` does for `]`.
+/** GH #53: typing through a full-width closer, like `autoPairInsertOnInput` does for `]`.
  *  `【【` becomes `[[]]` with the caret inside; typing `】` there must step over
  *  the ASCII `]` already after the caret, not leave `[[x】]]`. `value`/`caret` are
  *  the finalized post-input state, the typed `】` sitting just before the caret.
  *  The typed character is dropped and the caret steps over the existing closer
- *  (the same edit `autoPairEdit` makes for an ASCII `]`). `）` mirrors the ASCII
- *  `)`, which the opt-in auto-pairing (`autoPairInsertOnInput`'s skip-over) steps
+ *  (the same edit `autoPairInsertOnInput` makes for an ASCII `]`). `）` mirrors the ASCII
+ *  `)`, which the optional auto-pairing (`autoPairInsertOnInput`'s skip-over) steps
  *  over and the always-on path does not, so it steps over only when
  *  `autoPairingOn`. Nothing happens unless the character after the caret is the
  *  matching ASCII closer, so a full-width closer typed anywhere else stays text. */

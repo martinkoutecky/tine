@@ -248,6 +248,10 @@ the checkpoint is rewritten only on the existing cadence, one file per write.
     for Ready too. It only offers candidates; each trash is re-checked by
     `check_orphan_asset` under the writer.
 
+  2026-12-22: `whole_graph_reconciled` is gone; a read that must not answer from
+  the checkpoint uses `Store::view(Purpose::Lookup)` or `Store::plan_view`, which
+  wait for the launch diff.
+
   Every other graph-wide read may answer from the served checkpoint before
   Ready. The host opts in through `OpenOptions::launch_checkpoint`, a file in
   its app-data directory, never under the graph root.

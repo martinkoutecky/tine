@@ -248,6 +248,11 @@ mod journal_guide_tests {
         assert!(context.contains("**Open current page in right sidebar**"));
         assert!(context.contains("**Open today's journal in right sidebar**"));
         assert!(context.contains("neither has a key until you assign one"));
+        assert!(context.contains("**Alt-click** any `[[link]]`"));
+        let reference = include_str!("templates/pages-links-references-search.md");
+        assert!(reference
+            .contains("**Ctrl/Cmd+click** or **middle-click** opens it in a background tab"));
+        assert!(reference.contains("**Alt+click** opens it in the other pane"));
     }
 
     #[test]
@@ -304,9 +309,9 @@ mod journal_guide_tests {
             "**Replace with**",
             "**Replace all**",
             "as one **Undo** step",
-            "a link's address and hidden properties such as `id::` are never changed",
+            "a link's address (unless a property row shows it as plain text) and hidden properties such as `id::` are never changed",
             "A footnote's name changes only with **Replace all**",
-            "the file path in an `icon::` property stays as it is",
+            "a bare file path in an `icon::` property stays as it is",
             "**⋯** menu → **Find in page**",
         ] {
             assert!(
@@ -351,6 +356,7 @@ mod journal_guide_tests {
             "Ctrl/Cmd+Shift+V",
             "Option+Shift+Cmd+V",
             "Edit → Paste and Match Style",
+            "except while a word is being composed",
             "Paste as link",
             "Duplicate block below (with children)",
             "Duplicate block above (with children)",
@@ -699,6 +705,9 @@ mod journal_guide_tests {
         assert!(files.contains("offers the original asset file"));
         assert!(files.contains("hover over **Preview unavailable** to use **Copy image**"));
         assert!(files.contains("`{{img ...}}` image macros"));
+        assert!(files.contains(
+            "On Linux under X11, a photo whose PNG is over 16 MB is copied as a file only"
+        ));
         assert!(files
             .contains("image viewer keeps copying the original file after an outside asset edit"));
         assert!(files.contains("Missing files keep their missing-image placeholder"));
@@ -1036,6 +1045,9 @@ mod rename_guide_tests {
         assert!(tips.contains("**Ctrl+Y** also redoes on Windows and Linux"));
         assert!(tips.contains("and **Cmd+Y** on macOS, as in Logseq"));
         assert!(tips.contains("remapping Redo replaces both"));
+        assert!(tips.contains("names the page where the newer step has to go first"));
+        assert!(tips.contains("starts a new range from where you began"));
+        assert!(tips.contains("closes an open block menu"));
     }
 
     #[test]
@@ -1213,7 +1225,8 @@ mod rename_guide_tests {
             "**Last changed**",
             "local date and time",
             "**Changed, not yet committed**",
-            "**Unknown**",
+            "Rest the pointer on a block's **bullet** for half a second",
+            "the box shows only the click hints",
             "**Unknown — history limit reached**",
             "500 first-parent commits",
             "stores no creation or update properties",

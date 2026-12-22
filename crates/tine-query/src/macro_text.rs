@@ -7,11 +7,9 @@
 //! 1. **Where does the trailing options map begin?** [`split_trailing_map`] —
 //!    the shared span reader for EDN, with a lexical TQL boundary taking the input
 //!    language family so a TQL `'{'` literal and an EDN `"{"` string are both
-//!    protected by the rules of their own grammar. After this wave nothing
-//!    outside `query_parse` splits a query argument.
-//! 2. **Where does a macro's raw extent run?** [`query_macro_extent`] — the
-//!    transcription of `edn.ts::queryMacroExtent` (`:43-86`). **Raw bytes, not
-//!    reconstructed AST arguments, are the query transport:** upstream
+//!    protected by the rules of their own grammar.
+//! 2. **Where does a macro's raw extent run?** [`query_macro_extent`]. **Raw
+//!    bytes, not reconstructed AST arguments, are the query transport:** upstream
 //!    `macro_args` splits on commas and the macro parser stops before the first
 //!    `}`, so `{{tine-query @block and content = 'a,b'}}` comes back from the
 //!    document parser as the two fragments `@block and content = 'a` and `b'`.
@@ -48,15 +46,14 @@ use super::{macro_dialect, FormFamily};
 /// Split a macro argument into its form and the trailing balanced `{…}` options
 /// map, INCLUDING the braces and verbatim (EDN comments and all).
 ///
-/// The transcription of `src/query/edn.ts:89`, widened per §4.3.1: the family
-/// chooses the literals that protect the opening brace, and the map is only
-/// split off **when a nonempty form precedes it**, so a whole advanced
-/// `{:query … :inputs …}` map is the FORM and never mistaken for options
-/// (§4.4, X4).
+/// The family chooses the literals that protect the opening brace (§4.3.1), and
+/// the map is only split off **when a nonempty form precedes it**, so a whole
+/// advanced `{:query … :inputs …}` map is the FORM and never mistaken for
+/// options (§4.4, X4).
 ///
-/// Both parts come back trimmed, exactly as the TypeScript helper trims them:
-/// the map's own extent is unaffected (it starts at `{` and ends at `}`), and
-/// re-emitting `form + " " + options` is then idempotent. An argument above the
+/// Both parts come back trimmed: the map's own extent is unaffected (it starts
+/// at `{` and ends at `}`), and re-emitting `form + " " + options` is then
+/// idempotent. An argument above the
 /// shared 64 KiB source ceiling is returned unchanged as the form, with empty
 /// options; the parser refuses it before calling this splitter. Cost is linear
 /// in the admitted argument length, with no I/O or failure path.

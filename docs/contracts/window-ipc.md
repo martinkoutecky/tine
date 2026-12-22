@@ -1,6 +1,6 @@
 # Window IPC
 
-The window uses `Backend` from `src/backend.ts` for the native app, browser
+The window uses `Backend` from `src/interface/backend.ts` for the native app, browser
 preview, and published exports. The Rust functions registered in
 `src-tauri/src/lib.rs` define the native command names, wire arguments, and
 successful results. The `ipc_types_are_current` test generates `src/interface/ipc.gen.ts`
@@ -22,7 +22,7 @@ The native methods issue one call and return its promise. Ordering,
 graph-binding leases, refresh tracking, error translation, and diagnostics
 pass through the common native dispatch. Handwritten methods handle window
 policy such as search sequencing, byte limits, provenance callbacks,
-and file consent. The interface declarations in `backendInterface.ts` carry the
+and file consent. The interface declarations in `src/interface/backend.ts` carry the
 window's stricter inputs, projected reads, browser result variants, and
 optional capabilities. Published exports and the browser preview use the
 same surface with their own answers and refusals.

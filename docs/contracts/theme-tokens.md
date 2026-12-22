@@ -113,7 +113,7 @@ beats a preset). Typography is chosen apart from colors and style
 (`theme.composition.v1`, key `typography`, written only when chosen); choosing
 none, uninstalling the package or revoking it restores Tine's own fonts. The
 "not installed" hint on an installed row is a canvas width probe of the first
-family of each stack (`src/themes/fontAvailability.ts`), done per family name
+family of each stack (`src/prefs/themes/fontAvailability.ts`), done per family name
 once and only for the rows shown; a device that cannot measure shows no hint.
 
 ## 3. Internal `--tine-*` variables (not public)
@@ -123,10 +123,10 @@ without a CHANGELOG entry; a custom.css that sets them is unsupported.
 
 | Variable | What it is |
 |---|---|
-| `--tine-main-content-max-width` | Set inline by Settings > Standard page width (`src/contentWidth.ts`); not a documented knob, use `--tine-content-width` |
+| `--tine-main-content-max-width` | Set inline by Settings > Standard page width (`src/prefs/contentWidth.ts`); not a documented knob, use `--tine-content-width` |
 | `--tine-wide-content-max-width` | Same, for Wide mode |
 | `--tine-editable-font-user` | What you set `--tine-editable-font` to, copied at the root so the editorial typography preset can fall back to it before its own serif face (`src/styles/theme.css`, `src/styles/themePresentation.css`) |
-| `--tine-typography-line-height` | The block line height a theme package's API 0.3 `typography.blockLineHeight` declares (an even `px` value, 20 to 48), set by the host in the `#tine-theme` element and read as the fallback-carrying source of `--ls-block-line-height` (`src/styles/app.css`, `src/styles/themePresentation.css`, `src/themes/typography.ts`). To change the line box yourself in `custom.css`, set `--ls-block-line-height` |
+| `--tine-typography-line-height` | The block line height a theme package's API 0.3 `typography.blockLineHeight` declares (an even `px` value, 20 to 48), set by the host in the `#tine-theme` element and read as the fallback-carrying source of `--ls-block-line-height` (`src/styles/app.css`, `src/styles/themePresentation.css`, `src/prefs/themes/typography.ts`). To change the line box yourself in `custom.css`, set `--ls-block-line-height` |
 | `--tine-editable-emoji-font` | The emoji face of the editable stack, chosen per platform in `src/styles/editableEmoji.css` (crash guard) |
 
 ## 4. `logseq/custom.css` itself
@@ -188,7 +188,7 @@ without a CHANGELOG entry; a custom.css that sets them is unsupported.
 ## 5. Style knobs (Settings > Appearance > Fine-tuning)
 
 Visual details that would otherwise each need a Settings toggle are rows of one
-table, `KNOBS` in `src/styleKnobs.ts` (GH #610 item 3). Settings renders the
+table, `KNOBS` in `src/prefs/styleKnobs.ts` (GH #610 item 3). Settings renders the
 table; the table's rows are the contract, the Guide page names each one.
 
 - **Same variables, not new ones.** A variable knob sets a public token of
@@ -210,7 +210,7 @@ table; the table's rows are the contract, the Guide page names each one.
 ## 6. Transient state classes
 
 Classes a stylesheet cannot derive from the page's state, promised to theme
-authors (D-20261019-QC(6), discussion #714). `src/justToggled.ts` is the only
+authors (D-20261019-QC(6), discussion #714). `src/actions/justToggled.ts` is the only
 writer.
 
 - **`just-toggled`** on a task's `.block-task-checkbox` and `.block-marker` for

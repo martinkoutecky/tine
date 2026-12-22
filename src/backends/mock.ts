@@ -171,7 +171,7 @@ export function mockBackend(options: MockOptions = {}): Backend {
       return "/mock";
     },
     graphBindingGeneration: () => 1,
-    // The bundled Guide is native content (crates/tine-guide); the preview has none, as a published export.
+    // The bundled Guide is native content (crates/tine-ops/src/guide); the preview has none, as a published export.
     async guidePages() {
       return [];
     },

@@ -65,7 +65,7 @@ const ALLOW_TAG_ATTR = (attr: string, tag: string): boolean =>
 // OG's DOMPurify default keeps `style` on hiccup/raw HTML, which is how Logseq users
 // write `[:span {:style "color: red"} "x"]`. Tine keeps only colour declarations, so a
 // shared note can recolor text but never position, resize, hide or fetch anything.
-// The rule is the export sanitizer's (`color_only_style` in tine-core's html_sanitize,
+// The rule is the export sanitizer's (`color_only_style` in tine-names' html_sanitize,
 // through wasm), so the app and a published page keep the same declarations.
 
 /** The colour declarations each `style` value keeps ("" if none), in order: one

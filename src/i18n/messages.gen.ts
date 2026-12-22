@@ -94,7 +94,6 @@ export interface MessageArgs {
   "block-last-changed-date": { "date": string | number };
   "block-last-changed-limit": {};
   "block-last-changed-uncommitted": {};
-  "block-last-changed-unknown": {};
   "block-link-copy-copied": { "count": number; "kind": string | number };
   "block-link-copy-copied-tine-link": {};
   "block-link-copy-couldn-t-copy-block-save-or-clipboard-write": { "kind": string | number };

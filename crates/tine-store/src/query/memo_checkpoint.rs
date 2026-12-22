@@ -1,8 +1,8 @@
 //! The query memo in launch-checkpoint form (storage spec §7.6, ADR 0070):
-//! the memo of the captured generation, written whole and loaded back as that
-//! generation's memo. The launch diff then carries it exactly as any
-//! publication carries a memo (`ReadSnapshot::carry_memos_from`); nothing
-//! here decides validity.
+//! the memo of the captured generation, written and loaded back as that
+//! generation's memo, less the entries [`MemoState::exclude_sources`] drops
+//! before writing. The launch diff then carries it exactly as any publication
+//! carries a memo (`ReadSnapshot::carry_memos_from`).
 //!
 //! Result DTOs keep their JSON shape (internally tagged and flattened serde
 //! forms that a positional format cannot read), so they travel as JSON text

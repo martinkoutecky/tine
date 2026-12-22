@@ -2,7 +2,7 @@
 
 A live query table displays the query engine's complete statistics, including
 the complete ordered semantic sample before display or table filtering. The
-Sample setting limits the query before statistics are computed. `Macro.tsx`
+Sample setting limits the query before statistics are computed. `QueryMacro.tsx`
 supplies statistics and the executed view to `SheetTable`; the current view and `apply` callback own edits.
 `queryTableFooter` adapts one property column and owns its ordered edit.
 `querySummary` is the only formatter of these backend statistics. Missing

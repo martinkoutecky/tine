@@ -166,7 +166,7 @@ P        = gzip (RFC 1952) of the UTF-8 share document
   their blocks recursively, entries, backlink groups, reference counts,
   aliases, icons, and each query record's fields; the query IR inside a record
   only as an object), so a damaged document is refused before the reader
-  starts, never crashes it later (`admitShape` in `quickShare.ts`).
+  starts, never crashes it later.
 - `snapshot` is the published snapshot, schema 1, that the published reader
   already renders (`PublishedSnapshot` in `publishedBackend.ts`; written by
   `publish_query::snapshot_at`). Its `exported_at` equals `created_at`.
@@ -239,8 +239,7 @@ build graph (closure, below). The same field is written by the static export
   `:journal/file-name-format` (the two configuration values a snapshot carries
   on purpose; the reader's date parser needs them) and the days whose journal
   has content.
-- Reader: links and `[[` destinations use the rows' `link`
-  (`inventoryRows.ts linkTargetIn`, the app's own reader); a named route uses
+- Reader: links and `[[` destinations use the rows' `link`; a named route uses
   `navigationTarget`; `getPage` / `resolvePage(name, kind)` read the row's
   `target` or a `resolve` entry; `getPageByPath` reads the exact file; a
   permalink `#…/page/<name>` opens what `[[<name>]]` opens. A name no table
@@ -249,29 +248,28 @@ build graph (closure, below). The same field is written by the static export
   (a later viewer that also understands `v: 2` still reads `v: 1`). A change
   to a table writes a new `v`; a viewer that does not know it reads the
   document as one without `answers`.
-- **Admission.** A recognized `v: 1` is admitted field by field like the rest
-  (`admitPublishedAnswers` in `publishedAnswers.ts`, called by `admitShape` and
-  the static loader): row shapes, and every `existing` id, `others` id and
+- **Admission.** A recognized `v: 1` is admitted field by field like the rest:
+  row shapes, and every `existing` id, `others` id and
   alias owner must be the path of a page in the snapshot. A damaged recognized
   field refuses the document as damaged (threat: malformed input, a truncated
   or corrupted file or a defective writer); it is never read as legacy.
   Unknown keys inside `answers` are ignored, and `answers` counts against the
   depth and size caps like any data.
-- **Legacy.** A document without a recognized `answers` is answered by
-  `upgradeLegacySnapshot` (`publishedLegacy.ts`, the declared I-12 exception:
+- **Legacy.** A document without a recognized `answers` is answered by an
+  upgrade step in the viewer (the declared I-12 exception:
   generation-1 snapshots written before `answers` carry no Rust answer; retire
   with `/s/1/`). It reproduces the reader before `answers`, pinned by the
   frozen fixtures written before it (`pages`, `one-page`), with one addition:
   the inventory also lists each of the snapshot's `aliases` pairs whose name no
   exported page spells as the alias row Rust writes (target `alias` with the
   owner's path, `link` the owner's name and kind), so a link to an alias opens
-  its owner by the same reader (`linkTargetIn`), a journal's alias included.
+  its owner by the same reader, a journal's alias included.
   Nothing else in the old reading changes, and the writer is untouched.
 
 The frozen documents in the fixtures are the normative examples. The writer
 golden (`writer.json`, the document with runtime ids renumbered) must match a
 fresh writer run: an app-side DTO change that would alter generation 1 fails
-`quick_share_generation_1_fixtures_stay_readable` instead of shipping.
+`quick_share_generation_1_frozen_fixtures_stay_readable` instead of shipping.
 
 ## What a share holds (closure)
 
@@ -287,9 +285,7 @@ snapshot from a **private build graph** made of only those documents and the
 graph's `logseq/config.edn`. Backlinks, aliases, icons, block reference counts,
 baked queries and every `answers` table are answered by that graph, so no
 text of an unshared page reaches a share and nothing names, relates or reveals
-one: an unshared page has no influence on these answers (two graphs whose shared
-documents are identical write identical `answers`, whatever their other
-pages; `tests/published_answers.rs`). The answers are therefore the live
+one: an unshared page has no influence on these answers. The answers are therefore the live
 answers *of the shared pages*, which can differ from the whole graph's by
 design (an alias also declared by an unshared page opens the shared owner; an
 empty shared file whose name only an unshared page declares stays itself).

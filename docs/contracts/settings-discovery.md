@@ -7,7 +7,7 @@ consume these descriptors for their visible labels, descriptions and
 list of setting labels. Controls can supply rich description slots and current
 formatting arguments without redefining the catalog keys.
 
-Static descriptors live in `src/components/settingDefinitions.ts`. Style knobs,
+Static descriptors live in `src/prefs/view/settingDefinitions.ts`. Style knobs,
 media editors, built-in gallery themes, installed and community themes, and
 installed plugin settings use the descriptor adapters in `settingsDescriptor.ts`
 over their existing registries. Search reads a reactive snapshot, so installing

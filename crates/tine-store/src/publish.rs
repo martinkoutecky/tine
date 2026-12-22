@@ -3,7 +3,7 @@
 //! read-only O(colliding siblings); commit is O(output bytes + retirement),
 //! holds the writer lock and emits no page Change. It never mutates source pages.
 //! Create refuses a concurrent winner. Replace retires the current directory
-//! into logseq/.tine-trash/conflicts and reports it on success or later failure.
+//! into logseq/.recycle and reports it on success or later failure.
 //! Missing assets warn, copied bytes are caller-budgeted, and TooLarge refuses
 //! before commit. I/O errors may follow a completed rename: inspect named output
 //! and recovery before retrying. Windows directory sync is filesystem-dependent;
@@ -225,7 +225,7 @@ impl SiteWriter {
 
 /// A failed site export attempts to remove its unpublished stage. An early
 /// setup failure or cleanup error may leave it on disk. Any retired previous
-/// site remains under `logseq/.tine-trash/conflicts/`.
+/// site remains under `logseq/.recycle/`.
 #[derive(Debug)]
 pub struct PublishFailed {
     /// Error that prevented the new site from being published.

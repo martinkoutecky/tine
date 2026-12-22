@@ -3,8 +3,7 @@ import { normalizeFriendlyPageMatchScope, normalizeQueryDisplayDraft } from "./q
 import { registerRouteState, type QueryPresentation, type QueryRoute, type QueryRoutePatch } from "../navigation/leaf";
 export type { QueryRoutePatch };
 
-// The pure half of editing a query tab's route (split from router.ts along its seam: it
-// reads no router state). `router.ts` re-exports these names.
+// The pure half of editing a query tab's route: it reads no router state.
 
 /** The one reader of a query presentation; null is "unreadable". */
 export function normalizeQueryPresentation(value: unknown): QueryPresentation | null {

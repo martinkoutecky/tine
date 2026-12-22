@@ -33,5 +33,4 @@ seen-settings-forget = 忘记已看状态
 block-last-changed-date = 上次更改：{ $date }
 block-last-changed-uncommitted = 已更改，尚未提交
 block-last-changed-limit = 未知 — 已达到历史记录查询上限
-block-last-changed-unknown = 未知
 ui-failure-block-history = 无法读取此块的 Git 历史记录。

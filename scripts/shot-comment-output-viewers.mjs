@@ -5,6 +5,7 @@ import path from "node:path";
 import http from "node:http";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import { PUBLISHED_META_NAME, QUICK_SHARE_SNAPSHOT } from "../src/interface/wasm/lsdoc_wasm_bytes.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
 const artifacts = process.argv[2] || path.join(root, "target/artifacts/comment-output-1113");
@@ -21,9 +22,9 @@ const server = http.createServer((request, response) => {
   if (url.pathname === "/snapshot.json") { response.setHeader("Content-Type", "application/json"); response.end(url.searchParams.has("omitted") ? omitted : live); return; }
   if (url.pathname.endsWith(".html") || url.pathname === "/" || url.pathname === `/s/2/fixture/${gist}`) {
     const mode = url.searchParams.get("mode");
-    const snapshot = mode === "share" ? "quick-share:2" : mode === "omitted" ? "snapshot.json?omitted" : "snapshot.json";
+    const snapshot = mode === "share" ? QUICK_SHARE_SNAPSHOT : mode === "omitted" ? "snapshot.json?omitted" : "snapshot.json";
     response.setHeader("Content-Type", "text/html");
-    response.end(original.replace("<head>", `<head><meta name="tine-published" content="${snapshot}">`)
+    response.end(original.replace("<head>", `<head><meta name="${PUBLISHED_META_NAME}" content="${snapshot}">`)
       .replaceAll("./assets/", "/assets/")); return;
   }
   const file = path.resolve(dist, `.${decodeURIComponent(url.pathname)}`);

@@ -108,7 +108,7 @@ impl RenameMap {
     }
 
     /// Whether `raw` spells the name of a file links to which follow, as it is
-    /// or percent-encoded. O(bytes) per file, no parse.
+    /// or percent-encoded. O(bytes) for each moved file, no parse.
     pub fn spells_file(&self, raw: &str) -> bool {
         let spells = |raw: &str| {
             let folded = page_key(raw);

@@ -137,7 +137,7 @@ fn hex_escape(bytes: &[u8], index: usize) -> Option<u8> {
 
 /// JavaScript's `decodeURIComponent`: `None` when a `%` starts no escape or
 /// the decoded bytes are not UTF-8. The one Rust strict decoder: the link
-/// owner (`tine-core` `local_target`) asks it too; each caller keeps its own
+/// owner (`tine-names` `link::target`) asks it too; each caller keeps its own
 /// fallback. O(bytes).
 pub fn decode_uri_component(text: &str) -> Option<String> {
     let bytes = text.as_bytes();
@@ -159,7 +159,7 @@ pub fn decode_uri_component(text: &str) -> Option<String> {
 /// is not keeps its escape text as written. Other text is copied. A run holds
 /// only escaped bytes, and an unescaped character never continues an escaped
 /// lead byte (its first byte is not a continuation byte), so a run decodes on
-/// its own. The one Rust lenient decoder: asset liveness (`tine-core`
+/// its own. The one Rust lenient decoder: asset liveness (`tine-names`
 /// `asset_refs`) asks it too. O(bytes).
 pub fn decode_escapes_keeping_malformed(text: &str) -> String {
     let bytes = text.as_bytes();

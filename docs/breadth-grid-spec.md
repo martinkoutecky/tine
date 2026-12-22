@@ -116,8 +116,8 @@ it concretely.
 
 **Build bespoke.** Per the library survey: depend on nothing new. CSS Grid
 (`grid-template-*` with `fr` tracks + a drag handle) is the track-layout
-substrate; generalize Tine's existing ~12-line pointer resizers (sidebar, PDF
-pane in `src/App.tsx`; `installPaneTracker` in `src/ui.ts`). All split/dock/grid
+substrate; generalize Tine's existing ~12-line pointer resizers (sidebar and
+panes, in `src/App.tsx`). All split/dock/grid
 libraries own their own layout tree and would fragment this engine — reference
 only (study react-mosaic's split-tree model, dockview's drag-to-edge, TreeSheets
 for the recursive grid).
@@ -173,9 +173,9 @@ Both carriers of grid state exist in org: geometry = headline nesting (org's
 block tree), config = the block's `:PROPERTIES:` drawer (`:tine.view: grid`
 instead of `tine.view:: grid`). Verified against the parsers: lsdoc's org
 drawer keys reject only `:`/space/newline (`block_common.rs` `drawer_property`,
-matching mldoc `drawer.ml`), so dotted `tine.*` keys are legal; `tine-core`
+matching mldoc `drawer.ml`), so dotted `tine.*` keys are legal; `tine-text`
 reads org drawer properties through the same one-recognizer path as md
-(`doc.rs:99`); facets derive format-aware (`facetsOf(raw, format)`), so the
+(`doc.rs`); facets derive format-aware (`facetsOf(raw, format)`), so the
 engine reads fields identically on both. Empty cell = empty bullet in md
 (canonical form: bare `-`, NO trailing space) / bare `**` headline in org (both
 corpus-validated). The write side inherits org's existing gate: pages that fail
@@ -577,7 +577,7 @@ Grounded facts (code study, Jul 3 2026):
   the showcase, needs zero properties;
 - **discoverability**: `/table` · `/grid` · `/board` slash commands; a grid+kanban
   demo page in the onboarding welcome-graph templates
-  (`crates/tine-guide/src/templates/`);
+  (`crates/tine-ops/src/guide/templates/`);
 - the edge/selection interaction model + the **full §4.3 spreadsheet keyboard**
   (navigation, 2-D range-select, content-move, fill, TSV/indented-text clipboard);
 - automatic resize-to-content;

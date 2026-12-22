@@ -2667,7 +2667,7 @@ describe("save engine (persistence)", () => {
     expect(isConflicted("Test")).toBe(true);
     // Regression: deletePage used to flush-first and abort on the (impossible) flush,
     // so a conflicted page could be neither saved nor deleted. Delete IS a resolution;
-    // the on-disk version still goes to .tine-trash (recoverable).
+    // the on-disk version still goes to the trash (recoverable).
     expect(await deletePage("Test", "page")).toBe(true);
     expect(loadedPage("Test")).toBeUndefined();
   });

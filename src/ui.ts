@@ -103,8 +103,8 @@ export function setTypographyMode(m: TypographyMode) {
 
 // --- editor auto-pairing (ON by default, OG parity, GH #291): typing `(`/`[`/
 // `{`/`"`/backtick inserts the matching closer (caret between), wraps a selection,
-// types-through a closer, and Backspace deletes an empty pair. The always-on
-// OG-style `[[`→`[[]]` page-ref pairing is separate (autoPairEdit) and unaffected.
+// types-through a closer, and Backspace deletes an empty pair. The OG-style
+// `[[`→`[[]]` page-ref pairing and `]` type-through stay on without it.
 // Local editor pref: only an explicit opt-out is stored ("0"). ---
 export const [autoPairing, setAutoPairingSig] = createSignal(pref("autoPairing"));
 export function setAutoPairing(v: boolean) {

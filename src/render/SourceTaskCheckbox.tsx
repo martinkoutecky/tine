@@ -31,7 +31,9 @@ export type TaskToggleOutcome = "toggled" | "stale" | "missing" | "refused";
  * shows it (another view, device or editor changed the task meanwhile), nothing
  * is written and the rendered state catches up instead, so a click never
  * acts on a state the user did not see. Cost: one page read when the source page
- * is not loaded, plus O(page blocks) for the load and the reference resolution. */
+ * is not loaded, plus O(page blocks) for the load and the reference resolution;
+ * a result row that does not resolve yet also waits for the page's unsaved text
+ * to be saved. */
 export async function toggleTaskAtSource(ref: LoadedBlockRef, expectChecked: boolean, result?: ResultRow): Promise<TaskToggleOutcome> {
   const owner = bindingOwner();
   if (!(await loadSourcePage(ref, "The task was not changed."))) return "refused";

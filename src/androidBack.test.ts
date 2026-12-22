@@ -235,7 +235,7 @@ describe("GH #161 Android SafeBack owner", () => {
   it("registers the native Back owner for Android only, with every shipped target accounted for", () => {
     // AGENTS.md section 2: a platform cfg names all five shipped targets. Linux,
     // Windows and macOS have no Back gesture; iOS Back is the JS edge swipe
-    // (src/edgeSwipe.ts), so only Android has a native owner. A new
+    // (src/actions/edgeSwipe.ts), so only Android has a native owner. A new
     // `target_os` here must be a deliberate decision, not a forgotten target.
     const lib = readFileSync("src-tauri/src/lib.rs", "utf8");
     const nativePlugin = readFileSync("src-tauri/src/android_safe_back.rs", "utf8");

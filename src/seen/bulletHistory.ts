@@ -23,18 +23,23 @@ export function reportBlockHistoryFailure(error: unknown): void {
   reportUiFailure("block-history", error);
 }
 
+/** How long the pointer rests on a bullet before its box opens. */
+const BULLET_PAUSE_MS = 500;
+
 /** Add git history to an existing bullet title, in live and fallback rows.
- * One page snapshot/IPC on mouse enter; no reads during render. A fallback
- * without a loaded current source says Unknown rather than dating a DTO copy. */
+ * The box opens once the pointer has rested on the bullet: one page snapshot/IPC
+ * then, none while passing over, no reads during render. A fallback without a
+ * loaded current source shows no date rather than dating a DTO copy. */
 export function createBulletHistory(id: () => string | null, help: () => string) {
   // Only the hover's conditional tooltip reads the date. Resting bullets keep
-  // just their hover signal; allocate the answer signal before showing it.
+  // just their hover signal; allocate the answer signal when the box opens.
   let changed: ReturnType<typeof createSignal<BlockLastChanged | null>> | undefined;
   const [visible, setVisible] = createSignal(false);
   let sequence = 0;
-  onCleanup(() => sequence++);
-  const enter = () => {
-    if (touchPrimary()) return;
+  let pause: ReturnType<typeof setTimeout> | undefined;
+  const cancel = () => { clearTimeout(pause); sequence++; };
+  onCleanup(cancel);
+  const open = () => {
     changed ??= createSignal<BlockLastChanged | null>(null);
     const setChanged = changed[1];
     setChanged(null);
@@ -53,14 +58,18 @@ export function createBulletHistory(id: () => string | null, help: () => string)
       setChanged(at?.changed ?? { kind: "unknown" });
     }, error => { if (owner()) reportBlockHistoryFailure(error); });
   };
+  const enter = () => {
+    if (touchPrimary()) return;
+    cancel();
+    pause = setTimeout(open, BULLET_PAUSE_MS);
+  };
   const text = () => {
     const date = changed?.[0]();
-    if (!date) return help();
+    if (!date || date.kind === "unknown") return help();
     const info = date.kind === "committed" ? t("block-last-changed-date", { date: new Date(date.time * 1000).toLocaleString() })
-      : date.kind === "uncommitted" ? t("block-last-changed-uncommitted")
-      : date.kind === "history_limit" ? t("block-last-changed-limit") : t("block-last-changed-unknown");
+      : date.kind === "uncommitted" ? t("block-last-changed-uncommitted") : t("block-last-changed-limit");
     return `${info}\n${help()}`;
   };
   return { text, visible: () => visible() && !touchPrimary(), nativeTitle: () => touchPrimary() ? help() : undefined,
-    enter, leave: () => { sequence++; setVisible(false); } };
+    enter, leave: () => { cancel(); setVisible(false); } };
 }

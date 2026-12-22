@@ -5,9 +5,9 @@ import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
 import { createBulletHistory } from "../seen/bulletHistory";
 import { beginDrag, bulletDragMoved, takeBulletPress } from "../actions";
 
-/** The outline's bullet and shared clock tooltip. Git dates load only on
- * mouse hover, using the source block's page even inside embeds/references.
- * Work: one page snapshot/IPC per hover, no history work on backend cache hits. */
+/** The outline's bullet and shared clock tooltip. Git dates load only when the
+ * pointer rests on the bullet, using the source block's page even inside embeds/references.
+ * Work: one page snapshot/IPC per opened box, no history work on backend cache hits. */
 export function BlockBullet(props: { id: string; owner: string; closed: boolean; order: string | number | null; open: () => void }) {
   const history = createBulletHistory(() => props.id,
     () => t("editor-block-click-to-zoom-shift-click-sidebar-ctrl-cmd-click-or-middle-click-new-tab-alt-click-other-pane-drag-to-move"));
