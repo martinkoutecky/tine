@@ -14,6 +14,13 @@ import { waitForFileText } from "./e2e-file-poll.mjs";
 import { answerNativeDialog } from "./lib/e2e-native-dialog.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
+const app = process.env.TINE_APP || path.join(root, "target/debug/tine");
+// TINE_APP may be a launcher script; TINE_APP_BINARY then names the program it starts.
+const binary = process.env.TINE_APP_BINARY || app;
+// Release builds compile the mock GitHub address out and would call github.com. Refuse before launching one.
+if (!fs.readFileSync(binary).includes("TINE_QUICK_SHARE_TEST_ORIGIN")) {
+  throw new Error(`${binary} cannot use the mock GitHub: this journey needs a debug build (cargo build --features custom-protocol)`);
+}
 const artifacts = path.resolve(process.env.E2E_ARTIFACT_DIR || path.join(root, "artifacts/quick-share-viewer/native")); fs.mkdirSync(artifacts, { recursive: true });
 const out = fs.mkdtempSync(path.join(artifacts, "journey-"));
 const graph = path.join(out, "graph");
@@ -64,8 +71,7 @@ const mock = http.createServer(async (req, res) => {
 });
 await new Promise((resolve) => mock.listen(0, "127.0.0.1", resolve));
 const origin = `http://127.0.0.1:${mock.address().port}`;
-const app = process.env.TINE_APP || path.join(root, "target/debug/tine");
-const proof = { commit: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(), binarySha256: createHash("sha256").update(fs.readFileSync(app)).digest("hex"), steps: [] };
+const proof = { commit: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(), binarySha256: createHash("sha256").update(fs.readFileSync(binary)).digest("hex"), steps: [] };
 const port = Number(process.env.E2E_DRIVER_PORT || 4866);
 const env = { ...process.env, TINE_GRAPH: graph, TINE_QUICK_SHARE_TEST_ORIGIN: origin,
   XDG_DATA_HOME: path.join(out, "data"), XDG_CONFIG_HOME: path.join(out, "config"), XDG_CACHE_HOME: path.join(out, "cache"),
