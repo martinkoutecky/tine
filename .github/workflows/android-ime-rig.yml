@@ -120,8 +120,8 @@ jobs:
       - name: Type, leave the block, compare the file
         uses: reactivecircus/android-emulator-runner@v2
         env:
-          RIG_ONLY: paste-plain,paste-late,paste-finished,paste-while-open
-          RIG_EXITS: tapBlank,back
+          RIG_ONLY: paste-copied-earlier,paste-plain
+          RIG_EXITS: tapBlock,tapBlank,back,background
           RIG_EDITOR: ${{ matrix.device.editor }}
           RIG_SEQUENCES: ${{ matrix.sequences }}
         with:
