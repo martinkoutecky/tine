@@ -420,6 +420,20 @@ describe("R7 cut grants carry the host page and session", () => {
     doc.pages.get("P")!.path = KEY;
     expect(client.cutSourcesRetired([source])).toBe(true);
   });
+
+  it("a source whose page closed after its last save is still pinned by its instance", async () => {
+    const ctx = await setup();
+    const { host, doc, client } = ctx;
+    const release = await opened(ctx, "P", 3);
+    const [source] = client.stampCutSources([{ name: "P", kind: "page", path: doc.facts("P")!.path!, generation: doc.facts("P")!.instance }]);
+    expect(source.key).not.toBeNull();
+    release();
+    await tick();
+    client.receive(mail(host.session, KEY, null, applied(host.last("close").id, 3)));
+    expect(client.keyOf("P")).toBeNull();
+    expect(client.cutSourcesRetired([source])).toBe(true);
+    expect(client.cutSourcesUsable([{ ...source, generation: source.generation + 1 }])).toBe(false);
+  });
 });
 
 describe("R4 createPage", () => {

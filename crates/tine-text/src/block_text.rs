@@ -6,7 +6,7 @@ use crate::block_regions::Range;
 use crate::editor_text::js_trim;
 use crate::{BlockText, Format, Positions};
 use lsdoc::ast::{Block, Span};
-use tine_base::property_key::folded_property_key_bytes;
+use tine_base::property_key::{fold_property_key, folded_property_key_bytes};
 
 /// The grammar for reading page outlines and block text, given whether the file is Org.
 pub fn text_format(is_org: bool) -> Format {
@@ -154,10 +154,13 @@ pub fn declared_properties(text: &BlockText) -> impl Iterator<Item = (&str, &str
 
 /// Visit effective stored properties of one block in declaration order,
 /// including any author property swallowed by a final Markdown quote (GH #895).
+/// The third argument is the byte of the block at which that value stands: on the
+/// last top-level row of its name, for an identity on the row the format reads.
+/// None when no row holds the value as it is read. O(declarations and rows).
 pub fn visit_block_properties<'a>(
     text: &'a BlockText,
     regions: &'a crate::block_regions::BlockRegions,
-    mut visit: impl FnMut(&'a str, &'a str),
+    mut visit: impl FnMut(&'a str, &'a str, Option<usize>),
 ) {
     let mut fields = Fields::default();
     for (key, value) in declared_properties(text) {
@@ -166,8 +169,17 @@ pub fn visit_block_properties<'a>(
     if !fields.slots.contains_key(crate::tine_keys::AUTHOR) {
         crate::swallowed_rows::visit_author_facet(regions, |k, v| fields.push(k, v));
     }
-    for (key, value) in fields.rows {
-        visit(key, value);
+    let mut rows = vec![regions.id.as_deref(); fields.rows.len()];
+    for row in regions.properties.iter().filter(|row| row.sheet_field) {
+        if let Some(&slot) = fields.slots.get(&fold_property_key(&row.key)) {
+            rows[slot] = Some(row);
+        }
+    }
+    for ((key, value), row) in fields.rows.into_iter().zip(rows) {
+        let row = row.filter(|row| crate::property_keys::same_field(&row.key, key));
+        // The value read keeps the odd spaces the row leaves out of its own.
+        let start = row.and_then(|row| Some(row.value_range.0 - value.find(&row.value)?));
+        visit(key, value, start);
     }
 }
 
@@ -185,7 +197,7 @@ impl<'a> Fields<'a> {
         } else {
             *self
                 .slots
-                .entry(tine_base::property_key::fold_property_key(key))
+                .entry(fold_property_key(key))
                 .or_insert(self.rows.len())
         };
         if slot == self.rows.len() {

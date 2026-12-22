@@ -8,7 +8,7 @@ vi.mock("./inputCapability", async (original) => ({ ...(await original<typeof im
 import { For, Show } from "solid-js";
 import { loadSingle } from "./document/workingSet";
 import { loadedPage, resetStore, undo } from "./document";
-import { doc } from "./document/model";
+import { doc, setDoc } from "./document/model";
 import { editingId, startEditing } from "./document/editorController";
 import { closeInPageFind, inPageFindMatches, openInPageFind, setInPageFindQuery } from "./inpageFind";
 import { setInPageReplaceOpen, setInPageReplaceText } from "./inpageReplace";
@@ -1396,6 +1396,90 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
     } finally {
       dispose();
     }
+  });
+
+  // The drawn line's place comes from where the parser found it, never from equal text elsewhere in the block.
+  it.each<[name: string, format: "md" | "org", raw: (word: string) => string]>([
+    ["a logbook", "md", w => `:LOGBOOK:\n${w}\n:END:`],
+    ["another drawer", "md", w => `:NOTES:\n${w}\n:END:`],
+    ["a scheduled date", "md", w => `SCHEDULED: <2026-12-22 ${w}>`],
+    ["a deadline", "md", w => `DEADLINE: <2026-12-22 ${w}>`],
+    ["a logbook", "org", w => `:LOGBOOK:\n${w}\n:END:`],
+    ["another drawer", "org", w => `:NOTES:\n${w}\n:END:`],
+    ["a scheduled date", "org", w => `SCHEDULED: <2026-12-22 ${w}>`],
+    ["a deadline", "org", w => `DEADLINE: <2026-12-22 ${w}>`],
+  ])("an annotation below %s (%s) changes in its drawn line alone", async (_, format, hidden) => {
+    const { replaceAllInPageFindMatches } = await import("./inpageReplace");
+    const props = format === "md" ? "ls-type:: annotation\nhl-page:: 3" : ":PROPERTIES:\n:ls-type: annotation\n:hl-page: 3\n:END:";
+    const raw = (word: string) => format === "md" ? `${props}\n${hidden("Tue")}\n${word}` : `${hidden("Tue")}\n${props}\n${word}`;
+    const { root, dispose } = await mountAndFind(raw("Tue"), "Tue", "read", format);
+    try {
+      expect(root.querySelector(".hl-text")?.textContent).toBe("Tue");
+      expect(inPageFindMatches()).toHaveLength(1);
+      replaceAllInPageFindMatches("X");
+      expect(doc.byId.a.raw).toBe(raw("X"));
+    } finally {
+      dispose();
+    }
+  });
+
+  it("an annotation's drawn word is replaced where a later line begins with the same letters", async () => {
+    const { replaceAllInPageFindMatches } = await import("./inpageReplace");
+    const { dispose } = await mountAndFind("cat\ncatfish\nls-type:: annotation\nhl-page:: 3", "cat", "read");
+    try {
+      expect(inPageFindMatches()).toHaveLength(1);
+      replaceAllInPageFindMatches("X");
+      expect(doc.byId.a.raw).toBe("X\ncatfish\nls-type:: annotation\nhl-page:: 3");
+    } finally {
+      dispose();
+    }
+  });
+
+  // The outline draws a highlight's first line; a table cell and a reference draw them all.
+  it.each(["outline", "table", "reference"] as const)("reads the lines of an annotation that its place draws: %s", async place => {
+    const { replaceAllInPageFindMatches } = await import("./inpageReplace");
+    const { AstBody } = await import("./render/body");
+    const { facetsOf } = await import("./text/facets");
+    resetStore();
+    const raw = "cat one\ncat two\nls-type:: annotation\nhl-page:: 3";
+    const note = { ...blk("a", raw), properties: facetsOf(raw, "md").properties };
+    if (place === "reference") setDoc({ loaded: true, feed: [], pages: [
+      { name: NAME, kind: "page", title: NAME, preBlock: null, roots: ["host"], format: "md", readOnly: false, guide: false },
+      { name: "Source", kind: "page", title: "Source", preBlock: null, roots: ["a"], format: "md", readOnly: false, guide: false },
+    ], byId: {
+      host: { id: "host", raw: "{{embed [[Source]]}}", collapsed: false, parent: null, page: NAME, children: [] },
+      a: { id: "a", raw, collapsed: false, parent: null, page: "Source", children: [] },
+    } });
+    else if (place === "outline") loadSingle(page(NAME, [note]));
+    else loadSingle(page(NAME, [{ ...blk("t", "rows\ntine.view:: table"), properties: [["tine.view", "table"]], children: [note] }]));
+    const { dispose } = mount(() => <main data-pane-id="main">{place === "outline" ? <Block id="a" />
+      : place === "table" ? <div class="sheet-cell sheet-title-cell" data-block-id="a"><div class="sheet-cell-body"><AstBody raw={doc.byId.a.raw} format="md" /></div></div>
+      : <div class="ls-block ref-block" data-block-id="a"><div class="block-content"><AstBody raw={doc.byId.a.raw} format="md" /></div></div>}</main>);
+    try {
+      openInPageFind();
+      setInPageFindQuery("cat");
+      await frame();
+      expect(inPageFindMatches().map(match => match.blockId)).toEqual(place === "outline" ? ["a"] : ["a", "a"]);
+      replaceAllInPageFindMatches("X");
+      expect(doc.byId.a.raw).toBe(raw.replace(place === "outline" ? /cat/ : /cat/g, "X"));
+    } finally {
+      dispose();
+    }
+  });
+
+  // Find draws no `id` row, so the line is asked of the projection both read.
+  it.each<[format: "md" | "org", raw: string]>([
+    ["md", "a\nid::\nid:: cat one\nid:: cat two\nkey:: cat 1\nkey:: cat 2"],
+    ["org", "a\n:PROPERTIES:\n:id:\n:id: cat one\n:id: cat two\n:key: cat 1\n:key: cat 2\n:END:"],
+  ])("names the first identity line and the last line of every other key (%s)", async (format, raw) => {
+    const { blockRegions, parseBlock, propertyStartsOf } = await import("./text/parse");
+    const { renderedProperties } = await import("./text/facets");
+    const blocks = parseBlock(raw, format === "org"), starts = propertyStartsOf(blocks);
+    const read = renderedProperties(blocks, format).map(([key], i) => [key, raw.slice(starts[i] ?? 0).split("\n")[0]]);
+    expect(read.filter(([key]) => key === "key")).toEqual([["key", "cat 2"]]);
+    const id = blockRegions(raw, format)!.id!;
+    expect(raw.slice(...id.value_range)).toBe("cat one");
+    expect(starts.filter((at, i) => at !== null && renderedProperties(blocks, format)[i][0] === "id")).toEqual([id.value_range[0]]);
   });
 
   it("does not take an annotation's image caption for the word drawn beside it", async () => {

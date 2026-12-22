@@ -90,9 +90,7 @@ function tick(): Promise<void> {
 }
 
 async function flushMicrotasks() {
-  await Promise.resolve();
-  await Promise.resolve();
-  await Promise.resolve();
+  for (let hop = 0; hop < 8; hop++) await Promise.resolve();
 }
 
 function localDay() {

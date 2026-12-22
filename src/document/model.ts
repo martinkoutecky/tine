@@ -641,22 +641,24 @@ export function blockIsGridView(id: string | undefined): boolean {
 // memo tracks nothing but its node's `raw`, so an evicted or replaced node
 // takes its memo with it: the WeakMap holds it by the node, and the unowned
 // root registers it with no long-lived owner or signal.
-const opaqueSheetMemo = new WeakMap<Node, { format: Format; isOpaque: () => boolean }>();
+const opaqueSheetMemo = new WeakMap<Node, { format: Format; view: () => string | null }>();
 
-export function blockIsOpaqueSheetView(id: string | undefined): boolean {
+/** Whether a sheet (with `only`, that sheet view) draws this block's children in place of the outline. */
+export function blockIsOpaqueSheetView(id: string | undefined, only?: "table"): boolean {
   const n = id ? doc.byId[id] : undefined;
   if (!n) return false;
   const format = formatForBlock(id);
   let entry = opaqueSheetMemo.get(n);
   if (!entry || entry.format !== format) {
-    const isOpaque = createRoot(() => createMemo(() => {
+    const memo = createRoot(() => createMemo(() => {
       const view = sheetConfigFromRaw(n.raw, format).view;
-      return view === "grid" || view === "table" || view === "board";
+      return view === "grid" || view === "table" || view === "board" ? view : null;
     }));
-    entry = { format, isOpaque };
+    entry = { format, view: memo };
     opaqueSheetMemo.set(n, entry);
   }
-  return entry.isOpaque();
+  const view = entry.view();
+  return only ? view === only : view !== null;
 }
 
 let idCounter = 0;

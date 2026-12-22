@@ -6,6 +6,7 @@
  * owner to append. */
 import type { TypedCall } from "./interface";
 import { invokeNativeShowKeyboard, listenNativeInboxChanged, nativeLinkCommands, type CurrentPageRequest, type Commands, type WindowEvents } from "./interface/ipc.gen";
+import type { Msg } from "./i18n";
 import type { WriteOwner } from "./owned";
 export class ShareReceipt {
   #show: () => void;
@@ -13,8 +14,8 @@ export class ShareReceipt {
   static async open(receipt: ShareReceipt) { receipt.#show(); }
 }
 type ShareAppend =
-  | { kind: "written"; message: "share-ingest-captured"; receipt: ShareReceipt; reveal: boolean }
-  | { kind: "pending"; message: "share-ingest-shared-item-retry" | null }
+  | { kind: "written"; message: Msg; receipt: ShareReceipt; reveal: boolean }
+  | { kind: "pending"; message: Msg | null }
   | { kind: "refused"; message: null };
 
 type ShareIntakeItem = Commands["share_inbox_list"]["result"]["items"][number]["intake"];

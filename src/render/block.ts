@@ -84,7 +84,7 @@ export function normalizeImplicitPageName(value: string): string {
   return trimmed.trim();
 }
 
-type AuthoredBody = readonly [lines: readonly string[], blankCrumb: string | null];
+type AuthoredBody = readonly [lines: readonly string[], blankCrumb: string | null, firstLineStart: number | null];
 const authoredBodies = new WeakMap<BlockRegions, AuthoredBody>();
 
 /** Authored display lines from one raw block. The core supplies the header tokens and metadata
@@ -110,6 +110,9 @@ function authoredBody(raw: string, format: Format): AuthoredBody {
 export function visibleBody(raw: string, format: Format): readonly string[] {
   return parserReady() ? authoredBody(raw, format)[0] : raw.split("\n");
 }
+
+/** Where the first visible body line begins in the block (UTF-8 bytes); null when it is no one run of the block's text. */
+export const authoredLineStart = (raw: string, format: Format): number | null => authoredBody(raw, format)[2];
 
 export { firstBlockSourceLine, literalBlockLine };
 

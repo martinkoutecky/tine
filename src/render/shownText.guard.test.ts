@@ -89,7 +89,7 @@ it("reads loaded Find text through the one reduction, with no forwarder or secon
   expect(textOwner(owner.replace('import type { JSX } from "solid-js";', 'import { JSX } from "solid-js";'))).toBe(true);
   expect(textOwner(owner + '\nimport { findParts } from "./shown";')).toBe(true);
   expect(findPolicy(find + '\nimport { renderedBlockText } from "./render/renderedText";')).toBe(true);
-  expect(findPolicy(find.replace("buildBlockFindModel(raw, format, options)", "root.textContent"))).toBe(true);
+  expect(findPolicy(find.replace("buildBlockFindModel(raw, format, options, whole)", "root.textContent"))).toBe(true);
   expect(findPolicy(find + "\nconst hidden = isRenderHiddenProp(key);")).toBe(true);
   expect(findPolicy(find + "\nconst o = { resolveMacro: (n) => null };")).toBe(true);
 });

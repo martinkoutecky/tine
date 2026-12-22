@@ -1020,8 +1020,11 @@ impl PageHost {
         self.open_file(session, id, page, name, None)
     }
 
-    /// Open an admitted physical file, or revalidate a day proposal under the
-    /// same writer that establishes host custody of its vacant path.
+    /// Open the day `page` was proposed for: the proposal, revalidated under the
+    /// writer that establishes host custody of its vacant path, or the one file
+    /// that took the day since the window read it. Its text then meets the
+    /// window's like any outside change; equal text too is a conflict at first,
+    /// until the next look at the file. Two files are refused by name.
     pub fn open_journal_proposal(
         &self,
         session: u64,
@@ -1029,7 +1032,16 @@ impl PageHost {
         page: &PageId,
         day: tine_names::Day,
     ) -> Result<Opened, PageRefusal> {
-        self.open_file(session, id, page, "", Some(day))
+        let failed = |error| PageRefusal::Failed {
+            message: super::production::store_error_message(error),
+        };
+        match &self.store.host_seam().day_files(day).map_err(failed)?[..] {
+            [] => self.open_file(session, id, page, "", Some(day)),
+            [file] => self.open_file(session, id, file, "", None),
+            files => Err(PageRefusal::DayFiles {
+                files: files.iter().map(|file| file.as_str().into()).collect(),
+            }),
+        }
     }
 
     /// Verify that `(session, key)` is an active admitted slot in this host

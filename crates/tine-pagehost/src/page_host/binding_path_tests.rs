@@ -812,10 +812,12 @@ fn a_day_proposal_preserves_an_unobserved_title_only_claimant() {
 #[test]
 fn no_revalidate() {
     use tine_store::store::DaySelection;
-    for after_open in [false, true] {
+    let day = tine_names::Day::from_ordinal(20261109).unwrap();
+    let (own, alternate) = ("journals/2026_11_09.md", "pages/2026-11-09.md");
+    let bytes = b"- block from the other device\n";
+    let vacant = || {
         let live = Live::build(&[], false, tine_store::WatchMode::Notify);
         deaf(&live);
-        let day = tine_names::Day::from_ordinal(20261109).unwrap();
         let (_, DaySelection::Proposed(proposal)) = live
             .store
             .journal_destination(day, tine_store::store::DayDepth::Read)
@@ -824,30 +826,58 @@ fn no_revalidate() {
         else {
             panic!("November 9 is vacant");
         };
-        let alternate = "pages/2026-11-09.md";
-        let bytes = b"- block from the other device\n";
+        assert_eq!(proposal.as_str(), own);
+        (live, proposal)
+    };
+    // A file that took the day before the open is the page: the window's text,
+    // typed on no version of it, becomes a conflict with both sides.
+    for arrived in [own, alternate] {
+        let (live, proposal) = vacant();
+        deliver(&live, arrived, bytes);
         let request = live.id();
-        let open = || {
-            live.host
-                .open_journal_proposal(live.host.session(), request, &proposal, day)
-        };
-        if after_open {
-            let key = open().unwrap().key;
-            let opened = live.answer(&key, request).page.unwrap();
-            assert_eq!(opened.disk, Some(DiskToken::NoFile));
-            deliver(&live, alternate, bytes);
-            let request = live
-                .submit(&key, "- my edit\n", opened.version, None)
-                .unwrap();
-            live.answer(&key, request);
-            live.wait(&key, "creating save refused with the alternate", |mail| {
-                mail.notice.twin.as_deref() == Some(alternate)
-            });
-        } else {
-            deliver(&live, alternate, bytes);
-            assert!(matches!(open(), Err(PageRefusal::Failed { .. })));
-        }
-        assert_eq!(fs::read(live.root.join(alternate)).unwrap(), bytes);
-        assert!(!live.root.join(proposal.as_str()).exists());
+        let opened = live
+            .host
+            .open_journal_proposal(live.host.session(), request, &proposal, day)
+            .unwrap();
+        assert_eq!(opened.path, arrived);
+        let page = live.answer(&opened.key, request).page.unwrap();
+        assert!(matches!(page.disk, Some(DiskToken::File(_))));
+        let request = live.submit(&opened.key, "- my edit\n", 0, None).unwrap();
+        assert!(live.answer(&opened.key, request).page.unwrap().conflict);
+        assert_eq!(fs::read(live.root.join(arrived)).unwrap(), bytes);
+        assert_eq!(live.root.join(own).exists(), arrived == own);
     }
+    // Two files for the day are refused by name.
+    let (live, proposal) = vacant();
+    deliver(&live, own, bytes);
+    deliver(&live, alternate, bytes);
+    let refused = live
+        .host
+        .open_journal_proposal(live.host.session(), live.id(), &proposal, day);
+    assert_eq!(
+        refused.unwrap_err(),
+        PageRefusal::DayFiles {
+            files: vec![own.into(), alternate.into()]
+        }
+    );
+    // One that arrives after the open refuses the creating save.
+    let (live, proposal) = vacant();
+    let request = live.id();
+    let key = live
+        .host
+        .open_journal_proposal(live.host.session(), request, &proposal, day)
+        .unwrap()
+        .key;
+    let opened = live.answer(&key, request).page.unwrap();
+    assert_eq!(opened.disk, Some(DiskToken::NoFile));
+    deliver(&live, alternate, bytes);
+    let request = live
+        .submit(&key, "- my edit\n", opened.version, None)
+        .unwrap();
+    live.answer(&key, request);
+    live.wait(&key, "creating save refused with the alternate", |mail| {
+        mail.notice.twin.as_deref() == Some(alternate)
+    });
+    assert_eq!(fs::read(live.root.join(alternate)).unwrap(), bytes);
+    assert!(!live.root.join(own).exists());
 }

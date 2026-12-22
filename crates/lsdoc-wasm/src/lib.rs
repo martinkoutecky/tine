@@ -300,7 +300,10 @@ pub fn authored_body_json(
     )
     .collect();
     let label = crumb_label(std::borrow::Cow::Borrowed(&lines[0]));
-    json(&(&lines, (label != lines[0]).then_some(label)))
+    // Where the first line stands in `raw`; none when it was put together from two parts.
+    let at = (lines[0].as_ptr() as usize).wrapping_sub(raw.as_ptr() as usize);
+    let at = (at < raw.len()).then_some(at);
+    json(&(&lines, (label != lines[0]).then_some(label), at))
 }
 
 /// Markdown page header (the parser's page properties, whether they are the
@@ -507,7 +510,7 @@ pub fn parse_block_bundle_json(raw: &str, is_org: bool, untitled: bool) -> Strin
         bundle.push_str(",\"own_numbered\":true");
     }
     let props_start = bundle.len();
-    block_text::visit_block_properties(&text, &regions, |key, value| {
+    block_text::visit_block_properties(&text, &regions, |key, value, start| {
         bundle.push_str(if bundle.len() == props_start {
             ",\"properties\":[["
         } else {
@@ -516,6 +519,8 @@ pub fn parse_block_bundle_json(raw: &str, is_org: bool, untitled: bool) -> Strin
         bundle.push_str(&json(key));
         bundle.push(',');
         bundle.push_str(&json(value));
+        bundle.push(',');
+        bundle.push_str(&json(&start));
         bundle.push(']');
     });
     if bundle.len() != props_start {

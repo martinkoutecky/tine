@@ -115,6 +115,9 @@ const soleMacroCache = new WeakMap<Block[], MacroInline | null>();
 const ownNumberedCache = new WeakSet<Block[]>();
 export const parsedOwnNumbered = (blocks: Block[]): boolean => ownNumberedCache.has(blocks);
 const propertiesCache = new WeakMap<Block[], [string, string][]>();
+const propertyStartsCache = new WeakMap<Block[], (number | null)[]>();
+/** Where the value of each of the block's fields begins in its text (UTF-8 bytes), from the core; null when not known. */
+export const propertyStartsOf = (blocks: Block[]): readonly (number | null)[] => propertyStartsCache.get(blocks) ?? [];
 const EMPTY_PROPERTIES: readonly [string, string][] = [];
 export const parsedPropertiesOf = (blocks: Block[]): readonly [string, string][] =>
   propertiesCache.get(blocks) ?? EMPTY_PROPERTIES;
@@ -208,13 +211,14 @@ export function parseBlock(text: string, isOrg: boolean, untitled = false): Bloc
       return quarantine(key, text);
     }
   }
-  const bundle = JSON.parse(json) as { blocks: Block[]; regions: BlockRegions; fold: FoldState; render_planning: RenderPlanning[]; sole_macro: [number, number] | null; visible_tags?: VisibleTag[]; own_numbered?: boolean; properties?: [string, string][] };
+  const bundle = JSON.parse(json) as { blocks: Block[]; regions: BlockRegions; fold: FoldState; render_planning: RenderPlanning[]; sole_macro: [number, number] | null; visible_tags?: VisibleTag[]; own_numbered?: boolean; properties?: [string, string, number | null][] };
   const at = bundle.sole_macro;
   soleMacroCache.set(bundle.blocks, at ? ((bundle.blocks[at[0]] as { inline: Inline[] }).inline[at[1]] as MacroInline) : null);
   if (bundle.fold !== "absent") foldStateCache.set(bundle.regions, bundle.fold);
   regionCache.set(bundle.blocks, bundle.regions);
   if (bundle.own_numbered) ownNumberedCache.add(bundle.blocks);
-  if (bundle.properties?.length) propertiesCache.set(bundle.blocks, bundle.properties);
+  if (bundle.properties) propertiesCache.set(bundle.blocks, bundle.properties.map(([key, value]) => [key, value]));
+  if (bundle.properties) propertyStartsCache.set(bundle.blocks, bundle.properties.map(([, , start]) => start));
   if (bundle.render_planning.length) renderPlanningCache.set(bundle.blocks, bundle.render_planning);
   if (bundle.visible_tags?.length) visibleTagCache.set(bundle.blocks, bundle.visible_tags);
   return cache.remember(key, bundle.blocks, json.length);

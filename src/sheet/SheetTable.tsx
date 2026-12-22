@@ -103,7 +103,11 @@ export function SheetTable(props: {
   let releaseDraft: (() => void) | undefined;
   const closePropInput = () => { setEditingProp(null); releaseDraft?.(); releaseDraft = undefined; };
   onCleanup(() => releaseDraft?.());
-  onCleanup(pinPageWhileDrafting(() => { const edit = editingProp(); return edit && docNode(edit.rowId)?.page; })); // K17a: eviction keeps the draft
+  const draftPage = () => { const edit = editingProp(); return edit && docNode(edit.rowId)?.page; };
+  onCleanup(pinPageWhileDrafting(draftPage, () => { // K17a: eviction keeps the draft
+    const edit = editingProp(), page = draftPage();
+    return edit && page && edit.initial.trim() !== edit.opened.trim() ? { page, text: edit.initial } : null;
+  }));
   const [hovering, setHovering] = createSignal(false);
   const [stableColumns, setStableColumns] = createSignal<string | null>(null);
   const [draggingFieldHeader, setDraggingFieldHeader] = createSignal<FieldId | null>(null);

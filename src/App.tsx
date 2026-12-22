@@ -39,7 +39,7 @@ import { pref } from "./prefs";
 import { installPageIndex } from "./pageIndex";
 import { installNameIndex } from "./nameIndex";
 import { t, msg } from "./i18n";
-import { scheduleAutomaticUpdateCheck, setUpdateExitGuard } from "./update";
+import { reloadTine, scheduleAutomaticUpdateCheck, setUpdateExitGuard } from "./update";
 import { flushCssEditor } from "./prefs/cssEditor";
 import { WelcomeLayer } from "./components/Welcome";
 import { FailureBoundary } from "./components/FailureBoundary";
@@ -1043,7 +1043,7 @@ export function App(): JSX.Element {
     const cfg = graphConfig().shortcuts;
     const merged = { ...cfg, ...shortcutOverrides() };
     latestShortcuts = merged;
-    const dispose = installKeybindings(merged);
+    const dispose = installKeybindings(merged, undefined, reloadTine);
     broadcastShortcuts();
     onCleanup(dispose);
   });

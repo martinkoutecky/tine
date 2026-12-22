@@ -230,31 +230,13 @@ impl Store {
         if let Some(id) = self.indexed_journal_file(day) {
             return Ok(DayPath::File(id));
         }
-        let date = day.date();
         let config = self.config();
         let format = config.journal_format();
         let proposal =
             tine_names::propose(&config.config, &format, tine_names::ProposalOp::Day(day))
                 .into_path();
         if matches!(depth, DayDepth::Read) {
-            let files = self.observe_day_paths(
-                date,
-                &format,
-                &[&config.config.journals_dir, &config.config.pages_dir],
-            )?;
-            let published = self.indexed_journal_file(day);
-            let entries = files.into_iter().filter_map(|(id, _)| {
-                let (_, path) = self.page_spot(&id).ok()?;
-                self.graph
-                    .entry_for_path(&path)
-                    .filter(|entry| entry.date_key == Some(day.ordinal()))
-            });
-            let discovered = entries
-                .min_by(|a, b| {
-                    tine_names::compare_page_claimants(&config.config.journals_dir, a, b)
-                })
-                .and_then(|entry| entry.rel_path);
-            if let Some(id) = published.or(discovered) {
+            if let Some(id) = self.day_files(day)?.into_iter().next() {
                 return Ok(DayPath::File(id));
             }
         }
@@ -262,6 +244,34 @@ impl Store {
             return Ok(DayPath::Unavailable);
         }
         Ok(DayPath::Proposed(proposal))
+    }
+
+    /// The files that hold `day` now, the day's page first: the published one
+    /// and those at the day's accepted names. A second file that claims the day
+    /// only by its title is not among them. Stats those names, reads no body.
+    pub(crate) fn day_files(&self, day: Day) -> Result<Vec<PageId>, StoreError> {
+        let config = self.config();
+        let journals = &config.config.journals_dir;
+        let observed = self.observe_day_paths(
+            day.date(),
+            &config.journal_format(),
+            &[journals, &config.config.pages_dir],
+        )?;
+        let published = self.indexed_journal_file(day);
+        let mut entries: Vec<_> = (observed.into_iter())
+            .filter_map(|(id, _)| {
+                let (_, path) = self.page_spot(&id).ok()?;
+                self.graph.entry_for_path(&path)
+            })
+            .filter(|entry| entry.date_key == Some(day.ordinal()))
+            .collect();
+        entries.sort_by(|a, b| tine_names::compare_page_claimants(journals, a, b));
+        let mut files: Vec<PageId> = (published.into_iter())
+            .chain(entries.into_iter().filter_map(|entry| entry.rel_path))
+            .collect();
+        let mut seen = std::collections::HashSet::new();
+        files.retain(|id| seen.insert(id.clone()));
+        Ok(files)
     }
 
     fn observe_day_paths(

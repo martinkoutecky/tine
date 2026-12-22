@@ -480,6 +480,8 @@ conflict-resolution-latest-saved = Your latest edit was saved. Review the update
 conflict-resolution-file-trashed = Moved { $name } to trash
 conflict-resolution-file-renamed = Renamed { $old } → { $name }
 share-ingest-captured = Captured to today's journal
+# $first and $second are file paths.
+share-ingest-two-day-files = A shared item is waiting: { $first } and { $second } are both the same journal day. Merge them or delete one, and it will be added.
 share-ingest-rejected =
     { $count ->
         [one] A shared item couldn't be read and was kept aside in Tine's share inbox.

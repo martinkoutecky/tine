@@ -196,13 +196,13 @@ it.each(["unavailable", "unreadable", "rejected"] as const)("day_at_retry after 
 });
 
 it.each(["retitled", "replaced", "proposal occupied", "displaced", "same claimant", "still vacant"] as const)(
-  "replay_no_reask leaves a prepared share pending unless selection still agrees (%s)", async state => {
+  "replay_no_reask: a prepared share lands in the file that is its day now, or waits when none or two are (%s)", async state => {
     const ordinal = 20261109;
     const path = "journals/2026-11-09.md";
     const alternate = "journals/2026-11-09.org";
     const displaced = state === "displaced";
     const changedDay = state === "retitled" || state === "replaced";
-    const vacant = state === "still vacant";
+    const vacant = state === "still vacant", occupied = state === "proposal occupied";
     if (!vacant) writeFile("2026-11-09", [`${state} file bytes`]);
     const page: PageRead = { ...(dto("2026-11-09") ?? {
       name: "2026-11-09", title: "2026-11-09", kind: "journal", pre_block: null, rev: null, blocks: [],
@@ -219,13 +219,15 @@ it.each(["retitled", "replaced", "proposal occupied", "displaced", "same claiman
     } });
     const before = [...files];
     await ingestShares();
-    if (state === "same claimant" || vacant) {
-      expect(journal("2026-11-09")).toEqual(vacant ? ["shared block"] : ["same claimant file bytes", "shared block"]);
+    if (state === "same claimant" || vacant || occupied) {
+      expect(journal("2026-11-09")).toEqual(vacant ? ["shared block"] : [`${state} file bytes`, "shared block"]);
       expect(inbox.has("pending")).toBe(false);
     } else {
       expect([...files]).toEqual(before);
       expect(inbox.get("pending")?.prepared?.markdown).toBe("- shared block");
       expect(saves).toBe(0);
+      expect(toasts().map(toast => toast.message)).toContain(renderEnglish(displaced
+        ? msg("share-ingest-two-day-files", { first: path, second: alternate }) : msg("share-ingest-shared-item-retry")));
     }
     expect(backend().journalDay).toHaveBeenCalledExactlyOnceWith(ordinal);
   },
@@ -456,7 +458,7 @@ it.each([false, true])("serializes arrivals during an in-flight share, with atta
   continuation.resolve();
   await Promise.all([first, replay]);
   expect(shareState()).toEqual({
-    disk: [expect.stringContaining("only once")], inbox: [], saves: 1, imports: media ? 2 : 0, selections: 1,
+    disk: [expect.stringContaining("only once")], inbox: [], saves: 1, imports: media ? 2 : 0, selections: media ? 2 : 1,
   });
   if (media) expect(journal()[0]).toMatch(/one\.png[\s\S]*two\.png/);
 });
@@ -581,9 +583,8 @@ it.each([false, true])("replay after a flush before the written marker (existing
   expect(inbox.get("a")?.prepared?.written).toBe(false);
   await restart();
   await ingestShares();
-  expect(shared("maybe twice")).toHaveLength(existing ? 2 : 1);
-  expect(inbox.size).toBe(existing ? 0 : 1);
-  expect(inbox.has("a")).toBe(!existing);
+  expect(shared("maybe twice")).toHaveLength(2);
+  expect(inbox.size).toBe(0);
 });
 
 it("round2: acknowledgement rests on this process's own durable flush, never on what the live store shows", async () => {
@@ -757,6 +758,10 @@ function shareIntoPhysicalJournal(ordinal: number, now: Date, files: Map<string,
     if (!page.proposed) selectedBodyReads++;
     return { source: null, page, journal: { day: ordinal, proposed: page.proposed ?? false, unreadable: null } };
   });
+  vi.mocked(backend().getPageByPath).mockImplementation(async path => {
+    const page = files.get(path);
+    return page ? { ...page, id: path, day: ordinal } as PageRead : null;
+  });
   return {
     async bind() {
       installDiskHost(await bindTestHost(), {
@@ -771,8 +776,8 @@ function shareIntoPhysicalJournal(ordinal: number, now: Date, files: Map<string,
       const { items: [item], appendToDay } = await inboxApi.list(() => true);
       return appendToDay(item.ordinal, item.id, item.content);
     },
-    expectCalls(opens: number, submissions: number, selectedReads: number, hostReads: number) {
-      expect(select).toHaveBeenCalledExactlyOnceWith(ordinal);
+    expectCalls(opens: number, submissions: number, selectedReads: number, hostReads: number, selections = 1) {
+      expect(select.mock.calls).toEqual(Array(selections).fill([ordinal]));
       expect(backend().pageOpen).toHaveBeenCalledTimes(opens);
       expect(backend().pageSubmit).toHaveBeenCalledTimes(submissions);
       expect(selectedBodyReads).toBe(selectedReads);
@@ -819,7 +824,7 @@ it.each([
   physical.set(alternate.id, alternate);
   selected = alternate;
   journal.clearCalls();
-  expect(await journal.append()).toEqual({ kind: "pending", message: "share-ingest-shared-item-retry" });
+  expect(await journal.append()).toEqual({ kind: "pending", message: msg("share-ingest-two-day-files", { first: path, second: alternate.id }) });
   journal.expectCalls(0, 0, 1, 0);
   expect(physical.get(alternate.id)).toEqual(alternate);
   expect(physical.get(path)).toEqual(original);
@@ -838,7 +843,7 @@ it.each([
   expect(inbox.has("media")).toBe(false);
 });
 
-it("the day owner leaves a share pending when its first save occupied the proposal before acknowledgement", async () => {
+it("a share whose own first save made the day's file, killed before its marker, is appended once more", async () => {
   const now = new Date(2026, 10, 9, 12);
   const ordinal = localDayKey(now);
   const name = journalTitle(now);
@@ -854,7 +859,7 @@ it("the day owner leaves a share pending when its first save occupied the propos
   share("media", "", { text: null, resources: [{ path: "/inbox/media/p.png", name: "p.png", type: "image/png" }] });
   crashBeforeWritten();
   await expect(journal.append()).rejects.toThrow("crash before the written marker");
-  journal.expectCalls(1, 1, 0, 4);
+  journal.expectCalls(1, 1, 0, 4, 2);
   const firstSave = structuredClone(physical.get(path)!);
   expect(firstSave.blocks).toHaveLength(1);
   expect(firstSave.blocks[0].raw).toContain(`![](../assets/${imports[0].slice("/g:".length)})`);
@@ -862,11 +867,12 @@ it("the day owner leaves a share pending when its first save occupied the propos
   await restart();
   await journal.bind();
   journal.clearCalls();
-  expect(await journal.append()).toEqual({ kind: "pending", message: "share-ingest-shared-item-retry" });
-  journal.expectCalls(0, 0, 1, 0);
+  expect(await journal.append()).toMatchObject({ kind: "written" });
+  journal.expectCalls(1, 1, 1, 4);
   expect(imports).toHaveLength(1);
-  expect(physical.get(path)).toEqual(firstSave);
-  expect(inbox.has("media")).toBe(true);
+  const [raw] = firstSave.blocks.map(block => block.raw);
+  expect(physical.get(path)!.blocks.map(block => block.raw)).toEqual([raw, raw]);
+  expect(inbox.has("media")).toBe(false);
 });
 
 /** Run `during` once, while the share's append is armed (its recovery record is being written). */
@@ -897,7 +903,7 @@ it("a share stops when another file of the day replaced the journal while arming
   expect(inbox.size).toBe(0);
 });
 
-it("keeps a share pending when another edit creates its proposed file while arming", async () => {
+it("a share lands after the text whose save made the day's file while it was arming", async () => {
   // The user typed into today's empty journal; its save creates the file while the share arms.
   const answer = await backend().journalDay(localDayKey());
   expect(loadFeed([{ ...answer.page!, blocks: [{ id: "typed", raw: "", collapsed: false, children: [] }] }])).toBe("published");
@@ -908,12 +914,8 @@ it("keeps a share pending when another edit creates its proposed file while armi
     expect(loadedPage(day())!.id).toBe(`journals/${day()}.md`);
   });
   await ingestShares();
-  expect(journal()[0]).toBe("typed today");
-  expect(shared("after typing")).toHaveLength(0);
-  expect(inbox.size).toBe(1);
-  await ingestShares();
-  expect(journal()).toEqual(["typed today"]);
-  expect(inbox.has("a")).toBe(true);
+  expect(journal()).toEqual(["typed today", expect.stringContaining("after typing")]);
+  expect(inbox.size).toBe(0);
 });
 
 const property = "project:: Apollo";

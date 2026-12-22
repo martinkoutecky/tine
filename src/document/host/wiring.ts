@@ -35,7 +35,7 @@ import { replayObservedChange, type ExternalChangeUi } from "../external";
 import { pageInstanceGeneration, recordOutline, rekeyPageInstance } from "../instance";
 import { doc, loadedPage, loadedPageByPath, pageReadOnly, setPageId, type SlotName } from "../model";
 import { ownerFileOf } from "../../names";
-import { alwaysAskHolds, draftPinned, ensurePageLoaded, forgetPage, installPageContent, installWindowText, rekeyPageIdentityByPath, reloadDisposition, reportPageLoadRefusal, textPinned } from "../workingSet";
+import { alwaysAskHolds, untakenTexts, draftPinned, ensurePageLoaded, forgetPage, installPageContent, installWindowText, rekeyPageIdentityByPath, reloadDisposition, reportPageLoadRefusal, textPinned } from "../workingSet";
 import { admitRead, invalidatePageRead } from "../readAdmission";
 import { applyOwnerPageRename } from "../graphRewrite";
 import { HostClient, reviewedDiskToken, type BaselineRev, type BlockWatch, type DocumentPort, type HostCutSource } from "./client";
@@ -510,8 +510,22 @@ function loadedFallbackPages(entries: readonly UnsavedEntry[]): { name: string; 
  * snapshots strictly untaken local edits before awaiting `page_unsaved`, merges
  * with host truth (including unopened recovered drafts), discards retired-binding
  * replies, and on IPC failure returns `{ complete: false }` with local untaken
- * edits plus loaded pages as copyable fallbacks (never caching stale answers). */
+ * edits plus loaded pages as copyable fallbacks (never caching stale answers).
+ * Text a page refused is listed first in that page's entry. */
 export async function readUnsavedReport(): Promise<UnsavedReport> {
+  const report = await savedReport();
+  for (const { page: name, text } of untakenTexts()) {
+    const loaded = loadedPage(name), listed = report.entries.find((entry) => entry.name === name);
+    // A page listed only for this text shows only this text.
+    const entry: UnsavedEntry = listed ?? { name, state: "Not saved", path: loaded?.id ?? null, page: null };
+    const page = entry.page ?? emptyPage(name, loaded?.kind ?? "page", loaded?.format);
+    entry.page = { ...page, blocks: [{ id: "", raw: text, collapsed: false, children: [] }, ...page.blocks] };
+    if (!listed) report.entries.push(entry);
+  }
+  return report;
+}
+
+async function savedReport(): Promise<UnsavedReport> {
   const c = host();
   const binding = captureBinding();
   const preUntaken = localUntakenEntries(c);
@@ -567,6 +581,8 @@ function refusalMessage(name: string, refusal: PageRefusal | AliasOpenRefusal | 
       return msg("document-save-refused", { name, detail: refusal.message });
     case "twin":
       return msg("document-save-twin", { name, existing: refusal.existing });
+    case "day-files":
+      return msg("document-save-day-files", { name, files: refusal.files.join(", ") });
     case "undecodable":
       return msg("document-save-undecodable", { name });
     case "unreadable-owner":
@@ -769,27 +785,23 @@ export async function flushPage(name: SlotName): Promise<boolean> {
 
 const FLUSH_ALL = { assets: true, noConflict: true } as const;
 
-/** With no client bound, why the window's edits cannot all settle: edits
- * typed before any client bound wait for one (unbound); none means settled.
- * The one answer `flushAll` and `flushAllUnsettled` both read (tine#1041). */
-function unboundUnsettled(): Unsettled | null {
-  return early.size === 0 ? null : UNBOUND;
-}
-
 /** Every page's input and the tracked asset writes, published (switch, restore, print). */
 export async function flushAll(): Promise<boolean> {
-  const c = host();
-  if (!c) return unboundUnsettled() === null;
-  return settle(c, "all", FLUSH_ALL);
+  return await flushAllUnsettled(false) === null;
 }
 
 /** `flushAll`'s barrier with its reason (a graph switch names what it refused
- * for): null when everything published, else why not. `departure`: the caller
- * is leaving this graph for another (`SettleOptions.departure`). */
-export function flushAllUnsettled(departure: boolean): Promise<Unsettled | null> {
+ * for): null when everything published, else why not. Edits typed before any
+ * client bound wait for one (unbound). Text its page refused (`untakenTexts`) is
+ * in no save, so its files are stuck. `departure`: the caller is leaving this
+ * graph for another (`SettleOptions.departure`). */
+export async function flushAllUnsettled(departure: boolean): Promise<Unsettled | null> {
   const c = host();
-  if (!c) return Promise.resolve(unboundUnsettled());
-  return unsettled(c, "all", departure ? { ...FLUSH_ALL, departure } : FLUSH_ALL);
+  const why = c ? await unsettled(c, "all", departure ? { ...FLUSH_ALL, departure } : FLUSH_ALL)
+    : early.size === 0 ? null : UNBOUND;
+  if (why && why.kind !== "stuck") return why;
+  const files = new Set([...(why?.files ?? []), ...untakenTexts().map(({ page }) => loadedPage(page)?.id ?? page)]);
+  return files.size ? { kind: "stuck", files: [...files] } : why;
 }
 
 /** A block reference's target (§8, Q2): published bytes that contain `witness`. */

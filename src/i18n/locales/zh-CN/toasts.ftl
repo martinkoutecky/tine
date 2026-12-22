@@ -451,6 +451,8 @@ conflict-resolution-file-renamed = 已重命名 { $old } → { $name }
 
 share-ingest-captured = 已记录到今天的日记
 
+share-ingest-two-day-files = 有分享项目正在等待：{ $first } 和 { $second } 是同一天的日记。合并它们或删除其中一个后，项目会自动添加。
+
 share-ingest-rejected = { $count ->
     [one] 无法读取一个分享项目，已保留在 Tine 分享收件箱中。
    *[other] 无法读取 { NUMBER($count, useGrouping: 0) } 个分享项目，已保留在 Tine 分享收件箱中。

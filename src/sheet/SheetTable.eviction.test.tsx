@@ -7,6 +7,7 @@ import { SheetTable } from "./SheetTable";
 import { initParser } from "../text/parse";
 import { ensurePageLoaded, loadedPage, resetStore } from "../document";
 import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
+import { untakenTexts } from "../document/workingSet";
 import type { PageDto, RefGroup } from "../types";
 import { ResultsTicket } from "../document/queryResultsEpoch";
 
@@ -33,8 +34,10 @@ describe("sheet prop-cell draft and working-set eviction (K17a)", () => {
     cell.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true, button: 0 }));
     const input = root.querySelector("input.sheet-prop-input") as HTMLInputElement;
     expect(input, "prop input opened").not.toBeNull();
+    expect(untakenTexts(), "a cell just opened holds nothing").toEqual([]);
     input.value = "Martin";
     input.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(untakenTexts(), "a close asks about the draft").toEqual([{ page: "Remote", text: "Martin" }]);
 
     for (let i = 0; i < 90; i++) ensurePageLoaded(filler(`Filler ${i}`));
 
@@ -43,6 +46,7 @@ describe("sheet prop-cell draft and working-set eviction (K17a)", () => {
     expect(open?.value, "the typed draft is still open").toBe("Martin");
     open!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
     expect(doc.byId.r1.raw).toBe("Row one\nowner:: Martin");
+    expect(untakenTexts()).toEqual([]);
     dispose();
   });
 });

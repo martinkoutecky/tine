@@ -114,6 +114,11 @@ impl HostStore<'_> {
         })
     }
 
+    /// The files that hold `day` now, the day's page first.
+    pub fn day_files(&self, day: Day) -> Result<Vec<PageId>, StoreError> {
+        self.0.day_files(day)
+    }
+
     /// Whether `walked` and `graph` revisions plus `config` still match the live store.
     pub fn matches_view(&self, walked: GraphRev, graph: GraphRev, config: &Arc<Config>) -> bool {
         walked == graph && Arc::ptr_eq(config, &self.0.config().config)

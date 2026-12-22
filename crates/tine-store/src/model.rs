@@ -36,6 +36,8 @@ pub(crate) mod outline;
 mod page_icons;
 mod page_identity;
 pub(crate) mod page_parse;
+#[cfg(test)]
+mod written_ids_tests;
 pub(crate) use memory_graph::FileSource;
 mod path_membership;
 pub(crate) mod referenced_names;
@@ -64,8 +66,8 @@ pub(crate) use page_identity::{
     graph_text_watch_relevant, journal_listing_covers,
 };
 use page_parse::{
-    isolate_page_parse, keep_ids, key_page, page_dto, parse_page_content, parse_page_unkeyed,
-    prime_projections,
+    isolate_page_parse, keep_ids, keep_written_ids, key_page, page_dto, parse_page_content,
+    parse_page_unkeyed, prime_projections,
 };
 
 use crate::reference_occurrences::{BlockSignature, ReferenceFilter};
@@ -4206,9 +4208,9 @@ impl Graph {
                 .map(|(source, (old, opts))| (source, old, opts)),
         )?;
         if !exact {
-            // A reshape has no proven correspondence, even for equal-length
-            // groups. Namespace the new positions by the keyed input and
-            // output, so a reviewed retry names the same parsed blocks.
+            // The blocks the save made: no submitted block started on their
+            // line. Namespace their positions by the keyed input and output, so
+            // a reviewed retry names the same parsed blocks.
             use sha2::{Digest, Sha256};
             let mut scope = Sha256::new();
             serde_json::to_writer(&mut scope, &(rel, &page.blocks))?;

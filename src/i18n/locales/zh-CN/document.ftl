@@ -13,6 +13,8 @@ document-save-refused = 无法保存“{ $name }”：{ $detail }
 
 document-save-twin = 无法保存“{ $name }”：{ $existing } 已是此页面。你的编辑仍保留在编辑器中。
 
+document-save-day-files = 无法保存“{ $name }”：有多个文件是这一天的日记（{ $files }）。你的编辑仍保留在编辑器中。请合并这些文件或删除多余的文件。
+
 document-save-undecodable = 无法保存“{ $name }”：其文件不是可读文本。你的编辑仍保留在编辑器中。
 
 document-save-retrying = 暂时无法保存“{ $name }”{ $step }，Tine 会继续重试，并保留崩溃恢复副本。

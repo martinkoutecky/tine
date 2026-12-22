@@ -162,5 +162,8 @@ pub(super) fn save_content(
             ),
         })?;
     let exact = keep_ids(&mut parsed, Some(&doc));
+    if !exact {
+        keep_written_ids(&mut parsed, &doc);
+    }
     Ok((content, (parsed, exact)))
 }
