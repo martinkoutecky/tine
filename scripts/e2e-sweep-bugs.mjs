@@ -90,7 +90,7 @@ try {
   console.log(journey);
   await openPageByName(browser, "Refusal");
   // Deliberate isolated fixture failure: the trash parent is a file, so the guarded move cannot proceed.
-  const trash = path.join(graph, "logseq/.tine-trash");
+  const trash = path.join(graph, "logseq/.recycle");
   check(!fs.existsSync(trash), "fixture unexpectedly already owns a trash directory");
   fs.writeFileSync(trash, "fixture storage obstruction\n");
   await browser.execute(() => document.querySelector(".page-title").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 300, clientY: 200 })));

@@ -252,6 +252,7 @@ fn a_written_alias_read_while_loading_opens_the_owner_once_ready() {
 #[test]
 fn ordinary_trailing_slash_collision_keeps_journal_winner_and_separate_inventory_rows() {
     use tine_names::PageId;
+    let _guard = crate::integration_lock();
     let (_dir, store) = graph(
         "{}",
         &[
@@ -336,6 +337,7 @@ fn ordinary_trailing_slash_collision_keeps_journal_winner_and_separate_inventory
 #[test]
 fn slashed_title_format_unifies_written_referenced_journals_query_and_cli() {
     use tine_names::{Day, PageId};
+    let _guard = crate::integration_lock();
     let (_dir, store) = graph(
         r#"{:journal/page-title-format "/dd.MM.yyyy/"}"#,
         &[
@@ -424,6 +426,7 @@ fn slashed_title_format_unifies_written_referenced_journals_query_and_cli() {
 #[test]
 fn slash_wrapped_title_page_does_not_hide_journal_from_feed() {
     use tine_names::{Day, PageId};
+    let _guard = crate::integration_lock();
     let (_dir, store) = graph(
         "{}",
         &[
@@ -463,6 +466,7 @@ fn slash_wrapped_title_page_does_not_hide_journal_from_feed() {
 #[test]
 fn cli_journal_argument_matches_written_on_crossed_formats() {
     use tine_names::Day;
+    let _guard = crate::integration_lock();
     let (_dir, store) = graph(
         r#"{:journal/file-name-format "yyyy_MM_dd" :journal/page-title-format "yyyy_dd_MM"}"#,
         &[
@@ -499,6 +503,7 @@ fn query_date_token_agrees_across_simple_advanced_and_tql_under_crossed_formats(
     use tine_query::ir::ExecutionContext;
     use tine_query::{parse_query_input, QueryInput};
 
+    let _guard = crate::integration_lock();
     let today = JournalDate::from_ordinal(20260601);
     let march_5_noon_ms = JournalDate::from_ordinal(20260305).to_days() * 86_400_000 + 43_200_000;
     let may_3_noon_ms = JournalDate::from_ordinal(20260503).to_days() * 86_400_000 + 43_200_000;
@@ -607,6 +612,7 @@ fn custom_title_format_created_at_between_parses_prints_and_runs() {
     use tine_query::print::{og_expressible, query_print, PrintDialect};
     use tine_query::{parse_query_input, QueryInput};
 
+    let _guard = crate::integration_lock();
     let today = JournalDate::from_ordinal(20260601);
     let jan_7_noon_ms = JournalDate::from_ordinal(20260107).to_days() * 86_400_000 + 43_200_000;
     let feb_1_noon_ms = JournalDate::from_ordinal(20260201).to_days() * 86_400_000 + 43_200_000;

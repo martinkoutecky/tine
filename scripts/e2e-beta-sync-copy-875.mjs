@@ -44,7 +44,7 @@ const trashed = () => {
   const out = [];
   const walk = dir => { for (const e of fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }) : []) {
     const p = path.join(dir, e.name); if (e.isDirectory()) walk(p); else out.push(fs.readFileSync(p, "utf8")); } };
-  walk(path.join(graph, "logseq/.tine-trash/conflicts"));
+  walk(path.join(graph, "logseq/.recycle"));
   return out;
 };
 const gone = (file, what) => browser.waitUntil(() => !fs.existsSync(file), { timeout: 15000, timeoutMsg: `${what} was not discarded` });

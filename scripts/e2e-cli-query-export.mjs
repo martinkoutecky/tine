@@ -85,7 +85,7 @@ try {
     const refused = await cli(args, 1);
     assert(refused.stderr.includes("--force"));
     assert.equal(fs.readFileSync(path.join(output, "app/snapshot.json"), "utf8"), snapshot);
-    const recovery = path.join(graph, "logseq/.tine-trash/conflicts");
+    const recovery = path.join(graph, "logseq/.recycle");
     const before = new Set(fs.existsSync(recovery) ? fs.readdirSync(recovery, { recursive: true }) : []);
     const forced = await cli([...args, "--force"]);
     assert(forced.stdout.includes("Published 1 pages"));

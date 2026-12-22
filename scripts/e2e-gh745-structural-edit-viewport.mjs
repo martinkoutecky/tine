@@ -216,8 +216,9 @@ try {
     const last = steps[steps.length - 1].probe;
     const moved = last ? Math.abs(last.scrollTop - before.scrollTop) : null;
     // "Least movement": a view that moved at all must have moved just far enough, so the caret ends up
-    // at an edge of the viewport. A caret left mid-screen means the view was re-centred (the WebView2 jump).
-    const flush = !last || moved <= 20 || last.caretTop <= last.pinBottom + 40 || last.caretBottom >= last.viewHeight - 40;
+    // at an edge of the viewport, or the content above changed height and the scroll only kept the caret where it was.
+    // A caret moved to mid-screen means the view was re-centred (the WebView2 jump).
+    const flush = !last || moved <= 20 || Math.abs(last.caretTop - before.caretTop) <= 1 || last.caretTop <= last.pinBottom + 40 || last.caretBottom >= last.viewHeight - 40;
     const result = { variant: v.name, flush, images: process.env.IMAGES !== "0", sidebar, nested, atBottom: atBottom.top, atTop: atTop.top, before, remountedWindows, steps, caretVisible: steps.every((s) => visible(s.probe)), scrollMoved: moved };
     results.push(result);
     console.log(JSON.stringify(result));

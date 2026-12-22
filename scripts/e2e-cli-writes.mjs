@@ -270,7 +270,7 @@ try {
   assert.equal(fs.readFileSync(path.join(GRAPH,"pages/Referrer.md"),"utf8"),"- see [[CLI final]]\n");
   steps.push("page rename: open source navigation and open referrer text follow host publication");
   await openPageByName(browser,"CLI final");
-  fs.mkdirSync(path.join(GRAPH,"logseq/.tine-trash/pages"),{recursive:true});
+  fs.mkdirSync(path.join(GRAPH,"logseq/.recycle"),{recursive:true});
   fs.chmodSync(path.join(GRAPH,"logseq"),0o555);
   let partial;
   try { partial = await cli(["page","rename","CLI final","CLI partial"],8); }
