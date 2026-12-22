@@ -49,7 +49,7 @@ function embedSource(id: string | undefined, span: Span | undefined, body: strin
     return host && pageHeaderProperties(host).some(([name, value]) => name === key && value.includes(text));
   };
   return {
-    surfaceKey: `embed:${surface}\0${JSON.stringify([id, page, key, text, body])}`,
+    surfaceKey: `embed:${JSON.stringify([surface, id, page, key, text, body])}`, // a CSS selector finds its cells: no control character
     embed: (end: () => void) => createComputed(on(changed, () => { if (!present()) end(); }, { defer: true })),
   };
 }

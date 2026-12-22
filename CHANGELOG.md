@@ -94,14 +94,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - On Android, text that a keyboard or dictation app copies and pastes in one step is no longer lost (internal: UI-GH767-PASTE-DURING-COMPOSITION).
 - On Android, the last word composed just before a pasted image, a pasted link or text pasted as plain text arrives in the block is no longer lost. After "Paste as link" the word stays and no link is made, as when you type meanwhile (internal: UI-GH767-PASTE-DURING-COMPOSITION).
 - Ticking a task or editing a field in a query or in Linked References never changes a different block when the page was changed outside Tine a moment before. An open Scheduled or Deadline date picker follows its block, or refuses and says why (UI-RESULT-ROW-OUTLINE).
-- After a page changes outside Tine, a selection stays on the blocks you chose. If one can no longer be identified, or something arrives between them, the selection ends instead of acting on other blocks (UI-HELD-SELECTION).
-- A block menu that was open when its block changed elsewhere does nothing and says so (UI-HELD-SELECTION).
+- After a page changes outside Tine, a selection stays on the blocks you chose. If one can no longer be identified, or something arrives between them, nothing is selected, so no key acts on other blocks. After such an arrival, Shift+arrow or Shift+click starts a new range from where you began (UI-HELD-SELECTION).
+- A block menu that was open when its block changed elsewhere does nothing and says so. Moving the selection with the keyboard closes an open block menu (UI-HELD-SELECTION).
 - A key or paste in another window no longer acts on this window's selection (UI-HELD-SELECTION).
 - When a page changes outside Tine, queries, references and embeds that show only other pages are no longer read again because you had just edited those pages (UI-OUTSIDE-CHANGE-OWN-PAGES).
 - A page edited for a long time no longer uses more memory with every save: it keeps a small marker for the newest 4,096 saves, not for every one (UI-PAGE-OUTLINE-BOUND).
 - After a word composed with an input method or voice keyboard, page and tag suggestions use the block's current text. A page name just composed could be missing, and a removed one still offered (UI-IME-COMPLETION-TEXT).
 - Removing an embed ends the cell selection made in it, also in page properties; editing beside the embed keeps it (UI-SHEET-EMBED).
-- Leaving a sheet's page, closing its sidebar card, or removing the embed that shows it now clears its cell selection. Two cases still keep it: a block that holds two different embeds, and an embed in a page's header property. Delete, paste or typing could still change the sheet you had left (internal UI-SHEET-DEPARTURE).
+- Typing over a selected cell of a sheet shown in an embed no longer loses the first character (UI-SHEET-EMBED-TYPING).
+- Leaving a sheet's page, closing its sidebar card, or removing the embed that shows it now clears its cell selection. Before, Delete, paste or typing could change the sheet you had left (internal UI-SHEET-DEPARTURE).
 - Releasing a column line after leaving the sheet's page no longer resizes that sheet or selects a place there to insert a column (internal UI-SHEET-DEPARTURE).
 - Pages left out of a published site no longer use up its limits on sheets. A graph with many private tables and boards could publish its public ones as plain outlines (internal REG-PRIVATE-SHEET-LIMIT).
 - Published sites and printed pages render `embed` and `namespace` macros written with capitals, such as `{{EMBED [[Page]]}}`, as the app does. They used to appear as raw text (internal REG-STATIC-MACRO-CASE).

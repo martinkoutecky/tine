@@ -76,7 +76,8 @@ const [selFocus, setSelFocus] = createSignal<string | null>(null);
  * the whole outline (GH #793), which endpoint ids cannot say when a query lists
  * a row twice; `blank` over frozen roots (a pending Cut knows its own gesture),
  * else the ladder's top. `held`: the roots it chose, noted once the outline
- * first changes under it. From then on it selects those roots or nothing. */
+ * first changes under it. From then on it selects those roots or nothing.
+ * An install changes `held` in place: the object names the gesture. */
 type Choice = { whole?: { blank: boolean }; held?: readonly string[] };
 const [choice, setChoice] = createSignal<Choice>({});
 const [selectionView, setSelectionView] = createSignal<{ id: string; scope: OutlineScope | null; document: Document } | null>(null);
@@ -146,8 +147,8 @@ const selectionState = createRoot(() => createMemo((last?: SelectionState) => {
   if (sameIds(roots, held)) return now;
   const chosen = new Set(held), shown = held.filter(id => !ancestorIn(id, chosen));
   if (sameIds(roots, shown)) return now;
-  // Rows a refresh took away for the moment select nothing until they return. Any
-  // other difference ends the selection, even if the old rows return.
+  // While a held row is away (a refresh), nothing is selected, and the selection returns with
+  // the old rows. With every held row here, a newcomer or a new order ends it.
   if (shown.every(id => now.topology.index.has(id))) now.choice.held = [];
   return { ...now, lo: 0, hi: -1, exact: null };
 }));
@@ -372,22 +373,24 @@ export function enterSelectionDocument(document: Document): void {
   const home = untrack(selectionView)?.document ?? cellPlace?.document;
   if (home && home !== document) retireSelection();
 }
-/** The held roots and what an install does to them: each has one new key, or the selection ends. O(selected roots). */
+/** The held roots and what an install does to them: each has one new key, or the selection ends. O(selected roots).
+ * Of a selection a newcomer ended, only the anchor is kept, for `canExtendSelection`. */
 function selectionHold() {
-  const held = choice().held ?? topSelected(), focus = selFocus();
+  const roots = choice().held ?? topSelected(), focus = selFocus(), start = selAnchor();
+  const held = roots.length || !start ? roots : [start];
   const reversed = held.length > 1 && !!focus && (focus === held[0] || ancestorIn(focus, new Set([held[0]])));
   return { ids: held, advance(change: { resolve(id: string): string | null }) {
     const keys = held.map(id => change.resolve(id)).filter(id => id !== null);
     if (keys.length !== held.length) return clearSelection();
-    const { whole } = choice(), view = selectionView()!;
+    const gesture = choice(), view = selectionView()!;
     const first = keys[0], last = keys[keys.length - 1], anchor = reversed ? last : first;
-    if (whole?.blank) activeSelectionScope = frozenScope(Object.getPrototypeOf(view.scope), keys);
+    if (gesture.whole?.blank) activeSelectionScope = frozenScope(Object.getPrototypeOf(view.scope), keys);
     if (selectAllHead) selectAllHead = anchor;
+    gesture.held = roots.length ? keys : roots;
     batch(() => {
       setSelectionView({ ...view, id: anchor, scope: activeSelectionScope });
       setSelAnchor(anchor);
       setSelFocus(reversed ? first : last);
-      setChoice({ whole, held: keys });
     });
   } };
 }
@@ -424,6 +427,10 @@ export function extendSelectionTo(id: string, scope: OutlineScope | null = activ
   batch(() => { setChoice({}); setSelFocus(id); });
 }
 export function hasSelection(): boolean { return topSelected().length > 0; }
+/** Whether Shift+arrow and Shift+click have a row to extend from: the selection's, also after a newcomer ended it. O(1). */
+export function canExtendSelection(): boolean { return hasSelection() || selectionTopology().index.has(selAnchor()!); }
+/** The gesture that made the current selection: a new object for each, the same one through an outside change. O(1). */
+export const selectionGesture = (): object => choice();
 /** Selected subtrees or just their roots, falling back to `pointer` when given, else to a live edit. */
 export function commandTargetIds(top = false, pointer?: string): string[] {
   const selected = top ? topSelected() : selectedIds();

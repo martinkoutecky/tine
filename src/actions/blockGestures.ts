@@ -14,7 +14,7 @@
 import { createSignal } from "solid-js";
 import { captureBinding, bindingCurrent } from "../binding";
 import { blockExternalId, blockWritable, ensureBlockId, insertOutlineAfter, insertOutlineBefore, insertOutlineChildren, moveBlocksRelative, node as docNode, type OutlineScope, bodyScopeOf, editingId, endEdit, startEditing } from "../document";
-import { clearSelection, extendSelectionTo, hasSelection, selectionScope, topSelected } from "./selection";
+import { canExtendSelection, clearSelection, extendSelectionTo, selectionScope, topSelected } from "./selection";
 import { movedPastOutlinePress } from "./press";
 import { dropSelection, setDragSelectionSuppressed } from "./dragSelectionGuard";
 import { EDGE_ZONE_PX, PRESS_ZONE_PX, scrollHome, startEdgeAutoscroll, type EdgeAutoscroll } from "./edgeAutoscroll";
@@ -184,7 +184,7 @@ export function beginEditGesture(
   const anchor = rowPositionOf(startRow);
   if (e.shiftKey) {
     const editing = editingId();
-    if (!editing && !hasSelection()) return;
+    if (!editing && !canExtendSelection()) return;
     // OG block.cljs block-content-on-mouse-down: suppress native text
     // selection, leave editing and highlight the complete block range (#924).
     e.preventDefault();

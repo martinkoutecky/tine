@@ -20,7 +20,7 @@ import { sharesPageName } from "../conflictQueue";
 import { journalClock } from "../journal";
 import { BLOCK_COLOR_NAMES, BLOCK_COLOR_SWATCH } from "../blockColors";
 import { blockSubtreeMarkdown, deleteBlock, withUndoUnit, setBlockProperty, setPageProperty, toggleOwnNumberedList, isOwnNumberedList, blockProperty, blockWritable, setCollapsedTrees, flushPage, deletePage, restoreTodayJournalInFeed, reportPageLoadRefusal, blockPageReadOnly, loadedDayDestination, loadedPage, buildClipboardPayload, insertOutlineBefore, liveWriteTarget, blockExternalId, isConflicted, pageEditable, pageInstanceGeneration, pageReadOnly, threadRootOf, node as docNode, startEditing } from "../document";
-import { deleteSelection, commandTargetIds, hasSelection, selectedIds, selectionClaim, selectionMarkdown, setSelectionHeading, menuTargetIds } from "./selection";
+import { deleteSelection, commandTargetIds, hasSelection, selectedIds, selectionClaim, selectionGesture, selectionMarkdown, setSelectionHeading, menuTargetIds } from "./selection";
 import { markCommandConsumer, menuSection, menuSectionItems, runCommand, type MenuActionItem, type MenuSectionRenderer } from "./commandRegistry";
 markCommandConsumer();
 import { imeOwnsKey } from "../base/shortcutKey";
@@ -325,6 +325,8 @@ function ShowChildrenAsSubmenu(props: { id: string; act: MenuAct }): JSX.Element
 
 /** Runs one menu entry and closes the menu. */
 type MenuAct = (run: () => void) => void;
+/** An entry's action on what its menu opened on: it runs there, or says why not. */
+type MenuGuard = (run: () => void) => () => void;
 
 interface MenuAction {
   id?: string;
@@ -348,14 +350,23 @@ function CopyAsSubmenu(props: { items: MenuAction[]; page?: boolean; close: () =
 }
 
 function BlockMenu(props: { id: string; x: number; y: number; close: () => void }): JSX.Element {
-  // The block and whether it stood for a multi-selection are fixed as the menu opens, and asked again at each
-  // click: an outside change can have put another block under the same key.
-  const opened = createMemo(on(() => props.id, id => ({ target: liveWriteTarget(id), multi: menuTargetIds(id).length > 1 })));
-  const act: MenuAct = run => { if (opened().target()) run(); props.close(); };
-  // A heading command applies to the active selection when there is one (GH #240).
+  // The block, the selection and whether the block stood for all of it are fixed as the menu opens, and asked again
+  // at each click: an outside change can have put another block under the same key. A new selection closes the menu.
+  const opened = createMemo(on(() => props.id, id => {
+    const target = liveWriteTarget(id), gesture = selectionGesture(), selected = hasSelection(), multi = menuTargetIds(id).length > 1;
+    const one: MenuGuard = run => () => { if (target()) run(); };
+    const chosen: MenuGuard = run => () => {
+      if (selectionGesture() === gesture && hasSelection()) run();
+      else pushToast(msg("document-block-changed"), "error");
+    };
+    // A heading command applies to the active selection when there is one (GH #240).
+    return { target, multi, one, all: multi ? chosen : one, heading: selected ? chosen : one };
+  }));
+  createEffect(on(selectionGesture, () => { if (hasSelection()) props.close(); }, { defer: true }));
+  const act: MenuAct = run => { opened().one(run)(); props.close(); };
   const setHeading = (state: Parameters<typeof setSelectionHeading>[1]) => {
-    if (hasSelection()) { setSelectionHeading(props.id, state); props.close(); }
-    else act(() => { setSelectionHeading(props.id, state); });
+    opened().heading(() => { setSelectionHeading(props.id, state); })();
+    props.close();
   };
   // Margin dialogue: words selected in this block's rendered text when the menu
   // opened (the menu's own focus change can clear the DOM selection later).
@@ -1010,18 +1021,12 @@ function favoriteAction(id: string): MenuActionItem {
     : { label: msg("favorites-block-action"), run: () => void favoriteBlock(id) };
 }
 
-function blockActions(id: string, x: number, y: number, { target, multi }: { target: () => string | null; multi: boolean }, commentSelection: unknown): MenuAction[] {
+function blockActions(id: string, x: number, y: number, { multi, one, all }: { multi: boolean; one: MenuGuard; all: MenuGuard }, commentSelection: unknown): MenuAction[] {
   // An install carries the selection, so a multi menu reads it again; the pointer's block is only `target`'s to name.
   const ids = multi ? selectedIds() : [id];
   const commentRoot = threadRootOf(id);
   const commentParent = commentRoot ? docNode(commentRoot)!.parent! : id;
-  const owns = multi ? selectionClaim() : () => true; // the selection this menu opened on
-  const one = (run: () => void) => () => { if (target()) run(); };
-  const all = !multi ? one : (run: () => void) => () => {
-    if (ids.length && owns()) run();
-    else pushToast(msg("document-block-changed"), "error");
-  };
-  const section = (guard: typeof one, items: readonly MenuActionItem[]) => items.map(item => ({ ...item, run: guard(item.run) }));
+  const section = (guard: MenuGuard, items: readonly MenuActionItem[]) => items.map(item => ({ ...item, run: guard(item.run) }));
   const authorActions = section(all, menuSectionItems("block-author", { ids }));
   const text = () => multi ? selectionMarkdown() : blockSubtreeMarkdown(id, 0, true, copyStripCollapsed());
   const copy = () => reportCopy(copyBlockOutline("copy", text(), buildClipboardPayload(ids)), msg("context-menu-ui-copied", { count: ids.length }));
@@ -1088,6 +1093,7 @@ function blockActions(id: string, x: number, y: number, { target, multi }: { tar
     {
       label: msg("context-menu-ui-cut", { count: ids.length }),
       run: all(() => {
+        const owns = selectionClaim();
         void cutBlocks(ids, text(), () => !multi || owns() ? text() : "", () => multi ? deleteSelection() : deleteBlock(id))
           .catch(() => pushToast(msg("context-menu-ui-couldn-t-cut-clipboard-write-failed", { count: ids.length }), "error"));
       }),
@@ -1102,7 +1108,7 @@ function blockActions(id: string, x: number, y: number, { target, multi }: { tar
       ? [
           {
             label: isJournalTmpl ? msg("context-menu-ui-used-for-new-journals") : msg("context-menu-ui-use-for-new-journals"),
-            run: () => setJournalTemplate(isJournalTmpl ? null : tmplName),
+            run: one(() => setJournalTemplate(isJournalTmpl ? null : tmplName)),
           },
         ]
       : []),

@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
-import { createEffect, createRoot, createSignal, type JSX } from "solid-js";
+import { createEffect, createRoot, createSignal, For, type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import { initParser } from "../text/parse";
 import { applyGraphChange, captureToPage, ensurePageLoaded, loadFeed, node, pageByName, resetStore, undo } from "../document";
@@ -8,7 +8,8 @@ import { backend } from "../interface/backend";
 import { ContextMenu } from "./ContextMenu";
 import { cellSel, selectCells } from "./index";
 import { Block } from "../render";
-import { closeContextMenu, closeDatePicker, datePicker, openContextMenu } from "../ui";
+import { setGraphMeta } from "../graphSession";
+import { closeContextMenu, closeDatePicker, contextMenu, datePicker, openContextMenu } from "../ui";
 import { DatePicker } from "../components/DatePicker";
 import { setToasts, toasts } from "../toasts";
 import type { BlockDto } from "../types";
@@ -230,6 +231,98 @@ it("a menu on a multi-selection acts on the chosen blocks under their new keys",
   reloadPage(page("first", "alpha", "beta", "gamma"));
   [...root.querySelectorAll<HTMLElement>(".ctx-item")].find(el => el.textContent?.trim() === "Delete blocks")!.click();
   expect(pageByName("P")!.roots.map(id => node(id).raw)).toEqual(["first", "alpha"]);
+});
+
+const texts = () => pageByName("P")!.roots.map(id => node(id).raw);
+const entryIn = (root: HTMLElement, name: string) => [...root.querySelectorAll<HTMLElement>(".ctx-item, .ctx-h")]
+  .find(el => el.textContent?.trim() === name || el.title === name);
+const key = (init: KeyboardEventInit) =>
+  document.body.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
+
+it.each([
+  ["Down", { key: "ArrowDown" }], ["Shift+Down", { key: "ArrowDown", shiftKey: true }], ["Up", { key: "ArrowUp" }],
+])("%s while a menu on two chosen blocks is open closes the menu", (_name, init) => {
+  const off = installKeybindings();
+  try {
+    ensurePageLoaded(page("zero", "alpha", "beta", "gamma", "delta"));
+    const root = mount(() => <ContextMenu />);
+    selectBlock("1"); extendSelectionTo("2");
+    openContextMenu(1, 1, "1");
+    expect(entryIn(root, "Delete blocks")).toBeTruthy();
+    key(init);
+    expect(topSelected()).not.toEqual(["1", "2"]);
+    entryIn(root, "Delete blocks")?.click();
+    entryIn(root, "Delete block")?.click();
+    expect(contextMenu()).toBeNull();
+    expect(texts()).toEqual(["zero", "alpha", "beta", "gamma", "delta"]);
+  } finally { off(); }
+});
+
+it.each(["Delete blocks", "H2", "Collapse all"])("%s refuses when the blocks its menu opened on are no longer selected", name => {
+  ensurePageLoaded(page("alpha", "beta", "gamma"));
+  const root = mount(() => <ContextMenu />);
+  selectBlock("0"); extendSelectionTo("1");
+  openContextMenu(1, 1, "0");
+  const title = name === "H2" ? "Heading 2" : name;
+  expect(entryIn(root, title) ?? entryIn(root, name)).toBeTruthy();
+  reloadPage(page("alpha", "arrived", "beta", "gamma"));
+  (entryIn(root, name) ?? entryIn(root, title) ?? entryIn(root, "Delete block"))!.click();
+  expect(texts()).toEqual(["alpha", "arrived", "beta", "gamma"]);
+  expect(toasts().map(toast => toast.message)).toEqual([expect.stringContaining("This block changed elsewhere")]);
+  expect(undo()).toBe(false);
+});
+
+it("Use for new journals refuses a template that replaced the one its menu opened on", async () => {
+  const template = (name: string) => {
+    const dto = page(`text ${name}\ntemplate:: ${name}`);
+    return { ...dto, blocks: dto.blocks.map(block => ({ ...block, properties: [["template", name]] as [string, string][] })) };
+  };
+  setGraphMeta({ root: "/g", default_journal_template: null } as never);
+  const write = vi.spyOn(backend(), "setDefaultJournalTemplate").mockResolvedValue(undefined as never);
+  try {
+    ensurePageLoaded(template("A"));
+    const root = mount(() => <ContextMenu />);
+    openContextMenu(1, 1, "0");
+    reloadPage(template("B"));
+    entryIn(root, "Use for new journals")!.click();
+    await new Promise(resolve => setTimeout(resolve));
+    expect(write).not.toHaveBeenCalled();
+    expect(toasts().map(toast => toast.message)).toEqual([expect.stringContaining("This block changed elsewhere")]);
+    openContextMenu(1, 1, "0");
+    entryIn(root, "Use for new journals")!.click();
+    await vi.waitFor(() => expect(write).toHaveBeenCalledWith("B"));
+  } finally { setGraphMeta(null); }
+});
+
+it.each(["Shift+Down", "Shift+click"])("%s after a block arrived inside a range starts again from its first block", how => {
+  const off = installKeybindings();
+  try {
+    ensurePageLoaded(page("alpha", "beta", "gamma"));
+    const root = mount(() => <For each={pageByName("P")!.roots}>{id => <Block id={id} />}</For>);
+    const extend = (id: string) => {
+      if (how === "Shift+Down") return key({ key: "ArrowDown", shiftKey: true });
+      root.querySelector(`.ls-block[data-block-id="${id}"] .block-content`)!
+        .dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0, shiftKey: true }));
+      document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, button: 0 }));
+    };
+    selectBlock("0"); extendSelectionTo("1");
+    reloadPage(page("alpha", "arrived", "beta", "gamma"));
+    expect(topSelected()).toEqual([]);
+    key({ key: "Tab", shiftKey: true });
+    key({ key: "Delete" });
+    expect(texts()).toEqual(["alpha", "arrived", "beta", "gamma"]);
+    extend("3");
+    expect(topSelected()).toEqual(["0", "1", "2", "3"]);
+
+    // The first block keeps its place in later outside changes too.
+    selectBlock("0"); extendSelectionTo("1");
+    reloadPage(page("alpha", "again", "arrived", "beta", "gamma"));
+    expect(topSelected()).toEqual([]);
+    reloadPage(page("above", "alpha", "again", "beta", "gamma"));
+    expect(topSelected()).toEqual([]);
+    extend("4");
+    expect(topSelected()[0]).toBe("1");
+  } finally { off(); }
 });
 
 it.each(["local", "foreign"])("a cell selected in this window: %s Delete and paste", async side => {

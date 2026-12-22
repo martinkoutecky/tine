@@ -6,6 +6,7 @@ import { RightSidebar } from "../shell/RightSidebar";
 import { applySidebarSession, setAllRightSidebarItemsCollapsed } from "../ui";
 import { visibleLayoutNode, resetPaneLayoutToSingle } from "../navigation/panes";
 import { mainPaneRouter as main } from "../navigation/router";
+import { maybeEditorIn } from "../tests/editorDriver";
 import { installKeybindings } from "../actions/keybindings";
 import { backend } from "../interface/backend";
 import { setGraphMeta } from "../graphSession";
@@ -159,3 +160,38 @@ it.each([
   expect(node("cellAlpha").raw).toBe(keep ? "" : "F");
   expect(after.map(([id]) => node(id).raw)).toEqual(after.map(([, raw]) => raw));
 });
+
+const hosts = {
+  header: { host: block("host", "Body"), pre: `example:: ${alpha}` },
+  page: { host: block("host", alpha), pre: null },
+  block: { host: block("host", alphaBlock), pre: null },
+  property: { host: block("host", `Note\nexample:: ${alpha}`), pre: null },
+  nested: { host: block("host", "{{embed [[Middle]]}}"), pre: null },
+};
+const at = (row: number, col: number) => ({ row, col });
+const typed = {
+  cell: [{ row: 0, col: 0 }, [["x", "G"], ["H"]]],
+  range: [{ kind: "range", anchor: at(1, 0), focus: at(0, 1) }, [["F", "x"], ["H"]]],
+  empty: [{ row: 1, col: 1 }, [["F", "G"], ["H", "x"]]],
+  row: [{ kind: "row-seam", anchor: at(0, 0), col: 0, at: 1 }, [["F", "G"], ["x"], ["H"]]],
+  column: [{ kind: "col-seam", anchor: at(0, 0), row: 0, at: 1 }, [["F", "x", "G"], ["H", ""]]],
+} as const;
+it.each(Object.keys(hosts).flatMap(where => Object.keys(typed).map(what => [where, what] as const)))(
+  "the first character typed over a grid in a %s embed arrives (%s)", async (where, what) => {
+    // jsdom resolves inherited styles in time exponential in the depth of the page.
+    vi.spyOn(window, "getComputedStyle").mockImplementation(el => (el as HTMLElement).style);
+    const { host, pre } = hosts[where as keyof typeof hosts], [sel, want] = typed[what as keyof typeof typed];
+    const rows = [["F", "G"], ["H"]].map((cells, row) => block(`row${row}`, "", cells.map((raw, col) => block(`c${row}${col}`, raw))));
+    const sheet = { ...grid("Alpha"), children: rows };
+    const root = open(name => name === "Host" ? pageOf(name, [host], pre)
+      : pageOf(name, name === "Middle" ? [block("inner", alpha)] : [sheet]), false);
+    vi.mocked(backend().resolveBlocks).mockImplementation(async ids =>
+      ids.map(id => ({ page: id, kind: "page" as const, path: `pages/${id}.md`, blocks: [sheet] })) as never);
+    const first = () => root.querySelector<HTMLElement>('.sheet-cell[data-block-id="c00"]');
+    await vi.waitFor(() => expect(first(), root.textContent ?? "").toBeTruthy());
+    setCellSel({ gridId: "Alpha", surfaceId: first()!.dataset.sheetSurfaceId!, ...sel } as never);
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "x", bubbles: true, cancelable: true }));
+    await vi.waitFor(() => expect(maybeEditorIn(root)?.value()).toBe("x"));
+    endEdit("blur");
+    expect(node("Alpha").children.map(row => node(row).children.map(id => node(id).raw))).toEqual(want);
+  });

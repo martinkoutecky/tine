@@ -73,7 +73,7 @@ function RenderedContent(props: {
   // but starts no edit gesture of its own.
   inertBody?: boolean;
 }): JSX.Element {
-  // In a query result, Scheduled/Deadline resolve the result row again at commit.
+  // An open Scheduled/Deadline picker follows this line's block through an outside change, or refuses.
   const { OccurrenceHostContext, QueryMacro } = slots();
   const node = props.node;
   const fmt = props.fmt;
