@@ -30,9 +30,7 @@ import java.io.FileOutputStream
 // streams those files into the graph so allowed media is never multiplied
 // through base64 bridge round trips.
 private const val TAG = "Tine/MediaCapture"
-private const val MAX_PHOTO_BYTES = 64L * 1024L * 1024L
 private const val MAX_PHOTO_PIXELS = 64L * 1024L * 1024L
-private const val MAX_RECORDING_BYTES = 32L * 1024L * 1024L
 private const val MAX_RECORDING_DURATION_MS = 30 * 60 * 1000
 
 @TauriPlugin(
@@ -97,7 +95,7 @@ class MediaCapturePlugin(private val activity: Activity) : Plugin(activity) {
           if (count == 0) continue
           total += count
           if (total > MAX_PHOTO_BYTES) {
-            throw IllegalArgumentException("Image exceeded the 64 MiB limit")
+            throw IllegalArgumentException("Image exceeded the $MAX_PHOTO_MIB MiB limit")
           }
           target.write(buffer, 0, count)
         }
@@ -148,7 +146,7 @@ class MediaCapturePlugin(private val activity: Activity) : Plugin(activity) {
           }
           if (bytes > MAX_PHOTO_BYTES) {
             photo?.delete()
-            invoke.reject("Image exceeded the 64 MiB limit")
+            invoke.reject("Image exceeded the $MAX_PHOTO_MIB MiB limit")
             return
           }
           validatePhotoDimensions(photo!!)
@@ -280,7 +278,7 @@ class MediaCapturePlugin(private val activity: Activity) : Plugin(activity) {
       }
       if (out.length() > MAX_RECORDING_BYTES) {
         out.delete()
-        invoke.reject("Recording exceeded the 32 MiB limit")
+        invoke.reject("Recording exceeded the $MAX_RECORDING_MIB MiB limit")
         return
       }
       val ret = JSObject()

@@ -240,9 +240,9 @@ pub(crate) fn read_parse_input_in<'a>(
         return text;
     }
     let (bytes, _) = read_parse_bytes_in(source, path)?;
-    Ok(std::borrow::Cow::Owned(
-        validate_parse_text(&bytes, path)?.to_owned(),
-    ))
+    #[cfg(feature = "test-faults")]
+    tine_base::cost_counters::parse_input_check();
+    crate::parsed_text::admit_owned(bytes, Format::from_path(path)).map(std::borrow::Cow::Owned)
 }
 
 /// The bytes of `path` in `source`, and its length when it was opened.
@@ -294,7 +294,7 @@ fn read_parse_reader(input: &mut (impl Read + ?Sized), len: u64) -> io::Result<V
             deliver();
         }
     });
-    let mut bytes = Vec::new();
+    let mut bytes = Vec::with_capacity(len as usize);
     input
         .take(PARSE_INPUT_MAX_BYTES + 1)
         .read_to_end(&mut bytes)?;
@@ -4550,7 +4550,6 @@ fn decode_page_name(stem: &str, fmt: FileNameFormat) -> String {
     tine_names::decode_page_name(stem, fmt)
 }
 
-pub(crate) const LEGACY_TRASH_REL: &str = "logseq/.tine-trash";
 const LEGACY_TRASH_BUCKETS: [&str; 5] = ["assets", "pages", "journals", "conflicts", "other"];
 const LEGACY_ASSET_EXTS: &[&str] = &[
     "png", "jpg", "jpeg", "gif", "webp", "avif", "svg", "bmp", "tif", "tiff", "heic", "heif",

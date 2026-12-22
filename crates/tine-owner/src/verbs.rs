@@ -482,7 +482,7 @@ pub(crate) fn whole_graph(b: &impl Binding) -> Result<WholeGraph, ErrorBody> {
 }
 
 pub(crate) fn graph_load_failed(log: Log, e: tine_store::LoadError) -> ErrorBody {
-    internal(log, Diag::GraphLoad, format!("graph load failed: {e:?}"))
+    internal(log, Diag::GraphLoad, e.to_string())
 }
 
 /// Validate a persisted `id::` UUID argument through `tine_text::authored`.
