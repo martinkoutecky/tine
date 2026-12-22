@@ -23,6 +23,7 @@ import type { EditKinds } from "../editKind";
 
 import { nativeTineLinks, type NativeTineLinks } from "../nativeTineLinks";
 import { CLIPBOARD_BYTE_LIMIT_ERROR } from "./clipboardImage";
+import type { OptionalBackendMember } from "./optionalMethods";
 import { ASSET_INGRESS_MAX_BYTES, ASSET_INGRESS_MAX_MIB } from "./wasm/lsdoc_wasm_bytes";
 import type { PdfAssetSource } from ".";
 
@@ -538,15 +539,6 @@ class TauriBackend extends NativePassThrough {
     return this.call("diagnostic_frontend_event", { kind, ...fields });
   }
 }
-
-type OptionalBackendMember =
-  | "applyJournalFilenameMigrations" | "deleteOldBackups" | "diagnosticTimingEvent"
-  | "listJournalFilenameMigrations" | "nameSnapshot" | "onGraphChangedBulk"
-  | "onGraphRescanComplete" | "onGraphWatchStatus" | "onOwnerFlushRequest"
-  | "onOwnerPageRenamed" | "orphanDrafts" | "ownerFlushAnswer" | "ownerProtectionStatus"
-  | "pdfAssetSource" | "readExternalPdf" | "recoverOrphanDrafts"
-  | "registerQuerySubscription" | "registerUnlinkedReference" | "rescanGraphNow"
-  | "retryOwnerProtection" | "tineLinks";
 
 type WindowReadMethod =
   | "getBacklinks" | "getBlockReferrers" | "getPage" | "getPageByPath"

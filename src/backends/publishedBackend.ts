@@ -3,7 +3,7 @@
  * owns publication identity, session state, assets and handoff policy.
  */
 import { filePref } from "../prefs";
-import { OPTIONAL_METHODS, PUBLISHED_META_NAME, QUICK_SHARE_SNAPSHOT, QueryPrintRefusedError, isPublishedExport, isQuickShareViewer, publishedSnapshotUrl, type Backend, type GraphRead } from "../interface";
+import { browserMember, PUBLISHED_META_NAME, QUICK_SHARE_SNAPSHOT, QueryPrintRefusedError, isPublishedExport, isQuickShareViewer, publishedSnapshotUrl, type Backend, type GraphRead } from "../interface";
 import { graphIdentity, graphReads } from "./graphForwards";
 import { openPublishedGraphWorker } from "./publishedGraphWorker";
 import { setQuickSharePrefix } from "../publishedPermalink";
@@ -11,7 +11,7 @@ import { readBounded } from "../publishedSnapshot";
 import { loadQuickShare } from "../quickShare/quickShare";
 import { defaultWorkspaceSession } from "../workspaceDefault";
 
-export { OPTIONAL_METHODS, PUBLISHED_META_NAME, QUICK_SHARE_SNAPSHOT, isPublishedExport, isQuickShareViewer, publishedSnapshotUrl };
+export { PUBLISHED_META_NAME, QUICK_SHARE_SNAPSHOT, isPublishedExport, isQuickShareViewer, publishedSnapshotUrl };
 export const PUBLISHED_READ_ONLY_MESSAGE = "This is a read-only published export.";
 
 let publication: ReturnType<typeof openPublishedGraph> | undefined;
@@ -366,14 +366,14 @@ export function publishedBackend(load: () => Promise<{ name: string; read: Graph
     get(target, property) {
       if (typeof property !== "string") return undefined;
       if (property in target) return target[property];
-      if (OPTIONAL_METHODS.has(property)) return undefined;
+      if (!browserMember(property, "published")) return undefined;
       if (property === "then") return undefined;
       return async () => {
         throw new Error(PUBLISHED_READ_ONLY_MESSAGE);
       };
     },
     has(target, property) {
-      return typeof property === "string" && !OPTIONAL_METHODS.has(property) ? true : property in target;
+      return typeof property === "string" && browserMember(property, "published") || property in target;
     },
   }) as unknown as Backend;
 }

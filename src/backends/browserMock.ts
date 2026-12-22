@@ -2,18 +2,10 @@
  * import, only outside Tauri and outside a published export, and only in a
  * build that carries it (the dev server, the tests and `npm run build:mock`).
  * The desktop production bundle contains neither the mock nor the core. */
-import { OPTIONAL_METHODS, type Backend } from "../interface";
+import { browserMember, type Backend } from "../interface";
 
-/** Additional optional desktop hooks the browser mock omits beyond the shared native-only set. */
-const MOCK_EXTRA_ABSENT_METHODS = new Set([
-  "onGraphChangedBulk", "onGraphWatchStatus", "onGraphRescanComplete",
-  "rescanGraphNow", "diagnosticTimingEvent",
-]);
-
-/** Whether the browser mock leaves `property` absent so client fallbacks take over. */
-export function isMockAbsentMethod(name: string): boolean {
-  return OPTIONAL_METHODS.has(name) || MOCK_EXTRA_ABSENT_METHODS.has(name);
-}
+/** Whether the browser mock leaves this member absent. */
+export const isMockAbsentMethod = (name: string) => !browserMember(name, "mock");
 
 /** Whether this build carries the browser mock: a compile-time answer, so a
  * production build drops the mock's import and everything behind it. */

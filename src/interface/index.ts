@@ -8,7 +8,7 @@ export { QueryPrintRefusedError } from "./queryPrintRefusal";
 export { refreshReadsIdle, resetRefreshReads } from "./refreshReads";
 export { readLatestOr, readOr } from "./resourceRead";
 export { slowBackendState } from "./slowBackend";
-export { OPTIONAL_METHODS } from "./optionalMethods";
+export { browserMember } from "./optionalMethods";
 export { PUBLISHED_META_NAME, QUICK_SHARE_SNAPSHOT, isPublishedExport, isQuickShareViewer, publishedSnapshotUrl } from "./publishedFlags";
 export {
   type AliasOpenRefusal, type Backend, type BackupInfo, type ConfirmOptions, type DiagnosticFrontendFields,

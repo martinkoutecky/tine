@@ -3,7 +3,8 @@
 import { onTestFinished } from "vitest";
 import { loadBrowserCore } from "./interface/browserCore";
 import type { GraphRead } from "./interface/publishedGraphRpc";
-import { OPTIONAL_METHODS, publishedBackend } from "./backends/publishedBackend";
+import { OPTIONAL_METHODS } from "./interface/optionalMethods";
+import { publishedBackend } from "./backends/publishedBackend";
 
 /** Exercise the publication adapter with the vendored core and synthetic files. */
 export function testPublishedBackend(files: Record<string, string>, name = "Publication", options?: unknown) {
