@@ -334,6 +334,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
         keymap.of([...defaultKeymap,
           // GH #986: macOS has Ctrl-p / Ctrl-n in defaultKeymap; Logseq binds them everywhere.
           { linux: "Ctrl-p", win: "Ctrl-p", run: cursorLineUp }, { linux: "Ctrl-n", win: "Ctrl-n", run: cursorLineDown }]), cm6EmptyCaret(),
+        EditorView.clipboardInputFilter.of(clipboard.engineInput),
         EditorView.domEventHandlers({
           focus: () => { noteSurfaceFocused(props.surface); registerCommandBridge(); return false; },
           blur: (event, v) => {
