@@ -73,6 +73,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - Global search does less work on graphs with many page headers: it skips simple property lists with numbers or commas (such as `tags:: tag1,tag2`) that do not contain the searched word.
 
 ### Fixed
+- Ticking a task or editing a field in a query or in Linked References never changes a different block when the page was changed outside Tine a moment before. This does not yet cover a scheduled or deadline picker that was already open (UI-RESULT-ROW-OUTLINE).
 - Leaving a sheet's page, closing its sidebar card, or removing the embed that shows it now clears its cell selection. Delete, paste or typing could still change the sheet you had left (internal UI-SHEET-DEPARTURE).
 - Releasing a column line after leaving the sheet's page no longer resizes that sheet or selects a place there to insert a column (internal UI-SHEET-DEPARTURE).
 - Pages left out of a published site no longer use up its limits on sheets. A graph with many private tables and boards could publish its public ones as plain outlines (internal REG-PRIVATE-SHEET-LIMIT).

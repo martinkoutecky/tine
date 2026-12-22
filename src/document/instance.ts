@@ -1,6 +1,7 @@
 import { loadedPage } from "./model";
-import { createSignal, type Signal } from "solid-js";
+import { createSignal, untrack, type Signal } from "solid-js";
 import { invalidatePageRead } from "./readAdmission";
+import { clearOnBindingInvalidated } from "../binding";
 
 // A generation identifies one exact loaded page instance. It is deliberately
 // frontend-only and monotonic across resets: a later page with the same name and
@@ -27,11 +28,42 @@ export function retirePageInstance(name: string): void {
   pageInstanceGenerations.delete(name);
 }
 
+/** The outlines page `name` descends from by this window's own edits: the one
+ * installed, and one per save the host took. A result row may act on the page
+ * when the stamp it was read under is here. Uncapped (an answer may stay shown
+ * through any number of saves). Kept over an eviction: a reload of the last one
+ * continues the descent. Not in the page object, which undo replaces. */
+interface Outlines { known: Set<string | undefined>; last: string | undefined }
+const outlines = new Map<string, Signal<Outlines>>();
+clearOnBindingInvalidated(() => outlines.clear());
+const outline = (name: string) => {
+  const held = outlines.get(name) ?? createSignal<Outlines>({ known: new Set([undefined]), last: undefined });
+  outlines.set(name, held);
+  return held;
+};
+
+/** `stamp` is now the page's outline: `descends` from the shown one (this
+ * window's save), else read from outside, which starts over unless it is the
+ * outline last recorded. An own save without a stamp changes nothing; an
+ * outside text without one leaves no stamped row to act. */
+export function recordOutline(name: string, stamp: string | undefined, descends: boolean): void {
+  if (stamp === undefined && descends) return;
+  const [read, write] = outline(name), { known, last } = untrack(read);
+  const kept = descends || last === stamp ? known : new Set<string | undefined>();
+  write({ known: kept.add(stamp), last: stamp });
+}
+
+/** Whether loaded page `name` is, or descends from, the outline `stamp`. Reactive. */
+export const outlineKnown = (name: string, stamp: string | undefined): boolean => outline(name)[0]().known.has(stamp);
+
 /** Move an instance's generation to its new name (a title-identity rename keeps the instance). */
 export function rekeyPageInstance(oldName: string, newName: string): void {
   const generation = pageInstanceGenerations.get(oldName);
   pageInstanceGenerations.delete(oldName);
   if (generation !== undefined) pageInstanceGenerations.set(newName, generation);
+  const held = outlines.get(oldName);
+  outlines.delete(oldName);
+  if (held) outlines.set(newName, held);
 }
 
 /** Current exact loaded-page generation, or null when that page is absent. */

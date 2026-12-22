@@ -93,7 +93,9 @@ fn shows(mail: &PageMail, body: &str) -> bool {
             .blocks
             .first()
             .is_some_and(|b| format!("- {}\n", b.raw) == body),
-        MailText::Unchanged { rev } => rev.as_ref() == Some(&FileRev::from_bytes(body.as_bytes())),
+        MailText::Unchanged { rev, .. } => {
+            rev.as_ref() == Some(&FileRev::from_bytes(body.as_bytes()))
+        }
         _ => false,
     })
 }

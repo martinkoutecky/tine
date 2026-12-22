@@ -91,7 +91,7 @@ export { holdsDayDestination, journalFeedDestination, loadedDayDestination, same
 export { blockIsGridView, blockIsOpaqueSheetView, collapseEpochOf, node, onBlockRawChanged, onPageRawChanged, someBlockInTrees, childIds, pageRoots, loadedPage, loadedPageByPath, feedNames, isLoaded, formatForBlock, formatForPage, mainPages, pageByName, pageReadOnly, sourceFormatForPage } from "./model";
 export type { ReadonlyFeedPage as FeedPage, ReadonlyNode as Node } from "./model";
 export { trackAssetWrite } from "./assetWrites";
-export { applyLiveResolution, bindHost, conflictReason, conflicts, consumedAnswer, createPage, CreatePageRefusal, deliverPendingChanges, flushAll, flushAllUnsettled, flushPage, installAliasDraftRouteHandler, isConflicted, liveConflictDraft, isDirty, isSaving, onHostPageReady, readUnsavedReport, refuseConflictedMove, resolveConflict, sameLiveDraft, subscribeOwnerFlush, watchCapture, type UnsavedEntry, type UnsavedReport, type UnsavedState } from "./host/wiring";
+export { applyLiveResolution, bindHost, conflictReason, conflicts, consumedAnswer, createPage, CreatePageRefusal, deliverPendingChanges, flushAll, flushAllUnsettled, flushPage, installAliasDraftRouteHandler, isConflicted, liveConflictDraft, isDirty, isSaving, onHostPageReady, readUnsavedReport, resolveConflict, subscribeOwnerFlush, watchCapture, type UnsavedEntry, type UnsavedReport, type UnsavedState } from "./host/wiring";
 export { applyGraphChange, applyGraphChangesBulk, installExternalChangeUiHandler } from "./external";
 export { admitRead } from "./readAdmission";
 export { evictIfNeeded } from "./workingSet";
@@ -114,14 +114,14 @@ export { appendToTodayJournal, appendQueryBlock, captureToPage } from "./edits/c
 export { installShareReveal, listShareIntake } from "./edits/share";
 export { beginPageHeaderEdit, blockPageReadOnly, blockProperty, blockWritable, pageEditable, propertyHomeEditable, collapsibleDescendantIds, expandAncestors, finishPageHeaderEdit, isOwnNumberedList, makeOwnNumberedList, orderedListMarker, pageAliasNames, pageHeaderProperties, pageOpening, promotePagePreamble, readPageProperties, readPageProperty, readSchedule, removeOwnNumberedList, setBlockProperty, setCellProperty, setCollapsedDeep, setCollapsedTrees, setEmbedRootFold, setHeading, setPageProperty, setSchedule, stopOwnNumberedListOnEmptyEnter, toggleBlockProperty, toggleListItemAtIndex, toggleOwnNumberedList, writeFoldBatch } from "./edits/properties";
 export { ensurePagePropertyOnKeyPage } from "./edits/propertyDeclaration";
-export { blockExternalId, blockPositionRef, blockRef, ensureBlockId, existingBlockId, isBlockRefUuid, liveDtoBlock, persistBlockRefTarget, resolveBlockRef, settleBlockRef } from "./edits/identity";
+export { blockExternalId, blockPositionRef, blockRef, ensureBlockId, existingBlockId, isBlockRefUuid, persistBlockRefTarget, resolveBlockRef, settleBlockRef } from "./edits/identity";
 export { blockSubtreeMarkdown, buildClipboardPayload, dashedOutlineBlockLines, exportNodesFor, type ExportNode } from "./edits/serialize";
 export { pasteAsLinkEdit } from "./edits/pasteAsLink";
 export { ResultWriteTargetContext, liveWriteTarget, noticeChangedResults, resolveResultRow, type ResultRow } from "./resultWriteTarget";
 export { cycleTasks, deleteRoots, indentRoots, mergeBlocks, outdentRoots, setHeadings } from "./edits/manyBlocks";
 export { extendFeedForScroll, isBlockMoving, moveBlocksRelative, moveBlockFeed, moveItem, moveRoots, nextVisibleOrExtend, setFeedExtender, withBlockMoving } from "./edits/moves";
 export { installPageIdentityNavigation, rekeyPageIdentityByPath } from "./workingSet";
-export { pageInstanceGeneration } from "./instance";
+export { outlineKnown, pageInstanceGeneration } from "./instance";
 export { retireFeedPages } from "./workingSet";
 export { carryUnfinished, dayMovePlan, moveDayBlocks } from "./edits/carry";
 export { cancelClipboardCutGrant, clearClipboardPayload, clipboardWriteRevision, peekClipboardPayload, type ClipboardPayloadData, type ClipboardPayloadSlot } from "./clipboardSlot";

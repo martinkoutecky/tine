@@ -52,7 +52,9 @@ use super::eval::ref_classes::RefClasses;
 use super::eval::{self, CompiledLeaves, EvalCache, EvalCtx};
 use super::index::{atom_format, PageFacts, QueryIndex};
 use super::link_graph::{LinkAnswers, LinkGraph, VirtualNode};
-use super::{result_dto, shallow_dto_estimated_bytes, BoundedGroups, ConstructionBudget};
+use super::{
+    result_dto, result_group, shallow_dto_estimated_bytes, BoundedGroups, ConstructionBudget,
+};
 
 #[path = "exec_candidates.rs"]
 mod candidates;
@@ -883,7 +885,7 @@ fn execute_cancellable(
         };
         match plan.anchor {
             Anchor::Block => {
-                let mut groups: Vec<(&PageEntry, Arc<PageFacts>, Vec<Hit>)> = Vec::new();
+                let mut groups = Vec::new();
                 for (entry, doc) in candidates.pages() {
                     if cancelled() {
                         stopped = true;
@@ -902,14 +904,14 @@ fn execute_cancellable(
                         |_| false,
                     );
                     if !hits.is_empty() {
-                        groups.push((entry, facts, hits));
+                        groups.push((entry, facts, hits, doc));
                     }
                 }
                 groups.sort_by(|a, b| base_order(a.0, b.0));
                 let mut rows: Vec<(usize, &DocBlock)> = groups
                     .iter()
                     .enumerate()
-                    .flat_map(|(at, (_, facts, hits))| {
+                    .flat_map(|(at, (_, facts, hits, _))| {
                         hits.iter().map(move |hit| (at, hit.block(facts)))
                     })
                     .collect();
@@ -950,7 +952,7 @@ fn execute_cancellable(
                 }
                 if let Some(fold) = fold.as_mut() {
                     for (at, block) in &rows {
-                        let (entry, _, _) = &groups[*at];
+                        let entry = groups[*at].0;
                         let projection = block.projection();
                         let values = statistics_values(fold, &projection.properties());
                         let keys = statistics_keys(
@@ -996,13 +998,12 @@ fn execute_cancellable(
                             .blocks
                             .push(row_dto(facts, block));
                     } else {
-                        out.push(RefGroup {
-                            page: entry.name.clone(),
-                            kind: entry.kind,
-                            format: entry.source_format(),
-                            blocks: vec![row_dto(facts, block)],
-                            evidence: Vec::new(),
-                        });
+                        out.push(result_group(
+                            entry,
+                            groups[at].3,
+                            vec![row_dto(facts, block)],
+                            Vec::new(),
+                        ));
                     }
                     last = Some(at);
                 }

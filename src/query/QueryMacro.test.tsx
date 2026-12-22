@@ -228,7 +228,7 @@ describe("QueryMacro sheet integration", () => {
   it.each(["agenda", "config", "sections page"])("GH #944: folding the %s during publication keeps its answered header", async surface => {
     loadQueryDoc("{{query (task TODO)}}");
     let publishing = false;
-    installResultsPendingGate(() => publishing, "own-work");
+    installResultsPendingGate(() => publishing);
     const { root, dispose } = mount(() => <QueryMacro body="query (task TODO)" title="Scheduled & Deadline"
       hideWhenEmpty builtIn={surface === "agenda"} configQuery={surface === "config"} />);
     try {
@@ -256,7 +256,7 @@ describe("QueryMacro sheet integration", () => {
   it.each(["agenda", "config", "sections page", "authored"])("GH #944: the %s retains rows when publication overtakes its read", async surface => {
     loadQueryDoc("{{query (task TODO)}}");
     let publishing = false;
-    installResultsPendingGate(() => publishing, "own-work");
+    installResultsPendingGate(() => publishing);
     let land: ((value: QueryResult) => void) | undefined;
     const { root, dispose } = mount(() => <QueryMacro body="query (task TODO)" title="Scheduled & Deadline"
       hideWhenEmpty={surface !== "authored"} builtIn={surface === "agenda"} configQuery={surface === "config"} />);
@@ -573,7 +573,7 @@ describe("QueryMacro sheet integration", () => {
   });
   it("renames by Enter without losing results while its own publication delays adoption", async () => {
     const [pending, setPending] = createSignal(false);
-    installResultsPendingGate(pending, "own-work");
+    installResultsPendingGate(pending);
     loadQueryDoc('{{query (task TODO)}}\nowner:: Martin');
     vi.spyOn(backend(), "printQuery").mockResolvedValue('(task TODO) {:title "Renamed"}');
     const { root, dispose } = mount(() => <Block id="query" />);

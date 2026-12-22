@@ -168,6 +168,10 @@ pub enum MailText {
         /// The buffer's revision.
         #[cfg_attr(feature = "ts", ts(optional = nullable))]
         rev: Option<FileRev>,
+        /// The outline stamp of a text the host took: the index's own.
+        #[cfg_attr(feature = "ts", ts(optional))]
+        #[serde(skip_serializing_if = "Option::is_none")]
+        stamp: Option<String>,
     },
     /// The page has no file.
     NoFile,
@@ -348,6 +352,7 @@ pub(super) struct MailFacts {
     /// (R3: the bytes it took, parsed to the submitted outline, K09), or for
     /// a notice-only mail: the text is not sent again.
     pub content: bool,
+    /// The keyed parse of the mailed bytes when this window submitted them.
     pub submitted: Option<Arc<Document>>,
     pub refused: Option<Refusal>,
     /// The key's current spelling, to parse its bytes as that file.
@@ -682,7 +687,7 @@ impl Book {
             };
             let submitted = mail.page.as_ref().and_then(|s| {
                 let h = self.versions.get(&page)?.get(&s.version)?;
-                (!exact && h.bytes == s.buf).then(|| h.document.clone())
+                (h.bytes == s.buf).then(|| h.document.clone())
             });
             let refused = mail
                 .answer

@@ -23,7 +23,7 @@ describe("task markers (single source of truth)", () => {
   });
 
   it("orders the additional state columns by the shared vocabulary", () => {
-    const rows = ["STARTED", "CANCELED"].map(id => ({ id, page: "Board" }));
+    const rows = ["STARTED", "CANCELED"].map(id => ({ id, page: "Board", stamp: undefined }));
     const columns = buildBoardColumns(rows, "state", [], { workflow: "todo", rowKeys: row => [row.id] });
     expect(columns.map(column => column.key)).toEqual(["TODO", "DOING", "DONE", "CANCELED", "STARTED"]);
   });

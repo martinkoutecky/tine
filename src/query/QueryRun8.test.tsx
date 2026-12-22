@@ -4,6 +4,7 @@ import { render } from "solid-js/web";
 import { initParser } from "../text/parse";
 import { applyGraphChange, blockProperty, resetStore } from "../document";
 import { doc, editPages, setDoc } from "../document/model";
+import { replacedOutside } from "../document/outside.test.support";
 import { beginResultsChange, installResultsPendingGate, ResultsTicket } from "../document/queryResultsEpoch";
 import { resolveResultRow } from "../document";
 import { SheetTable } from "../sheet/SheetTable";
@@ -49,7 +50,7 @@ it.each(["Done", "Clear"])("R8-1: an open planning picker refuses %s after sourc
   (root.querySelector('[data-day="20"]') as HTMLButtonElement).click();
   const finish = beginResultsChange();
   setDoc("byId", "same", { ...doc.byId.same, raw: "Replacement\nSCHEDULED: <2026-10-14 Wed>" });
-  finish(); await Promise.resolve();
+  finish(); replacedOutside(); await Promise.resolve();
   const before = doc.byId.same.raw;
   [...root.querySelectorAll<HTMLButtonElement>(".dp-btn")].find(button => button.textContent === action)!.click();
   expect(doc.byId.same.raw).toBe(before);
@@ -62,7 +63,7 @@ it("R8-1: an open enum menu revalidates the result before writing", async () => 
   const groups = await fixture();
   const root = mount(() => <><SheetTable ownerId="query" rowSource="query" groups={groups} queryDisplay={{ view: { columns: ["status"] }, apply: () => {} }} /><ContextMenu /></>);
   (cell(root, "prop:status").querySelector(".sheet-tag-chip") as HTMLElement).click();
-  beginResultsChange()();
+  replacedOutside();
   [...document.querySelectorAll<HTMLElement>(".ctx-item")].find(button => button.textContent?.trim() === "doing")!.click();
   expect(blockProperty("same", "status")).toBe("todo");
   expect(toasts()).toHaveLength(1);
@@ -73,7 +74,7 @@ it("R8-1: Board deadline popup guards the eventual write", async () => {
   const root = mount(() => <><SheetBoard ownerId="query" rowSource="query" groupBy="state" groups={groups} /><DatePicker /></>);
   (root.querySelector('.sheet-board-card .date-chip.deadline') as HTMLElement).click();
   expect(datePicker()?.which).toBe("deadline");
-  beginResultsChange()();
+  replacedOutside();
   [...root.querySelectorAll<HTMLButtonElement>(".dp-btn")].find(button => button.textContent === "Clear")!.click();
   expect(doc.byId.same.raw).toContain("DEADLINE:");
   expect(datePicker()).not.toBeNull();
@@ -85,7 +86,7 @@ it("R8-1: Table typed-date popup guards the immediate day-click write", async ()
   groups[0].blocks[0].raw = doc.byId.same.raw;
   const root = mount(() => <><SheetTable ownerId="query" rowSource="query" groups={groups} queryDisplay={{ view: { columns: ["due"] }, apply: () => {} }} /><DatePicker /></>);
   (cell(root, "prop:due").querySelector(".date-chip") as HTMLElement).click();
-  beginResultsChange()();
+  replacedOutside();
   (root.querySelector('[data-day="20"]') as HTMLButtonElement).click();
   expect(blockProperty("same", "due")).toBe("2026-10-14");
   expect(datePicker()).not.toBeNull();
@@ -97,12 +98,12 @@ it.each(["Enter", "Tab", "blur"])("R8-2: refused %s retains the typed draft acro
   cell(root, "prop:owner").dispatchEvent(new MouseEvent("dblclick", { bubbles: true, button: 0 }));
   const input = root.querySelector<HTMLInputElement>(".sheet-prop-input")!;
   input.value = "Martin"; input.dispatchEvent(new Event("input", { bubbles: true }));
-  const finish = beginResultsChange();
+  replacedOutside();
   if (action === "blur") input.dispatchEvent(new FocusEvent("blur")); else key(input, action);
   expect(root.querySelector<HTMLInputElement>(".sheet-prop-input")?.value).toBe("Martin");
   expect(blockProperty("same", "owner")).toBe("Original");
   editPages(["Source"], state => { delete state.byId.same; state.byId.same = { id: "same", raw: "Replacement\nowner:: Replacement", page: "Source", parent: null, children: [], collapsed: false }; });
-  finish(); await Promise.resolve();
+  replacedOutside(); await Promise.resolve();
   setGroups([]);
   expect(root.querySelector<HTMLInputElement>(".sheet-prop-input")?.value).toBe("Martin");
   key(root.querySelector<HTMLInputElement>(".sheet-prop-input")!, "Enter");
@@ -158,18 +159,18 @@ it.each(["shared", "missing"])("R8-3: fresh authored result %s resolves its uniq
   setDoc("byId", "dup~B", { id: "dup~B", raw: "B\nid:: shared", page: "B", parent: null, children: [], collapsed: false });
   await Promise.resolve();
   const hit = dto(locator, "B\nid:: shared"); ResultsTicket.capture().adopt(hit);
-  expect(resolveResultRow({ id: locator, page: "B", kind: "page", dto: hit })?.id).toBe("dup~B");
+  expect(resolveResultRow({ id: locator, page: "B", kind: "page", stamp: undefined, dto: hit })?.id).toBe("dup~B");
 });
 
 it("R8-3: stale ID-less locators and ambiguous authored IDs still refuse", async () => {
   const groups = await fixture();
-  beginResultsChange()();
-  expect(resolveResultRow({ id: "same", page: "Source", dto: groups[0].blocks[0] })).toBeNull();
+  replacedOutside();
+  expect(resolveResultRow({ id: "same", page: "Source", stamp: undefined, dto: groups[0].blocks[0] })).toBeNull();
   setDoc("byId", "same", "raw", "First\nid:: shared");
   setDoc("byId", "query", "raw", "Second\nid:: shared");
   await Promise.resolve();
   const hit = dto("missing", "Selected\nid:: shared"); ResultsTicket.capture().adopt(hit);
-  expect(resolveResultRow({ id: "missing", page: "Source", dto: hit })).toBeNull();
+  expect(resolveResultRow({ id: "missing", page: "Source", stamp: undefined, dto: hit })).toBeNull();
 });
 
 it("R8-4: one external notification starts one settled reread", async () => {
@@ -180,64 +181,59 @@ it("R8-4: one external notification starts one settled reread", async () => {
   await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(2));
 });
 
-it("R8-4: clean host work blocks actions but reuses the current answer on settlement", async () => {
+it("R8-4: host work leaves the shown rows usable and reuses the current answer on settlement", async () => {
   await fixture(); const [busy, setBusy] = createSignal(false); installResultsPendingGate(busy);
   const load = vi.fn(async () => ({ rev: "0", answer: [dto("same", "Selected")] }));
   const root = mount(() => { const [answer] = createMembershipResource(() => "question", () => "scope", load, () => false, () => true, true); return <span>{answer()?.length}</span>; });
   await vi.waitFor(() => expect(root.textContent).toBe("1"));
   const [hit] = (await load.mock.results[0].value).answer;
-  const row = { id: hit.id, page: "Source", dto: hit };
+  const row = { id: hit.id, page: "Source", stamp: undefined, dto: hit };
   expect(resolveResultRow(row)?.id).toBe("same");
   setBusy(true); expect(ResultsTicket.capture().settled).toBe(false);
-  expect(resolveResultRow(row)).toBeNull();
+  expect(resolveResultRow(row)?.id).toBe("same");
   setBusy(false); await new Promise(resolve => setTimeout(resolve, 0));
   expect(load).toHaveBeenCalledTimes(1);
   expect(root.textContent).toBe("1");
   expect(resolveResultRow(row)?.id).toBe("same");
 });
 
-it("own save work delays reruns but leaves result actions available; a held change still blocks them", async () => {
+it("own save work and a held change delay reruns but leave result actions available; the installed change retires them", async () => {
   await fixture();
-  const [saving, setSaving] = createSignal(false); installResultsPendingGate(saving, "own-work");
+  const [saving, setSaving] = createSignal(false); installResultsPendingGate(saving);
   const [held, setHeld] = createSignal(false); installResultsPendingGate(held);
   const load = vi.fn(async () => ({ rev: "0", answer: [dto("same", "Selected")] }));
   const root = mount(() => { const [answer] = createMembershipResource(() => "question", () => "scope", load, () => false, () => true, true); return <span>{answer()?.length}</span>; });
   await vi.waitFor(() => expect(root.textContent).toBe("1"));
   const [hit] = (await load.mock.results[0].value).answer;
-  const row = { id: hit.id, page: "Source", dto: hit };
+  const row = { id: hit.id, page: "Source", stamp: undefined, dto: hit };
   setSaving(true);
   expect(ResultsTicket.capture().settled).toBe(false);
   expect(resolveResultRow(row)?.id).toBe("same");
   setHeld(true);
-  expect(resolveResultRow(row)).toBeNull();
-  setHeld(false); setSaving(false);
   expect(resolveResultRow(row)?.id).toBe("same");
+  setHeld(false); setSaving(false); replacedOutside();
+  expect(resolveResultRow(row)).toBeNull();
 });
 
-it("an open Table draft commits during the user's own save work, not during a held change", async () => {
+it("an open Table draft commits during the user's own save work, not after an installed change", async () => {
   const groups = await fixture();
-  const [saving, setSaving] = createSignal(false); installResultsPendingGate(saving, "own-work");
-  const [held, setHeld] = createSignal(false); installResultsPendingGate(held);
+  const [saving, setSaving] = createSignal(false); installResultsPendingGate(saving);
   const root = mount(() => <SheetTable ownerId="query" rowSource="query" groups={groups} queryDisplay={{ view: { columns: ["owner"] }, apply: () => {} }} />);
   cell(root, "prop:owner").dispatchEvent(new MouseEvent("dblclick", { bubbles: true, button: 0 }));
   const input = root.querySelector<HTMLInputElement>(".sheet-prop-input")!;
   input.value = "Martin"; input.dispatchEvent(new Event("input", { bubbles: true }));
-  setHeld(true); key(input, "Enter");
-  expect(blockProperty("same", "owner")).toBe("Original");
-  setHeld(false); setSaving(true); key(input, "Enter");
+  setSaving(true); key(input, "Enter");
   expect(blockProperty("same", "owner")).toBe("Martin");
   setSaving(false);
 });
 
-it("an authored-ID result does not resolve around a held change", async () => {
+it("an authored-ID result finds its block after an installed change only on the same text", async () => {
   await fixture();
-  const [held, setHeld] = createSignal(false); installResultsPendingGate(held);
   setDoc("byId", "same", "raw", "Selected\nid:: same-authored"); await Promise.resolve();
-  const hit = dto("missing", "Selected\nid:: same-authored"); ResultsTicket.capture().adopt(hit);
-  const row = { id: "missing", page: "Source", dto: hit };
+  const hit = dto("missing", "Selected\nid:: same-authored");
+  const row = { id: "missing", page: "Source", stamp: undefined, dto: hit };
+  replacedOutside();
   expect(resolveResultRow(row)?.id).toBe("same");
-  setHeld(true);
+  setDoc("byId", "same", { ...doc.byId.same, raw: "Changed\nid:: same-authored", loadedRaw: "Changed\nid:: same-authored" }); await Promise.resolve();
   expect(resolveResultRow(row)).toBeNull();
-  setHeld(false);
-  expect(resolveResultRow(row)?.id).toBe("same");
 });

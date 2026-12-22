@@ -172,6 +172,7 @@ fn new_journal_appears_in_journals_desc_via_cache() {
     assert_eq!(feed(&store).len(), 1);
 
     let dto = tine_index::model::PageDto {
+        stamp: None,
         name: "Jun 18th, 2026".into(),
         kind: PageKind::Journal,
         title: "Jun 18th, 2026".into(),
@@ -833,6 +834,7 @@ fn new_journal_saved_with_date_stem_not_title() {
     let _ = store.whole_graph().unwrap();
     // Save a brand-new journal by its title (no file yet).
     let dto = tine_index::model::PageDto {
+        stamp: None,
         name: "Jun 18th, 2026".into(),
         kind: PageKind::Journal,
         title: "Jun 18th, 2026".into(),

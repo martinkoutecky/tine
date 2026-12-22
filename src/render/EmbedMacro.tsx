@@ -67,7 +67,7 @@ export function EmbedMacro(props: { body: string; blockId?: string; span?: Span 
       const g = await resolveBlockBatched(uuid);
       // embedId = the embedded block's own id, so its ref-count badge is hidden
       // inside the embed (OG hide-block-refs-count?); its children keep theirs.
-      return { rev: "0", answer: g ? { page: g.page, kind: g.kind, path: g.path, format: g.format, blocks: g.blocks, embedId: g.blocks[0]?.id } : null };
+      return { rev: "0", answer: g ? { page: g.page, kind: g.kind, path: g.path, format: g.format, stamp: g.stamp, blocks: g.blocks, embedId: g.blocks[0]?.id } : null };
     }
     const pageName = pageTarget();
     if (pageName) {
@@ -188,7 +188,7 @@ export function EmbedMacro(props: { body: string; blockId?: string; span?: Span 
                 sourceFormat={embedded()!.format} blocks={embedded()!.blocks} readOnly pageBody localFolds />
             </LinkDepthContext.Provider>
           }>
-            <LiveRefGroup selectionOwner={outlineOwner} page={embedded()!.page} kind={embedded()!.kind} path={embedded()!.path} format={embedded()!.format} blocks={embedded()!.blocks} embedId={embedded()!.embedId} wholePage={!!pageTarget()} hostBlockId={props.blockId} shownEmbed={occurrence()} surface="embed" />
+            <LiveRefGroup selectionOwner={outlineOwner} page={embedded()!.page} kind={embedded()!.kind} path={embedded()!.path} format={embedded()!.format} stamp={embedded()!.stamp} blocks={embedded()!.blocks} embedId={embedded()!.embedId} wholePage={!!pageTarget()} hostBlockId={props.blockId} shownEmbed={occurrence()} surface="embed" />
           </Show>
         </Show>
       </Show>

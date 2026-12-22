@@ -52,6 +52,7 @@ fn graph() -> (PathBuf, Arc<Store>) {
 
 fn doc(name: &str, kind: PageKind, title: &str) -> PageDto {
     PageDto {
+        stamp: None,
         name: name.into(),
         kind,
         title: title.into(),

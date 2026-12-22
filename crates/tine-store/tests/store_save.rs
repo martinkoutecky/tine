@@ -413,6 +413,7 @@ impl Drop for Fixture {
 
 fn fresh(name: &str, kind: PageKind) -> PageDto {
     PageDto {
+        stamp: None,
         name: name.into(),
         kind,
         title: name.into(),

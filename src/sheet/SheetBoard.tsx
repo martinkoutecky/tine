@@ -4,7 +4,7 @@ import { sheetSourceRows } from "./sheetRows";
 import { QueryResultTask, openQueryResult } from "../query/ui";
 import { displayLimitThrough, sheetCellMenu } from "./interactions";
 import { clearOnBindingInvalidated } from "../binding";
-import { resultWriteTarget } from "../query/queryResultIdentity";
+import { liveWriteTarget } from "../document";
 import { For, Show, createEffect, createMemo, createSignal, mapArray, onCleanup, onMount, untrack, useContext, type JSX } from "solid-js";
 import { observeNear, unobserveNear } from "../lazyObserve";
 import { blockPageReadOnly, formatForBlock, readPageProperty, readPageProperties, sourceFormatForPage, node as docNode, editingId, editingOwner } from "../document";
@@ -87,7 +87,7 @@ export function SheetBoard(props: {
    *  one column holding every result. An ordinary board has no such state. */
   const ungrouped = () => props.rowSource === "query" && props.groupBy === "";
   const childRows = createMemo(() => (docNode(props.ownerId)?.children ?? [])
-    .map(id => ({ id, page: docNode(props.ownerId)?.page ?? "" })));
+    .map(id => ({ id, page: docNode(props.ownerId)?.page ?? "", stamp: undefined })));
   const childFields = createRecordFieldsMemo(childRows, () => false);
   const [drag, setDrag] = createSignal<{ id: string; col: number; row: number; overCol: number | null } | null>(null);
   let boardElement: HTMLDivElement | undefined;
@@ -208,7 +208,7 @@ export function SheetBoard(props: {
         const rowKey = formulaRowKey(candidate);
         membership.set(JSON.stringify([rowKey, columnId]), point);
         if (!first.has(rowKey)) first.set(rowKey, point);
-        if (liveFormulaRowNode(candidate, "mount")) {
+        if (liveFormulaRowNode(candidate)) {
           if (byBlockId.has(candidate.id)) byBlockId.set(candidate.id, null);
           else byBlockId.set(candidate.id, { ...point, rowKey, columnId });
         }
@@ -804,7 +804,7 @@ function BoardCard(props: {
     if (field === "priority") cycleField(props.row.id, "priority");
     else if (field === "scheduled" || field === "deadline") {
       const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-      openDatePicker(props.row.id, field, rect.left, rect.bottom + 4, resultWriteTarget(props.row));
+      openDatePicker(props.row.id, field, rect.left, rect.bottom + 4, liveWriteTarget(props.row));
     }
   };
   const openCellMenu = (e: MouseEvent) => {
@@ -845,7 +845,7 @@ function BoardCard(props: {
       style={bgColor() ? { background: bgColor() } : undefined}
       ref={observeCard}
     >
-      <Show when={near() && liveFormulaRowNode(props.row, "mount")}>
+      <Show when={near() && liveFormulaRowNode(props.row)}>
         <button
           class="sheet-cell-handle sheet-card-handle"
           title={t("sheet-sheet-board-card-menu")}

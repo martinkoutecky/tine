@@ -179,7 +179,8 @@ const MAGIC: &[u8; 8] = b"TINECKPT";
 // 49 (launch-compatible memo answers): drop checkpointed query and backlink
 // answers whose source pages no longer match positional launch block keys.
 // 50: rebuild ID postings and cached regions from ordered authored rows.
-pub(crate) const FORMAT: u32 = 50;
+// 51: memo answers carry their pages' outline stamps.
+pub(crate) const FORMAT: u32 = 51;
 /// The lsdoc release tine-index parses with (`crates/tine-index/Cargo.toml`;
 /// `checkpoint_tests::the_parser_tag_matches_the_lsdoc_pin` keeps them equal).
 pub(crate) const PARSER: &str = "lsdoc v0.5.18";

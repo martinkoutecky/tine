@@ -1,6 +1,5 @@
 import { For, Show, createMemo, createSignal, type JSX } from "solid-js";
 import { unwrap } from "solid-js/store";
-import { ResultsTicket } from "../document";
 import { t } from "../i18n";
 import type { QueryHit, RefGroup } from "../types";
 import { openQueryResultsCopy } from "./queryResultsCopy";
@@ -18,9 +17,9 @@ export function QueryResultsSelection(props: { hits: QueryHit[] }): JSX.Element 
     const pages = [];
     for (const hit of chosen()) {
       if (hit.entity === "page") { pages.push(hit.page); continue; }
-      const key = `${hit.kind}\0${hit.path ?? hit.page}`;
+      const key = `${hit.kind}\0${hit.path ?? hit.page}\0${hit.stamp}`;
       let group = groups.get(key);
-      if (!group) { group = { page: hit.page, kind: hit.kind, path: hit.path, blocks: [] }; groups.set(key, group); }
+      if (!group) { group = { page: hit.page, kind: hit.kind, path: hit.path, stamp: hit.stamp, blocks: [] }; groups.set(key, group); }
       group.blocks.push(hit.block);
     }
     void openQueryResultsCopy([...groups.values()], pages);
@@ -29,13 +28,9 @@ export function QueryResultsSelection(props: { hits: QueryHit[] }): JSX.Element 
   return <div class="query-results-selection">
     <button type="button" aria-pressed={snapshot() !== null} disabled={!snapshot() && !props.hits.length} onClick={() => {
       if (snapshot()) { setSnapshot(null); return; }
-      const hits = props.hits.map(hit => {
-        // Display rows reconcile in place. Keep the selected source and its
-        // provenance independent of later position/content updates (GH #907).
-        const frozen = structuredClone(unwrap(hit));
-        ResultsTicket.inherit(hit, frozen);
-        return frozen;
-      });
+      // Display rows reconcile in place. Keep the selected source and its
+      // stamp independent of later position/content updates (GH #907).
+      const hits = props.hits.map(hit => structuredClone(unwrap(hit)));
       setSnapshot(hits); setSelected(new Set(hits));
     }}>{t("query-calm-select")}</button>
     <Show when={snapshot()}>{(hits) => <div role="group" aria-label={t("query-calm-select")}>

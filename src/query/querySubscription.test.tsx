@@ -13,7 +13,7 @@ import type { ChangeSummary } from "../changeSummary";
 let rev = 0;
 let dispose: (() => void) | undefined;
 const [pending, setPending] = createSignal(false);
-installResultsPendingGate(pending, "own-work");
+installResultsPendingGate(pending);
 const host = backend();
 const original = host.registerQuerySubscription;
 const register = async (_id: string, request: QuerySubscription | null): Promise<QueryRegistration> => ({

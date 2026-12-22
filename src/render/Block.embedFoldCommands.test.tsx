@@ -9,7 +9,7 @@ import { render } from "solid-js/web";
 import { For } from "solid-js";
 import { backend } from "../interface/backend";
 import { initParser } from "../text/parse";
-import { blockProperty, liveDtoBlock, pageByName, redo, resetStore, setRaw, undo, undoTopTag } from "../document";
+import { blockProperty, pageByName, redo, resetStore, resolveResultRow, setRaw, undo, undoTopTag, type ResultRow } from "../document";
 import { hasSelection, selectBlock, topSelected } from "../actions";
 import { ensurePageLoaded, loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
@@ -328,13 +328,35 @@ describe("the source identity check shared by the embed row and the fold command
     loadSingle(page("Fixture", [block("p", "Parent", [block("h1", `{{embed ((${U}))}}`)])]));
     ensurePageLoaded(source);
     await resolveBlockBatched(U);
-    expect(liveDtoBlock(dto, { page: "Source", kind: "page" })).toBe("s1");
+    const row: ResultRow = { id: "s1", dto, page: "Source", kind: "page", stamp: undefined, embed: true };
+    expect(resolveResultRow(row)?.id).toBe("s1");
     expect(embedHostSource("h1")).toBe("s1");
     // The block is still resident and the answer still cached, but its id is gone.
     setRaw("s1", "Source one");
     expect(doc.byId.s1).toBeDefined();
-    expect(liveDtoBlock(dto, { page: "Source", kind: "page" })).toBeNull();
+    expect(resolveResultRow(row)).toBeNull();
     expect(embedHostSource("h1")).toBeNull();
     expect(pageByName("Source")).toBeDefined();
+  });
+
+  it.each([
+    ["gone", "Source one", "Source two"],
+    ["repeated", `Source one\nid:: ${U}`, `Source two\nid:: ${U}`],
+    ["on another block", "Source one", `Source two\nid:: ${U}`],
+  ])("the shown row and the fold commands agree once the id is %s", async (_, one, two) => {
+    const s1 = block("s1", `Source one\nid:: ${U}`, [block("s1c", "Child of one")]);
+    vi.spyOn(backend(), "resolveBlocks").mockImplementation(async (ids) =>
+      ids.map((id) => id === U ? { page: "Source", kind: "page", blocks: [{ ...s1, children: [], properties: [["id", U]] }] } : null));
+    loadSingle(page("Fixture", [block("p", "Parent", [block("h1", `{{embed ((${U}))}}`)])]));
+    ensurePageLoaded(page("Source", [s1, S2()]));
+    const { root, dispose } = mount(["p"]);
+    try {
+      await tick();
+      expect(root.textContent).toContain("Child of one");
+      expect(embedHostSource("h1")).toBe("s1");
+      setRaw("s1", one); setRaw("s2", two); await tick();
+      expect(root.querySelector('[data-block-id="s1c"]')).toBeNull();
+      expect(embedHostSource("h1")).toBeNull();
+    } finally { dispose(); }
   });
 });

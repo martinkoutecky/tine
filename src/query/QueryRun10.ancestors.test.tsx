@@ -5,6 +5,7 @@ import { render } from 'solid-js/web';
 import { initParser } from '../text/parse';
 import { resetStore, node } from '../document';
 import { doc, setDoc } from '../document/model';
+import { replacedOutside } from '../document/outside.test.support';
 import { beginResultsChange, ResultsTicket } from '../document/queryResultsEpoch';
 import { LiveRefGroup } from '../references/view/LiveRefGroup';
 import { DatePicker } from '../components/DatePicker';
@@ -44,7 +45,7 @@ it.each(['scheduled', 'deadline'])('query breadcrumb ancestor %s refuses same-ID
   const opened = node('ancestor');
   const finish = beginResultsChange();
   setDoc('byId', 'ancestor', { ...doc.byId.ancestor, raw: raw.replace('Ancestor', 'Replacement') });
-  finish(); await Promise.resolve();
+  finish(); replacedOutside(); await Promise.resolve();
   expect(node('ancestor')).toBe(opened);
   const before = doc.byId.ancestor.raw;
   done(root);

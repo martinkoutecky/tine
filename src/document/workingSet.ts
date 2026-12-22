@@ -1,10 +1,10 @@
 import { type PageDto, type BlockDto, type PageKind, type PageRead } from "../types";
 import { fromFile as file, type BrandedPageTarget as PageTarget } from "../names";
 import { holdsCommittedFile, holdsLoadedAddress, journalFeedDestination, loadedDayDestination, selectedJournalDay, type DayDestination } from "./dayDestination";
-import { activatePageInstance, pageInstanceGenerations, retirePageInstance } from "./instance";
+import { activatePageInstance, outlineKnown, pageInstanceGenerations, recordOutline, retirePageInstance } from "./instance";
 import { baseRevFor, deferExternalDelivery, deletePageOnDisk, deliverPendingChanges, forgetSaveState, hostBlocksReload, hostHolds, isConflicted, pageFrozen, rekeyPage, releaseHolds, setBaseRev, unsettledPages, untombstone } from "./host/wiring";
 import { clearCollapseEpochs, doc, editPages, hydrateWorkingSet, setDoc, setPageKind, setPageDay, writeWholePages, loadedPage, type ReadonlyFeedPage } from "./model";
-import { batch } from "solid-js";
+import { batch, untrack } from "solid-js";
 import { purgePageNodes, toFeedPage, reconcileLoadedPage, emptyPage, foldMarkedPageHeader, formatOfFile, lonePlaceholder, type WorkingPage } from "./convert";
 import { notifyDocumentChange } from "./changeNotice";
 import { invalidateUndoForPage, clearUndoHistory, reshapeHistory } from "./history";
@@ -80,7 +80,7 @@ function matrixRowsForPage(name: string): string[] {
   return ids;
 }
 
-function upsertPage(dto: WorkingPage, own = false) {
+function upsertPage(dto: WorkingPage, own = false, made = false) {
   invalidatePageRead(dto.name);
   // A real page with this name exists again → lift any delete tombstone so edits
   // to the freshly-(re)created page save normally.
@@ -94,7 +94,10 @@ function upsertPage(dto: WorkingPage, own = false) {
   // nothing" bug. If the incoming content is identical to what we already have, just
   // refresh the save baseline and keep the working copy + undo intact. A GENUINE
   // external change (content differs) still reloads + invalidates (data-safety #42).
-  if (existing && pageContentMatches(dto, existing)) {
+  // Equal text under other block keys (an outside change put back) is replaced:
+  // no later answer could name a block of this copy.
+  if (existing && pageContentMatches(dto, existing) && dtoHasSameKeys(dto, existing)) {
+    recordOutline(dto.name, dto.stamp, true);
     adoptFileKind(dto);
     adoptPageDay(dto, existing);
     setBaseRev(dto.name, dto.rev ?? null);
@@ -133,6 +136,8 @@ function upsertPage(dto: WorkingPage, own = false) {
     if (editorChanges) reopenEditor(dto, carried);
   });
   if (!own) activatePageInstance(dto.name);
+  // A reshape of this window's own save has new keys too: no older row names them.
+  if (!made || dto.stamp) recordOutline(dto.name, dto.stamp, false);
   notifyDocumentChange({ kind: "rows", rows: [...matrixRows, ...matrixRowsForPage(dto.name)] });
   if (replacing && !own) invalidateUndoForPage(dto.name);
 }
@@ -168,6 +173,12 @@ function dtoHasSameEditor(dto: PageDto, id: string): boolean {
  * reply's path is only a creation proposal. Only `host/wiring.ts` calls this. */
 export function installPageContent(name: string, dto: PageDto | null, path?: string | null, own = false): void {
   upsertPage(hostPageText(name, dto, path), own);
+}
+
+/** `installPageContent` of a text this window made from the shown page (a move
+ * put back, a landed alias draft): unstamped, it keeps the page's outlines. */
+export function installWindowText(name: string, dto: PageDto): void {
+  upsertPage(hostPageText(name, dto), false, true);
 }
 
 function hostPageText(name: string, dto: PageDto | null, path?: string | null): WorkingPage {
@@ -260,6 +271,14 @@ function pageContentMatches(dto: PageDto & { id?: string }, page: ReadonlyFeedPa
   return dto.blocks.length === roots.length && dto.blocks.every((b, i) => eq(b, roots[i]));
 }
 
+/** For a DTO of the same content: whether its blocks have the loaded keys too.
+ * A page the window made has no stamp and keeps the keys it shows. */
+function dtoHasSameKeys(dto: PageDto, page: ReadonlyFeedPage): boolean {
+  const eq = (blocks: BlockDto[], ids: readonly string[]): boolean =>
+    blocks.every((block, i) => block.id === ids[i] && eq(block.children, doc.byId[ids[i]].children));
+  return dto.stamp === undefined || eq(dto.blocks, foldMarkedPageHeader(page)!.rootIds);
+}
+
 /** Why a requested page file did not take its name slot (GH #254 family;
  * master 7bd793bd0). The working set is keyed by name, so a second file with
  * the same name (a duplicate journal day left by sync delivery or a date-format
@@ -321,7 +340,8 @@ export function ensurePageLoaded(dto: WorkingPage, write = false): PageLoadRefus
     // Same file does not mean same content: a merge can publish while this
     // window holds only a loaded copy. Reuse the feed's guarded replacement
     // and deferred replay; unchanged revisions need no body comparison.
-    if (dto.rev !== undefined && dto.rev !== baseRevFor(dto.name)) return upsertUnlessDirty(dto, !write);
+    // Equal bytes can still name other blocks (their keys): the stamp says.
+    if (dto.rev !== undefined && (dto.rev !== baseRevFor(dto.name) || !untrack(() => outlineKnown(dto.name, dto.stamp)))) return upsertUnlessDirty(dto, !write);
     adoptFileKind(dto);
     return null;
   }

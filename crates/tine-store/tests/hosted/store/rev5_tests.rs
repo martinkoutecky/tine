@@ -277,6 +277,7 @@ fn create_during_cold_load_is_in_first_complete_view() {
             &PageId::from("pages/Meta.md"),
             SaveBase::CreateNew,
             &PageDto {
+                stamp: None,
                 name: "Meta".into(),
                 kind: PageKind::Page,
                 title: "Meta".into(),
@@ -1507,6 +1508,7 @@ fn whole_graph_view_is_stable_across_external_publication() {
     assert_eq!(view_answers(&old), original_answers);
 
     let alias_page = PageDto {
+        stamp: None,
         name: "AliasOwner".into(),
         kind: PageKind::Page,
         title: "AliasOwner".into(),

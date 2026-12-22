@@ -80,6 +80,7 @@ fn save_and_restore_emit_parseable_page_trees() {
     let store = std::sync::Arc::new(Store::open(&root, Default::default()).unwrap().0);
     let id = PageId::from("pages/Saved.md");
     let page = PageDto {
+        stamp: None,
         name: "Saved".into(),
         title: "Saved".into(),
         kind: PageKind::Page,

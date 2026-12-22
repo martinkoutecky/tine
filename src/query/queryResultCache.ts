@@ -4,7 +4,7 @@
 // the GC may reclaim it once no view uses it.
 
 import { clearOnBindingInvalidated } from "../binding";
-import { advanceChangeKey, answerCurrent, maxRev, tick, type Stamp } from "../changeKeys";
+import { advanceChangeKey, answerCurrent, tick, type Stamp } from "../changeKeys";
 import { graphOwner } from "../owned";
 import type { Served } from "../types";
 
@@ -49,7 +49,7 @@ export function sharedQueryResult<T extends object>(
   const promise = load().then((value) => {
     const at = { rev: BigInt(value.rev), tick: started };
     const previous = resolved.get(key);
-    if (generation === scopeGeneration && owner() && answerCurrent(at, maxRev(floor, previous?.at.rev ?? 0n))) {
+    if (generation === scopeGeneration && owner() && answerCurrent(at, floor) && at.rev >= (previous?.at.rev ?? 0n)) {
       resolved.set(key, { at, value: new WeakRef(value) });
       while (resolved.size > MAX_RESOLVED_KEYS) {
         const oldest = resolved.keys().next().value as string | undefined;

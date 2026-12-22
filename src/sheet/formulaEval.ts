@@ -1,6 +1,7 @@
+import { liveResultRow } from "../query/queryResultIdentity";
 import { createMemo, getOwner, mapArray, runWithOwner, type Accessor } from "solid-js";
 import { changedAny, pageChangeKey } from "../changeKeys";
-import { formatForBlock, type Node as StoreNode, resolveResultRow } from "../document";
+import { formatForBlock, type Node as StoreNode, type ResultRow } from "../document";
 import { facetsFromDto, facetsOf } from "../text";
 import { evaluate, parseFormula, type Ast, type FormulaClock, type FormulaValue, type ParseResult } from "./formula";
 import {
@@ -14,31 +15,20 @@ import {
 import { isPlainDecimalNumber, isoDatePrefix } from "./typed";
 import { fieldValueFromFacets, propertyFieldValue, readField, type FieldId, type FieldValue } from "./fields";
 import { fieldIdentity } from "./config";
-import type { BlockDto, Format, PageKind } from "../types";
+import type { Format } from "../types";
 
 import { journalClock } from "../journal";
-export interface FormulaEvalRow {
-  id: string;
-  page: string;
-  kind?: PageKind;
-  path?: string;
-  format?: Format;
-  dto?: BlockDto;
-  /** Evaluate from `dto` only, never the live document store: the static export
-   *  computes a page it may not have loaded, and must not read a different one. */
-  detached?: boolean;
-}
+/** `detached`: evaluate from `dto` only, never the live document store: the static
+ *  export computes a page it may not have loaded, and must not read a different one. */
+export type FormulaEvalRow = ResultRow & { format?: Format };
 
 export function formulaRowKey(row: Pick<FormulaEvalRow, "id" | "page" | "kind">): string {
   return row.kind ? `${row.kind}\0${row.page}\0${row.id}` : row.id;
 }
 
-export function liveFormulaRowNode(row: FormulaEvalRow, mode: "action" | "mount" = "action"): StoreNode | null {
-  const source = resolveResultRow(row, mode);
-  // Sheet field writers use row.id; a moved authored identity remains read-only
-  // here until the requery supplies its current locator.
-  return source?.id === row.id ? source as StoreNode : null;
-}
+/** Sheet field writers use row.id; a moved authored identity remains read-only
+ * here until the requery supplies its current locator. */
+export const liveFormulaRowNode = (row: FormulaEvalRow): StoreNode | null => liveResultRow(row);
 
 interface FormulaResultsOptions {
   rows: Accessor<readonly FormulaEvalRow[]>;
@@ -86,7 +76,7 @@ export function formulaResultKey(row: string | FormulaEvalRow, formulaName: stri
 
 export function readFormulaRowField(row: FormulaEvalRow, field: FieldId, identity?: FieldId): FieldValue | null {
   if (field.startsWith("formula:")) return null;
-  if (liveFormulaRowNode(row, "mount")) return readField(row.id, field, identity);
+  if (liveFormulaRowNode(row)) return readField(row.id, field, identity);
   if (field.startsWith("prop:")) return propertyFieldValue(row.dto?.properties, identity ?? fieldIdentity(field));
   const f = row.dto ? facetsFromDto(row.dto) : null;
   if (!f) return null;
@@ -169,7 +159,7 @@ export function evaluateFormulaForRow(
 }
 
 function observeFormulaRow(row: FormulaEvalRow): void {
-  const node = liveFormulaRowNode(row, "mount");
+  const node = liveFormulaRowNode(row);
   if (node) {
     // Track the same fine-grained raw dependency ordinary sheet cells read.
     void facetsOf(node.raw, formatForBlock(row.id));

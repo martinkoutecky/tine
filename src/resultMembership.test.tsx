@@ -42,7 +42,7 @@ const turn = () => new Promise((done) => setTimeout(done, 0));
 it.each([true, false])("GH #944: a deferred replacement keeps the previous answer (expanded: %s)", async expanded => {
   const { installResultsPendingGate, ResultsTicket } = await import("./document/queryResultsEpoch");
   let publishing = false;
-  installResultsPendingGate(() => publishing, "own-work");
+  installResultsPendingGate(() => publishing);
   const [revision, setRevision] = createSignal(0);
   const pending = deferred<string[] | undefined>();
   const load = vi.fn<(source: string) => Promise<string[] | undefined>>()
@@ -184,7 +184,7 @@ it("D-10: a suppressed (collapsed) guarded read is not rerun by structural resul
   expect(load).toHaveBeenCalledTimes(3);
 });
 
-it("GH #907: a precise reader reuses an unrelated epoch but never renews a coalesced stale answer's action ticket", async () => {
+it("GH #907: a precise reader reuses an unrelated epoch but never calls a coalesced stale answer current", async () => {
   const { beginResultsChange, ResultsTicket } = await import("./document/queryResultsEpoch");
   const [revision, setRevision] = createSignal(0);
   const [due, setDue] = createSignal(0n);
@@ -198,16 +198,16 @@ it("GH #907: a precise reader reuses an unrelated epoch but never renews a coale
   }, root));
   await turn();
   const original = answer()!;
-  expect(ResultsTicket.current(original.rows[0])).toBe(true);
+  expect(ResultsTicket.current(original)).toBe(true);
   beginResultsChange()(); await turn();
   expect(load).toHaveBeenCalledTimes(1);
   expect(answer()).toBe(original);
-  expect(ResultsTicket.current(original.rows[0])).toBe(true);
+  expect(ResultsTicket.current(original)).toBe(true);
   setDue(1n);
   beginResultsChange()(); await turn();
   expect(load).toHaveBeenCalledTimes(1);
-  expect(ResultsTicket.current(original.rows[0])).toBe(false);
+  expect(ResultsTicket.current(original)).toBe(false);
   setRevision(1); await turn();
   expect(load).toHaveBeenCalledTimes(2);
-  expect(ResultsTicket.current(answer()!.rows[0])).toBe(true);
+  expect(ResultsTicket.current(answer()!)).toBe(true);
 });

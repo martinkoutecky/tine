@@ -27,7 +27,7 @@ it.each([
 });
 
 function record(id: string, properties: [string, string][]): FormulaEvalRow {
-  return { id, page: "Sheet", dto: { id, raw: "row", collapsed: false, children: [], properties } };
+  return { id, page: "Sheet", stamp: undefined, dto: { id, raw: "row", collapsed: false, children: [], properties } };
 }
 
 it("declared labels win and observed fields use first document order", () => {

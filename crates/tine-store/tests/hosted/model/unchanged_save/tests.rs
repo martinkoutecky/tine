@@ -285,6 +285,7 @@ fn new_markdown_page_promotes_trailing_newline_first_root_header() {
         let store = Arc::new(tine_store::Store::open(&dir, Default::default()).unwrap().0);
         let id = PageId::from(rel);
         let dto = tine_index::model::PageDto {
+            stamp: None,
             name: "d1".into(),
             kind: tine_names::PageKind::Page,
             title: "d1".into(),

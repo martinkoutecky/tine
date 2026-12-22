@@ -80,7 +80,7 @@ function liveRows(c: ZoneCase) {
   const nodes: Node[] = dues.map((due, i) => ({ id: `r${i}`, raw: `Row ${i}\ndue:: ${due}`, page: "Sheet", parent: null, children: [], collapsed: false }));
   const page: FeedPage = { name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots: nodes.map((n) => n.id), format: "md", readOnly: false, guide: false };
   setDoc({ byId: Object.fromEntries(nodes.map((n) => [n.id, n])), pages: [page], feed: [page.name], loaded: true });
-  return nodes.map((n) => ({ id: n.id, page: n.page }));
+  return nodes.map((n) => ({ id: n.id, page: n.page, stamp: undefined }));
 }
 
 function dto(raw: string): BlockDto {

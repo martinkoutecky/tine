@@ -1,7 +1,6 @@
-import { exportNodesFor, loadedPage, pageOpening, resolveBlockRef, noticeChangedResults, resolveResultRow, ResultsTicket } from "../document";
+import { exportNodesFor, loadedPage, pageOpening, noticeChangedResults, resolveResultRow } from "../document";
 import { splitPagePreamble } from "../text";
-import { samePreBlockResult } from "./queryResultIdentity";
-import { authored } from "../names";
+import { resultRow, samePreBlockResult } from "./queryResultIdentity";
 import { backend } from "../interface";
 import { graphOwner, readOwned, type Owner } from "../owned";
 import { pushToast } from "../toasts";
@@ -48,17 +47,14 @@ export async function openReferenceResultsCopy(groups: RefGroup[], current: Owne
       const children = blockDtosToExportNodes(headers, format);
       if (loaded) {
         const ids = outline.map(block => {
-          const id = resolveBlockRef({
-            uuid: authored(block).external, page: group.page, pageKind: group.kind,
-            ...(group.path ? { path: group.path } : {}),
-          }, { navigation: true });
-          if (id === null) throw new Error("reference moved");
+          const id = resolveResultRow(resultRow(group, block))?.id;
+          if (!id) throw new Error("reference moved");
           return id;
         });
         children.push(...exportNodesFor([...new Set(ids)], true));
       } else if (sourcePage) {
         const roots = outline.map(block => {
-          const source = resolveResultRow.reference(block, sourcePage);
+          const source = resolveResultRow(resultRow(group, block), sourcePage);
           if (!source) throw new Error("reference moved");
           return source;
         });
@@ -100,14 +96,14 @@ export async function openQueryResultsCopy(groups: RefGroup[], pages: Pick<PageE
         const ids: string[] = [];
         const propertyRoots: BlockDto[] = [];
         for (const block of group.blocks) {
-          validators.push(() => block.page_property || block.page_preamble ? ResultsTicket.resultsTicketActionable(block) && samePreBlockResult(block, pageOpening(loaded!), format)
-            : !!resolveResultRow({ id: block.id, dto: block, page: group.page, kind: group.kind, path: group.path }));
+          validators.push(() => block.page_property || block.page_preamble ? samePreBlockResult(block, pageOpening(loaded!), format)
+            : !!resolveResultRow(resultRow(group, block)));
           if (block.page_property || block.page_preamble) {
-            if (ResultsTicket.resultsTicketActionable(block) && samePreBlockResult(block, pageOpening(loaded!), format)) propertyRoots.push(block);
+            if (samePreBlockResult(block, pageOpening(loaded!), format)) propertyRoots.push(block);
             else changed++;
             continue;
           }
-          const source = resolveResultRow({ id: block.id, dto: block, page: group.page, kind: group.kind, path: group.path });
+          const source = resolveResultRow(resultRow(group, block));
           if (!source) changed++;
           else ids.push(source.id);
         }
@@ -121,14 +117,14 @@ export async function openQueryResultsCopy(groups: RefGroup[], pages: Pick<PageE
         const opening = splitPagePreamble(dto.pre_block, sourceFormat);
         const roots: BlockDto[] = [];
         for (const block of group.blocks) {
-          validators.push(() => block.page_property || block.page_preamble ? ResultsTicket.resultsTicketActionable(block) && samePreBlockResult(block, opening, sourceFormat)
-            : !!resolveResultRow({ id: block.id, dto: block, page: group.page, kind: group.kind, path: group.path }, "action", dto));
+          validators.push(() => block.page_property || block.page_preamble ? samePreBlockResult(block, opening, sourceFormat)
+            : !!resolveResultRow(resultRow(group, block), dto));
           if (block.page_property || block.page_preamble) {
-            if (ResultsTicket.resultsTicketActionable(block) && samePreBlockResult(block, opening, sourceFormat)) roots.push(block);
+            if (samePreBlockResult(block, opening, sourceFormat)) roots.push(block);
             else changed++;
             continue;
           }
-          const source = resolveResultRow({ id: block.id, dto: block, page: group.page, kind: group.kind, path: group.path }, "action", dto);
+          const source = resolveResultRow(resultRow(group, block), dto);
           if (!source) changed++;
           else roots.push(source);
         }

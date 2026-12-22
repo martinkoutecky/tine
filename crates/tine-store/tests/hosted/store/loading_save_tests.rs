@@ -228,6 +228,7 @@ fn ready_diagnostics_include_timings_before_deferred_publication() {
 
 fn doc(name: &str, text: &str) -> PageDto {
     PageDto {
+        stamp: None,
         name: name.into(),
         kind: PageKind::Page,
         title: name.into(),

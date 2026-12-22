@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { backend } from "../interface/backend";
 import { closeExportModal, exportModal } from "../ui";
-import { openQueryResultsCopy } from "../query/queryResultsCopy";
+import { openQueryResultsCopy, openReferenceResultsCopy } from "../query/queryResultsCopy";
 import { bumpGraphEpoch } from "../graphSession";
 import type { BlockDto, RefGroup } from "../types";
 import { ResultsTicket } from "../document/queryResultsEpoch";
@@ -61,6 +61,25 @@ it.each([64, 128])("reads each child list once across 50 chains of depth %s", de
   const deduped = exportNodesFor.roots(rows);
   expect(reads).toBe(50 * depth);
   expect(deduped.map(row => row.id)).toEqual(roots.map(row => row.id));
+});
+
+it.each(["same", "later"])("resolves every selected row of an unloaded page from one walk of it (page outline: %s)", async stamp => {
+  const visits = async (count: number) => {
+    let reads = 0;
+    const id = (i: number) => `4e719cb2-ec4b-4ff7-9fd9-${String(i).padStart(12, "0")}`;
+    const rows = Array.from({ length: count }, (_, i) => block(`b${i}`, `Row ${i}\nid:: ${id(i)}`));
+    vi.spyOn(backend(), "getPageByPath").mockResolvedValue({ id: "pages/Copy.md", name: "Copy", title: "Copy", kind: "page", pre_block: null, stamp,
+      blocks: rows.map(row => ({ ...row, get children() { reads++; return []; } })) });
+    const groups: RefGroup[] = [{ page: "Copy", kind: "page", path: "pages/Copy.md", stamp: "same", blocks: rows }];
+    for (const copy of [() => openQueryResultsCopy(groups), () => openReferenceResultsCopy(groups, () => true)]) {
+      await copy();
+      const modal = exportModal();
+      expect(modal && "nodes" in modal && modal.nodes[0].children).toHaveLength(count);
+      closeExportModal();
+    }
+    return reads / count;
+  };
+  expect(await visits(1000)).toBe(await visits(10));
 });
 
 it("hydrates the selected source subtree without copying unrelated roots", async () => {

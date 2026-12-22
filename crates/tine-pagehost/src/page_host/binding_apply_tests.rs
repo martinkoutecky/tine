@@ -32,7 +32,7 @@ fn gh964_owner_write_then_typing_on_the_previous_version_preserves_both_sides() 
     assert!(mail.answer.as_ref().unwrap().took);
     let state = mail.page.unwrap();
     assert!(state.conflict);
-    let MailText::Unchanged { rev } = state.text else {
+    let MailText::Unchanged { rev, .. } = state.text else {
         panic!("the taken input must remain the window's text");
     };
     assert_eq!(rev, Some(tine_store::FileRev::from_bytes(typed.as_bytes())));

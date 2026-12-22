@@ -119,9 +119,7 @@ export function createMembershipResource<S, T>(
       const sameRequest = answered?.scope === started.scope && answered.input === started.input;
       if (answered && snapshot !== undefined && (sameAnswer(answered, started)
         || (sameRequest && current && answered.release === started.release))) {
-        // Only renew provenance when the native dependency key proves that
-        // this answer is unchanged. A delayed relevant refresh keeps its old
-        // ticket and the existing live-source check continues to refuse edits.
+        // Only the native dependency key proves this answer still current.
         if (started.guarded && current) {
           const ticket = ResultsTicket.capture();
           ticket.adopt(snapshot);

@@ -1,4 +1,5 @@
 import type { RefGroup } from "../types";
+import { resultRow } from "./queryResultIdentity";
 import type { FormulaEvalRow } from "../sheet";
 import { fieldIdsForRecords, queryColumnName } from "../sheet";
 
@@ -9,7 +10,5 @@ export function queryRecordColumns(rows: readonly FormulaEvalRow[]): string[] {
 }
 
 export function queryBlockColumns(groups: readonly RefGroup[]): string[] {
-  return queryRecordColumns(groups.flatMap(group => group.blocks.map(dto => ({
-    id: dto.id, page: group.page, kind: group.kind, path: group.path, dto,
-  }))));
+  return queryRecordColumns(groups.flatMap(group => group.blocks.map(dto => resultRow(group, dto))));
 }

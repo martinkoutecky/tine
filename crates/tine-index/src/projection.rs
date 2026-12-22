@@ -411,6 +411,7 @@ pub fn markdown_page_dto(name: &str, title: &str, markdown: &str) -> PageDto {
         title: title.to_string(),
         pre_block: doc.pre_block.clone(),
         blocks: doc.roots.iter().map(block_to_dto).collect(),
+        stamp: None,
         rev: None,
         format: Format::Md,
         read_only: false,

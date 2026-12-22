@@ -1,6 +1,6 @@
-import { type BlockDto, type Format, type PageKind } from "../../types";
+import { type Format, type PageKind } from "../../types";
 import { bindPageClaims, doc, formatForBlock, loadedPage, setDoc } from "../model";
-import { authored, exactAuthoredId, exactClaims } from "../../names";
+import { exactAuthoredId, exactClaims } from "../../names";
 import { captureBinding, bindingCurrent } from "../../binding";
 import { bindingOwner } from "../../owned";
 import { admitRead } from "../readAdmission";
@@ -113,16 +113,6 @@ export function resolveBlockRef(ref: LoadedBlockRef, opts: { navigation?: boolea
   const runtime = doc.byId[ref.uuid];
   if (!runtime || runtime.page !== ref.page) return null;
   return opts.navigation || existingBlockId(runtime.raw, formatForBlock(ref.uuid)) === null ? ref.uuid : null;
-}
-
-/** The live block a backend row from `source` stands for: the row's live key
- * when its durable id still resolves to that same block on that exact page
- * (kind and path included), else null. The one source identity check of a
- * reference or embed row (GH #748), shared by the mounted row and the fold
- * commands (GH #1032). */
-export function liveDtoBlock(dto: Pick<BlockDto, "id" | "properties" | "has_id">, source: { page: string; kind: PageKind; path?: string }): string | null {
-  const id = resolveBlockRef({ uuid: authored(dto).external, page: source.page, pageKind: source.kind, ...(source.path ? { path: source.path } : {}) }, { navigation: true });
-  return id === dto.id ? id : null;
 }
 
 /** `raw` with a durable `id` property added in the page's on-disk format.

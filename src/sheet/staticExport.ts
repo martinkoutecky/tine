@@ -42,7 +42,7 @@ export interface ExportEnv {
   workflow: "todo" | "now";
 }
 
-const detach = (page: string, dto: BlockDto, ix: number): FormulaEvalRow => ({ id: String(ix), page, dto, detached: true });
+const detach = (page: string, dto: BlockDto, ix: number): FormulaEvalRow => ({ id: String(ix), page, stamp: undefined, dto, detached: true });
 const bgOf = (dto: BlockDto): string | null => blockBackgroundColor(facetsFromDto(dto).properties) ?? null;
 
 function tableBody(input: SheetInput, cfg: ReturnType<typeof sheetConfig>, rows: FormulaEvalRow[], env: ExportEnv): SheetBody {

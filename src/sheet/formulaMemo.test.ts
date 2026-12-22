@@ -50,7 +50,7 @@ function fixture(count: number) {
   const page: FeedPage = { name: "Sheet", kind: "page", title: "Sheet", preBlock: null,
     roots: nodes.map(n => n.id), format: "md", readOnly: false, guide: false };
   setDoc({ byId: Object.fromEntries(nodes.map(n => [n.id, n])), pages: [page], feed: [page.name], loaded: true });
-  return nodes.map(n => ({ id: n.id, page: n.page }));
+  return nodes.map(n => ({ id: n.id, page: n.page, stamp: undefined }));
 }
 
 it("one live row edit evaluates F cells, not N × F", () => {
@@ -82,7 +82,7 @@ it("a day change recomputes exactly the rows whose formulas read the date", () =
     const nodes = ["r0", "r1"].map((id, i) => ({ id, raw: `Row\nscore:: ${i ? 9 : 1}`, page: "Sheet", parent: null, children: [], collapsed: false }));
     const page: FeedPage = { name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots: ["r0", "r1"], format: "md", readOnly: false, guide: false };
     setDoc({ byId: Object.fromEntries(nodes.map(n => [n.id, n])), pages: [page], feed: [page.name], loaded: true });
-    const rows = nodes.map(n => ({ id: n.id, page: n.page }));
+    const rows = nodes.map(n => ({ id: n.id, page: n.page, stamp: undefined }));
     createRoot(dispose => {
       const evaluated: string[] = [];
       const formulas = new Map([["when", 'if(score > 5, today().format("YYYY-MM-DD"), "later")']]);
@@ -189,7 +189,7 @@ it("reuses filter answers and retires removed or disposed row computations", () 
 it("does not inspect rows with no formulas and refreshes replaced DTO inputs", () => {
   createRoot(dispose => {
     const [formulas, setFormulas] = createSignal(new Map<string, string>());
-    const [rows, setRows] = createSignal([{ id: "dto", page: "P", detached: true,
+    const [rows, setRows] = createSignal([{ id: "dto", page: "P", stamp: undefined, detached: true,
       dto: { id: "dto", raw: "Row", children: [], collapsed: false, properties: [["score", "3"] as [string, string]] } }]);
     let reads = 0;
     const now = new Date(0);

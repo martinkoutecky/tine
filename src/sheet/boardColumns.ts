@@ -116,7 +116,7 @@ export function boardCardChips(row: FormulaEvalRow, groupBy: FieldId): { priorit
   const value = (field: FieldId) => {
     if (groupBy === field) return "";
     const current = readFormulaRowField(row, field);
-    return (field === "priority" && liveFormulaRowNode(row, "mount") ? current?.text : current?.raw) ?? "";
+    return (field === "priority" && liveFormulaRowNode(row) ? current?.text : current?.raw) ?? "";
   };
   return {
     priority: value("priority"),

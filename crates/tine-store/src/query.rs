@@ -430,6 +430,24 @@ fn collect(
     .groups
 }
 
+/// A page's result group: the one constructor, so every answer carries the
+/// stamp of the document its rows were read from.
+pub(crate) fn result_group(
+    entry: &PageEntry,
+    doc: &std::sync::Arc<Document>,
+    blocks: Vec<BlockDto>,
+    evidence: Vec<ReferenceBlockEvidence>,
+) -> RefGroup {
+    RefGroup {
+        page: entry.name.clone(),
+        kind: entry.kind,
+        format: entry.source_format(),
+        stamp: Some(crate::model::outline::stamp(doc)),
+        blocks,
+        evidence,
+    }
+}
+
 fn collect_bounded(
     graph: &ReadSnapshot,
     mut keep: impl FnMut(&DocBlock) -> bool,
@@ -481,13 +499,7 @@ fn collect_bounded(
             if !matched.is_empty() {
                 groups.push((
                     entry.date_key,
-                    RefGroup {
-                        page: entry.name.clone(),
-                        kind: entry.kind,
-                        format: entry.source_format(),
-                        blocks: matched,
-                        evidence: Vec::new(),
-                    },
+                    result_group(entry, doc, matched, Vec::new()),
                 ));
             }
         }
@@ -1215,16 +1227,7 @@ fn collect_reference_occurrences_bounded(
                     group.evidence.extend(evidence);
                 } else {
                     by_name.insert(key, groups.len());
-                    groups.push((
-                        entry.date_key,
-                        RefGroup {
-                            page: entry.name.clone(),
-                            kind: entry.kind,
-                            format: entry.source_format(),
-                            blocks,
-                            evidence,
-                        },
-                    ));
+                    groups.push((entry.date_key, result_group(entry, doc, blocks, evidence)));
                 }
             }
         }
@@ -2399,6 +2402,7 @@ pub(crate) fn export_query_subtrees(
                             page: root.page,
                             kind: root.kind,
                             format: root.format,
+                            stamp: None,
                             blocks: vec![dto],
                             evidence: Vec::new(),
                         });
@@ -2452,13 +2456,7 @@ pub(crate) fn preview_block_with_budget(
         .collect::<Vec<_>>();
     let emitted = max_nodes - remaining_nodes;
     Some(BlockPreview {
-        group: RefGroup {
-            page: entry.name.clone(),
-            kind: entry.kind,
-            format: entry.source_format(),
-            blocks,
-            evidence: Vec::new(),
-        },
+        group: result_group(entry, doc, blocks, Vec::new()),
         truncated: total.saturating_sub(emitted),
     })
 }
@@ -2521,7 +2519,7 @@ pub(crate) fn block_pages_walked() -> usize {
 /// block's uuid or persisted `id::`. First block in walk order wins per id.
 fn resolve_ids_in_page<'a>(
     entry: &PageEntry,
-    doc: &Document,
+    doc: &std::sync::Arc<Document>,
     want: &std::collections::HashSet<&'a str>,
     resolved: &mut std::collections::HashMap<&'a str, RefGroup>,
     budget: &mut ConstructionBudget,
@@ -2546,13 +2544,7 @@ fn resolve_ids_in_page<'a>(
             if budget.admit_estimated(&entry.name, shallow_dto_estimated_bytes(b, &[])) {
                 resolved.insert(
                     id,
-                    RefGroup {
-                        page: entry.name.clone(),
-                        kind: entry.kind,
-                        format: entry.source_format(),
-                        blocks: vec![result_dto(b)],
-                        evidence: Vec::new(),
-                    },
+                    result_group(entry, doc, vec![result_dto(b)], Vec::new()),
                 );
             }
         }

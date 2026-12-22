@@ -12,7 +12,7 @@ import { refreshReadsIdle } from "./interface";
 export const [refreshEverything, setRefreshEverything] = createSignal(false);
 const [tick, setTick] = createSignal(0);
 const [fullFloor, setFullFloor] = createSignal(0n);
-export const maxRev = (a: bigint, b: bigint) => a > b ? a : b;
+const maxRev = (a: bigint, b: bigint) => a > b ? a : b;
 export type Stamp = { rev: bigint; tick: number };
 export { tick };
 export const answerCurrent = (at: Stamp, floor: bigint) => at.rev >= floor && at.tick === tick();
@@ -22,20 +22,19 @@ let fullFlushes = 0;
 export const fullChangeKeyFlushCount = (): number => fullFlushes;
 const keys = new ChangeKeyRegistry();
 export const changeKeyCount = () => keys.size;
-const invalidators = new Set<(affected: ReadonlySet<string> | null) => void>();
 export const changeKeyHasConsumers = (key: string) => keys.hasConsumers(key);
 export const onChangeKeyReleased = (callback: (keys: readonly string[]) => void) => keys.onRelease(callback);
 export const onChangeKeyAcquired = (callback: (key: string) => void) => keys.onAcquire(callback);
-export function floor(dependencies: readonly string[]): bigint {
+/** The newest revision released for `dependencies`, or `atLeast`. */
+export function floor(dependencies: readonly string[], atLeast = 0n): bigint {
   ensureEpoch();
-  return dependencies.reduce((rev, key) => maxRev(rev, keys.read(key).revision), fullFloor());
+  return dependencies.reduce((rev, key) => maxRev(rev, keys.read(key).revision), maxRev(atLeast, fullFloor()));
 }
-export function due(dependencies: readonly string[]): bigint {
-  const released = floor(dependencies);
+export function due(dependencies: readonly string[], atLeast = 0n): bigint {
+  const released = floor(dependencies, atLeast);
   return pendingFull || dependencies.some(key => pending.has(key)) ? maxRev(released, stagedRev) : released;
 }
 export const advanceChangeKey = (key: string, rev: bigint) => keys.advance(key, rev);
-export const onChangeKeysFlushed = (callback: (affected: ReadonlySet<string> | null) => void) => { invalidators.add(callback); };
 let epoch = -1;
 let pending = new Set<string>();
 let pendingFull = false;
@@ -91,10 +90,27 @@ export function noteOwnPublication(): void {
   }, 700);
 }
 
+interface ReleaseObserver {
+  /** The keys released, or null for all. */
+  flushed?(affected: ReadonlySet<string> | null): void;
+  /** The change keys of the shown answers with rows from `pages`. An outside
+   * change to a page moves its outline stamp, so those answers are read again
+   * even when no row of theirs changed; this window's own saves need not. */
+  outside?(pages: ReadonlySet<string>): Iterable<string>;
+}
+const observers = new Set<ReleaseObserver>();
+/** Returns its removal. */
+export function observeReleases(observer: ReleaseObserver): () => void {
+  observers.add(observer);
+  return () => { observers.delete(observer); };
+}
+
 /** An outside change releases immediately when its summary is absent or its
  * publication key is still staged. Repeated evidence can release still-staged
  * keys without a full refresh. */
 export function releaseOutsideChange(hasSummary: boolean, rev?: string): void {
+  const pages = new Set([...pending].filter(key => key.startsWith("page:")).map(key => key.slice(5)));
+  if (pages.size) for (const observer of observers) for (const key of observer.outside?.(pages) ?? []) pending.add(key);
   if (!hasSummary || pending.has("publication")) flushChangeKeys(hasSummary, rev);
 }
 
@@ -198,7 +214,7 @@ export function flushChangeKeys(hasSummary = false, outsideRev?: string): void {
   timer = undefined;
   serial++;
   batch(() => {
-    for (const invalidate of invalidators) invalidate(full ? null : affected);
+    for (const observer of observers) observer.flushed?.(full ? null : affected);
     if (full) {
       fullFlushes++;
       if (rev === undefined) setTick(n => n + 1);

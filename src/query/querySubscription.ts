@@ -6,7 +6,8 @@ import { onDocumentChange, ResultsTicket } from "../document";
 import { captureBinding } from "../binding";
 import { bindingOwner, readOwned } from "../owned";
 import { graphEpoch } from "../graphSession";
-import { changedAny, due, floor, maxRev, refreshEverything } from "../changeKeys";
+import { changedAny, due, floor, observeReleases, refreshEverything } from "../changeKeys";
+import { pageIdentityKey } from "../pageIdentity";
 import { onEachWindow } from "../windowRealm";
 
 export type { QueryRegistration, QuerySubscription } from "../interface/ipc.gen";
@@ -35,7 +36,7 @@ onEachWindow(win => {
   };
 });
 
-export function createQuerySubscription(question: Accessor<QuerySubscription | undefined>, day: Accessor<number | undefined> = () => undefined, answers: Accessor<string[]> = () => []) {
+export function createQuerySubscription(question: Accessor<QuerySubscription | undefined>, day: Accessor<number | undefined> = () => undefined, answers: Accessor<string[]> = () => [], shown: () => readonly { page: string }[] = () => []) {
   const descriptor = createMemo(() => JSON.stringify([graphEpoch(), day(), question() ?? null]));
   const subscription = createMemo(() => {
     descriptor();
@@ -75,6 +76,7 @@ export function createQuerySubscription(question: Accessor<QuerySubscription | u
   const [retryRevision, setRetryRevision] = createSignal(0);
   // A host without registration cannot classify this reader: stay conservative.
   const own = () => subscription().registered ? [`query:${subscription().id}`] : ["publication"];
+  onCleanup(observeReleases({ outside: pages => untrack(() => shown().some(row => pages.has(pageIdentityKey(row.page))) ? own() : []) }));
   const keys = () => [...own(), ...answers().map(key => `answer:${key}`)];
   const raw = createMemo(() => `${day() ?? ""}:${changedAny(keys())}:${retryRevision()}`);
   const [quietRevision, setQuietRevision] = createSignal(untrack(raw));
@@ -128,6 +130,6 @@ export function createQuerySubscription(question: Accessor<QuerySubscription | u
     started.readStarted = true;
     return true;
   };
-  return { revision, ready, floor: () => maxRev(subscription().renewed(), floor(keys())),
-    due: () => maxRev(subscription().renewed(), due(keys())), ownDue: () => due(own()) };
+  return { revision, ready, floor: () => floor(keys(), subscription().renewed()),
+    due: () => due(keys(), subscription().renewed()), ownDue: () => due(own()) };
 }

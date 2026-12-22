@@ -592,6 +592,7 @@ export function ReferenceSection(input: { name: string; unlinked?: boolean; jour
                       evidence={group().evidence}
                       path={group().path}
                       format={group().format}
+                      stamp={group().stamp}
                       surface="ref"
                       showBreadcrumb
                       excerpt={props.unlinked}
