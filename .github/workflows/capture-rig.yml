@@ -19,8 +19,8 @@ jobs:
       matrix:
         os: [windows-latest, macos-15]
         source:
-          - { name: branch, sha: f1d2a69f00600bae7d5f9c63f67282d2bc695130 }
-          - { name: control, sha: 68ed7719d4c2fd3b8e36bcb106c9a91c7377eb43 }
+          - { name: branch, sha: 70d5f809721364bc85855e23668c6d2d3941fa56 }
+          - { name: control, sha: 6fba0a6639e1730558bd522e4be6ad1d5c0a607e }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     steps:
@@ -69,7 +69,7 @@ jobs:
         os: [windows-latest, macos-15, macos-26]
         source: [branch, control]
         part:
-          - { name: core, run: "first*3,cold*3,leave*2,counts,early*3,twice*3,draft*2" }
+          - { name: core, run: "draft*2,menu,first,leave" }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:

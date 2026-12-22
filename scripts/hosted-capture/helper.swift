@@ -90,6 +90,16 @@ func closeItem(_ pid: Int32) -> [String: Any] {
   } } }
   return ["found": false]
 }
+/// Press the first menu item whose name starts with `prefix`.
+func pressItem(_ pid: Int32, _ prefix: String) -> [String: Any] {
+  guard let bar = ax(AXUIElementCreateApplication(pid), kAXMenuBarAttribute) else { return ["found": false] }
+  func kids(_ e: AXUIElement) -> [AXUIElement] { ax(e, kAXChildrenAttribute) as? [AXUIElement] ?? [] }
+  for top in kids(bar as! AXUIElement).dropFirst() { for menu in kids(top) { for item in kids(menu) {
+    guard let title = ax(item, kAXTitleAttribute) as? String, title.hasPrefix(prefix) else { continue }
+    return ["found": true, "title": title, "press": Int(AXUIElementPerformAction(item, kAXPressAction as CFString).rawValue)]
+  } } }
+  return ["found": false]
+}
 func now() -> Int { Int(DispatchTime.now().uptimeNanoseconds / 1_000_000) }
 func read(_ path: String) -> String { try! String(contentsOfFile: path, encoding: .utf8) }
 
@@ -145,6 +155,7 @@ case "click":
   usleep(400_000); print(json(front()))
 case "type": type(read(a[2]), UInt32(a[3])!); usleep(200_000)
 case "closeitem": print(json(closeItem(Int32(a[2])!)))
+case "pressitem": print(json(pressItem(Int32(a[2])!, a[3])))
 case "chord": chord(a[2]); usleep(200_000)
 case "capture": capture(a[2], Int32(a[3])!, Int(a[4])!, Int(a[5])!, UInt32(a[6])!, read(a[7]))
 case "other":

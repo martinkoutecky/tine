@@ -242,6 +242,44 @@ const scenarios = {
       });
     } finally { await d.quit(); }
   },
+  /** macOS: the menu's Close Window alone, then with About and with a graph window in front. */
+  async menu(n) {
+    if (WIN) return;
+    const d = new Device(`menu-${n}`);
+    const mainFront = async () => { const w = d.main(); help(["click", w.x + w.width / 2, w.y + 8]); await sleep(500); };
+    const others = () => d.windows().filter(w => w.visible && w.layer === 0 && w.width !== 600 && w.id !== d.main()?.id && w.height > 60);
+    try {
+      await d.launch();
+      await step(`menu-capture-${n}`, d, async () => {
+        await other.front();
+        d.capture("a draft kept");
+        await sleep(400);
+        const item = help(["closeitem", d.pid])[0];
+        await d.hidden(4000);
+        if (!alivePid(d.pid)) throw new Error("the app ended with the close");
+        await other.front();
+        d.capture(" and typed on");
+        return { item, filed: await d.file_(["a draft kept and typed on"]) };
+      });
+      await step(`menu-about-${n}`, d, async () => {
+        await mainFront();
+        const pressed = help(["pressitem", d.pid, "About"])[0];
+        await until("the About panel", () => others().length === 1, 8000);
+        shot(`${d.name}-about`);
+        const front = help(["front"])[0];
+        d.chord("close");
+        await until("the About panel to close", () => others().length === 0, 5000);
+        if (!d.main()) throw new Error("the graph window went too");
+        return { pressed, front };
+      });
+      await step(`menu-graph-${n}`, d, async () => {
+        await mainFront();
+        const front = help(["front"])[0], item = help(["closeitem", d.pid])[0];
+        await sleep(3000);
+        return { front, item, alive: alivePid(d.pid), mainVisible: alivePid(d.pid) && !!d.main() };
+      });
+    } finally { if (d.pid && !alivePid(d.pid)) d.pid = 0; await d.quit(); }
+  },
   /** Asked for as soon as the main window shows, and twice in a row. */
   async early(n) {
     const d = new Device(`early-${n}`);
