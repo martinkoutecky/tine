@@ -110,6 +110,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
   const syncView = (ended = false) => {
     // Redrawing under an open composition resets the keyboard: typing calls this when it ended. Undo and redo do not wait.
     if (!view || updating || !current() || typing.active() && !ended && !historyReplaying() || edit.recovery.held()) return;
+    codeView.redrawn();
     const text = shown().replace(/\r\n?/g, "\n"), before = view.state.doc.toString(), s = view.state.selection.main;
     if (text !== before) showText(view, text, offsetThroughRewrite(before, text, s.anchor), offsetThroughRewrite(before, text, s.head));
     view.contentDOM.classList.toggle("code-edit", codeEditing());
@@ -374,7 +375,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
           beforeinput: event => { if ((event as InputEvent).isComposing) typing.begin(); return !current(); },
           input: event => { if (typing.input(event as InputEvent) && !typing.active()) completion.input(); return false; },
           compositionstart: () => { typing.begin(); return false; },
-          compositionend: () => { typing.end(); return false; },
+          compositionend: event => { typing.end(event); return false; },
           paste: event => clipboard.paste(event),
           contextmenu: (event, v) => {
             if (!codeEditing() || touchPrimary() || !v.state.selection.main.empty) return false;

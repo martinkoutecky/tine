@@ -111,6 +111,7 @@ multilineExitTrim
 nextMarker
 offsetInLiteral
 openingSegments
+pageIconEntry  # why: the core's answer for the page icon, asked by document/edits/properties.ts; batch-step-fields-text
 pagePartsWithProperty
 pagePropertyEntries
 parseAuthoredFields  # why: moved to its owner; batch/unit-finish-19a-moves

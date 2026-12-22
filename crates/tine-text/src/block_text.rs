@@ -195,6 +195,11 @@ impl<'a> Fields<'a> {
         }
     }
 
+    /// The value in force of a folded `key`. O(1).
+    pub(crate) fn value(&self, key: &str) -> Option<&'a str> {
+        self.slots.get(key).map(|&slot| self.rows[slot].1)
+    }
+
     pub(crate) fn pairs(self) -> Vec<(&'a str, &'a str)> {
         self.rows
     }

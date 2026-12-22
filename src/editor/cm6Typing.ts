@@ -23,6 +23,7 @@ export function cm6Typing(ctx: {
   let composing = false;
   let ending = false;
   let ended = false;
+  let pasted = false;
   let generation = 0;
   let endValue: string | undefined;
   let compositionBefore: string | undefined;
@@ -32,7 +33,7 @@ export function cm6Typing(ctx: {
     composing = true;
     compositionBefore ??= ctx.view()?.state.doc.toString();
     ending = false;
-    ended = false;
+    ended = pasted = false;
     generation++;
     endValue = undefined;
     ctx.pauseCompletion();
@@ -108,7 +109,7 @@ export function cm6Typing(ctx: {
       ctx.sync(true); // a write to the block during the composition waited for this; normalize its text, not the old one
       const text = view.state.doc.toString(), s = view.state.selection.main;
       const edit = codeLanguageChange(compositionBefore ?? text, text, ctx.format, ctx.literal())
-        ?? (s.empty ? fullWidthOnCompositionEnd(text, s.head, autoPairing()) : null);
+        ?? (s.empty && !pasted ? fullWidthOnCompositionEnd(text, s.head, autoPairing()) : null);
       if (edit) view.dispatch({ changes: { from: 0, to: text.length, insert: edit.value },
         selection: { anchor: edit.caret }, userEvent: "input.normalize" });
       endValue = view.state.doc.toString();
@@ -118,7 +119,8 @@ export function cm6Typing(ctx: {
     releaseHold?.(); releaseHold = undefined;
     if (!closing) ctx.refresh();
   };
-  const end = () => {
+  const end = (event?: Event) => {
+    pasted = (event as UIEvent | undefined)?.detail === 1; // editorClipboard's own end
     ended = true;
     ending = true;
     // CM's compositionend observer queues its final DOM reconciliation before

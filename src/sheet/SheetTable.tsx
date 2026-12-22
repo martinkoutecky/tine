@@ -9,7 +9,7 @@ import { renderedSheetRows, TitleBody } from "./SheetTableBody";
 export { resetSheetRowVirtualizationForTests } from "./SheetTableBody";
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, useContext, type JSX } from "solid-js";
 import { blockPageReadOnly, blockProperty, blockWritable, formatForBlock, insertEmptyChildBlock, loadedPage, propertyHomeEditable, readPageProperty, readPageProperties, setBlockProperty, setPageProperty, setRaw, withUndoUnit, node as docNode, pinPageWhileDrafting, editingId, editingOwner, prepareEditEntry, registerEditEntryGuard, liveWriteTarget } from "../document";
-import { facetsOf, BUILTIN_HIDE, propertyKeyCanCreate } from "../text";
+import { facetsOf, BUILTIN_HIDE, propertiesByIdentity, propertyKeyCanCreate } from "../text";
 import { observeNear, unobserveNear } from "../lazyObserve";
 import { isLegacyBareColumnList, retainResultDraft } from "../query";
 import { SheetCellContext } from "./context";
@@ -186,7 +186,7 @@ export function SheetTable(props: {
   createEffect(() => props.onDefaultColumns?.([...defaultFields().values()].map(queryColumnName).filter((field): field is string => field !== null)));
   const requestedFields = createMemo(() => {
     const selected = props.rowSource === "query" ? props.queryDisplay?.view.columns : undefined;
-    const explicit = props.rowSource === "query" && hostProperties().some(([key]) => key.toLowerCase() === "tine.columns");
+    const explicit = props.rowSource === "query" && propertiesByIdentity(hostProperties()).has("tine.columns");
     return selected?.length || explicit ? tableFieldOrder([], [], (selected ?? []).map(queryColumnFieldId), []) : null;
   });
   const columnsByIdentity = createMemo(() => {

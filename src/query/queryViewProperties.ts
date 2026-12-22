@@ -2,6 +2,7 @@ import { canonical_group_field } from "../interface/wasm/lsdoc_wasm.js";
 // Query display facts are read by query_parse in tine-index and written here
 // through src/document. This module only encodes the same property grammar.
 import type { QueryDisplayDraft, ViewSettings } from "./queryView";
+import { propertiesByIdentity } from "../text";
 import { decodeQueryAggregate, encodeQueryAggregate } from "../sheet/aggregate";
 export type DisplayNamespace = "legacy" | "page" | "block";
 
@@ -75,7 +76,7 @@ export function queryScopedDisplayPropertyPatch(input: {
   properties: readonly (readonly [string, string])[];
 }): [string, string | null][] {
   const prefix = `tine.${input.scope}-`;
-  const current = (key: string) => input.properties.find(([name]) => name.toLowerCase() === key)?.[1];
+  const current = (key: string) => propertiesByIdentity(input.properties).get(key)?.[1];
   const writes: [string, string | null][] = [];
   const set = (name: string, value: string | null | undefined) => {
     const key = `${prefix}${name}`;

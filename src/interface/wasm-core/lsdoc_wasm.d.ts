@@ -487,8 +487,8 @@ export function page_parts_with_property(parts_json: string, is_org: boolean, ke
 export function page_preamble_content_json(raw: string, is_org: boolean): string;
 
 /**
- * Whole-preamble property ownership, with parser-owned literals excluded.
- * O(preamble bytes); no block wrapper or I/O.
+ * `[fields, icon]` of a page header: its property ownership, with parser-owned literals
+ * excluded, and the `[property, value]` in force as its icon, or null. O(preamble bytes); no block wrapper or I/O.
  */
 export function page_regions_json(parts: string[], is_org: boolean, authored: boolean): string;
 

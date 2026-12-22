@@ -1,12 +1,13 @@
 use super::*;
 
 impl BlockRegions {
-    /// Effective page fields across header parts in file order. O(header bytes).
+    /// Effective page fields across header parts in file order, and the property and value in force
+    /// as the page's icon: the first of `PAGE_ICON_PROPERTIES` that is not blank. O(header bytes).
     pub fn page_values(
         parts: &[impl AsRef<str>],
         org: bool,
         authored: bool,
-    ) -> Vec<(String, String)> {
+    ) -> (Vec<(String, String)>, Option<(&'static str, String)>) {
         let read = |s| (s, parse_document(s, org));
         let parsed: Vec<_> = parts.iter().map(|s| read(s.as_ref())).collect();
         let mut fields = crate::block_text::Fields::default();
@@ -15,7 +16,12 @@ impl BlockRegions {
                 fields.push(p.key_range.slice(raw), &p.value);
             }
         }
-        fields
+        let icon = crate::tine_keys::PAGE_ICON_PROPERTIES
+            .iter()
+            .map(|&property| (property, fields.value(property).unwrap_or("").trim()))
+            .find(|(_, value)| !value.is_empty())
+            .map(|(property, value)| (property, value.to_owned()));
+        let fields = fields
             .pairs()
             .into_iter()
             .map(|(k, v)| {
@@ -25,7 +31,8 @@ impl BlockRegions {
                     v.to_string(),
                 )
             })
-            .collect()
+            .collect();
+        (fields, icon)
     }
 
     /// Page metadata in source order: native Markdown properties, or the head

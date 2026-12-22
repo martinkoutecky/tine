@@ -1,7 +1,7 @@
 import { msg, rawText } from "../../i18n";
 import type { PageDto } from "../../types";
 import { ordered_list_glyph, page_alias_spellings, with_own_numbered } from "../../interface/wasm/lsdoc_wasm.js";
-import { scheduleParts, planningTimestamp, headerForFold, withoutLeadingBlankLines, isPropertiesOnly, splitPagePreamble, isPageHeaderPropertiesOnly, splitProps, joinProps, BUILTIN_HIDE, pagePropertyEntries, readPropertyValue, pagePartsWithProperty, isEditorEmpty, facetsOf } from "../../text";
+import { scheduleParts, planningTimestamp, headerForFold, withoutLeadingBlankLines, isPropertiesOnly, splitPagePreamble, isPageHeaderPropertiesOnly, splitProps, joinProps, BUILTIN_HIDE, pageIconEntry, pagePropertyEntries, readPropertyValue, pagePartsWithProperty, isEditorEmpty, facetsOf, propertyKeyIdentities } from "../../text";
 import { blockRegions, editBlock, parserReady } from "../../text/parse";
 import { bumpCollapseEpochs, doc, editPages, formatForBlock, loadedPage, pageReadOnly, setDoc, freshId, writeRaw, type DocState, type Node, type ReadonlyFeedPage, type SlotName } from "../model";
 import { orgRawWithProperty } from "./identity";
@@ -151,6 +151,9 @@ export function pageHeaderProperties(page: ReadonlyFeedPage | Pick<PageDto, "pre
   return pagePropertyEntries(parts, page.format ?? "md", authored).map(e => [e.key, e.value]);
 }
 
+/** The property in force as this page's icon, and its value (`BlockRegions::page_values`). O(header bytes). */
+export const pageHeaderIcon = (page?: ReadonlyFeedPage) => page && pageIconEntry(headerSources(page), page.format ?? "md");
+
 /** A loaded page's fields in O(header bytes). */
 export function readPageProperties(pageName: string): [string, string][] {
   const page = loadedPage(pageName);
@@ -191,7 +194,7 @@ export function readPageProperty(pageName: string, key: string): string | null {
 export function setPageProperty(pageName: SlotName, key: string, value: string | null, header?: string | null) {
   const edit = pagePropertyEdit(pageName, key, value, header === undefined ? undefined : header ? doc.byId[header] ?? null : null);
   if (!edit) return;
-  if (key.toLowerCase() === "title") noteTitleIdentityIntent(pageName);
+  if (propertyKeyIdentities([key])[0] === "title") noteTitleIdentityIntent(pageName);
   commitBlockEdit(`pageprop:${pageName}:${key}`, pageName, edit);
 }
 

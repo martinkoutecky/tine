@@ -17,6 +17,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - Setting a property in an Org block that starts with a quote now works, and no longer moves `SCHEDULED:` or `DEADLINE:` lines out of the text.
 - Query tables find a column's width and total when the row and the column spell the property differently.
 - Opening a table cell and leaving it unchanged writes nothing.
+- A page file that starts with a byte order mark reads its first block or title correctly and keeps the mark.
+- A block that follows a definition list stays its own block when the page is read again: saving the edited list puts an empty line between them. If the next block is itself a definition, it can still be swallowed.
+- Tine's own properties, a PDF page's `file-path` and page fields in query cards are found in every spelling, such as `file_path::`.
+- Text being composed in a code block, for example by a voice keyboard, no longer replaces the whole block when the block changes elsewhere meanwhile, such as when it gets an `id::`. If the code itself changed, the text is kept as a draft with a message.
+- Text pasted while a word is being composed keeps its full-width brackets, and each refused paste offers its own text to copy.
 - Shift with any other modifier now opens a link in the right sidebar everywhere, on a click and on Enter in the quick switcher. Before, Shift+Alt opened the other pane and Shift+Ctrl/Cmd acted like a plain click (GH #283, #438).
 - The sidebar of a published site lists journals newest first by date, whatever the title format.
 - A search whose text no query block can hold (for example one containing `}`) is no longer saved as a block that shows its source: Tine says why and saves nothing.

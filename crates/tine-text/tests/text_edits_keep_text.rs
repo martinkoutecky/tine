@@ -1,6 +1,10 @@
-//! What an edit of a block's fields may take with it: nothing it was not asked
-//! for.
+//! What an edit of a block's fields, or a save, may take with it: nothing it
+//! was not asked for.
+use tine_base::format::Format;
 use tine_text::block_regions::{edit, parse, Edit};
+use tine_text::doc::{parse_page, Document};
+use tine_text::layout_retention::save_page;
+use tine_text::org::org_editable;
 
 fn set(raw: &str, org: bool, value: Option<&str>) -> String {
     let set = Edit::Property {
@@ -64,4 +68,80 @@ fn a_lookup_reads_the_last_line_of_the_field() {
     let regions = parse(raw, false);
     assert_eq!(regions.property("sta tus").unwrap().value, "b");
     assert!(regions.property("item").is_none());
+}
+
+/// `text` read, edited and saved: the file's new bytes and the page they give.
+fn save(text: &str, org: bool, edit: impl Fn(&mut Document)) -> (String, Document) {
+    let format = if org { Format::Org } else { Format::Md };
+    let (old, opts) = parse_page(format, text, true);
+    let mut doc = old.clone();
+    edit(&mut doc);
+    let opts = opts.unwrap_or_default();
+    let (out, _) = save_page(&mut doc, org, Some((text, &old, &opts))).unwrap();
+    let read = parse_page(format, &out, true).0;
+    (out, read)
+}
+
+/// W02: a byte mark is the file's, not the first line's: the page reads,
+/// stays editable and saves as its twin without the mark.
+#[test]
+fn a_byte_mark_hides_no_first_line_and_stays_first() {
+    for (org, body, word) in [
+        (false, "- one\n- two\n", "two"),
+        (false, "- one", "one"),
+        (false, "title:: Name\n\n- one\n", "one"),
+        (false, "# one\n\n- two\n", "two"),
+        (true, "* one\n* two\n", "two"),
+        (true, "#+TITLE: Name\n* one\n", "one"),
+    ] {
+        for eol in ["\n", "\r\n"] {
+            let twin = body.replace('\n', eol);
+            let text = format!("\u{feff}{twin}");
+            assert!(!org || org_editable(&text), "{text:?}");
+            let change = |doc: &mut Document| {
+                let last = doc.roots.len() - 1;
+                doc.roots[last].set_raw("changed");
+            };
+            let (out, read) = save(&text, org, |_| {});
+            assert_eq!((&out, &read), (&text, &save(&twin, org, |_| {}).1));
+            let out = save(&text, org, change).0;
+            assert_eq!(out, text.replace(word, "changed"));
+            assert_eq!(out[3..], save(&twin, org, change).0);
+        }
+    }
+    for org in [false, true] {
+        assert_eq!(save("\u{feff}", org, |_| {}).0, "\u{feff}");
+    }
+}
+
+/// T02: a definition does not take in the block after it, and a page that
+/// reads back as meant gets no line.
+#[test]
+fn a_definition_list_keeps_the_next_block_apart() {
+    for eol in ["\n", "\r\n"] {
+        let file = |text: &str| text.replace('\n', eol);
+        let define = |doc: &mut Document| doc.roots[0].set_raw("x\n\nTerm\n: meaning");
+        for (next, parted) in [
+            ("- next\n", "\n- next\n"),
+            ("\t- child\n", "\n\t- child\n"),
+            ("-\n", "-\n"),
+            ("", ""),
+        ] {
+            let (out, read) = save(&file(&format!("- x\n{next}")), false, define);
+            let want = format!("- x\n\n  Term\n  : meaning\n{parted}");
+            assert_eq!(out, file(&want), "before {next:?}");
+            let blocks = read.roots.len() + read.roots[0].children.len();
+            assert_eq!(blocks, 1 + usize::from(!next.is_empty()));
+            assert_eq!(save(&out, false, |_| {}).0, out);
+            assert_eq!(save(&out, false, define).0, out, "typed again");
+        }
+        // Org parts blocks by their stars.
+        let out = save(&file("* x\n* next\n"), true, define).0;
+        assert_eq!(out, file("* x\n\nTerm\n: meaning\n* next\n"));
+        // Another block's edit leaves a file as it is, swallowed block and all.
+        let old = file("- x\n\n  Term\n  : meaning\n- swallowed\n\n- last\n");
+        assert_eq!(save(&old, false, |_| {}).0, old);
+        let last = |doc: &mut Document| doc.roots.last_mut().unwrap().set_raw("changed");
+        assert_eq!(save(&old, false, last).0, old.replace("last", "changed"));
+    }
 }

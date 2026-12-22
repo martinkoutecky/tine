@@ -836,6 +836,32 @@ pub fn serialize_with(doc: &Document, opts: &SerializeOpts) -> String {
     s
 }
 
+/// End each block that would take the block after it into its final definition
+/// list with an empty line, so a read gives both back (DEFLIST-SEPARATOR,
+/// 12/01; Logseq loses the second). `followed`: a block comes after `blocks`.
+/// The outline reader decides; only a block with a `: ` line is asked. True
+/// when a block got its line.
+pub(crate) fn part_definition_lists(blocks: &mut [DocBlock], followed: bool) -> bool {
+    let (last, mut parted) = (blocks.len(), false);
+    for (i, block) in blocks.iter_mut().enumerate() {
+        let followed = followed || i + 1 < last;
+        let defines = |l: &str| matches!(l.trim_start().as_bytes(), [b':', b' ' | b'\t', ..]);
+        if (followed || !block.children.is_empty()) && block.raw.lines().skip(1).any(defines) {
+            let lines: Vec<_> = block_lines(&block.raw, "").map(|p| p.concat()).collect();
+            let read = |gap| {
+                let page = format!("{}{gap}- next", lines.join("\n"));
+                outline::headers(&page, crate::Format::Markdown).map_or(0, |h| h.len())
+            };
+            if read("\n") < read("\n\n") {
+                block.set_raw(format!("{}\n", block.raw));
+                parted = true;
+            }
+        }
+        parted |= part_definition_lists(&mut block.children, followed);
+    }
+    parted
+}
+
 /// Physical line parts `[prefix, marker, body]` of a Markdown bulleted block
 /// at indent `prefix`: line 0 is `"-"` or `"- first"`, continuations are
 /// `""` for blank lines or `"{prefix}  {line}"`. Callers concatenate on demand.

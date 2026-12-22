@@ -264,7 +264,7 @@ export function sheetConfig(props: readonly [string, string][]): SheetConfig {
   let filter: string | null = null;
 
   for (const [rawKey, rawValue] of props) {
-    const key = rawKey.trim().toLowerCase();
+    const key = propertyKeyIdentities([rawKey])[0];
     const value = rawValue.trim();
     if (key === "tine.view") {
       const lower = value.toLowerCase();

@@ -2,6 +2,7 @@ import { t } from "../i18n";
 import { Show, createMemo, createSignal, onCleanup, type JSX } from "solid-js";
 import { blockProperty, blockWritable, node, pageEditable, readPageProperty, setBlockProperty, setPageProperty, withUndoUnit } from "../document";
 import { parseTableColumnWidths, serializeTableColumnWidths, TABLE_COLUMN_MAX_WIDTH } from "./config";
+import { propertiesByIdentity } from "../text";
 import { windowOf } from "../windowRealm";
 
 type Home = { kind: "block"; id: string; page: string; widths: ReadonlyMap<string, number> }
@@ -20,7 +21,7 @@ export function createTableColumnResize(ownerId: string, schemaPage?: string, ho
 } {
   const suppliedWidths = createMemo(() => {
     const properties = hostProperties?.();
-    return properties ? parseTableColumnWidths(properties.find(([key]) => key.toLowerCase() === "tine.table-widths")?.[1] ?? "") : undefined;
+    return properties ? parseTableColumnWidths(propertiesByIdentity(properties).get("tine.table-widths")?.[1] ?? "") : undefined;
   });
   const home = createMemo<Home | null>(() => {
     const owner = node(ownerId);

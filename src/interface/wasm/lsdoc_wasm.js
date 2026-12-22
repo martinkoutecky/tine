@@ -1242,8 +1242,8 @@ function __tine_raw_page_preamble_content_json(raw, is_org) {
 }
 
 /**
- * Whole-preamble property ownership, with parser-owned literals excluded.
- * O(preamble bytes); no block wrapper or I/O.
+ * `[fields, icon]` of a page header: its property ownership, with parser-owned literals
+ * excluded, and the `[property, value]` in force as its icon, or null. O(preamble bytes); no block wrapper or I/O.
  * @param {string[]} parts
  * @param {boolean} is_org
  * @param {boolean} authored

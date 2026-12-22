@@ -843,3 +843,21 @@ fn a_new_property_goes_to_the_header_root_only_beside_an_empty_preamble() {
     // An accepted row is refilled where it is.
     assert_eq!(page(["a:: 1", "icon:: y"], false), ["a:: 1", "icon:: x"]);
 }
+
+/// The icon in force: the first of the icon properties with a value, over every header part,
+/// each read by the page's fields (last line of a name, no literal).
+#[test]
+fn a_page_header_names_its_icon() {
+    let icon = |parts: &[&str], org| block_regions::BlockRegions::page_values(parts, org, false).1;
+    let own = |value: &str| Some(("tine.icon", value.to_owned()));
+    let logseq = |value: &str| Some(("icon", value.to_owned()));
+    for (parts, org, want) in [
+        (&["icon:: a\ntine.icon:: b"][..], false, own("b")),
+        (&["tine.icon::\nicon:: a"], false, logseq("a")),
+        (&["Icon:: a", "icon:: b"], false, logseq("b")),
+        (&["#+ICON: a"], true, logseq("a")),
+        (&["```\nicon:: a\n```"], false, None),
+    ] {
+        assert_eq!(icon(parts, org), want, "{parts:?}");
+    }
+}

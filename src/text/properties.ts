@@ -447,25 +447,34 @@ export function readPropertyValue(block: string | null | readonly (readonly [str
   return propertiesByIdentity(rows).get(propertyKeyIdentities([key])[0])?.[1] ?? null;
 }
 
+type PageFields = [fields: [string, string][], icon: [property: string, value: string] | null];
 /** As {@link NO_HEADER}: before the parser is ready, and after a trap that was reported. */
-const NO_FIELDS: { key: string; value: string }[] = [];
-let lastPage: { key: string; entries: [string, string][] } | undefined;
+const NO_FIELDS: PageFields = [[], null];
+let lastPage: { key: string; fields: PageFields } | undefined;
 
-/** One field per identity from the parser-owned header parts. O(header bytes), one parse for repeated
- *  reads of the same parts; none (reported) when the parser traps. */
+/** One field per identity from the parser-owned header parts. Cost as {@link pageFields}. */
 export function pagePropertyEntries(text: string | null | undefined | string[], format: PropFormat, authored = false) {
+  return pageFields(text, format, authored)[0].map(([key, value]) => ({ key, value }));
+}
+
+/** The property in force as the page's icon, and its value; the core picks both. Cost as {@link pageFields}. */
+export const pageIconEntry = (parts: string[], format: PropFormat) => pageFields(parts, format, false)[1];
+
+/** The core's read of a page header (`BlockRegions::page_values`). O(header bytes), one parse for repeated
+ *  reads of the same parts; none (reported) when the parser traps. */
+function pageFields(text: string | null | undefined | string[], format: PropFormat, authored: boolean): PageFields {
   const parts = typeof text === "string" ? [text] : text;
   if (!parts?.some(Boolean) || !parserReady()) return NO_FIELDS;
   const key = JSON.stringify([parts, format, authored]);
   if (lastPage?.key !== key) {
     try {
-      lastPage = { key, entries: JSON.parse(page_regions_json(parts, format === "org", authored)) };
+      lastPage = { key, fields: JSON.parse(page_regions_json(parts, format === "org", authored)) };
     } catch (error) {
       reportUiFailure("page-header-read", error);
       return NO_FIELDS;
     }
   }
-  return lastPage!.entries.map(([key, value]) => ({ key, value }));
+  return lastPage!.fields;
 }
 
 /** Refill or clear every matching page row in place, or prepend a missing

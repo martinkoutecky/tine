@@ -256,8 +256,8 @@ pub fn property_line_json(line: &str) -> String {
     json(&pair)
 }
 
-/// Whole-preamble property ownership, with parser-owned literals excluded.
-/// O(preamble bytes); no block wrapper or I/O.
+/// `[fields, icon]` of a page header: its property ownership, with parser-owned literals
+/// excluded, and the `[property, value]` in force as its icon, or null. O(preamble bytes); no block wrapper or I/O.
 #[wasm_bindgen]
 pub fn page_regions_json(parts: Vec<String>, is_org: bool, authored: bool) -> String {
     let values = block_regions::BlockRegions::page_values(&parts, is_org, authored);

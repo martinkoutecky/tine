@@ -152,6 +152,29 @@ it("a paste into a block that takes no edits says so and offers the text", () =>
   } finally { release(); }
 });
 
+it("each refused paste offers its own text to copy", () => {
+  const editor = mount();
+  const release = tryFreezeGraphRewrite()!;
+  try {
+    for (const text of ["one", "two", "two"]) editor.paste({ text });
+    expect(toasts().map(toast => [toast.copyText, toast.count ?? 1])).toEqual([["one", 1], ["two", 2]]);
+  } finally { release(); }
+});
+
+it.each(["【【", "（（", "《〈"])("a paste of %s during a composition stays as it was pasted", async pasted => {
+  const editor = composing("first hello");
+  editor.paste({ text: pasted });
+  await settle();
+  expect(raws()).toEqual([`first hello${pasted}`, "second"]);
+  expect(editor.value()).toBe(`first hello${pasted}`);
+});
+
+it("the end of a composition still turns composed full-width brackets into a link", async () => {
+  const editor = composing("first 【【");
+  await end(editor);
+  expect(raws()).toEqual(["first [[]]", "second"]);
+});
+
 // Chromium lists `text/plain` but returns no text once the clipboard changed after the event was made, as when a
 // keyboard sets the clipboard and pastes at once (seen on Android, GH #767).
 const withheld = { text: "" };
