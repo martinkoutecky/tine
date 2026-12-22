@@ -1,4 +1,4 @@
-import { findUniqueBytes, isCalcLang, proveRuns, renderedBlockText, type RenderedPiece, type RenderedTextOptions } from "./renderedText";
+import { isCalcLang, renderedBlockText, type PieceHost, type PieceWrite, type RenderedPiece, type RenderedTextOptions } from "./renderedText";
 import { createContext, onCleanup, onMount, useContext, type Accessor } from "solid-js";
 import { codeBodyEnd, codeFences, rawOffsetToVisibleOffset, splitProps, visibleOffsetToRawByte, type HidePolicy, type PropFormat } from "../text";
 import { utf16ToUtf8ByteOffset, utf8ToUtf16Cursor } from "../text/utf16Cursor";
@@ -7,20 +7,22 @@ export { utf16ToUtf8ByteOffset };
 
 const UTF8 = new TextEncoder();
 
-const renderedTextOptions: RenderedTextOptions = {
-  typographicGlyphs: false,
-  stripLinks: false,
-  removeTags: false,
-  removeProperties: false,
-};
+/** What Find reads of the graph's settings: which properties a block hides or links, and whether links show brackets. */
+export type FindTextOptions = Required<Pick<RenderedTextOptions, "stripLinks" | "hiddenProperties" | "linkableProperties">>;
+const renderedTextOptions = { typographicGlyphs: false, removeTags: false, removeProperties: false };
 
-export function buildBlockFindModel(raw: string, format: Format, hiddenProperties?: readonly string[], linkableProperties?: readonly string[]): BlockFindModel {
-  const opts = { ...renderedTextOptions, hiddenProperties, linkableProperties };
-  const { text, pieces } = renderedBlockText(raw, format, opts, "pieces");
-  return { raw, format, text, pieces };
+export function buildBlockFindModel(raw: string, format: Format, options: FindTextOptions): BlockFindModel {
+  return { raw, ...renderedBlockText(raw, format, { ...renderedTextOptions, ...options }, "pieces") };
 }
 
-type Slot = { node: Text; start: number; end: number };
+type Slot<N = Text | HTMLImageElement> = { node: N; start: number; end: number };
+
+/** The DOM position of text offset `at` in its slot; an image (an emoji) has only its two sides. */
+function slotPoint({ node, start }: Slot, at: number, edge: "start" | "end") {
+  if (!("alt" in node)) return { node, offset: at - start };
+  const parent = node.parentNode!;
+  return { node: parent, offset: Array.prototype.indexOf.call(parent.childNodes, node) + (edge === "end" ? 1 : 0) };
+}
 
 /** The one answer to "is this drawn element outside what Find reads?": aria-hidden, badges, KaTeX TeX annotations. */
 function hiddenFromFind(root: HTMLElement, el: Element) {
@@ -28,20 +30,20 @@ function hiddenFromFind(root: HTMLElement, el: Element) {
   return !!hidden && root.contains(hidden);
 }
 
-function appendText(text: string, node: Text, slots: Slot[] | undefined, start: number) {
-  text += node.textContent ?? "";
+function appendText<N extends Text | HTMLImageElement>(text: string, node: N, slots: Slot<N>[] | undefined, start: number) {
+  text += ("alt" in node ? node.alt : node.textContent) ?? "";
   slots?.push({ node, start, end: text.length });
   return text;
 }
 
-/** One mounted Find read. Only actual Text contributes; skips aria-hidden, badges and KaTeX TeX annotations. */
-export function findParts(root: HTMLElement) {
+/** One mounted Find read. Only actual Text contributes, and with `emoji` the emoji drawn as images; skips aria-hidden, badges and KaTeX TeX annotations. */
+export function findParts(root: HTMLElement, emoji = false) {
   const parts: Slot[] = [];
   let text = "";
-  const walker = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+  const walker = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT | (emoji ? NodeFilter.SHOW_ELEMENT : 0));
+  for (let node = walker.nextNode() as Slot["node"] | null; node; node = walker.nextNode() as Slot["node"] | null) {
     const parent = node.parentElement;
-    if (!parent || !node.length) continue;
+    if (!parent || ("matches" in node ? !node.matches("img.emoji") : !node.length)) continue;
     if (hiddenFromFind(root, parent)) continue;
     const control = parent.closest("button,input,textarea,select");
     if (control && control !== root && !control.hasAttribute("data-inpage-find-text")) continue;
@@ -58,8 +60,9 @@ export function findParts(root: HTMLElement) {
       const a = parts[left], b = parts[right];
       if (!a || !b || start < a.start || end <= b.start) continue;
       const range = createRangeIn(root);
-      range.setStart(a.node, start - a.start);
-      range.setEnd(b.node, end - b.start);
+      const from = slotPoint(a, start, "start"), to = slotPoint(b, end, "end");
+      range.setStart(from.node, from.offset);
+      range.setEnd(to.node, to.offset);
       ranges.push(range);
     }
     return ranges;
@@ -120,12 +123,12 @@ export type Boundary = Pick<Range, "startContainer" | "startOffset">;
 export class ShownText {
   private constructor(
     readonly text: string, readonly caret: number | null,
-    private readonly slots?: Slot[],
+    private readonly slots?: Slot<Text>[], private readonly images?: Slot<HTMLImageElement>[],
   ) {}
 
   /** One DOM pass. Only restoration needs Text intervals. */
   static read(root: Node, request: Boundary | "inverse"): ShownText {
-    const slots: Slot[] | undefined = request === "inverse" ? [] : undefined;
+    const slots: Slot<Text>[] | undefined = request === "inverse" ? [] : undefined, images: Slot<HTMLImageElement>[] = [];
     const container = request === "inverse" ? null : request.startContainer;
     let text = "";
     let caret: number | null = null;
@@ -140,7 +143,7 @@ export class ShownText {
         const el = node as Element;
         const tag = el.tagName;
         if (tag === "BR" || tag === "IMG") {
-          text += tag === "BR" ? "\n" : el.getAttribute("alt") ?? "";
+          text = tag === "BR" ? text + "\n" : appendText(text, el as HTMLImageElement, images, start);
           if (offset != null) caret = tag === "BR" || offset <= 0 ? start : text.length;
           return;
         }
@@ -154,7 +157,7 @@ export class ShownText {
       }
     };
     walk(root);
-    return new ShownText(text, caret, slots);
+    return new ShownText(text, caret, slots, images);
   }
 
   /** First inclusive Text interval, or null in an image or break gap. */
@@ -165,6 +168,12 @@ export class ShownText {
         ? this.slots?.find(s => s.start < at && at <= s.end) ?? this.slots?.find(s => s.start <= at && at <= s.end)
         : this.slots?.find(s => s.start <= at && at <= s.end);
     return slot ? { node: slot.node, offset: at - slot.start } : null;
+  }
+
+  /** The side of the image that draws the text at `at`, where `point` finds no Text. */
+  imagePoint(at: number, edge: "start" | "end") {
+    const image = this.images?.find(i => edge === "start" ? i.start <= at && at < i.end : i.start < at && at <= i.end);
+    return image ? slotPoint(image, at, edge) : null;
   }
 }
 
@@ -365,118 +374,49 @@ export function mountedEditor(
 }
 
 declare const WRITABLE_SOURCE_BRAND: unique symbol;
-export interface WritableSourceRange { readonly [WRITABLE_SOURCE_BRAND]: true; readonly raw: string; readonly start: number; readonly end: number; readonly byteStart: number; readonly byteEnd: number }
-export type FindAnchor =
-  | { kind: "plain-bytes"; byteStart: number; byteEnd: number; coarse?: { span: Span; localOrdinal: number; localCount: number } }
-  | { kind: "coarse-span"; span: Span; localOrdinal: number; localCount: number; fallbackSelector?: string }
-  | { kind: "chrome"; selector: string; localOrdinal: number }
-  | { kind: "mixed" };
-export interface BlockFindModel { readonly raw: string; readonly format: Format; readonly text: string; readonly pieces: readonly RenderedPiece[] }
-export interface ProducedOccurrence {
-  readonly start: number; readonly end: number;
-  readonly source: WritableSourceRange | null;
-  /** Source of a hit inside HTML or hiccup: written only when the mounted drawing proves it. */
-  readonly drawnSource: WritableSourceRange | null;
-  readonly singleSource: WritableSourceRange | null;
-  readonly anchor: FindAnchor;
-}
+/** The bytes of a block one Find hit was drawn from: the only value Replace writes over. Made by `placeHits` alone. */
+export interface WritableSourceRange { readonly [WRITABLE_SOURCE_BRAND]: true; readonly raw: string; readonly start: number; readonly end: number; readonly by: Exclude<PieceWrite, "none"> }
+export interface BlockFindModel { readonly raw: string; readonly text: string; readonly pieces: readonly RenderedPiece[] }
+export type FindHit = { start: number; end: number };
+type FindSpans = (text: string) => FindHit[];
 
-const coarseKey = (span: Span, selector?: string) => `c:${span[0]}:${span[1]}:${selector ?? ""}`;
-
-function stepUtf8(text: string, vp: { u: number; b: number }, target: number): number {
-  if (target < vp.u) vp.u = vp.b = 0;
-  if (target > vp.u) { vp.b += utf16ToUtf8ByteOffset(text.slice(vp.u, target), target - vp.u); vp.u = target; }
-  return vp.b;
-}
-
-/** Produce every Find occurrence in one block with its exact verified source range (or null) and highlight anchor. */
-export function findBlockOccurrences(model: BlockFindModel, findSpans: (text: string) => { start: number; end: number }[]): ProducedOccurrence[] {
-  const hits = findSpans(model.text);
-  if (!hits.length) return [];
-  const { raw, text, pieces } = model;
-  let rawBytes: Uint8Array | undefined;
-  const getRawBytes = () => rawBytes ??= UTF8.encode(raw), toUtf16 = utf8ToUtf16Cursor(raw);
-  const verified = new Map<number, { runs: SpanMap; u: number; b: number; ri: number } | null>();
-  const verify = (idx: number) => {
-    let v = verified.get(idx);
-    if (v !== undefined) return v;
-    const p = pieces[idx], m = p.meta;
-    let runs: SpanMap | null = null;
-    if (m.kind === "plain") runs = proveRuns(UTF8.encode(p.text), getRawBytes(), m.span, m.spanMap);
-    else if (m.kind === "chrome" || !m.noWrite) {
-      const tb = UTF8.encode(p.text), rb = getRawBytes();
-      if (m.writeSpan) runs = proveRuns(tb, rb, m.writeSpan, m.kind === "coarse" ? m.writeSpanMap : undefined);
-      else if (m.kind === "coarse" && m.span) { const at = findUniqueBytes(rb, tb, m.span[0], m.span[1]); if (at >= 0) runs = [[0, at, tb.length]]; }
-    }
-    verified.set(idx, v = runs ? { runs, u: 0, b: 0, ri: 0 } : null);
-    return v;
+/** The source of each hit (ascending, in `model.text`): its first and last byte where the pieces there copy source,
+ *  and the range Replace may write: one that reads exactly as the hit, over pieces that may be written. O(text + hits). */
+export function placeHits(model: BlockFindModel, hits: readonly FindHit[]) {
+  const { raw, text, pieces } = model, toUtf16 = utf8ToUtf16Cursor(raw), toByte = byteOffsets(text);
+  let first = 0, run = 0, owner = -1;
+  const byteAt = (index: number, offset: number, edge: "start" | "end"): number | null => {
+    const { start, span, map } = pieces[index];
+    if (!span) return null;
+    if (owner !== index) { owner = index; run = 0; }
+    const at = toByte[offset] - toByte[start], runs: SpanMap = map ?? [[0, span[0], span[1] - span[0]]];
+    while (run < runs.length && (edge === "start" ? runs[run][0] + runs[run][2] <= at : runs[run][0] + runs[run][2] < at)) run++;
+    const [t, s] = runs[run] ?? [Infinity, 0];
+    return (edge === "start" ? t <= at : t < at) ? s + (at - t) : null;
   };
-  const ord = new Map<string, number>();
-  const nextOrd = (key: string) => { const n = ord.get(key) ?? 0; ord.set(key, n + 1); return n; };
-  const out: ProducedOccurrence[] = [];
-  for (let pi = 0, hi = 0; hi < hits.length; hi++) {
-    const hit = hits[hi];
-    while (pi < pieces.length && pieces[pi].end <= hit.start) pi++;
-    let firstIdx = pi, lastIdx = pi;
-    while (lastIdx + 1 < pieces.length && pieces[lastIdx + 1].start < hit.end) lastIdx++;
-    let source: WritableSourceRange | null = null, drawnSource: WritableSourceRange | null = null, anchor: FindAnchor = { kind: "mixed" };
-    const first = pieces[firstIdx], last = pieces[lastIdx];
-    if (first && last && first.start <= hit.start && last.end >= hit.end) {
-      let allWritable = true, contiguous = true, byteStart = -1, byteEnd = -1, prevEnd = -1, drawn = false;
-      const fMeta = first.meta;
-      const fHost = fMeta.kind === "plain" || fMeta.kind === "coarse" ? fMeta.hostSpan : undefined;
-      let sameCoarse = fMeta.kind === "coarse" && !!fMeta.span, sameChrome = fMeta.kind === "chrome", sameHost = !!fHost;
-      for (let k = firstIdx; k <= lastIdx; k++) {
-        const p = pieces[k], pm = p.meta;
-        if (sameCoarse && (pm.kind !== "coarse" || pm.span?.[0] !== (fMeta as { span?: Span }).span![0]
-          || pm.span?.[1] !== (fMeta as { span?: Span }).span![1] || pm.fallbackSelector !== (fMeta as { fallbackSelector?: string }).fallbackSelector)) sameCoarse = false;
-        if (sameChrome && (pm.kind !== "chrome" || pm.selector !== (fMeta as { selector: string }).selector)) sameChrome = false;
-        if (sameHost && ((pm.kind !== "plain" && pm.kind !== "coarse") || pm.hostSpan?.[0] !== fHost![0] || pm.hostSpan?.[1] !== fHost![1])) sameHost = false;
-        const vp = verify(k);
-        if (pm.kind === "coarse" && pm.drawn) drawn = true;
-        if (!vp) { allWritable = contiguous = false; continue; }
-        const b0 = stepUtf8(p.text, vp, Math.max(hit.start, p.start) - p.start), b1 = stepUtf8(p.text, vp, Math.min(hit.end, p.end) - p.start);
-        if (vp.ri >= vp.runs.length || vp.runs[vp.ri][0] > b0) vp.ri = 0;
-        while (vp.ri < vp.runs.length && vp.runs[vp.ri][0] + vp.runs[vp.ri][2] <= b0) vp.ri++;
-        let pos = b0, s0 = -1, s1 = -1;
-        for (let j = vp.ri; j < vp.runs.length && pos < b1; j++) {
-          const [t, s, len] = vp.runs[j];
-          if (t + len <= pos) continue;
-          if (t > pos) { contiguous = false; pos = Math.min(b1, t); if (pos >= b1) break; }
-          const end = Math.min(b1, t + len), cs = s + (pos - t), ce = s + (end - t);
-          if (s0 < 0) s0 = cs; else if (cs !== s1) contiguous = false;
-          s1 = ce; pos = end;
-        }
-        if (s0 < 0 || pos < b1) { allWritable = contiguous = false; continue; }
-        if (k === firstIdx) byteStart = s0;
-        if (k === lastIdx) byteEnd = s1;
-        if (prevEnd >= 0 && s0 !== prevEnd) contiguous = false;
-        prevEnd = s1;
-      }
-      if (allWritable && contiguous && byteStart >= 0 && byteEnd > byteStart) {
-        const start = toUtf16(byteStart), end = toUtf16(byteEnd);
-        if (raw.slice(start, end) === text.slice(hit.start, hit.end)) source = { raw, start, end, byteStart, byteEnd } as WritableSourceRange;
-        if (drawn) [source, drawnSource] = [null, source];
-      }
-      const hostOrd = sameHost && fHost ? nextOrd(`l:${fHost[0]}:${fHost[1]}`) : -1;
-      if (sameCoarse && fMeta.kind === "coarse" && fMeta.span) {
-        anchor = { kind: "coarse-span", span: fMeta.span, localOrdinal: nextOrd(coarseKey(fMeta.span, fMeta.fallbackSelector)), localCount: 0, fallbackSelector: fMeta.fallbackSelector };
-      } else if (sameChrome && fMeta.kind === "chrome") {
-        anchor = { kind: "chrome", selector: fMeta.selector, localOrdinal: nextOrd(`h:${fMeta.selector}`) };
-      } else if (fMeta.kind === "plain" && last.meta.kind === "plain" && byteStart >= 0 && byteEnd > byteStart) {
-        anchor = { kind: "plain-bytes", byteStart, byteEnd, ...(sameHost && fHost ? { coarse: { span: fHost, localOrdinal: hostOrd, localCount: 0 } } : {}) };
-      }
+  return hits.map(({ start, end }) => {
+    while (first < pieces.length && pieces[first].end <= start) first++;
+    let last = first;
+    while (last + 1 < pieces.length && pieces[last + 1].start < end) last++;
+    const over = pieces.slice(first, last + 1), from = byteAt(first, start, "start"), to = byteAt(last, end, "end");
+    let source: WritableSourceRange | null = null;
+    if (from !== null && to !== null && over.every(p => p.write !== "none")) {
+      const range = [toUtf16(from), toUtf16(to)], by = over.find(p => p.write !== "any")?.write ?? "any";
+      if (raw.slice(range[0], range[1]) === text.slice(start, end)) source = { raw, start: range[0], end: range[1], by } as WritableSourceRange;
     }
-    out.push({ start: hit.start, end: hit.end, source, drawnSource, singleSource: anchor.kind === "chrome" || (anchor.kind === "plain-bytes" && !anchor.coarse) ? source : null, anchor });
-  }
-  for (const occ of out) {
-    if (occ.anchor.kind === "coarse-span") {
-      const a = occ.anchor;
-      a.localCount = ord.get(coarseKey(a.span, a.fallbackSelector)) ?? 1;
-    } else if (occ.anchor.kind === "plain-bytes" && occ.anchor.coarse) {
-      const c = occ.anchor.coarse;
-      c.localCount = ord.get(`l:${c.span[0]}:${c.span[1]}`) ?? 1;
-    }
+    const host = over[0]?.host;
+    return { from, to, source, host: over.every(p => p.host === host) ? host : undefined };
+  });
+}
+
+/** UTF-8 offset of every UTF-16 position of `text`. */
+function byteOffsets(text: string): Uint32Array {
+  const out = new Uint32Array(text.length + 1);
+  for (let i = 0, byte = 0; i < text.length;) {
+    const c = text.codePointAt(i)!, wide = c > 0xffff;
+    byte += c < 0x80 ? 1 : c < 0x800 ? 2 : wide ? 4 : 3;
+    if (wide) out[++i] = byte;
+    out[++i] = byte;
   }
   return out;
 }
@@ -490,102 +430,114 @@ export function isSpanBackedRoot(root: HTMLElement, blockId: string): boolean {
     || root.closest(".ref-block")?.getAttribute("data-block-id") === blockId;
 }
 
-function coarseTarget(root: HTMLElement, span: Span) {
-  return Array.from(root.querySelectorAll<HTMLElement>(`[data-so="${span[0]}"][data-sce="${span[1]}"]`))
-    .find(el => !el.parentElement || !hasForeignSourceWithin(root, el.parentElement, true)) ?? null;
+function own(root: HTMLElement, selector: string): HTMLElement[] {
+  return Array.from(root.querySelectorAll<HTMLElement>(selector)).filter(el => !hasForeignSourceWithin(root, el));
 }
 
-function ownSel(root: HTMLElement, sel: string): HTMLElement[] {
-  return Array.from(root.querySelectorAll<HTMLElement>(sel)).filter(el => !hasForeignSourceWithin(root, el));
+/** Finds the mounted elements that draw a run of pieces. */
+function hostFinder(root: HTMLElement) {
+  let rows: Map<string | undefined, HTMLElement> | undefined;
+  return ({ span, property, selector }: PieceHost): HTMLElement[] => {
+    if (property !== undefined) rows ??= new Map(own(root, ".block-property").map(el => [el.dataset.property, el]));
+    const el = property !== undefined ? rows!.get(property)
+      : span && Array.from(root.querySelectorAll<HTMLElement>(`[data-so="${span[0]}"][data-sce="${span[1]}"]`))
+        .find(el => !el.parentElement || !hasForeignSourceWithin(root, el.parentElement, true));
+    const inner = selector && (el || !span) ? own(el ?? root, selector) : [];
+    return inner.length ? inner : el ? [el] : [];
+  };
 }
 
-/** Locate DOM Ranges for produced occurrences in one mounted root (never shifts across foreign/coarse/badge DOM). */
-export function findRootRanges(
-  root: HTMLElement, blockId: string, raw: string | undefined,
-  occurrences: readonly { ordinalInBlock: number; anchor?: FindAnchor }[],
-  findSpans: (text: string) => { start: number; end: number }[],
-  createRangeIn: (root: HTMLElement) => Range,
-): (Range | null)[] {
-  if (!occurrences.length) return [];
-  if (raw === undefined || !isSpanBackedRoot(root, blockId)) {
-    const { text, pieces } = findParts(root);
-    const ranges = pieces(findSpans(text), createRangeIn);
-    return occurrences.map(o => ranges[o.ordinalInBlock] ?? null);
+/** One hit in the drawing. `exact`: the range shows the very characters the hit was read from, so its source may be written. */
+export interface DrawnHit { range: Range; exact: boolean }
+
+/** Reads what `els` draw for `pieces` and finds their hits there. Text Replace may write is drawn as written and in order;
+ *  between such runs the drawing may differ (a reference, math). A run with one possible place,
+ *  its first and its last one, is exact there. Any other hit is only painted, by its order. */
+function readDrawing(els: HTMLElement[], pieces: readonly RenderedPiece[], findSpans: FindSpans, createRangeIn: (root: HTMLElement) => Range) {
+  const parts = els.map(el => findParts(el, true)), text = parts.map(p => p.text).join("\n");
+  const runs: { start: number; text: string; at: number }[] = [];
+  for (const p of pieces) if (p.write !== "none") {
+    const last = runs[runs.length - 1];
+    if (last && last.start + last.text.length === p.start) last.text += p.text;
+    else runs.push({ start: p.start, text: p.text, at: -1 });
   }
+  let from = 0, to = text.length;
+  for (const run of runs) { run.at = from < 0 ? -1 : text.indexOf(run.text, from); from = run.at < 0 ? -1 : run.at + run.text.length; }
+  for (const run of from < 0 ? [] : [...runs].reverse()) {
+    to = text.lastIndexOf(run.text, to - run.text.length);
+    if (to !== run.at) run.at = -1;
+  }
+  let ordered: Range[] | undefined;
+  return ({ start, end }: FindHit, k: number): DrawnHit | null => {
+    const run = from < 0 ? undefined : runs.find(r => r.at >= 0 && r.start <= start && end <= r.start + r.text.length);
+    if (run) for (let i = 0, at = run.at + start - run.start; i < parts.length; at -= parts[i++].text.length + 1) {
+      const [range] = at <= parts[i].text.length ? parts[i].pieces([{ start: at, end: at + end - start }], createRangeIn) : [];
+      if (range) return { range, exact: true };
+    }
+    const range = (ordered ??= parts.flatMap(p => p.pieces(findSpans(p.text), createRangeIn)))[k];
+    return range ? { range, exact: false } : null;
+  };
+}
+
+/** Where one mounted root draws each hit of a block. Null: drawn otherwise. Undefined: this copy lacks the element that draws it.
+ *  `hits` are all the block's hits in `model.text` (in the root's own text when the block has no model). The one locator:
+ *  highlight, reveal and single Replace use its answer. A hit is found by its source bytes in a leaf that carries them,
+ *  else in the element that draws its pieces. */
+export function locateHits(
+  root: HTMLElement, blockId: string, model: BlockFindModel | undefined, hits: readonly FindHit[],
+  findSpans: FindSpans, createRangeIn: (root: HTMLElement) => Range,
+): (DrawnHit | null | undefined)[] {
+  if (!hits.length) return [];
+  if (!model || !isSpanBackedRoot(root, blockId)) return hits.map(readDrawing([root], model?.pieces ?? [], findSpans, createRangeIn));
+  const places = placeHits(model, hits), point = leafPoints(root, model.raw), elements = hostFinder(root);
+  const hosts = new Map<PieceHost, { pieces: RenderedPiece[]; next: number; find?: ReturnType<typeof readDrawing> | null }>();
+  for (const { host } of places) if (host) hosts.set(host, { pieces: [], next: 0 });
+  for (const p of model.pieces) if (p.host) hosts.get(p.host)?.pieces.push(p);
+  return places.map(({ from, to, host }, i) => {
+    const group = host && hosts.get(host)!, k = group ? group.next++ : 0;
+    const a = from !== null && to !== null && host?.property === undefined ? point(from, "start") : null, b = a && point(to!, "end");
+    if (a && b) {
+      const range = createRangeIn(root);
+      range.setStart(a.node, a.offset);
+      range.setEnd(b.node, b.offset);
+      return { range, exact: true };
+    }
+    if (!group) return null;
+    if (group.find === undefined) {
+      const els = elements(host);
+      group.find = els.length ? readDrawing(els, group.pieces, findSpans, createRangeIn) : null;
+    }
+    return group.find?.(hits[i], k);
+  });
+}
+
+/** The Text position of a source byte in the root's leaves: elements whose drawn text is proved equal to the bytes they claim. */
+function leafPoints(root: HTMLElement, raw: string) {
   let leaves: { shown: ShownText; runs: SpanMap; toUtf16: (b: number) => number }[] | undefined;
-  let leafHint = 0;
-  const getLeaves = () => {
-    if (leaves) return leaves;
-    const rawBytes = UTF8.encode(raw);
-    leaves = [];
+  let hint = 0;
+  const read = () => {
+    const bytes = UTF8.encode(raw), out: NonNullable<typeof leaves> = [];
     for (const el of root.querySelectorAll("[data-so][data-se]")) {
-      if (el.querySelector("[data-so]") || hasForeignSourceWithin(root, el, el === root)) continue;
-      if (hiddenFromFind(root, el)) continue;
+      if (el.querySelector("[data-so]") || hasForeignSourceWithin(root, el, el === root) || hiddenFromFind(root, el)) continue;
       const data = spanDataFromElement(el);
       if (data?.kind !== "plain") continue;
-      const shown = ShownText.read(el, "inverse");
-      const runs = proveRuns(UTF8.encode(shown.text), rawBytes, data.span, data.spanMap);
-      if (runs) leaves.push({ shown, runs, toUtf16: utf8ToUtf16Cursor(shown.text) });
+      const shown = ShownText.read(el, "inverse"), text = UTF8.encode(shown.text);
+      const runs: SpanMap = data.spanMap?.length ? data.spanMap : [[0, data.span[0], data.span[1] - data.span[0]]];
+      if (runs.every(([t, s, n]) => t + n <= text.length && s + n <= bytes.length && text.subarray(t, t + n).every((b, i) => b === bytes[s + i])))
+        out.push({ shown, runs, toUtf16: utf8ToUtf16Cursor(shown.text) });
     }
-    return leaves;
+    return out;
   };
-  const pointForByte = (byte: number, edge: "start" | "end") => {
-    const ls = getLeaves();
-    for (let step = 0; step < ls.length; step++) {
-      const idx = (leafHint + step) % ls.length, leaf = ls[idx];
-      for (const [t, s, len] of leaf.runs) {
-        if (!(edge === "start" ? s <= byte && byte < s + len : s < byte && byte <= s + len)) continue;
-        const pt = leaf.shown.point(leaf.toUtf16(t + (byte - s)), edge);
-        if (pt) { leafHint = idx; return pt; }
+  return (byte: number, edge: "start" | "end") => {
+    leaves ??= read();
+    for (let step = 0; step < leaves.length; step++) {
+      const at = (hint + step) % leaves.length, leaf = leaves[at];
+      for (const [t, s, n] of leaf.runs) {
+        if (!(edge === "start" ? s <= byte && byte < s + n : s < byte && byte <= s + n)) continue;
+        const offset = leaf.toUtf16(t + (byte - s)), found = leaf.shown.point(offset, edge) ?? leaf.shown.imagePoint(offset, edge);
+        if (found) { hint = at; return found; }
       }
     }
     return null;
   };
-  const subCache = new Map<HTMLElement | string, Range[]>();
-  const rangesIn = (el: HTMLElement) => {
-    let cached = subCache.get(el);
-    if (!cached) { const { text, pieces } = findParts(el); cached = pieces(findSpans(text), createRangeIn); subCache.set(el, cached); }
-    return cached;
-  };
-  return occurrences.map(({ anchor }) => {
-    if (!anchor || anchor.kind === "mixed") return null;
-    if (anchor.kind === "plain-bytes") {
-      const a = pointForByte(anchor.byteStart, "start"), b = pointForByte(anchor.byteEnd, "end");
-      if (a && b) { const r = createRangeIn(root); r.setStart(a.node, a.offset); r.setEnd(b.node, b.offset); return r; }
-      if (!anchor.coarse) return null;
-      const el = coarseTarget(root, anchor.coarse.span);
-      const rs = el && !ownSel(el, "[data-so][data-se]").length ? rangesIn(el) : [];
-      return rs.length === anchor.coarse.localCount ? rs[anchor.coarse.localOrdinal] ?? null : null;
-    }
-    const sel = anchor.kind === "chrome" ? anchor.selector : anchor.fallbackSelector;
-    const key = anchor.kind === "chrome" ? `h:${anchor.selector}` : coarseKey(anchor.span, sel);
-    let ranges = subCache.get(key);
-    if (!ranges) {
-      const match = anchor.kind === "chrome" ? null : coarseTarget(root, anchor.span);
-      const sub = match && sel ? ownSel(match, sel) : [];
-      const els = sub.length ? sub : match ? [match] : sel ? ownSel(root, sel) : [];
-      subCache.set(key, ranges = els.flatMap(rangesIn));
-    }
-    return ranges[anchor.localOrdinal] ?? null;
-  });
-}
-
-/** Sole owner of single-Replace write right: grants any occurrence whose drawn text proves equal to its written text. */
-export function proveSingleSource(
-  root: HTMLElement | null, blockId: string,
-  match: { source: WritableSourceRange | null; drawnSource?: WritableSourceRange | null; singleSource: WritableSourceRange | null; anchor?: FindAnchor },
-  findSpans: (text: string) => { start: number; end: number }[],
-): WritableSourceRange | null {
-  if (match.singleSource) return match.singleSource;
-  const { anchor } = match, source = match.source ?? match.drawnSource;
-  if (!source || !anchor || (anchor.kind !== "coarse-span" && anchor.kind !== "plain-bytes")) return null;
-  const c = anchor.kind === "coarse-span" ? anchor : anchor.coarse;
-  if (!c) return null;
-  if (!root || !isSpanBackedRoot(root, blockId)) return match.source;
-  const el = coarseTarget(root, c.span);
-  if (anchor.kind === "plain-bytes" && el && ownSel(el, "[data-so][data-se]").length) return source;
-  const sel = anchor.kind === "coarse-span" ? anchor.fallbackSelector : undefined;
-  const els = el ? (sel ? ownSel(el, sel) : [el]) : [];
-  const drawn = els.flatMap(e => { const t = findParts(e).text; return findSpans(t).map(h => t.slice(h.start, h.end)); });
-  return els.length && drawn.length === c.localCount && drawn[c.localOrdinal] === source.raw.slice(source.start, source.end) ? source : null;
 }
