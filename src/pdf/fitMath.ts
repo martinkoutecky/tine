@@ -10,8 +10,12 @@ export function fitMathToPaper(doc: Document): void {
     const style = view.getComputedStyle(el);
     return el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
   };
-  const holder = (el: Element): Element =>
-    view.getComputedStyle(el).display.startsWith("inline") ? holder(el.parentElement!) : el;
+  // A cell or a board's card is only as wide as its column: what holds the outermost table or board
+  // says how far in it starts.
+  const holder = (el: Element): Element => {
+    const out = el.closest("table, .sheet-board") ?? (view.getComputedStyle(el).display.startsWith("inline") ? el : null);
+    return out ? holder(out.parentElement!) : el;
+  };
   const formulas = [...main.querySelectorAll<HTMLElement>(".math")].flatMap(math => {
     const typeset = math.querySelector<HTMLElement>(".katex-html");
     return typeset ? [{ math, typeset }] : [];

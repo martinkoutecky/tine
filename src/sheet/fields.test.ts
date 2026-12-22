@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { initParser } from "../text/parse";
+import { facetsOf } from "../text";
 import { resetStore, undo } from "../document";
 import { type FeedPage, type Node } from "../document/model";
 import { doc, setDoc } from "../document/model";
@@ -220,6 +221,29 @@ describe("writeTagDelta", () => {
     loadOne("First\r\nsecond");
     expect(writeTagDelta("a", { add: "next" })).toBe(true);
     expect(doc.byId.a.raw).toBe("First #next\r\nsecond");
+  });
+
+  it.each([
+    ["Start #a, end", "Start, end"],
+    ["TODO Start #a, end", "TODO Start, end"],
+    ["TODO #a: buy milk", "TODO : buy milk"],
+    ["DONE #a.", "DONE ."],
+    ["## #a: title", "## : title"],
+    ["TODO [#A] #a: call", "TODO [#A] : call"],
+    ["http://x.org #a, b", "http://x.org , b"],
+    ["see http://x.org/p #a. Then", "see http://x.org/p . Then"],
+    ["#c #a, b", "#c, b"],
+    ["Start #a, end\n## x\nk:: v", "Start, end\n## x\nk:: v"],
+    ["www.x.org #a, b", "www.x.org, b"],
+    ["[x](http://x.org) #a, b", "[x](http://x.org) , b"],
+    ["mailto:me@x.org #a, b", "mailto:me@x.org, b"],
+  ])("removing #a from %j leaves what stands before it as it reads", (raw, expected) => {
+    loadOne(raw);
+    const { marker, priority, headingLevel, properties } = facetsOf(raw, "md"), keys = properties.map(([key]) => key);
+    expect(writeTagDelta("a", { remove: "a" })).toBe(true);
+    expect(doc.byId.a.raw).toBe(expected);
+    expect(facetsOf(expected, "md")).toMatchObject({ marker, priority, headingLevel });
+    expect(facetsOf(expected, "md").properties.map(([key]) => key)).toEqual(keys);
   });
 
   it("does not rewrite when the tag already exists case-insensitively", () => {

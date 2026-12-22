@@ -82,6 +82,9 @@ function firstLineTagRange(raw: string, tag: string): [number, number] | null {
   return null;
 }
 
+/** How a body reads, apart from the words of its plain text and where they stand. */
+const readingOf = (raw: string) => JSON.stringify(parseBody(raw, "md"), (key, value) => key === "text" || key === "span" ? undefined : value);
+
 function normalizeFirstLineCut(raw: string, cutAt: number): string {
   const nl = raw.indexOf("\n");
   const lineEnd = nl === -1 ? raw.length : nl;
@@ -95,8 +98,10 @@ function normalizeFirstLineCut(raw: string, cutAt: number): string {
   if (leftWs || rightWs) {
     const before = left.slice(0, left.length - leftWs.length);
     const after = right.slice(rightWs.length);
-    // Punctuation that followed the tag closes up to the word before it.
-    if (before && !rightWs && /^[,.;:!?]/.test(after)) return `${before}${after}${rest}`;
+    // Punctuation that followed the tag closes up to the word before it, unless that is a marker,
+    // a heading sign or a web address, which needs the space.
+    const closed = `${before}${after}${rest}`;
+    if (before && !rightWs && /^[,.;:!?]/.test(after) && !/:\/\/\S*$/.test(before) && readingOf(closed) === readingOf(`${before} ${after}${rest}`)) return closed;
     if (before && after) line = `${before} ${after}`;
     else if (!before && left.length > 0 && after) line = `${left}${after}`;
     else line = `${before}${after}`;

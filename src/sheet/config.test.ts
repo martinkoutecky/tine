@@ -180,6 +180,8 @@ describe("sheetConfig", () => {
     const twice = "a=text;b=text;a=number", [a, b] = parseAuthoredFields(twice);
     expect(serializeFields([b], twice)).toBe("b=text");
     expect(serializeFields([b, a], twice)).toBe("b=text;a=text");
+    const only = "a=text;a=number";
+    expect(serializeFields(parseAuthoredFields(only).filter(spec => spec.field !== "prop:a"), only)).toBe("");
   });
 
   it("round-trips schemas accepted by parseFields through serializeFields", () => {

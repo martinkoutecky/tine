@@ -218,9 +218,9 @@ export async function exportPagePdf(name: string, opts: PrintOpts = DEFAULT_PRIN
       try {
         // Let the locally bundled styles/fonts settle so pagination measures the
         // final, already-typeset static layout.
-        const fonts = iframe!.contentDocument?.fonts;
-        if (fonts?.ready) await fonts.ready;
+        await win.document.fonts?.ready;
         await new Promise((r) => setTimeout(r, 400));
+        await win.document.fonts?.ready; // a face the layout asked for meanwhile
         if (done) return;
         if (!owner()) { cleanup(); return; }
         fitMathToPaper(win.document);
