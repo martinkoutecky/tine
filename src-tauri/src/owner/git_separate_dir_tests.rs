@@ -478,7 +478,7 @@ fn gh872_a_graph_inside_a_separate_dir_work_tree_commits_only_itself() {
     assert_eq!(status.unusable, None);
     assert!(matches!(
         status.sync_unusable.as_ref(),
-        Some((_, why)) if why.contains("work tree root")
+        Some((_, why)) if why.contains("the repository's top folder")
     ));
     assert!(fs::symlink_metadata(g.root.join(".git")).unwrap().is_file());
 }

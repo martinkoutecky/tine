@@ -214,7 +214,9 @@ fn settings_name_the_remote_and_refuse_sync_for_a_graph_inside_a_bigger_reposito
     let nested_status = git_status(&nested, GitSettings::default(), &GIT);
     assert_eq!(nested_status.unusable, None, "autocommit still works");
     let why = nested_status.sync_unusable.expect("sync is refused").1;
-    assert!(why.contains("work tree root"), "{why}");
+    assert!(why.contains("the repository's top folder"), "{why}");
+    let repair = tine_owner::git_sync::line_endings::disable(&nested, &GIT);
+    assert_eq!(repair, Err(why), "the line-ending repair says the same");
 }
 
 #[test]

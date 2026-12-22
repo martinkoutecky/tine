@@ -30,7 +30,7 @@ pub(crate) async fn copy_asset_file_to_clipboard(
 #[cfg(desktop)]
 fn copy_asset_file(path: &std::path::Path) -> Result<(), String> {
     use clipboard_rs::common::RustImage;
-    use clipboard_rs::ClipboardContent;
+    use clipboard_rs::ClipboardContent::{self, Other};
     #[cfg(not(target_os = "windows"))]
     use clipboard_rs::{Clipboard, ClipboardContext};
     // X11 serves selections from this context. Keep it alive after the command
@@ -58,9 +58,13 @@ fn copy_asset_file(path: &std::path::Path) -> Result<(), String> {
                     } else {
                         "image/png"
                     };
-                    contents.push(ClipboardContent::Other(format.into(), bytes));
+                    contents.push(Other(format.into(), bytes));
                 }
             } else if let Ok(image) = decode_clipboard_image(&bytes) {
+                #[cfg(target_os = "linux")]
+                contents
+                    .extend(encode_clipboard_png(&image).map(|png| Other("image/png".into(), png)));
+                #[cfg(not(target_os = "linux"))]
                 contents.push(ClipboardContent::Image(
                     clipboard_rs::RustImageData::from_dynamic_image(image),
                 ));
@@ -119,6 +123,15 @@ fn copy_asset_file(path: &std::path::Path) -> Result<(), String> {
         let mut context = CONTEXT.lock().map_err(|e| e.to_string())?;
         if context.is_none() {
             *context = Some(ClipboardContext::new().map_err(|e| e.to_string())?);
+        }
+        #[cfg(target_os = "linux")]
+        if matches!(*context, Some(ClipboardContext::X11(_))) {
+            // clipboard-rs answers a paste in one request. One over the server's limit ends its thread, which still
+            // owns the clipboard and then answers no format: offer only what fits, padded, beside the 28-byte header.
+            let (server, _) = x11rb::connect(None).map_err(|e| e.to_string())?;
+            let limit = x11rb::connection::RequestConnection::maximum_request_bytes(&server);
+            contents
+                .retain(|content| !matches!(content, Other(_, bytes) if bytes.len().next_multiple_of(4) + 28 > limit));
         }
         context
             .as_ref()
@@ -189,19 +202,12 @@ fn read_clipboard_files() -> Result<ClipboardFileList, String> {
     let context = ClipboardContext::new().map_err(|e| e.to_string())?;
     #[cfg(target_os = "linux")]
     if let Ok(bytes) = context.get_buffer("text/uri-list") {
-        return Ok(clipboard_file_list(file_uri_paths(&bytes)));
+        return Ok(clipboard_file_list(crate::linux_clipboard::file_uri_paths(
+            &bytes,
+        )));
     }
     let paths = context.get_files().map_err(|e| e.to_string())?;
     Ok(clipboard_file_list(paths))
-}
-
-#[cfg(target_os = "linux")]
-fn file_uri_paths(bytes: &[u8]) -> Vec<String> {
-    String::from_utf8_lossy(bytes)
-        .lines()
-        .filter_map(|line| tauri::Url::parse(line).ok()?.to_file_path().ok())
-        .map(|path| path.to_string_lossy().into_owned())
-        .collect()
 }
 
 #[cfg(desktop)]
@@ -263,7 +269,9 @@ mod asset_copy_tests {
     #[test]
     fn file_urls_decode_escaped_filenames_and_refuse_remote_schemes() {
         assert_eq!(
-            file_uri_paths(b"# comment\r\nfile:///tmp/a%20%23%25.png\r\nhttps://example.com/a\n"),
+            crate::linux_clipboard::file_uri_paths(
+                b"# comment\r\nfile:///tmp/a%20%23%25.png\r\nhttps://example.com/a\n"
+            ),
             vec!["/tmp/a #%.png"]
         );
     }
@@ -290,7 +298,7 @@ mod asset_copy_tests {
             output.stdout
         };
         assert_eq!(
-            file_uri_paths(&read("text/uri-list")),
+            crate::linux_clipboard::file_uri_paths(&read("text/uri-list")),
             vec![path.to_string_lossy()]
         );
         assert!(read("x-special/gnome-copied-files").starts_with(b"copy\nfile://"));
@@ -310,7 +318,7 @@ mod asset_copy_tests {
             std::fs::write(&path, &refused).unwrap();
             copy_asset_file(&path).unwrap();
             assert_eq!(
-                file_uri_paths(&read("text/uri-list")),
+                crate::linux_clipboard::file_uri_paths(&read("text/uri-list")),
                 vec![path.to_string_lossy()]
             );
             assert!(!String::from_utf8_lossy(&read("TARGETS")).contains("image/png"));
@@ -324,7 +332,7 @@ mod asset_copy_tests {
             .unwrap();
         copy_asset_file(&path).unwrap();
         assert_eq!(
-            file_uri_paths(&read("text/uri-list")),
+            crate::linux_clipboard::file_uri_paths(&read("text/uri-list")),
             vec![path.to_string_lossy()]
         );
         assert!(!String::from_utf8_lossy(&read("TARGETS")).contains("image/png"));

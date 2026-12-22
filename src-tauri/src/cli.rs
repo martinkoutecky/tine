@@ -669,9 +669,7 @@ struct DoctorReport {
 
 fn doctor_report(path: &Path) -> Result<DoctorReport, String> {
     let store = open_store(path)?;
-    let graph = store
-        .whole_graph()
-        .map_err(|e| format!("cannot parse graph: {e:?}"))?;
+    let graph = store.whole_graph().map_err(|e| e.to_string())?;
     let corpus = graph.corpus(None, false);
     // One identity per page name under the store's own fold (`page_key`): two
     // files claiming it make links and edits land on only one of them.

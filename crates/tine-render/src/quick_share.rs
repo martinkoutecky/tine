@@ -354,7 +354,7 @@ pub fn prepare(
     request: &QueryExportRequest,
     created_at: &str,
 ) -> io::Result<PreparedShare> {
-    let graph = crate::publish_query::loaded(store.plan_view())?;
+    let graph = store.plan_view()?;
     let mut request = request.clone();
     request.include_query_text = false;
     let planned = resolve_plan(store, &graph, &request)?;

@@ -1111,7 +1111,7 @@ impl WatchHandle {
                         return Err(LoadError::Closed);
                     }
                     return Err(LoadError::Failed {
-                        reason: "graph load failed".into(),
+                        reason: "reading its pages stopped".into(),
                     });
                 }
                 let _writer = self.core.writer.lock().unwrap();
@@ -1132,7 +1132,9 @@ impl WatchHandle {
                     if matches!(*status, LoadStatus::Closed) {
                         return Err(LoadError::Closed);
                     }
-                    *status = LoadStatus::Failed(format!("{error:?}"));
+                    if let LoadError::Failed { reason } = &error {
+                        *status = LoadStatus::Failed(reason.clone());
+                    }
                     return Err(error);
                 }
                 // Initial-publication containment keeps retry panics off the writer.

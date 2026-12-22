@@ -258,11 +258,7 @@ pub fn feed_page_through(
     let today = Day::today();
     let as_of_day = today.ordinal();
     let graph = if include_references {
-        Some(
-            store
-                .whole_graph()
-                .map_err(|error| io::Error::other(format!("graph load failed: {error:?}")))?,
-        )
+        Some(store.whole_graph()?)
     } else {
         None
     };

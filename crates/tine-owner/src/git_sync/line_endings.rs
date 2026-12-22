@@ -65,9 +65,7 @@ fn git_message(error: git2::Error) -> String {
 
 fn repository(root: &Path, git: &'static GitEnvironment) -> Result<Repo, String> {
     let repo = open_repo_at(root, git).map_err(|e| e.message)?;
-    if !repo.prefix.as_os_str().is_empty() {
-        return Err("sync requires the graph to be the repository work tree root".into());
-    }
+    repo.check_top_folder()?;
     crate::git_autocommit::check_config(&repo).map_err(|e| e.message())?;
     Ok(repo)
 }

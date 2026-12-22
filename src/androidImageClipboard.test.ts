@@ -43,7 +43,7 @@ describe("Android image copy (GH #654)", () => {
     expect(kotlin).toMatch(/@Command\s+fun copyImage\(invoke: Invoke\)/);
     expect(kotlin).toContain('getString("bytesB64")');
     expect(kotlin).toContain("inJustDecodeBounds = true");
-    expect(kotlin).toMatch(/MAX_CLIP_BYTES/);
+    expect(kotlin).toMatch(/ASSET_INGRESS_MAX_BYTES/);
     expect(kotlin).toMatch(/startsWith\("tine_clip_"\)[\s\S]*forEach \{ it\.delete\(\) \}/);
     expect(kotlin).toContain('File.createTempFile("tine_clip_", ".png", activity.cacheDir)');
     expect(kotlin).toContain('"${activity.packageName}.fileprovider"');

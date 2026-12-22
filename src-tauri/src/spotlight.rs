@@ -411,16 +411,23 @@ fn updates_for_change(store: &tine_store::Store, changed: Changed) -> Vec<Update
     updates
 }
 
+/// What `label` changed, asked for only where a search index takes it.
+fn indexed_changes(label: &str, changed: impl FnOnce() -> Changed) -> Option<Changed> {
+    (INDEXES && label == INDEXED_WINDOW)
+        .then(changed)
+        .filter(|changed| !changed.is_empty())
+}
+
 /// Bring the changed pages' items up to date (watcher.rs `dispatch`).
 pub(crate) fn observe(
     app: &tauri::AppHandle,
     label: &str,
     slot: &Arc<crate::state::GraphSlot>,
-    changed: Changed,
+    changed: impl FnOnce() -> Changed,
 ) {
-    if !INDEXES || label != INDEXED_WINDOW || changed.is_empty() {
+    let Some(changed) = indexed_changes(label, changed) else {
         return;
-    }
+    };
     let source = slot.clone();
     index(app).observe(
         &binding_of(slot),
@@ -913,6 +920,19 @@ mod tests {
         release.send(()).unwrap();
         drain(&index);
         assert!(now(&log).is_empty(), "{:?}", log.lock().unwrap());
+    }
+
+    /// Making the changes serializes the publication: 0 times without an index.
+    #[test]
+    fn a_save_is_serialized_for_spotlight_only_where_it_is_indexed() {
+        let asked = std::cell::Cell::new(0);
+        for label in [INDEXED_WINDOW, "another"] {
+            indexed_changes(label, || {
+                asked.set(asked.get() + 1);
+                Vec::new()
+            });
+        }
+        assert_eq!(asked.get(), i32::from(INDEXES));
     }
 
     /// AGENTS.md section 2: a platform `cfg` list names every shipped target.
