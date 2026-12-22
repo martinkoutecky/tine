@@ -16,6 +16,7 @@ import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { recordImeTrace } from "../editor/imeTrace";
 import * as clipboard from "../actions/clipboard";
+import { backend } from "../interface/backend";
 
 /** Frames are held, so a test decides when CodeMirror's deferred DOM flush runs. */
 let frames: FrameRequestCallback[] = [];
@@ -28,7 +29,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   dispose?.(); dispose = undefined;
-  endEdit("page-navigation"); resetStore(); vi.restoreAllMocks();
+  endEdit("page-navigation"); resetStore(); vi.restoreAllMocks(); vi.unstubAllGlobals();
   delete (window as { EditContext?: unknown }).EditContext;
   document.body.replaceChildren();
 });
@@ -111,6 +112,31 @@ it("a paste whose withheld text arrives inside that frame keeps the late final t
   await settle();
   await runFrames();
   expect(texts()).toEqual(["hello 你好pasted", "next"]);
+});
+
+it("an image whose file is saved inside that frame keeps the late final text", async () => {
+  vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:asset", revokeObjectURL: () => {} }));
+  vi.spyOn(backend(), "clipboardFiles").mockRejectedValue(new Error("no paths"));
+  let saved!: () => void;
+  const save = vi.spyOn(backend(), "saveAsset").mockImplementation(name => new Promise(resolve => { saved = () => resolve(name); }));
+  const view = mount();
+  const content = view.contentDOM;
+  const image = new File([new Uint8Array([137, 80, 78, 71])], "image.png", { type: "image/png" });
+  Object.defineProperty(image, "arrayBuffer", { value: async () => new Uint8Array([137, 80, 78, 71]).buffer });
+  content.dispatchEvent(Object.defineProperty(new Event("paste", { bubbles: true, cancelable: true }), "clipboardData",
+    { value: { types: ["Files"], items: [{ kind: "file", getAsFile: () => image }], getData: () => "" } }));
+  await vi.waitFor(() => expect(save).toHaveBeenCalledOnce());
+  content.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+  content.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "你好" }));
+  await settle();
+  lateFinalText(content, "hello 你好");
+  await settle();
+  expect(view.state.doc.toString()).toBe("hello "); // CodeMirror still holds the change
+  saved();
+  await vi.waitFor(() => expect(texts()[0]).toContain("../assets/"));
+  await runFrames();
+  expect(texts()[0]).toMatch(/^hello 你好!\[.*\]\(\.\.\/assets\/.+\.png\)$/);
+  expect(view.state.doc.toString()).toBe(texts()[0]);
 });
 
 /** The parts of the browser's EditContext CodeMirror uses (Chrome on Android, CM 6.43). */

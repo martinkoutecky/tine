@@ -139,6 +139,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
   const assets = editorAssets({ id: props.id, element: () => view!.contentDOM, mounted: current, capture: !!capture,
     insert: markup => {
       if (!view) return;
+      typing.beforeKey(); // text CodeMirror still holds goes in first; the insertion would drop it (GH #767)
       view.dispatch(view.state.replaceSelection(markup), { userEvent: "input.paste", scrollIntoView: true });
       view.focus();
     },
