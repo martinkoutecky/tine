@@ -9,7 +9,7 @@ import { For } from "solid-js";
 import { backend } from "../interface/backend";
 import { clearClipboardPayload, peekClipboardPayload } from "../document";
 import { doc } from "../document/model";
-import { loadFeed, pageByName, resetStore, undo } from "../document";
+import { loadFeed, loadedPage, resetStore, undo } from "../document";
 import { extendSelectionTo, selectBlock, selectedIds } from "../actions";
 import { initParser } from "../text/parse";
 import { closeContextMenu, contextMenu } from "../ui";
@@ -42,7 +42,7 @@ function mount(kind: "block" | "page") {
   vi.spyOn(backend(), "writeRich").mockResolvedValue();
   const root = document.createElement("div");
   document.body.append(root);
-  const dispose = render(() => <><ContextMenu /><For each={pageByName("Host")?.roots}>{id => <Block id={id} />}</For></>, root);
+  const dispose = render(() => <><ContextMenu /><For each={loadedPage("Host")?.roots}>{id => <Block id={id} />}</For></>, root);
   return { root, dispose, macro };
 }
 
@@ -169,7 +169,7 @@ describe("Shift+click from an editor inside an embed (GH #924 review)", () => {
     vi.spyOn(backend(), "getPage").mockResolvedValue(source as never);
     const root = document.createElement("div");
     document.body.append(root);
-    const dispose = render(() => <For each={pageByName("Host")?.roots}>{id => <Block id={id} />}</For>, root);
+    const dispose = render(() => <For each={loadedPage("Host")?.roots}>{id => <Block id={id} />}</For>, root);
     const press = (id: string, shiftKey = false) => {
       const target = root.querySelector(`[data-block-id="${id}"] > .block-main .block-content`)!;
       target.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0, shiftKey, clientX: 30 }));
@@ -194,7 +194,7 @@ describe("Shift+click from an editor inside an embed (GH #924 review)", () => {
     vi.spyOn(backend(), "getPage").mockResolvedValue(source as never);
     const root = document.createElement("div");
     document.body.append(root);
-    const dispose = render(() => <For each={pageByName("Host")?.roots}>{id => <Block id={id} />}</For>, root);
+    const dispose = render(() => <For each={loadedPage("Host")?.roots}>{id => <Block id={id} />}</For>, root);
     const press = (id: string, shiftKey = false) => {
       const target = root.querySelector(`[data-block-id="${id}"] > .block-main .block-content`)!;
       target.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0, shiftKey, clientX: 30 }));

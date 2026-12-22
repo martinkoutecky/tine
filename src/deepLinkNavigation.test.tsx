@@ -13,7 +13,7 @@ import { journalTitle, journalClock } from "./journal";
 import { editingId } from "./document/editorController";
 import { initParser } from "./text/parse";
 import { loadSingle } from "./document/workingSet";
-import { isDirty, resetStore, pageByName } from "./document";
+import { isDirty, resetStore, loadedPage } from "./document";
 import { bindTestHost } from "./document/host/wiring.test.support";
 import { setGraphMeta, bumpGraphEpoch } from "./graphSession";
 import { setToasts, toasts } from "./toasts";
@@ -52,11 +52,11 @@ describe("GH #181 literal menu and navigation boundaries", () => {
   it("copies a page link from Page actions without changing its content", async () => {
     const api = await setup(); const write = vi.spyOn(api, "writeText").mockResolvedValue();
     const save = vi.spyOn(api, "pageSubmit");
-    const before = JSON.stringify(pageByName(dto.name));
+    const before = JSON.stringify(loadedPage(dto.name));
     openPageContextMenu(10, 10, dto.name, "page", true);
     document.querySelector<HTMLButtonElement>('[data-page-action-id="copy-link"]')!.click();
     await vi.waitFor(() => expect(write).toHaveBeenCalledWith(pageLink(dto.name, id)));
-    expect(JSON.stringify(pageByName(dto.name))).toBe(before); expect(save).not.toHaveBeenCalled(); expect(isDirty(dto.name)).toBe(false);
+    expect(JSON.stringify(loadedPage(dto.name))).toBe(before); expect(save).not.toHaveBeenCalled(); expect(isDirty(dto.name)).toBe(false);
   });
   it("copies an already identified block from its literal menu", async () => {
     const api = await setup(); const write = vi.spyOn(api, "writeText").mockResolvedValue();
@@ -205,7 +205,7 @@ describe("current-graph app routes (ADR 0073): quick actions, shortcuts, intents
       blocks: [{ id: "j1", raw: "first", collapsed: false, children: [] }] } as any);
     await openTineLink({ kind: "url", url: "tine://capture" });
     expect(currentRouter().route()).toMatchObject({ kind: "page", name: today(), pageKind: "journal" });
-    const roots = pageByName(today())!.roots;
+    const roots = loadedPage(today())!.roots;
     expect(roots).toHaveLength(2);
     expect(editingId()).toBe(roots[1]);
     expect(save).not.toHaveBeenCalled();

@@ -5,7 +5,7 @@ import { editorIn, type EditorDriver } from "../tests/editorDriver";
 import * as clipboard from "../actions/clipboard";
 import { backend } from "../interface/backend";
 import { endEdit, startEditing } from "../document/editorController";
-import { pageByName, redo, resetStore, setRaw, tryFreezeGraphRewrite, undo } from "../document";
+import { loadedPage, redo, resetStore, setRaw, tryFreezeGraphRewrite, undo } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { initParser } from "../text/parse";
@@ -24,7 +24,7 @@ afterEach(() => {
   endEdit("page-navigation"); resetStore(); setToasts([]); vi.unstubAllGlobals(); vi.restoreAllMocks(); document.body.replaceChildren();
 });
 
-const raws = () => pageByName("Voice")!.roots.map(id => doc.byId[id].raw);
+const raws = () => loadedPage("Voice")!.roots.map(id => doc.byId[id].raw);
 const settle = async () => { for (let i = 0; i < 6; i++) await new Promise(resolve => setTimeout(resolve, 0)); };
 
 function mount(raw = "first ") {
@@ -32,7 +32,7 @@ function mount(raw = "first ") {
     { id: "a", raw, collapsed: false, children: [] }, { id: "b", raw: "second", collapsed: false, children: [] }] });
   startEditing("a", raw.length);
   const root = document.createElement("div"); document.body.append(root);
-  dispose = render(() => <For each={pageByName("Voice")?.roots ?? []}>{id => <Block id={id} />}</For>, root);
+  dispose = render(() => <For each={loadedPage("Voice")?.roots ?? []}>{id => <Block id={id} />}</For>, root);
   return editorIn(root);
 }
 const compose = (editor: EditorDriver, value: string, caret = value.length) =>

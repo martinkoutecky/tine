@@ -38,11 +38,9 @@ impl PanelResolver {
         // of each day in page-list order.
         let mut first_journal = Map::new();
         for (entry, _) in graph.pages.iter() {
-            if entry.kind == PageKind::Journal {
-                if let Some(day) = format.parse_written(&entry.name) {
-                    if !first_journal.contains_key(&day.ordinal_key()) {
-                        first_journal.insert(day.ordinal_key(), entry.name.clone());
-                    }
+            if let Some(day) = entry.date_key {
+                if !first_journal.contains_key(&day) {
+                    first_journal.insert(day, entry.name.clone());
                 }
             }
         }
@@ -115,10 +113,8 @@ impl PanelResolver {
                 let Some((entry, doc)) = snapshot.pages.get(slot) else {
                     continue;
                 };
-                if entry.kind == PageKind::Journal {
-                    if let Some(day) = self.format.parse_written(&entry.name) {
-                        days.insert(day);
-                    }
+                if let Some(day) = entry.date_key {
+                    days.insert(JournalDate::from_ordinal(day));
                 }
                 keys.extend(document_explicit_reference_names(
                     entry,

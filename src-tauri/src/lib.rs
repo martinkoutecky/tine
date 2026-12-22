@@ -51,6 +51,8 @@ mod identity_follow;
 #[cfg(target_os = "ios")]
 mod ios_folder_picker;
 #[cfg(target_os = "linux")]
+mod linux_clipboard;
+#[cfg(target_os = "linux")]
 mod linux_gpu;
 mod linux_inline_preedit;
 #[cfg(target_os = "linux")]
@@ -710,7 +712,7 @@ tine_interface::commands! {
         #[diagnostic] flight::diagnostic_report,
         #[ordered] #[diagnostic] flight::diagnostic_session_active => _,
         #[diagnostic] flight::diagnostic_timing_event,
-        flight::diagnostic_workspace_open,
+        #[diagnostic] flight::diagnostic_workspace_open,
         #[diagnostic] flight::save_diagnostic_report,
         tray::tray_apply => _,
         tray::request_app_quit,

@@ -350,16 +350,19 @@ impl NameDelta {
 
 /// Exact-path presentation is independent of the written name's requested day.
 #[derive(Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct NameDestination {
     pub(crate) path: PageId,
     pub(crate) title: String,
     pub(crate) kind: PageKind,
     pub(crate) day: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub(crate) diagnostic: Option<String>,
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(rename = "NameAnswer"))]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum ResolvedWire {
     Existing {

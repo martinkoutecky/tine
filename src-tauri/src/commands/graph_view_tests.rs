@@ -43,7 +43,7 @@ fn both_publications_give_the_load_error_text_of_a_closed_store() {
     for at in [Purpose::Show, Purpose::Lookup] {
         assert_eq!(
             graph_view(&slot, at).err().as_deref(),
-            Some("graph load failed: Closed")
+            Some("the graph could not be loaded: it was closed")
         );
     }
 }

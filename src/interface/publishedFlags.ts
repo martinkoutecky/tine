@@ -1,6 +1,8 @@
-/** `<meta name="tine-published" content="snapshot.json">` in the exported shell. */
-export const PUBLISHED_META_NAME = "tine-published";
-export const QUICK_SHARE_SNAPSHOT = "quick-share:2";
+import { PUBLISHED_META_NAME, QUICK_SHARE_SNAPSHOT } from "./wasm/lsdoc_wasm_bytes";
+
+/** `<meta name="tine-published" content="snapshot.json">` in the exported shell. `vite.config.ts`
+ * writes the same meta into `quick-share.html`, with the share viewer's content. */
+export { PUBLISHED_META_NAME, QUICK_SHARE_SNAPSHOT };
 
 /** The snapshot's relative URL when this document is a published export, else null. */
 export function publishedSnapshotUrl(doc: Document | undefined = globalThis.document): string | null {

@@ -7,7 +7,7 @@
 use crate::atomic_file::EntryKind;
 use crate::path_identity::deepest_existing;
 use indexmap::IndexMap;
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -226,29 +226,14 @@ impl<C> MemoryTree<C> {
             nodes: vec![Node::Dir(Box::default())],
             free: Vec::new(),
         };
-        let invalid = |rel: &str, why: &str| {
-            io::Error::new(io::ErrorKind::InvalidInput, format!("{why}: {rel:?}"))
-        };
+        // One file at a time: the check's own tree stays small on a graph of any size.
         for (rel, content, modified) in files {
-            let mut file = Some(Node::File(content, modified));
-            let mut names = rel.split('/').peekable();
-            let mut at = 0;
-            while let Some(name) = names.next() {
-                if !canonical_name(name) {
-                    return Err(invalid(&rel, "not a graph-relative file path"));
-                }
-                let last = names.peek().is_none();
-                at = match (out.child(at, name), last) {
-                    (None, false) => out.add(at, name, Node::Dir(Box::default())),
-                    (None, true) => out.add(at, name, file.take().expect("one file per key")),
-                    (Some(i), false) if out.is_dir(i) => i,
-                    (Some(i), true) if !out.is_dir(i) => {
-                        return Err(invalid(&rel, "a path is given twice"))
-                    }
-                    (Some(_), _) => {
-                        return Err(invalid(&rel, "a path is both a file and a directory"))
-                    }
-                };
+            let held = out.replace(vec![(rel, Some((content, modified)))])?.pop();
+            if let Some((rel, Some(_))) = held {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    format!("a path is given twice: {rel:?}"),
+                ));
             }
         }
         Ok(out)
@@ -290,35 +275,30 @@ impl<C> MemoryTree<C> {
         let invalid = |rel: &str, why: &str| {
             io::Error::new(io::ErrorKind::InvalidInput, format!("{why}: {rel:?}"))
         };
-        let both = "a path is both a file and a directory";
-        let (mut keys, mut dirs) = (HashSet::new(), HashSet::new());
+        // The changes' own tree: a name in its directory's node, to its node and whether it is a file.
+        let mut given: HashMap<(usize, &str), (usize, bool)> = HashMap::new();
         for (rel, change) in &changes {
             if !rel.split('/').all(canonical_name) {
                 return Err(invalid(rel, "not a graph-relative file path"));
             }
-            if !keys.insert(rel.as_str()) {
-                return Err(invalid(rel, "a path is given twice"));
-            }
-            let (mut at, mut end) = (Some(0), 0);
+            let (mut at, mut dir) = (Some(0), 0);
             let mut names = rel.split('/').peekable();
             while let Some(name) = names.next() {
                 let last = names.peek().is_none();
                 at = at.and_then(|i| self.child(i, name));
-                if at.is_some_and(|i| self.is_dir(i) == last) {
-                    return Err(invalid(rel, both));
+                let fresh = given.len() + 1;
+                let (node, file) = *given.entry((dir, name)).or_insert((fresh, last));
+                if file != last || at.is_some_and(|i| self.is_dir(i) == last) {
+                    return Err(invalid(rel, "a path is both a file and a directory"));
                 }
-                end += name.len();
-                if !last {
-                    dirs.insert(&rel[..end]);
-                    end += 1;
+                if last && node != fresh {
+                    return Err(invalid(rel, "a path is given twice"));
                 }
+                dir = node;
             }
             if at.is_none() && change.is_none() {
                 return Err(not_found(&self.root.join(rel)));
             }
-        }
-        if let Some(rel) = keys.iter().find(|key| dirs.contains(*key)) {
-            return Err(invalid(rel, both));
         }
         Ok((changes.into_iter())
             .map(|(rel, change)| {

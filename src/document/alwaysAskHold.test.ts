@@ -11,7 +11,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { initParser } from "../text/parse";
 import { backend } from "../interface/backend";
 import type { GraphChange } from "../graphAnswers";
-import { appendQueryBlock, applyGraphChange, ensurePageLoaded, flushPage, installExternalChangeUiHandler, isConflicted, loadFeed, pageByName, pinPageWhileDrafting, resetStore, setRaw } from "./index";
+import { appendQueryBlock, applyGraphChange, ensurePageLoaded, flushPage, installExternalChangeUiHandler, isConflicted, loadFeed, loadedPage, pinPageWhileDrafting, resetStore, setRaw } from "./index";
 import { installPageIdentityNavigation, loadSingle, rekeyPageIdentityByPath } from "./workingSet";
 import { baseRevFor, hostHolds, resolveConflict } from "./host/wiring";
 import { moveBlocksRelative } from "./edits/moves";
@@ -45,7 +45,7 @@ let serial = 0;
 const block = (raw: string): BlockDto => ({ id: `aa-${++serial}`, raw, collapsed: false, children: [] });
 const dtoOf = (name: string, raws: string[], rev: string, id = `pages/${name}.md`): PageDto & { id: string; rev: string } =>
   ({ id, name, title: name, kind: "page", pre_block: null, rev, blocks: raws.map(block) });
-const raws = (name: string) => pageByName(name)?.roots.map((id) => doc.byId[id].raw) ?? [];
+const raws = (name: string) => loadedPage(name)?.roots.map((id) => doc.byId[id].raw) ?? [];
 const changed = (name: string): GraphChange => ({ name, kind: "page", created: false, removed: false, path: `pages/${name}.md` });
 const settle = async () => { for (let i = 0; i < 3; i++) await new Promise((resolve) => setTimeout(resolve, 0)); };
 
@@ -65,7 +65,7 @@ beforeEach(async () => {
   vi.spyOn(backend(), "pageOpen").mockImplementation(async (_session, id, request) => {
     const key = request.path ?? `pages/${request.name}.md`;
     const dto = openNoFile ? null
-      : Object.values(disk).find((d) => d.id === key) ?? disk[request.name] ?? (pageByName(request.name) ? { ...pageToDto(request.name)!, id: key, rev: baseRevFor(request.name) ?? "r0" } : null);
+      : Object.values(disk).find((d) => d.id === key) ?? disk[request.name] ?? (loadedPage(request.name) ? { ...pageToDto(request.name)!, id: key, rev: baseRevFor(request.name) ?? "r0" } : null);
     const at = ++version;
     queueMicrotask(() => host.deliver({ key, page: mailPage(at, dto), answer: { id, version: at, took: false, outcome: { kind: "applied" } } }));
     return { key, path: key, baselineEntry: true };
@@ -89,7 +89,7 @@ function loadMine(onDisk = true): void {
 async function openEditor(name: string): Promise<void> {
   const open = backend().pageOpen as unknown as { mock: { calls: unknown[] } };
   const before = open.mock.calls.length;
-  startEditing(pageByName(name)!.roots[0], 0);
+  startEditing(loadedPage(name)!.roots[0], 0);
   await vi.waitFor(() => expect(open.mock.calls.length).toBeGreaterThan(before));
   await settle();
 }
@@ -99,7 +99,7 @@ function sentAt(save: { mock: { calls: unknown[][] } }, named: Record<string, nu
     : Object.keys(named).find((key) => named[key] === call[4]) ?? `version ${call[4]}`).join(",") || "none";
 }
 async function typeAndSave(name: string, raw: string, at = 1): Promise<void> {
-  const roots = pageByName(name)!.roots;
+  const roots = loadedPage(name)!.roots;
   setRaw(roots[Math.min(at, roots.length - 1)], raw);
   await flushPage(name);
 }
@@ -280,7 +280,7 @@ const cases: Case[] = [
       });
       return null;
     });
-    await moveBlocksRelative([pageByName(P)!.roots[0]], pageByName("Destination")!.roots.at(-1)!, "after");
+    await moveBlocksRelative([loadedPage(P)!.roots[0]], loadedPage("Destination")!.roots.at(-1)!, "after");
     await settle();
     expect(raws("Destination")).toEqual(["destination"]);
     return `${shown(P)} ${heldExternalChangeFor(P) || heldExternalChangeFor("Destination") ? "bar" : "-"}`;
@@ -327,7 +327,7 @@ const cases: Case[] = [
     endEdit("page-navigation");
     await vi.waitFor(() => expect(hostHolds(P)).toBe(false));
     applyHeldExternalChange(P);
-    await vi.waitFor(() => expect(pageByName(N)).toBeDefined());
+    await vi.waitFor(() => expect(loadedPage(N)).toBeDefined());
     return `${shown(N)} ${bar(N)} ${doc.pages.map((p) => p.name).join(",")}`;
   } },
   // A conflict's Use disk version is never asked (T1b), also when a draft pin

@@ -195,7 +195,7 @@ fn nested_candidate_confirmation_keeps_one_source_parse_per_block() {
                 fn in_query_macro(&self, _: &str, _: &std::ops::Range<usize>) -> bool {
                     false
                 }
-                fn respell_operand(&self, _: &str, token: &str, _: &str) -> String {
+                fn respell_operand(&self, _: &str, token: &str, _: &str, _: &str) -> String {
                     token.to_owned()
                 }
                 fn check_argument(
@@ -437,7 +437,7 @@ fn rename_proposal_keeps_one_source_parse_per_block() {
                 fn in_query_macro(&self, _: &str, _: &std::ops::Range<usize>) -> bool {
                     false
                 }
-                fn respell_operand(&self, _: &str, token: &str, _: &str) -> String {
+                fn respell_operand(&self, _: &str, token: &str, _: &str, _: &str) -> String {
                     token.to_owned()
                 }
                 fn check_argument(

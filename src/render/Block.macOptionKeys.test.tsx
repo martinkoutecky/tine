@@ -9,7 +9,7 @@ import { render } from "solid-js/web";
 import { maybeEditorIn, type EditorDriver, type EditorKind } from "../tests/editorDriver";
 import { useEditorKind } from "../tests/editorKind";
 import { initParser } from "../text/parse";
-import { blockIsGridView, emptyPage, pageByName, resetStore } from "../document";
+import { blockIsGridView, emptyPage, loadedPage, resetStore } from "../document";
 import { selectBlock, topSelected, cellSel } from "../actions";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
@@ -72,7 +72,7 @@ function mount(overrides: Record<string, ShortcutBinding> = {}): EditorDriver {
   ] });
   visitPages();
   startEditing(SECOND, 6);
-  const root = show(() => <For each={pageByName("Mac keys")?.roots ?? []}>{id => <Block id={id} />}</For>);
+  const root = show(() => <For each={loadedPage("Mac keys")?.roots ?? []}>{id => <Block id={id} />}</For>);
   const editor = maybeEditorIn(root, SECOND)!;
   editor.focus();
   editor.select(6, 6);
@@ -109,7 +109,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("GH #1040 macOS Option keys stay 
     expect(routeName()).toBe("Mac keys");
     expect(editor.value()).toBe(TEXT);
     expect(doc.byId[SECOND].raw).toBe(TEXT);
-    expect(pageByName("Mac keys")!.roots).toEqual([FIRST, SECOND, THIRD]);
+    expect(loadedPage("Mac keys")!.roots).toEqual([FIRST, SECOND, THIRD]);
     if (!init.key.startsWith("Arrow")) expect(editor.selection()).toEqual([6, 6]);
     // The textarea leaves the key to the system; CodeMirror runs its own Mac
     // word motion and selection for these arrows, which consumes the event.
@@ -146,11 +146,11 @@ describe.each<EditorKind>(["textarea", "cm6"])("GH #1040 macOS Option keys stay 
   it("Option+Shift+Up and Option+Shift+Down move the block, as on every platform", async () => {
     const editor = mount();
     editor.keydown({ key: "ArrowUp", code: "ArrowUp", altKey: true, shiftKey: true });
-    await vi.waitFor(() => expect(pageByName("Mac keys")!.roots).toEqual([SECOND, FIRST, THIRD]));
+    await vi.waitFor(() => expect(loadedPage("Mac keys")!.roots).toEqual([SECOND, FIRST, THIRD]));
     editor.keydown({ key: "ArrowDown", code: "ArrowDown", altKey: true, shiftKey: true });
-    await vi.waitFor(() => expect(pageByName("Mac keys")!.roots).toEqual([FIRST, SECOND, THIRD]));
+    await vi.waitFor(() => expect(loadedPage("Mac keys")!.roots).toEqual([FIRST, SECOND, THIRD]));
     editor.keydown({ key: "ArrowDown", code: "ArrowDown", altKey: true, shiftKey: true });
-    await vi.waitFor(() => expect(pageByName("Mac keys")!.roots).toEqual([FIRST, THIRD, SECOND]));
+    await vi.waitFor(() => expect(loadedPage("Mac keys")!.roots).toEqual([FIRST, THIRD, SECOND]));
     expect(doc.byId[SECOND].raw).toBe(TEXT);
   });
 

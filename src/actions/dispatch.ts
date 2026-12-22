@@ -19,7 +19,7 @@ import { documentOf, onEachWindow, queryAllWindows, selectionOf } from "../windo
 import { dismissTopTransient, modalOpenIn } from "./transientLayers";
 import { createOutlinePresses } from "./outlinePress";
 import { enterPaneSelect, exitPaneSelect, movePaneSelection, paneSel, previousPaneSelectionTarget, rememberBlockSelectionForPaneReturn, takeBlockSelectionForPaneReturn } from "./paneSelect";
-import { blankOutlineSelection, selectionClaim, hasSelection, moveSelection, cycleSelectionTasks, expandBlockSelection,
+import { blankOutlineSelection, canExtendSelection, selectionClaim, hasSelection, moveSelection, cycleSelectionTasks, enterSelectionDocument, expandBlockSelection,
   moveSelectionItems, indentSelection, outdentSelection, deleteSelection, selectionMarkdown, clearSelection, selectedIds,
   topSelected, releaseBlankSelection, paneSurface, selectBlock, selectionScope, singleSelectedId } from "./selection";
 import { cellSel } from "./cellSelection";
@@ -263,8 +263,11 @@ export function installDispatch(): () => void {
     const editing = field !== null || isOutlineBlockEditorTarget(e.target);
     const modKey = chord.mod && !chord.shift && !chord.alt && !chord.ctrl && !chord.meta ? chord.key : "";
     const doc = documentOf(e);
+    enterSelectionDocument(doc);
     const selectionKeys = !modalOpenIn(doc) && !editing;
-    const ctx: KeyContext = editing ? "editor" : selectionKeys && hasSelection() ? "selection" : "window";
+    const extending = e.shiftKey && /^Arrow(Up|Down)$/.test(ctrlArrowAlias(e).key);
+    const selecting = () => selectionKeys && (extending ? canExtendSelection() : hasSelection());
+    const ctx: KeyContext = editing ? "editor" : selecting() ? "selection" : "window";
     const hit = outlines.take(doc, modKey === "a");
     const blank = blankOutlineSelection();
     const blankClipboard = modKey === "c" || modKey === "x";
@@ -397,7 +400,7 @@ export function installDispatch(): () => void {
     }
 
     // Block-selection mode keys (no editor focused).
-    if (selectionKeys && hasSelection() && handleSelectionKey(e, typeof one === "object" ? one : null)) {
+    if (selecting() && handleSelectionKey(e, typeof one === "object" ? one : null)) {
       e.preventDefault(); resetSeq(); return;
     }
 
@@ -435,6 +438,7 @@ export function installDispatch(): () => void {
   const superTracker = (e: KeyboardEvent) => trackSuperKey(e);
   const clearSuper = () => releaseSuperKey();
   const pasteHandler = (e: ClipboardEvent) => {
+    enterSelectionDocument(documentOf(e));
     if (modalOpenIn(documentOf(e)) || textFieldOf(e.target) || isOutlineBlockEditorTarget(e.target)) return;
     if (!cellSel()) return;
     if (runCommand<boolean>("sheet/paste-event", e)) e.preventDefault();

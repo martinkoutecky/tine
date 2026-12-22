@@ -7,6 +7,7 @@ use std::ops::Range;
 
 use tine_config::FileNameFormat;
 use tine_text::block_regions::is_linkable_property_separator;
+use tine_text::tags::tag_for;
 
 use super::Substitution;
 
@@ -334,7 +335,7 @@ pub(crate) fn propose_query_macro(
             continue;
         };
         let token = &raw[range.clone()];
-        let spelled = queries.respell_operand(head, token, &to);
+        let spelled = queries.respell_operand(head, token, &to, &tag_for(&to));
         let (edit_range, replacement) =
             if let Some(at) = token.find(name.as_str()).filter(|_| !name.is_empty()) {
                 let prefix = &token[..at];
@@ -384,16 +385,6 @@ pub(crate) fn propose_query_macro(
         Ok(local)
     } else {
         Err(local.into_iter().map(|edit| edit.range).collect())
-    }
-}
-
-/// `#to` if `to` is a bare-tag-safe name, else `#[[to]]`.
-pub fn tag_for(to: &str) -> String {
-    let bare = |c: char| c.is_alphanumeric() || matches!(c, '-' | '_' | '/' | '.');
-    if !to.is_empty() && to.chars().all(bare) {
-        format!("#{to}")
-    } else {
-        format!("#[[{to}]]")
     }
 }
 

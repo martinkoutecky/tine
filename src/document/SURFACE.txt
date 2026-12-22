@@ -16,7 +16,6 @@ PasteIdLookup  # why: an editor carries the host's ID answers to the synchronous
 PendingEdit  # why: a text edit staged by an editor and written only once the kernel answers; batch-og-wasm-enter-trap
 RenameTarget  # why: moved with DayDestination to document/dayDestination; batch/unit-finish-19a-lower
 ResultRow  # why: moved to its owner; batch/unit-finish-19a-moves
-ResultWriteTargetContext  # why: moved to its owner; batch/unit-finish-19a-moves
 ResultsTicket  # why: document owns the query results generation and ticket; batch/unit-finish-20-window
 UnsavedReport  # why: host-authoritative unsaved-changes report with IPC-failure completeness and fallback pages (GH #540); batch-unit-pagehost3
 activeSurface  # why: document owns the moved activeSurface entry; batch/unit-finish-20-shell
@@ -157,6 +156,7 @@ loadRoutedPage  # why: route can be first graph load; arm saves without enabling
 loadedDayDestination  # why: moved from navigation/routeTypes to document/dayDestination (F3); batch/unit-finish-19a-lower
 loadedJournalDestinations  # why: carry holds warm journal files without a body read or access to the working-set container; batch-crate-names-R2d4
 loadedPage
+loadedPageByKey  # why: the loaded page a written name means, by identity key; batch/step-open-by-name
 loadedPageByPath  # why: day routes find their held file without looking up its title; batch-crate-names-R2d1
 lookupOutlinePasteIds  # why: reports off-screen ID holders for an editor outline paste; batch-outline-paste
 mainPages
@@ -183,7 +183,6 @@ outdentBlock
 outdentRoots  # why: outdent the subtree roots the block selection supplies, within its view scope; batch-crate-wactions-1
 outlineKnown  # why: a synthetic result row (page properties, preamble) has no block, so its group asks for the page outline; batch-fix-result-rows
 pageAliasNames  # why: the page header alias list is the store answer through wasm (census Q7); batch-cm-keys
-pageByName
 pageEditable  # why: the one answer to whether the user can edit a page, asked by every page edit affordance; batch-crate-wdocument-3a
 pageHeaderProperties  # why: one answerer for the rendered page header and the properties panel (Rule 3); batch14q5-followup
 pageInstanceGeneration  # why: shown query results stay live while their source page instance is unchanged; batch-query-epoch-flicker
@@ -200,6 +199,7 @@ peekClipboardPayload  # why: editors and cut inspect the document-owned private 
 persistBlockRefTarget
 pinPageNearViewport  # why: a page a live reference row shows near the viewport is not evicted, or rows evict each other for ever (GH #849); batch-fix-beta-scroll-848-849
 pinPageWhileDrafting  # why: a draft outside the block editor (sheet prop cell) pins the page its commit writes, so eviction cannot drop it (K17a); batch15a
+planningTarget  # why: capture the planning date and its commit target together; batch/step-held-selection
 prepareEditEntry  # why: document owns the moved prepareEditEntry entry; batch/unit-finish-20-shell
 prevVisible
 promotePagePreamble
@@ -210,7 +210,6 @@ queryWorkspacePage
 rawToWrite  # why: the text an edit would write, so a structural gesture can ask the kernel before publishing it (a refused Enter over a selection changes nothing); batch-og-wasm-enter-trap
 readPageProperties  # why: list every page property for the GH #164 properties editor; batch14q5
 readPageProperty
-readSchedule
 readUnsavedReport  # why: host-authoritative unsaved-changes query for recovery panel and close prompt (GH #540); batch-unit-pagehost3
 redo
 registerEditEntryGuard  # why: document owns the moved registerEditEntryGuard entry; batch/unit-finish-20-shell
@@ -263,7 +262,6 @@ takeCaretFor  # why: document owns the moved takeCaretFor entry; batch/unit-fini
 takeHistoryEditorSelectionFor  # why: document owns the moved takeHistoryEditorSelectionFor entry; batch/unit-finish-20-shell
 threadRootOf  # why: GH #891: one thread-membership predicate for body editing, drag, paste and navigation; batch-fix-beta-mc-structure
 threadRootsOf  # why: comment index batches the same ancestry as outline and export; batch-comment-ownership
-toggleBlockProperty
 toggleListItemAtIndex
 toggleOwnNumberedList
 toggleUndoRedoMode

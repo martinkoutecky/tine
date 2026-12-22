@@ -5,7 +5,7 @@ import { render } from "solid-js/web";
 import { backend } from "../../interface/backend";
 import { editingId, editingSurface } from "../../document/editorController";
 import { initParser } from "../../text/parse";
-import { pageByName, resetStore } from "../../document";
+import { loadedPage, resetStore } from "../../document";
 import { doc } from "../../document/model";
 import type { PageRead } from "../../types";
 import { LiveRefGroup } from "./LiveRefGroup";
@@ -189,7 +189,7 @@ describe("arrow navigation inside ref/query/embed groups (GH #341)", () => {
     // a2, which merely sits above rootB in this display list.
     expect(doc.byId.rootB?.raw).toBe("Root B");
     expect(doc.byId.a2?.raw).toBe("Thing 2");
-    expect(pageByName("Source")!.roots).toEqual(["rootB", "rootA"]);
+    expect(loadedPage("Source")!.roots).toEqual(["rootB", "rootA"]);
     expect(editingId()).toBe("rootB");
     expect(editorOf(root, "rootB")).not.toBeNull();
     dispose();

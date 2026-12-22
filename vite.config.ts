@@ -7,6 +7,7 @@ import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { PUBLISHED_META_NAME, QUICK_SHARE_GENERATION, QUICK_SHARE_SNAPSHOT, WASM_B64 } from "./src/interface/wasm/lsdoc_wasm_bytes";
 import { pdfjsAssets } from "./scripts/vite-pdfjs-assets";
 
 // Build timestamp, shown in Settings so it's easy to confirm the running binary is
@@ -143,8 +144,12 @@ function quickShareRoute(): Plugin {
       const assets = /^  (?:<script type="module"[^>]*><\/script>|<link rel="(?:stylesheet|modulepreload)"[^>]*>)\n/gm;
       const tags = Array.from(html.matchAll(assets), match => match[0]).join("");
       const script = html.match(/<script id="viewer-route">([\s\S]*?)<\/script>/)![1].replace(/\r\n?/g, "\n");
-      return html.replace(assets, "").replace("</head>", `<template id="viewer-assets">\n${tags}</template>\n</head>`)
+      const page = html.replace(assets, "").replace("</head>", `<template id="viewer-assets">\n${tags}</template>\n</head>`)
+        .replace("%PUBLISHED_META_NAME%", PUBLISHED_META_NAME).replace("%QUICK_SHARE_SNAPSHOT%", QUICK_SHARE_SNAPSHOT)
         .replace("sha256-viewer-route", `sha256-${createHash("sha256").update(script).digest("base64")}`);
+      const unfilled = page.match(/%[A-Z_]+%/);
+      if (unfilled) throw new Error(`quick-share.html: nothing fills ${unfilled[0]}`);
+      return page;
     } },
   };
 }
@@ -152,19 +157,25 @@ function quickShareRoute(): Plugin {
 // Tauri expects a fixed port and serves the built assets from dist/.
 export default defineConfig(({ mode }): UserConfig => {
 const viewer = mode === "quick-share";
+const parser = mode === "production" ? Buffer.from(WASM_B64, "base64") : null;
+const digest = parser && createHash("sha256").update(parser).digest();
+const wasm = digest && { name: "parser-" + digest.toString("hex") + ".wasm", integrity: "sha256-" + digest.toString("base64") };
 const outDir = viewer ? "artifacts/quick-share-viewer/build" : "dist";
 return {
   publicDir: viewer ? false : "public",
-  base: viewer ? "/s/2/" : "./",
+  base: viewer ? `/s/${QUICK_SHARE_GENERATION}/` : "./",
   // Published readers use native emoji (editableEmoji.ts); the viewer needs
   // neither the desktop SVG bundle nor its root-relative development server.
-  plugins: [solid(), browserCoreAssets(false, mode),
+  plugins: [solid(), parser && wasm && { name: "parser-asset", buildStart() {
+    this.emitFile({ type: "asset", fileName: "assets/" + wasm.name, source: parser });
+  } }, browserCoreAssets(false, mode),
     ...(viewer ? [quickShareRoute()] : [twemojiAssets(), pdfjsAssets()])],
   worker: { format: "es", plugins: () => [browserCoreAssets(true, mode)] },
   // Upstream's legacy build supplies recent JS API polyfills to existing
   // WebKitGTK/Android WebViews. Main and worker use the same shared policy.
   resolve: { alias: [{ find: /^pdfjs-dist$/, replacement: fileURLToPath(new URL("./node_modules/pdfjs-dist/legacy/build/pdf.mjs", import.meta.url)) }] },
   define: {
+    __TINE_PARSER__: JSON.stringify(wasm),
     __BUILD_TIME__: JSON.stringify(BUILD_TIME),
     __GIT_COMMIT__: JSON.stringify(GIT_COMMIT),
     // The network-backed community plugin/theme registry. Disabled when the

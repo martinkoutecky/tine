@@ -47,11 +47,11 @@ function invalidateObservedRead(change: GraphChange): void {
   if (loadedName && loadedName !== change.name) invalidatePageRead(loadedName);
 }
 
-async function applyForeignRevision(hasSummary: boolean, reload: () => Promise<void>, admit?: () => void, rev?: string): Promise<void> {
+async function applyForeignRevision(changed: readonly string[] | null, reload: () => Promise<void>, admit?: () => void, rev?: string): Promise<void> {
   const finish = beginResultsChange();
   try {
     admit?.();
-    releaseOutsideChange(hasSummary, rev);
+    releaseOutsideChange(changed, rev);
     await reload();
   } finally { finish(); }
 }
@@ -66,7 +66,7 @@ export async function applyGraphChange(c: GraphChange, bypassPolicy = false): Pr
   const binding = captureBinding();
   if (c.binding_generation !== undefined && c.binding_generation !== binding.backendGeneration) return;
   invalidateObservedRead(c);
-  return applyForeignRevision(!!c.answers?.summary, async () => {
+  return applyForeignRevision(c.answers?.summary?.pages ?? null, async () => {
     if (c.created || c.removed) bumpPageInventoryRev();
     await applyObservedChange(c, captureExternalChangeUi?.(), bypassPolicy);
   }, () => applyGraphAnswers(c.answers), c.answers?.rev);
@@ -100,11 +100,11 @@ export async function applyGraphChangesBulk(bulk: GraphChangesBulk): Promise<voi
         await applyObservedChange({ name: page.name, kind: page.kind, path: page.id, created: false, removed: false }, ui, true, true);
       }
     };
-    return windowWrotePublication(bulk.answers?.writerSession) ? reload() : applyForeignRevision(true, reload);
+    return windowWrotePublication(bulk.answers?.writerSession) ? reload() : applyForeignRevision(summary.pages, reload);
   }
   for (const change of changes) invalidateObservedRead(change);
-  const hasSummary = !!bulk.answers?.summary || changes.some(change => !!change.answers?.summary);
-  return applyForeignRevision(hasSummary, async () => {
+  const summaries = [bulk, ...changes].flatMap(({ answers }) => answers?.summary ?? []);
+  return applyForeignRevision(summaries.length ? summaries.flatMap(({ pages }) => pages) : null, async () => {
     if (changes.some((c) => c.created || c.removed)) bumpPageInventoryRev();
     const ui = captureExternalChangeUi?.();
     let restart = false, conflicts = 0;

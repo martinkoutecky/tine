@@ -6,7 +6,7 @@ import { createEffect, createRoot } from "solid-js";
 import { initParser } from "../text/parse";
 import { backend } from "../interface/backend";
 import type { GraphChange } from "../graphAnswers";
-import { applyGraphChange, applyGraphChangesBulk, ensurePageLoaded, flushPage, installExternalChangeUiHandler, isConflicted, loadFeed, pageByName, resetStore, setRaw } from "./index";
+import { applyGraphChange, applyGraphChangesBulk, ensurePageLoaded, flushPage, installExternalChangeUiHandler, isConflicted, loadFeed, loadedPage, resetStore, setRaw } from "./index";
 import { doc } from "./model";
 import { flushChangeKeys, fullChangeKeyFlushCount, changed as changedKey } from "../changeKeys";
 import { applyGraphAnswers } from "../graphAnswers";
@@ -24,7 +24,7 @@ const block = (raw: string): BlockDto => ({ id: `xf-${++serial}`, raw, collapsed
 const page = (name: string, raws: string[]): PageDto & { id: string; rev: string } => ({
   id: `pages/${name}.md`, name, title: name, kind: "page", pre_block: null, rev: `rev-${++serial}`, blocks: raws.map(block),
 });
-const raws = (name: string) => pageByName(name)?.roots.map((id) => doc.byId[id].raw) ?? [];
+const raws = (name: string) => loadedPage(name)?.roots.map((id) => doc.byId[id].raw) ?? [];
 const changed = (name: string, kind: "page" | "journal" = "page"): GraphChange => ({ name, kind, created: false, removed: false });
 
 let disk: Record<string, PageDto & { id: string }>;
@@ -49,7 +49,7 @@ afterEach(() => { setConflictPolicyAlwaysAsk(false); resetStore(); vi.restoreAll
 async function editedThenConflicted(name: string, raw: string): Promise<void> {
   const admitted: Array<{ id: number; key: string }> = [];
   const submit = vi.spyOn(backend(), "pageSubmit").mockImplementation(async (_session, id, key) => { admitted.push({ id, key }); return null; });
-  setRaw(pageByName(name)!.roots[0], raw);
+  setRaw(loadedPage(name)!.roots[0], raw);
   void flushPage(name);
   await vi.waitFor(() => expect(admitted).toHaveLength(1));
   const { id, key } = admitted[0];
@@ -94,7 +94,7 @@ describe("a shown page no host holds", () => {
     resetStore();
     deliver(page("Open", ["old graph text"]));
     await request;
-    expect(pageByName("Open")).toBeUndefined();
+    expect(loadedPage("Open")).toBeUndefined();
     expect(feedRestarts).toBe(0);
   });
   const readsFor = async (announcedByReads: number) => {
@@ -178,7 +178,7 @@ it("this window's save publication leaves its result ticket valid and its reader
     ensurePageLoaded(page("Edited", ["before"]));
     const submit = vi.spyOn(backend(), "pageSubmit").mockResolvedValue(null);
     vi.spyOn(backend(), "pageWait").mockImplementation(async (_session, needs) => needs.map(need => ({ ...need, path: need.key, rev: "saved" })));
-    setRaw(pageByName("Edited")!.roots[0], "after");
+    setRaw(loadedPage("Edited")!.roots[0], "after");
     const saving = flushPage("Edited");
     await vi.advanceTimersByTimeAsync(0);
     expect(submit).toHaveBeenCalledOnce();
@@ -254,7 +254,7 @@ describe("Concord winner hydration (master ba80a151e9a2)", () => {
     ensurePageLoaded(resolved);
     diskHolds(resolved);
     const save = vi.spyOn(backend(), "pageSubmit");
-    setRaw(pageByName("Winner")!.roots[0], "an ordinary edit");
+    setRaw(loadedPage("Winner")!.roots[0], "an ordinary edit");
     expect(await flushPage("Winner")).toBe(true);
     expect(submittedPages(save, "Winner").map((dto) => dto.blocks.map((b) => b.raw))).toEqual([["an ordinary edit"]]);
     // The Open granted the host's version from the hydrated baseline: the edit is not sent stale.
@@ -267,7 +267,7 @@ describe("Concord winner hydration (master ba80a151e9a2)", () => {
     ensurePageLoaded(page("Winner", ["winner content"]));
     diskHolds({ ...page("Winner", ["winner content"]), rev: "resolved-winner-rev" });
     const save = vi.spyOn(backend(), "pageSubmit");
-    setRaw(pageByName("Winner")!.roots[0], "an ordinary edit");
+    setRaw(loadedPage("Winner")!.roots[0], "an ordinary edit");
     await flushPage("Winner");
     expect(save.mock.calls[0][4]).toBe(STALE_VERSION);
   });

@@ -4,7 +4,7 @@ import { render } from "solid-js/web";
 import { maybeEditorIn, type EditorKind } from "../tests/editorDriver";
 import { useEditorKind } from "../tests/editorKind";
 import { initParser } from "../text/parse";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { startEditing } from "../document/editorController";
@@ -26,7 +26,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("GH #857 plain-text paste (%s)", 
     startEditing(block.id, 7);
     const root = document.createElement("div");
     document.body.appendChild(root);
-    const dispose = render(() => <For each={pageByName("Paste")?.roots ?? []}>{id => <Block id={id} />}</For>, root);
+    const dispose = render(() => <For each={loadedPage("Paste")?.roots ?? []}>{id => <Block id={id} />}</For>, root);
     const editor = maybeEditorIn(root)!;
     expect(editor.kind).toBe(kind);
     editor.focus(); editor.select(7, 13);
@@ -44,7 +44,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("GH #857 plain-text paste (%s)", 
       await vi.waitFor(() => expect(editor.value()).toBe(`before ${text} after`), { timeout: 500 });
       expect(event.defaultPrevented).toBe(true);
       expect(doc.byId[block.id].raw).toBe(`before ${text} after`);
-      expect(pageByName("Paste")!.roots).toEqual([block.id]);
+      expect(loadedPage("Paste")!.roots).toEqual([block.id]);
       expect(editor.selection()).toEqual([7 + text.length, 7 + text.length]);
     } finally { dispose(); }
   });
@@ -55,7 +55,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("GH #857 plain-text paste (%s)", 
     try {
       expect(dispatchFocusedEditorCommand("editor/paste-plain")).toBe(true);
       await vi.waitFor(() => expect(editor.value()).toBe("before # literal heading\n- literal list after"));
-      expect(pageByName("Paste")!.roots).toEqual([block.id]);
+      expect(loadedPage("Paste")!.roots).toEqual([block.id]);
     } finally { dispose(); }
   });
 
@@ -113,7 +113,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("GH #857 plain-text paste (%s)", 
       expect(key.defaultPrevented).toBe(false);
       editor.paste({ text: "heading\n- literal list", html: "<h1>heading</h1><ul><li>literal list</li></ul>" });
       expect(editor.value()).toBe("before heading\n- literal list after");
-      expect(pageByName("Paste")!.roots).toEqual([block.id]);
+      expect(loadedPage("Paste")!.roots).toEqual([block.id]);
       expect(read).not.toHaveBeenCalled();
     } finally { dispose(); }
   });

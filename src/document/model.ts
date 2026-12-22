@@ -13,6 +13,10 @@ import { bindingCurrent, captureBinding, clearOnBindingInvalidated } from "../bi
 import { pageIdentityKey } from "../pageIdentity";
 import { blockRegions, initParser, parserReady, pasteIds } from "../text/parse";
 
+type PageKey = ReturnType<typeof pageIdentityKey>;
+/** The name a loaded page is held under. Plain strings pass; an identity key, which can mean another page, does not. */
+export type SlotName = string & Partial<Record<Exclude<keyof PageKey, keyof string>, never>>;
+
 export interface Node {
   id: string;
   raw: string;
@@ -138,12 +142,9 @@ export function setDoc(key: "pages", at: number, value: Partial<FeedPage>): void
 export function setDoc<K extends keyof FeedPage>(key: "pages", at: number | ((page: FeedPage) => boolean), field: K, value: FieldValue<FeedPage[K]>): void;
 export function setDoc(...args: unknown[]): void { writeDocument(null, false, args); }
 
-/** Apply one edit to its named pages, or replace the document for whole-snapshot history.
- * A scoped restore can report "orphaned" when it may leave blocks outside any page tree. */
-export function editPages(pages: readonly string[] | null, write: (state: DocState) => void | "orphaned"): void {
-  writeDocument(pages, false, [produce<DocState>(state => {
-    if (write(state) === "orphaned") loadedHoldersMayBeOrphaned = true;
-  })]);
+/** Apply one edit to its named pages, or replace the document for whole-snapshot history. */
+export function editPages(pages: readonly SlotName[] | null, write: (state: DocState) => void): void {
+  writeDocument(pages, false, [produce<DocState>(write)]);
 }
 
 let writeSeq = 0;
@@ -168,7 +169,6 @@ function writeDocument(pages: readonly string[] | null, wholePages: boolean, arg
       untrack(() => {
         if (structural) {
           publishPageIndex();
-          if (typeof args[0] === "object") loadedHoldersMayBeOrphaned = false;
           const page = args[0] === "pages" && typeof args[1] === "number" ? doc.pages[args[1]]?.name
             : block === undefined ? undefined : unwrap(doc.byId)[block]?.page;
           invalidateLoadedHolders(pages ?? (page === undefined && oldPage === undefined ? null : [oldPage, page]));
@@ -236,9 +236,9 @@ export function pageReadOnly(page: ReadonlyFeedPage | undefined): boolean {
 /** Live document queries. Each call reads the Solid store in the caller's tracking scope. */
 export function node(id: string): ReadonlyNode { return doc.byId[id]; }
 export function childIds(id: string): readonly string[] { return doc.byId[id]?.children ?? []; }
-export function pageRoots(name: string): readonly string[] { return loadedPage(name)?.roots ?? []; }
+export function pageRoots(name: SlotName): readonly string[] { return loadedPage(name)?.roots ?? []; }
 export function feedNames(): readonly string[] { return doc.feed; }
-export function isLoaded(name?: string): boolean { return name === undefined ? doc.loaded : !!pageByName(name); }
+export function isLoaded(): boolean { return doc.loaded; }
 
 // GH #248: references and zoom routes need authored-ID precedence and ambiguity
 // checks, but must not walk the page on every render/input. Index membership
@@ -393,7 +393,6 @@ const holderClaims = new WeakMap<ReturnType<typeof blockRegions>, readonly strin
 const holderCounts = new Map<string, number>();
 const pendingHolderBlocks = new Set<string>();
 let pendingHolderPages: Set<string> | null = null;
-let loadedHoldersMayBeOrphaned = false;
 
 function clearHolderIndex(): void {
   holderPages.clear();
@@ -411,7 +410,7 @@ function countHolders(ids: readonly string[], delta: number): void {
 }
 
 function invalidateLoadedHolders(pages: readonly (string | undefined)[] | null): void {
-  if (!pages || (pages.length && loadedHoldersMayBeOrphaned)) {
+  if (!pages) {
     clearHolderIndex();
   } else for (const page of pages) {
     if (page === undefined) continue;
@@ -440,29 +439,24 @@ function indexLoadedHolder(key: string, node: Node): void {
 /** Which IDs a loaded block holds now, by runtime key or any parser-accepted ID row,
  *  case-insensitively. Synchronous, including unsaved edits in this window. Cost is O(ids)
  *  plus the blocks on structurally changed pages and individually edited blocks since the
- *  last read, with a working-set rebuild after a whole reset,
- *  a large burst of text edits, or a structural edit after history has orphaned blocks. */
+ *  last read, with a working-set rebuild after a whole reset or a large burst of text edits. */
 export function loadedHolders(ids: readonly string[]): Set<string> {
   if (!ids.length) return new Set();
   return untrack(() => {
     const { byId, pages } = unwrap(doc);
-    if (!pendingHolderPages && loadedHoldersMayBeOrphaned) {
-      for (const [key, node] of Object.entries(byId)) if (node) indexLoadedHolder(key, node);
-    } else {
-      for (const name of pendingHolderPages ?? pages.map(page => page.name)) {
-        const stack = [...(unwrap(loadedPage(name))?.roots ?? [])];
-        while (stack.length) {
-          const key = stack.pop()!;
-          const node = byId[key];
-          if (node?.page !== name) continue;
-          indexLoadedHolder(key, node);
-          for (const child of node.children) stack.push(child);
-        }
-      }
-      if (pendingHolderPages) for (const key of pendingHolderBlocks) {
+    for (const name of pendingHolderPages ?? pages.map(page => page.name)) {
+      const stack = [...(unwrap(loadedPage(name))?.roots ?? [])];
+      while (stack.length) {
+        const key = stack.pop()!;
         const node = byId[key];
-        if (node && !pendingHolderPages.has(node.page)) indexLoadedHolder(key, node);
+        if (node?.page !== name) continue;
+        indexLoadedHolder(key, node);
+        for (const child of node.children) stack.push(child);
       }
+    }
+    if (pendingHolderPages) for (const key of pendingHolderBlocks) {
+      const node = byId[key];
+      if (node && !pendingHolderPages.has(node.page)) indexLoadedHolder(key, node);
     }
     (pendingHolderPages ??= new Set()).clear();
     pendingHolderBlocks.clear();
@@ -489,14 +483,14 @@ export function hasLoadedIdentityCollision(incomingIds: readonly string[]): bool
 
 // name → index into `doc.pages`, rebuilt only when the working set's membership
 // changes (add / remove / rename / evict), NOT on a keystroke. Turns the O(pages)
-// linear `find` in `pageByName`/`formatForPage`/`mainPages` (per-block render hot
+// linear `find` in `loadedPage`/`formatForPage`/`mainPages` (per-block render hot
 // path, ~7×/page render) into an O(1) lookup. Readers subscribe per name to a
 // token naming that page's record, not to its position: evicting the oldest page
 // shifts every later page's position, and position subscribers would all re-run,
 // once per mounted reference group, on every eviction while scrolling (GH #886).
 // Field reads (roots/preBlock/format) stay fine-grained on the record itself.
 // Prefix keys so Solid's reserved property keys remain ordinary page names.
-const recordTokens = new WeakMap<object, { token: number; name: string; key: string | null }>();
+const recordTokens = new WeakMap<object, { token: number; name: string; key: PageKey | null }>();
 let nextRecordToken = 0;
 const recordIdentity = (page: FeedPage) => {
   const raw = unwrap(page);
@@ -509,7 +503,7 @@ const recordIdentity = (page: FeedPage) => {
 };
 const [pageRecordByName, setPageRecordByName] = createStore<Record<string, number | undefined>>({});
 let pagePositions: Record<string, number> = {};
-let pageNamesByKey = new Map<string, string>();
+let pageNamesByKey = new Map<PageKey, string[]>();
 let pageNamesByPath = new Map<string, string>();
 let nativePageKeysReady = false;
 /** Republish names, positions and record tokens. `setDoc` calls this inside the
@@ -519,7 +513,7 @@ let nativePageKeysReady = false;
 function publishPageIndex(): void {
   const positions: Record<string, number> = {};
   const tokens: Record<string, number> = {};
-  const names = new Map<string, string>();
+  const names = new Map<PageKey, string[]>();
   const paths = new Map<string, string>();
   const nativeReady = parserReady();
   doc.pages.forEach((page, i) => {
@@ -529,8 +523,9 @@ function publishPageIndex(): void {
     tokens[key] = record.token;
     if (nativeReady) {
       record.key ??= pageIdentityKey(page.name);
-      names.set(record.key, page.name);
-      tokens[`identity:${record.key}`] = record.token;
+      names.set(record.key, [...names.get(record.key) ?? [], page.name]);
+      // A sum, so a second file of the name reaches readers of the key too.
+      tokens[`identity:${record.key}`] = (tokens[`identity:${record.key}`] ?? 0) + record.token;
     }
     const path = page.id ?? page.proposalPath;
     if (path) paths.set(path, page.name);
@@ -542,8 +537,9 @@ function publishPageIndex(): void {
   setPageRecordByName(reconcile(tokens));
 }
 
-/** The loaded record in this exact working-set slot. */
-export function loadedPage(name: string): ReadonlyFeedPage | undefined {
+/** The page held under exactly this name: takes a page's own name, the one a block (`node.page`), an edit, a capture
+ *  or a route is on. For a name someone wrote (a link, a tag) it finds nothing: ask `loadedPageByKey`. Ready before the parser. O(1). */
+export function loadedPage(name: SlotName): ReadonlyFeedPage | undefined {
   const key = `page:${name}`;
   void pageRecordByName[key];
   const i = pagePositions[key];
@@ -558,21 +554,22 @@ export const mainPages = createRoot(() =>
   })
 );
 
-/** Prefer an exact slot, then the native publication key once Wasm is ready. */
-export function pageByName(name: string, key?: string): ReadonlyFeedPage | undefined {
-  const exact = loadedPage(name);
-  if (exact || !parserReady()) return exact;
+function loadedPagesByKey(key: PageKey): ReadonlyFeedPage[] {
   if (!nativePageKeysReady) untrack(publishPageIndex);
-  return pageByKey(key ?? pageIdentityKey(name));
-}
-
-function pageByKey(key: string): ReadonlyFeedPage | undefined {
   void pageRecordByName[`identity:${key}`];
-  const name = pageNamesByKey.get(key);
-  return name === undefined ? undefined : loadedPage(name);
+  return (pageNamesByKey.get(key) ?? []).map(loadedPage).filter(page => page !== undefined);
 }
 
-/** Loaded targets of native publication keys, O(keys), with no page I/O.
+/** The loaded page a written name means, by its identity key. Where two loaded files share the name it is the
+ *  one the names owner opens, so an icon and a click agree. O(1). */
+export function loadedPageByKey(key: PageKey): ReadonlyFeedPage | undefined {
+  const pages = loadedPagesByKey(key);
+  if (pages.length < 2) return pages[0];
+  const owner = ownerFilePath(pages[0].name);
+  return pages.find(page => page.id === owner) ?? pages.at(-1);
+}
+
+/** Every loaded page a native publication's keys name, O(keys), with no page I/O.
  * Cold Capture can seed text before wasm: its first lookup awaits the parser
  * and derives those loaded names' keys once, O(loaded names). Warm membership
  * writes carry the cached native keys. Initialization failures reject. */
@@ -582,7 +579,7 @@ export async function readLoadedPublicationPages(keys: readonly string[]): Promi
     await initParser();
     publishPageIndex();
   }
-  return keys.map(pageByKey).filter(page => page !== undefined);
+  return keys.flatMap(key => loadedPagesByKey(key as PageKey));
 }
 
 /** Resolve a physical owner in the same loaded membership index, O(1). */
@@ -621,7 +618,7 @@ export function sourceFormatForPage(name: string | undefined, kind?: PageKind, p
   if (format) return format;
   if (path) return page_file_format(path) as Format;
   if (name) {
-    const p = pageByName(name);
+    const p = loadedPage(name);
     if (p?.format && (!kind || p.kind === kind)) return p.format;
     const owner = ownerFilePath(name, kind);
     if (owner) return page_file_format(owner) as Format;

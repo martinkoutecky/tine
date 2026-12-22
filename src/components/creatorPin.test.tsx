@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
-import { CreatePageRefusal, flushPage, pageByName, resetStore, setRaw } from "../document";
+import { CreatePageRefusal, flushPage, loadedPage, resetStore, setRaw } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { closeSwitcher, openSwitcher } from "../ui";
 import type { PageDto, PageRead } from "../types";
@@ -91,7 +91,7 @@ describe("creators that save outside the document engine", () => {
       const loaded: PageRead = { ...file.dto, id: path, rev: file.rev };
       expect(loaded.blocks.map((b) => b.raw)).toEqual([""]);
       loadSingle(loaded);
-      setRaw(pageByName(loaded.name)!.roots[0], "first content");
+      setRaw(loadedPage(loaded.name)!.roots[0], "first content");
       await vi.waitFor(() => expect(fh.versions.has(path)).toBe(true));
       const createdVersion = fh.versions.get(path)!;
       expect(await flushPage(loaded.name)).toBe(true);
@@ -120,7 +120,7 @@ describe("creators that save outside the document engine", () => {
     expect(fh.files.get(path)!.dto.blocks.map((b) => b.raw)).toEqual(["{{query (todo TODO)}}"]);
     const loaded: PageRead = { ...fh.files.get(path)!.dto, id: path, rev: fh.files.get(path)!.rev };
     loadSingle(loaded);
-    setRaw(pageByName(loaded.name)!.roots[0], "{{query (todo NOW)}}");
+    setRaw(loadedPage(loaded.name)!.roots[0], "{{query (todo NOW)}}");
     // The edit opens the materialized file; the host mails the version it is at.
     await vi.waitFor(() => expect(fh.versions.has(path)).toBe(true));
     const opened = fh.versions.get(path)!;

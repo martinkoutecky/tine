@@ -2,7 +2,7 @@ import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { Show, createSignal } from "solid-js";
 import { render } from "solid-js/web";
 import { cellSel, selectBlock, selectedIds } from "../actions";
-import { node, pageByName, resetStore } from "../document";
+import { node, loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { editingId, endEdit } from "../document/editorController";
 import { installKeybindings } from "../actions/keybindings";
@@ -159,7 +159,7 @@ it.each(["Select All", "rendered Delete"])("lets %s act in the window without th
   const outline = document.createElement("div");
   document.body.append(outline);
   cleanups.push(render(() => {
-    bindOutlineSelection(outline, createOutlineOwner({ surface: "main", scope: { roots: pageByName(page)!.roots } }));
+    bindOutlineSelection(outline, createOutlineOwner({ surface: "main", scope: { roots: loadedPage(page)!.roots } }));
     return <Block id="plain" />;
   }, outline));
   if (action === "Select All") {

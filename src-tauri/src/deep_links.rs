@@ -174,7 +174,7 @@ fn target_in_store(
 ) -> Result<Option<LinkTarget>, String> {
     // A lookup: never the launch checkpoint, which lacks a target made while
     // Tine was closed (a block that got its `id::` after it was written, GH #181).
-    let view = store.view(Purpose::Lookup).map_err(|e| format!("{e:?}"))?;
+    let view = store.view(Purpose::Lookup).map_err(|e| e.to_string())?;
     let mut target = LinkTarget {
         root: root.into(),
         display_root: tine_base::graph_paths::display_graph_path(root),

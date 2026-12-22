@@ -3,7 +3,7 @@ import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { Block, OutlineScopeContext, SurfaceContext } from "./BlockView";
 import { loadSingle } from "../document/workingSet";
-import { pageByName, resetStore, type OutlineScope } from "../document";
+import { loadedPage, resetStore, type OutlineScope } from "../document";
 import { selectBlock, selectedIds, selectionMarkdown } from "../actions";
 import { persistCommentMarginHidden } from "../prefs/commentMarginPref";
 import { endEdit } from "../document/editorController";
@@ -19,7 +19,7 @@ function mount(surface: string, folded = false, zoom = false) {
   loadSingle({ name: "Units", title: "Units", kind: "page", pre_block: null,
     blocks: [b("A"), b("B", [b("B1", [b("B1a")])]), b("D", [b("D1")]), b("E")] });
   const host = document.createElement("div"); document.body.append(host);
-  const scope: OutlineScope = { roots: zoom ? ["B"] : [...pageByName("Units")!.roots], ...(zoom ? { forceExpandedRoot: "B" } : {}) };
+  const scope: OutlineScope = { roots: zoom ? ["B"] : [...loadedPage("Units")!.roots], ...(zoom ? { forceExpandedRoot: "B" } : {}) };
   const dispose = render(() => <SurfaceContext.Provider value={surface}><OutlineScopeContext.Provider value={scope}>
     <For each={scope.roots}>{id => <Block id={id} />}</For>
   </OutlineScopeContext.Provider></SurfaceContext.Provider>, host);

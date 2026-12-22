@@ -4,7 +4,7 @@ import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { endEdit } from "../document/editorController";
 import { initParser } from "../text/parse";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import type { BlockDto, PageDto } from "../types";
 import { Block } from "./BlockView";
@@ -39,7 +39,7 @@ function clickCode(
   const root = document.createElement("div");
   document.body.appendChild(root);
   const dispose = render(() => (
-    <For each={pageByName(init.name)?.roots ?? []}>{(id) => <Block id={id} />}</For>
+    <For each={loadedPage(init.name)?.roots ?? []}>{(id) => <Block id={id} />}</For>
   ), root);
   const code = root.querySelectorAll("pre.code-block > code")[init.card ?? 0]!;
   const target = landOn(code);

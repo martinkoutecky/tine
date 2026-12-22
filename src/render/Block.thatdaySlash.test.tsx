@@ -4,7 +4,7 @@ import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { initParser } from "../text/parse";
 import { startEditing } from "../document/editorController";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { GRAPH_CONFIG_DEFAULTS } from "../graphConfigDefaults.gen";
@@ -25,7 +25,7 @@ it.each([
   startEditing("thatday-host", 8);
   const root = document.createElement("div");
   document.body.append(root);
-  const dispose = render(() => <For each={pageByName(name)?.roots ?? []}>{(id) => <Block id={id} />}</For>, root);
+  const dispose = render(() => <For each={loadedPage(name)?.roots ?? []}>{(id) => <Block id={id} />}</For>, root);
   try {
     const textarea = editorIn(root);
     textarea.focus();

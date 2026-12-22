@@ -3,7 +3,7 @@ import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { initParser } from "../text/parse";
 import { facetsOf } from "../text/facets";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { journalTemplatePage } from "../document/convert";
 import type { BlockDto } from "../types";
@@ -28,7 +28,7 @@ describe("a page built in the window shows its blocks' text-derived facets", () 
     const root = document.createElement("div");
     document.body.appendChild(root);
     const dispose = render(
-      () => <For each={pageByName(title)?.roots ?? []}>{(id) => <Block id={id} />}</For>,
+      () => <For each={loadedPage(title)?.roots ?? []}>{(id) => <Block id={id} />}</For>,
       root,
     );
     try {

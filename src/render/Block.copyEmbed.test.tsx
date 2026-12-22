@@ -11,7 +11,7 @@ import { startEditing } from "../document/editorController";
 import { initParser } from "../text/parse";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
-import { pageByName } from "../document/model";
+import { loadedPage } from "../document/model";
 import type { BlockDto, PageDto } from "../types";
 import { installKeybindings } from "../actions/keybindings";
 import { Block } from "./BlockView";
@@ -41,7 +41,7 @@ function mountEditing() {
   loadSingle(page([targetBlock]));
   startEditing("embed-target", 0);
   return mount(() => (
-    <For each={pageByName("EmbedCopy")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+    <For each={loadedPage("EmbedCopy")?.roots ?? []}>{(id) => <Block id={id} />}</For>
   ));
 }
 

@@ -691,6 +691,7 @@ export interface MessageArgs {
   "diff-rows-show-all-lines": { "line_count": string | number };
   "diff-rows-suggested": {};
   "diff-rows-unchanged": {};
+  "document-block-changed": {};
   "document-create-unreadable": { "hasOwner": number; "name": string | number; "owner": string | number };
   "document-draft-refused": { "name": string | number };
   "document-draft-unwritten": { "name": string | number };
@@ -760,7 +761,7 @@ export interface MessageArgs {
   "editor-block-recording-run-record-again-to-stop": {};
   "editor-block-recording-tap-the-mic-again-to-stop": {};
   "editor-block-selection-formatting": {};
-  "editor-block-skipped-item-folders-and-byte-only-files-over-64-mib-aren-t-pasted": { "count": number };
+  "editor-block-skipped-item-folders-and-oversized-byte-only-files-aren-t-pasted": { "count": number; "mib": string | number };
   "editor-block-template": { "name": string | number };
   "editor-block-the-clipboard-doesn-t-hold-a-link-or-a-block-ref": {};
   "editor-case-sensitive-regular-expression": {};
@@ -1275,6 +1276,7 @@ export interface MessageArgs {
   "help-unbound": {};
   "help-welcome-screen": {};
   "help-works-on-pages-block-references-bullets-and": {};
+  "history-newer-step-on-another-page": { "direction": string | number; "page": string | number };
   "history-redo-skipped-a-block-with-the-same-id": {};
   "history-undo-history-for-this-page-was-discarded-the": {};
   "home-page-couldn-t-open-the-home-page": { "error": string | number; "name": string | number };

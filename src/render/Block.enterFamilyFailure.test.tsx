@@ -54,7 +54,7 @@ vi.mock("../interface/wasm/lsdoc_wasm.js", async (importOriginal) => {
 import { Block } from "./BlockView";
 import { backend } from "../interface/backend";
 import { editingId, endEdit, startEditing } from "../document/editorController";
-import { isDirty, pageByName, redo, resetStore, setRaw, undo, undoTopTag } from "../document";
+import { isDirty, loadedPage, redo, resetStore, setRaw, undo, undoTopTag } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { bindTestHost } from "../document/host/wiring.test.support";
 import { openAsLoaded } from "../components/hostConflict.test.support";
@@ -98,7 +98,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("%s editor: the Enter family comm
         { id: "target", raw, collapsed: false, children: [] }] });
     startEditing("target", caret);
     root = document.createElement("div"); document.body.append(root);
-    dispose = render(() => <For each={pageByName("Third")?.roots ?? []}>{(id) => <Block id={id} />}</For>, root);
+    dispose = render(() => <For each={loadedPage("Third")?.roots ?? []}>{(id) => <Block id={id} />}</For>, root);
     const editor = editorIn(root, "target");
     editor.focus();
     return editor;
@@ -118,7 +118,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("%s editor: the Enter family comm
     for (let i = 0; i < row; i++) editor.keydown({ key: "ArrowDown", code: "ArrowDown", bubbles: true, cancelable: true });
     enter(editor);
   }
-  const roots = () => pageByName("Third")!.roots;
+  const roots = () => loadedPage("Third")!.roots;
   const texts = () => roots().map((id) => doc.byId[id].raw);
   const errors = () => toasts().filter((t) => t.kind === "error");
   const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));

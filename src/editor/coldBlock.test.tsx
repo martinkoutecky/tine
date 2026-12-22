@@ -33,3 +33,26 @@ it("cold capture Block mounts before parser init and publishes identity when rea
     root.remove();
   }
 });
+
+// Quick Capture takes keys before the parser is there: `#` offers nothing yet, and `::` lists the graph's keys.
+it("a cold editor takes a typed trigger without an error", async () => {
+  vi.resetModules();
+  await import("../shell/installRenderSlots");
+  const { backend } = await import("../interface");
+  const { editorCompletions } = await import("./editorCompletions");
+  const { parserReady } = await import("../text/parse");
+  const { createRoot } = await import("solid-js");
+  expect(parserReady()).toBe(false);
+  vi.spyOn(backend(), "queryFacets").mockResolvedValue([["status", []]]);
+  let text = "";
+  const { completion, dispose } = createRoot(dispose => ({ dispose, completion: editorCompletions({
+    id: "scratch", format: () => "md", current: () => true, composing: () => false, suppressTriggers: () => false,
+    text: () => text, selection: () => [text.length, text.length], caret: () => text.length,
+    rawBeforeCommit: () => text, visible: () => text, element: () => document.body, closed: () => {},
+    languagePicker: () => {}, resultTarget: () => undefined,
+  } as unknown as Parameters<typeof editorCompletions>[0]) }));
+  try {
+    for (text of ["#", "#a", "::"]) await completion.updateAutocomplete();
+    expect(completion.acItems().map(item => item.label)).toEqual(["status"]);
+  } finally { dispose(); }
+});

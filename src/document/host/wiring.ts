@@ -33,7 +33,7 @@ import { adoptFoldedPageHeader, pageWritable, reportInvalidPageHeaderOnExit } fr
 import { graphRewriteFrozen, onGraphRewriteThaw } from "../graphRewriteState";
 import { replayObservedChange, type ExternalChangeUi } from "../external";
 import { pageInstanceGeneration, recordOutline, rekeyPageInstance } from "../instance";
-import { doc, loadedPage, loadedPageByPath, pageReadOnly, setPageId } from "../model";
+import { doc, loadedPage, loadedPageByPath, pageReadOnly, setPageId, type SlotName } from "../model";
 import { ownerFileOf } from "../../names";
 import { alwaysAskHolds, draftPinned, ensurePageLoaded, forgetPage, installPageContent, installWindowText, rekeyPageIdentityByPath, reloadDisposition, reportPageLoadRefusal, textPinned } from "../workingSet";
 import { admitRead, invalidatePageRead } from "../readAdmission";
@@ -525,13 +525,15 @@ export async function readUnsavedReport(): Promise<UnsavedReport> {
   }
   const byKey = new Map<string, UnsavedEntry>();
   const listedNames = new Set<string>();
+  const untaken = [...preUntaken, ...localUntakenEntries(c)], untakenNames = new Set(untaken.map((local) => local.name));
   for (const h of hostPages) {
     const name = c.nameOfKey(h.key) ?? loadedPageByPath(h.path)?.name ?? h.path;
-    const state: UnsavedState = h.conflict ? "Conflict" : h.failing ? "Not saved" : "Saving";
+    // Input the host has not taken is not being saved, whatever older text it is saving.
+    const state: UnsavedState = h.conflict ? "Conflict" : h.failing || untakenNames.has(name) ? "Not saved" : "Saving";
     byKey.set(h.key, { name, state, path: h.path, page: pageToDto(name) });
     listedNames.add(name);
   }
-  for (const local of [...preUntaken, ...localUntakenEntries(c)]) {
+  for (const local of untaken) {
     if (listedNames.has(local.name)) continue;
     const key = c.keyOf(local.name) ?? local.path ?? local.name;
     if (byKey.has(key)) continue;
@@ -616,7 +618,7 @@ function reportProblems(c: HostClient | null, names: string[]): void {
 // ------------------------------------------------------------------ edits
 
 /** The dirty funnel: every programmatic page mutation, with its edit kinds. */
-export function markDirty(name: string, kinds: EditKind | EditKinds): void {
+export function markDirty(name: SlotName, kinds: EditKind | EditKinds): void {
   const page = loadedPage(name);
   if (!page || pageReadOnly(page) || page.guide || deletedPages.has(name)) return;
   notifyDocumentChange({ kind: "input", page: name });
@@ -754,12 +756,12 @@ export function refuseConflictedMove(pages: Iterable<string>): boolean {
 
 /** Watch whether Tine's own save writes a version of `name` that held the blocks
  * `ids` (`HostClient.watchBlocks`). Null when no client is bound. */
-export function watchCapture(name: string, ids: readonly string[]): BlockWatch | null {
+export function watchCapture(name: SlotName, ids: readonly string[]): BlockWatch | null {
   return host()?.watchBlocks(name, ids) ?? null;
 }
 
 /** Send the page's input and wait until the host published it (`settle`). */
-export async function flushPage(name: string): Promise<boolean> {
+export async function flushPage(name: SlotName): Promise<boolean> {
   const c = host();
   if (!c) return !early.has(name);
   return settle(c, [name], { noConflict: true });

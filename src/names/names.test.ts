@@ -7,8 +7,8 @@ import {
   tagMemberKey, tags,
   type BoundPage, type BrandedPageTarget, type CaptureCommand,
   type ExactAuthoredId, type FileTarget, type FilterAddress,
-  type PageKey,
 } from "./index";
+import type { PageKey } from "../pageIdentity";
 
 describe("src/names private brands and negative construction checks", () => {
   it("rejects forged object literals at compile time", () => {

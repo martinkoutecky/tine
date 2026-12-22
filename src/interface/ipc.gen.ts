@@ -412,6 +412,7 @@ view_rev: GraphRev | null,
  */
 unreadable?: Array<string>, };
 export type Field = string;
+export type FilePurpose = "link" | "link-agreed" | "link-agreed-remember";
 export type FileRev = string;
 export type Filter = { "kind": "and", items: Array<Filter>, } | { "kind": "or", items: Array<Filter>, } | { "kind": "not", inner: Filter, } | { "kind": "leaf", leaf: Leaf, } | { "kind": "off", inner: Filter, } | { "kind": "raw", text: string, 
 /**
@@ -1047,6 +1048,8 @@ file: string,
  */
 reason: string, };
 export type MouseHistoryDirection = "back" | "forward";
+export type NameAnswer = { "kind": "existing", id: PageId, others: Array<PageId>, destination: NameDestination | null, day: number | null, } | { "kind": "alias", owners: Array<PageId>, destination: NameDestination | null, day: number | null, } | { "kind": "absent", id: PageId, day: number | null, } | { "kind": "unknown" };
+export type NameDestination = { path: PageId, title: string, kind: PageKind, day: number | null, diagnostic?: string, };
 export type NearDir = "out" | "in" | "both";
 export type NoCurrentPage = "no-owner-endpoint" | "no-focused-window" | "not-page" | "journals";
 export type ObjectiveMatchClass = "exact" | "prefix" | "substring" | "fuzzy" | "transliteration" | "body_evidence";
@@ -2300,7 +2303,7 @@ export interface Commands {
   close_graph_window: { args: Record<string, never>; result: void };
   close_search_workspace: { args: { workspace: string }; result: void };
   conflict_inventory: { args: Record<string, never>; result: ConflictInventory };
-  copy_asset_file_to_clipboard: { args: { name: string }; result: void };
+  copy_asset_file_to_clipboard: { args: { name: string }; result: boolean };
   copy_guide_into_graph: { args: { title: string }; result: GuideCopyResult };
   copy_image_to_clipboard: { args: Uint8Array | { bytesB64: string }; result: void };
   create_graph: { args: { dir: string; name: string }; result: CreatedGraph };
@@ -2389,8 +2392,8 @@ export interface Commands {
   merge_pages: { args: { src: string; dst: string; saveFirst?: string | null }; result: void };
   name_snapshot: { args: Record<string, never>; result: string };
   open_asset: { args: { name: string }; result: void };
-  open_external: { args: { url: string; confirmedScheme?: string | null; purpose?: string | null; show?: number | null }; result: void };
-  open_graph_file: { args: { path: string; purpose?: string | null }; result: void };
+  open_external: { args: { url: string; confirmedScheme?: string | null; purpose?: FilePurpose | null; show?: number | null }; result: void };
+  open_graph_file: { args: { path: string; purpose?: FilePurpose | null }; result: void };
   open_graph_window: { args: { path: string }; result: LoadGraphResult };
   open_page_file: { args: { name: string; kind: PageKind; path?: string | null; reveal: boolean }; result: void };
   open_pdf: { args: { pdf: string; label: string }; result: PdfState };
@@ -2450,7 +2453,7 @@ export interface Commands {
   read_clipboard_image: { args: Record<string, never>; result: ArrayBuffer };
   read_css_file: { args: { global: boolean }; result: CssFile };
   read_custom_css: { args: Record<string, never>; result: string };
-  read_external_pdf: { args: { url: string; purpose?: string | null }; result: ArrayBuffer };
+  read_external_pdf: { args: { url: string; purpose?: FilePurpose | null }; result: ArrayBuffer };
   read_highlights: { args: { pdf: string }; result: Array<Highlight> };
   read_journal_file: { args: { name: string }; result: string };
   read_local_image: { args: { path: string }; result: ArrayBuffer };
@@ -2804,7 +2807,7 @@ export async function invokeNativeShowKeyboard(): Promise<void> {
 export const COMMAND_POLICY = {
   ordered: new Set(["approve_external_assets", "capture_import_asset", "capture_save_asset", "clear_diagnostics", "create_graph", "create_written_page", "diagnostic_session_active", "dismiss_defender_hint", "empty_asset_trash", "forget_known_graph", "import_asset", "import_native_capture", "install_plugin", "page_close", "page_discard", "page_move", "page_open", "page_submit", "resolve_sync_conflict", "rollback_pdf_area_image", "save_asset", "save_pdf_area_image", "save_workspaces", "set_app_bool", "set_app_string", "set_backup_keep", "set_capture_enter_files", "set_default_home", "set_default_journal_template", "set_doc_mode_enter_for_new_block", "set_enable_tooltip", "set_favorites", "set_guide_announced", "set_journal_title_format", "set_logical_outdenting", "set_plugin_enabled", "set_preferred_format", "set_preferred_workflow", "set_show_brackets", "set_smooth_scroll", "set_start_of_week", "set_timetracking_enabled", "set_ui_locale", "set_watch_mode", "store_plugin_registry_cache", "trash_journal_file", "trash_sync_conflict", "uninstall_plugin"]) as ReadonlySet<string>,
   refreshRead: new Set(["block_referrers", "get_backlink_filter_context", "get_backlinks", "get_unlinked_refs", "journal_content_days", "journal_feed_page", "list_template_names", "list_templates", "page_backlink_counts", "page_icons", "page_modified", "preview_block", "query_parse", "query_registry", "query_run", "resolve_blocks", "run_graph_search"]) as ReadonlySet<string>,
-  diagnostic: new Set(["clear_diagnostics", "debug_info", "debug_log", "diagnostic_frontend_event", "diagnostic_ipc_event", "diagnostic_report", "diagnostic_session_active", "diagnostic_timing_event", "save_diagnostic_report"]) as ReadonlySet<string>,
+  diagnostic: new Set(["clear_diagnostics", "debug_info", "debug_log", "diagnostic_frontend_event", "diagnostic_ipc_event", "diagnostic_report", "diagnostic_session_active", "diagnostic_timing_event", "diagnostic_workspace_open", "save_diagnostic_report"]) as ReadonlySet<string>,
   timed: new Set(["get_backlinks", "get_page", "get_page_by_path", "journal_feed_page", "page_inventory", "search"]) as ReadonlySet<string>,
   sync: new Set(["app_architecture", "app_platform", "apply_spellcheck", "bench_event", "cancel_graph_verification", "capture_frontend_ready", "capture_graph_binding", "capture_receipt", "capture_target", "close_graph_window", "close_search_workspace", "debug_info", "debug_log", "default_graph_parent", "detect_media_editor", "diagnostic_frontend_event", "diagnostic_ipc_event", "diagnostic_timing_event", "get_app_bool", "get_app_string", "get_backup_keep", "get_capture_enter_files", "get_link_first_match", "get_smooth_scroll", "get_watch_mode", "gpu_env", "guide_pages", "handoff_tine_link", "inspect_graph_access", "legacy_drafts_file", "list_installed_plugins", "list_known_graphs", "load_plugin_registry_cache", "load_session", "load_workspaces", "local_clock", "owner_current_page_answer", "owner_flush_answer", "quick_share_connect_cancel", "quick_share_connect_status", "quick_share_copy_link", "quick_share_discard", "read_plugin_entry", "request_app_quit", "startup_graph_path", "stream_asset_path", "take_data_home_fallback_notice", "take_identifier_migration_notice", "take_tine_links", "tine_open_devtools", "verify_plugin_registry", "watcher_latency_recent", "workspace_window_destroy", "workspace_window_prepare"]) as ReadonlySet<string>,
 } as const;

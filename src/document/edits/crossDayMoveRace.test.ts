@@ -4,7 +4,7 @@
 // target day holds the same block twice (duplicate content, duplicate `id::`).
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { initParser } from "../../text/parse";
-import { appendFeed, loadFeed, moveBlockFeed, pageByName, resetStore, setFeedExtender } from "../index";
+import { appendFeed, loadFeed, moveBlockFeed, loadedPage, resetStore, setFeedExtender } from "../index";
 import { moveSelectionItems, selectBlock } from "../../actions";
 import { pageToDto } from "../convert";
 import { doc } from "../model";
@@ -15,7 +15,7 @@ import { bindTestHost } from "../host/wiring.test.support";
 let serial = 0;
 const block = (raw: string): BlockDto => ({ id: `cd-${++serial}`, raw, collapsed: false, children: [] });
 const day = (name: string, raws: string[]): PageDto => ({ name, title: name, kind: "journal", pre_block: null, blocks: raws.map(block) });
-const roots = (name: string) => pageByName(name)?.roots.map((id) => doc.byId[id].raw) ?? [];
+const roots = (name: string) => loadedPage(name)?.roots.map((id) => doc.byId[id].raw) ?? [];
 
 function deferredExtender() {
   const waiters: Array<() => void> = [];
@@ -36,7 +36,7 @@ afterEach(() => { setFeedExtender(null); vi.restoreAllMocks(); });
 describe("a cross-day move re-plans after its await (master H3)", () => {
   it("two quick selection nudges past the loaded feed move the blocks once", async () => {
     loadFeed([day("Today", ["a", "b"])]);
-    const [, last] = pageByName("Today")!.roots;
+    const [, last] = loadedPage("Today")!.roots;
     selectBlock(last);
     const release = deferredExtender();
     const first = moveSelectionItems(1);
@@ -50,7 +50,7 @@ describe("a cross-day move re-plans after its await (master H3)", () => {
 
   it("two quick single-block nudges past the loaded feed move the block once", async () => {
     loadFeed([day("Today", ["a", "b"])]);
-    const [, last] = pageByName("Today")!.roots;
+    const [, last] = loadedPage("Today")!.roots;
     const release = deferredExtender();
     const first = moveBlockFeed(last, 1);
     const second = moveBlockFeed(last, 1);

@@ -5,7 +5,7 @@ import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { editingId, endEdit } from "../document/editorController";
 import { initParser } from "../text/parse";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { setToasts, toasts } from "../toasts";
 import { current } from "../navigation";
@@ -79,7 +79,7 @@ function mount(page = "HostPage") {
   const root = document.createElement("div");
   document.body.appendChild(root);
   const dispose = render(() => (
-    <For each={pageByName(page)?.roots ?? []}>{(id) => <Block id={id} />}</For>
+    <For each={loadedPage(page)?.roots ?? []}>{(id) => <Block id={id} />}</For>
   ), root);
   return { root, dispose };
 }
@@ -109,8 +109,8 @@ describe.each<EditorKind>(["textarea", "cm6"])("move notice for moves the view c
     const { root, dispose } = mount();
     try {
       await editAndMoveUp(root, `.embed-block [data-block-id="target"]`, "target");
-      await vi.waitFor(() => expect(pageByName("HostPage")!.roots).toEqual(["host", "above", "below"]));
-      expect(pageByName("Src")!.roots).toEqual(["first", "target"]);
+      await vi.waitFor(() => expect(loadedPage("HostPage")!.roots).toEqual(["host", "above", "below"]));
+      expect(loadedPage("Src")!.roots).toEqual(["first", "target"]);
       expect(editingId()).toBe("target");
       await new Promise((r) => setTimeout(r, 20));
       expect(toasts()).toEqual([]);
@@ -125,7 +125,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("move notice for moves the view c
     const { root, dispose } = mount("PageHost");
     try {
       await editAndMoveUp(root, `[data-block-id="phost"] [data-block-id="target"]`, "target");
-      await vi.waitFor(() => expect(pageByName("Src")!.roots).toEqual(["target", "first"]));
+      await vi.waitFor(() => expect(loadedPage("Src")!.roots).toEqual(["target", "first"]));
       const notice = await vi.waitFor(() => {
         const toast = toasts().find((t) => t.message.includes("Src"));
         expect(toast).toBeDefined();
@@ -145,7 +145,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("move notice for moves the view c
     const { root, dispose } = mount();
     try {
       await editAndMoveUp(root, `.embed-block [data-block-id="c2"]`, "c2");
-      await vi.waitFor(() => expect(pageByName("Src") && root.querySelector(".embed-block")).toBeTruthy());
+      await vi.waitFor(() => expect(loadedPage("Src") && root.querySelector(".embed-block")).toBeTruthy());
       await vi.waitFor(() => expect(["c2", "c1"]).toEqual(
         [...root.querySelectorAll('.embed-block [data-block-id="target"] .block-children > [data-block-id]')].map((el) => el.getAttribute("data-block-id")),
       ));
@@ -161,7 +161,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("move notice for moves the view c
     const { root, dispose } = mount();
     try {
       await editAndMoveUp(root, `[data-block-id="below"]`, "below");
-      await vi.waitFor(() => expect(pageByName("HostPage")!.roots).toEqual(["above", "below", "host"]));
+      await vi.waitFor(() => expect(loadedPage("HostPage")!.roots).toEqual(["above", "below", "host"]));
       await new Promise((r) => setTimeout(r, 20));
       expect(toasts()).toEqual([]);
     } finally {

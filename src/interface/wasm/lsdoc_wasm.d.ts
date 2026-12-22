@@ -140,6 +140,11 @@ export function highlight_page_name(asset_key: string): string;
 export function install_panic_hook(): void;
 
 /**
+ * Whether `id` has the one shape a block reference can name (`AuthoredId::parse`).
+ */
+export function is_block_id(id: string): boolean;
+
+/**
  * OG built-ins excluded from default query-table property columns.
  */
 export function is_og_built_in_property(key: string): boolean;
@@ -479,6 +484,11 @@ export function search_substring_spans_json(text: string, needle: string, limit:
 export function split_linkable_property(value: string): string[];
 
 /**
+ * How a tag naming `name` is written (`tine_text::tags::tag_for`).
+ */
+export function tag_for(name: string): string;
+
+/**
  * Fold a JS-trimmed tag spelling for facet/sheet membership via `tine_text::tags::fold`.
  */
 export function tag_member_key(trimmed: string): string;
@@ -492,13 +502,6 @@ export function tag_members(candidates: string[]): string[];
  * The checkbox a task marker draws: true checked, false empty, undefined none.
  */
 export function task_checkbox_state(marker: string): boolean | undefined;
-
-/**
- * Tine's legacy property-key spellings, `[[legacy, canonical], …]` as JSON:
- * the ONE alias table (`tine_text::tine_keys`, D-20261102-PNS), so the
- * window reads the stable `tine/…` markers exactly as the backend does.
- */
-export function tine_key_aliases(): string;
 
 /**
  * Set or clear a block's own numbered-list property.
@@ -532,6 +535,7 @@ export interface InitOutput {
     readonly highlight_page_asset: (a: number, b: number) => [number, number];
     readonly highlight_page_name: (a: number, b: number) => [number, number];
     readonly install_panic_hook: () => void;
+    readonly is_block_id: (a: number, b: number) => number;
     readonly is_og_built_in_property: (a: number, b: number) => number;
     readonly is_query_macro_name: (a: number, b: number) => number;
     readonly is_render_hidden_prop: (a: number, b: number, c: number, d: number, e: number) => number;
@@ -598,10 +602,10 @@ export interface InitOutput {
     readonly search_spans_json: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
     readonly search_substring_spans_json: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number];
     readonly split_linkable_property: (a: number, b: number) => [number, number];
+    readonly tag_for: (a: number, b: number) => [number, number];
     readonly tag_member_key: (a: number, b: number) => [number, number];
     readonly tag_members: (a: number, b: number) => [number, number];
     readonly task_checkbox_state: (a: number, b: number) => number;
-    readonly tine_key_aliases: () => [number, number];
     readonly with_own_numbered: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;

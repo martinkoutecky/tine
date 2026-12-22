@@ -9,7 +9,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { render } from "solid-js/web";
 import { backend } from "./interface/backend";
 import { initParser } from "./text/parse";
-import { flushPage, loadFeed, pageByName, readUnsavedReport, resetStore, setRaw } from "./document";
+import { flushPage, loadFeed, loadedPage, readUnsavedReport, resetStore, setRaw } from "./document";
 import { bindTestHost, submittedPages, type TestHost } from "./document/host/wiring.test.support";
 import { startEditing } from "./document/editorController";
 import { safeClose } from "./App";
@@ -105,6 +105,25 @@ describe("unsaved-changes recovery (GH #540)", () => {
     }
   });
 
+  it("claims nothing before the host's first answer", async () => {
+    let answer!: (pages: { key: string; path: string; recovered: boolean; conflict: boolean; failing: boolean }[]) => void;
+    vi.spyOn(backend(), "pageUnsaved").mockImplementation(() => new Promise((resolve) => { answer = resolve; }));
+    reviewToasts()[0].action!.run();
+    const root = document.createElement("div");
+    document.body.appendChild(root);
+    const dispose = render(() => <UnsavedRecovery />, root);
+    try {
+      await vi.waitFor(() => expect(answer).toBeDefined());
+      expect(root.textContent).toContain("Loading…");
+      expect(root.textContent).not.toContain("No pending page drafts");
+      answer([{ key: PATH, path: PATH, recovered: false, conflict: false, failing: true }]);
+      await vi.waitFor(() => expect(root.querySelector("h3")?.textContent).toBe("P — Not saved"));
+      expect(root.textContent).not.toContain("Loading…");
+    } finally {
+      dispose();
+    }
+  });
+
   it("a crash-recovery copy the host cannot write is one sticky error that leads to the panel", async () => {
     host.notice(PATH, { failures: 0, saveError: false, draftError: true }, { version: 2, risk: true });
     host.notice(PATH, { failures: 0, saveError: false, draftError: true }, { version: 2, risk: true });
@@ -130,7 +149,17 @@ describe("unsaved-changes recovery (GH #540)", () => {
     expect(unsavedRecoveryOpen()).toBe(true);
     resetStore(); // graph switch
     expect(unsavedRecoveryOpen()).toBe(false);
-    expect(pageByName("P")).toBeUndefined();
+    expect(loadedPage("P")).toBeUndefined();
+  });
+
+  it("input the host has not taken is not saved, whatever older text it is saving", async () => {
+    vi.spyOn(backend(), "pageUnsaved").mockResolvedValue([
+      { key: PATH, path: PATH, recovered: false, conflict: false, failing: false },
+    ]);
+    const states = async () => (await readUnsavedReport()).entries.map((entry) => [entry.name, entry.state]);
+    expect(await states()).toEqual([["P", "Saving"]]);
+    setRaw("p1", "typed since");
+    expect(await states()).toEqual([["P", "Not saved"]]);
   });
 
   it("includes host-held unopened recovered drafts via page_unsaved (c11)", async () => {

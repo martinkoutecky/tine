@@ -39,7 +39,7 @@ function editor(capture = false) {
     suppressTriggers: () => false, text: () => raw, selection: () => [raw.length, raw.length],
     caret: () => raw.length, rawBeforeCommit: () => "baseline [[Keep]]", visible: () => raw,
     stageDelete: () => ({ raw, write: vi.fn() }), apply: vi.fn(), replace: vi.fn(), afterEdit: callback => callback(), languagePicker: vi.fn(),
-    closed: vi.fn(), element: () => document.createElement("textarea"), resultTarget: () => undefined,
+    closed: vi.fn(), element: () => document.createElement("textarea"),
     openJournal: vi.fn(), assets: { uploadAsset: vi.fn(), desktopVoiceMemoToggle: vi.fn(), createDrawioDiagram: vi.fn() },
     ...(capture ? { quickSwitch: (q: string, limit: number) => backend().captureQuickSwitch(q, limit) } : {}),
   };

@@ -18,7 +18,7 @@
  * order, always including descendants. O(selected subtree bytes);
  * an empty selection returns an empty string; no save or undo side effects.
  * `ownSelectionSurface(key, route?, parent?, options?)` registers a view.
- * PageView supplies route equality and an embed its host block and source text. A
+ * PageView supplies route equality and an embed its source observer. A
  * block selection ends with any registered ancestor. A sheet uses the
  * outermost place and its route. Registration costs O(1), plus notifications.
  * `selectBlock` and `selectBlockSubtree` capture O(nesting) ancestry once.
@@ -35,7 +35,7 @@
  * The cell selection: `cellSel(gridId?)` is the selected cells (a cell, range or seam) or null; with a grid id it
  * wakes only that grid's readers. `selectCells(sel)` installs one: the block selection is cleared and the edit ends
  * first. A registered cell survives redraw under the same place and route. Departure ends it, and so does an
- * enclosing embed's text leaving its host block. Initial capture costs O(nesting).
+ * enclosing embed's text leaving its block or page property. Initial capture costs O(nesting).
  * `replaceCellSelection` re-anchors it with no transition. `clearCellSelection` clears it. A block selection
  * clears it. `cellOwner(cell)` is a cell's edit owner key: an edit that starts under
  * an owner without its `sheet:` prefix clears the cell selection. `cellIsSelected`, `cellIsInRange` and `cellIsInLegacyRange` say which

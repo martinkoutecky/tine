@@ -10,7 +10,7 @@ vi.unmock("../editor/cm6Setting");
 
 import { Block, SurfaceContext } from "./BlockView";
 import { backend } from "../interface/backend";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { endEdit, startEditing } from "../document/editorController";
 import { maybeEditorIn } from "../tests/editorDriver";
@@ -56,7 +56,7 @@ it.each([false, true])("the first editor waits for the stored CM6 choice %s", as
     blocks: [{ id: "only", raw: "hello", collapsed: false, children: [] }] });
   const host = document.createElement("div"); document.body.append(host);
   dispose = render(() => <SurfaceContext.Provider value="main">
-    <For each={pageByName("Slow load")?.roots}>{id => <Block id={id} />}</For>
+    <For each={loadedPage("Slow load")?.roots}>{id => <Block id={id} />}</For>
   </SurfaceContext.Provider>, host);
   await flush();
   startEditing("only", 0, null);
@@ -80,7 +80,7 @@ it("opens at once with the current engine when nothing is being read", async () 
     blocks: [{ id: "q", raw: "hello", collapsed: false, children: [] }] });
   const host = document.createElement("div"); document.body.append(host);
   dispose = render(() => <SurfaceContext.Provider value="main">
-    <For each={pageByName("Quiet")?.roots}>{id => <Block id={id} />}</For>
+    <For each={loadedPage("Quiet")?.roots}>{id => <Block id={id} />}</For>
   </SurfaceContext.Provider>, host);
   startEditing("q", 0, null);
   await flush();

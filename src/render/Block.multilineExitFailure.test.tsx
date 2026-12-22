@@ -46,7 +46,7 @@ vi.mock("../interface/wasm/lsdoc_wasm.js", async (importOriginal) => {
 
 import { Editor } from "../editor/ClassicBlockEditor";
 import { editingId, endEdit, startEditing } from "../document/editorController";
-import { isDirty, pageByName, redo, resetStore, setRaw, undo, undoTopTag } from "../document";
+import { isDirty, loadedPage, redo, resetStore, setRaw, undo, undoTopTag } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { initParser } from "../text/parse";
@@ -117,7 +117,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("the double-Enter exit on the %s 
     window.addEventListener("error", onError);
     try { return editor.keydown({ key: "Enter", bubbles: true, cancelable: true }); } finally { window.removeEventListener("error", onError); }
   };
-  const roots = () => pageByName("Third")!.roots;
+  const roots = () => loadedPage("Third")!.roots;
 
   it.each(cases)("$kind: a failed exit changes nothing, in the editor or in the block, and says so", (c) => {
     const { editor, root } = mount(c);

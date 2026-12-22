@@ -6,7 +6,7 @@ import { captureBinding, invalidateBinding } from "../binding";
 import { applyGraphConfigChange } from "../graph";
 import { graphConfigUnreadable, setGraphConfigProblem } from "../graphConfig";
 import { graphMeta, setGraphMeta } from "../graphSession";
-import { blockPageReadOnly, pageByName, resetStore, setRaw, node } from "../document";
+import { blockPageReadOnly, loadedPage, resetStore, setRaw, node } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { closeSettings, openSettings, setRightSidebar } from "../ui";
@@ -58,7 +58,7 @@ it.each(["md", "org"] as const)("Hl2_0: an open-time config restriction names co
 
 it("Hl2_0: live failure shows one notice, blocks editing everywhere, and repair clears it without fetching pages", async () => {
   const view = await mount();
-  const before = pageByName(dto.name);
+  const before = loadedPage(dto.name);
   try {
     expect(blockPageReadOnly("witness-block")).toBe(false);
     publish(problem, 42);
@@ -83,7 +83,7 @@ it("Hl2_0: live failure shows one notice, blocks editing everywhere, and repair 
     expect(view.root.querySelector('.settings-modal [role="alert"]')).toBeNull();
     expect(view.root.querySelector(".toast-error")).toBeNull();
     expect(blockPageReadOnly("witness-block")).toBe(false);
-    expect(pageByName(dto.name)).toBe(before);
+    expect(loadedPage(dto.name)).toBe(before);
     expect(view.read).not.toHaveBeenCalled();
     setRaw("witness-block", "recovered edit");
     expect(node("witness-block").raw).toBe("recovered edit");

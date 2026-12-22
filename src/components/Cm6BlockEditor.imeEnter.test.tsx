@@ -7,7 +7,7 @@ vi.hoisted(() => Object.defineProperty(navigator, "vendor", { configurable: true
 
 import { Cm6BlockEditor } from "../editor/Cm6BlockEditor";
 import { endEdit, startEditing } from "../document/editorController";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { focusedEditorCommandBridge } from "../actions/editorCommandBridge";
@@ -42,7 +42,7 @@ it("splits once when an ordinary Enter follows compositionend immediately, witho
     view.contentDOM.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
     view.contentDOM.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "한" }));
     expect(enter(view).defaultPrevented).toBe(true);
-    const roots = pageByName("IME Enter")!.roots;
+    const roots = loadedPage("IME Enter")!.roots;
     expect(roots).toHaveLength(2);
     expect(roots.map(id => doc.byId[id].raw)).toEqual(["enter 한", " tail"]);
   } finally { dispose(); }
@@ -57,7 +57,7 @@ it.each([
     view.contentDOM.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
     expect(enter(view, init).defaultPrevented).toBe(false);
     view.contentDOM.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "한" }));
-    expect(pageByName("IME Enter")!.roots).toEqual(["ime-enter"]);
+    expect(loadedPage("IME Enter")!.roots).toEqual(["ime-enter"]);
     expect(doc.byId["ime-enter"].raw).toBe("enter 한 tail");
     expect(view.state.doc.toString()).toBe("enter 한 tail");
   } finally { dispose(); }
@@ -69,7 +69,7 @@ it("preserves legacy 229 protection even when compositionend arrives before keyd
     view.contentDOM.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
     view.contentDOM.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "한" }));
     expect(enter(view, { keyCode: 229 }).defaultPrevented).toBe(false);
-    expect(pageByName("IME Enter")!.roots).toEqual(["ime-enter"]);
+    expect(loadedPage("IME Enter")!.roots).toEqual(["ime-enter"]);
     expect(view.state.doc.toString()).toBe("enter 한 tail");
   } finally { dispose(); }
 });

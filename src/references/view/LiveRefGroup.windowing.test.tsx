@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { backend } from "../../interface/backend";
-import { ensurePageLoaded, node, pageByName, resetStore } from "../../document";
+import { ensurePageLoaded, node, loadedPage, resetStore } from "../../document";
 import { endEdit } from "../../document/editorController";
 import { closeInPageFind, openInPageFind } from "../../inpageFind";
 import { resetNearObserverForTests } from "../../lazyObserve";
@@ -112,7 +112,7 @@ it("drops an obsolete in-flight source read before document admission after a ju
     await vi.waitFor(() => expect(answer).toBeDefined());
     Observer.near(group, false); answer(page(0));
     await new Promise(resolve => setTimeout(resolve, 100));
-    expect(pageByName("Source 0")).toBeUndefined();
+    expect(loadedPage("Source 0")).toBeUndefined();
   } finally { dispose(); }
 });
 it("does not restore visited groups, or admit unseen ones, when Find opens", async () => {
@@ -142,7 +142,7 @@ it("pins a native text selection and drag until the interaction ends", async () 
     expect(group.querySelector(".ls-block")).not.toBeNull();
     expect(group.contains(range.startContainer)).toBe(true);
     for (let i = 1; i <= 90; i++) ensurePageLoaded(page(i));
-    expect(pageByName("Source 0")).toBeDefined();
+    expect(loadedPage("Source 0")).toBeDefined();
     expect(group.querySelector('[data-block-id="hit-0"] .block-content')).toBe(text);
     text.dispatchEvent(new Event("pointerdown", { bubbles: true }));
     document.getSelection()!.removeAllRanges(); document.dispatchEvent(new Event("selectionchange"));

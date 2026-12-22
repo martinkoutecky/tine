@@ -10,7 +10,7 @@ import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { initParser } from "../text/parse";
-import { loadFeed, pageByName, resetStore } from "../document";
+import { loadFeed, loadedPage, resetStore } from "../document";
 import { doc } from "../document/model";
 import { setGraphMeta } from "../graphSession";
 import { editingId, endEdit } from "../document/editorController";
@@ -84,7 +84,7 @@ async function mountHost(raw: string, foreignSelector: string): Promise<HTMLElem
   vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([{ page: "Foreign", kind: "page", blocks: [{ ...target, children: [] }] }]) });
   const root = document.createElement("div");
   document.body.append(root);
-  cleanup.push(render(() => <For each={pageByName("Host")?.roots}>{id => <Block id={id} />}</For>, root));
+  cleanup.push(render(() => <For each={loadedPage("Host")?.roots}>{id => <Block id={id} />}</For>, root));
   cleanup.push(installKeybindings());
   await vi.waitFor(() => expect(content().querySelector(`${foreignSelector} pre.code-block .code-text`)?.textContent).toContain("zzzzzz"));
   await vi.waitFor(() => expect(authoredText("abcdef")).not.toBeNull());
@@ -329,7 +329,7 @@ async function mountForeign(c: ForeignCase): Promise<void> {
   vi.spyOn(backend(), "getPage").mockResolvedValue(foreign as never);
   const root = document.createElement("div");
   document.body.append(root);
-  cleanup.push(render(() => <For each={pageByName("Host")?.roots}>{id => <Block id={id} />}</For>, root));
+  cleanup.push(render(() => <For each={loadedPage("Host")?.roots}>{id => <Block id={id} />}</For>, root));
   cleanup.push(installKeybindings());
   await vi.waitFor(() => expect(textUnder(c.marker, "zzzzzz")).not.toBeNull());
 }

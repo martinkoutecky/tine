@@ -8,7 +8,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { initParser } from "../text/parse";
 import { backend } from "../interface/backend";
-import { ensureEmptyBlock, ensurePageLoaded, flushAll, isDirty, loadFeed, pageByName, pinPageWhileDrafting, resetStore, setRaw } from "./index";
+import { ensureEmptyBlock, ensurePageLoaded, flushAll, isDirty, loadFeed, loadedPage, pinPageWhileDrafting, resetStore, setRaw } from "./index";
 import { loadSingle, reloadDisposition, reloadPageIfStillSafe, registerPaneRouteProvider } from "./workingSet";
 import { doc } from "./model";
 import { editingId, endEdit, startEditing } from "./editorController";
@@ -22,7 +22,7 @@ const block = (raw: string): BlockDto => ({ id: `rg-${++serial}`, raw, collapsed
 const page = (name: string, raws: string[], id = `pages/${name}.md`): PageDto & { id: string; rev: string } => ({
   id, name, title: name, kind: "page", pre_block: null, rev: `rev-${serial}`, blocks: raws.map(block),
 });
-const raws = (name: string) => pageByName(name)?.roots.map((id) => doc.byId[id].raw) ?? [];
+const raws = (name: string) => loadedPage(name)?.roots.map((id) => doc.byId[id].raw) ?? [];
 
 let unpin: (() => void) | null = null;
 let host: TestHost;
@@ -44,13 +44,13 @@ afterEach(() => {
  *  takes the component-local draft pin (Block.tsx). */
 const drafts: Array<[string, (name: string) => void]> = [
   ["a component-local draft (title rename, sheet cell, IME composition)", (name) => { unpin = pinPageWhileDrafting(() => name); }],
-  ["an unsaved edit", (name) => setRaw(pageByName(name)!.roots[0], "typed but not saved")],
+  ["an unsaved edit", (name) => setRaw(loadedPage(name)!.roots[0], "typed but not saved")],
 ];
 /** Holds of the name slot and the working set, not of the file's content: an
  *  open editor (its typing is already in the store) is one too. */
 const slotHolds: Array<[string, (name: string) => void]> = [
   ...drafts,
-  ["an active block editor", (name) => startEditing(pageByName(name)!.roots[0], 0)],
+  ["an active block editor", (name) => startEditing(loadedPage(name)!.roots[0], 0)],
 ];
 
 describe.each(drafts)("a page holding %s is never replaced", (_label, hold) => {
@@ -58,9 +58,9 @@ describe.each(drafts)("a page holding %s is never replaced", (_label, hold) => {
     loadFeed([page("Journal", ["j"])]);
     ensurePageLoaded(page("P", ["mine"]));
     hold("P");
-    const before = pageByName("P");
+    const before = loadedPage("P");
     loadSingle(page("P", ["disk"]));
-    expect(pageByName("P")).toBe(before);
+    expect(loadedPage("P")).toBe(before);
     expect(raws("P")).not.toEqual(["disk"]);
   });
 
@@ -86,7 +86,7 @@ describe.each(slotHolds)("a page holding %s keeps its name slot and stays loaded
     ensurePageLoaded(page("P", ["mine"]));
     hold("P");
     ensurePageLoaded(page("P", ["other file"], "pages/elsewhere/P.md"));
-    expect(pageByName("P")!.id).toBe("pages/P.md");
+    expect(loadedPage("P")!.id).toBe("pages/P.md");
     expect(raws("P")).not.toEqual(["other file"]);
   });
 
@@ -95,7 +95,7 @@ describe.each(slotHolds)("a page holding %s keeps its name slot and stays loaded
     ensurePageLoaded(page("P", ["mine"]));
     hold("P");
     for (let i = 0; i < 90; i++) ensurePageLoaded(page(`Filler ${i}`, ["x"]));
-    expect(pageByName("P")).toBeDefined();
+    expect(loadedPage("P")).toBeDefined();
   });
 
   it("when the pane showing it closes", () => {
@@ -106,7 +106,7 @@ describe.each(slotHolds)("a page holding %s keeps its name slot and stays loaded
     hold("P");
     routes = []; // the pane closed; its page is no longer routed anywhere
     for (let i = 0; i < 90; i++) ensurePageLoaded(page(`Filler ${i}`, ["x"]));
-    expect(pageByName("P")).toBeDefined();
+    expect(loadedPage("P")).toBeDefined();
   });
 });
 
@@ -123,7 +123,7 @@ describe("a same-file reload while a block is open in the editor", () => {
   const open = async (raws: string[], at: number) => {
     loadFeed([page("Journal", ["j"])]);
     ensurePageLoaded(page("P", raws));
-    startEditing(pageByName("P")!.roots[at], 1);
+    startEditing(loadedPage("P")!.roots[at], 1);
     await vi.waitFor(() => expect(backend().pageOpen).toHaveBeenCalled());
     await new Promise((resolve) => setTimeout(resolve, 0));
   };
@@ -152,7 +152,7 @@ describe("a same-file reload while a block is open in the editor", () => {
     await open(["a", `b\nid:: ${ID}`], 1);
     pushed([`b\nid:: ${ID}`, "new", "a"]);
     expect(raws("P")).toEqual([`b\nid:: ${ID}`, "new", "a"]);
-    expect(editingId()).toBe(pageByName("P")!.roots[0]);
+    expect(editingId()).toBe(loadedPage("P")!.roots[0]);
   });
 
   it("closes the editor when its block is gone", async () => {
@@ -191,45 +191,45 @@ describe("a body-less file's text is the lone empty bullet (GH #689)", () => {
     const dto = bodyless(preBlock);
     host.deliver({ key: dto.id, answer: null, page: mailPage(++version, dto) });
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(pageByName("P")!.roots).toEqual([bullet]);
+    expect(loadedPage("P")!.roots).toEqual([bullet]);
     expect(editingId()).toBe(bullet);
   });
 
   it("keeps the editor on a block the user just emptied when the file's echo arrives", async () => {
     loadFeed([page("Journal", ["j"])]);
     ensurePageLoaded(page("P", ["a word"]));
-    const only = pageByName("P")!.roots[0];
+    const only = loadedPage("P")!.roots[0];
     startEditing(only, 0);
     setRaw(only, "");
     expect(await flushAll()).toBe(true);
     host.deliver({ key: "pages/P.md", answer: null, page: mailPage(++version, page("P", [])) });
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(pageByName("P")!.roots).toEqual([only]);
+    expect(loadedPage("P")!.roots).toEqual([only]);
     expect(editingId()).toBe(only);
   });
 
   it("keeps the editor on a whitespace-only bullet when the file's echo arrives (saved as no body)", async () => {
     loadFeed([page("Journal", ["j"])]);
     ensurePageLoaded(page("P", ["a word"]));
-    const only = pageByName("P")!.roots[0];
+    const only = loadedPage("P")!.roots[0];
     startEditing(only, 0);
     setRaw(only, " ");
     expect(await flushAll()).toBe(true);
     host.deliver({ key: "pages/P.md", answer: null, page: mailPage(++version, page("P", [])) });
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(pageByName("P")!.roots).toEqual([only]);
+    expect(loadedPage("P")!.roots).toEqual([only]);
     expect(editingId()).toBe(only);
   });
 
   it("still reloads a real change to an empty file", async () => {
     loadFeed([page("Journal", ["j"])]);
     ensurePageLoaded(page("P", ["kept until disk says otherwise"]));
-    startEditing(pageByName("P")!.roots[0], 0);
+    startEditing(loadedPage("P")!.roots[0], 0);
     await vi.waitFor(() => expect(backend().pageOpen).toHaveBeenCalled());
     await new Promise((resolve) => setTimeout(resolve, 0));
     host.deliver({ key: "pages/P.md", answer: null, page: mailPage(++version, page("P", [])) });
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(pageByName("P")!.roots).toEqual([]);
+    expect(loadedPage("P")!.roots).toEqual([]);
     expect(editingId()).toBeNull();
   });
 });
@@ -249,7 +249,7 @@ describe("the replacement gate still replaces a clean, idle page", () => {
   it("saves an unsaved edit once its pane closes instead of dropping it", async () => {
     loadFeed([page("Journal", ["j"])]);
     ensurePageLoaded(page("P", ["mine"]));
-    setRaw(pageByName("P")!.roots[0], "typed");
+    setRaw(loadedPage("P")!.roots[0], "typed");
     expect(await flushAll()).toBe(true);
     expect(isDirty("P")).toBe(false);
   });

@@ -49,7 +49,7 @@ fn store_error(error: StoreError) -> String {
         StoreError::InvalidTarget(_) | StoreError::PageSource(_) | StoreError::StreamSymlink(_) => {
             "invalid page path".into()
         }
-        StoreError::Undecodable => "stream did not contain valid UTF-8".into(),
+        StoreError::Undecodable => "the file is not UTF-8 text".into(),
         StoreError::Unparseable(reason) => reason,
         StoreError::TooLarge { .. } => "asset-too-large".into(),
         StoreError::Io(error) => error.to_string(),
@@ -95,7 +95,7 @@ fn asset_handoff_target(slot: &GraphSlot, name: &str) -> Result<std::path::PathB
 
 fn feature_page_read_error(error: tine_ops::pages::PageReadError) -> String {
     match error {
-        tine_ops::pages::PageReadError::Load(error) => format!("{error:?}"),
+        tine_ops::pages::PageReadError::Load(error) => error.to_string(),
         tine_ops::pages::PageReadError::Source(reason) => reason,
         tine_ops::pages::PageReadError::Store(error) => store_error(error),
     }
@@ -1160,9 +1160,7 @@ mod capture_quick_switch_tests {
 /// The one place a window command takes a graph view, and its load error's text.
 /// Blocks until that publication exists: call it off the UI thread.
 pub(crate) fn graph_view(slot: &GraphSlot, at: Purpose) -> Result<WholeGraph, String> {
-    slot.store
-        .view(at)
-        .map_err(|e| format!("graph load failed: {e:?}"))
+    slot.store.view(at).map_err(|e| e.to_string())
 }
 
 /// A read of `slot`'s graph on the blocking pool, through `graph_view`. The view
@@ -1509,13 +1507,13 @@ fn read_text_file_from_path(p: &std::path::Path, state: &AppState) -> Result<Str
 #[tine_interface::command]
 pub(crate) async fn open_graph_file(
     path: String,
-    purpose: Option<String>,
+    purpose: Option<crate::outside_file::Purpose>,
     state: GraphContext<'_>,
 ) -> Result<(), String> {
     let slot = slot_for_context(&state)?;
     #[cfg(desktop)]
     {
-        let purpose = crate::outside_file::Purpose::parse(purpose.as_deref())?;
+        let purpose = purpose.unwrap_or_default();
         crate::state::off_ui(move || {
             crate::outside_file::open_graph_relative(
                 &slot.root_key,

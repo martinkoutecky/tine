@@ -1649,6 +1649,18 @@ function __tine_raw_install_panic_hook() {
 }
 
 /**
+ * Whether `id` has the one shape a block reference can name (`AuthoredId::parse`).
+ * @param {string} id
+ * @returns {boolean}
+ */
+function __tine_raw_is_block_id(id) {
+    const ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.is_block_id(ptr0, len0);
+    return ret !== 0;
+}
+
+/**
  * OG built-ins excluded from default query-table property columns.
  * @param {string} key
  * @returns {boolean}
@@ -2911,6 +2923,26 @@ function __tine_raw_split_linkable_property(value) {
 }
 
 /**
+ * How a tag naming `name` is written (`tine_text::tags::tag_for`).
+ * @param {string} name
+ * @returns {string}
+ */
+function __tine_raw_tag_for(name) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.tag_for(ptr0, len0);
+        deferred2_0 = ret[0];
+        deferred2_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
  * Fold a JS-trimmed tag spelling for facet/sheet membership via `tine_text::tags::fold`.
  * @param {string} trimmed
  * @returns {string}
@@ -2954,25 +2986,6 @@ function __tine_raw_task_checkbox_state(marker) {
     const len0 = WASM_VECTOR_LEN;
     const ret = wasm.task_checkbox_state(ptr0, len0);
     return ret === 0xFFFFFF ? undefined : ret !== 0;
-}
-
-/**
- * Tine's legacy property-key spellings, `[[legacy, canonical], …]` as JSON:
- * the ONE alias table (`tine_text::tine_keys`, D-20261102-PNS), so the
- * window reads the stable `tine/…` markers exactly as the backend does.
- * @returns {string}
- */
-function __tine_raw_tine_key_aliases() {
-    let deferred1_0;
-    let deferred1_1;
-    try {
-        const ret = wasm.tine_key_aliases();
-        deferred1_0 = ret[0];
-        deferred1_1 = ret[1];
-        return getStringFromWasm0(ret[0], ret[1]);
-    } finally {
-        wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
-    }
 }
 
 /**
@@ -3543,6 +3556,7 @@ export const hide_policy_hides = __tineGuard("hide_policy_hides", __tine_raw_hid
 export const highlight_page_asset = __tineGuard("highlight_page_asset", __tine_raw_highlight_page_asset);
 export const highlight_page_name = __tineGuard("highlight_page_name", __tine_raw_highlight_page_name);
 export const install_panic_hook = __tineGuard("install_panic_hook", __tine_raw_install_panic_hook);
+export const is_block_id = __tineGuard("is_block_id", __tine_raw_is_block_id);
 export const is_og_built_in_property = __tineGuard("is_og_built_in_property", __tine_raw_is_og_built_in_property);
 export const is_query_macro_name = __tineGuard("is_query_macro_name", __tine_raw_is_query_macro_name);
 export const is_render_hidden_prop = __tineGuard("is_render_hidden_prop", __tine_raw_is_render_hidden_prop);
@@ -3604,10 +3618,10 @@ export const search_query_json = __tineGuard("search_query_json", __tine_raw_sea
 export const search_spans_json = __tineGuard("search_spans_json", __tine_raw_search_spans_json);
 export const search_substring_spans_json = __tineGuard("search_substring_spans_json", __tine_raw_search_substring_spans_json);
 export const split_linkable_property = __tineGuard("split_linkable_property", __tine_raw_split_linkable_property);
+export const tag_for = __tineGuard("tag_for", __tine_raw_tag_for);
 export const tag_member_key = __tineGuard("tag_member_key", __tine_raw_tag_member_key);
 export const tag_members = __tineGuard("tag_members", __tine_raw_tag_members);
 export const task_checkbox_state = __tineGuard("task_checkbox_state", __tine_raw_task_checkbox_state);
-export const tine_key_aliases = __tineGuard("tine_key_aliases", __tine_raw_tine_key_aliases);
 export const with_own_numbered = __tineGuard("with_own_numbered", __tine_raw_with_own_numbered);
 export class BrowserGraph extends __tine_raw_BrowserGraph {
   constructor(...args) {

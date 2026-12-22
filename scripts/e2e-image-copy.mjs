@@ -2,7 +2,10 @@
 // Run after npm run build + cargo build -p tine --features custom-protocol:
 // Copy target/debug/tine to artifacts/gh700/tine-e2e after the custom-protocol
 // build: concurrent cargo test can replace target/debug/tine with a dev build.
-// Fixtures: artifacts/gh700/{photo.jpg,screenshot.png}, both 4000x3000.
+// Fixtures in artifacts/gh700, all 4000x3000: photo.jpg and screenshot.png, smooth enough that their PNG stays under the
+// X server's request limit (16 MiB), and large-photo.jpg, noisy enough that its PNG does not:
+//   convert -size 4000x3000 gradient:navy-gold photo.jpg && convert photo.jpg screenshot.png
+//   convert -size 4000x3000 xc: +noise Random large-photo.jpg
 // source scripts/env.sh; TINE_APP="$PWD/artifacts/gh700/tine-e2e" xvfb-run -a -s '-screen 0 1920x1080x24' node scripts/e2e-image-copy.mjs
 import { spawn, execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -10,20 +13,35 @@ import path from "node:path";
 import assert from "node:assert/strict";
 import { remote } from "webdriverio";
 import { setTimeout as sleep } from "node:timers/promises";
+import { randomBytes } from "node:crypto";
+import { crc32, deflateSync } from "node:zlib";
 
 const root = process.cwd();
 const fixtures = process.env.TINE_IMAGE_COPY_FIXTURES || path.join(root, "artifacts/gh700");
 const out = path.join(fixtures, `native-${Date.now()}`);
 const graph = path.join(out, "graph");
 for (const dir of ["pages", "journals", "logseq", "assets"]) fs.mkdirSync(path.join(graph, dir), { recursive: true });
-for (const name of ["photo.jpg", "screenshot.png"]) fs.copyFileSync(path.join(fixtures, name), path.join(graph, "assets", name));
+for (const name of ["photo.jpg", "screenshot.png", "large-photo.jpg"]) fs.copyFileSync(path.join(fixtures, name), path.join(graph, "assets", name));
 // A real file above both the preview and bitmap budgets; sparse padding keeps
 // fixture setup cheap while the unchanged original PNG remains the file source.
 const largePath = path.join(graph, "assets", "large.png");
 fs.copyFileSync(path.join(fixtures, "screenshot.png"), largePath);
 fs.truncateSync(largePath, 65 * 1024 * 1024);
+// A PNG of random pixels cannot shrink: 3000x2000 RGB is 18 MB, over the limit as the file itself.
+{
+ const rows = randomBytes(2000 * 9001);
+ for (let y = 0; y < 2000; y++) rows[y * 9001] = 0;
+ const chunk = (type, data) => {
+  const body = Buffer.concat([Buffer.from(type), data]), size = Buffer.alloc(4), crc = Buffer.alloc(4);
+  size.writeUInt32BE(data.length); crc.writeUInt32BE(crc32(body));
+  return Buffer.concat([size, body, crc]);
+ };
+ const header = Buffer.from([0,0,11,184, 0,0,7,208, 8,2,0,0,0]);
+ fs.writeFileSync(path.join(graph, "assets", "large-noise.png"), Buffer.concat([
+  Buffer.from("89504e470d0a1a0a","hex"), chunk("IHDR",header), chunk("IDAT",deflateSync(rows,{level:1})), chunk("IEND",Buffer.alloc(0))]));
+}
 fs.writeFileSync(path.join(graph, "logseq/config.edn"), "{}\n");
-fs.writeFileSync(path.join(graph, "pages/Image Copy.md"), "- ![photo](../assets/photo.jpg)\n- ![screenshot](../assets/screenshot.png)\n- ![large](../assets/large.png)\n- {{img ../assets/large.png}}\n- ![absent](../assets/absent.png)\n");
+fs.writeFileSync(path.join(graph, "pages/Image Copy.md"), "- ![photo](../assets/photo.jpg)\n- ![screenshot](../assets/screenshot.png)\n- ![large](../assets/large.png)\n- {{img ../assets/large.png}}\n- ![absent](../assets/absent.png)\n- ![noise jpeg](../assets/large-photo.jpg)\n- ![noise png](../assets/large-noise.png)\n");
 const now = new Date();
 const journal = `${now.getFullYear()}_${String(now.getMonth()+1).padStart(2,"0")}_${String(now.getDate()).padStart(2,"0")}`;
 fs.writeFileSync(path.join(graph, "journals", `${journal}.md`), "- [[Image Copy]]\n");
@@ -31,20 +49,27 @@ const env = { ...process.env, TINE_GRAPH: graph, WEBKIT_DISABLE_DMABUF_RENDERER:
 for (const key of ["DATA", "CONFIG", "CACHE"]) { env[`XDG_${key}_HOME`] = path.join(out, `xdg-${key}`); fs.mkdirSync(env[`XDG_${key}_HOME`], { recursive: true }); }
 const xclip = process.env.TINE_XCLIP || "xclip";
 env.PATH = `${path.dirname(xclip)}:${env.PATH}`;
+const port = Number(process.env.E2E_DRIVER_PORT || 4570), nativePort = Number(process.env.E2E_NATIVE_PORT || 4571);
 const log = fs.openSync(path.join(out, "native.log"), "w");
-const driver = spawn(path.join(process.env.CARGO_HOME, "bin/tauri-driver"), ["--port","4570","--native-port","4571","--native-driver","/usr/bin/WebKitWebDriver"], { env, stdio:["ignore",log,log], detached:true });
+const driver = spawn(path.join(process.env.CARGO_HOME, "bin/tauri-driver"), ["--port",String(port),"--native-port",String(nativePort),"--native-driver","/usr/bin/WebKitWebDriver"], { env, stdio:["ignore",log,log], detached:true });
+// Every clipboard access is bounded: xclip waits forever on an owner that never answers, and execFileSync would then
+// block this whole process, WebDriver timeouts included.
+function clip(args, options) {
+ try { return execFileSync(xclip, args, { timeout: 15000, ...options }); }
+ catch (error) { throw new Error(`xclip ${args.join(" ")}: ${error.code === "ETIMEDOUT" ? "the clipboard owner never answered within 15 s" : error}`); }
+}
 let browser;
 let clipboardSeed = 0;
 function seedClipboard() {
  const sentinel = `gh700-before-copy-${++clipboardSeed}`;
- execFileSync(xclip,["-selection","clipboard","-t","UTF8_STRING"],{input:sentinel,stdio:["pipe","ignore","ignore"],timeout:5000});
- assert.equal(execFileSync(xclip,["-o","-selection","clipboard","-t","UTF8_STRING"],{encoding:"utf8"}),sentinel);
- assert.ok(!execFileSync(xclip,["-o","-selection","clipboard","-t","TARGETS"],{encoding:"utf8"}).includes("image/png"));
+ clip(["-selection","clipboard","-t","UTF8_STRING"],{input:sentinel,stdio:["pipe","ignore","ignore"]});
+ assert.equal(clip(["-o","-selection","clipboard","-t","UTF8_STRING"],{encoding:"utf8"}),sentinel);
+ assert.ok(!clip(["-o","-selection","clipboard","-t","TARGETS"],{encoding:"utf8"}).includes("image/png"));
 }
 function readCopiedImage() {
- const targets=execFileSync(xclip,["-o","-selection","clipboard","-t","TARGETS"],{encoding:"utf8"});
+ const targets=clip(["-o","-selection","clipboard","-t","TARGETS"],{encoding:"utf8"});
  assert.ok(targets.includes("image/png"),targets);
- const png=execFileSync(xclip,["-o","-selection","clipboard","-t","image/png"],{maxBuffer:64*1024*1024});
+ const png=clip(["-o","-selection","clipboard","-t","image/png"],{maxBuffer:64*1024*1024});
  assert.equal(png.subarray(0,8).toString("hex"),"89504e470d0a1a0a");
  assert.equal(png.readUInt32BE(16),4000);
  assert.equal(png.readUInt32BE(20),3000);
@@ -57,11 +82,11 @@ try {
   const remaining = deadline - Date.now();
   if (remaining <= 0) throw new Error("tauri-driver did not become ready within 15 seconds");
   try {
-   if ((await fetch("http://127.0.0.1:4570/status", { signal: AbortSignal.timeout(Math.min(1000, remaining)) })).ok) break;
+   if ((await fetch(`http://127.0.0.1:${port}/status`, { signal: AbortSignal.timeout(Math.min(1000, remaining)) })).ok) break;
   } catch {}
   await sleep(Math.min(100, Math.max(0, deadline - Date.now())));
  }
- browser = await remote({ hostname:"127.0.0.1",port:4570,path:"/",logLevel:"error",connectionRetryCount:0,connectionRetryTimeout:60000, capabilities:{browserName:"wry","wdio:enforceWebDriverClassic":true,"tauri:options":{application:process.env.TINE_APP || path.join(root,"target/debug/tine")}} });
+ browser = await remote({ hostname:"127.0.0.1",port,path:"/",logLevel:"error",connectionRetryCount:0,connectionRetryTimeout:60000, capabilities:{browserName:"wry","wdio:enforceWebDriverClassic":true,"tauri:options":{application:process.env.TINE_APP || path.join(root,"target/debug/tine")}} });
  console.log("session",browser.sessionId);
  await browser.setTimeout({ script: 30000, implicit: 0, pageLoad: 30000 });
  console.log("open seeded page");
@@ -122,11 +147,27 @@ try {
   const { targets, png } = readCopiedImage();
   assert.ok(targets.includes("text/uri-list"), targets);
   assert.ok(targets.includes("x-special/gnome-copied-files"), targets);
-  const uris = execFileSync(xclip,["-o","-selection","clipboard","-t","text/uri-list"],{encoding:"utf8"});
+  const uris = clip(["-o","-selection","clipboard","-t","text/uri-list"],{encoding:"utf8"});
   assert.equal(uris.trim(), new URL(`file://${path.join(graph,"assets",index === 0 ? "photo.jpg" : "screenshot.png")}`).href);
   assert.deepEqual(fs.readFileSync(path.join(graph,"assets",index === 0 ? "photo.jpg" : "screenshot.png")), fs.readFileSync(path.join(fixtures,index === 0 ? "photo.jpg" : "screenshot.png")));
   timings.push({index,old,native,newClickToClipboardMs:performance.now()-start,targets,pngBytes:png.length});
   // Wait for the prior success toast to leave before the next copy.
+  await browser.waitUntil(()=>browser.execute(()=>![...document.querySelectorAll(".toast")].some(t=>t.textContent.includes("Image copied"))),{timeout:8000});
+ }
+ // A photo whose PNG is over the X server's request limit offers its file only, and the clipboard keeps answering.
+ for (const [alt, file] of [["noise jpeg","large-photo.jpg"],["noise png","large-noise.png"]]) {
+  const image = await browser.$(`.page-blocks img[alt="${alt}"]`);
+  await image.scrollIntoView();
+  await image.moveTo();
+  const wrap = await image.$('./ancestor::*[contains(concat(" ",@class," ")," inline-image-wrap ")]');
+  seedClipboard();
+  await wrap.$('button[title="Copy image"]').click();
+  await browser.waitUntil(()=>clip(["-o","-selection","clipboard","-t","TARGETS"],{encoding:"utf8"}).includes("text/uri-list"),{timeout:30000});
+  for (const ask of ["first","second"]) {
+   const targets = clip(["-o","-selection","clipboard","-t","TARGETS"],{encoding:"utf8"});
+   assert.ok(!targets.includes("image/png"),`${file}, ${ask} ask: ${targets}`);
+   assert.equal(clip(["-o","-selection","clipboard","-t","text/uri-list"],{encoding:"utf8"}).trim(),new URL(`file://${path.join(graph,"assets",file)}`).href);
+  }
   await browser.waitUntil(()=>browser.execute(()=>![...document.querySelectorAll(".toast")].some(t=>t.textContent.includes("Image copied"))),{timeout:8000});
  }
  // The lightbox shares the same transport and must also reach the OS clipboard.
@@ -136,7 +177,7 @@ try {
  await browser.waitUntil(()=>browser.execute(()=>[...document.querySelectorAll(".toast")].some(t=>t.textContent.includes("Image copied"))),{timeout:30000});
  const lightboxCopy = readCopiedImage();
  assert.ok(lightboxCopy.targets.includes("text/uri-list"), lightboxCopy.targets);
- assert.equal(execFileSync(xclip,["-o","-selection","clipboard","-t","text/uri-list"],{encoding:"utf8"}).trim(), new URL(`file://${path.join(graph,"assets","photo.jpg")}`).href);
+ assert.equal(clip(["-o","-selection","clipboard","-t","text/uri-list"],{encoding:"utf8"}).trim(), new URL(`file://${path.join(graph,"assets","photo.jpg")}`).href);
  await browser.keys("Escape");
  await browser.$(".inline-image-unavailable").waitForExist({timeout:15000});
  const unavailableImages = await browser.$$(".inline-image-wrap:has(.inline-image-unavailable)");
@@ -148,12 +189,12 @@ try {
   seedClipboard();
   await largeCopy.click();
   await browser.waitUntil(async () => {
-   const targets = execFileSync(xclip,["-o","-selection","clipboard","-t","TARGETS"],{encoding:"utf8"});
+   const targets = clip(["-o","-selection","clipboard","-t","TARGETS"],{encoding:"utf8"});
    return targets.includes("text/uri-list");
   },{timeout:15000});
-  const largeTargets = execFileSync(xclip,["-o","-selection","clipboard","-t","TARGETS"],{encoding:"utf8"});
+  const largeTargets = clip(["-o","-selection","clipboard","-t","TARGETS"],{encoding:"utf8"});
   assert.ok(!largeTargets.includes("image/png"),largeTargets);
-  assert.equal(execFileSync(xclip,["-o","-selection","clipboard","-t","text/uri-list"],{encoding:"utf8"}).trim(),new URL(`file://${largePath}`).href);
+  assert.equal(clip(["-o","-selection","clipboard","-t","text/uri-list"],{encoding:"utf8"}).trim(),new URL(`file://${largePath}`).href);
   assert.equal(fs.statSync(largePath).size,65*1024*1024);
  }
  // An outside replacement revokes the inline blob; the already-open viewer
@@ -164,21 +205,21 @@ try {
  await browser.waitUntil(()=>browser.execute(()=>[...document.querySelectorAll(".inline-image-unavailable")].some(el=>el.textContent.includes("photo"))),{timeout:15000});
  seedClipboard();
  await browser.$(".lightbox-copy").click();
- await browser.waitUntil(()=>execFileSync(xclip,["-o","-selection","clipboard","-t","TARGETS"],{encoding:"utf8"}).includes("text/uri-list"),{timeout:15000});
- const refreshedTargets = execFileSync(xclip,["-o","-selection","clipboard","-t","TARGETS"],{encoding:"utf8"});
+ await browser.waitUntil(()=>clip(["-o","-selection","clipboard","-t","TARGETS"],{encoding:"utf8"}).includes("text/uri-list"),{timeout:15000});
+ const refreshedTargets = clip(["-o","-selection","clipboard","-t","TARGETS"],{encoding:"utf8"});
  assert.ok(!refreshedTargets.includes("image/png"),refreshedTargets);
- assert.equal(execFileSync(xclip,["-o","-selection","clipboard","-t","text/uri-list"],{encoding:"utf8"}).trim(),new URL(`file://${path.join(graph,"assets","photo.jpg")}`).href);
+ assert.equal(clip(["-o","-selection","clipboard","-t","text/uri-list"],{encoding:"utf8"}).trim(),new URL(`file://${path.join(graph,"assets","photo.jpg")}`).href);
  await browser.keys("Escape");
  assert.equal(await browser.$(".inline-image-missing").getText(),"🖼 absent");
  fs.writeFileSync(path.join(out,"native-stages.json"),JSON.stringify(timings,null,2));
  await browser.saveScreenshot(path.join(out,"copy-success.png"));
- console.log("PASS inline JPEG/PNG and lightbox copy offer file and pixels; Markdown and macro refused 65 MiB previews offer file only; open viewer retains file copy after live refresh; missing asset retains placeholder",JSON.stringify(timings));
+ console.log("PASS inline JPEG/PNG and lightbox copy offer file and pixels; JPEG and PNG over the X request limit offer file only and the clipboard still answers; Markdown and macro refused 65 MiB previews offer file only; open viewer retains file copy after live refresh; missing asset retains placeholder",JSON.stringify(timings));
 } catch (error) {
  await browser?.saveScreenshot(path.join(out,"failure.png")).catch(()=>{});
  fs.writeFileSync(path.join(out,"failure.json"), JSON.stringify({
   commit: execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim(),
   journey: "inline JPEG/PNG, lightbox, Markdown/macro refused previews and open-viewer live refresh copy",
-  expected: "loaded images offer original asset URI plus image/png; refused previews and the refreshed open viewer offer their original file only; missing assets retain their placeholder",
+  expected: "loaded images offer original asset URI plus image/png; images over the X request limit, refused previews and the refreshed open viewer offer their original file only; missing assets retain their placeholder",
   observed: String(error), screenshot: "failure.png", log: "native.log",
   classification: "ambiguous",
  },null,2));

@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { pageByName, setDoc } from "../document/model";
+import { loadedPage, setDoc } from "../document/model";
 import { RefBlocks } from "./RefBlocks";
 import { LiveRefGroup } from "../references/view/LiveRefGroup";
 import { setGraphMeta } from "../graphSession";
@@ -40,7 +40,7 @@ it.each(["ref", "query"] as const)("renders both source formats on first display
     })) } });
     await refreshPageIndex();
     expect([...host.querySelectorAll("em")].map(el => el.textContent)).toEqual(sources.map(source => source.label));
-    expect(sources.map(({ page }) => pageByName(page))).toEqual([undefined, undefined]);
+    expect(sources.map(({ page }) => loadedPage(page))).toEqual([undefined, undefined]);
     expect(backend().getPage).toHaveBeenCalledTimes(sources.length);
   } finally { dispose(); }
 });
@@ -106,7 +106,7 @@ it.each([
   const dispose = render(() => <EmbedMacro body={`((${id}))`} />, host);
   try {
     await vi.waitFor(() => expect(host.querySelector("em")?.textContent).toBe(label));
-    expect(pageByName("Cold embed source")).toBeUndefined();
+    expect(loadedPage("Cold embed source")).toBeUndefined();
   } finally { dispose(); }
 });
 
@@ -118,7 +118,7 @@ it("renders a cold result whose physical path already gives its format", () => {
     blocks={[{ id: "org-note", raw: "/Org emphasis/", children: [], collapsed: false }]} />, host);
   try {
     expect(host.querySelector("em")?.textContent).toBe("Org emphasis");
-    expect(pageByName("Org source")).toBeUndefined();
+    expect(loadedPage("Org source")).toBeUndefined();
   } finally { dispose(); }
 });
 

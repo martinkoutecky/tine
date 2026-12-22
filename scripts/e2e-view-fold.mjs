@@ -41,7 +41,7 @@ async function publicationAddress(context, mode) {
   if (mode === "quick-share") return `${hosted.url}${locator}${prefix}`;
   // Run the built application with the folder export's meta and snapshot.
   await context.route("**/quick-share.html", route => route.fulfill({ contentType: "text/html", body:
-    fs.readFileSync(path.join(viewer, "index.html"), "utf8").replace('content="quick-share:2"', 'content="snapshot.json"')
+    fs.readFileSync(path.join(viewer, "index.html"), "utf8").replace(/content="quick-share:[^"]*"/, 'content="snapshot.json"')
       .replace("connect-src https://gist.githubusercontent.com https://api.github.com", "connect-src 'self'") }));
   await context.route("**/snapshot.json", route => route.fulfill({ json: doc.snapshot }));
   return `${hosted.url}quick-share.html#`;

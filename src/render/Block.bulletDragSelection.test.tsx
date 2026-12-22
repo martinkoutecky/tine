@@ -5,7 +5,7 @@ import { initParser } from "../text/parse";
 import { resetStore } from "../document";
 import { extendSelectionTo, selectBlock, selectedIds } from "../actions";
 import { loadSingle } from "../document/workingSet";
-import { doc, pageByName } from "../document/model";
+import { doc, loadedPage } from "../document/model";
 import type { BlockDto, PageDto } from "../types";
 import { Block } from "./BlockView";
 
@@ -39,7 +39,7 @@ describe("Block selection drag ownership (GH #240)", () => {
     const host = document.createElement("div");
     document.body.appendChild(host);
     const dispose = render(
-      () => <For each={pageByName("Drag")?.roots ?? []}>{(id) => <Block id={id} />}</For>,
+      () => <For each={loadedPage("Drag")?.roots ?? []}>{(id) => <Block id={id} />}</For>,
       host,
     );
     try {
@@ -76,8 +76,8 @@ describe("Block selection drag ownership (GH #240)", () => {
         clientY: 120,
       }));
       document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, altKey }));
-      await vi.waitFor(() => expect(pageByName("Drag")!.roots).toEqual(["A", "D", "E", "B", "C"]));
-      expect(pageByName("Drag")!.roots).toEqual(["A", "D", "E", "B", "C"]);
+      await vi.waitFor(() => expect(loadedPage("Drag")!.roots).toEqual(["A", "D", "E", "B", "C"]));
+      expect(loadedPage("Drag")!.roots).toEqual(["A", "D", "E", "B", "C"]);
       expect(doc.byId.A.raw).toBe("A");
       expect(doc.byId.B.parent).toBeNull();
       expect(doc.byId.C.parent).toBeNull();
@@ -95,7 +95,7 @@ describe("Block move drag is not a text gesture (GH #424)", () => {
     const host = document.createElement("div");
     document.body.appendChild(host);
     const dispose = render(
-      () => <For each={pageByName("Drag")?.roots ?? []}>{(id) => <Block id={id} />}</For>,
+      () => <For each={loadedPage("Drag")?.roots ?? []}>{(id) => <Block id={id} />}</For>,
       host,
     );
     try {

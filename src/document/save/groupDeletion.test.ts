@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, expect, it, vi, type MockInstance } from "vitest";
 import { backend, type Backend } from "../../interface/backend";
 import { setToasts, toasts } from "../../toasts";
-import { deletePage, isConflicted, loadFeed, moveBlocksRelative, pageByName, resetStore } from "../index";
+import { deletePage, isConflicted, loadFeed, moveBlocksRelative, loadedPage, resetStore } from "../index";
 import { startEditing } from "../editorController";
 import { acceptPageMoves, bindTestHost, type TestHost } from "../host/wiring.test.support";
 import type { PageDto } from "../../types";
@@ -48,8 +48,8 @@ it.each(["A", "B"])("P1: deleting %s after a cross-page move sends the move as o
   expect(remove).toHaveBeenCalledOnce();
   expect(remove.mock.calls[0].slice(1, 3)).toEqual([name, "page"]);
   expect(move.mock.invocationCallOrder[0]).toBeLessThan(remove.mock.invocationCallOrder[0]);
-  expect(pageByName(name)).toBeUndefined();
-  expect(pageByName(name === "A" ? "B" : "A")).toBeTruthy();
+  expect(loadedPage(name)).toBeUndefined();
+  expect(loadedPage(name === "A" ? "B" : "A")).toBeTruthy();
 });
 
 it.each(["A", "B"])("P1: a move the host took but cannot save refuses deletion of %s with a save error", async (name) => {
@@ -60,8 +60,8 @@ it.each(["A", "B"])("P1: a move the host took but cannot save refuses deletion o
   vi.spyOn(backend(), "pageWait").mockResolvedValue(false);
   expect(await deletePage(name, "page")).toBe(false);
   expect(remove).not.toHaveBeenCalled();
-  expect(pageByName("A")).toBeTruthy();
-  expect(pageByName("B")).toBeTruthy();
+  expect(loadedPage("A")).toBeTruthy();
+  expect(loadedPage("B")).toBeTruthy();
   expect(toasts()).toContainEqual(expect.objectContaining({
     kind: "error",
     message: `“${name}” has changes Tine could not save. Save or discard them, then try the delete again.`,
@@ -81,5 +81,5 @@ it("P1: a conflicted page deletes before discarding and never saves over disk", 
   expect(discard.mock.calls[0][2]).toBe("pages/A.md");
   expect(remove).toHaveBeenCalledOnce();
   expect(discard.mock.invocationCallOrder[0]).toBeGreaterThan(remove.mock.invocationCallOrder[0]);
-  expect(pageByName("A")).toBeUndefined();
+  expect(loadedPage("A")).toBeUndefined();
 });

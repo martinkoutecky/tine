@@ -6,7 +6,7 @@ import { initParser } from "../text/parse";
 import { clearSeededFacets } from "../text/facets";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
-import { resetStore, pageByName, undo, pasteClipboardPayload, setBlockProperty, blockProperty, loadFeed } from "../document";
+import { resetStore, loadedPage, undo, pasteClipboardPayload, setBlockProperty, blockProperty, loadFeed } from "../document";
 import { selectBlock, extendSelectionTo, selectedIds } from "../actions";
 import { clearClipboardPayload, peekClipboardPayload } from "../document";
 import { openContextMenu, closeContextMenu, closeExportModal, exportModal } from "../ui";
@@ -48,7 +48,7 @@ function click(stem: string) {
   const item = [...document.querySelectorAll<HTMLElement>(".ctx-item")].find(el => (el.textContent?.trim() === stem || el.textContent?.trim() === `${stem}s` || (stem === "Copy / export" && el.textContent?.trim() === "Copy / export as…")));
   expect(item, stem).toBeDefined(); item!.click();
 }
-function raws() { return pageByName("P")!.roots.map(id => doc.byId[id].raw.split("\n")[0]); }
+function raws() { return loadedPage("P")!.roots.map(id => doc.byId[id].raw.split("\n")[0]); }
 
 describe("selection context menu (GH #591)", () => {
   it("Remove author is offered on a mixed read-only selection and skips the read-only page", () => {

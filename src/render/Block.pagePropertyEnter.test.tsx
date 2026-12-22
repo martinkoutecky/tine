@@ -3,7 +3,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { For, type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import { initParser } from "../text/parse";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc, setDoc } from "../document/model";
 import { editingId, startEditing } from "../document/editorController";
@@ -38,21 +38,21 @@ describe("first-block page-property entry (GH #138)", () => {
     if (marked) setDoc("byId", "props", "originatedFromPageHeader", true);
     startEditing("props", "alias:: book".length);
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Properties")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("Properties")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
     try {
       const textarea = editorIn(root);
       pressEnter(textarea);
-      expect(pageByName("Properties")!.roots).toEqual(["props", "body"]);
+      expect(loadedPage("Properties")!.roots).toEqual(["props", "body"]);
       expect(textarea.value()).toBe("alias:: book\n");
 
       replaceValue(textarea, "alias:: book\ntags:: blah");
       pressEnter(textarea);
-      expect(pageByName("Properties")!.roots).toEqual(["props", "body"]);
+      expect(loadedPage("Properties")!.roots).toEqual(["props", "body"]);
       expect(textarea.value()).toBe("alias:: book\ntags:: blah\n");
 
       pressEnter(textarea);
-      const roots = pageByName("Properties")!.roots;
+      const roots = loadedPage("Properties")!.roots;
       expect(roots).toHaveLength(3);
       expect(doc.byId.props.raw).toBe("alias:: book\ntags:: blah");
       expect(doc.byId[roots[1]].raw).toBe("");
@@ -68,11 +68,11 @@ describe("first-block page-property entry (GH #138)", () => {
     loadSingle(page([block("body", "Reading list"), block("ordinary", "tags:: blah")]));
     startEditing("ordinary", "tags:: blah".length);
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Properties")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("Properties")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
     try {
       pressEnter(editorIn(root));
-      expect(pageByName("Properties")!.roots).toHaveLength(3);
+      expect(loadedPage("Properties")!.roots).toHaveLength(3);
     } finally {
       dispose();
     }

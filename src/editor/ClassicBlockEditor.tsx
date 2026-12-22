@@ -5,7 +5,7 @@ import { codeWrapping } from "../codeDisplay";
 import { touchPrimary } from "../inputCapability";
 import { openJournalDatePicker } from "../journalSlash";
 import { autoPairing, typographyMode, inPageFindPreservesEditorBlur } from "../ui";
-import { ResultWriteTargetContext, annotationInfo, liveWriteTarget, pageByName, blockWritable, setRaw, makeOwnNumberedList, finishPageHeaderEdit, isBlockMoving, depthOf, pinPageWhileDrafting, prevVisible, nextVisible, propertyEditorSession, node as docNode, blockNodeBinding, type PendingEdit } from "../document";
+import { annotationInfo, loadedPage, blockWritable, setRaw, makeOwnNumberedList, finishPageHeaderEdit, isBlockMoving, depthOf, pinPageWhileDrafting, prevVisible, nextVisible, propertyEditorSession, node as docNode, blockNodeBinding, type PendingEdit } from "../document";
 import { historyReplaying } from "../document";
 import { captureBinding, bindingCurrent } from "../binding";
 import { documentHasFocus, documentOf, isElementTag, listen, newResizeObserver, requestFrame, viewportOf } from "../windowRealm";
@@ -77,9 +77,6 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
   const outlineScope = gridCell ? cellHost().gridOutlineScope(sheetCell!) : inheritedScope;
   const writers = structuralWriters({ records: !!sheetCell && !gridCell });
   const embedNavExit = useContext(EmbedNavExitContext);
-  // Inside query results, the editor's pickers write only if no result changed meanwhile (GH #433 review).
-  const inResults = useContext(ResultWriteTargetContext);
-  const resultTarget = (id: string) => inResults(id) ? liveWriteTarget(id) : undefined;
   const collapseSurface = useContext(CollapseSurfaceContext);
   // Ref/query navigation and Enter's child stay in the rendered occurrence.
   // Other structural destinations may leave the results and use the source
@@ -102,7 +99,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
   const replacedUnderEditor = () => !binding.writable();
   const sheetInitialRaw = sheetCell ? node()?.raw ?? "" : null;
   // Page format drives in-block list markers (`-` is an org bullet, not md).
-  const pageFmt = (): "md" | "org" => (pageByName(node().page)?.format === "org" ? "org" : "md");
+  const pageFmt = (): "md" | "org" => (loadedPage(node().page)?.format === "org" ? "org" : "md");
   const commentHide = commentEditorHide(node(), propertySession.facets(node().raw, pageFmt()).properties, pageFmt(), docNode);
   const isAnnot = () => annotationInfo(propertySession.facets(node().raw, pageFmt()).properties) !== null;
   const hideFn = () => (isAnnot() ? HIDE_ALL : sheetCell ? SHEET_CELL_HIDE : commentHide);
@@ -213,7 +210,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
         });
       }
     },
-    element: () => ref, resultTarget: () => resultTarget(props.id),
+    element: () => ref,
     openJournal: () => queueMicrotask(() => {
       if (editorMounted) openJournalDatePicker(ref, commit, () => editorMounted, autosize);
     }),
@@ -826,7 +823,8 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
   const onBlur = (e: FocusEvent) => {
     clipboard.dispose();
     if (compositionActive()) finishComposition();
-    queueMicrotask(endCompositionHold); // an IME cancelled by blur may send no compositionend (L9-18); after the commits below
+    // An IME cancelled by blur may send no compositionend (L9-18); after the commits below.
+    queueMicrotask(() => { endCompositionHold(); completion.resume(); });
     // The palette must retain the source occurrence until its contextual
     // Select embedding block action runs. Blur still commits the draft.
     if (embedNavExit && (e.relatedTarget as HTMLElement | null)?.closest?.(".switcher")) {

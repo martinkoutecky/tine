@@ -4,7 +4,7 @@ import { For, type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import { startEditing } from "../document/editorController";
 import { initParser } from "../text/parse";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { doc } from "../document/model";
 import { loadSingle } from "../document/workingSet";
 import type { BlockDto, PageDto } from "../types";
@@ -36,7 +36,7 @@ function page(blocks: BlockDto[]): PageDto {
 }
 
 function mountPage(): { root: HTMLDivElement; dispose: () => void } {
-  return mount(() => <For each={pageByName("Caret")?.roots ?? []}>{(id) => <Block id={id} />}</For>);
+  return mount(() => <For each={loadedPage("Caret")?.roots ?? []}>{(id) => <Block id={id} />}</For>);
 }
 
 const editor = (root: HTMLElement) => editorIn(root);
@@ -46,7 +46,7 @@ const key = (el: EditorDriver, k: string, init: KeyboardEventInit = {}) =>
 describe("horizontal boundary navigation and forward merge (GH #213)", () => {
   it("ArrowLeft at block start moves to the end of the previous block", () => {
     loadSingle(page([block("first"), block("second"), block("third")]));
-    const secondId = pageByName("Caret")!.roots[1];
+    const secondId = loadedPage("Caret")!.roots[1];
     startEditing(secondId, 0);
     const m = mountPage();
     try {
@@ -64,7 +64,7 @@ describe("horizontal boundary navigation and forward merge (GH #213)", () => {
 
   it("ArrowRight at block end moves to the start of the next block", () => {
     loadSingle(page([block("first"), block("second"), block("third")]));
-    const firstId = pageByName("Caret")!.roots[0];
+    const firstId = loadedPage("Caret")!.roots[0];
     startEditing(firstId, 2);
     const m = mountPage();
     try {
@@ -83,7 +83,7 @@ describe("horizontal boundary navigation and forward merge (GH #213)", () => {
 
   it("ArrowLeft at start does not cross when a modifier key is held", () => {
     loadSingle(page([block("first"), block("second")]));
-    const secondId = pageByName("Caret")!.roots[1];
+    const secondId = loadedPage("Caret")!.roots[1];
     startEditing(secondId, 0);
     const m = mountPage();
     try {
@@ -100,7 +100,7 @@ describe("horizontal boundary navigation and forward merge (GH #213)", () => {
 
   it("ArrowLeft in mid-text stays native and keeps editing the same block", () => {
     loadSingle(page([block("first"), block("second")]));
-    const secondId = pageByName("Caret")!.roots[1];
+    const secondId = loadedPage("Caret")!.roots[1];
     startEditing(secondId, 3);
     const m = mountPage();
     try {
@@ -116,7 +116,7 @@ describe("horizontal boundary navigation and forward merge (GH #213)", () => {
 
   it("Delete at block end merges the next block's text and children, caret at the join point", async () => {
     loadSingle(page([block("foo"), block("bar", [block("child")])]));
-    const fooId = pageByName("Caret")!.roots[0];
+    const fooId = loadedPage("Caret")!.roots[0];
     startEditing(fooId, 3);
     const m = mountPage();
     try {
@@ -124,7 +124,7 @@ describe("horizontal boundary navigation and forward merge (GH #213)", () => {
       expect(ta.value()).toBe("foo");
       ta.select(3, 3);
       key(ta, "Delete");
-      expect(pageByName("Caret")!.roots).toEqual([fooId]);
+      expect(loadedPage("Caret")!.roots).toEqual([fooId]);
       expect(doc.byId[fooId].raw).toBe("foobar");
       expect(doc.byId[fooId].children).toHaveLength(1);
       const ta2 = editor(m.root);
@@ -138,15 +138,15 @@ describe("horizontal boundary navigation and forward merge (GH #213)", () => {
 
   it("Delete at block end absorbs an empty next visible block (GH #239)", async () => {
     loadSingle(page([block("kept"), block("")]));
-    const keptId = pageByName("Caret")!.roots[0];
-    const emptyId = pageByName("Caret")!.roots[1];
+    const keptId = loadedPage("Caret")!.roots[0];
+    const emptyId = loadedPage("Caret")!.roots[1];
     startEditing(keptId, 4);
     const m = mountPage();
     try {
       const ta = editor(m.root);
       ta.select(4, 4);
       key(ta, "Delete");
-      expect(pageByName("Caret")!.roots).toEqual([keptId]);
+      expect(loadedPage("Caret")!.roots).toEqual([keptId]);
       expect(doc.byId[emptyId]).toBeUndefined();
       expect(doc.byId[keptId].raw).toBe("kept");
       await vi.waitFor(() => expect(editor(m.root).value()).toBe("kept"));
@@ -158,14 +158,14 @@ describe("horizontal boundary navigation and forward merge (GH #213)", () => {
 
   it("Delete at end does not merge into a following calc block", () => {
     loadSingle(page([block("foo"), block("```calc\n1 + 1\n```")]));
-    const fooId = pageByName("Caret")!.roots[0];
+    const fooId = loadedPage("Caret")!.roots[0];
     startEditing(fooId, 3);
     const m = mountPage();
     try {
       const ta = editor(m.root);
       ta.select(3, 3);
       key(ta, "Delete");
-      expect(pageByName("Caret")!.roots).toHaveLength(2);
+      expect(loadedPage("Caret")!.roots).toHaveLength(2);
       expect(editor(m.root).value()).toBe("foo");
     } finally {
       m.dispose();
@@ -174,14 +174,14 @@ describe("horizontal boundary navigation and forward merge (GH #213)", () => {
 
   it("Delete at end of the last block is a no-op", () => {
     loadSingle(page([block("only")]));
-    const onlyId = pageByName("Caret")!.roots[0];
+    const onlyId = loadedPage("Caret")!.roots[0];
     startEditing(onlyId, 4);
     const m = mountPage();
     try {
       const ta = editor(m.root);
       ta.select(4, 4);
       key(ta, "Delete");
-      expect(pageByName("Caret")!.roots).toEqual([onlyId]);
+      expect(loadedPage("Caret")!.roots).toEqual([onlyId]);
       expect(doc.byId[onlyId].raw).toBe("only");
     } finally {
       m.dispose();
@@ -193,8 +193,8 @@ describe("horizontal boundary navigation and forward merge (GH #213)", () => {
     // the sibling "bar", which is what Delete at end must absorb.
     const foo: BlockDto = { id: "t-foo", raw: "foo", collapsed: true, children: [block("hidden")] };
     loadSingle(page([foo, block("bar")]));
-    const fooId = pageByName("Caret")!.roots[0];
-    const barId = pageByName("Caret")!.roots[1];
+    const fooId = loadedPage("Caret")!.roots[0];
+    const barId = loadedPage("Caret")!.roots[1];
     startEditing(fooId, 3);
     const m = mountPage();
     try {

@@ -4,7 +4,7 @@ import { For, type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import { startEditing } from "../document/editorController";
 import { initParser } from "../text/parse";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import type { BlockDto, PageDto } from "../types";
@@ -107,7 +107,7 @@ describe("Embed Youtube timestamp slash command", () => {
     const { root, dispose } = mount(() => (
       <>
         <VideoMacro body="youtube dQw4w9WgXcQ" />
-        <For each={pageByName("YouTube command")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+        <For each={loadedPage("YouTube command")?.roots ?? []}>{(id) => <Block id={id} />}</For>
       </>
     ));
 
@@ -130,7 +130,7 @@ describe("Embed Youtube timestamp slash command", () => {
     loadSingle(commandPage());
     startEditing("youtube-command", "/youtube".length);
     const { root, dispose } = mount(() => (
-      <For each={pageByName("YouTube command")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("YouTube command")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
 
     try {

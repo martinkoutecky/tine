@@ -4,7 +4,7 @@ import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { initParser } from "../text/parse";
 import { clearSeededFacets } from "../text/facets";
-import { blockProperty, pageByName, resetStore } from "../document";
+import { blockProperty, loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { pageToDto } from "../document/convert";
 import { doc } from "../document/model";
@@ -39,7 +39,7 @@ function mountEditor(id: string): { textarea: EditorDriver; dispose: () => void 
   const root = document.createElement("div");
   document.body.appendChild(root);
   const dispose = render(
-    () => <For each={pageByName("Numbered")?.roots ?? []}>{(blockId) => <Block id={blockId} />}</For>,
+    () => <For each={loadedPage("Numbered")?.roots ?? []}>{(blockId) => <Block id={blockId} />}</For>,
     root,
   );
   return { textarea: editorIn(root), dispose };
@@ -68,7 +68,7 @@ describe("own numbered-list editor invariant", () => {
       keydown(textarea, "Enter", 0);
       expect(blockProperty("item", "logseq.order-list-type")).toBe("number");
       expect(doc.byId.item.raw).toContain(drawer);
-      expect(pageByName("Numbered")!.roots).toHaveLength(2);
+      expect(loadedPage("Numbered")!.roots).toHaveLength(2);
     } finally { dispose(); }
   });
   it("turns exactly '1. ' into the own property, clears text, and leaves the caret at zero", () => {
@@ -104,12 +104,12 @@ describe("own numbered-list editor invariant", () => {
       blk("untouched", "untouched bytes"),
       blk("item", "logseq.order-list-type:: number"),
     ]);
-    const rootsBefore = [...pageByName("Numbered")!.roots];
+    const rootsBefore = [...loadedPage("Numbered")!.roots];
     const { textarea, dispose } = mountEditor("item");
     try {
       const event = keydown(textarea, "Enter", 0);
       expect(event.defaultPrevented).toBe(true);
-      expect(pageByName("Numbered")!.roots).toEqual(rootsBefore);
+      expect(loadedPage("Numbered")!.roots).toEqual(rootsBefore);
       expect(blockProperty("item", "logseq.order-list-type")).toBeNull();
       expect(editingId()).toBe("item");
       expect(doc.byId.untouched.raw).toBe("untouched bytes");

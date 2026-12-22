@@ -4,7 +4,7 @@
 import { vi } from "vitest";
 import { backend } from "../interface/backend";
 import { endEdit, startEditing } from "../document/editorController";
-import { pageByName } from "../document";
+import { loadedPage } from "../document";
 import { baseRevFor, hostHolds, isSaving } from "../document/host/wiring";
 import type { DiskToken } from "../interface/ipc.gen";
 import type { TestHost } from "../document/host/wiring.test.support";
@@ -24,7 +24,7 @@ export function openAsLoaded(host: TestHost) {
 
 /** Open `name` through edit intent (a block of it enters editing), as the UI does. */
 export async function openInHost(name: string): Promise<void> {
-  const root = pageByName(name)?.roots[0];
+  const root = loadedPage(name)?.roots[0];
   if (!root) throw new Error(`openInHost: ${name} has no block to edit`);
   startEditing(root);
   // Held and nothing outstanding: the Open was answered.
@@ -40,7 +40,7 @@ export function reportConflict(host: TestHost, key: string, diskRev: string | nu
 }
 
 /** Open `name` in the host and make it a reported conflict; editing ends after. */
-export async function conflictedInHost(host: TestHost, name: string, key = pageByName(name)?.id ?? `pages/${name}.md`): Promise<void> {
+export async function conflictedInHost(host: TestHost, name: string, key = loadedPage(name)?.id ?? `pages/${name}.md`): Promise<void> {
   await openInHost(name);
   reportConflict(host, key);
   endEdit("blur");

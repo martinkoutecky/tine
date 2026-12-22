@@ -3,7 +3,7 @@
  * owns publication identity, session state, assets and handoff policy.
  */
 import { filePref } from "../prefs";
-import { browserMember, PUBLISHED_META_NAME, QUICK_SHARE_SNAPSHOT, QueryPrintRefusedError, isPublishedExport, isQuickShareViewer, publishedSnapshotUrl, type Backend, type GraphRead } from "../interface";
+import { browserMember, QueryPrintRefusedError, isQuickShareViewer, publishedSnapshotUrl, type Backend, type GraphRead } from "../interface";
 import { graphIdentity, graphReads } from "./graphForwards";
 import { openPublishedGraphWorker } from "./publishedGraphWorker";
 import { setQuickSharePrefix } from "../publishedPermalink";
@@ -11,7 +11,6 @@ import { readBounded } from "../publishedSnapshot";
 import { loadQuickShare } from "../quickShare/quickShare";
 import { defaultWorkspaceSession } from "../workspaceDefault";
 
-export { PUBLISHED_META_NAME, QUICK_SHARE_SNAPSHOT, isPublishedExport, isQuickShareViewer, publishedSnapshotUrl };
 export const PUBLISHED_READ_ONLY_MESSAGE = "This is a read-only published export.";
 
 let publication: ReturnType<typeof openPublishedGraph> | undefined;
@@ -21,7 +20,7 @@ let publication: ReturnType<typeof openPublishedGraph> | undefined;
 const PUBLISHED_SNAPSHOT_MAX_BYTES = 512 * 1024 * 1024;
 
 async function openPublishedGraph(url: string) {
-  if (url === QUICK_SHARE_SNAPSHOT) {
+  if (isQuickShareViewer()) {
     const share = await loadQuickShare(globalThis.location.pathname, globalThis.location.hash);
     setQuickSharePrefix(share.link.prefix);
     return openPublishedGraphWorker(share.bytes, true);

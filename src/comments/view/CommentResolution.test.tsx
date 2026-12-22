@@ -16,7 +16,7 @@ import { CommentSurface } from "./CommentSurface";
 import { quotedSourceRanges } from "../quoteHighlight";
 import { editorIn } from "../../tests/editorDriver";
 import { setActiveLocale } from "../../i18n";
-import { pageByName, setDoc } from "../../document/model";
+import { loadedPage, setDoc } from "../../document/model";
 import { utf8ByteLength } from "../../text/utf16Cursor";
 import { collapseComments } from "../commentActions";
 import { setCollapsed, insertEmptyChildBlock } from "../../document";
@@ -41,7 +41,7 @@ function mount(format: Format = "md") {
     blocks: [b("p", "some words", [b("c", raw, [b("r", "Legacy reply")], format)], format)] });
   const el = document.createElement("div"); document.body.append(el);
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) { return this.classList.contains("comment-surface") ? 1400 : 0; });
-  dispose = render(() => <CommentSurface page={pageByName("Dates")}><Block id="p" /></CommentSurface>, el);
+  dispose = render(() => <CommentSurface page={loadedPage("Dates")}><Block id="p" /></CommentSurface>, el);
   return el;
 }
 it("offers a root-only Resolve action for the whole thread", () => {
@@ -107,7 +107,7 @@ it("the resolved control follows blocks gaining and losing a quote and roots bec
     ])] });
   const el = document.createElement("div"); document.body.append(el);
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) { return this.classList.contains("comment-surface") ? 1400 : 0; });
-  dispose = render(() => <CommentSurface page={pageByName("Moves")}><Block id="p" /></CommentSurface>, el);
+  dispose = render(() => <CommentSurface page={loadedPage("Moves")}><Block id="p" /></CommentSurface>, el);
   const toggle = () => el.querySelector<HTMLButtonElement>(".comment-resolved-toggle")?.textContent ?? null;
   expect(toggle()).toBe("1 resolved");
   // A root becomes a reply: its own flag no longer closes anything.

@@ -3,7 +3,7 @@ import type { PageDto } from "../../types";
 import { ordered_list_glyph, page_alias_spellings, with_own_numbered } from "../../interface/wasm/lsdoc_wasm.js";
 import { scheduleParts, planningTimestamp, headerForFold, withoutLeadingBlankLines, isPropertiesOnly, splitPagePreamble, isPageHeaderPropertiesOnly, splitProps, joinProps, BUILTIN_HIDE, pagePropertyEntries, pagePartsWithProperty, isEditorEmpty, facetsOf } from "../../text";
 import { blockRegions, editBlock, parserReady } from "../../text/parse";
-import { bumpCollapseEpochs, doc, editPages, formatForBlock, loadedPage, pageReadOnly, setDoc, freshId, writeRaw, type DocState, type Node, type ReadonlyFeedPage } from "../model";
+import { bumpCollapseEpochs, doc, editPages, formatForBlock, loadedPage, pageReadOnly, setDoc, freshId, writeRaw, type DocState, type Node, type ReadonlyFeedPage, type SlotName } from "../model";
 import { orgRawWithProperty } from "./identity";
 import { noteTitleIdentityIntent, pageFrozen } from "../host/wiring";
 import { batch, untrack } from "solid-js";
@@ -57,7 +57,7 @@ export function blockPageReadOnly(id: string): boolean {
  * without entering the textarea. The graph-rewrite check stays untracked so
  * open editors keep focus across a freeze; fold and row read-only readers track
  * {@link graphRewriteFrozen} directly. */
-export function pageWritable(name: string): boolean {
+export function pageWritable(name: SlotName): boolean {
   return !untrack(graphRewriteFrozen) && pageEditable(name);
 }
 
@@ -68,7 +68,7 @@ export function pageWritable(name: string): boolean {
  * Reactive in the caller's scope; a few field reads of the loaded page. The
  * graph-wide rewrite freeze is the write gate's alone: page-level affordances
  * stay visible across a rewrite while writes pause. */
-export function pageEditable(name: string): boolean {
+export function pageEditable(name: SlotName): boolean {
   const page = loadedPage(name);
   return !!page && !pageReadOnly(page) && !page.guide && !pageFrozen(name);
 }
@@ -217,7 +217,7 @@ export function readPageProperty(pageName: string, key: string): string | null {
  *  remains intact if its last key clears; that invalid draft cannot save until
  *  its children move out. `header`: as {@link pagePropertyEdit}'s, by id
  *  (null: no header root; a header since deleted counts as none). */
-export function setPageProperty(pageName: string, key: string, value: string | null, header?: string | null) {
+export function setPageProperty(pageName: SlotName, key: string, value: string | null, header?: string | null) {
   const edit = pagePropertyEdit(pageName, key, value, header === undefined ? undefined : header ? doc.byId[header] ?? null : null);
   if (!edit) return;
   if (key.toLowerCase() === "title") noteTitleIdentityIntent(pageName);
@@ -230,7 +230,7 @@ export function setPageProperty(pageName: string, key: string, value: string | n
  *  `header`: the page-header root a caller decided earlier (the day move's
  *  plan, which an edit since may have emptied), instead of {@link pageHeaderRoot} now.
  *  Null: no change, or the page is missing or read-only. O(property text). */
-export function pagePropertyEdit(pageName: string, key: string, value: string | null, header?: Node | null): (() => void) | null {
+export function pagePropertyEdit(pageName: SlotName, key: string, value: string | null, header?: Node | null): (() => void) | null {
   const idx = doc.pages.findIndex((x) => x.name === pageName);
   if (idx < 0 || !pageWritable(pageName)) return null;
   const page = doc.pages[idx];
@@ -264,7 +264,7 @@ export function pageOpening(page: ReadonlyFeedPage): { properties: string | null
 /** Materialize an existing canonical Markdown page header as Tine's ordinary
  * first-root editor. This is representation-only: no undo entry, dirty flag or
  * save is created until the user actually changes the node. */
-export function beginPageHeaderEdit(pageName: string): string | null {
+export function beginPageHeaderEdit(pageName: SlotName): string | null {
   const page = loadedPage(pageName);
   if (!page || page.format !== "md" || !pageWritable(pageName)) return null;
   const first = doc.byId[page.roots[0]];
@@ -382,11 +382,6 @@ export function promotePagePreamble(pageName: string): string | null {
     if (header?.originatedFromPageHeader) s.byId[header.id].headerOpening = null;
   }), ["save-block", "insert-blocks"]);
   return id;
-}
-
-/** Toggle a property: set it to `value`, or remove it if already that value. */
-export function toggleBlockProperty(id: string, key: string, value: string) {
-  setBlockProperty(id, key, blockProperty(id, key) === value ? null : value);
 }
 
 /** The block's cached parser-owned own-numbered facet. */

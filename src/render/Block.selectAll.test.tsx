@@ -9,7 +9,7 @@ import { render } from "solid-js/web";
 import { startEditing, editingId } from "../document/editorController";
 import { installKeybindings } from "../actions/keybindings";
 import { initParser } from "../text/parse";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { hasSelection, selectedIds } from "../actions";
 import { doc } from "../document/model";
 import { loadSingle } from "../document/workingSet";
@@ -59,7 +59,7 @@ describe("Ctrl+A ladder from the block editor (GH #262)", () => {
     ]));
     const c2Id = findByRaw("c2");
     startEditing(c2Id, 0);
-    const m = mount(() => <For each={pageByName("Sel")?.roots ?? []}>{(id) => <Block id={id} />}</For>);
+    const m = mount(() => <For each={loadedPage("Sel")?.roots ?? []}>{(id) => <Block id={id} />}</For>);
     try {
       const ta = editor(m.root);
       expect(ta.value()).toBe("c2");
@@ -86,7 +86,7 @@ describe("Ctrl+A ladder from the block editor (GH #262)", () => {
     loadSingle(page([block("before"), block(""), block("after")]));
     const emptyId = findByRaw("");
     startEditing(emptyId, 0);
-    const m = mount(() => <For each={pageByName("Sel")?.roots ?? []}>{(id) => <Block id={id} />}</For>);
+    const m = mount(() => <For each={loadedPage("Sel")?.roots ?? []}>{(id) => <Block id={id} />}</For>);
     try {
       const ta = editor(m.root);
       expect(ta.value()).toBe("");
@@ -100,7 +100,7 @@ describe("Ctrl+A ladder from the block editor (GH #262)", () => {
 });
 
 function findByRaw(raw: string): string {
-  for (const id of pageByName("Sel")!.roots) {
+  for (const id of loadedPage("Sel")!.roots) {
     const hit = findIn(id, raw);
     if (hit) return hit;
   }

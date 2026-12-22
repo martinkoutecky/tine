@@ -5,7 +5,7 @@ import { render } from "solid-js/web";
 import { startEditing } from "../document/editorController";
 import { installKeybindings } from "../actions/keybindings";
 import { initParser } from "../text/parse";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import type { BlockDto, PageDto } from "../types";
@@ -79,7 +79,7 @@ describe("outline Tab ownership (GH #157)", () => {
     disposeKeys = installKeybindings();
     startEditing("current", "```js\n".length);
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Tabs")?.roots ?? []}>{id => <Block id={id} />}</For>
+      <For each={loadedPage("Tabs")?.roots ?? []}>{id => <Block id={id} />}</For>
     ));
     try {
       const editor = activeEditor(root);
@@ -106,7 +106,7 @@ describe("outline Tab ownership (GH #157)", () => {
     loadSingle(page("Tabs", [block("previous", "parent"), block("current", "hello world")]));
     disposeKeys = installKeybindings();
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Tabs")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("Tabs")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
     startEditing("current", 0);
     try {
@@ -145,7 +145,7 @@ describe("outline Tab ownership (GH #157)", () => {
     loadSingle(page("Tabs", outdent ? [previous] : [previous, current]));
     disposeKeys = installKeybindings();
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Tabs")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("Tabs")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
     try {
       const content = root.querySelector('[data-block-id="current"] .block-content')!;
@@ -191,7 +191,7 @@ describe("outline Tab ownership (GH #157)", () => {
     loadSingle(page("Tabs", [block("previous", "parent"), block("current", "hello")]));
     disposeKeys = installKeybindings();
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Tabs")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("Tabs")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
     startEditing("current", 0);
     try {
@@ -217,7 +217,7 @@ describe("outline Tab ownership (GH #157)", () => {
     startEditing("current", 2);
     disposeKeys = installKeybindings();
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Tabs")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("Tabs")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
 
     try {
@@ -259,7 +259,7 @@ describe("outline Tab ownership (GH #157)", () => {
     startEditing("code", 5);
     disposeKeys = installKeybindings();
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Code")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("Code")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
 
     try {

@@ -26,7 +26,7 @@ import { For, type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { initParser } from "../text/parse";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { endEdit, startEditing } from "../document/editorController";
@@ -100,7 +100,7 @@ function startCaptureWithPickerUp(handles: CaptureHandles): ReturnType<typeof mo
   vi.spyOn(backend(), "capturePhoto").mockImplementation(() => pickedPhoto);
   vi.spyOn(backend(), "importNativeCapture").mockImplementation(() => finishedImport);
   const mounted = mount(() => (
-    <For each={pageByName("Assets")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>
+    <For each={loadedPage("Assets")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>
   ));
   const textarea = maybeEditorIn(mounted.root) as EditorDriver;
   // Focusing registers the focused-editor command bridge the mobile keyboard
@@ -113,7 +113,7 @@ function startCaptureWithPickerUp(handles: CaptureHandles): ReturnType<typeof mo
 describe("mobile photo capture editor-token staleness (GH #493)", () => {
   it("preserves the initiating editor across Android's picker blur and inserts the saved asset", async () => {
     loadSingle(page("Assets", [blk("photo-android", "")]));
-    const id = pageByName("Assets")!.roots[0];
+    const id = loadedPage("Assets")!.roots[0];
     startEditing(id, 0);
     const handles = {} as CaptureHandles;
 
@@ -159,7 +159,7 @@ describe("mobile photo capture editor-token staleness (GH #493)", () => {
     // activity, the document goes hidden, and the background flush used to end
     // the edit before the photo came back. Real flush wiring, as App.tsx installs it.
     loadSingle(page("Assets", [blk("photo-hidden", "")]));
-    const id = pageByName("Assets")!.roots[0];
+    const id = loadedPage("Assets")!.roots[0];
     startEditing(id, 0);
     const handles = {} as CaptureHandles;
     const flushAll = vi.fn(() => Promise.resolve(true));
@@ -192,7 +192,7 @@ describe("mobile photo capture editor-token staleness (GH #493)", () => {
 
   it("still inserts after the same blur when the window lost focus (desktop dialog control)", async () => {
     loadSingle(page("Assets", [blk("photo-desktop", "")]));
-    const id = pageByName("Assets")!.roots[0];
+    const id = loadedPage("Assets")!.roots[0];
     startEditing(id, 0);
     const handles = {} as CaptureHandles;
 
@@ -220,7 +220,7 @@ describe("mobile photo capture editor-token staleness (GH #493)", () => {
 
   it("inserts immediately when the editor stays current through the whole capture", async () => {
     loadSingle(page("Assets", [blk("photo-quiet", "")]));
-    const id = pageByName("Assets")!.roots[0];
+    const id = loadedPage("Assets")!.roots[0];
     startEditing(id, 0);
     const handles = {} as CaptureHandles;
 
@@ -250,12 +250,12 @@ describe("mobile photo capture editor-token staleness (GH #493)", () => {
 describe("mobile voice memo stopped from another editor", () => {
   it("imports the recording into assets/ and reports that it was not inserted", async () => {
     loadSingle(page("Memo", [blk("memo-a", "first"), blk("memo-b", "second")]));
-    const [a, b] = pageByName("Memo")!.roots;
+    const [a, b] = loadedPage("Memo")!.roots;
     vi.spyOn(backend(), "startRecording").mockResolvedValue({ status: "recording" } as never);
     vi.spyOn(backend(), "stopRecording").mockResolvedValue({ status: "ok", path: "/cache/tine_memo_1.m4a", ext: "m4a" } as never);
     const imported = vi.spyOn(backend(), "importNativeCapture").mockResolvedValue("20260929_memo.m4a");
     startEditing(a, 0);
-    const mounted = mount(() => <For each={pageByName("Memo")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>);
+    const mounted = mount(() => <For each={loadedPage("Memo")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>);
     try {
       (maybeEditorIn(mounted.root) as EditorDriver).element.focus();
       expect(dispatchFocusedEditorCommand("editor/voice-memo")).toBe(true);
@@ -288,8 +288,8 @@ describe("mobile voice memo stopped after a graph switch", () => {
     vi.spyOn(backend(), "startRecording").mockResolvedValue({ status: "recording" } as never);
     vi.spyOn(backend(), "stopRecording").mockResolvedValue({ status: "ok", path: "/cache/tine_memo_2.m4a", ext: "m4a" } as never);
     const imported = vi.spyOn(backend(), "importNativeCapture").mockResolvedValue("20260929_memo.m4a");
-    startEditing(pageByName("Memo")!.roots[0], 0);
-    const first = mount(() => <For each={pageByName("Memo")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>);
+    startEditing(loadedPage("Memo")!.roots[0], 0);
+    const first = mount(() => <For each={loadedPage("Memo")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>);
     let second: ReturnType<typeof mount> | null = null;
     try {
       (maybeEditorIn(first.root) as EditorDriver).element.focus();
@@ -301,9 +301,9 @@ describe("mobile voice memo stopped after a graph switch", () => {
       resetStore();
       setGraphMeta({ root: "/graphs/B" } as never);
       loadSingle(page("Other", [blk("other-b", "in B")]));
-      const b = pageByName("Other")!.roots[0];
+      const b = loadedPage("Other")!.roots[0];
       startEditing(b, 0);
-      second = mount(() => <For each={pageByName("Other")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>);
+      second = mount(() => <For each={loadedPage("Other")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>);
       await settle();
       (maybeEditorIn(second.root) as EditorDriver).element.focus();
       expect(dispatchFocusedEditorCommand("editor/voice-memo")).toBe(true);

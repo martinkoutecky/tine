@@ -12,7 +12,7 @@ import { render } from "solid-js/web";
 import { PageProps } from "./PageProps";
 import { closePageProps, openBlockProps, openPageProps, pagePropsPanel } from "../ui";
 import { clearTransientLayersForTest } from "../actions/transientLayers";
-import { blockProperty, pageByName, readPageProperty, resetStore } from "../document";
+import { blockProperty, loadedPage, readPageProperty, resetStore } from "../document";
 import { loadSingle, reloadPage } from "../document/workingSet";
 import { initParser } from "../text/parse";
 import { clearSeededFacets } from "../text/facets";
@@ -106,7 +106,7 @@ describe("properties panel binding (og 14 Q5 follow-up)", () => {
       clearSeededFacets();
       typeAndBlur(field(host, "status"), "mine");
       await tick();
-      expect(pageByName("Notes")?.preBlock).toBe("status:: external");
+      expect(loadedPage("Notes")?.preBlock).toBe("status:: external");
       expect(errorToasts().length).toBe(1);
       expect(pagePropsPanel()).toBeNull();
     } finally {

@@ -845,14 +845,6 @@ pub fn comment_quote(properties: &str) -> Result<Option<String>, JsValue> {
     )
 }
 
-/// Tine's legacy property-key spellings, `[[legacy, canonical], …]` as JSON:
-/// the ONE alias table (`tine_text::tine_keys`, D-20261102-PNS), so the
-/// window reads the stable `tine/…` markers exactly as the backend does.
-#[wasm_bindgen]
-pub fn tine_key_aliases() -> String {
-    json(tine_text::tine_keys::LEGACY_KEY_ALIASES)
-}
-
 /// Whether the nodes fit under the depth cap with their roots at depth
 /// `first` (`outline::fits`); an unreadable or over-nested request does not.
 #[wasm_bindgen]
@@ -946,11 +938,9 @@ fn outline_request<'a, T: serde::Deserialize<'a>>(input: &'a str) -> Result<T, J
     }
     let mut decoder = serde_json::Deserializer::from_str(input);
     decoder.disable_recursion_limit();
-    let value = T::deserialize(&mut decoder)
-        .map_err(|e| JsValue::from_str(&format!("Invalid outline request: {e}")))?;
-    decoder
-        .end()
-        .map_err(|e| JsValue::from_str(&format!("Invalid outline request: {e}")))?;
+    let invalid = |e| JsValue::from_str(&format!("Invalid outline request: {e}"));
+    let value = T::deserialize(&mut decoder).map_err(invalid)?;
+    decoder.end().map_err(invalid)?;
     Ok(value)
 }
 
@@ -994,9 +984,7 @@ fn with_search<T>(
         let at = cache
             .iter()
             .position(|(q, p, _)| q == query && *p == remove_accents);
-        let at = if let Some(at) = at {
-            at
-        } else {
+        let at = at.unwrap_or_else(|| {
             if cache.len() == 4 {
                 cache.remove(0);
             }
@@ -1006,7 +994,7 @@ fn with_search<T>(
                 tine_query::search_query::Matcher::parse_with_policy(query, remove_accents),
             ));
             cache.len() - 1
-        };
+        });
         f(&cache[at].2)
     })
 }
@@ -1250,6 +1238,18 @@ pub fn parse_inline_json(raw: &str, is_org: bool) -> String {
         raw,
         if is_org { "org" } else { "md" },
     ))
+}
+
+/// How a tag naming `name` is written (`tine_text::tags::tag_for`).
+#[wasm_bindgen]
+pub fn tag_for(name: &str) -> String {
+    tine_text::tags::tag_for(name)
+}
+
+/// Whether `id` has the one shape a block reference can name (`AuthoredId::parse`).
+#[wasm_bindgen]
+pub fn is_block_id(id: &str) -> bool {
+    tine_text::authored::AuthoredId::parse(id).is_some()
 }
 
 /// PDF reader/writer asset identity. O(path bytes), no parse or filesystem I/O.

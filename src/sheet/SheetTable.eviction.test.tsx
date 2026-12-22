@@ -5,7 +5,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { render } from "solid-js/web";
 import { SheetTable } from "./SheetTable";
 import { initParser } from "../text/parse";
-import { ensurePageLoaded, pageByName, resetStore } from "../document";
+import { ensurePageLoaded, loadedPage, resetStore } from "../document";
 import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
 import type { PageDto, RefGroup } from "../types";
 import { ResultsTicket } from "../document/queryResultsEpoch";
@@ -38,7 +38,7 @@ describe("sheet prop-cell draft and working-set eviction (K17a)", () => {
 
     for (let i = 0; i < 90; i++) ensurePageLoaded(filler(`Filler ${i}`));
 
-    expect(pageByName("Remote"), "the drafted row's page was evicted").toBeTruthy();
+    expect(loadedPage("Remote"), "the drafted row's page was evicted").toBeTruthy();
     const open = root.querySelector("input.sheet-prop-input") as HTMLInputElement | null;
     expect(open?.value, "the typed draft is still open").toBe("Martin");
     open!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));

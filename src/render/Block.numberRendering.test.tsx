@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { backend } from "../interface/backend";
-import { blockProperty, node, pageByName } from "../document";
+import { blockProperty, node, loadedPage } from "../document";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { endEdit, startEditing } from "../document/editorController";
 import { editorIn, type EditorKind } from "../tests/editorDriver";
@@ -50,7 +50,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("routed number rendering (%s)", k
       editor.type("Second line");
       expect(editor.value()).toBe("1. First line\n2. Second line");
       expect(node("numbers")!.raw).toBe(editor.value());
-      expect(pageByName("Numbers")!.roots).toEqual(["numbers"]);
+      expect(loadedPage("Numbers")!.roots).toEqual(["numbers"]);
       endEdit("page-navigation");
       const items = [...view.root.querySelectorAll<HTMLElement>("li.md-list-item")];
       expect(view.root.textContent).toContain("1. First line");

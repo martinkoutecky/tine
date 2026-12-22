@@ -5,7 +5,7 @@
 // base-revision guard accepts. These tests drive the real undo()/redo() entry points.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { initParser } from "../text/parse";
-import { beginPageHeaderEdit, deleteBlock, ensurePageLoaded, finishPageHeaderEdit, flushAll, isDirty, loadFeed, pageByName, redo, resetStore, setRaw, splitBlock, undo } from "./index";
+import { beginPageHeaderEdit, deleteBlock, ensurePageLoaded, finishPageHeaderEdit, flushAll, isDirty, loadFeed, loadedPage, redo, resetStore, setRaw, splitBlock, undo, withUndoUnit } from "./index";
 import { installPageContent } from "./workingSet";
 import { doc } from "./model";
 import { pageToDto } from "./convert";
@@ -19,12 +19,12 @@ const block = (raw: string): BlockDto => ({ id: `hi-${++serial}`, raw, collapsed
 const page = (name: string, raws: string[], rev = `r1-${name}`): PageDto & { id: string; rev: string } => ({
   id: `pages/${name}.md`, name, title: name, kind: "page", pre_block: null, rev, blocks: raws.map(block),
 });
-const raws = (name: string) => pageByName(name)?.roots.map((id) => doc.byId[id].raw) ?? [];
+const raws = (name: string) => loadedPage(name)?.roots.map((id) => doc.byId[id].raw) ?? [];
 
 /** Push `name` out of the working set by loading more than the cap of other pages. */
 function evict(name: string) {
   for (let i = 0; i < 90; i++) ensurePageLoaded(page(`Filler ${i}`, ["x"]));
-  expect(pageByName(name)).toBeUndefined();
+  expect(loadedPage(name)).toBeUndefined();
 }
 
 beforeAll(() => initParser());
@@ -40,7 +40,7 @@ describe("undo refuses an entry whose page instance is gone (GH #305)", () => {
   it("a structural edit's undo after eviction + external change does not overwrite the file", async () => {
     loadFeed([page("Journal", ["j"])]);
     ensurePageLoaded(page("P", ["keep me", "delete me"]));
-    deleteBlock(pageByName("P")!.roots[1]);
+    deleteBlock(loadedPage("P")!.roots[1]);
     expect(raws("P")).toEqual(["keep me"]);
     expect(await flushAll()).toBe(true);
     evict("P");
@@ -55,7 +55,7 @@ describe("undo refuses an entry whose page instance is gone (GH #305)", () => {
   it("a typing entry's undo after eviction is refused too", async () => {
     loadFeed([page("Journal", ["j"])]);
     ensurePageLoaded(page("P", ["first"]));
-    setRaw(pageByName("P")!.roots[0], "typed");
+    setRaw(loadedPage("P")!.roots[0], "typed");
     expect(await flushAll()).toBe(true);
     evict("P");
     ensurePageLoaded(page("P", ["external"], "r2-P"));
@@ -67,7 +67,7 @@ describe("undo refuses an entry whose page instance is gone (GH #305)", () => {
   it("redo is refused the same way", async () => {
     loadFeed([page("Journal", ["j"])]);
     ensurePageLoaded(page("P", ["ab"]));
-    splitBlock(pageByName("P")!.roots[0], 1);
+    splitBlock(loadedPage("P")!.roots[0], 1);
     undo();
     expect(raws("P")).toEqual(["ab"]);
     expect(await flushAll()).toBe(true);
@@ -80,7 +80,7 @@ describe("undo refuses an entry whose page instance is gone (GH #305)", () => {
 
   it("an entry on the same live instance still undoes (no false refusal)", () => {
     loadFeed([page("P", ["keep me", "delete me"])]);
-    deleteBlock(pageByName("P")!.roots[1]);
+    deleteBlock(loadedPage("P")!.roots[1]);
     undo();
     expect(raws("P")).toEqual(["keep me", "delete me"]);
     expect(toasts()).toEqual([]);
@@ -88,9 +88,9 @@ describe("undo refuses an entry whose page instance is gone (GH #305)", () => {
 
   it("an older entry for another page stays usable after one page's history is discarded", async () => {
     loadFeed([page("Journal", ["j"])]);
-    setRaw(pageByName("Journal")!.roots[0], "journal typed");
+    setRaw(loadedPage("Journal")!.roots[0], "journal typed");
     ensurePageLoaded(page("P", ["p"]));
-    setRaw(pageByName("P")!.roots[0], "p typed");
+    setRaw(loadedPage("P")!.roots[0], "p typed");
     expect(await flushAll()).toBe(true);
     evict("P");
     ensurePageLoaded(page("P", ["external"], "r2-P"));
@@ -106,7 +106,7 @@ describe("undo refuses an entry whose page instance is gone (GH #305)", () => {
       blocks: [block("alpha"), block("beta")],
     };
     loadFeed([p]);
-    setRaw(pageByName("P")!.roots[0], "alpha\n- child");
+    setRaw(loadedPage("P")!.roots[0], "alpha\n- child");
     const headerId = beginPageHeaderEdit("P")!;
     expect(headerId).toBeTruthy();
     setRaw(headerId, "");
@@ -135,4 +135,15 @@ describe("undo refuses an entry whose page instance is gone (GH #305)", () => {
     expect(raws("P")).toEqual(["alpha", "beta"]);
     expect(doc.byId["new-0-0"].raw).toBe("child");
   });
+});
+
+it("undo after an action that changed nothing takes back the last real change, and redo survives it", () => {
+  loadFeed([page("P", ["first"])]);
+  setRaw(loadedPage("P")!.roots[0], "typed");
+  withUndoUnit("nothing", ["P"], () => undefined);
+  expect(undo()).toBe(true);
+  expect(raws("P")).toEqual(["first"]);
+  withUndoUnit("nothing", ["P"], () => undefined);
+  redo();
+  expect(raws("P")).toEqual(["typed"]);
 });

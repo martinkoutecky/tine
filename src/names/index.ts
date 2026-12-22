@@ -28,5 +28,5 @@ export {
 export type {
   BrandedPageTarget, CaptureAction, CaptureCommand,
   Description, FileTarget, FilterAddress, LoadedSlotLike, MissingTargetDisposition,
-  NamedPageLocation, NonEmptyPath, PageKey, PageRouteLike, RowInput,
+  NamedPageLocation, NonEmptyPath, PageRouteLike, RowInput,
 } from "./types";

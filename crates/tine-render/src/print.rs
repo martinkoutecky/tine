@@ -72,8 +72,7 @@ pub(crate) fn fresh_named_pages(
     store: &Store,
     names: &[String],
 ) -> io::Result<Option<(WholeGraph, Corpus)>> {
-    let load =
-        |store: &Store| crate::publish_query::loaded(store.view(tine_store::Purpose::Lookup));
+    let load = |store: &Store| store.view(tine_store::Purpose::Lookup);
     let mut names: Vec<&String> = names.iter().collect();
     names.sort();
     names.dedup();

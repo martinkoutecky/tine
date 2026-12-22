@@ -566,11 +566,7 @@ fn checked(root: &Path, git: &'static GitEnvironment) -> Result<Repo, Outcome> {
 
 fn config_checked(root: &Path, git: &'static GitEnvironment) -> Result<Repo, Outcome> {
     let repo = open_repo_at(root, git).map_err(|e| Outcome::Refused(e.message))?;
-    if !repo.prefix.as_os_str().is_empty() {
-        return Err(refused(
-            "sync requires the graph to be the repository work tree root",
-        ));
-    }
+    repo.check_top_folder().map_err(refused)?;
     check_config(&repo).map_err(|e| Outcome::Refused(format!("{}: {}", e.code(), e.message())))?;
     let config = repo.repo.config().map_err(git_error)?;
     if autocrlf_conversion(&config).map_err(git_error)?.is_some() {

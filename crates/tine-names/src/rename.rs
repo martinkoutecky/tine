@@ -24,8 +24,8 @@ pub use query::{QueryMacroPages, QueryMacros};
 pub(crate) use spelling::propose_query_macro;
 pub use spelling::{
     bracket_name, emit_tag, file_stem_spelling, headline_tag_ok, markdown_page_link,
-    member_spelling, propose, reads_reference, reference_spelling, retained_inner, tag_for,
-    FileLabel, ProposedEdit, QueryTokenEdit, SiteKind, SiteRefusal, SiteSpec, TagForm,
+    member_spelling, propose, reads_reference, reference_spelling, retained_inner, FileLabel,
+    ProposedEdit, QueryTokenEdit, SiteKind, SiteRefusal, SiteSpec, TagForm,
 };
 
 /// Single-owner rename substitution map: maps old page keys to new display
@@ -224,6 +224,38 @@ mod tests {
         );
         assert_eq!(day_subst.map_site("2026 10 26").as_deref(), Some("New"));
         assert_eq!(day_subst.map_property_key("2026-10-26"), None);
+    }
+
+    #[test]
+    fn a_renamed_tag_is_bare_when_the_parser_reads_it_whole() {
+        use tine_text::tags::tag_for;
+        for name in [
+            "c++",
+            "C&C",
+            "a@b",
+            "\u{1f4da}Books",
+            "a/b_c.d-e",
+            "\u{10d}e\u{161}tina",
+        ] {
+            assert_eq!(tag_for(name), format!("#{name}"));
+            assert_eq!(emit_tag(name, TagForm::Bare, false), Some(tag_for(name)));
+        }
+        for name in [
+            "",
+            "a b",
+            "a\u{3000}b",
+            "a[b",
+            "a]",
+            "+TITLE",
+            "a,b",
+            "c#",
+            "why?",
+            "v1.",
+            "v1;",
+            "a\u{1a}b",
+        ] {
+            assert_eq!(tag_for(name), format!("#[[{name}]]"));
+        }
     }
 
     #[test]

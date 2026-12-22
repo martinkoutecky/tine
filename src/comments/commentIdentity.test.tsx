@@ -16,7 +16,7 @@ import { AUTHOR_TINTS, authorTint, commentAuthorName, isOwnAuthor, normalizeAuth
 import { blockRegions, initParser, editBlock } from "../text/parse";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
-import { pageByName, resetStore, setBlockProperty, undo } from "../document";
+import { loadedPage, resetStore, setBlockProperty, undo } from "../document";
 import { setGraphMeta } from "../graphSession";
 import { endEdit } from "../document/editorController";
 import type { BlockDto } from "../types";
@@ -38,7 +38,7 @@ function mount(blocks: BlockDto[], extra?: () => JSX.Element, format: "md" | "or
   document.body.append(root);
   dispose = render((): JSX.Element => (
     <>
-      <For each={pageByName(PAGE)?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage(PAGE)?.roots ?? []}>{(id) => <Block id={id} />}</For>
       {extra?.()}
     </>
   ), root);

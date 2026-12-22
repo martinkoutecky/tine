@@ -24,7 +24,8 @@ it.each(["md", "org"] as const)("keeps parser-owned numbering on loaded %s rows 
     loadSingle(page);
     const calls = Object.entries(parserWasm).flatMap(([name, fn]) =>
       vi.isMockFunction(fn) ? fn.mock.calls.map(() => name) : []);
-    expect(calls).toEqual(["page_identity_key"]);
+    // One fold per spelling this graph had not shown yet; no block is parsed.
+    expect(calls).toEqual([...keys.map(() => "fold_property_keys"), "page_identity_key"]);
     expect(page.blocks.map(block => orderedListMarker(block.id))).toEqual([null, "1", "2"]);
     expect(parseCacheStats()).toEqual(before);
     clearSeededFacets();

@@ -17,7 +17,6 @@ import java.io.InputStream
 const val MAX_SHARE_RESOURCES = 32
 /** Exact encoded item.json bytes; shared with the reader (ADR 0073). */
 const val MAX_SHARE_ITEM_BYTES = 1024 * 1024
-const val MAX_SHARE_RESOURCE_BYTES = 64L * 1024L * 1024L
 
 /** A share Tine will not save, with the message the user sees. Every refusal
  * keeps the whole share out: nothing is saved in part (review finding 6). */
@@ -274,8 +273,8 @@ class InboxWriter(private val root: File, private val files: DurableFiles) {
               val read = source.read(buffer)
               if (read < 0) break
               total += read
-              if (total > MAX_SHARE_RESOURCE_BYTES) {
-                throw ShareRefused("${resource.name} is larger than 64 MiB. Nothing was saved.")
+              if (total > ASSET_INGRESS_MAX_BYTES) {
+                throw ShareRefused("${resource.name} is larger than $ASSET_INGRESS_MAX_MIB MiB. Nothing was saved.")
               }
               out.write(buffer, 0, read)
             }

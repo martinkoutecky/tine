@@ -66,7 +66,7 @@ src/settings/DiagnosticsTab.tsx isMobilePlatform x1  # why: native-api; saving a
 src/settings/GraphFolderSetting.tsx canRevealInFileManager x1  # why: native-api; reveal-in-file-manager is a desktop shell call
 src/settings/GraphVerification.tsx isMobilePlatform x1  # why: native-api; report export uses the desktop file dialog
 src/settings/Settings.tsx isMac x2  # why: window-chrome; native frame toggle exists off macOS only
-src/settings/Settings.tsx platform-literal x2  # why: native-api; plugins tab availability fails closed per host (ADR 0052)
+src/settings/Settings.tsx platform-literal x2  # why: native-api; plugins tab availability fails closed per host (ADR 0052), Quick Capture exists on desktop only
 src/settings/Settings.tsx platformKind x1  # why: native-api; plugins tab availability fails closed per host (ADR 0052)
 src/shareShape.ts platform-literal x1  # why: host-event; share source (Android intent vs iOS extension) is a host event
 src/shell/Sidebar.tsx canRevealInFileManager x1  # why: native-api; reveal-in-file-manager is a desktop shell call

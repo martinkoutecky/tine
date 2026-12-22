@@ -48,12 +48,14 @@ export function UnsavedRecovery(): JSX.Element {
 
 function RecoveryPanel(): JSX.Element {
   const [report, setReport] = createSignal<UnsavedReport>({ complete: true, entries: [], loadedPages: [] });
+  const [looking, setLooking] = createSignal(true);
   const [busy, setBusy] = createSignal(false);
   const [message, setMessage] = createSignal("");
   let root: HTMLDivElement | undefined;
   let alive = true, polling: Promise<void> | null = null, timer: ReturnType<typeof setTimeout> | undefined;
   const refresh = (): Promise<void> => polling ??= readUnsavedReport().then((next) => {
     if (alive && JSON.stringify(next) !== JSON.stringify(report())) setReport(next);
+    if (alive) setLooking(false);
   }).finally(() => { polling = null; if (alive) timer = setTimeout(() => void refresh(), 500); });
   onMount(() => {
     void refresh();
@@ -79,13 +81,13 @@ function RecoveryPanel(): JSX.Element {
     <div ref={root} tabIndex={-1} class="unsaved-recovery-panel" role="dialog" aria-modal="true" aria-label={t("unsaved-recovery-unsaved-changes")}>
       <h2>{t("unsaved-recovery-unsaved-changes")}</h2>
       <Show when={report().complete} fallback={<p role="alert">{t("unsaved-recovery-host-unreachable")}</p>}>
-        <p>{t("unsaved-recovery-summary", { count: pages().length })}</p>
+        <p>{looking() ? t("references-loading") : t("unsaved-recovery-summary", { count: pages().length })}</p>
       </Show>
       <DialogActions
         cancel={<button class="settings-btn" type="button" onClick={closeUnsavedRecovery}>{t("unsaved-recovery-keep-working")}</button>}
         primary={<button class="settings-btn" type="button" disabled={busy()} onClick={() => void retry()}>{busy() ? t("unsaved-recovery-saving") : t("unsaved-recovery-retry-saving")}</button>} />
       <p role="status">{message()}</p>
-      <Show when={report().complete && pages().length === 0}><p>{t("unsaved-recovery-no-pending-page-drafts-if-closing-still-fails")}</p></Show>
+      <Show when={!looking() && report().complete && pages().length === 0}><p>{t("unsaved-recovery-no-pending-page-drafts-if-closing-still-fails")}</p></Show>
       <For each={pages()}>{(entry) => <section class="unsaved-recovery-entry">
         <h3>{entry.name} — {entry.state}</h3>
         <button class="settings-btn" type="button" onClick={() => {

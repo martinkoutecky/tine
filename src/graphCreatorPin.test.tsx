@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { backend } from "./interface/backend";
 import { createNewGraph, ensureJournalTemplateForDay, loadGraphPath } from "./graph";
 import { journalTitle } from "./journal";
-import { flushPage, pageByName, resetStore, setRaw } from "./document";
+import { flushPage, loadedPage, resetStore, setRaw } from "./document";
 import { loadSingle } from "./document/workingSet";
 import { setGraphMeta } from "./graphSession";
 import type { GraphMeta, PageRead } from "./types";
@@ -58,7 +58,7 @@ describe("graph creators that bypass the save engine", () => {
       const createdVersion = versions.get(id)!;
       const loaded: PageRead = { ...created.dto, id, rev: created.rev };
       loadSingle(loaded);
-      setRaw(pageByName(loaded.name)!.roots[0], "following edit");
+      setRaw(loadedPage(loaded.name)!.roots[0], "following edit");
       expect(await flushPage(loaded.name)).toBe(true);
       // Authored on the created file's version: not stale, so never a conflict.
       expect(save.mock.calls.at(-1)?.[4]).toBe(createdVersion);

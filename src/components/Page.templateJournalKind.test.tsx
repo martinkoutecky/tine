@@ -9,7 +9,7 @@ import { fromRow } from "../names";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
-import { loadFeed, pageByName, resetStore } from "../document";
+import { loadFeed, loadedPage, resetStore } from "../document";
 import { loadRoutedPage } from "../document/workingSet";
 import { createPage } from "../document/host/wiring";
 import { bindTestHost } from "../document/host/wiring.test.support";
@@ -39,7 +39,7 @@ const templated = (): PageDto => ({ name: today(), kind: "journal", title: today
 
 it("a journal day the template created is held as a journal day", async () => {
   await createPage(today(), templated());
-  expect(pageByName(today())).toMatchObject({ kind: "journal" });
+  expect(loadedPage(today())).toMatchObject({ kind: "journal" });
 });
 
 it("a read of the same bytes corrects a held guess of the file's kind", () => {
@@ -48,15 +48,15 @@ it("a read of the same bytes corrects a held guess of the file's kind", () => {
   loadRoutedPage({ name: "2026-01-02", kind: "page", title: "2026-01-02", id: path, rev: null, pre_block: null, blocks: body });
   loadFeed([{ name: "2026-01-02", kind: "journal", title: "2026-01-02", id: path, rev: "disk-revision", pre_block: null,
     blocks: [{ ...body[0], id: "disk-root" }] }]);
-  expect(pageByName("2026-01-02")).toMatchObject({ kind: "journal", id: path });
+  expect(loadedPage("2026-01-02")).toMatchObject({ kind: "journal", id: path });
   // A guess (no revision) never overrides the file's answer.
   loadRoutedPage({ name: "2026-01-02", kind: "page", title: "2026-01-02", id: path, pre_block: null, blocks: body });
-  expect(pageByName("2026-01-02")).toMatchObject({ kind: "journal" });
+  expect(loadedPage("2026-01-02")).toMatchObject({ kind: "journal" });
 });
 
 it("clicking the title of today's template-created journal opens it (GH #863)", async () => {
   await createPage(today(), templated());
-  const path = pageByName(today())!.id!;
+  const path = loadedPage(today())!.id!;
   expect(path).toBeTruthy();
   const file: PageRead = { ...templated(), id: path, rev: "disk-revision",
     blocks: [{ id: "disk-root", raw: "GH863 template note", collapsed: false, children: [] }] };

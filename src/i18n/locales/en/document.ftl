@@ -58,3 +58,5 @@ document-wiring-moved-into-its-alias-owner = Moved “{ $value1 }” into its al
 
 
 document-transfer-rolled-back = The move could not be saved. The blocks and page input were restored.
+
+document-block-changed = This block changed elsewhere, so nothing was done. Open it and try again.

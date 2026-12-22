@@ -4,7 +4,7 @@ import { render } from "solid-js/web";
 import { Block, SurfaceContext } from "./BlockView";
 import { editorIn } from "../tests/editorDriver";
 import { editingId, editingOwner, editingSurface, endEdit, startEditing } from "../document/editorController";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { doc } from "../document/model";
 import { loadFeed, ensurePageLoaded, appendFeed } from "../document/workingSet";
 import { setFeedExtender } from "../document/edits/moves";
@@ -49,7 +49,7 @@ it.each(["other block", "same block in sidebar", "return to original", "same edi
     document.body.append(host);
     disposers.push(render(() => <>
       <section data-surface="main"><SurfaceContext.Provider value="main">
-        <For each={doc.feed}>{name => <For each={pageByName(name)?.roots}>{id => <Block id={id} />}</For>}</For>
+        <For each={doc.feed}>{name => <For each={loadedPage(name)?.roots}>{id => <Block id={id} />}</For>}</For>
       </SurfaceContext.Provider></section>
       <section data-surface="sidebar"><SurfaceContext.Provider value="sidebar">
         <Block id={sameBlock ? "a" : "b"} />

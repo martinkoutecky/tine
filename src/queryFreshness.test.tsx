@@ -157,7 +157,7 @@ describe("served views at the window boundary", () => {
     await settle();
     h.change("new");
     const land = h.pause();
-    releaseOutsideChange(false, "2"); await settle();
+    releaseOutsideChange(null, "2"); await settle();
     expect(pane.current()).toBe(false);
     land(); await settle();
     expect(pane.current()).toBe(true);

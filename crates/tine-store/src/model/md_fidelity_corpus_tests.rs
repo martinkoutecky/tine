@@ -329,7 +329,8 @@ fn md_fidelity_corpus() {
                     }
                 }
             }
-            let save = |page: &PageDto| graph.prepare_page_content(page, &path, Some(&content));
+            let save =
+                |page: &PageDto| graph.prepare_page_content(page, &path, Some(&content), None);
             match save(&dto) {
                 Ok((out, _)) if out == content => t.noedit_identical += 1,
                 Ok(_) => {

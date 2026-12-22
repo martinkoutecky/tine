@@ -72,12 +72,6 @@ function rawRange(o: RefOccurrence): { start: number; end: number } | null {
   return shaped && text.toLowerCase().includes(o.target.toLowerCase()) ? { start, end } : null;
 }
 
-/** The occurrence's exact source text; undefined once the host's text changed (see `rawRange`). */
-export function occurrenceText(o: RefOccurrence): string | undefined {
-  const range = rawRange(o);
-  return range ? o.raw.slice(range.start, range.end) : undefined;
-}
-
 /** Whether Edit link and Remove may act: the host exists and its page accepts edits. */
 export function occurrenceEditable(o: RefOccurrence | undefined): o is RefOccurrence {
   return !!o && !!docNode(o.host) && blockWritable(o.host);

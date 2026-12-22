@@ -6,7 +6,7 @@ import { initParser } from "../text/parse";
 import { setConflictPolicyAlwaysAsk } from "../conflictPolicy";
 import { applyGraphChange, applyGraphChangesBulk, installExternalChangeUiHandler } from "./external";
 import { ensurePageLoaded, loadFeed, pinPageWhileDrafting, resetStore } from "./workingSet";
-import { doc, pageByName } from "./model";
+import { doc, loadedPage } from "./model";
 import type { PageRead } from "../types";
 import * as pageIdentity from "../pageIdentity";
 import { tryFreezeGraphRewrite } from "./graphRewriteState";
@@ -19,7 +19,7 @@ const page = (text: string): PageRead => ({ name: "Loaded", title: "Loaded", kin
 const publication = (rev: string, pages: string[]): GraphAnswersChange => ({ rev, inventoryChanged: false, blockRefCounts: {},
   summary: { rev, pages, blocks: [], linksTo: [], props: {}, inventoryChanged: false, full: false } });
 const publish = (rev: string, pages: string[]) => applyGraphChangesBulk({ changes: [], answers: publication(rev, pages) });
-const shown = () => pageByName("Loaded")?.roots.map(id => doc.byId[id].raw);
+const shown = () => loadedPage("Loaded")?.roots.map(id => doc.byId[id].raw);
 
 it("a publication deferred by a rewrite cannot retire a different file opened under the old name", async () => {
   ensurePageLoaded(page("old owner"));
@@ -60,7 +60,7 @@ it.each(["before read", "during read"])("a publication waits for a graph rewrite
     if (timing === "before read") read.mockReset().mockResolvedValue(null);
   } finally { release?.(); }
   // A failed rewrite leaves the old owner loaded: the release's replay must still remove it.
-  await vi.waitFor(() => expect(pageByName("Loaded")).toBeUndefined());
+  await vi.waitFor(() => expect(loadedPage("Loaded")).toBeUndefined());
   expect(leave).toHaveBeenCalledExactlyOnceWith("Loaded");
   expect(read).toHaveBeenCalledTimes(timing === "before read" ? 1 : 2);
 });
@@ -86,7 +86,7 @@ it("an unloaded own publication costs zero page reads, feed restarts and loaded-
   const restart = vi.fn();
   installExternalChangeUiHandler(() => ({ pageOpen: () => false, journalsOpen: true, restartJournalFeed: restart, leaveRemovedPage: () => {} }));
   let renders = 0;
-  const dispose = createRoot(dispose => { createEffect(() => { pageByName("Loaded")?.roots; renders++; }); return dispose; });
+  const dispose = createRoot(dispose => { createEffect(() => { loadedPage("Loaded")?.roots; renders++; }); return dispose; });
   try {
     const initial = renders;
     await publish("1", ["unloaded"]);
@@ -136,7 +136,7 @@ it.each([false, true])("a retired physical target's publication read cannot repl
   expect(ensurePageLoaded(replacement)).toBeNull();
   deliver(missing ? null : page("B"));
   await pending;
-  expect(pageByName("Loaded")?.id).toBe(replacement.id);
+  expect(loadedPage("Loaded")?.id).toBe(replacement.id);
   expect(shown()).toEqual(["selected twin"]);
   expect(read).toHaveBeenCalledOnce();
 });
@@ -159,7 +159,7 @@ it.each(["own", "external", "external-retitled"] as const)("a missing loaded phy
   installExternalChangeUiHandler(() => ({ pageOpen: () => true, journalsOpen: true, leaveRemovedPage: leave, restartJournalFeed: restart }));
   if (origin === "own") await publish("1", ["loaded"]);
   else await applyGraphChange({ name: origin === "external-retitled" ? "Retitled" : "Loaded", kind: "journal", path: "journals/exact.md", created: false, removed: false });
-  expect(pageByName("Loaded")).toBeUndefined();
+  expect(loadedPage("Loaded")).toBeUndefined();
   expect(leave).toHaveBeenCalledExactlyOnceWith("Loaded");
   expect(restart).toHaveBeenCalledOnce();
   expect(exact).toHaveBeenCalledTimes(origin !== "external" ? 1 : 0);
@@ -183,7 +183,7 @@ it("a draft opened during a missing-owner read preserves input until release", a
     expect(shown()).toEqual(["stray"]);
     expect(leave).not.toHaveBeenCalled();
   } finally { release(); }
-  await vi.waitFor(() => expect(pageByName("Loaded")).toBeUndefined());
+  await vi.waitFor(() => expect(loadedPage("Loaded")).toBeUndefined());
   expect(leave).toHaveBeenCalledExactlyOnceWith("Loaded");
   expect(read).toHaveBeenCalledTimes(2);
 });
@@ -195,7 +195,7 @@ it("a different physical file returned for an exact publication read cannot reti
   installExternalChangeUiHandler(() => ({ pageOpen: () => true, journalsOpen: true, leaveRemovedPage: leave, restartJournalFeed: restart }));
   await publish("1", ["loaded"]);
   expect(shown()).toEqual(["stray"]);
-  expect(pageByName("Loaded")?.id).toBe("journals/exact.md");
+  expect(loadedPage("Loaded")?.id).toBe("journals/exact.md");
   expect(leave).not.toHaveBeenCalled();
   expect(restart).not.toHaveBeenCalled();
 });

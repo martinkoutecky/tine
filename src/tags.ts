@@ -1,26 +1,11 @@
-// The ONE formatter for inserting a tag token (`#name` vs `#[[multi word]]`).
-// Bare `#name` is emitted only when lsdoc's tag lexer (lsdoc inline.rs,
-// `parse_tag_name`) would consume the whole name and stop at the boundary:
-// no whitespace, none of the hard stops (`# , ! ? ' " :`), no `[`/`]`
-// (page-ref brackets), and no trailing `.`/`;` (stripped as a trailing
-// delimiter run). Anything else — including non-ASCII letters, which are
-// valid bare — stays unbracketed, matching what OG users type by hand.
-const TAG_HARD_STOP = /[\s#,!?'":[\]]/;
-const TAG_TRAILING_DELIM = /[.;]$/;
+import { tag_for } from "./interface/wasm/lsdoc_wasm.js";
 
-/** True while a user-entered bare-tag prefix can still become one lsdoc tag.
- * Empty is valid here because a lone `#` opens the tag picker. Trailing `.` and
- * `;` remain possible internal characters until the user finishes the name. */
-export function isBareTagPrefix(value: string): boolean {
-  return !TAG_HARD_STOP.test(value);
-}
+/** How a tag naming a page is written, `#name` or `#[[name]]`: the core's one rule, which a
+ * page rename follows too (`tine_text::tags::tag_for`). O(name). */
+export { tag_for as tagRef } from "./interface/wasm/lsdoc_wasm.js";
 
-export function isBareTagName(pageName: string): boolean {
-  return !!pageName && isBareTagPrefix(pageName) && !TAG_TRAILING_DELIM.test(pageName);
-}
+export const isBareTagName = (name: string): boolean => tag_for(name) === `#${name}`;
 
-export function tagRef(pageName: string): string {
-  return !isBareTagName(pageName)
-    ? `#[[${pageName}]]`
-    : `#${pageName}`;
-}
+/** Whether `value` can be inside one bare tag still being typed: a lone `#` opens the picker, and
+ * what may not begin or end a name (`+`, `.`, `;`) may stand in it. */
+export const isBareTagPrefix = (value: string): boolean => isBareTagName(`a${value}a`);

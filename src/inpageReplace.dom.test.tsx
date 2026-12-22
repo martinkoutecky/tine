@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("./inputCapability", async (original) => ({ ...(await original<typeof import("./inputCapability")>()), touchPrimary: () => true }));
 import { For, Show } from "solid-js";
 import { loadSingle } from "./document/workingSet";
-import { pageByName, resetStore, undo } from "./document";
+import { loadedPage, resetStore, undo } from "./document";
 import { doc } from "./document/model";
 import { editingId, startEditing } from "./document/editorController";
 import { closeInPageFind, inPageFindMatches, openInPageFind, setInPageFindQuery } from "./inpageFind";
@@ -26,7 +26,7 @@ installBlockEditorLifecycle();
 const NAME = "Notes";
 const pageSnapshot = (name: string): PaneSnapshot => ({ tabs: [{ history: [{ kind: "page", name, pageKind: "page" }], pos: 0, pinned: false }], activeIndex: 0 });
 const journalsSnapshot = (): PaneSnapshot => ({ tabs: [{ history: [{ kind: "journals" }], pos: 0, pinned: false }], activeIndex: 0 });
-const raws = () => pageByName(NAME)!.roots.map((id) => doc.byId[id].raw);
+const raws = () => loadedPage(NAME)!.roots.map((id) => doc.byId[id].raw);
 const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
 function typeInto(input: HTMLInputElement | EditorDriver, value: string) {
@@ -114,7 +114,7 @@ describe("GH #208 data safety: a block open in an editor", () => {
     startEditing("b", 0);
     const { root, dispose } = mount(() => (
       <>
-        <Show when={pageByName(NAME)} keyed>{(p) => <For each={p.roots}>{(id) => <Block id={id} />}</For>}</Show>
+        <Show when={loadedPage(NAME)} keyed>{(p) => <For each={p.roots}>{(id) => <Block id={id} />}</For>}</Show>
         <InPageFind />
       </>
     ));

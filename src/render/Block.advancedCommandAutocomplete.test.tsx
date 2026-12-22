@@ -4,7 +4,7 @@ import { For, type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import { startEditing } from "../document/editorController";
 import { initParser } from "../text/parse";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import type { BlockDto, PageDto } from "../types";
@@ -74,7 +74,7 @@ describe("< advanced-section command autocomplete", () => {
     loadSingle(page("<qu"));
     startEditing("advanced", 3);
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Advanced commands")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("Advanced commands")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
 
     try {

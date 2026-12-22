@@ -8,7 +8,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { initParser } from "../text/parse";
 import { backend } from "../interface/backend";
-import { appendFeed, appendToTodayJournal, ensurePageLoaded, loadFeed, pageByName, pinPageWhileDrafting, resetStore, restoreTodayJournalInFeed, setRaw } from "./index";
+import { appendFeed, appendToTodayJournal, ensurePageLoaded, loadFeed, loadedPage, pinPageWhileDrafting, resetStore, restoreTodayJournalInFeed, setRaw } from "./index";
 import { publishOwnPage } from "./ownPublication.test.support";
 import { baseRevFor } from "./host/wiring";
 import { registerPaneRouteProvider } from "./workingSet";
@@ -25,7 +25,7 @@ const block = (raw: string): BlockDto => ({ id: `rr-${++serial}`, raw, collapsed
 const file = (name: string, id: string, raws: string[], kind: PageKind = "journal"): PageDto & { id: string; rev: string } => ({
   id, name, title: name, kind, pre_block: null, rev: `rev-${++serial}`, blocks: raws.map(block),
 });
-const raws = (name: string) => pageByName(name)?.roots.map((id) => doc.byId[id].raw) ?? [];
+const raws = (name: string) => loadedPage(name)?.roots.map((id) => doc.byId[id].raw) ?? [];
 const refusalToast = () => toasts().find((toast) => toast.kind === "error" && toast.message.includes("pages/stray.md"));
 const dayAnswer = (page: PageRead): JournalDayAnswer => ({
   source: null, page: { ...page, day: localDayKey() },
@@ -52,13 +52,13 @@ afterEach(() => {
 /** A second file holding `name`'s slot, with each kind of uncommitted input. */
 const holds: Array<[string, (name: string) => void]> = [
   ["a draft pin", (name) => { unpin = pinPageWhileDrafting(() => name); }],
-  ["an active block editor", (name) => startEditing(pageByName(name)!.roots[0], 0)],
-  ["an unsaved edit", (name) => setRaw(pageByName(name)!.roots[0], "stray typed")],
+  ["an active block editor", (name) => startEditing(loadedPage(name)!.roots[0], 0)],
+  ["an unsaved edit", (name) => setRaw(loadedPage(name)!.roots[0], "stray typed")],
 ];
 /** Install `dto` into an empty or safe slot (setup, not the property under test). */
 function install(dto: PageDto & { id: string }) {
   ensurePageLoaded(dto);
-  expect(pageByName(dto.name)?.id).toBe(dto.id);
+  expect(loadedPage(dto.name)?.id).toBe(dto.id);
 }
 function strayHolding(name: string, hold: (name: string) => void) {
   install(file(name, "pages/stray.md", ["stray text"]));
@@ -73,7 +73,7 @@ describe.each(holds)("feed publication follows installation (slot held by %s)", 
     expect(loadFeed([file(day, "journals/2026_09_01.md", ["canonical"])], { endEdit: false }))
       .toMatchObject({ page: day, holder: "pages/stray.md", requested: "journals/2026_09_01.md" });
     expect(doc.feed).toEqual(["Aug 31st, 2026"]);
-    expect(pageByName(day)!.id).toBe("pages/stray.md");
+    expect(loadedPage(day)!.id).toBe("pages/stray.md");
   });
 
   it("a rollover and infinite scroll leave the refused day out", () => {
@@ -96,8 +96,8 @@ describe.each(holds)("feed publication follows installation (slot held by %s)", 
     strayHolding(today, hold);
     vi.spyOn(backend(), "journalDay").mockResolvedValue(dayAnswer(actual));
     expect(await restoreTodayJournalInFeed(() => true)).toMatchObject({ holder: "pages/stray.md", requested: actual.id });
-    expect(doc.feed.map(slot => pageByName(slot)?.id)).toEqual([older.id]);
-    expect(pageByName(today)?.id).toBe("pages/stray.md");
+    expect(doc.feed.map(slot => loadedPage(slot)?.id)).toEqual([older.id]);
+    expect(loadedPage(today)?.id).toBe("pages/stray.md");
   });
 });
 
@@ -128,7 +128,7 @@ describe("capture never lands in a second file holding the destination's name", 
     vi.spyOn(backend(), "journalDay").mockResolvedValue(dayAnswer(file(today, "journals/today.md", ["morning"])));
     const save = vi.spyOn(backend(), "pageSubmit");
     expect(await appendToTodayJournal("- captured thought")).toBe(true);
-    expect(pageByName(today)!.id).toBe("journals/today.md");
+    expect(loadedPage(today)!.id).toBe("journals/today.md");
     expect(raws(today)).toEqual(["morning", "captured thought"]);
     const written = save.mock.calls;
     expect(written.some((entry) => JSON.stringify(entry).includes("captured thought") && JSON.stringify(entry).includes("journals/today.md"))).toBe(true);
@@ -144,7 +144,7 @@ describe("capture never lands in a second file holding the destination's name", 
     const save = vi.spyOn(backend(), "pageSubmit");
     expect(await appendToTodayJournal("- captured thought")).toBe(false);
     expect(JSON.stringify(save.mock.calls)).not.toContain("captured thought");
-    expect(pageByName(today)!.id).toBe("pages/stray.md");
+    expect(loadedPage(today)!.id).toBe("pages/stray.md");
     expect(JSON.stringify(doc.byId)).not.toContain("captured thought");
     const toast = refusalToast()?.message;
     expect(toast).toContain("journals/today.md");
@@ -155,7 +155,7 @@ describe("capture never lands in a second file holding the destination's name", 
 describe("the PDF-notes refresh never drops a highlight write it declined", () => {
   /** A block of `name` in the editor, its page open in the host (Open answered). */
   async function editing(name: string): Promise<void> {
-    startEditing(pageByName(name)!.roots[0], 0);
+    startEditing(loadedPage(name)!.roots[0], 0);
     await vi.waitFor(() => expect(backend().pageOpen).toHaveBeenCalled());
     await new Promise((resolve) => setTimeout(resolve, 0));
   }
@@ -205,12 +205,12 @@ describe("ensurePageLoaded answers whether the requested file holds the slot", (
     strayHolding("P", hold);
     const refusal = ensurePageLoaded(file("P", "pages/P.md", ["requested"], "page"));
     expect(refusal).toMatchObject({ page: "P", holder: "pages/stray.md", requested: "pages/P.md" });
-    expect(pageByName("P")!.id).toBe("pages/stray.md");
+    expect(loadedPage("P")!.id).toBe("pages/stray.md");
   });
 
   it("is not a refusal when the incumbent is the requested file itself", () => {
     install(file("P", "pages/P.md", ["mine"], "page"));
-    setRaw(pageByName("P")!.roots[0], "typed");
+    setRaw(loadedPage("P")!.roots[0], "typed");
     install(file("P", "pages/P.md", ["disk"], "page"));
     expect(raws("P")).toEqual(["typed"]);
   });

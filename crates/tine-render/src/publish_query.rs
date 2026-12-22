@@ -16,6 +16,7 @@
 
 use crate::publication_snapshot::{self, HomePage, Snapshot};
 use crate::render::{self, RenderGraph, SheetExport, SheetIndex};
+use crate::PUBLISHED_META_NAME;
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
@@ -31,6 +32,8 @@ use tine_query::{macro_text::format_query_macro, FormFamily};
 use tine_store::{IrAnswer, IrRequest, PlanView, Purpose, Store, WholeGraph};
 
 const MAX_PAGES: usize = 20_000;
+/// What a whole-graph export may carry in attachments.
+const EXPORT_ASSET_BYTES: u64 = 32 * 1024 * 1024;
 const MAX_EXPORT_BYTES: usize = 128 * 1024 * 1024;
 
 /// The export clock in seconds: `SOURCE_DATE_EPOCH` when set (reproducible
@@ -348,11 +351,6 @@ fn resolve_plan_review<'a>(
     })
 }
 
-/// A graph view an export asked for, or the refusal its load error becomes.
-pub(crate) fn loaded<T>(view: Result<T, impl std::fmt::Debug>) -> io::Result<T> {
-    view.map_err(|e| io::Error::other(format!("graph load failed: {e:?}")))
-}
-
 /// Resolve one query through og's in-memory answerer and return the complete
 /// owner-page set with a source-revision fingerprint. No output is written.
 pub fn plan_query(
@@ -482,8 +480,10 @@ fn app_files(
     let mut app_index = html.to_owned();
     app_index.insert_str(
         at,
-        "<meta http-equiv=\"Content-Security-Policy\" content=\"worker-src 'self'\">\
-         <meta name=\"tine-published\" content=\"snapshot.json\">",
+        &format!(
+            "<meta http-equiv=\"Content-Security-Policy\" content=\"worker-src 'self'\">\
+             <meta name=\"{PUBLISHED_META_NAME}\" content=\"snapshot.json\">"
+        ),
     );
     let title = name
         .replace('&', "&amp;")
@@ -653,7 +653,7 @@ fn publish_at(
     sheets: Vec<SheetExport>,
     epoch: i64,
 ) -> io::Result<ExportReceipt> {
-    let graph = loaded(store.plan_view())?;
+    let graph = store.plan_view()?;
     let planned = resolve_plan(store, &graph, request)?;
     if planned.plan.fingerprint != fingerprint {
         return Err(refusal("query export changed; review it again"));
@@ -743,14 +743,14 @@ pub fn publish_live(
     include_comments: bool,
     bundle: &[(String, Vec<u8>)],
 ) -> io::Result<ExportReceipt> {
-    publish_live_with_sheets(
+    publish_live_home(
         store,
         parent,
         name,
         all_pages,
         include_comments,
+        None,
         bundle,
-        Vec::new(),
     )
 }
 
@@ -775,12 +775,14 @@ pub fn publish_live_home(
         include_comments,
         home,
         bundle,
-        Vec::new(),
+        None,
     )
 }
 
 /// `publish_live` with the app's computed sheets; a sheet block without one
-/// keeps its plain outline (the CLI has no frontend and calls `publish_live`).
+/// keeps its plain outline. The sheets' inputs were read from a byte-fresh store
+/// (`publish::sheet_export_inputs`, scope Live), so this reads the store as it now
+/// is: a file rewritten since with its old length and time is missed.
 pub fn publish_live_with_sheets(
     store: &Store,
     parent: &Path,
@@ -798,7 +800,7 @@ pub fn publish_live_with_sheets(
         include_comments,
         None,
         bundle,
-        sheets,
+        Some(sheets),
     )
 }
 
@@ -817,12 +819,15 @@ fn live(
     include_comments: bool,
     requested_home: Option<&str>,
     bundle: &[(String, Vec<u8>)],
-    sheets: Vec<SheetExport>,
+    sheets: Option<Vec<SheetExport>>,
 ) -> io::Result<ExportReceipt> {
     if name.trim().is_empty() || name.len() > 256 {
         return Err(refusal("live export name is invalid"));
     }
-    let graph = loaded(store.view(Purpose::Export))?;
+    let graph = match sheets {
+        Some(_) => (*store.plan_view()?).clone(),
+        None => store.view(Purpose::Export)?,
+    };
     let mut corpus = graph.corpus(None, true);
     let selection = render::PageSelection::every_page(all_pages);
     corpus.pages.retain(|page| selection.includes(page));
@@ -844,9 +849,9 @@ fn live(
                 store,
                 build,
                 &corpus,
-                &SheetIndex::new(sheets),
+                &SheetIndex::new(sheets.unwrap_or_default()),
                 false,
-                32 * 1024 * 1024,
+                EXPORT_ASSET_BYTES,
                 &mut Vec::new(),
             )?;
             Ok((
@@ -884,7 +889,7 @@ pub fn publish_static(
     if name.trim().is_empty() || name.len() > 256 {
         return Err(refusal("static export name is invalid"));
     }
-    let graph = loaded(store.view(Purpose::Export))?;
+    let graph = store.view(Purpose::Export)?;
     let mut corpus = graph.corpus(None, true);
     let selection = render::PageSelection::every_page(all_pages);
     corpus.pages.retain(|page| selection.includes(page));
@@ -907,7 +912,7 @@ pub fn publish_static(
                 &corpus,
                 &SheetIndex::default(),
                 false,
-                32 * 1024 * 1024,
+                EXPORT_ASSET_BYTES,
                 &mut Vec::new(),
             )
         },
@@ -940,7 +945,7 @@ mod snapshot_consistency_tests {
         let (store, _, _) = Store::open(root, Default::default()).unwrap();
         let corpus = store.whole_graph().unwrap().corpus(None, true);
         let assets =
-            read_export_assets(&store, &corpus, 32 * 1024 * 1024, &mut Vec::new()).unwrap();
+            read_export_assets(&store, &corpus, EXPORT_ASSET_BYTES, &mut Vec::new()).unwrap();
         let names: Vec<_> = assets.iter().map(|(name, _)| name.as_str()).collect();
         assert_eq!(names, ["assets/pic.png"]);
         store.close();

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   canIndentBlock, deleteBlock, indentBlock, insertOutlineAfter, insertOutlineBefore,
   insertOutlineChildren, mergeWithNext, mergeWithPrev, moveBlocksRelative, moveItem,
-  node, nextVisible, prevVisible, outdentBlock, pageByName, pasteClipboardPayload,
+  node, nextVisible, prevVisible, outdentBlock, loadedPage, pasteClipboardPayload,
   resetStore, setRaw, splitBlock, undo,
 } from ".";
 import { extendSelectionTo, indentSelection, outdentSelection, selectBlock, selectedIds, moveSelection } from "../actions";
@@ -79,8 +79,8 @@ describe.each(["md", "org"] as const)("body structure around %s threads", fmt =>
     load();
     splitBlock("parent", 6);
     expect(node("parent").children).toEqual(["comment"]);
-    expect(pageByName(PAGE)!.roots).toHaveLength(3);
-    expect(node(pageByName(PAGE)!.roots[1]).parent).toBeNull();
+    expect(loadedPage(PAGE)!.roots).toHaveLength(3);
+    expect(node(loadedPage(PAGE)!.roots[1]).parent).toBeNull();
   });
 
   it("the body's trailing insertion affordance cannot reuse an empty reply", () => {
@@ -117,7 +117,7 @@ describe.each(["md", "org"] as const)("body structure around %s threads", fmt =>
     indentBlock(id, 0); outdentBlock(id, 0);
     selectBlock(id); indentSelection(); outdentSelection();
     expect(originalThread()).toEqual(before);
-    expect(pageByName(PAGE)!.roots).toEqual(["parent", "after"]);
+    expect(loadedPage(PAGE)!.roots).toEqual(["parent", "after"]);
   });
 
   it("Tab on an ordinary child cannot nest it inside the preceding thread", () => {

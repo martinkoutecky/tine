@@ -4,7 +4,7 @@ import { For, type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import { startEditing } from "../document/editorController";
 import { initParser } from "../text/parse";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import type { BlockDto, PageDto } from "../types";
@@ -48,7 +48,7 @@ async function openPopup(value: string, caret: number) {
   loadSingle(page(value));
   startEditing("ac-outside", caret);
   const mounted = mount(() => (
-    <For each={pageByName("Ac outside")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+    <For each={loadedPage("Ac outside")?.roots ?? []}>{(id) => <Block id={id} />}</For>
   ));
   const textarea = editorIn(mounted.root);
   inputAt(textarea, value, caret);

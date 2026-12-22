@@ -10,7 +10,7 @@ import { initParser } from "../text/parse";
 import { resetStore, setCollapsed, undo } from "../document";
 import { pageToDto } from "../document/convert";
 import { loadSingle, loadFeed } from "../document/workingSet";
-import { doc, pageByName } from "../document/model";
+import { doc, loadedPage } from "../document/model";
 import type { BlockDto, PageDto, RefGroup } from "../types";
 import { Block } from "./BlockView";
 
@@ -54,7 +54,7 @@ describe("Enter after a collapsed embed host (GH #642)", () => {
     const before = pageToDto("HostPage");
     const root = document.createElement("div");
     document.body.appendChild(root);
-    const dispose = render(() => <For each={pageByName("HostPage")!.roots}>{id => <Block id={id} />}</For>, root);
+    const dispose = render(() => <For each={loadedPage("HostPage")!.roots}>{id => <Block id={id} />}</For>, root);
     try {
       const content = await vi.waitFor(() => {
         const element = root.querySelector('.embed-block [data-block-id="target"] > .block-main .block-content');
@@ -67,7 +67,7 @@ describe("Enter after a collapsed embed host (GH #642)", () => {
       });
       editor.select(editor.value().length, editor.value().length);
       editor.keydown(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
-      const roots = pageByName("HostPage")!.roots;
+      const roots = loadedPage("HostPage")!.roots;
       expect(roots).toHaveLength(3);
       const newId = roots[roots.indexOf("host") + 1];
       expect(newId).not.toBe("target");
@@ -100,7 +100,7 @@ describe("Enter after a collapsed embed host (GH #642)", () => {
     const before = pageToDto(destination), otherBefore = pageToDto(other);
     const root = document.createElement("div");
     document.body.appendChild(root);
-    const dispose = render(() => <For each={pageByName("HostPage")!.roots}>{id => <Block id={id} />}</For>, root);
+    const dispose = render(() => <For each={loadedPage("HostPage")!.roots}>{id => <Block id={id} />}</For>, root);
     try {
       const content = await vi.waitFor(() => {
         const element = root.querySelector('.embed-block [data-block-id="target"] > .block-main .block-content');
@@ -118,7 +118,7 @@ describe("Enter after a collapsed embed host (GH #642)", () => {
       editor.keydown({ key: "Enter", bubbles: true, cancelable: true });
 
       const added = editingId();
-      expect(pageByName(destination)!.roots).toEqual([before!.blocks[0].id, added, before!.blocks[1].id]);
+      expect(loadedPage(destination)!.roots).toEqual([before!.blocks[0].id, added, before!.blocks[1].id]);
       expect(doc.byId[added!].raw).toBe("");
       expect(pageToDto(destination)!.blocks.filter(b => b.id !== added)).toEqual(before!.blocks);
       expect(pageToDto(other)).toEqual(otherBefore);
@@ -137,7 +137,7 @@ describe("Enter after a collapsed embed host (GH #642)", () => {
     const before = pageToDto("HostPage");
     const root = document.createElement("div");
     document.body.appendChild(root);
-    const dispose = render(() => <For each={pageByName("HostPage")!.roots}>{id => <Block id={id} />}</For>, root);
+    const dispose = render(() => <For each={loadedPage("HostPage")!.roots}>{id => <Block id={id} />}</For>, root);
     try {
       const editLink = await vi.waitFor(() => {
         const element = root.querySelector<HTMLButtonElement>(".embed-block .embed-block .embed-action-edit");
@@ -151,7 +151,7 @@ describe("Enter after a collapsed embed host (GH #642)", () => {
       editor.keydown({ key: "Enter" });
 
       const added = editingId();
-      expect(pageByName("HostPage")!.roots).toEqual([id, added, "next"]);
+      expect(loadedPage("HostPage")!.roots).toEqual([id, added, "next"]);
       expect(pageToDto("HostPage")!.blocks.filter(b => b.id !== added)).toEqual(before!.blocks);
       await vi.waitFor(() => expect(focusedEditor()?.blockId).toBe(added));
       expect(focusedEditor()!.element.closest(".embed-block")).toBeNull();
@@ -173,12 +173,12 @@ describe("Enter after a collapsed embed host (GH #642)", () => {
     startEditing("host", host.raw.length);
     const root = document.createElement("div");
     document.body.appendChild(root);
-    const dispose = render(() => <For each={pageByName("HostPage")!.roots}>{id => <Block id={id} />}</For>, root);
+    const dispose = render(() => <For each={loadedPage("HostPage")!.roots}>{id => <Block id={id} />}</For>, root);
     try {
       const editor = maybeEditorIn(root)!;
       editor.select(editor.value().length, editor.value().length);
       editor.keydown(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
-      const roots = pageByName("HostPage")!.roots;
+      const roots = loadedPage("HostPage")!.roots;
       expect(roots).toHaveLength(terminal ? 2 : 3);
       expect(doc.byId[roots[1]].raw).toBe("");
       expect(doc.byId[roots[1]].parent).toBeNull();
@@ -193,7 +193,7 @@ describe("Enter after a collapsed embed host (GH #642)", () => {
       const editor = await editInsideEmbed(root);
       editor.select(editor.value().length, editor.value().length);
       editor.keydown(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
-      expect(pageByName("HostPage")!.roots).toEqual(["host", "target"]);
+      expect(loadedPage("HostPage")!.roots).toEqual(["host", "target"]);
       expect(doc.byId.target.children).toHaveLength(3);
     });
   });
@@ -218,8 +218,8 @@ describe("Enter after a collapsed embed host (GH #642)", () => {
       });
       editor.select(editor.value().length, editor.value().length);
       editor.keydown(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
-      expect(pageByName("HostPage")!.roots).toEqual(["host"]);
-      expect(pageByName("SourcePage")!.roots).toHaveLength(2);
+      expect(loadedPage("HostPage")!.roots).toEqual(["host"]);
+      expect(loadedPage("SourcePage")!.roots).toHaveLength(2);
       expect(doc.byId.source.children).toEqual(["child"]);
       undo(); expect(pageToDto("SourcePage")!.blocks).toEqual(source.blocks);
     } finally { dispose(); }
@@ -311,7 +311,7 @@ async function withHostPage(body: (root: HTMLElement) => Promise<void>) {
   const root = document.createElement("div");
   document.body.appendChild(root);
   const dispose = render(() => (
-    <For each={pageByName("HostPage")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+    <For each={loadedPage("HostPage")?.roots ?? []}>{(id) => <Block id={id} />}</For>
   ), root);
   try {
     await body(root);
@@ -343,7 +343,7 @@ it("GH #1023: Enter adds the first child in an expanded embed of a folded source
     editor.select(editor.value().length, editor.value().length);
     editor.keydown(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
 
-    expect(pageByName("HostPage")!.roots).toEqual(["host", "target"]);
+    expect(loadedPage("HostPage")!.roots).toEqual(["host", "target"]);
     const firstChild = editingId();
     expect(firstChild).not.toBeNull();
     expect(doc.byId.target.children).toEqual([firstChild, "kid-one", "kid-two"]);

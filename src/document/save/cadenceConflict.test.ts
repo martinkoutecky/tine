@@ -8,7 +8,7 @@ import { backend, type Backend } from "../../interface/backend";
 import { initParser } from "../../text/parse";
 import { setToasts, toasts } from "../../toasts";
 import { startEditing } from "../editorController";
-import { beginPageHeaderEdit, finishPageHeaderEdit, flushPage, isConflicted, isDirty, loadFeed, pageByName,
+import { beginPageHeaderEdit, finishPageHeaderEdit, flushPage, isConflicted, isDirty, loadFeed, loadedPage,
   resetStore, resolveConflict, setRaw } from "../index";
 import { doc } from "../model";
 import { bindTestHost, mailPage, submittedPages, type TestHost } from "../host/wiring.test.support";
@@ -80,8 +80,8 @@ it("Use disk reloads the pinned file when another file has the same page name", 
   expect(discard).toHaveBeenCalledOnce();
   expect(discard.mock.calls[0][2]).toBe(pinned.id);
   expect(canonical).not.toHaveBeenCalled();
-  expect(pageByName("Note")?.id).toBe(pinned.id);
-  await vi.waitFor(() => expect(doc.byId[pageByName("Note")!.roots[0]]?.raw).toBe("pinned file"));
+  expect(loadedPage("Note")?.id).toBe(pinned.id);
+  await vi.waitFor(() => expect(doc.byId[loadedPage("Note")!.roots[0]]?.raw).toBe("pinned file"));
   expect(isConflicted("Note")).toBe(false);
 });
 

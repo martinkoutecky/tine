@@ -1,5 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { mergeWithPrev, nextVisible, pageByName, prevVisible, resetStore, type OutlineScope } from "./document";
+import { mergeWithPrev, nextVisible, loadedPage, prevVisible, resetStore, type OutlineScope } from "./document";
 import { doc, setDoc } from "./document/model";
 import { initParser } from "./text/parse";
 
@@ -88,15 +88,15 @@ describe("navOnly outline scope visible order (GH #341)", () => {
     expect(doc.byId.rootA).toBeUndefined();
     expect(doc.byId.b1.children).toEqual(["a1", "a2"]);
     expect(doc.byId.b1.parent).toBe("rootB");
-    expect(pageByName("Source")!.roots).toEqual(["rootB"]);
+    expect(loadedPage("Source")!.roots).toEqual(["rootB"]);
   });
 
   it("merge refuses when page order has no previous sibling, sparing the rendered neighbor", () => {
     // Rendered order would merge rootB into a2 for a nav-only-reading merge —
     // page order has nothing before rootB, so nothing may happen.
-    const rootsBefore = pageByName("Source")!.roots.slice();
+    const rootsBefore = loadedPage("Source")!.roots.slice();
     expect(mergeWithPrev("rootB", navScope)).toBe(false);
     expect(doc.byId.rootB.raw).toBe("Root B");
-    expect(pageByName("Source")!.roots).toEqual(rootsBefore);
+    expect(loadedPage("Source")!.roots).toEqual(rootsBefore);
   });
 });

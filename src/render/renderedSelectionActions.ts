@@ -1,4 +1,4 @@
-import { blockWritable, node as docNode, pageByName, setRaw } from "../document";
+import { blockWritable, formatForBlock, node as docNode, setRaw } from "../document";
 import type { LocatedRenderedSelection } from "./renderedSelection";
 import { editorProjection } from "./spans";
 import { BUILTIN_HIDE, joinProps, splitProps, type Edit } from "../text";
@@ -30,8 +30,7 @@ export function applyRenderedSelectionAction(target: LocatedRenderedSelection, a
 export function selectRenderedRange(root: HTMLElement, blockId: string, start: number, end: number, direction: "forward" | "backward" | "none" | undefined): boolean {
   const node = docNode(blockId);
   if (!node || !root.isConnected || start >= end) return false;
-  const format = pageByName(node.page)?.format === "org" ? "org" : "md";
-  const view = editorProjection(root, node.raw, BUILTIN_HIDE, format);
+  const view = editorProjection(root, node.raw, BUILTIN_HIDE, formatForBlock(blockId));
   const from = view.point(start, "start");
   const to = view.point(end, "end");
   const selection = root.ownerDocument.getSelection();

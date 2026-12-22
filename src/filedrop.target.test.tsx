@@ -5,7 +5,7 @@ import { Block, SurfaceContext } from "./render/BlockView";
 import { doc } from "./document/model";
 import { backend } from "./interface/backend";
 import { initParser } from "./text/parse";
-import { loadFeed, loadRoutedPage, pageByName, resetStore } from "./document";
+import { loadFeed, loadRoutedPage, loadedPage, resetStore } from "./document";
 import { dropPointCss, installFileDrop } from "./filedrop";
 import { setToasts, toasts } from "./toasts";
 
@@ -42,8 +42,8 @@ it("a drop beside the blocks of a single routed page writes into no file", async
   try {
     await drag.listener!({ payload: { type: "drop", paths: ["/tmp/example.pdf"], position: { x: 10, y: 10 } } });
     expect(imported).not.toHaveBeenCalled();
-    expect(pageByName("Oct 31st, 2026")!.roots.map(id => doc.byId[id].raw)).toEqual(["older note"]);
-    expect(pageByName("Nov 23rd, 2026")!.roots.map(id => doc.byId[id].raw)).toEqual(["today note"]);
+    expect(loadedPage("Oct 31st, 2026")!.roots.map(id => doc.byId[id].raw)).toEqual(["older note"]);
+    expect(loadedPage("Nov 23rd, 2026")!.roots.map(id => doc.byId[id].raw)).toEqual(["today note"]);
     expect(toasts().map(t => [t.kind, t.message])).toEqual([["error", "Drop a file onto a block to insert it."]]);
   } finally { uninstall(); dispose(); }
 });

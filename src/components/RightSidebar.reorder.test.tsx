@@ -5,7 +5,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { initParser } from "../text/parse";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { doc } from "../document/model";
 import { bindTestHost } from "../document/host/wiring.test.support";
 import { answerOpensFromDocument } from "../document/host/documentHost.test.support";
@@ -113,9 +113,9 @@ describe("right-sidebar drag reorder (GH #211)", () => {
         document.dispatchEvent(new MouseEvent("mousemove", { clientX: 10, clientY: 25 }));
         document.dispatchEvent(new MouseEvent("mouseup"));
       } finally { document.elementFromPoint = previous; }
-      await vi.waitFor(() => expect(pageByName("Empty")?.roots[0]).toBe("Source-root"));
+      await vi.waitFor(() => expect(loadedPage("Empty")?.roots[0]).toBe("Source-root"));
       expect(doc.byId["Source-root"]).toMatchObject({ page: "Empty", parent: null });
-      expect(pageByName("Source")?.roots).not.toContain("Source-root");
+      expect(loadedPage("Source")?.roots).not.toContain("Source-root");
       expect(root.querySelector('.right-sidebar [data-block-id="Source-root"]')?.textContent).toContain("Source body");
     } finally { dispose(); }
   });

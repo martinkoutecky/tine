@@ -11,16 +11,16 @@ import { backend } from "./interface";
 import { graphConfig } from "./graphSession";
 import { graphOwner, readOwned } from "./owned";
 import { journalSectionsPage } from "./document";
-import { JOURNAL_SECTIONS_MARKER, markerQuery } from "./tineKeys";
+import { JOURNAL_SECTIONS_MARKER } from "./graphConfigDefaults.gen";
+import { markerQuery } from "./tineKeys";
 import { comparePageListNames } from "./pages";
 
-export const JOURNAL_SECTIONS_PROPERTY = JOURNAL_SECTIONS_MARKER;
 export const DEFAULT_JOURNAL_SECTIONS_PAGE = "Journal sections";
 
 /** The marker pre-block in the page's own format: Org reads a Markdown
  *  `key:: value` line as body text, not a property (same rule as Favorites). */
 export const sectionsMarker = (format: Format) =>
-  format === "org" ? `#+${JOURNAL_SECTIONS_PROPERTY}: true` : `${JOURNAL_SECTIONS_PROPERTY}:: true`;
+  format === "org" ? `#+${JOURNAL_SECTIONS_MARKER}: true` : `${JOURNAL_SECTIONS_MARKER}:: true`;
 
 /** Names of the pages carrying the marker, in page-name order. The first is
  *  the page both the journal and Settings use. One memoized query per snapshot. */

@@ -19,7 +19,7 @@ import { blockRegions, initParser } from "../../text/parse";
 import { loadSingle } from "../../document/workingSet";
 import { insertEmptyChildBlock, resetStore } from "../../document";
 import { setDoc } from "../../document/model";
-import { pageByName } from "../../document/model";
+import { loadedPage } from "../../document/model";
 import { persistCommentMarginHidden } from "../../prefs/commentMarginPref";
 import { bindTestHost } from "../../document/host/wiring.test.support";
 import { answerOpensFromDocument } from "../../document/host/documentHost.test.support";
@@ -104,9 +104,9 @@ function mount(siblings: number, width: number, comments: number) {
   Object.defineProperty(pane, "clientWidth", { configurable: true, get: () => width }); document.body.append(pane);
   dispose = render(() => {
     let outline: HTMLDivElement | undefined;
-    const margin = createMarginSurface({ page: () => pageByName("Scale"), eligible: () => true, outline: () => outline });
-    return <SurfaceContext.Provider value="main"><CommentResolutionScope roots={pageByName("Scale")?.roots ?? []}><MarginContext.Provider value={margin.placement}>
-      <div class="page-section"><div class="page-blocks" ref={outline}><BlockList ids={pageByName("Scale")?.roots ?? []} /></div><margin.Column /></div>
+    const margin = createMarginSurface({ page: () => loadedPage("Scale"), eligible: () => true, outline: () => outline });
+    return <SurfaceContext.Provider value="main"><CommentResolutionScope roots={loadedPage("Scale")?.roots ?? []}><MarginContext.Provider value={margin.placement}>
+      <div class="page-section"><div class="page-blocks" ref={outline}><BlockList ids={loadedPage("Scale")?.roots ?? []} /></div><margin.Column /></div>
     </MarginContext.Provider></CommentResolutionScope></SurfaceContext.Provider>;
   }, pane);
 }
@@ -188,8 +188,8 @@ function mountFolded(children: number, hiddenThreads: number) {
   loadSingle({ name: "Folded", title: "Folded", kind: "page", pre_block: null, format: "md", blocks: [{ ...b("p", "A folded parent", kids), collapsed: true }] });
   const pane = document.createElement("main"); pane.className = "main-content";
   Object.defineProperty(pane, "clientWidth", { configurable: true, get: () => 800 }); document.body.append(pane);
-  dispose = render(() => <SurfaceContext.Provider value="main"><CommentResolutionScope roots={pageByName("Folded")?.roots ?? []}>
-    <BlockList ids={pageByName("Folded")?.roots ?? []} />
+  dispose = render(() => <SurfaceContext.Provider value="main"><CommentResolutionScope roots={loadedPage("Folded")?.roots ?? []}>
+    <BlockList ids={loadedPage("Folded")?.roots ?? []} />
   </CommentResolutionScope></SurfaceContext.Provider>, pane);
   return pane;
 }
@@ -244,8 +244,8 @@ function openOnePassage(passages: number) {
     blocks: [b("p", words.join(" "), words.map((word, i) => b(`t${i}`, `Thread on ${word}\ntine.quote:: ${word}`)))] });
   const pane = document.createElement("main"); pane.className = "main-content";
   Object.defineProperty(pane, "clientWidth", { configurable: true, get: () => 800 }); document.body.append(pane);
-  dispose = render(() => <SurfaceContext.Provider value="main"><CommentResolutionScope roots={pageByName("Passages")?.roots ?? []}>
-    <BlockList ids={pageByName("Passages")?.roots ?? []} />
+  dispose = render(() => <SurfaceContext.Provider value="main"><CommentResolutionScope roots={loadedPage("Passages")?.roots ?? []}>
+    <BlockList ids={loadedPage("Passages")?.roots ?? []} />
   </CommentResolutionScope></SurfaceContext.Provider>, pane);
   const popup = () => document.querySelector<HTMLElement>(".comment-thread-popup");
   const samples: number[] = [];
@@ -292,9 +292,9 @@ it.each([
     Object.defineProperty(pane, "clientWidth", { configurable: true, get: () => 1400 }); document.body.append(pane);
     dispose = render(() => {
       let outline: HTMLDivElement | undefined;
-      const margin = createMarginSurface({ page: () => pageByName("Structure"), eligible: () => true, outline: () => outline });
-      return <SurfaceContext.Provider value="main"><CommentResolutionScope roots={pageByName("Structure")?.roots ?? []}><MarginContext.Provider value={margin.placement}>
-        <div class="page-section"><div class="page-blocks" ref={outline}><BlockList ids={parentReaders ? ["g0"] : pageByName("Structure")?.roots ?? []} /></div><margin.Column /></div>
+      const margin = createMarginSurface({ page: () => loadedPage("Structure"), eligible: () => true, outline: () => outline });
+      return <SurfaceContext.Provider value="main"><CommentResolutionScope roots={loadedPage("Structure")?.roots ?? []}><MarginContext.Provider value={margin.placement}>
+        <div class="page-section"><div class="page-blocks" ref={outline}><BlockList ids={parentReaders ? ["g0"] : loadedPage("Structure")?.roots ?? []} /></div><margin.Column /></div>
         <For each={parentReaders ? blocks.slice(1) : []}>{block => <ParentCommentReader id={block.id} />}</For>
       </MarginContext.Provider></CommentResolutionScope></SurfaceContext.Provider>;
     }, pane);

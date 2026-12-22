@@ -2,7 +2,7 @@ import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { backend } from "../interface/backend";
 import { initParser } from "../text/parse";
 import type { PageDto, PageKind } from "../types";
-import { doc, pageByName } from "./model";
+import { doc, loadedPage } from "./model";
 import { ensurePageLoaded, loadFeed, loadRoutedPage, pinPageWhileDrafting, resetStore } from "./index";
 import { baseRevFor } from "./host/wiring";
 import { setRaw } from "./edits/blocks";
@@ -18,11 +18,11 @@ const page = (kind: PageKind, merged = false): PageDto & { id: string } => ({
     id: `sentinel-${i}`, raw, collapsed: false, children: [],
   })),
 });
-const shown = () => pageByName("Oct 26th, 2026")!.roots.map(id => doc.byId[id].raw);
+const shown = () => loadedPage("Oct 26th, 2026")!.roots.map(id => doc.byId[id].raw);
 
 it("keeps unchanged-revision nodes without revisiting the DTO's blocks", () => {
   loadFeed([page("journal")]);
-  const original = doc.byId[pageByName("Oct 26th, 2026")!.roots[0]];
+  const original = doc.byId[loadedPage("Oct 26th, 2026")!.roots[0]];
   const dto = page("journal");
   const blocks = dto.blocks;
   let bodyReads = 0;
@@ -30,7 +30,7 @@ it("keeps unchanged-revision nodes without revisiting the DTO's blocks", () => {
   expect(loadRoutedPage(dto)).toBeNull();
   expect(ensurePageLoaded(dto)).toBeNull();
   expect(bodyReads).toBe(0);
-  expect(doc.byId[pageByName("Oct 26th, 2026")!.roots[0]]).toBe(original);
+  expect(doc.byId[loadedPage("Oct 26th, 2026")!.roots[0]]).toBe(original);
 });
 
 for (const kind of ["journal", "page"] as const) it.each([

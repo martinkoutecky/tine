@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { initParser } from "../../text/parse";
-import { beginPageHeaderEdit, carryUnfinished, isDirty, loadFeed, moveBlockFeed, pageByName, resetStore, setRaw } from "..";
+import { beginPageHeaderEdit, carryUnfinished, isDirty, loadFeed, moveBlockFeed, loadedPage, resetStore, setRaw } from "..";
 import { backend } from "../../interface/backend";
 import { doc, setDoc } from "../model";
 import { loadSingle } from "../workingSet";
@@ -32,10 +32,10 @@ function loadPair(): void {
 
 it("L2-14: a drag across pages with no page host leaves the block in its source and says so", async () => {
   loadPair();
-  await moveBlocksRelative(["Src"], pageByName("Dst")!.roots.at(-1)!, "after");
+  await moveBlocksRelative(["Src"], loadedPage("Dst")!.roots.at(-1)!, "after");
   expect(doc.byId.Src.page).toBe("Src");
-  expect(pageByName("Src")!.roots).toEqual(["Src"]);
-  expect(pageByName("Dst")!.roots).toEqual(["Dst"]);
+  expect(loadedPage("Src")!.roots).toEqual(["Src"]);
+  expect(loadedPage("Dst")!.roots).toEqual(["Dst"]);
   expect(isDirty("Src")).toBe(false);
   expect(isDirty("Dst")).toBe(false);
   expect(toasts().some(toast => toast.kind === "error" && toast.key.includes("document-transfer-rolled-back"))).toBe(true);
@@ -45,7 +45,7 @@ const journal = (name: string, raws: string[]): PageDto => ({
   name, kind: "journal", title: name, pre_block: null,
   blocks: raws.map((raw, i): BlockDto => ({ id: `${name}-${i}`, raw, collapsed: false, children: [] })),
 });
-const raws = (name: string) => pageByName(name)!.roots.map((id) => doc.byId[id].raw);
+const raws = (name: string) => loadedPage(name)!.roots.map((id) => doc.byId[id].raw);
 const refused = () => toasts().some(toast => toast.kind === "error" && toast.key.includes("document-transfer-rolled-back"));
 
 it("L2-14: a cross-day move from the keyboard with no page host leaves the block in its day and says so", async () => {
@@ -80,7 +80,7 @@ it("L2-14: persistTransfer with no page host refuses a transfer instead of repor
   setDoc("byId", "Src", "page", "Dst");
   expect(await persistTransfer(before, "move-blocks", [["Src", "Dst"]])).toBe(false);
   expect(doc.byId.Src.page).toBe("Src");
-  expect(pageByName("Dst")!.roots).toEqual(["Dst"]);
+  expect(loadedPage("Dst")!.roots).toEqual(["Dst"]);
 });
 
 // Review of 2249d292b (Codex, required neighbour): an endpoint whose page header
@@ -107,8 +107,8 @@ for (const unfinished of ["Dst", "Src"]) {
     setDoc("byId", "Src", "page", "Dst");
     expect(await persistTransfer(before, "move-blocks", [["Src", "Dst"]])).toBe(false);
     expect(doc.byId.Src.page).toBe("Src");
-    expect(pageByName("Src")!.roots).toContain("Src");
-    expect(pageByName("Dst")!.roots).not.toContain("Src");
+    expect(loadedPage("Src")!.roots).toContain("Src");
+    expect(loadedPage("Dst")!.roots).not.toContain("Src");
     expect(isDirty(other)).toBe(false);
     expect(isDirty(unfinished)).toBe(draftDirty);
     expect(refused()).toBe(true);
@@ -125,7 +125,7 @@ it("L2-14: undo of a cross-page move with no page host is refused and restored",
   setDoc("byId", "Src", "page", "Dst");
   undo();
   expect(doc.byId.Src.page).toBe("Dst");
-  expect(pageByName("Dst")!.roots).toEqual(["Dst", "Src"]);
+  expect(loadedPage("Dst")!.roots).toEqual(["Dst", "Src"]);
   expect(toasts().some(toast => toast.kind === "error" && toast.key.includes("document-transfer-rolled-back"))).toBe(true);
 });
 

@@ -53,7 +53,7 @@ vi.mock("../interface/wasm/lsdoc_wasm.js", async (importOriginal) => {
 
 import { Cm6BlockEditor } from "../editor/Cm6BlockEditor";
 import { editingId, endEdit, startEditing } from "../document/editorController";
-import { isDirty, pageByName, resetStore, undoTopTag } from "../document";
+import { isDirty, loadedPage, resetStore, undoTopTag } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { initParser } from "../text/parse";
@@ -102,7 +102,7 @@ it("a failed Enter keeps the block and the editor text unchanged, and says so", 
   // No line break reaches the block's text, and nothing else changed.
   expect(view.state.doc.toString()).toBe("last block");
   expect(doc.byId.last.raw).toBe("last block");
-  expect(pageByName("Third")!.roots).toEqual(["first", "last"]);
+  expect(loadedPage("Third")!.roots).toEqual(["first", "last"]);
   expect(editingId()).toBe("last");
   expect(consumed).toBe(true);
   expect(uncaught).toEqual([]);
@@ -142,7 +142,7 @@ it("a structural command that throws before the kernel answers still owns its ke
   try { consumed = enter(view).defaultPrevented; } finally { window.removeEventListener("error", onError); }
   expect(view.state.doc.toString()).toBe("last block");
   expect(doc.byId.last.raw).toBe("last block");
-  expect(pageByName("Third")!.roots).toEqual(["first", "last"]);
+  expect(loadedPage("Third")!.roots).toEqual(["first", "last"]);
   expect(consumed).toBe(true);
   // The error itself stays uncaught, for the flight recorder, as before.
   expect(String((uncaught[0] as Error)?.message)).toContain("lsdoc-wasm trap in raw_byte_of_editor");
@@ -169,7 +169,7 @@ it("a failed Enter over a selection keeps the selected text, in the editor and i
   expect(view.state.doc.toString()).toBe("last block");
   expect(view.state.selection.main).toMatchObject({ from: 0, to: 4 });
   expect(doc.byId.last.raw).toBe("last block");
-  expect(pageByName("Third")!.roots).toEqual(["first", "last"]);
+  expect(loadedPage("Third")!.roots).toEqual(["first", "last"]);
   expect(editingId()).toBe("last");
   expect(consumed).toBe(true);
   // A refusal makes no document mutation at all: no store write, nothing to save, nothing to undo.
@@ -188,7 +188,7 @@ it("after a failed Enter over a selection, the retried Enter splits the text the
   try { enter(view); } finally { window.removeEventListener("error", onError); }
   expect(enter(view).defaultPrevented).toBe(true);
   // The selected word is gone from the block and the editor; the rest of the text moved on or stayed.
-  const texts = pageByName("Third")!.roots.map((id) => doc.byId[id].raw);
+  const texts = loadedPage("Third")!.roots.map((id) => doc.byId[id].raw);
   expect(texts.join("|")).not.toContain("last");
   expect(texts.join("|")).toContain("block");
   expect(texts).toHaveLength(3);
@@ -203,7 +203,7 @@ it("Enter over a selection asks the parser what it asked before, once each, and 
   // deletion was published before the kernel was asked (measured on 492f6699f).
   expect(parserCalls()).toEqual({ offset: 1, reads: 1, apply: 1, clock: 1 });
   expect(writes.document).toBe(2);
-  const roots = pageByName("Third")!.roots;
+  const roots = loadedPage("Third")!.roots;
   expect(roots.map((id) => doc.byId[id].raw)).toEqual(["first", "", " block"]);
   expect(undoTopTag()).toBe("split");
   // Splitting at the head puts an empty block before the original, which keeps the text the selection
