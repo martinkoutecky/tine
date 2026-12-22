@@ -213,16 +213,28 @@ function captureInstances(names: readonly string[]): Record<string, number> {
 /** Peek, never the lazily-activating reader: minting a generation here would
  *  pass the check by inventing the identity it compares. */
 function staleInstances(e: UndoEntry): string[] {
-  const stale = Object.keys(e.instances).filter((name) => pageInstanceGenerations.get(name) !== e.instances[name]);
-  // A typing entry is stamped with the block's page at record time. If the block
-  // now lives on another page (a cross-page move whose own entry was dropped by
-  // an external reload), replaying would edit an instance the entry never
-  // described and dirty the wrong page, so the edit would never be saved.
-  if (e.kind === "raw" && !stale.includes(e.page)) {
-    const node = doc.byId[e.id];
-    if (node && node.page !== e.page) stale.push(e.page);
+  return Object.keys(e.instances).filter((name) => pageInstanceGenerations.get(name) !== e.instances[name]);
+}
+
+/** The page outside `e`'s own that now shows a block `e` would restore, or null.
+ *  A block is on one page: replaying would take it from that page's tree, or
+ *  type into a page `e` never saves. */
+function heldElsewhere(e: UndoEntry): string | null {
+  const byId = unwrap(doc.byId);
+  for (const id of e.kind === "raw" ? [e.id] : Object.keys(e.nodes)) {
+    const page = byId[id]?.page;
+    if (page !== undefined && !entryTouchesPage(e, page)) return page;
   }
-  return stale;
+  return null;
+}
+
+/** The page where a newer step has to go first, or null. Page-only history can
+ *  skip steps, but a step restores its pages as they were before it: over a
+ *  newer step on one of them, or on the page its block went to (`elsewhere`),
+ *  it would take that step's text away. */
+function waitsFor(e: UndoEntry, newer: readonly UndoEntry[], elsewhere: string | null): string | null {
+  return newer.flatMap((later) => later.kind === "raw" ? [later.page] : later.dirty)
+    .find((page) => page === elsewhere || entryTouchesPage(e, page)) ?? null;
 }
 
 /** Drop the popped stale entry's page histories and say so: silence would read
@@ -402,17 +414,12 @@ function applyEntry(e: UndoEntry): UndoEntry {
     // concurrently on OTHER pages are left intact.
     const scope = new Set(e.pages);
     editPages(e.pages, (s) => {
-      let orphaned = false;
       // Drop the affected pages' CURRENT nodes (incl. ones the op added) by
       // walking their current root subtrees — O(affected page sizes), not a
       // full byId sweep. Then reinstate the snapshot. (Same root-walk
       // purgePageNodes uses for upsert/forget.)
       for (const name of scope) purgePageNodes(s, name);
-      for (const id in e.nodes) {
-        const current = s.byId[id];
-        if (current && !scope.has(current.page)) orphaned = true;
-        s.byId[id] = cloneNode(e.nodes[id]);
-      }
+      for (const id in e.nodes) s.byId[id] = cloneNode(e.nodes[id]);
       for (const po of e.pageObjs) {
         const restored = clonePages([po])[0];
         const i = s.pages.findIndex((p) => p.name === po.name);
@@ -427,7 +434,6 @@ function applyEntry(e: UndoEntry): UndoEntry {
           Object.assign(current, restored);
         } else s.pages.push(restored);
       }
-      if (orphaned) return "orphaned";
     });
   }
   if (e.replay) applyEntry(e.replay);
@@ -466,7 +472,8 @@ export function withUndoUnit<T>(tag: string, pages: string[], fn: () => T): T | 
   };
   try {
     const result = fn();
-    if (result === false) rollback();
+    // A unit that changed nothing is no step (as in Logseq: an empty transaction is not recorded).
+    if (result === false || documentWriteCount() === writesBefore) rollback();
     return result;
   } catch (err) {
     if (suppressed) rollback();
@@ -515,8 +522,13 @@ function replay(direction: "undo" | "redo"): boolean {
   } finally { stop?.(); }
   const stack = currentStack();
   if (untrack(historyRev) !== rev || stack[i] !== chosen || historyIndex(stack) !== i) return false;
+  let stale = staleInstances(chosen);
+  if (!stale.length) {
+    const elsewhere = heldElsewhere(chosen), page = waitsFor(chosen, stack.slice(i + 1), elsewhere);
+    if (page !== null) { pushToast(msg("history-newer-step-on-another-page", { page, direction }), "info"); return false; }
+    if (elsewhere !== null) stale = Object.keys(chosen.instances);
+  }
   const entry = i === stack.length - 1 ? stack.pop()! : stack.splice(i, 1)[0];
-  const stale = staleInstances(entry);
   if (stale.length) { discardStaleHistory(stale); return false; }
   if (direction === "redo" && entry.preservedIds && hasLoadedIdentityCollision(entry.preservedIds)) {
     // The selected prerequisite is already popped. A later redo snapshot cannot

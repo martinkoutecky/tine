@@ -345,6 +345,10 @@ struct Handoff {
     kinds: Vec<EditKind>,
 }
 
+/// A submit's comparison source: the page's text, and the page the window last
+/// sent when that is the same text, with the block ids the window still uses.
+type Source = (Text, Option<Arc<Document>>);
+
 /// What the bridge needs beside a mail, taken under the state mutex.
 pub(super) struct MailFacts {
     pub notice: Notice,
@@ -585,16 +589,16 @@ impl Book {
                     }
                     let handoff = self
                         .versions
-                        .get_mut(page)
-                        .and_then(|v| v.remove(version))
+                        .get(page)
+                        .and_then(|v| v.get(version))
                         .filter(|h| h.bytes == *bytes);
                     self.retry.remove(page);
                     delivery.publications.push(Publication {
                         key: page.clone(),
                         spelling: progress.host.fs.spelling(page),
                         bytes: bytes.clone(),
-                        writer_session: handoff.as_ref().map(|h| h.session),
-                        own: Some((*version, handoff.map(|h| h.document))),
+                        writer_session: handoff.map(|h| h.session),
+                        own: Some((*version, handoff.map(|h| h.document.clone()))),
                         stamp: progress.host.fs.take_stamp(page),
                     });
                 }
@@ -896,6 +900,12 @@ const STALE: u64 = 0;
 /// A request to a driver that ended: nothing answers (a host that panicked).
 const ENDED: &str = "page host driver ended";
 
+/// The driver ended: nothing typed from now on is saved, so the window says so.
+fn stopped() -> PageRefusal {
+    let message = "saving has stopped. Copy your edits, then restart Tine".into();
+    PageRefusal::Failed { message }
+}
+
 /// Admit `request` under `session`'s window generation; on admission
 /// its handoffs wait for its answer, and an Open's key is the
 /// consumer's (§5) in the same step, so no collection can evict it in
@@ -977,7 +987,7 @@ impl PageHost {
         reloaded.expect(ENDED)
     }
 
-    /// [`admit`] on the driver; a host that ended admits nothing.
+    /// [`admit`] on the driver.
     fn admit(
         &self,
         session: u64,
@@ -988,7 +998,7 @@ impl PageHost {
             admit(state, session, request, handoffs)
         };
         let admitted = self.driver.shared.admission(admit);
-        admitted.unwrap_or(Err(PageRefusal::NotAdmitted))
+        admitted.unwrap_or_else(|_| Err(stopped()))
     }
 
     /// `page_open` (§2, F4): every editable page, including one with no file
@@ -1037,7 +1047,7 @@ impl PageHost {
             }
             Ok(Admission { session, key })
         });
-        found.unwrap_or(Err(PageRefusal::NotAdmitted))
+        found.unwrap_or_else(|_| Err(stopped()))
     }
 
     fn open_file(
@@ -1048,15 +1058,11 @@ impl PageHost {
         name: &str,
         proposal: Option<tine_names::Day>,
     ) -> Result<Opened, PageRefusal> {
-        // A host that ended admits nothing.
-        let Some((key, spelling, held, baseline_entry)) = self.try_identify(page) else {
-            return Err(PageRefusal::NotAdmitted);
-        };
+        let (key, spelling, held, baseline_entry) = self.try_identify(page).ok_or_else(stopped)?;
         if !held && proposal.is_none() {
             tine_engine::check_admission(&self.store, &spelling.file(), Some(name), None, true)?;
         }
-        self.try_register(&key, &spelling)
-            .ok_or(PageRefusal::NotAdmitted)?;
+        self.try_register(&key, &spelling).ok_or_else(stopped)?;
         let request = Request {
             id,
             generation: 0,
@@ -1101,7 +1107,7 @@ impl PageHost {
                 }
                 admitted.map(|()| state.progress.host.fs.spelling(&held))
             });
-        let admitted = admitted.unwrap_or(Err(PageRefusal::NotAdmitted));
+        let admitted = admitted.unwrap_or_else(|_| Err(stopped()));
         admitted.map(|path| Opened {
             key,
             path,
@@ -1125,7 +1131,7 @@ impl PageHost {
         key: &str,
         version: u64,
         resolve: Option<&DiskToken>,
-    ) -> (String, Option<Text>, Option<Text>, u64) {
+    ) -> (String, Option<Source>, Option<Text>, u64) {
         let (key, resolve) = (key.to_owned(), resolve.cloned());
         let unknown = (key.clone(), None, None, STALE);
         let read = move |state: &State<ProductionIo, SystemClock>| {
@@ -1137,14 +1143,20 @@ impl PageHost {
             };
             match (resolve.as_ref(), host.pages.get(&key)) {
                 (Some(token), Some(page)) => match &page.obs {
-                    Some(obs) if DiskToken::of(obs) == *token => {
-                        (spelling, Some(obs.clone()), Some(obs.clone()), version)
-                    }
+                    Some(obs) if DiskToken::of(obs) == *token => (
+                        spelling,
+                        Some((obs.clone(), None)),
+                        Some(obs.clone()),
+                        version,
+                    ),
                     _ => (spelling, None, None, STALE),
                 },
                 (Some(_), None) => (spelling, None, None, STALE),
                 (None, Some(page)) if page.version == version => {
-                    (spelling, Some(page.buf.clone()), None, version)
+                    let sent = state.book.versions.get(&key).and_then(|v| v.get(&version));
+                    let sent = sent.filter(|h| h.bytes == page.buf);
+                    let source = (page.buf.clone(), sent.map(|h| h.document.clone()));
+                    (spelling, Some(source), None, version)
                 }
                 (None, _) => (spelling, None, None, version),
             }
@@ -1159,12 +1171,14 @@ impl PageHost {
         session: u64,
         spelling: &str,
         dto: &PageDto,
-        source: Option<&Text>,
+        source: Option<&Source>,
         kinds: &[EditKind],
     ) -> Result<(Text, Handoff), PageRefusal> {
         let file = PageId::from(spelling).file();
-        let old = source.and_then(|text| text.as_deref());
-        let (raw, (doc, exact)) = tine_engine::serialize_host_input(&self.store, &file, dto, old)?;
+        let old = source.and_then(|(text, _)| text.as_deref());
+        let sent = source.and_then(|(_, sent)| sent.as_deref());
+        let (raw, (doc, exact)) =
+            tine_engine::serialize_host_input(&self.store, &file, dto, old, sent)?;
         let bytes: Text = Some(Arc::from(raw));
         let handoff = Handoff {
             session,

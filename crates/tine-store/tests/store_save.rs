@@ -588,10 +588,7 @@ fn run(case: Case) -> (Result<String, String>, BTreeMap<String, Vec<u8>>) {
             match store.read(&id.file(), None) {
                 Ok((bytes, rev)) => {
                     if std::str::from_utf8(&bytes).is_err() {
-                        return (
-                            Err("stream did not contain valid UTF-8".into()),
-                            fixture.files(),
-                        );
+                        return (Err("the file is not UTF-8 text".into()), fixture.files());
                     }
                     SaveBase::Existing(rev)
                 }
@@ -682,7 +679,7 @@ fn legacy_and_store_saves_match_on_data_safety_matrix() {
             Case::Guide => Ok("guide-ephemeral".to_string()),
             Case::KeepMine => Ok("eb859457eef7db1b".to_string()),
             Case::KeepMineDeleted => Ok("eb859457eef7db1b".to_string()),
-            Case::KeepMineUndecodable => Err("stream did not contain valid UTF-8".to_string()),
+            Case::KeepMineUndecodable => Err("the file is not UTF-8 text".to_string()),
             Case::Matching => Ok("eb859457eef7db1b".to_string()),
             Case::New => Ok("eb859457eef7db1b".to_string()),
             Case::OrgEditable => Ok("bf0ecc2919540932".to_string()),
@@ -723,7 +720,7 @@ fn legacy_and_store_saves_match_on_data_safety_matrix() {
                 "{new:?}"
             ),
             Case::KeepMineUndecodable => {
-                assert_eq!(new.0, Err("stream did not contain valid UTF-8".into()))
+                assert_eq!(new.0, Err("the file is not UTF-8 text".into()))
             }
             Case::Trivia => assert_eq!(new.1["pages/Note.md"], b"foo:: bar\n\n\n- before\n"),
             Case::Crlf => assert!(new.1["pages/Note.md"].windows(2).any(|w| w == b"\r\n")),

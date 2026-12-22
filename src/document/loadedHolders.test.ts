@@ -143,11 +143,9 @@ async function pageOnlyUndoTrace(same: (label: string) => void) {
     installHistoryRouteContextAdapter({ capture: () => ({ paneId: "test", route: { kind: "page", name: "Source", pageKind: "page" } }), restore: () => false });
     expect(toggleUndoRedoMode()).toBe("Page only");
     pageOnly = true;
-    expect(undo()).toBe(true);
-    expect(pageByName("Source")!.roots).toContain(key);
-    expect(pageByName("Target")!.roots).toContain(key);
-    expect(doc.byId[key].children).toEqual([]);
-    expect(doc.byId[child]).toMatchObject({ page: "Target", raw: `Child\nid:: ${ID}` });
+    expect(undo()).toBe(false); // the paste on Target is the newer step
+    expect(pageByName("Source")!.roots).not.toContain(key);
+    expect(doc.byId[key]).toMatchObject({ page: "Target", children: [child] });
     same("page-only Undo");
     expect(insertEmptyChildBlock(target, 0)).toBeTruthy();
     same("edit after page-only Undo");

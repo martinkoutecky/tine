@@ -551,7 +551,7 @@ fn every_operation_on_an_ended_driver_is_refused() {
     assert!(live.host.driver.shared.ended());
     let old = PageId::from("pages/Old.md");
     let opened = live.host.open(session, 1, &old, "Old").err();
-    assert_eq!(opened, Some(PageRefusal::NotAdmitted), "open");
+    assert!(matches!(opened, Some(PageRefusal::Failed { .. })), "open");
     let deleted = live.host.delete(session, &old, Some(&b"- body\n"[..]));
     assert_eq!(deleted, PageOperation::Refused, "delete");
     assert_eq!(live.host.owed(session, Some(&[old.clone()])), None, "owed");

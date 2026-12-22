@@ -64,8 +64,8 @@ pub(crate) use page_identity::{
     graph_text_watch_relevant, journal_listing_covers,
 };
 use page_parse::{
-    identify_old_blocks, isolate_page_parse, keep_ids, key_page, page_dto, parse_page_content,
-    parse_page_unkeyed, prime_projections,
+    isolate_page_parse, keep_ids, key_page, page_dto, parse_page_content, parse_page_unkeyed,
+    prime_projections,
 };
 
 use crate::reference_occurrences::{BlockSignature, ReferenceFilter};
@@ -116,11 +116,8 @@ pub(crate) struct ParseInputTooLarge {
 
 impl std::fmt::Display for ParseInputTooLarge {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(
-            f,
-            "input exceeds {} byte parse limit",
-            PARSE_INPUT_MAX_BYTES
-        )
+        let mib = PARSE_INPUT_MAX_BYTES >> 20;
+        write!(f, "the file is over the {mib} MiB limit")
     }
 }
 impl std::error::Error for ParseInputTooLarge {}
@@ -134,7 +131,7 @@ pub(crate) struct NotUtf8;
 
 impl std::fmt::Display for NotUtf8 {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("stream did not contain valid UTF-8")
+        f.write_str("the file is not UTF-8 text")
     }
 }
 impl std::error::Error for NotUtf8 {}
@@ -4164,8 +4161,9 @@ impl Graph {
         page: &PageDto,
         path: &Path,
         existing: Option<&str>,
+        base: Option<&Document>,
     ) -> io::Result<(Vec<u8>, (Document, bool))> {
-        unchanged_save::parser_unwind(|| self.prepare_page_content(page, path, existing))
+        unchanged_save::parser_unwind(|| self.prepare_page_content(page, path, existing, base))
             .map(|(content, doc)| (content.into_bytes(), doc))
     }
 
@@ -4175,12 +4173,14 @@ impl Graph {
 
     /// Bytes a save writes for `page` over `existing`: the one answer
     /// [`unchanged_save::save_content`], given the disk bytes' parse with the
-    /// cache's runtime ids.
+    /// runtime ids of `base`, the page `page` was edited from; without it, the
+    /// cached row's or a fresh read's.
     fn prepare_page_content(
         &self,
         page: &PageDto,
         path: &Path,
         existing: Option<&str>,
+        base: Option<&Document>,
     ) -> io::Result<(String, (Document, bool))> {
         // (A new journal's `path` was named by `path_for` using the graph's
         // `:journal/file-name-format` — so custom-format graphs create the correct
@@ -4192,15 +4192,11 @@ impl Graph {
             #[cfg(feature = "test-faults")]
             tine_base::cost_counters::old_source_parse();
             let (mut old, opts) = parse_page(format, source, true);
-            let cached = self
-                .with_cached(path, |row| row.map(|(_, cached)| Arc::clone(cached)))
-                .flatten();
-            identify_old_blocks(
-                &mut old,
-                rel.and_then(Path::to_str),
-                cached.as_deref(),
-                &doc,
-            );
+            if !keep_ids(&mut old, base) {
+                let row = self.with_cached(path, |row| row.map(|(_, row)| Arc::clone(row)));
+                keep_ids(&mut old, row.flatten().as_deref());
+                assign_doc_runtime_ids(&mut old.roots, &rel.unwrap_or(path).to_string_lossy());
+            }
             prime_projections(&old);
             (old, opts.unwrap_or_default())
         });
