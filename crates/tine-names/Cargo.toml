@@ -23,7 +23,7 @@ ts-rs = { workspace = true, optional = true }
 tine-base = { path = "../tine-base" }
 tine-config = { path = "../tine-config" }
 tine-text = { path = "../tine-text" }
-ammonia = "4"
+ammonia = "~4.1.9" # 4.2.0 to 4.2.4 lack the MathML/SVG fix 4.1.9 has
 memchr = "2"
 serde = { workspace = true }
 serde_json = { workspace = true }

@@ -85,6 +85,7 @@ lsdoc is untouched.
 ## Amendment (2026-11-24): Hiccup and colour styles
 
 - **Hiccup and HTML export snippets go through the same sanitizer in the export.**
+  (Snippets have their own, wider list since the amendment of 2026-12-22.)
   lsdoc transcribes a Hiccup vector (`[:div {:style …} …]`) to HTML; the export
   (`StaticHooks::hiccup_rendered` and `StaticHooks::export_snippet` in
   `crates/tine-graph-features/src/render.rs`) sanitizes transcribed Hiccup and
@@ -146,3 +147,54 @@ lsdoc is untouched.
   `html_sanitize.rs` also strips ASCII tab/LF/CR inside `data:` scheme checks so
   tab/LF/CR-split `data:` URIs cannot bypass `export.denyDataAttributes` on
   `video[poster]`.
+
+## Amendment (2026-12-22): snippets keep all but scripts; typed HTML keeps tables (`D-20261222-XHT`)
+
+- **An `@@html: ...@@` snippet keeps everything except scripts in an export.** No
+  `<script>`, no event-handler attribute, no script link. Tables, any `style`,
+  `<style>`, inline SVG and MathML, headings, lists, form fields and frames stay.
+  Writing the marker is a deliberate act, and Logseq's own rule for a snippet
+  (DOMPurify's defaults plus `iframe`) is as wide. `html_sanitize::sanitize` with `snippet`
+  applies it to published pages, print, PDF and sheet cells.
+- **The wider list is data in the one policy file** (`export.snippet`), with the
+  same reader, link rule (`ExportUrl`) and `data:` rule as the typed list. It is
+  DOMPurify 3.4.18's default tags and attributes plus `iframe` and its attributes
+  and `target`, and the SVG elements `use`, `foreignObject`, `animate` and `set`,
+  which drawing tools write. It differs from those defaults where the parsers or the page need it:
+  - `select`, `option`, `optgroup` and `datalist` go and their text stays. Browsers
+    disagree on whether a `<style>` inside `<select>` is a style sheet or markup, and
+    in Firefox that difference ran a handler from sanitized output.
+  - `template` goes: its content is not in the tree ammonia cleans. `slot`, `part`
+    and other shadow-tree names go with it.
+  - `name` stays only on links, maps, `details`, `fieldset`, `output` and form
+    fields. On `form`, `img` and `iframe` it would replace members of `document`
+    that the page's own scripts call. An `id` stays as written.
+  - `target` stays on `<a>`, whose `rel` is always `noopener noreferrer`. It goes from
+    `<area>`: ammonia adds no `rel` there, so the opened site could redirect the page.
+  - `use` keeps its link only to a shape on its own page (`#…`). ammonia checks what
+    `animate` and `set` write by the rules of the attribute they animate.
+  - `animateMotion`, `mpath` and obsolete SVG font elements are absent because
+    ammonia never keeps them.
+- **`base`, `meta`, `link`, `object`, `embed` and `srcdoc` stay out.** A `meta`
+  refresh leaves the page whatever its policy says, and a `srcdoc` document may load
+  scripts from the CDN the page allows.
+- **Which frames load is the page's decision, not the sanitizer's.** The published
+  page's `frame-src` lets YouTube and Vimeo load. A frame from elsewhere stays as an
+  empty box, so a reader sees that something is missing. Print loads no frame.
+- **A block is cleaned once, whole, if it holds a snippet.** `render_body_html` writes
+  the snippet raw and cleans the block's finished HTML before returning it, its only way
+  out. A pair split over two snippets (`@@html: <b>@@ text @@html: </b>@@`, with a space
+  before the second marker, which the parser needs) wraps the text between, as in 0.9;
+  Logseq closes each snippet on its own. An unclosed tag, comment or `<textarea>` ends
+  with its block and cannot swallow the page; an unclosed `<!--` hides the rest of its
+  block. Tine's own markup therefore passes through the snippet list, and a test over
+  the kitchen-sink page fails when the list lacks something the renderer writes.
+- **`search-index.js` declares `exports` and `module`.** Two elements with those ids
+  would otherwise pass for a module loader and stop the page's search and math.
+- **HTML typed without the marker, and Hiccup, keep tables**, in the app and in
+  exports: `table`, `caption`, `colgroup`, `col`, `thead`, `tbody`, `tfoot`, `tr`,
+  `th` and `td`, with `colspan`, `rowspan`, `scope`, `span`, `align` and `valign`.
+  Their `style` stays colour-only.
+- ammonia is `~4.1.9`, which fixes a mutation of mixed MathML and SVG that the typed
+  list never let through. Versions 4.2.0 to 4.2.4 have the same hole.
+- The app draws nothing for a snippet, where Logseq draws it.

@@ -20,7 +20,7 @@ vi.mock("../interface/wasm/lsdoc_wasm.js", async (original) => {
 const sanitizeRawHtml = (html: string): string => rawHtmlPresentation(html).html;
 import fixtures from "../../fixtures/html-sanitize-cases.json";
 
-// The SAME fixtures the Rust/ammonia export runs (crates/tine-index/src/html_sanitize.rs).
+// The SAME fixtures the Rust/ammonia export runs (crates/tine-names/src/html_sanitize.rs).
 // This asserts the app (DOMPurify) and the static-HTML export enforce the same
 // allowlist — the "two renderers silently diverge" trap, closed by a shared contract.
 // (This is a .tsx so it runs under the jsdom render config, where DOMPurify has a DOM.)
@@ -129,7 +129,13 @@ describe("sanitizeRawHtml — shared allowlist contract", () => {
   });
 
   it("enforces per-tag attributes, policy schemes, and no aria-* from the single policy table", () => {
-    const voidTags = new Set(["br", "img", "source"]);
+    const voidTags = new Set(["br", "img", "source", "col"]);
+    // A table part exists only inside its table: the parser drops a bare one.
+    const inTable: Record<string, [string, string]> = {
+      tr: ["<table><tbody>", "</tbody></table>"], th: ["<table><tbody><tr>", "</tr></tbody></table>"], td: ["<table><tbody><tr>", "</tr></tbody></table>"],
+      col: ["<table><colgroup>", "</colgroup></table>"],
+    };
+    for (const part of ["caption", "colgroup", "thead", "tbody", "tfoot"]) inTable[part] = ["<table>", "</table>"];
     const allAttrs = new Set<string>([
       ...policy.genericAttributes,
       ...Object.values(policy.tagAttributes).flat(),
@@ -138,6 +144,7 @@ describe("sanitizeRawHtml — shared allowlist contract", () => {
       class: "c", title: "t", href: "https://example.test/a", src: "https://example.test/b.png",
       alt: "a", width: "100", height: "50", open: "", controls: "", loop: "", muted: "",
       preload: "metadata", poster: "https://example.test/p.jpg", type: "video/mp4",
+      align: "right", valign: "top", colspan: "2", rowspan: "2", span: "2", scope: "col",
     };
     const tagAttrs = policy.tagAttributes as Record<string, string[] | undefined>;
     for (const tag of policy.tags) {
@@ -146,7 +153,8 @@ describe("sanitizeRawHtml — shared allowlist contract", () => {
         const attrText = sample[attr] ? `${attr}="${sample[attr]}"` : attr;
         const html = voidTags.has(tag) ? `<${tag} ${attrText}>` : `<${tag} ${attrText}>x</${tag}>`;
         const root = document.createElement("div");
-        root.innerHTML = sanitizeRawHtml(html);
+        const [open, close] = inTable[tag] ?? ["", ""];
+        root.innerHTML = sanitizeRawHtml(open + html + close);
         const el = root.querySelector(tag);
         expect(el, `${tag}[${attr}] element`).not.toBeNull();
         expect(el!.hasAttribute(attr), `${tag}[${attr}]`).toBe(allowed.has(attr));
