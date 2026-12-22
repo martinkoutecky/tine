@@ -9,23 +9,23 @@ const ownNumbered = StateEffect.define<null>();
 const fenceScaffold = StateEffect.define<null>();
 
 /** Apply the textarea's post-input edits before CM publishes the transaction.
- * Paste, commands, deletions and IME preedit never enter single-key transforms. */
+ * Paste, commands, deletions and IME preedit never enter single-key transforms.
+ * The one rule for saving (GH #767): text on screen is in the store. Every text change the view takes is
+ * committed at once, composing or not; a voice keyboard may never end its composition. Only what would disturb
+ * the keyboard waits for the end: normalization, auto-pairing, completion, structure keys and redrawing the view. */
 export function cm6Typing(ctx: {
   id: string; format: "md" | "org"; sheet: boolean;
   current(): boolean; view(): EditorView | undefined;
-  commit(text: string): void; refresh(): void; pauseCompletion(): void;
+  commit(text: string): void; /** Bring the view to the store's text; `ended` even if CM still counts a composition. */ sync(ended: true): void; refresh(): void; pauseCompletion(): void;
   literal(): boolean; scaffold(): void;
   projection: AnnotationType<boolean>;
 }) {
   let composing = false;
   let ending = false;
   let ended = false;
-  let disposed = false;
   let generation = 0;
   let endValue: string | undefined;
   let compositionBefore: string | undefined;
-  /** The block's stored text when the held composition began. */
-  let heldRaw: string | undefined;
   let releaseHold: (() => void) | undefined;
   const begin = () => {
     if (!ctx.current()) return;
@@ -36,7 +36,6 @@ export function cm6Typing(ctx: {
     generation++;
     endValue = undefined;
     ctx.pauseCompletion();
-    if (!releaseHold) heldRaw = node(ctx.id)?.raw;
     releaseHold ??= pinPageWhileDrafting(() => node(ctx.id)?.page);
   };
   const active = () => composing || ending || !!ctx.view()?.compositionStarted;
@@ -77,8 +76,11 @@ export function cm6Typing(ctx: {
       if (ended && !update.view.compositionStarted) end();
       else begin();
     }
-    if (composing || ending || update.view.compositionStarted) return false;
     const text = update.docChanged ? update.state.doc.toString() : undefined;
+    if (composing || ending || update.view.compositionStarted) {
+      if (text !== undefined) ctx.commit(text);
+      return false;
+    }
     if (endValue !== undefined && update.transactions.some(tr => tr.isUserEvent("input") || tr.isUserEvent("delete"))) {
       const duplicate = endValue === (text ?? update.state.doc.toString());
       endValue = undefined;
@@ -99,21 +101,17 @@ export function cm6Typing(ctx: {
   const finish = (closing = false) => {
     if (!composing && !ending) return;
     const view = ctx.view();
-    if (disposed || !view || !ctx.current()) {
-      composing = ending = false;
-      releaseHold?.(); releaseHold = undefined;
-      return;
+    if (view && ctx.current()) {
+      ctx.sync(true); // a write to the block during the composition waited for this; normalize its text, not the old one
+      const text = view.state.doc.toString(), s = view.state.selection.main;
+      const edit = codeLanguageChange(compositionBefore ?? text, text, ctx.format, ctx.literal())
+        ?? (s.empty ? fullWidthOnCompositionEnd(text, s.head, autoPairing()) : null);
+      if (edit) view.dispatch({ changes: { from: 0, to: text.length, insert: edit.value },
+        selection: { anchor: edit.caret }, userEvent: "input.normalize" });
+      endValue = view.state.doc.toString();
     }
-    const text = view.state.doc.toString(), s = view.state.selection.main;
-    const edit = codeLanguageChange(compositionBefore ?? text, text, ctx.format, ctx.literal())
-      ?? (s.empty ? fullWidthOnCompositionEnd(text, s.head, autoPairing()) : null);
-    // Keep normalization and the final CM flush local until the single commit.
-    if (edit) view.dispatch({ changes: { from: 0, to: text.length, insert: edit.value },
-      selection: { anchor: edit.caret }, userEvent: "input.normalize" });
     composing = ending = false;
     compositionBefore = undefined;
-    ctx.commit(view.state.doc.toString());
-    endValue = view.state.doc.toString();
     releaseHold?.(); releaseHold = undefined;
     if (!closing) ctx.refresh();
   };
@@ -135,26 +133,22 @@ export function cm6Typing(ctx: {
     if (!duplicate && ctx.view()) ctx.commit(ctx.view()!.state.doc.toString());
     return !duplicate;
   };
+  // CM holds some DOM changes back (Android: the final composition text waits a frame); take them now.
+  const flush = () => (ctx.view() as unknown as { observer: { forceFlush(): void } } | undefined)?.observer.forceFlush();
   // A plain key in the same event turn as compositionend still owns its normal
   // editor command (desktop WebKit). Native confirming/229 keys never call this.
-  // The key acts on the text on screen: CM holds DOM changes back (Android: the final composition text arrives
-  // after compositionend and waits a frame), and its own keydown flushes them before acting. Tine's listeners
-  // act first, so they flush here; otherwise Enter splits the text without it and the closing editor drops it (GH #767).
+  // The key acts on the text on screen: Tine's listeners run before CM's own keydown flush.
   const beforeKey = () => {
-    const view = ctx.view();
-    if (view) (view as unknown as { observer: { forceFlush(): void } }).observer.forceFlush();
-    if (ending && !view?.compositionStarted) finish();
+    flush();
+    if (ending && !ctx.view()?.compositionStarted) finish();
   };
-  /** The editor is going away. A composition nobody ended holds text that exists only in the view: a tap on
-   *  another block moves editing without a blur, and a voice keyboard may never end its composition. Save it
-   *  as a blur does (GH #767). A block written since the composition began is left alone: its view only lags
-   *  the store, and whoever wrote the block took the text from the view. An editor closed by undo or redo
-   *  writes nothing, as before: history keeps its stacks. */
+  /** The editor is going away: a tap on another block unmounts it without a blur. Its text is in the store except a
+   *  DOM change CM still holds; a composition nobody ended is normalized here, as a blur does. An editor closed by undo or redo writes nothing: history keeps its stacks. */
   const dispose = () => {
-    try {
-      if ((composing || ending) && !historyReplaying() && node(ctx.id)?.raw === heldRaw) finish(true);
-    } catch { /* a refused save was reported with its text (commitRecovery); the editor still closes */ }
-    disposed = true; releaseHold?.(); releaseHold = undefined;
+    try { if (!historyReplaying()) { flush(); finish(true); } }
+    catch { /* a refused save was reported with its text (commitRecovery); the editor still closes */ }
+    composing = ending = false;
+    releaseHold?.(); releaseHold = undefined;
   };
   return { filter, changed, begin, end, finish, input, active, settling: () => ending, beforeKey, dispose };
 }
