@@ -1480,6 +1480,7 @@ export interface MessageArgs {
   "page-icon-set": {};
   "page-icon-stale": {};
   "page-icon-ui-could-not-load-page-icons-they-will-retry-when": {};
+  "page-journal-template-pending": {};
   "page-merge-alias-owner": {};
   "page-merge-missing-name-range": {};
   "page-no-journals": {};

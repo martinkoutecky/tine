@@ -1183,6 +1183,11 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
       <div class="page-blocks" ref={el => { outline = el; registerOutlineBlankZone(el, owner); }} classList={{ "margin-active": margin.active() }}>
         <Show when={!leadingHeaderId()}>{openingRow()}</Show>
         <SeenRows seen={seen}><SeenRemoved first={null} /><BlockList ids={scope.roots} render={rootRow} /></SeenRows>
+        <Show when={graphMeta()?.default_journal_template && journalClock.isToday(props.page)}>
+          <div class="journal-template-pending" role="status">
+            {pageActions.pendingJournalTemplate() === props.page.name && t("page-journal-template-pending")}
+          </div>
+        </Show>
       </div>
       </OutlineBlankOwner.Provider></MarginContext.Provider>
       <SeenRows seen={seen}><margin.Column /></SeenRows></CommentResolutionScope>
