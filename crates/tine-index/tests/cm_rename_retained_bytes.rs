@@ -8,8 +8,6 @@
 //! (30.3 bytes per input byte) and 14.0 MB peak while building (60.9); a
 //! 20,000-block page gives 29.9 and 60.0, so both are linear in the input. The
 //! budgets are those plus about 10%; a larger proposal must say why here.
-use std::collections::HashMap;
-use tine_config::FileNameFormat;
 
 fn page(blocks: usize) -> String {
     let mut text = String::new();
@@ -35,15 +33,9 @@ const BUILD_PEAK_PER_INPUT_BYTE_MILLI: usize = 67_000;
 #[test]
 fn a_prepared_referrers_retained_bytes_stay_within_budget() {
     let text = page(5_000);
-    let map = HashMap::from([("target".to_owned(), "Renamed".to_owned())]);
+    let map = tine_names::rename::RenameMap::new([("target", "Renamed")], None);
     let (proposal, retained, peak) = crate::og_p10_journal_date_cost::live_bytes(|| {
-        tine_names::refs::rename_proposal(
-            &text,
-            false,
-            &map,
-            crate::no_query_format(FileNameFormat::TripleLowbar),
-        )
-        .unwrap()
+        tine_names::refs::rename_proposal(&text, false, &map, crate::no_query_format()).unwrap()
     });
     assert!(proposal.text.contains("[[Renamed]]"));
     let (retained_milli, peak_milli) = (retained * 1000 / text.len(), peak * 1000 / text.len());

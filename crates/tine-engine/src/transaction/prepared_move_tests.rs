@@ -5,9 +5,10 @@
 //! changes the page between the rename's plan and its write (base-revision
 //! guard), or a caller hands a proposal for bytes the file no longer holds.
 use crate::transaction::WriteEngine;
-use crate::{Area, EditKind, MoveRewrite, RenameMap, Store, Why};
+use crate::{Area, EditKind, MoveRewrite, Store, Why};
 use std::fs;
 use tine_base::format::Format;
+use tine_names::rename::RenameMap;
 
 const PAGE: &str = "title:: Old\n\n- see [[Old]] here\n";
 
@@ -20,23 +21,16 @@ fn graph(text: &str) -> (tempfile::TempDir, std::sync::Arc<Store>) {
 }
 
 fn map() -> RenameMap {
-    RenameMap(vec![("Old".into(), "New".into())])
+    tine_names::rename::RenameMap::new([("Old", "New")], None)
 }
 
 /// The proposal the rename planner makes for `text`.
-fn proposal(store: &Store, text: &str) -> tine_names::refs::RenameProposal {
-    let keyed = std::collections::HashMap::from([(
-        tine_names::page_key("Old").into_string(),
-        "New".into(),
-    )]);
+fn proposal(text: &str) -> tine_names::refs::RenameProposal {
     tine_names::refs::rename_proposal(
         text,
         false,
-        &keyed,
-        tine_names::refs::RenameFormat::with_names(
-            store.config().file_name_format,
-            crate::query_rename_macros(),
-        ),
+        &map(),
+        tine_names::refs::RenameFormat::new("pages/Page.md", crate::query_rename_macros()),
     )
     .unwrap()
 }
@@ -50,7 +44,7 @@ fn a_carried_move_rewrite_planned_before_an_external_edit_is_refused() {
         let from = store.file_id(Area::Pages, "Old.md").unwrap();
         let to = store.file_id(Area::Pages, "New.md").unwrap();
         let rev = store.read(&from, None).unwrap().1;
-        let p = proposal(&store, PAGE);
+        let p = proposal(PAGE);
         let edited = "title:: Old\n\n- see [[Old]] here, edited elsewhere\n";
         fs::write(dir.path().join("pages/Old.md"), edited).unwrap();
         let mut tx = store.page_plan(Some(EditKind::RenamePage));
@@ -60,7 +54,6 @@ fn a_carried_move_rewrite_planned_before_an_external_edit_is_refused() {
                 renames: std::sync::Arc::new(renames),
                 old: PAGE.to_owned(),
                 proposal: p,
-                format: store.config().file_name_format,
             };
             tx.move_file(&from, rev, &to, prepared);
         } else {
@@ -91,18 +84,15 @@ fn a_prepared_step_keeps_neither_its_certificate_nor_its_reading() {
     let referrer = "- see [[Old]] and #Old\n";
     let (dir, store) = graph(PAGE);
     fs::write(dir.path().join("pages/Ref.md"), referrer).unwrap();
-    let names = store.config().file_name_format;
     let plan = std::sync::Arc::new(crate::CheckPlan {
-        old: Some("Old".into()),
-        destination: "New".into(),
-        days: store.config().config.journal_format(),
-        names,
+        map: std::sync::Arc::new(map()),
+        names: store.config().file_name_format,
     });
     let reading = |text: &str| {
         std::sync::Arc::new(tine_names::cm_check::observe(
             text,
             Format::Md,
-            names,
+            "pages/Page.md",
             crate::query_rename_macros(),
         ))
     };
@@ -120,7 +110,7 @@ fn a_prepared_step_keeps_neither_its_certificate_nor_its_reading() {
     let ref_id = tine_names::PageId::from("pages/Ref.md");
     let renames = std::sync::Arc::new(map());
     let mut tx = store.page_plan(Some(EditKind::RenamePage));
-    let p = proposal(&store, referrer);
+    let p = proposal(referrer);
     let ref_reading = reading(referrer);
     let kept = [std::sync::Arc::downgrade(&ref_reading)];
     tx.rewrite_refs_prepared(
@@ -129,7 +119,6 @@ fn a_prepared_step_keeps_neither_its_certificate_nor_its_reading() {
         store.read(&ref_id.file(), None).unwrap().1,
         (referrer.to_owned(), p.text),
         Some(&renames),
-        names,
         p.trace,
     );
     tx.check(&ref_id.file(), check("ref", ref_reading));
@@ -142,8 +131,7 @@ fn a_prepared_step_keeps_neither_its_certificate_nor_its_reading() {
         MoveRewrite::Prepared {
             renames: std::sync::Arc::clone(&renames),
             old: PAGE.to_owned(),
-            proposal: proposal(&store, PAGE),
-            format: names,
+            proposal: proposal(PAGE),
         },
     );
     tx.check(&from, check("old", moved_reading));

@@ -141,15 +141,15 @@ const fn cost(turns: u64, views: u64, lookups: u64, saves: u64) -> OpCounts {
 }
 
 /// The lower bounds of `add --page NAME` (receipt step 1). An existing page:
-/// its own turn, the view the name is resolved in plus the one the content's
+/// its own turn, the one view the name is resolved in and the content's
 /// `((refs))` are checked in, one lookup, one flush, read and save. A new page:
 /// the whole graph's turn, a second view and lookup in it (the first view may
 /// predate a command ahead in line that created the page).
-const EXISTING: OpCounts = cost(1, 2, 1, 1);
-const CREATED: OpCounts = cost(1, 3, 2, 1);
+const EXISTING: OpCounts = cost(1, 1, 1, 1);
+const CREATED: OpCounts = cost(1, 2, 2, 1);
 /// Of two creators of one new page, the one behind writes to the page the one
 /// ahead made, in the graph's turn it already holds: no second turn.
-const LOST: OpCounts = cost(1, 3, 2, 1);
+const LOST: OpCounts = cost(1, 2, 2, 1);
 
 fn plus(a: OpCounts, b: OpCounts) -> OpCounts {
     OpCounts {
@@ -210,7 +210,10 @@ fn a_write_that_names_its_page_spends_its_lower_bound() {
     );
     assert_eq!(
         spent(&slot),
-        EXISTING,
+        OpCounts {
+            views: 2,
+            ..EXISTING
+        },
         "add under a block: target resolution and fragment validation"
     );
 
@@ -390,4 +393,74 @@ fn a_block_edit_spends_its_lower_bound() {
         };
         assert_eq!(spent(&slot), owner, "{label}: the owner's own counts");
     }
+}
+
+/// `page.rename` hands its one `Store::plan_view` walk from the owner into
+/// `tine_ops::pages::rename_or_merge_page`, so the whole command takes one
+/// graph view and one text-file stat walk (RW-rename-first-walk).
+#[test]
+fn page_rename_walks_the_graph_once() {
+    const CHILD: &str = "TINE_PAGE_RENAME_COST_CHILD";
+    if std::env::var_os(CHILD).is_none() {
+        let output = std::process::Command::new(tine_store::test_binary::own_test_binary())
+            .args([
+                "--exact",
+                "owner::owner_tests::write_cost::page_rename_walks_the_graph_once",
+                "--nocapture",
+                "--test-threads=1",
+            ])
+            .env(CHILD, "1")
+            .output()
+            .unwrap();
+        let (out, err) = (
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr),
+        );
+        assert!(output.status.success(), "{out}\n{err}");
+        assert!(
+            out.contains("1 passed"),
+            "the child ran no case:\n{out}\n{err}"
+        );
+        return;
+    }
+    use tine_base::cost_counters;
+    let (graph, slot, _served) = served();
+    let text_files: u64 = ["pages", "journals"]
+        .into_iter()
+        .map(|dir| {
+            std::fs::read_dir(graph.root.join(dir))
+                .map(|entries| entries.count() as u64)
+                .unwrap_or(0)
+        })
+        .sum();
+    let quiet = || {
+        let quiet = crate::page_commands::with_host(&slot, |host| {
+            host.quiesce_for_tests(Duration::from_secs(30))
+        });
+        assert_eq!(quiet, Ok(true), "page.rename: the host settles");
+    };
+    quiet();
+    spent(&slot);
+    cost_counters::reset();
+    let result = graph
+        .connect()
+        .call("page.rename", json!({ "old": "a", "new": "Renamed" }))
+        .unwrap();
+    quiet();
+    let c = cost_counters::snapshot();
+    let owner = spent(&slot);
+    assert_eq!(
+        owner.views, 1,
+        "page.rename takes one owner graph view: {owner:?}"
+    );
+    assert_eq!(
+        c.listing_stamps, text_files,
+        "page.rename walks the graph's text files once across owner + ops: {c:?}"
+    );
+    assert_eq!(
+        c.asset_listing_stamps, 0,
+        "page.rename walks no assets: {c:?}"
+    );
+    assert_eq!(result["kind"], "page-renamed", "{result}");
+    assert!(disk(&graph, "pages/filler 0.md").contains("[[Renamed]]"));
 }

@@ -59,7 +59,7 @@ fn a_rename_reports_every_page_it_moved_or_rewrote_and_nothing_else() {
     let _integration_guard = crate::integration_lock();
     let (root, store) = fixture("report");
     let mut report = hosted(&store, |host| {
-        pages::rename_or_merge_page(&store, host, "Target", "Renamed", None, None, &[])
+        pages::rename_or_merge_page(&store, host, "Target", "Renamed", None, None, &[], None)
     })
     .unwrap();
     assert_eq!(report.outcome, RenameOutcome::Renamed);
@@ -94,6 +94,7 @@ fn a_rename_refuses_to_write_a_file_with_unsaved_edits_and_changes_nothing() {
                 None,
                 None,
                 &[blocked.to_owned()],
+                None,
             )
         })
         .expect_err("writing a file under unsaved edits must refuse");
@@ -124,6 +125,7 @@ fn unsaved_edits_on_an_untouched_page_do_not_block_the_rename() {
             None,
             None,
             &["pages/Unrelated.md".to_owned()],
+            None,
         )
     })
     .unwrap();
@@ -153,6 +155,7 @@ fn a_merge_reports_its_survivor_and_source_and_honours_unsaved_paths() {
             None,
             Some("pages/Survivor.md"),
             &["pages/Survivor.md".to_owned()],
+            None,
         )
     })
     .expect_err("the survivor holds unsaved edits");
@@ -169,6 +172,7 @@ fn a_merge_reports_its_survivor_and_source_and_honours_unsaved_paths() {
             None,
             Some("pages/Survivor.md"),
             &[],
+            None,
         )
     })
     .unwrap();

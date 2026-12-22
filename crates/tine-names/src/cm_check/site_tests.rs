@@ -6,11 +6,10 @@
 
 use super::*;
 use crate::rename::TestQueryMacros as Q;
-use std::collections::HashMap;
 use tine_query::FormFamily;
 use tine_text::reference_evidence::RewriteTarget;
 
-const NAMES: FileNameFormat = FileNameFormat::TripleLowbar;
+const NAMES: &str = "pages/Page.md";
 const MD: Format = Format::Md;
 const ORG: Format = Format::Org;
 
@@ -72,7 +71,8 @@ fn spelling_rules_agree_at_every_site_kind() {
 #[test]
 fn a_labels_parsed_name_is_compared_even_with_equal_native_text() {
     let before = read("- [Old](file:x.md)\n", MD);
-    let rename = Rename::new("Old", "New", None, NAMES, &Q);
+    let map = RenameMap::new([("Old", "New")], None);
+    let rename = Rename::new(&map, &Q);
     let want = expected(
         &rename,
         MD,
@@ -142,8 +142,26 @@ fn kinds(text: &str, format: Format) -> Vec<SiteKind> {
         .collect()
 }
 
+/// The rename of the page `old` and its sub-page `x`, whose files are
+/// `pages/<name>` in either format.
+fn map(old: &str, new: &str) -> RenameMap {
+    let mut map = RenameMap::new([(old, new)], None);
+    let mut config = tine_config::Config::default();
+    config.file_name_format = FileNameFormat::TripleLowbar;
+    map.move_unwritten(old, new, None, &config, |_| false);
+    map.move_unwritten(
+        &format!("{old}/x"),
+        &format!("{new}/x"),
+        None,
+        &config,
+        |_| false,
+    );
+    map
+}
+
 fn accepts(old: &str, new: &str, before: &str, after: &str, format: Format) -> bool {
-    let rename = Rename::new(old, new, None, NAMES, &Q);
+    let map = map(old, new);
+    let rename = Rename::new(&map, &Q);
     let content = read(before, format);
     let want = expected(
         &rename,
@@ -158,12 +176,12 @@ fn accepts(old: &str, new: &str, before: &str, after: &str, format: Format) -> b
 
 /// The rename writer's text for `before` (`refs::rename_proposal`).
 fn written(old: &str, new: &str, before: &str, format: Format) -> String {
-    let map = HashMap::from([(crate::page_key(old).into_string(), new.to_owned())]);
+    let map = map(old, new);
     crate::refs::rename_proposal(
         before,
         format == ORG,
         &map,
-        crate::refs::RenameFormat::with_names(NAMES, &Q),
+        crate::refs::RenameFormat::new("pages/Page.md", &Q),
     )
     .unwrap()
     .text
@@ -240,7 +258,7 @@ fn every_rewriter_rule_has_an_observed_kind() {
         assert!(kinds(text, MD).contains(kind), "{rule}: {text:?}");
     }
     let target_kind = |t: &RewriteTarget| match t {
-        RewriteTarget::FileLink(_) => SiteKind::OrgFile,
+        RewriteTarget::FileLink { .. } => SiteKind::FilePath,
         RewriteTarget::MacroLink(_) => SiteKind::MacroArg,
     };
     for (text, format) in [
@@ -290,7 +308,7 @@ fn every_rewriter_rule_has_an_observed_kind() {
                     .into_iter()
                     .filter_map(|t| match t {
                         RewriteTarget::MacroLink(p) => Some(p.reference.name),
-                        RewriteTarget::FileLink(_) => None,
+                        RewriteTarget::FileLink { .. } => None,
                     }),
             )
             .collect();
@@ -515,7 +533,7 @@ fn macro_text_and_a_closing_brace_stay() {
 }
 
 #[test]
-fn an_org_file_link_stem_is_respelled() {
+fn an_org_link_to_the_pages_file_is_respelled() {
     case(
         "Old",
         "New",
@@ -700,21 +718,58 @@ fn a_nested_namespace_name_keeps_its_inner_name() {
 /// namespace, so its file stays where it is.
 #[test]
 fn a_page_whose_name_holds_the_renamed_name_stays() {
-    let rename = Rename::new("Old", "New", None, NAMES, &Q);
+    let map = RenameMap::new([("Old", "New")], None);
+    let rename = Rename::new(&map, &Q);
     let path = "pages/a [[Old]].md";
-    assert_eq!(expected_path(&rename, path, "a [[Old]]", false), path);
+    assert_eq!(
+        expected_path(
+            &rename,
+            FileNameFormat::TripleLowbar,
+            path,
+            "a [[Old]]",
+            false
+        ),
+        path
+    );
 }
 
-/// Negative controls of the kind: a stem naming another page, and Markdown,
-/// where a file link's path is no site.
+/// A link to the page's own file follows it in both formats; one to another
+/// file stays, also when it has the page's name.
 #[test]
-fn another_stem_and_a_markdown_file_link_stay() {
-    for (before, wrong, format) in [
-        ("* [[file:Other.org][x]]\n", "* [[file:New.org][x]]\n", ORG),
-        ("- [x](file:Old.md)\n", "- [x](file:New.md)\n", MD),
-        ("- [x](../pages/Old.md)\n", "- [x](../pages/New.md)\n", MD),
+fn a_link_follows_only_the_pages_own_file() {
+    for (before, after, wrong, format) in [
+        (
+            "* [[file:Other.org][x]]\n",
+            "* [[file:Other.org][x]]\n",
+            "* [[file:New.org][x]]\n",
+            ORG,
+        ),
+        (
+            "* [[file:../draws/Old.org]]\n",
+            "* [[file:../draws/Old.org]]\n",
+            "* [[file:../draws/New.org]]\n",
+            ORG,
+        ),
+        (
+            "- [x](file:Old.md)\n",
+            "- [x](file:New.md)\n",
+            "- [x](file:Old.md)\n",
+            MD,
+        ),
+        (
+            "- [x](../pages/Old.md)\n",
+            "- [x](../pages/New.md)\n",
+            "- [x](../pages/Old.md)\n",
+            MD,
+        ),
+        (
+            "- [x](../assets/Old.md)\n",
+            "- [x](../assets/Old.md)\n",
+            "- [x](../assets/New.md)\n",
+            MD,
+        ),
     ] {
-        case("Old", "New", before, before, wrong, format);
+        case("Old", "New", before, after, wrong, format);
     }
 }
 

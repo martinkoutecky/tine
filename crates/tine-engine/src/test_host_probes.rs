@@ -5,7 +5,8 @@ use std::path::Path;
 
 use tine_names::{FileId, PageId};
 
-use crate::{HostOp, RenameMap, Store, Why, WriteEngine};
+use crate::{HostOp, Store, Why, WriteEngine};
+use tine_names::rename::RenameMap;
 
 pub fn host_op(
     pages: Vec<(PageId, crate::HostEffect, crate::HostExpected)>,
@@ -40,13 +41,8 @@ pub fn respell_entry(
     store.page_plan(None).respell_entry(from, to, bytes)
 }
 
-pub fn rewrite_for_rename(
-    old: &[u8],
-    path: &Path,
-    map: &RenameMap,
-    format: tine_names::refs::RenameFormat<'_>,
-) -> Result<Vec<u8>, Why> {
-    crate::transaction::validation::rewrite(old, path, map, format).map(|(bytes, _)| bytes)
+pub fn rewrite_for_rename(old: &[u8], path: &Path, map: &RenameMap) -> Result<Vec<u8>, Why> {
+    crate::transaction::validation::rewrite(old, path, map).map(|(bytes, _)| bytes)
 }
 
 pub fn plan_create_unique<'a, 'b>(

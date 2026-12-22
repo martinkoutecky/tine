@@ -2490,6 +2490,7 @@
   "rename-refused-merge-conflict-markers": "effb21ad96fbba3c",
   "rename-refused-not-a-page": "e0d06bd8eedcbcfa",
   "rename-refused-own-child": "6c89d245abdc0181",
+  "rename-refused-property-held": "7b543648759ecb9c",
   "rename-refused-read-only-org": "21b184b646952db5",
   "rename-refused-same-file": "22c7c74a1330c5a8",
   "rename-refused-stale-merge": "3d70c3910c99a621",

@@ -5,7 +5,7 @@ use super::*;
 use crate::rename::TestQueryMacros as Q;
 use tine_config::date::JournalFormat;
 
-const NAMES: FileNameFormat = FileNameFormat::Legacy;
+const NAMES: &str = "pages/Page.md";
 
 /// PC-1/PC-3: header coverage visits ordered ranges once, even when every
 /// line is a property (the old per-line search was quadratic).
@@ -46,7 +46,8 @@ fn md(text: &str) -> Content {
 /// The expected reading of a referrer `before` under `old` → `new`.
 fn renamed(old: &str, new: &str, before: &str, format: Format) -> Semantic {
     let days = JournalFormat::new(Some("yyyy/MM/dd"), None);
-    let rename = Rename::new(old, new, Some(&days), NAMES, &Q);
+    let map = RenameMap::new([(old, new)], Some(&days));
+    let rename = Rename::new(&map, &Q);
     let content = observe(before, format);
     expected(
         &rename,
@@ -68,7 +69,8 @@ fn rename_ok(old: &str, new: &str, before: &str, after: &str, format: Format) ->
 
 /// The expected survivor of merging page `A` (`source`) into `B` (`target`).
 fn merged(source: &str, target: &str, format: Format) -> Semantic {
-    let rename = Rename::new("A", "B", None, NAMES, &Q);
+    let map = RenameMap::new([("A", "B")], None);
+    let rename = Rename::new(&map, &Q);
     expected(
         &rename,
         format,
@@ -277,7 +279,8 @@ fn header_children_follow_the_leftover_and_a_reordered_block_is_refused() {
 fn a_survivor_header_may_be_permuted_and_nothing_else() {
     let (source, target) = ("j:: J\n- s\n", "x:: X\n- t\n");
     assert!(merge_ok(source, target, "j:: J\nx:: X\n- t\n- s\n"));
-    let rename = Rename::new("A", "B", None, NAMES, &Q);
+    let map = RenameMap::new([("A", "B")], None);
+    let rename = Rename::new(&map, &Q);
     let content = md("x:: X\ny:: Y\n- t\n");
     let want = expected(
         &rename,
@@ -358,17 +361,24 @@ fn a_conflicted_file_that_stays_is_skipped() {
 
 #[test]
 fn expected_path_moves_only_a_renamed_page() {
-    let rename = Rename::new("Old", "New/x", None, FileNameFormat::Legacy, &Q);
+    let map = RenameMap::new([("Old", "New/x")], None);
+    let rename = Rename::new(&map, &Q);
     assert_eq!(
-        expected_path(&rename, "pages/Old.md", "Old", false),
+        expected_path(
+            &rename,
+            FileNameFormat::Legacy,
+            "pages/Old.md",
+            "Old",
+            false
+        ),
         "pages/New%2Fx.md"
     );
     assert_eq!(
-        expected_path(&rename, "pages/Old.md", "Old", true),
+        expected_path(&rename, FileNameFormat::Legacy, "pages/Old.md", "Old", true),
         "pages/Old.md"
     );
     assert_eq!(
-        expected_path(&rename, "pages/R.org", "R", false),
+        expected_path(&rename, FileNameFormat::Legacy, "pages/R.org", "R", false),
         "pages/R.org"
     );
 }
@@ -427,7 +437,8 @@ fn a_namespace_property_key_follows_the_rename() {
 /// key: the source's `old::` becomes `new::` and clashes with the survivor's.
 #[test]
 fn a_renamed_key_clashes_under_its_new_key() {
-    let rename = Rename::new("A", "B", None, NAMES, &Q);
+    let map = RenameMap::new([("A", "B")], None);
+    let rename = Rename::new(&map, &Q);
     let want = expected(
         &rename,
         Format::Md,

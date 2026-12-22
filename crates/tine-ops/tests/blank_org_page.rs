@@ -38,7 +38,7 @@ fn a_blank_org_page_keeps_its_line_breaks_through_rename_and_merge() {
     let _integration_guard = crate::integration_lock();
     for blank in ["", "\n", "\n\n\n", "\r\n", "\r\n\r\n\r\n"] {
         let renamed = after(&[("Old.org", blank), ("Ref.org", "* [[Old]]\n")], |s, h| {
-            pages::rename_or_merge_page(s, h, "Old", "New", None, None, &[]).map(|_| ())
+            pages::rename_or_merge_page(s, h, "Old", "New", None, None, &[], None).map(|_| ())
         });
         assert_eq!(
             renamed,

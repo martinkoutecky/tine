@@ -46,7 +46,7 @@ fn rename_case(eol: &str, merge: bool) {
         ("e f", None)
     };
     hosted(&store, |host| {
-        tine_ops::pages::rename_or_merge_page(&store, host, "c d", to, None, into, &[])
+        tine_ops::pages::rename_or_merge_page(&store, host, "c d", to, None, into, &[], None)
     })
     .unwrap();
     assert_eq!(

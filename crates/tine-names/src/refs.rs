@@ -2,8 +2,6 @@
 //! word]]`), and `((block-uuid))`. Used for the backlink index and queries.
 //! UTF-8 safe (advances by char boundaries).
 
-use tine_config::FileNameFormat;
-
 use crate::page_key;
 use crate::rename::QueryMacros;
 
@@ -30,38 +28,18 @@ pub fn namespace_refs(name: &str) -> impl Iterator<Item = &str> {
         .filter(|name| !name.is_empty())
 }
 
-/// How a rename spells the names it writes: the graph's file-name format
-/// (Org `file:` link stems), its optional journal format whose days are never
-/// respelled (model O2: "Days ... are never respelled"; D-20261106-R13 C2C3),
-/// and the required query-macro dialect hooks ([`QueryMacros`]).
+/// Where a text a rename rewrites stands, and who reads its queries: the
+/// graph path of its file, whose folder its relative links start from, and
+/// the required query-macro dialect hooks ([`QueryMacros`]).
 #[derive(Clone, Copy)]
 pub struct RenameFormat<'a> {
-    pub names: FileNameFormat,
-    pub days: Option<&'a tine_config::date::JournalFormat>,
+    pub path: &'a str,
     pub queries: &'a dyn QueryMacros,
 }
 
 impl<'a> RenameFormat<'a> {
-    /// A graph's rename spelling: its file-name format, journal format, and query hooks.
-    pub fn new(
-        names: FileNameFormat,
-        days: &'a tine_config::date::JournalFormat,
-        queries: &'a dyn QueryMacros,
-    ) -> Self {
-        Self {
-            names,
-            days: Some(days),
-            queries,
-        }
-    }
-
-    /// Rename spelling without a journal date format (e.g. bundled Guide markdown).
-    pub fn with_names(names: FileNameFormat, queries: &'a dyn QueryMacros) -> Self {
-        Self {
-            names,
-            days: None,
-            queries,
-        }
+    pub fn new(path: &'a str, queries: &'a dyn QueryMacros) -> Self {
+        Self { path, queries }
     }
 }
 
@@ -78,16 +56,17 @@ pub(crate) mod rename;
 
 pub use rename::{
     rename_block_raw, rename_described_proposal, rename_pre_block, rename_proposal, rename_rewrite,
-    rename_rewrite_keyed, rename_rewrite_recording, rename_target_needs_report_or_write,
-    RenameProposal, Site, SiteKind, Unrealized,
+    rename_rewrite_recording, rename_target_needs_report_or_write, RenameProposal, Site, SiteKind,
+    Unrealized,
 };
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::rename::RenameMap;
 
-    pub(crate) fn for_tests(names: FileNameFormat) -> RenameFormat<'static> {
-        RenameFormat::with_names(names, &crate::rename::TestQueryMacros)
+    pub(crate) fn for_tests() -> RenameFormat<'static> {
+        RenameFormat::new("pages/Page.md", &crate::rename::TestQueryMacros)
     }
 
     fn read_bracket_link(rest: &str) -> Option<(&str, &str, usize)> {
@@ -182,22 +161,15 @@ mod tests {
         rename_rewrite(
             raw,
             is_org,
-            &[(from.to_owned(), to.to_owned())],
-            for_tests(FileNameFormat::TripleLowbar),
+            &RenameMap::new([(from, to)], None),
+            for_tests(),
         )
     }
 
     /// The same rewrite of one block's body (the text after its bullet).
     fn rename_in_block(raw: &str, from: &str, to: &str, is_org: bool) -> String {
-        let mut map = std::collections::HashMap::with_capacity(1);
-        map.insert(normalize(from), to.to_string());
-        rename_block_raw(
-            raw,
-            is_org,
-            &map,
-            for_tests(FileNameFormat::TripleLowbar),
-            None,
-        )
+        let map = RenameMap::new([(from, to)], None);
+        rename_block_raw(raw, is_org, &map, for_tests(), None)
     }
 
     /// The rewrite of a page whose text starts with page properties.
@@ -298,8 +270,8 @@ mod tests {
             rename_rewrite(
                 "tags:: #foo+bar, #foo., c++\n",
                 false,
-                &[("foo".into(), "New".into()), ("c++".into(), "Cpp".into())],
-                for_tests(FileNameFormat::TripleLowbar),
+                &RenameMap::new([("foo", "New"), ("c++", "Cpp")], None),
+                for_tests(),
             ),
             "tags:: #foo+bar, #New., Cpp\n"
         );
@@ -413,59 +385,47 @@ mod tests {
         assert_eq!(md, out);
     }
 
+    /// A link to a renamed page's own file follows it, in both formats; a
+    /// link to any other file stays, whatever its name.
     #[test]
-    fn rename_rewrites_org_file_links() {
-        // L1: org `[[file:…/<stem>.org][desc]]` / `[[file:…]]` targets the renamed
-        // file's stem — rewrite it (org only), preserving dir, extension, and desc.
-        let raw = "[[file:./pages/Old.org][The Old]] and [[file:./pages/Old.org]] and [[Old]]\n";
-        let out = rename_in_block(raw, "Old", "New", true);
-        assert_eq!(
-            out,
-            "[[file:./pages/New.org][The Old]] and [[file:./pages/New.org]] and [[New]]\n"
-        );
-        // Namespaced stem (`/`→`___`) and a non-matching file link are handled.
-        assert_eq!(
-            rename_in_block("[[file:./pages/a___Old.org][x]]", "a/Old", "New/Sub", true),
-            "[[file:./pages/New___Sub.org][x]]"
-        );
-        assert_eq!(
-            rename_in_block("[[file:./pages/Keep.org][k]]", "Old", "New", true),
-            "[[file:./pages/Keep.org][k]]"
-        );
-        // Markdown (is_org=false) leaves file links alone (no org file-page links).
-        assert_eq!(
-            rename_in_block("[[file:./pages/Old.org]]", "Old", "New", false),
-            "[[file:./pages/Old.org]]"
-        );
-    }
-
-    #[test]
-    fn org_file_link_rename_uses_safe_page_filename_codec() {
-        for (format, old_title, old_stem, new_title) in [
+    fn a_link_to_a_moved_file_follows_it() {
+        let mut map = RenameMap::new([("Old", "New")], None);
+        map.move_file("pages/Old.org", "pages/New.org");
+        map.move_file("pages/a___Old.org", "pages/New___Sub.org");
+        map.move_file("pages/f%20 1.md", "pages/New Name.md");
+        for (org, text, want) in [
             (
-                FileNameFormat::Legacy,
-                "Old.Name",
-                "Old%2EName",
-                "2026-07-23_18:01:20",
+                true,
+                "[[file:./pages/Old.org][The Old]] [[file:Old.org]] [[Old]]",
+                "[[file:./pages/New.org][The Old]] [[file:New.org]] [[New]]",
             ),
             (
-                FileNameFormat::TripleLowbar,
-                "Old/Name",
-                "Old___Name",
-                "CON",
+                true,
+                "[[file:../pages/a___Old.org][x]]",
+                "[[file:../pages/New___Sub.org][x]]",
+            ),
+            (
+                true,
+                "[[file:../draws/Old.org][x]] [[file:/x/pages/Old.org][x]]",
+                "[[file:../draws/Old.org][x]] [[file:/x/pages/Old.org][x]]",
+            ),
+            (
+                false,
+                "[x](../pages/Old.org) [y](Old.org#h)",
+                "[x](../pages/New.org) [y](New.org#h)",
+            ),
+            (
+                false,
+                "[x](<f%20 1.md>) ![y](Old.png)",
+                "[x](<New Name.md>) ![y](Old.png)",
+            ),
+            (
+                false,
+                "`[x](Old.org)` [[file:./pages/Old.org]]",
+                "`[x](Old.org)` [[file:./pages/Old.org]]",
             ),
         ] {
-            let mut renames = std::collections::HashMap::new();
-            renames.insert(normalize(old_title), new_title.to_owned());
-            let raw = format!("[[file:./pages/{old_stem}.org][page]]");
-            let expected = format!(
-                "[[file:./pages/{}.org][page]]",
-                crate::encode_page_name(new_title, format)
-            );
-            assert_eq!(
-                rename_block_raw(&raw, true, &renames, for_tests(format), None),
-                expected
-            );
+            assert_eq!(rename_block_raw(text, org, &map, for_tests(), None), want);
         }
     }
 
@@ -539,13 +499,14 @@ mod rename_site_tests {
     //! Conceptual model step 2, batch 6: the rename rewrites what the one
     //! reference answer says names the page, plus query page-name arguments.
     use super::*;
+    use crate::rename::RenameMap;
 
     fn rename(text: &str, org: bool, from: &str, to: &str) -> String {
         rename_rewrite(
             text,
             org,
-            &[(from.to_owned(), to.to_owned())],
-            tests::for_tests(FileNameFormat::TripleLowbar),
+            &RenameMap::new([(from, to)], None),
+            tests::for_tests(),
         )
     }
 
@@ -834,17 +795,9 @@ mod tql_near_seed_rename_tests {
     #[test]
     fn a_rename_rewrites_bracketed_near_seeds() {
         let raw = "- {{tine-query @page and near(name in ([[Project]], [[Notes]]), 2)}}\n";
-        let renames: std::collections::HashMap<String, String> =
-            [("project".to_string(), "Project archive".to_string())]
-                .into_iter()
-                .collect();
+        let renames = crate::rename::RenameMap::new([("project", "Project archive")], None);
         assert_eq!(
-            super::rename_rewrite_keyed(
-                raw,
-                false,
-                &renames,
-                super::tests::for_tests(tine_config::FileNameFormat::TripleLowbar)
-            ),
+            super::rename_rewrite(raw, false, &renames, super::tests::for_tests()),
             "- {{tine-query @page and near(name in ([[Project archive]], [[Notes]]), 2)}}\n"
         );
     }

@@ -28,7 +28,7 @@ pub fn rename_offer(
     new: &str,
     expected_path: Option<&str>,
 ) -> io::Result<RenameOffer> {
-    let (old, new) = (old.trim(), new.trim());
+    let [old, new] = [old, new].map(tine_base::key_fold::PageKey::trim);
     if new.is_empty() {
         return Err(error(io::ErrorKind::InvalidInput, "empty name"));
     }
@@ -603,6 +603,7 @@ pub fn rename_page_as(
         choice,
         unsaved_paths,
         unsaved_keys,
+        None,
         #[cfg(test)]
         || {},
     )

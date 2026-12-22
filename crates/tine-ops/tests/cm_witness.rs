@@ -3,7 +3,6 @@
 use super::*;
 use serde_json::Value;
 use tine_base::format::Format;
-use tine_config::FileNameFormat;
 use tine_engine::WriteEngine;
 use tine_names::cm_check;
 use tine_store::io_error::{CheckRefused, MergeRefused, RealizationError};
@@ -11,7 +10,7 @@ use tine_store::query_rename_macros;
 
 // The existing byte-for-byte model fixture is shared with the pure checker tests.
 const MATRIX: &str = include_str!("../../tine-names/src/cm_check/witness-fixtures-r6.json");
-const NAMES: FileNameFormat = FileNameFormat::Legacy;
+const NAMES: &str = "pages/Page.md";
 
 /// Markdown link escapes do not decode in the page-title identity. This is
 /// the small parser probe for the manager's titleParts question, independent
@@ -100,7 +99,8 @@ fn compare_after(root: &Path, row: &Value, survivor: Option<&str>) -> Result<(),
     }
     // Identity mapping exposes the fixture's semantic observation, allowing
     // precisely K's header permutation for a survivor, with exact multiplicities.
-    let identity = cm_check::Rename::none(None, NAMES, query_rename_macros());
+    let none = Default::default();
+    let identity = cm_check::Rename::new(&none, query_rename_macros());
     for f in after {
         let path = f["path"].as_str().unwrap();
         let expected = cm_check::observe(
@@ -382,13 +382,9 @@ fn wrong_output(row: &Value) {
     let before = row[1].as_array().unwrap();
     let after = row[5].as_array().unwrap();
     let days = tine_config::date::JournalFormat::new(Some("yyyy/MM/dd"), None);
-    let rename = cm_check::Rename::new(
-        row[2].as_str().unwrap(),
-        row[3].as_str().unwrap(),
-        Some(&days),
-        NAMES,
-        query_rename_macros(),
-    );
+    let pair = [(row[2].as_str().unwrap(), row[3].as_str().unwrap())];
+    let map = Arc::new(tine_names::rename::RenameMap::new(pair, Some(&days)));
+    let rename = cm_check::Rename::new(&map, query_rename_macros());
     if after.len() != 1 {
         assert_eq!(row[0], "child_title_conflict");
         // This candidate breaks O4 title identity, not P2 alone. Inject its
@@ -406,10 +402,6 @@ fn wrong_output(row: &Value) {
         trace.check_shadow(new).unwrap();
         let id = tine_names::PageId::from(before[1]["path"].as_str().unwrap());
         let (_, rev) = store.read(&id.file(), None).unwrap();
-        let map = Arc::new(tine_engine::RenameMap(vec![(
-            row[2].as_str().unwrap().into(),
-            row[3].as_str().unwrap().into(),
-        )]));
         let mut tx = store.page_plan(Some(tine_store::EditKind::RenamePage));
         tx.rewrite_refs_prepared(
             &[tine_store::EditKind::RenamePage],
@@ -417,7 +409,6 @@ fn wrong_output(row: &Value) {
             rev,
             (old.into(), new.into()),
             Some(&map),
-            NAMES,
             trace,
         );
         let error = match tx.plan() {

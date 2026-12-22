@@ -40,7 +40,16 @@ fn y4_merge_unites_full_width_separated_aliases_without_duplicates() {
         ("pages/New.md", "alias:: Kept，Shared\n\n- survivor block\n"),
     ]);
     hosted(&store, |host| {
-        pages::rename_or_merge_page(&store, host, "Old", "New", None, Some("pages/New.md"), &[])
+        pages::rename_or_merge_page(
+            &store,
+            host,
+            "Old",
+            "New",
+            None,
+            Some("pages/New.md"),
+            &[],
+            None,
+        )
     })
     .unwrap();
     let merged = fs::read_to_string(root.join("pages/New.md")).unwrap();

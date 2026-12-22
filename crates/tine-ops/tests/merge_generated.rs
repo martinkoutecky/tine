@@ -801,10 +801,8 @@ pub fn run(case: &Case) -> Run {
         &src,
         &Default::default(),
         case.org,
-        tine_names::refs::RenameFormat::with_names(
-            store.config().file_name_format,
-            tine_store::query_rename_macros(),
-        ),
+        [tine_names::refs::RenameFormat::new("pages/Page.md", tine_store::query_rename_macros());
+            2],
     );
     if let Err(error) = pages::merge_pages(&store, &host, &source, &target) {
         let unchanged = fs::read_to_string(dir.path().join(&source)).ok() == Some(src)

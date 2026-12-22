@@ -1,12 +1,12 @@
 //! Link classification, scheme policy, local-file resolution, export asset
-//! identities, and Org file-reference stems: the single owner under
+//! identities, and links to moved files: the single owner under
 //! `tine_names::link`.
 
 mod file_ref;
 mod scheme;
 mod target;
 
-pub use file_ref::{file_reference, FileReference};
+pub use file_ref::FileLink;
 pub use scheme::{
     anchor_route, anchor_route_code, browser_handoff, has_web_url_prefix, html_schemes,
     is_ambiguous_drive, link_scheme, media_http_allowed, preview_resource, refused_scheme,

@@ -77,6 +77,7 @@ rename-refused-alias-held = 无法重命名：“{ $alias }”是页面“{ $pag
 rename-refused-conflict-markers = 无法重命名：{ $file } 含有未解决的冲突标记，移动它需要修改内容。请先解决冲突。
 rename-refused-capture = 无法重命名：“{ $name }”会变成“{ $image }”，而它已是页面“{ $page }”。请先重命名或合并该页面。
 rename-refused-contested = 无法重命名：多个文件都声明了“{ $name }”（{ $files }）。请先将其中一个合并到另一个，或移除其中一个。
+rename-refused-property-held = 无法将属性“{ $old }”重命名为“{ $new }”：有些块已同时具有这两个属性。请先修改以下页面中的这些块：{ $pages }。
 rename-refused-stale-merge = 无法合并：{ $file } 已不再使用你选择的名称。请重新开始重命名，选择要保留的页面。
 rename-refused-unindexed = 无法重命名或合并：Tine 无法安全读取 { $file }。请在其他编辑器中修复其编码或简化文件，再重试。
 rename-refused-read-only-org = 无法重命名或合并：Tine 无法在不改变内容的情况下保存 { $file }。请在其他 Org 编辑器中编辑它，或将笔记移到新页面，再重试。

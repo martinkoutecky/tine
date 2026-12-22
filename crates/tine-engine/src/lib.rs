@@ -14,7 +14,7 @@ pub use transaction::{
     check_admission, check_creating_owner, complete_case_moves,
     host_op::{Effect as HostEffect, Expected as HostExpected, HostOp, Input, Saved as HostSaved},
     respell_page, retain_spelling_inputs, serialize_host_input, CheckPlan, Content, MoveRewrite,
-    OneChange, PagePlan, RenameCheck, RenameMap, RewriteEffect, Rollback, StepResult, TitleRebind,
+    OneChange, PagePlan, RenameCheck, RewriteEffect, Rollback, StepResult, TitleRebind,
     Transaction, TrashIf, TxOutcome, WriteEngine,
 };
 

@@ -6,7 +6,7 @@ import { normalizeQueryDisplayDraft } from "./query/queryDisplayDraft";
 describe("OG-DUPF05 native Unicode name and group policy", () => {
   it("resolves frontend page identity with Rust whitespace, case, slashes and NFC", () => {
     expect(pageIdentityKey("\u0085/CAFÉ/\u0085")).toBe("café");
-    expect(pageIdentityKey("\uFEFFFoo\uFEFF")).toBe("\uFEFFfoo\uFEFF");
+    expect(pageIdentityKey("\uFEFFFoo\uFEFF")).toBe("foo");
     expect(pageIdentityKey(" ΟΣ ")).toBe("ος");
     expect(pageIdentityKey("/Cafe\u0301/")).toBe("café");
     expect(pageIdentityKey("//Foo//")).toBe("/foo/");

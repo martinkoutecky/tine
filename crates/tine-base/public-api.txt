@@ -225,10 +225,13 @@ pub fn tine_base::key_fold::FoldedKey::new(&str) -> Self
 pub struct tine_base::key_fold::PageKey(_)
 impl tine_base::key_fold::PageKey
 pub fn tine_base::key_fold::PageKey::as_str(&self) -> &str
+pub fn tine_base::key_fold::PageKey::boundary(&str) -> &str
 pub fn tine_base::key_fold::PageKey::into_string(self) -> alloc::string::String
 pub fn tine_base::key_fold::PageKey::is_ascii(&self) -> bool
 pub fn tine_base::key_fold::PageKey::is_empty(&self) -> bool
 pub fn tine_base::key_fold::PageKey::len(&self) -> usize
+pub fn tine_base::key_fold::PageKey::of(&str) -> Self
+pub fn tine_base::key_fold::PageKey::trim(&str) -> &str
 impl core::borrow::Borrow<str> for tine_base::key_fold::PageKey
 pub fn tine_base::key_fold::PageKey::borrow(&self) -> &str
 impl core::clone::Clone for tine_base::key_fold::PageKey

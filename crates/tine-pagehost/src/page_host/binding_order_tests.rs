@@ -8,7 +8,7 @@ use super::super::retained::OPERATION_WAIT;
 use super::rename::RenameRefusal;
 use super::*;
 use crate::page_host::io::Phase;
-use tine_engine::RenameMap;
+use tine_names::rename::RenameMap;
 
 #[test]
 fn a_flush_handed_to_a_rename_is_told_busy_after_the_bound() {
@@ -159,7 +159,7 @@ fn replanned(
     (old, new): (&str, &str),
 ) -> Result<(Vec<PageId>, Vec<PageId>), RenameRefusal> {
     let referrers: Vec<PageId> = referrers.iter().map(|page| PageId::from(*page)).collect();
-    let map = RenameMap(vec![(old.into(), new.into())]);
+    let map = RenameMap::new([(old, new)], None);
     super::rename::rename(
         host,
         &PageId::from(source),

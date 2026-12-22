@@ -4,8 +4,9 @@
 //! reference) refuses the rename before any write (model r6 O4; r3 #13).
 use std::fs;
 use std::path::PathBuf;
+use tine_engine::TitleRebind;
 use tine_engine::WriteEngine;
-use tine_engine::{RenameMap, TitleRebind};
+use tine_names::rename::RenameMap;
 use tine_names::PageId;
 use tine_ops::pages::{self, RenameOutcome};
 use tine_store::Store;
@@ -48,7 +49,7 @@ fn single_rename_refuses_its_marked_org_source_that_does_not_round_trip() {
     let source = format!("#+TITLE: Old\n{MARKED_ORG}");
     let (root, store) = graph("marked-org-source", &[("pages/Old.org", source.as_str())]);
     let refusal = hosted(&store, |host| {
-        pages::rename_or_merge_page(&store, host, "Old", "New", None, None, &[])
+        pages::rename_or_merge_page(&store, host, "Old", "New", None, None, &[], None)
     })
     .unwrap_err();
     assert_eq!(refusal.kind(), std::io::ErrorKind::PermissionDenied);
@@ -78,7 +79,7 @@ fn single_rename_refuses_a_held_marked_org_referrer_that_does_not_round_trip() {
             .unwrap();
         host.open(session, 1, &tine_names::PageId::from("pages/r.org"), "r")
             .unwrap();
-        pages::rename_or_merge_page(&store, host, "Old", "New", None, None, &[])
+        pages::rename_or_merge_page(&store, host, "Old", "New", None, None, &[], None)
     })
     .unwrap_err();
     assert_eq!(refusal.kind(), std::io::ErrorKind::PermissionDenied);
@@ -120,7 +121,7 @@ fn a_marked_source_whose_title_would_change_refuses_the_rename() {
     );
     let before = snapshot(&root);
     let refusal = hosted(&store, |host| {
-        pages::rename_or_merge_page(&store, host, "Alpha", "Beta", None, None, &[])
+        pages::rename_or_merge_page(&store, host, "Alpha", "Beta", None, None, &[], None)
     })
     .unwrap_err();
     assert_eq!(
@@ -147,7 +148,7 @@ fn rename_skips_marker_bearing_referrers_and_reports_them() {
         ],
     );
     let report = hosted(&store, |host| {
-        pages::rename_or_merge_page(&store, host, "Alpha", "Beta", None, None, &[])
+        pages::rename_or_merge_page(&store, host, "Alpha", "Beta", None, None, &[], None)
     })
     .unwrap();
     assert_eq!(report.outcome, RenameOutcome::Renamed);
@@ -196,7 +197,7 @@ fn namespace_rename_also_skips_marker_bearing_referrers_and_moves_them_verbatim(
     );
     let before = snapshot(&root);
     let refusal = hosted(&store, |host| {
-        pages::rename_or_merge_page(&store, host, "Parent", "Ancestor", None, None, &[])
+        pages::rename_or_merge_page(&store, host, "Parent", "Ancestor", None, None, &[], None)
     })
     .unwrap_err();
     assert_eq!(
@@ -218,7 +219,7 @@ fn namespace_rename_also_skips_marker_bearing_referrers_and_moves_them_verbatim(
         ],
     );
     let report = hosted(&store, |host| {
-        pages::rename_or_merge_page(&store, host, "Parent", "Ancestor", None, None, &[])
+        pages::rename_or_merge_page(&store, host, "Parent", "Ancestor", None, None, &[], None)
     })
     .unwrap();
     assert_eq!(
@@ -249,7 +250,7 @@ fn the_store_refuses_a_reference_rewrite_inside_a_marker_bearing_file() {
         &id,
         rev,
         None,
-        &std::sync::Arc::new(RenameMap(vec![("alpha".into(), "Beta".into())])),
+        &std::sync::Arc::new(RenameMap::new([("alpha", "Beta")], None)),
         TitleRebind::Keep,
     );
     assert!(tx.plan().is_err());

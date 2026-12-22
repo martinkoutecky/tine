@@ -72,7 +72,7 @@ impl Graph {
 }
 
 #[test]
-fn the_stuck_page_probe_sees_a_namespace_child_saved_a_moment_before() {
+fn the_stuck_page_probe_answers_for_a_sub_page_without_its_file() {
     let _integration_guard = crate::integration_lock();
     let graph = open("{}\n", &[("pages/foo.md", "title:: Foo\n- parent\n")]);
     graph.write("pages/foo kid.md", "title:: Foo/Kid\n- child\n");
@@ -80,16 +80,17 @@ fn the_stuck_page_probe_sees_a_namespace_child_saved_a_moment_before() {
         graph.published("Foo/Kid").is_empty(),
         "the child is not published yet"
     );
-    let text = pages::RenameProbeText {
-        raw: "- see [[foo/kid]]".to_owned(),
+    let text = |raw: &str| pages::RenameProbeText {
+        raw: raw.to_owned(),
         org: false,
         pre_block: false,
     };
-    // The case-only rename maps the child to `foo/Kid`, so a stuck page
-    // holding `[[foo/kid]]` would be rewritten: the window refuses at once.
+    // The case-only rename turns `[[Foo/Kid]]` into `[[foo/Kid]]`: the window
+    // refuses at once. `[[foo/kid]]` already has the new spelling and stays.
+    let texts = [text("- see [[Foo/Kid]]"), text("- see [[foo/kid]]")];
     assert_eq!(
-        pages::rename_affects_texts(&graph.store, "Foo", "foo", &[text]).unwrap(),
-        vec![true]
+        pages::rename_affects_texts(&graph.store, "Foo", "foo", &texts).unwrap(),
+        vec![true, false]
     );
 }
 

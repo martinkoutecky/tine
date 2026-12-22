@@ -6,6 +6,7 @@ use std::io;
 use std::sync::Arc;
 
 use tine_names::refs;
+use tine_names::rename::RenameMap;
 
 /// What [`super::rename_or_merge_page`] did, and the page files it wrote.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
@@ -183,13 +184,13 @@ pub(super) fn site_exceptions<'a>(
             | refs::Unrealized::CrossPiece
             | refs::Unrealized::MacroLink
             | refs::Unrealized::LinkLabel
-            | refs::Unrealized::NativeSpelling => Disposition::Unspellable,
+            | refs::Unrealized::NativeSpelling
+            | refs::Unrealized::KeyClash => Disposition::Unspellable,
         },
     })
 }
 
-/// The model's checks of one rename's steps: the one rename the request
-/// names (its destination is the source's planned identity), each step's
+/// The model's checks of one rename's steps: the plan's map, each step's
 /// page and whether it keeps its path read from the planning view.
 pub(super) struct StepChecks<'g> {
     pub(super) plan: Arc<tine_engine::CheckPlan>,
@@ -199,26 +200,14 @@ pub(super) struct StepChecks<'g> {
 impl<'g> StepChecks<'g> {
     pub(super) fn new(
         graph: &'g tine_store::WholeGraph,
-        old: &str,
-        renamed: &[super::RenamedPage],
-        days: &tine_config::date::JournalFormat,
+        map: &Arc<RenameMap>,
         names: tine_config::FileNameFormat,
-    ) -> io::Result<Self> {
-        let destination = renamed
-            .iter()
-            .find(|page| refs::normalize(&page.from) == refs::normalize(old))
-            .map(|page| page.to.clone())
-            .ok_or_else(|| io::Error::other("rename plan names no destination"))?;
-        let plan = tine_engine::CheckPlan {
-            old: Some(old.to_owned()),
-            destination,
-            days: days.clone(),
-            names,
-        };
-        Ok(Self {
-            plan: Arc::new(plan),
+    ) -> Self {
+        let map = Arc::clone(map);
+        Self {
+            plan: Arc::new(tine_engine::CheckPlan { map, names }),
             graph,
-        })
+        }
     }
 
     /// The file's page name before the rename, and whether it is a journal.

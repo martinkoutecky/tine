@@ -1,6 +1,7 @@
 //! One comparison of allocation's intended description with the output reader.
 use super::{At, Header, MergePart, RealizationFailure, Writer};
 use std::collections::HashMap;
+use tine_config::date::JournalFormat;
 use tine_names::refs;
 use tine_store::io_error::RealizationError;
 use tine_text::DocBlock;
@@ -67,13 +68,13 @@ impl Intended {
         normalize: bool,
         org: bool,
         target: &str,
-        format: &refs::RenameFormat<'_>,
+        days: Option<&JournalFormat>,
     ) -> Result<Counts, RealizationFailure> {
         let read = Header::read(&w.text, org);
         let refused = || RealizationError::BodyLaw.at(MergePart::Output);
         if read.title.as_ref().is_some_and(|name| {
             !refs::same_page(name, target)
-                && !format.days.is_some_and(|days| {
+                && !days.is_some_and(|days| {
                     days.parse_written(name)
                         .is_some_and(|day| days.parse_written(target) == Some(day))
                 })

@@ -98,10 +98,10 @@ fn reader_redesign_preserves_parent_bytes_and_refusal_provenance() {
                         source,
                         &Default::default(),
                         org,
-                        tine_names::refs::RenameFormat::with_names(
-                            store.config().file_name_format,
+                        [tine_names::refs::RenameFormat::new(
+                            "pages/Page.md",
                             tine_store::query_rename_macros(),
-                        ),
+                        ); 2],
                     );
                     if let Err(RealizationFailure {
                         part: MergePart::Source,
@@ -208,9 +208,9 @@ fn merge_reads_each_input_and_the_output_outline_once() {
                     .unwrap()
                     .doc;
                 let links = if titled {
-                    HashMap::from([("src".into(), "Dst".into())])
+                    tine_names::rename::RenameMap::new([("src", "Dst")], None)
                 } else {
-                    HashMap::new()
+                    Default::default()
                 };
                 tine_text::doc::native::take_outline_reads();
                 propose(
@@ -220,10 +220,10 @@ fn merge_reads_each_input_and_the_output_outline_once() {
                     &text,
                     &links,
                     org,
-                    tine_names::refs::RenameFormat::with_names(
-                        store.config().file_name_format,
+                    [tine_names::refs::RenameFormat::new(
+                        "pages/Page.md",
                         tine_store::query_rename_macros(),
-                    ),
+                    ); 2],
                 )
                 .unwrap();
                 let reads = tine_text::doc::native::take_outline_reads();
@@ -284,9 +284,9 @@ fn reader_redesign_preserves_drawer_context_and_mapped_titles() {
                                 .unwrap()
                                 .doc;
                             let links = if rename {
-                                HashMap::from([("src".into(), "Dst".into())])
+                                tine_names::rename::RenameMap::new([("src", "Dst")], None)
                             } else {
-                                HashMap::new()
+                                Default::default()
                             };
                             let outcome = match propose(
                                 &dst,
@@ -295,10 +295,10 @@ fn reader_redesign_preserves_drawer_context_and_mapped_titles() {
                                 &source,
                                 &links,
                                 true,
-                                tine_names::refs::RenameFormat::with_names(
-                                    store.config().file_name_format,
+                                [tine_names::refs::RenameFormat::new(
+                                    "pages/Page.md",
                                     tine_store::query_rename_macros(),
-                                ),
+                                ); 2],
                             ) {
                                 Ok(p) => format!("ok:{:?}", p.text),
                                 Err(e) => format!("err:{e:?}"),
@@ -373,7 +373,7 @@ fn identical_clashing_directive_merges_as_a_leftover_quote() {
     let store = tine_store::Store::open(dir.path(), Default::default())
         .unwrap()
         .0;
-    let names = store.config().file_name_format;
+    let names = "pages/Page.md";
     for (text, merged) in cases {
         let page = |path: &str| {
             store
@@ -388,14 +388,17 @@ fn identical_clashing_directive_merges_as_a_leftover_quote() {
             text,
             &Default::default(),
             true,
-            tine_names::refs::RenameFormat::with_names(names, tine_store::query_rename_macros()),
+            [tine_names::refs::RenameFormat::new(
+                "pages/Page.md",
+                tine_store::query_rename_macros(),
+            ); 2],
         )
         .unwrap_or_else(|e| panic!("{text:?}: {e:?}"));
         assert_eq!(proposal.text, merged, "{text:?}");
         let q = tine_store::query_rename_macros();
         let observe = |t: &str| cm_check::observe(t, Format::Org, names, q);
         let expected = cm_check::expected(
-            &cm_check::Rename::none(None, names, q),
+            &cm_check::Rename::new(&Default::default(), q),
             Format::Org,
             cm_check::Expect::Survivor {
                 source: &observe(text),
@@ -421,7 +424,7 @@ fn a_no_break_space_header_line_is_content_for_insertion() {
     let store = tine_store::Store::open(dir.path(), Default::default())
         .unwrap()
         .0;
-    let names = store.config().file_name_format;
+    let names = "pages/Page.md";
     for eol in ["\n", "\r\n", "\r"] {
         let target = format!("k:: v{eol}\u{a0}{eol}- body{eol}");
         let source = format!("- plain{eol}");
@@ -438,14 +441,17 @@ fn a_no_break_space_header_line_is_content_for_insertion() {
             &source,
             &Default::default(),
             false,
-            tine_names::refs::RenameFormat::with_names(names, tine_store::query_rename_macros()),
+            [tine_names::refs::RenameFormat::new(
+                "pages/Page.md",
+                tine_store::query_rename_macros(),
+            ); 2],
         )
         .unwrap();
         assert_eq!(proposal.text, format!("{target}{source}"));
         let q = tine_store::query_rename_macros();
         let observe = |t: &str| cm_check::observe(t, Format::Md, names, q);
         let expected = cm_check::expected(
-            &cm_check::Rename::none(None, names, q),
+            &cm_check::Rename::new(&Default::default(), q),
             Format::Md,
             cm_check::Expect::Survivor {
                 source: &observe(&source),

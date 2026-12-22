@@ -32,13 +32,14 @@ pub fn members<'a>(candidates: impl IntoIterator<Item = &'a str>) -> Vec<String>
 
 /// `#name` when the parser reads that as one tag with nothing left over, else `#[[name]]`: the ONE
 /// rule, for a rename and (through `lsdoc-wasm`) for a tag the window inserts. A name with a
-/// space or a bracket is always bracketed, as in Logseq (`handler/page.cljs`, `\s`), and so is
-/// `+name`: at the start of a line, `#+name` is an Org directive. O(name).
+/// space or a bracket is always bracketed, as in Logseq (`handler/page.cljs`, `\s`), and so are
+/// `+name` (at the start of a line, `#+name` is an Org directive) and `$name` (after an earlier
+/// `$` on the line, `#$` closes the math). O(name).
 pub fn tag_for(name: &str) -> String {
     let bare = format!("#{name}");
     let breaks = |c| crate::editor_text::is_js_whitespace(c) || matches!(c, '[' | ']');
     // Before the parse: completion asks about everything typed after a `#`, a whole heading included.
-    if name.starts_with('+') || name.contains(breaks) {
+    if name.starts_with(['+', '$']) || name.contains(breaks) {
         return format!("#[[{name}]]");
     }
     match crate::bound::parse_inline_bounded(&bare, "md").as_deref() {
@@ -73,5 +74,10 @@ mod tests {
         assert_eq!(fold("Task"), fold("task"));
         assert_ne!(fold("Café"), fold("Cafe\u{0301}"));
         assert_ne!(fold("/tag/"), fold("tag"));
+    }
+
+    #[test]
+    fn tag_for_brackets_leading_dollar() {
+        assert_eq!(tag_for("$ABC"), "#[[$ABC]]");
     }
 }

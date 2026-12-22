@@ -27,19 +27,15 @@ fn moved(on_disk: &str, prepared_from: Option<&str>) -> String {
     let to = store.file_id(tine_store::Area::Pages, "New.md").unwrap();
     let rev = store.read(&from, None).unwrap().1;
     let mut tx = store.page_plan(Some(tine_store::EditKind::RenamePage));
-    let renames = tine_engine::RenameMap(vec![("Old".into(), "New".into())]);
+    let renames = tine_names::rename::RenameMap::new([("Old", "New")], None);
     match prepared_from {
         Some(text) => {
-            let keyed = std::collections::HashMap::from([(
-                tine_names::page_key("Old").into_string(),
-                "New".into(),
-            )]);
             let p = tine_names::refs::rename_proposal(
                 text,
                 false,
-                &keyed,
-                tine_names::refs::RenameFormat::with_names(
-                    store.config().file_name_format,
+                &renames,
+                tine_names::refs::RenameFormat::new(
+                    "pages/Page.md",
                     tine_store::query_rename_macros(),
                 ),
             )
@@ -48,7 +44,6 @@ fn moved(on_disk: &str, prepared_from: Option<&str>) -> String {
                 renames: std::sync::Arc::new(renames),
                 old: text.to_owned(),
                 proposal: p,
-                format: store.config().file_name_format,
             };
             tx.move_file(&from, rev, &to, prepared)
         }

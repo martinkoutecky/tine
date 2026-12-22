@@ -8,7 +8,7 @@ use std::io;
 use tine_base::format::Format;
 use tine_base::key_fold::{page_key, PageKey};
 use tine_names::cm_check;
-use tine_names::rename::{merge_members, release_alias_line, Substitution, TagUnion};
+use tine_names::rename::{merge_members, release_alias_line, TagUnion};
 use tine_names::PageId;
 use tine_store::{query_rename_macros as qm, Store, WholeGraph};
 
@@ -155,7 +155,7 @@ fn cached_sites<'a>(
             if let Some(text) = read_text(store, id)? {
                 skipped = plan.skips(id, &text);
                 let format = Format::from_path(id.as_str().as_ref());
-                let content = cm_check::observe(&text, format, plan.config.file_name_format, qm());
+                let content = cm_check::observe(&text, format, id.as_str(), qm());
                 let headers = (content.header.iter())
                     .filter(|header| header.role != cm_check::HeaderRole::Aliases)
                     .map(|header| &header.text);
@@ -217,7 +217,6 @@ fn compute_retargets(
     released: &[PageId],
 ) -> io::Result<Vec<Retarget>> {
     let graph = &plan.graph;
-    let subst = Substitution::from_borrowed(&plan.lookup, None);
     let (source, survivor) = plan.merge.as_ref().map(|(a, b)| (a, b)).unzip();
     let moved = |id: &PageId| plan.moves.get(id).map(|to| PageId::from(to.as_str()));
     let lands = |id: &PageId| match survivor.filter(|_| Some(id) == source) {
@@ -268,7 +267,7 @@ fn compute_retargets(
         .collect();
     let (mut seen, mut rows, mut site_cache) = (HashSet::new(), Vec::new(), HashMap::new());
     for name in affected {
-        if subst.map_name(&name).is_some() {
+        if plan.map.map_name(&name).is_some() {
             continue;
         }
         let before = graph.name_owners(&name);

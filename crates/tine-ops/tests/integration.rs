@@ -45,6 +45,9 @@ fn committed_window_constants_match_rust() {
 #[path = "c3w_rename_refs.rs"]
 mod c3w_rename_refs;
 
+#[path = "rename_faults.rs"]
+mod rename_faults;
+
 #[path = "cm_rename_bytes.rs"]
 mod cm_rename_bytes;
 

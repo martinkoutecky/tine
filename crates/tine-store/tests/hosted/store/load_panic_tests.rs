@@ -27,7 +27,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 use tine_engine::transaction::WriteEngine;
-use tine_engine::RenameMap;
+use tine_names::rename::RenameMap;
 use tine_names::{FileId, PageId, PageKind};
 use tine_store::test_host_probes as probes;
 use tine_store::test_host_probes::{
@@ -496,7 +496,7 @@ fn a_title_read_panic_refuses_one_rename_and_keeps_the_writer() {
     let store = Arc::new(Store::open(&root, Default::default()).unwrap().0);
     assert!(matches!(settled(&store), Ok(true)));
     let before = fs::read(root.join("pages/Bad.md")).unwrap();
-    let map = RenameMap(vec![("Bad".into(), "Renamed".into())]);
+    let map = RenameMap::new([("Bad", "Renamed")], None);
     let committed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         let mut tx = store.page_plan(Some(EditKind::RenamePage));
         tx.move_file(

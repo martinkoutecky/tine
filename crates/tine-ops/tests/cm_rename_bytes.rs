@@ -168,7 +168,7 @@ fn cm_rename_bytes() {
         let result = {
             let app_data = tempfile::tempdir().unwrap();
             let host = tine_pagehost::PageHost::start_for_tests(&store, app_data.path()).unwrap();
-            pages::rename_or_merge_page(&store, &host, name, &to, None, None, &[])
+            pages::rename_or_merge_page(&store, &host, name, &to, None, None, &[], None)
                 .map(|_| ())
                 .map_err(|e| format!("{:?}", e.kind()))
         };

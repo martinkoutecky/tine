@@ -143,6 +143,7 @@ fn a_merge_keeps_every_declared_alias() {
                         None,
                         Some(dst),
                         &[],
+                        None,
                     )
                     .unwrap();
                 }

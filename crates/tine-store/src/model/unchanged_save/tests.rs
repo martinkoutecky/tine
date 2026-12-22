@@ -58,7 +58,7 @@ fn the_pure_function_parses_and_serializes_once() {
         // The one parse of the candidate, shared by the P2 reading and P3.
         let (doc, opts) = parse_page(format, text, true);
         let parsed = (doc, opts.unwrap_or_default());
-        let names = tine_config::FileNameFormat::TripleLowbar;
+        let names = "pages/Page.md";
         let queries = crate::query_rename_macros();
         let observed = tine_names::cm_check::observe_parsed(&parsed.0, format, names, queries);
         assert_eq!(work(), (1, 0), "{text:?}");

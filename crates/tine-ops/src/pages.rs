@@ -4,7 +4,7 @@
 //! operation (or commits a guarded non-page transaction). It needs no graph path, lock,
 //! cache state, or write protocol.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::io;
 use std::sync::Arc;
 use tine_base::format::Format;
@@ -54,7 +54,8 @@ impl RenamePlan {
         Ok((single, input))
     }
 }
-use tine_engine::{Input, RenameMap, TitleRebind};
+use tine_engine::{Input, TitleRebind};
+use tine_names::rename::RenameMap;
 use tine_pagehost::PageHost;
 use tine_store::{Area, FileRev, LoadError, Store, StoreError};
 
@@ -166,8 +167,8 @@ pub fn named_rewrite_target(
 /// Every page with a block the rename rewrites although no reference names
 /// the page (so no referrers row selects it): a `{{query}}` page-name argument
 /// (D-20261031-CMQ), a `[[link]]` in another macro's argument (cloze,
-/// renderer, plugin macros) or an Org `[[file:…]]` link (its label, not its
-/// file, is the reference). Found by scanning the planning view's parsed
+/// renderer, plugin macros) or a link to a file the rename moves. Found by
+/// scanning the planning view's parsed
 /// blocks and pre-blocks in memory, with no index (D-10; no persisted record,
 /// I-25): O(B) substring checks, plus the rename's own rewrite of each text
 /// that may hold a target. A page is selected when one of its texts needs
@@ -177,28 +178,15 @@ pub fn named_rewrite_target(
 /// holding `{{` is rewritten (one parse) only when its folded text contains a
 /// renamed page's key. That is a necessary condition except for an escaped
 /// spelling (a `\` in the text, EDN `\"`; a quote in the name, SQL `''`),
-/// which takes the rewrite unfiltered, as an Org `[[file:` link (its encoded
-/// file stem) always does. Realistic-10k: ~10k embed and query blocks, of
+/// which takes the rewrite unfiltered. A link spells its file's name as it is
+/// or percent-encoded. Realistic-10k: ~10k embed and query blocks, of
 /// which a rename parses the few that spell the name.
-fn rewrite_target_pages(
-    graph: &tine_store::WholeGraph,
-    renames: &HashMap<String, String>,
-    format: refs::RenameFormat<'_>,
-) -> Vec<PageId> {
-    // A key containing another key is found through that one.
-    let mut keys: Vec<&str> = renames.keys().map(String::as_str).collect();
-    keys.sort_by_key(|key| key.len());
-    let mut needles: Vec<&str> = Vec::new();
-    for key in keys {
-        if !needles.iter().any(|needle| key.contains(needle)) {
-            needles.push(key);
-        }
-    }
-    let quoted = needles.iter().any(|key| key.contains(['\'', '"']));
+fn rewrite_target_pages(graph: &tine_store::WholeGraph, renames: &RenameMap) -> Vec<PageId> {
+    let quoted = renames.names().any(|key| key.contains(['\'', '"']));
     let spells_a_key = |raw: &str| {
         quoted || raw.contains('\\') || {
             let folded = tine_names::page_key(raw);
-            needles.iter().any(|key| folded.as_str().contains(key))
+            renames.names().any(|key| folded.as_str().contains(key))
         }
     };
     graph
@@ -208,8 +196,10 @@ fn rewrite_target_pages(
         .filter(|page| {
             let org = Format::from_path(page.id.as_str().as_ref()) == Format::Org;
             let may_hold = |raw: &str| {
-                (raw.contains("{{") && spells_a_key(raw)) || (org && raw.contains("[[file:"))
+                (raw.contains("{{") && spells_a_key(raw))
+                    || (raw.contains(if org { "[[" } else { "](" }) && renames.spells_file(raw))
             };
+            let format = rename_plan::reads_at(&page.id);
             if let Some(pre) = page.document.pre_block.as_deref() {
                 if may_hold(pre)
                     && refs::rename_target_needs_report_or_write(pre, org, true, renames, format)
@@ -245,34 +235,20 @@ pub struct RenameProbeText {
     pub pre_block: bool,
 }
 
-/// Per text, whether renaming `old` to `new` would rewrite it, using
-/// `tine_names::rename::Substitution::for_namespace` and the single rewrite
-/// owner: the window's check before a rename that must leave a stuck page
-/// alone (GH #535). Read-only: one [`Store::plan_view`], one inventory of
-/// `old`'s namespace, then O(text bytes) per text.
+/// Per text, whether renaming `old` to `new` would rewrite a name in it: the
+/// window's check before a rename that must leave a stuck page alone
+/// (GH #535). A link to the page's file is not looked for (a text does not
+/// say where it stands); the rename refuses such a page itself. Read-only,
+/// no walk, O(text bytes) per text.
 pub fn rename_affects_texts(
     store: &Store,
     old: &str,
     new: &str,
     texts: &[RenameProbeText],
 ) -> io::Result<Vec<bool>> {
-    let graph = store.plan_view()?;
-    let old_key = refs::normalize(old);
-    let owned = graph.inventory(tine_names::inventory::InventoryScope::FilesAtOrUnder(
-        &old_key,
-    ));
-    let config = store.config();
-    let days = config.config.journal_format();
-    let map = tine_names::rename::Substitution::namespace_map(
-        old,
-        new,
-        owned
-            .0
-            .iter()
-            .filter(|entry| !entry.is_journal)
-            .map(|entry| entry.name.as_str()),
-    );
-    let format = refs::RenameFormat::new(config.file_name_format, &days, qm());
+    let days = store.config().config.journal_format();
+    let map = RenameMap::new([(old, new)], Some(&days));
+    let format = refs::RenameFormat::new("", qm());
     Ok(texts
         .iter()
         .map(|text| {
@@ -323,6 +299,7 @@ pub fn rename_page_expected(
         RenameChoice::Rename,
         &[],
         &[],
+        None,
         #[cfg(test)]
         || {},
     )
@@ -368,7 +345,9 @@ pub fn rename_page_expected(
 /// `config.edn`'s home page in its own transaction after it; a failure there
 /// leaves the home setting on the old name and is reported:
 /// [`RenameReport::applied_before_error`] exposes the already-published page
-/// changes for caller reconciliation.
+/// changes for caller reconciliation. `walked` is the walk a caller already
+/// took to find the page, so one rename walks the graph once.
+#[allow(clippy::too_many_arguments)]
 pub fn rename_or_merge_page(
     store: &Store,
     host: &PageHost,
@@ -377,8 +356,9 @@ pub fn rename_or_merge_page(
     expected_path: Option<&str>,
     merge_into: Option<&str>,
     unsaved_paths: &[String],
+    walked: Option<tine_store::PlanView>,
 ) -> io::Result<RenameReport> {
-    rename_page_as(
+    rename_page_after_inventory(
         store,
         host,
         old,
@@ -387,6 +367,9 @@ pub fn rename_or_merge_page(
         merge_into.map_or(RenameChoice::Rename, RenameChoice::MergeInto),
         unsaved_paths,
         &[],
+        walked,
+        #[cfg(test)]
+        || {},
     )
 }
 
@@ -467,10 +450,10 @@ fn rename_page_after_inventory(
     choice: RenameChoice<'_>,
     unsaved_paths: &[String],
     unsaved_keys: &[String],
+    mut walked: Option<tine_store::PlanView>,
     #[cfg(test)] after_inventory: impl Fn(),
 ) -> io::Result<RenameReport> {
-    let old = old.trim();
-    let new = new.trim();
+    let [old, new] = [old, new].map(tine_base::key_fold::PageKey::trim);
     if new.is_empty() {
         return Err(error(io::ErrorKind::InvalidInput, "empty name"));
     }
@@ -490,17 +473,19 @@ fn rename_page_after_inventory(
         )
     };
     Attempt::run(Attempt::RENAME, |attempt| {
-        // Planned from the published view; the attempt's walk runs in
-        // `multi_rename`, after the flush. A refusal (or nothing to do) is
-        // never decided on an unwalked view: walk and plan again (`unchanged` needs none).
-        let first = match view(store).and_then(plan) {
-            Ok(first) if !first.map.0.is_empty() || first.unchanged => first,
-            _ => {
-                store.plan_view()?;
-                view(store).and_then(plan)?
-            }
-        };
-        if first.map.0.is_empty() {
+        // Planned from the published view; without a walk handed in, the
+        // attempt's one walk runs in `multi_rename`, after the flush. A refusal
+        // (or nothing to do) is never decided on an unwalked view: walk here,
+        // plan again and hand that walk on (`unchanged` needs none).
+        let mut walked = walked.take();
+        let mut first = view(store).and_then(plan);
+        let settled = matches!(&first, Ok(p) if !p.map.is_empty() || p.unchanged);
+        if walked.is_none() && !settled {
+            walked = Some(store.plan_view()?);
+            first = view(store).and_then(plan);
+        }
+        let first = first?;
+        if first.map.is_empty() {
             return Ok(RenameReport::unchanged(first.source_name));
         }
         // One host operation of every page the plan writes (host-only-writer
@@ -508,7 +493,7 @@ fn rename_page_after_inventory(
         // flush first, except an interrupted title completion, which refuses
         // unsaved input as today. `config.edn`'s home page is a post step.
         let drafts = (unsaved_paths, unsaved_keys);
-        multi_rename(attempt, store, host, old, first, &plan, drafts)
+        multi_rename(attempt, store, host, old, (first, walked), &plan, drafts)
     })
 }
 
@@ -522,7 +507,7 @@ fn multi_rename(
     store: &Store,
     host: &PageHost,
     old: &str,
-    mut first: RenamePlan,
+    (mut first, mut walked): (RenamePlan, Option<tine_store::PlanView>),
     plan: &dyn Fn(tine_store::WholeGraph) -> io::Result<RenamePlan>,
     (unsaved_paths, unsaved_keys): (&[String], &[String]),
 ) -> io::Result<RenameReport> {
@@ -537,7 +522,6 @@ fn multi_rename(
     let expected = first.pages(store)?;
     let graph = first.graph.clone();
     let mut initial = Some(first);
-    let mut walked: Option<tine_store::PlanView> = None;
     let mut built = None;
     host_write::operation_with_inputs(
         host,
@@ -548,7 +532,8 @@ fn multi_rename(
         || {
             built = None;
             // Reuse only while view/config and held input still match. The
-            // first call takes the attempt's one walk (`Store::plan_view`),
+            // first call takes the attempt's one walk (`Store::plan_view`)
+            // unless it was handed in,
             // after the flush and as near the host's admission as planning
             // gets: the first plan read the published view, so it is reused
             // only if the walk published nothing. A replan reads the newest
@@ -613,19 +598,14 @@ fn multi_rename(
         },
     )
     .map_err(|error| FeatureRefusal::rename_refusal(error, |page| unsaved_error(&graph, page)))?;
-    let (mut report, (lookup, merged_old, days)) = built.expect("planned before the operation");
-    commit_config_after(store, &mut report, &lookup, merged_old.as_ref(), &days)?;
+    let (mut report, (map, merged_old)) = built.expect("planned before the operation");
+    commit_config_after(store, &mut report, &map, merged_old.as_ref())?;
     Ok(report)
 }
 
-/// What the settings step needs (O8): the rename's lookup, the merged
-/// source, whose home `merge-pages!` keeps, and the day format (days are
-/// pinned; after a merge, one entry per page or day).
-type SettingsStep = (
-    HashMap<String, String>,
-    Option<String>,
-    tine_config::date::JournalFormat,
-);
+/// What the settings step needs (O8): the rename's map and the merged source,
+/// whose home `merge-pages!` keeps.
+type SettingsStep = (Arc<RenameMap>, Option<String>);
 
 /// What a rename writes, as a store transaction of its page steps. Both
 /// variants are an admitted rename, so both carry its settings step (O8
@@ -660,9 +640,7 @@ fn rename_transaction<'s>(
     let RenamePlan {
         graph,
         config,
-        days,
         map,
-        lookup,
         moves,
         mut renamed,
         source_name,
@@ -675,7 +653,6 @@ fn rename_transaction<'s>(
         mut rewritten,
         unchanged: _,
     } = plan;
-    let map = Arc::new(map); // shared by the steps: one move per namespace child
     let mut tx = store.page_plan(Some(tine_store::EditKind::RenamePage));
     // Every step, rewrite or not, commits only in the planning context.
     tx.expect_view(planned);
@@ -690,7 +667,7 @@ fn rename_transaction<'s>(
             src,
             dst,
             Some(MergeNames {
-                links: &lookup,
+                links: &map,
                 rewritten: &rewritten_names,
             }),
         )?),
@@ -698,11 +675,17 @@ fn rename_transaction<'s>(
     };
     // O7's site exceptions, from the proposals the steps write (no walk of
     // their own): the survivor's two inputs, then each rewritten file.
-    let mut sites = Vec::new();
+    // A page that would hold a property twice refuses them all.
+    let (mut sites, mut clashes) = (Vec::new(), BTreeSet::new());
+    let mut report = |id: &PageId, unrealized: &[&refs::Site]| {
+        if (unrealized.iter()).any(|site| site.reason == refs::Unrealized::KeyClash) {
+            clashes.insert(id.clone());
+        }
+        sites.extend(site_exceptions(id.as_str(), unrealized.iter().copied()));
+    };
     if let (Some((src, dst)), Some(survivor)) = (&merge, &merged) {
         for (file, site) in &survivor.proposal.unrealized {
-            let path = [dst, src][*file].as_str();
-            sites.extend(site_exceptions(path, [site]));
+            report([dst, src][*file], &[site]);
         }
     }
     if let (Some((_, dst)), Some(survivor)) = (&merge, &merged) {
@@ -715,12 +698,11 @@ fn rename_transaction<'s>(
             survivor.dst_rev.clone(),
             (survivor.old.clone(), survivor.proposal.text.clone()),
             None,
-            config.file_name_format,
             survivor.proposal.trace.clone(),
         );
     }
     // The model's check of every step's final bytes.
-    let checks = StepChecks::new(&graph, old, &renamed, &days, config.file_name_format)?;
+    let checks = StepChecks::new(&graph, &map, config.file_name_format);
     let check = |id: &PageId, observed| checks.step(id, observed);
     if let (Some((_, dst)), Some(survivor)) = (&merge, &merged) {
         let page = checks.entry(dst).0;
@@ -729,8 +711,6 @@ fn rename_transaction<'s>(
             survivor_check(&checks.plan, &survivor.proposal.observed, page),
         );
     }
-    let name_format = config.file_name_format;
-    let spelling = refs::RenameFormat::new(name_format, &days, qm());
     let mut edits = Vec::new();
     // Moved pages' planning reads and proposals, for their move steps.
     let mut carried = HashMap::new();
@@ -740,6 +720,7 @@ fn rename_transaction<'s>(
         .collect();
     for id in candidates {
         let file = id.file();
+        let spelling = rename_plan::reads_at(&id);
         // A candidate the rename cannot read (non-UTF-8, over the size or
         // depth cap: malformed imported/synced content) fails the rename,
         // naming the file. Skipping it (v0.6.5 model.rs 3699) left a moved
@@ -762,9 +743,7 @@ fn rename_transaction<'s>(
             && (org || marked)
             && std::panic::catch_unwind(|| {
                 page_title_from_header(&content, syntax).is_some_and(|title| {
-                    tine_names::rename::Substitution::from_borrowed(&lookup, Some(&days))
-                        .map_site(&title)
-                        .is_some_and(|new| org || new != title)
+                    map.map_site(&title).is_some_and(|new| org || new != title)
                 })
             })
             .map_err(|_| unwritable(store, &id))?;
@@ -778,7 +757,7 @@ fn rename_transaction<'s>(
         // the transaction's rewrite, computed once here, reused (GH #623).
         let mut names = HashSet::new();
         let rewrite = |names: &mut HashSet<_>| {
-            refs::rename_rewrite_recording(&content, org, &map.0, spelling, Some(names))
+            refs::rename_rewrite_recording(&content, org, &map, spelling, Some(names))
         };
         let mut proposed = None;
         let changed = if moved && !marked {
@@ -787,10 +766,10 @@ fn rename_transaction<'s>(
             // still checked there) instead of walking the page again. One
             // that cannot be certified is left to the move step, which
             // refuses it as before.
-            match refs::rename_proposal(&content, org, &lookup, spelling) {
+            match refs::rename_proposal(&content, org, &map, spelling) {
                 Ok(proposal) => {
                     names.clone_from(&proposal.rewritten);
-                    sites.extend(site_exceptions(id.as_str(), &proposal.unrealized));
+                    report(&id, &proposal.unrealized.iter().collect::<Vec<_>>());
                     let changed = proposal.text != content;
                     proposed = Some(proposal);
                     changed
@@ -800,10 +779,10 @@ fn rename_transaction<'s>(
         } else if moved || marked {
             rewrite(&mut names) != content || (!org && marked && own_title)
         } else if rebind {
-            let new = match refs::rename_proposal(&content, org, &lookup, spelling) {
+            let new = match refs::rename_proposal(&content, org, &map, spelling) {
                 Ok(proposal) => {
                     names.clone_from(&proposal.rewritten);
-                    sites.extend(site_exceptions(id.as_str(), &proposal.unrealized));
+                    report(&id, &proposal.unrealized.iter().collect::<Vec<_>>());
                     proposal.text
                 }
                 Err(_) => rewrite(&mut names),
@@ -815,13 +794,13 @@ fn rename_transaction<'s>(
             let prepared = match rewritten.remove(&id) {
                 Some(p) => Some(p),
                 None if !planned => Some(
-                    refs::rename_proposal(&content, org, &lookup, spelling)
+                    refs::rename_proposal(&content, org, &map, spelling)
                         .map_err(|e| MergeRefused::trace(e, id.as_str()))?,
                 ),
                 None => None,
             };
             if let Some(proposal) = prepared {
-                sites.extend(site_exceptions(id.as_str(), &proposal.unrealized));
+                report(&id, &proposal.unrealized.iter().collect::<Vec<_>>());
                 names = proposal.rewritten;
                 let changed = proposal.text != content;
                 if changed {
@@ -831,7 +810,6 @@ fn rename_transaction<'s>(
                         rev.clone(),
                         (content.clone(), proposal.text),
                         Some(&map),
-                        name_format,
                         proposal.trace,
                     );
                     tx.check(&file, check(&id, proposal.observed));
@@ -869,6 +847,17 @@ fn rename_transaction<'s>(
             edits.push((id, rev, !marked));
         }
     }
+    if !clashes.is_empty() {
+        let to = |page: &&RenamedPage| refs::same_page(&page.from, old);
+        return Err(RenameBlocked::PropertyHeld {
+            old: old.into(),
+            new: (renamed.iter().find(to)).map_or_else(String::new, |page| page.to.clone()),
+            pages: (clashes.iter())
+                .map(|id| rename_plan::name_of(&graph, id).unwrap_or_else(|| id.as_str().into()))
+                .collect(),
+        }
+        .error());
+    }
     let outcome = if merge.is_some() || ref_merge {
         RenameOutcome::Merged
     } else {
@@ -890,7 +879,7 @@ fn rename_transaction<'s>(
                 site_exceptions: sites,
                 ..RenameReport::unchanged(source_name)
             },
-            home: (lookup, merged_old, days),
+            home: (map, merged_old),
         });
     }
     let touched: Vec<TouchedPage> = edits
@@ -931,7 +920,6 @@ fn rename_transaction<'s>(
                     renames: Arc::clone(&map),
                     old,
                     proposal,
-                    format: name_format,
                 }
             }
             None if rewrite => tine_engine::MoveRewrite::Rewrite(Arc::clone(&map)),
@@ -943,7 +931,7 @@ fn rename_transaction<'s>(
     if let (Some((src, _)), Some(survivor)) = (&merge, merged) {
         tx.trash(&src.file(), survivor.src_rev, tine_engine::TrashIf::Any);
     }
-    rename_plan::report_rewritten_names(&mut renamed, rewritten_names.into_inner(), old, &lookup);
+    rename_plan::report_rewritten_names(&mut renamed, rewritten_names.into_inner(), old, &map);
     Ok(RenameTransaction::Writes {
         tx,
         report: RenameReport {
@@ -958,7 +946,7 @@ fn rename_transaction<'s>(
             config_skipped: None,
         },
         merge,
-        home: (lookup, merged_old, days),
+        home: (map, merged_old),
     })
 }
 
@@ -967,15 +955,13 @@ fn rename_transaction<'s>(
 fn commit_config_after(
     store: &Store,
     report: &mut RenameReport,
-    lookup: &HashMap<String, String>,
+    map: &RenameMap,
     merged_old: Option<&String>,
-    days: &tine_config::date::JournalFormat,
 ) -> io::Result<()> {
     // O8: settings follow O1, the rename's one name map (namespace prefix,
     // days pinned), so a name under the source that only a setting holds
     // follows too.
-    let subst = tine_names::rename::Substitution::from_borrowed(lookup, Some(days));
-    let renamed = |name: &str| subst.map_site(name).map(std::borrow::Cow::into_owned);
+    let renamed = |name: &str| map.map_site(name).map(std::borrow::Cow::into_owned);
     match commit_config(store, &renamed, merged_old) {
         Ok(step) => {
             report.home_page = step.home;
@@ -1055,7 +1041,7 @@ pub fn rename_file_to_page(
     src_rel: &str,
     new_name: &str,
 ) -> io::Result<()> {
-    let name = new_name.trim();
+    let name = tine_base::key_fold::PageKey::trim(new_name);
     if name.is_empty() {
         return Err(error(io::ErrorKind::InvalidInput, "empty page name"));
     }
@@ -1186,14 +1172,11 @@ fn merge_pages_checked(
             survivor.dst_rev.clone(),
             (survivor.old.clone(), survivor.proposal.text.clone()),
             None,
-            config.file_name_format,
             survivor.proposal.trace.clone(),
         );
         // A merge that renames nothing: the model's empty plan.
         let plan = Arc::new(tine_engine::CheckPlan {
-            old: None,
-            destination: String::new(),
-            days: config.config.journal_format(),
+            map: Arc::new(no_rename(store)),
             names: config.file_name_format,
         });
         tx.check(
@@ -1241,6 +1224,12 @@ pub fn merge_duplicate_journal_day(
     merge_pages_checked(store, host, stray, canonical, || {
         tine_pagehost::conflicts::duplicate_day_keeper(store, canonical, stray)
     })
+}
+
+/// The map of a merge that renames nothing: it still knows which names are days.
+fn no_rename(store: &Store) -> RenameMap {
+    let days = store.config().config.journal_format();
+    RenameMap::new(None::<(&str, &str)>, Some(&days))
 }
 
 struct Survivor {
@@ -1293,9 +1282,7 @@ fn merged_survivor(
     };
     let source = page(src, &src_text)?.doc;
     let doc = page(dst, &dst_text)?.doc;
-    let config = store.config();
-    let days = config.config.journal_format();
-    let empty = HashMap::new();
+    let empty = no_rename(store);
     let proposal = merge_payload::propose(
         &doc,
         &dst_text,
@@ -1303,7 +1290,7 @@ fn merged_survivor(
         &src_text,
         renames.map_or(&empty, |n| n.links),
         org,
-        refs::RenameFormat::new(config.file_name_format, &days, qm()),
+        [dst, src].map(rename_plan::reads_at),
     )
     .map_err(|e| realization_refused(e, src, dst))?;
     if let Some(names) = renames {
@@ -1324,7 +1311,7 @@ fn merged_survivor(
 /// encoder.
 #[derive(Clone, Copy)]
 struct MergeNames<'a> {
-    links: &'a HashMap<String, String>,
+    links: &'a RenameMap,
     rewritten: &'a std::cell::RefCell<HashSet<(String, String)>>,
 }
 

@@ -67,7 +67,9 @@ pub(crate) fn text_lookup<'a>(
     kind: Option<PageKind>,
 ) -> ClaimLookup<'a> {
     day_lookup(format, format.parse_written(text)).unwrap_or(ClaimLookup {
-        name: if kind.is_none() { text.trim() } else { text }.into(),
+        name: kind
+            .map_or_else(|| crate::PageKey::trim(text), |_| text)
+            .into(),
         kind,
         day: None,
     })
