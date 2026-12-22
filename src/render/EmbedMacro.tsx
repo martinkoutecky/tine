@@ -188,7 +188,7 @@ export function EmbedMacro(props: { body: string; blockId?: string; span?: Span 
                 sourceFormat={embedded()!.format} blocks={embedded()!.blocks} readOnly pageBody localFolds />
             </LinkDepthContext.Provider>
           }>
-            <LiveRefGroup selectionOwner={outlineOwner} page={embedded()!.page} kind={embedded()!.kind} path={embedded()!.path} format={embedded()!.format} blocks={embedded()!.blocks} embedId={embedded()!.embedId} wholePage={!!pageTarget()} hostBlockId={props.blockId} surface="embed" />
+            <LiveRefGroup selectionOwner={outlineOwner} page={embedded()!.page} kind={embedded()!.kind} path={embedded()!.path} format={embedded()!.format} blocks={embedded()!.blocks} embedId={embedded()!.embedId} wholePage={!!pageTarget()} hostBlockId={props.blockId} shownEmbed={occurrence()} surface="embed" />
           </Show>
         </Show>
       </Show>

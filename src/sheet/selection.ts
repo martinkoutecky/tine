@@ -3,13 +3,12 @@ import { batch, createRoot } from "solid-js";
 import { createStore } from "solid-js/store";
 import { pushToast } from "../toasts";
 import { prevVisible, nextVisible, blockIsGridView, withUndoUnit, blockPageReadOnly, formatForBlock, node as docNode, editingId, endEdit, prepareEditEntry, startEditing } from "../document";
-import { cellOwner, cellSel, clearCellSelection, enclosingSheetSurface, focusedEditorCommandBridge, replaceCellSelection, resetCellSelection, selectBlock, selectCells, type CellSel, type ColSeamSel, type RangeSel, type RowSeamSel, type SheetCellCtx, type SheetPoint, type SheetSel } from "../actions";
+import { cellOwner, cellSel, clearCellSelection, enclosingSheetSurface, focusedEditorCommandBridge, replaceCellSelection, selectBlock, selectCells, type CellSel, type ColSeamSel, type RangeSel, type RowSeamSel, type SheetCellCtx, type SheetPoint, type SheetSel } from "../actions";
 import { shortcutKey } from "../base/shortcutKey";
 import { graphOwner } from "../owned";
 import { SHEET_CELL_HIDE, splitProps } from "../text";
 import { clearOnBindingInvalidated } from "../binding";
 import { decodeNavIntent, navDirectionForKey, type NavDirection } from "../navigation";
-import { onNavigationNotice } from "../navigation/leaf";
 import { blockAt, containingGridCell } from "./gridNeighbour";
 import {
   clearSheetSelection,
@@ -111,7 +110,7 @@ function forgetGridMemory(): void {
 clearOnBindingInvalidated(forgetGridMemory);
 
 export function resetCellSelectionForTests(): void {
-  resetCellSelection();
+  clearCellSelection();
   forgetGridMemory();
 }
 
@@ -215,7 +214,6 @@ export function setCellSel(sel: SheetSelInput | null): void {
   }
   clearCellSelection();
 }
-onNavigationNotice((notice) => { if (notice.kind === "pane-focus-changed") setCellSel(null); });
 
 /** Re-anchor one selected table cell after reactive sorting without ending its edit. */
 export function rebaseSelectedCell(

@@ -1,26 +1,29 @@
 import { msg } from "../i18n";
 import { onNavigationNotice, revealOutlineBlock } from "../navigation/leaf";
 import { installEditEffects, blockIsGridView, blockIsOpaqueSheetView, blockSubtreeMarkdown, commentsFirst, cycleTasks, deleteRoots, depthsOf, indentRoots, mergeBlocks, moveRoots, node, outdentRoots, registerSelectedRootsProvider, selectionOrder, setHeadings, type HeadingState, type OutlineScope, activeSurface, editingId, endEdit } from "../document";
-import { batch, createSignal, createRoot, createMemo, createComputed, getOwner, onCleanup, runWithOwner, untrack, type Accessor } from "solid-js";
+import { batch, createSignal, createRoot, createMemo, createComputed, getOwner, onCleanup, onMount, on, runWithOwner, untrack, type Accessor } from "solid-js";
 import { ChangeKeyRegistry } from "../changeKeyRegistry";
 import { checkEditorFocus } from "./editorFocus";
-import { clearCellSelection, editingStarted, replaceCellSelection, resetCellSelection, type SheetSel } from "./cellSelection";
+import { cellSel, writeCellSel, type SheetSel } from "./cellSelection";
 import { captureBinding, clearOnBindingInvalidated } from "../binding";
 import { copyStripCollapsed } from "../prefs/state";
 import { pushToast } from "../toasts";
 import { activeDocument, queryAllWindows, requestFrame } from "../windowRealm";
 
 // An edit that starts: the cell selection yields (unless the owner starts with `sheet:`), then the block selection.
-installEditEffects(checkEditorFocus, (owner) => { editingStarted(owner); clearSelection(); });
+installEditEffects(checkEditorFocus, owner => owner?.startsWith("sheet:") ? clearSelection() : retireSelection());
 // I-20: selected ids and cells name blocks of the bound graph; a same-id block in the next
 // graph must not inherit the selection (Delete would remove it).
-clearOnBindingInvalidated(() => { clearSelection(); resetCellSelection(); });
+clearOnBindingInvalidated(retireSelection);
 // Eviction keeps the pages of selected blocks loaded.
 registerSelectedRootsProvider(topSelected);
-onNavigationNotice((notice) => { if (notice.kind === "pane-focus-changed") clearSelection(); });
+onNavigationNotice(notice => { if (notice.kind === "pane-focus-changed") retireSelection(); });
 
 let activeSelectionScope: OutlineScope | null = null;
-type SelectionSurface = { parent?: SelectionSurface };
+/** `embed`: its host block, and the exact text there that shows it (undefined where the host does not spell it out). */
+type SelectionSurface = { route: unknown; parent?: SelectionSurface; embed?: { host: string; text: () => string | undefined } };
+let cellPlace: SelectionSurface | undefined;
+let releaseEmbeds: (() => void) | undefined;
 // Ifods deliberately retires selection on every route change; Logseq comparison is in the receipt.
 const selectionSurfaces = new Map<string, SelectionSurface>();
 let selectedSurfaces: Set<SelectionSurface> | undefined;
@@ -28,22 +31,27 @@ let selectedSurfaces: Set<SelectionSurface> | undefined;
 // itself (the survivor of a delete) stays in it, never in a surface since unmounted.
 let selectedSurfaceKey: string | undefined;
 
-/** Own a rendered surface's selection lifetime. A changed route accessor or
- * unmount retires only selections initiated here or in a registered child
- * surface. Call under the component's Solid owner; `parent` is its enclosing
- * SurfaceContext key. Registration and retirement are O(1), plus existing
- * selection notifications. Starting selection carries its O(nesting) ancestry
- * once; no I/O or document/DOM scan is needed.
- * Route equality belongs to the supplied accessor (PageView uses sameRoute).
- * No failure or readiness state escapes to callers. */
-export function ownSelectionSurface(surface: string, route: () => unknown = () => null, parent?: string): void {
+/** Blocks belong to their rendered occurrence. A cell belongs to the outer place
+ * and route. Withdraw it during cleanup, returning it only after synchronous
+ * render effects have registered an equivalent place. O(1) plus notifications.
+ * Call under the component's Solid owner; `parent` is its enclosing SurfaceContext key. */
+export function ownSelectionSurface<T>(surface: string, route?: () => T, parent?: string, options?: { equals?: (a: T, b: T) => boolean; embed?: SelectionSurface["embed"] }): void {
   createComputed(() => {
-    route();
-    const owner: SelectionSurface = { parent: parent ? selectionSurfaces.get(parent) : undefined };
+    const owner: SelectionSurface = { route: route?.(), parent: parent ? selectionSurfaces.get(parent) : undefined, embed: options?.embed };
     selectionSurfaces.set(surface, owner);
     onCleanup(() => {
       if (selectionSurfaces.get(surface) === owner) selectionSurfaces.delete(surface);
       if (selectedSurfaces?.has(owner)) clearSelection();
+      if (cellPlace !== owner) return;
+      const saved = untrack(cellSel);
+      writeCellSel(null);
+      createRoot(() => onMount(() => {
+        if (cellPlace !== owner) return;
+        const next = selectionSurfaces.get(surface);
+        if (!next || !(options?.equals ?? Object.is)(owner.route as T, next.route as T)) return clearCellSelection();
+        cellPlace = next;
+        writeCellSel(saved);
+      }));
     });
   });
 }
@@ -332,11 +340,34 @@ export function clearSelection() {
   keyboardPath = [];
   keyboardTopology = null;
 }
-/** Installs a cell selection; the block selection and the edit yield first. */
+function retireSelection() { clearSelection(); clearCellSelection(); }
+export function clearCellSelection() {
+  releaseEmbeds?.();
+  releaseEmbeds = cellPlace = undefined;
+  writeCellSel(null);
+}
+
+/** Installs a cell selection; the block selection and the edit yield first. An enclosing embed's text is
+ * watched even while the sheet is folded or scrolled out: the selection ends once its host no longer contains it,
+ * and outlives any other change of that host (its fold, its colour, text beside the embed). */
 export function selectCells(sel: SheetSel): void {
+  const owner = selectionSurfaces.get(sel.surfaceId);
   clearSelection();
   endEdit("select-block");
-  replaceCellSelection(sel);
+  if (owner && selectionSurfaces.get(sel.surfaceId) !== owner) return;
+  if (untrack(cellSel)?.surfaceId !== sel.surfaceId) {
+    releaseEmbeds?.();
+    cellPlace = owner;
+    releaseEmbeds = owner?.parent && createRoot(stop => {
+      while (cellPlace?.parent) {
+        const { embed } = cellPlace, raw = () => embed && node(embed.host)?.raw, source = embed?.text() ?? raw();
+        if (source) createComputed(on(createMemo(() => raw()?.includes(source)), clearCellSelection, { defer: true }));
+        cellPlace = cellPlace.parent;
+      }
+      return stop;
+    }, null);
+  }
+  writeCellSel(sel);
 }
 /** Extend the current block selection's focus to `id` (mouse-drag / shift-click).
  *  Starts a fresh selection anchored at `id` if none is active. */

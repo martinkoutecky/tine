@@ -17,12 +17,12 @@
  * `selectionMarkdown()` returns public clipboard Markdown in selected-root
  * order, always including descendants. O(selected subtree bytes);
  * an empty selection returns an empty string; no save or undo side effects.
- * `ownSelectionSurface(key, route?, parent?)` attaches selection to a rendered
- * lifetime under a Solid owner. Route change/unmount retires only its selection
- * and nested surfaces. O(1) registration/retirement plus selection notifications,
- * no I/O. `selectBlock`/`selectBlockSubtree` carry O(nesting) ancestry once; their optional
- * surface key defaults to the initiating editor's active surface; a pane's
- * outline has the key `paneSurface(paneId)`.
+ * `ownSelectionSurface(key, route?, parent?, options?)` registers a view.
+ * PageView supplies route equality and an embed its host block and source text. A
+ * block selection ends with any registered ancestor. A sheet uses the
+ * outermost place and its route. Registration costs O(1), plus notifications.
+ * `selectBlock` and `selectBlockSubtree` capture O(nesting) ancestry once.
+ * The default is the active editor surface. Pane keys use `paneSurface(paneId)`.
  * `blankOutlineSelection()` identifies the short-lived blank-space selection
  * in O(1). It lets gesture dispatch retire it without changing ordinary ranges.
  *
@@ -34,8 +34,10 @@
  *
  * The cell selection: `cellSel(gridId?)` is the selected cells (a cell, range or seam) or null; with a grid id it
  * wakes only that grid's readers. `selectCells(sel)` installs one: the block selection is cleared and the edit ends
- * first. `replaceCellSelection` re-anchors it with no transition, `clearCellSelection` and `resetCellSelection`
- * clear it. A block selection clears it. `cellOwner(cell)` is a cell's edit owner key: an edit that starts under
+ * first. A registered cell survives redraw under the same place and route. Departure ends it, and so does an
+ * enclosing embed's text leaving its host block. Initial capture costs O(nesting).
+ * `replaceCellSelection` re-anchors it with no transition. `clearCellSelection` clears it. A block selection
+ * clears it. `cellOwner(cell)` is a cell's edit owner key: an edit that starts under
  * an owner without its `sheet:` prefix clears the cell selection. `cellIsSelected`, `cellIsInRange` and `cellIsInLegacyRange` say which
  * cells a grid draws as selected; each wakes only that grid's readers.
  * `sheetSurfaceKey` names a grid on a host. `enclosingSheetSurface` unwraps one matching grid or returns
@@ -59,8 +61,8 @@ export { ownSelectionSurface, selectionScope, selectedIds, singleSelectedId, isS
   extendSelectionTo, hasSelection, blankOutlineSelection, moveSelection, selectBlockSubtree,
   expandBlockSelection, topSelected, selectionMarkdown } from "./selection";
 export { cycleSelectionTasks, indentSelection, outdentSelection, deleteSelection, mergeSelection, moveSelectionItems,
-  setSelectionHeading, commandTargetIds, paneSurface, surfacePane, selectCells } from "./selection";
-export { cellSel, replaceCellSelection, clearCellSelection, resetCellSelection, type CellSel, type ColSeamSel, type RangeSel, type RowSeamSel, type SheetCellCtx, type SheetPoint, type SheetSel } from "./cellSelection";
+  setSelectionHeading, commandTargetIds, paneSurface, surfacePane, selectCells, clearCellSelection } from "./selection";
+export { cellSel, replaceCellSelection, type CellSel, type ColSeamSel, type RangeSel, type RowSeamSel, type SheetCellCtx, type SheetPoint, type SheetSel } from "./cellSelection";
 export { cellOwner, cellIsSelected, cellIsInLegacyRange, cellIsInRange } from "./cellSelection";
 export { sheetSurfaceKey, editingInSheet, enclosingSheetSurface } from "./cellSelection";
 export { commandFor, editorCommandFor, eventToBindingString, shortcutBindingsConflict, isTabLikeEvent,
