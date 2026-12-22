@@ -1,0 +1,445 @@
+{
+ "about": "Keyboard sequences that imitate dictation. start = the block's text before; the caret is at its end. The keyboard-made text avoids characters Tine rewrites while typing (brackets, quotes, dashes).",
+ "sequences": [
+  {
+   "name": "paste-finished-01",
+   "note": "Control: the same paste after the composition was finished.",
+   "start": "Start",
+   "grow": [
+    " draft",
+    " draft words"
+   ],
+   "steps": [
+    {
+     "op": "finishComposingText"
+    },
+    {
+     "op": "delay",
+     "ms": 200
+    },
+    {
+     "op": "paste",
+     "text": " pasted words"
+    }
+   ]
+  },
+  {
+   "name": "paste-finished-02",
+   "note": "Control: the same paste after the composition was finished.",
+   "start": "Start",
+   "grow": [
+    " draft",
+    " draft words"
+   ],
+   "steps": [
+    {
+     "op": "finishComposingText"
+    },
+    {
+     "op": "delay",
+     "ms": 200
+    },
+    {
+     "op": "paste",
+     "text": " pasted words"
+    }
+   ]
+  },
+  {
+   "name": "paste-finished-03",
+   "note": "Control: the same paste after the composition was finished.",
+   "start": "Start",
+   "grow": [
+    " draft",
+    " draft words"
+   ],
+   "steps": [
+    {
+     "op": "finishComposingText"
+    },
+    {
+     "op": "delay",
+     "ms": 200
+    },
+    {
+     "op": "paste",
+     "text": " pasted words"
+    }
+   ]
+  },
+  {
+   "name": "paste-finished-04",
+   "note": "Control: the same paste after the composition was finished.",
+   "start": "Start",
+   "grow": [
+    " draft",
+    " draft words"
+   ],
+   "steps": [
+    {
+     "op": "finishComposingText"
+    },
+    {
+     "op": "delay",
+     "ms": 200
+    },
+    {
+     "op": "paste",
+     "text": " pasted words"
+    }
+   ]
+  },
+  {
+   "name": "paste-finished-05",
+   "note": "Control: the same paste after the composition was finished.",
+   "start": "Start",
+   "grow": [
+    " draft",
+    " draft words"
+   ],
+   "steps": [
+    {
+     "op": "finishComposingText"
+    },
+    {
+     "op": "delay",
+     "ms": 200
+    },
+    {
+     "op": "paste",
+     "text": " pasted words"
+    }
+   ]
+  },
+  {
+   "name": "paste-finished-06",
+   "note": "Control: the same paste after the composition was finished.",
+   "start": "Start",
+   "grow": [
+    " draft",
+    " draft words"
+   ],
+   "steps": [
+    {
+     "op": "finishComposingText"
+    },
+    {
+     "op": "delay",
+     "ms": 200
+    },
+    {
+     "op": "paste",
+     "text": " pasted words"
+    }
+   ]
+  },
+  {
+   "name": "paste-finished-07",
+   "note": "Control: the same paste after the composition was finished.",
+   "start": "Start",
+   "grow": [
+    " draft",
+    " draft words"
+   ],
+   "steps": [
+    {
+     "op": "finishComposingText"
+    },
+    {
+     "op": "delay",
+     "ms": 200
+    },
+    {
+     "op": "paste",
+     "text": " pasted words"
+    }
+   ]
+  },
+  {
+   "name": "paste-finished-08",
+   "note": "Control: the same paste after the composition was finished.",
+   "start": "Start",
+   "grow": [
+    " draft",
+    " draft words"
+   ],
+   "steps": [
+    {
+     "op": "finishComposingText"
+    },
+    {
+     "op": "delay",
+     "ms": 200
+    },
+    {
+     "op": "paste",
+     "text": " pasted words"
+    }
+   ]
+  },
+  {
+   "name": "paste-finished-09",
+   "note": "Control: the same paste after the composition was finished.",
+   "start": "Start",
+   "grow": [
+    " draft",
+    " draft words"
+   ],
+   "steps": [
+    {
+     "op": "finishComposingText"
+    },
+    {
+     "op": "delay",
+     "ms": 200
+    },
+    {
+     "op": "paste",
+     "text": " pasted words"
+    }
+   ]
+  },
+  {
+   "name": "paste-finished-10",
+   "note": "Control: the same paste after the composition was finished.",
+   "start": "Start",
+   "grow": [
+    " draft",
+    " draft words"
+   ],
+   "steps": [
+    {
+     "op": "finishComposingText"
+    },
+    {
+     "op": "delay",
+     "ms": 200
+    },
+    {
+     "op": "paste",
+     "text": " pasted words"
+    }
+   ]
+  },
+  {
+   "name": "paste-finished-11",
+   "note": "Control: the same paste after the composition was finished.",
+   "start": "Start",
+   "grow": [
+    " draft",
+    " draft words"
+   ],
+   "steps": [
+    {
+     "op": "finishComposingText"
+    },
+    {
+     "op": "delay",
+     "ms": 200
+    },
+    {
+     "op": "paste",
+     "text": " pasted words"
+    }
+   ]
+  },
+  {
+   "name": "paste-finished-12",
+   "note": "Control: the same paste after the composition was finished.",
+   "start": "Start",
+   "grow": [
+    " draft",
+    " draft words"
+   ],
+   "steps": [
+    {
+     "op": "finishComposingText"
+    },
+    {
+     "op": "delay",
+     "ms": 200
+    },
+    {
+     "op": "paste",
+     "text": " pasted words"
+    }
+   ]
+  },
+  {
+   "name": "paste-finished-13",
+   "note": "Control: the same paste after the composition was finished.",
+   "start": "Start",
+   "grow": [
+    " draft",
+    " draft words"
+   ],
+   "steps": [
+    {
+     "op": "finishComposingText"
+    },
+    {
+     "op": "delay",
+     "ms": 200
+    },
+    {
+     "op": "paste",
+     "text": " pasted words"
+    }
+   ]
+  },
+  {
+   "name": "paste-finished-14",
+   "note": "Control: the same paste after the composition was finished.",
+   "start": "Start",
+   "grow": [
+    " draft",
+    " draft words"
+   ],
+   "steps": [
+    {
+     "op": "finishComposingText"
+    },
+    {
+     "op": "delay",
+     "ms": 200
+    },
+    {
+     "op": "paste",
+     "text": " pasted words"
+    }
+   ]
+  },
+  {
+   "name": "paste-finished-15",
+   "note": "Control: the same paste after the composition was finished.",
+   "start": "Start",
+   "grow": [
+    " draft",
+    " draft words"
+   ],
+   "steps": [
+    {
+     "op": "finishComposingText"
+    },
+    {
+     "op": "delay",
+     "ms": 200
+    },
+    {
+     "op": "paste",
+     "text": " pasted words"
+    }
+   ]
+  },
+  {
+   "name": "paste-finished-16",
+   "note": "Control: the same paste after the composition was finished.",
+   "start": "Start",
+   "grow": [
+    " draft",
+    " draft words"
+   ],
+   "steps": [
+    {
+     "op": "finishComposingText"
+    },
+    {
+     "op": "delay",
+     "ms": 200
+    },
+    {
+     "op": "paste",
+     "text": " pasted words"
+    }
+   ]
+  },
+  {
+   "name": "paste-finished-17",
+   "note": "Control: the same paste after the composition was finished.",
+   "start": "Start",
+   "grow": [
+    " draft",
+    " draft words"
+   ],
+   "steps": [
+    {
+     "op": "finishComposingText"
+    },
+    {
+     "op": "delay",
+     "ms": 200
+    },
+    {
+     "op": "paste",
+     "text": " pasted words"
+    }
+   ]
+  },
+  {
+   "name": "paste-finished-18",
+   "note": "Control: the same paste after the composition was finished.",
+   "start": "Start",
+   "grow": [
+    " draft",
+    " draft words"
+   ],
+   "steps": [
+    {
+     "op": "finishComposingText"
+    },
+    {
+     "op": "delay",
+     "ms": 200
+    },
+    {
+     "op": "paste",
+     "text": " pasted words"
+    }
+   ]
+  },
+  {
+   "name": "paste-finished-19",
+   "note": "Control: the same paste after the composition was finished.",
+   "start": "Start",
+   "grow": [
+    " draft",
+    " draft words"
+   ],
+   "steps": [
+    {
+     "op": "finishComposingText"
+    },
+    {
+     "op": "delay",
+     "ms": 200
+    },
+    {
+     "op": "paste",
+     "text": " pasted words"
+    }
+   ]
+  },
+  {
+   "name": "paste-finished-20",
+   "note": "Control: the same paste after the composition was finished.",
+   "start": "Start",
+   "grow": [
+    " draft",
+    " draft words"
+   ],
+   "steps": [
+    {
+     "op": "finishComposingText"
+    },
+    {
+     "op": "delay",
+     "ms": 200
+    },
+    {
+     "op": "paste",
+     "text": " pasted words"
+    }
+   ]
+  }
+ ]
+}

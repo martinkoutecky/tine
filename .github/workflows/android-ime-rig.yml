@@ -94,14 +94,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The plain Android image of 37.2 ships WebView 153. API 36 is the image ci.yml is known to boot
-        # on hosted runners. The classic editor is the control.
+        # The clipboard race: every paste row repeated 20 times (GH #767).
         device:
           - { api: "37.2", target: default, editor: cm6 }
-          - { api: "37.2", target: default, editor: classic }
           - { api: "36", target: google_apis, editor: cm6 }
-        # Two files, two emulators: each finishes in about half the time.
-        sequences: [sequences, sequences-voice-input]
+        sequences: [repeat-paste-finished, repeat-paste-late, repeat-paste-while-open]
+        include:
+          - { device: { api: "37.2", target: default, editor: classic }, sequences: repeat-paste-finished }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
