@@ -522,20 +522,6 @@ pub(crate) fn record_watch_refused(refused: bool) {
     record_fixed_event("watcher.refused", fields);
 }
 
-/// Commands whose own timing would only describe the recorder.
-const SELF_COMMANDS: [&str; 10] = [
-    "diagnostic_timing_event",
-    "diagnostic_workspace_open",
-    "diagnostic_ipc_event",
-    "diagnostic_frontend_event",
-    "diagnostic_report",
-    "diagnostic_session_active",
-    "save_diagnostic_report",
-    "clear_diagnostics",
-    "debug_info",
-    "debug_log",
-];
-
 /// Record that an IPC command crossed the slow threshold, completed after
 /// being slow, or failed (`ipc.command`). The name must be a registered
 /// command ([`crate::command_surface::is_known_command`]) and the phase one of
@@ -543,7 +529,7 @@ const SELF_COMMANDS: [&str; 10] = [
 #[tine_interface::command]
 pub(crate) fn diagnostic_ipc_event(command: String, phase: String, elapsed_ms: u64) {
     if !crate::command_surface::is_known_command(&command)
-        || SELF_COMMANDS.contains(&command.as_str())
+        || crate::DIAGNOSTIC_COMMANDS.contains(&command.as_str())
         || !matches!(phase.as_str(), "slow" | "completed" | "failed")
     {
         return;
@@ -1458,6 +1444,7 @@ mod tests {
         diagnostic_ipc_event("My secret page".into(), "slow".into(), 1);
         diagnostic_ipc_event("page_submit".into(), "a path /tmp/x".into(), 1);
         diagnostic_ipc_event("diagnostic_report".into(), "slow".into(), 1);
+        diagnostic_ipc_event("diagnostic_workspace_open".into(), "slow".into(), 1);
         let ring = FLIGHT.lock().unwrap();
         for forbidden in [
             "My secret page",

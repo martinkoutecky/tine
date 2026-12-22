@@ -4,6 +4,11 @@
 use crate::block_regions;
 use tine_base::graph_paths::portable_part;
 
+/// The path a link target names: `file:` removed. O(1).
+pub(crate) fn link_path(target: &str) -> &str {
+    target.strip_prefix("file:").unwrap_or(target)
+}
+
 /// Interpret an accepted link, using the decoded stem for a non-asset file
 /// candidate. The graph's file-name format determines whether `a.b.org`
 /// names `a/b` (legacy) or `a.b` (triple-lowbar). O(target bytes).
@@ -16,7 +21,7 @@ pub fn reference_target_name(
     legacy_file_names: bool,
 ) -> Option<String> {
     if kind == "file" && filename_candidates {
-        let path = block_regions::link_path(value);
+        let path = link_path(value);
         if !block_regions::local_asset_target(path) {
             let file = path.rsplit('/').next().unwrap_or(value);
             let stem = file

@@ -242,6 +242,8 @@ pub fn commands(input: TokenStream) -> TokenStream {
         pub(crate) const KNOWN_COMMANDS: &[&str] = &[#(#names),*];
         #[cfg(test)]
         const ORDERED_COMMANDS: &[&str] = &[#(#ordered),*];
+        /// Commands whose own timing would only describe the recorder.
+        pub(crate) const DIAGNOSTIC_COMMANDS: &[&str] = &[#(#diagnostic),*];
         #[cfg(test)]
         const TIMED_COMMANDS: &[&str] = &[#(#timed),*];
         const COMMAND_TIMING_NAMES: &[&str] = &[#(#timing_names),*];
@@ -249,7 +251,7 @@ pub fn commands(input: TokenStream) -> TokenStream {
         const COMMAND_POLICY: &[(&str, &[&str])] = &[
             ("ordered", ORDERED_COMMANDS),
             ("refreshRead", &[#(#refresh_read),*]),
-            ("diagnostic", &[#(#diagnostic),*]),
+            ("diagnostic", DIAGNOSTIC_COMMANDS),
             ("timed", TIMED_COMMANDS),
         ];
 

@@ -778,7 +778,7 @@
       "stability":"burn-in"
     },
     "scripts/e2e-image-copy.mjs": {
-      "contracts": [{"class":"core-operation","userOutcome":"Inline JPEG and PNG copy and lightbox copy show progress and publish an image on the Linux system clipboard; decoded clipboard dimensions match the source.","blocking":true}],
+      "contracts": [{"class":"core-operation","userOutcome":"Inline JPEG and PNG copy and lightbox copy show progress and publish an image on the Linux system clipboard; decoded clipboard dimensions match the source. A photo whose PNG is over the X server's request limit offers its file only, and the clipboard still answers afterwards.","blocking":true}],
       "acceptableVariations":["Copy duration, PNG compression, styling and clipboard target ordering may vary while image data and progress remain available."],
       "nonRequirements":["A fixed latency threshold, exact pixels, batch image operations, or native runtime certification outside Linux X11 WebKitGTK."],
       "stability":"burn-in"
