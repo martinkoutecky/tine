@@ -368,7 +368,7 @@ pub fn tine_text::block_regions::header_tokens(&str, bool) -> tine_text::block_r
 pub fn tine_text::block_regions::is_collapsed(&str, bool) -> bool
 pub fn tine_text::block_regions::is_linkable_property_separator(char) -> bool
 pub fn tine_text::block_regions::may_have_logbook(&str) -> bool
-pub fn tine_text::block_regions::nested_reference_ranges(&str) -> alloc::vec::Vec<core::ops::range::Range<usize>>
+pub fn tine_text::block_regions::nested_targets<'a>(&'a str, &str, usize, usize) -> alloc::vec::Vec<(usize, usize, &'a str)>
 pub fn tine_text::block_regions::page_header(&str) -> tine_text::page_preamble::PageHeader
 pub fn tine_text::block_regions::page_header_in(&str, &tine_text::block_regions::BlockRegions) -> tine_text::page_preamble::PageHeader
 pub fn tine_text::block_regions::page_header_only(&str) -> core::option::Option<tine_text::page_preamble::PageHeader>
@@ -820,7 +820,7 @@ pub fn tine_text::page_preamble::PageHeader::fmt(&self, &mut core::fmt::Formatte
 impl core::marker::StructuralPartialEq for tine_text::page_preamble::PageHeader
 impl serde_core::ser::Serialize for tine_text::page_preamble::PageHeader
 pub fn tine_text::page_preamble::PageHeader::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-pub fn tine_text::page_preamble::opening_groups(&str, bool) -> alloc::vec::Vec<tine_text::block_regions::Range>
+pub fn tine_text::page_preamble::opening_pieces(&str, bool) -> alloc::vec::Vec<(bool, &str)>
 pub fn tine_text::page_preamble::page_header(&str) -> tine_text::page_preamble::PageHeader
 pub fn tine_text::page_preamble::page_header_in(&str, &tine_text::block_regions::BlockRegions) -> tine_text::page_preamble::PageHeader
 pub fn tine_text::page_preamble::page_header_only(&str) -> core::option::Option<tine_text::page_preamble::PageHeader>
@@ -1046,7 +1046,7 @@ pub fn tine_text::render::parse_text_bounded(&str, bool) -> core::option::Option
 pub fn tine_text::render::static_youtube_id(&str) -> core::option::Option<&str>
 pub fn tine_text::render::visit_visible_tags(&[lsdoc::projection::Block], bool, impl core::ops::function::FnMut(&str, core::option::Option<lsdoc::projection::Span>))
 pub fn tine_text::render::walk_inlines_mut<E>(&mut [lsdoc::projection::Block], impl core::ops::function::FnMut(&mut [lsdoc::projection::Inline]) -> core::result::Result<(), E>) -> core::result::Result<(), E>
-pub fn tine_text::render::window_video() -> serde_json::value::Value
+pub fn tine_text::render::window_vocabulary() -> serde_json::value::Value
 pub mod tine_text::standalone_macro
 pub fn tine_text::standalone_macro::sole_macro(&[lsdoc::projection::Block]) -> core::option::Option<&lsdoc::projection::Inline>
 pub mod tine_text::tags
@@ -1365,5 +1365,5 @@ pub fn tine_text::Slot::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::
 impl core::marker::Copy for tine_text::Slot
 impl core::marker::StructuralPartialEq for tine_text::Slot
 pub fn tine_text::lf_form(&str) -> alloc::borrow::Cow<'_, str>
-pub fn tine_text::paste_outline(&str, tine_text::Format, bool) -> core::option::Option<alloc::vec::Vec<tine_text::PasteNode>>
+pub fn tine_text::paste_outline(&str, tine_text::Format, core::option::Option<bool>) -> core::option::Option<alloc::vec::Vec<tine_text::PasteNode>>
 pub fn tine_text::removed_indent(&[u8], usize) -> usize

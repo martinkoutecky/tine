@@ -8,7 +8,7 @@ import {
   parseBody,
   stripPlanningLines,
 } from "../text/facets";
-import { inlineLabel } from "../text/inlineLabel";
+import { labelText } from "../text/labelText";
 import { initParser } from "../text/parse";
 
 describe("facet cache (audit P2)", () => {
@@ -65,7 +65,7 @@ describe("planning facets", () => {
   it("keeps line-leading planning facets when same-line body text follows", () => {
     const bodyText = (raw: string) =>
       stripPlanningLines(parseBody(raw, "md"), raw)
-        .map((block) => ("inline" in block ? inlineLabel(block.inline, "bare") : ""))
+        .map((block) => ("inline" in block ? labelText(block.inline, "bare") : ""))
         .join("\n");
 
     for (const [tag, field, date] of [
@@ -99,7 +99,7 @@ describe("planning facets", () => {
   // treat the second timestamp of such a line as leading too, or its chip is missing and its date stays in the body.
   it("takes SCHEDULED and DEADLINE that share one line as two planning timestamps", () => {
     const body = (raw: string) => stripPlanningLines(parseBody(raw, "md"), raw)
-      .map((block) => ("inline" in block ? inlineLabel(block.inline, "bare") : "")).join("|");
+      .map((block) => ("inline" in block ? labelText(block.inline, "bare") : "")).join("|");
     for (const [raw, scheduled, deadline] of [
       ["Review\nSCHEDULED: <2026-10-30 Thu> DEADLINE: <2026-11-02 Mon .+2d>", "2026-10-30 Thu", "2026-11-02 Mon .+2d"],
       ["Review\nDEADLINE: <2026-11-02 Mon> SCHEDULED: <2026-10-30 Thu>", "2026-10-30 Thu", "2026-11-02 Mon"],

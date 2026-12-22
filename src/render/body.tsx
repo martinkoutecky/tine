@@ -11,7 +11,7 @@ import { TableWrap, longCellClass } from "./TableWrap";
 import { For, Index, Show, createMemo, createRenderEffect, createResource, useContext, type JSX } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { renderInlines, renderRawHtml, renderSanitizedHtml, MathView, CopyButton } from "./inline";
-import { inlineLabel, evalCalc, parseBody, renderedProperties, stripPlanningLines } from "../text";
+import { labelText, evalCalc, parseBody, renderedProperties, stripPlanningLines } from "../text";
 import { EmojiText } from "./emoji";
 import type { Block as AstBlock, Inline as AstInline, ListItem as AstListItem, Format } from "../text/ast";
 import { hiccupToHtml } from "./hiccup";
@@ -290,7 +290,7 @@ function renderTable(b: Extract<AstBlock, { kind: "table" }>, blockId?: string, 
         <Show when={b.header}>
           <thead>
             <tr>
-              <For each={b.header!}>{(cell, i) => <th class={longCellClass(inlineLabel(cell, "drawn"))} style={al(i())}>{renderInlines(cell, blockId, true, macroExpansion, format)}</th>}</For>
+              <For each={b.header!}>{(cell, i) => <th class={longCellClass(labelText(cell, "drawn"))} style={al(i())}>{renderInlines(cell, blockId, true, macroExpansion, format)}</th>}</For>
             </tr>
           </thead>
         </Show>
@@ -298,7 +298,7 @@ function renderTable(b: Extract<AstBlock, { kind: "table" }>, blockId?: string, 
           <For each={b.rows}>
             {(row) => (
               <tr>
-                <For each={row}>{(cell, i) => <td class={longCellClass(inlineLabel(cell, "drawn"))} style={al(i())}>{renderInlines(cell, blockId, true, macroExpansion, format)}</td>}</For>
+                <For each={row}>{(cell, i) => <td class={longCellClass(labelText(cell, "drawn"))} style={al(i())}>{renderInlines(cell, blockId, true, macroExpansion, format)}</td>}</For>
               </tr>
             )}
           </For>

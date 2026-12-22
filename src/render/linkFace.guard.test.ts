@@ -11,7 +11,7 @@ function bypassesFace(source: string) {
   if (!source.includes("spanMode && !macroExpansion ? s.span : undefined")
     || !source.includes("span: hostSpan(s, spanMode, macroExpansion)")
     || !source.includes("full: s.full, metadata: s.metadata, span: spanMode ? s.span : undefined")) return true;
-  if (count(/\binlineLabel\s*\(/g) !== 2 || count(/\bflat\s*\(/g) !== 4
+  if (count(/\blabelText\s*\(/g) !== 2 || count(/\bflat\s*\(/g) !== 4
     || count(/\balt\s*\(/g) !== 2 || !source.includes("alt: source ? alt()") || !source.includes("const alt = () =>")) return true;
   if (count(/\brich\s*\(\s*face\.label/g) !== 1 || !source.includes("alias={alias}")) return true;
   return source.split(/^(?:export )?function /m).some(body => {

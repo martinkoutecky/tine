@@ -146,22 +146,12 @@ export function pageHeaderRoot(page: ReadonlyFeedPage): Node | null {
   return first && (first.originatedFromPageHeader || isPropertiesOnly(first.raw)) ? first : null;
 }
 
-/** Where a page's properties are read from and written to, in file order:
- *  Org → the pre-block; Markdown → the pre-block (when non-empty, or when there
- *  is no header root) then a first root that IS the page header (a transient
- *  header editor, or a properties-only root). A transient header editor is the
- *  whole source: the pre-block then holds only the post-header remainder.
- *  `exclude` names a root the caller shows as an ordinary block instead. */
-type PropertyPart = { kind: "preBlock"; text: string } | { kind: "root"; id: string; text: string };
-function pagePropertyParts(page: ReadonlyFeedPage, exclude: string | null, first: Node | null = pageHeaderRoot(page)): PropertyPart[] {
-  const root = first && first.id !== exclude ? first : null;
-  // A header draft's leading blank lines (Enter at its start) are not part of
-  // it, as the save drops them (`headerForFold`, GH #210 F1).
-  const text = root?.originatedFromPageHeader ? withoutLeadingBlankLines(root.raw) : root?.raw ?? "";
-  const rootPart: PropertyPart[] = root ? [{ kind: "root", id: root.id, text }] : [];
-  // A header editor's pre-block is the opening text after it, never a header.
-  if (first?.originatedFromPageHeader) return rootPart;
-  return page.preBlock || !root ? [{ kind: "preBlock", text: page.preBlock ?? "" }, ...rootPart] : rootPart;
+/** The texts a page's properties are read from and written to, in file order: the preamble, then the header root when
+ *  the page has one. Beside a header draft the preamble slot is empty: `preBlock` then holds only the opening text after
+ *  the draft. A draft's leading blank lines are not part of it, as the save drops them (`headerForFold`, GH #210 F1). */
+function headerSources(page: ReadonlyFeedPage, first = pageHeaderRoot(page)) {
+  return [first?.originatedFromPageHeader ? "" : page.preBlock ?? "",
+    ...(first ? [first.originatedFromPageHeader ? withoutLeadingBlankLines(first.raw) : first.raw] : [])];
 }
 
 /** Every page-property line of this loaded page as `[key, value]`, in file
@@ -174,8 +164,9 @@ export function pageHeaderProperties(page: ReadonlyFeedPage | Pick<PageDto, "pre
   if ("pre_block" in page) {
     return pagePropertyEntries(page.pre_block, page.format ?? "md", authored).map((e) => [e.key, e.value]);
   }
-  return pagePropertyParts(page, exclude).flatMap((part) =>
-    pagePropertyEntries(part.text, page.format, authored).map((e): [string, string] => [e.key, e.value]));
+  const first = pageHeaderRoot(page);
+  return headerSources(page, first).flatMap((text, i) => !text || (i && first?.id === exclude) ? [] :
+    pagePropertyEntries(text, page.format, authored).map((e): [string, string] => [e.key, e.value]));
 }
 
 /** This page's properties, the ONE answerer the properties panel and
@@ -243,20 +234,16 @@ export function pagePropertyEdit(pageName: string, key: string, value: string | 
   const idx = doc.pages.findIndex((x) => x.name === pageName);
   if (idx < 0 || !pageWritable(pageName)) return null;
   const page = doc.pages[idx];
-  const parts = pagePropertyParts(page, null, header);
-  const next = pagePartsWithProperty(parts.map((part) => part.text), page.format, key, value);
-  if (next.every((text, i) => text === parts[i].text)) return null;
-  const removed = parts.find((part, i) => part.kind === "root" && part.text !== "" && next[i] === ""
-    && doc.byId[part.id].originatedFromPageHeader && doc.byId[part.id].children.length === 0);
-  const change = removed?.kind === "root" ? outlineChange({ verb: "remove_page_header", key: removed.id }, [pageName]) : null;
+  const root = header === undefined ? pageHeaderRoot(page) : header;
+  const parts = headerSources(page, root);
+  const next = pagePartsWithProperty(parts, page.format, key, value);
+  if (next.every((text, i) => text === parts[i])) return null;
+  const removed = root?.originatedFromPageHeader && parts[1] && !next[1] && !root.children.length;
+  const change = removed ? outlineChange({ verb: "remove_page_header", key: root.id }, [pageName]) : null;
   if (change && "refused" in change) return null;
   const update = (s: DocState) => {
-    parts.forEach((part, i) => {
-      if (next[i] === part.text || part === removed) return;
-      if (part.kind === "preBlock") {
-        s.pages[idx].preBlock = next[i].trim() === "" ? null : next[i];
-      } else writeRaw(s, part.id, next[i]);
-    });
+    if (next[0] !== parts[0]) s.pages[idx].preBlock = next[0].trim() === "" ? null : next[0];
+    if (root && !removed && next[1] !== parts[1]) writeRaw(s, root.id, next[1]);
   };
   return () => change ? applyOutlineChange(change, update) : editPages([pageName], update);
 }

@@ -15,7 +15,7 @@ describe("task markers (single source of truth)", () => {
     const block = /pub const MARKERS: &\[&str\] = &\[([^\]]*)\];/.exec(source)?.[1] ?? "";
     const rust = [...block.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
     expect(rust.length).toBeGreaterThan(0);
-    expect([...MARKERS]).toEqual(rust);
+    expect([...MARKERS.all]).toEqual(rust);
   });
 
   it("offers DONE after DOING in the task filter", () => {
@@ -29,8 +29,8 @@ describe("task markers (single source of truth)", () => {
   });
 
   it("OPEN ∪ DONE partitions MARKERS with no overlap", () => {
-    expect(OPEN_MARKERS.size + DONE_MARKERS.length).toBe(MARKERS.length);
-    for (const m of MARKERS) {
+    expect(OPEN_MARKERS.size + DONE_MARKERS.length).toBe(MARKERS.all.length);
+    for (const m of MARKERS.all) {
       expect(OPEN_MARKERS.has(m) !== DONE_MARKERS.includes(m)).toBe(true); // exactly one
     }
     // The drift that prompted this: IN-PROGRESS and WAIT are OPEN (carried forward).
@@ -46,7 +46,7 @@ describe("task markers (single source of truth)", () => {
     expect(block).toBeDefined();
     const rust = [...block!.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
     expect([...DONE_MARKERS].sort()).toEqual(rust.sort());
-    expect([...OPEN_MARKERS].sort()).toEqual(MARKERS.filter((m) => !rust.includes(m)).sort());
+    expect([...OPEN_MARKERS].sort()).toEqual(MARKERS.all.filter((m) => !rust.includes(m)).sort());
   });
 
   it("taskCheckboxState: DONE checked, open markers unchecked, canceled/none none (OG block-checkbox)", () => {
@@ -62,7 +62,7 @@ describe("task markers (single source of truth)", () => {
   });
 
   it("the one recognizer anchors every marker as a whole word, prefix-safe (WAITING vs WAIT)", () => {
-    for (const m of MARKERS) {
+    for (const m of MARKERS.all) {
       expect(matchLeadingMarker(`${m} do the thing`)?.marker).toBe(m);
       expect(leadingMarker(`${m} do the thing`)).toBe(m);
     }

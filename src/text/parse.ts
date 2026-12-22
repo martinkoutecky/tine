@@ -309,9 +309,12 @@ export function pasteIds(nodes: readonly OutlineNode[], format: "md" | "org"): s
   return JSON.parse(paste_ids_json(JSON.stringify(nodes), format === "org"));
 }
 
-/** Parse pasted text into outline nodes (`tine_text::paste_outline`). */
-export function pasteOutline(text: string, format: "md" | "org" = "md"): OutlineNode[] {
-  return text.length <= 64 * 1024 * 1024 && parserReady() ? JSON.parse(paste_outline_json(text, format === "org", false)) : [];
+/** Parse pasted text into outline nodes (`tine_text::paste_outline`). A `sheet` cell takes only an indented
+ *  outline: null is text to write as is, [] an outline past the size bound. */
+export function pasteOutline(text: string, format: "sheet"): OutlineNode[] | null;
+export function pasteOutline(text: string, format?: "md" | "org"): OutlineNode[];
+export function pasteOutline(text: string, format: "md" | "org" | "sheet" = "md"): OutlineNode[] | null {
+  return (format === "sheet" || text.length <= 64 * 1024 * 1024) && parserReady() ? JSON.parse(paste_outline_json(text, format === "org", format === "sheet" ? undefined : false)) : [];
 }
 /** Plain-text clipboard admission + parse (`tine_text::paste_outline`). */
 export function pastedPlainBlocks(text: string, format: "md" | "org"): OutlineNode[] | null {

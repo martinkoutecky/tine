@@ -124,7 +124,7 @@ export { installPageIdentityNavigation, rekeyPageIdentityByPath } from "./workin
 export { outlineKnown, pageInstanceGeneration } from "./instance";
 export { retireFeedPages } from "./workingSet";
 export { carryUnfinished, dayMovePlan, moveDayBlocks } from "./edits/carry";
-export { cancelClipboardCutGrant, clearClipboardPayload, clipboardWriteRevision, peekClipboardPayload, type ClipboardPayloadData, type ClipboardPayloadSlot } from "./clipboardSlot";
+export { clearClipboardPayload, commitClipboardWrite, peekClipboardPayload, type ClipboardPayloadData, type ClipboardPayloadSlot } from "./clipboardSlot";
 export { blockNodeBinding } from "./nodeBinding";
 export { annotationInfo, annotationInfoForBlock, isAnnotationBlock, pdfAssetFile, pdfFileForPage, resolveAnnotationPdf } from "./annotation";
 export { propertyEditorSession } from "./propertySession";

@@ -91,7 +91,7 @@ export function buildBoardColumns<R extends FormulaEvalRow>(
     const standard = WORKFLOW_CHAIN[opts.workflow === "todo" ? "todo" : "now"];
     order = [
       ...standard,
-      ...MARKERS.filter((m) => !standard.includes(m) && keys.includes(m)),
+      ...MARKERS.all.filter((m) => !standard.includes(m) && keys.includes(m)),
     ];
   } else if (groupBy === "priority") {
     order = ["A", "B", "C"];

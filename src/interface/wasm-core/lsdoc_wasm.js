@@ -2021,18 +2021,29 @@ function __tine_raw_namespace_ancestors(name) {
 }
 
 /**
- * Balanced `[[…]]` name byte ranges (flat `[start, end, ...]`, inner first)
- * inside an accepted NestedLink node; O(node bytes).
+ * The names a nested link accepts, `[[start byte, end byte, name], ...]` in the
+ * block (`block_regions::nested_targets`). O(content and emitted names).
  * @param {string} content
- * @returns {Uint32Array}
+ * @param {string} source
+ * @param {number} start
+ * @param {number} end
+ * @returns {string}
  */
-function __tine_raw_nested_reference_ranges(content) {
-    const ptr0 = passStringToWasm0(content, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.nested_reference_ranges(ptr0, len0);
-    var v2 = getArrayU32FromWasm0(ret[0], ret[1]).slice();
-    wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
-    return v2;
+function __tine_raw_nested_reference_ranges(content, source, start, end) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passStringToWasm0(content, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ptr1 = passStringToWasm0(source, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len1 = WASM_VECTOR_LEN;
+        const ret = wasm.nested_reference_ranges(ptr0, len0, ptr1, len1, start, end);
+        deferred3_0 = ret[0];
+        deferred3_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
 }
 
 /**
@@ -2224,8 +2235,8 @@ function __tine_raw_page_identity_key(name) {
 }
 
 /**
- * Opening text's property nodes as UTF-8 byte ranges `[[start, end], ...]`
- * in source order (I-12: the one answerer, `page_preamble::opening_groups`).
+ * Opening text's pieces `[[is group, text], ...]` in source order; empty body
+ * text is a blank line (I-12: the one answerer, `page_preamble::opening_pieces`).
  * @param {string} text
  * @param {boolean} is_org
  * @returns {string}
@@ -2445,10 +2456,10 @@ function __tine_raw_paste_ids_json(nodes, is_org) {
 }
 
 /**
- * Parse clipboard text (`plain == false`: outline; `plain == true`: admission + parse).
+ * Parse clipboard text (`plain` false: outline; true: plain-text admission; absent: sheet-cell admission).
  * @param {string} text
  * @param {boolean} is_org
- * @param {boolean} plain
+ * @param {boolean | null} [plain]
  * @returns {string}
  */
 function __tine_raw_paste_outline_json(text, is_org, plain) {
@@ -2457,7 +2468,7 @@ function __tine_raw_paste_outline_json(text, is_org, plain) {
     try {
         const ptr0 = passStringToWasm0(text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
         const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.paste_outline_json(ptr0, len0, is_org, plain);
+        const ret = wasm.paste_outline_json(ptr0, len0, is_org, isLikeNone(plain) ? 0xFFFFFF : plain ? 1 : 0);
         deferred2_0 = ret[0];
         deferred2_1 = ret[1];
         return getStringFromWasm0(ret[0], ret[1]);
@@ -3195,11 +3206,6 @@ function getArrayJsValueFromWasm0(ptr, len) {
     }
     wasm.__externref_drop_slice(ptr, len);
     return result;
-}
-
-function getArrayU32FromWasm0(ptr, len) {
-    ptr = ptr >>> 0;
-    return getUint32ArrayMemory0().subarray(ptr / 4, ptr / 4 + len);
 }
 
 function getArrayU8FromWasm0(ptr, len) {
