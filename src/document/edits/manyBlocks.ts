@@ -4,7 +4,7 @@ import { prepareReferenceChangeNotice, removalExit } from "./blocks";
 import { existingBlockId } from "./identity";
 import { captureReferenceChangeCount } from "../../toasts";
 import { OutlineScope, visibleOrder } from "../tree";
-import { doc, editPages, bumpCollapseEpochs, pageByName, writeRaw } from "../model";
+import { doc, editPages, bumpCollapseEpochs, loadedPage, writeRaw } from "../model";
 import { sidebar } from "../sidebar";
 import { commitBlockEdit, commitOutlineChange, noteOutlineRefusal, outlineChange } from "../kernel";
 import { previousBodySibling } from "../bodyStructure";
@@ -99,7 +99,7 @@ export function deleteRoots(ids: string[]): { tag: string; show: () => void } | 
   const notice = prepareReferenceChangeNotice(ids, true);
   const removedSidebarIds = new Set<string>();
   for (const patch of change.pages) {
-    const format = pageByName(patch.name)?.format ?? "md";
+    const format = loadedPage(patch.name)?.format ?? "md";
     for (const key of patch.deleted) {
       removedSidebarIds.add(key);
       const durable = existingBlockId(doc.byId[key].raw, format);

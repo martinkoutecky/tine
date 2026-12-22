@@ -13,6 +13,10 @@ import { bindingCurrent, captureBinding, clearOnBindingInvalidated } from "../bi
 import { pageIdentityKey } from "../pageIdentity";
 import { blockRegions, initParser, parserReady, pasteIds } from "../text/parse";
 
+type PageKey = ReturnType<typeof pageIdentityKey>;
+/** The name a loaded page is held under. Plain strings pass; an identity key, which can mean another page, does not. */
+export type SlotName = string & Partial<Record<Exclude<keyof PageKey, keyof string>, never>>;
+
 export interface Node {
   id: string;
   raw: string;
@@ -140,7 +144,7 @@ export function setDoc(...args: unknown[]): void { writeDocument(null, false, ar
 
 /** Apply one edit to its named pages, or replace the document for whole-snapshot history.
  * A scoped restore can report "orphaned" when it may leave blocks outside any page tree. */
-export function editPages(pages: readonly string[] | null, write: (state: DocState) => void | "orphaned"): void {
+export function editPages(pages: readonly SlotName[] | null, write: (state: DocState) => void | "orphaned"): void {
   writeDocument(pages, false, [produce<DocState>(state => {
     if (write(state) === "orphaned") loadedHoldersMayBeOrphaned = true;
   })]);
@@ -236,9 +240,9 @@ export function pageReadOnly(page: ReadonlyFeedPage | undefined): boolean {
 /** Live document queries. Each call reads the Solid store in the caller's tracking scope. */
 export function node(id: string): ReadonlyNode { return doc.byId[id]; }
 export function childIds(id: string): readonly string[] { return doc.byId[id]?.children ?? []; }
-export function pageRoots(name: string): readonly string[] { return loadedPage(name)?.roots ?? []; }
+export function pageRoots(name: SlotName): readonly string[] { return loadedPage(name)?.roots ?? []; }
 export function feedNames(): readonly string[] { return doc.feed; }
-export function isLoaded(name?: string): boolean { return name === undefined ? doc.loaded : !!pageByName(name); }
+export function isLoaded(): boolean { return doc.loaded; }
 
 // GH #248: references and zoom routes need authored-ID precedence and ambiguity
 // checks, but must not walk the page on every render/input. Index membership
@@ -489,14 +493,14 @@ export function hasLoadedIdentityCollision(incomingIds: readonly string[]): bool
 
 // name → index into `doc.pages`, rebuilt only when the working set's membership
 // changes (add / remove / rename / evict), NOT on a keystroke. Turns the O(pages)
-// linear `find` in `pageByName`/`formatForPage`/`mainPages` (per-block render hot
+// linear `find` in `loadedPage`/`formatForPage`/`mainPages` (per-block render hot
 // path, ~7×/page render) into an O(1) lookup. Readers subscribe per name to a
 // token naming that page's record, not to its position: evicting the oldest page
 // shifts every later page's position, and position subscribers would all re-run,
 // once per mounted reference group, on every eviction while scrolling (GH #886).
 // Field reads (roots/preBlock/format) stay fine-grained on the record itself.
 // Prefix keys so Solid's reserved property keys remain ordinary page names.
-const recordTokens = new WeakMap<object, { token: number; name: string; key: string | null }>();
+const recordTokens = new WeakMap<object, { token: number; name: string; key: PageKey | null }>();
 let nextRecordToken = 0;
 const recordIdentity = (page: FeedPage) => {
   const raw = unwrap(page);
@@ -509,7 +513,7 @@ const recordIdentity = (page: FeedPage) => {
 };
 const [pageRecordByName, setPageRecordByName] = createStore<Record<string, number | undefined>>({});
 let pagePositions: Record<string, number> = {};
-let pageNamesByKey = new Map<string, string>();
+let pageNamesByKey = new Map<PageKey, string[]>();
 let pageNamesByPath = new Map<string, string>();
 let nativePageKeysReady = false;
 /** Republish names, positions and record tokens. `setDoc` calls this inside the
@@ -519,7 +523,7 @@ let nativePageKeysReady = false;
 function publishPageIndex(): void {
   const positions: Record<string, number> = {};
   const tokens: Record<string, number> = {};
-  const names = new Map<string, string>();
+  const names = new Map<PageKey, string[]>();
   const paths = new Map<string, string>();
   const nativeReady = parserReady();
   doc.pages.forEach((page, i) => {
@@ -529,8 +533,9 @@ function publishPageIndex(): void {
     tokens[key] = record.token;
     if (nativeReady) {
       record.key ??= pageIdentityKey(page.name);
-      names.set(record.key, page.name);
-      tokens[`identity:${record.key}`] = record.token;
+      names.set(record.key, [...names.get(record.key) ?? [], page.name]);
+      // A sum, so a second file of the name reaches readers of the key too.
+      tokens[`identity:${record.key}`] = (tokens[`identity:${record.key}`] ?? 0) + record.token;
     }
     const path = page.id ?? page.proposalPath;
     if (path) paths.set(path, page.name);
@@ -542,8 +547,9 @@ function publishPageIndex(): void {
   setPageRecordByName(reconcile(tokens));
 }
 
-/** The loaded record in this exact working-set slot. */
-export function loadedPage(name: string): ReadonlyFeedPage | undefined {
+/** The page held under exactly this name: the one a block (`node.page`), an edit, a capture or a route is on.
+ *  A name written another way finds nothing, never another page. Ready before the parser. O(1). */
+export function loadedPage(name: SlotName): ReadonlyFeedPage | undefined {
   const key = `page:${name}`;
   void pageRecordByName[key];
   const i = pagePositions[key];
@@ -558,21 +564,27 @@ export const mainPages = createRoot(() =>
   })
 );
 
-/** Prefer an exact slot, then the native publication key once Wasm is ready. */
-export function pageByName(name: string, key?: string): ReadonlyFeedPage | undefined {
-  const exact = loadedPage(name);
-  if (exact || !parserReady()) return exact;
+function loadedPagesByKey(key: PageKey): ReadonlyFeedPage[] {
   if (!nativePageKeysReady) untrack(publishPageIndex);
-  return pageByKey(key ?? pageIdentityKey(name));
-}
-
-function pageByKey(key: string): ReadonlyFeedPage | undefined {
   void pageRecordByName[`identity:${key}`];
-  const name = pageNamesByKey.get(key);
-  return name === undefined ? undefined : loadedPage(name);
+  return (pageNamesByKey.get(key) ?? []).map(loadedPage).filter(page => page !== undefined);
 }
 
-/** Loaded targets of native publication keys, O(keys), with no page I/O.
+/** The loaded page a written name means, by its identity key. Where two loaded files share the name it is the
+ *  one the names owner opens, so an icon and a click agree. O(1). */
+export function loadedPageByKey(key: PageKey): ReadonlyFeedPage | undefined {
+  const pages = loadedPagesByKey(key);
+  if (pages.length < 2) return pages[0];
+  const owner = ownerFilePath(pages[0].name);
+  return pages.find(page => page.id === owner) ?? pages.at(-1);
+}
+
+/** Both lookups in one, for the editors, the wiring, `editorAssets.ts` and `EmbedMacro.tsx` until they ask `loadedPage`. */
+export function pageByName(name: string): ReadonlyFeedPage | undefined {
+  return loadedPage(name) ?? (parserReady() ? loadedPageByKey(pageIdentityKey(name)) : undefined);
+}
+
+/** Every loaded page a native publication's keys name, O(keys), with no page I/O.
  * Cold Capture can seed text before wasm: its first lookup awaits the parser
  * and derives those loaded names' keys once, O(loaded names). Warm membership
  * writes carry the cached native keys. Initialization failures reject. */
@@ -582,7 +594,7 @@ export async function readLoadedPublicationPages(keys: readonly string[]): Promi
     await initParser();
     publishPageIndex();
   }
-  return keys.map(pageByKey).filter(page => page !== undefined);
+  return keys.flatMap(key => loadedPagesByKey(key as PageKey));
 }
 
 /** Resolve a physical owner in the same loaded membership index, O(1). */
@@ -621,7 +633,7 @@ export function sourceFormatForPage(name: string | undefined, kind?: PageKind, p
   if (format) return format;
   if (path) return page_file_format(path) as Format;
   if (name) {
-    const p = pageByName(name);
+    const p = loadedPage(name);
     if (p?.format && (!kind || p.kind === kind)) return p.format;
     const owner = ownerFilePath(name, kind);
     if (owner) return page_file_format(owner) as Format;

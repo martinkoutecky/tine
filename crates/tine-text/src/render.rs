@@ -177,41 +177,47 @@ pub fn walk_inlines_mut<E>(
 enum LabelPart<'a> {
     Text(&'a str),
     Inlines(&'a [Inline]),
+    Url(&'a Url, &'a str),
 }
 
-/// The field holding an inline kind's label text: a string as it is, or inlines read in turn. This one list makes
-/// the Rust reader and the window's table ([`window_vocabulary`]). A kind that is not listed has no text.
+/// How each inline kind becomes label text: the mark written first, then the field with its text (a string as it is,
+/// inlines read in turn), then the URL read when that field is empty. This one list makes the Rust reader and the
+/// window's table ([`window_vocabulary`]). A kind that is not listed has no text.
 macro_rules! label_parts {
-    ($($kind:ident $key:literal $field:ident $part:ident,)*) => {
-        fn label_part(inline: &Inline) -> LabelPart<'_> {
+    ($($kind:ident $key:literal $mark:literal $field:ident $part:ident $(else $url:ident $full:ident)?,)*) => {
+        fn label_part(inline: &Inline) -> (&'static str, LabelPart<'_>) {
             match inline {
-                $(Inline::$kind { $field, .. } => LabelPart::$part($field),)*
-                _ => LabelPart::Text(""),
+                $($(Inline::$kind { $field, $url, $full, .. } if $field.is_empty() => ($mark, LabelPart::Url($url, $full)),)?
+                Inline::$kind { $field, .. } => ($mark, LabelPart::$part($field)),)*
+                _ => ("", LabelPart::Text("")),
             }
         }
-        const LABEL_FIELDS: &[(&str, &str)] = &[$(($key, stringify!($field))),*];
+        const LABEL_FIELDS: &[(&str, &[&str])] = &[$(($key, &[$mark, stringify!($field) $(, stringify!($url))?])),*];
     };
 }
 label_parts! {
-    Plain "plain" text Text,
-    Code "code" text Text,
-    Verbatim "verbatim" text Text,
-    Target "target" text Text,
-    NestedLink "nested_link" content Text,
-    Entity "entity" unicode Text,
-    Latex "latex" body Text,
-    Hiccup "hiccup" v Text,
-    Emphasis "emphasis" children Inlines,
-    Subscript "subscript" children Inlines,
-    Superscript "superscript" children Inlines,
-    Tag "tag" children Inlines,
-    Link "link" label Inlines,
+    Plain "plain" "" text Text,
+    Code "code" "" text Text,
+    Verbatim "verbatim" "" text Text,
+    Target "target" "" text Text,
+    NestedLink "nested_link" "" content Text,
+    Entity "entity" "" unicode Text,
+    Latex "latex" "" body Text,
+    Hiccup "hiccup" "" v Text,
+    Emphasis "emphasis" "" children Inlines,
+    Subscript "subscript" "" children Inlines,
+    Superscript "superscript" "" children Inlines,
+    Tag "tag" "#" children Inlines,
+    Link "link" "" label Inlines else url full,
 }
 
-/// How label text spells what its kinds leave open: what comes before a tag's name, whether a block reference has
+/// How label text spells what its kinds leave open: whether marks are written, whether a block reference has
 /// text, and whether an unlabelled URL shows its whole destination or only the part after the scheme.
-const SPELLINGS: [(&str, bool, bool); 3] =
-    [("", true, false), ("#", false, true), ("#", true, true)];
+const SPELLINGS: [(bool, bool, bool); 3] = [
+    (false, true, false),
+    (true, false, true),
+    (true, true, true),
+];
 /// Names and tab summaries.
 const BARE: usize = 0;
 /// Search text.
@@ -224,16 +230,22 @@ fn emit_inline_text<const SPELLING: usize>(
     out: &mut String,
     full_dest: &mut impl FnMut(&Url, &str, &mut String),
 ) {
-    let (tag, block_refs, full_url) = SPELLINGS[SPELLING];
+    let (marks, block_refs, full_url) = SPELLINGS[SPELLING];
     for inline in inlines {
         match inline {
-            Inline::Tag { .. } => out.push_str(tag),
             Inline::Link { url, .. } if !block_refs && matches!(url, Url::BlockRef { .. }) => {
                 continue
             }
-            Inline::Link {
-                url, label, full, ..
-            } if label.is_empty() => match url {
+            _ => {}
+        }
+        let (mark, part) = label_part(inline);
+        if marks {
+            out.push_str(mark);
+        }
+        match part {
+            LabelPart::Text(text) => out.push_str(text),
+            LabelPart::Inlines(inlines) => emit_inline_text::<SPELLING>(inlines, out, full_dest),
+            LabelPart::Url(url, full) => match url {
                 Url::PageRef { v }
                 | Url::BlockRef { v }
                 | Url::Search { v }
@@ -242,11 +254,6 @@ fn emit_inline_text<const SPELLING: usize>(
                 Url::Complex { .. } if full_url => full_dest(url, full, out),
                 Url::Complex { link, .. } => out.push_str(link.as_deref().unwrap_or_default()),
             },
-            _ => {}
-        }
-        match label_part(inline) {
-            LabelPart::Text(text) => out.push_str(text),
-            LabelPart::Inlines(inlines) => emit_inline_text::<SPELLING>(inlines, out, full_dest),
         }
     }
 }
@@ -366,11 +373,11 @@ pub fn static_youtube_id(u: &str) -> Option<&str> {
     rest.split(['?', '&', '#']).next()
 }
 
-/// Definitions the window shares, for `wasm_window_constants`: `video`, URL insertion and iframe frames; `labels`, the
-/// field each inline kind's label text is in and the window's two spellings. Both spellings show block references.
+/// Definitions the window shares, for `wasm_window_constants`: `video`, URL insertion and iframe frames; `labels`, how
+/// each inline kind becomes label text and the window's two spellings. Both spellings show block references.
 pub fn window_vocabulary() -> serde_json::Value {
     let e = |s: &str| s.replace('.', r"\.");
-    let spelling = |s: usize| serde_json::json!({"tag": SPELLINGS[s].0, "full": SPELLINGS[s].2});
+    let spelling = |s: usize| serde_json::json!({"marks": SPELLINGS[s].0, "full": SPELLINGS[s].2});
     let fields: std::collections::BTreeMap<_, _> = LABEL_FIELDS.iter().copied().collect();
     let labels =
         serde_json::json!({"fields": fields, "bare": spelling(BARE), "drawn": spelling(DRAWN)});
@@ -675,17 +682,26 @@ mod tests {
         fn read(nodes: &[Value], fields: &Value, spelling: &Value, out: &mut String) {
             for node in nodes {
                 let kind = node["k"].as_str().unwrap();
-                if kind == "tag" {
-                    out.push_str(spelling["tag"].as_str().unwrap());
+                let Some(steps) = fields.get(kind) else {
+                    continue;
+                };
+                if spelling["marks"] == true {
+                    out.push_str(steps[0].as_str().unwrap());
                 }
-                match fields.get(kind).map(|f| &node[f.as_str().unwrap()]) {
-                    Some(Value::String(text)) => out.push_str(text),
-                    Some(Value::Array(inlines)) => read(inlines, fields, spelling, out),
-                    _ if kind == "link" && node["url"]["type"] == "complex" => {
-                        out.push_str(node["url"]["link"].as_str().unwrap_or_default());
+                match &node[steps[1].as_str().unwrap()] {
+                    Value::String(text) => out.push_str(text),
+                    Value::Array(inlines) if !inlines.is_empty() => {
+                        read(inlines, fields, spelling, out)
                     }
-                    _ if kind == "link" => out.push_str(node["url"]["v"].as_str().unwrap()),
-                    _ => {}
+                    _ => {
+                        let url = &node[steps[2].as_str().unwrap_or_default()];
+                        out.push_str(
+                            url["v"]
+                                .as_str()
+                                .or(url["link"].as_str())
+                                .unwrap_or_default(),
+                        );
+                    }
                 }
             }
         }

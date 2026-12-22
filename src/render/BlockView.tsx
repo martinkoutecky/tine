@@ -3,7 +3,7 @@ import { stickyParents } from "../stickyParents";
 import { StickyAncestor } from "./StickyAncestor";
 import { splitProps, BUILTIN_HIDE, effectiveHeadingLevel, EMPTY_FACETS, type Facets } from "../text";
 import { Show, Switch, Match, For, createMemo, createSignal, createContext, useContext, createUniqueId, createEffect, type JSX } from "solid-js";
-import { pageByName, blockPageReadOnly, graphRewriteFrozen, orderedListMarker, depthOf, blockExternalId, blockHasPageEmbed, blockHasQueryBody, type OutlineScope, node as docNode, blockNodeBinding, isEditingId, editingOwner, editingSurface, propertyEditorSession } from "../document";
+import { formatForBlock, blockPageReadOnly, graphRewriteFrozen, orderedListMarker, depthOf, blockExternalId, blockHasPageEmbed, blockHasQueryBody, type OutlineScope, node as docNode, blockNodeBinding, isEditingId, editingOwner, editingSurface, propertyEditorSession } from "../document";
 import { isSelected, registerOutlineBlankZone, takeTextPress, copiesIn, copyIn, folded, setFolds, type FoldView, followBlockSwipe, bindRowHost, bindRowPosition, rowPosition, type RowHost, beginEditGesture, dragId, dropInd, bindCollapseCommandSurface, opensRowContextMenu } from "../actions";
 import { BlockBullet } from "./BlockBullet";
 import { Rendered, detectMacro } from "./Rendered";
@@ -105,7 +105,7 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
   const copy = () => sharedCopies ? sharedCopies(props.id, node()?.page) : copyIn(collapseSurface, props.id);
   const collapsed = () => folded(copy());
   const readOnly = () => sharedCopies ? sharedCopies.readOnly(props.id, node()?.page) : graphRewriteFrozen() || blockPageReadOnly(props.id);
-  const fmt = createMemo(() => pageByName(node().page)?.format ?? "md");
+  const fmt = createMemo(() => formatForBlock(props.id));
   const blockFacets = createMemo<Facets>(() => {
     const n = node();
     return n ? propertySession.facets(n.raw, fmt()) : EMPTY_FACETS;
@@ -127,8 +127,7 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
   const editorVisibleValue = () => {
     const n = node();
     if (!n) return "";
-    const format = pageByName(n.page)?.format === "org" ? "org" : "md";
-    return splitProps(n.raw, BUILTIN_HIDE, format).visible;
+    return splitProps(n.raw, BUILTIN_HIDE, fmt()).visible;
   };
   const editorIsUniline = () => !editorVisibleValue().includes("\n");
   // Block-level "linked references" panel toggled by the reference-count badge.

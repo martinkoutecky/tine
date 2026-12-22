@@ -3,14 +3,10 @@ import type { PageKind } from "../types";
 
 declare const intentBrand: unique symbol;
 declare const fileBrand: unique symbol;
-declare const keyBrand: unique symbol;
 declare const filterBrand: unique symbol;
 declare const commandBrand: unique symbol;
 
 export type IntentBrand = { readonly [intentBrand]: true };
-
-/** Folded page identity key produced only by the names owner. */
-export type PageKey = string & { readonly [keyBrand]: true };
 
 /** Compile-time guard against empty literal file paths; blank widened paths also throw at runtime. */
 export type NonEmptyPath<P extends string = string> = P extends "" ? never : P;

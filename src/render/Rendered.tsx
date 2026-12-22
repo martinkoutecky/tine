@@ -1,7 +1,7 @@
 import { graphConfig } from "../graphSession";
 import { t } from "../i18n";
 import { Show, Switch, Match, useContext, type JSX } from "solid-js";
-import { pageByName, blockPageReadOnly, blockExternalId, type OutlineScope, type Node as ReadonlyNode, ResultWriteTargetContext, startEditing, annotationInfo } from "../document";
+import { formatForBlock, blockPageReadOnly, blockExternalId, type OutlineScope, type Node as ReadonlyNode, ResultWriteTargetContext, startEditing, annotationInfo } from "../document";
 import { authoredBlockLine } from "./block";
 import { renderedProperties, type Facets, codeSourceCaret, markerLabelClickable, queryMacroExtent, type MacroExtent, isQueryMacroName, HIDE_ALL, splitProps, BUILTIN_HIDE, rawOffsetToVisibleOffset } from "../text";
 import { blockDirAttr } from "../text";
@@ -107,7 +107,7 @@ function RenderedContent(props: {
   // keeps the old end-of-block behavior.
   let contentRef: HTMLDivElement | undefined;
   const clickOffset = (e: MouseEvent): number | null =>
-    contentRef ? renderedClickOffset(contentRef, node().raw, pageByName(node().page)?.format === "org" ? "org" : "md", e) : null;
+    contentRef ? renderedClickOffset(contentRef, node().raw, formatForBlock(node().id), e) : null;
   // For annotation blocks the editor shows only the highlight text (metadata
   // stays hidden); the colored prefix still jumps to the PDF.
   //

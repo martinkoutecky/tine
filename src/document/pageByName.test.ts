@@ -1,7 +1,6 @@
 import { createComputed, createRoot } from "solid-js";
 import { afterEach, expect, it, vi } from "vitest";
 import { ensurePageLoaded, loadFeed, loadedPage, pageByName, pageEditable, resetStore } from "./index";
-import { readPageIconProperty } from "../pageIconBatch";
 import * as parser from "../text/parse";
 import type { PageDto } from "../types";
 
@@ -22,11 +21,6 @@ it.each([["Inbox", "inbox"], ["Café", "Cafe\u0301"], ["A/B", "/a/b/"]])(
     expect(pageByName(spelling)?.id).toBe(page(name).id);
   },
 );
-
-it("reads the loaded icon through an alternate spelling", () => {
-  loadFeed([{ ...page("Inbox"), pre_block: "icon:: 📥" }]);
-  expect(readPageIconProperty("inbox")).toBe("📥");
-});
 
 it("tracks a missing name through a folded hit and exact twin without unrelated reruns", () => {
   createRoot(dispose => {

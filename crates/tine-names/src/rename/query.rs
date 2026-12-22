@@ -29,8 +29,8 @@ pub trait QueryMacros: Sync + std::panic::RefUnwindSafe {
     fn page_names(&self, raw: &str, r: &BlockRegions, org: bool, d: &Days) -> Vec<QueryMacroPages>;
     /// Whether `range` lies inside a query macro extent in `raw`.
     fn in_query_macro(&self, raw: &str, range: &Range<usize>) -> bool;
-    /// Respell one page-name operand `token` of a `macro_name` query for `to`.
-    fn respell_operand(&self, macro_name: &str, token: &str, to: &str) -> String;
+    /// Respell one page-name operand `token` of a `macro_name` query for `to`, whose tag is written `tag`.
+    fn respell_operand(&self, macro_name: &str, token: &str, to: &str, tag: &str) -> String;
     /// Whether a rewritten `argument` for `macro_name` still parses legally.
     fn check_argument(&self, macro_name: &str, argument: &str, days: &Days) -> bool;
 }
@@ -72,9 +72,9 @@ pub(crate) mod test_query_macros {
                 .any(|extent| extent.start <= range.start && range.end <= extent.end)
         }
 
-        fn respell_operand(&self, macro_name: &str, token: &str, to: &str) -> String {
+        fn respell_operand(&self, macro_name: &str, token: &str, to: &str, tag: &str) -> String {
             let family = tine_query::macro_dialect(macro_name);
-            tine_query::print::respell_page_operand(family, token, to, crate::rename::tag_for)
+            tine_query::print::respell_page_operand(family, token, to, tag)
         }
 
         fn check_argument(&self, macro_name: &str, argument: &str, days: &JournalFormat) -> bool {

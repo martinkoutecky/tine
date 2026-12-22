@@ -1,10 +1,11 @@
-//! Visible tag membership for facets and sheet edits.
+//! Visible tag membership for facets and sheet edits, and how a tag is written.
 //!
 //! Distinct from page identity (`tine_base::key_fold::PageKey`): keeps the
 //! first spelling under trimmed lowercase without NFC normalization or slash
 //! stripping. Native candidates carry Rust whitespace trimming; window callers
 //! pass JS-trimmed candidates in one batch.
 
+use lsdoc::ast::Inline;
 use std::collections::HashSet;
 
 /// Fold a pre-trimmed tag spelling for facet and sheet membership.
@@ -27,6 +28,25 @@ pub fn members<'a>(candidates: impl IntoIterator<Item = &'a str>) -> Vec<String>
         push(&mut out, &mut seen, name);
     }
     out
+}
+
+/// `#name` when the parser reads that as one tag with nothing left over, else `#[[name]]`: the ONE
+/// rule, for a rename and (through `lsdoc-wasm`) for a tag the window inserts. A name with a
+/// space or a bracket is always bracketed, as in Logseq (`handler/page.cljs`, `\s`), and so is
+/// `+name`: at the start of a line, `#+name` is an Org directive. O(name).
+pub fn tag_for(name: &str) -> String {
+    let bare = format!("#{name}");
+    let breaks = |c| crate::editor_text::is_js_whitespace(c) || matches!(c, '[' | ']');
+    match crate::bound::parse_inline_bounded(&bare, "md").as_deref() {
+        Some([Inline::Tag { children, .. }])
+            if !name.starts_with('+')
+                && !name.chars().any(breaks)
+                && matches!(children[..], [Inline::Plain { .. }]) =>
+        {
+            bare
+        }
+        _ => format!("#[[{name}]]"),
+    }
 }
 
 /// Ordered unique visible tags from parsed AST blocks (Rust-trimmed).

@@ -3,7 +3,7 @@ import { backend } from "./interface";
 import { bindingOwner, graphOwner, readOwned, writeOwned, type Owner, type WriteOwner } from "./owned";
 import { focusedSurfaceOwner, open } from "./navigation";
 import { fromRow, guideNameFor, guideTitleFrom, registerGuideTitles } from "./names";
-import { loadGuidePages, pageByName } from "./document";
+import { loadGuidePages } from "./document";
 import { bumpPageInventoryRev, graphMeta, setGraphMeta } from "./graphSession";
 import { pushToast, setToasts, toasts } from "./toasts";
 import type { GuidePage } from "./interface/ipc.gen";
@@ -72,8 +72,7 @@ export async function copyGuideIntoGraph(pageName: string): Promise<void> {
   // in that graph either way); the surface owner gates only the navigation.
   const owner = bindingOwner();
   const surface = focusedSurfaceOwner();
-  const page = pageByName(pageName);
-  const title = guideTitleFrom(page?.name ?? pageName);
+  const title = guideTitleFrom(pageName);
   try {
     const copied = await writeOwned(owner, backend().copyGuideIntoGraph(title, "replace-page"));
     if (copied.kind === "stale") return;

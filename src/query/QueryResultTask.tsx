@@ -1,5 +1,5 @@
 import type { JSX } from "solid-js";
-import { blockExternalId, pageByName } from "../document";
+import { blockExternalId, loadedPage } from "../document";
 import { authored, fromRow } from "../names";
 import { recordFacets } from "../sheet";
 import type { FormulaEvalRow } from "../sheet";
@@ -8,7 +8,7 @@ import { open, whereOf } from "../navigation";
 
 export function queryResultTarget(row: FormulaEvalRow) {
   return { uuid: row.dto ? authored(row.dto).external : blockExternalId(row.id) ?? row.id,
-    page: row.page, pageKind: row.kind ?? pageByName(row.page)?.kind ?? "page",
+    page: row.page, pageKind: row.kind ?? loadedPage(row.page)?.kind ?? "page",
     ...(row.path ? { path: row.path } : {}) };
 }
 

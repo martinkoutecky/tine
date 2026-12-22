@@ -1,7 +1,7 @@
 import { graphConfig, graphEpoch } from "../../graphSession";
 import { msg, type Msg } from "../../i18n";
 import { blockWritable, pageWritable, writeFoldBatch } from "./properties";
-import { doc, editPages, loadedHolders, formatForBlock, setDoc, freshId, pageByName } from "../model";
+import { doc, editPages, loadedHolders, formatForBlock, setDoc, freshId, loadedPage, type SlotName } from "../model";
 
 /** Reveal a search result without creating an edit, undo entry, or save. */
 export function revealNode(id: string): void {
@@ -108,7 +108,7 @@ export function editingAddress(id: string): string | null | undefined {
 export function setRaw(id: string, raw: string, opts?: SetRawOptions) {
   if (!blockWritable(id)) return;
   const prev = doc.byId[id].raw;
-  const page = pageByName(doc.byId[id].page);
+  const page = loadedPage(doc.byId[id].page);
   if (page?.kind === "page" && page.roots[0] === id
       && (doc.byId[id].originatedFromPageHeader || (!page.preBlock && isPropertiesOnly(prev)))
       && readPropertyValue(prev, "title") !== readPropertyValue(raw, "title")) {
@@ -451,7 +451,7 @@ export function deleteBlock(id: string): boolean {
   const exit = removalExit(change, "delete-block");
   if (!exit) return false;
   const notice = prepareReferenceChangeNotice([id], true);
-  const format = pageByName(pageName)?.format ?? "md";
+  const format = loadedPage(pageName)?.format ?? "md";
   const removedSidebarIds = new Set<string>();
   for (const patch of change.pages) for (const key of patch.deleted) {
     removedSidebarIds.add(key);
@@ -475,8 +475,8 @@ export function deleteBlock(id: string): boolean {
  *  types (the edit path marks it dirty then); saving it untouched writes no body
  *  ({@link lonePlaceholder}). Returns the new id, or null if the page is missing,
  *  read-only, or already non-empty. */
-export function ensureEmptyBlock(pageName: string, opts: { afterProperties?: boolean } = {}): string | null {
-  const page = pageByName(pageName);
+export function ensureEmptyBlock(pageName: SlotName, opts: { afterProperties?: boolean } = {}): string | null {
+  const page = loadedPage(pageName);
   if (!page || !pageWritable(pageName)) return null;
   const onlyPropertyRoot =
     opts.afterProperties === true &&

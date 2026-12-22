@@ -16,7 +16,6 @@
 use std::collections::HashSet;
 use std::path::Path;
 
-use tine_text::editor_text::js_blank;
 use tine_text::editor_text::js_trim;
 use tine_text::page_filename::decode_uri_component as strict_decode;
 
@@ -938,7 +937,7 @@ pub(super) fn slash(s: &str) -> String {
 fn search_target_is_page(v: &str) -> bool {
     // Byte tests: `#`, `*` and `.` are ASCII.
     let b = v.as_bytes();
-    if js_blank(v)
+    if js_trim(v).is_empty()
         || b.first() == Some(&b'#')
         || (b.first() == Some(&b'*') && b.last() != Some(&b'*'))
         || b.contains(&b'.')

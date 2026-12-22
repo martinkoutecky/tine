@@ -157,6 +157,7 @@ loadRoutedPage  # why: route can be first graph load; arm saves without enabling
 loadedDayDestination  # why: moved from navigation/routeTypes to document/dayDestination (F3); batch/unit-finish-19a-lower
 loadedJournalDestinations  # why: carry holds warm journal files without a body read or access to the working-set container; batch-crate-names-R2d4
 loadedPage
+loadedPageByKey  # why: the loaded page a written name means, by identity key; replaces pageByName; batch/step-open-by-name
 loadedPageByPath  # why: day routes find their held file without looking up its title; batch-crate-names-R2d1
 lookupOutlinePasteIds  # why: reports off-screen ID holders for an editor outline paste; batch-outline-paste
 mainPages

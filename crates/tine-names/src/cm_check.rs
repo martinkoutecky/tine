@@ -281,9 +281,11 @@ fn query_spelling(rename: &Rename, site: &Site, name: &str) -> Option<String> {
         return None;
     }
     let (q, _) = site.within.as_ref()?;
-    rename
-        .macro_legal(q)
-        .then(|| rename.queries.respell_operand(&q.name, &site.native, name))
+    rename.macro_legal(q).then(|| {
+        rename
+            .queries
+            .respell_operand(&q.name, &site.native, name, &tine_text::tags::tag_for(name))
+    })
 }
 
 /// Lean `siteResult` (the site only; dispositions are reports, not P2).

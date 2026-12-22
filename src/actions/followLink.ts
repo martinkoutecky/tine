@@ -10,7 +10,7 @@ import { msg } from "../i18n";
 // found, and how to read the caret out of the live editor.
 
 import { nearestLink, type NearestLink } from "./nearestLink";
-import { node as docNode, pageByName, editingId } from "../document";
+import { formatForBlock, node as docNode, editingId } from "../document";
 import type { Format } from "../text/ast";
 import { open, openOutboundLink, focusedSurfaceOwner } from "../navigation";
 import { fromRow } from "../names";
@@ -30,7 +30,7 @@ function caretContext(): CaretContext | null {
   const active = activeElement();
   const id = editingId();
   const node = id ? docNode(id) : undefined;
-  const format: Format = node && pageByName(node.page)?.format === "org" ? "org" : "md";
+  const format: Format = node && id ? formatForBlock(id) : "md";
   if (isElementTag(active, "textarea")) return { text: active.value, caret: active.selectionStart ?? 0, format };
   const bridge = focusedEditorCommandBridge();
   const caret = bridge?.blockId === id ? bridge.textCaret?.() : null;

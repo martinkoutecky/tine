@@ -1,4 +1,4 @@
-import { node as docNode, pageByName, persistBlockRefTarget } from "../document";
+import { node as docNode, loadedPage, persistBlockRefTarget } from "../document";
 import { authored } from "../names";
 import { firstBlockSourceLine } from "../text";
 import { HIDE_ALL } from "../text";
@@ -64,7 +64,7 @@ export function blockPickItems(groups: RefGroup[], editingId: string): AcItem[] 
     for (const b of g.blocks) {
       if (excluded.has(b.id)) continue;
       items.push({
-        label: firstBlockSourceLine(b.raw, pageByName(g.page)?.format ?? "md", HIDE_ALL) || g.page,
+        label: firstBlockSourceLine(b.raw, loadedPage(g.page)?.format ?? "md", HIDE_ALL) || g.page,
         sub: g.page,
         blockRef: { uuid: b.id, externalId: authored(b).external, page: g.page, kind: g.kind },
       });

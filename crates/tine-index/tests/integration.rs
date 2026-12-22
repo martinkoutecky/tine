@@ -103,7 +103,7 @@ impl tine_names::rename::QueryMacros for NoQueries {
     fn in_query_macro(&self, _: &str, _: &std::ops::Range<usize>) -> bool {
         false
     }
-    fn respell_operand(&self, _: &str, token: &str, _: &str) -> String {
+    fn respell_operand(&self, _: &str, token: &str, _: &str, _: &str) -> String {
         token.to_owned()
     }
     fn check_argument(&self, _: &str, _: &str, _: &tine_config::date::JournalFormat) -> bool {
