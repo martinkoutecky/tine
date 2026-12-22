@@ -44,13 +44,13 @@ describe("resolve_date_token + previewDate", () => {
     expect(previewDate("March 15th, 2026", TODAY)).toBe("Mar 15th, 2026");
   });
 
-  it("returns null / blank for unresolvable tokens and U+FEFF", () => {
+  it("returns null / blank for unresolvable tokens; a byte mark belongs to a token, not to a page title", () => {
     expect(resolve("Some Page")).toBeNull();
     expect(resolve("")).toBeNull();
     expect(resolve("garbage")).toBeNull();
     expect(previewDate("\uFEFFtoday", TODAY)).toBe("");
     expect(previewDate("today\uFEFF", TODAY)).toBe("");
-    expect(previewDate("\uFEFFJun 16th, 2026", TODAY)).toBe("");
+    expect(previewDate("\uFEFFJun 16th, 2026", TODAY)).toBe("Jun 16th, 2026");
   });
 
   it("rejects impossible calendar dates and handles negative / low years", () => {
