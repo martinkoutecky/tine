@@ -18,7 +18,6 @@ IpcCallArgs
 IpcPayload
 LoadGraphResult
 ManagedPlugin  # why: moved to its owner; batch/unit-finish-19a-moves
-OPTIONAL_METHODS  # why: shared optional backend member set read by src/backends/; batch/unit-finish-19a-lower
 PUBLISHED_META_NAME  # why: pure published-export meta flag owned by interface/publishedFlags; batch/unit-finish-19a-lower
 PdfAssetSource  # why: moved with pdfAssetSource.ts to its owner, named by pdf; batch/unit-finish-19a-moves
 PluginRegistryCacheEnvelope  # why: browser mock registry cache type moved to src/backends/; batch/unit-finish-19a-lower
@@ -30,6 +29,7 @@ RegistryTheme  # why: moved to its owner; batch/unit-finish-19a-moves
 TypedCall
 backend
 base64ToBytes
+browserMember  # why: shared optional backend member set read by src/backends/; batch/unit-finish-19a-lower
 browserPlatform
 clipboardSizeAllowed  # why: moved with clipboardImage.ts to its owner, named by editor; batch/unit-finish-19a-moves
 coalescedRead
