@@ -14,14 +14,14 @@ export function propertyKeyCanCreate(key: string, format: "md" | "org", allowFol
 type Property = readonly [key: string, value: string];
 const snapshots = new WeakMap<readonly Property[], ReadonlyMap<string, Property>>();
 
-/** Identity to first authored entry. O(key bytes) on the first read of a snapshot, O(1) on reuse. */
+/** Index the core's projected fields. O(key bytes) on the first read of a snapshot, O(1) on reuse. */
 export function propertiesByIdentity(properties: readonly Property[]): ReadonlyMap<string, Property> {
   const cached = snapshots.get(properties);
   if (cached) return cached;
   const entries = new Map<string, Property>();
   const identities = propertyKeyIdentities(properties.map(([key]) => key));
   for (const [index, identity] of identities.entries()) {
-    if (!entries.has(identity)) entries.set(identity, properties[index]);
+    if (identity !== "id" || !entries.has("id")) entries.set(identity, properties[index]);
   }
   snapshots.set(properties, entries);
   return entries;

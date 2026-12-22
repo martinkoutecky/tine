@@ -56,12 +56,11 @@ export function isAggregateFn(value: string): value is AggregateFn {
 export interface AggregateSegment { readonly keyStart: number; readonly keyEnd: number; readonly fn: string }
 const BARE_QUERY_COUNT: AggregateSegment = { keyStart: 0, keyEnd: 0, fn: "count" };
 const SPACE = /\s/;
-const QUERY_AGGREGATE_FNS: readonly string[] = ["count", "sum", "avg"];
 
 /** Decode one stored aggregate segment, O(segment bytes), retaining spelling
- * and key spans for lossless rename. Sheet maps accept lowercase sheet functions;
- * query lists accept count/sum/avg and bare count, preserving duplicates. Rename
- * owns the union (case-insensitive) and leaves unreadable segments to its caller.
+ * and key spans for lossless rename. Sheet maps accept lowercase sheet functions.
+ * A query list (bare count, duplicates) and a rename get any function: the sheet
+ * codecs know a query's. Unreadable segments are left to the caller.
  * These are codecs for property VALUES, never readers of Logseq structure. */
 export function decodeAggregateSegment(segment: string, policy: "sheet" | "query" | "rename"): AggregateSegment | null {
   if (policy === "query" && segment.trim().toLowerCase() === "count")
@@ -73,14 +72,10 @@ export function decodeAggregateSegment(segment: string, policy: "sheet" | "query
   while (keyEnd > keyStart && SPACE.test(segment[keyEnd - 1])) keyEnd--;
   while (fnStart < fnEnd && SPACE.test(segment[fnStart])) fnStart++;
   while (fnEnd > fnStart && SPACE.test(segment[fnEnd - 1])) fnEnd--;
+  // Rust `parse_col_aggregate_segment` trims both sides of '='; the shared
+  // golden tests/fixtures/i12-col-aggregates-golden.json pins this policy.
   const fn = segment.slice(fnStart, fnEnd);
-  const normalized = fn.toLowerCase();
-  if (policy === "query") {
-    // Rust `parse_col_aggregate_segment` trims both sides of '='; the shared
-    // golden tests/fixtures/i12-col-aggregates-golden.json pins this policy.
-    if (!QUERY_AGGREGATE_FNS.includes(normalized)) return null;
-  } else if (keyStart === keyEnd || (!isAggregateFn(normalized) && !(policy === "rename" && normalized === "avg"))
-    || (policy === "sheet" && fn !== normalized)) return null;
+  if ((policy !== "query" && keyStart === keyEnd) || (policy === "sheet" && !isAggregateFn(fn))) return null;
   return { keyStart, keyEnd, fn };
 }
 
@@ -269,7 +264,7 @@ export function sheetConfig(props: readonly [string, string][]): SheetConfig {
   let filter: string | null = null;
 
   for (const [rawKey, rawValue] of props) {
-    const key = rawKey.trim().toLowerCase();
+    const key = propertyKeyIdentities([rawKey])[0];
     const value = rawValue.trim();
     if (key === "tine.view") {
       const lower = value.toLowerCase();

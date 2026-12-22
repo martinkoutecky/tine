@@ -177,6 +177,7 @@ pub fn tine_text::block_regions::BlockRegions::id_change<'a>(&'a self, &str, &st
 pub fn tine_text::block_regions::BlockRegions::strip_primary_id(&self, &str, bool) -> alloc::string::String
 impl tine_text::block_regions::BlockRegions
 pub fn tine_text::block_regions::BlockRegions::page_properties(&self) -> impl core::iter::traits::iterator::Iterator<Item = &tine_text::block_regions::Property>
+pub fn tine_text::block_regions::BlockRegions::page_values(&[impl core::convert::AsRef<str>], bool, bool) -> (alloc::vec::Vec<(alloc::string::String, alloc::string::String)>, core::option::Option<(&'static str, alloc::string::String)>)
 impl core::clone::Clone for tine_text::block_regions::BlockRegions
 pub fn tine_text::block_regions::BlockRegions::clone(&self) -> tine_text::block_regions::BlockRegions
 impl core::cmp::PartialEq for tine_text::block_regions::BlockRegions
@@ -515,6 +516,8 @@ pub struct tine_text::doc::Document
 pub tine_text::doc::Document::org: bool
 pub tine_text::doc::Document::pre_block: core::option::Option<alloc::string::String>
 pub tine_text::doc::Document::roots: alloc::vec::Vec<tine_text::doc::DocBlock>
+impl tine_text::doc::Document
+pub fn tine_text::doc::Document::page_icon(&self) -> core::option::Option<alloc::string::String>
 impl core::clone::Clone for tine_text::doc::Document
 pub fn tine_text::doc::Document::clone(&self) -> tine_text::doc::Document
 impl core::cmp::Eq for tine_text::doc::Document
@@ -1142,6 +1145,7 @@ pub const tine_text::tine_keys::EXPORTS_MARKER: &str
 pub const tine_text::tine_keys::FAVORITES_MARKER: &str
 pub const tine_text::tine_keys::JOURNAL_SECTIONS_MARKER: &str
 pub const tine_text::tine_keys::LEGACY_KEY_ALIASES: &[(&str, &str)]
+pub const tine_text::tine_keys::PAGE_ICON_PROPERTIES: &[&str]
 pub fn tine_text::tine_keys::canonical_key(&str) -> alloc::string::String
 pub fn tine_text::tine_keys::spellings(&str) -> alloc::vec::Vec<&str>
 pub mod tine_text::vcs_markers
@@ -1294,6 +1298,8 @@ pub struct tine_text::Document
 pub tine_text::Document::org: bool
 pub tine_text::Document::pre_block: core::option::Option<alloc::string::String>
 pub tine_text::Document::roots: alloc::vec::Vec<tine_text::doc::DocBlock>
+impl tine_text::doc::Document
+pub fn tine_text::doc::Document::page_icon(&self) -> core::option::Option<alloc::string::String>
 impl core::clone::Clone for tine_text::doc::Document
 pub fn tine_text::doc::Document::clone(&self) -> tine_text::doc::Document
 impl core::cmp::Eq for tine_text::doc::Document

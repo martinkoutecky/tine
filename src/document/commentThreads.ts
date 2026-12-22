@@ -2,7 +2,7 @@
 // OG sees ordinary child bullets on disk; in Tine every descendant of a comment
 // belongs to that annotation, even when an external editor nested it by hand.
 import { doc, formatForBlock, blockIsOpaqueSheetView, onBlockRawChanged } from "./model";
-import { isCommentBlock, COMMENT_DATE_KEY, facetsOf } from "../text";
+import { isCommentBlock, COMMENT_DATE_KEY, facetsOf, propertiesByIdentity } from "../text";
 import { parserReady } from "../text/parse";
 import type { Format } from "../types";
 import { createComputed, createRoot, createSignal, onCleanup, untrack, type Accessor } from "solid-js";
@@ -83,7 +83,7 @@ export function datedThreadRoot(id: string): string | null {
 /** Read the message marker from parser facets, including hand-written dates. */
 export function hasMessageDate(id: string): boolean {
   const n = doc.byId[id];
-  return !!n && facetsOf(n.raw, formatForBlock(id)).properties.some(([key]) => key.toLowerCase() === COMMENT_DATE_KEY);
+  return !!n && propertiesByIdentity(facetsOf(n.raw, formatForBlock(id)).properties).has(COMMENT_DATE_KEY);
 }
 
 /** The editable outline containing this block: null for the main outline,

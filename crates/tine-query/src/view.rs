@@ -14,16 +14,18 @@ use crate::ir::{
 /// The property namespace §7.6 persists the view under.
 const VIEW_PROPERTY_PREFIX: &str = "tine.";
 
-/// A `tine.<name>` property EXACTLY as it stands, first normalized occurrence
+/// A `tine.<name>` property EXACTLY as it stands, last normalized occurrence
 /// wins. `Some("")` is a present-but-empty value and is deliberately distinct
 /// from `None`: an empty `tine.columns::`/`tine.group-field::` is an explicit
 /// statement, not a gap.
 fn raw_property<'a>(block_properties: &'a [(String, String)], name: &str) -> Option<&'a str> {
     let wanted = format!("{VIEW_PROPERTY_PREFIX}{name}");
-    block_properties
-        .iter()
-        .find(|(key, _)| tine_base::property_key::fold_property_key(key) == wanted)
-        .map(|(_, value)| value.as_str())
+    crate::sort::field_value(
+        block_properties
+            .iter()
+            .map(|(k, v)| (k.as_str(), v.as_str())),
+        &wanted,
+    )
 }
 
 /// The same read, trimmed, with a blank value treated as absent — the reading
@@ -91,7 +93,7 @@ fn column_list(value: &str) -> Option<Vec<Field>> {
 }
 
 /// SPEC §7.6 + P5A precedence for the visible columns of a query block, read
-/// from its normalized block properties (first occurrence of a key wins, as
+/// from its normalized block properties (last occurrence of a key wins, as
 /// every other reader here does).
 ///
 ///  1. `tine.columns` PRESENT → its own answer, and nothing behind it.

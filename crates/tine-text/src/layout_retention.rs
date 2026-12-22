@@ -40,11 +40,16 @@ pub enum SaveError {
 /// valid, falls back to full serialization when retention declines, preserves
 /// disk bytes on equal parses (A5), and enforces the Org read-only firewall.
 /// Writes the typed text without refusing for block structure (D-20261219-TXS).
+/// The file's byte order mark stays. A Markdown page that would not read back as
+/// `doc` parts its definition lists from the blocks after them
+/// ([`doc::part_definition_lists`]) and is rendered once more.
 pub fn save_page(
     doc: &mut Document,
     org: bool,
     base: Option<(&str, &Document, &SerializeOpts)>,
 ) -> Result<(String, Document), SaveError> {
+    let (mark, source) = crate::byte_mark(base.map_or("", |(s, _, _)| s));
+    let base = base.map(|(_, old, opts)| (source, old, opts));
     let first = doc.roots.first().map(|f| (f.raw(), !f.children.is_empty()));
     let existing = base.map(|(s, _, _)| s);
     let no_pre = base.is_none_or(|(_, d, _)| d.pre_block.as_deref().unwrap_or("").is_empty());
@@ -54,16 +59,22 @@ pub fn save_page(
     if !org {
         let default_opts = SerializeOpts::default();
         let opts = base.map_or(&default_opts, |(_, _, o)| o);
-        let (content, reparsed) = base
-            .and_then(|(s, old, o)| serialize(doc, s, old, o))
-            .unwrap_or_else(|| {
-                record_serialization();
-                let c = line_endings::restore(doc::serialize_with(doc, opts), existing);
-                let (r, _) = parse_page(tine_base::format::Format::Md, &c, false);
-                (c, r)
-            });
+        let render = |doc: &Document| {
+            base.and_then(|(s, old, o)| serialize(doc, s, old, o))
+                .unwrap_or_else(|| {
+                    record_serialization();
+                    let c = line_endings::restore(doc::serialize_with(doc, opts), existing);
+                    let (r, _) = parse_page(tine_base::format::Format::Md, &c, false);
+                    (c, r)
+                })
+        };
+        let (mut content, mut reparsed) = render(doc);
+        if reparsed.roots != doc.roots && doc::part_definition_lists(&mut doc.roots, false) {
+            (content, reparsed) = render(doc);
+        }
         let keep = base.filter(|(s, old, _)| *s != content && **old == reparsed);
-        return Ok((keep.map_or(content, |(s, _, _)| s.to_string()), reparsed));
+        let content = keep.map_or(&*content, |(s, _, _)| s);
+        return Ok((mark.to_owned() + content, reparsed));
     }
     let mut content = None;
     if let Some((source, old, _)) = base {
@@ -82,7 +93,7 @@ pub fn save_page(
         content = restore_org(content, doc, s, old);
     }
     let (reparsed, _) = parse_page(tine_base::format::Format::Org, &content, false);
-    Ok((content, reparsed))
+    Ok((mark.to_owned() + &content, reparsed))
 }
 
 /// Serialize a Markdown `doc` reusing `source`'s physical lines for every block

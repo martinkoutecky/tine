@@ -952,6 +952,7 @@ pub struct tine_names::rename::RenameMap
 impl tine_names::rename::RenameMap
 pub fn tine_names::rename::RenameMap::days(&self) -> core::option::Option<&tine_config::date::JournalFormat>
 pub fn tine_names::rename::RenameMap::is_empty(&self) -> bool
+pub fn tine_names::rename::RenameMap::list_files<'a>(&mut self, impl core::iter::traits::iterator::Iterator<Item = &'a str>)
 pub fn tine_names::rename::RenameMap::map_link(&self, &tine_names::link::FileLink) -> core::option::Option<core::result::Result<alloc::string::String, tine_names::rename::SiteRefusal>>
 pub fn tine_names::rename::RenameMap::map_name(&self, &str) -> core::option::Option<alloc::borrow::Cow<'_, str>>
 pub fn tine_names::rename::RenameMap::map_prefix(&self, &str) -> core::option::Option<(&str, usize)>

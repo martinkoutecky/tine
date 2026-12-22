@@ -1,5 +1,6 @@
 import { For, Show, createComputed, createEffect, createSignal, createUniqueId, on, onCleanup, type JSX } from "solid-js";
 import { VIEW_KINDS, type AggFn, type ViewSettings } from "./index";
+import { QUERY_AGGREGATE_FNS } from "../sheet";
 import type { RegistryAccess } from "./querySheetParts";
 import { QueryVocabularyPicker, displayFieldEntries, type DisplaySlot } from "./QueryVocabularyPicker";
 import { registerTransientLayer } from "../actions";
@@ -156,9 +157,8 @@ export function QueryDisplay(props: {
           (to) => apply({ aggregates: move(view().aggregates ?? [], index(), to) }),
           () => apply({ aggregates: (view().aggregates ?? []).filter((_, i) => i !== index()) }),
           <button class="settings-btn" type="button" onClick={() => {
-            const cycle: AggFn[] = ["count", "sum", "avg"];
             apply({ aggregates: (view().aggregates ?? []).map(([f, a], i) => i === index()
-              ? [f, cycle[(cycle.indexOf(a) + 1) % cycle.length]] : [f, a]) });
+              ? [f, QUERY_AGGREGATE_FNS[(QUERY_AGGREGATE_FNS.indexOf(a) + 1) % QUERY_AGGREGATE_FNS.length]] : [f, a]) });
           }}>{aggregateLabel(fn)}</button>)}
         </For>
         <button class="settings-btn" type="button" onClick={() => apply({ aggregates: [...view().aggregates ?? [], ["", "count"]] })}>{t("query-query-display-count")}</button>

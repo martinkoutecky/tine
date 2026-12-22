@@ -29,7 +29,8 @@ import { macroTextDialect, sourceOptions, sourceOriginal, sourcePrintDialect, ty
 import { editEdnTitle, readEdnOptions } from "../render/edn";
 import { queryListOptions } from "../render/queryListOptions";
 import { columnKey, compareCells, defaultHostColumns, hostColumns, hostSort, type TableSort } from "./legacyQueryTable";
-import { formatMacroLiteral, formatQueryMacro, queryMacroExtent, queryMacroExtents, type MacroExtent, QUERY_MACRO_NAMES, facetsOf } from "../text";
+import { formatMacroLiteral, formatQueryMacro, queryMacroExtent, queryMacroExtents, type MacroExtent, QUERY_MACRO_NAMES, facetsOf, propertiesByIdentity } from "../text";
+import { propertyKeyNorm } from "../propertyKey";
 import { authoredBlockExcerpt } from "../render/block";
 import { sheetConfig, SheetTable, SheetBoard, SheetContainer, formulasOf } from "../sheet";
 import { QueryResultSections } from "./QueryResultSections";
@@ -210,17 +211,13 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
     }
     return props.hostRaw ? facetsOf(props.hostRaw.raw, props.hostRaw.format).properties : [];
   }, [], { equals: sameJson });
-  /** One host property, matched case-insensitively like `blockProperty`. */
-  const hostProperty = (key: string): string | null => {
-    const lower = key.toLowerCase();
-    const found = hostAllProperties().find(([k]) => k.toLowerCase() === lower);
-    return found ? found[1].trim() : null;
-  };
+  /** One host property, as `blockProperty` reads it. */
+  const hostProperty = (key: string) => propertiesByIdentity(hostAllProperties()).get(key)?.[1].trim() ?? null;
   const hostProperties = createMemo<[string, string][]>(
     () => hostAllProperties().filter(([key]) => {
-      const lower = key.toLowerCase();
-      if (lower === "tine.breadcrumbs") return false; // Presentation-only: toggling needs no engine read.
-      return lower.startsWith("tine.") || lower === "query-table";
+      const name = propertyKeyNorm(key);
+      if (name === "tine.breadcrumbs") return false; // Presentation-only: toggling needs no engine read.
+      return name.startsWith("tine.") || name === "query-table";
     }),
     [], { equals: sameJson });
   const parseRequest = createMemo<ReadingRequest | undefined>(
@@ -250,7 +247,7 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
     withUndoUnit("query:breadcrumbs", [node.page], () => setBlockProperty(blockId, "tine.breadcrumbs", shown ? null : "false"));
   };
   const bothKinds = (): boolean =>
-    hostProperties().some(([key, value]) => key.toLowerCase() === RESULT_KINDS_PROPERTY && value.trim().toLowerCase() === PAGES_AND_BLOCKS);
+    hostProperties().some(([key, value]) => propertyKeyNorm(key) === RESULT_KINDS_PROPERTY && value.trim().toLowerCase() === PAGES_AND_BLOCKS);
   const setBothKinds = (on: boolean) => {
     const blockId = props.blockId;
     const node = blockId ? docNode(blockId) : undefined;
@@ -310,8 +307,7 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
     // These renderer-only properties must also travel to the generated home.
     // They do not belong to parseQuery's key (query-table itself does).
     const legacyDisplay = hostAllProperties()
-      .filter(([key]) => displayKeys.includes(key)
-        || key.toLowerCase() === "tine.breadcrumbs");
+      .filter(([key]) => [...displayKeys, "tine.breadcrumbs"].includes(propertyKeyNorm(key)));
     return { argument: arg(), dialect: macroTextDialect(macroName()),
       properties: [...hostProperties(), ...legacyDisplay],
       currentPage: executionContext()?.current_page,
@@ -574,7 +570,7 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
    *  they are written to the block's `tine.*` properties in the same undo unit
    *  (§4.3 Y2). Only facts the block does not already spell are written. */
   const materializeView = (blockId: string, view: ViewSettings, dialect: QueryPrintDialect) => {
-    const spelled = new Set(hostProperties().map(([key]) => key.toLowerCase().replace(/^tine\.group-by$/, "tine.group-field")));
+    const spelled = new Set(hostProperties().map(([key]) => propertyKeyNorm(key).replace(/^tine\.group-by$/, "tine.group-field")));
     const textKeeps = dialect === "og";
     const writes: [string, string | undefined][] = [
       ["tine.sort", !textKeeps && view.sort?.length ? view.sort.map(([f, d]) => `${f} ${d}`).join("; ") : undefined],

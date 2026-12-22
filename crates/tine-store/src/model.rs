@@ -81,9 +81,7 @@ use tine_config::date::JournalDate;
 use tine_config::date::JournalFormat;
 use tine_config::{Config, FileNameFormat};
 use tine_files::{directory_durability, path_identity::canonical_existing_path};
-use tine_index::model::{
-    ref_groups_estimated_bytes, BoundedRefGroups, PageDto, ReferenceKind, PAGE_ICON_PROPERTIES,
-};
+use tine_index::model::{ref_groups_estimated_bytes, BoundedRefGroups, PageDto, ReferenceKind};
 #[cfg(test)]
 use tine_index::model::{AssetInfo, BlockDto, GraphMeta, RefGroup, SyncConflict};
 use tine_index::projection::{assign_doc_runtime_ids, block_to_dto};

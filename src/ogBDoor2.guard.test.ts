@@ -12,7 +12,7 @@ describe("OG-B-DOOR2 shared-answer boundaries", () => {
     const icons = read("crates/tine-store/src/model/page_icons.rs");
     expect(coreProps, "I-12: imitate block_regions::parse_document; no page-property raw selector").toContain("block_regions::parse_document");
     expect(props, "I-12: the store asks tine_text::page_header, it does not re-derive").toContain("tine_text::page_header::page_property_lines");
-    expect(icons, "I-12: icons use page_property_lines with the actual file format").toContain("page_property_lines");
+    expect(icons, "I-12: the icon index takes the icon the page header names").toContain("doc.page_icon()");
     for (const source of [coreProps, props, icons]) expect(source).not.toMatch(/\.lines\(|parse_property_line|strip_prefix\(/);
     expect(read("crates/tine-store/src/query.rs")).not.toContain("fn org_property_line");
     expect(read("crates/tine-text/src/reference_evidence.rs")).not.toContain("fn property_values");

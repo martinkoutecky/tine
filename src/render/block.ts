@@ -43,7 +43,7 @@ export function isPropertyLine(line: string): boolean {
 }
 
 /** A page-property text's properties as `[key, value]` pairs, in file order,
- *  duplicates kept. The grammar is text/properties.ts `pagePropertyEntries`
+ *  one value per field. The grammar is text/properties.ts `pagePropertyEntries`
  *  (fence-aware Markdown header; Org `#+KEY:` directives and `:PROPERTIES:`
  *  drawer lines, keys lowercased), the one answerer every page-property reader
  *  derives from. Cost O(text). */
@@ -72,7 +72,7 @@ function isQuotedPagePropertyValue(value: string): boolean {
 export function propertyValueFace(key: string, value: string, format: Format, linkable: readonly string[]): string[] | "literal" | "icon" | "inline" {
   const quoted = isQuotedPagePropertyValue(value);
   const names = isLinkablePropertyKey(key, linkable) && !quoted ? linkable_property_names(value, format === "org") : [];
-  return names.length ? names : PAGE_ICON_PROPERTIES.includes(key.toLowerCase()) ? "icon" : quoted ? "literal" : "inline";
+  return names.length ? names : PAGE_ICON_PROPERTIES.includes(propertyKeyNorm(key)) ? "icon" : quoted ? "literal" : "inline";
 }
 
 /** Normalize one implicit page value for alias resolution / display. */

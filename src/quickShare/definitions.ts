@@ -12,6 +12,7 @@ import {
 } from "../document";
 import { SHARE_PROPERTY, ensureExportsPage, locateExportsPages } from "../exportsPage";
 import { formatMacroLiteral, queryMacroExtents } from "../text";
+import { propertyKeyNorm } from "../propertyKey";
 import { bindingOwner, ownedWhen, readOwned, type Owner, type WriteOwner } from "../owned";
 import type { PageKind } from "../types";
 import { COMMENTS_PROPERTY, stageExportComments } from "../comments";
@@ -151,7 +152,7 @@ export async function pendingShareMarkers(owner: Owner = bindingOwner()): Promis
   for (const group of answer.groups) {
     for (const block of group.blocks) {
       for (const [key, value] of block.properties ?? []) {
-        const id = key.toLowerCase() === SHARE_PROPERTY ? pendingRecordId(value.trim()) : null;
+        const id = propertyKeyNorm(key) === SHARE_PROPERTY ? pendingRecordId(value.trim()) : null;
         if (!id) continue;
         const pages = byId.get(id) ?? new Set<string>();
         pages.add(group.page);

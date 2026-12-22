@@ -189,9 +189,10 @@ pub fn block_property_key_formats(key: &str) -> u8 {
 }
 
 /// Formats accepting `identity` in place of a space-named sheet column's `key`.
-/// The caller supplies the shared fold. O(key bytes), with no allocation or parse.
+/// None when that is a built-in name: the column is the user's own. The caller
+/// supplies the shared fold. O(key bytes), with no allocation or parse.
 pub fn sheet_property_key_fallback_formats(key: &str, identity: &str) -> u8 {
-    if !key.contains(' ') || key.trim() != key {
+    if !key.contains(' ') || key.trim() != key || is_folded_og_built_in_property_key(identity) {
         return 0;
     }
     block_property_key_formats(identity)

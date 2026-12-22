@@ -25,7 +25,6 @@ PhraseSegment
 PropertyLeafTest
 PropertyOperatorId
 Query
-QueryAggFn
 QueryDisplayDraft
 QueryPrintDialect
 QueryReport

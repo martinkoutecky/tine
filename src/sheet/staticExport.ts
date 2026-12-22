@@ -1,5 +1,5 @@
 import { t } from "../i18n";
-import { isCommentBlock, facetsFromDto } from "../text";
+import { isCommentBlock, facetsFromDto, propertiesByIdentity } from "../text";
 // Static-export sheets (family 7). The Rust publisher hands the app one
 // `SheetInput` per `tine.view` block; this module answers it with a pure DATA
 // fragment (`SheetExport`) computed by the SAME functions the live views call
@@ -54,7 +54,7 @@ function tableBody(input: SheetInput, cfg: ReturnType<typeof sheetConfig>, rows:
   // A query sheet shows the query's own `columns` when it names any; otherwise
   // the observed fields, with the page column (the live SheetTable's `fields`).
   const selected = input.query?.view.columns;
-  const explicitColumns = !!selected?.length || facetsFromDto(input.owner).properties.some(([key]) => ["tine.columns", "tine.block-columns"].includes(key.trim().toLowerCase()));
+  const explicitColumns = !!selected?.length || ["tine.columns", "tine.block-columns"].some((key) => propertiesByIdentity(facetsFromDto(input.owner).properties).has(key));
   const fields = tableFieldOrder(fieldIdsForRecords(kept, !!input.query), [], cfg.fields.map((s) => s.field), [...formulas.keys()].map(formulaFieldId));
   const requested = explicitColumns ? tableFieldOrder([], [], (selected ?? []).map(queryColumnFieldId), []) : null;
   const columns = [...(requested ? selectedTableFields(fields, requested) : fields)];

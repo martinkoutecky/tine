@@ -1,6 +1,8 @@
 import type { PageKind } from "../types";
 import type { PageRow } from "./queryIr";
 import type { ViewKind } from "../interface/ipc.gen";
+import { propertiesByIdentity } from "../text";
+import { propertyKeyNorm } from "../propertyKey";
 
 /** The choices used by the route normalizer and the view pickers. */
 export const VIEW_KINDS = ["search", "list", "table", "board"] as const satisfies readonly ViewKind[];
@@ -26,6 +28,5 @@ export function pageRowFieldValue(
   if (name === "kind") return page.kind === "journal" ? "Journal" : "Page";
   if (name === "day" || name === "journal-day" || name === "journal_day")
     return String(row?.journal_day ?? fallbackDay ?? "");
-  const key = name.trim().toLowerCase();
-  return row?.properties.find(([property]) => property.trim().toLowerCase() === key)?.[1] ?? "";
+  return propertiesByIdentity(row?.properties ?? []).get(propertyKeyNorm(name))?.[1] ?? "";
 }

@@ -124,8 +124,9 @@ export function editorClipboard(ctx: EditorClipboardAdapter) {
       } : undefined);
       else handled = pasteText(e, text, html, insertPlain);
       // The redraw cancels the browser's composition without an event; unreported, Enter would stay with the keyboard.
-      // Queued after the insertion's own redraw: the end stores the text on screen.
-      if (composing) queueMicrotask(() => editor?.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true })));
+      // Queued after the insertion's own redraw: the end stores the text on screen. `detail` 1 (a browser's is 0) says that
+      // the text at the caret was pasted: the rules for composed text leave it as it is.
+      if (composing) queueMicrotask(() => editor?.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, detail: 1 })));
       return handled;
     };
     if (flavors.text || flavors.hasFiles || !data?.types.includes("text/plain")) return land(raw ? plain : flavors.text, flavors.text !== plain);

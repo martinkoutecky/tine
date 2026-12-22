@@ -395,7 +395,7 @@ or is killed while its write stands in line does not cancel it: the write can la
   or `--journal` / `--journal=DATE` instead of `--page`. Exactly one page/journal target is
   required; the page must already exist. Wire args: `page` or `journal`, `key`, `value`
   (null removes), optional `rev`, `run`, `author` as for block writes. Uses the app's page-property
-  editor: replace the first case-insensitive match in place, remove duplicates, prepend new keys,
+  editor: give every line of the property the value in place (a value it already has writes nothing), prepend new keys,
   preserve other properties and preamble prose. Markdown writes `key:: value`; Org writes
   `#+key: value` for a new key and preserves existing drawer/directive placement.
   Blank values remove, as in the app. Tags, alias and title use the existing page identity rules.

@@ -38,11 +38,9 @@ describe("Sheet field rename planner", () => {
 
   it("keeps Unicode Org properties and multibyte CRLF source offsets lossless", () => {
     const raw = "Žluťoučký\r\n:PROPERTIES:\r\n  :qty: 2\r\n  :café: note\r\n:END:";
-    expect(renameCanonicalPropertyKey(raw, "org", "qty", "amount")).toEqual({
-      ok: true, count: 1, raw: raw.replace(":qty:", ":amount:") });
+    expect(renameCanonicalPropertyKey(raw, "org", "qty", "amount")).toBe(raw.replace(":qty:", ":amount:"));
     const md = "Žluťoučký\r\nqty:: 2\r\ncafé:: note";
-    expect(renameCanonicalPropertyKey(md, "md", "qty", "amount")).toEqual({
-      ok: true, count: 1, raw: md.replace("qty::", "amount::") });
+    expect(renameCanonicalPropertyKey(md, "md", "qty", "amount")).toBe(md.replace("qty::", "amount::"));
   });
 
   it("round-trips an Org owner and rows with canonical facet verification", () => {
@@ -68,11 +66,7 @@ describe("Sheet field rename planner", () => {
       "```",
       "tail:: kept",
     ].join("\n");
-    expect(renameCanonicalPropertyKey(md, "md", "Occurrence", "OCC")).toEqual({
-      ok: true,
-      count: 1,
-      raw: md.replace("Occurrence:: 2", "OCC:: 2"),
-    });
+    expect(renameCanonicalPropertyKey(md, "md", "Occurrence", "OCC")).toBe(md.replace("Occurrence:: 2", "OCC:: 2"));
 
     const org = [
       "Row",
@@ -83,11 +77,7 @@ describe("Sheet field rename planner", () => {
       ":END:",
       "Occurrence:: body",
     ].join("\n");
-    expect(renameCanonicalPropertyKey(org, "org", "Occurrence", "OCC")).toEqual({
-      ok: true,
-      count: 1,
-      raw: org.replace(":Occurrence:", ":OCC:"),
-    });
+    expect(renameCanonicalPropertyKey(org, "org", "Occurrence", "OCC")).toBe(org.replace(":Occurrence:", ":OCC:"));
   });
 
   it("rewrites only exact field AST nodes through nested unary/binary/call/member expressions", () => {
@@ -204,9 +194,9 @@ describe("Sheet field rename planner", () => {
 
   it.each([
     ["builtin", "state", "built-in"],
-    ["declared", "severity", "declared"],
-    ["observed", "note", "already has"],
-    ["case-insensitive row", "NOTE", "already has"],
+    ["declared", "severity", "severity is already used in the table's columns"],
+    ["observed", "note", 'note is already used in "Row"'],
+    ["other spelling in a row", "NOTE", 'note is already used in "Row"'],
   ])("rejects a %s collision", (_label, newName, message) => {
     const result = planSheetFieldRename({
       rowSource: "children",
@@ -238,7 +228,7 @@ describe("Sheet field rename planner", () => {
     expect(result.plan.rows[0].raw).toContain("Occurrence:: 2");
   });
 
-  it("rejects duplicate case-insensitive config keys, local formula variants, and duplicate row keys", () => {
+  it("rejects duplicate case-insensitive config keys, and local formula variants", () => {
     const common = {
       rowSource: "children" as const,
       ownerWritable: true,
@@ -255,11 +245,6 @@ describe("Sheet field rename planner", () => {
       ...common,
       owner: source("table", "Table\ntine.fields:: occurrence=number\ntine.formula.rpn:: occurrence\nTINE.FORMULA.rpn:: occurrence"),
       rows: [],
-    })).toMatchObject({ ok: false });
-    expect(planSheetFieldRename({
-      ...common,
-      owner: source("table", "Table\ntine.fields:: occurrence=number"),
-      rows: [source("r1", "Row\noccurrence:: 1\noccurrence:: 2")],
     })).toMatchObject({ ok: false });
   });
 
@@ -317,4 +302,27 @@ it("I-12: planSheetFieldRename preserves ordered query aggregates through the sh
     rows: [source("row", "Row\ncost:: 2")], oldField: "prop:cost", newName: "price" });
   expect(result.ok).toBe(true);
   if (result.ok) expect(result.plan.ownerRaw).toContain("tine.col-aggregates:: count;prop:price=sum;prop:price=avg;unrelated");
+});
+
+const plan = (table: string, rows: string[], newName: string, oldField = "due_date") => planSheetFieldRename({ rowSource: "children", ownerWritable: true, schemaHome: "block",
+  owner: source("table", `Table\n${table}`), rows: rows.map((raw, i) => source(`r${i}`, raw)), oldField: `prop:${oldField}`, newName });
+
+it("refuses a name that would make two fields one, and names where", () => {
+  expect(plan("tine.fields:: due_date=text", ["One\ndue_date:: 1\nwhen:: x", "Two\nWhen:: y", "Three\nwhen:: z", "Four\nwhen:: z"], "when"))
+    .toEqual({ ok: false, error: 'when is already used in "One", "Two", "Three" and 1 more. No fields were renamed.' });
+  // The column shows the other spelling's rows too, and a rename would drop them from it.
+  expect(plan("tine.fields:: due_date=text", ["One\ndue_date:: 1", "Two\ndue-date:: 2"], "when"))
+    .toEqual({ ok: false, error: 'due-date is already used in "Two". No fields were renamed.' });
+  expect(plan("tine.fields:: due_date=text; due-date=strange", [], "when"))
+    .toEqual({ ok: false, error: "due-date is already used in the table's columns. No fields were renamed." });
+});
+
+it("renames a field written twice in both places, and leaves a same-named line of a quote or list", () => {
+  const result = plan("tine.fields:: due_date=text", ["One\ndue_date:: 1\nBody\ndue_date:: 2\n> due_date:: quoted\n\n* item\n  due_date:: inner"], "when");
+  expect(result.ok && result.plan.rows).toEqual([{ id: "r0", raw: "One\nwhen:: 1\nBody\nwhen:: 2\n> due_date:: quoted\n\n* item\n  due_date:: inner" }]);
+});
+
+it("renames the field where a formula, filter or group names it in another spelling", () => {
+  const result = plan("tine.fields:: qty=number\ntine.formula.f:: Qty * 2\ntine.filter:: QTY > 1\ntine.group-by:: prop:Qty", [], "price", "qty");
+  expect(result.ok && result.plan.ownerRaw).toBe("Table\ntine.fields:: price=number\ntine.formula.f:: price * 2\ntine.filter:: price > 1\ntine.group-by:: prop:price");
 });

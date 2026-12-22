@@ -1367,7 +1367,8 @@ fn block_edit_identity_ignores_a_nonprimary_id_lookalike() {
     let file = graph.root.join("pages/lookalike.org");
     let raw = format!("one\nbody\n:PROPERTIES:\n:id: {UUID}\n:END:");
     let regions = tine_text::block_regions::parse(&raw, true);
-    assert!(regions.property("id").is_some());
+    assert!(regions.properties.iter().any(|p| p.key == "id"));
+    assert!(regions.property("id").is_none());
     assert!(regions.id.is_none());
     std::fs::write(&file, format!("* {raw}\n")).unwrap();
     graph.store.refresh(tine_store::Depth::Bytes).unwrap();

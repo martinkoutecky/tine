@@ -85,7 +85,7 @@ it("saves cell edits, clears and additions with the intended property spelling",
       ["    Status:: open\n", "done", "    Status:: done\n"],
       ["    Status:: done\n", "", ""],
       ["", "open", "    status:: open\n"],
-      ["    Status:: open\n    status:: shadow\n", "done", "    Status:: done\n    status:: shadow\n"],
+      ["    Status:: open\n    status:: shadow\n", "done", "    Status:: done\n    status:: done\n"],
     ]) {
       const fixturePage = await openFixture(peer, file(before));
       expect(ensurePageLoaded({ ...fixturePage.dto, id: path })).toBeNull();

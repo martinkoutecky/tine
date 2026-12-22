@@ -225,7 +225,7 @@ describe("D-20261030-EMB: root fold per host page, source fold as the fallback",
     },
   );
 
-  it("opening an embed with duplicate true rows leaves one explicit false", async () => {
+  it("opening an embed with duplicate true rows makes every row false", async () => {
     const { graph, read } = await openHostFile("md", ["collapsed:: true", "collapsed:: true"]);
     try {
       load({ A: read().blocks[0] });
@@ -234,7 +234,7 @@ describe("D-20261030-EMB: root fold per host page, source fold as the fallback",
         expect(await childVisible(root)).toBe(false);
         (await rootRow(root)).querySelector<HTMLButtonElement>(":scope > .block-main .collapse-toggle")!.click();
         expect(await childVisible(root)).toBe(true);
-        expect(doc.byId["host-A"].raw).toBe("{{embed ((target))}}\ncollapsed:: false");
+        expect(doc.byId["host-A"].raw).toBe("{{embed ((target))}}\ncollapsed:: false\ncollapsed:: false");
       } finally { dispose(); }
     } finally { graph.free(); }
   });

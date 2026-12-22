@@ -23,6 +23,10 @@ pub const AUTHOR: &str = "tine.author";
 /// A folder export definition's destination (was the Beta-only `export::`).
 pub const EXPORT: &str = "tine.export";
 
+/// A page's icon properties, highest precedence first (D-20261018-IC1): Tine's own, then
+/// Logseq's. The first is the one Tine writes.
+pub const PAGE_ICON_PROPERTIES: &[&str] = &["tine.icon", "icon"];
+
 /// The Favorites arrangement page's marker (stable wrote `tine/favorites`).
 pub const FAVORITES_MARKER: &str = "tine.favorites";
 /// Today's sections page's marker (stable wrote `tine/journal-sections`).

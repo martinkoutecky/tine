@@ -1,4 +1,4 @@
-//! Table and board cells edit the first authored line of a property.
+//! Table and board cells edit every matching line of a property.
 
 use tine_text::block_regions::{edit, Edit};
 
@@ -111,7 +111,7 @@ fn a_space_named_cell_adds_its_folded_key_without_changing_other_bytes() {
 }
 
 #[test]
-fn a_cell_edits_only_the_first_line_when_a_row_holds_both_spellings() {
+fn a_cell_edits_both_lines_when_a_row_holds_both_spellings() {
     // One Markdown node and one Org drawer holding both spellings, in both
     // source orders; both columns, Set and Clear.
     for nl in NEWLINES {
@@ -125,14 +125,10 @@ fn a_cell_edits_only_the_first_line_when_a_row_holds_both_spellings() {
                 for key in [first, second] {
                     assert_eq!(
                         edit(&raw, org, cell(key, Some("yes"))),
-                        Ok(raw.replacen("true", "yes", 1))
+                        Ok(raw.replace("true", "yes").replace("false", "yes"))
                     );
-                    let line = if org {
-                        format!(":{first}: true{nl}")
-                    } else {
-                        format!("{first}:: true{nl}")
-                    };
-                    assert_eq!(edit(&raw, org, cell(key, None)), Ok(raw.replace(&line, "")));
+                    assert_eq!(edit(&raw, org, cell(key, Some("false"))), Ok(raw.clone()));
+                    assert_eq!(edit(&raw, org, cell(key, None)), Ok("Row".into()));
                 }
             }
         }
@@ -205,12 +201,25 @@ fn a_cell_without_another_spelling_writes_what_the_plain_edit_writes() {
 }
 
 #[test]
-fn a_cell_with_repeated_identical_spellings_only_edits_the_first() {
+fn a_space_named_column_never_writes_a_built_in_property() {
+    for key in ["Created At", "Custom Id", "Updated At", "Background Color"] {
+        for org in [false, true] {
+            assert_eq!(
+                edit("Row", org, cell(key, Some("x"))),
+                Err("Invalid property edit".into()),
+                "{key} {org}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_cell_with_repeated_identical_spellings_edits_all() {
     for nl in NEWLINES {
         let raw = format!("Row{nl}ready:: a{nl}ready:: b");
         assert_eq!(
             edit(&raw, false, cell("ready", Some("c"))),
-            Ok(format!("Row{nl}ready:: c{nl}ready:: b"))
+            Ok(format!("Row{nl}ready:: c{nl}ready:: c"))
         );
     }
 }
@@ -228,8 +237,7 @@ fn a_non_cell_edit_still_folds_case_and_an_invalid_key_keeps_its_error() {
 }
 
 #[test]
-fn the_gate_reads_only_the_region_the_write_touches() {
-    // An Org block's other drawers are not where its properties are written.
+fn both_top_level_drawers_are_edited_in_place() {
     let raw = "Row\n:PROPERTIES:\n:ready: false\n:END:\nBody\n:PROPERTIES:\n:Ready: x\n:END:";
     let spellings: Vec<_> = tine_text::block_regions::parse(raw, true)
         .properties
@@ -238,6 +246,10 @@ fn the_gate_reads_only_the_region_the_write_touches() {
         .collect();
     // Both drawers are parsed properties.
     assert_eq!(spellings, ["ready", "Ready"]);
+    assert_eq!(
+        edit(raw, true, cell("ready", Some("true"))),
+        Ok(raw.replace("false", "true").replace(": x", ": true"))
+    );
     assert_eq!(
         edit(raw, true, cell("ready", Some("true"))),
         edit(raw, true, plain("ready", Some("true")))

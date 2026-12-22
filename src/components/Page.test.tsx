@@ -128,13 +128,14 @@ function feedResponse(pages: PageDto[], patch: Partial<JournalFeedPage> = {}): J
 describe("F2 merge hidden rows on routed pages and journals", () => {
   for (const kind of ["page", "journal"] as const) {
     for (const format of ["md", "org"] as const) {
-      it.each(["Backspace", "Delete"])("%s drops absorbed state and preserves a referenced ID: " + kind + "/" + format, async (key) => {
+      it.each(["Backspace", "Delete"])("%s drops absorbed state but keeps its clock times and a referenced ID: " + kind + "/" + format, async (key) => {
         const name = kind === "journal" ? journalTitle(new Date()) : "Merge hidden rows";
         const uuid = "aaaaaaaa-0000-4000-8000-000000000001";
         const properties = format === "md"
           ? `heading:: true\ncard-repeats:: 5\nid:: ${uuid}`
           : `:PROPERTIES:\n:heading: true\n:card-repeats: 5\n:id: ${uuid}\n:END:`;
-        const gone = `two\n${properties}\n:LOGBOOK:\nCLOCK: [2026-10-21 Wed 09:00:00]\n:END:`;
+        const clocks = ":LOGBOOK:\nCLOCK: [2026-10-21 Wed 09:00:00]\n:END:";
+        const gone = `two\n${properties}\n${clocks}`;
         const dto: PageDto = { name, title: name, kind, pre_block: null, format, blocks: [
           { id: "f2-keep", raw: "one", children: [], collapsed: false },
           { id: "f2-gone", raw: gone, children: [], collapsed: false },
@@ -158,8 +159,8 @@ describe("F2 merge hidden rows on routed pages and journals", () => {
           editor.keydown({ key, bubbles: true, cancelable: true });
           expect(doc.byId["f2-gone"]).toBeUndefined();
           expect(doc.byId["f2-keep"].raw).toBe(format === "md"
-            ? `onetwo\nid:: ${uuid}`
-            : `onetwo\n:PROPERTIES:\n:id: ${uuid}\n:END:`);
+            ? `onetwo\nid:: ${uuid}\n${clocks}`
+            : `onetwo\n:PROPERTIES:\n:id: ${uuid}\n:END:\n${clocks}`);
           expect(resolveBlockRef(ref)).toBe("f2-keep");
           undo();
           expect(doc.byId["f2-gone"].raw).toBe(gone);

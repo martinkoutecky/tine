@@ -429,6 +429,25 @@ mod tests {
         }
     }
 
+    /// A file that stays keeps the links that are exactly its path, also
+    /// where the moved file is read for them too.
+    #[test]
+    fn a_link_to_a_file_that_stays_does_not_follow() {
+        let mut map = RenameMap::new([("Old", "New")], None);
+        map.list_files(["pages/Old.md", "pages/old.md", "pages/%4Fld.md"].into_iter());
+        map.move_file("pages/Old.md", "pages/New.md");
+        for (text, want) in [
+            ("[a](old.md)", "[a](old.md)"),
+            ("[a](Old.md)", "[a](New.md)"),
+            ("[a](OLD.md)", "[a](New.md)"),
+            ("[a](%4Fld.md)", "[a](%4Fld.md)"),
+            ("[a](%4fld.md)", "[a](New.md)"),
+        ] {
+            let got = rename_block_raw(text, false, &map, for_tests(), None);
+            assert_eq!(got, want);
+        }
+    }
+
     #[test]
     fn page_key_folds_case_only_never_diacritics() {
         // Case-variants of the SAME name fold together (one page, OG behavior)...

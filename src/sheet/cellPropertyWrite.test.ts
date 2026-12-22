@@ -1,8 +1,8 @@
-// Sheet cells write the first authored property line and preserve its key spelling.
+// Sheet cells write each authored property line and preserve its key spelling.
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import * as parser from "../text/parse";
 import { resetStore, setBlockProperty, withUndoUnit } from "../document";
-import { undoTopTag } from "../document/history";
+import { undo, undoTopTag } from "../document/history";
 import { doc, setDoc, type FeedPage, type Node } from "../document/model";
 import { setToasts, toasts } from "../toasts";
 import { writeField, writeFieldVisibly } from "./fields";
@@ -38,11 +38,11 @@ describe("writeField on a property column", () => {
   it.each([
     ["Row\nready:: false", "prop:Ready", "yes", "Row\nready:: yes"],
     ["Row\nready:: false", "prop:Ready", "", "Row"],
-    ["Row\nReady:: yes\nready:: true", "prop:ready", "false", "Row\nReady:: false\nready:: true"],
-    ["Row\nready:: true\nReady:: yes", "prop:Ready", "", "Row\nReady:: yes"],
+    ["Row\nReady:: yes\nready:: true", "prop:ready", "false", "Row\nReady:: false\nready:: false"],
+    ["Row\nready:: true\nReady:: yes", "prop:Ready", "", "Row"],
     ["Row\na-b:: false", "prop:a_b", "true", "Row\na-b:: true"],
     ["Row\r\nShip_Ped:: true", "prop:ship-ped", "false", "Row\r\nShip_Ped:: false"],
-  ])("%j: %s := %j updates the first authored property", (raw, field, value, expected) => {
+  ])("%j: %s := %j updates every matching line", (raw, field, value, expected) => {
     load(raw);
     const undoBefore = undoTopTag();
     expect(writeField("r", field as `prop:${string}`, value)).toBe(true);
@@ -73,6 +73,28 @@ describe("writeField on a property column", () => {
     expect(doc.byId.r.raw).toBe(expected);
     expect(saveFixture.markDirty).toHaveBeenCalledTimes(1);
     expect(errors()).toEqual([]);
+  });
+
+  it("does nothing for the shown value and restores all bytes in one undo", () => {
+    const raw = "Row\r\nStatus:: a\r\nkeep:: x\r\nstatus:: b";
+    load(raw);
+    expect(writeFieldVisibly("r", "prop:Status", "b")).toBe(true);
+    expect(saveFixture.markDirty).not.toHaveBeenCalled();
+    expect(doc.byId.r.raw).toBe(raw);
+    writeFieldVisibly("r", "prop:status", "c");
+    expect(doc.byId.r.raw).toBe("Row\r\nStatus:: c\r\nkeep:: x\r\nstatus:: c");
+    expect(undo()).toBe(true);
+    expect(doc.byId.r.raw).toBe(raw);
+  });
+
+  it("keeps ID evidence separate even when the editor uses cached window spans", () => {
+    const raw = "Row\nid:: I\nStatus:: a\nid:: J\nstatus:: b";
+    const cell = (key: string, value: string | null) =>
+      parser.editBlock(raw, "md", { kind: "property", key, value, exact: true });
+    expect(cell("status", "done")).toBe("Row\nid:: I\nStatus:: done\nid:: J\nstatus:: done");
+    expect(cell("status", null)).toBe("Row\nid:: I\nid:: J");
+    expect(cell("id", "K")).toBe(raw.replace("id:: I", "id:: K"));
+    expect(cell("id", null)).toBe(raw.replace("id:: I\n", ""));
   });
 
   it("costs one editBlock per cell write", () => {

@@ -73,7 +73,7 @@ icon:: ▦
 	- Drag the narrow handle at a Table column's right edge to resize it. Double-click the handle to restore its automatic width. Tine stores widths by column identity in `tine.table-widths::`, so reordering columns keeps their sizes.
 	- The **+ Add row** label stays at the visible edge when a wide table scrolls sideways. **Copy / export…** can produce HTML from the same table content.
 	- 4. Press **Tab** after editing a cell to commit its value and move to the next cell.
-	- `Ready::` and `ready::` share a column, as do `a_b::` and `a-b::`. The column uses the spelling declared in its schema or the first spelling in the rows. A cell edits only the first matching property line and keeps its spelling. If the row has no matching property, the cell uses the column's spelling when it fits the row's format.
+	- `Ready::` and `ready::` share a column, as do `a_b::` and `a-b::`. The column uses the spelling declared in its schema or the first spelling in the rows. A cell shows the last value. Changing it updates every matching line and keeps each key’s spelling. Clearing it removes all those lines. If the row has no matching property, the cell uses the column's spelling when it fits the row's format.
 	- 5. What you should see: each child bullet becomes a row, and properties become editable table columns.
 	- Use **Flatten** in the sheet menu to lift rows out of groups. If a row cannot take its group label as a field value, Tine shows an error and keeps the original groups and rows.
 	- 6. Under the hood: the block carries `tine.view:: table` (with optional `tine.fields::` to type columns and `tine.col-aggregates:: prop:estimate=sum` to total a numeric column in the footer). The ghost buttons write these for you.

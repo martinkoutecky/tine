@@ -17,10 +17,10 @@ import { setContextMenu } from "../ui";
 beforeAll(() => initParser());
 afterEach(() => { resetStore(); resetSharedQueryResultsForTests(); setContextMenu(null); document.body.innerHTML = ""; vi.restoreAllMocks(); });
 
-function mount(view: ViewSettings, statistics?: QueryStatistics) {
-  setDoc({ byId: { query: { id: "query", raw: "{{query (task TODO)}}", children: [], parent: null, page: "Sheet", collapsed: false } },
+function mount(view: ViewSettings, statistics?: QueryStatistics, property = "cost", settings = "") {
+  setDoc({ byId: { query: { id: "query", raw: `{{query (task TODO)}}${settings}`, children: [], parent: null, page: "Sheet", collapsed: false } },
     pages: [{ name: "Sheet", title: "Sheet", kind: "page", roots: ["query"], preBlock: null, format: "md", readOnly: false, guide: false }], feed: ["Sheet"], loaded: true });
-  const groups: RefGroup[] = [{ page: "Results", kind: "page", blocks: [{ id: "r1", raw: "Visible row", properties: [["cost", "2"]], children: [], collapsed: false }] }];
+  const groups: RefGroup[] = [{ page: "Results", kind: "page", blocks: [{ id: "r1", raw: "Visible row", properties: [[property, "2"]], children: [], collapsed: false }] }];
   let current!: () => ViewSettings;
   let setCurrent!: (next: ViewSettings) => ViewSettings;
   const apply = vi.fn((next: ViewSettings) => setCurrent(next));
@@ -79,6 +79,15 @@ describe("query table footer", () => {
       value!.click();
       [...document.querySelectorAll<HTMLElement>(".ctx-item")].find((a) => a.textContent?.trim() === "None")!.click();
       expect(m.current().aggregates).toEqual([["", "count"], ["cost", "avg"]]);
+    } finally { m.dispose(); }
+  });
+  it.each(["Cost", "sub_total", "SUB-total"])("keeps a column's width and total when the rows spell it %s", (property) => {
+    const column = property === "Cost" ? "cost" : "sub-total";
+    const m = mount({ columns: [column], aggregates: [[column, "sum"]] }, { ...statistics, aggregates: [[column, "sum"]] },
+      property, `\ntine.table-widths:: prop:${column}=333`);
+    try {
+      expect(m.root.querySelector(".sheet-aggregate-value")?.textContent).toBe("120");
+      expect(m.root.innerHTML).toContain("333px");
     } finally { m.dispose(); }
   });
   it("does not offer query property aggregates for table builtin columns", () => {

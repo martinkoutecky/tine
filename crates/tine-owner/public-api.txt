@@ -842,12 +842,14 @@ pub fn tine_owner::write::Flushed::eq(&self, &tine_owner::write::Flushed) -> boo
 impl core::fmt::Debug for tine_owner::write::Flushed
 pub fn tine_owner::write::Flushed::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_owner::write::Flushed
+pub enum tine_owner::write::Planned
+pub tine_owner::write::Planned::Unchanged(core::option::Option<alloc::string::String>)
+pub tine_owner::write::Planned::Write
+pub tine_owner::write::Planned::Write::changed: alloc::vec::Vec<alloc::vec::Vec<usize>>
+pub tine_owner::write::Planned::Write::doc: tine_index::model::PageDto
 pub struct tine_owner::write::PageTurn<'a>
 impl core::ops::drop::Drop for tine_owner::write::PageTurn<'_>
 pub fn tine_owner::write::PageTurn<'_>::drop(&mut self)
-pub struct tine_owner::write::Planned
-pub tine_owner::write::Planned::changed: alloc::vec::Vec<alloc::vec::Vec<usize>>
-pub tine_owner::write::Planned::doc: tine_index::model::PageDto
 pub const tine_owner::write::REPLY_HANDLES: usize
 pub const tine_owner::write::TURN_WAIT: core::time::Duration
 pub fn tine_owner::write::apply_refused(tine_pagehost::page_host::binding::apply::ApplyRefusal, &tine_names::identity::PageId) -> tine_owner::wire::ErrorBody

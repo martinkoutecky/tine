@@ -1,14 +1,10 @@
 import { t } from "../i18n/index";
+import type { AggFn } from "../interface/ipc.gen";
 // Query summaries format backend statistics from the same snapshot as the rows.
-
-/** The three functions a QUERY aggregate can name (contract §4). The sheet's
- *  own seventeen-name footer vocabulary is a different, wider set, and is
- *  deliberately not reachable from here. */
-export type QueryAggFn = "count" | "sum" | "avg";
 
 /** One `tine.col-aggregates` entry as the QUERY reads it (contract §4): a bare
  *  `count` has an empty field and means the whole-result count. */
-export type QueryAggregateEntry = readonly [field: string, fn: QueryAggFn];
+export type QueryAggregateEntry = readonly [field: string, fn: AggFn];
 
 export interface QuerySummaryCell {
   text: string;
