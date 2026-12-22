@@ -5,9 +5,8 @@
 
 use tine_config::date::JournalDate;
 use tine_names::{PageEntry, PageKind};
-use tine_query::sort::{lexical_property_sort_text, SortDecor};
+use tine_query::sort::{field_value, lexical_property_sort_text, SortDecor};
 use tine_query::statistics::StatisticsFold;
-use tine_text::block_text::declared_property_value;
 use tine_text::doc::DocBlock;
 
 /// Preserve OG's pulled attribute types for an advanced result transform.
@@ -70,39 +69,44 @@ pub(super) fn base_order(a: &PageEntry, b: &PageEntry) -> std::cmp::Ordering {
         .then_with(|| a.rel_path_str().as_bytes().cmp(b.rel_path_str().as_bytes()))
 }
 
-/// The value a cell shows of `field`: sorting, grouping and totals read this one.
-fn property<'a>(properties: &'a [(String, String)], field: &str) -> Option<&'a str> {
-    let rows = properties.iter().map(|(k, v)| (k.as_str(), v.as_str()));
-    declared_property_value(rows, field)
+/// A page's value of `field`. A block's is [`DocBlock::property_value`], the one its cell shows.
+pub(super) fn page_property<'a>(
+    properties: &'a [(String, String)],
+    field: &str,
+) -> Option<&'a str> {
+    field_value(
+        properties.iter().map(|(k, v)| (k.as_str(), v.as_str())),
+        field,
+    )
 }
 
 /// One row's aggregate inputs: `count` reads no value; every other function
 /// reads the row's effective value of the named property.
-pub(super) fn statistics_values(
+pub(super) fn statistics_values<'a>(
     fold: &StatisticsFold,
-    properties: &[(String, String)],
+    property: impl Fn(&str) -> Option<&'a str>,
 ) -> Vec<Option<String>> {
     fold.view()
         .aggregates
         .iter()
         .map(|(field, op)| match op {
             tine_query::ir::AggFn::Count => None,
-            _ => property(properties, field.as_str()).map(str::to_owned),
+            _ => property(field.as_str()).map(str::to_owned),
         })
         .collect()
 }
 
-pub(super) fn statistics_keys(
+pub(super) fn statistics_keys<'a>(
     fold: &StatisticsFold,
     special: impl FnOnce(&str) -> Option<Vec<Option<String>>>,
-    properties: &[(String, String)],
+    property: impl Fn(&str) -> Option<&'a str>,
 ) -> Vec<Option<String>> {
     let mut keys = match fold.view().group_by.as_ref().map(|field| field.as_str()) {
         None => Vec::new(),
         Some(field) if field.starts_with("formula:") => Vec::new(),
         Some(field) => special(field).unwrap_or_else(|| {
             let field = field.strip_prefix("prop:").unwrap_or(field);
-            vec![property(properties, field).map(str::to_owned)]
+            vec![property(field).map(str::to_owned)]
         }),
     };
     if keys.is_empty() {
@@ -140,7 +144,7 @@ pub(crate) fn block_sort_decor(
                 .map_or_else(|| "~".to_string(), str::to_owned),
         ),
         _ => SortDecor::Text(lexical_property_sort_text(
-            property(projection.properties(), field),
+            block.property_value(field),
             || {
                 block
                     .visible_text()
@@ -173,7 +177,7 @@ pub(crate) fn page_sort_decor(
         "day" | "journal-day" | "journal_day" => SortDecor::Num(entry.date_key.unwrap_or(i64::MIN)),
         _ if is_recency_field(field) => SortDecor::Num(page_recency),
         _ => SortDecor::Text(lexical_property_sort_text(
-            property(properties, field),
+            page_property(properties, field),
             || entry.name.clone(),
         )),
     }

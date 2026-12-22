@@ -205,18 +205,14 @@ impl<'a> Fields<'a> {
     }
 }
 
-/// Borrow the effective value for a normalized key: the last declaration, or for
-/// `id` the block's id ([`crate::authored::AuthoredId`]). Scans only the supplied
-/// block's declarations and preserves the parser's value bytes.
-pub fn declared_property_value<'a>(
-    properties: impl IntoIterator<Item = (&'a str, &'a str)>,
+/// Borrow the effective value for a normalized key. Scans only the supplied block's
+/// declarations and preserves the parser's value bytes.
+pub(crate) fn declared_property_value<'a>(
+    properties: impl Iterator<Item = (&'a str, &'a str)>,
     key: &str,
 ) -> Option<&'a str> {
-    if crate::authored::is_id(key) {
-        return crate::authored::AuthoredId::of_properties(properties).map(|id| id.as_str());
-    }
     let key = folded_property_key_bytes(key);
-    (properties.into_iter())
+    properties
         .filter_map(|(name, value)| {
             folded_property_key_bytes(name)
                 .eq(key.clone())

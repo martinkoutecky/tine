@@ -87,11 +87,12 @@ impl<'a> AuthoredId<'a> {
         })
     }
 
-    /// The first trimmed non-empty authored ID among one block's `(key, value)` rows.
-    pub fn of_properties(rows: impl IntoIterator<Item = (&'a str, &'a str)>) -> Option<Self> {
-        let rows = (rows.into_iter())
-            .filter(|(key, _)| is_id(key))
-            .map(|(_, value)| ((), value));
+    /// Project first trimmed non-empty authored ID from a flat `[key0, val0, ...]` slice.
+    pub fn of_flat_properties(entries: &'a [String]) -> Option<Self> {
+        let rows = entries
+            .chunks_exact(2)
+            .filter(|pair| is_id(&pair[0]))
+            .map(|pair| ((), pair[1].as_str()));
         Self::first(rows).map(|(_, id)| id)
     }
 
@@ -312,14 +313,15 @@ mod tests {
     }
 
     #[test]
-    fn of_properties_skips_blank_id_rows() {
-        let props = [("Id", "   "), ("ID", "  real-id  ")];
+    fn of_flat_properties_skips_blank_id_rows() {
+        let props = vec!["Id".into(), "   ".into(), "ID".into(), "  real-id  ".into()];
         assert_eq!(
-            AuthoredId::of_properties(props).map(|id| id.as_str()),
+            AuthoredId::of_flat_properties(&props).map(|id| id.as_str()),
             Some("real-id")
         );
 
-        assert_eq!(AuthoredId::of_properties([("id", "")]), None);
+        let blank_only = vec!["id".into(), "".into()];
+        assert_eq!(AuthoredId::of_flat_properties(&blank_only), None);
     }
 
     #[test]

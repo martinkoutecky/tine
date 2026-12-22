@@ -1009,6 +1009,7 @@ impl core::fmt::Debug for tine_query::sort::SortDecor
 pub fn tine_query::sort::SortDecor::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_query::sort::SortDecor
 pub fn tine_query::sort::compare_sort_decorations(&[tine_query::sort::SortDecor], &[tine_query::sort::SortDecor], &[bool]) -> core::cmp::Ordering
+pub fn tine_query::sort::field_value<'a>(impl core::iter::traits::collect::IntoIterator<Item = (&'a str, &'a str)>, &str) -> core::option::Option<&'a str>
 pub fn tine_query::sort::lexical_property_sort_text(core::option::Option<&str>, impl core::ops::function::FnOnce() -> alloc::string::String) -> alloc::string::String
 pub mod tine_query::statistics
 pub struct tine_query::statistics::StatisticsFold

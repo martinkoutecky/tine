@@ -46,7 +46,7 @@ pub fn compare_sort_decorations(
 }
 
 /// The effective property whose folded key matches `field`, in source order.
-pub(crate) fn field_value<'a>(
+pub fn field_value<'a>(
     properties: impl IntoIterator<Item = (&'a str, &'a str)>,
     field: &str,
 ) -> Option<&'a str> {

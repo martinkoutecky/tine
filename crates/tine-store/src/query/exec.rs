@@ -61,7 +61,9 @@ mod candidates;
 
 #[path = "exec_order.rs"]
 mod order;
-use order::{base_order, is_recency_field, recency, statistics_keys, statistics_values};
+use order::{
+    base_order, is_recency_field, page_property, recency, statistics_keys, statistics_values,
+};
 pub(crate) use order::{block_sort_decor, page_sort_decor};
 
 #[path = "exec_sample.rs"]
@@ -954,7 +956,7 @@ fn execute_cancellable(
                     for (at, block) in &rows {
                         let entry = groups[*at].0;
                         let projection = block.projection();
-                        let values = statistics_values(fold, &projection.properties());
+                        let values = statistics_values(fold, |field| block.property_value(field));
                         let keys = statistics_keys(
                             fold,
                             |field| match field {
@@ -970,7 +972,7 @@ fn execute_cancellable(
                                 "deadline" => Some(vec![projection.deadline().map(str::to_owned)]),
                                 _ => None,
                             },
-                            &projection.properties(),
+                            |field| block.property_value(field),
                         );
                         fold.add(&values, keys)?;
                     }
@@ -1069,7 +1071,8 @@ fn execute_cancellable(
                 }
                 if let Some(fold) = fold.as_mut() {
                     for (entry, facts) in matches.iter() {
-                        let values = statistics_values(fold, facts.properties());
+                        let property = |field: &str| page_property(facts.properties(), field);
+                        let values = statistics_values(fold, property);
                         let keys = statistics_keys(
                             fold,
                             |field| match field {
@@ -1088,7 +1091,7 @@ fn execute_cancellable(
                                 }
                                 _ => None,
                             },
-                            facts.properties(),
+                            property,
                         );
                         fold.add(&values, keys)?;
                     }

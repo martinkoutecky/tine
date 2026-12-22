@@ -7,7 +7,7 @@ pub fn tine_text::authored::AuthoredId<'a>::folded_key(&self) -> alloc::string::
 pub fn tine_text::authored::AuthoredId<'a>::matches(&self, &tine_text::authored::IdOperand) -> bool
 pub fn tine_text::authored::AuthoredId<'a>::matches_doc_block(&'a tine_text::doc::DocBlock, &tine_text::authored::IdOperand) -> bool
 pub fn tine_text::authored::AuthoredId<'a>::of_doc_block(&'a tine_text::doc::DocBlock) -> core::option::Option<Self>
-pub fn tine_text::authored::AuthoredId<'a>::of_properties(impl core::iter::traits::collect::IntoIterator<Item = (&'a str, &'a str)>) -> core::option::Option<Self>
+pub fn tine_text::authored::AuthoredId<'a>::of_flat_properties(&'a [alloc::string::String]) -> core::option::Option<Self>
 pub fn tine_text::authored::AuthoredId<'a>::of_regions(&'a tine_text::block_regions::BlockRegions) -> core::option::Option<Self>
 pub fn tine_text::authored::AuthoredId<'a>::parse(&'a str) -> core::option::Option<Self>
 impl<'a> core::clone::Clone for tine_text::authored::AuthoredId<'a>
@@ -384,7 +384,6 @@ pub type tine_text::block_regions::StaticStr = &'static str
 pub mod tine_text::block_text
 pub fn tine_text::block_text::block_refs(&str, bool) -> lsdoc::projection::Refs
 pub fn tine_text::block_text::declared_properties(&tine_text::BlockText) -> impl core::iter::traits::iterator::Iterator<Item = (&str, &str)>
-pub fn tine_text::block_text::declared_property_value<'a>(impl core::iter::traits::collect::IntoIterator<Item = (&'a str, &'a str)>, &str) -> core::option::Option<&'a str>
 pub fn tine_text::block_text::own_list_type(&str, bool) -> core::option::Option<alloc::string::String>
 pub fn tine_text::block_text::own_numbered<'a>(impl core::iter::traits::iterator::Iterator<Item = (&'a str, &'a str)>) -> bool
 pub fn tine_text::block_text::text_format(bool) -> tine_text::Format

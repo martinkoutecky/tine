@@ -1433,8 +1433,7 @@ pub fn tag_member_key(trimmed: &str) -> String {
 /// First trimmed non-empty authored `id` property from flat `[k0, v0, ...]` DTO properties.
 #[wasm_bindgen]
 pub fn dto_authored_id(entries: Vec<String>) -> Option<String> {
-    let rows = (entries.chunks_exact(2)).map(|pair| (pair[0].as_str(), pair[1].as_str()));
-    tine_text::authored::AuthoredId::of_properties(rows).map(|id| id.as_str().to_owned())
+    tine_text::authored::AuthoredId::of_flat_properties(&entries).map(|id| id.as_str().to_owned())
 }
 
 /// Compose a PDF highlight annotation page name (`hls__<asset-key>`) via `tine_names::HighlightName`.
