@@ -31,6 +31,14 @@ fn a_new_org_drawer_takes_no_line_with_it() {
     );
 }
 
+/// A property that stands below the text is set there: one line, not a second
+/// one under the title.
+#[test]
+fn a_set_below_the_text_adds_no_second_line() {
+    let raw = "Title\nbody\nstatus:: a";
+    assert_eq!(set(raw, false, Some("b")), "Title\nbody\nstatus:: b");
+}
+
 /// T07: clearing takes every line the field is read from, and only those.
 #[test]
 fn a_clear_leaves_a_same_named_line_that_is_not_the_field() {

@@ -27,7 +27,10 @@ Org: `[x](../pages/Old.md)`, `[[file:Old.org]]`. The path decides, never the pag
 name: a link to a drawing, an asset or a file in another folder stays, also when that
 file is called `Old`. A destination is read as written, then percent-decoded, from the
 folder of the page it stands in, then from the graph root, with or without its `#`, `?`
-or `::` tail. Absolute paths and HTML are not graph links. After a merge such a link
+or `::` tail. The first of these readings that is a file decides, so a file that stays
+keeps the links written exactly as its path, also when it differs from the renamed file
+only in capitals or by a literal `%20`. An address, a drive or absolute path (also once
+decoded) and HTML are not graph links. After a merge such a link
 leads to the survivor's file, and links from the merged source are written from the
 survivor's folder. In a Markdown destination without angle brackets, only characters a
 reader needs (`whitespace`, `(`, `)`, `` ` ``, `%`, `#`, `?`, `<`, `>`, `}`) are

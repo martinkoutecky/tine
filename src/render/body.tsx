@@ -1,6 +1,6 @@
 import { calloutParts } from "./previewItems";
 import { isInlineFlow, type Blocks, shownBlock } from "./renderedText";
-import { bindCard, BodySourceContext, type CodeEditAction } from "./shown";
+import { bindCard, BodySourceContext, sourceText, type CodeEditAction } from "./shown";
 import { t } from "../i18n";
 import { codeWrapping } from "../codeDisplay";
 import { codeGutterStyle, LineGutter } from "./LineGutter";
@@ -384,7 +384,7 @@ function renderBody(raw: string, format: Format, blockId?: string, headingLevel?
   // A hover preview never mounts a live query (GH #735; same rule as inline query macros).
   const beginQuery = inPeek ? null : inspectBeginQuery(raw, format, blocks);
   if (beginQuery) { const { BeginQuery } = slots(); return <BeginQuery match={beginQuery} currentPage={blockId ? docNode(blockId)?.page : undefined} findHost={blockId} />; }
-  return <BodySourceContext.Provider value={{ raw, codeEditAction }}>
+  return <BodySourceContext.Provider value={{ raw, source: sourceText(raw), codeEditAction }}>
         {renderBlocks(blocks, blockId, headingLevel, macroExpansion, format, tableV2Options(properties))}
       </BodySourceContext.Provider>;
 }

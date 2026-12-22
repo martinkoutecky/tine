@@ -184,6 +184,11 @@ describe("sheetConfig", () => {
     expect(serializeFields(parseAuthoredFields(only).filter(spec => spec.field !== "prop:a"), only)).toBe("");
   });
 
+  it("keeps several unread parts in a row, in their order", () => {
+    const stored = "junk;more;first=text;odd;rest";
+    expect(serializeFields(parseAuthoredFields(stored), stored)).toBe(stored);
+  });
+
   it("round-trips schemas accepted by parseFields through serializeFields", () => {
     const value = "state=state;owner=text;qty=number;due=date;when=datetime;done=checkbox;labels=list;assignee=ref;status=enum:todo,doing";
     expect(serializeFields(parseFields(value))).toBe(value);

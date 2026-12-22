@@ -395,9 +395,10 @@ fn hyphenated_property_key_follows_multiword_page_everywhere() {
     assert!(!report.site_exceptions.is_empty());
 }
 
-/// Independent link oracle (shares no code with `FileLink`): decodes `%XX`,
-/// strips `#`/`?`/`::` tails, joins against `from_file`'s folder then root,
-/// normalizes `.`/`..`, and looks up folded in `known`.
+/// Independent link oracle (shares no code with `FileLink`): refuses addresses
+/// and absolute paths, decodes `%XX`, strips `#`/`?`/`::` tails, joins against
+/// `from_file`'s folder then root and normalizes `.`/`..`. The first reading
+/// that is a path of `known`, or one of `moving` in other capitals, is the file.
 fn oracle_decode(s: &str) -> String {
     let bytes = s.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
@@ -433,12 +434,25 @@ fn oracle_norm(base: &str, raw: &str) -> Option<String> {
             other => parts.push(other),
         }
     }
-    Some(parts.join("/").to_lowercase())
+    Some(parts.join("/"))
 }
 
-fn oracle_resolve(from_file: &str, raw_dest: &str, known: &BTreeSet<String>) -> Option<String> {
+/// `x:`, the start of a scheme or a drive.
+fn oracle_scheme(s: &str) -> bool {
+    s.split_once(':').is_some_and(|(name, _)| {
+        name.starts_with(|c: char| c.is_ascii_alphabetic())
+            && name.chars().all(|c| c.is_ascii_alphanumeric())
+    })
+}
+
+fn oracle_resolve(
+    from_file: &str,
+    raw_dest: &str,
+    known: &BTreeSet<String>,
+    moving: &BTreeMap<String, String>,
+) -> Option<String> {
     let path = raw_dest.strip_prefix("file:").unwrap_or(raw_dest);
-    if path.starts_with(['/', '\\']) {
+    if oracle_scheme(path) || oracle_decode(path)[1..].starts_with(':') {
         return None;
     }
     let tail = [path.find(['?', '#']), path.find("::")]
@@ -449,11 +463,13 @@ fn oracle_resolve(from_file: &str, raw_dest: &str, known: &BTreeSet<String>) -> 
     for end in std::iter::once(path.len()).chain(tail) {
         let slice = &path[..end];
         for text in [slice.to_owned(), oracle_decode(slice)] {
-            for base in [dir, ""] {
-                if let Some(norm) = oracle_norm(base, &text) {
-                    if known.contains(&norm) {
-                        return Some(norm);
-                    }
+            if text.starts_with(['/', '\\']) {
+                continue;
+            }
+            for norm in [dir, ""].iter().filter_map(|base| oracle_norm(base, &text)) {
+                let folded = |k: &&String| k.to_lowercase() == norm.to_lowercase();
+                if let Some(file) = known.get(&norm).or_else(|| moving.keys().find(folded)) {
+                    return Some(file.clone());
                 }
             }
         }
@@ -466,7 +482,7 @@ fn extract_labeled_dests(text: &str, org: bool) -> BTreeMap<String, String> {
     for line in text.lines() {
         if org {
             let mut rest = line;
-            while let Some(at) = rest.find("[[file:") {
+            while let Some(at) = rest.find("[[") {
                 let after = &rest[at + 2..];
                 let Some(end) = after.find("]]") else { break };
                 let inner = &after[..end];
@@ -497,9 +513,11 @@ fn extract_labeled_dests(text: &str, org: bool) -> BTreeMap<String, String> {
 
 /// Generated map test (fixed seeds, independent link oracle): covers pages
 /// without files, `title::` differing from file name, sub-pages, folders,
-/// capitals, Markdown and Org, plain renames and cross-folder merges. Fails if
-/// RN-1 (another page's file at unwritten path) or RN-2 (merge across folders)
-/// regresses.
+/// capitals, Markdown and Org, plain renames and cross-folder merges. Beside
+/// the renamed file may stand a twin that stays and that a link could be read
+/// for too (other capitals, a literal `%XX`, a folder below, a literal `#`
+/// tail), and every graph links by addresses, drives, encoded slashes and
+/// other capitals.
 #[test]
 fn generated_graphs_link_oracle_matches_rename_and_merge() {
     let _guard = crate::integration_lock();
@@ -512,8 +530,15 @@ fn generated_graphs_link_oracle_matches_rename_and_merge() {
     };
 
     let new_names = ["New", "New Name", "Nová Poznámka", "Next(1)", "OLD"];
+    let volume = tempfile::tempdir().unwrap();
+    fs::write(volume.path().join("a"), "").unwrap();
+    let case_sensitive = !volume.path().join("A").exists();
+    let mut shapes = BTreeSet::new();
     let mut verified_cases = 0usize;
-    for case in 0..36 {
+    let mut wrong = Vec::new();
+    for case in 0..80 {
+        let old = ["Old", "Old Name"][case / 5 % 2];
+        let old_url = old.replace(' ', "%20");
         let org = next() & 1 == 1;
         let ext = if org { "org" } else { "md" };
         let merge = (next() % 3) == 0;
@@ -543,107 +568,116 @@ fn generated_graphs_link_oracle_matches_rename_and_merge() {
 
         let src_dir = if src_in_sub { "pages/sub" } else { "pages" };
         let dst_dir = if dst_in_sub { "pages/sub" } else { "pages" };
-        let src_path = format!("{src_dir}/Old.{ext}");
+        let src_path = format!("{src_dir}/{old}.{ext}");
         let dst_path = format!("{dst_dir}/New.{ext}");
         let merge_into = merge.then_some(dst_path.as_str());
 
         if !unwritten_old {
             let self_link = if org {
-                format!("{bullet} [[file:Old.{ext}][Lself]]\n")
+                format!("{bullet} [[file:{old_url}.{ext}][Lself]]\n")
             } else {
-                format!("{bullet} [Lself](Old.{ext})\n")
+                format!("{bullet} [Lself]({old_url}.{ext})\n")
             };
             files.insert(src_path.clone(), self_link);
             if merge {
                 files.insert(dst_path.clone(), format!("{bullet} survivor\n"));
-                moved_paths.insert(src_path.to_lowercase(), dst_path.to_lowercase());
+                moved_paths.insert(src_path.clone(), dst_path.clone());
             } else {
                 let encoded = tine_names::encode_page_name(
                     new_name,
                     tine_config::FileNameFormat::TripleLowbar,
                 );
-                moved_paths.insert(
-                    src_path.to_lowercase(),
-                    format!("{src_dir}/{encoded}.{ext}").to_lowercase(),
-                );
+                moved_paths.insert(src_path.clone(), format!("{src_dir}/{encoded}.{ext}"));
             }
         } else if hijack_old_path {
             let p = if hijack_caps {
-                format!("pages/old.{ext}")
+                format!("pages/{}.{ext}", old.to_lowercase())
             } else {
-                format!("pages/Old.{ext}")
+                format!("pages/{old}.{ext}")
             };
             files.insert(p, format!("{}{bullet} else\n", title_line("Else")));
         }
 
         if has_kid && !unwritten_kid {
-            let kid_path = format!("pages/Old___Kid.{ext}");
+            let kid_path = format!("pages/{old}___Kid.{ext}");
             files.insert(kid_path.clone(), format!("{bullet} kid\n"));
             let encoded = tine_names::encode_page_name(
                 &format!("{new_name}/Kid"),
                 tine_config::FileNameFormat::TripleLowbar,
             );
-            moved_paths.insert(
-                kid_path.to_lowercase(),
-                format!("pages/{encoded}.{ext}").to_lowercase(),
-            );
+            moved_paths.insert(kid_path.clone(), format!("pages/{encoded}.{ext}"));
         } else if hijack_kid_path {
             files.insert(
-                format!("pages/Old___Kid.{ext}"),
+                format!("pages/{old}___Kid.{ext}"),
                 format!("{}{bullet} else kid\n", title_line("ElseKid")),
             );
         }
 
         files.insert(format!("pages/Other.{ext}"), format!("{bullet} other\n"));
 
+        let encoded_name = match old {
+            "Old" => format!("%4Fld.{ext}"),
+            _ => format!("{old_url}.{ext}"),
+        };
+        let twin = match case % 5 {
+            1 if case_sensitive => format!("{src_dir}/{}.{ext}", old.to_lowercase()),
+            2 => format!("{src_dir}/{encoded_name}"),
+            3 => format!("pages/{src_dir}/{old}.{ext}"),
+            4 => format!("{src_dir}/{old}.{ext}#x.{ext}"),
+            _ => String::new(),
+        };
+        if !twin.is_empty() && !files.contains_key(&twin) {
+            shapes.insert((case % 5, org));
+            files.insert(twin, format!("{}{bullet} twin\n", title_line("Twin")));
+        }
+
         // Physical files existing before the operation (folded).
         let before_physical: BTreeSet<String> = files.keys().map(|k| k.to_lowercase()).collect();
 
         // Truly unwritten paths that have NO physical file on disk.
         let mut expected_moves = moved_paths.clone();
-        if unwritten_old && !before_physical.contains(&format!("pages/old.{ext}")) {
+        let old_path = format!("pages/{old}.{ext}");
+        if unwritten_old && !before_physical.contains(&old_path.to_lowercase()) {
             let encoded =
                 tine_names::encode_page_name(new_name, tine_config::FileNameFormat::TripleLowbar);
-            expected_moves.insert(
-                format!("pages/old.{ext}"),
-                format!("pages/{encoded}.{ext}").to_lowercase(),
-            );
+            expected_moves.insert(old_path, format!("pages/{encoded}.{ext}"));
         }
-        if has_kid && unwritten_kid && !before_physical.contains(&format!("pages/old___kid.{ext}"))
-        {
+        let kid_path = format!("pages/{old}___Kid.{ext}");
+        if has_kid && unwritten_kid && !before_physical.contains(&kid_path.to_lowercase()) {
             let encoded = tine_names::encode_page_name(
                 &format!("{new_name}/Kid"),
                 tine_config::FileNameFormat::TripleLowbar,
             );
-            expected_moves.insert(
-                format!("pages/old___kid.{ext}"),
-                format!("pages/{encoded}.{ext}").to_lowercase(),
-            );
+            expected_moves.insert(kid_path, format!("pages/{encoded}.{ext}"));
         }
 
         // Referrer file with links to: old's own path, pages/Old, kid, other, and ../assets/Old.
         let link = |lbl: &str, dest: &str| {
             if org {
-                format!("[[file:{dest}][{lbl}]]")
+                let file = if oracle_scheme(dest) { "" } else { "file:" };
+                format!("[[{file}{dest}][{lbl}]]")
             } else {
                 format!("[{lbl}]({dest})")
             }
         };
         let rel_src = if src_in_sub {
-            format!("sub/Old.{ext}")
+            format!("sub/{old_url}.{ext}")
         } else {
-            format!("Old.{ext}")
+            format!("{old_url}.{ext}")
         };
         let mut ref_lines = vec![if has_kid {
-            format!("{bullet} [[Old]] [[Old/Kid]]")
+            format!("{bullet} [[{old}]] [[{old}/Kid]]")
         } else {
-            format!("{bullet} [[Old]]")
+            format!("{bullet} [[{old}]]")
         }];
         ref_lines.push(format!("{bullet} {}", link("Lsrc", &rel_src)));
-        ref_lines.push(format!("{bullet} {}", link("Lold", &format!("Old.{ext}"))));
         ref_lines.push(format!(
             "{bullet} {}",
-            link("Lkid", &format!("Old___Kid.{ext}"))
+            link("Lold", &format!("{old_url}.{ext}"))
+        ));
+        ref_lines.push(format!(
+            "{bullet} {}",
+            link("Lkid", &format!("{old_url}___Kid.{ext}"))
         ));
         ref_lines.push(format!(
             "{bullet} {}",
@@ -651,28 +685,50 @@ fn generated_graphs_link_oracle_matches_rename_and_merge() {
         ));
         ref_lines.push(format!(
             "{bullet} {}",
-            link("Lasset", &format!("../assets/Old.{ext}"))
+            link("Lasset", &format!("../assets/{old_url}.{ext}"))
         ));
+        let deep = if src_in_sub { "sub/" } else { "" };
+        for (lbl, dest) in [
+            ("Lweb", format!("https://example.org/../../{rel_src}")),
+            ("Lmail", format!("mailto:x/../{rel_src}")),
+            ("Ldrive", format!("C:/../{rel_src}")),
+            ("Lfiledrive", format!("file:C:/../{rel_src}")),
+            ("Lencdrive", format!("C%3A/../{rel_src}")),
+            ("Lencroot", format!("%2F{rel_src}")),
+            ("Lencback", format!("%5C{rel_src}")),
+            ("Lfile", format!("file:{rel_src}")),
+            ("Lroot", format!("{src_dir}/{old_url}.{ext}")),
+            ("Llower", format!("{deep}{}.{ext}", old_url.to_lowercase())),
+            ("Lupper", format!("{deep}{}.{ext}", old_url.to_uppercase())),
+            ("Lescaped", format!("{deep}{encoded_name}")),
+            ("Ltail", format!("{rel_src}#x.{ext}")),
+            ("Lslash", format!("../{src_dir}%2F{old_url}.{ext}")),
+            (
+                "Lslashlow",
+                format!("{}%2f{old_url}.{ext}", if src_in_sub { "sub" } else { "." }),
+            ),
+        ] {
+            ref_lines.push(format!("{bullet} {}", link(lbl, &dest)));
+        }
         let ref_path = format!("pages/Ref.{ext}");
         files.insert(ref_path.clone(), format!("{}\n", ref_lines.join("\n")));
 
-        let known_before: BTreeSet<String> = before_physical
-            .iter()
+        let known_before: BTreeSet<String> = (files.keys())
+            .chain(expected_moves.keys())
             .cloned()
-            .chain(expected_moves.keys().cloned())
             .collect();
 
         // Record oracle expectations for every link in Ref and (if present) Src.
         let mut ref_expect = BTreeMap::new();
         for (lbl, dest) in extract_labeled_dests(&files[&ref_path], org) {
-            let target = oracle_resolve(&ref_path, &dest, &known_before);
+            let target = oracle_resolve(&ref_path, &dest, &known_before, &expected_moves);
             let moved_to = target.as_ref().and_then(|t| expected_moves.get(t)).cloned();
             ref_expect.insert(lbl, (dest, moved_to));
         }
         let mut self_expect = None;
         if let Some(src_text) = files.get(&src_path) {
             for (lbl, dest) in extract_labeled_dests(src_text, org) {
-                let target = oracle_resolve(&src_path, &dest, &known_before);
+                let target = oracle_resolve(&src_path, &dest, &known_before, &expected_moves);
                 let moved_to = target.as_ref().and_then(|t| expected_moves.get(t)).cloned();
                 self_expect = Some((lbl, dest, moved_to));
             }
@@ -682,53 +738,45 @@ fn generated_graphs_link_oracle_matches_rename_and_merge() {
             .iter()
             .map(|(k, v)| (k.as_str(), v.as_bytes()))
             .collect();
-        let (done, after) = renamed_with(&input, "Old", new_name, merge_into);
+        let (done, after) = renamed_with(&input, old, new_name, merge_into);
         done.unwrap_or_else(|e| panic!("case {case} ({new_name}, merge={merge}): {e}"));
         verified_cases += 1;
 
-        let known_after: BTreeSet<String> = after
-            .keys()
-            .map(|k| k.to_lowercase())
-            .chain(expected_moves.values().cloned())
+        let known_after: BTreeSet<String> = (after.keys())
+            .chain(expected_moves.values())
+            .cloned()
             .collect();
 
         // Check Ref links.
         let ref_after = extract_labeled_dests(&after[&ref_path], org);
         for (lbl, (before_dest, want_moved)) in ref_expect {
             let got_dest = &ref_after[&lbl];
-            match want_moved {
-                Some(want_path) => {
-                    let resolved = oracle_resolve(&ref_path, got_dest, &known_after);
-                    assert_eq!(
-                        resolved.as_deref(),
-                        Some(want_path.as_str()),
-                        "case {case} {lbl}: {before_dest:?} -> {got_dest:?} (after keys: {:?})",
-                        after.keys().collect::<Vec<_>>()
-                    );
+            let right = match &want_moved {
+                Some(want) => {
+                    oracle_resolve(&ref_path, got_dest, &known_after, &Default::default()).as_ref()
+                        == Some(want)
                 }
-                None => {
-                    assert_eq!(
-                        got_dest, &before_dest,
-                        "case {case} {lbl}: unmoved link must stay byte-for-byte identical"
-                    );
-                }
+                None => got_dest == &before_dest,
+            };
+            if !right {
+                let files: Vec<_> = files.keys().collect();
+                wrong.push(format!(
+                    "case {case} {lbl}: {before_dest:?} -> {got_dest:?}, not {want_moved:?} ({files:?})"
+                ));
             }
         }
 
         // Check source's own self-link (in survivor if merged, else in moved source).
         if let Some((lbl, before_dest, Some(want_path))) = self_expect {
-            let host_path = after
-                .keys()
-                .find(|k| k.to_lowercase() == want_path)
-                .unwrap_or_else(|| {
-                    panic!(
-                        "case {case}: missing {want_path} in {:?}",
-                        after.keys().collect::<Vec<_>>()
-                    )
-                });
+            let host_path = after.keys().find(|k| **k == want_path).unwrap_or_else(|| {
+                panic!(
+                    "case {case}: missing {want_path} in {:?}",
+                    after.keys().collect::<Vec<_>>()
+                )
+            });
             let host_links = extract_labeled_dests(&after[host_path], org);
             let got_dest = &host_links[&lbl];
-            let resolved = oracle_resolve(host_path, got_dest, &known_after);
+            let resolved = oracle_resolve(host_path, got_dest, &known_after, &Default::default());
             assert_eq!(
                 resolved.as_deref(),
                 Some(want_path.as_str()),
@@ -736,7 +784,14 @@ fn generated_graphs_link_oracle_matches_rename_and_merge() {
             );
         }
     }
-    assert_eq!(verified_cases, 36);
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    assert_eq!(verified_cases, 80);
+    let twins = if case_sensitive { 4 } else { 3 };
+    assert_eq!(
+        shapes.len(),
+        twins * 2,
+        "each twin in both formats: {shapes:?}"
+    );
 }
 
 /// U+FEFF at the edge of a name shows nothing and is not part of the name:

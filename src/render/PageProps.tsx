@@ -2,6 +2,7 @@ import { dismissTopTransient, registerTransientLayer } from "../actions";
 import { imeOwnsKey } from "../base/shortcutKey";
 import { msg, t } from "../i18n";
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, type JSX } from "solid-js";
+import { createStore } from "solid-js/store";
 import { pagePropsPanel, closePageProps, type PropsPanelScope } from "../ui";
 import {
   formatForBlock, node, loadedPage, pageHeaderProperties, pageOpening, pageInstanceGeneration, propertyHomeEditable,
@@ -64,7 +65,8 @@ const subjectOf = (scope: PropsPanelScope): object | undefined =>
 /** The one write door of the panel. A write lands only while the graph session
  *  (`binding`) AND the subject instance captured at open are both current;
  *  otherwise it is refused visibly and the panel closes, so a typed edit is
- *  never dropped silently and never overwrites an intervening change. */
+ *  never dropped silently and never overwrites an intervening change. False
+ *  too while the setter refuses (a graph rewrite, a held page). */
 function writeOne(scope: PropsPanelScope, binding: Binding, subject: object | undefined, instance: number | null, key: string, value: string | null): boolean {
   const name = scope.kind === "page" ? scope.name : node(scope.id)?.page;
   const stale = !bindingCurrent(binding) ? "graph" : !subject || subjectOf(scope) !== subject || !name || pageInstanceGeneration(name) !== instance
@@ -74,9 +76,7 @@ function writeOne(scope: PropsPanelScope, binding: Binding, subject: object | un
     closePageProps();
     return false;
   }
-  if (scope.kind === "page") setPageProperty(scope.name, key, value);
-  else setBlockProperty(scope.id, key, value);
-  return true;
+  return scope.kind === "page" ? setPageProperty(scope.name, key, value) : setBlockProperty(scope.id, key, value);
 }
 
 function scopeLabel(scope: PropsPanelScope): { title: string; subject: string } {
@@ -85,14 +85,15 @@ function scopeLabel(scope: PropsPanelScope): { title: string; subject: string } 
   return { title: t("page-props-block-properties"), subject: first.length > 48 ? `${first.slice(0, 48)}…` : first };
 }
 
-/** Presets (page scope only, shown even when absent) then every other property
- *  the scope has. Presets stay FIRST so the first `.pp-input` is a preset. */
-function rowsFor(scope: PropsPanelScope, own: [string, string][], existing: ReturnType<typeof propertiesByIdentity>): PagePropSpec[] {
+/** Presets (page scope only, shown even when absent) then a row for every other key
+ *  of `keys`. Presets stay FIRST so the first `.pp-input` is a preset. */
+function rowsFor(scope: PropsPanelScope, own: [string, string][], keys: string[]): PagePropSpec[] {
   const rows = scope.kind === "page" ? [...PAGE_PROP_SPECS] : [];
-  const presets = new Set(propertyKeyIdentities(rows.map((spec) => spec.key)));
-  for (const [identity, [key]] of existing) {
-    if (presets.has(identity) || machineManaged(own, key)) continue;
-    rows.push({ key, label: key, hint: "", kind: "text" });
+  const shown = new Set(propertyKeyIdentities(rows.map((spec) => spec.key)));
+  for (const [i, identity] of propertyKeyIdentities(keys).entries()) {
+    if (shown.has(identity) || machineManaged(own, keys[i])) continue;
+    shown.add(identity);
+    rows.push({ key: keys[i], label: keys[i], hint: "", kind: "text" });
   }
   return rows;
 }
@@ -110,7 +111,15 @@ function Panel(props: { scope: PropsPanelScope; x: number; y: number; binding: B
   const [top, setTop] = createSignal(Math.max(8, Math.min(props.y, h - 380)));
   let el: HTMLDivElement | undefined;
   createEffect(() => {
-    const unregister = registerTransientLayer({ id: "page-properties", root: () => el ?? null, dismiss: () => { closePageProps(); return true; } });
+    const unregister = registerTransientLayer({ id: "page-properties", root: () => el ?? null, dismiss: (reason) => {
+      if (reason !== "escape") leave();
+      else {
+        // Dropped first: removing a focused field can fire its blur, which writes a draft.
+        for (const id of Object.keys(drafts)) setDrafts(id, undefined!);
+        closePageProps();
+      }
+      return true;
+    } });
     onCleanup(unregister);
   });
   onMount(() => setTop(Math.max(8, Math.min(props.y, h - (el?.offsetHeight ?? 380) - 8))));
@@ -118,7 +127,15 @@ function Panel(props: { scope: PropsPanelScope; x: number; y: number; binding: B
   // remount the fields and discard what the user is halfway through typing.
   const own = createMemo(() => ownProperties(props.scope));
   const existing = createMemo(() => propertiesByIdentity(existingProperties(props.scope)));
-  const rows = createMemo(() => rowsFor(props.scope, own(), existing()), undefined, { equals: sameKeys });
+  // The typed values not written yet, by key identity. They belong to the panel: a field may unmount
+  // whenever the rows change. Only a draft is written on leaving, so an untouched field never overwrites
+  // a value reloaded underneath. `added` is the Add row, a draft once it was submitted and refused.
+  const [drafts, setDrafts] = createStore<Record<string, Draft>>({});
+  const [added, setAdded] = createStore<Added>({ key: "", value: "", submitted: false });
+  const idOf = (key: string) => `prop:${propertyKeyIdentities([key])[0]}`;
+  // A draft keeps its row when its property is deleted elsewhere.
+  const rows = createMemo(() => rowsFor(props.scope, own(), [...[...existing().values()].map(([key]) => key), ...Object.values(drafts).map((draft) => draft.key)]),
+    undefined, { equals: sameKeys });
   // An unknown or no-longer-loaded page/block shows the read-only notice, never an edit row.
   const writable = createMemo(() => propertyHomeEditable(props.scope));
   // Fields once shown stay, locked, while the page cannot be written: a delete that
@@ -132,16 +149,43 @@ function Panel(props: { scope: PropsPanelScope; x: number; y: number; binding: B
     const value = property(key)?.[1] ?? "";
     return props.scope.kind === "block" ? value.trim() : value;
   };
-  const write = (key: string, value: string | null) => writable() && writeOne(props.scope, props.binding, subject, instance, property(key)?.[0] ?? key, value);
+  const write = (key: string, value: string | null) => {
+    const written = writeOne(props.scope, props.binding, subject, instance, property(key)?.[0] ?? key, value);
+    if (written) setDrafts(idOf(key), undefined!);
+    return written;
+  };
+  const save = (draft: Draft | undefined) => !draft || write(draft.key, draft.value.trim() || null);
   const format = props.scope.kind === "page" ? (loadedPage(props.scope.name)?.format ?? "md") : formatForBlock(props.scope.id);
   const heading = createMemo(() => scopeLabel(props.scope));
+  // isEditablePropertyKey is the grammar every Tine reader finds again, so an
+  // added key can be updated and removed. Machine-managed keys have their own
+  // surfaces; an existing key is edited on its own row (the add-row would
+  // silently replace a value the user can see above).
+  const refusal = createMemo(() => {
+    const k = added.key.trim();
+    if (!k && !added.submitted) return null;
+    if (!isEditablePropertyKey(k, format)) return t("page-prose-key-grammar");
+    if (machineManaged(own(), k)) return t("page-prose-key-managed", { key: k });
+    if (property(k) || drafts[idOf(k)]) return t("page-prose-key-exists", { key: k });
+    return null;
+  });
+  const add = () => {
+    if (!added.key.trim() || refusal()) return;
+    setAdded(write(added.key.trim(), added.value.trim() || null) ? { key: "", value: "", submitted: false } : { submitted: true });
+  };
+  // Every way out but Escape writes every draft, and stays while one is left.
+  const leave = () => {
+    const refused = Object.values(drafts).filter((draft) => !save(draft));
+    if (added.submitted) add();
+    if (!refused.length && !added.submitted) closePageProps();
+  };
   return (
     <div
       class="pp-overlay"
-      onClick={closePageProps}
+      onClick={leave}
       onContextMenu={(e) => {
         e.preventDefault();
-        closePageProps();
+        leave();
       }}
     >
       <div ref={el} class="page-props-panel" style={{ left: `${left}px`, top: `${top()}px` }} onClick={(e) => e.stopPropagation()}>
@@ -151,36 +195,44 @@ function Panel(props: { scope: PropsPanelScope; x: number; y: number; binding: B
         <Show when={!writable()}><div class="pp-hint">{t("page-props-read-only", { kind: props.scope.kind })}</div></Show>
         <Show when={shown()}>
           <fieldset class="pp-fields" disabled={!writable()}>
-            <For each={rows()}>{(spec) => <Field saved={savedValue(spec.key)} spec={spec} format={format} write={write} />}</For>
-            <AddRow exists={(key) => !!property(key)} own={own} format={format} write={write} />
+            <For each={rows()}>{(spec) => <Field
+              spec={spec}
+              format={format}
+              value={drafts[idOf(spec.key)]?.value ?? savedValue(spec.key)}
+              edit={(value) => setDrafts(idOf(spec.key), value === savedValue(spec.key) ? undefined! : { key: spec.key, value })}
+              save={() => save(drafts[idOf(spec.key)])}
+              write={(value) => write(spec.key, value)}
+              leave={leave}
+            />}</For>
+            <AddRow row={added} refusal={refusal()} add={add} edit={(part) => {
+              setAdded(part);
+              if (!added.key.trim() && !added.value.trim()) setAdded("submitted", false);
+            }} />
           </fieldset>
         </Show>
         <div class="pp-foot">
-          <button class="pp-done" onClick={closePageProps}>{t("page-props-done")}</button>
+          <button class="pp-done" onClick={leave}>{t("page-props-done")}</button>
         </div>
       </div>
     </div>
   );
 }
 
-type Write = (key: string, value: string | null) => boolean;
+type Draft = { key: string; value: string };
+type Added = Draft & { submitted: boolean };
 
-function Field(props: { saved: string; spec: PagePropSpec; format: "md" | "org"; write: Write }): JSX.Element {
-  // The value last written or read; only a real local edit writes (see commit).
-  let saved = props.saved;
-  const write = (value: string | null) => props.write(props.spec.key, value);
-
+/** `value` is the draft, or else the saved value; `save` writes the draft, if there is one. */
+function Field(props: { value: string; spec: PagePropSpec; format: "md" | "org"; edit: (value: string) => void; save: () => void; write: (value: string | null) => void; leave: () => void }): JSX.Element {
   if (props.spec.kind === "bool") {
-    const [on, setOn] = createSignal(saved.toLowerCase() === "true");
+    const on = () => props.value.toLowerCase() === "true";
     return (
       <label class="pp-field pp-bool">
         <input
           type="checkbox"
           checked={on()}
           onChange={(e) => {
-            const checked = e.currentTarget.checked;
-            if (write(checked ? "true" : null)) setOn(checked);
-            else e.currentTarget.checked = on();
+            props.write(e.currentTarget.checked ? "true" : null);
+            e.currentTarget.checked = on();
           }}
         />
         <span class="pp-text">
@@ -191,14 +243,6 @@ function Field(props: { saved: string; spec: PagePropSpec; format: "md" | "org";
     );
   }
 
-  const [v, setV] = createSignal(saved);
-  // Only write on an actual local edit. Otherwise blurring/closing the panel
-  // re-commits the value read when it opened — clobbering a concurrent external
-  // edit (OG/Syncthing) that the file-watcher reloaded while the panel was open.
-  const commit = () => {
-    if (v() === saved) return;
-    if (write(v().trim() || null)) saved = v();
-  };
   // A key with no preset is removable; presets clear by emptying the field. A
   // A key outside the editable grammar is shown
   // read-only: rewriting it would keep a key some Tine readers cannot see.
@@ -209,27 +253,26 @@ function Field(props: { saved: string; spec: PagePropSpec; format: "md" | "org";
       <div class="pp-row-head">
         <label class="pp-label">{props.spec.label}</label>
         <Show when={removable}>
-          <button class="pp-remove" title={t("page-props-remove", { key: String(props.spec.key) })} onClick={() => write(null)}>{t("page-props-remove-action")}</button>
+          <button class="pp-remove" title={t("page-props-remove", { key: String(props.spec.key) })} onClick={() => props.write(null)}>{t("page-props-remove-action")}</button>
         </Show>
       </div>
       <input
         class="pp-input"
         disabled={!editable}
         title={editable ? undefined : t("page-props-tine-can-remove-this-key-but-not-rewrite")}
-        value={v()}
+        value={props.value}
         placeholder={props.spec.kind === "list" ? t("page-props-comma-separated") : ""}
-        onInput={(e) => setV(e.currentTarget.value)}
+        onInput={(e) => props.edit(e.currentTarget.value)}
         onKeyDown={(e) => {
           e.stopPropagation();
           if (imeOwnsKey(e)) return;
           if (e.key === "Enter") {
-            commit();
-            closePageProps();
+            props.leave();
           } else if (e.key === "Escape") {
             if (dismissTopTransient("escape")) e.preventDefault();
           }
         }}
-        onBlur={commit}
+        onBlur={() => props.save()}
       />
       <Show when={props.spec.hint}>
         <div class="pp-hint">{props.spec.hint}</div>
@@ -238,44 +281,23 @@ function Field(props: { saved: string; spec: PagePropSpec; format: "md" | "org";
   );
 }
 
-function AddRow(props: { exists: (key: string) => boolean; own: () => [string, string][]; format: "md" | "org"; write: Write }): JSX.Element {
-  const [key, setKey] = createSignal("");
-  const [value, setValue] = createSignal("");
-  // isEditablePropertyKey is the grammar every Tine reader finds again, so an
-  // added key can be updated and removed. Machine-managed keys have their own
-  // surfaces; an existing key is edited on its own row (the add-row would
-  // silently replace a value the user can see above).
-  const trimmed = () => key().trim();
-  const refusal = createMemo(() => {
-    const k = trimmed();
-    if (!k) return null;
-    if (!isEditablePropertyKey(k, props.format)) return t("page-prose-key-grammar");
-    if (machineManaged(props.own(), k)) return t("page-prose-key-managed", { key: k });
-    if (props.exists(k)) return t("page-prose-key-exists", { key: k });
-    return null;
-  });
-  const valid = () => !!trimmed() && !refusal();
-  const commit = () => {
-    if (!valid() || !props.write(trimmed(), value().trim() || null)) return;
-    setKey("");
-    setValue("");
-  };
+function AddRow(props: { row: Added; refusal: string | null; edit: (part: Partial<Added>) => void; add: () => void }): JSX.Element {
   const onKeyDown = (e: KeyboardEvent) => {
     e.stopPropagation();
     if (imeOwnsKey(e)) return;
-    if (e.key === "Enter") commit();
+    if (e.key === "Enter") props.add();
     else if (e.key === "Escape" && dismissTopTransient("escape")) e.preventDefault();
   };
   return (
     <div class="pp-field pp-add">
       <label class="pp-label">{t("page-props-add-a-property")}</label>
       <div class="pp-add-row">
-        <input class="pp-input pp-add-key" value={key()} placeholder={t("page-props-key")} onInput={(e) => setKey(e.currentTarget.value)} onKeyDown={onKeyDown} />
-        <input class="pp-input pp-add-value" value={value()} placeholder={t("page-props-value")} onInput={(e) => setValue(e.currentTarget.value)} onKeyDown={onKeyDown} />
-        <button class="pp-add-commit" disabled={!valid()} onClick={commit}>{t("page-props-add")}</button>
+        <input class="pp-input pp-add-key" value={props.row.key} placeholder={t("page-props-key")} onInput={(e) => props.edit({ key: e.currentTarget.value })} onKeyDown={onKeyDown} />
+        <input class="pp-input pp-add-value" value={props.row.value} placeholder={t("page-props-value")} onInput={(e) => props.edit({ value: e.currentTarget.value })} onKeyDown={onKeyDown} />
+        <button class="pp-add-commit" disabled={!props.row.key.trim() || !!props.refusal} onClick={() => props.add()}>{t("page-props-add")}</button>
       </div>
-      <Show when={refusal()} fallback={<div class="pp-hint">{t("page-props-any-key-you-like-written-to-the-file")}</div>}>
-        <div class="pp-hint pp-error">{refusal()}</div>
+      <Show when={props.refusal} fallback={<div class="pp-hint">{t("page-props-any-key-you-like-written-to-the-file")}</div>}>
+        <div class="pp-hint pp-error">{props.refusal}</div>
       </Show>
     </div>
   );
