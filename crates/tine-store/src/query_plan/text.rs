@@ -65,7 +65,7 @@ pub(super) fn search_text<'a>(
 
 /// Conservative prefilter: simple ASCII native property sources cannot invent
 /// an alphabetic atom when projected. Everything else still takes the parser
-/// path (YAML, escapes, Unicode, punctuation, regex, OR and negation included).
+/// path (YAML, escapes, Unicode, other punctuation, regex, OR and negation included).
 pub(super) fn pre_block_may_match(plan: &QueryPlan, expr: &QueryExpr, raw: &str) -> bool {
     fn required_atom(expr: &QueryExpr) -> Option<&str> {
         match expr {
@@ -81,14 +81,73 @@ pub(super) fn pre_block_may_match(plan: &QueryPlan, expr: &QueryExpr, raw: &str)
             _ => None,
         }
     }
+    // Digits and commas only delimit words in bare property lists. Alongside
+    // markup or escapes they still take the parser path.
+    let numeric = raw.bytes().any(|b| b.is_ascii_digit() || b == b',');
     if raw.trim_start().starts_with("---")
         || !raw.bytes().all(|b| {
             b.is_ascii_alphabetic()
                 || b.is_ascii_whitespace()
-                || matches!(b, b':' | b'#' | b'+' | b'.' | b'-' | b'_')
+                || b == b':'
+                || if numeric {
+                    b.is_ascii_digit() || b == b','
+                } else {
+                    matches!(b, b'#' | b'+' | b'.' | b'-' | b'_')
+                }
         })
     {
         return true;
     }
     required_atom(expr).is_none_or(|atom| plan.fold(raw).contains(atom))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Header projections a block search for `query` makes of the header `raw`.
+    fn projections(query: &str, raw: &str) -> usize {
+        let plan = QueryPlan::friendly(query, 10, 10);
+        let blocks = plan
+            .branches
+            .iter()
+            .find(|branch| branch.target == QueryTarget::Blocks)
+            .unwrap();
+        usize::from(pre_block_may_match(&plan, &blocks.predicate, raw))
+    }
+
+    #[test]
+    fn bare_lists_with_digits_or_commas_are_projected_only_for_a_possible_match() {
+        for raw in ["tags:: tag1,tag2", "alias:: Topic 4 alpha"] {
+            assert_eq!(projections("absent", raw), 0, "{raw}");
+            assert_eq!(projections("absent t", raw), 0, "one absent term: {raw}");
+        }
+        assert_eq!(projections("tag", "tags:: tag1,tag2"), 1);
+        assert_eq!(projections("TOPIC", "alias:: Topic 4 alpha"), 1);
+    }
+
+    #[test]
+    fn other_headers_and_predicates_still_take_the_parser_path() {
+        for raw in [
+            "tags:: tag1\\,tag2",
+            "---\ntags: tag1, tag2\n---",
+            "tags:: tag1, #tag2",
+            "tags:: tag1, [[tag2]]",
+            "tags:: hello_world_3",
+            "version:: 1.2",
+            "alias:: Topic/4",
+            "tags:: tag1,caf\u{e9}",
+        ] {
+            assert_eq!(projections("absent", raw), 1, "{raw}");
+        }
+        for query in [
+            "absent OR missing",
+            "tag -absent",
+            "\"absent\"",
+            "/absent/",
+            "absent1",
+        ] {
+            assert_eq!(projections(query, "tags:: tag1,tag2"), 1, "{query}");
+        }
+    }
 }
