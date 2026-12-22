@@ -98,6 +98,9 @@ const PHASES = [
 // Journals page to the top. Type in block A, press Enter and type again, then click block B; B must stay put.
 PHASES.push({ name: 'typeclick-today', kind: 'typeclick', textA: 'today last 0', textB: 'today last 2' },
   { name: 'typeclick-older', kind: 'typeclick', textA: 'day 1 row 2', textB: 'FOLD older parent' });
+// Open a task that a list above also shows, then press Escape: the page's own row must stay, not the other copy's place.
+PHASES.push({ name: 'escape-today-agenda', kind: 'escape', text: 'TICK today agenda' },
+  { name: 'escape-older-plain', kind: 'escape', text: 'TICK older plain' });
 const only = process.env.E2E_PHASES ? new RegExp(process.env.E2E_PHASES) : null;
 const SETTLE_MS = Number(process.env.E2E_SETTLE_MS || 1600);
 const results = { commit: process.env.TINE_SOURCE_REVISION || 'working-tree', app, platform: process.platform, graph, manifest,
@@ -196,6 +199,30 @@ async function typeThenClick(phase) {
   fs.writeFileSync(path.join(out, 'gh944-fold-probe.json'), JSON.stringify(results, null, 2));
 }
 
+async function openThenEscape(phase) {
+  const id = await blockId(phase.text);
+  if (!id) throw new Error(`block ${phase.text} not found`);
+  for (let i = 0; i < 2; i++) { await center(id); await sleep(700); }
+  const copies = await browser.execute(id => document.querySelectorAll(`.main-content [data-block-id="${id}"]`).length, id);
+  if (copies < 2) throw new Error(`${phase.text} is shown once: no other copy to jump to`);
+  const editing = () => browser.execute(() => !!document.activeElement?.matches('textarea.block-editor, .cm-content'));
+  const init = await browser.execute(installFoldProbe, id);
+  await sleep(120);
+  await pointerClick(await textPoint(id));
+  await browser.waitUntil(editing, { timeout: 10_000 });
+  await sleep(300);
+  await browser.keys('Escape');
+  await browser.waitUntil(async () => !(await editing()), { timeout: 10_000, timeoutMsg: `${phase.name}: Escape did not close the editor` });
+  await sleep(SETTLE_MS);
+  const recorded = await browser.execute(() => window.__gh944fold.stop());
+  const summary = summarizeFold(recorded);
+  const classification = classifyFold(summary);
+  results.phases.push({ phase: phase.name, kind: phase.kind, init, copies, classification, summary, frames: recorded.frames });
+  console.log(`GH944 ${phase.name}: ${classification} copies=${copies} maxExcursion=${summary.maxExcursion?.toFixed(1)} final=${summary.finalDisplacement?.toFixed(1)}`);
+  await browser.keys('Escape');
+  fs.writeFileSync(path.join(out, 'gh944-fold-probe.json'), JSON.stringify(results, null, 2));
+}
+
 async function tickBelowStraddlingQuery() {
   await openPageByName(browser, residualPage);
   let id;
@@ -266,6 +293,7 @@ try {
     if (only && !only.test(phase.name)) continue;
     stage = phase.name;
     if (phase.kind === 'typeclick') { await typeThenClick(phase); continue; }
+    if (phase.kind === 'escape') { await openThenEscape(phase); continue; }
     const id = await blockId(phase.text);
     if (!id) throw new Error(`block ${phase.text} not found`);
     // Scroll so the target is mid-screen with the agenda above it; let lazy sections mount; recentre.

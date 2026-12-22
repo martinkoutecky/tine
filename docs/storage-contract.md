@@ -1712,7 +1712,10 @@ host's last admitted request. Every mutating page command (`page_open`,
 carries the session and is not admitted under any other (`NotAdmitted`; a
 delete answers `Refused`), so a command from an earlier window, owner
 binding or host instance never applies. Mail carries the session it was
-collected under, and the window drops mail of any other. Proof
+collected under, and the window drops mail of any other. A driver that ended
+(a panic) answers `Failed`, which the window shows: saving has stopped. Proof
+`crates/tine-pagehost/src/page_host/binding_stop_tests.rs`
+(`a_submit_after_the_driver_ended_is_a_failure`) and
 `crates/tine-pagehost/src/page_host/binding_tests.rs`
 `e101_every_host_instance_and_reload_draws_a_fresh_session`.
 

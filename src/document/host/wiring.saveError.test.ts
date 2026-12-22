@@ -51,3 +51,13 @@ it("names no platform step when the notice carries none", async () => {
   expect(toast.message).not.toContain("(");
   expect(toast.message).not.toContain("os error");
 });
+
+it("says so when the host answers that saving has stopped", async () => {
+  await heldPage();
+  const message = "saving has stopped. Copy your edits, then restart Tine";
+  vi.spyOn(backend(), "pageSubmit").mockResolvedValue({ reason: "failed", message });
+  setRaw("failing-block", "typed after it stopped", { timetracking: false });
+  await vi.waitFor(() => expect(saveToasts()).toHaveLength(1), { timeout: 2000 });
+  expect(saveToasts()[0]).toMatchObject({ kind: "error", sticky: true });
+  expect(saveToasts()[0].message).toContain(message);
+});

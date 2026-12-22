@@ -75,6 +75,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - Global search does less work on graphs with many page headers: it skips simple property lists with numbers or commas (such as `tags:: tag1,tag2`) that do not contain the searched word, when the search is a word of plain letters.
 
 ### Fixed
+- After leaving a page right after a scroll and coming back, you are at the place you left, not at the one before the scroll. Coming back also finds the right copy of a block the page shows twice, the right offset after the page grew, and the cards of every column in view on a board (internal UI-READING-PLACE-RETURN).
+- A page that changes while your finger is on it no longer jumps when you let go (internal UI-READING-PLACE-RETURN).
+- Opening a task that a query or Scheduled & Deadline above also shows and pressing Escape no longer jumps to the other copy (GH #944).
+- Newer text that waits for you to finish editing a page is no longer lost when Tine then notes that the page's file changed (internal UI-HOST-WAITING-TEXT).
+- A page that was loading while the window reconnected to the part of Tine that saves no longer stays at "Loading" (internal UI-HOST-WAITING-TEXT).
+- Making a page whose file is gone but whose text Tine recovered after a crash opens the recovered text instead of replacing it with an empty page (internal UI-RECOVERED-PAGE).
+- If the part of Tine that saves stops, the page you edit says so instead of staying silent (internal UI-SAVING-STOPPED).
+- The unsaved changes panel says "Loading…" until it knows, instead of first claiming that nothing is unsaved (internal UI-RECOVERED-PAGE).
+- Undo after an action that changed nothing takes back the last real change at once (internal UI-UNDO-EMPTY).
 - Ticking a task or editing a field in a query or in Linked References never changes a different block when the page was changed outside Tine a moment before. This does not yet cover a scheduled or deadline picker that was already open (UI-RESULT-ROW-OUTLINE).
 - Leaving a sheet's page, closing its sidebar card, or removing the embed that shows it now clears its cell selection. Two cases still keep it: a block that holds two different embeds, and an embed in a page's header property. Delete, paste or typing could still change the sheet you had left (internal UI-SHEET-DEPARTURE).
 - Releasing a column line after leaving the sheet's page no longer resizes that sheet or selects a place there to insert a column (internal UI-SHEET-DEPARTURE).

@@ -896,6 +896,12 @@ const STALE: u64 = 0;
 /// A request to a driver that ended: nothing answers (a host that panicked).
 const ENDED: &str = "page host driver ended";
 
+/// The driver ended: nothing typed from now on is saved, so the window says so.
+fn stopped() -> PageRefusal {
+    let message = "saving has stopped. Copy your edits, then restart Tine".into();
+    PageRefusal::Failed { message }
+}
+
 /// Admit `request` under `session`'s window generation; on admission
 /// its handoffs wait for its answer, and an Open's key is the
 /// consumer's (§5) in the same step, so no collection can evict it in
@@ -977,7 +983,7 @@ impl PageHost {
         reloaded.expect(ENDED)
     }
 
-    /// [`admit`] on the driver; a host that ended admits nothing.
+    /// [`admit`] on the driver.
     fn admit(
         &self,
         session: u64,
@@ -988,7 +994,7 @@ impl PageHost {
             admit(state, session, request, handoffs)
         };
         let admitted = self.driver.shared.admission(admit);
-        admitted.unwrap_or(Err(PageRefusal::NotAdmitted))
+        admitted.unwrap_or_else(|_| Err(stopped()))
     }
 
     /// `page_open` (§2, F4): every editable page, including one with no file
@@ -1037,7 +1043,7 @@ impl PageHost {
             }
             Ok(Admission { session, key })
         });
-        found.unwrap_or(Err(PageRefusal::NotAdmitted))
+        found.unwrap_or_else(|_| Err(stopped()))
     }
 
     fn open_file(
@@ -1048,15 +1054,11 @@ impl PageHost {
         name: &str,
         proposal: Option<tine_names::Day>,
     ) -> Result<Opened, PageRefusal> {
-        // A host that ended admits nothing.
-        let Some((key, spelling, held, baseline_entry)) = self.try_identify(page) else {
-            return Err(PageRefusal::NotAdmitted);
-        };
+        let (key, spelling, held, baseline_entry) = self.try_identify(page).ok_or_else(stopped)?;
         if !held && proposal.is_none() {
             tine_engine::check_admission(&self.store, &spelling.file(), Some(name), None, true)?;
         }
-        self.try_register(&key, &spelling)
-            .ok_or(PageRefusal::NotAdmitted)?;
+        self.try_register(&key, &spelling).ok_or_else(stopped)?;
         let request = Request {
             id,
             generation: 0,
@@ -1101,7 +1103,7 @@ impl PageHost {
                 }
                 admitted.map(|()| state.progress.host.fs.spelling(&held))
             });
-        let admitted = admitted.unwrap_or(Err(PageRefusal::NotAdmitted));
+        let admitted = admitted.unwrap_or_else(|_| Err(stopped()));
         admitted.map(|path| Opened {
             key,
             path,

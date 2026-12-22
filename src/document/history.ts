@@ -466,7 +466,8 @@ export function withUndoUnit<T>(tag: string, pages: string[], fn: () => T): T | 
   };
   try {
     const result = fn();
-    if (result === false) rollback();
+    // A unit that changed nothing is no step (as in Logseq: an empty transaction is not recorded).
+    if (result === false || documentWriteCount() === writesBefore) rollback();
     return result;
   } catch (err) {
     if (suppressed) rollback();

@@ -105,6 +105,25 @@ describe("unsaved-changes recovery (GH #540)", () => {
     }
   });
 
+  it("claims nothing before the host's first answer", async () => {
+    let answer!: (pages: { key: string; path: string; recovered: boolean; conflict: boolean; failing: boolean }[]) => void;
+    vi.spyOn(backend(), "pageUnsaved").mockImplementation(() => new Promise((resolve) => { answer = resolve; }));
+    reviewToasts()[0].action!.run();
+    const root = document.createElement("div");
+    document.body.appendChild(root);
+    const dispose = render(() => <UnsavedRecovery />, root);
+    try {
+      await vi.waitFor(() => expect(answer).toBeDefined());
+      expect(root.textContent).toContain("Loading…");
+      expect(root.textContent).not.toContain("No pending page drafts");
+      answer([{ key: PATH, path: PATH, recovered: false, conflict: false, failing: true }]);
+      await vi.waitFor(() => expect(root.querySelector("h3")?.textContent).toBe("P — Not saved"));
+      expect(root.textContent).not.toContain("Loading…");
+    } finally {
+      dispose();
+    }
+  });
+
   it("a crash-recovery copy the host cannot write is one sticky error that leads to the panel", async () => {
     host.notice(PATH, { failures: 0, saveError: false, draftError: true }, { version: 2, risk: true });
     host.notice(PATH, { failures: 0, saveError: false, draftError: true }, { version: 2, risk: true });
