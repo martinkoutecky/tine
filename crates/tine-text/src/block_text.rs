@@ -155,8 +155,8 @@ pub fn declared_properties(text: &BlockText) -> impl Iterator<Item = (&str, &str
 /// Visit effective stored properties of one block in declaration order,
 /// including any author property swallowed by a final Markdown quote (GH #895).
 /// The third argument is the byte of the block at which that value stands: on the
-/// last top-level row of its name, for an identity on the row the format reads.
-/// None when no row holds the value as it is read. O(declarations and rows).
+/// last top-level row of its name, for each identity declaration on its own row.
+/// None when that row does not hold the value as it is read. O(declarations and rows).
 pub fn visit_block_properties<'a>(
     text: &'a BlockText,
     regions: &'a crate::block_regions::BlockRegions,
@@ -169,16 +169,25 @@ pub fn visit_block_properties<'a>(
     if !fields.slots.contains_key(crate::tine_keys::AUTHOR) {
         crate::swallowed_rows::visit_author_facet(regions, |k, v| fields.push(k, v));
     }
-    let mut rows = vec![regions.id.as_deref(); fields.rows.len()];
+    let mut rows = vec![None; fields.rows.len()];
+    let is_id =
+        |(slot, (key, _)): (usize, &(&str, &str))| crate::authored::is_id(key).then_some(slot);
+    let mut ids = fields.rows.iter().enumerate().filter_map(is_id);
     for row in regions.properties.iter().filter(|row| row.sheet_field) {
-        if let Some(&slot) = fields.slots.get(&fold_property_key(&row.key)) {
+        let slot = if crate::authored::is_id(&row.key) {
+            ids.next()
+        } else {
+            (fields.slots.get(&fold_property_key(&row.key))).copied()
+        };
+        if let Some(slot) = slot {
             rows[slot] = Some(row);
         }
     }
     for ((key, value), row) in fields.rows.into_iter().zip(rows) {
-        let row = row.filter(|row| crate::property_keys::same_field(&row.key, key));
         // The value read keeps the odd spaces the row leaves out of its own.
-        let start = row.and_then(|row| Some(row.value_range.0 - value.find(&row.value)?));
+        let start = row
+            .filter(|row| value.trim() == row.value)
+            .map(|row| row.value_range.0 - (value.len() - value.trim_start().len()));
         visit(key, value, start);
     }
 }

@@ -1032,15 +1032,11 @@ impl PageHost {
         page: &PageId,
         day: tine_names::Day,
     ) -> Result<Opened, PageRefusal> {
-        let failed = |error| PageRefusal::Failed {
-            message: super::production::store_error_message(error),
-        };
-        match &self.store.host_seam().day_files(day).map_err(failed)?[..] {
-            [] => self.open_file(session, id, page, "", Some(day)),
-            [file] => self.open_file(session, id, file, "", None),
-            files => Err(PageRefusal::DayFiles {
-                files: files.iter().map(|file| file.as_str().into()).collect(),
-            }),
+        match self.open_file(session, id, page, "", Some(day)) {
+            Err(PageRefusal::DayFiles { files }) if files.len() == 1 => {
+                self.open_file(session, id, &files[0].as_str().into(), "", None)
+            }
+            opened => opened,
         }
     }
 
@@ -1088,17 +1084,24 @@ impl PageHost {
             .shared
             .admission_writer(&self.store, move |writing, state| {
                 let proposal = if let Some(day) = proposal {
-                    Some(
-                        store
-                            .host_seam()
-                            .admit_journal_proposal(day, &spelling)
-                            .map_err(|error| PageRefusal::Failed {
-                                message: super::production::store_error_message(error),
-                            })?
-                            .ok_or_else(|| PageRefusal::Failed {
+                    let (seam, failed) = (store.host_seam(), |error| PageRefusal::Failed {
+                        message: super::production::store_error_message(error),
+                    });
+                    let vacant = seam
+                        .admit_journal_proposal(day, &spelling)
+                        .map_err(failed)?;
+                    if vacant.is_none() {
+                        let files = seam.day_files(day).map_err(failed)?;
+                        return Err(match &files[..] {
+                            [] => PageRefusal::Failed {
                                 message: "Journal destination changed before editing.".into(),
-                            })?,
-                    )
+                            },
+                            files => PageRefusal::DayFiles {
+                                files: files.iter().map(|file| file.as_str().into()).collect(),
+                            },
+                        });
+                    }
+                    vacant
                 } else {
                     None
                 };

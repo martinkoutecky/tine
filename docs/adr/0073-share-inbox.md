@@ -111,8 +111,10 @@ Recovery never acknowledges an item on content equality:
   to the file that holds that day now: the recorded path, or the one file
   another writer made, renamed or left for the day since. A changed path is
   recorded, and the block shaped for it, before the append. When the recorded
-  file still holds the day beside another file, nothing is guessed: the item
-  stays pending and the message names both.
+  file still holds the day but is no longer the day's first answer (the file
+  the day opens), nothing is guessed: the item stays pending and the message
+  names both. Otherwise the item goes to the file the day opens, also when a
+  second file holds the day.
 - within one process, `watchCapture` tracks the block ids from the item's
   append. When a send's projection folds a captured root into the pre-block,
   that send holds the root only if the pre-block begins with its contributed
@@ -152,7 +154,7 @@ Every refusal keeps the item; none refuses to open the graph.
 | `prepared.json` undecodable or over 4 MiB | disk error (the write is atomic) | moved aside likewise; re-preparing could duplicate a landed append |
 | `.tmp-<id>/` older than 24 h | producer crashed mid-write; the user saw no confirmation | swept |
 | item bound to another graph (`prepared.graph`) | honest graph switch between a write and its commit | kept silently; ingested when that graph is bound again |
-| Two files hold the recorded day, the recorded one among them | external edit, sync delivery or another writer | item stays pending, the append writes nothing and the message names both files |
+| The recorded file still holds the day, but the day opens another file | external edit, sync delivery or another writer | item stays pending, the append writes nothing and the message names both files |
 | Android share whose stream is not a `content:` URI, or one Tine's own package provides | another app (malformed or hostile) asks the exported share target to copy a file only Tine can read | whole share refused, user told |
 | Android share with a malformed `EXTRA_STREAM` (another Parcelable, null entry, unparcel failure) | malformed input from another app | whole share refused, user told; no crash |
 | share with more than 32 files, a file over 64 MiB, an unreadable file or a non-image file (both platforms); iOS: a second different web link or an unsupported attachment | provider error; content Tine does not store | whole share refused, user told; never saved in part |

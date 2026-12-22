@@ -286,6 +286,12 @@ page-props-read-only =
 
 backup-restore-confirmation = Restore the snapshot from { $when }?{ "\u000A\u000A" }This restores the { $files } file(s) in that backup to their original locations. Your current state is snapshotted first, so this is reversible.
 
+unsaved-recovery-state =
+    { $state ->
+        [Saving] Saving
+        [Conflict] Conflict
+       *[other] Not saved
+    }
 unsaved-recovery-summary =
     { $count ->
         [one] { NUMBER($count, useGrouping: 0) } affected page. Review or copy your drafts before closing. Copying does not save the graph.

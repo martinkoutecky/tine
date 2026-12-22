@@ -148,30 +148,42 @@ it.each([["beta plain", "- beta plain"], ["beta\n- nested", "- beta\n  - nested"
   } finally { close(); }
 });
 
+const drawer = (value: string, key = "key") => `:PROPERTIES:\n:${key}: ${value}\n:END:`;
+// [what happens to the line the panel shows, Org, the block's text, what is typed, the blocks after]
 it.each([
-  ["moves to the split-off block: the value stays in the panel", "beta\n- nested\nkey:: v", ["gamma", "beta", "nested\nkey:: v", "alpha"]],
-  ["stays on the first block: the value is written there", "beta\nkey:: v\n- nested", ["gamma", "beta\nkey:: typed", "nested", "alpha"]],
-])("a property panel is open while a save splits its block, and the line %s", async (_, line, after) => {
+  ["moves to the split-off block", false, "beta\n- nested\nkey:: v", "typed", ["gamma", "beta", "nested\nkey:: v", "alpha"]],
+  ["stays on the first block", false, "beta\nkey:: v\n- nested", "typed", ["gamma", "beta\nkey:: typed", "nested", "alpha"]],
+  ["moves, and an earlier one stays", false, "beta\nkey:: old\n- nested\nkey:: v", "typed", ["gamma", "beta\nkey:: old", "nested\nkey:: v", "alpha"]],
+  ["moves, and an earlier equal one stays", false, "beta\nkey:: v\n- nested\nkey:: v", "typed", ["gamma", "beta\nkey:: v", "nested\nkey:: v", "alpha"]],
+  ["moves, and an earlier one stays; the value is cleared", false, "beta\nkey:: old\n- nested\nkey:: v", "", ["gamma", "beta\nkey:: old", "nested\nkey:: v", "alpha"]],
+  ["moves, and an earlier one in other capitals stays", false, "beta\nKEY:: old\n- nested\nkey:: v", "typed", ["gamma", "beta\nKEY:: old", "nested\nkey:: v", "alpha"]],
+  ["moves, and an earlier Org drawer stays", true, `beta\n${drawer("old")}\n* nested\n${drawer("v")}`, "typed", ["alpha", `beta\n${drawer("old")}`, `nested\n${drawer("v")}`, "gamma"]],
+  ["stays in the first Org drawer", true, `beta\n${drawer("v")}\n* nested`, "typed", ["alpha", `beta\n${drawer("typed")}`, "nested", "gamma"]],
+])("a property panel is open while a save splits its block, and the line it shows %s", async (_, org, line, typed, after) => {
   const confirm = vi.spyOn(backend(), "confirm").mockResolvedValue(false);
   const field = () => document.querySelector<HTMLInputElement>(".pp-row-head + .pp-input")!;
   let panel!: ReturnType<typeof mount>;
   const type = (value: string) => { field().value = value; field().dispatchEvent(new InputEvent("input", { bubbles: true })); };
-  const { close } = await split(false, 0, async () => {
+  const { close } = await split(org, 0, async () => {
     endEdit("blur");
     panel = mount(() => <PageProps />);
     openBlockProps(roots()[1], 20, 20);
     expect(field().value).toBe("v");
-    type("typ");
+    type(typed.slice(0, 3));
   }, "gamma", line);
   try {
     await tick(450);
-    type("typed");
+    type(typed);
     document.querySelector<HTMLElement>(".pp-done")!.click();
     await tick(450);
     const all = (ids: readonly string[]): string[] => ids.flatMap(id => [doc.byId[id].raw, ...all(doc.byId[id].children)]);
     expect(all(roots())).toEqual(after);
-    const moved = after[1] === "beta";
-    expect(field()?.value).toBe(moved ? "typed" : undefined);
+    const moved = _.startsWith("moves");
+    expect(field()?.value).toBe(moved ? typed : undefined);
     expect(confirm).toHaveBeenCalledTimes(moved ? 1 : 0);
+    if (moved && typed) { // Remove takes the draft away, not the other line of that name
+      document.querySelector<HTMLElement>(".pp-remove")!.click();
+      expect(all(roots())).toEqual(after);
+    }
   } finally { closePageProps(); panel.dispose(); close(); }
 });

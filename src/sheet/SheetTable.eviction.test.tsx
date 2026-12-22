@@ -1,7 +1,11 @@
 // og 15a K17a: an open sheet prop-cell draft pins its row's page in the working
 // set, so loading many other pages cannot evict the row and silently discard
 // the typed draft. Eviction runs through the real ensurePageLoaded path.
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+vi.mock("../interface/backend", async (importOriginal) => ({ ...(await importOriginal<typeof import("../interface/backend")>()), isTauri: () => true }));
+vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(async () => () => {}) }));
+vi.mock("@tauri-apps/api/webview", () => ({ getCurrentWebview: () => ({ setZoom: async () => {} }), Webview: { getByLabel: async () => ({ setZoom: async () => {} }) } }));
+vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async (cmd: string) => cmd === "workspace_window_prepare" ? "ws-main-1" : undefined) }));
 import { render } from "solid-js/web";
 import { SheetTable } from "./SheetTable";
 import { initParser } from "../text/parse";
@@ -10,6 +14,9 @@ import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/
 import { untakenTexts } from "../document/workingSet";
 import type { PageDto, RefGroup } from "../types";
 import { ResultsTicket } from "../document/queryResultsEpoch";
+import { dismissToast, toasts } from "../toasts";
+import { mainWindow, windowById } from "../windowRealm";
+import { disposeWorkspaceWindow, installWorkspaceWindowShell, openRouteInNewWindow, resetWorkspaceWindowsForTest } from "../workspaceWindows";
 
 beforeAll(async () => { await initParser(); });
 afterEach(() => { resetStore(); document.body.innerHTML = ""; });
@@ -48,5 +55,35 @@ describe("sheet prop-cell draft and working-set eviction (K17a)", () => {
     expect(doc.byId.r1.raw).toBe("Row one\nowner:: Martin");
     expect(untakenTexts()).toEqual([]);
     dispose();
+  });
+
+  // In its own window: the table goes away with the window, and nothing asked about the value.
+  it.each(["native", "user"] as const)("a number cell the column refused stays listed, with its copy, after its window closes (%s)", async (door) => {
+    setDoc({ byId: { table: { ...node("table", "Table\ntine.view:: table\ntine.fields:: cost=number", "Sheet"), children: ["r1"] }, r1: { ...node("r1", "Row one\ncost:: 1", "Sheet"), parent: "table" } },
+      pages: [page("Sheet", ["table"])], feed: ["Sheet"], loaded: true });
+    vi.spyOn(mainWindow, "open").mockImplementation(() => {
+      const frame = document.createElement("iframe"); document.body.append(frame);
+      const win = frame.contentWindow as Window; win.focus = () => {}; win.close = () => frame.remove();
+      return win;
+    });
+    const uninstall = installWorkspaceWindowShell((_id, mount) => render(() => <SheetTable ownerId="table" rowSource="children" />, mount));
+    try {
+      const id = openRouteInNewWindow({ kind: "page", name: "Sheet", pageKind: "page" })!;
+      await vi.waitFor(() => expect(windowById(id)?.document.querySelector(".sheet-cell")).toBeTruthy());
+      const win = windowById(id)!;
+      const cell = win.document.querySelector('.sheet-cell[data-row="0"][data-col="1"]') as HTMLElement;
+      cell.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true, button: 0 }));
+      const input = win.document.querySelector("input.sheet-prop-input") as HTMLInputElement;
+      input.focus();
+      input.value = "12x";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      expect(disposeWorkspaceWindow(id, door)).toBe(true);
+      expect(doc.byId.r1.raw).toBe("Row one\ncost:: 1");
+      expect(untakenTexts()).toEqual([{ page: "Sheet", text: "12x" }]);
+      const kept = toasts().filter(toast => toast.copyText === "12x");
+      expect(kept).toHaveLength(1);
+      dismissToast(kept[0].id);
+      expect(untakenTexts()).toEqual([]);
+    } finally { uninstall(); resetWorkspaceWindowsForTest(); vi.restoreAllMocks(); }
   });
 });

@@ -3362,6 +3362,7 @@ export interface MessageArgs {
   "unsaved-recovery-open-page-to-resolve-the-conflict": {};
   "unsaved-recovery-retry-saving": {};
   "unsaved-recovery-saving": {};
+  "unsaved-recovery-state": { "state": string | number };
   "unsaved-recovery-summary": { "count": number };
   "unsaved-recovery-unsaved-changes": {};
   "update-couldn-t-restart-tine-quit-and-start": { "error": string | number };

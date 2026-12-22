@@ -1113,6 +1113,9 @@ mod rename_guide_tests {
         }
         let files = include_str!("templates/files-external-edits-backups.md");
         assert!(files.contains("the day joins the **N conflicts** queue"));
+        assert!(files.contains("neither is text its page never took"));
+        assert!(include_str!("templates/journals-tasks-scheduling.md")
+            .contains("Tine adds no daily template"));
     }
 
     #[test]

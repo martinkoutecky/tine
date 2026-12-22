@@ -81,7 +81,7 @@ describe.skipIf(!ANON)("property writers over a real graph (ANON_GRAPH)", () => 
 
       for (const PROBE of PROBES) {
         // The page writer operates on the whole pre-block text; here the whole file.
-        const [addedFile] = pagePartsWithProperty([raw], format, PROBE, "x")!;
+        const [addedFile] = pagePartsWithProperty([raw], format, PROBE, "x") as string[];
         const after = pageProperties(addedFile, format);
 
         if (!after.some(([k, v]) => k.toLowerCase() === PROBE && v === "x")) probeNotReadBack += 1;
@@ -95,7 +95,7 @@ describe.skipIf(!ANON)("property writers over a real graph (ANON_GRAPH)", () => 
         // A header write must not reach past the header.
         if (!addedFile.endsWith(remainder ?? "")) remainderDisturbed += 1;
 
-        const [removed] = pagePartsWithProperty([addedFile], format, PROBE, null)!;
+        const [removed] = pagePartsWithProperty([addedFile], format, PROBE, null) as string[];
         if (removed !== raw) roundTripNotByteExact += 1;
       }
     }

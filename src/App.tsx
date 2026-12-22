@@ -123,7 +123,7 @@ export const safeClose = createSafeCloseCoordinator({
   confirmDiscard: async (reason) => {
     const report = await readUnsavedReport();
     lastDiscardPages = report.complete ? report.entries.length : -1;
-    const list = report.entries.map((p) => `• ${p.name} — ${p.state}`).join("\n");
+    const list = report.entries.map((p) => `• ${p.name} — ${t("unsaved-recovery-state", { state: p.state })}`).join("\n");
     const inventory = report.complete ? (list || "empty")
       : [t("app-quit-host-unreachable"), list].filter(Boolean).join("\n");
     return backend().confirm(

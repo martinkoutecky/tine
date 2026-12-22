@@ -1,16 +1,16 @@
 import { dismissTopTransient, registerTransientLayer } from "../actions";
 import { imeOwnsKey } from "../base/shortcutKey";
 import { msg, t } from "../i18n";
-import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, type JSX } from "solid-js";
+import { For, Show, createComputed, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, type JSX } from "solid-js";
 import { createStore } from "solid-js/store";
 import { pagePropsPanel, closePageProps, type PropsPanelScope } from "../ui";
 import {
   formatForBlock, node, loadedPage, pageHeaderProperties, pageOpening, pageInstanceGeneration, propertyHomeEditable,
   confirmDiscardUntaken, pinPageWhileDrafting, setBlockProperty, setPageProperty,
 } from "../document";
-import { PAGE_PROP_SPECS, isEditablePropertyKey, FORM_MANAGED, hides, propertiesByIdentity, propertyKeyIdentities, type PagePropSpec, facetsOf } from "../text";
+import { PAGE_PROP_SPECS, isEditablePropertyKey, FORM_MANAGED, hides, propertiesByIdentity, propertyKeyIdentities, type PagePropSpec, facetsOf, parseBody } from "../text";
 import { literalBlockLine } from "./block";
-import { blockRegions } from "../text/parse";
+import { blockRegions, parsedPropertiesOf, propertyStartsOf } from "../text/parse";
 import { bindingCurrent, type Binding } from "../binding";
 import { pushToast } from "../toasts";
 import "../styles/props-panel.css";
@@ -55,6 +55,12 @@ function existingProperties(scope: PropsPanelScope): [string, string][] {
   }
   const n = node(scope.id);
   return n ? facetsOf(n.raw, formatForBlock(scope.id)).properties : [];
+}
+
+/** The one line each field of a block is read from, by key identity: its place and value. A line without a known place is no answer. */
+function shownLines(raw: string, format: "md" | "org"): Map<string, string | null> {
+  const blocks = parseBody(raw, format), fields = parsedPropertiesOf(blocks), starts = propertyStartsOf(blocks);
+  return new Map(propertyKeyIdentities(fields.map(([key]) => key)).map((id, i) => [id, starts[i] == null ? null : `${starts[i]} ${fields[i][1]}`]));
 }
 
 // DOM owners survive a reload. Deferred writes additionally own the loaded-page
@@ -118,7 +124,7 @@ const held = new WeakMap<PropsPanel, ReturnType<typeof holdFor>>();
 function Panel(props: { panel: PropsPanel; scope: PropsPanelScope; x: number; y: number; binding: Binding }): JSX.Element {
   const hold = held.get(props.panel) ?? untrack(() => holdFor(props.scope));
   held.set(props.panel, hold);
-  const { name, block, subject, instance, drafts, setDrafts, added, setAdded } = hold;
+  const { name, subject, instance, drafts, setDrafts, added, setAdded } = hold;
   const untaken = () => {
     const rows: Draft[] = [...Object.values(drafts), ...(added.submitted ? [added] : [])];
     return name && rows.length ? { page: name, text: rows.map((row) => `${row.key}:: ${row.value}`).join("\n") } : null;
@@ -143,9 +149,24 @@ function Panel(props: { panel: PropsPanel; scope: PropsPanelScope; x: number; y:
   onMount(() => setTop(Math.max(8, Math.min(props.y, h - (el?.offsetHeight ?? 380) - 8))));
   // Keyed by the KEY SET: an unrelated store change (reload, save) must not
   // remount the fields and discard what the user is halfway through typing.
+  const format = props.scope.kind === "page" ? (loadedPage(props.scope.name)?.format ?? "md") : formatForBlock(props.scope.id);
   const own = createMemo(() => ownProperties(props.scope));
   const existing = createMemo(() => propertiesByIdentity(existingProperties(props.scope)));
   const idOf = (key: string) => `prop:${propertyKeyIdentities([key])[0]}`;
+  // A draft belongs to the line it was typed over. A save that splits the block replaces its object and can take that
+  // line along: the draft is then written nowhere, however many lines of its name the block still has.
+  createComputed(() => {
+    const now = props.scope.kind === "block" ? node(props.scope.id) : undefined, was = hold.block;
+    if (!now || now === was) return;
+    hold.block = now;
+    if (was) untrack(() => {
+      const before = shownLines(was.raw, format), after = shownLines(now.raw, format);
+      for (const [id, draft] of Object.entries(drafts)) {
+        const [key] = propertyKeyIdentities([draft.key]), line = before.get(key);
+        if (!line || line !== after.get(key)) setDrafts(id, "moved", true);
+      }
+    });
+  });
   // A draft keeps its row when its property is deleted elsewhere.
   const rows = createMemo(() => rowsFor(props.scope, own(), [...[...existing().values()].map(([key]) => key), ...Object.values(drafts).map((draft) => draft.key)]),
     undefined, { equals: sameKeys });
@@ -165,11 +186,7 @@ function Panel(props: { panel: PropsPanel; scope: PropsPanelScope; x: number; y:
     if (written) setDrafts(idOf(key), undefined!);
     return written;
   };
-  // A save that splits the block can take the property's line along. A line written here would be a second one, so the
-  // value stays a draft.
-  const lineMoved = (key: string) => props.scope.kind === "block" && node(props.scope.id) !== block && !property(key);
-  const save = (draft: Draft | undefined) => !draft || !lineMoved(draft.key) && write(draft.key, draft.value.trim() || null);
-  const format = props.scope.kind === "page" ? (loadedPage(props.scope.name)?.format ?? "md") : formatForBlock(props.scope.id);
+  const save = (draft: Draft | undefined) => !draft || !draft.moved && write(draft.key, draft.value.trim() || null);
   const heading = createMemo(() => scopeLabel(props.scope));
   // isEditablePropertyKey is the grammar every Tine reader finds again, so an
   // added key can be updated and removed. Machine-managed keys have their own
@@ -226,7 +243,7 @@ function Panel(props: { panel: PropsPanel; scope: PropsPanelScope; x: number; y:
               value={drafts[idOf(spec.key)]?.value ?? savedValue(spec.key)}
               edit={(value) => setDrafts(idOf(spec.key), value === savedValue(spec.key) ? undefined! : { key: spec.key, value })}
               save={() => save(drafts[idOf(spec.key)])}
-              write={(value) => write(spec.key, value)}
+              write={(value) => drafts[idOf(spec.key)]?.moved ? setDrafts(idOf(spec.key), undefined!) : write(spec.key, value)}
               leave={leave}
             />}</For>
             <AddRow row={added} refusal={refusal()} add={add} edit={(part) => {
@@ -243,7 +260,8 @@ function Panel(props: { panel: PropsPanel; scope: PropsPanelScope; x: number; y:
   );
 }
 
-type Draft = { key: string; value: string };
+/** `moved`: the line it was typed over is no longer the one the panel shows. */
+type Draft = { key: string; value: string; moved?: true };
 type Added = Draft & { submitted: boolean };
 
 /** `value` is the draft, or else the saved value; `save` writes the draft, if there is one. */

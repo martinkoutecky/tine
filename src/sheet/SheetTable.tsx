@@ -104,10 +104,15 @@ export function SheetTable(props: {
   const closePropInput = () => { setEditingProp(null); releaseDraft?.(); releaseDraft = undefined; };
   onCleanup(() => releaseDraft?.());
   const draftPage = () => { const edit = editingProp(); return edit && docNode(edit.rowId)?.page; };
-  onCleanup(pinPageWhileDrafting(draftPage, () => { // K17a: eviction keeps the draft
+  const untaken = () => {
     const edit = editingProp(), page = draftPage();
     return edit && page && edit.initial.trim() !== edit.opened.trim() ? { page, text: edit.initial } : null;
-  }));
+  };
+  onCleanup(pinPageWhileDrafting(draftPage, untaken)); // K17a: eviction keeps the draft
+  onCleanup(() => { // closed over a refused value: the copy counts as unsaved until it is dismissed, as a block editor's does
+    const kept = untaken();
+    if (kept) pushToast(msg("editor-block-edit-refused", { detail: "" }), "error", { copyText: kept.text, onDismiss: pinPageWhileDrafting(() => null, () => kept) });
+  });
   const [hovering, setHovering] = createSignal(false);
   const [stableColumns, setStableColumns] = createSignal<string | null>(null);
   const [draggingFieldHeader, setDraggingFieldHeader] = createSignal<FieldId | null>(null);

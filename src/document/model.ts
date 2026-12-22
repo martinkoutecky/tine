@@ -7,7 +7,7 @@ import { graphConfig } from "../graphSession";
 import { graphConfigUnreadable } from "../graphConfig";
 import { bindLivePage, ownerFilePath, type BoundPage, type LivePagePostings } from "../names";
 import { page_file_format } from "../interface/wasm/lsdoc_wasm.js";
-import { sheetConfigFromRaw, flushFacetOwners } from "../text";
+import { childrenSheetConfig, facetsOf, sheetConfig, flushFacetOwners } from "../text";
 import { beginResultsChange } from "./queryResultsEpoch";
 import { bindingCurrent, captureBinding, clearOnBindingInvalidated } from "../binding";
 import { pageIdentityKey } from "../pageIdentity";
@@ -632,7 +632,7 @@ export function formatForBlock(id: string | undefined): Format {
 
 export function blockIsGridView(id: string | undefined): boolean {
   const n = id ? doc.byId[id] : undefined;
-  return !!n && sheetConfigFromRaw(n.raw, formatForBlock(id)).view === "grid";
+  return !!n && sheetConfig(facetsOf(n.raw, formatForBlock(id)).properties).view === "grid";
 }
 
 // One opaque-sheet answer per live node and format, memoized on the node so a
@@ -643,7 +643,8 @@ export function blockIsGridView(id: string | undefined): boolean {
 // root registers it with no long-lived owner or signal.
 const opaqueSheetMemo = new WeakMap<Node, { format: Format; view: () => string | null }>();
 
-/** Whether a sheet (with `only`, that sheet view) draws this block's children in place of the outline. */
+/** Whether a sheet (with `only`, that sheet view) draws this block's children in place of the outline
+ *  ({@link childrenSheetConfig}: a query's table or board draws its results, not the children). */
 export function blockIsOpaqueSheetView(id: string | undefined, only?: "table"): boolean {
   const n = id ? doc.byId[id] : undefined;
   if (!n) return false;
@@ -651,7 +652,7 @@ export function blockIsOpaqueSheetView(id: string | undefined, only?: "table"): 
   let entry = opaqueSheetMemo.get(n);
   if (!entry || entry.format !== format) {
     const memo = createRoot(() => createMemo(() => {
-      const view = sheetConfigFromRaw(n.raw, format).view;
+      const { view } = childrenSheetConfig(facetsOf(n.raw, format).properties, n.raw);
       return view === "grid" || view === "table" || view === "board" ? view : null;
     }));
     entry = { format, view: memo };

@@ -1467,11 +1467,36 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
     }
   });
 
+  it("a query's table does not draw the block's children: Replace All leaves the hidden lines of a highlight below it alone", async () => {
+    const { replaceAllInPageFindMatches } = await import("./inpageReplace");
+    const { facetsOf } = await import("./text/facets");
+    const { visibleOrder } = await import("./document");
+    resetStore();
+    const raw = "cat one\ncat two\nls-type:: annotation\nhl-page:: 3";
+    loadSingle(page(NAME, [{ ...blk("q", "{{query (task TODO)}}\ntine.view:: table"), properties: [["tine.view", "table"]],
+      children: [{ ...blk("a", raw), properties: facetsOf(raw, "md").properties }] }]));
+    const { root, dispose } = mount(() => <main data-pane-id="main"><Block id="q" /></main>);
+    try {
+      openInPageFind();
+      setInPageFindQuery("cat");
+      await frame();
+      expect(root.querySelector(".hl-text")?.textContent).toBe("cat one");
+      expect(visibleOrder()).toEqual(["q", "a"]);
+      expect(inPageFindMatches().map(match => match.blockId)).toEqual(["a"]);
+      replaceAllInPageFindMatches("X");
+      expect(doc.byId.a.raw).toBe(raw.replace("cat", "X"));
+    } finally {
+      dispose();
+    }
+  });
+
   // Find draws no `id` row, so the line is asked of the projection both read.
   it.each<[format: "md" | "org", raw: string]>([
     ["md", "a\nid::\nid:: cat one\nid:: cat two\nkey:: cat 1\nkey:: cat 2"],
     ["org", "a\n:PROPERTIES:\n:id:\n:id: cat one\n:id: cat two\n:key: cat 1\n:key: cat 2\n:END:"],
-  ])("names the first identity line and the last line of every other key (%s)", async (format, raw) => {
+    ["md", "a\nid:: cat one\nid:: 123456789012345cat one\nkey:: cat 1\nkey:: cat 2"],
+    ["org", "a\n:PROPERTIES:\n:id: cat one\n:id: xcat one\n:id: cat one\n:key: cat 1\n:key: cat 2\n:END:"],
+  ])("names each identity line and the last line of every other key (%s)", async (format, raw) => {
     const { blockRegions, parseBlock, propertyStartsOf } = await import("./text/parse");
     const { renderedProperties } = await import("./text/facets");
     const blocks = parseBlock(raw, format === "org"), starts = propertyStartsOf(blocks);
@@ -1479,7 +1504,10 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
     expect(read.filter(([key]) => key === "key")).toEqual([["key", "cat 2"]]);
     const id = blockRegions(raw, format)!.id!;
     expect(raw.slice(...id.value_range)).toBe("cat one");
-    expect(starts.filter((at, i) => at !== null && renderedProperties(blocks, format)[i][0] === "id")).toEqual([id.value_range[0]]);
+    // Each declaration starts on its own row, in the order written.
+    const ids = blockRegions(raw, format)!.properties.filter(row => row.key === "id").map(row => row.value_range[0]);
+    expect(starts.filter((_, i) => renderedProperties(blocks, format)[i][0] === "id")).toEqual(ids);
+    expect(ids).toContain(id.value_range[0]);
   });
 
   it("does not take an annotation's image caption for the word drawn beside it", async () => {

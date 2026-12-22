@@ -22,7 +22,6 @@ canFlatten
 cellBlockId
 cellForBlockId
 cellSurfaceKey
-childrenSheetConfig
 containingGridCell
 convertGridToPipeTable
 convertPipeTableToGrid
