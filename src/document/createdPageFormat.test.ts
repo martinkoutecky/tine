@@ -17,7 +17,7 @@ import { ensureEmptyBlock } from "./edits/blocks";
 import { setBlockProperty, setPageProperty } from "./edits/properties";
 import { createPage, flushPage } from "./host/wiring";
 import { bindTestHost, submittedPages } from "./host/wiring.test.support";
-import { doc, pageByName } from "./model";
+import { doc, loadedPage } from "./model";
 import { loadSingle, resetStore } from "./workingSet";
 
 function blankPage(name: string): PageDto {
@@ -54,7 +54,7 @@ afterEach(() => {
 describe("a page created on an Org graph edits as Org", () => {
   it("a block property on the new page is an Org :PROPERTIES: drawer", async () => {
     await createPage("Fresh", blankPage("Fresh"));
-    const page = pageByName("Fresh")!;
+    const page = loadedPage("Fresh")!;
     const submit = vi.spyOn(backend(), "pageSubmit");
     const root = page.roots[0]!;
     setBlockProperty(root, "id", "abc");
@@ -69,7 +69,7 @@ describe("a page created on an Org graph edits as Org", () => {
     await createPage("Fresh", blankPage("Fresh"));
     const submit = vi.spyOn(backend(), "pageSubmit");
     setPageProperty("Fresh", "foo", "bar");
-    expect(pageByName("Fresh")!.preBlock ?? "").toContain("#+foo: bar");
+    expect(loadedPage("Fresh")!.preBlock ?? "").toContain("#+foo: bar");
     await flushPage("Fresh");
     const saved = lastSubmitted(submit, "Fresh");
     expect(saved.pre_block ?? "").toContain("#+foo: bar");
@@ -78,7 +78,7 @@ describe("a page created on an Org graph edits as Org", () => {
 
   it("Customize Today's sections: properties on the new sections page are Org", async () => {
     await createPage("Journal sections", seedSectionsPage("Journal sections", "org", "{{agenda}}"));
-    const page = pageByName("Journal sections")!;
+    const page = loadedPage("Journal sections")!;
     const submit = vi.spyOn(backend(), "pageSubmit");
     const root = page.roots[0]!;
     setBlockProperty(root, "id", "abc");
@@ -93,14 +93,14 @@ describe("a page created on an Org graph edits as Org", () => {
     loadSingle(emptyPage("Fresh", "page"));
     ensureEmptyBlock("Fresh", { afterProperties: true }); // the view shows its bullet
     await createPage("Fresh", blankPage("Fresh"));
-    const root = pageByName("Fresh")!.roots[0]!;
+    const root = loadedPage("Fresh")!.roots[0]!;
     setBlockProperty(root, "id", "abc");
     expect(doc.byId[root]!.raw).toContain(":PROPERTIES:\n:id: abc\n:END:");
   });
 
   it("the file's extension wins over a DTO that names another format", async () => {
     await createPage("Fresh", { ...blankPage("Fresh"), format: "md" });
-    const root = pageByName("Fresh")!.roots[0]!;
+    const root = loadedPage("Fresh")!.roots[0]!;
     setBlockProperty(root, "id", "abc");
     expect(doc.byId[root]!.raw).toContain(":PROPERTIES:\n:id: abc\n:END:");
   });
@@ -112,10 +112,10 @@ describe("a page with no file on an Org graph edits as Org", () => {
     ensureEmptyBlock("Ghost", { afterProperties: true }); // the view shows its bullet
     // Entering editing opens the page on the host; its "no file" answer
     // supplies the proposed file's format, without claiming that file exists.
-    startEditing(pageByName("Ghost")!.roots[0]!, 0);
-    await vi.waitFor(() => expect(pageByName("Ghost")!.format).toBe("org"));
+    startEditing(loadedPage("Ghost")!.roots[0]!, 0);
+    await vi.waitFor(() => expect(loadedPage("Ghost")!.format).toBe("org"));
     endEdit("blur");
-    const root = pageByName("Ghost")!.roots[0]!;
+    const root = loadedPage("Ghost")!.roots[0]!;
     setBlockProperty(root, "id", "abc");
     expect(doc.byId[root]!.raw).toContain(":PROPERTIES:\n:id: abc\n:END:");
   });

@@ -1,7 +1,7 @@
 import { editorIn } from "../tests/editorDriver";
 import { describe, expect, it } from "vitest";
 import { For } from "solid-js";
-import { pageByName, undo } from "../document";
+import { loadedPage, undo } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { startEditing } from "../document/editorController";
@@ -12,10 +12,10 @@ installBlockEditorLifecycle();
 
 function editing(name: string, raw: string) {
   loadSingle(page(name, [blk(`${name}-1`, raw)]));
-  const id = pageByName(name)!.roots[0];
+  const id = loadedPage(name)!.roots[0];
   startEditing(id, 0);
   const { root, dispose } = mount(() => (
-    <For each={pageByName(name)?.roots ?? []}>{(bid) => <Block id={bid} />}</For>
+    <For each={loadedPage(name)?.roots ?? []}>{(bid) => <Block id={bid} />}</For>
   ));
   const ta = editorIn(root);
   return { id, ta, dispose };
@@ -32,16 +32,16 @@ describe("Enter inside a $$ display-math environment", () => {
     const { id, ta, dispose } = editing("Closed math", raw);
     try {
       pressEditorEnter(ta, ta.value().length);
-      expect(pageByName("Closed math")!.roots).toHaveLength(2);
+      expect(loadedPage("Closed math")!.roots).toHaveLength(2);
       expect(doc.byId[id].raw).toBe(raw);
-      expect(doc.byId[pageByName("Closed math")!.roots[1]].raw).toBe("");
+      expect(doc.byId[loadedPage("Closed math")!.roots[1]].raw).toBe("");
     } finally { dispose(); }
   });
   it("inserts a newline and does NOT split the block", () => {
     const { id, ta, dispose } = editing("Math", "$$\ntest\n$$");
     try {
       pressEditorEnter(ta, ta.value().indexOf("test") + "test".length);
-      expect(pageByName("Math")!.roots).toEqual([id]);
+      expect(loadedPage("Math")!.roots).toEqual([id]);
       expect(doc.byId[id].raw).toBe("$$\ntest\n\n$$");
     } finally {
       dispose();
@@ -52,7 +52,7 @@ describe("Enter inside a $$ display-math environment", () => {
     const { id, ta, dispose } = editing("Math open", "$$");
     try {
       pressEditorEnter(ta, ta.value().length);
-      expect(pageByName("Math open")!.roots).toEqual([id]);
+      expect(loadedPage("Math open")!.roots).toEqual([id]);
       expect(doc.byId[id].raw).toBe("$$\n");
     } finally {
       dispose();
@@ -65,7 +65,7 @@ describe("Enter inside a $$ display-math environment", () => {
     const { ta, dispose } = editing("Inline math", "energy is $$E = mc^2$$");
     try {
       pressEditorEnter(ta, ta.value().length);
-      expect(pageByName("Inline math")!.roots).toHaveLength(2);
+      expect(loadedPage("Inline math")!.roots).toHaveLength(2);
     } finally {
       dispose();
     }
@@ -75,7 +75,7 @@ describe("Enter inside a $$ display-math environment", () => {
     const { ta, dispose } = editing("Before math", "intro $$\nx\n$$");
     try {
       pressEditorEnter(ta, "intro".length);
-      expect(pageByName("Before math")!.roots).toHaveLength(2);
+      expect(loadedPage("Before math")!.roots).toHaveLength(2);
     } finally {
       dispose();
     }
@@ -87,7 +87,7 @@ describe("Enter inside a $$ display-math environment", () => {
     const { id, ta, dispose } = editing("Fenced dollars", "```sh\necho $$\n```");
     try {
       pressEditorEnter(ta, ta.value().indexOf("echo $$") + "echo $$".length);
-      expect(pageByName("Fenced dollars")!.roots).toEqual([id]);
+      expect(loadedPage("Fenced dollars")!.roots).toEqual([id]);
       expect(doc.byId[id].raw).toBe("```sh\necho $$\n\n```");
     } finally {
       dispose();
@@ -101,12 +101,12 @@ describe("Double Enter exits a trailing $$ environment", () => {
     const { id, ta, dispose } = editing("Math exit", original);
     try {
       pressEditorEnter(ta, ta.value().indexOf("\n\n") + 1);
-      expect(pageByName("Math exit")!.roots).toHaveLength(2);
+      expect(loadedPage("Math exit")!.roots).toHaveLength(2);
       expect(doc.byId[id].raw).toBe("$$\ntest\n$$");
-      expect(doc.byId[pageByName("Math exit")!.roots[1]].raw).toBe("");
+      expect(doc.byId[loadedPage("Math exit")!.roots[1]].raw).toBe("");
 
       undo();
-      expect(pageByName("Math exit")!.roots).toEqual([id]);
+      expect(loadedPage("Math exit")!.roots).toEqual([id]);
       expect(doc.byId[id].raw).toBe(original);
     } finally {
       dispose();

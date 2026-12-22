@@ -13,7 +13,7 @@ import { editingId, endEdit, startEditing } from "../../document/editorControlle
 import { blockRegions, initParser } from "../../text/parse";
 import { node as docNode, resetStore } from "../../document";
 import { loadSingle } from "../../document/workingSet";
-import { pageByName } from "../../document/model";
+import { loadedPage } from "../../document/model";
 import type { BlockDto } from "../../types";
 import { installKeybindings } from "../../actions/keybindings";
 import { marginMeasurePasses } from "../margin";
@@ -50,12 +50,12 @@ function resized(el: Element): void {
 
 function Host(props: { eligible?: boolean }): JSX.Element {
   let outline: HTMLDivElement | undefined;
-  const margin = createMarginSurface({ page: () => pageByName(PAGE), eligible: () => props.eligible ?? true, outline: () => outline });
+  const margin = createMarginSurface({ page: () => loadedPage(PAGE), eligible: () => props.eligible ?? true, outline: () => outline });
   return (
-    <CommentResolutionScope roots={pageByName(PAGE)?.roots ?? []}><div class="page-section">
+    <CommentResolutionScope roots={loadedPage(PAGE)?.roots ?? []}><div class="page-section">
       <MarginContext.Provider value={margin.placement}>
         <div class="page-blocks" ref={outline} classList={{ "margin-active": margin.active() }}>
-          <BlockList ids={pageByName(PAGE)?.roots ?? []} />
+          <BlockList ids={loadedPage(PAGE)?.roots ?? []} />
         </div>
       </MarginContext.Provider>
       <margin.Column />
@@ -182,7 +182,7 @@ describe("the margin column on a wide main pane", () => {
 
   it("leaves a page without comments exactly as the plain outline renders it", () => {
     const blocks = () => [block("a", "one", [block("b", "two")]), block("c", "three\ntine.author:: claude")];
-    const plain = mount(blocks(), 1400, () => <div class="page-section"><div class="page-blocks"><BlockList ids={pageByName(PAGE)?.roots ?? []} /></div></div>);
+    const plain = mount(blocks(), 1400, () => <div class="page-section"><div class="page-blocks"><BlockList ids={loadedPage(PAGE)?.roots ?? []} /></div></div>);
     const plainHtml = plain.pane.innerHTML;
     plain.dispose();
     document.body.innerHTML = "";
@@ -222,12 +222,12 @@ describe("the margin column on a wide main pane", () => {
   it("an embed keeps its own thread entry point instead of borrowing the host margin", () => {
     const { pane, dispose } = mount(commented(), 1400, () => {
       let ref: HTMLDivElement | undefined;
-      const margin = createMarginSurface({ page: () => pageByName(PAGE), eligible: () => true, outline: () => ref });
+      const margin = createMarginSurface({ page: () => loadedPage(PAGE), eligible: () => true, outline: () => ref });
       return (
-        <CommentResolutionScope roots={pageByName(PAGE)?.roots ?? []}><div class="page-section">
+        <CommentResolutionScope roots={loadedPage(PAGE)?.roots ?? []}><div class="page-section">
           <MarginContext.Provider value={margin.placement}>
             <div class="page-blocks" ref={ref} classList={{ "margin-active": margin.active() }}>
-              <BlockList ids={pageByName(PAGE)?.roots ?? []} />
+              <BlockList ids={loadedPage(PAGE)?.roots ?? []} />
               <div class="test-embed"><SurfaceContext.Provider value="embed:test"><BlockList ids={["p"]} /></SurfaceContext.Provider></div>
             </div>
           </MarginContext.Provider>

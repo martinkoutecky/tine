@@ -3,7 +3,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { initParser } from "../text/parse";
 import { backend } from "../interface/backend";
-import { applyGraphChange, beginPageHeaderEdit, blockPageReadOnly, blockWritable, deletePage, flushAll, insertOutlineChildren, isDirty, pageByName, pasteClipboardPayload, readUnsavedReport, resetStore, setBlockProperty, setPageProperty, setRaw } from "./index";
+import { applyGraphChange, beginPageHeaderEdit, blockPageReadOnly, blockWritable, deletePage, flushAll, insertOutlineChildren, isDirty, loadedPage, pasteClipboardPayload, readUnsavedReport, resetStore, setBlockProperty, setPageProperty, setRaw } from "./index";
 import { pageWritable } from "./edits/properties";
 import { doc } from "./model";
 import { loadRoutedPage } from "./workingSet";
@@ -47,11 +47,11 @@ async function typeDuringRefusedDelete(outcome: PageOperation | "throw") {
     blocks: [{ raw: "pasted", sourceFormat: "md", children: [] }] })).toBeNull();
   expect(doc.byId.d1.raw).toBe("before");
   expect(doc.byId.d1.children).toEqual([]);
-  expect(pageByName("Doomed")!.preBlock).toBeNull();
-  expect(pageByName("Doomed")!.roots).toEqual(["d1"]);
+  expect(loadedPage("Doomed")!.preBlock).toBeNull();
+  expect(loadedPage("Doomed")!.roots).toEqual(["d1"]);
   if (outcome === "throw") fail(new Error("EIO")); else answer(outcome);
   expect(await deleting).toBe(false);
-  expect(pageByName("Doomed")).toBeDefined();
+  expect(loadedPage("Doomed")).toBeDefined();
   expect(doc.byId.d1.raw).toBe("before");
   expect(pageWritable("Doomed")).toBe(true);
   expect(blockWritable("d1")).toBe(true);
@@ -97,7 +97,7 @@ describe("L9-06: typing during a delete that does not apply", () => {
     expect(doc.byId.d1.raw).toBe("before");
     answer("applied");
     expect(await deleting).toBe(true);
-    expect(pageByName("Doomed")).toBeUndefined();
+    expect(loadedPage("Doomed")).toBeUndefined();
   });
   it("control: the same typing with no delete in flight is tracked", async () => {
     const submit = vi.spyOn(backend(), "pageSubmit");

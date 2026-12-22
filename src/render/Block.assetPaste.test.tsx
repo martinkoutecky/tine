@@ -4,7 +4,7 @@ import { For, type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { initParser } from "../text/parse";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { startEditing } from "../document/editorController";
@@ -382,7 +382,7 @@ describe("asset paste durability", () => {
   });
   it("does not insert an asset link if saveAsset rejects", async () => {
     loadSingle(page("Assets", [blk("asset-1", "")]));
-    const id = pageByName("Assets")!.roots[0];
+    const id = loadedPage("Assets")!.roots[0];
     startEditing(id, 0);
     vi.stubGlobal("URL", {
       ...URL,
@@ -392,7 +392,7 @@ describe("asset paste durability", () => {
     vi.spyOn(backend(), "saveAsset").mockRejectedValue(new Error("disk full"));
 
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Assets")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>
+      <For each={loadedPage("Assets")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>
     ));
 
     try {
@@ -413,7 +413,7 @@ describe("asset paste durability", () => {
 
   it("inserts the Markdown reference only after asset bytes are durable", async () => {
     loadSingle(page("Assets", [blk("asset-delayed", "")]));
-    const id = pageByName("Assets")!.roots[0];
+    const id = loadedPage("Assets")!.roots[0];
     startEditing(id, 0);
     vi.stubGlobal("URL", {
       ...URL,
@@ -426,7 +426,7 @@ describe("asset paste durability", () => {
     );
 
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Assets")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>
+      <For each={loadedPage("Assets")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>
     ));
     try {
       const textarea = maybeEditorIn(root)! as EditorDriver;
@@ -445,7 +445,7 @@ describe("asset paste durability", () => {
 
   it("keeps a saved asset out of an editor that lost ownership while saving", async () => {
     loadSingle(page("Assets", [blk("asset-stale-a", ""), blk("asset-stale-b", "")]));
-    const [first, second] = pageByName("Assets")!.roots;
+    const [first, second] = loadedPage("Assets")!.roots;
     startEditing(first, 0);
     vi.stubGlobal("URL", {
       ...URL,
@@ -457,7 +457,7 @@ describe("asset paste durability", () => {
       () => new Promise<string>((resolve) => { finish = resolve; })
     );
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Assets")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>
+      <For each={loadedPage("Assets")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>
     ));
     try {
       maybeEditorIn(root)!.paste(imagePasteEvent(
@@ -481,7 +481,7 @@ describe("asset paste durability", () => {
 
   it("keeps a picked upload stored when its original editor loses ownership", async () => {
     loadSingle(page("Assets", [blk("upload-stale-a", ""), blk("upload-stale-b", "")]));
-    const [first, second] = pageByName("Assets")!.roots;
+    const [first, second] = loadedPage("Assets")!.roots;
     startEditing(first, 0);
     vi.spyOn(backend(), "pickFile").mockResolvedValue("/tmp/upload.png");
     let finish!: (name: string) => void;
@@ -489,7 +489,7 @@ describe("asset paste durability", () => {
       () => new Promise<string>((resolve) => { finish = resolve; })
     );
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Assets")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>
+      <For each={loadedPage("Assets")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>
     ));
     try {
       const textarea = maybeEditorIn(root)! as EditorDriver;
@@ -513,7 +513,7 @@ describe("asset paste durability", () => {
 
   it("routes a Windows-style screenshot directly through image bytes", async () => {
     loadSingle(page("Assets", [blk("asset-win-shot", "")]));
-    const id = pageByName("Assets")!.roots[0];
+    const id = loadedPage("Assets")!.roots[0];
     startEditing(id, 0);
     vi.stubGlobal("URL", {
       ...URL,
@@ -528,7 +528,7 @@ describe("asset paste durability", () => {
     vi.spyOn(backend(), "saveAsset").mockResolvedValue("screenshot.png");
 
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Assets")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>
+      <For each={loadedPage("Assets")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>
     ));
     try {
       const textarea = maybeEditorIn(root)! as EditorDriver;
@@ -548,7 +548,7 @@ describe("asset paste durability", () => {
 
   it("does not materialize an oversized screenshot image", async () => {
     loadSingle(page("Assets", [blk("asset-huge-shot", "")]));
-    const id = pageByName("Assets")!.roots[0];
+    const id = loadedPage("Assets")!.roots[0];
     startEditing(id, 0);
     vi.spyOn(backend(), "clipboardFiles").mockResolvedValue({ files: [], skipped: 0, truncated: false });
     const save = vi.spyOn(backend(), "saveAsset");
@@ -562,7 +562,7 @@ describe("asset paste durability", () => {
     } as unknown as File;
 
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Assets")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>
+      <For each={loadedPage("Assets")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>
     ));
     try {
       const textarea = maybeEditorIn(root)! as EditorDriver;
@@ -579,13 +579,13 @@ describe("asset paste durability", () => {
 
   it.each(["empty", "unreadable"])("pastes a content-URI image through native bytes when WebView bytes are %s", async (kind) => {
     loadSingle(page("Assets", [blk("asset-uri", "")]));
-    const id = pageByName("Assets")!.roots[0];
+    const id = loadedPage("Assets")!.roots[0];
     startEditing(id, 0);
     vi.spyOn(backend(), "clipboardFiles").mockResolvedValue({ files: [], skipped: 0, truncated: false });
     vi.spyOn(backend(), "readClipboardImage").mockResolvedValue(new Uint8Array([1, 2, 3]));
     vi.spyOn(backend(), "saveAsset").mockResolvedValue("uri.png");
     vi.stubGlobal("URL", { ...URL, createObjectURL: vi.fn(() => "blob:asset"), revokeObjectURL: vi.fn() });
-    const { root, dispose } = mount(() => <For each={pageByName("Assets")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>);
+    const { root, dispose } = mount(() => <For each={loadedPage("Assets")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>);
     try {
       const file = new File([], "image.png", { type: "image/png" });
       if (kind === "unreadable") Object.defineProperty(file, "arrayBuffer", { value: () => Promise.reject(new Error("URI unavailable in WebView")) });
@@ -598,13 +598,13 @@ describe("asset paste durability", () => {
 
   it("does not save fallback clipboard bytes after the selected editor changes", async () => {
     loadSingle(page("Assets", [blk("uri-first", ""), blk("uri-second", "")]));
-    const [first, second] = pageByName("Assets")!.roots;
+    const [first, second] = loadedPage("Assets")!.roots;
     startEditing(first, 0);
     vi.spyOn(backend(), "clipboardFiles").mockResolvedValue({ files: [], skipped: 0, truncated: false });
     let finish!: (bytes: Uint8Array) => void;
     const read = vi.spyOn(backend(), "readClipboardImage").mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
     const save = vi.spyOn(backend(), "saveAsset");
-    const { root, dispose } = mount(() => <For each={pageByName("Assets")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>);
+    const { root, dispose } = mount(() => <For each={loadedPage("Assets")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>);
     try {
       maybeEditorIn(root)!.paste(imagePasteEvent(new File([], "image.png", { type: "image/png" })));
       await vi.waitFor(() => expect(read).toHaveBeenCalledOnce());
@@ -619,13 +619,13 @@ describe("asset paste durability", () => {
 
   it("pastes an image when a content-URI File omits its MIME type", async () => {
     loadSingle(page("Assets", [blk("asset-untyped-uri", "")]));
-    const id = pageByName("Assets")!.roots[0];
+    const id = loadedPage("Assets")!.roots[0];
     startEditing(id, 0);
     vi.spyOn(backend(), "clipboardFiles").mockResolvedValue({ files: [], skipped: 0, truncated: false });
     vi.spyOn(backend(), "readClipboardImage").mockResolvedValue(new Uint8Array([1, 2, 3]));
     vi.spyOn(backend(), "saveAsset").mockResolvedValue("untyped-uri.png");
     vi.stubGlobal("URL", { ...URL, createObjectURL: vi.fn(() => "blob:asset"), revokeObjectURL: vi.fn() });
-    const { root, dispose } = mount(() => <For each={pageByName("Assets")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>);
+    const { root, dispose } = mount(() => <For each={loadedPage("Assets")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>);
     try {
       maybeEditorIn(root)!.paste(filePasteEvent([new File([], "image.png")]));
       await vi.waitFor(() => expect(doc.byId[id].raw).toBe("![](../assets/untyped-uri.png)"));
@@ -635,7 +635,7 @@ describe("asset paste durability", () => {
 
   it("keeps mixed copied files on the generic native-file path", async () => {
     loadSingle(page("Assets", [blk("asset-mixed", "")]));
-    const id = pageByName("Assets")!.roots[0];
+    const id = loadedPage("Assets")!.roots[0];
     startEditing(id, 0);
     const native = vi.spyOn(backend(), "clipboardFiles").mockResolvedValue({
       files: [
@@ -650,7 +650,7 @@ describe("asset paste durability", () => {
       .mockResolvedValueOnce("report.pdf");
 
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Assets")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>
+      <For each={loadedPage("Assets")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>
     ));
     try {
       const textarea = maybeEditorIn(root)! as EditorDriver;
@@ -671,7 +671,7 @@ describe("asset paste durability", () => {
         id: "pages/projects/Nested assets.md",
       format: "md",
     }));
-    const id = pageByName("Nested assets")!.roots[0];
+    const id = loadedPage("Nested assets")!.roots[0];
     startEditing(id, 0);
     vi.spyOn(backend(), "clipboardFiles").mockResolvedValue({
       files: [{ path: "/tmp/Research paper.pdf", name: "Research paper.pdf", size: 3 }],
@@ -681,7 +681,7 @@ describe("asset paste durability", () => {
     vi.spyOn(backend(), "importAsset").mockResolvedValue("20300102-paper.pdf");
 
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Nested assets")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>
+      <For each={loadedPage("Nested assets")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>
     ));
     try {
       const textarea = maybeEditorIn(root)! as EditorDriver;
@@ -703,7 +703,7 @@ describe("asset paste durability", () => {
         id: "pages/Org assets.org",
       format: "org",
     }));
-    const id = pageByName("Org assets")!.roots[0];
+    const id = loadedPage("Org assets")!.roots[0];
     startEditing(id, 0);
     vi.spyOn(backend(), "clipboardFiles").mockResolvedValue({
       files: [{ path: "/tmp/Paper.pdf", name: "Paper.pdf", size: 3 }],
@@ -713,7 +713,7 @@ describe("asset paste durability", () => {
     vi.spyOn(backend(), "importAsset").mockResolvedValue("stored-paper.pdf");
 
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Org assets")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>
+      <For each={loadedPage("Org assets")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>
     ));
     try {
       const textarea = maybeEditorIn(root)! as EditorDriver;
@@ -730,7 +730,7 @@ describe("asset paste durability", () => {
 
   it("prefers native file paths over accompanying clipboard path text", async () => {
     loadSingle(page("Assets", [blk("asset-native", "")]));
-    const id = pageByName("Assets")!.roots[0];
+    const id = loadedPage("Assets")!.roots[0];
     startEditing(id, 0);
     vi.spyOn(backend(), "clipboardFiles").mockResolvedValue({
       files: [{ path: "C:\\Users\\me\\report.pdf", name: "report.pdf", size: 123 }],
@@ -740,7 +740,7 @@ describe("asset paste durability", () => {
     vi.spyOn(backend(), "importAsset").mockResolvedValue("report.pdf");
 
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Assets")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>
+      <For each={loadedPage("Assets")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>
     ));
     try {
       const textarea = maybeEditorIn(root)! as EditorDriver;
@@ -759,14 +759,14 @@ describe("asset paste durability", () => {
 
   it.each(["application/pdf", ""])("saves a byte-only clipboard file with MIME %s and inserts its asset link", async (type) => {
     loadSingle(page("Assets", [blk("asset-bytes", "")]));
-    const id = pageByName("Assets")!.roots[0];
+    const id = loadedPage("Assets")!.roots[0];
     startEditing(id, 0);
     vi.spyOn(backend(), "clipboardFiles").mockResolvedValue({ files: [], skipped: 0, truncated: false });
     vi.spyOn(backend(), "readClipboardImage").mockResolvedValue(null);
     vi.spyOn(backend(), "saveAsset").mockResolvedValue("notes.pdf");
 
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Assets")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>
+      <For each={loadedPage("Assets")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>
     ));
     try {
       const textarea = maybeEditorIn(root)! as EditorDriver;
@@ -782,7 +782,7 @@ describe("asset paste durability", () => {
 
   it("does not materialize an oversized byte-only clipboard file", async () => {
     loadSingle(page("Assets", [blk("asset-huge", "")]));
-    const id = pageByName("Assets")!.roots[0];
+    const id = loadedPage("Assets")!.roots[0];
     startEditing(id, 0);
     vi.spyOn(backend(), "clipboardFiles").mockResolvedValue({ files: [], skipped: 0, truncated: false });
     const save = vi.spyOn(backend(), "saveAsset");
@@ -790,7 +790,7 @@ describe("asset paste durability", () => {
     const huge = { name: "huge.zip", type: "application/zip", size: 64 * 1024 * 1024 + 1, arrayBuffer } as unknown as File;
 
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Assets")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>
+      <For each={loadedPage("Assets")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>
     ));
     try {
       const textarea = maybeEditorIn(root)! as EditorDriver;

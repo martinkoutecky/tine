@@ -7,7 +7,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { initParser } from "../text/parse";
-import { beginPageHeaderEdit, pageByName, resetStore } from "../document";
+import { beginPageHeaderEdit, loadedPage, resetStore } from "../document";
 import { doc } from "../document/model";
 import { loadSingle } from "../document/workingSet";
 import { endEdit, startEditing } from "../document/editorController";
@@ -31,7 +31,7 @@ function mount() {
   startEditing("o1", 3);
   const root = document.createElement("div");
   document.body.appendChild(root);
-  const dispose = render(() => <For each={pageByName("Reading list")!.roots}>{(id) => <Block id={id} />}</For>, root);
+  const dispose = render(() => <For each={loadedPage("Reading list")!.roots}>{(id) => <Block id={id} />}</For>, root);
   const editor = editorIn(root, "o1");
   editor.select(3, 3);
   return { header, editor, dispose };
@@ -43,7 +43,7 @@ describe("keys that would put a block above or under the page properties", () =>
     try {
       editor.keydown({ key: "ArrowUp", altKey: true, shiftKey: true, bubbles: true, cancelable: true });
       expect(toasts().map((t) => [t.kind, t.message])).toEqual([["info", WHY]]);
-      expect(pageByName("Reading list")!.roots).toEqual([header, "o1", "o2"]);
+      expect(loadedPage("Reading list")!.roots).toEqual([header, "o1", "o2"]);
     } finally { dispose(); }
   });
 
@@ -52,7 +52,7 @@ describe("keys that would put a block above or under the page properties", () =>
     try {
       editor.keydown({ key: "Tab", bubbles: true, cancelable: true });
       expect(toasts().map((t) => [t.kind, t.message])).toEqual([["info", "A block can't be indented under the page properties"]]);
-      expect(pageByName("Reading list")!.roots).toEqual([header, "o1", "o2"]);
+      expect(loadedPage("Reading list")!.roots).toEqual([header, "o1", "o2"]);
       expect(doc.byId[header].children).toEqual([]);
     } finally { dispose(); }
   });
@@ -62,7 +62,7 @@ describe("keys that would put a block above or under the page properties", () =>
     try {
       editor.keydown({ key: "ArrowDown", altKey: true, shiftKey: true, bubbles: true, cancelable: true });
       expect(toasts()).toEqual([]);
-      expect(pageByName("Reading list")!.roots).toEqual([header, "o2", "o1"]);
+      expect(loadedPage("Reading list")!.roots).toEqual([header, "o2", "o1"]);
     } finally { dispose(); }
   });
 });

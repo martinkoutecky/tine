@@ -6,7 +6,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { initParser } from "../text/parse";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { Block } from "./BlockView";
 
@@ -30,7 +30,7 @@ describe("click past the last glyph (GH #465)", () => {
     ] });
     const root = document.createElement("div");
     document.body.append(root);
-    const dispose = render(() => <For each={pageByName("Past end")?.roots ?? []}>{(id) => <Block id={id} />}</For>, root);
+    const dispose = render(() => <For each={loadedPage("Past end")?.roots ?? []}>{(id) => <Block id={id} />}</For>, root);
     try {
       const content = root.querySelector<HTMLElement>('[data-block-id="italic"] .block-content')!;
       const text = content.querySelector("em")!.firstChild as Text;

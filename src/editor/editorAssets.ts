@@ -1,6 +1,6 @@
 import { onCleanup } from "solid-js";
 import { backend, clipboardSizeAllowed } from "../interface";
-import { pageByName, node as docNode, formatForBlock, trackAssetWrite } from "../document";
+import { loadedPage, node as docNode, formatForBlock, trackAssetWrite } from "../document";
 import { assetEditorIsCurrent, captureAssetEditor, importCaptureToOrigin, reportStaleAsset, type AssetEditorToken } from "../assetLanding";
 import { bindingCurrent } from "../binding";
 import { bindingOwner, ownedWhen, readOwned, writeOwned } from "../owned";
@@ -63,7 +63,7 @@ export function editorAssets(ctx: {
       reportStaleAsset();
       return false;
     }
-    const page = pageByName(docNode(ctx.id)?.page ?? "");
+    const page = loadedPage(docNode(ctx.id)?.page ?? "");
     const markdown = assets.map(({ stored, label }) => assetMarkdown(stored, {
       label,
       pagePath: page?.id,

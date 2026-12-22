@@ -10,7 +10,7 @@ import { blockRegions, initParser } from "../../text/parse";
 import { loadSingle } from "../../document/workingSet";
 import { flushPage, node, resetStore, setCollapsed, setRaw } from "../../document";
 import { commentTier } from "../margin";
-import { pageByName } from "../../document/model";
+import { loadedPage } from "../../document/model";
 import { persistCommentMarginHidden } from "../../prefs/commentMarginPref";
 import { resetCommentAuthorNameForTests } from "../commentIdentity";
 import { endEdit, startEditing } from "../../document/editorController";
@@ -56,11 +56,11 @@ function mount(width: number, surface = "main", blocks: BlockDto[] = TIERS()) {
   Object.defineProperty(pane, "clientWidth", { configurable: true, get: () => width }); document.body.append(pane);
   if (surface !== "main") vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) { return this.classList.contains("comment-surface") ? width : 0; });
   dispose = render(() => {
-    if (surface !== "main") return <SurfaceContext.Provider value={surface}><CommentSurface page={pageByName("Tiers")}><BlockList ids={pageByName("Tiers")?.roots ?? []} /></CommentSurface></SurfaceContext.Provider>;
+    if (surface !== "main") return <SurfaceContext.Provider value={surface}><CommentSurface page={loadedPage("Tiers")}><BlockList ids={loadedPage("Tiers")?.roots ?? []} /></CommentSurface></SurfaceContext.Provider>;
     let outline: HTMLDivElement | undefined;
-    const margin = createMarginSurface({ page: () => pageByName("Tiers"), eligible: () => true, outline: () => outline });
-    return <SurfaceContext.Provider value={surface}><CommentResolutionScope roots={pageByName("Tiers")?.roots ?? []}><MarginContext.Provider value={margin.placement}>
-      <div class="page-section"><div class="page-blocks" ref={outline}><BlockList ids={pageByName("Tiers")?.roots ?? []} /></div><margin.Column /></div>
+    const margin = createMarginSurface({ page: () => loadedPage("Tiers"), eligible: () => true, outline: () => outline });
+    return <SurfaceContext.Provider value={surface}><CommentResolutionScope roots={loadedPage("Tiers")?.roots ?? []}><MarginContext.Provider value={margin.placement}>
+      <div class="page-section"><div class="page-blocks" ref={outline}><BlockList ids={loadedPage("Tiers")?.roots ?? []} /></div><margin.Column /></div>
     </MarginContext.Provider></CommentResolutionScope></SurfaceContext.Provider>;
   }, pane);
   return pane;

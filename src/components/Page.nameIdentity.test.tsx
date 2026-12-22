@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { endEdit, startEditing } from "../document/editorController";
 import { applyConfigDerivedState } from "../graph";
 import { setGraphMeta } from "../graphSession";
@@ -163,10 +163,10 @@ it("retains a twin with an active edit and reads by name when it becomes replace
   const main = mount(() => <PageView />);
   const sidebar = mount(() => <RightSidebar />);
   await vi.waitFor(() => expect(main.querySelector(".page-blocks")?.textContent).toContain("Twin body"));
-  startEditing(pageByName("Foo")!.roots[0], 0);
+  startEditing(loadedPage("Foo")!.roots[0], 0);
   applySidebarSession({ right: true, items: [{ kind: "page", name: "Foo", pageKind: "page" }] });
   await vi.waitFor(() => expect(sidebar.textContent).toContain("pages/x.md"));
-  expect(pageByName("Foo")?.id).toBe("pages/x.md");
+  expect(loadedPage("Foo")?.id).toBe("pages/x.md");
   expect(sidebar.textContent).not.toContain("Twin body");
   endEdit("blur");
   await vi.waitFor(() => expect(sidebar.textContent).toContain("Canonical body"));

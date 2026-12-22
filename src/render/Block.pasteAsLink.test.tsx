@@ -7,7 +7,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { initParser } from "../text/parse";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { startEditing } from "../document/editorController";
@@ -32,7 +32,7 @@ function mountBlock(raw: string, start: number, end: number) {
   startEditing(A, 0);
   const root = document.createElement("div");
   document.body.append(root);
-  const dispose = render(() => <For each={pageByName("P")?.roots ?? []}>{(id) => <Block id={id} />}</For>, root);
+  const dispose = render(() => <For each={loadedPage("P")?.roots ?? []}>{(id) => <Block id={id} />}</For>, root);
   const area = maybeEditorIn(root) as EditorDriver;
   area.element.focus();
   area.select(start, end);

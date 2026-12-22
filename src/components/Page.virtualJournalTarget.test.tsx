@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
-import { appendFeed, loadFeed, pageByName, pinPageWhileDrafting, resetStore } from "../document";
+import { appendFeed, loadFeed, loadedPage, pinPageWhileDrafting, resetStore } from "../document";
 import { installPageContent } from "../document/workingSet";
 import { initParser } from "../text/parse";
 import { journalClock, journalTitle } from "../journal";
@@ -46,11 +46,11 @@ it.each(["initial", "appended", "host-open", "held"])("a %s virtual journal reso
     root.querySelector<HTMLElement>("h1.journal-title")!.click();
     if (mode === "held") {
       await vi.waitFor(() => expect(root.textContent).toContain("unsaved work"));
-      expect(pageByName(virtual.name)?.id).toBeUndefined();
+      expect(loadedPage(virtual.name)?.id).toBeUndefined();
       release!(); release = undefined;
     }
     await vi.waitFor(() => expect(root.textContent).toContain("Body created by an external editor"));
-    expect(pageByName(virtual.name)?.id).toBe(physical.id);
+    expect(loadedPage(virtual.name)?.id).toBe(physical.id);
     expect(mainPaneRouter.route()).toMatchObject({ kind: "page", name: virtual.name });
   } finally { release?.(); dispose(); }
 });
@@ -58,7 +58,7 @@ it.each(["initial", "appended", "host-open", "held"])("a %s virtual journal reso
 it("keeps a concrete journal's exact owner after a no-file reply", () => {
   const physical = { ...virtualDay(), rev: "disk-revision" };
   loadFeed([physical]);
-  expect(pageByName(physical.name)?.id).toBe(physical.id);
+  expect(loadedPage(physical.name)?.id).toBe(physical.id);
   installPageContent(physical.name, null, "journals/another-proposal.md");
-  expect(pageByName(physical.name)?.id).toBe(physical.id);
+  expect(loadedPage(physical.name)?.id).toBe(physical.id);
 });

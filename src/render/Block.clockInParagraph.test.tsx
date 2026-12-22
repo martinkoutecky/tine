@@ -5,7 +5,7 @@ import { render } from "solid-js/web";
 import { startEditing, endEdit, editingId } from "../document/editorController";
 import { installKeybindings } from "../actions/keybindings";
 import { initParser } from "../text/parse";
-import { pageByName, resetStore, setRaw } from "../document";
+import { loadedPage, resetStore, setRaw } from "../document";
 import { setMarker } from "../text/marker";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
@@ -51,7 +51,7 @@ function mountPage(raw: string, editing: boolean, format: "md" | "org" = "md", n
   const root = document.createElement("div");
   document.body.appendChild(root);
   const dispose = render(
-    () => (<For each={pageByName(name)?.roots ?? []}>{(id): JSX.Element => <Block id={id} />}</For>),
+    () => (<For each={loadedPage(name)?.roots ?? []}>{(id): JSX.Element => <Block id={id} />}</For>),
     root,
   );
   return { root, dispose, blockId: block.id, textarea: maybeEditorIn(root) as EditorDriver | null };

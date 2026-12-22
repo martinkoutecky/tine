@@ -1,7 +1,7 @@
 import { editorIn } from "../tests/editorDriver";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { For } from "solid-js";
-import { pageByName, undo } from "../document";
+import { loadedPage, undo } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { editingId, startEditing } from "../document/editorController";
@@ -27,7 +27,7 @@ const id = (raw: string): string => Object.values(doc.byId).find((n) => n.raw ==
 function open(name: string, at: string, blocks: BlockDto[], caret = 0) {
   loadSingle(page(name, blocks));
   startEditing(id(at), caret);
-  const { root, dispose } = mount(() => <For each={pageByName(name)?.roots ?? []}>{(rid) => <Block id={rid} />}</For>);
+  const { root, dispose } = mount(() => <For each={loadedPage(name)?.roots ?? []}>{(rid) => <Block id={rid} />}</For>);
   return { editor: editorIn(root), dispose };
 }
 const altEnter = (editor: ReturnType<typeof editorIn>) => {
@@ -49,7 +49,7 @@ describe("Alt+Enter: new block after the subtree (GH #818)", () => {
     const { editor, dispose } = open("Top", "father 1", tree(), 3);
     try {
       expect(altEnter(editor).defaultPrevented).toBe(true);
-      const roots = pageByName("Top")!.roots;
+      const roots = loadedPage("Top")!.roots;
       expect(roots).toHaveLength(3);
       expect(doc.byId[roots[0]].raw).toBe("father 1"); // not split at the caret
       expect(doc.byId[roots[2]].raw).toBe("father 2");
@@ -65,7 +65,7 @@ describe("Alt+Enter: new block after the subtree (GH #818)", () => {
     const { editor, dispose } = open("Nested", "son 1", tree());
     try {
       altEnter(editor);
-      const father = pageByName("Nested")!.roots[0];
+      const father = loadedPage("Nested")!.roots[0];
       const kids = doc.byId[father].children;
       expect(kids).toHaveLength(3);
       expect(doc.byId[kids[0]].raw).toBe("son 1");
@@ -84,17 +84,17 @@ describe("Alt+Enter: new block after the subtree (GH #818)", () => {
     try {
       editor.input("father 1 edited");
       altEnter(editor);
-      const [first, fresh] = pageByName("Undo")!.roots;
+      const [first, fresh] = loadedPage("Undo")!.roots;
       expect(doc.byId[first].raw).toBe("father 1 edited");
       expect(doc.byId[first].children).toHaveLength(2);
       expect(doc.byId[fresh].raw).toBe("");
-      expect(pageByName("Undo")!.roots).toHaveLength(3);
+      expect(loadedPage("Undo")!.roots).toHaveLength(3);
       undo();
-      expect(pageByName("Undo")!.roots).toHaveLength(2);
+      expect(loadedPage("Undo")!.roots).toHaveLength(2);
       // The typing before it is its own step, as with Enter.
-      expect(doc.byId[pageByName("Undo")!.roots[0]].raw).toBe("father 1 edited");
+      expect(doc.byId[loadedPage("Undo")!.roots[0]].raw).toBe("father 1 edited");
       undo();
-      expect(doc.byId[pageByName("Undo")!.roots[0]].raw).toBe("father 1");
+      expect(doc.byId[loadedPage("Undo")!.roots[0]].raw).toBe("father 1");
     } finally {
       dispose();
     }

@@ -9,7 +9,7 @@ import { setToasts, toasts } from "../toasts";
 import { current } from "../navigation";
 import { backend } from "../interface/backend";
 import { layoutPaneIds, paneRouter, resetPaneLayoutToSingle, splitPane } from "../navigation/panes";
-import { resetStore, pageByName } from "../document";
+import { resetStore, loadedPage } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { invalidateBinding } from "../binding";
@@ -152,13 +152,13 @@ describe("O3 asset landing after a graph switch (master Block.assetPaste.test.ts
     vi.spyOn(backend(), "graphBindingGeneration").mockImplementation(() => gen.value);
     const blk = (id: string, raw: string): BlockDto => ({ id, raw, collapsed: false, children: [] });
     loadSingle({ name: "Assets", kind: "page", title: "Assets", pre_block: null, blocks: [blk("asset-stale", "")] } as PageDto);
-    const id = pageByName("Assets")!.roots[0];
+    const id = loadedPage("Assets")!.roots[0];
     startEditing(id, 0);
     vi.stubGlobal("URL", { ...URL, createObjectURL: vi.fn(() => "blob:asset"), revokeObjectURL: vi.fn() });
     let finish!: (name: string) => void;
     vi.spyOn(backend(), "saveAsset").mockImplementation(() => new Promise<string>((r) => { finish = r; }));
     const root = document.createElement("div"); document.body.append(root);
-    const dispose = render((): JSX.Element => <For each={pageByName("Assets")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>, root);
+    const dispose = render((): JSX.Element => <For each={loadedPage("Assets")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>, root);
     try {
       const file = new File([new Uint8Array([1])], "paste.png", { type: "image/png" });
       const ev = new Event("paste", { bubbles: true, cancelable: true });

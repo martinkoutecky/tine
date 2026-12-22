@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
-import { isDirty, node as docNode, pageByName, resetStore, setRaw, undo } from "../document";
+import { isDirty, node as docNode, loadedPage, resetStore, setRaw, undo } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { AstBody } from "./body";
 import { initParser } from "../text/parse";
@@ -92,7 +92,7 @@ describe("ticking a task inside a block reference (GH #518)", () => {
         expect(el).not.toBeNull();
         return el!;
       });
-      expect(pageByName("Task source")).toBeUndefined();
+      expect(loadedPage("Task source")).toBeUndefined();
       press(box);
       await vi.waitFor(() => expect(markerOf(docNode(ID)?.raw)).toBe("DONE"));
       expect(getPage).toHaveBeenCalledWith("Task source", "page");

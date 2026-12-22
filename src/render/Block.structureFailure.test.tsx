@@ -31,7 +31,7 @@ vi.mock("../interface/wasm/lsdoc_wasm.js", async (importOriginal) => {
 
 import { Editor } from "../editor/ClassicBlockEditor";
 import { editingId, endEdit, startEditing } from "../document/editorController";
-import { isDirty, pageByName, resetStore, undoTopTag } from "../document";
+import { isDirty, loadedPage, resetStore, undoTopTag } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { initParser } from "../text/parse";
@@ -71,7 +71,7 @@ describe("textarea editor: a failed Enter over a selection", () => {
     expect(editor.value()).toBe("last block");
     expect(editor.selection()).toEqual([0, 4]);
     expect(doc.byId.last.raw).toBe("last block");
-    expect(pageByName("Third")!.roots).toEqual(["first", "last"]);
+    expect(loadedPage("Third")!.roots).toEqual(["first", "last"]);
     expect(editingId()).toBe("last");
     // A refusal makes no document mutation: no store write, nothing to save, nothing to undo.
     expect(writes.document).toBe(0);
@@ -87,7 +87,7 @@ describe("textarea editor: a failed Enter over a selection", () => {
     editor.keydown({ key: "Enter", bubbles: true, cancelable: true });
     editor.select(10, 10);
     editor.keydown({ key: "Enter", bubbles: true, cancelable: true });
-    const roots = pageByName("Third")!.roots;
+    const roots = loadedPage("Third")!.roots;
     expect(roots).toHaveLength(3);
     expect(roots.map((id) => doc.byId[id].raw)).toEqual(["first", "last block", ""]);
   });

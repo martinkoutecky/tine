@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 import { backend } from "../interface/backend";
-import { applyGraphChangesBulk, ensurePageLoaded, pageByName, node } from "../document";
+import { applyGraphChangesBulk, ensurePageLoaded, loadedPage, node } from "../document";
 import { pageIdentityKey } from "../pageIdentity";
 import type { PageRead } from "../types";
 import type { ConflictObject } from "../interface/ipc.gen";
@@ -20,6 +20,6 @@ export function resolutionPublication(conflict: ConflictObject) {
       await applyGraphChangesBulk({ changes: [], answers: { rev: "1", inventoryChanged: false, blockRefCounts: {},
         summary: { rev: "1", pages: [pageIdentityKey(before.name)], blocks: [], linksTo: [], props: {}, inventoryChanged: false, full: false } } });
     },
-    shown: () => pageByName(before.name)?.roots.map(id => node(id).raw),
+    shown: () => loadedPage(before.name)?.roots.map(id => node(id).raw),
   };
 }

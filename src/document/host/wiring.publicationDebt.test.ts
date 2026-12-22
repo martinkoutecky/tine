@@ -8,7 +8,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { backend } from "../../interface/backend";
 import type { PageDto } from "../../types";
 import { resetStore, setRaw } from "../index";
-import { pageByName } from "../model";
+import { loadedPage } from "../model";
 import { ensurePageLoaded, loadRoutedPage } from "../workingSet";
 import { hostBlocksReload, readUnsavedReport } from "./wiring";
 import { bindTestHost } from "./wiring.test.support";
@@ -36,7 +36,7 @@ it("R1: a taken, unpublished page stays loaded, listed and unreloadable under wo
   await vi.waitFor(() => expect(answers.length).toBeGreaterThan(0), { timeout: 2000 });
   loadRoutedPage(dto("Q"));
   for (let i = 0; i < 81; i += 1) ensurePageLoaded(dto(`Other${i}`));
-  expect(pageByName("P")?.name).toBe("P");
+  expect(loadedPage("P")?.name).toBe("P");
   expect((await readUnsavedReport()).entries.map((draft) => [draft.name, draft.state])).toEqual([["P", "Saving"]]);
   expect(hostBlocksReload("P")).toBe(true);
   pending = false;
@@ -44,5 +44,5 @@ it("R1: a taken, unpublished page stays loaded, listed and unreloadable under wo
   await vi.waitFor(async () => expect((await readUnsavedReport()).entries).toEqual([]));
   // Published and let go: the working set may evict it now.
   ensurePageLoaded(dto("Other81"));
-  expect(pageByName("P")).toBeUndefined();
+  expect(loadedPage("P")).toBeUndefined();
 });

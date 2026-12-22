@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { Block } from "./BlockView";
-import { blockProperty, node, pageByName } from "../document";
+import { blockProperty, node, loadedPage } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { clearSeededFacets } from "../text/facets";
 import { endEdit, startEditing } from "../document/editorController";
@@ -45,7 +45,7 @@ it.each(cases)("keeps $prefix literal in a projected $name body", body => {
     expect(editor.value(), prefix).toBe(prefix);
     expect(node("literal")!.raw, prefix).toBe(body.open + prefix + body.close);
     expect(blockProperty("literal", "logseq.order-list-type"), prefix).toBeNull();
-    expect(pageByName("Literal prefixes")!.roots).toEqual(["literal", "after"]);
+    expect(loadedPage("Literal prefixes")!.roots).toEqual(["literal", "after"]);
     expect(node("after")!.raw).toBe("untouched");
     // Leaving the editor must use the same reversible body commit.
     editor.reportBlur();

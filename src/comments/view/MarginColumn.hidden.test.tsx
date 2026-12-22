@@ -11,7 +11,7 @@ import { editingId, endEdit, startEditing } from "../../document/editorControlle
 import { blockRegions, initParser } from "../../text/parse";
 import { nextVisible, node as docNode, prevVisible, resetStore, visibleOrder } from "../../document";
 import { loadSingle } from "../../document/workingSet";
-import { pageByName } from "../../document/model";
+import { loadedPage } from "../../document/model";
 import type { BlockDto } from "../../types";
 import { installKeybindings } from "../../actions/keybindings";
 import { BlockList } from "../../render/BlockList";
@@ -42,12 +42,12 @@ function flushFrames(): void {
 
 function Host(): JSX.Element {
   let outline: HTMLDivElement | undefined;
-  const margin = createMarginSurface({ page: () => pageByName(PAGE), eligible: () => true, outline: () => outline });
+  const margin = createMarginSurface({ page: () => loadedPage(PAGE), eligible: () => true, outline: () => outline });
   return (
-    <CommentResolutionScope roots={pageByName(PAGE)?.roots ?? []}><div class="page-section">
+    <CommentResolutionScope roots={loadedPage(PAGE)?.roots ?? []}><div class="page-section">
       <MarginContext.Provider value={margin.placement}>
         <div class="page-blocks" ref={outline} classList={{ "margin-active": margin.active() }}>
-          <BlockList ids={pageByName(PAGE)?.roots ?? []} />
+          <BlockList ids={loadedPage(PAGE)?.roots ?? []} />
         </div>
       </MarginContext.Provider>
       <margin.Column />

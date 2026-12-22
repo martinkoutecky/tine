@@ -5,7 +5,7 @@ import { For, type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import { startEditing } from "../document/editorController";
 import { initParser } from "../text/parse";
-import { beginPageHeaderEdit, pageByName, resetStore } from "../document";
+import { beginPageHeaderEdit, loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import type { BlockDto, PageDto } from "../types";
@@ -61,7 +61,7 @@ describe("cross-block vertical caret navigation", () => {
     const header = beginPageHeaderEdit("Caret")!;
     startEditing(header, doc.byId[header].raw.length);
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Caret")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("Caret")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
     try {
       let editor = editorIn(root);
@@ -86,23 +86,23 @@ describe("cross-block vertical caret navigation", () => {
     mockFiveCharacterVisualRows();
     loadSingle({ ...page([block("body", "Body")]), pre_block: "alias:: book" });
     startEditing("body", 2);
-    let mounted = mount(() => <For each={pageByName("Caret")?.roots ?? []}>{(id) => <Block id={id} />}</For>);
+    let mounted = mount(() => <For each={loadedPage("Caret")?.roots ?? []}>{(id) => <Block id={id} />}</For>);
     let editor = editorIn(mounted.root);
     editor.select(2, 2);
     editor.keydown({ key: "ArrowUp", bubbles: true, cancelable: true });
     editor = editorIn(mounted.root);
     expect(editor.value()).toBe("alias:: book");
-    expect(doc.byId[pageByName("Caret")!.roots[0]].originatedFromPageHeader).toBe(true);
+    expect(doc.byId[loadedPage("Caret")!.roots[0]].originatedFromPageHeader).toBe(true);
     mounted.dispose();
 
     resetStore();
     loadSingle(page([block("plain", "Plain")]));
     startEditing("plain", 2);
-    mounted = mount(() => <For each={pageByName("Caret")?.roots ?? []}>{(id) => <Block id={id} />}</For>);
+    mounted = mount(() => <For each={loadedPage("Caret")?.roots ?? []}>{(id) => <Block id={id} />}</For>);
     editor = editorIn(mounted.root);
     editor.select(2, 2);
     editor.keydown({ key: "ArrowUp", bubbles: true, cancelable: true });
-    expect(pageByName("Caret")!.roots).toEqual(["plain"]);
+    expect(loadedPage("Caret")!.roots).toEqual(["plain"]);
     expect((editorIn(mounted.root)).value()).toBe("Plain");
     mounted.dispose();
   });
@@ -115,7 +115,7 @@ describe("cross-block vertical caret navigation", () => {
     ]));
     startEditing("current", 2);
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Caret")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("Caret")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
 
     try {
@@ -140,7 +140,7 @@ describe("cross-block vertical caret navigation", () => {
     ]));
     startEditing("current", 7);
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Caret")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("Caret")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
 
     try {

@@ -16,6 +16,7 @@
 
 use crate::publication_snapshot::{self, HomePage, Snapshot};
 use crate::render::{self, RenderGraph, SheetExport, SheetIndex};
+use crate::PUBLISHED_META_NAME;
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
@@ -479,8 +480,10 @@ fn app_files(
     let mut app_index = html.to_owned();
     app_index.insert_str(
         at,
-        "<meta http-equiv=\"Content-Security-Policy\" content=\"worker-src 'self'\">\
-         <meta name=\"tine-published\" content=\"snapshot.json\">",
+        &format!(
+            "<meta http-equiv=\"Content-Security-Policy\" content=\"worker-src 'self'\">\
+             <meta name=\"{PUBLISHED_META_NAME}\" content=\"snapshot.json\">"
+        ),
     );
     let title = name
         .replace('&', "&amp;")

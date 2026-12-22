@@ -10,7 +10,7 @@ import { Block } from "../render/BlockView";
 import { backend } from "../interface/backend";
 import { initParser } from "../text/parse";
 import { doc, setDoc } from "../document/model";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { editingId } from "../document/editorController";
 import { resetSharedQueryResultsForTests } from "./queryResultCache";
 import { clearTransientLayersForTest } from "../actions/transientLayers";
@@ -73,7 +73,7 @@ it.each([
   await bindTestHost();
   const host = document.createElement("div");
   document.body.append(host);
-  const dispose = render(() => <><For each={pageByName("Host")?.roots ?? []}>{(id) => <Block id={id} />}</For>{"ordinary" in scenario && <Block id="hit" />}</>, host);
+  const dispose = render(() => <><For each={loadedPage("Host")?.roots ?? []}>{(id) => <Block id={id} />}</For>{"ordinary" in scenario && <Block id="hit" />}</>, host);
   try {
     const bullet = await vi.waitFor(() => {
       const el = host.querySelector<HTMLElement>("ordinary" in scenario ? ':scope > [data-block-id="hit"] .bullet-container' : '[data-block-id="query"] [data-block-id="hit"] .bullet-container');
@@ -92,22 +92,22 @@ it.each([
     if (altKey) {
       await vi.waitFor(() => expect(saveId).toHaveBeenCalledOnce());
       await Promise.resolve();
-      const references = () => pageByName("Host")!.roots.concat(doc.byId.target.children).filter(id => doc.byId[id].raw === `((${durableId}))`);
+      const references = () => loadedPage("Host")!.roots.concat(doc.byId.target.children).filter(id => doc.byId[id].raw === `((${durableId}))`);
       if ("failed" in scenario || "stale" in scenario) {
         expect(references()).toEqual([]);
       } else {
         await vi.waitFor(() => expect(references()).toHaveLength(1));
         const ref = references()[0];
         if ("x" in scenario) expect(doc.byId.target.children).toEqual([ref]);
-        else expect(pageByName("Host")!.roots).toEqual("y" in scenario ? ["query", ref, "target"] : ["query", "target", ref]);
+        else expect(loadedPage("Host")!.roots).toEqual("y" in scenario ? ["query", ref, "target"] : ["query", "target", ref]);
       }
       expect(saveId).toHaveBeenCalledWith("hit");
       expect(doc.byId.hit.page).toBe("Src");
-      expect(pageByName("Src")!.roots).toEqual(["before", "hit"]);
+      expect(loadedPage("Src")!.roots).toEqual(["before", "hit"]);
     } else {
       await vi.waitFor(() => expect(doc.byId.hit?.page).toBe("Host"));
-      expect(pageByName("Host")!.roots.filter((id) => id !== "query" && id !== "target").concat(doc.byId.target.children)).toContain("hit");
-      expect(pageByName("Src")!.roots).toEqual(["before"]);
+      expect(loadedPage("Host")!.roots.filter((id) => id !== "query" && id !== "target").concat(doc.byId.target.children)).toContain("hit");
+      expect(loadedPage("Src")!.roots).toEqual(["before"]);
       expect(saveId).not.toHaveBeenCalled();
     }
     expect(doc.byId.query.raw).toBe("{{tine-query @block}}");

@@ -7,7 +7,7 @@ import { render } from "solid-js/web";
 import { PageView } from "../render/Page";
 import { backend } from "../interface/backend";
 import { initParser } from "../text/parse";
-import { resetStore, flushAll, appendFeed, pageByName, extendFeedForScroll, feedNames } from "../document";
+import { resetStore, flushAll, appendFeed, loadedPage, extendFeedForScroll, feedNames } from "../document";
 import { resetTabsToJournals } from "../navigation/router";
 import { journalClock, journalTitle, localDayKey } from "../journal";
 import { resetReferenceSectionState } from "../references/referenceSectionState";
@@ -124,7 +124,7 @@ it("GF4: completion covers days appended during loading, then retires with its r
     await vi.waitFor(() => expect(host.querySelector("h1.page-title")?.textContent).toContain("Elsewhere"));
     completions[1](response([current, old, late, older]));
     await new Promise(resolve => setTimeout(resolve, 0));
-    expect(pageByName(late.name)).toBeUndefined();
+    expect(loadedPage(late.name)).toBeUndefined();
     expect(host.querySelector("h1.page-title")?.textContent).toContain("Elsewhere");
   } finally { dispose(); }
 });
@@ -238,7 +238,7 @@ it.each([true, false])("GF4: navigation retires pending completion and paginatio
       await new Promise(resolve => setTimeout(resolve, 0));
     }
     await more;
-    expect(pageByName(late.name)).toBeUndefined();
+    expect(loadedPage(late.name)).toBeUndefined();
     expect(read).toHaveBeenCalledTimes(3);
     expect(host.querySelector("h1.page-title")?.textContent).toContain("Elsewhere");
   } finally { dispose(); }

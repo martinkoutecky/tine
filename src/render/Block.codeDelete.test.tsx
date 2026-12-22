@@ -5,7 +5,7 @@ import { render } from "solid-js/web";
 import { endEdit, startEditing } from "../document/editorController";
 import { installKeybindings } from "../actions/keybindings";
 import { initParser } from "../text/parse";
-import { node, pageByName, resetStore, undo } from "../document";
+import { node, loadedPage, resetStore, undo } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { closeContextMenu, contextMenu } from "../ui";
 import { Block } from "./BlockView";
@@ -21,7 +21,7 @@ function mountCode(raw: string, format: "md" | "org" = "md", children = false) {
   ] });
   startEditing("code", raw.indexOf("\n") + 1);
   const root = document.createElement("div"); document.body.append(root);
-  const dispose = render(() => <><For each={pageByName("Code deletion")?.roots ?? []}>{id => <Block id={id}/>}</For><ContextMenu/></>, root);
+  const dispose = render(() => <><For each={loadedPage("Code deletion")?.roots ?? []}>{id => <Block id={id}/>}</For><ContextMenu/></>, root);
   const ta = maybeEditorIn(root)!;
   return { root, ta, dispose };
 }
@@ -55,7 +55,7 @@ describe("existing deletion paths inside code blocks (GH #488)", () => {
     try {
       ta.select(0, ta.value().length); key(ta, "a", true); document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", ctrlKey: false, bubbles: true, cancelable: true }));
       expect(node("code")).toBeUndefined(); expect(node("child")).toBeUndefined();
-      expect(pageByName("Code deletion")?.roots).toEqual(["before", "after"]);
+      expect(loadedPage("Code deletion")?.roots).toEqual(["before", "after"]);
     } finally { dispose(); disposeKeys(); }
   });
   it("Backspace clears the wrapper of the last empty block so the page stays editable", () => {

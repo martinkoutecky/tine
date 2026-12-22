@@ -9,7 +9,7 @@ export { refreshReadsIdle, resetRefreshReads } from "./refreshReads";
 export { readLatestOr, readOr } from "./resourceRead";
 export { slowBackendState } from "./slowBackend";
 export { browserMember } from "./optionalMethods";
-export { PUBLISHED_META_NAME, QUICK_SHARE_SNAPSHOT, isPublishedExport, isQuickShareViewer, publishedSnapshotUrl } from "./publishedFlags";
+export { isPublishedExport, isQuickShareViewer, publishedSnapshotUrl } from "./publishedFlags";
 export {
   type AliasOpenRefusal, type Backend, type BackupInfo, type ConfirmOptions, type DiagnosticFrontendFields,
   type DiagnosticFrontendKind, type DiagnosticReport, type DiscardReason, type GitAutocommitStatus,

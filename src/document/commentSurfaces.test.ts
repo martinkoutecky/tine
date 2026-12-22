@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // H9TvA / D-20261113-CO: outward copies include marked comments by default.
 import { afterEach, describe, expect, it } from "vitest";
-import { loadFeed, resetStore, pageByName, ensureEmptyBlock, exportNodesFor, blockSubtreeMarkdown, buildClipboardPayload, nextVisible } from ".";
+import { loadFeed, resetStore, loadedPage, ensureEmptyBlock, exportNodesFor, blockSubtreeMarkdown, buildClipboardPayload, nextVisible } from ".";
 import { doc } from "./model";
 import { threadRootOf } from "./commentThreads";
 import { exportOutline, DEFAULT_EXPORT_OPTIONS } from "../render/export/exportText";
@@ -25,7 +25,7 @@ function fixture(format: Format, body = "Body passage") {
   ] };
   root.children[0].properties = blockRegions(root.children[0].raw, format).properties.filter(p => p.primary).map(p => [p.key, p.value]);
   loadFeed([{ name: "Comment surfaces", title: "Comment surfaces", kind: "page", format, pre_block: null, blocks: [root] }]);
-  const bodyId = pageByName("Comment surfaces")!.roots[0];
+  const bodyId = loadedPage("Comment surfaces")!.roots[0];
   const commentId = doc.byId[bodyId].children[0];
   return { root, bodyId, commentId, replyId: doc.byId[commentId].children[0] };
 }
@@ -38,7 +38,7 @@ describe.each(["md", "org"] as const)("comment surface inventory (%s)", format =
     expect(threadRootOf(replyId)).toBe(commentId);
     expect(nextVisible(bodyId)).toBeNull();
     expect(ensureEmptyBlock("Comment surfaces", { afterProperties: true })).toBeNull();
-    expect(pageByName("Comment surfaces")!.roots).toEqual([bodyId]);
+    expect(loadedPage("Comment surfaces")!.roots).toEqual([bodyId]);
   });
 
   it("treats a root quote property as body content, not a page-level thread", () => {
@@ -46,7 +46,7 @@ describe.each(["md", "org"] as const)("comment surface inventory (%s)", format =
     const raw = format === "md" ? "COMMENTMARKER\ntine.quote:: x" : "COMMENTMARKER\n:PROPERTIES:\n:tine.quote: x\n:END:";
     loadFeed([{ name: "Root quote", title: "Root quote", kind: "page", format, pre_block: null,
       blocks: [{ id: "root", raw, properties: blockRegions(raw, format).properties.filter(p => p.primary).map(p => [p.key, p.value]), collapsed: false, children: [] }] }]);
-    const id = pageByName("Root quote")!.roots[0];
+    const id = loadedPage("Root quote")!.roots[0];
     expect(threadRootOf(id)).toBeNull();
     expect(nextVisible(id)).toBeNull();
     expect(ensureEmptyBlock("Root quote")).toBeNull();
@@ -204,7 +204,7 @@ it("seeds a body bullet after a Markdown properties-only root even when that roo
   const { bodyId, commentId } = fixture("md", "note:: value");
   const seeded = ensureEmptyBlock("Comment surfaces", { afterProperties: true });
   expect(seeded).toBeTruthy();
-  expect(pageByName("Comment surfaces")!.roots).toEqual([bodyId, seeded]);
+  expect(loadedPage("Comment surfaces")!.roots).toEqual([bodyId, seeded]);
   expect(doc.byId[bodyId].children).toEqual([commentId]);
   expect(threadRootOf(commentId)).toBe(commentId);
 });

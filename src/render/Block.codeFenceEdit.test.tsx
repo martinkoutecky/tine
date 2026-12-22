@@ -2,7 +2,7 @@ import { editorIn, maybeEditorIn } from "../tests/editorDriver";
 import { describe, expect, it, vi } from "vitest";
 import { writeClipboardText } from "../actions/clipboard";
 import { For } from "solid-js";
-import { pageByName, setRaw } from "../document";
+import { loadedPage, setRaw } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { startEditing } from "../document/editorController";
 import type { PageDto } from "../types";
@@ -22,7 +22,7 @@ describe("code-fence editor presentation", () => {
     const open = format === "md" ? "```js\n" : "#+BEGIN_SRC js\n";
     const close = format === "md" ? "\n```" : "\n#+END_SRC";
     loadSingle({ ...page("Copy code", [blk("copy-code", `${open}const old = 1;${close}`)]), format });
-    const id = pageByName("Copy code")!.roots[0];
+    const id = loadedPage("Copy code")!.roots[0];
     startEditing(id, open.length);
     const { root, dispose } = mount(() => <Block id={id} />);
     try {
@@ -48,10 +48,10 @@ describe("code-fence editor presentation", () => {
 
   it("presents the editor of a code-only fenced block as the same code card", () => {
     loadSingle(page("Code", [blk("c1", "```js\nconst x = 1;\nconsole.log(x);\n```")]));
-    const id = pageByName("Code")!.roots[0];
+    const id = loadedPage("Code")!.roots[0];
     startEditing(id, "```js\n".length);
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Code")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>
+      <For each={loadedPage("Code")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>
     ));
     try {
       const ta = maybeEditorIn(root)!;
@@ -71,10 +71,10 @@ describe("code-fence editor presentation", () => {
 
   it("keeps ordinary editing presentation for mixed paragraph+fence content", () => {
     loadSingle(page("Code", [blk("c2", "intro\n```js\nx\n```") ]));
-    const id = pageByName("Code")!.roots[0];
+    const id = loadedPage("Code")!.roots[0];
     startEditing(id, 0);
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Code")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>
+      <For each={loadedPage("Code")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>
     ));
     try {
       const ta = maybeEditorIn(root)!;
@@ -86,10 +86,10 @@ describe("code-fence editor presentation", () => {
 
   it("keeps a calc fence in its specialized editor mode (not code presentation)", () => {
     loadSingle(page("Calc", [blk("c3", "```calc\n1+1\n```") ]));
-    const id = pageByName("Calc")!.roots[0];
+    const id = loadedPage("Calc")!.roots[0];
     startEditing(id, 0);
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Calc")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>
+      <For each={loadedPage("Calc")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>
     ));
     try {
       const ta = maybeEditorIn(root)!;
@@ -104,10 +104,10 @@ describe("code-fence editor presentation", () => {
 
   it("org #+BEGIN_SRC blocks get the same code-card editing", () => {
     loadSingle({ ...page("OrgCode", [blk("c4", "#+BEGIN_SRC python\nx = 1\n#+END_SRC")]), format: "org" } as PageDto);
-    const id = pageByName("OrgCode")!.roots[0];
+    const id = loadedPage("OrgCode")!.roots[0];
     startEditing(id, "#+BEGIN_SRC python\n".length);
     const { root, dispose } = mount(() => (
-      <For each={pageByName("OrgCode")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>
+      <For each={loadedPage("OrgCode")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>
     ));
     try {
       const ta = maybeEditorIn(root)!;
@@ -124,10 +124,10 @@ describe("code-fence editor presentation", () => {
   it("raw source keeps ordinary presentation when surrounding prose changes", async () => {
     const fenced = "```js\nconst x = 1;\n```";
     loadSingle(page("Live", [blk("c5", fenced)]));
-    const id = pageByName("Live")!.roots[0];
+    const id = loadedPage("Live")!.roots[0];
     startEditing(id, 0);
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Live")?.roots ?? []}>{(bid) => <Editor id={bid} />}</For>
+      <For each={loadedPage("Live")?.roots ?? []}>{(bid) => <Editor id={bid} />}</For>
     ));
     try {
       const ta = maybeEditorIn(root)!;

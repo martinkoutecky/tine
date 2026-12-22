@@ -1112,7 +1112,7 @@ pub(crate) async fn open_external(
     app: tauri::AppHandle,
     url: String,
     confirmed_scheme: Option<String>,
-    purpose: Option<String>,
+    purpose: Option<crate::outside_file::Purpose>,
     show: Option<u64>,
     state: GraphContext<'_>,
 ) -> Result<(), String> {
@@ -1131,7 +1131,7 @@ pub(crate) async fn open_external(
             }
             #[cfg(desktop)]
             {
-                let purpose = crate::outside_file::Purpose::parse(purpose.as_deref())?;
+                let purpose = purpose.unwrap_or_default();
                 let caller = crate::outside_file::Caller::of(&state, purpose, show)?;
                 return crate::state::off_ui(move || {
                     crate::outside_file::open_local(

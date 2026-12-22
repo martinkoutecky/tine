@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { EditorView } from "@codemirror/view";
 import { Cm6BlockEditor } from "../editor/Cm6BlockEditor";
 import { editingId, endEdit, startEditing } from "../document/editorController";
-import { node, pageByName, resetStore } from "../document";
+import { node, loadedPage, resetStore } from "../document";
 import { selectedIds } from "../actions";
 import { loadSingle } from "../document/workingSet";
 import { setDoc } from "../document/model";
@@ -101,7 +101,7 @@ it("refuses document mutations when the page becomes read-only", () => {
   editor.input("refused");
   editor.keydown({ key: "Enter" });
   expect(node("land").raw).toBe("unchanged");
-  expect(pageByName("Land")!.roots).toEqual(["land"]);
+  expect(loadedPage("Land")!.roots).toEqual(["land"]);
 });
 
 it("does not apply detached transactions to a replacement graph with the same block id", () => {

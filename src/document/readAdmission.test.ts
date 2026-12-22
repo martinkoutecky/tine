@@ -2,7 +2,7 @@ import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { backend } from "../interface/backend";
 import { initParser } from "../text/parse";
 import { bindingOwner } from "../owned";
-import { doc, pageByName } from "./model";
+import { doc, loadedPage } from "./model";
 import { admitRead } from "./readAdmission";
 import { ensurePageLoaded, loadFeed, loadSingle, resetStore, installPageContent } from "./workingSet";
 import { baseRevFor } from "./host/wiring";
@@ -20,7 +20,7 @@ beforeAll(() => initParser());
 afterEach(() => { resetStore(); vi.restoreAllMocks(); });
 const page = (text: string): PageDto & { id: string } => ({ name: "Fresh", title: "Fresh", kind: "page", id: "pages/Fresh.md",
   rev: text, pre_block: null, blocks: [{ id: "fresh-block", raw: text, collapsed: false, children: [] }] });
-const shown = () => pageByName("Fresh")?.roots.map(id => doc.byId[id].raw);
+const shown = () => loadedPage("Fresh")?.roots.map(id => doc.byId[id].raw);
 const loaders = {
   satellite: (dto: PageDto) => ensurePageLoaded(dto),
   single: (dto: PageDto) => loadSingle(dto),
@@ -182,6 +182,6 @@ it("uses a publication's native key without normalizing its boundary slashes aga
     summary: { rev: "4001", pages: [pageIdentityKey(name)], blocks: [], linksTo: [], props: {}, inventoryChanged: false, full: false } } });
   deliver({ ...page("A"), name });
   await request;
-  expect(doc.byId[pageByName(name)!.roots[0]].raw).toBe("B");
+  expect(doc.byId[loadedPage(name)!.roots[0]].raw).toBe("B");
   expect(read).toHaveBeenCalledTimes(2);
 });

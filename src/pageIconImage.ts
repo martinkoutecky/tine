@@ -1,11 +1,7 @@
 import { iconName } from "./names";
-import { PAGE_ICON_PROPERTIES } from "./graphConfigDefaults.gen";
 import { parserReady } from "./text/parse";
 import { mime_from_path, page_file_format, parse_inline_json } from "./interface/wasm/lsdoc_wasm";
 import type { Inline } from "./text/ast";
-
-export { PAGE_ICON_PROPERTIES }; // for ContextMenu.tsx, until it is free
-export const PAGE_ICON_PROPERTY = PAGE_ICON_PROPERTIES[0];
 
 /** Syntax classification stays separate from transport eligibility: a refused
  * image is still an image, never a short-text icon. Org exports ordinary link

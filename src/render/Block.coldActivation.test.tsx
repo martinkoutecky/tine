@@ -19,7 +19,7 @@ vi.mock("../editor/cm6Setting", async original => {
 
 import { Block, SurfaceContext } from "./BlockView";
 import { backend } from "../interface/backend";
-import { node, pageByName, resetStore } from "../document";
+import { node, loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { endEdit, noteSurfaceFocused, startEditing } from "../document/editorController";
 import { setCm6EditorEnabled } from "../editor/cm6Setting";
@@ -51,8 +51,8 @@ it("keeps cold typing, input-only Backspace and native caret movement across blo
   dispose = render(() => {
     preloadChosenEditor();
     return <>
-      <section data-main><SurfaceContext.Provider value="main"><For each={pageByName("Cold editor")?.roots}>{id => <Block id={id} />}</For></SurfaceContext.Provider></section>
-      <section data-sidebar><SurfaceContext.Provider value="sidebar"><For each={pageByName("Cold editor")?.roots}>{id => <Block id={id} />}</For></SurfaceContext.Provider></section>
+      <section data-main><SurfaceContext.Provider value="main"><For each={loadedPage("Cold editor")?.roots}>{id => <Block id={id} />}</For></SurfaceContext.Provider></section>
+      <section data-sidebar><SurfaceContext.Provider value="sidebar"><For each={loadedPage("Cold editor")?.roots}>{id => <Block id={id} />}</For></SurfaceContext.Provider></section>
     </>;
   }, host);
   noteSurfaceFocused("main");

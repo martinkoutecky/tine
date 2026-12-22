@@ -14,7 +14,7 @@ import { QueryPageRows, QueryStatisticsSummary, type QueryView } from "./QueryRe
 import * as navigation from "../navigation";
 import * as ui from "../ui";
 import { backend } from "../interface/backend";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import type { PageRead } from "../types";
 import { expectOrderedIn } from "../testOrder.test.support";
 
@@ -105,11 +105,11 @@ describe("QueryPageRows", () => {
     const getPage = vi.spyOn(backend(), "getPage").mockResolvedValue(page);
     const { root, dispose } = mount(() => <QueryPageRows rows={[row("Alpha", "pages/Alpha.md", [["status", "open"]])]} view="list" />);
     try {
-      expect(pageByName("Alpha")).toBeUndefined();
+      expect(loadedPage("Alpha")).toBeUndefined();
       root.querySelector<HTMLButtonElement>(".query-page-props-edit")!.click();
       await vi.waitFor(() => expect(ui.pagePropsPanel()?.scope).toEqual({ kind: "page", name: "Alpha" }));
       expect(getPage).toHaveBeenCalledWith("Alpha", "page");
-      expect(pageByName("Alpha")?.name).toBe("Alpha");
+      expect(loadedPage("Alpha")?.name).toBe("Alpha");
     } finally {
       dispose();
     }
@@ -122,7 +122,7 @@ describe("QueryPageRows", () => {
       root.querySelector<HTMLButtonElement>(".query-page-props-edit")!.click();
       await new Promise((resolve) => setTimeout(resolve, 20));
       expect(ui.pagePropsPanel()).toBeNull();
-      expect(pageByName("Gone")).toBeUndefined();
+      expect(loadedPage("Gone")).toBeUndefined();
     } finally {
       dispose();
     }

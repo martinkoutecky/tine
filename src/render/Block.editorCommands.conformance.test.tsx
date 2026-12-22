@@ -7,7 +7,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { backend } from "../interface/backend";
 import { editingId, endEdit, startEditing } from "../document/editorController";
 import { initParser } from "../text/parse";
-import { node, pageByName, resetStore, undo } from "../document";
+import { node, loadedPage, resetStore, undo } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { clearSelection, selectedIds } from "../actions";
 import { setToasts } from "../toasts";
@@ -133,7 +133,7 @@ const outline = (ids: readonly string[]): string => ids.map(id => {
 // UUIDs first: one that starts `b…-1234-` also matches the temporary-id shape.
 const generated = (text: string) => text.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "<uuid>")
   .replace(/\bb[0-9a-z]{6,}-\d+\b/g, "new").replace(/\d{4}-\d\d-\d\dT\d\d:\d\dZ/g, "DATE");
-const pages = () => ["P", "Src", "HostPage"].filter(name => pageByName(name)).map(name => `${name}: ${outline(pageByName(name)!.roots)}`).join(" | ");
+const pages = () => ["P", "Src", "HostPage"].filter(name => loadedPage(name)).map(name => `${name}: ${outline(loadedPage(name)!.roots)}`).join(" | ");
 const settle = async () => { for (let i = 0; i < 6; i++) await new Promise(resolve => setTimeout(resolve, 5)); };
 
 let uninstallKeys = () => {};
@@ -155,7 +155,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("editor commands, one outcome in 
     const page = fixture(state);
     const root = document.createElement("div");
     document.body.appendChild(root);
-    const dispose = render(() => <For each={pageByName(page)?.roots ?? []}>{id => <Block id={id} />}</For>, root);
+    const dispose = render(() => <For each={loadedPage(page)?.roots ?? []}>{id => <Block id={id} />}</For>, root);
     try {
       const row = states[state].embed ? `.embed-block [data-block-id="target"]` : `[data-block-id="target"]`;
       await vi.waitFor(() => expect(root.querySelector(row)).not.toBeNull());
@@ -184,7 +184,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("editor commands, one outcome in 
     fixture("whole-selection");
     const root = document.createElement("div");
     document.body.appendChild(root);
-    const dispose = render(() => <For each={pageByName("P")?.roots ?? []}>{id => <Block id={id} />}</For>, root);
+    const dispose = render(() => <For each={loadedPage("P")?.roots ?? []}>{id => <Block id={id} />}</For>, root);
     try {
       startEditing("target", 10);
       const editor = await vi.waitFor(() => { const found = maybeEditorIn(root.querySelector<HTMLElement>(`[data-block-id="target"]`)!); expect(found).not.toBeNull(); return found!; });

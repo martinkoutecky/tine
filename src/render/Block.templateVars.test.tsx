@@ -6,7 +6,7 @@ import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { startEditing } from "../document/editorController";
 import { initParser } from "../text/parse";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import type { GraphMeta, PageDto } from "../types";
@@ -45,7 +45,7 @@ it.each(["md", "org"] as const)("keeps template collapse at the rendered inserti
   startEditing("collapse-host", 9);
   const root = document.createElement("div");
   document.body.append(root);
-  const dispose = render(() => <For each={pageByName("Shared")?.roots ?? []}>{(id) => <Block id={id} />}</For>, root);
+  const dispose = render(() => <For each={loadedPage("Shared")?.roots ?? []}>{(id) => <Block id={id} />}</For>, root);
   try {
     const textarea = editorIn(root);
     textarea.focus();
@@ -86,7 +86,7 @@ it("routes slash-template insertion through applyTemplateVars with the current p
   const root = document.createElement("div");
   document.body.append(root);
   const dispose = render(() => (
-    <For each={pageByName("Shared")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+    <For each={loadedPage("Shared")?.roots ?? []}>{(id) => <Block id={id} />}</For>
   ), root);
   try {
     const textarea = editorIn(root);

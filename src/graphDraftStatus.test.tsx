@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { backend } from "./interface/backend";
 import { loadGraphPath } from "./graph";
-import { flushPage, pageByName, resetStore, setRaw } from "./document";
+import { flushPage, loadedPage, resetStore, setRaw } from "./document";
 import { loadSingle } from "./document/workingSet";
 import { setGraphMeta } from "./graphSession";
 import { submittedPages } from "./document/host/wiring.test.support";
@@ -65,7 +65,7 @@ describe("crash-recovery status at graph open (STEP3 §9, B-Q1)", () => {
 
     loadSingle({ id: "pages/P.md", name: "P", title: "P", kind: "page", pre_block: null, rev: "r1",
       blocks: [{ id: "b", raw: "before", collapsed: false, children: [] }] });
-    setRaw(pageByName("P")!.roots[0], "after");
+    setRaw(loadedPage("P")!.roots[0], "after");
     expect(await flushPage("P")).toBe(true);
     expect(submittedPages(submit, "P").at(-1)?.blocks[0].raw).toBe("after");
 

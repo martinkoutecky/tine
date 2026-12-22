@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { For, Show } from "solid-js";
 import { loadSingle } from "./document/workingSet";
-import { pageByName } from "./document";
+import { loadedPage } from "./document";
 import { doc } from "./document/model";
 import { activateInPageFindIndex, closeInPageFind, inPageFindMatches, openInPageFind, setInPageFindQuery } from "./inpageFind";
 import { glyphsShown, setTypographyModeSig, typographyMode } from "./ui";
@@ -44,7 +44,7 @@ function mountPage(raw: string, format: "md" | "org") {
   loadSingle({ ...page(NAME, [blk("b", raw)]), format });
   return mount(() => (
     <div data-pane-id="main">
-      <Show when={pageByName(NAME)} keyed>{(p) => <For each={p.roots}>{(id) => <Block id={id} />}</For>}</Show>
+      <Show when={loadedPage(NAME)} keyed>{(p) => <For each={p.roots}>{(id) => <Block id={id} />}</For>}</Show>
     </div>
   ));
 }

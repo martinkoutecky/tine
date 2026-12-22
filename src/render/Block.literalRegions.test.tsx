@@ -6,7 +6,7 @@ import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { endEdit, startEditing } from "../document/editorController";
 import { initParser } from "../text/parse";
-import { node, pageByName, resetStore } from "../document";
+import { node, loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { setAutoPairing, setTypographyMode } from "../ui";
 import { Block } from "./BlockView";
@@ -23,7 +23,7 @@ function mount(raw: string, format: "md" | "org" = "md") {
   loadSingle({ name, title: name, kind: "page", format, pre_block: null, blocks: [{ id: "b", raw, collapsed: false, children: [] }] });
   startEditing("b", raw.startsWith("```") ? raw.indexOf("\n") + 1 : 0);
   const root = document.createElement("div"); document.body.append(root);
-  const dispose = render(() => <For each={pageByName(name)?.roots ?? []}>{(id) => <Block id={id} />}</For>, root);
+  const dispose = render(() => <For each={loadedPage(name)?.roots ?? []}>{(id) => <Block id={id} />}</For>, root);
   return { ta: editorIn(root), dispose };
 }
 const key = (ta: EditorDriver, name: string) =>

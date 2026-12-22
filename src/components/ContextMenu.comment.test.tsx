@@ -11,7 +11,7 @@ import { backend } from "../interface/backend";
 import { blockRegions, initParser, editBlock } from "../text/parse";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
-import { pageByName, resetStore, undo } from "../document";
+import { loadedPage, resetStore, undo } from "../document";
 import { openContextMenu, closeContextMenu } from "../ui";
 import { setGraphMeta } from "../graphSession";
 import { clearTransientLayersForTest } from "../actions/transientLayers";
@@ -47,7 +47,7 @@ function mount(blocks: BlockDto[], format: "md" | "org" = "md"): HTMLDivElement 
   document.body.append(root);
   dispose = render((): JSX.Element => (
     <>
-      <For each={pageByName(PAGE)?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage(PAGE)?.roots ?? []}>{(id) => <Block id={id} />}</For>
       <ContextMenu />
     </>
   ), root);

@@ -6,7 +6,7 @@ import { initParser } from "../text/parse";
 import { For } from "solid-js";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
-import { doc, pageByName } from "../document/model";
+import { doc, loadedPage } from "../document/model";
 import { startEditing } from "../document/editorController";
 import { Block } from "./BlockView";
 import { clearClipboardPayload } from "../document";
@@ -78,7 +78,7 @@ describe("CalcBlock copy button (GH #228)", () => {
     startEditing("calc", 0);
     const root = document.createElement("div");
     document.body.appendChild(root);
-    const dispose = render(() => <For each={pageByName("Calc")?.roots ?? []}>{(id) => <Block id={id} />}</For>, root);
+    const dispose = render(() => <For each={loadedPage("Calc")?.roots ?? []}>{(id) => <Block id={id} />}</For>, root);
     try {
       const column = root.querySelector(".calc-results")!;
       expect(column).not.toBeNull();

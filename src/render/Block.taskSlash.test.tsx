@@ -4,7 +4,7 @@ import { For, type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import { startEditing } from "../document/editorController";
 import { initParser } from "../text/parse";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import type { BlockDto, PageDto } from "../types";
@@ -60,7 +60,7 @@ async function openAndChoose(raw: string, label: string, format: "md" | "org" = 
   const caret = raw.indexOf(`/${label.toLowerCase()}`) + label.length + 1;
   startEditing("task-slash-host", caret);
   const { root, dispose } = mount(() => (
-    <For each={pageByName("Task slash")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+    <For each={loadedPage("Task slash")?.roots ?? []}>{(id) => <Block id={id} />}</For>
   ));
   const textarea = editorIn(root);
   inputAt(textarea, raw, caret);

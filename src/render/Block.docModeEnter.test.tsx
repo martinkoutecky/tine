@@ -4,7 +4,7 @@ import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { endEdit, startEditing } from "../document/editorController";
 import { initParser } from "../text/parse";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import type { BlockDto, PageDto } from "../types";
@@ -33,7 +33,7 @@ function mountEditor(raw = "alpha") {
   const root = document.createElement("div");
   document.body.append(root);
   const dispose = render(() => (
-    <For each={pageByName("Document mode Enter")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+    <For each={loadedPage("Document mode Enter")?.roots ?? []}>{(id) => <Block id={id} />}</For>
   ), root);
   const editor = editorIn(root);
   if (!editor) throw new Error("missing active editor");

@@ -345,6 +345,7 @@ impl serde_core::ser::Serialize for tine_index::model::TrashStats
 pub fn tine_index::model::TrashStats::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for tine_index::model::TrashStats
 pub fn tine_index::model::TrashStats::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub const tine_index::model::PAGE_ICON_PROPERTIES: &[&str]
 pub fn tine_index::model::block_dto_estimated_bytes(&tine_index::model::BlockDto) -> usize
 pub fn tine_index::model::ref_groups_estimated_bytes(&[tine_index::model::RefGroup]) -> usize
 pub mod tine_index::projection

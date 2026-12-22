@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const backendMock = vi.hoisted(() => ({ getPage: vi.fn(), getPageByPath: vi.fn(), graphBindingGeneration: () => 1 }));
 vi.mock("../interface/backend", () => ({ backend: () => backendMock }));
 
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import type { PageDto, PageKind, RefGroup } from "../types";
 import { bumpGraphEpoch, setGraphMeta } from "../graphSession";
@@ -47,7 +47,7 @@ describe("query sheet hydration identity", () => {
     backendMock.getPageByPath.mockResolvedValue({ ...page("Twin", "page"), id: "pages/other.md" });
     const source = { ...group("Twin", "page", "other-row"), path: "pages/other.md" };
     await hydrateVisibleQueryPages([{ id: "other-row", page: "Twin" }], [source]);
-    expect(pageByName("Twin")?.id).toBe("pages/Twin.md");
+    expect(loadedPage("Twin")?.id).toBe("pages/Twin.md");
     expect(backendMock.getPageByPath).not.toHaveBeenCalled();
   });
 
@@ -60,7 +60,7 @@ describe("query sheet hydration identity", () => {
     const dto = { ...page("Twin", "page"), id: "pages/other.md" };
     finish(dto);
     await pending;
-    expect(pageByName("Twin")?.id).toBe("pages/Twin.md");
+    expect(loadedPage("Twin")?.id).toBe("pages/Twin.md");
   });
 
   it("leaves same-kind path twins DTO-only when both are visible", async () => {
@@ -70,7 +70,7 @@ describe("query sheet hydration identity", () => {
     ];
     await hydrateVisibleQueryPages([{ id: "a", page: "Twin" }, { id: "b", page: "Twin" }], groups);
     expect(backendMock.getPageByPath).not.toHaveBeenCalled();
-    expect(pageByName("Twin")).toBeUndefined();
+    expect(loadedPage("Twin")).toBeUndefined();
   });
 
   it("loads the exact path into an empty name slot", async () => {
@@ -78,7 +78,7 @@ describe("query sheet hydration identity", () => {
     const source = { ...group("Twin", "page", "exact"), path: "pages/exact.md" };
     await hydrateVisibleQueryPages([{ id: "exact", page: "Twin" }], [source]);
     expect(backendMock.getPageByPath).toHaveBeenCalledWith("pages/exact.md");
-    expect(pageByName("Twin")?.id).toBe("pages/exact.md");
+    expect(loadedPage("Twin")?.id).toBe("pages/exact.md");
   });
 
   it("reports a failed visible-page hydration with fixed text", async () => {
@@ -129,7 +129,7 @@ describe("query sheet hydration identity", () => {
     finishPage(page("Twin", "page"));
     await Promise.all([pageHydration, journalHydration]);
 
-    expect(pageByName("Twin")?.kind).toBe("journal");
+    expect(loadedPage("Twin")?.kind).toBe("journal");
     expect(backendMock.getPage).toHaveBeenCalledTimes(1);
   });
 
@@ -162,8 +162,8 @@ describe("query sheet hydration identity", () => {
     expect(requestedNames).toContain("Fresh");
     expect(requestedNames).not.toContain("Old4");
     expect(requestedNames).not.toContain("Old5");
-    expect(pageByName("Fresh")?.kind).toBe("page");
-    expect(pageByName("Old0")).toBeUndefined();
+    expect(loadedPage("Fresh")?.kind).toBe("page");
+    expect(loadedPage("Old0")).toBeUndefined();
   });
 
   it("bounds physical IPC concurrency across repeated graph switches", async () => {

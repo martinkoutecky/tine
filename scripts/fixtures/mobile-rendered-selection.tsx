@@ -2,7 +2,7 @@ import { render } from "solid-js/web";
 import { For, Show } from "solid-js";
 import { initParser } from "../../src/text/parse";
 import { loadSingle } from "../../src/document/workingSet";
-import { node, pageByName } from "../../src/document/model";
+import { node, loadedPage } from "../../src/document/model";
 import { editingId, startEditing } from "../../src/document/editorController";
 import { Block } from "../../src/render/BlockView";
 import { MobileKeyboardToolbar } from "../../src/editor/MobileKeyboardToolbar";
@@ -35,7 +35,7 @@ const nav = new URLSearchParams(location.search).has("nav");
 render(() => (
   <div style={{ display: "flex", "flex-direction": "column", height: "100dvh", width: "100vw" }}>
     <main class="main-content" style={{ padding: "0 12px", flex: "1 1 auto", overflow: "auto" }}>
-      <For each={pageByName("Long press")!.roots}>{id => <Block id={id} />}</For>
+      <For each={loadedPage("Long press")!.roots}>{id => <Block id={id} />}</For>
     </main>
     <Show when={nav}><nav class="mobile-navigation-toolbar">nav</nav></Show>
     <MobileKeyboardToolbar />

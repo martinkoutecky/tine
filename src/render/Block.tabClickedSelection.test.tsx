@@ -4,7 +4,7 @@ import { For } from 'solid-js';
 import { render } from 'solid-js/web';
 import { installKeybindings } from '../actions/keybindings';
 import { initParser } from '../text/parse';
-import { pageByName, resetStore } from '../document';
+import { loadedPage, resetStore } from '../document';
 import { loadSingle } from '../document/workingSet';
 import { doc } from '../document/model';
 import { Block } from './BlockView';
@@ -28,7 +28,7 @@ describe('independent GH519 selection preservation',()=>{
         loadSingle({name:'Probe',kind:'page',title:'Probe',pre_block:null,blocks:reverse?[parent]:[parent,current]});
         keys=installKeybindings();
         const root=document.createElement('div');document.body.append(root);
-        dispose=render(()=><For each={pageByName('Probe')?.roots??[]}>{id=><Block id={id}/>}</For>,root);
+        dispose=render(()=><For each={loadedPage('Probe')?.roots??[]}>{id=><Block id={id}/>}</For>,root);
         root.querySelector('[data-block-id="current"] .block-content')!.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,button:0}));
         document.dispatchEvent(new MouseEvent('mouseup',{bubbles:true,button:0}));
         const editor=()=>editorIn(root);

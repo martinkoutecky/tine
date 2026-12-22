@@ -1,6 +1,6 @@
 import { afterEach, expect, it } from "vitest";
 import { createComputed, createRoot, getOwner } from "solid-js";
-import { editPages, onBlockRawChanged, pageByName, setDoc, someBlockInTrees, writeRaw, writeWholePages } from "./model";
+import { editPages, onBlockRawChanged, loadedPage, setDoc, someBlockInTrees, writeRaw, writeWholePages } from "./model";
 import { ensurePageLoaded, loadFeed, resetStore, retireFeedPages } from "./workingSet";
 
 afterEach(resetStore);
@@ -31,7 +31,7 @@ it.each([8, 32])("GH #886: a page tree follows its own replacement and ignores d
   const answers: boolean[] = [];
   const dispose = createRoot(d => {
     for (let i = 0; i < K; i++) createComputed(() => {
-      answers[i] = someBlockInTrees(pageByName(`P${i}`)!.roots, n => { visits++; return n.raw === "comment"; });
+      answers[i] = someBlockInTrees(loadedPage(`P${i}`)!.roots, n => { visits++; return n.raw === "comment"; });
     });
     return d;
   });
@@ -53,7 +53,7 @@ it.each([8, 32])("GH #886: retiring a disjoint feed page does no work in the mai
     blocks: Array.from({ length: K }, (_, j) => ({ id: `d${i}-${j}`, raw: "body", collapsed: false, children: [] })) })));
   let visits = 0;
   const dispose = createRoot(d => {
-    createComputed(() => someBlockInTrees(pageByName("Day0")!.roots, () => { visits++; return false; }));
+    createComputed(() => someBlockInTrees(loadedPage("Day0")!.roots, () => { visits++; return false; }));
     return d;
   });
   try {
@@ -69,7 +69,7 @@ it("a tree scan over store-backed roots subscribes to the pages, not to each roo
   let sources = -1;
   const dispose = createRoot(d => {
     createComputed(() => {
-      someBlockInTrees(pageByName("Wide")!.roots, () => false);
+      someBlockInTrees(loadedPage("Wide")!.roots, () => false);
       // Solid keeps a computation's dependencies on its owner; a per-root walk under tracking adds two per root.
       sources = ((getOwner() as unknown as { sources?: unknown[] | null }).sources ?? []).length;
     });

@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
+import { QUICK_SHARE_GENERATION as generation } from "../src/interface/wasm/lsdoc_wasm_bytes.ts";
 import { fileHashes, sha256, VIEWER_ZIP, fixtureFingerprint, packViewer } from "./quick-share-viewer-lib.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
@@ -13,7 +14,6 @@ const builtFrom = process.env.VIEWER_BUILT_FROM || `${commit}${dirty ? "+dirty" 
 execFileSync(process.execPath, ["scripts/check-wasm-pin.mjs"], { cwd: root, stdio: "inherit" });
 execFileSync("npx", ["--no-install", "vite", "build", "--mode", "quick-share"], { cwd: root, stdio: "inherit", env: { ...process.env, CARGO_BUILD_JOBS: "4" } });
 fs.renameSync(path.join(output, "quick-share.html"), path.join(output, "index.html"));
-const generation = 2;
 const manifest = { generation, link: generation, envelope: 1, document: generation, snapshot_schema: generation, built_from: builtFrom, fixture_sha256: fixtureFingerprint(root, generation), files: fileHashes(output) };
 fs.writeFileSync(path.join(output, "viewer.json"), JSON.stringify(manifest, null, 2) + "\n");
 // Compatibility is checked against the production files before creating an artifact.

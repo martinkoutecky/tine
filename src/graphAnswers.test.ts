@@ -3,7 +3,7 @@ import { backend } from "./interface/backend";
 import type { GraphAnswersChange, GraphChange } from "./graphAnswers";
 import { blockRefCount } from "./references/blockRefCounts";
 import { installPageIndex } from "./pageIndex";
-import { applyGraphChange, applyGraphChangesBulk, resetStore, loadFeed, setRaw, flushPage, pageByName } from "./document";
+import { applyGraphChange, applyGraphChangesBulk, resetStore, loadFeed, setRaw, flushPage, loadedPage } from "./document";
 import { bumpGraphEpoch, pageInventoryRev } from "./graphSession";
 import { applyGraphAnswers } from "./graphAnswers";
 import { bindTestHost } from "./document/host/wiring.test.support";
@@ -31,7 +31,7 @@ it("an own save's publication refreshes changed names and only its count targets
     blocks: [{ id: "body", raw: "before", collapsed: false, children: [] }] }]);
   await bindTestHost();
   const submit = vi.spyOn(backend(), "pageSubmit");
-  setRaw(pageByName("A")!.roots[0], "after");
+  setRaw(loadedPage("A")!.roots[0], "after");
   expect(await flushPage("A")).toBe(true);
   expect(submit).toHaveBeenCalledOnce();
   // The host publishes the save as an own graph change carrying the answers delta.

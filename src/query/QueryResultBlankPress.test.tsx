@@ -11,7 +11,7 @@ import { Block } from "../render/BlockView";
 import { backend } from "../interface/backend";
 import { initParser } from "../text/parse";
 import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
-import { pageByName, resetStore, undo } from "../document";
+import { loadedPage, resetStore, undo } from "../document";
 import { editingId, endEdit, startEditing } from "../document/editorController";
 import { installKeybindings } from "../actions/keybindings";
 import { resetSharedQueryResultsForTests } from "./queryResultCache";
@@ -79,7 +79,7 @@ function mountHost() {
   const seen: Event[] = [];
   const disposeKeys = installKeybindings();
   const disposeBlock = render(() => <div onMouseDown={e => seen.push(e)}>
-    <For each={pageByName("Host")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+    <For each={loadedPage("Host")?.roots ?? []}>{(id) => <Block id={id} />}</For>
   </div>, root);
   return { root, seen, dispose: () => { disposeKeys(); disposeBlock(); } };
 }

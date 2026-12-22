@@ -8,7 +8,7 @@ import { clearClipboardPayload, peekClipboardPayload } from "../document";
 import { startEditing } from "../document/editorController";
 import { initParser } from "../text/parse";
 import { AstBody } from "./body";
-import { buildClipboardPayload, deleteBlock, ensurePageLoaded, pageByName, resetStore } from "../document";
+import { buildClipboardPayload, deleteBlock, ensurePageLoaded, loadedPage, resetStore } from "../document";
 import * as documentApi from "../document";
 import { setToasts, toasts } from "../toasts";
 import { loadSingle } from "../document/workingSet";
@@ -68,7 +68,7 @@ describe("private block payload paste necessity", () => {
     });
     vi.spyOn(documentApi, "pasteClipboardPayload").mockRejectedValueOnce(new Error("private graph path"));
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Paste")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("Paste")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
     try {
       paste(maybeEditorIn(root)!, "- payload");
@@ -108,7 +108,7 @@ describe("private block payload paste necessity", () => {
     deleteBlock(preserved);
 
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Paste")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("Paste")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
     try {
       paste(maybeEditorIn(root)!, "- identity");
@@ -149,12 +149,12 @@ describe("private block payload paste necessity", () => {
     });
 
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Paste")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("Paste")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
     try {
       paste(maybeEditorIn(root)!, "- folded\n\t- child");
       await vi.waitFor(() => {
-        const pasted = doc.byId[pageByName("Paste")!.roots[0]];
+        const pasted = doc.byId[loadedPage("Paste")!.roots[0]];
         expect(pasted.raw).toBe("folded\ncollapsed:: true");
         expect(pasted.collapsed).toBe(true);
       });
@@ -177,12 +177,12 @@ describe("private block payload paste necessity", () => {
       sourcePages: [],
     });
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Paste")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("Paste")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
     try {
       paste(maybeEditorIn(root)!, "- parent");
       await vi.waitFor(() => {
-        const replayed = doc.byId[pageByName("Paste")!.roots[0]];
+        const replayed = doc.byId[loadedPage("Paste")!.roots[0]];
         expect(doc.byId[replayed.children[0]].raw).toBe("private child");
         expect(replayed.collapsed).toBe(true);
       });
@@ -201,7 +201,7 @@ describe("private block payload paste necessity", () => {
       sourcePages: [],
     });
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Paste")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("Paste")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
     try {
       const textarea = maybeEditorIn(root)!;
@@ -227,7 +227,7 @@ describe("private block payload paste necessity", () => {
       sourcePages: [],
     });
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Paste")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("Paste")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
     try {
       paste(maybeEditorIn(root)!, "foreign text");
@@ -249,7 +249,7 @@ describe("private block payload paste necessity", () => {
       sourcePages: [],
     });
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Paste")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("Paste")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
     try {
       const textarea = maybeEditorIn(root)!;
@@ -274,7 +274,7 @@ describe("private block payload paste necessity", () => {
       sourcePages: [],
     });
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Paste")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("Paste")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
     try {
       const textarea = maybeEditorIn(root)!;

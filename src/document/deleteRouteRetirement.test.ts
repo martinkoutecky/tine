@@ -2,7 +2,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { createComputed, createRoot } from "solid-js";
 import { initParser } from "../text/parse";
 import { backend } from "../interface/backend";
-import { deletePage, pageByName, resetStore } from ".";
+import { deletePage, loadedPage, resetStore } from ".";
 import { loadSingle } from "./workingSet";
 import { paneRouter, removePageTargetAcrossPanes, resetPaneLayoutToSingle } from "../navigation/panes";
 import { bindTestHost } from "./host/wiring.test.support";
@@ -43,7 +43,7 @@ describe("page delete retires routes before purging the page (GH #376)", () => {
     expect(why).toHaveBeenCalled();
     expect(JSON.stringify(why.mock.calls)).toContain("Storage permission denied");
     expect(retire).not.toHaveBeenCalled();
-    expect(pageByName("Doomed")).toBeDefined();
+    expect(loadedPage("Doomed")).toBeDefined();
   });
 
   it.each([
@@ -60,7 +60,7 @@ describe("page delete retires routes before purging the page (GH #376)", () => {
     expect(await deletePage("Doomed", "page", undefined, undefined, why)).toBe(false);
     expect(renderEnglish(why.mock.calls[0][0])).toContain(says);
     expect(toasts()).toHaveLength(0);
-    expect(pageByName("Doomed")).toBeDefined();
+    expect(loadedPage("Doomed")).toBeDefined();
   });
 
   it("GH #687: names stale-target refusals before reaching storage and delegates read-only to storage", async () => {
@@ -81,7 +81,7 @@ describe("page delete retires routes before purging the page (GH #376)", () => {
     const dispose = createRoot((dispose) => {
       createComputed(() => {
         const route = paneRouter("main").route();
-        if (route.kind === "page" && route.name === "Doomed" && !pageByName("Doomed")) {
+        if (route.kind === "page" && route.name === "Doomed" && !loadedPage("Doomed")) {
           orphanedFrames.push("route names a purged page");
         }
       });
@@ -94,7 +94,7 @@ describe("page delete retires routes before purging the page (GH #376)", () => {
       if (ok) removePageTargetAcrossPanes(target); // idempotent; the pre-fix menu did only this
       expect(ok).toBe(true);
       expect(remove).toHaveBeenCalledOnce();
-      expect(pageByName("Doomed")).toBeUndefined();
+      expect(loadedPage("Doomed")).toBeUndefined();
       expect(paneRouter("main").route().kind).toBe("journals");
       expect(orphanedFrames).toEqual([]);
     } finally {
@@ -108,18 +108,18 @@ describe("page delete retires routes before purging the page (GH #376)", () => {
     const retire = vi.fn();
     expect(await deletePage("Doomed", "page", undefined, retire)).toBe(false);
     expect(retire).not.toHaveBeenCalled();
-    expect(pageByName("Doomed")).toBeDefined();
+    expect(loadedPage("Doomed")).toBeDefined();
     refused.mockRestore();
 
     const failing = vi.spyOn(backend(), "pageDelete").mockRejectedValue(new Error("disk"));
     expect(await deletePage("Doomed", "page", undefined, retire)).toBe(false);
     expect(retire).not.toHaveBeenCalled();
-    expect(pageByName("Doomed")).toBeDefined();
+    expect(loadedPage("Doomed")).toBeDefined();
     failing.mockRestore();
 
     const ok = vi.spyOn(backend(), "pageDelete").mockResolvedValue("applied");
     expect(await deletePage("Doomed", "page", undefined, () => { throw new Error("ui"); })).toBe(true);
-    expect(pageByName("Doomed")).toBeUndefined();
+    expect(loadedPage("Doomed")).toBeUndefined();
     ok.mockRestore();
   });
 
@@ -137,7 +137,7 @@ describe("page delete retires routes before purging the page (GH #376)", () => {
     expect(await deletePage("Doomed", "page", undefined, retire)).toBe(false);
     expect(remove).toHaveBeenCalledOnce();
     expect(retire).not.toHaveBeenCalled();
-    expect(pageByName("Doomed")).toBeDefined();
+    expect(loadedPage("Doomed")).toBeDefined();
     expect(toasts().map((toast) => toast.message).join("\n")).toContain(says);
   });
 });

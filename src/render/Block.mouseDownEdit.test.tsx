@@ -4,7 +4,7 @@ import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { editingId, endEdit } from "../document/editorController";
 import { initParser } from "../text/parse";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { selectedIds } from "../actions";
 import { loadSingle } from "../document/workingSet";
 import type { PageDto } from "../types";
@@ -37,7 +37,7 @@ function mount() {
   const host = document.createElement("div");
   document.body.appendChild(host);
   const dispose = render(
-    () => <For each={pageByName(page.name)?.roots ?? []}>{(id) => <Block id={id} />}</For>,
+    () => <For each={loadedPage(page.name)?.roots ?? []}>{(id) => <Block id={id} />}</For>,
     host,
   );
   return { host, dispose };

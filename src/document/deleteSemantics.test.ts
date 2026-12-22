@@ -7,7 +7,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { initParser } from "../text/parse";
 import { backend } from "../interface/backend";
-import { deletePage, flushPage, isConflicted, isDirty, pageByName, resetStore, setRaw } from ".";
+import { deletePage, flushPage, isConflicted, isDirty, loadedPage, resetStore, setRaw } from ".";
 import { loadSingle } from "./workingSet";
 import { bindTestHost, type TestHost } from "./host/wiring.test.support";
 import { pageWritable } from "./edits/properties";
@@ -67,7 +67,7 @@ describe("delete semantics (master 695527da9)", () => {
       const report = vi.fn<(reason: UiText) => void>();
       expect(await deletePage("Plain", "page", undefined, undefined, report)).toBe(false);
       expect(remove).toHaveBeenCalledTimes(2);
-      expect(pageByName("Plain")).toBeDefined();
+      expect(loadedPage("Plain")).toBeDefined();
       expect(reportedText(report.mock.calls[0][0])).toBe(waiting);
     });
 
@@ -78,7 +78,7 @@ describe("delete semantics (master 695527da9)", () => {
       const report = vi.fn<(reason: UiText) => void>();
       expect(await deletePage("Plain", "page", undefined, undefined, report)).toBe(false);
       expect(remove).not.toHaveBeenCalled();
-      expect(pageByName("Plain")).toBeDefined();
+      expect(loadedPage("Plain")).toBeDefined();
       expect(reportedText(report.mock.calls[0][0])).toBe(unsaved);
     });
   });
@@ -152,7 +152,7 @@ describe("delete semantics (master 695527da9)", () => {
     if (rejected) {
       expect(await deleting).toBe(false);
       expect(remove).not.toHaveBeenCalled();
-      expect(pageByName("Clash")).toBeDefined();
+      expect(loadedPage("Clash")).toBeDefined();
       expect(pageWritable("Clash")).toBe(true);
       const { doc } = await import("./model");
       expect(doc.byId.c1.raw).toBe("last irreplaceable keystroke");
@@ -195,12 +195,12 @@ describe("delete semantics (master 695527da9)", () => {
     expect(await deletePage("Plain", "page", "pages/Plain.md", undefined, report)).toBe(false);
     expect(report).toHaveBeenCalledWith(msg("delete-reason-target"));
     expect(pageWritable("Plain")).toBe(true);
-    expect(pageByName("Plain")).toBeDefined();
+    expect(loadedPage("Plain")).toBeDefined();
   });
   it("deletes by name with an explicit no-file expectation for an unloaded view", async () => {
     const remove = vi.spyOn(backend(), "pageDelete").mockResolvedValue("applied");
     const save = vi.spyOn(backend(), "pageSubmit");
-    expect(pageByName("Elsewhere")).toBeUndefined();
+    expect(loadedPage("Elsewhere")).toBeUndefined();
     expect(await deletePage("Elsewhere", "page")).toBe(true);
     expect(remove).toHaveBeenCalledWith(host.session, "Elsewhere", "page", null);
     expect(save).not.toHaveBeenCalled();
@@ -227,7 +227,7 @@ describe("delete semantics (master 695527da9)", () => {
     expect(await deletePage("Clash", "page", "pages/Clash.md")).toBe(true);
     expect(submit).not.toHaveBeenCalled();
     expect(remove).toHaveBeenCalledWith(host.session, "Clash", "page", "pages/Clash.md");
-    expect(pageByName("Clash")).toBeUndefined();
+    expect(loadedPage("Clash")).toBeUndefined();
     expect(isDirty("Clash")).toBe(false);
   });
 });

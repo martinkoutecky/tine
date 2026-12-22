@@ -5,7 +5,7 @@ import { For, type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { startEditing } from "../document/editorController";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc, freshId } from "../document/model";
 import { initParser } from "../text/parse";
@@ -81,7 +81,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("reference authoring (%s editor)"
     loadSingle({ ...page(raw), format });
     startEditing("reference-authoring", 6);
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Reference authoring")?.roots ?? []}>{id => <Block id={id} />}</For>
+      <For each={loadedPage("Reference authoring")?.roots ?? []}>{id => <Block id={id} />}</For>
     ));
     try {
       const textarea = maybeEditorIn(root) as EditorDriver;
@@ -104,7 +104,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("reference authoring (%s editor)"
     setPinyinMatchingEnabled(true);
     loadSingle(page(""));
     startEditing("reference-authoring", 0);
-    const { root, dispose } = mount(() => <For each={pageByName("Reference authoring")?.roots ?? []}>{id => <Block id={id} />}</For>);
+    const { root, dispose } = mount(() => <For each={loadedPage("Reference authoring")?.roots ?? []}>{id => <Block id={id} />}</For>);
     try {
       const textarea = maybeEditorIn(root) as EditorDriver;
       inputAt(textarea, "[[beijing", 9);
@@ -129,7 +129,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("reference authoring (%s editor)"
     setPinyinMatchingEnabled(enabled);
     loadSingle(page(""));
     startEditing("reference-authoring", 0);
-    const { root, dispose } = mount(() => <For each={pageByName("Reference authoring")?.roots ?? []}>{id => <Block id={id} />}</For>);
+    const { root, dispose } = mount(() => <For each={loadedPage("Reference authoring")?.roots ?? []}>{id => <Block id={id} />}</For>);
     try {
       const textarea = maybeEditorIn(root) as EditorDriver;
       inputAt(textarea, "[[bj", 4);
@@ -152,7 +152,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("reference authoring (%s editor)"
     });
     loadSingle(page(""));
     startEditing("reference-authoring", 0);
-    const { root, dispose } = mount(() => <For each={pageByName("Reference authoring")?.roots ?? []}>{(id) => <Block id={id} />}</For>);
+    const { root, dispose } = mount(() => <For each={loadedPage("Reference authoring")?.roots ?? []}>{(id) => <Block id={id} />}</For>);
     try {
       const textarea = maybeEditorIn(root) as EditorDriver;
       inputAt(textarea, kind === "page" ? "[[Fz]]" : "#Fz", kind === "page" ? 4 : 3);
@@ -178,7 +178,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("reference authoring (%s editor)"
     const input = kind === "page" ? "[[tin" : "#tin";
     loadSingle(page(input));
     startEditing("reference-authoring", input.length);
-    const { root, dispose } = mount(() => <For each={pageByName("Reference authoring")?.roots ?? []}>{(id) => <Block id={id} />}</For>);
+    const { root, dispose } = mount(() => <For each={loadedPage("Reference authoring")?.roots ?? []}>{(id) => <Block id={id} />}</For>);
     try {
       const textarea = maybeEditorIn(root) as EditorDriver;
       inputAt(textarea, input, input.length);
@@ -229,7 +229,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("reference authoring (%s editor)"
       }],
     });
     const { root, dispose } = mount(() => (
-      <For each={pageByName("hls__paper")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("hls__paper")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
     try {
       expect(root.querySelector(".hl-prefix")?.getAttribute("data-highlight-id")).toBe(authoredId);
@@ -242,7 +242,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("reference authoring (%s editor)"
     loadSingle(page("/"));
     startEditing("reference-authoring", 1);
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Reference authoring")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("Reference authoring")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
     try {
       const textarea = maybeEditorIn(root) as EditorDriver;
@@ -263,7 +263,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("reference authoring (%s editor)"
     loadSingle(page("[[P]]"));
     startEditing("reference-authoring", 3);
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Reference authoring")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("Reference authoring")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
     try {
       const textarea = maybeEditorIn(root) as EditorDriver;
@@ -294,7 +294,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("reference authoring (%s editor)"
     loadSingle(page("[[小明]]"));
     startEditing("reference-authoring", 4);
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Reference authoring")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("Reference authoring")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
     try {
       const textarea = maybeEditorIn(root) as EditorDriver;
@@ -318,7 +318,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("reference authoring (%s editor)"
     loadSingle(page("((needle))"));
     startEditing("reference-authoring", 8);
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Reference authoring")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("Reference authoring")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
     try {
       const textarea = maybeEditorIn(root) as EditorDriver;
@@ -342,7 +342,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("reference authoring (%s editor)"
     loadSingle({ name: "Reference authoring", kind: "page", title: "Reference authoring", pre_block: null,
       blocks: [{ id: "outer", raw: "outer zebracorn", collapsed: false, children: [child] }, hit("target", "pick me zebracorn")] });
     startEditing("reference-authoring", 11);
-    const { root, dispose } = mount(() => <For each={pageByName("Reference authoring")?.roots ?? []}>{(id) => <Block id={id} />}</For>);
+    const { root, dispose } = mount(() => <For each={loadedPage("Reference authoring")?.roots ?? []}>{(id) => <Block id={id} />}</For>);
     try {
       const editor = maybeEditorIn(root) as EditorDriver;
       inputAt(editor, "((zebracorn", 11);
@@ -382,7 +382,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("reference authoring (%s editor)"
     loadSingle(page("((test"));
     startEditing("reference-authoring", 6);
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Reference authoring")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("Reference authoring")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
     try {
       const textarea = maybeEditorIn(root) as EditorDriver;
@@ -420,7 +420,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("reference authoring (%s editor)"
     const save = vi.spyOn(backend(), "pageSubmit");
     loadSingle(page(typed));
     startEditing("reference-authoring", typed.length);
-    const { root, dispose } = mount(() => <For each={pageByName("Reference authoring")?.roots ?? []}>{(id) => <Block id={id} />}</For>);
+    const { root, dispose } = mount(() => <For each={loadedPage("Reference authoring")?.roots ?? []}>{(id) => <Block id={id} />}</For>);
     try {
       const textarea = maybeEditorIn(root) as EditorDriver;
       inputAt(textarea, typed, typed.length);
@@ -451,7 +451,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("reference authoring (%s editor)"
     const save = vi.spyOn(backend(), "pageSubmit");
     loadSingle(page("((picked"));
     startEditing("reference-authoring", 8);
-    const { root, dispose } = mount(() => <For each={pageByName("Reference authoring")?.roots ?? []}>{(id) => <Block id={id} />}</For>);
+    const { root, dispose } = mount(() => <For each={loadedPage("Reference authoring")?.roots ?? []}>{(id) => <Block id={id} />}</For>);
     try {
       const textarea = maybeEditorIn(root) as EditorDriver;
       inputAt(textarea, "((picked", 8);
@@ -492,7 +492,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("reference authoring (%s editor)"
     loadSingle(page("((test"));
     startEditing("reference-authoring", 6);
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Reference authoring")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("Reference authoring")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
     try {
       const textarea = maybeEditorIn(root) as EditorDriver;
@@ -523,7 +523,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("reference authoring (%s editor)"
     loadSingle(page("((test"));
     startEditing("reference-authoring", 6);
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Reference authoring")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("Reference authoring")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
     try {
       const textarea = maybeEditorIn(root) as EditorDriver;
@@ -534,7 +534,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("reference authoring (%s editor)"
       inputAt(textarea, "changed", 7);
       finish({ id: "pages/Source.md", name: "Source", kind: "page", title: "Source", pre_block: null,
         blocks: [{ id: uuid, raw: "test", collapsed: false, children: [] }] });
-      await vi.waitFor(() => expect(pageByName("Source")).toBeTruthy());
+      await vi.waitFor(() => expect(loadedPage("Source")).toBeTruthy());
       expect(submittedPages(save, "Source")).toEqual([]);
       expect(doc.byId[uuid].raw).toBe("test");
     } finally { dispose(); }
@@ -548,7 +548,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("reference authoring (%s editor)"
     loadSingle(page("[[P]]"));
     startEditing("reference-authoring", 3);
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Reference authoring")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("Reference authoring")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
     try {
       const textarea = maybeEditorIn(root) as EditorDriver;
@@ -586,7 +586,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("reference authoring (%s editor)"
     loadSingle(page("[[Tin]]"));
     startEditing("reference-authoring", 5);
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Reference authoring")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("Reference authoring")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
     try {
       const textarea = maybeEditorIn(root) as EditorDriver;

@@ -10,9 +10,9 @@
  *  request, a log or an error message. */
 import limits from "../../docs/contracts/quick-share-limits.json";
 import blockedGists from "./blocked-gists.json";
+import { QUICK_SHARE_GENERATION } from "../interface/wasm/lsdoc_wasm_bytes";
 import { readBounded, validateSnapshot, type PublishedSnapshot } from "../publishedSnapshot";
 
-export const QUICK_SHARE_GENERATION = 2;
 const MAGIC = [0x54, 0x53, 0x48, 0x31]; // "TSH1"
 const ENVELOPE_VERSION = 1;
 const HEADER_LEN = 21;

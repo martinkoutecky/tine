@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { BlockDto, PageDto } from "../types";
 import { initParser } from "../text/parse";
-import { loadFeed, pageByName, resetStore, setRaw } from ".";
+import { loadFeed, loadedPage, resetStore, setRaw } from ".";
 import { visibleData } from "./tree";
 
 // og C (I-25 / I-11): typing in an expanded parent block must not rebuild the
@@ -25,7 +25,7 @@ function feed(pages: number): PageDto[] {
 describe("visible order cost while typing", () => {
   it("keeps the feed-wide order when a keystroke lands in an expanded parent", () => {
     loadFeed(feed(20));
-    const parent = pageByName("day 7")!.roots[0];
+    const parent = loadedPage("day 7")!.roots[0];
     const before = visibleData();
     expect(before.order.length).toBe(60);
     setRaw(parent, "parent 7 typed more");
@@ -34,8 +34,8 @@ describe("visible order cost while typing", () => {
 
   it("still rebuilds when an edit turns the parent into an opaque sheet view, and back", () => {
     loadFeed(feed(3));
-    const parent = pageByName("day 1")!.roots[0];
-    expect(visibleData().order).toContain(pageByName("day 1")!.roots[0]);
+    const parent = loadedPage("day 1")!.roots[0];
+    expect(visibleData().order).toContain(loadedPage("day 1")!.roots[0]);
     expect(visibleData().order.length).toBe(9);
     setRaw(parent, "parent 1\ntine.view:: grid");
     expect(visibleData().order.length).toBe(7);

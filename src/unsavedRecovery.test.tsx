@@ -9,7 +9,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { render } from "solid-js/web";
 import { backend } from "./interface/backend";
 import { initParser } from "./text/parse";
-import { flushPage, loadFeed, pageByName, readUnsavedReport, resetStore, setRaw } from "./document";
+import { flushPage, loadFeed, loadedPage, readUnsavedReport, resetStore, setRaw } from "./document";
 import { bindTestHost, submittedPages, type TestHost } from "./document/host/wiring.test.support";
 import { startEditing } from "./document/editorController";
 import { safeClose } from "./App";
@@ -149,7 +149,7 @@ describe("unsaved-changes recovery (GH #540)", () => {
     expect(unsavedRecoveryOpen()).toBe(true);
     resetStore(); // graph switch
     expect(unsavedRecoveryOpen()).toBe(false);
-    expect(pageByName("P")).toBeUndefined();
+    expect(loadedPage("P")).toBeUndefined();
   });
 
   it("input the host has not taken is not saved, whatever older text it is saving", async () => {
