@@ -119,9 +119,10 @@ fn thread_locals_that_own_a_thread_drop_it_off_the_loader_lock() {
                 // `/` on every platform: the checks below split on it.
                 p.strip_prefix(&root)
                     .unwrap_or(p)
-                    .display()
-                    .to_string()
-                    .replace('\\', "/"),
+                    .components()
+                    .map(|part| part.as_os_str().to_string_lossy())
+                    .collect::<Vec<_>>()
+                    .join("/"),
                 comment.replace_all(&text, "").into_owned(),
             )
         })
