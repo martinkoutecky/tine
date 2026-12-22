@@ -236,6 +236,26 @@ describe("in-page find DOM scoping", () => {
     }
   });
 
+  it.each([[3000, 0, 3000, 0], [4097, 0, 4097, 1], [8192, 410, 8192, 4096]])("a longer word reads only the blocks that matched, in %i blocks", (n, longer, first, shorter) => {
+    const roots = Array.from({ length: n }, (_, i) => `k${i}`);
+    setDoc({ loaded: true, feed: [], pages: [{ name: "P", kind: "page", title: "P", preBlock: null, roots, format: "md", readOnly: false, guide: false }],
+      byId: Object.fromEntries(roots.map((id, i) => [id, { id, raw: i % 10 ? `alpha beta gamma ${i}` : `needle ${i} nut`, collapsed: false, parent: null, page: "P", children: [] }])) });
+    resetPaneLayoutToSingle(pageSnapshot("P"));
+    openInPageFind();
+    const built = (q: string) => {
+      resetRenderedBlockTextCallCountForTests();
+      setInPageFindQuery(q);
+      return [renderedBlockTextCallCountForTests(), inPageFindMatches().length];
+    };
+    const hits = Math.ceil(n / 10);
+    expect(built("ne")).toEqual([first, hits]);
+    expect(built("nee")).toEqual([longer, hits]);
+    expect(built("needle")).toEqual([longer, hits]);
+    expect(built("ne")).toEqual([shorter, hits]);
+    closeInPageFind({ restoreFocus: false });
+    expect(built("needle")).toEqual([0, 0]);
+  }, 30000);
+
   it("keeps the caret collapsed while typing and selects all only on an explicit refocus (GH #224)", async () => {
     vi.useFakeTimers();
     const host = document.createElement("div");

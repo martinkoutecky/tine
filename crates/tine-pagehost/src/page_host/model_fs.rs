@@ -18,13 +18,9 @@ mod environment;
 pub(super) use environment::{Dir, DirKind, Env, EnvStep, Escape, Fold, RootState};
 
 /// The trash directory chain's own entries, outermost first: `logseq` in the
-/// graph root, `.tine-trash` in it, and `pages` in that. A payload is
-/// reachable after a power cut only while every one of them survives.
-const CHAIN: [&str; 3] = [
-    "dir/logseq",
-    "dir/logseq/.tine-trash",
-    "dir/logseq/.tine-trash/pages",
-];
+/// graph root and `.recycle` in it, as production keeps recovery copies. A
+/// payload is reachable after a power cut only while both survive.
+const CHAIN: [&str; 2] = ["dir/logseq", "dir/logseq/.recycle"];
 
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Fault {
@@ -922,7 +918,7 @@ impl HostIo for ModelFs {
             }
             // RO3 (a) (Martin 2026-10-11): no payload data sync. Tine's own
             // saves already synced the bytes; another program's unflushed
-            // bytes stay volatile (R-UNFLUSHED). `pages/` (the payload's
+            // bytes stay volatile (R-UNFLUSHED). `.recycle` (the payload's
             // name), then each ancestor's sync makes its child chain entry
             // durable, up to the graph root.
             fs.call()?;

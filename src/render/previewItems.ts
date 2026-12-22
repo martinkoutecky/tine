@@ -1,5 +1,5 @@
 import { blockRegions, parseBlock, renderPlanningOf } from "../text/parse";
-import { utf8ToUtf16Cursor } from "../text/utf16Cursor";
+import { utf8ByteLength, utf8ToUtf16Cursor } from "../text/utf16Cursor";
 import type { Block, Inline, ListItem, QuoteBlock } from "../text/ast";
 import { typographicSegments } from "../text";
 
@@ -13,9 +13,14 @@ export function calloutParts(b: QuoteBlock) {
   return { lead, split() {
     const cut = xs.findIndex(n => n.k === "break");
     const markup = xs.slice(1, cut < 0 ? xs.length : cut);
+    const type = m[1].toLowerCase(), text = m[2], skip = utf8ByteLength(lead.text.slice(0, lead.text.length - text.length));
+    // The title: the lead's text after its `[!TYPE]`, still at its own source bytes, or the type's name when there is none.
+    const head: Extract<Inline, { k: "plain" }> = !text.trim() && !markup.length ? { k: "plain", text: type.toUpperCase() } : { k: "plain", text,
+      span: lead.span && [lead.span[0] + skip, lead.span[1]],
+      span_map: lead.span_map?.filter(([t, , n]) => t + n > skip).map(([t, s, n]) => { const by = Math.max(0, skip - t); return [t + by - skip, s + by, n - by]; }) };
     const body = b.children.slice(1);
     if (cut >= 0 && cut + 1 < xs.length) body.unshift({ kind: "paragraph", inline: xs.slice(cut + 1) });
-    return { type: m[1].toLowerCase(), text: m[2], markup, body, empty: !m[2].trim() && !markup.length };
+    return { type, head, markup, body };
   } };
 }
 

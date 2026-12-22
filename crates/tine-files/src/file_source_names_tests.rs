@@ -29,16 +29,25 @@ pub(super) fn count_components(root: &Path, prefix: &Path) {
     COMPONENTS.with(|count| count.set(count.get() + below));
 }
 
+/// The deepest spelling the counts below use, one byte a name. Apple's kernels
+/// refuse a path over 1,024 bytes, so there it leaves room for the temporary
+/// folder's own path; the bounds are the same functions of the depth.
+const DEEPEST: usize = if cfg!(target_vendor = "apple") {
+    448
+} else {
+    512
+};
+
 /// A missing suffix costs ⌈log₂ d⌉ + 2 probes at most and so at most
 /// d·(⌈log₂ d⌉ + 2) components submitted for depth d, not one full prefix
 /// per missing name: the review's cases (depth 128 and 256 with the first
 /// name absent, 8,256 and 32,896 components; half the names present, 6,240
 /// and 24,768; only the leaf absent at depth 256, 32,896) and depths 1 and
-/// 512. Run with `--nocapture` for the counts.
+/// [`DEEPEST`]. Run with `--nocapture` for the counts.
 #[test]
 fn a_missing_suffix_costs_logarithmic_probes() {
     let mut wrong = Vec::new();
-    for depth in [1usize, 128, 256, 512] {
+    for depth in [1usize, 128, 256, DEEPEST] {
         let spelling = vec!["n"; depth].join("/");
         let bound = depth.next_power_of_two().trailing_zeros() as usize + 2;
         let mut present = vec![0, depth / 2, depth - 1];
@@ -80,7 +89,7 @@ fn a_missing_suffix_costs_logarithmic_probes() {
 #[test]
 fn a_lookup_visits_each_name_once() {
     let mut wrong = Vec::new();
-    for depth in [1usize, 128, 512] {
+    for depth in [1usize, 128, DEEPEST] {
         let half = depth.div_ceil(2);
         let spelling = vec!["n"; depth].join("/");
         let upto = |names: usize| vec!["n"; names].join("/");

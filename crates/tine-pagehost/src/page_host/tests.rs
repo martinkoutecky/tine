@@ -128,7 +128,7 @@ fn l9_root_faults_preserve_admitted_input_in_device_drafts() {
 
 #[test]
 fn l9_root_faults_between_trash_syscalls_never_create_a_replacement_tree() {
-    for offset in 0..8 {
+    for offset in 0..6 {
         for fault in [Fault::RootGone(offset), Fault::RootReplaced(offset)] {
             let mut fs = ModelFs::default();
             fs.external("a.md", text("original"), true);

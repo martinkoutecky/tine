@@ -399,6 +399,28 @@ mod tests {
         }
     }
 
+    /// PC-3: one header read parses the head a fixed number of times, over a
+    /// number of bytes linear in the head.
+    #[test]
+    fn a_header_read_is_linear_in_drawers_and_tags() {
+        let drawers = |n: usize| {
+            let head: String = (0..n)
+                .map(|k| format!(":PROPERTIES:\n:K{k:05}: v\n:END:\n"))
+                .collect();
+            let read = NativeDocument::read_with_tags(&(head + "* target\n"), true);
+            assert_eq!(read.drawers.len(), n);
+        };
+        crate::block::assert_linear("drawers", drawers, 4096);
+        let tags = |n: usize| {
+            let tags: Vec<_> = (0..n).map(|k| format!("k{k:05}")).collect();
+            let text = format!("tags:: {}\n\n- kept\n", tags.join(", "));
+            let read = NativeDocument::read_with_tags(&text, false);
+            let members = read.lines.iter().find_map(|l| l.tags.as_ref()).unwrap();
+            assert_eq!(members.names.len(), n);
+        };
+        crate::block::assert_linear("tags", tags, 8192);
+    }
+
     /// The tag helper (D-20261116-TAGH) reads `tags::` members with the
     /// alias reader's own coordinates; the plain read leaves them unread.
     #[test]

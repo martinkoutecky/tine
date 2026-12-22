@@ -503,35 +503,18 @@ mod drawer_cost_tests {
         }
     }
 
-    /// Timing: classifying the head costs a small multiple of parsing it once
-    /// (the parser's answer it maps), with 8,192 drawers in a 261 KB head.
+    /// One read of a 261 KB head finds all 8,192 drawers, within the same
+    /// comparisons. The parses of that read are counted in `tine-text`
+    /// (`a_header_read_is_linear_in_drawers_and_tags`).
     #[test]
-    fn drawer_classification_stays_within_a_parse_of_the_head() {
-        let target = survivor(8192);
-        let best = |f: &mut dyn FnMut()| {
-            (0..3)
-                .map(|_| {
-                    let t = std::time::Instant::now();
-                    f();
-                    t.elapsed()
-                })
-                .min()
-                .unwrap()
-        };
-        let parse = best(&mut || {
-            std::hint::black_box(tine_text::block_regions::parse_document(&target, true));
-        });
-        let classify = best(&mut || {
-            let header = Header::read(&target, true);
-            let delimiters = (0..header.lines.len())
-                .filter(|&n| header.lines[n].frame)
-                .count();
-            assert_eq!(delimiters, 2 * 8192);
-        });
-        eprintln!("classification {classify:?} vs one head parse {parse:?}");
+    fn one_header_read_classifies_every_drawer() {
+        let header = Header::read(&survivor(8192), true);
+        let delimiters = header.lines.iter().filter(|line| line.frame).count();
+        assert_eq!(delimiters, 2 * 8192);
         assert!(
-            classify <= parse * 6 + std::time::Duration::from_millis(50),
-            "classification {classify:?} vs one head parse {parse:?}"
+            header.drawer_steps <= header.lines.len() + header.drawers.len(),
+            "{} comparisons",
+            header.drawer_steps
         );
     }
 }

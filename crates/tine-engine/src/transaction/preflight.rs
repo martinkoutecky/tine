@@ -21,14 +21,22 @@ impl<'a> PagePlan<'a> {
         })
     }
 
+    /// A plan runs only in its own store's write section: its view,
+    /// set-aside reads and section come from one store.
+    pub(super) fn own_section(&self, section: &Writing<'_>) -> Result<(), Why> {
+        if std::ptr::eq(section.store(), self.store) {
+            return Ok(());
+        }
+        Err(Why::Refused(Refusal::InvalidTarget(
+            "another store's write section".into(),
+        )))
+    }
+
     pub(super) fn preflight_names(
         &self,
         section: &Writing<'_>,
     ) -> Result<Vec<FileId>, (usize, Why)> {
-        debug_assert!(
-            std::ptr::eq(section.store(), self.store),
-            "another store's write section"
-        );
+        self.own_section(section).map_err(|why| (0, why))?;
         if self.door().is_closed() {
             return Err((0, Why::Refused(Refusal::Closed)));
         }
@@ -72,10 +80,7 @@ impl<'a> PagePlan<'a> {
         &mut self,
         section: &Writing<'_>,
     ) -> Result<Vec<Prepared>, (usize, Why)> {
-        debug_assert!(
-            std::ptr::eq(section.store(), self.store),
-            "another store's write section"
-        );
+        self.own_section(section).map_err(|why| (0, why))?;
         let mut allocated = HashSet::new();
         let mut prepared = Vec::new();
         let mut titles = validation::TitleIndexes::default();

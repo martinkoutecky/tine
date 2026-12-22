@@ -425,7 +425,8 @@ struct Undo {
 ///
 /// A feature crate can plan a page change, but cannot commit it:
 /// ```compile_fail,E0599
-/// use tine_store::{Area, Content, Store, WriteEngine};
+/// use tine_engine::{Content, WriteEngine};
+/// use tine_store::{Area, Store};
 /// fn feature_write(store: &Store) {
 ///     let page = store.file_id(Area::Pages, "example.md").unwrap();
 ///     let mut plan = store.page_plan(Some(tine_store::EditKind::ReplacePage));
@@ -435,9 +436,10 @@ struct Undo {
 /// ```
 /// The commit builder cannot acquire page-save capability either:
 /// ```compile_fail,E0599
-/// use tine_names::PageId;
-/// use tine_store::{EditKind, SaveBase, Store, WriteEngine};
+/// use tine_engine::WriteEngine;
 /// use tine_index::model::PageDto;
+/// use tine_names::PageId;
+/// use tine_store::{EditKind, SaveBase, Store};
 /// fn feature_write(store: &Store, page: &PageId, doc: &PageDto) {
 ///     let mut tx = store.transaction(Some(EditKind::ReplacePage));
 ///     tx.save_page(&[EditKind::ReplacePage], page, SaveBase::CreateNew, doc);
@@ -570,8 +572,9 @@ impl<'a> Transaction<'a> {
 
 /// A guarded non-page write with exactly one changing step.
 /// ```compile_fail,E0599
+/// use tine_engine::{Content, Transaction, TrashIf};
 /// use tine_names::FileId;
-/// use tine_store::{Content, FileRev, Transaction, TrashIf};
+/// use tine_store::FileRev;
 /// fn two_changes(mut tx: Transaction<'_>, file: &FileId) {
 ///     tx.create(file, Content::Bytes(vec![]))
 ///         .trash(file, FileRev::from_bytes(b""), TrashIf::Any);

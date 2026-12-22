@@ -16,7 +16,7 @@ describe("experimental CM6 preview from lsdoc", () => {
     ] };
     const parts = calloutParts(quote)!;
     expect(parts.lead).toBe(lead);
-    expect(parts.split()).toEqual({ type: "tip", text: "", markup: title, empty: false,
+    expect(parts.split()).toEqual({ type: "tip", head: { k: "plain", text: "" }, markup: title,
       body: [{ kind: "paragraph", inline: rest }, { kind: "hr" }] });
     expect(previewItems("after\n> [!NOTE] Heads -> **up --**\n> body ->", "md").glyphs.map(g => g.glyph))
       .toEqual(["–", "→"]);

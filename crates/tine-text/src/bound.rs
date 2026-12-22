@@ -26,8 +26,23 @@ pub fn trim_block_start(raw: &str) -> &str {
     })
 }
 
+// Parses of a block or a free text with the bytes parsed, and the source bytes
+// the leading trim measured, for linearity tests (PC-3).
+#[cfg(test)]
+thread_local! {
+    pub(crate) static PARSED: std::cell::Cell<(usize, usize)> = const { std::cell::Cell::new((0, 0)) };
+    pub(crate) static LEAD_BYTES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+pub(crate) fn count_parse(text: &str) {
+    PARSED.with(|n| n.set((n.get().0 + 1, n.get().1 + text.len())));
+}
+
 /// Byte offset of the suffix read by [`trim_block_start`]. O(leading whitespace).
 pub(crate) fn block_content_start(raw: &str) -> usize {
+    #[cfg(test)]
+    LEAD_BYTES.with(|n| n.set(n.get() + raw.len() - trim_block_start(raw).len()));
     raw.len() - trim_block_start(raw).len()
 }
 
@@ -187,6 +202,8 @@ pub fn parse_text_bounded(text: &str, format: &str) -> Option<Projection> {
     if !quote_depth_within(text, SOURCE_QUOTE_DEPTH_MAX) {
         return None;
     }
+    #[cfg(test)]
+    count_parse(text);
     let mut projection =
         lsdoc::__try_parse_format_v2(text, if format == "org" { "org" } else { "md" })?;
     projection.blocks = within_bound(std::mem::take(&mut projection.blocks))?;

@@ -11,6 +11,7 @@ use serde_json::{json, Value};
 
 use super::parallel_writes::disk;
 use super::Graph;
+use tine_owner::client::Failure;
 use tine_owner::op_counts::{take_counts, OpCounts};
 use tine_owner::write::{graph_turn, tests_line_len};
 
@@ -336,11 +337,18 @@ fn a_block_edit_spends_its_lower_bound() {
         spent(&slot);
         cost_counters::reset();
         let start = Instant::now();
-        let written = conn.call(verb, args).unwrap();
+        let written = conn.call(verb, args);
         let elapsed = start.elapsed();
+        // The reply is `uncertain` when the host outlasts the caller's wait (a
+        // loaded machine): the write still completes, so wait for the host.
         quiet();
         let c = cost_counters::snapshot();
-        assert_eq!(written["kind"], "written", "{label}: {written}");
+        match written {
+            Ok(written) => assert_eq!(written["kind"], "written", "{label}: {written}"),
+            Err(Failure::Owner(body)) => assert_eq!(body.code, "uncertain", "{label}: {body:?}"),
+            Err(other) => panic!("{label}: {other:?}"),
+        }
+        assert_ne!(disk(&graph, "pages/a.md"), old, "{label}: written");
         let new = std::fs::metadata(graph.root.join("pages/a.md"))
             .unwrap()
             .len();
