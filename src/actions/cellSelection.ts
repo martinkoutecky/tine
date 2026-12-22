@@ -2,7 +2,7 @@
  * Installing a cell selection, with the block selection and the edit yielding, is `selectCells` in ./selection.
  * An edit that starts under an owner without the `sheet:` prefix of `cellOwner` clears it;
  * a graph switch resets it with the block selection (./selection). */
-import { batch, createComputed, createRoot, createSignal, untrack } from "solid-js";
+import { createComputed, createRoot, createSignal, untrack } from "solid-js";
 import { ChangeKeyRegistry } from "../changeKeyRegistry";
 
 export interface SheetPoint {
@@ -58,19 +58,15 @@ export interface ColSeamSel {
 
 export type SheetSel = CellSel | RangeSel | RowSeamSel | ColSeamSel;
 
-const [activeCellSel, writeCellSel] = createRoot(() => createSignal<SheetSel | null>(null));
+const [activeCellSel, writeCellSel] = createSignal<SheetSel | null>(null);
 const selectionOwners = new ChangeKeyRegistry();
-createRoot(() => {
-  let previous: string | undefined;
-  createComputed(() => {
-    const next = activeCellSel()?.gridId;
-    batch(() => {
-      if (previous !== undefined && previous !== next) selectionOwners.advance(previous);
-      if (next !== undefined) selectionOwners.advance(next);
-    });
-    previous = next;
-  });
-});
+createRoot(() => createComputed<string | undefined>(previous => {
+  const next = activeCellSel()?.gridId;
+  if (previous !== undefined && previous !== next) selectionOwners.advance(previous);
+  if (next !== undefined) selectionOwners.advance(next);
+  return next;
+}));
+export { writeCellSel };
 
 export function cellSel(gridId?: string): SheetSel | null {
   if (gridId === undefined) return activeCellSel();
@@ -80,18 +76,7 @@ export function cellSel(gridId?: string): SheetSel | null {
 }
 
 /** Replaces the value with no transition (a new selection goes through `selectCells`). */
-export function replaceCellSelection(sel: SheetSel): void {
-  writeCellSel(sel);
-}
-
-export function clearCellSelection(): void {
-  writeCellSel(null);
-}
-
-/** Graph switch and test isolation: no cell selection. */
-export function resetCellSelection(): void {
-  writeCellSel(null);
-}
+export const replaceCellSelection: (sel: SheetSel) => void = writeCellSel;
 
 export function sheetSurfaceKey(gridId: string, surfaceId: string): string {
   return `sheet:${surfaceId}:${gridId}`;
@@ -110,16 +95,6 @@ export function editingInSheet(owner: string | null, gridId: string, surfaceId: 
 /** The edit owner key of one cell. */
 export function cellOwner(sel: SheetCellCtx): string {
   return `${sheetSurfaceKey(sel.gridId, sel.surfaceId)}:${sel.rowId ?? sel.row}:${sel.columnId ?? sel.col}`;
-}
-
-function isSheetCellOwner(owner: string | null): boolean {
-  return owner?.startsWith("sheet:") ?? false;
-}
-
-/** An edit starts under `owner`: the cell selection yields unless the owner starts with `sheet:`. Called by
- * ./selection only, before the block selection yields. */
-export function editingStarted(owner: string | null): void {
-  if (!isSheetCellOwner(owner)) clearCellSelection();
 }
 
 /** Focus highlight for one cell on a surface. O(1). */

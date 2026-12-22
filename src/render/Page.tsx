@@ -351,7 +351,7 @@ export function PageView(): JSX.Element {
   // route — without this, route() would re-fire this loader, remount the feed via
   // setReady(false), and reset scroll to the top.
   const currentRoute = createMemo(() => router.route(), undefined, { equals: sameRoute });
-  ownSelectionSurface(paneSurface(pane.paneId), currentRoute);
+  ownSelectionSurface(paneSurface(pane.paneId), currentRoute, undefined, { equals: sameRoute });
   // A refused path-pinned route recovers when its exact file returns (GH #863).
   const pinnedPath = createPinnedPathRecovery(currentRoute, () => setLoadRetry(value => value + 1));
   // Leaving a routed page marks it seen (ADR 0079).

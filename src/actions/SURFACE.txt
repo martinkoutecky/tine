@@ -116,7 +116,6 @@ registerQueryResultFold  # why: register a query result fold view with collapseC
 registerQueryResultList  # why: register a query result list with collapseCommandSurface; batch-unit-wactions-home
 registerTransientLayer  # why: register a dismissible transient overlay layer; batch-unit-wactions-home
 replaceCellSelection  # why: re-anchors the cell selection after a sort without a transition (sheet rebase); batch-crate-wactions-2
-resetCellSelection  # why: graph-switch reset of the cell selection and the outlined grid; batch-crate-wactions-2
 resultView  # why: local session fold view for reference and query result groups; batch-unit-wactions
 rowPosition  # why: construct a RowPosition token for a mounted row; batch-unit-wrender-home
 rowPositionOf  # why: read the bound RowPosition of a DOM row; batch-unit-wrender-home

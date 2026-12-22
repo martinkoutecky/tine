@@ -7,7 +7,7 @@ import { graphOwner, latestOwner } from "../../owned";
 import { admitRead, beginPageHeaderEdit, blockPageReadOnly, collapseEpochOf, ensurePageLoaded, formatForBlock, liveDtoBlock, loadedPage, pinPageNearViewport, sourceFormatForPage, node as docNode, pageOpening, promotePagePreamble, pageInstanceGeneration, ResultWriteTargetContext, liveWriteTarget, noticeChangedResults, resolveResultRow, ResultsTicket, editingId, startEditing } from "../../document";
 import { loadSourcePage } from "../../sourcePage";
 import { Block, BulletOpenContext, CollapseSurfaceContext, EmbedNavExitContext, OutlineScopeContext, RefBlocks, SurfaceContext, detectMacro, AncestorCrumb, BlockList } from "../../render";
-import { inPageFindOpen, openPageProps } from "../../ui";
+import { inPageFindOpen, openPageProps, type RefOccurrence as ShownEmbed } from "../../ui";
 import { isBlockEmbedMacro } from "../../render/blockParts";
 import { observeNear, trackNear, unobserveNear } from "../../lazyObserve";
 import type { BlockDto, Format, PageKind, ReferenceBlockEvidence } from "../../types";
@@ -15,6 +15,7 @@ import { graphEpoch, graphMeta } from "../../graphSession";
 import { OccurrenceControls, ReferenceExcerptBlocks, occurrenceSelection } from "./ReferenceEvidence";
 import { LinkDepthContext } from "../../render/linkDepth";
 import { foldsByDefaultInResults } from "../refOpenLevel";
+import { occurrenceText } from "../refOccurrence";
 import { open, whereOf, observeViewportWindow } from "../../navigation";
 import "./LiveRefGroup.css";
 import { ReservedGroupGeometryContext, reservedGroupHeight } from "../../reservedGroupHeight";
@@ -83,6 +84,8 @@ interface LiveRefGroupProps {
   /** The block whose `{{embed}}` macro renders this group (embed surface), or whose query
    *  these are the results of (query surface: GH #792, so one-level fold commands reach them). */
   hostBlockId?: string;
+  /** Embed only: the macro as shown in the host, absent when a user macro or a property value drew it. */
+  shownEmbed?: ShownEmbed;
   showBreadcrumb?: boolean;
   /** "preview": a hover preview (D-20261023-VQ). Folds are the source's own
    *  (GH #748), so no local collapse surface; no breadcrumbs. */
@@ -151,7 +154,8 @@ export function LiveRefGroup(props: LiveRefGroupProps): JSX.Element {
     contextRoots: createSignal({}),
     excerptFull: createSignal({}), pendingEdits: createSignal(0), geometry: new Map(),
   };
-  ownSelectionSurface(occurrence.surface, undefined, ownerSurface);
+  ownSelectionSurface(occurrence.surface, undefined, ownerSurface, props.surface === "embed" && props.hostBlockId
+    ? { embed: { host: props.hostBlockId, text: () => props.shownEmbed && occurrenceText(props.shownEmbed) } } : undefined);
   let alive = true;
   const [hasViewport, setHasViewport] = createSignal(false);
   onCleanup(() => { alive = false; if (resultFoldView) clearResultFolds(resultFoldView); });

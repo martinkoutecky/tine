@@ -370,15 +370,8 @@ function SheetGridInner(props: { id: string; depth: number }): JSX.Element {
     if (typeof requestAnimationFrame === "function") requestFrame(gridRef, update);
   });
 
-  const previewColumn = (col: number, px: number) => {
-    if (!gridRef) return;
-    gridRef.style.gridTemplateColumns = columnTracks(renderedCols(), config().colWidths, { col, px }, columnStart());
-  };
-
-  const restoreColumns = () => {
-    if (gridRef) gridRef.style.gridTemplateColumns = effectiveColumns();
-  };
-
+  let cancelRuling: (() => void) | undefined;
+  onCleanup(() => cancelRuling?.());
   const onPointerDown = (e: PointerEvent) => {
     if (sheetGridIdFromEventTarget(e.target) !== props.id || !takeTextPress(e, "grid")) return;
     const grid = e.currentTarget as HTMLDivElement;
@@ -418,45 +411,38 @@ function SheetGridInner(props: { id: string; depth: number }): JSX.Element {
       return;
     }
 
+    cancelRuling?.();
     const resizeCol = hit.at - 1;
     const dragWindow = windowOf(grid); // the drag's own window (P1)
     const anchor = cellInGrid(grid, 0, resizeCol);
     const startWidth = anchor?.getBoundingClientRect().width ?? 40;
     const startX = e.clientX;
-    let dragging = false;
-    let lastWidth = Math.max(40, Math.round(startWidth));
+    let lastWidth: number | undefined;
 
     const onMove = (me: PointerEvent) => {
       const dx = me.clientX - startX;
-      if (!dragging && Math.abs(dx) < 3) return;
-      dragging = true;
+      if (lastWidth === undefined && Math.abs(dx) < 3) return;
       setResizing(true);
       lastWidth = Math.max(40, Math.round(startWidth + dx));
-      previewColumn(resizeCol, lastWidth);
+      grid.style.gridTemplateColumns = columnTracks(renderedCols(), config().colWidths, { col: resizeCol, px: lastWidth }, columnStart());
       me.preventDefault();
     };
-    const finish = (me: PointerEvent) => {
+    const finish = (me?: PointerEvent) => {
+      cancelRuling = undefined;
       dragWindow.removeEventListener("pointermove", onMove, true);
       dragWindow.removeEventListener("pointerup", finish, true);
-      dragWindow.removeEventListener("pointercancel", cancel, true);
-      if (dragging) {
-        setColumnWidth(props.id, resizeCol, lastWidth);
-        setResizing(false);
-      } else {
-        setCellSel(colSeamSel(props.id, hit.at, hit.row, surfaceId));
-      }
-      me.preventDefault();
-    };
-    const cancel = () => {
-      dragWindow.removeEventListener("pointermove", onMove, true);
-      dragWindow.removeEventListener("pointerup", finish, true);
-      dragWindow.removeEventListener("pointercancel", cancel, true);
+      dragWindow.removeEventListener("pointercancel", finish, true);
       setResizing(false);
-      restoreColumns();
+      if (me?.type === "pointerup") {
+        if (lastWidth !== undefined) setColumnWidth(props.id, resizeCol, lastWidth);
+        else setCellSel(colSeamSel(props.id, hit.at, hit.row, surfaceId));
+        me.preventDefault();
+      } else grid.style.gridTemplateColumns = effectiveColumns();
     };
+    cancelRuling = finish;
     dragWindow.addEventListener("pointermove", onMove, true);
     dragWindow.addEventListener("pointerup", finish, true);
-    dragWindow.addEventListener("pointercancel", cancel, true);
+    dragWindow.addEventListener("pointercancel", finish, true);
   };
 
   const onDoubleClick = (e: MouseEvent) => {

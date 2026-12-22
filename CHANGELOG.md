@@ -70,6 +70,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - A page link in the HTML export whose text is a date such as `2026-11-04` links that journal day. Under journal title and filename formats that read the same digits differently, a journal's own title opens its own day in the HTML export and through a copied `tine://page/…` address.
 
 ### Fixed
+- Leaving a sheet's page, closing its sidebar card, or removing the embed that shows it now clears its cell selection. Delete, paste or typing could still change the sheet you had left (internal UI-SHEET-DEPARTURE).
+- Releasing a column line after leaving the sheet's page no longer resizes that sheet or selects a place there to insert a column (internal UI-SHEET-DEPARTURE).
 - Pages left out of a published site no longer use up its limits on sheets. A graph with many private tables and boards could publish its public ones as plain outlines (internal REG-PRIVATE-SHEET-LIMIT).
 - Published sites and printed pages render `embed` and `namespace` macros written with capitals, such as `{{EMBED [[Page]]}}`, as the app does. They used to appear as raw text (internal REG-STATIC-MACRO-CASE).
 - Tine no longer reads the title and pages of a share link nested too deeply for the share viewer to open (internal REG-SHARE-DEPTH).

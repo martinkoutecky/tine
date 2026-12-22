@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 
 it("the block-selection tips explain route departure and journal scrolling", () => {
   const page = readFileSync("crates/tine-ops/src/guide/templates/tips.md", "utf8");
-  expect(page).toContain("Leaving a page clears its block selection");
+  expect(page).toContain("Leaving a page clears its block or cell selection");
   expect(page).toContain("Scrolling between days in the Journals feed keeps the selection");
   expect(page).toContain("Click blank space in the main outline and press **Ctrl+A**");
   expect(page).toContain("The page gutter works too.");
