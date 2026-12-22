@@ -315,6 +315,8 @@ mod journal_guide_tests {
             "**Replace all**",
             "as one **Undo** step",
             "a link's address and hidden properties such as `id::` are never changed",
+            "A footnote's name changes only with **Replace all**",
+            "the file path in an `icon::` property stays as it is",
             "**⋯** menu → **Find in page**",
         ] {
             assert!(
@@ -3051,6 +3053,8 @@ mod asset_manifest_tests {
             .unwrap()
             .markdown;
         assert!(guide.contains("Tine does not register a system-wide hotkey itself"));
+        assert!(guide.contains("Keep Quick Capture ready"));
+        assert!(guide.contains("first time you open"));
         assert!(guide.contains("does nothing"));
         assert!(guide.contains("works *inside* the capture box"));
         for platform in ["**Linux**", "**Windows**", "**macOS**"] {

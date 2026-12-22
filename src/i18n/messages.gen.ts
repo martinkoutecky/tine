@@ -1305,13 +1305,14 @@ export interface MessageArgs {
   "in-page-find-search-journals": {};
   "in-page-find-search-references-linked": {};
   "in-page-find-search-references-unlinked": {};
+  "inpage-replace-cannot-replace-match": {};
   "inpage-replace-changed": {};
+  "inpage-replace-footnote-name": {};
   "inpage-replace-no-matches-on-this-page-to-replace": {};
   "inpage-replace-nothing-was-replaced-this-page-cannot-be-edited": {};
   "inpage-replace-replace-changes-only-the-page-you-opened-find": {};
   "inpage-replace-result": { "count": number; "skipped": number };
   "inpage-replace-skipped": { "count": number };
-  "inpage-replace-this-match-is-inside-a-link-or-markup": {};
   "journal-agenda-title": {};
   "journal-config-diagnostic": { "message": string | number };
   "journal-conflict-file-row-append-this-file-s-blocks-to-the-canonical": {};
@@ -2629,6 +2630,9 @@ export interface MessageArgs {
   "settings-available-snapshots": {};
   "settings-back-to-list": {};
   "settings-backup-load-failed": { "error": string | number };
+  "settings-capture-ready": {};
+  "settings-capture-ready-failed": {};
+  "settings-capture-ready-hint": {};
   "settings-close": {};
   "settings-cm6-description": {};
   "settings-cm6-label": {};

@@ -23,5 +23,11 @@ export function editorWindowFocus<Selection>(ctx: {
       ctx.exit();
     }
   }))));
-  return { remember: () => { saved = ctx.selection(); } };
+  // WebKit can deliver input before the window focus event. The edit
+  // supersedes the blur selection, even if the new caret is only one character away.
+  const forget = () => { saved = null; };
+  return { remember: () => {
+    saved = ctx.selection();
+    ctx.element()?.addEventListener("input", forget, { once: true, capture: true });
+  } };
 }
