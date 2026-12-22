@@ -592,7 +592,16 @@ try {
   // The seeded journal also carries a board query + one TODO task (see seed).
   const card = await browser.$(".sheet-board-card");
   if (await card.isExisting()) {
+    // The first click leaves the journals feed for the day's own page, and a selection ends with the view it was
+    // made in. On that page the board and the card's block are together, so a click there only selects.
     await card.click();
+    await sleep(1500);
+    const opened = await browser.execute(selector => ({
+      selected: document.querySelectorAll(".sheet-cell-selected").length,
+      editing: document.activeElement?.matches(selector) === true,
+    }), BLOCK_EDITOR);
+    check("a board card's first click opens its day without editing or leaving a selection", opened.selected === 0 && !opened.editing, JSON.stringify(opened));
+    await browser.$(".sheet-board-card").click();
     await sleep(300);
     const cardClick = await browser.execute(selector => ({
       selected: document.querySelectorAll(".sheet-board-card.sheet-cell-selected").length,

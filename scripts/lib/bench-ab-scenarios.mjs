@@ -424,8 +424,8 @@ export const SCENARIOS = {
       const source = pageFile(s, "Bench Del");
       // The base trashes into <graph>/logseq/.tine-trash/pages (search_edit_tests.rs
       // delete_page_moves_to_trash_recoverable); the candidate's location is searched
-      // under both roots so a relocation is a measured fact, not a false failure.
-      const trashRoots = [path.join(s.graph, "logseq", ".tine-trash"), path.join(s.graph, ".tine-trash")];
+      // (`logseq/.recycle` since 0.10) under every root so a relocation is a measured fact, not a false failure.
+      const trashRoots = [path.join(s.graph, "logseq", ".recycle"), path.join(s.graph, "logseq", ".tine-trash"), path.join(s.graph, ".tine-trash")];
       await answerNativeDialog("yes", { env: s.env });
       const answered = Date.now();
       const seen = {};
