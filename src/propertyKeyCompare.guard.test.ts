@@ -16,7 +16,6 @@ const OTHER_QUESTIONS: Record<string, string> = {
   "src/document/model.ts": "a block id's letters, in the index of loaded id holders",
   "src/query/QueryBuilderView.tsx": "the picker's search text inside a name",
   "src/query/queryResultIdentity.ts": "a changed spelling is a changed row",
-  "src/render/renderedText.ts": "whether two parsed rows are the same line",
 };
 /** A name read from a property row: `[key` of a pair, or `.key` of a parsed row (`e.key` is the keyboard's). */
 const PAIR = /\(?\[(\w+)(?:, \w+)?\](?:\) =>| of )/g;
@@ -32,7 +31,7 @@ function* production(root: string): Generator<string> {
   for (const entry of readdirSync(root, { withFileTypes: true })) {
     const path = join(root, entry.name);
     if (entry.isDirectory()) yield* production(path);
-    else if (/\.tsx?$/.test(path) && !/\.test\.|\.gen\.ts$|_bytes\.ts$/.test(path)) yield path;
+    else if (/\.tsx?$/.test(path) && !/\.test\.|\.gen\.ts$|_bytes\.ts$/.test(path)) yield path.replaceAll("\\", "/");
   }
 }
 

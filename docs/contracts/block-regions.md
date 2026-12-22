@@ -51,7 +51,8 @@ use the same text rule.
 A fold edit uses the same primary rows. Expanding clears the rows that say `true`
 and retains other same-key source bytes. A collapse, and an explicit expansion for
 a query or an embed, writes its value into every primary row that says `true` or
-`false`, or adds one row when there is none. The placement follows the
+`false`, or adds one row when there is none; it writes nothing when the last such
+row outside a final quote already has the value. The placement follows the
 block's source format.
 The edit operates on one block using its existing regions. Generic property
 edits retain their own rules for editing the authored property inventory.
