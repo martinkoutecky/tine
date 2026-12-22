@@ -957,7 +957,9 @@ impl<'a> core::fmt::Debug for tine_text::reference_evidence::PlainRangeList<'a>
 pub fn tine_text::reference_evidence::PlainRangeList<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<'a> core::marker::Copy for tine_text::reference_evidence::PlainRangeList<'a>
 pub enum tine_text::reference_evidence::RewriteTarget
-pub tine_text::reference_evidence::RewriteTarget::FileLink(core::ops::range::Range<usize>)
+pub tine_text::reference_evidence::RewriteTarget::FileLink
+pub tine_text::reference_evidence::RewriteTarget::FileLink::dest: core::ops::range::Range<usize>
+pub tine_text::reference_evidence::RewriteTarget::FileLink::node: core::ops::range::Range<usize>
 pub tine_text::reference_evidence::RewriteTarget::MacroLink(tine_text::reference_evidence::SlottedPageRef)
 impl core::clone::Clone for tine_text::reference_evidence::RewriteTarget
 pub fn tine_text::reference_evidence::RewriteTarget::clone(&self) -> tine_text::reference_evidence::RewriteTarget

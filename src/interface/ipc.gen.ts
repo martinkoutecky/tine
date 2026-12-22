@@ -200,6 +200,15 @@ export type Cardinality = "one" | "many";
 export type CellView = { "k": "none" } | { "k": "marker", raw: string, text: string, } | { "k": "priority", raw: string, text: string, } | { "k": "date", cls: string, text: string, } | { "k": "chips", values: Array<string>, } | { "k": "check", checked: boolean, } | { "k": "inline", text: string, } | { "k": "error", message: string, } | { "k": "plain", text: string, };
 export type ChangeSummary = { rev: string, pages: Array<string>, blocks: Array<string>, linksTo: Array<string>, textTo: Array<string>, tagsTo: Array<string>, tagTableTo: Array<string>, tagTableMembershipTo: Array<string>, refsTo: Array<string>, queryTo: Array<string>, days: boolean, journals: boolean, templates: boolean, props: { [key in string]: Array<string> }, inventoryChanged: boolean, full: boolean, };
 export type Changed = { "kind": "committed", "time": number } | { "kind": "uncommitted" } | { "kind": "history_limit" } | { "kind": "unknown" };
+export type CheckRefused = { 
+/**
+ * The guarantee the rewrite could not meet.
+ */
+guarantee: Guarantee, 
+/**
+ * The affected file's graph-relative path.
+ */
+file: string, };
 export type ClipboardAssetFile = { path: string, name: string, size: number, };
 export type ClipboardFileList = { files: Array<ClipboardAssetFile>, skipped: number, truncated: boolean, };
 export type CloneResult = { "kind": "cloned", root: string, } | { "kind": "auth-required" };
@@ -722,6 +731,7 @@ export type GraphRev = string;
 export type GraphVerificationProgress = { operationId: string, processed: number, total: number, };
 export type GraphVerificationReport = { text: string, suggestedFileName: string, totalFiles: number, totalBytes: number, aggregateDigest: string | null, complete: boolean, };
 export type GraphWatchStatus = { message: string, binding_generation: number, };
+export type Guarantee = "P2" | "P3";
 export type GuideCopyResult = { name: string, created: boolean, created_pages: Array<string>, skipped_pages: Array<string>, copied_assets: Array<string>, };
 export type GuidePage = { title: string, markdown: string, page: import("../types").PageDto, };
 export type Highlight = { id: string, page: number, position: Position, color: string, 
@@ -734,6 +744,7 @@ text: string | null,
  */
 image: number | null, };
 export type HistoryNavigate = { direction: MouseHistoryDirection, target: string, };
+export type HostRefusal = { "kind": "pageWriteBusy" } | { "kind": "pageWriteUnsaved", page: string, } | { "kind": "checkRefused" } & CheckRefused | { "kind": "headerChildren", file: string, } | { "kind": "hiddenOccurrence", file: string, } | { "kind": "survivorIdentity", file: string, } | { "kind": "titleIdentity", file: string, } | { "kind": "bodyLayout", file: string, } | { "kind": "indentedBody", file: string, } | { "kind": "directiveEscape", file: string, } | { "kind": "aliasSpelling", file: string, alias: string, };
 export type IdentityFollow = { 
 /**
  * The page's name now, when it differs from the old one (by page key).
@@ -1834,7 +1845,7 @@ export type Remote = { name: string, url: string,
  * `https://host[:port]` for an HTTPS remote: what a token is kept for.
  */
 https_origin: string | null, };
-export type RenameBlocked = { "kind": "taken", into: string, } | { "kind": "ownChild", old: string, new: string, } | { "kind": "fileTaken", file: string, page: string, } | { "kind": "notAPage", name: string, } | { "kind": "day", name: string, } | { "kind": "aliasHeld", alias: string, page: string, path: string, } | { "kind": "conflictMarkers", file: string, } | { "kind": "capture", name: string, image: string, page: string, } | { "kind": "contested", name: string, files: Array<string>, };
+export type RenameBlocked = { "kind": "taken", into: string, } | { "kind": "ownChild", old: string, new: string, } | { "kind": "fileTaken", file: string, page: string, } | { "kind": "notAPage", name: string, } | { "kind": "day", name: string, } | { "kind": "aliasHeld", alias: string, page: string, path: string, } | { "kind": "conflictMarkers", file: string, } | { "kind": "capture", name: string, image: string, page: string, } | { "kind": "contested", name: string, files: Array<string>, } | { "kind": "propertyHeld", old: string, new: string, pages: Array<string>, };
 export type RenameOffer = { "kind": "rename" } | { "kind": "merge", into: string, name: string, journal: boolean, tags: TagUnion | null, } | { "kind": "alias" } & AliasDialog | { "kind": "dayMove" } & DayMove | { "kind": "contested", reason: RenameBlocked, message: string, name: string, files: Array<string>, opens: string | null, } | { "kind": "refused", reason: RenameBlocked, message: string, };
 export type RenameOutcome = "renamed" | "merged" | "unchanged";
 export type RenameProbeText = { raw: string, org: boolean, 
@@ -1842,6 +1853,7 @@ export type RenameProbeText = { raw: string, org: boolean,
  * The page's pre-block (its page properties).
  */
 preBlock: boolean, };
+export type RenameRefusal = RenameBlocked | RewriteBlocked | HostRefusal;
 export type RenameReport = { outcome: RenameOutcome, 
 /**
  * Every page file moved, trashed or rewritten; empty when `Unchanged`.

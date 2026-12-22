@@ -160,7 +160,7 @@ fn the_answer_is_what_the_rename_writes() {
         assert_eq!(answer, vec![*expected], "{label}");
         {
             let host = crate::test_host(&store);
-            pages::rename_or_merge_page(&store, &host, from, "New", None, None, &[]).unwrap();
+            pages::rename_or_merge_page(&store, &host, from, "New", None, None, &[], None).unwrap();
         }
         let after = fs::read_to_string(root.join("pages/Other.md")).unwrap();
         assert_eq!(
@@ -194,9 +194,9 @@ fn a_page_holding_only_rewrite_targets_is_rewritten() {
     let (root, store) = fixture(files);
     {
         let host = crate::test_host(&store);
-        pages::rename_or_merge_page(&store, &host, "Old", "New", None, None, &[]).unwrap();
-        pages::rename_or_merge_page(&store, &host, "It's", "Its", None, None, &[]).unwrap();
-        pages::rename_or_merge_page(&store, &host, "Ol\\d", "Olx", None, None, &[]).unwrap();
+        pages::rename_or_merge_page(&store, &host, "Old", "New", None, None, &[], None).unwrap();
+        pages::rename_or_merge_page(&store, &host, "It's", "Its", None, None, &[], None).unwrap();
+        pages::rename_or_merge_page(&store, &host, "Ol\\d", "Olx", None, None, &[], None).unwrap();
     }
     let read = |rel: &str| fs::read_to_string(root.join(rel)).unwrap();
     for (rel, before) in &files[1..4] {

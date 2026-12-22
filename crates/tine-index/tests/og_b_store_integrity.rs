@@ -1,6 +1,6 @@
 use tine_base::edn::{self, Edn};
 use tine_base::format::Format;
-use tine_config::{Config, FileNameFormat, ShortcutBinding};
+use tine_config::{Config, ShortcutBinding};
 
 #[test]
 fn config_reads_only_direct_entries_at_each_map_level() {
@@ -54,14 +54,9 @@ fn config_strings_share_the_edn_decoder() {
 #[test]
 fn exact_l03_unicode_rename_input_is_already_fixed() {
     let raw = "* Example [[Old]]\n#+aaaaaé\n";
-    let renames = std::collections::HashMap::from([("old".into(), "New".into())]);
+    let renames = tine_names::rename::RenameMap::new([("old", "New")], None);
     assert_eq!(
-        tine_names::refs::rename_rewrite_keyed(
-            raw,
-            true,
-            &renames,
-            crate::no_query_format(FileNameFormat::TripleLowbar),
-        ),
+        tine_names::refs::rename_rewrite(raw, true, &renames, crate::no_query_format(),),
         "* Example [[New]]\n#+aaaaaé\n"
     );
 }

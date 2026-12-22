@@ -48,6 +48,7 @@ fn a_space_padded_device_stem_still_opens_and_renames() {
         Some(original),
         None,
         &[],
+        None,
     )
     .unwrap();
     assert_eq!(
@@ -114,6 +115,7 @@ fn namespace_and_merge_renames_keep_each_files_parent() {
             Some("pages/source/Old.md"),
             survivor,
             &[],
+            None,
         )
         .unwrap();
         assert!(!root.path().join("pages/source/Old.md").exists());

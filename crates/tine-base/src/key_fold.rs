@@ -24,6 +24,22 @@ use unicode_normalization::UnicodeNormalization;
 pub struct PageKey(String);
 
 impl PageKey {
+    /// A page name's own text: `name` without the whitespace and byte marks
+    /// (U+FEFF, which shows nothing) at its edges, as Logseq trims it.
+    pub fn trim(name: &str) -> &str {
+        name.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}')
+    }
+
+    /// Folded page key for `name` (same rule as [`page_key`]).
+    pub fn of(name: &str) -> Self {
+        page_key(name)
+    }
+
+    /// Boundary-trimmed spelling for `name` (same rule as [`key_boundary`]).
+    pub fn boundary(name: &str) -> &str {
+        key_boundary(name)
+    }
+
     /// Borrow the folded key bytes for display, wire output or indexed lookup.
     pub fn as_str(&self) -> &str {
         &self.0
@@ -173,11 +189,11 @@ fn fold_case_into(text: &str, stack: &mut [u8]) -> Result<usize, String> {
     Err(text.to_lowercase().nfc().collect())
 }
 
-/// What [`page_key`] keeps of a name's boundary: surrounding whitespace and
+/// What [`page_key`] keeps of a name's boundary: what [`PageKey::trim`] drops and
 /// then one slash at each end go. The written date reader reads this, so a
 /// date reading factors through the key. Borrows a subslice without allocating.
 pub fn key_boundary(name: &str) -> &str {
-    let trimmed = name.trim();
+    let trimmed = PageKey::trim(name);
     let without_leading = trimmed.strip_prefix('/').unwrap_or(trimmed);
     without_leading.strip_suffix('/').unwrap_or(without_leading)
 }

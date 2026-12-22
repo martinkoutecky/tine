@@ -564,11 +564,11 @@ impl Config {
         cfg.property_pages_excludelist = settings.keyword_set(":property-pages/excludelist");
         cfg.default_journal_template = settings
             .nested_string(":default-templates", ":journals")
-            .map(|name| name.trim().to_owned())
+            .map(|name| tine_base::key_fold::PageKey::trim(&name).to_owned())
             .filter(|name| !name.is_empty());
         cfg.default_home = settings
             .nested_string(":default-home", ":page")
-            .filter(|s| !s.trim().is_empty());
+            .filter(|s| !tine_base::key_fold::PageKey::trim(s).is_empty());
         cfg.favorites = settings.string_vector(":favorites");
         cfg.mobile_gestures_disabled_in_block_with_tags =
             settings.nested_string_vector(":mobile", ":gestures/disabled-in-block-with-tags");
@@ -578,7 +578,7 @@ impl Config {
             settings.nested_string(":quick-capture-templates", ":media");
         cfg.quick_capture_default_page = settings
             .nested_string(":quick-capture-options", ":default-page")
-            .filter(|name| !name.trim().is_empty());
+            .filter(|name| !tine_base::key_fold::PageKey::trim(name).is_empty());
         cfg.quick_capture_insert_today = settings
             .nested_bool(":quick-capture-options", ":insert-today?")
             .unwrap_or(cfg.quick_capture_insert_today);
@@ -587,7 +587,7 @@ impl Config {
             .unwrap_or(cfg.quick_capture_redirect_page);
         cfg.favorites_page = settings
             .string(":tine/favorites-page")
-            .filter(|s| !s.trim().is_empty());
+            .filter(|s| !tine_base::key_fold::PageKey::trim(s).is_empty());
         let file_format = settings
             .string(":journal/file-name-format")
             .filter(|s| !s.is_empty());

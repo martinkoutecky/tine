@@ -440,10 +440,8 @@ fn valid_merge(
         src,
         &Default::default(),
         org,
-        tine_names::refs::RenameFormat::with_names(
-            store.config().file_name_format,
-            tine_store::query_rename_macros(),
-        ),
+        [tine_names::refs::RenameFormat::new("pages/Page.md", tine_store::query_rename_macros());
+            2],
     )
     .unwrap();
     assert_eq!(bytes, proof.text);
@@ -1144,7 +1142,7 @@ fn tag_alias_name_cuts_keep_hash_and_existing_wrappers() {
                     let store = Arc::new(Store::open(dir.path(), Default::default()).unwrap().0);
                     let source_id = tine_names::PageId::from(source_path.as_str());
                     let target_id = tine_names::PageId::from(target_path.as_str());
-                    let map = std::collections::HashMap::from([("src".into(), destination.into())]);
+                    let map = tine_names::rename::RenameMap::new([("src", destination)], None);
                     let proof = pages::merge_payload::propose(
                         &store.page(&target_id).unwrap().doc,
                         &target,
@@ -1152,10 +1150,10 @@ fn tag_alias_name_cuts_keep_hash_and_existing_wrappers() {
                         &source,
                         &map,
                         org,
-                        tine_names::refs::RenameFormat::with_names(
-                            tine_config::FileNameFormat::Legacy,
+                        [tine_names::refs::RenameFormat::new(
+                            "pages/Page.md",
                             tine_store::query_rename_macros(),
-                        ),
+                        ); 2],
                     )
                     .unwrap();
                     let expected = if token.contains("[[") || destination.contains(' ') {
@@ -1293,10 +1291,8 @@ fn merge(
         src,
         &Default::default(),
         org,
-        tine_names::refs::RenameFormat::with_names(
-            store.config().file_name_format,
-            tine_store::query_rename_macros(),
-        ),
+        [tine_names::refs::RenameFormat::new("pages/Page.md", tine_store::query_rename_macros());
+            2],
     )
     .unwrap();
     proposal
@@ -1655,10 +1651,8 @@ fn invalid_merge_certificate_refuses_before_the_survivor_or_source_changes() {
         source,
         &Default::default(),
         false,
-        tine_names::refs::RenameFormat::with_names(
-            store.config().file_name_format,
-            tine_store::query_rename_macros(),
-        ),
+        [tine_names::refs::RenameFormat::new("pages/Page.md", tine_store::query_rename_macros());
+            2],
     )
     .unwrap();
     for wrong_old in [false, true] {
@@ -1683,7 +1677,6 @@ fn invalid_merge_certificate_refuses_before_the_survivor_or_source_changes() {
                 proof.text.clone(),
             ),
             None,
-            store.config().file_name_format,
             trace,
         );
         tx.trash(&src.file(), src_rev.clone(), tine_engine::TrashIf::Any);
@@ -2292,6 +2285,7 @@ fn rename_with_titled_child(
         None,
         merge.then_some(into.as_str()),
         &[],
+        None,
     );
     if let Err(error) = result {
         assert_eq!(files(dir.path()), before, "a refused rename writes nothing");

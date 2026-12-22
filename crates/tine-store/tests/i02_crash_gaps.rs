@@ -427,6 +427,7 @@ fn crash_feature_worker() {
                     None,
                     Some("pages/New.md"),
                     &[],
+                    None,
                 )
             })
             .unwrap();
@@ -607,6 +608,7 @@ fn feature_journeys_kill_reopen_keep_content() {
                                 None,
                                 Some("pages/New.md"),
                                 &[],
+                                None,
                             )
                         })
                         .unwrap();

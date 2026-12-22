@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use tine_base::format::Format;
 use tine_engine::transaction::WriteEngine;
-use tine_engine::RenameMap;
 use tine_index::model::{BlockDto, PageDto};
+use tine_names::rename::RenameMap;
 use tine_names::{PageId, PageKind};
 use tine_store::{Area, FaultPoint, OpenOptions, SaveBase, Store};
 
@@ -244,7 +244,7 @@ fn crash_rewritten_move_worker() {
         &source,
         rev,
         &destination,
-        Some(&RenameMap(vec![("Old".into(), "New".into())])),
+        Some(&RenameMap::new([("Old", "New")], None)),
     );
     store.inject_fault(point);
     let _ = tx.commit();
@@ -297,7 +297,7 @@ fn failed_rewritten_move_removes_its_trash_copy_during_rollback() {
         &source,
         rev,
         &destination,
-        Some(&RenameMap(vec![("Old".into(), "New".into())])),
+        Some(&RenameMap::new([("Old", "New")], None)),
     );
     store.inject_fault(FaultPoint::MoveAfterTrashCopyIo);
     assert!(matches!(

@@ -22,6 +22,40 @@ whole name removes its old inner sites; a namespace substitution retains
 those in its untouched suffix. Markdown escapes are used where they give
 that reading; a site with no faithful spelling stays and is reported.
 
+A rename also changes the links that lead to a file it moves, in Markdown and in
+Org: `[x](../pages/Old.md)`, `[[file:Old.org]]`. The path decides, never the page's
+name: a link to a drawing, an asset or a file in another folder stays, also when that
+file is called `Old`. A destination is read as written, then percent-decoded, from the
+folder of the page it stands in, then from the graph root, with or without its `#`, `?`
+or `::` tail. Absolute paths and HTML are not graph links. After a merge such a link
+leads to the survivor's file, and links from the merged source are written from the
+survivor's folder. In a Markdown destination without angle brackets, only characters a
+reader needs (`whitespace`, `(`, `)`, `` ` ``, `%`, `#`, `?`, `<`, `>`, `}`) are
+percent-encoded; other characters, including accented letters, stay as written. A link
+whose new destination the reader would not read back stays and is reported. The label is
+a page reference of its own and follows the name. Logseq rewrites these links in Org
+only (`replace-page-ref!`); Markdown is Tine's addition. A page with no file is treated
+as if it had the file its name gives, except when another file (including an unreadable
+one, compared folded) already holds that path.
+
+`tine_names::rename::RenameMap` is the only answer to whether a name, a property key, a
+day or a file is renamed and to what. The plan, the writer, the read-back check and the
+settings step hold the same map. In a query a word after `#tag` is that tag's argument
+and stands for itself: `#tag Old` becomes `#tag New`. A tag whose new name starts with
+`$` is bracketed (`#[[$ABC]]`) so it does not close an earlier `$` on the line.
+
+A property whose page is renamed takes its new key in every block, page header or Org
+drawer, including hyphenated property keys for multi-word pages (`old-name::` for page
+"Old Name"). If a block or a page header already has the new key and the new key would
+be written there, the rename is refused before anything is written, and the refusal
+names those pages (`RenameBlocked::PropertyHeld`). Where the new key is built in or not
+a valid property key in that format, the line stays and is reported. A merge refuses the
+same way when one file's header holds both keys.
+
+An edge U+FEFF (byte order mark) is dropped by `PageKey::trim` when normalizing and
+comparing page names (D-20261125-PNG): two files whose names differ only by an edge
+U+FEFF claim one page and are refused as contested until one is renamed or merged.
+
 A merge writes what the conceptual model's merge rule O6 says
 (`cm-cut-model-r6`). The survivor keeps its name, path, header and blocks; no
 survivor byte moves into the leftover block. Every original byte keeps its
@@ -355,6 +389,8 @@ failure before discarding its step index. The same typed realization boundary
 therefore covers non-merge rename failures, including a stationary title whose
 references would change its page identity. No file is guessed from the rename's
 source; a failing referrer's own path survives to both callers.
+`src/interface/ipc.gen.ts` lists every refusal (`RenameRefusal`), generated from the
+Rust types. A reason without a message does not compile in `src/renameRefusal.ts`.
 The planner's duplicate-destination guard is also an internal check failure:
 O1's namespace substitution and the reversible filename codec cannot map two
 uncontested source identities to one destination path.
@@ -363,6 +399,7 @@ uncontested source identities to one destination path.
 | --- | --- |
 | Title identity (`Q-TITLE`) | The actual rebound native title names a different page from its namespace image, including a stationary namespace whose inner reference changes. References in titles alone do not refuse; case-only and unrelated-reference twins are covered. |
 | Legal encoding or partition | Required edits cannot be represented by the supported nonoverlapping native name spans and encodings, including an edit outside a title producer's kept tail. |
+| Property held (`PropertyHeld`) | The page is also a property, and a block or page header has both the old key and the new one (when the new key would be written); one of the two values would stop showing. |
 | Whole-day header representation | Active day aliases span distinct native header blocks and cannot be retained by the single-header certificate. |
 | Missing native name range (`F-LINK`) | A required member lacks a contiguous parser-owned name run, such as a Markdown tag with an escape (`#a\_b`, member `a_b`), or a combined alias declaration holds text (such as a file link, `alias:: [x](A.md), B`) that is neither a member nor alias syntax. Escaped members with truthful native slots remain covered. |
 | Fused line ending (`Q4`) | Assembly would form CRLF from unrelated original CR and LF coordinates, or an inserted half would borrow an original ending. Mixed endings alone do not refuse. |

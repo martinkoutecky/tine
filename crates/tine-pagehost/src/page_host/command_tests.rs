@@ -220,16 +220,8 @@ fn delete_and_rename_plan_their_locks_before_any_side_effect() {
         h.lock_request.take(),
         Some(BTreeSet::from(["a.md".to_string()]))
     );
-    let rename = |h: &mut Host<model_fs::ModelFs>| {
-        h.rename(
-            "a.md",
-            "c.md",
-            &BTreeSet::new(),
-            "A",
-            "C",
-            tine_config::FileNameFormat::TripleLowbar,
-        )
-    };
+    let rename =
+        |h: &mut Host<model_fs::ModelFs>| h.rename("a.md", "c.md", &BTreeSet::new(), "A", "C");
     assert_eq!(rename(&mut h), Disposition::Waiting);
     let wanted = h.lock_request.take().unwrap();
     assert!(wanted.contains("a.md") && wanted.contains("c.md"));
@@ -274,14 +266,7 @@ fn a_twin_after_the_rename_keeps_a_failed_sync_uncertain() {
 fn a_discard_whose_partner_source_read_fails_changes_nothing() {
     let mut h = host();
     assert_eq!(
-        h.rename(
-            "a.md",
-            "c.md",
-            &BTreeSet::new(),
-            "A",
-            "C",
-            tine_config::FileNameFormat::TripleLowbar
-        ),
+        h.rename("a.md", "c.md", &BTreeSet::new(), "A", "C",),
         Disposition::Pending
     );
     drain(&mut h);

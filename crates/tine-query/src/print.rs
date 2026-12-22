@@ -160,6 +160,13 @@ pub fn respell_page_operand(family: FormFamily, token: &str, to: &str, tag: &str
         quote_str(&format!("[[{to}]]"))
     } else if token.starts_with("[[") {
         format!("[[{to}]]")
+    } else if let Some(name) = (token.strip_prefix("#tag"))
+        .filter(|rest| rest.starts_with(char::is_whitespace))
+        .map(str::trim_start)
+        .filter(|_| reads_as_macro_symbol(to, to))
+    {
+        // Logseq's written-out reader tag, `#tag Old`: only its name changes.
+        format!("{}{to}", &token[..token.len() - name.len()])
     } else if token.starts_with('#') {
         // A query reads fewer characters in a bare tag than a line of text does.
         let whole = |(range, name): &(_, String)| *range == (0..tag.len()) && name == to;

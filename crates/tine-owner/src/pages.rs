@@ -26,7 +26,7 @@ struct PageArgs {
 }
 
 fn name_valid(name: &str) -> Result<(), ErrorBody> {
-    if name.trim().is_empty() {
+    if tine_names::PageKey::trim(name).is_empty() {
         Err(ErrorBody::new("bad-args", "page name is empty", false))
     } else {
         Ok(())
@@ -38,8 +38,11 @@ pub(crate) fn create_named_page(slot: &impl Binding, args: &Value) -> Result<Val
     name_valid(&args.name)?;
     // Created under the whole graph's turn, in which the name is resolved again:
     // of two spellings of one new page the second finds the first (`page-exists`).
-    let (Ok(target), Some(turn)) =
-        write::creation_turn(slot, &*plan_view(slot)?, args.name.trim())?
+    let (Ok(target), Some(turn)) = write::creation_turn(
+        slot,
+        &*plan_view(slot)?,
+        tine_names::PageKey::trim(&args.name),
+    )?
     else {
         return Err(refused(
             "page-exists",
@@ -219,16 +222,26 @@ pub(crate) fn rename_named_page(slot: &impl Binding, args: &Value) -> Result<Val
     // It rewrites referrers too, so no command writes the graph meanwhile, and
     // its name resolves after the commands ahead of it have landed (GH #842).
     let _turn = write::graph_turn(slot)?;
-    let page = named_rewrite_page(&*plan_view(slot)?, &args.old)?;
     flush_window(slot, None, None)?;
-    let (typed, new) = (args.old.trim(), args.new.trim());
+    let walked = plan_view(slot)?;
+    let page = named_rewrite_page(&walked, &args.old)?;
+    let [typed, new] = [args.old.as_str(), args.new.as_str()].map(tine_names::PageKey::trim);
     let path = page.as_ref().map(PageId::as_str);
     let notify = |old: &str, report: &tine_ops::pages::RenameReport| {
         slot.renamed(old, new, path, tine_names::PageKind::Page, report);
     };
     let report = slot
         .with_host(|host| {
-            tine_ops::pages::rename_or_merge_page(slot.store(), host, typed, new, path, None, &[])
+            tine_ops::pages::rename_or_merge_page(
+                slot.store(),
+                host,
+                typed,
+                new,
+                path,
+                None,
+                &[],
+                Some(walked),
+            )
         })?
         .map_err(|e| {
             let mut body = ErrorBody::new("uncertain", e.to_string(), false);
@@ -286,9 +299,11 @@ fn rename_refused(blocked: &tine_ops::pages::RenameBlocked, page: Option<&PageId
         B::FileTaken { .. } | B::AliasHeld { .. } | B::Capture { .. } | B::Contested { .. } => {
             ("page-exists", blocked.to_string())
         }
-        B::OwnChild { .. } | B::NotAPage { .. } | B::Day { .. } | B::ConflictMarkers { .. } => {
-            ("rename-refused", blocked.to_string())
-        }
+        B::OwnChild { .. }
+        | B::NotAPage { .. }
+        | B::Day { .. }
+        | B::ConflictMarkers { .. }
+        | B::PropertyHeld { .. } => ("rename-refused", blocked.to_string()),
     };
     refused(reason, page, format!("{message}; nothing was renamed"))
 }

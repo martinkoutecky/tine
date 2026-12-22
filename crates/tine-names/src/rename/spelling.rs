@@ -5,11 +5,10 @@
 
 use std::ops::Range;
 
-use tine_config::FileNameFormat;
 use tine_text::block_regions::is_linkable_property_separator;
 use tine_text::tags::tag_for;
 
-use super::Substitution;
+use super::RenameMap;
 
 /// A file label as the reader sees it: its complete link (including the
 /// target, image prefix and formatting), label extent, and the unique run
@@ -94,7 +93,8 @@ pub enum SiteKind {
     Priority,
     Query,
     MacroArg,
-    OrgFile,
+    /// The destination of a link that can lead to a page's file.
+    FilePath,
     Title,
     AliasName,
 }
@@ -109,7 +109,6 @@ pub struct SiteSpec<'a> {
     pub split_line: bool,
     pub rule: &'a str,
     pub label: Option<&'a FileLabel>,
-    pub file_link: Option<&'a str>,
     pub inner: &'a [(&'a str, &'a str)],
 }
 
@@ -130,7 +129,6 @@ impl<'a> SiteSpec<'a> {
             split_line: false,
             rule,
             label: None,
-            file_link: None,
             inner: &[],
         }
     }
@@ -170,16 +168,21 @@ pub enum SiteRefusal {
     KeySpelling,
     LinkLabel,
     NativeSpelling,
+    /// The place already has a row with the new property key.
+    KeyClash,
+}
+
+/// The property key a page named `to` is written as (OG `replace-property-ref!`):
+/// lower-cased, whitespace runs hyphenated.
+pub(crate) fn key_spelling(to: &str) -> String {
+    let words: Vec<_> = to.split_whitespace().map(str::to_lowercase).collect();
+    words.join("-")
 }
 
 /// Propose the single validated replacement for a parsed rename site (T12).
 /// Shared by the span writer and P2 translation validation so neither carries a
 /// second site printer.
-pub fn propose(
-    site: &SiteSpec<'_>,
-    to: &str,
-    names: FileNameFormat,
-) -> Result<ProposedEdit, SiteRefusal> {
+pub fn propose(site: &SiteSpec<'_>, to: &str) -> Result<ProposedEdit, SiteRefusal> {
     if site.nested || site.split_line {
         return Err(SiteRefusal::NativeSpelling);
     }
@@ -203,29 +206,16 @@ pub fn propose(
     }
     match site.kind {
         SiteKind::PropertyKey => {
-            // OG `replace-property-ref!`'s key: lower-cased, whitespace runs hyphenated. Refused,
-            // as adding a row is, when Logseq's parser cannot read it back as a key in this format.
-            let key = to
-                .to_lowercase()
-                .split_whitespace()
-                .collect::<Vec<_>>()
-                .join("-");
-            if tine_text::property_keys::block_property_key_formats(&key) & (1 << site.org as u8)
-                == 0
+            // Refused, as adding a row is, when Logseq's parser cannot read it back as a key in this format,
+            // and when it is one of Logseq's own keys, which name no page.
+            let key = key_spelling(to);
+            use tine_text::property_keys as keys;
+            if keys::block_property_key_formats(&key) & (1 << site.org as u8) == 0
+                || keys::is_og_built_in_property_key(&key)
             {
                 return Err(SiteRefusal::PropertyKey);
             }
             Ok(ProposedEdit::at(site, key))
-        }
-        SiteKind::OrgFile => {
-            let link = site.file_link.ok_or(SiteRefusal::NativeSpelling)?;
-            let spelling =
-                file_stem_spelling(link, to, names).ok_or(SiteRefusal::NativeSpelling)?;
-            Ok(ProposedEdit {
-                range: site.slot.clone(),
-                native: spelling.clone(),
-                replacement: spelling,
-            })
         }
         SiteKind::Tag => propose_tag(site, to),
         SiteKind::Link | SiteKind::MacroArg => propose_link(site, to),
@@ -244,7 +234,9 @@ pub fn propose(
             }
         }
         SiteKind::Embed | SiteKind::Title => Ok(ProposedEdit::at(site, to.to_owned())),
-        SiteKind::Task | SiteKind::Priority | SiteKind::Query => Err(SiteRefusal::NativeSpelling),
+        SiteKind::Task | SiteKind::Priority | SiteKind::Query | SiteKind::FilePath => {
+            Err(SiteRefusal::NativeSpelling)
+        }
     }
 }
 
@@ -324,14 +316,14 @@ pub(crate) fn propose_query_macro(
     argument: &str,
     argument_start: usize,
     tokens: &[(Range<usize>, String)],
-    substitution: &Substitution<'_>,
+    map: &RenameMap,
     head: &str,
     queries: &dyn super::QueryMacros,
     days: &tine_config::date::JournalFormat,
 ) -> Result<Vec<QueryTokenEdit>, Vec<Range<usize>>> {
     let mut local = Vec::new();
     for (range, name) in tokens {
-        let Some(to) = substitution.map_site(name) else {
+        let Some(to) = map.map_site(name) else {
             continue;
         };
         let token = &raw[range.clone()];
@@ -377,9 +369,11 @@ pub(crate) fn propose_query_macro(
         let [one] = read.as_slice() else { return false };
         one.argument == candidate
             && one.names.len() == tokens.len()
-            && one.names.iter().zip(tokens).all(|((_, got), (_, old))| {
-                substitution.map_site(old).as_deref().unwrap_or(old) == got
-            })
+            && one
+                .names
+                .iter()
+                .zip(tokens)
+                .all(|((_, got), (_, old))| map.map_site(old).as_deref().unwrap_or(old) == got)
     };
     if validate() {
         Ok(local)
@@ -501,44 +495,6 @@ pub fn retained_inner<T>(
         }
         keep
     })
-}
-
-/// An Org file stem must remain a parser-reported file link, and decode
-/// through the graph's codec to the new name. A delimiter in the encoded
-/// stem that destroys that link has no spelling here (O7).
-pub fn file_stem_spelling(node: &str, to: &str, names: FileNameFormat) -> Option<String> {
-    let fref = crate::link::file_reference(node, names)?;
-    let spelling = crate::identity::encode_page_name(to, names);
-    let candidate = fref.replace_stem(node, &spelling);
-    let reading = |text: &str| {
-        let mut block = tine_text::doc::DocBlock::new(text);
-        block.set_org(true);
-        block
-            .projection()
-            .reference_source()
-            .explicit
-            .iter()
-            .map(|r| (r.rule, r.name.clone()))
-            .collect::<Vec<_>>()
-    };
-    // A delimiter in the stem can keep a FileLink target yet swallow its
-    // label. The other names of the link must retain their old reading.
-    if reading(node) != reading(&candidate) {
-        return None;
-    }
-    let targets = tine_text::reference_evidence::rename_targets(&candidate, true);
-    targets
-        .into_iter()
-        .any(|target| match target {
-            tine_text::reference_evidence::RewriteTarget::FileLink(range)
-                if range == (0..candidate.len()) =>
-            {
-                crate::link::file_reference(&candidate, names)
-                    .is_some_and(|fref| fref.page_name() == to)
-            }
-            _ => false,
-        })
-        .then_some(spelling)
 }
 
 /// A bracketed page name, including escapes when Markdown reads them away.

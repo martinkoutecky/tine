@@ -304,7 +304,7 @@ pub fn answer_owner_verb(b: &impl Binding, request: &Request) -> Result<Value, E
         Verb::Pages => {
             let PagesArgs { namespace } = parse(args)?;
             let graph = whole_graph(b)?;
-            let key = namespace.as_deref().map(tine_names::page_key);
+            let key = namespace.as_deref().map(tine_names::PageKey::of);
             let scope = match &key {
                 Some(key) => InventoryScope::FilesAtOrUnder(key.as_str()),
                 None => InventoryScope::All,

@@ -57,6 +57,7 @@ fn uppercase_org_merge_keeps_source_header_and_outline() {
             None,
             Some("pages/New.org"),
             &[],
+            None,
         )
     })
     .unwrap();

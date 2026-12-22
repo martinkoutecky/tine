@@ -170,7 +170,8 @@ impl From<crate::LoadError> for io::Error {
 /// A rename or merge the conceptual model's check refused before any write
 /// (R-RENAME-CHECK): the file `file` (graph-relative, where it is before the
 /// rename) breaks `guarantee`. Carried inside the `io::Error` it returns.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct CheckRefused {
     /// The guarantee the rewrite could not meet.
     pub guarantee: crate::Guarantee,

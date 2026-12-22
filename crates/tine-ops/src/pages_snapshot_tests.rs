@@ -73,7 +73,7 @@ fn single_rename_rewrites_title_and_refs_and_reports_marked_referrers() {
         ("pages/m.md", marked),
     ]);
     let report = hosted(&store, |host| {
-        rename_or_merge_page(&store, host, "Old", "New", None, None, &[])
+        rename_or_merge_page(&store, host, "Old", "New", None, None, &[], None)
     })
     .unwrap();
     assert_eq!(report.outcome, RenameOutcome::Renamed);
@@ -107,7 +107,8 @@ fn single_rename_title_read_panic_refuses_untouched_and_next_rename_works() {
         ("pages/Other.md", "- other\n"),
     ]);
     hosted(&store, |host| {
-        let error = rename_or_merge_page(&store, host, "Old", "New", None, None, &[]).unwrap_err();
+        let error =
+            rename_or_merge_page(&store, host, "Old", "New", None, None, &[], None).unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::InvalidInput);
         assert_eq!(
             error.to_string(),
@@ -119,7 +120,8 @@ fn single_rename_title_read_panic_refuses_untouched_and_next_rename_works() {
             text_at(&root, "pages/r.md"),
             "- see [[Old]] and [[Other]]\n"
         );
-        let report = rename_or_merge_page(&store, host, "Other", "Else", None, None, &[]).unwrap();
+        let report =
+            rename_or_merge_page(&store, host, "Other", "Else", None, None, &[], None).unwrap();
         assert_eq!(report.outcome, RenameOutcome::Renamed);
         assert_eq!(
             report
@@ -145,7 +147,7 @@ fn single_rename_preserves_complete_tag_targets_in_markdown_and_org() {
         ("pages/r.org", "* [[foo]] and #foo+bar #foo🎉 #foo.bar #foo. #foo... #foo, #foo\n* =#foo.=\n#+BEGIN_SRC\n#foo.\n#+END_SRC\n"),
     ]);
     let report = hosted(&store, |host| {
-        rename_or_merge_page(&store, host, "foo", "New", None, None, &[])
+        rename_or_merge_page(&store, host, "foo", "New", None, None, &[], None)
     })
     .unwrap();
     assert_eq!(report.outcome, RenameOutcome::Renamed);
@@ -204,7 +206,8 @@ fn single_rename_refuses_unwritable_and_unsaved_referrers_untouched() {
         ("pages/r.md", "- see [[old]]\n"),
     ]);
     hosted(&store, |host| {
-        let error = rename_or_merge_page(&store, host, "old", "new", None, None, &[]).unwrap_err();
+        let error =
+            rename_or_merge_page(&store, host, "old", "new", None, None, &[], None).unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::PermissionDenied);
         assert_eq!(
             error.to_string(),
@@ -236,7 +239,8 @@ fn single_rename_refuses_unwritable_and_unsaved_referrers_untouched() {
         let id = PageId::from("pages/r.md");
         hold_rename_input(host, &store, &id, "typed [[old]]");
         let before = host.read(&id).unwrap();
-        let error = rename_or_merge_page(&store, host, "old", "new", None, None, &[]).unwrap_err();
+        let error =
+            rename_or_merge_page(&store, host, "old", "new", None, None, &[], None).unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::WouldBlock);
         assert_eq!(
             error.to_string(),
@@ -302,7 +306,8 @@ fn single_rename_refusal_names_a_fresh_key_referrer_by_its_spelling() {
         hold_rename_input(host, &store, &id, "see [[t]]");
         let before = host.read(&id).unwrap();
         assert_eq!(before.page, id);
-        let error = rename_or_merge_page(&store, host, "t", "u", None, None, &[]).unwrap_err();
+        let error =
+            rename_or_merge_page(&store, host, "t", "u", None, None, &[], None).unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::WouldBlock);
         assert_eq!(
             error.to_string(),
@@ -389,7 +394,7 @@ fn a_single_org_title_rebind_keeps_its_unwritable_refusal() {
     let content = "#+TITLE: Old\n* body\n*** skipped level\n";
     let (_temp, root, store) = b2_graph(&[("pages/Old.org", content)]);
     let error = hosted(&store, |host| {
-        rename_or_merge_page(&store, host, "Old", "New", None, None, &[])
+        rename_or_merge_page(&store, host, "Old", "New", None, None, &[], None)
     })
     .unwrap_err();
     assert_eq!(error.kind(), io::ErrorKind::PermissionDenied);
@@ -470,7 +475,7 @@ fn general_rename_includes_a_held_referrer_missing_from_the_plan() {
                 &store,
                 host,
                 "Old",
-                first.take().unwrap(),
+                (first.take().unwrap(), None),
                 &plan,
                 (&[], &[]),
             )
@@ -509,7 +514,7 @@ fn clean_namespace_flush_reuses_its_selected_plan() {
                 &store,
                 host,
                 "Old",
-                first.take().unwrap(),
+                (first.take().unwrap(), None),
                 &|_| unreachable!("unchanged flush must reuse selection"),
                 (&[], &[]),
             )
@@ -563,7 +568,7 @@ fn rename_preserves_an_unchanged_unsaved_referrer() {
             }
             let before = host.read(&id).unwrap();
             let report =
-                rename_or_merge_page(&store, host, source, "New", None, None, &[]).unwrap();
+                rename_or_merge_page(&store, host, source, "New", None, None, &[], None).unwrap();
             assert!(!report.touched.iter().any(|page| page.path == id.as_str()));
             assert_eq!(host.read(&id).unwrap(), before);
             assert_eq!(text_at(&root, id.as_str()), format!("- [[{source}]]\n"));
@@ -592,6 +597,7 @@ fn rename_plan_keeps_its_view_during_concurrent_referrer_write() {
             RenameChoice::Rename,
             &[],
             &[],
+            None,
             || {
                 if written.swap(true, Ordering::AcqRel) {
                     return;
@@ -650,6 +656,7 @@ fn a_referrer_delivered_after_the_plan_replans_the_rename() {
             RenameChoice::Rename,
             &[],
             &[],
+            None,
             || {
                 if delivered.swap(true, Ordering::AcqRel) {
                     return;
@@ -1190,6 +1197,7 @@ fn a_config_changing_during_every_plan_exhausts_the_retries() {
             RenameChoice::Rename,
             &[],
             &[],
+            None,
             toggle,
         )
     })
@@ -1216,6 +1224,7 @@ fn a_config_changing_during_every_plan_exhausts_the_retries() {
             RenameChoice::Rename,
             &[],
             &[],
+            None,
             || {},
         )
     })
@@ -1255,6 +1264,7 @@ fn a_hosted_rename_planned_before_a_config_change_replans() {
         RenameChoice::Rename,
         &[],
         &[],
+        None,
         || {
             if !delivered.swap(true, Ordering::AcqRel) {
                 b2_deliver(&store, &root, B2_LOWBAR);
@@ -1280,8 +1290,8 @@ fn assert_unsaved(
     let error = rename().unwrap_err();
     assert_eq!(error.kind(), io::ErrorKind::WouldBlock);
     assert_eq!(
-        tine_pagehost::host_write::rewrite_refusal(&error),
-        Some(serde_json::json!({"kind": "pageWriteUnsaved", "page": page}))
+        tine_pagehost::host_write::HostRefusal::of(&error),
+        Some(tine_pagehost::host_write::HostRefusal::PageWriteUnsaved { page: page.into() })
     );
     assert_eq!(error.to_string(), format!("“{page}” has changes Tine could not save. Save or discard them, then try the rename again."));
     assert_eq!(b2_tree(root), before);
@@ -1382,7 +1392,7 @@ fn b1_a_key_sharing_its_spelling_with_the_written_entry_protects_it() {
         // The held missing m can keep M out of the scan until Open publishes it.
         assert!(inventory.0.iter().any(|entry| entry.name == "M___child"));
         assert_eq!(open_key(host, "pages/M.md"), "pages/M.md");
-        let report = rename_or_merge_page(&store, host, "M", "m", None, None, &[]).unwrap();
+        let report = rename_or_merge_page(&store, host, "M", "m", None, None, &[], None).unwrap();
         assert_eq!(report.source_name.as_deref(), Some("M"));
         assert_eq!(text_at(&root, "pages/m.md"), "- see [[T]]\n");
         assert!(!root.join("pages/M.md").exists());
@@ -1411,7 +1421,7 @@ fn b1_reverse_a_namespace_move_gives_the_destination_its_own_key() {
     hosted(&store, |host| {
         let stuck = open_key(host, "pages/m.md");
         assert_eq!(stuck, "pages/m.md");
-        rename_or_merge_page(&store, host, "m", "M", None, None, &[]).unwrap();
+        rename_or_merge_page(&store, host, "m", "M", None, None, &[], None).unwrap();
         assert_eq!(text_at(&root, "pages/M.md"), "- see [[T]]\n");
         assert_eq!(open_key(host, "pages/M.md"), "pages/M.md");
         rename_page_as(
@@ -1463,7 +1473,7 @@ fn b1_namespace_move_with_a_registered_unheld_destination() {
         disk::write(root.join("pages/m.md"), "- see [[T]]\n").unwrap();
         let stuck = open_key(host, "pages/m.md");
         assert_eq!(stuck, "pages/m.md");
-        let report = rename_or_merge_page(&store, host, "m", "M", None, None, &[]).unwrap();
+        let report = rename_or_merge_page(&store, host, "m", "M", None, None, &[], None).unwrap();
         assert_eq!(report.renamed.len(), 2);
         assert_eq!(text_at(&root, "pages/M___child.md"), "- child\n");
         assert_eq!(text_at(&root, "pages/M.md"), "- see [[T]]\n");
@@ -1496,7 +1506,7 @@ fn b1_wrapper_a_registered_key_sharing_its_spelling_protects_its_file() {
             .unwrap()
             .inventory(tine_names::inventory::InventoryScope::All);
         assert!(inventory.0.iter().any(|entry| entry.name == "M"));
-        rename_or_merge_page(&store, host, "M", "m", None, None, &[]).unwrap();
+        rename_or_merge_page(&store, host, "M", "m", None, None, &[], None).unwrap();
         assert_eq!(text_at(&root, "pages/m.md"), "- see [[T]]\n");
         assert_eq!(open_key(host, "pages/m.md"), stuck);
         assert_unsaved(&root, "m", || {
@@ -1525,7 +1535,7 @@ fn assert_arrival_refused(
                 store,
                 host,
                 "T",
-                first.take().unwrap(),
+                (first.take().unwrap(), None),
                 &plan,
                 (&[], std::slice::from_ref(&key)),
             )
@@ -1660,7 +1670,7 @@ fn a_file_arriving_or_returning_after_preflight_is_protected_until_saved() {
             let key = open_key(host, path);
             let key = if returning {
                 for (from, to) in [("R", "Away"), ("Away", "R")] {
-                    rename_or_merge_page(&store, host, from, to, None, None, &[]).unwrap();
+                    rename_or_merge_page(&store, host, from, to, None, None, &[], None).unwrap();
                 }
                 key
             } else {
@@ -1747,7 +1757,8 @@ fn after_flush_namespace_child_arrival_restarts_discovery_and_moves_both() {
             }));
         });
         ATTEMPTS.with(|n| n.set(0));
-        let report = rename_or_merge_page(&store, host, "Start", "Begin", None, None, &[]).unwrap();
+        let report =
+            rename_or_merge_page(&store, host, "Start", "Begin", None, None, &[], None).unwrap();
         assert_eq!(report.outcome, RenameOutcome::Renamed);
         assert_eq!(ATTEMPTS.with(|n| n.get()), 5);
         assert!(!root.join("pages/Start.md").exists());
@@ -1772,7 +1783,7 @@ fn org_referrer_edit_and_child_arrival_after_flush_preserve_text() {
                 disk::write(referrer, "* café [[Start]]\r\n** outside\r\n").unwrap();
             }));
         });
-        rename_or_merge_page(&store, host, "Start", "Begin", None, None, &[]).unwrap();
+        rename_or_merge_page(&store, host, "Start", "Begin", None, None, &[], None).unwrap();
         assert!(!root.join("pages/Start.org").exists());
         assert_eq!(text_at(&root, "pages/Begin.org"), "* Start here\n");
         assert_eq!(
@@ -1794,7 +1805,7 @@ fn org_referrer_edit_and_child_arrival_after_flush_preserve_text() {
             }));
         });
         ATTEMPTS.with(|n| n.set(0));
-        rename_or_merge_page(&store, host, "Start", "Begin", None, None, &[]).unwrap();
+        rename_or_merge_page(&store, host, "Start", "Begin", None, None, &[], None).unwrap();
         assert_eq!(ATTEMPTS.with(|n| n.get()), 5);
         assert!(!root.join("pages/Start.org").exists());
         assert!(!root.join("pages/Start%2FKid.org").exists());
@@ -1824,7 +1835,7 @@ fn reference_only_source_renames_referrers_using_proposed_md_leaf() {
     );
     hosted(&store, |host| {
         let report =
-            rename_or_merge_page(&store, host, "Missing", "Begin", None, None, &[]).unwrap();
+            rename_or_merge_page(&store, host, "Missing", "Begin", None, None, &[], None).unwrap();
         assert_eq!(report.outcome, RenameOutcome::Renamed);
         assert_eq!(text_at(&root, "pages/M.md"), "- [[Begin]]\n");
         assert!(!root.join("pages/Missing.md").exists());
@@ -1846,12 +1857,12 @@ fn held_referrer_input_refuses_rename_in_one_attempt_without_writes() {
     hosted(&store, |host| {
         hold_rename_input(host, &store, &PageId::from("pages/R.md"), "edit [[Start]]");
         ATTEMPTS.with(|n| n.set(0));
-        let error =
-            rename_or_merge_page(&store, host, "Start", "Begin", None, None, &[]).unwrap_err();
+        let error = rename_or_merge_page(&store, host, "Start", "Begin", None, None, &[], None)
+            .unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::WouldBlock);
         assert_eq!(
-            host_write::rewrite_refusal(&error),
-            Some(serde_json::json!({"kind": "pageWriteUnsaved", "page": "R"}))
+            tine_pagehost::host_write::HostRefusal::of(&error),
+            Some(tine_pagehost::host_write::HostRefusal::PageWriteUnsaved { page: "R".into() })
         );
         assert_eq!(ATTEMPTS.with(|n| n.get()), 1);
         assert_eq!(text_at(&root, "pages/Start.md"), "- Start here\n");
@@ -1878,7 +1889,7 @@ fn post_step_settings_failure_reports_incomplete_rename_without_replaying_pages(
     let writable = disk::write(logseq.join("probe"), "x").is_ok();
     ATTEMPTS.with(|n| n.set(0));
     let result = hosted(&store, |host| {
-        rename_or_merge_page(&store, host, "Start", "Begin", None, None, &[])
+        rename_or_merge_page(&store, host, "Start", "Begin", None, None, &[], None)
     });
     disk::set_permissions(&logseq, disk::Permissions::from_mode(0o755)).unwrap();
     assert!(!writable, "the injected failure needs a non-root user");

@@ -181,7 +181,48 @@ impl ReadSnapshot {
         // O(postings · log P): each posting's page by its slot; the index is
         // built from the physical pages, so a name with no postings costs a
         // shard lookup and examines no page.
-        let paths = self.explicit_index.candidates(names);
+        let mut paths = self.explicit_index.candidates(names);
+        // A property key `old-name::` names page `"Old Name"` (Linked References'
+        // PROPERTY match), indexed under `fold_property_key(name)`.
+        let prop_keys: Vec<String> = names
+            .iter()
+            .map(|n| {
+                tine_names::page_key(&tine_base::property_key::fold_property_key(n)).into_string()
+            })
+            .filter(|prop| !names.contains(prop))
+            .collect();
+        if !prop_keys.is_empty() {
+            let prop_set: std::collections::HashSet<&str> =
+                prop_keys.iter().map(String::as_str).collect();
+            for path in self.explicit_index.candidates(&prop_keys) {
+                if paths.contains(&path) {
+                    continue;
+                }
+                let Some((entry, doc)) = self
+                    .rel_of(&path)
+                    .and_then(|rel| self.physical_pages.positions.get(rel.as_ref()))
+                    .and_then(|&slot| self.physical_pages.get(slot))
+                else {
+                    continue;
+                };
+                let mut found = false;
+                super::backlink_membership::visit_source_blocks(
+                    entry,
+                    doc,
+                    self.config(),
+                    |b, _| {
+                        found = found
+                            || (b.projection().reference_source().explicit.iter())
+                                .filter(|r| r.rule == "explicit_property_key")
+                                .flat_map(|r| tine_names::refs::namespace_refs(&r.name))
+                                .any(|n| prop_set.contains(tine_names::page_key(n).as_str()));
+                    },
+                );
+                if found {
+                    paths.insert(path);
+                }
+            }
+        }
         paths
             .iter()
             .inspect(|_| {

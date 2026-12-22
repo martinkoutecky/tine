@@ -5,7 +5,7 @@
 //! batch 12, PARITY-CAMPAIGN §3).
 use super::*;
 #[path = "rewrite_error.rs"]
-pub(super) mod rewrite_error;
+pub(crate) mod rewrite_error;
 pub(super) use rewrite_error::RewriteError;
 
 /// What renaming `old` to `new` asks of the user (the rename dialog's

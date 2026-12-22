@@ -69,7 +69,7 @@ fn w2_rename_refuses_when_a_page_it_must_move_is_unreadable() {
         let (root, store) = fixture(label, &child);
         let before = snapshot(&root);
         let result = hosted(&store, |host| {
-            pages::rename_or_merge_page(&store, host, "Target", "Renamed", None, None, &[])
+            pages::rename_or_merge_page(&store, host, "Target", "Renamed", None, None, &[], None)
         });
         let after = snapshot(&root);
         match result {
@@ -150,7 +150,7 @@ fn a_rename_refuses_when_a_listed_page_may_hold_the_name() {
         let (root, store) = listed_holder(label, &holder, at_load);
         let before = snapshot(&root);
         let result = hosted(&store, |host| {
-            pages::rename_or_merge_page(&store, host, "Target", "Renamed", None, None, &[])
+            pages::rename_or_merge_page(&store, host, "Target", "Renamed", None, None, &[], None)
         });
         let error = result.expect_err(label);
         assert!(
@@ -195,7 +195,7 @@ fn a_rename_refuses_when_a_listed_page_holds_the_name_in_another_normal_form() {
         store.refresh(Depth::Bytes).unwrap();
         let before = snapshot(&root);
         let result = hosted(&store, |host| {
-            pages::rename_or_merge_page(&store, host, from, "Renamed", None, None, &[])
+            pages::rename_or_merge_page(&store, host, from, "Renamed", None, None, &[], None)
         });
         let error = result.expect_err(label);
         assert!(error.to_string().contains("Holder.md"), "{label}: {error}");
@@ -245,7 +245,7 @@ fn a_rename_refuses_while_a_listed_path_cannot_be_read() {
         }
         store.refresh(Depth::Bytes).unwrap();
         let result = hosted(&store, |host| {
-            pages::rename_or_merge_page(&store, host, "Target", "Renamed", None, None, &[])
+            pages::rename_or_merge_page(&store, host, "Target", "Renamed", None, None, &[], None)
         });
         let error = result.expect_err(label);
         assert!(error.to_string().contains(rel), "{label}: {error}");
@@ -254,7 +254,7 @@ fn a_rename_refuses_while_a_listed_path_cannot_be_read() {
         // Access back: the rename goes through and rewrites the link inside.
         store.refresh(Depth::Bytes).unwrap();
         let result = hosted(&store, |host| {
-            pages::rename_or_merge_page(&store, host, "Target", "Renamed", None, None, &[])
+            pages::rename_or_merge_page(&store, host, "Target", "Renamed", None, None, &[], None)
         });
         assert!(result.is_ok(), "{label}: {result:?}");
         let _ = fs::remove_dir_all(&root);
@@ -283,7 +283,7 @@ fn a_rename_passes_a_listed_page_that_does_not_hold_the_name() {
     ] {
         let (root, store) = listed_holder(label, &holder, at_load);
         let result = hosted(&store, |host| {
-            pages::rename_or_merge_page(&store, host, "Target", "Renamed", None, None, &[])
+            pages::rename_or_merge_page(&store, host, "Target", "Renamed", None, None, &[], None)
         });
         assert!(result.is_ok(), "{label}: {result:?}");
         assert_eq!(fs::read(root.join("pages/Holder.md")).unwrap(), holder);

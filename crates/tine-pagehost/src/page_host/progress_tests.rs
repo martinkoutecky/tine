@@ -1749,16 +1749,7 @@ fn explode(p: &mut Timed) {
 fn a_caller_operations_pages_skip_the_debounce_but_not_a_failed_saves_backoff() {
     let mut p = timed();
     time(&p, 1_000);
-    let renamed = p.with_host(|h| {
-        h.rename(
-            "a.md",
-            "c.md",
-            &BTreeSet::new(),
-            "A",
-            "C",
-            tine_config::FileNameFormat::TripleLowbar,
-        )
-    });
+    let renamed = p.with_host(|h| h.rename("a.md", "c.md", &BTreeSet::new(), "A", "C"));
     assert_eq!(renamed, Disposition::Pending);
     explode(&mut p);
     p.host.fs.inject(Phase::PageTemp, [Fault::Before]);

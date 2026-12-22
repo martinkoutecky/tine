@@ -443,11 +443,12 @@ mod tests {
     }
 
     #[test]
-    fn highlight_seen_and_file_keys_keep_boundary_boms() {
+    fn highlight_seen_and_file_keys_drop_boundary_boms() {
         use tine_names::{fold_file_name, page_key};
-        assert_ne!(page_key("hls__paper\u{feff}"), page_key("hls__paper"));
-        assert_ne!(page_key("\u{feff}Foo"), page_key("Foo"));
-        assert_ne!(fold_file_name("\u{feff}Foo.md"), fold_file_name("Foo.md"));
+        assert_eq!(page_key("hls__paper\u{feff}"), page_key("hls__paper"));
+        assert_eq!(page_key(" \u{feff}/Foo/ "), page_key("Foo"));
+        assert_ne!(page_key("F\u{feff}oo"), page_key("Foo"));
+        assert_eq!(fold_file_name("\u{feff}Foo.md"), fold_file_name("Foo.md"));
     }
 
     // GH #623: the start-character pre-rejection must not change which spans

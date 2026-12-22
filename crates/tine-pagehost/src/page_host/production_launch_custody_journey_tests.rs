@@ -64,14 +64,8 @@ fn launch_custody_journey_setup() {
     let sandbox = || tempfile::tempdir().unwrap();
     let mut f = start(&graph, &app, &id, sandbox());
     assert_eq!(
-        f.host.rename(
-            SOURCE,
-            RECEIVER,
-            &BTreeSet::new(),
-            "Source",
-            "Receiver",
-            tine_config::FileNameFormat::TripleLowbar
-        ),
+        f.host
+            .rename(SOURCE, RECEIVER, &BTreeSet::new(), "Source", "Receiver",),
         Disposition::Pending
     );
     f.drain();
