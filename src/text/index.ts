@@ -19,7 +19,7 @@ export { type Edit, type InlineFormat, insertLink, isPasteableUrl, killLineAfter
 export { type CalcLine, calcSource, evalCalc, serializeCalcExitCommit, wrapCalc } from "./calc";
 export { EMPTY_FACETS, type Facets, clearSeededFacets, effectiveHeadingLevel, facetsFromDto, facetsOf, headingPropertyFacets, isAnnotationProperties, knownIdentityAbsent, parseBody, renderedProperties, stripPlanningLines } from "./facets";
 export { acquireSeededFacets, flushFacetOwners } from "./seededFacets";
-export { inlineLabel } from "./inlineLabel";
+export { labelText } from "./labelText";
 export { searchFold } from "./searchFold";
 export { type TypoSeg, typoTypeReplace, typographic, typographicSegments } from "./typography";
 export { type TextDirection, arrowLeave, blockDirAttr, blockTextDirection, firstStrongDirection } from "./textDirection";

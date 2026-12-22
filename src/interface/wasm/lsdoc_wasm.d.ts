@@ -237,10 +237,10 @@ export function missing_feed_head(today: number, first?: number | null): number 
 export function namespace_ancestors(name: string): string[];
 
 /**
- * Balanced `[[…]]` name byte ranges (flat `[start, end, ...]`, inner first)
- * inside an accepted NestedLink node; O(node bytes).
+ * The names a nested link accepts, `[[start byte, end byte, name], ...]` in the
+ * block (`block_regions::nested_targets`). O(content and emitted names).
  */
-export function nested_reference_ranges(content: string): Uint32Array;
+export function nested_reference_ranges(content: string, source: string, start: number, end: number): string;
 
 /**
  * Ordered-list label without surface punctuation; O(label bytes), no parse/I/O.
@@ -299,8 +299,8 @@ export function page_header_json(raw: string): string;
 export function page_identity_key(name: string): string;
 
 /**
- * Opening text's property nodes as UTF-8 byte ranges `[[start, end], ...]`
- * in source order (I-12: the one answerer, `page_preamble::opening_groups`).
+ * Opening text's pieces `[[is group, text], ...]` in source order; empty body
+ * text is a blank line (I-12: the one answerer, `page_preamble::opening_pieces`).
  */
 export function page_opening_groups_json(text: string, is_org: boolean): string;
 
@@ -353,9 +353,9 @@ export function parse_journal_format_json(text: string, pattern: string): string
 export function paste_ids_json(nodes: string, is_org: boolean): string;
 
 /**
- * Parse clipboard text (`plain == false`: outline; `plain == true`: admission + parse).
+ * Parse clipboard text (`plain` false: outline; true: plain-text admission; absent: sheet-cell admission).
  */
-export function paste_outline_json(text: string, is_org: boolean, plain: boolean): string;
+export function paste_outline_json(text: string, is_org: boolean, plain?: boolean | null): string;
 
 /**
  * PDF reader/writer asset identity. O(path bytes), no parse or filesystem I/O.
@@ -559,7 +559,7 @@ export interface InitOutput {
     readonly nameindex_resolve: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly nameindex_resolve_written: (a: number, b: number, c: number) => any;
     readonly namespace_ancestors: (a: number, b: number) => [number, number];
-    readonly nested_reference_ranges: (a: number, b: number) => [number, number];
+    readonly nested_reference_ranges: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number];
     readonly ordered_list_glyph: (a: number, b: number) => [number, number];
     readonly outline_apply_json: (a: number, b: number) => [number, number, number, number];
     readonly outline_fits: (a: number, b: number, c: number) => number;

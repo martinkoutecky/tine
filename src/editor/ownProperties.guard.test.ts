@@ -5,7 +5,8 @@ import { expect, it } from "vitest";
 // owner, the kernel's `editor_text` (crates/tine-text/src/editor_text.rs),
 // which reads lsdoc's own-property regions. The window only delegates.
 const source = readFileSync(new URL("../text/properties.ts", import.meta.url), "utf8");
-const projection = source.slice(source.indexOf("export function splitProps"), source.indexOf("/** First value for"));
+const projection = source.slice(source.indexOf("export function splitProps"), source.indexOf("/** Save an edit session's"));
+const session = source.slice(source.indexOf("export function joinSession"), source.indexOf("/** First value for"));
 
 it("I-12: hidden-property splitting is the kernel's editor_text; exemplar text/properties.ts::splitProps", () => {
   expect(projection).toContain("editorText(raw, format, policyText(hide))");
@@ -22,7 +23,9 @@ it("I-12: Org reattachment and hide policies are the kernel's; exemplar text/pro
   expect(join).not.toMatch(/\.test\(|\.exec\(|RegExp|startsWith\(\"(?:SCHEDULED|DEADLINE|CLOSED|:PROPERTIES:)/);
   const hides = source.slice(source.indexOf("export function hides"), source.indexOf("export function hides") + 200);
   expect(hides).toContain("hidePolicyHides(policyText(policy), key, properties)");
-  const session = readFileSync(new URL("../document/propertySession.ts", import.meta.url), "utf8");
-  expect(session).toContain("own.some((p) => hides(hide, p.key, properties))");
-  expect(session).not.toMatch(/seedFacets|cache\.set|regionCache\.set/);
+  // One edit session's join also says what stays visible; the editor's session only holds that answer.
+  expect(session).toContain("own.some(p => hides(hide, p.key, properties))");
+  expect(session).not.toMatch(/\.split\("\\n"\)|\.test\(|\.exec\(|RegExp/);
+  const holder = readFileSync(new URL("../document/propertySession.ts", import.meta.url), "utf8");
+  expect(holder).not.toMatch(/seedFacets|cache\.set|regionCache\.set|\bhides\(|blockRegions/);
 });

@@ -1,6 +1,5 @@
-import { captureBinding, bindingCurrent } from "../binding";
 import { copyBlockOutline } from "./clipboard";
-import { buildClipboardPayload, cancelClipboardCutGrant, clipboardWriteRevision, node as docNode, peekClipboardPayload } from "../document";
+import { buildClipboardPayload, commitClipboardWrite, node as docNode } from "../document";
 
 function sourceSnapshot(ids: string[]): string {
   const blocks: unknown[] = [];
@@ -31,22 +30,13 @@ export async function cutBlocks(
   currentText: () => string,
   remove: () => void,
 ): Promise<void> {
-  const binding = captureBinding();
   const payload = buildClipboardPayload(ids);
   const snapshot = sourceSnapshot(ids);
   const sourcePages = JSON.stringify(payload?.sourcePages);
-  const write = copyBlockOutline("cut", text, payload);
-  const ownership = clipboardWriteRevision();
-  const generation = peekClipboardPayload()?.generation;
-  await write;
-  const sameSource = bindingCurrent(binding)
-    && currentText() === text
-    && sourceSnapshot(ids) === snapshot
-    && JSON.stringify(buildClipboardPayload(ids)?.sourcePages) === sourcePages;
-  const stillOwned = clipboardWriteRevision() === ownership
-    && (generation === undefined || peekClipboardPayload()?.generation === generation);
-  if (sameSource && stillOwned) {
-    remove();
-    if (generation !== undefined && ids.some((id) => docNode(id))) cancelClipboardCutGrant(generation);
-  } else if (generation !== undefined) cancelClipboardCutGrant(generation);
+  return commitClipboardWrite(
+    () => copyBlockOutline("cut", text, payload),
+    () => currentText() === text && sourceSnapshot(ids) === snapshot
+      && JSON.stringify(buildClipboardPayload(ids)?.sourcePages) === sourcePages,
+    remove, () => ids.some((id) => docNode(id)),
+  );
 }

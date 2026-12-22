@@ -26,7 +26,7 @@ export type BetweenField = "any" | "journal" | "scheduled" | "deadline";
 export const BETWEEN_FIELDS: BetweenField[] = ["journal", "scheduled", "deadline", "any"];
 
 /** The full task-marker set (src/markers.ts) as a mutable array for the picker. */
-export const MARKERS: string[] = [...TASK_MARKERS];
+export const MARKERS: string[] = [...TASK_MARKERS.all];
 export const PRIORITIES = ["A", "B", "C"];
 
 /** **How many levels of the tree the builder RENDERS (SPEC §7.4).**
@@ -104,18 +104,7 @@ export function taskFilter(markers: string[]): Filter {
 *  spelling OG reads as "every task". Tine's own marker list also has `STARTED`,
 *  which OG does not know; it is deliberately NOT written, so the text stays
 *  exactly what OG would run (GH #619, item 2). */
-export const OG_TASK_MARKERS: readonly string[] = [
-  "NOW",
-  "LATER",
-  "DOING",
-  "DONE",
-  "CANCELED",
-  "CANCELLED",
-  "IN-PROGRESS",
-  "TODO",
-  "WAIT",
-  "WAITING",
-];
+const OG_TASK_MARKERS = TASK_MARKERS.logseq;
 
 /** The "Any status" condition: `(task NOW LATER …)` over every OG marker. */
 export function anyTaskFilter(): Filter {
@@ -128,7 +117,7 @@ export function isAnyTaskStatus(markers: string[]): boolean {
   const have = new Set(markers.map((m) => m.toUpperCase()));
   const covers = (all: readonly string[]) =>
     have.size === all.length && all.every((m) => have.has(m));
-  return covers(OG_TASK_MARKERS) || covers(TASK_MARKERS);
+  return covers(OG_TASK_MARKERS) || covers(TASK_MARKERS.all);
 }
 
 /** `(priority …)` — `og.rs` `"priority"`: the levels as given. An empty list is

@@ -3,7 +3,7 @@ import { msg, t } from "../i18n";
 import { isRtlContext } from "../base/dom";
 import { createPeekBridge } from "./peekBridge";
 import { previewsEnabled, resolveMediaEditorCommand } from "../prefs/state";
-import { inlineLabel, codeFences, isQueryMacroName, queryMacroExtentAtSpan, type MacroExtent } from "../text";
+import { labelText, codeFences, isQueryMacroName, queryMacroExtentAtSpan, type MacroExtent } from "../text";
 import { isFavoriteBlock, isFavoritesPage } from "../favorites";
 // Inline markdown -> Solid components. Produces real interactive DOM (clickable
 // [[links]] and #tags), not an innerHTML string. Used to render a block when it
@@ -165,7 +165,7 @@ const paint: Paint<{ blockId: string | undefined; spanMode: boolean; macroExpans
   link: ({ blockId, spanMode, macroExpansion, format }, s) => drawFace(linkFace(s, format, spanMode, macroExpansion), blockId, spanMode, macroExpansion, format),
   nested_link: ({ blockId, spanMode }, s) => <PageRef origin="written" name={s.content} blockId={blockId} spanAttrs={spanMode ? coarseSpanAttrs(s.span) : undefined} />,
   target: ({ spanMode }, s) => <span class="org-target" {...((spanMode ? coarseSpanAttrs(s.span) : undefined) ?? {})}>{s.text}</span>,
-  tag: ({ blockId, spanMode }, s) => <PageRef origin="written" name={inlineLabel(s.children, "drawn")} blockId={blockId} tag spanAttrs={spanMode ? coarseSpanAttrs(s.span) : undefined} />,
+  tag: ({ blockId, spanMode }, s) => <PageRef origin="written" name={labelText(s.children, "drawn")} blockId={blockId} tag spanAttrs={spanMode ? coarseSpanAttrs(s.span) : undefined} />,
   macro: ({ blockId, spanMode, macroExpansion }, s) => renderMacroBody(macroBody(s), blockId, s.args, macroExpansion ? undefined : rawQueryMacro(s, blockId),
       hostSpan(s, spanMode, macroExpansion), s.span?.[0]),
   latex: ({ spanMode }, s) => <MathView tex={s.body} display={s.mode === "Displayed"} spanAttrs={spanMode ? coarseSpanAttrs(s.span) : undefined} />,
@@ -380,7 +380,7 @@ function slot(owner: "macro" | "block-ref") {
 function linkFace(s: Extract<Inline, { k: "link" }>, format: Format | undefined, spanMode: boolean, macroExpansion: boolean) {
   const { url } = s, spanAttrs = spanMode ? coarseSpanAttrs(s.span) : undefined;
   const label = s.label?.length ? s.label : undefined;
-  const flat = () => label && inlineLabel(label, "drawn");
+  const flat = () => label && labelText(label, "drawn");
   if (url.type === "block_ref") {
     return { kind: "ref", owner: slot("block-ref"), id: url.v, spanAttrs, span: hostSpan(s, spanMode, macroExpansion),
       bind: referenceBody(flat()) } as const;

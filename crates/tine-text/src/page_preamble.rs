@@ -177,7 +177,7 @@ pub fn preamble_content_range_in(raw: &str, is_org: bool, regions: &BlockRegions
 /// written). The window shows these ranges as source and the rest as body
 /// text. Empty for parser-refused text, which renders wholly as body text.
 /// O(bytes).
-pub fn opening_groups(text: &str, is_org: bool) -> Vec<Range> {
+fn opening_groups(text: &str, is_org: bool) -> Vec<Range> {
     use crate::block_text::{text_format, Coords};
     let read = || crate::BlockText::untitled(text, text_format(is_org));
     #[cfg(not(target_arch = "wasm32"))]
@@ -215,6 +215,39 @@ pub(crate) fn top_property_nodes<'a>(
         }
         _ => None,
     })
+}
+
+/// Opening text as (is group, text) pieces in source order: each property group
+/// ([`opening_groups`]) with its line end, each body piece from its first to its
+/// last non-blank line without the last line end, and one empty body piece per
+/// blank line between them. O(bytes).
+pub fn opening_pieces(text: &str, org: bool) -> Vec<(bool, &str)> {
+    let (mut out, mut at) = (Vec::new(), 0);
+    let end = Range(text.len(), text.len());
+    for Range(start, next) in opening_groups(text, org).into_iter().chain([end]) {
+        // The body piece's place in `out` and first byte. A blank line is its own piece until text follows it.
+        let mut body = None;
+        for line in text[at..start].split_inclusive('\n') {
+            let blank = crate::editor_text::js_trim(line).is_empty();
+            let mut piece = "";
+            if !blank {
+                let (place, from) = *body.get_or_insert((out.len(), at));
+                out.truncate(place);
+                piece = &text[from..at + line.len()];
+                piece = piece.strip_suffix('\n').unwrap_or(piece);
+                piece = piece.strip_suffix('\r').unwrap_or(piece);
+            }
+            if !blank || line.ends_with('\n') {
+                out.push((false, piece));
+            }
+            at += line.len();
+        }
+        if start < next {
+            out.push((true, &text[start..next]));
+        }
+        at = next;
+    }
+    out
 }
 
 #[cfg(test)]
@@ -273,6 +306,30 @@ mod tests {
             Vec::<String>::new()
         );
         assert_eq!(groups("TODO [#A] Prose [[T]]", false), Vec::<String>::new());
+    }
+
+    #[test]
+    fn opening_pieces_keep_indent_and_name_every_blank_line() {
+        let pieces = |t| super::opening_pieces(t, false);
+        let (group, body, blank) = (|t| (true, t), |t| (false, t), (false, ""));
+        assert_eq!(pieces(""), []);
+        assert_eq!(pieces("\n \n"), [blank, blank]);
+        assert_eq!(
+            pieces("\n  a \n\nb\t\r\n\r\n"),
+            [blank, body("  a \n\nb\t"), blank]
+        );
+        assert_eq!(
+            pieces("a\n\n\nk:: v\n\nb\nc"),
+            [
+                body("a"),
+                blank,
+                blank,
+                group("k:: v\n"),
+                blank,
+                body("b\nc")
+            ]
+        );
+        assert_eq!(pieces("a:: 1\r\nb"), [group("a:: 1\r\n"), body("b")]);
     }
 
     /// Review 0e6bd6530 F1: one untitled parse answers which lines are groups,

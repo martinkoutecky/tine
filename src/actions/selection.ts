@@ -384,9 +384,11 @@ export function extendSelectionTo(id: string, scope: OutlineScope | null = activ
   batch(() => { setWhole(false); setSelFocus(id); });
 }
 export function hasSelection(): boolean { return topSelected().length > 0; }
-/** Selected subtrees or just their roots, falling back to a live edit. */
-export function commandTargetIds(top = false): string[] {
-  if (hasSelection()) return top ? topSelected() : selectedIds();
+/** Selected subtrees or just their roots, falling back to `pointer` when given, else to a live edit. */
+export function commandTargetIds(top = false, pointer?: string): string[] {
+  const selected = top ? topSelected() : selectedIds();
+  if (selected.length) return selected;
+  if (pointer !== undefined) return [pointer];
   const editing = editingId();
   return editing && node(editing) ? [editing] : [];
 }
@@ -629,17 +631,10 @@ export function selectionMarkdown(): string {
     .join("\n");
 }
 
-/** The blocks a heading command acts on: the active selection, falling back to
- * the pointer block only when no selection is active (master 6eea5b70c, GH #240). */
-export function headingTargets(pointerId: string): string[] {
-  const selected = selectedIds();
-  return selected.length ? selected : [pointerId];
-}
-
-/** Apply a context heading command to `headingTargets(pointerId)`.
- * The preflight makes a mixed writable/read-only selection an exact no-op. */
+/** Apply a context heading command to `commandTargetIds(false, pointerId)`: the active selection wins even
+ * when the pointer is outside it (GH #240). A mixed writable/read-only selection is an exact no-op. */
 export function setSelectionHeading(pointerId: string, state: HeadingState): boolean {
-  return setHeadings(headingTargets(pointerId), state);
+  return setHeadings(commandTargetIds(false, pointerId), state);
 }
 
 /** Move every top-level selected block up/down by one slot, preserving the

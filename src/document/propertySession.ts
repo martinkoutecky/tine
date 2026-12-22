@@ -2,8 +2,8 @@
 // facets together until raw/format changes; never seed a fabricated render AST.
 // O(block bytes), one visible-buffer parse when extending an accepted drawer.
 // Other mutations, other surfaces and rendering after edit exit read raw normally.
-import { blockRegions, type BlockIdentityFacts } from "../text/parse";
-import { facetsOf, type Facets, editorHidePolicy, hides, joinSession, splitProps, type HidePolicy, type PropFormat } from "../text";
+import { type BlockIdentityFacts } from "../text/parse";
+import { facetsOf, type Facets, editorHidePolicy, joinSession, splitProps, type HidePolicy, type PropFormat } from "../text";
 import { own_numbered } from "../interface/wasm/lsdoc_wasm.js";
 import { existingBlockId } from "./edits/identity";
 
@@ -36,44 +36,17 @@ export function propertyEditorSession() {
     join(visible: string, hidden: string, previous: string, hide: HidePolicy, format: PropFormat) {
       hide = editorHidePolicy(hide);
       const same = state?.raw === previous && state.format === format && state.hide === hide;
-      const [raw, now, typedDrawer, id, assigning] = joinSession(
-        visible, hidden, format, previous, hide, same && state!.replaced, same && state!.assigning,
-      );
-      state = now || assigning ? { raw, format, hide, replaced: now, assigning } : undefined;
-      const own = visible.includes(format === "org" ? ":" : "::")
-        ? blockRegions(visible, format).properties.filter((p) => p.primary) : [];
-      const previousHidden = () => {
-        if (edited?.raw === previous && edited.format === format && edited.hide === hide) return edited.hiddenFacts;
-        const prior = blockRegions(previous, format).properties.filter((p) => p.primary).map((p): [string, string] => [p.key, p.value]);
-        return prior.filter(([key]) => hides(hide, key, prior));
-      };
-      // joinSession reattaches these accepted hidden facts to the parsed visible
-      // primary properties. Supply that complete context without a second parse
-      // of the rejoined Org buffer on every keystroke.
-      const properties = own.length ? [...own.map((p): [string, string] => [p.key, p.value]), ...previousHidden()] : [];
-      const typedHidden = own.some((p) => hides(hide, p.key, properties));
-      const regrouped = !typedHidden && !typedDrawer && format === "md" && hidden !== "" && own.length > 0
-        && splitProps(raw, hide, format).visible !== visible;
-      if (typedHidden || typedDrawer || regrouped) {
-        // A property or drawer typed by hand stays in this active buffer until
-        // exit. Reentry uses the ordinary split and hides it.
-        // Saving may also gather later Markdown properties into the first group
-        // OG reads. Keep that saved layout out of the live text and caret, as OG
-        // does in handler/editor.cljs::wrap-parse-block / editor-on-change!.
-        const retained = previousHidden();
-        const facts = facetsOf(visible, format);
-        edited = { raw, format, hide, hiddenFacts: retained, parts: { visible, hidden },
+      const retained = edited?.raw === previous && edited.format === format && edited.hide === hide ? edited.hiddenFacts : undefined;
+      const joined = joinSession(visible, hidden, format, previous, hide, same && state!.replaced, same && state!.assigning, retained);
+      const { raw, replaced, assigning, id } = joined;
+      state = replaced || assigning ? { raw, format, hide, replaced, assigning } : undefined;
+      edited = undefined;
+      if ("buffer" in joined) {
+        const { parts, hiddenFacts, count } = joined.buffer;
+        edited = { raw, format, hide, parts, hiddenFacts,
           identity: { raw, format, value: id === undefined ? existingBlockId(raw, format) : id },
-          facets: format === "org" ? withRetainedProperties(facts, retained, own.length) : facetsOf(raw, format) };
-      } else if (format === "org" && hidden && own.length) {
-        const retained = previousHidden();
-        const facts = facetsOf(visible, format);
-        const hiddenFacts = own.filter((p) => hides(hide, p.key, properties)).map((p): [string, string] => [p.key, p.value]);
-        const parts = splitProps(visible, hide, format);
-        edited = { raw, format, hide, hiddenFacts: [...hiddenFacts, ...retained], identity: { raw, format, value: id === undefined ? existingBlockId(raw, format) : id },
-          parts: { visible: parts.visible, hidden: [parts.hidden, hidden].filter(Boolean).join("\n") },
-          facets: withRetainedProperties(facts, retained, own.length) };
-      } else edited = undefined;
+          facets: format === "org" ? withRetainedProperties(facetsOf(visible, format), hiddenFacts, count) : facetsOf(raw, format) };
+      }
       return raw;
     },
   };

@@ -88,10 +88,37 @@ pub fn embed_page(arg: &str) -> Option<&str> {
     bracket_body(arg).map(str::trim)
 }
 
+/// The names a nested link at `start..end` of a block accepts, as (start byte,
+/// end byte, name) in the block, inner first. A name's range includes its
+/// `[[ ]]` when `source`, the block's text there, is `content` itself; else each
+/// name gets the whole link's range. No name inside: the link is the one name.
+/// O(content and emitted names).
+pub fn nested_targets<'a>(
+    content: &'a str,
+    source: &str,
+    start: usize,
+    end: usize,
+) -> Vec<(usize, usize, &'a str)> {
+    let exact = source == content;
+    let mut out = Vec::new();
+    for name in nested_reference_ranges(content) {
+        let at = if exact {
+            start + name.start - 2..start + name.end + 2
+        } else {
+            start..end
+        };
+        out.push((at.start, at.end, &content[name]));
+    }
+    if out.is_empty() {
+        out.push((start, end, content));
+    }
+    out
+}
+
 /// The byte range of each name a nested link's source `content` holds (each
 /// balanced `[[…]]` body, inner first), in closing order: the one scan shared
 /// by rename, reference evidence, and editor link navigation.
-pub fn nested_reference_ranges(content: &str) -> Vec<std::ops::Range<usize>> {
+pub(crate) fn nested_reference_ranges(content: &str) -> Vec<std::ops::Range<usize>> {
     let mut starts = Vec::new();
     let mut out = Vec::new();
     let bytes = content.as_bytes();
@@ -1405,6 +1432,21 @@ pub fn edit(raw: &str, org: bool, request: Edit) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn nested_targets_are_exact_only_where_the_source_is_the_content() {
+        let at = |a, b, n| (a, b, n);
+        let nested = "[[é [[in]] x]]";
+        assert_eq!(
+            super::nested_targets(nested, nested, 10, 10 + nested.len()),
+            [at(15, 21, "in"), at(10, 25, "é [[in]] x")]
+        );
+        assert_eq!(
+            super::nested_targets(nested, "other", 10, 30),
+            [at(10, 30, "in"), at(10, 30, "é [[in]] x")]
+        );
+        assert_eq!(super::nested_targets("p", "p", 3, 8), [at(3, 8, "p")]);
+    }
+
     use super::*;
     use crate::block_text::LEAD_SCANS;
 

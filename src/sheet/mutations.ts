@@ -1,7 +1,6 @@
 import { msg, t } from "../i18n";
-import { blockIsGridView, blockPageReadOnly, blockProperty, blockSubtreeMarkdown, clipboardWriteRevision, deleteBlock, deleteRoots, formatForBlock, insertEmptyChildBlock, insertOutlineChildren, depthOf, replaceChildOrders, setRaw, blockWritable, setBlockProperty, undo, withUndoUnit, node as docNode } from "../document";
+import { blockIsGridView, blockPageReadOnly, blockProperty, blockSubtreeMarkdown, commitClipboardWrite, deleteBlock, deleteRoots, formatForBlock, insertEmptyChildBlock, insertOutlineChildren, depthOf, replaceChildOrders, setRaw, blockWritable, setBlockProperty, undo, withUndoUnit, node as docNode } from "../document";
 import { copyRich, type SheetPoint } from "../actions";
-import { captureBinding, bindingCurrent } from "../binding";
 import { SHEET_CELL_HIDE, FORM_MANAGED, fitsUnderDepthCap, hideKeys, joinProps, splitProps, splitLogbook, parseOutline, type OutlineNode } from "../text";
 import { authoredBlockExcerpt } from "../render/block";
 import { pushToast } from "../toasts";
@@ -440,16 +439,18 @@ function sheetCellIds(sel: SheetMutationSelection): (string | null)[] {
 
 /** Copy the normalized rectangle as text/HTML (TSV/table for a range, holes
  * empty). After a successful same-graph write, cache its subtree outline for
- * structural paste. Cells stay unchanged. Preparation may throw synchronously;
+ * structural paste. Cells stay unchanged, unless `cut` clears them afterwards
+ * (`cutSheetSelection`). Preparation may throw synchronously;
  * clipboard failure rejects without updating the cache. Cost grows with area
  * and descendant blocks, plus clipboard latency. */
-export function copySheetSelection(sel: SheetMutationSelection): Promise<void> {
-  const binding = captureBinding();
+export function copySheetSelection(sel: SheetMutationSelection, cut = false): Promise<void> {
   const { text, html } = sheetSelectionText(sel);
   const copy = { fingerprint: text, outlineMd: sheetSelectionOutlineMarkdown(sel) };
-  const write = copyRich(text, html);
-  const ownership = clipboardWriteRevision();
-  return write.then(() => { if (bindingCurrent(binding) && clipboardWriteRevision() === ownership) lastSheetCopy = copy; });
+  const ids = cut && JSON.stringify(sheetCellIds(sel));
+  return commitClipboardWrite(() => copyRich(text, html),
+    () => cut && JSON.stringify(sheetCellIds(sel)) === ids
+      && sheetSelectionOutlineMarkdown(sel) === copy.outlineMd && !!gridRows(sel.gridId),
+    () => clearSheetSelection(sel), undefined, () => { lastSheetCopy = copy; });
 }
 
 export function clearSheetSelection(sel: SheetMutationSelection): boolean {
@@ -469,21 +470,11 @@ export function clearSheetSelection(sel: SheetMutationSelection): boolean {
  * selected IDs, subtree outline, grid and clipboard write token still match.
  * Cells, children and hidden properties stay; selection coordinates do not move.
  * Changed source or read-only page can silently leave a copy. Write/clear errors
- * toast and resolve; preparation before the try may reject. Cost grows with
+ * toast and resolve, and so do preparation errors. Cost grows with
  * selected area and descendants, plus clipboard I/O and document mutation. */
 export async function cutSheetSelection(sel: SheetMutationSelection): Promise<void> {
-  const binding = captureBinding();
-  const ids = sheetCellIds(sel);
-  const before = sheetSelectionOutlineMarkdown(sel);
   try {
-    const copy = copySheetSelection(sel);
-    const ownership = clipboardWriteRevision();
-    await copy;
-    if (bindingCurrent(binding)
-      && clipboardWriteRevision() === ownership
-      && JSON.stringify(sheetCellIds(sel)) === JSON.stringify(ids)
-      && sheetSelectionOutlineMarkdown(sel) === before
-      && gridRows(sel.gridId)) clearSheetSelection(sel);
+    await copySheetSelection(sel, true);
   } catch {
     pushToast(msg("sheet-couldn-t-cut-cells-clipboard-write-failed"), "error");
   }
@@ -691,16 +682,6 @@ export function moveSheetSelection(sel: SheetMutationSelection, dir: SheetMoveDi
   };
 }
 
-function looksIndentedOutline(text: string): boolean {
-  const normalized = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
-  if (!normalized.includes("\n") || normalized.includes("\t")) return false;
-  const indents = normalized
-    .split("\n")
-    .filter((line) => line.trim() !== "")
-    .map((line) => /^ */.exec(line)?.[0].length ?? 0);
-  return indents.length > 1 && new Set(indents).size > 1;
-}
-
 // When the clipboard text is exactly what we last copied from a grid, hand back
 // an OutlineNode that reconstructs the copied cells as a `tine.view:: grid`
 // host — so a paste OUTSIDE the grid surface (in a plain block editor) can
@@ -815,8 +796,8 @@ export function pasteTextIntoSheetSelection(sel: SheetMutationSelection, text: s
     };
   }
 
-  if (looksIndentedOutline(text)) {
-    const nodes = parseOutline(text);
+  const nodes = parseOutline(text, "sheet");
+  if (nodes) {
     if (!nodes.length) return sel;
     const ok = withSheetUndo(sel.gridId, "sheet:paste-outline", () => {
       const id = materializeCell(sel.gridId, anchor.row, anchor.col);
