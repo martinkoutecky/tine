@@ -91,7 +91,7 @@
  * `docs/storage-contract.md`. */
 export { onDocumentChange } from "./changeNotice";
 export { holdsDayDestination, journalFeedDestination, loadedDayDestination, sameDayDestination, selectedJournalDay, writtenProposal, type DayDestination, type PageFollower, type PageLocation, type RenameTarget } from "./dayDestination";
-export { blockIsGridView, blockIsOpaqueSheetView, collapseEpochOf, node, onBlockRawChanged, onPageRawChanged, someBlockInTrees, childIds, pageRoots, loadedPage, loadedPageByPath, feedNames, isLoaded, formatForBlock, formatForPage, mainPages, pageByName, loadedPageByKey, pageReadOnly, sourceFormatForPage } from "./model";
+export { blockIsGridView, blockIsOpaqueSheetView, collapseEpochOf, node, onBlockRawChanged, onPageRawChanged, someBlockInTrees, childIds, pageRoots, loadedPage, loadedPageByPath, feedNames, isLoaded, formatForBlock, formatForPage, mainPages, loadedPageByKey, pageReadOnly, sourceFormatForPage } from "./model";
 export type { ReadonlyFeedPage as FeedPage, ReadonlyNode as Node } from "./model";
 export { trackAssetWrite } from "./assetWrites";
 export { applyLiveResolution, bindHost, conflictReason, conflicts, consumedAnswer, createPage, CreatePageRefusal, deliverPendingChanges, flushAll, flushAllUnsettled, flushPage, installAliasDraftRouteHandler, isConflicted, journalDraft, liveConflictDraft, isDirty, isSaving, onHostPageReady, readUnsavedReport, resolveConflict, subscribeOwnerFlush, watchCapture, type UnsavedReport } from "./host/wiring";
@@ -115,12 +115,12 @@ export { seenPageSnapshot } from "./seenSnapshot";
 export { pasteClipboardPayload, lookupOutlinePasteIds, type PasteIdLookup } from "./edits/paste";
 export { appendToTodayJournal, appendQueryBlock, captureToPage } from "./edits/capture";
 export { installShareReveal, listShareIntake } from "./edits/share";
-export { beginPageHeaderEdit, blockPageReadOnly, blockProperty, blockWritable, pageEditable, propertyHomeEditable, collapsibleDescendantIds, expandAncestors, finishPageHeaderEdit, isOwnNumberedList, makeOwnNumberedList, orderedListMarker, pageAliasNames, pageHeaderProperties, pageOpening, promotePagePreamble, readPageProperties, readPageProperty, readSchedule, removeOwnNumberedList, setBlockProperty, setCellProperty, setCollapsedDeep, setCollapsedTrees, setEmbedRootFold, setHeading, setPageProperty, setSchedule, stopOwnNumberedListOnEmptyEnter, toggleBlockProperty, toggleListItemAtIndex, toggleOwnNumberedList, writeFoldBatch } from "./edits/properties";
+export { beginPageHeaderEdit, blockPageReadOnly, blockProperty, blockWritable, pageEditable, propertyHomeEditable, collapsibleDescendantIds, expandAncestors, finishPageHeaderEdit, isOwnNumberedList, makeOwnNumberedList, orderedListMarker, pageAliasNames, pageHeaderProperties, pageOpening, promotePagePreamble, readPageProperties, readPageProperty, removeOwnNumberedList, setBlockProperty, setCellProperty, setCollapsedDeep, setCollapsedTrees, setEmbedRootFold, setHeading, setPageProperty, setSchedule, stopOwnNumberedListOnEmptyEnter, toggleListItemAtIndex, toggleOwnNumberedList, writeFoldBatch } from "./edits/properties";
 export { ensurePagePropertyOnKeyPage } from "./edits/propertyDeclaration";
 export { blockExternalId, blockPositionRef, blockRef, ensureBlockId, existingBlockId, isBlockRefUuid, persistBlockRefTarget, resolveBlockRef, settleBlockRef } from "./edits/identity";
 export { blockSubtreeMarkdown, buildClipboardPayload, dashedOutlineBlockLines, exportNodesFor, type ExportNode } from "./edits/serialize";
 export { pasteAsLinkEdit } from "./edits/pasteAsLink";
-export { ResultWriteTargetContext, liveWriteTarget, noticeChangedResults, resolveResultRow, type ResultRow } from "./resultWriteTarget";
+export { liveWriteTarget, noticeChangedResults, planningTarget, resolveResultRow, type ResultRow } from "./resultWriteTarget";
 export { cycleTasks, deleteRoots, indentRoots, mergeBlocks, outdentRoots, setHeadings } from "./edits/manyBlocks";
 export { extendFeedForScroll, isBlockMoving, moveBlocksRelative, moveBlockFeed, moveItem, moveRoots, nextVisibleOrExtend, setFeedExtender, withBlockMoving } from "./edits/moves";
 export { installPageIdentityNavigation, rekeyPageIdentityByPath } from "./workingSet";

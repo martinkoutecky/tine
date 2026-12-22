@@ -1,12 +1,12 @@
-import { createContext } from "solid-js";
+import { readSchedule } from "./edits/properties";
 import { existingBlockId } from "../blockIdentity";
 import { pushToast } from "../toasts";
 import { t } from "../i18n";
 import type { BlockDto, PageDto, PageKind, RefGroup } from "../types";
 import { loadedPage, node, type ReadonlyNode } from "./model";
-import { outlineKnown, pageInstanceGeneration } from "./instance";
+import { outlineKnown, pageInstanceGeneration, type Hold } from "./instance";
 import { resolveBlockRef } from "./edits/identity";
-import { bindingCurrent, captureBinding } from "../binding";
+import { bindingCurrent, captureBinding, clearOnBindingInvalidated } from "../binding";
 
 type RowSource = Pick<RefGroup, "page" | "path"> & { kind?: PageKind };
 /** One shown answer row. `stamp` is its page's outline when the row was read;
@@ -67,7 +67,7 @@ function blockInRead({ id, stamp, dto }: ResultRow, page: PageDto): BlockDto | n
 
 /** What a deferred control writes to, asked at its commit; null after a notice.
  * A result row is resolved again from its opening descriptor. A live id (an open
- * property draft, a breadcrumb ancestor, the query editor's own pickers) keeps
+ * property draft, a breadcrumb ancestor, a block menu, the query editor's own pickers) keeps
  * that exact block while its page is the same loaded instance: hydration or
  * replacement retires it, the user's own edits do not. */
 export function liveWriteTarget(from: string | ResultRow): () => string | null {
@@ -77,14 +77,30 @@ export function liveWriteTarget(from: string | ResultRow): () => string | null {
   return () => {
     const live = !bindingCurrent(binding) ? null : row ? resolveResultRow(row)
       : opened && node(id) === opened && pageInstanceGeneration(opened.page) === instance ? opened : null;
-    if (!live) noticeChangedResults(1);
+    if (!live) row ? noticeChangedResults(1) : pushToast(t("document-block-changed"), "error");
     return live?.id ?? null;
   };
 }
 
-/** A query result surface's deferred-control target: `liveWriteTarget` of the
- * result row, or of a live ancestor/descendant shown with it; undefined outside query results (ordinary source editing). */
-export const ResultWriteTargetContext = createContext<(id: string) => (() => string | null) | undefined>(() => undefined);
+/** The open date picker's block. A sheet row keeps its own descriptor (`row`) instead. */
+let plan: Hold | undefined;
+clearOnBindingInvalidated(() => { plan = undefined; });
+export const planningHold = () => plan;
+
+/** What the one open date picker of a Scheduled or Deadline line shows first and writes to, wherever the line is
+ * shown. An install carries it to the block's new key, or it refuses from then on. Null releases it. O(1). */
+export function planningTarget(open: { blockId: string; which: "scheduled" | "deadline"; row?: () => string | null } | null) {
+  plan = undefined;
+  if (!open) return;
+  let resolve = open.row ?? liveWriteTarget(open.blockId);
+  const hold: Hold = { ids: [open.blockId], advance(change) {
+    const id = change.resolve(hold.ids[0]);
+    hold.ids = id ? [id] : [];
+    resolve = liveWriteTarget(id ?? "");
+  } };
+  if (!open.row) plan = hold;
+  return { initial: readSchedule(open.blockId, open.which), resolve: () => resolve() };
+}
 
 export function noticeChangedResults(count: number): void {
   if (count) pushToast(t("query-calm-results-changed", { count }), "error");

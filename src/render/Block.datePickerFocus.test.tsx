@@ -6,7 +6,8 @@ import { DatePicker } from "../components/DatePicker";
 import { startEditing, endEdit, editingId } from "../document/editorController";
 import { initParser } from "../text/parse";
 import { loadSingle } from "../document/workingSet";
-import { readSchedule, resetStore } from "../document";
+import { resetStore } from "../document";
+import { readSchedule } from "../document/edits/properties";
 import { closeDatePicker, datePicker, openDatePicker } from "../ui";
 import { dismissTopTransient, clearTransientLayersForTest } from "../actions/transientLayers";
 

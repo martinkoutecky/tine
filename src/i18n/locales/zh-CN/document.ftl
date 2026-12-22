@@ -61,3 +61,4 @@ document-wiring-changed-since-was-added-to-it-copy-the-rest-of = 将“{ $value2
 
 document-wiring-moved-into-its-alias-owner = 已将“{ $value1 }”移入其别名所属页面“{ $value2 }”。
 document-transfer-rolled-back = 无法保存这次移动。已还原块和页面输入。
+document-block-changed = 此块已在别处更改，因此未执行任何操作。请打开该块后重试。

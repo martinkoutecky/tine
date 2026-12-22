@@ -569,11 +569,6 @@ export function loadedPageByKey(key: PageKey): ReadonlyFeedPage | undefined {
   return pages.find(page => page.id === owner) ?? pages.at(-1);
 }
 
-/** Both lookups in one, for `editorAssets.ts` and `EmbedMacro.tsx` until they ask `loadedPage`. */
-export function pageByName(name: string): ReadonlyFeedPage | undefined {
-  return loadedPage(name) ?? (parserReady() ? loadedPageByKey(pageIdentityKey(name)) : undefined);
-}
-
 /** Every loaded page a native publication's keys name, O(keys), with no page I/O.
  * Cold Capture can seed text before wasm: its first lookup awaits the parser
  * and derives those loaded names' keys once, O(loaded names). Warm membership

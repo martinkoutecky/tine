@@ -99,8 +99,8 @@ const PHASES = [
 PHASES.push({ name: 'typeclick-today', kind: 'typeclick', textA: 'today last 0', textB: 'today last 2' },
   { name: 'typeclick-older', kind: 'typeclick', textA: 'day 1 row 2', textB: 'FOLD older parent' });
 // Open a task that a list above also shows, then press Escape: the page's own row must stay, not the other copy's place.
-PHASES.push({ name: 'escape-today-agenda', kind: 'escape', text: 'TICK today agenda' },
-  { name: 'escape-older-plain', kind: 'escape', text: 'TICK older plain' });
+// Today only: from an older day the list is far away and its rows are not mounted, so there is no other copy.
+PHASES.push({ name: 'escape-today-agenda', kind: 'escape', text: 'TICK today agenda' });
 const only = process.env.E2E_PHASES ? new RegExp(process.env.E2E_PHASES) : null;
 const SETTLE_MS = Number(process.env.E2E_SETTLE_MS || 1600);
 const results = { commit: process.env.TINE_SOURCE_REVISION || 'working-tree', app, platform: process.platform, graph, manifest,

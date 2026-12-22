@@ -384,11 +384,6 @@ export function promotePagePreamble(pageName: string): string | null {
   return id;
 }
 
-/** Toggle a property: set it to `value`, or remove it if already that value. */
-export function toggleBlockProperty(id: string, key: string, value: string) {
-  setBlockProperty(id, key, blockProperty(id, key) === value ? null : value);
-}
-
 /** The block's cached parser-owned own-numbered facet. */
 export function isOwnNumberedList(id: string | null | undefined): boolean {
   const node = id ? doc.byId[id] : undefined;
