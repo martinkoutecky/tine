@@ -119,7 +119,7 @@ describe("one-producer replace: only what find counts, only proven content range
     expect(replaceOneBlock("![](../assets/needle.png)", "needle", "X"))
       .toEqual({ raw: "![](../assets/needle.png)", replaced: 0, skipped: 1 });
     expect(replaceOneBlock("![needle](a.png) needle <b>n&#101;edle</b>", "needle", "X"))
-      .toEqual({ raw: "![X](a.png) X <b>n&#101;edle</b>", replaced: 2, skipped: 0 });
+      .toEqual({ raw: "![X](a.png) X <b>n&#101;edle</b>", replaced: 2, skipped: 1 });
     expect(replaceOneBlock(`((${ID})) needle needle`, "needle", "X"))
       .toEqual({ raw: `((${ID})) X X`, replaced: 2, skipped: 0 });
     expect(replaceOneBlock("key:: key", "key", "X"))
@@ -129,9 +129,9 @@ describe("one-producer replace: only what find counts, only proven content range
     expect(replaceOneBlock("TODO foo", "TODO", "X"))
       .toEqual({ raw: "TODO foo", replaced: 0, skipped: 1 });
     expect(replaceOneBlock("> [!NOTE] title\n> body", "NOTE", "X"))
-      .toEqual({ raw: "> [!NOTE] title\n> body", replaced: 0, skipped: 1 });
+      .toEqual({ raw: "> [!NOTE] title\n> body", replaced: 0, skipped: 0 });
     expect(replaceOneBlock("<span>needle</span> needle", "span", "X"))
-      .toEqual({ raw: "<span>needle</span> needle", replaced: 0, skipped: 2 });
+      .toEqual({ raw: "<span>needle</span> needle", replaced: 0, skipped: 0 });
     expect(replaceOneBlock("<span>needle</span> needle", "needle", "X"))
       .toEqual({ raw: "<span>needle</span> X", replaced: 1, skipped: 1 });
   });

@@ -2,7 +2,7 @@ import { msg } from "./i18n";
 // In-page find & replace (GH #208, #338). Replace edits only the blocks of the
 // pane find was opened in: never sidebar items, query/reference surfaces or a
 // fallback pane after the opened pane closes. Every write uses the exact
-// producer-verified source range carried on each Find match (`match.source`),
+// source range Find reads for a match (`inPageFindSources`),
 // committed through `setRaw(..., { timetracking: false })` inside one
 // `withUndoUnit`, so writability, undo, base-revision saves and external-change
 // handling match typing. This module never touches a file or re-derives ranges.
@@ -17,10 +17,11 @@ import {
   paintInPageFindNow,
   findTextOccurrences,
   inPageFindActiveIndex,
-  inPageFindActiveMatch,
+  inPageFindActiveSource,
   inPageFindMatches,
   inPageFindOpenPaneId,
   inPageFindQuery,
+  inPageFindSources,
   type InPageFindMatch,
 } from "./inpageFind";
 import { searchRemoveAccents } from "./ui";
@@ -30,7 +31,7 @@ export interface InPageReplaceOutcome {
   replaced: number;
   skipped: number;
   /** Why nothing was written, when that is the answer. */
-  refused?: "no-match" | "other-scope" | "read-only" | "unprovable" | "changed";
+  refused?: "no-match" | "other-scope" | "read-only" | "unprovable" | "all-only" | "changed";
 }
 
 const replaceState = createRoot(() => {
@@ -85,7 +86,7 @@ function reportRefusedUnit(): InPageReplaceOutcome {
 /** Replace find's active match, then move to the next match. */
 export function replaceActiveInPageFindMatch(replacement = inPageReplaceText()): InPageReplaceOutcome {
   const index = inPageFindActiveIndex();
-  const match = inPageFindActiveMatch();
+  const match = inPageFindMatches()[index];
   const query = inPageFindQuery();
   if (!match) return { replaced: 0, skipped: 0, refused: "no-match" };
   const scopeId = inPageFindOpenPaneId();
@@ -100,15 +101,14 @@ export function replaceActiveInPageFindMatch(replacement = inPageReplaceText()):
     return { replaced: 0, skipped: 0, refused: "changed" };
   }
   if (!blockWritable(match.blockId)) return reportRefusedUnit();
-  const node = docNode(match.blockId);
-  const src = match.singleSource;
-  const next = node && src && src.raw === node.raw ? spliceSources(node.raw, [src], replacement) : null;
-  if (next === null) {
-    pushToast(msg("inpage-replace-this-match-is-inside-a-link-or-markup"), "info");
+  const node = docNode(match.blockId)!, source = inPageFindActiveSource();
+  if (!source || source === "all-only") {
+    pushToast(msg(source ? "inpage-replace-footnote-name" : "inpage-replace-cannot-replace-match"), "info");
     activateInPageFindIndex(index + 1);
-    return { replaced: 0, skipped: 1, refused: "unprovable" };
+    return { replaced: 0, skipped: 1, refused: source ?? "unprovable" };
   }
-  if (next === node!.raw) {
+  const next = spliceSources(node.raw, [source], replacement);
+  if (next === null || next === node.raw) {
     activateInPageFindIndex(index + 1);
     return { replaced: 0, skipped: 0, refused: "no-match" };
   }
@@ -147,7 +147,7 @@ export function replaceAllInPageFindMatches(replacement = inPageReplaceText()): 
   for (const [id, hits] of byBlock) {
     const node = docNode(id);
     if (!node) continue;
-    const writable = hits.map(m => m.source).filter((s): s is WritableSourceRange => !!s && s.raw === node.raw);
+    const writable = inPageFindSources(id, hits).filter(s => s !== null).filter(s => s.by !== "single");
     skipped += hits.length - writable.length;
     if (!writable.length) continue;
     const next = spliceSources(node.raw, writable, replacement);
