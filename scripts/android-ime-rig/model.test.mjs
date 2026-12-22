@@ -14,6 +14,7 @@ test("the shipped sequences give the text a person dictated", () => {
     "region-reopened": "Start the quiet brown fox", "delete-and-recommit": "Start see you tomorrow",
     "paste-while-open": "Start draft words pasted words",
     "paste-finished": "Start draft words pasted words",
+    "paste-plain": "Start pasted words", "paste-late": "Start draft words pasted words",
     "phrases-last-open": "Start buy milk and bread then call home", "clear-then-commit": "Start Call me later today",
     "late-commit": "Start see you soon",
   });
