@@ -39,6 +39,9 @@
  * key page: one page read, then one guarded page edit. It rejects
  * graph changes, conflicts and read-only pages; callers report the error.
  *
+ * `journalDraft` observes one page's editor, instance and file revision in O(1);
+ * a `held` draft proves nothing about who wrote its text.
+ *
  * Saving. The graph's page host (tine-store `page_host`) owns every page
  * write; `host/wiring.ts` is this window's client of it and the only caller of
  * the `page_*` commands (I-1). Pages are sent as whole-page snapshots, never
@@ -86,19 +89,19 @@
  * the same safe-reload gate, bypassing the outside-change policy. Working-set
  * read admission uses local generations, with one bounded reread; see
  * `docs/storage-contract.md`. */
-export { onDocumentChange, type DocumentChange } from "./changeNotice";
+export { onDocumentChange } from "./changeNotice";
 export { holdsDayDestination, journalFeedDestination, loadedDayDestination, sameDayDestination, selectedJournalDay, writtenProposal, type DayDestination, type PageFollower, type PageLocation, type RenameTarget } from "./dayDestination";
 export { blockIsGridView, blockIsOpaqueSheetView, collapseEpochOf, node, onBlockRawChanged, onPageRawChanged, someBlockInTrees, childIds, pageRoots, loadedPage, loadedPageByPath, feedNames, isLoaded, formatForBlock, formatForPage, mainPages, pageByName, pageReadOnly, sourceFormatForPage } from "./model";
 export type { ReadonlyFeedPage as FeedPage, ReadonlyNode as Node } from "./model";
 export { trackAssetWrite } from "./assetWrites";
-export { applyLiveResolution, bindHost, conflictReason, conflicts, consumedAnswer, createPage, CreatePageRefusal, deliverPendingChanges, flushAll, flushAllUnsettled, flushPage, installAliasDraftRouteHandler, isConflicted, liveConflictDraft, isDirty, isSaving, onHostPageReady, readUnsavedReport, resolveConflict, subscribeOwnerFlush, watchCapture, type UnsavedEntry, type UnsavedReport, type UnsavedState } from "./host/wiring";
+export { applyLiveResolution, bindHost, conflictReason, conflicts, consumedAnswer, createPage, CreatePageRefusal, deliverPendingChanges, flushAll, flushAllUnsettled, flushPage, installAliasDraftRouteHandler, isConflicted, journalDraft, liveConflictDraft, isDirty, isSaving, onHostPageReady, readUnsavedReport, resolveConflict, subscribeOwnerFlush, watchCapture, type UnsavedReport } from "./host/wiring";
 export { applyGraphChange, applyGraphChangesBulk, installExternalChangeUiHandler } from "./external";
 export { admitRead } from "./readAdmission";
 export { evictIfNeeded } from "./workingSet";
 export { admitPageFile, admitSelectedJournalDay, appendFeed, deletePage, ensurePageLoaded, journalFeedTarget, journalWorkingPage, loadFeed, loadGuidePages, loadedJournalDestinations, loadRoutedPage, pageLoadRefusalMessage, pinPageNearViewport, pinPageWhileDrafting, registerPaneRouteProvider, registerSelectedRootsProvider, reportPageLoadRefusal, resetStore, restoreTodayJournalInFeed, type PageLoadRefusal } from "./workingSet";
 export { followPageIdentity, installRenameRefreshHandler, renamePageOnDisk } from "./graphRewrite";
 export { graphRewriteFrozen, tryFreezeGraphRewrite } from "./graphRewriteState";
-export { emptyPage, formatOfFile, captureEmptyPage, favoritesArrangementPage, favoritesArrangementBlocks, journalSectionsPage, exportsPage, queryBlockRaw, resolveGuideBlockRef, resolveGuidePageDto, captureScratchPage, journalTemplatePage, demoJournalPage, queryWorkspacePage } from "./convert";
+export { emptyPage, formatOfFile, captureEmptyPage, favoritesArrangementPage, favoritesArrangementBlocks, journalSectionsPage, exportsPage, queryBlockRaw, resolveGuideBlockRef, resolveGuidePageDto, captureScratchPage, journalTemplatePage, queryWorkspacePage } from "./convert";
 export { depthOf, depthsOf, nextVisible, prevVisible, selectionOrder, visibleOrder, visibleOrder as pageVisibleOrder } from "./tree";
 export { commentsFirst } from "./commentOrder";
 export { bodyScopeOf, commentBodyChildren, commentMessageIds, commentThreadVisibleOrder, datedThreadRoot, hasMessageDate, isCommentId, threadRootOf, threadRootsOf } from "./commentThreads";
