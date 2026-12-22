@@ -64,7 +64,8 @@ const subjectOf = (scope: PropsPanelScope): object | undefined =>
 /** The one write door of the panel. A write lands only while the graph session
  *  (`binding`) AND the subject instance captured at open are both current;
  *  otherwise it is refused visibly and the panel closes, so a typed edit is
- *  never dropped silently and never overwrites an intervening change. */
+ *  never dropped silently and never overwrites an intervening change. False
+ *  too while the setter refuses (a graph rewrite, a held page). */
 function writeOne(scope: PropsPanelScope, binding: Binding, subject: object | undefined, instance: number | null, key: string, value: string | null): boolean {
   const name = scope.kind === "page" ? scope.name : node(scope.id)?.page;
   const stale = !bindingCurrent(binding) ? "graph" : !subject || subjectOf(scope) !== subject || !name || pageInstanceGeneration(name) !== instance
@@ -74,9 +75,7 @@ function writeOne(scope: PropsPanelScope, binding: Binding, subject: object | un
     closePageProps();
     return false;
   }
-  if (scope.kind === "page") setPageProperty(scope.name, key, value);
-  else setBlockProperty(scope.id, key, value);
-  return true;
+  return scope.kind === "page" ? setPageProperty(scope.name, key, value) : setBlockProperty(scope.id, key, value);
 }
 
 function scopeLabel(scope: PropsPanelScope): { title: string; subject: string } {
@@ -132,16 +131,20 @@ function Panel(props: { scope: PropsPanelScope; x: number; y: number; binding: B
     const value = property(key)?.[1] ?? "";
     return props.scope.kind === "block" ? value.trim() : value;
   };
-  const write = (key: string, value: string | null) => writable() && writeOne(props.scope, props.binding, subject, instance, property(key)?.[0] ?? key, value);
+  const write = (key: string, value: string | null) => writeOne(props.scope, props.binding, subject, instance, property(key)?.[0] ?? key, value);
   const format = props.scope.kind === "page" ? (loadedPage(props.scope.name)?.format ?? "md") : formatForBlock(props.scope.id);
   const heading = createMemo(() => scopeLabel(props.scope));
+  const drafts = new Set<Draft>();
+  const hold = (draft: Draft) => { drafts.add(draft); onCleanup(() => drafts.delete(draft)); };
+  // Every way out but Escape writes what is still a draft, and stays while one is refused.
+  const leave = () => { if ([...drafts].every((write) => write())) closePageProps(); };
   return (
     <div
       class="pp-overlay"
-      onClick={closePageProps}
+      onClick={leave}
       onContextMenu={(e) => {
         e.preventDefault();
-        closePageProps();
+        leave();
       }}
     >
       <div ref={el} class="page-props-panel" style={{ left: `${left}px`, top: `${top()}px` }} onClick={(e) => e.stopPropagation()}>
@@ -151,12 +154,12 @@ function Panel(props: { scope: PropsPanelScope; x: number; y: number; binding: B
         <Show when={!writable()}><div class="pp-hint">{t("page-props-read-only", { kind: props.scope.kind })}</div></Show>
         <Show when={shown()}>
           <fieldset class="pp-fields" disabled={!writable()}>
-            <For each={rows()}>{(spec) => <Field saved={savedValue(spec.key)} spec={spec} format={format} write={write} />}</For>
-            <AddRow exists={(key) => !!property(key)} own={own} format={format} write={write} />
+            <For each={rows()}>{(spec) => <Field saved={savedValue(spec.key)} spec={spec} format={format} write={write} hold={hold} leave={leave} />}</For>
+            <AddRow exists={(key) => !!property(key)} own={own} format={format} write={write} hold={hold} />
           </fieldset>
         </Show>
         <div class="pp-foot">
-          <button class="pp-done" onClick={closePageProps}>{t("page-props-done")}</button>
+          <button class="pp-done" onClick={leave}>{t("page-props-done")}</button>
         </div>
       </div>
     </div>
@@ -164,8 +167,10 @@ function Panel(props: { scope: PropsPanelScope; x: number; y: number; binding: B
 }
 
 type Write = (key: string, value: string | null) => boolean;
+/** Writes a field's unwritten value, if it has one. False: refused, still a draft. */
+type Draft = () => boolean;
 
-function Field(props: { saved: string; spec: PagePropSpec; format: "md" | "org"; write: Write }): JSX.Element {
+function Field(props: { saved: string; spec: PagePropSpec; format: "md" | "org"; write: Write; hold: (draft: Draft) => void; leave: () => void }): JSX.Element {
   // The value last written or read; only a real local edit writes (see commit).
   let saved = props.saved;
   const write = (value: string | null) => props.write(props.spec.key, value);
@@ -196,9 +201,10 @@ function Field(props: { saved: string; spec: PagePropSpec; format: "md" | "org";
   // re-commits the value read when it opened — clobbering a concurrent external
   // edit (OG/Syncthing) that the file-watcher reloaded while the panel was open.
   const commit = () => {
-    if (v() === saved) return;
-    if (write(v().trim() || null)) saved = v();
+    if (v() !== saved && write(v().trim() || null)) saved = v();
+    return v() === saved;
   };
+  props.hold(commit);
   // A key with no preset is removable; presets clear by emptying the field. A
   // A key outside the editable grammar is shown
   // read-only: rewriting it would keep a key some Tine readers cannot see.
@@ -223,8 +229,7 @@ function Field(props: { saved: string; spec: PagePropSpec; format: "md" | "org";
           e.stopPropagation();
           if (imeOwnsKey(e)) return;
           if (e.key === "Enter") {
-            commit();
-            closePageProps();
+            if (commit()) props.leave();
           } else if (e.key === "Escape") {
             if (dismissTopTransient("escape")) e.preventDefault();
           }
@@ -238,7 +243,7 @@ function Field(props: { saved: string; spec: PagePropSpec; format: "md" | "org";
   );
 }
 
-function AddRow(props: { exists: (key: string) => boolean; own: () => [string, string][]; format: "md" | "org"; write: Write }): JSX.Element {
+function AddRow(props: { exists: (key: string) => boolean; own: () => [string, string][]; format: "md" | "org"; write: Write; hold: (draft: Draft) => void }): JSX.Element {
   const [key, setKey] = createSignal("");
   const [value, setValue] = createSignal("");
   // isEditablePropertyKey is the grammar every Tine reader finds again, so an
@@ -255,11 +260,15 @@ function AddRow(props: { exists: (key: string) => boolean; own: () => [string, s
     return null;
   });
   const valid = () => !!trimmed() && !refusal();
+  // A new row is a draft once its Add was refused; one never added is dropped on leaving.
+  let refused = false;
   const commit = () => {
-    if (!valid() || !props.write(trimmed(), value().trim() || null)) return;
+    refused = false;
+    if (!valid() || (refused = !props.write(trimmed(), value().trim() || null))) return;
     setKey("");
     setValue("");
   };
+  props.hold(() => { if (refused) commit(); return !refused; });
   const onKeyDown = (e: KeyboardEvent) => {
     e.stopPropagation();
     if (imeOwnsKey(e)) return;

@@ -59,6 +59,42 @@ fn query_envelopes_keep_bytes_and_report_existing_refusals() {
     assert_eq!(format_macro_literal("QuErY", Some("")), "{{QuErY }}");
 }
 
+/// The window saves the argument the printer answers: a gap the author left before the closing
+/// braces is not part of it, so the saved text reads back.
+#[test]
+fn the_printed_form_of_a_query_with_a_gap_before_its_braces_reads_back() {
+    use crate::parse::{parse_query_input, QueryInput};
+    use crate::print::{query_print, PrintDialect};
+    let today = tine_config::date::JournalDate::from_ordinal(20261222);
+    let days = tine_config::date::JournalFormat::default();
+    let parse = tine_text::bound::parse_inline_bounded;
+    for (argument, name, dialect) in [
+        ("(task TODO) {:title \"T\"}", "query", PrintDialect::Og),
+        (
+            "[:find (pull ?b [*]) :where [?b :block/marker \"TODO\"]] {:title \"T\"}",
+            "query",
+            PrintDialect::AdvancedMacro,
+        ),
+        (
+            "@block {:title \"T\"}",
+            "tine-query",
+            PrintDialect::TqlMacro,
+        ),
+    ] {
+        for gap in ["", " ", "  ", "\t"] {
+            let raw = format!("{{{{{name} {argument}{gap}}}}}");
+            let extent = crate::query_macro_extent(&raw).unwrap();
+            let input = match dialect {
+                PrintDialect::TqlMacro => QueryInput::MacroTql,
+                _ => QueryInput::MacroQuery,
+            };
+            let (query, view) = parse_query_input(&extent.argument, input, today, &());
+            let printed = query_print(&query, &view, dialect, true, &days, parse);
+            assert_eq!(printed.as_deref(), Ok(argument), "{raw}");
+        }
+    }
+}
+
 /// Whatever the document reads back as this macro may be saved, and nothing else may.
 #[test]
 fn a_query_that_ends_in_a_map_is_accepted_exactly_when_it_reads_back() {

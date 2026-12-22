@@ -9,14 +9,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 ## [Unreleased]
 
 ### Changed
-- Shift with any other modifier now opens a link in the right sidebar everywhere, on a click and on Enter in the quick switcher. Before, Shift+Alt opened the other pane and Shift+Ctrl/Cmd acted like a plain click (GH #283, #438).
+- Shift with any other modifier now opens a link in the right sidebar wherever plain Shift does, on a click and on Enter in the quick switcher. The middle button still opens a background tab. Before, Shift+Alt opened the other pane and Shift+Ctrl/Cmd acted like a plain click (GH #283, #438).
 - The sidebar of a published site lists journals newest first by date, whatever the title format.
 - A search whose text no query block can hold (for example one containing `}`) is no longer saved as a block that shows its source: Tine says why and saves nothing.
 - Printing a page shows the text of a referenced block that lives on another page, not its identifier, and a formula wider than the paper shrinks to fit instead of losing its end (GH #915).
-- A property value you are typing stays in its field when the page is briefly locked, for example by a delete that does not go through. If it is not saved once the page is free, click into the field again.
+- A property value you are typing stays in its field when Tine cannot write it yet, for example during a rename across the graph, a backup restore, or a delete that does not go through. The panel stays open until the value is written: press Enter, **Add** or **Done** again once Tine has finished. Escape drops it.
+- A formula stays in its open window when the page is locked and the formula cannot be saved.
 - Quick capture into a page that holds one empty bullet, such as an empty journal day, takes that bullet's place instead of leaving it above the captured text, as in Logseq. A bullet you are composing text in with an input method stays.
 - Up from the first line of an embed under a comment goes to the row above the embed instead of doing nothing.
-- A page has one card in the right sidebar, whichever capitalisation its link used, as in Logseq.
+- Opening a page in the right sidebar reuses its card, whichever capitalisation the link used, as in Logseq. A session saved earlier may still hold two.
 - A page that cannot be edited no longer offers **Table** beside its title.
 - Changing, adding or removing one table column keeps the other columns' `tine.fields` text as written, including parts Tine does not know.
 - Removing a tag closes the space before punctuation, except where a task marker, a heading or a web address needs it, and adding one to a line that ends in CR LF puts the tag before the line end.
