@@ -121,7 +121,7 @@ it("keeps composition keys out of popup acceptance and opens CJK completion afte
   editor.keydown({ key: "Enter" }, { isComposing: true });
   expect(document.querySelector(".autocomplete")).toBeNull();
   expect(editor.value()).toBe("[[中");
-  expect(node("completion").raw).toBe("");
+  expect(node("completion").raw).toBe("[[中");
   editor.compositionEnd("中");
   await Promise.resolve();
   expect(node("completion").raw).toBe("[[中");

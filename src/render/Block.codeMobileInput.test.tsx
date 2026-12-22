@@ -50,7 +50,7 @@ describe.each(["typed", "slash"] as const)("new code via %s (GH #879)", entry =>
     try {
       editor.compositionStart();
       editor.input("```\n123\n```", 7, { inputType: "insertCompositionText", data: "123", isComposing: true });
-      expect(node("code")!.raw).toBe("```\n\n```");
+      expect(node("code")!.raw).toBe("```\n123\n```");
       editor.compositionEnd("123");
       await Promise.resolve();
       editor.element.ownerDocument.dispatchEvent(new Event("selectionchange"));
