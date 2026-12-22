@@ -97,10 +97,10 @@ describe("writeField on a property column", () => {
   });
 });
 
-describe("setBlockProperty (non-cell callers) is unchanged", () => {
+describe("setBlockProperty (non-cell callers)", () => {
   it("still folds ASCII case and removes or rewrites the file's spelling", () => {
     load("Row\ncollapsed:: true");
-    expect(setBlockProperty("r", "Collapsed", null)).toBeUndefined();
+    expect(setBlockProperty("r", "Collapsed", null)).toBe(true);
     expect(doc.byId.r.raw).toBe("Row");
     load("Row\nTine.Resolved:: true");
     setBlockProperty("r", "tine.resolved", null);
@@ -112,11 +112,11 @@ describe("setBlockProperty (non-cell callers) is unchanged", () => {
 
   it("a failed write inside an undo unit leaves no step and nothing dirty", () => {
     // The core adds to an Org drawer only before a whole `:END:` line. The
-    // callback returns undefined, and the unit wrote nothing.
+    // setter answers false, and the unit wrote nothing.
     const raw = "#+BEGIN_QUERY\n(and)\n#+END_QUERY\n:PROPERTIES:\n:ready: false\n:END: trailing";
     load(raw, "org");
     const result = withUndoUnit("query:breadcrumbs", ["Sheet"], () => setBlockProperty("r", "tine.breadcrumbs", "false"));
-    expect(result).toBeUndefined();
+    expect(result).toBe(false);
     expect(doc.byId.r.raw).toBe(raw);
     expect(undoTopTag()).toBeNull();
     expect(saveFixture.markDirty).not.toHaveBeenCalled();
