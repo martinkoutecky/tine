@@ -81,10 +81,10 @@ export function carryUnfinished(
 // ---------------------------------------------------------------------------
 // Move a day's notes to a page (D-20261111-CMDF, D-20261115-HELP)
 /** The blank placeholder of `page`'s body below a marked page header, which a
- *  move to the page's end drops ({@link lonePlaceholder}). None while the page
+ *  move or capture to the page's end drops ({@link lonePlaceholder}). None while the page
  *  holds text the store does not have yet (a sheet-cell or
  *  title draft: {@link draftPinned}): the bullet may be where it lands. */
-function destinationPlaceholder(page: string): string | null {
+export function destinationPlaceholder(page: string): string | null {
   const p = loadedPage(page);
   return p && !draftPinned(page) ? lonePlaceholder(foldMarkedPageHeader(p)?.rootIds ?? []) : null;
 }

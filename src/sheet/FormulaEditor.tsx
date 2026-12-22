@@ -308,17 +308,15 @@ function FormulaEditorPopup(props: { target: FormulaEditorTarget }): JSX.Element
     if (!h) return;
     const value = expr().trim();
     if (props.target.mode === "filter") {
-      if (h.kind === "block") setBlockProperty(h.id, "tine.filter", value ? encodeFormulaExpr(value) : null);
-      closeFormulaEditor();
+      if (h.kind === "block" && setBlockProperty(h.id, "tine.filter", value ? encodeFormulaExpr(value) : null)) closeFormulaEditor();
       return;
     }
 
     const formulaName = props.target.mode === "add" ? name().trim() : props.target.name ?? "";
     if (!formulaName) return;
     const key = `tine.formula.${formulaName}`;
-    if (h.kind === "block") setBlockProperty(h.id, key, encodeFormulaExpr(value));
-    else setPageProperty(h.name, key, encodeFormulaExpr(value));
-    closeFormulaEditor();
+    // A graph-wide rename or restore pauses writes: the typed formula then stays in its open window.
+    if (h.kind === "block" ? setBlockProperty(h.id, key, encodeFormulaExpr(value)) : setPageProperty(h.name, key, encodeFormulaExpr(value))) closeFormulaEditor();
   };
 
   onMount(() => {

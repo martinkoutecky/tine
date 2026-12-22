@@ -57,10 +57,11 @@ export function pageEditable(name: SlotName): boolean {
   return !!page && !pageReadOnly(page) && !page.guide && !pageFrozen(name);
 }
 
-/** {@link pageEditable} for a page home, {@link blockWritable} for a block home:
- * where a property panel, formula, schema or column width is written. */
+/** {@link pageEditable} for the page that holds the home: where a property panel,
+ * formula, schema or column width is written. */
 export function propertyHomeEditable(home: { kind: "block"; id: string } | { kind: "page"; name: string } | null): boolean {
-  return !!home && (home.kind === "block" ? blockWritable(home.id) : pageEditable(home.name));
+  const page = home?.kind === "block" ? doc.byId[home.id]?.page : home?.name;
+  return page !== undefined && pageEditable(page);
 }
 
 export function blockWritable(id: string): boolean {
@@ -71,9 +72,9 @@ export function blockWritable(id: string): boolean {
 /** Set/remove a block property on one block or a batch. Read-only and unchanged
  * blocks are skipped. Parser edits cost O(target bytes), the undo snapshot and
  * guarded save O(affected page bytes): one snapshot and store publication per
- * batch, one save notification per page. */
-export function setBlockProperty(target: string | readonly string[], key: string, value: string | null) {
-  applyBlockProperty(target, { kind: "property", key, value, exact: false });
+ * batch, one save notification per page. False: refused, nothing written. */
+export function setBlockProperty(target: string | readonly string[], key: string, value: string | null): boolean {
+  return applyBlockProperty(target, { kind: "property", key, value, exact: false });
 }
 
 /** Save an embed root's explicit override on its host, with one guarded page save if the raw changes. */
@@ -191,11 +192,12 @@ export function readPageProperty(pageName: string, key: string): string | null {
  *  remains intact if its last key clears; that invalid draft cannot save until
  *  its children move out. `header`: as {@link pagePropertyEdit}'s, by id
  *  (null: no header root; a header since deleted counts as none). */
-export function setPageProperty(pageName: SlotName, key: string, value: string | null, header?: string | null) {
+export function setPageProperty(pageName: SlotName, key: string, value: string | null, header?: string | null): boolean {
   const edit = pagePropertyEdit(pageName, key, value, header === undefined ? undefined : header ? doc.byId[header] ?? null : null);
-  if (!edit) return;
+  if (!edit) return pageWritable(pageName);
   if (propertyKeyIdentities([key])[0] === "title") noteTitleIdentityIntent(pageName);
   commitBlockEdit(`pageprop:${pageName}:${key}`, pageName, edit);
+  return true;
 }
 
 /** {@link setPageProperty}'s change alone, against the page as it stands

@@ -8,6 +8,7 @@ import { admitJournalDay, admitPageFile, journalAdmissionCurrent, reportPageLoad
 import { captureEmptyPage, queryBlockRaw } from "../convert";
 import { pageWritable } from "./properties";
 import { insertOutlineAfter, deleteBlock, ensureEmptyBlock } from "./blocks";
+import { destinationPlaceholder } from "./carry";
 import { withUndoUnit } from "../history";
 import { markDirty, flushPage, baseRevFor } from "../host/wiring";
 
@@ -157,17 +158,18 @@ async function captureOutlineInto(
   // was empty and got its own file during the gate.
   if ("target" in target ? !journalAdmissionCurrent(target) : target.file !== null && (page.id || null) !== target.file) return false;
   const prior = new Set(page.roots);
-  if (page.roots.length) {
+  const placeholder = destinationPlaceholder(written);
+  if (page.roots.length && !placeholder) {
     // Append after the last top-level block (end of the page).
     if (!insertOutlineAfter(page.roots[page.roots.length - 1], nodes)) return false;
   } else {
-    // Empty (or brand-new) page: seed its empty bullet as an anchor, append after
-    // it, then drop the anchor — reuses insertOutlineAfter's subtree creation
+    // Empty (or brand-new) page: append after its empty bullet, seeded here unless
+    // the page has it already, then drop the bullet — reuses insertOutlineAfter's subtree creation
     // rather than a bespoke root builder. One undo unit: the anchor/insert/delete
     // sequence used to push three undo entries, so one undo left the anchor + row
     // behind (Phase-6 review finding, validated).
     const seeded = withUndoUnit("capture", [written], () => {
-      const anchor = ensureEmptyBlock(written);
+      const anchor = placeholder ?? ensureEmptyBlock(written);
       if (!anchor) return false;
       markDirty(written, "insert-blocks");
       if (!insertOutlineAfter(anchor, nodes)) return false;

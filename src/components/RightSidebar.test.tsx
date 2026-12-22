@@ -75,26 +75,25 @@ it("keeps raw sidebar addresses for each card kind", () => {
   expect(ui.sidebarSurface({ kind: "query", scope: "graph", page: "", pageKind: "page" })).toBe("sidebar:query:graph");
 });
 
-it("reopens and searches each parked spelling even when collection keys collide", async () => {
+it("a second spelling of a page takes its card, and find searches the one shown", async () => {
   const dto = (name: string) => ({ ...page, name, title: name, blocks: [{ ...page.blocks[1], id: name, raw: "needle" }] });
   loadSingle(dto("foo"));
   const { root, dispose } = mount([], dto("Foo"));
-  vi.spyOn(ui, "sidebarItemKey").mockReturnValue("collision");
   try {
     ui.openSidebarTarget(fromRow({ name: "foo", pageKind: "page" }));
     ui.openSidebarTarget(fromRow({ name: "Foo", pageKind: "page" }));
-    for (const [first, second] of [["foo", "Foo"], ["Foo", "foo"]]) {
+    for (const first of ["foo", "Foo"]) {
       ui.openSidebarTarget(fromRow({ name: first, pageKind: "page" }));
       await Promise.resolve();
       const rows = [...root.querySelectorAll<HTMLElement>("[data-sidebar-surface]")];
-      const ids = [first, second].map(name => `sidebar:page:page:${name}`);
+      const ids = [`sidebar:page:page:${first}`];
       expect(rows.map(row => row.dataset.sidebarSurface)).toEqual(ids);
       expect(ui.rightSidebarFocusRequest()).toEqual({ surface: ids[0] });
       expect(rows[0].contains(document.activeElement)).toBe(true);
       openInPageFind();
       setInPageFindQuery("needle");
       expect(inPageFindMatches().map(m => [m.blockId, m.scopeId])).toEqual([
-        ["Foo", "main"], [first, ids[0]], [second, ids[1]],
+        ["Foo", "main"], [first, ids[0]],
       ]);
       closeInPageFind({ restoreFocus: false });
     }

@@ -100,8 +100,8 @@ function normalizeFirstLineCut(raw: string, cutAt: number): string {
     const after = right.slice(rightWs.length);
     // Punctuation that followed the tag closes up to the word before it, unless that is a marker,
     // a heading sign or a web address, which needs the space.
-    const closed = `${before}${after}${rest}`;
-    if (before && !rightWs && /^[,.;:!?]/.test(after) && !/:\/\/\S*$/.test(before) && readingOf(closed) === readingOf(`${before} ${after}${rest}`)) return closed;
+    const joined = `${before}${after}${rest}`;
+    if (before && !rightWs && /^[,.;:!?]/.test(after) && !/:\/\/\S*$/.test(before) && readingOf(joined) === readingOf(`${before} ${after}${rest}`)) return joined;
     if (before && after) line = `${before} ${after}`;
     else if (!before && left.length > 0 && after) line = `${left}${after}`;
     else line = `${before}${after}`;

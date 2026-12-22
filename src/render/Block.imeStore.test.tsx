@@ -5,7 +5,11 @@ import { editorIn, type EditorDriver } from "../tests/editorDriver";
 import * as clipboard from "../actions/clipboard";
 import { backend } from "../interface/backend";
 import { endEdit, startEditing } from "../document/editorController";
-import { loadedPage, redo, resetStore, setRaw, tryFreezeGraphRewrite, undo } from "../document";
+import { captureToPage, editingId, loadedPage, redo, resetStore, setRaw, tryFreezeGraphRewrite, undo } from "../document";
+import { bindTestHost } from "../document/host/wiring.test.support";
+import { installDiskHost } from "../diskHost.test.support";
+import { graphReads } from "../backends/graphForwards";
+import { openMockGraph } from "../backends/mockGraph";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { initParser } from "../text/parse";
@@ -278,4 +282,28 @@ it("a withheld paste says so when the clipboard cannot be read", async () => {
   await settle();
   expect(raws()).toEqual(["first ", "second"]);
   expect(toasts().map(toast => toast.message)).toEqual(["Couldn't read the clipboard"]);
+});
+
+it("a quick capture that arrives as a composition opens in the page's one empty bullet leaves the bullet and its editor", async () => {
+  const page = { id: "pages/Voice.md", rev: "r", name: "Voice", title: "Voice", kind: "page", format: "md", pre_block: null,
+    blocks: [{ id: "a", raw: "", collapsed: false, children: [] }] } as never;
+  const reads = graphReads(openMockGraph(new Map([["pages/Voice.md", "-\n"]])).read);
+  vi.spyOn(backend(), "resolvePage").mockImplementation(reads.resolvePage);
+  vi.spyOn(backend(), "getPage").mockResolvedValue(page);
+  vi.spyOn(backend(), "getPageByPath").mockResolvedValue(page);
+  loadSingle({ name: "Elsewhere", title: "Elsewhere", kind: "page", id: "pages/Elsewhere.md", pre_block: null, blocks: [] });
+  let rev = 0;
+  installDiskHost(await bindTestHost(), { read: () => page, write: () => `w${++rev}` });
+  loadSingle(page);
+  startEditing("a");
+  const root = document.createElement("div"); document.body.append(root);
+  dispose = render(() => <For each={loadedPage("Voice")?.roots ?? []}>{id => <Block id={id} />}</For>, root);
+  const editor = editorIn(root);
+  editor.compositionStart(); // nothing composed yet: the store still holds a blank bullet
+  expect(await captureToPage("Voice", "- captured")).toBe(true);
+  expect(raws()).toEqual(["", "captured"]);
+  expect(editingId()).toBe("a");
+  compose(editor, "he");
+  expect(raws()).toEqual(["he", "captured"]);
+  await end(editor);
 });

@@ -7,9 +7,9 @@ import { knownIdentityAbsent } from "./text";
 /** Whether a reference can name a block by `id`: the core's one shape (`AuthoredId::parse`). */
 export { is_block_id as isBlockRefUuid } from "./interface/wasm/lsdoc_wasm.js";
 
-/** Whether the parser reads `text` as one bare `((id))` with an id a block can have. O(text), for a paste. */
+/** Whether the parser reads `text` as one bare `((id))` with an id a block can have. O(1): any other length is refused unread. */
 export function isBlockRefSyntax(text: string): boolean {
-  if (!text.startsWith("((") || !parserReady()) return false; // a long paste is not parsed
+  if (text.length !== 40 || !text.startsWith("((") || !parserReady()) return false;
   const [link, more] = (JSON.parse(parse_inline_json(text, false)) ?? []) as Inline[];
   return !more && link?.k === "link" && !link.label && link.url.type === "block_ref" && is_block_id(link.url.v);
 }

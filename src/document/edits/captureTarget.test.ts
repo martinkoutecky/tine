@@ -14,7 +14,7 @@ import { openMockGraph } from "../../backends/mockGraph";
 import { installDiskHost } from "../../diskHost.test.support";
 import { bindTestHost } from "../host/wiring.test.support";
 import { journalClock, journalTitle, localDayKey } from "../../journal";
-import { appendQueryBlock, appendToTodayJournal, captureToPage, installAliasDraftRouteHandler, loadFeed, loadedPage, resetStore } from "../index";
+import { appendQueryBlock, appendToTodayJournal, captureToPage, editingId, installAliasDraftRouteHandler, loadFeed, loadedPage, pinPageWhileDrafting, resetStore, startEditing, undo } from "../index";
 import { appendToSelectedJournalDay } from "./capture";
 import { admitJournalDay } from "../workingSet";
 import { doc } from "../model";
@@ -203,4 +203,33 @@ it("reads the graph's files through the core", async () => {
   const page = await backend().getPage("inbox", "page") as PageRead;
   expect(page.name).toBe("Inbox");
   expect(page.id).toBe("pages/Inbox.md");
+});
+
+/** Inbox on screen with one empty bullet, as an emptied page shows it. */
+async function openBlankInbox() {
+  await graph({ "pages/Inbox.md": "- earlier\n" });
+  loadSingle({ ...structuredClone(disk.get("pages/Inbox.md")!), blocks: [{ id: "blank", raw: "", collapsed: false, children: [] }] } as never);
+}
+const inboxRows = () => loadedPage("Inbox")!.roots.map(id => doc.byId[id].raw);
+
+it("a capture into a page open with its one empty bullet takes that bullet's place, as one undo step", async () => {
+  await openBlankInbox();
+  expect(await captureToPage("Inbox", "- first note")).toBe(true);
+  await vi.waitFor(() => expect(onDisk("pages/Inbox.md")).toEqual(["first note"]));
+  expect(inboxRows()).toEqual(["first note"]);
+  expect(undo()).toBe(true);
+  expect(inboxRows()).toEqual([""]);
+});
+
+// What an editor does while an input method composes: its page is pinned, and the store may still be blank.
+it("a capture that arrives while text is composed in the only bullet keeps that bullet and its editor", async () => {
+  await openBlankInbox();
+  startEditing("blank");
+  const release = pinPageWhileDrafting(() => "Inbox");
+  try {
+    expect(await captureToPage("Inbox", "- first note")).toBe(true);
+    expect(editingId()).toBe("blank");
+    expect(loadedPage("Inbox")!.roots[0]).toBe("blank");
+    expect(inboxRows()).toEqual(["", "first note"]);
+  } finally { release(); }
 });

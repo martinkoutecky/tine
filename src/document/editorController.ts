@@ -111,17 +111,16 @@ export function registerEditEntryGuard(guard: () => boolean): () => void {
   editEntryGuards.add(guard);
   return () => editEntryGuards.delete(guard);
 }
-// A property guard can commit its own draft. Never apply a plan based on the old rows.
-function planStillCurrent() {
-  if (!editEntryGuards.size) return true;
-  let changed = false;
-  const stop = onDocumentChange(() => { changed = true; });
-  try { return prepareEditEntry() && !changed; } finally { stop(); }
-}
-
-export function prepareEditEntry(): boolean {
-  for (const guard of editEntryGuards) if (!guard()) return false;
-  return true;
+/** Asks every open property draft to commit: `false` when one refuses. A guard can
+ *  commit its own draft, and a plan based on the old rows must never be applied, so a
+ *  caller that planned before asking goes on only at "same". */
+export function prepareEditEntry(): "same" | "changed" | false {
+  let answer: "same" | "changed" = "same";
+  const stop = editEntryGuards.size ? onDocumentChange(() => { answer = "changed"; }) : undefined;
+  try {
+    for (const guard of editEntryGuards) if (!guard()) return false;
+    return answer;
+  } finally { stop?.(); }
 }
 
 export interface HistoryEditorContext {
@@ -277,7 +276,7 @@ export function startEditing(id: string, offset: CaretPos = 0, owner: string | n
 
 /** Check before the synchronous document change. Apply after it, inside its original batch. */
 export function admitEditing(id: string, offset: CaretPos, surface: string | null, entry?: EditorFocusMissed["entry"]) {
-  return requestEditing(id, offset, null, surface, false, entry, planStillCurrent);
+  return requestEditing(id, offset, null, surface, false, entry, () => prepareEditEntry() === "same");
 }
 
 function requestEditing(
@@ -287,7 +286,7 @@ function requestEditing(
   surface: string | null = null,
   preserveHistoryRestore = false,
   entry: EditorFocusMissed["entry"] = "other",
-  admit = prepareEditEntry,
+  admit: () => unknown = prepareEditEntry,
 ) {
   // Even a refused newer request supersedes pending async navigation.
   editIntentRevision++;
