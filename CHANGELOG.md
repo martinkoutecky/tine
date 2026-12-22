@@ -11,7 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 ### Changed
 - When a block has a property on several lines, the last line is its value everywhere, and an edit in a table or panel changes all of its lines.
 - Renaming a table column to a name some rows already use, also as `due_date` beside `due-date`, now refuses and names where. A rename also follows the field in formulas, filters and grouping that spell it another way.
-- A table column named like one of Logseq's own properties, such as `Created At`, no longer writes that property.
+- A table column named like one of Logseq's own properties, such as `Created At`, no longer adds that property to a row that does not have it.
 - Enter inside a closed `#+BEGIN_…` box, such as a note, tip or quote, adds a line to the box instead of splitting the block, as in Logseq. A box directly under a list item's text still splits.
 - Joining a block into the one above keeps its recorded clock times.
 - Setting a property in an Org block that starts with a quote now works, and no longer moves `SCHEDULED:` or `DEADLINE:` lines out of the text.
@@ -20,7 +20,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - A page file that starts with a byte order mark reads its first block or title correctly and keeps the mark.
 - A block that follows a definition list stays its own block when the page is read again: saving the edited list puts an empty line between them. If the next block is itself a definition, it can still be swallowed.
 - Tine's own properties, a PDF page's `file-path` and page fields in query cards are found in every spelling, such as `file_path::`.
-- Text being composed in a code block, for example by a voice keyboard, no longer replaces the whole block when the block changes elsewhere meanwhile, such as when it gets an `id::`. If the code itself changed, the text is kept as a draft with a message.
+- Text being composed in a code block, for example by a voice keyboard, no longer replaces the whole block when the block changes elsewhere meanwhile, such as when it gets an `id::`. If Tine cannot find that code in the changed block, the text is kept as a draft with a message.
 - Text pasted while a word is being composed keeps its full-width brackets, and each refused paste offers its own text to copy.
 - Shift with any other modifier now opens a link in the right sidebar wherever plain Shift does, on a click and on Enter in the quick switcher. The middle button still opens a background tab. Before, Shift+Alt opened the other pane and Shift+Ctrl/Cmd acted like a plain click (GH #283, #438).
 - The sidebar of a published site lists journals newest first by date, whatever the title format.
@@ -40,7 +40,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - Only a code block marked exactly `calc` is a calculator, in the editor as in the page and in Logseq. `Calc` and `CALC` edit as code.
 - Find in page and copied text show a macro as you wrote it: `{{query (page "A,B")}}` no longer gains a space after the comma.
 - **Replace** in HTML or Hiccup draws the block again first and changes it only if exactly the highlighted word changes. Before, a word joined from two Hiccup strings could change another place, such as a link address, and a typed tag or quote could break the block. **Replace** now says it cannot replace such a match (GH #208).
-- Find in page no longer counts or replaces two things a block does not show: a second group of properties, and the lines of a PDF highlight after its first.
+- Find in page counts and replaces the property rows a block shows, including properties written further down in the block, and no longer the lines of a PDF highlight after its first.
 - HTML tables typed in a note, and tables written as Hiccup, show as tables in the app, in shared links, on published pages and in print. Before, their cells ran together as plain text. Column and row spans, header scope and alignment are kept; of a table's styles, only colours are.
 - An `@@html: …@@` snippet can no longer run scripts on a published page: scripts, event handlers such as `onclick`, and script links are removed. Tables, styles, inline SVG drawings and YouTube or Vimeo frames still come out. Page-wide tags (`<link>`, `<meta>`, `<base>`), plug-ins (`<object>`, `<embed>`) and drop-down lists (`<select>`) are left out too. A tag may still open in one snippet and close in a later one in the same block; one you leave open now ends with its block instead of swallowing the rest of the page.
 - Quick Capture uses less memory before first use: it is prepared the first time you open it, and from then on at launch. The **Keep Quick Capture ready** switch in Settings → Journals → Advanced controls this; to keep it off, switch it on and then off (UI-CAPTURE-FIRST-KEY).
