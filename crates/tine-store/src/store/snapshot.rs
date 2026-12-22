@@ -9,19 +9,13 @@ impl Store {
     /// day-index lookup. The provisional feed before the first publication
     /// uses the journal names discovered at open, as the first listing does.
     pub fn journal_feed_file(&self, day: Day) -> Option<PageId> {
-        let title = self.graph.current_journal_format().title(day.date());
-        let holds_day = |winner: &PageEntry| {
-            winner.kind == PageKind::Journal && winner.date_key == Some(day.ordinal())
-        };
-
         let snapshot = self.changes.snapshot.read().unwrap().clone();
         let active = if let Some(snapshot) = snapshot {
             snapshot.names.journal_feed_active(day)
         } else {
-            self.graph
-                .find_claimants(&title, PageKind::Journal)
-                .first()
-                .is_none_or(holds_day)
+            let title = self.graph.current_journal_format().title(day.date());
+            let listed = self.indexed_claimant(&title, PageKind::Journal, None);
+            tine_names::Claims::keeps_feed_day(listed.as_ref(), day)
         };
         active.then(|| self.day_file_or_proposal(day))
     }

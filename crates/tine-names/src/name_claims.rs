@@ -1,7 +1,7 @@
 use crate::claims::{text_lookup, ClaimLookup};
 use crate::identity::{compare_page_claimants, Day, FileId, PageEntry, PageId, PageKind};
 use crate::{AliasClaims, RealPageOwners};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 use tine_base::key_fold::{page_key, FoldedKey};
@@ -597,20 +597,41 @@ impl Claims {
             .find(|entry| holds(entry))
     }
 
-    /// Winning physical claimant for `day` if its formatted title's across-kind
-    /// winner holds `day` (for the journals feed).
+    /// Whether `winner`, the claimant that wins `day`'s formatted title, leaves
+    /// `day` in the journals feed: nothing claims the title, or a journal of that day.
+    pub fn keeps_feed_day(winner: Option<&PageEntry>, day: Day) -> bool {
+        winner.is_none_or(|e| e.kind == PageKind::Journal && e.date_key == Some(day.ordinal()))
+    }
+
+    /// [`Self::keeps_feed_day`] for the published across-kind winner of `day`'s title.
     pub fn journal_feed_active(&self, day: Day) -> bool {
         let title = self.format.title(day.date());
-        let holds_day = |winner: &PageEntry| {
-            winner.kind == PageKind::Journal && winner.date_key == Some(day.ordinal())
-        };
-        self.physical
-            .bucket_raw(&title, PageKind::Page)
-            .first()
+        let winner = [PageKind::Page, PageKind::Journal]
             .into_iter()
-            .chain(self.physical.bucket_raw(&title, PageKind::Journal).first())
-            .min_by(|a, b| compare_page_claimants(&self.config.journals_dir, a, b))
-            .is_none_or(holds_day)
+            .filter_map(|kind| self.physical.bucket_raw(&title, kind).first())
+            .min_by(|a, b| compare_page_claimants(&self.config.journals_dir, a, b));
+        Self::keeps_feed_day(winner, day)
+    }
+
+    /// Days written in `names` that no ordinary page file, and no alias declared
+    /// outside the journals directory, claims under any of their spellings.
+    /// O(names) plus indexed lookups per date; no document or disk scan.
+    pub fn referenced_days<'a>(&self, names: impl Iterator<Item = &'a str>) -> BTreeSet<Day> {
+        let journals = &self.config.journals_dir;
+        let ordinary = |spelling: String| {
+            let key = page_key(&spelling);
+            let owners = || self.alias_declarers_raw(key.as_str(), None).into_iter();
+            self.winner_by_key(key.as_str(), PageKind::Page).is_some()
+                || owners().any(|id| !tine_config::layout::contains(journals, id.as_str()))
+        };
+        names
+            .filter_map(|name| self.format.parse_written(name))
+            .filter(|&date| {
+                let mut spellings = self.format.spellings(date).into_iter();
+                !ordinary(self.format.title(date)) && !spellings.any(ordinary)
+            })
+            .map(Day::from_date)
+            .collect()
     }
 
     /// Physical conflict buckets (more than one claimant across kinds).

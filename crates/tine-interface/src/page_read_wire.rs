@@ -162,11 +162,11 @@ pub fn journal_feed_page(
             journals::feed_from_index(source, view, limit, before, through, include_references)
         }
     }?;
-    if limit > 0
-        && before.is_none()
-        && feed.pages.first().and_then(|page| page.day) != Some(feed.as_of_day)
+    let first = feed.pages.first().and_then(|page| page.day);
+    if let Some(day) =
+        Day::missing_feed_head(feed.as_of_day, first).filter(|_| limit > 0 && before.is_none())
     {
-        let as_of = Day::from_ordinal(feed.as_of_day)
+        let as_of = Day::from_ordinal(day)
             .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e.to_string()))?;
         match get_journal_day(source, as_of) {
             Ok(PagePathAnswer {

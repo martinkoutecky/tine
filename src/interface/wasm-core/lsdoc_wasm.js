@@ -1983,6 +1983,17 @@ function __tine_raw_mime_from_path(path) {
 }
 
 /**
+ * Same head selection for a held feed as for a fresh page.
+ * @param {number} today
+ * @param {number | null} [first]
+ * @returns {number | undefined}
+ */
+function __tine_raw_missing_feed_head(today, first) {
+    const ret = wasm.missing_feed_head(today, isLikeNone(first) ? Number.MAX_SAFE_INTEGER : (first) >> 0);
+    return ret === Number.MAX_SAFE_INTEGER ? undefined : ret;
+}
+
+/**
  * Non-empty namespace ancestor prefixes of `name` in ascending length order
  * (`tine_names::namespace_prefixes`).
  * @param {string} name
@@ -3527,6 +3538,7 @@ export const logbook_apply_marker_transition = __tineGuard("logbook_apply_marker
 export const logbook_info_json = __tineGuard("logbook_info_json", __tine_raw_logbook_info_json);
 export const lsdoc_tag = __tineGuard("lsdoc_tag", __tine_raw_lsdoc_tag);
 export const mime_from_path = __tineGuard("mime_from_path", __tine_raw_mime_from_path);
+export const missing_feed_head = __tineGuard("missing_feed_head", __tine_raw_missing_feed_head);
 export const namespace_ancestors = __tineGuard("namespace_ancestors", __tine_raw_namespace_ancestors);
 export const nested_reference_ranges = __tineGuard("nested_reference_ranges", __tine_raw_nested_reference_ranges);
 export const ordered_list_glyph = __tineGuard("ordered_list_glyph", __tine_raw_ordered_list_glyph);

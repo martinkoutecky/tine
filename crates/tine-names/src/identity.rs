@@ -29,6 +29,11 @@ impl Day {
         Self(date.ordinal_key())
     }
 
+    /// Which day must be supplied ahead of this first journal row?
+    pub fn missing_feed_head(as_of: i64, first: Option<i64>) -> Option<i64> {
+        (first != Some(as_of)).then_some(as_of)
+    }
+
     /// Decode and validate a `yyyymmdd` ordinal at a command or record boundary.
     pub fn from_ordinal(ordinal: i64) -> Result<Self, Invalid> {
         JournalDate::try_from_ordinal(ordinal)

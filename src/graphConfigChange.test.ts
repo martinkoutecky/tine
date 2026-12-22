@@ -86,9 +86,9 @@ describe("config-derived state has one producer", () => {
     const before = graphEpoch();
     applyGraphConfigChange({ binding_generation: captureBinding().backendGeneration, meta: { ...meta, file_name_format: "triple-lowbar" } as GraphMeta });
     expect(graphEpoch()).toBeGreaterThan(before);
-    expect(linkTargetName("file", "./a.b.org", "ab", true)).toBe("a.b");
+    expect(linkTargetName({ k: "link", full: "", url: { type: "file", v: "./a.b.org" }, label: [{ k: "plain", text: "ab" }] }, true)).toBe("a.b");
     applyGraphConfigChange({ binding_generation: captureBinding().backendGeneration, meta: { ...meta, file_name_format: "legacy" } as GraphMeta });
-    expect(linkTargetName("file", "./a.b.org", "ab", true)).toBe("a/b");
+    expect(linkTargetName({ k: "link", full: "", url: { type: "file", v: "./a.b.org" }, label: [{ k: "plain", text: "ab" }] }, true)).toBe("a/b");
   });
 
   it("graph open and live change share the producer (source guard, I-12)", () => {

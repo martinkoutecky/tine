@@ -12,7 +12,7 @@ import { graphRewriteFrozen, tryFreezeGraphRewrite } from "./graphRewriteState";
 import { pushToast } from "../toasts";
 import { showRewriteRefusal } from "../renameRefusal";
 import { pageIdentityKey } from "../pageIdentity";
-import type { RenameReport, RenamedPage, RenameProbeText, TouchedPage } from "../interface/ipc.gen";
+import type { RenameReport, RenameProbeText } from "../interface/ipc.gen";
 import { graphMeta, setGraphMeta } from "../graphSession";
 import { favoritesPublished } from "../favorites";
 import { activeElement, isHTMLElementNode } from "../windowRealm";
@@ -167,7 +167,7 @@ async function refreshAfterRename(from: string, target: PageLocation | undefined
  * to a file other than the one that moved; nothing is inferred from loaded
  * pages or name prefixes.
  * O(map) to build, O(1) per view. */
-export function followRename(renamed: readonly RenamedPage[]): PageFollower {
+export function followRename(renamed: Readonly<RenameReport["renamed"]>): PageFollower {
   const byKey = new Map(renamed.map((page) => [pageIdentityKey(page.from), page]));
   return (view) => {
     const page = byKey.get(pageIdentityKey(view.name));
@@ -239,7 +239,7 @@ function pageTexts(name: string): RenameProbeText[] {
  * page leaves the working set under its old name; the caller opens the new
  * one. Rewritten pages are returned for reload. Their undo is dropped either
  * way: replaying it would restore the pre-rename text. */
-function forgetMovedPages(touched: readonly TouchedPage[]): { name: string; path: string }[] {
+function forgetMovedPages(touched: Readonly<RenameReport["touched"]>): { name: string; path: string }[] {
   const reloads: { name: string; path: string }[] = [];
   const loadedByPath = new Map<string, (typeof doc.pages)[number]>();
   for (const page of doc.pages) {

@@ -77,6 +77,11 @@ pub struct PageInventoryEntryWire {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub link: Option<LinkWire>,
+    /// What a stored page route of this name opens, sent only when it differs
+    /// from what a `[[name]]` link opens.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub persisted: Option<LinkWire>,
     /// Listed only because a listed name lies under it (`n` for `n/y`):
     /// sent only when true. The namespace views read it; none re-derives
     /// prefixes.
@@ -125,21 +130,24 @@ pub struct LinkWire {
 
 /// One inventory row in its wire shape.
 pub fn entry_wire(entry: &Row) -> PageInventoryEntryWire {
+    let wire = |name: &str, journal| LinkWire {
+        name: name.to_owned(),
+        kind: if journal { "journal" } else { "page" },
+    };
+    let (link, persisted) = (entry.link.as_ref(), entry.persisted.as_ref());
     PageInventoryEntryWire {
         key: tine_names::page_key(&entry.name).into_string(),
         name: entry.name.clone(),
         is_journal: entry.is_journal,
         day: entry.day.map(Day::ordinal),
         target: ResolvedWire::from(&entry.target),
-        link: entry.link.as_ref().map(|link| LinkWire {
-            name: link.name.clone(),
-            kind: if link.is_journal { "journal" } else { "page" },
-        }),
+        link: link.map(|to| wire(&to.name, to.is_journal)),
+        persisted: persisted.map(|to| wire(&to.name, to.is_journal)),
         namespace_parent: entry.namespace_parent,
-        parent: entry.parent.as_ref().map(|parent| LinkWire {
-            name: parent.name.clone(),
-            kind: if parent.is_journal { "journal" } else { "page" },
-        }),
+        parent: entry
+            .parent
+            .as_ref()
+            .map(|to| wire(&to.name, to.is_journal)),
         namespace_day: entry.namespace_day,
         empty_alias: false,
         not_namespace: entry.name.contains('/') && !tine_names::is_namespace_name(&entry.name),
@@ -248,6 +256,7 @@ mod tests {
                 id: "pages/X.md".into(),
             },
             link: None,
+            persisted: None,
             namespace_parent: false,
             parent: None,
             namespace_day: false,

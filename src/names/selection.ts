@@ -2,7 +2,7 @@ import { absentLinkIsJournal } from "../journal";
 import { resolveName } from "../nameIndex";
 import { resolvedTarget } from "../pageIndex";
 import type { PageKind, PageRead } from "../types";
-import { canonicalDisplay, canonicalLink, isGuide, ownerFileOf } from "./inventory";
+import { canonicalDisplay, canonicalLink, isGuide, ownerFileOf, writtenDestination } from "./inventory";
 import type {
   BrandedPageTarget, CaptureAction, CaptureCommand, FileTarget,
   FilterAddress, IntentBrand, LoadedSlotLike, MissingTargetDisposition,
@@ -34,8 +34,7 @@ export function fromRow(row: RowInput): BrandedPageTarget & { block?: string; bl
  *  journals, selected days and Guide routes retain their identity. Keyed O(1). */
 export function resolveForPlacement(target: BrandedPageTarget): BrandedPageTarget {
   if (target.pageKind !== "page" || target.path || isGuide(target.name)) return target;
-  let { name, kind } = canonicalLink(target.name);
-  if (kind === "page" && name !== target.name) ({ name, kind } = canonicalLink(name));
+  const { name, kind } = "written" in target && target.written ? writtenDestination(target.name) : canonicalLink(target.name);
   return brandTarget({ name, pageKind: kind });
 }
 

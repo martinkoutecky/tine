@@ -70,6 +70,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - A page link in the HTML export whose text is a date such as `2026-11-04` links that journal day. Under journal title and filename formats that read the same digits differently, a journal's own title opens its own day in the HTML export and through a copied `tine://page/…` address.
 
 ### Fixed
+- When two page files have titles that differ only in capitals (`low` and `Low`), opening the page from a favorite, tab or sidebar now shows the title of the file that opens, not the other file's.
 - In simple query collections (`[…]`, `#{…}`, `(…)`), `;` comments and `#_` discarded items are not read as page names, duplicate set items, `::` keywords, unreadable numbers (such as `2024-01-01` and `2026Plan`), and metadata on numeric-leading items (such as `^:x 1:30`) are refused, and trailing display option maps split cleanly after `#tag` queries.
 - Renaming a page referenced in a simple query macro now keeps `#_` discarded operands and non-symbol metadata forms intact (while letting sibling macros follow), preserves distinct numeric spellings such as `01` vs `1`, and quotes or brackets renamed operands that EDN would otherwise misread (such as `#[[_foo]]`, `"a]b"`, `"01"`, `"true"`, `"nil"`, `"a;b"`, and `"2026Plan"`).
 - Save-driven refresh rounds no longer wait for a pending named template lookup while still counting the template picker read until it settles.

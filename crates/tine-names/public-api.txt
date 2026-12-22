@@ -19,8 +19,10 @@ pub fn tine_names::Claims::conflict_groups(&self, core::option::Option<&[alloc::
 pub fn tine_names::Claims::format(&self) -> &tine_config::date::JournalFormat
 pub fn tine_names::Claims::is_canonical(&self, &tine_names::identity::PageEntry) -> bool
 pub fn tine_names::Claims::journal_feed_active(&self, tine_names::identity::Day) -> bool
+pub fn tine_names::Claims::keeps_feed_day(core::option::Option<&tine_names::identity::PageEntry>, tine_names::identity::Day) -> bool
 pub fn tine_names::Claims::new(std::path::PathBuf, alloc::sync::Arc<tine_config::Config>, alloc::sync::Arc<tine_config::date::JournalFormat>, alloc::sync::Arc<tine_names::PhysicalClaims>, tine_names::RealPageOwners, tine_names::AliasClaims, alloc::sync::Arc<alloc::vec::Vec<(tine_names::identity::FileId, alloc::string::String)>>) -> Self
 pub fn tine_names::Claims::physical(&self) -> &alloc::sync::Arc<tine_names::PhysicalClaims>
+pub fn tine_names::Claims::referenced_days<'a>(&self, impl core::iter::traits::iterator::Iterator<Item = &'a str>) -> alloc::collections::btree::set::BTreeSet<tine_names::identity::Day>
 pub fn tine_names::Claims::simulate_owners(&self, &str) -> tine_names::ClaimsOverlay
 pub fn tine_names::Claims::unreadable(&self) -> &alloc::sync::Arc<alloc::vec::Vec<(tine_names::identity::FileId, alloc::string::String)>>
 pub fn tine_names::Claims::unreadable_reason(&self, &str) -> core::option::Option<&str>
@@ -315,6 +317,7 @@ impl tine_names::identity::Day
 pub fn tine_names::identity::Day::date(self) -> tine_config::date::JournalDate
 pub fn tine_names::identity::Day::from_date(tine_config::date::JournalDate) -> Self
 pub fn tine_names::identity::Day::from_ordinal(i64) -> core::result::Result<Self, tine_names::identity::Invalid>
+pub fn tine_names::identity::Day::missing_feed_head(i64, core::option::Option<i64>) -> core::option::Option<i64>
 pub fn tine_names::identity::Day::ordinal(self) -> i64
 pub fn tine_names::identity::Day::today() -> Self
 impl core::clone::Clone for tine_names::identity::Day
@@ -419,6 +422,8 @@ pub fn tine_names::identity::PageEntry::rel_path_str(&self) -> &str
 pub fn tine_names::identity::PageEntry::source_format(&self) -> core::option::Option<tine_base::format::Format>
 impl core::clone::Clone for tine_names::identity::PageEntry
 pub fn tine_names::identity::PageEntry::clone(&self) -> tine_names::identity::PageEntry
+impl core::convert::From<&tine_names::identity::PageEntry> for tine_names::target::LinkDestination
+pub fn tine_names::target::LinkDestination::from(&tine_names::identity::PageEntry) -> Self
 impl core::fmt::Debug for tine_names::identity::PageEntry
 pub fn tine_names::identity::PageEntry::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl serde_core::ser::Serialize for tine_names::identity::PageEntry
@@ -1128,6 +1133,8 @@ pub fn tine_names::target::LinkDestination::clone(&self) -> tine_names::target::
 impl core::cmp::Eq for tine_names::target::LinkDestination
 impl core::cmp::PartialEq for tine_names::target::LinkDestination
 pub fn tine_names::target::LinkDestination::eq(&self, &tine_names::target::LinkDestination) -> bool
+impl core::convert::From<&tine_names::identity::PageEntry> for tine_names::target::LinkDestination
+pub fn tine_names::target::LinkDestination::from(&tine_names::identity::PageEntry) -> Self
 impl core::fmt::Debug for tine_names::target::LinkDestination
 pub fn tine_names::target::LinkDestination::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_names::target::LinkDestination
@@ -1195,6 +1202,7 @@ pub tine_names::target::Row::name: alloc::string::String
 pub tine_names::target::Row::namespace_day: bool
 pub tine_names::target::Row::namespace_parent: bool
 pub tine_names::target::Row::parent: core::option::Option<tine_names::target::LinkDestination>
+pub tine_names::target::Row::persisted: core::option::Option<tine_names::target::LinkDestination>
 pub tine_names::target::Row::target: tine_names::target::Target
 impl core::clone::Clone for tine_names::target::Row
 pub fn tine_names::target::Row::clone(&self) -> tine_names::target::Row
@@ -1407,8 +1415,10 @@ pub fn tine_names::Claims::conflict_groups(&self, core::option::Option<&[alloc::
 pub fn tine_names::Claims::format(&self) -> &tine_config::date::JournalFormat
 pub fn tine_names::Claims::is_canonical(&self, &tine_names::identity::PageEntry) -> bool
 pub fn tine_names::Claims::journal_feed_active(&self, tine_names::identity::Day) -> bool
+pub fn tine_names::Claims::keeps_feed_day(core::option::Option<&tine_names::identity::PageEntry>, tine_names::identity::Day) -> bool
 pub fn tine_names::Claims::new(std::path::PathBuf, alloc::sync::Arc<tine_config::Config>, alloc::sync::Arc<tine_config::date::JournalFormat>, alloc::sync::Arc<tine_names::PhysicalClaims>, tine_names::RealPageOwners, tine_names::AliasClaims, alloc::sync::Arc<alloc::vec::Vec<(tine_names::identity::FileId, alloc::string::String)>>) -> Self
 pub fn tine_names::Claims::physical(&self) -> &alloc::sync::Arc<tine_names::PhysicalClaims>
+pub fn tine_names::Claims::referenced_days<'a>(&self, impl core::iter::traits::iterator::Iterator<Item = &'a str>) -> alloc::collections::btree::set::BTreeSet<tine_names::identity::Day>
 pub fn tine_names::Claims::simulate_owners(&self, &str) -> tine_names::ClaimsOverlay
 pub fn tine_names::Claims::unreadable(&self) -> &alloc::sync::Arc<alloc::vec::Vec<(tine_names::identity::FileId, alloc::string::String)>>
 pub fn tine_names::Claims::unreadable_reason(&self, &str) -> core::option::Option<&str>
@@ -1438,6 +1448,7 @@ impl tine_names::identity::Day
 pub fn tine_names::identity::Day::date(self) -> tine_config::date::JournalDate
 pub fn tine_names::identity::Day::from_date(tine_config::date::JournalDate) -> Self
 pub fn tine_names::identity::Day::from_ordinal(i64) -> core::result::Result<Self, tine_names::identity::Invalid>
+pub fn tine_names::identity::Day::missing_feed_head(i64, core::option::Option<i64>) -> core::option::Option<i64>
 pub fn tine_names::identity::Day::ordinal(self) -> i64
 pub fn tine_names::identity::Day::today() -> Self
 impl core::clone::Clone for tine_names::identity::Day
@@ -1577,6 +1588,8 @@ pub fn tine_names::target::LinkDestination::clone(&self) -> tine_names::target::
 impl core::cmp::Eq for tine_names::target::LinkDestination
 impl core::cmp::PartialEq for tine_names::target::LinkDestination
 pub fn tine_names::target::LinkDestination::eq(&self, &tine_names::target::LinkDestination) -> bool
+impl core::convert::From<&tine_names::identity::PageEntry> for tine_names::target::LinkDestination
+pub fn tine_names::target::LinkDestination::from(&tine_names::identity::PageEntry) -> Self
 impl core::fmt::Debug for tine_names::target::LinkDestination
 pub fn tine_names::target::LinkDestination::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_names::target::LinkDestination
@@ -1646,6 +1659,8 @@ pub fn tine_names::identity::PageEntry::rel_path_str(&self) -> &str
 pub fn tine_names::identity::PageEntry::source_format(&self) -> core::option::Option<tine_base::format::Format>
 impl core::clone::Clone for tine_names::identity::PageEntry
 pub fn tine_names::identity::PageEntry::clone(&self) -> tine_names::identity::PageEntry
+impl core::convert::From<&tine_names::identity::PageEntry> for tine_names::target::LinkDestination
+pub fn tine_names::target::LinkDestination::from(&tine_names::identity::PageEntry) -> Self
 impl core::fmt::Debug for tine_names::identity::PageEntry
 pub fn tine_names::identity::PageEntry::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl serde_core::ser::Serialize for tine_names::identity::PageEntry
@@ -1804,6 +1819,7 @@ pub tine_names::Row::name: alloc::string::String
 pub tine_names::Row::namespace_day: bool
 pub tine_names::Row::namespace_parent: bool
 pub tine_names::Row::parent: core::option::Option<tine_names::target::LinkDestination>
+pub tine_names::Row::persisted: core::option::Option<tine_names::target::LinkDestination>
 pub tine_names::Row::target: tine_names::target::Target
 impl core::clone::Clone for tine_names::target::Row
 pub fn tine_names::target::Row::clone(&self) -> tine_names::target::Row

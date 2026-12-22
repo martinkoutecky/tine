@@ -48,8 +48,12 @@ function readRowForWritten(name: string, key: string): PageInventoryEntryWire | 
 /** Where a written link `[[name]]` opens over the held inventory (store's `link`
  *  or Rust's `absent_link_is_journal` on unlisted names). Keyed O(1), no IPC. */
 export function writtenDestination(name: string): { readonly name: string; readonly kind: PageKind } {
-  const key = pageIdentityKey(name);
-  const row = readRowForWritten(name, key);
+  return inventoryOpening(name, "written");
+}
+
+function inventoryOpening(name: string, mode: "written" | "persisted"): { readonly name: string; readonly kind: PageKind } {
+  const row = readRowForWritten(name, pageIdentityKey(name));
+  if (mode === "persisted" && row?.persisted) return row.persisted;
   if (row) {
     return row.link ?? {
       name: !row.is_journal && row.target.kind === "absent" ? name : row.name,
@@ -94,20 +98,7 @@ export function canonicalDisplay(name: string): string {
 /** Canonical destination `{ name, kind }` for an ordinary named route. Keyed O(1). */
 export function canonicalLink(name: string): { readonly name: string; readonly kind: PageKind } {
   if (!hasPageInventory()) return { name, kind: "page" };
-  const key = pageIdentityKey(name);
-  const answer = readInventoryKey(key);
-  const entry = answer?.pages.get(key) ?? answer?.journals.get(key);
-  if (entry?.target.kind === "existing") {
-    const id = ownerFileOf(entry.target);
-    return {
-      name: (id === undefined ? undefined : answer?.nameById.get(id)) ?? entry.name,
-      kind: entry.is_journal ? "journal" : "page",
-    };
-  }
-  if (entry?.target.kind === "alias" && !entry.link) {
-    return { name: canonicalDisplay(name), kind: "page" };
-  }
-  return writtenDestination(name);
+  return inventoryOpening(name, "persisted");
 }
 
 /** Typed entity opening spelling: preserves an absent day's safe opening spelling. O(1). */

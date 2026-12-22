@@ -37,6 +37,10 @@
       "is_journal": false,
       "key": "foo",
       "name": "foo",
+      "persisted": {
+        "kind": "page",
+        "name": "Foo"
+      },
       "target": {
         "id": "pages/Foo.markdown",
         "kind": "existing",

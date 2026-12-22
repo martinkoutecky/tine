@@ -92,8 +92,12 @@ impl WholeGraph {
                 .map(|entry| inv.row(Subject::Physical(&entry)))
                 .collect(),
             InventoryScope::ReferencedJournals => {
-                let mut entries: Vec<_> = self
-                    .referenced_journal_days()
+                let names = self.graph.explicit_reference_names().inspect(|_| {
+                    #[cfg(feature = "test-faults")]
+                    tine_base::cost_counters::journal_reference_visit();
+                });
+                let days = self._snapshot.names.referenced_days(names);
+                let mut entries: Vec<_> = days
                     .into_iter()
                     .map(|day| inv.row(Subject::ReferencedDay(day)))
                     .collect();

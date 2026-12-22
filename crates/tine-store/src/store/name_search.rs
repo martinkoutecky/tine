@@ -2,47 +2,6 @@
 use super::*;
 
 impl WholeGraph {
-    /// Referenced journal days from the published explicit-reference/alias
-    /// index, including days without a journal file. Ordinary date-named pages
-    /// and their aliases retain ordinary page identity. No document or disk
-    /// scan; O(R log D + date-name alias lookups), R indexed reference names,
-    /// D distinct referenced dates. Publications update the existing index.
-    pub(super) fn referenced_journal_days(&self) -> Vec<Day> {
-        let journals = &self.config.config.journals_dir;
-        self.graph
-            .explicit_reference_names()
-            .inspect(|_| {
-                #[cfg(feature = "test-faults")]
-                tine_base::cost_counters::journal_reference_visit();
-            })
-            .filter_map(|name| {
-                let date = self.journal_format.parse_written(name)?;
-                let title = self.journal_format.title(date);
-                let spellings =
-                    crate::query::journal_spelling_keys(&self.journal_format, date, &title);
-                if spellings.iter().any(|spelling| {
-                    self._snapshot
-                        .names
-                        .winner_in_bucket(spelling, PageKind::Page, None)
-                        .is_some()
-                        || self
-                            .graph
-                            .alias_owner_paths(tine_names::page_key(spelling).as_str(), None)
-                            .is_some_and(|owners| {
-                                owners
-                                    .iter()
-                                    .any(|owner| !tine_config::layout::contains(journals, owner))
-                            })
-                }) {
-                    return None;
-                }
-                Some(Day::from_date(date))
-            })
-            .collect::<std::collections::BTreeSet<_>>()
-            .into_iter()
-            .collect()
-    }
-
     /// Measurement-only count and owned payload bytes of ephemeral name keys.
     /// Includes ownership counts/names; persistent tree nodes and Arc headers
     /// are excluded. Open editor sessions are separate, lifetime-bound state.

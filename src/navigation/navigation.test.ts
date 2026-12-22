@@ -20,11 +20,12 @@ const entry = (name: string, target: PageInventoryEntryWire["target"]): PageInve
   ({ key: name.toLowerCase().normalize("NFC"), name, is_journal: false, day: null, target });
 const inventory: PageInventoryWire = { unreadable: [], entries: [
   entry("Real", { kind: "existing", id: "pages/Real.md", others: [] }),
-  entry("Short", { kind: "alias", owners: ["pages/Real.md"] }),
+  { ...entry("Short", { kind: "alias", owners: ["pages/Real.md"] }), link: { name: "Real", kind: "page" } },
   entry("Tine-guide/X", { kind: "alias", owners: ["pages/Real.md"] }),
   // Two files titled Twin/twin; the alias's declarer is the losing spelling, the lookup's winner is "Twin".
   entry("Twin", { kind: "existing", id: "pages/Twin.md", others: ["pages/twin2.md"] }),
-  { ...entry("Nick", { kind: "alias", owners: ["pages/twin2.md"] }), link: { name: "twin", kind: "page" } },
+  { ...entry("twin", { kind: "existing", id: "pages/Twin.md", others: ["pages/twin2.md"] }), persisted: { name: "Twin", kind: "page" } },
+  { ...entry("Nick", { kind: "alias", owners: ["pages/twin2.md"] }), link: { name: "twin", kind: "page" }, persisted: { name: "Twin", kind: "page" } },
 ] };
 
 // The table: the name a logical page name opens under (rule 1); every other name opens as given.
@@ -149,6 +150,10 @@ describe("open(target, where, opts)", () => {
     reset(false);
     open(fromRow({ name: "Nick", pageKind: "page" }), "tab");
     expect(short(tabRoute(P.paneRouter("main").tabs()[1]))).toBe("page:Twin");
+  });
+
+  it("a stored route under a losing spelling opens the winner's page name", () => {
+    expect(resolveForPlacement(fromRow({ name: "twin", pageKind: "page" })).name).toBe("Twin");
   });
 
   it("a block opened in the sidebar takes the opener's address whole", () => {

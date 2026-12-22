@@ -211,8 +211,8 @@ describe("page index: the one frontend name answerer", () => {
   it("keeps a real page's named route even if a retired empty-alias flag arrives", async () => {
     backendMock.pageInventory.mockResolvedValue(inventory(1,
       file("Machine Learning"),
-      { ...file("ML"), link: { name: "Machine Learning", kind: "page" }, empty_alias: true },
-      { ...file("2026-10-26"), link: { name: "Oct 26th, 2026", kind: "journal" } },
+      { ...file("ML"), link: { name: "Machine Learning", kind: "page" }, persisted: { name: "ML", kind: "page" }, empty_alias: true },
+      { ...file("2026-10-26"), link: { name: "Oct 26th, 2026", kind: "journal" }, persisted: { name: "2026-10-26", kind: "page" } },
     ));
     const { installPageIndex, linkTarget, navigationTarget, navigationName, resolvedTarget, ownerPath } = await load();
     installPageIndex();

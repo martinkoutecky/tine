@@ -1199,13 +1199,15 @@ fn with_journal_format<T>(
 #[wasm_bindgen]
 pub fn journal_day_json(name: &str, file_format: &str, title_format: &str) -> String {
     with_journal_format(file_format, title_format, |format| {
-        serde_json::to_string(
-            &format
-                .parse_written(name)
-                .map(|d| serde_json::json!({"y":d.year,"m":d.month,"d":d.day})),
-        )
-        .unwrap()
+        let day = (format.parse_written(name)).map(|d| (d.year, d.month, d.day));
+        serde_json::json!(day.map(|(y, m, d)| serde_json::json!({"y":y,"m":m,"d":d}))).to_string()
     })
+}
+
+/// Same head selection for a held feed as for a fresh page.
+#[wasm_bindgen]
+pub fn missing_feed_head(today: i32, first: Option<i32>) -> Option<i32> {
+    tine_names::Day::missing_feed_head(today.into(), first.map(i64::from)).map(|d| d as i32)
 }
 
 /// The kind of a link target nothing claims: `JournalFormat::absent_link_is_journal`.
