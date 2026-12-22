@@ -3,24 +3,6 @@
 //! binary, never graph data. Extraction failure logs and retains ordinary app
 //! startup. The four other shipped targets await native platform verification.
 
-#[cfg(target_os = "linux")]
-pub(crate) fn prepare(
-    context: &mut tauri::Context<tauri::Wry>,
-) -> Vec<tauri::utils::config::WindowConfig> {
-    context
-        .config_mut()
-        .app
-        .windows
-        .iter_mut()
-        .filter(|window| window.create)
-        .map(|window| {
-            let config = window.clone();
-            window.create = false;
-            config
-        })
-        .collect()
-}
-
 /// Extract the WebProcess extension and register it for every window built
 /// afterwards. Never returns an error: a failure logs and costs only the
 /// YouTube identity.
@@ -40,33 +22,6 @@ pub(crate) fn install_extension(app: &mut tauri::App) {
             app.manage(ExtensionDirectory(std::sync::Mutex::new(Some(dir))));
         }
         Err(error) => crate::debug::diag_private("youtube-identity-unavailable", error.to_string()),
-    }
-}
-
-/// Build the startup windows other than `main` (which `workspace_windows`
-/// builds). Call after `main`: a WebDriver session attaches to the first
-/// window the process creates, and every native journey assumes that is `main`.
-#[cfg(target_os = "linux")]
-pub(crate) fn create_windows(app: &mut tauri::App, windows: &[tauri::utils::config::WindowConfig]) {
-    // Never returns an error: Tauri panics on an error from `.setup` (I-22).
-    // A window the extension cannot accompany is retried without it, so
-    // YouTube identity is the only thing a failure here can cost.
-    for config in windows {
-        let build = |with_identity: bool| -> tauri::Result<()> {
-            let builder = tauri::WebviewWindowBuilder::from_config(app.handle(), config)?;
-            let builder = if with_identity {
-                configure(builder, app.handle())
-            } else {
-                builder
-            };
-            builder.build().map(|_| ())
-        };
-        if let Err(error) = build(true) {
-            crate::debug::diag_private("youtube-identity-window-failed", error.to_string());
-            if let Err(error) = build(false) {
-                crate::debug::diag_private("startup-window-failed", error.to_string());
-            }
-        }
     }
 }
 

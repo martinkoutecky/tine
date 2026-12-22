@@ -27,9 +27,14 @@ describe("OG-R3B startup ownership", () => {
     expect(lib, RULE).toContain("let show_generation = state.begin_capture_show()");
     expect(lib, RULE).toContain("state.pending_capture_show() == Some(show_generation)");
     expect(lib, RULE).toContain("slot.binding_generation == binding_generation");
-    expect(lib, RULE).toContain("capture_show_is_current(show_generation)");
-    expect(lib, RULE).toContain("activate_capture_window(&main_thread_app, show_generation)");
-    expect(lib, RULE).not.toContain("activate_capture_window(&main_thread_app);");
+    expect(lib, RULE).toContain("state.admit_capture(show_generation)");
+    // Every delayed window action (focus retry, unanswered-page fallback,
+    // close) goes through one helper that checks the current show first.
+    expect(lib, RULE).toContain("capture().generation == show");
+    expect(lib.match(/capture_later\(\s*(window\.app_handle\(\)|app),/g), RULE).toHaveLength(3);
+    expect(lib, RULE).toContain("await_capture_page(app, show)");
+    expect(lib, RULE).toContain("await_capture_page(&app, show)");
+    expect(lib, RULE).not.toContain("activate_capture_window(");
     expect(native("graph"), RULE).toContain("crate::complete_pending_capture_show");
   });
 });
