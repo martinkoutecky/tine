@@ -49,6 +49,7 @@ pub tine_store::host_seam::DayProposal::path: tine_names::identity::PageId
 pub struct tine_store::host_seam::HostStore<'a>(_)
 impl tine_store::host_seam::HostStore<'_>
 pub fn tine_store::host_seam::HostStore<'_>::admit_journal_proposal(&self, tine_names::identity::Day, &tine_names::identity::PageId) -> core::result::Result<core::option::Option<tine_store::host_seam::DayProposal>, tine_store::store::StoreError>
+pub fn tine_store::host_seam::HostStore<'_>::day_files(&self, tine_names::identity::Day) -> core::result::Result<alloc::vec::Vec<tine_names::identity::PageId>, tine_store::store::StoreError>
 pub fn tine_store::host_seam::HostStore<'_>::disk_spelling(&self, &tine_names::identity::PageId) -> core::option::Option<tine_names::identity::PageId>
 pub fn tine_store::host_seam::HostStore<'_>::identify_page(&self, &tine_names::identity::PageId, &dyn core::ops::function::Fn(&str) -> alloc::vec::Vec<(alloc::string::String, alloc::string::String)>) -> tine_store::host_seam::EntryIdentity
 pub fn tine_store::host_seam::HostStore<'_>::launch_parts(&self) -> (tine_store::root_binding::BoundDirectory, alloc::sync::Arc<tine_files::storage_diag::StorageCounters>)
@@ -542,6 +543,8 @@ pub fn tine_store::PageReadSource::serialize<__S>(&self, __S) -> core::result::R
 impl<'de> serde_core::de::Deserialize<'de> for tine_store::PageReadSource
 pub fn tine_store::PageReadSource::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub enum tine_store::store::PageRefusal
+pub tine_store::store::PageRefusal::DayFiles
+pub tine_store::store::PageRefusal::DayFiles::files: alloc::vec::Vec<alloc::string::String>
 pub tine_store::store::PageRefusal::Failed
 pub tine_store::store::PageRefusal::Failed::message: alloc::string::String
 pub tine_store::store::PageRefusal::InvalidTarget
@@ -1270,6 +1273,8 @@ pub fn tine_store::PageReadSource::serialize<__S>(&self, __S) -> core::result::R
 impl<'de> serde_core::de::Deserialize<'de> for tine_store::PageReadSource
 pub fn tine_store::PageReadSource::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub enum tine_store::PageRefusal
+pub tine_store::PageRefusal::DayFiles
+pub tine_store::PageRefusal::DayFiles::files: alloc::vec::Vec<alloc::string::String>
 pub tine_store::PageRefusal::Failed
 pub tine_store::PageRefusal::Failed::message: alloc::string::String
 pub tine_store::PageRefusal::InvalidTarget
