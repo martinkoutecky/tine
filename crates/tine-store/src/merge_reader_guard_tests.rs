@@ -40,6 +40,11 @@ const METHODS: &[(&str, Option<&str>, &str)] = &[
     ("contains", None, "set or range membership"),
     ("contains_key", None, "map"),
     ("copied", None, "iterator"),
+    (
+        "days",
+        Some("links"),
+        "the rename map's journal title format",
+    ),
     ("decoded", None, "writer: member name as written"),
     ("each_ref", None, "array"),
     ("emit", None, "acceptance: record emitted header intent"),

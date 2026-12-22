@@ -458,6 +458,17 @@ fn harvest(text: &str, out: &mut BTreeSet<String>) {
     }
 }
 
+/// The rename of `pairs`, each page's file moving with its name.
+fn moves(pairs: &[(String, String)]) -> tine_names::rename::RenameMap {
+    let mut config = tine_config::Config::default();
+    config.file_name_format = NAME_FORMAT;
+    let mut map = tine_names::rename::RenameMap::new(pairs.iter().cloned(), None);
+    for (old, new) in pairs {
+        map.move_unwritten(old, new, None, &config, |_| false);
+    }
+    map
+}
+
 /// The rename side: every occurrence `rename_rewrite` rewrites, one pass.
 fn renamed(text: &str, is_org: bool, candidates: &BTreeSet<String>) -> Vec<Occ> {
     let mut by_key: BTreeMap<String, String> = BTreeMap::new();
@@ -474,12 +485,7 @@ fn renamed(text: &str, is_org: bool, candidates: &BTreeSet<String>) -> Vec<Occ> 
         .map(|(i, k)| (by_key[k].clone(), format!("QQR{i}QQ")))
         .collect();
     let format = RenameFormat::new("pages/Page.md", crate::query_rename_macros());
-    let output = rename_rewrite(
-        text,
-        is_org,
-        &tine_names::rename::RenameMap::new(pairs, None),
-        format,
-    );
+    let output = rename_rewrite(text, is_org, &moves(&pairs), format);
     // A property key is respelled as OG writes keys (lower-cased; ruling Q1),
     // so sentinels are found ignoring ASCII case (same byte offsets).
     let folded = output.to_ascii_lowercase();
@@ -503,7 +509,7 @@ fn renamed(text: &str, is_org: bool, candidates: &BTreeSet<String>) -> Vec<Occ> 
 fn target_read(text: &str, is_org: bool, key: &str) -> bool {
     let rel = if is_org { "pages/p.org" } else { "pages/p.md" };
     let parsed = shared::parse_file(rel, text);
-    let renames = tine_names::rename::RenameMap::new([(key, "QQZQQ")], None);
+    let renames = moves(&[(key.to_owned(), "QQZQQ".to_owned())]);
     let may_hold = |raw: &str| raw.contains("{{") || (is_org && raw.contains("[[file:"));
     let format = RenameFormat::new("pages/Page.md", crate::query_rename_macros());
     if let Some(pre) = parsed.pre_block.as_deref() {
