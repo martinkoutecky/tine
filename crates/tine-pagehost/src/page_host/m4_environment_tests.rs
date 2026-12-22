@@ -780,7 +780,7 @@ fn m4_c6_withdraw_model_power_cuts_keep_page_or_conflict_payload() {
         }
         // Same primitives as withdraw: durable bounded chain, then atomic
         // no-replace move, with no post-move directory sync. The conflict
-        // directory differs only in spelling from ModelFs's pages chain.
+        // directory differs only in spelling from ModelFs's trash chain.
         fs.trash_move(PAGE, "conflict").result.unwrap();
         assert_eq!(fs.alpha(PAGE, false), None);
         assert_eq!(fs.files[&format!("trash/{PAGE}/conflict")].as_ref(), OLD);
