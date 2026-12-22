@@ -78,7 +78,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("code language source in %s", kin
         } else if (entry === "IME") {
           editor.compositionStart();
           editor.input(inserted, at + 4, { inputType: "insertCompositionText", data: "rust", isComposing: true });
-          expect(node("code").raw, "preedit stays local").toBe(raw);
+          expect(node("code").raw, "stored as composed, normalized at the end").toBe(inserted);
           editor.compositionEnd("rust");
           await Promise.resolve();
         } else editor.input(inserted, at + 4, entry === "plain input" ? { eventKind: "plain" } :

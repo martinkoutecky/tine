@@ -3,7 +3,7 @@ import { createEffect, createMemo, createSignal, For, Show, getOwner, onCleanup,
 import { Annotation, Compartment, EditorSelection, EditorState, StateEffect, StateField, type Transaction } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, keymap, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import { cursorLineDown, cursorLineUp, defaultKeymap } from "@codemirror/commands";
-import { annotationInfo, depthOf, finishPageHeaderEdit, isBlockMoving, nextVisible, node, pageByName, prevVisible, propertyEditorSession, type OutlineScope, type PendingEdit, blockNodeBinding, captureEditIntent, editingId, editingOwner, endEdit, noteSurfaceFocused, registerHistoryEditorTarget, takeCaretFor, takeHistoryEditorSelectionFor, type CaretPos } from "../document";
+import { annotationInfo, depthOf, finishPageHeaderEdit, historyReplaying, isBlockMoving, nextVisible, node, pageByName, prevVisible, propertyEditorSession, type OutlineScope, type PendingEdit, blockNodeBinding, captureEditIntent, editingId, editingOwner, endEdit, noteSurfaceFocused, registerHistoryEditorTarget, takeCaretFor, takeHistoryEditorSelectionFor, type CaretPos } from "../document";
 import { focusMountedEditor } from "./surfaceFocus";
 import { cm6CaretReveal } from "./cm6CaretReveal";
 import { cm6EmptyCaret } from "./cm6EmptyCaret";
@@ -107,8 +107,9 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
     v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: norm },
       selection: { anchor: limit(anchor), head: limit(head) }, annotations: projection.of(true) });
   };
-  const syncView = () => {
-    if (!view || updating || !current() || typing.active() || edit.recovery.held()) return;
+  const syncView = (ended = false) => {
+    // Redrawing under an open composition resets the keyboard: typing calls this when it ended. Undo and redo do not wait.
+    if (!view || updating || !current() || typing.active() && !ended && !historyReplaying() || edit.recovery.held()) return;
     const text = shown().replace(/\r\n?/g, "\n"), before = view.state.doc.toString(), s = view.state.selection.main;
     if (text !== before) showText(view, text, offsetThroughRewrite(before, text, s.anchor), offsetThroughRewrite(before, text, s.head));
     view.contentDOM.classList.toggle("code-edit", codeEditing());
@@ -135,18 +136,24 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
       ?? { viewPrev: () => prevVisible(props.id, scope), viewNext: () => nextVisible(props.id, scope) }),
   });
   const sheet = cell ? cm6SheetKeys(props.id, cell, commit, { format: () => format, calc: isCalc, code: () => code() !== null, hide: () => hiddenProperties, deleteSelection }) : null;
+  /** Insert at the caret, however late. Text CodeMirror still holds goes in first; the insertion would drop it (GH #767). */
+  const insertAtCaret = (text: string) => {
+    typing.beforeKey();
+    view!.dispatch(view!.state.replaceSelection(text), { userEvent: "input.paste", scrollIntoView: true });
+  };
   const assets = editorAssets({ id: props.id, element: () => view!.contentDOM, mounted: current, capture: !!capture,
     insert: markup => {
       if (!view) return;
-      view.dispatch(view.state.replaceSelection(markup), { userEvent: "input.paste", scrollIntoView: true });
+      insertAtCaret(markup);
       view.focus();
     },
   });
   const clipboard = editorClipboard({
     id: props.id, format: () => format, current, commit, stage, literal, assets, cell,
     sheet: !!cell && !cellHost().gridNestedBlock(props.id, cell), hide: () => hiddenProperties,
-    available: () => current() && !!view?.dom.isConnected && !typing.active(),
+    ready: () => current() && !!view?.dom.isConnected, composing: () => typing.active(),
     snapshot: () => {
+      typing.beforeKey();
       const s = view!.state.selection.main;
       return { text: view!.state.doc.toString(), from: s.from, to: s.to, hasFocus: view!.hasFocus };
     },
@@ -154,7 +161,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
       && view.state.selection.main.from === before.from && view.state.selection.main.to === before.to,
     apply: edit => view!.dispatch({ changes: { from: 0, to: view!.state.doc.length, insert: edit.text },
       selection: { anchor: edit.start, head: edit.end }, userEvent: "input.paste", scrollIntoView: true }),
-    insertLiteral: text => view!.dispatch(view!.state.replaceSelection(text), { userEvent: "input.paste", scrollIntoView: true }),
+    insertLiteral: insertAtCaret,
   });
   const completion = cm6Completions({ ...props, format, current, composing: () => typing.active(), literal, sheet: !!cell, view: () => view, visible, rawBeforeCommit: edit.rawBeforeCommit,
     stageDelete: (from, to) => deleteSelection(view!, from, to),
@@ -180,7 +187,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
     },
   });
   const typing = cm6Typing({ id: props.id, format, sheet: !!cell, current, view: () => view, commit, projection,
-    literal, scaffold: completion.scaffold, refresh: completion.refresh, pauseCompletion: completion.pause });
+    literal, sync: syncView, scaffold: completion.scaffold, refresh: completion.refresh, pauseCompletion: completion.pause });
   const formatting = cm6Formatting({ format, current, composing: typing.active, view: () => view, comment: () => void structure.commands["editor/comment"](),
     closeCompletion: completion.close, refreshCompletion: completion.refresh });
   const submitCapture = () => {
@@ -327,6 +334,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
         keymap.of([...defaultKeymap,
           // GH #986: macOS has Ctrl-p / Ctrl-n in defaultKeymap; Logseq binds them everywhere.
           { linux: "Ctrl-p", win: "Ctrl-p", run: cursorLineUp }, { linux: "Ctrl-n", win: "Ctrl-n", run: cursorLineDown }]), cm6EmptyCaret(),
+        EditorView.clipboardInputFilter.of(clipboard.engineInput),
         EditorView.domEventHandlers({
           focus: () => { noteSurfaceFocused(props.surface); registerCommandBridge(); return false; },
           blur: (event, v) => {
@@ -553,8 +561,9 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
     untrack(() => view?.dispatch({ effects: refreshPreview.of(null) }));
   });
   onCleanup(() => {
-    typing.dispose(); // first: it may still save a held composition, which needs the live editor
-    alive = false; clipboard.dispose(); removeCommandBridge?.(); removeKeys?.();
+    removeKeys?.(); // first: the last flush below must not run an Enter as a split
+    typing.dispose(); // needs the live editor
+    alive = false; clipboard.dispose(); removeCommandBridge?.();
     // Detaching Android's EditContext during blur blocks typing in the next
     // input. Let native focus finish moving before CM clears that context.
     if (view && "editContext" in view.contentDOM && view.contentDOM.editContext) queueMicrotask(() => view?.destroy());

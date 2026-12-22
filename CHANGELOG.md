@@ -90,6 +90,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - Global search does less work on graphs with many page headers: it skips simple property lists with numbers or commas (such as `tags:: tag1,tag2`) that do not contain the searched word, when the search is a word of plain letters.
 
 ### Fixed
+- While an input method or voice keyboard is still composing, the text on screen is now saved as you go, like typed text. Before, it was saved only when the keyboard finished or the editor closed, and could be lost (GH #767). Pasting while a word is still being composed no longer loses the pasted text.
+- On Android, text that a keyboard or dictation app copies and pastes in one step is no longer lost (internal: UI-GH767-PASTE-DURING-COMPOSITION).
+- On Android, the last word composed just before a pasted image, a pasted link or text pasted as plain text arrives in the block is no longer lost. After "Paste as link" the word stays and no link is made, as when you type meanwhile (internal: UI-GH767-PASTE-DURING-COMPOSITION).
 - Ticking a task or editing a field in a query or in Linked References never changes a different block when the page was changed outside Tine a moment before. This does not yet cover a scheduled or deadline picker that was already open (UI-RESULT-ROW-OUTLINE).
 - Leaving a sheet's page, closing its sidebar card, or removing the embed that shows it now clears its cell selection. Two cases still keep it: a block that holds two different embeds, and an embed in a page's header property. Delete, paste or typing could still change the sheet you had left (internal UI-SHEET-DEPARTURE).
 - Releasing a column line after leaving the sheet's page no longer resizes that sheet or selects a place there to insert a column (internal UI-SHEET-DEPARTURE).
