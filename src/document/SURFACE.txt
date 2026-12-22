@@ -147,6 +147,7 @@ isEditingId  # why: document owns the moved isEditingId entry; batch/unit-finish
 isLoaded
 isOwnNumberedList  # why: the menu, keyboard and bullet share the parsed own-numbered facet; batch-outline-list-type
 isSaving
+journalDraft  # why: the daily template owner's one observation of a drafted page before it appends; batch/step-template-early
 journalFeedDestination  # why: moved from navigation/routeTypes to document/dayDestination (F3); batch/unit-finish-19a-lower
 journalFeedTarget  # why: a feed slot retains the ordinal and path after releasing its body; batch-crate-names-R2d1
 journalSectionsPage  # why: seeded sections page DTO uses the canonical guarded-create boundary (GH #605); batchSections

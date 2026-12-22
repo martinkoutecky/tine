@@ -402,6 +402,22 @@ export function isDirty(name: string): boolean {
   return early.has(name) || !!host()?.isDirty(name);
 }
 
+/** What decides whether the window may add to a journal the user is drafting:
+ * its loaded instance, the file revision its text stands on, the block being
+ * edited there, and `held` when the text is not the user's alone (a conflict or
+ * an undelivered outside change). O(1), reactive. */
+export function journalDraft(name: string) {
+  const edited = editingId();
+  return {
+    instance: pageInstanceGeneration(name),
+    rev: baseRevFor(name) ?? null,
+    editing: edited && doc.byId[edited]?.page === name ? edited : null,
+    dirty: isDirty(name),
+    settling: isSaving(name) || isBlockMoving(name),
+    held: isConflicted(name) || !!host()?.holdsContent(name),
+  };
+}
+
 /** Sent and not yet answered. */
 export function isSaving(name: string): boolean {
   hostRevision();

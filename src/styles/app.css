@@ -3191,6 +3191,12 @@ html[data-system-insets="native-viewport"] {
 
 /* Read-only org page: a quiet banner + a non-text cursor on every block, so it's
    clear the page is viewable but not editable here. */
+/* One quiet line beneath today's early notes; never a target, never in a copy. */
+.journal-template-pending {
+  color: var(--text-secondary);
+  pointer-events: none;
+  user-select: none;
+}
 .page-readonly-banner {
   margin: 0 0 12px;
   padding: 8px 12px;
