@@ -142,14 +142,14 @@ describe("page index: the one frontend name answerer", () => {
     backendMock.pageInventory.mockResolvedValue(inventory(1,
       entry("Café", { kind: "existing", id: "pages/Café.md", others: [] }, "café"),
       entry("Shortcut", { kind: "alias", owners: ["pages/Café.md"] }, "shortcut"),
-      entry("\uFEFFFoo\uFEFF", { kind: "existing", id: "pages/BOM.md", others: [] }, "\uFEFFfoo\uFEFF"),
+      entry("Foo", { kind: "existing", id: "pages/BOM.md", others: [] }, "foo"),
     ));
     const { installPageIndex, navigationName, resolvedTarget } = await load();
     installPageIndex();
     await vi.waitFor(() => expect(navigationName("\u0085/CAFÉ/\u0085")).toBe("Café"));
     expect(navigationName("\u0085Shortcut\u0085")).toBe("Café");
     expect(resolvedTarget("\uFEFFFoo\uFEFF")).toEqual({ kind: "existing", id: "pages/BOM.md", others: [] });
-    expect(resolvedTarget("Foo")).toBeUndefined();
+    expect(resolvedTarget("Fo\uFEFFo")).toBeUndefined();
   });
 
   // Ported from graph.test "discards an older same-epoch page-inventory response".

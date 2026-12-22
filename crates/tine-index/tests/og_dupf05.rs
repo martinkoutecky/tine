@@ -4,10 +4,8 @@ use tine_query::view::canonical_group_field;
 #[test]
 fn native_unicode_name_and_group_policy() {
     assert_eq!(page_key("\u{85}/CAFÉ/\u{85}").as_str(), "café");
-    assert_eq!(
-        page_key("\u{feff}Foo\u{feff}").as_str(),
-        "\u{feff}foo\u{feff}"
-    );
+    assert_eq!(page_key("\u{feff}Foo\u{feff}").as_str(), "foo");
+    assert_eq!(page_key("Fo\u{feff}o").as_str(), "fo\u{feff}o");
     assert_eq!(page_key(" ΟΣ ").as_str(), "ος");
     assert_eq!(page_key("/Cafe\u{301}/").as_str(), "café");
     assert_eq!(page_key("//Foo//").as_str(), "/foo/");
