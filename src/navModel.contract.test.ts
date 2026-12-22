@@ -13,7 +13,7 @@ import { resetStore } from "./document";
 import { type FeedPage, type Node as StoreNode } from "./document/model";
 import { setDoc } from "./document/model";
 import { endEdit } from "./document/editorController";
-import { handleCellSelectionKey, matrixForGrid, resetCellSelectionForTests, setCellSel } from "./sheet/selection";
+import { handleCellSelectionKey, sheetView, resetCellSelectionForTests, setCellSel } from "./sheet/selection";
 import { handlePaneSelectKey } from "./actions/dispatch";
 import { enterPaneSelect, exitPaneSelect, paneSel } from "./actions/paneSelect";
 import { focusPane, layoutPaneIds, layoutRoot, resetPaneLayoutToSingle, splitRootAtEdge } from "./navigation/panes";
@@ -108,7 +108,8 @@ const sheetHarness: NavHarness = {
     return null;
   },
   regionCount() {
-    const matrix = matrixForGrid("grid");
+    const matrix = sheetView("grid", "main").bounds();
+    if (!("rows" in matrix)) throw new Error("expected rectangular grid");
     return matrix.rows === 0 ? 0 : matrix.rows * matrix.cols;
   },
 };

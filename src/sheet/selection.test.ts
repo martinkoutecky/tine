@@ -15,6 +15,8 @@ import {
   resetCellSelectionForTests,
   rowSeamSel,
   setCellSel,
+  cellBlockId,
+  sheetView,
   aggregateFooterPinned, setAggregateFooterPinned, emptyTagColumnsForBoard, addEmptyTagColumn,
 } from "./selection";
 
@@ -466,6 +468,38 @@ it("isolates cell focus and range highlights by surface", () => {
   expect(cellIsInLegacyRange("g", 2, 3, "other")).toBe(false);
   expect(cellIsInRange("g", 2, 3, "surface")).toBe(true);
   expect(cellIsInRange("g", 2, 3, "other")).toBe(false);
+});
+
+describe("sheetView: bounds and cells of a selected occurrence", () => {
+  it("reads an unmounted ragged grid by position, with holes and an empty row", () => {
+    loadGrid();
+    setDoc("byId", "r1", "children", ["c1", "c2", "c3"]);
+    setDoc("byId", "r2", "children", []);
+    const view = sheetView("grid", "main");
+    expect(view.bounds()).toEqual({ rows: 2, cols: 3 });
+    expect(view.blockIdAt(0, 2)).toBe("c3");
+    for (const [row, col] of [[1, 0], [0, 3], [2, 0], [-1, 0], [0, -1]]) expect(view.blockIdAt(row, col)).toBeNull();
+  });
+
+  it("gives an empty grid no columns and a grid of empty rows one", () => {
+    loadGrid();
+    setDoc("byId", "r1", "children", []);
+    setDoc("byId", "r2", "children", []);
+    expect(sheetView("grid", "main").bounds()).toEqual({ rows: 2, cols: 1 });
+    setDoc("byId", "grid", "children", []);
+    expect(sheetView("grid", "main").bounds()).toEqual({ rows: 0, cols: 0 });
+  });
+
+  it("takes a mounted view's miss as final, on its own surface only", ({ onTestFinished }) => {
+    loadGrid();
+    onTestFinished(registerSheetViewAdapter("grid", {
+      bounds: () => ({ rows: 1, cols: 1 }),
+      blockIdAt: () => null,
+    }, "main"));
+    expect(sheetView("grid", "main").bounds()).toEqual({ rows: 1, cols: 1 });
+    expect(cellBlockId({ gridId: "grid", surfaceId: "main", row: 0, col: 0 })).toBeNull();
+    expect(cellBlockId({ gridId: "grid", surfaceId: "side", row: 0, col: 0 })).toBe("c1");
+  });
 });
 
 describe("ragged board selection work counters and degenerate boards", () => {

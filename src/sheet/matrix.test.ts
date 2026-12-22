@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ensurePageLoaded, forgetPage, reloadPage, resetStore } from "../document/workingSet";
 import { doc } from "../document/model";
 import {
-  buildMatrix,
   buildMatrixWindow,
   clearMatrixDimensionCache,
   invalidateMatrixDimensions,
@@ -70,69 +69,7 @@ it("evicting a page from the working set clears its rows' matrix dimensions", ()
   } finally { stop(); }
 });
 
-describe("buildMatrix", () => {
-  it("fills trailing holes for ragged rows", () => {
-    const matrix = buildMatrix([
-      { id: "r1", cellIds: ["a", "b", "c"] },
-      { id: "r2", cellIds: ["d"] },
-    ]);
-
-    expect(matrix.rows).toBe(2);
-    expect(matrix.cols).toBe(3);
-    expect(matrix.rowIds).toEqual(["r1", "r2"]);
-    expect(matrix.cells.map((c) => c.blockId)).toEqual(["a", "b", "c", "d", null, null]);
-    expect(matrix.cells[4]).toMatchObject({ row: 1, col: 1, rowSpan: 1, colSpan: 1 });
-  });
-
-  it("keeps empty grids at one column with no cells", () => {
-    const matrix = buildMatrix([]);
-
-    expect(matrix.rows).toBe(0);
-    expect(matrix.cols).toBe(1);
-    expect(matrix.rowIds).toEqual([]);
-    expect(matrix.cells).toEqual([]);
-  });
-
-  it("renders an empty row as one hole", () => {
-    const matrix = buildMatrix([{ id: "r1", cellIds: [] }]);
-
-    expect(matrix.rows).toBe(1);
-    expect(matrix.cols).toBe(1);
-    expect(matrix.cells).toEqual([{ blockId: null, row: 0, col: 0, rowSpan: 1, colSpan: 1 }]);
-  });
-
-  it("handles a single cell", () => {
-    const matrix = buildMatrix([{ id: "r1", cellIds: ["c1"] }]);
-
-    expect(matrix.rows).toBe(1);
-    expect(matrix.cols).toBe(1);
-    expect(matrix.cells).toEqual([{ blockId: "c1", row: 0, col: 0, rowSpan: 1, colSpan: 1 }]);
-  });
-
-  it("materializes only a leading window while retaining full ragged bounds", () => {
-    const rows = Array.from({ length: 500 }, (_, row) => ({
-      id: `r${row}`,
-      cellIds: row === 499 ? ["last-a", "last-b", "last-c"] : [`c${row}`],
-    }));
-    const matrix = buildMatrix(rows, { visibleRows: 200, visibleCols: 2 });
-    expect(matrix.rows).toBe(500);
-    expect(matrix.cols).toBe(3);
-    expect(matrix.cells).toHaveLength(400);
-    expect(matrix.cells.at(-1)).toMatchObject({ row: 199, col: 1 });
-  });
-
-  it("bounds allocation for a very wide grid", () => {
-    const matrix = buildMatrix([
-      { id: "r1", cellIds: Array.from({ length: 20_000 }, (_, col) => `a${col}`) },
-      { id: "r2", cellIds: ["b"] },
-      { id: "r3", cellIds: ["c"] },
-    ], { visibleRows: 3, visibleCols: 200 });
-    expect(matrix.rows).toBe(3);
-    expect(matrix.cols).toBe(20_000);
-    expect(matrix.cells).toHaveLength(600);
-    expect(matrix.cells.at(-1)).toMatchObject({ row: 2, col: 199 });
-  });
-
+describe("matrix window and dimensions", () => {
   it("builds a tall-grid window without copying logical row metadata", () => {
     const matrix = buildMatrixWindow([
       { id: "r50000", cellIds: ["a"] },

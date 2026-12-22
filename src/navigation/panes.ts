@@ -215,12 +215,12 @@ export function revealOpenJournalsFeed(windowId = currentLayoutWindowId(), excep
     focusPane(active);
     return true;
   }
-  if (except && paneRouter(except).tabs().some((t) => tabRoute(t).kind === "journals")) return false;
+  const parked = (id: string) => findReusableTab(paneRouter(id).tabs(), { admitted: { kind: "journals" } });
+  if (except && parked(except)) return false;
   for (const paneId of layoutPaneIds(layoutRoot(windowId))) {
-    const router = paneRouter(paneId);
-    const tab = router.tabs().find((t) => tabRoute(t).kind === "journals");
+    const tab = parked(paneId);
     if (!tab) continue;
-    router.setActiveTab(tab.id);
+    paneRouter(paneId).setActiveTab(tab.id);
     focusPane(paneId);
     return true;
   }

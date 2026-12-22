@@ -44,9 +44,14 @@ export function registerOutlineBlankZone(element: Element, owner = useContext(Ou
 
 /** Publish the live scope on its existing shell in O(1), for this binding's
  * lifetime. A cold or retired binding leaves the shell's ownership intact. */
-export function bindLiveOutlineSelection(owner: OutlineOwner, boundary: OutlineSelectionTarget): void {
-  owner.live = boundary;
-  onCleanup(() => { if (owner.live === boundary) owner.live = undefined; });
+export function bindLiveOutlineSelection(owner: OutlineOwner | undefined, boundary: OutlineSelectionTarget) {
+  // Occurrence roots follow result order. Only navigation and selection may use it.
+  boundary.scope.navOnly = true;
+  if (owner) {
+    owner.live = boundary;
+    onCleanup(() => { if (owner.live === boundary) owner.live = undefined; });
+  }
+  return boundary.scope;
 }
 
 /** Resolve blank outline space at click in O(DOM depth). Row padding
