@@ -825,7 +825,11 @@ export function dropWindowLayout(windowId: string) {
 /** Undo history's route context: the focused pane and its route when a step is recorded; restored on undo or redo
  * when that pane and (for a page) the loaded page are still there. */
 installHistoryRouteContextAdapter({
-  capture: () => ({ paneId: focusedRouter().paneId, route: { ...focusedRouter().route() } }),
+  capture() {
+    const { paneId, route } = focusedRouter();
+    const shown = route();
+    return { paneId, page: shown.kind === "page" ? shown.name : null, route: { ...shown } };
+  },
   restore(context) {
     const router = routers.get(context.paneId);
     if (!router) return false;

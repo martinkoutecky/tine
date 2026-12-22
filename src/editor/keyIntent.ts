@@ -1,7 +1,7 @@
 import { copyIn, folded, rowPosition, type FoldView, type RowHost, type SheetCellCtx } from "../actions";
 import {
   nextVisible, prevVisible, bodyScopeOf, deleteBlock, exitMultilineBlock, indentBlock, insertOutlineAfter,
-  isAnnotationBlock, mergeWithNext, mergeWithPrev, node, onDocumentChange, outdentBlock, loadedPage, prepareEditEntry,
+  isAnnotationBlock, mergeWithNext, mergeWithPrev, node, outdentBlock, loadedPage, prepareEditEntry,
   removeOwnNumberedList, setRaw, stopOwnNumberedListOnEmptyEnter,
   type OutlineScope, type PendingEdit,
 } from "../document";
@@ -27,12 +27,7 @@ const outlineWriters: StructuralWriters = {
   mergeWithPrev,
   mergeWithNext,
   deleteEmptyLeaf(id, focus, surface) {
-    let changed = false;
-    const stop = onDocumentChange(() => { changed = true; });
-    try {
-      if (!prepareEditEntry() || changed) return false;
-    } finally { stop(); }
-    if (!deleteBlock(id)) return false;
+    if (prepareEditEntry() !== "same" || !deleteBlock(id)) return false;
     startEditing(focus, 0, null, surface);
     return true;
   },

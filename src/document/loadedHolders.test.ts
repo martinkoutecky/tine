@@ -140,7 +140,7 @@ async function pageOnlyUndoTrace(same: (label: string) => void) {
     expect(child).toBeTruthy();
     setRaw(child, `Child\nid:: ${ID}`);
     expect(loadedHolders([ID])).toEqual(new Set([ID]));
-    installHistoryRouteContextAdapter({ capture: () => ({ paneId: "test", route: { kind: "page", name: "Source", pageKind: "page" } }), restore: () => false });
+    installHistoryRouteContextAdapter({ capture: () => ({ paneId: "test", page: "Source", route: { kind: "page", name: "Source", pageKind: "page" } }), restore: () => false });
     expect(toggleUndoRedoMode()).toBe("Page only");
     pageOnly = true;
     expect(undo()).toBe(false); // the paste on Target is the newer step

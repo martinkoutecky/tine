@@ -7,7 +7,7 @@ import { type HistoryEditorContext, captureHistoryEditorContext, editingId, admi
 import { unwrap } from "solid-js/store";
 import { batch, createSignal, untrack } from "solid-js";
 import { purgePageNodes } from "./convert";
-import { notifyDocumentChange, onDocumentChange } from "./changeNotice";
+import { notifyDocumentChange } from "./changeNotice";
 import { pageWritable } from "./edits/properties";
 import { graphRewriteFrozen } from "./graphRewriteState";
 import { pushToast } from "../toasts";
@@ -87,6 +87,8 @@ export function toggleUndoRedoMode(): "Page only" | "Global" {
 
 interface HistoryRouteContext {
   paneId: string;
+  /** The page that pane shows, or null when its route is no page. */
+  page: string | null;
   route: unknown;
 }
 
@@ -148,8 +150,7 @@ function activeHistoryPage(): string | null {
   const id = editingId();
   const edited = id ? doc.byId[id] : undefined;
   if (edited) return edited.page;
-  const route = historyRouteContextAdapter.capture()?.route as { kind?: string; name?: string } | undefined;
-  return route?.kind === "page" && typeof route.name === "string" ? route.name : null;
+  return historyRouteContextAdapter.capture()?.page ?? null;
 }
 
 /** The newest matching inverse. This transcribes OG's filtered stack selection at
@@ -515,11 +516,7 @@ function replay(direction: "undo" | "redo"): boolean {
   const rev = untrack(historyRev);
   const exit = admitExit(direction);
   if (!exit) return false;
-  let changed = false;
-  const stop = chosen.context.editor ? onDocumentChange(() => { changed = true; }) : undefined;
-  try {
-    if (chosen.context.editor && (!prepareEditEntry() || changed)) return false;
-  } finally { stop?.(); }
+  if (chosen.context.editor && prepareEditEntry() !== "same") return false;
   const stack = currentStack();
   if (untrack(historyRev) !== rev || stack[i] !== chosen || historyIndex(stack) !== i) return false;
   let stale = staleInstances(chosen);

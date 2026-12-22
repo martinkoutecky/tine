@@ -6,12 +6,14 @@ import { backend } from "../interface/backend";
 import { bumpGraphEpoch } from "../graphSession";
 import { applyChangeSummary, setChangeSummaryBaseline } from "../changeSummary";
 import { TagTableToggle } from "../render/Page";
-import { resetStore } from "../document";
+import { loadRoutedPage, resetStore } from "../document";
 
+const shown = (name: string, extra: object = {}) => ({ id: `pages/${name}.md`, name, title: name, kind: "page", rev: "r", pre_block: null, blocks: [], ...extra }) as never;
 let dispose: (() => void) | undefined;
 beforeEach(() => {
   resetStore(); bumpGraphEpoch();
   setChangeSummaryBaseline("0");
+  for (const name of ["Target", "Other"]) loadRoutedPage(shown(name));
 });
 afterEach(() => { dispose?.(); dispose = undefined; vi.restoreAllMocks(); document.body.innerHTML = ""; });
 
@@ -65,4 +67,14 @@ it("a late answer for the previous page cannot hide the current page's Table but
   pending.get("Target")!(false);
   await new Promise(resolve => setTimeout(resolve, 0));
   expect(root.querySelector(".tag-table-toggle")).not.toBeNull();
+});
+
+it("offers no Table button on a page that cannot be edited", async () => {
+  const available = vi.spyOn(backend(), "tagTableAvailable").mockResolvedValue(true);
+  loadRoutedPage(shown("Locked", { read_only: true }));
+  const root = document.createElement("div"); document.body.append(root);
+  dispose = render(() => <TagTableToggle page={{ name: "Locked", kind: "page", roots: [] } as never} />, root);
+  await vi.waitFor(() => expect(available).toHaveBeenCalled());
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(root.querySelector(".tag-table-toggle")).toBeNull();
 });

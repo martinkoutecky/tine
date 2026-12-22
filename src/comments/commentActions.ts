@@ -149,14 +149,11 @@ export function commentFromReplyDraft(commentId: string, text: string, start: nu
   return reply;
 }
 
-/** The document door removes the complete subtree and owns its single undo
- * step. End an editor within that subtree before its nodes disappear. */
+/** The document door removes the complete subtree, ends an editor inside it, and
+ * owns the single undo step. */
 export function deleteComment(commentId: string): void {
   if (!blockWritable(commentId)) return;
   if (threadRootOf(commentId, formatForBlock(commentId)) === null) return;
-  for (let id = editingId(); id !== null; id = docNode(id)?.parent ?? null) {
-    if (id === commentId) { endEdit("delete-block"); break; }
-  }
   deleteBlock(commentId);
 }
 

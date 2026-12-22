@@ -442,6 +442,21 @@ export function removalExit(change: OutlineChange, reason: "delete-selection" | 
   return active && change.pages.some(page => page.deleted.includes(active)) ? admitExit(reason) : () => {};
 }
 
+/** Commits a deletion: closes the sidebar cards of every block it removes, then
+ *  leaves the editor it held. The one place that says which cards a deletion closes. */
+export function commitRemoval(change: OutlineChange, tag: string, pages: string[], exit: () => void): void {
+  const removed = new Set<string>();
+  for (const patch of change.pages) for (const key of patch.deleted) {
+    removed.add(key);
+    const durable = existingBlockId(doc.byId[key].raw, formatForBlock(key));
+    if (durable) removed.add(durable);
+  }
+  commitOutlineChange(change, tag, pages, undefined, () => {
+    sidebar?.removeBlocks(removed);
+    exit();
+  });
+}
+
 /** Remove a block and its subtree (outline::delete). Returns false when refused. */
 export function deleteBlock(id: string): boolean {
   if (!blockWritable(id)) return false;
@@ -451,17 +466,7 @@ export function deleteBlock(id: string): boolean {
   const exit = removalExit(change, "delete-block");
   if (!exit) return false;
   const notice = prepareReferenceChangeNotice([id], true);
-  const format = loadedPage(pageName)?.format ?? "md";
-  const removedSidebarIds = new Set<string>();
-  for (const patch of change.pages) for (const key of patch.deleted) {
-    removedSidebarIds.add(key);
-    const durable = existingBlockId(doc.byId[key].raw, format);
-    if (durable) removedSidebarIds.add(durable);
-  }
-  commitOutlineChange(change, notice.tag, [pageName], undefined, () => {
-    sidebar?.removeBlocks(removedSidebarIds);
-    exit();
-  });
+  commitRemoval(change, notice.tag, [pageName], exit);
   notice.show();
   return true;
 }
