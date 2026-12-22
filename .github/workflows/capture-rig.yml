@@ -1,0 +1,116 @@
+# Hosted check of Quick Capture on Windows and macOS, branch rig/capture-* only.
+# Two sources are built and put through the same steps: this branch's parent and
+# the development commit it started from.
+name: Quick Capture rig
+run-name: Quick Capture rig / ${{ github.ref_name }} / ${{ github.sha }}
+on:
+  push:
+    branches: ["rig/capture-*"]
+permissions:
+  contents: read
+concurrency:
+  group: capture-rig-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    name: Build ${{ matrix.source.name }} on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-15]
+        source:
+          - { name: branch, sha: f1d2a69f00600bae7d5f9c63f67282d2bc695130 }
+          - { name: control, sha: 68ed7719d4c2fd3b8e36bcb106c9a91c7377eb43 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - name: Reuse the binary of an earlier push
+        id: built
+        uses: actions/cache@v4
+        with:
+          path: built
+          key: capture-rig-${{ matrix.os }}-${{ matrix.source.sha }}-1
+      - if: steps.built.outputs.cache-hit != 'true'
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ matrix.source.sha }}
+          path: src
+      - if: steps.built.outputs.cache-hit != 'true'
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - if: steps.built.outputs.cache-hit != 'true'
+        uses: dtolnay/rust-toolchain@1.96.0
+      - if: steps.built.outputs.cache-hit != 'true'
+        name: Build production-protocol app
+        shell: bash
+        working-directory: src
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "12.3"
+        run: |
+          npm ci
+          npm run build
+          cargo build --release --features custom-protocol --manifest-path src-tauri/Cargo.toml
+          mkdir -p ../built
+          cp target/release/tine$([ "$RUNNER_OS" = Windows ] && echo .exe) ../built/
+          cp src-tauri/Info.plist ../built/Info.plist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tine-${{ runner.os }}-${{ matrix.source.name }}
+          path: built
+          retention-days: 7
+  check:
+    name: ${{ matrix.source }} / ${{ matrix.os }} / ${{ matrix.part.name }}
+    needs: build
+    if: ${{ !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-15, macos-26]
+        source: [branch, control]
+        part:
+          - { name: core, run: "first*3,cold*3,draft*2,counts" }
+          - { name: hidden, run: "hidden" }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: scripts/hosted-capture
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: tine-${{ runner.os }}-${{ matrix.source }}
+          path: built
+      - name: Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /out:helper.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll scripts\hosted-capture\helper.cs
+          if ($LASTEXITCODE) { exit 1 }
+          node scripts/hosted-capture/run.mjs built/tine.exe "$pwd\helper.exe" evidence "${{ matrix.part.run }}"
+          exit $LASTEXITCODE
+      - name: macOS
+        if: runner.os == 'macOS'
+        run: |
+          sw_vers
+          swiftc -swift-version 5 -O -o helper scripts/hosted-capture/helper.swift
+          app=TineRig.app/Contents
+          mkdir -p $app/MacOS
+          cp built/Info.plist $app/Info.plist
+          cp built/tine $app/MacOS/tine
+          chmod +x $app/MacOS/tine
+          for pair in CFBundleIdentifier:page.tine.TineBeta CFBundleExecutable:tine "CFBundleName:Tine Beta" CFBundlePackageType:APPL CFBundleVersion:1 CFBundleShortVersionString:0.10.0 LSMinimumSystemVersion:12.3; do
+            /usr/libexec/PlistBuddy -c "Add :${pair%%:*} string ${pair#*:}" $app/Info.plist
+          done
+          codesign --force -s - TineRig.app
+          node scripts/hosted-capture/run.mjs $app/MacOS/tine "$PWD/helper" evidence "${{ matrix.part.run }}"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidence-${{ matrix.os }}-${{ matrix.source }}-${{ matrix.part.name }}
+          path: evidence
+          if-no-files-found: warn
+          retention-days: 14
