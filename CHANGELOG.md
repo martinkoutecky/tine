@@ -88,7 +88,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - Undoing a move between two pages in "Page only" undo mode no longer leaves the block listed on both pages or loses newer typing on the other page. When a newer step on the other page has to be undone first, Tine keeps the step and names that page; redo does the same.
 - The unsaved changes panel says "Not saved", not "Saving", for a page with typing the saving part of Tine has not taken yet.
 - A page file that is too large, or that is not UTF-8 text, is now described in plain words.
-- When you swap or move blocks and then outdent, indent or undo, Tine no longer sometimes saves a neighbouring block with one indentation too many or too few, or with another line ending. The text and order of the blocks were never affected.
+- When you swap or move blocks and then outdent, indent or undo, Tine no longer sometimes saves a neighbouring block with one indentation too many or too few, or with another line ending.
+- Moving a row in a large grid is faster: Tine reads only the lists the move changes, not the whole grid.
 - Ticking a task or editing a field in a query or in Linked References never changes a different block when the page was changed outside Tine a moment before. This does not yet cover a scheduled or deadline picker that was already open (UI-RESULT-ROW-OUTLINE).
 - Leaving a sheet's page, closing its sidebar card, or removing the embed that shows it now clears its cell selection. Two cases still keep it: a block that holds two different embeds, and an embed in a page's header property. Delete, paste or typing could still change the sheet you had left (internal UI-SHEET-DEPARTURE).
 - Releasing a column line after leaving the sheet's page no longer resizes that sheet or selects a place there to insert a column (internal UI-SHEET-DEPARTURE).
