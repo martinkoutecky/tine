@@ -13,6 +13,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - Block references use the first nonblank ID, including IDs in Markdown property drawers. Editing a block refuses a replacement that would erase its ID rows (REG-BLOCK-ID-ROWS).
 - Carrying unfinished tasks into a journal day that had no file yet now refuses (leaving tasks untouched) if another writer creates that day's file before the carry admits it.
 - A plain click on **Journals** now brings forward an existing background Journals tab in another pane and focuses that pane, matching modified Journals clicks.
+- A site made with live export or query export now contains the block parser as a file, `app/assets/parser-….wasm`. The web host has to serve it like the site's other files.
+- When a graph cannot be loaded, the message gives the reason in words instead of an internal value.
+- Git sync and **Turn off line-ending conversion for this repository** now refuse a graph that is not its repository's top folder with the same explanation as pulling does.
 - Sync conflict union on linkable properties (such as `tags::`) now trims plain members like Logseq, preserves link targets such as `[[x,y]]`, and skips incoming `#tag`/`[[link]]` spellings already present in mine.
 - Reopening the open graph or starting with another path spelling of the remembered graph now treats it as the same graph instead of closing windows or clearing the sidebar, recents, and tabs.
 - Desktop clipboard image paste now encodes PNG bytes losslessly in Rust within the decoder and asset byte limits.

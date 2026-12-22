@@ -491,6 +491,8 @@ impl core::convert::From<tine_store::store::LoadError> for std::io::error::Error
 pub fn std::io::error::Error::from(tine_store::store::LoadError) -> std::io::error::Error
 impl core::fmt::Debug for tine_store::store::LoadError
 pub fn tine_store::store::LoadError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for tine_store::store::LoadError
+pub fn tine_store::store::LoadError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum tine_store::store::OpenError
 pub tine_store::store::OpenError::CreateFailed
 pub tine_store::store::OpenError::CreateFailed::cause: tine_base::io_error::IoError
@@ -1216,6 +1218,8 @@ pub tine_store::LoadError::Failed::reason: alloc::string::String
 impl core::convert::From<tine_store::store::LoadError> for std::io::error::Error
 pub fn std::io::error::Error::from(tine_store::store::LoadError) -> std::io::error::Error
 impl core::fmt::Debug for tine_store::store::LoadError
+pub fn tine_store::store::LoadError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for tine_store::store::LoadError
 pub fn tine_store::store::LoadError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum tine_store::OpenError
 pub tine_store::OpenError::CreateFailed

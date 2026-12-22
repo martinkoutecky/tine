@@ -14,9 +14,9 @@ editor-block-inserted-file = { $count ->
     [one] Inserted { NUMBER($count, useGrouping: 0) } file
    *[other] Inserted { NUMBER($count, useGrouping: 0) } files
     }
-editor-block-skipped-item-folders-and-byte-only-files-over-64-mib-aren-t-pasted = { $count ->
-    [one] Skipped { NUMBER($count, useGrouping: 0) } item; folders and byte-only files over 64 MiB aren't pasted
-   *[other] Skipped { NUMBER($count, useGrouping: 0) } items; folders and byte-only files over 64 MiB aren't pasted
+editor-block-skipped-item-folders-and-oversized-byte-only-files-aren-t-pasted = { $count ->
+    [one] Skipped { NUMBER($count, useGrouping: 0) } item; folders and byte-only files over { NUMBER($mib) } MiB aren't pasted
+   *[other] Skipped { NUMBER($count, useGrouping: 0) } items; folders and byte-only files over { NUMBER($mib) } MiB aren't pasted
     }
 editor-block-couldn-t-read-copied-files-use-upload-or-drag-and-drop-instead = Couldn't read copied files; use Upload or drag-and-drop instead
 editor-block-couldn-t-capture-a-photo = Couldn’t capture a photo ({ $detail })

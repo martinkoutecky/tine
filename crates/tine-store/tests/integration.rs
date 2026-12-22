@@ -308,6 +308,9 @@ mod query_publication_commit;
 #[path = "query_scoped_search.rs"]
 mod query_scoped_search;
 
+#[path = "page_read_memory.rs"]
+mod page_read_memory;
+
 #[path = "query_unit_cost.rs"]
 mod query_unit_cost;
 

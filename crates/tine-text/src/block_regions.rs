@@ -55,7 +55,7 @@ use crate::{BlockText, Positions};
 
 /// Interpret an already accepted link target. File links use their labels.
 pub fn reference_target_name(kind: &str, value: &str, label: &str, org: bool) -> Option<String> {
-    let local_asset = || local_asset_target(value.strip_prefix("file:").unwrap_or(value));
+    let local_asset = || local_asset_target(link_path(value));
     match kind {
         "page_ref" if !local_asset() => Some(value.to_owned()),
         "search" if value.trim().starts_with("[[") && value.trim().ends_with("]]") => {
@@ -65,6 +65,11 @@ pub fn reference_target_name(kind: &str, value: &str, label: &str, org: bool) ->
         "file" if !label.trim().is_empty() && label != value => Some(label.to_owned()),
         _ => None,
     }
+}
+
+/// The path a link target names: `file:` removed. O(1).
+pub(crate) fn link_path(target: &str) -> &str {
+    target.strip_prefix("file:").unwrap_or(target)
 }
 
 /// A link target naming a local asset or a drawing, never a page: OG

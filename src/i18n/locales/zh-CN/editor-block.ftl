@@ -24,9 +24,9 @@ editor-block-inserted-file = { $count ->
    *[other] 已插入 { NUMBER($count, useGrouping: 0) } 个文件
     }
 
-editor-block-skipped-item-folders-and-byte-only-files-over-64-mib-aren-t-pasted = { $count ->
-    [one] 已跳过 { NUMBER($count, useGrouping: 0) } 项；文件夹和仅提供字节数据且超过 64 MiB 的文件无法粘贴
-   *[other] 已跳过 { NUMBER($count, useGrouping: 0) } 项；文件夹和仅提供字节数据且超过 64 MiB 的文件无法粘贴
+editor-block-skipped-item-folders-and-oversized-byte-only-files-aren-t-pasted = { $count ->
+    [one] 已跳过 { NUMBER($count, useGrouping: 0) } 项；文件夹和仅提供字节数据且超过 { NUMBER($mib) } MiB 的文件无法粘贴
+   *[other] 已跳过 { NUMBER($count, useGrouping: 0) } 项；文件夹和仅提供字节数据且超过 { NUMBER($mib) } MiB 的文件无法粘贴
     }
 
 editor-block-couldn-t-read-copied-files-use-upload-or-drag-and-drop-instead = 无法读取复制的文件，请改用上传或拖放

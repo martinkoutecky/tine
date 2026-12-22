@@ -54,6 +54,9 @@ mod rename_report_identities;
 #[path = "rename_would_change.rs"]
 mod rename_would_change;
 
+#[path = "blank_org_page.rs"]
+mod blank_org_page;
+
 #[path = "cm_merge_rules.rs"]
 mod cm_merge_rules;
 

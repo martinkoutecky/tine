@@ -53,6 +53,13 @@ class SafeBackOwnershipTest {
     val webView = awaitWebViewHandle()
     // Not the handle: the app's own first document, committed.
     val document = awaitAppDocument(scenario)
+    // The app cannot render or edit a block without its parser, which it loads from its own assets.
+    assertTrue(
+      "the block parser did not load",
+      awaitTrue(STARTUP_TIMEOUT_MS) {
+        evaluate(scenario, "document.documentElement.dataset.lsdocParser === \"ready\"") == "true"
+      },
+    )
 
     // Exactly what the production mobile router does on every navigation
     // (pushMobileHistoryEntry, src/navigation/router.ts). Deliberately not a loadUrl:

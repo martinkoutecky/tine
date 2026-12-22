@@ -217,7 +217,7 @@ fn pending_upstream(repo: &Repo) -> Option<(Oid, Oid)> {
 /// one status scan, and only while such a `U` exists. A scan that fails defers
 /// too (REG-SB1-GIT-RESUME-STATUS-ERROR).
 pub fn defers_autocommit(repo: &Repo) -> bool {
-    if !repo.prefix.as_os_str().is_empty() {
+    if repo.check_top_folder().is_err() {
         #[cfg(any(test, feature = "test-hooks"))]
         test_hook::resume_note(format_args!("not deferred: graph prefix {:?}", repo.prefix));
         return false;
@@ -531,11 +531,8 @@ fn pull_locked(slot: &dyn WorkerBinding, git: &'static GitEnvironment) -> PullOu
 /// Sync refuses what a checkout would rewrite (G5, ADR §1): a graph inside a
 /// bigger work tree, and eol normalisation.
 fn check_sync(repo: &Repo) -> Result<(), PullOutcome> {
-    if !repo.prefix.as_os_str().is_empty() {
-        return Err(PullOutcome::Unusable(Unusable::Repository(
-            "sync needs the graph folder to be the repository's top folder; a pull would change files outside the graph".into(),
-        )));
-    }
+    repo.check_top_folder()
+        .map_err(|why| PullOutcome::Unusable(Unusable::Repository(why.into())))?;
     let failed = |e: git2::Error| PullOutcome::Unusable(Unusable::Failed(e.message().into()));
     let config = repo.repo.config().map_err(failed)?;
     match crate::git_sync::autocrlf_conversion(&config).map_err(failed)? {
@@ -1282,10 +1279,7 @@ fn barrier(slot: &dyn WorkerBinding, root: &Path, changes: &[Change]) -> std::io
         }
     }
     if trash {
-        let dir = root.join("logseq/.recycle");
-        if dir.is_dir() {
-            folders.insert(dir);
-        }
+        folders.insert(slot.store().config().asset_trash_location);
     }
     // A filesystem without directory sync is the store's weak witness,
     // tolerated as its own publication tolerates it.

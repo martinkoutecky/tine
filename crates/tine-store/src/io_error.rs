@@ -159,10 +159,11 @@ pub fn after_partial(done: &str, error: io::Error) -> io::Error {
 /// Convert a graph view load failure to an I/O error.
 impl From<crate::LoadError> for io::Error {
     fn from(failure: crate::LoadError) -> io::Error {
-        match failure {
-            crate::LoadError::Failed { reason } => io::Error::new(io::ErrorKind::Other, reason),
-            crate::LoadError::Closed => io::Error::new(io::ErrorKind::BrokenPipe, "store closed"),
-        }
+        let kind = match failure {
+            crate::LoadError::Failed { .. } => io::ErrorKind::Other,
+            crate::LoadError::Closed => io::ErrorKind::BrokenPipe,
+        };
+        io::Error::new(kind, failure.to_string())
     }
 }
 

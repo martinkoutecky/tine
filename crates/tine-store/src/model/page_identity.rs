@@ -376,7 +376,7 @@ pub(crate) fn graph_text_directory_scannable(root: &Path, path: &Path, config: &
         .is_some_and(|part| part.eq_ignore_ascii_case("logseq"))
     {
         if parts.get(1).is_some_and(|part| {
-            ["bak", "version-files", ".recycle", ".tine-trash"]
+            ["bak", "version-files"]
                 .iter()
                 .any(|excluded| part.eq_ignore_ascii_case(excluded))
         }) {

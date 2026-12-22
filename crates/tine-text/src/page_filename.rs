@@ -16,7 +16,7 @@ pub fn reference_target_name(
     legacy_file_names: bool,
 ) -> Option<String> {
     if kind == "file" && filename_candidates {
-        let path = value.strip_prefix("file:").unwrap_or(value);
+        let path = block_regions::link_path(value);
         if !block_regions::local_asset_target(path) {
             let file = path.rsplit('/').next().unwrap_or(value);
             let stem = file
