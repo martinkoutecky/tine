@@ -1,6 +1,6 @@
 import { beforeAll, expect, it } from "vitest";
-import fixtures from "../../crates/tine-core/tests/fixtures/block-regions.json";
-import native from "../../crates/tine-core/tests/fixtures/block-regions-native.json";
+import fixtures from "../../crates/tine-index/tests/fixtures/block-regions.json";
+import native from "../../crates/tine-index/tests/fixtures/block-regions-native.json";
 import { initParser, blockRegions, parseBlock, editBlock } from "../text/parse";
 beforeAll(() => initParser());
 it("native and vendored wasm return identical raw byte regions", () => {

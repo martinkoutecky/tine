@@ -9,7 +9,7 @@
 //! `tests/fixtures/cm-favorites/scenarios.json`; each entry's differences from
 //! `target` are pinned in `expected-differences.json` next to it, so a change
 //! in what any entry answers fails until the file is refreshed
-//! (`CM_REFRESH=1`). Uses only std, serde_json and tine-core.
+//! (`CM_REFRESH=1`). Uses only std, serde_json and tine-index.
 
 #![allow(dead_code)]
 

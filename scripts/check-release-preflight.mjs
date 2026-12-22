@@ -29,7 +29,7 @@ const lockedWorkspaceVersions = new Map(
       block.match(/^name = "([^"]+)"$/m)?.[1],
       block.match(/^version = "([^"]+)"$/m)?.[1],
     ])
-    .filter(([name]) => name === "tine" || name === "tine-core")
+    .filter(([name]) => name === "tine" || name === "tine-index")
 );
 const versions = new Map([
   ["src-tauri/tauri.conf.json", tauri.version],
@@ -38,7 +38,7 @@ const versions = new Map([
   ["package-lock.json root package", pkgLock.packages?.[""]?.version],
   ["Cargo.toml workspace", cargoVersion],
   ["Cargo.lock tine", lockedWorkspaceVersions.get("tine")],
-  ["Cargo.lock tine-core", lockedWorkspaceVersions.get("tine-core")],
+  ["Cargo.lock tine-index", lockedWorkspaceVersions.get("tine-index")],
 ]);
 const expected = tauri.version;
 const problems = [];

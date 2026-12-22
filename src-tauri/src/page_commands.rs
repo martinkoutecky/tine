@@ -8,7 +8,7 @@
 use crate::state::{off_ui, slot_for_context, GraphContext, GraphSlot, PageHostSlot};
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
-use tine_core::model::PageDto;
+use tine_index::model::PageDto;
 use tine_names::PageId;
 use tine_pagehost::{
     DiskToken, DraftStatus, Opened, PageHost, PageMail, PageOperation, PublishedRevision, Reloaded,

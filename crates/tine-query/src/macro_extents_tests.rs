@@ -23,9 +23,9 @@ struct Expected {
 }
 
 fn cases() -> Vec<Case> {
-    // Compiled in: tine-core source does no file I/O (tests/no_file_io.rs).
+    // Compiled in: tine-index source does no file I/O (tests/no_file_io.rs).
     serde_json::from_str(include_str!(
-        "../../tine-core/src/query/fixtures/query-macro/extents.json"
+        "../../tine-index/src/query/fixtures/query-macro/extents.json"
     ))
     .expect("query-macro/extents.json is valid JSON")
 }

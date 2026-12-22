@@ -5,7 +5,7 @@
 
 use tine_query::ir::{ExecutionContext, ExplainEmptyResult, Query, RegistrySnapshot, ViewSettings};
 
-use tine_core::query::QueryResult;
+use tine_index::query::QueryResult;
 use tine_interface::query_wire::{
     explain_empty, parse, registry_wire, run_wire, tagged_pages as tagged_pages_answer,
     validate_query_source, QueryRunAnswer, QUERY_CANCELLED,
@@ -331,10 +331,10 @@ mod tests {
         )
         .unwrap();
         match result.rows {
-            tine_core::query::QueryRows::Page { pages } => {
+            tine_index::query::QueryRows::Page { pages } => {
                 pages.into_iter().map(|row| row.name).collect()
             }
-            tine_core::query::QueryRows::Block { groups } => groups
+            tine_index::query::QueryRows::Block { groups } => groups
                 .into_iter()
                 .flat_map(|group| group.blocks)
                 .map(|block| block.raw.lines().next().unwrap_or("").to_string())
@@ -504,7 +504,7 @@ mod tests {
             ),
             ("pages/Project.md", "- NOW fourth\n  status:: closed\n- plain [[Alpha]]\n"),
         ]);
-        let first_lines = |groups: &[tine_core::model::RefGroup]| -> Vec<String> {
+        let first_lines = |groups: &[tine_index::model::RefGroup]| -> Vec<String> {
             groups
                 .iter()
                 .flat_map(|group| group.blocks.iter())
@@ -522,10 +522,10 @@ mod tests {
             )
             .unwrap();
             let rows = match &result.rows {
-                tine_core::query::QueryRows::Block { groups } => first_lines(groups),
+                tine_index::query::QueryRows::Block { groups } => first_lines(groups),
                 // An invalid source answers no rows under either anchor.
-                tine_core::query::QueryRows::Page { pages } if pages.is_empty() => Vec::new(),
-                tine_core::query::QueryRows::Page { .. } => {
+                tine_index::query::QueryRows::Page { pages } if pages.is_empty() => Vec::new(),
+                tine_index::query::QueryRows::Page { .. } => {
                     panic!("{source}: block rows expected")
                 }
             };
@@ -598,12 +598,12 @@ mod tests {
             .unwrap()
             .rows
             {
-                tine_core::query::QueryRows::Block { groups } => groups
+                tine_index::query::QueryRows::Block { groups } => groups
                     .into_iter()
                     .flat_map(|group| group.blocks)
                     .map(|block| block.raw.lines().next().unwrap_or("").to_string())
                     .collect::<Vec<_>>(),
-                tine_core::query::QueryRows::Page { pages } => {
+                tine_index::query::QueryRows::Page { pages } => {
                     pages.into_iter().map(|row| row.name).collect()
                 }
             }

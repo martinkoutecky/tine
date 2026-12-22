@@ -382,7 +382,7 @@ impl BrowserGraph {
         dto_json: &str,
         version: u64,
     ) -> Result<String, JsValue> {
-        let dto: tine_core::model::PageDto = input(dto_json)?;
+        let dto: tine_index::model::PageDto = input(dto_json)?;
         let current = tine_pagehost::admits_version(self.version(key), version);
         let (bytes, change, exact) = match self.view.submit_page(&PageId::from(key), &dto, current)
         {
@@ -493,7 +493,7 @@ impl BrowserGraph {
 
     /// The desktop `export_query_subtrees` answer for its `specs` JSON.
     pub fn export_query_subtrees_json(&self, specs_json: &str) -> Result<String, JsValue> {
-        let specs: Vec<tine_core::query::QueryExportSpec> = input(specs_json)?;
+        let specs: Vec<tine_index::query::QueryExportSpec> = input(specs_json)?;
         wire(
             self.view
                 .export_query_subtrees(&specs)

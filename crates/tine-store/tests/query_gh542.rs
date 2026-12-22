@@ -9,7 +9,7 @@
 
 use std::path::{Path, PathBuf};
 
-use tine_core::query::AdvancedResult;
+use tine_index::query::AdvancedResult;
 use tine_store::{OpenOptions, QueryDialect, QueryResult, Store, WholeGraph};
 
 const TASKS: &str = "\
@@ -347,7 +347,7 @@ fn ogs_now_transform_orders_by_priority_with_missing_last() {
 
 #[test]
 fn gh852_reporter_juxt_sorts_run_through_the_rendered_query_path() {
-    use tine_core::query::QueryRows;
+    use tine_index::query::QueryRows;
     use tine_query::ir::ExecutionContext;
     use tine_query::registry::Registry;
     use tine_query::wire_parse::{parse_query_pair, QueryTextDialect};

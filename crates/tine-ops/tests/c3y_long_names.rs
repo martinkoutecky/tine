@@ -10,8 +10,8 @@ use tine_engine::WriteEngine;
 
 use crate::test_host_writer::HostWriter;
 use tine_base::format::Format;
-use tine_core::model::{BlockDto, PageDto};
 use tine_engine::Content;
+use tine_index::model::{BlockDto, PageDto};
 use tine_names::{PageId, PageKind};
 use tine_ops::assets;
 use tine_ops::pages;

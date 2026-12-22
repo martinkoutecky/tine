@@ -1006,7 +1006,7 @@ mod tests {
     #[test]
     fn scoped_display_properties_follow_the_golden_contract() {
         let fixtures: Vec<ScopedDisplayFixture> = serde_json::from_str(include_str!(
-            "../../tine-core/src/query/fixtures/query-ir/scoped_display_settings.json"
+            "../../tine-index/src/query/fixtures/query-ir/scoped_display_settings.json"
         ))
         .expect("scoped display fixtures parse");
         for fixture in fixtures {

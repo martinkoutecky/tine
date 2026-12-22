@@ -929,7 +929,7 @@ mod tests {
         let entry = entry(name);
         let mut doc = tine_text::doc::parse(&text(rng));
         // The store gives every block its runtime identity; owners are keyed by it.
-        tine_core::projection::assign_doc_runtime_ids(&mut doc.roots, entry.rel_path_str());
+        tine_index::projection::assign_doc_runtime_ids(&mut doc.roots, entry.rel_path_str());
         (entry, Arc::new(doc))
     }
 

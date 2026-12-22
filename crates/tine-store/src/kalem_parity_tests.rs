@@ -3,7 +3,7 @@ use std::{collections::BTreeSet, path::Path};
 
 use serde_json::{json, Value};
 use tine_config::date::JournalDate;
-use tine_core::query::QueryRows;
+use tine_index::query::QueryRows;
 use tine_query::registry::Registry;
 use tine_query::{ir::ExecutionContext, parse_query_input, QueryInput};
 
@@ -90,7 +90,7 @@ fn first_line(raw: &str) -> String {
 #[test]
 fn kalem_logseq_answers() {
     let fixtures =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../tine-core/src/query/fixtures/kalem");
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../tine-index/src/query/fixtures/kalem");
     let today = JournalDate {
         year: 2026,
         month: 10,

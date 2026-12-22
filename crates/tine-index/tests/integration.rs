@@ -87,7 +87,7 @@ mod roundtrip;
 #[path = "serialization_layout.rs"]
 mod serialization_layout;
 
-/// No-op `QueryMacros` for `tine-core` integration tests that exercise non-query rewrites.
+/// No-op `QueryMacros` for `tine-index` integration tests that exercise non-query rewrites.
 pub(crate) struct NoQueries;
 
 impl tine_names::rename::QueryMacros for NoQueries {

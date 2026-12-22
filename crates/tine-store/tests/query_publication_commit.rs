@@ -233,7 +233,7 @@ fn graph_site_and_query_leaf_have_one_commit_answerer() {
         "I-12: the graph and query-leaf publications both go through publish_site_at"
     );
     // Publication asset selection is a client (gf publish_query::publication_assets)
-    // over tine-core's one collector; the store reads only through Store::read.
+    // over tine-index's one collector; the store reads only through Store::read.
     assert_eq!(calls("collect_asset_refs"), 0,
         "I-12: the store does not re-collect publication assets; exemplar tine-graph-features publish_query.rs::publication_assets");
     let client = include_str!("../../tine-render/src/publish_query.rs");
@@ -243,9 +243,9 @@ fn graph_site_and_query_leaf_have_one_commit_answerer() {
         !client.contains("collect_asset_refs("),
         "I-12: publication must not re-derive asset references; use Corpus::asset_refs"
     );
-    let corpus = include_str!("../../tine-core/src/corpus.rs");
+    let corpus = include_str!("../../tine-index/src/corpus.rs");
     assert!(corpus.contains("asset_refs::collect_document_asset_refs("),
-        "I-12: Corpus::asset_refs is the orphan detector's collector; exemplar tine-core asset_refs.rs");
+        "I-12: Corpus::asset_refs is the orphan detector's collector; exemplar tine-index asset_refs.rs");
     let contract = include_str!("../../../docs/storage-contract.md");
     for value in [
         "published-queries/<portable-folder>/",

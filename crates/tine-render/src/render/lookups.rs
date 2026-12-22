@@ -15,7 +15,7 @@
 use std::cell::OnceCell;
 use std::collections::HashMap;
 use std::sync::Arc;
-use tine_core::{Corpus, CorpusPage};
+use tine_index::{Corpus, CorpusPage};
 use tine_names::PageKind;
 use tine_store::WholeGraph;
 use tine_text::doc::{DocBlock, Document};

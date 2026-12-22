@@ -1,6 +1,6 @@
 // Checkpoint-5 packet R (I-12): `facetsOf` (the app, from one wasm parse) and the Rust block
 // projection answer the same header facts. The expectations in the shared fixture are written by
-// Rust (crates/tine-core/tests/og_r_facets_fixture.rs); Rust owns them, this half proves the TS twin.
+// Rust (crates/tine-index/tests/og_r_facets_fixture.rs); Rust owns them, this half proves the TS twin.
 import { beforeAll, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { initParser } from "../text/parse";
@@ -21,7 +21,7 @@ interface Case {
   };
 }
 const cases: Case[] = JSON.parse(
-  readFileSync(new URL("../../crates/tine-core/tests/fixtures/block-facets.json", import.meta.url), "utf8"),
+  readFileSync(new URL("../../crates/tine-index/tests/fixtures/block-facets.json", import.meta.url), "utf8"),
 );
 
 describe("facetsOf agrees with the Rust projection on the shared fixture", () => {

@@ -407,7 +407,7 @@ fn valid_merge(
     src: &str,
     dst: &str,
     org: bool,
-    check: impl Fn(&tine_core::model::PageDto, &pages::merge_payload::MergeProposal),
+    check: impl Fn(&tine_index::model::PageDto, &pages::merge_payload::MergeProposal),
 ) -> Result<(), String> {
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir(dir.path().join("pages")).unwrap();
@@ -629,7 +629,7 @@ fn valid_merge_keeps_source_header_children_under_leftover() {
     );
 }
 
-fn header_aliases(doc: &tine_core::model::PageDto, org: bool) -> Vec<String> {
+fn header_aliases(doc: &tine_index::model::PageDto, org: bool) -> Vec<String> {
     tine_text::page_header::page_header_text(
         doc.pre_block.as_deref(),
         doc.blocks.first().map(|b| b.raw.as_str()),
@@ -1897,7 +1897,7 @@ pub(crate) fn org_drawer_cases(
     ]
 }
 
-fn header_keys(doc: &tine_core::model::PageDto) -> Vec<String> {
+fn header_keys(doc: &tine_index::model::PageDto) -> Vec<String> {
     let mut keys: Vec<_> = tine_text::page_header::page_header_text(
         doc.pre_block.as_deref(),
         doc.blocks.first().map(|b| b.raw.as_str()),

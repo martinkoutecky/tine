@@ -69,7 +69,7 @@ impl PagesIn {
                 }
                 let mut roots: Vec<DocBlock> =
                     roots.into_iter().map(CheckpointBlock::into_block).collect();
-                tine_core::projection::assign_doc_runtime_ids(&mut roots, entry.rel_path_str());
+                tine_index::projection::assign_doc_runtime_ids(&mut roots, entry.rel_path_str());
                 let org = Format::from_path(&entry.path) == Format::Org;
                 let doc = Document {
                     pre_block,

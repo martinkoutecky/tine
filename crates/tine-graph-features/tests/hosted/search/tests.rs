@@ -12,7 +12,7 @@ fn run_advanced_query_after_scope(
     store: &Store,
     query: &str,
     after_scope: impl FnOnce(),
-) -> Result<tine_core::query::AdvancedResult, String> {
+) -> Result<tine_index::query::AdvancedResult, String> {
     tine_query::admit_source(query).map_err(|refusal| format!("{refusal:?}"))?;
     let view = store.whole_graph().map_err(|error| format!("{error:?}"))?;
     after_scope();

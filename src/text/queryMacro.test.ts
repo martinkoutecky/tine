@@ -1,7 +1,7 @@
 // The frontend half of the SHARED raw-macro-reader corpus (SPEC §4.3.1, §7.9).
 //
-// `crates/tine-core/src/query/fixtures/query-macro/extents.json` is read here and by
-// `crates/tine-core/tests/query_macro_extents.rs`. Both must recover the same
+// `crates/tine-index/src/query/fixtures/query-macro/extents.json` is read here and by
+// `crates/tine-index/tests/query_macro_extents.rs`. Both must recover the same
 // `{text, name, argument}` for every case. That agreement is the ONLY reason
 // §4.3.1 permits a reader on each side: rendering, in-place rewriting and Export
 // are synchronous walks that cannot make an IPC call per macro, so the twin is
@@ -45,7 +45,7 @@ interface Case {
 }
 
 const FIXTURES = fileURLToPath(
-  new URL("../../crates/tine-core/src/query/fixtures/query-macro/extents.json", import.meta.url),
+  new URL("../../crates/tine-index/src/query/fixtures/query-macro/extents.json", import.meta.url),
 );
 const CASES: Case[] = JSON.parse(readFileSync(FIXTURES, "utf8"));
 

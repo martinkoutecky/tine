@@ -227,7 +227,7 @@ export function blockRegions(raw: string, format: "md" | "org" = "md"): BlockReg
 export function blockFoldState(raw: string, format: "md" | "org"): FoldState {
   return parserReady() ? foldStateCache.get(blockRegions(raw, format)) ?? "absent" : "absent";
 }
-/** What removing these blocks does to block references (`tine_outline::removal_refs`,
+/** What removing these blocks does to block references (`tine_outline::outline::removal_refs`,
  * shared with `tine delete`): the persisted `id::`s removed, and how many of their
  * referrers go with them (once per target). `withContent` false: the text survives
  * (a merge), so none does. O(removed bytes). */

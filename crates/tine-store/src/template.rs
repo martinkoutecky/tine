@@ -9,7 +9,7 @@
 //! daily-template lookup (`tine-graph-features`) both call this, so the two
 //! cannot disagree about a block (BqbeQ).
 
-use tine_core::model::BlockDto;
+use tine_index::model::BlockDto;
 use tine_text::doc::{DocBlock, Document};
 
 /// The template `b` defines, if any: its name as written (the projected

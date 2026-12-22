@@ -167,7 +167,7 @@ fn the_scanner_sees_raw_calls_and_imports() {
         ["parse_format"]
     );
     assert_eq!(
-        raw_calls("let n = tine_core::lsdoc::inline(t, \"md\");"),
+        raw_calls("let n = tine_index::lsdoc::inline(t, \"md\");"),
         ["inline"]
     );
     assert_eq!(

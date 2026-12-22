@@ -3,8 +3,9 @@
 use serde::Deserialize;
 use serde_json::{json, Value};
 use tine_base::format::Format;
-use tine_core::model::PageDto;
+use tine_index::model::PageDto;
 use tine_names::PageId;
+use tine_outline::outline;
 use tine_pagehost::{ApplyRefusal, HostReadError, PageOperation};
 use tine_store::EditKind;
 use tine_text::block_regions::{self, Edit};
@@ -129,7 +130,7 @@ pub(crate) fn remove_named_page(slot: &impl Binding, args: &Value) -> Result<Val
         .map(|group| group.blocks.len())
         .sum::<usize>();
     fn raws<'a>(
-        blocks: &'a [tine_core::model::BlockDto],
+        blocks: &'a [tine_index::model::BlockDto],
         org: bool,
         out: &mut Vec<(&'a str, bool)>,
     ) {
@@ -145,7 +146,7 @@ pub(crate) fn remove_named_page(slot: &impl Binding, args: &Value) -> Result<Val
         &mut removed,
     );
     let broken = page_refs
-        + tine_outline::removal_refs::refs_broken_by_removing(&graph.block_ref_counts(), &removed);
+        + outline::removal_refs::refs_broken_by_removing(&graph.block_ref_counts(), &removed);
     let result = slot.with_host(|host| host.delete(None, &page, Some(&bytes)))?;
     host_deleted(result, &page)?;
     let mut reply = ok(

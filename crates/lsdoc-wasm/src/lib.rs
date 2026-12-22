@@ -167,7 +167,7 @@ pub fn is_og_built_in_property(key: &str) -> bool {
 
 /// Whether All pages leaves this name out (a UUID, a drawing, an OG built-in
 /// page; I-12: the one answerer, `tine_text::reference_evidence::hidden_from_all_pages`, shared
-/// with tine-core).
+/// with tine-index).
 #[wasm_bindgen]
 pub fn hidden_from_all_pages(name: &str) -> bool {
     tine_text::reference_evidence::hidden_from_all_pages(name)
@@ -446,11 +446,11 @@ fn now_parts() -> logbook::TimestampParts {
 }
 
 /// The lsdoc git tag this wasm was built against (set by `build:wasm` via the
-/// `LSDOC_TAG` env, read from tine-core's Cargo.toml — the single source of truth).
+/// `LSDOC_TAG` env, read from tine-index's Cargo.toml — the single source of truth).
 /// Surfaced to the frontend for diagnostics; the hard stale-wasm guard lives in the
-/// build:wasm script (it refuses to build if this crate's pin ≠ tine-core's pin).
+/// build:wasm script (it refuses to build if this crate's pin ≠ tine-index's pin).
 /// See docs/wasm-parse-plan.md §7D.
-/// What removing blocks does to block references (`tine_outline::removal_refs`):
+/// What removing blocks does to block references (`tine_outline::outline::removal_refs`):
 /// `blocks` is a JSON array of `[raw, isOrg]`. Returns `{targets, removed_with}`.
 #[wasm_bindgen]
 pub fn removal_refs_json(blocks: &str, with_content: bool) -> Result<String, JsValue> {
@@ -460,7 +460,7 @@ pub fn removal_refs_json(blocks: &str, with_content: bool) -> Result<String, JsV
         .iter()
         .map(|(raw, org)| (raw.as_str(), *org))
         .collect();
-    let refs = tine_outline::removal_refs::removal_refs(&removed, with_content);
+    let refs = tine_outline::outline::removal_refs::removal_refs(&removed, with_content);
     Ok(serde_json::to_string(&refs).unwrap())
 }
 

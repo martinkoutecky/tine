@@ -126,7 +126,7 @@ Tine 是一款大纲笔记软件，外观和操作体验与 [Logseq](https://log
 |------|------|-------|
 | 应用外壳 | [Tauri 2](https://tauri.app) (Rust) | 使用操作系统 WebView（Linux 上为 WebKitGTK）——运行时比 Electron 小得多 |
 | 前端 | [SolidJS](https://solidjs.com) + TypeScript + [Vite](https://vitejs.dev) | 细粒度响应式，不会反复更新虚拟 DOM |
-| 核心 | `crates/tine-core`（纯 Rust） | 解析/序列化、模型、索引、查询、引用、日期、PDF/EDN、HTML 发布 |
+| 核心 | `crates/tine-index`（纯 Rust） | 解析/序列化、模型、索引、查询、引用、日期、PDF/EDN、HTML 发布 |
 | 渲染 | [pdf.js](https://mozilla.github.io/pdf.js/)、[KaTeX](https://katex.org)、highlight.js | PDF、数学公式、代码 |
 
 Rust 核心不依赖 GUI，可单独进行单元测试；Tauri 层只是在其上提供约 41 个 IPC 命令的轻量封装。前端维护实时编辑树（规范化状态库），以防抖方式触发保留格式的保存；全图谱读取则命中按图谱版本计数器区分的内存页面缓存（`RwLock<Arc<Graph>>`——读取命令会克隆 Arc 并立即释放锁）。
@@ -136,7 +136,7 @@ Rust 核心不依赖 GUI，可单独进行单元测试；Tauri 层只是在其�
 ## 项目布局
 
 ```
-crates/tine-core/    Rust 核心：解析/序列化、模型、配置、日期、引用、查询、PDF、EDN、发布
+crates/tine-index/    Rust 核心：解析/序列化、模型、配置、日期、引用、查询、PDF、EDN、发布
 src-tauri/           Tauri 应用：IPC 命令和窗口（主窗口 + 全局快速笔记）
 src/                 SolidJS 前端（组件、状态库、渲染管线、按键绑定）
 scripts/             env.sh（工具链路径）、截图生成器
@@ -192,7 +192,7 @@ node scripts/screenshot.mjs  # 使用模拟后端重新生成截图
 
 ```bash
 source scripts/env.sh
-cargo test -p tine-core      # Rust：解析/序列化往返、模型、查询、搜索缓存
+cargo test -p tine-index      # Rust：解析/序列化往返、模型、查询、搜索缓存
 npm test                     # 前端：Vitest（编辑操作、大纲、自动补全、标记等）
 ```
 

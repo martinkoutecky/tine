@@ -4,7 +4,7 @@
 //! launch checkpoint.
 use super::GraphSlot;
 use std::sync::Arc;
-use tine_core::model::TemplateDto;
+use tine_index::model::TemplateDto;
 use tine_ops::templates::view_templates;
 use tine_store::Purpose;
 

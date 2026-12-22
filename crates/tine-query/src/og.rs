@@ -1444,7 +1444,7 @@ mod tests {
         ] {
             assert_eq!(evaluated(form), without, "{form}");
         }
-        // Explicit forms are unchanged; tine-core, which owns the marker list,
+        // Explicit forms are unchanged; tine-index, which owns the marker list,
         // checks `(task <marker>)` for every marker.
         assert_eq!(
             parse("(priority A)").filter,

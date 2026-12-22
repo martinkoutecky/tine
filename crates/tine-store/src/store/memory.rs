@@ -14,7 +14,7 @@ use std::sync::{Arc, RwLock};
 use std::time::SystemTime;
 use tine_base::format::Format;
 use tine_config::date::JournalFormat;
-use tine_core::model::PageDto;
+use tine_index::model::PageDto;
 use tine_names::{FileId, PageId};
 
 /// The graph a view built from files reads. Readers share it through `&`
@@ -59,7 +59,7 @@ impl WholeGraph {
         &self,
         pages: Vec<(String, Arc<tine_text::doc::Document>)>,
         retain_sources: bool,
-    ) -> io::Result<(WholeGraph, tine_core::model::GraphMeta, Vec<MemoryFile>)> {
+    ) -> io::Result<(WholeGraph, tine_index::model::GraphMeta, Vec<MemoryFile>)> {
         let times = self.graph.observed_page_mtimes();
         let mut sources = Vec::new();
         let files = pages
@@ -82,7 +82,7 @@ impl WholeGraph {
             JournalFormat::clone(&self.journal_format),
         )?;
         let view = Self::in_memory(&graph);
-        let meta = tine_core::model::GraphMeta::from_config(
+        let meta = tine_index::model::GraphMeta::from_config(
             graph.root.display().to_string(),
             &view.config.config,
             &graph.current_journal_format(),

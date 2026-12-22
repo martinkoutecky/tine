@@ -3,4 +3,3 @@
 
 pub mod edit_kind;
 pub mod outline;
-pub mod removal_refs;

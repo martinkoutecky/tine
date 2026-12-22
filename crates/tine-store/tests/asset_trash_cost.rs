@@ -80,7 +80,7 @@ fn append_block(
     let id = PageId::from(rel.to_string());
     let read = store.page(&id).unwrap();
     let mut doc = read.doc;
-    doc.blocks.push(tine_core::model::BlockDto {
+    doc.blocks.push(tine_index::model::BlockDto {
         raw: text.into(),
         ..Default::default()
     });

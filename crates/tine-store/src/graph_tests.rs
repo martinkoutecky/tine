@@ -20,7 +20,7 @@ fn store_at(root: &std::path::Path) -> Store {
         .0
 }
 
-fn query_simple(store: &Store, source: &str) -> Arc<Vec<tine_core::model::RefGroup>> {
+fn query_simple(store: &Store, source: &str) -> Arc<Vec<tine_index::model::RefGroup>> {
     match store
         .whole_graph()
         .unwrap()
@@ -550,7 +550,7 @@ fn page_row_names(answer: tine_store::IrAnswer) -> Vec<String> {
     let tine_store::IrAnswer::Result(answer) = answer else {
         panic!("query result");
     };
-    let tine_core::query::QueryRows::Page { pages } = answer.rows else {
+    let tine_index::query::QueryRows::Page { pages } = answer.rows else {
         panic!("page result");
     };
     let mut names: Vec<String> = pages.into_iter().map(|page| page.name).collect();
@@ -1327,7 +1327,7 @@ fn agenda_query_excludes_finished_tasks() {
     else {
         panic!("query result");
     };
-    let tine_core::query::QueryRows::Block { groups } = answer.rows else {
+    let tine_index::query::QueryRows::Block { groups } = answer.rows else {
         panic!("block result");
     };
     let raws: Vec<String> = groups

@@ -3,10 +3,11 @@
 use serde::Deserialize;
 use serde_json::{json, Value};
 use tine_base::format::Format;
-use tine_core::model::BlockDto;
-use tine_core::outline_kernel::{apply, KeySource, OutlineNode, Place, Verb};
+use tine_index::model::BlockDto;
+use tine_outline::outline;
 use tine_store::EditKind;
 use tine_text::block_regions::{self, Edit};
+use tine_text::page_header;
 
 use crate::claimants::{journal_write_page, plan_view};
 use crate::handles::{block_at, block_at_mut, resolve_on, Handle};
@@ -123,8 +124,7 @@ pub fn add_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> 
             let mut blocks = fragment.doc.blocks;
             let mut explicit_header = false;
             if let Some(raw) = fragment.doc.pre_block.filter(|raw| !raw.trim().is_empty()) {
-                explicit_header = !tine_text::page_header::page_property_lines(&raw, org)
-                    .is_empty()
+                explicit_header = !page_header::page_property_lines(&raw, org).is_empty()
                     && tine_text::page_properties::preamble_content_range(&raw, org).is_none();
                 blocks.insert(
                     0,
@@ -141,8 +141,7 @@ pub fn add_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> 
                 .first()
                 .map(|b| (b.raw.as_str(), !b.children.is_empty()));
             let header = creating
-                && (explicit_header
-                    || tine_text::page_header::promotable_first_root(None, first, org));
+                && (explicit_header || page_header::promotable_first_root(None, first, org));
             let graph = plan_view(slot)?;
             let mut live_ids = Vec::new();
             fn prepare(
@@ -159,7 +158,7 @@ pub fn add_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> 
                     .iter()
                     .enumerate()
                     .map(|(index, block)| {
-                        for uuid in tine_text::render::block_refs(&block.raw, org).block {
+                        for uuid in tine_text::block_text::block_refs(&block.raw, org).block {
                             let operand = tine_text::authored::IdOperand::exact(&uuid);
                             if graph
                                 .preview_block(&operand, 1)
@@ -301,26 +300,27 @@ pub fn add_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> 
             let place = if let Some(path) = path {
                 let key = arena.key_at(&path).expect("resolved path");
                 if args.under.is_some() {
-                    Place::LastChild { key }
+                    outline::Place::LastChild { key }
                 } else if args.after.is_some() {
-                    Place::After { key }
+                    outline::Place::After { key }
                 } else {
-                    Place::Before { key }
+                    outline::Place::Before { key }
                 }
             } else {
-                Place::Slot {
+                outline::Place::Slot {
                     parent: None,
                     page: doc.name.clone(),
                     index: doc.blocks.len(),
                 }
             };
-            fn nodes(blocks: &[BlockDto]) -> Vec<OutlineNode> {
-                let node = |b: &BlockDto| OutlineNode::new(b.raw.clone(), nodes(&b.children));
+            fn nodes(blocks: &[BlockDto]) -> Vec<outline::OutlineNode> {
+                let node =
+                    |b: &BlockDto| outline::OutlineNode::new(b.raw.clone(), nodes(&b.children));
                 blocks.iter().map(node).collect()
             }
-            let change = apply(
+            let change = outline::apply(
                 std::slice::from_ref(&arena.page),
-                &Verb::InsertOutline {
+                &outline::Verb::InsertOutline {
                     place,
                     blocks: nodes(&blocks),
                     live_ids,
@@ -328,7 +328,7 @@ pub fn add_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> 
                     host: Default::default(),
                     host_referenced: false,
                 },
-                &KeySource {
+                &outline::KeySource {
                     prefix: "added".into(),
                     next: 0,
                 },

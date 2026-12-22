@@ -1,4 +1,4 @@
-// The scheme route has one rule, in core (crates/tine-core/src/link_scheme.rs);
+// The scheme route has one rule, in core (crates/tine-index/src/link_scheme.rs);
 // the TypeScript policy only names its answers. The media kind has one
 // classifier, src/media.ts (wasm-free, so a stored asset's reference never
 // waits on the parser); the link-target owner answers no media kind.

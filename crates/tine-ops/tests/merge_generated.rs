@@ -407,7 +407,7 @@ pub fn expected(case: &Case) -> Expected {
     }
 }
 
-fn header_aliases(doc: &tine_core::model::PageDto, org: bool) -> Vec<String> {
+fn header_aliases(doc: &tine_index::model::PageDto, org: bool) -> Vec<String> {
     tine_text::page_header::page_header_text(
         doc.pre_block.as_deref(),
         doc.blocks.first().map(|b| b.raw.as_str()),
@@ -419,7 +419,7 @@ fn header_aliases(doc: &tine_core::model::PageDto, org: bool) -> Vec<String> {
     .collect()
 }
 
-fn first_lines(blocks: &[tine_core::model::BlockDto], out: &mut Vec<String>) {
+fn first_lines(blocks: &[tine_index::model::BlockDto], out: &mut Vec<String>) {
     for b in blocks {
         out.push(
             b.raw
@@ -525,7 +525,7 @@ pub type Failure = (&'static str, String);
 pub fn check_output(
     case: &Case,
     out: &str,
-    doc: &tine_core::model::PageDto,
+    doc: &tine_index::model::PageDto,
     trace: &tine_text::text_trace::TextTrace,
 ) -> Vec<Failure> {
     let org = case.org;
@@ -861,8 +861,8 @@ pub fn run(case: &Case) -> Run {
     drop(store);
     let reopened = Store::open(dir.path(), Default::default()).unwrap().0;
     let doc = reopened.page(&dst_id).unwrap().doc;
-    let raws = |d: &tine_core::model::PageDto| {
-        fn walk(blocks: &[tine_core::model::BlockDto], out: &mut Vec<String>) {
+    let raws = |d: &tine_index::model::PageDto| {
+        fn walk(blocks: &[tine_index::model::BlockDto], out: &mut Vec<String>) {
             for b in blocks {
                 out.push(b.raw.clone());
                 walk(&b.children, out);

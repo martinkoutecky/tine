@@ -117,7 +117,7 @@ mod tests {
     #[test]
     fn the_share_dialogs_builder_selector_prints_as_the_contract_selector() {
         let query: tine_query::ir::Query = serde_json::from_str(include_str!(
-            "../../tine-core/src/query/fixtures/share/page_selector.json"
+            "../../tine-index/src/query/fixtures/share/page_selector.json"
         ))
         .expect("the fixture is a query");
         let printed = query_print(

@@ -26,6 +26,22 @@ impl<'de> serde_core::de::Deserialize<'de> for tine_outline::edit_kind::EditKind
 pub fn tine_outline::edit_kind::EditKind::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub mod tine_outline::outline
 pub use tine_outline::outline::OUTLINE_MAX_DEPTH -> tine_text::parse_depth::OUTLINE_MAX_DEPTH
+pub mod tine_outline::outline::removal_refs
+pub struct tine_outline::outline::removal_refs::RemovalRefs
+pub tine_outline::outline::removal_refs::RemovalRefs::removed_with: usize
+pub tine_outline::outline::removal_refs::RemovalRefs::targets: alloc::vec::Vec<alloc::string::String>
+impl core::clone::Clone for tine_outline::outline::removal_refs::RemovalRefs
+pub fn tine_outline::outline::removal_refs::RemovalRefs::clone(&self) -> tine_outline::outline::removal_refs::RemovalRefs
+impl core::cmp::Eq for tine_outline::outline::removal_refs::RemovalRefs
+impl core::cmp::PartialEq for tine_outline::outline::removal_refs::RemovalRefs
+pub fn tine_outline::outline::removal_refs::RemovalRefs::eq(&self, &tine_outline::outline::removal_refs::RemovalRefs) -> bool
+impl core::fmt::Debug for tine_outline::outline::removal_refs::RemovalRefs
+pub fn tine_outline::outline::removal_refs::RemovalRefs::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_outline::outline::removal_refs::RemovalRefs
+impl serde_core::ser::Serialize for tine_outline::outline::removal_refs::RemovalRefs
+pub fn tine_outline::outline::removal_refs::RemovalRefs::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub fn tine_outline::outline::removal_refs::refs_broken_by_removing(&std::collections::hash::map::HashMap<alloc::string::String, usize>, &[(&str, bool)]) -> usize
+pub fn tine_outline::outline::removal_refs::removal_refs(&[(&str, bool)], bool) -> tine_outline::outline::removal_refs::RemovalRefs
 pub enum tine_outline::outline::HostRule
 pub tine_outline::outline::HostRule::IfBlank
 pub tine_outline::outline::HostRule::IfEmpty
@@ -350,19 +366,3 @@ pub fn tine_outline::outline::editor_offset(&tine_outline::outline::Change, &[ti
 pub fn tine_outline::outline::fits(&[tine_outline::outline::OutlineNode], usize) -> bool
 pub fn tine_outline::outline::paste_ids(&[tine_outline::outline::OutlineNode], bool) -> core::option::Option<alloc::vec::Vec<alloc::string::String>>
 pub type tine_outline::outline::Key = alloc::string::String
-pub mod tine_outline::removal_refs
-pub struct tine_outline::removal_refs::RemovalRefs
-pub tine_outline::removal_refs::RemovalRefs::removed_with: usize
-pub tine_outline::removal_refs::RemovalRefs::targets: alloc::vec::Vec<alloc::string::String>
-impl core::clone::Clone for tine_outline::removal_refs::RemovalRefs
-pub fn tine_outline::removal_refs::RemovalRefs::clone(&self) -> tine_outline::removal_refs::RemovalRefs
-impl core::cmp::Eq for tine_outline::removal_refs::RemovalRefs
-impl core::cmp::PartialEq for tine_outline::removal_refs::RemovalRefs
-pub fn tine_outline::removal_refs::RemovalRefs::eq(&self, &tine_outline::removal_refs::RemovalRefs) -> bool
-impl core::fmt::Debug for tine_outline::removal_refs::RemovalRefs
-pub fn tine_outline::removal_refs::RemovalRefs::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for tine_outline::removal_refs::RemovalRefs
-impl serde_core::ser::Serialize for tine_outline::removal_refs::RemovalRefs
-pub fn tine_outline::removal_refs::RemovalRefs::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-pub fn tine_outline::removal_refs::refs_broken_by_removing(&std::collections::hash::map::HashMap<alloc::string::String, usize>, &[(&str, bool)]) -> usize
-pub fn tine_outline::removal_refs::removal_refs(&[(&str, bool)], bool) -> tine_outline::removal_refs::RemovalRefs

@@ -73,7 +73,7 @@ function sourceFiles(dir: string, extensions: RegExp, acc: string[] = []): strin
     if (!extensions.test(entry)) continue;
     // Test sources are excluded: a test's job is to spell literal document bytes.
     // A Rust `X_tests.rs` is the body of `#[cfg(test)] #[path = "X_tests.rs"] mod
-    // tests;`, test code by the same convention the tine-core census uses
+    // tests;`, test code by the same convention the tine-index census uses
     // (`projection_producer_census::scan_production_rust`).
     if (/\.test\.tsx?$/.test(entry) || /_tests\.rs$/.test(entry)) continue;
     acc.push(full);

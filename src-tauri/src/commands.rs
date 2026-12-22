@@ -9,7 +9,7 @@ use crate::state::{
 use serde::Serialize;
 use std::sync::Arc;
 use tauri::{State, WebviewWindow};
-use tine_core::model::{AssetInfo, BacklinkFilterContext, BacklinkFilterTarget, RefGroup};
+use tine_index::model::{AssetInfo, BacklinkFilterContext, BacklinkFilterTarget, RefGroup};
 use tine_interface::graph_read_wire::{self, AutocompleteFacetScope};
 use tine_interface::inventory_wire::{
     alias_group_wire, capture_quick_switch as capture_completion, completion_entries, page_address,
@@ -643,9 +643,9 @@ pub(crate) async fn page_print_html(
 /// unrelated page content is never cloned across IPC or retained by the WebView.
 #[tine_interface::command]
 pub(crate) async fn export_query_subtrees(
-    specs: Vec<tine_core::query::QueryExportSpec>,
+    specs: Vec<tine_index::query::QueryExportSpec>,
     state: GraphContext<'_>,
-) -> Result<tine_core::query::QueryExportBatch, String> {
+) -> Result<tine_index::query::QueryExportBatch, String> {
     off_ui_graph_read(&state, move |_, view| {
         view.export_query_subtrees(&specs).map_err(query_error)
     })
@@ -666,7 +666,7 @@ pub(crate) async fn run_graph_search(
     block_view: Option<tine_query::ir::ViewSettings>,
     transliteration: Option<bool>,
     state: GraphContext<'_>,
-) -> Result<Served<tine_core::query_plan::QueryExecution>, String> {
+) -> Result<Served<tine_index::query_plan::QueryExecution>, String> {
     let slot = slot_for_context(&state)?;
     // A final on-screen answer needs pages added while Tine was closed.
     off_ui_slot_read(slot, Purpose::Lookup, move |slot, view| {
@@ -1227,7 +1227,7 @@ pub(crate) async fn preview_block(
     uuid: String,
     max_nodes: usize,
     state: GraphContext<'_>,
-) -> Result<Option<tine_core::BlockPreview>, String> {
+) -> Result<Option<tine_index::BlockPreview>, String> {
     off_ui_graph_read(&state, move |_, view| {
         graph_read_wire::preview_block(&view, &uuid, max_nodes)
     })
@@ -2014,7 +2014,7 @@ pub(crate) async fn trash_asset(
 #[tine_interface::command]
 pub(crate) async fn asset_trash_stats(
     state: GraphContext<'_>,
-) -> Result<tine_core::model::TrashStats, String> {
+) -> Result<tine_index::model::TrashStats, String> {
     let slot = slot_for_context(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
         tine_ops::assets::asset_trash_stats(&slot.store).map_err(store_error)
@@ -2046,7 +2046,7 @@ pub(crate) async fn empty_asset_trash(state: GraphContext<'_>) -> Result<u64, St
 #[tine_interface::command]
 pub(crate) async fn list_journal_conflicts(
     state: GraphContext<'_>,
-) -> Result<Vec<tine_core::model::JournalConflict>, String> {
+) -> Result<Vec<tine_index::model::JournalConflict>, String> {
     let slot = slot_for_context(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
         tine_pagehost::journals::journal_conflicts(&slot.store).map_err(|error| error.to_string())

@@ -1,8 +1,8 @@
-//! og batch 1 (`tine-agents/og/batches/01-arrival.md`, budget B): tine-core is
+//! og batch 1 (`tine-agents/og/batches/01-arrival.md`, budget B): tine-index is
 //! pure — parsing, serialization and evaluation over values. Reading or writing
 //! the graph belongs to tine-store, the one storage module. A match below means
-//! file I/O crept back into tine-core: move that code into tine-store and pass
-//! tine-core the bytes or values instead.
+//! file I/O crept back into tine-index: move that code into tine-store and pass
+//! tine-index the bytes or values instead.
 
 use std::path::Path;
 
@@ -34,7 +34,7 @@ fn contains_token(code: &str, pat: &str) -> bool {
     })
 }
 
-/// The pure modules tine-core shares from tine-base, which keep the same rule
+/// The pure modules tine-index shares from tine-base, which keep the same rule
 /// (tine-base's bench event sink writes a file, so the crate is not scanned whole).
 const SHARED_PURE: &[&str] = &[
     "clock.rs",
@@ -80,11 +80,11 @@ fn scan(dir: &Path, hits: &mut Vec<String>) {
 }
 
 #[test]
-fn tine_core_source_does_no_file_io() {
+fn tine_index_source_does_no_file_io() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut hits = Vec::new();
     scan(&root.join("src"), &mut hits);
-    // The config owner and the query language, which left tine-core, stay pure too.
+    // The config owner and the query language, which left tine-index, stay pure too.
     scan(&root.join("../tine-config/src"), &mut hits);
     scan(&root.join("../tine-query/src"), &mut hits);
     for shared in SHARED_PURE {
@@ -98,13 +98,13 @@ fn tine_core_source_does_no_file_io() {
     }
     assert!(
         hits.is_empty(),
-        "tine-core must stay free of file I/O (01-arrival.md B); move this into tine-store:\n{}",
+        "tine-index must stay free of file I/O (01-arrival.md B); move this into tine-store:\n{}",
         hits.join("\n")
     );
 }
 
 #[test]
-fn tine_core_has_no_os_dependencies() {
+fn tine_index_has_no_os_dependencies() {
     let manifest =
         std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml")).unwrap();
     let mut section = String::new();
@@ -126,6 +126,6 @@ fn tine_core_has_no_os_dependencies() {
     }
     assert!(
         hits.is_empty(),
-        "tine-core depends on an OS/filesystem crate (01-arrival.md B); that code belongs in tine-store: {hits:?}"
+        "tine-index depends on an OS/filesystem crate (01-arrival.md B); that code belongs in tine-store: {hits:?}"
     );
 }

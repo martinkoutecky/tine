@@ -38,9 +38,9 @@ enum Expected {
 }
 
 fn cases() -> Vec<Case> {
-    // Compiled in: tine-core source does no file I/O (tests/no_file_io.rs).
+    // Compiled in: tine-index source does no file I/O (tests/no_file_io.rs).
     serde_json::from_str(include_str!(
-        "../../tine-core/src/query/fixtures/query-columns/resolution.json"
+        "../../tine-index/src/query/fixtures/query-columns/resolution.json"
     ))
     .expect("query-columns/resolution.json is valid JSON")
 }

@@ -20,7 +20,7 @@ vi.mock("../interface/wasm/lsdoc_wasm.js", async (original) => {
 const sanitizeRawHtml = (html: string): string => rawHtmlPresentation(html).html;
 import fixtures from "../../fixtures/html-sanitize-cases.json";
 
-// The SAME fixtures the Rust/ammonia export runs (crates/tine-core/src/html_sanitize.rs).
+// The SAME fixtures the Rust/ammonia export runs (crates/tine-index/src/html_sanitize.rs).
 // This asserts the app (DOMPurify) and the static-HTML export enforce the same
 // allowlist — the "two renderers silently diverge" trap, closed by a shared contract.
 // (This is a .tsx so it runs under the jsdom render config, where DOMPurify has a DOM.)

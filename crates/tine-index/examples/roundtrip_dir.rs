@@ -1,5 +1,5 @@
 //! Walk a directory, parse+serialize every `.md`, and report any byte-level
-//! mismatches. Usage: cargo run -p tine-core --example roundtrip_dir -- <dir>
+//! mismatches. Usage: cargo run -p tine-index --example roundtrip_dir -- <dir>
 
 use std::path::Path;
 use tine_text::doc;

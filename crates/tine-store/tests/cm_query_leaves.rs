@@ -9,7 +9,7 @@
 //!   `(page "2026-10-26")` finds `journals/2026_10_26.md`.
 //!
 //! Fixtures are the bridge harness's `r7-alias-query` and `r7-page-queries`.
-use tine_core::query::QueryRows;
+use tine_index::query::QueryRows;
 use tine_query::ir::ExecutionContext;
 use tine_query::registry::Registry;
 use tine_query::{parse_query_input, QueryInput};

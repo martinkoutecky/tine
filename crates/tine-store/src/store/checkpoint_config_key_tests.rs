@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use syn::visit::{self, Visit};
 
 const RULE: &str = "ADR 0070 / I-21: `Config::build_key` keys exactly the config fields \
-     tine-store and every tine-core, tine-config, tine-query and tine-names function given a `Config` read (exemplar: \
+     tine-store and every tine-index, tine-config, tine-query and tine-names function given a `Config` read (exemplar: \
      the destructuring in `build_key`); bind a field `_` only if no build or index code reads it";
 
 fn crate_dir(rel: &str) -> PathBuf {
@@ -159,7 +159,7 @@ impl<'ast> Visit<'ast> for Reads {
     }
 }
 
-/// tine-core, tine-config, tine-query and tine-names: what every non-test function with a `Config`
+/// tine-index, tine-config, tine-query and tine-names: what every non-test function with a `Config`
 /// parameter reads (`ParseConfig` and other derived values are built inside
 /// one), and what each `impl Config` method reads of `self` (`build_key`
 /// itself binds the key; it is not evidence of a read). `GraphMeta::from_config` is
@@ -284,7 +284,7 @@ fn store_reads() -> BTreeSet<String> {
 
 fn core_reads() -> (BTreeSet<String>, BTreeMap<String, BTreeSet<String>>) {
     let mut files = Vec::new();
-    rust_files(&crate_dir("../tine-core/src"), &mut files);
+    rust_files(&crate_dir("../tine-index/src"), &mut files);
     rust_files(&crate_dir("../tine-config/src"), &mut files);
     rust_files(&crate_dir("../tine-query/src"), &mut files);
     rust_files(&crate_dir("../tine-names/src"), &mut files);

@@ -10,9 +10,9 @@ use std::sync::Arc;
 use std::sync::Condvar;
 use std::sync::Mutex;
 use std::time::Duration;
-use tine_core::model::PageDto;
-use tine_core::query::QueryExportSpec;
 use tine_engine::transaction::WriteEngine;
+use tine_index::model::PageDto;
+use tine_index::query::QueryExportSpec;
 use tine_names::FileId;
 use tine_names::PageId;
 use tine_names::PageKind;
@@ -249,7 +249,7 @@ fn own_save_during_initial_parse_does_not_restart() {
 #[test]
 fn create_during_cold_load_is_in_first_complete_view() {
     let _integration = crate::integration_lock();
-    use tine_core::model::{BlockDto, PageDto};
+    use tine_index::model::{BlockDto, PageDto};
     use tine_names::inventory::InventoryScope;
     use tine_store::test_host_probes as probes;
     use tine_store::{Cancel, EditKind, SaveBase, SearchRequest, Store};
@@ -1511,7 +1511,7 @@ fn whole_graph_view_is_stable_across_external_publication() {
         kind: PageKind::Page,
         title: "AliasOwner".into(),
         pre_block: Some("alias:: New Alias".into()),
-        blocks: vec![tine_core::model::BlockDto {
+        blocks: vec![tine_index::model::BlockDto {
             id: "alias-block".into(),
             raw: "owner".into(),
             ..Default::default()

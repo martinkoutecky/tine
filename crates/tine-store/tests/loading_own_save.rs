@@ -11,7 +11,7 @@ use tine_engine::transaction::WriteEngine;
 
 use tine_base::format::Format;
 use tine_config::date::JournalDate;
-use tine_core::model::{BlockDto, PageDto};
+use tine_index::model::{BlockDto, PageDto};
 use tine_names::{PageId, PageKind};
 use tine_pagehost::{PageHost, PageOperation};
 use tine_store::{EditKind, Store};

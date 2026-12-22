@@ -8,9 +8,9 @@ use crate::pdf::{self, Highlight, PdfState};
 use std::collections::{HashMap, HashSet};
 use std::io;
 use tine_base::format::Format;
-use tine_core::model::PageDto;
 use tine_engine::WriteEngine;
 use tine_engine::{Content, Input};
+use tine_index::model::PageDto;
 use tine_names::{FileId, PageId, PageKind};
 use tine_pagehost::PageHost;
 use tine_store::{Area, FileRev, SaveBase, Store, StoreError};
@@ -121,7 +121,7 @@ fn format(id: &PageId) -> Format {
 
 fn dto(id: &PageId, name: &str, doc: &tine_text::doc::Document) -> PageDto {
     let mut doc = doc.clone();
-    tine_core::projection::assign_doc_runtime_ids(&mut doc.roots, id.as_str());
+    tine_index::projection::assign_doc_runtime_ids(&mut doc.roots, id.as_str());
     PageDto {
         name: name.to_owned(),
         kind: PageKind::Page,
@@ -130,7 +130,7 @@ fn dto(id: &PageId, name: &str, doc: &tine_text::doc::Document) -> PageDto {
         blocks: doc
             .roots
             .iter()
-            .map(tine_core::projection::block_to_dto)
+            .map(tine_index::projection::block_to_dto)
             .collect(),
         rev: None,
         format: format(id),

@@ -28,8 +28,8 @@ use serde_json::json;
 use std::cell::Cell as Budget;
 use std::collections::{HashMap, HashSet};
 use tine_base::macro_names::is_query_macro_name;
-use tine_core::model::BlockDto;
-use tine_core::Corpus;
+use tine_index::model::BlockDto;
+use tine_index::Corpus;
 use tine_query::ir::{ViewKind, ViewSettings};
 use tine_query::query_macro_extent;
 use tine_text::doc::DocBlock;
@@ -337,7 +337,7 @@ pub fn sheet_inputs(
                 return out;
             }
             if is_candidate(block) {
-                let shallow = |b: &DocBlock| tine_core::projection::block_to_shallow_dto(b);
+                let shallow = |b: &DocBlock| tine_index::projection::block_to_shallow_dto(b);
                 let rows = block
                     .children
                     .iter()

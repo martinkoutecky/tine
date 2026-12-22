@@ -1,5 +1,5 @@
 //! The one clock of the crates that also run in the browser (tine-base,
-//! tine-core, tine-outline, tine-query, tine-store, tine-graph-features):
+//! tine-index, tine-outline, tine-query, tine-store, tine-graph-features):
 //! `std::time`'s `Instant::now` and `SystemTime::now` panic on
 //! `wasm32-unknown-unknown`. On every other target these are std's own clock.
 //! Production code in those crates reads std time only here (enforced by

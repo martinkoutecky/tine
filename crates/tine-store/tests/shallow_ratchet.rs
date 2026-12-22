@@ -388,7 +388,7 @@ fn surface(src: &Path) -> Surface {
             }
         }
     }
-    // The crate also re-exports tine-core identities.
+    // The crate also re-exports tine-index identities.
     for core in ["FileId", "PageId"] {
         visible_types.insert(core.to_owned());
     }

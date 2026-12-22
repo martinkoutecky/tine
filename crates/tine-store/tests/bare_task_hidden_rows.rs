@@ -10,7 +10,7 @@
 use std::collections::BTreeSet;
 use std::fs;
 
-use tine_core::query::QueryRows;
+use tine_index::query::QueryRows;
 use tine_names::PageId;
 use tine_query::ir::ExecutionContext;
 use tine_query::registry::Registry;

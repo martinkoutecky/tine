@@ -2,7 +2,7 @@
 //! its final bytes (translation validation, cm-step2 P2/P3): P2, the file
 //! reads as the model expects from its old reading under the plan, at the
 //! path the model expects; P3, Tine's own save of the new bytes, with no
-//! edit, publishes them unchanged. The expected side is `tine_core::cm_check`,
+//! edit, publishes them unchanged. The expected side is `tine_index::cm_check`,
 //! which shares no code with the writers it checks. A failure is a refusal
 //! before any write (no repair, no retry, no skipped file). Nothing is read
 //! from disk: the step's staged bytes and the writer's reading of them.

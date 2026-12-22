@@ -10,12 +10,14 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Condvar, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 use tine_engine::WriteEngine;
+use tine_outline::outline;
+use tine_text::page_header;
 
 use serde::Deserialize;
 use serde_json::{json, Value};
 use tine_base::format::Format;
-use tine_core::model::{BlockDto, PageDto};
 use tine_engine::{HostExpected, Input};
+use tine_index::model::{BlockDto, PageDto};
 use tine_names::{PageId, Target};
 use tine_pagehost::{ApplyRefusal, HostReadError};
 use tine_store::{
@@ -212,11 +214,7 @@ pub fn apply_refused(refusal: ApplyRefusal, page: &PageId) -> ErrorBody {
     }
 }
 
-pub(crate) fn outline_refused(
-    reason: tine_core::outline_kernel::Reason,
-    page: &PageId,
-    verb: &str,
-) -> ErrorBody {
+pub(crate) fn outline_refused(reason: outline::Reason, page: &PageId, verb: &str) -> ErrorBody {
     let name = serde_json::to_value(reason)
         .ok()
         .and_then(|v| v.as_str().map(str::to_string))
@@ -633,11 +631,8 @@ pub(crate) fn write_page_in_turn(
                 .blocks
                 .first()
                 .map(|b| (b.raw.as_str(), !b.children.is_empty()));
-            if tine_text::page_header::promotable_first_root(
-                d.pre_block.as_deref(),
-                first,
-                is_org(d),
-            ) && reparsed.pre_block.is_some()
+            if page_header::promotable_first_root(d.pre_block.as_deref(), first, is_org(d))
+                && reparsed.pre_block.is_some()
             {
                 return Err(refused(
                     "page-properties",
@@ -907,7 +902,6 @@ pub(crate) fn edit_block(slot: &impl Binding, args: &Value) -> Result<Value, Err
 /// its subtree. Both blocks on one page; a move across pages is refused
 /// until it is one operation over both pages.
 pub(crate) fn move_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> {
-    use tine_core::outline_kernel::{apply, Place, Verb};
     let MoveArgs {
         handle: text,
         to: to_text,
@@ -945,22 +939,22 @@ pub(crate) fn move_block(slot: &impl Binding, args: &Value) -> Result<Value, Err
             let key = arena.key_at(&from).expect("resolved path");
             let target = arena.key_at(&to).expect("resolved path");
             let place = match at.as_str() {
-                "under" => Place::LastChild {
+                "under" => outline::Place::LastChild {
                     key: target.clone(),
                 },
-                "after" => Place::After {
+                "after" => outline::Place::After {
                     key: target.clone(),
                 },
-                _ => Place::Before {
+                _ => outline::Place::Before {
                     key: target.clone(),
                 },
             };
-            let verb = Verb::MoveTo {
+            let verb = outline::Verb::MoveTo {
                 keys: vec![key.clone()],
                 to: place,
                 inherit_from: Some(target),
             };
-            let change = apply(
+            let change = outline::apply(
                 std::slice::from_ref(&arena.page),
                 &verb,
                 &Default::default(),
@@ -1016,7 +1010,6 @@ fn removed_fragment(root: &BlockDto, org: bool) -> (String, usize) {
 /// references the deletion leaves broken (the app's notice rule). Incoming
 /// references require explicit confirmation; every success carries recovery text.
 pub(crate) fn delete_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> {
-    use tine_core::outline_kernel::{apply, Verb};
     let DeleteArgs {
         handle: text,
         rev,
@@ -1047,8 +1040,7 @@ pub(crate) fn delete_block(slot: &impl Binding, args: &Value) -> Result<Value, E
             // Read the graph counts after the write path has flushed window
             // input, and again if a changed page makes it retry the plan.
             let counts = plan_view(slot)?.block_ref_counts();
-            let broken =
-                tine_outline::removal_refs::refs_broken_by_removing(&counts, &removed_raws);
+            let broken = outline::removal_refs::refs_broken_by_removing(&counts, &removed_raws);
             if broken > 0 && !yes {
                 let mut error = refused(
                     "confirmation",
@@ -1074,9 +1066,9 @@ pub(crate) fn delete_block(slot: &impl Binding, args: &Value) -> Result<Value, E
             );
             let arena = crate::arena::Arena::of(doc);
             let key = arena.key_at(&path).expect("resolved path");
-            let change = apply(
+            let change = outline::apply(
                 std::slice::from_ref(&arena.page),
-                &Verb::Delete {
+                &outline::Verb::Delete {
                     keys: vec![key.clone()],
                 },
                 &Default::default(),

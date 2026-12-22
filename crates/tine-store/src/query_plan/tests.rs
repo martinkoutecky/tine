@@ -383,7 +383,7 @@ fn fixture() -> (PathBuf, Arc<ReadSnapshot>) {
     (dir, graph)
 }
 
-fn block_fingerprint(groups: Vec<tine_core::model::RefGroup>) -> Vec<(String, String)> {
+fn block_fingerprint(groups: Vec<tine_index::model::RefGroup>) -> Vec<(String, String)> {
     groups
         .into_iter()
         .flat_map(|group| {

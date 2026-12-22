@@ -573,7 +573,7 @@ mod tests {
         })
     }
 
-    fn host_dto(slot: &GraphSlot, body: &str) -> tine_core::model::PageDto {
+    fn host_dto(slot: &GraphSlot, body: &str) -> tine_index::model::PageDto {
         let page = PageId::from("pages/a.md");
         slot.store.page_of(&page, body.as_bytes()).unwrap().doc
     }

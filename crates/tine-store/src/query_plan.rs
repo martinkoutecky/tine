@@ -9,7 +9,7 @@ use std::cmp::Ordering;
 use std::collections::{BinaryHeap, HashMap, HashSet};
 use tine_base::format::Format;
 use tine_base::search_fold::{canonical_fold, literal_fold};
-use tine_core::query_plan::{
+use tine_index::query_plan::{
     ExplainNode, MatchEvidence, MatchSpan, ObjectiveMatchClass, QueryDiagnostic, QueryExecution,
     QueryExplanation, QueryHasMore, QueryHit, TextField, TextMatchMode,
 };
@@ -1193,8 +1193,8 @@ thread_local! {
 /// search/query consumers. Hits arrive in global relevance order; only contiguous
 /// hits from the same page are coalesced, so flattening the groups preserves that
 /// order even when a page appears in more than one group.
-pub(crate) fn block_hits_to_groups(hits: Vec<QueryHit>) -> Vec<tine_core::model::RefGroup> {
-    let mut groups: Vec<tine_core::model::RefGroup> = Vec::new();
+pub(crate) fn block_hits_to_groups(hits: Vec<QueryHit>) -> Vec<tine_index::model::RefGroup> {
+    let mut groups: Vec<tine_index::model::RefGroup> = Vec::new();
     for hit in hits {
         let QueryHit::Block {
             page,
@@ -1212,7 +1212,7 @@ pub(crate) fn block_hits_to_groups(hits: Vec<QueryHit>) -> Vec<tine_core::model:
                 continue;
             }
         }
-        groups.push(tine_core::model::RefGroup {
+        groups.push(tine_index::model::RefGroup {
             page,
             kind,
             format: Some(Format::from_path(path.as_str().as_ref())),

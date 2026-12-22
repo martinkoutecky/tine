@@ -14,7 +14,7 @@ use std::fs;
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
-use tine_core::query_plan::QueryHit;
+use tine_index::query_plan::QueryHit;
 use tine_store::{Cancel, SearchRequest, Store};
 
 fn graph() -> (tempfile::TempDir, Store) {

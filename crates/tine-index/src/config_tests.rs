@@ -1,4 +1,4 @@
-//! The configured journal queries, through tine-core's query parser and the
+//! The configured journal queries, through tine-index's query parser and the
 //! window's `GraphMeta`.
 use tine_config::Config;
 

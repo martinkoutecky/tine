@@ -8,9 +8,9 @@
 
 use std::io;
 use std::time::UNIX_EPOCH;
-use tine_core::model::{AssetInfo, TrashStats};
 use tine_engine::WriteEngine;
 use tine_engine::{Content, StepResult};
+use tine_index::model::{AssetInfo, TrashStats};
 use tine_store::{Area, Store, StoreError, TrashKind};
 
 use tine_engine::io_error::tx_error;

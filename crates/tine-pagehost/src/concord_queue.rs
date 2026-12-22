@@ -128,7 +128,7 @@ pub struct VcsMarkerConflict {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ConflictInventory {
-    pub sync_conflicts: Vec<tine_core::model::SyncConflict>,
+    pub sync_conflicts: Vec<tine_index::model::SyncConflict>,
     pub vcs_markers: Vec<VcsMarkerConflict>,
     pub queue: Vec<ConflictObject>,
     /// `path: reason` for every page or journal file the walk could not list,

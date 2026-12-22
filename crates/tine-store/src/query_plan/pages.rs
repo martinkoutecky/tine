@@ -585,7 +585,7 @@ pub(super) fn execute_pages(
                     let (properties, _) = crate::query::page_facets(doc);
                     (
                         entry.rel_path_str().to_owned(),
-                        tine_core::query::PageRow {
+                        tine_index::query::PageRow {
                             path: entry.rel_path_str().to_owned(),
                             name: entry.name.clone(),
                             kind: entry.kind,

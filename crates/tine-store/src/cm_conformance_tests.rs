@@ -457,7 +457,7 @@ fn file_name_answerers() {
     );
 }
 
-/// Census Q1 ("the page-name key"): the answerer `tine_core::page_identity::
+/// Census Q1 ("the page-name key"): the answerer `tine_index::page_identity::
 /// page_key` against every other fold that decides page identity, on a corpus
 /// of tricky names (non-ASCII case, NFD, edge whitespace, boundary slashes,
 /// final sigma, dotted I, ß, compatibility forms). No bridge needed.
@@ -636,7 +636,7 @@ fn key_answerers() {
         }
         let wanted = page_key(query);
         if let Some((entry, class)) = rows.iter().find(|(e, _)| page_key(&e.name) == wanted) {
-            if *class != tine_core::query_plan::ObjectiveMatchClass::Exact {
+            if *class != tine_index::query_plan::ObjectiveMatchClass::Exact {
                 probe.push(format!(
                     "completion {query:?}: the page with the same page_key ({:?}) is ranked {class:?}, not Exact",
                     entry.name
