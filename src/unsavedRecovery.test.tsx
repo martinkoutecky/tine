@@ -152,6 +152,16 @@ describe("unsaved-changes recovery (GH #540)", () => {
     expect(pageByName("P")).toBeUndefined();
   });
 
+  it("input the host has not taken is not saved, whatever older text it is saving", async () => {
+    vi.spyOn(backend(), "pageUnsaved").mockResolvedValue([
+      { key: PATH, path: PATH, recovered: false, conflict: false, failing: false },
+    ]);
+    const states = async () => (await readUnsavedReport()).entries.map((entry) => [entry.name, entry.state]);
+    expect(await states()).toEqual([["P", "Saving"]]);
+    setRaw("p1", "typed since");
+    expect(await states()).toEqual([["P", "Not saved"]]);
+  });
+
   it("includes host-held unopened recovered drafts via page_unsaved (c11)", async () => {
     vi.spyOn(backend(), "pageUnsaved").mockResolvedValue([
       { key: "pages/Unopened.md", path: "pages/Unopened.md", recovered: true, conflict: false, failing: false },

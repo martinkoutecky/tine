@@ -138,12 +138,9 @@ export function setDoc(key: "pages", at: number, value: Partial<FeedPage>): void
 export function setDoc<K extends keyof FeedPage>(key: "pages", at: number | ((page: FeedPage) => boolean), field: K, value: FieldValue<FeedPage[K]>): void;
 export function setDoc(...args: unknown[]): void { writeDocument(null, false, args); }
 
-/** Apply one edit to its named pages, or replace the document for whole-snapshot history.
- * A scoped restore can report "orphaned" when it may leave blocks outside any page tree. */
-export function editPages(pages: readonly string[] | null, write: (state: DocState) => void | "orphaned"): void {
-  writeDocument(pages, false, [produce<DocState>(state => {
-    if (write(state) === "orphaned") loadedHoldersMayBeOrphaned = true;
-  })]);
+/** Apply one edit to its named pages, or replace the document for whole-snapshot history. */
+export function editPages(pages: readonly string[] | null, write: (state: DocState) => void): void {
+  writeDocument(pages, false, [produce<DocState>(write)]);
 }
 
 let writeSeq = 0;
@@ -168,7 +165,6 @@ function writeDocument(pages: readonly string[] | null, wholePages: boolean, arg
       untrack(() => {
         if (structural) {
           publishPageIndex();
-          if (typeof args[0] === "object") loadedHoldersMayBeOrphaned = false;
           const page = args[0] === "pages" && typeof args[1] === "number" ? doc.pages[args[1]]?.name
             : block === undefined ? undefined : unwrap(doc.byId)[block]?.page;
           invalidateLoadedHolders(pages ?? (page === undefined && oldPage === undefined ? null : [oldPage, page]));
@@ -393,7 +389,6 @@ const holderClaims = new WeakMap<ReturnType<typeof blockRegions>, readonly strin
 const holderCounts = new Map<string, number>();
 const pendingHolderBlocks = new Set<string>();
 let pendingHolderPages: Set<string> | null = null;
-let loadedHoldersMayBeOrphaned = false;
 
 function clearHolderIndex(): void {
   holderPages.clear();
@@ -411,7 +406,7 @@ function countHolders(ids: readonly string[], delta: number): void {
 }
 
 function invalidateLoadedHolders(pages: readonly (string | undefined)[] | null): void {
-  if (!pages || (pages.length && loadedHoldersMayBeOrphaned)) {
+  if (!pages) {
     clearHolderIndex();
   } else for (const page of pages) {
     if (page === undefined) continue;
@@ -440,29 +435,24 @@ function indexLoadedHolder(key: string, node: Node): void {
 /** Which IDs a loaded block holds now, by runtime key or any parser-accepted ID row,
  *  case-insensitively. Synchronous, including unsaved edits in this window. Cost is O(ids)
  *  plus the blocks on structurally changed pages and individually edited blocks since the
- *  last read, with a working-set rebuild after a whole reset,
- *  a large burst of text edits, or a structural edit after history has orphaned blocks. */
+ *  last read, with a working-set rebuild after a whole reset or a large burst of text edits. */
 export function loadedHolders(ids: readonly string[]): Set<string> {
   if (!ids.length) return new Set();
   return untrack(() => {
     const { byId, pages } = unwrap(doc);
-    if (!pendingHolderPages && loadedHoldersMayBeOrphaned) {
-      for (const [key, node] of Object.entries(byId)) if (node) indexLoadedHolder(key, node);
-    } else {
-      for (const name of pendingHolderPages ?? pages.map(page => page.name)) {
-        const stack = [...(unwrap(loadedPage(name))?.roots ?? [])];
-        while (stack.length) {
-          const key = stack.pop()!;
-          const node = byId[key];
-          if (node?.page !== name) continue;
-          indexLoadedHolder(key, node);
-          for (const child of node.children) stack.push(child);
-        }
-      }
-      if (pendingHolderPages) for (const key of pendingHolderBlocks) {
+    for (const name of pendingHolderPages ?? pages.map(page => page.name)) {
+      const stack = [...(unwrap(loadedPage(name))?.roots ?? [])];
+      while (stack.length) {
+        const key = stack.pop()!;
         const node = byId[key];
-        if (node && !pendingHolderPages.has(node.page)) indexLoadedHolder(key, node);
+        if (node?.page !== name) continue;
+        indexLoadedHolder(key, node);
+        for (const child of node.children) stack.push(child);
       }
+    }
+    if (pendingHolderPages) for (const key of pendingHolderBlocks) {
+      const node = byId[key];
+      if (node && !pendingHolderPages.has(node.page)) indexLoadedHolder(key, node);
     }
     (pendingHolderPages ??= new Set()).clear();
     pendingHolderBlocks.clear();

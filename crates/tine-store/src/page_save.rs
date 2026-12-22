@@ -143,17 +143,19 @@ pub fn page_save_target(
 }
 
 /// The bytes `doc` becomes at `path` of `graph` over `old`
-/// ([`PagePlan::serialize_page_at`]): the one page serializer, for the
+/// ([`PagePlan::serialize_page_at`]), `base` being the page with those bytes that
+/// `doc` was edited from, when the caller holds it: the one page serializer, for the
 /// desktop's saves and a memory graph's.
 pub(crate) fn serialize_page_at(
     graph: &crate::model::Graph,
     path: &Path,
     doc: &PageDto,
     old: Option<&[u8]>,
+    base: Option<&Document>,
     resolving: bool,
 ) -> Result<(Vec<u8>, (Document, bool)), Why> {
     use crate::model::unchanged_save::{guarded_save, Guard};
-    let prepare = |text: Option<&str>| graph.prepare_page_bytes(doc, path, text);
+    let prepare = |text: Option<&str>| graph.prepare_page_bytes(doc, path, text, base);
     guarded_save(old, path, resolving, prepare).map_err(|guard| match guard {
         Guard::Content(error) => content_refusal(error),
         Guard::Markers(why) => Why::Refused(Refusal::ReadOnly(why)),

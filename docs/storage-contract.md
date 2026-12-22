@@ -1009,6 +1009,14 @@ the launch index does not vouch for files that arrived after it. Proof:
 `crates/tine-store/tests/hosted/store/panic_isolation_tests.rs`
 (`an_own_create_a_capture_missed_is_named_after_refresh`).
 
+Which old block each block of a saved page continues decides only the white
+space and line endings its lines keep. A save compares with the page the window
+last sent, with the block ids that window still uses: the host keeps it while
+it holds that version of the page (one document per held page that was saved).
+Without one, as in the first save after an open, the ids are the page row's, or
+those a fresh read gives. Proof
+`crates/tine-pagehost/src/page_host/runtime_id_own_save_tests.rs`.
+
 While a page host holds a page (STEP3 §5, amendment A-V4), its publication
 consumer is the page's only index writer
 (R13). Invariant (G) (A-H2): every installed row about a held page (its

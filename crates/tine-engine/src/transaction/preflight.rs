@@ -223,6 +223,7 @@ impl<'a> PagePlan<'a> {
                     &file,
                     doc,
                     old.as_deref(),
+                    None,
                     *markers == Markers::Resolve,
                 )?;
                 Ok(Prepared {
@@ -655,11 +656,13 @@ pub fn check_admission(
 }
 
 /// Serialize an editor `PageDto` against `old` bytes under the store's content firewalls.
+/// `base`: the page with those bytes that `doc` was edited from, with its block ids.
 pub fn serialize_host_input(
     store: &Store,
     file: &FileId,
     doc: &PageDto,
     old: Option<&[u8]>,
+    base: Option<&Document>,
 ) -> Result<(Vec<u8>, (Document, bool)), Why> {
     let door = store.write_door();
     let tx = store.page_plan(None);
@@ -671,7 +674,7 @@ pub fn serialize_host_input(
         };
         door.check_root().is_err_and(moved).then_some(()).ok_or(why)
     })?;
-    tx.serialize_page_at(file, doc, old, false)
+    tx.serialize_page_at(file, doc, old, base, false)
 }
 
 impl PagePlan<'_> {
@@ -686,8 +689,9 @@ impl PagePlan<'_> {
         file: &FileId,
         doc: &PageDto,
         old: Option<&[u8]>,
+        base: Option<&Document>,
         resolving: bool,
     ) -> Result<(Vec<u8>, (Document, bool)), Why> {
-        self.door().serialize_page(file, doc, old, resolving)
+        self.door().serialize_page(file, doc, old, base, resolving)
     }
 }

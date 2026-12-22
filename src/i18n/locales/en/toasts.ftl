@@ -250,6 +250,11 @@ graph-rewrite-rename-failed = Rename failed: { $error }
 history-undo-history-for-this-page-was-discarded-the = Undo history for this page was discarded: the page was reloaded since those edits
 
 history-redo-skipped-a-block-with-the-same-id = Redo skipped: a block with the same id now exists
+# $page is a page name; $direction is "undo" or "redo".
+history-newer-step-on-another-page = { $direction ->
+    [redo] A newer step on “{ $page }” has to be redone first. Go to that page and redo it there.
+   *[undo] A newer step on “{ $page }” has to be undone first. Go to that page and undo it there.
+}
 
 # $error is an untranslated diagnostic from the operating system or backend.
 favorites-could-not-read-the-favorites-page = Could not read the Favorites page "{ $page }": { $error }

@@ -135,7 +135,7 @@ fn real_refusal(rel: &str, old: &[u8]) -> Option<Refused> {
     let store = Arc::new(Store::open(&dir, Default::default()).unwrap().0);
     let id = PageId::from(good.as_str());
     let doc = store.page(&id).unwrap().doc;
-    let out = tine_engine::serialize_host_input(&store, &id.file(), &doc, Some(old));
+    let out = tine_engine::serialize_host_input(&store, &id.file(), &doc, Some(old), None);
     store.close();
     let _ = fs::remove_dir_all(&dir);
     match out {

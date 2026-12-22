@@ -345,6 +345,10 @@ struct Handoff {
     kinds: Vec<EditKind>,
 }
 
+/// A submit's comparison source: the page's text, and the page the window last
+/// sent when that is the same text, with the block ids the window still uses.
+type Source = (Text, Option<Arc<Document>>);
+
 /// What the bridge needs beside a mail, taken under the state mutex.
 pub(super) struct MailFacts {
     pub notice: Notice,
@@ -585,16 +589,16 @@ impl Book {
                     }
                     let handoff = self
                         .versions
-                        .get_mut(page)
-                        .and_then(|v| v.remove(version))
+                        .get(page)
+                        .and_then(|v| v.get(version))
                         .filter(|h| h.bytes == *bytes);
                     self.retry.remove(page);
                     delivery.publications.push(Publication {
                         key: page.clone(),
                         spelling: progress.host.fs.spelling(page),
                         bytes: bytes.clone(),
-                        writer_session: handoff.as_ref().map(|h| h.session),
-                        own: Some((*version, handoff.map(|h| h.document))),
+                        writer_session: handoff.map(|h| h.session),
+                        own: Some((*version, handoff.map(|h| h.document.clone()))),
                         stamp: progress.host.fs.take_stamp(page),
                     });
                 }
@@ -1127,7 +1131,7 @@ impl PageHost {
         key: &str,
         version: u64,
         resolve: Option<&DiskToken>,
-    ) -> (String, Option<Text>, Option<Text>, u64) {
+    ) -> (String, Option<Source>, Option<Text>, u64) {
         let (key, resolve) = (key.to_owned(), resolve.cloned());
         let unknown = (key.clone(), None, None, STALE);
         let read = move |state: &State<ProductionIo, SystemClock>| {
@@ -1139,14 +1143,20 @@ impl PageHost {
             };
             match (resolve.as_ref(), host.pages.get(&key)) {
                 (Some(token), Some(page)) => match &page.obs {
-                    Some(obs) if DiskToken::of(obs) == *token => {
-                        (spelling, Some(obs.clone()), Some(obs.clone()), version)
-                    }
+                    Some(obs) if DiskToken::of(obs) == *token => (
+                        spelling,
+                        Some((obs.clone(), None)),
+                        Some(obs.clone()),
+                        version,
+                    ),
                     _ => (spelling, None, None, STALE),
                 },
                 (Some(_), None) => (spelling, None, None, STALE),
                 (None, Some(page)) if page.version == version => {
-                    (spelling, Some(page.buf.clone()), None, version)
+                    let sent = state.book.versions.get(&key).and_then(|v| v.get(&version));
+                    let sent = sent.filter(|h| h.bytes == page.buf);
+                    let source = (page.buf.clone(), sent.map(|h| h.document.clone()));
+                    (spelling, Some(source), None, version)
                 }
                 (None, _) => (spelling, None, None, version),
             }
@@ -1161,12 +1171,14 @@ impl PageHost {
         session: u64,
         spelling: &str,
         dto: &PageDto,
-        source: Option<&Text>,
+        source: Option<&Source>,
         kinds: &[EditKind],
     ) -> Result<(Text, Handoff), PageRefusal> {
         let file = PageId::from(spelling).file();
-        let old = source.and_then(|text| text.as_deref());
-        let (raw, (doc, exact)) = tine_engine::serialize_host_input(&self.store, &file, dto, old)?;
+        let old = source.and_then(|(text, _)| text.as_deref());
+        let sent = source.and_then(|(_, sent)| sent.as_deref());
+        let (raw, (doc, exact)) =
+            tine_engine::serialize_host_input(&self.store, &file, dto, old, sent)?;
         let bytes: Text = Some(Arc::from(raw));
         let handoff = Handoff {
             session,

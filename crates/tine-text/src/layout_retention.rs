@@ -390,12 +390,12 @@ struct Matches {
 
 /// Which old block each new block is. Identity first: a new block whose
 /// runtime id names exactly one old block is that block (the save path gives
-/// the old blocks the ids the saved document uses for them, where it can tell:
-/// `model::page_parse::identify_old_blocks`). Text only for the rest, among
-/// the old blocks no identity kept: equal raw by an LCS over the changed middle, unpaired blocks by
-/// position inside each gap between matches (a changed block), then equal raw
-/// anywhere (a moved block). A text match is never identity, so it keeps its
-/// old lines and prefix but does not carry a parent's re-indentation
+/// the old blocks the ids of the page the saved document was edited from).
+/// Text only for the rest, among the old blocks no identity kept: equal raw by
+/// an LCS over the changed middle, unpaired blocks by position inside each gap
+/// between matches (a changed block), then equal raw anywhere (a moved block).
+/// A text match is never identity, so it keeps its old lines and prefix but
+/// does not carry a parent's re-indentation
 /// ([`Emitter::preferred_prefix`]). O(old + new blocks) plus the capped LCS.
 fn match_blocks(olds: &[OldBlock], news: &[&DocBlock]) -> Matches {
     #[cfg(test)]

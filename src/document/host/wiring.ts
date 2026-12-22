@@ -525,13 +525,15 @@ export async function readUnsavedReport(): Promise<UnsavedReport> {
   }
   const byKey = new Map<string, UnsavedEntry>();
   const listedNames = new Set<string>();
+  const untaken = [...preUntaken, ...localUntakenEntries(c)], untakenNames = new Set(untaken.map((local) => local.name));
   for (const h of hostPages) {
     const name = c.nameOfKey(h.key) ?? loadedPageByPath(h.path)?.name ?? h.path;
-    const state: UnsavedState = h.conflict ? "Conflict" : h.failing ? "Not saved" : "Saving";
+    // Input the host has not taken is not being saved, whatever older text it is saving.
+    const state: UnsavedState = h.conflict ? "Conflict" : h.failing || untakenNames.has(name) ? "Not saved" : "Saving";
     byKey.set(h.key, { name, state, path: h.path, page: pageToDto(name) });
     listedNames.add(name);
   }
-  for (const local of [...preUntaken, ...localUntakenEntries(c)]) {
+  for (const local of untaken) {
     if (listedNames.has(local.name)) continue;
     const key = c.keyOf(local.name) ?? local.path ?? local.name;
     if (byKey.has(key)) continue;
