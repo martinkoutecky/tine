@@ -1,6 +1,6 @@
 import { For } from "solid-js";
 import { expect, it } from "vitest";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { startEditing } from "../document/editorController";
 import { doc } from "../document/model";
 import { loadSingle } from "../document/workingSet";
@@ -14,10 +14,10 @@ function enterAt(raw: string, at: number, format: "md" | "org") {
   resetStore();
   loadSingle({ ...page("Box", [blk("box-1", raw)]), format });
   startEditing("box-1", 0);
-  const { root, dispose } = mount(() => <For each={pageByName("Box")?.roots ?? []}>{(id) => <Block id={id} />}</For>);
+  const { root, dispose } = mount(() => <For each={loadedPage("Box")?.roots ?? []}>{(id) => <Block id={id} />}</For>);
   try {
     pressEditorEnter(editorIn(root), at);
-    return pageByName("Box")!.roots.map((id) => doc.byId[id].raw);
+    return loadedPage("Box")!.roots.map((id) => doc.byId[id].raw);
   } finally { dispose(); }
 }
 
