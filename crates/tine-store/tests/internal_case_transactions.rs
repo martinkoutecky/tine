@@ -35,7 +35,7 @@ fn transaction_case_move_failures() {
             &src,
             rev,
             &dst,
-            Some(&tine_engine::RenameMap(vec![("old".into(), "Old".into())])),
+            Some(&tine_names::rename::RenameMap::new([("old", "Old")], None)),
         );
         assert!(matches!(
             tx.commit(),

@@ -91,7 +91,8 @@ fn rename_merged(
     let store = Arc::new(Store::open(dir.path(), Default::default()).unwrap().0);
     let host = crate::test_host(&store);
     let survivor = path(new);
-    let done = pages::rename_or_merge_page(&store, &host, old, new, None, Some(&survivor), &[]);
+    let done =
+        pages::rename_or_merge_page(&store, &host, old, new, None, Some(&survivor), &[], None);
     if let Err(error) = done {
         for (stem, text) in files {
             assert_eq!(
@@ -613,15 +614,6 @@ fn o6_rename_merge_allocates_by_the_mapped_keys() {
             ],
             "new:: y\n- target\n-\n  new:: x\n- source\n",
         ),
-        // Two source keys that coincide only after the map: the first joins.
-        (
-            false,
-            [
-                ("Old", "old:: a\nnew:: b\n- source\n"),
-                ("New", "k:: v\n- target\n"),
-            ],
-            "k:: v\nnew:: a\n- target\n-\n  new:: b\n- source\n",
-        ),
     ] {
         assert_eq!(
             rename_merged(&files, "Old", "New", org).unwrap(),
@@ -629,6 +621,16 @@ fn o6_rename_merge_allocates_by_the_mapped_keys() {
             "{files:?}"
         );
     }
+    // One page that has both: neither value may stop showing, so it refuses.
+    let both = [
+        ("Old", "old:: a\nnew:: b\n- source\n"),
+        ("New", "k:: v\n- target\n"),
+    ];
+    let refused = rename_merged(&both, "Old", "New", false).unwrap_err();
+    assert!(
+        refused.contains("change those blocks first, in Old"),
+        "{refused}"
+    );
 }
 
 /// A namespace key: O1 maps `old/k` to `new/k` (`siteResult` maps every site

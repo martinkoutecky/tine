@@ -3,40 +3,35 @@
 //! sites are its block projection's reference evidence (the walk every
 //! reference surface and the rename writer read), the page-name arguments the
 //! query parsers read in its query macros, and the walk's rewrite targets
-//! (links in other macros' arguments, Org `file:` link stems). Nothing here
+//! (links in other macros' arguments, links to files). Nothing here
 //! recognizes Logseq structure by itself.
 
 use super::{
     Atom, Block, Content, Context, Header, HeaderRole, NativeForm, Part, QueryMacro, Site, SiteKind,
 };
+use crate::link::FileLink;
 use crate::rename::QueryMacros;
 use std::ops::Range;
 use std::sync::Arc;
 use tine_base::format::Format;
-use tine_config::FileNameFormat;
 use tine_text::block_regions::{BlockRegions, Property};
 use tine_text::doc::{parse_page, DocBlock, Document, RenameReadings};
 use tine_text::reference_evidence::{RewriteTarget, SlottedPageRef};
 
-/// How one file is read: its format and the graph's file-name codec (an Org
-/// `file:` link's stem names a page through it).
+/// How one file is read: its format and its path, which its relative links
+/// start from.
 #[derive(Clone, Copy)]
 struct Reader<'a> {
     readings: &'a RenameReadings,
     org: bool,
-    names: FileNameFormat,
+    path: &'a str,
     days: &'a tine_config::date::JournalFormat,
     queries: &'a dyn QueryMacros,
 }
 
 /// Observe file text. One document read, O(page bytes).
-pub fn observe(
-    text: &str,
-    format: Format,
-    names: FileNameFormat,
-    queries: &dyn QueryMacros,
-) -> Content {
-    observe_parsed(&parse_page(format, text, false).0, format, names, queries)
+pub fn observe(text: &str, format: Format, path: &str, queries: &dyn QueryMacros) -> Content {
+    observe_parsed(&parse_page(format, text, false).0, format, path, queries)
 }
 
 /// Observe the caller's whole-document parse (the store parses a candidate
@@ -44,24 +39,17 @@ pub fn observe(
 pub fn observe_parsed(
     doc: &Document,
     format: Format,
-    names: FileNameFormat,
+    path: &str,
     queries: &dyn QueryMacros,
 ) -> Content {
-    observe_with_readings(
-        doc,
-        format,
-        names,
-        None,
-        &RenameReadings::default(),
-        queries,
-    )
+    observe_with_readings(doc, format, path, None, &RenameReadings::default(), queries)
 }
 
 /// Input observation sharing file-local reader evidence with the span writer.
 pub(crate) fn observe_with_readings(
     doc: &Document,
     format: Format,
-    names: FileNameFormat,
+    path: &str,
     days: Option<&tine_config::date::JournalFormat>,
     readings: &RenameReadings,
     queries: &dyn QueryMacros,
@@ -72,7 +60,7 @@ pub(crate) fn observe_with_readings(
     let reader = Reader {
         readings,
         org,
-        names,
+        path,
         days,
         queries,
     };
@@ -406,7 +394,7 @@ fn nest(sites: Vec<(Range<usize>, Site)>) -> Vec<(Range<usize>, Site)> {
 }
 
 /// One observation of a file label, whether it is a reference/property
-/// member or a macro argument. Org references leave the file stem as a
+/// member or a macro argument. Org references leave the destination as a
 /// separate site; macro arguments observe the whole link node.
 fn label_site(
     kind: SiteKind,
@@ -563,26 +551,17 @@ fn target_sites(
             }
             out.push((p.reference.range, s));
         }
-        RewriteTarget::FileLink(range) => {
-            // The stem of the path's last component names a page through
-            // the file-name codec (`crate::link::file_reference`).
-            let Some(fref) = raw
-                .get(range.clone())
-                .and_then(|slice| crate::link::file_reference(slice, r.names))
-            else {
-                return;
+        RewriteTarget::FileLink { node, dest } => {
+            let link = FileLink {
+                node: raw[node.clone()].to_owned(),
+                dest: dest.start - node.start..dest.end - node.start,
+                path: r.path.to_owned(),
+                org: r.org,
             };
-            let stem_range = fref.stem_range();
-            let at = range.start + stem_range.start..range.start + stem_range.end;
-            let stem = &raw[at.clone()];
-            let mut s = site(
-                SiteKind::OrgFile,
-                stem,
-                0..stem.len(),
-                Some(fref.page_name()),
-            );
-            s.file_link = Some(Arc::from(&raw[range]));
-            out.push((at, s));
+            let native = &raw[dest.clone()];
+            let mut s = site(SiteKind::FilePath, native, 0..native.len(), None);
+            s.file_link = Some(Arc::new(link));
+            out.push((dest, s));
         }
     }
 }

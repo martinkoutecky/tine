@@ -111,8 +111,6 @@ impl tine_names::rename::QueryMacros for NoQueries {
     }
 }
 
-pub(crate) fn no_query_format(
-    names: tine_config::FileNameFormat,
-) -> tine_names::refs::RenameFormat<'static> {
-    tine_names::refs::RenameFormat::with_names(names, &NoQueries)
+pub(crate) fn no_query_format() -> tine_names::refs::RenameFormat<'static> {
+    tine_names::refs::RenameFormat::new("pages/Page.md", &NoQueries)
 }

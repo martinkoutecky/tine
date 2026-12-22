@@ -15,14 +15,13 @@ pub tine_engine::transaction::Content::Stream::max_bytes: u64
 pub tine_engine::transaction::Content::Stream::source: std::fs::File
 pub enum tine_engine::transaction::MoveRewrite
 pub tine_engine::transaction::MoveRewrite::Prepared
-pub tine_engine::transaction::MoveRewrite::Prepared::format: tine_config::FileNameFormat
 pub tine_engine::transaction::MoveRewrite::Prepared::old: alloc::string::String
 pub tine_engine::transaction::MoveRewrite::Prepared::proposal: tine_names::refs::rename::RenameProposal
-pub tine_engine::transaction::MoveRewrite::Prepared::renames: alloc::sync::Arc<tine_engine::transaction::RenameMap>
-pub tine_engine::transaction::MoveRewrite::Rewrite(alloc::sync::Arc<tine_engine::transaction::RenameMap>)
+pub tine_engine::transaction::MoveRewrite::Prepared::renames: alloc::sync::Arc<tine_names::rename::RenameMap>
+pub tine_engine::transaction::MoveRewrite::Rewrite(alloc::sync::Arc<tine_names::rename::RenameMap>)
 pub tine_engine::transaction::MoveRewrite::Verbatim
-impl core::convert::From<core::option::Option<&tine_engine::transaction::RenameMap>> for tine_engine::transaction::MoveRewrite
-pub fn tine_engine::transaction::MoveRewrite::from(core::option::Option<&tine_engine::transaction::RenameMap>) -> Self
+impl core::convert::From<core::option::Option<&tine_names::rename::RenameMap>> for tine_engine::transaction::MoveRewrite
+pub fn tine_engine::transaction::MoveRewrite::from(core::option::Option<&tine_names::rename::RenameMap>) -> Self
 impl core::fmt::Debug for tine_engine::transaction::MoveRewrite
 pub fn tine_engine::transaction::MoveRewrite::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum tine_engine::transaction::RewriteEffect
@@ -88,10 +87,8 @@ pub tine_engine::transaction::TxOutcome::PublicationIncomplete::steps: alloc::ve
 impl core::fmt::Debug for tine_engine::transaction::TxOutcome
 pub fn tine_engine::transaction::TxOutcome::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct tine_engine::transaction::CheckPlan
-pub tine_engine::transaction::CheckPlan::days: tine_config::date::JournalFormat
-pub tine_engine::transaction::CheckPlan::destination: alloc::string::String
+pub tine_engine::transaction::CheckPlan::map: alloc::sync::Arc<tine_names::rename::RenameMap>
 pub tine_engine::transaction::CheckPlan::names: tine_config::FileNameFormat
-pub tine_engine::transaction::CheckPlan::old: core::option::Option<alloc::string::String>
 pub struct tine_engine::transaction::OneChange<'a>(_)
 impl tine_engine::transaction::OneChange<'_>
 pub fn tine_engine::transaction::OneChange<'_>::commit(self) -> tine_engine::transaction::TxOutcome
@@ -99,7 +96,7 @@ pub fn tine_engine::transaction::OneChange<'_>::validate(&mut self) -> core::res
 pub struct tine_engine::transaction::PagePlan<'a>
 impl tine_engine::transaction::PagePlan<'_>
 pub fn tine_engine::transaction::PagePlan<'_>::check(&mut self, &tine_names::identity::FileId, tine_engine::RenameCheck)
-pub fn tine_engine::transaction::PagePlan<'_>::rewrite_refs_prepared(&mut self, &[tine_outline::edit_kind::EditKind], &tine_names::identity::PageId, tine_store::store::FileRev, (alloc::string::String, alloc::string::String), core::option::Option<&alloc::sync::Arc<tine_engine::transaction::RenameMap>>, tine_config::FileNameFormat, tine_text::text_trace::TextTrace)
+pub fn tine_engine::transaction::PagePlan<'_>::rewrite_refs_prepared(&mut self, &[tine_outline::edit_kind::EditKind], &tine_names::identity::PageId, tine_store::store::FileRev, (alloc::string::String, alloc::string::String), core::option::Option<&alloc::sync::Arc<tine_names::rename::RenameMap>>, tine_text::text_trace::TextTrace)
 impl tine_engine::transaction::PagePlan<'_>
 pub fn tine_engine::transaction::PagePlan<'_>::plan(self) -> core::result::Result<tine_engine::HostOp, tine_store::page_save::Why>
 impl<'a> tine_engine::transaction::PagePlan<'a>
@@ -107,7 +104,7 @@ pub fn tine_engine::transaction::PagePlan<'a>::create(&mut self, &tine_names::id
 pub fn tine_engine::transaction::PagePlan<'a>::expect_view(&mut self, &tine_store::store::plan_view::PlanView) -> &mut Self
 pub fn tine_engine::transaction::PagePlan<'a>::move_file(&mut self, &tine_names::identity::FileId, tine_store::store::FileRev, &tine_names::identity::FileId, impl core::convert::Into<tine_engine::transaction::MoveRewrite>) -> &mut Self
 pub fn tine_engine::transaction::PagePlan<'a>::replace_page_bytes(&mut self, &tine_names::identity::PageId, tine_store::store::FileRev, alloc::vec::Vec<u8>) -> &mut Self
-pub fn tine_engine::transaction::PagePlan<'a>::rewrite_refs(&mut self, &tine_names::identity::PageId, tine_store::store::FileRev, core::option::Option<&str>, &alloc::sync::Arc<tine_engine::transaction::RenameMap>, tine_engine::transaction::TitleRebind) -> tine_engine::transaction::RewriteEffect
+pub fn tine_engine::transaction::PagePlan<'a>::rewrite_refs(&mut self, &tine_names::identity::PageId, tine_store::store::FileRev, core::option::Option<&str>, &alloc::sync::Arc<tine_names::rename::RenameMap>, tine_engine::transaction::TitleRebind) -> tine_engine::transaction::RewriteEffect
 pub fn tine_engine::transaction::PagePlan<'a>::save_page(&mut self, &[tine_outline::edit_kind::EditKind], &tine_names::identity::PageId, tine_store::store::SaveBase, &tine_index::model::PageDto) -> &mut Self
 pub fn tine_engine::transaction::PagePlan<'a>::trash(&mut self, &tine_names::identity::FileId, tine_store::store::FileRev, tine_engine::transaction::TrashIf<'_>) -> &mut Self
 pub struct tine_engine::transaction::RenameCheck
@@ -116,13 +113,6 @@ pub tine_engine::transaction::RenameCheck::observed: core::option::Option<alloc:
 pub tine_engine::transaction::RenameCheck::page: alloc::string::String
 pub tine_engine::transaction::RenameCheck::plan: alloc::sync::Arc<tine_engine::CheckPlan>
 pub tine_engine::transaction::RenameCheck::source: core::option::Option<alloc::sync::Arc<tine_names::cm_check::Content>>
-pub struct tine_engine::transaction::RenameMap(pub alloc::vec::Vec<(alloc::string::String, alloc::string::String)>)
-impl core::clone::Clone for tine_engine::transaction::RenameMap
-pub fn tine_engine::transaction::RenameMap::clone(&self) -> Self
-impl core::default::Default for tine_engine::transaction::RenameMap
-pub fn tine_engine::transaction::RenameMap::default() -> tine_engine::transaction::RenameMap
-impl core::fmt::Debug for tine_engine::transaction::RenameMap
-pub fn tine_engine::transaction::RenameMap::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct tine_engine::transaction::Rollback
 pub tine_engine::transaction::Rollback::kept_external: alloc::vec::Vec<(tine_names::identity::FileId, core::option::Option<tine_names::identity::FileId>)>
 pub tine_engine::transaction::Rollback::undo_failed: alloc::vec::Vec<(tine_names::identity::FileId, tine_base::io_error::IoError)>
@@ -136,7 +126,7 @@ pub fn tine_engine::transaction::Transaction<'a>::create(self, &tine_names::iden
 pub fn tine_engine::transaction::Transaction<'a>::create_unique(self, tine_store::store::Area, &str, &str, tine_engine::transaction::Content) -> tine_engine::transaction::OneChange<'a>
 pub fn tine_engine::transaction::Transaction<'a>::expect(&mut self, &tine_names::identity::FileId, tine_store::store::FileRev) -> &mut Self
 pub fn tine_engine::transaction::Transaction<'a>::expect_view(&mut self, &tine_store::store::plan_view::PlanView) -> &mut Self
-pub fn tine_engine::transaction::Transaction<'a>::move_file(self, &tine_names::identity::FileId, tine_store::store::FileRev, &tine_names::identity::FileId, core::option::Option<&tine_engine::transaction::RenameMap>) -> tine_engine::transaction::OneChange<'a>
+pub fn tine_engine::transaction::Transaction<'a>::move_file(self, &tine_names::identity::FileId, tine_store::store::FileRev, &tine_names::identity::FileId, core::option::Option<&tine_names::rename::RenameMap>) -> tine_engine::transaction::OneChange<'a>
 pub fn tine_engine::transaction::Transaction<'a>::replace(self, &tine_names::identity::FileId, tine_store::store::FileRev, alloc::vec::Vec<u8>) -> tine_engine::transaction::OneChange<'a>
 pub fn tine_engine::transaction::Transaction<'a>::trash(self, &tine_names::identity::FileId, tine_store::store::FileRev, tine_engine::transaction::TrashIf<'_>) -> tine_engine::transaction::OneChange<'a>
 pub trait tine_engine::transaction::WriteEngine
@@ -194,14 +184,13 @@ impl core::marker::Copy for tine_engine::Input
 impl core::marker::StructuralPartialEq for tine_engine::Input
 pub enum tine_engine::MoveRewrite
 pub tine_engine::MoveRewrite::Prepared
-pub tine_engine::MoveRewrite::Prepared::format: tine_config::FileNameFormat
 pub tine_engine::MoveRewrite::Prepared::old: alloc::string::String
 pub tine_engine::MoveRewrite::Prepared::proposal: tine_names::refs::rename::RenameProposal
-pub tine_engine::MoveRewrite::Prepared::renames: alloc::sync::Arc<tine_engine::transaction::RenameMap>
-pub tine_engine::MoveRewrite::Rewrite(alloc::sync::Arc<tine_engine::transaction::RenameMap>)
+pub tine_engine::MoveRewrite::Prepared::renames: alloc::sync::Arc<tine_names::rename::RenameMap>
+pub tine_engine::MoveRewrite::Rewrite(alloc::sync::Arc<tine_names::rename::RenameMap>)
 pub tine_engine::MoveRewrite::Verbatim
-impl core::convert::From<core::option::Option<&tine_engine::transaction::RenameMap>> for tine_engine::transaction::MoveRewrite
-pub fn tine_engine::transaction::MoveRewrite::from(core::option::Option<&tine_engine::transaction::RenameMap>) -> Self
+impl core::convert::From<core::option::Option<&tine_names::rename::RenameMap>> for tine_engine::transaction::MoveRewrite
+pub fn tine_engine::transaction::MoveRewrite::from(core::option::Option<&tine_names::rename::RenameMap>) -> Self
 impl core::fmt::Debug for tine_engine::transaction::MoveRewrite
 pub fn tine_engine::transaction::MoveRewrite::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum tine_engine::RewriteEffect
@@ -267,10 +256,8 @@ pub tine_engine::TxOutcome::PublicationIncomplete::steps: alloc::vec::Vec<tine_e
 impl core::fmt::Debug for tine_engine::transaction::TxOutcome
 pub fn tine_engine::transaction::TxOutcome::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct tine_engine::CheckPlan
-pub tine_engine::CheckPlan::days: tine_config::date::JournalFormat
-pub tine_engine::CheckPlan::destination: alloc::string::String
+pub tine_engine::CheckPlan::map: alloc::sync::Arc<tine_names::rename::RenameMap>
 pub tine_engine::CheckPlan::names: tine_config::FileNameFormat
-pub tine_engine::CheckPlan::old: core::option::Option<alloc::string::String>
 pub struct tine_engine::HostOp
 pub tine_engine::HostOp::journal_create: core::option::Option<(tine_names::identity::PageId, tine_names::identity::Day)>
 pub tine_engine::HostOp::kinds: alloc::vec::Vec<tine_outline::edit_kind::EditKind>
@@ -305,7 +292,7 @@ pub fn tine_engine::transaction::OneChange<'_>::validate(&mut self) -> core::res
 pub struct tine_engine::PagePlan<'a>
 impl tine_engine::transaction::PagePlan<'_>
 pub fn tine_engine::transaction::PagePlan<'_>::check(&mut self, &tine_names::identity::FileId, tine_engine::RenameCheck)
-pub fn tine_engine::transaction::PagePlan<'_>::rewrite_refs_prepared(&mut self, &[tine_outline::edit_kind::EditKind], &tine_names::identity::PageId, tine_store::store::FileRev, (alloc::string::String, alloc::string::String), core::option::Option<&alloc::sync::Arc<tine_engine::transaction::RenameMap>>, tine_config::FileNameFormat, tine_text::text_trace::TextTrace)
+pub fn tine_engine::transaction::PagePlan<'_>::rewrite_refs_prepared(&mut self, &[tine_outline::edit_kind::EditKind], &tine_names::identity::PageId, tine_store::store::FileRev, (alloc::string::String, alloc::string::String), core::option::Option<&alloc::sync::Arc<tine_names::rename::RenameMap>>, tine_text::text_trace::TextTrace)
 impl tine_engine::transaction::PagePlan<'_>
 pub fn tine_engine::transaction::PagePlan<'_>::plan(self) -> core::result::Result<tine_engine::HostOp, tine_store::page_save::Why>
 impl<'a> tine_engine::transaction::PagePlan<'a>
@@ -313,7 +300,7 @@ pub fn tine_engine::transaction::PagePlan<'a>::create(&mut self, &tine_names::id
 pub fn tine_engine::transaction::PagePlan<'a>::expect_view(&mut self, &tine_store::store::plan_view::PlanView) -> &mut Self
 pub fn tine_engine::transaction::PagePlan<'a>::move_file(&mut self, &tine_names::identity::FileId, tine_store::store::FileRev, &tine_names::identity::FileId, impl core::convert::Into<tine_engine::transaction::MoveRewrite>) -> &mut Self
 pub fn tine_engine::transaction::PagePlan<'a>::replace_page_bytes(&mut self, &tine_names::identity::PageId, tine_store::store::FileRev, alloc::vec::Vec<u8>) -> &mut Self
-pub fn tine_engine::transaction::PagePlan<'a>::rewrite_refs(&mut self, &tine_names::identity::PageId, tine_store::store::FileRev, core::option::Option<&str>, &alloc::sync::Arc<tine_engine::transaction::RenameMap>, tine_engine::transaction::TitleRebind) -> tine_engine::transaction::RewriteEffect
+pub fn tine_engine::transaction::PagePlan<'a>::rewrite_refs(&mut self, &tine_names::identity::PageId, tine_store::store::FileRev, core::option::Option<&str>, &alloc::sync::Arc<tine_names::rename::RenameMap>, tine_engine::transaction::TitleRebind) -> tine_engine::transaction::RewriteEffect
 pub fn tine_engine::transaction::PagePlan<'a>::save_page(&mut self, &[tine_outline::edit_kind::EditKind], &tine_names::identity::PageId, tine_store::store::SaveBase, &tine_index::model::PageDto) -> &mut Self
 pub fn tine_engine::transaction::PagePlan<'a>::trash(&mut self, &tine_names::identity::FileId, tine_store::store::FileRev, tine_engine::transaction::TrashIf<'_>) -> &mut Self
 pub struct tine_engine::RenameCheck
@@ -322,13 +309,6 @@ pub tine_engine::RenameCheck::observed: core::option::Option<alloc::sync::Arc<ti
 pub tine_engine::RenameCheck::page: alloc::string::String
 pub tine_engine::RenameCheck::plan: alloc::sync::Arc<tine_engine::CheckPlan>
 pub tine_engine::RenameCheck::source: core::option::Option<alloc::sync::Arc<tine_names::cm_check::Content>>
-pub struct tine_engine::RenameMap(pub alloc::vec::Vec<(alloc::string::String, alloc::string::String)>)
-impl core::clone::Clone for tine_engine::transaction::RenameMap
-pub fn tine_engine::transaction::RenameMap::clone(&self) -> Self
-impl core::default::Default for tine_engine::transaction::RenameMap
-pub fn tine_engine::transaction::RenameMap::default() -> tine_engine::transaction::RenameMap
-impl core::fmt::Debug for tine_engine::transaction::RenameMap
-pub fn tine_engine::transaction::RenameMap::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct tine_engine::Rollback
 pub tine_engine::Rollback::kept_external: alloc::vec::Vec<(tine_names::identity::FileId, core::option::Option<tine_names::identity::FileId>)>
 pub tine_engine::Rollback::undo_failed: alloc::vec::Vec<(tine_names::identity::FileId, tine_base::io_error::IoError)>
@@ -342,7 +322,7 @@ pub fn tine_engine::transaction::Transaction<'a>::create(self, &tine_names::iden
 pub fn tine_engine::transaction::Transaction<'a>::create_unique(self, tine_store::store::Area, &str, &str, tine_engine::transaction::Content) -> tine_engine::transaction::OneChange<'a>
 pub fn tine_engine::transaction::Transaction<'a>::expect(&mut self, &tine_names::identity::FileId, tine_store::store::FileRev) -> &mut Self
 pub fn tine_engine::transaction::Transaction<'a>::expect_view(&mut self, &tine_store::store::plan_view::PlanView) -> &mut Self
-pub fn tine_engine::transaction::Transaction<'a>::move_file(self, &tine_names::identity::FileId, tine_store::store::FileRev, &tine_names::identity::FileId, core::option::Option<&tine_engine::transaction::RenameMap>) -> tine_engine::transaction::OneChange<'a>
+pub fn tine_engine::transaction::Transaction<'a>::move_file(self, &tine_names::identity::FileId, tine_store::store::FileRev, &tine_names::identity::FileId, core::option::Option<&tine_names::rename::RenameMap>) -> tine_engine::transaction::OneChange<'a>
 pub fn tine_engine::transaction::Transaction<'a>::replace(self, &tine_names::identity::FileId, tine_store::store::FileRev, alloc::vec::Vec<u8>) -> tine_engine::transaction::OneChange<'a>
 pub fn tine_engine::transaction::Transaction<'a>::trash(self, &tine_names::identity::FileId, tine_store::store::FileRev, tine_engine::transaction::TrashIf<'_>) -> tine_engine::transaction::OneChange<'a>
 pub trait tine_engine::WriteEngine

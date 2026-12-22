@@ -292,44 +292,58 @@ pub fn rewrite_failure(error: &io::Error) -> Option<Result<Cow<'_, CheckRefused>
     Some(merge.check_refused().map(Cow::Owned).ok_or(merge))
 }
 
-/// Store rewrite refusal data for the window's localized explanation.
-/// The adapter owns the reply envelope. No page reads.
-pub fn rewrite_refusal(error: &io::Error) -> Option<serde_json::Value> {
-    use serde_json::json;
-    use RealizationError as M;
-    match FeatureRefusal::of(error) {
-        Some(FeatureRefusal::Busy(Some("rename"))) => {
-            return Some(json!({"kind": "pageWriteBusy"}))
+/// Why the page host or the read-back check refused a rename or merge, as the
+/// window words it.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum HostRefusal {
+    PageWriteBusy,
+    PageWriteUnsaved { page: String },
+    CheckRefused(CheckRefused),
+    HeaderChildren { file: String },
+    HiddenOccurrence { file: String },
+    SurvivorIdentity { file: String },
+    TitleIdentity { file: String },
+    BodyLayout { file: String },
+    IndentedBody { file: String },
+    DirectiveEscape { file: String },
+    AliasSpelling { file: String, alias: String },
+}
+
+impl HostRefusal {
+    /// No page reads.
+    pub fn of(error: &io::Error) -> Option<Self> {
+        use RealizationError as M;
+        match FeatureRefusal::of(error) {
+            Some(FeatureRefusal::Busy(Some("rename"))) => return Some(Self::PageWriteBusy),
+            Some(FeatureRefusal::RenameUnsaved(page)) => {
+                return Some(Self::PageWriteUnsaved { page: page.clone() })
+            }
+            _ => {}
         }
-        Some(FeatureRefusal::RenameUnsaved(page)) => {
-            return Some(json!({"kind": "pageWriteUnsaved", "page": page}));
-        }
-        _ => {}
+        let merge = match rewrite_failure(error)? {
+            Ok(check) => return Some(Self::CheckRefused(check.into_owned())),
+            Err(merge) => merge,
+        };
+        let file = merge.file.clone();
+        Some(match &merge.reason {
+            M::HeaderChildren => Self::HeaderChildren { file },
+            M::HiddenOccurrence => Self::HiddenOccurrence { file },
+            M::SurvivorIdentity => Self::SurvivorIdentity { file },
+            M::BodyLaw => Self::BodyLayout { file },
+            M::IndentedBody => Self::IndentedBody { file },
+            M::DirectiveEscape => Self::DirectiveEscape { file },
+            M::MissingNativeNameRange { declaration } => Self::AliasSpelling {
+                file,
+                alias: declaration.clone(),
+            },
+            M::Trace(tine_text::text_trace::TraceError::TitleIdentity) => {
+                Self::TitleIdentity { file }
+            }
+            M::Trace(_) | M::FusedLineEnding => return None,
+        })
     }
-    let merge = match rewrite_failure(error)? {
-        Ok(check) => {
-            return Some(json!({
-                "kind": "checkRefused", "guarantee": check.guarantee, "file": check.file
-            }))
-        }
-        Err(merge) => merge,
-    };
-    let kind = match &merge.reason {
-        M::HeaderChildren => "headerChildren",
-        M::HiddenOccurrence => "hiddenOccurrence",
-        M::SurvivorIdentity => "survivorIdentity",
-        M::BodyLaw => "bodyLayout",
-        M::IndentedBody => "indentedBody",
-        M::DirectiveEscape => "directiveEscape",
-        M::MissingNativeNameRange { declaration } => {
-            return Some(
-                json!({"kind": "aliasSpelling", "file": merge.file, "alias": declaration}),
-            );
-        }
-        M::Trace(tine_text::text_trace::TraceError::TitleIdentity) => "titleIdentity",
-        M::Trace(_) | M::FusedLineEnding => return None,
-    };
-    Some(json!({"kind": kind, "file": merge.file}))
 }
 
 #[cfg(test)]
@@ -363,10 +377,7 @@ mod tests {
             err.to_string(),
             "Tine is still finishing another change to these pages, so the rename did not start. Try again in a moment."
         );
-        assert_eq!(
-            rewrite_refusal(&err),
-            Some(serde_json::json!({"kind": "pageWriteBusy"}))
-        );
+        assert_eq!(HostRefusal::of(&err), Some(HostRefusal::PageWriteBusy));
         assert_eq!(refusal_error(ApplyRefusal::Busy, "the merge").to_string(),
             "Tine is still finishing another change to these pages, so the merge did not start. Try again in a moment.");
     }
@@ -380,8 +391,10 @@ mod tests {
             "“Draft” has changes Tine could not save. Save or discard them, then try the rename again."
         );
         assert_eq!(
-            rewrite_refusal(&err),
-            Some(serde_json::json!({"kind": "pageWriteUnsaved", "page": "Draft"}))
+            HostRefusal::of(&err),
+            Some(HostRefusal::PageWriteUnsaved {
+                page: "Draft".into()
+            })
         );
     }
 

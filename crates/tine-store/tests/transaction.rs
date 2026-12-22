@@ -7,8 +7,9 @@ use std::time::Duration;
 
 use tine_base::format::Format;
 use tine_engine::transaction::WriteEngine;
-use tine_engine::{Content, RenameMap, RewriteEffect, StepResult, TitleRebind, TxOutcome};
+use tine_engine::{Content, RewriteEffect, StepResult, TitleRebind, TxOutcome};
 use tine_index::model::{BlockDto, PageDto};
+use tine_names::rename::RenameMap;
 use tine_names::{FileId, PageId, PageKind};
 use tine_store::{Area, FileRev, OpenOptions, Refusal, SaveBase, Store, WatchMode, Why};
 
@@ -217,7 +218,7 @@ fn public_asset_move_rewrites_links_and_preserves_its_read_only_page_dependency(
         &src,
         f.rev(&src),
         &dst,
-        Some(&RenameMap(vec![("Old".into(), "New".into())])),
+        Some(&RenameMap::new([("Old", "New")], None)),
     );
     let steps = committed(tx.commit());
     assert!(matches!(&steps[0], StepResult::Unchanged { file, .. } if file == &dependency));
@@ -767,7 +768,7 @@ fn step_successes_and_noop() {
         &PageId::from("pages/B.md"),
         f.rev(&b),
         None,
-        &std::sync::Arc::new(RenameMap(vec![("A".into(), "C".into())])),
+        &std::sync::Arc::new(RenameMap::new([("A", "C")], None)),
         TitleRebind::Keep,
     );
     host.apply(plan.plan().unwrap()).unwrap();
@@ -1111,7 +1112,7 @@ fn stage_one_conflicts_for_guarded_steps() {
         &a,
         stale.clone(),
         None,
-        &std::sync::Arc::new(RenameMap(vec![("A".into(), "B".into())])),
+        &std::sync::Arc::new(RenameMap::new([("A", "B")], None)),
         TitleRebind::Keep,
     );
     assert!(matches!(tx.plan().unwrap_err(), Why::Conflict { .. }));
@@ -1325,7 +1326,7 @@ mod faults {
                     &source,
                     f.rev(&source),
                     &destination,
-                    Some(&RenameMap(vec![("A".into(), "Z".into())])),
+                    Some(&RenameMap::new([("A", "Z")], None)),
                 )
                 .commit(),
         );
@@ -1416,7 +1417,7 @@ mod faults {
                     &b,
                     f.rev(&b),
                     &f.id(Area::Assets, "Moved.md"),
-                    Some(&RenameMap(vec![("A".into(), "Z".into())])),
+                    Some(&RenameMap::new([("A", "Z")], None)),
                 ),
                 5 => tx.move_file(&b, f.rev(&b), &f.id(Area::Assets, "Moved.md"), None),
                 _ => tx.trash(&x, f.rev(&x), tine_engine::TrashIf::Any),
@@ -1714,7 +1715,7 @@ fn rewrite_refs_reports_its_effect_and_a_self_move_is_refused() {
     f.put("pages/Plain.md", b"- nothing here\n");
     f.put("pages/New.md", b"title:: Old\n\n- [[Old]]\n");
     let (_app, host) = f.host();
-    let map = std::sync::Arc::new(RenameMap(vec![("A".into(), "C".into())]));
+    let map = std::sync::Arc::new(RenameMap::new([("A", "C")], None));
     let b = PageId::from("pages/B.md");
     let plain = PageId::from("pages/Plain.md");
     let mut tx = f.store.page_plan(Some(tine_store::EditKind::RenamePage));
@@ -1746,7 +1747,7 @@ fn rewrite_refs_reports_its_effect_and_a_self_move_is_refused() {
     assert_eq!(f.bytes("pages/Plain.md").unwrap(), b"- nothing here\n");
 
     let new = f.id(Area::Pages, "New.md");
-    let title_map = std::sync::Arc::new(RenameMap(vec![("Old".into(), "New".into())]));
+    let title_map = std::sync::Arc::new(RenameMap::new([("Old", "New")], None));
     let mut tx = f.store.page_plan(Some(tine_store::EditKind::RenamePage));
     tx.move_file(&new, f.rev(&new), &new, Some(&*title_map));
     assert!(matches!(

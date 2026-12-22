@@ -107,7 +107,7 @@ fn run_batch(cases: &[Case], survivor: &dyn Fn(&Case) -> Option<String>) -> usiz
     for (n, (case, (source, target, a, b, src, dst))) in cases.iter().zip(&files).enumerate() {
         let result = answered(&host, late_merge, || {
             if case.rename {
-                pages::rename_or_merge_page(&store, &host, source, target, None, Some(b), &[])
+                pages::rename_or_merge_page(&store, &host, source, target, None, Some(b), &[], None)
                     .map(|_| ())
             } else {
                 pages::merge_pages(&store, &host, a, b).map(|_| ())
@@ -143,15 +143,11 @@ fn run_batch(cases: &[Case], survivor: &dyn Fn(&Case) -> Option<String>) -> usiz
             failures.push(format!("{}: wrote {after:?}, pinned {expected:?}", label()));
         }
         let fmt = if case.org { Format::Org } else { Format::Md };
-        let names = store.config().file_name_format;
+        let names = "pages/Page.md";
         let q = tine_store::query_rename_macros();
-        let rename = cm_check::Rename::new(
-            if case.rename { source } else { "" },
-            if case.rename { target } else { "" },
-            None,
-            names,
-            q,
-        );
+        let pair = case.rename.then_some((source, target));
+        let map = tine_names::rename::RenameMap::new(pair, None);
+        let rename = cm_check::Rename::new(&map, q);
         let expected = cm_check::expected(
             &rename,
             fmt,

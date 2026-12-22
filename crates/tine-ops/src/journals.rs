@@ -2,7 +2,7 @@
 //! writes are guarded transactions or host operations.
 
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use tine_config::date::JournalFormat;
 use tine_engine::io_error::tx_error;
@@ -78,23 +78,22 @@ pub struct JournalFilenameMigration {
 
 /// The journals listing indexed for [`migration_plan`]. Cost O(J) to build.
 struct Listing {
-    entries: Vec<FileEntry>,
-    rels: HashSet<String>,
+    /// By `rel`, which also sorts them.
+    entries: BTreeMap<String, FileEntry>,
     shared_days: BTreeSet<Day>,
 }
 
 impl Listing {
     fn new(store: &Store) -> io::Result<Self> {
         let entries = complete_files(store)?;
-        let rels = entries.iter().map(|entry| entry.rel.clone()).collect();
         let shared_days = tine_names::file_kind::journal_files_sharing_days(&entries, |entry| {
             (&entry.id, entry.day)
         })
         .into_keys()
         .collect();
+        let by_rel = |entry: FileEntry| (entry.rel.clone(), entry);
         Ok(Self {
-            entries,
-            rels,
+            entries: entries.into_iter().map(by_rel).collect(),
             shared_days,
         })
     }
@@ -121,7 +120,7 @@ fn migration_plan(
     let same_day = entry
         .day
         .is_some_and(|day| listing.shared_days.contains(&day));
-    Some(if listing.rels.contains(&target) {
+    Some(if listing.entries.contains_key(&target) {
         Err(format!("target {target} already exists"))
     } else if same_day {
         Err("another same-day journal file exists (see duplicate journal days)".to_owned())
@@ -142,7 +141,7 @@ pub fn journal_filename_migrations(store: &Store) -> io::Result<Vec<JournalFilen
     let fmt = format(store);
     Ok(listing
         .entries
-        .iter()
+        .values()
         .filter_map(|entry| {
             let to = migration_plan(entry, &listing, &fmt, store)?.ok()?;
             Some(JournalFilenameMigration {
@@ -162,7 +161,7 @@ pub fn journal_filename_migrations(store: &Store) -> io::Result<Vec<JournalFilen
 /// host, each still-eligible proposal is its own host operation (DESIGN
 /// §3.1, A-R3) of its source and target: their unsaved input is saved
 /// first, and a proposal whose page cannot be saved is skipped with that
-/// reason, never blocking the others. Cost O(J log J + confirmed × J +
+/// reason, never blocking the others. Cost O((J + confirmed) log J +
 /// migrated file bytes).
 pub fn migrate_journal_filenames(
     store: &Store,
@@ -177,16 +176,12 @@ pub fn migrate_journal_filenames(
             file: proposal.from.clone(),
             reason,
         };
-        let plan = listing
-            .entries
-            .iter()
-            .find(|entry| entry.rel == proposal.from)
-            .map(|entry| {
-                (
-                    entry.id.clone(),
-                    migration_plan(entry, &listing, &fmt, store),
-                )
-            });
+        let plan = listing.entries.get(&proposal.from).map(|entry| {
+            (
+                entry.id.clone(),
+                migration_plan(entry, &listing, &fmt, store),
+            )
+        });
         let entry = match plan {
             Some((id, Some(Ok(to)))) if to == proposal.to => id,
             Some((_, Some(Err(reason)))) => {
@@ -214,8 +209,10 @@ pub fn migrate_journal_filenames(
         match moved {
             Ok(()) => {
                 // The shared days are unchanged: the moved file keeps its day.
-                listing.rels.remove(&proposal.from);
-                listing.rels.insert(target);
+                if let Some(mut entry) = listing.entries.remove(&proposal.from) {
+                    (entry.id, entry.rel) = (to, target.clone());
+                    listing.entries.insert(target, entry);
+                }
                 result.migrated += 1;
             }
             Err(reason) => result.skipped.push(skip(reason.to_string())),

@@ -3,9 +3,7 @@
 //! PDF paths, raw HTML local images, and Org file-reference stems.
 
 use super::*;
-use crate::link::file_reference;
 use serde_json::Value;
-use tine_config::FileNameFormat;
 
 const TABLE: &str = include_str!("../../../../fixtures/local-target-cases.json");
 
@@ -623,17 +621,4 @@ fn file_target_pdf_and_org_stem_rules() {
         .route(),
         &Route::RefusedMalformed
     );
-
-    let fref = file_reference(
-        "[[file:pages/a___b.org][Label]]",
-        FileNameFormat::TripleLowbar,
-    )
-    .expect("org file link");
-    assert_eq!(fref.page_name(), "a/b");
-    assert_eq!(fref.stem_range(), 13..18);
-    assert_eq!(
-        fref.replace_stem("[[file:pages/a___b.org][Label]]", "c___d"),
-        "[[file:pages/c___d.org][Label]]"
-    );
-    assert!(file_reference("[[file:C:docs/a.org][Label]]", FileNameFormat::TripleLowbar).is_none());
 }

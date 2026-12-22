@@ -52,7 +52,7 @@ fn renaming_the_home_page_moves_default_home_with_it() {
     fs::write(dir.join("pages/Ref.md"), "- see [[Start]]\n").unwrap();
     let store = open(&dir);
     let report = hosted(&store, |host| {
-        pages::rename_or_merge_page(&store, host, "Start", "Begin", None, None, &[])
+        pages::rename_or_merge_page(&store, host, "Start", "Begin", None, None, &[], None)
     })
     .unwrap();
     assert_eq!(report.home_page.as_deref(), Some("Begin"));
@@ -73,7 +73,7 @@ fn a_home_named_by_case_or_as_a_namespace_child_follows_the_rename() {
     fs::write(dir.join("pages/Start.md"), "- home body\n").unwrap();
     let store = open(&dir);
     let report = hosted(&store, |host| {
-        pages::rename_or_merge_page(&store, host, "Start", "Begin", None, None, &[])
+        pages::rename_or_merge_page(&store, host, "Start", "Begin", None, None, &[], None)
     })
     .unwrap();
     assert_eq!(report.home_page.as_deref(), Some("Begin"));
@@ -84,7 +84,7 @@ fn a_home_named_by_case_or_as_a_namespace_child_follows_the_rename() {
     fs::write(dir.join("pages/Work___Log.md"), "- child\n").unwrap();
     let store = open(&dir);
     let report = hosted(&store, |host| {
-        pages::rename_or_merge_page(&store, host, "Work", "Job", None, None, &[])
+        pages::rename_or_merge_page(&store, host, "Work", "Job", None, None, &[], None)
     })
     .unwrap();
     assert_eq!(report.home_page.as_deref(), Some("Job/Log"));
@@ -103,7 +103,7 @@ fn renaming_another_page_leaves_config_untouched() {
     fs::write(dir.join("pages/Starter.md"), "- other\n").unwrap();
     let store = open(&dir);
     let report = hosted(&store, |host| {
-        pages::rename_or_merge_page(&store, host, "Starter", "Kit", None, None, &[])
+        pages::rename_or_merge_page(&store, host, "Starter", "Kit", None, None, &[], None)
     })
     .unwrap();
     assert_eq!(report.home_page, None);
@@ -127,6 +127,7 @@ fn merging_the_home_page_into_another_keeps_default_home() {
             None,
             Some("pages/Other.md"),
             &[],
+            None,
         )
     })
     .unwrap();
@@ -144,7 +145,7 @@ fn a_malformed_config_neither_blocks_the_rename_nor_is_rewritten() {
     fs::write(dir.join("pages/Start.md"), "- home body\n").unwrap();
     let store = open(&dir);
     let report = hosted(&store, |host| {
-        pages::rename_or_merge_page(&store, host, "Start", "Begin", None, None, &[])
+        pages::rename_or_merge_page(&store, host, "Start", "Begin", None, None, &[], None)
     })
     .unwrap();
     assert_eq!(report.home_page, None);
@@ -171,7 +172,7 @@ fn a_non_utf8_config_refuses_the_rename_before_anything_changes() {
     fs::write(dir.join("pages/Ref.md"), "- see [[Start]]\n").unwrap();
     let store = open(&dir);
     let error = hosted(&store, |host| {
-        pages::rename_or_merge_page(&store, host, "Start", "Begin", None, None, &[])
+        pages::rename_or_merge_page(&store, host, "Start", "Begin", None, None, &[], None)
     })
     .unwrap_err();
     assert_eq!(error.kind(), std::io::ErrorKind::InvalidData, "{error}");
@@ -223,7 +224,7 @@ fn a_failed_config_write_after_the_page_files_moved_reports_the_rename() {
     fs::set_permissions(&logseq, fs::Permissions::from_mode(0o555)).unwrap();
     let writable = fs::write(logseq.join("probe"), "x").is_ok();
     let result = hosted(&store, |host| {
-        pages::rename_or_merge_page(&store, host, "Start", "Begin", None, None, &[])
+        pages::rename_or_merge_page(&store, host, "Start", "Begin", None, None, &[], None)
     });
     fs::set_permissions(&logseq, fs::Permissions::from_mode(0o755)).unwrap();
     assert!(!writable, "the injected failure needs a non-root user");
@@ -264,7 +265,7 @@ fn home_and_favorites_move_together_in_the_config_step() {
     fs::write(dir.join("pages/Kit.md"), "- kit\n").unwrap();
     let store = open(&dir);
     let report = hosted(&store, |host| {
-        pages::rename_or_merge_page(&store, host, "Start", "Begin", None, None, &[])
+        pages::rename_or_merge_page(&store, host, "Start", "Begin", None, None, &[], None)
     })
     .unwrap();
     assert_eq!(report.home_page.as_deref(), Some("Begin"));
@@ -288,7 +289,7 @@ fn a_favorite_renamed_onto_another_favorite_keeps_both_entries() {
     fs::write(dir.join("pages/Pinned.md"), "- see [[New]]\n").unwrap();
     let store = open(&dir);
     let report = hosted(&store, |host| {
-        pages::rename_or_merge_page(&store, host, "Old", "New", None, None, &[])
+        pages::rename_or_merge_page(&store, host, "Old", "New", None, None, &[], None)
     })
     .unwrap();
     assert_eq!(
@@ -309,13 +310,13 @@ fn home_and_favorites_follow_independently() {
     fs::write(dir.join("pages/Kit.md"), "- kit\n").unwrap();
     let store = open(&dir);
     let report = hosted(&store, |host| {
-        pages::rename_or_merge_page(&store, host, "Kit", "Gear", None, None, &[])
+        pages::rename_or_merge_page(&store, host, "Kit", "Gear", None, None, &[], None)
     })
     .unwrap();
     assert_eq!(report.home_page, None);
     assert_eq!(report.favorites.expect("moved").names, ["Gear"]);
     let report = hosted(&store, |host| {
-        pages::rename_or_merge_page(&store, host, "Start", "Begin", None, None, &[])
+        pages::rename_or_merge_page(&store, host, "Start", "Begin", None, None, &[], None)
     })
     .unwrap();
     assert_eq!(report.home_page.as_deref(), Some("Begin"));
@@ -343,7 +344,7 @@ fn crash_home_rename_worker() {
     }
     let app_data = std::env::var("TINE_HOME_CRASH_APP_DATA").unwrap();
     let host = tine_pagehost::PageHost::start_for_tests(&store, Path::new(&app_data)).unwrap();
-    let _ = pages::rename_or_merge_page(&store, &host, "Start", "Begin", None, None, &[]);
+    let _ = pages::rename_or_merge_page(&store, &host, "Start", "Begin", None, None, &[], None);
     panic!("I-2: home rename fault did not abort; exemplar pages::rename_page_expected");
 }
 

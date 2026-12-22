@@ -2,7 +2,7 @@
 //! abbreviated weekdays and EEEE full names; parsing also accepts old Tine
 //! one/two-letter weekday titles. Cost is O(pattern + title), without file I/O.
 
-use tine_base::key_fold::key_boundary;
+use tine_base::key_fold::PageKey;
 
 /// A calendar date as (year, month, day). Stored as an ordinal key `yyyymmdd`
 /// for cheap sorting/comparison.
@@ -234,10 +234,10 @@ pub(crate) fn parse_title_with(title_fmt: Option<&str>, s: &str) -> Option<Journ
     if !s.bytes().any(|b| b.is_ascii_digit()) {
         return None;
     }
-    let s = key_boundary(s);
+    let s = PageKey::boundary(s);
     match effective_title_format(title_fmt) {
         DEFAULT_TITLE_FORMAT => default_title().parse(s),
-        pat => Format::compile(key_boundary(pat)).parse(s),
+        pat => Format::compile(PageKey::boundary(pat)).parse(s),
     }
 }
 
@@ -798,7 +798,7 @@ impl JournalFormat {
         }
         let title_at = pats.iter().position(|p| *p == title_pat).unwrap_or(0);
         let boundary = |pat: &str| {
-            let reduced = key_boundary(pat);
+            let reduced = PageKey::boundary(pat);
             (reduced != pat).then(|| Format::compile(reduced))
         };
         let written_boundary = [boundary(&file_pat), boundary(&title_pat)];
@@ -854,7 +854,11 @@ impl JournalFormat {
         if !s.bytes().any(|b| b.is_ascii_digit()) {
             return None;
         }
-        let s = if written { key_boundary(s) } else { s.trim() };
+        let s = if written {
+            PageKey::boundary(s)
+        } else {
+            s.trim()
+        };
         // One pre-sized buffer for every format tried (I-25,
         // tests/og_p10_journal_date_cost.rs).
         let mut cs = Vec::with_capacity(s.len());

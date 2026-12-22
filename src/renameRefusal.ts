@@ -35,6 +35,7 @@ export function renameRefusalMessage(reason: RenameRefusal): Msg {
     case "conflictMarkers": return msg("rename-refused-conflict-markers", { file: reason.file });
     case "capture": return msg("rename-refused-capture", { name: reason.name, image: reason.image, page: reason.page });
     case "contested": return msg("rename-refused-contested", { name: reason.name, files: reason.files.join(", ") });
+    case "propertyHeld": return msg("rename-refused-property-held", { old: reason.old, new: reason.new, pages: reason.pages.join(", ") });
     case "staleMerge": return msg("rename-refused-stale-merge", { file: reason.file });
     case "unindexed": return msg("rename-refused-unindexed", { file: reason.file });
     case "readOnlyOrg": return msg("rename-refused-read-only-org", { file: reason.file });

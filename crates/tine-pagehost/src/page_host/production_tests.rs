@@ -1870,14 +1870,7 @@ fn semantic_rename_preserves_unrelated_prose_title_aliases_and_org_literals() {
         // This clean held buffer was never supplied in the caller's index list.
         f.send(key, RequestKind::Open);
         assert_eq!(
-            f.host.rename(
-                "a.md",
-                "c.md",
-                &BTreeSet::new(),
-                "A",
-                "C",
-                tine_config::FileNameFormat::TripleLowbar
-            ),
+            f.host.rename("a.md", "c.md", &BTreeSet::new(), "A", "C",),
             Disposition::Pending
         );
         f.drain();
@@ -2099,14 +2092,8 @@ fn real_paired_operation_restart_keeps_all_records_in_one_draft() {
     let mut f = Fixture::new();
     fs::write(f.graph.join("b.md"), b"- [[A]]\n").unwrap();
     assert_eq!(
-        f.host.rename(
-            "a.md",
-            "c.md",
-            &BTreeSet::from(["b.md".into()]),
-            "A",
-            "C",
-            tine_config::FileNameFormat::TripleLowbar
-        ),
+        f.host
+            .rename("a.md", "c.md", &BTreeSet::from(["b.md".into()]), "A", "C",),
         Disposition::Pending
     );
     for _ in 0..3 {

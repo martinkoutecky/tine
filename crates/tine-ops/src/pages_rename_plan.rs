@@ -1,5 +1,6 @@
 //! Read-only rename planning, shared by the single-page and namespace paths.
 use super::*;
+use std::borrow::Cow;
 use tine_names::ProposalOp;
 use tine_store::io_error::{CheckRefused, MergeRefused};
 
@@ -43,12 +44,11 @@ mod planning_probe {
 pub(super) struct RenamePlan {
     pub(super) graph: tine_store::WholeGraph,
     pub(super) config: tine_store::ConfigState,
-    /// The planning config's journal format: no rename respells a day (O2).
-    pub(super) days: tine_config::date::JournalFormat,
-    pub(super) map: RenameMap,
-    pub(super) lookup: HashMap<String, String>,
+    /// What the rename makes of every name and link: its one answer, shared
+    /// by the rewrites, the engine's check and the settings step.
+    pub(super) map: Arc<RenameMap>,
     pub(super) moves: HashMap<PageId, FileId>,
-    /// Planned identities (including a fileless primary), in `map.0` order.
+    /// Planned identities (including a fileless primary).
     /// The transaction adds reference-only identities from its applied edits.
     pub(super) renamed: Vec<RenamedPage>,
     pub(super) source_name: Option<String>,
@@ -71,11 +71,6 @@ pub(super) struct RenamePlan {
 }
 
 impl RenamePlan {
-    /// How this plan's rewrites spell names (file names, fixed days).
-    pub(super) fn spelling(&self) -> refs::RenameFormat<'_> {
-        refs::RenameFormat::new(self.config.file_name_format, &self.days, qm())
-    }
-
     /// Select from held buffers too: an unchanged unsaved referrer is not
     /// ours to flush; a changed one refuses. Admission guards this snapshot.
     pub(super) fn include_inputs(
@@ -101,8 +96,8 @@ impl RenamePlan {
                 refs::rename_rewrite_recording(
                     text,
                     format == Format::Org,
-                    &self.map.0,
-                    self.spelling(),
+                    &self.map,
+                    reads_at(id),
                     None,
                 )
             })
@@ -157,7 +152,7 @@ impl RenamePlan {
             // changes it and it carries no VCS conflict markers.
             let syntax = Format::from_path(id.as_str().as_ref());
             let org = syntax == Format::Org;
-            let rewritten = refs::rename_proposal(&content, org, &self.lookup, self.spelling())
+            let rewritten = refs::rename_proposal(&content, org, &self.map, reads_at(id))
                 .map_err(|e| MergeRefused::trace(e, id.as_str()))?;
             let changed = rewritten.text != content;
             let marked = self.skips(id, &content);
@@ -207,7 +202,7 @@ impl RenamePlan {
         if self.merge.is_some()
             || self.ref_merge
             || !self.moved_titles_to_rebind.is_empty()
-            || self.map.0.len() != 1
+            || self.renamed.len() != 1
         {
             return Ok(None);
         }
@@ -216,8 +211,8 @@ impl RenamePlan {
         }
         let rel = tine_names::propose(
             &self.config,
-            &self.days,
-            ProposalOp::ReferenceOnlyRename(&self.map.0[0].0),
+            &self.config.config.journal_format(),
+            ProposalOp::ReferenceOnlyRename(&self.renamed[0].from),
         )
         .leaf()
         .to_owned();
@@ -229,16 +224,16 @@ impl RenamePlan {
     }
 }
 
+/// How a rename reads the page `id`.
+pub(super) fn reads_at(id: &PageId) -> refs::RenameFormat<'_> {
+    refs::RenameFormat::new(id.as_str(), qm())
+}
+
 /// Whether unindexed `file` holds a reference `map` renames. A file too big or
 /// too deep to hand the rewriter, or that panics it, is searched for the names
 /// themselves, so one stray file cannot block every rename. Bytes past a UTF-8
 /// error still spell references. A file gone holds none.
-fn may_hold_reference(
-    store: &Store,
-    file: &FileId,
-    map: &RenameMap,
-    format: refs::RenameFormat<'_>,
-) -> bool {
+fn may_hold_reference(store: &Store, file: &FileId, map: &RenameMap) -> bool {
     let bytes = match store.read(file, Some(tine_store::PARSE_INPUT_MAX_BYTES)) {
         Ok((bytes, _)) => bytes,
         Err(StoreError::NotFound(_)) => return false,
@@ -256,7 +251,8 @@ fn may_hold_reference(
     };
     let org = Format::from_path(file.as_str().as_ref()) == Format::Org;
     std::panic::catch_unwind(|| {
-        refs::rename_rewrite_recording(text, org, &map.0, format, None) != text
+        let format = refs::RenameFormat::new(file.as_str(), qm());
+        refs::rename_rewrite(text, org, map, format) != text
     })
     .unwrap_or_else(|_| text_mentions_a_name(text, map))
 }
@@ -265,9 +261,7 @@ fn may_hold_reference(
 /// so a link in any spelling that names the page is seen.
 fn text_mentions_a_name(text: &str, map: &RenameMap) -> bool {
     let text = tine_names::page_key(text);
-    map.0
-        .iter()
-        .any(|(old, _)| text.as_str().contains(tine_names::page_key(old).as_str()))
+    map.names().any(|old| text.as_str().contains(old))
 }
 
 /// The same search for a file too big to hold in memory: chunks overlap by more
@@ -275,7 +269,7 @@ fn text_mentions_a_name(text: &str, map: &RenameMap) -> bool {
 /// threefold), so a name across two chunks is still seen.
 fn file_mentions_a_name(path: &std::path::Path, map: &RenameMap) -> io::Result<bool> {
     const CHUNK: usize = 1024 * 1024;
-    let overlap = map.0.iter().map(|(old, _)| old.len()).max().unwrap_or(0) * 4;
+    let overlap = map.names().map(str::len).max().unwrap_or(0) * 4;
     let mut input = std::fs::File::open(path)?;
     let mut window = vec![0u8; CHUNK + overlap];
     let mut kept = 0;
@@ -355,10 +349,10 @@ pub(super) struct Touched<'a> {
 impl<'a> Touched<'a> {
     pub(super) fn new(
         graph: &'a tine_store::WholeGraph,
-        journal_format: &'a tine_config::date::JournalFormat,
+        journal_format: &tine_config::date::JournalFormat,
         old: &str,
         old_key: &'a str,
-        destination: &str,
+        map: &RenameMap,
         owned: &tine_names::inventory::Inventory,
         source: Option<&PageId>,
     ) -> Self {
@@ -397,13 +391,9 @@ impl<'a> Touched<'a> {
                 touch(&entry.name, &mut touched);
             }
         }
-        // O1's one map: `old` and everything under it, days pinned.
-        let lookup = HashMap::from([(old_key.to_owned(), destination.to_owned())]);
-        let subst = tine_names::rename::Substitution::from_borrowed(&lookup, Some(journal_format));
         let image = |name: &str| {
-            subst
-                .map_site(name)
-                .map_or_else(|| name.to_owned(), std::borrow::Cow::into_owned)
+            map.map_site(name)
+                .map_or_else(|| name.to_owned(), Cow::into_owned)
         };
         for at in 0..touched.len() {
             let mapped = image(&touched[at]);
@@ -531,6 +521,13 @@ pub enum RenameBlocked {
     /// O4 contested: several files claim the touched name `name` (`files`,
     /// graph-relative, in path order).
     Contested { name: String, files: Vec<String> },
+    /// `old` is a property and some block of `pages` already has the property
+    /// `new` beside it: one of the two values would stop showing.
+    PropertyHeld {
+        old: String,
+        new: String,
+        pages: Vec<String>,
+    },
 }
 
 impl std::fmt::Display for RenameBlocked {
@@ -570,6 +567,11 @@ impl std::fmt::Display for RenameBlocked {
                 "cannot rename: several files claim “{name}” ({}); merge one file into the other or remove one, then try again",
                 files.join(", ")
             ),
+            RenameBlocked::PropertyHeld { old, new, pages } => write!(
+                f,
+                "cannot rename the property “{old}” to “{new}”: some blocks already have both; change those blocks first, in {}",
+                pages.join(", ")
+            ),
         }
     }
 }
@@ -583,7 +585,8 @@ impl RenameBlocked {
             | RenameBlocked::FileTaken { .. }
             | RenameBlocked::AliasHeld { .. }
             | RenameBlocked::Capture { .. }
-            | RenameBlocked::Contested { .. } => io::ErrorKind::AlreadyExists,
+            | RenameBlocked::Contested { .. }
+            | RenameBlocked::PropertyHeld { .. } => io::ErrorKind::AlreadyExists,
             RenameBlocked::OwnChild { .. }
             | RenameBlocked::NotAPage { .. }
             | RenameBlocked::Day { .. } => io::ErrorKind::InvalidInput,
@@ -623,13 +626,13 @@ pub struct RenamedPage {
 }
 
 /// Extend file identities with names carried by applied edits, not a second
-/// reference walk. Namespace parents follow the same lookup; the full target
+/// reference walk. Namespace parents follow the same map; the full target
 /// uses the rewriter's answer.
 pub(super) fn report_rewritten_names(
     renamed: &mut Vec<RenamedPage>,
     names: HashSet<(String, String)>,
     old: &str,
-    lookup: &HashMap<String, String>,
+    map: &RenameMap,
 ) {
     let under = format!("{}/", refs::normalize(old));
     let mut listed: HashSet<_> = renamed
@@ -645,11 +648,7 @@ pub(super) fn report_rewritten_names(
             let destination = if prefix == from {
                 to.clone()
             } else {
-                let Some(destination) =
-                    tine_names::rename::Substitution::from_borrowed(lookup, None)
-                        .map_name(prefix)
-                        .map(std::borrow::Cow::into_owned)
-                else {
+                let Some(destination) = map.map_name(prefix).map(Cow::into_owned) else {
                     continue;
                 };
                 destination
@@ -841,12 +840,14 @@ fn plan_request(
     // below (an unchanged request too: Lean `unchanged_child_contested_refused`),
     // in the model's order: contested, own child, capture. A refusal comes
     // before any question (Lean `authorize`).
+    // O1's one map: `old` and everything under it, days pinned.
+    let mut map = RenameMap::new([(old, selected.as_str())], Some(&journal_format));
     let touched = Touched::new(
         &graph,
         &journal_format,
         old,
         &old_key,
-        &selected,
+        &map,
         &owned,
         source.as_ref(),
     );
@@ -901,12 +902,11 @@ fn plan_request(
     let source_name = source.as_ref().map(|_| own.to_owned());
     // A merge into a file the rename moves merges a page into its own
     // namespace child (M-Q6).
-    let moving: HashSet<PageId> = owned
-        .0
-        .iter()
-        .filter(moves_with)
-        .flat_map(|entry| physical(&entry.target))
-        .collect();
+    let moving = |id: &PageId| {
+        let entry = graph.inventory(tine_names::inventory::InventoryScope::File(id));
+        (entry.0.first())
+            .is_some_and(|entry| map.map_name(&entry.name).is_some() && moves_with(&entry))
+    };
     let primary_is_file = primary_source.is_some();
     let free = matches!(availability, Av::Empty);
     let name = if primary_is_file { &selected } else { new };
@@ -914,14 +914,14 @@ fn plan_request(
         match (if own == new { Av::Empty } else { availability }, choice) {
             (Av::Empty, RenameChoice::Rename) => Plan::Plain,
             (Av::Unique(owner), RenameChoice::MergeInto(into)) if owner.as_str() == into => {
-                if primary_is_file && moving.contains(&owner) {
+                if primary_is_file && moving(&owner) {
                     Plan::Blocked(own_child())
                 } else {
                     Plan::Merge(owner)
                 }
             }
             (Av::Unique(owner), RenameChoice::Rename) => {
-                Plan::Held(if primary_is_file && moving.contains(&owner) {
+                Plan::Held(if primary_is_file && moving(&owner) {
                     own_child()
                 } else {
                     RenameBlocked::Taken {
@@ -946,9 +946,7 @@ fn plan_request(
         return Ok(RenamePlan {
             graph,
             config,
-            days: journal_format,
-            map: RenameMap(Vec::new()),
-            lookup: HashMap::new(),
+            map: Default::default(),
             moves: HashMap::new(),
             renamed: Vec::new(),
             source_name,
@@ -981,13 +979,8 @@ fn plan_request(
     for entry in owned.0.iter().filter(moves_with) {
         let ids = physical(&entry.target);
         let primary = refs::normalize(&entry.name) == old_key;
-        let new_name = if primary {
-            selected.clone()
-        } else {
-            format!(
-                "{selected}{}",
-                tine_names::rename::namespace_suffix(&entry.name, &old_key)
-            )
+        let Some(new_name) = map.map_name(&entry.name).map(Cow::into_owned) else {
+            continue; // `./x` is a name of its own, not a child of `.`
         };
         tine_names::validate_claimants(&ids, None).map_err(rewrite_refusal)?;
         let id = ids[0].clone();
@@ -1086,27 +1079,53 @@ fn plan_request(
             });
         }
     }
-    let pairs = renamed
-        .iter()
-        .map(|page| (page.from.clone(), page.to.clone()))
-        .collect();
-    let map = RenameMap(pairs);
-    let keyed = |pairs: &[(String, String)]| -> HashMap<String, String> {
-        pairs
-            .iter()
-            .map(|(from, to)| (refs::normalize(from), to.clone()))
-            .collect()
-    };
-    let lookup = keyed(&map.0);
+    if renamed.is_empty() {
+        map = RenameMap::default();
+    }
+    // Links to a file follow it: a moved file, a merge's source to its
+    // survivor, and the file a page without one would have.
+    for (from, to) in &moves {
+        map.move_file(from.as_str(), to.as_str());
+    }
+    if let Some((source, survivor)) = &merge {
+        map.move_file(source.as_str(), survivor.as_str());
+    }
+    let mut listed: Option<HashSet<tine_base::key_fold::PageKey>> = None;
+    for (name, image) in &touched.names {
+        if name == image || holder(&graph, name) != Holder::Free {
+            continue;
+        }
+        let held = match holder(&graph, image) {
+            Holder::Files(files) => files.into_iter().next(),
+            _ => None,
+        };
+        let files = listed.get_or_insert_with(|| {
+            graph
+                .corpus(None, false)
+                .pages
+                .iter()
+                .map(|page| tine_names::page_key(page.id.as_str()))
+                .chain(
+                    graph
+                        .unreadable_files()
+                        .iter()
+                        .map(|(file, _)| tine_names::page_key(file.as_str())),
+                )
+                .collect()
+        });
+        map.move_unwritten(name, image, held.as_ref(), &config.config, |path| {
+            files.contains(&tine_names::page_key(path))
+        });
+    }
+    let map = Arc::new(map);
     // v0.6.5 model.rs 3681-3690 (warm index) and OG `:block/refs`: the
     // pages that explicitly reference a renamed name, plus every moved page.
     // The pages with a rewrite target no reference selects are read too: a
     // query's page-name arguments (D-20261031-CMQ), links in other macros'
-    // arguments and Org file links follow the rename like links.
-    let olds: Vec<String> = map.0.iter().map(|(from, _)| from.clone()).collect();
-    let spelling = refs::RenameFormat::new(config.file_name_format, &journal_format, qm());
+    // arguments and links to moved files follow the rename like links.
+    let olds: Vec<String> = renamed.iter().map(|page| page.from.clone()).collect();
     let mut candidates: Vec<PageId> = graph.explicit_referrers(&olds);
-    candidates.extend(rewrite_target_pages(&graph, &lookup, spelling));
+    candidates.extend(rewrite_target_pages(&graph, &map));
     candidates.extend(moves.keys().cloned());
     candidates.extend(moved_titles_to_rebind.iter().cloned());
     candidates.retain(|id| {
@@ -1122,7 +1141,7 @@ fn plan_request(
     // ours to rewrite: refuse, naming the file, before anything is written.
     for (file, _) in graph.unreadable_files() {
         let planned = candidates.iter().any(|id| id.file() == *file);
-        if !planned && may_hold_reference(store, file, &map, spelling) {
+        if !planned && may_hold_reference(store, file, &map) {
             return Err(RewriteBlocked::Unindexed {
                 file: file.as_str().into(),
             }
@@ -1132,9 +1151,7 @@ fn plan_request(
     Ok(RenamePlan {
         graph,
         config,
-        days: journal_format,
         map,
-        lookup,
         moves,
         renamed,
         source_name,

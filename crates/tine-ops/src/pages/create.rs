@@ -23,7 +23,10 @@ pub fn written_create_target(view: &WholeGraph, text: &str) -> (PageId, Option<W
         return (answer.file().expect("resolved owner").clone(), None);
     };
     let id = proposal.path().clone();
-    let name = day.map_or_else(|| text.trim().to_owned(), |day| view.journal_title(day));
+    let name = day.map_or_else(
+        || tine_base::key_fold::PageKey::trim(text).to_owned(),
+        |day| view.journal_title(day),
+    );
     let dto = PageDto {
         title: name.clone(),
         name,
@@ -48,7 +51,10 @@ pub fn written_proposal(view: &WholeGraph, text: &str) -> Option<(String, String
     if !view.names().is_vacant(proposal) {
         return None;
     }
-    let name = day.map_or_else(|| text.trim().to_owned(), |day| view.journal_title(day));
+    let name = day.map_or_else(
+        || tine_base::key_fold::PageKey::trim(text).to_owned(),
+        |day| view.journal_title(day),
+    );
     Some((
         name,
         proposal.path().as_str().to_owned(),

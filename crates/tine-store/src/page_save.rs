@@ -93,6 +93,7 @@ pub enum Refusal {
 
 /// Which promise a refused step breaks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum Guarantee {
     /// The new file does not read as the plan intends, or is at the wrong
     /// path: a writer bug.

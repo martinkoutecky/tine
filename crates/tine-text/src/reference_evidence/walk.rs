@@ -100,8 +100,12 @@ struct Collector<'a> {
 /// the manager ruling Q2 of 2026-11-03).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RewriteTarget {
-    /// An Org `[[file:…]]` link node: its path stem names a page.
-    FileLink(Range<usize>),
+    /// A link node that names no page itself, and its written destination
+    /// inside the block: it can lead to a page's file.
+    FileLink {
+        node: Range<usize>,
+        dest: Range<usize>,
+    },
     /// A `[[x]]` page link (rule `explicit_link`) or a nested link (rule
     /// `explicit_nested_link`) inside the argument of a macro other than
     /// `embed` (an embed is a reference) and the query macros (whose
@@ -140,23 +144,59 @@ fn push_macro_links(
     allowed: Option<&[Range<usize>]>,
     targets: &mut Vec<RewriteTarget>,
 ) {
-    let (mut inner, mut slotted) = (ReferenceSourceProjection::default(), Vec::new());
+    let mut inner = ReferenceSourceProjection {
+        rewrite_targets: Some(Vec::new()),
+        ..Default::default()
+    };
+    let mut slotted = Vec::new();
     let mut collector = Collector {
         source: &mut inner,
         slots: Some(&mut slotted),
     };
     visit_inline_refs(nodes, mapper, raw, is_org, &mut collector);
     slots::mark_nested(&mut slotted);
+    let holds = |r: &Range<usize>| {
+        allowed.is_none_or(|spans| spans.iter().any(|s| s.start <= r.start && r.end <= s.end))
+    };
     slotted.retain(|r| {
-        (r.rule == "explicit_link" || r.rule == "explicit_nested_link")
-            && allowed.is_none_or(|spans| {
-                spans
-                    .iter()
-                    .any(|s| s.start <= r.range.start && r.range.end <= s.end)
-            })
+        (r.rule == "explicit_link" || r.rule == "explicit_nested_link") && holds(&r.range)
     });
+    targets.extend(
+        inner
+            .rewrite_targets
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|target| matches!(target, RewriteTarget::FileLink { node, .. } if holds(node))),
+    );
     slotted.sort_by_key(|r| (r.range.start, std::cmp::Reverse(r.range.end)));
     targets.extend(slotted.into_iter().map(RewriteTarget::MacroLink));
+}
+
+/// The [`RewriteTarget::FileLink`] of a parsed link, if its destination is
+/// written as a path or address (one written as a page's name has none).
+fn file_link(
+    inline: &Inline,
+    mapper: SpanMapper,
+    raw_len: usize,
+    is_org: bool,
+) -> Option<RewriteTarget> {
+    let Inline::Link {
+        url,
+        label,
+        span,
+        dest_span,
+        ..
+    } = inline
+    else {
+        return None;
+    };
+    if !matches!(url, Url::File { .. }) && link_page_name(url, label, is_org).is_some() {
+        return None;
+    }
+    let node = mapper.map(span.as_ref()?, raw_len)?;
+    let dest = mapper.map(&dest_span.as_ref()?.span(), raw_len)?;
+    (node.start <= dest.start && dest.end <= node.end)
+        .then_some(RewriteTarget::FileLink { node, dest })
 }
 
 /// Where a walked parse's spans sit in `raw`.
@@ -271,13 +311,8 @@ fn visit_inline_refs(
                     projection.source.withheld_ranges.push(range);
                 }
             }
-            if is_org && matches!(url, Url::File { .. }) {
-                if let (Some(targets), Some(range)) = (
-                    projection.source.rewrite_targets.as_mut(),
-                    span.as_ref().and_then(|span| mapper.map(span, raw_len)),
-                ) {
-                    targets.push(RewriteTarget::FileLink(range));
-                }
+            if let Some(targets) = projection.source.rewrite_targets.as_mut() {
+                targets.extend(file_link(inline, mapper, raw_len, is_org));
             }
             if let Some(name) = link_page_name(url, label, is_org) {
                 let next = projection.source.explicit.len();
@@ -578,15 +613,7 @@ fn project_property_value(
     let mapper = SpanMapper::Direct(offset + reading.lead);
     let mut macro_spans = Vec::new();
     let mut record = |inline: &Inline| match inline {
-        Inline::Link {
-            url: Url::File { .. },
-            span,
-            ..
-        } if is_org => {
-            if let Some(r) = span.as_ref().and_then(|s| mapper.map(s, raw_len)) {
-                targets.push(RewriteTarget::FileLink(r));
-            }
-        }
+        Inline::Link { .. } => targets.extend(file_link(inline, mapper, raw_len, is_org)),
         Inline::Macro { name, span, .. }
             if !name.eq_ignore_ascii_case("embed") && !super::is_query_macro_name(name) =>
         {

@@ -473,8 +473,13 @@ fn renamed(text: &str, is_org: bool, candidates: &BTreeSet<String>) -> Vec<Occ> 
         .enumerate()
         .map(|(i, k)| (by_key[k].clone(), format!("QQR{i}QQ")))
         .collect();
-    let format = RenameFormat::with_names(NAME_FORMAT, crate::query_rename_macros());
-    let output = rename_rewrite(text, is_org, &pairs, format);
+    let format = RenameFormat::new("pages/Page.md", crate::query_rename_macros());
+    let output = rename_rewrite(
+        text,
+        is_org,
+        &tine_names::rename::RenameMap::new(pairs, None),
+        format,
+    );
     // A property key is respelled as OG writes keys (lower-cased; ruling Q1),
     // so sentinels are found ignoring ASCII case (same byte offsets).
     let folded = output.to_ascii_lowercase();
@@ -498,9 +503,9 @@ fn renamed(text: &str, is_org: bool, candidates: &BTreeSet<String>) -> Vec<Occ> 
 fn target_read(text: &str, is_org: bool, key: &str) -> bool {
     let rel = if is_org { "pages/p.org" } else { "pages/p.md" };
     let parsed = shared::parse_file(rel, text);
-    let renames = std::collections::HashMap::from([(key.to_owned(), "QQZQQ".to_owned())]);
+    let renames = tine_names::rename::RenameMap::new([(key, "QQZQQ")], None);
     let may_hold = |raw: &str| raw.contains("{{") || (is_org && raw.contains("[[file:"));
-    let format = RenameFormat::with_names(NAME_FORMAT, crate::query_rename_macros());
+    let format = RenameFormat::new("pages/Page.md", crate::query_rename_macros());
     if let Some(pre) = parsed.pre_block.as_deref() {
         if may_hold(pre) && rename_pre_block(pre, is_org, &renames, format, None) != pre {
             return true;
@@ -681,8 +686,8 @@ fn extraction_anonymized_graph() {
         let _ = rename_rewrite(
             &text,
             is_org,
-            &[("Zq absent".into(), "x".into())],
-            RenameFormat::with_names(NAME_FORMAT, crate::query_rename_macros()),
+            &tine_names::rename::RenameMap::new([("Zq absent", "x")], None),
+            RenameFormat::new("pages/Page.md", crate::query_rename_macros()),
         );
         scan_ns += t.elapsed().as_nanos();
         let t = std::time::Instant::now();

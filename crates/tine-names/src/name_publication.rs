@@ -406,7 +406,7 @@ fn resolve_written(claims: &Claims, text: &str) -> WrittenTarget {
         .map(|e| e.name.as_str())
         .or_else(|| target.proposal().map(|p| p.name()))
         .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| text.trim())
+        .unwrap_or_else(|| crate::PageKey::trim(text))
         .to_owned();
     let kind = opened
         .map(|e| e.kind)
@@ -473,13 +473,14 @@ impl NameIndex {
         {
             return Install::Ignored;
         }
-        let sequence = snapshot.sequence;
-        let Some(claims) = snapshot.into_claims() else {
-            return Install::SnapshotRequired;
-        };
-        self.sequence = sequence;
-        self.claims = Some(claims);
-        Install::Applied
+        self.sequence = snapshot.sequence;
+        // The held copy goes first: a window holds one index, never two.
+        self.claims = None;
+        self.claims = snapshot.into_claims();
+        match self.claims {
+            Some(_) => Install::Applied,
+            None => Install::SnapshotRequired,
+        }
     }
 
     pub fn apply(&mut self, delta: NameDelta) -> Install {

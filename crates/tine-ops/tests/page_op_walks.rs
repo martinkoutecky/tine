@@ -97,6 +97,7 @@ fn a_page_operation_walks_the_graph_text_once_and_no_asset() {
             None,
             None,
             &[],
+            None,
         )
         .unwrap();
     });
@@ -105,6 +106,23 @@ fn a_page_operation_walks_the_graph_text_once_and_no_asset() {
         "- links [[Renamed]]\n"
     );
     one_text_walk("rename", &graph, renamed);
+
+    // A caller that walked to find the page hands its walk on.
+    let handed = measured(&graph, || {
+        let walked = graph.store.plan_view().unwrap();
+        pages::rename_or_merge_page(
+            &graph.store,
+            &graph.host,
+            "Renamed",
+            "Target",
+            None,
+            None,
+            &[],
+            Some(walked),
+        )
+        .unwrap();
+    });
+    one_text_walk("rename after the caller's walk", &graph, handed);
 
     let rescued = measured(&graph, || {
         pages::rename_file_to_page(&graph.store, &graph.host, "journals/Loose.md", "Rescued")
@@ -172,6 +190,7 @@ fn a_rename_sees_a_referrer_the_watcher_has_not_published() {
         None,
         None,
         &[],
+        None,
     )
     .unwrap();
     assert_eq!(

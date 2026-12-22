@@ -42,7 +42,7 @@ fn case_only_rename_changes_filename_title_refs_and_namespace() {
         .unwrap();
         let store = std::sync::Arc::new(Store::open(dir.path(), Default::default()).unwrap().0);
         let report = hosted(&store, |host| {
-            rename_or_merge_page(&store, host, "my note", "My Note", None, None, &[])
+            rename_or_merge_page(&store, host, "my note", "My Note", None, None, &[], None)
         })
         .unwrap();
         assert_eq!(report.outcome, RenameOutcome::Renamed);
@@ -140,7 +140,8 @@ fn case_move_io_failure_keeps_the_source_and_completes_forward() {
         "Old",
         None,
         None,
-        &[]
+        &[],
+        None,
     ))
     .is_err());
     assert_eq!(
@@ -159,7 +160,7 @@ fn case_move_io_failure_keeps_the_source_and_completes_forward() {
     fail(Phase::PageTemp, std::io::ErrorKind::Other, 5);
     let app_data = tempfile::tempdir().unwrap();
     let host = tine_pagehost::PageHost::start_for_tests(&store, app_data.path()).unwrap();
-    assert!(rename_or_merge_page(&store, &host, "old", "Old", None, None, &[]).is_err());
+    assert!(rename_or_merge_page(&store, &host, "old", "Old", None, None, &[], None).is_err());
     assert_eq!(pages(dir.path()), ["old.md"], "s3.2: src waits for dst");
     assert_eq!(
         fs::read_to_string(dir.path().join("pages/old.md")).unwrap(),
@@ -199,7 +200,8 @@ fn distinct_case_twins_refuse_without_writing() {
         "Old",
         None,
         None,
-        &[]
+        &[],
+        None,
     ))
     .is_err());
     assert_eq!(
@@ -239,7 +241,7 @@ fn case_rename_crash_worker() {
     let app_data = std::env::var("TINE_QD1_APP_DATA").unwrap();
     let host =
         tine_pagehost::PageHost::start_for_tests(&store, std::path::Path::new(&app_data)).unwrap();
-    let result = rename_or_merge_page(&store, &host, "old", "Old", None, None, &[]);
+    let result = rename_or_merge_page(&store, &host, "old", "Old", None, None, &[], None);
     if std::env::var("TINE_QD1_CRASH_POINT").unwrap() == "after" {
         result.unwrap();
         std::process::abort();
@@ -377,7 +379,7 @@ fn transaction_case_rename_kills() {
                 fs::read_to_string(dir.path().join("pages/old.md")).unwrap(),
                 "title:: old\n- [[old]]\n"
             );
-            rename_or_merge_page(&store, &host, "old", "Old", None, None, &[]).unwrap();
+            rename_or_merge_page(&store, &host, "old", "Old", None, None, &[], None).unwrap();
         }
         assert_eq!(
             fs::read_to_string(dir.path().join("pages/Old.md")).unwrap(),
@@ -398,7 +400,7 @@ fn same_name_rename_preserves_legitimate_filename_case() {
     fs::write(dir.path().join("pages/old.md"), "title:: Old\n- [[Old]]\n").unwrap();
     let store = std::sync::Arc::new(Store::open(dir.path(), Default::default()).unwrap().0);
     hosted(&store, |host| {
-        rename_or_merge_page(&store, host, "Old", "Old", None, None, &[])
+        rename_or_merge_page(&store, host, "Old", "Old", None, None, &[], None)
     })
     .unwrap();
     assert_eq!(pages(dir.path()), ["old.md"]);
@@ -407,7 +409,7 @@ fn same_name_rename_preserves_legitimate_filename_case() {
         "title:: Old\n- [[Old]]\n"
     );
     let unchanged = hosted(&store, |host| {
-        rename_or_merge_page(&store, host, "Old", "Old", None, None, &[])
+        rename_or_merge_page(&store, host, "Old", "Old", None, None, &[], None)
     })
     .unwrap();
     assert!(unchanged.touched.is_empty());
@@ -435,7 +437,7 @@ fn same_name_namespace_preserves_children_and_references() {
     }
     let store = std::sync::Arc::new(Store::open(dir.path(), Default::default()).unwrap().0);
     hosted(&store, |host| {
-        rename_or_merge_page(&store, host, "Space", "Space", None, None, &[])
+        rename_or_merge_page(&store, host, "Space", "Space", None, None, &[], None)
     })
     .unwrap();
     assert_eq!(
@@ -492,14 +494,14 @@ fn ordinary_retry_recovers_every_entry_first_crash_boundary() {
             // The displayed title is already the intended name; an unchanged
             // confirmation must remain harmless even after a real crash.
             let report =
-                rename_or_merge_page(&store, &host, "Old", "Old", None, None, &[]).unwrap();
+                rename_or_merge_page(&store, &host, "Old", "Old", None, None, &[], None).unwrap();
             assert!(report.touched.is_empty());
         } else {
             assert_eq!(
                 fs::read_to_string(dir.path().join("pages").join(file)).unwrap(),
                 old
             );
-            rename_or_merge_page(&store, &host, "old", "Old", None, None, &[]).unwrap();
+            rename_or_merge_page(&store, &host, "old", "Old", None, None, &[], None).unwrap();
         }
         assert_eq!(pages(dir.path()), ["Old.md", "Ref.md"], "{point}");
         assert_eq!(
@@ -530,7 +532,7 @@ fn same_name_rename_preserves_decomposed_filename() {
     let before = pages(dir.path());
     let store = std::sync::Arc::new(Store::open(dir.path(), Default::default()).unwrap().0);
     let report = hosted(&store, |host| {
-        rename_or_merge_page(&store, host, "café", "café", None, None, &[])
+        rename_or_merge_page(&store, host, "café", "café", None, None, &[], None)
     })
     .unwrap();
     assert!(report.touched.is_empty());
@@ -557,7 +559,8 @@ fn case_rename_uses_the_shared_unicode_identity_on_normalizing_filesystems() {
             "CAFÉ",
             None,
             None,
-            &[]
+            &[],
+            None,
         ))
         .unwrap()
         .outcome,
@@ -590,7 +593,7 @@ fn successful_case_rename_retains_only_the_existing_old_byte_copy() {
         fs::write(dir.path().join("pages/old.md"), &old).unwrap();
         let store = std::sync::Arc::new(Store::open(dir.path(), Default::default()).unwrap().0);
         hosted(&store, |host| {
-            rename_or_merge_page(&store, host, "old", "Old", None, None, &[])
+            rename_or_merge_page(&store, host, "old", "Old", None, None, &[], None)
         })
         .unwrap();
         let copies: Vec<_> = fs::read_dir(dir.path().join("logseq/.recycle"))

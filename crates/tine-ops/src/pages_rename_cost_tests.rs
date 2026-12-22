@@ -32,7 +32,8 @@ fn measure(blocks: usize, referrers: usize) -> (Counts, Duration) {
     )
     .unwrap();
     let started = Instant::now();
-    let report = rename_or_merge_page(&store, &host, "Target", "Renamed", None, None, &[]).unwrap();
+    let report =
+        rename_or_merge_page(&store, &host, "Target", "Renamed", None, None, &[], None).unwrap();
     let call = started.elapsed();
     assert!(host.quiesce_for_tests(Duration::from_secs(60)));
     let counts = cost_counters::snapshot();

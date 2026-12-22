@@ -7,8 +7,9 @@ use std::{
     ops::Range,
     sync::Arc,
 };
+use tine_config::date::JournalFormat;
 use tine_index::model::PageDto;
-use tine_names::{cm_check::Content, refs};
+use tine_names::{cm_check::Content, refs, rename::RenameMap};
 use tine_store::io_error::RealizationError;
 use tine_text::doc::native::{NativeDocument as Header, NativeLine as Line};
 use tine_text::text_trace::{self, Placement, Role, TextTrace, TraceError};
@@ -374,15 +375,16 @@ impl Writer {
 /// How the reader identifies the page an alias member names: a name that
 /// parses as a journal day reads as that day, any other by its page key
 /// (the model's `Date13.target`, then `page_key`). O(name bytes).
-fn reading(name: &str, format: &refs::RenameFormat<'_>) -> String {
-    match format.days.and_then(|days| days.parse_written(name)) {
+fn reading(name: &str, days: Option<&JournalFormat>) -> String {
+    match days.and_then(|days| days.parse_written(name)) {
         Some(day) => format!("\u{0}{}", day.ordinal_key()),
         None => format!("{}", tine_names::page_key(name)),
     }
 }
 
 /// Realize a merge from the exact bytes guarded by the caller's revisions.
-/// `links` is the span writer's already-keyed substitution.
+/// `links` is the rename's map; `formats` are how the target and the source
+/// read.
 /// The survivor keeps its header and blocks; the source header is allocated
 /// as O6 says, in input order. Failure returns no writable proposal.
 /// O(changed bytes), no graph scan/I/O.
@@ -391,15 +393,15 @@ pub fn propose(
     target_text: &str,
     _source: &PageDto,
     source_text: &str,
-    links: &HashMap<String, String>,
+    links: &RenameMap,
     org: bool,
-    format: refs::RenameFormat<'_>,
+    formats: [refs::RenameFormat<'_>; 2],
 ) -> Result<MergeProposal, RealizationFailure> {
     let (target_proposal, target_read) =
-        refs::rename_described_proposal(target_text, org, links, format)
+        refs::rename_described_proposal(target_text, org, links, formats[0])
             .map_err(|e| RealizationError::Trace(e).at(MergePart::Survivor))?;
     let (source_proposal, source_read) =
-        refs::rename_described_proposal(source_text, org, links, format)
+        refs::rename_described_proposal(source_text, org, links, formats[1])
             .map_err(|e| RealizationError::Trace(e).at(MergePart::Source))?;
     let mut headers = [target_read, source_read];
     let prefixes = headers.each_ref().map(|h| body_prefixes(h, org));
@@ -551,7 +553,7 @@ pub fn propose(
             let kept_members = kept.entry((file, n)).or_default();
             for ((decoded, range), token) in a.names.iter().zip(&a.tokens) {
                 let name = w.decoded(file, decoded, range.clone())?;
-                let read = reading(&name, &format);
+                let read = reading(&name, links.days());
                 for id in w.interval(file, token.clone())? {
                     w.trace.readings.insert(id, read.clone());
                 }
@@ -825,7 +827,7 @@ pub fn propose(
         normalize_target,
         org,
         &target.name,
-        &format,
+        links.days(),
     )?;
     let [target_body_count, source_child_count, source_body_count] = counts.blocks;
     let skip = usize::from(headers[0].first_root && !normalize_target);

@@ -15,16 +15,11 @@ use tine_names::cm_check::{self, Content as Observed, Expect};
 use tine_text::doc::parse_page;
 
 /// The rename every step of one rename or merge is checked against, shared
-/// by its steps: the model's `old` and `Plan.destination`, with the planning
-/// config's journal format (no rename respells a day) and file-name codec.
-/// `old: None` is the empty plan of a merge that renames nothing.
+/// by its steps: the map the writers use (an empty one is a merge that
+/// renames nothing) and the planning config's file-name codec.
 pub struct CheckPlan {
-    /// The renamed name (Lean `old`); `None` renames nothing.
-    pub old: Option<String>,
-    /// Its new name (Lean `Plan.destination`).
-    pub destination: String,
-    /// The planning config's journal format.
-    pub days: tine_config::date::JournalFormat,
+    /// The rename (Lean `old` and `Plan.destination`).
+    pub map: Arc<RenameMap>,
     /// The planning config's file-name codec.
     pub names: FileNameFormat,
 }
@@ -99,29 +94,21 @@ pub(super) fn check(
     let (doc, opts) = parse_page(format, text, true);
     let parsed = (doc, opts.unwrap_or_default());
     let queries = crate::query_rename_macros();
-    let reading = cm_check::observe_parsed(&parsed.0, format, plan.names, queries);
+    let reading = cm_check::observe_parsed(&parsed.0, format, file.as_str(), queries);
     let before = match observed {
         Some(before) => before,
         None if old == new => Arc::new(reading.clone()),
         None => Arc::new(cm_check::observe(
             old_text,
             Format::from_path(Path::new(source_file.as_str())),
-            plan.names,
+            source_file.as_str(),
             queries,
         )),
     };
-    let rename = match &plan.old {
-        Some(name) => cm_check::Rename::new(
-            name,
-            &plan.destination,
-            Some(&plan.days),
-            plan.names,
-            queries,
-        ),
-        None => cm_check::Rename::none(Some(&plan.days), plan.names, queries),
-    };
+    let rename = cm_check::Rename::new(&plan.map, queries);
+    let (page, fixed) = (check.page.as_str(), check.fixed);
     let expected_path =
-        cm_check::expected_path(&rename, source_file.as_str(), &check.page, check.fixed);
+        cm_check::expected_path(&rename, plan.names, source_file.as_str(), page, fixed);
     if expected_path != file.as_str() {
         return Err(refuse(Guarantee::P2));
     }

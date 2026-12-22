@@ -262,10 +262,10 @@ fn incremental_run(root: &Path) -> (String, Vec<String>) {
     });
     step("edit a block");
 
-    let map = std::sync::Arc::new(tine_engine::RenameMap(vec![(
-        target.clone(),
-        renamed.clone(),
-    )]));
+    let map = std::sync::Arc::new(tine_names::rename::RenameMap::new(
+        [(target.clone(), renamed.clone())],
+        None,
+    ));
     let from = format!("pages/{target}.md");
     let to = format!("pages/{renamed}.md");
     let mut tx = store.page_plan(Some(tine_store::EditKind::ReplacePage));

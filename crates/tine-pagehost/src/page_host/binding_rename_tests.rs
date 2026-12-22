@@ -19,7 +19,7 @@ impl PageHost {
         source: &PageId,
         target: &PageId,
         referrers: &[PageId],
-        map: &tine_engine::RenameMap,
+        map: &tine_names::rename::RenameMap,
         view: &tine_store::WholeGraph,
     ) -> Result<(Vec<PageId>, Vec<PageId>), RenameRefusal> {
         let inputs = self.inputs().map_err(|_| RenameRefusal::Refused)?;
@@ -29,16 +29,8 @@ impl PageHost {
             let path = root.join(id.as_str());
             // This adapter supplies valid fixtures for writer/order proofs.
             // Feature-boundary tests own malformed/marked/unsaved policy.
-            tine_engine::test_host_probes::rewrite_for_rename(
-                bytes,
-                &path,
-                map,
-                tine_names::refs::RenameFormat::with_names(
-                    view.config().file_name_format,
-                    tine_store::query_rename_macros(),
-                ),
-            )
-            .expect("valid general-writer rename fixture")
+            tine_engine::test_host_probes::rewrite_for_rename(bytes, &path, map)
+                .expect("valid general-writer rename fixture")
         };
         refs.remove(source);
         refs.remove(target);
@@ -60,18 +52,12 @@ impl PageHost {
             };
             let new = rewrite_page(&id, &old);
             if new != old {
-                let keyed = |pairs: &[(String, String)]| {
-                    pairs
-                        .iter()
-                        .map(|(a, b)| (tine_names::page_key(a).into_string(), b.clone()))
-                        .collect()
-                };
                 let certificate = tine_names::refs::rename_proposal(
                     std::str::from_utf8(&old).unwrap(),
                     id.as_str().ends_with(".org"),
-                    &keyed(&map.0),
-                    tine_names::refs::RenameFormat::with_names(
-                        view.config().file_name_format,
+                    map,
+                    tine_names::refs::RenameFormat::new(
+                        "pages/Page.md",
                         tine_store::query_rename_macros(),
                     ),
                 )
@@ -87,7 +73,6 @@ impl PageHost {
                         String::from_utf8(new).unwrap(),
                     ),
                     Some(&shared),
-                    view.config().file_name_format,
                     certificate,
                 );
                 writes = true;
@@ -159,10 +144,10 @@ fn rename_cost_is_independent_of_registered_keys() {
          key_spelled and operations.rs rename_with's version allocation"
     );
 }
-use tine_engine::RenameMap;
+use tine_names::rename::RenameMap;
 
 fn map(from: &str, to: &str) -> RenameMap {
-    RenameMap(vec![(from.into(), to.into())])
+    tine_names::rename::RenameMap::new([(from, to)], None)
 }
 
 /// Retry stale planning contexts as the feature does (B2).

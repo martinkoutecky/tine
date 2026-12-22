@@ -132,6 +132,7 @@ fn merge_keeps_a_fenced_preamble_line_inside_its_fence() {
                         None,
                         Some("pages/New.md"),
                         &[],
+                        None,
                     )
                 })
                 .unwrap();
@@ -182,7 +183,16 @@ fn org_merge_keeps_a_directive_example_inside_its_block() {
         ],
     );
     hosted(&store, |host| {
-        pages::rename_or_merge_page(&store, host, "Old", "New", None, Some("pages/New.org"), &[])
+        pages::rename_or_merge_page(
+            &store,
+            host,
+            "Old",
+            "New",
+            None,
+            Some("pages/New.org"),
+            &[],
+            None,
+        )
     })
     .unwrap();
     let merged = read(&root, "pages/New.org");
@@ -208,7 +218,16 @@ fn rename_merge_keeps_a_source_block_equal_to_a_survivor_block() {
         ],
     );
     hosted(&store, |host| {
-        pages::rename_or_merge_page(&store, host, "Old", "New", None, Some("pages/New.md"), &[])
+        pages::rename_or_merge_page(
+            &store,
+            host,
+            "Old",
+            "New",
+            None,
+            Some("pages/New.md"),
+            &[],
+            None,
+        )
     })
     .unwrap();
     let merged = read(&root, "pages/New.md");

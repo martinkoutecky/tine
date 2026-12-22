@@ -101,7 +101,7 @@ fn rename_measured(
     cost_counters::reset();
     cost_counters::start_watcher_read_trace();
     let report = hosted(&store, watcher, |host| {
-        pages::rename_or_merge_page(&store, host, "Target", "Renamed", None, None, &[])
+        pages::rename_or_merge_page(&store, host, "Target", "Renamed", None, None, &[], None)
     })
     .unwrap();
     assert!(report.renamed.iter().any(|page| page.from == "Target/ghost"

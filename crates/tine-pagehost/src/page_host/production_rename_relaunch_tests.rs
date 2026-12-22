@@ -78,14 +78,8 @@ fn fixture() -> Fixture {
 
 fn admit_rename(f: &mut Fixture) {
     assert_eq!(
-        f.host.rename(
-            "a.md",
-            "c.md",
-            &BTreeSet::from(["b.md".into()]),
-            "A",
-            "C",
-            tine_config::FileNameFormat::TripleLowbar
-        ),
+        f.host
+            .rename("a.md", "c.md", &BTreeSet::from(["b.md".into()]), "A", "C",),
         Disposition::Pending
     );
 }
@@ -175,14 +169,7 @@ fn blocked(f: &Fixture, key: &str) -> bool {
 
 /// A rename of A to D, as a probe of whether A's pages take operations.
 fn rename_a_to_d(f: &mut Fixture) -> Disposition {
-    f.host.rename(
-        "a.md",
-        "d.md",
-        &BTreeSet::new(),
-        "A",
-        "D",
-        tine_config::FileNameFormat::TripleLowbar,
-    )
+    f.host.rename("a.md", "d.md", &BTreeSet::new(), "A", "D")
 }
 
 /// Run `key`'s save to its end, whatever its outcome.
@@ -950,14 +937,8 @@ fn restoring(src: &str) -> Fixture {
         f.host.register(src.into(), src, Arc::new(Mutex::new(())));
     }
     assert_eq!(
-        f.host.rename(
-            src,
-            "c.md",
-            &BTreeSet::from(["b.md".into()]),
-            "A",
-            "C",
-            tine_config::FileNameFormat::TripleLowbar
-        ),
+        f.host
+            .rename(src, "c.md", &BTreeSet::from(["b.md".into()]), "A", "C",),
         Disposition::Pending
     );
     f.drain();

@@ -70,13 +70,15 @@ pub fn add_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> 
     // turn (`creation_turn`); any other target under its page's own. A handle
     // resolves on the index view it was minted from (`handle_page`); a name or
     // a day decides the write on a plan view (T7).
+    // That one walk also answers the fragment's references below.
+    let mut walked = None;
     let (page, held) = if let Some(handle) = &handle {
         (handle_page(slot, handle, None)?, None)
     } else if let Some(name) = &args.page {
         if name.trim().is_empty() {
             return Err(ErrorBody::new("bad-args", "page name is empty", false));
         }
-        let (named, held) = creation_turn(slot, &*plan_view(slot)?, name)?;
+        let (named, held) = creation_turn(slot, walked.insert(plan_view(slot)?), name)?;
         let target = named.map_err(|r| crate::claimants::destination_error(name, r))?;
         let id = target
             .file_or_proposed_path()
@@ -85,7 +87,10 @@ pub fn add_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> 
         (id, held)
     } else {
         let day = parse_journal_day(slot, args.journal.as_deref().filter(|d| !d.is_empty()))?;
-        (journal_write_page(slot, &*plan_view(slot)?, day)?, None)
+        (
+            journal_write_page(slot, walked.insert(plan_view(slot)?), day)?,
+            None,
+        )
     };
     let turn = match held {
         Some(turn) => turn,
@@ -142,7 +147,12 @@ pub fn add_block(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> 
                 .map(|b| (b.raw.as_str(), !b.children.is_empty()));
             let header = creating
                 && (explicit_header || page_header::promotable_first_root(None, first, org));
-            let graph = plan_view(slot)?;
+            let graph = match &walked {
+                Some(view) => view
+                    .latest(slot.store())
+                    .map_err(|e| crate::verbs::graph_load_failed(slot.log(), e))?,
+                None => plan_view(slot)?,
+            };
             let mut live_ids = Vec::new();
             fn prepare(
                 log: Log,

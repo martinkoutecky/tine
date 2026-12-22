@@ -1,4 +1,4 @@
-//! Pure rename decision owner: name substitution (T12), single-site spelling
+//! Pure rename decision owner: what a rename makes of a name or link (T12), single-site spelling
 //! and tag emission (T12, Q35), K33 header member union & alias release,
 //! source selection (T1/K33), and rename/merge effect preview (T13).
 
@@ -8,9 +8,9 @@ use std::collections::HashMap;
 use tine_base::key_fold::page_key;
 use tine_base::property_key::fold_property_key;
 use tine_config::date::JournalFormat;
-use tine_config::FileNameFormat;
 
 use crate::identity::{ancestors, persisted_page, PageId};
+use crate::link::FileLink;
 use crate::target::Inventory;
 
 mod members;
@@ -21,112 +21,144 @@ pub use members::{merge_members, release_alias_line, AliasLineEdit, TagUnion};
 #[cfg(test)]
 pub(crate) use query::test_query_macros::TestQueryMacros;
 pub use query::{QueryMacroPages, QueryMacros};
-pub(crate) use spelling::propose_query_macro;
 pub use spelling::{
-    bracket_name, emit_tag, file_stem_spelling, headline_tag_ok, markdown_page_link,
-    member_spelling, propose, reads_reference, reference_spelling, retained_inner, FileLabel,
-    ProposedEdit, QueryTokenEdit, SiteKind, SiteRefusal, SiteSpec, TagForm,
+    bracket_name, emit_tag, headline_tag_ok, markdown_page_link, member_spelling, propose,
+    reads_reference, reference_spelling, retained_inner, FileLabel, ProposedEdit, QueryTokenEdit,
+    SiteKind, SiteRefusal, SiteSpec, TagForm,
 };
+pub(crate) use spelling::{key_spelling, propose_query_macro};
 
-/// Single-owner rename substitution map: maps old page keys to new display
-/// names, carries the property-key fold map for property-key sites, and pins
-/// journal days under the captured [`JournalFormat`] (O1, O2).
-#[derive(Clone)]
-pub struct Substitution<'a> {
-    pages: Cow<'a, HashMap<String, String>>,
+/// What one rename makes of a written page name and of a link to a file: the
+/// one answer the plan, the page writer, the read-back check and the settings
+/// step ask. A name under the renamed one follows by its prefix and keeps the
+/// rest as it is written; a day keeps its name (O1, O2); a link follows when
+/// it leads to a file the rename moves.
+#[derive(Clone, Debug, Default)]
+pub struct RenameMap {
+    /// `page_key(old)` to the new display name.
+    pages: HashMap<String, String>,
+    /// The same names as property keys.
     keys: HashMap<String, String>,
-    file_name_format: FileNameFormat,
-    days: Option<&'a JournalFormat>,
+    /// Folded old graph path to new graph path.
+    files: HashMap<String, String>,
+    days: Option<JournalFormat>,
 }
 
-impl<'a> Substitution<'a> {
-    /// Construct a substitution from a pre-keyed map (`page_key(old) -> new`).
-    pub fn from_keyed(
-        pages: HashMap<String, String>,
-        file_name_format: FileNameFormat,
-        days: Option<&'a JournalFormat>,
+impl RenameMap {
+    /// The map of `pairs` (old name, new name); no name that reads as a day
+    /// under `days` is renamed.
+    pub fn new<A: AsRef<str>, B: Into<String>>(
+        pairs: impl IntoIterator<Item = (A, B)>,
+        days: Option<&JournalFormat>,
     ) -> Self {
-        let keys = pages
-            .iter()
+        let pages: HashMap<_, _> = pairs
+            .into_iter()
+            .map(|(old, new)| (page_key(old.as_ref()).into_string(), new.into()))
+            .collect();
+        let keys = (pages.iter())
             .map(|(old, to)| (fold_property_key(old), to.clone()))
             .collect();
         Self {
-            pages: Cow::Owned(pages),
+            pages,
             keys,
-            file_name_format,
-            days,
+            files: HashMap::new(),
+            days: days.cloned(),
         }
     }
 
-    /// Borrow a pre-keyed substitution map without building property-key folds.
-    pub fn from_borrowed(
-        pages: &'a HashMap<String, String>,
-        days: Option<&'a JournalFormat>,
-    ) -> Self {
-        Self {
-            pages: Cow::Borrowed(pages),
-            keys: HashMap::new(),
-            file_name_format: FileNameFormat::TripleLowbar,
-            days,
-        }
-    }
-
-    /// Build the keyed namespace map (`page_key(old) -> new`) for `old -> new`
-    /// over the owned ordinary page names at or under `old`.
-    pub fn namespace_map<'n>(
-        old: &str,
-        new: &str,
-        owned_ordinary_names: impl IntoIterator<Item = &'n str>,
-    ) -> HashMap<String, String> {
-        let old_key = page_key(old).into_string();
-        let mut pages = HashMap::new();
-        for name in owned_ordinary_names {
-            let suffix = namespace_suffix(name, &old_key);
-            pages.insert(page_key(name).into_string(), format!("{new}{suffix}"));
-        }
-        pages.insert(old_key, new.to_owned());
-        pages
+    /// Links to `from` lead to `to` after the rename (graph paths).
+    pub fn move_file(&mut self, from: &str, to: &str) {
+        self.files
+            .insert(page_key(from).into_string(), to.to_owned());
     }
 
     pub fn is_empty(&self) -> bool {
         self.pages.is_empty()
     }
 
-    pub fn file_name_format(&self) -> FileNameFormat {
-        self.file_name_format
+    /// The folded names the map renames.
+    pub fn names(&self) -> impl Iterator<Item = &str> {
+        self.pages.keys().map(String::as_str)
     }
 
-    pub fn days(&self) -> Option<&'a JournalFormat> {
-        self.days
+    /// Links to the file `name` would have, while no file claims it and no
+    /// listed file already holds that path, lead to `to`, or else to the file
+    /// `image` would have.
+    pub fn move_unwritten(
+        &mut self,
+        name: &str,
+        image: &str,
+        to: Option<&PageId>,
+        config: &tine_config::Config,
+        listed: impl Fn(&str) -> bool,
+    ) {
+        for ext in ["md", "org"] {
+            let file = |name| {
+                let stem = crate::encode_page_name(name, config.file_name_format);
+                format!("{}/{stem}.{ext}", config.pages_dir)
+            };
+            let old = file(name);
+            // Another page's file at that path stays, and links to it with it.
+            if listed(&old) {
+                continue;
+            }
+            let new = to.map_or_else(|| file(image), |to| to.as_str().to_owned());
+            self.move_file(&old, &new);
+        }
+    }
+
+    /// Whether `raw` spells the name of a file links to which follow, as it is
+    /// or percent-encoded. O(bytes) per file, no parse.
+    pub fn spells_file(&self, raw: &str) -> bool {
+        let spells = |raw: &str| {
+            let folded = page_key(raw);
+            (self.files.keys()).any(|path| {
+                folded
+                    .as_str()
+                    .contains(path.rsplit('/').next().unwrap_or(path))
+            })
+        };
+        spells(raw) || raw.contains('%') && spells(&crate::link::percent_decode(raw))
+    }
+
+    pub fn days(&self) -> Option<&JournalFormat> {
+        self.days.as_ref()
     }
 
     /// Map `name` (exact or namespace prefix) without the day pin.
-    pub fn map_name<'s>(&'s self, name: &str) -> Option<Cow<'s, str>> {
+    pub fn map_name(&self, name: &str) -> Option<Cow<'_, str>> {
         map_page_name(name, &self.pages)
     }
 
     /// Map one site `name`, keeping any day spelling pinned (O2).
-    pub fn map_site<'s>(&'s self, name: &str) -> Option<Cow<'s, str>> {
+    pub fn map_site(&self, name: &str) -> Option<Cow<'_, str>> {
         self.pin(name, || self.map_name(name))
     }
 
-    /// Byte length of the substituted prefix of `name`, or 0 when unmapped or
-    /// pinned as a day (shared by title parts and retained inner sites).
-    pub fn map_prefix(&self, name: &str) -> usize {
+    /// What replaces the start of `name`, and how many of its bytes; `None`
+    /// when `name` is unmapped or a day (titles and retained inner sites).
+    pub fn map_prefix(&self, name: &str) -> Option<(&str, usize)> {
         self.pin(name, || map_destination(name, &self.pages))
-            .map_or(0, |(_, prefix)| prefix)
     }
 
     /// Map a property key site (property-key fold boundary, day-pinned).
-    pub fn map_property_key<'s>(&'s self, name: &str) -> Option<Cow<'s, str>> {
+    pub fn map_property_key(&self, name: &str) -> Option<Cow<'_, str>> {
         self.pin(name, || {
             map_page_name(&fold_property_key(page_key(name).as_str()), &self.keys)
         })
     }
 
+    /// The new destination of a link to a file the rename moves; `None` for
+    /// any other link.
+    pub fn map_link(&self, link: &FileLink) -> Option<Result<String, SiteRefusal>> {
+        link.follow(&self.files)
+            .map(|to| to.ok_or(SiteRefusal::NativeSpelling))
+    }
+
     fn pin<T>(&self, name: &str, rename: impl FnOnce() -> Option<T>) -> Option<T> {
         rename().filter(|_| {
             self.days
+                .as_ref()
                 .is_none_or(|days| days.parse_written(name).is_none())
         })
     }
@@ -151,16 +183,6 @@ fn map_destination<'a>(name: &str, pages: &'a HashMap<String, String>) -> Option
         .filter_map(|prefix| pages.get(page_key(prefix).as_str()).map(|to| (prefix, to)))
         .last()
         .map(|(prefix, to)| (to.as_str(), prefix.len()))
-}
-
-/// Namespace suffix of `name` past `parent_key`, preserving original suffix bytes.
-pub fn namespace_suffix<'a>(name: &'a str, parent_key: &str) -> &'a str {
-    let trimmed = name.trim();
-    let body = trimmed.strip_prefix('/').unwrap_or(trimmed);
-    let depth = parent_key.matches('/').count();
-    body.match_indices('/')
-        .nth(depth)
-        .map_or("", |(at, _)| &body[at..])
 }
 
 /// Single owner for selecting a rename or offer's physical source file from
@@ -199,7 +221,7 @@ mod tests {
                 org,
                 "explicit_property_key",
             );
-            let got = propose(&site, to, FileNameFormat::TripleLowbar).map(|edit| edit.replacement);
+            let got = propose(&site, to).map(|edit| edit.replacement);
             assert_eq!(got.ok().as_deref(), want, "{to:?} org={org}");
         }
     }
@@ -207,21 +229,13 @@ mod tests {
     #[test]
     fn substitution_maps_exact_namespace_and_pins_days() {
         let days = JournalFormat::default();
-        let subst = Substitution::from_keyed(
-            HashMap::from([(page_key("Old").into_string(), "New".to_owned())]),
-            FileNameFormat::TripleLowbar,
-            Some(&days),
-        );
+        let subst = RenameMap::new([("Old", "New")], Some(&days));
         assert_eq!(subst.map_site("Old").as_deref(), Some("New"));
         assert_eq!(subst.map_site("old/Child").as_deref(), Some("New/Child"));
-        assert_eq!(subst.map_prefix("old/Child"), 3);
+        assert_eq!(subst.map_prefix("old/Child"), Some(("New", 3)));
 
         // Day spelling stays pinned even when a page key folds to it.
-        let day_subst = Substitution::from_keyed(
-            HashMap::from([(page_key("2026 10 26").into_string(), "New".to_owned())]),
-            FileNameFormat::TripleLowbar,
-            Some(&days),
-        );
+        let day_subst = RenameMap::new([("2026 10 26", "New")], Some(&days));
         assert_eq!(day_subst.map_site("2026 10 26").as_deref(), Some("New"));
         assert_eq!(day_subst.map_property_key("2026-10-26"), None);
     }

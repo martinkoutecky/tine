@@ -4,67 +4,17 @@ use std::path::Path;
 use tine_base::format::Format;
 
 use super::io_helpers::failed;
-use super::{Content, FileId, Refusal, RenameMap, Why};
+use super::{rename_format, Content, FileId, Refusal, RenameMap, Why};
 use crate::write_door::{content_refusal, validate_parse_bytes_for_path, Door};
 use crate::PARSE_INPUT_MAX_BYTES;
-use std::collections::HashMap;
 use std::sync::Arc;
-
-/// Per rename map, the first pair that renames a page of one identity to
-/// another, keyed by both identities, so a moved page's own title is matched
-/// in O(1) rather than by a scan of the map (PC-3: a namespace rename moves
-/// K pages of one K-entry map). Built once per map in a preflight.
-#[derive(Default)]
-pub(crate) struct TitleIndexes {
-    moves: HashMap<*const RenameMap, HashMap<(String, String), usize>>,
-    links: HashMap<*const RenameMap, HashMap<String, String>>,
-}
-
-impl TitleIndexes {
-    /// `map`'s new name for a page titled `title` moved to `destination`: the
-    /// first pair whose old name is `title` and whose new name is
-    /// `destination`, up to page identity.
-    fn new_name<'m>(
-        &mut self,
-        map: &'m Arc<RenameMap>,
-        title: &str,
-        destination: &str,
-    ) -> Option<&'m str> {
-        let index = self.moves.entry(Arc::as_ptr(map)).or_insert_with(|| {
-            #[cfg(feature = "test-faults")]
-            tine_base::cost_counters::rename_title_probes(map.0.len());
-            let mut index = HashMap::new();
-            for (at, (from, to)) in map.0.iter().enumerate() {
-                index
-                    .entry((
-                        tine_names::page_key(from).into_string(),
-                        tine_names::page_key(to).into_string(),
-                    ))
-                    .or_insert(at);
-            }
-            index
-        });
-        #[cfg(feature = "test-faults")]
-        tine_base::cost_counters::rename_title_probes(1);
-        let at = index.get(&(
-            tine_names::page_key(title).into_string(),
-            tine_names::page_key(destination).into_string(),
-        ))?;
-        Some(&map.0[*at].1)
-    }
-}
 
 /// A rewrite's new bytes, with the model's reading of `old` from the parse
 /// the rewrite read (the rename check's old observation).
 pub(crate) type Rewritten = (Vec<u8>, Option<Arc<tine_names::cm_check::Content>>);
 
-pub(crate) fn rewrite(
-    old: &[u8],
-    path: &Path,
-    map: &RenameMap,
-    format: tine_names::refs::RenameFormat<'_>,
-) -> Result<Rewritten, Why> {
-    let proposal = rewrite_proposal(old, path, map, format)?;
+pub(crate) fn rewrite(old: &[u8], path: &Path, map: &RenameMap) -> Result<Rewritten, Why> {
+    let proposal = rewrite_proposal(old, path, map)?;
     let is_org = Format::from_path(path) == Format::Org;
     refuse_read_only_org(old, proposal.text.as_bytes(), is_org)?;
     Ok((proposal.text.into_bytes(), proposal.observed))
@@ -73,26 +23,17 @@ pub(crate) fn rewrite(
 /// Check the actual title image, including a stationary namespace and reused
 /// prepared bytes. Titles and namespace images retain their existing owners.
 /// O(affected page bytes), no I/O; journals keep their filename identity,
-/// and a title that is a day stays (`days`, O2).
+/// and a title that is a day stays (O2).
 pub(super) fn title_identity(
     old: &[u8],
     new: &[u8],
     format: Format,
-    map: &Arc<RenameMap>,
-    titles: &mut TitleIndexes,
-    days: &tine_config::date::JournalFormat,
+    map: &RenameMap,
 ) -> Result<(), Why> {
     let old = std::str::from_utf8(old).map_err(|_| Why::Refused(Refusal::Undecodable))?;
     let new = std::str::from_utf8(new).map_err(|_| Why::Refused(Refusal::Undecodable))?;
     if let Some(title) = tine_names::page_title::page_title_from_header(old, format) {
-        let keyed = titles.links.entry(Arc::as_ptr(map)).or_insert_with(|| {
-            map.0
-                .iter()
-                .map(|(a, b)| (tine_names::page_key(a).into_string(), b.clone()))
-                .collect()
-        });
-        let subst = tine_names::rename::Substitution::from_borrowed(keyed, Some(days));
-        let expected = subst.map_site(&title);
+        let expected = map.map_site(&title);
         let actual = tine_names::page_title::page_title_from_header(new, format);
         if actual.as_deref().is_none_or(|actual| {
             !tine_names::refs::same_page(actual, expected.as_deref().unwrap_or(&title))
@@ -109,19 +50,13 @@ fn rewrite_proposal(
     old: &[u8],
     path: &Path,
     map: &RenameMap,
-    format: tine_names::refs::RenameFormat<'_>,
 ) -> Result<tine_names::refs::RenameProposal, Why> {
     #[cfg(feature = "test-faults")]
     tine_base::cost_counters::transaction_rewrite();
     let text = std::str::from_utf8(old).map_err(|_| Why::Refused(Refusal::Undecodable))?;
     let is_org = Format::from_path(path) == Format::Org;
-    let keyed = |pairs: &[(String, String)]| {
-        pairs
-            .iter()
-            .map(|(a, b)| (tine_names::page_key(a).into_string(), b.clone()))
-            .collect()
-    };
-    let proposal = tine_names::refs::rename_proposal(text, is_org, &keyed(&map.0), format)
+    let folder = path.to_string_lossy();
+    let proposal = tine_names::refs::rename_proposal(text, is_org, map, rename_format(&folder))
         .map_err(|e| Why::Refused(Refusal::TextRealization(e)))?;
     Ok(proposal)
 }
@@ -145,9 +80,8 @@ pub(super) fn refuse_read_only_org(old: &[u8], new: &[u8], is_org: bool) -> Resu
 pub(crate) fn rewrite_move(
     old: &[u8],
     path: &Path,
-    map: &Arc<RenameMap>,
-    titles: &mut TitleIndexes,
-    spelling: tine_names::refs::RenameFormat<'_>,
+    map: &RenameMap,
+    names: tine_config::FileNameFormat,
     proposed: Option<tine_names::refs::RenameProposal>,
 ) -> Result<Rewritten, Why> {
     // `proposed`: the reference rewrite already proposed for these `old`
@@ -155,7 +89,7 @@ pub(crate) fn rewrite_move(
     // `PreparedRewrite::reuse_proposal`), so the page is not walked again.
     let mut proposal = match proposed {
         Some(proposal) => proposal,
-        None => rewrite_proposal(old, path, map, spelling)?,
+        None => rewrite_proposal(old, path, map)?,
     };
     let observed = proposal.observed.take();
     refuse_read_only_org(
@@ -170,7 +104,7 @@ pub(crate) fn rewrite_move(
     let Some(stem) = path.file_stem().and_then(|stem| stem.to_str()) else {
         return done(proposal);
     };
-    let destination_name = tine_names::decode_page_name(stem, spelling.names);
+    let destination_name = tine_names::decode_page_name(stem, names);
     let source = std::str::from_utf8(old).map_err(|_| Why::Refused(Refusal::Undecodable))?;
     #[cfg(any(test, feature = "test-faults"))]
     if source.contains(crate::write_door::FaultPoint::TITLE_READ_PANIC) {
@@ -179,11 +113,13 @@ pub(crate) fn rewrite_move(
     let Some(title) = tine_names::page_title::page_title_from_header(source, format) else {
         return done(proposal);
     };
-    let Some(new_name) = titles.new_name(map, &title, &destination_name) else {
+    let new_name =
+        (map.map_name(&title)).filter(|name| tine_names::refs::same_page(name, &destination_name));
+    let Some(new_name) = new_name else {
         return done(proposal);
     };
     proposal
-        .rebind_title(format == Format::Org, new_name)
+        .rebind_title(format == Format::Org, &new_name)
         .map_err(|e| Why::Refused(Refusal::TextRealization(e)))?;
     if format == Format::Org && !tine_text::org::org_editable(source) {
         return Err(Why::Refused(Refusal::ReadOnly(

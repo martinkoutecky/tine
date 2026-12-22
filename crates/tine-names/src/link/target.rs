@@ -1060,7 +1060,7 @@ fn push_quoted(out: &mut String, v: &str) {
 /// ECMAScript `encodeURIComponent`: leaves `A-Z a-z 0-9 - _ . ! ~ * ' ( )`
 /// literal and percent-encodes every other UTF-8 byte in uppercase hex.
 #[inline(never)]
-fn push_uri_component(out: &mut String, s: &str) {
+pub(super) fn push_uri_component(out: &mut String, s: &str) {
     const HEX: &[u8; 16] = b"0123456789ABCDEF";
     for &b in s.as_bytes() {
         if b.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&b) {

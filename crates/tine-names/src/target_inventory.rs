@@ -93,7 +93,7 @@ impl<'g> Inventory<'g> {
                     return self.resolve_lookup(&lookup, text, true);
                 }
                 let lookup = ClaimLookup {
-                    name: text.trim().into(),
+                    name: crate::PageKey::trim(text).into(),
                     kind: None,
                     day: None,
                 };

@@ -41,7 +41,7 @@ mod tests {
             &policies,
             crate::event_surface::signatures(),
             &[
-                tine_interface::ExtraType::of::<tine_ops::pages::RewriteBlocked>(),
+                tine_interface::ExtraType::of::<crate::commands::rewrite_error::RenameRefusal>(),
                 tine_interface::ExtraType::of::<tine_names::ResolvedWire>(),
             ],
         );

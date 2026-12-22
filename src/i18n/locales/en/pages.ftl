@@ -59,6 +59,7 @@ rename-refused-alias-held = Couldn't rename: “{ $alias }” is an alias of the
 rename-refused-conflict-markers = Couldn't rename: { $file } has unresolved conflict markers and would need changes to move. Resolve the conflict first.
 rename-refused-capture = Couldn't rename: “{ $name }” would become “{ $image }”, which is already the page “{ $page }”. Rename or merge that page first.
 rename-refused-contested = Couldn't rename: several files claim “{ $name }” ({ $files }). Merge one into the other or remove one first.
+rename-refused-property-held = Couldn't rename the property “{ $old }” to “{ $new }”: some blocks already have both. Change those blocks first, in: { $pages }.
 rename-refused-stale-merge = Cannot merge: { $file } no longer holds the name you chose. Start the rename again to choose the remaining page.
 rename-refused-unindexed = Cannot rename or merge: Tine cannot read { $file } safely. Repair its encoding or simplify the file in another editor, then try again.
 rename-refused-read-only-org = Cannot rename or merge: Tine cannot save { $file } without changing its content. Edit it in another Org editor or move the notes into a new page, then try again.
