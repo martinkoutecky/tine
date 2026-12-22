@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { querySummary as formatStatistics, queryAggregateLabel, type QueryAggregateEntry } from "./queryAggregate";
 import type { QueryStatisticsCell } from "./queryIr";
-import semantics from "../../crates/tine-core/tests/fixtures/query-statistics/semantics.json";
+import semantics from "../../crates/tine-index/tests/fixtures/query-statistics/semantics.json";
 
 it("formats the shared backend arithmetic fixtures without changing their values", () => {
   for (const fixture of semantics) {

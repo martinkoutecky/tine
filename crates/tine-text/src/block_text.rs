@@ -194,6 +194,15 @@ pub fn own_numbered<'a>(properties: impl Iterator<Item = (&'a str, &'a str)>) ->
     list_type(properties) == Some(NUMBERED_LIST_TYPE)
 }
 
+/// OG-compatible inline references for one block body — the index path. Fed the
+/// re-bulleted form (like OG) so a `TODO [#A]` marker/priority isn't mis-read as
+/// a `#A` tag. Returns page names (original case) + UUID-gated block ids, each
+/// sorted+deduped (`lsdoc::refs`). Tine layers tags::/alias::/namespace + rename
+/// on top of this; `refs.rs` keeps that app-layer.
+pub fn block_refs(raw: &str, is_org: bool) -> lsdoc::ast::Refs {
+    BlockText::projected(raw, text_format(is_org)).1
+}
+
 /// The block's own list type, trimmed.
 pub fn own_list_type(raw: &str, is_org: bool) -> Option<String> {
     let text = BlockText::titled(raw, text_format(is_org));

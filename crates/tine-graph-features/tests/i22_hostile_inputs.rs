@@ -341,7 +341,7 @@ fn hostile_child() {
             tine_store::EditKind::ReplacePage,
             &id,
             SaveBase::Existing(FileRev::from("missing".to_string())),
-            &tine_core::model::PageDto {
+            &tine_index::model::PageDto {
                 name: "Hostile".into(),
                 title: "Hostile".into(),
                 kind: tine_names::PageKind::Page,

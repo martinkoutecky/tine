@@ -53,7 +53,7 @@ fn resolve(store: &Store, ids: &[&str]) -> (Vec<Option<(String, String)>>, usize
     probes::view_resolve_blocks_check(&store.whole_graph().unwrap(), ids)
 }
 
-fn save(store: &std::sync::Arc<Store>, rel: &str, edit: impl FnOnce(&mut tine_core::PageDto)) {
+fn save(store: &std::sync::Arc<Store>, rel: &str, edit: impl FnOnce(&mut tine_index::PageDto)) {
     let host_writer = crate::test_host_writer::HostWriter::start(store);
     let id = PageId::from(rel.to_owned());
     let mut read = store.page(&id).unwrap();
@@ -209,7 +209,7 @@ fn the_carried_block_index_equals_a_fresh_build_under_random_edits() {
                                 let at = r.below(page.blocks.len());
                                 page.blocks.remove(at);
                             }
-                            let mut added = tine_core::BlockDto {
+                            let mut added = tine_index::BlockDto {
                                 raw: raw.trim_start_matches("- ").lines().next().unwrap().into(),
                                 ..Default::default()
                             };

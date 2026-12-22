@@ -73,7 +73,7 @@ impl serde::Serialize for BlockIndexState {
                 for (slot, (entry, doc)) in pages.slots() {
                     let mut runtime = RuntimeBytes(Vec::new());
                     let mut authored = Vec::new();
-                    tine_core::projection::visit_doc_runtime_ids(
+                    tine_index::projection::visit_doc_runtime_ids(
                         &doc.roots,
                         entry.rel_path_str(),
                         |block, id| {

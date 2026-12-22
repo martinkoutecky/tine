@@ -59,8 +59,8 @@ fn wire_identity_presence_comes_from_the_existing_parser_projection() {
         block.uuid = "owned-fixture".into();
         assert_eq!(block.projection().regions.id.is_some(), has_id);
         for dto in [
-            tine_core::projection::block_to_dto(&block),
-            tine_core::projection::block_to_shallow_dto(&block),
+            tine_index::projection::block_to_dto(&block),
+            tine_index::projection::block_to_shallow_dto(&block),
         ] {
             assert_eq!(serde_json::to_value(dto).unwrap()["has_id"], has_id,
                 "I-12/I-25: full and shallow DTOs ship parser-owned presence; exemplar projection.rs");
@@ -80,11 +80,11 @@ fn incoming_identity_presence_cannot_replace_raw_in_the_save_projection() {
         ),
     ] {
         for has_id in [serde_json::Value::Null, false.into(), true.into()] {
-            let dto: tine_core::model::BlockDto = serde_json::from_value(serde_json::json!({
+            let dto: tine_index::model::BlockDto = serde_json::from_value(serde_json::json!({
                 "id": "runtime", "raw": raw, "has_id": has_id
             }))
             .unwrap();
-            let block = tine_core::projection::dto_block_to_doc(&dto, org);
+            let block = tine_index::projection::dto_block_to_doc(&dto, org);
             assert_eq!(
                 block
                     .projection()
@@ -101,7 +101,7 @@ fn incoming_identity_presence_cannot_replace_raw_in_the_save_projection() {
 
 #[test]
 fn unprojected_drafts_leave_identity_presence_unknown_and_off_the_wire() {
-    let dto: tine_core::model::BlockDto = serde_json::from_value(serde_json::json!({
+    let dto: tine_index::model::BlockDto = serde_json::from_value(serde_json::json!({
         "id": "runtime", "raw": "body\nid:: authored"
     }))
     .unwrap();

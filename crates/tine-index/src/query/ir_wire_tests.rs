@@ -17,7 +17,7 @@ use tine_query::ir::{
     Rel, SortDir, Source, Span, Value, ViewKind, ViewSettings,
 };
 
-/// The checked-in fixture for `name`, compiled in: tine-core source does no
+/// The checked-in fixture for `name`, compiled in: tine-index source does no
 /// file I/O (tests/no_file_io.rs). After a DELIBERATE wire-format change,
 /// regenerate the file from the assertion's `encoded` output and regenerate
 /// the IPC declarations in the same commit.

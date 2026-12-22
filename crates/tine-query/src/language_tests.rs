@@ -1,4 +1,4 @@
-//! Language tests that read tine-core: the wire parse, the registry's
+//! Language tests that read tine-index: the wire parse, the registry's
 //! suggestions, and the marker and key-fold answers the text model owns. The
 //! language itself is tested in `tine_query`.
 

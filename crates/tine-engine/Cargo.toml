@@ -5,12 +5,12 @@ edition.workspace = true
 license.workspace = true
 
 [features]
-test-faults = ["tine-store/test-faults", "tine-base/test-faults", "tine-core/test-faults", "tine-files/test-faults", "tine-names/test-faults"]
+test-faults = ["tine-store/test-faults", "tine-base/test-faults", "tine-index/test-faults", "tine-files/test-faults", "tine-names/test-faults"]
 
 [dependencies]
 tine-base = { path = "../tine-base" }
 tine-config = { path = "../tine-config" }
-tine-core = { path = "../tine-core" }
+tine-index = { path = "../tine-index" }
 tine-files = { path = "../tine-files" }
 tine-names = { path = "../tine-names" }
 tine-store = { path = "../tine-store" }

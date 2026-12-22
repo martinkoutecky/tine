@@ -1,7 +1,7 @@
 //! Org counterpart of `roundtrip_dir`: walk a directory, parse+serialize every
 //! `.org`, report round-trip status per the same gate the app uses
 //! (`org_round_trips` — a page that fails it is read-only in Tine).
-//! Usage: cargo run -p tine-core --example roundtrip_org_dir -- <dir>
+//! Usage: cargo run -p tine-index --example roundtrip_org_dir -- <dir>
 
 use std::path::Path;
 use tine_text::org;

@@ -33,7 +33,7 @@ export function prepareReferenceChangeNotice(roots: readonly string[], subtree: 
     if (subtree) doc.byId[id].children.forEach(visit);
   };
   roots.forEach(visit);
-  // One rule with `tine delete` (tine_outline::removal_refs): a reference removed
+  // One rule with `tine delete` (tine_outline::outline::removal_refs): a reference removed
   // with its source is not left broken; each source counts once per target.
   const { targets, removed_with: removedReferences } = removalRefs(
     [...removed].map((id) => [doc.byId[id].raw, formatForBlock(id)] as const),

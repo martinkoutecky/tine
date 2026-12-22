@@ -79,11 +79,11 @@ use tine_base::{format::Format, io_error::IoError, persistent::Map as SharedMap}
 use tine_config::date::JournalDate;
 use tine_config::date::JournalFormat;
 use tine_config::{Config, FileNameFormat};
-use tine_core::model::{ref_groups_estimated_bytes, BoundedRefGroups, PageDto, ReferenceKind};
-#[cfg(test)]
-use tine_core::model::{AssetInfo, BlockDto, GraphMeta, RefGroup, SyncConflict};
-use tine_core::projection::{assign_doc_runtime_ids, block_to_dto};
 use tine_files::{directory_durability, path_identity::canonical_existing_path};
+use tine_index::model::{ref_groups_estimated_bytes, BoundedRefGroups, PageDto, ReferenceKind};
+#[cfg(test)]
+use tine_index::model::{AssetInfo, BlockDto, GraphMeta, RefGroup, SyncConflict};
+use tine_index::projection::{assign_doc_runtime_ids, block_to_dto};
 #[cfg(test)]
 use tine_names::file_kind::sync_conflict_base;
 use tine_names::file_kind::{is_sync_conflict, path_is_sync_conflict};
@@ -1441,7 +1441,7 @@ impl ReadSnapshot {
         source: &str,
         max_rows: usize,
         max_bytes: usize,
-    ) -> (tine_core::query::AdvancedResult, bool, usize) {
+    ) -> (tine_index::query::AdvancedResult, bool, usize) {
         if let Err(reason) = tine_query::admit_source(source) {
             let reason = match reason {
                 tine_query::SourceRefusal::TooLarge => "query-too-large",
@@ -1581,7 +1581,7 @@ impl ReadSnapshot {
         page_view: Option<tine_query::ir::ViewSettings>,
         block_view: Option<tine_query::ir::ViewSettings>,
         transliteration: bool,
-    ) -> tine_core::query_plan::QueryExecution {
+    ) -> tine_index::query_plan::QueryExecution {
         match scope {
             Some(scope) => crate::query_plan::QueryPlan::friendly_for_page_with_policy(
                 source,
@@ -3727,7 +3727,7 @@ impl Graph {
         page_limit: usize,
         block_limit: usize,
         explain: bool,
-    ) -> tine_core::query_plan::QueryExecution {
+    ) -> tine_index::query_plan::QueryExecution {
         self.run_graph_search_scoped(source, page_limit, block_limit, None, explain)
     }
 
@@ -3739,7 +3739,7 @@ impl Graph {
         block_limit: usize,
         scope: Option<crate::query_plan::QueryPageScope>,
         explain: bool,
-    ) -> tine_core::query_plan::QueryExecution {
+    ) -> tine_index::query_plan::QueryExecution {
         match scope {
             Some(scope) => crate::query_plan::QueryPlan::friendly_for_page_with_policy(
                 source,
@@ -4183,7 +4183,7 @@ impl Graph {
         // file for the day instead of a misplaced default-named duplicate.)
         let format = Format::from_path(path);
         let rel = path.strip_prefix(&self.root).ok();
-        let doc = tine_core::projection::page_dto_document(page, format.is_org());
+        let doc = tine_index::projection::page_dto_document(page, format.is_org());
         let old = existing.map(|source| {
             #[cfg(feature = "test-faults")]
             tine_base::cost_counters::old_source_parse();
@@ -5354,7 +5354,7 @@ mod tests {
             .0
     }
 
-    fn advanced_result(snapshot: &ReadSnapshot, source: &str) -> tine_core::query::AdvancedResult {
+    fn advanced_result(snapshot: &ReadSnapshot, source: &str) -> tine_index::query::AdvancedResult {
         snapshot
             .run_advanced_query_bounded_cached(source, 20_000, 32 * 1024 * 1024)
             .0
@@ -5508,7 +5508,7 @@ mod tests {
         assert!(
             execution.hits.iter().any(|hit| matches!(
                 hit,
-                tine_core::query_plan::QueryHit::Block { path, .. } if path == &sibling_path
+                tine_index::query_plan::QueryHit::Block { path, .. } if path == &sibling_path
             )),
             "a normal same-shard sibling must remain searchable"
         );
@@ -5525,7 +5525,7 @@ mod tests {
             .iter()
             .any(|hit| matches!(
                 hit,
-                tine_core::query_plan::QueryHit::Block { path, .. } if path == &sibling_path
+                tine_index::query_plan::QueryHit::Block { path, .. } if path == &sibling_path
             )));
         assert_eq!(
             g.page_index_failures(),
@@ -6182,7 +6182,7 @@ mod tests {
             .hits
             .iter()
             .any(|hit| matches!(hit,
-                tine_core::query_plan::QueryHit::Page { page, .. } if page.path == future
+                tine_index::query_plan::QueryHit::Page { page, .. } if page.path == future
             )));
         assert!(!g.search("future-search-sentinel", 8).is_empty());
         assert_eq!(g.path_for(future_title, PageKind::Journal), future);
@@ -6219,7 +6219,7 @@ mod tests {
             .hits
             .iter()
             .any(|hit| matches!(hit,
-                tine_core::query_plan::QueryHit::Page { page, .. } if page.path == future
+                tine_index::query_plan::QueryHit::Page { page, .. } if page.path == future
             )));
         let _ = fs::remove_dir_all(&dir);
     }
@@ -7128,7 +7128,7 @@ mod tests {
         let snapshot = published_snapshot(&store);
         let generation = snapshot.cache_generation;
         let empty_advanced = || {
-            let result = Arc::new(tine_core::query::AdvancedResult {
+            let result = Arc::new(tine_index::query::AdvancedResult {
                 groups: Vec::new(),
                 ran: Vec::new(),
                 ignored: Vec::new(),

@@ -26,9 +26,9 @@ use std::sync::Arc;
 
 use tine_config::date::JournalDate;
 use tine_config::ParseConfig;
-use tine_core::model::{BlockDto, RefGroup};
-use tine_core::query::AdvancedResult;
-use tine_core::query::{PageRow, QueryResult, QueryRows};
+use tine_index::model::{BlockDto, RefGroup};
+use tine_index::query::AdvancedResult;
+use tine_index::query::{PageRow, QueryResult, QueryRows};
 use tine_names::refs;
 use tine_names::{PageEntry, PageKind};
 use tine_query::ir::{

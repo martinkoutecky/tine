@@ -11,6 +11,7 @@ use std::fmt::Write as _;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
+use tine_text::page_header;
 
 use serde_json::Value;
 
@@ -769,9 +770,7 @@ fn split_author<'a>(
 }
 
 fn author_value(line: &str) -> Option<&str> {
-    if let Some((key, value)) =
-        tine_core::markdown_property_line(line).map(|(k, v)| (&line[k], &line[v]))
-    {
+    if let Some((key, value)) = page_header::markdown_property_line(line) {
         return is_author_key(key).then_some(value);
     }
     // Org drawer: `:tine.author: value`.

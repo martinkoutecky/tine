@@ -6,8 +6,8 @@
 #![cfg(feature = "host")]
 
 use std::sync::Arc;
-use tine_core::model::PageDto;
 use tine_engine::WriteEngine;
+use tine_index::model::PageDto;
 use tine_names::PageId;
 use tine_pagehost::{ApplyRefusal, PageHost};
 use tine_store::{EditKind, FileRev, SaveBase, Store, Why};

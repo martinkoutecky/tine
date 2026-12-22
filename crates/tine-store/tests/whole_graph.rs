@@ -3,8 +3,8 @@
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
-use tine_core::model::BacklinkFilterTarget;
-use tine_core::query::QueryExportSpec;
+use tine_index::model::BacklinkFilterTarget;
+use tine_index::query::QueryExportSpec;
 use tine_names::{Day, PageEntry, PageId, PageKind, Target};
 use tine_query::ir::{Field, FriendlyPageMatchScope, SortDir, ViewSettings};
 use tine_store::{
@@ -285,7 +285,7 @@ fn query_and_scoped_search_use_page_identity() {
         )
         .unwrap();
     assert!(search.hits.iter().all(
-        |hit| matches!(hit, tine_core::query_plan::QueryHit::Block { path, .. } if path == &within)
+        |hit| matches!(hit, tine_index::query_plan::QueryHit::Block { path, .. } if path == &within)
     ));
     assert!(!search.hits.is_empty());
     let cancelled = view.search(
@@ -380,12 +380,12 @@ fn public_search_request_routes_page_content_membership() {
     let content = search(Some(FriendlyPageMatchScope::Content));
     let both = search(Some(FriendlyPageMatchScope::Both));
     assert!(!names.hits.iter().any(|hit| matches!(hit,
-        tine_core::query_plan::QueryHit::Page { page, .. } if page.name == "Source")));
+        tine_index::query_plan::QueryHit::Page { page, .. } if page.name == "Source")));
     for result in [content, both] {
         assert!(result.hits.iter().any(|hit| matches!(hit,
-            tine_core::query_plan::QueryHit::Page { page, evidence, .. }
+            tine_index::query_plan::QueryHit::Page { page, evidence, .. }
             if page.rel_path_str() == "pages/Source.md"
-                && evidence.iter().any(|item| item.field == tine_core::query_plan::TextField::VisibleContent))));
+                && evidence.iter().any(|item| item.field == tine_index::query_plan::TextField::VisibleContent))));
     }
 }
 
@@ -416,7 +416,7 @@ fn public_search_hydrates_authored_properties_only_for_physical_pages() {
         )
         .unwrap();
     assert!(result.hits.iter().any(|hit| matches!(hit,
-        tine_core::query_plan::QueryHit::Page { page, row: Some(row), .. }
+        tine_index::query_plan::QueryHit::Page { page, row: Some(row), .. }
         if page.rel_path_str() == "pages/Source.md" && row.path == "pages/Source.md"
             && row.properties.iter().any(|(key, value)| key == "owner" && value == "Mira"))));
 }
@@ -459,7 +459,7 @@ fn public_search_sorts_complete_sections_then_samples_them_independently() {
         .hits
         .iter()
         .filter_map(|hit| match hit {
-            tine_core::query_plan::QueryHit::Page { page, .. } => Some(page.name.as_str()),
+            tine_index::query_plan::QueryHit::Page { page, .. } => Some(page.name.as_str()),
             _ => None,
         })
         .collect();
@@ -467,7 +467,7 @@ fn public_search_sorts_complete_sections_then_samples_them_independently() {
         .hits
         .iter()
         .filter_map(|hit| match hit {
-            tine_core::query_plan::QueryHit::Block { block, .. } => Some(block.raw.as_str()),
+            tine_index::query_plan::QueryHit::Block { block, .. } => Some(block.raw.as_str()),
             _ => None,
         })
         .collect();
@@ -483,7 +483,7 @@ fn public_search_sorts_complete_sections_then_samples_them_independently() {
         no_pages
             .hits
             .iter()
-            .filter(|hit| matches!(hit, tine_core::query_plan::QueryHit::Page { .. }))
+            .filter(|hit| matches!(hit, tine_index::query_plan::QueryHit::Page { .. }))
             .count(),
         0
     );
@@ -491,7 +491,7 @@ fn public_search_sorts_complete_sections_then_samples_them_independently() {
         no_pages
             .hits
             .iter()
-            .filter(|hit| matches!(hit, tine_core::query_plan::QueryHit::Block { .. }))
+            .filter(|hit| matches!(hit, tine_index::query_plan::QueryHit::Block { .. }))
             .count(),
         2
     );
@@ -504,7 +504,7 @@ fn public_search_sorts_complete_sections_then_samples_them_independently() {
         capped
             .hits
             .iter()
-            .filter(|hit| matches!(hit, tine_core::query_plan::QueryHit::Page { .. }))
+            .filter(|hit| matches!(hit, tine_index::query_plan::QueryHit::Page { .. }))
             .count(),
         2
     );
@@ -512,7 +512,7 @@ fn public_search_sorts_complete_sections_then_samples_them_independently() {
         capped
             .hits
             .iter()
-            .filter(|hit| matches!(hit, tine_core::query_plan::QueryHit::Block { .. }))
+            .filter(|hit| matches!(hit, tine_index::query_plan::QueryHit::Block { .. }))
             .count(),
         3
     );

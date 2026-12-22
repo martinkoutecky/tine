@@ -19,7 +19,7 @@ fn store_at(root: &std::path::Path) -> Store {
         .0
 }
 
-fn query_simple(store: &Store, source: &str) -> Arc<Vec<tine_core::model::RefGroup>> {
+fn query_simple(store: &Store, source: &str) -> Arc<Vec<tine_index::model::RefGroup>> {
     match store
         .whole_graph()
         .unwrap()
@@ -94,7 +94,7 @@ fn sort_by_modified_interleaves_journal_and_pages() {
     .unwrap();
     std::fs::write(root.join("pages").join("Proj.md"), "- TODO p-now\n").unwrap();
     let store = store_at(&root);
-    let tag = |grp: &tine_core::RefGroup| {
+    let tag = |grp: &tine_index::RefGroup| {
         grp.blocks[0]
             .raw
             .split_whitespace()

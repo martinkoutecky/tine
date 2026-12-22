@@ -453,7 +453,7 @@ fn quick_share_of_the_deepest_page_the_app_opens() {
     let root = base();
     let graph = root.join("graph");
     fs::create_dir_all(graph.join("pages")).unwrap();
-    let levels = tine_core::outline_kernel::OUTLINE_MAX_DEPTH;
+    let levels = tine_text::parse_depth::OUTLINE_MAX_DEPTH;
     let text: String = (0..levels)
         .map(|level| format!("{}- level {level}\n", "  ".repeat(level)))
         .collect();

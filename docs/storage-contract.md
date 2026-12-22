@@ -2853,7 +2853,7 @@ leaf. After retirement the previous leaf remains in recovery, even if installati
 has not happened. Callers inspect output/recovery on any post-rename I/O failure.
 
 `tine-graph-features::publish_query::publication_assets` takes names from
-`tine_core::Corpus::asset_refs` (the orphan detector's collector), reads each
+`tine_index::Corpus::asset_refs` (the orphan detector's collector), reads each
 through `Store::file_id(Area::Assets)` + `Store::read`, and bounds reads during
 copying. Its caller supplies the cumulative budget and a warning collection. Query exports use one Rust default of 1 GiB, optionally
 replaced by the device-local Settings limit. `TooLarge` becomes typed

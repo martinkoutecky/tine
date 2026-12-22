@@ -197,7 +197,7 @@ fn acceptance_resolve_every_reference_in_a_graph() {
     let (ref_out, ref_time, ref_walks) = time(&refs);
     let held: Vec<String> = oracle.keys().cloned().collect();
     let (held_out, held_time, held_walks) = time(&held);
-    let answer = |group: Option<tine_core::RefGroup>| {
+    let answer = |group: Option<tine_index::RefGroup>| {
         group.map(|group| (group.page, first_line(&group.blocks[0].raw)))
     };
     let ref_answers: Vec<_> = ref_out.into_iter().map(answer).collect();

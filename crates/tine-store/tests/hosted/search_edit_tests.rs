@@ -22,7 +22,7 @@ fn store_at(root: &std::path::Path) -> Store {
         .0
 }
 
-fn query_simple(store: &Store, source: &str) -> Arc<Vec<tine_core::model::RefGroup>> {
+fn query_simple(store: &Store, source: &str) -> Arc<Vec<tine_index::model::RefGroup>> {
     match store
         .whole_graph()
         .unwrap()
@@ -63,7 +63,7 @@ fn toggle_and_save(store: &std::sync::Arc<Store>, name: &str, journal: bool) {
 fn save_named(
     store: &std::sync::Arc<Store>,
     name: &str,
-    edit: impl FnOnce(&mut tine_core::model::PageDto),
+    edit: impl FnOnce(&mut tine_index::model::PageDto),
 ) {
     let host_writer = crate::test_host_writer::HostWriter::start(store);
     let id = store
@@ -171,12 +171,12 @@ fn new_journal_appears_in_journals_desc_via_cache() {
     };
     assert_eq!(feed(&store).len(), 1);
 
-    let dto = tine_core::model::PageDto {
+    let dto = tine_index::model::PageDto {
         name: "Jun 18th, 2026".into(),
         kind: PageKind::Journal,
         title: "Jun 18th, 2026".into(),
         pre_block: None,
-        blocks: vec![tine_core::model::BlockDto {
+        blocks: vec![tine_index::model::BlockDto {
             raw: "a new task".into(),
             ..Default::default()
         }],
@@ -341,7 +341,7 @@ fn memoized_query_and_backlinks_invalidate_after_edit() {
     std::fs::write(root.join("pages").join("Note.md"), "- see [[Tasks]]\n").unwrap();
     let store = store_at(&root);
     let store = std::sync::Arc::new(store);
-    let total = |r: &[tine_core::RefGroup]| r.iter().map(|g| g.blocks.len()).sum::<usize>();
+    let total = |r: &[tine_index::RefGroup]| r.iter().map(|g| g.blocks.len()).sum::<usize>();
 
     // Prime the memo: one open TODO, one backlink to Tasks.
     let old = store.whole_graph().unwrap();
@@ -391,7 +391,7 @@ fn journal_backlinks_follow_a_newly_typed_lenient_spelling() {
     )
     .unwrap();
     let store = std::sync::Arc::new(store_at(&root));
-    let total = |r: &[tine_core::RefGroup]| r.iter().map(|g| g.blocks.len()).sum::<usize>();
+    let total = |r: &[tine_index::RefGroup]| r.iter().map(|g| g.blocks.len()).sum::<usize>();
     let journal = "Oct 22nd, 2026";
     assert_eq!(
         total(&store.whole_graph().unwrap().backlinks(journal).unwrap()),
@@ -832,12 +832,12 @@ fn new_journal_saved_with_date_stem_not_title() {
     let host_writer = crate::test_host_writer::HostWriter::start(&store);
     let _ = store.whole_graph().unwrap();
     // Save a brand-new journal by its title (no file yet).
-    let dto = tine_core::model::PageDto {
+    let dto = tine_index::model::PageDto {
         name: "Jun 18th, 2026".into(),
         kind: PageKind::Journal,
         title: "Jun 18th, 2026".into(),
         pre_block: None,
-        blocks: vec![tine_core::model::BlockDto {
+        blocks: vec![tine_index::model::BlockDto {
             id: String::new(),
             raw: "TODO carried task".into(),
             collapsed: false,

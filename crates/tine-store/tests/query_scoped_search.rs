@@ -9,7 +9,7 @@
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
-use tine_core::query_plan::QueryHit;
+use tine_index::query_plan::QueryHit;
 use tine_names::PageId;
 use tine_store::{Cancel, OpenOptions, SearchRequest, Store};
 

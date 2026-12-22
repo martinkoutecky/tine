@@ -1,6 +1,6 @@
 use super::*;
-use tine_core::model::{BlockDto, PageDto};
 use tine_engine::WriteEngine;
+use tine_index::model::{BlockDto, PageDto};
 use tine_names::Day;
 use tine_pagehost::host_write;
 use tine_store::{feature_refusal::FeatureRefusal, EditKind, PageRead, SaveBase, WholeGraph};

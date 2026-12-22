@@ -4,6 +4,7 @@ use serde::Deserialize;
 use serde_json::Value;
 use tine_base::format::Format;
 use tine_store::EditKind;
+use tine_text::page_header;
 
 use crate::claimants::{journal_write_page, plan_view, resolve_write_page};
 use crate::handles::{block_at_mut, resolve_on, Handle};
@@ -99,7 +100,7 @@ pub fn prop_page(slot: &impl Binding, args: &Value) -> Result<Value, ErrorBody> 
                 .blocks
                 .first()
                 .map(|b| (b.raw.as_str(), !b.children.is_empty()));
-            if tine_text::page_header::promotable_first_root(
+            if page_header::promotable_first_root(
                 doc.pre_block.as_deref(),
                 first,
                 doc.format == Format::Org,

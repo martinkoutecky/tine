@@ -2,9 +2,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use tine_base::format::Format;
-use tine_core::model::{BlockDto, PageDto};
 use tine_engine::transaction::WriteEngine;
 use tine_engine::RenameMap;
+use tine_index::model::{BlockDto, PageDto};
 use tine_names::{PageId, PageKind};
 use tine_store::{Area, FaultPoint, OpenOptions, SaveBase, Store};
 

@@ -386,7 +386,7 @@ mod tests {
                 );
             }
             assert_eq!(
-                crate::page_header::is_markdown_property_line(text),
+                crate::page_header::markdown_property_line(text).is_some(),
                 lsdoc::markdown_property_line(text).is_some(),
                 "markdown_property_line text={text:?}"
             );

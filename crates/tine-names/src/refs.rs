@@ -66,7 +66,7 @@ impl<'a> RenameFormat<'a> {
 }
 
 // NOTE: the OG-faithful page/block ref EXTRACTORS live in lsdoc (see
-// `render::block_refs` → `doc.rs` `projection()`, consumed by every query/backlink).
+// `block_text::block_refs` → `doc.rs` `projection()`, consumed by every query/backlink).
 // The hand-rolled `page_refs`/`block_refs`/`block_ref_ids`/`references_page` that
 // used to sit here were a dead second copy (only tests called them) — a "fix the
 // wrong file" trap — and were removed. What remains in this file is the LIVE half:

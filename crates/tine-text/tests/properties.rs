@@ -391,7 +391,7 @@ fn generated_pages() {
 }
 
 /// The repository's page corpora: the kitchen-sink and mock graphs, the Org
-/// graph (`kalem/logseq-org`), the Guide, and the tine-core, tine-store and
+/// graph (`kalem/logseq-org`), the Guide, and the tine-index, tine-store and
 /// tine-graph-features and tine-render fixtures.
 fn corpus_files() -> Vec<PathBuf> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -402,8 +402,8 @@ fn corpus_files() -> Vec<PathBuf> {
         "samples",
         "scripts/fixtures",
         "crates/tine-ops/src/guide/templates",
-        "crates/tine-core/src/query/fixtures",
-        "crates/tine-core/tests",
+        "crates/tine-index/src/query/fixtures",
+        "crates/tine-index/tests",
         "crates/tine-store/tests",
         "crates/tine-graph-features/tests",
         "crates/tine-render/tests",
@@ -491,7 +491,7 @@ fn h2_headers_mid_line_refuse_the_page() {
 }
 
 /// Lines end at LF, CRLF and every other CR, and the LF form has the same
-/// lines (tine-core's `physical_lines` specimens, which this replaces).
+/// lines (tine-index's `physical_lines` specimens, which this replaces).
 #[test]
 fn lines_end_where_the_lf_form_ends_them() {
     for text in [

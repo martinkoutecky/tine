@@ -5,7 +5,7 @@
 //! The answerer is `tine_text::reference_evidence` (each block's
 //! `projection().reference_source().explicit`, every occurrence with its rule
 //! and source range). The second computer is the rename's rewrite,
-//! `tine_core::refs::rename_rewrite`. Until batch 6 phase B it scanned the
+//! `tine_index::refs::rename_rewrite`. Until batch 6 phase B it scanned the
 //! whole file text itself to decide which occurrences a rename changes; it now
 //! rewrites the evidence's own occurrences plus query page-name arguments
 //! (`refs_rename.rs`), and this test pins the differences that remain (the

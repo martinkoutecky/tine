@@ -17,7 +17,7 @@ const CRATES: [&str; 15] = [
     "tine-config",
     "tine-query",
     "lsdoc-wasm",
-    "tine-core",
+    "tine-index",
     "tine-outline",
     "tine-text",
     "tine-store",

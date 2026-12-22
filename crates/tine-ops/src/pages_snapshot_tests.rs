@@ -3,7 +3,7 @@ use crate::test_host_writer::{save_on, HostWriter, SaveRefused};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::{fs as disk, sync::Arc};
 use tine_base::format::Format;
-use tine_core::model::PageDto;
+use tine_index::model::PageDto;
 use tine_pagehost::host_write::ATTEMPTS;
 use tine_store::{FileRev, Refusal, SaveBase, Why};
 
@@ -785,7 +785,7 @@ fn force_save_keeps_guide_ephemeral_and_refuses_unknown_bytes() {
 
 #[test]
 fn force_save_refuses_non_round_trip_org_and_header_reclassification() {
-    use tine_core::model::BlockDto;
+    use tine_index::model::BlockDto;
 
     for (label, original) in [
         ("org", "* a\n*** c\n"),
@@ -836,7 +836,7 @@ fn force_save_refuses_non_round_trip_org_and_header_reclassification() {
 
 #[test]
 fn force_save_refuses_changed_header_properties_and_preamble_loss() {
-    use tine_core::model::BlockDto;
+    use tine_index::model::BlockDto;
 
     for (shape, original, kept, moved, childful) in [
         (

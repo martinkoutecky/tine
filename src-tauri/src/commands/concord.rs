@@ -324,7 +324,7 @@ pub(crate) async fn merge_live_conflict(
     decisions: std::collections::HashMap<String, String>,
     pre_choice: Option<String>,
     state: GraphContext<'_>,
-) -> Result<tine_core::model::PageDto, String> {
+) -> Result<tine_index::model::PageDto, String> {
     let slot = slot_for_context(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
         let bases = if merge_base_rev.is_some() {

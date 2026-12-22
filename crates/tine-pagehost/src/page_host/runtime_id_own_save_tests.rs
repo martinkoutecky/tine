@@ -5,7 +5,7 @@
 //! real page host and Store, with fully keyed DTOs as the window sends them.
 use super::*;
 use std::collections::{HashMap, HashSet};
-use tine_core::model::BlockDto;
+use tine_index::model::BlockDto;
 
 fn ids(blocks: &[BlockDto], into: &mut Vec<(String, String)>) {
     for block in blocks {

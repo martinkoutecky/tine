@@ -1,6 +1,6 @@
 //! Graph templates read from the loaded graph view (`WholeGraph::templates`).
 
-use tine_core::model::TemplateDto;
+use tine_index::model::TemplateDto;
 use tine_store::WholeGraph;
 
 /// The view's templates (`WholeGraph::templates`), or with `name` the

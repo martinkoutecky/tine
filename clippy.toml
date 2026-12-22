@@ -2,7 +2,7 @@
 # these bans; an owner module inside a checked crate allows the lints and is listed in
 # scripts/arch/ban-owners.txt. A wrapper that hands the item on is caught by the public-interface rules
 # (scripts/arch/api-rules.tsv), so the two lists work together. A question another check already answers
-# gets no ban here: crates/tine-core/tests/lsdoc_parse_boundary.rs decides who may call lsdoc::parse.
+# gets no ban here: crates/tine-index/tests/lsdoc_parse_boundary.rs decides who may call lsdoc::parse.
 disallowed-methods = [
     { path = "tine_names::Inventory::resolve", reason = "read the captured answer through `WholeGraph` or the live file through `Store::page_named`" },
     { path = "tine_names::AliasClaims::alias_declarers", reason = "read indexed alias owners through `WholeGraph::name_owners`" },

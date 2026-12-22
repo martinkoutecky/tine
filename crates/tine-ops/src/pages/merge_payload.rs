@@ -7,7 +7,7 @@ use std::{
     ops::Range,
     sync::Arc,
 };
-use tine_core::model::PageDto;
+use tine_index::model::PageDto;
 use tine_names::{cm_check::Content, refs};
 use tine_store::io_error::RealizationError;
 use tine_text::doc::native::{NativeDocument as Header, NativeLine as Line};

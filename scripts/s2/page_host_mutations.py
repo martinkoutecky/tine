@@ -45,7 +45,7 @@ serde_json = "=1.0.150"
 sha2 = "0.10"
 postcard = {{ version = "1", features = ["use-std"] }}
 uuid = {{ version = "1", features = ["v4"] }}
-tine-core = {{ path = "{ROOT / 'crates/tine-core'}" }}
+tine-index = {{ path = "{ROOT / 'crates/tine-index'}" }}
 tempfile = "3"
 libc = "0.2"
 cap-std = "4.0.2"

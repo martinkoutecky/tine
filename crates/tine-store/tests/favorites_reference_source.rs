@@ -4,7 +4,7 @@
 use std::fs;
 use tine_store::Store;
 
-fn names(groups: &[tine_core::model::RefGroup]) -> Vec<String> {
+fn names(groups: &[tine_index::model::RefGroup]) -> Vec<String> {
     let mut names = groups.iter().map(|g| g.page.clone()).collect::<Vec<_>>();
     names.sort();
     names

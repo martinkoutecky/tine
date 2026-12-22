@@ -14,7 +14,7 @@ use tine_query::{parse_query_text, QueryDialect};
 ///
 /// `query::atom`'s own tests pin the MECHANISM (origin, ordinal, de-duplication,
 /// classification). This is the frozen TABLE, here because gate 3 is
-/// `cargo test -p tine-core conformance::` and the table is part of what that
+/// `cargo test -p tine-query conformance::` and the table is part of what that
 /// gate asserts. Each row is also an oracle case in
 /// `tools/og-query-oracle/atoms.cljs`, which records what OG retains for the
 /// same value.

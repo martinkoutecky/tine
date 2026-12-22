@@ -23,7 +23,7 @@ use std::io::{self, Read};
 use std::path::PathBuf;
 
 use tine_base::clock::Instant;
-use tine_core::model::PageDto;
+use tine_index::model::PageDto;
 use tine_names::{FileId, PageEntry, PageId, PageKind};
 use tine_text::doc::Document;
 

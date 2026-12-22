@@ -696,7 +696,7 @@ fn an_editor_save_holds_each_runtime_id_once() {
             // references read; a read of a held page parses its bytes afresh).
             let path = live.root.join(rel);
             let deadline = Instant::now() + Duration::from_secs(20);
-            let roots: Vec<tine_core::model::BlockDto> = loop {
+            let roots: Vec<tine_index::model::BlockDto> = loop {
                 let roots = probes::with_page_block_dtos(&live.store, &path);
                 if format!("{roots:?}").contains("omega") {
                     break roots;
@@ -719,7 +719,7 @@ fn an_editor_save_holds_each_runtime_id_once() {
 
 /// The index row of held `rel` once its bytes are `text` (what queries and
 /// references read), as block DTOs.
-fn indexed_row(live: &Live, rel: &str, text: &str, case: &str) -> Vec<tine_core::model::BlockDto> {
+fn indexed_row(live: &Live, rel: &str, text: &str, case: &str) -> Vec<tine_index::model::BlockDto> {
     let path = live.root.join(rel);
     let rev = Some(String::from(tine_store::FileRev::from_bytes(
         text.as_bytes(),
@@ -788,10 +788,10 @@ fn an_owner_adoption_of_the_same_outline_keeps_runtime_ids() {
                 let case = format!("{case}, then {variant}");
                 live.adopt_externally(rel, &bytes);
                 let now = indexed_row(&live, rel, &bytes, &case);
-                let pairs = |blocks: &[tine_core::model::BlockDto]| {
+                let pairs = |blocks: &[tine_index::model::BlockDto]| {
                     let mut out = Vec::new();
                     fn walk(
-                        blocks: &[tine_core::model::BlockDto],
+                        blocks: &[tine_index::model::BlockDto],
                         out: &mut Vec<(String, String)>,
                     ) {
                         for block in blocks {
@@ -821,8 +821,8 @@ fn an_owner_adoption_of_the_same_outline_keeps_runtime_ids() {
 #[test]
 fn a_reopened_page_rewritten_with_the_same_outline_keeps_runtime_ids() {
     use tine_store::test_host_probes::memory_owner_cases::{edits, equivalents, pages};
-    let pairs = |blocks: &[tine_core::model::BlockDto]| {
-        fn walk(blocks: &[tine_core::model::BlockDto], out: &mut Vec<(String, String)>) {
+    let pairs = |blocks: &[tine_index::model::BlockDto]| {
+        fn walk(blocks: &[tine_index::model::BlockDto], out: &mut Vec<(String, String)>) {
             for block in blocks {
                 out.push((block.raw.clone(), block.id.clone()));
                 walk(&block.children, out);

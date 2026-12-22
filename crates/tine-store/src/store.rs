@@ -48,14 +48,14 @@ use crate::model::{trash_root, trash_roots, visit_trash_root};
 
 use serde::{Deserialize, Serialize};
 use tine_config::date::{JournalDate, JournalFormat};
-use tine_core::model::{
+use tine_index::model::{
     BacklinkFilterContext, BacklinkFilterTarget, BlockPreview, BoundedRefGroups, PageDto, RefGroup,
     TemplateDto,
 };
 #[cfg(any(test, feature = "test-faults"))]
-use tine_core::query::AdvancedResult;
-use tine_core::query::{QueryExportBatch, QueryExportSpec};
-use tine_core::query_plan::QueryExecution;
+use tine_index::query::AdvancedResult;
+use tine_index::query::{QueryExportBatch, QueryExportSpec};
+use tine_index::query_plan::QueryExecution;
 use tine_names::{Address, Claims, Day, DayIndex, FileId, PageEntry, PageId, PageKind};
 
 use crate::model::{persistent::EntryList, CheckedOpenError, Graph, ReadSnapshot};
@@ -1126,7 +1126,7 @@ impl Store {
     pub fn open(
         root: &Path,
         opts: OpenOptions,
-    ) -> Result<(Self, tine_core::model::GraphMeta, ConfigState), OpenError> {
+    ) -> Result<(Self, tine_index::model::GraphMeta, ConfigState), OpenError> {
         let checkpoint = opts.launch_checkpoint.clone();
         let root = Self::canonical_root(root)?;
         #[cfg(feature = "test-faults")]
@@ -1151,7 +1151,7 @@ impl Store {
         let mut config = ConfigState::of(&graph, graph.current_config(), problem);
         config.source = graph.config_source.take();
         let graph = Arc::new(graph);
-        let meta = tine_core::model::GraphMeta::from_config(
+        let meta = tine_index::model::GraphMeta::from_config(
             root.display().to_string(),
             &config.config,
             &graph.current_journal_format(),
@@ -2384,7 +2384,7 @@ pub enum IrAnswer {
     /// Exact tag-table existence in this published generation.
     Available(bool),
     /// Rows, totals and statistics.
-    Result(Box<tine_core::query::QueryResult>),
+    Result(Box<tine_index::query::QueryResult>),
     /// One explanation row per root conjunct, each with the conjunct's count
     /// alone and the count without it (one row, with no `without` count, for a
     /// non-`And` root); no rows for a non-executable query (its diagnostics
@@ -2548,7 +2548,7 @@ impl QueryError {
 #[cfg(test)]
 mod bridge_matching_blocks_tests {
     use super::{Budget, QueryError, RESULT_BRIDGE_MAX_BYTES, RESULT_BRIDGE_MAX_ROWS};
-    use tine_core::model::{ref_groups_estimated_bytes, BlockDto, RefGroup};
+    use tine_index::model::{ref_groups_estimated_bytes, BlockDto, RefGroup};
     use tine_names::PageKind;
 
     fn group(blocks: Vec<BlockDto>) -> RefGroup {
@@ -3032,7 +3032,7 @@ impl WholeGraph {
         if let Some(value) = &preview {
             let groups = std::slice::from_ref(&value.group);
             let rows = groups.iter().map(|g| g.blocks.len()).sum::<usize>();
-            let bytes = tine_core::model::ref_groups_estimated_bytes(groups);
+            let bytes = tine_index::model::ref_groups_estimated_bytes(groups);
             if rows > RESULT_BRIDGE_MAX_ROWS || bytes > RESULT_BRIDGE_MAX_BYTES {
                 return Err(QueryError::bridge_result_too_large(
                     Budget::BridgeMatchingBlocks,
@@ -3080,7 +3080,7 @@ impl WholeGraph {
         );
         let groups = result.ok_or(QueryError::Cancelled)?;
         let rows = groups.iter().map(|g| g.blocks.len()).sum::<usize>();
-        let bytes = tine_core::model::ref_groups_estimated_bytes(&groups);
+        let bytes = tine_index::model::ref_groups_estimated_bytes(&groups);
         if rows > RESULT_BRIDGE_MAX_ROWS || bytes > RESULT_BRIDGE_MAX_BYTES {
             Err(QueryError::bridge_result_too_large(
                 Budget::BridgeMatchingBlocks,
@@ -3134,7 +3134,7 @@ impl WholeGraph {
                     + r.groups
                         .iter()
                         .map(|g| {
-                            tine_core::model::ref_groups_estimated_bytes(std::slice::from_ref(g))
+                            tine_index::model::ref_groups_estimated_bytes(std::slice::from_ref(g))
                         })
                         .sum::<usize>()
                     + 128

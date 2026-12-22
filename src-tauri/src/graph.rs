@@ -9,7 +9,7 @@ use std::path::Path;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use tauri::{Emitter, Manager, State};
-use tine_core::model::GraphMeta;
+use tine_index::model::GraphMeta;
 use tine_store::{GraphRev, OpenError, OpenOptions, Store};
 
 pub(crate) fn open_error_text(error: OpenError, layout_prefix: bool) -> String {

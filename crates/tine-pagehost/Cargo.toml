@@ -8,12 +8,12 @@ publish = false
 
 [features]
 test-faults = ["tine-base/test-faults", "tine-store/test-faults", "tine-engine/test-faults"]
-ts = ["dep:ts-rs", "tine-core/ts", "tine-names/ts", "tine-store/ts"]
+ts = ["dep:ts-rs", "tine-index/ts", "tine-names/ts", "tine-store/ts"]
 
 [dependencies]
 tine-base = { path = "../tine-base" }
 tine-config = { path = "../tine-config" }
-tine-core = { path = "../tine-core" }
+tine-index = { path = "../tine-index" }
 tine-files = { path = "../tine-files" }
 tine-names = { path = "../tine-names" }
 tine-store = { path = "../tine-store" }

@@ -218,7 +218,7 @@ comparison: parity, scoped, not-yet, and what Tine deliberately doesn't do.
 |------|------|-------|
 | Shell | [Tauri 2](https://tauri.app) (Rust) | OS webview (WebKitGTK on Linux) — tiny runtime vs Electron |
 | Frontend | [SolidJS](https://solidjs.com) + TypeScript + [Vite](https://vitejs.dev) | fine-grained reactivity, no virtual-DOM churn |
-| Core | `crates/tine-core` (pure Rust) | parse/serialize, model, indexing, queries, refs, dates, PDF/EDN, HTML publish |
+| Core | `crates/tine-index` (pure Rust) | parse/serialize, model, indexing, queries, refs, dates, PDF/EDN, HTML publish |
 | Rendering | [pdf.js](https://mozilla.github.io/pdf.js/), [KaTeX](https://katex.org), highlight.js | PDF, math, code |
 
 The Rust core is GUI-free and unit-tested in isolation; the Tauri layer is a thin set of ~41 IPC
@@ -233,7 +233,7 @@ WASM parsing, the data-safety invariants — are written up as short decision re
 ## Project layout
 
 ```
-crates/tine-core/    Rust core: parse/serialize, model, config, dates, refs, query, pdf, edn, publish
+crates/tine-index/    Rust core: parse/serialize, model, config, dates, refs, query, pdf, edn, publish
 src-tauri/           Tauri app — IPC commands + windows (main + quick-capture)
 src/                 SolidJS frontend (components, store, render pipeline, keybindings)
 scripts/             env.sh (toolchain paths), screenshot generators
@@ -323,7 +323,7 @@ node scripts/screenshot.mjs  # regenerate screenshots from the mock backend
 
 ```bash
 source scripts/env.sh
-cargo test -p tine-core      # Rust: parse/serialize round-trip, model, queries, search cache
+cargo test -p tine-index      # Rust: parse/serialize round-trip, model, queries, search cache
 npm test                     # Frontend: Vitest (editor ops, outline, autocomplete, markers, …)
 ```
 

@@ -215,11 +215,11 @@ pub fn tine_render::SheetExport::deserialize<__D>(__D) -> core::result::Result<S
 pub struct tine_render::SheetInput
 pub tine_render::SheetInput::fp: alloc::string::String
 pub tine_render::SheetInput::omitted: usize
-pub tine_render::SheetInput::owner: tine_core::model::BlockDto
+pub tine_render::SheetInput::owner: tine_index::model::BlockDto
 pub tine_render::SheetInput::page: alloc::string::String
 pub tine_render::SheetInput::path: alloc::vec::Vec<u32>
 pub tine_render::SheetInput::query: core::option::Option<tine_render::render::sheets::QueryRowsInput>
-pub tine_render::SheetInput::rows: alloc::vec::Vec<tine_core::model::BlockDto>
+pub tine_render::SheetInput::rows: alloc::vec::Vec<tine_index::model::BlockDto>
 impl core::clone::Clone for tine_render::SheetInput
 pub fn tine_render::SheetInput::clone(&self) -> tine_render::SheetInput
 impl core::fmt::Debug for tine_render::SheetInput

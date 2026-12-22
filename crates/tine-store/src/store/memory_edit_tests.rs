@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use std::io;
 use std::path::Path;
 use std::sync::Arc;
-use tine_core::model::{BlockDto, PageDto};
+use tine_index::model::{BlockDto, PageDto};
 use tine_names::PageId;
 
 /// Each block's runtime id by its label (the first word of its text).

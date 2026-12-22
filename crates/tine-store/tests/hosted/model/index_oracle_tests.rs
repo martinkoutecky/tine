@@ -156,7 +156,7 @@ fn commit(store: &std::sync::Arc<tine_store::Store>, tx: tine_engine::PagePlan<'
 fn save(
     store: &std::sync::Arc<tine_store::Store>,
     rel: &str,
-    edit: impl FnOnce(&mut tine_core::PageDto),
+    edit: impl FnOnce(&mut tine_index::PageDto),
 ) {
     let host_writer = crate::test_host_writer::HostWriter::start(store);
     let id = tine_names::PageId::from(rel.to_owned());
@@ -178,7 +178,7 @@ fn save(
 fn save_any(
     store: &std::sync::Arc<tine_store::Store>,
     rel: &str,
-    edit: impl FnOnce(&mut tine_core::PageDto),
+    edit: impl FnOnce(&mut tine_index::PageDto),
 ) {
     let host_writer = crate::test_host_writer::HostWriter::start(store);
     let id = tine_names::PageId::from(rel.to_owned());

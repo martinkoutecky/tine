@@ -1,4 +1,4 @@
-//! tine-core: parsing, serialization, DTOs and pure evaluators for a
+//! tine-index: parsing, serialization, DTOs and pure evaluators for a
 //! Logseq-compatible outliner. Pure Rust, no file I/O (og batch 1: graph files
 //! belong to `tine-store`), no GUI dependencies — fully unit
 //! testable without the Tauri shell.
@@ -6,12 +6,10 @@
 #[cfg(test)]
 mod config_tests;
 pub mod corpus;
-pub use tine_outline::outline as outline_kernel;
 pub mod model;
 pub mod projection;
 #[cfg(test)]
 mod projection_document_tests;
-pub use lsdoc::markdown_property_line;
 pub mod query;
 pub mod query_plan;
 #[cfg(test)]

@@ -5,10 +5,10 @@
 //! reaches the one no-replace owner.
 use std::fs;
 use tine_base::format::Format;
-use tine_core::model::PageDto;
 use tine_engine::transaction::WriteEngine;
 use tine_engine::TxOutcome;
 use tine_files::no_replace::REFUSE_NOREPLACE_FLAG;
+use tine_index::model::PageDto;
 use tine_store::{Area, EditKind, SaveBase, Store};
 
 struct Refused;
@@ -88,7 +88,7 @@ fn gh538_host_creates_and_renames_pages_where_the_flag_is_refused() {
         title: new_name.clone(),
         pre_block: None,
         format: Format::Md,
-        blocks: vec![tine_core::model::BlockDto {
+        blocks: vec![tine_index::model::BlockDto {
             id: "gh538-block".into(),
             raw: "created".into(),
             ..Default::default()

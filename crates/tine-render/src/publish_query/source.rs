@@ -1,7 +1,7 @@
 //! Query publication inputs. Selection reads a held view; the shared publisher
 //! owns evaluation, validation, review, output and recovery.
 use super::*;
-use tine_core::CorpusPage;
+use tine_index::CorpusPage;
 use tine_names::PageId;
 use tine_text::doc::DocBlock;
 

@@ -17,7 +17,7 @@ use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use tine_core::model::BlockDto;
+use tine_index::model::BlockDto;
 use tine_names::{FileId, PageId, PageKind};
 
 use crate::host_seam::{Stamp, WriteTarget};
@@ -234,7 +234,7 @@ pub fn with_page_block_dtos(store: &Store, path: &Path) -> Vec<BlockDto> {
     store.graph.with_pages(|pages| {
         let row = pages.iter().find(|(entry, _)| entry.path == path);
         row.into_iter()
-            .flat_map(|(_, doc)| doc.roots.iter().map(tine_core::projection::block_to_dto))
+            .flat_map(|(_, doc)| doc.roots.iter().map(tine_index::projection::block_to_dto))
             .collect()
     })
 }
@@ -449,7 +449,7 @@ pub fn rebuild_writer_time() -> Duration {
 
 pub mod memory_owner_cases {
     use std::collections::{BTreeMap, BTreeSet};
-    use tine_core::model::{BlockDto, PageDto};
+    use tine_index::model::{BlockDto, PageDto};
 
     const AUTHORED: &str = "6566c5a4-0000-4000-8000-000000000003";
 
@@ -680,7 +680,7 @@ pub fn page_dto_for_bytes(
     store: &Store,
     path: &Path,
     bytes: &[u8],
-) -> io::Result<Option<tine_core::model::PageDto>> {
+) -> io::Result<Option<tine_index::model::PageDto>> {
     store
         .graph
         .page_dto_and_day(path, bytes, None)
@@ -1250,7 +1250,7 @@ fn derived_fingerprint_of(
     pages: &[&str],
     queries: &[&str],
 ) -> String {
-    let fmt = |label: String, groups: Arc<Vec<tine_core::RefGroup>>| {
+    let fmt = |label: String, groups: Arc<Vec<tine_index::RefGroup>>| {
         let body = groups
             .iter()
             .map(|grp| {
@@ -1356,7 +1356,7 @@ pub fn view_assert_reference_candidates(
     expect_source: bool,
     check_unicode: bool,
 ) {
-    use tine_core::model::ReferenceKind;
+    use tine_index::model::ReferenceKind;
     let g = &view.graph;
     let total = g.pages.len();
     let cand_paths = |c: &crate::model::ReferenceCandidatePages| -> Vec<String> {
@@ -1472,7 +1472,7 @@ pub fn view_assert_reference_candidates_created_and_fallback(
     target: &str,
     names: &[String],
 ) {
-    use tine_core::model::ReferenceKind;
+    use tine_index::model::ReferenceKind;
     let g = &view.graph;
     let total = g.pages.len();
     let after_create = g.reference_candidate_pages(names, ReferenceKind::Explicit);
@@ -1595,7 +1595,7 @@ pub fn view_bounded(
     key: &str,
     max_rows: usize,
     max_bytes: usize,
-) -> tine_core::model::BoundedRefGroups {
+) -> tine_index::model::BoundedRefGroups {
     let graph = &view.graph;
     match family {
         "simple_query" => graph.run_query_bounded(key, max_rows, max_bytes),
@@ -1613,7 +1613,7 @@ pub fn view_advanced_query_memo(
     source: &str,
     max_rows: usize,
     max_bytes: usize,
-) -> Option<Arc<tine_core::query::AdvancedResult>> {
+) -> Option<Arc<tine_index::query::AdvancedResult>> {
     let _ = view
         .graph
         .run_advanced_query_bounded_cached(source, max_rows, max_bytes);
@@ -1736,7 +1736,7 @@ pub fn assets_path(store: &Store) -> PathBuf {
 }
 
 use crate::{Cancel, QueryError, SearchRequest};
-use tine_core::{model::RefGroup, query_plan::QueryExecution};
+use tine_index::{model::RefGroup, query_plan::QueryExecution};
 
 impl WholeGraph {
     /// Exercise the evaluator independently of transport cancellation.

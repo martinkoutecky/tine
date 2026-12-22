@@ -4,7 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use tine_base::format::Format;
-use tine_core::model::{BlockDto, PageDto};
+use tine_index::model::{BlockDto, PageDto};
 use tine_names::PageKind;
 use tine_ops::pages;
 use tine_pagehost::conflicts;

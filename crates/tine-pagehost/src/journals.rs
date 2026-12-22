@@ -1,7 +1,7 @@
 //! Duplicate-journal conflict listing.
 
 use std::io;
-use tine_core::model::{JournalConflict, JournalFile};
+use tine_index::model::{JournalConflict, JournalFile};
 use tine_store::{Area, Store};
 
 /// Duplicate-day files with first-line previews, the keeper first. The keeper

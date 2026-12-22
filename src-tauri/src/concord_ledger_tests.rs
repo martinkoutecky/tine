@@ -1019,7 +1019,7 @@ fn a_live_draft_conflict_reviews_three_way_against_the_editors_ledger_base() {
                 assert!(written.contains(text), "{text:?} lost: {written}");
             }
         }
-        let raws = |page: &tine_core::model::PageDto| -> Vec<String> {
+        let raws = |page: &tine_index::model::PageDto| -> Vec<String> {
             page.blocks.iter().map(|block| block.raw.clone()).collect()
         };
         let reread = slot.store.page(&PageId::from("pages/Desk.md")).unwrap();

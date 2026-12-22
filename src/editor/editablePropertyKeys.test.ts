@@ -9,7 +9,7 @@ import { acceptedPropertyLine, hideKeys, isEditablePropertyKey, pagePropertyEntr
 import { initParser } from "../text/parse";
 import { facetsOf } from "../text/facets";
 
-const FIXTURE = "crates/tine-core/tests/fixtures/editable-property-keys.txt";
+const FIXTURE = "crates/tine-index/tests/fixtures/editable-property-keys.txt";
 const entries = readFileSync(FIXTURE, "utf8").split("\n").filter((line) => line !== "" && !line.startsWith("#"));
 const accepted = entries.filter((line) => line.startsWith("+")).map((line) => line.slice(1));
 const rejected = entries.filter((line) => line.startsWith("-")).map((line) => line.slice(1));

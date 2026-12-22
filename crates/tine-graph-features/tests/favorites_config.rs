@@ -34,7 +34,7 @@ fn favorites_page_key_is_written_with_membership_like_master() {
     );
     let config = store.config().config;
     let format = tine_config::date::JournalFormat::new(None, None);
-    let meta = tine_core::model::GraphMeta::from_config(String::new(), &config, &format);
+    let meta = tine_index::model::GraphMeta::from_config(String::new(), &config, &format);
     assert_eq!(meta.favorites, vec!["A".to_string()]);
     assert_eq!(meta.favorites_page.as_deref(), Some("Favorites"));
 

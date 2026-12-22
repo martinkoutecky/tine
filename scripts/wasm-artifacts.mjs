@@ -15,7 +15,7 @@ export const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 // without a second serializer.
 // 2026-11-24, local-target owner: the core ceiling moved to 4,794,000 (about
 // 0.5% above the measured 4,770,096) for the one owner of link targets
-// (crates/tine-core/src/local_target.rs, about 12k of code). Both modules must
+// (crates/tine-index/src/local_target.rs, about 12k of code). Both modules must
 // export it (src/browserCoreParser.test.ts); trimming its code saved 1.1k of the
 // 2.3k overshoot, and no further trim fits without dropping a rule.
 // 2026-11-28, drawer delimiters: the parser ceiling moved to 1,570,000 (about
@@ -62,7 +62,7 @@ export function assertWithinCeiling(dir, bytes, maxBytes) {
 }
 
 export function readLsdocTag() {
-  const manifests = ["tine-core", "tine-text", "tine-names", "tine-query", "lsdoc-wasm", "tine-graph-features", "tine-ops", "tine-render"];
+  const manifests = ["tine-index", "tine-text", "tine-names", "tine-query", "lsdoc-wasm", "tine-graph-features", "tine-ops", "tine-render"];
   const tags = manifests.map((name) => {
     const rel = `crates/${name}/Cargo.toml`;
     const pin = readFileSync(join(root, rel), "utf8").match(/lsdoc\s*=\s*\{[^}]*\btag\s*=\s*"([^"]+)"/);

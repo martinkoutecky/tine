@@ -303,7 +303,7 @@ pub(crate) fn entry(name: &str, document: &tine_text::doc::Document) -> Entry {
 }
 
 /// [`entry`] for a page the store just loaded.
-pub(crate) fn entry_for_page(page: &tine_core::model::PageDto) -> Entry {
+pub(crate) fn entry_for_page(page: &tine_index::model::PageDto) -> Entry {
     let is_org = page.format == Format::Org;
     let first = first_excerpt(
         &page.blocks,
@@ -580,7 +580,7 @@ mod tests {
     fn a_loaded_page_yields_the_same_entry_as_the_corpus() {
         let markdown = "- \n- TODO First [[real]] line\n  id:: 6512b1a4-0000-4000-8000-000000000001\n- second\n";
         let doc = document(markdown);
-        let page = tine_core::projection::markdown_page_dto("Plan", "Plan", markdown);
+        let page = tine_index::projection::markdown_page_dto("Plan", "Plan", markdown);
         let from_corpus = entry("Plan", &doc);
         assert!(
             !from_corpus.excerpt.contains("id::"),

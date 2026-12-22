@@ -9,9 +9,9 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::{io, sync::Arc};
 use tine_base::format::Format;
-use tine_core::model::{BlockPreview, RefGroup};
-use tine_core::projection::{block_to_bounded_dto, subtree_node_count};
-use tine_core::{Corpus, CorpusPage};
+use tine_index::model::{BlockPreview, RefGroup};
+use tine_index::projection::{block_to_bounded_dto, subtree_node_count};
+use tine_index::{Corpus, CorpusPage};
 use tine_names::link::{AssetName, ExportUrl};
 use tine_names::{PageId, PageKind, PublishedSet};
 use tine_query::{begin_query_payload, macro_dialect, FormFamily};
@@ -1872,7 +1872,7 @@ pub(crate) fn publish_graph(
             continue;
         }
         let mut parsed = e.document.as_ref().clone();
-        tine_core::projection::assign_doc_runtime_ids(&mut parsed.roots, e.id.as_str());
+        tine_index::projection::assign_doc_runtime_ids(&mut parsed.roots, e.id.as_str());
         let parsed = Arc::new(parsed);
         if source_identity_counts
             .get(tine_names::page_key(&e.name).as_str())

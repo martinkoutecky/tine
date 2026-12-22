@@ -4,8 +4,8 @@
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use tine_core::model::{BlockDto, PageDto, RefGroup};
 use tine_engine::transaction::WriteEngine;
+use tine_index::model::{BlockDto, PageDto, RefGroup};
 use tine_names::{page_key, PageId};
 use tine_store::{Area, Cancel, EditKind, IrAnswer, IrRequest, SaveBase, Store};
 
@@ -58,7 +58,7 @@ fn fileless_query_names(
     else {
         panic!("query answer");
     };
-    let tine_core::query::QueryRows::Page { pages } = result.rows else {
+    let tine_index::query::QueryRows::Page { pages } = result.rows else {
         panic!("page rows");
     };
     pages.into_iter().map(|row| row.name).collect()
@@ -734,7 +734,7 @@ pub(super) fn answers_with(
         else {
             panic!("table answer")
         };
-        let tine_core::query::QueryRows::Block {
+        let tine_index::query::QueryRows::Block {
             groups: table_groups,
         } = table.rows
         else {
@@ -752,7 +752,7 @@ pub(super) fn answers_with(
         else {
             panic!("tagged result")
         };
-        let tine_core::query::QueryRows::Page { pages } = tagged.rows else {
+        let tine_index::query::QueryRows::Page { pages } = tagged.rows else {
             panic!("tagged page rows")
         };
         let rows: BTreeMap<_, _> = pages
@@ -1640,7 +1640,7 @@ fn an_alias_edit_refreshes_a_reference_query_it_does_not_touch() {
         else {
             panic!("query answer");
         };
-        let tine_core::query::QueryRows::Block { groups } = result.rows else {
+        let tine_index::query::QueryRows::Block { groups } = result.rows else {
             panic!("block rows");
         };
         groups

@@ -30,9 +30,9 @@ use std::sync::{Arc, RwLock};
 
 use tine_config::date::JournalDate;
 use tine_config::ParseConfig;
-use tine_core::model::{BoundedRefGroups, RefGroup};
-use tine_core::query::AdvancedResult;
-use tine_core::query::{QueryResult, QueryRows};
+use tine_index::model::{BoundedRefGroups, RefGroup};
+use tine_index::query::AdvancedResult;
+use tine_index::query::{QueryResult, QueryRows};
 use tine_names::PageEntry;
 use tine_query::statistics::StatisticsResourceLimit;
 use tine_text::doc::Document;

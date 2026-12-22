@@ -6,7 +6,7 @@
 //! files unchanged. Layout the model does not promise (blank lines, bullets,
 //! indentation, endings) is asserted as the writer's tested convention.
 use std::{fs, sync::Arc};
-use tine_core::model::PageDto;
+use tine_index::model::PageDto;
 use tine_ops::pages;
 use tine_store::io_error::MergeRefused;
 use tine_store::Store;

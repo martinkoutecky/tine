@@ -38,7 +38,7 @@ for (const corpus of corpora) {
   // rust side: one process per corpus.
   const rustJson = execFileSync(
     "cargo",
-    ["run", "-q", "-p", "tine-core", "--example", "parse-corpus", "--", corpus],
+    ["run", "-q", "-p", "tine-index", "--example", "parse-corpus", "--", corpus],
     { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
   );
   const rustAsts = JSON.parse(rustJson);

@@ -2,8 +2,8 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use tine_core::model::ReferenceKind;
-use tine_core::RefGroup;
+use tine_index::model::ReferenceKind;
+use tine_index::RefGroup;
 use tine_names::{PageId, PageKind};
 use tine_ops::pages;
 use tine_store::{SaveBase, Store};
@@ -76,7 +76,7 @@ impl FixtureGraph {
             .cloned()
     }
 
-    fn load_page(&self, id: &PageId) -> tine_core::model::PageDto {
+    fn load_page(&self, id: &PageId) -> tine_index::model::PageDto {
         self.store.page(id).unwrap().doc
     }
 

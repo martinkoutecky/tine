@@ -407,7 +407,7 @@ fn slashed_title_format_unifies_written_referenced_journals_query_and_cli() {
     else {
         panic!("expected query result");
     };
-    let tine_core::query::QueryRows::Block { groups } = result.rows else {
+    let tine_index::query::QueryRows::Block { groups } = result.rows else {
         panic!("expected block rows");
     };
     let pages: Vec<&str> = groups.iter().map(|g| g.page.as_str()).collect();
@@ -495,7 +495,7 @@ fn cli_journal_argument_matches_written_on_crossed_formats() {
 #[test]
 fn query_date_token_agrees_across_simple_advanced_and_tql_under_crossed_formats() {
     use tine_config::date::JournalDate;
-    use tine_core::query::QueryRows;
+    use tine_index::query::QueryRows;
     use tine_query::ir::ExecutionContext;
     use tine_query::{parse_query_input, QueryInput};
 
@@ -602,7 +602,7 @@ fn query_date_token_agrees_across_simple_advanced_and_tql_under_crossed_formats(
 #[test]
 fn custom_title_format_created_at_between_parses_prints_and_runs() {
     use tine_config::date::JournalDate;
-    use tine_core::query::QueryRows;
+    use tine_index::query::QueryRows;
     use tine_query::ir::ExecutionContext;
     use tine_query::print::{og_expressible, query_print, PrintDialect};
     use tine_query::{parse_query_input, QueryInput};

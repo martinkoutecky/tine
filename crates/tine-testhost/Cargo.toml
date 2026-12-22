@@ -14,10 +14,10 @@ test = false
 # Everything sits behind `host`, which only dev-dependencies ask for: a plain `--workspace` build compiles an empty
 # crate and does not turn `test-faults` on in the store or the page host.
 [features]
-host = ["dep:tine-core", "dep:tine-engine", "dep:tine-names", "dep:tine-pagehost", "dep:tine-store", "dep:serde_json", "dep:tempfile"]
+host = ["dep:tine-index", "dep:tine-engine", "dep:tine-names", "dep:tine-pagehost", "dep:tine-store", "dep:serde_json", "dep:tempfile"]
 
 [dependencies]
-tine-core = { path = "../tine-core", optional = true }
+tine-index = { path = "../tine-index", optional = true }
 tine-engine = { path = "../tine-engine", features = ["test-faults"], optional = true }
 tine-names = { path = "../tine-names", optional = true }
 tine-pagehost = { path = "../tine-pagehost", features = ["test-faults"], optional = true }

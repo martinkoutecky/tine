@@ -69,7 +69,7 @@ fn advanced_transforms_do_not_request_statistics_or_implicit_board_groups() {
 #[test]
 fn shared_arithmetic_fixtures_match_the_javascript_oracle() {
     let cases: serde_json::Value = serde_json::from_str(include_str!(
-        "../../tine-core/src/query/fixtures/query-statistics/semantics.json"
+        "../../tine-index/src/query/fixtures/query-statistics/semantics.json"
     ))
     .unwrap();
     for case in cases.as_array().unwrap() {

@@ -7,21 +7,21 @@
 //! children, plus each surviving block's other fields as read.
 
 use std::collections::HashMap;
+use tine_outline::outline;
 
-use tine_core::model::{BlockDto, PageDto};
-use tine_core::outline_kernel::{Block, Change, Key, OutlinePage};
+use tine_index::model::{BlockDto, PageDto};
 
 /// A page in arena form, with each key's path in the page read it came from.
 pub(crate) struct Arena<'a> {
-    pub(crate) page: OutlinePage,
-    pub(crate) paths: HashMap<Key, Vec<usize>>,
-    originals: HashMap<Key, &'a BlockDto>,
+    pub(crate) page: outline::OutlinePage,
+    pub(crate) paths: HashMap<outline::Key, Vec<usize>>,
+    originals: HashMap<outline::Key, &'a BlockDto>,
 }
 
 impl<'a> Arena<'a> {
     pub(crate) fn of(doc: &'a PageDto) -> Self {
         let mut arena = Arena {
-            page: OutlinePage {
+            page: outline::OutlinePage {
                 name: doc.name.clone(),
                 format: doc.format,
                 pre_block: doc.pre_block.clone(),
@@ -39,16 +39,17 @@ impl<'a> Arena<'a> {
         arena
     }
 
-    fn add(&mut self, blocks: &'a [BlockDto], path: &mut Vec<usize>) -> Vec<Key> {
+    fn add(&mut self, blocks: &'a [BlockDto], path: &mut Vec<usize>) -> Vec<outline::Key> {
         let mut keys = Vec::with_capacity(blocks.len());
         for (index, block) in blocks.iter().enumerate() {
             path.push(index);
             let key = format!("b{}", self.paths.len());
             self.paths.insert(key.clone(), path.clone());
             let children = self.add(&block.children, path);
-            self.page
-                .blocks
-                .insert(key.clone(), Block::new(block.raw.clone(), children));
+            self.page.blocks.insert(
+                key.clone(),
+                outline::Block::new(block.raw.clone(), children),
+            );
             self.originals.insert(key.clone(), block);
             keys.push(key);
             path.pop();
@@ -57,7 +58,7 @@ impl<'a> Arena<'a> {
     }
 
     /// The key of the block at `path`.
-    pub(crate) fn key_at(&self, path: &[usize]) -> Option<Key> {
+    pub(crate) fn key_at(&self, path: &[usize]) -> Option<outline::Key> {
         self.paths
             .iter()
             .find(|(_, p)| p.as_slice() == path)
@@ -69,8 +70,8 @@ impl<'a> Arena<'a> {
     pub(crate) fn apply(
         mut self,
         doc: &PageDto,
-        change: &Change,
-        keys: &[Key],
+        change: &outline::Change,
+        keys: &[outline::Key],
     ) -> (PageDto, Vec<Vec<usize>>) {
         change.apply_to(&mut self.page);
         let mut paths = HashMap::new();
@@ -83,9 +84,9 @@ impl<'a> Arena<'a> {
 
     fn build(
         &self,
-        keys: &[Key],
+        keys: &[outline::Key],
         path: &mut Vec<usize>,
-        paths: &mut HashMap<Key, Vec<usize>>,
+        paths: &mut HashMap<outline::Key, Vec<usize>>,
     ) -> Vec<BlockDto> {
         keys.iter()
             .enumerate()
@@ -183,15 +184,15 @@ mod tests {
 
     /// A change that leaves the arena's page as it is: it deletes a block of
     /// another page.
-    fn no_change() -> Change {
-        let other: OutlinePage = serde_json::from_value(serde_json::json!({
+    fn no_change() -> outline::Change {
+        let other: outline::OutlinePage = serde_json::from_value(serde_json::json!({
             "name": "other", "format": "md", "roots": ["x"], "blocks": { "x": { "raw": "x" } }
         }))
         .unwrap();
-        let verb = tine_core::outline_kernel::Verb::Delete {
+        let verb = outline::Verb::Delete {
             keys: vec!["x".into()],
         };
-        tine_core::outline_kernel::apply(&[other], &verb, &Default::default()).unwrap()
+        outline::apply(&[other], &verb, &Default::default()).unwrap()
     }
 
     fn block(raw: &str, children: Vec<BlockDto>) -> BlockDto {
@@ -262,14 +263,12 @@ mod tests {
             serde_json::to_value(&doc).unwrap()
         );
 
-        let verb = tine_core::outline_kernel::Verb::MoveTo {
+        let verb = outline::Verb::MoveTo {
             keys: vec![b.clone()],
-            to: tine_core::outline_kernel::Place::After { key: a1.clone() },
+            to: outline::Place::After { key: a1.clone() },
             inherit_from: Some(a1),
         };
-        let change =
-            tine_core::outline_kernel::apply(&[arena.page.clone()], &verb, &Default::default())
-                .unwrap();
+        let change = outline::apply(&[arena.page.clone()], &verb, &Default::default()).unwrap();
         let (moved, paths) = arena.apply(&doc, &change, &[b]);
         assert_eq!(moved.blocks.len(), 1);
         assert_eq!(moved.blocks[0].children[1].raw, "b");

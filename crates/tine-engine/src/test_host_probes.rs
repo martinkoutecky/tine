@@ -62,7 +62,7 @@ pub fn plan_create_unique<'a, 'b>(
 pub fn serialize_host_input_for_test(
     store: &Store,
     file: &FileId,
-    doc: &tine_core::model::PageDto,
+    doc: &tine_index::model::PageDto,
     on_disk: Option<&[u8]>,
 ) -> Result<Vec<u8>, Why> {
     crate::serialize_host_input(store, file, doc, on_disk).map(|(bytes, _)| bytes)

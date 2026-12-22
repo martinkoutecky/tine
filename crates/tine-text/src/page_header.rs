@@ -6,9 +6,9 @@
 //! the merge (`tine-graph-features` `pages/merge_payload.rs`) call these;
 //! `lsdoc-wasm` `page_alias_spellings` serves the page header's alias list.
 
-/// Whether `line` is a Markdown `key:: value` property line as lsdoc reads it.
-pub fn is_markdown_property_line(line: &str) -> bool {
-    lsdoc::markdown_property_line(line).is_some()
+/// Read `line` as a Markdown `key:: value` property line as lsdoc reads it.
+pub fn markdown_property_line(line: &str) -> Option<(&str, &str)> {
+    lsdoc::markdown_property_line(line).map(|(k, v)| (&line[k], &line[v]))
 }
 
 /// The title's value byte range in an already selected and parsed page header.

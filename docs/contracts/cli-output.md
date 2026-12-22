@@ -197,7 +197,7 @@ The fields of both:
 | `revision.version` | integer | optional | no | the page's version within that incarnation |
 | `read_only` | string | nullable | yes | `null` for an editable page; else the reason the file cannot round-trip safely, so Tine will not write it |
 | `text` | string | always | no | the page's bytes as UTF-8 (exactly what `rev` hashes); at most 64 MiB. A page whose bytes are not valid UTF-8 produces no payload at all (see *Pages the parser refuses* below), so `text` is never a lossy reading |
-| `page` | `tine_core::model::PageDto` | always | no | the parsed page: name, kind, title, pre-block, root blocks (`BlockDto`), format. Its own `rev` (nullable) and `read_only` (boolean) restate the two fields above |
+| `page` | `tine_index::model::PageDto` | always | no | the parsed page: name, kind, title, pre-block, root blocks (`BlockDto`), format. Its own `rev` (nullable) and `read_only` (boolean) restate the two fields above |
 
 Read by the text output: `page.name`, `page.pre_block`,
 `page.blocks[].raw`, `page.blocks[].children`, `page.blocks[].properties`.
@@ -233,8 +233,8 @@ nodes left out; with a budget too small for even the root the block list is empt
 |---|---|---|---|---|
 | `schema` | string | always | no | `"tine.cli/1"` |
 | `kind` | string | always | no | `"block"` |
-| `block` | `tine_core::model::BlockPreview` | always | no | the subtree and its truncation count |
-| `block.group` | `tine_core::model::RefGroup` | always | no | the source page name and kind, and the subtree as `blocks` (one root `BlockDto` with its `children`); each block also carries its page-absolute `handle` when the page could be read (see *Text output*) |
+| `block` | `tine_index::model::BlockPreview` | always | no | the subtree and its truncation count |
+| `block.group` | `tine_index::model::RefGroup` | always | no | the source page name and kind, and the subtree as `blocks` (one root `BlockDto` with its `children`); each block also carries its page-absolute `handle` when the page could be read (see *Text output*) |
 | `block.truncated` | integer | always | yes | nodes omitted by the 2,000-node or byte bound; `0` = the preview is complete. The text output says how many were omitted |
 
 Read by the text output: `block.group.page`, `block.group.blocks[].raw`,
@@ -252,7 +252,7 @@ Read by the text output: `block.group.page`, `block.group.blocks[].raw`,
 | `kind` | string | always | no | `"refs"` |
 | `target` | string | always | no | the page name or block UUID asked about, as given |
 | `block` | boolean | always | no | whether `target` is a block id |
-| `groups` | array of `tine_core::model::RefGroup` | always | no | referring blocks grouped by source page. A group's `evidence` (bounded matched occurrences, with its own `truncated`) is highlight data only; the text output prints no evidence, so it is not a disclosure |
+| `groups` | array of `tine_index::model::RefGroup` | always | no | referring blocks grouped by source page. A group's `evidence` (bounded matched occurrences, with its own `truncated`) is highlight data only; the text output prints no evidence, so it is not a disclosure |
 
 Read by the text output: `groups[].page`, `groups[].blocks[].raw`, `groups[].blocks[].children`,
 `groups[].blocks[].properties`.
@@ -260,7 +260,7 @@ Read by the text output: `groups[].page`, `groups[].blocks[].raw`, `groups[].blo
 ### `search`
 
 `tine search TEXT [--pages N] [--blocks N]`. The graph search, run exactly as the app's search
-box runs it. Kind `search`. The payload is `tine_core::query_plan::QueryExecution` with
+box runs it. Kind `search`. The payload is `tine_index::query_plan::QueryExecution` with
 `schema` and `kind` added. Limits: `pages` defaults to 20 and is clamped to 500, `blocks`
 defaults to 50 and is clamped to 5,000; a request over the clamp is answered at the clamp, and
 `has_more` is what tells a reader a limit cut the list. A limit of `0` switches that category
@@ -270,7 +270,7 @@ off: the engine does not search it, so its `has_more` is `false` and the hits ho
 |---|---|---|---|---|
 | `schema` | string | always | no | `"tine.cli/1"` |
 | `kind` | string | always | no | `"search"` |
-| `hits` | array of `tine_core::query_plan::QueryHit` | always | no | page and block hits, tagged by `entity` (`page`, `block`), in the engine's order (each category's sort comes before its limit) |
+| `hits` | array of `tine_index::query_plan::QueryHit` | always | no | page and block hits, tagged by `entity` (`page`, `block`), in the engine's order (each category's sort comes before its limit) |
 | `diagnostics` | array of `QueryDiagnostic` | always | yes | query parsing or execution problems (`code`, `message`); the text output prints each |
 | `explanation` | object | always | no | the declarative explanation tree of the search |
 | `has_more` | object | always | no | whether limits cut each category |
@@ -285,7 +285,7 @@ Read by the text output: `hits[].entity`, `hits[].display_text`, `hits[].page`.
 `tine query TEXT [--tql]`. Runs the query text a `{{query …}}` macro holds (Logseq simple or
 advanced form, decided by the one Rust discriminator) or, with `--tql`, a `{{tine-query …}}`
 macro's text. Semantics are the query engine's and D-18's; nothing here decides what a form means.
-Kind `query`. The payload is `tine_core::query::ir::QueryResult` with `schema`, `kind` and, when
+Kind `query`. The payload is `tine_index::query::ir::QueryResult` with `schema`, `kind` and, when
 present, `og_hint` added. Errors: `bad-args` when the query does not parse (`detail.diagnostics`
 holds the parser's diagnostics; an advanced form is not refused here, it runs and reports), `too-large`.
 
@@ -295,7 +295,7 @@ holds the parser's diagnostics; an advanced form is not refused here, it runs an
 | `kind` | string | always | no | `"query"` |
 | `anchor` | string | always | no | `"block"` (rows are `groups`) or `"page"` (rows are `pages`) |
 | `groups` | array of `RefGroup` | optional | no | block-anchored rows, grouped by page |
-| `pages` | array of `tine_core::query::ir::PageRow` | optional | no | page-anchored rows: `path`, `name`, `kind`, `journal_day?`, `properties` |
+| `pages` | array of `tine_index::query::ir::PageRow` | optional | no | page-anchored rows: `path`, `name`, `kind`, `journal_day?`, `properties` |
 | `diagnostics` | array of `Diagnostic` | always | yes | the query's enabled and disabled diagnostics (`message`, `kind`, `disabled`, `suggestions`, `span?`); a non-disabled one means the query returned nothing. The text output prints each |
 | `report` | `QueryReport` | always | no | what an advanced form ran and ignored |
 | `report.ran` | array of string | always | no | the clauses of an advanced form that ran |
@@ -743,7 +743,7 @@ id pages/a.md rev d24f22bfce0d5568
   The key is `tine.author` (D-20261102-PNS, Discussion #825; earlier versions used a bare `author::`, with no
   reader kept for it). A user's own `author::` (book notes) is an ordinary property line.
 - **Whether a block has an author is the projection's answer.** The text reads `properties`
-  (`BlockDto.properties`, the DocBlock projection in `tine-core`, which treats a `key::` line inside a
+  (`BlockDto.properties`, the DocBlock projection in `tine-index`, which treats a `key::` line inside a
   code fence as content) and does not scan `raw`. A literal `tine.author:: NAME` line in a code fence is
   content: it is neither attribution nor hidden. A block with no `properties` entry for `tine.author` has
   no attribution.

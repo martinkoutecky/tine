@@ -55,7 +55,7 @@ export class UnknownIrVariantError extends Error {
     super(
       `Unknown query IR variant in ${where}: ${JSON.stringify(value)}.\n`
       + `Check the generated IPC declarations and the golden fixtures `
-      + `in crates/tine-core/src/query/fixtures/query-ir/.`,
+      + `in crates/tine-index/src/query/fixtures/query-ir/.`,
     );
     this.name = "UnknownIrVariantError";
   }

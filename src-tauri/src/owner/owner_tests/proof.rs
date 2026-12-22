@@ -513,7 +513,7 @@ fn write_transcript_corpus() {
     );
 }
 
-fn shape(blocks: &[tine_core::model::BlockDto]) -> Value {
+fn shape(blocks: &[tine_index::model::BlockDto]) -> Value {
     json!(blocks
         .iter()
         .map(|b| json!({"raw": b.raw, "children": shape(&b.children)}))

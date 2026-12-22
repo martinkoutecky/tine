@@ -122,7 +122,7 @@ jobs:
           npm test
 
       - name: Rust core tests
-        run: cargo test --no-fail-fast -p tine-base -p tine-files -p tine-config -p tine-text -p tine-names -p tine-query -p tine-core -p tine-pagehost -p tine-store -p tine-engine -p tine-testhost -p tine-interface -p tine-interface-macros -p tine-graph-features -p tine-ops -p tine-owner -p tine-render
+        run: cargo test --no-fail-fast -p tine-base -p tine-files -p tine-config -p tine-text -p tine-names -p tine-query -p tine-index -p tine-pagehost -p tine-store -p tine-engine -p tine-testhost -p tine-interface -p tine-interface-macros -p tine-graph-features -p tine-ops -p tine-owner -p tine-render
 
       # Real TS HostClient against a real native PageHost (builds the tine-pagehost
       # lib-test peer, reusing this job's target). Mandatory: it must not skip.
@@ -227,7 +227,7 @@ jobs:
       # Independent of the frontend and contract steps: their failure still reports these.
       - name: Rust core tests
         if: ${{ !cancelled() }}
-        run: cargo test --no-fail-fast -p tine-base -p tine-files -p tine-config -p tine-text -p tine-names -p tine-query -p tine-core -p tine-pagehost -p tine-store -p tine-engine -p tine-testhost -p tine-interface -p tine-interface-macros -p tine-graph-features -p tine-ops -p tine-owner -p tine-render
+        run: cargo test --no-fail-fast -p tine-base -p tine-files -p tine-config -p tine-text -p tine-names -p tine-query -p tine-index -p tine-pagehost -p tine-store -p tine-engine -p tine-testhost -p tine-interface -p tine-interface-macros -p tine-graph-features -p tine-ops -p tine-owner -p tine-render
 
       # The storage ledger records each tested volume's filesystem from this output.
       - name: Linux tested volumes (filesystem types for the storage ledger)
@@ -307,7 +307,7 @@ jobs:
       - name: UNC prefix normalization controls (vendored cap-primitives, GH #533)
         run: cargo test --locked --manifest-path vendor/cap-primitives-4.0.2/Cargo.toml --lib removing_extended_prefix_keeps_unc_paths_absolute -- --nocapture
       - name: Windows core and graph-feature tests (including junction filesystem behavior)
-        run: cargo test --no-fail-fast -p tine-base -p tine-files -p tine-config -p tine-text -p tine-names -p tine-query -p tine-core -p tine-pagehost -p tine-store -p tine-engine -p tine-testhost -p tine-interface -p tine-interface-macros -p tine-graph-features -p tine-ops -p tine-owner -p tine-render
+        run: cargo test --no-fail-fast -p tine-base -p tine-files -p tine-config -p tine-text -p tine-names -p tine-query -p tine-index -p tine-pagehost -p tine-store -p tine-engine -p tine-testhost -p tine-interface -p tine-interface-macros -p tine-graph-features -p tine-ops -p tine-owner -p tine-render
       # The storage ledger records each tested volume's filesystem from this output.
       - name: Windows tested volumes (filesystem types for the storage ledger)
         if: ${{ !cancelled() }}
@@ -506,7 +506,7 @@ jobs:
           echo "AR_aarch64_linux_android=$TOOLCHAIN/llvm-ar" >> "$GITHUB_ENV"
           echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$TOOLCHAIN/aarch64-linux-android24-clang" >> "$GITHUB_ENV"
       - name: Android core compiles against Android libc declarations
-        run: cargo check -p tine-core -p tine-store --target aarch64-linux-android
+        run: cargo check -p tine-index -p tine-store --target aarch64-linux-android
       # The core crates cannot see `#[cfg(target_os = "android")]` code in the
       # app crate; check it too so an Android-only break fails here, not in
       # release packaging (master learned this 2026-08-11).

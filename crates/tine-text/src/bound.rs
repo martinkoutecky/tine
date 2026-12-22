@@ -4,7 +4,7 @@
 //! iteratively. The page outline parse, the unframed doors (a property value,
 //! a whole file, inline text) and the tree bounds the block read
 //! ([`crate::BlockText`]) applies. With `block.rs`, the only production callers of
-//! `lsdoc::parse*` (`tine-core/tests/lsdoc_parse_boundary.rs` fails on any
+//! `lsdoc::parse*` (`tine-index/tests/lsdoc_parse_boundary.rs` fails on any
 //! other outside `tests/`), so every bound agrees.
 
 use lsdoc::ast::{Block, Inline, ListItem, Projection};

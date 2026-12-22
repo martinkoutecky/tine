@@ -11,8 +11,8 @@ use crate::store::raw_search::SearchRequest;
 #[cfg(test)]
 use crate::Store;
 use crate::{Cancel, QueryError, WholeGraph};
-use tine_core::model::RefGroup;
-use tine_core::query_plan::{QueryExecution, QueryExplanation, QueryHasMore, QueryHit};
+use tine_index::model::RefGroup;
+use tine_index::query_plan::{QueryExecution, QueryExplanation, QueryHasMore, QueryHit};
 use tine_names::{PageId, PageKind};
 use tine_query::ir::FriendlyPageMatchScope;
 use tine_query::ir::ViewSettings;
@@ -310,7 +310,7 @@ fn enforce_execution_budget(execution: &QueryExecution) -> Result<(), QueryError
                 ..
             } => {
                 page.len()
-                    + tine_core::model::block_dto_estimated_bytes(block)
+                    + tine_index::model::block_dto_estimated_bytes(block)
                     + display_text.len()
                     + evidence.len() * 128
                     + 256

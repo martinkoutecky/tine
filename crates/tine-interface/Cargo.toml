@@ -10,7 +10,7 @@ doctest = false
 
 [features]
 test-faults = []
-ts = ["dep:ts-rs", "tine-core/ts", "tine-names/ts", "tine-store/ts"]
+ts = ["dep:ts-rs", "tine-index/ts", "tine-names/ts", "tine-store/ts"]
 
 [dependencies]
 tine-interface-macros = { path = "../tine-interface-macros" }
@@ -18,7 +18,7 @@ serde = { workspace = true }
 ts-rs = { workspace = true, optional = true }
 tine-base = { path = "../tine-base" }
 tine-config = { path = "../tine-config" }
-tine-core = { path = "../tine-core" }
+tine-index = { path = "../tine-index" }
 tine-names = { path = "../tine-names" }
 tine-query = { path = "../tine-query" }
 tine-store = { path = "../tine-store" }

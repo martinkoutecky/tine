@@ -10,8 +10,8 @@ use super::production::ProductionIo;
 use super::progress::{backoff, Clock, Notice, Progress, Stopping};
 use super::*;
 use std::path::Path;
-use tine_core::model::PageDto;
 use tine_engine::{HostEffect as Effect, HostExpected as Expected, HostOp, Input, WriteEngine};
+use tine_index::model::PageDto;
 use tine_names::{FileId, PageId};
 use tine_store::host_seam::Stamp;
 use tine_store::{EditKind, FileRev, PageRefusal, Store, Why};
@@ -76,7 +76,7 @@ pub struct Reloaded {
 /// fn unadmitted_save(
 ///     host: &tine_pagehost::PageHost,
 ///     path: &tine_names::PageId,
-///     dto: &tine_core::model::PageDto,
+///     dto: &tine_index::model::PageDto,
 /// ) {
 ///     let _ = host.submit_admitted(path, 1, dto, 1, None, &[tine_store::EditKind::EditBlock]);
 /// }

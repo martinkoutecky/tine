@@ -1070,7 +1070,7 @@ fn warm(store: &Store) {
 fn answers(store: &Store) -> Vec<String> {
     let view = store.view(crate::Purpose::Lookup).unwrap();
     let graph = &view.graph;
-    let show = |label: &str, groups: &[tine_core::RefGroup]| {
+    let show = |label: &str, groups: &[tine_index::RefGroup]| {
         let rows: Vec<String> = groups
             .iter()
             .flat_map(|group| {
@@ -1645,7 +1645,7 @@ fn a_launch_served_from_a_checkpoint_keeps_the_ordinary_cadence() {
 
 #[test]
 fn the_parser_tag_matches_the_lsdoc_pin() {
-    let manifest = include_str!("../../../tine-core/Cargo.toml");
+    let manifest = include_str!("../../../tine-index/Cargo.toml");
     let line = manifest
         .lines()
         .find(|line| line.trim_start().starts_with("lsdoc"))

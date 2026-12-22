@@ -10,13 +10,13 @@ use crate::reference_occurrences::{self, ReferenceSourceExclusions};
 use std::borrow::Cow;
 use tine_base::property_key::fold_property_key;
 use tine_config::date::{JournalDate, JournalFormat};
-use tine_core::model::{
+use tine_index::model::{
     BacklinkFilterContext, BacklinkFilterEntry, BacklinkFilterTarget, BlockDto, BlockPreview,
     RefGroup, ReferenceBlockEvidence, ReferenceKind, TemplateDto,
 };
-use tine_core::projection::block_to_shallow_dto;
-use tine_core::projection::{block_to_bounded_dto, subtree_node_count};
-use tine_core::query::{AdvancedResult, QueryExportBatch, QueryExportResult, QueryExportSpec};
+use tine_index::projection::block_to_shallow_dto;
+use tine_index::projection::{block_to_bounded_dto, subtree_node_count};
+use tine_index::query::{AdvancedResult, QueryExportBatch, QueryExportResult, QueryExportSpec};
 use tine_names::refs;
 use tine_names::{PageEntry, PageKind};
 use tine_query::admit_source;
@@ -453,7 +453,7 @@ fn collect_bounded(
                 for property_ref in keep_page_properties(entry, pre) {
                     if budget.admit_estimated(
                         &entry.name,
-                        tine_core::model::block_dto_estimated_bytes(&property_ref),
+                        tine_index::model::block_dto_estimated_bytes(&property_ref),
                     ) {
                         matched.push(property_ref);
                     }
@@ -1147,7 +1147,7 @@ fn collect_reference_occurrences_bounded(
                     block_reference_evidence(&block, canonical, &needles, kind, config)
                 {
                     let dto = pre_block_dto(&block);
-                    let estimated = tine_core::model::block_dto_estimated_bytes(&dto)
+                    let estimated = tine_index::model::block_dto_estimated_bytes(&dto)
                         .saturating_add(reference_evidence_estimated_bytes(&hit));
                     if budget.admit_estimated(&entry.name, estimated) {
                         blocks.push(dto);
@@ -1851,7 +1851,7 @@ pub(crate) fn rejected_advanced_query(reason: &str) -> AdvancedResult {
 }
 
 /// Run an advanced `[:find … :where …]` / `{:query … :inputs …}` query: the
-/// join-free pattern subset (#542) lowered by `tine_core::query` and executed
+/// join-free pattern subset (#542) lowered by `tine_index::query` and executed
 /// by [`exec`]. Unrecognized clauses are listed in `ignored` and the query is
 /// unsupported, never guessed (a wrong result is worse than "unsupported").
 #[cfg(test)]
@@ -2168,7 +2168,7 @@ pub(crate) fn resolve_blocks_bounded(
             output_budget
                 .admit_estimated(
                     &group.page,
-                    tine_core::model::block_dto_estimated_bytes(block),
+                    tine_index::model::block_dto_estimated_bytes(block),
                 )
                 .then(|| group.clone())
         })
@@ -3825,13 +3825,13 @@ mod tests {
             .collect()
     }
 
-    fn graph_search_block_texts(execution: tine_core::query_plan::QueryExecution) -> Vec<String> {
+    fn graph_search_block_texts(execution: tine_index::query_plan::QueryExecution) -> Vec<String> {
         execution
             .hits
             .into_iter()
             .filter_map(|hit| match hit {
-                tine_core::query_plan::QueryHit::Block { display_text, .. } => Some(display_text),
-                tine_core::query_plan::QueryHit::Page { .. } => None,
+                tine_index::query_plan::QueryHit::Block { display_text, .. } => Some(display_text),
+                tine_index::query_plan::QueryHit::Page { .. } => None,
             })
             .collect()
     }
@@ -4531,7 +4531,7 @@ mod tests {
         assert_eq!(occurrence.rule, "explicit_property_key");
         assert_eq!(
             occurrence.span,
-            tine_core::model::ReferenceSpan { start: 0, end: 3 }
+            tine_index::model::ReferenceSpan { start: 0, end: 3 }
         );
         assert_eq!(
             &key_group.blocks[0].raw[occurrence.span.start..occurrence.span.end],
@@ -4902,7 +4902,7 @@ mod tests {
             .1
             .roots
             .iter()
-            .map(tine_core::projection::block_to_dto)
+            .map(tine_index::projection::block_to_dto)
             .collect();
         let mut ids = Vec::new();
         collect_ids(&blocks, &mut ids);
@@ -4951,7 +4951,7 @@ mod tests {
                 .group
                 .blocks
                 .iter()
-                .map(tine_core::model::block_dto_estimated_bytes)
+                .map(tine_index::model::block_dto_estimated_bytes)
                 .sum::<usize>()
                 <= 512
         );
@@ -5095,7 +5095,7 @@ mod tests {
             .iter()
             .flat_map(|result| result.groups.iter())
             .flat_map(|group| group.blocks.iter())
-            .map(tine_core::model::block_dto_estimated_bytes)
+            .map(tine_index::model::block_dto_estimated_bytes)
             .sum::<usize>();
         assert!(emitted <= 1024 * 1024);
         assert!(batch.results.iter().all(|result| {

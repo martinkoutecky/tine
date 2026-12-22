@@ -1,4 +1,4 @@
-//! Constrained page operations; rewrites reuse tine-core's pure boundary.
+//! Constrained page operations; rewrites reuse tine-index's pure boundary.
 use super::*;
 #[cfg(test)]
 use tine_base::format::Format;

@@ -1,5 +1,5 @@
-use tine_core::model::block_dto_estimated_bytes;
-use tine_core::projection::{block_to_bounded_dto, subtree_node_count};
+use tine_index::model::block_dto_estimated_bytes;
+use tine_index::projection::{block_to_bounded_dto, subtree_node_count};
 use tine_text::doc::DocBlock;
 
 #[test]
@@ -20,7 +20,8 @@ fn bounded_projection_keeps_preorder_and_shared_budgets() {
     assert_eq!(dto.children.len(), 1);
     assert_eq!(dto.children[0].id, "a");
     assert!(dto.children[0].children.is_empty());
-    let root_bytes = block_dto_estimated_bytes(&tine_core::projection::block_to_shallow_dto(&root));
+    let root_bytes =
+        block_dto_estimated_bytes(&tine_index::projection::block_to_shallow_dto(&root));
     let (mut nodes, mut bytes) = (4, root_bytes);
     assert!(block_to_bounded_dto(&root, &mut nodes, &mut bytes)
         .unwrap()
@@ -54,7 +55,7 @@ fn native_byte_policy_can_admit_an_ancestor_sibling_after_rejecting_a_child() {
 
 #[test]
 fn deep_dto_is_the_shallow_dto_plus_projected_children() {
-    use tine_core::projection::{block_to_dto, block_to_shallow_dto};
+    use tine_index::projection::{block_to_dto, block_to_shallow_dto};
     let mut root = DocBlock::new(
         "TODO [#A] Heading text #tagged\nSCHEDULED: <2026-01-02 Fri>\nDEADLINE: <2026-01-03 Sat>\nkey:: value",
     );
@@ -86,7 +87,7 @@ fn deep_dto_is_the_shallow_dto_plus_projected_children() {
     assert_eq!(deep.children[0].marker.as_deref(), Some("DOING"));
     assert_eq!(deep.children[0].children.len(), 1);
     // Structural relation, at every node: deep == shallow with children attached.
-    fn check(block: &DocBlock, dto: &tine_core::model::BlockDto) {
+    fn check(block: &DocBlock, dto: &tine_index::model::BlockDto) {
         let mut expected = serde_json::to_value(block_to_shallow_dto(block)).unwrap();
         let mut actual = serde_json::to_value(dto).unwrap();
         assert_eq!(dto.children.len(), block.children.len());

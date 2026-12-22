@@ -37,7 +37,7 @@ impl<'de> serde_core::de::Deserialize<'de> for tine_pagehost::concord_queue::Sid
 pub fn tine_pagehost::concord_queue::SideRole::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct tine_pagehost::concord_queue::ConflictInventory
 pub tine_pagehost::concord_queue::ConflictInventory::queue: alloc::vec::Vec<tine_pagehost::concord_queue::ConflictObject>
-pub tine_pagehost::concord_queue::ConflictInventory::sync_conflicts: alloc::vec::Vec<tine_core::model::SyncConflict>
+pub tine_pagehost::concord_queue::ConflictInventory::sync_conflicts: alloc::vec::Vec<tine_index::model::SyncConflict>
 pub tine_pagehost::concord_queue::ConflictInventory::unreadable: alloc::vec::Vec<alloc::string::String>
 pub tine_pagehost::concord_queue::ConflictInventory::vcs_markers: alloc::vec::Vec<tine_pagehost::concord_queue::VcsMarkerConflict>
 impl core::clone::Clone for tine_pagehost::concord_queue::ConflictInventory
@@ -139,7 +139,7 @@ pub fn tine_pagehost::conflicts::ConflictQueue::default() -> tine_pagehost::conf
 pub fn tine_pagehost::conflicts::conflict_inventory(&tine_store::store::Store) -> std::io::error::Result<tine_pagehost::concord_queue::ConflictInventory>
 pub fn tine_pagehost::conflicts::duplicate_day_keeper(&tine_store::store::Store, &str, &str) -> std::io::error::Result<()>
 pub fn tine_pagehost::conflicts::duplicate_journal_diff(&tine_store::store::Store, &str, &str) -> std::io::error::Result<core::option::Option<tine_pagehost::sync_diff::SyncConflictDiff>>
-pub fn tine_pagehost::conflicts::list_sync_conflicts(&tine_store::store::Store) -> std::io::error::Result<alloc::vec::Vec<tine_core::model::SyncConflict>>
+pub fn tine_pagehost::conflicts::list_sync_conflicts(&tine_store::store::Store) -> std::io::error::Result<alloc::vec::Vec<tine_index::model::SyncConflict>>
 pub fn tine_pagehost::conflicts::resolve_duplicate_journal_day(&tine_store::store::Store, &tine_pagehost::PageHost, &str, &str, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, &str, &str, &str) -> std::io::error::Result<()>
 pub fn tine_pagehost::conflicts::resolve_sync_conflict(&tine_store::store::Store, &tine_pagehost::PageHost, &str, &str, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, &str, &str, core::option::Option<&str>, &[alloc::string::String], &str) -> std::io::error::Result<()>
 pub fn tine_pagehost::conflicts::resolve_vcs_marker_conflict(&tine_store::store::Store, &tine_pagehost::PageHost, &str, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, &str, &str) -> std::io::error::Result<()>
@@ -175,7 +175,7 @@ pub fn tine_pagehost::host_write::rewrite_failure(&std::io::error::Error) -> cor
 pub fn tine_pagehost::host_write::rewrite_refusal(&std::io::error::Error) -> core::option::Option<serde_json::value::Value>
 pub fn tine_pagehost::host_write::spelling_incomplete(&tine_pagehost::ApplyRefusal) -> core::option::Option<&'static str>
 pub mod tine_pagehost::journals
-pub fn tine_pagehost::journals::journal_conflicts(&tine_store::store::Store) -> std::io::error::Result<alloc::vec::Vec<tine_core::model::JournalConflict>>
+pub fn tine_pagehost::journals::journal_conflicts(&tine_store::store::Store) -> std::io::error::Result<alloc::vec::Vec<tine_index::model::JournalConflict>>
 pub mod tine_pagehost::ledger
 pub struct tine_pagehost::ledger::ConcordLedger
 impl tine_pagehost::ledger::ConcordLedger
@@ -191,8 +191,8 @@ pub type tine_pagehost::ledger::Report = fn(&'static str, alloc::string::String)
 pub type tine_pagehost::ledger::WithStore = alloc::sync::Arc<(dyn core::ops::function::Fn(&mut dyn core::ops::function::FnMut(&tine_store::store::Store)) + core::marker::Send + core::marker::Sync)>
 pub mod tine_pagehost::live_conflict
 pub const tine_pagehost::live_conflict::ABSENT: &str
-pub fn tine_pagehost::live_conflict::live_conflict_diff(&tine_store::store::Store, &str, &tine_core::model::PageDto, core::option::Option<&str>, &[alloc::string::String]) -> std::io::error::Result<tine_pagehost::sync_diff::SyncConflictDiff>
-pub fn tine_pagehost::live_conflict::merge_live_conflict(&tine_store::store::Store, &str, &tine_core::model::PageDto, &str, core::option::Option<&str>, &[alloc::string::String], &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, &str) -> std::io::error::Result<tine_core::model::PageDto>
+pub fn tine_pagehost::live_conflict::live_conflict_diff(&tine_store::store::Store, &str, &tine_index::model::PageDto, core::option::Option<&str>, &[alloc::string::String]) -> std::io::error::Result<tine_pagehost::sync_diff::SyncConflictDiff>
+pub fn tine_pagehost::live_conflict::merge_live_conflict(&tine_store::store::Store, &str, &tine_index::model::PageDto, &str, core::option::Option<&str>, &[alloc::string::String], &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, &str) -> std::io::error::Result<tine_index::model::PageDto>
 pub mod tine_pagehost::run_revert
 pub enum tine_pagehost::run_revert::KeptReason
 pub tine_pagehost::run_revert::KeptReason::ChangedSince
@@ -225,7 +225,7 @@ pub tine_pagehost::run_revert::RevertStep::after: &'a str
 pub tine_pagehost::run_revert::RevertStep::before: &'a str
 pub struct tine_pagehost::run_revert::RevertedPage
 pub tine_pagehost::run_revert::RevertedPage::changed: bool
-pub tine_pagehost::run_revert::RevertedPage::doc: tine_core::model::PageDto
+pub tine_pagehost::run_revert::RevertedPage::doc: tine_index::model::PageDto
 pub tine_pagehost::run_revert::RevertedPage::kept: alloc::vec::Vec<tine_pagehost::run_revert::KeptBlock>
 pub fn tine_pagehost::run_revert::revert_page(&tine_store::store::Store, &tine_names::identity::PageId, &str, &[tine_pagehost::run_revert::RevertStep<'_>]) -> core::result::Result<tine_pagehost::run_revert::RevertedPage, tine_pagehost::sync_diff::MergeRefused>
 pub mod tine_pagehost::sync_diff
@@ -542,11 +542,11 @@ impl tine_pagehost::PageHost
 pub fn tine_pagehost::PageHost::admitted(&self, u64, &str) -> core::result::Result<tine_pagehost::Admission, tine_store::store::page_refusal::PageRefusal>
 pub fn tine_pagehost::PageHost::close(&self, u64, u64, &str) -> core::result::Result<(), tine_store::store::page_refusal::PageRefusal>
 pub fn tine_pagehost::PageHost::discard(&self, u64, u64, &str) -> core::result::Result<(), tine_store::store::page_refusal::PageRefusal>
-pub fn tine_pagehost::PageHost::move_blocks(&self, u64, u64, (&str, &tine_core::model::PageDto, u64), (&str, &tine_core::model::PageDto, u64), &[tine_outline::edit_kind::EditKind]) -> core::result::Result<(), tine_store::store::page_refusal::PageRefusal>
+pub fn tine_pagehost::PageHost::move_blocks(&self, u64, u64, (&str, &tine_index::model::PageDto, u64), (&str, &tine_index::model::PageDto, u64), &[tine_outline::edit_kind::EditKind]) -> core::result::Result<(), tine_store::store::page_refusal::PageRefusal>
 pub fn tine_pagehost::PageHost::open(&self, u64, u64, &tine_names::identity::PageId, &str) -> core::result::Result<tine_pagehost::Opened, tine_store::store::page_refusal::PageRefusal>
 pub fn tine_pagehost::PageHost::open_journal_proposal(&self, u64, u64, &tine_names::identity::PageId, tine_names::identity::Day) -> core::result::Result<tine_pagehost::Opened, tine_store::store::page_refusal::PageRefusal>
 pub fn tine_pagehost::PageHost::restore(tine_outline::edit_kind::EditKind, &tine_store::store::Store, alloc::vec::Vec<tine_pagehost::RestoreFile>, core::option::Option<(&[alloc::string::String], bool)>) -> core::result::Result<tine_pagehost::RestoreReport, tine_pagehost::RestoreFailed>
-pub fn tine_pagehost::PageHost::submit_admitted(&self, &tine_pagehost::Admission, u64, &tine_core::model::PageDto, u64, core::option::Option<&tine_pagehost::DiskToken>, &[tine_outline::edit_kind::EditKind]) -> core::result::Result<(), tine_store::store::page_refusal::PageRefusal>
+pub fn tine_pagehost::PageHost::submit_admitted(&self, &tine_pagehost::Admission, u64, &tine_index::model::PageDto, u64, core::option::Option<&tine_pagehost::DiskToken>, &[tine_outline::edit_kind::EditKind]) -> core::result::Result<(), tine_store::store::page_refusal::PageRefusal>
 pub fn tine_pagehost::PageHost::window_reloaded(&self) -> tine_pagehost::Reloaded
 impl tine_pagehost::PageHost
 pub fn tine_pagehost::PageHost::apply(&self, tine_engine::transaction::host_op::HostOp) -> core::result::Result<(), tine_pagehost::ApplyRefusal>

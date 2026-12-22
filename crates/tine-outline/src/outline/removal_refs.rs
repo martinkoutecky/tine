@@ -20,10 +20,8 @@ pub fn removal_refs(removed: &[(&str, bool)], with_content: bool) -> RemovalRefs
     let mut targets: Vec<String> = removed
         .iter()
         .filter_map(|(raw, is_org)| {
-            let regions = tine_text::block_regions::parse(raw, *is_org);
-            tine_text::authored::AuthoredId::of_regions(&regions)
-                .and_then(|id| tine_text::authored::AuthoredId::parse(id.as_str()))
-                .map(|uuid| uuid.as_str().to_owned())
+            tine_text::block_regions::block_id(raw, *is_org)
+                .filter(|id| tine_text::authored::AuthoredId::parse(id).is_some())
         })
         .collect();
     targets.sort();
@@ -33,8 +31,7 @@ pub fn removal_refs(removed: &[(&str, bool)], with_content: bool) -> RemovalRefs
             .iter()
             .map(|(raw, is_org)| {
                 // Sorted and de-duplicated: one referrer per target.
-                tine_text::BlockText::projected(raw, tine_text::block_text::text_format(*is_org))
-                    .1
+                tine_text::block_text::block_refs(raw, *is_org)
                     .block
                     .iter()
                     .filter(|id| targets.binary_search(id).is_ok())

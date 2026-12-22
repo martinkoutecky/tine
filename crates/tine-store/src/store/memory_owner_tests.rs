@@ -5,7 +5,7 @@
 use super::memory_replace_tests::{assert_opens_alike, open, Files};
 use crate::{ChangeKind, FileRev};
 use std::collections::{BTreeMap, BTreeSet};
-use tine_core::model::{BlockDto, PageDto};
+use tine_index::model::{BlockDto, PageDto};
 use tine_names::{FileId, PageId};
 
 const AUTHORED: &str = "6566c5a4-0000-4000-8000-000000000003";

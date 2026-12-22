@@ -313,7 +313,7 @@ fn md_fidelity_corpus() {
             if !is_org {
                 let (old, opts) = parse_page(format, &content, true);
                 let opts = opts.unwrap();
-                let doc = tine_core::projection::page_dto_document(&dto, false);
+                let doc = tine_index::projection::page_dto_document(&dto, false);
                 if tine_text::layout_retention::serialize(&doc, &content, &old, &opts).is_none()
                     && !(doc.roots.is_empty() && doc.pre_block.is_none())
                 {
