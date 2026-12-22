@@ -53,7 +53,7 @@ a valid property key in that format, the line stays and is reported. A merge ref
 same way when one file's header holds both keys.
 
 An edge U+FEFF (byte order mark) is dropped by `PageKey::trim` when normalizing and
-comparing page names (D-20261125-PNG): two files whose names differ only by an edge
+comparing page names: two files whose names differ only by an edge
 U+FEFF claim one page and are refused as contested until one is renamed or merged.
 
 A merge writes what the conceptual model's merge rule O6 says
