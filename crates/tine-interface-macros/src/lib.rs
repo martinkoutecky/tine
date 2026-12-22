@@ -214,7 +214,6 @@ pub fn commands(input: TokenStream) -> TokenStream {
         .clone()
         .map(|entry| entry.path.segments.last().unwrap().ident.to_string())
         .collect::<BTreeSet<_>>();
-    let names = names.iter();
     let handlers = entries.map(|Entry { attrs, path, .. }| quote!(#(#attrs)* #path));
     let signatures = typed.iter().map(
         |Entry {
