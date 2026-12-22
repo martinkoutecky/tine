@@ -141,7 +141,8 @@ async function leave(exit) {
     if (!point) throw new Error("no blank space on the page");
     await tap(point);
   } else if (exit === "enterKey") await play([{ op: "sendKeyEvent", key: "KEYCODE_ENTER" }]);
-  else if (exit === "enterCommit") await play([{ op: "commitText", text: "\n" }]);
+  else if (exit === "enterCommit") // Finished first, as keyboards do: committing over an open composition replaces it, by Android's definition.
+    await play([{ op: "finishComposingText" }, { op: "commitText", text: "\n" }]);
   else if (exit === "back") sh("input", "keyevent", "KEYCODE_BACK");
   else if (exit === "background") sh("input", "keyevent", "KEYCODE_HOME");
   else if (exit === "forceStop") { await sleep(2000); sh("am", "force-stop", APP); }

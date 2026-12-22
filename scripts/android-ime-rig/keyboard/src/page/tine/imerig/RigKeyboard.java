@@ -1,6 +1,8 @@
 package page.tine.imerig;
 
 import android.content.BroadcastReceiver;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -99,6 +101,9 @@ public class RigKeyboard extends InputMethodService {
                 Log.i(TAG, "RIG text before cursor: length " + (text == null ? "null" : text.length()));
                 return text != null;
             }
+            case "paste": // the current keyboard may set the clipboard; dictation tools deliver their text this way
+                getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("rig", s.getString("text")));
+                return ic.performContextMenuAction(android.R.id.paste);
             case "hide": requestHideSelf(0); return true;
             default: throw new IllegalArgumentException("unknown op " + op);
         }

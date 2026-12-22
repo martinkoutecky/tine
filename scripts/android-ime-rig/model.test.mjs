@@ -12,6 +12,8 @@ test("the shipped sequences give the text a person dictated", () => {
     "long-open-default-finish": "Start we should meet on Friday", "corrected-then-commit": "Start Ice cream for all of us",
     "commit-chunks": "Start first phrase second phrase third phrase", "replace-whole": "Start recognize speech today",
     "region-reopened": "Start the quiet brown fox", "delete-and-recommit": "Start see you tomorrow",
+    "paste-while-open": "Start draft words pasted words",
+    "paste-finished": "Start draft words pasted words",
     "phrases-last-open": "Start buy milk and bread then call home", "clear-then-commit": "Start Call me later today",
     "late-commit": "Start see you soon",
   });
@@ -35,6 +37,7 @@ test("steps are accepted in three spellings and unknown ones are refused", () =>
 });
 test("Enter splits at the caret; a region correction leaves the caret in the middle", () => {
   assert.deepEqual(expectedBlocks(by("commit-chunks"), "enterKey"), [BEFORE, "Start first phrase second phrase third phrase", "", AFTER]);
+  assert.deepEqual(expectedBlocks(by("paste-while-open"), "tapBlock"), [BEFORE, "Start draft words pasted words", AFTER]);
   assert.deepEqual(expectedBlocks(by("region-reopened"), "enterKey"), [BEFORE, "Start the quiet", " brown fox", AFTER]);
 });
 test("verdicts", () => {

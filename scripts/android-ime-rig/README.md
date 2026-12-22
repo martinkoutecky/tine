@@ -25,7 +25,7 @@ node scripts/android-ime-rig/run.mjs --keyboard /tmp/keyboard.apk --apk TINE_X86
 
 `--self-test` plays the sequences into a bare WebView page with a `textarea` and a `contenteditable`. If it fails, the fault is in the rig or the WebView, not in Tine.
 
-Exits: `tapBlock`, `tapBlank`, `enterKey` (a key event), `enterCommit` (`commitText("\n")`), `back` (one press: hides the keyboard), `background`, `forceStop` (two seconds after the last call).
+Exits: `tapBlock`, `tapBlank`, `enterKey` (a key event), `enterCommit` (`finishComposingText`, then `commitText("\n")`), `back` (one press: hides the keyboard), `background`, `forceStop` (two seconds after the last call).
 
 The exit comes about a second after the last call (a screenshot is taken in between), and `late` steps about 300 ms after the exit plus `adb`'s own delay. Faster races than that are not covered.
 
@@ -46,7 +46,7 @@ Every case has a folder with `file.md`, `events.txt` (the DOM and EditContext ev
 
 A file is an array, or `{"sequences": [...]}`. Fields: `name`, `note`, `start` (the block's text; the caret is at its end), `grow` (compositions set 150 ms apart), `steps`, `late`, `expect` (the block's text afterwards; needed when a step presses a key), and `neverFinish`.
 
-A step is `{"op": "commitText", "text": "x"}`, `{"call": "commitText", "args": ["x"]}` or `["commitText", "x"]`. Operations: `setComposingText`, `commitText`, `finishComposingText`, `setComposingRegion`, `setSelection`, `deleteSurroundingText`, `performEditorAction`, `sendKeyEvent`, `beginBatchEdit`, `endBatchEdit`, `getTextBeforeCursor`, `hide`, `delay`, `neverFinish`. `["exit"]` marks where the block is left; steps after it are `late`.
+A step is `{"op": "commitText", "text": "x"}`, `{"call": "commitText", "args": ["x"]}` or `["commitText", "x"]`. Operations: `setComposingText`, `commitText`, `finishComposingText`, `setComposingRegion`, `setSelection`, `deleteSurroundingText`, `performEditorAction`, `sendKeyEvent`, `beginBatchEdit`, `endBatchEdit`, `getTextBeforeCursor`, `hide`, `delay`, `neverFinish`, `paste` (sets the clipboard, then pastes). `["exit"]` marks where the block is left; steps after it are `late`.
 
 Files with `"format": "voice-input sequences v1"` (`sequences-voice-input.json`, from the fix's design) also load. Their open compositions run as `neverFinish: true`, and their `blocks` field is ignored: the rig always puts its own block above and below.
 

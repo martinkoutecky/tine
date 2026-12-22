@@ -4,9 +4,9 @@ import fs from "node:fs";
 
 const OPS = ["setComposingText", "commitText", "finishComposingText", "setComposingRegion", "setSelection",
   "deleteSurroundingText", "performEditorAction", "sendKeyEvent", "beginBatchEdit", "endBatchEdit",
-  "getTextBeforeCursor", "hide", "delay", "neverFinish"];
+  "getTextBeforeCursor", "hide", "delay", "neverFinish", "paste"];
 const NEEDS = { setComposingText: ["text"], commitText: ["text"], setComposingRegion: ["start", "end"],
-  setSelection: ["start", "end"], deleteSurroundingText: ["before"], sendKeyEvent: ["key"], delay: ["ms"] };
+  setSelection: ["start", "end"], deleteSurroundingText: ["before"], sendKeyEvent: ["key"], delay: ["ms"], paste: ["text"] };
 /** The argument names of a call written as an array, e.g. ["deleteSurroundingText", 3, 0]. */
 const POSITIONAL = { setComposingText: ["text", "cursor"], commitText: ["text", "cursor"], setComposingRegion: ["start", "end"],
   setSelection: ["start", "end"], deleteSurroundingText: ["before", "after"], performEditorAction: ["action"],
@@ -71,6 +71,7 @@ export function applySteps(start, steps) {
       region = s.text ? [a, a + s.text.length] : null;
     } else if (s.op === "commitText") { replace(a, b, s.text, s.cursor ?? 1); region = null; }
     else if (s.op === "finishComposingText") region = null;
+    else if (s.op === "paste") { replace(from, to, s.text, 1); region = null; } // at the caret; the composed text stays
     else if (s.op === "setComposingRegion") {
       const [lo, hi] = [s.start, s.end].sort((x, y) => x - y).map(n => Math.max(0, Math.min(text.length, n)));
       region = lo === hi ? null : [lo, hi];
