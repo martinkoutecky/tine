@@ -1,7 +1,7 @@
 import { graphConfig } from "../graphSession";
 import { t } from "../i18n";
-import { Show, Switch, Match, useContext, type JSX } from "solid-js";
-import { pageByName, blockPageReadOnly, blockExternalId, type OutlineScope, type Node as ReadonlyNode, ResultWriteTargetContext, startEditing, annotationInfo } from "../document";
+import { Show, Switch, Match, type JSX } from "solid-js";
+import { formatForBlock, blockPageReadOnly, blockExternalId, type OutlineScope, type Node as ReadonlyNode, startEditing, annotationInfo } from "../document";
 import { authoredBlockLine } from "./block";
 import { renderedProperties, type Facets, codeSourceCaret, markerLabelClickable, queryMacroExtent, type MacroExtent, isQueryMacroName, HIDE_ALL, splitProps, BUILTIN_HIDE, rawOffsetToVisibleOffset } from "../text";
 import { blockDirAttr } from "../text";
@@ -73,9 +73,8 @@ function RenderedContent(props: {
   // but starts no edit gesture of its own.
   inertBody?: boolean;
 }): JSX.Element {
-  // In a query result, Scheduled/Deadline resolve the result row again at commit.
+  // An open Scheduled/Deadline picker follows this line's block through an outside change, or refuses.
   const { OccurrenceHostContext, QueryMacro } = slots();
-  const resultTarget = useContext(ResultWriteTargetContext);
   const node = props.node;
   const fmt = props.fmt;
   // Header facets (marker/priority/heading/scheduled/deadline/properties) off the
@@ -107,7 +106,7 @@ function RenderedContent(props: {
   // keeps the old end-of-block behavior.
   let contentRef: HTMLDivElement | undefined;
   const clickOffset = (e: MouseEvent): number | null =>
-    contentRef ? renderedClickOffset(contentRef, node().raw, pageByName(node().page)?.format === "org" ? "org" : "md", e) : null;
+    contentRef ? renderedClickOffset(contentRef, node().raw, formatForBlock(node().id), e) : null;
   // For annotation blocks the editor shows only the highlight text (metadata
   // stays hidden); the colored prefix still jumps to the PDF.
   //
@@ -244,7 +243,7 @@ function RenderedContent(props: {
           title={t("rendered-scheduled-click-to-change")}
           onClick={(e) => {
             e.stopPropagation();
-            openDatePicker(props.id, "scheduled", e.clientX, e.clientY, resultTarget(props.id));
+            openDatePicker(props.id, "scheduled", e.clientX, e.clientY);
           }}
         >
           <CalGlyph /> {facets().scheduled}
@@ -256,7 +255,7 @@ function RenderedContent(props: {
           title={t("rendered-deadline-click-to-change")}
           onClick={(e) => {
             e.stopPropagation();
-            openDatePicker(props.id, "deadline", e.clientX, e.clientY, resultTarget(props.id));
+            openDatePicker(props.id, "deadline", e.clientX, e.clientY);
           }}
         >
           <CalGlyph /> {facets().deadline}

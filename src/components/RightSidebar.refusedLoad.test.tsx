@@ -6,7 +6,7 @@ import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { initParser } from "../text/parse";
-import { ensurePageLoaded, pageByName, resetStore } from "../document";
+import { ensurePageLoaded, loadedPage, resetStore } from "../document";
 import { endEdit, startEditing } from "../document/editorController";
 import { applySidebarSession, setRightSidebar } from "../ui";
 import { RightSidebar } from "../shell/RightSidebar";
@@ -26,8 +26,8 @@ it("says why a path-pinned item did not load, then loads it once the holder's ed
   vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", answer: {} });
   const read = vi.spyOn(backend(), "getPageByPath").mockResolvedValue(file("pages/P.md", "requested text") as never);
   ensurePageLoaded(file("pages/stray.md", "stray text"));
-  expect(pageByName("P")!.id).toBe("pages/stray.md");
-  startEditing(pageByName("P")!.roots[0], 0);
+  expect(loadedPage("P")!.id).toBe("pages/stray.md");
+  startEditing(loadedPage("P")!.roots[0], 0);
   applySidebarSession({ right: true, items: [{ kind: "page", name: "P", pageKind: "page", path: "pages/P.md" }] });
   const root = document.createElement("div");
   document.body.append(root);
@@ -35,9 +35,9 @@ it("says why a path-pinned item did not load, then loads it once the holder's ed
   try {
     await vi.waitFor(() => expect(root.textContent).toContain("pages/stray.md"));
     expect(root.textContent).toContain("pages/P.md");
-    expect(pageByName("P")!.id).toBe("pages/stray.md");
+    expect(loadedPage("P")!.id).toBe("pages/stray.md");
     endEdit("blur");
-    await vi.waitFor(() => expect(pageByName("P")!.id).toBe("pages/P.md"));
+    await vi.waitFor(() => expect(loadedPage("P")!.id).toBe("pages/P.md"));
     expect(read.mock.calls.length).toBeGreaterThanOrEqual(2);
     await vi.waitFor(() => expect(root.textContent).toContain("requested text"));
     expect(root.textContent).not.toContain("pages/stray.md");

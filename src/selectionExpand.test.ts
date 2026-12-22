@@ -6,7 +6,7 @@ import {
   clearSeededFacets,
 } from "./text/facets";
 import {
-  pageByName,
+  loadedPage,
   resetStore,
   type OutlineScope,
 } from "./document";
@@ -135,7 +135,7 @@ describe("hierarchical Ctrl/Cmd+A expansion (GH #262)", () => {
     expandBlockSelection();
     // The selection drives copy/cut/move consumers directly.
     expect(selectedIds()).toEqual([t.P, t.c1, t.c2, t.g1, t.g2, t.c3]);
-    expect(pageByName("Tree")!.roots).toHaveLength(2); // selection is not a mutation
+    expect(loadedPage("Tree")!.roots).toHaveLength(2); // selection is not a mutation
     expect(doc.byId[t.P].children).toHaveLength(3);
   });
 });

@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../../interface/backend";
-import { ensurePageLoaded, pageByName, resetStore, setRaw } from "../../document";
+import { ensurePageLoaded, loadedPage, resetStore, setRaw } from "../../document";
 import { resetNearObserverForTests } from "../../lazyObserve";
 import { resetReferenceSectionState } from "../referenceSectionState";
 import type { BlockDto, PageRead, RefGroup } from "../../types";
@@ -49,9 +49,9 @@ it.each([false, true])("loading one source page leaves every other Linked Refere
   });
   const root = document.createElement("div");
   document.body.append(root);
-  // Page.tsx passes its name through pagesToRender(), whose pageByName lookup
+  // Page.tsx passes its name through pagesToRender(), whose loadedPage lookup
   // also observes unrelated source loads. The visible name still stays Hub.
-  const dispose = render(() => <LinkedReferences name={routed ? pageByName("Hub")!.name : "Hub"} />, root);
+  const dispose = render(() => <LinkedReferences name={routed ? loadedPage("Hub")!.name : "Hub"} />, root);
   try {
     await vi.runAllTimersAsync();
     expect(pending.size).toBe(2);

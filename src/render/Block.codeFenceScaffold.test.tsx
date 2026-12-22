@@ -3,7 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { For, type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import { initParser } from "../text/parse";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { startEditing, endEdit } from "../document/editorController";
@@ -47,7 +47,7 @@ function mountEditor(raw: string) {
   loadSingle(page);
   startEditing(block.id, raw.length);
   const mounted = mount(() => (
-    <For each={pageByName(name)?.roots ?? []}>{(id) => <Block id={id} />}</For>
+    <For each={loadedPage(name)?.roots ?? []}>{(id) => <Block id={id} />}</For>
   ));
   return {
     ...mounted,

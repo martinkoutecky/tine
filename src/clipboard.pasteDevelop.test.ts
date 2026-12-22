@@ -14,7 +14,7 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { backend } from "./interface/backend";
 import { copyBlockOutline } from "./actions/clipboard";
 import { clearClipboardPayload, peekClipboardPayload, type ClipboardPayloadData } from "./document";
-import { buildClipboardPayload, deleteBlock, insertEditorOutline, loadFeed, pageByName, pasteClipboardPayload, resetStore, lookupOutlinePasteIds } from "./document";
+import { buildClipboardPayload, deleteBlock, insertEditorOutline, loadFeed, loadedPage, pasteClipboardPayload, resetStore, lookupOutlinePasteIds } from "./document";
 import { doc } from "./document/model";
 import { bindTestHost } from "./document/host/wiring.test.support";
 import { installDiskHost } from "./diskHost.test.support";
@@ -142,7 +142,7 @@ function outcome(roles: Record<string, string>, error?: unknown): Outcome {
     blocks.push([depth, roles[key] ?? (UUID.test(key) ? "id-key" : "new"), node.raw, !!node.collapsed]);
     node.children.forEach((child) => visit(child, depth + 1));
   };
-  for (const key of pageByName("Target")?.roots ?? []) visit(key, 0);
+  for (const key of loadedPage("Target")?.roots ?? []) visit(key, 0);
   const out: Outcome = { blocks, toasts: toasts().map((t) => `${t.kind}: ${t.message}`) };
   if (error !== undefined) out.error = String(error);
   return out;

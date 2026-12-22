@@ -14,7 +14,7 @@ import { ContextMenu } from "../actions/ContextMenu";
 import { backend } from "../interface/backend";
 import { initParser } from "../text/parse";
 import { doc, setDoc } from "../document/model";
-import { pageByName, resetStore, undo } from "../document";
+import { loadedPage, resetStore, undo } from "../document";
 import { selectedIds } from "../actions";
 import { editingId } from "../document/editorController";
 import { installKeybindings } from "../actions/keybindings";
@@ -102,7 +102,7 @@ describe("query results (GH #726)", () => {
     });
   }
 
-  const mountHost = () => mount(() => <><ContextMenu /><For each={pageByName("Host")?.roots ?? []}>{(id) => <Block id={id} />}</For></>);
+  const mountHost = () => mount(() => <><ContextMenu /><For each={loadedPage("Host")?.roots ?? []}>{(id) => <Block id={id} />}</For></>);
 
   const resultRow = async (root: HTMLElement, id: string, part: string) => vi.waitFor(() => {
     const el = root.querySelector<HTMLElement>(`[data-block-id="query"] [data-block-id="${id}"] > .block-main ${part}`);
@@ -133,11 +133,11 @@ describe("query results (GH #726)", () => {
       rightClick(await resultRow(root, "hit", ".bullet-container"));
       clickMenu(label);
       await vi.waitFor(() => expect(doc.byId.hit).toBeUndefined());
-      expect(pageByName("Src")!.roots).toEqual(["before"]);
-      expect(pageByName("Host")!.roots).toEqual(["query", "after"]);
+      expect(loadedPage("Src")!.roots).toEqual(["before"]);
+      expect(loadedPage("Host")!.roots).toEqual(["query", "after"]);
       expect(doc.byId.query.raw).toBe("{{tine-query @block}}");
       undo();
-      expect(pageByName("Src")!.roots).toEqual(["before", "hit"]);
+      expect(loadedPage("Src")!.roots).toEqual(["before", "hit"]);
       expect(doc.byId.query.raw).toBe("{{tine-query @block}}");
     } finally { dispose(); }
   });
@@ -234,8 +234,8 @@ describe("query results (GH #726)", () => {
       document.dispatchEvent(new KeyboardEvent("keydown", { key, ctrlKey: key === "x", metaKey: key === "x", bubbles: true, cancelable: true }));
       await vi.waitFor(() => expect(doc.byId.hit).toBeUndefined());
       expect(doc.byId["hit-kid"]).toBeUndefined();
-      expect(pageByName("Src")!.roots).toEqual(["before"]);
-      expect(pageByName("Host")!.roots).toEqual(["query", "after"]);
+      expect(loadedPage("Src")!.roots).toEqual(["before"]);
+      expect(loadedPage("Host")!.roots).toEqual(["query", "after"]);
       expect(doc.byId.query.raw).toBe("{{tine-query @block}}");
     } finally { dispose(); disposeKeys(); }
   });
@@ -257,7 +257,7 @@ describe("query results (GH #726)", () => {
       editor.keydown({ key: "Backspace", bubbles: true, cancelable: true });
       await Promise.resolve();
       expect(doc.byId.query.raw).toBe("{{tine-query @block}}");
-      expect(pageByName("Host")!.roots).toEqual(["query", "after"]);
+      expect(loadedPage("Host")!.roots).toEqual(["query", "after"]);
       expect(doc.byId.query.children).toEqual([]);
     } finally { dispose(); disposeKeys(); }
   });
@@ -290,7 +290,7 @@ describe("block embeds (GH #726 sweep)", () => {
   });
 
   it("a child inside the embed opens its own menu, not the embed host's", async () => {
-    const { root, dispose } = mount(() => <For each={pageByName("HostPage")!.roots}>{(id) => <Block id={id} />}</For>);
+    const { root, dispose } = mount(() => <For each={loadedPage("HostPage")!.roots}>{(id) => <Block id={id} />}</For>);
     try {
       rightClick(await embedded(root, "kid"));
       expect(contextMenu()).toMatchObject({ kind: "block", blockId: "kid" });
@@ -300,7 +300,7 @@ describe("block embeds (GH #726 sweep)", () => {
   // D-20261030-EMB restores GH #514 (0.8), which beta.1's GH #726 had reversed:
   // the one bullet of a whole-block embed is the host's on this page.
   it("the embedded root's menu belongs to the host (D-20261030-EMB, GH #514)", async () => {
-    const { root, dispose } = mount(() => <For each={pageByName("HostPage")!.roots}>{(id) => <Block id={id} />}</For>);
+    const { root, dispose } = mount(() => <For each={loadedPage("HostPage")!.roots}>{(id) => <Block id={id} />}</For>);
     try {
       rightClick(await embedded(root, "target"));
       expect(contextMenu()).toMatchObject({ kind: "block", blockId: "host" });

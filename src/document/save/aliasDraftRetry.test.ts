@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { backend } from "../../interface/backend";
-import { loadFeed, pageByName, readUnsavedReport, resetStore, setRaw } from "../index";
+import { loadFeed, loadedPage, readUnsavedReport, resetStore, setRaw } from "../index";
 import { doc } from "../model";
 import { initParser } from "../../text/parse";
 import { setToasts } from "../../toasts";
@@ -74,7 +74,7 @@ describe("L9-05: alias draft landing whose owner settle returns false", () => {
   it("appends the draft to its owner only once when the first landing's publication is not proved", async () => {
     loadFeed([draft(["a"])]);
     const host = await bindTestHost();
-    const [first] = pageByName("Draft")!.roots;
+    const [first] = loadedPage("Draft")!.roots;
     const { disk, ownerSubmit } = ownerFile(host, ["owner"]);
     // The owner's first save is taken but its publication is not proved yet
     // (a save backoff on a disk error, REVIEW-3b-P2b F2): settle returns false.
@@ -88,10 +88,10 @@ describe("L9-05: alias draft landing whose owner settle returns false", () => {
     expect(raws(submittedPages(ownerSubmit, "Owner")[0])).toEqual(["owner", "a1"]);
     await new Promise((done) => setTimeout(done, 100));
     // The draft stays (its landing did not complete); the user edits it again.
-    expect(pageByName("Draft")).toBeDefined();
-    setRaw(pageByName("Draft")!.roots[0], "a2");
+    expect(loadedPage("Draft")).toBeDefined();
+    setRaw(loadedPage("Draft")!.roots[0], "a2");
     await vi.waitFor(() => expect(submittedPages(ownerSubmit, "Owner").length).toBeGreaterThanOrEqual(2), { timeout: 2000 });
-    await vi.waitFor(() => expect(pageByName("Draft")).toBeUndefined());
+    await vi.waitFor(() => expect(loadedPage("Draft")).toBeUndefined());
     // The owner must hold ONE copy of the draft (its current text), not two.
     expect(disk.raws).toEqual(["owner", "a2"]);
   });
@@ -99,7 +99,7 @@ describe("L9-05: alias draft landing whose owner settle returns false", () => {
   it("keeps a refused landing recoverable and retries with one current copy", async () => {
     loadFeed([draft(["a"])]);
     const host = await bindTestHost();
-    const [first] = pageByName("Draft")!.roots;
+    const [first] = loadedPage("Draft")!.roots;
     const { disk, ownerSubmit } = ownerFile(host, ["owner"]);
     const accept = ownerSubmit.getMockImplementation()!;
     let refusing = true;
@@ -113,7 +113,7 @@ describe("L9-05: alias draft landing whose owner settle returns false", () => {
     expect((await readUnsavedReport()).entries.some((entry) => entry.name === "Draft")).toBe(true);
     refusing = false;
     setRaw(first, "a2");
-    await vi.waitFor(() => expect(pageByName("Draft")).toBeUndefined(), { timeout: 2000 });
+    await vi.waitFor(() => expect(loadedPage("Draft")).toBeUndefined(), { timeout: 2000 });
     expect(disk.raws).toEqual(["owner", "a2"]);
   });
 });

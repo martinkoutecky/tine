@@ -7,11 +7,9 @@
 // IPC path used, which `./ast.ts` mirrors 1:1 — so `JSON.parse` yields `Block[]`
 // with zero re-verification.
 //
-// Loading: the wasm bytes are base64-inlined in ./wasm/lsdoc_wasm_bytes.ts and
-// handed to the wasm-bindgen glue's async init as an explicit buffer — NO fetch,
-// so it works under Tauri's custom protocol and offline. `initParser()` is awaited
-// once at app boot. Main awaits it; Capture paints its seeded empty editor while
-// initialization is pending, deferring structural identity reads until ready.
+// Production loads the pinned binary beside this chunk. Other builds
+// keep explicit bytes, including the self-contained published viewer.
+declare const __TINE_PARSER__: { name: string; integrity: string };
 
 import { createSignal } from "solid-js";
 import init, { parse_block_bundle_json, parse_inline_json, edit_block_regions_json, editor_text_json, editor_offset_of_raw, raw_byte_of_editor, editor_text_join, editor_text_join_session, block_may_have_logbook, hide_policy_hides, outline_apply_json, outline_reads_json, outline_fits, paste_ids_json, paste_outline_json, removal_refs_json, lsdoc_tag, __tineReinstantiate } from "../interface/wasm/lsdoc_wasm.js";
@@ -36,7 +34,10 @@ let initPromise: Promise<void> | null = null;
 export function initParser(): Promise<void> {
   if (ready()) return Promise.resolve();
   if (!initPromise) {
-    initPromise = init({ module_or_path: base64ToBytes(WASM_B64) })
+    const bytes = import.meta.env.MODE === "production"
+      ? fetch(new URL(__TINE_PARSER__.name, import.meta.url), { integrity: __TINE_PARSER__.integrity, redirect: "error" }).then(r => r.arrayBuffer())
+      : base64ToBytes(WASM_B64);
+    initPromise = init({ module_or_path: bytes })
       .then(() => {
         setReady(true);
         // DOM marker so verification (and a human) can confirm the wasm parser is

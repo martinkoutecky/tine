@@ -13,7 +13,7 @@
 // any raw → lookup → hit (backend-known) or one parse (novel).
 import { tags as namesTags } from "../names";
 import { parseBlock, parsedOwnNumbered, parsedPropertiesOf, renderPlanningOf } from "./parse";
-import { propertyKeyNorm } from "../propertyKey";
+import { propertiesByIdentity } from "./propertyKey";
 import { DONE_MARKERS } from "../markers";
 import type { Block, Format, Inline } from "./ast";
 import { facetKey as keyOf, seededFacetsOf } from "./seededFacets";
@@ -101,8 +101,7 @@ function headingPropertyState(properties: readonly [string, string][]): {
   level: number | null;
   auto: boolean;
 } {
-  const value = properties
-    .find(([key]) => propertyKeyNorm(key) === "heading")?.[1]
+  const value = propertiesByIdentity(properties).get("heading")?.[1]
     ?.trim()
     .toLowerCase();
   return {

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ensurePagePropertyOnKeyPage, flushPage, pageByName, readPageProperty, resetStore } from "..";
+import { ensurePagePropertyOnKeyPage, flushPage, loadedPage, readPageProperty, resetStore } from "..";
 import { setDoc } from "../model";
 import { loadSingle } from "../workingSet";
 import { backend } from "../../interface/backend";
@@ -46,6 +46,6 @@ describe("property declaration write door", () => {
     resetStore();
     resolve(null);
     await expect(pending).rejects.toThrow("graph changed");
-    expect(pageByName("cost")).toBeUndefined();
+    expect(loadedPage("cost")).toBeUndefined();
   });
 });

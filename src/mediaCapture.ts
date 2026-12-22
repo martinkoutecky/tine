@@ -9,6 +9,7 @@ import { DESKTOP_RECORDING_MAX_BYTES } from "./interface/wasm/lsdoc_wasm_bytes";
 export const [isRecordingAudio, setRecordingAudio] = createSignal(false);
 
 export const DESKTOP_RECORDING_MAX_MS = 30 * 60 * 1000;
+const RECORDING_LIMIT_ERROR = `recording exceeded the ${DESKTOP_RECORDING_MAX_BYTES / 2 ** 20} MiB limit`;
 
 type DesktopRecordingCallbacks = {
   complete: (bytes: Uint8Array, mime: string, limited: boolean) => void | Promise<void>;
@@ -49,13 +50,9 @@ async function finishDesktopRecording(session: DesktopRecordingSession): Promise
   if (session.cancelled) return;
   try {
     const blob = new Blob(chunks, { type: session.recorder?.mimeType ?? "" });
-    if (blob.size > DESKTOP_RECORDING_MAX_BYTES) {
-      throw new Error("recording exceeded the 32 MiB limit");
-    }
+    if (blob.size > DESKTOP_RECORDING_MAX_BYTES) throw new Error(RECORDING_LIMIT_ERROR);
     const bytes = new Uint8Array(await blob.arrayBuffer());
-    if (bytes.byteLength > DESKTOP_RECORDING_MAX_BYTES) {
-      throw new Error("recording exceeded the 32 MiB limit");
-    }
+    if (bytes.byteLength > DESKTOP_RECORDING_MAX_BYTES) throw new Error(RECORDING_LIMIT_ERROR);
     if (bytes.byteLength) {
       await session.callbacks.complete(bytes, blob.type, session.limited);
     }

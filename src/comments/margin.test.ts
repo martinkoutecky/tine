@@ -5,7 +5,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { initParser, blockRegions } from "../text/parse";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
-import { pageByName } from "../document/model";
+import { loadedPage } from "../document/model";
 import type { BlockDto } from "../types";
 import { isCommentId, marginColumnWidth, marginNext, marginPrev, outlineNext, outlinePrev, MARGIN_COLUMN_MAX, MARGIN_COLUMN_MIN, stackThreads, threadRootOf } from "./margin";
 import { commentsFirst, nextVisible, prevVisible } from "../document";
@@ -98,10 +98,10 @@ describe("inline comments sit right under their block (MARGIN-POS, GH #110)", ()
 describe("which blocks belong in the margin", () => {
   it("finds comments anywhere on the page and nothing on a page without them", () => {
     load([block("p", "plain"), block("q", "parent", [block("r", "reply-less child")])]);
-    expect(hasComment(pageByName("M")!.roots)).toBe(false);
+    expect(hasComment(loadedPage("M")!.roots)).toBe(false);
     resetStore();
     load([block("p", "plain"), block("q", "parent text", [block("c", "a comment\ntine.quote:: parent")])]);
-    expect(hasComment(pageByName("M")!.roots)).toBe(true);
+    expect(hasComment(loadedPage("M")!.roots)).toBe(true);
     expect(isCommentId("c", "md")).toBe(true);
     expect(isCommentId("q", "md")).toBe(false);
   });

@@ -514,7 +514,11 @@ impl<'a> PagePlan<'a> {
                 if let Some(plan) = orphan_of {
                     self.check_orphan_asset(section, file, plan)?;
                 }
-                if file.as_str().starts_with("logseq/.tine-trash/") {
+                // The earlier Tine's trash only: a pull applies a deletion made in Logseq's own `TRASH_REL`.
+                let folder = file.as_str().rsplit_once('/').map_or("", |(dir, _)| dir);
+                if crate::write_door::is_trash_rel(folder)
+                    && !folder.starts_with(crate::write_door::TRASH_REL)
+                {
                     return Err(Why::Refused(Refusal::InvalidTarget(file.as_str().into())));
                 }
                 let opaque_rev = self.oversized_page_rev(file, expected)?;

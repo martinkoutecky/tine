@@ -24,6 +24,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - Block references use the first nonblank ID, including IDs in Markdown property drawers. Editing a block refuses a replacement that would erase its ID rows (REG-BLOCK-ID-ROWS).
 - Carrying unfinished tasks into a journal day that had no file yet now refuses (leaving tasks untouched) if another writer creates that day's file before the carry admits it.
 - A plain click on **Journals** now brings forward an existing background Journals tab in another pane and focuses that pane, matching modified Journals clicks.
+- A site made with live export or query export now contains the block parser as a file, `app/assets/parser-….wasm`. The web host has to serve it like the site's other files.
+- When a graph cannot be loaded, the message gives the reason in words instead of an internal value.
+- Git sync and **Turn off line-ending conversion for this repository** now refuse a graph that is not its repository's top folder with the same explanation as pulling does.
 - Sync conflict union on linkable properties (such as `tags::`) now trims plain members like Logseq, preserves link targets such as `[[x,y]]`, and skips incoming `#tag`/`[[link]]` spellings already present in mine.
 - Reopening the open graph or starting with another path spelling of the remembered graph now treats it as the same graph instead of closing windows or clearing the sidebar, recents, and tabs.
 - Desktop clipboard image paste now encodes PNG bytes losslessly in Rust within the decoder and asset byte limits.
@@ -35,6 +38,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - Static sheet export now applies host query properties written with capitals (such as `Tine.View::` and `Tine.Columns::`), matching the app.
 - Opening an external link now hands the operating system the parsed, normalised URL rather than raw text, and refuses web addresses that do not parse as a URL. Web and mail links written in another case or with white space before the scheme (`HTTP://…`, ` https://…`, `http:example.com`, `MAILTO:…`) open, as in Logseq; a `FILE:///…` link opens like `file:///…` (directly inside the graph, after the outside-file prompt outside it); and the prompt for another app's link shows the URL that app receives.
 - Renaming a page used as a property key to a key Logseq's parser cannot read back (such as `a(b`, `x,y`, `#x`, or `End` in an Org file) leaves that key unchanged, as adding such a property already refuses it.
+- Renaming a page now writes a plain `#tag` whenever Tine reads the new name whole, as picking a tag and Logseq do: renaming to `c++` or `📚Books` gives `#c++` and `#📚Books`, not `#[[c++]]` and `#[[📚Books]]`. A name that starts with `+` is always written in brackets, and so is a tag inside a query whenever the query would not read the plain one whole (`{{query #[[c++]]}}`).
+- A journal is no longer listed as an alias of itself when Tine cannot read its title as a date.
 - `tine export query` now accepts only hyphenated block UUIDs (bare or wrapped as `((UUID))`), matching block links and references, and keeps the typed case.
 - Pasting Org outlines now keeps `:PROPERTIES:` drawers, `:LOGBOOK:` / planning lines, and column-0 body lines attached to their headline instead of splitting them into separate blocks.
 - Property-key validation in the properties panel and page-property writer now follows Logseq's property-name rule (allowing keys such as `a+b` and `a'b`, refusing `#tag`, `a;b`, `a/b/c`, `a/2`, and refusing `end` or spaces in Org), and prepending a page property or folding a CRLF block preserves CRLF line endings.
@@ -84,6 +89,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - Global search does less work on graphs with many page headers: it skips simple property lists with numbers or commas (such as `tags:: tag1,tag2`) that do not contain the searched word, when the search is a word of plain letters.
 
 ### Fixed
+- **Copy image** on a very large photo (its PNG over 16 MB) no longer leaves a clipboard that answers nothing, on Linux under X11 or its fallback. Such a photo is now copied as a file only; smaller ones still copy as a file and as an image.
+- The **Keep Quick Capture ready** switch no longer shows, or turns up in the settings search, on Android and iOS, which have no Quick Capture window.
 - After leaving a page right after a scroll and coming back, you are at the place you left, not at the one before the scroll. Coming back also finds the right offset after the page grew and the cards of every column in view on a board.
 - A page that changes while your finger is on it no longer jumps when you let go.
 - Opening a task that a query or Scheduled & Deadline above also shows and pressing Escape no longer jumps to the other copy (GH #944).
@@ -101,8 +108,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - While an input method or voice keyboard is still composing, the text on screen is now saved as you go, like typed text. Before, it was saved only when the keyboard finished or the editor closed, and could be lost (GH #767). Pasting while a word is still being composed no longer loses the pasted text.
 - On Android, text that a keyboard or dictation app copies and pastes in one step is no longer lost (internal: UI-GH767-PASTE-DURING-COMPOSITION).
 - On Android, the last word composed just before a pasted image, a pasted link or text pasted as plain text arrives in the block is no longer lost. After "Paste as link" the word stays and no link is made, as when you type meanwhile (internal: UI-GH767-PASTE-DURING-COMPOSITION).
-- Ticking a task or editing a field in a query or in Linked References never changes a different block when the page was changed outside Tine a moment before. This does not yet cover a scheduled or deadline picker that was already open (UI-RESULT-ROW-OUTLINE).
-- Leaving a sheet's page, closing its sidebar card, or removing the embed that shows it now clears its cell selection. Two cases still keep it: a block that holds two different embeds, and an embed in a page's header property. Delete, paste or typing could still change the sheet you had left (internal UI-SHEET-DEPARTURE).
+- Ticking a task or editing a field in a query or in Linked References never changes a different block when the page was changed outside Tine a moment before. An open Scheduled or Deadline date picker follows its block, or refuses and says why (UI-RESULT-ROW-OUTLINE).
+- After a page changes outside Tine, a selection stays on the blocks you chose. If one can no longer be identified, or something arrives between them, nothing is selected, so no key acts on other blocks. After such an arrival, Shift+arrow or Shift+click starts a new range from where you began (UI-HELD-SELECTION).
+- A block menu that was open when its block changed elsewhere does nothing and says so. Moving the selection with the keyboard closes an open block menu (UI-HELD-SELECTION).
+- A key or paste in another window no longer acts on this window's selection (UI-HELD-SELECTION).
+- When a page changes outside Tine, queries, references and embeds that show only other pages are no longer read again because you had just edited those pages (UI-OUTSIDE-CHANGE-OWN-PAGES).
+- A page edited for a long time no longer uses more memory with every save: it keeps a small marker for the newest 4,096 saves, not for every one (UI-PAGE-OUTLINE-BOUND).
+- After a word composed with an input method or voice keyboard, page and tag suggestions use the block's current text. A page name just composed could be missing, and a removed one still offered (UI-IME-COMPLETION-TEXT).
+- Removing an embed ends the cell selection made in it, also in page properties; editing beside the embed keeps it (UI-SHEET-EMBED).
+- Typing over a selected cell of a sheet shown in an embed no longer loses the first character (UI-SHEET-EMBED-TYPING).
+- Leaving a sheet's page, closing its sidebar card, or removing the embed that shows it now clears its cell selection. Before, Delete, paste or typing could change the sheet you had left (internal UI-SHEET-DEPARTURE).
 - Releasing a column line after leaving the sheet's page no longer resizes that sheet or selects a place there to insert a column (internal UI-SHEET-DEPARTURE).
 - Pages left out of a published site no longer use up its limits on sheets. A graph with many private tables and boards could publish its public ones as plain outlines (internal REG-PRIVATE-SHEET-LIMIT).
 - Published sites and printed pages render `embed` and `namespace` macros written with capitals, such as `{{EMBED [[Page]]}}`, as the app does. They used to appear as raw text (internal REG-STATIC-MACRO-CASE).

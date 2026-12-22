@@ -7,7 +7,7 @@ import { LONG_PRESS_DELAY } from "../actions/longPress";
 import { contextMenu, closeContextMenu, openPageContextMenu } from "../ui";
 import { ContextMenu } from "../actions/ContextMenu";
 import { current } from "../navigation";
-import { pageByName } from "../document";
+import { loadedPage } from "../document";
 import { readFileSync } from "node:fs";
 import { backend } from "../interface/backend";
 import { initHoverPreviewSettings } from "../prefs/hoverPreviewSettings";
@@ -41,8 +41,8 @@ it.each(["[[Tine]]", "#Tine"])("GH #655: holding %s keeps preview and page actio
     expect(document.querySelector(".peek-popup")).not.toBeNull();
     // The editable preview (D-20261023-VQ) loads its source page; the shared
     // builder is compared in that same state.
-    for (let i = 0; i < 40 && !pageByName("Tine"); i++) await vi.advanceTimersByTimeAsync(25);
-    expect(pageByName("Tine")).toBeTruthy();
+    for (let i = 0; i < 40 && !loadedPage("Tine"); i++) await vi.advanceTimersByTimeAsync(25);
+    expect(loadedPage("Tine")).toBeTruthy();
     openPageContextMenu(40, 40, "Tine");
     const expected = actionIds();
     expect(expected).toContain("open-sidebar");

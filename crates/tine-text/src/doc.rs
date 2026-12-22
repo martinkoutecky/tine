@@ -639,15 +639,6 @@ pub(crate) fn read_document(
     layout: bool,
 ) -> (Document, Option<SerializeOpts>) {
     let lf = normalize_line_endings(text);
-    if is_org && lf.trim_end_matches('\n').is_empty() {
-        return (
-            Document {
-                org: true,
-                ..Document::default()
-            },
-            None,
-        );
-    }
     let (page, document, _) = read_page_outline(text, &lf, is_org);
     let opts = (layout && !is_org)
         .then(|| SerializeOpts::of_page(&page, text, crate::org::trailing_newlines(&lf)));
@@ -684,10 +675,14 @@ pub fn read_native_page(text: &str, is_org: bool, mapped: bool) -> Outlined<'_> 
 }
 
 /// Read the outline and its document together, with the pre-block's line
-/// count. Markdown drops the pre-block's trailing blank lines. O(page bytes).
+/// count. Markdown drops the pre-block's trailing blank lines; an Org page of
+/// line breaks only has no pre-block. O(page bytes).
 fn read_page_outline(text: &str, lf: &str, is_org: bool) -> (crate::Layout, Document, usize) {
     let page = outline::page_or_preamble(text, lf, text_format(is_org));
     let mut pre = page.slots().first().map_or(page.read_lines(), |s| s.line);
+    if is_org && lf.trim_end_matches('\n').is_empty() {
+        pre = 0;
+    }
     while !is_org && pre > 0 && text[page.payload(pre - 1)].trim().is_empty() {
         pre -= 1;
     }

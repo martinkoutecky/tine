@@ -15,7 +15,7 @@ import { createEffect, createMemo, createRoot, createSignal, on } from "solid-js
 import { backend } from "./interface";
 import type { createPage, favoritesArrangementBlocks, favoritesArrangementPage } from "./document";
 import { graphConfig } from "./graphSession";
-import { GRAPH_CONFIG_DEFAULTS } from "./graphConfigDefaults.gen";
+import { FAVORITES_MARKER, GRAPH_CONFIG_DEFAULTS } from "./graphConfigDefaults.gen";
 import { changed, pageChangeKey } from "./changeKeys";
 import { seedGraphSignal, writeGraphSignal } from "./prefs/state";
 import { bindingOwner, readOwned, writeOwned } from "./owned";
@@ -26,7 +26,7 @@ import { pageIdentityKey } from "./pageIdentity";
 import { pushToast } from "./toasts";
 import type { BlockDto, Format, PageDto, PageKind } from "./types";
 import {
-  DEFAULT_FAVORITES_PAGE, FAVORITES_PAGE_PROPERTY, type FavItem, type FavLayout, type FavNode,
+  DEFAULT_FAVORITES_PAGE, type FavItem, type FavLayout, type FavNode,
   carriesArrangement, favoriteNode, blockFavoriteNode, itemKind, labelNode, layoutFromBlocks, layoutMembers,
   layoutToMarkdown, moveNode, nodeAt, uniqueGroupName, updateAt,
 } from "./favoritesLayout";
@@ -91,7 +91,7 @@ let ownWrites = 0;
  *  or an Org `#+` file property (og reads `tine.favorites:: true` in an .org
  *  file as body text, not a property). */
 const markerFor = (format: Format) =>
-  format === "org" ? `#+${FAVORITES_PAGE_PROPERTY}: true` : `${FAVORITES_PAGE_PROPERTY}:: true`;
+  format === "org" ? `#+${FAVORITES_MARKER}: true` : `${FAVORITES_MARKER}:: true`;
 /** The document door's page write, installed by graph.ts: document reaches
  *  this module through ui.ts, so a static import would close a cycle (I-11). */
 export interface FavoritesPageDoor {

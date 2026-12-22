@@ -12,7 +12,7 @@ import { editingId, endEdit, startEditing } from "../document/editorController";
 import { blockRegions, initParser, editBlock } from "../text/parse";
 import { node as docNode, resetStore, setRaw, setCollapsed, undo } from "../document";
 import { loadSingle } from "../document/workingSet";
-import { pageByName } from "../document/model";
+import { loadedPage } from "../document/model";
 import type { BlockDto, PageDto } from "../types";
 import { installKeybindings } from "../actions/keybindings";
 import { commentOnPaletteSelection, rememberEditorSelectionForPalette, submitReply } from "../comments/commentActions";
@@ -41,7 +41,7 @@ function mount(blocks: BlockDto[], edit?: string, format: "md" | "org" = "md"): 
   const root = document.createElement("div");
   document.body.appendChild(root);
   const dispose = render((): JSX.Element => (
-    <For each={pageByName(PAGE)?.roots ?? []}>{(id) => <Block id={id} />}</For>
+    <For each={loadedPage(PAGE)?.roots ?? []}>{(id) => <Block id={id} />}</For>
   ), root);
   // Existing card assertions now exercise the live popover reached by its chip.
   if (!edit) openCommentThread(root);

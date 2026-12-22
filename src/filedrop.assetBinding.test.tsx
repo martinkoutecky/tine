@@ -6,7 +6,7 @@ import { doc } from "./document/model";
 import { startEditing } from "./document/editorController";
 import { backend } from "./interface/backend";
 import { initParser } from "./text/parse";
-import { pageByName, resetStore } from "./document";
+import { loadedPage, resetStore } from "./document";
 import { loadSingle } from "./document/workingSet";
 import { installFileDrop } from "./filedrop";
 
@@ -26,7 +26,7 @@ afterEach(() => { vi.restoreAllMocks(); resetStore(); document.body.innerHTML = 
 it("binds the second file of a drop to the generation captured at drop time", async () => {
   loadSingle({ name: "Drop", title: "Drop", kind: "page", pre_block: null,
     blocks: [{ id: "drop-host", raw: "host", collapsed: false, children: [] }] });
-  expect(pageByName("Drop")?.roots).toContain("drop-host");
+  expect(loadedPage("Drop")?.roots).toContain("drop-host");
   const host = document.createElement("div"); host.dataset.blockId = "drop-host";
   Object.defineProperty(document, "elementFromPoint", { configurable: true, value: () => host });
   let generation = 1;
@@ -65,10 +65,10 @@ it.each(["main", "pane:split", "sidebar:item"])("%s drops land beside the target
   try {
     const dropped = drag.listener!({ payload: { type: "drop", paths: ["/tmp/photo.jpg"], position: { x: 1, y: 1 } } });
     const ta = maybeEditorIn(root)!; ta.input("host edited");
-    expect(pageByName("Drop")!.roots).toHaveLength(1); // data precedes reference
+    expect(loadedPage("Drop")!.roots).toHaveLength(1); // data precedes reference
     finish("saved.jpg"); await dropped;
     expect(doc.byId["drop-host"].raw).toBe("host edited");
-    expect(pageByName("Drop")!.roots.map(id => doc.byId[id].raw)).toEqual(["host edited", "![](../assets/saved.jpg)"]);
+    expect(loadedPage("Drop")!.roots.map(id => doc.byId[id].raw)).toEqual(["host edited", "![](../assets/saved.jpg)"]);
     expect(ta.value()).toBe("host edited");
   } finally { uninstall(); dispose(); }
 });

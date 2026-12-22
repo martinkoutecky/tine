@@ -4,7 +4,7 @@ import { expect, it, vi } from "vitest";
 vi.hoisted(() => Object.defineProperty(navigator, "platform", { configurable: true, value: "MacIntel" }));
 
 import { CAPTURE_SCRATCH_NAME } from "./captureSeed";
-import { pageByName } from "./document";
+import { loadedPage } from "./document";
 import { editorIn } from "./tests/editorDriver";
 import { mountCapture } from "./tests/captureApp";
 
@@ -18,7 +18,7 @@ vi.mock("@tauri-apps/api/window", () => ({
 // window has no history to go Back in).
 it("macOS Quick Capture: Option+Left/Right reach the editor and the title field unprevented", async () => {
   const host = await mountCapture();
-  await vi.waitFor(() => expect(pageByName(CAPTURE_SCRATCH_NAME)?.roots[0]).toBeDefined());
+  await vi.waitFor(() => expect(loadedPage(CAPTURE_SCRATCH_NAME)?.roots[0]).toBeDefined());
   const editor = await vi.waitFor(() => editorIn(host));
   editor.focus();
   const arrow = (key: "ArrowLeft" | "ArrowRight") => ({ key, code: key, altKey: true });

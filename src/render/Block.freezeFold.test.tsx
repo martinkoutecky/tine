@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { blockRegions, initParser } from "../text/parse";
 import { node, resetStore, tryFreezeGraphRewrite } from "../document";
 import { loadSingle } from "../document/workingSet";
-import { pageByName, setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
+import { loadedPage, setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
 import { bumpGraphEpoch } from "../graphSession";
 import { editingId, endEdit, startEditing } from "../document/editorController";
 import { editorIn, type EditorKind } from "../tests/editorDriver";
@@ -231,7 +231,7 @@ describe("fold and read-only freshness across graph-rewrite freeze and anchor mo
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
       return this.classList.contains("comment-surface") ? 1400 : 0;
     });
-    const dispose = render(() => <CommentSurface page={pageByName("CommentFreeze")}><BlockList ids={["p"]} /></CommentSurface>, host);
+    const dispose = render(() => <CommentSurface page={loadedPage("CommentFreeze")}><BlockList ids={["p"]} /></CommentSurface>, host);
     try {
       const draft = host.querySelector<HTMLTextAreaElement>("textarea.comment-reply-draft")!;
       expect(draft).not.toBeNull();

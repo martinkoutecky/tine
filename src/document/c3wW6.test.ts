@@ -3,7 +3,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { initParser } from "../text/parse";
 import { backend } from "../interface/backend";
-import { flushAll, isDirty, loadFeed, moveBlocksRelative, pageByName, pasteClipboardPayload, resetStore, setRaw, undo } from "./index";
+import { flushAll, isDirty, loadFeed, moveBlocksRelative, loadedPage, pasteClipboardPayload, resetStore, setRaw, undo } from "./index";
 import { doc } from "./model";
 import { depthOf } from "./tree";
 import { reloadPage } from "./workingSet";
@@ -21,7 +21,7 @@ const block = (id: string, raw: string, children: BlockDto[] = []): BlockDto => 
 const page = (name: string, blocks: BlockDto[], rev = `r1-${name}`): PageDto & { id: string; rev: string } => ({
   id: `pages/${name}.md`, name, title: name, kind: "page", pre_block: null, rev, blocks, format: "md",
 });
-const raws = (name: string) => pageByName(name)?.roots.map((id) => doc.byId[id].raw) ?? [];
+const raws = (name: string) => loadedPage(name)?.roots.map((id) => doc.byId[id].raw) ?? [];
 const maxDepth = () => Math.max(...Object.keys(doc.byId).map(depthOf));
 
 function chainDto(levels: number, base: number): BlockDto {

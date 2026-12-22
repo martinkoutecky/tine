@@ -995,7 +995,7 @@ pub trait tine_names::rename::QueryMacros: core::marker::Sync + core::panic::unw
 pub fn tine_names::rename::QueryMacros::check_argument(&self, &str, &str, &tine_config::date::JournalFormat) -> bool
 pub fn tine_names::rename::QueryMacros::in_query_macro(&self, &str, &core::ops::range::Range<usize>) -> bool
 pub fn tine_names::rename::QueryMacros::page_names(&self, &str, &tine_text::block_regions::BlockRegions, bool, &tine_config::date::JournalFormat) -> alloc::vec::Vec<tine_names::rename::QueryMacroPages>
-pub fn tine_names::rename::QueryMacros::respell_operand(&self, &str, &str, &str) -> alloc::string::String
+pub fn tine_names::rename::QueryMacros::respell_operand(&self, &str, &str, &str, &str) -> alloc::string::String
 pub fn tine_names::rename::bracket_name(&str, bool) -> core::option::Option<alloc::string::String>
 pub fn tine_names::rename::emit_tag(&str, tine_names::rename::TagForm, bool) -> core::option::Option<alloc::string::String>
 pub fn tine_names::rename::file_stem_spelling(&str, &str, tine_config::FileNameFormat) -> core::option::Option<alloc::string::String>
@@ -1010,7 +1010,6 @@ pub fn tine_names::rename::reference_spelling(&str, core::ops::range::Range<usiz
 pub fn tine_names::rename::release_alias_line(&str, bool, &str) -> core::option::Option<tine_names::rename::AliasLineEdit>
 pub fn tine_names::rename::retained_inner<T>(core::ops::range::Range<usize>, usize, impl core::iter::traits::iterator::Iterator<Item = (core::ops::range::Range<usize>, T)>) -> impl core::iter::traits::iterator::Iterator<Item = (core::ops::range::Range<usize>, T)>
 pub fn tine_names::rename::select_source(&tine_names::Inventory<'_>, &str, core::option::Option<&str>) -> core::result::Result<core::option::Option<tine_names::identity::PageId>, tine_names::target::Refusal>
-pub fn tine_names::rename::tag_for(&str) -> alloc::string::String
 pub mod tine_names::target
 pub enum tine_names::target::Deletion<'a>
 pub tine_names::target::Deletion::ConfirmedJournal

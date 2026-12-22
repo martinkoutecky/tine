@@ -1,7 +1,7 @@
 import { editorIn } from "../tests/editorDriver";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { For, Show } from "solid-js";
-import { pageByName } from "../document";
+import { loadedPage } from "../document";
 import { doc } from "../document/model";
 import { installPageContent, loadSingle } from "../document/workingSet";
 import { editingId, startEditing } from "../document/editorController";
@@ -33,7 +33,7 @@ const NAME = "Carry";
 function mountOutline() {
   // Keyed on the page object, as the app's outline remounts on a replacement.
   return mount(() => (
-    <Show when={pageByName(NAME)} keyed>
+    <Show when={loadedPage(NAME)} keyed>
       {(p) => <For each={p.roots}>{(id) => <Block id={id} />}</For>}
     </Show>
   ));

@@ -201,6 +201,8 @@ gdkwayland-sys = { version = "0.18.2", features = ["v3_24_22"] }
 # while the single-instance plugin forwards `--capture`. XInitThreads must run
 # before any GTK/Xlib call or XCB can abort the short-lived forwarder.
 x11 = { version = "2.21.0", features = ["xlib"] }
+# The X server's request limit, which bounds a copied image; clipboard-rs already locks this version.
+x11rb = "0.13.2"
 # SIGKILL WebKitGTK's helper subprocesses at quit so they don't run their GL/EGL
 # driver atexit teardown (which double-frees → SIGABRT coredump on many Mesa/driver
 # combos). See platform::kill_webkit_children and GH #28.

@@ -8,7 +8,7 @@ import { cellSel } from "../actions";
 import { blockRegions, initParser } from "../text/parse";
 import { isDirty, node as docNode, resetStore, undo } from "../document";
 import { loadSingle } from "../document/workingSet";
-import { pageByName } from "../document/model";
+import { loadedPage } from "../document/model";
 import type { BlockDto } from "../types";
 import { Block } from "../render/BlockView";
 import { RenderedSelectionToolbar } from "../render/RenderedSelectionToolbar";
@@ -63,7 +63,7 @@ function mountPage(surfaces = 1) {
   return mount(() => (
     <>
       <For each={Array.from({ length: surfaces })}>{() => (
-        <div class="surface"><For each={pageByName("Sel")?.roots ?? []}>{(id) => <Block id={id} />}</For></div>
+        <div class="surface"><For each={loadedPage("Sel")?.roots ?? []}>{(id) => <Block id={id} />}</For></div>
       )}</For>
       <RenderedSelectionToolbar onComment={(live) => { const held = captureRenderedCommentSelection(live); if (held) openSelectedComment(held); }} />
     </>

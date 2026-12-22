@@ -11,12 +11,13 @@ import { fromFile, fromRow, isGuide, matches, resolveMissingTarget } from "../na
 import { t, msg } from "../i18n";
 import { reportUiFailure } from "../uiFailure";
 import { For, Show, batch, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, useContext, type JSX } from "solid-js";
-import { admitRead, emptyPage, mainPages, pageByName, loadFeed, appendFeed, loadRoutedPage, setFeedExtender, pageAliasNames, readPageProperties, readPageProperty, setPageProperty, appendToTodayJournal, ensureEmptyBlock, insertEmptyChildBlock, promotePagePreamble, beginPageHeaderEdit, pageHeaderProperties, isBlockMoving, isDirty, isSaving, installPageIdentityNavigation, type FeedPage, node as docNode, feedNames, isLoaded, loadedDayDestination, loadedPage, pinPageWhileDrafting, journalFeedTarget, isConflicted, loadedPageByPath, pageEditable, pageReadOnly, pageLoadRefusalMessage, reportPageLoadRefusal, onHostPageReady, type PageLoadRefusal, editingId, endEditForSurface, startEditing } from "../document";
+import { admitRead, emptyPage, mainPages, loadFeed, appendFeed, loadRoutedPage, setFeedExtender, pageAliasNames, readPageProperties, readPageProperty, setPageProperty, appendToTodayJournal, ensureEmptyBlock, insertEmptyChildBlock, promotePagePreamble, beginPageHeaderEdit, pageHeaderProperties, isBlockMoving, isDirty, isSaving, installPageIdentityNavigation, type FeedPage, node as docNode, feedNames, isLoaded, loadedDayDestination, loadedPage, pinPageWhileDrafting, journalFeedTarget, isConflicted, loadedPageByPath, pageEditable, pageReadOnly, pageLoadRefusalMessage, reportPageLoadRefusal, onHostPageReady, type PageLoadRefusal, editingId, endEditForSurface, startEditing } from "../document";
 import { isFavorite, toggleFavorite, openPageContextMenu, carryDays, showCarryButtons, contextMenu, renamePageInNavigation, removeDeletedFileFromNavigation, pageActions } from "../ui";
 import { graphConfig, graphEpoch, graphMeta } from "../graphSession";
 import { graphConfigUnreadable } from "../graphConfig";
 import { changed } from "../changeKeys";
-import { EXPORTS_MARKER, JOURNAL_SECTIONS_MARKER, hasMarker } from "../tineKeys";
+import { EXPORTS_MARKER, JOURNAL_SECTIONS_MARKER } from "../graphConfigDefaults.gen";
+import { hasMarker } from "../tineKeys";
 import { captureBinding, clearOnBindingInvalidated, graphScopedSignal } from "../binding";
 import { graphOwner, latestOwner, readOwned, type Owner } from "../owned";
 import { ownSelectionSurface, paneSurface, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, registerOutlineBlankZone, takeTextPress, focusPageTrailing, shouldOpenTextContextMenu } from "../actions";
@@ -807,8 +808,7 @@ function ZoomedView(props: { id: string }): JSX.Element {
   const pageName = () => docNode(props.id)?.page ?? "";
   // GH #845: zooming into a comment (a link, a search result) shows a hidden margin.
   createEffect(() => revealCommentMarginFor(props.id));
-  const pageKind = () => loadedPage(pageName())?.kind ?? "page";
-  const pageTarget = () => pageTargetFromFeedPage(pageByName(pageName()) ?? { name: pageName(), kind: pageKind() });
+  const pageTarget = () => pageTargetFromFeedPage(loadedPage(pageName()) ?? { name: pageName(), kind: "page" });
   const editSurface = () => paneSurface(pane.paneId);
   const scope = { get roots() { return [props.id]; }, get forceExpandedRoot() { return props.id; } };
   const owner = createOutlineOwner({ surface: editSurface(), scope });
@@ -854,7 +854,7 @@ function ZoomedView(props: { id: string }): JSX.Element {
             when collapsed on the parent page, without mutating collapsed::.
             Descendants still honor their own individual collapse state. */}
         <OutlineScopeContext.Provider value={scope}><OutlineBlankOwner.Provider value={owner}>
-          <CommentSurface main page={pageByName(pageName())} roots={[props.id]}><Block id={props.id} forceExpanded /></CommentSurface>
+          <CommentSurface main page={loadedPage(pageName())} roots={[props.id]}><Block id={props.id} forceExpanded /></CommentSurface>
         </OutlineBlankOwner.Provider></OutlineScopeContext.Provider>
       </div>
       <Show when={pageEditable(pageName())}>

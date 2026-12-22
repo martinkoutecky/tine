@@ -3,7 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { For, type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import { initParser } from "../text/parse";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { startEditing } from "../document/editorController";
@@ -53,7 +53,7 @@ describe("fenced-code language completion (GH #94)", () => {
     loadSingle(page("```js"));
     startEditing("code", 5);
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Code")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("Code")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
 
     try {
@@ -73,7 +73,7 @@ describe("fenced-code language completion (GH #94)", () => {
     loadSingle(page("/code"));
     startEditing("code", "/code".length);
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Code")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("Code")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
 
     try {
@@ -102,7 +102,7 @@ describe("fenced-code language completion (GH #94)", () => {
     loadSingle(page("/code"));
     startEditing("code", "/code".length);
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Code")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("Code")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
 
     try {

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { ConflictBar } from "./ConflictBar";
-import { conflicts, isDirty, loadFeed, node, pageByName, resetStore } from "../document";
+import { conflicts, isDirty, loadFeed, node, loadedPage, resetStore } from "../document";
 import { backend } from "../interface/backend";
 import { endEdit } from "../document/editorController";
 import { current } from "../navigation";
@@ -97,7 +97,7 @@ it("GH #541: a conflict whose file was deleted on disk offers the whole-page cho
   expect(discard).toHaveBeenCalledOnce();
   // The page is what a missing file shows: no file, none of the dropped text,
   // nothing left to save (so nothing recreates the deleted file).
-  const page = pageByName("Gone");
+  const page = loadedPage("Gone");
   expect(baseRevFor("Gone")).toBeNull();
   expect(page?.roots.map((id) => node(id)?.raw)).not.toContain("mine");
   expect(isDirty("Gone")).toBe(false);

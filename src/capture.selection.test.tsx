@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { backend } from "./interface/backend";
 import { CAPTURE_SCRATCH_NAME } from "./captureSeed";
-import { insertOutlineAfter, node, pageByName, setRaw } from "./document";
+import { insertOutlineAfter, node, loadedPage, setRaw } from "./document";
 import { selectedIds, topSelected } from "./actions";
 import { endEdit } from "./document/editorController";
 import { mountCapture } from "./tests/captureApp";
@@ -15,7 +15,7 @@ it("copies the clicked outline in Capture", async () => {
   const writeRich = vi.spyOn(backend(), "writeRich").mockResolvedValue(undefined);
   const host = await mountCapture();
   const first = await vi.waitFor(() => {
-    const id = pageByName(CAPTURE_SCRATCH_NAME)?.roots[0];
+    const id = loadedPage(CAPTURE_SCRATCH_NAME)?.roots[0];
     expect(id).toBeDefined();
     return id!;
   });
@@ -25,8 +25,8 @@ it("copies the clicked outline in Capture", async () => {
     { raw: "Second capture", children: [{ raw: "Nested capture", children: [] }] },
     { raw: "Third capture", children: [] },
   ]);
-  const third = pageByName(CAPTURE_SCRATCH_NAME)!.roots[2];
-  const expectedRoots = [...pageByName(CAPTURE_SCRATCH_NAME)!.roots];
+  const third = loadedPage(CAPTURE_SCRATCH_NAME)!.roots[2];
+  const expectedRoots = [...loadedPage(CAPTURE_SCRATCH_NAME)!.roots];
   const press = (key: string) => {
     const event = new KeyboardEvent("keydown", { key, ctrlKey: true, bubbles: true, cancelable: true });
     document.body.dispatchEvent(event);

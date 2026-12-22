@@ -978,6 +978,22 @@ fn a_file_scheme_in_any_spelling_is_the_local_path_route() {
 }
 
 #[test]
+fn a_file_call_says_nothing_or_one_of_the_three_link_purposes() {
+    let read = |v| serde_json::from_value::<Option<Purpose>>(v).map(Option::unwrap_or_default);
+    for (word, purpose) in [
+        (serde_json::Value::Null, Purpose::Settings),
+        ("link".into(), Purpose::Link),
+        ("link-agreed".into(), Purpose::LinkAgreed),
+        ("link-agreed-remember".into(), Purpose::LinkAgreedRemember),
+    ] {
+        assert_eq!(read(word).unwrap(), purpose);
+    }
+    for other in ["settings", "", "Link", "other"] {
+        assert!(read(other.into()).is_err(), "{other}");
+    }
+}
+
+#[test]
 fn the_ask_wire_is_the_exact_token_the_frontend_decodes() {
     // src/fileConsentWire.ts recognizes only this shape: sorted keys, no spaces.
     let ask = Admit::Ask {

@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { initParser } from "../text/parse";
-import { blockProperty, pageByName, resetStore, setCollapsed, undo } from "../document";
+import { blockProperty, loadedPage, resetStore, setCollapsed, undo } from "../document";
 import { hasSelection } from "../actions";
 import { ensurePageLoaded, loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
@@ -97,7 +97,7 @@ function mountPageBlocks(): { root: HTMLDivElement; dispose: () => void } {
   const root = document.createElement("div");
   document.body.appendChild(root);
   const dispose = render(() => (
-    <For each={pageByName("Fixture")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+    <For each={loadedPage("Fixture")?.roots ?? []}>{(id) => <Block id={id} />}</For>
   ), root);
   return { root, dispose };
 }

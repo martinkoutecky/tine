@@ -4,7 +4,7 @@ import { For, type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import { startEditing } from "../document/editorController";
 import { initParser } from "../text/parse";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { applyConfigDerivedState } from "../graph";
@@ -79,7 +79,7 @@ describe("/Today slash command (GH #220)", () => {
     loadSingle(page("/today"));
     startEditing("today-host", 6);
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Slash today")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("Slash today")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
 
     try {

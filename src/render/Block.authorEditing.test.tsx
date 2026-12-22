@@ -7,7 +7,7 @@ import { blockRegions, initParser } from "../text/parse";
 import { facetsOf } from "../text/facets";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
-import { pageByName, resetStore, undo } from "../document";
+import { loadedPage, resetStore, undo } from "../document";
 import { endEdit, startEditing } from "../document/editorController";
 import { closeContextMenu } from "../ui";
 import { bindTestHost } from "../document/host/wiring.test.support";
@@ -30,7 +30,7 @@ function mount(raw: string, format: "md" | "org" = "md") {
   loadSingle({ name: "Authors", title: "Authors", kind: "page", format, pre_block: null,
     blocks: [{ id: "p", raw, properties, collapsed: false, children: [] }] });
   const root = document.createElement("div"); document.body.append(root);
-  dispose = render(() => <><For each={pageByName("Authors")?.roots ?? []}>{id => <Block id={id} />}</For><ContextMenu /></>, root);
+  dispose = render(() => <><For each={loadedPage("Authors")?.roots ?? []}>{id => <Block id={id} />}</For><ContextMenu /></>, root);
   return root;
 }
 

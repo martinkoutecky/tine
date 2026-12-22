@@ -2748,6 +2748,7 @@ mod og_20d_guide_tests {
         for control in [
             "**Always ask before applying an external change**",
             "**Keep mine** / **Use disk version**",
+            "Selected blocks stay selected when Tine can still identify them",
             "Returning to Tine asks the watcher for a fresh pass",
             "grouped into one external revision",
             "`.git/`",

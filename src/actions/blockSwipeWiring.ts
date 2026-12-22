@@ -2,7 +2,7 @@ import { createEffect, onCleanup, untrack } from "solid-js";
 import { graphConfig } from "../graphSession";
 import { pageIdentityKey } from "../pageIdentity";
 import { block_reference_names } from "../interface/wasm/lsdoc_wasm.js";
-import { canIndentBlock, childIds, pageRoots, nextVisible, node as docNode, pageByName, pageEditable, threadRootOf } from "../document";
+import { canIndentBlock, childIds, pageRoots, nextVisible, formatForBlock, node as docNode, pageEditable, threadRootOf } from "../document";
 import { clearSelection, indentSelection, outdentSelection } from "./selection";
 import { attachBlockSwipe, swipeDisabledByTags, type BlockSwipeAction } from "./blockSwipe";
 import { selectAtPosition, type RowPosition } from "./embedRowHost";
@@ -69,7 +69,7 @@ export function wireBlockSwipe(row: HTMLElement, deps: BlockRowSwipeDeps): () =>
         (blockId) => {
           const block = docNode(blockId);
           if (!block) return [];
-          return swipeRefNames(block.raw, pageByName(block.page)?.format ?? "md");
+          return swipeRefNames(block.raw, formatForBlock(blockId));
         },
       ),
     editing: deps.editing,

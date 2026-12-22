@@ -1,5 +1,5 @@
 import { msg } from "./i18n";
-import { pageByName } from "./document";
+import { loadedPage } from "./document";
 import { applyCompletion, pageInsert, withRefCompletionSpace } from "./editor";
 import { journalTitle, parseJournalTitle, journalClock } from "./journal";
 import { captureAssetEditor, assetEditorIsCurrent } from "./assetLanding";
@@ -18,7 +18,7 @@ export function runJournalSlash(
   pageName: string,
   replaceTrigger: (text: string) => void,
 ): void {
-  const page = pageByName(pageName);
+  const page = loadedPage(pageName);
   const date = action === "thatday" ? page?.kind === "journal" ? parseJournalTitle(page.name) : null : journalClock.now();
   if (date && (action === "tomorrow" || action === "yesterday")) date.setDate(date.getDate() + (action === "tomorrow" ? 1 : -1));
   replaceTrigger(date ? pageInsert(journalTitle(date)) : "");

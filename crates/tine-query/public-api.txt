@@ -843,7 +843,7 @@ pub fn tine_query::print::PrintDialect::deserialize<__D>(__D) -> core::result::R
 pub fn tine_query::print::og_expressible(&tine_query::ir::Query, &tine_query::ir::ViewSettings, &tine_config::date::JournalFormat) -> bool
 pub fn tine_query::print::print_tql(&tine_query::ir::Query) -> alloc::string::String
 pub fn tine_query::print::query_print(&tine_query::ir::Query, &tine_query::ir::ViewSettings, tine_query::print::PrintDialect, bool, &tine_config::date::JournalFormat, fn(&str, &str) -> core::option::Option<alloc::vec::Vec<lsdoc::projection::Inline>>) -> core::result::Result<alloc::string::String, tine_query::ir::Diagnostic>
-pub fn tine_query::print::respell_page_operand(tine_query::FormFamily, &str, &str, impl core::ops::function::FnOnce(&str) -> alloc::string::String) -> alloc::string::String
+pub fn tine_query::print::respell_page_operand(tine_query::FormFamily, &str, &str, &str) -> alloc::string::String
 pub fn tine_query::print::sql_string(&str) -> alloc::string::String
 pub fn tine_query::print::word(&str) -> alloc::string::String
 pub mod tine_query::query_edn

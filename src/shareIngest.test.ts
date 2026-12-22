@@ -16,7 +16,7 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { backend } from "./interface/backend";
 import { bindTestHost, mailPage, type TestHost } from "./document/host/wiring.test.support";
 import { installDiskHost, type FakeDisk } from "./diskHost.test.support";
-import { resetStore, pageByName, node, appendToTodayJournal, deleteBlock, ensurePageLoaded, flushPage, resolveConflict, setRaw, moveBlocksRelative, applyLiveResolution, liveConflictDraft, isConflicted } from "./document";
+import { resetStore, loadedPage, node, appendToTodayJournal, deleteBlock, ensurePageLoaded, flushPage, resolveConflict, setRaw, moveBlocksRelative, applyLiveResolution, liveConflictDraft, isConflicted } from "./document";
 import { transferInProgress } from "./document/host/wiring";
 import { loadFeed, loadSingle } from "./document/workingSet";
 import { graphMeta, setGraphMeta } from "./graphSession";
@@ -263,7 +263,7 @@ it("after an Android share, opens its journal and reveals the last captured bloc
   share("b", "last capture");
   await ingestShares();
   expect(currentRouter().route()).toMatchObject({ kind: "page", name: day(), pageKind: "journal" });
-  const id = pageByName(day())!.roots.at(-1)!;
+  const id = loadedPage(day())!.roots.at(-1)!;
   expect(node(id).raw).toContain("last capture");
   const scroller = document.createElement("div");
   const block = document.createElement("div");
@@ -385,7 +385,7 @@ it("an identical block already on the journal is not mistaken for the item", asy
   await ingestShares();
   expect(shared("same words")).toHaveLength(2);
   expect(inbox.size).toBe(0);
-  expect(pageByName(day())!.roots.map((id) => node(id).raw).filter((raw) => raw.endsWith("same words"))).toHaveLength(2);
+  expect(loadedPage(day())!.roots.map((id) => node(id).raw).filter((raw) => raw.endsWith("same words"))).toHaveLength(2);
 });
 
 it("a crash after arming but before the append, then an edit of the journal, still appends the item (loss-free)", async () => {
@@ -474,12 +474,12 @@ it("keeps a share when its inserted block is removed before the host takes it", 
   share("a", "removed before save");
   const first = ingestShares();
   await started.promise;
-  const id = pageByName(day())!.roots.find(id => node(id).raw.endsWith("removed before save"));
+  const id = loadedPage(day())!.roots.find(id => node(id).raw.endsWith("removed before save"));
   if (id) deleteBlock(id);
   resume.resolve();
   await first;
   expect(id).toBeDefined();
-  expect(pageByName(day())?.roots).not.toContain(id);
+  expect(loadedPage(day())?.roots).not.toContain(id);
   expect(shareState()).toEqual({ disk: ["earlier note"], inbox: ["pending"], saves: 1, imports: 0, selections: 1 });
   await ingestShares();
   expect(shareState()).toEqual({ disk: ["earlier note"], inbox: ["pending"], saves: 1, imports: 0, selections: 2 });
@@ -498,7 +498,7 @@ it("keeps a failed share after using the external file", async () => {
   const external = dto(name)!;
   host.deliver({ key: `journals/${name}.md`, answer: null, page: mailPage(2, external, { conflict: true }) });
   expect(await resolveConflict(name, "disk")).toBe(true);
-  expect(pageByName(name)!.roots.map(id => node(id).raw)).toEqual(["edited externally"]);
+  expect(loadedPage(name)!.roots.map(id => node(id).raw)).toEqual(["edited externally"]);
   saveFails = false;
   await ingestShares();
   expect(shareState()).toEqual({ disk: ["edited externally"], inbox: ["pending"], saves: 0, imports: 0, selections: 2 });
@@ -525,11 +525,11 @@ it.each(["evicted", "reloaded"] as const)("replays a saved share after the page 
       const name = `Visited ${i}`;
       ensurePageLoaded({ name, title: name, id: `pages/${name}.md`, kind: "page", pre_block: null, blocks: [] });
     }
-    expect(pageByName(day())).toBeUndefined();
+    expect(loadedPage(day())).toBeUndefined();
   } else {
     writeFile(day(), ["edited externally"]);
     expect(ensurePageLoaded(dto(day())!)).toBeNull();
-    expect(pageByName(day())!.roots.map(id => node(id).raw)).toEqual(["edited externally"]);
+    expect(loadedPage(day())!.roots.map(id => node(id).raw)).toEqual(["edited externally"]);
   }
   const saved = [...journal()];
   await ingestShares();
@@ -562,7 +562,7 @@ it.each([false, true])("a written share commits while a later edit has a save er
   commitFails = true;
   await ingestShares();
   expect(inbox.get("a")?.prepared?.written).toBe(true);
-  const note = pageByName(day())!.roots[0];
+  const note = loadedPage(day())!.roots[0];
   setRaw(note, "later edit");
   const saved = [...journal()];
   saveFails = true;
@@ -888,8 +888,8 @@ it("a share stops when another file of the day replaced the journal while arming
   whileArming(() => expect(ensurePageLoaded(twin)).toBeNull());
   await ingestShares();
   expect(writes).not.toHaveBeenCalled();
-  expect(pageByName(day())!.id).toBe(twin.id);
-  expect(pageByName(day())!.roots.map((id) => node(id).raw)).toEqual(["org twin"]);
+  expect(loadedPage(day())!.id).toBe(twin.id);
+  expect(loadedPage(day())!.roots.map((id) => node(id).raw)).toEqual(["org twin"]);
   expect(inbox.has("a")).toBe(true);
   await ingestShares();
   expect(writes.mock.calls.map(([key]) => key)).toEqual([`journals/${day()}.md`]);
@@ -905,7 +905,7 @@ it("keeps a share pending when another edit creates its proposed file while armi
   share("a", "after typing");
   whileArming(async () => {
     expect(await flushPage(day())).toBe(true);
-    expect(pageByName(day())!.id).toBe(`journals/${day()}.md`);
+    expect(loadedPage(day())!.id).toBe(`journals/${day()}.md`);
   });
   await ingestShares();
   expect(journal()[0]).toBe("typed today");
@@ -941,7 +941,7 @@ it("flushes and commits a fileless label-only share on retry after its first sav
   });
   saveFails = true;
   await ingestShares();
-  expect(pageByName(name)?.id).toBe(`journals/${name}.md`);
+  expect(loadedPage(name)?.id).toBe(`journals/${name}.md`);
   expect(inbox.get("legacy-label")?.prepared?.written).toBe(false);
   expect(journal(name)).toEqual([]);
 
@@ -978,7 +978,7 @@ async function replayAndRestart(pending?: string) {
 }
 
 function rootIn(name: string, text: string) {
-  const id = pageByName(name)?.roots.find(id => node(id).raw === text);
+  const id = loadedPage(name)?.roots.find(id => node(id).raw === text);
   if (!id) throw new Error(`Missing ${text} on ${name}`);
   return id;
 }
@@ -997,7 +997,7 @@ async function move(id: string, target: string) {
 it.each(properties)("acknowledges a folded share published by a cross-page move (%s)", async text => {
   await source();
   await failedShare(text);
-  await move(rootIn("Src", "movable"), pageByName(day())!.roots.at(-1)!);
+  await move(rootIn("Src", "movable"), loadedPage(day())!.roots.at(-1)!);
   expect(journal("Src")).toEqual(["anchor"]);
   expect(journal()).toEqual(["movable"]);
   expect(preBlocks.get(key(day()))).toBe(text);

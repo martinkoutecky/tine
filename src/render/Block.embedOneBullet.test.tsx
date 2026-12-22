@@ -13,7 +13,7 @@ import { loadBrowserCore } from "../interface/browserCore";
 import { editingId, endEdit } from "../document/editorController";
 import { installKeybindings, runGlobalCommand } from "../actions/keybindings";
 import { initParser } from "../text/parse";
-import { blockProperty, loadFeed, pageByName, resetStore, setCollapsed, undo } from "../document";
+import { blockProperty, loadFeed, loadedPage, resetStore, setCollapsed, undo } from "../document";
 import { selectedIds } from "../actions";
 import { doc } from "../document/model";
 import { closeContextMenu, contextMenu } from "../ui";
@@ -77,7 +77,7 @@ function load(hosts: Record<string, string | BlockDto>, sourceCollapsed = false,
 function mount(name: string) {
   const root = document.createElement("div");
   document.body.append(root);
-  const dispose = render(() => <><ContextMenu /><For each={pageByName(name)?.roots}>{id => <Block id={id} />}</For></>, root);
+  const dispose = render(() => <><ContextMenu /><For each={loadedPage(name)?.roots}>{id => <Block id={id} />}</For></>, root);
   return { root, dispose };
 }
 
@@ -122,13 +122,13 @@ describe.each<EditorKind>(["textarea", "cm6"])("D-20261030-EMB: the embed's one 
       editor.keydown(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
       await vi.waitFor(() => expect(doc.byId["host-A"].parent).toBe("prev-A"));
       expect(doc.byId.target.parent).toBeNull(); // the source stays where it is
-      expect(pageByName("Source")!.roots).toEqual(["target"]);
+      expect(loadedPage("Source")!.roots).toEqual(["target"]);
       expect(editingId()).toBe("target");
       await vi.waitFor(() => expect(focusedEditor()?.value()).toContain("Embedded root"));
       expect(document.activeElement?.closest('[data-block-id="host-A"]')).not.toBeNull();
       focusedEditor()!.keydown(new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true, cancelable: true }));
       await vi.waitFor(() => expect(doc.byId["host-A"].parent).toBeNull());
-      expect(pageByName("A")!.roots).toEqual(["prev-A", "host-A"]);
+      expect(loadedPage("A")!.roots).toEqual(["prev-A", "host-A"]);
       expect(doc.byId.target.parent).toBeNull();
     } finally { dispose(); }
   });
@@ -139,15 +139,15 @@ describe.each<EditorKind>(["textarea", "cm6"])("D-20261030-EMB: the embed's one 
     try {
       const editor = await editRoot(root);
       editor.keydown(new KeyboardEvent("keydown", { key: "ArrowUp", altKey: true, shiftKey: true, bubbles: true, cancelable: true }));
-      await vi.waitFor(() => expect(pageByName("A")!.roots).toEqual(["host-A", "prev-A"]));
-      expect(pageByName("B")!.roots).toEqual(["prev-B", "host-B"]);
-      expect(pageByName("Source")!.roots).toEqual(["target"]);
+      await vi.waitFor(() => expect(loadedPage("A")!.roots).toEqual(["host-A", "prev-A"]));
+      expect(loadedPage("B")!.roots).toEqual(["prev-B", "host-B"]);
+      expect(loadedPage("Source")!.roots).toEqual(["target"]);
       expect(editingId()).toBe("target");
       await vi.waitFor(() => expect(focusedEditor()?.value()).toContain("Embedded root"));
       focusedEditor()!.keydown(new KeyboardEvent("keydown", { key: "ArrowDown", altKey: true, shiftKey: true, bubbles: true, cancelable: true }));
-      await vi.waitFor(() => expect(pageByName("A")!.roots).toEqual(["prev-A", "host-A"]));
-      expect(pageByName("B")!.roots).toEqual(["prev-B", "host-B"]);
-      expect(pageByName("Source")!.roots).toEqual(["target"]);
+      await vi.waitFor(() => expect(loadedPage("A")!.roots).toEqual(["prev-A", "host-A"]));
+      expect(loadedPage("B")!.roots).toEqual(["prev-B", "host-B"]);
+      expect(loadedPage("Source")!.roots).toEqual(["target"]);
     } finally { dispose(); }
   });
 

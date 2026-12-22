@@ -4,7 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { initParser } from "../../text/parse";
 import { clearSeededFacets } from "../../text/facets";
 import {
-  flushAll, isDirty, loadFeed, moveBlocksRelative, pageByName, redo, resetStore,
+  flushAll, isDirty, loadFeed, moveBlocksRelative, loadedPage, redo, resetStore,
   undo,
 } from "..";
 import { extendSelectionTo, selectBlock, selectedIds, setSelectionHeading } from "../../actions";
@@ -81,7 +81,7 @@ describe("target-relative multi-root drag (GH #240)", () => {
     const before = snapshot();
 
     expect(await moveBlocksRelative(["parent", "descendant", "nested", "nested"], "target", "after")).toBe(true);
-    expect(pageByName("Test")!.roots).toEqual(["holder", "target", "parent", "nested"]);
+    expect(loadedPage("Test")!.roots).toEqual(["holder", "target", "parent", "nested"]);
     expect(doc.byId.holder.children).toEqual([]);
     expect(doc.byId.parent.children).toEqual(["descendant"]);
     expect(doc.byId.nested.parent).toBeNull();
@@ -99,7 +99,7 @@ describe("target-relative multi-root drag (GH #240)", () => {
     const before = snapshot();
 
     expect(await moveBlocksRelative(["first", "second"], "target", "child")).toBe(true);
-    expect(pageByName("Test")!.roots).toEqual(["target"]);
+    expect(loadedPage("Test")!.roots).toEqual(["target"]);
     expect(doc.byId.target.children).toEqual(["existing child", "first", "second"]);
     expect(doc.byId.first.parent).toBe("target");
     expect(doc.byId.second.parent).toBe("target");
@@ -160,9 +160,9 @@ describe("target-relative multi-root drag (GH #240)", () => {
     const submit = vi.spyOn(backend(), "pageSubmit");
 
     expect(await moveBlocksRelative(["source-two", "source-one"], "destination-target", "before")).toBe(true);
-    expect(pageByName("Source one")!.roots).toEqual([]);
-    expect(pageByName("Source two")!.roots).toEqual([]);
-    expect(pageByName("Destination")!.roots).toEqual(["source-two", "source-one", "destination-target", "destination-tail"]);
+    expect(loadedPage("Source one")!.roots).toEqual([]);
+    expect(loadedPage("Source two")!.roots).toEqual([]);
+    expect(loadedPage("Destination")!.roots).toEqual(["source-two", "source-one", "destination-target", "destination-tail"]);
     expect(doc.byId["source-two"].raw).toBe(sourceTwoRaw);
     expect(doc.byId["source-one"].raw).toBe("source one\n:PROPERTIES:\n:logseq.order-list-type: number\n:END:");
     expect(doc.byId["child-one"]).toMatchObject({ page: "Destination", raw: "child one\nbody:: byte-exact" });
@@ -203,8 +203,8 @@ describe("target-relative multi-root drag (GH #240)", () => {
     const submit = vi.spyOn(backend(), "pageSubmit");
 
     expect(await moveBlocksRelative(["moved"], "target", "child")).toBe(true);
-    expect(pageByName("Source")!.roots).toEqual([]);
-    expect(pageByName("Destination")!.roots).toEqual(["target", "tail"]);
+    expect(loadedPage("Source")!.roots).toEqual([]);
+    expect(loadedPage("Destination")!.roots).toEqual(["target", "tail"]);
     expect(doc.byId.target.children).toEqual(["existing", "moved"]);
     expect(doc.byId.moved.parent).toBe("target");
     expect(doc.byId["moved child"]).toMatchObject({ page: "Destination", parent: "moved" });

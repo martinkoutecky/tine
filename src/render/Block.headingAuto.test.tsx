@@ -2,7 +2,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { initParser } from "../text/parse";
-import { indentBlock, outdentBlock, pageByName, resetStore, setHeading } from "../document";
+import { indentBlock, outdentBlock, loadedPage, resetStore, setHeading } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { pageToDto } from "../document/convert";
 import { doc } from "../document/model";
@@ -47,7 +47,7 @@ function mountMain(): { root: HTMLDivElement; dispose: () => void } {
   const root = document.createElement("div");
   document.body.appendChild(root);
   const dispose = render(
-    () => <For each={pageByName("Headings")?.roots ?? []}>{(id) => <Block id={id} />}</For>,
+    () => <For each={loadedPage("Headings")?.roots ?? []}>{(id) => <Block id={id} />}</For>,
     root,
   );
   return { root, dispose };

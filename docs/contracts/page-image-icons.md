@@ -5,10 +5,10 @@
 The page icon is the page property **`tine.icon::`**, falling back to **`icon::`**
 when the page has no non-blank `tine.icon::`. When both exist, `tine.icon::` wins
 (by name, not by position in the file). Both accept emoji, short text and a single
-image link. The policy lives in one place, `crates/tine-index/src/page_icon_property.txt`
-(`tine.icon icon`, highest precedence first): Rust (the store's icon index, which answers
-unloaded pages and aliases) includes it and TypeScript imports the same file (loaded
-pages, title, menu, visible property). A refused `tine.icon::` image link shows no icon;
+image link. The names live in one place, `tine_index::model::PAGE_ICON_PROPERTIES`
+(highest precedence first): the store's icon index, which answers unloaded pages and
+aliases, reads it, and the window (loaded pages, title, menu, visible property) reads the
+copy generated from it. A refused `tine.icon::` image link shows no icon;
 it does not fall through to `icon::` (the property that is present decides).
 
 Why not `icon::` alone: OG Logseq inserts the `icon::` value as raw text before every

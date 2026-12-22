@@ -16,9 +16,9 @@ import { graphConfig } from "./graphSession";
 import { graphOwner, readOwned } from "./owned";
 import { formatQueryMacro } from "./text";
 import { EXPORTS_OVERVIEW } from "./interface/wasm/lsdoc_wasm_bytes";
-import { EXPORTS_MARKER, markerQuery } from "./tineKeys";
+import { EXPORTS_MARKER } from "./graphConfigDefaults.gen";
+import { markerQuery } from "./tineKeys";
 
-export const EXPORTS_PAGE_PROPERTY = EXPORTS_MARKER;
 export const DEFAULT_EXPORTS_PAGE = "Exports";
 /** The destination property of a folder export (contract: `DESTINATION_KEYS`). */
 export const EXPORT_PROPERTY = "tine.export";
@@ -27,8 +27,8 @@ export const SHARE_PROPERTY = "tine.share";
 /** The marker pre-block in the page's own format: Org reads a Markdown `key:: value` line as body text. */
 export function exportsMarker(format: Format): string {
   return format === "org"
-    ? `#+${EXPORTS_PAGE_PROPERTY}: true\n#+public: false`
-    : `${EXPORTS_PAGE_PROPERTY}:: true\npublic:: false`;
+    ? `#+${EXPORTS_MARKER}: true\n#+public: false`
+    : `${EXPORTS_MARKER}:: true\npublic:: false`;
 }
 
 /** Names of the pages carrying the marker, from the engine's page-property index. */

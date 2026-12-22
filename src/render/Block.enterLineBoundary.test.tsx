@@ -7,7 +7,7 @@ import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { endEdit, startEditing } from "../document/editorController";
 import { initParser } from "../text/parse";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import type { BlockDto, PageDto } from "../types";
@@ -32,7 +32,7 @@ function mountEditor(raw: string, offset: number) {
   const root = document.createElement("div");
   document.body.append(root);
   const dispose = render(() => (
-    <For each={pageByName("Boundary Enter")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+    <For each={loadedPage("Boundary Enter")?.roots ?? []}>{(id) => <Block id={id} />}</For>
   ), root);
   const editor = editorIn(root);
   editor.focus();
@@ -51,7 +51,7 @@ describe("Enter at an in-block line boundary (GH #361)", () => {
     const { root, editor, dispose } = mountEditor("line1\nline2", 6);
     try {
       pressEnter(editor);
-      const roots = pageByName("Boundary Enter")!.roots;
+      const roots = loadedPage("Boundary Enter")!.roots;
       expect(roots).toHaveLength(2);
       expect(doc.byId[roots[0]].raw).toBe("line1");
       expect(doc.byId[roots[1]].raw).toBe("line2");
@@ -68,7 +68,7 @@ describe("Enter at an in-block line boundary (GH #361)", () => {
     const { editor, dispose } = mountEditor("line1", 5);
     try {
       pressEnter(editor, true);
-      expect(pageByName("Boundary Enter")!.roots).toHaveLength(1);
+      expect(loadedPage("Boundary Enter")!.roots).toHaveLength(1);
       expect(doc.byId["boundary-enter"].raw).toBe("line1\n");
     } finally {
       dispose();
@@ -79,7 +79,7 @@ describe("Enter at an in-block line boundary (GH #361)", () => {
     const { editor, dispose } = mountEditor("line1\nline2", 3);
     try {
       pressEnter(editor);
-      const roots = pageByName("Boundary Enter")!.roots;
+      const roots = loadedPage("Boundary Enter")!.roots;
       expect(roots).toHaveLength(2);
       expect(doc.byId[roots[0]].raw).toBe("lin");
       expect(doc.byId[roots[1]].raw).toBe("e1\nline2");

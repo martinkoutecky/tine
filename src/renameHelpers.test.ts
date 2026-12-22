@@ -2,7 +2,7 @@ import { fromRow } from "./names";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { backend } from "./interface/backend";
 import { renameOrMergePage } from "./graph";
-import { ensurePageLoaded, flushAll, pageByName, resetStore, setPageProperty, setRaw } from "./document";
+import { ensurePageLoaded, flushAll, loadedPage, resetStore, setPageProperty, setRaw } from "./document";
 import { loadSingle } from "./document/workingSet";
 import { doc } from "./document/model";
 import { bindTestHost } from "./document/host/wiring.test.support";
@@ -237,7 +237,7 @@ it("a helper edit whose save fails is put back, and the put-back saved says so",
 
 /** The page's header and first block as the window holds them. */
 const held = (name: string) => {
-  const found = pageByName(name);
+  const found = loadedPage(name);
   return found ? { pre: found.preBlock ?? null, body: doc.byId[found.roots[0]]?.raw ?? null } : null;
 };
 
@@ -350,7 +350,7 @@ it.each([
   const outcome = await renameOrMergePage("Old", "New", fromRow({ name: "Old", pageKind: "page", path: "pages/Old.md" })).catch(() => "error");
   expect(outcome).toBe(expected);
   browse(90);
-  expect(pageByName("New")).toBeFalsy();
+  expect(loadedPage("New")).toBeFalsy();
 });
 
 it("a failed put-back after a failed helper save says the edit was not restored", async () => {
@@ -376,9 +376,9 @@ it("after a failed page read the helper's pages can be evicted again", async () 
   vi.spyOn(backend(), "confirm").mockResolvedValue(true);
   vi.spyOn(backend(), "getPage").mockRejectedValue(new Error("io"));
   await expect(renameOrMergePage("Old", "New", fromRow({ name: "Old", pageKind: "page", path: "pages/Old.md" }))).rejects.toThrow("io");
-  expect(pageByName("New")).toBeTruthy();
+  expect(loadedPage("New")).toBeTruthy();
   browse(90);
-  expect(pageByName("New")).toBeFalsy();
+  expect(loadedPage("New")).toBeFalsy();
 });
 
 // Review of 8c2bfe7fc, finding 1 (DS-12): while the first helper page saves,

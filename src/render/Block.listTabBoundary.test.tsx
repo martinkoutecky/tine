@@ -3,7 +3,7 @@ import { afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { initParser } from "../text/parse";
-import { doc, pageByName } from "../document/model";
+import { doc, loadedPage } from "../document/model";
 import { resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { startEditing, endEdit } from "../document/editorController";
@@ -23,7 +23,7 @@ function mount(raw: string, nested = false, format: "md" | "org" = "md") {
   startEditing("item", raw.length);
   const root = document.createElement("div");
   document.body.appendChild(root);
-  const dispose = render(() => <For each={pageByName("Lists")!.roots}>{id => <Block id={id} />}</For>, root);
+  const dispose = render(() => <For each={loadedPage("Lists")!.roots}>{id => <Block id={id} />}</For>, root);
   const editor = editorIn(root);
   editor.select(raw.length, raw.length);
   return { editor, dispose };

@@ -4,7 +4,7 @@ import { pageHeaderProperties } from "..";
 // required neighbor). The panel lists what the page renders, and the writer
 // edits the line the list came from.
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { blockProperty, pageByName, readPageProperties, readPageProperty, resetStore, setBlockProperty, setPageProperty } from "..";
+import { blockProperty, loadedPage, readPageProperties, readPageProperty, resetStore, setBlockProperty, setPageProperty } from "..";
 import { doc } from "../model";
 import { loadSingle } from "../workingSet";
 import { pageProperties } from "../../render/block";
@@ -24,7 +24,7 @@ function load(name: string, preBlock: string | null, raws: string[] = ["body"], 
   clearSeededFacets();
 }
 
-const pre = (name: string) => pageByName(name)?.preBlock ?? null;
+const pre = (name: string) => loadedPage(name)?.preBlock ?? null;
 
 beforeAll(async () => {
   await initParser();

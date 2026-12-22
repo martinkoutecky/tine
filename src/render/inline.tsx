@@ -61,7 +61,7 @@ import { blockRefTarget, resolveBlockBatched } from "../resolveBatch";
 import { SourceTaskCheckbox } from "./SourceTaskCheckbox";
 import { blockRef, setRaw, flushPage, formatForPage, formatForBlock, isBlockRefUuid, node as docNode, pageHeaderProperties } from "../document";
 import { builtin_macro } from "../interface/wasm/lsdoc_wasm.js";
-import { EmbedMacro } from "./EmbedMacro";
+import { EmbedMacro, Invocation } from "./EmbedMacro";
 import { VideoMacro, TweetMacro, YoutubeTimestamp, ClozeMacro, ZoteroMacro } from "./MediaMacros";
 import { PeekPopup, PeekContext, capBlockTree } from "./PeekPopup";
 import { annotationInfoForBlock } from "../document";
@@ -90,7 +90,7 @@ import { createGraphResource } from "../graphResource";
 // The query arm prefers the RAW source slice (`rawMacro`): mldoc splits macro
 // arguments on commas and stops before the first `}`, so the AST body loses an
 // options map's closing brace and a literal comma.
-function renderMacroBody(raw: string, blockId?: string, userArgs?: string[], rawMacro?: MacroExtent, span?: Span, sourceOffset?: number): JSX.Element {
+function renderMacroBody(raw: string, blockId?: string, userArgs?: string[], rawMacro?: MacroExtent, span?: Span, sourceOffset?: number, written?: Span): JSX.Element {
   const body = raw.trimStart();
   // A preview must not mount a live query editor through an inline macro.
   if (useContext(PeekContext) && (rawMacro || isQueryMacroName(body.split(" ", 1)[0]))) return <code>{`{{${raw}}}`}</code>;
@@ -101,7 +101,7 @@ function renderMacroBody(raw: string, blockId?: string, userArgs?: string[], raw
   const name = um[1];
   switch (builtin_macro(name)) {
     case "query": { const { QueryMacro } = slots(); return <QueryMacro body={body} blockId={blockId} sourceOffset={sourceOffset} />; }
-    case "embed": return <EmbedMacro body={body} blockId={blockId} span={span} />;
+    case "embed": return <EmbedMacro body={body} blockId={blockId} span={span} written={written} />;
     case "youtube-timestamp": return <YoutubeTimestamp body={body} />;
     case "video": return <VideoMacro body={body} />;
     case "tweet": return <TweetMacro body={body} />;
@@ -127,7 +127,9 @@ function renderMacroBody(raw: string, blockId?: string, userArgs?: string[], raw
   });
   return (
     <Show when={template() !== undefined ? { text: template()! } : undefined} keyed fallback={unknown}>
-      {(macro) => <UserMacroView name={name} template={macro.text} args={args} blockId={blockId} sourceOffset={sourceOffset} />}
+      {(macro) => <Invocation.Provider value={written}>
+        <UserMacroView name={name} template={macro.text} args={args} blockId={blockId} sourceOffset={sourceOffset} />
+      </Invocation.Provider>}
     </Show>
   );
 }
@@ -168,7 +170,7 @@ const paint: Paint<{ blockId: string | undefined; spanMode: boolean; macroExpans
   target: ({ spanMode }, s) => <span class="org-target" {...((spanMode ? coarseSpanAttrs(s.span) : undefined) ?? {})}>{s.text}</span>,
   tag: ({ blockId, spanMode }, s) => <PageRef origin="written" name={labelText(s.children, "drawn")} blockId={blockId} tag spanAttrs={spanMode ? coarseSpanAttrs(s.span) : undefined} />,
   macro: ({ blockId, spanMode, macroExpansion }, s) => renderMacroBody(macroBody(s), blockId, s.args, macroExpansion ? undefined : rawQueryMacro(s, blockId),
-      hostSpan(s, spanMode, macroExpansion), s.span?.[0]),
+      hostSpan(s, spanMode, macroExpansion), s.span?.[0], macroExpansion ? useContext(Invocation) : s.span),
   latex: ({ spanMode }, s) => <MathView tex={s.body} display={s.mode === "Displayed"} spanAttrs={spanMode ? coarseSpanAttrs(s.span) : undefined} />,
   timestamp: (_, s) => renderTimestamp(s),
   fnref: ({ spanMode }, s) => <sup class="footnote-ref" {...((spanMode ? coarseSpanAttrs(s.span) : undefined) ?? {})}>{s.name}</sup>,

@@ -14,7 +14,7 @@ import { admitRead } from "../readAdmission";
 import { trackAssetWrite } from "../assetWrites";
 import { flushPage, watchCapture } from "../host/wiring";
 import { pageInstanceGeneration } from "../instance";
-import { formatForPage, pageByName } from "../model";
+import { formatForPage, loadedPage } from "../model";
 import { admitSelectedJournalDay } from "../workingSet";
 import { appendToJournalDay, appendToSelectedJournalDay } from "./capture";
 
@@ -71,8 +71,8 @@ interface WatchedShare {
   watch: ReturnType<typeof watchCapture>;
 }
 
-function adoptAdmittedPath(entry: WatchedShare): ReturnType<typeof pageByName> {
-  const page = pageByName(entry.day);
+function adoptAdmittedPath(entry: WatchedShare): ReturnType<typeof loadedPage> {
+  const page = loadedPage(entry.day);
   if (entry.path === undefined && page && pageInstanceGeneration(entry.day) === entry.instance) {
     entry.path = loadedAddress(page);
   }
@@ -98,7 +98,7 @@ function basename(path: string): string {
 async function shape(item: ShareContent, day: string, live: () => boolean, page?: PageRead): Promise<{ markdown: string | null; assets: string[] } | "stale"> {
   const owner = bindingOwner(live);
   const format = page ? page.format ?? "md" : formatForPage(day);
-  const pagePath = page ? page.id : pageByName(day)?.id;
+  const pagePath = page ? page.id : loadedPage(day)?.id;
   const names: string[] = [];
   const links: string[] = [];
   for (const resource of item.resources) {
@@ -190,7 +190,7 @@ async function appendToDay(
   };
   const inserted = (ids: string[], day: string) => {
     if (!ids.length) return;
-    appended.set(id, { day, path: loadedAddress(pageByName(day)), instance: pageInstanceGeneration(day), ids, watch: watchCapture(day, ids) });
+    appended.set(id, { day, path: loadedAddress(loadedPage(day)), instance: pageInstanceGeneration(day), ids, watch: watchCapture(day, ids) });
   };
   let append: Promise<boolean>;
   if (selected) {
@@ -209,7 +209,7 @@ async function appendToDay(
   const entry = appended.get(id);
   if (entry) adoptAdmittedPath(entry);
   if (!entry?.watch?.proved) return retry;
-  const saved = reveal ? pageByName(entry.day) : undefined;
+  const saved = reveal ? loadedPage(entry.day) : undefined;
   const day = saved && saved.id === entry.path ? loadedDayDestination(saved) : undefined;
   return acknowledge(inbox, id, armed, entry, day && { day, owner });
 }

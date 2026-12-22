@@ -2,14 +2,14 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { initParser } from "../text/parse";
 import { createMemo, createRoot } from "solid-js";
-import { installHistoryRouteContextAdapter, loadFeed, pageByName, resetStore, setRaw, toggleUndoRedoMode, undo, undoTopTag } from "./index";
+import { installHistoryRouteContextAdapter, loadFeed, loadedPage, resetStore, setRaw, toggleUndoRedoMode, undo, undoTopTag } from "./index";
 import { extendSelectionTo, moveSelectionItems, selectBlock } from "../actions";
 import { doc } from "./model";
 import type { BlockDto } from "../types";
 
 let serial = 0;
 const block = (raw: string): BlockDto => ({ id: `mb-${++serial}`, raw, collapsed: false, children: [] });
-const roots = () => pageByName("P")!.roots.map((id) => doc.byId[id].raw);
+const roots = () => loadedPage("P")!.roots.map((id) => doc.byId[id].raw);
 
 beforeAll(() => initParser());
 beforeEach(() => {
@@ -25,7 +25,7 @@ const tick = (ms: number) => vi.setSystemTime(Date.now() + ms);
 
 describe("a held selection move is one undo step (master 45279b9c9)", () => {
   it("three quick nudges undo together", async () => {
-    const [a, b] = pageByName("P")!.roots;
+    const [a, b] = loadedPage("P")!.roots;
     selectBlock(a);
     extendSelectionTo(b);
     await moveSelectionItems(1); tick(100);
@@ -37,7 +37,7 @@ describe("a held selection move is one undo step (master 45279b9c9)", () => {
   });
 
   it("reversing direction inside the burst is still one step", async () => {
-    const [a] = pageByName("P")!.roots;
+    const [a] = loadedPage("P")!.roots;
     selectBlock(a);
     await moveSelectionItems(1); tick(50);
     await moveSelectionItems(1); tick(50);
@@ -48,7 +48,7 @@ describe("a held selection move is one undo step (master 45279b9c9)", () => {
   });
 
   it("a pause of 400 ms starts a new step", async () => {
-    const [a] = pageByName("P")!.roots;
+    const [a] = loadedPage("P")!.roots;
     selectBlock(a);
     await moveSelectionItems(1); tick(400);
     await moveSelectionItems(1);
@@ -57,7 +57,7 @@ describe("a held selection move is one undo step (master 45279b9c9)", () => {
   });
 
   it("a burst is capped at three seconds", async () => {
-    const [a] = pageByName("P")!.roots;
+    const [a] = loadedPage("P")!.roots;
     selectBlock(a);
     await moveSelectionItems(1);
     for (const dir of [1, -1, -1, 1, 1, -1, 1, 1] as const) { tick(350); await moveSelectionItems(dir); }
@@ -71,7 +71,7 @@ describe("a held selection move is one undo step (master 45279b9c9)", () => {
   });
 
   it("another edit in between ends the burst", async () => {
-    const [a, , , , e] = pageByName("P")!.roots;
+    const [a, , , , e] = loadedPage("P")!.roots;
     selectBlock(a);
     await moveSelectionItems(1); tick(50);
     setRaw(e, "E");
@@ -83,7 +83,7 @@ describe("a held selection move is one undo step (master 45279b9c9)", () => {
   });
 
   it("toggling page-only mode refreshes which entry Undo names", async () => {
-    const [a] = pageByName("P")!.roots;
+    const [a] = loadedPage("P")!.roots;
     selectBlock(a);
     await moveSelectionItems(1);
     installHistoryRouteContextAdapter({ capture: () => ({ paneId: "main", route: { kind: "page", name: "Other", pageKind: "page" } }), restore: () => false });

@@ -52,7 +52,6 @@ export interface CompletionAdapter {
   languagePicker(active: boolean): void;
   closed(): void;
   element(): HTMLElement;
-  resultTarget(): (() => string | null) | undefined;
   openJournal(): void;
   assets: Pick<ReturnType<typeof editorAssets>, "uploadAsset" | "desktopVoiceMemoToggle" | "createDrawioDiagram">;
   quickSwitch?: (query: string, limit: number) => Promise<PageEntry[]>;
@@ -154,7 +153,7 @@ export function editorCompletions(props: CompletionAdapter) {
         .sort((left, right) => right.score - left.score || left.index - right.index)
         .slice(0, 100)
         .map(({ key }) => ({ label: key, propertyName: key }));
-      const created = propertyKeyFold(t.query);
+      const created = t.query && propertyKeyFold(t.query); // `::` alone asks before the parser is ready
       if (created && !keys.includes(created)) {
         ranked.unshift({ get label() { return translate("editor-block-create", { name: String(created) }); }, propertyName: created });
       }
@@ -309,12 +308,12 @@ export function editorCompletions(props: CompletionAdapter) {
   };
   const openPlanning = (kind: "scheduled" | "deadline") => {
     const rect = props.element().getBoundingClientRect();
-    openDatePicker(props.id, kind, rect.left, rect.bottom + 4, props.resultTarget());
+    openDatePicker(props.id, kind, rect.left, rect.bottom + 4);
   };
   const selectAc = (item: AcItem) => {
     const t = ac(); if (!t || !current() || props.composing()) return;
     if (item.propertyName) {
-      const key = propertyKeyFold(item.propertyName);
+      const key = item.propertyName;
       const result = applyCompletion(text(), t.start, t.end, `${key}:: `);
       apply(result.raw, result.caret);
       const valueTrigger: Trigger = { kind: "property-value", query: "", start: result.caret, end: result.caret, property: key };
@@ -444,15 +443,15 @@ export function editorCompletions(props: CompletionAdapter) {
 
   const refresh = () => {
     if (!current() || props.composing()) return;
-    const next = detectEditorTrigger();
+    const next = detectEditorTrigger(), before = pausedRaw;
+    pausedRaw = undefined;
     if (!next) { closeAc(); return; }
     const previous = ac();
     if (next.kind !== "page" && next.kind !== "tag") releaseCompletionLease();
     if ((next.kind === "page" || next.kind === "tag")
       && (!previous || previous.kind !== next.kind || previous.start !== next.start)) {
-      releaseCompletionLease(); completionOriginalRaw = pausedRaw ?? props.rawBeforeCommit();
+      releaseCompletionLease(); completionOriginalRaw = before ?? props.rawBeforeCommit();
     }
-    pausedRaw = undefined;
     setAc({ ...next }); setAcIndex(0); setAcBlockState(next.kind === "block" ? "pending" : null);
     if (next.kind === "block" || !previous || previous.kind !== next.kind || previous.start !== next.start
       || ((next.kind === "page" || next.kind === "tag") && !next.query.trim())) setAcItems([]);
@@ -531,7 +530,7 @@ export function editorCompletions(props: CompletionAdapter) {
     return {
       "editor/open-date-picker": guard(() => {
         const rect = props.element().getBoundingClientRect();
-        openDatePicker(props.id, "scheduled", rect.left, rect.bottom + 4, props.resultTarget());
+        openDatePicker(props.id, "scheduled", rect.left, rect.bottom + 4);
         return true;
       }),
       "editor/insert-youtube-timestamp": guard(() => {
@@ -554,5 +553,6 @@ export function editorCompletions(props: CompletionAdapter) {
   });
   return { ac, acItems, acBlockState, acIndex, setAcIndex, acVisible, closeAc, selectAc,
     updateAutocomplete, refresh, selectionChanged, openLanguagePicker, keydown, menuCommands,
+    resume: () => { pausedRaw = undefined; },
     pause: () => { pausedRaw ??= node(props.id)?.raw; clearTimeout(timer); latestOwner(autocompleteScope, "suggestions"); pageReads.cancel(); } };
 }

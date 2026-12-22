@@ -5,7 +5,7 @@ import { initParser } from "../text/parse";
 import { resetStore } from "../document";
 import { selectedIds } from "../actions";
 import { loadSingle } from "../document/workingSet";
-import { pageByName } from "../document/model";
+import { loadedPage } from "../document/model";
 import { installBlockSelectionDrag } from "../actions/blockDrag";
 import type { BlockDto, PageDto } from "../types";
 import { Block } from "./BlockView";
@@ -65,7 +65,7 @@ function mount() {
   Object.defineProperty(scrollerEl, "clientHeight", { configurable: true, value: VIEW });
   scrollerEl.getBoundingClientRect = () =>
     ({ top: 0, bottom: VIEW, left: 0, right: 800, width: 800, height: VIEW, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
-  dispose = render(() => <For each={pageByName("Long")?.roots ?? []}>{(id) => <Block id={id} />}</For>, scrollerEl);
+  dispose = render(() => <For each={loadedPage("Long")?.roots ?? []}>{(id) => <Block id={id} />}</For>, scrollerEl);
   // Each row's box follows the scroll position.
   for (const id of ids) {
     const i = ids.indexOf(id);
@@ -225,8 +225,8 @@ describe("edge autoscroll while selecting or moving blocks (GH #731)", () => {
     const stopped = scrollTop;
     frames(20);
     expect(scrollTop).toBe(stopped);
-    await vi.waitFor(() => expect(pageByName("Long")!.roots[0]).not.toBe("b0"));
-    const order = pageByName("Long")!.roots;
+    await vi.waitFor(() => expect(loadedPage("Long")!.roots[0]).not.toBe("b0"));
+    const order = loadedPage("Long")!.roots;
     expect(order.indexOf("b0")).toBeGreaterThan(COUNT / 3);
     expect(order.length).toBe(COUNT);
   });
@@ -241,6 +241,6 @@ describe("edge autoscroll while selecting or moving blocks (GH #731)", () => {
     move(30, VIEW + 120);
     up();
     await new Promise((r) => setTimeout(r, 20));
-    expect(pageByName("Long")!.roots).toEqual(ids);
+    expect(loadedPage("Long")!.roots).toEqual(ids);
   });
 });

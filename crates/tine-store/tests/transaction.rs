@@ -790,6 +790,43 @@ fn step_successes_and_noop() {
     }
 }
 
+/// The answers before the folder names moved to one place, path by path.
+#[test]
+fn a_trash_step_refuses_only_entries_of_the_earlier_trash() {
+    let _integration_guard = crate::test_transactions::integration_lock();
+    for (rel, allowed) in [
+        ("logseq/.tine-trash/x.md", false),
+        ("logseq/.tine-trash/pages/x.md", false),
+        ("logseq/.tine-trash", true),
+        ("logseq/.tine-trash2/x.md", true),
+        ("logseq/.recycle/x.md", true),
+        ("logseq/.recycle/pages/x.md", true),
+        ("logseq/.recycled/x.md", true),
+        ("logseq/custom.css", true),
+        ("assets/.tine-trash/x.md", true),
+    ] {
+        let f = Fixture::new();
+        f.put(rel, b"- x\n");
+        let file = FileId::from(rel.to_owned());
+        let rev = f.rev(&file);
+        let tx = f.store.transaction(None);
+        let outcome = tx.trash(&file, rev, tine_engine::TrashIf::Any).commit();
+        if allowed {
+            assert!(
+                matches!(outcome, TxOutcome::Committed { .. }),
+                "{rel}: {outcome:?}"
+            );
+        } else {
+            let why = refused(outcome).0;
+            assert!(
+                matches!(&why, Why::Refused(Refusal::InvalidTarget(p)) if p == rel),
+                "{rel}: {why:?}"
+            );
+        }
+        assert_eq!(f.bytes(rel).is_some(), !allowed, "{rel}");
+    }
+}
+
 /// A git pull's route: nothing else stops a malformed blob for an existing page.
 #[test]
 fn a_raw_page_replacement_refuses_undecodable_bytes() {

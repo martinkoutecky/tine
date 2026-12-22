@@ -1,7 +1,8 @@
 import { beforeAll, expect, it, vi } from "vitest";
 import * as wasm from "./interface/wasm/lsdoc_wasm.js";
 import { initParser } from "./text/parse";
-import { iconImage, PAGE_ICON_PROPERTIES, PAGE_ICON_PROPERTY } from "./pageIconImage";
+import { PAGE_ICON_PROPERTIES } from "./graphConfigDefaults.gen";
+import { iconImage } from "./pageIconImage";
 import { isStaticIconImage } from "./staticImage";
 
 beforeAll(initParser);
@@ -58,7 +59,6 @@ it("propagates traps and rejects invalid icon replies", () => {
 });
 // D-20261018-IC1: `tine.icon::` is the property Tine writes and documents; OG-compatible `icon::` is the fallback.
 it("uses the shared property policy", () => {
-  expect(PAGE_ICON_PROPERTY).toBe("tine.icon");
   expect(PAGE_ICON_PROPERTIES).toEqual(["tine.icon", "icon"]);
 });
 it.each([

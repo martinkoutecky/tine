@@ -29,13 +29,15 @@ pub enum Withdrawal {
 
 /// Single trash destination owner (D-20261218-TRL): flat OG Logseq `logseq/.recycle/`.
 pub const TRASH_REL: &str = "logseq/.recycle";
+/// Where an earlier Tine put deleted files, in typed buckets: read, never written.
+pub(crate) const LEGACY_TRASH_REL: &str = "logseq/.tine-trash";
 
 /// Whether the graph-relative `rel` is inside Tine's trash.
 pub fn is_trash_rel(rel: &str) -> bool {
-    rel.starts_with("logseq/.recycle/")
-        || rel == "logseq/.recycle"
-        || rel.starts_with("logseq/.tine-trash/")
-        || rel == "logseq/.tine-trash"
+    [TRASH_REL, LEGACY_TRASH_REL].iter().any(|dir| {
+        rel.strip_prefix(dir)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+    })
 }
 
 /// The trash entry for the graph-relative `rel`, stamped now and tagged `tag`.

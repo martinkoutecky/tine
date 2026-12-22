@@ -1,4 +1,4 @@
-import { doc, formatForBlock, pageByName } from "../model";
+import { doc, formatForBlock, loadedPage } from "../model";
 import { hideKeys, splitProps } from "../../text";
 import type { Format } from "../../text/ast";
 import { type ClipboardPayloadData, type ClipboardSourcePage, type ClipboardBlock, CLIPBOARD_PAYLOAD_MAX_BLOCKS, CLIPBOARD_PAYLOAD_MAX_RAW_BYTES } from "../clipboardSlot";
@@ -79,7 +79,7 @@ export function buildClipboardPayload(ids: string[]): ClipboardPayloadData | nul
     rawBytes += encoder.encode(node.raw).byteLength;
     if (blockCount > CLIPBOARD_PAYLOAD_MAX_BLOCKS || rawBytes > CLIPBOARD_PAYLOAD_MAX_RAW_BYTES) return null;
 
-    const page = pageByName(node.page);
+    const page = loadedPage(node.page);
     const generation = pageInstanceGeneration(node.page);
     if (!page || generation === null) return null;
     if (!pages.has(page.name)) {
@@ -127,7 +127,7 @@ export function exportNodesFor(ids: string[], retainCheckedDescendants = false):
     const checked = retainCheckedDescendants && !detachedRoot && set.has(id);
     return {
       raw: n.raw,
-      format: pageByName(n.page)?.format ?? "md",
+      format: loadedPage(n.page)?.format ?? "md",
       hasParent: n.parent !== null,
       ...(checked && { checked: true }),
       ...((checked || detachedRoot) && threads.get(id) && { comment: { author: null, date: null } }),

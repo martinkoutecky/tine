@@ -10,7 +10,7 @@ import { backend } from "../interface/backend";
 import { PUBLISHED_META_NAME } from "../interface/publishedFlags";
 import { invalidateBinding } from "../binding";
 import { initParser } from "../text/parse";
-import { ensureEmptyBlock, installExternalChangeUiHandler, pageByName, readPageProperty, resetStore, resolveBlockRef, setRaw, extendFeedForScroll, flushPage, isDirty, undo, redo, moveBlockFeed, moveBlocksRelative, finishPageHeaderEdit, indentBlock } from "../document";
+import { ensureEmptyBlock, installExternalChangeUiHandler, loadedPage, readPageProperty, resetStore, resolveBlockRef, setRaw, extendFeedForScroll, flushPage, isDirty, undo, redo, moveBlockFeed, moveBlocksRelative, finishPageHeaderEdit, indentBlock } from "../document";
 import { selectedIds, deleteSelection, indentSelection, selectBlock } from "../actions";
 import { installKeybindings } from "../actions/keybindings";
 import { setBlockMoving } from "../document/edits/moves";
@@ -278,7 +278,7 @@ describe("Journals feed generation lifecycle", () => {
       const text = editor.value();
       const owner = editingOwner();
       const surface = activeSurface();
-      const oldPage = pageByName(previous);
+      const oldPage = loadedPage(previous);
       const oldNode = doc.byId[old.blocks[0].id];
       vi.setSystemTime(new Date(2030, 6, 16, 8));
       const today = journalTitle(new Date());
@@ -286,7 +286,7 @@ describe("Journals feed generation lifecycle", () => {
       await flushMicrotasks();
       expect(doc.feed[0]).toBe(today);
       expect(doc.feed).toContain(previous);
-      expect(pageByName(previous)).toBe(oldPage);
+      expect(loadedPage(previous)).toBe(oldPage);
       expect(doc.byId[old.blocks[0].id]).toBe(oldNode);
       expect(maybeEditorIn(mounted.root)?.element).toBe(editor.element);
       expect(editor.value()).toBe(text);
@@ -604,12 +604,12 @@ describe("Journals feed generation lifecycle", () => {
       byId: { feed: node("feed", "unsaved", today) },
       pages: [page(today, "journal", ["feed"])], feed: [today], loaded: true,
     });
-    const before = pageByName(today);
+    const before = loadedPage(today);
     setRaw("feed", "unsaved changed");
     const call = vi.spyOn(backend(), "journalFeedPage").mockResolvedValue(feedResponse([journalDto("would-clobber")]));
     await reloadJournalsFeedFromStart({ graphEpoch: graphEpoch(), isLive: () => true });
     expect(call).not.toHaveBeenCalled();
-    expect(pageByName(today)).toBe(before);
+    expect(loadedPage(today)).toBe(before);
     expect(doc.feed).toEqual([today]);
   });
 
@@ -643,10 +643,10 @@ describe("Journals feed generation lifecycle", () => {
       await flushMicrotasks();
       await flushMicrotasks();
       expect(doc.feed).toEqual([today, older]);
-      expect(pageByName(today)?.roots.map((id) => doc.byId[id].raw)).toEqual(["visible today"]);
+      expect(loadedPage(today)?.roots.map((id) => doc.byId[id].raw)).toEqual(["visible today"]);
 
       release();
-      await vi.waitFor(() => expect(pageByName(today)?.roots.map((id) => doc.byId[id].raw)).toEqual(["fresh today"]));
+      await vi.waitFor(() => expect(loadedPage(today)?.roots.map((id) => doc.byId[id].raw)).toEqual(["fresh today"]));
       expect(doc.feed).toEqual([today, older]);
       expect(getPage).toHaveBeenCalledWith(today, "journal");
     } finally {
@@ -693,7 +693,7 @@ describe("Journals feed generation lifecycle", () => {
       byId: { feed: node("feed", "original", today) },
       pages: [page(today, "journal", ["feed"])], feed: [today], loaded: true,
     });
-    const oldPage = pageByName(today);
+    const oldPage = loadedPage(today);
     api.mockResolvedValue(feedResponse([journalDto(`released-${gate}`)]));
     // The host read the file the window shows (the mock graph has no such day).
     openAsLoaded(host);
@@ -720,7 +720,7 @@ describe("Journals feed generation lifecycle", () => {
       await reloadJournalsFeedFromStart({ graphEpoch: graphEpoch(), isLive: () => true });
       await flushMicrotasks();
       expect(api).not.toHaveBeenCalled();
-      expect(pageByName(today)).toBe(oldPage);
+      expect(loadedPage(today)).toBe(oldPage);
       expect(doc.feed).toEqual([today]);
       if (gate === "active edit") endEdit("blur");
       // Saving is the real dirty release and bumps dataRev after the host
@@ -914,14 +914,14 @@ describe("Journals feed generation lifecycle", () => {
     const feed = vi.spyOn(backend(), "journalFeedPage").mockResolvedValue(feedResponse([real]));
     const owner = { graphEpoch: graphEpoch(), isLive: () => true };
     await reloadJournalsFeedFromStart(owner);
-    expect(pageByName(today)?.id).toBe(real.id);
-    expect(doc.byId[pageByName(today)!.roots[0]].raw).toBe("real today content");
+    expect(loadedPage(today)?.id).toBe(real.id);
+    expect(doc.byId[loadedPage(today)!.roots[0]].raw).toBe("real today content");
     feed.mockResolvedValue(feedResponse([journalDto("older")]));
     await reloadJournalsFeedFromStart(owner);
     expect(doc.feed[0]).toBe(today);
-    expect(pageByName(today)!.roots).toEqual([]); // no body until the feed shows it
+    expect(loadedPage(today)!.roots).toEqual([]); // no body until the feed shows it
     ensureEmptyBlock(today, { afterProperties: true }); // the view's seed
-    expect(doc.byId[pageByName(today)!.roots[0]].raw).toBe("");
+    expect(doc.byId[loadedPage(today)!.roots[0]].raw).toBe("");
   });
 });
 
@@ -971,7 +971,7 @@ describe("tag-page table", () => {
       report: { ran: ["tag"], ignored: [], supported: true }, total: 1, exceeded: false,
     } });
 
-    const tagPage = pageByName("Tag")!;
+    const tagPage = loadedPage("Tag")!;
     const { root, dispose } = mount(() => (
       <>
         <TagTableToggle page={tagPage} />
@@ -996,7 +996,7 @@ describe("tag-page table", () => {
     await flushMicrotasks();
     await flushMicrotasks();
 
-    const today = pageByName(todayName)!;
+    const today = loadedPage(todayName)!;
     const newId = today.roots[today.roots.length - 1];
     expect(doc.byId[newId].raw).toMatch(/^#Tag\s*$/);
     await vi.waitFor(() => expect(editingId()).toBe(newId));
@@ -1400,7 +1400,7 @@ describe("page actions entry point", () => {
     loadRoutedPage(dto);
     loadRoutedPage(emptyPage("Draft", "page"));
     ensureEmptyBlock("Draft", { afterProperties: true });
-    const draft = pageByName("Draft")!.roots[0];
+    const draft = loadedPage("Draft")!.roots[0];
     vi.spyOn(backend(), "getPageByPath").mockResolvedValue(dto);
     vi.spyOn(backend(), "resolvePage").mockImplementation(async (name) => name === "Old"
       ? { kind: "existing", id: dto.id!, others: [] } : { kind: "absent", id: `pages/${name}.md` });
@@ -1472,7 +1472,7 @@ describe("page actions entry point", () => {
       finishNew({ name: "A", kind: "page", title: "A", pre_block: null,
         id: "pages/A.md", blocks: [{ id: "a-root", raw: "new", collapsed: false, children: [] }] });
       await flushMicrotasks();
-      expect(pageByName("A")?.roots.map((id) => doc.byId[id]?.raw)).toEqual(["new"]);
+      expect(loadedPage("A")?.roots.map((id) => doc.byId[id]?.raw)).toEqual(["new"]);
     } finally { mounted.dispose(); }
   });
   it("keeps the current tab when an older page read returns a canonical name", async () => {
@@ -2465,7 +2465,7 @@ describe("page properties", () => {
     try {
       await tick();
       await tick();
-      const visibleRoots = pageByName(dto.name)!.roots.filter((id) => id !== propsId);
+      const visibleRoots = loadedPage(dto.name)!.roots.filter((id) => id !== propsId);
       expect(visibleRoots).toHaveLength(1);
       expect(doc.byId[visibleRoots[0]].raw).toBe("");
       expect(root.querySelector(`[data-block-id="${visibleRoots[0]}"]`)).not.toBeNull();
@@ -2603,7 +2603,7 @@ describe("Markdown preamble content", () => {
       await tick(); await tick();
       (root.querySelector(".page-properties .prop-row") as HTMLElement).click();
       await tick();
-      const headerId = pageByName(dto.name)!.roots[0];
+      const headerId = loadedPage(dto.name)!.roots[0];
       const editor = maybeEditorIn(root.querySelector<HTMLElement>(`[data-block-id="${headerId}"]`)!) as EditorDriver;
       expect(editor.value()).toBe(dto.pre_block);
       expect(doc.byId[headerId].originatedFromPageHeader).toBe(true);
@@ -2647,13 +2647,13 @@ describe("Markdown preamble content", () => {
       await tick();
       const preamble = root.querySelector(".preamble-block .block-content-wrapper") as HTMLElement | null;
       expect(preamble?.textContent).toContain("Intro before the outline");
-      expect(pageByName(dto.name)?.preBlock).toBe(dto.pre_block);
+      expect(loadedPage(dto.name)?.preBlock).toBe(dto.pre_block);
 
       preamble!.click();
       await tick();
-      const promoted = pageByName(dto.name)!.roots[0];
+      const promoted = loadedPage(dto.name)!.roots[0];
       expect(doc.byId[promoted].raw).toBe("Intro before the outline");
-      expect(pageByName(dto.name)?.preBlock).toBeNull();
+      expect(loadedPage(dto.name)?.preBlock).toBeNull();
       expect(editingId()).toBe(promoted);
       expect(maybeEditorIn(root.querySelector<HTMLElement>(`[data-block-id="${promoted}"]`)!)).not.toBeNull();
     } finally {
@@ -2699,7 +2699,7 @@ describe("Markdown preamble content", () => {
         }
         row!.click();
         await tick();
-        const headerId = pageByName(dto.name)!.roots[0];
+        const headerId = loadedPage(dto.name)!.roots[0];
         const editor = maybeEditorIn(root.querySelector<HTMLElement>(`[data-block-id="${headerId}"]`)!) as EditorDriver;
         expect(editor.value()).toBe(header);
         expect(pageToDto(dto.name)?.pre_block).toBe(preBlock);
@@ -2744,7 +2744,7 @@ describe("Markdown preamble content", () => {
       ([...root.querySelectorAll<HTMLElement>(".page-properties .prop-row")]
         .find((row) => row.querySelector(".prop-key")?.textContent?.trim() === "ai-prompt"))!.click();
       await tick();
-      const headerId = pageByName(dto.name)!.roots[0];
+      const headerId = loadedPage(dto.name)!.roots[0];
       const editor = maybeEditorIn(root.querySelector<HTMLElement>(`[data-block-id="${headerId}"]`)!) as EditorDriver;
       expect(editor.value()).toBe(header);
       for (const line of opening.split("\n")) expect(shownOpening()).toContain(line);
@@ -2795,9 +2795,9 @@ describe("Markdown preamble content", () => {
         expect(preamble?.textContent).toContain(prose);
         preamble!.click();
         await tick();
-        const promoted = pageByName(dto.name)!.roots[0];
+        const promoted = loadedPage(dto.name)!.roots[0];
         expect(doc.byId[promoted].raw).toBe(prose);
-        expect(pageByName(dto.name)?.preBlock).toBe(header);
+        expect(loadedPage(dto.name)?.preBlock).toBe(header);
         expect(editingId()).toBe(promoted);
       } finally {
         dispose();
@@ -2831,14 +2831,14 @@ describe("Markdown preamble content", () => {
         control!.addEventListener("click", (e) => e.preventDefault());
         pointerClick(control!);
         await tick();
-        expect(pageByName(dto.name)!.roots).toEqual([bodyId]);
-        expect(pageByName(dto.name)!.preBlock).toBe(opening);
+        expect(loadedPage(dto.name)!.roots).toEqual([bodyId]);
+        expect(loadedPage(dto.name)!.preBlock).toBe(opening);
         expect(isDirty(dto.name)).toBe(false);
         expect(editingId()).toBeNull();
 
         pointerClick(root.querySelector(".preamble-block .block-content")!);
         await tick();
-        const promoted = pageByName(dto.name)!.roots[0];
+        const promoted = loadedPage(dto.name)!.roots[0];
         expect(promoted).not.toBe(bodyId);
         expect(doc.byId[promoted].raw).toBe(opening);
         expect(editingId()).toBe(promoted);
@@ -2938,7 +2938,7 @@ describe("Markdown preamble content", () => {
         expect(box?.getAttribute("aria-disabled")).toBe("true");
         box!.click();
         await tick();
-        const promoted = pageByName(dto.name)!.roots[0];
+        const promoted = loadedPage(dto.name)!.roots[0];
         expect(promoted).not.toBe(bodyId);
         expect(doc.byId[promoted].raw).toBe(opening);
         expect(editingId()).toBe(promoted);

@@ -14,7 +14,7 @@ import { installDiskHost } from "../diskHost.test.support";
 import { bindTestHost } from "./host/wiring.test.support";
 import { localDayKey } from "../journal";
 import { editingId, startEditing } from "./editorController";
-import { appendToTodayJournal, beginPageHeaderEdit, ensureEmptyBlock, flushPage, installAliasDraftRouteHandler, loadFeed, loadRoutedPage, moveDayBlocks, pageByName, resetStore } from "./index";
+import { appendToTodayJournal, beginPageHeaderEdit, ensureEmptyBlock, flushPage, installAliasDraftRouteHandler, loadFeed, loadRoutedPage, moveDayBlocks, loadedPage, resetStore } from "./index";
 import { markDirty } from "./host/wiring";
 import { installPageContent, loadSingle } from "./workingSet";
 import { doc } from "./model";
@@ -74,7 +74,7 @@ async function openShown(name: string) {
   ensureEmptyBlock(name, { afterProperties: true });
 }
 
-const raws = (name: string) => (pageByName(name)?.roots ?? []).map(id => doc.byId[id].raw);
+const raws = (name: string) => (loadedPage(name)?.roots ?? []).map(id => doc.byId[id].raw);
 const todayPath = () => {
   const d = new Date();
   return `journals/${d.getFullYear()}_${String(d.getMonth() + 1).padStart(2, "0")}_${String(d.getDate()).padStart(2, "0")}.md`;
@@ -99,7 +99,7 @@ it("only one childless block with blank text is the placeholder", async () => {
       children: children.map((c, j) => ({ id: `r${i}c${j}`, raw: c, collapsed: false, children: [] })) }));
     resetStore();
     expect(loadSingle({ name: "P", kind: "page", title: "P", pre_block: null, blocks })).toBeNull();
-    expect(lonePlaceholder(pageByName("P")!.roots), label).toBe(placeholder ? "r0" : null);
+    expect(lonePlaceholder(loadedPage("P")!.roots), label).toBe(placeholder ? "r0" : null);
   }
 });
 
@@ -132,7 +132,7 @@ it("a read-only journal day with no body, loaded by the feed, shows no block", a
   await graph({ [path]: "" });
   const { page } = await backend().journalDay(localDayKey());
   expect(loadFeed([{ ...page!, read_only: true }])).toBe("published");
-  expect(pageByName(page!.name)!.roots).toEqual([]);
+  expect(loadedPage(page!.name)!.roots).toEqual([]);
   expect(ensureEmptyBlock(page!.name, { afterProperties: true })).toBeNull();
 });
 
@@ -155,10 +155,10 @@ it("an editor on the seeded bullet of a page with no file stays on it when the h
   await graph({});
   expect(loadSingle(emptyPage("P", "page"))).toBeNull();
   ensureEmptyBlock("P", { afterProperties: true }); // the view shows its bullet
-  startEditing(pageByName("P")!.roots[0], 0);
+  startEditing(loadedPage("P")!.roots[0], 0);
   installPageContent("P", null, "pages/P.org"); // still no file, now spelled as Org: a reload
-  expect(pageByName("P")!.format).toBe("org");
-  const [bullet] = pageByName("P")!.roots;
+  expect(loadedPage("P")!.format).toBe("org");
+  const [bullet] = loadedPage("P")!.roots;
   expect(raws("P")).toEqual([""]);
   expect(editingId()).toBe(bullet);
 });
@@ -166,8 +166,8 @@ it("an editor on the seeded bullet of a page with no file stays on it when the h
 it("an editor on the bullet of an empty file closes when an external edit leaves the file with no body", async () => {
   await graph({ "pages/P.md": "" });
   await openShown("P");
-  startEditing(pageByName("P")!.roots[0], 0);
+  startEditing(loadedPage("P")!.roots[0], 0);
   installPageContent("P", { ...disk.get("pages/P.md")!, pre_block: "alias:: x", rev: "r9" });
-  expect(pageByName("P")!.roots).toEqual([]);
+  expect(loadedPage("P")!.roots).toEqual([]);
   expect(editingId()).toBeNull();
 });

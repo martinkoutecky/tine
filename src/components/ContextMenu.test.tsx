@@ -4,7 +4,7 @@ import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
 import { ContextMenu, deletePageMenuLabel, pageMenuAvailability } from "../actions/ContextMenu";
 import { initParser } from "../text/parse";
-import { blockProperty, pageByName, readPageProperty, resetStore, setPageProperty } from "../document";
+import { blockProperty, loadedPage, readPageProperty, resetStore, setPageProperty } from "../document";
 import { expandBlockSelection, extendSelectionTo, selectBlock, selectedIds } from "../actions";
 import { editingId, endEdit } from "../document/editorController";
 import { type Node as StoreNode } from "../document/model";
@@ -263,7 +263,7 @@ describe("BlockMenu — convert an outline into a grid (Show children as →)", 
       input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
       expect(readPageProperty("P", "tine.icon")).toBe("AB");
       expect(readPageProperty("P", "icon")).toBeNull();
-      expect(pageByName("P")?.preBlock).toContain(format === "org" ? "#+tine.icon: AB" : "tine.icon:: AB");
+      expect(loadedPage("P")?.preBlock).toContain(format === "org" ? "#+tine.icon: AB" : "tine.icon:: AB");
       openPageContextMenu(10, 10, "P", "page", true);
       document.querySelector<HTMLButtonElement>('[data-page-action-id="remove-page-icon"]')!.click();
       expect(readPageProperty("P", "tine.icon")).toBeNull();
@@ -275,7 +275,7 @@ describe("BlockMenu — convert an outline into a grid (Show children as →)", 
   // in place (one property, still shown by OG); Remove clears both so a shadowed fallback cannot return.
   it("edits a legacy icon:: in place and removes both icon properties", async () => {
     load();
-    reloadPage({ name: "P", title: "P", kind: "page", id: pageByName("P")!.id, pre_block: "icon:: 🏁",
+    reloadPage({ name: "P", title: "P", kind: "page", id: loadedPage("P")!.id, pre_block: "icon:: 🏁",
       blocks: [{ id: "legacy", raw: "Body", collapsed: false, children: [] }] });
     const dispose = mount(() => <ContextMenu />);
     try {
@@ -310,7 +310,7 @@ describe("BlockMenu — convert an outline into a grid (Show children as →)", 
       const input = document.querySelector<HTMLInputElement>('[data-page-icon-input]')!;
       input.value = "AB";
       input.dispatchEvent(new Event("input", { bubbles: true }));
-      reloadPage({ name: "P", title: "P", kind: "page", id: pageByName("P")!.id, pre_block: "icon:: external",
+      reloadPage({ name: "P", title: "P", kind: "page", id: loadedPage("P")!.id, pre_block: "icon:: external",
         blocks: [{ id: "external", raw: "External body", collapsed: false, children: [] }] });
       input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
       expect(readPageProperty("P", "icon")).toBe("external");
@@ -355,7 +355,7 @@ describe("BlockMenu — convert an outline into a grid (Show children as →)", 
     finish(true);
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(remove).not.toHaveBeenCalled();
-    expect(pageByName("P")?.id).toBe("pages/two.md");
+    expect(loadedPage("P")?.id).toBe("pages/two.md");
     dispose();
   });
 
@@ -401,7 +401,7 @@ describe("BlockMenu — convert an outline into a grid (Show children as →)", 
       expect(confirm.mock.calls[0][0]).toContain("pages/笔记集/P.md");
       expect(byName).not.toHaveBeenCalled();
       await vi.waitFor(() => expect(toasts().some((t) => t.message === "Deleted “pages/笔记集/P.md”")).toBe(true));
-      expect(pageByName("P")).toBeUndefined();
+      expect(loadedPage("P")).toBeUndefined();
       // The name lives on in pages/P.md, so its favorite stays.
       expect(isFavorite("P", "page")).toBe(true);
       // Without a twin, the same menu deletes by name.
@@ -465,7 +465,7 @@ describe("BlockMenu — convert an outline into a grid (Show children as →)", 
       expect(confirm.mock.calls[0][0]).not.toContain(twin);
       expect(byName).toHaveBeenCalledExactlyOnceWith(host.session, "P", "page", twin);
       expect(byFile).not.toHaveBeenCalled();
-      expect(pageByName("P")?.id).toBe(twin);
+      expect(loadedPage("P")?.id).toBe(twin);
     } finally {
       dispose();
       setConflictInventory({ sync_conflicts: [], vcs_markers: [], queue: [] });
@@ -499,7 +499,7 @@ describe("BlockMenu — convert an outline into a grid (Show children as →)", 
     try {
       openPageContextMenu(10, 10, "P");
       document.querySelector<HTMLButtonElement>('[data-page-action-id="delete-page"]')!.click();
-      await vi.waitFor(() => expect(pageByName("P")).toBeUndefined());
+      await vi.waitFor(() => expect(loadedPage("P")).toBeUndefined());
       expect(remove).toHaveBeenCalledExactlyOnceWith(host.session, "P", "page", path);
       expect(right.route()).toEqual(home);
       expect(main.tabs().map(tab => tab.history)).toEqual([[home], [otherFile]]);
@@ -522,7 +522,7 @@ describe("BlockMenu — convert an outline into a grid (Show children as →)", 
       document.querySelector<HTMLElement>('[data-page-action-id="delete-page"]')!.click();
       await vi.waitFor(() => expect(toasts().some(t => t.message.includes("Delete failed") && t.message.includes("Storage permission denied"))).toBe(true));
       expect(toasts().find(t => t.message.includes("Delete failed"))?.text.kind).toBe("msg");
-      expect(pageByName("P")).toBeDefined();
+      expect(loadedPage("P")).toBeDefined();
     } finally { dispose(); }
   });
 
@@ -1029,7 +1029,7 @@ describe("BlockMenu — insert a block above (GH #480)", () => {
     openContextMenu(10, 10, "code");
     clickItem("Insert block above");
 
-    const roots = pageByName("P")!.roots;
+    const roots = loadedPage("P")!.roots;
     expect(roots).toHaveLength(3);
     expect(roots.slice(1)).toEqual(["code", "after"]);
     const inserted = roots[0];
@@ -1058,7 +1058,7 @@ describe("BlockMenu — insert a block above (GH #480)", () => {
     expect(children).toHaveLength(2);
     expect(children[1]).toBe("kid");
     expect(doc.byId[children[0]].parent).toBe("parent");
-    expect(pageByName("P")!.roots).toEqual(["parent"]);
+    expect(loadedPage("P")!.roots).toEqual(["parent"]);
     dispose();
   });
 

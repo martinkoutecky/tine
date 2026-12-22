@@ -11,7 +11,7 @@ vi.unmock("../editor/cm6Setting");
 import { Block, SurfaceContext } from "../render/BlockView";
 import { RightSidebar } from "../shell/RightSidebar";
 import { backend } from "../interface/backend";
-import { node, pageByName, resetStore } from "../document";
+import { node, loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { editingId, editingOwner, endEdit, noteSurfaceFocused, startEditing } from "../document/editorController";
 import { cm6EditorEnabled, setCm6EditorEnabled } from "../editor/cm6Setting";
@@ -54,7 +54,7 @@ async function mount(kind: EditorKind, targetRaw = "abcdefghij") {
   // Main mounts first, matching an already open page subsequently mirrored in the sidebar.
   dispose = render(() => <>
     <section data-caret-main><SurfaceContext.Provider value="main">
-      <For each={pageByName("Caret twins")?.roots}>{id => <Block id={id} />}</For>
+      <For each={loadedPage("Caret twins")?.roots}>{id => <Block id={id} />}</For>
     </SurfaceContext.Provider></section>
     <RightSidebar />
   </>, host);
@@ -166,7 +166,7 @@ for (const kind of ["cm6", "textarea"] as const) {
     expect(source.keydown({ key }).defaultPrevented).toBe(true);
     await flush();
 
-    const target = pageByName("Caret twins")!.roots[targetIndex];
+    const target = loadedPage("Caret twins")!.roots[targetIndex];
     expect(editingId()).toBe(target);
     const focused = editorIn(sidebar.querySelector(`[data-block-id="${target}"]`)!);
     expect(document.activeElement).toBe(focused.element);

@@ -55,7 +55,7 @@ import { mobileDrawerMode, pdfTakesOverPane, tabStripFits, type InvalidRoute, ty
 import { theme, toggleTheme, sidebarOpen, toggleSidebar, rightSidebarOpen, toggleRightSidebar, openSwitcher, sidebarWidth, openSettings, settingsOpen, welcomeOpen, closeWelcome, shortcutOverrides, wideMode, documentMode, focusMode, dimInactiveBlocks, exitFocusMode, installBackupFailureFeedback, refreshSyncConflicts, activeDrawer, completeActiveLeftNavigation, dismissMobileDrawer, setLeftSidebarOpen, restoreDrawerFocus } from "./ui";
 import { graphTransitioning, setGraphTransitioning, graphConfig, graphMeta, firstLoadDone, setFirstLoadDone, graphEpoch, setStartupOpenFailure } from "./graphSession";
 import { openShareDialog } from "./shareState";
-import { applyGraphChange, installAliasDraftRouteHandler, installExternalChangeUiHandler, flushAll, readUnsavedReport, subscribeOwnerFlush, pageByName, endEdit } from "./document";
+import { applyGraphChange, installAliasDraftRouteHandler, installExternalChangeUiHandler, flushAll, readUnsavedReport, subscribeOwnerFlush, loadedPage, endEdit } from "./document";
 
 installAliasDraftRouteHandler((name, kind) => open(fromRow({ name, pageKind: kind })));
 import { pushToast } from "./toasts";
@@ -594,7 +594,7 @@ export function App(): JSX.Element {
   // The page the focused pane shows, when it is one the user can share (not the bundled Guide).
   const sharePage = (): string | null => {
     const page = routedPage();
-    return page && !pageByName(page.name)?.guide ? page.name : null;
+    return page && !loadedPage(page.name)?.guide ? page.name : null;
   };
   const topbarActions = {
     calendar: () => openCalendarJump(),

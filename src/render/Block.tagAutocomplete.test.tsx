@@ -4,7 +4,7 @@ import { For, type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import { startEditing } from "../document/editorController";
 import { initParser } from "../text/parse";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import type { BlockDto, PageDto } from "../types";
 import { Block } from "./BlockView";
@@ -34,7 +34,7 @@ describe("bare hashtag autocomplete after IME input (GH #167)", () => {
     loadSingle(page("#倘"));
     startEditing("tag-ime", "#倘".length);
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Tag IME")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("Tag IME")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
 
     try {

@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 import { For } from "solid-js";
 import { render } from "solid-js/web";
-import { blockProperty, node, pageByName, resetStore } from "../document";
+import { blockProperty, node, loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { clearSeededFacets } from "../text/facets";
 import { initParser } from "../text/parse";
@@ -26,7 +26,7 @@ function mount(raw = "", format: "md" | "org" = "md") {
   clearSeededFacets();
   startEditing("typing", raw.length);
   const root = document.createElement("div"); document.body.append(root);
-  dispose = render(() => <For each={pageByName("Typing")!.roots}>{id => <Block id={id} />}</For>, root);
+  dispose = render(() => <For each={loadedPage("Typing")!.roots}>{id => <Block id={id} />}</For>, root);
   return editorIn(root);
 }
 
@@ -102,7 +102,7 @@ it.each([
   editor.keydown({ key: "Backspace" });
   await Promise.resolve();
   expect(editor.value()).toBe(raw + "\n"); expect(node("typing").raw).toBe(raw + "\n");
-  expect(pageByName("Typing")!.roots).toEqual(["before", "typing"]);
+  expect(loadedPage("Typing")!.roots).toEqual(["before", "typing"]);
 });
 
 it("continues a list at an interior caret and keeps Shift+Enter as a bare newline", async () => {

@@ -12,7 +12,7 @@ import { loadSingle } from "./document/workingSet";
 import type { BlockDto, PageDto } from "./types";
 import { focusMode, setFocusMode } from "./ui";
 import { clearTransientLayersForTest, registerTransientLayer } from "./actions/transientLayers";
-import { pageByName } from "./document";
+import { loadedPage } from "./document";
 import { Block } from "./render/BlockView";
 
 beforeAll(async () => {
@@ -65,7 +65,7 @@ describe("GH #161 P1A1 global capture suspension boundary", () => {
     loadSingle(page("P1A1", [{ id: "block", raw: "Text", collapsed: false, children: [] }]));
     startEditing("block", 0);
     const { root, dispose } = mount(() => (
-      <For each={pageByName("P1A1")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("P1A1")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
     const editor = maybeEditorIn(root) as EditorDriver | null;
     expect(editor).not.toBeNull();
@@ -122,7 +122,7 @@ describe("GH #161 P1A1 global capture suspension boundary", () => {
     loadSingle(page("Unsuspended", [{ id: "block", raw: "Text", collapsed: false, children: [] }]));
     startEditing("block", 0);
     const { root, dispose } = mount(() => (
-      <For each={pageByName("Unsuspended")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("Unsuspended")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
     const editor = maybeEditorIn(root) as EditorDriver | null;
     expect(editor).not.toBeNull();

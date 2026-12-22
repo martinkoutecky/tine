@@ -2,7 +2,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { Block, SurfaceContext } from "./BlockView";
-import { beginPageHeaderEdit, pageByName, resetStore } from "../document";
+import { beginPageHeaderEdit, loadedPage, resetStore } from "../document";
 import { doc } from "../document/model";
 import { loadSingle } from "../document/workingSet";
 import { editingId, endEdit, startEditing } from "../document/editorController";
@@ -31,7 +31,7 @@ function mount(raw: string, format: "md" | "org" = "md", header = false) {
   startEditing(id, 0);
   const root = document.createElement("div");
   document.body.append(root);
-  dispose = render(() => <For each={pageByName(PAGE)?.roots ?? []}>{id => <Block id={id} />}</For>, root);
+  dispose = render(() => <For each={loadedPage(PAGE)?.roots ?? []}>{id => <Block id={id} />}</For>, root);
   const editor = editorIn(root, id);
   editor.focus();
   return { root, editor, id };
@@ -129,7 +129,7 @@ describe.each(["textarea", "cm6"] as const)("%s commit and exit parity", kind =>
     const { editor, id } = mount("body", "md", true);
     editor.input("");
     leave();
-    expect(pageByName(PAGE)!.roots).toEqual(["exit-block"]);
+    expect(loadedPage(PAGE)!.roots).toEqual(["exit-block"]);
     expect(doc.byId[id]).toBeUndefined();
   });
 

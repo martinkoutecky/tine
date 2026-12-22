@@ -1,6 +1,6 @@
 // DESIGN §1 / GH #891: editor behavior, with no change to the stored outline.
 // Keep this boundary below both editors, touch controls, drag and outline paste.
-import { doc, pageByName } from "./model";
+import { doc, loadedPage } from "./model";
 import { bodyScopeOf, threadRootOf } from "./commentThreads";
 import type { OutlineChange, OutlineVerb } from "./kernel";
 
@@ -8,7 +8,7 @@ import type { OutlineChange, OutlineVerb } from "./kernel";
 export function previousBodySibling(id: string): string | null {
   const n = doc.byId[id];
   if (!n) return null;
-  const siblings = n.parent === null ? pageByName(n.page)?.roots ?? [] : doc.byId[n.parent].children;
+  const siblings = n.parent === null ? loadedPage(n.page)?.roots ?? [] : doc.byId[n.parent].children;
   let at = siblings.indexOf(id) - 1;
   while (at >= 0 && bodyScopeOf(siblings[at]) !== bodyScopeOf(id)) at--;
   return at >= 0 ? siblings[at] : null;
@@ -31,7 +31,7 @@ export function bodyStructureVerb(verb: OutlineVerb): OutlineVerb | null {
       if (verb.keys.some(id => bodyScopeOf(id) === undefined || bodyScopeOf(id) !== bodyScopeOf(verb.keys[0]))) return null;
       const n = doc.byId[verb.keys[0]];
       if (!n) return verb;
-      const siblings = n.parent === null ? pageByName(n.page)?.roots ?? [] : doc.byId[n.parent].children;
+      const siblings = n.parent === null ? loadedPage(n.page)?.roots ?? [] : doc.byId[n.parent].children;
       const immediate = siblings[siblings.indexOf(verb.keys[0]) - 1];
       const parent = previousBodySibling(verb.keys[0]);
       if (parent === immediate) return verb;

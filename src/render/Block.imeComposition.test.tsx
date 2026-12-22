@@ -19,7 +19,7 @@ vi.mock("../document", async (importOriginal) => {
 import { backend } from "../interface/backend";
 import { startEditing } from "../document/editorController";
 import { initParser } from "../text/parse";
-import { isDirty, pageByName, resetStore } from "../document";
+import { isDirty, loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import type { BlockDto, PageDto } from "../types";
@@ -165,7 +165,7 @@ describe("IME composition", () => {
     loadSingle(page(""));
     startEditing("ime-composition", 0);
     const { root, dispose } = mount(() => (
-      <For each={pageByName("IME composition")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("IME composition")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
     try {
       const textarea = maybeEditorIn(root) as EditorDriver;
@@ -194,7 +194,7 @@ describe("IME composition", () => {
     loadSingle(page(""));
     startEditing("ime-composition", 0);
     const { root, dispose } = mount(() => (
-      <For each={pageByName("IME composition")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("IME composition")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
 
     try {
@@ -241,7 +241,7 @@ describe("IME composition", () => {
     loadSingle(page(""));
     startEditing("ime-composition", 0);
     const { root, dispose } = mount(() => (
-      <For each={pageByName("IME composition")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("IME composition")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
 
     try {
@@ -273,7 +273,7 @@ describe("IME composition", () => {
     loadSingle(page("[[P]]"));
     startEditing("ime-composition", 3);
     const { root, dispose } = mount(() => (
-      <For each={pageByName("IME composition")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("IME composition")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
 
     try {
@@ -292,7 +292,7 @@ describe("IME composition", () => {
       expect(event.defaultPrevented).toBe(false);
       expect(textarea.value()).toBe("[[Pa]]");
       expect(doc.byId["ime-composition"].raw).toBe("[[Pa]]");
-      expect(pageByName("IME composition")?.roots).toEqual(["ime-composition"]);
+      expect(loadedPage("IME composition")?.roots).toEqual(["ime-composition"]);
       expect(setRawSpy).toHaveBeenCalledTimes(1);
       expect(isDirty("IME composition")).toBe(true);
       expect(document.body.querySelector(".autocomplete .ac-label")?.textContent).toBe("Parity Target");
@@ -300,7 +300,7 @@ describe("IME composition", () => {
       await compositionEnd(textarea);
 
       expect(doc.byId["ime-composition"].raw).toBe("[[Pa]]");
-      expect(pageByName("IME composition")?.roots).toEqual(["ime-composition"]);
+      expect(loadedPage("IME composition")?.roots).toEqual(["ime-composition"]);
       expect(setRawSpy).toHaveBeenCalledTimes(1);
       expect(isDirty("IME composition")).toBe(true);
     } finally {
@@ -314,7 +314,7 @@ describe("IME composition", () => {
     loadSingle(page("[[P]]"));
     startEditing("ime-composition", 3);
     const { root, dispose } = mount(() => (
-      <For each={pageByName("IME composition")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("IME composition")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ));
 
     try {
@@ -332,7 +332,7 @@ describe("IME composition", () => {
       expect(event.defaultPrevented).toBe(false);
       expect(textarea.value()).toBe("[[Pa]]");
       expect(doc.byId["ime-composition"].raw).toBe("[[Pa]]");
-      expect(pageByName("IME composition")?.roots).toEqual(["ime-composition"]);
+      expect(loadedPage("IME composition")?.roots).toEqual(["ime-composition"]);
       expect(setRawSpy).toHaveBeenCalledTimes(1);
       expect(isDirty("IME composition")).toBe(true);
       expect(document.body.querySelector(".autocomplete .ac-label")?.textContent).toBe("Parity Target");
@@ -340,7 +340,7 @@ describe("IME composition", () => {
       await compositionEnd(textarea);
 
       expect(doc.byId["ime-composition"].raw).toBe("[[Pa]]");
-      expect(pageByName("IME composition")?.roots).toEqual(["ime-composition"]);
+      expect(loadedPage("IME composition")?.roots).toEqual(["ime-composition"]);
       expect(setRawSpy).toHaveBeenCalledTimes(1);
       expect(isDirty("IME composition")).toBe(true);
     } finally {

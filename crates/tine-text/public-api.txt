@@ -1054,6 +1054,7 @@ pub mod tine_text::tags
 pub fn tine_text::tags::fold(&str) -> alloc::string::String
 pub fn tine_text::tags::from_blocks(&[lsdoc::projection::Block]) -> alloc::vec::Vec<alloc::string::String>
 pub fn tine_text::tags::members<'a>(impl core::iter::traits::collect::IntoIterator<Item = &'a str>) -> alloc::vec::Vec<alloc::string::String>
+pub fn tine_text::tags::tag_for(&str) -> alloc::string::String
 pub mod tine_text::text_trace
 pub enum tine_text::text_trace::Placement
 pub tine_text::text_trace::Placement::Insert(alloc::string::String)

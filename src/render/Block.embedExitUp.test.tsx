@@ -7,7 +7,7 @@ import { editingId, endEdit } from "../document/editorController";
 import { dispatchFocusedEditorCommand } from "../actions/editorCommandBridge";
 import { installKeybindings } from "../actions/keybindings";
 import { initParser } from "../text/parse";
-import { pageByName, resetStore, node } from "../document";
+import { loadedPage, resetStore, node } from "../document";
 import { selectedIds, indentSelection, outdentSelection } from "../actions";
 import { loadFeed, loadSingle } from "../document/workingSet";
 import type { BlockDto, PageDto, RefGroup } from "../types";
@@ -80,7 +80,7 @@ describe("Up arrow at the top of an embedded block (GH #415)", () => {
   it("Select embedding block runs from the real command palette after focus leaves the source", async () => {
     loadFixture();
     const root = document.createElement("div"); document.body.append(root);
-    const dispose = render(() => <><For each={pageByName("HostPage")?.roots ?? []}>{id => <Block id={id}/>}</For><QuickSwitcher/></>, root);
+    const dispose = render(() => <><For each={loadedPage("HostPage")?.roots ?? []}>{id => <Block id={id}/>}</For><QuickSwitcher/></>, root);
     try {
       const content = await vi.waitFor(() => {
         const el = root.querySelector<HTMLElement>('.embed-block [data-block-id="target-child"] .block-content');
@@ -101,7 +101,7 @@ describe("Up arrow at the top of an embedded block (GH #415)", () => {
     const stopKeys = installKeybindings();
     loadFixture();
     const root = document.createElement("div"); document.body.appendChild(root);
-    const dispose = render(() => <For each={pageByName("HostPage")?.roots ?? []}>{id => <Block id={id} />}</For>, root);
+    const dispose = render(() => <For each={loadedPage("HostPage")?.roots ?? []}>{id => <Block id={id} />}</For>, root);
     try {
       const id = entry === "command" ? "target-child" : "target";
       const content = await vi.waitFor(() => {
@@ -135,7 +135,7 @@ describe("Up arrow at the top of an embedded block (GH #415)", () => {
     vi.spyOn(backend(), "getPage").mockResolvedValue(source);
     loadFeed([{ name: "HostPage", title: "HostPage", kind: "page", pre_block: null, blocks: [leaf("host", "{{embed [[SourcePage]]}}"), leaf("below", "below")] }, source]);
     const root = document.createElement("div"); document.body.append(root);
-    const dispose = render(() => <For each={pageByName("HostPage")?.roots ?? []}>{id => <Block id={id}/>}</For>, root);
+    const dispose = render(() => <For each={loadedPage("HostPage")?.roots ?? []}>{id => <Block id={id}/>}</For>, root);
     try {
       const content = await vi.waitFor(() => {
         const el = root.querySelector<HTMLElement>('.embed-block [data-block-id="kid"] .block-content');
@@ -153,7 +153,7 @@ describe("Up arrow at the top of an embedded block (GH #415)", () => {
     const root = document.createElement("div");
     document.body.appendChild(root);
     const dispose = render(() => (
-      <For each={pageByName("HostPage")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("HostPage")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ), root);
 
     try {
@@ -198,7 +198,7 @@ describe("Up arrow at the top of an embedded block (GH #415)", () => {
     const root = document.createElement("div");
     document.body.appendChild(root);
     const dispose = render(() => (
-      <For each={pageByName("HostPage")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage("HostPage")?.roots ?? []}>{(id) => <Block id={id} />}</For>
     ), root);
 
     try {

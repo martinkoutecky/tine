@@ -8,7 +8,7 @@ import { ContextMenu } from "../actions/ContextMenu";
 import { __sheetTableTestHooks, SheetTable as ActualSheetTable } from "./SheetTable";
 import { DatePicker } from "../components/DatePicker";
 import { initParser } from "../text/parse";
-import { blockProperty, pageByName, readPageProperty, redo, resetStore, setRaw, undo } from "../document";
+import { blockProperty, loadedPage, readPageProperty, redo, resetStore, setRaw, undo } from "../document";
 import { type FeedPage, type Node as StoreNode } from "../document/model";
 import { doc, setDoc } from "../document/model";
 import { setWorkflow } from "../ui";
@@ -1094,7 +1094,7 @@ describe("SheetTable", () => {
     keydown(rename, "Enter");
     expect(doc.byId.table.raw).toBe(ownerRaw);
     expect(doc.byId.r1.raw).toBe(rowRaw);
-    expect(pageByName("Sheet")?.preBlock).toBe("tine.formula.rpn:: occurrence * 2");
+    expect(loadedPage("Sheet")?.preBlock).toBe("tine.formula.rpn:: occurrence * 2");
     dispose();
   });
 

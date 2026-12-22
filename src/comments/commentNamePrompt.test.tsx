@@ -18,7 +18,7 @@ import { probeGraphGit, resetCommentNamePromptForTests, shouldAskCommentName, in
 import { blockRegions, initParser } from "../text/parse";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
-import { pageByName, resetStore, setRaw } from "../document";
+import { loadedPage, resetStore, setRaw } from "../document";
 import { setGraphMeta } from "../graphSession";
 import { invalidateBinding } from "../binding";
 import { endEdit } from "../document/editorController";
@@ -45,7 +45,7 @@ function mount(blocks: BlockDto[], extra?: () => JSX.Element): HTMLElement {
   document.body.append(root);
   dispose = render((): JSX.Element => (
     <>
-      <For each={pageByName(PAGE)?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      <For each={loadedPage(PAGE)?.roots ?? []}>{(id) => <Block id={id} />}</For>
       <CommentNamePrompt />
       {extra?.()}
     </>

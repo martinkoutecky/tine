@@ -6,7 +6,7 @@ import { installQuickCaptureReceiver } from "./App";
 import { backend } from "./interface/backend";
 import { installDiskHost } from "./diskHost.test.support";
 import { journalClock, journalTitle, localDayKey } from "./journal";
-import { applyLiveResolution, liveConflictDraft, deleteBlock, isConflicted, moveBlocksRelative, pageByName, pinPageWhileDrafting, resetStore, resolveConflict, setRaw } from "./document";
+import { applyLiveResolution, liveConflictDraft, deleteBlock, isConflicted, moveBlocksRelative, loadedPage, pinPageWhileDrafting, resetStore, resolveConflict, setRaw } from "./document";
 import { HostClient } from "./document/host/client";
 import { bindHost, transferInProgress } from "./document/host/wiring";
 import { bindTestHost } from "./document/host/wiring.test.support";
@@ -63,7 +63,7 @@ async function graph(pages: PageRead[], options: { retryFailed?: boolean } = {})
   };
   return { files, state, host, disk, dispose, capture, on: (name: string) => raws(files.get(`pages/${name}.md`)) };
 }
-const rootOf = (name: string, raw: string) => pageByName(name)!.roots.find((id) => doc.byId[id].raw === raw)!;
+const rootOf = (name: string, raw: string) => loadedPage(name)!.roots.find((id) => doc.byId[id].raw === raw)!;
 
 // T1, T2, T4: the first save meets a file changed outside; the user resolves.
 it.each([
@@ -247,7 +247,7 @@ it("a capture inserted before the page client bound is not acknowledged on retry
     await binding;
     await h.receive!({ payload });
     acked(payload.id, UNPROVED);
-    expect(pageByName("Inbox")!.roots.map((id) => doc.byId[id].raw).filter((raw) => raw === "startup capture")).toHaveLength(1);
+    expect(loadedPage("Inbox")!.roots.map((id) => doc.byId[id].raw).filter((raw) => raw === "startup capture")).toHaveLength(1);
   } finally { dispose(); finishBind(); await binding; }
 });
 

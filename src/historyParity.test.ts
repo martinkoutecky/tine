@@ -107,18 +107,18 @@ describe("history parity", () => {
     store.loadFeed([page("A", [block("a", "original")])]);
     editPages([doc.pages[0].name], state => { delete state.pages[0].id; });
     setRoute("A");
-    const mountedPage = store.pageByName("A")!;
+    const mountedPage = store.loadedPage("A")!;
     expect(Object.hasOwn(mountedPage, "id")).toBe(false);
     store.withUndoUnit("query-sheet-edit", ["A"], () => {
       store.setRaw("a", "edited");
       setDoc("pages", 0, "id", "pages/A.md");
     });
     store.undo();
-    expect(store.pageByName("A")).toBe(mountedPage);
+    expect(store.loadedPage("A")).toBe(mountedPage);
     expect(doc.byId.a.raw).toBe("original");
     expect(Object.hasOwn(mountedPage, "id")).toBe(false);
     store.redo();
-    expect(store.pageByName("A")).toBe(mountedPage);
+    expect(store.loadedPage("A")).toBe(mountedPage);
     expect(doc.byId.a.raw).toBe("edited");
     expect(mountedPage.id).toBe("pages/A.md");
   });

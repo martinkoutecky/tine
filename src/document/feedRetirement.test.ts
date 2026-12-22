@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import * as workingSet from "./workingSet";
-import { doc, pageByName } from "./model";
+import { doc, loadedPage } from "./model";
 import { initParser } from "../text/parse";
 import { endEdit, startEditing } from "./editorController";
 import { selectBlock, clearSelection } from "../actions";
@@ -35,7 +35,7 @@ it("bounds loaded nodes across hundreds of appended, measured offscreen days", (
 
 it("keeps editing, selected, drafting, routed and frozen days, and reloads retired content", () => {
   workingSet.loadFeed(Array.from({ length: 20 }, (_, i) => day(i)));
-  selectBlock(pageByName("Day1")!.roots[0]);
+  selectBlock(loadedPage("Day1")!.roots[0]);
   const unpin = workingSet.pinPageWhileDrafting(() => "Day2");
   workingSet.registerPaneRouteProvider(() => [{ kind: "page", name: "Day3", pageKind: "journal", block: "target" }]);
   const thaw = tryFreezeGraphRewrite()!;
@@ -43,19 +43,19 @@ it("keeps editing, selected, drafting, routed and frozen days, and reloads retir
   thaw();
   const retired = retire([...doc.feed]);
   expect(retired.length).toBeGreaterThan(0);
-  for (const name of ["Day1", "Day2", "Day3"]) expect(pageByName(name)).toBeDefined();
+  for (const name of ["Day1", "Day2", "Day3"]) expect(loadedPage(name)).toBeDefined();
   const i = Number(retired[0].slice(3));
-  expect(pageByName(retired[0])).toBeUndefined();
+  expect(loadedPage(retired[0])).toBeUndefined();
   expect(workingSet.ensurePageLoaded(day(i))).toBeNull();
-  expect(doc.byId[pageByName(retired[0])!.roots[4]].raw).toBe(`Day ${i} content 4`);
+  expect(doc.byId[loadedPage(retired[0])!.roots[4]].raw).toBe(`Day ${i} content 4`);
   unpin(); workingSet.registerPaneRouteProvider(() => []);
 });
 
 it("never retires an actively edited page", () => {
   workingSet.loadFeed(Array.from({ length: 20 }, (_, i) => day(i)));
-  startEditing(pageByName("Day0")!.roots[0], 0);
+  startEditing(loadedPage("Day0")!.roots[0], 0);
   retire([...doc.feed]);
-  expect(pageByName("Day0")).toBeDefined();
+  expect(loadedPage("Day0")).toBeDefined();
 });
 
 it("keeps dirty, saving and conflicted input and every page during a transfer", async () => {
@@ -63,16 +63,16 @@ it("keeps dirty, saving and conflicted input and every page during a transfer", 
   workingSet.loadFeed(Array.from({ length: 20 }, (_, i) => day(i)));
   const sent: Array<{ id: number; key: string }> = [];
   vi.spyOn(backend(), "pageSubmit").mockImplementation(async (_session, id, key) => { sent.push({ id, key }); return null; });
-  setRaw(pageByName("Day0")!.roots[0], "unsaved input");
+  setRaw(loadedPage("Day0")!.roots[0], "unsaved input");
   expect(isDirty("Day0")).toBe(true);
   retire([...doc.feed]);
-  expect(pageByName("Day0")).toBeDefined();
+  expect(loadedPage("Day0")).toBeDefined();
   // Restore capacity pressure before testing the in-flight and conflict pins.
   workingSet.appendFeed(Array.from({ length: 10 }, (_, i) => day(i + 20)));
   void flushPage("Day0");
   await vi.waitFor(() => expect(sent).toHaveLength(1));
   retire([...doc.feed]);
-  expect(doc.byId[pageByName("Day0")!.roots[0]].raw).toBe("unsaved input");
+  expect(doc.byId[loadedPage("Day0")!.roots[0]].raw).toBe("unsaved input");
   host.deliver({ key: sent[0].key, answer: { id: sent[0].id, version: 5, took: true, outcome: { kind: "applied" } },
     notice: { conflictReported: true }, page: { version: 5, conflict: true, risk: false,
       disk: { kind: "file", rev: "external" }, text: { kind: "unchanged" } } });
@@ -80,5 +80,5 @@ it("keeps dirty, saving and conflicted input and every page during a transfer", 
   workingSet.appendFeed(Array.from({ length: 10 }, (_, i) => day(i + 30)));
   await withBlockMoving("Day1", () => expect(retire([...doc.feed])).toEqual([]));
   retire([...doc.feed]);
-  expect(doc.byId[pageByName("Day0")!.roots[0]].raw).toBe("unsaved input");
+  expect(doc.byId[loadedPage("Day0")!.roots[0]].raw).toBe("unsaved input");
 });

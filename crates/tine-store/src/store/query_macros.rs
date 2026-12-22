@@ -2,7 +2,7 @@
 
 use std::ops::Range;
 use tine_config::date::JournalFormat as Days;
-use tine_names::rename::{tag_for, QueryMacroPages, QueryMacros};
+use tine_names::rename::{QueryMacroPages, QueryMacros};
 use tine_query::{
     macro_dialect, macro_text::check_macro_argument, page_names::macro_page_names,
     print::respell_page_operand, query_macro_extents,
@@ -33,8 +33,8 @@ impl QueryMacros for QueryRenameMacros {
             .any(|e| e.start <= range.start && range.end <= e.end)
     }
 
-    fn respell_operand(&self, macro_name: &str, token: &str, to: &str) -> String {
-        respell_page_operand(macro_dialect(macro_name), token, to, tag_for)
+    fn respell_operand(&self, macro_name: &str, token: &str, to: &str, tag: &str) -> String {
+        respell_page_operand(macro_dialect(macro_name), token, to, tag)
     }
 
     fn check_argument(&self, macro_name: &str, argument: &str, days: &Days) -> bool {

@@ -11,7 +11,7 @@ import {
   split_linkable_property as splitLinkableProperty,
   is_render_hidden_prop as isRenderHiddenPropNative,
 } from "../interface/wasm/lsdoc_wasm.js";
-import { PAGE_ICON_PROPERTIES } from "../pageIconImage";
+import { PAGE_ICON_PROPERTIES } from "../graphConfigDefaults.gen";
 import { propertyKeyNorm } from "../propertyKey";
 export { splitLinkableProperty };
 

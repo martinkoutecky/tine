@@ -4,7 +4,7 @@ import { render } from "solid-js/web";
 import { initParser } from "../text/parse";
 import { node as docNode, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
-import { pageByName } from "../document/model";
+import { loadedPage } from "../document/model";
 import { Block } from "./BlockView";
 import { installTouchMedia, setTouchInput } from "../tests/touchMediaTestkit";
 
@@ -43,7 +43,7 @@ function mountPage() {
   });
   const root = document.createElement("div");
   document.body.appendChild(root);
-  const dispose = render(() => <For each={pageByName("Swipe")?.roots ?? []}>{(id) => <Block id={id} />}</For>, root);
+  const dispose = render(() => <For each={loadedPage("Swipe")?.roots ?? []}>{(id) => <Block id={id} />}</For>, root);
   const main = root.querySelector('[data-block-id="second"] > .block-main') as HTMLElement;
   return { root, main, dispose };
 }

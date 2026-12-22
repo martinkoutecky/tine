@@ -5,7 +5,7 @@ import { CommentSurface } from "./CommentSurface";
 import { Block } from "../../render/BlockView";
 import { initParser, blockRegions } from "../../text/parse";
 import { loadSingle } from "../../document/workingSet";
-import { node, pageByName, resetStore, setRaw } from "../../document";
+import { node, loadedPage, resetStore, setRaw } from "../../document";
 import { backend } from "../../interface/backend";
 import { answerOpensFromDocument } from "../../document/host/documentHost.test.support";
 import { createCommentIndex } from "../commentIndex";
@@ -32,7 +32,7 @@ function mount(width: number, popup: boolean, blocks?: BlockDto[]) {
   ] });
   const pane = document.createElement("main"); pane.className = "main-content"; document.body.append(pane);
   Object.defineProperty(pane, "clientWidth", { value: width });
-  dispose = render(() => <CommentSurface main page={pageByName("Review")}><For each={pageByName("Review")?.roots}>{id => <Block id={id} />}</For></CommentSurface>, pane);
+  dispose = render(() => <CommentSurface main page={loadedPage("Review")}><For each={loadedPage("Review")?.roots}>{id => <Block id={id} />}</For></CommentSurface>, pane);
   return pane;
 }
 const focused = () => (document.activeElement as HTMLElement)?.dataset.replyRoot;
@@ -151,8 +151,8 @@ it("keeps review inside the selected journal day", async () => {
   mount(1400, true);
   dispose?.();
   const pane = document.querySelector<HTMLElement>("main")!;
-  dispose = render(() => <><section data-day="one"><CommentSurface main page={pageByName("Review")} roots={["p"]}><Block id="p" /></CommentSurface></section>
-    <section data-day="two"><CommentSurface main page={pageByName("Review")} roots={["q"]}><Block id="q" /></CommentSurface></section></>, pane);
+  dispose = render(() => <><section data-day="one"><CommentSurface main page={loadedPage("Review")} roots={["p"]}><Block id="p" /></CommentSurface></section>
+    <section data-day="two"><CommentSurface main page={loadedPage("Review")} roots={["q"]}><Block id="q" /></CommentSurface></section></>, pane);
   stepPageComment(1); await vi.waitFor(() => expect(focused()).toBe("first"));
   pane.querySelector('[data-day="two"] .block-content')!.dispatchEvent(new Event("pointerdown", { bubbles: true }));
   stepPageComment(1); await vi.waitFor(() => expect(focused()).toBe("third"));
@@ -163,7 +163,7 @@ it("keeps review inside the selected journal day", async () => {
 it("review metadata stays current after the outline releases its shared comment view", () => {
   mount(1400, true);
   createRoot(stop => {
-    const index = createCommentIndex(() => pageByName("Review")!.roots);
+    const index = createCommentIndex(() => loadedPage("Review")!.roots);
     let releaseOutline!: () => void, releaseReview!: () => void;
     createRoot(dispose => { releaseOutline = dispose; return index.childrenOf("p"); });
     const reviewed = createRoot(dispose => { releaseReview = dispose; return index.childrenOf("p"); });

@@ -19,7 +19,7 @@ vi.mock("../debug", async (importOriginal) => ({
 import { EDITOR_FOCUS_MISS_INTERVAL_MS } from "../actions/editorFocus";
 import { endEdit, registerEditEntryGuard, registerEditExitGuard, registerHistoryEditorTarget, startEditing } from "../document/editorController";
 import { initParser } from "../text/parse";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import type { BlockDto, PageDto } from "../types";
 import { nextFrame } from "../windowRealm";
@@ -53,7 +53,7 @@ function mountEditor() {
   const root = document.createElement("div");
   document.body.append(root);
   const dispose = render(() => (
-    <For each={pageByName("Focus 939")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+    <For each={loadedPage("Focus 939")?.roots ?? []}>{(id) => <Block id={id} />}</For>
   ), root);
   const editor = editorIn(root);
   editor.focus();
@@ -85,7 +85,7 @@ describe("editor_focus_missed (GH #939)", () => {
       recorded.length = 0;
       await pressEnter(editor);
       await settle();
-      expect(pageByName("Focus 939")!.roots).toHaveLength(2);
+      expect(loadedPage("Focus 939")!.roots).toHaveLength(2);
       expect(editorIn(root).value()).toBe("");
       expect(misses()).toEqual([]);
     } finally {
@@ -119,7 +119,7 @@ describe("editor_focus_missed (GH #939)", () => {
       recorded.length = 0;
       await pressEnter(editor);
       await settle();
-      expect(pageByName("Focus 939")!.roots).toEqual(["focus-939"]);
+      expect(loadedPage("Focus 939")!.roots).toEqual(["focus-939"]);
       expect(editor.value()).toBe("alpha");
       expect(editor.selection()).toEqual(before);
       expect(misses()).toEqual([{ kind: "editor_focus_missed", fields: { editorFocus: {
@@ -141,7 +141,7 @@ describe("editor_focus_missed (GH #939)", () => {
       recorded.length = 0;
       await pressEnter(editor);
       await settle();
-      expect(pageByName("Focus 939")!.roots).toEqual(["focus-939"]);
+      expect(loadedPage("Focus 939")!.roots).toEqual(["focus-939"]);
       expect(editor.value()).toBe("alpha");
       expect(editor.selection()).toEqual(before);
       expect(misses()).toHaveLength(1);
@@ -161,7 +161,7 @@ describe("editor_focus_missed (GH #939)", () => {
       const before = editor.selection();
       await pressEnter(editor);
       await settle();
-      expect(pageByName("Focus 939")!.roots).toEqual(["focus-939"]);
+      expect(loadedPage("Focus 939")!.roots).toEqual(["focus-939"]);
       expect(editor.value()).toBe("alpha");
       expect(editor.selection()).toEqual(before);
     } finally {
@@ -219,7 +219,7 @@ describe("editor_focus_missed (GH #939)", () => {
       await settle();
       await pressEnter(editorIn(document.body));
       await settle();
-      expect(pageByName("Focus 939")!.roots).toHaveLength(3);
+      expect(loadedPage("Focus 939")!.roots).toHaveLength(3);
       expect(misses()).toHaveLength(1);
       skew += EDITOR_FOCUS_MISS_INTERVAL_MS;
       await pressEnter(editorIn(document.body));

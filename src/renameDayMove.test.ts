@@ -2,7 +2,7 @@ import { fromRow } from "./names";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { backend } from "./interface/backend";
 import { renameOrMergePage } from "./graph";
-import { ensurePageLoaded, flushAll, loadFeed, moveDayBlocks, pageByName, resetStore, setPageProperty } from "./document";
+import { ensurePageLoaded, flushAll, loadFeed, moveDayBlocks, loadedPage, resetStore, setPageProperty } from "./document";
 import { bindTestHost } from "./document/host/wiring.test.support";
 import { installDiskHost } from "./diskHost.test.support";
 import { initParser } from "./text/parse";
@@ -250,9 +250,9 @@ describe("renaming a day moves its notes to a page", () => {
     await answer(true);
     await done;
     expect(await flushAll()).toBe(true);
-    expect(pageByName(DAY)).toBeTruthy();
+    expect(loadedPage(DAY)).toBeTruthy();
     browse(90);
-    expect(pageByName(DAY)).toBeFalsy();
+    expect(loadedPage(DAY)).toBeFalsy();
   });
 
   it("to the day's own alias, a failed alias save that cannot be put back says the line was not restored", async () => {

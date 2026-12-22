@@ -1,5 +1,5 @@
 import { comment_quote } from "../interface/wasm/lsdoc_wasm.js";
-import { propertyKeyNorm } from "../propertyKey";
+import { propertyKeyIdentities } from "./propertyKey";
 import { facetsOf } from "./facets";
 import type { Format } from "./ast";
 import { BUILTIN_HIDE, SHEET_CELL_HIDE, readPropertyValue, type HidePolicy } from "./properties";
@@ -18,8 +18,9 @@ export interface QuoteSelector {
   suffix: string | null;
 }
 
-function propertyValue(properties: readonly (readonly [string, string])[], key: string): string | null {
-  return readPropertyValue(properties, key)?.trim() ?? null;
+function propertyValue(properties: readonly (readonly [string, string])[], key: string, trim = true): string | null {
+  const value = readPropertyValue(properties, key) ?? null;
+  return trim && value !== null ? value.trim() : value;
 }
 
 /** The selector a block's properties carry, or null when it has no `tine.quote::`. */
@@ -57,7 +58,7 @@ export function isCommentBlock(properties: readonly (readonly [string, string])[
 
 /** Keys shown as the comment header or author chip instead of property rows. */
 export function isCommentPresentationKey(key: string, comment: boolean): boolean {
-  const k = propertyKeyNorm(key);
+  const [k] = propertyKeyIdentities([key]);
   if (k === AUTHOR_KEY) return true;
   return comment && (k === COMMENT_QUOTE_KEY || k === COMMENT_QUOTE_PREFIX_KEY || k === COMMENT_QUOTE_SUFFIX_KEY
     || k === COMMENT_RESOLVED_KEY || k === COMMENT_DATE_KEY);

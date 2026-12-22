@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { For } from "solid-js";
 import { initParser } from "../../src/text/parse";
 import { loadSingle } from "../../src/document/workingSet";
-import { pageByName } from "../../src/document/model";
+import { loadedPage } from "../../src/document/model";
 import { Block, SurfaceContext } from "../../src/render/BlockView";
 import { startEditing, endEdit } from "../../src/document/editorController";
 import { setCm6EditorEnabled } from "../../src/editor/cm6Setting";
@@ -43,6 +43,6 @@ loadSingle({ name: "RTL", title: "RTL", kind: "page", pre_block: null, format: "
 Object.assign(window, { startEditing, endEdit, setCm6EditorEnabled, setNoteLayoutRtl });
 render(() => <main class="main-content" style={{ padding: "24px", width: "720px" }}>
   <SurfaceContext.Provider value="main">
-    <For each={pageByName("RTL")!.roots}>{id => <Block id={id} />}</For>
+    <For each={loadedPage("RTL")!.roots}>{id => <Block id={id} />}</For>
   </SurfaceContext.Provider>
 </main>, document.getElementById("root")!);

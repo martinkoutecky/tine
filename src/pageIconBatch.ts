@@ -9,9 +9,9 @@ import { pageIdentityKey } from "./pageIdentity";
 import { parserReady } from "./text/parse";
 import { clearOnBindingInvalidated } from "./binding";
 import { isQuickCaptureWindow } from "./windowRole";
-import { pageByName, pageHeaderProperties } from "./document";
+import { loadedPage, loadedPageByKey, pageHeaderProperties } from "./document";
 import { pushToast } from "./toasts";
-import { PAGE_ICON_PROPERTIES } from "./pageIconImage";
+import { PAGE_ICON_PROPERTIES } from "./graphConfigDefaults.gen";
 import { iconOwnerPath } from "./names";
 
 const iconRevision = (key: string) => changed(`icon:${key}`);
@@ -87,9 +87,10 @@ function flush() {
  *  page and does not ask. */
 export function pageIcon(name: string): string {
   const key = parserReady() ? pageIdentityKey(name) : undefined;
-  const page = pageByName(name, key);
+  if (key === undefined) return "";
+  const page = loadedPageByKey(key);
   if (page) return loadedIcon(page)?.value ?? "";
-  if (key === undefined || isQuickCaptureWindow()) return "";
+  if (isQuickCaptureWindow()) return "";
   ensureRev();
   const revision = iconRevision(key);
   if (requested.get(name) !== revision) {
@@ -106,10 +107,10 @@ export function pageIcon(name: string): string {
 /** Loaded-page lookup, with the shared policy's property precedence
  *  (`tine.icon::`, then the OG-compatible `icon::`). */
 export function readPageIconProperty(name: string): string {
-  return loadedIcon(pageByName(name))?.value ?? "";
+  return loadedIcon(loadedPage(name))?.value ?? "";
 }
 
-function loadedIcon(page: ReturnType<typeof pageByName>) {
+function loadedIcon(page: ReturnType<typeof loadedPage>) {
   if (!page) return;
   const entries = pageHeaderProperties(page);
   for (const property of PAGE_ICON_PROPERTIES) {
@@ -124,13 +125,13 @@ function loadedIcon(page: ReturnType<typeof pageByName>) {
  *  policy order), or "" when it has none. The menu edits this one in place so a
  *  page written for OG (`icon:: 🏁`) keeps a single, OG-visible property. */
 export function pageIconPropertyInUse(name: string): string {
-  return loadedIcon(pageByName(name))?.property ?? "";
+  return loadedIcon(loadedPage(name))?.property ?? "";
 }
 
 /** Relative image links belong to the page supplying the icon. Alias claimants
  * can be in different directories; navigation's first owner need not supply an
  * icon. Reuse the same batched lookup to identify that owner, without a scan. */
 export function pageIconOwnerPath(name: string, value: string): string {
-  return iconOwnerPath(name, value, pageByName(name)?.id, pageIcon);
+  return iconOwnerPath(name, value, loadedPageByKey(pageIdentityKey(name))?.id, pageIcon);
 }
 

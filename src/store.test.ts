@@ -5,7 +5,8 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
 import { initParser } from "./text/parse";
 import { clearSeededFacets } from "./text/facets";
-import { resetStore, loadFeed, restoreTodayJournalInFeed, flushPage, flushAll, captureToPage, appendQueryBlock, isDirty, deletePage, splitBlock, insertOutlineAfter, indentBlock, outdentBlock, mergeWithPrev, mergeWithNext, deleteBlock, ensureEmptyBlock, setCollapsed, storedFold, collapsibleDescendantIds, visibleOrder, setRaw, undo, redo, moveBlockFeed, moveBlocksRelative, pageByName, carryUnfinished, ensurePageLoaded, loadGuidePages, exportNodesFor, prevVisible, nextVisible, orderedListMarker, blockProperty, setBlockProperty, setSchedule, blockSubtreeMarkdown, toggleListItemAtIndex, withUndoUnit, readSchedule, readPageProperty, setPageProperty, beginPageHeaderEdit, finishPageHeaderEdit, ensureBlockId, blockRef, blockPositionRef, settleBlockRef, persistBlockRefTarget, resolveBlockRef } from "./document";
+import { resetStore, loadFeed, restoreTodayJournalInFeed, flushPage, flushAll, captureToPage, appendQueryBlock, isDirty, deletePage, splitBlock, insertOutlineAfter, indentBlock, outdentBlock, mergeWithPrev, mergeWithNext, deleteBlock, ensureEmptyBlock, setCollapsed, storedFold, collapsibleDescendantIds, visibleOrder, setRaw, undo, redo, moveBlockFeed, moveBlocksRelative, loadedPage, carryUnfinished, ensurePageLoaded, loadGuidePages, exportNodesFor, prevVisible, nextVisible, orderedListMarker, blockProperty, setBlockProperty, setSchedule, blockSubtreeMarkdown, toggleListItemAtIndex, withUndoUnit, readPageProperty, setPageProperty, beginPageHeaderEdit, finishPageHeaderEdit, ensureBlockId, blockRef, blockPositionRef, settleBlockRef, persistBlockRefTarget, resolveBlockRef } from "./document";
+import { readSchedule } from "./document/edits/properties";
 import { markDirty } from "./document/host/wiring";
 import { copyIn, selectBlock, selectedIds, setFolds, moveSelection, deleteSelection, cycleSelectionTasks, moveSelectionItems, indentSelection, selectionMarkdown } from "./actions";
 import { publishOwnPage } from "./document/ownPublication.test.support";
@@ -684,7 +685,7 @@ describe("cross-day move (journal feed as one list)", () => {
   const journal = (name: string, blocks: BlockDto[]): PageDto => ({
     name, kind: "journal", title: name, pre_block: null, blocks,
   });
-  const raws = (name: string) => pageByName(name)!.roots.map((id) => doc.byId[id].raw);
+  const raws = (name: string) => loadedPage(name)!.roots.map((id) => doc.byId[id].raw);
 
   it("moves a root block up into the day above (feed order), keeping content", async () => {
     const today = journal("Today", [blk("t1")]);
@@ -940,8 +941,8 @@ describe("cross-page duplicate id::", () => {
     ensurePageLoaded(page("A", [{ id: "dup", raw: "alpha\nid:: dup", collapsed: false, children: [] }]));
     ensurePageLoaded(page("B", [{ id: "dup", raw: "beta\nid:: dup", collapsed: false, children: [] }]));
 
-    const aRoot = pageByName("A")!.roots[0];
-    const bRoot = pageByName("B")!.roots[0];
+    const aRoot = loadedPage("A")!.roots[0];
+    const bRoot = loadedPage("B")!.roots[0];
     expect(aRoot).toBe("dup"); // first page keeps the id
     expect(bRoot).not.toBe("dup"); // second page re-keyed
     expect(doc.byId[aRoot].raw).toContain("alpha");
@@ -962,7 +963,7 @@ describe("cross-page duplicate id::", () => {
       [{ id: uuid, raw: `beta\nid:: ${uuid}`, collapsed: false, children: [] }],
       "pages/client-b/B.md",
     ));
-    const bRoot = pageByName("B")!.roots[0];
+    const bRoot = loadedPage("B")!.roots[0];
     expect(bRoot).not.toBe(uuid);
 
     expect(resolveBlockRef({
@@ -1046,7 +1047,7 @@ describe("reloadDisposition (watcher reload guard)", () => {
     expect(reloadDisposition("Today")).toBe("skip"); // a move is mid-flight
     setBlockMoving(false);
     expect(reloadDisposition("Today")).toBe("reload");
-    startEditing(pageByName("Today")!.roots[0], 0, null);
+    startEditing(loadedPage("Today")!.roots[0], 0, null);
     expect(reloadDisposition("Today")).toBe("skip"); // a block on it is focused
   });
   it("conflict when the page has unsaved edits (never clobber)", () => {
@@ -1068,13 +1069,13 @@ describe("page-scoped structural undo", () => {
   const journal = (name: string, blocks: BlockDto[]): PageDto => ({
     name, kind: "journal", title: name, pre_block: null, blocks,
   });
-  const raws = (name: string) => pageByName(name)!.roots.map((id) => doc.byId[id].raw);
+  const raws = (name: string) => loadedPage(name)!.roots.map((id) => doc.byId[id].raw);
 
   it("undo of a single-page edit restores that page and leaves other loaded pages untouched", () => {
     const today = journal("Today", [blk("t1")]);
     const older = journal("Older", [blk("o1"), blk("o2")]);
     loadFeed([today, older]);
-    const olderIds = pageByName("Older")!.roots.slice();
+    const olderIds = loadedPage("Older")!.roots.slice();
 
     splitBlock(today.blocks[0].id, 1); // edit ONLY Today: "t1" -> "t","1"
     expect(raws("Today")).toEqual(["t", "1"]);
@@ -1082,7 +1083,7 @@ describe("page-scoped structural undo", () => {
     undo();
     expect(raws("Today")).toEqual(["t1"]); // restored
     // Other page's nodes are completely unaffected (same ids, same content).
-    expect(pageByName("Older")!.roots).toEqual(olderIds);
+    expect(loadedPage("Older")!.roots).toEqual(olderIds);
     expect(raws("Older")).toEqual(["o1", "o2"]);
 
     redo();
@@ -1100,12 +1101,12 @@ describe("page-scoped structural undo", () => {
       blocks: [blk("t1")], id: "journals/Friday, 26-06-2026.md",
     };
     loadFeed([stray]);
-    expect(pageByName("Today")!.id).toBe("journals/Friday, 26-06-2026.md");
+    expect(loadedPage("Today")!.id).toBe("journals/Friday, 26-06-2026.md");
     splitBlock(stray.blocks[0].id, 1); // structural op → snapshots this page
     undo();
-    expect(pageByName("Today")!.id).toBe("journals/Friday, 26-06-2026.md");
+    expect(loadedPage("Today")!.id).toBe("journals/Friday, 26-06-2026.md");
     redo();
-    expect(pageByName("Today")!.id).toBe("journals/Friday, 26-06-2026.md");
+    expect(loadedPage("Today")!.id).toBe("journals/Friday, 26-06-2026.md");
   });
 
   it("an exact path load replaces a same-name canonical page instead of editing the wrong file", async () => {
@@ -1119,8 +1120,8 @@ describe("page-scoped structural undo", () => {
     };
     loadSingle(canonical);
     ensurePageLoaded(stray);
-    expect(pageByName("Today")!.id).toBe("journals/Friday, 26-06-2026.md");
-    expect(doc.byId[pageByName("Today")!.roots[0]].raw).toBe("stray");
+    expect(loadedPage("Today")!.id).toBe("journals/Friday, 26-06-2026.md");
+    expect(doc.byId[loadedPage("Today")!.roots[0]].raw).toBe("stray");
     // The next save targets the stray's own file (was: pageToDto echoed `path`).
     const disk = await bindMemoryDisk([canonical, stray]);
     markDirty("Today", "save-block");
@@ -1132,7 +1133,7 @@ describe("page-scoped structural undo", () => {
     const today = journal("Today", [blk("t1")]);
     loadFeed([today]);
     splitBlock(today.blocks[0].id, 1); // adds a new node on Today
-    const addedId = pageByName("Today")!.roots[1];
+    const addedId = loadedPage("Today")!.roots[1];
     expect(doc.byId[addedId]).toBeTruthy();
 
     undo();
@@ -1149,7 +1150,7 @@ describe("page-scoped structural undo", () => {
     // A separate page in the working set (e.g. open in the sidebar), loaded after
     // the move's snapshot would be taken.
     ensurePageLoaded({ name: "Side", kind: "page", title: "Side", pre_block: null, blocks: [blk("s1")] });
-    const sideId = pageByName("Side")!.roots[0];
+    const sideId = loadedPage("Side")!.roots[0];
 
     await moveBlockFeed(older.blocks[0].id, -1); // cross-day move (scoped to Today+Older)
     undo();
@@ -1157,7 +1158,7 @@ describe("page-scoped structural undo", () => {
     expect(raws("Today")).toEqual(["t1"]);
     expect(raws("Older")).toEqual(["o1"]);
     // The unrelated page must survive the undo (the old null-fallback wiped it).
-    expect(pageByName("Side")).toBeTruthy();
+    expect(loadedPage("Side")).toBeTruthy();
     expect(doc.byId[sideId]?.raw).toBe("s1");
   });
 
@@ -1268,8 +1269,8 @@ describe("carry unfinished tasks → today", () => {
     name, kind: "journal" as const, title: name, pre_block: null, blocks,
     id: `journals/${name}.md`, day: name === TODAY ? localDayKey() : name === "D2" ? 20260924 : 20260925,
   });
-  const target = (name: string) => loadedDayDestination(pageByName(name)!)!;
-  const raws = (name: string) => pageByName(name)!.roots.map((id) => doc.byId[id].raw);
+  const target = (name: string) => loadedDayDestination(loadedPage(name)!)!;
+  const raws = (name: string) => loadedPage(name)!.roots.map((id) => doc.byId[id].raw);
 
   it("keepContext: moves whole top-level blocks containing an open task; leaves the rest", async () => {
     const today = journal(TODAY, [blk("")]); // synthetic empty today
@@ -1286,7 +1287,7 @@ describe("carry unfinished tasks → today", () => {
     expect(raws(TODAY)).toEqual(["TODO A", "note D"]); // empty placeholder dropped
     expect(raws("Older")).toEqual(["DONE B", "note C"]);
     // subtrees travel along
-    const a = pageByName(TODAY)!.roots[0];
+    const a = loadedPage(TODAY)!.roots[0];
     expect(doc.byId[a].children.map((id) => doc.byId[id].raw)).toEqual(["DONE A1"]);
   });
 
@@ -1299,7 +1300,7 @@ describe("carry unfinished tasks → today", () => {
       const { moved, persisted } = carryUnfinished(target(TODAY), [target("Older")], true, null);
       expect(moved).toBe(2);
       expect(raws("Older")).toEqual(["alias:: d"]);
-      const header = pageByName("Older")!.roots[0];
+      const header = loadedPage("Older")!.roots[0];
       expect(doc.byId[header].children.map((id) => doc.byId[id].raw)).toEqual(["note n"]);
       expect(raws(TODAY)).toEqual(["TODO h1", "TODO r"]);
       expect(await persisted).toBe(true);
@@ -1318,7 +1319,7 @@ describe("carry unfinished tasks → today", () => {
     expect(moved).toBe(1);
     expect(raws(TODAY)).toEqual(["existing", "TODO D1"]); // pulled out; note D stays
     expect(raws("Older")).toEqual(["note D"]);
-    const t = pageByName(TODAY)!.roots[1];
+    const t = loadedPage(TODAY)!.roots[1];
     expect(doc.byId[t].children.map((id) => doc.byId[id].raw)).toEqual(["DONE D1a"]);
   });
 
@@ -1472,13 +1473,13 @@ describe("merge (Backspace at 0)", () => {
       pre_block: null,
       blocks: [blk("first"), blk("second")],
     });
-    const cap = pageByName("·capture·")!;
+    const cap = loadedPage("·capture·")!;
     const [first, second] = cap.roots;
     expect(prevVisible(second)).toBe(first);
     expect(nextVisible(first)).toBe(second);
     expect(prevVisible(first)).toBe(null);
     expect(mergeWithPrev(second)).toBe(true);
-    const after = pageByName("·capture·")!;
+    const after = loadedPage("·capture·")!;
     expect(after.roots.length).toBe(1);
     expect(doc.byId[after.roots[0]].raw).toBe("firstsecond");
   });
@@ -1553,7 +1554,7 @@ describe("working-set eviction", () => {
 
     for (let i = 0; i < 90; i++) ensurePageLoaded(page(`Page ${i}`));
 
-    expect(pageByName("Pinned")).toBeTruthy();
+    expect(loadedPage("Pinned")).toBeTruthy();
   });
 });
 
@@ -1821,9 +1822,9 @@ describe("stale undo is dropped on external reload / forget (ds8-1)", () => {
     loadSingle(page("P", [blk("a")]));
     splitBlock(doc.pages[0].roots[0], 1);
     forgetPage("P"); // e.g. accepting "use disk version" after an external delete
-    expect(pageByName("P")).toBeUndefined();
+    expect(loadedPage("P")).toBeUndefined();
     undo(); // must NOT re-add P (which would recreate the deleted file)
-    expect(pageByName("P")).toBeUndefined();
+    expect(loadedPage("P")).toBeUndefined();
   });
 });
 
@@ -1831,7 +1832,7 @@ describe("root-to-root drop across pages targets the drop page (#38)", () => {
   const journal = (name: string, blocks: BlockDto[]): PageDto => ({
     name, kind: "journal", title: name, pre_block: null, blocks,
   });
-  const raws = (name: string) => pageByName(name)!.roots.map((id) => doc.byId[id].raw);
+  const raws = (name: string) => loadedPage(name)!.roots.map((id) => doc.byId[id].raw);
 
   it("a root block dropped onto another day's root lands on that day, not the source", async () => {
     const today = journal("Today", [blk("t1")]);
@@ -1862,7 +1863,7 @@ describe("selection indent is single-page (ds8-2)", () => {
     indentSelection();
     // t2 indents under t1 (same page); o1 must NOT have been dragged onto Today.
     expect(doc.byId[o1].page).toBe("Older");
-    expect(pageByName("Older")!.roots).toContain(o1);
+    expect(loadedPage("Older")!.roots).toContain(o1);
     expect(doc.byId[t2].parent).toBe(t1);
     expect(doc.byId[t2].page).toBe("Today");
   });
@@ -2072,7 +2073,7 @@ describe("save engine (persistence)", () => {
     fresh.spies.submit.mockClear();
     finish({ name: "Captured", kind: "page", title: "Captured", id: "pages/Captured.md", pre_block: null, blocks: [] });
     expect(await capture).toBe(false);
-    expect(pageByName("Captured")).toBeUndefined();
+    expect(loadedPage("Captured")).toBeUndefined();
     expect(await flushAll()).toBe(true);
     expect(fresh.spies.submit).not.toHaveBeenCalled();
     expect(fresh.writes).toEqual([]);
@@ -2099,7 +2100,7 @@ describe("save engine (persistence)", () => {
     loadSingle({ name: "hls__paper", kind: "page", title: "hls__paper", id: "pages/hls__paper.md", pre_block: null, blocks: [blk("old notes")] });
     const reload = publishOwnPage("hls__paper");
     await vi.waitFor(() => expect(read).toHaveBeenCalled());
-    const id = pageByName("hls__paper")!.roots[0];
+    const id = loadedPage("hls__paper")!.roots[0];
     setRaw(id, "typed during fetch", { timetracking: false });
     finish({ name: "hls__paper", kind: "page", title: "hls__paper", id: "pages/hls__paper.md", pre_block: null, blocks: [blk("disk note")], rev: "disk-rev" });
     await reload;
@@ -2109,10 +2110,10 @@ describe("save engine (persistence)", () => {
 
   it("does not replace a dirty loaded name with a different physical file", () => {
     loadSingle({ name: "Duplicate", kind: "page", title: "Duplicate", id: "pages/original.md", pre_block: null, blocks: [blk("original")] });
-    const id = pageByName("Duplicate")!.roots[0];
+    const id = loadedPage("Duplicate")!.roots[0];
     setRaw(id, "local edit", { timetracking: false });
     ensurePageLoaded({ name: "Duplicate", kind: "page", title: "Duplicate", id: "pages/stray.md", pre_block: null, blocks: [blk("stray")] });
-    expect(pageByName("Duplicate")!.id).toBe("pages/original.md");
+    expect(loadedPage("Duplicate")!.id).toBe("pages/original.md");
     expect(pageToDto("Duplicate")!.blocks[0].raw).toBe("local edit");
   });
 
@@ -2342,13 +2343,13 @@ describe("save engine (persistence)", () => {
     const resolveSpy = vi.spyOn(backend(), "resolvePage")
       .mockResolvedValue({ kind: "absent", id: "pages/Test.org" });
     load([blk("new")]);
-    expect(pageByName("Test")!.id).toBeUndefined();
+    expect(loadedPage("Test")!.id).toBeUndefined();
     markDirty("Test", "save-block");
     expect(await flushPage("Test")).toBe(true);
     expect(resolveSpy).toHaveBeenCalledWith("Test", "page");
     expect(disk.spies.open.mock.calls[0][2].path).toBeNull(); // opened by name: a new file (CreateNew)
     expect(disk.writes.map(([path]) => path)).toEqual(["pages/Test.org"]);
-    expect(pageByName("Test")!.id).toBe("pages/Test.org");
+    expect(loadedPage("Test")!.id).toBe("pages/Test.org");
 
     markDirty("Test", "save-block");
     expect(await flushPage("Test")).toBe(true);
@@ -2384,7 +2385,7 @@ describe("save engine (persistence)", () => {
     expect(disk.writes).toEqual([]);
     expect(isConflicted("Test")).toBe(true);
     // The admitted page names the file it conflicts with (its resolution target).
-    expect(pageByName("Test")!.id).toBe("pages/Test.md");
+    expect(loadedPage("Test")!.id).toBe("pages/Test.md");
     expect(doc.byId[b.id].raw).toBe("mine");
     resolveSpy.mockRestore();
   });
@@ -2406,7 +2407,7 @@ describe("save engine (persistence)", () => {
     // The draft stays in the editor, unsaved and listed (the host page host's alias landing).
     expect(isDirty("Test")).toBe(true);
     expect((await readUnsavedReport()).entries.map((draft) => draft.name)).toContain("Test");
-    expect(pageByName("Test")!.id).toBeUndefined();
+    expect(loadedPage("Test")!.id).toBeUndefined();
     expect(doc.byId[b.id].raw).toBe("typed under an alias name");
     read.mockRestore();
     resolveSpy.mockRestore();
@@ -2423,15 +2424,15 @@ describe("save engine (persistence)", () => {
     installAliasDraftRouteHandler((name, kind) => routes.push([name, kind]));
     markDirty("Test", "save-block");
     await flushPage("Test");
-    await vi.waitFor(() => expect(pageByName("Test")).toBeUndefined());
+    await vi.waitFor(() => expect(loadedPage("Test")).toBeUndefined());
     // One write, to the owner's file, on the owner's revision (not stale).
     expect(disk.writes.map(([path]) => path)).toEqual([owner.id]);
     expect(isConflicted("Owner")).toBe(false);
     expect([...disk.files.keys()]).toEqual([owner.id]);
     expect(disk.files.get(owner.id)!.blocks.map((b) => b.raw)).toEqual(["owner text", "draft parent"]);
     expect(disk.files.get(owner.id)!.blocks[1].children.map((b) => b.raw)).toEqual(["draft child"]);
-    expect(pageByName("Test")).toBeUndefined();
-    expect(pageByName("Owner")!.roots.map((id) => doc.byId[id].raw)).toEqual(["owner text", "draft parent"]);
+    expect(loadedPage("Test")).toBeUndefined();
+    expect(loadedPage("Owner")!.roots.map((id) => doc.byId[id].raw)).toEqual(["owner text", "draft parent"]);
     expect(routes, "the draft leaves for its owner's route").toEqual([["Owner", "page"]]);
     expect(toasts().some((t) => t.kind === "info" && t.message.includes("Test") && t.message.includes("Owner"))).toBe(true);
     installAliasDraftRouteHandler(() => {});
@@ -2526,7 +2527,7 @@ describe("save engine (persistence)", () => {
     expect(await deletePage("Older", "journal")).toBe(true);
 
     expect(doc.feed).toEqual(["Today"]);
-    expect(pageByName("Older")).toBeUndefined();
+    expect(loadedPage("Older")).toBeUndefined();
     expect(favorites()).toEqual([{ name: "Pinned", kind: "page" }]);
     expect(recentPages()).toEqual([{ name: "Pinned", kind: "page" }]);
     expect(rightSidebar()).toEqual([{ kind: "page", name: "Pinned", pageKind: "page" }]);
@@ -2614,7 +2615,7 @@ describe("save engine (persistence)", () => {
     await restoreTodayJournalInFeed(() => true); // ContextMenu re-runs this on the journals feed
 
     expect(doc.feed).toEqual([today, "Older"]); // today back on top…
-    const page = pageByName(today)!;
+    const page = loadedPage(today)!;
     expect(page.roots).toEqual([]); // …with no body, until the feed shows it…
     ensureEmptyBlock(today, { afterProperties: true }); // …as a single empty editable block
     expect(page.roots).toHaveLength(1);
@@ -2641,7 +2642,7 @@ describe("save engine (persistence)", () => {
     await restoreTodayJournalInFeed(() => true); // called on every journals-feed delete; must not disturb today
 
     expect(doc.feed).toEqual([today]); // today's real content still there, not replaced
-    expect(doc.byId[pageByName(today)!.roots[0]].raw).toBe("today content");
+    expect(doc.byId[loadedPage(today)!.roots[0]].raw).toBe("today content");
   });
 
   it("keep-mine resolves a conflicted page through a revision-guarded write", async () => {
@@ -2668,7 +2669,7 @@ describe("save engine (persistence)", () => {
     // so a conflicted page could be neither saved nor deleted. Delete IS a resolution;
     // the on-disk version still goes to .tine-trash (recoverable).
     expect(await deletePage("Test", "page")).toBe(true);
-    expect(pageByName("Test")).toBeUndefined();
+    expect(loadedPage("Test")).toBeUndefined();
   });
 
   it("leaves live readers to the delete's precise publication summary, with no full refresh", async () => {

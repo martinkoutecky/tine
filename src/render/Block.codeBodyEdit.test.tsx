@@ -5,7 +5,7 @@ import { render } from "solid-js/web";
 import { startEditing, editingId, endEdit } from "../document/editorController";
 import { installKeybindings } from "../actions/keybindings";
 import { initParser } from "../text/parse";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { hasSelection, selectedIds } from "../actions";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
@@ -54,7 +54,7 @@ function mountPage(raw: string, format: "md" | "org" = "md") {
   // A code click lands after the opener; block entry at zero edits source (#879).
   startEditing(block.id, raw.indexOf("\n") + 1);
   const mounted = mount(() => (
-    <For each={pageByName(name)?.roots ?? []}>{(id) => <Block id={id} />}</For>
+    <For each={loadedPage(name)?.roots ?? []}>{(id) => <Block id={id} />}</For>
   ));
   const textarea = maybeEditorIn(mounted.root) as EditorDriver;
   return { ...mounted, textarea, blockId: block.id };
@@ -170,7 +170,7 @@ describe("body-only code editor (GH #412/#413)", () => {
     const name = `CodeSel${seq}`;
     loadSingle({ name, kind: "page", title: name, pre_block: null, blocks: [holder] });
     startEditing("code-holder", "```\n".length);
-    const m = mount(() => <For each={pageByName(name)?.roots ?? []}>{(id) => <Block id={id} />}</For>);
+    const m = mount(() => <For each={loadedPage(name)?.roots ?? []}>{(id) => <Block id={id} />}</For>);
     try {
       const ta = maybeEditorIn(m.root) as EditorDriver;
       expect(ta.value()).toBe("echo hello");
@@ -210,7 +210,7 @@ describe("body-only code editor (GH #412/#413)", () => {
       });
       textarea.paste(event);
       // One block, literal text, exact wrapper preserved.
-      expect(pageByName(`Code${seq}`)!.roots).toEqual([blockId]);
+      expect(loadedPage(`Code${seq}`)!.roots).toEqual([blockId]);
       expect(doc.byId[blockId].raw).toBe("```py\nx = 1y = 2\nz = 3\n```");
     } finally {
       dispose();

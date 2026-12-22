@@ -1,5 +1,5 @@
 import { backend } from "./interface";
-import { appendToTodayJournal, captureToPage, flushPage, node, pageByName, watchCapture } from "./document";
+import { appendToTodayJournal, captureToPage, flushPage, node, loadedPage, watchCapture } from "./document";
 import { bindingOwner, ownedWhen, readOwned, readOwnedResource, writeOwned, type WriteOwner } from "./owned";
 import { pushToast } from "./toasts";
 import { msg } from "./i18n";
@@ -159,7 +159,7 @@ export async function installQuickCaptureReceiver(live: WriteOwner = ownedWhen((
           }
         }
         const inserted = (name: string, ids: string[]) => {
-          const page = pageByName(name);
+          const page = loadedPage(name);
           const path = page?.id ?? page?.proposalPath;
           insertion = { name, id: ids[0], file: page && path ? pageTargetFromFeedPage({ ...page, id: path }) : undefined };
           if (id) landed.set(id, { ...insertion, owner: saveOwner, watch: watchCapture(name, ids) });
@@ -180,9 +180,8 @@ export async function installQuickCaptureReceiver(live: WriteOwner = ownedWhen((
         if (ok && insertion) {
           // A named creation learns its file path at publication. Existing
           // files and journal proposals already supplied it at insertion.
-          const page = pageByName(insertion.name);
-          written = insertion.file ?? (page?.id && insertion.id && node(insertion.id)?.page === page.name
-            ? pageTargetFromFeedPage(page) : undefined);
+          const page = insertion.id ? loadedPage(node(insertion.id)?.page ?? "") : undefined;
+          written = insertion.file ?? (page?.id ? pageTargetFromFeedPage(page) : undefined);
         }
         if (ok && id) {
           const remembered = await writeOwned(saveOwner, backend().captureReceipt(id, "saved", e.payload.bindingGeneration));
@@ -204,7 +203,7 @@ export async function installQuickCaptureReceiver(live: WriteOwner = ownedWhen((
         else pushToast(msg("app-captured-to-today-s-journal"), "info");
         if (ok) {
           const shown = currentRouter().route();
-          const shownPath = shown.kind === "page" ? shown.path ?? pageByName(shown.name)?.id : undefined;
+          const shownPath = shown.kind === "page" ? shown.path ?? loadedPage(shown.name)?.id : undefined;
           if (written?.path && shouldRedirect(config, written.path, shownPath)) {
             open(written);
           }

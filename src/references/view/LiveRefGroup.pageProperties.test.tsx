@@ -3,7 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import { initParser } from "../../text/parse";
-import { flushAll, insertEmptyChildBlock, isDirty, pageByName, readPageProperty, resetStore } from "../../document";
+import { flushAll, insertEmptyChildBlock, isDirty, loadedPage, readPageProperty, resetStore } from "../../document";
 import { backend } from "../../interface/backend";
 import { editingId } from "../../document/editorController";
 import { pagePropsPanel, closePageProps } from "../../ui";
@@ -74,7 +74,7 @@ describe("preamble query rows", () => {
     ResultsTicket.capture().adopt(hit);
     const { root, dispose } = mount(() => <LiveRefGroup page="Source" kind="page" blocks={blocks()} surface={surface} eager />);
     try {
-      await vi.waitFor(() => expect(pageByName("Source")).toBeDefined());
+      await vi.waitFor(() => expect(loadedPage("Source")).toBeDefined());
       expect(root.textContent).toContain("Prose");
       const content = root.querySelector<HTMLElement>(".block-content")!;
       for (const type of ["mousedown", "mouseup", "click"]) {
@@ -109,12 +109,12 @@ describe("preamble query rows", () => {
     ResultsTicket.capture().adopt(hit);
     const { root, dispose } = mount(() => <LiveRefGroup page="Source" kind="page" blocks={[hit]} surface="query" eager />);
     try {
-      await vi.waitFor(() => expect(pageByName("Source")).toBeDefined());
+      await vi.waitFor(() => expect(loadedPage("Source")).toBeDefined());
       advanceResultsEpoch();
       root.querySelector<HTMLElement>(".block-content")!.click();
       await Promise.resolve();
       expect(editingId()).toBeNull();
-      expect(pageByName("Source")!.preBlock).toBe("Replacement [[Target]]\n");
+      expect(loadedPage("Source")!.preBlock).toBe("Replacement [[Target]]\n");
       expect(isDirty("Source")).toBe(false);
     } finally { dispose(); }
   });
@@ -133,7 +133,7 @@ describe("opening text controls on result rows", () => {
     ResultsTicket.capture().adopt(hit);
     const { root, dispose } = mount(() => <LiveRefGroup page="Source" kind="page" blocks={[hit]} surface={surface} eager />);
     try {
-      await vi.waitFor(() => expect(pageByName("Source")).toBeDefined());
+      await vi.waitFor(() => expect(loadedPage("Source")).toBeDefined());
       const control = await vi.waitFor(() => {
         const el = root.querySelector<HTMLElement>(`[data-block-id="page-preamble:Page:source"] .block-content ${target}`);
         expect(el).not.toBeNull();
@@ -143,7 +143,7 @@ describe("opening text controls on result rows", () => {
       pointerClick(control);
       await Promise.resolve(); await Promise.resolve();
       expect(editingId()).toBeNull();
-      expect(pageByName("Source")!.preBlock).toBe(text + "\n");
+      expect(loadedPage("Source")!.preBlock).toBe(text + "\n");
       expect(isDirty("Source")).toBe(false);
 
       pointerClick(root.querySelector('[data-block-id="page-preamble:Page:source"] .block-content')!);
@@ -165,7 +165,7 @@ it.each(OPENING_SHAPE_SURFACE_CASES.flatMap((c) => (["ref", "query"] as const).m
     ResultsTicket.capture().adopt(hit);
     const { root, dispose } = mount(() => <LiveRefGroup page="Source" kind="page" blocks={[hit]} surface={surface} eager />);
     try {
-      await vi.waitFor(() => expect(pageByName("Source")).toBeDefined());
+      await vi.waitFor(() => expect(loadedPage("Source")).toBeDefined());
       const row = await vi.waitFor(() => {
         const el = root.querySelector('[data-block-id="page-preamble:Page:source"] .block-content');
         expect(el?.querySelector(".opening-text, .opening-group")).not.toBeNull();
@@ -185,9 +185,9 @@ it.each(OPENING_DRAWER_CASES.flatMap(([text, format, lines]) =>
     ResultsTicket.capture().adopt(hit);
     const { root, dispose } = mount(() => <LiveRefGroup page="Source" kind="page" blocks={[hit]} surface={surface} eager />);
     try {
-      await vi.waitFor(() => expect(pageByName("Source")).toBeDefined());
+      await vi.waitFor(() => expect(loadedPage("Source")).toBeDefined());
       // The row's format is its page's: wait for the page, as a reader sees it.
-      await vi.waitFor(() => expect(pageByName("Source")).toBeDefined());
+      await vi.waitFor(() => expect(loadedPage("Source")).toBeDefined());
       const row = await vi.waitFor(() => {
         const el = root.querySelector('[data-block-id="page-preamble:Page:source"] .block-content');
         expect(el?.querySelector(".opening-text")).not.toBeNull();
@@ -207,7 +207,7 @@ it.each([["Intro\n\n1. [ ] item", "md"], ["Intro\n\n- [X] item", "org"]] as cons
     ResultsTicket.capture().adopt(hit);
     const { root, dispose } = mount(() => <LiveRefGroup page="Source" kind="page" blocks={[hit]} surface="ref" eager />);
     try {
-      await vi.waitFor(() => expect(pageByName("Source")).toBeDefined());
+      await vi.waitFor(() => expect(loadedPage("Source")).toBeDefined());
       const box = await vi.waitFor(() => {
         const el = root.querySelector<HTMLElement>('[data-block-id="page-preamble:Page:source"] .block-checkbox');
         expect(el?.getAttribute("aria-disabled")).toBe("true");
@@ -232,7 +232,7 @@ describe("opening text with later property groups", () => {
     ResultsTicket.capture().adopt(blocks);
     const { root, dispose } = mount(() => <LiveRefGroup page="Source" kind="page" blocks={blocks} surface={surface} eager />);
     try {
-      await vi.waitFor(() => expect(pageByName("Source")).toBeDefined());
+      await vi.waitFor(() => expect(loadedPage("Source")).toBeDefined());
       const row = await vi.waitFor(() => {
         const el = root.querySelector<HTMLElement>('[data-block-id="page-preamble:Page:source"] .block-content');
         expect(el?.textContent).toContain("Prose");
@@ -266,7 +266,7 @@ describe("page properties in Linked References (GH #486)", () => {
     vi.spyOn(backend(), "getPage").mockResolvedValue(source);
     const { root, dispose } = mount(() => <LiveRefGroup page="Source" kind="page" format={source.format} blocks={[propertyRow()]} surface="ref" eager />);
     try {
-      await vi.waitFor(() => expect(pageByName("Source")).toBeDefined());
+      await vi.waitFor(() => expect(loadedPage("Source")).toBeDefined());
       const row = await vi.waitFor(() => {
         const el = root.querySelector(".page-property-reference");
         expect(el).not.toBeNull();
@@ -280,7 +280,7 @@ describe("page properties in Linked References (GH #486)", () => {
       forgetPage("Source");
       await Promise.resolve();
       expect(ensurePageLoaded(sourcePage())).toBeNull();
-      await vi.waitFor(() => expect(pageByName("Source")).toBeDefined());
+      await vi.waitFor(() => expect(loadedPage("Source")).toBeDefined());
       await Promise.resolve();
       expect(root.querySelector(".page-property-reference")).toBe(row);
       expect(row.querySelector(".prop-key")).toBe(key);
@@ -296,7 +296,7 @@ describe("page properties in Linked References (GH #486)", () => {
       <LiveRefGroup page="Source" kind="page" blocks={[propertyRow()]} surface="ref" eager />
     </>);
     try {
-      await vi.waitFor(() => expect(pageByName("Source")).toBeDefined());
+      await vi.waitFor(() => expect(loadedPage("Source")).toBeDefined());
       const before = [...root.querySelectorAll(".page-property-reference .block-content")].map(el => el.innerHTML);
       expect(before).toHaveLength(2);
       expect([...root.querySelectorAll(".page-property-reference .prop-key a.page-ref")].map(el => el.textContent))
@@ -321,7 +321,7 @@ describe("page properties in Linked References (GH #486)", () => {
       <LiveRefGroup page="Source" kind="page" blocks={[propertyRow()]} surface="ref" eager />
     </>);
     try {
-      await vi.waitFor(() => expect(pageByName("Source")).toBeDefined());
+      await vi.waitFor(() => expect(loadedPage("Source")).toBeDefined());
       root.querySelector<HTMLElement>(".page-property-reference .block-content")!.click();
       const editor = await vi.waitFor(() => {
         expect(maybeEditorIn(root)).not.toBeNull();
@@ -345,7 +345,7 @@ describe("page properties in Linked References (GH #486)", () => {
       <LiveRefGroup page="Source" kind="page" blocks={[propertyRow()]} surface="ref" eager />
     </>);
     try {
-      await vi.waitFor(() => expect(pageByName("Source")).toBeDefined());
+      await vi.waitFor(() => expect(loadedPage("Source")).toBeDefined());
       const row = await vi.waitFor(() => {
         const el = root.querySelector(".page-property-reference .block-content");
         expect(el).not.toBeNull();
@@ -383,7 +383,7 @@ describe("page properties in Linked References (GH #486)", () => {
       <LiveRefGroup page="Source" kind="page" blocks={[propertyRow("#+tags: Target\n#+typo-key: book")]} surface="ref" eager />
     ));
     try {
-      await vi.waitFor(() => expect(pageByName("Source")).toBeDefined());
+      await vi.waitFor(() => expect(loadedPage("Source")).toBeDefined());
       const before = root.querySelector(".page-property-reference .block-content")!.innerHTML;
       const row = await vi.waitFor(() => {
         const el = root.querySelector(".page-property-reference .block-content");

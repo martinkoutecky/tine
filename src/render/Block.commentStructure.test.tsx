@@ -3,7 +3,7 @@ import { openCommentThread } from "../tests/commentEntry";
 import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { editingId, endEdit, startEditing } from "../document/editorController";
-import { insertEmptyChildBlock, node, pageByName, resetStore, setRaw } from "../document";
+import { insertEmptyChildBlock, node, loadedPage, resetStore, setRaw } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { persistCommentMarginHidden } from "../prefs/commentMarginPref";
 import { maybeEditorIn } from "../tests/editorDriver";
@@ -29,7 +29,7 @@ function mount(child = true, surfaceKey = "main") {
   ] });
   const root = document.createElement("div");
   document.body.appendChild(root);
-  dispose = render(() => <SurfaceContext.Provider value={surfaceKey}><For each={pageByName("M")!.roots}>{id => <Block id={id} />}</For></SurfaceContext.Provider>, root);
+  dispose = render(() => <SurfaceContext.Provider value={surfaceKey}><For each={loadedPage("M")!.roots}>{id => <Block id={id} />}</For></SurfaceContext.Provider>, root);
   openCommentThread(root);
   return document.body;
 }

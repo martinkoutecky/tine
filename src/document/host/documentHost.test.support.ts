@@ -8,7 +8,7 @@
 import { vi } from "vitest";
 import { backend } from "../../interface/backend";
 import { pageToDto } from "../convert";
-import { pageByName } from "../model";
+import { loadedPage } from "../model";
 import { baseRevFor } from "./wiring";
 import { mailPage, type TestHost } from "./wiring.test.support";
 
@@ -21,7 +21,7 @@ export function answerOpensFromDocument(host: TestHost): void {
   const b = backend();
   const original = b.pageOpen.bind(b);
   vi.spyOn(b, "pageOpen").mockImplementation(async (session, id, request) => {
-    const loaded = pageByName(request.name);
+    const loaded = loadedPage(request.name);
     const dto = loaded?.id && request.path ? pageToDto(request.name) : null;
     if (!dto || !request.path) return original(session, id, request);
     const key = request.path;

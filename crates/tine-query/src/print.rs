@@ -151,14 +151,9 @@ fn reads_as_macro_symbol(candidate: &str, expected: &str) -> bool {
 }
 
 /// Respell the operand of an authored page selector in its existing family.
-/// The caller supplies the graph's ordinary tag spelling for a tag operand.
+/// The caller supplies `to` written as a tag (`tag`), for a tag operand.
 /// Reads only the candidate operand through the EDN reader, with no I/O.
-pub fn respell_page_operand(
-    family: FormFamily,
-    token: &str,
-    to: &str,
-    tag_for: impl FnOnce(&str) -> String,
-) -> String {
+pub fn respell_page_operand(family: FormFamily, token: &str, to: &str, tag: &str) -> String {
     if family == FormFamily::Tql {
         sql_string(to)
     } else if token.starts_with("\"[[") {
@@ -166,9 +161,11 @@ pub fn respell_page_operand(
     } else if token.starts_with("[[") {
         format!("[[{to}]]")
     } else if token.starts_with('#') {
-        let tag = tag_for(to);
-        if reads_as_macro_symbol(&tag, to) {
-            tag
+        // A query reads fewer characters in a bare tag than a line of text does.
+        let whole = |(range, name): &(_, String)| *range == (0..tag.len()) && name == to;
+        let read = crate::og::page_name_arguments(tag, &JournalFormat::default());
+        if reads_as_macro_symbol(tag, to) && matches!(&read[..], [one] if whole(one)) {
+            tag.to_owned()
         } else {
             format!("#[[{to}]]")
         }

@@ -8,7 +8,7 @@ import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { initParser } from "../text/parse";
-import { loadFeed, pageByName, resetStore } from "../document";
+import { loadFeed, loadedPage, resetStore } from "../document";
 import type { BlockDto, PageDto } from "../types";
 import { Block } from "./BlockView";
 
@@ -58,7 +58,7 @@ async function mountEmbed() {
   vi.spyOn(backend(), "getPage").mockResolvedValue(source as never);
   const root = document.createElement("div");
   document.body.append(root);
-  const dispose = render(() => <For each={pageByName("A")?.roots}>{(id) => <Block id={id} />}</For>, root);
+  const dispose = render(() => <For each={loadedPage("A")?.roots}>{(id) => <Block id={id} />}</For>, root);
   const row = (id: string) => root.querySelector<HTMLElement>(`.embed-block [data-block-id="${id}"]`);
   await vi.waitFor(() => expect(row("kid")).not.toBeNull());
   return { root, dispose, row };
@@ -89,7 +89,7 @@ async function mountNested() {
   vi.spyOn(backend(), "getPage").mockImplementation(async (name) => (/^p$/i.test(name) ? p : source) as never);
   const root = document.createElement("div");
   document.body.append(root);
-  const dispose = render(() => <For each={pageByName("A")?.roots}>{(id) => <Block id={id} />}</For>, root);
+  const dispose = render(() => <For each={loadedPage("A")?.roots}>{(id) => <Block id={id} />}</For>, root);
   const host = () => root.querySelector<HTMLElement>(":scope > .block-embed-host")!;
   await vi.waitFor(() => {
     expect(rowsByText(root, "P root")).toHaveLength(2);

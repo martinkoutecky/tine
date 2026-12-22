@@ -3,7 +3,7 @@ import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { installQuickCaptureReceiver } from "./App";
 import { backend } from "./interface/backend";
 import { loadSingle } from "./document/workingSet";
-import { resetStore, pageByName, indentBlock } from "./document";
+import { resetStore, loadedPage, indentBlock } from "./document";
 import { installDiskHost } from "./diskHost.test.support";
 import { doc } from "./document/model";
 import { answerOpensFromDocument } from "./document/host/documentHost.test.support";
@@ -49,7 +49,7 @@ it.each(["Destination", ""])("L9-08: retries a landed capture without inserting 
   wait.mockImplementation(async (_session, needs) => needs.map(({ key, version }) => ({ key, path: key, version, rev: "after" })));
   await h.receive!({ payload });
   expect(h.ack).toHaveBeenLastCalledWith("capture", "quick-capture-ack", { id: payload.id, ok: true });
-  expect(pageByName(name)!.roots.map(id => doc.byId[id].raw).filter(raw => raw === "captured thought")).toHaveLength(1);
+  expect(loadedPage(name)!.roots.map(id => doc.byId[id].raw).filter(raw => raw === "captured thought")).toHaveLength(1);
   dispose();
 });
 
@@ -74,7 +74,7 @@ it("keeps the original day's file when a capture read is retried after midnight"
     await h.receive!({ payload });
     expect(read.mock.calls).toEqual([[day], [day]]);
     expect(h.ack).toHaveBeenLastCalledWith("capture", "quick-capture-ack", { id: payload.id, ok: true });
-    expect(pageByName(name)?.roots.map(id => doc.byId[id].raw)).toContain("retained day");
+    expect(loadedPage(name)?.roots.map(id => doc.byId[id].raw)).toContain("retained day");
     expect(currentRouter().route()).toMatchObject({ kind: "page", name, path });
   } finally { mainPaneRouter.resetTabsToJournals(); dispose(); vi.useRealTimers(); }
 });
@@ -93,7 +93,7 @@ it("F1: a reinstalled receiver does not insert a pending capture a second time",
   dispose();
   const disposeReload = await installQuickCaptureReceiver();
   await h.receive!({ payload });
-  expect(pageByName(name)!.roots.map(id => doc.byId[id].raw).filter(raw => raw === "once")).toHaveLength(1);
+  expect(loadedPage(name)!.roots.map(id => doc.byId[id].raw).filter(raw => raw === "once")).toHaveLength(1);
   expect(h.ack).toHaveBeenLastCalledWith("capture", "quick-capture-ack", { id: payload.id, ok: false, landed: true, closedGraph: true });
   disposeReload();
 });
@@ -110,7 +110,7 @@ it.each(["Destination", ""])("refuses graph A's delayed capture in graph B (titl
   await h.receive!({ payload: { id: "delayed", target: "main", bindingGeneration: 11, title, text: "- belongs to A" } });
   expect(save).not.toHaveBeenCalled();
   expect(get).not.toHaveBeenCalled();
-  expect(pageByName("Destination")).toBeUndefined();
+  expect(loadedPage("Destination")).toBeUndefined();
   expect(h.ack).toHaveBeenCalledWith("capture", "quick-capture-ack", { id: "delayed", ok: false });
   dispose();
 });
@@ -209,7 +209,7 @@ it("preserves the existing one-shot capture path for an idless delivery", async 
   vi.spyOn(backend(), "getPage").mockResolvedValue(page);
   const dispose = await installQuickCaptureReceiver();
   await h.receive!({ payload: { target: "main", bindingGeneration: 11, title: page.name, text: "- one shot" } });
-  expect(pageByName(page.name)!.roots.map(id => doc.byId[id].raw)).toContain("one shot");
+  expect(loadedPage(page.name)!.roots.map(id => doc.byId[id].raw)).toContain("one shot");
   expect(h.ack).not.toHaveBeenCalled();
   dispose();
 });
@@ -228,12 +228,12 @@ async function receiveConfigured(meta: Partial<GraphMeta>, payload: { title?: st
   await h.receive!({ payload: { id: `cfg-${Math.random()}`, target: "main", bindingGeneration: 11, ...payload } });
   dispose();
 }
-const rootsOf = (name: string) => pageByName(name)!.roots.map(id => doc.byId[id].raw);
+const rootsOf = (name: string) => loadedPage(name)!.roots.map(id => doc.byId[id].raw);
 
 it("GH #832: an untitled capture goes to the configured default page", async () => {
   await receiveConfigured({ quick_capture_default_page: "Inbox" }, { text: "- idea" }, ["Inbox"]);
   expect(rootsOf("Inbox")).toEqual(["idea"]);
-  expect(pageByName(journalTitle(journalClock.now()))).toBeUndefined();
+  expect(loadedPage(journalTitle(journalClock.now()))).toBeUndefined();
   expect(h.ack).toHaveBeenLastCalledWith("capture", "quick-capture-ack", expect.objectContaining({ ok: true }));
 });
 
@@ -319,7 +319,7 @@ it("a retried capture to another spelling of a page acknowledges only once that 
 
 it("a retried capture the user has since indented still acknowledges, once its page's file holds it", async () => {
   const { payload, onDisk, dispose } = await captureWithFailedFirstSave("Inbox", "retry-moved");
-  const captured = pageByName("Inbox")!.roots.find((id) => doc.byId[id].raw === "captured thought")!;
+  const captured = loadedPage("Inbox")!.roots.find((id) => doc.byId[id].raw === "captured thought")!;
   indentBlock(captured, 0);
   await h.receive!({ payload });
   expect(h.ack).toHaveBeenLastCalledWith("capture", "quick-capture-ack", { id: payload.id, ok: true });

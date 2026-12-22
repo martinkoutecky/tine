@@ -4,7 +4,7 @@
 // R-5, group R-6) left with save groups; the ledger names their carriers.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { backend } from "../../interface/backend";
-import { flushAll, isConflicted, isDirty, loadFeed, moveBlocksRelative, pageByName, resetStore, resolveConflict, setRaw } from "../index";
+import { flushAll, isConflicted, isDirty, loadFeed, moveBlocksRelative, loadedPage, resetStore, resolveConflict, setRaw } from "../index";
 import { doc } from "../model";
 import { setToasts, toasts } from "../../toasts";
 import { initParser } from "../../text/parse";
@@ -18,7 +18,7 @@ const page = (name: string, raws: string[]): PageRead => ({
   id: `pages/${name}.md`, name, title: name, kind: "page", pre_block: null,
   rev: `initial-${name}`, blocks: raws.map(block),
 });
-const memory = (name: string) => pageByName(name)?.roots.map((id) => doc.byId[id].raw) ?? [];
+const memory = (name: string) => loadedPage(name)?.roots.map((id) => doc.byId[id].raw) ?? [];
 const pathless = (name: string, raws: string[]) => ({ ...page(name, raws), id: undefined, rev: undefined });
 
 beforeAll(() => initParser());
@@ -58,7 +58,7 @@ describe("save review regressions on the page host", () => {
     await bindTestHost();
     const api = backend();
     const submit = vi.spyOn(api, "pageSubmit").mockResolvedValue({ reason: "twin", existing: "pages/b.md" });
-    setRaw(pageByName("B")!.roots[0], "typed in B");
+    setRaw(loadedPage("B")!.roots[0], "typed in B");
     await vi.waitFor(() => expect(toasts().map((t) => t.message))
       .toContain("Couldn't save “B”: pages/b.md is already this page. Your edits stay in the editor."), { timeout: 1000 });
     expect(submittedPages(submit, "B")[0].blocks[0].raw).toBe("typed in B");
@@ -76,8 +76,8 @@ describe("save review regressions on the page host", () => {
     vi.spyOn(api, "pageOpen").mockImplementation(async (session, id, target) =>
       target.name === "C" && target.path === null ? Promise.reject(new Error("unavailable")) : open(session, id, target));
     const submit = vi.spyOn(api, "pageSubmit");
-    setRaw(pageByName("A")!.roots[0], "A edited");
-    setRaw(pageByName("C")!.roots[0], "C edited");
+    setRaw(loadedPage("A")!.roots[0], "A edited");
+    setRaw(loadedPage("C")!.roots[0], "C edited");
     await vi.waitFor(() => expect(toasts().some((t) => t.message.startsWith("Couldn't save “C”"))).toBe(true), { timeout: 1000 });
     expect(toasts().find((t) => t.message.startsWith("Couldn't save “C”"))?.message).toContain("unavailable");
     expect(await flushAll()).toBe(false);

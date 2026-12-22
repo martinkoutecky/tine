@@ -6,7 +6,7 @@ import { render } from "solid-js/web";
 import { startEditing } from "../document/editorController";
 import { installKeybindings } from "../actions/keybindings";
 import { initParser } from "../text/parse";
-import { isBlockMoving, pageByName, resetStore } from "../document";
+import { isBlockMoving, loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { Block } from "./BlockView";
@@ -41,7 +41,7 @@ describe("sibling move keeps the editor inside the gesture", () => {
         startEditing("b", 0);
         const root = document.createElement("div");
         document.body.append(root);
-        dispose = render(() => <For each={pageByName("Probe")?.roots ?? []}>{(id) => <Block id={id} />}</For>, root);
+        dispose = render(() => <For each={loadedPage("Probe")?.roots ?? []}>{(id) => <Block id={id} />}</For>, root);
         const editor = editorIn(root);
         editor.focus();
         editor.select(2, 8, direction);

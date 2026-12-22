@@ -3,7 +3,7 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { endEdit, startEditing } from "../document/editorController";
-import { carryUnfinished, ensureEmptyBlock, flushPage, loadFeed, moveDayBlocks, pageByName, resetStore } from "../document";
+import { carryUnfinished, ensureEmptyBlock, flushPage, loadFeed, moveDayBlocks, loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { bindTestHost } from "../document/host/wiring.test.support";
@@ -28,7 +28,7 @@ const page = (name: string, path: string, raws: string[], day?: number): PageRea
   name, title: name, kind: day === undefined ? "page" : "journal", id: path, rev: "r0", pre_block: null, format: "md", day,
   blocks: raws.map((raw, i) => ({ id: `${name}-${i}`, raw, collapsed: false, children: [] })),
 });
-const raws = (name: string) => (pageByName(name)?.roots ?? []).map(id => doc.byId[id].raw);
+const raws = (name: string) => (loadedPage(name)?.roots ?? []).map(id => doc.byId[id].raw);
 
 /** The pages on a fake disk behind a bound page host; each save replaces the file's DTO. */
 async function host(pages: (PageRead & { rev: string })[]) {
@@ -46,7 +46,7 @@ function composeInBullet(name: string, word: string): EditorDriver {
   const bullet = ensureEmptyBlock(name, { afterProperties: true })!;
   startEditing(bullet, 0);
   const root = document.createElement("div"); document.body.append(root);
-  dispose = render(() => <For each={pageByName(name)?.roots ?? []}>{id => <Block id={id} />}</For>, root);
+  dispose = render(() => <For each={loadedPage(name)?.roots ?? []}>{id => <Block id={id} />}</For>, root);
   const editor = maybeEditorIn(root)!;
   editor.compositionStart();
   editor.input(word, word.length, { inputType: "insertCompositionText", data: word, isComposing: true });
@@ -102,7 +102,7 @@ it("with no composition, the day move and the carry still drop the blank bullet,
   expect(loadSingle(src)).toBeNull();
   expect(loadSingle(P)).toBeNull();
   for (const name of [today.name, "P"]) ensureEmptyBlock(name, { afterProperties: true });
-  startEditing(pageByName("P")!.roots[0], 0); // an editor open on the bullet, without a composition
+  startEditing(loadedPage("P")!.roots[0], 0); // an editor open on the bullet, without a composition
   // No await between the call and the check: the placeholder is judged and dropped in one turn.
   const carried = carryUnfinished(loadedDayDestination(today)!, [loadedDayDestination(donor)!], true, null);
   expect(raws(today.name)).toEqual(["TODO carry me"]);

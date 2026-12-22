@@ -9,7 +9,7 @@ import { backend } from "./interface/backend";
 import { initParser } from "./text/parse";
 import { loadSingle } from "./document/workingSet";
 import { doc } from "./document/model";
-import { loadFeed, pageByName, resetStore, undo } from "./document";
+import { loadFeed, loadedPage, resetStore, undo } from "./document";
 import { extendSelectionTo, selectBlock } from "./actions";
 import { clearClipboardPayload } from "./document";
 import { BUILTIN_KEYS, commandDefaults, installKeybindings, paletteCommands } from "./actions/keybindings";
@@ -132,7 +132,7 @@ describe("duplicate block (GH #379)", () => {
     loadTree();
     const root = document.createElement("div");
     document.body.append(root);
-    const dispose = render(() => <For each={pageByName("P")!.roots}>{id => <Block id={id} />}</For>, root);
+    const dispose = render(() => <For each={loadedPage("P")!.roots}>{id => <Block id={id} />}</For>, root);
     const keys = installKeybindings({ "editor/duplicate-block-above": "alt+shift+u" });
     try {
       startEditing(A, 5);
@@ -140,10 +140,10 @@ describe("duplicate block (GH #379)", () => {
       editor.element.focus();
       editor.select(5, 5);
       editor.keydown(new KeyboardEvent("keydown", { key: "U", code: "KeyU", altKey: true, shiftKey: true, bubbles: true, cancelable: true }));
-      await vi.waitFor(() => expect(pageByName("P")!.roots).toHaveLength(3));
+      await vi.waitFor(() => expect(loadedPage("P")!.roots).toHaveLength(3));
       expect(doc.byId[A].raw).toBe(`Alpha\nid:: ${A}`);
       expect(maybeEditorIn(root)?.value()).toBe("Alpha");
-      expect(editingId()).toBe(pageByName("P")!.roots[0]);
+      expect(editingId()).toBe(loadedPage("P")!.roots[0]);
       maybeEditorIn(root)!.reportBlur();
       expect(doc.byId[A].raw).toBe(`Alpha\nid:: ${A}`);
     } finally { keys(); dispose(); }
@@ -153,8 +153,8 @@ describe("duplicate block (GH #379)", () => {
     loadTree();
     startEditing(A, 0);
     run("editor/duplicate-block-above");
-    await vi.waitFor(() => expect(pageByName("P")!.roots).toHaveLength(3));
-    const roots = pageByName("P")!.roots;
+    await vi.waitFor(() => expect(loadedPage("P")!.roots).toHaveLength(3));
+    const roots = loadedPage("P")!.roots;
     expect(roots[1]).toBe(A);
     const copy = roots[0];
     expect(copy).not.toBe(A);
@@ -164,7 +164,7 @@ describe("duplicate block (GH #379)", () => {
     const ids = [...JSON.stringify(Object.values(doc.byId).map(n => n.raw)).matchAll(/id:: ([0-9a-f-]{36})/g)].map(m => m[1]);
     expect(new Set(ids).size).toBe(ids.length);
     undo();
-    expect(pageByName("P")!.roots).toEqual([A, B]);
+    expect(loadedPage("P")!.roots).toEqual([A, B]);
   });
 
   it("duplicate above preserves an empty original and repeated presses stack above", async () => {
@@ -172,9 +172,9 @@ describe("duplicate block (GH #379)", () => {
     startEditing(A, 0);
     for (let count = 2; count <= 3; count++) {
       run("editor/duplicate-block-above");
-      await vi.waitFor(() => expect(pageByName("P")!.roots).toHaveLength(count));
-      expect(pageByName("P")!.roots[count - 1]).toBe(A);
-      expect(editingId()).toBe(pageByName("P")!.roots[0]);
+      await vi.waitFor(() => expect(loadedPage("P")!.roots).toHaveLength(count));
+      expect(loadedPage("P")!.roots[count - 1]).toBe(A);
+      expect(editingId()).toBe(loadedPage("P")!.roots[0]);
     }
   });
 
@@ -185,10 +185,10 @@ describe("duplicate block (GH #379)", () => {
     const dispose = installKeybindings({ "editor/duplicate-block-above": "alt+shift+u" });
     try {
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "U", code: "KeyU", altKey: true, shiftKey: true, bubbles: true, cancelable: true }));
-      await vi.waitFor(() => expect(pageByName("P")!.roots).toHaveLength(4));
-      expect(firstLines(pageByName("P")!.roots)).toEqual(["Alpha", "Beta", "Alpha", "Beta"]);
-      expect(pageByName("P")!.roots.slice(2)).toEqual([A, B]);
-      expect(firstLines(doc.byId[pageByName("P")!.roots[0]].children)).toEqual(["Child one", "Child two"]);
+      await vi.waitFor(() => expect(loadedPage("P")!.roots).toHaveLength(4));
+      expect(firstLines(loadedPage("P")!.roots)).toEqual(["Alpha", "Beta", "Alpha", "Beta"]);
+      expect(loadedPage("P")!.roots.slice(2)).toEqual([A, B]);
+      expect(firstLines(doc.byId[loadedPage("P")!.roots[0]].children)).toEqual(["Child one", "Child two"]);
     } finally { dispose(); }
   });
 
@@ -210,8 +210,8 @@ describe("duplicate block (GH #379)", () => {
     loadTree();
     selectBlock(A);
     run("editor/duplicate-block");
-    await vi.waitFor(() => expect(pageByName("P")!.roots).toHaveLength(3));
-    const roots = pageByName("P")!.roots;
+    await vi.waitFor(() => expect(loadedPage("P")!.roots).toHaveLength(3));
+    const roots = loadedPage("P")!.roots;
     expect(firstLines(roots)).toEqual(["Alpha", "Alpha", "Beta"]);
     const copy = roots[1];
     expect(copy).not.toBe(A);
@@ -221,26 +221,26 @@ describe("duplicate block (GH #379)", () => {
     const ids = [...JSON.stringify(Object.values(doc.byId).map((n) => n.raw)).matchAll(/id:: ([0-9a-f-]{36})/g)].map((m) => m[1]);
     expect(new Set(ids).size).toBe(ids.length);
     undo();
-    expect(firstLines(pageByName("P")!.roots)).toEqual(["Alpha", "Beta"]);
+    expect(firstLines(loadedPage("P")!.roots)).toEqual(["Alpha", "Beta"]);
   });
 
   it("duplicates an empty block instead of replacing it, and the caret follows the copy", async () => {
     loadSingle({ name: "P", kind: "page", title: "P", format: "md", pre_block: null, blocks: [block(A, "")] });
     startEditing(A, 0);
     run("editor/duplicate-block");
-    await vi.waitFor(() => expect(pageByName("P")!.roots).toHaveLength(2));
-    expect(editingId()).toBe(pageByName("P")!.roots[1]);
+    await vi.waitFor(() => expect(loadedPage("P")!.roots).toHaveLength(2));
+    expect(editingId()).toBe(loadedPage("P")!.roots[1]);
   });
 
   it("stacks: pressing it again on the copy adds another below", async () => {
     loadTree();
     startEditing(B, 4);
     run("editor/duplicate-block");
-    await vi.waitFor(() => expect(pageByName("P")!.roots).toHaveLength(3));
-    expect(editingId()).toBe(pageByName("P")!.roots[2]);
+    await vi.waitFor(() => expect(loadedPage("P")!.roots).toHaveLength(3));
+    expect(editingId()).toBe(loadedPage("P")!.roots[2]);
     run("editor/duplicate-block");
-    await vi.waitFor(() => expect(pageByName("P")!.roots).toHaveLength(4));
-    expect(firstLines(pageByName("P")!.roots)).toEqual(["Alpha", "Beta", "Beta", "Beta"]);
+    await vi.waitFor(() => expect(loadedPage("P")!.roots).toHaveLength(4));
+    expect(firstLines(loadedPage("P")!.roots)).toEqual(["Alpha", "Beta", "Beta", "Beta"]);
   });
 });
 

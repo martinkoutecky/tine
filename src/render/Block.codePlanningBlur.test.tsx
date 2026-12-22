@@ -4,7 +4,7 @@ import { For, type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import { startEditing, endEdit } from "../document/editorController";
 import { initParser } from "../text/parse";
-import { pageByName, resetStore } from "../document";
+import { loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import type { BlockDto, PageDto } from "../types";
@@ -37,7 +37,7 @@ function mountPage(raw: string, format: "md" | "org"): { blockId: string; textar
   startEditing(block.id, raw.indexOf("\n") + 1);
   const root = document.createElement("div");
   document.body.appendChild(root);
-  const dispose = render((): JSX.Element => <For each={pageByName(name)?.roots ?? []}>{(id) => <Block id={id} />}</For>, root);
+  const dispose = render((): JSX.Element => <For each={loadedPage(name)?.roots ?? []}>{(id) => <Block id={id} />}</For>, root);
   return { blockId: block.id, textarea: editorIn(root), dispose };
 }
 

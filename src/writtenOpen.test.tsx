@@ -22,7 +22,7 @@ import { backend } from "./interface/backend";
 import { invalidateBinding } from "./binding";
 import { RightSidebar } from "./shell/RightSidebar";
 import { Sidebar } from "./shell/Sidebar";
-import { bindHost, flushPage, loadRoutedPage, node, pageByName, resetStore, setRaw } from "./document";
+import { bindHost, flushPage, loadRoutedPage, node, loadedPage, resetStore, setRaw } from "./document";
 import { forgetPage } from "./document/workingSet";
 import { applyConfigDerivedState } from "./graph";
 import { graphIdentity, graphReads, graphStoreReads } from "./backends/graphForwards";
@@ -131,7 +131,7 @@ async function edit(root: Element, body: string, path: string, api: ReturnType<t
   const block = [...root.querySelectorAll<HTMLElement>("[data-block-id]")].find(el => el.textContent?.includes(body))!;
   const id = block.dataset.blockId!;
   const page = node(id)!.page;
-  expect(pageByName(page)?.id).toBe(path);
+  expect(loadedPage(page)?.id).toBe(path);
   pointerClick(block.querySelector(".block-content")!);
   const editor = await vi.waitFor(() => editorIn(root, id));
   editor.input("Edited here", undefined, { inputType: "insertText", data: "Edited here" });
@@ -443,7 +443,7 @@ describe.each(["Favorite", "link"])("background %s", surface => {
     await settle();
     expect(current().route()).toEqual({ kind: "written", text: "Hidden" });
     expect(root.querySelector(".page-load-error")?.textContent).toContain("same file name");
-    expect(pageByName("Hidden")).toBeFalsy();
+    expect(loadedPage("Hidden")).toBeFalsy();
     expect(api.pageSubmit).not.toHaveBeenCalled();
     expect((await api.getPageByPath(path))?.blocks[0].raw).toBe("Occupied");
 
@@ -484,7 +484,7 @@ describe.each(["Favorite", "link"])("background %s", surface => {
     await settle();
     expect(current().route()).toMatchObject({ kind: "written", text: "Foo" });
     expect(node(old.blocks[0].id)?.raw).toBe("UNSAVED");
-    expect(pageByName("Foo")?.id).toBe("pages/Foo.md");
+    expect(loadedPage("Foo")?.id).toBe("pages/Foo.md");
     expect(root.textContent).not.toMatch(/Wrong body|Moved body|UNSAVED/);
     expect(api.pageSubmit).not.toHaveBeenCalled();
   });
@@ -530,7 +530,7 @@ describe.each(["Favorite", "link"])("background %s", surface => {
     expect(current().route()).toMatchObject({ name: "Journal Alias", pageKind: "page" });
     expect(root.textContent).not.toContain("Journal body");
     expect(root.querySelector(".page-title")?.textContent).toContain("Journal Alias");
-    expect(pageByName("Journal Alias")?.id).toBeUndefined();
+    expect(loadedPage("Journal Alias")?.id).toBeUndefined();
   });
 
   it.each(["Al", "Owner"])("retries a background read when %s changes before admission", async changed => {
@@ -581,7 +581,7 @@ describe.each(["Favorite", "link"])("background %s", surface => {
     await settle();
     current().setActiveTab(current().tabs().at(-1)!.id);
     await settle();
-    expect(pageByName("2026_11_04")?.proposalPath).toBe(expected);
+    expect(loadedPage("2026_11_04")?.proposalPath).toBe(expected);
     expect(api.pageSubmit).not.toHaveBeenCalled();
     const body = root.querySelector(".page")!;
     body.querySelector<HTMLButtonElement>(".page-trailing-block-target")!.click();
@@ -616,7 +616,7 @@ describe.each(["Favorite", "link"])("background %s", surface => {
     expect(loadRoutedPage(emptyPage("Another arrival", "page"))).toBeNull();
     expect(current().route()).toMatchObject({ path });
     await edit(root, body, path, api);
-    for (let i = 0; i < 80; i++) expect(pageByName("Held " + i)).toBeDefined();
+    for (let i = 0; i < 80; i++) expect(loadedPage("Held " + i)).toBeDefined();
   });
 
   it.each([
@@ -642,7 +642,7 @@ describe.each(["Favorite", "link"])("background %s", surface => {
       expect(message).toContain("pages/Moved.md");
       expect(message).toContain(instruction);
       if (closeOther) await current().closeTab(previous);
-      expect(pageByName("Foo")?.id).toBe("pages/Foo.md");
+      expect(loadedPage("Foo")?.id).toBe("pages/Foo.md");
     } finally { release(); await setActiveLocale("en"); }
     await settle();
     await edit(root, "Moved body", "pages/Moved.md", api);
@@ -1100,7 +1100,7 @@ it("closing the pending sidebar before the host reply prevents resurrection", as
     const before = await api.getPageByPath(journal);
     row.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, shiftKey: true }));
     await settle();
-    expect(pageByName("2026_11_04")?.proposalPath).toBe(expected);
+    expect(loadedPage("2026_11_04")?.proposalPath).toBe(expected);
     expect(api.pageSubmit).not.toHaveBeenCalled();
     const body = root.querySelector(".rs-item")!;
     body.querySelector<HTMLButtonElement>(".page-trailing-block-target")!.click();
@@ -1264,7 +1264,7 @@ it.each([
     expect(card.textContent).toContain("pages/Moved.md");
     expect(card.textContent).toContain(instruction);
     expect(card.querySelector("[data-block-id]")).toBeNull();
-    expect(pageByName("Foo")?.id).toBe("pages/Foo.md");
+    expect(loadedPage("Foo")?.id).toBe("pages/Foo.md");
     expect(api.pageSubmit).not.toHaveBeenCalled();
   } finally { release(); await setActiveLocale("en"); }
   await settle();
@@ -1288,7 +1288,7 @@ it("Find excludes a cached page until its written card admits it", async () => {
   try {
     openWrittenSidebar("Foo");
     await settle();
-    expect(pageByName("Foo")).toBeTruthy();
+    expect(loadedPage("Foo")).toBeTruthy();
     expect(root.querySelector(".rs-item [data-block-id]")).toBeNull();
     openInPageFind();
     setInPageFindQuery("Old body");
@@ -1618,7 +1618,7 @@ it("pathless page target for colliding title opens pages/Collision.md", async ()
   current().openPageTarget(fromRow({ name: "2026-11-09 CAFÉ", pageKind: "page" }));
   await vi.waitFor(() => expect(root.textContent).toContain("Ordinary collision"));
   expect(current().route()).toMatchObject({ kind: "page", name: "2026-11-09 CAFÉ", pageKind: "page" });
-  expect(pageByName("2026-11-09 CAFÉ")?.id).toBe("pages/Collision.md");
+  expect(loadedPage("2026-11-09 CAFÉ")?.id).toBe("pages/Collision.md");
   expect(root.textContent).not.toContain("November ninth");
   await edit(root, "Ordinary collision", "pages/Collision.md", api);
   expect((await api.getPageByPath("journals/2026_11_09.md"))?.blocks[0].raw).toBe("November ninth");

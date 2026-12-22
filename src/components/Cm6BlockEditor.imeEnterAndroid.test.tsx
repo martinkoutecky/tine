@@ -11,7 +11,7 @@ import { render } from "solid-js/web";
 import { EditorView } from "@codemirror/view";
 import { Cm6BlockEditor } from "../editor/Cm6BlockEditor";
 import { editingId, endEdit, startEditing } from "../document/editorController";
-import { pageByName, resetStore, undo } from "../document";
+import { loadedPage, resetStore, undo } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { recordImeTrace } from "../editor/imeTrace";
@@ -50,7 +50,7 @@ function mount(raw = "hello ") {
     { id: "b", raw: "next", collapsed: false, children: [] }] });
   startEditing("a", raw.length);
   const root = document.createElement("div"); document.body.append(root);
-  dispose = render(() => <For each={pageByName("Doubao")!.roots}>{id =>
+  dispose = render(() => <For each={loadedPage("Doubao")!.roots}>{id =>
     <Show when={editingId() === id} fallback={<div class="rendered">{doc.byId[id].raw}</div>}>
       <Cm6BlockEditor id={id} surface="main" scope={null} />
     </Show>}</For>, root);
@@ -67,7 +67,7 @@ function lateFinalText(content: HTMLElement, value: string) {
   text.nodeValue = value;
   document.getSelection()!.collapse(text, value.length);
 }
-const texts = () => pageByName("Doubao")!.roots.map(id => doc.byId[id].raw);
+const texts = () => loadedPage("Doubao")!.roots.map(id => doc.byId[id].raw);
 
 it("M1: Enter right after the keyboard's late final composition change keeps the composed text and splits once", async () => {
   const view = mount();

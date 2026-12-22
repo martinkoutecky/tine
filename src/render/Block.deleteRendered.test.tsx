@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { backend } from "../interface/backend";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
 import { PageView } from "./Page";
-import { deleteBlock, mergeWithNext, mergeWithPrev, pageByName } from "../document";
+import { deleteBlock, mergeWithNext, mergeWithPrev, loadedPage } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { endEdit, startEditing } from "../document/editorController";
@@ -54,7 +54,7 @@ it.each(["backspace-start", "context-delete"])("a windowed outline stays rendere
   const blocks = Array.from({ length: 120 }, (_, i) => blk(`row-${i}`, `Row ${i}`));
   blocks[1] = blk("rule", "---");
   loadSingle(page("Deletion", blocks));
-  const view = mount(() => <FailureBoundary region="This page"><BlockList ids={pageByName("Deletion")!.roots} /></FailureBoundary>);
+  const view = mount(() => <FailureBoundary region="This page"><BlockList ids={loadedPage("Deletion")!.roots} /></FailureBoundary>);
   try {
     startEditing("rule", 0);
     if (action === "context-delete") deleteBlock("rule");
@@ -67,7 +67,7 @@ it.each(["backspace-start", "context-delete"])("a windowed outline stays rendere
 
 it("Backspace on an only child keeps the page rendered", () => {
   loadSingle(page("Deletion", [blk("before", "Before"), { ...blk("parent", "Parent"), children: [blk("rule", "---")] }, blk("after", "After")]));
-  const view = mount(() => <FailureBoundary region="This page"><BlockList ids={pageByName("Deletion")!.roots} /></FailureBoundary>);
+  const view = mount(() => <FailureBoundary region="This page"><BlockList ids={loadedPage("Deletion")!.roots} /></FailureBoundary>);
   try {
     startEditing("rule", 0);
     editorIn(view.root).keydown({ key: "Backspace", bubbles: true, cancelable: true });
@@ -101,7 +101,7 @@ for (const format of ["md", "org"] as const) {
       expect(doc.byId.rule).toBeUndefined();
       expect(doc.byId.before.raw).toBe("Before");
       expect(doc.byId.after.raw).toBe("After");
-      expect(pageByName("Deletion")!.roots).toEqual(["before", "after"]);
+      expect(loadedPage("Deletion")!.roots).toEqual(["before", "after"]);
     } finally { view.dispose(); }
   });
 }
@@ -144,7 +144,7 @@ for (const format of ["md", "org"] as const) for (const position of [0, 1, 2]) f
       blocks.splice(position, 0, target);
       loadSingle({ ...page("Deletion", blocks), format });
       const keys = installKeybindings();
-      const view = mount(() => <FailureBoundary region="This page"><BlockList ids={pageByName("Deletion")!.roots} /><ContextMenu /></FailureBoundary>);
+      const view = mount(() => <FailureBoundary region="This page"><BlockList ids={loadedPage("Deletion")!.roots} /><ContextMenu /></FailureBoundary>);
       try {
         if (action === "context-delete") {
           view.root.querySelector<HTMLElement>('[data-block-id="rule"] .block-main')!
@@ -180,7 +180,7 @@ for (const format of ["md", "org"] as const) for (const position of [0, 1, 2]) f
 
 it.each(["delete", "merge-backward", "merge-forward"])("keeps the page rendered after %s of a horizontal-rule block", action => {
   loadSingle(page("Deletion", [blk("before", "Before"), blk("rule", "---"), blk("after", "After")]));
-  const view = mount(() => <FailureBoundary region="This page"><BlockList ids={pageByName("Deletion")!.roots} /></FailureBoundary>);
+  const view = mount(() => <FailureBoundary region="This page"><BlockList ids={loadedPage("Deletion")!.roots} /></FailureBoundary>);
   try {
     expect(view.root.querySelector("hr")).not.toBeNull();
     if (action === "delete") deleteBlock("rule");
@@ -195,7 +195,7 @@ it.each(["delete", "merge-backward", "merge-forward"])("keeps the page rendered 
 
 it.each(["existing", "typed", "cleared"])("backspace merges a %s rule after native input and selection settle", async state => {
   loadSingle(page("Deletion", [blk("before", "Before"), blk("rule", state === "typed" ? "" : "---"), blk("after", "After")]));
-  const view = mount(() => <FailureBoundary region="This page"><BlockList ids={pageByName("Deletion")!.roots} /></FailureBoundary>);
+  const view = mount(() => <FailureBoundary region="This page"><BlockList ids={loadedPage("Deletion")!.roots} /></FailureBoundary>);
   try {
     startEditing("rule", 3);
     const editor = editorIn(view.root);
@@ -217,7 +217,7 @@ it.each(["existing", "typed", "cleared"])("backspace merges a %s rule after nati
 it("typing after an undo that restores the edited block in place still saves", async () => {
   const { undo } = await import("../document");
   loadSingle(page("Deletion", [blk("a", "Alpha"), blk("b", "Bravo")]));
-  const view = mount(() => <FailureBoundary region="This page"><BlockList ids={pageByName("Deletion")!.roots} /></FailureBoundary>);
+  const view = mount(() => <FailureBoundary region="This page"><BlockList ids={loadedPage("Deletion")!.roots} /></FailureBoundary>);
   try {
     startEditing("b", 5);
     deleteBlock("a");
