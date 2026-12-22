@@ -15,10 +15,18 @@ fn main_is_built_before_the_other_startup_windows() {
         .find("workspace_windows::create_main(app, config, start_hidden)")
         .expect("setup must build main through workspace_windows::create_main");
     let others = LIB
-        .find("youtube_identity::create_windows(app, &youtube_windows)")
-        .expect(
-            "setup must build the other startup windows through youtube_identity::create_windows",
-        );
+        .find("prepare_capture(app.handle())")
+        .expect("setup prepares Capture for a regular user");
+    let context: tauri::Context<tauri::Wry> = tauri::generate_context!();
+    for config in context
+        .config()
+        .app
+        .windows
+        .iter()
+        .filter(|w| w.label != "main")
+    {
+        assert!(!config.create, "an auxiliary window would precede main");
+    }
     assert!(
         main < others,
         "the first window created is the one a WebDriver session attaches to; build `main` before \

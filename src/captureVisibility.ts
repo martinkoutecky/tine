@@ -1,14 +1,12 @@
-/**
- * Reconcile a capture frontend that finished installing its event listeners
- * after Rust had already shown the native window. This is deliberately kept
- * separate from the component so the missed-event lifecycle is deterministic
- * under test.
- */
-export async function resettleIfVisible(
-  window: { isVisible(): Promise<boolean> },
-  resettle: () => void | Promise<void>,
-): Promise<void> {
-  if (await window.isVisible()) await resettle();
+/** A show can arrive as an event or as the registration reply when loading
+ * missed it. Process each generation once, ignoring superseded replies. */
+export function captureRequests(prepare: (show: number) => Promise<void>) {
+  let latest = 0;
+  return async (show: number | null) => {
+    if (show === null || show <= latest) return;
+    latest = show;
+    await prepare(show);
+  };
 }
 
 /**

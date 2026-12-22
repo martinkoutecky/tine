@@ -56,8 +56,7 @@ events! {
     #[cfg(any(test, target_os = "macos"))]
     EDITOR_PASTE_PLAIN: () = "editor-paste-plain",
     TINE_LINK_PENDING: () = "tine-link-pending",
-    CAPTURE_SHOWN: () = "capture-shown",
-    CAPTURE_FOCUS_EDITOR: () = "capture-focus-editor";
+    CAPTURE_SHOWN: u64 = "capture-shown";
 
     "link-scheme-consent-changed": PreferenceOrigin,
     "cm6-editor-setting-changed": PreferenceOrigin,

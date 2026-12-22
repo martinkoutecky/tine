@@ -17,7 +17,7 @@ vi.mock("@tauri-apps/api/event", () => ({
   emitTo: async () => {}, emit: async () => {},
 }));
 vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({
-  label: "capture", isVisible: async () => false, onFocusChanged: async () => () => {},
+  label: "capture", isVisible: async () => false, onCloseRequested: async () => () => {}, onFocusChanged: async () => () => {},
   setSize: async () => {},
 }) }));
 
