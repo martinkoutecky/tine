@@ -218,7 +218,6 @@ readPageProperty
 readSchedule
 readUnsavedReport  # why: host-authoritative unsaved-changes query for recovery panel and close prompt (GH #540); batch-unit-pagehost3
 redo
-refuseConflictedMove  # why: carry conflict preflight before mutation; batch03
 registerEditEntryGuard  # why: document owns the moved registerEditEntryGuard entry; batch/unit-finish-20-shell
 registerEditExitGuard  # why: document owns the moved registerEditExitGuard entry; batch/unit-finish-20-shell
 registerHistoryEditorTarget  # why: document owns the moved registerHistoryEditorTarget entry; batch/unit-finish-20-shell
@@ -242,7 +241,6 @@ restoreTodayJournalInFeed
 retireFeedPages  # why: releases measured offscreen journal documents through the shared safety gate; batch-og-l10-03
 revealNode
 sameDayDestination  # why: moved from navigation/routeTypes to document/dayDestination (F3); batch/unit-finish-19a-lower
-sameLiveDraft  # why: a live resolution applies only to the exact draft the user reviewed (og 8e); batch21a
 seenPageSnapshot  # why: "changed since you last looked" sends the page's unsaved-inclusive text to the git read and maps block paths back to runtime ids (ADR 0079); batch-og-seen-ui
 selectedJournalDay  # why: moved from navigation/routeTypes to document/dayDestination (F3); batch/unit-finish-19a-lower
 selectionOrder  # why: the visible order a block selection is resolved against, a read of the outline; batch-crate-wactions-1
