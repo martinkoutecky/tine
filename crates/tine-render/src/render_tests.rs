@@ -32,19 +32,14 @@ mod tests {
         let corpus = whole.corpus(None, false);
         let graph = RenderGraph::new(&corpus, &whole, &store, None);
         let mut files = HashMap::<String, String>::new();
-        publish_graph(
-            &graph,
-            PageSelection::AllButOptedOut,
-            &[],
-            &mut |name, bytes| {
-                if let Ok(dir) = std::env::var("TINE_VIEW_FOLD_STATIC_DIR") {
-                    fs::create_dir_all(&dir)?;
-                    fs::write(std::path::Path::new(&dir).join(name), bytes)?;
-                }
-                files.insert(name.to_owned(), String::from_utf8(bytes.to_vec()).unwrap());
-                Ok(())
-            },
-        )
+        publish_graph(&graph, PageSelection::AllButOptedOut, &mut |name, bytes| {
+            if let Ok(dir) = std::env::var("TINE_VIEW_FOLD_STATIC_DIR") {
+                fs::create_dir_all(&dir)?;
+                fs::write(std::path::Path::new(&dir).join(name), bytes)?;
+            }
+            files.insert(name.to_owned(), String::from_utf8(bytes.to_vec()).unwrap());
+            Ok(())
+        })
         .unwrap();
         let html = &files["folds.html"];
         assert!(html.contains("<details class=\"outline-fold\"><summary class=\"b\">"));
@@ -137,15 +132,10 @@ mod tests {
         let corpus = whole.corpus(None, false);
         let graph = RenderGraph::new(&corpus, &whole, &store, None);
         let mut files = HashMap::<String, String>::new();
-        publish_graph(
-            &graph,
-            PageSelection::AllButOptedOut,
-            &[],
-            &mut |name, bytes| {
-                files.insert(name.to_owned(), String::from_utf8(bytes.to_vec()).unwrap());
-                Ok(())
-            },
-        )
+        publish_graph(&graph, PageSelection::AllButOptedOut, &mut |name, bytes| {
+            files.insert(name.to_owned(), String::from_utf8(bytes.to_vec()).unwrap());
+            Ok(())
+        })
         .unwrap();
         assert!(files["source.html"].contains("href=\"actual.html\""));
         assert!(!files["source.html"].contains("href=\"other.html\""));
@@ -182,15 +172,10 @@ mod tests {
         let corpus = whole.corpus(None, false);
         let graph = RenderGraph::new(&corpus, &whole, &store, None);
         let mut files = HashMap::<String, String>::new();
-        publish_graph(
-            &graph,
-            PageSelection::AllButOptedOut,
-            &[],
-            &mut |name, bytes| {
-                files.insert(name.to_owned(), String::from_utf8(bytes.to_vec()).unwrap());
-                Ok(())
-            },
-        )
+        publish_graph(&graph, PageSelection::AllButOptedOut, &mut |name, bytes| {
+            files.insert(name.to_owned(), String::from_utf8(bytes.to_vec()).unwrap());
+            Ok(())
+        })
         .unwrap();
         let html = &files["facets.html"];
         // The hidden LOGBOOK drawer still yields its elapsed-time badge.
@@ -269,17 +254,12 @@ mod tests {
         fs::remove_file(dir.join("pages/Target.md")).unwrap();
         let graph = RenderGraph::new(&corpus, &whole, &store, None);
         let mut dashboard = Vec::new();
-        publish_graph(
-            &graph,
-            PageSelection::AllButOptedOut,
-            &[],
-            &mut |name, bytes| {
-                if name == "dashboard.html" {
-                    dashboard = bytes.to_vec();
-                }
-                Ok(())
-            },
-        )
+        publish_graph(&graph, PageSelection::AllButOptedOut, &mut |name, bytes| {
+            if name == "dashboard.html" {
+                dashboard = bytes.to_vec();
+            }
+            Ok(())
+        })
         .unwrap();
         let dashboard = String::from_utf8(dashboard).unwrap();
         assert_eq!(dashboard.matches("shared embed target").count(), 4);
@@ -307,15 +287,10 @@ mod tests {
             let corpus = whole.corpus(None, false);
             let graph = RenderGraph::new(&corpus, &whole, &store, None);
             let mut files = HashMap::<String, String>::new();
-            publish_graph(
-                &graph,
-                PageSelection::AllButOptedOut,
-                &[],
-                &mut |n, bytes| {
-                    files.insert(n.to_owned(), String::from_utf8(bytes.to_vec()).unwrap());
-                    Ok(())
-                },
-            )
+            publish_graph(&graph, PageSelection::AllButOptedOut, &mut |n, bytes| {
+                files.insert(n.to_owned(), String::from_utf8(bytes.to_vec()).unwrap());
+                Ok(())
+            })
             .unwrap();
             for (surface, out) in [("print", &printed), ("publish", &files["hiccup.html"])] {
                 // The page body: the inlined stylesheet itself positions things.
@@ -534,17 +509,12 @@ mod tests {
         let graph = RenderGraph::new(&corpus, &whole, &store, None);
         lookups::PAGE_PROBES.with(|probes| probes.set(0));
         let mut host_html = String::new();
-        publish_graph(
-            &graph,
-            PageSelection::AllButOptedOut,
-            &[],
-            &mut |name, bytes| {
-                if name == "host.html" {
-                    host_html = String::from_utf8(bytes.to_vec()).unwrap();
-                }
-                Ok(())
-            },
-        )
+        publish_graph(&graph, PageSelection::AllButOptedOut, &mut |name, bytes| {
+            if name == "host.html" {
+                host_html = String::from_utf8(bytes.to_vec()).unwrap();
+            }
+            Ok(())
+        })
         .unwrap();
         assert_eq!(host_html.matches("embed block-embed").count(), MACROS);
         assert_eq!(host_html.matches("<div class=\"query\">").count(), MACROS);
@@ -663,15 +633,10 @@ fn static_video_export_embeds_youtube_links_other_providers_and_keeps_provider_m
     let corpus = whole.corpus(None, false);
     let graph = RenderGraph::new(&corpus, &whole, &store, None);
     let mut files = HashMap::<String, String>::new();
-    publish_graph(
-        &graph,
-        PageSelection::AllButOptedOut,
-        &[],
-        &mut |name, bytes| {
-            files.insert(name.to_owned(), String::from_utf8(bytes.to_vec()).unwrap());
-            Ok(())
-        },
-    )
+    publish_graph(&graph, PageSelection::AllButOptedOut, &mut |name, bytes| {
+        files.insert(name.to_owned(), String::from_utf8(bytes.to_vec()).unwrap());
+        Ok(())
+    })
     .unwrap();
     let html = &files["videos.html"];
     assert_eq!(
@@ -816,15 +781,10 @@ fn export_snippets_follow_the_shared_sanitizer_policy() {
     let graph = RenderGraph::new(&corpus, &whole, &store, Some(&sheet_index));
 
     let mut files = HashMap::<String, String>::new();
-    publish_graph(
-        &graph,
-        PageSelection::AllButOptedOut,
-        &[],
-        &mut |name, bytes| {
-            files.insert(name.to_owned(), String::from_utf8(bytes.to_vec()).unwrap());
-            Ok(())
-        },
-    )
+    publish_graph(&graph, PageSelection::AllButOptedOut, &mut |name, bytes| {
+        files.insert(name.to_owned(), String::from_utf8(bytes.to_vec()).unwrap());
+        Ok(())
+    })
     .unwrap();
     let print_md = crate::print::page_print_html(&store, "SnippetMd", Default::default())
         .unwrap()
@@ -925,24 +885,21 @@ fn publish_graph_matches_favorites_and_welcome_by_page_key() {
         "title:: Über\npublic:: true\n\n- uber\n",
     )
     .unwrap();
+    fs::create_dir_all(dir.path().join("logseq")).unwrap();
+    fs::write(
+        dir.path().join("logseq/config.edn"),
+        "{:favorites [\"mixedcase\" \"SlashedFav\" \"όσος\" \"U\u{0308}ber\"]}",
+    )
+    .unwrap();
     let store = Store::open(dir.path(), Default::default()).unwrap().0;
     let whole = store.whole_graph().unwrap();
     let corpus = whole.corpus(None, false);
     let graph = RenderGraph::new(&corpus, &whole, &store, None);
-    let favs: Vec<String> = ["mixedcase", "SlashedFav", "όσος", "U\u{0308}ber"]
-        .into_iter()
-        .map(String::from)
-        .collect();
     let mut files = HashMap::<String, String>::new();
-    publish_graph(
-        &graph,
-        PageSelection::AllButOptedOut,
-        &favs,
-        &mut |name, bytes| {
-            files.insert(name.to_owned(), String::from_utf8(bytes.to_vec()).unwrap());
-            Ok(())
-        },
-    )
+    publish_graph(&graph, PageSelection::AllButOptedOut, &mut |name, bytes| {
+        files.insert(name.to_owned(), String::from_utf8(bytes.to_vec()).unwrap());
+        Ok(())
+    })
     .unwrap();
     // KEY-C28: boundary-slashed /Welcome to Tine/ matches by page_key and becomes index.html.
     assert!(

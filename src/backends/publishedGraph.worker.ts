@@ -18,7 +18,7 @@ async function answer(request: GraphRequest): Promise<GraphReply> {
     const [buffer, isShare] = args;
     const bytes = new Uint8Array(buffer);
     const { name, exported_at, files } = isShare
-      ? decodeShareDocument(bytes)
+      ? decodeShareDocument(bytes, (await loadBrowserCore()).BrowserGraph.share_depth)
       : validateSnapshot(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)));
     try {
       const { BrowserGraph } = await loadBrowserCore();
@@ -78,6 +78,7 @@ function holdLifetimeLock(name: string) {
 worker.onmessage = async ({ data }: MessageEvent<GraphRequest>) => {
   try {
     if (data.method === "open" && data.args[2]) await holdLifetimeLock(data.args[2]);
+    if (data.method === "open") await loadBrowserCore();
     await respond(data);
   } catch (error) {
     worker.postMessage({ id: data.id, error: String(error), fatal: true } satisfies GraphReply);

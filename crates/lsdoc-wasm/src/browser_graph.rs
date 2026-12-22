@@ -11,6 +11,7 @@ use tine_interface::{query_error_wire, query_wire};
 use tine_names::{PageId, PageKind};
 use tine_query::ir::{ExecutionContext, FriendlyPageMatchScope, ViewSettings};
 use tine_query::wire_parse::QueryTextDialect;
+use tine_render::share_admission::{admits_depth, check_sizes};
 use tine_store::search;
 use tine_store::{Cancel, Change, WholeGraph};
 use wasm_bindgen::prelude::*;
@@ -26,6 +27,12 @@ pub struct BrowserGraph {
 
 #[wasm_bindgen]
 impl BrowserGraph {
+    /// Whether a share document nests within the viewer's limit, checked on its
+    /// bytes before any JSON decoding; O(bytes).
+    pub fn share_depth(bytes: &[u8]) -> bool {
+        admits_depth(bytes)
+    }
+
     /// `files[i]` holds the bytes of the graph-relative `paths[i]`,
     /// `logseq/config.edn` among them. Options: `share` (a quick share's
     /// admission), `times`, a modification time in Unix seconds per path
@@ -49,27 +56,23 @@ impl BrowserGraph {
     ) -> Result<BrowserGraph, JsValue> {
         let options: OpenOptions = optional_input(options_json.as_deref())?;
         let files = read_sources(paths, files)?;
-        if let Some(share) = &options.share {
-            tine_render::share_admission::check_sizes(
-                &share.name,
-                &share.exported_at,
-                files.iter().map(|(path, bytes)| (path.len(), bytes.len())),
-            )
-            .map_err(|error| js_error(format!("share-too-large: {error}")))?;
-        }
+        let too_large = |error| js_error(format!("share-too-large: {error}"));
+        let sizes = files.iter().map(|(path, bytes)| (path.len(), bytes.len()));
+        let admitted = (options.share.as_ref())
+            .map(|share| check_sizes(&share.name, &share.exported_at, sizes))
+            .transpose()
+            .map_err(too_large)?;
         let editable = options.editable && options.share.is_none();
         let graph = open(files, options.times, editable)?;
-        if options.share.is_some() {
+        if let Some(admitted) = admitted {
             if !graph.view.unreadable_files().is_empty() {
                 return Err(js_error(
                     "share-too-large: a shared source could not be read as an outline",
                 ));
             }
             let corpus = graph.view.corpus(None, false);
-            tine_render::share_admission::check_blocks(
-                corpus.pages.iter().map(|p| p.document.as_ref()),
-            )
-            .map_err(|error| js_error(format!("share-too-large: {error}")))?;
+            let documents = corpus.pages.iter().map(|p| p.document.as_ref());
+            admitted.check_blocks(documents).map_err(too_large)?;
         }
         Ok(graph)
     }

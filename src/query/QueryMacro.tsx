@@ -1,3 +1,4 @@
+import displayKeys from "../../docs/contracts/query-display-keys.json";
 import { dslBlockHits } from "./blockHits";
 import { focusOnMount } from "../actions";
 import { FailureBoundary } from "../components/FailureBoundary";
@@ -308,7 +309,7 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
     // These renderer-only properties must also travel to the generated home.
     // They do not belong to parseQuery's key (query-table itself does).
     const legacyDisplay = hostAllProperties()
-      .filter(([key]) => key === "query-properties" || key === "query-sort-by" || key === "query-sort-desc"
+      .filter(([key]) => displayKeys.includes(key)
         || key.toLowerCase() === "tine.breadcrumbs");
     return { argument: arg(), dialect: macroTextDialect(macroName()),
       properties: [...hostProperties(), ...legacyDisplay],

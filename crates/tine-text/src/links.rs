@@ -110,7 +110,7 @@ pub fn walk_inline_refs(text: &str, org: bool, widen: bool, mut f: impl FnMut(In
                     walk(label, widen, f);
                 }
                 Inline::Macro { name, args, .. } => {
-                    if builtin_macro(name) == "img" {
+                    if builtin_macro(name, false) == Some("img") {
                         f(InlineRef::ImgMacro(args.first().map_or("", String::as_str)));
                     }
                     if widen {
@@ -252,7 +252,7 @@ mod tests {
                     old_walk_inlines(label, out);
                 }
                 Inline::Macro { name, args, .. } => {
-                    if builtin_macro(name) == "img" {
+                    if builtin_macro(name, false) == Some("img") {
                         out.refs
                             .push(format!("img:{}", args.first().map_or("", String::as_str)));
                     }

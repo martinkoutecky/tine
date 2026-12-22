@@ -582,6 +582,20 @@ fn quick_share_generation_1_frozen_fixtures_stay_readable() {
 }
 
 #[test]
+fn reading_a_share_summary_applies_the_viewers_depth_limit() {
+    let _integration_guard = crate::integration_lock();
+    let document = fs::read_to_string(fixture_root(2).join("pages/document.json")).unwrap();
+    // Unknown fields count: the viewer refuses before it decodes anything.
+    let nested = |depth: usize| {
+        let extra = format!("{}{}", "[".repeat(depth), "]".repeat(depth));
+        document.replacen('{', &format!("{{\"extra\":{extra},"), 1)
+    };
+    quick_share::read_share_summary(nested(511).as_bytes()).unwrap();
+    let refused = quick_share::read_share_summary(nested(512).as_bytes()).unwrap_err();
+    assert_eq!(refused.to_string(), "This share is nested too deeply.");
+}
+
+#[test]
 fn quick_share_generation_2_fixtures_match_the_writer() {
     let _integration_guard = crate::integration_lock();
     let write = std::env::var("TINE_QUICK_SHARE_FIXTURES").as_deref() == Ok("write");

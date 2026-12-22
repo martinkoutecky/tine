@@ -407,7 +407,6 @@ fn collect_static(
     asset_budget: u64,
     warnings: &mut Vec<String>,
 ) -> io::Result<Vec<(String, Vec<u8>)>> {
-    let config = &graph.config().config;
     let mut render_graph = RenderGraph::new(corpus, graph, store, Some(sheets));
     render_graph.query_export = query_export;
     let mut files = Vec::new();
@@ -415,7 +414,6 @@ fn collect_static(
     render::publish_graph(
         &render_graph,
         render::PageSelection::Preselected,
-        &config.favorites,
         &mut |name, bytes| {
             used = used
                 .checked_add(bytes.len())
@@ -450,14 +448,6 @@ fn collect_static(
     Ok(files)
 }
 
-fn query_publication_property(key: &str) -> bool {
-    key.starts_with("tine.")
-        || matches!(
-            key,
-            "query-table" | "query-properties" | "query-sort-by" | "query-sort-desc"
-        )
-}
-
 fn home_query(request: &QueryExportRequest) -> String {
     let family = match request.dialect {
         QueryTextDialect::MacroTql | QueryTextDialect::Tql => FormFamily::Tql,
@@ -466,7 +456,7 @@ fn home_query(request: &QueryExportRequest) -> String {
     let argument = request.argument.trim().replace('\n', "\n  ");
     let mut raw = format_query_macro(&argument, family);
     for (key, value) in &request.properties {
-        if query_publication_property(key)
+        if HomePage::carries(key)
             && tine_text::property_keys::block_property_key_formats(key) & 1 != 0
             && !value.contains(['\n', '\r'])
         {
@@ -694,27 +684,17 @@ fn publish_at(
                     .unwrap_or(QUERY_EXPORT_DEFAULT_ASSET_BUDGET_BYTES),
                 &mut warnings,
             )?;
-            let home = match HomePage::new(build, &corpus.pages, planned.home_title) {
-                Ok(home) => home,
-                Err(name) => {
-                    let mut candidate = format!("{name} (export)");
-                    loop {
-                        match HomePage::new(build, &corpus.pages, &candidate) {
-                            Ok(home) => break home,
-                            Err(name) => candidate = format!("{name} 2"),
-                        }
-                    }
-                }
-            };
             let query = request.include_query_text.then(|| home_query(request));
+            let (pages, title) = (&corpus.pages, planned.home_title);
+            let (home, source) = HomePage::selection(build, pages, title, false, query.as_deref())?;
             let snap = publication_snapshot::snapshot(
                 &graph,
                 &corpus,
                 sources,
                 &request.name,
                 &export_time(epoch)?,
-                &home.name,
-                Some(home.source(&corpus.pages, query.as_deref())?),
+                &home,
+                source,
                 false,
                 &mut warnings,
             )?;
@@ -855,26 +835,7 @@ fn live(
         return Err(refusal("live export selects too many pages"));
     }
     corpus.pages.sort_by(|a, b| a.name.cmp(&b.name));
-    let find = |wanted: &str| {
-        let wanted = tine_names::page_key(wanted);
-        corpus
-            .pages
-            .iter()
-            .find(|p| tine_names::page_key(&p.name) == wanted)
-    };
-    let home =
-        match requested_home {
-            Some(requested) => Some(find(requested).ok_or_else(|| {
-                refusal("the requested home page is not among the exported pages")
-            })?),
-            None => (graph.config().config.default_home)
-                .as_deref()
-                .and_then(|configured| find(configured))
-                .or_else(|| find("Welcome to Tine"))
-                .or_else(|| corpus.pages.first()),
-        }
-        .map(|p| p.name.clone())
-        .unwrap_or_default();
+    let home = HomePage::live(&graph, &corpus, requested_home)?;
     // The static fallback and the snapshot both come from the build graph
     // (see `publish_at`).
     let mut warnings = Vec::new();

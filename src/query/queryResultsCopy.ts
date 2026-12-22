@@ -12,21 +12,6 @@ import type { ExportNode } from "../render/export";
 import type { BlockDto, PageEntry, RefGroup } from "../types";
 import { projectExportNodes } from "../render/export";
 
-export function uniqueResultRoots(blocks: BlockDto[]): BlockDto[] {
-  const descendants = new Set<string>();
-  const visited = new Set<BlockDto>();
-  const visit = (block: BlockDto) => {
-    if (visited.has(block)) return;
-    visited.add(block);
-    for (const child of block.children) {
-      descendants.add(child.id);
-      visit(child);
-    }
-  };
-  for (const block of blocks) visit(block);
-  const seen = new Set<string>();
-  return blocks.filter(block => !descendants.has(block.id) && !seen.has(block.id) && !!seen.add(block.id));
-}
 
 function loadedSourcePage(group: RefGroup) {
   const page = loadedPage(group.page);
@@ -78,7 +63,7 @@ export async function openReferenceResultsCopy(groups: RefGroup[], current: Owne
           return source;
         });
         const references = new Map(roots.map((root, index) => [root.id, outline[index]]));
-        for (const root of uniqueResultRoots(roots)) {
+        for (const root of exportNodesFor.roots(roots)) {
           const reference = references.get(root.id)!;
           children.push(...blockDtosToExportNodes([root], format, !!reference.breadcrumb?.length, references));
         }
@@ -152,7 +137,7 @@ export async function openQueryResultsCopy(groups: RefGroup[], pages: Pick<PageE
         const byId = new Map<string, ExportNode>();
         const index = (nodes: ExportNode[]) => { for (const node of nodes) { if (node.id) byId.set(node.id, node); index(node.children); } };
         index(projected);
-        children = uniqueResultRoots(roots).map(block => byId.get(block.id) ?? blockDtosToExportNodes([block], sourceFormat)[0]);
+        children = exportNodesFor.roots(roots).map(block => byId.get(block.id) ?? blockDtosToExportNodes([block], sourceFormat)[0]);
       }
       if (children.length) forest.push({ raw: group.page, format, children });
     }

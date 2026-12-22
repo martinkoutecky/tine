@@ -34,8 +34,6 @@ use tine_query::ir::{ViewKind, ViewSettings};
 use tine_query::query_macro_extent;
 use tine_text::doc::DocBlock;
 
-/// Sheets accepted per export.
-const MAX_SHEETS: usize = 2_000;
 /// Data cells (rows x columns, cards, grid cells) accepted for one sheet.
 const MAX_SHEET_CELLS: usize = 100_000;
 /// Data cells accepted across one export.
@@ -212,6 +210,10 @@ impl Body {
 pub struct SheetIndex(HashMap<(String, Vec<u32>), SheetExport>, Budget<usize>);
 
 impl SheetIndex {
+    fn full(accepted: usize) -> bool {
+        accepted >= 2_000
+    }
+
     /// Admit the app's answers within the export budget; an over-budget or
     /// duplicate sheet is dropped (its block keeps the plain outline). Grid area
     /// is admitted during rendering against the same remaining export budget.
@@ -220,7 +222,7 @@ impl SheetIndex {
         let mut map = HashMap::new();
         for export in exports {
             let cells = export.body.cells();
-            if map.len() >= MAX_SHEETS
+            if Self::full(map.len())
                 || cells > MAX_SHEET_CELLS
                 || total.saturating_add(cells) > MAX_TOTAL_CELLS
             {
@@ -306,7 +308,7 @@ fn is_candidate(block: &DocBlock) -> bool {
 }
 
 /// Every candidate sheet block in the supplied corpus, with the data the
-/// app needs to compute it. Bounded by `MAX_SHEETS`,
+/// app needs to compute it. Bounded by `SheetIndex::full`,
 /// `MAX_INPUT_ROWS` and `MAX_INPUT_COLS`; cost O(blocks of the pages).
 /// `published` holds the `page_key` of every page the export will publish
 /// (`None` = no publication boundary, as in print): a query sheet's row on any
@@ -316,9 +318,12 @@ pub fn sheet_inputs(
     graph: Option<&RenderGraph<'_>>,
     published: Option<&HashSet<String>>,
 ) -> Vec<SheetInput> {
+    let in_scope = |name: &str| {
+        published.is_none_or(|keys| keys.contains(tine_names::page_key(name).as_str()))
+    };
     let mut query_budget = MAX_QUERY_SHEETS;
     let mut out = Vec::new();
-    for page in &corpus.pages {
+    for page in corpus.pages.iter().filter(|p| in_scope(&p.name)) {
         let mut stack: Vec<(&DocBlock, Vec<u32>)> = page
             .document
             .roots
@@ -328,7 +333,7 @@ pub fn sheet_inputs(
             .map(|(i, b)| (b, vec![i as u32]))
             .collect();
         while let Some((block, path)) = stack.pop() {
-            if out.len() >= MAX_SHEETS {
+            if SheetIndex::full(out.len()) {
                 return out;
             }
             if is_candidate(block) {
@@ -351,10 +356,7 @@ pub fn sheet_inputs(
                 let query = graph.filter(|_| query_budget > 0).and_then(|graph| {
                     let found = sole_query_macro(block)?;
                     query_budget -= 1;
-                    query_rows(graph, block, &found, Some(&page.name), false, &|name| {
-                        published
-                            .is_none_or(|keys| keys.contains(tine_names::page_key(name).as_str()))
-                    })
+                    query_rows(graph, block, &found, Some(&page.name), false, &in_scope)
                 });
                 out.push(SheetInput {
                     page: page.name.clone(),

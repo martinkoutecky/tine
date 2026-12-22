@@ -182,6 +182,34 @@ fn static_site(root: &Path, files: &[(&str, &str)]) -> BTreeMap<String, String> 
     site_files(Path::new(&receipt.path))
 }
 
+#[test]
+fn a_static_site_reads_macro_names_in_any_case_and_embeds_only_literal_video() {
+    let _integration_guard = crate::integration_lock();
+    let scratch = tempfile::tempdir().unwrap();
+    let site = static_site(
+        scratch.path(),
+        &[
+            ("pages/Target.md", "public:: true\n\n- EMBEDDED BODY\n"),
+            ("pages/Target___Child.md", "public:: true\n\n- child\n"),
+            ("pages/Secret.md", "- PRIVATE BODY\n"),
+            ("logseq/config.edn", CONFIG),
+            (
+                "pages/Host.md",
+                "public:: true\n\n- {{EMBED [[Target]]}}\n- {{Embed [[Secret]]}}\n- {{Namespace Target}}\n- {{Video https://youtu.be/dQw4w9WgXcQ}}\n- {{video-x https://youtu.be/dQw4w9WgXcQ}}\n",
+            ),
+        ],
+    );
+    let html = &site["host.html"];
+    assert!(html.contains("EMBEDDED BODY"), "{html}");
+    assert!(html.contains("href=\"target-child.html\""), "{html}");
+    assert!(!html.contains("PRIVATE BODY"), "{html}");
+    for raw in ["Video", "video-x"] {
+        let raw = format!("{{{{{raw} https://youtu.be/dQw4w9WgXcQ}}}}");
+        assert!(html.contains(&raw), "{raw}: {html}");
+    }
+    assert!(!html.contains("<iframe"), "{html}");
+}
+
 const CONFIG: &str = "{:file/name-format :triple-lowbar}\n";
 
 /// Exported documents shared by both closure graphs: `public:: true` pages

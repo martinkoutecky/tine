@@ -8,7 +8,7 @@ use serde_json::json;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::{io, sync::Arc};
-use tine_base::{format::Format, macro_names::is_query_macro_name};
+use tine_base::format::Format;
 use tine_core::model::{BlockPreview, RefGroup};
 use tine_core::projection::{block_to_bounded_dto, subtree_node_count};
 use tine_core::{Corpus, CorpusPage};
@@ -826,13 +826,13 @@ fn expand_macro(name: &str, args: &[String], ctx: &Ctx, depth: u8) -> String {
         return format!("<span class=\"macro-raw\">{{{{{} …}}}}</span>", esc(name));
     }
     let arg0 = args.first().map(|s| s.as_str()).unwrap_or("").trim();
-    match name {
-        "embed" => budgeted(name, || render_embed(graph, arg0, ctx, depth + 1)),
-        name if is_query_macro_name(name) => budgeted(name, || {
+    match tine_text::render::builtin_macro(name, true) {
+        Some("embed") => budgeted(name, || render_embed(graph, arg0, ctx, depth + 1)),
+        Some("query") => budgeted(name, || {
             render_query_with_title(graph, arg0, None, macro_dialect(name), ctx, depth + 1)
         }),
-        "video" => render_video(arg0),
-        "namespace" => render_namespace(graph, arg0, ctx),
+        Some("video") => render_video(arg0),
+        Some("namespace") => render_namespace(graph, arg0, ctx),
         _ => format!(
             "<span class=\"macro-raw\">{{{{{} {}}}}}</span>",
             esc(name),
@@ -1829,7 +1829,6 @@ pub(crate) fn ambiguous_source_keys(whole: &WholeGraph) -> HashSet<String> {
 pub(crate) fn publish_graph(
     graph: &RenderGraph<'_>,
     selection: PageSelection,
-    favorites: &[String],
     emit: &mut dyn FnMut(&str, &[u8]) -> io::Result<()>,
 ) -> io::Result<usize> {
     emit("style.css", STYLE.as_bytes())?;
@@ -1902,7 +1901,8 @@ pub(crate) fn publish_graph(
             .cloned()
             .unwrap_or_else(|| slug(name))
     };
-    let welcome_slug = slugs.get("welcome to tine").cloned();
+    let (welcome_slug, favorite_keys) =
+        crate::publication_snapshot::HomePage::static_site(&slugs, &graph.whole.config());
     let home_file = welcome_slug
         .as_ref()
         .map(|slug| format!("{slug}.html"))
@@ -1963,18 +1963,6 @@ pub(crate) fn publish_graph(
         pages: Some(&page_docs),
         files: Some(&public_files),
     };
-    let favorite_keys: HashSet<&str> = if public.is_empty() {
-        HashSet::new()
-    } else {
-        favorites
-            .iter()
-            .filter_map(|f| {
-                slugs
-                    .get_key_value(tine_base::key_fold::FoldedKey::new(f).as_str())
-                    .map(|(k, _)| k.as_str())
-            })
-            .collect()
-    };
     for (name, kind, parsed, _) in &public {
         let key = tine_names::page_key(name);
         let slug = slug_of(name);
@@ -1992,7 +1980,7 @@ pub(crate) fn publish_graph(
             &mut all_blocks,
             &home_file,
         );
-        if key.as_str() == "welcome to tine" {
+        if welcome_slug == Some(&slug) {
             welcome_html = Some(html.clone());
         }
         emit(&file, html.as_bytes())?;

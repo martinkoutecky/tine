@@ -200,8 +200,11 @@ pub fn tine_render::render_facets::is_render_hidden_prop(&str, &[alloc::string::
 pub fn tine_render::render_facets::is_render_hidden_property_identity(&str, &[alloc::string::String]) -> bool
 pub fn tine_render::render_facets::task_checkbox_state(&str) -> core::option::Option<bool>
 pub mod tine_render::share_admission
-pub fn tine_render::share_admission::check_blocks<'a>(impl core::iter::traits::collect::IntoIterator<Item = &'a tine_text::doc::Document>) -> std::io::error::Result<()>
-pub fn tine_render::share_admission::check_sizes(&str, &str, impl core::iter::traits::exact_size::ExactSizeIterator<Item = (usize, usize)>) -> std::io::error::Result<()>
+pub struct tine_render::share_admission::Sources(_)
+impl tine_render::share_admission::Sources
+pub fn tine_render::share_admission::Sources::check_blocks<'a>(self, impl core::iter::traits::collect::IntoIterator<Item = &'a tine_text::doc::Document>) -> std::io::error::Result<()>
+pub fn tine_render::share_admission::admits_depth(&[u8]) -> bool
+pub fn tine_render::share_admission::check_sizes(&str, &str, impl core::iter::traits::exact_size::ExactSizeIterator<Item = (usize, usize)>) -> std::io::error::Result<tine_render::share_admission::Sources>
 pub struct tine_render::SheetExport
 impl core::clone::Clone for tine_render::SheetExport
 pub fn tine_render::SheetExport::clone(&self) -> tine_render::SheetExport

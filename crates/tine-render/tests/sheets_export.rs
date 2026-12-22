@@ -415,6 +415,34 @@ fn inputs_sent_to_the_app_are_bounded() {
 }
 
 #[test]
+fn private_pages_spend_none_of_an_exports_sheet_limits() {
+    let _integration_guard = crate::integration_lock();
+    // `A-Private` sorts first and holds the export's whole limit of sheets, the
+    // first 70 of them queries (the query limit is 64).
+    let (base, store) = open_fixture();
+    let scope = SheetScope::Live {
+        all_pages: false,
+        include_comments: None,
+    };
+    let found = |store: &Store| {
+        let inputs = sheet_export_inputs(store, None, Some(&scope)).unwrap();
+        let mut found = Vec::new();
+        for sheet in inputs {
+            found.push((sheet.page, sheet.path, sheet.query.is_some()));
+        }
+        found
+    };
+    let before = found(&store);
+    assert!(before.iter().any(|(page, ..)| page == "Tail-queries"));
+    let query = "- {{query (task TODO)}}\n  tine.view:: table\n".repeat(70);
+    let plain = "- Sheet\n  tine.view:: table\n".repeat(1_930);
+    fs::write(base.join("graph/pages/A-Private.md"), query + &plain).unwrap();
+    store.refresh(tine_store::Depth::Stamps).unwrap();
+    assert_eq!(found(&store), before);
+    store.close();
+}
+
+#[test]
 fn a_sheet_inside_a_grid_cell_is_found_by_its_path_and_laid_out_in_the_cell() {
     let _integration_guard = crate::integration_lock();
     let (base, store) = open_fixture();

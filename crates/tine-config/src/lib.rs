@@ -342,6 +342,15 @@ impl Default for LogbookSettings {
 }
 
 impl Config {
+    /// The favorites `key` finds among a static site's exported pages. No other
+    /// favorite's name reaches the site. One lookup per favorite.
+    pub fn publication_marks<'a>(
+        &self,
+        key: impl Fn(&str) -> Option<&'a str>,
+    ) -> std::collections::HashSet<&'a str> {
+        self.favorites.iter().filter_map(|f| key(f)).collect()
+    }
+
     /// Effective reading settings for a source publication, excluding defaults.
     /// O(retained settings and their values), with no access to authored text.
     pub fn publication_reading_values(&self) -> Vec<(&'static str, tine_base::edn::Edn)> {

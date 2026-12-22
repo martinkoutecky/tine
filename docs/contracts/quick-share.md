@@ -316,6 +316,8 @@ counts nested containers, a block costing two (its object and its `children`):
 prepare counts them without recursion before it reads the document back, so a
 page up to 253 blocks deep is shared, which is every page the app opens (128
 levels), and a deeper document is refused as nesting too deeply.
+One scanner in the core counts for prepare, the viewer and the title of a share
+being re-shared, on the document's bytes and before any JSON decoding.
 
 Viewer (enforced while reading): envelope text 8.5 MiB; decoded envelope
 6.4 MiB; gunzip aborts at 32 MiB of output; gist API answer 16 MiB; JSON depth
