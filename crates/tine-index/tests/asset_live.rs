@@ -68,7 +68,11 @@ const EXTRA_TEXTS: &[&str] = &[
 
 fn live(text: &str) -> BTreeSet<String> {
     let mut set = HashSet::new();
-    collect_live_asset_refs(text, tine_names::html_sanitize::sanitize, &mut set);
+    collect_live_asset_refs(
+        text,
+        |html| tine_names::html_sanitize::sanitize(html, false),
+        &mut set,
+    );
     set.into_iter().collect()
 }
 
