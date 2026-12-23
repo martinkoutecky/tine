@@ -128,7 +128,7 @@ export const PUBLISHED_CONSTANT_METHODS = [
   "captureTarget",
   "bindCaptureGraph",
   "captureReceipt",
-  "defaultGraphParent",
+  "requestGraphParent",
   "conflictInventory",
   "listJournalConflicts",
   "listOrphanAssets",

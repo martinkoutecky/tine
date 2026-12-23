@@ -12,6 +12,7 @@ import { msg } from "./i18n";
 import { backend, type DiagnosticFrontendFields, type DiagnosticFrontendKind } from "./interface";
 import type { DebugInfo } from "./interface/ipc.gen";
 import { ownedWhen, writeOwned } from "./owned";
+import { __tineOnRestart } from "./interface/wasm/lsdoc_wasm";
 import { recordErrorToastText } from "./errorToastHistory";
 import { pushToast, pushToastUnique, recordErrorToastsWith } from "./toasts";
 
@@ -31,6 +32,13 @@ export function dbg(line: string): void {
     pushToastUnique(msg("debug-debug-log-unavailable"), "error");
   });
 }
+
+// Each parser restart goes into the debug log with the reading and why it stopped (never the text read; see the glue).
+// Sent whether or not the debug probe has answered, so a stop during startup is kept; the backend drops it when debug
+// mode is off. Best effort: a log that cannot be written is already reported by `dbg`.
+__tineOnRestart((_name, reason) => {
+  void writeOwned(ownedWhen(), backend().debugLog(`parser restarted: ${reason}`)).catch(() => dbg("parser restart unrecorded"));
+});
 
 /** Record one fixed-kind event in the privacy-safe flight recorder (GH #343).
  * Best effort by contract: the returned promise settles once the backend

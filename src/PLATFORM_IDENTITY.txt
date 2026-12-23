@@ -21,7 +21,7 @@ src/actions/keys.ts navigator.platform x1  # why: os-convention; a key event's m
 src/components/AllGraphs.tsx canRevealInFileManager x2  # why: native-api; desktop-only graph window and reveal actions share the sidebar's native capability gate
 src/components/GitSyncNotice.tsx canRevealInFileManager x1  # why: native-api; "open the folder" fix for a sync problem is a desktop shell call
 src/components/Welcome.tsx osDrawsWindowControls x1  # why: window-chrome; draw our own window controls only where the OS does not
-src/components/Welcome.tsx platform-literal x1  # why: native-api; iOS opens graphs only inside the app's own containers
+src/components/Welcome.tsx platform-literal x2  # why: native-api; iOS opens graphs only inside the app's own containers, Android asks for file access before a new graph
 src/components/Welcome.tsx platformKind x1  # why: native-api; iOS opens graphs only inside the app's own containers
 src/components/WindowChrome.tsx isMobilePlatform x1  # why: window-chrome; mobile hosts have no window frame to drag or resize
 src/components/graphRowMenu.ts canRevealInFileManager x1  # why: native-api; Shift opens another graph window only where the app has them, for both graph lists
@@ -35,9 +35,8 @@ src/editor/plainTextPaste.ts browserPlatform x1  # why: host-event; macOS plain-
 src/editor/plainTextPaste.ts navigator.platform x1  # why: os-convention; plain-text paste uses Cmd on macOS and Ctrl elsewhere (GH #857)
 src/filedrop.ts browserPlatform x1  # why: native-api; the native drop position is client pixels on Windows and view points elsewhere (GH #1039)
 src/filedrop.ts navigator.userAgent x1  # why: native-api; the native drop position is client pixels on Windows and view points elsewhere (GH #1039)
-src/graph.ts isMobile x1  # why: native-api; folder picking and graph containers differ per host
 src/graph.ts platform-literal x14  # why: native-api; folder picking and graph containers differ per host; D-20261031-GCL clones choose Android shared storage
-src/graph.ts platformKind x4  # why: native-api; folder picking and graph containers differ per host
+src/graph.ts platformKind x5  # why: native-api; folder picking and graph containers differ per host; only Android proposes a folder for a new graph
 src/navigation/androidBack.ts platform-literal x1  # why: host-event; Android back button is a host event
 src/navigation/router.ts isMobilePlatform x1  # why: host-event; Android Back and iOS swipe-back drive the history API
 src/pdf/view/PdfViewer.tsx isMac x1  # why: os-convention; the area-highlight modifier is the OS convention

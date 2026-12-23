@@ -15,7 +15,6 @@ exports[`L7s4-03 native read dispatch > requires review for every new synchronou
   "close_search_workspace",
   "debug_info",
   "debug_log",
-  "default_graph_parent",
   "detect_media_editor",
   "diagnostic_frontend_event",
   "diagnostic_ipc_event",

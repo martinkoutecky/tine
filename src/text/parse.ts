@@ -75,6 +75,7 @@ const cache = new ParseRetention();
 export const parseCacheStats = () => cache.stats();
 export const clearParseCache = () => cache.clear();
 const quarantined = new WeakSet<Block[]>();
+let anyRefused = false; // until a block read is refused, no reader pays for looking
 export type ByteRange = [number, number];
 export interface RegionProperty {
   key: string; value: string; line: ByteRange; key_range: ByteRange; value_range: ByteRange; region: number; primary: boolean;
@@ -153,6 +154,7 @@ export function renderPlanningOf(blocks: Block[]): readonly RenderPlanning[] {
 function quarantine(key: string, text: string): Block[] {
   const blocks: Block[] = [{ kind: "paragraph", inline: [{ k: "plain", text }] }];
   quarantined.add(blocks);
+  anyRefused = true;
   regionCache.set(blocks, { header: { marker: null, priority: null, heading: null, marker_range: null, priority_range: null },
     literals: [[0, new TextEncoder().encode(text).length]], property_regions: [], properties: [],
     planning: [], drawers: [], id: null, quarantined: true, literal_blocks: [], open_fence: null,
@@ -162,6 +164,18 @@ function quarantine(key: string, text: string): Block[] {
 
 export function isQuarantined(blocks: Block[]): boolean {
   return quarantined.has(blocks);
+}
+
+const readKey = (text: string, isOrg: boolean, untitled: boolean) => (untitled ? "u" : "") + (isOrg ? "o\n" : "m\n") + text;
+
+/** What is shown for `text` if a block read of it, titled or untitled, has been refused. Every other reader of a
+ *  block's text asks this first: the same text stops the parser again. */
+export function refusedRead(text: string, isOrg: boolean): Block[] | undefined {
+  if (!anyRefused) return;
+  for (const untitled of [false, true]) {
+    const hit = cache.get(readKey(text, isOrg, untitled));
+    if (hit && quarantined.has(hit)) return hit;
+  }
 }
 
 // A/B instrumentation: counts parseBlock calls (cold misses + warm hits) so the
@@ -193,13 +207,14 @@ export function parseBlock(text: string, isOrg: boolean, untitled = false): Bloc
   if (!ready()) {
     throw new Error("parseBlock called before initParser() resolved");
   }
-  const key = (untitled ? "u" : "") + (isOrg ? "o\n" : "m\n") + text;
+  const key = readKey(text, isOrg, untitled);
   const hit = cache.get(key);
   if (hit !== undefined) {
     if (statsEnabled()) bumpParseStats(true);
     return hit;
   }
   if (statsEnabled()) bumpParseStats(false);
+  if (refusedRead(text, isOrg)) return quarantine(key, text);
   let json: string;
   try {
     json = parse_block_bundle_json(text, isOrg, untitled);
@@ -227,7 +242,7 @@ export function parseBlock(text: string, isOrg: boolean, untitled = false): Bloc
 /** {@link parseBlock} for a reader of the drawn text alone, over every block of a page: the same tree and fields, with the
  *  tree of each field's value, and without what only an edit, a drawing or a place in the source asks for. Not kept. O(block bytes). */
 export function parseShown(raw: string, isOrg: boolean): Block[] {
-  const refusedKey = (isOrg ? "xo\n" : "xm\n") + raw, refused = cache.get(refusedKey);
+  const refusedKey = (isOrg ? "xo\n" : "xm\n") + raw, refused = cache.get(refusedKey) ?? refusedRead(raw, isOrg);
   if (refused) return refused;
   let read: { blocks: Block[]; properties?: Field[] };
   try {

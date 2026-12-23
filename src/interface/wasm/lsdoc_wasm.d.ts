@@ -438,6 +438,7 @@ export function removal_refs_json(blocks: string, with_content: boolean): string
 export function render_block_html(raw: string, is_org: boolean): string;
 
 export function __tineReinstantiate(): void;
+export function __tineOnRestart(listener: (name: string, reason: string, first: boolean) => void): void;
 
 /**
  * Rebase optimistic edits using the sidecar merge. Linear in supplied bytes.

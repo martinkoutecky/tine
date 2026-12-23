@@ -12,7 +12,7 @@ import { bindFileHost } from "./components/fileHost.test.support";
 // This seam tests journal revisions after creation; the prompt's render/flow
 // tests cover interaction. Submit the backend suggestion here.
 vi.mock("./graphNamePrompt", () => ({
-  askGraphName: async (suggestion: string, create: (name: string) => Promise<string | null>) => create(suggestion),
+  askGraphName: async (place: { dir: string; suggestion: string }, create: (dir: string, name: string) => Promise<string | null>) => create(place.dir, place.suggestion),
 }));
 
 const ROOT = "/tmp/creator-pin-graph";

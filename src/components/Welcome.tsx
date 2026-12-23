@@ -22,7 +22,7 @@ export function Welcome(props: { onClose?: () => void } = {}): JSX.Element {
   const [cloning, setCloning] = createSignal(false);
   // iOS opens graphs only inside the app's own containers (master 027b5ae15).
   const [platform] = createResource(platformKind);
-  const ios = () => readOr(platform, undefined, "welcome-platform") === "ios";
+  const host = () => readOr(platform, undefined, "welcome-platform");
 
   const run = (which: "open" | "create", fn: () => Promise<unknown>) => async () => {
     if (busy()) return;
@@ -96,7 +96,10 @@ export function Welcome(props: { onClose?: () => void } = {}): JSX.Element {
 
         <div class="welcome-actions">
           <button class="welcome-choice" disabled={!!busy()} onClick={() => setCloning(true)}>{t("git-clone-label")}</button>
-          <Show when={ios()}>
+          <Show when={host() === "android"}>
+            <p class="welcome-busy">{t("welcome-android-new-graph-folder")}</p>
+          </Show>
+          <Show when={host() === "ios"}>
             <p class="welcome-busy">{t("welcome-on-iphone-and-ipad-graphs-can-live", { app: APP_IOS_DISPLAY_NAME })}</p>
           </Show>
           <button

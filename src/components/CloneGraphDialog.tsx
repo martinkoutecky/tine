@@ -41,7 +41,7 @@ export function CloneGraphDialog(props: { onClose: () => void; onOpened?: () => 
         }
         let dir = parent();
         if (!dir) {
-          const picked = await readOwned(owner, chooseNewGraphParent(true));
+          const picked = await readOwned(owner, chooseNewGraphParent());
           if (picked.kind === "stale" || picked.value.kind === "aborted") return;
           dir = picked.value.dir; setParent(dir);
         }
