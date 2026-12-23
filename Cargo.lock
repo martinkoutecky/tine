@@ -5110,7 +5110,7 @@ dependencies = [
 
 [[package]]
 name = "tine"
-version = "0.10.0-beta.3"
+version = "0.10.0-beta.4"
 dependencies = [
  "base64 0.22.1",
  "cap-std",
@@ -5179,7 +5179,7 @@ dependencies = [
 
 [[package]]
 name = "tine-base"
-version = "0.10.0-beta.3"
+version = "0.10.0-beta.4"
 dependencies = [
  "chrono",
  "memchr",
@@ -5198,7 +5198,7 @@ dependencies = [
 
 [[package]]
 name = "tine-config"
-version = "0.10.0-beta.3"
+version = "0.10.0-beta.4"
 dependencies = [
  "chrono",
  "serde",
@@ -5210,7 +5210,7 @@ dependencies = [
 
 [[package]]
 name = "tine-engine"
-version = "0.10.0-beta.3"
+version = "0.10.0-beta.4"
 dependencies = [
  "same-file",
  "tempfile",
@@ -5227,7 +5227,7 @@ dependencies = [
 
 [[package]]
 name = "tine-files"
-version = "0.10.0-beta.3"
+version = "0.10.0-beta.4"
 dependencies = [
  "cap-std",
  "indexmap 2.14.0",
@@ -5242,7 +5242,7 @@ dependencies = [
 
 [[package]]
 name = "tine-graph-features"
-version = "0.10.0-beta.3"
+version = "0.10.0-beta.4"
 dependencies = [
  "lsdoc",
  "serde",
@@ -5269,7 +5269,7 @@ dependencies = [
 
 [[package]]
 name = "tine-index"
-version = "0.10.0-beta.3"
+version = "0.10.0-beta.4"
 dependencies = [
  "chrono",
  "lsdoc",
@@ -5295,7 +5295,7 @@ dependencies = [
 
 [[package]]
 name = "tine-interface"
-version = "0.10.0-beta.3"
+version = "0.10.0-beta.4"
 dependencies = [
  "serde",
  "serde_json",
@@ -5312,7 +5312,7 @@ dependencies = [
 
 [[package]]
 name = "tine-interface-macros"
-version = "0.10.0-beta.3"
+version = "0.10.0-beta.4"
 dependencies = [
  "heck 0.5.0",
  "quote",
@@ -5321,7 +5321,7 @@ dependencies = [
 
 [[package]]
 name = "tine-ios-folder-picker-native"
-version = "0.10.0-beta.3"
+version = "0.10.0-beta.4"
 dependencies = [
  "tauri",
  "tauri-plugin",
@@ -5329,7 +5329,7 @@ dependencies = [
 
 [[package]]
 name = "tine-ios-native-integrations"
-version = "0.10.0-beta.3"
+version = "0.10.0-beta.4"
 dependencies = [
  "tauri",
  "tauri-plugin",
@@ -5337,7 +5337,7 @@ dependencies = [
 
 [[package]]
 name = "tine-names"
-version = "0.10.0-beta.3"
+version = "0.10.0-beta.4"
 dependencies = [
  "ammonia",
  "lsdoc",
@@ -5356,7 +5356,7 @@ dependencies = [
 
 [[package]]
 name = "tine-ops"
-version = "0.10.0-beta.3"
+version = "0.10.0-beta.4"
 dependencies = [
  "libc",
  "lsdoc",
@@ -5383,7 +5383,7 @@ dependencies = [
 
 [[package]]
 name = "tine-outline"
-version = "0.10.0-beta.3"
+version = "0.10.0-beta.4"
 dependencies = [
  "serde",
  "serde_json",
@@ -5394,7 +5394,7 @@ dependencies = [
 
 [[package]]
 name = "tine-owner"
-version = "0.10.0-beta.3"
+version = "0.10.0-beta.4"
 dependencies = [
  "bytes",
  "chrono",
@@ -5430,7 +5430,7 @@ dependencies = [
 
 [[package]]
 name = "tine-pagehost"
-version = "0.10.0-beta.3"
+version = "0.10.0-beta.4"
 dependencies = [
  "cap-std",
  "libc",
@@ -5470,7 +5470,7 @@ dependencies = [
 
 [[package]]
 name = "tine-query"
-version = "0.10.0-beta.3"
+version = "0.10.0-beta.4"
 dependencies = [
  "lsdoc",
  "regex",
@@ -5485,7 +5485,7 @@ dependencies = [
 
 [[package]]
 name = "tine-render"
-version = "0.10.0-beta.3"
+version = "0.10.0-beta.4"
 dependencies = [
  "base64 0.22.1",
  "flate2",
@@ -5512,7 +5512,7 @@ dependencies = [
 
 [[package]]
 name = "tine-store"
-version = "0.10.0-beta.3"
+version = "0.10.0-beta.4"
 dependencies = [
  "cap-std",
  "indexmap 2.14.0",
@@ -5557,7 +5557,7 @@ dependencies = [
 
 [[package]]
 name = "tine-testhost"
-version = "0.10.0-beta.3"
+version = "0.10.0-beta.4"
 dependencies = [
  "serde_json",
  "tempfile",
@@ -5570,7 +5570,7 @@ dependencies = [
 
 [[package]]
 name = "tine-text"
-version = "0.10.0-beta.3"
+version = "0.10.0-beta.4"
 dependencies = [
  "lsdoc",
  "memchr",
