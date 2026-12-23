@@ -617,8 +617,8 @@ fn every_level_of_a_nested_reference_follows_its_own_name() {
         "a [[Old]]",
         "New",
         "- #[[a [[Old]]]]\n",
-        "- #[[a [[Old]]]]\n",
         "- #[[New]]\n",
+        "- #[[a [[Old]]]]\n",
         MD,
     );
     case(
@@ -789,6 +789,98 @@ fn a_property_value_tag_in_bracket_form_is_one_site() {
         "tags:: #x\n- a\n",
         "tags:: #[[Next Name]]\n- a\n",
         "tags:: #[[Other]]\n- a\n",
+        MD,
+    );
+}
+
+/// A new name that holds links is written plain: the parser reads one
+/// reference of that name, with exactly the links written in it. The same
+/// rename backwards restores the bytes.
+#[test]
+fn a_name_holding_links_is_written_plain() {
+    let linked: &[(&str, Format)] = &[
+        ("- [[{}]]\n", MD),
+        ("- #[[{}]]\n", MD),
+        ("- block\n  tags:: [[{}]]\n", MD),
+        ("- block\n  tags:: #[[{}]]\n", MD),
+        ("alias:: [[{}]]\n\n- body\n", MD),
+        ("- {{cloze [[{}]]}} {{embed [[{}]]}}\n", MD),
+        ("* [[{}]]\n", ORG),
+        ("* #[[{}]]\n", ORG),
+        ("* h\n:PROPERTIES:\n:tags: [[{}]]\n:END:\n", ORG),
+        ("#+alias: [[{}]]\n* body\n", ORG),
+        ("* {{cloze [[{}]]}} {{embed [[{}]]}}\n", ORG),
+    ];
+    for (old, new) in [
+        ("Lorem [[Impsum]]", "Dolor [[Impsum]]"),
+        ("Old", "b [[Old]]"),
+        ("Old", "b [[X]] [[Y]]"),
+        ("Old", "b [[c [[X]]]]"),
+        ("Old", "New [[X]]/k"),
+    ] {
+        // A tag ends at a space after an inner link: see the next test.
+        let spaced = new.contains("]] ");
+        for &(template, format) in linked.iter().filter(|t| !(spaced && t.0.contains('#'))) {
+            let (before, after) = (template.replace("{}", old), template.replace("{}", new));
+            assert_eq!(written(old, new, &before, format), after);
+            assert!(accepts(old, new, &before, &after, format), "{after:?}");
+            assert_eq!(written(new, old, &after, format), before);
+            assert!(accepts(new, old, &after, &before, format), "{before:?}");
+        }
+    }
+}
+
+/// The forms that write the name's brackets themselves, and the ones that
+/// keep their old answer: a link's destination, and a name neither spelling
+/// carries.
+#[test]
+fn a_name_holding_links_in_the_other_forms() {
+    let md = |before: &str, after: &str| {
+        assert_eq!(written("Old", "b [[X]]", before, MD), after);
+        assert!(accepts("Old", "b [[X]]", before, after, MD), "{after:?}");
+    };
+    md("- #Old\n", "- #[[b [[X]]]]\n");
+    md("- block\n  tags:: Old\n", "- block\n  tags:: [[b [[X]]]]\n");
+    md("- [x]([[Old]])\n", "- [x]([[b [[X]]]])\n");
+    md("- [[Old/c]]\n", "- [[b [[X]]/c]]\n");
+    assert_eq!(
+        crate::rename::markdown_page_link("b [[X]]").as_deref(),
+        Some("[[b [[X]]]]")
+    );
+    assert_eq!(
+        crate::rename::bracket_name("b [[X]]", true).as_deref(),
+        Some("b [[X]]")
+    );
+    // Logseq reads no `#[[…]]` with a space after an inner link, so the tag
+    // keeps the escaped spelling, and Org, which has none, is left.
+    let spaced = "b [[X]] [[Y]]";
+    assert_eq!(
+        written("Old", spaced, "- #[[Old]]\n", MD),
+        "- #[[b \\[\\[X\\]\\] \\[\\[Y\\]\\]]]\n"
+    );
+    assert_eq!(written("Old", spaced, "* #[[Old]]\n", ORG), "* #[[Old]]\n");
+    // Org reads `[[b [[X]]][label]]` under another name: left.
+    let labelled = "* [[Old][label]]\n";
+    assert_eq!(written("Old", "b [[X]]", labelled, ORG), labelled);
+    // `]]` alone still needs escapes, which Org has none of.
+    assert_eq!(
+        written("Old", "a]]b", "- [[Old]]\n", MD),
+        "- [[a\\]\\]b]]\n"
+    );
+    assert_eq!(written("Old", "a]]b", "* [[Old]]\n", ORG), "* [[Old]]\n");
+}
+
+/// A tag written `#[[a [[b]]]]` names `a [[b]]`, as the link does.
+#[test]
+fn a_nested_tag_names_the_page_inside_its_brackets() {
+    let doc = tine_text::doc::parse("- #[[a [[b]]]]\n");
+    assert_eq!(doc.roots[0].projection().tags(), ["a [[b]]"]);
+    case(
+        "a [[b]]",
+        "New",
+        "- #[[a [[b]]]]\n",
+        "- #[[New]]\n",
+        "- #[[a [[b]]]]\n",
         MD,
     );
 }

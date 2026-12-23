@@ -16,11 +16,15 @@ Reports identify the input file, native byte span and site kind. The reader
 supplies the decoded name and native name slot, so an escaped spelling
 written by one rename remains eligible for subsequent renames.
 Macro arguments decide enclosure from all reader evidence before selecting
-their page-link rewrite targets. A candidate spelling must read as the new
-name with exactly the inner sites the substitution retains: replacing the
-whole name removes its old inner sites; a namespace substitution retains
-those in its untouched suffix. Markdown escapes are used where they give
-that reading; a site with no faithful spelling stays and is reported.
+their page-link rewrite targets. A name is written plain when the parser then
+reads one reference of exactly the new name, the references inside that name
+are exactly those written in the new name (`Dolor [[Impsum]]` keeps its
+link; a link's destination is read with none), and those outside the name are
+unchanged. Only where the plain spelling does not read back are Markdown
+escapes used; a site with no faithful spelling stays and is reported. Logseq
+reads no `#[[…]]` tag with a space after an inner link, so such a tag is
+escaped in Markdown and left in Org. A tag `#[[a [[b]]]]` names `a [[b]]`, as
+the link `[[a [[b]]]]` does.
 
 A rename also changes the links that lead to a file it moves, in Markdown and in
 Org: `[x](../pages/Old.md)`, `[[file:Old.org]]`. The path decides, never the page's

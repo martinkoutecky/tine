@@ -114,6 +114,23 @@ pub(crate) fn observe_with_readings(
     content
 }
 
+/// The sites read inside the one link or tag that `native` is.
+pub(super) fn inner_sites(
+    native: &str,
+    org: bool,
+    queries: &dyn QueryMacros,
+) -> Vec<(Range<usize>, Site)> {
+    let reader = Reader {
+        readings: &RenameReadings::default(),
+        org,
+        path: "",
+        days: &tine_config::date::JournalFormat::default(),
+        queries,
+    };
+    let sites = block_sites(&projected(native, org), reader);
+    (sites.into_iter().next()).map_or_else(Vec::new, |(_, site)| site.inner)
+}
+
 fn projected(raw: &str, org: bool) -> DocBlock {
     let mut block = DocBlock::new(raw);
     block.set_org(org);

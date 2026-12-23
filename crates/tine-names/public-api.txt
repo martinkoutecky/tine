@@ -1010,7 +1010,6 @@ pub fn tine_names::rename::propose(&tine_names::rename::SiteSpec<'_>, &str) -> c
 pub fn tine_names::rename::reads_reference(&str, bool, &str, &str, core::option::Option<core::ops::range::Range<usize>>) -> bool
 pub fn tine_names::rename::reference_spelling(&str, core::ops::range::Range<usize>, &str, bool, &str, &[(&str, &str)]) -> core::option::Option<alloc::string::String>
 pub fn tine_names::rename::release_alias_line(&str, bool, &str) -> core::option::Option<tine_names::rename::AliasLineEdit>
-pub fn tine_names::rename::retained_inner<T>(core::ops::range::Range<usize>, usize, impl core::iter::traits::iterator::Iterator<Item = (core::ops::range::Range<usize>, T)>) -> impl core::iter::traits::iterator::Iterator<Item = (core::ops::range::Range<usize>, T)>
 pub fn tine_names::rename::select_source(&tine_names::Inventory<'_>, &str, core::option::Option<&str>) -> core::result::Result<core::option::Option<tine_names::identity::PageId>, tine_names::target::Refusal>
 pub mod tine_names::target
 pub enum tine_names::target::Deletion<'a>

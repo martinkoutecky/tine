@@ -21,7 +21,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
 use crate::link::FileLink;
-use crate::rename::{propose, retained_inner, QueryMacros, RenameMap, SiteSpec};
+use crate::rename::{propose, QueryMacros, RenameMap, SiteSpec};
 use tine_base::format::Format;
 use tine_config::FileNameFormat;
 
@@ -303,7 +303,10 @@ fn site_result(rename: &Rename, skip: bool, s: &Site) -> Site {
             owner_kind,
             SiteKind::Link | SiteKind::MacroArg | SiteKind::PropertyValue | SiteKind::AliasName
         ) {
-            for child in kept_inner(rename, &s) {
+            // The writer's expectation: the references outside the name.
+            let outside =
+                (s.inner.iter()).filter(|(r, _)| r.start < s.slot.start || r.end > s.slot.end);
+            for (_, child) in outside {
                 flatten(child, &mut inner);
             }
         }
@@ -331,7 +334,7 @@ fn site_result(rename: &Rename, skip: bool, s: &Site) -> Site {
     };
     match proposed {
         Some((k, raw)) => Site {
-            inner: kept_inner(rename, &s).map(|i| (0..0, i.clone())).collect(),
+            inner: respelled_inner(rename, &s, &k, &raw),
             slot: 0..raw.len(),
             name: k,
             native: raw,
@@ -377,18 +380,39 @@ fn inner_results<'s>(rename: &Rename, s: &'s Site) -> Cow<'s, Site> {
     })
 }
 
-/// The inner sites a respelled `s` still holds: those outside its name, and
-/// those inside its name past the part the renamed name (or its namespace
-/// prefix) occupies, which the new name keeps (Lean `nsSubst`). Their ranges
-/// in the respelled text are not kept (coordinates, erased before any
-/// comparison).
-fn kept_inner<'a>(rename: &Rename, s: &'a Site) -> impl Iterator<Item = &'a Site> {
-    retained_inner(
-        s.slot.clone(),
-        (rename.map.map_prefix(&s.name)).map_or(0, |(_, bytes)| bytes),
-        s.inner.iter().map(|(range, site)| (range.clone(), site)),
-    )
-    .map(|(_, i)| i)
+/// The inner sites of `s` respelled as `raw`, naming `name`: in a link or tag
+/// whose new name holds a link, those the reader finds in the new text (one
+/// parse of it); else, and in a file link's label or a property member, those
+/// outside the old name.
+fn respelled_inner(
+    rename: &Rename,
+    s: &Site,
+    name: &str,
+    raw: &str,
+) -> Vec<(std::ops::Range<usize>, Site)> {
+    let read = || observe::inner_sites(raw, s.org, rename.queries);
+    let holds_links = s.label.is_none() && name.contains("[[");
+    match s.kind {
+        SiteKind::Link | SiteKind::Tag if holds_links => read(),
+        // In a macro argument every level is read as that argument.
+        SiteKind::MacroArg if holds_links => {
+            let mut sites = read();
+            as_macro_argument(&mut sites);
+            sites
+        }
+        _ => (s.inner.iter())
+            .filter(|(r, _)| r.start < s.slot.start || r.end > s.slot.end)
+            .cloned()
+            .collect(),
+    }
+}
+
+fn as_macro_argument(sites: &mut [(std::ops::Range<usize>, Site)]) {
+    for (_, site) in sites {
+        site.kind = SiteKind::MacroArg;
+        site.context = Context::MacroArgument;
+        as_macro_argument(&mut site.inner);
+    }
 }
 
 /// Lean `compact`: adjacent text atoms merge; an empty text atom goes.
