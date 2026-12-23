@@ -252,7 +252,7 @@
       "stability":"burn-in"
     },
     "scripts/e2e-beta-conflict-875.mjs": {
-      "contracts": [{"class":"stateful-ux","userOutcome":"An external write during page editing preserves differing unsaved text and shows a conflict. A later identical sync delivery, or editing the draft back to the disk bytes, retires the banner and review automatically. Org, a journal in the feed, and the same page in main, split pane and sidebar retain their text through retirement.","blocking":false,"authority":"GH #875; UI-GH875-IDENTICAL-LIVE-CONFLICT"}],
+      "contracts": [{"class":"stateful-ux","userOutcome":"An external write during page editing preserves differing unsaved text and shows a conflict. A later identical sync delivery, or editing the draft back to the disk bytes, retires the banner and review automatically. Org, a journal in the feed, and the same page in main, split pane and sidebar retain their text through retirement. The same text in the file's own indentation ends the conflict while the user types, and a difference in blank lines is named and decided by Keep mine or Use disk version.","blocking":false,"authority":"GH #875; UI-GH875-IDENTICAL-LIVE-CONFLICT; GH #1090; UI-GH1090-CONFLICT-REVIEW-CURRENT-TEXTS"}],
       "acceptableVariations": ["Save latency, watcher delivery and page geometry may vary."],
       "nonRequirements": ["No private graph, diagnostics download, exact pixels or macOS/device certification."],
       "stability":"burn-in"

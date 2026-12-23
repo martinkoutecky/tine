@@ -26,7 +26,6 @@ conflict-resolution-conflict-unavailable = این تعارض خوانده نشد
 conflict-resolution-the-two-versions-are-identical-nothing-to-decide = دو نسخه یکسان‌اند؛ چیزی برای تصمیم نیست.
 conflict-resolution-the-copy-holds-nothing-the-page-lacks = { " " }رونوشت چیزی ندارد که صفحه فاقد آن باشد.
 conflict-resolution-the-other-file-is-safe-to-trash-above = { " " }فایل دیگر را می‌توان بی‌خطر از بالا به زباله‌دان برد.
-conflict-resolution-use-disk-version-above-loses-nothing = { " " }«استفاده از نسخهٔ دیسک» در بالا چیزی را از بین نمی‌برد.
 conflict-resolution-nothing-was-pre-selected-no-common-version-is = چیزی از پیش انتخاب نشد؛ نسخهٔ مشترکی شناخته نیست، پس هر دو طرف نگه داشته می‌شوند.
 conflict-resolution-re-applies-tine-s-own-suggestions-a-merge = پیشنهادهای خود Tine را دوباره اعمال می‌کند. متن پیشنهادی ابزار ادغام، انتخاب کنونی شما را نگه می‌دارد.
 conflict-resolution-apply-all-suggested = اعمال همهٔ پیشنهادها

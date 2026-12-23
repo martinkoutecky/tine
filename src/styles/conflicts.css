@@ -209,6 +209,7 @@
 }
 .page-conflict-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   padding: 8px 14px;
@@ -221,6 +222,7 @@
 }
 .page-conflict-nav {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   margin-inline-start: auto;
@@ -386,6 +388,9 @@
   overflow-wrap: anywhere;
   text-align: start;
 }
+/* Under both texts, on a line of its own. */
+.sync-merge-cols:has(> .sync-merge-blanks) { flex-wrap: wrap; }
+.sync-merge-blanks { flex: 0 0 100%; }
 @media (max-width: 640px) {
   .conflict-overview-row {
     grid-template-columns: minmax(0, 1fr) auto;

@@ -273,7 +273,7 @@ it("Use disk ends an unproved watch, even when the installed page keeps the watc
   const answer = ctx.client.discard("P");
   await tick();
   ctx.client.receive(mail(7, KEY, mailPage(5, { kind: "unchanged" }), applied(ctx.host.last("discard").id, 5)));
-  expect((await answer).refusal).toBe(null);
+  expect(await answer).toMatchObject({ refusal: null });
   // The file's equal page keeps block P-1 (an equal install keeps ids); its next own save is not the capture's.
   await sendAndTake(ctx, "ab", 6);
   await ownSave(ctx, 6);

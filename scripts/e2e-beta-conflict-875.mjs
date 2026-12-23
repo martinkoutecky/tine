@@ -1,4 +1,4 @@
-// GH #875: real editing and sync-like external rewrites, with scratch data only.
+// GH #875, GH #1090: real editing and sync-like external rewrites, with scratch data only.
 import "./lib/e2e-auto-account-home.mjs";
 import fs from "node:fs";
 import path from "node:path";
@@ -23,10 +23,12 @@ for (const dir of ["home", "data", "config", "cache", "state"]) fs.mkdirSync(pat
 fs.writeFileSync(path.join(graph, "logseq/config.edn"), "{}\n");
 const markdownFile = path.join(graph, "pages/Conflict 875.md");
 const orgFile = path.join(graph, "pages/Org Conflict 875.org");
+const layoutFile = path.join(graph, "pages/Layout 1090.md");
 const today = new Date();
 const journalFile = path.join(graph, "journals", `${today.getFullYear()}_${String(today.getMonth() + 1).padStart(2, "0")}_${String(today.getDate()).padStart(2, "0")}.md`);
 let file = markdownFile, prefix = "-";
 fs.writeFileSync(file, "- alpha\n- beta\n");
+fs.writeFileSync(layoutFile, "- alpha\n- beta\n\t- child\n");
 fs.writeFileSync(orgFile, "* alpha\n* beta\n");
 fs.writeFileSync(journalFile, "- alpha\n- beta\n");
 const app = process.env.TINE_APP || path.join(root, "target/debug/tine");
@@ -119,6 +121,38 @@ try {
     timeoutMsg: "identical editor and disk left the red banner (GH #875)" });
   await waitForFileText(file, text => text === "- alpha REMOTE\n- beta\n");
   assert.equal(await browser.execute(() => Boolean(document.querySelector(".main-content .page-conflict"))), false);
+
+  stage = "GH #1090: the same text in the file's own indentation ends the conflict while the user types";
+  file = layoutFile;
+  await openPageByName(browser, "Layout 1090");
+  await edit("alpha TYP");
+  fs.writeFileSync(file, "- alpha OTHER\n- beta\n  - child\n");
+  await browser.waitUntil(banner, { timeout: 10000, timeoutMsg: "external write did not produce a live conflict" });
+  shot("layout-conflict.png");
+  await browser.keys("ED");
+  fs.writeFileSync(file, "- alpha TYPED\n- beta\n  - child\n");
+  await browser.waitUntil(async () => !await banner(), { timeout: 15000, timeoutMsg: "the same text in other indentation left the banner" });
+  await browser.keys(" ON");
+  await browser.keys("Escape");
+  await waitForFileText(file, text => text === "- alpha TYPED ON\n- beta\n  - child\n");
+  assert.equal(await banner(), false);
+  shot("layout-ended.png");
+
+  stage = "GH #1090: a blank line is shown, and each button decides it";
+  for (const [where, choice, kept] of [[".conflict-banner", "keep-mine", "- alpha MINE\n- beta\n\t- child\n"],
+    [".page-conflict", "use-disk", "- alpha DRAFT\n\n- beta\n\t- child\n"]]) {
+    const mine = choice === "keep-mine" ? "alpha MINE" : "alpha DRAFT";
+    await edit(mine);
+    fs.writeFileSync(file, `- ${mine}\n\n- beta\n\t- child\n`);
+    await browser.waitUntil(banner, { timeout: 10000, timeoutMsg: "a blank line did not produce a live conflict" });
+    await browser.keys("Escape");
+    await browser.waitUntil(() => browser.execute(() => Boolean(document.querySelector(".page-conflict .sync-merge-blanks"))),
+      { timeout: 10000, timeoutMsg: "the review did not say that only blank lines differ" });
+    shot(`blank-${choice}.png`);
+    await browser.$(`${where} [data-choice="${choice}"]`).click();
+    await browser.waitUntil(async () => !await banner(), { timeout: 15000, timeoutMsg: `${choice} left the banner` });
+    await waitForFileText(file, text => text === kept);
+  }
 
   stage = "Org page uses the same exact serialized-byte retirement";
   file = orgFile; prefix = "*";

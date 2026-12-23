@@ -678,11 +678,15 @@ impl<F: HostIo> Host<F> {
         );
         self.mark(key);
         let previous = self.pages.get(key).cloned();
-        // Progress keeps only the version (M4): a new buffer has a new one.
+        // Progress keeps only the version (M4): a new buffer has a new one,
+        // except the same text in the file's layout (`adopt_read`).
         #[cfg(test)]
         if let (Some(previous), Some(page)) = (&previous, &page) {
             assert!(
-                previous.buf == page.buf || previous.version != page.version,
+                previous.buf == page.buf
+                    || previous.version != page.version
+                    || (page.obs == Some(page.buf.clone())
+                        && page.base == Base::Known(page.buf.clone())),
                 "{key}: the buffer changed at version {}",
                 page.version
             );
@@ -1194,33 +1198,6 @@ impl<F: HostIo> Host<F> {
                 Disposition::Disabled
             })
         })
-    }
-
-    /// Apply a disk read of `key` to its page (SPEC read table); false when
-    /// the page is unchanged, which is a confirmation of its last
-    /// observation (`Event::Confirmed`). A read that changes the page publishes its
-    /// bytes even when they equal the last observation: an own save may
-    /// have moved the index past them since (V3, REVIEW-3a).
-    fn adopt_read(&mut self, key: &str, bytes: Text) -> bool {
-        let mut page = self.pages[key].clone();
-        page.observe(bytes.clone(), self.next_version());
-        if page == self.pages[key] {
-            self.events.push(Event::Confirmed(key.into()));
-            return false;
-        }
-        if page.version == self.next_version() {
-            self.version = page.version;
-        }
-        let again = self.pages[key].obs.as_ref() == Some(&bytes);
-        self.set_page(key, Some(page));
-        self.receiver_seen(key, &bytes);
-        if again {
-            self.events.push(Event::Observed {
-                page: key.into(),
-                bytes,
-            });
-        }
-        true
     }
 
     /// STEP3 §2 registration: a key with no page, the model's state of a

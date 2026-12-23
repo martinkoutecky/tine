@@ -310,6 +310,7 @@ Refusals (contract refusal table rows, each with its in-scope threat):
 | `diverged` (the remote is not a descendant of `HEAD`, a force push replaced a pending target, the captured branch changed, or a push is rejected) | multi-device divergence or another git program | phase 1 stops and says so; a mid-apply branch race may leave earlier file updates in place; phase 2 merges with Concord |
 | `refused: conversion` | `core.autocrlf` or attributes would rewrite checkout bytes | For truthy autocrlf, hash each tracked regular file without filters against its index oid. Missing/unreadable/nonregular files or gitlinks count as differing paths, with a count and sample in the notice. If all match and no `text`/`eol`/`crlf`/filter/encoding conversion remains, offer **Turn off line-ending conversion for this repository**. Under `RUN_LOCK` and `index.lock`, repeat the probe and write only `core.autocrlf=false` at local config level; no graph files change. A higher-level worktree override refuses the fix. Otherwise link to Guide **Git line endings on Windows**: commit edits, verify a clean status, set local autocrlf false, then `git reset --hard HEAD` to re-check out that saved commit. Sync still refuses conversion. |
 | `refused: sparse / precompose / bare / detached / mid-merge` | user's repository configuration | Settings explains; commit-only where possible |
+| `ssh-address` (the stored fetch or push address is an SSH one) | user's repository configuration | Settings says Tine syncs over HTTPS only and how to change the address in git; nothing is contacted |
 | `refused: git` (the graph's `.git` file names no repository, or is malformed; `core.worktree` puts the work tree outside the graph) | sync delivery or another device left the `.git` file without its git directory (Syncthing carries the graph, not `~/.logseq`); the user's repository configuration | Settings names the file or git's work tree; the user repairs or removes the file, nothing is written |
 | `failed: <graph folder>: <git error>` (an autocommit reads the graph's subtree in the tree it just wrote, when the graph is a folder inside the repository, and git reports an error other than not-found, such as a tree object the index's tree cache names that cannot be read) | object-store corruption (disk damage, an object another program removed) | nothing is committed, so the graph folder is never recorded as deleted; it is retried at the next commit trigger (the interval while changes are pending, Sync now, backgrounding or closing Tine; an idle graph with nothing new waits for one of those); the user repairs the repository in git |
 | `failed: <path>: <git error>` (an autocommit looks up a Tine temp's entry in the tip tree and git reports an error other than not-found, such as an unreadable folder object) | object-store corruption | nothing is committed, so the temp's entry never changes in a way git did not see; retried at the next commit trigger, as above; repaired in git |
@@ -322,6 +323,11 @@ Push never forces and never rebases.
 HTTPS through a libgit2 smart transport registered over Tine's Rust HTTP/TLS stack (spike `gitspike/src/transport.rs`),
 token auth; system trust store on every platform (Android via rustls-platform-verifier, G8). SSH only when a user
 asks. Credential storage: open question 2.
+
+Sync talks to the address stored in the repository, after checking it. `url.<base>.insteadOf` and `pushInsteadOf`
+are rules for the `git` command: fetch, push and clone make their remote without them (`remote_at`, #1109), wherever
+the rule is set. A remote whose fetch or push address still differs from the checked one is refused before any
+connection, naming the setting.
 
 ### 6. Slices
 1. Autocommit (policy Off / Commit automatically), cadence, structural brackets, repack, Settings. Desktop.

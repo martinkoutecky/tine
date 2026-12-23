@@ -343,6 +343,7 @@ pub fn tine_pagehost::sync_diff::BlockView::serialize<__S>(&self, __S) -> core::
 impl<'de> serde_core::de::Deserialize<'de> for tine_pagehost::sync_diff::BlockView
 pub fn tine_pagehost::sync_diff::BlockView::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct tine_pagehost::sync_diff::DiffRow
+pub tine_pagehost::sync_diff::DiffRow::below: core::option::Option<alloc::string::String>
 pub tine_pagehost::sync_diff::DiffRow::children: alloc::vec::Vec<tine_pagehost::sync_diff::DiffRow>
 pub tine_pagehost::sync_diff::DiffRow::id: alloc::string::String
 pub tine_pagehost::sync_diff::DiffRow::kind: tine_pagehost::sync_diff::RowKind

@@ -50,7 +50,7 @@ conflict-resolution-the-copy-holds-nothing-the-page-lacks = { " " }副本没有�
 
 conflict-resolution-the-other-file-is-safe-to-trash-above = { " " }可在上方安全地将另一文件移入回收站。
 
-conflict-resolution-use-disk-version-above-loses-nothing = { " " }上方的“使用磁盘版本”不会丢失任何内容。
+conflict-resolution-no-block-differs = 两个版本的块内容没有区别，最多只有空行或空格不同。
 
 conflict-resolution-nothing-was-pre-selected-no-common-version-is = 未预选任何内容。由于没有已知的共同版本，两方内容都被保留。
 
@@ -97,6 +97,8 @@ diff-rows-hide-the-full-bodies = 隐藏完整正文
 diff-rows-show-all-lines = 显示全部 { $line_count } 行
 
 diff-rows-merged-tool = 已合并（工具）
+
+diff-rows-only-blanks-differ = 仅空行或行尾空格不同
 
 journal-conflict-file-row-show-this-file-s-contents = 显示此文件的内容
 

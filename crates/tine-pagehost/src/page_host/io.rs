@@ -195,6 +195,13 @@ pub(super) trait HostIo {
     /// Release only this save's unpublished temporary vehicle at completion.
     fn page_finish(&mut self, _page: &str) {}
     fn read_page(&mut self, page: &str) -> IoResult<Text>;
+    /// Whether Keep mine of `draft` would leave the page's file, holding
+    /// `disk`, byte for byte as it is: the save serializer's own answer for
+    /// the draft over those bytes, as Keep mine asks it (`PageHost::source`).
+    /// The abstract model's texts carry no layout: only equal ones would.
+    fn keeps_file(&self, _page: &str, _draft: &[u8], _disk: &[u8]) -> bool {
+        false
+    }
     fn page_temp(&mut self, page: &str, bytes: &Text) -> IoResult<()>;
     /// Publish the page's temp only while its file still holds `expected`
     /// (`None`: absent, a no-replace create), comparing as the last step

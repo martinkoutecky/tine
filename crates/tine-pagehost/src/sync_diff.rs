@@ -129,6 +129,12 @@ pub struct DiffRow {
     /// present). `Added`/`Removed` subtrees are atomic (one decision for the
     /// whole subtree), so they carry no child rows.
     pub children: Vec<DiffRow>,
+    /// Names the blocks below an `Added`/`Removed` row's block, which the row
+    /// shows only as a count: a decision made for other blocks is not a
+    /// decision for these.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub below: Option<String>,
     /// 3-way classification against the base (None on 2-way diffs and on rows
     /// where the base gives no signal).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -871,6 +877,7 @@ fn nodes_to_rows(nodes: &[Node]) -> Vec<DiffRow> {
                 mine: Some(BlockView::of(mine)),
                 theirs: Some(BlockView::of(theirs)),
                 children: nodes_to_rows(children),
+                below: None,
                 verdict: None,
                 suggestion: None,
                 merged: None,
@@ -881,6 +888,7 @@ fn nodes_to_rows(nodes: &[Node]) -> Vec<DiffRow> {
                 mine: Some(BlockView::of(block)),
                 theirs: None,
                 children: Vec::new(),
+                below: below(block),
                 verdict: None,
                 suggestion: None,
                 merged: None,
@@ -891,12 +899,30 @@ fn nodes_to_rows(nodes: &[Node]) -> Vec<DiffRow> {
                 mine: None,
                 theirs: Some(BlockView::of(block)),
                 children: Vec::new(),
+                below: below(block),
                 verdict: None,
                 suggestion: None,
                 merged: None,
             },
         })
         .collect()
+}
+
+/// [`DiffRow::below`]: the outline under `block`, hashed. O(its text).
+fn below(block: &DocBlock) -> Option<String> {
+    use sha2::{Digest, Sha256};
+    let mut hash = Sha256::new();
+    let mut pending: Vec<_> = block.children.iter().rev().map(|b| (1usize, b)).collect();
+    if pending.is_empty() {
+        return None;
+    }
+    while let Some((depth, block)) = pending.pop() {
+        hash.update(depth.to_le_bytes());
+        hash.update(block.raw().len().to_le_bytes());
+        hash.update(block.raw());
+        pending.extend(block.children.iter().rev().map(|b| (depth + 1, b)));
+    }
+    Some(format!("{:x}", hash.finalize()))
 }
 
 // --- merge (the resolve side; symmetric with the diff via the same nodes) -----

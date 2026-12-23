@@ -69,6 +69,9 @@ const landing = new Set<string>();
 let inventoryPending = false;
 
 const [conflictList, setConflictList] = createSignal<string[]>([]);
+/** Moves when `conflictReason` of a page in `conflictList` does. */
+const [comparisonRevision, setComparisonRevision] = createSignal(0);
+let comparisonKey = "";
 /** Moves whenever a page's busy, conflicted, open or frozen state changes. */
 const [hostRevision, setHostRevision] = createSignal(0);
 let stateKey = "";
@@ -370,7 +373,9 @@ installOwnPublication(() => {
 
 // ------------------------------------------------------------------ state view
 
-export type ConflictReason = { kind: "disk-changed"; observedRev?: string | null };
+export type ConflictReason = { kind: "disk-changed"; observedRev?: string | null;
+  /** Which two texts the host last compared (`HostClient.comparison`); null when there is no file. */
+  comparison: string | null };
 export type UnsavedState = "Saving" | "Conflict" | "Not saved";
 
 /** Pages the conflict UI shows: conflicted, once the host reported the
@@ -387,6 +392,11 @@ function hostChanged(): void {
   const shown = bound && c ? names.filter((name) => c.conflicted(name) && c.notice(name)?.conflictReported) : [];
   const current = conflictList();
   if (shown.length !== current.length || shown.some((name, i) => name !== current[i])) setConflictList(shown);
+  const compared = shown.map((name) => `${name}\u0000${c!.comparison(name)}`).join("\u0001");
+  if (compared !== comparisonKey) {
+    comparisonKey = compared;
+    setComparisonRevision((n) => n + 1);
+  }
   const key = names.map((name) => `${name}\u0000${+c!.busy(name)}${+c!.owes(name)}${+c!.conflicted(name)}${+c!.isOpen(name)}${+c!.holdsContent(name)}`)
     .join("\u0001")
     + `\u0002${[...early.keys()].join("\u0001")}`;
@@ -430,10 +440,15 @@ export function isConflicted(name: string): boolean {
   return !!host()?.conflicted(name);
 }
 
+/** Why `name` is in conflict. For a page in `conflicts` it moves when the host
+ * took newer input of the page or saw its file change; a keystroke, or anything
+ * on another page, does not move it. O(1). */
 export function conflictReason(name: string): ConflictReason | undefined {
-  if (!isConflicted(name)) return undefined;
-  const disk = host()?.disk(name);
-  return { kind: "disk-changed", observedRev: disk ? (disk.kind === "no-file" ? null : disk.rev) : undefined };
+  comparisonRevision();
+  const c = host();
+  if (!c?.conflicted(name)) return undefined;
+  const disk = c.disk(name);
+  return { kind: "disk-changed", observedRev: disk ? (disk.kind === "no-file" ? null : disk.rev) : undefined, comparison: c.comparison(name) };
 }
 
 /** The pages `hostBlocksReload` holds: the working set never evicts them. */
@@ -757,6 +772,12 @@ export function pageFrozen(name: string): boolean {
   return frozen.value();
 }
 
+/** The page's header cannot be written, so the page has no text to send: say why. */
+function sayWhyNoText(name: string): void {
+  const header = loadedPage(name)?.roots[0];
+  if (header) reportInvalidPageHeaderOnExit(header);
+}
+
 export function refuseConflictedMove(pages: Iterable<string>): boolean {
   for (const name of pages) {
     if (isConflicted(name)) {
@@ -764,8 +785,7 @@ export function refuseConflictedMove(pages: Iterable<string>): boolean {
       return true;
     }
     if (host() && !pageToDto(name)) {
-      const header = loadedPage(name)?.roots[0];
-      if (header) reportInvalidPageHeaderOnExit(header);
+      sayWhyNoText(name);
       return true;
     }
   }
@@ -844,20 +864,28 @@ export function cutSourcePagesRetired(sources: readonly ClipboardSourcePage[]): 
 // ------------------------------------------------------------------ conflicts (§9)
 
 /** Keep mine: send the text on the disk state the conflict showed. Take disk:
- * consume the unsent input and install the host's text. */
+ * give up the text as it is now and install the host's. Text typed while an
+ * earlier request is still unanswered refuses that: all of it stays, and the
+ * user is asked to choose again. */
 export async function resolveConflict(name: string, choice: "mine" | "disk"): Promise<boolean> {
   const c = host();
   if (!c?.conflicted(name)) return false;
-  if (choice === "disk") return (await c.discard(name)).refusal === null;
+  const chooseAgain = () => {
+    pushToast(msg("document-wiring-changed-meanwhile-choose-again", { value1: name }), "info");
+    return false;
+  };
+  if (choice === "disk") {
+    const given = await c.discard(name);
+    return given === "review-stale" ? chooseAgain() : given.refusal === null;
+  }
   const disk = c.disk(name);
   const ticket = disk && c.reviewTicket(name, disk.kind === "no-file" ? "absent" : disk.rev);
   const text = projectPage(name);
+  if (!text) sayWhyNoText(name);
   if (!ticket || !text) return false;
   const answer = await c.submitReviewed(ticket, async () => text.dto, text.fold);
-  if (answer === "review-stale") {
-    pushToast(msg("document-wiring-changed-meanwhile-choose-again", { value1: name }), "info");
-    return false;
-  }
+  // Taken over a file that had changed again: the host kept both, nothing was decided.
+  if (answer === "review-stale" || (answer.took && c.conflicted(name))) return chooseAgain();
   if (!answer.took) pushToast(msg("document-wiring-couldn-t-overwrite", { value1: name }), "error");
   return answer.took;
 }
