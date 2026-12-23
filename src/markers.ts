@@ -1,4 +1,4 @@
-import { parserReady, type BlockRegions } from "./text/parse";
+import { parserReady, refusedRead, type BlockRegions } from "./text/parse";
 import { header_tokens_json, task_checkbox_state, __tineReinstantiate } from "./interface/wasm/lsdoc_wasm.js";
 import { TASK_MARKERS } from "./interface/wasm/lsdoc_wasm_bytes";
 import { utf8ToUtf16Cursor } from "./text/utf16Cursor";
@@ -63,6 +63,10 @@ export function headerTokens(raw: string, format: "md" | "org" = "md", header?: 
   const none = { marker: null, priority: null, unplaced: false };
   if (!parserReady() || (!MARKERS.all.some((m) => raw.includes(m)) && !raw.includes("[#"))) return none;
   if (memo?.raw !== raw || memo.format !== format) {
+    if (!header && refusedRead(raw, format === "org")) {
+      reportUiFailure("marker-read", new Error("block refused by the parser"));
+      return none;
+    }
     if (!header) {
       let json: string | undefined;
       for (let attempt = 0; attempt < 2 && json === undefined; attempt++) {
