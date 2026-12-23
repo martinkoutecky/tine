@@ -143,6 +143,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
     view!.dispatch(view!.state.replaceSelection(text), { userEvent: "input.paste", scrollIntoView: true });
   };
   const assets = editorAssets({ id: props.id, element: () => view!.contentDOM, mounted: current, capture: !!capture,
+    settled: () => { typing.beforeKey(); return !typing.active(); },
     insert: markup => {
       if (!view) return;
       insertAtCaret(markup);
@@ -188,7 +189,8 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
     },
   });
   const typing = cm6Typing({ id: props.id, format, sheet: !!cell, current, view: () => view, commit, projection,
-    literal, sync: syncView, scaffold: completion.scaffold, refresh: completion.refresh, pauseCompletion: completion.pause });
+    literal, sync: syncView, scaffold: completion.scaffold, refresh: completion.refresh, pauseCompletion: completion.pause,
+    composed: assets.composed });
   const formatting = cm6Formatting({ format, current, composing: typing.active, view: () => view, comment: () => void structure.commands["editor/comment"](),
     closeCompletion: completion.close, refreshCompletion: completion.refresh });
   const submitCapture = () => {
