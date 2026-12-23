@@ -10,7 +10,7 @@ export { PeekPopup } from "./PeekPopup";
 export { PropertyKey, visiblePageProperties } from "./PropertyKey";
 export { RefBlocks } from "./RefBlocks";
 export { detectMacro, Rendered } from "./Rendered";
-export { locateRenderedSelection, renderedClickOffset, renderedSelectionRoot, RENDERED_BLOCK_ATTR, type LocatedRenderedSelection } from "./renderedSelection";
+export { instanceOwnerOf, locateRenderedSelection, renderedClickOffset, renderedSelectionRoot, RENDERED_BLOCK_ATTR, type LocatedRenderedSelection } from "./renderedSelection";
 export { previewItems } from "./previewItems";
 export { RenderedSelectionToolbar } from "./RenderedSelectionToolbar";
 export { createQueryFold, embedHostSource } from "./macroFold";

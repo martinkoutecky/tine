@@ -10,6 +10,11 @@ const instanceOwners = new WeakMap<Element, string>();
 export function noteInstanceOwner(wrapper: Element, owner: string): void {
   instanceOwners.set(wrapper, owner);
 }
+/** The instance that draws this row, as `startEditing` names it. */
+export function instanceOwnerOf(row: Element): string | undefined {
+  const wrapper = row.querySelector(":scope > .block-main > .block-content-wrapper");
+  return wrapper ? instanceOwners.get(wrapper) : undefined;
+}
 
 const locatedSelection = Symbol("located rendered selection");
 type RenderedSourceRange = Readonly<{

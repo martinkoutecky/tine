@@ -8,6 +8,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 
 ## [Unreleased]
 
+### Fixed
+- A click on a row in a query, Linked References, an embed or a hover preview, made before the row's page has loaded, now opens the editor as soon as the page arrives. It used to do nothing.
+
 ## [0.10.0-beta.3] - 2026-12-23
 
 ### Changed

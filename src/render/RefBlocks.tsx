@@ -50,6 +50,8 @@ export function RefBlocks(props: {
    *  (the caller owns the source page's edit path). Absent: read-only row. */
   onEditPageProperties?: (event: MouseEvent) => void;
   onEditPreamble?: () => void;
+  /** A press on an ordinary row; the caller takes it or leaves it to the browser. */
+  onPress?: (event: MouseEvent, block: BlockDto) => void;
   stamp?: string;
   readOnly?: boolean;
   /** Hover previews share the source's fold (GH #748). Unwritable or missing
@@ -74,6 +76,7 @@ function RefBlocksAtDepth(props: {
   depth?: number;
   onEditPageProperties?: (event: MouseEvent) => void;
   onEditPreamble?: () => void;
+  onPress?: (event: MouseEvent, block: BlockDto) => void;
   readOnly?: boolean;
   pageBody?: boolean;
   localFolds?: boolean;
@@ -93,6 +96,7 @@ function RefBlocksAtDepth(props: {
           sourceFormat={props.sourceFormat}
           onEditPageProperties={props.onEditPageProperties}
           onEditPreamble={props.onEditPreamble}
+          onPress={props.onPress}
           readOnly={props.readOnly}
           pageBody={props.pageBody}
           localFolds={props.localFolds}
@@ -113,6 +117,7 @@ function RefBlock(props: {
   sourceFormat: Format | null;
   onEditPageProperties?: (event: MouseEvent) => void;
   onEditPreamble?: () => void;
+  onPress?: (event: MouseEvent, block: BlockDto) => void;
   readOnly?: boolean;
   pageBody?: boolean;
   localFolds?: boolean;
@@ -275,7 +280,9 @@ function RefBlock(props: {
             <Show when={history.visible()}><span class="clock-tooltip bullet-tooltip" role="tooltip">{history.text()}</span></Show>
           </span>
         </div>
-        <div class="block-content-wrapper">
+        <div class="block-content-wrapper" onMouseDown={(event) => {
+          if (!props.block.page_property && !props.block.page_preamble) props.onPress?.(event, props.block);
+        }}>
           <BlockRenderBoundary raw={props.block.raw} onOpen={() => {
               if (props.block.page_preamble) open(pageTarget());
               else if (props.onOpenBlock) props.onOpenBlock(authored(props.block).external);
@@ -351,6 +358,7 @@ function RefBlock(props: {
               sourceFormat={props.sourceFormat} stamp={props.stamp}
               onEditPageProperties={props.onEditPageProperties}
               onEditPreamble={props.onEditPreamble}
+              onPress={props.onPress}
               readOnly={props.readOnly} pageBody={props.pageBody} localFolds={props.localFolds} onOpenBlock={props.onOpenBlock}
               depth={props.depth + 1} treeDepth={props.treeDepth + 1} />
           </div>

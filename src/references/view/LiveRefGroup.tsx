@@ -1,13 +1,13 @@
 import { liveResultRow, resultRow } from "../../query/queryResultIdentity";
 import { For, Show, batch, createEffect, createMemo, createSignal, createUniqueId, on, onCleanup, onMount, untrack, useContext, type JSX, type Signal } from "solid-js";
 import { nearestAncestors } from "../../render/blockTrail";
-import { ownSelectionSurface, topSelected, bindLiveOutlineSelection, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, registerOutlineBlankZone, clearResultFolds, copiesIn, embedView, fileView, folded, resultView, type FoldView, registerQueryResultFold, type QueryResultList } from "../../actions";
+import { ownSelectionSurface, takeTextPress, topSelected, bindLiveOutlineSelection, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, registerOutlineBlankZone, clearResultFolds, copiesIn, embedView, fileView, folded, resultView, type FoldView, registerQueryResultFold, type QueryResultList } from "../../actions";
 import { createGraphResource } from "../../graphResource";
 import { backend, readOr } from "../../interface";
 import { graphOwner, latestOwner } from "../../owned";
-import { admitRead, beginPageHeaderEdit, blockPageReadOnly, collapseEpochOf, ensurePageLoaded, formatForBlock, loadedPage, outlineKnown, pinPageNearViewport, sourceFormatForPage, node as docNode, pageOpening, promotePagePreamble, pageInstanceGeneration, noticeChangedResults, editingId, startEditing } from "../../document";
+import { admitRead, beginPageHeaderEdit, captureEditIntent, blockPageReadOnly, collapseEpochOf, ensurePageLoaded, formatForBlock, loadedPage, outlineKnown, pinPageNearViewport, sourceFormatForPage, node as docNode, pageOpening, promotePagePreamble, pageInstanceGeneration, noticeChangedResults, editingId, startEditing } from "../../document";
 import { loadSourcePage } from "../../sourcePage";
-import { Block, BulletOpenContext, CollapseSurfaceContext, EmbedNavExitContext, OutlineScopeContext, RefBlocks, SurfaceContext, detectMacro, AncestorCrumb, BlockList } from "../../render";
+import { Block, BulletOpenContext, CollapseSurfaceContext, EmbedNavExitContext, OutlineScopeContext, RefBlocks, SurfaceContext, detectMacro, AncestorCrumb, BlockList, instanceOwnerOf, renderedClickOffset } from "../../render";
 import { inPageFindOpen, openPageProps } from "../../ui";
 import { isBlockEmbedMacro } from "../../render/blockParts";
 import { observeNear, trackNear, unobserveNear } from "../../lazyObserve";
@@ -20,7 +20,7 @@ import { open, whereOf, observeViewportWindow } from "../../navigation";
 import "./LiveRefGroup.css";
 import { ReservedGroupGeometryContext, reservedGroupHeight } from "../../reservedGroupHeight";
 import { printingOutline, registerOutlineWindow } from "../../navigation/leaf";
-import { useOwnerWindow } from "../../windowRealm";
+import { documentOf, useOwnerWindow } from "../../windowRealm";
 import { queueReferenceCommit, queueReferenceRead } from "../referenceAdmission";
 import { trackRetirementPin } from "../../retirementPins";
 import { CommentSurface } from "../../comments";
@@ -465,6 +465,41 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
       } catch (error) { releasePreamble(); throw error; }
     });
   };
+  // Until the source page has loaded, a row is a copy without an editor. A press
+  // on it opens the live row that takes the copy's place, unless the user has
+  // pressed or typed anything since. A copy that waits for no read keeps the
+  // browser's own press, so its text can still be selected.
+  const [heldPress, setHeldPress] = createSignal<{ row: string; block: BlockDto; offset: number; current: () => boolean }>();
+  const holdPress = (event: MouseEvent, row: string, block: BlockDto): void => {
+    if (!readyResource.loading || event.shiftKey || !takeTextPress(event)) return;
+    event.preventDefault(); // as a live row: the editor open elsewhere keeps the focus until this one opens
+    const content = (event.currentTarget as Element).querySelector<HTMLElement>(".block-content");
+    const format = sourceFormat();
+    const offset = content && format ? renderedClickOffset(content, block.raw, format, event) : null;
+    setHeldPress({ row, block, offset: offset ?? block.raw.length, current: captureEditIntent() });
+  };
+  createEffect(() => {
+    const press = heldPress(), host = props.geometryHost();
+    if (!press || !host) return;
+    const doc = documentOf(host), drop = () => { setHeldPress(undefined); };
+    for (const type of ["mousedown", "keydown"]) doc.addEventListener(type, drop, true);
+    onCleanup(() => { for (const type of ["mousedown", "keydown"]) doc.removeEventListener(type, drop, true); });
+    if (readyResource.loading) return;
+    untrack(() => {
+      drop();
+      const { row, block, offset, current } = press;
+      if (!current() || !liveRow(row) || !liveResultRow(resultRow(props, block)) || blockPageReadOnly(block.id)) return;
+      // A block can stand twice in one group (a match under another match): open the pressed row's copy.
+      const outermost = (el: Element): Element => {
+        const above = el.parentElement?.closest(".ls-block");
+        return above && host.contains(above) ? outermost(above) : el;
+      };
+      const pressed = [...host.querySelectorAll<HTMLElement>(".ls-block")].find(el =>
+        el.dataset.blockId === block.id && (outermost(el) as HTMLElement).dataset.blockId === row);
+      const owner = pressed && instanceOwnerOf(pressed);
+      if (owner) startEditing(block.id, offset, owner);
+    });
+  });
   const grouping = createMemo(() => {
     let ids: readonly string[] = props.blocks.map(liveIdOf);
     const page = props.surface === "embed" && props.wholePage ? sourcePage() : undefined;
@@ -780,11 +815,13 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
                           // Until the source page is loaded the preview shows its
                           // capped copy; edits only ever reach the live block.
                           ? <RefBlocks blocks={[readOnlyRow(d())]} page={props.page} pageKind={props.kind} path={props.path}
-                              sourceFormat={sourceFormat()} readOnly pageBody onOpenBlock={props.onOpenBlock} />
+                              sourceFormat={sourceFormat()} readOnly pageBody onOpenBlock={props.onOpenBlock}
+                              onPress={(event, block) => holdPress(event, id, block)} />
                           : <RefBlocks blocks={[readOnlyRow(d())]} page={props.page} pageKind={props.kind} path={props.path}
                               sourceFormat={sourceFormat()} pageBody={props.surface === "embed"} localFolds={props.surface === "embed"}
                               readOnly={!d().page_property && !liveNode(id)}
                               stamp={props.stamp}
+                              onPress={(event, block) => holdPress(event, id, block)}
                               onEditPreamble={d().page_preamble ? () => { void editPreamble(d()); } : undefined}
                               onEditPageProperties={(event) => { void editPageProperties(event); }} />}
                     </Show>
