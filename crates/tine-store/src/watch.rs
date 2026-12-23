@@ -34,8 +34,6 @@ pub(crate) use stamp::RACY_WINDOW;
 pub(crate) use stamp::STAMPS_BY_PATH;
 #[cfg(test)]
 use stamp::STAMP_HASHES;
-#[cfg(all(unix, any(test, feature = "test-faults")))]
-pub(crate) use stamp::{WindowsFolder, WINDOWS_STAMPS};
 
 pub(crate) use launch::{Baseline, Deferred};
 

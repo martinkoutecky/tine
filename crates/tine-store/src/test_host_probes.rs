@@ -43,18 +43,6 @@ pub(crate) fn resolving_destination() {
     });
 }
 
-/// Answer this thread's file stamps as Windows does, on a WSL folder or on a
-/// local disk (GH #1033).
-#[cfg(unix)]
-pub fn answer_windows_stamps(wsl: bool) {
-    use crate::watch::{WindowsFolder, WINDOWS_STAMPS};
-    WINDOWS_STAMPS.set(Some(if wsl {
-        WindowsFolder::Wsl(HashSet::new())
-    } else {
-        WindowsFolder::Local
-    }));
-}
-
 pub type TestPause = crate::store::TestPause;
 
 pub fn pause_at_hook(hook: &Mutex<Option<TestPause>>) {

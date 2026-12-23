@@ -35,7 +35,8 @@ use std::io;
 use std::path::{Path, PathBuf};
 use tine_files::atomic_file::{PreparedWrite, Published};
 use tine_files::directory_durability::{self as durability, DirectoryWitness};
-use tine_files::storage_diag::{StampChange, StorageCounters, UncertainProof};
+use tine_files::stamp::FileStamp;
+use tine_files::storage_diag::{StorageCounters, UncertainProof};
 use tine_store::host_seam::{
     directory_identity, read_parse_open_file, DayProposal, Spellings, Stamp,
 };
@@ -79,13 +80,13 @@ pub(super) struct ProductionIo {
     /// Publication metadata survives watcher stamp handoff until page_finish:
     /// the file as the publication read left it (GH #811). None means that
     /// read could not establish an identity.
-    publications: BTreeMap<String, Option<ReadFile>>,
+    publications: BTreeMap<String, Option<FileStamp>>,
     /// `HostIo::durable_page`: each page's file as this host's last own
     /// publication left it once its directory sync succeeded (its post-read
     /// stamp), kept past the save while the host needs it: only receivers of
     /// unresolved pairs keep theirs (`HostIo::release_durable`). Lost at a
     /// restart.
-    durable_pages: BTreeMap<String, ReadFile>,
+    durable_pages: BTreeMap<String, FileStamp>,
     /// Each page key's current graph-relative spelling (STEP3 §2): a key
     /// resolved through a case alias at registration, or moved by the alias
     /// spelling move (Q4). The one table (B1); the store's held index reads
@@ -341,7 +342,7 @@ impl ProductionIo {
     fn witness_end(
         &self,
         path: &Path,
-        read: Result<ReadFile, WitnessStep>,
+        read: Result<FileStamp, WitnessStep>,
         synced: &BTreeMap<PathBuf, ChainSync>,
         now: &mut BTreeMap<PathBuf, Option<u128>>,
     ) -> SourceWitness {
@@ -380,7 +381,7 @@ impl ProductionIo {
     }
 
     /// A source witness's file steps, after its containment check.
-    fn witness_start(&self, path: &Path, bytes: &Text) -> Result<ReadFile, WitnessStep> {
+    fn witness_start(&self, path: &Path, bytes: &Text) -> Result<FileStamp, WitnessStep> {
         self.check_path(path)
             .map_err(|_| WitnessStep::Containment)?;
         witness_file(path, bytes.as_deref().ok_or(WitnessStep::Changed)?)
@@ -558,48 +559,10 @@ fn read_open(input: &mut fs::File) -> io::Result<(Vec<u8>, Option<Stamp>)> {
 /// shared storage with FUSE passthrough the read copies the backing file's
 /// mtime and ctime into the inode, so only the post-read stamp still
 /// describes the file the path holds (storage contract, M3-1).
-fn read_published(path: &Path) -> io::Result<Option<(Stamp, ReadFile)>> {
+fn read_published(path: &Path) -> io::Result<Option<(Stamp, FileStamp)>> {
     let mut input = fs::File::open(path)?;
     let (_, before) = read_open(&mut input)?;
-    Ok(before.zip(ReadFile::of(&input)))
-}
-
-/// A file as a read of it ended: its handle's stamp and, on a Windows folder
-/// that gives no file id, its change time. On a WSL folder the stamp alone
-/// can't tell it from another file of the same size and modification time
-/// (GH #1033).
-#[derive(Clone)]
-struct ReadFile {
-    stamp: Stamp,
-    change_time: Option<i128>,
-}
-
-impl ReadFile {
-    fn of(file: &fs::File) -> Option<Self> {
-        Some(Self {
-            stamp: Stamp::from_metadata(&file.metadata().ok()?)?,
-            change_time: Stamp::change_time_without_file_id(file),
-        })
-    }
-
-    /// Whether `path` still holds this file, unchanged: one metadata call,
-    /// and one open and query more where the file has a change time. A change
-    /// time the path does not answer is no difference.
-    fn still_at(&self, path: &Path) -> Result<(), UncertainProof> {
-        let actual = Stamp::of_path(path).ok_or(UncertainProof::PublicationMissing)?;
-        let mut change = self.stamp.change_to(&actual);
-        if let (true, Some(read)) = (self.stamp.same_metadata(&actual), self.change_time) {
-            change.change_time_ns = tine_files::stamp::open_attributes(path)
-                .ok()
-                .and_then(|file| Stamp::change_time_without_file_id(&file))
-                .filter(|now| *now != read)
-                .map(|now| i64::try_from(now - read).unwrap_or(i64::MAX));
-        }
-        if change == StampChange::default() {
-            return Ok(());
-        }
-        Err(UncertainProof::PublicationChanged(change))
-    }
+    Ok(before.zip(FileStamp::of(&input)))
 }
 
 /// A source witness's file steps (`HostIo::source_witnessed`), on one
@@ -610,7 +573,7 @@ impl ReadFile {
 /// which its flush needs. The reads compare bytes and stamps only: they
 /// use the bounded reader and compute no revision. Returns the file after
 /// the reread.
-fn witness_file(path: &Path, bytes: &[u8]) -> Result<ReadFile, WitnessStep> {
+fn witness_file(path: &Path, bytes: &[u8]) -> Result<FileStamp, WitnessStep> {
     use std::io::Seek;
     #[cfg(windows)]
     let file = fs::OpenOptions::new().read(true).write(true).open(path);
@@ -620,9 +583,7 @@ fn witness_file(path: &Path, bytes: &[u8]) -> Result<ReadFile, WitnessStep> {
     #[cfg(test)]
     WITNESS_READS.with(|reads| reads.set(reads.get() + 1));
     let (first, _) = read_parse_open_file(&mut file).map_err(|_| WitnessStep::Read)?;
-    let read = (file.metadata().ok())
-        .and_then(|meta| Stamp::from_metadata(&meta))
-        .ok_or(WitnessStep::Read)?;
+    let read = FileStamp::of(&file).ok_or(WitnessStep::Read)?;
     if first != bytes {
         return Err(WitnessStep::Changed);
     }
@@ -633,8 +594,8 @@ fn witness_file(path: &Path, bytes: &[u8]) -> Result<ReadFile, WitnessStep> {
     #[cfg(test)]
     WITNESS_READS.with(|reads| reads.set(reads.get() + 1));
     let (second, _) = read_parse_open_file(&mut file).map_err(|_| WitnessStep::Reread)?;
-    let reread = ReadFile::of(&file).ok_or(WitnessStep::Reread)?;
-    if second != bytes || !read.same_metadata(&reread.stamp) {
+    let reread = FileStamp::of(&file).ok_or(WitnessStep::Reread)?;
+    if second != bytes || read.parts() != reread.parts() {
         return Err(WitnessStep::Changed);
     }
     Ok(reread)

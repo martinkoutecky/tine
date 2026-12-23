@@ -85,7 +85,7 @@ fn nested_pair() -> Fixture {
 #[cfg(unix)]
 #[test]
 fn gh1033_a_rename_settles_where_the_first_read_moves_creation_times() {
-    tine_store::test_host_probes::answer_windows_stamps(true);
+    tine_files::stamp::windows_stamps::enable(true);
     let mut f = nested_pair();
     assert_eq!(f.save("sub/a.md"), Outcome::Published);
     assert!(!f.graph.join("sub/a.md").exists());
@@ -100,7 +100,7 @@ fn gh1033_a_rename_settles_where_the_first_read_moves_creation_times() {
 #[test]
 fn gh1033_a_source_replaced_at_the_end_of_its_witness_keeps_its_draft() {
     for wsl in [false, true] {
-        tine_store::test_host_probes::answer_windows_stamps(wsl);
+        tine_files::stamp::windows_stamps::enable(wsl);
         let mut f = relaunched_after_a_crash_before_the_receiver_published();
         assert_eq!(f.save("c.md"), Outcome::Published);
         assert_eq!(f.save("b.md"), Outcome::Published);
@@ -126,7 +126,7 @@ fn gh1033_a_source_replaced_at_the_end_of_its_witness_keeps_its_draft() {
 #[test]
 fn gh1033_a_replaced_receiver_is_not_durable() {
     for wsl in [false, true] {
-        tine_store::test_host_probes::answer_windows_stamps(wsl);
+        tine_files::stamp::windows_stamps::enable(wsl);
         let mut f = nested_pair();
         assert!(f.host.fs.durable_page("c.md"), "wsl={wsl}");
         let path = f.graph.join("c.md");

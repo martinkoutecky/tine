@@ -195,7 +195,7 @@ impl Store {
         let selection = match self.journal_day_path(day, depth)? {
             DayPath::File(id) if matches!(depth, DayDepth::Claim) => {
                 #[cfg(feature = "test-faults")]
-                tine_base::cost_counters::stamp_by_path();
+                tine_base::cost_counters::stamp_by_path(true);
                 match fs::symlink_metadata(self.graph.root.join(id.as_str())) {
                     Ok(metadata) if metadata.is_file() => DaySelection::Claim(id),
                     Ok(_) => DaySelection::Unavailable,
@@ -291,7 +291,7 @@ impl Store {
                     let id = PageId::from(format!("{directory}/{stem}.{extension}").as_str());
                     let path = self.graph.root.join(id.as_str());
                     #[cfg(feature = "test-faults")]
-                    tine_base::cost_counters::stamp_by_path();
+                    tine_base::cost_counters::stamp_by_path(true);
                     match fs::symlink_metadata(&path) {
                         Ok(metadata) => {
                             paths.push((id, crate::watch::Stamp::from_metadata(&metadata)))

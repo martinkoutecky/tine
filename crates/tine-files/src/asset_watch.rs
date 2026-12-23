@@ -20,7 +20,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use crate::stamp::{self, FileStamp};
+use crate::stamp::FileStamp;
 
 /// Kind of observed asset change reported by [`AssetObserver::reconcile`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -165,8 +165,8 @@ impl AssetPending {
 
 fn stamp_asset_path(path: &Path) -> Option<FileStamp> {
     #[cfg(feature = "test-faults")]
-    tine_base::cost_counters::asset_stamp_by_path();
-    stamp::from_metadata(&fs::symlink_metadata(path).ok()?)
+    tine_base::cost_counters::stamp_by_path(false);
+    FileStamp::from_metadata(&fs::symlink_metadata(path).ok()?)
 }
 
 fn collect(root: &Path) -> (HashMap<PathBuf, FileStamp>, bool) {
@@ -214,7 +214,7 @@ fn collect(root: &Path) -> (HashMap<PathBuf, FileStamp>, bool) {
                 match entry
                     .metadata()
                     .ok()
-                    .and_then(|metadata| stamp::from_metadata(&metadata))
+                    .and_then(|metadata| FileStamp::from_metadata(&metadata))
                 {
                     Some(stamp) => {
                         files.insert(path, stamp);

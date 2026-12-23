@@ -387,8 +387,11 @@ fn gh811_times_that_move_during_the_publication_read_still_publish() {
         tine_store::test_host_probes::stamp_rev(&stamp),
         Some(&tine_store::FileRev::from_bytes(b"mine"))
     );
-    assert!(!stamp
-        .same_metadata(&tine_store::host_seam::Stamp::of_path(&f.graph.join("a.md")).unwrap()));
+    let now = fs::symlink_metadata(f.graph.join("a.md")).unwrap();
+    assert_ne!(
+        Some(stamp.with_rev(None)),
+        tine_store::host_seam::Stamp::from_metadata(&now)
+    );
 }
 
 /// The post-read stamp is no looser for a replacement: a sync client renames
@@ -458,7 +461,7 @@ fn replace_keeping_time(path: &Path, bytes: &[u8]) {
     drop(file);
     fs::rename(&delivered, path).unwrap();
     assert_eq!(fs::read(path).unwrap(), bytes);
-    tine_store::host_seam::Stamp::of_path(path).unwrap();
+    tine_files::stamp::FileStamp::from_metadata(&fs::symlink_metadata(path).unwrap()).unwrap();
     let copied = fs::metadata(path).unwrap().modified().unwrap();
     assert_eq!(copied, modified, "the volume keeps a copied time");
 }
@@ -470,7 +473,7 @@ fn replace_keeping_time(path: &Path, bytes: &[u8]) {
 #[cfg(unix)]
 #[test]
 fn gh1033_a_creation_time_the_first_read_moves_does_not_fail_a_save() {
-    tine_store::test_host_probes::answer_windows_stamps(true);
+    tine_files::stamp::windows_stamps::enable(true);
     let mut f = Fixture::new();
     for typed in ["- a bullet", "-"] {
         f.edit("a.md", typed);
@@ -511,7 +514,7 @@ fn assert_a_conflict_when_read(f: &mut Fixture) {
 #[test]
 fn gh1033_a_same_size_and_time_replacement_is_a_conflict_when_read() {
     for wsl in [false, true] {
-        tine_store::test_host_probes::answer_windows_stamps(wsl);
+        tine_files::stamp::windows_stamps::enable(wsl);
         let mut f = replaced_before_the_directory_sync(Fixture::new());
         assert_a_conflict_when_read(&mut f);
     }
@@ -522,7 +525,7 @@ fn gh1033_a_same_size_and_time_replacement_is_a_conflict_when_read() {
 #[test]
 fn gh1033_a_same_size_and_time_replacement_keeps_the_save_across_a_relaunch() {
     for wsl in [false, true] {
-        tine_store::test_host_probes::answer_windows_stamps(wsl);
+        tine_files::stamp::windows_stamps::enable(wsl);
         let f = replaced_before_the_directory_sync(Fixture::new()).cold_reopen();
         assert_eq!(f.host.pages["a.md"].buf, text("mine"), "wsl={wsl}");
         assert_eq!(fs::read(f.graph.join("a.md")).unwrap(), b"text");
@@ -537,7 +540,7 @@ fn gh1033_a_same_size_and_time_replacement_keeps_the_save_across_a_relaunch() {
 fn gh1033_a_moved_change_time_fails_a_save_only_without_file_ids() {
     use std::os::unix::fs::PermissionsExt;
     for (wsl, expected) in [(false, Outcome::Published), (true, Outcome::Uncertain)] {
-        tine_store::test_host_probes::answer_windows_stamps(wsl);
+        tine_files::stamp::windows_stamps::enable(wsl);
         let mut f = Fixture::new();
         f.edit("a.md", "mine");
         let (outcome, _) = save_around_directory_sync(&mut f, "a.md", |path| {

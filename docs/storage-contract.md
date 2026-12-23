@@ -602,8 +602,8 @@ Where file ids work it is not compared: other programs move it on NTFS without
 touching the text. A change time missing on either side is no difference: such a
 folder keeps the comparison of the stamps alone, a replacement of the same size and
 times passes there, and no save is refused for it. Unit cost: on Windows one handle
-query per publication or witness read, and without file ids one more query there and one
-open with two queries per check, for 1 and 60 blocks alike (counted from the code).
+query per publication and two per source witness, and without file ids one more query with
+each and one open with two queries per check, for 1 and 60 blocks alike (counted from the code).
 Publication-stamp capture after rename can itself race
 with external substitution; weak/reused stamps and a substitution restored
 between sync and the final probe remain residuals. Android's directory debt remains

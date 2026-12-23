@@ -994,10 +994,6 @@ fn public_paths_are_only_inputs_and_handoffs() {
             "the checked assets folder, an OS path tine-pagehost's restore writes under",
         ),
         (
-            "watch::Stamp::of_path",
-            "OS metadata stamp of a host-held file path",
-        ),
-        (
             "watch::directory_identity",
             "OS directory identity for tine-pagehost custody witness chains",
         ),

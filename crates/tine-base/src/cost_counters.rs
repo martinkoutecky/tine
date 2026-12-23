@@ -738,11 +738,6 @@ pub fn transaction_rewrite() {
 pub fn store_read() {
     STORE_READS.fetch_add(1, Ordering::Relaxed);
 }
-pub fn asset_stamp_by_path() {
-    if !on_watcher() {
-        ASSET_STAMPS_BY_PATH.fetch_add(1, Ordering::Relaxed);
-    }
-}
 pub fn listing_stamp() {
     if !on_watcher() {
         LISTING_STAMPS.fetch_add(1, Ordering::Relaxed);
@@ -753,12 +748,16 @@ pub fn asset_listing_stamp() {
         ASSET_LISTING_STAMPS.fetch_add(1, Ordering::Relaxed);
     }
 }
-pub fn stamp_by_path() {
-    if on_watcher() {
-        WATCHER_STAMPS_BY_PATH.fetch_add(1, Ordering::Relaxed);
-        return;
-    }
-    STAMPS_BY_PATH.fetch_add(1, Ordering::Relaxed);
+/// A file stamped by its path: a page (`graph_text`) or an asset, whose
+/// stamps on the watcher are not counted.
+pub fn stamp_by_path(graph_text: bool) {
+    let counter = match (graph_text, on_watcher()) {
+        (true, true) => &WATCHER_STAMPS_BY_PATH,
+        (true, false) => &STAMPS_BY_PATH,
+        (false, true) => return,
+        (false, false) => &ASSET_STAMPS_BY_PATH,
+    };
+    counter.fetch_add(1, Ordering::Relaxed);
 }
 pub fn readdir() {
     READDIR.fetch_add(1, Ordering::Relaxed);
