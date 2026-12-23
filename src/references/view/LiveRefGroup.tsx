@@ -1,13 +1,13 @@
 import { liveResultRow, resultRow } from "../../query/queryResultIdentity";
 import { For, Show, batch, createEffect, createMemo, createSignal, createUniqueId, on, onCleanup, onMount, untrack, useContext, type JSX, type Signal } from "solid-js";
 import { nearestAncestors } from "../../render/blockTrail";
-import { ownSelectionSurface, takeTextPress, topSelected, bindLiveOutlineSelection, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, registerOutlineBlankZone, clearResultFolds, copiesIn, embedView, fileView, folded, resultView, type FoldView, registerQueryResultFold, type QueryResultList } from "../../actions";
+import { ownSelectionSurface, topSelected, bindLiveOutlineSelection, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, registerOutlineBlankZone, clearResultFolds, copiesIn, embedView, fileView, folded, resultView, type FoldView, registerQueryResultFold, type QueryResultList } from "../../actions";
 import { createGraphResource } from "../../graphResource";
 import { backend, readOr } from "../../interface";
 import { graphOwner, latestOwner } from "../../owned";
 import { admitRead, beginPageHeaderEdit, captureEditInstance, blockPageReadOnly, collapseEpochOf, ensurePageLoaded, formatForBlock, loadedPage, outlineKnown, pinPageNearViewport, sourceFormatForPage, node as docNode, pageOpening, promotePagePreamble, pageInstanceGeneration, noticeChangedResults, editingId, startEditing } from "../../document";
 import { loadSourcePage } from "../../sourcePage";
-import { Block, BulletOpenContext, CollapseSurfaceContext, EmbedNavExitContext, OutlineScopeContext, RefBlocks, SurfaceContext, detectMacro, AncestorCrumb, BlockList, instanceOwnerOf, renderedClickOffset } from "../../render";
+import { Block, BulletOpenContext, CollapseSurfaceContext, EmbedNavExitContext, OutlineScopeContext, RefBlocks, SurfaceContext, detectMacro, AncestorCrumb, BlockList } from "../../render";
 import { inPageFindOpen, openPageProps } from "../../ui";
 import { isBlockEmbedMacro } from "../../render/blockParts";
 import { observeNear, trackNear, unobserveNear } from "../../lazyObserve";
@@ -469,14 +469,10 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
   // on it opens the live row that takes the copy's place, unless the user has
   // pressed, typed, scrolled or selected text since. The browser keeps the press:
   // it ends the editing the press leaves, whether or not the row opens.
-  const [heldPress, setHeldPress] = createSignal<{ row: string; block: BlockDto; offset: number; current: () => boolean }>();
-  const holdPress = (event: MouseEvent, row: string, block: BlockDto): void => {
-    if (!readyResource.loading || !takeTextPress(event, "copy")) return;
-    const content = (event.currentTarget as Element).querySelector<HTMLElement>(".block-content");
-    const format = sourceFormat();
-    const offset = content && format ? renderedClickOffset(content, block.raw, format, event) : null;
+  const [heldPress, setHeldPress] = createSignal<{ row: string; block: BlockDto; openIn: (row: Element) => void; current: () => boolean }>();
+  const holdPress = (row: string, block: BlockDto, openIn: (row: Element) => void): void => {
     const left = captureEditInstance(); // find in page keeps that edit through the blur
-    setHeldPress({ row, block, offset: offset ?? block.raw.length, current: () => editingId() === null || left() });
+    setHeldPress({ row, block, openIn, current: () => editingId() === null || left() });
   };
   createEffect(() => {
     const press = heldPress(), host = props.geometryHost();
@@ -493,7 +489,7 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
     if (readyResource.loading) return;
     untrack(() => {
       drop();
-      const { row, block, offset, current } = press;
+      const { row, block, openIn, current } = press;
       if (!current() || !liveRow(row) || !liveResultRow(resultRow(props, block)) || blockPageReadOnly(block.id)) return;
       // A block can stand twice in one group (a match under another match): open the pressed row's copy.
       const outermost = (el: Element): Element => {
@@ -502,8 +498,7 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
       };
       const pressed = [...host.querySelectorAll<HTMLElement>(".ls-block")].find(el =>
         el.dataset.blockId === block.id && (outermost(el) as HTMLElement).dataset.blockId === row);
-      const owner = pressed && instanceOwnerOf(pressed);
-      if (owner) startEditing(block.id, offset, owner);
+      if (pressed) openIn(pressed);
     });
   });
   const grouping = createMemo(() => {
@@ -822,12 +817,12 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
                           // capped copy; edits only ever reach the live block.
                           ? <RefBlocks blocks={[readOnlyRow(d())]} page={props.page} pageKind={props.kind} path={props.path}
                               sourceFormat={sourceFormat()} readOnly pageBody onOpenBlock={props.onOpenBlock}
-                              onPress={(event, block) => holdPress(event, id, block)} />
+                              onPress={readyResource.loading ? (block, openIn) => holdPress(id, block, openIn) : undefined} />
                           : <RefBlocks blocks={[readOnlyRow(d())]} page={props.page} pageKind={props.kind} path={props.path}
                               sourceFormat={sourceFormat()} pageBody={props.surface === "embed"} localFolds={props.surface === "embed"}
                               readOnly={!d().page_property && !liveNode(id)}
                               stamp={props.stamp}
-                              onPress={(event, block) => holdPress(event, id, block)}
+                              onPress={readyResource.loading ? (block, openIn) => holdPress(id, block, openIn) : undefined}
                               onEditPreamble={d().page_preamble ? () => { void editPreamble(d()); } : undefined}
                               onEditPageProperties={(event) => { void editPageProperties(event); }} />}
                     </Show>

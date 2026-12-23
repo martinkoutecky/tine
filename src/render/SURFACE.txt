@@ -27,7 +27,6 @@ createQueryFold  # why: moved with macroFold.ts to its owner, named by actions; 
 detectMacro
 embedHostSource  # why: moved with macroFold.ts to its owner, named by actions; batch/unit-finish-19a-moves
 installRenderSlots  # why: shell installs feature and editor slots once at window start; batch/unit-finish-19a-render
-instanceOwnerOf  # why: a press on a result row's copy opens the editor in the row that takes its place; batch/query-first-click
 locateRenderedSelection  # why: toolbar, Delete and Comment share the rendered selection locator; batch-rendered-selection
 previewItems  # why: CM6 consumes shown ranges and glyphs together; batch-crate-render-R56h
 renderBlocks

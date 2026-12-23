@@ -13,7 +13,7 @@ import { OpeningText } from "./OpeningText";
 import { AstBody } from "./body";
 import { QueryLocationContext, queryBlockLocation, queryPageLocation } from "./queryLocation";
 import { BlockRenderBoundary } from "./BlockRenderBoundary";
-import { blockWritable, formatForPage, node as docNode, resolveBlockRef, setCollapsed } from "../document";
+import { blockWritable, formatForPage, node as docNode, resolveBlockRef, setCollapsed, startEditing } from "../document";
 import { loadSourcePage } from "../sourcePage";
 import { graphOwner } from "../owned";
 import { linkAuxClick, linkMouseDown, open, whereOf, type OpenTarget } from "../navigation";
@@ -21,6 +21,7 @@ import { authored, fromRow } from "../names";
 import { PagePropertyValue } from "./PagePropertyValue";
 import { PropertyKey, visiblePageProperties } from "./PropertyKey";
 import { PropertyRows } from "./PropertyRows";
+import { instanceOwnerOf, renderedClickOffset } from "./renderedSelection";
 import { slots } from "./slots";
 import { inspectBeginQuery } from "./beginQuery";
 import { SourceTaskCheckbox } from "./SourceTaskCheckbox";
@@ -35,6 +36,7 @@ import { MeasuredContentWindow } from "./MeasuredContentWindow";
 import { createBulletHistory } from "../seen/bulletHistory";
 
 const MAX_REF_BLOCK_DEPTH = 64;
+type CopyPress = (block: BlockDto, openIn: (row: Element) => void) => void;
 
 // `page`/`pageKind` (where these blocks live) are threaded through so a
 // shift-click can open the block live in the sidebar.
@@ -50,8 +52,9 @@ export function RefBlocks(props: {
    *  (the caller owns the source page's edit path). Absent: read-only row. */
   onEditPageProperties?: (event: MouseEvent) => void;
   onEditPreamble?: () => void;
-  /** A press on an ordinary row; the caller takes it or leaves it to the browser. */
-  onPress?: (event: MouseEvent, block: BlockDto) => void;
+  /** A text press on an ordinary row, which has no editor. `openIn` starts the edit at the
+   *  pressed caret in the live row (`.ls-block`) of the same block. The browser keeps the press. */
+  onPress?: CopyPress;
   stamp?: string;
   readOnly?: boolean;
   /** Hover previews share the source's fold (GH #748). Unwritable or missing
@@ -76,7 +79,7 @@ function RefBlocksAtDepth(props: {
   depth?: number;
   onEditPageProperties?: (event: MouseEvent) => void;
   onEditPreamble?: () => void;
-  onPress?: (event: MouseEvent, block: BlockDto) => void;
+  onPress?: CopyPress;
   readOnly?: boolean;
   pageBody?: boolean;
   localFolds?: boolean;
@@ -117,7 +120,7 @@ function RefBlock(props: {
   sourceFormat: Format | null;
   onEditPageProperties?: (event: MouseEvent) => void;
   onEditPreamble?: () => void;
-  onPress?: (event: MouseEvent, block: BlockDto) => void;
+  onPress?: CopyPress;
   readOnly?: boolean;
   pageBody?: boolean;
   localFolds?: boolean;
@@ -281,7 +284,14 @@ function RefBlock(props: {
           </span>
         </div>
         <div class="block-content-wrapper" onMouseDown={(event) => {
-          if (!props.block.page_property && !props.block.page_preamble) props.onPress?.(event, props.block);
+          const { block, sourceFormat: format, onPress } = props;
+          if (!onPress || block.page_property || block.page_preamble || !takeTextPress(event, "copy")) return;
+          const content = event.currentTarget.querySelector<HTMLElement>(".block-content");
+          const offset = (content && format ? renderedClickOffset(content, block.raw, format, event) : null) ?? block.raw.length;
+          onPress(block, row => {
+            const owner = instanceOwnerOf(row);
+            if (owner) startEditing(block.id, offset, owner);
+          });
         }}>
           <BlockRenderBoundary raw={props.block.raw} onOpen={() => {
               if (props.block.page_preamble) open(pageTarget());
