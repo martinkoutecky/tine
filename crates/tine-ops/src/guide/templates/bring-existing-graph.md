@@ -13,7 +13,7 @@ icon:: 📂
 	- Use **Up/Down** to choose a graph, **Home/End** to reach the first or last, and **Enter** to open it in this window. On desktop, **Shift+Enter** opens it in a new window. **Tab** reaches each graph's actions, including **Remove from this list**, which leaves its files untouched, plus **Open graph…** and **New graph…**.
 	- What you should see: after Enter, the sidebar shows the chosen graph's name and its pages replace the previous graph's pages.
 - ## Create a new graph
-	- Choose **Create a new graph** on Welcome, or **New graph…** in the sidebar graph menu. Choose its parent folder on desktop or iOS; Android uses its default graph location.
+	- Choose **Create a new graph** on Welcome, or **New graph…** in the sidebar graph menu. Choose its parent folder on desktop or iOS. On Android, Tine asks for file access and proposes your Documents folder; the name prompt shows the folder, and **Choose another location** changes it. Without file access, Tine offers its own app storage, after saying what that means. Where your notes are on Android, and what an uninstall deletes, is in [[Reference/Platforms and mobile]].
 	- Enter a **Graph name**. Tine suggests the first unused name: `notes`, `notes-2`, `notes-3`, and so on. The graph is always a child folder of that name, even when the parent is empty. Cancel creates nothing.
 	- An existing empty child folder can be used. A nonempty folder is refused without replacing its files; the name prompt stays open so you can choose another name. Names must be one portable folder name, without path separators, Windows device names, invalid characters, or a trailing dot or space.
 	- A Windows device name such as `CON` is also refused with an extension, even with spaces before the extension (`CON .notes`).

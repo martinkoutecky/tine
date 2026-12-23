@@ -15,6 +15,33 @@ const PLUGIN_IDENTIFIER: &str = "page.tine.app";
 pub(crate) struct GraphFolderPickResult {
     status: String,
     path: Option<String>,
+    /// Android deletes this folder when some app is uninstalled, so no new graph goes there.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(test, ts(as = "Option<bool>", optional))]
+    removed_with_app: bool,
+}
+
+/// Where Tine proposes to put a new graph on Android.
+#[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub(crate) struct NewGraphParent {
+    path: String,
+    /// File access was refused, so this is the app's private directory: no other
+    /// app can read it and Android deletes it with the app.
+    in_app_storage: bool,
+}
+
+/// Whether Android deletes `path` with the app that owns it: anything at or
+/// below `Android/data`, `Android/media` or `Android/obb` of a shared volume. Pure.
+#[cfg(any(target_os = "android", test))]
+fn removed_with_app(path: &str) -> bool {
+    let names: Vec<&str> = path.split('/').filter(|name| !name.is_empty()).collect();
+    names.windows(2).any(|pair| {
+        pair[0].eq_ignore_ascii_case("Android")
+            && ["data", "media", "obb"]
+                .iter()
+                .any(|owned| pair[1].eq_ignore_ascii_case(owned))
+    })
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -56,10 +83,52 @@ pub(crate) struct AndroidFolderPicker<R: Runtime>(PluginHandle<R>);
 #[cfg(target_os = "android")]
 impl<R: Runtime> AndroidFolderPicker<R> {
     fn pick_graph_folder(&self) -> Result<GraphFolderPickResult, String> {
+        let mut picked = self.call("pickGraphFolder")?;
+        picked.removed_with_app = picked.path.as_deref().is_some_and(removed_with_app);
+        Ok(picked)
+    }
+
+    fn call(&self, command: &str) -> Result<GraphFolderPickResult, String> {
         self.0
-            .run_mobile_plugin("pickGraphFolder", ())
+            .run_mobile_plugin(command, ())
             .map_err(|e| e.to_string())
     }
+}
+
+/// Ask the user for file access and answer where a new graph goes: the shared
+/// Documents folder, or the app's private directory when access is refused.
+/// Creates that parent folder when it is missing; waits for the user.
+#[cfg(target_os = "android")]
+#[tine_interface::command]
+pub(crate) async fn request_graph_parent<R: Runtime>(
+    app: AppHandle<R>,
+    picker: State<'_, AndroidFolderPicker<R>>,
+) -> Result<NewGraphParent, String> {
+    let shared = picker.call("requestGraphParent")?.path;
+    let in_app_storage = shared.is_none();
+    let dir = match shared {
+        Some(path) => std::path::PathBuf::from(path),
+        None => app
+            .path()
+            .app_data_dir()
+            .map_err(|e| format!("couldn't resolve app data dir: {e}"))?,
+    };
+    std::fs::create_dir_all(&dir).map_err(|e| format!("couldn't create {}: {e}", dir.display()))?;
+    Ok(NewGraphParent {
+        path: dir.display().to_string(),
+        in_app_storage,
+    })
+}
+
+#[cfg(any(
+    target_os = "linux",
+    target_os = "macos",
+    target_os = "windows",
+    target_os = "ios"
+))]
+#[tine_interface::command]
+pub(crate) async fn request_graph_parent() -> Result<NewGraphParent, String> {
+    Err("Only Android proposes a folder for a new graph".to_string())
 }
 
 #[cfg(target_os = "android")]
@@ -104,7 +173,28 @@ pub(crate) fn init<R: Runtime>() -> TauriPlugin<R> {
 
 #[cfg(test)]
 mod tests {
-    use super::GraphFolderPickResult;
+    use super::{removed_with_app, GraphFolderPickResult};
+
+    #[test]
+    fn folders_android_deletes_with_an_app_are_told_from_the_users_own() {
+        for app_owned in [
+            "/storage/emulated/0/Android/media/page.tine.app",
+            "/storage/emulated/0/Android/data/page.tine.app/files/notes",
+            "/storage/1A2B-3C4D/android/Media",
+            "/storage/emulated/0/Android/obb/",
+        ] {
+            assert!(removed_with_app(app_owned), "{app_owned}");
+        }
+        for own in [
+            "/storage/emulated/0/",
+            "/storage/emulated/0/Documents",
+            "/storage/emulated/0/Android",
+            "/storage/emulated/0/Notes/Android phones/data",
+            "/storage/1A2B-3C4D/media",
+        ] {
+            assert!(!removed_with_app(own), "{own}");
+        }
+    }
 
     #[test]
     fn native_folder_pick_serializes_the_path_key_even_on_cancellation() {

@@ -42,6 +42,7 @@ graph-page-already-exists-merge-into = Page “{ $to }” already exists. Merge 
 graph-couldn-t-open-the-folder-picker = Couldn't open the { $platform } folder picker. ({ $error })
 graph-tine-needs-a-folder-on-the-device-s = Tine needs a folder on the device's own storage. This provider folder can't be opened directly. Use your provider's sync-to-local-folder feature, then pick that local folder in Open graph.
 graph-grant-all-files-access-for-tine-then = Grant "All files access" for Tine, then tap Open again.
+graph-new-graph-folder-removed-with-app = Nothing was created. Android deletes that folder when the app it belongs to is uninstalled. Choose another folder, for example Documents or a new one.
 graph-choose-a-folder-inside-on-my-iphone = Choose a folder inside On My iPhone → { $app } or iCloud Drive → { $app }. Other apps' folders and Files providers aren't supported yet.
 # $error is an untranslated diagnostic from the operating system or backend.
 graph-couldn-t-prepare-the-icloud-location = Couldn't prepare the iCloud location. ({ $error })
