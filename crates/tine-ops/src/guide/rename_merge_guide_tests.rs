@@ -45,7 +45,7 @@ fn rename_merge_and_journal_rename_proposals_are_documented_in_the_bundled_guide
         "Renaming a page to an alias it declares itself is one step",
         "a day cannot be renamed, and no rename respells one",
         "A rename also updates a plainly spelled link to the page's own file",
-        "a block already has both the old and the new property, the rename is refused",
+        "a block already has both the old and the new property and the new name would be written there, the rename is refused",
         "name the page that remains (`Machine Learning`)",
         "`ML notes/x` becomes `Machine Learning/x`",
         "inside its own namespace that is already used",
