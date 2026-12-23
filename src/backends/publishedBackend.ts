@@ -288,8 +288,8 @@ export function publishedBackend(load: () => Promise<{ name: string; read: Graph
       return result.meta;
     },
     async captureReceipt() { return "pending" as const; },
-    async defaultGraphParent() {
-      return "";
+    async requestGraphParent() {
+      return { path: "", in_app_storage: false };
     },
     async conflictInventory() {
       return { sync_conflicts: [], vcs_markers: [], queue: [] };

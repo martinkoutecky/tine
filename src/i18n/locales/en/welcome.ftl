@@ -9,6 +9,7 @@ welcome-try-again = Try again
 welcome-copy-details = Copy details
 welcome-nothing-was-changed-on-disk-you-can = Nothing was changed on disk. You can also open another graph below.
 welcome-on-iphone-and-ipad-graphs-can-live = On iPhone and iPad, graphs can live in On My iPhone → { $app } or iCloud Drive → { $app }. Other apps' folders (such as Logseq's) and Files providers aren't supported yet.
+welcome-android-new-graph-folder = A new graph goes into a normal folder, so your notes stay on the device if you uninstall Tine. Android first asks you to allow file access.
 welcome-open-an-existing-graph = Open an existing graph
 welcome-point-tine-at-a-logseq-graph-folder = Point Tine at a Logseq graph folder you already have.
 welcome-create-a-new-graph = Create a new graph

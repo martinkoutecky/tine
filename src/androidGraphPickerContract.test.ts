@@ -11,3 +11,32 @@ it("GH #630 sends an unresolved folder as a typed status through the existing Ru
   expect(bridge).toContain("status: String");
   expect(bridge).toContain("run_mobile_plugin");
 });
+
+it("asks for file access before anything else on every supported Android version", () => {
+  const plugin = readFileSync(new URL("../src-tauri/gen/android/app/src/main/java/page/tine/app/GraphFolderPickerPlugin.kt", import.meta.url), "utf8");
+  const allowed = plugin.slice(plugin.indexOf("private fun fileAccessAllowed()"));
+  expect(allowed.slice(0, allowed.indexOf("\n  }"))).toMatch(/isExternalStorageManager\(\)[\s\S]*getPermissionState\(STORAGE\)/);
+  // Every command goes through the question, and only an allowed one proceeds.
+  expect(plugin.match(/@Command\s+fun \w+\(invoke: Invoke\)[^\n]*/g)).toEqual([
+    "@Command\n  fun pickGraphFolder(invoke: Invoke) = withFileAccess(invoke)",
+    "@Command\n  fun requestGraphParent(invoke: Invoke) = withFileAccess(invoke)",
+  ]);
+  expect(plugin).toMatch(/private fun proceed\(invoke: Invoke\) \{\s+if \(!fileAccessAllowed\(\)\) \{\s+resolveStatus\(invoke, "permission-needed"\)/);
+  expect(plugin).toContain("Manifest.permission.WRITE_EXTERNAL_STORAGE");
+  expect(plugin).toContain('requestPermissionForAlias(STORAGE, invoke, "storagePermissionResult")');
+});
+
+it("asks Android to offer keeping the app's data when Tine is uninstalled", () => {
+  const manifest = readFileSync(new URL("../src-tauri/gen/android/app/src/main/AndroidManifest.xml", import.meta.url), "utf8");
+  const application = manifest.slice(manifest.indexOf("<application"), manifest.indexOf("<activity"));
+  expect(application).toContain('android:hasFragileUserData="true"');
+});
+
+it("shows notices above the Welcome screen and the new-graph dialog", () => {
+  const app = readFileSync(new URL("./styles/app.css", import.meta.url), "utf8");
+  const welcome = readFileSync(new URL("./styles/pdf-workspace.css", import.meta.url), "utf8");
+  const above = Number(app.match(/:has\(\.welcome-overlay, \.graph-name-overlay\) \.toast-stack \{ z-index: (\d+);/)?.[1]);
+  const overlay = Number(welcome.match(/\.welcome-overlay \{[^}]*?z-index: (\d+);/)?.[1]);
+  expect(above).toBeGreaterThan(overlay);
+  expect(above).toBeGreaterThan(Number(app.match(/\.graph-name-overlay \{ z-index: (\d+);/)?.[1]));
+});

@@ -5,10 +5,11 @@ import { listen, newResizeObserver, viewportOf } from "../windowRealm";
 import { trackSelectionToolbarHeight } from "../base/dom";
 
 /** Desktop selection toolbar placement (UI-SEL-TOOLBAR): above the selection's
- * first line, below its last when there is no room, clamped to the pane and
+ * first line, below its last when there is no room, starting where the selection
+ * starts, clamped to the pane and
  * below a sticky seen notice. `active` is false on touch or with no selection. */
 export function selectionToolbarPlacement(editor: () => HTMLElement | undefined, active: () => boolean,
-  selection?: () => { first: { top: number; bottom: number }; last: { top: number; bottom: number } } | null) {
+  selection?: () => { first: { top: number; bottom: number; left: number }; last: { top: number; bottom: number } } | null) {
   let toolbarRef: HTMLDivElement | undefined;
   const position = () => {
     const ref = editor();
@@ -31,7 +32,9 @@ export function selectionToolbarPlacement(editor: () => HTMLElement | undefined,
     const size = toolbar.getBoundingClientRect();
     const above = line.top - size.height - 4;
     const top = Math.max(topEdge, Math.min(above >= topEdge ? above : end.bottom + 4, bottomEdge - size.height));
-    const left = Math.max(leftEdge, Math.min(box.left, rightEdge - size.width));
+    // `box` is the fallback where the engine gives no caret geometry.
+    const start = getComputedStyle(ref).direction === "rtl" ? line.left - size.width : line.left;
+    const left = Math.max(leftEdge, Math.min(start, rightEdge - size.width));
     const parent = toolbar.offsetParent as HTMLElement | null;
     const origin = parent?.getBoundingClientRect();
     toolbar.style.top = `${top - (origin?.top ?? 0) + (parent?.scrollTop ?? 0) - (parent?.clientTop ?? 0)}px`;

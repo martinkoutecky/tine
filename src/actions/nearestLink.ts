@@ -26,7 +26,7 @@ export interface NearestLink {
 
 import { parseBlock, blockRegions } from "../text/parse";
 import { nested_reference_ranges } from "../interface/wasm/lsdoc_wasm.js";
-import { fileNameFormat, linkTargetName, labelText } from "../text";
+import { fileNameFormat, linkTargetName, labelText, nestedRef } from "../text";
 import { utf8ToUtf16Cursor } from "../text/utf16Cursor";
 import type { Block, Inline, ListItem, Format } from "../text/ast";
 import { localTarget } from "../names";
@@ -78,8 +78,11 @@ function collectCandidates(candidates: NearestLink[], blocks: Block[], text: str
   };
   const inlines = (nodes: readonly Inline[]) => {
     for (const inline of nodes) {
-      if (inline.k === "tag") consider(inline, "tag", labelText(inline.children, "bare"));
-      else if (inline.k === "link" && !inline.image) {
+      if (inline.k === "tag") {
+        const nested = nestedRef(inline.children);
+        consider(inline, "tag", nested?.name ?? labelText(inline.children, "bare"));
+        if (nested) inlines(inline.children);
+      } else if (inline.k === "link" && !inline.image) {
         const url = inline.url;
         if (url.type === "page_ref" || url.type === "search" || url.type === "file") {
           const name = linkTargetName(inline, format === "org");

@@ -146,7 +146,7 @@ const NON_DURABLE_BACKEND_METHODS = new Set([
   "createGraphVerification", "cancelGraphVerification", "onGraphVerificationProgress",
   "graphBindingGeneration", "inspectGraphAccess", "loadGraph", "openGraphWindow", "startupGraphPath",
   "captureTarget", "bindCaptureGraph", "captureReceipt", "listKnownGraphs", "revealKnownGraph", "appPlatform", "listInstalledPlugins",
-  "readPluginEntry", "verifyPluginRegistry", "loadPluginRegistryCache", "defaultGraphParent", "suggestGraphName",
+  "readPluginEntry", "verifyPluginRegistry", "loadPluginRegistryCache", "requestGraphParent", "suggestGraphName",
   "closeGraphWindow", "trayApply", "openDevtools", "pageInventory", "nameSnapshot", "writtenProposal", "publishedPage", "pageModified", "pageBacklinkCounts", "journalDay", "journalFeedPage", "journalContentDays",
   "getPage", "resolvePage", "pageAliasGroup", "renameWouldChange", "renameOffer",
   // The page host's reads and controls: opening a page takes custody and writes
