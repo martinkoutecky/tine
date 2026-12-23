@@ -1020,8 +1020,11 @@ impl PageHost {
         self.open_file(session, id, page, name, None)
     }
 
-    /// Open an admitted physical file, or revalidate a day proposal under the
-    /// same writer that establishes host custody of its vacant path.
+    /// Open the day `page` was proposed for: the proposal, revalidated under the
+    /// writer that establishes host custody of its vacant path, or the one file
+    /// that took the day since the window read it. Its text then meets the
+    /// window's like any outside change; equal text too is a conflict at first,
+    /// until the next look at the file. Two files are refused by name.
     pub fn open_journal_proposal(
         &self,
         session: u64,
@@ -1029,7 +1032,12 @@ impl PageHost {
         page: &PageId,
         day: tine_names::Day,
     ) -> Result<Opened, PageRefusal> {
-        self.open_file(session, id, page, "", Some(day))
+        match self.open_file(session, id, page, "", Some(day)) {
+            Err(PageRefusal::DayFiles { files }) if files.len() == 1 => {
+                self.open_file(session, id, &files[0].as_str().into(), "", None)
+            }
+            opened => opened,
+        }
     }
 
     /// Verify that `(session, key)` is an active admitted slot in this host
@@ -1076,17 +1084,20 @@ impl PageHost {
             .shared
             .admission_writer(&self.store, move |writing, state| {
                 let proposal = if let Some(day) = proposal {
-                    Some(
-                        store
-                            .host_seam()
-                            .admit_journal_proposal(day, &spelling)
-                            .map_err(|error| PageRefusal::Failed {
-                                message: super::production::store_error_message(error),
-                            })?
-                            .ok_or_else(|| PageRefusal::Failed {
-                                message: "Journal destination changed before editing.".into(),
-                            })?,
-                    )
+                    let vacant = store
+                        .host_seam()
+                        .admit_journal_proposal(day, &spelling)
+                        .map_err(|error| PageRefusal::Failed {
+                            message: super::production::store_error_message(error),
+                        })?;
+                    Some(vacant.map_err(|files| match &files[..] {
+                        [] => PageRefusal::Failed {
+                            message: "Journal destination changed before editing.".into(),
+                        },
+                        files => PageRefusal::DayFiles {
+                            files: files.iter().map(|file| file.as_str().into()).collect(),
+                        },
+                    })?)
                 } else {
                     None
                 };

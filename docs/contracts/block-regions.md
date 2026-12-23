@@ -119,6 +119,11 @@ setting a new value refills every line in place, setting the shown value writes
 nothing, and clearing removes every line. A same-named line inside a quote, a
 list item, a box or code stays. `id` lines are never merged into one; a cell edits
 the one the format reads. A new line from a cell uses the column label.
+The parse the window gets names, with each field, the byte its value starts at
+(`block_text::visit_block_properties`), each `id` declaration on its own row; Find and Replace read that position and
+search for no equal text. The first drawn line of a PDF highlight is placed the
+same way (`render::authored::body_lines`). Where the position is not known, the
+text is found and not replaced.
 
 Where a block's title ends and its rows begin is lsdoc's headline node: its
 source span, mapped to raw by `tine_text::Positions`, the one parsed-to-stored conversion.

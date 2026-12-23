@@ -50,7 +50,7 @@ const PASS_THROUGH: Record<string, [number, string]> = {
   "src/actions/ContextMenu.tsx": [2, "page icon: clears/sets `tine.icon` or OG `icon` (PAGE_ICON_PROPERTIES, D-20261018-IC1)"],
   "src/sheet/FormulaEditor.tsx": [2, "`tine.formula.<name>` for the user's formula name"],
   "src/query/QueryMacro.tsx": [3, "query view keys from its `tine.*` writes table and displayPropertyPatch"],
-  "src/render/PageProps.tsx": [2, "the properties form writes the key the user typed"],
+  "src/render/PageProps.tsx": [3, "the properties form writes the key the user typed; the third site only shows a value it could not write, in the question before it is dropped and under Unsaved changes"],
   "src/query/QuerySheet.tsx": [1, "the query builder's property test names the user's key"],
   "src/query/QueryVocabularyPicker.tsx": [2, "the query builder's property test names the user's key"],
   "src/sheet/SheetTable.tsx": [2, "removes a `tine.formula.*` / `tine.fields` home key"],

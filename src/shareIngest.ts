@@ -2,10 +2,12 @@ import { createRoot, createEffect, on } from "solid-js";
 import { backend, isTauri } from "./interface";
 import { ShareReceipt } from "./nativeTineLinks";
 import { graphMeta } from "./graphSession";
-import { msg } from "./i18n";
+import { msg, type Msg } from "./i18n";
 import { bindingOwner } from "./owned";
 import { pushToast } from "./toasts";
 import { onAppReturn } from "./windowRealm";
+
+const say = (message: Msg, written: boolean) => pushToast(message, written ? "info" : "error");
 
 /** One pass over the inbox. Resolves when it finished; never rejects. */
 export async function ingestShares(): Promise<void> {
@@ -28,7 +30,7 @@ export async function ingestShares(): Promise<void> {
       }
       if (!owner() || outcome.kind === "refused") return;
       if (outcome.kind === "written" && outcome.reveal) reveal = outcome.receipt;
-      if (outcome.message) pushToast(msg(outcome.message), outcome.kind === "written" ? "info" : "error");
+      if (outcome.message) say(outcome.message, outcome.kind === "written");
     }
     if (reveal) await ShareReceipt.open(reveal);
   } catch (error) {

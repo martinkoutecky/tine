@@ -1,5 +1,14 @@
-import { SCHEMA_PROP_TYPES, SHEET_BUILTIN_FIELDS, fieldIdentity, firstFieldsByIdentity, isAggregateFn, isSheetBuiltinField, parseAuthoredFields, parseFields, schemaByIdentity, schemaScalar, sheetConfig, sheetConfigFromRaw, visitFieldSchema, type AggregateFn, type FieldId, type FieldSpec, type FieldType, type SheetConfig, type SheetView } from "../text";
-export { SCHEMA_PROP_TYPES, SHEET_BUILTIN_FIELDS, fieldIdentity, firstFieldsByIdentity, isSheetBuiltinField, parseAuthoredFields, parseFields, schemaByIdentity, sheetConfig, sheetConfigFromRaw, visitFieldSchema, type FieldSpec, type FieldType, type SheetConfig, type SheetView };
+import type { Format } from "../types";
+import { SCHEMA_PROP_TYPES, SHEET_BUILTIN_FIELDS, childrenSheetConfig, facetsOf, fieldIdentity, firstFieldsByIdentity, isAggregateFn, isSheetBuiltinField, parseAuthoredFields, parseFields, schemaByIdentity, schemaScalar, sheetConfig, visitFieldSchema, type AggregateFn, type FieldId, type FieldSpec, type FieldType, type SheetConfig, type SheetView } from "../text";
+export { SCHEMA_PROP_TYPES, SHEET_BUILTIN_FIELDS, childrenSheetConfig, fieldIdentity, firstFieldsByIdentity, isSheetBuiltinField, parseAuthoredFields, parseFields, schemaByIdentity, sheetConfig, visitFieldSchema, type FieldSpec, type FieldType, type SheetConfig, type SheetView };
+
+/** Sheet config straight from a block's raw text, through the ONE block-property
+ *  recognizer (`facetsOf`, lsdoc-backed + memoized) — never a second `key::` /
+ *  drawer line scanner here (a duplicate recognizer drifts: fence-awareness,
+ *  org drawer edge cases). */
+export function sheetConfigFromRaw(raw: string, format: Format): SheetConfig {
+  return sheetConfig(facetsOf(raw, format).properties);
+}
 
 export const TABLE_COLUMN_MAX_WIDTH = 1600;
 const TABLE_COLUMN_MIN_WIDTH = 64;

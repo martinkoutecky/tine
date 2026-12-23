@@ -337,16 +337,18 @@ export function closeQueryExport(): void { setQueryExportRequest(null); }
 
 export type PropsPanelScope = { kind: "page"; name: string } | { kind: "block"; id: string };
 /** The one open properties panel (GH #164) or null; page OR block scope despite the name (`name` = exact store page name, `id` = in-memory
- *  block id), at viewport x,y. open*Props replaces any open panel. `binding` = graph session at open: a graph switch closes the panel,
+ *  block id), at viewport x,y. open*Props leaves any open panel first (`leave`, set by the panel: false when the user keeps its unwritten text). `binding` = graph session at open: a graph switch closes the panel,
  *  and after a store reset or a reload of its page/block the panel refuses every write visibly and closes (PageProps.tsx writeOne).
  *  An unknown/unloaded block id or page opens a read-only notice, never an edit row. Nothing here persists; O(1). */
-export const [pagePropsPanel, setPagePropsPanel] = createSignal<{ scope: PropsPanelScope; x: number; y: number; binding: ReturnType<typeof captureBinding> } | null>(null);
-export function openPageProps(name: string, x: number, y: number) {
-  setPagePropsPanel({ scope: { kind: "page", name }, x, y, binding: captureBinding() });
+export const [pagePropsPanel, setPagePropsPanel] = createSignal<PropsPanel | null>(null);
+interface PropsPanel { scope: PropsPanelScope; x: number; y: number; binding: ReturnType<typeof captureBinding>; leave?: () => true | Promise<boolean> }
+function openPropsPanel(scope: PropsPanelScope, x: number, y: number) {
+  const next: PropsPanel = { scope, x, y, binding: captureBinding() };
+  const left = pagePropsPanel()?.leave?.() ?? true;
+  if (left === true) setPagePropsPanel(next); else void left.then((gone) => gone && setPagePropsPanel(next));
 }
-export function openBlockProps(id: string, x: number, y: number) {
-  setPagePropsPanel({ scope: { kind: "block", id }, x, y, binding: captureBinding() });
-}
+export const openPageProps = (name: string, x: number, y: number) => openPropsPanel({ kind: "page", name }, x, y);
+export const openBlockProps = (id: string, x: number, y: number) => openPropsPanel({ kind: "block", id }, x, y);
 export function closePageProps() {
   setPagePropsPanel(null);
 }
@@ -1405,6 +1407,7 @@ interface PageActions {
   share(page: string): void;
   switchGraph(): void;
   requestDailyJournalTemplate(date: Date): void;
+  dailyTemplate: () => string | null;
   pendingJournalTemplate: () => string | null;
   renameOrMergePage(from: string, to: string, target?: RenameTarget, refreshed?: (owner: Owner) => void,
     recovered?: (outcome: "renamed" | "merged") => void): Promise<RenameOutcome>;

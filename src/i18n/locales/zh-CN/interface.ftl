@@ -282,6 +282,12 @@ page-props-read-only = { $kind ->
 
 backup-restore-confirmation = 恢复 { $when } 的快照吗？{ "\u000A\u000A" }备份中的 { $files } 个文件会恢复到原位置。会先为当前状态创建快照，因此可以撤回。
 
+unsaved-recovery-state = { $state ->
+    [Saving] 正在保存
+    [Conflict] 冲突
+   *[other] 未保存
+    }
+
 unsaved-recovery-summary = { $count ->
     [one] { NUMBER($count, useGrouping: 0) } 个页面受影响。关闭前请检查或复制草稿。复制不会保存图谱。
    *[other] { NUMBER($count, useGrouping: 0) } 个页面受影响。关闭前请检查或复制草稿。复制不会保存图谱。

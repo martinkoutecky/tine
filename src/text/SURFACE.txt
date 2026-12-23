@@ -49,6 +49,7 @@ calcSource  # why: extract calc body shared by renderer and editor; batch-unit-w
 caretInDisplayMath
 caretInFence
 caretOnOpeningFence
+childrenSheetConfig  # why: the document and the sheets ask one place which sheet draws a block's children; batch/step-unsaved-text
 clearSeededFacets  # why: moved with facets.ts to its owner, named by document; batch-unit-finish-18b
 codeBodyEnd  # why: closed fence payload end shared by shown and codeFence; batch-unit-wrender-home
 codeFences
@@ -145,7 +146,6 @@ setFileNameFormat  # why: moved to its owner; batch/unit-finish-19a-moves
 setMarker
 setPriority
 sheetConfig  # why: moved to its owner; batch/unit-finish-19a-moves
-sheetConfigFromRaw  # why: moved to its owner; batch/unit-finish-19a-moves
 splitLogbook
 splitPagePreamble
 splitProps

@@ -9,6 +9,8 @@ document-read-refused = Couldn't read “{ $name }” from disk; your edits stay
 document-draft-refused = Couldn't keep a crash-recovery copy of “{ $name }”; your edits stay in the editor.
 document-save-refused = Couldn't save “{ $name }” — { $detail }
 document-save-twin = Couldn't save “{ $name }”: { $existing } is already this page. Your edits stay in the editor.
+# $files lists file paths, separated by commas.
+document-save-day-files = Couldn't save “{ $name }”: more than one file is this journal day ({ $files }). Your edits stay in the editor. Merge the files or delete the extra ones.
 document-save-undecodable = Couldn't save “{ $name }”: its file is not readable text. Your edits stay in the editor.
 # step is an unchanged diagnostic suffix naming a save operation and OS error.
 document-save-retrying = Couldn't save “{ $name }” yet{ $step }; Tine keeps trying and keeps a crash-recovery copy.

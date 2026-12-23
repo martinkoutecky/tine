@@ -10,7 +10,7 @@ export { BUILTIN_HIDE, FORM_MANAGED, HIDE_ALL, HIDE_ID, type HidePolicy, PAGE_PR
 export { AUTHOR_KEY, COMMENT_DATE_KEY, COMMENT_QUOTE_KEY, COMMENT_QUOTE_PREFIX_KEY, COMMENT_QUOTE_SUFFIX_KEY, COMMENT_RESOLVED_KEY, type QuoteSelector, authorOf, commentDateOf, commentEditorHide, isCommentBlock, isCommentPresentationKey, quoteSelectorOf, storedAuthorOf } from "./commentProperties";
 export { previewDate, resolveDateOrdinal } from "./dateExpr";
 export { fileNameFormat, linkTargetName, setFileNameFormat } from "./pageRefs";
-export { AGGREGATE_FNS, SCHEMA_PROP_TYPES, SHEET_BUILTIN_FIELDS, type AggregateFn, type AggregateSegment, type FieldId, type FieldSpec, type FieldType, type SheetConfig, type SheetView, decodeAggregateSegment, decodeFormulaExpr, fieldIdentity, firstFieldsByIdentity, isAggregateFn, isSheetBuiltinField, parseAuthoredFields, parseFields, schemaByIdentity, schemaScalar, sheetConfig, sheetConfigFromRaw, visitFieldSchema } from "./sheetConfig";
+export { AGGREGATE_FNS, SCHEMA_PROP_TYPES, SHEET_BUILTIN_FIELDS, type AggregateFn, type AggregateSegment, type FieldId, type FieldSpec, type FieldType, type SheetConfig, type SheetView, childrenSheetConfig, decodeAggregateSegment, decodeFormulaExpr, fieldIdentity, firstFieldsByIdentity, isAggregateFn, isSheetBuiltinField, parseAuthoredFields, parseFields, schemaByIdentity, schemaScalar, sheetConfig, visitFieldSchema } from "./sheetConfig";
 export { utf16ToUtf8ByteOffset, utf8ByteLength, utf8ByteToUtf16Offset } from "./utf16Cursor";
 export { OUTLINE_MAX_SOURCE_CHARS, type OutlineNode, fitsUnderDepthCap, parseOutline, pastedPlainBlocks } from "./outline";
 export { nextMarker, setMarker } from "./marker";

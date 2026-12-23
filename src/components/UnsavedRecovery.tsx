@@ -89,7 +89,7 @@ function RecoveryPanel(): JSX.Element {
       <p role="status">{message()}</p>
       <Show when={!looking() && report().complete && pages().length === 0}><p>{t("unsaved-recovery-no-pending-page-drafts-if-closing-still-fails")}</p></Show>
       <For each={pages()}>{(entry) => <section class="unsaved-recovery-entry">
-        <h3>{entry.name} — {entry.state}</h3>
+        <h3>{entry.name} — {t("unsaved-recovery-state", { state: entry.state })}</h3>
         <button class="settings-btn" type="button" onClick={() => {
           const kind = entry.page?.kind ?? "page";
           closeUnsavedRecovery();

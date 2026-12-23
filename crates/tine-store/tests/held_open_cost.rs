@@ -236,6 +236,71 @@ fn an_absent_day_stats_each_candidate_once_and_reads_only_existing_files() {
     assert_eq!(existing.preamble_reads + existing.store_reads, 0);
 }
 
+/// Opening a vacant day looks its names up once, under the writer; the only other stamp is the
+/// proposal's own path.
+#[test]
+fn a_vacant_day_open_looks_its_names_up_once() {
+    let _integration_guard = crate::exclusive_integration_lock();
+    let _case = CASE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut held = Held::new();
+    let day = tine_names::Day::from_ordinal(20261109).unwrap();
+    cost_counters::reset();
+    let read = tine_store::store::DayDepth::Read;
+    let (_, selection) = (held.store.journal_destination(day, read).unwrap()).into_selection();
+    let lookup = cost_counters::snapshot();
+    let tine_store::store::DaySelection::Proposed(page) = selection else {
+        panic!("November 9 is vacant");
+    };
+    let format = tine_config::date::JournalFormat::new(None, None);
+    let stems = format.accepted_stems(tine_config::date::JournalDate::from_ordinal(20261109));
+    assert!(lookup.stamps_by_path >= (stems.len() * 6) as u64);
+    held.id += 1;
+    cost_counters::reset();
+    let host = held.host.as_ref().unwrap();
+    host.open_journal_proposal(held.session, held.id, &page, day)
+        .unwrap();
+    held.answer();
+    let open = cost_counters::snapshot();
+    eprintln!("vacant day: lookup {lookup:?}; open {open:?}");
+    assert_eq!(open.stamps_by_path, lookup.stamps_by_path + 1);
+    assert_eq!(open.preamble_reads + open.full_reads, 0);
+}
+
+/// A day that two files took before the index saw them: the refusal names both from the same one
+/// look at the day's names, and stamps nothing else.
+#[test]
+fn an_occupied_day_open_looks_its_names_up_once() {
+    let _integration_guard = crate::exclusive_integration_lock();
+    let _case = CASE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let held = Held::new();
+    let day = tine_names::Day::from_ordinal(20261109).unwrap();
+    let read = tine_store::store::DayDepth::Read;
+    cost_counters::reset();
+    let (_, selection) = (held.store.journal_destination(day, read).unwrap()).into_selection();
+    let lookup = cost_counters::snapshot();
+    let tine_store::store::DaySelection::Proposed(page) = selection else {
+        panic!("November 9 is vacant");
+    };
+    let files = [page.as_str(), "pages/2026-11-09.md"];
+    fs::create_dir_all(held.root.join("journals")).unwrap();
+    for file in files {
+        fs::write(held.root.join(file), "- theirs\n").unwrap();
+    }
+    cost_counters::reset();
+    let host = held.host.as_ref().unwrap();
+    let refused = host.open_journal_proposal(held.session, held.id + 1, &page, day);
+    let open = cost_counters::snapshot();
+    let refused = serde_json::to_value(refused.err().expect("the day is taken")).unwrap();
+    assert_eq!(refused["files"], serde_json::json!(files));
+    eprintln!("occupied day: lookup {lookup:?}; open {open:?}");
+    assert_eq!(open.stamps_by_path, lookup.stamps_by_path);
+    assert_eq!(
+        (open.preamble_reads, open.full_reads),
+        (1, 0),
+        "the file under pages/ is asked once for its title"
+    );
+}
+
 #[test]
 fn an_unchanged_held_open_reads_no_file_and_asks_no_owner() {
     let _integration_guard = crate::exclusive_integration_lock();

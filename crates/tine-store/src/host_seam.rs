@@ -101,16 +101,20 @@ impl HostStore<'_> {
         self.0.disk_spelling(page)
     }
 
-    /// Admit a vacant journal proposal for `day` at `page` under the writer.
+    /// Admit a vacant journal proposal for `day` at `page` under the writer, or else
+    /// name the files that hold the day now, the day's page first.
     pub fn admit_journal_proposal(
         &self,
         day: Day,
         page: &PageId,
-    ) -> Result<Option<DayProposal>, StoreError> {
+    ) -> Result<Result<DayProposal, Vec<PageId>>, StoreError> {
         use crate::store::page_read::{DayDepth, DayPath};
-        Ok(match self.0.journal_day_path(day, DayDepth::Read)? {
-            DayPath::Proposed(path) if path == *page => Some(DayProposal { day, path }),
-            _ => None,
+        let files = self.0.day_files(day)?;
+        Ok(match self.0.journal_day_path(day, DayDepth::Claim)? {
+            DayPath::Proposed(path) if path == *page && files.is_empty() => {
+                Ok(DayProposal { day, path })
+            }
+            _ => Err(files),
         })
     }
 

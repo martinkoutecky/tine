@@ -478,15 +478,15 @@ function pageFields(text: string | null | undefined | string[], format: PropForm
 }
 
 /** Refill or clear every matching page row in place, or prepend a missing
- * field to the first part. O(total text). */
-export function pagePartsWithProperty(parts: string[], format: PropFormat, key: string, value: string | null): string[] {
+ * field to the first part. False: refused. O(total text). */
+export function pagePartsWithProperty(parts: string[], format: PropFormat, key: string, value: string | null): string[] | false {
   try {
     return JSON.parse(page_parts_with_property(JSON.stringify(parts), format === "org", key, value ?? undefined));
   } catch (error) {
     // The shared Rust edit refuses an invalid key/value or an unparseable header (and a parser
-    // trap lands here too): leave every part unchanged, so the caller writes nothing, and say so (I-9).
+    // trap lands here too): the caller writes nothing, and the user is told (I-9).
     reportUiFailure("page-property-edit", error);
-    return parts;
+    return false;
   }
 }
 

@@ -10,7 +10,7 @@ it("I-12: visible preorder belongs to document/tree.ts collect; find traversal t
   const find = read("src/inpageFind.ts");
   expect(find).not.toContain("const walk =");
   expect(find.match(/visit\(scope\.roots\)/g)).toHaveLength(1);
-  expect(find.match(/visit\(block\.children\)/g)).toHaveLength(1);
+  expect(find.match(/visit\(block\.children[,)]/g)).toHaveLength(1);
 });
 it("I-12: imported outline construction and deletion use the outline kernel. moves.ts and carry.ts write no block's page", () => {
   const blocks = read("src/document/edits/blocks.ts");

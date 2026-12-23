@@ -16,8 +16,7 @@ import type { BlockDto } from "../types";
 import { aggregate, AGGREGATE_LABELS, collectAggregateColumns } from "./aggregate";
 import { boardCardChips, boardGroupField, buildBoardColumns } from "./boardColumns";
 import { cellView, displayFieldValue } from "./cellPresentation";
-import { childrenSheetConfig } from "./childrenSheet";
-import { schemaByIdentity, sheetConfig } from "./config";
+import { childrenSheetConfig, schemaByIdentity, sheetConfig } from "./config";
 import { fieldLabel, isFormulaField, type FieldId } from "./fields";
 import {
   computeFormulaResults,

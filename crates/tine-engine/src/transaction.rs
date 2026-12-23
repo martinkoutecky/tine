@@ -2010,7 +2010,7 @@ mod day_index_tests {
                 .host_seam()
                 .admit_journal_proposal(day(), &PageId::from(PROPOSAL))
                 .unwrap()
-                .is_some());
+                .is_ok());
             fs::remove_file(dir.path().join(PAUSE)).unwrap();
             assert!(store.whole_graph().is_ok());
             check(&store, None);
@@ -2087,7 +2087,7 @@ mod day_index_tests {
             .host_seam()
             .admit_journal_proposal(day(), &id)
             .unwrap()
-            .is_none());
+            .is_err());
         assert_eq!(
             crate::check_creating_owner(&store, &id, None, Some(&proposal), None, None).unwrap(),
             Some(DATE.to_owned())

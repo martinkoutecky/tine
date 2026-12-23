@@ -4,7 +4,8 @@ import { fitsUnderDepthCap, parseOutline, type OutlineNode } from "../../text";
 import { type Format } from "../../types";
 import { bindingOwner, type Owner } from "../../owned";
 import { loadedPage, formatForPage, doc } from "../model";
-import { admitJournalDay, admitPageFile, journalAdmissionCurrent, reportPageLoadRefusal, type AdmittedJournalDay, type AdmittedPage } from "../workingSet";
+import { admitJournalDay, admitPageFile, reportPageLoadRefusal, type AdmittedJournalDay, type AdmittedPage } from "../workingSet";
+import { holdsDayDestination } from "../dayDestination";
 import { captureEmptyPage, queryBlockRaw } from "../convert";
 import { pageWritable } from "./properties";
 import { insertOutlineAfter, deleteBlock, ensureEmptyBlock } from "./blocks";
@@ -39,7 +40,8 @@ export async function appendToTodayJournal(
  *  and before anything is inserted, with the revision the loaded copy is based
  *  on (`null` when the day has no file yet); it may await (the share inbox
  *  persists its recovery record there) and returns false to stop without
- *  writing. A changed revision leaves the share pending for a new selection.
+ *  writing. The slot must still hold the day's file then, the proposal's own
+ *  first save included; which bytes it is based on is the page host's check.
  *  `inserted` receives the new
  *  root block ids as soon as they are in the store, before the flush. True
  *  only once the appended block reached disk (ADR 0073). */
@@ -50,7 +52,7 @@ export async function appendToSelectedJournalDay(
   inserted?: (ids: string[]) => void,
 ): Promise<boolean> {
   return captureOutlineInto(async () => target, parseOutline(markdown), inserted, async () => {
-    return journalAdmissionCurrent(target) && await arm(target.revision);
+    return holdsDayDestination(loadedPage(target.name), target.target) && await arm(baseRevFor(target.name) ?? null);
   });
 }
 
@@ -156,7 +158,7 @@ async function captureOutlineInto(
   // slot can be replaced by another file of the name (a path-pinned open of a
   // duplicate day) while the gate awaited. Named writes can use a slot that
   // was empty and got its own file during the gate.
-  if ("target" in target ? !journalAdmissionCurrent(target) : target.file !== null && (page.id || null) !== target.file) return false;
+  if ("target" in target ? !holdsDayDestination(page, target.target) : target.file !== null && (page.id || null) !== target.file) return false;
   const prior = new Set(page.roots);
   const placeholder = destinationPlaceholder(written);
   if (page.roots.length && !placeholder) {
