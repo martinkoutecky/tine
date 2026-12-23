@@ -8,7 +8,7 @@ import type { PageKind } from "./types";
 import { pageIdentityKey } from "./pageIdentity";
 import { parseJournalTitle } from "./journal";
 import { parserReady } from "./text/parse";
-import { NameIndex } from "./interface/wasm/lsdoc_wasm";
+import { NameIndex, __tineOnRestart } from "./interface/wasm/lsdoc_wasm";
 
 const unknown: NameAnswer = { kind: "unknown" };
 const [revision, changed] = createSignal(0);
@@ -19,24 +19,34 @@ interface BoundIndex {
   index: NameIndex;
   loading: boolean;
   recovery: number;
-  /** Times it was made again since the last delta, bounded so a name that itself stops the parser cannot loop. */
+  /** Times it was made again, since the last delta, for a restart no new text explains. Bounded, so a name that
+   *  itself stops the parser, or a reader that stops it on the same text at each redraw, cannot loop. */
   renewals: number;
+  /** `newStops` when it was made. */
+  stops: number;
 }
 let held: BoundIndex | undefined;
 const RENEWALS = 20;
 
+/** Restarts caused by a reading of text that had not stopped the parser before. The index's own calls never count. */
+let newStops = 0;
+__tineOnRestart((name, _reason, first) => {
+  if (first && !name.startsWith("NameIndex")) newStops++;
+});
+
 function hold(renewals = 0) {
   const binding = captureBinding();
-  held = { binding, index: new NameIndex(BigInt(binding.backendGeneration)), loading: false, recovery: 0, renewals };
+  held = { binding, index: new NameIndex(BigInt(binding.backendGeneration)), loading: false, recovery: 0, renewals, stops: newStops };
   requestSnapshot(held);
 }
 
 /** The index lives in the parser's memory and is lost when the parser restarts (any text it stops on restarts it).
  *  Make it again; names read as unknown until its snapshot arrives. */
 function renew(state: BoundIndex) {
-  if (held !== state || !bindingCurrent(state.binding) || state.renewals >= RENEWALS) return;
+  const repeated = state.stops === newStops;
+  if (held !== state || !bindingCurrent(state.binding) || (repeated && state.renewals >= RENEWALS)) return;
   state.index.free();
-  untrack(() => hold(state.renewals + 1));
+  untrack(() => hold(state.renewals + (repeated ? 1 : 0)));
 }
 
 /** The one read of the held index. `unarrived` is the caller's answer for "the names have not arrived". */
