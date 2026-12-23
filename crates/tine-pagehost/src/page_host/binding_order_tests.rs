@@ -10,6 +10,9 @@ use super::*;
 use crate::page_host::io::Phase;
 use tine_names::rename::RenameMap;
 
+#[path = "binding_crash_tests.rs"]
+mod crash_tests;
+
 #[test]
 fn a_flush_handed_to_a_rename_is_told_busy_after_the_bound() {
     let live = graph();
