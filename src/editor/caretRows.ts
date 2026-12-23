@@ -14,12 +14,12 @@ import { buildMirror, textareaCaretPoints } from "../base/caretGeometry";
 // rather than misfiring.
 
 /** The viewport-space vertical extent of the visual line holding caret `offset`
- *  in a <textarea>: where an anchored popup should hang so it sits against the
+ *  in a <textarea>, and the caret's `left` there: where an anchored popup should hang so it sits against the
  *  caret's own line, not against the bottom of a tall multi-line editor (GH #737).
  *  Cost: one mirror build, O(value length) layout; no graph or disk access.
  *  Returns null when layout is unavailable (jsdom) so callers fall back to the
  *  textarea's box. */
-export function textareaCaretLineRect(ta: HTMLTextAreaElement, offset: number): { top: number; bottom: number } | null {
+export function textareaCaretLineRect(ta: HTMLTextAreaElement, offset: number): { top: number; bottom: number; left: number } | null {
   if (typeof document === "undefined") return null;
   const box = ta.getBoundingClientRect();
   if (!ta.offsetHeight || !box.height) return null;
@@ -41,7 +41,8 @@ export function textareaCaretLineRect(ta: HTMLTextAreaElement, offset: number): 
     const scale = box.height / ta.offsetHeight;
     const top = box.top + (ta.clientTop + span.offsetTop - ta.scrollTop) * scale;
     const clampedTop = Math.min(Math.max(top, box.top), box.bottom);
-    return { top: clampedTop, bottom: Math.min(clampedTop + lineHeight * scale, box.bottom) };
+    const left = box.left + (ta.clientLeft + span.offsetLeft - ta.scrollLeft) * scale;
+    return { top: clampedTop, bottom: Math.min(clampedTop + lineHeight * scale, box.bottom), left };
   } finally {
     div.remove();
   }

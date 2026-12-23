@@ -8,7 +8,7 @@ import { calcSource } from "../text";
 import { spaceAfterRefCompletion } from "../prefs/state";
 import { openDatePicker } from "../ui";
 import { CaptureCtx } from "../render";
-import { EditorAutocomplete } from "./EditorAutocomplete";
+import { completionStyle, EditorAutocomplete } from "./EditorAutocomplete";
 import { editorAssets } from "./editorAssets";
 import { type EditorNavigationKey, registerTransientLayer } from "../actions";
 import { msg } from "../i18n";
@@ -120,14 +120,6 @@ export function cm6Completions(props: {
     const line = view().coordsAtPos(caret());
     setRect({ left: bounds.left, top: line?.top ?? bounds.top, bottom: line?.bottom ?? bounds.bottom });
   };
-  const style = (): Record<string, string> => {
-    const r = rect(); if (!r) return {};
-    const win = view().dom.ownerDocument.defaultView!;
-    const below = win.innerHeight - r.bottom, openUp = below < 300 && r.top > below;
-    const left = Math.max(8, Math.min(r.left, win.innerWidth - (acListRef?.offsetWidth || 240) - 8));
-    return openUp ? { left: `${left}px`, bottom: `${win.innerHeight - r.top + 2}px` }
-      : { left: `${left}px`, top: `${r.bottom + 2}px` };
-  };
   createEffect(() => { ac(); if (acVisible()) queueMicrotask(() => { if (current()) reanchor(); }); });
   const layerId = `cm6-completion-${createUniqueId()}`;
   createEffect(() => {
@@ -141,7 +133,7 @@ export function cm6Completions(props: {
     win.addEventListener("scroll", reanchor, true); win.addEventListener("resize", reanchor);
     onCleanup(() => { win.removeEventListener("scroll", reanchor, true); win.removeEventListener("resize", reanchor); });
   };
-  const Popup = () => <Show when={acVisible()}><EditorAutocomplete items={acItems()} index={acIndex()} style={style()}
+  const Popup = () => <Show when={acVisible()}><EditorAutocomplete items={acItems()} index={acIndex()} style={completionStyle(view().contentDOM, rect(), acListRef, !!cap)}
     listRef={element => { acListRef = element; }} select={selectAc}
     blockState={acBlockState()} retry={() => void updateAutocomplete()} /></Show>;
   const scaffold = () => completion.openLanguagePicker("", 3, false);

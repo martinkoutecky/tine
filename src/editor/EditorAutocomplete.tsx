@@ -1,6 +1,18 @@
 import { t } from "../i18n";
 import { For, Show, createEffect, type JSX } from "solid-js";
 import { FloatingPortal } from "../components/FloatingPortal";
+import { floatingPosition } from "../render";
+
+/** Inline style of the completion popup hanging at the caret's line (`anchor`, viewport pixels; `left` is the
+ *  editor's). In quick capture the window grows to hold the popup, so it is not clamped there. */
+export function completionStyle(editor: Element, anchor: { left: number; top: number; bottom: number } | null,
+  list: HTMLElement | undefined, capture: boolean): Record<string, string> {
+  if (!anchor) return {};
+  // Content-sized (min 240px); 300px is the 280px list plus its gaps.
+  const { room, ...at } = floatingPosition(editor, anchor,
+    { width: list?.offsetWidth || 240, height: 300, gap: 2, tight: capture ? undefined : "scroll" });
+  return room === null ? at : { ...at, "max-height": `min(280px, ${room}px)` };
+}
 
 /** The editor's portaled completion surface. Pending and failed block reads
  * stay local to this popup, preserving the text and offering an explicit retry.

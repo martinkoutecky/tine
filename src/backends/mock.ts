@@ -167,8 +167,8 @@ export function mockBackend(options: MockOptions = {}): Backend {
       return { supported: false, active: false, problem: null };
     },
     async openDevtools() {},
-    async defaultGraphParent() {
-      return "/mock";
+    async requestGraphParent() {
+      return { path: "/mock", in_app_storage: false };
     },
     graphBindingGeneration: () => 1,
     // The bundled Guide is native content (crates/tine-ops/src/guide); the preview has none, as a published export.

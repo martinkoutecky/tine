@@ -183,6 +183,16 @@ note = "Read-only, bounded snapshot evidence for the existing destination review
 mutations = "OpenOptions::new=1"
 
 [[site]]
+file = "src-tauri/src/android_folder_picker.rs"
+fn = "request_graph_parent"
+domain = "app"
+guard = ""
+test = ""
+oracle = false
+note = "Makes the parent folder of a new Android graph when it is missing; graph creation delegates to Store::create_graph."
+mutations = "fs::create_dir_all=1"
+
+[[site]]
 file = "src-tauri/src/root_identity.rs"
 fn = "relocate_namespaces"
 domain = "app"
@@ -1672,16 +1682,6 @@ test = ""
 oracle = false
 note = "App-data flight diagnostics/session history, atomic files and disposable session marker."
 mutations = "atomic_file::atomic_write=1"
-
-[[site]]
-file = "src-tauri/src/graph.rs"
-fn = "default_graph_parent"
-domain = "app"
-guard = ""
-test = ""
-oracle = false
-note = "Default graph-parent setup or disposable app-data launch checkpoint retirement; explicit graph creation delegates to Store::create_graph."
-mutations = "fs::create_dir_all=1"
 
 [[site]]
 file = "src-tauri/src/graph.rs"

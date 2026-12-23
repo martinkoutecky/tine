@@ -33,7 +33,7 @@ import { applyTemplateVars, prepareTemplateVars } from "./editor";
 import { resetPageIndex } from "./pageIndex";
 import { setChangeSummaryBaseline } from "./changeSummary";
 import { injectCustomCss, flushCssEditor, loadGlobalCss, checkCssEditorDisk, retireGraphCssEditor } from "./prefs/cssEditor";
-import { isMobile, platformKind } from "./platform";
+import { platformKind } from "./platform";
 import type { BlockDto, GraphMeta } from "./types";
 import type { DraftStatus, RenameOffer, TagUnion } from "./interface/ipc.gen";
 import { maybeShowGuideAnnouncement } from "./guide";
@@ -42,7 +42,7 @@ import { activatePdfOwnership, drainPdfWork, retirePdfOwnership } from "./pdf/pd
 import { clearWorkspaces } from "./workspaces";
 import { reportGraphOpenFailure } from "./graphOpenFailure";
 import { activeElement, isHTMLElementNode } from "./windowRealm";
-import { askGraphName } from "./graphNamePrompt";
+import { askGraphName, type NewGraphPlace } from "./graphNamePrompt";
 import type { RenameOutcome } from "./ui";
 import { msg, t, type Msg } from "./i18n";
 import { APP_IOS_DISPLAY_NAME } from "./appIdentity";
@@ -978,19 +978,17 @@ async function openPickedGraphPath(path: string): Promise<LoadGraphPathOutcome> 
   }
 }
 
-/** Create a demo graph under a desktop-picked folder, the Android default graph
- * parent, or an iOS-picked folder inside the app's On My iPhone / iCloud Drive
- * containers (anything else is refused with a toast), then open it and navigate to Welcome to Tine. Cancellation
- * returns aborted. A created directory can remain if opening fails; today's
- * narrated journal seed is best effort and its failure does not change a
- * loaded outcome. Creation/opening errors toast and return aborted; picker/parent errors
- * reject. Cost follows graph creation, templates and the graph load. */
-export async function chooseNewGraphParent(forClone = false): Promise<{ kind: "chosen"; dir: string } | { kind: "aborted" }> {
+/** Ask the user to pick the folder a new or cloned graph goes into. Android
+ * asks for file access first and refuses a folder it deletes together with an
+ * app; iOS refuses folders outside the app's On My iPhone / iCloud Drive
+ * containers. Cancellation, a refusal (which leaves a notice) and stale
+ * ownership return aborted; picker errors reject. One native round trip, two on iOS. */
+export async function chooseNewGraphParent(): Promise<{ kind: "chosen"; dir: string } | { kind: "aborted" }> {
   const owner = bindingOwner();
   const platform = await platformKind();
   if (!owner()) return { kind: "aborted" };
   let dir: string | null;
-  if (platform === "ios" || (platform === "android" && forClone)) {
+  if (platform !== "desktop") {
     const picked = await readOwned(owner, backend().pickGraphFolder());
     if (picked.kind === "stale") return { kind: "aborted" };
     if (picked.value.status === "refused") {
@@ -1008,13 +1006,15 @@ export async function chooseNewGraphParent(forClone = false): Promise<{ kind: "c
       pushToast(msg("graph-grant-all-files-access-for-tine-then"), "info");
       return { kind: "aborted" };
     }
+    if (picked.value.status === "picked" && picked.value.removed_with_app) {
+      pushToast(msg("graph-new-graph-folder-removed-with-app"), "error");
+      return { kind: "aborted" };
+    }
     dir = picked.value.status === "picked" ? picked.value.path : null;
   } else {
-    const dirResult = (await isMobile())
-      ? await readOwned(owner, backend().defaultGraphParent())
-      : await readOwned(owner, backend().pickFolder("Choose where to create your new graph"));
-    if (dirResult.kind === "stale") return { kind: "aborted" };
-    dir = dirResult.value;
+    const picked = await readOwned(owner, backend().pickFolder("Choose where to create your new graph"));
+    if (picked.kind === "stale") return { kind: "aborted" };
+    dir = picked.value;
   }
   if (!dir) return { kind: "aborted" };
   if (platform === "ios") {
@@ -1040,25 +1040,41 @@ export async function chooseNewGraphParent(forClone = false): Promise<{ kind: "c
   return { kind: "chosen", dir };
 }
 
+/** Create a demo graph and open it. The user picks its folder first
+ * (`chooseNewGraphParent`); on Android Tine asks for file access and proposes a
+ * folder, which the name prompt shows and can change. Then navigate to Welcome to Tine. Cancellation
+ * returns aborted. A created directory can remain if opening fails; today's
+ * narrated journal seed is best effort and its failure does not change a
+ * loaded outcome. Picker, creation and opening errors toast and return aborted.
+ * Cost follows graph creation, templates and the graph load. */
 export async function createNewGraph(): Promise<LoadGraphPathOutcome> {
   const owner = bindingOwner();
-  const chosen = await chooseNewGraphParent();
-  if (chosen.kind === "aborted" || !owner()) return { kind: "aborted" };
-  const dir = chosen.dir;
   let root: string;
   let displayRoot: string | undefined;
   try {
-    const suggested = await readOwned(owner, backend().suggestGraphName(dir));
-    if (suggested.kind === "stale") return { kind: "aborted" };
-    const parent = dir;
-    const created = await askGraphName(suggested.value, async name => {
+    const placeIn = async (dir: string, inApp: boolean): Promise<NewGraphPlace | null> => {
+      const suggested = await readOwned(owner, backend().suggestGraphName(dir));
+      return suggested.kind === "stale" ? null : { dir, inApp, suggestion: suggested.value };
+    };
+    const pickFolder = async () => {
+      const chosen = await chooseNewGraphParent();
+      return chosen.kind === "aborted" || !owner() ? null : placeIn(chosen.dir, false);
+    };
+    const allowAccess = async () => {
+      const parent = await readOwned(owner, backend().requestGraphParent());
+      return parent.kind === "stale" ? null : placeIn(parent.value.path, parent.value.in_app_storage);
+    };
+    const android = await platformKind() === "android";
+    const place = await (android ? allowAccess() : pickFolder());
+    if (!place || !owner()) return { kind: "aborted" };
+    const created = await askGraphName(place, async (dir, name) => {
       if (!owner()) return null;
-      const result = await writeOwned(owner, backend().createGraph(parent, name));
+      const result = await writeOwned(owner, backend().createGraph(dir, name));
       if (result.kind === "stale") return null;
       if (typeof result.value === "string") return result.value;
       displayRoot = result.value.display_root;
       return result.value.root;
-    });
+    }, android ? { allowAccess, pickFolder } : undefined);
     if (created === null || !owner()) return { kind: "aborted" };
     root = created;
   } catch (e) {

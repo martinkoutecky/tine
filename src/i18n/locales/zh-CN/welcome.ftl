@@ -16,6 +16,8 @@ welcome-nothing-was-changed-on-disk-you-can = 磁盘内容未更改。你也可�
 
 welcome-on-iphone-and-ipad-graphs-can-live = 在 iPhone 和 iPad 上，图谱可存放于“我的 iPhone → { $app }”或“iCloud Drive → { $app }”。目前不支持其他应用的文件夹（如 Logseq）或“文件”提供商。
 
+welcome-android-new-graph-folder = 新图谱会存放在普通文件夹中，这样卸载 Tine 后笔记仍会保留在设备上。Android 会先请你允许访问文件。
+
 welcome-open-an-existing-graph = 打开已有图谱
 
 welcome-point-tine-at-a-logseq-graph-folder = 选择你已有的 Logseq 图谱文件夹。
