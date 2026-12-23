@@ -11,10 +11,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - label: before
-            ref: 5531c21a60ffc19831087bee84f02d7670d011ad
           - label: after
-            ref: 98ae4414d7e54a6df4d792c127e0106916d02d3a
+            ref: 40764f884749f0d922fbaa1e0a7cdb5e3a5ad23e
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
@@ -39,3 +37,6 @@ jobs:
           wsl -d Ubuntu -u root -- mkdir -p -m 777 /home/probe/accept
           $env:TINE_STORAGE_ACCEPT_ROOT = "\\wsl.localhost\Ubuntu\home\probe\accept"
           cargo test -p tine-pagehost --lib storage_acceptance_tests -- --ignored --nocapture --test-threads=1
+      - name: The whole save-code suite on the local disk
+        if: ${{ !cancelled() }}
+        run: cargo test --no-fail-fast -p tine-pagehost -p tine-store --lib
