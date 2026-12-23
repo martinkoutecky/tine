@@ -33,5 +33,4 @@ seen-settings-forget = Forget seen state
 block-last-changed-date = Last changed { $date }
 block-last-changed-uncommitted = Changed, not yet committed
 block-last-changed-limit = Unknown — history limit reached
-block-last-changed-unknown = Unknown
 ui-failure-block-history = Could not read this block’s git history.

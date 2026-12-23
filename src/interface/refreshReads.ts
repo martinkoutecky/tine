@@ -1,8 +1,8 @@
 // GH #746 (related): whole-graph reads triggered by key releases
 // (backlinks, unlinked refs, page icons, block refs, queries, journal views).
-// The host runs each on its blocking pool and never cancels one, so a refresh
-// round that starts while the previous round's reads still run competes with
-// them for CPU. The save-driven key release in changeKeys.ts waits
+// The host runs each on its blocking pool and does not cancel a superseded one,
+// so a refresh round that starts while the previous round's reads still run
+// competes with them for CPU. The save-driven key release in changeKeys.ts waits
 // here until none is in flight. Frontend-only bookkeeping: no IPC, no persisted
 // state.
 

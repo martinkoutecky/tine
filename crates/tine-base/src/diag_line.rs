@@ -12,8 +12,7 @@
 //! **Cost.** O(line length) plus the sink's own write; never fails. The first
 //! installed sink wins; with none installed the line goes to stderr only.
 //! `crates/tine-store/tests/i05_log_sinks.rs` keeps this the only production
-//! stderr writer in `tine-base`, `tine-files`, `tine-index`, `tine-guide`, `tine-store`
-//! and `tine-graph-features`.
+//! stderr writer in the crates it lists.
 //!
 //! **Contained panics.** While a [`ContainedPanics`] lives, crate code is
 //! provoking panics it catches itself (an index probe narrowing a failed build

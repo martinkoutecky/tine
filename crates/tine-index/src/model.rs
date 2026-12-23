@@ -370,8 +370,8 @@ pub struct AssetInfo {
 }
 
 /// Count + total bytes of recoverable asset trash. `count`/`bytes` are asset
-/// entries only; the other counters are protected non-asset recovery files that
-/// share `logseq/.tine-trash` for backward compatibility.
+/// entries only; the other counters are protected non-asset recovery files. Both
+/// cover `logseq/.recycle` and, for older deletions, `logseq/.tine-trash`.
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct TrashStats {

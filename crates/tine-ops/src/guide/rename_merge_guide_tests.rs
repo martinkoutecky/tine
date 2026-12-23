@@ -44,6 +44,8 @@ fn rename_merge_and_journal_rename_proposals_are_documented_in_the_bundled_guide
         "If the merge then does not happen, both lines are put back as they were",
         "Renaming a page to an alias it declares itself is one step",
         "a day cannot be renamed, and no rename respells one",
+        "A rename also updates a plainly spelled link to the page's own file",
+        "a block already has both the old and the new property and the new name would be written there, the rename is refused",
         "name the page that remains (`Machine Learning`)",
         "`ML notes/x` becomes `Machine Learning/x`",
         "inside its own namespace that is already used",
@@ -67,6 +69,9 @@ fn rename_merge_and_journal_rename_proposals_are_documented_in_the_bundled_guide
     // Model r6 O7 and O8 (slice 2): the report and the settings step.
     let pages = include_str!("templates/pages-links-references-search.md");
     for control in [
+        "A rename writes a plain `#tag` when Tine reads the new name whole",
+        "a name that starts with `+` or `$` is written in brackets",
+        "Neither row lists a journal as another name of itself",
         "A page whose title is a date can receive a merge",
         "A title in a first-bullet property header follows a rename too",
         "Blank lines before a first-bullet property header keep its properties and children in place during a merge",

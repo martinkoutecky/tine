@@ -150,7 +150,7 @@ link targets split after `assets/` under raw and percent-decoded spellings,
 plus the deliberately loose plaintext mentions of `assets/` (property values,
 raw HTML and Hiccup, code), which may keep extra files but never drop one.
 The second is the one link-target owner
-(`crates/tine-core/src/local_target.rs`), asked for every Markdown link and
+(`crates/tine-names/src/link/target.rs`), asked for every Markdown link and
 image embed, Org link and `img` macro URL the parser reports; its attachment
 is added (a folder literally written `assets`, in any case, the name after it
 decoded once), with its first folder. The third is one generous widening
@@ -777,13 +777,13 @@ with `decode` and builds from the current files. An external move with a
 complete baseline reconciles normally. This adds no persisted field or
 per-edit work, and never deletes or overwrites a graph file to repair a cache.
 
-`whole_graph_reconciled()` never serves the checkpoint: it waits for the launch
-diff, for graph-wide destructive operations, for a one-shot lookup that
-missed in the checkpoint (a cold-start `tine://` link, GH #181) and for every
-command-line answer taken through the CLI's view door (`tine_owner::verbs::whole_graph`;
+`Store::view(Purpose::Lookup)` and `Store::plan_view` do not serve the checkpoint:
+they wait for the launch diff, for graph-wide destructive operations, for a one-shot
+lookup that missed in the checkpoint (a cold-start `tine://` link, GH #181) and for
+command-line answers taken through the CLI's view door (`tine_owner::verbs::whole_graph`;
 `tine journal` does not use it). The public operation
-surface is 46 operations. It includes the methods of `Store`, `Transaction`, `OneChange`
-and `PagePlan` and the public functions that take them. `crates/tine-store/SURFACE.txt` budgets it per
+surface is 46 operations: the public methods of `Store` and the public functions
+and methods that take one. `crates/tine-store/SURFACE.txt` budgets it per
 concept and `crates/tine-store/tests/shallow_ratchet.rs` keeps this count true.
 `InventoryScope::File(PageId)` extends the existing inventory question with
 one file's name in the captured view (O(log P + C) for C name claimants,
@@ -1231,7 +1231,7 @@ They never jump to an ancestor. Frozen published v1 rows omit both fields and
 retain their previous readers. Proof: `crates/tine-store/tests/inventory_delta.rs`
 `a_spaced_slash_day_keeps_its_folded_month_through_deltas`,
 `a_date_normalised_prefix_names_its_day_through_deltas`,
-`src/components/Namespace.inventory.test.tsx`.
+`src/references/view/Namespace.inventory.test.tsx`.
 
 An ordinary file claiming the configured canonical day title remains distinct
 from the virtual journal named by another accepted spelling (SPEC §2.3).
@@ -2340,7 +2340,7 @@ by I-9's typed failure paths.
 
 | Owner / operation family | In-scope scenario and required response |
 |---|---|
-| `tine-owner` Windows namespace and pipe (`owner-unsafe`, L9-01/L9-02) | On a shared machine another account pre-created or loosened the directory, or occupied the pipe name, and could replace the lock or answer graph requests. Refuse CLI ownership with `owner-unsafe`; the app may open with a diagnostic and no endpoint. A lingering predecessor pipe name is retried for 3 s while holding the owner lock before refusal; a busy pipe waits within the caller's I/O deadline and never means no owner. Proof: `owner/windows_security.rs` directory and connected-pipe checks, `owner/windows.rs` busy-client, predecessor-release and persistent-squatter tests (Windows CI). |
+| `tine-owner` Windows namespace and pipe (`owner-unsafe`, L9-01/L9-02) | On a shared machine another account pre-created or loosened the directory, or occupied the pipe name, and could replace the lock or answer graph requests. Refuse CLI ownership with `owner-unsafe`; the app may open with a diagnostic and no endpoint. A lingering predecessor pipe name is retried for 3 s while holding the owner lock before refusal; a busy pipe waits within the caller's I/O deadline and never means no owner. Proof: `crates/tine-owner/src/windows_security.rs` directory and connected-pipe checks, `crates/tine-owner/src/windows.rs` busy-client, predecessor-release and persistent-squatter tests (Windows CI). |
 | `tine-store::model` path and graph acquisition | A configured graph or asset directory is retargeted, malformed, or resolves outside the approved root after sync or external editing; refuse reads and writes through that path. |
 | `tine-files::root_binding::RootBinding::check` (R-ROOT-MOVED, L9-02) | The user, file manager, sync/cloud client or unmounted volume moves, removes or replaces the directory bound at open. Linux/macOS/iOS use stat identity (Linux adds birth time when both sides supply it; SMB/FUSE filesystems compare device and birth time only, since their inode numbers change after eviction); Windows uses file id, or where FileIdInfo is unsupported the volume serial plus directory presence, else vanish-only (GH #973). Android deliberately uses vanish-only until FUSE identity is device-verified, so same-path directory replacement is not caught there. Fail detected detachment as `GraphRootMoved`, keep input in host/device-draft custody, show the sticky moved/kept/reopen notice. Shared write-target guards and restore's capability path check the binding. Proof: `production_guard_tests.rs` root cases, `root_binding.rs::l9_platform_policy_pins_android_vanish_only_and_stat_identity`, `root_binding.rs::l9_stat_identity_ignores_unstable_inode_numbers_and_one_sided_birth`, `root_binding.rs::gh973_windows_identity_falls_back_where_file_ids_are_unsupported`, `root_binding.rs::gh973_binding_without_file_ids_saves_and_still_sees_a_moved_folder` (Windows), `tests/transaction.rs::l9_all_transaction_entry_paths_refuse_a_detached_graph`, `restore.rs::l9_restore_refuses_a_replaced_root_before_reserving_recovery`, ModelFs root schedules and native replay. Device acceptance limits remain above. |
 | `root_identity::is_container_rebase` (L9-01) | Plugin or web content nominates another graph's old namespace. Only iOS may authorize relocation, and only absolute paths with identical prefix and Documents-relative suffix, different valid container UUIDs, and no traversal qualify. Desktop/Android ignore the argument with a diagnostic. Proof: `only_the_container_uuid_can_change`, frontend `graph.test.tsx` rebase forwarding. |

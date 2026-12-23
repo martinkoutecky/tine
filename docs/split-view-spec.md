@@ -23,8 +23,8 @@ top rung, not just a two-pane toggle.
   what `src/router.ts` module state owns today: `tabs`, `activeId`,
   `closedTabs`, `scrollByRoute`, back/forward. Zoom stays a route field, so
   zoom is per-pane for free.
-- **Focused pane** = generalized `activePane` (`ui.ts:238-254`):
-  `installPaneTracker` matches `closest("[data-pane-id]")` on capture-phase
+- **Focused pane** = generalized `activePane` (`src/navigation/panes.ts`):
+  `installPaneFocusTracking` matches `closest("[data-pane-id]")` on capture-phase
   pointerdown/focusin. The existing router exports (`openPage`, `route()`,
   `goBack`, …) remain as **shims delegating to the focused pane's router** —
   correct for all pointer + keyboard paths because the tracker fires before

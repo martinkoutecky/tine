@@ -1578,10 +1578,11 @@ impl Store {
         Ok(trash_counts(counts))
     }
 
-    /// Permanently remove typed asset entries and loose legacy entries whose
-    /// filenames classify as assets. Legacy pages and other kinds stay recoverable.
-    /// Folders are never purged. On error, returns the entries and bytes
-    /// already deleted. Cost: O(asset trash entries).
+    /// Permanently remove the trashed files that classify as assets; pages and
+    /// other kinds stay recoverable. Folders are never purged. On error, returns
+    /// the entries and bytes already deleted. Cost: O(entries of both trash
+    /// roots and of the old asset folder); `logseq/.recycle`, which Logseq also
+    /// fills, is one flat folder, so all of it is listed.
     pub fn purge_asset_trash(&self) -> Result<(u64, u64), (StoreError, u64, u64)> {
         let _writer = self.writer.lock().unwrap();
         if self.is_closed() {
@@ -2106,7 +2107,7 @@ pub enum Area {
     /// `logseq/` metadata directory; names starting with `.tine-` at its root
     /// are refused by `file_id`.
     Meta,
-    /// Graph-local `logseq/.tine-trash` area.
+    /// Graph-local `logseq/.recycle` area.
     Trash,
     /// Whole graph root limited to graph text (`graph_text_relative_eligible`);
     /// `rel` is graph-relative. Backup and restore use it (og-B).

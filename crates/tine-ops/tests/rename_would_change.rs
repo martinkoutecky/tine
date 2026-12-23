@@ -3,7 +3,7 @@
 //! itself, `pages::rename_would_change`, whether a page's unsaved text would
 //! be rewritten. These are the reference cases `renameStuckPage.test.ts` used
 //! to pin on a frontend walker; each is pinned here on the answer AND on what
-//! the real rename then writes, so the two cannot disagree.
+//! the real rename then writes.
 use std::fs;
 use std::path::PathBuf;
 use tine_ops::pages::{self, RenameProbeText};

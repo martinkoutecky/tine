@@ -20,7 +20,7 @@ The surface comment index supplies root membership and resolution counts.
 
 Output and unchanged counting/search behavior are covered by:
 `src/document/commentSurfaces.test.ts`,
-`crates/tine-graph-features/tests/comment_surfaces.rs`, and the existing comment
+`crates/tine-render/tests/comment_surfaces.rs`, and the existing comment
 count, resolution and rendering suites.
 
 | Surface | Treatment of comments |

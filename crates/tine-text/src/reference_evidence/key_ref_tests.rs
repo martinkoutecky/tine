@@ -3,7 +3,7 @@
 //! `R` renamed, `M` renamed and the U+FEFF beside the name goes with it, `U` unchanged, `.` no such input), selected from its families with the runs space,
 //! several spaces, tab, NBSP, NEL, FF, U+001A, U+FEFF and U+3000; every line ending agrees.
 //! Then the value lines (REG-PROP-VALUE-LEAD, `value_cases`), the bare-CR raw blocks and the
-//! NEL-led prose. `tine-graph-features` reads this file too (its publishing test), so it names
+//! NEL-led prose. `tine-names` and `tine-render` read this file too, so it names
 //! nothing of this crate.
 
 /// One input: the page text and its format; the slot holds `old` in any case.
@@ -12,7 +12,7 @@ pub(crate) struct Case {
     pub org: bool,
     /// The text after renaming `old` to `New` (`new` in a key slot, `New` in a value slot), or
     /// the text unchanged.
-    #[allow(dead_code, reason = "expected rename bytes are checked in tine-core")]
+    #[allow(dead_code, reason = "expected rename bytes are checked in tine-names")]
     pub want: String,
 }
 
@@ -247,7 +247,7 @@ const PROPERTY_KEYS: &[(&str, &str)] = &[
 /// `VALUE_EDGES`, in one of four forms, as a block's property or a page's.
 #[allow(
     dead_code,
-    reason = "value cases are checked in tine-core and tine-graph-features"
+    reason = "value cases are checked in tine-names and tine-render"
 )]
 pub(crate) struct ValueCase {
     /// The page text, its format and its rename (`Old` → `New`, the edges kept).
@@ -308,7 +308,7 @@ const VALUE_FORMS: [(&str, &str, &str, bool); 4] = [
 /// Every value case, in table order.
 #[allow(
     dead_code,
-    reason = "value cases are checked in tine-core and tine-graph-features"
+    reason = "value cases are checked in tine-names and tine-render"
 )]
 pub(crate) fn value_cases() -> Vec<ValueCase> {
     let mut out = Vec::new();
@@ -377,7 +377,7 @@ pub(crate) const BARE_CR: [(&str, bool, &str, &str); 22] = [
 
 /// The bare-CR rows as pages; files are read with line endings normalised, so each renames as on
 /// develop: its last `Old` (a drawer inside a Markdown block is no property of it).
-#[allow(dead_code, reason = "bare-CR page renames are checked in tine-core")]
+#[allow(dead_code, reason = "bare-CR page renames are checked in tine-names")]
 pub(crate) fn bare_cr_pages() -> Vec<Case> {
     (BARE_CR.iter())
         .map(|&(raw, org, _, _)| {

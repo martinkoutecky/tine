@@ -2,7 +2,7 @@
  * whatever delivers it, runs through `dispatchAppBack`:
  *
  *   - Android hardware/gesture Back  -> src/navigation/androidBack.ts (native listener)
- *   - iOS left-edge swipe            -> src/edgeSwipe.ts (webview touch gesture)
+ *   - iOS left-edge swipe            -> src/actions/edgeSwipe.ts (webview touch gesture)
  *
  * Neither caller knows the order, and nothing else may encode it: a second copy
  * of "transient, then drawer, then history" is how Android once popped a route

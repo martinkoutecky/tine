@@ -1,12 +1,10 @@
-// Optional bracket/quote auto-pairing for the block editor (a Tine convenience,
-// OFF by default — see `autoPairing` in ../ui). Pure text ops: no DOM, so the
-// logic is unit-tested here and Block.tsx just applies the {value,caret} / Edit.
+// Optional bracket/quote auto-pairing for the block editor (ON by default — see
+// `autoPairing` in ../ui). Pure text ops: no DOM, so the logic is unit-tested
+// here and ./typingRules applies the {value,caret} / Edit.
 //
-// This COMPOSES with the always-on OG-style page-ref pairing (`autoPairEdit` in
-// ./autocomplete, which auto-closes `[[`→`[[]]` and types-through a manual `]`):
-// when auto-pairing is on, `autoPairInsertOnInput` below supersedes it and also
-// handles `[`/`(`/`{` doubling, so typing `[` then `[` still yields `[[|]]` (not
-// `[[]|]`). See the DOUBLE-open branch.
+// With auto-pairing off, `autoPairInsertOnInput` still closes `[[`→`[[]]` and
+// types through a manual `]`; with it on, typing `[` then `[` also yields
+// `[[|]]` (not `[[]|]`). See the DOUBLE-open branch.
 //
 // Scope of the pair set: brackets/parens/braces, plus the symmetric `"` and
 // backtick. Emphasis chars (`*` `_` `=`) are deliberately EXCLUDED — pairing them

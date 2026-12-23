@@ -170,8 +170,9 @@ pub fn named_rewrite_target(
 /// renderer, plugin macros) or a link to a file the rename moves. Found by
 /// scanning the planning view's parsed
 /// blocks and pre-blocks in memory, with no index (D-10; no persisted record,
-/// I-25): O(B) substring checks, plus the rename's own rewrite of each text
-/// that may hold a target. A page is selected when one of its texts needs
+/// I-25): substring checks of each text with a macro against every renamed
+/// name, a lookup of the names a text with a file link spells among the moved,
+/// plus the rename's own rewrite of each text that may hold a target. A page is selected when one of its texts needs
 /// a write or an O7 report, including an unspellable target left unchanged.
 ///
 /// A macro's target spells its page's name in the text itself, so a text
@@ -238,8 +239,9 @@ pub struct RenameProbeText {
 /// Per text, whether renaming `old` to `new` would rewrite a name in it: the
 /// window's check before a rename that must leave a stuck page alone
 /// (GH #535). A link to the page's file is not looked for (a text does not
-/// say where it stands); the rename refuses such a page itself. Read-only,
-/// no walk, O(text bytes) per text.
+/// say where it stands); the rename refuses a page whose saved text holds
+/// such a link, but does not see one that is only unsaved. Read-only, no walk,
+/// O(text bytes) per text.
 pub fn rename_affects_texts(
     store: &Store,
     old: &str,

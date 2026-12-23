@@ -295,7 +295,7 @@ fn emitted_lines(text: &str) -> std::borrow::Cow<'_, str> {
     lf.into()
 }
 
-/// mldoc's layout whitespace (tine-core `strip_layout_ws`): what lsdoc skips
+/// mldoc's layout whitespace: what lsdoc skips
 /// before a dash bullet and in a block's indentation.
 const LAYOUT_WS: [char; 3] = [' ', '\t', '\x0c'];
 

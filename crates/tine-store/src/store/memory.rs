@@ -316,12 +316,13 @@ impl WholeGraph {
     /// as `InvalidTarget`, the host's mapping of it), `NotAdmitted` when the
     /// caller's copy is not `current` (the host's answer to a stale
     /// request), and `Failed` for a read-only view or a refused replace. A
-    /// refusal writes nothing. The serializer's document is published, so
-    /// each submitted block keeps its runtime id; `exact` (the third answer)
-    /// is false when the bytes parse to another outline than `dto` (K09),
-    /// and the caller must then take the page. Cost: one serialization
-    /// and the parse of the old and new text, as a desktop submit, then the
-    /// replace of one file with no further parse.
+    /// refusal writes nothing. The serializer's document is published: when
+    /// `exact` (the third answer), each submitted block keeps its runtime id;
+    /// when the bytes parse to another outline than `dto` (K09), only matching
+    /// blocks keep theirs and the caller must take the page. Cost: the desktop
+    /// submit's serialization, which parses the old text and the rendered
+    /// text (rendering and parsing again when the first rendering does not
+    /// read back), then the replace of one file.
     pub fn submit_page(
         &mut self,
         id: &PageId,

@@ -24,7 +24,7 @@ observation covers late layout and shrinking scroll-range clamping. Gestures,
 focus changes, other scroll owners and retiring content release the anchor.
 
 Proof: `Settings.codeDisplay.test.tsx`, `CodeWrap.viewport.test.tsx`,
-`readingViewportAnchor.test.tsx`, and `scripts/e2e-code-wrap-toggle.mjs`.
+and `scripts/e2e-code-wrap-toggle.mjs`.
 The native journey checks that its reading marker is visible and unobscured
 before and after toggling; offsets of offscreen or covered markers are not
 reading-position evidence. It exercises palette, binding and Settings with

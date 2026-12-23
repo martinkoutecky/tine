@@ -46,8 +46,8 @@ durable drafts, IPC round trips).
   base writes no log line at publication: `flight.rs record_save` records only failed or >= 150 ms
   saves, without a timestamp, and `commands.rs log_save_kinds` runs BEFORE the save. The publish
   signal is therefore the `save_pages` IPC response: the command returns only after
-  `tine_graph_features::pages::save_pages` has written, synced and indexed the page, and the wire
-  value is `{"ok":[...]}` on success. The harness wraps `window.fetch` and matches the typed
+  the page is written, synced and indexed, and the wire value is `{"ok":[...]}` on success.
+  The harness wraps `window.fetch` and matches the typed
   token (`qzx...`) against request bodies by longest common prefix, so a save that captured an
   earlier prefix publishes only the keys it carried. Drafts are `store_draft` responses.
 - **`events` (the candidate).** A bench-only NDJSON file, below.

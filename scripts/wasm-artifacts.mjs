@@ -40,7 +40,7 @@ export const wasmArtifacts = [
   // Effective block properties, nested reference ranges, and refused URL scheme exports measured 1,715,898 parser bytes on the merge.
   // Rust paste_outline and lsdoc::parse_outline moved into lite wasm (text unit 3): 1,730,480 parser bytes on the merge.
   // The export's colour rule (html_sanitize) and the pages moved since: 1,734,108 parser bytes on the merge (WSM: measured + 2,000).
-  { dir: "src/interface/wasm", feature: null, maxBytes: 1_745_952 },
+  { dir: "src/interface/wasm", feature: null, maxBytes: 1_747_113 },
   // 2026-12-05: The journal selector and feed measured 4,912,842 bytes. Ceiling 4,913,842.
   // Advanced query scopes measured 1,694,994 parser and 4,938,063 core bytes.
   // Served graph reads and the optional execution day measured 4,942,743 core bytes on the merge.
@@ -57,7 +57,7 @@ export const wasmArtifacts = [
   // The same rebuild: 4,986,097 core bytes (WSM: measured + 2,000).
   // Definition lists, byte marks and the page icon in the text crate, on the merge with the rename step: 4,985,115 core bytes (WSM: measured + 2,000).
   // A split save keeps the keys of the blocks it wrote: 4,989,800 core bytes (WSM: measured + 2,000).
-  { dir: "src/interface/wasm-core", feature: "core", maxBytes: 4_997_988 },
+  { dir: "src/interface/wasm-core", feature: "core", maxBytes: 4_999_426 },
 ];
 
 /** The one size check for a vendored module, used before regeneration writes

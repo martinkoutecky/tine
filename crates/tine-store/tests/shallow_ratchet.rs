@@ -322,7 +322,7 @@ fn item_ident(item: &Item) -> Option<(String, &Visibility, &[Attribute])> {
 /// operations, and which carry an OS path in their signature.
 struct Surface {
     items: BTreeSet<String>,
-    /// Methods of the store and its write builders, and functions taking them.
+    /// Methods of the store, and functions and methods taking it.
     ops: BTreeSet<String>,
     /// Keys of path-carrying signatures (rule 1 allow-list).
     paths: BTreeSet<String>,
@@ -851,8 +851,8 @@ fn derived_totals_match_the_storage_contract() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let surface = surface(&root.join("src"));
     let items = &surface.items;
-    // Honest count (rule 1): methods of the store and its write builders,
-    // plus every reachable function that takes them.
+    // Honest count (rule 1): methods of the store, plus every reachable
+    // function or method that takes it.
     let operations = surface.ops.len();
     let questions = items
         .iter()

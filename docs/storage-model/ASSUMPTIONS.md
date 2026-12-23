@@ -339,8 +339,9 @@ the initial push's tracking ref are separately entered in the ledger.
 Rows marked `unguarded:A-ID` are findings, not claims of containment. Each
 must point to an unguarded assumption here. Classification and syntactic guard
 presence remain reviewed evidence: the census provides no taint analysis, call
-graph or ordering proof. S4's separate cfg(test) RG7 hook checks a matching
-lexical scope at mutation primitives, not root/parent freshness. HostIo helpers have `oracle=false`;
+graph or ordering proof. The destination of the graph's path-based mutation
+wrappers is a `WriteTarget`, made by a containment check or derived from a
+checked one; it does not recheck the root or parent at the write. HostIo helpers have `oracle=false`;
 only actual mutating seam methods have `oracle=true`. The oracle still does
 not cover transactions, restore, publish, purge or git (environment writes).
 M2 adds test-only directory epochs/kinds and graph-key parents beside ModelFs's
@@ -372,7 +373,6 @@ This custody is process-local to the retained host plan, not a persistent debt
 journal or retention by one-shot helpers.
 Native directories are tested against the model, never claimed proven; ModelFs's
 ideal per-syscall guard does not establish those native residuals are absent.
-The existing RG7 test-only checked-target witness is reused, not replaced.
 `crates/tine-pagehost/src/page_host/production_guard_tests.rs#dircreate_swap_during_save_keeps_input_in_durable_device_draft`
 injects root/parent changes just before the fresh creation recheck, then recovers
 the refused input from the ordinary durable device draft.

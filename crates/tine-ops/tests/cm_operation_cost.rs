@@ -382,7 +382,7 @@ const REFERRER_BOUND: [u64; 10] = [2, 1, 2, 1, 1, 1, 1, 1, 0, 0];
 /// reference walk; one parse; one input check; one certificate check.
 /// Actual: seven reads, a referrer's five plus those two receiver reads;
 /// the destination plus the source's custody marker (none on
-/// Windows), three renames, ten syncs (the recoverable move protocol,
+/// Windows), three renames, at most ten syncs (the recoverable move protocol,
 /// D-20261021-GQ3), one reference walk (the planner's proposal, carried
 /// into the move step: `MoveRewrite::Prepared` on `PagePlan::move_file`) and, as for a
 /// referrer, two certificate checks (the proposal's own, the store's at
@@ -520,11 +520,9 @@ fn a_namespace_rename_costs_a_bounded_constant_per_child() {
 
 /// Per namespace child moved in a graph whose trash folder already exists and
 /// is settled (the common case: [`CHILD_PINNED`] measures the first trash use,
-/// where each deletion syncs the folder's three ancestors too). The trash
-/// sync is then the folder alone: one fsync, not four. Fixture note: the
-/// 10 above includes those 3 only because the fixture's first deletion
-/// creates the folder. Reads as [`CHILD_PINNED`]: a referrer's five plus the
-/// two receiver checks around the source's trash step.
+/// where each deletion syncs all three folders, `.recycle`, `logseq` and the
+/// root). A settled Unix run skips the last two. Reads as [`CHILD_PINNED`]: a
+/// referrer's five plus the two receiver checks around the source's trash step.
 const CHILD_STEADY_PINNED: [u64; 10] = [7, 2, 7, 3, 1, 3, 1, 2, 0, 0];
 
 #[test]
@@ -540,8 +538,7 @@ fn a_namespace_rename_in_a_settled_graph_syncs_the_trash_once_per_child() {
         CHILD_STEADY_PINNED,
         CHILD_BOUND,
     );
-    // Exactly the first-use case's ten, less the trash folder's three
-    // ancestors: pin() only bounds above, and a lost sync is a protocol change.
+    // Exactly seven: pin() only bounds above, and a lost sync is a protocol change.
     // Windows counts six: it writes no custody marker (three fewer) and cannot
     // witness the ancestors, so it bills the whole chain (`.recycle`, `logseq`,
     // the root). None of those three is a flush there (`sync_directory_witness`).

@@ -134,6 +134,7 @@ it("allocates the bullet history answer only on first hover", () => {
   const hooks = DEV!.hooks, previous = hooks.afterCreateSignal;
   let signals = 0;
   hooks.afterCreateSignal = () => { signals++; };
+  vi.useFakeTimers();
   try {
     createRoot(dispose => {
       try {
@@ -141,14 +142,16 @@ it("allocates the bullet history answer only on first hover", () => {
         expect(signals).toBe(1);
         expect(history.visible()).toBe(false);
         history.enter();
+        vi.advanceTimersByTime(500);
         expect(signals).toBe(2);
         expect(history.visible()).toBe(true);
         expect(history.text()).toContain("Bullet help");
         history.leave();
         expect(history.visible()).toBe(false);
         history.enter();
+        vi.advanceTimersByTime(500);
         expect(signals).toBe(2);
       } finally { dispose(); }
     });
-  } finally { hooks.afterCreateSignal = previous; }
+  } finally { hooks.afterCreateSignal = previous; vi.useRealTimers(); }
 });

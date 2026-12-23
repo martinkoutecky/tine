@@ -87,8 +87,9 @@ impl FeatureRefusal {
         }
     }
 
-    /// Contextualize a rename's host refusal. Fetch the page label only when the
-    /// host reports unsaved input. All other errors pass through.
+    /// Contextualize a rename's host refusal: reword the busy answer, and fetch
+    /// the page label only when the host reports unsaved input. All other errors
+    /// pass through.
     pub fn rename_refusal(error: io::Error, unsaved: impl FnOnce(&str) -> io::Error) -> io::Error {
         match Self::of(&error) {
             Some(FeatureRefusal::Busy(_) | FeatureRefusal::PlanningBusy(_)) => {

@@ -227,9 +227,10 @@ export function installBindings<C extends Omit<Claim, "chords" | "rank"> & { bin
   hasTypingHistory = claims.some((c) => HISTORY_COMMANDS.has(c.id) && c.chords.length === 1 && typingChord(c.chords[0]));
 }
 
-// When true, the global dispatcher ignores all keys — used while the Settings
+// When true, the global dispatcher runs no command — used while the Settings
 // modal is recording a new binding so chords like "mod+k" get captured instead
-// of firing their command.
+// of firing their command. Escape still closes the top overlay, a blank-space
+// selection is still cleared, and the Super key is still tracked.
 let suspended = false;
 export function setKeybindingsSuspended(b: boolean) {
   suspended = b;

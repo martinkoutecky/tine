@@ -13,8 +13,8 @@
 // the old engine): the base logs NOTHING at publication (flight.rs records only
 // failed or >= 150 ms saves, with no timestamp; commands.rs `log_save_kinds` runs
 // BEFORE the save), so the publish signal is the `save_pages` IPC response: the
-// command returns only after tine_graph_features::pages::save_pages has written,
-// synced and indexed the page (src-tauri/src/commands.rs save_pages ->
+// command returns only after the page is written, synced and indexed
+// (src-tauri/src/commands.rs save_pages ->
 // save_wire::save_pages_wire). The window's fetch is wrapped, as bench-og-parity
 // already does for rename_page; request bodies are matched for the typed token.
 //

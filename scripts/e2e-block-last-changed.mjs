@@ -74,12 +74,15 @@ try {
     assert.ok(id, `No rendered block: ${text}`);
     const bullet = await browser.$(`[data-block-id="${id}"] > .block-main .bullet-container`);
     await bullet.moveTo();
-    const tooltip = await bullet.$('[role="tooltip"]');
-    await tooltip.waitForDisplayed({ timeout: 15_000 });
-    await browser.waitUntil(async () => (await tooltip.getText())?.includes(expected), {
+    // The box opens once the pointer has rested on the bullet: it is not there yet.
+    const boxText = async () => {
+      const box = await bullet.$('[role="tooltip"]');
+      return (await box.isDisplayed()) ? box.getText() : "";
+    };
+    await browser.waitUntil(async () => (await boxText()).includes(expected), {
       timeout: 15_000, interval: 100, timeoutMsg: `Bullet never showed ${expected}`,
     });
-    const title = await tooltip.getText();
+    const title = await boxText();
     assert.ok(title.includes("drag to move"), "existing gesture help disappeared");
     evidence.tooltips.push({ text, title });
     return bullet;

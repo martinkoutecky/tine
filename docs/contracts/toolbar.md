@@ -8,7 +8,7 @@ Optional actions are Calendar, Journals, Share, Theme, Right sidebar,
 Workspaces and Settings. The left-sidebar toggle, Search, Back, Forward and
 overflow trigger are fixed. The existing fixed navigation width tiers apply.
 
-`src/toolbarChoice.ts` owns optional action order and placement. No choice means
+`src/prefs/toolbarChoice.ts` owns optional action order and placement. No choice means
 the shipped responsive default, including all six non-workspace optional
 buttons on a 390 px phone. The compact workspace switcher gives way at the
 386 px content-box boundary. Right-sidebar visibility does not depend on content.

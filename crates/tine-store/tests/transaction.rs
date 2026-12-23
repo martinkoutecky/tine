@@ -1665,7 +1665,7 @@ fn unique_asset_name_probe_never_reads_the_occupant() {
 }
 
 /// REG-OG-C5-L06-S1 sibling (I-1, I-2): trashing an asset moves its only copy
-/// into `logseq/.tine-trash/...`, creating the trash directories on first
+/// into `logseq/.recycle/`, creating the trash directories on first
 /// use. Scenario: power loss after the move — the source directory's sync makes
 /// the removal durable, so every directory created for the destination must
 /// have its own entry synced too, or the asset is lost.
