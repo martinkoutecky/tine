@@ -47,7 +47,8 @@ function typeText(ed: EditorDriver, from: number, text: string) {
 }
 
 const RAW = `Claim\nid:: ${U}`;
-const NOTE = "\n[^1]: Smith 2020";
+// A second `id::` line typed by hand: the page never takes it.
+const NOTE = "\nid:: smith";
 const refuse = async () => { const e = await open(RAW, "md"); typeText(e.ed, 5, NOTE); return { ...e, typed: e.ed.value() }; };
 
 it("a close asks, names the page, and keeps the editor with its text on Go back", async () => {
