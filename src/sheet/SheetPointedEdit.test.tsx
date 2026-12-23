@@ -7,6 +7,7 @@ import { initParser } from "../text/parse";
 import { resetStore, undo } from "../document";
 import { type FeedPage, type Node as StoreNode } from "../document/model";
 import { doc, setDoc } from "../document/model";
+import { projectPage } from "../document/convert";
 import { installKeybindings } from "../actions/keybindings";
 import { resetCellSelectionForTests } from "./selection";
 
@@ -103,6 +104,49 @@ describe("a card dragged between the columns of a tags board", () => {
     const root = mount(() => <Block id="host" />);
     drag(root, "card", "work");
     expect(doc.byId.card.raw).toBe("#work\nowner:: Alice");
+  });
+
+  it.each([
+    ["owner:: x\n#home\nsee #home notes", "owner:: x\n#work\nsee #home notes", "owner:: x\n\nsee #home notes"],
+    ["owner:: x\n#home\nbody text", "owner:: x\n#work\nbody text", "owner:: x\n\nbody text"],
+    ["owner:: x\n#home", "owner:: x\n#work", "owner:: x\n"],
+  ])("%j with the tag alone on its title keeps every other line", (raw, moved, gone) => {
+    load("Board\ntine.view:: board\ntine.group-by:: tags", { card: raw, plain: "Plain", "in-work": "Other #work" });
+    const root = mount(() => <Block id="host" />);
+    drag(root, "card", "work");
+    expect(doc.byId.card.raw).toBe(moved);
+    undo();
+    expect(doc.byId.card.raw).toBe(raw);
+    drag(root, "card", null);
+    expect(doc.byId.card.raw).toBe(gone);
+  });
+
+  describe("the first block of a page", () => {
+    const board = (card: string) => {
+      load("Board\ntine.view:: board\ntine.group-by:: tags", { card, plain: "Plain", "in-work": "Other #work" });
+      const root = mount(() => <Block id="host" />);
+      // The page a query's card lives on: the card is its first block.
+      setDoc("byId", "card", { ...doc.byId.card, page: "Cards", parent: null });
+      setDoc("pages", 1, { name: "Cards", kind: "page", title: "Cards", preBlock: null, roots: ["card"], format: "md", readOnly: false, guide: false });
+      return root;
+    };
+    it.each([
+      ["#home\nalias:: Project", "\nalias:: Project"],
+      ["#home\r\nalias:: Project", "\r\nalias:: Project"],
+      ["#home #home\nalias:: Project\nicon:: x", "\nalias:: Project\nicon:: x"],
+      ["alias:: Project\n#home", "alias:: Project\n#home"],
+      ["#home\nid:: 6512a0f0-0000-4000-8000-000000000001", "id:: 6512a0f0-0000-4000-8000-000000000001"],
+    ])("%j stays a block when its tag goes", (raw, gone) => {
+      drag(board(raw), "card", null);
+      expect(doc.byId.card.raw).toBe(gone);
+      expect(projectPage("Cards")!.dto).toMatchObject({ pre_block: null, blocks: [{ raw: gone }] });
+    });
+
+    it.each(["alias:: Project", "alias:: Project\r\nicon:: x"])("%j holds the page's properties and takes no tag", (raw) => {
+      drag(board(raw), "card", "work");
+      expect(doc.byId.card.raw).toBe(raw);
+      expect(projectPage("Cards")!.dto).toMatchObject({ pre_block: raw, blocks: [] });
+    });
   });
 });
 

@@ -1,8 +1,8 @@
 import { graphConfig } from "../graphSession";
 import { msg, t } from "../i18n";
-import { formatForBlock, setRaw, setCellProperty, setSchedule, blockPageReadOnly, withUndoUnit, node as docNode } from "../document";
+import { formatForBlock, setRaw, setCellProperty, setSchedule, blockPageReadOnly, withUndoUnit, node as docNode, loadedPage } from "../document";
 import { hasTagMember, tagMemberKey } from "../names";
-import { facetsFromDto, facetsOf, parseBody, type Facets, nextMarker, setMarker, cycleMarkerSmart, toggleMarkerLabel, setPriority, propertiesByIdentity, propertyKeyCanCreate, hides, FORM_MANAGED } from "../text";
+import { facetsFromDto, facetsOf, parseBody, type Facets, nextMarker, setMarker, cycleMarkerSmart, toggleMarkerLabel, setPriority, propertiesByIdentity, propertyKeyCanCreate, hides, FORM_MANAGED, headerForFold } from "../text";
 import { blockRegions, visibleTagsOf } from "../text/parse";
 import { isRenderHiddenPropertyIdentity } from "../render/block";
 import { leadingMarker } from "../markers";
@@ -70,16 +70,17 @@ function tagSetHas(f: Facets, tag: string): boolean {
   return hasTagMember(f.tags, tag);
 }
 
-/** The UTF-16 range of the line a block shows as its title, without its line end: the first line that is no
- * property, date or drawer row (an empty first line is an empty title). Null when the block has rows only. */
-function titleLine(raw: string): [start: number, end: number] | null {
+/** Where the line a block shows as its title starts (UTF-16): the first line that is no property, date or
+ * drawer row (an empty first line is an empty title). Null when the block has rows only. A tag move asks
+ * once, of the text before it: an emptied title is still the title. */
+function titleStart(raw: string): number | null {
   const { property_regions, planning, drawers } = blockRegions(raw);
   const rows = [...property_regions, ...planning.map((date) => date.line), ...drawers.map((drawer) => drawer.range)];
   let byte = 0, start = 0;
   for (const line of raw.split("\n")) {
     const at = byte;
     if (!rows.some(([from, to]) => from <= at && at < to) && (start === 0 || line.trim())) {
-      return [start, start + line.replace(/\r$/, "").length];
+      return start;
     }
     byte += utf8ByteLength(line) + 1;
     start += line.length + 1;
@@ -87,13 +88,16 @@ function titleLine(raw: string): [start: number, end: number] | null {
   return null;
 }
 
-function titleTagRange(raw: string, tag: string): [number, number] | null {
-  const key = tagMemberKey(tag), title = titleLine(raw);
-  if (!title) return null;
+/** The end of the line that starts at `start`, without its line end. */
+const lineEndFrom = (raw: string, start: number): number => start + raw.slice(start).split("\n", 1)[0].replace(/\r$/, "").length;
+
+/** The first `tag` on the title line, which starts at `title`. */
+function titleTagRange(raw: string, tag: string, title: number): [number, number] | null {
+  const key = tagMemberKey(tag), titleEnd = lineEndFrom(raw, title);
   for (const [name, range] of visibleTagsOf(parseBody(raw, "md"))) {
     if (!range || range[0] >= range[1] || tagMemberKey(name) !== key) continue;
     const start = utf8ByteToUtf16Offset(raw, range[0]), end = utf8ByteToUtf16Offset(raw, range[1]);
-    if (start >= title[0] && end <= title[1]) return [start, end];
+    if (start >= title && end <= titleEnd) return [start, end];
   }
   return null;
 }
@@ -126,11 +130,11 @@ function normalizeFirstLineCut(raw: string, cutAt: number): string {
   return `${line}${rest}`;
 }
 
-function removeTagFromRaw(raw: string, tag: string): string | null {
-  const range = titleTagRange(raw, tag);
+function removeTagFromRaw(raw: string, tag: string, title: number): string | null {
+  const range = titleTagRange(raw, tag, title);
   if (!range) return null;
-  const [start, end] = range, at = titleLine(raw)![0];
-  return raw.slice(0, at) + normalizeFirstLineCut(raw.slice(at, start) + raw.slice(end), start - at);
+  const [start, end] = range;
+  return raw.slice(0, title) + normalizeFirstLineCut(raw.slice(title, start) + raw.slice(end), start - title);
 }
 
 /** What a block says beside its text: a tag move changes none of it. */
@@ -139,19 +143,25 @@ const rowsOf = ({ marker, priority, headingLevel, scheduled, deadline, propertie
 
 /** `raw` with the tag at the end of its title, or as a title of its own above a block that has none
  * (rows only, or a code block). Null when the block would not then show the tag beside what it says now. */
-function addTagToRaw(raw: string, tag: string): string | null {
-  const title = titleLine(raw), ref = tagRef(tag), before = rowsOf(facetsOf(raw, "md"));
-  const text = title && raw.slice(...title).replace(/[ \t]+$/, "");
-  const inTitle = title && `${raw.slice(0, title[0])}${text}${text ? " " : ""}${ref}${raw.slice(title[1])}`;
-  const above = `${ref}${raw.includes("\r\n") ? "\r\n" : "\n"}${raw}`;
-  return [inTitle, above].find((next) => next !== null && titleTagRange(next, tag) && rowsOf(facetsOf(next, "md")) === before) ?? null;
+function addTagToRaw(raw: string, tag: string, title: number | null): string | null {
+  const ref = tagRef(tag), before = rowsOf(facetsOf(raw, "md")), places: [next: string, title: number][] = [];
+  if (title !== null) {
+    const end = lineEndFrom(raw, title), text = raw.slice(title, end).replace(/[ \t]+$/, "");
+    places.push([`${raw.slice(0, title)}${text}${text ? " " : ""}${ref}${raw.slice(end)}`, title]);
+  }
+  places.push([`${ref}${raw.includes("\r\n") ? "\r\n" : "\n"}${raw}`, 0]);
+  return places.find(([next, at]) => titleTagRange(next, tag, at) && rowsOf(facetsOf(next, "md")) === before)?.[0] ?? null;
 }
 
 /** Drops the empty first line `addTagToRaw` made for the removed tag: adding the tag again would put it back. */
 function withoutEmptyTitle(raw: string, removed: string): string {
   const rest = raw.replace(/^\r?\n/, "");
-  return rest !== raw && addTagToRaw(rest, removed) === tagRef(removed) + raw ? rest : raw;
+  return rest !== raw && addTagToRaw(rest, removed, titleStart(rest)) === tagRef(removed) + raw ? rest : raw;
 }
+
+/** Whether `raw` in this block would be its page's properties: the save folds such a first block into the page. */
+const holdsPageProperties = (n: NonNullable<ReturnType<typeof docNode>>, raw: string) =>
+  loadedPage(n.page)?.roots[0] === n.id && headerForFold({ ...n, raw, children: [] }) !== null;
 
 export function fieldIdsForBlocks(ids: readonly string[], opts: { includePage?: boolean } = {}): FieldId[] {
   return mergeObservedFields(ids.map((id) => observedFieldsInBlock(facetsForBlock(id))), !!opts.includePage);
@@ -309,26 +319,31 @@ export function writeTagDelta(id: string, delta: { add?: string; remove?: string
   const remove = delta.remove?.trim() || undefined;
   const add = delta.add?.trim() || undefined;
   if (!remove && !add) return false;
+  // A tag move never makes a block its page's properties, nor the other way round.
+  if (holdsPageProperties(n, n.raw)) return false;
 
   let raw = n.raw;
+  const title = titleStart(raw);
   if (remove) {
     // The title may carry the same tag more than once — cut until gone
     // (a single cut would return true while the block still carries the tag;
     // Phase-6 review finding, validated).
-    let next = removeTagFromRaw(raw, remove);
+    let next = title === null ? null : removeTagFromRaw(raw, remove, title);
     if (next == null) return false;
     while (next != null) {
       raw = next;
-      next = removeTagFromRaw(raw, remove);
+      next = removeTagFromRaw(raw, remove, title!);
     }
   }
 
   if (add && !tagSetHas(facetsOf(raw, "md"), add)) {
-    const tagged = addTagToRaw(raw, add);
+    const tagged = addTagToRaw(raw, add, title);
     if (tagged === null) return false;
     raw = tagged;
   }
-  if (remove) raw = withoutEmptyTitle(raw, remove);
+  const kept = [remove ? withoutEmptyTitle(raw, remove) : raw, raw].find((next) => !holdsPageProperties(n, next));
+  if (kept === undefined) return false;
+  raw = kept;
 
   if (raw !== n.raw) {
     withUndoUnit("sheet:tag-move", [n.page], () => {

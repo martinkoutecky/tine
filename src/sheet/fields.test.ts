@@ -322,6 +322,31 @@ describe("writeTagDelta", () => {
     expect(writeTagDelta("a", { remove: "tag" })).toBe(true);
     expect(doc.byId.a.raw).toBe("Read");
   });
+
+  // Rows that can stand before the title, titles that hold the tag, and what can follow.
+  const ID = "id:: 6512a0f0-0000-4000-8000-000000000001", LOG = ":LOGBOOK:\nCLOCK: [2026-12-24 Thu 10:00:00]\n:END:";
+  it.each(["", "owner:: Alice\n", `${ID}\n`, "SCHEDULED: <2026-12-24 Thu>\n", "DEADLINE: <2026-12-24 Thu>\n", `${LOG}\n`, `owner:: Alice\n${LOG}\n`])(
+    "changes the title line below %j and no other", (rows) => {
+      for (const [title, gone, moved] of [["#old", "", "#new"], ["#old #old", "", "#new"], ["Call #old Bob", "Call Bob", "Call Bob #new"]]) {
+        for (const [body, untitled] of [["", false], ["\nbody", false], ["\nsee #old notes\n#old", false], ["\n\n#old", false],
+          ["\nrole:: lead\nteam:: core", true], ["\nrole:: #old\nteam:: core", true], ["\n```\n#old\n```", true]] as const) {
+          for (const end of ["\n", "\r\n"]) {
+            const text = (line: string) => `${rows}${line}${body}`.replaceAll("\n", end), raw = text(title);
+            const said = (r: string) => { const { properties, scheduled, deadline, marker } = facetsOf(r, "md"); return { properties, scheduled, deadline, marker }; };
+            loadOne(raw);
+            // Not the page's first block, whose text can also be the page's properties.
+            setDoc("pages", 0, "roots", ["other", "a"]);
+            expect(writeTagDelta("a", { remove: "old", add: "new" }), JSON.stringify(raw)).toBe(true);
+            expect(doc.byId.a.raw, JSON.stringify(raw)).toBe(text(moved));
+            undo();
+            expect(writeTagDelta("a", { remove: "old" }), JSON.stringify(raw)).toBe(true);
+            // A first line that only held the tag above rows or code goes with it.
+            expect(doc.byId.a.raw, JSON.stringify(raw)).toBe(!rows && !gone && untitled ? body.slice(1).replaceAll("\n", end) : text(gone));
+            expect(said(doc.byId.a.raw), JSON.stringify(raw)).toEqual(said(raw));
+          }
+        }
+      }
+    });
 });
 
 describe("cell edits report refusal (I-9)", () => {
