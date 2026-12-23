@@ -265,6 +265,14 @@ function reopenEditor(dto: PageDto, { context, key, first }: CarriedEditor): voi
   else startEditing(id, 0);
 }
 
+/** Replace the open editor with a newly mounted one on the same block with the same selection, for
+ *  a window whose editor engine changed. The open text is committed as on a blur. O(1). */
+export function remountEditor(): void {
+  const context = captureHistoryEditorContext();
+  endEdit("blur");
+  if (context) restoreHistoryEditorContext(context, doc.byId[context.blockId]?.raw.length ?? null);
+}
+
 /** Whether a reload DTO carries the SAME content (page-property pre-block + every
  *  block's raw + tree shape, ignoring block ids) as the page already in memory —
  *  i.e. a self-write echo, not a real external change. Lets `upsertPage` skip a

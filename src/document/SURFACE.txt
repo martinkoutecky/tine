@@ -219,6 +219,7 @@ registerHistoryEditorTarget  # why: document owns the moved registerHistoryEdito
 registerPaneRouteProvider
 registerSelectedRootsProvider  # why: eviction keeps the pages of selected blocks loaded without the document importing the selection; batch-crate-wactions-1
 rekeyPageIdentityByPath  # why: watcher and own save adopt a changed effective title by physical path; batch11e
+remountEditor  # why: Quick Capture replaces an editor that opened before its engine was known, keeping block and selection; batch/capture-brackets
 removeOwnNumberedList
 renamePageOnDisk
 replaceChildOrders

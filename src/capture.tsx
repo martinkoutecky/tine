@@ -23,7 +23,7 @@ import { Block, CaptureCtx, type CaptureApi } from "./render";
 import { cm6EditorEnabled, initCm6EditorSetting, installTextareaPrimarySelectionGuard, preloadChosenEditor } from "./editor";
 import { DatePicker } from "./components/DatePicker";
 import { applyTaskWorkflow, datePicker } from "./ui";
-import { ensurePageLoaded, loadedPage, blockSubtreeMarkdown, deleteBlock, setRaw, node as docNode, endEdit, startEditing } from "./document";
+import { ensurePageLoaded, loadedPage, blockSubtreeMarkdown, deleteBlock, remountEditor, setRaw, node as docNode, startEditing } from "./document";
 import { installKeybindings } from "./actions/keybindings";
 import { imeOwnsKey } from "./base/shortcutKey";
 import { commandFor, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner,
@@ -221,9 +221,10 @@ function Capture() {
     const result = await readOwned(owner, Promise.all([initCm6EditorSetting().then(loadedEditor), initLinkDefault(), refreshCaptureConfig(owner)]));
     if (result.kind === "stale") return;
     // The editor opened at startup (before the stored CodeMirror choice was
-    // read) or before a Settings change: end that session so the activation
-    // below opens the editor kind the setting names.
-    if (captureEditorIsCm6() !== cm6EditorEnabled()) endEdit("blur");
+    // read) or before a Settings change: replace it with the kind the setting
+    // names. Its text may already be half typed (native shows a page that
+    // answers late), so the caret has to stay where it is.
+    if (captureEditorIsCm6() !== cm6EditorEnabled()) remountEditor();
     resumeScratchEditor();
     await Promise.resolve();
     const editor = captureEditor(".page-blocks");

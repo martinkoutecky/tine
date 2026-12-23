@@ -98,7 +98,7 @@ export { applyLiveResolution, bindHost, conflictReason, conflicts, consumedAnswe
 export { applyGraphChange, applyGraphChangesBulk, installExternalChangeUiHandler } from "./external";
 export { admitRead } from "./readAdmission";
 export { evictIfNeeded } from "./workingSet";
-export { admitPageFile, admitSelectedJournalDay, appendFeed, confirmDiscardUntaken, deletePage, ensurePageLoaded, journalFeedTarget, journalWorkingPage, loadFeed, loadGuidePages, loadedJournalDestinations, loadRoutedPage, pageLoadRefusalMessage, pinPageNearViewport, pinPageWhileDrafting, registerPaneRouteProvider, registerSelectedRootsProvider, reportPageLoadRefusal, resetStore, restoreTodayJournalInFeed, type PageLoadRefusal } from "./workingSet";
+export { admitPageFile, admitSelectedJournalDay, appendFeed, confirmDiscardUntaken, deletePage, ensurePageLoaded, journalFeedTarget, journalWorkingPage, loadFeed, loadGuidePages, loadedJournalDestinations, loadRoutedPage, pageLoadRefusalMessage, pinPageNearViewport, pinPageWhileDrafting, remountEditor, registerPaneRouteProvider, registerSelectedRootsProvider, reportPageLoadRefusal, resetStore, restoreTodayJournalInFeed, type PageLoadRefusal } from "./workingSet";
 export { followPageIdentity, installRenameRefreshHandler, renamePageOnDisk } from "./graphRewrite";
 export { graphRewriteFrozen, tryFreezeGraphRewrite } from "./graphRewriteState";
 export { emptyPage, formatOfFile, captureEmptyPage, favoritesArrangementPage, favoritesArrangementBlocks, journalSectionsPage, exportsPage, queryBlockRaw, resolveGuideBlockRef, resolveGuidePageDto, captureScratchPage, journalTemplatePage, queryWorkspacePage } from "./convert";

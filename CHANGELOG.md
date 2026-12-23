@@ -8,6 +8,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 
 ## [Unreleased]
 
+### Fixed
+- Quick Capture: text typed while the window is still opening keeps its caret, so `[[` and a page name no longer turns into `[][name]`.
+
 ## [0.10.0-beta.3] - 2026-12-23
 
 ### Changed
