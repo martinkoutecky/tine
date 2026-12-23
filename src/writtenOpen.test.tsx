@@ -35,7 +35,7 @@ import { current, layoutRoot, resetPaneLayoutToSingle } from "./navigation";
 import { refreshPageIndex, resetPageIndex } from "./pageIndex";
 import { ContextMenu } from "./actions/ContextMenu";
 import { EmbedMacro } from "./render/EmbedMacro";
-import { NameIndex, __tineReinstantiate } from "./interface/wasm/lsdoc_wasm";
+import { NameIndex, __tineReinstantiate, parse_block_json } from "./interface/wasm/lsdoc_wasm";
 import { writtenProposal } from "./document";
 import { editorIn, maybeEditorIn } from "./tests/editorDriver";
 import { pointerClick } from "./tests/openingClickCases";
@@ -199,18 +199,51 @@ it("Find on a page with a block the parser refuses finds the others, and the sta
   openInPageFind();
   setInPageFindQuery("needle");
   expect(inPageFindMatches().map(match => node(match.blockId)?.raw)).toEqual(["needle one", "needle two"]);
-  // Find restarted the parser: the names are unknown until they are made again.
-  expect(resolveName("Foo", "page")).toEqual({ kind: "unknown" });
-  await settle();
+  // The block's drawing was refused already, so Find does not give it to the parser again: the names answer at once.
   expect(resolveName("Foo", "page")).toMatchObject({ id: "pages/Foo.md" });
   expect([isFavorite("Al"), isFavorite("Elsewhere")]).toEqual([true, false]);
   expect(root.querySelector(".fav-star.active")).not.toBeNull();
-  // Find again: the refusal is remembered, so the parser is not restarted a second time (the names give up after 20).
+  // Find again: the same.
   closeInPageFind({ restoreFocus: false });
   openInPageFind();
   setInPageFindQuery("needle");
   expect(inPageFindMatches()).toHaveLength(2);
   expect(resolveName("Foo", "page")).toMatchObject({ id: "pages/Foo.md" });
+});
+
+it("Find keeps names and favorites working after more than 20 different texts that stop the parser", async () => {
+  const { root } = await fixture("Al", { extra: [["pages/Owner.md", "alias:: Al\n\n- needle one\n- value\n- block"]] });
+  current().openPageTarget(fromFile("pages/Owner.md", "Owner", "page"));
+  await vi.waitFor(() => expect(root.querySelector(".fav-star.active")).not.toBeNull());
+  const [, value, block] = loadedPage("Owner")!.roots;
+  cleanup.push(() => { setInPageFindQuery(""); closeInPageFind({ restoreFocus: false }); });
+  for (let i = 0; i < 25; i++) {
+    // A hidden property whose value alone stops the parser, and a block that does.
+    setRaw(value, `needle value\ntine.note:: ${"> ".repeat(1100)}end ${i}`);
+    setRaw(block, `${"> ".repeat(1100)}needle ${i}`);
+    openInPageFind();
+    setInPageFindQuery("needle");
+    expect(inPageFindMatches()).toHaveLength(3);
+    closeInPageFind({ restoreFocus: false });
+    resolveName("Foo", "page"); // the first question after a restart makes the names again
+    await settle();
+    expect(resolveName("Foo", "page"), `text ${i}`).toMatchObject({ id: "pages/Foo.md" });
+  }
+  expect([isFavorite("Al"), isFavorite("Elsewhere")]).toEqual([true, false]);
+  expect(root.querySelector(".fav-star.active")).not.toBeNull();
+});
+
+it("stops making the names again when the same text keeps stopping the parser", async () => {
+  await fixture("Foo");
+  const same = `${"> ".repeat(1100)}same`;
+  let answered = 0;
+  for (let i = 0; i < 25; i++) {
+    expect(() => parse_block_json(same, false)).toThrow();
+    resolveName("Foo", "page");
+    await settle();
+    if (resolveName("Foo", "page").kind !== "unknown") answered++;
+  }
+  expect(answered).toBe(21); // the first stop is a new text's; 20 more are allowed
 });
 
 it("drops a click when the window changes graph before the answer", async () => {

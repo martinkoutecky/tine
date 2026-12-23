@@ -1,5 +1,5 @@
 import { fromRow } from "./names";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { renderEnglish, type UiText } from "./i18n";
 import type { GraphFolderPickResult, PreparedGraphFolder } from "./interface/ipc.gen";
 import type { Backend, LoadGraphResult } from "./interface/backend";
@@ -67,8 +67,8 @@ async function loadHarness(
     pickFolder: vi.fn(async () => "/tmp"),
     pickGraphFolder: vi.fn(async (): Promise<GraphFolderPickResult> => mobile.pickerResult ?? { status: "cancelled", path: null }),
     prepareGraphFolder: vi.fn(async (_path: string): Promise<PreparedGraphFolder> => ({ status: "ready", location: "local" })),
-    defaultGraphParent: vi.fn(async () => "/tmp"),
-    suggestGraphName: vi.fn(async () => "notes"),
+    requestGraphParent: vi.fn(async () => ({ path: "/tmp", in_app_storage: false })),
+    suggestGraphName: vi.fn(async (_dir: string) => "notes"),
     createGraph: vi.fn<Backend["createGraph"]>(async () => META.root),
     getPage: vi.fn(async (_name: string) => existing),
     journalDay: vi.fn(async (_day: number) => templateJournal(existing, journal?.journalTitle())),
@@ -126,8 +126,8 @@ async function loadHarness(
 
   vi.doMock("./interface/backend", () => ({ backend: () => api }));
   if (mobile.namePrompt) vi.doUnmock("./graphNamePrompt");
-  else vi.doMock("./graphNamePrompt", () => ({ askGraphName: async (_suggestion: string, create: (name: string) => Promise<string | null>) => {
-    try { return await create("notes"); } catch { return null; }
+  else vi.doMock("./graphNamePrompt", () => ({ askGraphName: async (place: { dir: string }, create: (dir: string, name: string) => Promise<string | null>) => {
+    try { return await create(place.dir, "notes"); } catch { return null; }
   } }));
   vi.doMock("./ui", () => ({
     setGraphMeta: (next: GraphMeta | null) => { meta = next; },
@@ -210,7 +210,7 @@ async function loadHarness(
   vi.doMock("./pageIndex", () => ({ resetPageIndex, linkTarget: (name: string) => ({ name, kind: "page" }) }));
   vi.doMock("./prefs/lsShim", () => ({ CUSTOM_CSS_STYLE_ID: "test-css", ensureLsShimStyle: vi.fn() }));
   vi.doMock("./prefs/themeGallery", () => ({ ensureThemeStyle: vi.fn() }));
-  vi.doMock("./platform", () => ({ isMobile: () => platform !== "desktop", platformKind: vi.fn(async () => platform) }));
+  vi.doMock("./platform", () => ({ platformKind: vi.fn(async () => platform) }));
   vi.doMock("./guide", () => ({ maybeShowGuideAnnouncement: vi.fn() }));
   vi.doMock("./workspaces", () => ({ clearWorkspaces: vi.fn() }));
   vi.doMock("./navigation/session", () => ({ hasRestoredSession: vi.fn(() => false) }));
@@ -296,15 +296,14 @@ describe("mobile graph folder picker", () => {
   it("clones into an Android-picked local shared-storage parent instead of private app data", async () => {
     const h = await loadHarness(null, undefined, true, true, undefined, undefined,
       { platform: "android", pickerResult: { status: "picked", path: META.root } });
-    await expect(h.chooseNewGraphParent(true)).resolves.toEqual({ kind: "chosen", dir: META.root });
+    await expect(h.chooseNewGraphParent()).resolves.toEqual({ kind: "chosen", dir: META.root });
     expect(h.api.pickGraphFolder).toHaveBeenCalledOnce();
-    expect(h.api.defaultGraphParent).not.toHaveBeenCalled();
   });
 
   it("prepares the app-container parent before an iOS clone", async () => {
     const h = await loadHarness(null, undefined, true, true, undefined, undefined,
       { platform: "ios", pickerResult: { status: "picked", path: META.root } });
-    await expect(h.chooseNewGraphParent(true)).resolves.toEqual({ kind: "chosen", dir: META.root });
+    await expect(h.chooseNewGraphParent()).resolves.toEqual({ kind: "chosen", dir: META.root });
     expect(h.api.prepareGraphFolder).toHaveBeenCalledWith(META.root);
     expect(h.api.createGraph).not.toHaveBeenCalled();
   });
@@ -348,7 +347,6 @@ describe("mobile graph folder picker", () => {
 
     await expect(harness.createNewGraph()).resolves.toEqual({ kind: "loaded", root: META.root });
     expect(harness.api.pickGraphFolder).toHaveBeenCalledOnce();
-    expect(harness.api.defaultGraphParent).not.toHaveBeenCalled();
     expect(harness.api.prepareGraphFolder).toHaveBeenNthCalledWith(1, META.root);
     expect(harness.api.createGraph).toHaveBeenCalledWith(META.root, "notes");
   });
@@ -506,6 +504,118 @@ describe("GH #621 graph name prompt flow", () => {
       await expect(creating).resolves.toEqual({ kind: "loaded", root: META.root });
       expect(h.api.createGraph).toHaveBeenLastCalledWith("/tmp", "Research");
     } finally { dispose(); host.remove(); }
+  });
+});
+
+describe("a new graph on Android", () => {
+  const DOCUMENTS = "/storage/emulated/0/Documents";
+  const APP_STORAGE = "/data/user/0/page.tine.app";
+  const settle = async () => { for (let i = 0; i < 40; i++) await Promise.resolve(); };
+  /** Press "Create a new graph" and drive the real name prompt. */
+  async function creating(parent: { path: string; in_app_storage: boolean }) {
+    const h = await loadHarness(null, undefined, true, false, undefined, undefined, { platform: "android", namePrompt: true });
+    h.api.requestGraphParent.mockResolvedValue(parent);
+    const { render } = await import("solid-js/web");
+    const { GraphNamePrompt } = await import("./components/GraphNamePrompt");
+    const { toasts } = await import("./toasts");
+    const host = document.createElement("div"); document.body.append(host);
+    const dispose = render(() => <GraphNamePrompt />, host);
+    onTestFinished(() => { dispose(); host.remove(); });
+    const result = h.createNewGraph();
+    await settle();
+    const press = async (label: string) => {
+      const button = [...host.querySelectorAll("button")].find(b => b.textContent === label);
+      if (!button) throw new Error(`no button ${label} in: ${host.textContent}`);
+      if (button.type === "submit") host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      else button.click();
+      await settle();
+    };
+    return { ...h, host, result, press, toasts, text: () => host.textContent ?? "" };
+  }
+  const allowed = { path: DOCUMENTS, in_app_storage: false };
+  const refused = { path: APP_STORAGE, in_app_storage: true };
+
+  it("shows the normal folder it goes into before anything is created", async () => {
+    const h = await creating(allowed);
+    expect(h.text()).toContain(`${DOCUMENTS}/notes`);
+    expect(h.api.createGraph).not.toHaveBeenCalled();
+    expect(h.api.pickGraphFolder).not.toHaveBeenCalled();
+    await h.press("Create graph");
+    await expect(h.result).resolves.toEqual({ kind: "loaded", root: META.root });
+    expect(h.api.createGraph).toHaveBeenCalledExactlyOnceWith(DOCUMENTS, "notes");
+  });
+
+  it("goes into another folder the user picks, under the first free name there", async () => {
+    const h = await creating(allowed);
+    h.api.suggestGraphName.mockResolvedValue("notes-2");
+    h.api.pickGraphFolder.mockResolvedValue({ status: "picked", path: "/storage/emulated/0/Sync/" });
+    await h.press("Choose another location");
+    expect(h.text()).toContain("/storage/emulated/0/Sync/notes-2");
+    await h.press("Create graph");
+    expect(h.api.createGraph).toHaveBeenCalledExactlyOnceWith("/storage/emulated/0/Sync/", "notes-2");
+  });
+
+  it("keeps a typed name and the folder when the picker is cancelled", async () => {
+    const h = await creating(allowed);
+    const input = h.host.querySelector("input")!;
+    input.value = "Work"; input.dispatchEvent(new Event("input", { bubbles: true }));
+    await h.press("Choose another location");
+    expect(h.text()).toContain(`${DOCUMENTS}/Work`);
+    h.api.pickGraphFolder.mockResolvedValue({ status: "picked", path: "/storage/emulated/0/Sync" });
+    await h.press("Choose another location");
+    expect(h.text()).toContain("/storage/emulated/0/Sync/Work");
+  });
+
+  it("refuses a folder Android deletes together with an app", async () => {
+    const h = await creating(allowed);
+    h.api.pickGraphFolder.mockResolvedValue({ status: "picked", path: "/storage/emulated/0/Android/media/page.tine.app", removed_with_app: true });
+    await h.press("Choose another location");
+    expect(h.toasts().at(-1)?.message).toContain("Android deletes that folder");
+    expect(h.text()).toContain(`${DOCUMENTS}/notes`);
+  });
+
+  it("without file access names both downsides, and app storage takes a second press", async () => {
+    const h = await creating(refused);
+    expect(h.text()).toContain("Another app, such as Syncthing, cannot sync it.");
+    expect(h.text()).toContain("It is erased when Tine is uninstalled.");
+    expect(h.host.querySelector("input")).toBeNull();
+    expect(h.api.createGraph).not.toHaveBeenCalled();
+    await h.press("Use app storage");
+    expect(h.api.createGraph).not.toHaveBeenCalled();
+    expect(h.text()).toContain("erased when Tine is uninstalled");
+    await h.press("Create graph");
+    await expect(h.result).resolves.toEqual({ kind: "loaded", root: META.root });
+    expect(h.api.createGraph).toHaveBeenCalledExactlyOnceWith(APP_STORAGE, "notes");
+  });
+
+  it.each([false, true])("lets the user go back and allow file access (app storage already accepted: %s)", async (accepted) => {
+    const h = await creating(refused);
+    if (accepted) await h.press("Use app storage");
+    // The first return from Android's settings is another refusal.
+    await h.press("Allow file access");
+    expect(h.host.querySelector('[role="alert"]')?.textContent).toContain("File access is still off");
+    h.api.requestGraphParent.mockResolvedValue(allowed);
+    await h.press("Allow file access");
+    expect(h.text()).toContain(`${DOCUMENTS}/notes`);
+    expect(h.host.querySelector('[role="alert"]')).toBeNull();
+    await h.press("Create graph");
+    expect(h.api.createGraph).toHaveBeenCalledExactlyOnceWith(DOCUMENTS, "notes");
+  });
+
+  it("creates nothing when the warning is cancelled", async () => {
+    const h = await creating(refused);
+    await h.press("Cancel");
+    await expect(h.result).resolves.toEqual({ kind: "aborted" });
+    expect(h.api.createGraph).not.toHaveBeenCalled();
+  });
+
+  it("reports a folder that cannot be prepared", async () => {
+    const h = await loadHarness(null, undefined, true, false, undefined, undefined, { platform: "android" });
+    h.api.requestGraphParent.mockRejectedValue(new Error("couldn't create /storage/emulated/0/Documents"));
+    await expect(h.createNewGraph()).resolves.toEqual({ kind: "aborted" });
+    const { toasts } = await import("./toasts");
+    expect(toasts().at(-1)).toMatchObject({ kind: "error" });
+    expect(toasts().at(-1)?.message).toContain("couldn't create /storage/emulated/0/Documents");
   });
 });
 

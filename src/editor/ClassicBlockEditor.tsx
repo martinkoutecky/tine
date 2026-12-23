@@ -8,7 +8,7 @@ import { autoPairing, typographyMode, inPageFindPreservesEditorBlur } from "../u
 import { annotationInfo, loadedPage, blockWritable, setRaw, makeOwnNumberedList, finishPageHeaderEdit, isBlockMoving, depthOf, pinPageWhileDrafting, prevVisible, nextVisible, propertyEditorSession, node as docNode, blockNodeBinding, type PendingEdit } from "../document";
 import { historyReplaying } from "../document";
 import { captureBinding, bindingCurrent } from "../binding";
-import { documentHasFocus, documentOf, isElementTag, listen, newResizeObserver, requestFrame, viewportOf } from "../windowRealm";
+import { documentHasFocus, documentOf, isElementTag, listen, newResizeObserver, requestFrame } from "../windowRealm";
 import {
   editingId,
   editingOwner,
@@ -42,7 +42,7 @@ import { SelectionToolbar } from "./SelectionToolbar";
 import { selectionToolbarPlacement } from "./selectionToolbarPlacement";
 import { PRIMARY_SELECTION_GUARD_PLACEHOLDER } from "./textareaPrimarySelection";
 import { editorAssets } from "./editorAssets";
-import { EditorAutocomplete } from "./EditorAutocomplete";
+import { completionStyle, EditorAutocomplete } from "./EditorAutocomplete";
 import { caretAtFirstRow, caretAtLastRow, caretColumnOnVisualRow, caretOffsetOnLastRow, textareaCaretLineRect } from "./caretRows";
 import { revealCaret, revealCaretColumn } from "./caretReveal";
 import { commitBlockEditorExit, editorCommit } from "./commitExit";
@@ -254,22 +254,6 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     ac(); // each trigger change (every keystroke) moves the caret line
     if (acVisible()) updateAcRect(); // re-anchor on open / each keystroke
   });
-  // Flip the popup above the line when there isn't room below (near the viewport
-  // bottom), and keep it inside the viewport's right edge, so it stays fully
-  // visible - matches OG's caret-aware placement.
-  const acStyle = (): Record<string, string> => {
-    const r = acRect();
-    if (!r) return {};
-    const viewport = viewportOf(ref);
-    const below = viewport.height - r.bottom;
-    const openUp = below < 300 && r.top > below;
-    // Popup width is content-sized (min 240px); measure the mounted one.
-    const width = acListRef?.offsetWidth || 240;
-    const left = Math.max(8, Math.min(r.left, viewport.width - width - 8));
-    return openUp
-      ? { left: `${left}px`, bottom: `${viewport.height - r.top + 2}px` }
-      : { left: `${left}px`, top: `${r.bottom + 2}px` };
-  };
   onMount(() => {
     const reanchor = () => { if (ac()) updateAcRect(); };
     // capture phase so an inner scroller (the feed, the sidebar body) also fires.
@@ -996,7 +980,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
         }}
       />
       <Show when={acVisible() && acRect()}>
-        <EditorAutocomplete items={acItems()} index={acIndex()} style={acStyle()}
+        <EditorAutocomplete items={acItems()} index={acIndex()} style={completionStyle(ref, acRect(), acListRef, !!cap)}
           listRef={(element) => { acListRef = element; queueMicrotask(updateAcRect); }} select={selectAc}
           blockState={acBlockState()} retry={() => void updateAutocomplete()} />
       </Show>

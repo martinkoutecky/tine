@@ -7,6 +7,7 @@ welcome-try-again = تلاش دوباره
 welcome-copy-details = کپی جزئیات
 welcome-nothing-was-changed-on-disk-you-can = چیزی روی دیسک تغییر نکرد. می‌توانید گراف دیگری را هم از پایین باز کنید.
 welcome-on-iphone-and-ipad-graphs-can-live = در iPhone و iPad، گراف‌ها می‌توانند در On My iPhone → TineOutline یا iCloud Drive → TineOutline باشند. پوشه‌های برنامه‌های دیگر (مانند Logseq) و ارائه‌دهندگان Files هنوز پشتیبانی نمی‌شوند.
+welcome-android-new-graph-folder = گراف جدید در یک پوشهٔ معمولی ساخته می‌شود، پس با حذف Tine یادداشت‌ها روی دستگاه می‌مانند. Android ابتدا اجازهٔ دسترسی به فایل‌ها را می‌خواهد.
 welcome-open-an-existing-graph = باز کردن گراف موجود
 welcome-point-tine-at-a-logseq-graph-folder = Tine را به پوشهٔ گراف Logseq که از قبل دارید هدایت کنید.
 welcome-create-a-new-graph = ساختن گراف جدید
