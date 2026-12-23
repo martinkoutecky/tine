@@ -43,6 +43,11 @@ pub(crate) fn resolving_destination() {
     });
 }
 
+/// Answer this thread's file stamps as Windows does on a WSL share (GH #1033).
+pub fn answer_creation_time_stamps() {
+    crate::watch::CREATION_TIME_STAMPS.with(|on| on.set(true));
+}
+
 pub type TestPause = crate::store::TestPause;
 
 pub fn pause_at_hook(hook: &Mutex<Option<TestPause>>) {

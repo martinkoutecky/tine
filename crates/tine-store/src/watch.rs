@@ -30,10 +30,10 @@ use runtime::run;
 pub(crate) use runtime::RACY_FOLLOW_UP;
 mod stamp;
 pub(crate) use stamp::RACY_WINDOW;
-#[cfg(any(test, feature = "test-faults"))]
-pub(crate) use stamp::STAMPS_BY_PATH;
 #[cfg(test)]
 use stamp::STAMP_HASHES;
+#[cfg(any(test, feature = "test-faults"))]
+pub(crate) use stamp::{CREATION_TIME_STAMPS, STAMPS_BY_PATH};
 
 pub(crate) use launch::{Baseline, Deferred};
 

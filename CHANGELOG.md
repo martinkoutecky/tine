@@ -8,6 +8,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 
 ## [Unreleased]
 
+### Fixed
+- On Windows, a save no longer fails with "changed before directory sync" when only the file's creation time looks different, as on a WSL folder (#1033).
+
 ## [0.10.0-beta.3] - 2026-12-23
 
 ### Changed

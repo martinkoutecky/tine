@@ -606,7 +606,7 @@ fn store::WholeGraph::page_icons
 fn store::WholeGraph::property_facets
 fn store::WholeGraph::templates
 
-## Page host (ceiling: 66)
+## Page host (ceiling: 65)
 # PageHost, page_state and host_write moved to crates/tine-pagehost (step-pagehost-move,
 # D-20261219-HMU); HostOp and the engine's host-check/case-move verbs moved to crates/tine-engine
 # (finish-17a split, 92 -> 65). This section budgets the narrow store-to-host seam
@@ -665,8 +665,7 @@ const watch::OBSERVED_WAIT
 fn watch::Stamp::change_to
 fn watch::Stamp::from_metadata
 fn watch::Stamp::of_path
-fn watch::Stamp::same_identity
-fn watch::Stamp::same_metadata
+fn watch::Stamp::same_file
 fn watch::Stamp::with_rev
 fn watch::directory_identity
 fn watch::mark_observer_thread

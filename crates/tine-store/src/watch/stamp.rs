@@ -44,21 +44,31 @@ impl Stamp {
 
     /// Whether `other` observed the same metadata (time, size, identity and
     /// change time), whatever the revisions.
-    pub fn same_metadata(&self, other: &Stamp) -> bool {
+    pub(crate) fn same_metadata(&self, other: &Stamp) -> bool {
         self.modified == other.modified
             && self.len == other.len
             && self.identity == other.identity
             && self.changed == other.changed
     }
 
-    /// Whether `other` observed the same file identity (Unix dev/inode,
-    /// Windows creation time), whatever its times and size.
-    pub fn same_identity(&self, other: &Stamp) -> bool {
-        self.identity == other.identity
+    /// Whether `now` still observes the file whose open handle gave this
+    /// stamp, unwritten since: time, size, change time, and on Unix the
+    /// identity. Windows's identity is a creation time, which can differ
+    /// between a file's handle and its path (WSL's share, GH #1033): it is
+    /// not asked, so a replacement with the same size and modification time
+    /// passes there.
+    pub fn same_file(&self, now: &Stamp) -> bool {
+        let named = cfg!(unix);
+        #[cfg(any(test, feature = "test-faults"))]
+        let named = named && !CREATION_TIME_STAMPS.with(std::cell::Cell::get);
+        self.modified == now.modified
+            && self.len == now.len
+            && self.changed == now.changed
+            && (!named || self.identity == now.identity)
     }
 
     /// How `actual` differs from this stamp, for diagnostics of a failed
-    /// `same_metadata` publication check: deltas only, no values.
+    /// `same_file` publication check: deltas only, no values.
     pub fn change_to(&self, actual: &Stamp) -> crate::storage_diag::StampChange {
         let delta = |expected: i128, actual: i128| {
             i64::try_from(actual - expected).unwrap_or(if actual > expected {
@@ -110,7 +120,13 @@ impl Stamp {
         } else {
             tine_base::cost_counters::asset_stamp_by_path();
         }
-        Self::from_metadata(&fs::symlink_metadata(path).ok()?)
+        let stamp = Self::from_metadata(&fs::symlink_metadata(path).ok()?);
+        #[cfg(any(test, feature = "test-faults"))]
+        let stamp = stamp.map(|mut stamp| {
+            stamp.identity ^= u128::from(CREATION_TIME_STAMPS.with(std::cell::Cell::get));
+            stamp
+        });
+        stamp
     }
 
     /// The one stamp producer per platform (delegates to `tine_files::stamp`).
@@ -137,6 +153,10 @@ thread_local! {
     /// `symlink_metadata`, which on Windows opens the file). A full diff
     /// reads stamps from the directory listing instead (GH #623).
     pub(crate) static STAMPS_BY_PATH: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// Test-only: this thread's stamps answer as Windows does on a WSL share
+    /// (GH #1033): the identity names no file, and a file's path gives
+    /// another one than its open handle.
+    pub(crate) static CREATION_TIME_STAMPS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 #[cfg(test)]

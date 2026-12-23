@@ -79,6 +79,18 @@ fn nested_pair() -> Fixture {
     f
 }
 
+/// GH #1033: with Windows's creation-time stamps on a WSL share, a rename
+/// over other pages still finishes: its receiver is certified, so the old
+/// file is removed and the pair is settled.
+#[test]
+fn gh1033_a_rename_settles_where_creation_times_differ_by_path() {
+    tine_store::test_host_probes::answer_creation_time_stamps();
+    let mut f = nested_pair();
+    assert_eq!(f.save("sub/a.md"), Outcome::Published);
+    assert!(!f.graph.join("sub/a.md").exists());
+    assert_eq!(state(&f, "sub/a.md").0, PairPhase::Settled);
+}
+
 /// E2·U·C (the first witness cut retained it): Use Disk on the source whose
 /// witness fails reads the receiver, as develop does for a non-matching
 /// source, and a certified receiver still cancels. One diagnostics record

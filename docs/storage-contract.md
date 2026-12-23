@@ -589,8 +589,14 @@ answers with its write-access check and a `utimensat` beneath; 0 bytes, 0 files,
 0 transport bytes, for 1 and 60 blocks alike (counted from the code and the
 kernel/MediaProvider source). This check also runs after
 Unsupported sync and Windows's no-op sync; it adds no Windows directory flush.
-Windows file stamps use creation time as their identity witness, not the full
-directory FILE_ID_INFO. Publication-stamp capture after rename can itself race
+What it compares, on the publication read's handle and then by path
+(`Stamp::same_file`; the receiver's certification and the source witness ask the
+same rule): size, modification time and, on Unix, change time, device and inode.
+Windows file stamps hold only a creation time as identity, which on a WSL share
+can differ between a file's handle and its path (GH #1033), so it is not
+compared: a replacement of the same size and modification time passes there. A
+later save compares the page's bytes with its base, so it does not overwrite that
+replacement. Publication-stamp capture after rename can itself race
 with external substitution; weak/reused stamps and a substitution restored
 between sync and the final probe remain residuals. Android's directory debt remains
 vanish-only: same-path directory replacement with a surviving file stamp is not

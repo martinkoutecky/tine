@@ -424,8 +424,9 @@ sync custody, not a native power-cut test. The original binding,
 containment and input-custody refusals remain. Both findings are active passing
 regressions with unchanged outcome assertions on identity-checking test storage;
 the native M3-2 replacement case excludes Android's approved vanish-only policy.
-Windows publication stamps use creation time, while directory witnesses use full
-FILE_ID_INFO. Weak/reused identities and swaps restored between sequential
+Windows publication stamps compare size and modification time only (creation time
+can differ between a file's handle and its path, GH #1033), while directory
+witnesses use full FILE_ID_INFO. Weak/reused identities and swaps restored between sequential
 probes remain; no exact original-parent flush is claimed for those windows.
 Directory behavior is tested against the model, never proven by it.
 C5/C7/C8 and the withdraw C6 power variant remain M4 work. The s3.5 external
