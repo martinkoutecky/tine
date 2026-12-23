@@ -28,6 +28,7 @@ use tine_base::property_key::fold_property_key;
 use tine_config::date::{JournalDate, JournalFormat};
 
 use super::QUERY_NESTING_MAX;
+use std::cell::Cell;
 use std::ops::Range;
 
 pub const DATE_WINDOW_REFUSAL: &str = "Logseq ignores scheduled/deadline date windows in this query form, so this query cannot run here as written. Convert it to a Tine query to keep its date-window meaning.";
@@ -391,6 +392,8 @@ struct OgParse<'a> {
     /// `(page-tags …)`, and a page-ref property value. A rename rewrites
     /// exactly these (D-20261031-CMQ); a bare search string is none of them.
     page_names: Vec<(Range<usize>, String)>,
+    /// Where the last span ended ([`Span::counted_from`]).
+    spanned: Cell<(usize, u32)>,
 }
 
 /// Wrap a page-row filter so it reads through a block's owning page. At the
@@ -430,7 +433,7 @@ impl<'a> OgParse<'a> {
     fn span_at(&self, index: usize) -> Option<Span> {
         self.toks
             .get(index)
-            .map(|t| Span::from_byte_range(self.src, t.start, t.end))
+            .map(|t| Span::counted_from(self.src, &self.spanned, t.start..t.end))
     }
 
     fn diagnose(&mut self, kind: DiagnosticKind, message: impl Into<String>, span: Option<Span>) {
@@ -487,8 +490,9 @@ impl<'a> OgParse<'a> {
     /// variadic. Elements go through `name`, so a keyword loses its `:`
     /// (`(task :todo)`), while a quoted string keeps it. Commas are whitespace
     /// to Clojure's reader.
-    /// `pages` records each name as a page-name argument.
-    fn vector_or_names(&mut self, pages: bool) -> Vec<String> {
+    /// `pages` records each name as a page-name argument. `None`, with a
+    /// diagnostic, for a collection Logseq's reader refuses: its names are unknown.
+    fn vector_or_names(&mut self, pages: bool) -> Option<Vec<String>> {
         let opens = self.toks.get(self.pos).is_some_and(|t| {
             let rest = &self.src[t.start..];
             t.tok == Tok::LParen
@@ -496,7 +500,7 @@ impl<'a> OgParse<'a> {
                 || (rest.starts_with('[') && !rest.starts_with("[["))
         });
         if !opens {
-            return self.variadic_names(pages);
+            return Some(self.variadic_names(pages));
         }
         // OG's reader takes the collection whole (a duplicate set member, an
         // unreadable token or a missing close refuses it).
@@ -523,9 +527,9 @@ impl<'a> OgParse<'a> {
         let (names, end) = match read {
             Ok(read) => read,
             Err((message, end)) => {
-                let span = Some(Span::from_byte_range(self.src, at, end));
+                let span = Some(Span::counted_from(self.src, &self.spanned, at..end));
                 self.diagnose(DiagnosticKind::Syntax, message, span);
-                (Vec::new(), end)
+                return None;
             }
         };
         // The collection was read from the source text, so the tokens the
@@ -549,7 +553,7 @@ impl<'a> OgParse<'a> {
                     .map(|(name, range)| (range.clone(), name.clone())),
             );
         }
-        names.into_iter().map(|(name, _)| name).collect()
+        Some(names.into_iter().map(|(name, _)| name).collect())
     }
 
     /// Skip every argument up to, not including, the `)` that closes the form
@@ -584,6 +588,45 @@ impl<'a> OgParse<'a> {
         out
     }
 
+    /// The token or form at `at`, which the parse cannot read, kept as its exact
+    /// source text: the one answer to an unreadable part, so an edit of another
+    /// part writes it back. The diagnostics since `told` name the reason.
+    fn unread(&mut self, at: usize, told: usize, depth: usize) -> Filter {
+        self.pos = at + 1;
+        if self.toks[at].tok == Tok::LParen {
+            self.skip_to_close();
+        }
+        let (start, end) = (self.toks[at].start, self.toks[self.pos - 1].end);
+        let span = Some(Span::counted_from(self.src, &self.spanned, start..end));
+        let mut kind = DiagnosticKind::Syntax;
+        // Inside a group a bare head (`(property)`) adds no condition: OG builds nothing
+        // for it ([`Filter::is_dropped_clause`]), so it is no error. A `(sample x)` whose
+        // one argument is no count limits nothing anywhere.
+        let form: Vec<_> = self.toks[at..self.pos].iter().map(|t| &t.tok).collect();
+        let bare = match form[..] {
+            [Tok::LParen, _, Tok::RParen] if depth > 0 => true,
+            [Tok::LParen, Tok::Word(head), ref args @ ..] if args.len() < 3 => {
+                head.eq_ignore_ascii_case("sample") && !args.contains(&&Tok::LParen)
+            }
+            _ => false,
+        };
+        if self.diagnostics.len() == told && bare {
+            kind = DiagnosticKind::NotApplicable;
+        // An invalid string was reported when the text was tokenized.
+        } else if self.diagnostics.len() == told && self.toks[at].tok != Tok::InvalidString {
+            self.diagnose(DiagnosticKind::Syntax, "the query does not parse", span);
+        }
+        for told in &mut self.diagnostics[told..] {
+            kind = told.kind;
+            told.span = told.span.or(span);
+        }
+        Filter::Raw {
+            text: self.src[start..end].to_string(),
+            kind,
+            span,
+        }
+    }
+
     /// Skip to just past the `)` closing the form that opened at depth 0 here.
     fn skip_to_close(&mut self) {
         let mut depth = 1usize;
@@ -610,22 +653,28 @@ impl<'a> OgParse<'a> {
             if *tok == Tok::RParen {
                 break;
             }
-            match self.expr(depth) {
-                Some(filter) => out.push(filter),
-                None => break,
-            }
+            out.push(self.expr(depth));
         }
         out
     }
 
-    fn expr(&mut self, depth: usize) -> Option<Filter> {
+    /// The condition at the current token: read whole, or [`Self::unread`].
+    fn expr(&mut self, depth: usize) -> Filter {
+        let (at, told) = (self.pos, self.diagnostics.len());
         if depth > QUERY_NESTING_MAX {
-            let span = self.span_at(self.pos);
+            let span = self.span_at(at);
             self.diagnose(DiagnosticKind::Depth, "the query nests too deeply", span);
-            return None;
+            return self.unread(at, told, depth);
         }
-        let tok = self.toks.get(self.pos)?.tok.clone();
-        match tok {
+        let view = self.view.clone();
+        self.form(depth).unwrap_or_else(|| {
+            self.view = view;
+            self.unread(at, told, depth)
+        })
+    }
+
+    fn form(&mut self, depth: usize) -> Option<Filter> {
+        match self.toks[self.pos].tok.clone() {
             Tok::PageRef(_) => {
                 let name = self.page_name()?;
                 self.blocks = true;
@@ -642,29 +691,25 @@ impl<'a> OgParse<'a> {
             Tok::LParen => {
                 let open = self.pos;
                 self.pos += 1;
-                let head = match self.peek() {
-                    Some(Tok::Word(w)) => w.to_lowercase(),
-                    _ => {
-                        let span = self.span_at(open);
-                        self.diagnose(
-                            DiagnosticKind::Syntax,
-                            "a query form must start with a head word",
-                            span,
-                        );
-                        self.skip_to_close();
-                        return Some(Filter::Raw {
-                            text: String::new(),
-                            kind: DiagnosticKind::Syntax,
-                            span,
-                        });
-                    }
+                let Some(Tok::Word(head)) = self.peek() else {
+                    let span = self.span_at(open);
+                    self.diagnose(
+                        DiagnosticKind::Syntax,
+                        "a query form must start with a head word",
+                        span,
+                    );
+                    return None;
                 };
+                let head = head.to_lowercase();
                 self.pos += 1;
-                let filter = self.head(&head, open, depth);
-                if let Some(Tok::RParen) = self.peek() {
-                    self.pos += 1;
+                let filter = self.head(&head, open, depth)?;
+                // Arguments the head did not read are not conditions beside it.
+                match self.peek() {
+                    Some(Tok::RParen) => self.pos += 1,
+                    Some(_) => return None,
+                    None => {}
                 }
-                filter
+                Some(filter)
             }
             Tok::RParen | Tok::InvalidString => None,
         }
@@ -695,12 +740,12 @@ impl<'a> OgParse<'a> {
             // structurally ([`Filter::is_dropped_clause`], D-18, GH #422).
             "task" | "todo" => {
                 self.blocks = true;
-                let markers = self.vector_or_names(false);
+                let markers = self.vector_or_names(false)?;
                 Filter::attr(Attr::Task, CmpOp::In, text_list(markers))
             }
             "priority" => {
                 self.blocks = true;
-                let levels = self.vector_or_names(false);
+                let levels = self.vector_or_names(false)?;
                 Filter::attr(Attr::Priority, CmpOp::In, text_list(levels))
             }
             // Tine-only spellings of a bare `[[x]]` / `#x`. OG's `blocks?` rule
@@ -739,7 +784,7 @@ impl<'a> OgParse<'a> {
                 let value = self.opt_property_value();
                 property_leaf(key, value)
             }),
-            "page-tags" | "tags" => through_page(page_tags_filter(self.vector_or_names(true))),
+            "page-tags" | "tags" => through_page(page_tags_filter(self.vector_or_names(true)?)),
             // OG `build-all-page-tags` (`:322-325`) + `rules.cljc:96-98`
             // `[_ :block/tags ?p]`: every page that some page uses as a tag.
             // The relation is INCOMING (the page is named by another page's
@@ -754,6 +799,7 @@ impl<'a> OgParse<'a> {
                         "(all-page-tags) takes no arguments",
                         span,
                     );
+                    return None;
                 }
                 through_page(Filter::attr(
                     Attr::UsedAsTag,
@@ -788,13 +834,11 @@ impl<'a> OgParse<'a> {
             }
             "between" => {
                 self.blocks = true;
-                self.between()
+                self.between()?
             }
             "sample" => {
                 // OG `build-sample` (`query_dsl.cljs:327-332`) only reads an integer.
-                if let Some(n) = self.name().and_then(|s| s.trim().parse::<u32>().ok()) {
-                    self.view.sample = Some(n);
-                }
+                self.view.sample = Some(self.name()?.trim().parse().ok()?);
                 Filter::True
             }
             "sort-by" => {
@@ -832,26 +876,9 @@ impl<'a> OgParse<'a> {
             unknown => {
                 // THE CATALOGUED BUG: OG returns nil here and Tine used to drop
                 // the rest of the query with it.
-                let start = self.toks[open].start;
-                self.skip_to_close();
-                let end = self
-                    .toks
-                    .get(self.pos.saturating_sub(1))
-                    .map(|t| t.end)
-                    .unwrap_or(self.src.len());
-                // `head()`'s caller consumes one more `)`; we already did.
-                self.pos = self.pos.saturating_sub(1);
-                let span = Some(Span::from_byte_range(self.src, start, end));
-                self.diagnose(
-                    DiagnosticKind::UnknownHead,
-                    format!("`{unknown}` is not a query filter"),
-                    span,
-                );
-                Filter::Raw {
-                    text: self.src[start..end.min(self.src.len())].to_string(),
-                    kind: DiagnosticKind::UnknownHead,
-                    span,
-                }
+                let what = format!("`{unknown}` is not a query filter");
+                self.diagnose(DiagnosticKind::UnknownHead, what, None);
+                return None;
             }
         };
         Some(filter)
@@ -872,7 +899,7 @@ impl<'a> OgParse<'a> {
     /// `(between [FIELD] START END)`. OG's fieldless form is journal-only.
     /// Scheduled/deadline windows retain their old tree for explicit conversion,
     /// but refuse execution: OG `build-between-three-arg` (:214-229) ignores them.
-    fn between(&mut self) -> Filter {
+    fn between(&mut self) -> Option<Filter> {
         #[derive(Clone, Copy, PartialEq)]
         enum BetweenField {
             Journal,
@@ -951,7 +978,7 @@ impl<'a> OgParse<'a> {
             }
         }
         let range = |attr: Attr| bounded(attr, low.as_deref(), high.as_deref());
-        match field {
+        Some(match field {
             BetweenField::Journal => through_page(range(Attr::Day)),
             BetweenField::Scheduled => range(Attr::Scheduled),
             BetweenField::Deadline => range(Attr::Deadline),
@@ -960,7 +987,7 @@ impl<'a> OgParse<'a> {
                 range(Attr::Scheduled),
                 range(Attr::Deadline),
             ]),
-        }
+        })
     }
 }
 
@@ -968,7 +995,7 @@ impl OgParse<'_> {
     /// The two bounds of `(between created-at START END)`. A missing or
     /// unresolvable bound makes the query invalid, as OG's `when (and start
     /// end)` makes it produce no clause.
-    fn timestamp_between(&mut self, attr: Attr) -> Filter {
+    fn timestamp_between(&mut self, attr: Attr) -> Option<Filter> {
         let at = self.pos;
         let low = self
             .name()
@@ -991,19 +1018,10 @@ impl OgParse<'_> {
                     ),
                     span,
                 );
-                return Filter::False;
+                return None;
             }
         }
-        match (low, high) {
-            (Some(low), Some(high)) => Filter::attr(
-                attr,
-                CmpOp::Between,
-                Value::List {
-                    items: vec![Value::date(low), Value::date(high)],
-                },
-            ),
-            _ => Filter::False,
-        }
+        Some(bounded(attr, low.as_deref(), high.as_deref()))
     }
 }
 
@@ -1095,18 +1113,20 @@ fn read<'a>(form: &'a str, format: &'a JournalFormat) -> (OgParse<'a>, Vec<Filte
     if toks.len() > 1 && matches!(toks.last().map(|t| &t.tok), Some(Tok::Word(w)) if w == "table") {
         toks.pop();
     }
+    let spanned = Cell::default();
     let diagnostics = toks
         .iter()
         .filter(|t| t.tok == Tok::InvalidString)
         .map(|t| {
             Diagnostic::new(DiagnosticKind::Syntax, "invalid EDN string in query")
-                .with_span(Some(Span::from_byte_range(form, t.start, t.end)))
+                .with_span(Some(Span::counted_from(form, &spanned, t.start..t.end)))
         })
         .collect();
     let mut parse = OgParse {
         toks,
         pos: 0,
         src: form,
+        spanned,
         format,
         view: ViewSettings::default(),
         diagnostics,
@@ -1115,28 +1135,8 @@ fn read<'a>(form: &'a str, format: &'a JournalFormat) -> (OgParse<'a>, Vec<Filte
     };
     let mut items = Vec::new();
     while parse.pos < parse.toks.len() {
-        match parse.expr(0) {
-            Some(filter) => items.push(filter),
-            None => {
-                // A form that does not parse at all — a stray `)`, or a head
-                // whose required argument is missing. Unlike an unknown head
-                // (which becomes `Raw` and keeps the rest of the query alive),
-                // there is no shape here to preserve, so the query is reported
-                // as invalid rather than silently answered with a filter the
-                // author never wrote.
-                if !parse
-                    .diagnostics
-                    .iter()
-                    .any(|d| d.kind == DiagnosticKind::Syntax)
-                {
-                    parse.diagnostics.push(Diagnostic::new(
-                        DiagnosticKind::Syntax,
-                        "the query does not parse",
-                    ));
-                }
-                parse.pos += 1;
-            }
-        }
+        // A stray `)` is unreadable too.
+        items.push(parse.expr(0));
     }
     (parse, items)
 }

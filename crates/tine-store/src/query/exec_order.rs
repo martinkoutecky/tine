@@ -69,43 +69,41 @@ pub(super) fn base_order(a: &PageEntry, b: &PageEntry) -> std::cmp::Ordering {
         .then_with(|| a.rel_path_str().as_bytes().cmp(b.rel_path_str().as_bytes()))
 }
 
-fn property_owned(properties: &[(String, String)], field: &str) -> Option<String> {
-    field_value(
-        properties.iter().map(|(k, v)| (k.as_str(), v.as_str())),
-        field,
-    )
-    .map(str::to_owned)
+/// A page's value of a field. A block's is [`DocBlock::property_value`], the one its cell shows.
+pub(super) fn page_value<'a>(
+    properties: &'a [(String, String)],
+) -> impl Fn(&str) -> Option<&'a str> {
+    let rows = move || properties.iter().map(|(k, v)| (k.as_str(), v.as_str()));
+    move |field| field_value(rows(), field)
 }
 
 /// One row's aggregate inputs: `count` reads no value; every other function
 /// reads the row's effective value of the named property.
-pub(super) fn statistics_values(
+pub(super) fn statistics_values<'a>(
     fold: &StatisticsFold,
-    properties: &[(String, String)],
+    property: impl Fn(&str) -> Option<&'a str>,
 ) -> Vec<Option<String>> {
     fold.view()
         .aggregates
         .iter()
         .map(|(field, op)| match op {
             tine_query::ir::AggFn::Count => None,
-            _ => property_owned(properties, field.as_str()),
+            _ => property(field.as_str()).map(str::to_owned),
         })
         .collect()
 }
 
-pub(super) fn statistics_keys(
+pub(super) fn statistics_keys<'a>(
     fold: &StatisticsFold,
     special: impl FnOnce(&str) -> Option<Vec<Option<String>>>,
-    properties: &[(String, String)],
+    property: impl Fn(&str) -> Option<&'a str>,
 ) -> Vec<Option<String>> {
     let mut keys = match fold.view().group_by.as_ref().map(|field| field.as_str()) {
         None => Vec::new(),
         Some(field) if field.starts_with("formula:") => Vec::new(),
         Some(field) => special(field).unwrap_or_else(|| {
-            vec![property_owned(
-                properties,
-                field.strip_prefix("prop:").unwrap_or(field),
-            )]
+            let field = field.strip_prefix("prop:").unwrap_or(field);
+            vec![property(field).map(str::to_owned)]
         }),
     };
     if keys.is_empty() {
@@ -143,11 +141,7 @@ pub(crate) fn block_sort_decor(
                 .map_or_else(|| "~".to_string(), str::to_owned),
         ),
         _ => SortDecor::Text(lexical_property_sort_text(
-            projection
-                .properties()
-                .iter()
-                .map(|(key, value)| (key.as_str(), value.as_str())),
-            field,
+            block.property_value(field),
             || {
                 block
                     .visible_text()
@@ -180,10 +174,7 @@ pub(crate) fn page_sort_decor(
         "day" | "journal-day" | "journal_day" => SortDecor::Num(entry.date_key.unwrap_or(i64::MIN)),
         _ if is_recency_field(field) => SortDecor::Num(page_recency),
         _ => SortDecor::Text(lexical_property_sort_text(
-            properties
-                .iter()
-                .map(|(key, value)| (key.as_str(), value.as_str())),
-            field,
+            page_value(properties)(field),
             || entry.name.clone(),
         )),
     }

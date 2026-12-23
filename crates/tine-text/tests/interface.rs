@@ -10,6 +10,7 @@ mod drawer_delimiters;
 mod property_hiding;
 mod property_rows;
 mod property_values;
+mod row_place;
 mod text_edits_keep_text;
 
 use std::collections::BTreeSet;

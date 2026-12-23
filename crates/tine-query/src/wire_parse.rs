@@ -201,8 +201,8 @@ fn has_bare(filter: &Filter, attr: Attr) -> bool {
 /// a preserved unknown form, or a disabled subtree.
 fn has_condition(filter: &Filter) -> bool {
     match filter {
-        Filter::Leaf { .. } => !filter.is_dropped_clause(),
-        Filter::Raw { .. } | Filter::Off { .. } => true,
+        Filter::Leaf { .. } | Filter::Raw { .. } => !filter.is_dropped_clause(),
+        Filter::Off { .. } => true,
         Filter::And { items } | Filter::Or { items } => items.iter().any(has_condition),
         Filter::Not { inner } => has_condition(inner),
         Filter::True | Filter::False => false,

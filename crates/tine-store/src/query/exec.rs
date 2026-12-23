@@ -954,7 +954,7 @@ fn execute_cancellable(
                     for (at, block) in &rows {
                         let entry = groups[*at].0;
                         let projection = block.projection();
-                        let values = statistics_values(fold, &projection.properties());
+                        let values = statistics_values(fold, |field| block.property_value(field));
                         let keys = statistics_keys(
                             fold,
                             |field| match field {
@@ -970,7 +970,7 @@ fn execute_cancellable(
                                 "deadline" => Some(vec![projection.deadline().map(str::to_owned)]),
                                 _ => None,
                             },
-                            &projection.properties(),
+                            |field| block.property_value(field),
                         );
                         fold.add(&values, keys)?;
                     }
@@ -1069,7 +1069,7 @@ fn execute_cancellable(
                 }
                 if let Some(fold) = fold.as_mut() {
                     for (entry, facts) in matches.iter() {
-                        let values = statistics_values(fold, facts.properties());
+                        let values = statistics_values(fold, order::page_value(facts.properties()));
                         let keys = statistics_keys(
                             fold,
                             |field| match field {
@@ -1088,7 +1088,7 @@ fn execute_cancellable(
                                 }
                                 _ => None,
                             },
-                            facts.properties(),
+                            order::page_value(facts.properties()),
                         );
                         fold.add(&values, keys)?;
                     }

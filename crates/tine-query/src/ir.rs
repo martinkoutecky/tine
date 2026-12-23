@@ -20,6 +20,8 @@
 //! compute happens once, here at the boundary ([`Span::from_byte_range`]).
 
 use serde::{Deserialize, Serialize};
+use std::cell::Cell;
+use std::ops::Range;
 
 /// A source span, in UTF-16 code units into the ORIGINAL source text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -34,23 +36,26 @@ impl Span {
     /// or non-boundary inputs are clamped rather than panicking: a span is a
     /// presentation hint, never a correctness input.
     pub(crate) fn from_byte_range(source: &str, start: usize, end: usize) -> Span {
-        let units = |byte: usize| -> u32 {
-            let byte = byte.min(source.len());
-            let mut count = 0usize;
-            for (index, ch) in source.char_indices() {
-                if index >= byte {
-                    break;
-                }
-                count += ch.len_utf16();
-            }
-            u32::try_from(count).unwrap_or(u32::MAX)
+        Span::counted_from(source, &Cell::default(), start..end)
+    }
+
+    /// [`Self::from_byte_range`], counted on from the last answer (`last`: a byte and
+    /// its UTF-16 offset), so many spans in order cost one walk of `source`.
+    pub(crate) fn counted_from(source: &str, last: &Cell<(usize, u32)>, at: Range<usize>) -> Span {
+        let units = |byte: usize| {
+            let ((from, units), to) = (last.get(), byte.min(source.len()));
+            let walked = &source.as_bytes()[from.min(to)..from.max(to)];
+            #[cfg(test)]
+            tests::WALKED.set(tests::WALKED.get() + walked.len());
+            // A character counts at its first byte, one of four bytes twice.
+            let width = |b: &u8| u32::from(b & 0xC0 != 0x80) + u32::from(*b >= 0xF0);
+            let sum: u32 = walked.iter().map(width).sum();
+            let units = if to < from { units - sum } else { units + sum };
+            last.set((to, units));
+            units
         };
-        let start_units = units(start);
-        let end_units = units(end.max(start));
-        Span {
-            start: start_units,
-            end: end_units.max(start_units),
-        }
+        let (start, end) = (units(at.start), units(at.end.max(at.start)));
+        Span { start, end }
     }
 }
 
@@ -361,7 +366,8 @@ pub enum Filter {
     Off {
         inner: Box<Filter>,
     },
-    /// An unparsed or unknown span. ALWAYS paired with a diagnostic.
+    /// An unparsed or unknown span. ALWAYS paired with a diagnostic, except OG's
+    /// dropped clause ([`Filter::is_dropped_clause`]), which is no error.
     ///
     /// **Lossless by contract (§4.3.2, R4).** `text` is the exact UTF-8 payload
     /// the author wrote and `kind` is the diagnostic that rejected it; both
@@ -475,18 +481,22 @@ impl Filter {
     /// it adds no condition. It stays in the tree so the form prints back as
     /// written, and [`Query::evaluable_filter`] removes it exactly like a
     /// disabled subtree — for an OG source only: Tine's own dialect reads
-    /// `task in ()` literally (an empty set, matching nothing).
+    /// `task in ()` literally (an empty set, matching nothing). Any other head
+    /// without its argument, `(property)`, or a sample that is no count, is kept as
+    /// its text and dropped too.
     pub fn is_dropped_clause(&self) -> bool {
-        matches!(
-            self,
-            Filter::Leaf {
-                leaf: Leaf::Attr {
-                    attr: Attr::Task | Attr::Priority,
-                    op: CmpOp::In,
-                    value: Value::List { items },
-                },
-            } if items.is_empty()
-        )
+        let raw = |kind: &DiagnosticKind| *kind == DiagnosticKind::NotApplicable;
+        matches!(self, Filter::Raw { kind, .. } if raw(kind))
+            || matches!(
+                self,
+                Filter::Leaf {
+                    leaf: Leaf::Attr {
+                        attr: Attr::Task | Attr::Priority,
+                        op: CmpOp::In,
+                        value: Value::List { items },
+                    },
+                } if items.is_empty()
+            )
     }
 
     /// Whether any node of the tree is an `Off` subtree.
@@ -1469,6 +1479,49 @@ pub struct RegistrySnapshot {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    thread_local! {
+        /// Source bytes walked to place spans.
+        pub(super) static WALKED: Cell<usize> = const { Cell::new(0) };
+    }
+
+    /// Placing each unreadable part goes on from the last one: the source is
+    /// walked a few times in all, not once per part.
+    #[test]
+    fn placing_unreadable_parts_walks_the_source_a_fixed_number_of_times() {
+        for (part, count) in [
+            ("(property) ", 4_000),
+            (")", 16_000),
+            ("(and 😀 (nohead é)) ", 2_000),
+            ("(task [a (b)]) ", 500),
+            ("\"\\q\" ", 4_000),
+        ] {
+            let source = part.repeat(count);
+            WALKED.set(0);
+            let day = tine_config::date::JournalDate::from_ordinal(20261224);
+            let (query, _) =
+                crate::og::parse_og(&source, day, &tine_config::date::JournalFormat::default());
+            let walked = WALKED.get();
+            assert!(
+                walked <= 6 * source.len(),
+                "{part:?}: {walked} of {}",
+                source.len()
+            );
+            fn last(filter: &Filter) -> (&str, Span) {
+                match filter {
+                    Filter::And { items } => last(items.last().unwrap()),
+                    Filter::Raw { text, span, .. } => (text, span.unwrap()),
+                    read => panic!("{read:?}"),
+                }
+            }
+            let (text, span) = last(&query.filter);
+            let start = source.rfind(text).unwrap();
+            assert_eq!(
+                span,
+                Span::from_byte_range(&source, start, start + text.len())
+            );
+        }
+    }
 
     fn leaf_a() -> Filter {
         Filter::page_ref("a")

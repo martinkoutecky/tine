@@ -795,8 +795,11 @@ fn og_clause(filter: &Filter, anchor: Anchor, format: &JournalFormat) -> Option<
         }
         Filter::Not { inner } => Some(format!("(not {})", og_clause(inner, anchor, format)?)),
         Filter::Leaf { leaf } => og_leaf(leaf, anchor, false, format),
-        // `Off`, `Raw`, `True` and `False` have no OG spelling: OG has no
-        // disabled node, no unknown head it would keep, and no boolean literal.
+        // The author's own text; the re-read in `og_form` refuses text that is
+        // not such a part of this language (a TQL capsule).
+        Filter::Raw { text, .. } => Some(text.clone()),
+        // `Off`, `True` and `False` have no OG spelling: OG has no disabled
+        // node and no boolean literal.
         _ => None,
     }
 }
