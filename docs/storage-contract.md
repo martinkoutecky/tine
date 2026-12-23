@@ -78,7 +78,13 @@ revision's bytes proves the oldest pending revision with those bytes too, so an
 older save stays the ancestor when only a newer save's wait runs; a repeated
 token is the host's retained observation and proves nothing. A wait's witness
 proves the newest pending revision at or below the version it published,
-whenever the wait started. Pending
+whenever the wait started. The review compares the bytes a save of the draft
+would write now with the bytes on disk now (`live_conflict_diff`: `base_rev` and
+`conflict_rev` name them, equal exactly when the bytes are), and is read again
+when the host takes newer input or sees the file change. Reading it has the host
+look at a file change its watcher missed, so equal bytes end the conflict (GH
+#1090; proof `gh1090_a_review_compares_the_input_with_the_disk_and_ends_an_equal_conflict`).
+Pending
 revisions are kept only until such a proof or an install. The wait keeps
 its bounded timeout and session checks and does O(requested pages) bookkeeping;
 it adds no file reads or IPC calls. Review is

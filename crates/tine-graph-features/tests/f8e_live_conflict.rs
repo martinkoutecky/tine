@@ -134,10 +134,11 @@ fn a_live_conflict_uses_the_editor_base_and_guarded_resolution() {
     let (page, base_rev) = draft(&store, 1, "the plan for tomorrow");
     external(&root, "- the shared intro lines\n- the plan for today\n");
     let bases = vec!["- unrelated\n".to_owned(), BASE.to_owned()];
-    let diff = live_conflict_diff(&store, PAGE, &page, Some(&base_rev), &bases).unwrap();
+    let diff = live_conflict_diff(&store, PAGE, &page, None, Some(&base_rev), &bases).unwrap();
     assert!(diff.three_way);
     assert!(diff.merge_base_rev.is_some());
-    assert_eq!(diff.base_rev, base_rev);
+    let written = b"- the shared intro line\n- the plan for tomorrow\n";
+    assert_eq!(diff.base_rev, String::from(FileRev::from_bytes(written)));
     let disk_rev: String =
         FileRev::from_bytes(fs::read(root.join(PAGE)).unwrap().as_slice()).into();
     assert_eq!(diff.conflict_rev, disk_rev);
@@ -174,7 +175,7 @@ fn without_the_editor_base_the_review_is_two_way_and_keeps_both() {
     let (page, base_rev) = draft(&store, 1, "the plan, revised here");
     external(&root, "- shared intro\n- the plan, revised there\n");
     let foreign = vec!["- shared intro\n- the plan, another text\n".to_owned()];
-    let diff = live_conflict_diff(&store, PAGE, &page, Some(&base_rev), &foreign).unwrap();
+    let diff = live_conflict_diff(&store, PAGE, &page, None, Some(&base_rev), &foreign).unwrap();
     assert!(!diff.three_way && diff.merge_base_rev.is_none());
     let chosen = decisions(&diff);
     let mut forged = chosen.clone();
@@ -224,7 +225,7 @@ fn a_newer_external_write_refuses_and_writes_nothing_until_rereviewed() {
     let store = open(&root);
     let (page, base_rev) = draft(&store, 1, "the plan, revised here");
     external(&root, "- shared intro\n- first outside edit\n");
-    let diff = live_conflict_diff(&store, PAGE, &page, Some(&base_rev), &[]).unwrap();
+    let diff = live_conflict_diff(&store, PAGE, &page, None, Some(&base_rev), &[]).unwrap();
     external(&root, "- shared intro\n- second outside edit\n");
     let err = apply(
         &store,
@@ -242,7 +243,7 @@ fn a_newer_external_write_refuses_and_writes_nothing_until_rereviewed() {
         fs::read_to_string(root.join(PAGE)).unwrap(),
         "- shared intro\n- second outside edit\n"
     );
-    let fresh = live_conflict_diff(&store, PAGE, &page, Some(&base_rev), &[]).unwrap();
+    let fresh = live_conflict_diff(&store, PAGE, &page, None, Some(&base_rev), &[]).unwrap();
     assert_ne!(fresh.conflict_rev, diff.conflict_rev);
     apply(
         &store,
@@ -278,7 +279,7 @@ fn a_stale_ledger_base_refuses_a_merged_row_and_loses_nothing() {
     let (page, base_rev) = draft(&store, 1, &format!("Desktop\nid:: {ID}"));
     external(&root, &body("Desktop 5 kk"));
     let bases = vec![base.to_owned()];
-    let diff = live_conflict_diff(&store, PAGE, &page, Some(&base_rev), &bases).unwrap();
+    let diff = live_conflict_diff(&store, PAGE, &page, None, Some(&base_rev), &bases).unwrap();
     let chosen = decisions(&diff);
     assert!(chosen.values().any(|d| d == "merged"), "{:?}", diff.rows);
     for moved in [vec![], vec!["- shared intro\n- other\n".to_owned()]] {
@@ -336,6 +337,7 @@ fn a_merge_reads_the_reviewed_base_by_its_name_and_writes_nothing() {
         &store,
         PAGE,
         &page,
+        None,
         Some(&base_rev),
         std::slice::from_ref(&base),
     )
@@ -374,7 +376,7 @@ fn an_absent_file_review_is_read_only_and_apply_recreates_only_if_still_absent()
     let store = open(&root);
     let (page, base_rev) = draft(&store, 1, "retained draft");
     fs::remove_file(root.join(PAGE)).unwrap();
-    let diff = live_conflict_diff(&store, PAGE, &page, Some(&base_rev), &[]).unwrap();
+    let diff = live_conflict_diff(&store, PAGE, &page, None, Some(&base_rev), &[]).unwrap();
     assert_eq!(diff.conflict_rev, ABSENT);
     assert!(
         !root.join(PAGE).exists(),
@@ -426,7 +428,7 @@ fn keep_both_never_hands_the_window_two_blocks_under_one_key() {
     let store = open(&root);
     let (page, base_rev) = draft(&store, 0, "alpha MINE");
     external(&root, "- alpha\n- beta\n- gamma DISK\n");
-    let diff = live_conflict_diff(&store, PAGE, &page, Some(&base_rev), &[]).unwrap();
+    let diff = live_conflict_diff(&store, PAGE, &page, None, Some(&base_rev), &[]).unwrap();
     let mut chosen = HashMap::new();
     fn all_both(rows: &[DiffRow], out: &mut HashMap<String, String>) {
         for row in rows {

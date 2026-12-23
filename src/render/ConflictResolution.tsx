@@ -30,7 +30,7 @@ import { conflictQueue, journalConflicts, refreshJournalConflicts, refreshSyncCo
 import { open } from "../navigation";
 import { fromFile as fileTarget } from "../names";
 import { ConflictFileRow } from "../components/JournalConflictFileRow";
-import { applyLiveResolution, conflictReason, flushPage, isConflicted, isDirty, isSaving, liveConflictDraft, node, editingId } from "../document";
+import { applyLiveResolution, conflictComparison, flushPage, isConflicted, isDirty, isSaving, liveConflictDraft, node, editingId } from "../document";
 import {
   DiffRowView,
   collectRows,
@@ -221,10 +221,10 @@ export function PageConflictResolution(props: { conflict: ReviewConflict }): JSX
     if (panel) windowOf(panel).requestAnimationFrame(() => panel.scrollIntoView({ block: "start" }));
   });
 
-  // A live conflict re-reviews when a newer refused save observed another disk
-  // revision; every source re-reviews after a refused Apply.
+  // A live conflict re-reviews when the host took newer input or saw the file
+  // change; every source re-reviews after a refused Apply.
   const [readResource, { refetch }] = createGraphResource(
-    () => `${conflict().id}\0${conflict().source === "live-save" ? conflictReason(conflict().page_name)?.observedRev ?? "" : ""}`,
+    () => `${conflict().id}\0${conflict().source === "live-save" ? conflictComparison(conflict().page_name) ?? "" : ""}`,
     () => readDiff(conflict(), () => mounted),
   );
   // readOr: a rejected read degrades to "no comparison" (the panel's own

@@ -8,6 +8,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 
 ## [Unreleased]
 
+### Fixed
+- The review of a page that changed on disk while you were editing it now follows what you type and later changes to the file, instead of comparing the versions from when it opened (GH #1090).
+
 ## [0.10.0-beta.3] - 2026-12-23
 
 ### Changed

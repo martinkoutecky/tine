@@ -143,6 +143,29 @@ describe("Concord live-draft conflicts (og 8e)", () => {
     dispose();
   });
 
+  it("GH #1090: the open review follows newer typing and a second change on disk, without Apply", async () => {
+    await conflictedDraft();
+    // The review as the backend answers it: this draft against this file.
+    vi.mocked(api.liveConflictDiff).mockImplementation(async (_path, draft) => ({ ...review(disk.rev), base_rev: draft.blocks[0].raw,
+      rows: [{ id: "0", kind: "modified", mine: view(draft.blocks[0].raw), theirs: view(disk.dto.blocks[0].raw), children: [] }] }));
+    const { root, dispose } = mount(liveConflictForPage("P", PATH)!);
+    await tick();
+    const shown = () => root.querySelector(".page-conflict-rows")!.textContent;
+    expect(shown()).toContain("mine");
+    expect(shown()).toContain("theirs");
+    setRaw("p1", "newer typing");
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(shown()).toContain("newer typing");
+    disk = { rev: "r9", dto: page("r9", "second change") };
+    mail(0, false, { kind: "unchanged" });
+    await tick();
+    expect(shown()).toContain("second change");
+    expect(shown()).toContain("newer typing");
+    expect(raw()).toBe("newer typing");
+    expect(replaceSubmits().filter((call) => call[5])).toEqual([]);
+    dispose();
+  });
+
   it("a draft typed after the review needs a fresh review and is never replaced", async () => {
     await conflictedDraft();
     const merge = vi.spyOn(api, "mergeLiveConflict");

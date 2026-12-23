@@ -387,7 +387,7 @@ function hostChanged(): void {
   const shown = bound && c ? names.filter((name) => c.conflicted(name) && c.notice(name)?.conflictReported) : [];
   const current = conflictList();
   if (shown.length !== current.length || shown.some((name, i) => name !== current[i])) setConflictList(shown);
-  const key = names.map((name) => `${name}\u0000${+c!.busy(name)}${+c!.owes(name)}${+c!.conflicted(name)}${+c!.isOpen(name)}${+c!.holdsContent(name)}`)
+  const key = names.map((name) => `${name}\u0000${+c!.busy(name)}${+c!.owes(name)}${c!.comparison(name)}${+c!.isOpen(name)}${+c!.holdsContent(name)}`)
     .join("\u0001")
     + `\u0002${[...early.keys()].join("\u0001")}`;
   if (key !== stateKey) {
@@ -434,6 +434,13 @@ export function conflictReason(name: string): ConflictReason | undefined {
   if (!isConflicted(name)) return undefined;
   const disk = host()?.disk(name);
   return { kind: "disk-changed", observedRev: disk ? (disk.kind === "no-file" ? null : disk.rev) : undefined };
+}
+
+/** Moves when the host took newer input of a conflicted page or saw its file
+ * change: a review read before that describes other texts. */
+export function conflictComparison(name: string): string | null {
+  hostRevision();
+  return host()?.comparison(name) ?? null;
 }
 
 /** The pages `hostBlocksReload` holds: the working set never evicts them. */

@@ -188,6 +188,67 @@ fn a_held_page_with_unsaved_input_reads_a_missed_write_and_keeps_the_input() {
     assert_eq!(live.disk(&key), "- typed\n");
 }
 
+/// GH #1090: a review names the bytes Tine would write and the bytes on disk
+/// now. While they differ, also only in layout the rows cannot show, the two
+/// revisions differ and the conflict stays with the input untouched; reading
+/// the review of a file that meanwhile became the input ends the conflict,
+/// with no watcher event.
+#[test]
+fn gh1090_a_review_compares_the_input_with_the_disk_and_ends_an_equal_conflict() {
+    let typed = "- typed\n- parent\n\t- child\n";
+    let live = Live::build(
+        &[("pages/a.md", "- base\n- parent\n\t- child\n")],
+        false,
+        tine_store::WatchMode::Notify,
+    );
+    deaf(&live);
+    let (key, page) = live.open("pages/a.md");
+    live.until_indexed(&key, "- base\n- parent\n\t- child\n");
+    // Its save keeps failing: the input stays unsaved.
+    live.faults(Phase::PageTemp, 10_000);
+    let request = live.submit(&key, typed, page.version, None).unwrap();
+    live.answer(&key, request);
+    live.wait(&key, "the save fails", |mail| mail.notice.save_error);
+    let draft = live.dto(&key, typed);
+    let review = || {
+        let held = live.host.read(&PageId::from(key.as_str())).unwrap().bytes;
+        assert_eq!(held.as_deref(), Some(typed.as_bytes()), "the input is kept");
+        crate::conflicts::review_live_draft(&live.store, &live.host, &key, &draft, None, &[])
+            .unwrap()
+    };
+    for disk in [
+        "- typed on disk\n- parent\n\t- child\n",
+        "- typed\n- parent\n  - child\n",
+        "- typed\n\n- parent\n\t- child\n",
+        "- typed\n- parent\n\t- child\n\n",
+        "- typed\n- parent\n\t- child",
+        "- typed\r\n- parent\r\n\t- child\r\n",
+    ] {
+        deliver(&live, &key, disk.as_bytes());
+        let diff = review();
+        assert_eq!(
+            diff.base_rev,
+            String::from(FileRev::from_bytes(typed.as_bytes()))
+        );
+        assert_eq!(
+            diff.conflict_rev,
+            String::from(FileRev::from_bytes(disk.as_bytes()))
+        );
+        live.wait(&key, "the conflict over this disk", |mail| {
+            mail.page
+                .as_ref()
+                .is_some_and(|page| page.conflict && page.disk == Some(token(disk)))
+        });
+        assert_eq!(live.disk(&key), disk, "a review writes nothing");
+    }
+    deliver(&live, &key, typed.as_bytes());
+    let diff = review();
+    assert_eq!(diff.base_rev, diff.conflict_rev);
+    live.wait(&key, "the conflict ends", |mail| {
+        mail.page.as_ref().is_some_and(|page| !page.conflict)
+    });
+}
+
 /// GH #863: two surfaces of one held page reading after one missed write
 /// share its owner observation: one publication, and the page stays held.
 #[test]

@@ -439,6 +439,15 @@ export class HostClient {
     return !!this.pages.get(name)?.observed?.conflict;
   }
 
+  /** Which two texts the host last found to differ, for a page in conflict: the
+   * version of its input and the disk state. Null without a conflict. */
+  comparison(name: string): string | null {
+    const page = this.pages.get(name);
+    if (!page?.observed?.conflict) return null;
+    const { disk } = page.observed;
+    return `${page.version}:${disk?.kind === "file" ? disk.rev : disk?.kind}`;
+  }
+
   /** Publication debt (J6; REVIEW-3b-P2b B1/R1): a version the host took from
    * this window that no true publication answer has discharged. Every path that
    * lets go of a loaded page consults it (guard: publicationDebt.guard.test.ts). */

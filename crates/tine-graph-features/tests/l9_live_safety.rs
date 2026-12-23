@@ -162,7 +162,7 @@ fn l9_03_a_missing_decision_never_drops_a_theirs_only_block() {
     let store = open(&root);
     let (page, base_rev) = draft(&store, 1, "the plan for tomorrow");
     external(&root, &format!("{BASE}- {THEIRS_ONLY}\n"));
-    let diff = live_conflict_diff(&store, PAGE, &page, Some(&base_rev), &[]).unwrap();
+    let diff = live_conflict_diff(&store, PAGE, &page, None, Some(&base_rev), &[]).unwrap();
     assert!(
         diff.rows.iter().any(|r| r.kind == RowKind::Removed
             && r.theirs
@@ -204,7 +204,7 @@ fn l9_03_control_seeded_three_way_decisions_keep_a_theirs_only_block() {
     let (page, base_rev) = draft(&store, 1, "the plan for tomorrow");
     external(&root, &format!("{BASE}- {THEIRS_ONLY}\n"));
     let bases = vec![BASE.to_owned()];
-    let diff = live_conflict_diff(&store, PAGE, &page, Some(&base_rev), &bases).unwrap();
+    let diff = live_conflict_diff(&store, PAGE, &page, None, Some(&base_rev), &bases).unwrap();
     assert!(diff.three_way);
     let mut chosen = HashMap::new();
     seeded(&diff.rows, &mut chosen);
@@ -245,7 +245,7 @@ fn l9_04_keep_mine_leaves_a_recoverable_copy_of_the_external_version() {
     let external_text =
         "- the shared intro line\n- the plan for today, as the other editor wrote it\n";
     external(&root, external_text);
-    let diff = live_conflict_diff(&store, PAGE, &page, Some(&base_rev), &[]).unwrap();
+    let diff = live_conflict_diff(&store, PAGE, &page, None, Some(&base_rev), &[]).unwrap();
     let mut chosen = HashMap::new();
     seeded(&diff.rows, &mut chosen);
     for v in chosen.values_mut() {

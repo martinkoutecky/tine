@@ -73,6 +73,23 @@ it("22a: a pathless draft's conflict keeps both choices on the bar", async () =>
   ]);
 });
 
+it("GH #1090: a deleted file that comes back is reviewed, not still called deleted", async () => {
+  loadFeed([{ id: "pages/Back.md", name: "Back", title: "Back", kind: "page", pre_block: null, rev: "r1",
+    blocks: [{ id: "back-1", raw: "mine", collapsed: false, children: [] }] }]);
+  const test = await bindTestHost();
+  openAsLoaded(test);
+  await openInHost("Back");
+  reportConflict(test, "pages/Back.md", null);
+  endEdit("blur");
+  dispose = render(() => <ConflictBar />, host);
+  const buttons = () => [...host.querySelectorAll("button")].map((button) => button.textContent?.trim());
+  expect(buttons()).toEqual(["Keep mine", "Use disk version"]);
+  reportConflict(test, "pages/Back.md", "returned");
+  await vi.waitFor(() => expect(buttons()).toEqual(["Review"]));
+  expect(host.textContent).not.toContain("deleted");
+  expect(node("back-1")?.raw).toBe("mine");
+});
+
 it("GH #541: a conflict whose file was deleted on disk offers the whole-page choices, and Use disk version accepts the deletion", async () => {
   loadFeed([{ id: "pages/Gone.md", name: "Gone", title: "Gone", kind: "page", pre_block: null, rev: "r1",
     blocks: [{ id: "gone-1", raw: "mine", collapsed: false, children: [] }] }]);
