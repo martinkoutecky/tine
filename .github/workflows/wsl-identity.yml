@@ -1,0 +1,27 @@
+name: WSL file identity probe
+on:
+  push:
+    branches: [probe/wsl-identity]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install a WSL distribution
+        shell: pwsh
+        run: |
+          $env:WSL_UTF8 = "1"
+          wsl --install -d Ubuntu --no-launch --web-download
+          wsl --version
+          wsl -d Ubuntu -u root -- uname -a
+      - name: The WSL share
+        shell: pwsh
+        run: |
+          $env:WSL_UTF8 = "1"
+          $keep = Start-Process wsl -ArgumentList '-d','Ubuntu','-u','root','--','sleep','900' -PassThru
+          Start-Sleep 5
+          wsl -d Ubuntu -u root -- mkdir -p -m 777 /home/probe/graph
+          ./probe.ps1
