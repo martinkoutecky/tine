@@ -228,16 +228,18 @@ fn l9_root_binding_cost_is_metadata_only_and_independent_of_page_size() {
         f.edit("a.md", &body);
         tine_files::root_binding::CHECKS.with(|count| count.set(0));
         tine_store::test_host_probes::reset_stamps_by_path();
+        tine_files::stamp::STILL_AT_CHECKS.set((0, 0));
         tine_files::atomic_file::TEMP_WRITES.with(|counts| counts.set((0, 0)));
         assert_eq!(f.save("a.md"), Outcome::Published);
         let checks = tine_files::root_binding::CHECKS.with(|count| count.get());
-        let stamps = tine_store::test_host_probes::stamps_by_path();
+        let (still_at, rereads) = tine_files::stamp::STILL_AT_CHECKS.get();
+        let stamps = tine_store::test_host_probes::stamps_by_path() + still_at;
         let writes = tine_files::atomic_file::TEMP_WRITES.with(|counts| counts.get());
         assert_eq!(writes, (1, body.len() as u64));
         // M3-1: five root probes (six while the base comparison was a step
         // of its own) plus one post-sync publication metadata probe, for both
         // 1 and 60 blocks; no payload reread.
-        assert_eq!((checks, stamps), (5, 1));
+        assert_eq!((checks, stamps, rereads), (5, 1, 0));
         eprintln!("L9 I-25 blocks={blocks}: root identity checks={checks}, post-sync metadata probes={stamps}, total={}, payload writes={writes:?}; added files=0 bytes=0 transport=0", checks + stamps as u64);
         measured.push(checks);
     }
