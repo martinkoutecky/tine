@@ -848,7 +848,7 @@ function captureDrawerOpener(trigger?: HTMLElement | null) {
 export function takeDrawerOpener() { const value = opener; opener = null; return value; }
 function clearDrawerOpener() { opener = null; }
 export function focusMainContent() {
-  const main = mainWindow.document.querySelector<HTMLElement>(".pane-focused .main-content, .main-content");
+  const main = mainWindow.document.querySelector<HTMLElement>(".pane-focused .main-content:not(.pane-branch-covered *), .main-content:not(.pane-branch-covered *)");
   main?.focus?.();
 }
 export function restoreDrawerFocus(reason: DrawerDismissReason) {

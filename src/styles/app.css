@@ -810,7 +810,12 @@ html[data-system-insets="native-viewport"] {
   min-height: 0;
   display: flex;
   overflow: hidden;
+  position: relative;
+  isolation: isolate;
 }
+/* The branches a maximized pane covers: mounted and sized, never seen or hit. */
+/* A lookup over the whole document skips these with :not(.pane-branch-covered *). */
+.pane-branch.pane-branch-covered { position: absolute; top: 0; left: 0; z-index: -1; visibility: hidden; opacity: 0; pointer-events: none; }
 
 .pane-split-row {
   flex-direction: row;

@@ -705,7 +705,8 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
         if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return null;
         const before = text.slice(0, start);
         const up = e.key === "ArrowUp" && !before.includes("\n") && caretAtFirstRow(ref, start);
-        const down = e.key === "ArrowDown" && !text.slice(start).includes("\n") && caretAtLastRow(ref, start);
+        const last = cellHost().downEnd(props.id, sheetCell, text, start);
+        const down = e.key === "ArrowDown" && !text.slice(start, last).includes("\n") && caretAtLastRow(ref, start, last);
         if (!up && !down) return null;
         return { move: up ? "up" : "down", col: grid ? caretColumnOnVisualRow(ref, start) ?? start - (before.lastIndexOf("\n") + 1) : 0 };
       },
@@ -800,8 +801,9 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     } else if ((e.key === "ArrowUp" || e.key === "ArrowDown") && !e.shiftKey) {
       const text = read();
       const forward = e.key === "ArrowDown";
+      const last = cellHost().downEnd(props.id, sheetCell, text, start);
       const atEdge = forward
-        ? !text.slice(start).includes("\n") && caretAtLastRow(ref, start)
+        ? !text.slice(start, last).includes("\n") && caretAtLastRow(ref, start, last)
         : !text.slice(0, start).includes("\n") && caretAtFirstRow(ref, start);
       if (atEdge) {
         const sourceCol = start - (text.slice(0, start).lastIndexOf("\n") + 1);

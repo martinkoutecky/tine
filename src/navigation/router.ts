@@ -395,7 +395,7 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     }
     if (typeof document === "undefined") return null; // no-DOM (unit tests)
     // The journal feed scroller exists only in the main window.
-    return mainWindow.document.querySelector(".main-content");
+    return mainWindow.document.querySelector(".main-content:not(.pane-branch-covered *)");
   }
 
   /** Record the current scroll offset against the active tab's current route.

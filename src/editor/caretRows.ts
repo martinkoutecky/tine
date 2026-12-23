@@ -138,14 +138,15 @@ export function caretAtFirstRow(ta: HTMLTextAreaElement, offset: number): boolea
   return rows ? rows[0] === 0 : true;
 }
 
-/** True if the caret at `offset` is on the LAST visual row of the textarea (so
- *  Down / shift-select-down should leave the block). Degrades to true if unmeasurable. */
-export function caretAtLastRow(ta: HTMLTextAreaElement, offset: number): boolean {
+/** True if the caret at `offset` is on the LAST visual row of the textarea, or of
+ *  its text up to `end` (so Down / shift-select-down should leave the block).
+ *  Degrades to true if unmeasurable. */
+export function caretAtLastRow(ta: HTMLTextAreaElement, offset: number, end = ta.value.length): boolean {
   // The end of the value is necessarily on its last visual row. WebKitGTK can
   // round the off-screen mirror's end marker onto a phantom following row,
   // which must not trap ArrowDown at the end of an editor.
-  if (offset === ta.value.length) return true;
-  const rows = measureRows(ta, [offset, ta.value.length]);
+  if (offset === end) return true;
+  const rows = measureRows(ta, [offset, end]);
   return rows ? rows[0] === rows[1] : true;
 }
 

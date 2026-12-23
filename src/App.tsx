@@ -218,6 +218,26 @@ export function PaneTree(props: { node: LayoutNode; path: number[] }): JSX.Eleme
   // collapse) must REMOUNT, not update — otherwise it keeps rendering the old
   // pane's router/tabs.
   const leafId = () => (n().kind === "pane" ? (n() as Extract<LayoutNode, { kind: "pane" }>).paneId : null);
+  // A maximized pane covers the others, which stay mounted: remounting would end the
+  // edit, its selection and a word being composed (GH #1062).
+  const windowId = useWindowId();
+  const maximizedAway = (node: LayoutNode) => {
+    const shown = layoutPaneIds(visibleLayoutNode(windowId));
+    return !layoutPaneIds(node).some(id => shown.includes(id));
+  };
+  const branch = (split: Extract<LayoutNode, { kind: "split" }>, child: 0 | 1) => {
+    const share = () => `${(child ? 1 - split.ratio : split.ratio) * 100}%`;
+    const covered = () => maximizedAway(split.children[child]);
+    const full = () => maximizedAway(split.children[child ? 0 : 1]);
+    return {
+      get class() { return covered() ? "pane-branch pane-branch-covered" : "pane-branch"; },
+      // A covered branch keeps its size, so its scroll positions stay.
+      get style() {
+        return covered() ? { width: split.dir === "row" ? share() : "100%", height: split.dir === "col" ? share() : "100%" }
+          : { flex: full() ? "1 1 100%" : `0 0 ${share()}` };
+      },
+    };
+  };
   return (
     <Show
       when={n().kind === "split" ? (n() as Extract<LayoutNode, { kind: "split" }>) : null}
@@ -230,11 +250,13 @@ export function PaneTree(props: { node: LayoutNode; path: number[] }): JSX.Eleme
       {(split) => {
         return (
           <div class={`pane-split pane-split-${split().dir}`}>
-            <div class="pane-branch" style={{ flex: `0 0 ${split().ratio * 100}%` }}>
+            <div {...branch(split(), 0)}>
               <PaneTree node={split().children[0]} path={[...props.path, 0]} />
             </div>
-            <PaneResizer dir={split().dir} path={props.path} />
-            <div class="pane-branch" style={{ flex: `0 0 ${(1 - split().ratio) * 100}%` }}>
+            <Show when={!maximizedAway(split().children[0]) && !maximizedAway(split().children[1])}>
+              <PaneResizer dir={split().dir} path={props.path} />
+            </Show>
+            <div {...branch(split(), 1)}>
               <PaneTree node={split().children[1]} path={[...props.path, 1]} />
             </div>
           </div>
@@ -1333,7 +1355,7 @@ export function App(): JSX.Element {
           <DrawerBackground class="drawer-workspace" blockedBy="right">
           <PaneEdgeHighlights />
           <PaneSelectHint />
-          <PaneTree node={visibleLayoutNode(MAIN_WINDOW_ID)} path={[]} />
+          <PaneTree node={layoutRoot(MAIN_WINDOW_ID)} path={[]} />
           </DrawerBackground>
           <FailureBoundary region="The reference sidebar"><RightSidebar /></FailureBoundary>
         </div>

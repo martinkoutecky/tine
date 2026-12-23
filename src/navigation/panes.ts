@@ -80,8 +80,9 @@ export function visibleLayoutNode(windowId = currentLayoutWindowId()): LayoutNod
   return id && layoutPaneIds(root).includes(id) ? { kind: "pane", paneId: id } : root;
 }
 
-/** Toggle a pane's transient full-area view. Returns false when no split or
- * target exists. Cost: O(panes); never changes the persisted layout. */
+/** Toggle a pane's transient full-area view; maximizing focuses the pane, so a
+ * covered pane (still mounted) never holds the selection. Returns false when no
+ * split or target exists. Cost: O(panes); never changes the persisted layout. */
 export function togglePaneMaximize(paneId = focusedPaneId()): boolean {
   const windowId = windowOfPane(paneId);
   if (maximizedPanes()[windowId] === paneId) {
@@ -90,6 +91,7 @@ export function togglePaneMaximize(paneId = focusedPaneId()): boolean {
   }
   const root = layoutRoot(windowId);
   if (!layoutHasMultiplePanes(root) || !layoutPaneIds(root).includes(paneId)) return false;
+  setFocusedPaneId(paneId);
   setMaximizedPaneId(windowId, paneId);
   return true;
 }

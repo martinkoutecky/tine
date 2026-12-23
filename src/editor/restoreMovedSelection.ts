@@ -9,7 +9,7 @@ export function restoreMovedSelection(
   end: number,
   direction: "forward" | "backward" | "none",
 ): void {
-  const live = old.isConnected ? old : queryAllWindowsAll<HTMLTextAreaElement>("textarea.block-editor")
+  const live = old.isConnected ? old : queryAllWindowsAll<HTMLTextAreaElement>("textarea.block-editor:not(.pane-branch-covered *)")
     .find((candidate) => candidate.closest("[data-block-id]")?.getAttribute("data-block-id") === blockId);
   if (!live) return;
   live.focus();

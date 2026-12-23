@@ -13,7 +13,7 @@ import { applySidebarSession, setRightSidebar } from "../ui";
 import { RightSidebar } from "../shell/RightSidebar";
 
 import { PaneTree } from "../App";
-import { togglePaneMaximize, visibleLayoutNode, moveActiveTabToPane } from "../navigation/panes";
+import { togglePaneMaximize, layoutRoot, moveActiveTabToPane } from "../navigation/panes";
 import { closeOtherRightSidebarItems, setAllRightSidebarItemsCollapsed } from "../ui";
 import { revealOutlineBlock } from "../navigation/outlineViewport";
 import { applyGraphChange } from "../document";
@@ -165,7 +165,7 @@ it.each(Object.keys(outcomes))("%s",async event=>{
   }
   if(card)applySidebarSession({right:true,items:[{kind:"page",name:cardName,pageKind:"page"},{kind:"page",name:"Other",pageKind:"page"}]});
   const host=document.createElement("div"); document.body.append(host);
-  const stop=render(()=><><PaneTree node={visibleLayoutNode()} path={[]}/><RightSidebar/></>,host);
+  const stop=render(()=><><PaneTree node={layoutRoot()} path={[]}/><RightSidebar/></>,host);
   const cell=()=>host.querySelector<HTMLElement>('.sheet-cell[data-block-id="c11"]');
   try {
     if(name==="Table"){
@@ -260,7 +260,9 @@ it.each(Object.keys(outcomes))("%s",async event=>{
     }
     if(event!=="immediate"){
       await tick();
-      if(["hide","cardCollapsed","embedGoneFold","inlineGone","macroGone","selfFoldGone","cardGone"].includes(event)||event.endsWith("Leave"))expect(cell()).toBeNull();
+      if(["cardCollapsed","embedGoneFold","inlineGone","macroGone","selfFoldGone","cardGone"].includes(event)||event.endsWith("Leave"))expect(cell()).toBeNull();
+      // A maximized other pane covers this one: its cell stays mounted, out of sight.
+      else if(event==="hide")expect(cell()?.closest(".pane-branch-covered")).toBeTruthy();
       else await ready(cell,host);
     }
     const live=position(),highlight=!!cell()?.classList.contains("sheet-cell-selected");

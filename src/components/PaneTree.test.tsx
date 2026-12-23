@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { render } from "solid-js/web";
 import { PaneTree } from "../App";
-import { focusPane, layoutRoot, paneRouter, resetPaneLayoutToSingle, restorePaneLayout, type LayoutNode } from "../navigation/panes";
+import { focusPane, layoutRoot, paneRouter, resetPaneLayoutToSingle, restorePaneLayout, togglePaneMaximize, type LayoutNode } from "../navigation/panes";
 import { setPaneSel } from "../actions/paneSelect";
 import { resetStore } from "../document";
+import { focusMainContent } from "../ui";
 import type { PaneSnapshot } from "../navigation/router";
 
 const pageSnapshot = (name: string): PaneSnapshot => ({
@@ -22,6 +23,36 @@ afterEach(() => {
 });
 
 describe("PaneTree", () => {
+  it("keeps every pane mounted while one is maximized and restored (GH #1062)", () => {
+    restorePaneLayout(
+      { kind: "split", dir: "row", ratio: 0.5, children: [{ kind: "pane", paneId: "main" }, { kind: "pane", paneId: "pane-2" }] },
+      new Map([["main", pageSnapshot("Left")], ["pane-2", pageSnapshot("Right")]]),
+      "main"
+    );
+    const root = document.createElement("div");
+    document.body.appendChild(root);
+    const dispose = render(() => <PaneTree node={layoutRoot()} path={[]} />, root);
+    const main = root.querySelector('[data-pane-id="main"]')!;
+    const covered = () => [...root.querySelectorAll(".pane-branch-covered [data-pane-id]")].map(el => el.getAttribute("data-pane-id"));
+
+    expect(togglePaneMaximize("main")).toBe(true);
+    expect(root.querySelector('[data-pane-id="main"]')).toBe(main);
+    expect(covered()).toEqual(["pane-2"]);
+    expect(root.querySelector(".pane-resizer")).toBeNull();
+
+    expect(togglePaneMaximize("main")).toBe(true);
+    expect(root.querySelector('[data-pane-id="main"]')).toBe(main);
+    expect(covered()).toEqual([]);
+    expect(root.querySelector(".pane-resizer")).not.toBeNull();
+
+    // The covered pane comes first in the document; focus must not go to it.
+    expect(togglePaneMaximize("pane-2")).toBe(true);
+    focusMainContent();
+    expect(document.activeElement?.closest("[data-pane-id]")?.getAttribute("data-pane-id")).toBe("pane-2");
+    expect(togglePaneMaximize("pane-2")).toBe(true);
+    dispose();
+  });
+
   it("renders split leaves with independent pane tab bars", () => {
     restorePaneLayout(
       {

@@ -597,8 +597,9 @@ function scrollBlockRowIntoView(id: string) {
   requestFrame(undefined, () => {
     const sel = typeof CSS !== "undefined" && CSS.escape ? CSS.escape(id) : id;
     revealOutlineBlock(id);
-    const row = activeWindow().document.querySelector(`.ls-block[data-block-id="${sel}"] > .block-main`)
-      ?? queryAllWindows(`.ls-block[data-block-id="${sel}"] > .block-main`);
+    // Not a copy in a pane that a maximized one covers.
+    const shown = `.ls-block[data-block-id="${sel}"]:not(.pane-branch-covered *) > .block-main`;
+    const row = activeWindow().document.querySelector(shown) ?? queryAllWindows(shown);
     row?.scrollIntoView({ block: "nearest" });
   });
 }
