@@ -3,7 +3,7 @@
 // native merge produces the text and the host takes it on the reviewed disk
 // state only (STEP3 §9). Real document store and wired page host over a small
 // fake of the native host (one file); the backend is stubbed. Synthetic content.
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, onTestFinished, type MockInstance } from "vitest";
 import { render } from "solid-js/web";
 import { backend, type Backend } from "../interface/backend";
 import { initParser } from "../text/parse";
@@ -369,6 +369,20 @@ describe("Concord live-draft conflicts (og 8e)", () => {
       await box.write(() => { box.now.pre = ["x:: 1", "x:: 4"]; });
       expect(await box.press()).toBe("told");
       expect(await box.press()).toMatchObject({ pre: "union" });
+      box.dispose();
+    });
+
+    it("Apply says a choice was lost and leaves the box where it is", async () => {
+      const blocks: Block[] = [{ mine: "a", file: "b" }, { mine: "c", file: "d" }, { mine: "e", file: "f" }];
+      const box = await board(blocks);
+      box.pick(2, "mine");
+      await box.type(() => { blocks[2].mine = "e1"; });
+      const scrolled = vi.spyOn(HTMLElement.prototype, "scrollIntoView");
+      vi.stubGlobal("CSS", { escape: (id: string) => id }); // jsdom has none; a browser does
+      onTestFinished(() => void vi.unstubAllGlobals());
+      expect(await box.press()).toBe("told");
+      expect(scrolled).not.toHaveBeenCalled();
+      expect(box.root.querySelector(".page-conflict-row-focus")).toBeNull();
       box.dispose();
     });
 

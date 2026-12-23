@@ -369,8 +369,6 @@ export function PageConflictResolution(props: { conflict: ReviewConflict }): JSX
         if (owed) {
           owed = false;
           pushToast(msg("conflict-resolution-draft-changed"), "info");
-          const undecided = pending().findIndex((row) => !chosen.has(row.id));
-          if (undecided >= 0) showRow(undecided);
           return;
         }
         // The merge is computed natively from the reviewed draft and submitted
