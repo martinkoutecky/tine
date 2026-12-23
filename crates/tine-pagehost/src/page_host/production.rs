@@ -78,7 +78,7 @@ pub(super) struct ProductionIo {
     stamps: BTreeMap<String, Stamp>,
     /// Publication metadata survives watcher stamp handoff until page_finish:
     /// the publication read's handle stamp after its bytes (GH #811). None
-    /// means that read established no stamp.
+    /// means that read could not establish an identity.
     publications: BTreeMap<String, Option<Stamp>>,
     /// `HostIo::durable_page`: each page's file as this host's last own
     /// publication left it once its directory sync succeeded (its post-read
@@ -366,7 +366,7 @@ impl ProductionIo {
             }
             #[cfg(test)]
             witness_hook(WitnessStep::Replaced);
-            let same = Stamp::of_path(path).is_some_and(|now| read.same_file(&now));
+            let same = Stamp::of_path(path).is_some_and(|now| read.same_metadata(&now));
             if !same {
                 return Err(WitnessStep::Replaced);
             }
@@ -602,7 +602,7 @@ fn witness_file(path: &Path, bytes: &[u8]) -> Result<Stamp, WitnessStep> {
     let reread = (file.metadata().ok())
         .and_then(|meta| Stamp::from_metadata(&meta))
         .ok_or(WitnessStep::Reread)?;
-    if second != bytes || !read.same_file(&reread) {
+    if second != bytes || !read.same_metadata(&reread) {
         return Err(WitnessStep::Changed);
     }
     Ok(reread)
@@ -983,7 +983,9 @@ impl HostIo for ProductionIo {
                     // including a platform's tolerated/no-op directory sync.
                     // The path must still hold the file the publication read
                     // read, unchanged since that read ended: its post-read
-                    // stamp (GH #811).
+                    // stamp (GH #811). The pre-read one is not compared: on a
+                    // WSL folder the first read of a just renamed file moves
+                    // its creation time, Windows's identity (GH #1033).
                     let current = Stamp::of_path(&path);
                     // The toast names the failed check (GH #811: it named
                     // no step, as this failure has no OS error).
@@ -996,7 +998,7 @@ impl HostIo for ProductionIo {
                             "publication check: no file after directory sync",
                             UncertainProof::PublicationMissing,
                         ),
-                        (Some(after), Some(actual)) if !after.same_file(actual) => (
+                        (Some(after), Some(actual)) if !after.same_metadata(actual) => (
                             "publication check: changed before directory sync",
                             UncertainProof::PublicationChanged(after.change_to(actual)),
                         ),
@@ -1032,13 +1034,13 @@ impl HostIo for ProductionIo {
 
     fn durable_page(&mut self, page: &str) -> bool {
         // One metadata call, and none without a stamp (a launch has none):
-        // the file must be the one the own publication left, as for its
-        // directory sync.
+        // the file must be the one the own publication left (identity, size
+        // and times), as for its directory sync.
         let Some(stamp) = self.durable_pages.get(page) else {
             return false;
         };
         let current = Stamp::of_path(&self.page_path(page));
-        current.is_some_and(|now| stamp.same_file(&now))
+        current.is_some_and(|now| stamp.same_metadata(&now))
     }
 
     fn source_witnessed(&mut self, page: &str, bytes: &Text) -> SourceWitness {

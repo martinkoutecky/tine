@@ -79,16 +79,43 @@ fn nested_pair() -> Fixture {
     f
 }
 
-/// GH #1033: with Windows's creation-time stamps on a WSL share, a rename
-/// over other pages still finishes: its receiver is certified, so the old
-/// file is removed and the pair is settled.
+/// GH #1033: where the first read of a file moves its creation time (a WSL
+/// folder), a rename over other pages still finishes: its receiver is
+/// certified, so the old file is removed and the pair is settled.
+#[cfg(unix)]
 #[test]
-fn gh1033_a_rename_settles_where_creation_times_differ_by_path() {
+fn gh1033_a_rename_settles_where_the_first_read_moves_creation_times() {
     tine_store::test_host_probes::answer_creation_time_stamps();
     let mut f = nested_pair();
     assert_eq!(f.save("sub/a.md"), Outcome::Published);
     assert!(!f.graph.join("sub/a.md").exists());
     assert_eq!(state(&f, "sub/a.md").0, PairPhase::Settled);
+}
+
+/// The source's creation time is compared too: the original text's draft
+/// stays when the source is replaced, same size and time, at the end of its
+/// witness and no other file holds that text.
+/// Scenario: sync delivery while Use Disk on the receiver is answered.
+#[cfg(unix)]
+#[test]
+fn gh1033_a_source_replaced_at_the_end_of_its_witness_keeps_its_draft() {
+    tine_store::test_host_probes::answer_creation_time_stamps();
+    let mut f = relaunched_after_a_crash_before_the_receiver_published();
+    assert_eq!(f.save("c.md"), Outcome::Published);
+    assert_eq!(f.save("b.md"), Outcome::Published);
+    replace_outside(&f, "c.md", "- other\n");
+    let path = f.graph.join("a.md");
+    before_witness_step(WitnessStep::Replaced, move || {
+        replace_keeping_time(&path, b"- 0ld\n");
+    });
+    f.send("c.md", RequestKind::Discard);
+    assert_eq!(on_disk(&f, "a.md").as_deref(), Some("- 0ld\n"));
+    for key in KEYS {
+        f.host.observe(key);
+    }
+    retire_drafts(&mut f);
+    assert!(drafted(&f, OLD));
+    assert!(drafted(&reopen(f), OLD));
 }
 
 /// E2·U·C (the first witness cut retained it): Use Disk on the source whose

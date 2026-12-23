@@ -43,9 +43,10 @@ pub(crate) fn resolving_destination() {
     });
 }
 
-/// Answer this thread's file stamps as Windows does on a WSL share (GH #1033).
+/// Answer this thread's file stamps as Windows does on a WSL folder (GH #1033).
+#[cfg(unix)]
 pub fn answer_creation_time_stamps() {
-    crate::watch::CREATION_TIME_STAMPS.with(|on| on.set(true));
+    crate::watch::CREATION_TIME_STAMPS.with_borrow_mut(|looked| *looked = Some(HashSet::new()));
 }
 
 pub type TestPause = crate::store::TestPause;

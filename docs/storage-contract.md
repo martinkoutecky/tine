@@ -557,8 +557,8 @@ sync, plus one file metadata probe after sync (seven path metadata/identity
 probes versus six before M3, for both 1 and 60 blocks). The publication read
 stamps its own handle twice: before its bytes, the watcher's own-write stamp
 (GH #623), and after them (GH #811). The post-sync probe compares time, size,
-identity and change time with the post-read stamp, and the two handle stamps
-must share one identity; it reads and hashes no bytes. Reading can itself move
+identity and change time with the post-read stamp only; it reads and hashes no
+bytes. Reading can itself move
 a file's times. On Android shared storage with MediaProvider's FUSE passthrough,
 a rename over a page leaves the replaced file's mtime on the new file, and the
 read copies the backing file's times into the inode, so a pre-read witness
@@ -589,14 +589,13 @@ answers with its write-access check and a `utimensat` beneath; 0 bytes, 0 files,
 0 transport bytes, for 1 and 60 blocks alike (counted from the code and the
 kernel/MediaProvider source). This check also runs after
 Unsupported sync and Windows's no-op sync; it adds no Windows directory flush.
-What it compares, on the publication read's handle and then by path
-(`Stamp::same_file`; the receiver's certification and the source witness ask the
-same rule): size, modification time and, on Unix, change time, device and inode.
-Windows file stamps hold only a creation time as identity, which on a WSL share
-can differ between a file's handle and its path (GH #1033), so it is not
-compared: a replacement of the same size and modification time passes there. A
-later save compares the page's bytes with its base, so it does not overwrite that
-replacement. Publication-stamp capture after rename can itself race
+Windows file stamps use creation time as their identity witness, not the full
+directory FILE_ID_INFO. On a WSL folder the first read of a just renamed file
+moves its creation time, which then equals its modification time, by handle and
+by path (measured, GH #1033). So the two handle stamps are not compared with each
+other (one handle names one file), the watcher rereads each saved page once there,
+and a replacement of the same size and modification time passes on such a folder.
+Publication-stamp capture after rename can itself race
 with external substitution; weak/reused stamps and a substitution restored
 between sync and the final probe remain residuals. Android's directory debt remains
 vanish-only: same-path directory replacement with a surviving file stamp is not

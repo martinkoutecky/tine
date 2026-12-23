@@ -387,9 +387,8 @@ fn gh811_times_that_move_during_the_publication_read_still_publish() {
         tine_store::test_host_probes::stamp_rev(&stamp),
         Some(&tine_store::FileRev::from_bytes(b"mine"))
     );
-    assert!(
-        !stamp.same_file(&tine_store::host_seam::Stamp::of_path(&f.graph.join("a.md")).unwrap())
-    );
+    assert!(!stamp
+        .same_metadata(&tine_store::host_seam::Stamp::of_path(&f.graph.join("a.md")).unwrap()));
 }
 
 /// The post-read stamp is no looser for a replacement: a sync client renames
@@ -417,122 +416,6 @@ fn gh811_a_replacement_during_the_publication_read_stays_uncertain() {
     assert!(f.host.pages["a.md"].risk);
 }
 
-/// Another program's `bytes` renamed over `path`, with the modification time
-/// of the file they replace.
-fn replace_keeping_time(path: &Path, bytes: &[u8]) {
-    let modified = fs::metadata(path).unwrap().modified().unwrap();
-    let delivered = path.with_file_name(".syncthing.a.md.tmp");
-    fs::write(&delivered, bytes).unwrap();
-    let file = fs::OpenOptions::new().write(true).open(&delivered).unwrap();
-    file.set_times(fs::FileTimes::new().set_modified(modified))
-        .unwrap();
-    drop(file);
-    fs::rename(&delivered, path).unwrap();
-}
-
-/// GH #1033: Windows stamps a file with its creation time, and on a WSL
-/// share the open file and its path give different ones, so every save ended
-/// Uncertain and the graph could not be switched.
-/// Scenario: the reporter's steps under those stamp answers.
-#[test]
-fn gh1033_a_creation_time_that_differs_by_path_does_not_fail_a_save() {
-    tine_store::test_host_probes::answer_creation_time_stamps();
-    let mut f = Fixture::new();
-    for typed in ["- a bullet", "-"] {
-        f.edit("a.md", typed);
-        let ended = save_around_directory_sync(&mut f, "a.md", |_| {});
-        assert_eq!(ended, (Outcome::Published, None), "{typed}");
-        assert!(f.host.pages["a.md"].clean());
-        assert_eq!(fs::read(f.graph.join("a.md")).unwrap(), typed.as_bytes());
-    }
-    assert!(!matches!(
-        f.host.fs.source_witnessed("a.md", &text("-")),
-        super::io::SourceWitness::Failed(_)
-    ));
-    let proof = &f.host.storage_diag.snapshot()["pageSaves"]["uncertainProof"];
-    assert_eq!(proof["publicationChanged"], 0);
-}
-
-/// What the check still catches without a file identity: another size,
-/// another time, no file.
-/// Scenario: sync delivery or an external editor between rename and sync.
-#[test]
-fn gh1033_a_change_of_size_or_time_or_a_removal_stays_uncertain() {
-    tine_store::test_host_probes::answer_creation_time_stamps();
-    let changes: [fn(&Path); 3] = [
-        |path| replace_keeping_time(path, b"theirs"),
-        |path| {
-            replace_keeping_time(path, b"text");
-            touch_times(path);
-        },
-        |path| fs::remove_file(path).unwrap(),
-    ];
-    for change in changes {
-        let mut f = Fixture::new();
-        f.edit("a.md", "mine");
-        let (outcome, _) = save_around_directory_sync(&mut f, "a.md", change);
-        assert_eq!(outcome, Outcome::Uncertain);
-        assert!(f.host.pages["a.md"].risk);
-    }
-}
-
-/// The one replacement the check cannot see without a file identity (same
-/// size, same modification time) is not overwritten later: a save compares
-/// the page's bytes with its base before it writes.
-/// Scenario: sync delivery between rename and sync, then more typing.
-#[test]
-fn gh1033_a_replacement_the_check_misses_is_not_overwritten_by_the_next_save() {
-    tine_store::test_host_probes::answer_creation_time_stamps();
-    let mut f = Fixture::new();
-    f.edit("a.md", "mine");
-    let (outcome, _) = save_around_directory_sync(&mut f, "a.md", |path| {
-        replace_keeping_time(path, b"text");
-    });
-    assert_eq!(outcome, Outcome::Published);
-    let version = f.host.pages["a.md"].version;
-    f.send(
-        "a.md",
-        RequestKind::Submit {
-            bytes: text("mine, more"),
-            version,
-            resolve: None,
-        },
-    );
-    f.host.start_save("a.md");
-    for _ in 0..15 {
-        f.host.advance_save();
-    }
-    assert_eq!(fs::read(f.graph.join("a.md")).unwrap(), b"text");
-    let page = &f.host.pages["a.md"];
-    assert_eq!(page.buf, text("mine, more"));
-    assert!(!page.clean());
-}
-
-/// SAVE-RACE: where no exchange exists (Windows, a file system that refuses
-/// one), another program's version landing between the save's comparison and
-/// its rename must be kept somewhere. It is lost before the check after the
-/// save runs, which then sees Tine's own file, whatever it compares.
-/// The refusal is remembered for the process: run it alone.
-#[cfg(unix)]
-#[test]
-#[ignore = "fails: a plain rename keeps no copy of what it replaces"]
-fn a_version_landing_at_a_rename_without_exchange_is_kept() {
-    let mut f = Fixture::new();
-    f.edit("a.md", "mine");
-    let path = f.graph.join("a.md");
-    let page = path.clone();
-    tine_files::atomic_file::on_step(&path, "exchange", move || {
-        fs::write(&page, b"theirs")?;
-        Err(io::Error::from_raw_os_error(libc::EINVAL))
-    });
-    let outcome = f.save("a.md");
-    let kept = fs::read_dir(&f.graph).unwrap().any(|entry| {
-        let path = entry.unwrap().path();
-        path.is_file() && fs::read(path).unwrap() == b"theirs"
-    });
-    assert!(kept, "{outcome:?}: their version is nowhere in the graph");
-}
-
 /// An in-place write that lands during the publication read changes the
 /// bytes read back: the watcher's stamp carries their revision, not the
 /// save's, so its own-write check (`note_own`) reconciles the page as an
@@ -558,6 +441,80 @@ fn gh811_an_in_place_write_during_the_publication_read_reaches_the_watcher() {
         tine_store::test_host_probes::stamp_rev(&stamp),
         Some(&tine_store::FileRev::from_bytes(b"mine"))
     );
+}
+
+/// Another program's `bytes` renamed over `path`, with the modification time
+/// of the file they replace. Its creation time is a clock tick later and has
+/// been looked at once, so only that time tells the two files apart.
+#[cfg(unix)]
+fn replace_keeping_time(path: &Path, bytes: &[u8]) {
+    let modified = fs::metadata(path).unwrap().modified().unwrap();
+    let delivered = path.with_file_name(".syncthing.delivered.tmp");
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    fs::write(&delivered, bytes).unwrap();
+    let file = fs::OpenOptions::new().write(true).open(&delivered).unwrap();
+    file.set_times(fs::FileTimes::new().set_modified(modified))
+        .unwrap();
+    fs::rename(&delivered, path).unwrap();
+    tine_store::host_seam::Stamp::of_path(path).unwrap();
+}
+
+/// GH #1033: on a WSL folder the first read of a just renamed file moves its
+/// creation time, Windows's file identity, so every save ended Uncertain and
+/// the graph could not be switched.
+/// Scenario: the reporter's steps under the stamp answers measured there.
+#[cfg(unix)]
+#[test]
+fn gh1033_a_creation_time_the_first_read_moves_does_not_fail_a_save() {
+    tine_store::test_host_probes::answer_creation_time_stamps();
+    let mut f = Fixture::new();
+    for typed in ["- a bullet", "-"] {
+        f.edit("a.md", typed);
+        let ended = save_around_directory_sync(&mut f, "a.md", |_| {});
+        assert_eq!(ended, (Outcome::Published, None), "{typed}");
+        assert!(f.host.pages["a.md"].clean());
+        assert_eq!(fs::read(f.graph.join("a.md")).unwrap(), typed.as_bytes());
+    }
+}
+
+/// "mine" is saved, and another program's "text" of the same size and time
+/// lands before the directory sync, under Windows's stamp answers.
+#[cfg(unix)]
+fn replaced_before_the_directory_sync() -> Fixture {
+    tine_store::test_host_probes::answer_creation_time_stamps();
+    let mut f = Fixture::new();
+    f.edit("a.md", "mine");
+    let (outcome, _) = save_around_directory_sync(&mut f, "a.md", |path| {
+        replace_keeping_time(path, b"text");
+    });
+    assert_eq!(outcome, Outcome::Uncertain);
+    if f.host.begin_draft("a.md") == Disposition::Pending {
+        f.drain();
+    }
+    f
+}
+
+/// The creation time is compared: the replacement above is a conflict once
+/// the page is read, not a silent reload over the saved text.
+/// Scenario: sync delivery between rename and sync, then the watcher.
+#[cfg(unix)]
+#[test]
+fn gh1033_a_same_size_and_time_replacement_is_a_conflict_when_read() {
+    let mut f = replaced_before_the_directory_sync();
+    f.host.observe("a.md");
+    let page = &f.host.pages["a.md"];
+    assert!(page.conflict);
+    assert_eq!(page.buf, text("mine"));
+    assert_eq!(fs::read(f.graph.join("a.md")).unwrap(), b"text");
+}
+
+/// Scenario: the same delivery, then Tine is restarted.
+#[cfg(unix)]
+#[test]
+fn gh1033_a_same_size_and_time_replacement_keeps_the_save_across_a_relaunch() {
+    let f = replaced_before_the_directory_sync().cold_reopen();
+    assert_eq!(f.host.pages["a.md"].buf, text("mine"));
+    assert_eq!(fs::read(f.graph.join("a.md")).unwrap(), b"text");
 }
 
 #[test]

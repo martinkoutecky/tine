@@ -977,6 +977,46 @@ mod tests {
             .unwrap();
     }
 
+    /// GH #1033: on a WSL folder the stamp a save takes before its read-back
+    /// differs from every later one. The watcher reads the saved page once
+    /// more, then trusts it: no change is reported and no cycle rereads it.
+    #[cfg(unix)]
+    #[test]
+    fn a_save_whose_first_stamp_is_never_seen_again_is_reread_once() {
+        crate::test_host_probes::answer_creation_time_stamps();
+        let (dir, store) = open();
+        store.watch.stop_background_for_test();
+        let core = store.watch.core_for_load();
+        let path = dir.path().join("pages/P0.md");
+        let cycle = || {
+            let before = racy::HASH_ATTEMPTS.with(|count| count.get());
+            core.reconcile(None, false, false, DiffTrigger::Test)
+                .unwrap();
+            racy::HASH_ATTEMPTS.with(|count| count.get()) - before
+        };
+        cycle();
+        let temp = dir.path().join("pages/.P0.tmp");
+        fs::write(&temp, "- saved\n").unwrap();
+        age(&temp);
+        fs::rename(&temp, &path).unwrap();
+        let rev = Some(FileRev::from_bytes(b"- saved\n"));
+        let handle = fs::File::open(&path).unwrap();
+        let first = Stamp::from_metadata(&handle.metadata().unwrap())
+            .unwrap()
+            .with_rev(rev.clone());
+        assert!(!Stamp::of_path(&path).unwrap().same_metadata(&first));
+        let id = core.file_id(&path).unwrap();
+        let hashes = crate::watch::STAMP_HASHES.with(|count| count.get());
+        let raced = core.note_own(&[(id.clone(), rev)], &HashMap::from([(id, first)]));
+        assert!(raced.is_empty());
+        assert_eq!(
+            crate::watch::STAMP_HASHES.with(|count| count.get()) - hashes,
+            1
+        );
+        assert_eq!([cycle(), cycle(), cycle()], [0; 3]);
+        store.close();
+    }
+
     #[test]
     fn stamps_retries_an_unchanged_denied_open_but_not_invalid_content() {
         let (dir, store) = open();
