@@ -143,7 +143,6 @@ pub fn tine_pagehost::conflicts::list_sync_conflicts(&tine_store::store::Store) 
 pub fn tine_pagehost::conflicts::resolve_duplicate_journal_day(&tine_store::store::Store, &tine_pagehost::PageHost, &str, &str, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, &str, &str, &str) -> std::io::error::Result<()>
 pub fn tine_pagehost::conflicts::resolve_sync_conflict(&tine_store::store::Store, &tine_pagehost::PageHost, &str, &str, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, &str, &str, core::option::Option<&str>, &[alloc::string::String], &str) -> std::io::error::Result<()>
 pub fn tine_pagehost::conflicts::resolve_vcs_marker_conflict(&tine_store::store::Store, &tine_pagehost::PageHost, &str, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, &str, &str) -> std::io::error::Result<()>
-pub fn tine_pagehost::conflicts::review_live_draft(&tine_store::store::Store, &tine_pagehost::PageHost, &str, &tine_index::model::PageDto, core::option::Option<&str>, &[alloc::string::String]) -> std::io::error::Result<tine_pagehost::sync_diff::SyncConflictDiff>
 pub fn tine_pagehost::conflicts::same_file() -> std::io::error::Error
 pub fn tine_pagehost::conflicts::sync_conflict_diff(&tine_store::store::Store, &str, &str, &[alloc::string::String]) -> std::io::error::Result<core::option::Option<tine_pagehost::sync_diff::SyncConflictDiff>>
 pub fn tine_pagehost::conflicts::sync_copy_winner(&str) -> core::option::Option<alloc::string::String>
@@ -225,7 +224,7 @@ pub type tine_pagehost::ledger::Report = fn(&'static str, alloc::string::String)
 pub type tine_pagehost::ledger::WithStore = alloc::sync::Arc<(dyn core::ops::function::Fn(&mut dyn core::ops::function::FnMut(&tine_store::store::Store)) + core::marker::Send + core::marker::Sync)>
 pub mod tine_pagehost::live_conflict
 pub const tine_pagehost::live_conflict::ABSENT: &str
-pub fn tine_pagehost::live_conflict::live_conflict_diff(&tine_store::store::Store, &str, &tine_index::model::PageDto, core::option::Option<&[u8]>, core::option::Option<&str>, &[alloc::string::String]) -> std::io::error::Result<tine_pagehost::sync_diff::SyncConflictDiff>
+pub fn tine_pagehost::live_conflict::live_conflict_diff(&tine_store::store::Store, &str, &tine_index::model::PageDto, core::option::Option<&str>, &[alloc::string::String]) -> std::io::error::Result<tine_pagehost::sync_diff::SyncConflictDiff>
 pub fn tine_pagehost::live_conflict::merge_live_conflict(&tine_store::store::Store, &str, &tine_index::model::PageDto, &str, core::option::Option<&str>, &[alloc::string::String], &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, &str) -> std::io::error::Result<tine_index::model::PageDto>
 pub mod tine_pagehost::run_revert
 pub enum tine_pagehost::run_revert::KeptReason
@@ -344,6 +343,7 @@ pub fn tine_pagehost::sync_diff::BlockView::serialize<__S>(&self, __S) -> core::
 impl<'de> serde_core::de::Deserialize<'de> for tine_pagehost::sync_diff::BlockView
 pub fn tine_pagehost::sync_diff::BlockView::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct tine_pagehost::sync_diff::DiffRow
+pub tine_pagehost::sync_diff::DiffRow::below: core::option::Option<alloc::string::String>
 pub tine_pagehost::sync_diff::DiffRow::children: alloc::vec::Vec<tine_pagehost::sync_diff::DiffRow>
 pub tine_pagehost::sync_diff::DiffRow::id: alloc::string::String
 pub tine_pagehost::sync_diff::DiffRow::kind: tine_pagehost::sync_diff::RowKind

@@ -5,7 +5,7 @@ import { msg, render } from "./i18n";
 // is resolved, so the only draft is the open page's text, which the resolver
 // reads at each review. Derived on every read; nothing here is stored.
 import { createSignal, untrack } from "solid-js";
-import { conflictComparison, conflicts, liveConflictDraft, loadedPage } from "./document";
+import { conflictComparison, conflicts, journalDraft, loadedPage } from "./document";
 import { conflictForPage, conflictQueue, syncConflicts } from "./conflictQueue";
 import type { ConflictObject, PageKind } from "./interface/ipc.gen";
 
@@ -32,14 +32,13 @@ function liveObject(name: string, path: string, kind: PageKind, live: LiveConfli
 }
 
 /** The live-draft conflict to resolve at page `name` loaded from `path`, if
- *  any. Tracks the conflict and which texts the host compared (a deleted file
- *  that came back can be reviewed again), never the page's blocks, so a
- *  keystroke does not re-derive it. O(1) plus one page projection when the page
- *  is in a reported conflict. */
+ *  any; none while its file is deleted. Tracks which texts the host compared,
+ *  never the page's blocks, and copies none of them: only a review reads the
+ *  draft (`liveConflictDraft`). O(1). */
 export function liveConflictForPage(name: string, path: string | undefined): LiveConflict | undefined {
-  if (!path || !conflicts().includes(name) || !conflictComparison(name)) return undefined;
-  const draft = untrack(() => liveConflictDraft(name));
-  return draft ? liveObject(name, path, draft.page.kind, { base_rev: draft.baseRev }) : undefined;
+  if (!path || !conflictComparison(name)) return undefined;
+  const page = untrack(() => loadedPage(name));
+  return page && liveObject(name, path, page.kind, { base_rev: untrack(() => journalDraft(name).rev) });
 }
 
 /** The one conflict the page at `name`/`path` resolves next (GH #800). A page

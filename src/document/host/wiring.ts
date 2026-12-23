@@ -69,6 +69,9 @@ const landing = new Set<string>();
 let inventoryPending = false;
 
 const [conflictList, setConflictList] = createSignal<string[]>([]);
+/** Moves when `conflictComparison` of a page in `conflictList` does. */
+const [comparisonRevision, setComparisonRevision] = createSignal(0);
+let comparisonKey = "";
 /** Moves whenever a page's busy, conflicted, open or frozen state changes. */
 const [hostRevision, setHostRevision] = createSignal(0);
 let stateKey = "";
@@ -387,7 +390,12 @@ function hostChanged(): void {
   const shown = bound && c ? names.filter((name) => c.conflicted(name) && c.notice(name)?.conflictReported) : [];
   const current = conflictList();
   if (shown.length !== current.length || shown.some((name, i) => name !== current[i])) setConflictList(shown);
-  const key = names.map((name) => `${name}\u0000${+c!.busy(name)}${+c!.owes(name)}${c!.comparison(name)}${+c!.isOpen(name)}${+c!.holdsContent(name)}`)
+  const compared = shown.map((name) => `${name}\u0000${c!.comparison(name)}`).join("\u0001");
+  if (compared !== comparisonKey) {
+    comparisonKey = compared;
+    setComparisonRevision((n) => n + 1);
+  }
+  const key = names.map((name) => `${name}\u0000${+c!.busy(name)}${+c!.owes(name)}${+c!.conflicted(name)}${c!.comparison(name)}${+c!.isOpen(name)}${+c!.holdsContent(name)}`)
     .join("\u0001")
     + `\u0002${[...early.keys()].join("\u0001")}`;
   if (key !== stateKey) {
@@ -436,11 +444,13 @@ export function conflictReason(name: string): ConflictReason | undefined {
   return { kind: "disk-changed", observedRev: disk ? (disk.kind === "no-file" ? null : disk.rev) : undefined };
 }
 
-/** Moves when the host took newer input of a conflicted page or saw its file
- * change: a review read before that describes other texts. */
+/** Moves when the host took newer input of a page in `conflicts` or saw its
+ * file change: a review read before that describes other texts. Null when there
+ * is no file to review against. O(pages in conflict); a keystroke, or anything
+ * on another page, does not move it. */
 export function conflictComparison(name: string): string | null {
-  hostRevision();
-  return host()?.comparison(name) ?? null;
+  comparisonRevision();
+  return conflictList().includes(name) ? host()?.comparison(name) ?? null : null;
 }
 
 /** The pages `hostBlocksReload` holds: the working set never evicts them. */
@@ -861,7 +871,8 @@ export async function resolveConflict(name: string, choice: "mine" | "disk"): Pr
   const text = projectPage(name);
   if (!ticket || !text) return false;
   const answer = await c.submitReviewed(ticket, async () => text.dto, text.fold);
-  if (answer === "review-stale") {
+  // Taken over a file that had changed again: the host kept both, nothing was decided.
+  if (answer === "review-stale" || (answer.took && c.conflicted(name))) {
     pushToast(msg("document-wiring-changed-meanwhile-choose-again", { value1: name }), "info");
     return false;
   }

@@ -13,6 +13,8 @@ import { bindTestHost, type TestHost } from "../document/host/wiring.test.suppor
 import { STALE_VERSION } from "../document/host/protocol";
 import type { MailPage, MailText } from "../interface/ipc.gen";
 import { liveConflictForPage, liveConflictObjects, type ReviewConflict } from "../liveConflicts";
+import * as convert from "../document/convert";
+import { ConflictBar } from "./ConflictBar";
 import { ConflictOverview } from "./ConflictOverview";
 import { ConflictQueueBadge } from "../shell/Sidebar";
 import type { PaneRouter } from "../navigation/router";
@@ -164,6 +166,209 @@ describe("Concord live-draft conflicts (og 8e)", () => {
     expect(raw()).toBe("newer typing");
     expect(replaceSubmits().filter((call) => call[5])).toEqual([]);
     dispose();
+  });
+
+  it.each([60, 2000])("GH #1090: a page of %i blocks in conflict is copied only for a review of it", async (count) => {
+    const blocks = (first: string) => [block("p1", first), ...Array.from({ length: count - 1 }, (_, i) => block(`b${i}`, `line ${i}`))];
+    resetStore();
+    const other = { id: "pages/O.md", name: "O", title: "O", kind: "page" as const, pre_block: null, rev: "o1", blocks: [block("o1", "other")] };
+    loadFeed([{ ...page("r1", "first"), blocks: blocks("first") }, other] as never);
+    host = await bindTestHost();
+    vi.mocked(api.pageOpen).mockImplementation(async (_session, id, { name }) => {
+      const at = name === "O" ? other.id : PATH;
+      const held: MailPage = name === "O" ? { version: 1, conflict: false, risk: false, disk: { kind: "file", rev: "o1" }, text: { kind: "unchanged" } }
+        : { version, conflict, risk: false, disk: { kind: "file", rev: disk.rev }, text: { kind: "page", dto: { ...structuredClone(disk.dto), blocks: blocks("theirs") } } };
+      queueMicrotask(() => host.deliver({ key: at, page: held, answer: { id, version: 1, took: false, outcome: { kind: "applied" } }, notice: {} }));
+      return { key: at, path: at, baselineEntry: true };
+    });
+    const submitP = submit.getMockImplementation()!;
+    let otherVersion = 1;
+    submit.mockImplementation(async (...call) => {
+      if (call[2] === PATH) return submitP(...call);
+      otherVersion += 1;
+      const at = otherVersion;
+      queueMicrotask(() => host.deliver({ key: other.id, answer: { id: call[1], version: at, took: true, outcome: { kind: "applied" } }, notice: {},
+        page: { version: at, conflict: false, risk: false, disk: { kind: "file", rev: `o${at}` }, text: { kind: "unchanged", rev: `o${at}` } } }));
+      return null;
+    });
+    await conflictedDraft();
+    const copies = vi.spyOn(convert, "pageToDto");
+    const root = document.createElement("div");
+    document.body.appendChild(root);
+    const dispose = render(() => <><ConflictBar /><ConflictQueueBadge /><PageConflictPanel name="P" path={PATH} />
+      <ConflictOverview router={{} as unknown as PaneRouter} /></>, root);
+    await tick();
+    const reviews = () => vi.mocked(api.liveConflictDiff).mock.calls.length;
+    const ofP = () => copies.mock.calls.filter(([name]) => name === "P").length;
+    expect([reviews(), ofP()]).toEqual([1, 1]);
+    const type = async (id: string) => {
+      for (let i = 0; i < 30; i++) { setRaw(id, `typed ${i}`); await vi.advanceTimersByTimeAsync(100); }
+      await vi.advanceTimersByTimeAsync(2_000);
+    };
+    await type("o1");
+    expect(submit.mock.calls.filter((call) => call[2] === other.id).length).toBeGreaterThan(2);
+    expect([reviews(), ofP()], "typing on another page").toEqual([1, 1]);
+    const sent = submit.mock.calls.length;
+    await type("p1");
+    expect(reviews()).toBeGreaterThan(1);
+    expect(reviews() - 1, "one review per input the host took").toBeLessThanOrEqual(submit.mock.calls.length - sent);
+    expect(ofP(), "one copy per review").toBe(reviews());
+    expect(isConflicted("P")).toBe(true);
+    dispose();
+  });
+
+  describe("GH #1090: choices while the texts move on", () => {
+    let texts: [string, string][];
+    const labels = () => toasts().map((t) => t.message).filter((m) => /draft or the file changed/.test(m)).length;
+    const pick = (root: HTMLElement, id: string, decision: string) =>
+      (root.querySelector(`[data-row-id="${id}"] [data-decision="${decision}"]`) as HTMLButtonElement).click();
+    const everywhere = (root: HTMLElement) => (root.querySelectorAll(".sync-merge-toolbar-actions button")[2] as HTMLButtonElement).click();
+    // The file changes to the rows in `texts`; the host tells the window.
+    const change = async (next: [string, string][]) => { texts = next; disk = { ...disk, rev: `d${nextRev++}` }; mail(0, false, { kind: "unchanged" }); await tick(); };
+    async function reviewed(first: [string, string][]) {
+      texts = first;
+      await conflictedDraft();
+      vi.mocked(api.liveConflictDiff).mockImplementation(async () => ({ ...review(disk.rev),
+        rows: texts.map(([mine, theirs], i) => ({ id: String(i), kind: "modified", mine: view(mine), theirs: view(theirs), children: [] })) }));
+      const merge = vi.spyOn(api, "mergeLiveConflict").mockImplementation(async (_p, draft) => mergedPage(draft, "merged"));
+      const mounted = mount(liveConflictForPage("P", PATH)!);
+      await tick();
+      setToasts([]);
+      return { ...mounted, merge };
+    }
+
+    it("a choice stays with its row while others change, and Apply sends it", async () => {
+      const { root, dispose, merge } = await reviewed([["a", "b"], ["c", "d"]]);
+      pick(root, "0", "theirs");
+      await change([["new", "row"], ["a", "b"], ["c", "other"]]);
+      apply(root);
+      await tick();
+      expect(labels()).toBe(0);
+      expect(merge.mock.calls.map((call) => call[4])).toEqual([{ 0: "both", 1: "theirs", 2: "both" }]);
+      dispose();
+    });
+
+    it("a decided row that changed stops Apply once, with the message, and shows the new row", async () => {
+      const { root, dispose, merge } = await reviewed([["a", "b"], ["c", "d"]]);
+      pick(root, "0", "mine");
+      await change([["a", "changed"], ["c", "d"]]);
+      apply(root);
+      await tick();
+      expect([merge.mock.calls.length, labels()]).toEqual([0, 1]);
+      expect(root.querySelector('[data-row-id="0"]')!.textContent).toContain("changed");
+      apply(root);
+      await tick();
+      expect(merge.mock.calls.map((call) => call[4])).toEqual([{ 0: "both", 1: "both" }]);
+      dispose();
+    });
+
+    it("a choice made again on the changed row needs no second press", async () => {
+      const { root, dispose, merge } = await reviewed([["a", "b"]]);
+      pick(root, "0", "mine");
+      await change([["a", "changed"]]);
+      pick(root, "0", "theirs");
+      apply(root);
+      await tick();
+      expect([labels(), merge.mock.calls[0][4]]).toEqual([0, { 0: "theirs" }]);
+      dispose();
+    });
+
+    it("after a side was kept everywhere, a row the user never saw stops Apply too", async () => {
+      const { root, dispose, merge } = await reviewed([["a", "b"]]);
+      everywhere(root);
+      await change([["a", "b"], ["never", "seen"]]);
+      apply(root);
+      await tick();
+      expect([merge.mock.calls.length, labels()]).toEqual([0, 1]);
+      dispose();
+    });
+
+    it("an unfolded row stays unfolded when it is drawn again, also with other text", async () => {
+      const { root, dispose } = await reviewed([["a", "b"], ["c\nmore", "d"]]);
+      const open = () => [...root.querySelectorAll('[aria-expanded="true"]')].map((el) => el.closest("[data-row-id]")!.getAttribute("data-row-id"));
+      (root.querySelector('[data-row-id="1"] .sync-merge-expand') as HTMLButtonElement).click();
+      expect(open()).toEqual(["1"]);
+      await change([["new", "row"], ["a", "b"], ["c\nmore", "d"]]);
+      expect(open()).toEqual(["2"]);
+      await change([["new", "row"], ["a", "b"], ["c\nmore still", "d"]]);
+      expect(open()).toEqual(["2"]);
+      dispose();
+    });
+
+    it("Apply answers while a newer comparison is still being read", async () => {
+      const { root, dispose, merge } = await reviewed([["a", "b"]]);
+      vi.mocked(api.liveConflictDiff).mockImplementation(() => new Promise(() => {}));
+      setRaw("p1", "typed on");
+      await vi.advanceTimersByTimeAsync(5_000);
+      apply(root);
+      await tick();
+      expect([merge.mock.calls.length, labels()]).toEqual([0, 1]);
+      dispose();
+    });
+  });
+
+  describe("GH #1090: both ways out in the box", () => {
+    const button = (root: HTMLElement, choice: string) => root.querySelector(`[data-choice="${choice}"]`) as HTMLButtonElement;
+
+    it("Keep mine sends the draft on the file shown; Use disk version drops it only on that press", async () => {
+      await conflictedDraft();
+      const { root, dispose } = mount(liveConflictForPage("P", PATH)!);
+      await tick();
+      button(root, "keep-mine").click();
+      await tick();
+      expect(replaceSubmits().map((call) => [call[3].blocks[0].raw, call[5]])).toEqual([["mine", { kind: "file", rev: "r2" }]]);
+      expect(isConflicted("P")).toBe(false);
+      dispose();
+    });
+
+    it("a draft Tine refuses to write: the box says why, Keep mine says why, Use disk version works", async () => {
+      await conflictedDraft();
+      vi.mocked(api.liveConflictDiff).mockRejectedValue("not a page Tine writes");
+      const { root, dispose } = mount(liveConflictForPage("P", PATH)!);
+      await tick();
+      expect(root.textContent).toContain("not a page Tine writes");
+      submit.mockResolvedValue({ reason: "read-only", message: "the reason" });
+      button(root, "keep-mine").click();
+      await tick();
+      expect(toasts().some((t) => t.message.includes("the reason"))).toBe(true);
+      expect(raw()).toBe("mine");
+      const discard = vi.spyOn(api, "pageDiscard").mockImplementation(async (_session, id) => {
+        version += 1;
+        conflict = false;
+        queueMicrotask(() => host.deliver({ key: PATH, answer: { id, version, took: false, outcome: { kind: "applied" } }, notice: {},
+          page: { version, conflict, risk: false, disk: { kind: "file", rev: disk.rev }, text: { kind: "page", dto: structuredClone(disk.dto) } } }));
+        return null;
+      });
+      expect(discard).not.toHaveBeenCalled();
+      button(root, "use-disk").click();
+      await tick();
+      expect(raw()).toBe("theirs");
+      expect(isConflicted("P")).toBe(false);
+      dispose();
+    });
+
+    it("a file that changed again under Keep mine keeps both sides and says so", async () => {
+      await conflictedDraft();
+      const { root, dispose } = mount(liveConflictForPage("P", PATH)!);
+      await tick();
+      disk = { rev: "r8", dto: page("r8", "newer still") };
+      button(root, "keep-mine").click();
+      await tick();
+      expect([raw(), disk.dto.blocks[0].raw, isConflicted("P")]).toEqual(["mine", "newer still", true]);
+      expect(toasts().some((t) => /changed meanwhile/.test(t.message))).toBe(true);
+      dispose();
+    });
+
+    it("rows that show no difference are never called identical", async () => {
+      await conflictedDraft();
+      vi.mocked(api.liveConflictDiff).mockResolvedValue({ ...review("r2"), rows: [], blocks_identical: true });
+      const { root, dispose } = mount(liveConflictForPage("P", PATH)!);
+      await tick();
+      expect(root.textContent).toContain("at most blank lines or spaces");
+      expect(root.textContent).not.toMatch(/identical|loses nothing/);
+      expect(root.querySelectorAll("[data-choice]")).toHaveLength(2);
+      dispose();
+    });
   });
 
   it("a draft typed after the review needs a fresh review and is never replaced", async () => {

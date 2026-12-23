@@ -440,12 +440,12 @@ export class HostClient {
   }
 
   /** Which two texts the host last found to differ, for a page in conflict: the
-   * version of its input and the disk state. Null without a conflict. */
+   * version of its input and the file. Null without a conflict or a file. */
   comparison(name: string): string | null {
     const page = this.pages.get(name);
     if (!page?.observed?.conflict) return null;
     const { disk } = page.observed;
-    return `${page.version}:${disk?.kind === "file" ? disk.rev : disk?.kind}`;
+    return disk?.kind === "no-file" ? null : `${page.version}:${disk?.rev}`;
   }
 
   /** Publication debt (J6; REVIEW-3b-P2b B1/R1): a version the host took from

@@ -90,20 +90,15 @@ fn sides(
 }
 
 /// Review `draft` (the editor's page, loaded at `base_rev`) against the file at
-/// `path` as it is now. `held` is the page host's text of that page, which a
-/// save of `draft` is laid out over. `bases` are the ledger's retained texts.
-/// The answer's `base_rev` is the revision of the bytes Tine would write for
-/// `draft` now and `conflict_rev` the disk revision (or [`ABSENT`]), which the
-/// resolve requires back: they are equal exactly when the two versions are,
-/// also where the rows show no difference (indentation, line endings).
-/// The read first has the host look at a file change it missed, so a file that
-/// now holds the draft's bytes ends the conflict. Writes nothing. Cost
-/// O(file + draft + base bytes).
+/// `path` as it is now. `bases` are the ledger's retained texts of that page.
+/// `conflict_rev` is the disk revision the review shows (or [`ABSENT`]); the
+/// resolve requires it back. The read first has the host look at a file change
+/// it missed, so a file Keep mine would leave as it is ends the conflict.
+/// Writes nothing. Cost O(file + draft + base bytes).
 pub fn live_conflict_diff(
     store: &Store,
     path: &str,
     draft: &PageDto,
-    held: Option<&[u8]>,
     base_rev: Option<&str>,
     bases: &[String],
 ) -> io::Result<SyncConflictDiff> {
@@ -113,7 +108,6 @@ pub fn live_conflict_diff(
         let _ = store.page(&page);
     }
     let now = disk(store, &file)?;
-    let (written, _) = tine_engine::serialize_host_input(store, &file, draft, held, None)?;
     let (fmt, mine, theirs) = sides(&file, draft, &now);
     let mut diff = match base_for(bases, base_rev) {
         Some((base, token)) => {
@@ -124,7 +118,7 @@ pub fn live_conflict_diff(
         }
         None => sync_diff::diff_docs(&mine, &theirs),
     };
-    diff.base_rev = FileRev::from_bytes(&written).into();
+    diff.base_rev = base_rev.unwrap_or_default().to_owned();
     diff.conflict_rev = disk_rev(&now);
     Ok(diff)
 }

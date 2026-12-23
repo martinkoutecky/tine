@@ -1249,22 +1249,3 @@ fn marker_resolution(
         },
     ))
 }
-
-/// Review the unsaved `draft` of the page at `path` against its file as it is
-/// now: [`crate::live_conflict::live_conflict_diff`] over the text `host`
-/// holds for the page. Writes nothing.
-pub fn review_live_draft(
-    store: &Store,
-    host: &PageHost,
-    path: &str,
-    draft: &PageDto,
-    base_rev: Option<&str>,
-    bases: &[String],
-) -> io::Result<SyncConflictDiff> {
-    let held = match host.read(&PageId::from(path)) {
-        Ok(read) => read.bytes,
-        Err(crate::HostReadError::Store(error)) => return Err(error.into()),
-        Err(crate::HostReadError::Ended) => return Err(io::Error::other("the page host ended")),
-    };
-    crate::live_conflict::live_conflict_diff(store, path, draft, held.as_deref(), base_rev, bases)
-}

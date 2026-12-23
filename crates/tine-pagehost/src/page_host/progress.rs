@@ -878,7 +878,7 @@ impl Reference {
                 .entry(key.clone())
                 .or_insert_with(|| Timing::new(page, now));
             let old = self.pages.insert(key.clone(), page.clone());
-            let changed = old.is_some_and(|old| old.buf != page.buf || old.version != page.version);
+            let changed = old.is_some_and(|old| old.version != page.version);
             t.visit(page, changed, now);
             t.version = page.version;
             if visit.get(key) == Some(&true) && !page.clean() {

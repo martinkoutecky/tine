@@ -285,9 +285,8 @@ pub(crate) fn page_bases(slot: &GraphSlot, path: &str) -> Vec<String> {
 /// Review a live editor draft whose guarded save was refused against the file
 /// at `path` as it is now (og 8e). `base_rev` is the revision the editor
 /// loaded; the ledger text with that revision makes the review 3-way. The
-/// answer's `base_rev` is the revision of the bytes a save of `page` would
-/// write now, its `conflict_rev` the disk revision shown (`"absent"` for a
-/// missing file). Read-only.
+/// answer's `conflict_rev` is the disk revision shown (`"absent"` for a missing
+/// file). Read-only.
 #[tine_interface::command]
 pub(crate) async fn live_conflict_diff(
     path: String,
@@ -298,9 +297,8 @@ pub(crate) async fn live_conflict_diff(
     let slot = slot_for_context(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
         let bases = page_bases(&slot, &path);
-        tine_pagehost::conflicts::review_live_draft(
+        tine_pagehost::live_conflict::live_conflict_diff(
             &slot.store,
-            slot.host_slot()?.running()?,
             &path,
             &page.0,
             base_rev.as_deref(),

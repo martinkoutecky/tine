@@ -324,6 +324,12 @@ export type DiffRow = { id: string, kind: RowKind, mine: BlockView | null, their
  */
 children: Array<DiffRow>, 
 /**
+ * Names the blocks below an `Added`/`Removed` row's block, which the row
+ * shows only as a count: a decision made for other blocks is not a
+ * decision for these.
+ */
+below?: string, 
+/**
  * 3-way classification against the base (None on 2-way diffs and on rows
  * where the base gives no signal).
  */

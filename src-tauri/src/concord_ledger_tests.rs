@@ -965,7 +965,6 @@ fn a_live_draft_conflict_reviews_three_way_against_the_editors_ledger_base() {
             &slot.store,
             "pages/Desk.md",
             &draft,
-            None,
             Some(&base_rev),
             &bases,
         )
