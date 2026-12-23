@@ -76,7 +76,7 @@ def main():
                               endpoint={key: s[key] for key in
                                         ['disk', 'stable', 'claimed', 'pages', 'drafts']}))
     fixture['cases'] = cases
-    target = ROOT / 'crates/tine-store/tests/fixtures/s2/s36-policy.json'
+    target = ROOT / 'crates/tine-pagehost/tests/fixtures/s2/s36-policy.json'
     content = json.dumps(fixture, indent=2) + '\n'
     if '--check' in sys.argv:
         assert target.read_text() == content, 's3.6 fixture drift; regenerate and review'

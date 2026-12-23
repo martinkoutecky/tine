@@ -682,6 +682,15 @@
     .expect(s.disk.get(0) == 1 and s.drafts.get(0).bytes == 3 and ok)
   run ownProgressRefresh = ownProgressConflict.then(typeIn(0, 1)).then(progressDraft(0))
     .expect(s.drafts.get(0).bytes == 1 and s.drafts.get(0).ver == s.pages.get(0).ver and ok)
+  // An older record, the next text, a kill before that text is published: the newer text is offered.
+  action recordedOlder = ownProgressFailure.then(typeIn(0, 2))
+  run ownRecordFirst = recordedOlder.then(save(0).then(typeIn(0, 3))).then(recordFirst(0)).then(draftSync(0))
+    .then(flush(0)).then(crash).then(launch)
+    .expect(s.pages.get(0).buf == 3 and s.pages.get(0).risk and s.disk.get(0) == 2 and ok)
+  // No record can be written: the save runs all the same, and the older record is still there.
+  run ownSaveWithoutRecord = recordedOlder.then(draftStore(false)).then(recordFirst(0).fail())
+  run ownSaveWithoutRecordPublishes = recordedOlder.then(draftStore(false)).then(save(0))
+    .expect(s.disk.get(0) == 2 and s.drafts.get(0).bytes == 3 and ok)
   run ownProgressThree = init.then(open(0)).then(typeIn(0, 3))
     .then(open(1)).then(typeIn(1, 3)).then(plainCreate)
     .then(save(0)).then(save(1)).then(save(2))

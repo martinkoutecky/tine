@@ -1121,6 +1121,14 @@ fn an_unsupported_directory_sync_gets_the_weak_witness() {
     assert_eq!(on_disk(&f, "a.md").as_deref(), Some(OLD));
 }
 
+/// `Progress`'s order for a page whose record on disk holds an older text:
+/// the newer text is recorded, then saved.
+fn recorded_then_saved(f: &mut Fixture, page: &str) {
+    assert_eq!(f.host.record_first(page), Disposition::Pending);
+    f.drain();
+    assert_eq!(f.save(page), Outcome::Published);
+}
+
 /// The receiver published newer text, then Use Disk on the source decided
 /// the pair, and the process died before the drafts left. The next start
 /// releases the pair: it offers the receiver no text of the rename again (the
@@ -1130,7 +1138,7 @@ fn a_released_pair_does_not_offer_its_old_text_over_the_receivers_newer_text() {
     const NEWER: &str = "- receiver text\n";
     let mut f = relaunched_after_a_crash_before_the_receiver_published();
     f.edit("c.md", NEWER);
-    assert_eq!(f.save("c.md"), Outcome::Published);
+    recorded_then_saved(&mut f, "c.md");
     f.send("a.md", RequestKind::Discard);
     f.drain();
     let mut f = reopen(f);
@@ -1164,7 +1172,7 @@ fn a_rename_killed_after_its_page_took_newer_text_does_not_offer_the_old_text() 
     f.drain();
     assert_eq!(f.save("c.md"), Outcome::Published);
     f.edit("c.md", NEWER);
-    assert_eq!(f.save("c.md"), Outcome::Published);
+    recorded_then_saved(&mut f, "c.md");
     let mut f = reopen(f);
     f.host.start_save("c.md");
     while f.host.job.is_some() {

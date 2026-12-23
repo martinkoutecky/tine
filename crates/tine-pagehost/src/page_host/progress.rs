@@ -58,6 +58,10 @@ pub(super) struct Stopping {
     pub failed: BTreeSet<PageKey>,
 }
 
+/// A save step longer than this is slow: text that waited behind it is
+/// recorded before the next save.
+const SLOW_STEP_MS: u64 = 1000;
+
 pub(super) fn backoff(failures: u32) -> u64 {
     let delays = [100, 300, 1000, 3000, 10000, 30000];
     delays[(failures as usize - 1).min(delays.len() - 1)]
@@ -299,6 +303,12 @@ pub(super) struct Progress<F: HostIo, C: Clock> {
     custody_retries: u32,
     /// Round-robin among due saves (STEP3 §1): the page started last.
     save_cursor: Option<PageKey>,
+    /// A step of the running save took longer than [`SLOW_STEP_MS`].
+    slow: bool,
+    /// Text typed before this time waited behind a slow save: it gets one
+    /// record before its own save. A little after that save's end, since a
+    /// window's input is admitted only once the slow step lets go.
+    waited_until: u64,
     /// Set by the binding when a switch or restore closes admission; ends
     /// with the switch confirmation (abort or stop).
     pub stopping: Option<Stopping>,
@@ -339,6 +349,8 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
             custody_retry: None,
             custody_retries: 0,
             save_cursor: None,
+            slow: false,
+            waited_until: 0,
             stopping: None,
             stuck: BTreeSet::new(),
             #[cfg(test)]
@@ -691,6 +703,12 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
         }
         if self.host.job.is_some() {
             let result = self.host.advance_save();
+            let ended = self.clock.now_ms();
+            self.slow |= ended > now.saturating_add(SLOW_STEP_MS);
+            if self.slow && self.host.job.is_none() {
+                self.slow = false;
+                self.waited_until = ended.saturating_add(SLOW_STEP_MS / 2);
+            }
             self.reconcile();
             return result;
         }
@@ -764,9 +782,25 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
                 break;
             }
             work(Work::Candidates, 1);
-            let t = &self.times[&key];
             let stopping = self.save_first(&key, &self.host.pages[&key]);
-            let due = stopping || t.deadline().is_some_and(|deadline| now >= deadline);
+            let deadline = self.times[&key].deadline();
+            let due = stopping || deadline.is_some_and(|deadline| now >= deadline);
+            // A kill during this save must not leave an older record as the
+            // page's newest text on disk; and a text that waited behind a
+            // slow save has waited long enough without a record.
+            let record = self.host.draft_of(&key);
+            let owed = match record {
+                Some(record) => due && record.bytes != self.host.pages[&key].buf,
+                None => (self.times[&key].first).is_some_and(|first| first < self.waited_until),
+            };
+            if owed && self.recordable(&key) {
+                let result = self.record_first(&key, now);
+                if result == Disposition::Pending || self.host.lock_request.is_some() {
+                    return result;
+                }
+            }
+            #[cfg(feature = "test-faults")]
+            let t = &self.times[&key];
             #[cfg(feature = "test-faults")]
             let debounced = !stopping && !t.urgent && t.retry.is_none();
             if due && self.host.start_save(&key) == Disposition::Pending {
@@ -807,6 +841,33 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
             return self.host.dequeue();
         }
         Disposition::Disabled
+    }
+
+    /// Whether `key`'s unsaved text can be recorded before its save: never
+    /// in a stop (which saves first), and not while records cannot be
+    /// written. The save does not wait for a record that cannot be made.
+    fn recordable(&self, key: &str) -> bool {
+        let host = &self.host;
+        self.stopping.is_none()
+            && host.worker.is_none()
+            && self.saves.contains(key)
+            && host.pages[key].buf.is_some()
+            && !host.busy(key)
+            && !host.order.gated(key)
+            && !self.draft_error_names(key)
+            && host.fs.draft_status().unavailable.is_none()
+    }
+
+    fn record_first(&mut self, key: &str, now: u64) -> Disposition {
+        let result = self.host.record_first(key);
+        if result == Disposition::Pending {
+            if let Some(t) = self.times.get_mut(key) {
+                t.last_draft = Some(now);
+            }
+            #[cfg(test)]
+            self.reference.drafted_at(key, now);
+        }
+        result
     }
 
     /// Model close: a clean operation or recovery slot to retire once its

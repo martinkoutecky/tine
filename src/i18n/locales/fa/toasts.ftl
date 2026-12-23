@@ -26,6 +26,11 @@ carry-could-not-carry-tasks = وظایف منتقل نشد: { $error }
 code-display-could-not-load-code-wrapping = شکستن خط کد بارگذاری نشد: { $error }
 code-display-could-not-remember-code-wrapping = شکستن خط کد به خاطر سپرده نشد: { $error }
 conflict-overview-discarded = { $name } دور انداخته شد
+
+conflict-overview-kept = به‌عنوان صفحهٔ «{ $name }» نگه داشته شد
+
+# $error is an untranslated diagnostic from the operating system or backend.
+conflict-overview-couldn-t-keep-it = نگه داشته نشد: { $error }
 conflict-overview-couldn-t-discard-it = دور انداخته نشد: { $error }
 conflict-resolution-finish-the-current-edit-then-apply-this-resolution = ویرایش کنونی را تمام کنید و سپس این راه‌حل را اعمال کنید.
 conflict-resolution-resolved-the-conflict-in = تعارض «{ $page_name }» حل شد

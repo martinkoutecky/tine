@@ -61,6 +61,10 @@ impl PagePlan<'_> {
             journal_create: None,
             view: self.view.clone(),
             saved: Vec::new(),
+            renames: self.steps.iter().find_map(|step| match step {
+                Step::Rewrite { renames, .. } if !renames.is_empty() => Some(renames.clone()),
+                _ => None,
+            }),
         };
         for (step, prepared) in self.steps.iter().zip(prepared) {
             let page = self.store.as_page(&prepared.src);

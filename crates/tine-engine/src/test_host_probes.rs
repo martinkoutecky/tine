@@ -25,6 +25,7 @@ pub fn host_op(
         publications: None,
         view: tine_store::host_seam::HostView::unplanned(),
         saved: Vec::new(),
+        renames: None,
     }
 }
 

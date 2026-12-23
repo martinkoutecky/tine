@@ -122,7 +122,7 @@ pub fn tine_files::atomic_file::atomic_write(&std::path::Path, &[u8]) -> std::io
 pub fn tine_files::atomic_file::atomic_write_new(&std::path::Path, &[u8]) -> std::io::error::Result<()>
 pub fn tine_files::atomic_file::atomic_write_private(&std::path::Path, &[u8]) -> std::io::error::Result<()>
 pub fn tine_files::atomic_file::fixed_temp_name(tine_files::atomic_file::FixedTempKind, &str) -> alloc::string::String
-pub fn tine_files::atomic_file::is_displaced_name(&str) -> bool
+pub fn tine_files::atomic_file::interrupted_save(&str) -> core::option::Option<(&str, bool)>
 pub fn tine_files::atomic_file::is_temp_name(&str) -> bool
 pub fn tine_files::atomic_file::keep_displaced<B: core::convert::AsRef<[u8]>>(&std::path::Path, tine_files::atomic_file::EntryKind, impl core::ops::function::FnOnce(&std::path::Path) -> alloc::vec::Vec<B>) -> core::option::Option<std::path::PathBuf>
 pub fn tine_files::atomic_file::marked_name(&str, &str, &str) -> alloc::string::String

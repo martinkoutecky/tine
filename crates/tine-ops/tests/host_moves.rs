@@ -162,6 +162,27 @@ fn a_non_page_rescue_is_published_by_the_host() {
     );
 }
 
+/// A copy an interrupted save left for a page that is gone, or for a day
+/// with no journal file, can be kept: as that page, or beside the day.
+#[test]
+fn a_kept_copy_of_a_missing_page_becomes_a_page() {
+    let _integration_guard = crate::integration_lock();
+    let page = "pages/Bar (Tine conflicted copy 2026-12-23 10-00-00).md";
+    let day = "journals/2026_12_23 (Tine conflicted copy 2026-12-23 10-00-00).md";
+    let f = hosted(&[(page, "- typed\n"), (day, "- a day\n")]);
+    pages::rename_file_to_page(&f.store, &f.host, page, "Bar").unwrap();
+    let name = "Dec 23rd, 2026 (kept copy)";
+    pages::rename_file_to_page(&f.store, &f.host, day, name).unwrap();
+    assert_eq!(
+        files(&f.root, "pages"),
+        [
+            ("Bar.md".to_owned(), "- typed\n".to_owned()),
+            (format!("{name}.md"), "- a day\n".to_owned()),
+        ]
+    );
+    assert!(files(&f.root, "journals").is_empty());
+}
+
 #[test]
 fn a_non_page_rescue_preserves_invalid_utf8() {
     let _integration_guard = crate::integration_lock();

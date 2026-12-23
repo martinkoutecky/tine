@@ -404,14 +404,24 @@ note = "Shared I/O primitive; target policy belongs to the caller. Own body is c
 mutations = "fs::remove_file=2"
 
 [[site]]
-file = "crates/tine-files/src/atomic_file.rs"
+file = "crates/tine-files/src/atomic_file/leftover.rs"
 fn = "keep_displaced"
 domain = "primitive"
 guard = ""
 test = ""
 oracle = false
-note = "Shared I/O primitive; target policy belongs to the caller. Own body is censused separately; no independent oracle claim. Launch moves a leftover displaced directory back to its page name with no-replace (never over an entry), and never exchanges; it unlinks only a regular displaced file whose bytes equal one the caller names (the base or bytes of a durable draft record launch recovers for that page); tested by displaced_entry_custody_table, keep_displaced_removes_only_the_saves_own_bytes and launch_removes_a_displaced_file_only_when_its_draft_record_holds_its_bytes."
-mutations = "fs::remove_file=1, no_replace::move_file_noreplace=1"
+note = "Shared I/O primitive; target policy belongs to the caller. Own body is censused separately; no independent oracle claim. Launch moves a leftover displaced directory back to its page name with no-replace (never over an entry), and never exchanges; a file goes to keep_text; tested by displaced_entry_custody_table."
+mutations = "no_replace::move_file_noreplace=1"
+
+[[site]]
+file = "crates/tine-files/src/atomic_file/leftover.rs"
+fn = "keep_text"
+domain = "primitive"
+guard = ""
+test = ""
+oracle = false
+note = "Shared I/O primitive; target policy belongs to the caller. Own body is censused separately; no independent oracle claim. Launch unlinks only a leftover whose text the page holds or the caller names (the base or bytes of a durable draft record launch recovers for that page): a displaced file equal to it, an unpublished file that is empty or a beginning of it. An unpublished file it keeps is cut, in place, to its last whole character before it becomes a conflict copy; never the page; tested by keep_displaced_removes_only_the_saves_own_bytes, an_unpublished_file_is_offered_only_for_a_text_nothing_holds and launch_removes_a_displaced_file_only_when_its_draft_record_holds_its_bytes."
+mutations = ".set_len=1, .write=1, fs::remove_file=1"
 
 [[site]]
 file = "crates/tine-files/src/atomic_file.rs"

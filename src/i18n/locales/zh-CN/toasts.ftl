@@ -59,6 +59,11 @@ code-display-could-not-remember-code-wrapping = 无法保存代码换行设置�
 
 conflict-overview-discarded = 已丢弃 { $name }
 
+conflict-overview-kept = 已保留为页面“{ $name }”
+
+# $error is an untranslated diagnostic from the operating system or backend.
+conflict-overview-couldn-t-keep-it = 无法保留：{ $error }
+
 conflict-overview-couldn-t-discard-it = 无法丢弃：{ $error }
 
 conflict-resolution-finish-the-current-edit-then-apply-this-resolution = 请先完成当前编辑，再应用此解决方案。

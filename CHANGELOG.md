@@ -15,6 +15,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - Quick Capture: a line typed while the window is still opening keeps its caret, so `[[` and a page name no longer turns into `[][name]`.
 - When a page changes on disk while you are editing it, the review now follows what you type and later changes to the file. The notice goes away by itself when the file already holds your text and only its indentation, line endings or last newline differ, and otherwise it always offers Keep mine and Use disk version (GH #1090).
 - On Windows, a save in a WSL folder no longer fails with "changed before directory sync" because reading the file back changes its creation time there (#1033).
+- After Tine is killed or crashes, text it had already written beside a page, but not yet put in place, is now offered as a copy at the next start; it used to stay in a hidden file. Text you type while a save is stuck on a slow disk also gets a recovery copy. A recovery copy older than the page is no longer offered as a conflict. The Conflicts list can keep a copy whose page is gone as a page of its own.
+- When a page that links to a renamed page had a conflict, the text you keep now links to the new name.
 
 ## [0.10.0-beta.3] - 2026-12-23
 

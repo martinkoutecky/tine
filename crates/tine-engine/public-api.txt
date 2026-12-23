@@ -271,6 +271,7 @@ pub tine_engine::HostOp::unsent: alloc::collections::btree::set::BTreeSet<alloc:
 impl tine_engine::HostOp
 pub fn tine_engine::HostOp::advance_view(&mut self, tine_store::store::GraphRev)
 pub fn tine_engine::HostOp::creation_check(&self, &tine_names::identity::PageId) -> core::option::Option<(core::option::Option<&str>, core::option::Option<&tine_names::identity::FileId>)>
+pub fn tine_engine::HostOp::relinker(&self, &alloc::sync::Arc<tine_store::store::Store>) -> core::option::Option<impl core::ops::function::Fn(&tine_names::identity::PageId, &[u8]) -> core::option::Option<alloc::sync::Arc<[u8]>> + core::marker::Send + core::marker::Sync + 'static>
 pub fn tine_engine::HostOp::retain_creation_checks(&mut self, impl core::ops::function::FnMut(&tine_names::identity::PageId) -> bool)
 pub fn tine_engine::HostOp::view(&self) -> tine_store::host_seam::HostView
 impl core::clone::Clone for tine_engine::HostOp

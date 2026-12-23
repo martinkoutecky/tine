@@ -783,8 +783,8 @@ impl HostIo for ProductionIo {
     }
 
     fn launch_displaced(&mut self, recovered: &[(&str, &super::drafts::Record)]) {
-        // A save a crash interrupted after its temp took its displaced name
-        // left that entry: each one the store's open listing saw (every
+        // A save a crash interrupted left its unpublished file, or an entry
+        // under its displaced name: each one the store's open listing saw (every
         // folder the graph walk lists) is taken by `keep_displaced`'s rule,
         // with no listing of its own. The recovered record of the page it
         // names holds that save's base and bytes: a displaced file holding
@@ -808,7 +808,11 @@ impl HostIo for ProductionIo {
                 })
                 .collect::<Vec<_>>()
         };
-        store.host_seam().sweep_launch_displaced(&known);
+        // An unpublished file is another matter while this host does not own
+        // its records, or could not make them durable: it could be the save
+        // of a Tine that runs, and no record vouches for it.
+        let owned = self.down.is_none();
+        store.host_seam().sweep_launch_displaced(owned, &known);
     }
 
     fn graph_launch(

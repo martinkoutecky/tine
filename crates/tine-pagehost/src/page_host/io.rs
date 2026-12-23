@@ -172,8 +172,8 @@ pub(super) trait HostIo {
     fn folded_keys(&self, _key: &str) -> Vec<String> {
         Vec::new()
     }
-    /// Launch's rule for each entry the graph's open listing found under a
-    /// displaced name (`tine_files::atomic_file::keep_displaced`), with the
+    /// Launch's rule for each entry the graph's open listing found that an
+    /// interrupted save left (`tine_files::atomic_file::keep_displaced`), with the
     /// draft records launch recovers, by page key, once they are durable:
     /// before any page is published.
     fn launch_displaced(&mut self, _recovered: &[(&str, &super::drafts::Record)]) {}

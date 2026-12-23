@@ -43,18 +43,46 @@ the file system refuses the exchange (remembered per device for the process),
 when a `.displaced` or copy name holding the page's whole file name cannot be
 made (a cut name would pair the copy with another page), and on Windows, the replace is an ordinary rename and a write landing in that
 window is still overwritten (the R1 window). A crash between the move and
-the exchange, or after it, leaves the displaced name in place. When the page host starts for a graph,
-each `.displaced` name the graph's open listing saw (every folder it lists
-for pages: the pages and journals folders, `logseq/` and the graph's other
-folders, but no hidden, excluded or symlinked one) is taken by its kind, with
-no listing of its own: a regular file holding exactly the base or the bytes
-of a draft record launch recovers for that page (the interrupted save's own:
-what the save would have removed, or what its recovered draft publishes again)
-is removed, once that record is durable and before the draft is published; any
-other regular file becomes such a
-conflict copy, a directory moves back to its page's name when nothing stands
-there, anything else stays. One temporary
-file, two fsyncs and one rename per create, whether the source is bytes or a
+the exchange, or after it, leaves the displaced name in place; one before the
+move leaves the temporary under its own name.
+
+**What an interrupted save leaves is evidence of a text, never of a page's
+state.** It can only add an offer: it never blocks a save, wins over a record
+that has its name, names, creates or removes a page. When the page host starts
+for a graph, it takes, by its kind, each `.displaced` name the graph's open
+listing saw (every folder it lists for pages: the pages and journals folders,
+`logseq/` and the graph's other folders, but no hidden, excluded or symlinked
+one), with no listing of its own, once the draft records launch recovers are
+durable and before any page is published. A regular file holding exactly the
+base or the bytes of a record recovered for that page (the interrupted save's
+own), or what the page itself holds, is removed; any other regular file becomes
+such a conflict copy, dated as the file is; a directory moves back to its
+page's name when nothing stands there, anything else stays. It takes a page
+save's unpublished temporary (tag `""`) by the same rule with these
+differences, because that file is Tine's own and a crash can cut it off:
+- one that is empty, or a beginning of one of those texts, is removed too (a
+  deletion at the end of a page is all that this can undo); zero bytes and a
+  part of a character at its end are not text: a copy is made without them,
+  and a file that has nothing new without them stays hidden;
+- it is taken only when its name is a page file's and is certainly not cut
+  (under 97 bytes; a cut name could be another page's), so a settings file's
+  is never;
+- it is left alone while its writer may still run: when this host does not own
+  the draft records or could not make them durable, or when the pid in its name
+  is a running process of this machine (Windows cannot tell).
+
+A page whose file is gone does not come back: its text is a conflict copy
+without a page, which the conflict list offers to keep as a page (the
+collision checks every new page passes) or to discard. What stays hidden, as
+before: cut names, the other tags, and a draft record's own temporary, since
+nothing tells an old one from today's. Proof:
+`page_host/binding_crash_tests.rs` (a process killed at each step),
+`page_host/binding_attack_tests.rs`, `atomic_file_swap_tests.rs`
+(`an_unpublished_file_is_offered_only_for_a_text_nothing_holds`,
+`a_running_writers_file_is_not_taken`,
+`a_name_that_may_be_cut_is_not_read_as_a_page`).
+
+One temporary file, two fsyncs and one rename per create, whether the source is bytes or a
 byte-capped open file (on Windows a graph folder's rename is write-through and
 its directory is not flushed). Restore creates each file through this same
 create. A streamed create's stage uses the fixed form `.tine-{kind}-{unique}.tmp`
@@ -1917,12 +1945,43 @@ no host). `unsaved` is the persistent indicator at each open (SPEC-s2 §4.11,
 STEP3 §9): every page whose text is not on disk, by spelling, with
 `recovered` (launch installed it from a draft and it is still at that
 version), `conflict` (changed on disk) and `failing` (its save fails). The
+host reads each recovered page's file once at launch, before any save of it:
+a page whose file holds the recovered text already is not in `unsaved` (it is
+saved again all the same, which finishes what the crash interrupted), and one
+whose file changed since is in conflict there. The
 window names recovered pages in a sticky notice ("Recovered unsaved edits …
 Tine is saving them") and any other held page with why, as an error when one
 needs the user. Wire-only; unit cost: none (nothing persisted). Proof
 `crates/tine-pagehost/src/page_host/binding_tests.rs`
 `s9_draft_status_names_recovered_and_unsaved_pages`,
 `src/graphDraftStatus.test.tsx`.
+
+**A record goes before a save that would leave an older one behind.** While
+the newest record of a page holds another text than the page, or the text was
+typed before a slow save ended (a step over 1 s; input admitted up to 0.5 s
+after it counts), a due save first writes the page's record (model
+`recordFirst`). The save never waits for a record that cannot be made: with
+draft I/O down or failing for that page, during a stop, or for a page held
+back by a rename, it runs at once, and a kill may then offer the older record
+as before. There is no lasting slow mode, and an ordinary save (no record, no
+slow step) keeps its two fsyncs. While one disk step is itself blocked nothing
+can be written. Proof `page_host/binding_crash_tests.rs`
+`only_text_that_waited_behind_a_slow_save_is_recorded_first`,
+`text_typed_during_a_slow_first_save_is_offered_again`,
+`a_recovery_copy_older_than_the_page_is_not_offered`;
+`page_host/binding_attack_tests.rs`
+`a_page_with_a_record_still_saves_when_records_cannot_be_written`.
+
+**A linking page in conflict still follows its rename.** The host keeps a
+running rename's name change for each linking page it writes. When such a page
+is in conflict instead, the same rewrite is applied to whichever text the user
+keeps, as an operation of its own, once that text is saved and the rename has
+ended. It is dropped when a page with an old name exists again, and it is kept
+in memory only: after a restart the kept text keeps its old links. Proof
+`page_host/binding_crash_tests.rs`
+`a_conflict_on_a_linking_page_kept_mine_still_follows_the_rename`,
+`a_link_to_a_page_that_exists_again_is_not_renamed`.
+
 `page_drafts_retry` re-probes draft I/O in the running host, keeping the
 census and live input, and finishes the cleanup launch skipped. Vehicles
 first listed by a Retry are not recovered into the running host: draft I/O

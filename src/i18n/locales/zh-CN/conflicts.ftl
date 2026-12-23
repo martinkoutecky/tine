@@ -26,6 +26,10 @@ conflict-overview-open-the-page-to-resolve-it-shift-click = 打开页面以解�
 
 conflict-overview-discard-copy = 丢弃副本
 
+conflict-overview-keep-as-page = 保留为页面
+
+conflict-overview-kept-name = { $name }（保留的副本）
+
 conflict-overview-conflict-copy = 冲突副本
 
 conflict-resolution-previous-conflict = 上一个冲突

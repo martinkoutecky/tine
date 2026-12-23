@@ -85,6 +85,14 @@ transition) are caught by their scenarios, not by the invariants: the model's
 replays both traces on real files against the physical ledger. The Rust
 oracle `page_state` remains the s3.5 transcription and does not model it.
 
+s3.6 also has `recordFirst(p)`: an unsaved page may be put at risk, and so
+drafted, before its own save. The host does it when the page's record holds an
+older text, or the text waited behind a slow save. It permits and never
+requires, so `flush` is unchanged. `ownRecordFirst` pins a kill during that
+save (the newer text is recovered), `ownSaveWithoutRecord` and
+`ownSaveWithoutRecordPublishes` a save with no draft store. What launch does
+with an interrupted save's file is outside the model, which has no such file.
+
 `replay/replay36.py` exports 36 semantic endpoints from actual Quint ITF tests
 (nine scenarios in four profiles). It hash-links both the model and scenarios
 to `s36-policy.json`. The new native binding tests use its base-profile

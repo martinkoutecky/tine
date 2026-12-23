@@ -14,6 +14,10 @@ conflict-overview-no-conflicts-pages-that-need-a-decision-appear = تعارضی 
 conflict-overview-each-page-is-resolved-on-the-page-itself = هر صفحه در خود صفحه و بلوک‌به‌بلوک حل می‌شود. Shift+کلیک آن را در نوار کناری راست باز می‌کند تا این فهرست در دید بماند.
 conflict-overview-open-the-page-to-resolve-it-shift-click = برای حل، صفحه را باز کنید (Shift+کلیک: نوار کناری راست)
 conflict-overview-discard-copy = دور انداختن رونوشت
+
+conflict-overview-keep-as-page = نگه داشتن به‌عنوان صفحه
+
+conflict-overview-kept-name = { $name } (رونوشت نگه‌داشته)
 conflict-overview-conflict-copy = رونوشت تعارض
 conflict-resolution-previous-conflict = تعارض قبلی
 conflict-resolution-next-conflict = تعارض بعدی

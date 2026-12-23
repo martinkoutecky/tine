@@ -398,12 +398,16 @@ export interface MessageArgs {
   "conflict-overview-conflict-copy": {};
   "conflict-overview-conflicts": {};
   "conflict-overview-couldn-t-discard-it": { "error": string | number };
+  "conflict-overview-couldn-t-keep-it": { "error": string | number };
   "conflict-overview-discard-confirmation": { "name": string | number; "page": string | number };
   "conflict-overview-discard-copy": {};
   "conflict-overview-discarded": { "name": string | number };
   "conflict-overview-duplicate-journal-days": {};
   "conflict-overview-duplicate-names": {};
   "conflict-overview-each-page-is-resolved-on-the-page-itself": {};
+  "conflict-overview-keep-as-page": {};
+  "conflict-overview-kept": { "name": string | number };
+  "conflict-overview-kept-name": { "name": string | number };
   "conflict-overview-name-order": {};
   "conflict-overview-no-conflicts-pages-that-need-a-decision-appear": {};
   "conflict-overview-open-the-page-to-resolve-it-shift-click": {};

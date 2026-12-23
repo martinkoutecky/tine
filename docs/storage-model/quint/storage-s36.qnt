@@ -738,6 +738,14 @@ module storage {
           promise: g.promise.set(p, ack(g.promise.get(p), e.bytes, e.ver, false, 0)) } else g
       commit({ ...s, drafts: s.drafts.set(p, e) }, ng, "draftWrite") } }
 
+  // A page whose recovery record holds an older text (or whose text waited behind a slow save) is recorded before
+  // its own save starts, so a kill during that save leaves the newer text on record. Only permitted, never required:
+  // flush does not wait for it, so a page is saved also when no record can be written.
+  action recordFirst(p: int): bool = { val pg = s.pages.get(p)
+    all { s.alive, canDraft(s), pg.held, dirty(pg), not(pg.risk), not(pg.conflict), not(gated(s, p)),
+      not(s.job.on and s.job.p == p),
+      commit({ ...s, pages: s.pages.set(p, { ...pg, risk: true }) }, g, "recordFirst") } }
+
   // §6.4 graph switch / window close: every dirty page is put at risk (drafted); the switch happens only when
   // the window has sent everything, the backend has taken it, every page is clean or at risk, and the draft
   // store mirrors the pages exactly (NU2: a discarded edit is not kept). MX: a page at risk need not be drafted.
@@ -1060,7 +1068,7 @@ module storage {
   // ================================================================ the next-state relation
   pure val BOOLS = Set(true, false)
   action step = any {
-    nondet p = PAGES.oneOf() any { wOpen(p), wSend(p), wDiscard(p), wClose(p), wRecv(p), flush(p), observe(p), draftSync(p) },
+    nondet p = PAGES.oneOf() any { wOpen(p), wSend(p), wDiscard(p), wClose(p), wRecv(p), flush(p), observe(p), draftSync(p), recordFirst(p) },
     nondet p = PAGES.oneOf() nondet v = TEXTS.oneOf() any { wEdit(p, v), wResolve(p, v) },
     nondet p = PAGES.oneOf() nondet q = PAGES.oneOf() nondet dS = TEXTS.oneOf() nondet dD = TEXTS.oneOf() wOpTo(p, q, dS, dD),
     check, rename, saveFail, switchReq, switchFin, crash, windowCrash,

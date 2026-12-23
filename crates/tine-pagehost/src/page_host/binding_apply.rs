@@ -246,6 +246,12 @@ impl PageHost {
             })
             .collect();
         let keys: BTreeSet<PageKey> = effects.keys().cloned().collect();
+        let relink = op.relinker(&self.store).map(|rewrite| {
+            Arc::new(Relink {
+                rewrite: Box::new(rewrite),
+                kinds: op.kinds.clone(),
+            })
+        });
         let (policy, kinds) = (op.policy, op.kinds);
         let mut deadline = tine_base::clock::Instant::now() + OPERATION_WAIT;
         let shared = Arc::downgrade(&self.driver.shared);
@@ -286,6 +292,7 @@ impl PageHost {
             let inputs = inputs.clone();
             let unsent = op.unsent.clone();
             let journal = journal.clone();
+            let relink = relink.clone();
             let admit = move |state: &mut HostState| {
                 let keys = &admission_keys;
                 let host = &state.progress.host;
@@ -385,6 +392,12 @@ impl PageHost {
                         for kind in &kinds {
                             state.book.took(keys.iter().cloned(), *kind);
                         }
+                        if let Some(relink) = &relink {
+                            let linking = (effects.iter())
+                                .filter(|(_, (new, old))| new.is_some() && old.is_some());
+                            let linking = linking.map(|(key, _)| (key.clone(), relink.clone()));
+                            state.book.relinks.extend(linking);
+                        }
                         Wait::Ready(Ok(Admitted::Slot(ReplySlot::new(shared.clone(), id))))
                     }
                     (Disposition::Waiting | Disposition::Pending, _) => {
@@ -469,6 +482,56 @@ impl PageHost {
                 },
                 FlushRefusal::Busy => ApplyRefusal::Busy,
             })
+    }
+}
+
+/// A rename's rewrite of a linking page, kept in memory while the rename
+/// runs. A page that is in conflict then does not take it, so it is applied
+/// to whatever text the user keeps.
+pub(super) struct Relink {
+    /// The new bytes for the page, or None once the old name is a page again.
+    rewrite: Rewriter,
+    kinds: Vec<EditKind>,
+}
+type Rewriter = Box<dyn Fn(&PageId, &[u8]) -> Option<Arc<[u8]>> + Send + Sync>;
+
+impl<F: BindingIo, C: Clock> State<F, C> {
+    /// Give one linking page whose conflict was answered the rewrite its
+    /// rename meant for it, as an operation of its own, once the text the
+    /// user kept is saved and the rename has ended. None: nothing to do now.
+    pub(in crate::page_host) fn relink(&mut self) -> Option<Disposition> {
+        let host = &self.progress.host;
+        if host.worker.is_some() || self.progress.stopping.is_some() {
+            return None;
+        }
+        let (key, old) = (self.book.unlinked.iter())
+            .find_map(|key| Some((key.clone(), host.holding(key).at_rest()?.clone())))?;
+        let relink = self.book.relinks.get(&key).cloned();
+        let new = relink
+            .as_ref()
+            .zip(old.as_deref())
+            .and_then(|(relink, old)| (relink.rewrite)(&PageId::from(host.fs.spelling(&key)), old));
+        let mut result = Disposition::Disabled;
+        if new.is_some() && new != old {
+            let effects = BTreeMap::from([(key.clone(), (new, old))]);
+            result = self.progress.with_host(|host| host.apply(&effects, &[]));
+            if result == Disposition::Waiting {
+                return self.progress.host.lock_request.is_some().then_some(result);
+            }
+        }
+        self.book.unlinked.remove(&key);
+        match relink.filter(|_| result == Disposition::Pending) {
+            // The entry stays until this is saved: a new conflict with it is
+            // answered the same way.
+            Some(relink) => {
+                let kinds = relink.kinds.clone();
+                for kind in &kinds {
+                    self.book.took([key.clone()], *kind);
+                }
+            }
+            None => drop(self.book.relinks.remove(&key)),
+        }
+        Some(Disposition::Applied)
     }
 }
 

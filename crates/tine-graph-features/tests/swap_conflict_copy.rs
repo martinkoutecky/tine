@@ -169,7 +169,7 @@ fn a_displaced_file_pairs_only_with_its_own_page() {
                             .map(|entry| entry.unwrap().path())
                             .filter(|path| {
                                 let name = path.file_name().unwrap().to_str().unwrap();
-                                af::is_displaced_name(name)
+                                af::interrupted_save(name).is_some_and(|(_, displaced)| displaced)
                             })
                             .collect::<Vec<_>>()
                             .into_iter()

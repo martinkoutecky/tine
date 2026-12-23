@@ -216,10 +216,12 @@ impl Reopened {
             })
     }
 
-    /// The temporary files no one removed.
+    /// The temporary files no one removed from the graph. A recovery copy's
+    /// own temporary file, in the app's folder, has no name yet: it stays as
+    /// it is, since nothing tells an old one from today's.
     fn left_behind(&self) -> Vec<String> {
         (self.files().into_iter().map(|(path, _)| path))
-            .filter(|path| name_of(path).ends_with(".tmp"))
+            .filter(|path| path.starts_with("graph/") && name_of(path).ends_with(".tmp"))
             .collect()
     }
 
@@ -311,6 +313,9 @@ fn text_published_displaced_or_drafted_at_the_kill_is_found_again() {
         let reopened = killed(case);
         assert!(reopened.finds(MINE), "{case}");
         assert_eq!(reopened.left_behind(), [""; 0], "{case}");
+        // The page holds the recovery copy's text: there is nothing to say.
+        let unsaved = case.starts_with("draft:");
+        assert_eq!(!reopened.offered.is_empty(), unsaved, "{case}");
         reopened.end();
     }
     #[cfg(target_os = "linux")]
@@ -368,24 +373,27 @@ fn text_taken_but_not_yet_written_is_offered_again() {
     reopened.end();
 }
 
-/// The page already holds the later text; a recovery copy of the earlier one
-/// was not removed yet. The next start asks nothing about the earlier text.
+/// The later text has its own recovery copy before it is published, and dies
+/// with the copy of the earlier one still there. The next start offers the
+/// later text and saves it, and asks nothing about the earlier one.
 #[test]
 fn a_recovery_copy_older_than_the_page_is_not_offered() {
     let reopened = killed("draft-older:DraftUnlink#0");
     assert_eq!(reopened.live.disk(PAGE), LATER);
     let offered = reopened.offered.clone();
+    let expected = [(PAGE.to_string(), true, false)];
     let held = reopened.live.host.draft_status().unsaved;
     eprintln!("CRASH draft-older: unsaved after the start settled: {held:?}");
     reopened.end();
     assert!(
-        offered.is_empty() && held.is_empty(),
+        offered == expected && held.is_empty(),
         "{offered:?} {held:?}"
     );
 }
 
 /// The recovery copy's own temporary file is whole, without its name yet.
 #[test]
+#[ignore = "an old copy without its name looks the same: it would cost today's good one"]
 fn text_in_an_unnamed_recovery_copy_is_offered_again() {
     let reopened = killed("draft:DraftRename#0");
     assert!(reopened.finds(MINE), "{:?}", reopened.files());
@@ -395,7 +403,7 @@ fn text_in_an_unnamed_recovery_copy_is_offered_again() {
 
 #[cfg(unix)]
 #[test]
-fn a_half_written_recovery_copy_is_not_left_behind() {
+fn a_half_written_recovery_copy_leaves_nothing_in_the_graph() {
     let reopened = killed("draft-long:torn");
     assert_eq!(reopened.live.disk(PAGE), BASE);
     assert_eq!(reopened.left_behind(), [""; 0]);
@@ -516,7 +524,9 @@ fn a_failed_replace_that_cannot_undo_leaves_no_second_version() {
 /// A rename rewrites a linking page while a window edits it on the version
 /// before: a conflict. Whichever text the user keeps, its links follow the
 /// rename.
-fn a_linking_page_resolved_after_a_rename(keep_mine: bool) {
+/// `old_again`: a page with the old name exists again by then, so a link to
+/// it stays as the user kept it.
+fn a_linking_page_resolved_after_a_rename(keep_mine: bool, old_again: bool) {
     let live = graph();
     live.faults(Phase::PageTemp, 10_000);
     std::thread::scope(|scope| {
@@ -544,6 +554,10 @@ fn a_linking_page_resolved_after_a_rename(keep_mine: bool) {
         assert!(mail.conflict, "the stale edit is a conflict");
         let version = mail.version;
         let disk = mail.disk.expect("the observed file");
+        if old_again {
+            // Its own save waits for the rename, which waits for the answer.
+            type_into(&live, OLD, "- another page\n");
+        }
         if keep_mine {
             let id = live.submit(&key, typed, version, Some(&disk)).unwrap();
             live.answer(&key, id);
@@ -557,21 +571,78 @@ fn a_linking_page_resolved_after_a_rename(keep_mine: bool) {
     until("the rename ends", || census(&live.host) == (0, 0));
     settle();
     eprintln!("CRASH link, keep_mine {keep_mine}: {:?}", live.disk(REF));
-    let kept = if keep_mine {
-        "- see [[New]] typed\n"
-    } else {
-        "- see [[New]]\n"
-    };
-    assert_eq!(live.disk(REF), kept);
+    assert_eq!(live.root.join(OLD).exists(), old_again);
+    let name = if old_again { "Old" } else { "New" };
+    let typed = if keep_mine { " typed" } else { "" };
+    assert_eq!(live.disk(REF), format!("- see [[{name}]]{typed}\n"));
     live.host.stop();
 }
 
 #[test]
 fn a_conflict_on_a_linking_page_kept_mine_still_follows_the_rename() {
-    a_linking_page_resolved_after_a_rename(true);
+    a_linking_page_resolved_after_a_rename(true, false);
 }
 
 #[test]
 fn a_conflict_on_a_linking_page_taken_from_disk_still_follows_the_rename() {
-    a_linking_page_resolved_after_a_rename(false);
+    a_linking_page_resolved_after_a_rename(false, false);
 }
+
+#[test]
+fn a_link_to_a_page_that_exists_again_is_not_renamed() {
+    a_linking_page_resolved_after_a_rename(true, true);
+    a_linking_page_resolved_after_a_rename(false, true);
+}
+
+/// A slow save of one page holds up another's: the text that waited has a
+/// recovery copy before its own save starts, and a page typed in later, when
+/// saves are quick again, does not.
+#[test]
+fn only_text_that_waited_behind_a_slow_save_is_recorded_first() {
+    let live = Live::new(&[(PAGE, BASE), (OLD, BASE), (REF, BASE)]);
+    let slow = |delay: Option<u64>| {
+        live.host.driver.shared.with_state_for_tests(|state| {
+            let delays = &mut state.progress.host.fs.delays;
+            delays.clear();
+            delays.extend(delay.map(|ms| (Phase::PageTemp, Duration::from_millis(ms))));
+        });
+    };
+    let records = || {
+        live.host
+            .driver
+            .shared
+            .with_state_for_tests(|state| state.progress.host.wseq)
+    };
+    type_into(&live, OLD, MINE);
+    live.until_disk(OLD, MINE);
+    assert_eq!(records(), 0, "an ordinary save writes no record");
+    slow(Some(1500));
+    type_into(&live, PAGE, MINE);
+    type_into(&live, OLD, LATER);
+    live.until_disk(PAGE, MINE);
+    slow(None);
+    live.until_disk(OLD, LATER);
+    settle();
+    assert_eq!(records(), 1, "one record, for the text that waited");
+    type_into(&live, REF, MINE);
+    live.until_disk(REF, MINE);
+    settle();
+    assert_eq!(records(), 1, "no lasting slow mode");
+    live.host.stop();
+}
+
+/// A start that does not own the recovery copies leaves a save's unpublished
+/// file alone: it could be a running Tine's.
+#[test]
+fn a_start_that_owns_nothing_leaves_an_unpublished_file() {
+    let name = "pages/.Foo.md.4294964242.0.tmp";
+    let dir = attack::left(&[(PAGE, BASE.as_bytes()), (name, MINE.as_bytes())]);
+    let unowned = DraftOwnership::Unowned;
+    let live = Live::resume(dir, false, tine_store::WatchMode::Notify, unowned);
+    settle();
+    assert_eq!(live.disk(name), MINE);
+    live.host.stop();
+}
+
+#[path = "binding_attack_tests.rs"]
+mod attack;

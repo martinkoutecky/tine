@@ -47,6 +47,21 @@ impl<F: HostIo> Host<F> {
         logical
     }
 
+    /// Put `key`'s unsaved page at risk and begin its record now, before its
+    /// own save (the model's `recordFirst`, then `draftSync`).
+    pub(super) fn record_first(&mut self, key: &str) -> Disposition {
+        let keys = BTreeSet::from([key.into()]);
+        if !self.alive || self.worker.is_some() || self.lacks_locks(&keys) {
+            return Disposition::Waiting;
+        }
+        self.with_locks(&keys, |host| {
+            let mut page = host.pages[key].clone();
+            page.hold();
+            host.set_page(key, Some(page));
+        });
+        self.begin_draft_retiring(key)
+    }
+
     /// One page's draft step, the model's single-page `draftSync`: never
     /// retires an operation vehicle whole.
     #[cfg(test)]

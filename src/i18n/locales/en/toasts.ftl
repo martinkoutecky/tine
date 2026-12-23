@@ -60,6 +60,11 @@ code-display-could-not-remember-code-wrapping = Could not remember code wrapping
 
 conflict-overview-discarded = Discarded { $name }
 
+conflict-overview-kept = Kept as the page “{ $name }”
+
+# $error is an untranslated diagnostic from the operating system or backend.
+conflict-overview-couldn-t-keep-it = Couldn’t keep it: { $error }
+
 # $error is an untranslated diagnostic from the operating system or backend.
 conflict-overview-couldn-t-discard-it = Couldn’t discard it: { $error }
 

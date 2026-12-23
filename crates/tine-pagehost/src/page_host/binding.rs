@@ -453,6 +453,12 @@ pub(super) struct Book {
     versions: BTreeMap<PageKey, BTreeMap<u64, Handoff>>,
     /// Edit kinds taken since the page's last publication (OG-RULES Rule 8).
     kinds: BTreeMap<PageKey, Vec<EditKind>>,
+    /// What each running rename writes on its linking pages, until that is
+    /// saved.
+    relinks: BTreeMap<PageKey, Arc<apply::Relink>>,
+    /// Linking pages that came into conflict instead: the text the user
+    /// keeps owes that rewrite.
+    unlinked: BTreeSet<PageKey>,
     /// The notice each subscribed page's window last received.
     notices: BTreeMap<PageKey, (Notice, BindingNotice)>,
     /// Keys whose index the publication consumer owns (§5): from Open (or
@@ -528,6 +534,18 @@ impl Book {
                 self.orphans.remove(key);
             } else if self.owned.contains(key) {
                 self.orphans.insert(key.clone());
+            }
+            if self.relinks.contains_key(key) {
+                let page = host.pages.get(key);
+                if page.is_some_and(|page| page.conflict) {
+                    self.unlinked.insert(key.clone());
+                } else if page.is_none_or(|page| page.clean()) && !host.busy(key) {
+                    let kept = page.is_some() && self.unlinked.contains(key);
+                    if !kept {
+                        self.unlinked.remove(key);
+                        self.relinks.remove(key);
+                    }
+                }
             }
         }
         let held = moved.iter().filter(|key| host.pages.contains_key(*key));
