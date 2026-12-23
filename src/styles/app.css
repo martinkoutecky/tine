@@ -6370,6 +6370,10 @@ body.file-drop-active::after {
   gap: 8px;
   pointer-events: none;
 }
+/* While the editing dock is up its microphone is the Stop control. */
+:root[data-mobile-editing-dock] .toast.pinned {
+  display: none;
+}
 .toast {
   pointer-events: auto;
   min-width: 180px;

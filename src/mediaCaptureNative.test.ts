@@ -32,7 +32,7 @@ describe("Android voice-recording bounds", () => {
     );
     expect(result).toMatch(/path:\s*Option<String>/);
     const assets = readFileSync("src/editor/editorAssets.ts", "utf8");
-    expect(assets).toMatch(/voiceMemoToggle[\s\S]*importCaptureToOrigin\(editorToken, res\.path, candidate\)/);
+    expect(assets).toMatch(/finishVoiceMemo[\s\S]*importCaptureToOrigin\(landing\.token, res\.path, candidate\)/);
     // og H1b: the capture names the graph it was started in.
     expect(readFileSync("src/assetLanding.ts", "utf8")).toMatch(/backend\(\)\.importNativeCapture\(path, candidate, generation, origin\)/);
   });

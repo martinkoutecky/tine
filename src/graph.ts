@@ -1,6 +1,7 @@
 // Opening / switching the active graph from the UI (native folder picker),
 // persisting the choice so it reopens next launch.
 
+import { finishDesktopVoiceRecording } from "./mediaCapture";
 import { createEffect, createRoot, untrack } from "solid-js";
 import { closeAllWorkspaceWindows } from "./workspaceWindows";
 import { renameRefusalMessage, showRenameNotice, showRewriteRefusal } from "./renameRefusal";
@@ -277,6 +278,11 @@ export async function loadGraphPath(
   if (rebindsPdfOwner) {
     retirePdfOwnership();
   }
+  // A desktop recording holds its audio in this page: save and link it while
+  // the graph it was started in is still bound (a native recording is a file and
+  // is imported into its graph afterwards).
+  if (hadGraph && (switching || options.forceRefresh === true)) await finishDesktopVoiceRecording();
+  if (!bindingCurrent(startingBinding)) return { kind: "aborted" };
   // The saved session lists this graph's workspace windows; on a switch they
   // close because their panes belong to the graph being left (a same-graph
   // refresh keeps them, like main's panes). Here, after the access prompt and

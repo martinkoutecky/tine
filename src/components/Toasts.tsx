@@ -18,7 +18,7 @@ export function Toasts(): JSX.Element {
         {(t) => (
           <div
             class={`toast toast-${t.kind}`}
-            classList={{ "toast-sticky": t.sticky }}
+            classList={{ "toast-sticky": t.sticky, pinned: t.pinned }}
             // Transient toasts dismiss on any click; sticky ones only via the ✕.
             onClick={() => !t.sticky && dismissToast(t.id)}
           >
@@ -29,6 +29,8 @@ export function Toasts(): JSX.Element {
             <Show when={t.action}>
               <button
                 class="toast-action"
+                // Stop keeps the editor's focus, as the dock's buttons do: the link goes in at its caret (GH #1127).
+                onMouseDown={(e) => { if (t.pinned) e.preventDefault(); }}
                 onClick={(e) => {
                   e.stopPropagation();
                   t.action!.run();
@@ -54,16 +56,18 @@ export function Toasts(): JSX.Element {
                 {tr("toast-copy")}
               </button>
             </Show>
-            <button
-              class="toast-close"
-              aria-label={tr("toast-dismiss")}
-              onClick={(e) => {
-                e.stopPropagation();
-                dismissToast(t.id);
-              }}
-            >
-              ×
-            </button>
+            <Show when={!t.pinned}>
+              <button
+                class="toast-close"
+                aria-label={tr("toast-dismiss")}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  dismissToast(t.id);
+                }}
+              >
+                ×
+              </button>
+            </Show>
           </div>
         )}
       </For>

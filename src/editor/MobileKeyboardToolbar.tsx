@@ -4,7 +4,7 @@ import { Dynamic } from "solid-js/web";
 import { dispatchFocusedEditorCommand, blurFocusedEditor, focusedEditorCommandBridge, type MobileEditorCommandId } from "../actions";
 import { redo, undo } from "../document";
 import { touchPrimary } from "../inputCapability";
-import { isRecordingAudio } from "../mediaCapture";
+import { isRecordingAudio, stopVoiceMemo } from "../mediaCapture";
 import { revealCaretAboveKeyboard, scrollToClearToolbar } from "./caretReveal";
 import { isElementNode } from "../windowRealm";
 import { cssInterfaceZoom } from "../prefs/state";
@@ -389,6 +389,8 @@ export function MobileKeyboardToolbar(props: MobileKeyboardToolbarProps = {}): J
       else redo();
       return;
     }
+    // Stop needs no editor, and an editor refuses commands while a word is being composed (GH #1127).
+    if (action.command === "editor/voice-memo" && stopVoiceMemo()) return;
     dispatchFocusedEditorCommand(action.command);
   };
   const beginHideGesture = (e: Event) => {

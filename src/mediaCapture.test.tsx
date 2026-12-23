@@ -3,7 +3,7 @@ import { Blob as NodeBlob } from "node:buffer";
 import { DESKTOP_RECORDING_MAX_BYTES } from "./interface/wasm/lsdoc_wasm_bytes";
 import {
   cancelDesktopVoiceRecording,
-  desktopVoiceRecordingActive,
+  stopVoiceMemo,
   startDesktopVoiceRecording,
   stopDesktopVoiceRecording,
 } from "./mediaCapture";
@@ -69,7 +69,7 @@ describe("desktop voice-recording ownership and bounds", () => {
 
     expect(cancelDesktopVoiceRecording(owner)).toBe(true);
     expect(trackStopped).toBe(true);
-    expect(desktopVoiceRecordingActive()).toBe(false);
+    expect(stopVoiceMemo()).toBe(false);
   });
 
   it("stops before retaining a chunk that would exceed the encoded-byte cap", async () => {
@@ -85,7 +85,7 @@ describe("desktop voice-recording ownership and bounds", () => {
     expect(complete.mock.calls[0][2]).toBe(true);
     expect(error).not.toHaveBeenCalled();
     expect(trackStopped).toBe(true);
-    expect(desktopVoiceRecordingActive()).toBe(false);
+    expect(stopVoiceMemo()).toBe(false);
   });
 
   it.each([-1, 0, 1])("admits recording bytes at the generated limit %+d", async (delta) => {
@@ -99,7 +99,7 @@ describe("desktop voice-recording ownership and bounds", () => {
     expect(recorder.state).toBe(delta < 0 ? "recording" : "inactive");
     if (delta < 0) stopDesktopVoiceRecording();
 
-    await vi.waitFor(() => expect(desktopVoiceRecordingActive()).toBe(false));
+    await vi.waitFor(() => expect(stopVoiceMemo()).toBe(false));
     if (delta > 0) {
       expect(complete).not.toHaveBeenCalled();
     } else {

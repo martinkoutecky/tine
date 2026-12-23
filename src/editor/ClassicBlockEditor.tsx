@@ -369,6 +369,18 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
 
   const assets = editorAssets({
     id: props.id, element: () => ref, mounted: () => editorMounted, capture: !!cap,
+    settled: () => !compositionActive(),
+    showsStored: () => !sheetCell && ref.value === textareaValue().replace(/\r\n?/g, "\n")
+      && editorValue() === propertyEditorSession().split(node().raw, hideFn(), pageFmt()).visible,
+    keepingPlace: write => {
+      const { value, selectionStart: start, selectionEnd: end, selectionDirection: direction } = ref, body = codeShown()?.open.length;
+      write();
+      if (body !== undefined) codeView.enter(start + body, end + body); // the text around the code changed: stay in the code
+      const restore = () => syncTextareaToStore(ref, value, ref.value, start, end, direction);
+      // WebKit focuses a textarea whose selection is set, so one without the focus gets its selection back with it.
+      if (documentOf(ref).activeElement === ref) restore();
+      else ref.addEventListener("focus", restore, { once: true });
+    },
     insert: (markdown, current) => {
       const start = ref.selectionStart, end = ref.selectionEnd;
       const newRaw = ref.value.slice(0, start) + markdown + ref.value.slice(end);
@@ -550,6 +562,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     setCompositionBefore(null);
     releaseCompositionHold?.();
     releaseCompositionHold = null;
+    assets.composed();
   };
   onCleanup(endCompositionHold);
   const beginComposition = () => {

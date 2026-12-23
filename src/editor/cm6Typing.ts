@@ -17,7 +17,7 @@ export function cm6Typing(ctx: {
   id: string; format: "md" | "org"; sheet: boolean;
   current(): boolean; view(): EditorView | undefined;
   commit(text: string): void; /** Bring the view to the store's text; `ended` even if CM still counts a composition. */ sync(ended: true): void; refresh(): void; pauseCompletion(): void;
-  literal(): boolean; scaffold(): void;
+  literal(): boolean; scaffold(): void; /** A composition has ended. */ composed(): void;
   projection: AnnotationType<boolean>;
 }) {
   let composing = false;
@@ -117,6 +117,7 @@ export function cm6Typing(ctx: {
     composing = ending = false;
     compositionBefore = undefined;
     releaseHold?.(); releaseHold = undefined;
+    ctx.composed();
     if (!closing) ctx.refresh();
   };
   const end = (event?: Event) => {

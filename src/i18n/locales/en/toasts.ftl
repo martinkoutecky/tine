@@ -593,3 +593,4 @@ rename-refused-taken = Couldn't rename: { $file } now owns that name. Start the 
 rename-unchanged-spelling = Nothing renamed: “{ $to }” already has that spelling.
 rename-unchanged-unused = Nothing renamed: no page file or reference uses “{ $from }” yet.
 rename-uncertain = The graph changed while renaming “{ $from }”. Check whether “{ $to }” exists before trying again.
+asset-landing-recording-saved-without-its-block = The recording is saved as assets/{ $stored }, but the block it was started in is no longer available, so no link was added.

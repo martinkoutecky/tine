@@ -143,6 +143,16 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
     view!.dispatch(view!.state.replaceSelection(text), { userEvent: "input.paste", scrollIntoView: true });
   };
   const assets = editorAssets({ id: props.id, element: () => view!.contentDOM, mounted: current, capture: !!capture,
+    settled: () => { typing.beforeKey(); return !typing.active(); },
+    showsStored: () => !cell && view!.state.doc.toString() === shown().replace(/\r\n?/g, "\n")
+      && visible() === propertyEditorSession().split(source(), hiddenProperties, format).visible,
+    keepingPlace: write => {
+      const s = view!.state.selection.main, body = code()?.open.length;
+      write(); // syncView maps caret and selection
+      if (body === undefined) return;
+      codeView.enter(s.from + body, s.to + body); // the text around the code changed: stay in the code
+      if (code()) view!.dispatch({ selection: { anchor: s.anchor, head: s.head } });
+    },
     insert: markup => {
       if (!view) return;
       insertAtCaret(markup);
@@ -188,7 +198,8 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
     },
   });
   const typing = cm6Typing({ id: props.id, format, sheet: !!cell, current, view: () => view, commit, projection,
-    literal, sync: syncView, scaffold: completion.scaffold, refresh: completion.refresh, pauseCompletion: completion.pause });
+    literal, sync: syncView, scaffold: completion.scaffold, refresh: completion.refresh, pauseCompletion: completion.pause,
+    composed: assets.composed });
   const formatting = cm6Formatting({ format, current, composing: typing.active, view: () => view, comment: () => void structure.commands["editor/comment"](),
     closeCompletion: completion.close, refreshCompletion: completion.refresh });
   const submitCapture = () => {

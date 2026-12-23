@@ -4,6 +4,7 @@ import { pushToast } from "../toasts";
 import { t } from "../i18n";
 import type { BlockDto, PageDto, PageKind, RefGroup } from "../types";
 import { loadedPage, node, type ReadonlyNode } from "./model";
+import { foldMarkedPageHeader } from "./convert";
 import { outlineKnown, pageInstanceGeneration, type Hold } from "./instance";
 import { resolveBlockRef } from "./edits/identity";
 import { bindingCurrent, captureBinding, clearOnBindingInvalidated } from "../binding";
@@ -73,13 +74,48 @@ function blockInRead({ id, stamp, dto }: ResultRow, page: PageDto): BlockDto | n
 export function liveWriteTarget(from: string | ResultRow): () => string | null {
   const binding = captureBinding();
   const [id, row] = typeof from === "string" ? [from] : from.dto ? [from.id, { ...from }] : [from.id];
-  const opened = node(id), instance = opened && pageInstanceGeneration(opened.page);
+  const opened = node(id), instance = opened ? pageInstanceGeneration(opened.page) : null;
   return () => {
     const live = !bindingCurrent(binding) ? null : row ? resolveResultRow(row)
       : opened && node(id) === opened && pageInstanceGeneration(opened.page) === instance ? opened : null;
     if (!live) row ? noticeChangedResults(1) : pushToast(t("document-block-changed"), "error");
     return live?.id ?? null;
   };
+}
+
+/** The blocks that recordings began in, each held like the date picker's from
+ * the start until its link is placed: an install carries it to the block's new
+ * key or loses it, and its page stays loaded. A local edit, move or undo keeps
+ * the key. Once lost (seen at an install or a resolve) it stays lost, so a key
+ * given out again names no target. O(1) each. `resolve` also names no target
+ * while a save would take the block into the page header: O(first root bytes). */
+const recordings = new Set<Hold>();
+clearOnBindingInvalidated(() => recordings.clear());
+export const recordingHolds = () => recordings;
+export function recordingTarget(blockId: string): { resolve: () => string | null; release: () => void } {
+  const binding = captureBinding();
+  let key = blockId;
+  let opened: ReadonlyNode | undefined = node(key), instance = opened ? pageInstanceGeneration(opened.page) : null;
+  const standing = () => {
+    const live = opened && bindingCurrent(binding) ? node(key) : undefined;
+    if (!live || (live !== opened && pageInstanceGeneration(live.page) !== instance)) opened = undefined;
+    return opened ? key : null;
+  };
+  const hold: Hold = {
+    // Read before every install, while the key still says what it named.
+    get ids() { const id = standing(); return id ? [id] : []; },
+    advance(change) {
+      const id = opened ? change.resolve(key) : null;
+      opened = id ? node(id) : undefined;
+      if (opened) { key = id!; instance = pageInstanceGeneration(opened.page); }
+    },
+  };
+  const resolve = () => {
+    const id = standing(), page = id ? loadedPage(node(id)!.page) : undefined;
+    return page?.roots[0] === id && foldMarkedPageHeader(page!, true)?.rootIds[0] !== id ? null : id;
+  };
+  recordings.add(hold);
+  return { resolve, release: () => { recordings.delete(hold); } };
 }
 
 /** The open date picker's block. A sheet row keeps its own descriptor (`row`) instead. */
