@@ -509,18 +509,7 @@ pub fn parse_block_bundle_json(raw: &str, is_org: bool, untitled: bool) -> Strin
     if own_numbered {
         bundle.push_str(",\"own_numbered\":true");
     }
-    let props_start = bundle.len();
-    block_text::visit_block_properties(&text, &regions, (raw, is_org), |key, value, start| {
-        bundle.push_str(if bundle.len() == props_start {
-            ",\"properties\":["
-        } else {
-            ","
-        });
-        bundle.push_str(&json(&(key, value, start)));
-    });
-    if bundle.len() != props_start {
-        bundle.push(']');
-    }
+    block_text::push_properties(&mut bundle, &text, &regions, (raw, is_org), false);
     // Hash tags and Org headline tags are the two ways to get a tag in these runs.
     if !untitled
         && raw
@@ -550,6 +539,12 @@ pub fn parse_block_bundle_json(raw: &str, is_org: bool, untitled: bool) -> Strin
     }
     bundle.push('}');
     bundle
+}
+
+/// What a reader of a block's drawn text needs ([`block_text::shown_json`]). O(block bytes).
+#[wasm_bindgen]
+pub fn shown_block_json(raw: &str, is_org: bool) -> String {
+    block_text::shown_json(raw, is_org)
 }
 
 /// Own numbered-list state of one block's ordered property pairs.

@@ -226,13 +226,13 @@ export function renderedProperties(raw: string | readonly Block[], format: Forma
     return native?.hasId !== undefined ? native.properties : renderedProperties(parseBody(raw, format), format);
   }
   const entries = parsedPropertiesOf(raw as Block[]);
-  if (entries.length) return entries as [string, string][];
+  if (entries.length) return entries.map(([key, value]) => [key, value]); // pairs: some readers send them back to the core
   const group = raw.find(block => block.kind === "properties");
   return group?.kind === "properties" ? group.props : [];
 }
 
 /** True when parsed block properties mark a PDF highlight (annotation) block. */
-export function isAnnotationProperties(properties: readonly (readonly [string, string])[]): boolean {
+export function isAnnotationProperties(properties: readonly (readonly [string, string, ...unknown[]])[]): boolean {
   for (let i = 0; i < properties.length; i++) {
     const pair = properties[i];
     if (pair[0] === "ls-type" && pair[1] === "annotation") return true;

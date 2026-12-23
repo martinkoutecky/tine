@@ -1829,6 +1829,27 @@ function __tine_raw_search_substring_spans_json(text, needle, limit, remove_acce
 }
 
 /**
+ * What a reader of a block's drawn text needs ([`block_text::shown_json`]). O(block bytes).
+ * @param {string} raw
+ * @param {boolean} is_org
+ * @returns {string}
+ */
+function __tine_raw_shown_block_json(raw, is_org) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ptr0 = passStringToWasm0(raw, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.shown_block_json(ptr0, len0, is_org);
+        deferred2_0 = ret[0];
+        deferred2_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
  * Split already-parsed linkable property values with the native separator.
  * O(value bytes), without parsing or I/O. Empty members retain their position.
  * @param {string} value
@@ -2465,6 +2486,7 @@ export const search_matches = __tineGuard("search_matches", __tine_raw_search_ma
 export const search_query_json = __tineGuard("search_query_json", __tine_raw_search_query_json);
 export const search_spans_json = __tineGuard("search_spans_json", __tine_raw_search_spans_json);
 export const search_substring_spans_json = __tineGuard("search_substring_spans_json", __tine_raw_search_substring_spans_json);
+export const shown_block_json = __tineGuard("shown_block_json", __tine_raw_shown_block_json);
 export const split_linkable_property = __tineGuard("split_linkable_property", __tine_raw_split_linkable_property);
 export const tag_for = __tineGuard("tag_for", __tine_raw_tag_for);
 export const tag_member_key = __tineGuard("tag_member_key", __tine_raw_tag_member_key);

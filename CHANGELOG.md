@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - Android: the release app now lets its certificate check download revocation lists, which it was blocking; that block is the likely reason Git sync refused servers with a Let's Encrypt certificate ([#1126](https://github.com/martinkoutecky/tine/issues/1126)). A failed certificate check is now named in the system log.
 - A click on a row in a query, Linked References, an embed or a hover preview, made before the row's page has loaded, now opens the editor as soon as the page arrives. It used to do nothing.
 - Quick Capture: a line typed while the window is still opening keeps its caret, so `[[` and a page name no longer turns into `[][name]`.
+- The first word typed in Find is faster on pages with many blocks, most of all where blocks have properties.
 
 ## [0.10.0-beta.3] - 2026-12-23
 

@@ -1497,9 +1497,9 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
     ["md", "a\nid:: cat one\nid:: 123456789012345cat one\nkey:: cat 1\nkey:: cat 2"],
     ["org", "a\n:PROPERTIES:\n:id: cat one\n:id: xcat one\n:id: cat one\n:key: cat 1\n:key: cat 2\n:END:"],
   ])("names each identity line and the last line of every other key (%s)", async (format, raw) => {
-    const { blockRegions, parseBlock, propertyStartsOf } = await import("./text/parse");
+    const { blockRegions, parseBlock, parsedPropertiesOf } = await import("./text/parse");
     const { renderedProperties } = await import("./text/facets");
-    const blocks = parseBlock(raw, format === "org"), starts = propertyStartsOf(blocks);
+    const blocks = parseBlock(raw, format === "org"), starts = parsedPropertiesOf(blocks).map(field => field[2]);
     const read = renderedProperties(blocks, format).map(([key], i) => [key, raw.slice(starts[i] ?? 0).split("\n")[0]]);
     expect(read.filter(([key]) => key === "key")).toEqual([["key", "cat 2"]]);
     const id = blockRegions(raw, format)!.id!;
