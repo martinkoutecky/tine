@@ -2,7 +2,6 @@ import { admitWrittenRoute, createPinnedPathRecovery, adoptPageRead, followChang
 import { PageIcon } from "./PageIcon";
 import { readJournalFeedWindow, reportUnreadableJournals, responseMatches } from "./journalFeedRead";
 import { pageIcon } from "../pageIconBatch";
-import { namesArrived } from "../nameIndex";
 import { Rich } from "../i18n/Rich";
 import { AncestorCrumb, Block, BlockList, OutlineScopeContext, PagePropertyValue, PageRef, PropertyKey } from ".";
 import { ExternalChangeBar } from "./ExternalChangeBar";
@@ -1103,7 +1102,7 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
           </Show>
           <button
             class="fav-star"
-            disabled={!namesArrived()}
+            disabled={isFavorite(props.page.name) === undefined}
             classList={{ active: isFavorite(props.page.name) }}
             title={isFavorite(props.page.name) ? t("page-ui-unfavorite") : t("page-ui-add-to-favorites")}
             onClick={() => toggleFavorite(props.page.name)}

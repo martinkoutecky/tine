@@ -20,7 +20,7 @@ import { changed, pageChangeKey } from "./changeKeys";
 import { seedGraphSignal, writeGraphSignal } from "./prefs/state";
 import { bindingOwner, readOwned, writeOwned } from "./owned";
 import { t } from "./i18n";
-import { nameIdentity } from "./nameIndex";
+import { nameIdentity, namesArrived } from "./nameIndex";
 import { pageIdentityKey } from "./pageIdentity";
 import { pushToast } from "./toasts";
 import type { BlockDto, Format, PageDto, PageKind } from "./types";
@@ -114,8 +114,8 @@ const diskLayout = (page: PageDto) =>
  *  that text opens. One index per arrangement or name change. */
 const favoriteNames = createRoot(() => createMemo(() => new Set(favorites().map((f) => nameIdentity(f.name)))));
 
-/** Is this page a favorite, under any of its names? O(1) after the index. */
-export const isFavorite = (name: string): boolean => favoriteNames().has(nameIdentity(name));
+/** Is this page a favorite, under any of its names? Undefined until the names tell: offer no toggle then. O(1) after the index. */
+export const isFavorite = (name: string): boolean | undefined => favoriteNames().has(nameIdentity(name)) || (namesArrived() ? false : undefined);
 
 /** Replace the arrangement with a flat membership list, without writing. */
 export function setFavorites(names: readonly string[]): void {
