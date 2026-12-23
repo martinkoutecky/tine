@@ -1669,6 +1669,28 @@ fn quick_share_tls_is_declared_for_every_shipped_target() {
     assert!(gradle.contains("implementation(\"rustls:rustls-platform-verifier:"));
 }
 
+/// GH #1126: the verifier fetches revocation lists over plain HTTP, which a
+/// release build blocks except for the listed hosts.
+#[test]
+fn android_allows_plain_http_only_to_revocation_list_hosts() {
+    let manifest = include_str!("../../gen/android/app/src/main/AndroidManifest.xml");
+    assert!(manifest.contains("android:networkSecurityConfig=\"@xml/network_security_config\""));
+    let release =
+        include_str!("../../gen/android/app/src/main/res/xml/network_security_config.xml");
+    assert!(release.contains("<base-config cleartextTrafficPermitted=\"false\" />"));
+    assert_eq!(release.matches("<base-config").count(), 1);
+    assert_eq!(release.matches("<domain-config").count(), 1);
+    assert!(
+        !release.contains("<trust-anchors"),
+        "trust stays the system's"
+    );
+    // Let's Encrypt's list hosts, old and later ones.
+    assert!(release.contains("<domain includeSubdomains=\"true\">c.lencr.org</domain>"));
+    // Debug builds reach the dev server over plain HTTP.
+    let debug = include_str!("../../gen/android/app/src/debug/res/xml/network_security_config.xml");
+    assert!(debug.contains("<base-config cleartextTrafficPermitted=\"true\" />"));
+}
+
 #[cfg(debug_assertions)]
 #[test]
 fn connection_diagnostic_is_unauthenticated_bounded_and_does_not_follow_redirects() {

@@ -885,6 +885,38 @@ impl Drop for Server {
     }
 }
 
+/// GH #1126: the status text is the same for every TLS failure, so the debug
+/// line names the check, and nothing of the server.
+#[cfg(target_os = "linux")]
+#[test]
+fn an_untrusted_certificate_is_named_in_the_diagnostic_line() {
+    static SEEN: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+    tine_base::diag_line::set_diagnostic_line_sink(|line| {
+        SEEN.lock().unwrap().push(line.to_owned())
+    });
+    let f = Fixture::new();
+    let server = Server::start(&f, "auth", "");
+    track(&f.repo, &server.remote());
+    // No test root: the fixture's private CA is unknown to the system store.
+    let op = Operation::new(
+        Arc::new(NoCredentials),
+        Arc::new(AtomicBool::new(false)),
+        &TransportOptions::default(),
+        &GIT,
+    )
+    .unwrap();
+    assert_eq!(
+        op.fetch(&f.root),
+        Outcome::Network("HTTP connection or TLS verification failed".into())
+    );
+    let seen = SEEN.lock().unwrap();
+    assert!(
+        seen.iter()
+            .any(|line| line == "[tine] git-sync-tls certificate-unknown-issuer"),
+        "{seen:?}"
+    );
+}
+
 #[test]
 fn https_clone_uses_the_existing_private_token_store_after_auth_required() {
     let f = Fixture::new();

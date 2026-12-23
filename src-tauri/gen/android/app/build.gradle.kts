@@ -52,7 +52,6 @@ android {
     ndkVersion = "26.3.11579264"
     namespace = "page.tine.app"
     defaultConfig {
-        manifestPlaceholders["usesCleartextTraffic"] = "false"
         applicationId = "page.tine.beta"
         minSdk = 24
         targetSdk = 36
@@ -72,7 +71,6 @@ android {
     }
     buildTypes {
         getByName("debug") {
-            manifestPlaceholders["usesCleartextTraffic"] = "true"
             isDebuggable = true
             isJniDebuggable = true
             isMinifyEnabled = false
