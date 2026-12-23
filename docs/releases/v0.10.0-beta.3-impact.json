@@ -6945,6 +6945,38 @@
           "docs/RELEASE-CHECKLIST.md"
         ]
       }
+    },
+    {
+      "section": "Fixed",
+      "text": "A page no longer fails with \"This page could not be displayed\" after the text reader has restarted, which could also happen, rarely, while Tine started.",
+      "userVisible": true,
+      "regressions": [],
+      "regressionEvidence": {
+        "status": "current",
+        "reason": "No dedicated regression catalog row is claimed for this item; it is covered by the tests added with the change, which run in the release gates.",
+        "refs": [
+          "src/writtenOpen.test.tsx"
+        ]
+      },
+      "docs": {
+        "status": "not-applicable",
+        "reason": "A fix; the commit that added this entry changed no Guide page, and the Guide's existing text is not known to contradict it.",
+        "refs": []
+      },
+      "website": {
+        "status": "not-applicable",
+        "reason": "The published website and demo follow stable. This Beta is described in its changelog; website and demo regeneration remains part of the stable release process.",
+        "refs": [
+          "docs/RELEASE-CHECKLIST.md"
+        ]
+      },
+      "blog": {
+        "status": "not-applicable",
+        "reason": "Beta notes are in CHANGELOG.md and the prerelease. No blog post is required or prepared.",
+        "refs": [
+          "docs/RELEASE-CHECKLIST.md"
+        ]
+      }
     }
   ]
 }
