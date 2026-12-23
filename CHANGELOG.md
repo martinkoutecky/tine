@@ -8,6 +8,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 
 ## [Unreleased]
 
+### Fixed
+- Android: the release app now lets its certificate check download revocation lists, which it was blocking; that block is the likely reason Git sync refused servers with a Let's Encrypt certificate ([#1126](https://github.com/martinkoutecky/tine/issues/1126)). A failed certificate check is now named in the system log.
+
 ## [0.10.0-beta.3] - 2026-12-23
 
 ### Changed
