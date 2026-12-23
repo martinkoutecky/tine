@@ -209,6 +209,57 @@ pub fn visit_block_properties<'a>(
     }
 }
 
+/// Appends the block's fields as `,"properties":[[key, value, start], …]`, nothing when it has none. With `trees` each
+/// also carries the tree of its value as a line of its own ([`BlockText::json`]), or null where that is the value as written.
+pub fn push_properties(
+    bundle: &mut String,
+    text: &BlockText,
+    regions: &crate::block_regions::BlockRegions,
+    (raw, is_org): (&str, bool),
+    trees: bool,
+) {
+    use lsdoc::ast::{Block, Inline};
+    let json = |field: &(&str, &str, Option<usize>)| {
+        serde_json::to_string(field).expect("strings and a number serialize")
+    };
+    let start = bundle.len();
+    visit_block_properties(text, regions, (raw, is_org), |key, value, at| {
+        let more = bundle.len() != start;
+        bundle.push_str(if more { "," } else { ",\"properties\":[" });
+        bundle.push_str(&json(&(key, value, at)));
+        if trees {
+            let line = BlockText::titled(value, text_format(is_org));
+            let written = matches!(line.tree(), [Block::Bullet { marker: None, priority: None, size: None, inline, .. }]
+                if matches!(&inline[..], [Inline::Plain { text, .. }] if text == value));
+            bundle.pop();
+            bundle.push(',');
+            bundle.push_str(&if written {
+                "null".to_string()
+            } else {
+                line.json()
+            });
+            bundle.push(']');
+        }
+    });
+    if bundle.len() != start {
+        bundle.push(']');
+    }
+}
+
+/// What a reader of a block's drawn text needs, from one read: `{"blocks": tree, "properties": …}` with the tree and the
+/// fields of the block's full read, each field with the tree of its value. O(block bytes).
+pub fn shown_json(raw: &str, is_org: bool) -> String {
+    let mut text = BlockText::titled(raw, text_format(is_org));
+    let regions = crate::block_regions::from_blocks(raw, is_org, &text);
+    if !is_org {
+        crate::block_regions::strip_swallowed_rows(raw, &mut text);
+    }
+    let mut shown = ["{\"blocks\":", &text.json()].concat();
+    push_properties(&mut shown, &text, &regions, (raw, is_org), true);
+    shown.push('}');
+    shown
+}
+
 /// One slot per field in authored order. Identity rows remain source evidence.
 #[derive(Default)]
 pub(crate) struct Fields<'a> {

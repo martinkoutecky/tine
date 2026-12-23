@@ -34,7 +34,6 @@ type FindPub = { readonly brand: unique symbol; intent: number; active: FindOccu
 
 const FIND_HIGHLIGHT = "tine-find";
 const FIND_ACTIVE_HIGHLIGHT = "tine-find-active";
-const RENDERED_TEXT_CACHE_LIMIT = 4096;
 const HIGHLIGHT_BLOCK_CHUNK_SIZE = 40;
 const FIND_BLOCK_SELECTOR = blockSelector();
 
@@ -88,7 +87,7 @@ function blockFindModel(blockId: string, whole = false): BlockFindModel | undefi
   const cached = blockModelCache.get(blockId);
   if (cached && cached.model.raw === raw && cached.format === format && cached.options === options && (cached.whole === whole || !cached.model.annotation)) return cached.model;
   const model = buildBlockFindModel(raw, format, options, whole);
-  if (cached || blockModelCache.size < RENDERED_TEXT_CACHE_LIMIT) blockModelCache.set(blockId, { format, options, whole, model });
+  blockModelCache.set(blockId, { format, options, whole, model });
   return model;
 }
 

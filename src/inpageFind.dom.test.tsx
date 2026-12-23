@@ -236,7 +236,7 @@ describe("in-page find DOM scoping", () => {
     }
   });
 
-  it.each([[3000, 0, 3000, 0], [4097, 0, 4097, 1], [8192, 410, 8192, 4096]])("a longer word reads only the blocks that matched, in %i blocks", (n, longer, first, shorter) => {
+  it.each([[3000, 0, 3000, 0], [4097, 0, 4097, 0], [8192, 0, 8192, 0]])("a longer word reads only the blocks that matched, in %i blocks", (n, longer, first, shorter) => {
     const roots = Array.from({ length: n }, (_, i) => `k${i}`);
     setDoc({ loaded: true, feed: [], pages: [{ name: "P", kind: "page", title: "P", preBlock: null, roots, format: "md", readOnly: false, guide: false }],
       byId: Object.fromEntries(roots.map((id, i) => [id, { id, raw: i % 10 ? `alpha beta gamma ${i}` : `needle ${i} nut`, collapsed: false, parent: null, page: "P", children: [] }])) });

@@ -12,7 +12,7 @@
 declare const __TINE_PARSER__: { name: string; integrity: string };
 
 import { createSignal } from "solid-js";
-import init, { parse_block_bundle_json, parse_inline_json, edit_block_regions_json, editor_text_json, editor_offset_of_raw, raw_byte_of_editor, editor_text_join, editor_text_join_session, block_may_have_logbook, hide_policy_hides, outline_apply_json, outline_reads_json, outline_fits, paste_ids_json, paste_outline_json, removal_refs_json, lsdoc_tag, __tineReinstantiate } from "../interface/wasm/lsdoc_wasm.js";
+import init, { parse_block_bundle_json, shown_block_json, parse_inline_json, edit_block_regions_json, editor_text_json, editor_offset_of_raw, raw_byte_of_editor, editor_text_join, editor_text_join_session, block_may_have_logbook, hide_policy_hides, outline_apply_json, outline_reads_json, outline_fits, paste_ids_json, paste_outline_json, removal_refs_json, lsdoc_tag, __tineReinstantiate } from "../interface/wasm/lsdoc_wasm.js";
 import { WASM_B64, LSDOC_TAG } from "../interface/wasm/lsdoc_wasm_bytes";
 import type { Block, MacroInline, Inline } from "./ast";
 import type { OutlineNode } from "./outline";
@@ -116,13 +116,12 @@ export interface BlockIdentityFacts { raw: string; format: "md" | "org"; value: 
 const soleMacroCache = new WeakMap<Block[], MacroInline | null>();
 const ownNumberedCache = new WeakSet<Block[]>();
 export const parsedOwnNumbered = (blocks: Block[]): boolean => ownNumberedCache.has(blocks);
-const propertiesCache = new WeakMap<Block[], [string, string][]>();
-const propertyStartsCache = new WeakMap<Block[], (number | null)[]>();
-/** Where the value of each of the block's fields begins in its text (UTF-8 bytes), from the core; null when not known. */
-export const propertyStartsOf = (blocks: Block[]): readonly (number | null)[] => propertyStartsCache.get(blocks) ?? [];
-const EMPTY_PROPERTIES: readonly [string, string][] = [];
-export const parsedPropertiesOf = (blocks: Block[]): readonly [string, string][] =>
-  propertiesCache.get(blocks) ?? EMPTY_PROPERTIES;
+/** The core's answer for one field: `start`, the first byte of its value in the block's text, null when not known, and from
+ *  {@link parseShown} the tree of its value, null where the value is drawn as written. */
+type Field = [key: string, value: string, start?: number | null, tree?: Block[] | null];
+const propertiesCache = new WeakMap<Block[], Field[]>();
+const EMPTY_PROPERTIES: readonly Field[] = [];
+export const parsedPropertiesOf = (blocks: Block[]): readonly Field[] => propertiesCache.get(blocks) ?? EMPTY_PROPERTIES;
 const regionCache = new WeakMap<Block[], BlockRegions>();
 const foldStateCache = new WeakMap<BlockRegions, FoldState>();
 type VisibleTag = readonly [name: string, span: ByteRange | null];
@@ -213,17 +212,33 @@ export function parseBlock(text: string, isOrg: boolean, untitled = false): Bloc
       return quarantine(key, text);
     }
   }
-  const bundle = JSON.parse(json) as { blocks: Block[]; regions: BlockRegions; fold: FoldState; render_planning: RenderPlanning[]; sole_macro: [number, number] | null; visible_tags?: VisibleTag[]; own_numbered?: boolean; properties?: [string, string, number | null][] };
+  const bundle = JSON.parse(json) as { blocks: Block[]; regions: BlockRegions; fold: FoldState; render_planning: RenderPlanning[]; sole_macro: [number, number] | null; visible_tags?: VisibleTag[]; own_numbered?: boolean; properties?: Field[] };
   const at = bundle.sole_macro;
   soleMacroCache.set(bundle.blocks, at ? ((bundle.blocks[at[0]] as { inline: Inline[] }).inline[at[1]] as MacroInline) : null);
   if (bundle.fold !== "absent") foldStateCache.set(bundle.regions, bundle.fold);
   regionCache.set(bundle.blocks, bundle.regions);
   if (bundle.own_numbered) ownNumberedCache.add(bundle.blocks);
-  if (bundle.properties) propertiesCache.set(bundle.blocks, bundle.properties.map(([key, value]) => [key, value]));
-  if (bundle.properties) propertyStartsCache.set(bundle.blocks, bundle.properties.map(([, , start]) => start));
+  if (bundle.properties) propertiesCache.set(bundle.blocks, bundle.properties);
   if (bundle.render_planning.length) renderPlanningCache.set(bundle.blocks, bundle.render_planning);
   if (bundle.visible_tags?.length) visibleTagCache.set(bundle.blocks, bundle.visible_tags);
   return cache.remember(key, bundle.blocks, json.length);
+}
+
+/** {@link parseBlock} for a reader of the drawn text alone, over every block of a page: the same tree and fields, with the
+ *  tree of each field's value, and without what only an edit, a drawing or a place in the source asks for. Not kept. O(block bytes). */
+export function parseShown(raw: string, isOrg: boolean): Block[] {
+  const refusedKey = (isOrg ? "xo\n" : "xm\n") + raw, refused = cache.get(refusedKey);
+  if (refused) return refused;
+  let read: { blocks: Block[]; properties?: Field[] };
+  try {
+    read = JSON.parse(shown_block_json(raw, isOrg));
+  } catch {
+    // A block or a value the parser refuses: `parseBlock` says what is shown instead. A refusal restarts the core
+    // (and with it the names index), so the answer is kept and the text read is not asked again.
+    return cache.remember(refusedKey, parseBlock(raw, isOrg), raw.length * 2 + 512);
+  }
+  if (read.properties) propertiesCache.set(read.blocks, read.properties);
+  return read.blocks;
 }
 
 /** Raw UTF-8 regions from the render cache: O(block bytes) on a cold miss,

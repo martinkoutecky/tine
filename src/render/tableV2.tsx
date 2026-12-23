@@ -25,7 +25,7 @@ const HEADER_MODES = new Set<TableHeaderMode>(["uppercase", "capitalize", "lower
  * Tine currently has no graph-config payload in GraphMeta, so this deliberately
  * implements the available block-property layer and keeps v1 as the fallback.
  */
-export function tableV2Options(properties: readonly [string, string][]): TableV2Options {
+export function tableV2Options(properties: readonly (readonly [string, string, ...unknown[]])[]): TableV2Options {
   const values = new Map<string, string>();
   for (const [key, value] of properties) values.set(propertyKeyNorm(key), value.trim());
 

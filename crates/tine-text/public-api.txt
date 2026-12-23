@@ -396,6 +396,8 @@ pub fn tine_text::block_text::block_refs(&str, bool) -> lsdoc::projection::Refs
 pub fn tine_text::block_text::declared_properties(&tine_text::BlockText) -> impl core::iter::traits::iterator::Iterator<Item = (&str, &str)>
 pub fn tine_text::block_text::own_list_type(&str, bool) -> core::option::Option<alloc::string::String>
 pub fn tine_text::block_text::own_numbered<'a>(impl core::iter::traits::iterator::Iterator<Item = (&'a str, &'a str)>) -> bool
+pub fn tine_text::block_text::push_properties(&mut alloc::string::String, &tine_text::BlockText, &tine_text::block_regions::BlockRegions, (&str, bool), bool)
+pub fn tine_text::block_text::shown_json(&str, bool) -> alloc::string::String
 pub fn tine_text::block_text::text_format(bool) -> tine_text::Format
 pub fn tine_text::block_text::visit_block_properties<'a>(&'a tine_text::BlockText, &'a tine_text::block_regions::BlockRegions, (&str, bool), impl core::ops::function::FnMut(&'a str, &'a str, core::option::Option<usize>))
 pub mod tine_text::bound

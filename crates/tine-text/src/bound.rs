@@ -275,8 +275,11 @@ pub(crate) fn line_quote_depth(line: &str) -> usize {
 
 /// Whether no line of `text` opens a quote staircase deeper than `limit`.
 pub(crate) fn quote_depth_within(text: &str, limit: usize) -> bool {
-    text.split(['\n', '\r'])
-        .all(|line| line_quote_depth(line) <= limit)
+    // Each level takes a byte, so a short text needs no look at its lines.
+    text.len() <= limit
+        || text
+            .split(['\n', '\r'])
+            .all(|line| line_quote_depth(line) <= limit)
 }
 
 /// A whole page's lsdoc outline headers ([`lsdoc::parse_outline`]) under the

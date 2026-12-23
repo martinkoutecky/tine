@@ -10,7 +10,7 @@ import {
 } from "../document";
 import { COMMENT_QUOTE_KEY, PAGE_PROP_SPECS, isEditablePropertyKey, FORM_MANAGED, hides, propertiesByIdentity, propertyKeyIdentities, type PagePropSpec, facetsOf, parseBody } from "../text";
 import { literalBlockLine } from "./block";
-import { blockRegions, parsedPropertiesOf, propertyStartsOf } from "../text/parse";
+import { blockRegions, parsedPropertiesOf } from "../text/parse";
 import { bindingCurrent, type Binding } from "../binding";
 import { pushToast } from "../toasts";
 import "../styles/props-panel.css";
@@ -62,8 +62,7 @@ function existingProperties(scope: PropsPanelScope): [string, string][] {
 type View = { at: ReturnType<typeof node> | undefined; existing: ReturnType<typeof propertiesByIdentity>; lines: string | null; locked: boolean };
 function look(scope: PropsPanelScope, format: "md" | "org"): View {
   const at = node(scope.kind === "block" ? scope.id : loadedPage(scope.name)?.roots[0] ?? ""), own = existingProperties(scope);
-  const blocks = scope.kind === "block" && at ? parseBody(at.raw, format) : null, starts = blocks ? propertyStartsOf(blocks) : [];
-  const fields = blocks ? parsedPropertiesOf(blocks).map(([key, value], i) => [key, value, starts[i] ?? null]) : own;
+  const fields: ReturnType<typeof parsedPropertiesOf> = scope.kind === "block" && at ? parsedPropertiesOf(parseBody(at.raw, format)) : own;
   return { at, existing: propertiesByIdentity(own), lines: fields.some((field) => field[2] === null) ? null : JSON.stringify(fields), locked: false };
 }
 

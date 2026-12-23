@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - Quick Capture: a line typed while the window is still opening keeps its caret, so `[[` and a page name no longer turns into `[][name]`.
 - When a page changes on disk while you are editing it, the review now follows what you type and later changes to the file. The notice goes away by itself when the file already holds your text and only its indentation, line endings or last newline differ, and otherwise it always offers Keep mine and Use disk version (GH #1090).
 - On Windows, a save in a WSL folder no longer fails with "changed before directory sync" because reading the file back changes its creation time there (#1033).
+- The first word typed in Find is faster on pages with many blocks, most of all where blocks have properties.
 - A voice recording now keeps a Stop control while it runs, also when the microphone permission prompt has closed the keyboard, and its link goes into the block where it started even if you have left that block. If you have opened that block again meanwhile, Tine tells you that the recording is saved and adds the link when you leave the block; if the link can no longer go there (the block was deleted, for example), Tine names the saved file ([#1127](https://github.com/martinkoutecky/tine/issues/1127)).
 
 ## [0.10.0-beta.3] - 2026-12-23

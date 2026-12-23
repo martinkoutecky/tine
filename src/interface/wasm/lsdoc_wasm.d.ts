@@ -477,6 +477,11 @@ export function search_spans_json(query: string, remove_accents: boolean, text: 
 export function search_substring_spans_json(text: string, needle: string, limit: number, remove_accents: boolean): string;
 
 /**
+ * What a reader of a block's drawn text needs ([`block_text::shown_json`]). O(block bytes).
+ */
+export function shown_block_json(raw: string, is_org: boolean): string;
+
+/**
  * Split already-parsed linkable property values with the native separator.
  * O(value bytes), without parsing or I/O. Empty members retain their position.
  */
@@ -600,6 +605,7 @@ export interface InitOutput {
     readonly search_query_json: (a: number, b: number, c: number) => [number, number];
     readonly search_spans_json: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
     readonly search_substring_spans_json: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number];
+    readonly shown_block_json: (a: number, b: number, c: number) => [number, number];
     readonly split_linkable_property: (a: number, b: number) => [number, number];
     readonly tag_for: (a: number, b: number) => [number, number];
     readonly tag_member_key: (a: number, b: number) => [number, number];
