@@ -5,27 +5,37 @@ on:
 permissions:
   contents: read
 jobs:
-  probe:
+  storage:
+    name: storage acceptance on a WSL folder, ${{ matrix.label }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: before
+            ref: 5531c21a60ffc19831087bee84f02d7670d011ad
+          - label: after
+            ref: 98ae4414d7e54a6df4d792c127e0106916d02d3a
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - name: Local disk, for comparison
-        shell: pwsh
-        run: ./probe.ps1 -Dir "$env:RUNNER_TEMP\probe"
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ matrix.ref }}
+      - uses: dtolnay/rust-toolchain@1.96.0
+      - name: Build the tests
+        run: cargo test -p tine-pagehost --lib --no-run
       - name: Install a WSL distribution
         shell: pwsh
         run: |
           $env:WSL_UTF8 = "1"
-          wsl --version
           wsl --install -d Ubuntu --no-launch --web-download
-          wsl --list --verbose
           wsl -d Ubuntu -u root -- uname -a
-      - name: The WSL share
+      - name: Storage acceptance on the WSL folder
         shell: pwsh
         run: |
           $env:WSL_UTF8 = "1"
-          $keep = Start-Process wsl -ArgumentList '-d','Ubuntu','-u','root','--','sleep','600' -PassThru
+          $keep = Start-Process wsl -ArgumentList '-d','Ubuntu','-u','root','--','sleep','2400' -PassThru
           Start-Sleep 5
-          wsl -d Ubuntu -u root -- mkdir -p /home/probe
-          ./probe.ps1 -Dir "\\wsl.localhost\Ubuntu\home\probe\graph"
+          wsl -d Ubuntu -u root -- mkdir -p -m 777 /home/probe/accept
+          $env:TINE_STORAGE_ACCEPT_ROOT = "\\wsl.localhost\Ubuntu\home\probe\accept"
+          cargo test -p tine-pagehost --lib storage_acceptance_tests -- --ignored --nocapture --test-threads=1
