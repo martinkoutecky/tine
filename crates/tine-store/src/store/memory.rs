@@ -318,8 +318,8 @@ impl WholeGraph {
     /// request), and `Failed` for a read-only view or a refused replace. A
     /// refusal writes nothing. The serializer's document is published: when
     /// `exact` (the third answer), each submitted block keeps its runtime id;
-    /// when the bytes parse to another outline than `dto` (K09), the blocks
-    /// have new ids and the caller must take the page. Cost: the desktop
+    /// when the bytes parse to another outline than `dto` (K09), only matching
+    /// blocks keep theirs and the caller must take the page. Cost: the desktop
     /// submit's serialization, which parses the old text and the rendered
     /// text (rendering and parsing again when the first rendering does not
     /// read back), then the replace of one file.
