@@ -184,7 +184,8 @@ const MAGIC: &[u8; 8] = b"TINECKPT";
 // 53: rebuild projected fields, postings, template names and cached query results;
 // a page that starts with a byte mark reads its first line.
 // 54: of several `id` rows the one the block shows is projected last.
-pub(crate) const FORMAT: u32 = 54;
+// 55: a `#[[a [[b]]]]` tag names `a [[b]]`, without its outer brackets.
+pub(crate) const FORMAT: u32 = 55;
 /// The lsdoc release tine-index parses with (`crates/tine-index/Cargo.toml`;
 /// `checkpoint_tests::the_parser_tag_matches_the_lsdoc_pin` keeps them equal).
 pub(crate) const PARSER: &str = "lsdoc v0.5.18";
