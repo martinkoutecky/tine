@@ -80,6 +80,8 @@ beforeAll(async () => {
   await initParser();
 });
 
+const block = (id: string, children: BlockDto[] = []): BlockDto => ({ id, raw: id, collapsed: false, children });
+
 describe("the read-set marshal", () => {
   it("answers as whole pages do, without falling back", () => {
     const r = rng(20261012);
@@ -135,6 +137,22 @@ describe("the read-set marshal", () => {
       }
     }
     expect(partialSent).toBeGreaterThan(100);
+    resetStore();
+  });
+
+  // Grouping rows puts them under a new parent, so the kernel reads what stands under them, and only that.
+  it("answers a reorder that gives a block another parent as the whole page does, without sending it", () => {
+    resetStore();
+    loadFeed([{ name: "P", kind: "page", title: "P", pre_block: null, format: "md", read_only: false,
+      blocks: [block("g", [block("r1", [block("c1", [block("d1")])]), block("r2"), block("new")]), ...Array.from({ length: 300 }, (_, i) => block(`o${i}`))] }]);
+    const verb: OutlineVerb = { verb: "replace_child_orders", orders: [["g", ["new"]], ["new", ["r1", "r2"]]] };
+    outlineMarshal.whole = true;
+    const whole = outlineChange(verb, ["P"]);
+    outlineMarshal.whole = false;
+    outlineMarshal.fallbacks = 0;
+    expect("refused" in whole).toBe(false);
+    expect(outlineChange(verb, ["P"])).toEqual(whole);
+    expect(outlineMarshal.fallbacks).toBe(0);
     resetStore();
   });
 });

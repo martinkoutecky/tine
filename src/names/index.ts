@@ -9,7 +9,7 @@ export {
   DEFERRED_HREF, anchorDecision, anchorKeepsHref, assetDestination, filePathUrl, iconName,
   isExternalPdf, isSchemeLess, linkDestination, linkScheme, localTarget, mediaHttpUrl, mediaSource,
   previewResourceDecision, publishedAssetUrl, rawHtmlLocalImagePath, refusedLinkScheme,
-  rememberableLinkScheme, resolveFileTarget, verifyBrowserHandoff, webUrlPrefix,
+  rememberableLinkScheme, resolveFileTarget, verifyBrowserHandoff, webFileName, webUrlPrefix,
   type AnchorDecision, type AssetName, type LocalDestination, type LocalFileRoute,
   type LocalPdf, type LocalRoute, type LocalTarget, type LocalTargetOrigin, type MediaSource,
 } from "./link";

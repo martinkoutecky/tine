@@ -8,7 +8,7 @@ import {
   formatForBlock, node, loadedPage, pageHeaderProperties, pageOpening, pageInstanceGeneration, propertyHomeEditable,
   confirmDiscardUntaken, historyReplaying, pinPageWhileDrafting, setBlockProperty, setPageProperty,
 } from "../document";
-import { PAGE_PROP_SPECS, isEditablePropertyKey, FORM_MANAGED, hides, propertiesByIdentity, propertyKeyIdentities, type PagePropSpec, facetsOf, parseBody } from "../text";
+import { COMMENT_QUOTE_KEY, PAGE_PROP_SPECS, isEditablePropertyKey, FORM_MANAGED, hides, propertiesByIdentity, propertyKeyIdentities, type PagePropSpec, facetsOf, parseBody } from "../text";
 import { literalBlockLine } from "./block";
 import { blockRegions, parsedPropertiesOf, propertyStartsOf } from "../text/parse";
 import { bindingCurrent, type Binding } from "../binding";
@@ -33,19 +33,19 @@ export function PageProps(): JSX.Element {
 // Machine-managed keys (`id`, `collapsed`, `logseq.order-list-type`, `tine.*`)
 // keep their own surfaces. Other hidden editor keys remain editable here.
 // The Rust policy owns this list independently of textarea visibility.
-// `own` is the scope's own properties ({@link ownProperties}), read once per
-// change of the scope's source by the panel and shared by its callers.
+// `own` is {@link ownProperties}, read once per change of the scope's source.
 function machineManaged(own: [string, string][], key: string): boolean {
   return hides(FORM_MANAGED, key, own);
 }
 
-/** The scope's own primary properties: a block's, or a page's header's,
- *  never its opening text's (D-20261119-PG). One parse of that source. */
+/** What the policy reads of the scope's own primary properties: whether they make it a comment. They are a
+ *  block's, or a page's header's, never its opening text's. One parse of that source. */
 function ownProperties(scope: PropsPanelScope): [string, string][] {
   const page = scope.kind === "page" ? loadedPage(scope.name) : undefined;
   const raw = scope.kind === "block" ? node(scope.id)?.raw ?? "" : (page && pageOpening(page).properties) ?? "";
   const format = scope.kind === "block" ? formatForBlock(scope.id) : page?.format ?? "md";
-  return blockRegions(raw, format).properties.filter((p) => p.primary).map((p): [string, string] => [p.key, p.value]);
+  const quote = propertiesByIdentity(blockRegions(raw, format).properties.filter((p) => p.primary).map((p) => [p.key, p.value])).get(COMMENT_QUOTE_KEY);
+  return quote ? [[...quote]] : [];
 }
 
 function existingProperties(scope: PropsPanelScope): [string, string][] {
@@ -115,12 +115,13 @@ const sameKeys = (a: PagePropSpec[], b: PagePropSpec[]) =>
 /** What a panel holds until it closes. The window that draws it can close first; the next one draws the same panel.
  *  `drafts`: the typed values not written yet, by key identity. A field may unmount whenever the rows change. Only a
  *  draft is written on leaving, so an untouched field never overwrites a value reloaded underneath. `added`: the Add
- *  row, a draft once it was submitted and refused. `view`: what it showed last; `told`: it said why it is locked. */
+ *  row, a draft once it was submitted and refused. `view`: what it showed last; `told`: it said why it is locked;
+ *  `writing`: its own write is changing the lines now. */
 function holdFor(scope: PropsPanelScope) {
   const name = scope.kind === "page" ? scope.name : node(scope.id)?.page;
   const [drafts, setDrafts] = createStore<Record<string, Draft>>({});
   const [added, setAdded] = createStore<Added>({ key: "", value: "", submitted: false });
-  return { name, view: undefined as View | undefined, told: false, subject: subjectOf(scope), instance: name ? pageInstanceGeneration(name) : null, drafts, setDrafts, added, setAdded };
+  return { name, view: undefined as View | undefined, told: false, writing: false, subject: subjectOf(scope), instance: name ? pageInstanceGeneration(name) : null, drafts, setDrafts, added, setAdded };
 }
 type PropsPanel = NonNullable<ReturnType<typeof pagePropsPanel>>;
 const held = new WeakMap<PropsPanel, ReturnType<typeof holdFor>>();
@@ -158,7 +159,7 @@ function Panel(props: { panel: PropsPanel; scope: PropsPanelScope; x: number; y:
   const own = createMemo(() => ownProperties(props.scope));
   // Open, or locked for good. Once a save has replaced the object the shown lines stand in and they are not the same,
   // the panel cannot say which line a value belongs to: it shows what it showed, writes nothing and takes no letter.
-  // The panel, not a draft, holds this: a draft comes and goes with each letter. An undo shows its lines and does not lock;
+  // The panel, not a draft, holds this: a draft comes and goes with each letter. An undo and the panel's own write show their lines and do not lock;
   // another instance is refused in `writeOne`.
   const view = createMemo((): View => {
     const was = hold.view;
@@ -166,7 +167,7 @@ function Panel(props: { panel: PropsPanel; scope: PropsPanelScope; x: number; y:
     const now = look(props.scope, format);
     if (!now.at) return hold.view = { ...now, at: was?.at, lines: was?.lines ?? null };
     const locked = !!was?.at && was.at !== now.at && (was.lines === null || was.lines !== now.lines)
-      && !historyReplaying() && pageInstanceGeneration(name!) === instance;
+      && !hold.writing && !historyReplaying() && pageInstanceGeneration(name!) === instance;
     return hold.view = locked ? { ...was!, locked } : now;
   });
   const existing = () => view().existing;
@@ -195,7 +196,10 @@ function Panel(props: { panel: PropsPanel; scope: PropsPanelScope; x: number; y:
     return props.scope.kind === "block" ? value.trim() : value;
   };
   const write = (key: string, value: string | null) => {
-    const written = !locked() && writeOne(props.scope, props.binding, subject, instance, property(key)?.[0] ?? key, value);
+    hold.writing = true;
+    let written: boolean;
+    try { written = !locked() && writeOne(props.scope, props.binding, subject, instance, property(key)?.[0] ?? key, value); }
+    finally { hold.writing = false; }
     if (written) setDrafts(idOf(key), undefined!);
     return written;
   };

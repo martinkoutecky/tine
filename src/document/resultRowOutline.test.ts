@@ -72,6 +72,15 @@ it("an evicted page continues its own saves, and nothing else", async () => {
   expect(resolveResultRow(row("s1"))).toBeNull();
 });
 
+it("an evicted page keeps its newest 16 outlines, whatever it saved", () => {
+  ensurePageLoaded(source("s0"));
+  for (let i = 1; i <= 1000; i++) recordOutline("Source", `s${i}`, true);
+  evict();
+  const known = Array.from({ length: 1001 }, (_, i) => `s${i}`).filter(stamp => outlineKnown("Source", stamp));
+  expect(known).toHaveLength(16);
+  expect(known[0]).toBe("s985");
+});
+
 it("reloading the last recorded outline walks no save history", () => {
   recordOutline("Source", "s0", false);
   for (let i = 1; i <= 1000; i++) recordOutline("Source", `s${i}`, true);

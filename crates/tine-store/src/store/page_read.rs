@@ -248,7 +248,8 @@ impl Store {
 
     /// The files that hold `day` now, the day's page first: the published one
     /// and those at the day's accepted names. A second file that claims the day
-    /// only by its title is not among them. Stats those names, reads no body.
+    /// only by its title is not among them. Stats those names and reads each file
+    /// it finds until its title is decided, the whole file at worst.
     pub(crate) fn day_files(&self, day: Day) -> Result<Vec<PageId>, StoreError> {
         let config = self.config();
         let journals = &config.config.journals_dir;

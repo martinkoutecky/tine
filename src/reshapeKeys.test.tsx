@@ -15,7 +15,7 @@ import { deleteSelection, selectionMarkdown, topSelected } from "./actions/selec
 import { beginDrag } from "./actions/blockGestures";
 import { copyBlockOutline } from "./actions/clipboard";
 import { resolveRouteBlock } from "./navigation/router";
-import { readPageProperty, resetStore, undo, buildClipboardPayload, deleteBlock, pasteClipboardPayload, peekClipboardPayload, resolveBlockRef } from "./document";
+import { beginPageHeaderEdit, readPageProperty, resetStore, undo, buildClipboardPayload, deleteBlock, pasteClipboardPayload, peekClipboardPayload, resolveBlockRef } from "./document";
 import { closePageProps, openBlockProps, openPageProps } from "./ui";
 import { setToasts, toasts } from "./toasts";
 import { PageProps } from "./render/PageProps";
@@ -346,3 +346,25 @@ it.each([["the header text", "owner:: ann", "task"], ["the first bullet", null, 
     expect(refusals()).toEqual([]);
   } finally { closePageProps(); panel.dispose(); resetStore(); }
 });
+
+it.each([["a listed key", "owner:: ann", "Remove"], ["a preset field", "alias:: ann", "clear"], ["a switched-on box", "public:: true", "box"]])(
+  "a page's panel that removes the header's last property stays open for the next one: %s", (_, pre_block, how) => {
+    setToasts([]);
+    loadRoutedPage({ id: "pages/P.md", rev: "r1", name: "P", title: "P", kind: "page", format: "md", pre_block,
+      blocks: [{ id: "a", raw: "Body", collapsed: false, children: [] }] } as unknown as PageRead);
+    const header = beginPageHeaderEdit("P")!;
+    expect(loadedPage("P")!.roots).toEqual([header, "a"]);
+    const panel = mount(() => <PageProps />);
+    try {
+      openPageProps("P", 20, 20);
+      if (how === "Remove") document.querySelector<HTMLButtonElement>(".pp-remove")!.click();
+      else if (how === "box") [...document.querySelectorAll<HTMLInputElement>(".pp-bool input")].find(box => box.checked)!.click();
+      else { enter(field("aliases")!, ""); field("aliases")!.dispatchEvent(new Event("blur")); }
+      expect(loadedPage("P")!.roots, "the header went with its last property").toEqual(["a"]);
+      expect(readPageProperty("P", pre_block.split("::")[0])).toBeNull();
+      expect(document.querySelectorAll(".page-props-panel [readonly], .page-props-panel .pp-bool input:disabled")).toHaveLength(0);
+      enter(field("tags")!, "next");
+      field("tags")!.dispatchEvent(new Event("blur"));
+      expect([readPageProperty("P", "tags"), doc.byId.a.raw, refusals()]).toEqual(["next", "Body", []]);
+    } finally { closePageProps(); panel.dispose(); resetStore(); }
+  });

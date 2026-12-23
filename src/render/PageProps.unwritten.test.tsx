@@ -80,7 +80,7 @@ it.each(CASES)("closing Tine asks about a %s's refused %s, and Go back keeps it 
   expect(await safeClose.prepare()).toBe("rejected");
   expect(confirm.mock.calls[0][0]).toContain("P — Not saved");
   expect(kept(what)).toBe(what === "owner" ? "bob" : "eva");
-  expect((await readUnsavedReport()).entries.map((e) => [e.name, e.page?.blocks[0].raw])).toEqual([["P", text]]);
+  expect((await readUnsavedReport()).entries.map((e) => [e.name, e.refused])).toEqual([["P", [text]]]);
   expect(await flushAllUnsettled(true)).toEqual({ kind: "stuck", files: ["pages/P.md"] });
 });
 
@@ -156,7 +156,7 @@ it.each(CASES)("a second window closes over a %s's refused %s: the panel goes on
   expect(document.querySelector(".page-props-panel")).toBeNull();
   expect(disposeWorkspaceWindow(id, "native")).toBe(true);
   expect(kept(what)).toBe(what === "owner" ? "bob" : "eva");
-  expect((await readUnsavedReport()).entries.map((e) => e.page?.blocks[0].raw)).toEqual([text]);
+  expect((await readUnsavedReport()).entries.map((e) => e.refused)).toEqual([[text]]);
   lock(false);
   click(".pp-done");
   expect(pagePropsPanel()).toBeNull();

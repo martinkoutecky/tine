@@ -359,6 +359,7 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
     const id = promotedPreambleId();
     if (!id || editingId() !== id) releasePreamble();
   });
+  const holdsEditor = (root: string) => { let id = editingId(); while (id && id !== root) id = docNode(id)?.parent ?? null; return !!id; };
   const queryReady = createMemo(() => props.surface !== "query"
     // Promotion changes the answer epoch, including a matching peer header's
     // ticket. Its stale DTO must not hide the editor whose exact live source
@@ -368,7 +369,9 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
     // has no live block of its own; the page's outline answers for it.
     || props.blocks.every(block => block.page_property || block.page_preamble
       ? (block.page_preamble && !!promotedPreambleId()) || outlineKnown(props.page, props.stamp)
-      : !!liveNode(block.id)));
+      : !!liveNode(block.id))
+    // The row that kept its editor through an outside text; the others stay on their DTO, as in a reference group.
+    || props.blocks.some(block => liveNode(block.id) && holdsEditor(block.id)));
   // OG groups a page's matches by `:block/parent` and renders ONE breadcrumb per
   // parent group (block.cljs custom-query-results: `(group-by :block/parent ..)` +
   // `breadcrumb-with-container`), with the page's own top-level blocks first.

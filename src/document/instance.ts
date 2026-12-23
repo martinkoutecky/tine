@@ -26,16 +26,19 @@ export function retirePageInstance(name: string): void {
   invalidatePageRead(name);
   ++pageInstanceClock;
   pageInstanceGenerations.delete(name);
+  outlines.get(name)?.[1](({ known, last }) => ({ known: new Set([...known].slice(-RETIRED)), last }));
 }
 
 /** The outlines page `name` descends from by this window's own edits: the one
  * installed, and one per save the host took. A result row may act on the page
  * when the stamp it was read under is here: the newest RECENT, far more than
  * the saves an answer stays shown through (own saves reread it when they
- * pause). Kept over an eviction: a reload of the last one continues the
+ * pause). An eviction keeps the few an answer still shown can name (a page
+ * with unsaved input is not evicted): a reload of the last one continues the
  * descent. Not in the page object, which undo replaces. */
-const RECENT = 4096;
-interface Outlines { known: Set<string | undefined>; last: string | undefined }
+const RECENT = 4096, RETIRED = 16;
+/** `same`: the blocks an open editor continued through an outside text, each with the older outlines its key still names it from. */
+interface Outlines { known: Set<string | undefined>; last: string | undefined; same?: ReadonlyMap<string, ReadonlySet<string | undefined>> }
 const outlines = new Map<string, Signal<Outlines>>();
 clearOnBindingInvalidated(() => outlines.clear());
 const outline = (name: string) => {
@@ -48,14 +51,16 @@ const outline = (name: string) => {
  * window's save), else read from outside, which starts over unless it is the
  * outline last recorded. An own save without a stamp changes nothing; an
  * outside text without one leaves no stamped row to act. Returns whether the
- * known outline continues. */
-export function recordOutline(name: string, stamp: string | undefined, descends: boolean): boolean {
+ * known outline continues. A start over keeps the older outlines for the
+ * `same` blocks only, proven to be what they were under the same keys, until
+ * the page is evicted. */
+export function recordOutline(name: string, stamp: string | undefined, descends: boolean, same: readonly string[] = []): boolean {
   if (stamp === undefined && descends) return true;
-  const [read, write] = outline(name), { known, last } = untrack(read);
+  const [read, write] = outline(name), { known, last, same: was } = untrack(read);
   const kept = descends || last === stamp ? known : new Set<string | undefined>();
   kept.delete(stamp); // an outline an undo came back to counts as new
   if (kept.add(stamp).size > RECENT) kept.delete(kept.values().next().value);
-  write({ known: kept, last: stamp });
+  write({ known: kept, last: stamp, same: kept === known ? was : new Map(same.map((key) => [key, new Set([...known, ...was?.get(key) ?? []])])) });
   return stamp !== undefined && kept === known;
 }
 
@@ -65,6 +70,7 @@ export interface Hold { ids: readonly string[]; advance: (change: OutlineChange)
 /** Which key each held block has after one install. A block kept under the
  * same known outline keeps its key. Otherwise its exact text must occur once in
  * both outlines of the same file. Anything else is null: no closest match.
+ * Narrower than the editor's `keysIn` on purpose: a held cut or move needs the very text the user saw.
  * It listens to the two walks an install makes for its row notice, so it adds
  * no walk, and O(held) memory until the install ends. */
 export class OutlineChange {
@@ -96,8 +102,11 @@ export class OutlineChange {
   }
 }
 
-/** Whether loaded page `name` is, or descends from, the outline `stamp`. Reactive. */
-export const outlineKnown = (name: string, stamp: string | undefined): boolean => outline(name)[0]().known.has(stamp);
+/** Whether loaded page `name` is, or descends from, the outline `stamp`; with `key`, whether that key names the block it named there. Reactive. */
+export function outlineKnown(name: string, stamp: string | undefined, key = ""): boolean {
+  const { known, same } = outline(name)[0]();
+  return known.has(stamp) || !!same?.get(key)?.has(stamp);
+}
 
 /** Move an instance's generation to its new name (a title-identity rename keeps the instance). */
 export function rekeyPageInstance(oldName: string, newName: string): void {

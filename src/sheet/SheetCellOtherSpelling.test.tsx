@@ -416,7 +416,8 @@ describe("after a write the control shows the saved value and the gesture is ove
         ? all.map(line => line.split(":: ")[0] + ":: " + picked) : all;
       expect(doc.byId.r1.raw, name).toBe(["Row", ...expected].join("\n"));
       expect(toasts().filter((t) => t.kind === "error"), name).toEqual([]);
-      expect(writes.calls(), name).toHaveLength(1);
+      // A press outside with nothing chosen writes nothing.
+      expect(writes.calls(), name).toHaveLength(name.startsWith("backdrop") ? 0 : 1);
       dispose();
       vi.restoreAllMocks();
       closeDatePicker();

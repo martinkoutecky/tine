@@ -6,7 +6,7 @@ import { DialogActions } from "./DialogActions";
 // retry the ordinary save, open the page (its conflict bar resolves it), or copy
 // the draft. Copying is read-only and never acknowledges a save.
 import { For, Show, createSignal, onCleanup, onMount, type JSX } from "solid-js";
-import { flushAll, readUnsavedReport, type UnsavedReport } from "../document";
+import { flushAll, loadedPage, readUnsavedReport, type UnsavedReport } from "../document";
 import { fromFile as file, fromRow } from "../names";
 import { open, paneRouter } from "../navigation";
 import { writeClipboardText, registerModalLayer } from "../actions";
@@ -24,18 +24,19 @@ export function recoveryDraftText(page: PageDto): string {
   return (page.pre_block === null ? "" : `${page.pre_block}\n`) + outline;
 }
 
-function RecoveryDraft(props: { page: PageDto }): JSX.Element {
+function RecoveryDraft(props: { page: PageDto | null; refused?: string[] }): JSX.Element {
+  const draft = () => [...props.refused ?? [], ...props.page ? [recoveryDraftText(props.page)] : []].join("\n\n");
   const [message, setMessage] = createSignal("");
   const copy = async (complete: boolean) => {
     try {
-      await writeClipboardText(complete ? JSON.stringify(props.page, null, 2) : recoveryDraftText(props.page));
+      await writeClipboardText(complete ? JSON.stringify({ ...props.page, refused: props.refused }, null, 2) : draft());
       setMessage("Copied. Paste it into a separate file to keep a recovery copy.");
     } catch {
       setMessage("Could not copy. Select the draft below and copy it manually. Your draft remains here.");
     }
   };
   return <div class="recovery-draft">
-    <pre tabIndex={0}>{recoveryDraftText(props.page)}</pre>
+    <pre tabIndex={0}>{draft()}</pre>
     <button class="settings-btn" type="button" onClick={() => void copy(false)}>{t("unsaved-recovery-copy-draft")}</button>
     <button class="settings-btn" type="button" onClick={() => void copy(true)}>{t("unsaved-recovery-copy-complete-recovery-data")}</button>
     <p role="status">{message()}</p>
@@ -91,12 +92,12 @@ function RecoveryPanel(): JSX.Element {
       <For each={pages()}>{(entry) => <section class="unsaved-recovery-entry">
         <h3>{entry.name} — {t("unsaved-recovery-state", { state: entry.state })}</h3>
         <button class="settings-btn" type="button" onClick={() => {
-          const kind = entry.page?.kind ?? "page";
+          const kind = loadedPage(entry.name)?.kind ?? "page";
           closeUnsavedRecovery();
           open(entry.path ? file(entry.path, entry.name, kind) : fromRow({ name: entry.name, pageKind: kind }), "here", { router: paneRouter("main"), inPlace: true });
         }}>{entry.state === "Conflict" ? t("unsaved-recovery-open-page-to-resolve-the-conflict") : t("unsaved-recovery-open-page")}</button>
-        <Show when={entry.page} fallback={<p>{t("unsaved-recovery-no-page-draft-is-available-in-this-window")}</p>}>
-          {(page) => <RecoveryDraft page={page()} />}
+        <Show when={entry.page || entry.refused} fallback={<p>{t("unsaved-recovery-no-page-draft-is-available-in-this-window")}</p>}>
+          <RecoveryDraft page={entry.page} refused={entry.refused} />
         </Show>
       </section>}</For>
       <Show when={!report().complete && report().loadedPages.length > 0}>

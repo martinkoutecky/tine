@@ -125,7 +125,7 @@ function upsertPage(dto: WorkingPage, own = false, made = false) {
   const edited = editingId();
   // Carry only an editor whose own loaded block changes. An offscreen update
   // keeps the focused textarea and its native selection exactly as they are.
-  const editorChanges = edited && carried && (!sameFile || !dtoHasSameEditor(dto, edited));
+  const editorChanges = edited && carried && (!sameFile || carried.key !== edited || !dtoHasSameEditor(dto, edited));
   // Record the load baseline (the on-disk rev) so saves conflict against it.
   setBaseRev(dto.name, dto.rev ?? null);
   batch(() => {
@@ -143,7 +143,7 @@ function upsertPage(dto: WorkingPage, own = false, made = false) {
     if (editorChanges) reopenEditor(dto, carried);
     if (!own) activatePageInstance(dto.name);
     // The blocks this window's own save split off have new keys: no older row names them.
-    const continued = (!made || !!dto.stamp) && recordOutline(dto.name, dto.stamp, false);
+    const continued = (!made || !!dto.stamp) && recordOutline(dto.name, dto.stamp, false, sameOutline ? carried?.same : []);
     after = matrixRowsForPage(dto.name, change?.now);
     // In the same batch: no reader sees the new outline with the old keys.
     const answer = change?.done(sameOutline, continued);
@@ -204,53 +204,52 @@ function hostPageText(name: string, dto: PageDto | null, path?: string | null): 
     day: page?.day, proposalPath: page?.proposalPath };
 }
 
-type CarriedEditor = { context: ReturnType<typeof captureHistoryEditorContext>; ownId: string | null; path: number[] };
+type CarriedEditor = { context: ReturnType<typeof captureHistoryEditorContext>; key: string | null; first: boolean; same: string[] };
 
-/** The open editor on loaded page `dto.name` and how to find its block again
- *  after the page is replaced: by its authored `id::`, else by its outline
- *  position. O(depth). */
-function editorOnPage(dto: PageDto & { id?: string }): CarriedEditor | null {
-  const ed = editingId();
-  const node = ed ? doc.byId[ed] : undefined;
-  const page = doc.pages.find((p) => p.name === dto.name);
-  if (!ed || !node || !page || node.page !== dto.name) return null;
-  // Null without a mounted editor surface (no caret to keep): reopen at the start.
-  const context = captureHistoryEditorContext();
-  const path: number[] = [];
-  for (let id: string | null = ed; id !== null; id = doc.byId[id].parent) {
-    const parent = doc.byId[id].parent;
-    path.unshift((parent === null ? page.roots : doc.byId[parent].children).indexOf(id));
-  }
-  return { context, ownId: existingBlockId(node.raw, page.format), path };
+/** Which key loaded block `id` has in `dto`, a text read from outside: where its `id::`, or without one its whole text,
+ *  stands once in both outlines; else its own place, when nothing before it changed and the text there is its own, or
+ *  a new one that took its place in a page of as many blocks. Null: not proven, so no caller may take a block near
+ *  it. One walk of the page, then O(blocks) without the store for each id. */
+function keysIn(dto: PageDto): (id: string) => string | null {
+  type Line = { id: string; raw: string; depth: number };
+  const old: Line[] = [], now: Line[] = [], format = dto.format ?? "md";
+  const shown = (key: string, depth: number) => {
+    const { raw, children, originatedFromPageHeader } = doc.byId[key];
+    if (!originatedFromPageHeader) old.push({ id: key, raw, depth });
+    children.forEach((child) => shown(child, depth + 1));
+  };
+  const read = ({ id, raw, children }: BlockDto, depth: number) => { now.push({ id, raw, depth }); children.forEach((child) => read(child, depth + 1)); };
+  loadedPage(dto.name)!.roots.forEach((key) => shown(key, 0));
+  dto.blocks.forEach((block) => read(block, 0));
+  return (id) => {
+    const at = old.findIndex((line) => line.id === id), there = now[at];
+    if (at < 0) return null;
+    const { raw, depth } = old[at], own = existingBlockId(raw, format);
+    const same = (line: Line) => own ? line.raw.includes(own) && existingBlockId(line.raw, format) === own : line.raw === raw;
+    const found = now.filter(same);
+    if (found.length === 1 && old.filter(same).length === 1) return found[0].id;
+    return there?.depth === depth && old.slice(0, at).every((line, i) => line.raw === now[i].raw && line.depth === now[i].depth)
+      && (there.raw === raw || !found.length && now.length === old.length && !old.some((line) => line.raw === there.raw)) ? there.id : null;
+  };
 }
 
-/** Reopen a carried editor in replaced page `dto`: on the block with the same
- *  `id::` (none: it was deleted, the editor stays closed), else on the block at
- *  the same outline position, if any; a page with no file is shown with its
- *  seeded bullet. O(page) for an `id::` search, else O(depth). */
-function reopenEditor(dto: PageDto, carried: CarriedEditor): void {
-  const pageName = dto.name;
-  const page = doc.pages.find((p) => p.name === pageName);
-  if (!page) return;
-  let id: string | undefined;
-  if (carried.ownId) {
-    const stack = [...page.roots];
-    while (stack.length && !id) {
-      const next = stack.pop()!;
-      if (existingBlockId(doc.byId[next].raw, page.format) === carried.ownId) id = next;
-      else stack.push(...doc.byId[next].children);
-    }
-  } else {
-    const seeded = page.roots.length || dto.rev != null ? null : ensureEmptyBlock(pageName);
-    let level: readonly string[] = seeded ? [seeded] : page.roots;
-    for (const i of carried.path) {
-      id = level[i];
-      if (!id) return;
-      level = doc.byId[id].children;
-    }
-  }
-  if (!id) return;
-  if (carried.context) restoreHistoryEditorContext({ ...carried.context, blockId: id }, doc.byId[id].raw.length);
+/** The open editor on loaded page `dto.name`, its block's key in `dto`, and which of that block
+ *  and its ancestors keep theirs. */
+function editorOnPage(dto: PageDto & { id?: string }): CarriedEditor | null {
+  const id = editingId(), page = loadedPage(dto.name);
+  if (!id || !page || doc.byId[id]?.page !== dto.name) return null;
+  // Null without a mounted editor surface (no caret to keep): reopen at the start.
+  const keyIn = keysIn(dto), same: string[] = [];
+  for (let up: string | null = id; up; up = doc.byId[up].parent) if (keyIn(up) === up) same.push(up);
+  return { context: captureHistoryEditorContext(), key: keyIn(id), first: page.roots[0] === id, same };
+}
+
+/** Reopen a carried editor in replaced page `dto`, on its own block only; the
+ *  first block of a page with no file any more goes to its seeded bullet. */
+function reopenEditor(dto: PageDto, { context, key, first }: CarriedEditor): void {
+  const id = key ?? (!first || loadedPage(dto.name)!.roots.length || dto.rev != null ? null : ensureEmptyBlock(dto.name));
+  if (!id || doc.byId[id]?.page !== dto.name) return;
+  if (context) restoreHistoryEditorContext({ ...context, blockId: id }, doc.byId[id].raw.length);
   else startEditing(id, 0);
 }
 

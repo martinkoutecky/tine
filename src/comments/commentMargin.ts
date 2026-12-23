@@ -5,7 +5,6 @@
 // invisible. Nothing here touches the graph.
 
 import { editingId, startEditing, formatForBlock, node as docNode } from "../document";
-import { onNavigationNotice } from "../navigation/leaf";
 import { commentMarginHidden, forceCommentMarginShown, persistCommentMarginHidden } from "../prefs/state";
 import { clearOnBindingInvalidated } from "../binding";
 import { threadRootOf } from "./margin";
@@ -71,4 +70,3 @@ export function revealCommentMarginFor(blockId: string): void {
   if (!commentMarginHidden() || !docNode(blockId)) return;
   if (threadRootOf(blockId, formatForBlock(blockId)) !== null) forceCommentMarginShown();
 }
-onNavigationNotice((notice) => { if (notice.kind === "reveal-block") revealCommentMarginFor(notice.blockId); });

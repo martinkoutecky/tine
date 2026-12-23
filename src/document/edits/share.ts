@@ -123,18 +123,19 @@ async function shape(item: ShareContent, day: string, live: () => boolean, impor
 
 /** Append one inbox operation's text and attachments to its frozen day and
  *  record the result through the existing inbox protocol. One day lookup on a
- *  new append (two with attachments) or a replay, none on a written replay. The item lands in the
- *  file that is its day when it is appended. An unavailable day, or one two files
- *  hold, keeps the item pending. Transport
- *  failures reject with their original error. */
+ *  new append (two with attachments) or a replay, one more for each change of
+ *  the page meanwhile, none on a written replay. The item lands in the file that
+ *  is its day when it is appended. An unavailable day, or one two files hold,
+ *  keeps the item pending. Transport failures reject with their original error. */
 async function appendToDay(
   id: string, content: ShareContent, prior: ShareRecovery | null, inbox: ShareRecoveryStore, owner: WriteOwner,
 ): Promise<ShareAppend> {
   const graph = graphMeta()?.root;
   if (!graph) return stale;
   const reveal = !prior && content.source === "android";
-  let prepared = prior;
-  if (!prepared) {
+  let prepared: ShareRecovery;
+  if (prior) prepared = prior;
+  else {
     const { at, day: ordinal } = journalClock.select();
     prepared = { graph, day: journalTitle(at), markdown: null, assets: [], armed: null, written: false, ordinal };
     await inbox.prepare(id, prepared);
@@ -147,11 +148,12 @@ async function appendToDay(
 
   const nativeOwner = bindingOwner(owner);
   const { ordinal } = prepared;
-  let selected: ReturnType<typeof selectedJournalDay> = null;
   // The day's owner answers which file is the day now, again after importing the
   // item's files, which can take long. The recorded path is only asked whether it
   // still holds the day too: then two files do, and the user must pick.
-  for (;;) {
+  // All of it is the read a write admits: a page that changes meanwhile asks again.
+  const dayOf = async (): Promise<ReturnType<typeof selectedJournalDay> | ShareAppend> => {
+    let selected: ReturnType<typeof selectedJournalDay> = null;
     if (ordinal !== undefined) {
       const read = await readOwned(nativeOwner, backend().journalDay(ordinal));
       if (read.kind === "stale") return stale;
@@ -171,7 +173,7 @@ async function appendToDay(
         if (!owner()) return stale;
       }
     }
-    if (mine || prepared.markdown !== null) break;
+    if (mine || prepared.markdown !== null) return selected;
     // 2. Import and shape once; recorded before any append.
     const shaped = await shape(content, prepared.day, owner, prepared.assets, selected?.page);
     if (shaped === "stale") return stale;
@@ -180,8 +182,13 @@ async function appendToDay(
     prepared = { ...prepared, markdown: shaped.markdown, assets: shaped.assets };
     await inbox.prepare(id, prepared);
     if (!owner()) return stale;
-    if (!shaped.assets.length) break;
-  }
+    return shaped.assets.length ? dayOf() : selected;
+  };
+  const admission = await admitRead(nativeOwner, dayOf, day => day && "target" in day && !mine ? [day.page.name] : [],
+    day => ({ day, target: day && "target" in day && !mine ? admitSelectedJournalDay(day, "Nothing was captured into it.") : null }));
+  if (admission.kind === "stale") return stale;
+  const { day: selected, target } = admission.value;
+  if (selected && "kind" in selected) return selected;
   if (mine) {
     const page = adoptAdmittedPath(mine);
     if (!holdsLoadedAddress(page, mine.path)
@@ -208,13 +215,8 @@ async function appendToDay(
   };
   let append: Promise<boolean>;
   if (selected) {
-    const selection = selected;
-    const admission = await admitRead(nativeOwner, () => Promise.resolve(selection), ({ page }) => [page.name],
-      day => admitSelectedJournalDay(day, "Nothing was captured into it."));
-    if (admission.kind === "stale") return stale;
-    if (!admission.value) return retry;
-    const { name } = admission.value;
-    append = appendToSelectedJournalDay(admission.value, markdown, arm, ids => inserted(ids, name));
+    if (!target) return retry;
+    append = appendToSelectedJournalDay(target, markdown, arm, ids => inserted(ids, target.name));
   } else {
     append = appendToJournalDay(record.day, markdown, arm, ids => inserted(ids, record.day));
   }

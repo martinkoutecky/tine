@@ -1171,3 +1171,27 @@ it("keeps a share when a move drains a folded header's edit before planning, and
   expect(preBlocks.get(key(day()))).toBe(property);
   await replayAndRestart(property);
 });
+
+it("a share asks for its day again when the page changed while the day's new file was being recorded", async () => {
+  share("a", "late");
+  const name = day(), ordinal = localDayKey(journalClock.now());
+  inbox.get("a")!.prepared = { graph: "/g", day: name, markdown: "- late", assets: [], armed: null, written: false, ordinal,
+    destination: { path: `journals/${name}.md`, proposed: true } };
+  writeFile(name, ["revision A"]);
+  const prepare = recovery.prepare;
+  let newer = 1;
+  recovery.prepare = async (id, prepared) => {
+    await prepare(id, prepared);
+    if (!newer--) return;
+    writeFile(name, ["revision B"]);
+    expect(ensurePageLoaded({ ...dto(name)!, day: ordinal })).toBeNull();
+    recovery.prepare = async (id, prepared) => {
+      expect(loadedPage(name)!.roots.map(root => node(root).raw), "the older text never replaces the newer").toEqual(["revision B"]);
+      await prepare(id, prepared);
+      recovery.prepare = prepare;
+    };
+  };
+  await ingestShares();
+  expect([journal(), inbox.size, isConflicted(name)]).toEqual([["revision B", "late"], 0, false]);
+  expect(vi.mocked(backend().journalDay).mock.calls).toEqual([[ordinal], [ordinal]]);
+});

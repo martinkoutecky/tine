@@ -22,6 +22,12 @@ declare const assetNameBrand: unique symbol;
  * this module makes one; a cast elsewhere defeats the single owner. */
 export type AssetName = string & { readonly [assetNameBrand]: true };
 
+/** The readable name of the file an address ends in; one that does not decode stays as written. */
+export function webFileName(url: string): string {
+  const name = url.slice(url.lastIndexOf("/") + 1);
+  try { return decodeURIComponent(name); } catch { return name; }
+}
+
 /** Where the destination was written. */
 export type LocalTargetOrigin =
   | "md-link" | "md-embed" | "org-link" | "org-bare" | "img-macro" | "html-resource" | "page-icon";

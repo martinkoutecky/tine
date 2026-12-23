@@ -23,7 +23,7 @@ import { changed, changedAny, pageChangeKey } from "../changeKeys";
 import { pushToast } from "../toasts";
 import { outboundAnchorAttrs } from "./ExternalLink";
 import {
-  anchorDecision, filePathUrl, isSchemeLess, localTarget, mediaSource, webUrlPrefix, type MediaSource,
+  anchorDecision, filePathUrl, isSchemeLess, localTarget, mediaSource, webFileName, webUrlPrefix, type MediaSource,
 } from "../names";
 import { copyImageFromSrc } from "../copyImage";
 import { parseBlock, parserReady } from "../text/parse";
@@ -69,7 +69,7 @@ import { annotationInfoForBlock } from "../document";
 import { createLongPress, isLongPressContextMenu, shouldOpenTextContextMenu } from "../actions";
 import { hiccupToHtml } from "./hiccup";
 import { LinkDepthContext, MAX_DEPTH_OF_LINKS } from "./linkDepth";
-import { fileUrlTitle, webFileName } from "./ExternalLink";
+import { fileUrlTitle } from "./ExternalLink";
 import { ExternalPdfLink } from "./ExternalPdfLink";
 import { PdfAssetLink } from "./PdfAssetLink";
 import { RelativeFileLink } from "./RelativeFileLinkView";

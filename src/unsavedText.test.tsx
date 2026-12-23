@@ -9,8 +9,10 @@ import { backend } from "./interface/backend";
 import { installDiskHost } from "./diskHost.test.support";
 import { bindTestHost } from "./document/host/wiring.test.support";
 import { editingId, startEditing } from "./document/editorController";
-import { loadSingle, resetStore } from "./document/workingSet";
+import { loadSingle, pinPageWhileDrafting, resetStore } from "./document/workingSet";
 import { flushAll, flushAllUnsettled, readUnsavedReport } from "./document/host/wiring";
+import { UnsavedRecovery } from "./components/UnsavedRecovery";
+import { closeUnsavedRecovery, openUnsavedRecovery } from "./unsavedRecovery";
 import { reloadTine, setUpdateExitGuard } from "./update";
 import { dismissToast, setToasts, toasts } from "./toasts";
 import type { PageRead } from "./types";
@@ -57,7 +59,7 @@ it("a close asks, names the page, and keeps the editor with its text on Go back"
     expect(editingId()).toBe("t");
     expect(ed.value()).toBe(typed);
     const { entries } = await readUnsavedReport();
-    expect(entries.map(e => [e.name, e.state, e.path, e.page?.blocks.map(b => b.raw)])).toEqual([["P", "Not saved", "pages/P.md", [typed]]]);
+    expect(entries.map(e => [e.name, e.state, e.path, e.refused, e.page])).toEqual([["P", "Not saved", "pages/P.md", [typed], null]]);
   } finally { dispose(); }
 });
 
@@ -93,4 +95,55 @@ it("text the page takes after a refusal is no longer unsaved", async () => {
     expect(confirm).not.toHaveBeenCalled();
     expect(disk()).toBe(`Claim\nplain\nid:: ${U}`);
   } finally { dispose(); }
+});
+
+const drafts = (list: [string, string][]) => {
+  const pins = list.map(([page, text]) => pinPageWhileDrafting(() => null, () => ({ page, text })));
+  return () => pins.forEach(unpin => unpin());
+};
+
+it.each(["id:: violet", "collapsed:: violet", "custom_id:: violet", "tine.view:: violet", "logseq.color:: violet", "- two\n\n  lines  "])(
+  "the panel shows and copies refused text as it was typed: %j", async text => {
+    await bindTestHost();
+    const unpin = drafts([["P", text]]);
+    const write = vi.spyOn(backend(), "writeText").mockResolvedValue();
+    openUnsavedRecovery();
+    const root = document.body.appendChild(document.createElement("div"));
+    const dispose = render(() => <UnsavedRecovery />, root);
+    try {
+      await vi.waitFor(() => expect(root.querySelector("pre")?.textContent).toBe(text));
+      const button = (label: string) => [...root.querySelectorAll("button")].find(b => b.textContent === label)!;
+      button("Copy draft").click();
+      button("Copy complete recovery data").click();
+      await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(2));
+      expect(write.mock.calls[0][0]).toBe(text);
+      expect(JSON.parse(write.mock.calls[1][0]).refused).toEqual([text]);
+    } finally { dispose(); closeUnsavedRecovery(); unpin(); }
+  });
+
+it.each([[false, "Not saved"], [true, "Conflict"]])("a page with refused text is not called Saving while an older edit is saved (conflict: %s)", async (conflict, state) => {
+  await bindTestHost();
+  vi.spyOn(backend(), "pageUnsaved").mockResolvedValue([{ key: "pages/P.md", path: "pages/P.md", recovered: false, conflict, failing: false }]);
+  loadSingle({ id: "pages/P.md", name: "P", kind: "page", title: "P", pre_block: null, rev: "r0", blocks: [] });
+  const unpin = drafts([["P", "refused"]]);
+  try {
+    expect((await readUnsavedReport()).entries.map(e => [e.name, e.state, e.refused])).toEqual([["P", state, ["refused"]]]);
+  } finally { unpin(); }
+});
+
+it("2,000 refused texts are listed without searching the list for each", async () => {
+  await bindTestHost();
+  const texts = Array.from({ length: 2000 }, (_, i) => `text ${i}`);
+  const unpin = drafts([...texts.map((text): [string, string] => ["One", text]), ...texts.map((text): [string, string] => [text, text])]);
+  let looked = 0;
+  const find = Array.prototype.find;
+  vi.spyOn(Array.prototype, "find").mockImplementation(function (this: unknown[], test: (item: unknown, i: number, all: unknown[]) => unknown) {
+    return find.call(this, (item, i, all) => { looked++; return test(item, i, all); });
+  } as never);
+  try {
+    const { entries } = await readUnsavedReport();
+    vi.mocked(Array.prototype.find).mockRestore();
+    expect(looked).toBeLessThanOrEqual(4000);
+    expect(entries.map(e => [e.name, e.refused])).toEqual([["One", texts], ...texts.map(text => [text, [text]])]);
+  } finally { unpin(); }
 });

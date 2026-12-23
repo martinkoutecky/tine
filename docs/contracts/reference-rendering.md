@@ -47,6 +47,14 @@ drawn block, else the previous), and clear the selection when none survives. Unl
 structural selection. Copy / export can include excerpts and groups the view
 never loaded.
 
+When the source file changes outside Tine during an edit, the editor continues
+only on the same block: its `id::`, or its whole text, stands once in both
+versions, or nothing before it changed and its place holds its own text or, in a
+page of as many blocks, a new one. Otherwise it closes; it never moves to another
+block. A row in Linked References, a block-reference panel or an embed keeps its
+editor while its block keeps its key; a moved block gets it back when the answer
+is read again (`keysIn`, `outlineKnown`).
+
 In-outline embeds and queries belong to Find's page scope. Find counts their
 loaded rendered content and discloses the number of hosts not searched yet,
 including parser-identified hosts in unvisited outline windows. Each embed or

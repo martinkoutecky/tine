@@ -1,6 +1,6 @@
 import { renderedBlockText, type PieceHost, type PieceWrite, type RenderedPiece, type RenderedTextOptions } from "./renderedText";
 import { createContext, onCleanup, onMount, useContext, type Accessor } from "solid-js";
-import { codeBodyEnd, codeFences, rawOffsetToVisibleOffset, splitProps, visibleOffsetToRawByte, type HidePolicy, type PropFormat } from "../text";
+import { codeBodyEnd, codeFences, facetsOf, isAnnotationProperties, rawOffsetToVisibleOffset, splitProps, visibleOffsetToRawByte, type HidePolicy, type PropFormat } from "../text";
 import { utf16ToUtf8ByteOffset, utf8ToUtf16Cursor } from "../text/utf16Cursor";
 import type { Format, Span, SpanMap } from "../text/ast";
 import { rawHtmlPresentation } from "./htmlSanitize";
@@ -16,7 +16,7 @@ const renderedTextOptions = { typographicGlyphs: false, removeTags: false, remov
  *  text highlighted at `range` and nowhere else. */
 export function buildBlockFindModel(raw: string, format: Format, options: FindTextOptions, wholeAnnotation = false) {
   const draw = (text: string) => renderedBlockText(text, format, { ...renderedTextOptions, ...options, wholeAnnotation }, "pieces"), drawn = draw(raw);
-  return { raw, ...drawn, redraws: ({ start, end }: FindHit, range: Range, replacement: string) =>
+  return { raw, ...drawn, annotation: isAnnotationProperties(facetsOf(raw, format).properties), redraws: ({ start, end }: FindHit, range: Range, replacement: string) =>
     redrawsOnlyHit(drawn.html, draw(raw.slice(0, start) + replacement + raw.slice(end)).html, range, replacement) };
 }
 
@@ -55,11 +55,14 @@ export function findParts(root: HTMLElement, emoji = false) {
     text = appendText(text, node, parts, text.length);
   }
 
-  /** Ordered UTF-16 hits start on the right of a join and end on the left. */
+  let left = 0, right = 0, last = { start: 0, end: 0 };
+  /** UTF-16 hits start on the right of a join and end on the left. Hits in order, also over several calls, walk the
+   *  slots once; a hit before the last one walks them again. */
   function pieces(hits: { start: number; end: number }[], createRangeIn: (root: HTMLElement) => Range) {
     const ranges: Range[] = [];
-    let left = 0, right = 0;
     for (const { start, end } of hits) {
+      if (start < last.start || end < last.end) left = right = 0;
+      last = { start, end };
       while (left < parts.length && parts[left].end <= start) left++;
       while (right < parts.length && parts[right].end < end) right++;
       const a = parts[left], b = parts[right];
@@ -486,10 +489,12 @@ function readDrawing(els: HTMLElement[], pieces: readonly RenderedPiece[], findS
     to = text.lastIndexOf(run.text, to - run.text.length);
     if (to !== run.at) run.at = -1;
   }
-  let ordered: Range[] | undefined;
+  let ordered: Range[] | undefined, r = 0;
   return ({ start, end }: FindHit, k: number): DrawnHit | null => {
-    const run = from < 0 ? undefined : runs.find(r => r.at >= 0 && r.start <= start && end <= r.start + r.text.length);
-    if (run) for (let i = 0, at = run.at + start - run.start; i < parts.length; at -= parts[i++].text.length + 1) {
+    if (r && runs[r].start > start) r = 0;
+    while (r < runs.length - 1 && runs[r + 1].start <= start) r++;
+    const run = runs[r] as typeof runs[0] | undefined;
+    if (run && from >= 0 && run.at >= 0 && run.start <= start && end <= run.start + run.text.length) for (let i = 0, at = run.at + start - run.start; i < parts.length; at -= parts[i++].text.length + 1) {
       const [range] = at <= parts[i].text.length ? parts[i].pieces([{ start: at, end: at + end - start }], createRangeIn) : [];
       if (range) return { range, exact: true };
     }

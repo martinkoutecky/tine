@@ -36,7 +36,7 @@ export function resolveResultRow(row: ResultRow, read?: PageDto & { id?: string 
   const named = (uuid: string, navigation = false) =>
     resolveBlockRef({ uuid, page: page.name, pageKind: page.kind, ...(page.id ? { path: page.id } : {}) }, { navigation });
   if (row.embed && named(authored() ?? dto.id, true) !== dto.id) return null;
-  const live = outlineKnown(row.page, row.stamp) ? at(dto.id) : null;
+  const live = outlineKnown(row.page, row.stamp, dto.id) ? at(dto.id) : null;
   const id = live ? null : authored();
   if (!id) return live;
   const other = at(named(id));

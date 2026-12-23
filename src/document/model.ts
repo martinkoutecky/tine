@@ -7,7 +7,7 @@ import { graphConfig } from "../graphSession";
 import { graphConfigUnreadable } from "../graphConfig";
 import { bindLivePage, ownerFilePath, type BoundPage, type LivePagePostings } from "../names";
 import { page_file_format } from "../interface/wasm/lsdoc_wasm.js";
-import { childrenSheetConfig, facetsOf, sheetConfig, flushFacetOwners } from "../text";
+import { childrenSheetConfig, facetsOf, flushFacetOwners } from "../text";
 import { beginResultsChange } from "./queryResultsEpoch";
 import { bindingCurrent, captureBinding, clearOnBindingInvalidated } from "../binding";
 import { pageIdentityKey } from "../pageIdentity";
@@ -588,10 +588,10 @@ export function loadedPageByPath(path: string): ReadonlyFeedPage | undefined {
   return name === undefined ? undefined : loadedPage(name);
 }
 
-/** Record the identity chosen for a new page after its first successful save. */
+/** Record the file a new page got. The page is written in that file's format from then on. */
 export function setPageId(name: string, id: string): void {
   const i = pagePositions[`page:${name}`];
-  if (i !== undefined) setDoc("pages", i, "id", id);
+  if (i !== undefined) setDoc("pages", i, { id, format: page_file_format(id) as Format });
 }
 
 /** Attach the day handle to the already loaded copy of this exact file. */
@@ -632,7 +632,7 @@ export function formatForBlock(id: string | undefined): Format {
 
 export function blockIsGridView(id: string | undefined): boolean {
   const n = id ? doc.byId[id] : undefined;
-  return !!n && sheetConfig(facetsOf(n.raw, formatForBlock(id)).properties).view === "grid";
+  return !!n && childrenSheetConfig(facetsOf(n.raw, formatForBlock(id)).properties, n.raw).view === "grid";
 }
 
 // One opaque-sheet answer per live node and format, memoized on the node so a

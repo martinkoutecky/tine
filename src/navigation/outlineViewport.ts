@@ -18,6 +18,7 @@ import { createRoot, createSignal } from "solid-js";
 import { clearOnBindingInvalidated } from "../binding";
 import { installEditReveal } from "../modeHooks";
 import { mainWindow } from "../windowRealm";
+import { notifyNavigation } from "./routeTypes";
 
 installEditReveal(revealOutlineBlock);
 
@@ -68,7 +69,9 @@ export function registerOutlineWindow(ids: readonly string[], host: HTMLElement,
   };
 }
 
-export function revealOutlineBlock(id: string, within?: Element | null): boolean {
+/** `ask`: a search result, a link and Find bring the block on screen wherever it is drawn. The unit that draws it when
+ * `within` does not is told (a comment's thread opens in its popup or sheet, and goes for a block `within` draws). */
+export function revealOutlineBlock(id: string, within?: Element | null, ask = false): boolean {
   let found = false;
   // A parent reveal can register the nested window containing the same target.
   // Set iteration visits those new entries too, rendering the entire path.
@@ -77,5 +80,6 @@ export function revealOutlineBlock(id: string, within?: Element | null): boolean
     entry.reveal();
     found = true;
   }
+  if (ask) notifyNavigation({ kind: "reveal-block", blockId: id, view: within, drawn: !!within?.querySelector(`.ls-block[data-block-id="${id}"]`) });
   return found;
 }

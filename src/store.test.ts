@@ -32,7 +32,7 @@ import { pageInventoryRev, setGraphMeta } from "./graphSession";
 import { fullChangeKeyFlushCount } from "./changeKeys";
 import { toasts, setToasts } from "./toasts";
 import { journalTitle, localDayKey } from "./journal";
-import { loadedDayDestination } from "./document";
+import { formatOfFile, loadedDayDestination } from "./document";
 import type { BlockDto, PageDto, PageRead } from "./types";
 import { resetPaneLayoutToSingle } from "./navigation/panes";
 
@@ -74,7 +74,7 @@ async function bindMemoryDisk(initial: PageRead[] = []) {
       const failure = disk.fail?.(path);
       if (failure) throw new Error(failure);
       writes.push([path, structuredClone(dto)]);
-      files.set(path, { ...structuredClone(dto), id: path, rev: `rev${++rev}` });
+      files.set(path, { ...structuredClone(dto), id: path, format: formatOfFile(path), rev: `rev${++rev}` }); // the store reads a file in its path's format
       return `rev${rev}`;
     },
   });

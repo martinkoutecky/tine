@@ -361,7 +361,11 @@ Full-text search retains comment roots and every descendant reply as ordinary
 block hits. The palette, search workspace and search result excerpts label them
 **comment**, keeping the host block in their existing ancestor breadcrumbs.
 A page whose only matching text is a comment remains a content-search page hit;
-its matching comment also remains a labelled block hit. In-page Find and reference
+its matching comment also remains a labelled block hit. A search result, a block link
+and Find bring a comment on screen where its thread is drawn: the margin, its popup or
+the bottom sheet, also when it is resolved or comments are hidden (hidden comments show
+again). Find keeps the caret, and the popup it opened closes when the hit moves out of it.
+In-page Find and reference
 counts retain their existing inclusion of comments (V3).
 
 The result-only `QueryHit::Block.is_comment` fact comes from

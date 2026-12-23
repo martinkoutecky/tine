@@ -470,6 +470,8 @@ export interface UnsavedEntry {
   state: UnsavedState;
   path: string | null;
   page: PageDto | null;
+  /** The texts the page refused, as they were typed: never outline source. */
+  refused?: string[];
 }
 
 export interface UnsavedReport {
@@ -511,16 +513,17 @@ function loadedFallbackPages(entries: readonly UnsavedEntry[]): { name: string; 
  * with host truth (including unopened recovered drafts), discards retired-binding
  * replies, and on IPC failure returns `{ complete: false }` with local untaken
  * edits plus loaded pages as copyable fallbacks (never caching stale answers).
- * Text a page refused is listed first in that page's entry. */
+ * A page's entry lists the text it refused. O(pages + texts). */
 export async function readUnsavedReport(): Promise<UnsavedReport> {
-  const report = await savedReport();
+  const report = await savedReport(), listed = new Map(report.entries.map((entry) => [entry.name, entry]));
   for (const { page: name, text } of untakenTexts()) {
-    const loaded = loadedPage(name), listed = report.entries.find((entry) => entry.name === name);
-    // A page listed only for this text shows only this text.
-    const entry: UnsavedEntry = listed ?? { name, state: "Not saved", path: loaded?.id ?? null, page: null };
-    const page = entry.page ?? emptyPage(name, loaded?.kind ?? "page", loaded?.format);
-    entry.page = { ...page, blocks: [{ id: "", raw: text, collapsed: false, children: [] }, ...page.blocks] };
-    if (!listed) report.entries.push(entry);
+    let entry = listed.get(name);
+    if (!entry) {
+      report.entries.push(entry = { name, state: "Not saved", path: loadedPage(name)?.id ?? null, page: null });
+      listed.set(name, entry);
+    }
+    if (entry.state === "Saving") entry.state = "Not saved"; // an older edit is being saved, not this text
+    (entry.refused ??= []).push(text);
   }
   return report;
 }
@@ -544,7 +547,8 @@ async function savedReport(): Promise<UnsavedReport> {
     const name = c.nameOfKey(h.key) ?? loadedPageByPath(h.path)?.name ?? h.path;
     // Input the host has not taken is not being saved, whatever older text it is saving.
     const state: UnsavedState = h.conflict ? "Conflict" : h.failing || untakenNames.has(name) ? "Not saved" : "Saving";
-    byKey.set(h.key, { name, state, path: h.path, page: pageToDto(name) });
+    // The panel offers `page` as the draft: a copy only read from the file is not one.
+    byKey.set(h.key, { name, state, path: h.path, page: hostHolds(name) || hostBlocksReload(name) ? pageToDto(name) : null });
     listedNames.add(name);
   }
   for (const local of untaken) {

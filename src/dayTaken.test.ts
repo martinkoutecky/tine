@@ -7,7 +7,7 @@ import { backend } from "./interface/backend";
 import { bindTestHost } from "./document/host/wiring.test.support";
 import { installDiskHost } from "./diskHost.test.support";
 import { applyGraphChange, installExternalChangeUiHandler } from "./document/external";
-import { flushAll, isConflicted, loadedPage, node, resetStore, resolveConflict, setRaw } from "./document";
+import { flushAll, isConflicted, loadedPage, node, resetStore, resolveConflict, setBlockProperty, setRaw } from "./document";
 import { readUnsavedReport } from "./document/host/wiring";
 import { endEdit, startEditing } from "./document/editorController";
 import { journalWorkingPage, loadFeed } from "./document/workingSet";
@@ -18,7 +18,7 @@ import type { JournalDayAnswer, PageRead } from "./types";
 afterEach(() => { setToasts([]); resetStore(); vi.restoreAllMocks(); });
 const day = 20261222, name = "Dec 22nd, 2026", path = "journals/2026_12_22.md", alternate = "pages/2026-12-22.md";
 
-async function setup() {
+async function setup(path = "journals/2026_12_22.md", alternate = "pages/2026-12-22.md") {
   vi.spyOn(backend(), "graphBindingGeneration").mockReturnValue(11);
   const files = new Map<string, PageRead>();
   let rev = 0;
@@ -26,7 +26,7 @@ async function setup() {
     blocks: raws.map((raw, i) => ({ id: `d${rev}-${i}`, raw, collapsed: false, children: [] })) } as PageRead);
   const owner = () => files.get(path) ?? files.get(alternate) ?? null;
   const answer = (): JournalDayAnswer => ({ source: null, journal: { day, proposed: !owner(), unreadable: null },
-    page: owner() ? structuredClone(owner()) : { id: path, name, title: name, kind: "journal", day, rev: null, proposed: true, pre_block: null, blocks: [] } } as never);
+    page: owner() ? structuredClone(owner()) : { id: path, name, title: name, kind: "journal", day, rev: null, proposed: true, format: path.endsWith(".org") ? "org" : "md", pre_block: null, blocks: [] } } as never);
   vi.spyOn(backend(), "journalDay").mockImplementation(async () => answer());
   vi.spyOn(backend(), "getPageByPath").mockImplementation(async at => structuredClone(files.get(at) ?? null));
   vi.spyOn(backend(), "getPage").mockImplementation(async () => structuredClone(owner()));
@@ -116,4 +116,23 @@ it("control: the click came before the file", async () => {
   release();
   expect(isConflicted(name)).toBe(true);
   expect(s.disk(path)).toEqual(["from the phone"]);
+});
+
+it.each([
+  ["Markdown", "Org", "journals/2026_12_22.md", "journals/2026_12_22.org", "typed here\n:PROPERTIES:\n:owner: ann\n:END:"],
+  ["Markdown", "Org", "journals/2026_12_22.md", "pages/2026-12-22.org", "typed here\n:PROPERTIES:\n:owner: ann\n:END:"],
+  ["Org", "Markdown", "journals/2026_12_22.org", "journals/2026_12_22.md", "typed here\nowner:: ann"],
+])("a proposed %s day that an %s file took is written in that file's format after keeping mine (%s, %s)", async (_, __, proposal, at, written) => {
+  const s = await setup(proposal, at);
+  s.put(at, ["from the phone"]);
+  const release = click();
+  type("typed here");
+  await flushAll();
+  await s.settle();
+  release();
+  expect(isConflicted(name)).toBe(true);
+  expect(await resolveConflict(name, "mine")).toBe(true);
+  setBlockProperty(loadedPage(name)!.roots[0], "owner", "ann");
+  expect(await flushAll()).toBe(true);
+  expect([[...s.files.keys()], s.disk(at)]).toEqual([[at], [written]]);
 });

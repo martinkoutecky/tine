@@ -97,9 +97,11 @@ states, each durable in `prepared.json` before the next step (review round 2):
 2. shaped: import the item's files into that graph (once; the names are
    recorded) and record the shaped block (OG transcription, src/shareShape.ts);
 3. armed: inside `writeOwned`, the shared capture writer records the admitted
-   journal's revision. If the revision still matches, it inserts the block
-   and starts the audited save without yielding. If the revision or the
-   day's file changed meanwhile, the day owner is asked again;
+   journal's revision, then inserts the block and starts the audited save
+   without yielding. A page that changed meanwhile and is still the day's
+   file takes the block as it now stands: the armed revision is recorded, not
+   compared. If the page now holds another file, nothing is inserted and the
+   next ingestion pass asks the day owner again;
 4. written: recorded once `watchCapture` witnesses Tine's own publication of the appended blocks;
 5. commit: tombstone, then remove the item.
 
