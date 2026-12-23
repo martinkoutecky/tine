@@ -6374,6 +6374,12 @@ body.file-drop-active::after {
 :root[data-mobile-editing-dock] .toast.pinned {
   display: none;
 }
+/* Stays while the block is edited, so off the dock and the formatting row above it. */
+:root[data-mobile-editing-dock] .toast.clear-of-dock {
+  position: fixed;
+  top: calc(var(--overlay-inset-top) + var(--ls-headbar-height) + 8px);
+  inset-inline-end: calc(var(--overlay-inset-inline-end) + 18px);
+}
 .toast {
   pointer-events: auto;
   min-width: 180px;

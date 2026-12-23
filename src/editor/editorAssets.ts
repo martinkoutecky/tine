@@ -1,6 +1,6 @@
 import { onCleanup } from "solid-js";
 import { backend, clipboardSizeAllowed } from "../interface";
-import { blockWritable, loadedPage, node as docNode, formatForBlock, recordingTarget, setRaw, trackAssetWrite, withUndoUnit } from "../document";
+import { loadedPage, node as docNode, formatForBlock, recordingTarget, trackAssetWrite } from "../document";
 import { assetEditorIsCurrent, captureAssetEditor, importCaptureToOrigin, reportStaleAsset, type AssetEditorToken } from "../assetLanding";
 import { bindingCurrent } from "../binding";
 import { bindingOwner, ownedWhen, readOwned, writeOwned } from "../owned";
@@ -14,27 +14,21 @@ import { ASSET_INGRESS_MAX_BYTES } from "../interface/wasm/lsdoc_wasm_bytes";
 import { msg } from "../i18n";
 import { pushToast, dismissToast } from "../toasts";
 import { recordingStarted, stopVoiceMemo, cancelDesktopVoiceRecording, startDesktopVoiceRecording, stopDesktopVoiceRecording } from "../mediaCapture";
-import { BUILTIN_HIDE, joinProps, splitProps } from "../text";
 
 const MAX_CLIPBOARD_FILES = 32;
 
-/** What a write to the block needs from each editor open on it (GH #1127). */
+/** Every open block editor, with the links that wait for a word composed in it to end or for it to close (GH #1127). */
 interface OpenEditor {
   id: string;
-  mounted(): boolean;
   /** Give the store any text the view still holds; false while a word is being composed (`composed` tells its end). */
   settled(): boolean;
-  /** Asked once settled: it shows the stored text as an editor opened now would, and no cancel can put an older one back. */
-  showsStored(): boolean;
-  /** Run a write to the block's stored text. No focus moves; caret and selection stay on their text. */
-  keepingPlace(write: () => void): void;
 }
-/** Every mounted editor, with what waits for a composition in it to end or for it to close. */
 const openEditors = new Map<OpenEditor, (() => void)[]>();
 
 /** Shared native acquisition, durable import and owned reference landing.
  * Editor adapters supply only identity and insertion into the live selection. */
 export function editorAssets(ctx: OpenEditor & {
+  mounted(): boolean;
   element(): HTMLElement;
   insert(markup: string, current: () => boolean): void;
   /** Quick Capture has no graph slot of its own, so its pasted and uploaded files go to the
@@ -95,35 +89,29 @@ export function editorAssets(ctx: OpenEditor & {
 
   /** Where a recording belongs, taken before the first await. `land` is the one
    * place that decides where its link goes:
-   * - the editor that began it is open: at its caret;
-   * - otherwise: a new last line, before the property lines (one undo step),
-   *   whichever editors are open on the block.
-   * Both wait for a word being composed in the block; the new line also waits
-   * for an open editor that holds anything of its own. A lost block, a page
-   * header and a closed Quick Capture editor (its draft is reused) get nothing:
-   * the file is kept and named. */
+   * - the editor that began it is open: at its caret, after a word being composed;
+   * - another editor is open on the block: nothing is written behind it. The user
+   *   is told, and the link waits until the last one has closed;
+   * - none is open: a new last line. Only then is it asked whether the block may
+   *   take one: a lost block, a page header and a closed Quick Capture editor (its
+   *   draft is reused) get nothing, and the file is kept and named. */
   const captureRecordingLanding = () => {
     const token = captureAssetEditorToken();
     const target = recordingTarget(ctx.id);
-    const land = (stored: string) => {
+    const land = (stored: string, notice?: number) => {
       const began = assetEditorCurrent(token);
-      const id = began ? ctx.id : ctx.capture ? null : target.resolve();
-      if (!id || (!began && !blockWritable(id))) {
-        target.release();
-        pushToast(msg("asset-landing-recording-saved-without-its-block", { stored }), "warn", { sticky: true });
+      const key = began ? ctx.id : ctx.capture ? null : target.key();
+      const editors = [...openEditors.keys()].filter((editor) => editor.id === key);
+      const busy = began ? editors.find((editor) => !editor.settled()) : editors[0];
+      if (busy) {
+        if (!began) notice ??= pushToast(msg("asset-landing-recording-link-waits-for-its-block"), "info", { sticky: true, clearOfDock: true });
+        openEditors.get(busy)!.push(() => land(stored, notice));
         return;
       }
-      const editors = [...openEditors.keys()].filter((editor) => editor.id === id && editor.mounted());
-      const busy = editors.find((editor) => !editor.settled() || (!began && !editor.showsStored()));
-      if (busy) { openEditors.get(busy)!.push(() => land(stored)); return; }
+      if (notice !== undefined) dismissToast(notice);
+      if (began) insertStoredAssets(token, [{ stored }]);
+      else if (!key || !target.append(assetLinks(key, [{ stored }]))) pushToast(msg("asset-landing-recording-saved-without-its-block", { stored }), "warn", { sticky: true });
       target.release();
-      if (began) { insertStoredAssets(token, [{ stored }]); return; }
-      const raw = docNode(id).raw, format = formatForBlock(id);
-      const { visible, hidden } = splitProps(raw, BUILTIN_HIDE, format);
-      const link = assetLinks(id, [{ stored }]);
-      const next = joinProps(visible ? `${visible}\n${link}` : link, hidden, format, raw);
-      editors.reduce((write, editor) => () => editor.keepingPlace(write),
-        () => { withUndoUnit("voice-memo", [docNode(id).page], () => setRaw(id, next, { timetracking: false })); })();
     };
     return { token, release: target.release, land };
   };

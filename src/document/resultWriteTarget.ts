@@ -1,9 +1,12 @@
 import { readSchedule } from "./edits/properties";
+import { setRaw } from "./edits/blocks";
+import { withUndoUnit } from "./history";
+import { BUILTIN_HIDE, joinProps, splitProps } from "../text";
 import { existingBlockId } from "../blockIdentity";
 import { pushToast } from "../toasts";
 import { t } from "../i18n";
 import type { BlockDto, PageDto, PageKind, RefGroup } from "../types";
-import { loadedPage, node, type ReadonlyNode } from "./model";
+import { formatForBlock, loadedPage, node, type ReadonlyNode } from "./model";
 import { foldMarkedPageHeader } from "./convert";
 import { outlineKnown, pageInstanceGeneration, type Hold } from "./instance";
 import { resolveBlockRef } from "./edits/identity";
@@ -86,13 +89,15 @@ export function liveWriteTarget(from: string | ResultRow): () => string | null {
 /** The blocks that recordings began in, each held like the date picker's from
  * the start until its link is placed: an install carries it to the block's new
  * key or loses it, and its page stays loaded. A local edit, move or undo keeps
- * the key. Once lost (seen at an install or a resolve) it stays lost, so a key
- * given out again names no target. O(1) each. `resolve` also names no target
- * while a save would take the block into the page header: O(first root bytes). */
+ * the key. Once lost (seen at an install or when asked) it stays lost, so a key
+ * given out again names no target. `key` is that block, O(1). `append` adds a
+ * last line to it, before its hidden property lines, as its own undo step; false,
+ * with nothing written, when it is lost, not writable, or a save would take it
+ * into the page header. O(block bytes). */
 const recordings = new Set<Hold>();
 clearOnBindingInvalidated(() => recordings.clear());
 export const recordingHolds = () => recordings;
-export function recordingTarget(blockId: string): { resolve: () => string | null; release: () => void } {
+export function recordingTarget(blockId: string): { key: () => string | null; append: (line: string) => boolean; release: () => void } {
   const binding = captureBinding();
   let key = blockId;
   let opened: ReadonlyNode | undefined = node(key), instance = opened ? pageInstanceGeneration(opened.page) : null;
@@ -110,12 +115,17 @@ export function recordingTarget(blockId: string): { resolve: () => string | null
       if (opened) { key = id!; instance = pageInstanceGeneration(opened.page); }
     },
   };
-  const resolve = () => {
+  const append = (line: string) => {
     const id = standing(), page = id ? loadedPage(node(id)!.page) : undefined;
-    return page?.roots[0] === id && foldMarkedPageHeader(page!, true)?.rootIds[0] !== id ? null : id;
+    if (!id || (page!.roots[0] === id && foldMarkedPageHeader(page!, true)?.rootIds[0] !== id)) return false;
+    const { raw } = node(id)!, format = formatForBlock(id), { visible, hidden } = splitProps(raw, BUILTIN_HIDE, format);
+    return !!withUndoUnit("voice-memo", [node(id)!.page], () => {
+      setRaw(id, joinProps(visible ? `${visible}\n${line}` : line, hidden, format, raw), { timetracking: false });
+      return true;
+    });
   };
   recordings.add(hold);
-  return { resolve, release: () => { recordings.delete(hold); } };
+  return { key: standing, append, release: () => { recordings.delete(hold); } };
 }
 
 /** The open date picker's block. A sheet row keeps its own descriptor (`row`) instead. */

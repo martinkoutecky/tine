@@ -15,9 +15,10 @@ vi.mock("../inputCapability", async (original) => ({
 import { maybeEditorIn, type EditorDriver } from "../tests/editorDriver";
 import { backend } from "../interface/backend";
 import { initParser } from "../text/parse";
-import { beginPageHeaderEdit, bindHost, deleteBlock, loadedPage, resetStore, setRaw, splitBlock, undo } from "../document";
+import { beginPageHeaderEdit, bindHost, createPage, deleteBlock, flushAll, loadedPage, resetStore, setRaw, splitBlock, undo } from "../document";
 import { loadSingle, reloadPage } from "../document/workingSet";
 import { loadGraphPath } from "../graph";
+import { createSafeCloseCoordinator } from "../navigation";
 import { submittedPages } from "../document/host/wiring.test.support";
 import { pageToDto } from "../document/convert";
 import { doc } from "../document/model";
@@ -186,25 +187,6 @@ describe("a voice memo started in the mobile editor", () => {
     expect(doc.byId[b].raw).toBe("second");
   });
 
-  it("shows the link in an editor reopened on the same block, and keeps what is typed there", async () => {
-    const [a] = memoBlocks("first");
-    const blocks = app("Memo");
-    nativeRecorder();
-    await tapMic(blocks.root, a);
-    closeEditorLikeThePrompt(blocks.root);
-    await settle();
-    startEditing(a, 5);
-    await settle();
-    stopControls()[0].click();
-    await settle();
-    // A new last line; the caret at the very end of the text stays before it.
-    const editor = maybeEditorIn(blocks.root) as EditorDriver;
-    expect(editor.value()).toBe(`first\n${LINK}`);
-    expect(editor.selection()).toEqual([5, 5]);
-    editor.type("!");
-    expect(doc.byId[a].raw).toBe(`first!\n${LINK}`);
-  });
-
   it("keeps the recording and names the file when the block has been deleted", async () => {
     const [a, b] = memoBlocks("gone", "stays");
     const blocks = app("Memo");
@@ -318,16 +300,17 @@ async function reopened(raw: string, caret: number, format: "md" | "org" = "md")
 }
 
 describe("where the link goes when the block is not simply the one still open", () => {
-  it("waits for a word being composed in a reopened editor, then goes in as a new last line", async () => {
+  it("waits past the word composed in a reopened editor, until that editor closes", async () => {
     const { a, editor, compose } = await composingInReopenedEditor();
     compose("first hello");
-    expect(doc.byId[a].raw).toBe("first hello");
     editor.compositionEnd();
     await settle();
-    expect(editor.value()).toBe(`first hello\n${LINK}`);
-    expect(doc.byId[a].raw).toBe(`first hello\n${LINK}`);
+    expect(editor.value()).toBe("first hello");
     expect(editor.selection()).toEqual([11, 11]);
     editor.type("!");
+    expect(doc.byId[a].raw).toBe("first hello!");
+    endEdit("blur");
+    await settle();
     expect(doc.byId[a].raw).toBe(`first hello!\n${LINK}`);
   });
 
@@ -353,18 +336,7 @@ describe("where the link goes when the block is not simply the one still open", 
     expect(doc.byId[a].raw).toBe(`first hello${LINK}`);
   });
 
-  it("keeps text selected in a reopened editor, and that selection", async () => {
-    const { a, editor } = await reopened("some chosen words", 0);
-    editor.select(5, 11, "backward");
-    dockStop().click();
-    await settle();
-    expect(doc.byId[a].raw).toBe(`some chosen words\n${LINK}`);
-    expect(editor.selection()).toEqual([5, 11]);
-    expect(editor.direction()).toBe("backward");
-    expect(document.activeElement).toBe(editor.element);
-  });
-
-  it("goes in once, as the last line, when the block is open in two panes, and moves neither focus nor caret", async () => {
+  it("goes in once, after the last of two panes on the block has closed", async () => {
     const [a] = memoBlocks("two panes");
     mount(() => <><MobileKeyboardToolbar /><Toasts /></>);
     const main = mount(() => <SurfaceContext.Provider value="main"><Block id={a} /></SurfaceContext.Provider>);
@@ -376,20 +348,24 @@ describe("where the link goes when the block is not simply the one still open", 
     startEditing(a, 0);
     await settle();
     const [one, other] = [maybeEditorIn(main.root), maybeEditorIn(side.root)] as EditorDriver[];
-    other.select(9);
     one.focus();
     one.select(3);
     stopVoiceMemo();
     await settle();
-    expect(doc.byId[a].raw).toBe(`two panes\n${LINK}`);
-    expect([one.value(), other.value()]).toEqual([doc.byId[a].raw, doc.byId[a].raw]);
+    expect([one.value(), other.value(), doc.byId[a].raw]).toEqual(["two panes", "two panes", "two panes"]);
     expect(document.activeElement).toBe(one.element);
     expect(one.selection()).toEqual([3, 3]);
-    other.focus();
-    expect(other.selection()).toEqual([9, 9]);
+    side.dispose();
+    await settle();
+    expect(doc.byId[a].raw).toBe("two panes");
+    expect(waitingNotices()).toHaveLength(1);
+    endEdit("blur");
+    await settle();
+    expect(doc.byId[a].raw).toBe(`two panes\n${LINK}`);
+    expect(waitingNotices()).toHaveLength(0);
   });
 
-  it("leaves the focus in Find, and gives the editor its caret back with the focus", async () => {
+  it("leaves the focus in Find while a reopened editor is open", async () => {
     const { a, editor } = await reopened("look here", 0);
     editor.select(4);
     const find = document.body.appendChild(document.createElement("input"));
@@ -399,45 +375,36 @@ describe("where the link goes when the block is not simply the one still open", 
     stopVoiceMemo();
     await settle();
     expect(document.activeElement).toBe(find);
-    expect(doc.byId[a].raw).toBe(`look here\n${LINK}`);
     editor.focus();
     expect(editor.selection()).toEqual([4, 4]);
+    endEdit("blur");
+    await settle();
+    expect(doc.byId[a].raw).toBe(`look here\n${LINK}`);
   });
 
   it("is undone on its own, without the typing before it", async () => {
     const { a, editor } = await reopened("typed", 5);
     editor.type(" more");
     stopVoiceMemo();
+    endEdit("blur");
     await settle();
     expect(doc.byId[a].raw).toBe(`typed more\n${LINK}`);
     undo();
     expect(doc.byId[a].raw).toBe("typed more");
   });
 
-  it("stays in the code while its block's code is edited", async () => {
-    const { a, editor } = await reopened("```js\nlet x;\n```", 8);
-    expect(editor.value()).toBe("let x;");
-    editor.select(3);
-    stopVoiceMemo();
-    await settle();
-    expect(doc.byId[a].raw).toBe(`\`\`\`js\nlet x;\n\`\`\`\n${LINK}`);
-    expect(editor.value()).toBe("let x;");
-    expect(editor.selection()).toEqual([3, 3]);
-    editor.type("s");
-    expect(doc.byId[a].raw).toBe(`\`\`\`js\nlets x;\n\`\`\`\n${LINK}`);
-  });
-
-  it("keeps text that CodeMirror has not reported yet", async () => {
+  it("goes in after text that CodeMirror had not reported when its editor closed", async () => {
     const { a, editor } = await reopened("first", 5);
     if (editor.kind !== "cm6") return; // the textarea reports every input at once
     const view = EditorView.findFromDOM(editor.element)!;
+    stopVoiceMemo();
+    await settle();
     // CodeMirror holds a DOM change back for a frame on Android.
     (view as unknown as { observer: { delayedFlush: number } }).observer.delayedFlush = 1;
     document.createTreeWalker(editor.element, NodeFilter.SHOW_TEXT).nextNode()!.nodeValue = "first word";
-    stopVoiceMemo();
+    endEdit("blur");
     await settle();
     expect(doc.byId[a].raw).toBe(`first word\n${LINK}`);
-    expect(editor.value()).toBe(doc.byId[a].raw);
   });
 
   it("still lands when that editor closes with the word unfinished", async () => {
@@ -594,11 +561,159 @@ describe("where the link goes when the block is not simply the one still open", 
   });
 });
 
-describe("a link that arrives behind an open editor", () => {
+const waitingNotices = () => toasts().filter((toast) => toast.message.includes("when you leave the block"));
+const namedFile = () => toasts().some((toast) => toast.message.includes(`assets/${STORED}`) && toast.sticky);
+
+describe("a link that arrives while the block is open in another editor", () => {
   const ID = "11111111-1111-4111-8111-111111111111";
   const property = (format: "md" | "org", key: string, value: string) => format === "md"
     ? { before: `meeting\n${key}:: ${value}`, after: "" }
     : { before: `meeting\n:PROPERTIES:\n:${key}: ${value}`, after: "\n:END:" };
+  // A hidden line, a visible one, and a second group below the text: a write to the stored text regroups them.
+  const REGROUPED = `title\nid:: ${ID}\nowner:: me\na paragraph\nstatus:: open`;
+
+  it.each([
+    ["a plain block", "some chosen words"],
+    ["properties around the text", REGROUPED],
+    ["a code block", "```js\nlet x = 1;\n```"],
+  ])("leaves text, caret, selection and focus alone, says so, and goes in when it closes (%s)", async (_, raw) => {
+    const { a, editor } = await reopened(raw, raw.indexOf("let") > 0 ? 8 : 0);
+    const shown = editor.value();
+    const from = Math.max(0, shown.indexOf("paragraph")), at = from + 3;
+    editor.select(from, at, "backward");
+    dockStop().click();
+    await settle();
+    expect(doc.byId[a].raw).toBe(raw);
+    expect(editor.value()).toBe(shown);
+    expect(editor.selection()).toEqual([from, at]);
+    expect(editor.direction()).toBe("backward");
+    expect(document.activeElement).toBe(editor.element);
+    expect(waitingNotices()).toHaveLength(1);
+    editor.select(at);
+    editor.type("X");
+    editor.type("Y");
+    const typed = shown.slice(0, at) + "XY" + shown.slice(at);
+    expect(editor.value()).toBe(typed);
+    expect(editor.selection()).toEqual([at + 2, at + 2]);
+    expect(doc.byId[a].raw).not.toContain(STORED);
+    endEdit("blur");
+    await settle();
+    expect(doc.byId[a].raw.split(LINK)).toHaveLength(2);
+    expect(waitingNotices()).toHaveLength(0);
+    for (const line of typed.split("\n")) expect(doc.byId[a].raw.split("\n")).toContain(line);
+    startEditing(a, 0);
+    await settle();
+    expect((maybeEditorIn() as EditorDriver).value().split("\n").at(-1)).toBe(LINK);
+  });
+
+  it.each(["a click on another block", "Escape", "the app going to the background"])("goes in after %s", async (way) => {
+    const [a, b] = memoBlocks("first", "second");
+    const blocks = app("Memo");
+    nativeRecorder();
+    let hidden = false;
+    disposers.push(installBackgroundFlush({
+      endEdit: () => endEdit("graph-switch"), flushAll: () => Promise.resolve(true), closeInFlight: () => false,
+      isHidden: () => hidden,
+    }));
+    await tapMic(blocks.root, a);
+    closeEditorLikeThePrompt(blocks.root);
+    await settle();
+    startEditing(a, 5);
+    await settle();
+    const editor = maybeEditorIn(blocks.root) as EditorDriver;
+    editor.focus();
+    stopVoiceMemo();
+    await settle();
+    editor.type("!");
+    expect(doc.byId[a].raw).toBe("first!");
+    if (way === "Escape") editor.keydown({ key: "Escape" });
+    else if (way === "a click on another block") {
+      const content = blocks.root.querySelector<HTMLElement>(`[data-block-id="${b}"] .block-content`)!;
+      for (const type of ["mousedown", "mouseup", "click"]) content.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true }));
+      await settle();
+      expect(editingId()).toBe(b);
+    } else {
+      hidden = true;
+      document.dispatchEvent(new Event("visibilitychange"));
+    }
+    await settle();
+    expect(editingId()).not.toBe(a);
+    expect(doc.byId[a].raw).toBe(`first!\n${LINK}`);
+    expect(doc.byId[b].raw).toBe("second");
+  });
+
+  it("asks what the block is when it closes: a page header by then gets nothing, and the file is named", async () => {
+    const { a, editor } = await reopened("meeting", 7);
+    stopVoiceMemo();
+    await settle();
+    editor.input("type:: meeting\n");
+    expect(namedFile()).toBe(false);
+    endEdit("blur");
+    await settle();
+    expect(doc.byId[a].raw).toBe("type:: meeting\n");
+    expect(namedFile()).toBe(true);
+    expect(waitingNotices()).toHaveLength(0);
+  });
+
+  it("still goes in when the block only looked like a page header while it was edited", async () => {
+    const { a, editor } = await reopened("meeting", 7);
+    editor.input("type:: meeting\n");
+    stopVoiceMemo();
+    await settle();
+    expect(namedFile()).toBe(false);
+    editor.input("ordinary text");
+    endEdit("blur");
+    await settle();
+    expect(doc.byId[a].raw).toBe(`ordinary text\n${LINK}`);
+    expect(namedFile()).toBe(false);
+  });
+
+  it("names the file when the block is deleted while the link waits", async () => {
+    const { a } = await reopened("gone", 4);
+    stopVoiceMemo();
+    await settle();
+    expect(waitingNotices()).toHaveLength(1);
+    deleteBlock(a);
+    await settle();
+    expect(namedFile()).toBe(true);
+    expect(waitingNotices()).toHaveLength(0);
+  });
+
+  it.each(["quitting", "a graph switch"])("is in the same save as the editor's last text on %s", async (way) => {
+    const name = `Saved on ${way}`;
+    await bindHost();
+    await createPage(name, page(name, [blk("memo-0", "note")]));
+    loadSingle((await backend().getPage(name, "page"))!);
+    const [a] = loadedPage(name)!.roots;
+    const blocks = app(name);
+    nativeRecorder();
+    await tapMic(blocks.root, a);
+    endEdit("blur");
+    await settle();
+    startEditing(a, 4);
+    await settle();
+    const editor = maybeEditorIn(blocks.root) as EditorDriver;
+    editor.focus();
+    stopVoiceMemo();
+    await settle();
+    expect(waitingNotices()).toHaveLength(1);
+    const submit = vi.spyOn(backend(), "pageSubmit");
+    editor.type("s");
+    if (way === "quitting") {
+      const yes = () => Promise.resolve(true), nothing = () => {};
+      await createSafeCloseCoordinator({
+        blurActive: () => (document.activeElement as HTMLElement | null)?.blur(), endEdit: () => endEdit("graph-switch"),
+        flushPdfWork: yes, flushAll, confirmDiscard: yes, flushSession: async () => {}, setTransition: nothing,
+        notifyPdfFailure: nothing, notifyStillSaving: nothing, notifyConfirmationFailure: nothing,
+      }).prepare();
+    } else {
+      vi.spyOn(backend(), "inspectGraphAccess").mockResolvedValue({ graph_root: "/graphs/B", external_assets_path: null, approved: true, same_graph: false });
+      vi.spyOn(backend(), "loadGraph").mockRejectedValue(new Error("B will not open"));
+      vi.spyOn(backend(), "appPlatform").mockResolvedValue("desktop");
+      await expect(loadGraphPath("/graphs/B")).rejects.toThrow("B will not open");
+    }
+    expect(submittedPages(submit, name).map((sent) => sent.blocks[0].raw)).toEqual([`notes\n${LINK}`]);
+  });
 
   it.each((["md", "org"] as const).flatMap((format) => ([["heading", "tr", "ue"], ["id", ID.slice(0, -1), "1"], ["collapsed", "tr", "ue"]] as const)
     .map(([key, typed, rest]) => [format, key, typed, rest] as const)))(
@@ -762,7 +877,7 @@ function desktopEditor(id: string, capture = false) {
   const element = document.body.appendChild(document.createElement("textarea"));
   let mounted = true;
   return createRoot((dispose) => {
-    const assets = editorAssets({ id, element: () => element, mounted: () => mounted, settled: () => true, showsStored: () => true, keepingPlace: (write) => write(), insert: () => {}, capture });
+    const assets = editorAssets({ id, element: () => element, mounted: () => mounted, settled: () => true, insert: () => {}, capture });
     return { assets, close: () => { mounted = false; dispose(); element.remove(); } };
   });
 }

@@ -594,3 +594,4 @@ rename-unchanged-spelling = Nothing renamed: “{ $to }” already has that spel
 rename-unchanged-unused = Nothing renamed: no page file or reference uses “{ $from }” yet.
 rename-uncertain = The graph changed while renaming “{ $from }”. Check whether “{ $to }” exists before trying again.
 asset-landing-recording-saved-without-its-block = The recording is saved as assets/{ $stored }, but the block it was started in is no longer available, so no link was added.
+asset-landing-recording-link-waits-for-its-block = The recording is saved. Its link will be added when you leave the block.
