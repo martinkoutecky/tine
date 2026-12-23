@@ -23,7 +23,7 @@ import { Block, CaptureCtx, type CaptureApi } from "./render";
 import { cm6EditorEnabled, initCm6EditorSetting, installTextareaPrimarySelectionGuard, preloadChosenEditor } from "./editor";
 import { DatePicker } from "./components/DatePicker";
 import { applyTaskWorkflow, datePicker } from "./ui";
-import { ensurePageLoaded, loadedPage, blockSubtreeMarkdown, deleteBlock, remountEditor, setRaw, node as docNode, startEditing } from "./document";
+import { ensurePageLoaded, loadedPage, blockSubtreeMarkdown, deleteBlock, setRaw, node as docNode, endEdit, startEditing } from "./document";
 import { installKeybindings } from "./actions/keybindings";
 import { imeOwnsKey } from "./base/shortcutKey";
 import { commandFor, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner,
@@ -154,6 +154,25 @@ function Capture() {
     queueMicrotask(refit);
   };
 
+  /** End the open editor so that the next one is the kind the setting names. A line half typed in the plain
+   *  text box (native shows a page that answers late) goes on at its caret. Everything else ends here and
+   *  `resumeScratchEditor` opens the first block: other text can read differently in the two editors, so an
+   *  offset in one is no offset in the other. */
+  const replaceEditor = () => {
+    const box = captureEditor(".page-blocks");
+    const id = box?.closest<HTMLElement>("[data-block-id]")?.dataset.blockId;
+    const line = box instanceof HTMLTextAreaElement && box.selectionStart === box.selectionEnd && !box.value.includes("\n")
+      ? { text: box.value, caret: box.selectionStart } : undefined;
+    endEdit("blur");
+    // Compared after the end, which may still store or normalize the text.
+    if (!id || !line || docNode(id)?.raw !== line.text) return;
+    startEditing(id, line.caret, null);
+    // A hidden property line or a bare calculator opener: the new editor shows nothing of it.
+    const next = captureEditor(".page-blocks");
+    const shown = next instanceof HTMLTextAreaElement ? next.value : next?.textContent;
+    if (line.text && !shown) endEdit("blur");
+  };
+
   // --- auto-grow the window to fit its content + any open popup --------------
   // The capture window starts tiny (one line). As you add blocks, wrap lines, or
   // open an autocomplete popup / date picker, paint would overflow the OS window
@@ -222,9 +241,8 @@ function Capture() {
     if (result.kind === "stale") return;
     // The editor opened at startup (before the stored CodeMirror choice was
     // read) or before a Settings change: replace it with the kind the setting
-    // names. Its text may already be half typed (native shows a page that
-    // answers late), so the caret has to stay where it is.
-    if (captureEditorIsCm6() !== cm6EditorEnabled()) remountEditor();
+    // names.
+    if (captureEditorIsCm6() !== cm6EditorEnabled()) replaceEditor();
     resumeScratchEditor();
     await Promise.resolve();
     const editor = captureEditor(".page-blocks");
