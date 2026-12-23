@@ -542,12 +542,15 @@ export class HostClient {
   }
 
   /** Take disk (R4): wait for the outstanding request, consume the unsent input
-   * (as the user asked), then discard. */
-  async discard(name: string): Promise<Answered> {
+   * (as the user asked), then discard. Input typed during that wait is not what
+   * the user gave up: "review-stale", and nothing is discarded. */
+  async discard(name: string): Promise<Answered | "review-stale"> {
     const page = this.pages.get(name);
     if (!page?.on) return { took: false, refusal: "not-open" };
+    const { editSeq } = page;
     await this.whenIdle(name);
     if (!page.on || this.pages.get(name) !== page) return { took: false, refusal: "not-open" };
+    if (page.editSeq !== editSeq) return "review-stale";
     page.sentSeq = page.editSeq;
     page.kinds = [];
     return this.request(page, "discard", (id) => this.host.discard(this.session, id, page.key!));

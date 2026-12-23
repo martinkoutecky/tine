@@ -3,7 +3,6 @@ import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
 import {
   DiffRowView,
-  carryRows,
   differsOnlyInBlanks,
   differingLineFlags,
   firstDifferingLine,
@@ -90,26 +89,10 @@ function mountRow(row: DiffRow, seeded: Record<string, MergeDecision>): {
   return { host, dispose };
 }
 
-describe("GH #1090: rows of a comparison read again", () => {
+describe("GH #1090: a difference in blank lines", () => {
   const row = (id: string, mine: string | null, theirs: string | null, more: Partial<DiffRow> = {}): DiffRow => ({
     id, kind: mine === null ? "removed" : theirs === null ? "added" : "modified",
     mine: mine === null ? null : view(mine), theirs: theirs === null ? null : view(theirs), children: [], ...more });
-
-  it("a row is carried by its texts, wherever it moved, and a changed one only by its place", () => {
-    const before = [row("0", "a", "b"), row("1", "c", "d", { children: [row("1.0", null, "e")] })];
-    const after = [row("0", null, "new"), row("1", "a", "b"), row("2", "c", "d", { children: [row("2.0", null, "e")] })];
-    expect(Object.fromEntries(carryRows(before, after))).toEqual({
-      1: { from: "0", same: true }, 2: { from: "1", same: true }, "2.0": { from: "1.0", same: true } });
-    expect(Object.fromEntries(carryRows(before, [row("0", "a", "other"), before[1]]))).toMatchObject({
-      0: { from: "0", same: false }, 1: { from: "1", same: true } });
-  });
-
-  it("equal rows pair in order, and blocks shown only as a count are part of the row", () => {
-    expect(Object.fromEntries(carryRows([row("0", "a", "b"), row("1", "a", "b")], [row("0", "a", "b"), row("1", "a", "b")])))
-      .toEqual({ 0: { from: "0", same: true }, 1: { from: "1", same: true } });
-    expect(carryRows([row("0", "a", null, { below: "x" })], [row("0", "a", null, { below: "y" })]).get("0"))
-      .toEqual({ from: "0", same: false });
-  });
 
   it("a row that differs only in blank lines or spaces at a line's end says so", () => {
     for (const [mine, theirs, only] of [["a", "a\n", true], ["a", "a  ", true], ["a\nb", "a\n\nb", true],

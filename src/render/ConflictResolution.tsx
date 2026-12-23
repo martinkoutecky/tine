@@ -31,10 +31,9 @@ import { open } from "../navigation";
 import { fromFile as fileTarget } from "../names";
 import { ConflictFileRow } from "../components/JournalConflictFileRow";
 import { DiskOrMineChoice } from "../components/DiskOrMineChoice";
-import { applyLiveResolution, conflictComparison, flushPage, isConflicted, isDirty, isSaving, liveConflictDraft, node, editingId, resolveConflict } from "../document";
+import { applyLiveResolution, flushPage, isConflicted, isDirty, isSaving, liveConflictDraft, node, editingId, resolveConflict } from "../document";
 import {
   DiffRowView,
-  carryRows,
   collectRows,
   countSuggestions,
   humanizeSideLabel,
@@ -50,6 +49,7 @@ import { listen, newIntersectionObserver, newResizeObserver, windowOf } from "..
 import { claimConflictReview, conflictReviewRequest, pageConflictToResolve } from "../liveConflicts";
 import { conflictForPage } from "../conflictQueue";
 import { createGraphResource } from "../graphResource";
+import { PRE, carryChoices, carryUnfolded } from "./conflictChoices";
 
 function errorDetail(error: unknown): string {
   // Tauri rejects a `Result<T, String>` with the bare string; keep its text.
@@ -110,9 +110,6 @@ async function readDiff(c: ReviewConflict, alive: () => boolean): Promise<DiffRe
     return { diff: null, error: errorDetail(e) };
   }
 }
-
-/** The page-properties choice among the decided rows: no row id. */
-const PRE = "pre";
 
 /** How long a banner's Review waits for its page's resolver to mount. */
 const REVIEW_REQUEST_FRESH_MS = 10_000;
@@ -229,7 +226,7 @@ export function PageConflictResolution(props: { conflict: ReviewConflict }): JSX
   // A live conflict re-reviews when the host took newer input or saw the file
   // change; every source re-reviews after a refused Apply.
   const [readResource, { refetch }] = createGraphResource(
-    () => `${conflict().id}\0${conflict().source === "live-save" ? conflictComparison(conflict().page_name) ?? "" : ""}`,
+    () => `${conflict().id}\0${conflict().live?.comparison ?? ""}`,
     () => readDiff(conflict(), () => mounted),
   );
   // readOr: a rejected read degrades to "no comparison" (the panel's own
@@ -252,75 +249,58 @@ export function PageConflictResolution(props: { conflict: ReviewConflict }): JSX
     alignment = next;
   });
 
-  // GH #1090: a live review is read again while the user decides, so there each
-  // row keeps its choice while it shows the texts the user saw. `unseen` holds
-  // the rows that took the place of ones the user had decided: Apply sends
-  // nothing before the user was told of them.
+  // GH #1090: a live review is read again while the user decides (`carryChoices`).
+  // `owed`: a choice the user made was lost. Only a press of Apply settles it,
+  // and that press sends nothing.
   const [unfolded, setUnfolded] = createSignal<ReadonlySet<string>>(new Set());
   let shown: SyncConflictDiff | null = null;
-  let decided = new Set<string>();
-  let unseen = new Set<string>();
-  let told = false;
-  const choose = (ids: readonly string[]) => { for (const id of ids) { decided.add(id); unseen.delete(id); } };
+  let chosen = new Set<string>();
+  let owed = false;
   createEffect(() => {
     const current = diffValue();
     if (!current || conflict().source !== "live-save" || current === shown) return;
     const before = shown;
     shown = current;
-    const next = seedSuggestedOrNoLoss(current.rows);
-    if (!before) return void setDecisions(next);
-    const rowsNow = collectRows(current.rows).map(({ id }) => id);
-    const carried = carryRows(before.rows, current.rows);
-    const same = (id: string) => { const row = carried.get(id); return row?.same ? row.from : undefined; };
-    const was = { decided, unseen, choices: untrack(decisions), unfolded: untrack(unfolded) };
-    const fresh = rowsNow.filter((id) => same(id) === undefined);
-    const kept = rowsNow.filter((id) => same(id) !== undefined);
-    for (const id of kept) next[id] = was.choices[same(id)!] ?? next[id];
-    decided = new Set(kept.filter((id) => was.decided.has(same(id)!)));
-    unseen = new Set(kept.filter((id) => was.unseen.has(same(id)!)));
-    const all = collectRows(before.rows);
-    if (!told && (decided.size < [...was.decided].filter((id) => id !== PRE).length || (all.length > 0 && all.every(({ id }) => was.decided.has(id)))))
-      for (const id of fresh) unseen.add(id);
-    if (before.mine_pre === current.mine_pre && before.theirs_pre === current.theirs_pre) {
-      if (was.decided.has(PRE)) decided.add(PRE);
-      if (was.unseen.has(PRE)) unseen.add(PRE);
-    } else {
-      setPreChoice("union");
-      if (!told && was.decided.has(PRE) && current.pre_differs) unseen.add(PRE);
-    }
-    told = false;
-    setDecisions(next);
-    setUnfolded(new Set([...carried].filter(([, { from }]) => was.unfolded.has(from)).map(([id]) => id)));
-    setCursor((at) => Math.min(at, Math.max(0, rowsNow.length - 1)));
+    if (!before) return void setDecisions(seedSuggestedOrNoLoss(current.rows));
+    const next = carryChoices(before, current, chosen, untrack(decisions));
+    chosen = next.chosen;
+    owed ||= next.lost;
+    setDecisions(next.decisions);
+    if (!chosen.has(PRE)) setPreChoice("union");
+    setUnfolded(carryUnfolded(before.rows, current.rows, untrack(unfolded)));
+    setCursor((at) => Math.min(at, Math.max(0, Object.keys(next.decisions).length - 1)));
   });
 
   const pending = createMemo(() => collectRows(diffValue()?.rows ?? []));
   const suggestedCount = createMemo(() => countSuggestions(diffValue()?.rows ?? []));
   const rows = createMemo(() => visibleDiffRows(diffValue()?.rows ?? [], showUnchanged()));
-  const setDecision = (id: string, d: MergeDecision) => { choose([id]); setDecisions((m) => ({ ...m, [id]: d })); };
+  const setDecision = (id: string, d: MergeDecision) => { chosen.add(id); setDecisions((m) => ({ ...m, [id]: d })); };
   const setAll = (d: MergeDecision) => {
     const next: Record<string, MergeDecision> = {};
     // GH #901: a one-sided row has no "both" button; keeping both there means
     // keeping the block, so the active choice stays visible.
     for (const { id, kind } of pending()) next[id] = d === "both" ? noLossDecision(kind) : d;
-    choose([...Object.keys(next), PRE]);
+    chosen = new Set(Object.keys(next));
+    if (diffValue()?.pre_differs) chosen.add(PRE);
     setDecisions(next);
     setPreChoice(d === "mine" || d === "theirs" ? d : "union");
   };
   const applyAllSuggested = () => {
     const current = diffValue();
     if (!current) return;
-    choose(pending().map(({ id }) => id));
-    setDecisions((prev) => seedSuggestedExceptArtifact(current.rows, { ...prev }));
+    const next = seedSuggestedExceptArtifact(current.rows, {});
+    for (const id of Object.keys(next)) chosen.add(id);
+    setDecisions((prev) => ({ ...prev, ...next }));
   };
 
   /** Move the highlight to the previous/next row that needs a decision. */
   const step = (delta: number) => {
-    const list = pending();
-    if (!list.length) return;
-    const at = (cursor() + delta + list.length) % list.length;
+    const count = pending().length;
+    if (count) showRow((cursor() + delta + count) % count);
+  };
+  const showRow = (at: number) => {
     setCursor(at);
-    const el = root?.querySelector(`[data-row-id="${CSS.escape(list[at].id)}"]`);
+    const el = root?.querySelector(`[data-row-id="${CSS.escape(pending()[at].id)}"]`);
     el?.scrollIntoView({ block: "center" });
     el?.classList.add("page-conflict-row-focus");
     window.setTimeout(() => el?.classList.remove("page-conflict-row-focus"), 900);
@@ -368,7 +348,6 @@ export function PageConflictResolution(props: { conflict: ReviewConflict }): JSX
     const owner = bindingOwner(() => mounted);
     const refresh = (message: Msg) => {
       alignment = undefined;
-      told = true;
       void refetch();
       pushToast(message, "info");
     };
@@ -387,9 +366,11 @@ export function PageConflictResolution(props: { conflict: ReviewConflict }): JSX
           pushToast(msg("conflict-resolution-finish-the-current-edit-then-apply-this-resolution"), "info");
           return;
         }
-        if (unseen.size) {
-          unseen.clear();
+        if (owed) {
+          owed = false;
           pushToast(msg("conflict-resolution-draft-changed"), "info");
+          const undecided = pending().findIndex((row) => !chosen.has(row.id));
+          if (undecided >= 0) showRow(undecided);
           return;
         }
         // The merge is computed natively from the reviewed draft and submitted
@@ -443,7 +424,6 @@ export function PageConflictResolution(props: { conflict: ReviewConflict }): JSX
       } else if (errorFamily(e) === "conflict") {
         pushToast(msg("conflict-resolution-the-file-changed-on-disk-re-reading-it"), "error");
         alignment = undefined;
-        told = true;
         void refetch();
       } else {
         pushToast(msg("conflict-resolution-couldn-t-resolve-it", { error: String(errorDetail(e)) }), "error");
@@ -618,7 +598,7 @@ export function PageConflictResolution(props: { conflict: ReviewConflict }): JSX
                   <select
                     class="page-conflict-preblock-choice"
                     value={preChoice()}
-                    onChange={(e) => { choose([PRE]); setPreChoice(e.currentTarget.value as "mine" | "theirs" | "union"); }}
+                    onChange={(e) => { chosen.add(PRE); setPreChoice(e.currentTarget.value as "mine" | "theirs" | "union"); }}
                   >
                     <option value="union">{t("conflict-resolution-both-merge")}</option>
                     <option value="mine">{segLabel(labels().mine, t("conflicts-prose-mine"))}</option>

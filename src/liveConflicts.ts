@@ -5,13 +5,15 @@ import { msg, render } from "./i18n";
 // is resolved, so the only draft is the open page's text, which the resolver
 // reads at each review. Derived on every read; nothing here is stored.
 import { createSignal, untrack } from "solid-js";
-import { conflictComparison, conflicts, journalDraft, loadedPage } from "./document";
+import { conflictReason, conflicts, journalDraft, loadedPage } from "./document";
 import { conflictForPage, conflictQueue, syncConflicts } from "./conflictQueue";
 import type { ConflictObject, PageKind } from "./interface/ipc.gen";
 
 type LiveConflict = Omit<ConflictObject, "source"> & {
   source: "live-save";
-  live: { base_rev: string | null };
+  live: { base_rev: string | null;
+    /** Moves when the host compared other texts: a review read before describes older ones. */
+    readonly comparison: string | null };
 };
 
 export type ReviewConflict = (ConflictObject & { live?: never }) | LiveConflict;
@@ -36,9 +38,10 @@ function liveObject(name: string, path: string, kind: PageKind, live: LiveConfli
  *  never the page's blocks, and copies none of them: only a review reads the
  *  draft (`liveConflictDraft`). O(1). */
 export function liveConflictForPage(name: string, path: string | undefined): LiveConflict | undefined {
-  if (!path || !conflictComparison(name)) return undefined;
+  const comparison = () => conflictReason(name)?.comparison ?? null;
+  if (!path || !conflicts().includes(name) || !comparison()) return undefined;
   const page = untrack(() => loadedPage(name));
-  return page && liveObject(name, path, page.kind, { base_rev: untrack(() => journalDraft(name).rev) });
+  return page && liveObject(name, path, page.kind, { base_rev: untrack(() => journalDraft(name).rev), get comparison() { return comparison(); } });
 }
 
 /** The one conflict the page at `name`/`path` resolves next (GH #800). A page

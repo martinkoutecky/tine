@@ -262,24 +262,28 @@ describe("Concord live-draft conflicts (og 8e)", () => {
       dispose();
     });
 
-    it("a choice made again on the changed row needs no second press", async () => {
+    it("a choice made again on the changed row is sent by the second press", async () => {
       const { root, dispose, merge } = await reviewed([["a", "b"]]);
       pick(root, "0", "mine");
       await change([["a", "changed"]]);
       pick(root, "0", "theirs");
       apply(root);
       await tick();
-      expect([labels(), merge.mock.calls[0][4]]).toEqual([0, { 0: "theirs" }]);
+      expect([merge.mock.calls.length, labels()]).toEqual([0, 1]);
+      apply(root);
+      await tick();
+      expect([labels(), merge.mock.calls[0][4]]).toEqual([1, { 0: "theirs" }]);
       dispose();
     });
 
-    it("after a side was kept everywhere, a row the user never saw stops Apply too", async () => {
+    it("after a side was kept everywhere, a new row shows and sends its own default", async () => {
       const { root, dispose, merge } = await reviewed([["a", "b"]]);
       everywhere(root);
-      await change([["a", "b"], ["never", "seen"]]);
+      await change([["a", "b"], ["new", "row"]]);
+      expect(root.querySelector('[data-row-id="1"] .active')!.getAttribute("data-decision")).toBe("both");
       apply(root);
       await tick();
-      expect([merge.mock.calls.length, labels()]).toEqual([0, 1]);
+      expect([merge.mock.calls[0]?.[4], labels()]).toEqual([{ 0: "mine", 1: "both" }, 0]);
       dispose();
     });
 
@@ -305,6 +309,240 @@ describe("Concord live-draft conflicts (og 8e)", () => {
       expect([merge.mock.calls.length, labels()]).toEqual([0, 1]);
       dispose();
     });
+  });
+
+  describe("GH #1090: only a choice the user made is carried, and a lost one is owed a look", () => {
+    type Block = { mine: string | null; file: string | null; suggestion?: DiffRow["suggestion"]; merged?: string };
+    const said = () => toasts().filter((t) => /draft or the file changed/.test(t.message)).length;
+    const rowOf = ({ mine, file, suggestion, merged }: Block, i: number): DiffRow => ({ id: String(i), children: [],
+      kind: mine === file ? "unchanged" : mine === null ? "removed" : file === null ? "added" : "modified",
+      mine: mine === null ? null : view(mine), theirs: file === null ? null : view(file),
+      ...(suggestion && mine !== file ? { suggestion } : {}), ...(merged ? { merged: { text: merged, source: "computed" as const } } : {}) });
+    /** The box over `blocks`, which the test moves on: `type` for the user, `write` for another
+     *  program. The merge always answers "conflict", so every send is recorded and the box stays. */
+    async function board(blocks: Block[], pre: [string | null, string | null] = [null, null]) {
+      await conflictedDraft();
+      const now = { blocks, pre };
+      vi.mocked(api.liveConflictDiff).mockImplementation(async () => ({ ...review(disk.rev), rows: now.blocks.map(rowOf),
+        mine_pre: now.pre[0], theirs_pre: now.pre[1], pre_differs: now.pre[0] !== now.pre[1] }));
+      const merge = vi.spyOn(api, "mergeLiveConflict").mockRejectedValue("conflict");
+      const { root, dispose } = mount(liveConflictForPage("P", PATH)!);
+      await tick();
+      setToasts([]);
+      let typed = 0;
+      const button = (at: string) => root.querySelector(at) as HTMLButtonElement | null;
+      return {
+        root, dispose, now,
+        type: async (edit: () => void) => { edit(); setRaw("p1", `typed ${typed++}`); await vi.advanceTimersByTimeAsync(2_000); },
+        write: async (edit: () => void) => { edit(); disk = { ...disk, rev: `d${nextRev++}` }; mail(0, false, { kind: "unchanged" }); await tick(); },
+        pick: (id: number, decision: string) => button(`[data-row-id="${id}"] [data-decision="${decision}"]`)!.click(),
+        everywhere: (at: number) => (root.querySelectorAll(".sync-merge-toolbar-actions button")[at] as HTMLButtonElement).click(),
+        pickPre: (value: string) => {
+          const select = root.querySelector(".page-conflict-preblock-choice") as HTMLSelectElement;
+          select.value = value;
+          select.dispatchEvent(new Event("change", { bubbles: true }));
+        },
+        shows: (id: number) => root.querySelector(`[data-row-id="${id}"] .sync-merge-seg.active`)?.getAttribute("data-decision") ?? null,
+        /** One press of Apply: what it sent, or "told" when it said why not. */
+        press: async (): Promise<{ rows: unknown; pre: unknown } | "told"> => {
+          const [sent, before] = [merge.mock.calls.length, said()];
+          setToasts([]);
+          apply(root);
+          await tick();
+          if (merge.mock.calls.length > sent) return { rows: merge.mock.calls.at(-1)![4], pre: merge.mock.calls.at(-1)![5] };
+          expect(said(), `Apply did nothing and said nothing (${before})`).toBe(1);
+          return "told";
+        },
+      };
+    }
+
+    it("F1: a decided row that changes twice is still owed a look, and so are the page's properties", async () => {
+      const blocks: Block[] = [{ mine: "a", file: "b" }, { mine: "c", file: "d" }];
+      const box = await board(blocks, ["x:: 1", "x:: 2"]);
+      box.pick(0, "mine");
+      await box.type(() => { blocks[0].mine = "a1"; });
+      await box.type(() => { blocks[0].mine = "a2"; });
+      expect(await box.press()).toBe("told");
+      expect(await box.press()).toEqual({ rows: { 0: "both", 1: "both" }, pre: "union" });
+      box.pickPre("mine");
+      await box.write(() => { box.now.pre = ["x:: 1", "x:: 3"]; });
+      await box.write(() => { box.now.pre = ["x:: 1", "x:: 4"]; });
+      expect(await box.press()).toBe("told");
+      expect(await box.press()).toMatchObject({ pre: "union" });
+      box.dispose();
+    });
+
+    it("F2: a choice never moves to another block with the same two texts", async () => {
+      const blocks: Block[] = [{ mine: "x", file: null }, { mine: "x", file: null }, { mine: "c", file: "d" }];
+      const box = await board(blocks);
+      box.pick(0, "theirs");
+      await box.write(() => { blocks[0].file = "x"; });
+      expect(box.shows(1)).toBe("mine");
+      expect(await box.press()).toBe("told");
+      expect(await box.press()).toMatchObject({ rows: { 1: "mine", 2: "both" } });
+      // One row decided, then a second one like it: neither keeps the choice.
+      box.pick(2, "theirs");
+      await box.write(() => { blocks.push({ mine: "c", file: "d" }); });
+      expect([box.shows(2), box.shows(3)]).toEqual(["both", "both"]);
+      expect(await box.press()).toBe("told");
+      box.dispose();
+    });
+
+    it("F7: a suggestion the user never pressed is not carried over the new comparison's own", async () => {
+      const blocks: Block[] = [{ mine: "child", file: null, suggestion: "theirs" }, { mine: "c", file: "d" }];
+      const box = await board(blocks);
+      expect(box.shows(0)).toBe("theirs");
+      await box.type(() => { delete blocks[0].suggestion; });
+      expect(box.shows(0)).toBe("mine");
+      expect(await box.press()).toMatchObject({ rows: { 0: "mine", 1: "both" } });
+      box.dispose();
+    });
+
+    it("F13: neither Apply all suggested nor a choice nor another reading settles a lost choice", async () => {
+      const blocks: Block[] = [{ mine: "a", file: "b" }, { mine: "c", file: "d", suggestion: "theirs" }];
+      const box = await board(blocks);
+      box.pick(0, "mine");
+      await box.type(() => { blocks[0].mine = "a1"; });
+      box.everywhere(0);
+      box.pick(0, "theirs");
+      box.pick(1, "mine");
+      await box.write(() => {});
+      expect(await box.press()).toBe("told");
+      expect(await box.press()).toMatchObject({ rows: { 0: "theirs", 1: "mine" } });
+      box.dispose();
+    });
+
+    it("Apply all suggested is a choice only for the rows that have a suggestion", async () => {
+      const blocks: Block[] = [{ mine: "a", file: "b" }, { mine: "c", file: "d", suggestion: "theirs" }];
+      const box = await board(blocks);
+      box.everywhere(0);
+      await box.type(() => { blocks[0].mine = "a1"; });
+      expect(await box.press()).toMatchObject({ rows: { 0: "both", 1: "theirs" } });
+      await box.write(() => { delete blocks[1].suggestion; });
+      expect(box.shows(1), "a pressed suggestion is the user's own choice").toBe("theirs");
+      box.dispose();
+    });
+
+    it("F17: after Keep mine everywhere, typing in one row twice stops Apply", async () => {
+      const blocks: Block[] = [{ mine: "a", file: "b" }, { mine: "c", file: "d" }, { mine: "e", file: "f" }];
+      const box = await board(blocks);
+      box.everywhere(2);
+      await box.type(() => { blocks[1].mine = "c1"; });
+      await box.type(() => { blocks[1].mine = "c2"; });
+      expect(await box.press()).toBe("told");
+      expect(await box.press()).toMatchObject({ rows: { 0: "mine", 1: "both", 2: "mine" } });
+      box.dispose();
+    });
+
+    it("a decided row whose sides are now equal owes nothing", async () => {
+      const blocks: Block[] = [{ mine: "a", file: "b" }, { mine: "c", file: "d" }];
+      const box = await board(blocks, ["x:: 1", "x:: 2"]);
+      box.pick(0, "mine");
+      box.pick(1, "theirs");
+      box.pickPre("theirs");
+      await box.write(() => { blocks[0].file = "a"; box.now.pre = ["x:: 1", "x:: 1"]; });
+      expect(await box.press()).toMatchObject({ rows: { 1: "theirs" } });
+      box.dispose();
+    });
+
+    it("a chosen merge stands for the merged text the user saw", async () => {
+      const blocks: Block[] = [{ mine: "a", file: "b", merged: "ab" }, { mine: "c", file: "d" }];
+      const box = await board(blocks);
+      box.pick(0, "merged");
+      await box.write(() => {});
+      expect(box.shows(0)).toBe("merged");
+      await box.write(() => { delete blocks[0].merged; });
+      expect(box.shows(0)).toBe("both");
+      expect(await box.press()).toBe("told");
+      box.dispose();
+    });
+
+    // The oracle knows which block a row is, which the box cannot: a choice stands for its
+    // block's two texts. When it no longer does, or a second row shows the same two, the next
+    // press must be "told", never a send.
+    it.each(Array.from({ length: 24 }, (_, i) => i + 1))("generated typing, writes, choices and presses, seed %i", async (seed) => {
+      let state = seed * 2654435761 >>> 0;
+      const pick = (n: number) => { state = (Math.imul(state, 1103515245) + 12345) >>> 0; return (state >>> 8) % n; };
+      const text = () => ["p", "q", "r", "s", "t", null][pick(6)];
+      const suggestion = () => ([undefined, undefined, "mine", "theirs"] as const)[pick(4)];
+      const blocks: Block[] = Array.from({ length: 4 }, () => ({ mine: text() ?? "m", file: text(), suggestion: suggestion() }));
+      blocks[0] = { mine: "p", file: "q" };
+      const box = await board(blocks);
+      const fallback = (b: Block) => rowOf(b, 0).suggestion ?? (b.mine !== null && b.file === null ? "mine" : b.mine === null ? "theirs" : "both");
+      const standing = new Map<Block, { mine: string | null; file: string | null; decision: string; lost?: boolean }>();
+      const differing = () => blocks.filter((b) => b.mine !== b.file);
+      const decide = (b: Block, decision: string) => standing.set(b, { mine: b.mine, file: b.file, decision });
+      let owed = false;
+      const texts = (b: { mine: string | null; file: string | null }) => JSON.stringify([b.mine, b.file]);
+      let last = blocks.map(texts);
+      const readAgain = () => {
+        const now = blocks.map(texts), alone = (all: string[], key: string) => all.filter((each) => each === key).length === 1;
+        for (const [b, was] of standing) {
+          if (b.mine === b.file) standing.delete(b);
+          else if (texts(b) !== texts(was) || !alone(last, texts(b)) || !alone(now, texts(b))) was.lost = owed = true;
+        }
+        last = now;
+      };
+      for (let step = 0; step < 24; step++) {
+        const action = pick(8), b = blocks[pick(blocks.length)];
+        if (action < 2) await box.type(() => { b.mine = b.file === null ? text() ?? "z" : text(); b.suggestion = suggestion(); });
+        else if (action < 4) await box.write(() => { b.file = b.mine === null ? text() ?? "z" : text(); b.suggestion = suggestion(); });
+        else if (action < 6 && b.mine !== b.file) { const d = pick(2) ? "mine" : "theirs"; box.pick(blocks.indexOf(b), d); decide(b, d); }
+        else if (action === 6 && differing().length) {
+          const at = pick(3);
+          box.everywhere(at === 1 ? 2 : at === 2 ? 3 : 0);
+          for (const each of differing()) if (at) decide(each, at === 1 ? "mine" : "theirs"); else if (each.suggestion) decide(each, each.suggestion);
+        }
+        if (action < 4) readAgain();
+        if (action !== 7 || !differing().length) continue;
+        const answer = await box.press();
+        if (answer === "told") {
+          for (const [each, { lost }] of standing) if (lost) standing.delete(each);
+          owed = false;
+          continue;
+        }
+        expect(owed, `step ${step}: sent before the lost choice was shown`).toBe(false);
+        expect(answer.rows, `step ${step}`).toEqual(Object.fromEntries(differing().map((each) =>
+          [blocks.indexOf(each), standing.get(each)?.decision ?? fallback(each)])));
+        readAgain();
+      }
+      if (differing().length) {
+        const first = await box.press();
+        expect(first === "told" ? await box.press() : first, "a second press always sends").not.toBe("told");
+      }
+      box.dispose();
+    });
+  });
+
+  it.each(["bar", "box"])("GH #1090: Use disk version on the %s gives up the draft of the press, not what is typed after it", async (surface) => {
+    await conflictedDraft();
+    const discard = vi.spyOn(api, "pageDiscard").mockImplementation(async (_session, id) => {
+      version += 1;
+      conflict = false;
+      queueMicrotask(() => host.deliver({ key: PATH, answer: { id, version, took: false, outcome: { kind: "applied" } }, notice: {},
+        page: { version, conflict, risk: false, disk: { kind: "file", rev: disk.rev }, text: { kind: "page", dto: structuredClone(disk.dto) } } }));
+      return null;
+    });
+    const root = document.createElement("div");
+    document.body.appendChild(root);
+    const dispose = render(() => surface === "bar" ? <ConflictBar /> : <PageConflictPanel name="P" path={PATH} />, root);
+    await tick();
+    const useDisk = async () => { (root.querySelector('[data-choice="use-disk"]') as HTMLButtonElement).click(); await tick(); };
+    // A save request is still waiting for its answer when the button is pressed.
+    let release!: () => void;
+    hold = (answer) => { release = answer; };
+    setRaw("p1", "at the press");
+    await vi.advanceTimersByTimeAsync(2_000);
+    await useDisk();
+    setRaw("p1", "typed after the press");
+    hold = null;
+    release();
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect([raw(), isConflicted("P"), discard.mock.calls.length]).toEqual(["typed after the press", true, 0]);
+    expect(toasts().some((t) => /changed meanwhile/.test(t.message))).toBe(true);
+    await useDisk();
+    expect([raw(), isConflicted("P")]).toEqual(["theirs", false]);
+    dispose();
   });
 
   describe("GH #1090: both ways out in the box", () => {

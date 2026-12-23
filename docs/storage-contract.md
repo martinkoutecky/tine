@@ -1753,7 +1753,11 @@ alone cannot authorize retirement. Failed reads keep the input and conflict
 and use the existing observation retry/error path. Comparison is over the
 save serializer's bytes (including Org), never the resolver's block similarity.
 Every live conflict offers Keep mine and Use disk version, on the banner and in
-the review; only that press drops the draft.
+the review; only that press drops the draft, as it is at the press: text typed
+while the window still waits for the host's answer to an earlier save stays, and
+the user is asked to choose again. A row choice the user made is sent only while
+its row shows the two texts it was made for (`src/render/conflictChoices.ts`);
+when one is lost, the next press of Apply sends nothing and says so.
 The window's banner, page review and Conflicts overview follow the host's
 state for all panes and journal feed pages. Retirement itself writes no page;
 existing draft custody and guarded saves still complete normally. Unit cost:

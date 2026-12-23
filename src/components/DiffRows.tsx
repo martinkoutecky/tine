@@ -124,30 +124,6 @@ export function differsOnlyInBlanks(mine: string, theirs: string): boolean {
   return mine !== theirs && text(mine) === text(theirs);
 }
 
-/** What a newly read comparison carries over from the one on screen, by new row
- *  id: the old row it continues, and whether that row still shows the texts the
- *  user saw. Rows pair by equal texts first, in document order, then a changed
- *  row by its place. O(rows + text). */
-export function carryRows(before: DiffRow[], after: DiffRow[]): Map<string, { from: string; same: boolean }> {
-  const texts = ({ kind, mine, theirs, below }: DiffRow) => JSON.stringify([kind, mine?.text, theirs?.text, below]);
-  const waiting = new Map<string, string[]>(), left = new Set<string>();
-  eachRow(before, (row) => {
-    left.add(row.id);
-    const key = texts(row), ids = waiting.get(key);
-    if (ids) ids.push(row.id); else waiting.set(key, [row.id]);
-  });
-  for (const ids of waiting.values()) ids.reverse();
-  const out = new Map<string, { from: string; same: boolean }>(), changed: string[] = [];
-  eachRow(after, (row) => {
-    const from = waiting.get(texts(row))?.pop();
-    if (from === undefined) return void changed.push(row.id);
-    left.delete(from);
-    out.set(row.id, { from, same: true });
-  });
-  for (const id of changed) if (left.has(id)) out.set(id, { from: id, same: false });
-  return out;
-}
-
 /** Human wording for a sync tool's conflict-copy tag: "Sync copy · Jul 5"
  *  instead of the raw tag, which stays available as the tooltip. */
 export function humanizeSideLabel(label: string, now: Date = journalClock.now()): { text: string; title?: string } {
