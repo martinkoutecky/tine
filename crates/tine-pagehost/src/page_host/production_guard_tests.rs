@@ -7,7 +7,9 @@ fn page_temp_checks_directory_and_leaf_independently() {
         let mut f = Fixture::new();
         let page = f.graph.join("a.md");
         let denied = if leaf { &page } else { &f.graph };
-        let result = deny_target_after(denied, 0, || f.host.fs.page_temp("a.md", &text("edit")));
+        let result = deny_target_after(denied, 0, || {
+            f.host.fs.page_temp("a.md", &text("edit"), &[])
+        });
         assert!(result.is_err(), "temp created despite denial at {denied:?}");
         assert_eq!(fs::read(&page).unwrap(), b"A");
         assert_eq!(fs::read_dir(&f.graph).unwrap().count(), 3);
@@ -18,7 +20,7 @@ fn page_temp_checks_directory_and_leaf_independently() {
 fn page_publish_checks_the_leaf_after_preparing_the_temp() {
     let mut f = Fixture::new();
     let page = f.graph.join("a.md");
-    f.host.fs.page_temp("a.md", &text("edit")).unwrap();
+    f.host.fs.page_temp("a.md", &text("edit"), &[]).unwrap();
     let result = deny_target_after(&page, 0, || f.host.fs.page_publish("a.md", Some(b"A")));
     assert!(result.is_err());
     assert_eq!(fs::read(page).unwrap(), b"A");
@@ -206,7 +208,7 @@ fn l9_vanished_root_fails_with_named_reason_and_durable_draft() {
     let error = f
         .host
         .fs
-        .page_temp("a.md", &text("- my existing page edit\n"))
+        .page_temp("a.md", &text("- my existing page edit\n"), &[])
         .unwrap_err();
     assert_eq!(error.operation, Some("GraphRootMoved"));
     assert_ne!(f.save("a.md"), Outcome::Published);
@@ -257,14 +259,14 @@ fn l9_replaced_root_refuses_every_host_graph_io_boundary() {
     ] {
         let mut f = Fixture::new();
         if phase == Phase::PageRename {
-            f.host.fs.page_temp("c.md", &text("input")).unwrap();
+            f.host.fs.page_temp("c.md", &text("input"), &[]).unwrap();
         }
         fs::rename(&f.graph, f.root.path().join("moved")).unwrap();
         fs::create_dir(&f.graph).unwrap();
         fs::write(f.graph.join("a.md"), b"replacement occupant").unwrap();
         let failed = match phase {
             Phase::Read => f.host.fs.read_page("a.md").is_err(),
-            Phase::PageTemp => f.host.fs.page_temp("c.md", &text("input")).is_err(),
+            Phase::PageTemp => f.host.fs.page_temp("c.md", &text("input"), &[]).is_err(),
             Phase::PageRename => f.host.fs.page_publish("c.md", None).is_err(),
             Phase::TrashMove => f
                 .host
@@ -315,10 +317,10 @@ fn l8_02_raw_creation_rules_survive_failure_and_new_input_revokes_them() {
         .fs
         .faults
         .insert(Phase::PageTemp, [io::ErrorKind::Other].into());
-    assert!(f.host.fs.page_temp("c.md", &raw).is_err());
+    assert!(f.host.fs.page_temp("c.md", &raw, &[]).is_err());
     assert_eq!(f.host.fs.page_owner("c.md", &raw, None).unwrap(), None);
     let editor = text("title:: Hidden\n\n- editor\n");
-    f.host.fs.page_temp("c.md", &editor).unwrap();
+    f.host.fs.page_temp("c.md", &editor, &[]).unwrap();
     assert_eq!(
         f.host
             .fs
@@ -369,13 +371,13 @@ fn l8_01_actual_io_rechecks_after_admission_and_after_temp() {
         fs::write(f.graph.join("pages/sub/a.md"), b"old").unwrap();
         f.host.fs.spell("a.md", "pages/sub/a.md");
         if phase == Phase::PageRename {
-            f.host.fs.page_temp("a.md", &text("typed")).unwrap();
+            f.host.fs.page_temp("a.md", &text("typed"), &[]).unwrap();
         }
         fs::rename(f.graph.join("pages/sub"), outside.path().join("sub")).unwrap();
         std::os::unix::fs::symlink(outside.path().join("sub"), f.graph.join("pages/sub")).unwrap();
         let refused = match phase {
             Phase::Read => f.host.fs.read_page("a.md").is_err(),
-            Phase::PageTemp => f.host.fs.page_temp("a.md", &text("typed")).is_err(),
+            Phase::PageTemp => f.host.fs.page_temp("a.md", &text("typed"), &[]).is_err(),
             Phase::PageRename => f.host.fs.page_publish("a.md", Some(b"old")).is_err(),
             Phase::TrashMove => f
                 .host

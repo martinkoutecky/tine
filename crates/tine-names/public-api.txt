@@ -963,7 +963,6 @@ pub fn tine_names::rename::RenameMap::move_file(&mut self, &str, &str)
 pub fn tine_names::rename::RenameMap::move_unwritten(&mut self, &str, &str, core::option::Option<&tine_names::identity::PageId>, &tine_config::Config, impl core::ops::function::Fn(&str) -> bool)
 pub fn tine_names::rename::RenameMap::names(&self) -> impl core::iter::traits::iterator::Iterator<Item = &str>
 pub fn tine_names::rename::RenameMap::new<A: core::convert::AsRef<str>, B: core::convert::Into<alloc::string::String>>(impl core::iter::traits::collect::IntoIterator<Item = (A, B)>, core::option::Option<&tine_config::date::JournalFormat>) -> Self
-pub fn tine_names::rename::RenameMap::settle(&mut self, &[(alloc::string::String, alloc::string::String)])
 pub fn tine_names::rename::RenameMap::spells_file(&self, &str) -> bool
 impl core::clone::Clone for tine_names::rename::RenameMap
 pub fn tine_names::rename::RenameMap::clone(&self) -> tine_names::rename::RenameMap

@@ -4,6 +4,7 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::SystemTime;
 
 use super::platform_step::at;
 use super::regular_file::read_app_text;
@@ -299,7 +300,7 @@ pub static ANDROID_MTIME_RESET_FAILED: std::sync::atomic::AtomicU64 =
 /// `path`'s mtime without opening it (utimensat, the atime untouched): one
 /// FUSE SETATTR on Android shared storage, and no open there.
 #[cfg(target_os = "android")]
-fn set_modified_at(path: &Path, modified: std::time::SystemTime) -> io::Result<()> {
+fn set_modified_at(path: &Path, modified: SystemTime) -> io::Result<()> {
     use std::os::unix::ffi::OsStrExt;
     let since = modified
         .duration_since(std::time::UNIX_EPOCH)
@@ -526,6 +527,19 @@ impl PreparedWrite {
         mode: Mode,
         tag: TempTag,
     ) -> io::Result<Self> {
+        Self::prepare_dated(target, source, mode, tag, None)
+    }
+
+    /// [`Self::prepare`], the temp dated by `date` before its fsync: given
+    /// the modification time the file system gave it, the time it gets
+    /// instead, if any. A file system that takes no time keeps its own.
+    pub fn prepare_dated(
+        target: &Path,
+        source: Source<'_>,
+        mode: Mode,
+        tag: TempTag,
+        date: Option<&dyn Fn(SystemTime) -> Option<SystemTime>>,
+    ) -> io::Result<Self> {
         let options = temp_options(mode)?;
         let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
         let temporary = temp_path(target, seq, tag);
@@ -562,6 +576,12 @@ impl PreparedWrite {
             }
         };
         count_write(written);
+        if let Some(date) = date {
+            let own = file.metadata().and_then(|own| own.modified());
+            if let Some(date) = own.ok().and_then(date) {
+                let _ = file.set_modified(date);
+            }
+        }
         sync_file_handle(&file).map_err(at("fsync temporary file"))?;
         prepared.mine = file.metadata().ok();
         Ok(prepared)
@@ -978,11 +998,7 @@ fn unchanged(mine: &fs::Metadata, entry: &fs::Metadata) -> bool {
 /// listing pairs it with `page` by that name, so a name that would cut
 /// `page`'s stem is never made: `InvalidFilename`, the file stays. Every
 /// name taken: the last `AlreadyExists`.
-fn conflict_copy(
-    displaced: &Path,
-    page: &Path,
-    made: std::time::SystemTime,
-) -> io::Result<PathBuf> {
+fn conflict_copy(displaced: &Path, page: &Path, made: SystemTime) -> io::Result<PathBuf> {
     let dir = page.parent().unwrap_or_else(|| Path::new("."));
     let name = page.file_name().and_then(|s| s.to_str());
     let stamp = utc_stamp(made);
@@ -999,7 +1015,7 @@ fn conflict_copy(
     Err(taken)
 }
 
-fn now() -> std::time::SystemTime {
+fn now() -> SystemTime {
     tine_base::clock::system_now()
 }
 
@@ -1020,7 +1036,7 @@ fn whole_copy_name(name: &str, mark: &str) -> Option<String> {
 }
 
 /// `YYYY-MM-DD HH-MM-SS` of `time` in UTC.
-fn utc_stamp(time: std::time::SystemTime) -> String {
+fn utc_stamp(time: SystemTime) -> String {
     let secs = time
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |since| since.as_secs());

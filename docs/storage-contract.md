@@ -1959,43 +1959,53 @@ needs the user. Wire-only; unit cost: none (nothing persisted). Proof
 `s9_draft_status_names_recovered_and_unsaved_pages`,
 `src/graphDraftStatus.test.tsx`.
 
-**A record goes before a save that would leave an older one behind.** While
-the newest record of a page holds another text than the page, or the text was
-typed before a slow save ended (a step over 1 s; input admitted up to 0.5 s
-after it counts), a due save first writes the page's record (model
-`recordFirst`). The save never waits for a record that cannot be made: with
-draft I/O down or failing for that page, during a stop, or for a page held
-back by a rename, it runs at once, and a kill may then offer the older record
-as before. A page waits for its record only until that is durable or given up.
-Removing vehicles afterwards (older records, one that could not be synced, the
-record of a saved page) holds up neither its save nor any input, however long
-it fails; only another draft write waits for it. There is no lasting slow mode, and an ordinary save (no record, no
-slow step) keeps its two fsyncs. While one disk step is itself blocked nothing
-can be written. Proof `page_host/binding_crash_tests.rs`
+**Was the page saved after this record was made?** Two decisions need that
+answer: whether a save may leave an older record behind, and whether a start may
+save a record's text without asking. The presence of a record does not give it,
+since a record may be impossible to replace or remove. The dates of the two
+files do, and hold when the recovery folder takes no more writes:
+- *At a write.* Each file is dated after the other one's date at that moment. A
+  record is dated after the page files it names, and a page's save after every
+  record of that page. The file system's own time normally is; where it is not
+  (a clock set back, a page dated in the future, a coarse file system), the file
+  gets the other's date plus 2 s before its flush. A copy of a record in another
+  vehicle keeps the record's date.
+- *At a start.* A record whose page still holds the record's base is saved
+  without a question only if the page file is not dated after the record. If it
+  is, that text was put there later (an undo that was saved, a page made again
+  after a deletion), so the record is only offered, as a conflict: its base
+  becomes unknown. The date is the later of the file's modification time and its
+  creation time where the system keeps one, so a file another program replaced
+  counts as later even when it kept an older modification time.
+
+So no save and no input waits for a record to be removed, or for one that cannot
+be made. While the newest record of a page holds another text than the page, or
+the text was typed before a slow save ended (a step over 1 s; input admitted up
+to 0.5 s after it counts), a due save first writes the page's record (model
+`recordFirst`) and waits until it is durable or given up. It runs at once when
+draft I/O is down or failing for that page, during a stop, and for a page held
+back by a rename. What is left of a draft write after its outcome is certain
+(removing vehicles, retrying their sync, copying a retired operation's other
+records) holds up only other draft writes, never a save or input. What needs a
+record of its own fails or waits instead: a block moved between pages is refused
+once the cleanup has failed three times, and newer text on a renamed page's old
+name waits while its rename's record is being replaced. There is no
+lasting slow mode, and an ordinary save (no record, no slow step) keeps its two
+fsyncs and gains no file access. While one disk step is itself blocked nothing
+can be written.
+
+What a wrong date does: a program that gives the page file a later date without
+changing its text causes a question. One that puts the base text back into the
+same file with an older modification time is not seen, and a recreated or
+unlisted recovery folder has no record to date against; the start then acts as
+if nothing was saved since. Proof `page_host/binding_crash_tests.rs`
 `only_text_that_waited_behind_a_slow_save_is_recorded_first`,
 `text_typed_during_a_slow_first_save_is_offered_again`,
-`a_recovery_copy_older_than_the_page_is_not_offered`;
+`a_recovery_copy_older_than_the_page_is_not_offered`,
 `a_page_saves_while_the_recovery_folder_cannot_be_synced`,
 `a_page_saves_while_an_older_recovery_copy_cannot_be_removed`;
-`page_host/binding_attack_tests.rs`
+`page_host/binding_older_record_tests.rs`; `page_host/binding_attack_tests.rs`
 `a_page_with_a_record_still_saves_when_records_cannot_be_written`.
-
-**A linking page in conflict still follows its rename.** The host keeps a
-running rename's name change for each linking page it writes. When such a page
-is in conflict instead, the same rewrite is applied to whichever text the user
-keeps, as an operation of its own, once that text is saved and the rename has
-ended. The rename's plan never read that text, so names are read as they are
-then: a link to a page that exists now, or to a name the rename gave, stays,
-and so does every name under it. A text a planned rewrite would refuse
-(unresolved merge markers, a read-only Org page, too large) is left as it is.
-The rewrite is kept
-in memory only: after a restart the kept text keeps its old links. Proof
-`page_host/binding_crash_tests.rs`
-`a_conflict_on_a_linking_page_kept_mine_still_follows_the_rename`,
-`a_link_to_a_page_that_exists_again_is_not_renamed`,
-`a_link_to_a_new_page_below_the_old_name_is_not_renamed`,
-`a_link_the_rename_already_changed_is_not_changed_again`,
-`a_kept_text_with_merge_markers_is_not_rewritten`.
 
 `page_drafts_retry` re-probes draft I/O in the running host, keeping the
 census and live input, and finishes the cleanup launch skipped. Vehicles

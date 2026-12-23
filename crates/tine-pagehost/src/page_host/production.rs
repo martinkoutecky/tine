@@ -4,6 +4,7 @@
 //! The two physical censuses retain observed bytes and successful metadata
 //! witnesses, not logical drafts. Only drafts::scan selects logical records.
 //! Reconstruct this adapter after a process crash to enumerate actual survivors.
+use super::drafts::Dated;
 use super::driver::BindingIo;
 use super::io::{
     DraftStatus, ErrorKind, HostIo, IoFailure, IoResult, MoveResult, PagePublished, Phase,
@@ -23,16 +24,20 @@ enum Down {
     Unowned,
 }
 
+#[path = "production_dates.rs"]
+mod dates;
 #[path = "production_drafts.rs"]
 mod drafts_dir;
 #[path = "production_guard.rs"]
 mod guard;
+use dates::{page_date, Date};
 pub use drafts_dir::drafts_dir_empty;
 use drafts_dir::list;
 use std::collections::BTreeMap;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 use tine_files::atomic_file::{PreparedWrite, Published};
 use tine_files::directory_durability::{self as durability, DirectoryWitness};
 use tine_files::stamp::FileStamp;
@@ -407,6 +412,11 @@ impl ProductionIo {
             .unwrap_or_else(|| self.drafts.join(name))
     }
 
+    /// When a draft vehicle's records were made (`Dated`).
+    fn record_date(&self, name: &str) -> Option<SystemTime> {
+        fs::metadata(self.draft_path(name)).ok()?.modified().ok()
+    }
+
     /// The custody directory, created with the strict app-data recipe.
     fn custody(&self) -> io::Result<PathBuf> {
         let dir = self.drafts.join(CUSTODY);
@@ -650,12 +660,14 @@ type ChainSync = (Option<io::Result<DirectoryWitness>>, Option<u128>);
 /// A synced temporary file for `path`. The host's writes and syncs are
 /// counted where the transaction's are (`cost_counters`, I-25, Q-P2b-2), by
 /// the shared recipe itself.
-fn temp(path: &Path, bytes: &[u8]) -> io::Result<PreparedWrite> {
-    PreparedWrite::prepare(
+fn temp(path: &Path, bytes: &[u8], date: Date) -> io::Result<PreparedWrite> {
+    let given = |own| date.given(own);
+    PreparedWrite::prepare_dated(
         path,
         tine_files::atomic_file::Source::Bytes(bytes),
         tine_files::atomic_file::Mode::Default,
         tine_files::atomic_file::TempTag::Replace,
+        date.is_set().then_some(&given as _),
     )
 }
 
@@ -909,7 +921,7 @@ impl HostIo for ProductionIo {
         }
     }
 
-    fn page_temp(&mut self, page: &str, bytes: &Text) -> IoResult<()> {
+    fn page_temp(&mut self, page: &str, bytes: &Text, records: &[String]) -> IoResult<()> {
         self.before(super::io::Phase::PageTemp)?;
         self.creation_input(page, bytes);
         let target = self.page_path(page);
@@ -927,7 +939,9 @@ impl HostIo for ProductionIo {
                 Some(bytes),
             );
         }
-        let prepared = temp(&target, bytes).map_err(failure)?;
+        let records = records.iter().map(|name| self.record_date(name));
+        let prepared = temp(&target, bytes, Date::After(records.max().flatten()));
+        let prepared = prepared.map_err(failure)?;
         self.page_temps.insert(page.into(), prepared);
         Ok(())
     }
@@ -1239,7 +1253,7 @@ impl HostIo for ProductionIo {
             return Ok(());
         }
         let dir = self.custody().map_err(failure)?;
-        temp(&dir.join(name), bytes)
+        temp(&dir.join(name), bytes, Date::After(None))
             .and_then(|prepared| prepared.publish(true))
             .and_then(|()| {
                 #[cfg(feature = "test-faults")]
@@ -1306,12 +1320,23 @@ impl HostIo for ProductionIo {
         std::mem::take(&mut self.changes)
     }
 
-    fn draft_temp(&mut self, name: &str, bytes: &[u8]) -> IoResult<()> {
+    fn saved_since(&self, page: &str, record: &str) -> bool {
+        let page = page_date(&self.page_path(page));
+        page.zip(self.record_date(record))
+            .is_some_and(|(page, record)| page > record)
+    }
+
+    fn draft_temp(&mut self, name: &str, bytes: &[u8], dated: &Dated) -> IoResult<()> {
         self.draft_effect(Phase::DraftTemp, Some(name))?;
-        self.draft_temps.insert(
-            name.into(),
-            temp(&self.drafts.join(name), bytes).map_err(failure)?,
-        );
+        let date = match dated {
+            Dated::After(pages) => {
+                let pages = pages.iter().map(|page| page_date(&self.page_path(page)));
+                Date::After(pages.max().flatten())
+            }
+            Dated::As(vehicle) => Date::As(self.record_date(vehicle)),
+        };
+        let prepared = temp(&self.drafts.join(name), bytes, date).map_err(failure)?;
+        self.draft_temps.insert(name.into(), prepared);
         self.draft_payloads.insert(name.into(), bytes.to_vec());
         Ok(())
     }

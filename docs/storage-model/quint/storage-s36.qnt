@@ -110,7 +110,7 @@ module storage {
   pure val RACES: Set[str] = Set("crash", "power")
   // Deliberately broken variants, to show the properties catch losses. "none" is the spec.
   pure val MUTANT: str = "none"
-  // SWEEP-MUTS: {'MRN1': 'base', 'MRN2': 'base', 'MRN3': 'base', 'MRN4': 'base', 'MRN5': 'base', 'MTS': 'base', 'MDT': 'base', 'MC': 'base', 'MC1': 'R1', 'MQ': 'base', 'MLS': 'base', 'MLO': 'base', 'MCL': 'base', 'MX': 'base', 'MST': 'base', 'MWA': 'base', 'MOD': 'base', 'MIS': 'base', 'MDQ': 'base', 'MRB': 'base', 'MRE': 'base', 'MAK': 'base', 'MDO': 'base', 'MBD': 'base', 'MDA': 'base', 'MDE': 'base', 'MDD': 'base', 'MDF': 'base', 'MRD': 'base', 'MPR': 'base', 'MCV': 'base', 'MRF': 'base', 'MEX': 'base', 'MAC': 'base', 'MAN': 'base', 'MAM': 'base', 'MNS': 'base', 'MRH': 'base', 'MNC': 'base', 'MPD': 'base', 'MForgetChoice': 'base', 'MForgetGates': 'base', 'MSkipPrecheck': 'base', 'MSkipPostcheck': 'base', 'MNoResave': 'base', 'MDropRetained': 'base', 'MRejectRetainedSwitch': 'base', 'MForgetTouches': 'base', 'MSkipDecision': 'base', 'MKeepSettled': 'base', 'MDoubleOwner': 'base', 'MUnownedDelete': 'base', 'MOverlapMoves': 'base', 'MSharedChoice': 'base', 'MDropSibling': 'base', 'MDropShared': 'base', 'MRewriteOnFailure': 'base', 'MDropPreimage': 'base', 'MUseLaunchBytes': 'base', 'MTrustFailedWitness': 'base', 'MSkipWitnessDurability': 'base'}
+  // SWEEP-MUTS: {'MRN1': 'base', 'MRN2': 'base', 'MRN3': 'base', 'MRN4': 'base', 'MRN5': 'base', 'MTS': 'base', 'MDT': 'base', 'MC': 'base', 'MC1': 'R1', 'MQ': 'base', 'MLS': 'base', 'MLO': 'base', 'MCL': 'base', 'MX': 'base', 'MST': 'base', 'MWA': 'base', 'MOD': 'base', 'MIS': 'base', 'MDQ': 'base', 'MRB': 'base', 'MLR': 'base', 'MRE': 'base', 'MAK': 'base', 'MDO': 'base', 'MBD': 'base', 'MDA': 'base', 'MDE': 'base', 'MDD': 'base', 'MDF': 'base', 'MRD': 'base', 'MPR': 'base', 'MCV': 'base', 'MRF': 'base', 'MEX': 'base', 'MAC': 'base', 'MAN': 'base', 'MAM': 'base', 'MNS': 'base', 'MRH': 'base', 'MNC': 'base', 'MPD': 'base', 'MForgetChoice': 'base', 'MForgetGates': 'base', 'MSkipPrecheck': 'base', 'MSkipPostcheck': 'base', 'MNoResave': 'base', 'MDropRetained': 'base', 'MRejectRetainedSwitch': 'base', 'MForgetTouches': 'base', 'MSkipDecision': 'base', 'MKeepSettled': 'base', 'MDoubleOwner': 'base', 'MUnownedDelete': 'base', 'MOverlapMoves': 'base', 'MSharedChoice': 'base', 'MDropSibling': 'base', 'MDropShared': 'base', 'MRewriteOnFailure': 'base', 'MDropPreimage': 'base', 'MUseLaunchBytes': 'base', 'MTrustFailedWitness': 'base', 'MSkipWitnessDurability': 'base'}
   // s3.4 additionally tests the isolated C3 mutant in the ordinary sweep.
   // SWEEP-CONTROL: {}
   // TLC bounds (tlc2.py rewrites these three lines).
@@ -164,6 +164,9 @@ module storage {
     pairs: List[Pair],             // pairs with the same admission version share one vehicle
     owners: Set[int],              // 0 is this host; 1 is another claimant of the same namespace
     draftOK: bool,
+    // Pages whose file was written after their newest draft was (the two files' dates tell it), and the part of
+    // that a power cut leaves.
+    later: Set[int], laterStable: Set[int],
     // s3.6: paths whose source witness fails (an error at its file read, fsync, reread or a directory sync).
     // An environment fault: it can come and go, and Tine sees only the failed witness.
     unwitnessed: Set[int]
@@ -410,6 +413,17 @@ module storage {
     obl.filter(o => not(o._1 == k or o._2 == k or (src != k and (o._1 == src or o._4 == k))))
   pure def unrename(r: Set[(int, int)], ks: Set[int]): Set[(int, int)] = r.filter(x => not(ks.contains(x._1) or ks.contains(x._2)))
 
+  // The files' dates after a step: a page's file is written by a rename or another program, its draft by a draft
+  // write; a flushed file keeps its date across a power cut (power itself says which date is left).
+  pure def dated(a: Sys, b: Sys, name: str): Sys = if (name == "power") b else {
+    val recorded = PAGES.filter(p => b.drafts.get(p) != a.drafts.get(p))
+    val written = PAGES.filter(p => b.disk.get(p) != a.disk.get(p) or (name == "rename" and a.job.p == p))
+    val flushed = PAGES.filter(p => b.stable.get(p) != a.stable.get(p)
+      or (name == "dirSync" and a.job.p == p and b.stable.get(p) == b.disk.get(p) and not(RACES.contains("weak"))))
+    val later = a.later.union(written).exclude(recorded).filter(p => b.drafts.get(p).bytes != NONE)
+    { ...b, later: later, laterStable: a.laterStable.union(flushed).intersect(later) }
+  }
+
   // Every step goes through here. It pushes each changed page to the window that shows it, and keeps the
   // ghost. Ghost rule: when a step other than a user action turns a dirty page clean, Tine shows the user its
   // text as saved, so the buffer text becomes the page's promise. On the spec only a Published save does that
@@ -431,7 +445,7 @@ module storage {
         { on: true, held: b.held, ver: b.ver, text: b.buf, obs: b.obs, conf: b.conflict, ack: if (m.on) m.ack else -1, took: m.on and m.took }
       else m })
     all {
-      s' = { ...nsys, mb: mb },
+      s' = { ...dated(s, nsys, name), mb: mb },
       // G: a window's text (received or typed) is seen. A conflict's file bytes are seen only once the user
       // resolves against them (wResolve): shown in the conflict view, they are not yet decided on.
       g' = { ...ng, promise: np, mine: Set(), seen: PAGES.mapBy(p => { val w = nsys.w.get(p)
@@ -447,7 +461,7 @@ module storage {
     s' = { alive: true, claimed: Set(), disk: initDisk, stable: initDisk,
       drafts: PAGES.mapBy(_ => NODRAFT), trash: PAGES.mapBy(_ => Set()), trashStable: PAGES.mapBy(_ => Set()), pages: PAGES.mapBy(_ => NOPAGE), job: NOJOB,
       w: PAGES.mapBy(_ => NOW), mb: PAGES.mapBy(_ => NOMAIL), up: List(), gates: List(),
-      pairs: List(), owners: Set(0), draftOK: true, unwitnessed: Set() },
+      pairs: List(), owners: Set(0), draftOK: true, later: Set(), laterStable: Set(), unwitnessed: Set() },
     g' = { vc: 0, promise: PAGES.mapBy(_ => NOPROMISE), ext: PAGES.mapBy(_ => 0),
       wrote: PAGES.mapBy(_ => Set()), owed: Set(), guard: false,
       seen: PAGES.mapBy(_ => Set()), mine: Set(), opRead: PAGES.mapBy(_ => Set()), removed: PAGES.mapBy(_ => Set()), delDurable: PAGES.mapBy(_ => Set()),
@@ -973,16 +987,20 @@ module storage {
     // A delete the power cut reverted (not durable, path not kept) no longer removed anything: its bytes are back
     // at the path if they were ever durable there, or lost with another program's unflushed write (accepted).
     val nr = PAGES.mapBy(p => if (keep.contains(p)) g.removed.get(p) else g.delDurable.get(p))
-    commit({ ...down(s), disk: nd, stable: nd, trash: nt, trashStable: nt },
+    val later = PAGES.filter(p => if (keep.contains(p)) s.later.contains(p) else s.laterStable.contains(p))
+    commit({ ...down(s), disk: nd, stable: nd, trash: nt, trashStable: nt, later: later, laterStable: later },
       { ...gDown(g), promise: np, removed: nr, delDurable: PAGES.mapBy(p => g.delDurable.get(p).intersect(nr.get(p))) }, "power") }
 
   // Launch (also returning to the graph): every draft becomes its page's buffer, at risk, before anything
   // else touches the page. A restored buffer is a new version. Text typed on an older version is restored with its
-  // unknown base (MRB: rebased onto the disk), so it is never saved until resolved or discarded.
+  // unknown base (MRB: rebased onto the disk), so it is never saved until resolved or discarded. So is a draft whose
+  // page file holds the draft's base but was written after it: that text was saved again later (MLR: ignored).
   def restored: int -> Page = PAGES.mapBy(p => {
       val d = recoveryDraft(s, p)
       if (d.bytes == NONE) NOPAGE
-      else { ...NOPAGE, held: true, buf: d.bytes, base: if (MUTANT == "MRB" and d.base == UNKNOWN) s.disk.get(p) else d.base,
+      else { ...NOPAGE, held: true, buf: d.bytes, base: if (MUTANT == "MRB" and d.base == UNKNOWN) s.disk.get(p)
+               else if (MUTANT != "MLR" and s.later.contains(p) and s.disk.get(p) == d.base and d.bytes != d.base) UNKNOWN
+               else d.base,
              obs: NONE, ver: g.vc + 1 + PAGES.filter(q => q < p and recoveryDraft(s, q).bytes != NONE).size(), risk: true, typed: true } })
   pure def recoveredGates(sys: Sys): List[Gate] = {
     val active = filterPairs(sys.pairs, gatedPair)

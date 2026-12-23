@@ -188,17 +188,6 @@ impl<'a, F: HostIo> Holding<'a, F> {
             .is_some_and(|page| !page.conflict && page.obs.as_ref() == Some(&page.buf))
     }
 
-    /// The key's saved text once nothing more is to come for it: no input,
-    /// no save or draft work, no running operation, no draft left to retire.
-    pub(super) fn at_rest(&self) -> Option<&'a Text> {
-        let page = self.page().filter(|page| page.clean() && !page.conflict)?;
-        let running = self.host.busy(self.key)
-            || self.requested()
-            || self.host.draft_of(self.key).is_some()
-            || self.host.order.touches(&BTreeSet::from([self.key.into()]));
-        (!running).then_some(&page.buf)
-    }
-
     /// [`Self::reported`]'s conflict bit, read from the flag: no buffer compare.
     pub(super) fn in_conflict(&self) -> bool {
         matches!(

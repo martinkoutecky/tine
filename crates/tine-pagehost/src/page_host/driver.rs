@@ -236,9 +236,6 @@ impl<F: BindingIo, C: Clock> State<F, C> {
                 }
             }
         }
-        if let Some(result) = self.relink() {
-            return result;
-        }
         self.progress.poll()
     }
 

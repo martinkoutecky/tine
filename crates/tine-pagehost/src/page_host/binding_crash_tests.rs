@@ -136,6 +136,7 @@ fn crash_worker() {
             type_into(&live, PAGE, &long());
         }
         "rename" => drop(rename(&live.host, &live.store)),
+        _ if action.starts_with("older-") => older::worker(&live, action, cut),
         _ => panic!("unknown action {action}"),
     }
     // Nothing runs, is owed or is drafted: the step is not on this action's
@@ -521,79 +522,6 @@ fn a_failed_replace_that_cannot_undo_leaves_no_second_version() {
     again.host.stop();
 }
 
-/// A rename rewrites a linking page while a window edits it on the version
-/// before: a conflict. Whichever text the user keeps, its links follow the
-/// rename.
-/// `old_again`: a page with the old name exists again by then, so a link to
-/// it stays as the user kept it.
-fn a_linking_page_resolved_after_a_rename(keep_mine: bool, old_again: bool) {
-    let live = graph();
-    live.faults(Phase::PageTemp, 10_000);
-    std::thread::scope(|scope| {
-        let renamed = scope.spawn(|| rename(&live.host, &live.store));
-        until("the rewrite is applied", || {
-            live.host.driver.shared.with_state_for_tests(|state| {
-                (state.progress.host.pages.get(REF))
-                    .is_some_and(|page| page.buf.as_deref() == Some(b"- see [[New]]\n"))
-            })
-        });
-        let (key, page) = live.open(REF);
-        let typed = "- see [[Old]] typed\n";
-        let id = live.submit(&key, typed, page.version - 1, None).unwrap();
-        live.answer(&key, id);
-        clear_faults(&live);
-        live.until_disk(NEW, "- old\n");
-        let mail = {
-            let id = live.id();
-            let generation = live.host.session();
-            (live.host)
-                .open(generation, id, &PageId::from(REF), "r")
-                .unwrap();
-            live.answer(&key, id).page.unwrap()
-        };
-        assert!(mail.conflict, "the stale edit is a conflict");
-        let version = mail.version;
-        let disk = mail.disk.expect("the observed file");
-        if old_again {
-            // Its own save waits for the rename, which waits for the answer.
-            type_into(&live, OLD, "- another page\n");
-        }
-        if keep_mine {
-            let id = live.submit(&key, typed, version, Some(&disk)).unwrap();
-            live.answer(&key, id);
-        } else {
-            let (session, id) = (live.host.session(), live.id());
-            live.host.discard(session, id, &key).unwrap();
-            live.answer(&key, id);
-        }
-        let _ = renamed.join().unwrap();
-    });
-    until("the rename ends", || census(&live.host) == (0, 0));
-    settle();
-    eprintln!("CRASH link, keep_mine {keep_mine}: {:?}", live.disk(REF));
-    assert_eq!(live.root.join(OLD).exists(), old_again);
-    let name = if old_again { "Old" } else { "New" };
-    let typed = if keep_mine { " typed" } else { "" };
-    assert_eq!(live.disk(REF), format!("- see [[{name}]]{typed}\n"));
-    live.host.stop();
-}
-
-#[test]
-fn a_conflict_on_a_linking_page_kept_mine_still_follows_the_rename() {
-    a_linking_page_resolved_after_a_rename(true, false);
-}
-
-#[test]
-fn a_conflict_on_a_linking_page_taken_from_disk_still_follows_the_rename() {
-    a_linking_page_resolved_after_a_rename(false, false);
-}
-
-#[test]
-fn a_link_to_a_page_that_exists_again_is_not_renamed() {
-    a_linking_page_resolved_after_a_rename(true, true);
-    a_linking_page_resolved_after_a_rename(false, true);
-}
-
 /// A slow save of one page holds up another's: the text that waited has a
 /// recovery copy before its own save starts, and a page typed in later, when
 /// saves are quick again, does not.
@@ -642,101 +570,6 @@ fn a_start_that_owns_nothing_leaves_an_unpublished_file() {
     settle();
     assert_eq!(live.disk(name), MINE);
     live.host.stop();
-}
-
-/// `kept` is what stays of a page in conflict with its rename, typed or (for
-/// a text with merge markers) taken from the disk: what its file holds once
-/// the rename has ended. `also`: another page made before the answer,
-/// and whether it is saved by then.
-fn kept_after_a_rename(new: &str, kept: &str, also: Option<(&str, bool)>) -> String {
-    let live = graph();
-    let use_disk = kept.starts_with("<<<<<<<");
-    let target = format!("pages/{}.md", new.replace('/', "%2F"));
-    let pause = |page: Option<&str>| {
-        let paused = page.map(PageKey::from).into_iter().collect();
-        (live.host.driver.shared)
-            .notify(move |state| state.progress.host.paused_for_tests = paused);
-    };
-    live.faults(Phase::PageTemp, 10_000);
-    std::thread::scope(|scope| {
-        let renamed = scope.spawn(|| {
-            let (host, store) = (&live.host, &live.store);
-            replanned(host, store, OLD, &target, &[REF], ("Old", new))
-        });
-        let rewritten = format!("- see [[{new}]]\n");
-        until("the rewrite is applied", || {
-            live.host.driver.shared.with_state_for_tests(|state| {
-                (state.progress.host.pages.get(REF))
-                    .is_some_and(|page| page.buf.as_deref() == Some(rewritten.as_bytes()))
-            })
-        });
-        let (key, page) = live.open(REF);
-        let id = (live.submit(&key, "- see [[Old]] typed\n", page.version - 1, None)).unwrap();
-        live.answer(&key, id);
-        clear_faults(&live);
-        live.until_disk(&target, "- old\n");
-        let mail = {
-            let (generation, id) = (live.host.session(), live.id());
-            let page = PageId::from(REF);
-            live.host.open(generation, id, &page, "r").unwrap();
-            live.answer(&key, id).page.unwrap()
-        };
-        assert!(mail.conflict, "the stale edit is a conflict");
-        if let Some((page, saved)) = also {
-            type_into(&live, page, "- another page\n");
-            if saved {
-                live.until_disk(page, "- another page\n");
-                settle();
-            } else {
-                pause(Some(page));
-            }
-        }
-        let id = if use_disk {
-            live.rewrite_externally(REF, kept);
-            settle();
-            let (session, id) = (live.host.session(), live.id());
-            live.host.discard(session, id, &key).map(|()| id)
-        } else {
-            live.submit(&key, kept, mail.version, mail.disk.as_ref())
-        };
-        live.answer(&key, id.unwrap());
-        let _ = renamed.join().unwrap();
-    });
-    until("the rename ends", || census(&live.host) == (0, 0));
-    settle();
-    let disk = live.disk(REF);
-    pause(None);
-    live.host.stop();
-    disk
-}
-
-/// A text with an unresolved merge in it is the user's to settle: the late
-/// rewrite leaves it as the rename itself would.
-#[test]
-fn a_kept_text_with_merge_markers_is_not_rewritten() {
-    let kept = "<<<<<<< ours\n- see [[Old]]\n=======\n- also [[Old]]\n>>>>>>> theirs\n";
-    assert_eq!(kept_after_a_rename("New", kept, None), kept);
-}
-
-/// Old becomes Old/B: a link the kept text already has to the new name, or
-/// below it, is the rename's own result and is not renamed again.
-#[test]
-fn a_link_the_rename_already_changed_is_not_changed_again() {
-    let kept = "- [[Old/B]] [[Old/B/X]] [[Old]] [[Old/Y]]\n";
-    let want = "- [[Old/B]] [[Old/B/X]] [[Old/B]] [[Old/B/Y]]\n";
-    assert_eq!(kept_after_a_rename("Old/B", kept, None), want);
-}
-
-/// A page made below the old name since the rename is another page: links to
-/// it, and below it, stay; the others follow.
-#[test]
-fn a_link_to_a_new_page_below_the_old_name_is_not_renamed() {
-    let kept = "- [[Old/Child]] [[Old/Child/X]] [[Old]] [[Old/Y]]\n";
-    let want = "- [[Old/Child]] [[Old/Child/X]] [[New]] [[New/Y]]\n";
-    for saved in [true, false] {
-        let also = Some(("pages/Old%2FChild.md", saved));
-        assert_eq!(kept_after_a_rename("New", kept, also), want, "{saved}");
-    }
 }
 
 /// Recovery copies stop working once the first one is written: a page that
@@ -803,3 +636,5 @@ fn a_page_saves_while_an_older_recovery_copy_cannot_be_removed() {
 
 #[path = "binding_attack_tests.rs"]
 mod attack;
+#[path = "binding_older_record_tests.rs"]
+mod older;

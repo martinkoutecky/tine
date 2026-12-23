@@ -624,9 +624,15 @@ fn review_f3_every_retained_effect_uses_backoff_and_missing_sync_only() {
                 .draft_retry_at()
                 .expect("failed effect must schedule its retry");
             assert_eq!(due, p.clock.now_ms() + delay, "{effect}");
+            // The recovered pages save meanwhile; the effect itself waits.
+            for _ in 0..32 {
+                if effect != "representation" || poll(&mut p) == Disposition::Disabled {
+                    break;
+                }
+            }
             let calls = p.host.fs.calls.len();
             for _ in 0..8 {
-                assert_eq!(poll(&mut p), Disposition::Disabled);
+                assert_eq!(poll(&mut p), Disposition::Disabled, "{effect}");
             }
             assert_eq!(
                 p.host.fs.calls.len(),
@@ -1057,7 +1063,7 @@ fn stale_same_bytes_draft_does_not_report_a_new_conflict_before_refresh() {
 }
 
 #[test]
-fn pending_move_keeps_custody_and_answers_after_disk_recovery() {
+fn a_move_whose_record_cannot_be_cleared_fails_and_input_goes_on() {
     let mut p = timed();
     p.with_host(|h| {
         open(h, "a.md");
@@ -1086,11 +1092,33 @@ fn pending_move_keeps_custody_and_answers_after_disk_recovery() {
         time(&p, now * 100);
         poll(&mut p);
     }
+    // The attempt's own cleanup is still owed, and holds up nobody.
     assert!(p.host.worker.is_some());
-    assert!(p.host.applying.is_some());
-    assert!(p.host.receive("a.md").is_none());
-    assert!(p.host.allocator_busy());
+    assert!(p.host.busy("b.md") && !p.host.allocator_busy());
+    assert!(p.host.applying.is_none());
+    for key in ["a.md", "b.md"] {
+        assert!(!p.host.receive(key).unwrap().answer.unwrap().took);
+    }
     assert!(p.notice("b.md").draft_error);
+    // Another move fails at once; typing is taken and saved.
+    p.with_host(|h| {
+        let (source_version, receiver_version) = (h.pages["a.md"].version, h.pages["b.md"].version);
+        let again = RequestKind::Move {
+            receiver: "b.md".into(),
+            source_text: text("source"),
+            receiver_text: text("target"),
+            source_version,
+            receiver_version,
+        };
+        assert_eq!(send(h, "a.md", again), Disposition::Refused);
+        edit(h, "a.md", "typed on");
+    });
+    for now in 16..=60 {
+        time(&p, now * 100);
+        poll(&mut p);
+    }
+    assert!(p.host.worker.is_some());
+    assert_eq!(p.host.fs.files["graph/a.md"].as_ref(), b"typed on");
     p.with_host(|_| ());
     assert!(
         p.notice("b.md").draft_error,
@@ -1103,10 +1131,7 @@ fn pending_move_keeps_custody_and_answers_after_disk_recovery() {
     assert!(p.host.applying.is_none());
     assert!(!p.host.allocator_busy());
     assert!(p.host.lock_ownership.is_empty());
-    for key in ["a.md", "b.md"] {
-        assert!(!p.host.receive(key).unwrap().answer.unwrap().took);
-    }
-    assert_eq!(p.host.pages["a.md"].buf, text("A"));
+    assert_eq!(p.host.pages["a.md"].buf, text("typed on"));
     assert_eq!(p.host.pages["b.md"].buf, text("B"));
     p.with_host(|h| edit(h, "a.md", "healthy retry"));
     time(&p, p.clock.now_ms() + 400);

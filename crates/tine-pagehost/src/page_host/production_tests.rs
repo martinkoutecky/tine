@@ -2090,14 +2090,14 @@ fn new_graph_directory_retry_keeps_the_missing_ancestor_sync_obligation() {
     assert!(f
         .host
         .fs
-        .page_temp(page, &Some(Arc::from(b"draft".as_slice())))
+        .page_temp(page, &Some(Arc::from(b"draft".as_slice())), &[])
         .is_err());
     assert!(parent.exists());
     #[cfg(feature = "test-faults")]
     tine_files::directory_durability::take_synced_directories();
     f.host
         .fs
-        .page_temp(page, &Some(Arc::from(b"draft".as_slice())))
+        .page_temp(page, &Some(Arc::from(b"draft".as_slice())), &[])
         .unwrap();
     #[cfg(feature = "test-faults")]
     assert_eq!(

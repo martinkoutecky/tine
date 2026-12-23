@@ -63,7 +63,7 @@ impl Driver {
                 self.host.busy(&page),
                 "whole retirement lost custody of {page}"
             );
-            assert_eq!(self.host.observe(&page), Disposition::Waiting);
+            assert!(!self.host.holds_up(&page), "retirement holds up {page}");
         }
         self.assert_untouched(&before, "whole retirement busy probes");
     }

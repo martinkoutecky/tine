@@ -105,7 +105,12 @@ impl<F: HostIo> Host<F> {
         } else if self.order.supersedes(key).is_some() {
             // Newer text on a source its pair may still remove: the
             // superseding choice is durable before that text can publish
-            // over the removal, or the save waits for draft I/O.
+            // over the removal, or the save waits for draft I/O. While the
+            // pair moves to a new draft, only the old one counts at a start
+            // until it is removed: a choice beside the new one is not read.
+            if self.worker.as_ref().is_some_and(|w| w.pages.contains(key)) {
+                return Disposition::Waiting;
+            }
             if self.fs.draft_status().unavailable.is_some() || !self.write_superseding(key, &page) {
                 return Disposition::Disabled;
             }
@@ -361,16 +366,19 @@ impl<F: HostIo> Host<F> {
                     }
                 }
             }
-            SavePhase::Temp => match self.fs.page_temp(&key, &job.bytes) {
-                Ok(()) => {
-                    job.phase = SavePhase::Publish;
-                    None
+            SavePhase::Temp => {
+                let records = self.records_of(&key);
+                match self.fs.page_temp(&key, &job.bytes, &records) {
+                    Ok(()) => {
+                        job.phase = SavePhase::Publish;
+                        None
+                    }
+                    Err(e) => {
+                        cause = Some(e);
+                        Some(Outcome::Failed)
+                    }
                 }
-                Err(e) => {
-                    cause = Some(e);
-                    Some(Outcome::Failed)
-                }
-            },
+            }
             // An edit save's base comparison and its rename are one step
             // (`HostIo::page_publish`): no other work runs between them. A
             // known present base is compared there; an absent or unknown one

@@ -455,7 +455,7 @@ mutations = "no_replace::move_file_noreplace=1, rename_replace=1"
 
 [[site]]
 file = "crates/tine-files/src/atomic_file.rs"
-fn = "PreparedWrite::prepare"
+fn = "PreparedWrite::prepare_dated"
 domain = "primitive"
 guard = ""
 test = ""
@@ -961,7 +961,7 @@ guard = ""
 test = ""
 oracle = false
 note = "Shared graph/app-data host helper; containment comes from graph caller check_path. App callers target draft/custody vehicles."
-mutations = "PreparedWrite::prepare=1"
+mutations = "PreparedWrite::prepare_dated=1"
 
 [[site]]
 file = "crates/tine-store/src/publish.rs"

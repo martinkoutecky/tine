@@ -40,18 +40,6 @@ impl Store {
             .find(holds)
     }
 
-    /// Every published page's name and graph path; `None` before the first
-    /// publication, which this never waits for.
-    pub(crate) fn published_pages(&self) -> Option<Vec<(String, String)>> {
-        let snapshot = self.changes.snapshot.read().unwrap().clone()?;
-        let pages = snapshot.names.physical();
-        let named = |path: &PathBuf| {
-            let (_, name) = pages.name_of_path(path)?;
-            Some((name.to_owned(), self.graph.rel_path(path)))
-        };
-        Some(pages.all_paths().filter_map(named).collect())
-    }
-
     /// Whether `entry`, read by path, is the winning claimant of its name
     /// (GH #623 BR3). Delegates ranking to [`tine_names::Claims::is_canonical`]
     /// while the published snapshot matches the current cache generation.

@@ -1,8 +1,7 @@
 use crate::EditKind;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
-use tine_names::rename::RenameMap;
-use tine_names::{FileId, PageId};
+use tine_names::PageId;
 
 /// A page's new content in a [`HostOp`].
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -66,8 +65,6 @@ pub struct HostOp {
     /// instead of parsing them again (PRINCIPLES 3). Hand-built operations
     /// leave it empty. Memory only.
     pub saved: Vec<(PageId, Saved)>,
-    /// The names a rename changes in its linking pages. In memory only.
-    pub(crate) renames: Option<Arc<RenameMap>>,
 }
 
 impl HostOp {
@@ -79,41 +76,6 @@ impl HostOp {
     /// Advance this operation's expected graph revision after a spelling step.
     pub fn advance_view(&mut self, rev: crate::GraphRev) {
         self.view.advance(rev);
-    }
-
-    /// This rename's rewrite of the links in a linking page's bytes, for a
-    /// text its plan did not read; `None` for no rename. The rewrite passes
-    /// the checks of a planned one, and answers `None` where that is refused.
-    /// `held` are the pages the host holds, and whether each has a text: the
-    /// published names can still miss one that was just made, or have one
-    /// that is gone. A link to a page that exists now stays
-    /// ([`RenameMap::settle`]). O(pages + page bytes), no I/O.
-    pub fn relinker(
-        &self,
-        store: &Arc<crate::Store>,
-    ) -> Option<
-        impl Fn(&PageId, &[u8], &BTreeMap<String, bool>) -> Option<Arc<[u8]>> + Send + Sync + 'static,
-    > {
-        let (map, store) = (self.renames.clone()?, Arc::downgrade(store));
-        Some(
-            move |page: &PageId, bytes: &[u8], held: &BTreeMap<String, bool>| {
-                let (store, file) = (store.upgrade()?, page.file());
-                let door = store.write_door();
-                let mut now = door.published_pages()?;
-                now.retain(|(_, path)| held.get(path.as_str()) != Some(&false));
-                let named = |path: &str| door.page_entry(&FileId::from(path.to_owned()), Some(""));
-                for path in held.iter().filter_map(|(path, text)| text.then_some(path)) {
-                    now.extend(named(path).map(|entry| (entry.name, path.clone())));
-                }
-                let mut map = (*map).clone();
-                map.settle(&now);
-                let path = std::path::Path::new(page.as_str());
-                let (new, _) = super::validation::rewrite(bytes, path, &map).ok()?;
-                let pages_dir = &store.config().pages_dir;
-                super::preflight::rewritten(&file, bytes, &new, &map, pages_dir, false).ok()?;
-                Some(new.into())
-            },
-        )
     }
 
     /// Planned creation preconditions for `page`, if any.

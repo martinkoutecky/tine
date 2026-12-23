@@ -396,7 +396,16 @@ impl<'a> PagePlan<'a> {
                     *observed = read;
                     new
                 };
-                rewritten(&file, &old, &new, renames, &config.pages_dir, merge)?;
+                // Reject an unreadable replacement before further native
+                // validation walks; its byte bound is already known.
+                validation::page_bytes(&file, &new)?;
+                if !merge && tine_config::layout::contains(&config.pages_dir, file.as_str()) {
+                    validation::title_identity(&old, &new, Format::from_path(&path), renames)?;
+                }
+                refuse_marker_rewrite(&old, &new, Format::from_path(&path))?;
+                if merge {
+                    refuse_marker_rewrite(&new, &old, Format::from_path(&path))?;
+                }
                 Ok(Prepared {
                     src: file,
                     dst: None,
@@ -508,30 +517,6 @@ impl<'a> PagePlan<'a> {
             }
         }
     }
-}
-
-/// What a page whose links a rename rewrites must pass, `new` being the text
-/// `renames` makes of `old` (for a merge, the survivor's merged text).
-pub(super) fn rewritten(
-    file: &FileId,
-    old: &[u8],
-    new: &[u8],
-    renames: &RenameMap,
-    pages_dir: &str,
-    merge: bool,
-) -> Result<(), Why> {
-    // Reject an unreadable replacement before further native
-    // validation walks; its byte bound is already known.
-    validation::page_bytes(file, new)?;
-    let format = Format::from_path(Path::new(file.as_str()));
-    if !merge && tine_config::layout::contains(pages_dir, file.as_str()) {
-        validation::title_identity(old, new, format, renames)?;
-    }
-    refuse_marker_rewrite(old, new, format)?;
-    if merge {
-        refuse_marker_rewrite(new, old, format)?;
-    }
-    Ok(())
 }
 
 /// Refusal R-VCS-MARKERS for reference rewrites (og 21a, master a8fd4230d).

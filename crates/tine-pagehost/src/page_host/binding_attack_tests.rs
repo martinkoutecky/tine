@@ -5,7 +5,7 @@ use crate::page_host::drafts::{self, Record};
 use crate::page_host::Base;
 
 /// What a process killed at `case` left, not started again.
-fn dead(case: &str) -> tempfile::TempDir {
+pub(super) fn dead(case: &str) -> tempfile::TempDir {
     let scratch = tempfile::tempdir().unwrap();
     let status = Command::new(tine_store::test_binary::own_test_binary())
         .args(["--exact", WORKER])
@@ -40,7 +40,7 @@ pub(super) fn left(files: &[(&str, &[u8])]) -> tempfile::TempDir {
     dir
 }
 
-fn start(dir: tempfile::TempDir) -> Live {
+pub(super) fn start(dir: tempfile::TempDir) -> Live {
     let live = Live::resume(
         dir,
         false,

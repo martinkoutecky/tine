@@ -50,6 +50,8 @@ mod tests;
 #[cfg(test)]
 mod writer_census_tests;
 
+#[cfg(test)]
+use drafts::Dated;
 use drafts::{Record, Stage, Vehicle};
 #[cfg(test)]
 use holding::Logical;
@@ -855,7 +857,7 @@ impl<F: HostIo> Host<F> {
     }
 
     fn allocator_busy(&self) -> bool {
-        self.worker.as_ref().is_some_and(|w| w.allocator)
+        (self.worker.as_ref()).is_some_and(|w| w.allocator && !w.tidies())
     }
 
     /// The rename's effective referrers (STEP3 A-W1, R3/R4): the caller's,
@@ -1073,6 +1075,11 @@ impl<F: HostIo> Host<F> {
             keys.insert(src);
         }
         if let RequestKind::Move { receiver, .. } = &request.kind {
+            // A move needs a record: it fails, as when its own cannot be
+            // written, rather than keep all later input waiting.
+            if (self.worker.as_ref()).is_some_and(|w| w.tidies() && w.failures >= 3) {
+                return self.refuse_move(&request, receiver, Refusal::DraftFailed);
+            }
             if self.busy(receiver) || self.worker.is_some() {
                 return Disposition::Waiting;
             }
@@ -1131,13 +1138,13 @@ impl<F: HostIo> Host<F> {
                 receiver_version,
             } => {
                 let Some(a) = self.pages.get(key).cloned() else {
-                    return self.refuse_move(request, receiver);
+                    return self.refuse_move(request, receiver, Refusal::Stale);
                 };
                 let Some(b) = self.pages.get(receiver).cloned() else {
-                    return self.refuse_move(request, receiver);
+                    return self.refuse_move(request, receiver, Refusal::Stale);
                 };
                 if a.version != *source_version || b.version != *receiver_version {
-                    return self.refuse_move(request, receiver);
+                    return self.refuse_move(request, receiver, Refusal::Stale);
                 }
                 let vd = self.next_version();
                 let vs = vd.checked_add(1).expect("host version exhausted");
@@ -1161,9 +1168,9 @@ impl<F: HostIo> Host<F> {
         Disposition::Applied
     }
 
-    fn refuse_move(&mut self, request: &Request, receiver: &str) -> Disposition {
-        self.refused(request, receiver, Refusal::Stale);
-        self.refused(request, &request.page, Refusal::Stale);
+    fn refuse_move(&mut self, request: &Request, receiver: &str, why: Refusal) -> Disposition {
+        self.refused(request, receiver, why.clone());
+        self.refused(request, &request.page, why);
         self.finish_request(request);
         Disposition::Refused
     }
@@ -1355,6 +1362,7 @@ impl<F: HostIo> Host<F> {
         // page drafts still win. It runs the graph's launch directory pass
         // (`HostIo::graph_launch`), which also witnesses decided sources.
         let skipped = self.adopt_pairing(&scan);
+        let vehicles = logical::newest_vehicles(&scan);
         self.with_locks(&keys, |host| {
             for (key, record) in &scan.logical {
                 if skipped.contains(key) {
@@ -1364,11 +1372,12 @@ impl<F: HostIo> Host<F> {
                     .drafts_recovered
                     .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 host.version = host.next_version();
+                let base = host.recovered_base(key, record, &vehicles[key.as_str()]);
                 host.set_page(
                     key,
                     Some(Page {
                         buf: record.bytes.clone(),
-                        base: record.base.clone(),
+                        base,
                         version: host.version,
                         typed: true,
                         risk: true,
@@ -1440,7 +1449,8 @@ impl<F: HostIo> Host<F> {
                 let mut superseded = vec![];
                 for record in records {
                     let copy = drafts::page_name(&record.page);
-                    tasks.push_back(Vehicle::write(copy.clone(), std::slice::from_ref(record)));
+                    let task = Vehicle::write(copy.clone(), std::slice::from_ref(record));
+                    tasks.push_back(task.copied(name));
                     if record.wseq < logical[&record.page].wseq {
                         superseded.push(Vehicle::remove(copy));
                     }
