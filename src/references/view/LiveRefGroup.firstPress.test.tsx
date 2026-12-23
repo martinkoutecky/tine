@@ -20,6 +20,8 @@ const source = (blocks = [body], more: Partial<PageRead> = {}): PageRead => ({ i
 const press = (el: Element, init: MouseEventInit = {}) => {
   const event = new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0, ...init });
   el.dispatchEvent(event);
+  // A browser moves the focus after a press nobody prevented; jsdom does not.
+  if (!event.defaultPrevented) (document.activeElement as HTMLElement | null)?.blur();
   return event;
 };
 const settle = () => new Promise(resolve => setTimeout(resolve, 20));
@@ -79,6 +81,11 @@ it("a press on a nested row opens that row, and only in the row that was pressed
 
 it.each<[string, (group: ReturnType<typeof mount>) => void]>([
   ["a later press elsewhere", () => { press(document.body); }],
+  ["a scroll", () => { document.body.dispatchEvent(new WheelEvent("wheel", { bubbles: true })); }],
+  ["a drag that selects text", group => {
+    getSelection()!.selectAllChildren(group.content("body"));
+    document.dispatchEvent(new Event("selectionchange"));
+  }],
   ["a later key", () => { document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true })); }],
 ])("%s drops the held press", async (_name, act) => {
   const group = mount("query");
@@ -121,4 +128,35 @@ it("links, modified presses and rows that wait for no page keep the browser's pr
     expect(press(group.content("body")).defaultPrevented).toBe(false);
     expect(editingId()).toBeNull();
   } finally { group.dispose(); }
+});
+
+it.each(["the page arrives", "the page cannot be read"])("a press ends the editing it leaves at once; typing reaches no block before %s", async outcome => {
+  vi.spyOn(document, "hasFocus").mockReturnValue(true); // else the blur reads as the window losing focus
+  const other: BlockDto = { id: "other", raw: "Other", collapsed: false, children: [] };
+  ensurePageLoaded(source([other], { id: "pages/Other.md", name: "Other", title: "Other" }));
+  const root = document.body.appendChild(document.createElement("div"));
+  const dispose = render(() => <LiveRefGroup page="Other" kind="page" format="md" blocks={[other]} stamp="s0" surface="ref" eager />, root);
+  const group = mount("query");
+  const type = () => { // as a browser: a key goes to the element that has the focus
+    const target = document.activeElement ?? document.body;
+    target.dispatchEvent(new KeyboardEvent("keydown", { key: "X", bubbles: true, cancelable: true }));
+    [maybeEditorIn(root), maybeEditorIn(group.root)].find(editor => editor?.element === target)?.type("X");
+  };
+  try {
+    for (const typed of [true, false]) {
+      await vi.waitFor(() => expect(root.querySelector('[data-block-id="other"]:not(.ref-block)')).not.toBeNull());
+      press(root.querySelector('[data-block-id="other"] .block-content')!);
+      expect(document.activeElement).toBe(maybeEditorIn(root, "other")!.element);
+      press(group.content("body"));
+      expect(maybeEditorIn(root)).toBeNull();
+      expect(editingId()).toBeNull();
+      if (typed) type();
+    }
+    await (outcome === "the page arrives" ? group.answer() : group.fail());
+    expect(editingId()).toBe(outcome === "the page arrives" ? "body" : null);
+    type();
+    expect(node("other").raw).toBe("Other");
+    expect(maybeEditorIn(root)).toBeNull();
+    if (outcome === "the page arrives") expect(node("body").raw).toContain("X");
+  } finally { group.dispose(); dispose(); }
 });

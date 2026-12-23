@@ -49,10 +49,11 @@ export function movedPastOutlinePress(e: MouseEvent, x: number, y: number): bool
   return Math.abs(e.clientX - x) > 4 || Math.abs(e.clientY - y) > 4;
 }
 
-/** Take a text press for editing or yield to the control at that point. */
+/** Take a text press for editing or yield to the control at that point. A "copy" is a row without an editor yet:
+ *  the answer is the same, and the browser keeps the press. */
 export function takeTextPress(e: MouseEvent,
-  surface: "outline" | "row-padding" | "mixed-code" | "opening" | "cell" | "nested-cell" | "grid" = "outline"): boolean {
-  if (surface === "mixed-code" ? e.button !== 0 : surface !== "opening" && !primaryPress(e, surface !== "nested-cell")) return false;
+  surface: "outline" | "row-padding" | "mixed-code" | "opening" | "cell" | "nested-cell" | "grid" | "copy" = "outline"): boolean {
+  if (surface === "mixed-code" ? e.button !== 0 : surface !== "opening" && !primaryPress(e, surface !== "nested-cell" && surface !== "copy")) return false;
   const target = e.target as Element | null;
   const host = e.currentTarget as Element;
   // A press that is not in this host's DOM at all still arrives here when a
@@ -67,10 +68,10 @@ export function takeTextPress(e: MouseEvent,
     if (isHTMLElementNode(node) && pressIsOnHorizontalScrollbar(node, e)) return false;
     if (node === host) break;
   }
-  const outline = surface === "outline" || surface === "row-padding";
+  const outline = surface === "outline" || surface === "row-padding" || surface === "copy";
   const results = outline && !e.shiftKey && target?.closest?.(`[${BLOCK_SURFACE_ATTR}]`);
   const inResults = !!results && host.contains(results);
-  const takesDefault = inResults || surface === "cell" || surface === "nested-cell" || surface === "mixed-code";
+  const takesDefault = inResults && surface !== "copy" || surface === "cell" || surface === "nested-cell" || surface === "mixed-code";
   if (takesDefault) e.preventDefault();
   if (takesDefault || surface === "outline") e.stopPropagation();
   return !inResults;

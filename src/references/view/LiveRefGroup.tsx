@@ -5,7 +5,7 @@ import { ownSelectionSurface, takeTextPress, topSelected, bindLiveOutlineSelecti
 import { createGraphResource } from "../../graphResource";
 import { backend, readOr } from "../../interface";
 import { graphOwner, latestOwner } from "../../owned";
-import { admitRead, beginPageHeaderEdit, captureEditIntent, blockPageReadOnly, collapseEpochOf, ensurePageLoaded, formatForBlock, loadedPage, outlineKnown, pinPageNearViewport, sourceFormatForPage, node as docNode, pageOpening, promotePagePreamble, pageInstanceGeneration, noticeChangedResults, editingId, startEditing } from "../../document";
+import { admitRead, beginPageHeaderEdit, captureEditInstance, blockPageReadOnly, collapseEpochOf, ensurePageLoaded, formatForBlock, loadedPage, outlineKnown, pinPageNearViewport, sourceFormatForPage, node as docNode, pageOpening, promotePagePreamble, pageInstanceGeneration, noticeChangedResults, editingId, startEditing } from "../../document";
 import { loadSourcePage } from "../../sourcePage";
 import { Block, BulletOpenContext, CollapseSurfaceContext, EmbedNavExitContext, OutlineScopeContext, RefBlocks, SurfaceContext, detectMacro, AncestorCrumb, BlockList, instanceOwnerOf, renderedClickOffset } from "../../render";
 import { inPageFindOpen, openPageProps } from "../../ui";
@@ -467,23 +467,29 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
   };
   // Until the source page has loaded, a row is a copy without an editor. A press
   // on it opens the live row that takes the copy's place, unless the user has
-  // pressed or typed anything since. A copy that waits for no read keeps the
-  // browser's own press, so its text can still be selected.
+  // pressed, typed, scrolled or selected text since. The browser keeps the press:
+  // it ends the editing the press leaves, whether or not the row opens.
   const [heldPress, setHeldPress] = createSignal<{ row: string; block: BlockDto; offset: number; current: () => boolean }>();
   const holdPress = (event: MouseEvent, row: string, block: BlockDto): void => {
-    if (!readyResource.loading || event.shiftKey || !takeTextPress(event)) return;
-    event.preventDefault(); // as a live row: the editor open elsewhere keeps the focus until this one opens
+    if (!readyResource.loading || !takeTextPress(event, "copy")) return;
     const content = (event.currentTarget as Element).querySelector<HTMLElement>(".block-content");
     const format = sourceFormat();
     const offset = content && format ? renderedClickOffset(content, block.raw, format, event) : null;
-    setHeldPress({ row, block, offset: offset ?? block.raw.length, current: captureEditIntent() });
+    const left = captureEditInstance(); // find in page keeps that edit through the blur
+    setHeldPress({ row, block, offset: offset ?? block.raw.length, current: () => editingId() === null || left() });
   };
   createEffect(() => {
     const press = heldPress(), host = props.geometryHost();
     if (!press || !host) return;
     const doc = documentOf(host), drop = () => { setHeldPress(undefined); };
-    for (const type of ["mousedown", "keydown"]) doc.addEventListener(type, drop, true);
-    onCleanup(() => { for (const type of ["mousedown", "keydown"]) doc.removeEventListener(type, drop, true); });
+    const selected = () => { if (doc.getSelection()?.isCollapsed === false) drop(); };
+    const newer = ["mousedown", "keydown", "wheel", "touchmove"];
+    for (const type of newer) doc.addEventListener(type, drop, { capture: true, passive: true });
+    doc.addEventListener("selectionchange", selected);
+    onCleanup(() => {
+      for (const type of newer) doc.removeEventListener(type, drop, true);
+      doc.removeEventListener("selectionchange", selected);
+    });
     if (readyResource.loading) return;
     untrack(() => {
       drop();
