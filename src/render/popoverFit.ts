@@ -1,5 +1,6 @@
 import { newResizeObserver, requestFrame, viewportOf, windowOf } from "../windowRealm";
 import { isRtlContext } from "../base/dom";
+import { cssInterfaceZoom } from "../prefs/state";
 // **A query-sheet popover always fits the viewport (GH #619).** The popovers are `position:absolute` under their
 // trigger. A long list (the Task value list in the original report, the field chooser) hung off the bottom of
 // the screen, and since the sheet is `position:fixed` nothing could scroll it back: the wheel had nowhere to
@@ -35,6 +36,74 @@ export function placeSheetTop(sentenceTop: number, sentenceBottom: number, sheet
   if (sentenceBottom + sheetHeight <= viewHeight - EDGE) return sentenceBottom;
   if (sentenceTop - sheetHeight >= EDGE) return sentenceTop - sheetHeight;
   return Math.max(EDGE, viewHeight - sheetHeight - EDGE);
+}
+
+/** The part of `el`'s window a floating piece may use: the visual viewport, under the top bar and above the
+ *  mobile editing dock. In viewport pixels. O(1). */
+function visibleBounds(el: Element) {
+  const viewport = viewportOf(el);
+  const visual = viewport.visual;
+  const left = visual?.offsetLeft ?? 0;
+  let top = visual?.offsetTop ?? 0;
+  let bottom = top + (visual?.height ?? viewport.height);
+  const doc = el.ownerDocument;
+  top = Math.max(top, doc.querySelector(".topbar")?.getBoundingClientRect().bottom ?? top);
+  const dock = doc.querySelector(".mobile-keyboard-toolbar")?.getBoundingClientRect();
+  if (dock && dock.height > 0) bottom = Math.min(bottom, dock.top);
+  return { left, right: left + (visual?.width ?? viewport.width), top, bottom };
+}
+
+const MIN_ROOM = 64; // about two rows: less than this on both sides and a list takes the whole visible part
+
+/** Where a `position:fixed` piece stands against `anchor` (viewport pixels), as CSS pixels. It goes below the
+ *  anchor, or above it when only that side (or the larger one) holds `height`, and stays inside the visible
+ *  part of `el`'s window. `tight` says what happens when a side is short: "scroll" returns the `room` the
+ *  piece must be clamped to, "cover" moves a piece that cannot scroll over the anchor, `undefined` leaves it
+ *  alone (a window that grows to fit its popups). `width` and `height` are CSS pixels. O(1). */
+export function floatingPosition(el: Element, anchor: { left: number; top: number; bottom: number },
+  piece: { width: number; height: number; gap: number; tight?: "scroll" | "cover" }) {
+  const zoom = cssInterfaceZoom();
+  const viewport = viewportOf(el);
+  const view = visibleBounds(el);
+  const { tight, gap } = piece;
+  const within = (y: number) => tight ? Math.min(Math.max(y, view.top), view.bottom) : y;
+  const anchorTop = within(anchor.top), anchorBottom = within(anchor.bottom);
+  const below = view.bottom - anchorBottom, above = anchorTop - (tight ? view.top : 0);
+  const { flip } = placePopover(piece.height * zoom, below, above);
+  const left = Math.max(view.left + EDGE, Math.min(anchor.left, view.right - piece.width * zoom - EDGE));
+  const css = (px: number) => `${px / zoom}px`;
+  const style: { left: string; top?: string; bottom?: string } = { left: css(left) };
+  if (flip) style.bottom = css(viewport.height - anchorTop + gap);
+  else style.top = css(anchorBottom + gap);
+  let room: number | null = null;
+  const side = (flip ? above : below) - gap - GAP;
+  if (tight === "scroll") {
+    room = Math.floor(side / zoom);
+    if (side < MIN_ROOM) {
+      delete style.bottom;
+      style.top = css(view.top);
+      room = Math.floor((view.bottom - view.top - GAP) / zoom);
+    }
+  } else if (tight === "cover" && side < piece.height * zoom - gap - GAP) {
+    delete style.bottom;
+    style.top = css(Math.max(view.top, view.bottom - piece.height * zoom));
+  }
+  return { ...style, room };
+}
+
+/** Place a hover tooltip against its parent element, outside any clipping ancestor. A hidden tooltip (no
+ *  size) is left alone. */
+export function fitTooltip(tip: HTMLElement): void {
+  const anchor = tip.parentElement;
+  if (!anchor || !tip.isConnected) return;
+  Object.assign(tip.style, { position: "fixed", left: "0px", top: "0px", right: "auto", bottom: "auto" });
+  const width = tip.offsetWidth, height = tip.offsetHeight;
+  if (!width) return;
+  const box = anchor.getBoundingClientRect();
+  const left = isRtlContext(tip) ? box.right - width * cssInterfaceZoom() : box.left;
+  const at = floatingPosition(anchor, { left, top: box.top, bottom: box.bottom },
+    { width, height: height + 10, gap: 6, tight: "cover" });
+  Object.assign(tip.style, { left: at.left, top: at.top ?? "auto", bottom: at.bottom ?? "auto" });
 }
 
 /** The nearest ancestor that clips and scrolls its content (the bottom sheet on a phone), if any. A popover
