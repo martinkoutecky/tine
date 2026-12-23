@@ -154,6 +154,25 @@ function Capture() {
     queueMicrotask(refit);
   };
 
+  /** End the open editor so that the next one is the kind the setting names. A line half typed in the plain
+   *  text box (native shows a page that answers late) goes on at its caret. Everything else ends here and
+   *  `resumeScratchEditor` opens the first block: other text can read differently in the two editors, so an
+   *  offset in one is no offset in the other. */
+  const replaceEditor = () => {
+    const box = captureEditor(".page-blocks");
+    const id = box?.closest<HTMLElement>("[data-block-id]")?.dataset.blockId;
+    const line = box instanceof HTMLTextAreaElement && box.selectionStart === box.selectionEnd && !box.value.includes("\n")
+      ? { text: box.value, caret: box.selectionStart } : undefined;
+    endEdit("blur");
+    // Compared after the end, which may still store or normalize the text.
+    if (!id || !line || docNode(id)?.raw !== line.text) return;
+    startEditing(id, line.caret, null);
+    // A hidden property line or a bare calculator opener: the new editor shows nothing of it.
+    const next = captureEditor(".page-blocks");
+    const shown = next instanceof HTMLTextAreaElement ? next.value : next?.textContent;
+    if (line.text && !shown) endEdit("blur");
+  };
+
   // --- auto-grow the window to fit its content + any open popup --------------
   // The capture window starts tiny (one line). As you add blocks, wrap lines, or
   // open an autocomplete popup / date picker, paint would overflow the OS window
@@ -221,9 +240,9 @@ function Capture() {
     const result = await readOwned(owner, Promise.all([initCm6EditorSetting().then(loadedEditor), initLinkDefault(), refreshCaptureConfig(owner)]));
     if (result.kind === "stale") return;
     // The editor opened at startup (before the stored CodeMirror choice was
-    // read) or before a Settings change: end that session so the activation
-    // below opens the editor kind the setting names.
-    if (captureEditorIsCm6() !== cm6EditorEnabled()) endEdit("blur");
+    // read) or before a Settings change: replace it with the kind the setting
+    // names.
+    if (captureEditorIsCm6() !== cm6EditorEnabled()) replaceEditor();
     resumeScratchEditor();
     await Promise.resolve();
     const editor = captureEditor(".page-blocks");

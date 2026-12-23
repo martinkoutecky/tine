@@ -689,9 +689,11 @@ impl Book {
                 }
                 _ => false,
             };
+            // Also where the page took the file's layout at this version
+            // (`Host::adopt_read`): the same outline keeps its block ids.
             let submitted = mail.page.as_ref().and_then(|s| {
                 let h = self.versions.get(&page)?.get(&s.version)?;
-                (h.bytes == s.buf).then(|| h.document.clone())
+                Some(h.document.clone())
             });
             let refused = mail
                 .answer

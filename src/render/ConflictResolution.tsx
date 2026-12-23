@@ -30,7 +30,8 @@ import { conflictQueue, journalConflicts, refreshJournalConflicts, refreshSyncCo
 import { open } from "../navigation";
 import { fromFile as fileTarget } from "../names";
 import { ConflictFileRow } from "../components/JournalConflictFileRow";
-import { applyLiveResolution, conflictReason, flushPage, isConflicted, isDirty, isSaving, liveConflictDraft, node, editingId } from "../document";
+import { DiskOrMineChoice } from "../components/DiskOrMineChoice";
+import { applyLiveResolution, flushPage, isConflicted, isDirty, isSaving, liveConflictDraft, node, editingId, resolveConflict } from "../document";
 import {
   DiffRowView,
   collectRows,
@@ -48,6 +49,7 @@ import { listen, newIntersectionObserver, newResizeObserver, windowOf } from "..
 import { claimConflictReview, conflictReviewRequest, pageConflictToResolve } from "../liveConflicts";
 import { conflictForPage } from "../conflictQueue";
 import { createGraphResource } from "../graphResource";
+import { PRE, carryChoices, carryUnfolded } from "./conflictChoices";
 
 function errorDetail(error: unknown): string {
   // Tauri rejects a `Result<T, String>` with the bare string; keep its text.
@@ -221,10 +223,10 @@ export function PageConflictResolution(props: { conflict: ReviewConflict }): JSX
     if (panel) windowOf(panel).requestAnimationFrame(() => panel.scrollIntoView({ block: "start" }));
   });
 
-  // A live conflict re-reviews when a newer refused save observed another disk
-  // revision; every source re-reviews after a refused Apply.
+  // A live conflict re-reviews when the host took newer input or saw the file
+  // change; every source re-reviews after a refused Apply.
   const [readResource, { refetch }] = createGraphResource(
-    () => `${conflict().id}\0${conflict().source === "live-save" ? conflictReason(conflict().page_name)?.observedRev ?? "" : ""}`,
+    () => `${conflict().id}\0${conflict().live?.comparison ?? ""}`,
     () => readDiff(conflict(), () => mounted),
   );
   // readOr: a rejected read degrades to "no comparison" (the panel's own
@@ -232,12 +234,12 @@ export function PageConflictResolution(props: { conflict: ReviewConflict }): JSX
   const read = () => readOr(readResource, undefined, "conflict comparison");
   const diffValue = (): SyncConflictDiff | null => read()?.diff ?? null;
 
-  // Row decisions belong to ONE exact pair of texts: every fresh alignment
-  // restarts from the suggested resolution (no-loss where there is none).
+  // Row decisions belong to ONE exact pair of texts. A fresh alignment starts
+  // from the suggested resolution (no-loss where there is none).
   let alignment: string | undefined;
   createEffect(() => {
     const current = diffValue();
-    if (!current) return;
+    if (!current || conflict().source === "live-save") return;
     const next = `${current.base_rev}\0${current.conflict_rev}`;
     if (alignment !== next) {
       setDecisions(seedSuggestedOrNoLoss(current.rows));
@@ -247,30 +249,58 @@ export function PageConflictResolution(props: { conflict: ReviewConflict }): JSX
     alignment = next;
   });
 
+  // GH #1090: a live review is read again while the user decides (`carryChoices`).
+  // `owed`: a choice the user made was lost. Only a press of Apply settles it,
+  // and that press sends nothing.
+  const [unfolded, setUnfolded] = createSignal<ReadonlySet<string>>(new Set());
+  let shown: SyncConflictDiff | null = null;
+  let chosen = new Set<string>();
+  let owed = false;
+  createEffect(() => {
+    const current = diffValue();
+    if (!current || conflict().source !== "live-save" || current === shown) return;
+    const before = shown;
+    shown = current;
+    if (!before) return void setDecisions(seedSuggestedOrNoLoss(current.rows));
+    const next = carryChoices(before, current, chosen, untrack(decisions));
+    chosen = next.chosen;
+    owed ||= next.lost;
+    setDecisions(next.decisions);
+    if (!chosen.has(PRE)) setPreChoice("union");
+    setUnfolded(carryUnfolded(before.rows, current.rows, untrack(unfolded)));
+    setCursor((at) => Math.min(at, Math.max(0, Object.keys(next.decisions).length - 1)));
+  });
+
   const pending = createMemo(() => collectRows(diffValue()?.rows ?? []));
   const suggestedCount = createMemo(() => countSuggestions(diffValue()?.rows ?? []));
   const rows = createMemo(() => visibleDiffRows(diffValue()?.rows ?? [], showUnchanged()));
-  const setDecision = (id: string, d: MergeDecision) => setDecisions((m) => ({ ...m, [id]: d }));
+  const setDecision = (id: string, d: MergeDecision) => { chosen.add(id); setDecisions((m) => ({ ...m, [id]: d })); };
   const setAll = (d: MergeDecision) => {
     const next: Record<string, MergeDecision> = {};
     // GH #901: a one-sided row has no "both" button; keeping both there means
     // keeping the block, so the active choice stays visible.
     for (const { id, kind } of pending()) next[id] = d === "both" ? noLossDecision(kind) : d;
+    chosen = new Set(Object.keys(next));
+    if (diffValue()?.pre_differs) chosen.add(PRE);
     setDecisions(next);
     setPreChoice(d === "mine" || d === "theirs" ? d : "union");
   };
   const applyAllSuggested = () => {
     const current = diffValue();
-    if (current) setDecisions((prev) => seedSuggestedExceptArtifact(current.rows, { ...prev }));
+    if (!current) return;
+    const next = seedSuggestedExceptArtifact(current.rows, {});
+    for (const id of Object.keys(next)) chosen.add(id);
+    setDecisions((prev) => ({ ...prev, ...next }));
   };
 
   /** Move the highlight to the previous/next row that needs a decision. */
   const step = (delta: number) => {
-    const list = pending();
-    if (!list.length) return;
-    const at = (cursor() + delta + list.length) % list.length;
+    const count = pending().length;
+    if (count) showRow((cursor() + delta + count) % count);
+  };
+  const showRow = (at: number) => {
     setCursor(at);
-    const el = root?.querySelector(`[data-row-id="${CSS.escape(list[at].id)}"]`);
+    const el = root?.querySelector(`[data-row-id="${CSS.escape(pending()[at].id)}"]`);
     el?.scrollIntoView({ block: "center" });
     el?.classList.add("page-conflict-row-focus");
     window.setTimeout(() => el?.classList.remove("page-conflict-row-focus"), 900);
@@ -307,7 +337,7 @@ export function PageConflictResolution(props: { conflict: ReviewConflict }): JSX
 
   const apply = async () => {
     const current = diffValue();
-    if (!current || readResource.loading || busy()) return;
+    if (!current || busy()) return;
     // Plain snapshots only: resolving retires the queue object, which disposes
     // the <Show> that owns `props.conflict`.
     const c = conflict();
@@ -330,10 +360,15 @@ export function PageConflictResolution(props: { conflict: ReviewConflict }): JSX
     setBusy(true);
     try {
       if (source === "live-save") {
-        if (!live || !reviewed || reviewedGeneration === null) return;
+        if (!live || !reviewed || reviewedGeneration === null) return refresh(msg("conflict-resolution-draft-changed"));
         const ed = editingId();
         if (ed && node(ed)?.page === pageName) {
           pushToast(msg("conflict-resolution-finish-the-current-edit-then-apply-this-resolution"), "info");
+          return;
+        }
+        if (owed) {
+          owed = false;
+          pushToast(msg("conflict-resolution-draft-changed"), "info");
           return;
         }
         // The merge is computed natively from the reviewed draft and submitted
@@ -460,6 +495,10 @@ export function PageConflictResolution(props: { conflict: ReviewConflict }): JSX
             <button class="settings-btn" title={t("conflict-resolution-previous-conflict")} onClick={() => step(-1)}>↑</button>
             <button class="settings-btn" title={t("conflict-resolution-next-conflict")} onClick={() => step(1)}>↓</button>
           </Show>
+          <Show when={conflict().source === "live-save"}>
+            <DiskOrMineChoice buttonClass="settings-btn" disabled={busy()}
+              onKeepMine={() => void resolveConflict(conflict().page_name, "mine")} onUseDisk={() => void resolveConflict(conflict().page_name, "disk")} />
+          </Show>
         </span>
       </div>
       <Show when={conflict().source === "live-save" && conflictForPage(conflict().page_path)}>
@@ -501,13 +540,10 @@ export function PageConflictResolution(props: { conflict: ReviewConflict }): JSX
           <Show
             when={!d().blocks_identical || d().pre_differs}
             fallback={
-              <div class="page-conflict-empty">{t("conflict-resolution-the-two-versions-are-identical-nothing-to-decide")}<Show when={conflict().source === "sync-copy"}>{t("conflict-resolution-the-copy-holds-nothing-the-page-lacks")}{" "}
+              <div class="page-conflict-empty">{conflict().source === "live-save" ? t("conflict-resolution-no-block-differs") : t("conflict-resolution-the-two-versions-are-identical-nothing-to-decide")}<Show when={conflict().source === "sync-copy"}>{t("conflict-resolution-the-copy-holds-nothing-the-page-lacks")}{" "}
                   <button class="settings-btn page-conflict-discard-copy" disabled={busy()} onClick={() => void discardIdenticalCopy()}>{t("confirm-discard-copy")}</button>
                 </Show>
                 <Show when={conflict().source === "duplicate-journal"}>{t("conflict-resolution-the-other-file-is-safe-to-trash-above")}</Show>
-                <Show when={conflict().source === "live-save"}>
-                  {t("conflict-resolution-use-disk-version-above-loses-nothing")}
-                </Show>
               </div>
             }
           >
@@ -547,6 +583,8 @@ export function PageConflictResolution(props: { conflict: ReviewConflict }): JSX
                     decisions={decisions()}
                     setDecision={setDecision}
                     fallback="both"
+                    expanded={unfolded().has(item.row.id)}
+                    setExpanded={(id, open) => setUnfolded((ids) => { const next = new Set(ids); if (open) next.add(id); else next.delete(id); return next; })}
                     labels={{ mine: segLabel(labels().mine, t("conflicts-prose-mine-short")), theirs: segLabel(labels().theirs, t("conflicts-prose-theirs-short")) }}
                   />
                 )}
@@ -558,7 +596,7 @@ export function PageConflictResolution(props: { conflict: ReviewConflict }): JSX
                   <select
                     class="page-conflict-preblock-choice"
                     value={preChoice()}
-                    onChange={(e) => setPreChoice(e.currentTarget.value as "mine" | "theirs" | "union")}
+                    onChange={(e) => { chosen.add(PRE); setPreChoice(e.currentTarget.value as "mine" | "theirs" | "union"); }}
                   >
                     <option value="union">{t("conflict-resolution-both-merge")}</option>
                     <option value="mine">{segLabel(labels().mine, t("conflicts-prose-mine"))}</option>
@@ -571,7 +609,7 @@ export function PageConflictResolution(props: { conflict: ReviewConflict }): JSX
               <span class="settings-hint">
                 {markers() ? t("conflict-resolution-applying-writes-the-merged-page-without-any-markers") : conflict().source === "live-save" ? t("conflict-resolution-applying-writes-the-merged-page-only-if-the") : conflict().source === "duplicate-journal" ? t("conflict-resolution-the-other-file-moves-to-the-recoverable-trash") : t("conflict-resolution-the-copy-moves-to-the-recoverable-trash-once")}
               </span>
-              <button class="settings-btn settings-btn-primary" disabled={busy() || readResource.loading} onClick={() => void apply()}>
+              <button class="settings-btn settings-btn-primary" disabled={busy()} onClick={() => void apply()}>
                 {busy() ? t("conflict-resolution-applying") : t("conflict-resolution-apply-resolution")}
               </button>
             </div>

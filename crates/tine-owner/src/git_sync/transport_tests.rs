@@ -655,7 +655,6 @@ fn unsupported_remote_configs_are_refused_without_contacting_them() {
     let f = Fixture::new();
     let before = f.snapshot();
     for url in [
-        "ssh://example.invalid/graph",
         "http://example.invalid/graph",
         "https://user:secret@example.invalid/graph",
         "https://example.invalid/graph?token=secret",
@@ -701,13 +700,11 @@ fn url_rewrites_cannot_bypass_the_validated_fetch_or_push_endpoint() {
             .unwrap()
             .set_str(&format!("url.{sink_url}.{setting}"), &f.url)
             .unwrap();
+        let tip = commit(&f.repo, "- local\n");
         let before = f.snapshot();
-        let outcome = operation().push_upstream(&f.root);
-        assert!(
-            matches!(outcome, Outcome::Refused(_)),
-            "{setting}: {outcome:?}"
-        );
-        assert!(matches!(operation().fetch(&f.root), Outcome::Refused(_)));
+        assert_eq!(operation().push_upstream(&f.root), Outcome::UpToDate);
+        assert_eq!(f.bare.refname_to_id("refs/heads/main").unwrap(), tip);
+        assert_eq!(operation().fetch(&f.root), Outcome::UpToDate);
         assert!(sink.references().unwrap().next().is_none());
         assert_eq!(f.snapshot(), before);
     }
@@ -883,6 +880,38 @@ impl Drop for Server {
         let _ = self.child.kill();
         let _ = self.child.wait();
     }
+}
+
+/// GH #1126: the status text is the same for every TLS failure, so the debug
+/// line names the check, and nothing of the server.
+#[cfg(target_os = "linux")]
+#[test]
+fn an_untrusted_certificate_is_named_in_the_diagnostic_line() {
+    static SEEN: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+    tine_base::diag_line::set_diagnostic_line_sink(|line| {
+        SEEN.lock().unwrap().push(line.to_owned())
+    });
+    let f = Fixture::new();
+    let server = Server::start(&f, "auth", "");
+    track(&f.repo, &server.remote());
+    // No test root: the fixture's private CA is unknown to the system store.
+    let op = Operation::new(
+        Arc::new(NoCredentials),
+        Arc::new(AtomicBool::new(false)),
+        &TransportOptions::default(),
+        &GIT,
+    )
+    .unwrap();
+    assert_eq!(
+        op.fetch(&f.root),
+        Outcome::Network("HTTP connection or TLS verification failed".into())
+    );
+    let seen = SEEN.lock().unwrap();
+    assert!(
+        seen.iter()
+            .any(|line| line == "[tine] git-sync-tls certificate-unknown-issuer"),
+        "{seen:?}"
+    );
 }
 
 #[test]
@@ -1563,3 +1592,6 @@ fn sync_check_measure_25k() {
         );
     }
 }
+
+#[path = "rewrite_tests.rs"]
+mod rewrites;

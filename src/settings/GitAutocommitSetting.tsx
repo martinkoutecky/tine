@@ -160,7 +160,7 @@ export function GitAutocommitSetting(): JSX.Element {
       </Show>
       <div class="settings-value" role="status">
       <Show when={s().remote}>{(remote) => <div data-git-remote={remote().name}>{t("git-settings-remote", { name: remote().name, url: remote().url })}</div>}</Show>
-      <Show when={!s().unusable && s().repository && s().sync_unusable}>{(why) => <div data-git-sync-unusable={why()[0]}>{t("git-settings-sync-unusable", { message: why()[1] })}</div>}</Show>
+      <Show when={!s().unusable && s().repository && s().sync_unusable}>{(why) => <div data-git-sync-unusable={why()[0]}>{why()[1] ? t("git-settings-sync-unusable", { message: why()[1] }) : gitSyncProblem({ code: why()[0] }, undefined)?.text}</div>}</Show>
       <Show when={conversionProblem()}>{(p) => <div role="status" data-git-line-endings>
         {p().text}
         <GitSyncFixes problem={{ ...p(), fixes: p().fixes.filter((fix) => fix !== "sync-now") }} onSignIn={() => setSigningIn(true)} onSyncNow={syncNow} onRepaired={(value) => setStatus(value)} />

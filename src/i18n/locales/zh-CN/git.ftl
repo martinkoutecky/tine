@@ -94,6 +94,7 @@ git-sync-incomplete = Tine 未能完成图谱的更新（{ $message }）。没�
 git-sync-pull-refused = Tine 无法更新 { $path }：{ $message }。未做任何更改。请在 git 中修复，然后点击“立即同步”。
 git-sync-no-upstream = 该分支没有可同步的上游分支。请在 git 中设置，然后点击“立即同步”。
 git-sync-refused = Tine 无法同步此仓库：{ $message }
+git-sync-ssh-address = 远程仓库的地址是 SSH 地址，而 Tine 只通过 HTTPS 同步。请在 git 中将其改为该仓库的 https:// 地址（git remote set-url），然后点击“立即同步”。
 git-sync-pull-stopped = Tine 在 { $path } 处停止更新图谱：{ $message }。部分文件已经更新。请在 git 中修复，然后点击“立即同步”。
 git-sync-other = 同步已停止：{ $message }。请在 git 中修复，然后点击“立即同步”。
 git-sync-other-path = 同步在 { $path } 处停止：{ $message }。部分文件可能已更新。请在 git 中修复，然后点击“立即同步”。

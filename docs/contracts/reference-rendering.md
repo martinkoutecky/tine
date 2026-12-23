@@ -25,6 +25,13 @@ panel's own search, which covers every group (the panel root carries
 chunks, retaining their geometry with the occurrence. Large root lists use the
 ordinary outline windows and model-based reveal/navigation scope.
 
+Until its source page has loaded, a row is a read-only copy. A press on the
+copy's text while that read runs is held: the editor opens on the live row that
+takes the copy's place, unless a newer press, key, scroll, text selection or edit
+came first or the row no longer names that block (`resolveResultRow`). The browser
+keeps the press on a copy, so the editor it leaves closes at once, whether or not
+the row opens; a key typed before the page arrives reaches no block.
+
 Ctrl/Cmd+A after a blank click selects the clicked outline's live roots in
 display order. Each renderer registers its shell and its own blank layout.
 The hit must follow that outline's registrations from the target to the shell.

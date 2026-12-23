@@ -5,7 +5,7 @@ import { ownSelectionSurface, topSelected, bindLiveOutlineSelection, bindOutline
 import { createGraphResource } from "../../graphResource";
 import { backend, readOr } from "../../interface";
 import { graphOwner, latestOwner } from "../../owned";
-import { admitRead, beginPageHeaderEdit, blockPageReadOnly, collapseEpochOf, ensurePageLoaded, formatForBlock, loadedPage, outlineKnown, pinPageNearViewport, sourceFormatForPage, node as docNode, pageOpening, promotePagePreamble, pageInstanceGeneration, noticeChangedResults, editingId, startEditing } from "../../document";
+import { admitRead, beginPageHeaderEdit, captureEditInstance, blockPageReadOnly, collapseEpochOf, ensurePageLoaded, formatForBlock, loadedPage, outlineKnown, pinPageNearViewport, sourceFormatForPage, node as docNode, pageOpening, promotePagePreamble, pageInstanceGeneration, noticeChangedResults, editingId, startEditing } from "../../document";
 import { loadSourcePage } from "../../sourcePage";
 import { Block, BulletOpenContext, CollapseSurfaceContext, EmbedNavExitContext, OutlineScopeContext, RefBlocks, SurfaceContext, detectMacro, AncestorCrumb, BlockList } from "../../render";
 import { inPageFindOpen, openPageProps } from "../../ui";
@@ -20,7 +20,7 @@ import { open, whereOf, observeViewportWindow } from "../../navigation";
 import "./LiveRefGroup.css";
 import { ReservedGroupGeometryContext, reservedGroupHeight } from "../../reservedGroupHeight";
 import { printingOutline, registerOutlineWindow } from "../../navigation/leaf";
-import { useOwnerWindow } from "../../windowRealm";
+import { documentOf, useOwnerWindow } from "../../windowRealm";
 import { queueReferenceCommit, queueReferenceRead } from "../referenceAdmission";
 import { trackRetirementPin } from "../../retirementPins";
 import { CommentSurface } from "../../comments";
@@ -465,6 +465,42 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
       } catch (error) { releasePreamble(); throw error; }
     });
   };
+  // Until the source page has loaded, a row is a copy without an editor. A press
+  // on it opens the live row that takes the copy's place, unless the user has
+  // pressed, typed, scrolled or selected text since. The browser keeps the press:
+  // it ends the editing the press leaves, whether or not the row opens.
+  const [heldPress, setHeldPress] = createSignal<{ row: string; block: BlockDto; openIn: (row: Element) => void; current: () => boolean }>();
+  const holdPress = (row: string, block: BlockDto, openIn: (row: Element) => void): void => {
+    const left = captureEditInstance(); // find in page keeps that edit through the blur
+    setHeldPress({ row, block, openIn, current: () => editingId() === null || left() });
+  };
+  createEffect(() => {
+    const press = heldPress(), host = props.geometryHost();
+    if (!press || !host) return;
+    const doc = documentOf(host), drop = () => { setHeldPress(undefined); };
+    const selected = () => { if (doc.getSelection()?.isCollapsed === false) drop(); };
+    const newer = ["mousedown", "keydown", "wheel", "touchmove"];
+    for (const type of newer) doc.addEventListener(type, drop, { capture: true, passive: true });
+    doc.addEventListener("selectionchange", selected);
+    onCleanup(() => {
+      for (const type of newer) doc.removeEventListener(type, drop, true);
+      doc.removeEventListener("selectionchange", selected);
+    });
+    if (readyResource.loading) return;
+    untrack(() => {
+      drop();
+      const { row, block, openIn, current } = press;
+      if (!current() || !liveRow(row) || !liveResultRow(resultRow(props, block)) || blockPageReadOnly(block.id)) return;
+      // A block can stand twice in one group (a match under another match): open the pressed row's copy.
+      const outermost = (el: Element): Element => {
+        const above = el.parentElement?.closest(".ls-block");
+        return above && host.contains(above) ? outermost(above) : el;
+      };
+      const pressed = [...host.querySelectorAll<HTMLElement>(".ls-block")].find(el =>
+        el.dataset.blockId === block.id && (outermost(el) as HTMLElement).dataset.blockId === row);
+      if (pressed) openIn(pressed);
+    });
+  });
   const grouping = createMemo(() => {
     let ids: readonly string[] = props.blocks.map(liveIdOf);
     const page = props.surface === "embed" && props.wholePage ? sourcePage() : undefined;
@@ -780,11 +816,13 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
                           // Until the source page is loaded the preview shows its
                           // capped copy; edits only ever reach the live block.
                           ? <RefBlocks blocks={[readOnlyRow(d())]} page={props.page} pageKind={props.kind} path={props.path}
-                              sourceFormat={sourceFormat()} readOnly pageBody onOpenBlock={props.onOpenBlock} />
+                              sourceFormat={sourceFormat()} readOnly pageBody onOpenBlock={props.onOpenBlock}
+                              onPress={readyResource.loading ? (block, openIn) => holdPress(id, block, openIn) : undefined} />
                           : <RefBlocks blocks={[readOnlyRow(d())]} page={props.page} pageKind={props.kind} path={props.path}
                               sourceFormat={sourceFormat()} pageBody={props.surface === "embed"} localFolds={props.surface === "embed"}
                               readOnly={!d().page_property && !liveNode(id)}
                               stamp={props.stamp}
+                              onPress={readyResource.loading ? (block, openIn) => holdPress(id, block, openIn) : undefined}
                               onEditPreamble={d().page_preamble ? () => { void editPreamble(d()); } : undefined}
                               onEditPageProperties={(event) => { void editPageProperties(event); }} />}
                     </Show>

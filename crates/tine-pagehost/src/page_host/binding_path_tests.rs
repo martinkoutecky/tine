@@ -188,6 +188,171 @@ fn a_held_page_with_unsaved_input_reads_a_missed_write_and_keeps_the_input() {
     assert_eq!(live.disk(&key), "- typed\n");
 }
 
+/// The page at `rel`, opened on `base`, in conflict: its first block typed to
+/// "typed" while another program wrote `disk`. `crossed`: the host saw the file
+/// change before the typed text reached it, else after it.
+fn conflict_with(rel: &str, base: &str, disk: &str, crossed: bool) -> (Live, PageKey, PageDto) {
+    let live = Live::build(&[(rel, base)], false, tine_store::WatchMode::Notify);
+    deaf(&live);
+    let (key, page) = live.open(rel);
+    live.until_indexed(&key, base);
+    let MailText::Page { dto } = &page.text else {
+        panic!("{page:?}")
+    };
+    let mut draft = (**dto).clone();
+    draft.blocks[0].raw = "typed".into();
+    let observe = || {
+        deliver(&live, &key, disk.as_bytes());
+        let _ = live.store.page(&PageId::from(key.as_str()));
+    };
+    if crossed {
+        observe();
+    } else {
+        live.submits_wait();
+    }
+    let version = send(&live, &key, &draft, page.version, None);
+    if !crossed {
+        observe();
+    }
+    assert!(version > page.version);
+    (live, key, draft)
+}
+
+/// Submit `draft` on `version`; the version the host took it at.
+fn send(live: &Live, key: &str, draft: &PageDto, version: u64, resolve: Option<&DiskToken>) -> u64 {
+    let (id, session) = (live.id(), live.host.session());
+    live.host
+        .submit(
+            session,
+            id,
+            key,
+            draft,
+            version,
+            resolve,
+            &[EditKind::SaveBlock],
+        )
+        .unwrap();
+    live.answer(key, id).answer.unwrap().version
+}
+
+/// The held page's text, conflict and version, once its work has run.
+fn held(live: &Live, key: &str) -> (String, bool, u64) {
+    settle();
+    let state = live.host.driver.shared.state_for_tests();
+    let page = &state.progress.host.pages[key];
+    let text = String::from_utf8(page.buf.as_deref().unwrap().to_vec()).unwrap();
+    (text, page.conflict, page.version)
+}
+
+/// GH #1090: a conflict ends by itself exactly when Keep mine would leave the
+/// file byte for byte as it is, whichever of the typed text and the file
+/// change the host saw first. Otherwise it stays, the review shows a
+/// difference, and Keep mine writes other bytes.
+#[test]
+fn gh1090_a_conflict_ends_exactly_when_keep_mine_would_leave_the_file() {
+    let (md, org, titled) = (
+        ("pages/a.md", "- base\n- parent\n\t- child\n"),
+        ("pages/a.org", "* base\n* parent\n** child\n"),
+        ("pages/a.md", "title:: a\n\n- base\n"),
+    );
+    let ends = true;
+    let cases = [
+        (md, "- typed\n- parent\n\t- child\n", ends),
+        (md, "- typed\n- parent\n  - child\n", ends),
+        (md, "- typed\n- parent\n    - child\n", ends),
+        (md, "- typed\n- parent\n\t- child", ends),
+        (md, "- typed\r\n- parent\r\n\t- child\r\n", ends),
+        (md, "- typed\r\n- parent\n\t- child\n", ends),
+        (md, "\u{feff}- typed\n- parent\n\t- child\n", ends),
+        (md, "\n- typed\n- parent\n\t- child\n", ends),
+        (titled, "title:: a\n- typed\n", ends),
+        (org, "* typed\r\n* parent\r\n** child\r\n", ends),
+        (org, "* typed\n* parent\n** child", ends),
+        (md, "- other\n- parent\n\t- child\n", !ends),
+        (md, "- typed\n\n- parent\n\t- child\n", !ends),
+        (md, "- typed\n- parent\n\t- child\n\n", !ends),
+        (md, "- typed  \n- parent\n\t- child\n", !ends),
+        (md, "- typed\n- parent\n- child\n", !ends),
+        (org, "* typed\n\n* parent\n** child\n", !ends),
+    ];
+    std::thread::scope(|scope| {
+        for ((rel, base), disk, ends) in cases {
+            for crossed in [false, true] {
+                scope.spawn(move || {
+                    let (live, key, draft) = conflict_with(rel, base, disk, crossed);
+                    let (_, conflict, version) = held(&live, &key);
+                    let case = format!("{disk:?} crossed={crossed}");
+                    assert_eq!(conflict, !ends, "{case}");
+                    assert_eq!(live.disk(&key), disk, "{case}: nothing was decided");
+                    if ends {
+                        return;
+                    }
+                    let review = crate::live_conflict::live_conflict_diff(
+                        &live.store,
+                        &key,
+                        &draft,
+                        None,
+                        &[],
+                    )
+                    .unwrap();
+                    assert!(!review.blocks_identical, "{case}: the review shows it");
+                    send(&live, &key, &draft, version, Some(&token(disk)));
+                    let (text, conflict, _) = held(&live, &key);
+                    assert!(!conflict, "{case}");
+                    assert_eq!(live.disk(&key), text, "{case}");
+                    assert_ne!(text, disk, "{case}: Keep mine writes other bytes");
+                });
+            }
+        }
+    });
+}
+
+/// GH #1090: a conflict that ended in the file's own layout changes neither the
+/// window's version nor its block ids, so what the user types on it is an
+/// ordinary save in that layout.
+#[test]
+fn gh1090_typing_across_the_ending_saves_in_the_files_layout() {
+    let (live, key, mut draft) = conflict_with(
+        "pages/a.md",
+        "- base\n- parent\n\t- child\n",
+        "- theirs\n- parent\n\t- child\n",
+        false,
+    );
+    let (_, conflict, version) = held(&live, &key);
+    assert!(conflict);
+    // The watcher misses this one: reading the review has the host look.
+    deliver(&live, &key, b"- typed\n- parent\n  - child\n");
+    crate::live_conflict::live_conflict_diff(&live.store, &key, &draft, None, &[]).unwrap();
+    let mail = live.wait(&key, "the conflict ends", |mail| {
+        mail.page.as_ref().is_some_and(|page| !page.conflict)
+    });
+    let MailText::Page { dto } = mail.page.unwrap().text else {
+        panic!("the page's text")
+    };
+    assert_eq!(dto.blocks[0].id, draft.blocks[0].id);
+    assert_eq!(dto.blocks[1].children[0].id, draft.blocks[1].children[0].id);
+    draft.blocks[0].raw = "typed on".into();
+    send(&live, &key, &draft, version, None);
+    let typed_on = "- typed on\n- parent\n  - child\n";
+    assert_eq!(held(&live, &key).0, typed_on);
+    assert!(!held(&live, &key).1);
+    assert_eq!(live.disk(&key), typed_on);
+}
+
+/// GH #1090: while a conflict stands the draft stays through any number of file
+/// changes the watcher missed.
+#[test]
+fn gh1090_a_standing_conflict_keeps_the_draft() {
+    let (live, key, draft) = conflict_with("pages/a.md", "- base\n", "- theirs\n", true);
+    for disk in ["- typed\n\n", "- typed \n", "- third\n"] {
+        deliver(&live, &key, disk.as_bytes());
+        crate::live_conflict::live_conflict_diff(&live.store, &key, &draft, None, &[]).unwrap();
+        let (text, conflict, _) = held(&live, &key);
+        assert_eq!((text.as_str(), conflict), ("- typed\n", true), "{disk:?}");
+        assert_eq!(live.disk(&key), disk);
+    }
+}
+
 /// GH #863: two surfaces of one held page reading after one missed write
 /// share its owner observation: one publication, and the page stays held.
 #[test]

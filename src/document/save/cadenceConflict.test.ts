@@ -154,6 +154,20 @@ it("an incomplete page header stays unsent without repeated autosave toasts", as
   expect(submittedPages(submit)[0].pre_block).toBe("tags:: new\n");
 });
 
+it("GH #1090: Keep mine for a page header Tine cannot write says why and sends nothing", async () => {
+  loadFeed([{ ...page(), pre_block: "tags:: old\n" }]);
+  const host = await bindTestHost();
+  const submit = await typedAndTaken("my edit");
+  conflict(host, "pages/Note.md", 5, "external");
+  await vi.waitFor(() => expect(isConflicted("Note")).toBe(true));
+  setRaw(beginPageHeaderEdit("Note")!, "tags:");
+  expect(errors()).toHaveLength(0);
+  expect(await resolveConflict("Note", "mine")).toBe(false);
+  expect(errors()).toHaveLength(1);
+  expect(submit).toHaveBeenCalledOnce();
+  expect(isConflicted("Note")).toBe(true);
+});
+
 it("a folded first-root header remains a header on the next edit", async () => {
   loadFeed([{ ...page(), blocks: [{ id: "body", raw: "tags:: old", collapsed: false, children: [] }] }]);
   await bindTestHost();

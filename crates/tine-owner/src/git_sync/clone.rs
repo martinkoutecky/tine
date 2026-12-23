@@ -88,15 +88,7 @@ impl Operation {
                     .map_err(|e| git2::Error::from_str(&e.to_string()))?;
                 owned.metadata = Some(CloneDirectory::new(&root.join(".git"))
                     .map_err(|e| git2::Error::from_str(&e.to_string()))?);
-                // Never allow global insteadOf rules to redirect a token or
-                // escape our HTTPS transport, including during clone.
-                let remote = repo.remote(name, url)?;
-                if remote.url()? != url || remote.pushurl()?.is_some_and(|u| u != url) {
-                    return Err(git2::Error::from_str(
-                        "Clone refuses URL rewrites that change the remote endpoint.",
-                    ));
-                }
-                Ok(remote)
+                remote_at(repo, Some(name), url)
             });
             let cloned = builder.clone(url, root);
             drop(builder);
