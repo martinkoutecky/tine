@@ -126,11 +126,16 @@ export function countConditions(filter: Filter): number {
   return children.reduce((total, child) => total + countConditions(child), 0);
 }
 
-/** Match a retained leaf to its source diagnostic by kind and exact span.
+/** A retained leaf that only adds no condition (`(property)`): kept as written, and no error. */
+export const addsNothing = (query: Query | undefined, leaf: Filter & { kind: "raw" }): boolean =>
+  leaf.diagnostic_kind === "not_applicable" && !diagnosticFor(query, leaf);
+
+/** Match a retained leaf to its source diagnostic by kind and a span inside the leaf's own.
  *  With no spans, only an unambiguous single diagnostic of that kind is shown. */
 export function diagnosticFor(query: Query | undefined, leaf: Filter & { kind: "raw" }): Diagnostic | undefined {
   const candidates = (query?.diagnostics ?? []).filter((d) => d.kind === leaf.diagnostic_kind);
-  if (leaf.span) return candidates.find((d) => d.span?.start === leaf.span?.start && d.span?.end === leaf.span?.end);
+  const { span } = leaf;
+  if (span) return candidates.find((d) => d.span && d.span.start >= span.start && d.span.end <= span.end);
   return candidates.length === 1 && !candidates[0].span ? candidates[0] : undefined;
 }
 

@@ -5,7 +5,8 @@ import { resetStore } from "./document";
 import { doc, setDoc } from "./document/model";
 import { closeInPageFind, inPageFindActiveIndex, inPageFindMatches, openInPageFind, paintInPageFindNow, setInPageFindQuery, stepInPageFind } from "./inpageFind";
 import { replaceActiveInPageFindMatch, replaceAllInPageFindMatches } from "./inpageReplace";
-import { resetPaneLayoutToSingle } from "./navigation/panes";
+import { focusPane, paneRouter, resetPaneLayoutToSingle, splitPane } from "./navigation/panes";
+import { fromRow } from "./names";
 import { AstBody } from "./render/body";
 import { renderedBlockTextCallCountForTests as builds } from "./render/renderedText";
 import { Block } from "./render/BlockView";
@@ -98,6 +99,25 @@ it("the table folds away while Find is open: its extra lines go, and Replace All
     await settled();
     await find("two");
     expect(ids()).toEqual([]);
+  } finally { dispose(); }
+});
+
+it.each(["table", "reference"] as const)("a %s in one pane shows every line of a highlight whose outline is in another", async place => {
+  load(true);
+  const other = splitPane("main")!;
+  paneRouter(other).openPageTarget(fromRow({ name: "Elsewhere", pageKind: "page" }));
+  const { root, dispose } = mount(() => <><main data-pane-id="main"><Block id="a" /></main><main data-pane-id={other}>{places[place]()}</main></>);
+  const at = () => inPageFindMatches().filter(match => match.blockId === "a").map(match => match.scopeId);
+  try {
+    focusPane(other);
+    await find("fish");
+    expect(at()).toEqual([other]);
+    expect(paintInPageFindNow().drawn).toBe(true);
+    expect(root.querySelector(".inpage-find-active-block")!.closest("[data-pane-id]")!.getAttribute("data-pane-id")).toBe(other);
+    await find("cat");
+    expect(at()).toEqual(["main", other, other]);
+    replaceAllInPageFindMatches("X");
+    expect(doc.byId.a.raw).toBe(raw.replace(/cat/g, "X"));
   } finally { dispose(); }
 });
 

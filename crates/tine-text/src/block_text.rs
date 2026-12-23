@@ -156,10 +156,13 @@ pub fn declared_properties(text: &BlockText) -> impl Iterator<Item = (&str, &str
 /// including any author property swallowed by a final Markdown quote (GH #895).
 /// The third argument is the byte of the block at which that value stands: on the
 /// last top-level row of its name, for each identity declaration on its own row.
-/// None when that row does not hold the value as it is read. O(declarations and rows).
+/// None when that row does not hold the value as it is read. The `id` the block shows is
+/// the last one visited, as the value in force of every field is. A `#+id:` line is no row
+/// of the block's own, so it is left out. O(declarations and rows).
 pub fn visit_block_properties<'a>(
     text: &'a BlockText,
     regions: &'a crate::block_regions::BlockRegions,
+    (raw, org): (&str, bool),
     mut visit: impl FnMut(&'a str, &'a str, Option<usize>),
 ) {
     let mut fields = Fields::default();
@@ -183,7 +186,21 @@ pub fn visit_block_properties<'a>(
             rows[slot] = Some(row);
         }
     }
+    let id_row = |row: &Option<&crate::block_regions::Property>, hash: bool| {
+        row.is_some_and(|p| {
+            crate::authored::is_id(&p.key) && crate::authored::hash_row(p, org) == hash
+        })
+    };
+    let shown = regions.shown_id(raw, org);
+    let at = rows.iter().position(|row| row.is_some() && *row == shown);
+    if let (Some(at), Some(last)) = (at, rows.iter().rposition(|row| id_row(row, false))) {
+        fields.rows.swap(at, last);
+        rows.swap(at, last);
+    }
     for ((key, value), row) in fields.rows.into_iter().zip(rows) {
+        if id_row(&row, true) {
+            continue;
+        }
         // The value read keeps the odd spaces the row leaves out of its own.
         let start = row
             .filter(|row| value.trim() == row.value)

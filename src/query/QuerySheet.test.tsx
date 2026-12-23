@@ -181,6 +181,26 @@ it("matches two same-kind raw diagnostics by their distinct spans", () => {
   expect(diagnosticFor(query, { kind: "raw", text: "b", diagnostic_kind: "syntax", span: { start: 5, end: 6 } })?.message).toBe("second");
 });
 
+// The filters and places the core gives for `(and (task TODO) (property))` and `(and (task TODO) (page-tags [2026Plan Old]))`.
+it("draws a form that adds no condition as its text, and says of an unreadable one why it is", () => {
+  const raw = (text: string, diagnostic_kind: string, start: number) =>
+    ({ kind: "raw", text, diagnostic_kind, span: { start, end: start + text.length } }) as unknown as Filter;
+  const row = (leaf: Filter, diagnostics: unknown[] = []) => {
+    const builder = mountBuilder({ kind: "and", items: [taskFilter(["TODO"]), leaf] });
+    builder.setSession(prev => ({ ...prev, query: { ...prev.query, diagnostics: diagnostics as never } }));
+    const text = builder.open().querySelector<HTMLElement>(".qs-raw-text")!;
+    const sentence = [...builder.host.querySelectorAll<HTMLElement>(".qs-seg")].find(el => el.textContent === text.textContent);
+    const seen = { text: text.textContent, red: !!text.closest(".qs-row-raw"), says: text.closest(".qs-row")!.querySelector(".qs-raw-message")?.textContent, title: sentence?.title };
+    builder.dispose();
+    clearTransientLayersForTest();
+    return seen;
+  };
+  expect(row(raw("(property)", "not_applicable", 17))).toEqual({ text: "(property)", red: false, says: undefined, title: "" });
+  const why = "Logseq's reader refuses this collection", list = "(page-tags [2026Plan Old])";
+  expect(row(raw(list, "syntax", 17), [{ kind: "syntax", span: { start: 28, end: 37 }, message: why }]))
+    .toEqual({ text: list, red: true, says: why, title: why });
+});
+
 it("does not commit a property value when its untouched input blurs", () => {
   const host = document.createElement("div");
   document.body.append(host);

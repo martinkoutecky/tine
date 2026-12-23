@@ -50,7 +50,8 @@ never loaded.
 When the source file changes outside Tine during an edit, the editor continues
 only on the same block: its `id::`, or its whole text, stands once in both
 versions, or nothing before it changed and its place holds its own text or, in a
-page of as many blocks, a new one. Otherwise it closes; it never moves to another
+page of as many blocks, a new one. A new text there never continues a block that
+had an `id::`. Otherwise it closes; it never moves to another
 block. A row in Linked References, a block-reference panel or an embed keeps its
 editor while its block keeps its key; a moved block gets it back when the answer
 is read again (`keysIn`, `outlineKnown`).

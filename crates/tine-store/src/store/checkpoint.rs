@@ -183,7 +183,8 @@ const MAGIC: &[u8; 8] = b"TINECKPT";
 // 52: rebuild names: a byte mark at the edge of a page name is no part of it.
 // 53: rebuild projected fields, postings, template names and cached query results;
 // a page that starts with a byte mark reads its first line.
-pub(crate) const FORMAT: u32 = 53;
+// 54: of several `id` rows the one the block shows is projected last.
+pub(crate) const FORMAT: u32 = 54;
 /// The lsdoc release tine-index parses with (`crates/tine-index/Cargo.toml`;
 /// `checkpoint_tests::the_parser_tag_matches_the_lsdoc_pin` keeps them equal).
 pub(crate) const PARSER: &str = "lsdoc v0.5.18";

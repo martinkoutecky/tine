@@ -104,6 +104,31 @@ it("a page keeps its newest 4,096 outlines, and one an undo came back to counts 
   expect(known.at(-1)).toBe("s8000");
 });
 
+it("a block edited through 5,000 outside texts keeps the newest 4,096 outlines, each written once; an eviction keeps 16", () => {
+  ensurePageLoaded(source("s0"));
+  const writes = [vi.spyOn(Set.prototype, "add"), vi.spyOn(Map.prototype, "set")];
+  for (let i = 1; i <= 5000; i++) recordOutline("Source", `s${i}`, false, ["b"]);
+  expect(writes.reduce((sum, { mock }) => sum + mock.calls.length, 0)).toBeLessThan(5000 * 8);
+  writes.forEach(spy => spy.mockRestore());
+  const known = (key: string) => Array.from({ length: 5001 }, (_, i) => `s${i}`).filter(stamp => outlineKnown("Source", stamp, key));
+  expect(known("b")).toHaveLength(4097); // and the one shown
+  expect(known("a")).toEqual(["s5000"]);
+  evict();
+  expect(known("b")).toHaveLength(17);
+});
+
+it("a block names only the outlines since its editor opened on it", () => {
+  ensurePageLoaded(source("s0"));
+  recordOutline("Source", "s1", false);
+  recordOutline("Source", "s2", false, ["b"]);
+  recordOutline("Source", "s3", false, ["b", "a"]);
+  const known = (key: string) => ["s0", "s1", "s2", "s3"].filter(stamp => outlineKnown("Source", stamp, key));
+  expect(known("b")).toEqual(["s1", "s2", "s3"]);
+  expect(known("a")).toEqual(["s2", "s3"]);
+  recordOutline("Source", "s4", false, ["a"]);
+  expect(["s1", "s2", "s3", "s4"].filter(stamp => outlineKnown("Source", stamp, "b"))).toEqual(["s4"]);
+});
+
 it("equal bytes under other keys replace the page: its new rows act, its old ones do not", () => {
   ensurePageLoaded(source("s0"));
   ensurePageLoaded({ ...source("s0", [block("c", "TODO alpha"), block("d", "TODO beta")]), stamp: "rekeyed" });

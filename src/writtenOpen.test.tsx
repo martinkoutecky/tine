@@ -259,6 +259,29 @@ it.each([["2026_11_04", title], ["2026-11-04", title], ["2026-11-08", "Nov 8th, 
     expect(saved.mock.calls.at(-1)![0]).toEqual(["Keep Spelling"]);
   });
 
+it("the star and the menu take no click until the names tell that the page is a favorite under its alias", async () => {
+  const { root, saved } = await fixture("Al", { cold: true });
+  current().openPageTarget(fromFile("pages/Owner.md", "Owner", "page"));
+  await vi.waitFor(() => expect(root.querySelector(".fav-star")).not.toBeNull());
+  const star = () => root.querySelector<HTMLButtonElement>(".fav-star")!;
+  const item = async () => {
+    setContextMenu({ x: 1, y: 1, kind: "page", name: "Owner", pageKind: "page" } as never); await settle();
+    return [...document.querySelectorAll<HTMLButtonElement>(".ctx-item")].find(el => /favorites/i.test(el.textContent!))!;
+  };
+  star().click();
+  expect(await item()).toBeUndefined();
+  setContextMenu(null as never);
+  expect(favorites().map(f => f.name)).toEqual(["Al", "Keep Spelling"]);
+  cleanup.push(createRoot(dispose => { installNameIndex(); return dispose; }));
+  await settle();
+  expect(star().classList.contains("active")).toBe(true);
+  expect((await item()).textContent).toMatch(/remove/i);
+  setContextMenu(null as never);
+  star().click(); await settle();
+  expect(favorites().map(f => f.name)).toEqual(["Keep Spelling"]);
+  expect(saved).toHaveBeenCalledTimes(1);
+});
+
 describe("a sidebar row is marked while its page is shown", () => {
   const marked = (root: Element) => [...root.querySelectorAll<HTMLElement>("#sidebar-favorites-list .nav-page.active, #sidebar-recent-list .nav-page.active")]
     .map(row => row.textContent!.trim().replace(/^⭐\s*/, ""));

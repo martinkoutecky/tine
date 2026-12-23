@@ -605,8 +605,9 @@ impl<'a> OgParse<'a> {
         let form: Vec<_> = self.toks[at..self.pos].iter().map(|t| &t.tok).collect();
         let bare = match form[..] {
             [Tok::LParen, _, Tok::RParen] if depth > 0 => true,
-            [Tok::LParen, Tok::Word(head), ref args @ ..] if args.len() < 3 => {
-                head.eq_ignore_ascii_case("sample") && !args.contains(&&Tok::LParen)
+            [Tok::LParen, Tok::Word(head), ref args @ ..] => {
+                let args = args.strip_suffix(&[&Tok::RParen]).unwrap_or(args);
+                head.eq_ignore_ascii_case("sample") && args.len() < 2 && args != [&Tok::LParen]
             }
             _ => false,
         };
@@ -666,11 +667,13 @@ impl<'a> OgParse<'a> {
             self.diagnose(DiagnosticKind::Depth, "the query nests too deeply", span);
             return self.unread(at, told, depth);
         }
-        let view = self.view.clone();
-        self.form(depth).unwrap_or_else(|| {
-            self.view = view;
-            self.unread(at, told, depth)
-        })
+        (self.form(depth)).unwrap_or_else(|| self.unread(at, told, depth))
+    }
+
+    /// Nothing is left of the form being read. A directive asks before it sets
+    /// the view, so a refused one leaves the view as it was.
+    fn ends(&self) -> Option<()> {
+        matches!(self.peek(), None | Some(Tok::RParen)).then_some(())
     }
 
     fn form(&mut self, depth: usize) -> Option<Filter> {
@@ -704,11 +707,8 @@ impl<'a> OgParse<'a> {
                 self.pos += 1;
                 let filter = self.head(&head, open, depth)?;
                 // Arguments the head did not read are not conditions beside it.
-                match self.peek() {
-                    Some(Tok::RParen) => self.pos += 1,
-                    Some(_) => return None,
-                    None => {}
-                }
+                self.ends()?;
+                self.pos += usize::from(self.peek().is_some());
                 Some(filter)
             }
             Tok::RParen | Tok::InvalidString => None,
@@ -838,7 +838,9 @@ impl<'a> OgParse<'a> {
             }
             "sample" => {
                 // OG `build-sample` (`query_dsl.cljs:327-332`) only reads an integer.
-                self.view.sample = Some(self.name()?.trim().parse().ok()?);
+                let count = self.name()?.trim().parse().ok()?;
+                self.ends()?;
+                self.view.sample = Some(count);
                 Filter::True
             }
             "sort-by" => {
@@ -850,6 +852,7 @@ impl<'a> OgParse<'a> {
                     Some(d) if d.trim_start_matches(':') == "asc" => SortDir::Asc,
                     _ => SortDir::Desc,
                 };
+                self.ends()?;
                 self.view.sort = vec![(Field::new(field), dir)];
                 Filter::True
             }
@@ -865,11 +868,13 @@ impl<'a> OgParse<'a> {
                     },
                     None => (Field::new(""), AggFn::Count),
                 };
+                self.ends()?;
                 self.view.aggregates = vec![pair];
                 Filter::True
             }
             "group-by" => {
                 let field = self.name().unwrap_or_else(|| "page".to_string());
+                self.ends()?;
                 self.view.group_by = Some(Field::new(field));
                 Filter::True
             }

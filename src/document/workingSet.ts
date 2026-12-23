@@ -206,11 +206,11 @@ function hostPageText(name: string, dto: PageDto | null, path?: string | null): 
 
 type CarriedEditor = { context: ReturnType<typeof captureHistoryEditorContext>; key: string | null; first: boolean; same: string[] };
 
-/** Which key loaded block `id` has in `dto`, a text read from outside: where its `id::`, or without one its whole text,
- *  stands once in both outlines; else its own place, when nothing before it changed and the text there is its own, or
- *  a new one that took its place in a page of as many blocks. Null: not proven, so no caller may take a block near
- *  it. One walk of the page, then O(blocks) without the store for each id. */
-function keysIn(dto: PageDto): (id: string) => string | null {
+/** Which key each loaded block of `ids` has in `dto`, a text read from outside: where its `id::`, or without one its
+ *  whole text, stands once in both outlines; else its own place, when nothing before it changed and the text there is its
+ *  own, or, for a block without an `id::`, a new one that took its place in a page of as many blocks. Null: not proven, so
+ *  no caller may take a block near it. One walk of both outlines, whatever the number of `ids`. */
+function keysIn(dto: PageDto, ids: readonly string[]): (string | null)[] {
   type Line = { id: string; raw: string; depth: number };
   const old: Line[] = [], now: Line[] = [], format = dto.format ?? "md";
   const shown = (key: string, depth: number) => {
@@ -221,16 +221,27 @@ function keysIn(dto: PageDto): (id: string) => string | null {
   const read = ({ id, raw, children }: BlockDto, depth: number) => { now.push({ id, raw, depth }); children.forEach((child) => read(child, depth + 1)); };
   loadedPage(dto.name)!.roots.forEach((key) => shown(key, 0));
   dto.blocks.forEach((block) => read(block, 0));
-  return (id) => {
-    const at = old.findIndex((line) => line.id === id), there = now[at];
-    if (at < 0) return null;
-    const { raw, depth } = old[at], own = existingBlockId(raw, format);
-    const same = (line: Line) => own ? line.raw.includes(own) && existingBlockId(line.raw, format) === own : line.raw === raw;
-    const found = now.filter(same);
-    if (found.length === 1 && old.filter(same).length === 1) return found[0].id;
-    return there?.depth === depth && old.slice(0, at).every((line, i) => line.raw === now[i].raw && line.depth === now[i].depth)
-      && (there.raw === raw || !found.length && now.length === old.length && !old.some((line) => line.raw === there.raw)) ? there.id : null;
+  const own = ids.map((id) => existingBlockId(doc.byId[id].raw, format)), byId = own.some(Boolean);
+  const name = (raw: string) => { const id = byId && existingBlockId(raw, format); return id ? `id ${id}` : `text ${raw}`; };
+  const names = ids.map((id) => name(doc.byId[id].raw)), wanted = new Set(names);
+  /** The key under each wanted name; null when it stands there twice. */
+  const stand = (lines: Line[]) => {
+    const at = new Map<string, string | null>();
+    for (const { id, raw } of lines) { const key = name(raw); if (wanted.has(key)) at.set(key, at.has(key) ? null : id); }
+    return at;
   };
+  const was = stand(old), is = stand(now), places = new Map(old.map(({ id }, at) => [id, at]));
+  let same = 0;
+  while (same < old.length && old[same].raw === now[same]?.raw && old[same].depth === now[same].depth) same++;
+  // Only the first line that differs can hold a new text in place, so this search runs once at most.
+  const taken = ({ raw }: Line) => { const id = existingBlockId(raw, format); return old.some((line) => line.raw === raw || !!id && line.raw.includes(id) && existingBlockId(line.raw, format) === id); };
+  return ids.map((id, i) => {
+    const at = places.get(id), found = is.get(names[i]);
+    if (at === undefined) return null;
+    if (found && was.get(names[i])) return found;
+    return at < same || at === same && now[at]?.depth === old[at].depth && !own[i] && found === undefined
+      && now.length === old.length && !taken(now[at]) ? now[at].id : null;
+  });
 }
 
 /** The open editor on loaded page `dto.name`, its block's key in `dto`, and which of that block
@@ -239,9 +250,10 @@ function editorOnPage(dto: PageDto & { id?: string }): CarriedEditor | null {
   const id = editingId(), page = loadedPage(dto.name);
   if (!id || !page || doc.byId[id]?.page !== dto.name) return null;
   // Null without a mounted editor surface (no caret to keep): reopen at the start.
-  const keyIn = keysIn(dto), same: string[] = [];
-  for (let up: string | null = id; up; up = doc.byId[up].parent) if (keyIn(up) === up) same.push(up);
-  return { context: captureHistoryEditorContext(), key: keyIn(id), first: page.roots[0] === id, same };
+  const path: string[] = [];
+  for (let up: string | null = id; up; up = doc.byId[up].parent) path.push(up);
+  const keys = keysIn(dto, path);
+  return { context: captureHistoryEditorContext(), key: keys[0], first: page.roots[0] === id, same: path.filter((up, i) => keys[i] === up) };
 }
 
 /** Reopen a carried editor in replaced page `dto`, on its own block only; the

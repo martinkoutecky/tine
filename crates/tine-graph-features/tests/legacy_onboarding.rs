@@ -233,6 +233,7 @@ fn guide_explains_margin_comments() {
         "short quote inside that same thread",
         "deletes that comment and its replies",
         "**Ctrl/Cmd+Z** restores them together",
+        "**Find in page** shows them again too when it reaches a comment",
     ] {
         assert!(
             tips.markdown.contains(workflow),

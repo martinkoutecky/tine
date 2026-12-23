@@ -114,7 +114,9 @@ the window writes the text the core writes (`src/editor/rowDoors.test.ts`).
 A field of a block is every top-level property line with the same core
 property-key identity, and its value is the last of those lines
 (`BlockRegions::declares`); of several `id` lines it is the first that is not blank,
-also when a query sorts, groups or totals by `id`. A cell, a panel and the CLI all edit it alike:
+else the first, also when a query sorts, groups or totals by `id`. The core projects
+that line last (`visit_block_properties`), so a reader takes the last value of any
+name; a `#+id:` line is no `id` and is not projected. A cell, a panel and the CLI all edit it alike:
 setting a new value refills every line in place, setting the shown value writes
 nothing, and clearing removes every line. A same-named line inside a quote, a
 list item, a box or code stays. `id` lines are never merged into one; a cell edits

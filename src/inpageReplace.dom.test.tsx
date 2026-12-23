@@ -1504,10 +1504,11 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
     expect(read.filter(([key]) => key === "key")).toEqual([["key", "cat 2"]]);
     const id = blockRegions(raw, format)!.id!;
     expect(raw.slice(...id.value_range)).toBe("cat one");
-    // Each declaration starts on its own row, in the order written.
+    // Each declaration starts on its own row; the one the block shows is read last, as the value in force of any key is.
     const ids = blockRegions(raw, format)!.properties.filter(row => row.key === "id").map(row => row.value_range[0]);
-    expect(starts.filter((_, i) => renderedProperties(blocks, format)[i][0] === "id")).toEqual(ids);
-    expect(ids).toContain(id.value_range[0]);
+    const idStarts = starts.filter((_, i) => renderedProperties(blocks, format)[i][0] === "id");
+    expect([...idStarts].sort((a, b) => a! - b!)).toEqual(ids);
+    expect(idStarts.at(-1)).toBe(id.value_range[0]);
   });
 
   it("does not take an annotation's image caption for the word drawn beside it", async () => {

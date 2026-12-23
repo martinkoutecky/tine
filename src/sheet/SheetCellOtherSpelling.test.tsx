@@ -90,6 +90,33 @@ function expectWritten(id: string, raw: string, undoBefore: string | null) {
   expect(toasts().filter((t) => t.kind === "error")).toEqual([]);
 }
 
+describe("the cell of an `id` column shows the block's id and edits that row", () => {
+  const md = (...rows: string[]) => ["TODO first", ...rows].join("\n");
+  const org = (...ids: string[]) => ["TODO first", ":PROPERTIES:", ...ids.map(id => `:id: ${id}`), ":END:"].join("\n");
+  it.each([
+    ["md", md("id:: ", "id:: a1"), "a1", md("id:: ", "id:: new")],
+    ["md", md("id::   ", "ID:: a1", "id:: b2"), "a1", md("id::   ", "ID:: new", "id:: b2")],
+    ["md", md("id:: a1", "id:: b2"), "a1", md("id:: new", "id:: b2")],
+    ["md", md("owner:: Ada", "#+id: z", "id:: a1"), "a1", md("owner:: Ada", "#+id: z", "id:: new")],
+    ["md", md("id:: ", "id:: "), "", md("id:: new", "id:: ")],
+    ["md", md("owner:: Ada", "#+id: z"), "", null],
+    ["org", org("", "a1"), "a1", org("", "new")],
+    ["org", org("a1", "b2"), "a1", org("new", "b2")],
+  ] as const)("%s %j", (format, raw, shown, edited) => {
+    const view = format === "md" ? "Table\ntine.view:: table\ntine.fields:: id=text"
+      : "Table\n:PROPERTIES:\n:tine.view: table\n:tine.fields: id=text\n:END:";
+    load({ table: node("table", view, null, ["r1"]), r1: node("r1", raw, "table") }, "table", format);
+    const { root, dispose } = mount(() => <Block id="table" />);
+    try {
+      expect(cell(root, 0, "prop:id").textContent!.replace("⋮", "").trim()).toBe(shown);
+      if (edited === null) return;
+      typeInto(root, cell(root, 0, "prop:id"), "new");
+      expect(doc.byId.r1.raw).toBe(edited);
+      expect(cell(root, 0, "prop:id").textContent!.replace("⋮", "").trim()).toBe("new");
+    } finally { dispose(); }
+  });
+});
+
 describe("cells read the last value and update every matching property", () => {
   it.each([["\n"], ["\r\n"]])("typing in a Ready text column beside `ready:: false` (newline %j)", (nl) => {
     const raw = `Row${nl}ready:: false`;

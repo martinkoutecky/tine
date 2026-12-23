@@ -71,6 +71,16 @@ for (const [width, popup] of views.slice(1)) {
     expect(document.activeElement?.id).toBe("box");
   });
 }
+it("the popup Find opened goes when the next hit is a query result", async () => {
+  mount(390, false);
+  document.querySelector("main")!.insertAdjacentHTML("beforeend", '<div data-inpage-find-surface="row">queryword</div>');
+  document.getElementById("box")!.focus();
+  openInPageFind(); setInPageFindQuery("Needle one");
+  await vi.waitFor(() => expect(popups()).toBe(1));
+  setInPageFindQuery("queryword"); await settle();
+  expect(popups()).toBe(0);
+  expect(document.activeElement?.id).toBe("box");
+});
 it("a popup the reader opened stays when Find goes to plain text", async () => {
   mount(390, false); expandAncestors("p");
   await vi.waitFor(() => expect(document.querySelector(".margin-marker")).not.toBeNull());

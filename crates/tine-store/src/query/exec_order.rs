@@ -69,10 +69,8 @@ pub(super) fn base_order(a: &PageEntry, b: &PageEntry) -> std::cmp::Ordering {
         .then_with(|| a.rel_path_str().as_bytes().cmp(b.rel_path_str().as_bytes()))
 }
 
-/// A page's value of a field. A block's is [`DocBlock::property_value`], the one its cell shows.
-pub(super) fn page_value<'a>(
-    properties: &'a [(String, String)],
-) -> impl Fn(&str) -> Option<&'a str> {
+/// A row's value of a field: the one its cell shows, the last of that name.
+pub(super) fn shown<'a>(properties: &'a [(String, String)]) -> impl Fn(&str) -> Option<&'a str> {
     let rows = move || properties.iter().map(|(k, v)| (k.as_str(), v.as_str()));
     move |field| field_value(rows(), field)
 }
@@ -141,7 +139,7 @@ pub(crate) fn block_sort_decor(
                 .map_or_else(|| "~".to_string(), str::to_owned),
         ),
         _ => SortDecor::Text(lexical_property_sort_text(
-            block.property_value(field),
+            shown(projection.properties())(field),
             || {
                 block
                     .visible_text()
@@ -173,9 +171,8 @@ pub(crate) fn page_sort_decor(
         ),
         "day" | "journal-day" | "journal_day" => SortDecor::Num(entry.date_key.unwrap_or(i64::MIN)),
         _ if is_recency_field(field) => SortDecor::Num(page_recency),
-        _ => SortDecor::Text(lexical_property_sort_text(
-            page_value(properties)(field),
-            || entry.name.clone(),
-        )),
+        _ => SortDecor::Text(lexical_property_sort_text(shown(properties)(field), || {
+            entry.name.clone()
+        })),
     }
 }

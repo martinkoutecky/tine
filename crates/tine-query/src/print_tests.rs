@@ -1406,6 +1406,7 @@ fn an_unreadable_sample_does_not_stop_the_query() {
     for broken in [
         "(sample 2 extra)",
         "(Sample 2 extra)",
+        "(sample oops extra)",
         "(sample (task DONE))",
         "(sample ())",
         ") sample",
@@ -1417,5 +1418,33 @@ fn an_unreadable_sample_does_not_stop_the_query() {
         ] {
             assert!(read(&written).0.is_invalid(), "{written}");
         }
+    }
+    for open in [
+        "(sample 2 extra",
+        "(SAMPLE 2 extra",
+        "(sample oops extra",
+        "(sample \"2\" \"extra\"",
+    ] {
+        assert!(
+            read(&format!("(task TODO) {open}")).0.is_invalid(),
+            "{open}"
+        );
+    }
+}
+
+/// A form that is refused sets nothing: the view keeps what the readable ones said.
+#[test]
+fn a_refused_directive_leaves_the_view_as_it_was() {
+    let format = JournalFormat::default();
+    let day = JournalDate::from_ordinal(20261224);
+    let view = |text: &str| crate::og::parse_og(text, day, &format).1;
+    let kept = "(sample 5) (sort-by page asc) (group-by page) (aggregate sum cost)";
+    for refused in [
+        "(sample 2 extra)",
+        "(sort-by name desc extra)",
+        "(group-by name extra)",
+        "(aggregate avg name extra)",
+    ] {
+        assert_eq!(view(&format!("{kept} {refused}")), view(kept), "{refused}");
     }
 }

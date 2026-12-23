@@ -687,6 +687,7 @@ describe("BlockMenu — convert an outline into a grid (Show children as →)", 
 
   it("exposes stable semantic page actions and focuses the first item", async () => {
     load();
+    vi.spyOn(nameIndex, "namesArrived").mockReturnValue(true); // before, no favorite action
     const trigger = document.createElement("button");
     trigger.dataset.pageActionsTrigger = "";
     document.body.appendChild(trigger);
@@ -871,6 +872,7 @@ describe("BlockMenu — convert an outline into a grid (Show children as →)", 
 
   it("preserves mutable/read-only page and journal action availability", async () => {
     load(true);
+    vi.spyOn(nameIndex, "namesArrived").mockReturnValue(true); // before, no favorite action
     const dispose = mount(() => <ContextMenu />);
     const ids = () => [...document.querySelectorAll<HTMLElement>("[data-page-action-id]")]
       .map((item) => item.dataset.pageActionId);

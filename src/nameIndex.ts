@@ -89,12 +89,17 @@ export function resolveName(name: string, kind: PageKind): NameAnswer {
   }
 }
 
+function claimedIdentity(name: string): string | undefined {
+  revision();
+  return held && bindingCurrent(held.binding) ? held.index.identity(name) : undefined;
+}
+/** Whether the names have arrived. Before, `nameIdentity` cannot tell that a name is another one's alias. */
+export const namesArrived = (): boolean => claimedIdentity("") !== undefined;
+
 /** What makes two written names one thing (the names owner's answer); while no snapshot is held, the day it reads as,
  *  else the folded name. */
 export function nameIdentity(name: string): string {
-  revision();
-  const state = held;
-  const known = state && bindingCurrent(state.binding) ? state.index.identity(name) : undefined, day = known ? null : parseJournalTitle(name);
+  const known = claimedIdentity(name), day = known ? null : parseJournalTitle(name);
   return known ?? (day ? `day:${day.getTime()}` : pageIdentityKey(name));
 }
 

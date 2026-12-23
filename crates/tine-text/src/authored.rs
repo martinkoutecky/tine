@@ -80,20 +80,11 @@ impl<'a> AuthoredId<'a> {
         regions.id.as_ref().map(|p| Self(&p.value))
     }
 
-    fn first<T>(mut rows: impl Iterator<Item = (T, &'a str)>) -> Option<(T, Self)> {
-        rows.find_map(|(row, value)| {
-            let value = value.trim();
-            (!value.is_empty()).then_some((row, Self(value)))
-        })
-    }
-
-    /// Project first trimmed non-empty authored ID from a flat `[key0, val0, ...]` slice.
+    /// The authored ID of a block's projected fields, a flat `[key0, val0, ...]` slice:
+    /// the last `id` ([`crate::block_text::visit_block_properties`]), unless it is blank.
     pub fn of_flat_properties(entries: &'a [String]) -> Option<Self> {
-        let rows = entries
-            .chunks_exact(2)
-            .filter(|pair| is_id(&pair[0]))
-            .map(|pair| ((), pair[1].as_str()));
-        Self::first(rows).map(|(_, id)| id)
+        let id = entries.chunks_exact(2).rfind(|pair| is_id(&pair[0]))?[1].trim();
+        (!id.is_empty()).then_some(Self(id))
     }
 
     /// Strict UUID shape check: `8-4-4-4-12` ASCII hexadecimal digits, either case.
@@ -136,15 +127,31 @@ pub(crate) fn is_id(key: &str) -> bool {
     tine_base::property_key::normalized_property_key_eq(key, "id")
 }
 
+fn filled(p: &Property) -> bool {
+    !p.value.trim().is_empty()
+}
+
+/// A `#+key:` line; one folded into a Markdown property node is marked only by its flags.
+pub(crate) fn hash_row(p: &Property, org: bool) -> bool {
+    p.directive || !org && p.applicable && !p.primary
+}
+
 impl BlockRegions {
     pub(crate) fn chosen_id(&self, raw: &str, org: bool) -> Option<Box<Property>> {
-        let rows = self.id_rows(raw, org).map(|p| (p, p.value.as_str()));
-        let (p, id) = AuthoredId::first(rows)?;
-        let mut row = Box::new(p.clone());
-        if row.value != id.0 {
-            row.value = id.0.to_owned();
+        let mut row = self.id_rows(raw, org).find(|p| filled(p))?.clone();
+        row.value = row.value.trim().to_owned();
+        Some(Box::new(row))
+    }
+
+    /// The one `id` row the block shows: of its own rows ([`Self::id_rows`]) the first that
+    /// is not blank, else the first. A block without one shows an `id` in a body drawer.
+    pub(crate) fn shown_id(&self, raw: &str, org: bool) -> Option<&Property> {
+        let mut rows: Vec<_> = self.id_rows(raw, org).collect();
+        if rows.is_empty() {
+            let shown = |p: &&Property| is_id(&p.key) && p.sheet_field && !hash_row(p, org);
+            rows.extend(self.properties.iter().filter(shown));
         }
-        Some(row)
+        (rows.iter().find(|p| filled(p)).or(rows.first())).copied()
     }
 
     // Fresh parser entries. A legacy drawer can own identity without being
@@ -313,11 +320,16 @@ mod tests {
     }
 
     #[test]
-    fn of_flat_properties_skips_blank_id_rows() {
+    fn of_flat_properties_takes_the_id_projected_last() {
         let props = vec!["Id".into(), "   ".into(), "ID".into(), "  real-id  ".into()];
         assert_eq!(
             AuthoredId::of_flat_properties(&props).map(|id| id.as_str()),
             Some("real-id")
+        );
+        let several = ["id", "b2", "id", "a1"].map(String::from);
+        assert_eq!(
+            AuthoredId::of_flat_properties(&several),
+            Some(AuthoredId("a1"))
         );
 
         let blank_only = vec!["id".into(), "".into()];

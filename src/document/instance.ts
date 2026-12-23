@@ -26,7 +26,7 @@ export function retirePageInstance(name: string): void {
   invalidatePageRead(name);
   ++pageInstanceClock;
   pageInstanceGenerations.delete(name);
-  outlines.get(name)?.[1](({ known, last }) => ({ known: new Set([...known].slice(-RETIRED)), last }));
+  outlines.get(name)?.[1](({ known, last, before, same }) => ({ known: new Set([...known].slice(-RETIRED)), last, same, before: before && new Map([...before].slice(-RETIRED)) }));
 }
 
 /** The outlines page `name` descends from by this window's own edits: the one
@@ -37,8 +37,10 @@ export function retirePageInstance(name: string): void {
  * with unsaved input is not evicted): a reload of the last one continues the
  * descent. Not in the page object, which undo replaces. */
 const RECENT = 4096, RETIRED = 16;
-/** `same`: the blocks an open editor continued through an outside text, each with the older outlines its key still names it from. */
-interface Outlines { known: Set<string | undefined>; last: string | undefined; same?: ReadonlyMap<string, ReadonlySet<string | undefined>> }
+/** `same`: the blocks an open editor continued through an outside text, each with the turn from which its key names it.
+ * `before`: the outlines those texts replaced and the turn each was last shown in, the newest RECENT, once for all blocks. */
+interface Outlines { known: Set<string | undefined>; last: string | undefined; before?: Map<string | undefined, number>; same?: ReadonlyMap<string, number> }
+let turn = 0;
 const outlines = new Map<string, Signal<Outlines>>();
 clearOnBindingInvalidated(() => outlines.clear());
 const outline = (name: string) => {
@@ -52,15 +54,20 @@ const outline = (name: string) => {
  * outline last recorded. An own save without a stamp changes nothing; an
  * outside text without one leaves no stamped row to act. Returns whether the
  * known outline continues. A start over keeps the older outlines for the
- * `same` blocks only, proven to be what they were under the same keys, until
- * the page is evicted. */
+ * `same` blocks only, proven to be what they were under the same keys. Cost
+ * O(outlines replaced + `same`). */
 export function recordOutline(name: string, stamp: string | undefined, descends: boolean, same: readonly string[] = []): boolean {
   if (stamp === undefined && descends) return true;
-  const [read, write] = outline(name), { known, last, same: was } = untrack(read);
+  const [read, write] = outline(name), { known, last, before = new Map<string | undefined, number>(), same: was } = untrack(read);
   const kept = descends || last === stamp ? known : new Set<string | undefined>();
   kept.delete(stamp); // an outline an undo came back to counts as new
   if (kept.add(stamp).size > RECENT) kept.delete(kept.values().next().value);
-  write({ known: kept, last: stamp, same: kept === known ? was : new Map(same.map((key) => [key, new Set([...known, ...was?.get(key) ?? []])])) });
+  if (kept === known) write({ known, last: stamp, before, same: was });
+  else {
+    turn++;
+    for (const old of known) { before.delete(old); if (before.set(old, turn).size > RECENT) before.delete(before.keys().next().value); }
+    write({ known: kept, last: stamp, ...(same.length ? { before, same: new Map(same.map((key) => [key, was?.get(key) ?? turn])) } : {}) });
+  }
   return stamp !== undefined && kept === known;
 }
 
@@ -104,8 +111,8 @@ export class OutlineChange {
 
 /** Whether loaded page `name` is, or descends from, the outline `stamp`; with `key`, whether that key names the block it named there. Reactive. */
 export function outlineKnown(name: string, stamp: string | undefined, key = ""): boolean {
-  const { known, same } = outline(name)[0]();
-  return known.has(stamp) || !!same?.get(key)?.has(stamp);
+  const { known, before, same } = outline(name)[0]();
+  return known.has(stamp) || (before?.get(stamp) ?? 0) >= (same?.get(key) ?? Infinity);
 }
 
 /** Move an instance's generation to its new name (a title-identity rename keeps the instance). */

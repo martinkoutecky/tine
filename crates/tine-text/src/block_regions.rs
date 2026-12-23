@@ -1153,12 +1153,8 @@ impl BlockRegions {
                 if !valid_property_input(&key, value.as_deref()) {
                     return Err("Invalid property edit".into());
                 }
-                // An `id` the format does not read is still the row the cell shows.
-                let shown =
-                    |p: &&Property| p.sheet_field && same_field(p.key_range.slice(raw), &key);
-                let row = (self.id_rows(raw, org).next())
-                    .or_else(|| self.properties.iter().find(shown))
-                    .filter(|_| exact && crate::authored::is_id(&key));
+                let row =
+                    (self.shown_id(raw, org)).filter(|_| exact && crate::authored::is_id(&key));
                 if let Some(id) = row {
                     match value {
                         Some(v) => {

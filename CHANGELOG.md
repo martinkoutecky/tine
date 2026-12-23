@@ -15,7 +15,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - A date, colour or property added to a task or heading that is a `>` quote and has an `id` is still read in a copy of the block, which has no `id`.
 - Editing one part of a `{{query}}` keeps the parts Tine cannot read as you wrote them, as long as the block stays a `{{query}}`.
 - Editing the `id` cell of a block that also has a `#+id:` line changes the block's own id, not that line.
-- A query table sorts, groups and totals by the `id` its cell shows, the first one that is not blank.
+- A query table sorts, groups and totals by the `id` its cell shows, the first one that is not blank; editing the cell changes that line, never a blank one above it, and a `#+id:` line is no `id`.
+- In the query builder, a condition without its argument, such as `(property)`, is no longer marked as not understood, and a condition that cannot be read says why.
 - Applying a template drops `custom-id` and `template_including_parent` too, the other spellings of rows it already dropped.
 - `tine journal 2026-05-04` is 4 May whatever the graph's date format, and `tine journal yesterday` and `--journal=-7d` work too.
 - When a block has a property on several lines, the last line is its value everywhere, and an edit in a table or panel changes all of its lines.
@@ -49,7 +50,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - Only a code block marked exactly `calc` is a calculator, in the editor as in the page and in Logseq. `Calc` and `CALC` edit as code.
 - Find in page and copied text show a macro as you wrote it: `{{query (page "A,B")}}` no longer gains a space after the comma.
 - **Replace** in HTML or Hiccup draws the block again first and changes it only if exactly the highlighted word changes. Before, a word joined from two Hiccup strings could change another place, such as a link address, and a typed tag or quote could break the block. **Replace** now says it cannot replace such a match (GH #208).
-- Find in page counts the property rows a block shows, including properties written further down in the block, and replaces text in their plain values; in the outline it no longer counts the lines of a PDF highlight after its first; in a table and a reference, which show them all, it does, unless the page shown also has the highlight in its outline: then only the first line is searched. **Replace** in a highlight changes the text shown, never the same word in a hidden drawer or date line above it.
+- Find in page counts the property rows a block shows, including properties written further down in the block, and replaces text in their plain values; in the outline it no longer counts the lines of a PDF highlight after its first; in a table and a reference, which show them all, it does. **Replace** in a highlight changes the text shown, never the same word in a hidden drawer or date line above it.
 - HTML tables typed in a note, and tables written as Hiccup, show as tables in the app, in shared links, on published pages and in print. Before, their cells ran together as plain text. Column and row spans, header scope and alignment are kept; of a table's styles, only colours are.
 - An `@@html: …@@` snippet can no longer run scripts on a published page: scripts, event handlers such as `onclick`, and script links are removed. Tables, styles, inline SVG drawings and YouTube or Vimeo frames still come out. Page-wide tags (`<link>`, `<meta>`, `<base>`), plug-ins (`<object>`, `<embed>`) and drop-down lists (`<select>`) are left out too. A tag may still open in one snippet and close in a later one in the same block; one you leave open now ends with its block instead of swallowing the rest of the page.
 - Quick Capture uses less memory before first use: it is prepared the first time you open it, and from then on at launch. The **Keep Quick Capture ready** switch in Settings → Journals → Advanced controls this; to keep it off, switch it on and then off (UI-CAPTURE-FIRST-KEY).
@@ -159,7 +160,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - When you swap or move blocks and then outdent, indent or undo, Tine no longer sometimes saves a neighbouring block with one indentation too many or too few, or with another line ending.
 - Renaming a namespace with thousands of pages and links to their files is faster.
 - The properties panel of a block with hundreds of properties opens and takes the first letter faster.
-- Find in page finds every line of a PDF highlight that a table or a reference on the page shows, also when the highlight stands in the outline too, where only its first line shows.
+- Find in page finds every line of a PDF highlight that a table or a reference on the page shows, also when the highlight stands in the outline, of this or another pane, where only its first line shows.
 - When a file changes outside Tine while you edit one of its blocks, the editor stays on that block or closes; it no longer ends up in another block. Linked References, embeds and query results now keep it open when another block changed.
 - A search result, a block link and Find now show a comment also when comments open in a popup or on a phone, and when it is resolved and hidden.
 - Moving a row in a large grid is faster: Tine reads only the lists the move changes, not the whole grid.

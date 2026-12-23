@@ -69,6 +69,71 @@ fn an_id_cell_edits_the_row_it_shows() {
     assert_eq!(edit(&raw("a"), true, cell(None)).unwrap(), "Title\nBody");
 }
 
+/// A block shows one `id`: the first of its own that is not blank, else the first; never a
+/// `#+id:` line. The projection gives it last, and an edit writes that row and no other.
+#[test]
+fn the_id_a_block_shows_is_projected_last_and_is_the_one_an_edit_writes() {
+    let md = |rows: &[&str]| format!("TODO first\n{}", rows.join("\n"));
+    let org = |ids: &[&str]| {
+        let rows: Vec<_> = ids.iter().map(|id| format!(":id: {id}")).collect();
+        format!("TODO first\n:PROPERTIES:\n{}\n:END:", rows.join("\n"))
+    };
+    for (is_org, raw, shown, edited) in [
+        (
+            false,
+            md(&["id:: ", "id:: a1"]),
+            Some("a1"),
+            md(&["id:: ", "id:: new"]),
+        ),
+        (
+            false,
+            md(&["id:: a1", "id:: b2"]),
+            Some("a1"),
+            md(&["id:: new", "id:: b2"]),
+        ),
+        (
+            false,
+            md(&["id:: ", "ID:: a1", "id:: b2"]),
+            Some("a1"),
+            md(&["id:: ", "ID:: new", "id:: b2"]),
+        ),
+        (
+            false,
+            md(&["owner:: Ada", "#+id: z", "id:: a1"]),
+            Some("a1"),
+            md(&["owner:: Ada", "#+id: z", "id:: new"]),
+        ),
+        (
+            false,
+            md(&["id:: ", "id:: "]),
+            Some(""),
+            md(&["id:: new", "id:: "]),
+        ),
+        (true, org(&["", "a1"]), Some("a1"), org(&["", "new"])),
+        (true, org(&["a1", "b2"]), Some("a1"), org(&["new", "b2"])),
+    ] {
+        let mut block = tine_text::doc::DocBlock::new(raw.clone());
+        block.set_org(is_org);
+        let properties = block.projection().properties();
+        let id = |(key, _): &&(String, String)| key.eq_ignore_ascii_case("id");
+        let last = properties.iter().filter(id).last().map(|(_, v)| v.trim());
+        assert_eq!(last, shown, "{raw}");
+        let cell = Edit::Property {
+            key: "id".into(),
+            value: Some("new".into()),
+            exact: true,
+        };
+        assert_eq!(edit(&raw, is_org, cell).unwrap(), edited, "{raw}");
+    }
+    // A block with nothing but a `#+id:` line shows no id.
+    let block = tine_text::doc::DocBlock::new("TODO first\nowner:: Ada\n#+id: z".to_string());
+    assert!(!block
+        .projection()
+        .properties()
+        .iter()
+        .any(|(k, _)| k == "id"));
+}
+
 /// Looking a property up answers with a row an edit would change.
 #[test]
 fn a_lookup_reads_the_last_line_of_the_field() {

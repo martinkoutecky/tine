@@ -147,12 +147,12 @@ const state = createRoot(() => {
   };
 });
 
-/** The blocks pane `scopeId` draws beside its outline, each at the place that draws most of it; of the outline's own (`byId`) those drawn whole. */
-function drawnBlocks(scopeId: string, byId: ReadonlyMap<string, unknown>) {
+/** The blocks pane `scopeId` draws beside its outline, each at the place that draws most of it; of the outline's own (`listed`) those drawn whole. */
+function drawnBlocks(scopeId: string, listed: (id: string) => boolean) {
   const out = new Map<string, { root: HTMLElement; whole: boolean }>();
   for (const row of findScopeElement(scopeId)?.querySelectorAll<HTMLElement>(FIND_BLOCK_SELECTOR) ?? []) {
     const id = row.dataset.blockId, whole = drawsWhole(row), had = id && out.get(id);
-    if (!id || (whole ? had && had.whole : had || byId.has(id))) continue;
+    if (!id || (whole ? had && had.whole : had || listed(id))) continue;
     const root = findContentRoot(row, "display");
     if (root) out.set(id, { root, whole });
   }
@@ -187,7 +187,7 @@ function createLiveMatches(query: Accessor<string>, surfaceRevision: Accessor<nu
           const entry: Entry = { id, scopeId: scope.id, whole, scopeIndex, order: order++, matches: [] };
           const entries = byId.get(id);
           if (entries) entries.push(entry); else byId.set(id, [entry]);
-          visit(block.children, blockIsOpaqueSheetView(id, "table"));
+          if (block.children.length) visit(block.children, blockIsOpaqueSheetView(id, "table")); // asking may parse the block
         }
       };
       visit(scope.roots);
@@ -221,7 +221,9 @@ function createLiveMatches(query: Accessor<string>, surfaceRevision: Accessor<nu
   return createMemo(() => {
     const index = search();
     revision(); surfaceRevision();
-    const shownIn = new Map([...new Set(index.scopes.map(scope => scope.id))].map(id => [id, drawnBlocks(id, index.byId)]));
+    // Another pane's outline says nothing about what this pane shows.
+    const listed = (scopeId: string, id: string) => !!index.byId.get(id)?.some(entry => entry.scopeId === scopeId);
+    const shownIn = new Map([...new Set(index.scopes.map(scope => scope.id))].map(scope => [scope, drawnBlocks(scope, id => listed(scope, id))]));
     const rows = new Map([...index.matching].map(entry => [entry, entry.matches]));
     // A highlight of the outline that another place of the pane draws whole has the hits of all its lines, once.
     for (const [scopeId, blocks] of shownIn) for (const id of blocks.keys()) for (const entry of index.byId.get(id) ?? [])
@@ -237,10 +239,10 @@ function createLiveMatches(query: Accessor<string>, surfaceRevision: Accessor<nu
       shownIn.delete(scope.id);
       const element = findScopeElement(scope.id);
       // GH #876: embeds and query tables display blocks outside the page's own
-      // tree. Add each displayed block the outline index did not walk, once.
+      // tree. Add each displayed block this pane's outline does not have, once.
       // Sheet cells share the block identity, not a second synthetic surface.
       for (const [id, { root, whole }] of blocks) {
-        if (index.byId.has(id)) continue;
+        if (listed(scope.id, id)) continue;
         if (docNode(id)) {
           displayed?.add(id);
           out.push(...readBlock(id, scope.id, whole, index.q, index.accents, true));
@@ -690,7 +692,7 @@ export async function revealInPageFindMatch(match: InPageFindMatch): Promise<boo
     if (!match.surfaceId) {
       revealOutlineBlock(match.blockId, findScopeElement(scopeId), true);
       revealFindSheetBlock(match.blockId, findScopeElement(scopeId)!);
-    }
+    } else revealOutlineBlock("", findScopeElement(scopeId), true); // no block: a comment popup Find opened goes
     const drawing = activeDrawing(match);
     const el = drawing?.element ?? (match.surfaceId ? findScopeElement(scopeId)?.querySelector<HTMLElement>(surfaceSelector(match.surfaceId))
       : inPageFindBlockElement(match.blockId, scopeId));

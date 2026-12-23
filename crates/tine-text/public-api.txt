@@ -397,7 +397,7 @@ pub fn tine_text::block_text::declared_properties(&tine_text::BlockText) -> impl
 pub fn tine_text::block_text::own_list_type(&str, bool) -> core::option::Option<alloc::string::String>
 pub fn tine_text::block_text::own_numbered<'a>(impl core::iter::traits::iterator::Iterator<Item = (&'a str, &'a str)>) -> bool
 pub fn tine_text::block_text::text_format(bool) -> tine_text::Format
-pub fn tine_text::block_text::visit_block_properties<'a>(&'a tine_text::BlockText, &'a tine_text::block_regions::BlockRegions, impl core::ops::function::FnMut(&'a str, &'a str, core::option::Option<usize>))
+pub fn tine_text::block_text::visit_block_properties<'a>(&'a tine_text::BlockText, &'a tine_text::block_regions::BlockRegions, (&str, bool), impl core::ops::function::FnMut(&'a str, &'a str, core::option::Option<usize>))
 pub mod tine_text::bound
 pub fn tine_text::bound::parse_inline_bounded(&str, &str) -> core::option::Option<alloc::vec::Vec<lsdoc::projection::Inline>>
 pub fn tine_text::bound::parse_outline_bounded(&str, bool) -> core::option::Option<alloc::vec::Vec<lsdoc::outline::OutlineHeader>>

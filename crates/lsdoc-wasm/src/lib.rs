@@ -510,7 +510,7 @@ pub fn parse_block_bundle_json(raw: &str, is_org: bool, untitled: bool) -> Strin
         bundle.push_str(",\"own_numbered\":true");
     }
     let props_start = bundle.len();
-    block_text::visit_block_properties(&text, &regions, |key, value, start| {
+    block_text::visit_block_properties(&text, &regions, (raw, is_org), |key, value, start| {
         bundle.push_str(if bundle.len() == props_start {
             ",\"properties\":["
         } else {

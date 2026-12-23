@@ -846,7 +846,7 @@ fn a_head_without_its_argument_adds_no_condition_beside_a_readable_one() {
 }
 
 /// Sorting, grouping and totals read the id the cell shows: the first that is
-/// not blank. The other `id` lines stay where they are.
+/// not blank, and never a `#+id:` line. The other `id` lines stay where they are.
 #[test]
 fn sorting_and_grouping_by_id_use_the_id_the_cell_shows_in_markdown_and_org() {
     let _integration_guard = crate::integration_lock();
@@ -859,9 +859,13 @@ fn sorting_and_grouping_by_id_use_the_id_the_cell_shows_in_markdown_and_org() {
             ("two", ["b2", "z4"]),
             ("first", ["", "a1"]),
             ("last", ["c3", ""]),
+            ("blank", ["", " "]),
         ] {
             text += &match org {
-                false => format!("- TODO {title}\n  id:: {}\n  id:: {}\n", ids[0], ids[1]),
+                false => format!(
+                    "- TODO {title}\n  owner:: Ada\n  #+id: 0\n  id:: {}\n  id:: {}\n",
+                    ids[0], ids[1]
+                ),
                 true => format!(
                     "* TODO {title}\n:PROPERTIES:\n:id: {}\n:id: {}\n:END:\n",
                     ids[0], ids[1]
@@ -893,14 +897,15 @@ fn sorting_and_grouping_by_id_use_the_id_the_cell_shows_in_markdown_and_org() {
         let QueryRows::Block { groups } = result.rows else {
             panic!("block rows");
         };
-        // What a cell shows of each row, in result order.
+        // What a cell shows of each row, in result order: the window takes the last value of a
+        // name (`propertiesByIdentity`).
         let cells: Vec<String> = (groups.iter().flat_map(|g| &g.blocks))
             .map(|b| {
-                let mut ids = b.properties.iter().filter(|(key, _)| key == "id");
-                ids.find(|(_, v)| !v.trim().is_empty()).unwrap().1.clone()
+                let ids = b.properties.iter().filter(|(key, _)| key == "id");
+                ids.last().unwrap().1.trim().to_owned()
             })
             .collect();
-        assert_eq!(cells, ["a1", "b2", "c3"], "org {org}");
+        assert_eq!(cells, ["", "a1", "b2", "c3"], "org {org}");
         let stats = result.statistics.unwrap().groups.unwrap();
         let mut keys: Vec<_> = (stats.iter())
             .map(|g| (g.key.clone().unwrap_or_default(), g.count))

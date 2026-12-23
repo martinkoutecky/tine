@@ -41,6 +41,7 @@ import {
   registerVisiblePopover,
   rawLeaves,
   countConditions,
+  addsNothing,
   diagnosticFor,
   QuerySentence,
   FIELD_LABELS,
@@ -81,6 +82,7 @@ import { t, msg, render } from "../i18n";
 
 export {
   QuerySentence,
+  addsNothing,
   rawLeaves,
   countConditions,
   registerVisiblePopover,
@@ -757,6 +759,7 @@ function QueryRow(props: {
     const leaf = raw();
     return leaf ? diagnosticFor(props.sheet.query(), leaf) : undefined;
   };
+  const idle = () => !!raw() && addsNothing(props.sheet.query(), raw()!);
   /** **A property row's edits wait for a HEALTHY registry.** Its operator menu
   *  and its value encoding are both `effectiveTypeOf` answers, and the fallback
   *  when there is no row is the untyped `text` family — so editing while the
@@ -872,7 +875,7 @@ function QueryRow(props: {
       data-qs-parent={locKey(props.pos.parentLoc)}
       data-row-index={props.pos.index}
       classList={{
-        "qs-row-raw": !!raw(),
+        "qs-row-raw": !!raw() && !idle(),
         "qs-off": props.node.disabled || props.node.inherited,
         ...dropClasses(props.controls, props.pos),
       }}
@@ -886,9 +889,11 @@ function QueryRow(props: {
           <>
             {/* A retained leaf: the decoded text, the diagnostic, and a ×. */}
             <span class="qs-raw-text">{raw()!.text}</span>
-            <span class="qs-raw-message" role={props.node.disabled ? undefined : "alert"}>
-              {diagnostic()?.message ?? t("query-query-sheet-this-condition-was-not-understood")}
-            </span>
+            <Show when={!idle()}>
+              <span class="qs-raw-message" role={props.node.disabled ? undefined : "alert"}>
+                {diagnostic()?.message ?? t("query-query-sheet-this-condition-was-not-understood")}
+              </span>
+            </Show>
             <Show when={diagnostic()?.suggestions?.length}>
               {/* Rust's OWN alternatives (§4.3.2). */}
               <span class="qs-raw-suggestions">
