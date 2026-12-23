@@ -1,6 +1,6 @@
 import { type PageDto, type BlockDto, type PageKind, type PageRead } from "../types";
 import { fromFile as file, type BrandedPageTarget as PageTarget } from "../names";
-import { holdsCommittedFile, holdsLoadedAddress, journalFeedDestination, loadedDayDestination, selectedJournalDay, type DayDestination } from "./dayDestination";
+import { holdsCommittedFile, journalFeedDestination, loadedDayDestination, selectedJournalDay, type DayDestination } from "./dayDestination";
 import { activatePageInstance, OutlineChange, type Hold, outlineKnown, pageInstanceGenerations, recordOutline, retirePageInstance } from "./instance";
 import { planningHold } from "./resultWriteTarget";
 import { baseRevFor, deferExternalDelivery, deletePageOnDisk, deliverPendingChanges, forgetSaveState, hostBlocksReload, hostHolds, isConflicted, pageFrozen, rekeyPage, releaseHolds, setBaseRev, unsettledPages, untombstone } from "./host/wiring";
@@ -10,7 +10,7 @@ import { purgePageNodes, toFeedPage, reconcileLoadedPage, emptyPage, foldMarkedP
 import { notifyDocumentChange } from "./changeNotice";
 import { invalidateUndoForPage, clearUndoHistory, reshapeHistory } from "./history";
 import { captureBinding, bindingCurrent, clearOnBindingInvalidated, invalidateBinding } from "../binding";
-import { ownedWhen, type Owner } from "../owned";
+import { bindingOwner, ownedWhen, readOwned, type Owner } from "../owned";
 import { backend } from "../interface";
 import { sidebar } from "./sidebar";
 import { bumpPageInventoryRev } from "../graphSession";
@@ -24,7 +24,7 @@ import { missing_feed_head } from "../interface/wasm/lsdoc_wasm.js";
 import { localDayKey } from "../journal";
 import { graphRewriteFrozen } from "./graphRewriteState";
 import { pushToastUnique } from "../toasts";
-import { render, renderEnglish } from "../i18n";
+import { render, renderEnglish, t } from "../i18n";
 import { dbg } from "../debug";
 import { msg, type UiText } from "../i18n";
 import { admitRead, invalidatePageRead } from "./readAdmission";
@@ -142,7 +142,7 @@ function upsertPage(dto: WorkingPage, own = false, made = false) {
     if (replacing) write(); else hydrateWorkingSet(write);
     if (editorChanges) reopenEditor(dto, carried);
     if (!own) activatePageInstance(dto.name);
-    // A reshape of this window's own save has new keys too: no older row names them.
+    // The blocks this window's own save split off have new keys: no older row names them.
     const continued = (!made || !!dto.stamp) && recordOutline(dto.name, dto.stamp, false);
     after = matrixRowsForPage(dto.name, change?.now);
     // In the same batch: no reader sees the new outline with the old keys.
@@ -399,8 +399,7 @@ async function withJournalDay<T>(day: number, owner: Owner, apply: (day: NonNull
   return result.kind === "current" ? result.value : null;
 }
 
-/** Install the day owner's held read for a write, preserving its revision or
- * proposal. */
+/** Install the day owner's held read for a write, or its proposal. */
 export function admitSelectedJournalDay({ page, target }: NonNullable<ReturnType<typeof selectedJournalDay>>, after: string): AdmittedJournalDay | null {
   const input = journalWorkingPage(page, target);
   const refusal = ensurePageLoaded(input, true);
@@ -408,7 +407,7 @@ export function admitSelectedJournalDay({ page, target }: NonNullable<ReturnType
     reportPageLoadRefusal(refusal, after);
     return null;
   }
-  return { name: input.name, file: target.path, target, revision: page.rev ?? null };
+  return { name: input.name, file: target.path, target };
 }
 
 /** Load the file `name` resolves to as the page holding `name`, for a write
@@ -439,15 +438,8 @@ export interface AdmittedPage { readonly name: string; readonly file: string | n
 export interface AdmittedJournalDay extends AdmittedPage {
   readonly file: string;
   readonly target: DayDestination;
-  readonly revision: string | null;
 }
 
-/** Whether the slot still holds the selected file and its admitted revision. */
-export function journalAdmissionCurrent({ name, file, revision, target }: AdmittedJournalDay): boolean {
-  const page = loadedPage(name);
-  return holdsLoadedAddress(page, file) && baseRevFor(name) === revision
-    && page!.day === target.day && (page!.id === undefined) === target.proposed;
-}
 export type PageAdmission = { readonly kind: "stale" } | { readonly kind: "refused"; readonly refusal: PageLoadRefusal }
   | { readonly kind: "admitted"; readonly target: AdmittedPage };
 
@@ -578,22 +570,36 @@ export function registerSelectedRootsProvider(provider: () => Hold) {
 /** The selection and the open date picker, whose pages eviction keeps loaded. */
 const holds = () => [selectedRootsProvider(), planningHold()].filter((hold) => hold !== undefined);
 const holdsOn = (name: string) => untrack(holds).filter((hold) => hold.ids.some((id) => doc.byId[id]?.page === name));
-const draftPins = new Set<() => string | null | undefined>();
+/** Text the user typed that its page does not have, and that no save can send. */
+export interface UntakenText { page: string; text: string }
+const draftPins = new Map<() => string | null | undefined, (() => UntakenText | null) | undefined>();
+// The old graph's refused text is not the new graph's; its surfaces keep their pins.
+clearOnBindingInvalidated(() => { for (const page of draftPins.keys()) draftPins.set(page, undefined); });
 /** Keep the page a draft outside the block editor will write to (e.g. a sheet
  * prop cell, the page-title rename input) from being evicted OR replaced by a
  * navigation/feed/watcher reload (og 15a K17a; og 20b contract 2 — one registry
  * answers both, via `pinnedPages` and `reloadDisposition`). `page` is called at
- * each check and names a store page name (null/undefined pins nothing). Returns the unpin function; nothing unpins automatically — call it
+ * each check and names a store page name (null/undefined pins nothing). `untaken`
+ * is the draft's text its page refused or was not given yet: the unsaved-work
+ * answer (`flushAll`, `readUnsavedReport`) counts it, so nothing that ends an
+ * editor's life can pass over it. Returns the unpin function; nothing unpins automatically — call it
  * from `onCleanup`. The pin is not cleared by a graph switch (it is re-read
  * against the new graph). O(1) to register; each eviction check calls every
  * registered accessor. */
-export function pinPageWhileDrafting(page: () => string | null | undefined): () => void {
-  draftPins.add(page);
+export function pinPageWhileDrafting(page: () => string | null | undefined, untaken?: () => UntakenText | null): () => void {
+  draftPins.set(page, untaken);
   return () => {
     draftPins.delete(page);
     releaseHolds(); // host content mailed while the draft held the page
     deliverPendingChanges(); // a watcher change declined for this draft (GH #337)
   };
+}
+/** Every draft's text that its page does not have. O(drafts). */
+export const untakenTexts = (): UntakenText[] => [...draftPins.values()].flatMap((untaken) => untaken?.() ?? []);
+/** The one question before a surface gives up its {@link UntakenText}: discard it (true), or go back. False after a graph switch. */
+export async function confirmDiscardUntaken({ page, text }: UntakenText): Promise<boolean> {
+  const answer = await readOwned(bindingOwner(), backend().confirm(`${page}\n${text}`, { title: t("unsaved-recovery-unsaved-changes"), okLabel: t("confirm-discard-changes"), cancelLabel: t("confirm-go-back") }));
+  return answer.kind === "current" && answer.value;
 }
 const viewportPins = new Set<() => string | null | undefined>();
 /** Keep a page that a live surface is showing near the viewport, or retaining
@@ -611,12 +617,12 @@ export function pinPageNearViewport(page: () => string | null | undefined): () =
  * draft pinned it. The page host's client asks it (`DocumentPort.holds`); `reloadDisposition` skips on it. */
 export function textPinned(name: string): boolean { return isBlockMoving() || draftPinned(name); }
 export function draftPinned(name: string): boolean {
-  for (const draft of draftPins) if (draft() === name) return true;
+  for (const draft of draftPins.keys()) if (draft() === name) return true;
   return false;
 }
 function pinnedPages(includeFeed = true): Set<string> {
   const pin = new Set<string>(includeFeed ? doc.feed : []);
-  for (const draft of draftPins) { const name = draft(); if (name) pin.add(name); }
+  for (const draft of draftPins.keys()) { const name = draft(); if (name) pin.add(name); }
   for (const shown of viewportPins) { const name = shown(); if (name) pin.add(name); }
   for (const r of paneRouteProvider()) {
     if (r.kind === "page" && r.name) pin.add(r.name);

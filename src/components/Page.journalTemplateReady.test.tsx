@@ -50,6 +50,7 @@ async function setupStatefulDisk(options: {
   olderPages?: PageRead[];
   holdReady?: boolean;
   initialTemplates?: TemplateDto[];
+  meta?: Partial<GraphMeta>;
 } = {}) {
   const day = localDayKey();
   const todayName = journalTitle(journalClock.now());
@@ -116,7 +117,7 @@ async function setupStatefulDisk(options: {
     blocks: [{ id: `${name}-b`, raw: `Page ${name}`, collapsed: false, children: [] }],
   }));
 
-  setGraphMeta(meta(options.templateSetting === undefined ? "Daily" : options.templateSetting));
+  setGraphMeta({ ...meta(options.templateSetting === undefined ? "Daily" : options.templateSetting), ...options.meta } as GraphMeta);
   const disposeOwner = installDailyJournalTemplate();
   return {
     day,
@@ -152,6 +153,30 @@ afterEach(async () => {
   document.body.innerHTML = "";
   resetTabsToJournals();
   setToasts([]);
+});
+
+// Logseq: create-today-journal! starts with (state/enable-journals? repo).
+describe("daily template with journals turned off", () => {
+  it.each([false, true])("opening the graph with journals enabled = %s", async (enable_journals) => {
+    const ctx = await setupStatefulDisk({ meta: { enable_journals, default_home_page: "Home" } as Partial<GraphMeta> });
+    try {
+      if (enable_journals) await vi.waitFor(() => expect(ctx.files.has(ctx.todayPath)).toBe(true));
+      else {
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        expect({ files: [...ctx.files.keys()], writes: ctx.submit.mock.calls.length }).toEqual({ files: [], writes: 0 });
+      }
+    } finally { ctx.disposeOwner(); }
+  });
+
+  it.each([false, true])("today's page has the template's line with journals enabled = %s", async (enable_journals) => {
+    const ctx = await setupStatefulDisk({ holdReady: true, meta: { enable_journals } as Partial<GraphMeta> });
+    const mounted = mount(() => <PageView />);
+    try {
+      await vi.waitFor(() => expect(loadedPage(ctx.todayName)?.roots.length).toBeGreaterThan(0));
+      await vi.waitFor(() => expect(mounted.root.querySelector(".page-blocks")).not.toBeNull());
+      expect(!!mounted.root.querySelector(".journal-template-pending")).toBe(enable_journals);
+    } finally { mounted.dispose(); ctx.disposeOwner(); }
+  });
 });
 
 describe("daily journal template Ready ownership and timing", () => {

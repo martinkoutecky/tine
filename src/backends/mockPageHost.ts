@@ -61,10 +61,13 @@ export function mockPageHost(graph: PageHostGraph, refusal: () => string) {
     async pageOpen(_session, id, page) {
       admit(id);
       return request(NOT_ADMITTED, async (s) => {
-        let path = page.path;
+        let path = page.path, proposed = false;
         if (page.proposalDay !== undefined) {
           const answer = await s.journalDay(page.proposalDay);
-          if (!answer.journal!.proposed || answer.page?.id !== path) return NOT_ADMITTED;
+          proposed = answer.journal!.proposed;
+          // As on the native host: the proposal, or the file that took the day since.
+          if (!answer.page || (proposed && answer.page.id !== path)) return NOT_ADMITTED;
+          path = answer.page.id;
         }
         if (path === null) {
           const resolved = await s.resolve(page.name, page.kind);
@@ -72,7 +75,7 @@ export function mockPageHost(graph: PageHostGraph, refusal: () => string) {
           path = resolved.id;
         }
         if (!await send(s, path, await view(s, path), id)) return NOT_ADMITTED;
-        if (page.proposalDay !== undefined) dayProposals.set(path, page.proposalDay);
+        if (proposed) dayProposals.set(path, page.proposalDay!);
         return { key: path, path, baselineEntry: true };
       });
     },

@@ -1280,7 +1280,11 @@ message: string, } | { "reason": "twin",
 /**
  * The claiming file.
  */
-existing: string, } | { "reason": "undecodable" } | { "reason": "unreadable-owner", 
+existing: string, } | { "reason": "day-files", 
+/**
+ * The files, the day's page first.
+ */
+files: Array<string>, } | { "reason": "undecodable" } | { "reason": "unreadable-owner", 
 /**
  * The owning file.
  */

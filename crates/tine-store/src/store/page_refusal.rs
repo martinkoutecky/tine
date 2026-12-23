@@ -23,6 +23,11 @@ pub enum PageRefusal {
         /// The claiming file.
         existing: String,
     },
+    /// Several files hold the journal day; the user must pick one.
+    DayFiles {
+        /// The files, the day's page first.
+        files: Vec<String>,
+    },
     /// The page's bytes are not decodable.
     Undecodable,
     /// An unreadable file owns the name.

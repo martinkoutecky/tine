@@ -16,7 +16,7 @@ import { safeClose } from "./App";
 import { UnsavedRecovery } from "./components/UnsavedRecovery";
 import { closeUnsavedRecovery, unsavedRecoveryOpen } from "./unsavedRecovery";
 import { setToasts, toasts } from "./toasts";
-import { render as renderMessage } from "./i18n";
+import { render as renderMessage, setActiveLocale } from "./i18n";
 import type { BlockDto } from "./types";
 
 const PATH = "pages/P.md";
@@ -69,6 +69,15 @@ describe("unsaved-changes recovery (GH #540)", () => {
     expect(confirm.mock.calls[0][1]?.title).toBe("Quit without saving 1 page?");
     expect(unsavedRecoveryOpen()).toBe(true);
     expect((await readUnsavedReport()).entries.map((d) => [d.name, d.state])).toEqual([["P", "Not saved"]]);
+  });
+
+  it("names the state in the language of the interface", async () => {
+    const confirm = vi.spyOn(backend(), "confirm").mockResolvedValue(false);
+    await setActiveLocale("zh-CN");
+    try {
+      await safeClose.prepare();
+      expect(confirm.mock.calls[0][0]).toContain("• P — 未保存");
+    } finally { await setActiveLocale("en"); }
   });
 
   it("shows the draft as source text, copies it, and retries the ordinary save", async () => {

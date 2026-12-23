@@ -9,7 +9,6 @@ import { cellBlockId, cellForBlockId, focusCell, handleCellSelectionKey, handleS
 import { SheetMenu } from "./SheetMenu";
 export { QUERY_AGGREGATE_FNS } from "./aggregate";
 export { boardGroupField, formulaReferenceNames } from "./boardColumns";
-export { childrenSheetConfig } from "./childrenSheet";
 export { SHEET_BUILTIN_FIELDS, sheetConfig } from "./config";
 export { SheetCellContext } from "./context";
 export { canConvertPipeTableToGrid, convertGridToPipeTable, convertPipeTableToGrid, delimitedCellCount, matrixGridNode };

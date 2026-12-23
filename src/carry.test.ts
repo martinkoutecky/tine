@@ -289,8 +289,9 @@ describe("held carry destinations", () => {
     expect(saved(warm)).toEqual(["warm note edited"]);
   });
 
-  it("refuses a carry confirmed for a proposed day when another writer creates that file before admission finishes", async () => {
-    const { today, cold, files, writes, host, saved } = await fixture({ proposed: true });
+  it("carries into the file another writer made at the proposed path before admission finishes", async () => {
+    const { today, cold, files, release, saved } = await fixture({ proposed: true });
+    release();
     const external = journal(start, today.id, "external note");
     let calls = 0;
     vi.mocked(backend().journalDay).mockImplementation(async day => {
@@ -303,14 +304,13 @@ describe("held carry destinations", () => {
       }
       return answer(day, external, false);
     });
+    vi.spyOn(backend(), "journalFeedPage").mockResolvedValue({ pages: [], next_before_day: null, done: true, view_rev: "1", as_of_day: 0 } as never);
     await carryDay(loadedDayDestination(cold));
     expect(await flushAll()).toBe(true);
     expect(calls).toBe(2);
-    expect(host.move).not.toHaveBeenCalled();
-    expect(writes).toEqual([]);
-    expect(saved(today)).toEqual(["external note"]);
-    expect(saved(cold)).toEqual(["TODO cold"]);
-    expect(toasts().some(toast => toast.kind === "error" && toast.key.includes("carry-receiver-unavailable"))).toBe(true);
+    expect(saved(today)).toEqual(["external note", "TODO cold"]);
+    expect(saved(cold)).toEqual([]);
+    expect(toasts().some(toast => toast.kind === "error")).toBe(false);
   });
 
   it.each([

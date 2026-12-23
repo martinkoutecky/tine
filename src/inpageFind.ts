@@ -2,7 +2,7 @@ import { registerCommands } from "./actions";
 import { revealOutlineBlock } from "./navigation/leaf";
 import { revealFindSheetBlock } from "./sheet";
 import { batch, createMemo, createRoot, createSignal, onCleanup, untrack, type Accessor } from "solid-js";
-import { mainPages, loadedPage, feedNames, revealNode, resolveBlockRef, onBlockRawChanged, formatForBlock, node as docNode } from "./document";
+import { mainPages, loadedPage, feedNames, revealNode, resolveBlockRef, onBlockRawChanged, formatForBlock, node as docNode, blockIsOpaqueSheetView } from "./document";
 import { buildBlockFindModel, findParts, locateHits, placeHits, type BlockFindModel, type FindTextOptions, type WritableSourceRange } from "./render/shown";
 import { graphConfig } from "./graphSession";
 import { renderedBlocks } from "./modeHooks";
@@ -21,6 +21,8 @@ export interface InPageFindMatch {
   /** Present for visible non-outline surfaces such as query rows and references. */
   surfaceId?: string;
   dom?: true;
+  /** Its place draws every line of a PDF highlight, where the outline draws the first. */
+  whole?: boolean;
   /** The hit's place in the text its block draws; what it was read from is asked when it is used. */
   ordinalInBlock: number;
   start: number;
@@ -70,20 +72,20 @@ function findContentRoot(element: HTMLElement, source: "outline" | "display" | "
   return source === "display" && root?.matches(".macro-host") ? false : root;
 }
 
-const blockModelCache = new Map<string, { format: Format; options: FindTextOptions; model: BlockFindModel }>();
+const blockModelCache = new Map<string, { format: Format; options: FindTextOptions; whole: boolean; model: BlockFindModel }>();
 const findTextOptions = createRoot(() => createMemo<FindTextOptions>(() => {
   const { block_hidden_properties, linkable_property_keys, show_brackets } = graphConfig();
   return { hiddenProperties: block_hidden_properties, linkableProperties: linkable_property_keys, stripLinks: !show_brackets };
 }, undefined as never, { equals: (a, b) => JSON.stringify(a) === JSON.stringify(b) }));
 
 /** The text a loaded block draws, with the source of each part; one build per block, raw and graph setting. */
-function blockFindModel(blockId: string): BlockFindModel | undefined {
+function blockFindModel(blockId: string, whole = false): BlockFindModel | undefined {
   const raw = docNode(blockId)?.raw, format = formatForBlock(blockId), options = findTextOptions();
   if (raw === undefined) return undefined;
   const cached = blockModelCache.get(blockId);
-  if (cached && cached.model.raw === raw && cached.format === format && cached.options === options) return cached.model;
-  const model = buildBlockFindModel(raw, format, options);
-  if (cached || blockModelCache.size < RENDERED_TEXT_CACHE_LIMIT) blockModelCache.set(blockId, { format, options, model });
+  if (cached && cached.model.raw === raw && cached.format === format && cached.options === options && cached.whole === whole) return cached.model;
+  const model = buildBlockFindModel(raw, format, options, whole);
+  if (cached || blockModelCache.size < RENDERED_TEXT_CACHE_LIMIT) blockModelCache.set(blockId, { format, options, whole, model });
   return model;
 }
 
@@ -146,13 +148,13 @@ const state = createRoot(() => {
  * blocks the shorter one matched. A raw notification searches only that block; unchanged spans do not invalidate the
  * answer. Materializing a changed answer visits matching blocks, never nonmatches. */
 function createLiveMatches(query: Accessor<string>, surfaceRevision: Accessor<number>, scopeRevision: Accessor<number>): Accessor<InPageFindMatch[]> {
-  type Entry = { id: string; scopeId: string; scopeIndex: number; order: number; matches: InPageFindMatch[] };
+  type Entry = { id: string; scopeId: string; whole: boolean; scopeIndex: number; order: number; matches: InPageFindMatch[] };
   type Index = ReturnType<typeof outline> & { outline: object; q: string; matching: Set<Entry>; fresh: boolean };
   const [revision, setRevision] = createSignal(0);
-  const readBlock = (id: string, scopeId: string, q: string, accents: boolean, dom?: true): InPageFindMatch[] => {
-    const model = blockFindModel(id);
+  const readBlock = (id: string, scopeId: string, whole: boolean, q: string, accents: boolean, dom?: true): InPageFindMatch[] => {
+    const model = blockFindModel(id, whole);
     return model ? findTextOccurrences(model.text, q, accents)
-      .map((hit, ordinalInBlock) => ({ blockId: id, scopeId, ...(dom ? { dom } : {}), ordinalInBlock, ...hit })) : [];
+      .map((hit, ordinalInBlock) => ({ blockId: id, scopeId, ...(dom ? { dom } : {}), ...(whole ? { whole } : {}), ordinalInBlock, ...hit })) : [];
   };
   const searching = createMemo(() => !!query().trim());
   const outline = createMemo(() => {
@@ -162,14 +164,14 @@ function createLiveMatches(query: Accessor<string>, surfaceRevision: Accessor<nu
     const scopes = searching() ? findScopes() : [];
     let order = 0;
     for (const [scopeIndex, scope] of scopes.entries()) {
-      const visit = (ids: readonly string[]) => {
+      const visit = (ids: readonly string[], whole = false) => {
         for (const id of ids) {
           const block = docNode(id);
           if (!block) continue;
-          const entry: Entry = { id, scopeId: scope.id, scopeIndex, order: order++, matches: [] };
+          const entry: Entry = { id, scopeId: scope.id, whole, scopeIndex, order: order++, matches: [] };
           const entries = byId.get(id);
           if (entries) entries.push(entry); else byId.set(id, [entry]);
-          visit(block.children);
+          visit(block.children, blockIsOpaqueSheetView(id, "table"));
         }
       };
       visit(scope.roots);
@@ -181,14 +183,14 @@ function createLiveMatches(query: Accessor<string>, surfaceRevision: Accessor<nu
     // A text with the longer word has the shorter one, in the matcher's own folding.
     const narrower = prev?.outline === tree && findTextOccurrences(q, prev.q, accents).length > 0;
     for (const entries of narrower ? [prev.matching] : byId.values()) for (const entry of entries) {
-      entry.matches = untrack(() => readBlock(entry.id, entry.scopeId, q, accents));
+      entry.matches = untrack(() => readBlock(entry.id, entry.scopeId, entry.whole, q, accents));
       if (entry.matches.length) matching.add(entry);
     }
     const index: Index = { ...tree, outline: tree, q, matching, fresh: true };
     onCleanup(onBlockRawChanged(id => {
       let changed = false;
       for (const entry of byId.get(id) ?? []) {
-        const next = readBlock(entry.id, entry.scopeId, q, accents);
+        const next = readBlock(entry.id, entry.scopeId, entry.whole, q, accents);
         if (next.length === entry.matches.length
           && next.every((m, i) => m.start === entry.matches[i].start && m.end === entry.matches[i].end)) continue;
         entry.matches = next;
@@ -224,7 +226,7 @@ function createLiveMatches(query: Accessor<string>, surfaceRevision: Accessor<nu
         shown.add(id);
         if (docNode(id)) {
           displayed?.add(id);
-          out.push(...readBlock(id, scope.id, index.q, index.accents, true));
+          out.push(...readBlock(id, scope.id, block.matches(".ref-block,.sheet-title-cell"), index.q, index.accents, true));
           continue;
         }
         findTextOccurrences(findParts(root).text, index.q, index.accents).forEach((match, ordinalInBlock) => {
@@ -538,7 +540,7 @@ function matchElements(match: InPageFindMatch) {
 
 /** The range of the block's current text a hit may be replaced at, one per match of `blockId`; null where Replace may not write. */
 export function inPageFindSources(blockId: string, matches: readonly InPageFindMatch[]): (WritableSourceRange | null)[] {
-  const model = blockFindModel(blockId);
+  const model = blockFindModel(blockId, matches[0]?.whole);
   return model ? placeHits(model, matches).map(place => place.source) : matches.map(() => null);
 }
 
@@ -550,7 +552,7 @@ export function inPageFindActiveSource(replacement: string): WritableSourceRange
   const source = match && !match.surfaceId ? inPageFindSources(match.blockId, [match])[0] : null;
   if (!source || source.by === "all") return source && "all-only";
   const drawing = activeDrawing(match);
-  return (drawing ? drawing.exact && (source.by !== "html" || blockFindModel(match.blockId)!.redraws(source, drawing.range, replacement))
+  return (drawing ? drawing.exact && (source.by !== "html" || blockFindModel(match.blockId, match.whole)!.redraws(source, drawing.range, replacement))
     : drawing === undefined && source.by === "any") ? source : null;
 }
 
@@ -573,8 +575,8 @@ function activeDrawing(match: InPageFindMatch) {
 function drawnHits(root: HTMLElement, key: string) {
   const group = state.matchesByKey().get(key)?.map(({ match }) => match) ?? [], q = state.query().trim(), accents = searchRemoveAccents();
   if (!group.length) return [];
-  const { blockId, surfaceId } = group[0];
-  return locateHits(root, blockId, surfaceId ? undefined : blockFindModel(blockId), group, text => findTextOccurrences(text, q, accents), createRangeIn);
+  const { blockId, surfaceId, whole } = group[0];
+  return locateHits(root, blockId, surfaceId ? undefined : blockFindModel(blockId, whole), group, text => findTextOccurrences(text, q, accents), createRangeIn);
 }
 
 function disconnectFindSurfaceObserver() {

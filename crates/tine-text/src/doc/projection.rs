@@ -113,7 +113,7 @@ impl DocBlock {
                 }
             }
             let mut properties = Vec::new();
-            crate::block_text::visit_block_properties(&text, &regions, |key, value| {
+            crate::block_text::visit_block_properties(&text, &regions, |key, value, _| {
                 properties.push((key.to_owned(), value.to_owned()));
             });
             let visible = regions

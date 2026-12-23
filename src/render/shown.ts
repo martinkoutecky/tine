@@ -14,8 +14,8 @@ const renderedTextOptions = { typographicGlyphs: false, removeTags: false, remov
 
 /** What Find reads of a block. `redraws`: whether writing `replacement` over an "html" source changes the HTML drawn at the
  *  text highlighted at `range` and nowhere else. */
-export function buildBlockFindModel(raw: string, format: Format, options: FindTextOptions) {
-  const draw = (text: string) => renderedBlockText(text, format, { ...renderedTextOptions, ...options }, "pieces"), drawn = draw(raw);
+export function buildBlockFindModel(raw: string, format: Format, options: FindTextOptions, wholeAnnotation = false) {
+  const draw = (text: string) => renderedBlockText(text, format, { ...renderedTextOptions, ...options, wholeAnnotation }, "pieces"), drawn = draw(raw);
   return { raw, ...drawn, redraws: ({ start, end }: FindHit, range: Range, replacement: string) =>
     redrawsOnlyHit(drawn.html, draw(raw.slice(0, start) + replacement + raw.slice(end)).html, range, replacement) };
 }

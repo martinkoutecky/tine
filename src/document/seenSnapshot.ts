@@ -19,8 +19,8 @@ export interface SeenSnapshot {
   path: string;
   text: string;
   roots: SeenSnapshotNode[];
-  /** O(1) ownership check for the loaded instance and outline structure.
-   * Callers separately compare the raw bodies they display. */
+  /** O(1) ownership check for the loaded instance and outline structure. This window's own save that splits a
+   * block may keep both, so callers compare the block's id, page and raw text themselves. */
   sameOutline: () => boolean;
 }
 
