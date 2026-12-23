@@ -169,6 +169,22 @@ it("answers names again after the parser restarted, and never throws meanwhile",
   }
 });
 
+it.each(["star", "menu"])("a favorite's %s pressed right after the parser restarted writes nothing, and then takes it away", async control => {
+  const { root, saved } = await fixture("Al");
+  current().openPageTarget(fromFile("pages/Owner.md", "Owner", "page"));
+  await vi.waitFor(() => expect(root.querySelector(".fav-star.active")).not.toBeNull());
+  const press = async (then = () => {}) => {
+    if (control === "menu") { setContextMenu({ x: 1, y: 1, kind: "page", name: "Owner", pageKind: "page" } as never); await settle(); }
+    then();
+    (control === "star" ? root : document).querySelector<HTMLElement>(control === "star" ? ".fav-star" : '[data-page-action-id="favorite-toggle"]')!.click();
+    await settle();
+  };
+  await press(__tineReinstantiate);
+  expect(saved).not.toHaveBeenCalled();
+  await press();
+  expect(saved.mock.calls.map(([names]) => names)).toEqual([["Keep Spelling"]]);
+});
+
 it("drops a click when the window changes graph before the answer", async () => {
   const { api, row } = await fixture("Foo");
   const before = current().route();
