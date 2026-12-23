@@ -14,7 +14,7 @@ import { ASSET_INGRESS_MAX_BYTES } from "../interface/wasm/lsdoc_wasm_bytes";
 import { msg } from "../i18n";
 import { pushToast, dismissToast } from "../toasts";
 import { recordingStarted, stopVoiceMemo, cancelDesktopVoiceRecording, startDesktopVoiceRecording, stopDesktopVoiceRecording } from "../mediaCapture";
-import { BUILTIN_HIDE, isPropertiesOnly, joinProps, splitProps } from "../text";
+import { BUILTIN_HIDE, joinProps, splitProps } from "../text";
 
 const MAX_CLIPBOARD_FILES = 32;
 
@@ -24,18 +24,13 @@ interface OpenEditor {
   mounted(): boolean;
   /** Give the store any text the view still holds; false while a word is being composed (`composed` tells its end). */
   settled(): boolean;
+  /** Asked once settled: it shows the stored text as an editor opened now would, and no cancel can put an older one back. */
+  showsStored(): boolean;
   /** Run a write to the block's stored text. No focus moves; caret and selection stay on their text. */
   keepingPlace(write: () => void): void;
 }
-/** Every mounted editor, with what waits for its composition to end or for it to close. */
+/** Every mounted editor, with what waits for a composition in it to end or for it to close. */
 const openEditors = new Map<OpenEditor, (() => void)[]>();
-
-/** The page's header, as the save takes it, is property lines only: a link line would leave the page unsavable. */
-function isPageHeader(id: string): boolean {
-  const block = docNode(id), page = loadedPage(block.page);
-  return page?.roots[0] === id && formatForBlock(id) === "md"
-    && (!!block.originatedFromPageHeader || (!page.preBlock && !block.children.length && isPropertiesOnly(block.raw)));
-}
 
 /** Shared native acquisition, durable import and owned reference landing.
  * Editor adapters supply only identity and insertion into the live selection. */
@@ -103,7 +98,8 @@ export function editorAssets(ctx: OpenEditor & {
    * - the editor that began it is open: at its caret;
    * - otherwise: a new last line, before the property lines (one undo step),
    *   whichever editors are open on the block.
-   * Both wait for a word being composed in the block. A lost block, a page
+   * Both wait for a word being composed in the block; the new line also waits
+   * for an open editor that holds anything of its own. A lost block, a page
    * header and a closed Quick Capture editor (its draft is reused) get nothing:
    * the file is kept and named. */
   const captureRecordingLanding = () => {
@@ -112,14 +108,14 @@ export function editorAssets(ctx: OpenEditor & {
     const land = (stored: string) => {
       const began = assetEditorCurrent(token);
       const id = began ? ctx.id : ctx.capture ? null : target.resolve();
-      if (!id || (!began && (!blockWritable(id) || isPageHeader(id)))) {
+      if (!id || (!began && !blockWritable(id))) {
         target.release();
         pushToast(msg("asset-landing-recording-saved-without-its-block", { stored }), "warn", { sticky: true });
         return;
       }
       const editors = [...openEditors.keys()].filter((editor) => editor.id === id && editor.mounted());
-      const composing = editors.find((editor) => !editor.settled());
-      if (composing) { openEditors.get(composing)!.push(() => land(stored)); return; }
+      const busy = editors.find((editor) => !editor.settled() || (!began && !editor.showsStored()));
+      if (busy) { openEditors.get(busy)!.push(() => land(stored)); return; }
       target.release();
       if (began) { insertStoredAssets(token, [{ stored }]); return; }
       const raw = docNode(id).raw, format = formatForBlock(id);

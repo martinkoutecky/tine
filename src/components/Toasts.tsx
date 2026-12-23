@@ -29,6 +29,8 @@ export function Toasts(): JSX.Element {
             <Show when={t.action}>
               <button
                 class="toast-action"
+                // Stop keeps the editor's focus, as the dock's buttons do: the link goes in at its caret (GH #1127).
+                onMouseDown={(e) => { if (t.pinned) e.preventDefault(); }}
                 onClick={(e) => {
                   e.stopPropagation();
                   t.action!.run();

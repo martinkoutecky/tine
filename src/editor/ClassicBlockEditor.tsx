@@ -370,6 +370,8 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
   const assets = editorAssets({
     id: props.id, element: () => ref, mounted: () => editorMounted, capture: !!cap,
     settled: () => !compositionActive(),
+    showsStored: () => !sheetCell && ref.value === textareaValue().replace(/\r\n?/g, "\n")
+      && editorValue() === propertyEditorSession().split(node().raw, hideFn(), pageFmt()).visible,
     keepingPlace: write => {
       const { value, selectionStart: start, selectionEnd: end, selectionDirection: direction } = ref, body = codeShown()?.open.length;
       write();

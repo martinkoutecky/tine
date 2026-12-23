@@ -3,7 +3,7 @@
 // Android permission prompt closes the keyboard, ends the edit and hides the
 // editing dock before the recording has even started.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { createRoot, For, type JSX } from "solid-js";
+import { createRoot, For, Show, type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import { EditorView } from "@codemirror/view";
 import { Blob as NodeBlob } from "node:buffer";
@@ -19,18 +19,22 @@ import { beginPageHeaderEdit, bindHost, deleteBlock, loadedPage, resetStore, set
 import { loadSingle, reloadPage } from "../document/workingSet";
 import { loadGraphPath } from "../graph";
 import { submittedPages } from "../document/host/wiring.test.support";
+import { pageToDto } from "../document/convert";
 import { doc } from "../document/model";
 import { editingId, endEdit, startEditing } from "../document/editorController";
 import { installBackgroundFlush } from "../backgroundFlush";
+import { cellOwner } from "../actions";
 import { dispatchFocusedEditorCommand } from "../actions/editorCommandBridge";
 import { setGraphMeta } from "../graphSession";
-import { setToasts, toasts } from "../toasts";
+import { pushToast, setToasts, toasts } from "../toasts";
 import { Toasts } from "../components/Toasts";
 import { MobileKeyboardToolbar, NATIVE_IME_EVENT } from "../editor/MobileKeyboardToolbar";
 import { editorAssets } from "../editor/editorAssets";
 import { isRecordingAudio, stopVoiceMemo } from "../mediaCapture";
 import type { BlockDto, PageDto } from "../types";
-import { Block, SurfaceContext } from "./BlockView";
+import { Block, CaptureCtx, SurfaceContext } from "./BlockView";
+import { SheetCellContext } from "../sheet/context";
+import { Editor } from "../editor/ClassicBlockEditor";
 import { setPreserveEditorBlur } from "../ui";
 
 const STORED = "20261223_memo.m4a";
@@ -296,8 +300,9 @@ async function composingInReopenedEditor() {
 }
 
 /** Start a memo in a block of `raw`, lose the editor to the prompt and reopen it at `caret`. */
-async function reopened(raw: string, caret: number) {
-  const [a] = memoBlocks(raw);
+async function reopened(raw: string, caret: number, format: "md" | "org" = "md") {
+  loadSingle({ ...page("Memo", [blk("memo-0", raw)]), format });
+  const [a] = loadedPage("Memo")!.roots;
   const blocks = app("Memo");
   nativeRecorder();
   await tapMic(blocks.root, a);
@@ -500,6 +505,33 @@ describe("where the link goes when the block is not simply the one still open", 
     expect(doc.byId[a].raw).toBe(LINK);
   });
 
+  it("names the file for a first block of properties that ends in a newline: the save makes it the page header", async () => {
+    const [a] = memoBlocks("");
+    const blocks = app("Memo");
+    nativeRecorder();
+    await tapMic(blocks.root, a);
+    (maybeEditorIn(blocks.root) as EditorDriver).input("type:: meeting\n");
+    endEdit("blur");
+    await settle();
+    expect(doc.byId[a].raw).toBe("type:: meeting\n");
+    stopVoiceMemo();
+    await settle();
+    expect(doc.byId[a].raw).toBe("type:: meeting\n");
+    expect(toasts().some((toast) => toast.message.includes(`assets/${STORED}`) && toast.sticky)).toBe(true);
+    expect(pageToDto("Memo")).toMatchObject({ pre_block: "type:: meeting", blocks: [] });
+  });
+
+  it("still lands in a block below the first one, also a nested one", async () => {
+    loadSingle(page("Memo", [{ ...blk("a", "above"), children: [blk("b", "type:: meeting")] }]));
+    const blocks = app("Memo");
+    nativeRecorder();
+    await tapMic(blocks.root, "b");
+    endEdit("blur");
+    stopVoiceMemo();
+    await settle();
+    expect(doc.byId.b.raw).toContain(LINK);
+  });
+
   it("keeps the first recording's block when a second start is refused", async () => {
     const [a] = memoBlocks("target");
     const blocks = app("Memo");
@@ -562,6 +594,147 @@ describe("where the link goes when the block is not simply the one still open", 
   });
 });
 
+describe("a link that arrives behind an open editor", () => {
+  const ID = "11111111-1111-4111-8111-111111111111";
+  const property = (format: "md" | "org", key: string, value: string) => format === "md"
+    ? { before: `meeting\n${key}:: ${value}`, after: "" }
+    : { before: `meeting\n:PROPERTIES:\n:${key}: ${value}`, after: "\n:END:" };
+
+  it.each((["md", "org"] as const).flatMap((format) => ([["heading", "tr", "ue"], ["id", ID.slice(0, -1), "1"], ["collapsed", "tr", "ue"]] as const)
+    .map(([key, typed, rest]) => [format, key, typed, rest] as const)))(
+    "waits while a hidden property is typed by hand there (%s %s)", async (format, key, typed, rest) => {
+      const { a, editor } = await reopened("meeting", 7, format);
+      const { before, after } = property(format, key, typed);
+      editor.input(before + after, before.length);
+      stopVoiceMemo();
+      await settle();
+      expect(editor.value()).toBe(before + after);
+      expect(editor.selection()).toEqual([before.length, before.length]);
+      for (const letter of rest) editor.type(letter);
+      await settle();
+      expect(editor.value()).toBe(before + rest + after);
+      expect(doc.byId[a].raw).not.toContain(STORED);
+      endEdit("blur");
+      await settle();
+      const lines = doc.byId[a].raw.split("\n");
+      const own = property(format, key, typed + rest).before.split("\n").at(-1)!;
+      expect(lines.filter((line) => line.includes(STORED))).toHaveLength(1);
+      expect(lines).toContain(own);
+      startEditing(a, 0);
+      await settle();
+      expect((maybeEditorIn() as EditorDriver).value().split("\n").at(-1)).toContain(STORED);
+    });
+
+  it("waits while that editor holds a draft the block refused, and keeps both", async () => {
+    const rows = `\n:PROPERTIES:\n:id: ${ID}\n:END:`;
+    const { a, editor } = await reopened(`one${rows}`, 3);
+    const quiet = (event: ErrorEvent) => event.preventDefault();
+    window.addEventListener("error", quiet);
+    disposers.push(() => window.removeEventListener("error", quiet));
+    editor.input("draft", undefined, { inputType: "insertFromPaste", data: null });
+    expect(doc.byId[a].raw).toBe(`one${rows}`);
+    stopVoiceMemo();
+    await settle();
+    expect(editor.value()).toBe("draft");
+    expect(doc.byId[a].raw).toBe(`one${rows}`);
+    editor.input(`draft${rows}`, undefined, { inputType: "insertFromPaste", data: null });
+    endEdit("blur");
+    await settle();
+    expect(doc.byId[a].raw).toContain("draft");
+    expect(doc.byId[a].raw).toContain(ID);
+    expect(doc.byId[a].raw.split(LINK)).toHaveLength(2);
+  });
+
+  it("waits for a table cell to close, so Escape there takes back only the cell's edit", async () => {
+    const [a] = memoBlocks("cell text");
+    const blocks = app("Memo");
+    nativeRecorder();
+    await tapMic(blocks.root, a);
+    endEdit("blur");
+    await settle();
+    blocks.dispose();
+    const cell = { gridId: "grid", surfaceId: "main", row: 0, col: 0 };
+    const table = mount(() => <SheetCellContext.Provider value={cell}><Show when={editingId() === a}><Editor id={a} /></Show></SheetCellContext.Provider>);
+    startEditing(a, 0, cellOwner(cell));
+    await settle();
+    const editor = maybeEditorIn(table.root) as EditorDriver;
+    editor.focus();
+    editor.input("other text");
+    stopVoiceMemo();
+    await settle();
+    expect(doc.byId[a].raw).toBe("other text");
+    editor.keydown({ key: "Escape" });
+    await settle();
+    expect(maybeEditorIn(table.root)).toBeNull();
+    expect(doc.byId[a].raw).toBe(`cell text\n${LINK}`);
+  });
+
+  it("waits for the one of two panes that holds a property line, and lands once", async () => {
+    const [a] = memoBlocks("two panes");
+    mount(() => <><MobileKeyboardToolbar /><Toasts /></>);
+    const main = mount(() => <SurfaceContext.Provider value="main"><Block id={a} /></SurfaceContext.Provider>);
+    const side = mount(() => <SurfaceContext.Provider value="sidebar"><Block id={a} /></SurfaceContext.Provider>);
+    nativeRecorder();
+    await tapMic(main.root, a);
+    endEdit("blur");
+    await settle();
+    startEditing(a, 0);
+    await settle();
+    const other = maybeEditorIn(side.root) as EditorDriver;
+    other.focus();
+    other.input("two panes\nheading:: tr");
+    stopVoiceMemo();
+    await settle();
+    expect(other.value()).toBe("two panes\nheading:: tr");
+    expect(doc.byId[a].raw).toBe("two panes\nheading:: tr");
+    endEdit("blur");
+    await settle();
+    expect(doc.byId[a].raw.split(LINK)).toHaveLength(2);
+    expect(doc.byId[a].raw).toContain("heading:: tr");
+  });
+});
+
+/** A press as the browser makes it: `mousedown` moves the focus to the button unless prevented, then `click`. */
+function press(button: HTMLButtonElement) {
+  const hasFocus = vi.spyOn(document, "hasFocus").mockReturnValue(true);
+  if (button.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }))) button.focus();
+  hasFocus.mockRestore();
+  button.click();
+}
+
+describe("pressing the notice's button", () => {
+  it.each(["a page", "Quick Capture"])("stops and leaves the editor open, so the link goes in at its caret (%s)", async (where) => {
+    const [a] = memoBlocks("before after");
+    mount(() => <Toasts />);
+    const capture = where === "a page" ? null
+      : { submit: () => {}, cancel: () => {}, enterFiles: () => true, quickSwitch: async () => [] };
+    const blocks = mount(() => <CaptureCtx.Provider value={capture}><Block id={a} /></CaptureCtx.Provider>);
+    nativeRecorder();
+    await tapMic(blocks.root, a);
+    const editor = maybeEditorIn(blocks.root) as EditorDriver;
+    editor.select(7);
+    press(stopControls()[0]);
+    await settle();
+    expect(editingId()).toBe(a);
+    expect(document.activeElement).toBe(editor.element);
+    expect(doc.byId[a].raw).toBe(`before ${LINK}after`);
+  });
+
+  it("still takes the focus for any other notice, such as Undo", async () => {
+    const [a] = memoBlocks("text");
+    const blocks = app("Memo");
+    startEditing(a, 0);
+    await settle();
+    (maybeEditorIn(blocks.root) as EditorDriver).focus();
+    const run = vi.fn();
+    pushToast("Deleted", "info", { action: { label: "Undo", run } });
+    press(document.querySelector<HTMLButtonElement>(".toast-action")!);
+    await settle();
+    expect(run).toHaveBeenCalledOnce();
+    expect(editingId()).toBeNull();
+  });
+});
+
 class FakeRecorder {
   state: RecordingState = "inactive";
   mimeType = "audio/webm";
@@ -589,7 +762,7 @@ function desktopEditor(id: string, capture = false) {
   const element = document.body.appendChild(document.createElement("textarea"));
   let mounted = true;
   return createRoot((dispose) => {
-    const assets = editorAssets({ id, element: () => element, mounted: () => mounted, settled: () => true, keepingPlace: (write) => write(), insert: () => {}, capture });
+    const assets = editorAssets({ id, element: () => element, mounted: () => mounted, settled: () => true, showsStored: () => true, keepingPlace: (write) => write(), insert: () => {}, capture });
     return { assets, close: () => { mounted = false; dispose(); element.remove(); } };
   });
 }

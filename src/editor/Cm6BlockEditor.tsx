@@ -144,6 +144,8 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
   };
   const assets = editorAssets({ id: props.id, element: () => view!.contentDOM, mounted: current, capture: !!capture,
     settled: () => { typing.beforeKey(); return !typing.active(); },
+    showsStored: () => !cell && view!.state.doc.toString() === shown().replace(/\r\n?/g, "\n")
+      && visible() === propertyEditorSession().split(source(), hiddenProperties, format).visible,
     keepingPlace: write => {
       const s = view!.state.selection.main, body = code()?.open.length;
       write(); // syncView maps caret and selection
