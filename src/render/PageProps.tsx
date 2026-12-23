@@ -6,7 +6,7 @@ import { createStore } from "solid-js/store";
 import { pagePropsPanel, closePageProps, type PropsPanelScope } from "../ui";
 import {
   formatForBlock, node, loadedPage, pageHeaderProperties, pageOpening, pageInstanceGeneration, propertyHomeEditable,
-  confirmDiscardUntaken, pinPageWhileDrafting, setBlockProperty, setPageProperty,
+  confirmDiscardUntaken, historyReplaying, pinPageWhileDrafting, setBlockProperty, setPageProperty,
 } from "../document";
 import { PAGE_PROP_SPECS, isEditablePropertyKey, FORM_MANAGED, hides, propertiesByIdentity, propertyKeyIdentities, type PagePropSpec, facetsOf, parseBody } from "../text";
 import { literalBlockLine } from "./block";
@@ -57,10 +57,14 @@ function existingProperties(scope: PropsPanelScope): [string, string][] {
   return n ? facetsOf(n.raw, formatForBlock(scope.id)).properties : [];
 }
 
-/** The one line each field of a block is read from, by key identity: its place and value. A line without a known place is no answer. */
-function shownLines(raw: string, format: "md" | "org"): Map<string, string | null> {
-  const blocks = parseBody(raw, format), fields = parsedPropertiesOf(blocks), starts = propertyStartsOf(blocks);
-  return new Map(propertyKeyIdentities(fields.map(([key]) => key)).map((id, i) => [id, starts[i] == null ? null : `${starts[i]} ${fields[i][1]}`]));
+/** What the panel shows. `at`: the object a save replaces when it splits, for a page its first root, which can hold the
+ *  page's properties. `lines`: every line shown, by place and value; null, and equal to nothing, when a place is unknown. */
+type View = { at: ReturnType<typeof node> | undefined; existing: ReturnType<typeof propertiesByIdentity>; lines: string | null; locked: boolean };
+function look(scope: PropsPanelScope, format: "md" | "org"): View {
+  const at = node(scope.kind === "block" ? scope.id : loadedPage(scope.name)?.roots[0] ?? ""), own = existingProperties(scope);
+  const blocks = scope.kind === "block" && at ? parseBody(at.raw, format) : null, starts = blocks ? propertyStartsOf(blocks) : [];
+  const fields = blocks ? parsedPropertiesOf(blocks).map(([key, value], i) => [key, value, starts[i] ?? null]) : own;
+  return { at, existing: propertiesByIdentity(own), lines: fields.some((field) => field[2] === null) ? null : JSON.stringify(fields), locked: false };
 }
 
 // DOM owners survive a reload. Deferred writes additionally own the loaded-page
@@ -108,15 +112,15 @@ function rowsFor(scope: PropsPanelScope, own: [string, string][], keys: string[]
 const sameKeys = (a: PagePropSpec[], b: PagePropSpec[]) =>
   a.length === b.length && a.every((row, i) => row.key === b[i].key);
 
-/** What an open panel holds until it closes. The window that draws it can close first; the next one draws the same panel.
+/** What a panel holds until it closes. The window that draws it can close first; the next one draws the same panel.
  *  `drafts`: the typed values not written yet, by key identity. A field may unmount whenever the rows change. Only a
  *  draft is written on leaving, so an untouched field never overwrites a value reloaded underneath. `added`: the Add
- *  row, a draft once it was submitted and refused. */
+ *  row, a draft once it was submitted and refused. `view`: what it showed last; `told`: it said why it is locked. */
 function holdFor(scope: PropsPanelScope) {
   const name = scope.kind === "page" ? scope.name : node(scope.id)?.page;
   const [drafts, setDrafts] = createStore<Record<string, Draft>>({});
   const [added, setAdded] = createStore<Added>({ key: "", value: "", submitted: false });
-  return { name, block: scope.kind === "block" ? node(scope.id) : undefined, subject: subjectOf(scope), instance: name ? pageInstanceGeneration(name) : null, drafts, setDrafts, added, setAdded };
+  return { name, view: undefined as View | undefined, told: false, subject: subjectOf(scope), instance: name ? pageInstanceGeneration(name) : null, drafts, setDrafts, added, setAdded };
 }
 type PropsPanel = NonNullable<ReturnType<typeof pagePropsPanel>>;
 const held = new WeakMap<PropsPanel, ReturnType<typeof holdFor>>();
@@ -125,8 +129,9 @@ function Panel(props: { panel: PropsPanel; scope: PropsPanelScope; x: number; y:
   const hold = held.get(props.panel) ?? untrack(() => holdFor(props.scope));
   held.set(props.panel, hold);
   const { name, subject, instance, drafts, setDrafts, added, setAdded } = hold;
+  const unwritten = (): Draft[] => [...Object.values(drafts), ...(added.submitted ? [added] : [])];
   const untaken = () => {
-    const rows: Draft[] = [...Object.values(drafts), ...(added.submitted ? [added] : [])];
+    const rows = unwritten();
     return name && rows.length ? { page: name, text: rows.map((row) => `${row.key}:: ${row.value}`).join("\n") } : null;
   };
   onCleanup(pinPageWhileDrafting(() => null, untaken));
@@ -151,22 +156,30 @@ function Panel(props: { panel: PropsPanel; scope: PropsPanelScope; x: number; y:
   // remount the fields and discard what the user is halfway through typing.
   const format = props.scope.kind === "page" ? (loadedPage(props.scope.name)?.format ?? "md") : formatForBlock(props.scope.id);
   const own = createMemo(() => ownProperties(props.scope));
-  const existing = createMemo(() => propertiesByIdentity(existingProperties(props.scope)));
-  const idOf = (key: string) => `prop:${propertyKeyIdentities([key])[0]}`;
-  // A draft belongs to the line it was typed over. A save that splits the block replaces its object and can take that
-  // line along: the draft is then written nowhere, however many lines of its name the block still has.
-  createComputed(() => {
-    const now = props.scope.kind === "block" ? node(props.scope.id) : undefined, was = hold.block;
-    if (!now || now === was) return;
-    hold.block = now;
-    if (was) untrack(() => {
-      const before = shownLines(was.raw, format), after = shownLines(now.raw, format);
-      for (const [id, draft] of Object.entries(drafts)) {
-        const [key] = propertyKeyIdentities([draft.key]), line = before.get(key);
-        if (!line || line !== after.get(key)) setDrafts(id, "moved", true);
-      }
-    });
+  // Open, or locked for good. Once a save has replaced the object the shown lines stand in and they are not the same,
+  // the panel cannot say which line a value belongs to: it shows what it showed, writes nothing and takes no letter.
+  // The panel, not a draft, holds this: a draft comes and goes with each letter. An undo shows its lines and does not lock;
+  // another instance is refused in `writeOne`.
+  const view = createMemo((): View => {
+    const was = hold.view;
+    if (was?.locked) return was;
+    const now = look(props.scope, format);
+    if (!now.at) return hold.view = { ...now, at: was?.at, lines: was?.lines ?? null };
+    const locked = !!was?.at && was.at !== now.at && (was.lines === null || was.lines !== now.lines)
+      && !historyReplaying() && pageInstanceGeneration(name!) === instance;
+    return hold.view = locked ? { ...was!, locked } : now;
   });
+  const existing = () => view().existing;
+  const locked = createMemo(() => view().locked);
+  const refuse = (key: string) => {
+    if (!hold.told) pushToast(msg("page-props-stale-panel", { stale: props.scope.kind, key }), "error");
+    hold.told = true;
+  };
+  createComputed(() => locked() && untrack(() => {
+    if (added.key.trim() || added.value.trim()) setAdded("submitted", true); // Add cannot be pressed any more
+    if (unwritten().length) refuse(unwritten()[0].key);
+  }));
+  const idOf = (key: string) => `prop:${propertyKeyIdentities([key])[0]}`;
   // A draft keeps its row when its property is deleted elsewhere.
   const rows = createMemo(() => rowsFor(props.scope, own(), [...[...existing().values()].map(([key]) => key), ...Object.values(drafts).map((draft) => draft.key)]),
     undefined, { equals: sameKeys });
@@ -182,11 +195,11 @@ function Panel(props: { panel: PropsPanel; scope: PropsPanelScope; x: number; y:
     return props.scope.kind === "block" ? value.trim() : value;
   };
   const write = (key: string, value: string | null) => {
-    const written = writeOne(props.scope, props.binding, subject, instance, property(key)?.[0] ?? key, value);
+    const written = !locked() && writeOne(props.scope, props.binding, subject, instance, property(key)?.[0] ?? key, value);
     if (written) setDrafts(idOf(key), undefined!);
     return written;
   };
-  const save = (draft: Draft | undefined) => !draft || !draft.moved && write(draft.key, draft.value.trim() || null);
+  const save = (draft: Draft | undefined) => !draft || write(draft.key, draft.value.trim() || null);
   const heading = createMemo(() => scopeLabel(props.scope));
   // isEditablePropertyKey is the grammar every Tine reader finds again, so an
   // added key can be updated and removed. Machine-managed keys have their own
@@ -236,17 +249,19 @@ function Panel(props: { panel: PropsPanel; scope: PropsPanelScope; x: number; y:
         </div>
         <Show when={!writable()}><div class="pp-hint">{t("page-props-read-only", { kind: props.scope.kind })}</div></Show>
         <Show when={shown()}>
-          <fieldset class="pp-fields" disabled={!writable()}>
+          <fieldset class="pp-fields" disabled={!writable() && !locked()}>
             <For each={rows()}>{(spec) => <Field
               spec={spec}
               format={format}
+              locked={locked()}
               value={drafts[idOf(spec.key)]?.value ?? savedValue(spec.key)}
-              edit={(value) => setDrafts(idOf(spec.key), value === savedValue(spec.key) ? undefined! : { key: spec.key, value })}
+              edit={(value) => locked() ? refuse(spec.key) : setDrafts(idOf(spec.key), value === savedValue(spec.key) ? undefined! : { key: spec.key, value })}
               save={() => save(drafts[idOf(spec.key)])}
-              write={(value) => drafts[idOf(spec.key)]?.moved ? setDrafts(idOf(spec.key), undefined!) : write(spec.key, value)}
+              write={(value) => write(spec.key, value)}
               leave={leave}
             />}</For>
-            <AddRow row={added} refusal={refusal()} add={add} edit={(part) => {
+            <AddRow row={added} locked={locked()} refusal={refusal()} add={add} edit={(part) => {
+              if (locked()) return refuse(part.key || part.value || "");
               setAdded(part);
               if (!added.key.trim() && !added.value.trim()) setAdded("submitted", false);
             }} />
@@ -260,12 +275,20 @@ function Panel(props: { panel: PropsPanel; scope: PropsPanelScope; x: number; y:
   );
 }
 
-/** `moved`: the line it was typed over is no longer the one the panel shows. */
-type Draft = { key: string; value: string; moved?: true };
+type Draft = { key: string; value: string };
 type Added = Draft & { submitted: boolean };
 
+/** Reports what was typed. A locked field refuses it, though an input method can go on typing into one, and shows its own value again. */
+function typed(e: { currentTarget: HTMLInputElement }, edit: (value: string) => void, value: () => string) {
+  edit(e.currentTarget.value);
+  if (e.currentTarget.value !== value()) e.currentTarget.value = value();
+}
+
+/** A letter pressed in a read-only field, which fires no input event. */
+const isLetter = (e: KeyboardEvent) => e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey;
+
 /** `value` is the draft, or else the saved value; `save` writes the draft, if there is one. */
-function Field(props: { value: string; spec: PagePropSpec; format: "md" | "org"; edit: (value: string) => void; save: () => void; write: (value: string | null) => void; leave: () => void }): JSX.Element {
+function Field(props: { value: string; locked: boolean; spec: PagePropSpec; format: "md" | "org"; edit: (value: string) => void; save: () => void; write: (value: string | null) => void; leave: () => void }): JSX.Element {
   if (props.spec.kind === "bool") {
     const on = () => props.value.toLowerCase() === "true";
     return (
@@ -273,6 +296,7 @@ function Field(props: { value: string; spec: PagePropSpec; format: "md" | "org";
         <input
           type="checkbox"
           checked={on()}
+          disabled={props.locked}
           onChange={(e) => {
             props.write(e.currentTarget.checked ? "true" : null);
             e.currentTarget.checked = on();
@@ -296,20 +320,22 @@ function Field(props: { value: string; spec: PagePropSpec; format: "md" | "org";
       <div class="pp-row-head">
         <label class="pp-label">{props.spec.label}</label>
         <Show when={removable}>
-          <button class="pp-remove" title={t("page-props-remove", { key: String(props.spec.key) })} onClick={() => props.write(null)}>{t("page-props-remove-action")}</button>
+          <button class="pp-remove" disabled={props.locked} title={t("page-props-remove", { key: String(props.spec.key) })} onClick={() => props.write(null)}>{t("page-props-remove-action")}</button>
         </Show>
       </div>
       <input
         class="pp-input"
         disabled={!editable}
+        readOnly={props.locked}
         title={editable ? undefined : t("page-props-tine-can-remove-this-key-but-not-rewrite")}
         value={props.value}
         placeholder={props.spec.kind === "list" ? t("page-props-comma-separated") : ""}
-        onInput={(e) => props.edit(e.currentTarget.value)}
+        onInput={(e) => typed(e, props.edit, () => props.value)}
         onKeyDown={(e) => {
           e.stopPropagation();
           if (imeOwnsKey(e)) return;
-          if (e.key === "Enter") {
+          if (props.locked && isLetter(e)) props.edit(e.key);
+          else if (e.key === "Enter") {
             props.leave();
           } else if (e.key === "Escape") {
             if (dismissTopTransient("escape")) e.preventDefault();
@@ -324,20 +350,21 @@ function Field(props: { value: string; spec: PagePropSpec; format: "md" | "org";
   );
 }
 
-function AddRow(props: { row: Added; refusal: string | null; edit: (part: Partial<Added>) => void; add: () => void }): JSX.Element {
+function AddRow(props: { row: Added; locked: boolean; refusal: string | null; edit: (part: Partial<Added>) => void; add: () => void }): JSX.Element {
   const onKeyDown = (e: KeyboardEvent) => {
     e.stopPropagation();
     if (imeOwnsKey(e)) return;
-    if (e.key === "Enter") props.add();
+    if (props.locked && isLetter(e)) props.edit({ key: e.key });
+    else if (e.key === "Enter") props.add();
     else if (e.key === "Escape" && dismissTopTransient("escape")) e.preventDefault();
   };
   return (
     <div class="pp-field pp-add">
       <label class="pp-label">{t("page-props-add-a-property")}</label>
       <div class="pp-add-row">
-        <input class="pp-input pp-add-key" value={props.row.key} placeholder={t("page-props-key")} onInput={(e) => props.edit({ key: e.currentTarget.value })} onKeyDown={onKeyDown} />
-        <input class="pp-input pp-add-value" value={props.row.value} placeholder={t("page-props-value")} onInput={(e) => props.edit({ value: e.currentTarget.value })} onKeyDown={onKeyDown} />
-        <button class="pp-add-commit" disabled={!props.row.key.trim() || !!props.refusal} onClick={() => props.add()}>{t("page-props-add")}</button>
+        <input class="pp-input pp-add-key" readOnly={props.locked} value={props.row.key} placeholder={t("page-props-key")} onInput={(e) => typed(e, (key) => props.edit({ key }), () => props.row.key)} onKeyDown={onKeyDown} />
+        <input class="pp-input pp-add-value" readOnly={props.locked} value={props.row.value} placeholder={t("page-props-value")} onInput={(e) => typed(e, (value) => props.edit({ value }), () => props.row.value)} onKeyDown={onKeyDown} />
+        <button class="pp-add-commit" disabled={props.locked || !props.row.key.trim() || !!props.refusal} onClick={() => props.add()}>{t("page-props-add")}</button>
       </div>
       <Show when={props.refusal} fallback={<div class="pp-hint">{t("page-props-any-key-you-like-written-to-the-file")}</div>}>
         <div class="pp-hint pp-error">{props.refusal}</div>

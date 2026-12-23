@@ -9,7 +9,7 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async (cmd: string) => cm
 import { render } from "solid-js/web";
 import { SheetTable } from "./SheetTable";
 import { initParser } from "../text/parse";
-import { ensurePageLoaded, loadedPage, resetStore } from "../document";
+import { deleteBlock, ensurePageLoaded, loadedPage, resetStore } from "../document";
 import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
 import { untakenTexts } from "../document/workingSet";
 import type { PageDto, RefGroup } from "../types";
@@ -58,7 +58,7 @@ describe("sheet prop-cell draft and working-set eviction (K17a)", () => {
   });
 
   // In its own window: the table goes away with the window, and nothing asked about the value.
-  it.each(["native", "user"] as const)("a number cell the column refused stays listed, with its copy, after its window closes (%s)", async (door) => {
+  it.each([["native", false], ["user", false], ["native", true], ["user", true]] as const)("a number cell the column refused stays listed, with its copy, after its window closes (%s, its row deleted first: %s)", async (door, deleted) => {
     setDoc({ byId: { table: { ...node("table", "Table\ntine.view:: table\ntine.fields:: cost=number", "Sheet"), children: ["r1"] }, r1: { ...node("r1", "Row one\ncost:: 1", "Sheet"), parent: "table" } },
       pages: [page("Sheet", ["table"])], feed: ["Sheet"], loaded: true });
     vi.spyOn(mainWindow, "open").mockImplementation(() => {
@@ -77,8 +77,10 @@ describe("sheet prop-cell draft and working-set eviction (K17a)", () => {
       input.focus();
       input.value = "12x";
       input.dispatchEvent(new Event("input", { bubbles: true }));
+      if (deleted) deleteBlock("r1");
       expect(disposeWorkspaceWindow(id, door)).toBe(true);
-      expect(doc.byId.r1.raw).toBe("Row one\ncost:: 1");
+      if (deleted) expect(doc.byId.r1).toBeUndefined();
+      else expect(doc.byId.r1.raw).toBe("Row one\ncost:: 1");
       expect(untakenTexts()).toEqual([{ page: "Sheet", text: "12x" }]);
       const kept = toasts().filter(toast => toast.copyText === "12x");
       expect(kept).toHaveLength(1);
