@@ -6,9 +6,9 @@ This page says where Tine is going as Martin sees it today. It is not a promise:
 changes, and this file's git history shows every change. Each issue with a planned version carries it as a
 GitHub milestone, so the issue lists linked below are always current.
 
-Tine has three lines. **Stable** is what most people run. **Beta** is the next version, for testers; it takes
-bug fixes only. **Development** is the version after that, where new work lands first; only Martin runs it day
-to day.
+Tine has three lines. **Stable** is what most people run. **Beta** is the next version, for testers.
+**Development** is where new work lands first; only Martin runs it day to day. While we work through the open
+reports for 0.10, Betas are made straight from development, often, with whatever is ready.
 
 ## 0.9: stable now
 
@@ -33,37 +33,42 @@ Beta since 17 November; the third Beta is of 23 December.
 
 [Issues planned for 0.10](https://github.com/martinkoutecky/tine/milestone/5)
 
-## 0.11: plugins, and three things moved from 0.10
+## 0.11: plugins
 
-One release with everything plugins need, so that "Tine has plugins" means it when it is announced: a much
-wider plugin API ([#790](https://github.com/martinkoutecky/tine/issues/790)), plugins that draw a whole view of the graph (for example columns, or a graph view,
+Plugins come first, because they let people add what they need without waiting for us. One release with everything
+they need, so that "Tine has plugins" means it when it is announced: a much wider plugin API
+([#790](https://github.com/martinkoutecky/tine/issues/790)), plugins that draw a whole view of the graph (for example columns, or a graph view,
 [#183](https://github.com/martinkoutecky/tine/issues/183)), a plugin and theme store ([#822](https://github.com/martinkoutecky/tine/issues/822)), and a keyboard-shortcut engine shared with plugins ([#284](https://github.com/martinkoutecky/tine/issues/284), discussion
 [#383](https://github.com/martinkoutecky/tine/discussions/383)).
 
-Plugin design starts once 0.9 is stable. What you want plugins to do is collected in discussion
+What you want plugins to do is collected in discussion
 [#728](https://github.com/martinkoutecky/tine/discussions/728); every request there gets an answer from the design.
+Apart from plugins, 0.11 takes only small things and things that belong with them. The classic editor goes away in 0.11.
 
-Moved here from 0.10 on 14 November:
+[Issues planned for 0.11](https://github.com/martinkoutecky/tine/milestone/6)
 
-- **A written model of what pages, journals, names and renames mean** ([conceptual model](conceptual-model/SPEC.md)),
-  with machine-checked proofs, and Tine changed to follow it. This is where edge cases such as renaming onto
-  a date or an alias get one consistent answer. The first parts are in 0.10; the rest comes here.
-- **Conflict review**: when two devices changed the same page, Tine shows the merged outline before you apply
-  it ([#901](https://github.com/martinkoutecky/tine/discussions/901)), and conflicts can be resolved from the command line
-  ([#902](https://github.com/martinkoutecky/tine/issues/902)).
+## 0.12: what moved behind plugins
+
+These were planned for 0.11 until 23 December. They are still planned, after plugins:
+
 - **MCP, first version**: agents can read and write your graph through the Model Context Protocol, with the
   same commands and the same safe save path as the `tine` command line. Off by default; you switch it on per
   graph on each device ([#109](https://github.com/martinkoutecky/tine/issues/109)).
+- **Conflict review**: when two devices changed the same page, Tine shows the merged outline before you apply
+  it ([#901](https://github.com/martinkoutecky/tine/discussions/901)), and conflicts can be resolved from the command line
+  ([#902](https://github.com/martinkoutecky/tine/issues/902)).
+- **Git sync**: merging when two devices both have new commits, and sync over ssh on computers
+  ([#1048](https://github.com/martinkoutecky/tine/issues/1048)).
+- **The rest of the written model of what pages, journals, names and renames mean**
+  ([conceptual model](conceptual-model/SPEC.md)). The first parts are in 0.10.
 
-How these and plugins are ordered inside 0.11 is not settled yet.
-
-[Issues planned for 0.11](https://github.com/martinkoutecky/tine/milestone/6)
+[Issues planned for 0.12](https://github.com/martinkoutecky/tine/milestone/7)
 
 ## Later
 
 - **Shared graphs**: several people writing one graph (who wrote what, what each person sees). One design
-  discussion covering the related issues, probably for 0.11.
-- **Supertags**, after plugins (0.12 at the earliest).
+  discussion covering the related issues.
+- **Supertags**, after plugins.
 - [Everything else that is open](https://github.com/martinkoutecky/tine/issues?q=is%3Aissue+is%3Aopen+no%3Amilestone):
   no version yet. That is not a no; a no is said on the issue.
 
