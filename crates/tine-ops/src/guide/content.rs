@@ -1521,6 +1521,24 @@ mod rename_guide_tests {
     }
 
     #[test]
+    fn android_guide_says_where_notes_are_and_what_an_uninstall_deletes() {
+        let create = include_str!("templates/bring-existing-graph.md");
+        assert!(!create.contains("default graph location"));
+        assert!(create.contains("asks for file access and proposes your Documents folder"));
+        let mobile = include_str!("templates/platforms-and-mobile.md");
+        for detail in [
+            "if the graph is in a normal folder",
+            "another app such as Syncthing cannot sync it",
+            "Android deletes when you uninstall Tine",
+            "a path that starts with `/data/` is inside the app",
+            "its backup snapshots",
+            "offers to keep the app's data",
+        ] {
+            assert!(mobile.contains(detail), "missing: {detail}");
+        }
+    }
+
+    #[test]
     fn ios_guide_says_where_graphs_live_and_that_plugins_stay_off() {
         // The iOS picker opens only the app's own On My iPhone / iCloud Drive
         // folders (src/graph.ts switchGraph) and Settings hides Plugins on iOS.

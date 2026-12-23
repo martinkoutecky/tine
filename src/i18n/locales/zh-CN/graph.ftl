@@ -55,6 +55,8 @@ graph-tine-needs-a-folder-on-the-device-s = Tine 需要设备本地存储中的�
 
 graph-grant-all-files-access-for-tine-then = 请授予 Tine“所有文件访问权限”，然后再次点击“打开”。
 
+graph-new-graph-folder-removed-with-app = 未创建任何内容。该文件夹所属的应用被卸载时，Android 会删除该文件夹。请选择其他文件夹，例如“Documents”或新建一个文件夹。
+
 graph-choose-a-folder-inside-on-my-iphone = 请选择“我的 iPhone → { $app }”或“iCloud Drive → { $app }”中的文件夹。目前不支持其他应用的文件夹和“文件”提供商。
 
 graph-couldn-t-prepare-the-icloud-location = 无法准备 iCloud 位置。（{ $error }）

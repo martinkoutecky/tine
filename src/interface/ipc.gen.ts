@@ -532,7 +532,11 @@ removed: boolean, };
 export type GraphChangedBulk = { changes: Array<GraphChanged>, binding_generation: number, answers: GraphAnswersChange | null, };
 export type GraphConfigChange = { config_problem: ConfigProblem | null, binding_generation: number, meta: GraphMeta, };
 export type GraphFolderLocation = "local" | "icloud";
-export type GraphFolderPickResult = { status: string, path: string | null, };
+export type GraphFolderPickResult = { status: string, path: string | null, 
+/**
+ * Android deletes this folder when some app is uninstalled, so no new graph goes there.
+ */
+removed_with_app?: boolean, };
 export type GraphMeta = { 
 /**
  * Ordered Logseq default journal queries.
@@ -1068,6 +1072,12 @@ export type MouseHistoryDirection = "back" | "forward";
 export type NameAnswer = { "kind": "existing", id: PageId, others: Array<PageId>, destination: NameDestination | null, day: number | null, } | { "kind": "alias", owners: Array<PageId>, destination: NameDestination | null, day: number | null, } | { "kind": "absent", id: PageId, day: number | null, } | { "kind": "unknown" };
 export type NameDestination = { path: PageId, title: string, kind: PageKind, day: number | null, diagnostic?: string, };
 export type NearDir = "out" | "in" | "both";
+export type NewGraphParent = { path: string, 
+/**
+ * File access was refused, so this is the app's private directory: no other
+ * app can read it and Android deletes it with the app.
+ */
+in_app_storage: boolean, };
 export type NoCurrentPage = "no-owner-endpoint" | "no-focused-window" | "not-page" | "journals";
 export type ObjectiveMatchClass = "exact" | "prefix" | "substring" | "fuzzy" | "transliteration" | "body_evidence";
 export type ObservedType = "text" | "number" | "date" | "checkbox" | "ref";
@@ -2333,7 +2343,6 @@ export interface Commands {
   create_written_page: { args: { name: string }; result: PageWire };
   debug_info: { args: Record<string, never>; result: DebugInfo };
   debug_log: { args: { line: string }; result: void };
-  default_graph_parent: { args: Record<string, never>; result: string };
   defender_hint: { args: Record<string, never>; result: DefenderHint };
   delete_old_backups: { args: { id: string }; result: void };
   detect_media_editor: { args: { id: string }; result: string };
@@ -2489,6 +2498,7 @@ export interface Commands {
   rename_offer: { args: { old: string; new: string; expectedPath?: string | null }; result: RenameOffer };
   rename_page: { args: { old: string; new: string; expectedPath?: string | null; mergeInto?: string | null; unsavedPaths?: Array<string> | null; saveFirst?: string | null; unsavedKeys?: Array<string> | null }; result: RenameReport };
   request_app_quit: { args: Record<string, never>; result: void };
+  request_graph_parent: { args: Record<string, never>; result: NewGraphParent };
   rescan_graph_now: { args: { rebuild?: boolean | null }; result: number };
   resolve_block: { args: { uuid: string }; result: RefGroup | null };
   resolve_blocks: { args: { uuids: Array<string> }; result: Array<RefGroup | null> };
@@ -2611,7 +2621,6 @@ export abstract class NativePassThrough {
   createWrittenPage(name: IpcPayload<"create_written_page">["name"]) { return this.call("create_written_page", { name }); }
   debugInfo() { return this.call("debug_info"); }
   debugLog(line: IpcPayload<"debug_log">["line"]) { return this.call("debug_log", { line }); }
-  defaultGraphParent() { return this.call("default_graph_parent"); }
   defenderHint() { return this.call("defender_hint"); }
   deleteOldBackups(id: IpcPayload<"delete_old_backups">["id"]) { return this.call("delete_old_backups", { id }); }
   detectMediaEditor(id: IpcPayload<"detect_media_editor">["id"]) { return this.call("detect_media_editor", { id }); }
@@ -2725,6 +2734,7 @@ export abstract class NativePassThrough {
   recoverOrphanDrafts(id: IpcPayload<"recover_orphan_drafts">["id"], consumedLastId: IpcPayload<"recover_orphan_drafts">["consumedLastId"]) { return this.call("recover_orphan_drafts", { id, consumedLastId }); }
   renameWouldChange(old: IpcPayload<"rename_affects_texts">["old"], next: IpcPayload<"rename_affects_texts">["new"], texts: IpcPayload<"rename_affects_texts">["texts"]) { return this.call("rename_affects_texts", { old, new: next, texts }); }
   renameOffer(old: IpcPayload<"rename_offer">["old"], next: IpcPayload<"rename_offer">["new"], expectedPath?: IpcPayload<"rename_offer">["expectedPath"]) { return this.call("rename_offer", { old, new: next, expectedPath }); }
+  requestGraphParent() { return this.call("request_graph_parent"); }
   resolveBlock(uuid: IpcPayload<"resolve_block">["uuid"]) { return this.call("resolve_block", { uuid }); }
   resolveBlocks(uuids: IpcPayload<"resolve_blocks">["uuids"]) { return this.call("resolve_blocks", { uuids }); }
   resolvePage(name: IpcPayload<"resolve_page">["name"], kind: IpcPayload<"resolve_page">["kind"]) { return this.call("resolve_page", { name, kind }); }
@@ -2831,5 +2841,5 @@ export const COMMAND_POLICY = {
   refreshRead: new Set(["block_referrers", "get_backlink_filter_context", "get_backlinks", "get_unlinked_refs", "journal_content_days", "journal_feed_page", "list_template_names", "list_templates", "page_backlink_counts", "page_icons", "page_modified", "preview_block", "query_parse", "query_registry", "query_run", "resolve_blocks", "run_graph_search"]) as ReadonlySet<string>,
   diagnostic: new Set(["clear_diagnostics", "debug_info", "debug_log", "diagnostic_frontend_event", "diagnostic_ipc_event", "diagnostic_report", "diagnostic_session_active", "diagnostic_timing_event", "diagnostic_workspace_open", "save_diagnostic_report"]) as ReadonlySet<string>,
   timed: new Set(["get_backlinks", "get_page", "get_page_by_path", "journal_feed_page", "page_inventory", "search"]) as ReadonlySet<string>,
-  sync: new Set(["app_architecture", "app_platform", "apply_spellcheck", "bench_event", "cancel_graph_verification", "capture_frontend_ready", "capture_graph_binding", "capture_receipt", "capture_target", "close_graph_window", "close_search_workspace", "debug_info", "debug_log", "default_graph_parent", "detect_media_editor", "diagnostic_frontend_event", "diagnostic_ipc_event", "diagnostic_timing_event", "get_app_bool", "get_app_string", "get_backup_keep", "get_capture_enter_files", "get_link_first_match", "get_smooth_scroll", "get_watch_mode", "gpu_env", "guide_pages", "handoff_tine_link", "inspect_graph_access", "legacy_drafts_file", "list_installed_plugins", "list_known_graphs", "load_plugin_registry_cache", "load_session", "load_workspaces", "local_clock", "owner_current_page_answer", "owner_flush_answer", "quick_share_connect_cancel", "quick_share_connect_status", "quick_share_copy_link", "quick_share_discard", "read_plugin_entry", "request_app_quit", "startup_graph_path", "stream_asset_path", "take_data_home_fallback_notice", "take_identifier_migration_notice", "take_tine_links", "tine_open_devtools", "verify_plugin_registry", "watcher_latency_recent", "workspace_window_destroy", "workspace_window_prepare"]) as ReadonlySet<string>,
+  sync: new Set(["app_architecture", "app_platform", "apply_spellcheck", "bench_event", "cancel_graph_verification", "capture_frontend_ready", "capture_graph_binding", "capture_receipt", "capture_target", "close_graph_window", "close_search_workspace", "debug_info", "debug_log", "detect_media_editor", "diagnostic_frontend_event", "diagnostic_ipc_event", "diagnostic_timing_event", "get_app_bool", "get_app_string", "get_backup_keep", "get_capture_enter_files", "get_link_first_match", "get_smooth_scroll", "get_watch_mode", "gpu_env", "guide_pages", "handoff_tine_link", "inspect_graph_access", "legacy_drafts_file", "list_installed_plugins", "list_known_graphs", "load_plugin_registry_cache", "load_session", "load_workspaces", "local_clock", "owner_current_page_answer", "owner_flush_answer", "quick_share_connect_cancel", "quick_share_connect_status", "quick_share_copy_link", "quick_share_discard", "read_plugin_entry", "request_app_quit", "startup_graph_path", "stream_asset_path", "take_data_home_fallback_notice", "take_identifier_migration_notice", "take_tine_links", "tine_open_devtools", "verify_plugin_registry", "watcher_latency_recent", "workspace_window_destroy", "workspace_window_prepare"]) as ReadonlySet<string>,
 } as const;

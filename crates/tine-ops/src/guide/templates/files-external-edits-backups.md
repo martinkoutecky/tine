@@ -45,7 +45,7 @@ icon:: 🗄️
 		- Linux: `~/.local/share/<app id>/backups/` (Flatpak: `~/.var/app/<app id>/data/<app id>/backups/`)
 		- macOS: `~/Library/Application Support/<app id>/backups/`
 		- Windows: `%APPDATA%\<app id>\backups\`
-		- Android and iOS: the folder is in the app's private storage, which a file manager cannot open; restore from Settings.
+		- Android and iOS: the folder is in the app's private storage, which a file manager cannot open; restore from Settings. Uninstalling Tine deletes it, unless you accept Android's offer to keep the app's data.
 	- Snapshots made by an older Tine are folders rather than zips, in `backups/<graph folder name>-<code>/`. They stay listed and restorable and count toward **Snapshots to keep**, except folders in the newer folder format that another Tine build wrote: those are never counted or pruned.
 	- Tine has no button that opens this folder; use your file manager.
 - ## Recovering by hand with Tine closed
