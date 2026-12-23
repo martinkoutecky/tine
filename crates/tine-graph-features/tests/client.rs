@@ -1629,6 +1629,11 @@ fn asset_error_names_the_absolute_trash_location() {
         shown,
         format!("could not create trash directory {}: x", trash.display())
     );
+    assert_eq!(
+        assets::error_for_user(&store, std::io::Error::other(shown.clone())),
+        shown,
+        "a full path is not extended twice"
+    );
 }
 
 #[test]

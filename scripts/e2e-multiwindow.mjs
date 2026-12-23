@@ -267,7 +267,7 @@ await withApp(0, async (browser) => {
   await osType(popupX, " closed at once");
   const click = clickNativeClose(popupX);
   await until(() => windowsTitled(POPUP_TITLE).length === 0, 10_000, `the native close button did not close the window (${JSON.stringify(click)})`);
-  await until(async () => (await browser.getWindowHandles()).length === 2, 10_000, "a closed window stayed registered with the driver");
+  await until(async () => !(await browser.getWindowHandles()).includes(popup), 10_000, "a closed window stayed registered with the driver");
   await browser.switchToWindow(main);
   await until(() => disk().includes("- alpha one closed at once"), 10_000, `text typed just before the native close never reached disk: ${JSON.stringify(disk())}`);
   await until(async () => (await mainTexts(browser)).includes("alpha one closed at once"), 5_000, "main lost the text typed before the close");

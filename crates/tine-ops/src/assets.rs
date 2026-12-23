@@ -32,12 +32,15 @@ pub const MAX_RECORDING_BYTES: u64 = 32 * MIB as u64;
 /// Cost O(error text); the original I/O failure remains visible.
 pub fn error_for_user(store: &Store, error: io::Error) -> String {
     let full = store.config().asset_trash_location;
-    // The error names the folder from the graph's root: its last two names.
-    let root = full.ancestors().nth(2).unwrap_or(&full);
-    let shown = full.strip_prefix(root).unwrap_or(&full);
-    error
-        .to_string()
-        .replace(&*shown.to_string_lossy(), &full.to_string_lossy())
+    let (message, full) = (error.to_string(), full.to_string_lossy());
+    if message.contains(&*full) {
+        return message;
+    }
+    // The error names the folder from the graph's root, with `/` on every
+    // system: its last two names.
+    let names: Vec<&str> = full.rsplitn(3, ['/', '\\']).take(2).collect();
+    let shown = names.into_iter().rev().collect::<Vec<_>>().join("/");
+    message.replace(&shown, &full)
 }
 
 /// How a [`trash_asset`] that did not fail ended (GH #623). `Referenced` is a

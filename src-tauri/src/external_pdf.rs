@@ -1,6 +1,7 @@
 //! Explicit user-opened outside PDFs. No asset-protocol scope or graph writes.
+use crate::outside_file::Purpose;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
-use crate::outside_file::{admit, Binding, Probe, Purpose};
+use crate::outside_file::{admit, Binding, Probe};
 use crate::state::GraphContext;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 use std::io::Read;
