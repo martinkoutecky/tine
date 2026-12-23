@@ -39,6 +39,30 @@ sense.
 [open `feedback-wanted` issues](https://github.com/martinkoutecky/tine/issues?q=is%3Aissue+is%3Aopen+label%3Afeedback-wanted)
 and say what you think. That is what moves them.
 
+## Helping with your own AI assistant
+
+If you use an AI assistant (Claude Code, Codex or similar), it can do work that saves Tine a lot of effort. The most
+useful things, in this order:
+
+1. **Reproduce a bug.** Have it build the smallest made-up graph that shows the problem, and write down the exact
+   steps. Then follow those steps in Tine yourself and check that the problem really appears. Attach the graph as a
+   `.zip`.
+2. **Find out what Logseq does.** For a "Logseq does this differently" report, have it find the place in
+   [Logseq's source](https://github.com/logseq/logseq) that decides the behavior, and link to it.
+3. **Write a proposal.** Have it read [`docs/PRINCIPLES.md`](docs/PRINCIPLES.md) and the
+   [decision records](docs/adr/) first, and then draft the points listed under
+   [propose, don't patch](#how-code-changes-work-here-propose-dont-patch).
+
+Three requests:
+
+- **Say what was tried and what is a guess.** "I followed these steps in 0.9.3 on Windows" is worth more than a page
+  of likely causes.
+- **Keep it short,** and search the existing issues first.
+- **Keep your notes private.** Use invented content in the sample graph, never your real pages. Remember that an online
+  assistant sees whatever you let it read.
+
+Please don't send the code it writes; the section below explains why.
+
 ## How code changes work here: propose, don't patch
 
 **Tine does not merge externally-written code into the app.** Instead of a code PR,

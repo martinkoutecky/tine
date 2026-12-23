@@ -23,8 +23,8 @@ pub(crate) use query::test_query_macros::TestQueryMacros;
 pub use query::{QueryMacroPages, QueryMacros};
 pub use spelling::{
     bracket_name, emit_tag, headline_tag_ok, markdown_page_link, member_spelling, propose,
-    reads_reference, reference_spelling, retained_inner, FileLabel, ProposedEdit, QueryTokenEdit,
-    SiteKind, SiteRefusal, SiteSpec, TagForm,
+    reads_reference, reference_spelling, FileLabel, ProposedEdit, QueryTokenEdit, SiteKind,
+    SiteRefusal, SiteSpec, TagForm,
 };
 pub(crate) use spelling::{key_spelling, propose_query_macro};
 

@@ -109,6 +109,7 @@ pub struct SiteSpec<'a> {
     pub split_line: bool,
     pub rule: &'a str,
     pub label: Option<&'a FileLabel>,
+    /// The references inside the site but outside its name, which a respelling keeps.
     pub inner: &'a [(&'a str, &'a str)],
 }
 
@@ -181,8 +182,35 @@ pub(crate) fn key_spelling(to: &str) -> String {
 
 /// Propose the single validated replacement for a parsed rename site (T12).
 /// Shared by the span writer and P2 translation validation so neither carries a
-/// second site printer.
+/// second site printer. A spelling that would turn a link into plain text is
+/// refused ([`unlinks`]).
 pub fn propose(site: &SiteSpec<'_>, to: &str) -> Result<ProposedEdit, SiteRefusal> {
+    let edit = spell(site, to)?;
+    if unlinks(site, to, &edit.native) {
+        return Err(SiteRefusal::NativeSpelling);
+    }
+    Ok(edit)
+}
+
+/// Whether `native` loses a link that the site's name holds and `to` still
+/// writes, as an escaped spelling does. One parse of the site, only when both
+/// names write `[[` and `native` does not hold `to` as it is.
+fn unlinks(site: &SiteSpec<'_>, to: &str, native: &str) -> bool {
+    let name = site.native.get(site.slot.clone());
+    if !to.contains("[[") || native.contains(to) || !name.is_some_and(|name| name.contains("[[")) {
+        return false;
+    }
+    let mut block = tine_text::doc::DocBlock::new(site.native);
+    block.set_org(site.org);
+    block.read_for_rename().explicit.iter().any(|r| {
+        !r.slot.encoding && site.slot.start <= r.range.start && r.range.end <= site.slot.end && {
+            let link = &site.native[r.range.clone()];
+            to.contains(link) && !native.contains(link)
+        }
+    })
+}
+
+fn spell(site: &SiteSpec<'_>, to: &str) -> Result<ProposedEdit, SiteRefusal> {
     if site.nested || site.split_line {
         return Err(SiteRefusal::NativeSpelling);
     }
@@ -447,15 +475,17 @@ pub fn headline_tag_ok(to: &str) -> bool {
 
 /// A name run in one parser-reported reference, kept in its real node.
 /// Return a replacement only if that complete reference still reads the
-/// new name and exactly the expected inner occurrences (name and native text,
-/// in preorder). At most two local projections; no edit application.
+/// new name and the references outside the name are `outside` (name and native text, in preorder).
+/// What the parser reads inside the name is the new name's own: a name holding
+/// links is written plain. The plain spelling first, then in Markdown the escaped one. At most two
+/// local projections; no edit application.
 pub fn reference_spelling(
     node: &str,
     run: Range<usize>,
     to: &str,
     org: bool,
     rule: &str,
-    inner: &[(&str, &str)],
+    outside: &[(&str, &str)],
 ) -> Option<String> {
     if to.contains(['\n', '\r']) {
         return None;
@@ -470,31 +500,9 @@ pub fn reference_spelling(
                 rule,
                 to,
                 Some(0..candidate.len()),
-                Some(inner),
+                Some((run.start..run.start + spelling.len(), outside)),
             )
         })
-}
-
-/// O1/Lean `nsSubst`: keep sites outside the replaced name prefix. Input is
-/// in preorder, with native ranges; dropping a site drops its descendants.
-/// The spelling confirmation and P2's expected side share this one rule.
-pub fn retained_inner<T>(
-    slot: Range<usize>,
-    prefix: usize,
-    sites: impl Iterator<Item = (Range<usize>, T)>,
-) -> impl Iterator<Item = (Range<usize>, T)> {
-    let mut dropped_until = 0;
-    sites.filter(move |(range, _)| {
-        if range.start < dropped_until {
-            return false;
-        }
-        let keep = !(slot.start <= range.start && range.end <= slot.end)
-            || slot.start + prefix <= range.start;
-        if !keep {
-            dropped_until = range.end;
-        }
-        keep
-    })
 }
 
 /// A bracketed page name, including escapes when Markdown reads them away.
@@ -508,8 +516,8 @@ pub fn markdown_page_link(name: &str) -> Option<String> {
     bracket_name(name, false).map(|spelling| format!("[[{spelling}]]"))
 }
 
-/// The parser's one reference of `rule` has exactly `name`, optionally at
-/// the required range. Used for site-specific name spellings.
+/// The parser's one outermost reference of `rule` (either link rule for a
+/// link) has exactly `name`, optionally at the required range. Used for site-specific name spellings.
 pub fn reads_reference(
     node: &str,
     org: bool,
@@ -526,20 +534,22 @@ fn reads_reference_inner(
     rule: &str,
     name: &str,
     range: Option<Range<usize>>,
-    inner: Option<&[(&str, &str)]>,
+    inner: Option<(Range<usize>, &[(&str, &str)])>,
 ) -> bool {
     let mut block = tine_text::doc::DocBlock::new(node);
     block.set_org(org);
     let source = block.read_for_rename();
+    let link = |rule| matches!(rule, "explicit_link" | "explicit_nested_link");
     let mut references = source.explicit.iter().filter(|r| {
-        (r.rule == rule || matches!((rule, r.rule), ("explicit_nested_link", "explicit_link")))
+        (r.rule == rule || link(rule) && link(r.rule))
+            && !r.slot.nested
             && range.as_ref().is_none_or(|range| &r.range == range)
     });
     let (Some(reference), None) = (references.next(), references.next()) else {
         return false;
     };
     reference.name == name
-        && inner.is_none_or(|inner| {
+        && inner.is_none_or(|(name_at, outside)| {
             source
                 .explicit
                 .iter()
@@ -548,9 +558,11 @@ fn reads_reference_inner(
                         && r.range != reference.range
                         && reference.range.start <= r.range.start
                         && r.range.end <= reference.range.end
+                        // Inside the name, the references are the name's own.
+                        && (r.range.start < name_at.start || r.range.end > name_at.end)
                 })
                 .map(|r| (r.name.as_str(), &node[r.range.clone()]))
-                .eq(inner.iter().copied())
+                .eq(outside.iter().copied())
         })
 }
 
