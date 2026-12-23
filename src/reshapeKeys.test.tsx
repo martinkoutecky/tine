@@ -5,7 +5,7 @@ import { editorIn } from "./tests/editorDriver";
 import { Block } from "./render/BlockView";
 import { doc, loadedPage } from "./document/model";
 import { endEdit, startEditing } from "./document/editorController";
-import { loadRoutedPage } from "./document/workingSet";
+import { loadRoutedPage, untakenTexts } from "./document/workingSet";
 import { bindTestHost } from "./document/host/wiring.test.support";
 import { installDiskHost } from "./diskHost.test.support";
 import { loadBrowserCore } from "./interface/browserCore";
@@ -15,8 +15,9 @@ import { deleteSelection, selectionMarkdown, topSelected } from "./actions/selec
 import { beginDrag } from "./actions/blockGestures";
 import { copyBlockOutline } from "./actions/clipboard";
 import { resolveRouteBlock } from "./navigation/router";
-import { buildClipboardPayload, deleteBlock, pasteClipboardPayload, peekClipboardPayload, resolveBlockRef } from "./document";
-import { closePageProps, openBlockProps } from "./ui";
+import { readPageProperty, resetStore, undo, buildClipboardPayload, deleteBlock, pasteClipboardPayload, peekClipboardPayload, resolveBlockRef } from "./document";
+import { closePageProps, openBlockProps, openPageProps } from "./ui";
+import { setToasts, toasts } from "./toasts";
 import { PageProps } from "./render/PageProps";
 import type { PageRead } from "./types";
 
@@ -26,13 +27,17 @@ const tick = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 const roots = () => loadedPage("Note")!.roots;
 const texts = () => roots().map(id => doc.byId[id].raw);
 
+/** What the host's read of the page passes through. */
+let reading = (page: PageRead): PageRead => page;
+afterEach(() => { reading = page => page; });
+
 /** Type a line that the save turns into a block of its own; `typed` runs before that save. */
-async function split(org: boolean, delay = 0, typed?: (root: HTMLElement) => Promise<unknown>, last = "gamma", line = org ? "beta\n* nested" : "beta\n- nested") {
+async function split(org: boolean, delay = 0, typed?: (root: HTMLElement) => Promise<unknown>, last = "gamma", line = org ? "beta\n* nested" : "beta\n- nested", at = 1) {
   const { BrowserGraph } = await loadBrowserCore();
   const path = org ? "pages/Note.org" : "pages/Note.md";
   const bytes = org ? "* alpha\n* beta\n* gamma\n" : `- alpha\n- beta\n- ${last}\n`;
   const graph = new BrowserGraph([path], [new TextEncoder().encode(bytes)], '{"editable":true}');
-  const read = (): PageRead => ({ ...JSON.parse(graph.get_page_by_path_json(path)).page, rev: String(graph.version(path)) });
+  const read = (): PageRead => reading({ ...JSON.parse(graph.get_page_by_path_json(path)).page, rev: String(graph.version(path)) });
   const first = read();
   if (!org) {
     first.blocks.reverse();
@@ -55,8 +60,8 @@ async function split(org: boolean, delay = 0, typed?: (root: HTMLElement) => Pro
     exact = written.exact;
     return read().rev!;
   } });
-  const [, beta, gamma] = roots();
-  startEditing(beta, 4);
+  const gamma = roots()[2];
+  startEditing(roots()[at], 4);
   const { root, dispose } = mount(() => <For each={roots()}>{id => <Block id={id} />}</For>);
   await tick(1);
   editorIn(root).input(line);
@@ -149,41 +154,195 @@ it.each([["beta plain", "- beta plain"], ["beta\n- nested", "- beta\n  - nested"
 });
 
 const drawer = (value: string, key = "key") => `:PROPERTIES:\n:${key}: ${value}\n:END:`;
-// [what happens to the line the panel shows, Org, the block's text, what is typed, the blocks after]
-it.each([
-  ["moves to the split-off block", false, "beta\n- nested\nkey:: v", "typed", ["gamma", "beta", "nested\nkey:: v", "alpha"]],
-  ["stays on the first block", false, "beta\nkey:: v\n- nested", "typed", ["gamma", "beta\nkey:: typed", "nested", "alpha"]],
-  ["moves, and an earlier one stays", false, "beta\nkey:: old\n- nested\nkey:: v", "typed", ["gamma", "beta\nkey:: old", "nested\nkey:: v", "alpha"]],
-  ["moves, and an earlier equal one stays", false, "beta\nkey:: v\n- nested\nkey:: v", "typed", ["gamma", "beta\nkey:: v", "nested\nkey:: v", "alpha"]],
-  ["moves, and an earlier one stays; the value is cleared", false, "beta\nkey:: old\n- nested\nkey:: v", "", ["gamma", "beta\nkey:: old", "nested\nkey:: v", "alpha"]],
-  ["moves, and an earlier one in other capitals stays", false, "beta\nKEY:: old\n- nested\nkey:: v", "typed", ["gamma", "beta\nKEY:: old", "nested\nkey:: v", "alpha"]],
-  ["moves, and an earlier Org drawer stays", true, `beta\n${drawer("old")}\n* nested\n${drawer("v")}`, "typed", ["alpha", `beta\n${drawer("old")}`, `nested\n${drawer("v")}`, "gamma"]],
-  ["stays in the first Org drawer", true, `beta\n${drawer("v")}\n* nested`, "typed", ["alpha", `beta\n${drawer("typed")}`, "nested", "gamma"]],
-])("a property panel is open while a save splits its block, and the line it shows %s", async (_, org, line, typed, after) => {
+const field = (key = "key") => [...document.querySelectorAll(".pp-field")].find(el => el.querySelector(".pp-label")?.textContent?.toLowerCase() === key)
+  ?.querySelector<HTMLInputElement>(".pp-input");
+const enter = (el: HTMLInputElement, value: string, how: InputEventInit = {}) => { el.value = value; el.dispatchEvent(new InputEvent("input", { bubbles: true, ...how })); };
+const outline = (ids: readonly string[] = roots()): string[] => ids.flatMap(id => [doc.byId[id].raw, ...outline(doc.byId[id].children)]);
+const around = (org: boolean, ...blocks: string[]) => org ? ["alpha", ...blocks, "gamma"] : ["gamma", ...blocks, "alpha"];
+const refusals = () => toasts().filter(toast => toast.kind === "error").map(toast => toast.message);
+const kept = () => untakenTexts().map(({ text }) => text.toLowerCase()); // a row is labelled as the first line of its name spells it
+const addKey = () => document.querySelector<HTMLInputElement>(".pp-add-key")!;
+const press = (el: HTMLInputElement, key: string) => el.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+const done = async () => { document.querySelector<HTMLElement>(".pp-done")!.click(); await tick(450); };
+
+type Panel = { confirm: { mock: { calls: unknown[][] } }; files: string[]; remount: () => void };
+/** Opens the properties panel on the block of `line`, or on the page whose first block it is; `before` runs in it, then the
+ *  save splits the block, then `after` runs. */
+async function panelSplit(org: boolean, line: string, before: () => void, after: (panel: Panel) => Promise<void>, ofPage = false) {
+  setToasts([]);
   const confirm = vi.spyOn(backend(), "confirm").mockResolvedValue(false);
-  const field = () => document.querySelector<HTMLInputElement>(".pp-row-head + .pp-input")!;
   let panel!: ReturnType<typeof mount>;
-  const type = (value: string) => { field().value = value; field().dispatchEvent(new InputEvent("input", { bubbles: true })); };
-  const { close } = await split(org, 0, async () => {
+  const { files, close } = await split(org, 0, async () => {
     endEdit("blur");
     panel = mount(() => <PageProps />);
-    openBlockProps(roots()[1], 20, 20);
-    expect(field().value).toBe("v");
-    type(typed.slice(0, 3));
-  }, "gamma", line);
-  try {
-    await tick(450);
-    type(typed);
-    document.querySelector<HTMLElement>(".pp-done")!.click();
-    await tick(450);
-    const all = (ids: readonly string[]): string[] => ids.flatMap(id => [doc.byId[id].raw, ...all(doc.byId[id].children)]);
-    expect(all(roots())).toEqual(after);
-    const moved = _.startsWith("moves");
-    expect(field()?.value).toBe(moved ? typed : undefined);
-    expect(confirm).toHaveBeenCalledTimes(moved ? 1 : 0);
-    if (moved && typed) { // Remove takes the draft away, not the other line of that name
-      document.querySelector<HTMLElement>(".pp-remove")!.click();
-      expect(all(roots())).toEqual(after);
+    if (ofPage) openPageProps("Note", 20, 20); else openBlockProps(roots()[1], 20, 20);
+    before();
+  }, "gamma", line, ofPage ? 0 : 1);
+  const remount = () => { panel.dispose(); panel = mount(() => <PageProps />); };
+  try { await tick(450); await after({ confirm, files, remount }); } finally { closePageProps(); panel.dispose(); close(); setToasts([]); }
+}
+
+/** The panel is locked: a letter, Remove and Add change neither what it holds nor the outline, and the fields can be read and copied. */
+async function expectLocked(holds: string[]) {
+  const before = outline(), shown = () => [...document.querySelectorAll<HTMLInputElement>(".pp-input")].map(el => el.value), was = shown();
+  expect(document.querySelector<HTMLFieldSetElement>(".pp-fields")!.disabled).toBe(false);
+  expect(document.querySelector(".page-props-panel > .pp-hint"), "the read-only page's hint would be false").toBeNull();
+  for (const input of document.querySelectorAll<HTMLInputElement>(".pp-input")) {
+    expect([input.readOnly, input.disabled]).toEqual([true, false]);
+    enter(input, "other");
+    press(input, "x");
+  }
+  for (const button of document.querySelectorAll<HTMLButtonElement>(".pp-remove, .pp-add-commit, .pp-bool input")) expect(button.disabled).toBe(true);
+  press(addKey(), "Enter");
+  await tick(450);
+  expect(shown()).toEqual(was);
+  expect(kept()).toEqual(holds.length ? [holds.join("\n")] : []);
+  expect(outline()).toEqual(before);
+}
+
+// [the panel at the split, Org, the block's text, what was typed before the split, the letters after it, locked, the blocks after]
+type Typed = Record<string, string>;
+it.each<[string, boolean, string, Typed, string[], boolean, string[]]>([
+  ["nothing typed, the line stays", false, "beta\nkey:: v\n- nested", {}, ["typed"], false, ["beta\nkey:: typed", "nested"]],
+  ["nothing typed, the line stays", true, `beta\n${drawer("v")}\n* nested`, {}, ["typed"], false, [`beta\n${drawer("typed")}`, "nested"]],
+  ["nothing typed, the line goes", false, "beta\n- nested\nkey:: v", {}, ["typed"], true, ["beta", "nested\nkey:: v"]],
+  ["nothing typed, the line goes", true, `beta\n* nested\n${drawer("v")}`, {}, ["typed"], true, ["beta", `nested\n${drawer("v")}`]],
+  ["nothing typed, the line goes, an earlier one stays", false, "beta\nkey:: old\n- nested\nkey:: v", {}, ["typed"], true, ["beta\nkey:: old", "nested\nkey:: v"]],
+  ["nothing typed, the line goes, an earlier one stays", true, `beta\n${drawer("old")}\n* nested\n${drawer("v")}`, {}, ["typed"], true, [`beta\n${drawer("old")}`, `nested\n${drawer("v")}`]],
+  ["the line stays", false, "beta\nkey:: v\n- nested", { key: "typ" }, ["type", "typed"], false, ["beta\nkey:: typed", "nested"]],
+  ["the line stays", true, `beta\n${drawer("v")}\n* nested`, { key: "typ" }, ["type", "typed"], false, [`beta\n${drawer("typed")}`, "nested"]],
+  ["the line goes", false, "beta\n- nested\nkey:: v", { key: "typ" }, ["type", "typed"], true, ["beta", "nested\nkey:: v"]],
+  ["the line goes", true, `beta\n* nested\n${drawer("v")}`, { key: "typ" }, ["type", "typed"], true, ["beta", `nested\n${drawer("v")}`]],
+  ["the line goes, an earlier one stays", false, "beta\nkey:: old\n- nested\nkey:: v", { key: "typ" }, ["typed"], true, ["beta\nkey:: old", "nested\nkey:: v"]],
+  ["the line goes, an earlier one stays", true, `beta\n${drawer("old")}\n* nested\n${drawer("v")}`, { key: "typ" }, ["typed"], true, [`beta\n${drawer("old")}`, `nested\n${drawer("v")}`]],
+  ["the line goes, an earlier equal one stays", false, "beta\nkey:: v\n- nested\nkey:: v", { key: "typ" }, ["typed"], true, ["beta\nkey:: v", "nested\nkey:: v"]],
+  ["the line goes, cleared, an earlier one stays", false, "beta\nkey:: old\n- nested\nkey:: v", { key: "" }, [""], true, ["beta\nkey:: old", "nested\nkey:: v"]],
+  ["the line goes, one in other capitals stays", false, "beta\nKEY:: old\n- nested\nkey:: v", { key: "typ" }, ["typed"], true, ["beta\nKEY:: old", "nested\nkey:: v"]],
+  ["the line goes, one in other capitals stays", true, `beta\n${drawer("old", "KEY")}\n* nested\n${drawer("v")}`, { key: "typ" }, ["typed"], true, [`beta\n${drawer("old", "KEY")}`, `nested\n${drawer("v")}`]],
+  ["letters pass through the earlier value", false, "beta\nkey:: type\n- nested\nkey:: v", { key: "typ" }, ["type", "typed"], true, ["beta\nkey:: type", "nested\nkey:: v"]],
+  ["letters pass through the earlier value", true, `beta\n${drawer("type")}\n* nested\n${drawer("v")}`, { key: "typ" }, ["type", "typed"], true, [`beta\n${drawer("type")}`, `nested\n${drawer("v")}`]],
+  ["letters pass through the earlier value in other capitals", false, "beta\nKEY:: type\n- nested\nkey:: v", { key: "typ" }, ["type", "typed"], true, ["beta\nKEY:: type", "nested\nkey:: v"]],
+  ["cleared and typed again", false, "beta\nkey::\n- nested\nkey:: v", { key: "typ" }, ["", "t", "typed"], true, ["beta\nkey::", "nested\nkey:: v"]],
+  ["cleared and typed again", true, `beta\n${drawer("type")}\n* nested\n${drawer("v")}`, { key: "typ" }, ["type", "", "typed"], true, [`beta\n${drawer("type")}`, `nested\n${drawer("v")}`]],
+  ["two values, the line of one stays", false, "beta\nother:: w\n- nested\nkey:: v", { key: "typ", other: "new" }, ["type", "typed"], true, ["beta\nother:: w", "nested\nkey:: v"]],
+  ["two values, the line of one stays", true, `beta\n${drawer("w", "other")}\n* nested\n${drawer("v")}`, { key: "typ", other: "new" }, ["type", "typed"], true, [`beta\n${drawer("w", "other")}`, `nested\n${drawer("v")}`]],
+])("a save splits the block of an open properties panel: %s (Org %s)", (_, org, line, typed, letters, locked, after) => panelSplit(org, line, () => {
+  expect(field()!.value).toBe("v");
+  for (const [key, value] of Object.entries(typed)) enter(field(key)!, value);
+}, async ({ confirm }) => {
+  const some = Object.keys(typed).length > 0;
+  expect(refusals(), "said at the lock when a value was typed").toHaveLength(locked && some ? 1 : 0);
+  for (const letter of letters) enter(field()!, letter);
+  expect(refusals(), "said once").toHaveLength(locked ? 1 : 0);
+  if (locked) {
+    expect(refusals()[0].toLowerCase()).toContain("key");
+    for (const [key, value] of Object.entries({ key: "v", ...typed })) expect(field(key)!.value).toBe(value);
+    await expectLocked(Object.entries(typed).map(([key, value]) => `${key}:: ${value}`));
+  }
+  await done();
+  expect(outline()).toEqual(around(org, ...after));
+  expect(confirm.mock.calls).toHaveLength(locked && some ? 1 : 0);
+  expect(field()?.value).toBe(locked && some ? typed.key : undefined);
+  expect(refusals()).toHaveLength(locked ? 1 : 0);
+}));
+
+it.each([false, true])("an input method composes across the split of a panel's block: the letters after it are not taken (Org %s)", org => {
+  const [first, rest] = org ? [`beta\n${drawer("type")}`, drawer("v")] : ["beta\nkey:: type", "key:: v"];
+  const composing: InputEventInit = { isComposing: true, inputType: "insertCompositionText" };
+  return panelSplit(org, `${first}\n${org ? "*" : "-"} nested\n${rest}`, () => {
+    field()!.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+    enter(field()!, "typ", composing);
+  }, async () => {
+    enter(field()!, "type", composing);
+    enter(field()!, "typed", composing);
+    field()!.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "typed" }));
+    field()!.dispatchEvent(new Event("blur"));
+    await done();
+    expect(field()!.value).toBe("typ");
+    expect(outline()).toEqual(around(org, first, `nested\n${rest}`));
+  });
+});
+
+it.each([[false, false], [false, true], [true, false], [true, true]])("only the Add row is filled at the split (Org %s, a line goes %s)", (org, goes) => {
+  const line = org ? `beta\n* nested${goes ? `\n${drawer("v")}` : ""}` : `beta\n- nested${goes ? "\nkey:: v" : ""}`;
+  return panelSplit(org, line, () => {
+    enter(addKey(), "reviewer");
+    enter(document.querySelector<HTMLInputElement>(".pp-add-value")!, "eva");
+    expect(kept(), "Add was not pressed").toEqual([]);
+  }, async ({ confirm }) => {
+    const nested = line.split(/\n[-*] /)[1];
+    if (goes) {
+      await expectLocked(["reviewer:: eva"]);
+      await done();
+      expect(confirm.mock.calls).toHaveLength(1);
+      return expect(outline()).toEqual(around(org, "beta", nested));
     }
-  } finally { closePageProps(); panel.dispose(); close(); }
+    press(addKey(), "Enter");
+    await tick(450);
+    expect(outline()).toEqual(around(org, org ? `beta\n${drawer("eva", "reviewer")}` : "beta\nreviewer:: eva", nested));
+  });
+});
+
+it.each([
+  ["", "- alias:: old\n  - nested\n- beta\n- alpha\n"],
+  ["\nalias:: v", "- alias:: old\n  - nested\n  alias:: v\n- beta\n- alpha\n"],
+])("a page's panel: its first block splits and becomes the page's header; the value typed in the empty field does not replace it (%j)", (rest, file) => {
+  const alias = () => document.querySelector<HTMLInputElement>('.pp-input[placeholder="comma, separated"]')!;
+  return panelSplit(false, `alias:: old\n- nested${rest}`, () => {
+    expect(alias().value).toBe("");
+    enter(alias(), "typed");
+  }, async ({ confirm, files }) => {
+    expect(refusals()).toHaveLength(1);
+    await expectLocked(["alias:: typed"]);
+    await done();
+    expect(confirm.mock.calls).toHaveLength(1);
+    expect(alias().value).toBe("typed");
+    expect(files.at(-1)).toBe(file);
+  }, true);
+});
+
+it("a locked panel stays locked in the next window that draws it, and an undo of the split does not open it", () =>
+  panelSplit(false, "beta\nkey:: old\n- nested\nkey:: v", () => enter(field()!, "typ"), async ({ remount }) => {
+    remount();
+    await expectLocked(["key:: typ"]);
+    undo();
+    await tick(450);
+    await expectLocked(["key:: typ"]);
+    expect(refusals()).toHaveLength(1);
+  }));
+
+it.each([false, true])("a split that leaves the block without its key refuses the value and closes the panel (Org %s)", org => {
+  const mine = org ? `beta\n${drawer("v")}` : "beta\nkey:: v";
+  let block = "";
+  return panelSplit(org, `${mine}\n${org ? "*" : "-"} nested`, () => {
+    block = roots()[1];
+    enter(field()!, "typed");
+    // `keep_written_ids` gives none when the lines do not add up; the reader then makes a new one.
+    reading = page => ({ ...page, blocks: page.blocks.map(b => b.id === block ? { ...b, id: "22222222-2222-4222-8222-222222222222" } : b) });
+  }, async () => {
+    expect(doc.byId[block], "the key went").toBeUndefined();
+    await done();
+    expect(refusals()).toHaveLength(1);
+    expect(document.querySelector(".page-props-panel")).toBeNull();
+    expect(outline()).toEqual(around(org, mine, "nested"));
+  });
+});
+
+it.each([["the header text", "owner:: ann", "task"], ["the first bullet", null, "owner:: ann"]])("an undo of what a page's panel wrote in %s shows in the panel and does not lock it", (_, pre_block, raw) => {
+  setToasts([]);
+  loadRoutedPage({ id: "pages/P.md", rev: "r1", name: "P", title: "P", kind: "page", format: "md", pre_block,
+    blocks: [{ id: "a", raw, collapsed: false, children: [] }] } as unknown as PageRead);
+  const panel = mount(() => <PageProps />);
+  try {
+    openPageProps("P", 20, 20);
+    enter(field("owner")!, "bob");
+    field("owner")!.dispatchEvent(new Event("blur"));
+    expect(readPageProperty("P", "owner")).toBe("bob");
+    undo();
+    expect([field("owner")!.value, field("owner")!.readOnly]).toEqual(["ann", false]);
+    enter(field("owner")!, "eva");
+    field("owner")!.dispatchEvent(new Event("blur"));
+    expect(readPageProperty("P", "owner")).toBe("eva");
+    expect(refusals()).toEqual([]);
+  } finally { closePageProps(); panel.dispose(); resetStore(); }
 });

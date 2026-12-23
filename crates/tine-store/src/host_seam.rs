@@ -109,9 +109,12 @@ impl HostStore<'_> {
         page: &PageId,
     ) -> Result<Result<DayProposal, Vec<PageId>>, StoreError> {
         use crate::store::page_read::{DayDepth, DayPath};
-        Ok(match self.0.journal_day_path(day, DayDepth::Read)? {
-            DayPath::Proposed(path) if path == *page => Ok(DayProposal { day, path }),
-            _ => Err(self.0.day_files(day)?),
+        let files = self.0.day_files(day)?;
+        Ok(match self.0.journal_day_path(day, DayDepth::Claim)? {
+            DayPath::Proposed(path) if path == *page && files.is_empty() => {
+                Ok(DayProposal { day, path })
+            }
+            _ => Err(files),
         })
     }
 

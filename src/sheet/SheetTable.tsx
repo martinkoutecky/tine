@@ -103,7 +103,7 @@ export function SheetTable(props: {
   let releaseDraft: (() => void) | undefined;
   const closePropInput = () => { setEditingProp(null); releaseDraft?.(); releaseDraft = undefined; };
   onCleanup(() => releaseDraft?.());
-  const draftPage = () => { const edit = editingProp(); return edit && docNode(edit.rowId)?.page; };
+  const draftPage = () => { const edit = editingProp(); return edit && (docNode(edit.rowId)?.page ?? edit.rows.find(row => row.id === edit.rowId)?.page); };
   const untaken = () => {
     const edit = editingProp(), page = draftPage();
     return edit && page && edit.initial.trim() !== edit.opened.trim() ? { page, text: edit.initial } : null;
