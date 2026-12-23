@@ -127,6 +127,10 @@ impl Session {
 
 fn network(error: reqwest::Error) -> Outcome {
     // URLs and bodies can contain secrets; do not expose them to status/UI.
+    #[cfg(not(target_os = "windows"))]
+    if let Some(line) = tls_failure(&error) {
+        tine_base::diag_line::diagnostic_line(line);
+    }
     Outcome::Network(if error.is_timeout() {
         "HTTP request timed out".into()
     } else if error.is_connect() {
@@ -134,6 +138,45 @@ fn network(error: reqwest::Error) -> Outcome {
     } else {
         "HTTP request or response failed".into()
     })
+}
+
+/// Which TLS check failed, as a fixed line: rustls errors can carry the server's
+/// names, so none of their text is logged. On Android this reaches logcat.
+/// Windows uses Schannel, whose errors carry no rustls type.
+#[cfg(not(target_os = "windows"))]
+fn tls_failure(error: &(dyn std::error::Error + 'static)) -> Option<&'static str> {
+    use rustls::CertificateError as Cert;
+    let mut next = Some(error);
+    while let Some(error) = next {
+        if let Some(tls) = error.downcast_ref::<rustls::Error>() {
+            return Some(match tls {
+                rustls::Error::InvalidCertificate(reason) => match reason {
+                    Cert::Revoked => "[tine] git-sync-tls certificate-revoked",
+                    Cert::UnknownIssuer => "[tine] git-sync-tls certificate-unknown-issuer",
+                    Cert::Expired | Cert::ExpiredContext { .. } => {
+                        "[tine] git-sync-tls certificate-expired"
+                    }
+                    Cert::NotValidYet | Cert::NotValidYetContext { .. } => {
+                        "[tine] git-sync-tls certificate-not-yet-valid"
+                    }
+                    Cert::NotValidForName | Cert::NotValidForNameContext { .. } => {
+                        "[tine] git-sync-tls certificate-wrong-name"
+                    }
+                    _ => "[tine] git-sync-tls certificate-rejected",
+                },
+                _ => "[tine] git-sync-tls handshake-failed",
+            });
+        }
+        // `io::Error::source` skips the error it wraps, so look inside it.
+        next = match error
+            .downcast_ref::<io::Error>()
+            .and_then(io::Error::get_ref)
+        {
+            Some(inner) => Some(inner),
+            None => error.source(),
+        };
+    }
+    None
 }
 
 fn runtime() -> &'static tokio::runtime::Runtime {
