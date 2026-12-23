@@ -35,7 +35,7 @@ import { current, layoutRoot, resetPaneLayoutToSingle } from "./navigation";
 import { refreshPageIndex, resetPageIndex } from "./pageIndex";
 import { ContextMenu } from "./actions/ContextMenu";
 import { EmbedMacro } from "./render/EmbedMacro";
-import { NameIndex } from "./interface/wasm/lsdoc_wasm";
+import { NameIndex, __tineReinstantiate } from "./interface/wasm/lsdoc_wasm";
 import { writtenProposal } from "./document";
 import { editorIn, maybeEditorIn } from "./tests/editorDriver";
 import { pointerClick } from "./tests/openingClickCases";
@@ -155,6 +155,18 @@ it("names one thing by its file, else its day, else its folded name, through Was
   expect(index.identity(" MISSING ")).toBe("page:missing");
   expect(writtenProposal((await api.writtenProposal("2026-11-08"))!)).toMatchObject({ day: 20261108, path: "journals/2026_11_08.md", proposed: true });
   expect(writtenProposal((await api.writtenProposal("Missing"))!)).toEqual({ name: "Missing", pageKind: "page" });
+});
+
+it("answers names again after the parser restarted, and never throws meanwhile", async () => {
+  await fixture("Foo");
+  for (const restarts of [1, 2]) {
+    for (let i = 0; i < restarts; i++) __tineReinstantiate();
+    expect(isFavorite("Elsewhere")).toBeUndefined();
+    expect(resolveName("Foo", "page")).toEqual({ kind: "unknown" });
+    await settle();
+    expect(resolveName("Foo", "page")).toMatchObject({ id: "pages/Foo.md" });
+    expect([isFavorite("Foo"), isFavorite("Elsewhere")]).toEqual([true, false]);
+  }
 });
 
 it("drops a click when the window changes graph before the answer", async () => {
