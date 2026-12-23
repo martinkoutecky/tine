@@ -53,7 +53,7 @@ conflict-resolution-the-copy-holds-nothing-the-page-lacks = { " " }The copy hold
 
 conflict-resolution-the-other-file-is-safe-to-trash-above = { " " }The other file is safe to trash above.
 
-conflict-resolution-use-disk-version-above-loses-nothing = { " " }“Use disk version” above loses nothing.
+conflict-resolution-no-block-differs = No block differs between the two versions, at most blank lines or spaces.
 
 conflict-resolution-nothing-was-pre-selected-no-common-version-is = Nothing was pre-selected — no common version is known, so both sides are kept.
 
@@ -100,6 +100,8 @@ diff-rows-hide-the-full-bodies = Hide the full bodies
 diff-rows-show-all-lines = Show all { $line_count } lines
 
 diff-rows-merged-tool = Merged (tool)
+
+diff-rows-only-blanks-differ = Only blank lines or spaces at the end of a line differ
 
 journal-conflict-file-row-show-this-file-s-contents = Show this file's contents
 

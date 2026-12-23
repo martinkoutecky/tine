@@ -33,6 +33,45 @@ pub(super) struct SaveJob {
 const COLLISIONS_BEFORE_FAILURE: u8 = 3;
 
 impl<F: HostIo> Host<F> {
+    /// Apply a disk read of `key` to its page (SPEC read table); false when
+    /// the page is unchanged, which is a confirmation of its last
+    /// observation (`Event::Confirmed`). A read that changes the page publishes its
+    /// bytes even when they equal the last observation: an own save may
+    /// have moved the index past them since (V3, REVIEW-3a).
+    pub(super) fn adopt_read(&mut self, key: &str, bytes: Text) -> bool {
+        let mut page = self.pages[key].clone();
+        if let (Some(draft), Some(disk)) = (&page.buf, &bytes) {
+            // GH #1090: Keep mine would leave this file as it is, so there is
+            // nothing to decide. The page takes the file's layout at its own
+            // version: the window's text, and what it types on it, stand.
+            if !page.clean()
+                && draft != disk
+                && page.base != Base::Known(bytes.clone())
+                && self.fs.keeps_file(key, draft, disk)
+            {
+                page.buf = bytes.clone();
+            }
+        }
+        page.observe(bytes.clone(), self.next_version());
+        if page == self.pages[key] {
+            self.events.push(Event::Confirmed(key.into()));
+            return false;
+        }
+        if page.version == self.next_version() {
+            self.version = page.version;
+        }
+        let again = self.pages[key].obs.as_ref() == Some(&bytes);
+        self.set_page(key, Some(page));
+        self.receiver_seen(key, &bytes);
+        if again {
+            self.events.push(Event::Observed {
+                page: key.into(),
+                bytes,
+            });
+        }
+        true
+    }
+
     pub(super) fn start_save(&mut self, key: &str) -> Disposition {
         if !self.alive || self.job.is_some() {
             return Disposition::Disabled;

@@ -11,45 +11,40 @@ import { DiskOrMineChoice } from "./DiskOrMineChoice";
 // changed on disk under this window's input (external edit / Syncthing) and
 // keeps that input's crash-recovery copy; the page stays in `conflicts` until
 // resolved, so it MUST be surfaced wherever the page lives (main view, journals
-// feed, sidebar, or a query result). A page with a file is resolved in the
-// in-page review, block by block, as in master: the bar offers "Review" and
-// never a blind "Keep mine (overwrite)" for it. A page with no file of its own
-// yet (a file appeared under its name), or whose file was deleted on disk
-// (nothing to review against or open, GH #541), offers the two whole-page
-// choices: Use disk version accepts the deletion, Keep mine recreates the file.
+// feed, sidebar, or a query result). Every conflict offers the two whole-page
+// choices (GH #1090). One with a file on disk also offers "Review", the in-page
+// block-by-block resolver; one with no file (a file appeared under a page that
+// had none, or the file was deleted, GH #541) has nothing to review: there Use
+// disk version accepts the deletion and Keep mine recreates the file.
 export function ConflictBar(): JSX.Element {
   return (
     <Show when={conflicts().length > 0}>
       <div class="conflict-stack">
         <For each={conflicts()}>
           {(name) => {
-            const live = () => { const page = loadedPage(name); return page?.id ? liveConflictForPage(name, page.id) : undefined; };
+            const live = () => liveConflictForPage(name, loadedPage(name)?.id);
             return (
-            <Show when={!live()} fallback={
               <div class="conflict-banner">
-                <span class="conflict-msg"><Rich message={msg("conflict-bar-live-notice", { name })} /></span>
+                <span class="conflict-msg">
+                  <Rich message={live() ? msg("conflict-bar-live-notice", { name })
+                    : msg("conflict-bar-unsaved-notice", { name, deleted: conflictReason(name)?.observedRev === null ? 1 : 0 })} /></span>
                 <span class="conflict-actions">
-                  <button class="conflict-btn" onClick={() => {
-                  const c = live();
-                  if (!c) return;
-                  // Opens the page when it is not the current one (a no-op when it
-                  // is), then brings its resolver into view (GH #858).
-                  open(file(c.page_path, c.page_name, c.kind));
-                  requestConflictReview(c.page_path);
-                }}>{t("conflict-bar-review")}</button>
+                  <Show when={live()}>
+                    <button class="conflict-btn" onClick={() => {
+                      const c = live();
+                      if (!c) return;
+                      // Opens the page when it is not the current one (a no-op when it
+                      // is), then brings its resolver into view (GH #858).
+                      open(file(c.page_path, c.page_name, c.kind));
+                      requestConflictReview(c.page_path);
+                    }}>{t("conflict-bar-review")}</button>
+                  </Show>
+                  <DiskOrMineChoice buttonClass="conflict-btn"
+                    onKeepMine={() => void resolveConflict(name, "mine")} onUseDisk={() => void resolveConflict(name, "disk")} />
                 </span>
               </div>
-            }>
-            <div class="conflict-banner">
-              <span class="conflict-msg">
-                <Rich message={msg("conflict-bar-unsaved-notice", { name, deleted: conflictReason(name)?.observedRev === null ? 1 : 0 })} /></span>
-              <span class="conflict-actions">
-                <DiskOrMineChoice buttonClass="conflict-btn"
-                  onKeepMine={() => void resolveConflict(name, "mine")} onUseDisk={() => void resolveConflict(name, "disk")} />
-              </span>
-            </div>
-            </Show>
-          );}}
+            );
+          }}
         </For>
       </div>
     </Show>

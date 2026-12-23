@@ -111,7 +111,7 @@ describe("S4 installation gate and the took-answer rule", () => {
     doc.type("P", "typed");
     client.noteEdit("P", "save-block");
     client.receive(mail(7, KEY, mailPage(5, { kind: "page", dto: page("P", "disk") }), applied(discard.id, 5)));
-    expect((await answer).took).toBe(false);
+    expect(await answer).toMatchObject({ took: false });
     expect([versionOf(client, "P"), doc.text("P"), client.isDirty("P")]).toEqual([3, "typed", true]);
   });
 

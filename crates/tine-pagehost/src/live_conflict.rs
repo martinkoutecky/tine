@@ -92,7 +92,9 @@ fn sides(
 /// Review `draft` (the editor's page, loaded at `base_rev`) against the file at
 /// `path` as it is now. `bases` are the ledger's retained texts of that page.
 /// `conflict_rev` is the disk revision the review shows (or [`ABSENT`]); the
-/// resolve requires it back. Read-only. Cost O(file + draft + base bytes).
+/// resolve requires it back. The read first has the host look at a file change
+/// it missed, so a file Keep mine would leave as it is ends the conflict.
+/// Writes nothing. Cost O(file + draft + base bytes).
 pub fn live_conflict_diff(
     store: &Store,
     path: &str,
@@ -101,6 +103,10 @@ pub fn live_conflict_diff(
     bases: &[String],
 ) -> io::Result<SyncConflictDiff> {
     let file = id(store, path)?;
+    if let Some(page) = store.as_page(&file) {
+        // Only for the host's look at the file; `disk` reports a failed read.
+        let _ = store.page(&page);
+    }
     let now = disk(store, &file)?;
     let (fmt, mine, theirs) = sides(&file, draft, &now);
     let mut diff = match base_for(bases, base_rev) {

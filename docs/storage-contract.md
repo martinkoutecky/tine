@@ -78,7 +78,13 @@ revision's bytes proves the oldest pending revision with those bytes too, so an
 older save stays the ancestor when only a newer save's wait runs; a repeated
 token is the host's retained observation and proves nothing. A wait's witness
 proves the newest pending revision at or below the version it published,
-whenever the wait started. Pending
+whenever the wait started. The review compares the open
+draft with the file as it is now (`live_conflict_diff`; `base_rev` names the
+revision the editor loaded, `conflict_rev` the file's bytes). The window reads it
+again only when the host takes newer input of that page or sees its file change;
+nothing on another page reads or copies it. Reading it has the host look at a
+file change its watcher missed, so an equal file ends the conflict (GH #1090).
+Pending
 revisions are kept only until such a proof or an install. The wait keeps
 its bounded timeout and session checks and does O(requested pages) bookkeeping;
 it adds no file reads or IPC calls. Review is
@@ -1749,12 +1755,28 @@ collected under, and the window drops mail of any other. A driver that ended
 **Live conflicts (GH #875).** Every successful disk observation uses the host's
 exact-byte read table: disk equal to the saved base clears the conflict while
 retaining unsaved input; disk equal to the serialized editor buffer advances
-the base and clears the conflict. Differing versions retain both the conflict
+the base and clears the conflict. The buffer equals the disk exactly when
+Keep mine would leave the file byte for byte as it is (GH #1090,
+`HostIo::keeps_file`, the serializer call Keep mine makes, laid out over that
+file): other indentation, line endings, a missing last newline or a byte order
+mark is the file's own layout. The page then holds the file's bytes at its
+unchanged version, so the window's text, block ids and input in flight stand.
+In the storage model, whose texts have no layout, that is the same text.
+Blank lines between blocks or at the end and spaces at a line's end are not
+layout: Keep mine writes other bytes, so the conflict stays and the review shows
+them. Once the file held exactly the draft's text the draft was saved; what
+another program writes afterwards is an ordinary change on disk. Differing versions retain both the conflict
 and the editor buffer. A taken input that remains conflicted schedules one
 fresh observation, even without another watcher event; the last observation
 alone cannot authorize retirement. Failed reads keep the input and conflict
 and use the existing observation retry/error path. Comparison is over the
 save serializer's bytes (including Org), never the resolver's block similarity.
+Every live conflict offers Keep mine and Use disk version, on the banner and in
+the review; only that press drops the draft, as it is at the press: text typed
+while the window still waits for the host's answer to an earlier save stays, and
+the user is asked to choose again. A row choice the user made is sent only while
+its row shows the two texts it was made for (`src/render/conflictChoices.ts`);
+when one is lost, the next press of Apply sends nothing and says so.
 The window's banner, page review and Conflicts overview follow the host's
 state for all panes and journal feed pages. Retirement itself writes no page;
 existing draft custody and guarded saves still complete normally. Unit cost:
@@ -1763,7 +1785,10 @@ edits, no new persisted record, 0 added bytes/files/transport bytes per edit
 for both 1-block and 60-block pages. Proof: `page_host/driver_tests.rs`
 `gh875_a_conflicted_submit_rechecks_exact_current_disk_bytes`,
 `page_host/mutation_tests.rs`
-`gh875_later_delivery_retires_only_exact_buffer_or_saved_base_matches`, and
+`gh875_later_delivery_retires_only_exact_buffer_or_saved_base_matches`,
+`page_host/binding_path_tests.rs`
+`gh1090_a_conflict_ends_exactly_when_keep_mine_would_leave_the_file`,
+`gh1090_typing_across_the_ending_saves_in_the_files_layout`, and
 `scripts/e2e-beta-conflict-875.mjs`.
 
 **Window close (Q-TS5, J6).** The window sends no `page_close` for a page

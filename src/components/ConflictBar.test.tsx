@@ -43,7 +43,7 @@ it.each(["md", "org", "journal"] as const)("GH #875: host retirement removes eve
   expect(node("live-1")?.raw).toBe("mine");
 });
 
-it("22a: a live-draft conflict routes to the in-page review and never offers Keep mine", async () => {
+it("22a, GH #1090: a live-draft conflict routes to the in-page review and offers both ways out", async () => {
   loadFeed([{ id: "pages/Live.md", name: "Live", title: "Live", kind: "page", pre_block: null, rev: "r1",
     blocks: [{ id: "live-1", raw: "mine", collapsed: false, children: [] }] }]);
   const test = await bindTestHost();
@@ -53,7 +53,7 @@ it("22a: a live-draft conflict routes to the in-page review and never offers Kee
   vi.spyOn(current(), "openPageTarget").mockImplementation((t) => { opened.push(t); });
   dispose = render(() => <ConflictBar />, host);
   const buttons = [...host.querySelectorAll("button")];
-  expect(buttons.map((button) => button.textContent?.trim())).toEqual(["Review"]);
+  expect(buttons.map((button) => button.textContent?.trim())).toEqual(["Review", "Keep mine", "Use disk version"]);
   buttons[0].click();
   expect(opened).toEqual([{ name: "Live", pageKind: "page", path: "pages/Live.md" }]);
   // GH #858: opening the page already open is a no-op, so Review also asks
@@ -71,6 +71,23 @@ it("22a: a pathless draft's conflict keeps both choices on the bar", async () =>
   expect([...host.querySelectorAll("button")].map((button) => button.textContent?.trim())).toEqual([
     "Keep mine", "Use disk version",
   ]);
+});
+
+it("GH #1090: a deleted file that comes back is reviewed, not still called deleted", async () => {
+  loadFeed([{ id: "pages/Back.md", name: "Back", title: "Back", kind: "page", pre_block: null, rev: "r1",
+    blocks: [{ id: "back-1", raw: "mine", collapsed: false, children: [] }] }]);
+  const test = await bindTestHost();
+  openAsLoaded(test);
+  await openInHost("Back");
+  reportConflict(test, "pages/Back.md", null);
+  endEdit("blur");
+  dispose = render(() => <ConflictBar />, host);
+  const buttons = () => [...host.querySelectorAll("button")].map((button) => button.textContent?.trim());
+  expect(buttons()).toEqual(["Keep mine", "Use disk version"]);
+  reportConflict(test, "pages/Back.md", "returned");
+  await vi.waitFor(() => expect(buttons()).toEqual(["Review", "Keep mine", "Use disk version"]));
+  expect(host.textContent).not.toContain("deleted");
+  expect(node("back-1")?.raw).toBe("mine");
 });
 
 it("GH #541: a conflict whose file was deleted on disk offers the whole-page choices, and Use disk version accepts the deletion", async () => {
