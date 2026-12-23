@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 
 ## [Unreleased]
 
+## [0.10.0-beta.3] - 2026-12-23
+
 ### Changed
 - The box over a bullet now opens after a short pause and no longer says "Unknown" when there is no date.
 - Folding, colouring or dating a block that is a table, a quote box or a footnote no longer writes into it: the row goes above the content. In Markdown, a fold on a block with a title and no property lines is written after the title, so a block that ends in a blockquote now folds. On a task or heading whose own line opens a table, a box or a quote (`TODO | a |`), the row goes to the end of the block and the line stays whole, in Org except for properties. Under a `>` quote or a footnote an empty line goes before the row.

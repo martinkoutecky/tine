@@ -1,6 +1,6 @@
 # Roadmap
 
-*Written by Claude (Opus 5.5), read and approved by Martin. Last updated 2026-11-14.*
+*Written by Claude (Opus 5.5), read and approved by Martin. Version status last updated 2026-12-23.*
 
 This page says where Tine is going as Martin sees it today. It is not a promise: it changes whenever the plan
 changes, and this file's git history shows every change. Each issue with a planned version carries it as a
@@ -10,15 +10,16 @@ Tine has three lines. **Stable** is what most people run. **Beta** is the next v
 bug fixes only. **Development** is the version after that, where new work lands first; only Martin runs it day
 to day.
 
-## 0.9: in Beta now
+## 0.9: stable now
 
-Beta since 29 October. It brings git sync on phones and computers, **Changed since you last looked**, encrypted
-quick-share links, margin comments, and page saving tested against a published storage model. It becomes
-stable after a soak with no open severe regression.
+Stable since 16 November. It brought git sync on phones and computers, **Changed since you last looked**, encrypted
+quick-share links, margin comments, and page saving tested against a published storage model.
 
 [Issues planned for 0.9](https://github.com/martinkoutecky/tine/milestone/4)
 
-## 0.10: in development
+## 0.10: in Beta now
+
+Beta since 17 November; the third Beta is of 23 December.
 
 - **The CodeMirror editor becomes the default.** It shows formatting as you type; Martin has used it daily
   since early November. The classic editor stays: **Settings → Editor → Advanced → Use classic editor**. If you
