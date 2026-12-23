@@ -31,17 +31,21 @@ function Save($n) { [IO.File]::WriteAllText($tmp, "- mine $n`n"); $null = [K]::M
 # Another file of the same size and modification time is renamed over the page, all on the Linux side.
 function Replace($n) { Linux "cd /home/probe/graph && printf -- '- them $n\n' > in && touch -r page.md in && mv in page.md" }
 [IO.File]::WriteAllText($page, "- old`n")
-"=== A: untouched. One handle before and after its own read, then by path"
-1..5 | ForEach-Object { Save $_; $h = [K]::Read($page); "round $_"; "  before read:    $([K]::Look($h))"; "  read: $([K]::Bytes($h))"; "  after read:     $([K]::Look($h))"; $h.Dispose(); ByPath 'after'; Stat 'after' }
-"=== B: replaced while open, before the handle is looked at the first time"
-1..5 | ForEach-Object { Save $_; $h = [K]::Read($page); "round $_"; Replace $_; "  displaced, before read: $([K]::Look($h))"; "  read: $([K]::Bytes($h))"; "  displaced, after read:  $([K]::Look($h))"; $h.Dispose(); ByPath 'incoming'; ByPath 'incoming again'; Stat 'incoming' }
-"=== C: replaced between the first look and the read"
-1..5 | ForEach-Object { Save $_; $h = [K]::Read($page); "round $_"; "  before:                 $([K]::Look($h))"; Replace $_; "  read: $([K]::Bytes($h))"; "  displaced, after read:  $([K]::Look($h))"; $h.Dispose(); ByPath 'incoming'; Stat 'incoming' }
-"=== D: replaced after the last look"
-1..3 | ForEach-Object { Save $_; $h = [K]::Read($page); "round $_"; $null = [K]::Bytes($h); "  after read:     $([K]::Look($h))"; Replace $_; $h.Dispose(); ByPath 'incoming'; Stat 'incoming' }
-"=== E: is the index steady? the same file over time, after an attribute change, an in-place write, dropped caches"
-Save 9; ByPath 'fresh'; Start-Sleep 2; ByPath '2 s later'; Linux 'chmod 600 /home/probe/graph/page.md'; ByPath 'chmod'; Linux "printf -- '- more\n' >> /home/probe/graph/page.md"; ByPath 'appended'
-Linux 'sync; echo 3 > /proc/sys/vm/drop_caches'; ByPath 'caches dropped'; Stat 'now'
-"=== F: other names"
-1..4 | ForEach-Object { [IO.File]::WriteAllText("$dir\other$_.md", 'x'); $h = [K]::Attr("$dir\other$_.md"); "other$_ $([K]::Look($h))"; $h.Dispose() }
-Linux 'stat -c "%n inode=%i" /home/probe/graph/other*'
+
+$in = "$dir\in"
+function Bring($n) { [IO.File]::WriteAllText($in, "- them $n`n"); [IO.File]::SetLastWriteTimeUtc($in, [IO.File]::GetLastWriteTimeUtc($page)); Linux 'mv -f /home/probe/graph/in /home/probe/graph/page.md' }
+function OtherRead { $o = [K]::Read($page); "  other handle, h open:  $([K]::Look($o))"; "  other handle reads: $([K]::Bytes($o))"; $o }
+[IO.File]::WriteAllText($page, "- old`n")
+foreach ($first in $false, $true) { foreach ($who in 'nobody','attributes','reader','reader kept open') { foreach ($when in 'before','after') { 1..2 | ForEach-Object {
+  "=== h looked at first: $first; meanwhile on Windows: $who; replaced $when the read ($_)"
+  Save $_; $h = [K]::Read($page); $o = $null
+  if ($first) { "  h at open:             $([K]::Look($h))" }
+  if ($when -eq 'after') { "  h reads: $([K]::Bytes($h))" }
+  Bring $_
+  if ($who -eq 'attributes') { ByPath 'attributes only, h open' }
+  if ($who -like 'reader*') { $r = OtherRead; $r[0..1]; $o = $r[2]; if ($who -eq 'reader') { $o.Dispose() } }
+  if ($when -eq 'before') { "  h reads: $([K]::Bytes($h))" }
+  "  h at the end:          $([K]::Look($h))"
+  ByPath 'path now, h open  '; $h.Dispose(); ByPath 'path now, h closed'; Stat 'now'
+  if ($o) { $o.Dispose() }
+} } } }
