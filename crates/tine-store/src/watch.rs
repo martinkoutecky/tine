@@ -345,7 +345,7 @@ fn collect_dir(
                     times.stat += began.elapsed();
                     times.files += 1;
                     #[cfg(feature = "test-faults")]
-                    tine_base::cost_counters::listing_stamp();
+                    tine_base::cost_counters::file_stamp(true, true);
                     if let Some(value) = value {
                         files.insert(path, value);
                     }

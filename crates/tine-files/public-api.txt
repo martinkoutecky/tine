@@ -282,7 +282,10 @@ pub fn tine_files::root_binding::RootBinding::unbound(&std::path::Path) -> Self
 pub mod tine_files::stamp
 pub struct tine_files::stamp::FileStamp
 impl tine_files::stamp::FileStamp
+pub fn tine_files::stamp::FileStamp::from_metadata(&std::fs::Metadata) -> core::option::Option<Self>
+pub fn tine_files::stamp::FileStamp::of(&std::fs::File, &[u8]) -> core::option::Option<Self>
 pub fn tine_files::stamp::FileStamp::parts(&self) -> (core::option::Option<std::time::SystemTime>, u64, u128, i128)
+pub fn tine_files::stamp::FileStamp::still_at(&self, &std::path::Path) -> core::result::Result<(), tine_files::storage_diag::UncertainProof>
 impl core::clone::Clone for tine_files::stamp::FileStamp
 pub fn tine_files::stamp::FileStamp::clone(&self) -> tine_files::stamp::FileStamp
 impl core::cmp::Eq for tine_files::stamp::FileStamp
@@ -291,7 +294,6 @@ pub fn tine_files::stamp::FileStamp::eq(&self, &tine_files::stamp::FileStamp) ->
 impl core::fmt::Debug for tine_files::stamp::FileStamp
 pub fn tine_files::stamp::FileStamp::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_files::stamp::FileStamp
-pub fn tine_files::stamp::from_metadata(&std::fs::Metadata) -> core::option::Option<tine_files::stamp::FileStamp>
 pub mod tine_files::storage_diag
 pub enum tine_files::storage_diag::DraftAdoptionReason
 pub tine_files::storage_diag::DraftAdoptionReason::AppContainerMove
