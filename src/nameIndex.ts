@@ -39,15 +39,15 @@ function renew(state: BoundIndex) {
   untrack(() => hold(state.renewals + 1));
 }
 
-/** The one read of the held index; `undefined` while there is no answer. */
-function ask<T>(read: (index: NameIndex) => T): T | undefined {
+/** The one read of the held index. `unarrived` is the caller's answer for "the names have not arrived". */
+function ask<T>(read: (index: NameIndex) => T, unarrived: T): T {
   const state = held;
-  if (!state || !bindingCurrent(state.binding)) return undefined;
+  if (!state || !bindingCurrent(state.binding)) return unarrived;
   try {
     return read(state.index);
   } catch {
     renew(state);
-    return undefined;
+    return unarrived;
   }
 }
 
@@ -97,6 +97,7 @@ export function applyNameDelta(wire: string) {
   if (!state || !bindingCurrent(state.binding)) return;
   try {
     const result = state.index.apply(wire);
+    state.renewals = 0;
     if (result === APPLIED || result === SNAPSHOT_REQUIRED) changed(value => value + 1);
     if (result === SNAPSHOT_REQUIRED) {
       state.recovery++;
@@ -111,12 +112,12 @@ export function applyNameDelta(wire: string) {
 
 export function resolveName(name: string, kind: PageKind): NameAnswer {
   revision();
-  return ask(index => JSON.parse(index.resolve(name, kind === "journal")) as NameAnswer) ?? unknown;
+  return ask(index => JSON.parse(index.resolve(name, kind === "journal")) as NameAnswer, unknown);
 }
 
 function claimedIdentity(name: string): string | undefined {
   revision();
-  return ask(index => index.identity(name));
+  return ask(index => index.identity(name), undefined);
 }
 /** Whether the names have arrived. Before, `nameIdentity` cannot tell that a name is another one's alias. */
 export const namesArrived = (): boolean => claimedIdentity("") !== undefined;
