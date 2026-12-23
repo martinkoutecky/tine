@@ -172,3 +172,55 @@ fn uncertain_save_recovers_physical_draft_on_cold_reopen() {
         },
     );
 }
+
+/// GH #1033, on NTFS and on a WSL folder: another program's file of the same
+/// size, with a copy of the page's modification time, takes the page's place
+/// after the rename. The page's text stays, as a conflict.
+#[test]
+#[ignore = "F-M3S-1: requires TINE_STORAGE_ACCEPT_ROOT on the volume under acceptance"]
+fn a_same_size_and_time_replacement_keeps_the_text() {
+    on_volume("a_same_size_and_time_replacement_keeps_the_text", |f| {
+        let mut f = replaced_before_the_directory_sync(f);
+        assert_a_conflict_when_read(&mut f);
+        f
+    });
+}
+
+/// Whether another program's rename can replace a file that is open here. Where
+/// Windows refuses it (exFAT, FAT32), the same rename must work once it is closed.
+fn replaces_an_open_file(dir: &Path) -> bool {
+    let [open, other] = ["open", "other"].map(|name| dir.join(name));
+    fs::write(&open, b"open").unwrap();
+    fs::write(&other, b"other").unwrap();
+    let held = fs::File::open(&open).unwrap();
+    let Err(error) = rename_over(&other, &open) else {
+        return true;
+    };
+    // ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION.
+    let refused = cfg!(windows) && matches!(error.raw_os_error(), Some(5 | 32));
+    assert!(refused, "rename over an open file: {error}");
+    drop(held);
+    rename_over(&other, &open).unwrap();
+    eprintln!("F-M3S-1 this volume refuses to replace an open file ({error}): nothing to test");
+    false
+}
+
+/// GH #1033, on NTFS and on a WSL folder: the same replacement while Tine has
+/// the saved page open to read it back, before its first byte and after its last.
+#[test]
+#[ignore = "F-M3S-1: requires TINE_STORAGE_ACCEPT_ROOT on the volume under acceptance"]
+fn a_replacement_during_the_publication_read_keeps_the_text() {
+    for after_the_bytes in [false, true] {
+        on_volume(
+            "a_replacement_during_the_publication_read_keeps_the_text",
+            |f| {
+                if !replaces_an_open_file(f.root.path()) {
+                    return f;
+                }
+                let mut f = replaced_during_the_publication_read(f, after_the_bytes);
+                assert_a_conflict_when_read(&mut f);
+                f
+            },
+        );
+    }
+}

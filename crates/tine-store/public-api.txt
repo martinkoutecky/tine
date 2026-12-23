@@ -98,11 +98,7 @@ impl core::default::Default for tine_store::host_seam::Spellings
 pub fn tine_store::host_seam::Spellings::default() -> tine_store::host_seam::Spellings
 pub struct tine_store::host_seam::Stamp
 impl tine_store::host_seam::Stamp
-pub fn tine_store::host_seam::Stamp::change_to(&self, &tine_store::host_seam::Stamp) -> tine_files::storage_diag::StampChange
 pub fn tine_store::host_seam::Stamp::from_metadata(&std::fs::Metadata) -> core::option::Option<tine_store::host_seam::Stamp>
-pub fn tine_store::host_seam::Stamp::of_path(&std::path::Path) -> core::option::Option<tine_store::host_seam::Stamp>
-pub fn tine_store::host_seam::Stamp::same_identity(&self, &tine_store::host_seam::Stamp) -> bool
-pub fn tine_store::host_seam::Stamp::same_metadata(&self, &tine_store::host_seam::Stamp) -> bool
 pub fn tine_store::host_seam::Stamp::with_rev(self, core::option::Option<tine_store::store::FileRev>) -> Self
 impl core::clone::Clone for tine_store::host_seam::Stamp
 pub fn tine_store::host_seam::Stamp::clone(&self) -> tine_store::host_seam::Stamp

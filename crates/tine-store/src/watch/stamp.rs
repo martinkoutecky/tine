@@ -44,49 +44,11 @@ impl Stamp {
 
     /// Whether `other` observed the same metadata (time, size, identity and
     /// change time), whatever the revisions.
-    pub fn same_metadata(&self, other: &Stamp) -> bool {
+    pub(crate) fn same_metadata(&self, other: &Stamp) -> bool {
         self.modified == other.modified
             && self.len == other.len
             && self.identity == other.identity
             && self.changed == other.changed
-    }
-
-    /// Whether `other` observed the same file identity (Unix dev/inode,
-    /// Windows creation time), whatever its times and size.
-    pub fn same_identity(&self, other: &Stamp) -> bool {
-        self.identity == other.identity
-    }
-
-    /// How `actual` differs from this stamp, for diagnostics of a failed
-    /// `same_metadata` publication check: deltas only, no values.
-    pub fn change_to(&self, actual: &Stamp) -> crate::storage_diag::StampChange {
-        let delta = |expected: i128, actual: i128| {
-            i64::try_from(actual - expected).unwrap_or(if actual > expected {
-                i64::MAX
-            } else {
-                i64::MIN + 1
-            })
-        };
-        let nanos = |time: Option<SystemTime>| {
-            time.map(|time| match time.duration_since(SystemTime::UNIX_EPOCH) {
-                Ok(after) => after.as_nanos() as i128,
-                Err(before) => -(before.duration().as_nanos() as i128),
-            })
-        };
-        crate::storage_diag::StampChange {
-            modified_ns: (self.modified != actual.modified).then(|| {
-                match (nanos(self.modified), nanos(actual.modified)) {
-                    (Some(expected), Some(actual)) => delta(expected, actual),
-                    // One side has no time: a change with no measurable delta.
-                    _ => 0,
-                }
-            }),
-            size: (self.len != actual.len).then(|| delta(self.len.into(), actual.len.into())),
-            identity_device: self.identity >> 64 != actual.identity >> 64,
-            identity_file: self.identity as u64 != actual.identity as u64,
-            change_time_ns: (self.changed != actual.changed)
-                .then(|| delta(self.changed, actual.changed)),
-        }
     }
 
     /// §5.4: racy when observed at `observed` (judged at observation time;
@@ -101,15 +63,14 @@ impl Stamp {
     }
 
     /// Observe one file's metadata without following symlinks.
-    pub fn of_path(path: &Path) -> Option<Stamp> {
+    pub(crate) fn of_path(path: &Path) -> Option<Stamp> {
         #[cfg(any(test, feature = "test-faults"))]
         STAMPS_BY_PATH.with(|count| count.set(count.get() + 1));
         #[cfg(feature = "test-faults")]
-        if tine_names::file_kind::is_graph_text_path(path) {
-            tine_base::cost_counters::stamp_by_path();
-        } else {
-            tine_base::cost_counters::asset_stamp_by_path();
-        }
+        tine_base::cost_counters::file_stamp(
+            tine_names::file_kind::is_graph_text_path(path),
+            false,
+        );
         Self::from_metadata(&fs::symlink_metadata(path).ok()?)
     }
 
@@ -120,7 +81,7 @@ impl Stamp {
     /// file (GH #623; spec §1 stamp, Q8).
     pub fn from_metadata(metadata: &fs::Metadata) -> Option<Stamp> {
         let (modified, len, identity, changed) =
-            tine_files::stamp::from_metadata(metadata)?.parts();
+            tine_files::stamp::FileStamp::from_metadata(metadata)?.parts();
         Some(Stamp {
             modified,
             len,

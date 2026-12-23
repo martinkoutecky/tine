@@ -35,6 +35,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use tine_files::atomic_file::{PreparedWrite, Published};
 use tine_files::directory_durability::{self as durability, DirectoryWitness};
+use tine_files::stamp::FileStamp;
 use tine_files::storage_diag::{StorageCounters, UncertainProof};
 use tine_store::host_seam::{
     directory_identity, read_parse_open_file, DayProposal, Spellings, Stamp,
@@ -77,15 +78,15 @@ pub(super) struct ProductionIo {
     /// `BindingIo::take_stamp`'s stamps, per page key until taken.
     stamps: BTreeMap<String, Stamp>,
     /// Publication metadata survives watcher stamp handoff until page_finish:
-    /// the publication read's handle stamps before and after its bytes
-    /// (GH #811). None means that read could not establish an identity.
-    publications: BTreeMap<String, Option<(Stamp, Stamp)>>,
+    /// the file as the publication read left it (GH #811). None means that
+    /// read could not establish an identity.
+    publications: BTreeMap<String, Option<FileStamp>>,
     /// `HostIo::durable_page`: each page's file as this host's last own
     /// publication left it once its directory sync succeeded (its post-read
     /// stamp), kept past the save while the host needs it: only receivers of
     /// unresolved pairs keep theirs (`HostIo::release_durable`). Lost at a
     /// restart.
-    durable_pages: BTreeMap<String, Stamp>,
+    durable_pages: BTreeMap<String, FileStamp>,
     /// Each page key's current graph-relative spelling (STEP3 §2): a key
     /// resolved through a case alias at registration, or moved by the alias
     /// spelling move (Q4). The one table (B1); the store's held index reads
@@ -341,7 +342,7 @@ impl ProductionIo {
     fn witness_end(
         &self,
         path: &Path,
-        read: Result<Stamp, WitnessStep>,
+        read: Result<FileStamp, WitnessStep>,
         synced: &BTreeMap<PathBuf, ChainSync>,
         now: &mut BTreeMap<PathBuf, Option<u128>>,
     ) -> SourceWitness {
@@ -366,10 +367,7 @@ impl ProductionIo {
             }
             #[cfg(test)]
             witness_hook(WitnessStep::Replaced);
-            let same = Stamp::of_path(path).is_some_and(|now| read.same_metadata(&now));
-            if !same {
-                return Err(WitnessStep::Replaced);
-            }
+            read.still_at(path).map_err(|_| WitnessStep::Replaced)?;
             Ok(if weak {
                 SourceWitness::Weak
             } else {
@@ -383,7 +381,7 @@ impl ProductionIo {
     }
 
     /// A source witness's file steps, after its containment check.
-    fn witness_start(&self, path: &Path, bytes: &Text) -> Result<Stamp, WitnessStep> {
+    fn witness_start(&self, path: &Path, bytes: &Text) -> Result<FileStamp, WitnessStep> {
         self.check_path(path)
             .map_err(|_| WitnessStep::Containment)?;
         witness_file(path, bytes.as_deref().ok_or(WitnessStep::Changed)?)
@@ -556,16 +554,19 @@ fn read_open(input: &mut fs::File) -> io::Result<(Vec<u8>, Option<Stamp>)> {
 }
 
 /// The publication read: [`read_observed`]'s pre-read stamp, for the
-/// watcher, and the same handle's stamp after the bytes, for the post-sync
+/// watcher, and the same handle's file after the bytes, for the post-sync
 /// check (GH #811). Reading can itself move a file's times: on Android
 /// shared storage with FUSE passthrough the read copies the backing file's
 /// mtime and ctime into the inode, so only the post-read stamp still
 /// describes the file the path holds (storage contract, M3-1).
-fn read_published(path: &Path) -> io::Result<Option<(Stamp, Stamp)>> {
+fn read_published(path: &Path) -> io::Result<Option<(Stamp, FileStamp)>> {
     let mut input = fs::File::open(path)?;
-    let (_, before) = read_open(&mut input)?;
-    let after = Stamp::from_metadata(&input.metadata()?);
-    Ok(before.zip(after))
+    let (bytes, before) = read_open(&mut input)?;
+    #[cfg(test)]
+    if let Some(run) = PUBLICATION_READ_HOOK.take() {
+        run();
+    }
+    Ok(before.zip(FileStamp::of(&input, &bytes)))
 }
 
 /// A source witness's file steps (`HostIo::source_witnessed`), on one
@@ -574,9 +575,9 @@ fn read_published(path: &Path) -> io::Result<Option<(Stamp, Stamp)>> {
 /// between them is detected; one in the same clock tick that restores the
 /// size is the accepted limit L1). Windows opens the handle for writing,
 /// which its flush needs. The reads compare bytes and stamps only: they
-/// use the bounded reader and compute no revision. Returns the stamp after
+/// use the bounded reader and compute no revision. Returns the file after
 /// the reread.
-fn witness_file(path: &Path, bytes: &[u8]) -> Result<Stamp, WitnessStep> {
+fn witness_file(path: &Path, bytes: &[u8]) -> Result<FileStamp, WitnessStep> {
     use std::io::Seek;
     #[cfg(windows)]
     let file = fs::OpenOptions::new().read(true).write(true).open(path);
@@ -586,9 +587,7 @@ fn witness_file(path: &Path, bytes: &[u8]) -> Result<Stamp, WitnessStep> {
     #[cfg(test)]
     WITNESS_READS.with(|reads| reads.set(reads.get() + 1));
     let (first, _) = read_parse_open_file(&mut file).map_err(|_| WitnessStep::Read)?;
-    let read = (file.metadata().ok())
-        .and_then(|meta| Stamp::from_metadata(&meta))
-        .ok_or(WitnessStep::Read)?;
+    let read = FileStamp::of(&file, &first).ok_or(WitnessStep::Read)?;
     if first != bytes {
         return Err(WitnessStep::Changed);
     }
@@ -599,10 +598,8 @@ fn witness_file(path: &Path, bytes: &[u8]) -> Result<Stamp, WitnessStep> {
     #[cfg(test)]
     WITNESS_READS.with(|reads| reads.set(reads.get() + 1));
     let (second, _) = read_parse_open_file(&mut file).map_err(|_| WitnessStep::Reread)?;
-    let reread = (file.metadata().ok())
-        .and_then(|meta| Stamp::from_metadata(&meta))
-        .ok_or(WitnessStep::Reread)?;
-    if second != bytes || !read.same_metadata(&reread) {
+    let reread = FileStamp::of(&file, &second).ok_or(WitnessStep::Reread)?;
+    if second != bytes || read.parts() != reread.parts() {
         return Err(WitnessStep::Changed);
     }
     Ok(reread)
@@ -616,6 +613,10 @@ thread_local! {
     /// Graph directory syncs asked for (`sync_graph_directory`), for cost
     /// tests.
     pub(super) static DIR_SYNCS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    /// Run once after the publication read's last byte, before its handle is
+    /// asked what it read.
+    pub(super) static PUBLICATION_READ_HOOK: std::cell::RefCell<Option<Box<dyn FnOnce()>>> =
+        const { std::cell::RefCell::new(None) };
     /// Run once just before the witness's step (another program acting
     /// between two of its steps).
     pub(super) static WITNESS_HOOK: std::cell::RefCell<Option<WitnessHook>> =
@@ -963,8 +964,9 @@ impl HostIo for ProductionIo {
             .ok()
             .and_then(|_| read_published(&path).ok())
             .flatten();
-        self.stamp(page, stamps.as_ref().map(|(before, _)| before.clone()));
-        self.publications.insert(page.into(), stamps);
+        let (before, after) = stamps.unzip();
+        self.stamp(page, before);
+        self.publications.insert(page.into(), after);
         Ok(PagePublished::Done)
     }
 
@@ -977,38 +979,32 @@ impl HostIo for ProductionIo {
             .map_err(|error| (error, UncertainProof::DirectorySync))
             .and_then(|witness| {
                 if let Some(published) = self.publications.get(page) {
-                    // One metadata call, no payload read/hash. Parent loss or
+                    // One metadata call; the page is read again only where
+                    // Windows gives no file id. Parent loss or
                     // replacement after rename must take the Uncertain path,
                     // including a platform's tolerated/no-op directory sync.
                     // The path must still hold the file the publication read
                     // read, unchanged since that read ended: its post-read
-                    // stamp (GH #811), on the handle whose pre-read stamp has
-                    // the same identity.
-                    let current = Stamp::of_path(&path);
+                    // stamp (GH #811). The pre-read one is not compared: on a
+                    // WSL folder the first read of a just renamed file moves
+                    // its creation time, Windows's identity (GH #1033).
                     // The toast names the failed check (GH #811: it named
                     // no step, as this failure has no OS error).
-                    let changed = |expected: &Stamp, actual: &Stamp| {
-                        (
-                            "publication check: changed before directory sync",
-                            UncertainProof::PublicationChanged(expected.change_to(actual)),
-                        )
+                    let checked = published
+                        .as_ref()
+                        .ok_or(UncertainProof::PublicationUnread)
+                        .and_then(|after| after.still_at(&path));
+                    let Err(proof) = checked else {
+                        return Ok(witness);
                     };
-                    let (operation, proof) = match (published, &current) {
-                        (None, _) => (
-                            "publication check: no stamp after rename",
-                            UncertainProof::PublicationUnread,
-                        ),
-                        (Some(_), None) => (
-                            "publication check: no file after directory sync",
-                            UncertainProof::PublicationMissing,
-                        ),
-                        (Some((before, after)), _) if !before.same_identity(after) => {
-                            changed(before, after)
+                    let operation = match proof {
+                        UncertainProof::PublicationUnread => {
+                            "publication check: no stamp after rename"
                         }
-                        (Some((_, after)), Some(actual)) if !after.same_metadata(actual) => {
-                            changed(after, actual)
+                        UncertainProof::PublicationMissing => {
+                            "publication check: no file after directory sync"
                         }
-                        _ => return Ok(witness),
+                        _ => "publication check: changed before directory sync",
                     };
                     return Err((
                         IoFailure {
@@ -1026,7 +1022,7 @@ impl HostIo for ProductionIo {
             Ok(witness) => {
                 self.creation_rules.remove(page);
                 self.day_proposals.remove(page);
-                if let Some(Some((_, after))) = self.publications.get(page) {
+                if let Some(Some(after)) = self.publications.get(page) {
                     self.durable_pages.insert(page.into(), after.clone());
                 }
                 Ok(witness)
@@ -1039,14 +1035,12 @@ impl HostIo for ProductionIo {
     }
 
     fn durable_page(&mut self, page: &str) -> bool {
-        // One metadata call, and none without a stamp (a launch has none):
-        // the file must be the one the own publication left (identity, size
-        // and times), as for its directory sync.
-        let Some(stamp) = self.durable_pages.get(page) else {
+        // No file access without a publication (a launch has none): the file
+        // must be the one the own publication left, as for its directory sync.
+        let Some(published) = self.durable_pages.get(page) else {
             return false;
         };
-        let current = Stamp::of_path(&self.page_path(page));
-        current.is_some_and(|now| stamp.same_metadata(&now))
+        published.still_at(&self.page_path(page)).is_ok()
     }
 
     fn source_witnessed(&mut self, page: &str, bytes: &Text) -> SourceWitness {
