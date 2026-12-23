@@ -738,24 +738,17 @@ pub fn transaction_rewrite() {
 pub fn store_read() {
     STORE_READS.fetch_add(1, Ordering::Relaxed);
 }
-pub fn listing_stamp() {
-    if !on_watcher() {
-        LISTING_STAMPS.fetch_add(1, Ordering::Relaxed);
-    }
-}
-pub fn asset_listing_stamp() {
-    if !on_watcher() {
-        ASSET_LISTING_STAMPS.fetch_add(1, Ordering::Relaxed);
-    }
-}
-/// A file stamped by its path: a page (`graph_text`) or an asset, whose
-/// stamps on the watcher are not counted.
-pub fn stamp_by_path(graph_text: bool) {
-    let counter = match (graph_text, on_watcher()) {
-        (true, true) => &WATCHER_STAMPS_BY_PATH,
-        (true, false) => &STAMPS_BY_PATH,
-        (false, true) => return,
-        (false, false) => &ASSET_STAMPS_BY_PATH,
+/// A file stamped, by its path or (`listed`) from its directory's listing: a
+/// page (`graph_text`) or an asset. Of the watcher's only a page's stamp by
+/// path is counted.
+pub fn file_stamp(graph_text: bool, listed: bool) {
+    let counter = match (graph_text, listed, on_watcher()) {
+        (true, false, true) => &WATCHER_STAMPS_BY_PATH,
+        (_, _, true) => return,
+        (true, false, false) => &STAMPS_BY_PATH,
+        (false, false, false) => &ASSET_STAMPS_BY_PATH,
+        (true, true, false) => &LISTING_STAMPS,
+        (false, true, false) => &ASSET_LISTING_STAMPS,
     };
     counter.fetch_add(1, Ordering::Relaxed);
 }

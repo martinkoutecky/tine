@@ -558,7 +558,7 @@ probes versus six before M3, for both 1 and 60 blocks). The publication read
 stamps its own handle twice: before its bytes, the watcher's own-write stamp
 (GH #623), and after them (GH #811). The post-sync probe compares time, size,
 identity and change time with the post-read stamp only; it reads and hashes no
-bytes. Reading can itself move a file's times. On Android shared storage with MediaProvider's FUSE passthrough,
+bytes, except where Windows gives no file id (below). Reading can itself move a file's times. On Android shared storage with MediaProvider's FUSE passthrough,
 a rename over a page leaves the replaced file's mtime on the new file, and the
 read copies the backing file's times into the inode, so a pre-read witness
 failed every replacement and its retry (GH #811). A change landing during the
@@ -594,23 +594,21 @@ moves its creation time, which then equals its modification time, by handle and
 by path (measured, GH #1033). So the two handle stamps are not compared with each
 other (one handle names one file), and the watcher rereads each saved page once
 there. The creation time then tells no more than the modification time, which any
-program can set. So where Windows gives no file id (`FileIdInfo` not supported: a
-WSL folder, FAT, some shares), this check, the receiver's (`durable_page`) and the
-end of a source witness also compare two facts, taken from the read's own handle
-after the read and from a new handle of the path: the older 64-bit file index
-(`GetFileInformationByHandle`; the inode number on a WSL folder, measured) and the
-change time (`FILE_BASIC_INFO.ChangeTime`). Neither is enough alone: a rename over
-the page while it is read gives both files one change time, and an index is given
-out again once its file is gone. Where file ids work neither is compared: other
-programs move the change time on NTFS without touching the text. A fact missing on
-either side (an index of 0, a change time of 0, a call not supported) is no
-difference: a folder that gives neither keeps the comparison of the stamps alone, a
-replacement of the same size and times passes there, and no save is refused for it.
-Where a share's server changes a file's index or change time by itself between the
-read and the check, the save is Uncertain and gets another try, as with a changed
-modification time. Unit cost: on Windows one handle query per publication and two per
-source witness, and without file ids two more queries with each of these and one open with
-three queries per check, for 1 and 60 blocks alike (counted from the code).
+program can set. So where Windows gives no file id (`FileIdInfo` fails, for
+whatever reason: a WSL folder, FAT, some shares), the stamp taken after the read
+also keeps the FNV-1a hash of the bytes read, and this check, the receiver's
+(`durable_page`) and the end of a source witness read the page once more, through
+a new open of its path, after the metadata agree. Other bytes, another length, a
+failed open or a failed read are a changed page. Handles are not asked instead: on a WSL
+folder a handle on a replaced file answers with the new file's index and change
+time once anything on Windows opens the path (measured, 24 of 24), while its bytes
+stay its own. A replacement with the same bytes, size and times counts as the same
+page; no text is lost by it. Where file ids work, and off Windows, nothing is hashed or
+read again. Unit cost: on Windows one handle query per publication and two per source witness;
+without file ids also one hash of the bytes just read with each of these, and per check one
+open and one read of the page (its bytes are transport on a network share), for 1 and 60
+blocks alike, nothing written
+(`production_tests.rs#gh1033_the_check_reads_the_page_once_and_only_without_file_ids`).
 Publication-stamp capture after rename can itself race
 with external substitution; weak/reused stamps and a substitution restored
 between sync and the final probe remain residuals. Android's directory debt remains

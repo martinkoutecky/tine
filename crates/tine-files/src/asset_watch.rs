@@ -165,7 +165,7 @@ impl AssetPending {
 
 fn stamp_asset_path(path: &Path) -> Option<FileStamp> {
     #[cfg(feature = "test-faults")]
-    tine_base::cost_counters::stamp_by_path(false);
+    tine_base::cost_counters::file_stamp(false, false);
     FileStamp::from_metadata(&fs::symlink_metadata(path).ok()?)
 }
 
@@ -206,7 +206,7 @@ fn collect(root: &Path) -> (HashMap<PathBuf, FileStamp>, bool) {
                     continue;
                 }
                 #[cfg(feature = "test-faults")]
-                tine_base::cost_counters::asset_listing_stamp();
+                tine_base::cost_counters::file_stamp(false, true);
                 // The listing's own metadata (no-follow; on Windows from
                 // FindNextFileW), so a walk opens no file: a per-file
                 // `symlink_metadata` here cost one open per asset, under the

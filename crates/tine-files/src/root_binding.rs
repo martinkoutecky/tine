@@ -239,23 +239,29 @@ thread_local! {
 /// The answer of a file system that lacks an information class: not supported,
 /// invalid parameter, invalid function (FAT, SMB redirectors, 9P).
 #[cfg(target_os = "windows")]
-pub(crate) fn unsupported(error: &io::Error) -> bool {
+fn unsupported(error: &io::Error) -> bool {
     matches!(error.raw_os_error(), Some(1 | 50 | 87))
 }
 
 #[cfg(target_os = "windows")]
 fn identity(path: &Path) -> io::Result<Identity> {
-    use std::os::windows::{ffi::OsStrExt, io::AsRawHandle};
+    use std::os::windows::{ffi::OsStrExt, fs::OpenOptionsExt, io::AsRawHandle};
     use windows_sys::Win32::Storage::FileSystem::{
         FileBasicInfo, FileIdInfo, GetFileAttributesExW, GetFileExInfoStandard,
         GetFileInformationByHandle, GetFileInformationByHandleEx, BY_HANDLE_FILE_INFORMATION,
-        FILE_ATTRIBUTE_DIRECTORY, FILE_BASIC_INFO, FILE_ID_INFO, WIN32_FILE_ATTRIBUTE_DATA,
+        FILE_ATTRIBUTE_DIRECTORY, FILE_BASIC_INFO, FILE_FLAG_BACKUP_SEMANTICS, FILE_ID_INFO,
+        FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
+        WIN32_FILE_ATTRIBUTE_DATA,
     };
     #[cfg(test)]
     let forced = NO_FILE_ID.with(|forced| forced.get());
     #[cfg(not(test))]
     let forced = 0u8;
-    let file: fs::File = crate::stamp::open_attributes(path)?;
+    let file = fs::OpenOptions::new()
+        .access_mode(FILE_READ_ATTRIBUTES)
+        .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+        .open(path)?;
     let mut info = FILE_ID_INFO::default();
     let ok = forced == 0
         && unsafe {

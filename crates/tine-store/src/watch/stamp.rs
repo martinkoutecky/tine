@@ -67,7 +67,10 @@ impl Stamp {
         #[cfg(any(test, feature = "test-faults"))]
         STAMPS_BY_PATH.with(|count| count.set(count.get() + 1));
         #[cfg(feature = "test-faults")]
-        tine_base::cost_counters::stamp_by_path(tine_names::file_kind::is_graph_text_path(path));
+        tine_base::cost_counters::file_stamp(
+            tine_names::file_kind::is_graph_text_path(path),
+            false,
+        );
         Self::from_metadata(&fs::symlink_metadata(path).ok()?)
     }
 

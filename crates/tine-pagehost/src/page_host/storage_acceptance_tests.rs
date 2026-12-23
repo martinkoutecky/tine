@@ -186,6 +186,25 @@ fn a_same_size_and_time_replacement_keeps_the_text() {
     });
 }
 
+/// Whether another program's rename can replace a file that is open here. Where
+/// Windows refuses it (exFAT, FAT32), the same rename must work once it is closed.
+fn replaces_an_open_file(dir: &Path) -> bool {
+    let [open, other] = ["open", "other"].map(|name| dir.join(name));
+    fs::write(&open, b"open").unwrap();
+    fs::write(&other, b"other").unwrap();
+    let held = fs::File::open(&open).unwrap();
+    let Err(error) = rename_over(&other, &open) else {
+        return true;
+    };
+    // ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION.
+    let refused = cfg!(windows) && matches!(error.raw_os_error(), Some(5 | 32));
+    assert!(refused, "rename over an open file: {error}");
+    drop(held);
+    rename_over(&other, &open).unwrap();
+    eprintln!("F-M3S-1 this volume refuses to replace an open file ({error}): nothing to test");
+    false
+}
+
 /// GH #1033, on NTFS and on a WSL folder: the same replacement while Tine has
 /// the saved page open to read it back, before its first byte and after its last.
 #[test]
@@ -195,6 +214,9 @@ fn a_replacement_during_the_publication_read_keeps_the_text() {
         on_volume(
             "a_replacement_during_the_publication_read_keeps_the_text",
             |f| {
+                if !replaces_an_open_file(f.root.path()) {
+                    return f;
+                }
                 let mut f = replaced_during_the_publication_read(f, after_the_bytes);
                 assert_a_conflict_when_read(&mut f);
                 f

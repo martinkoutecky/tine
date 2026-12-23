@@ -463,10 +463,10 @@ fn gh811_an_in_place_write_during_the_publication_read_reaches_the_watcher() {
 }
 
 /// Another program's `bytes` renamed over `path`, with the modification time
-/// of the file they replace, which has been read once. On a Windows disk its
-/// later creation time tells the files apart. On a WSL folder that is a copy
-/// of the modification time: there it is the file index, and the change time
-/// unless the replaced file is still open and moves with it.
+/// of the file they replace. On a Windows disk its later creation time tells
+/// the files apart. On a WSL folder that is a copy of the modification time,
+/// and only the bytes do. The looks at `path` after the rename belong to the
+/// scenario: from then on a handle held on a WSL folder answers for the new file.
 fn replace_keeping_time(path: &Path, bytes: &[u8]) {
     let modified = fs::metadata(path).unwrap().modified().unwrap();
     let delivered = path.with_file_name(".syncthing.delivered.tmp");
@@ -476,7 +476,7 @@ fn replace_keeping_time(path: &Path, bytes: &[u8]) {
     file.set_times(fs::FileTimes::new().set_modified(modified))
         .unwrap();
     drop(file);
-    rename_over(&delivered, path);
+    rename_over(&delivered, path).unwrap();
     assert_eq!(fs::read(path).unwrap(), bytes);
     tine_files::stamp::FileStamp::from_metadata(&fs::symlink_metadata(path).unwrap()).unwrap();
     let copied = fs::metadata(path).unwrap().modified().unwrap();
@@ -485,7 +485,7 @@ fn replace_keeping_time(path: &Path, bytes: &[u8]) {
 
 /// Rename as the other program would: on a real WSL folder a Linux one, which
 /// can replace a file that Windows has open.
-fn rename_over(from: &Path, to: &Path) {
+fn rename_over(from: &Path, to: &Path) -> io::Result<()> {
     #[cfg(windows)]
     if let Some((distribution, _)) = in_wsl(to) {
         let status = std::process::Command::new("wsl")
@@ -494,9 +494,9 @@ fn rename_over(from: &Path, to: &Path) {
             .status()
             .unwrap();
         assert!(status.success(), "mv inside WSL: {status}");
-        return;
+        return Ok(());
     }
-    fs::rename(from, to).unwrap();
+    fs::rename(from, to)
 }
 
 /// The distribution and Linux path of a canonical path in a WSL folder.
@@ -581,8 +581,6 @@ fn gh1033_a_same_size_and_time_replacement_is_a_conflict_when_read() {
     }
 }
 
-/// The rename gives the file it brings and the one it displaces the same
-/// change time, so on a WSL folder only the file index tells them apart.
 #[cfg(unix)]
 fn assert_a_replacement_during_the_read_is_a_conflict(after_the_bytes: bool) {
     for wsl in [false, true] {
@@ -621,34 +619,92 @@ fn gh1033_a_same_size_and_time_replacement_keeps_the_save_across_a_relaunch() {
     }
 }
 
-/// The change time counts only where the folder gives no file id. On a
-/// Windows disk other programs move it without touching the text.
-/// Scenario: an attribute change between rename and sync, then a retry.
+/// Other programs change attributes without touching the text: no save fails
+/// for it, on a Windows disk or on a WSL folder.
+/// Scenario: an attribute change between rename and sync.
 #[cfg(unix)]
 #[test]
-fn gh1033_a_moved_change_time_fails_a_save_only_without_file_ids() {
+fn gh1033_an_attribute_change_alone_does_not_fail_a_save() {
     use std::os::unix::fs::PermissionsExt;
+    for wsl in [false, true] {
+        tine_files::stamp::windows_stamps::enable(wsl);
+        let mut f = Fixture::new();
+        f.edit("a.md", "mine");
+        let ended = save_around_directory_sync(&mut f, "a.md", |path| {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            fs::set_permissions(path, fs::Permissions::from_mode(0o600)).unwrap();
+        });
+        assert_eq!(ended, (Outcome::Published, None), "wsl={wsl}");
+        assert!(f.host.pages["a.md"].clean(), "wsl={wsl}");
+    }
+}
+
+/// Without file ids a page that can't be read again is not known to be the
+/// saved one: the text stays unsaved until it can. With them it is not read.
+/// Scenario: another program locks the page between rename and sync.
+#[cfg(unix)]
+#[test]
+fn gh1033_a_page_that_cannot_be_read_again_stays_unsaved_without_file_ids() {
+    use std::os::unix::fs::PermissionsExt;
+    let mode = |path: &Path, mode| {
+        fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
+    };
     for (wsl, expected) in [(false, Outcome::Published), (true, Outcome::Uncertain)] {
         tine_files::stamp::windows_stamps::enable(wsl);
         let mut f = Fixture::new();
         f.edit("a.md", "mine");
+        let mut readable = false;
         let (outcome, _) = save_around_directory_sync(&mut f, "a.md", |path| {
-            std::thread::sleep(std::time::Duration::from_millis(20));
-            fs::set_permissions(path, fs::Permissions::from_mode(0o600)).unwrap();
+            mode(path, 0o000);
+            readable = fs::File::open(path).is_ok();
         });
-        assert_eq!(outcome, expected, "wsl={wsl}");
-        let proof = &f.host.storage_diag.snapshot()["pageSaves"]["uncertainProof"];
-        assert_eq!(proof["changedFields"]["changeTime"], u64::from(wsl));
-        // The first retry sees the moved time, the second publishes.
-        for _ in 0..2 {
-            if !f.host.pages["a.md"].clean() {
-                f.host.start_save("a.md");
-                while f.host.job.is_some() {
-                    f.host.advance_save();
-                }
-            }
+        mode(&f.graph.join("a.md"), 0o600);
+        if readable {
+            return; // root reads every file
         }
-        assert!(f.host.pages["a.md"].clean(), "wsl={wsl}");
+        assert_eq!(outcome, expected, "wsl={wsl}");
+        assert_eq!(f.host.pages["a.md"].risk, wsl);
+        f.host.observe("a.md");
+        let page = &f.host.pages["a.md"];
+        assert!(!page.conflict);
+        assert_eq!(page.buf, text("mine"));
+        assert_eq!(fs::read(f.graph.join("a.md")).unwrap(), b"mine");
+    }
+}
+
+/// Scenario: another program overwrites the page in place, same size, between
+/// rename and sync, and puts its modification time back. Only a WSL folder is
+/// asked: on a Windows disk no compared fact shows it (as before GH #1033).
+#[cfg(unix)]
+#[test]
+fn gh1033_an_in_place_write_that_keeps_size_and_time_is_a_conflict_without_file_ids() {
+    tine_files::stamp::windows_stamps::enable(true);
+    let mut f = Fixture::new();
+    f.edit("a.md", "mine");
+    let (outcome, _) = save_around_directory_sync(&mut f, "a.md", |path| {
+        let modified = fs::metadata(path).unwrap().modified().unwrap();
+        fs::write(path, b"text").unwrap();
+        let file = fs::OpenOptions::new().write(true).open(path).unwrap();
+        file.set_times(fs::FileTimes::new().set_modified(modified))
+            .unwrap();
+    });
+    let mut f = drafted_after_uncertain(f, outcome);
+    assert_a_conflict_when_read(&mut f);
+}
+
+/// The check after a save reads the page once where the folder gives no file
+/// id and never elsewhere, whatever the page's size.
+#[cfg(unix)]
+#[test]
+fn gh1033_the_check_reads_the_page_once_and_only_without_file_ids() {
+    for (wsl, blocks) in [(false, 1), (false, 60), (true, 1), (true, 60)] {
+        tine_files::stamp::windows_stamps::enable(wsl);
+        let mut f = Fixture::new();
+        f.edit("a.md", &"- typed\n".repeat(blocks));
+        tine_files::stamp::STILL_AT_CHECKS.set((0, 0));
+        assert_eq!(f.save("a.md"), Outcome::Published);
+        let counts = tine_files::stamp::STILL_AT_CHECKS.get();
+        assert_eq!(counts, (1, usize::from(wsl)), "wsl={wsl} blocks={blocks}");
     }
 }
 

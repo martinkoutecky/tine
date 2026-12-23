@@ -561,12 +561,12 @@ fn read_open(input: &mut fs::File) -> io::Result<(Vec<u8>, Option<Stamp>)> {
 /// describes the file the path holds (storage contract, M3-1).
 fn read_published(path: &Path) -> io::Result<Option<(Stamp, FileStamp)>> {
     let mut input = fs::File::open(path)?;
-    let (_, before) = read_open(&mut input)?;
+    let (bytes, before) = read_open(&mut input)?;
     #[cfg(test)]
     if let Some(run) = PUBLICATION_READ_HOOK.take() {
         run();
     }
-    Ok(before.zip(FileStamp::of(&input)))
+    Ok(before.zip(FileStamp::of(&input, &bytes)))
 }
 
 /// A source witness's file steps (`HostIo::source_witnessed`), on one
@@ -587,7 +587,7 @@ fn witness_file(path: &Path, bytes: &[u8]) -> Result<FileStamp, WitnessStep> {
     #[cfg(test)]
     WITNESS_READS.with(|reads| reads.set(reads.get() + 1));
     let (first, _) = read_parse_open_file(&mut file).map_err(|_| WitnessStep::Read)?;
-    let read = FileStamp::of(&file).ok_or(WitnessStep::Read)?;
+    let read = FileStamp::of(&file, &first).ok_or(WitnessStep::Read)?;
     if first != bytes {
         return Err(WitnessStep::Changed);
     }
@@ -598,7 +598,7 @@ fn witness_file(path: &Path, bytes: &[u8]) -> Result<FileStamp, WitnessStep> {
     #[cfg(test)]
     WITNESS_READS.with(|reads| reads.set(reads.get() + 1));
     let (second, _) = read_parse_open_file(&mut file).map_err(|_| WitnessStep::Reread)?;
-    let reread = FileStamp::of(&file).ok_or(WitnessStep::Reread)?;
+    let reread = FileStamp::of(&file, &second).ok_or(WitnessStep::Reread)?;
     if second != bytes || read.parts() != reread.parts() {
         return Err(WitnessStep::Changed);
     }
@@ -979,7 +979,8 @@ impl HostIo for ProductionIo {
             .map_err(|error| (error, UncertainProof::DirectorySync))
             .and_then(|witness| {
                 if let Some(published) = self.publications.get(page) {
-                    // One metadata call, no payload read/hash. Parent loss or
+                    // One metadata call; the page is read again only where
+                    // Windows gives no file id. Parent loss or
                     // replacement after rename must take the Uncertain path,
                     // including a platform's tolerated/no-op directory sync.
                     // The path must still hold the file the publication read
