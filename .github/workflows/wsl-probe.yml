@@ -12,7 +12,7 @@ jobs:
       matrix:
         include:
           - label: after
-            ref: d2ad7c1ab06afa29a14eb0af2ccb90a3220aa00e
+            ref: c130cc3131804349be55b6e0ed6bebe8b7136767
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
@@ -45,4 +45,42 @@ jobs:
         shell: pwsh
         run: |
           $env:TINE_STORAGE_ACCEPT_ROOT = $env:RUNNER_TEMP
+          cargo test -p tine-pagehost --lib storage_acceptance_tests -- --ignored --nocapture --test-threads=1
+
+      - name: Ordinary saves on exfat
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          $vhd = "$env:RUNNER_TEMP\exfat.vhdx"
+          @"
+          create vdisk file="$vhd" maximum=2048 type=expandable
+          select vdisk file="$vhd"
+          attach vdisk
+          create partition primary
+          format fs=exfat quick
+          assign letter=X
+          "@ -replace '(?m)^\s+','' | Set-Content -Encoding ascii "$env:RUNNER_TEMP\exfat.txt"
+          diskpart /s "$env:RUNNER_TEMP\exfat.txt"
+          fsutil fsinfo volumeinfo X:
+          New-Item -ItemType Directory X:\accept
+          $env:TINE_STORAGE_ACCEPT_ROOT = "X:\accept"
+          cargo test -p tine-pagehost --lib storage_acceptance_tests -- --ignored --nocapture --test-threads=1
+
+      - name: Ordinary saves on fat32
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          $vhd = "$env:RUNNER_TEMP\fat32.vhdx"
+          @"
+          create vdisk file="$vhd" maximum=2048 type=expandable
+          select vdisk file="$vhd"
+          attach vdisk
+          create partition primary
+          format fs=fat32 quick
+          assign letter=Y
+          "@ -replace '(?m)^\s+','' | Set-Content -Encoding ascii "$env:RUNNER_TEMP\fat32.txt"
+          diskpart /s "$env:RUNNER_TEMP\fat32.txt"
+          fsutil fsinfo volumeinfo Y:
+          New-Item -ItemType Directory Y:\accept
+          $env:TINE_STORAGE_ACCEPT_ROOT = "Y:\accept"
           cargo test -p tine-pagehost --lib storage_acceptance_tests -- --ignored --nocapture --test-threads=1
