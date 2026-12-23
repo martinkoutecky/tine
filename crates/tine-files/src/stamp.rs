@@ -3,7 +3,7 @@
 
 use std::fs;
 use std::io;
-use std::num::NonZeroI64;
+use std::num::{NonZeroI64, NonZeroU64};
 use std::path::Path;
 use std::time::SystemTime;
 
@@ -16,9 +16,24 @@ pub struct FileStamp {
     len: u64,
     identity: u128,
     changed: i128,
-    /// `change_time_without_file_id`, asked only of an open file
-    /// (`FileStamp::of`). On a WSL folder the other fields alone can't tell
-    /// the file from another of the same size and modification time (GH #1033).
+    /// Asked only of an open file (`FileStamp::of`). On a WSL folder the other
+    /// fields alone can't tell the file from another of the same size and
+    /// modification time (GH #1033). Boxed, as the asset watcher keeps a stamp
+    /// per asset and never has it.
+    without_file_id: Option<Box<WithoutFileId>>,
+}
+
+/// What names an open file on a Windows folder that gives no file id. There
+/// the stamp's creation time can be a copy of its modification time, which any
+/// program can set (a WSL folder, GH #1033). Each fact is `None` where the
+/// folder does not report it. Neither is enough alone: a rename gives the file
+/// it brings and the one it displaces the same change time, and an index is
+/// given out again once its file is gone.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct WithoutFileId {
+    /// The older, 64-bit file index: Linux's inode number on a WSL folder.
+    index: Option<NonZeroU64>,
+    /// In Windows ticks of 100 ns.
     change_time: Option<NonZeroI64>,
 }
 
@@ -61,7 +76,7 @@ impl FileStamp {
             len: metadata.len(),
             identity,
             changed,
-            change_time: None,
+            without_file_id: None,
         })
     }
 
@@ -69,14 +84,14 @@ impl FileStamp {
     /// read, since reading can itself move a file's times.
     pub fn of(file: &fs::File) -> Option<Self> {
         Some(Self {
-            change_time: change_time_without_file_id(file),
+            without_file_id: WithoutFileId::of(file).map(Box::new),
             ..Self::from_metadata(&file.metadata().ok()?)?
         })
     }
 
     /// Whether `path` still holds this file, unchanged: one metadata call,
-    /// and one open and query more where the file has a change time. A change
-    /// time the path does not answer is no difference.
+    /// and one open and its queries more where the folder gives no file id. A
+    /// fact missing on either side is no difference.
     pub fn still_at(&self, path: &Path) -> Result<(), UncertainProof> {
         #[cfg(feature = "test-faults")]
         {
@@ -88,12 +103,23 @@ impl FileStamp {
             .and_then(|metadata| Self::from_metadata(&metadata))
             .map(|actual| self.change_to(&actual))
             .ok_or(UncertainProof::PublicationMissing)?;
-        if let (true, Some(read)) = (change == StampChange::default(), self.change_time) {
-            change.change_time_ns = open_attributes(path)
+        if let (true, Some(read)) = (change == StampChange::default(), &self.without_file_id) {
+            if let Some(now) = open_attributes(path)
                 .ok()
-                .and_then(|file| change_time_without_file_id(&file))
-                .filter(|now| *now != read)
-                .map(|now| delta(i128::from(read.get()) * 100, i128::from(now.get()) * 100));
+                .and_then(|file| WithoutFileId::of(&file))
+            {
+                change.identity_file = read
+                    .index
+                    .zip(now.index)
+                    .is_some_and(|(read, now)| read != now);
+                change.change_time_ns = read
+                    .change_time
+                    .zip(now.change_time)
+                    .filter(|(read, now)| read != now)
+                    .map(|(read, now)| {
+                        delta(i128::from(read.get()) * 100, i128::from(now.get()) * 100)
+                    });
+            }
         }
         if change == StampChange::default() {
             return Ok(());
@@ -163,49 +189,58 @@ pub(crate) fn open_attributes(path: &Path) -> io::Result<fs::File> {
     options.open(path)
 }
 
-/// The change time, in Windows ticks of 100 ns, of an open file on a Windows folder that
-/// gives no file id: there the stamp's creation time can be a copy of its
-/// modification time, which any program can set (a WSL folder, GH #1033).
-/// `None` where file ids work (other programs move the change time there
-/// without touching the text), where the folder reports no change time, and
-/// off Windows, whose stamps already hold what the platform has.
-#[cfg(windows)]
-fn change_time_without_file_id(file: &fs::File) -> Option<NonZeroI64> {
-    use std::os::windows::io::AsRawHandle;
-    use windows_sys::Win32::Storage::FileSystem::{
-        FileBasicInfo, FileIdInfo, GetFileInformationByHandleEx, FILE_BASIC_INFO, FILE_ID_INFO,
-    };
-    let mut id = FILE_ID_INFO::default();
-    let has_id = unsafe {
-        GetFileInformationByHandleEx(
-            file.as_raw_handle(),
-            FileIdInfo,
-            (&mut id as *mut FILE_ID_INFO).cast(),
-            std::mem::size_of::<FILE_ID_INFO>() as u32,
-        )
-    } != 0;
-    if has_id || !crate::root_binding::unsupported(&io::Error::last_os_error()) {
-        return None;
+impl WithoutFileId {
+    /// `None` where file ids work (other programs move the change time there
+    /// without touching the text) and off Windows, whose stamps already hold
+    /// what the platform has.
+    #[cfg(windows)]
+    fn of(file: &fs::File) -> Option<Self> {
+        use std::os::windows::io::AsRawHandle;
+        use windows_sys::Win32::Storage::FileSystem::{
+            FileBasicInfo, FileIdInfo, GetFileInformationByHandle, GetFileInformationByHandleEx,
+            BY_HANDLE_FILE_INFORMATION, FILE_BASIC_INFO, FILE_ID_INFO,
+        };
+        let mut id = FILE_ID_INFO::default();
+        let has_id = unsafe {
+            GetFileInformationByHandleEx(
+                file.as_raw_handle(),
+                FileIdInfo,
+                (&mut id as *mut FILE_ID_INFO).cast(),
+                std::mem::size_of::<FILE_ID_INFO>() as u32,
+            )
+        } != 0;
+        if has_id || !crate::root_binding::unsupported(&io::Error::last_os_error()) {
+            return None;
+        }
+        let mut older = BY_HANDLE_FILE_INFORMATION::default();
+        let has_index =
+            unsafe { GetFileInformationByHandle(file.as_raw_handle(), &mut older) } != 0;
+        let mut basic = FILE_BASIC_INFO::default();
+        let has_times = unsafe {
+            GetFileInformationByHandleEx(
+                file.as_raw_handle(),
+                FileBasicInfo,
+                (&mut basic as *mut FILE_BASIC_INFO).cast(),
+                std::mem::size_of::<FILE_BASIC_INFO>() as u32,
+            )
+        } != 0;
+        Some(Self {
+            index: NonZeroU64::new(
+                u64::from(older.nFileIndexHigh) << 32 | u64::from(older.nFileIndexLow),
+            )
+            .filter(|_| has_index),
+            change_time: NonZeroI64::new(basic.ChangeTime).filter(|_| has_times),
+        })
     }
-    let mut basic = FILE_BASIC_INFO::default();
-    let answered = unsafe {
-        GetFileInformationByHandleEx(
-            file.as_raw_handle(),
-            FileBasicInfo,
-            (&mut basic as *mut FILE_BASIC_INFO).cast(),
-            std::mem::size_of::<FILE_BASIC_INFO>() as u32,
-        )
-    } != 0;
-    NonZeroI64::new(basic.ChangeTime).filter(|_| answered)
-}
 
-/// See the Windows version.
-#[cfg(not(windows))]
-fn change_time_without_file_id(_file: &fs::File) -> Option<NonZeroI64> {
-    #[cfg(all(unix, feature = "test-faults"))]
-    return windows_stamps::change_time(_file);
-    #[cfg(not(all(unix, feature = "test-faults")))]
-    None
+    /// See the Windows version.
+    #[cfg(not(windows))]
+    fn of(_file: &fs::File) -> Option<Self> {
+        #[cfg(all(unix, feature = "test-faults"))]
+        return windows_stamps::without_file_id(_file);
+        #[cfg(not(all(unix, feature = "test-faults")))]
+        None
+    }
 }
 
 #[cfg(feature = "test-faults")]
@@ -217,7 +252,7 @@ thread_local! {
 /// Test-only: this thread's stamps answer as Windows does (GH #1033).
 #[cfg(all(unix, feature = "test-faults"))]
 pub mod windows_stamps {
-    use super::{fs, NonZeroI64, SystemTime};
+    use super::{fs, NonZeroI64, NonZeroU64, SystemTime, WithoutFileId};
     use std::cell::RefCell;
     use std::collections::HashSet;
 
@@ -264,12 +299,17 @@ pub mod windows_stamps {
         })
     }
 
-    pub(super) fn change_time(file: &fs::File) -> Option<NonZeroI64> {
+    pub(super) fn without_file_id(file: &fs::File) -> Option<WithoutFileId> {
         use std::os::unix::fs::MetadataExt;
         if !FOLDER.with_borrow(|folder| matches!(folder, Some(Folder::Wsl(_)))) {
             return None;
         }
         let metadata = file.metadata().ok()?;
-        NonZeroI64::new(metadata.ctime() * 10_000_000 + metadata.ctime_nsec() / 100)
+        Some(WithoutFileId {
+            index: NonZeroU64::new(metadata.ino()),
+            change_time: NonZeroI64::new(
+                metadata.ctime() * 10_000_000 + metadata.ctime_nsec() / 100,
+            ),
+        })
     }
 }

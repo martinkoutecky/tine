@@ -596,14 +596,21 @@ other (one handle names one file), and the watcher rereads each saved page once
 there. The creation time then tells no more than the modification time, which any
 program can set. So where Windows gives no file id (`FileIdInfo` not supported: a
 WSL folder, FAT, some shares), this check, the receiver's (`durable_page`) and the
-end of a source witness also compare the change time (`FILE_BASIC_INFO.ChangeTime`),
-taken from the read's own handle after the read and from a new handle of the path.
-Where file ids work it is not compared: other programs move it on NTFS without
-touching the text. A change time missing on either side is no difference: such a
-folder keeps the comparison of the stamps alone, a replacement of the same size and
-times passes there, and no save is refused for it. Unit cost: on Windows one handle
-query per publication and two per source witness, and without file ids one more query with
-each and one open with two queries per check, for 1 and 60 blocks alike (counted from the code).
+end of a source witness also compare two facts, taken from the read's own handle
+after the read and from a new handle of the path: the older 64-bit file index
+(`GetFileInformationByHandle`; the inode number on a WSL folder, measured) and the
+change time (`FILE_BASIC_INFO.ChangeTime`). Neither is enough alone: a rename over
+the page while it is read gives both files one change time, and an index is given
+out again once its file is gone. Where file ids work neither is compared: other
+programs move the change time on NTFS without touching the text. A fact missing on
+either side (an index of 0, a change time of 0, a call not supported) is no
+difference: a folder that gives neither keeps the comparison of the stamps alone, a
+replacement of the same size and times passes there, and no save is refused for it.
+Where a share's server changes a file's index or change time by itself between the
+read and the check, the save is Uncertain and gets another try, as with a changed
+modification time. Unit cost: on Windows one handle query per publication and two per
+source witness, and without file ids two more queries with each of these and one open with
+three queries per check, for 1 and 60 blocks alike (counted from the code).
 Publication-stamp capture after rename can itself race
 with external substitution; weak/reused stamps and a substitution restored
 between sync and the final probe remain residuals. Android's directory debt remains

@@ -185,3 +185,20 @@ fn a_same_size_and_time_replacement_keeps_the_text() {
         f
     });
 }
+
+/// GH #1033, on NTFS and on a WSL folder: the same replacement while Tine has
+/// the saved page open to read it back, before its first byte and after its last.
+#[test]
+#[ignore = "F-M3S-1: requires TINE_STORAGE_ACCEPT_ROOT on the volume under acceptance"]
+fn a_replacement_during_the_publication_read_keeps_the_text() {
+    for after_the_bytes in [false, true] {
+        on_volume(
+            "a_replacement_during_the_publication_read_keeps_the_text",
+            |f| {
+                let mut f = replaced_during_the_publication_read(f, after_the_bytes);
+                assert_a_conflict_when_read(&mut f);
+                f
+            },
+        );
+    }
+}

@@ -562,6 +562,10 @@ fn read_open(input: &mut fs::File) -> io::Result<(Vec<u8>, Option<Stamp>)> {
 fn read_published(path: &Path) -> io::Result<Option<(Stamp, FileStamp)>> {
     let mut input = fs::File::open(path)?;
     let (_, before) = read_open(&mut input)?;
+    #[cfg(test)]
+    if let Some(run) = PUBLICATION_READ_HOOK.take() {
+        run();
+    }
     Ok(before.zip(FileStamp::of(&input)))
 }
 
@@ -609,6 +613,10 @@ thread_local! {
     /// Graph directory syncs asked for (`sync_graph_directory`), for cost
     /// tests.
     pub(super) static DIR_SYNCS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    /// Run once after the publication read's last byte, before its handle is
+    /// asked what it read.
+    pub(super) static PUBLICATION_READ_HOOK: std::cell::RefCell<Option<Box<dyn FnOnce()>>> =
+        const { std::cell::RefCell::new(None) };
     /// Run once just before the witness's step (another program acting
     /// between two of its steps).
     pub(super) static WITNESS_HOOK: std::cell::RefCell<Option<WitnessHook>> =

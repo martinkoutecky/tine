@@ -4,7 +4,7 @@
 use super::drafts::{self, Stage, Vehicle};
 use super::driver::BindingIo;
 use super::io::{HostIo, Phase, Witness};
-use super::production::ProductionIo;
+use super::production::{ProductionIo, PUBLICATION_READ_HOOK};
 use super::tests::text;
 use super::*;
 use std::fs;
@@ -320,6 +320,21 @@ fn save_with_publication_read(
     page: &str,
     during: impl FnOnce(&Path) + 'static,
 ) -> (Outcome, Option<&'static str>) {
+    save_with_read_hook(
+        f,
+        page,
+        |run| tine_store::test_host_probes::set_read_parse_bytes_hook(Some(run)),
+        during,
+    )
+}
+
+/// The same with `during` run where `arm` puts it.
+fn save_with_read_hook(
+    f: &mut Fixture,
+    page: &str,
+    arm: impl FnOnce(Box<dyn FnOnce()>),
+    during: impl FnOnce(&Path) + 'static,
+) -> (Outcome, Option<&'static str>) {
     assert_eq!(f.host.start_save(page), Disposition::Pending);
     let start = f.host.events.len();
     // The step before the publication (the comparison and the rename).
@@ -327,7 +342,7 @@ fn save_with_publication_read(
         f.host.advance_save();
     }
     let path = f.graph.join(page);
-    tine_store::test_host_probes::set_read_parse_bytes_hook(Some(Box::new(move || during(&path))));
+    arm(Box::new(move || during(&path)));
     for _ in 0..8 {
         if f.host.job.is_none() {
             break;
@@ -336,7 +351,8 @@ fn save_with_publication_read(
     }
     assert!(f.host.job.is_none());
     assert!(
-        tine_store::test_host_probes::read_parse_bytes_hook_is_none(),
+        tine_store::test_host_probes::read_parse_bytes_hook_is_none()
+            && PUBLICATION_READ_HOOK.take().is_none(),
         "the publication read ran the disturbance"
     );
     f.host.events[start..]
@@ -447,9 +463,10 @@ fn gh811_an_in_place_write_during_the_publication_read_reaches_the_watcher() {
 }
 
 /// Another program's `bytes` renamed over `path`, with the modification time
-/// of the file they replace. Its creation and change times are later, and it
-/// has been read once, so on Windows only one of those two tells the files
-/// apart: the change time on a WSL folder, the creation time elsewhere.
+/// of the file they replace, which has been read once. On a Windows disk its
+/// later creation time tells the files apart. On a WSL folder that is a copy
+/// of the modification time: there it is the file index, and the change time
+/// unless the replaced file is still open and moves with it.
 fn replace_keeping_time(path: &Path, bytes: &[u8]) {
     let modified = fs::metadata(path).unwrap().modified().unwrap();
     let delivered = path.with_file_name(".syncthing.delivered.tmp");
@@ -459,11 +476,37 @@ fn replace_keeping_time(path: &Path, bytes: &[u8]) {
     file.set_times(fs::FileTimes::new().set_modified(modified))
         .unwrap();
     drop(file);
-    fs::rename(&delivered, path).unwrap();
+    rename_over(&delivered, path);
     assert_eq!(fs::read(path).unwrap(), bytes);
     tine_files::stamp::FileStamp::from_metadata(&fs::symlink_metadata(path).unwrap()).unwrap();
     let copied = fs::metadata(path).unwrap().modified().unwrap();
     assert_eq!(copied, modified, "the volume keeps a copied time");
+}
+
+/// Rename as the other program would: on a real WSL folder a Linux one, which
+/// can replace a file that Windows has open.
+fn rename_over(from: &Path, to: &Path) {
+    #[cfg(windows)]
+    if let Some((distribution, _)) = in_wsl(to) {
+        let status = std::process::Command::new("wsl")
+            .args(["-d", distribution, "-u", "root", "--exec", "mv", "-f"])
+            .args([from, to].map(|path| in_wsl(path).unwrap().1))
+            .status()
+            .unwrap();
+        assert!(status.success(), "mv inside WSL: {status}");
+        return;
+    }
+    fs::rename(from, to).unwrap();
+}
+
+/// The distribution and Linux path of a canonical path in a WSL folder.
+#[cfg(windows)]
+fn in_wsl(path: &Path) -> Option<(&str, String)> {
+    let (distribution, file) = path
+        .to_str()?
+        .strip_prefix(r"\\?\UNC\wsl.localhost\")?
+        .split_once('\\')?;
+    Some((distribution, format!("/{}", file.replace('\\', "/"))))
 }
 
 /// GH #1033: on a WSL folder the first read of a just renamed file moves its
@@ -491,6 +534,24 @@ fn replaced_before_the_directory_sync(mut f: Fixture) -> Fixture {
     let (outcome, _) = save_around_directory_sync(&mut f, "a.md", |path| {
         replace_keeping_time(path, b"text");
     });
+    drafted_after_uncertain(f, outcome)
+}
+
+/// The same, landing while the publication read has the saved file open:
+/// before its first byte, or after its last.
+fn replaced_during_the_publication_read(mut f: Fixture, after_the_bytes: bool) -> Fixture {
+    f.edit("a.md", "mine");
+    let replace = |path: &Path| replace_keeping_time(path, b"text");
+    let (outcome, _) = if after_the_bytes {
+        let arm = |run| PUBLICATION_READ_HOOK.set(Some(run));
+        save_with_read_hook(&mut f, "a.md", arm, replace)
+    } else {
+        save_with_publication_read(&mut f, "a.md", replace)
+    };
+    drafted_after_uncertain(f, outcome)
+}
+
+fn drafted_after_uncertain(mut f: Fixture, outcome: Outcome) -> Fixture {
     assert_eq!(outcome, Outcome::Uncertain);
     if f.host.begin_draft("a.md") == Disposition::Pending {
         f.drain();
@@ -520,7 +581,35 @@ fn gh1033_a_same_size_and_time_replacement_is_a_conflict_when_read() {
     }
 }
 
-/// Scenario: the same delivery, then Tine is restarted.
+/// The rename gives the file it brings and the one it displaces the same
+/// change time, so on a WSL folder only the file index tells them apart.
+#[cfg(unix)]
+fn assert_a_replacement_during_the_read_is_a_conflict(after_the_bytes: bool) {
+    for wsl in [false, true] {
+        tine_files::stamp::windows_stamps::enable(wsl);
+        let mut f = replaced_during_the_publication_read(Fixture::new(), after_the_bytes);
+        let proof = &f.host.storage_diag.snapshot()["pageSaves"]["uncertainProof"];
+        assert_eq!(proof["changedFields"]["identityFile"], 1, "wsl={wsl}");
+        assert_a_conflict_when_read(&mut f);
+    }
+}
+
+/// Scenario: sync delivery once the publication read has the page open, then
+/// the watcher, on a Windows disk and on a WSL folder.
+#[cfg(unix)]
+#[test]
+fn gh1033_a_replacement_before_the_read_backs_first_byte_is_a_conflict() {
+    assert_a_replacement_during_the_read_is_a_conflict(false);
+}
+
+/// Scenario: the same delivery after the read's last byte.
+#[cfg(unix)]
+#[test]
+fn gh1033_a_replacement_after_the_read_backs_last_byte_is_a_conflict() {
+    assert_a_replacement_during_the_read_is_a_conflict(true);
+}
+
+/// Scenario: the same delivery before the directory sync, then Tine is restarted.
 #[cfg(unix)]
 #[test]
 fn gh1033_a_same_size_and_time_replacement_keeps_the_save_across_a_relaunch() {

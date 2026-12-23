@@ -229,7 +229,7 @@ domain = "primitive"
 guard = ""
 test = "crates/tine-pagehost/src/page_host/production_guard_tests.rs#l9_replaced_root_refuses_creating_save_and_keeps_input"
 oracle = false
-note = "A short open for a metadata query on Windows, without write/create: the graph root's identity (root_binding.rs#identity) and a saved page's change time. The census counts the OpenOptions; no mutation, held descriptor or persisted identity."
+note = "A short open for a metadata query on Windows, without write/create: the graph root's identity (root_binding.rs#identity) and a saved page's file index and change time. The census counts the OpenOptions; no mutation, held descriptor or persisted identity."
 mutations = "OpenOptions::new=1"
 
 [[site]]
