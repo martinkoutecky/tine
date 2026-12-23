@@ -12,7 +12,7 @@ jobs:
       matrix:
         include:
           - label: after
-            ref: fdad62ed0a767011f0227e6248f8961be89fad5b
+            ref: d2ad7c1ab06afa29a14eb0af2ccb90a3220aa00e
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
