@@ -182,8 +182,35 @@ pub(crate) fn key_spelling(to: &str) -> String {
 
 /// Propose the single validated replacement for a parsed rename site (T12).
 /// Shared by the span writer and P2 translation validation so neither carries a
-/// second site printer.
+/// second site printer. A spelling that would turn a link into plain text is
+/// refused ([`unlinks`]).
 pub fn propose(site: &SiteSpec<'_>, to: &str) -> Result<ProposedEdit, SiteRefusal> {
+    let edit = spell(site, to)?;
+    if unlinks(site, to, &edit.native) {
+        return Err(SiteRefusal::NativeSpelling);
+    }
+    Ok(edit)
+}
+
+/// Whether `native` loses a link that the site's name holds and `to` still
+/// writes, as an escaped spelling does. One parse of the site, only when both
+/// names write `[[` and `native` does not hold `to` as it is.
+fn unlinks(site: &SiteSpec<'_>, to: &str, native: &str) -> bool {
+    let name = site.native.get(site.slot.clone());
+    if !to.contains("[[") || native.contains(to) || !name.is_some_and(|name| name.contains("[[")) {
+        return false;
+    }
+    let mut block = tine_text::doc::DocBlock::new(site.native);
+    block.set_org(site.org);
+    block.read_for_rename().explicit.iter().any(|r| {
+        !r.slot.encoding && site.slot.start <= r.range.start && r.range.end <= site.slot.end && {
+            let link = &site.native[r.range.clone()];
+            to.contains(link) && !native.contains(link)
+        }
+    })
+}
+
+fn spell(site: &SiteSpec<'_>, to: &str) -> Result<ProposedEdit, SiteRefusal> {
     if site.nested || site.split_line {
         return Err(SiteRefusal::NativeSpelling);
     }

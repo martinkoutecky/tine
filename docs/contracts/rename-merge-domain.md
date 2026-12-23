@@ -20,8 +20,12 @@ their page-link rewrite targets. A name is written plain when the parser then
 reads one reference of exactly the new name, the references inside that name
 are exactly those written in the new name (`Dolor [[Impsum]]` keeps its
 link; a link's destination is read with none), and those outside the name are
-unchanged. Only where the plain spelling does not read back are Markdown
-escapes used; a site with no faithful spelling stays and is reported. Logseq
+unchanged. A property value reads its members only, so no link inside a
+member's name is read there. Only where the plain spelling does not read back
+are Markdown escapes used, and never where they would turn a link that the old
+name held, and the new name still writes, into plain text (`[[Old/[[X]]]]`
+renaming `Old` to `a]]b`); a site with no faithful spelling stays and is
+reported. Logseq
 reads no `#[[…]]` tag with a space after an inner link, so such a tag is
 escaped in Markdown and left in Org. A tag `#[[a [[b]]]]` names `a [[b]]`, as
 the link `[[a [[b]]]]` does.

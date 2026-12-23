@@ -274,9 +274,15 @@ fn renaming_a_nested_name_keeps_the_links_readable() {
         "pages/{}.md",
         tine_names::encode_page_name(old, tine_config::FileNameFormat::TripleLowbar)
     );
+    // A property value reads no link inside a member; the rename still runs.
+    let property = format!("- note\n  related:: [[{old}]]\n");
     let (root, store) = fixture(
         "nested-rename",
-        &[(&page, "- body\n"), ("pages/r.md", &before)],
+        &[
+            (&page, "- body\n"),
+            ("pages/r.md", &before),
+            ("pages/s.md", &property),
+        ],
     );
     let app_data = tempfile::tempdir().unwrap();
     let host = tine_pagehost::PageHost::start_for_tests(&store, app_data.path()).unwrap();
@@ -302,6 +308,10 @@ fn renaming_a_nested_name_keeps_the_links_readable() {
         .unwrap();
         assert!(report.site_exceptions.is_empty(), "{from} -> {to}");
         assert_eq!(fs::read_to_string(root.join("pages/r.md")).unwrap(), want);
+        assert_eq!(
+            fs::read_to_string(root.join("pages/s.md")).unwrap(),
+            property.replace(old, to)
+        );
         assert_eq!(listed(to), 2, "Linked References of {to}");
         assert_eq!(listed("Impsum"), 2, "Linked References of Impsum");
     }

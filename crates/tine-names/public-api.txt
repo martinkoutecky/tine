@@ -241,6 +241,7 @@ impl core::marker::StructuralPartialEq for tine_names::cm_check::Semantic
 pub struct tine_names::cm_check::Site
 pub tine_names::cm_check::Site::context: tine_names::cm_check::Context
 pub tine_names::cm_check::Site::file_link: core::option::Option<alloc::sync::Arc<tine_names::link::FileLink>>
+pub tine_names::cm_check::Site::in_property: bool
 pub tine_names::cm_check::Site::inner: alloc::vec::Vec<(core::ops::range::Range<usize>, tine_names::cm_check::Site)>
 pub tine_names::cm_check::Site::kind: tine_names::cm_check::SiteKind
 pub tine_names::cm_check::Site::label: core::option::Option<alloc::sync::Arc<tine_names::rename::FileLabel>>

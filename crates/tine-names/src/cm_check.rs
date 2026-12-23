@@ -62,6 +62,9 @@ pub struct Site {
     /// Reader-owned nesting and rule, used only for the O7 spelling decision.
     pub nested: bool,
     pub rule: Option<&'static str>,
+    /// Written in a property value, which reads its members only: no site
+    /// inside a member's name (reader-owned, erased before comparison).
+    pub in_property: bool,
     /// For a `Query` site, the macro its token is written in, shared by every
     /// site of that macro, and where the token starts in its argument: whether
     /// a spelling is legal there depends on the whole macro (Lean
@@ -382,8 +385,8 @@ fn inner_results<'s>(rename: &Rename, s: &'s Site) -> Cow<'s, Site> {
 
 /// The inner sites of `s` respelled as `raw`, naming `name`: in a link or tag
 /// whose new name holds a link, those the reader finds in the new text (one
-/// parse of it); else, and in a file link's label or a property member, those
-/// outside the old name.
+/// parse of it); else, and in a file link's label or anywhere in a property
+/// value, those outside the old name.
 fn respelled_inner(
     rename: &Rename,
     s: &Site,
@@ -391,7 +394,7 @@ fn respelled_inner(
     raw: &str,
 ) -> Vec<(std::ops::Range<usize>, Site)> {
     let read = || observe::inner_sites(raw, s.org, rename.queries);
-    let holds_links = s.label.is_none() && name.contains("[[");
+    let holds_links = s.label.is_none() && !s.in_property && name.contains("[[");
     match s.kind {
         SiteKind::Link | SiteKind::Tag if holds_links => read(),
         // In a macro argument every level is read as that argument.
@@ -566,6 +569,7 @@ fn erase_site(s: &Site) -> Site {
         file_link: None,
         nested: false,
         rule: None,
+        in_property: false,
         inner: s.inner.iter().map(|(_, i)| (0..0, erase_site(i))).collect(),
     }
 }
