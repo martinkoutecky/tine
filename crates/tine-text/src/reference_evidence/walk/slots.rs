@@ -140,7 +140,9 @@ pub(super) fn mark_nested(references: &mut [SlottedPageRef]) {
         let nested = parent.is_some_and(|p| p.slot.nested || !equal);
         let encoding = equal
             && parent.is_some_and(|p| {
-                p.rule == "explicit_tag" && r.rule == "explicit_link" && p.name == r.name
+                p.rule == "explicit_tag"
+                    && matches!(r.rule, "explicit_link" | "explicit_nested_link")
+                    && p.name == r.name
             });
         references[i].slot.nested = nested;
         references[i].slot.encoding = encoding;

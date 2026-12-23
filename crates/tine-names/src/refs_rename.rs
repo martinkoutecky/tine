@@ -48,7 +48,7 @@ use tine_base::property_key::fold_property_key;
 
 use crate::link::FileLink;
 use crate::rename::{
-    key_spelling, propose, propose_query_macro, retained_inner, FileLabel, QueryMacros, RenameMap,
+    key_spelling, propose, propose_query_macro, FileLabel, QueryMacros, RenameMap,
     SiteKind as OwnerSiteKind, SiteRefusal, SiteSpec,
 };
 use tine_text::block_text::text_format;
@@ -1127,21 +1127,15 @@ fn propose_link_site<'a>(
     }
     if let Some(at) = reference.slot.run() {
         let inner = at.start - range.start..at.end - range.start;
-        let mut following = following
+        // The references the new name does not replace: those outside the name.
+        let outside: Vec<_> = following
             .take_while(|r| r.range.start < range.end)
             .filter(|r| !r.slot.encoding && r.range.end <= range.end)
-            .peekable();
-        let prefix = if following.peek().is_some() {
-            renames.map.map_prefix(name).map_or(0, |(_, bytes)| bytes)
-        } else {
-            0
-        };
-        let expected_inner: Vec<_> =
-            retained_inner(at.clone(), prefix, following.map(|r| (r.range.clone(), r)))
-                .map(|(_, r)| (r.name.as_str(), &raw[r.range.clone()]))
-                .collect();
+            .filter(|r| r.range.start < at.start || r.range.end > at.end)
+            .map(|r| (r.name.as_str(), &raw[r.range.clone()]))
+            .collect();
         let spec = SiteSpec {
-            inner: &expected_inner,
+            inner: &outside,
             ..SiteSpec::new(owner_kind, node, inner, is_org, reference.rule)
         };
         renames.propose_into(

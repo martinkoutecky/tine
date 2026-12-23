@@ -214,19 +214,9 @@ fn nested_candidate_confirmation_keeps_one_source_parse_per_block() {
                 tine_names::refs::RenameFormat::new("pages/Page.md", &NoQueries),
             )
             .unwrap();
-            assert_eq!(
-                proposal.text,
-                if org {
-                    text.clone()
-                } else {
-                    text.replace("a [[X]]", r"b \[\[Y\]\]")
-                }
-            );
-            // One source read, then one Org or two Markdown candidate confirmations.
-            assert_eq!(
-                BLOCK_PARSES.with(|p| p.get()),
-                if org { 2 * n } else { 3 * n }
-            );
+            assert_eq!(proposal.text, text.replace("a [[X]]", "b [[Y]]"));
+            // One source read, then one candidate confirmation.
+            assert_eq!(BLOCK_PARSES.with(|p| p.get()), 2 * n);
         }
     }
 }
@@ -259,8 +249,8 @@ fn reader_name_extents_and_nesting_come_from_the_same_projection() {
             false,
             "#[[a [[Old]]]]",
             vec![
-                ("[[a [[Old]]]]", "[[a [[Old]]]]", false, false),
-                ("a [[Old]]", "a [[Old]]", true, false),
+                ("a [[Old]]", "a [[Old]]", false, false),
+                ("a [[Old]]", "a [[Old]]", false, true),
                 ("Old", "Old", true, false),
             ],
         ),
