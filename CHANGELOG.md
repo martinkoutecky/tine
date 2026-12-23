@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 ## [Unreleased]
 
 ### Fixed
+- Git sync and cloning work when your Git settings rewrite the remote's address (`url.….insteadOf` or `pushInsteadOf`, often used to turn GitHub's HTTPS addresses into SSH ones). Tine talks to the address stored in the repository, over HTTPS, so it still needs a sign-in there; before, it refused to sync ([#1109](https://github.com/martinkoutecky/tine/issues/1109)). A remote stored with an SSH address is still refused, and Settings now says how to change it.
 - Android: the release app now lets its certificate check download revocation lists, which it was blocking; that block is the likely reason Git sync refused servers with a Let's Encrypt certificate ([#1126](https://github.com/martinkoutecky/tine/issues/1126)). A failed certificate check is now named in the system log.
 - A click on a row in a query, Linked References, an embed or a hover preview, made before the row's page has loaded, now opens the editor as soon as the page arrives. It used to do nothing.
 

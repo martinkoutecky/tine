@@ -326,6 +326,16 @@ it("names each sync problem in plain language with a way to fix it", async () =>
   await vi.waitFor(() => expect(view.root.textContent).toContain("Tine stopped updating the graph at pages/a.md: a staged change. Some files were already updated. Fix it in git"));
   view.dispose(); document.body.innerHTML = "";
 
+  // A stored SSH address says what to do, before a sync and after one.
+  status.mockResolvedValue(repo({
+    policy: "sync-automatically", sync_unusable: ["ssh-address", ""],
+    last: { ...last, sync: sync({ code: "ssh-address", persistent: true }) },
+  }));
+  view = mount();
+  await vi.waitFor(() => expect(view.root.querySelector("[data-git-sync-unusable=ssh-address]")?.textContent).toContain("the remote's address is an SSH one"));
+  expect(view.root.querySelector("[data-git-sync-problem=ssh-address]")?.textContent).toContain("change it to the repository's https:// address");
+  view.dispose(); document.body.innerHTML = "";
+
   // A row this build has no wording for still names the path and how to go on.
   status.mockResolvedValue(repo({
     policy: "sync-automatically", remote,

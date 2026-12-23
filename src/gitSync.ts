@@ -35,7 +35,7 @@ export function gitLineEndingsProblem(probe: LineEndingsProbe | undefined | null
 
 /** One refusal-table row of ADR 0078 §4 in plain language, for Settings → Graph → Git and the app's notice
  *  alike; `null` for a cycle that succeeded or none yet. `root` is the graph folder the git commands name. */
-export function gitSyncProblem(sync: SyncStatus | undefined | null, root: string | undefined): GitSyncProblem | null {
+export function gitSyncProblem(sync: Partial<SyncStatus> | undefined | null, root: string | undefined): GitSyncProblem | null {
   if (!sync?.code) return null;
   const lineEndings = gitLineEndingsProblem(sync.line_endings);
   if (lineEndings) return lineEndings;
@@ -67,6 +67,8 @@ export function gitSyncProblem(sync: SyncStatus | undefined | null, root: string
       return { text: t("git-sync-pull-stopped", { path, message }), fixes: ["open-folder", "copy-command", "sync-now"], command: git("status") };
     case "no-upstream":
       return { text: t("git-sync-no-upstream"), fixes: ["copy-command"], command: git("branch -vv") };
+    case "ssh-address":
+      return { text: t("git-sync-refused", { message: t("git-sync-ssh-address") }), fixes: ["open-folder", "sync-now"] };
     case "refused":
       return { text: t("git-sync-refused", { message }), fixes: ["open-folder", "sync-now"] };
     default:
