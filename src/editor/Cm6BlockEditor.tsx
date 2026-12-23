@@ -143,7 +143,14 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
     view!.dispatch(view!.state.replaceSelection(text), { userEvent: "input.paste", scrollIntoView: true });
   };
   const assets = editorAssets({ id: props.id, element: () => view!.contentDOM, mounted: current, capture: !!capture,
-    composing: () => typing.active(),
+    settled: () => { typing.beforeKey(); return !typing.active(); },
+    keepingPlace: write => {
+      const s = view!.state.selection.main, body = code()?.open.length;
+      write(); // syncView maps caret and selection
+      if (body === undefined) return;
+      codeView.enter(s.from + body, s.to + body); // the text around the code changed: stay in the code
+      if (code()) view!.dispatch({ selection: { anchor: s.anchor, head: s.head } });
+    },
     insert: markup => {
       if (!view) return;
       insertAtCaret(markup);

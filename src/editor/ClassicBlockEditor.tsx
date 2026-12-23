@@ -369,7 +369,16 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
 
   const assets = editorAssets({
     id: props.id, element: () => ref, mounted: () => editorMounted, capture: !!cap,
-    composing: () => compositionActive(),
+    settled: () => !compositionActive(),
+    keepingPlace: write => {
+      const { value, selectionStart: start, selectionEnd: end, selectionDirection: direction } = ref, body = codeShown()?.open.length;
+      write();
+      if (body !== undefined) codeView.enter(start + body, end + body); // the text around the code changed: stay in the code
+      const restore = () => syncTextareaToStore(ref, value, ref.value, start, end, direction);
+      // WebKit focuses a textarea whose selection is set, so one without the focus gets its selection back with it.
+      if (documentOf(ref).activeElement === ref) restore();
+      else ref.addEventListener("focus", restore, { once: true });
+    },
     insert: (markdown, current) => {
       const start = ref.selectionStart, end = ref.selectionEnd;
       const newRaw = ref.value.slice(0, start) + markdown + ref.value.slice(end);
