@@ -20,6 +20,7 @@ export { type CalcLine, calcSource, evalCalc, serializeCalcExitCommit, wrapCalc 
 export { EMPTY_FACETS, type Facets, clearSeededFacets, effectiveHeadingLevel, facetsFromDto, facetsOf, headingPropertyFacets, isAnnotationProperties, knownIdentityAbsent, parseBody, renderedProperties, stripPlanningLines } from "./facets";
 export { acquireSeededFacets, flushFacetOwners } from "./seededFacets";
 export { labelText } from "./labelText";
+export { nestedRef } from "./nestedRef";
 export { searchFold } from "./searchFold";
 export { type TypoSeg, typoTypeReplace, typographic, typographicSegments } from "./typography";
 export { type TextDirection, arrowLeave, blockDirAttr, blockTextDirection, firstStrongDirection } from "./textDirection";

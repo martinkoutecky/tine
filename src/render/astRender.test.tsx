@@ -90,13 +90,16 @@ describe("renderInlines", () => {
     expect(h).toContain("My Page");
   });
 
-  it("treats a nested page ref as one target when show-brackets is off", () => {
-    // Tine's parser keeps `[[Outer [[Inner]] tail]]` as one page_ref, so there
-    // is no separately rendered nested outer link whose brackets stay visible.
+  it("keeps a nested page ref's inner brackets when show-brackets is off", () => {
+    // As in Logseq: the inner brackets are part of the outer page's name.
     setGraphMeta({ show_brackets: false } as never);
-    const h = html(() => InlineText({ text: "[[Outer [[Inner]] tail]]" }) as JSX.Element);
-    expect(h).not.toContain('class="bracket"');
-    expect(h).toContain("Outer [[Inner]] tail");
+    const host = document.createElement("div");
+    // Mounted, not read back from HTML: the HTML parser splits an anchor inside an anchor.
+    const dispose = render(() => InlineText({ text: "[[Outer [[Inner]] tail]]" }) as JSX.Element, host);
+    expect(host.querySelector('.bracket')).toBeNull();
+    expect(host.textContent).toBe("Outer [[Inner]] tail");
+    expect(host.querySelector("a a")?.textContent).toBe("Inner");
+    dispose();
   });
 
   it("page ref with alias label", () => {
