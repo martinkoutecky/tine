@@ -617,8 +617,8 @@ fn every_level_of_a_nested_reference_follows_its_own_name() {
         "a [[Old]]",
         "New",
         "- #[[a [[Old]]]]\n",
-        "- #[[a [[Old]]]]\n",
         "- #[[New]]\n",
+        "- #[[a [[Old]]]]\n",
         MD,
     );
     case(
@@ -791,4 +791,165 @@ fn a_property_value_tag_in_bracket_form_is_one_site() {
         "tags:: #[[Other]]\n- a\n",
         MD,
     );
+}
+
+/// A new name that holds links is written plain: the parser reads one
+/// reference of that name, with exactly the links written in it. The same
+/// rename backwards restores the bytes.
+#[test]
+fn a_name_holding_links_is_written_plain() {
+    let linked: &[(&str, Format)] = &[
+        ("- [[{}]]\n", MD),
+        ("- #[[{}]]\n", MD),
+        ("- block\n  tags:: [[{}]]\n", MD),
+        ("- block\n  tags:: #[[{}]]\n", MD),
+        ("alias:: [[{}]]\n\n- body\n", MD),
+        ("- {{cloze [[{}]]}} {{embed [[{}]]}}\n", MD),
+        ("* [[{}]]\n", ORG),
+        ("* #[[{}]]\n", ORG),
+        ("* h\n:PROPERTIES:\n:tags: [[{}]]\n:END:\n", ORG),
+        ("#+alias: [[{}]]\n* body\n", ORG),
+        ("* {{cloze [[{}]]}} {{embed [[{}]]}}\n", ORG),
+    ];
+    for (old, new) in [
+        ("Lorem [[Impsum]]", "Dolor [[Impsum]]"),
+        ("Old", "b [[Old]]"),
+        ("Old", "b [[X]] [[Y]]"),
+        ("Old", "b [[c [[X]]]]"),
+        ("Old", "New [[X]]/k"),
+    ] {
+        // A tag ends at a space after an inner link: see the next test.
+        let spaced = new.contains("]] ");
+        for &(template, format) in linked.iter().filter(|t| !(spaced && t.0.contains('#'))) {
+            let (before, after) = (template.replace("{}", old), template.replace("{}", new));
+            assert_eq!(written(old, new, &before, format), after);
+            assert!(accepts(old, new, &before, &after, format), "{after:?}");
+            assert_eq!(written(new, old, &after, format), before);
+            assert!(accepts(new, old, &after, &before, format), "{before:?}");
+        }
+    }
+}
+
+/// The forms that write the name's brackets themselves, and the ones that
+/// keep their old answer: a link's destination, and a name neither spelling
+/// carries.
+#[test]
+fn a_name_holding_links_in_the_other_forms() {
+    let md = |before: &str, after: &str| {
+        assert_eq!(written("Old", "b [[X]]", before, MD), after);
+        assert!(accepts("Old", "b [[X]]", before, after, MD), "{after:?}");
+    };
+    md("- #Old\n", "- #[[b [[X]]]]\n");
+    md("- block\n  tags:: Old\n", "- block\n  tags:: [[b [[X]]]]\n");
+    md("- [x]([[Old]])\n", "- [x]([[b [[X]]]])\n");
+    md("- [[Old/c]]\n", "- [[b [[X]]/c]]\n");
+    assert_eq!(
+        crate::rename::markdown_page_link("b [[X]]").as_deref(),
+        Some("[[b [[X]]]]")
+    );
+    assert_eq!(
+        crate::rename::bracket_name("b [[X]]", true).as_deref(),
+        Some("b [[X]]")
+    );
+    // Logseq reads no `#[[…]]` with a space after an inner link, so the tag
+    // keeps the escaped spelling, and Org, which has none, is left.
+    let spaced = "b [[X]] [[Y]]";
+    assert_eq!(
+        written("Old", spaced, "- #[[Old]]\n", MD),
+        "- #[[b \\[\\[X\\]\\] \\[\\[Y\\]\\]]]\n"
+    );
+    assert_eq!(written("Old", spaced, "* #[[Old]]\n", ORG), "* #[[Old]]\n");
+    // Org reads `[[b [[X]]][label]]` under another name: left.
+    let labelled = "* [[Old][label]]\n";
+    assert_eq!(written("Old", "b [[X]]", labelled, ORG), labelled);
+    // `]]` alone still needs escapes, which Org has none of.
+    assert_eq!(
+        written("Old", "a]]b", "- [[Old]]\n", MD),
+        "- [[a\\]\\]b]]\n"
+    );
+    assert_eq!(written("Old", "a]]b", "* [[Old]]\n", ORG), "* [[Old]]\n");
+}
+
+/// A tag written `#[[a [[b]]]]` names `a [[b]]`, as the link does.
+#[test]
+fn a_nested_tag_names_the_page_inside_its_brackets() {
+    let doc = tine_text::doc::parse("- #[[a [[b]]]]\n");
+    assert_eq!(doc.roots[0].projection().tags(), ["a [[b]]"]);
+    case(
+        "a [[b]]",
+        "New",
+        "- #[[a [[b]]]]\n",
+        "- #[[New]]\n",
+        "- #[[a [[b]]]]\n",
+        MD,
+    );
+}
+
+/// A property value reads only its member, never a link inside that name: the
+/// check expects none there, and the rename backwards restores the bytes.
+#[test]
+fn a_name_holding_links_is_written_in_any_property() {
+    let templates: &[(&str, Format)] = &[
+        ("- block\n  related:: [[{}]]\n", MD),
+        ("- block\n  related:: #[[{}]]\n", MD),
+        ("- block\n  related:: a, [[{}]]\n", MD),
+        ("- block\n  related:: \"see [[{}]]\"\n", MD),
+        ("- block\n  related:: {{cloze [[{}]]}}\n", MD),
+        ("related:: [[{}]]\n\n- body\n", MD),
+        ("title:: [[{}]]\n\n- body\n", MD),
+        ("* h\n:PROPERTIES:\n:related: [[{}]]\n:END:\n", ORG),
+        ("* h\n:PROPERTIES:\n:related: #[[{}]]\n:END:\n", ORG),
+        ("#+related: [[{}]]\n* body\n", ORG),
+        // Body contexts, where the inner link is read.
+        ("- # h [[{}]]\n", MD),
+        ("- > [[{}]]\n", MD),
+        ("- **[[{}]]**\n", MD),
+        ("- | [[{}]] |\n  |---|\n", MD),
+        ("- [see [[{}]]](http://x.y)\n", MD),
+        ("* TODO [#A] [[{}]] :tag:\n", ORG),
+        ("* | [[{}]] |\n", ORG),
+    ];
+    let mut failures = Vec::new();
+    for (old, new) in [("Old", "b [[X]]"), ("Lorem [[Impsum]]", "Dolor [[Impsum]]")] {
+        for &(template, format) in templates {
+            let (before, after) = (template.replace("{}", old), template.replace("{}", new));
+            let got = written(old, new, &before, format);
+            if got != before && !accepts(old, new, &before, &got, format) {
+                failures.push(format!("{before:?} → {got:?} refused"));
+            }
+            if got != before && got != after {
+                failures.push(format!("{before:?} → {got:?}, expected {after:?}"));
+            }
+            if got == after && written(new, old, &after, format) != before {
+                failures.push(format!("{after:?} does not rename back"));
+            }
+        }
+        let tag = "- block\n  related:: #Old\n";
+        let tagged = "- block\n  related:: #[[b [[X]]]]\n";
+        assert_eq!(written("Old", "b [[X]]", tag, MD), tagged);
+        assert!(accepts("Old", "b [[X]]", tag, tagged, MD), "{tagged:?}");
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// Escapes never turn a link the old name held, and the new name still
+/// writes, into plain text: that site is left.
+#[test]
+fn escapes_never_unlink_a_link_the_new_name_keeps() {
+    for before in [
+        "- [[Old/[[X]]]]\n",
+        "- #[[Old/[[X]]]]\n",
+        "- {{cloze [[Old/[[X]]]]}}\n",
+        "- block\n  tags:: [[Old/[[X]]]]\n",
+    ] {
+        assert_eq!(written("Old", "a]]b", before, MD), before);
+        assert!(accepts("Old", "a]]b", before, before, MD), "{before:?}");
+        let erased = before.replace("Old/[[X]]", "a\\]\\]b\\/\\[\\[X\\]\\]");
+        assert!(!accepts("Old", "a]]b", before, &erased, MD), "{erased:?}");
+    }
+    let (old, new) = ("Lorem [[Impsum]]", "a]]b [[Impsum]]");
+    let before = "- [[Lorem [[Impsum]]]]\n";
+    assert_eq!(written(old, new, before, MD), before);
+    // A link the new name does not write is replaced with the old name.
+    assert_eq!(written(old, "a]]b", before, MD), "- [[a\\]\\]b]]\n");
 }

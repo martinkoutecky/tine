@@ -76,6 +76,12 @@ pub fn visit_visible_tags(
 }
 
 pub(crate) fn tag_text(children: &[Inline]) -> String {
+    // `#[[a [[b]]]]` names `a [[b]]`, as the link does: a nested link's text keeps the outer brackets.
+    if let [Inline::NestedLink { content, .. }] = children {
+        if let Some(outer) = crate::block_regions::nested_reference_ranges(content).pop() {
+            return content[outer].to_owned();
+        }
+    }
     let mut name = String::new();
     bare_inline_text(children, &mut name);
     name

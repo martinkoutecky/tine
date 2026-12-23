@@ -241,6 +241,7 @@ impl core::marker::StructuralPartialEq for tine_names::cm_check::Semantic
 pub struct tine_names::cm_check::Site
 pub tine_names::cm_check::Site::context: tine_names::cm_check::Context
 pub tine_names::cm_check::Site::file_link: core::option::Option<alloc::sync::Arc<tine_names::link::FileLink>>
+pub tine_names::cm_check::Site::in_property: bool
 pub tine_names::cm_check::Site::inner: alloc::vec::Vec<(core::ops::range::Range<usize>, tine_names::cm_check::Site)>
 pub tine_names::cm_check::Site::kind: tine_names::cm_check::SiteKind
 pub tine_names::cm_check::Site::label: core::option::Option<alloc::sync::Arc<tine_names::rename::FileLabel>>
@@ -1010,7 +1011,6 @@ pub fn tine_names::rename::propose(&tine_names::rename::SiteSpec<'_>, &str) -> c
 pub fn tine_names::rename::reads_reference(&str, bool, &str, &str, core::option::Option<core::ops::range::Range<usize>>) -> bool
 pub fn tine_names::rename::reference_spelling(&str, core::ops::range::Range<usize>, &str, bool, &str, &[(&str, &str)]) -> core::option::Option<alloc::string::String>
 pub fn tine_names::rename::release_alias_line(&str, bool, &str) -> core::option::Option<tine_names::rename::AliasLineEdit>
-pub fn tine_names::rename::retained_inner<T>(core::ops::range::Range<usize>, usize, impl core::iter::traits::iterator::Iterator<Item = (core::ops::range::Range<usize>, T)>) -> impl core::iter::traits::iterator::Iterator<Item = (core::ops::range::Range<usize>, T)>
 pub fn tine_names::rename::select_source(&tine_names::Inventory<'_>, &str, core::option::Option<&str>) -> core::result::Result<core::option::Option<tine_names::identity::PageId>, tine_names::target::Refusal>
 pub mod tine_names::target
 pub enum tine_names::target::Deletion<'a>

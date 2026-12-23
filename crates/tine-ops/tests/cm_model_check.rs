@@ -222,56 +222,31 @@ fn enclosing_link_candidates_keep_only_the_models_inner_sites() {
                     match rename_page_as(&store, &host, "a [[X]]", to, None, choice, &[], &[]) {
                         Ok(report) => {
                             let actual = fs::read_to_string(root.join(path)).unwrap();
-                            if org {
-                                assert_eq!(actual, before, "{case}");
-                                assert_eq!(report.site_exceptions.len(), 2, "{case}");
-                                assert!(fs::read_to_string(root.join(&target_path))
-                                    .unwrap()
-                                    .ends_with(&before));
-                                for (site_path, text) in
-                                    [(path, &before), (source_path.as_str(), &source)]
-                                {
-                                    let site = report
-                                        .site_exceptions
-                                        .iter()
-                                        .find(|site| site.path == site_path)
-                                        .unwrap();
-                                    assert_eq!(&text[site.start..site.end], "a [[X]]");
-                                    assert_eq!(
-                                        site.disposition,
-                                        tine_ops::pages::Disposition::Unspellable
-                                    );
-                                }
-                            } else {
-                                let expected = before.replace(
-                                    "a [[X]]",
-                                    &to.replace('[', "\\[").replace(']', "\\]"),
-                                );
-                                assert_eq!(actual, expected, "{case}");
-                                assert!(fs::read_to_string(root.join(&target_path))
-                                    .unwrap()
-                                    .ends_with(&expected));
-                                assert!(report.site_exceptions.is_empty(), "{case}");
-                                let report = rename_page_as(
-                                    &store,
-                                    &host,
-                                    to,
-                                    "Final",
-                                    None,
-                                    RenameChoice::Rename,
-                                    &[],
-                                    &[],
-                                )
-                                .unwrap();
-                                assert!(report.site_exceptions.is_empty());
-                                assert_eq!(
-                                    fs::read_to_string(root.join(path)).unwrap(),
-                                    before.replace("a [[X]]", "Final")
-                                );
-                                assert!(fs::read_to_string(root.join(page_path("Final")))
-                                    .unwrap()
-                                    .ends_with(&before.replace("a [[X]]", "Final")));
-                            }
+                            let expected = before.replace("a [[X]]", to);
+                            assert_eq!(actual, expected, "{case}");
+                            assert!(fs::read_to_string(root.join(&target_path))
+                                .unwrap()
+                                .ends_with(&expected));
+                            assert!(report.site_exceptions.is_empty(), "{case}");
+                            let report = rename_page_as(
+                                &store,
+                                &host,
+                                to,
+                                "Final",
+                                None,
+                                RenameChoice::Rename,
+                                &[],
+                                &[],
+                            )
+                            .unwrap();
+                            assert!(report.site_exceptions.is_empty());
+                            assert_eq!(
+                                fs::read_to_string(root.join(path)).unwrap(),
+                                before.replace("a [[X]]", "Final")
+                            );
+                            assert!(fs::read_to_string(root.join(page_path("Final")))
+                                .unwrap()
+                                .ends_with(&before.replace("a [[X]]", "Final")));
                         }
                         Err(error) => failures.push(format!("{case}: {error}")),
                     }
@@ -285,6 +260,61 @@ fn enclosing_link_candidates_keep_only_the_models_inner_sites() {
         failures.len(),
         failures.join("\n")
     );
+}
+
+/// #1052: a page whose name holds a link keeps its links readable through a
+/// rename: Linked References of the inner page still list the block, the
+/// `#[[…]]` form follows, and renaming back restores the bytes.
+#[test]
+fn renaming_a_nested_name_keeps_the_links_readable() {
+    let _guard = crate::integration_lock();
+    let (old, new) = ("Lorem [[Impsum]]", "Dolor [[Impsum]]");
+    let before = format!("- see [[{old}]]\n- tagged #[[{old}]]\n");
+    let page = format!(
+        "pages/{}.md",
+        tine_names::encode_page_name(old, tine_config::FileNameFormat::TripleLowbar)
+    );
+    // A property value reads no link inside a member; the rename still runs.
+    let property = format!("- note\n  related:: [[{old}]]\n");
+    let (root, store) = fixture(
+        "nested-rename",
+        &[
+            (&page, "- body\n"),
+            ("pages/r.md", &before),
+            ("pages/s.md", &property),
+        ],
+    );
+    let app_data = tempfile::tempdir().unwrap();
+    let host = tine_pagehost::PageHost::start_for_tests(&store, app_data.path()).unwrap();
+    let listed = |name: &str| {
+        let groups = store.whole_graph().unwrap().backlinks(name).unwrap();
+        let referrer = groups.iter().filter(|group| group.page == "r");
+        referrer.map(|group| group.blocks.len()).sum::<usize>()
+    };
+    for (from, to, want) in [
+        (old, new, before.replace(old, new)),
+        (new, old, before.clone()),
+    ] {
+        let report = rename_page_as(
+            &store,
+            &host,
+            from,
+            to,
+            None,
+            RenameChoice::Rename,
+            &[],
+            &[],
+        )
+        .unwrap();
+        assert!(report.site_exceptions.is_empty(), "{from} -> {to}");
+        assert_eq!(fs::read_to_string(root.join("pages/r.md")).unwrap(), want);
+        assert_eq!(
+            fs::read_to_string(root.join("pages/s.md")).unwrap(),
+            property.replace(old, to)
+        );
+        assert_eq!(listed(to), 2, "Linked References of {to}");
+        assert_eq!(listed("Impsum"), 2, "Linked References of Impsum");
+    }
 }
 
 #[test]
@@ -563,8 +593,14 @@ fn enclosing_names_follow_their_own_map_by_the_transaction() {
     for (old, before, after, count) in [
         ("Old", "- [[Old/[[Old]]]]\n", "- [[New/[[Old]]]]\n", 1),
         ("a [[Old]]", "- [[a [[Old]]]]\n", "- [[New]]\n", 0),
-        ("a [[Old]]", "- #[[a [[Old]]]]\n", "- #[[a [[Old]]]]\n", 1),
-        ("[[a [[Old]]]]", "- #[[a [[Old]]]]\n", "- #[[New]]\n", 0),
+        ("a [[Old]]", "- #[[a [[Old]]]]\n", "- #[[New]]\n", 0),
+        // The tag names no page with the outer brackets.
+        (
+            "[[a [[Old]]]]",
+            "- #[[a [[Old]]]]\n",
+            "- #[[a [[Old]]]]\n",
+            0,
+        ),
         (
             "Old",
             "- {{renderer [[Old/[[Old]]]]}}\n",
