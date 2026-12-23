@@ -95,6 +95,7 @@ git-sync-incomplete = Tine couldn't finish updating the graph ({ $message }). No
 git-sync-pull-refused = Tine can't update { $path }: { $message }. Nothing was changed. Fix it in git, then press Sync now.
 git-sync-no-upstream = The branch has no upstream branch to sync with. Set one in git, then press Sync now.
 git-sync-refused = Tine can't sync this repository: { $message }
+git-sync-ssh-address = the remote's address is an SSH one, and Tine syncs over HTTPS only. In git, change it to the repository's https:// address (git remote set-url), then press Sync now.
 git-sync-pull-stopped = Tine stopped updating the graph at { $path }: { $message }. Some files were already updated. Fix it in git, then press Sync now.
 git-sync-other = Syncing stopped: { $message }. Fix it in git, then press Sync now.
 git-sync-other-path = Syncing stopped at { $path }: { $message }. Some files may already be updated. Fix it in git, then press Sync now.

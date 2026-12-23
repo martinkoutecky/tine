@@ -1090,6 +1090,24 @@ impl HostIo for ProductionIo {
         Ok(None)
     }
 
+    fn keeps_file(&self, page: &str, draft: &[u8], disk: &[u8]) -> bool {
+        // Two texts that differ in more than layout, the usual conflict,
+        // never meet: no parse for them.
+        let text = |bytes: &&u8| !b" \t\r\n\xef\xbb\xbf-*".contains(bytes);
+        if !draft.iter().filter(text).eq(disk.iter().filter(text)) {
+            return false;
+        }
+        let Some(store) = self.store.upgrade() else {
+            return false;
+        };
+        let id = tine_names::PageId::from(self.spellings.spelling(page));
+        let Ok(Some(dto)) = store.host_seam().page_dto_for_bytes(&id, draft, None) else {
+            return false;
+        };
+        tine_engine::serialize_host_input(&store, &id.file(), &dto, Some(disk), None)
+            .is_ok_and(|(kept, _)| kept == disk)
+    }
+
     fn page_owner(
         &mut self,
         page: &str,

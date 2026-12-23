@@ -1889,3 +1889,19 @@ fn gh901_a_block_both_sides_have_survives_either_whole_side_on_its_parent() {
         }
     }
 }
+
+#[test]
+fn gh1090_a_one_sided_row_names_the_blocks_it_only_counts() {
+    let row = |theirs: &str| {
+        let mut rows = diff_docs(&parse("- a\n"), &parse(theirs)).rows;
+        assert_eq!(rows.len(), 2, "{rows:?}");
+        rows.pop().unwrap()
+    };
+    let below = |theirs: &str| row(theirs).below;
+    assert_eq!(below("- a\n- new\n"), None);
+    let one = below("- a\n- new\n  - child\n    - deep\n");
+    assert!(one.is_some());
+    assert_eq!(one, below("- a\n- other\n  - child\n    - deep\n"));
+    assert_ne!(one, below("- a\n- new\n  - child\n    - deeper\n"));
+    assert_ne!(one, below("- a\n- new\n  - child\n  - deep\n"));
+}

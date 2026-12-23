@@ -75,9 +75,9 @@ it("open conflict headings and diff decisions follow the live locale, keeping de
   const dispose = render(() => <>
     <PageConflictResolution conflict={conflict} />
     <div data-testid="decisions">
-      <DiffRowView row={row} depth={0} decisions={{}} setDecision={choose} labels={{ mine: "HEAD", theirs: "branch" }} />
-      <DiffRowView row={{ ...row, id: "added", kind: "added" }} depth={0} decisions={{}} setDecision={choose} labels={{ mine: "HEAD", theirs: "branch" }} />
-      <DiffRowView row={{ ...row, id: "removed", kind: "removed" }} depth={0} decisions={{}} setDecision={choose} labels={{ mine: "HEAD", theirs: "branch" }} />
+      <DiffRowView row={row} depth={0} decisions={{}} setDecision={choose} labels={{ mine: "HEAD", theirs: "branch" }} expanded={false} setExpanded={() => {}} />
+      <DiffRowView row={{ ...row, id: "added", kind: "added" }} depth={0} decisions={{}} setDecision={choose} labels={{ mine: "HEAD", theirs: "branch" }} expanded={false} setExpanded={() => {}} />
+      <DiffRowView row={{ ...row, id: "removed", kind: "removed" }} depth={0} decisions={{}} setDecision={choose} labels={{ mine: "HEAD", theirs: "branch" }} expanded={false} setExpanded={() => {}} />
     </div>
   </>, host);
   try {

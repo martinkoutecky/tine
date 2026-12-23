@@ -3,6 +3,7 @@ import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
 import {
   DiffRowView,
+  differsOnlyInBlanks,
   differingLineFlags,
   firstDifferingLine,
   firstLine,
@@ -67,6 +68,7 @@ function mountRow(row: DiffRow, seeded: Record<string, MergeDecision>): {
   const host = document.createElement("div");
   document.body.appendChild(host);
   const [decisions, setDecisions] = createSignal(seeded);
+  const [expanded, setExpanded] = createSignal(false);
   const dispose = render(
     () => (
       <div class="page-conflict">
@@ -77,6 +79,8 @@ function mountRow(row: DiffRow, seeded: Record<string, MergeDecision>): {
           setDecision={(id, d) => setDecisions((m) => ({ ...m, [id]: d }))}
           fallback="both"
           labels={{ mine: "This device", theirs: "Copy" }}
+          expanded={expanded()}
+          setExpanded={(_id, open) => setExpanded(open)}
         />
       </div>
     ),
@@ -84,6 +88,23 @@ function mountRow(row: DiffRow, seeded: Record<string, MergeDecision>): {
   );
   return { host, dispose };
 }
+
+describe("GH #1090: a difference in blank lines", () => {
+  const row = (id: string, mine: string | null, theirs: string | null, more: Partial<DiffRow> = {}): DiffRow => ({
+    id, kind: mine === null ? "removed" : theirs === null ? "added" : "modified",
+    mine: mine === null ? null : view(mine), theirs: theirs === null ? null : view(theirs), children: [], ...more });
+
+  it("a row that differs only in blank lines or spaces at a line's end says so", () => {
+    for (const [mine, theirs, only] of [["a", "a\n", true], ["a", "a  ", true], ["a\nb", "a\n\nb", true],
+      ["a", "a", false], ["a", " a", false], ["a", "b", false]] as const) {
+      expect(differsOnlyInBlanks(mine, theirs)).toBe(only);
+      const { host, dispose } = mountRow(row("0", mine, theirs), { 0: "both" });
+      expect(host.textContent!.includes("Only blank lines or spaces")).toBe(only);
+      if (only) expect(host.querySelector(".sync-merge-cell.theirs")!.textContent).toBe("a");
+      dispose();
+    }
+  });
+});
 
 describe("first-differing-line preview", () => {
   it("is exactly today's firstLine when the first non-blank lines already differ", () => {

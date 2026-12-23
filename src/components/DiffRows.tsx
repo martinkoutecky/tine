@@ -8,7 +8,7 @@ import { t } from "../i18n";
 // Rows are rendered as a FLAT list (`visibleDiffRows`), each carrying its
 // depth, rather than as a recursive component tree: a diff at the outline
 // depth cap must render without a component per nesting level (I-22).
-import { For, Show, createMemo, createSignal, type JSX } from "solid-js";
+import { For, Show, createMemo, type JSX } from "solid-js";
 import type { MergeDecision } from "../types";
 import type { DiffRow, MergedProposal, RowKind, Suggestion } from "../interface/ipc.gen";
 
@@ -117,6 +117,13 @@ export function firstLine(text: string): string {
   return l.trim();
 }
 
+/** Whether two different texts are the same but for blank lines and spaces at a
+ *  line's end, which a preview line cannot show. */
+export function differsOnlyInBlanks(mine: string, theirs: string): boolean {
+  const text = (s: string) => s.split("\n").map((line) => line.trimEnd()).filter(Boolean).join("\n");
+  return mine !== theirs && text(mine) === text(theirs);
+}
+
 /** Human wording for a sync tool's conflict-copy tag: "Sync copy · Jul 5"
  *  instead of the raw tag, which stays available as the tooltip. */
 export function humanizeSideLabel(label: string, now: Date = journalClock.now()): { text: string; title?: string } {
@@ -188,12 +195,16 @@ export function DiffRowView(props: {
   /** Decision assumed for a row the user hasn't touched. */
   fallback?: MergeDecision;
   labels: DiffRowLabels;
+  /** Whether the full bodies show. The surface holds it: a newly read
+   *  comparison draws new rows. */
+  expanded: boolean;
+  setExpanded: (id: string, expanded: boolean) => void;
 }): JSX.Element {
   const row = () => props.row;
   const dec = () => decisionOf(props.decisions, row().id, props.fallback ?? "mine");
   // Expansion is per-row and opt-in, so a logbook-heavy block cannot claim a
   // phone screen until the user asks it to.
-  const [expanded, setExpanded] = createSignal(false);
+  const expanded = () => props.expanded;
   const seg = (value: MergeDecision, label: string, side: Suggestion, short?: string) => (
     <button
       class="sync-merge-seg"
@@ -210,10 +221,14 @@ export function DiffRowView(props: {
       </Show>
     </button>
   );
+  const blanksOnly = createMemo(() => {
+    const { mine, theirs } = row();
+    return !!mine && !!theirs && differsOnlyInBlanks(mine.text, theirs.text);
+  });
   // Both columns and the merged strip preview the SAME line index.
   const previewIndex = createMemo(() => {
     const r = row();
-    return r.mine && r.theirs ? firstDifferingLine(r.mine.text, r.theirs.text) : 0;
+    return r.mine && r.theirs && !blanksOnly() ? firstDifferingLine(r.mine.text, r.theirs.text) : 0;
   });
   const preview = (text: string) => {
     const k = previewIndex();
@@ -260,6 +275,9 @@ export function DiffRowView(props: {
             <span class="sync-merge-kids"> +{row().theirs!.child_count}</span>
           </Show>
         </div>
+        <Show when={blanksOnly()}>
+          <div class="settings-hint sync-merge-blanks">{t("diff-rows-only-blanks-differ")}</div>
+        </Show>
       </div>
       <div class="sync-merge-controls">
         <Show when={row().kind === "modified"}>
@@ -287,7 +305,7 @@ export function DiffRowView(props: {
             class="sync-merge-expand"
             title={expanded() ? t("diff-rows-hide-the-full-bodies") : t("diff-rows-show-all-lines", { line_count: String(lineCount()) })}
             aria-expanded={expanded()}
-            onClick={() => setExpanded(!expanded())}
+            onClick={() => props.setExpanded(row().id, !expanded())}
           >
             {expanded() ? "⌃" : `⌄ ${lineCount()}`}
           </button>

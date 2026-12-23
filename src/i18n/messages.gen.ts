@@ -437,6 +437,7 @@ export interface MessageArgs {
   "conflict-resolution-keep-side": { "side": string | number };
   "conflict-resolution-latest-saved": {};
   "conflict-resolution-next-conflict": {};
+  "conflict-resolution-no-block-differs": {};
   "conflict-resolution-nothing-was-pre-selected-no-common-version-is": {};
   "conflict-resolution-previous-conflict": {};
   "conflict-resolution-re-applies-tine-s-own-suggestions-a-merge": {};
@@ -457,7 +458,6 @@ export interface MessageArgs {
   "conflict-resolution-these-two-files-can-t-be-folded-together": {};
   "conflict-resolution-this-file-still-contains-merge-markers-so-tine": {};
   "conflict-resolution-trash-confirmation": { "name": string | number };
-  "conflict-resolution-use-disk-version-above-loses-nothing": {};
   "conflicts-prose-block-count": { "count": number };
   "conflicts-prose-both": {};
   "conflicts-prose-both-edits-combined-offered-because-they-touch-different-parts-of": {};
@@ -686,6 +686,7 @@ export interface MessageArgs {
   "diff-rows-hide-the-full-bodies": {};
   "diff-rows-merged": {};
   "diff-rows-merged-tool": {};
+  "diff-rows-only-blanks-differ": {};
   "diff-rows-pre-selected-from-the-last-version-both-sides": {};
   "diff-rows-show-all-lines": { "line_count": string | number };
   "diff-rows-suggested": {};
@@ -1110,6 +1111,7 @@ export interface MessageArgs {
   "git-sync-pull-stopped": { "message": string | number; "path": string | number };
   "git-sync-refused": { "message": string | number };
   "git-sync-running": {};
+  "git-sync-ssh-address": {};
   "git-sync-stale-lock": { "path": string | number; "time": string | number };
   "git-sync-stale-lock-failed": { "error": string | number };
   "gpu-software-rendering-is-on-tine-gpu-0-webkit": {};
