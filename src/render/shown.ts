@@ -1,6 +1,6 @@
 import { renderedBlockText, type PieceHost, type PieceWrite, type RenderedPiece, type RenderedTextOptions } from "./renderedText";
 import { createContext, onCleanup, onMount, useContext, type Accessor } from "solid-js";
-import { codeBodyEnd, codeFences, facetsOf, isAnnotationProperties, rawOffsetToVisibleOffset, splitProps, visibleOffsetToRawByte, type HidePolicy, type PropFormat } from "../text";
+import { codeBodyEnd, codeFences, rawOffsetToVisibleOffset, splitProps, visibleOffsetToRawByte, type HidePolicy, type PropFormat } from "../text";
 import { utf16ToUtf8ByteOffset, utf8ToUtf16Cursor } from "../text/utf16Cursor";
 import type { Format, Span, SpanMap } from "../text/ast";
 import { rawHtmlPresentation } from "./htmlSanitize";
@@ -12,12 +12,15 @@ const UTF8 = new TextEncoder();
 export type FindTextOptions = Required<Pick<RenderedTextOptions, "stripLinks" | "hiddenProperties" | "linkableProperties">>;
 const renderedTextOptions = { typographicGlyphs: false, removeTags: false, removeProperties: false };
 
-/** What Find reads of a block. `redraws`: whether writing `replacement` over an "html" source changes the HTML drawn at the
- *  text highlighted at `range` and nowhere else. */
+/** What Find reads of a block: its text for every block, the source of that text only where a hit is placed. `redraws`:
+ *  whether writing `replacement` over an "html" source changes the HTML drawn at the text highlighted at `range` and nowhere else. */
 export function buildBlockFindModel(raw: string, format: Format, options: FindTextOptions, wholeAnnotation = false) {
-  const draw = (text: string) => renderedBlockText(text, format, { ...renderedTextOptions, ...options, wholeAnnotation }, "pieces"), drawn = draw(raw);
-  return { raw, ...drawn, annotation: isAnnotationProperties(facetsOf(raw, format).properties), redraws: ({ start, end }: FindHit, range: Range, replacement: string) =>
-    redrawsOnlyHit(drawn.html, draw(raw.slice(0, start) + replacement + raw.slice(end)).html, range, replacement) };
+  const draw = (text: string, output: "find" | "pieces") => renderedBlockText(text, format, { ...renderedTextOptions, ...options, wholeAnnotation }, output);
+  const { text, annotation, html } = draw(raw, "find");
+  let pieces: readonly RenderedPiece[] | undefined;
+  return { raw, text, annotation, get pieces() { return pieces ??= draw(raw, "pieces").pieces; },
+    redraws: ({ start, end }: FindHit, range: Range, replacement: string) =>
+      redrawsOnlyHit(html, draw(raw.slice(0, start) + replacement + raw.slice(end), "find").html, range, replacement) };
 }
 
 type Slot<N = Text | HTMLImageElement> = { node: N; start: number; end: number };

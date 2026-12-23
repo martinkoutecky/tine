@@ -185,6 +185,34 @@ it.each(["star", "menu"])("a favorite's %s pressed right after the parser restar
   expect(saved.mock.calls.map(([names]) => names)).toEqual([["Keep Spelling"]]);
 });
 
+it("Find on a page with a block the parser refuses finds the others, and the star and the names still answer", async () => {
+  const { root } = await fixture("Al", { extra: [["pages/Owner.md", "alias:: Al\n\n- needle one\n- middle\n- needle two"]] });
+  current().openPageTarget(fromFile("pages/Owner.md", "Owner", "page"));
+  await vi.waitFor(() => expect(root.querySelector(".fav-star.active")).not.toBeNull());
+  // A block the parser refuses, as typing or a paste can leave one.
+  setRaw(loadedPage("Owner")!.roots.find(id => node(id)!.raw === "middle")!, `${"> ".repeat(1100)}end`);
+  await settle();
+  resolveName("Foo", "page"); // the block's drawing restarted the parser: the first question makes the names again
+  await settle();
+  expect(resolveName("Foo", "page")).toMatchObject({ id: "pages/Foo.md" });
+  cleanup.push(() => { setInPageFindQuery(""); closeInPageFind({ restoreFocus: false }); });
+  openInPageFind();
+  setInPageFindQuery("needle");
+  expect(inPageFindMatches().map(match => node(match.blockId)?.raw)).toEqual(["needle one", "needle two"]);
+  // Find restarted the parser: the names are unknown until they are made again.
+  expect(resolveName("Foo", "page")).toEqual({ kind: "unknown" });
+  await settle();
+  expect(resolveName("Foo", "page")).toMatchObject({ id: "pages/Foo.md" });
+  expect([isFavorite("Al"), isFavorite("Elsewhere")]).toEqual([true, false]);
+  expect(root.querySelector(".fav-star.active")).not.toBeNull();
+  // Find again: the refusal is remembered, so the parser is not restarted a second time (the names give up after 20).
+  closeInPageFind({ restoreFocus: false });
+  openInPageFind();
+  setInPageFindQuery("needle");
+  expect(inPageFindMatches()).toHaveLength(2);
+  expect(resolveName("Foo", "page")).toMatchObject({ id: "pages/Foo.md" });
+});
+
 it("drops a click when the window changes graph before the answer", async () => {
   const { api, row } = await fixture("Foo");
   const before = current().route();

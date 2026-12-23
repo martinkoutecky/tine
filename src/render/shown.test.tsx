@@ -357,7 +357,7 @@ it("shares flattened ranges per coarse span without crossing into another target
   const hosts = [{ span: [0, 3] as [number, number] }, { span: [4, 7] as [number, number] }];
   const pieces = [[0, "x x"], [3, " "], [4, "x x"]].map(([start, text], i) => ({ start: start as number, end: (start as number) + (text as string).length, text: text as string, write: "none" as const, host: i === 1 ? undefined : hosts[i / 2] }));
   const query = vi.spyOn(root, "querySelectorAll");
-  const ranges = locateHits(root, "a", { raw: "x x x x", text: "x x x x", pieces, html: [], annotation: false, redraws: () => false }, [0, 2, 4, 6].map(start => ({ start, end: start + 1 })),
+  const ranges = locateHits(root, "a", { raw: "x x x x", text: "x x x x", pieces, annotation: false, redraws: () => false }, [0, 2, 4, 6].map(start => ({ start, end: start + 1 })),
     () => [{ start: 0, end: 1 }, { start: 2, end: 3 }], createRangeIn).map(d => d?.range);
   expect(ranges.map(r => [r?.startContainer.parentElement?.dataset.so, r?.startOffset])).toEqual([["0", 0], ["0", 2], ["4", 0], ["4", 2]]);
   expect(query).toHaveBeenCalledTimes(2);

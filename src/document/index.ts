@@ -120,7 +120,7 @@ export { ensurePagePropertyOnKeyPage } from "./edits/propertyDeclaration";
 export { blockExternalId, blockPositionRef, blockRef, ensureBlockId, existingBlockId, isBlockRefUuid, persistBlockRefTarget, resolveBlockRef, settleBlockRef } from "./edits/identity";
 export { blockSubtreeMarkdown, buildClipboardPayload, dashedOutlineBlockLines, exportNodesFor, type ExportNode } from "./edits/serialize";
 export { pasteAsLinkEdit } from "./edits/pasteAsLink";
-export { liveWriteTarget, noticeChangedResults, planningTarget, resolveResultRow, type ResultRow } from "./resultWriteTarget";
+export { liveWriteTarget, noticeChangedResults, planningTarget, recordingTarget, resolveResultRow, type ResultRow } from "./resultWriteTarget";
 export { cycleTasks, deleteRoots, indentRoots, mergeBlocks, outdentRoots, setHeadings } from "./edits/manyBlocks";
 export { extendFeedForScroll, isBlockMoving, moveBlocksRelative, moveBlockFeed, moveItem, moveRoots, nextVisibleOrExtend, setFeedExtender, withBlockMoving } from "./edits/moves";
 export { installPageIdentityNavigation, rekeyPageIdentityByPath } from "./workingSet";

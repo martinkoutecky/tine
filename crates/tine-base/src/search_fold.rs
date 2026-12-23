@@ -109,10 +109,14 @@ thread_local! {
 
 fn fold_with_map(value: &str, remove_accents: bool) -> (String, Vec<Range<usize>>) {
     if value.is_ascii() {
-        // CRLF is one source grapheme: both scalars keep its whole span.
-        let spans = value
-            .grapheme_indices(true)
-            .flat_map(|(at, grapheme)| std::iter::repeat_n(at..at + grapheme.len(), grapheme.len()))
+        // Each byte is its own source grapheme, except CRLF: both scalars keep its whole span.
+        let bytes = value.as_bytes();
+        let spans = (0..bytes.len())
+            .map(|at| {
+                let cr = bytes[at] == b'\r' && bytes.get(at + 1) == Some(&b'\n');
+                let lf = bytes[at] == b'\n' && at > 0 && bytes[at - 1] == b'\r';
+                at - usize::from(lf)..at + 1 + usize::from(cr)
+            })
             .collect();
         return (value.to_ascii_lowercase(), spans);
     }
@@ -193,6 +197,47 @@ mod tests {
                 0,
                 "I-25: ASCII search evidence must skip per-grapheme Unicode normalization; see fold_with_map"
             );
+        }
+    }
+
+    /// Search asks the plain fold whether a text holds the word before it asks
+    /// for the map (`substring_spans`), so the two must give the same string.
+    #[test]
+    fn the_mapped_fold_is_the_plain_fold() {
+        let chars = "aA Σς.İßﬁǅ½é\u{301}\u{345}Å\u{200d}ㄱㅏ\u{1100}\u{1161}\u{11a8}ｶﾞ\r\n🧠Ω";
+        for a in chars.chars() {
+            for b in chars.chars() {
+                for c in chars.chars() {
+                    let text = String::from_iter([a, b, c]);
+                    assert_eq!(
+                        canonical_fold_with_map(&text).0,
+                        canonical_fold(&text),
+                        "{text:?}"
+                    );
+                    assert_eq!(
+                        literal_fold_with_map(&text).0,
+                        literal_fold(&text),
+                        "{text:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn every_ascii_byte_but_crlf_is_its_own_grapheme() {
+        let bytes: Vec<u8> = (0..128).collect();
+        for a in &bytes {
+            for b in &bytes {
+                for c in b"\r\na" {
+                    let text = String::from_utf8(vec![*a, *b, *c]).unwrap();
+                    let spans: Vec<_> = text
+                        .grapheme_indices(true)
+                        .flat_map(|(at, g)| std::iter::repeat_n(at..at + g.len(), g.len()))
+                        .collect();
+                    assert_eq!(canonical_fold_with_map(&text).1, spans, "{text:?}");
+                }
+            }
         }
     }
 

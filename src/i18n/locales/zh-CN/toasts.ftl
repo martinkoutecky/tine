@@ -566,3 +566,5 @@ rename-refused-taken = 无法重命名：{ $file } 现在占用了此名称。�
 rename-unchanged-spelling = 未重命名：“{ $to }”已经使用此拼写。
 rename-unchanged-unused = 未重命名：尚无页面文件或引用使用“{ $from }”。
 rename-uncertain = 重命名“{ $from }”时图谱发生了变化。再次尝试前，请检查“{ $to }”是否存在。
+asset-landing-recording-saved-without-its-block = 录音已保存为 assets/{ $stored }，但开始录音的块已不可用，因此没有添加链接。
+asset-landing-recording-link-waits-for-its-block = 录音已保存。离开该块后会添加它的链接。
