@@ -7,7 +7,7 @@ import { graphConfig } from "../graphSession";
 import { graphConfigUnreadable } from "../graphConfig";
 import { bindLivePage, ownerFilePath, type BoundPage, type LivePagePostings } from "../names";
 import { page_file_format } from "../interface/wasm/lsdoc_wasm.js";
-import { sheetConfigFromRaw, flushFacetOwners } from "../text";
+import { childrenSheetConfig, facetsOf, flushFacetOwners } from "../text";
 import { beginResultsChange } from "./queryResultsEpoch";
 import { bindingCurrent, captureBinding, clearOnBindingInvalidated } from "../binding";
 import { pageIdentityKey } from "../pageIdentity";
@@ -588,10 +588,10 @@ export function loadedPageByPath(path: string): ReadonlyFeedPage | undefined {
   return name === undefined ? undefined : loadedPage(name);
 }
 
-/** Record the identity chosen for a new page after its first successful save. */
+/** Record the file a new page got. The page is written in that file's format from then on. */
 export function setPageId(name: string, id: string): void {
   const i = pagePositions[`page:${name}`];
-  if (i !== undefined) setDoc("pages", i, "id", id);
+  if (i !== undefined) setDoc("pages", i, { id, format: page_file_format(id) as Format });
 }
 
 /** Attach the day handle to the already loaded copy of this exact file. */
@@ -632,7 +632,7 @@ export function formatForBlock(id: string | undefined): Format {
 
 export function blockIsGridView(id: string | undefined): boolean {
   const n = id ? doc.byId[id] : undefined;
-  return !!n && sheetConfigFromRaw(n.raw, formatForBlock(id)).view === "grid";
+  return !!n && childrenSheetConfig(facetsOf(n.raw, formatForBlock(id)).properties, n.raw).view === "grid";
 }
 
 // One opaque-sheet answer per live node and format, memoized on the node so a
@@ -641,22 +641,25 @@ export function blockIsGridView(id: string | undefined): boolean {
 // memo tracks nothing but its node's `raw`, so an evicted or replaced node
 // takes its memo with it: the WeakMap holds it by the node, and the unowned
 // root registers it with no long-lived owner or signal.
-const opaqueSheetMemo = new WeakMap<Node, { format: Format; isOpaque: () => boolean }>();
+const opaqueSheetMemo = new WeakMap<Node, { format: Format; view: () => string | null }>();
 
-export function blockIsOpaqueSheetView(id: string | undefined): boolean {
+/** Whether a sheet (with `only`, that sheet view) draws this block's children in place of the outline
+ *  ({@link childrenSheetConfig}: a query's table or board draws its results, not the children). */
+export function blockIsOpaqueSheetView(id: string | undefined, only?: "table"): boolean {
   const n = id ? doc.byId[id] : undefined;
   if (!n) return false;
   const format = formatForBlock(id);
   let entry = opaqueSheetMemo.get(n);
   if (!entry || entry.format !== format) {
-    const isOpaque = createRoot(() => createMemo(() => {
-      const view = sheetConfigFromRaw(n.raw, format).view;
-      return view === "grid" || view === "table" || view === "board";
+    const memo = createRoot(() => createMemo(() => {
+      const { view } = childrenSheetConfig(facetsOf(n.raw, format).properties, n.raw);
+      return view === "grid" || view === "table" || view === "board" ? view : null;
     }));
-    entry = { format, isOpaque };
+    entry = { format, view: memo };
     opaqueSheetMemo.set(n, entry);
   }
-  return entry.isOpaque();
+  const view = entry.view();
+  return only ? view === only : view !== null;
 }
 
 let idCounter = 0;

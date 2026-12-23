@@ -434,8 +434,8 @@ mod tests {
     #[test]
     fn a_link_to_a_file_that_stays_does_not_follow() {
         let mut map = RenameMap::new([("Old", "New")], None);
-        map.list_files(["pages/Old.md", "pages/old.md", "pages/%4Fld.md"].into_iter());
         map.move_file("pages/Old.md", "pages/New.md");
+        map.list_files(["pages/old.md", "pages/%4Fld.md"].into_iter());
         for (text, want) in [
             ("[a](old.md)", "[a](old.md)"),
             ("[a](Old.md)", "[a](New.md)"),
@@ -445,6 +445,29 @@ mod tests {
         ] {
             let got = rename_block_raw(text, false, &map, for_tests(), None);
             assert_eq!(got, want);
+        }
+    }
+
+    /// A link names the moved file also where its tail, read as folders,
+    /// climbs to another file that stays.
+    #[test]
+    fn a_link_whose_tail_climbs_to_another_file_follows_the_moved_one() {
+        let mut map = RenameMap::new([("Old", "New")], None);
+        map.move_file("pages/Old.md", "pages/New.md");
+        map.move_file("pages/Old.org", "pages/New.org");
+        map.list_files(["pages/x.md", "pages/x.org"].into_iter());
+        for (org, text, want) in [
+            (false, "[a](<Old.md#/../x.md>)", "[a](<New.md#/../x.md>)"),
+            (false, "[a](<Old.md?/../x.md>)", "[a](<New.md?/../x.md>)"),
+            (false, "[a](x.md)", "[a](x.md)"),
+            (
+                true,
+                "[[file:Old.org#/../x.org][a]]",
+                "[[file:New.org#/../x.org][a]]",
+            ),
+            (true, "[[file:x.org][a]]", "[[file:x.org][a]]"),
+        ] {
+            assert_eq!(rename_block_raw(text, org, &map, for_tests(), None), want);
         }
     }
 

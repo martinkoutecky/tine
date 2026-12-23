@@ -5,7 +5,7 @@ import { expect, it } from "vitest";
 
 const bindingNames = [
   "DayDestination", "AdmittedJournalDay", "admitSelectedJournalDay", "appendToSelectedJournalDay",
-  "journalAdmissionCurrent", "selectedJournalDay", "loadedDayDestination", "holdsDayDestination",
+  "selectedJournalDay", "loadedDayDestination", "holdsDayDestination",
   "journalFeedDestination", "proposalPath",
 ];
 const dayBindings = new Set(bindingNames);

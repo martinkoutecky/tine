@@ -5,10 +5,10 @@ import { msg, t } from "../i18n";
 import { HomeIcon, JournalsIcon } from "../components/JournalsIcon";
 import { configuredHomePage, goHome, isHomeRouteName } from "../navigation/index";
 import { ReferenceDisclosure } from "../components/ReferenceDisclosure";
-import { fromFile as file, fromRow, highlightAssetOrName, replacementHome, resolveForPlacement } from "../names";
+import { fromFile as file, fromRow, highlightAssetOrName, replacementHome, resolveForPlacement, sameDestination, writtenDestination } from "../names";
 import { current as currentRouter } from "../navigation/index";
 import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation/index";
-import { openJournalsFromClick } from "../navigation/index";
+import { openJournalsFromClick, sameRoute } from "../navigation/index";
 import type { PageTarget } from "../navigation/leaf";
 import { openSwitcher, recentPages, openPageContextMenu, openActionContextMenu, favoritesSectionExpanded, recentSectionExpanded, toggleFavoritesSection, toggleRecentSection } from "../ui";
 import { pendingConflictCount } from "../liveConflicts";
@@ -54,16 +54,13 @@ export function Sidebar(props: {
 } = {}): JSX.Element {
   const [showNs, setShowNs] = createSignal(false);
 
-  // `path` disambiguates nested pages that share a basename (#21 Phase 2). It's
-  // optional: favorites / recent are keyed by name only, so they match on name
-  // regardless of which file-path variant is currently routed.
-  const isActive = (name: string, path?: string) => {
+  // Whether the shown page is the one a row opens; zooming into it changes nothing. A day without a file is its name,
+  // for a row that holds no path: its proposed path is no file a name could own.
+  const isActive = (target: PageTarget) => {
     const r = currentRouter().route();
-    return (
-      r.kind === "page" &&
-      r.name === name &&
-      (path === undefined || !r.path || r.path === path)
-    );
+    if (r.kind !== "page") return false;
+    const shown = r.proposed && !target.path ? { name: r.name, pageKind: r.pageKind } : { ...r, block: undefined, blockPos: undefined };
+    return sameDestination({ ...shown, kind: "page" }, { kind: "page", ...target }, sameRoute);
   };
   // Sidebar page rows follow the shared modified-click contract (navigation/index.ts):
   // Shift → right sidebar (GH #63), Ctrl/Cmd or middle → background tab, Alt →
@@ -142,8 +139,7 @@ export function Sidebar(props: {
             <Show when={favoritesSectionExpanded()}>
               <SidebarFavorites
                 onActiveNavigationComplete={props.onActiveNavigationComplete}
-                isActive={(name) => isActive(name)}
-                targetName={(name, kind) => resolveForPlacement(favoriteTarget(name, kind)).name}
+                isActive={(name) => { const to = writtenDestination(name); return isActive(favoriteTarget(to.name, to.kind)); }}
                 open={(name, kind, where, point) => {
                   if (where === "context") {
                     const target = resolveForPlacement(favoriteTarget(name, kind));
@@ -179,7 +175,7 @@ export function Sidebar(props: {
                     return (
                       <div
                         class="nav-page"
-                        classList={{ active: isActive(target().name, target().path) }}
+                        classList={{ active: isActive(target()) }}
                         onMouseDown={shiftGuard}
                         onClick={(e) => {
                           const where = whereOf(e);

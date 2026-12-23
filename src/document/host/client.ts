@@ -614,9 +614,10 @@ export class HostClient {
         return cutSourceMatches(source, facts ? { name: source.name, kind: facts.kind, id: facts.path } : undefined,
           facts?.instance ?? null)
           && source.session === this.session
-          // Like the file id: a source cut before its Open answered gets its key
-          // on the same instance, which the generation check pins.
-          && (source.key === null || key === source.key)
+          // Like the file id: a source cut before its Open answered gets its key,
+          // and one whose saves all landed closes and has none, on the same
+          // instance, which the generation check pins.
+          && (source.key === null || key === null || key === source.key)
           && !this.doc.tombstoned(source.name) && !this.conflicted(source.name);
       });
   }

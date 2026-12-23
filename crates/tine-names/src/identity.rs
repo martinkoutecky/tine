@@ -226,22 +226,20 @@ pub fn read(input: &Address<'_>, fmt: &JournalFormat) -> Result<Identity, Invali
     }
 }
 
-/// Decode a CLI journal date argument directly to a [`Day`]: trimmed `"today"`
-/// or `None` -> `today`, else the graph's one written date reader.
+/// Decode a CLI journal date argument directly to a [`Day`]: `None` -> `today`,
+/// else [`JournalFormat::resolve_token`], the date reader of query bounds: a
+/// strict `YYYY-MM-DD` names that day in every graph.
 pub fn read_journal_argument(
     arg: Option<&str>,
     fmt: &JournalFormat,
     today: Day,
 ) -> Result<Day, Invalid> {
     let trimmed = arg.map_or("today", str::trim);
-    if trimmed == "today" {
-        return Ok(today);
-    }
-    fmt.parse_written(trimmed)
+    fmt.resolve_token(trimmed, today.date())
         .map(Day::from_date)
         .ok_or_else(|| {
             Invalid::new(format!(
-                "`{trimmed}` is not a date as this graph's journal titles spell it (else its file names, else YYYY-MM-DD)"
+                "`{trimmed}` is not a date: YYYY-MM-DD, yesterday or -7d, or as this graph's journal titles or file names spell it"
             ))
         })
 }

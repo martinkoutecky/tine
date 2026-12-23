@@ -3,7 +3,7 @@
 //! source selection (T1/K33), and rename/merge effect preview (T13).
 
 use std::borrow::Cow;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use tine_base::key_fold::page_key;
 use tine_base::property_key::fold_property_key;
@@ -41,7 +41,12 @@ pub struct RenameMap {
     keys: HashMap<String, String>,
     /// Folded old graph path to new graph path.
     files: HashMap<String, String>,
-    /// The graph paths of the files that stay, as they are spelled.
+    /// The last parts of those old paths, and the bytes each has before and
+    /// from its last dot (a page file has an extension).
+    leaves: HashSet<String>,
+    dots: BTreeSet<(usize, usize)>,
+    /// The graph paths of the files that stay beside one that moves, as they
+    /// are spelled.
     staying: HashSet<String>,
     days: Option<JournalFormat>,
 }
@@ -64,22 +69,29 @@ impl RenameMap {
             pages,
             keys,
             files: HashMap::new(),
+            leaves: HashSet::new(),
+            dots: BTreeSet::new(),
             staying: HashSet::new(),
             days: days.cloned(),
         }
     }
 
-    /// The files of the graph (graph paths): each stays, and keeps the links
-    /// to it, unless [`Self::move_file`] moves it afterwards.
+    /// The files that stay (graph paths), once every move is known. Each keeps
+    /// the links that are exactly its path; only a file that spells the name
+    /// of one that moves can be read for it too, so only those are held.
     pub fn list_files<'a>(&mut self, files: impl Iterator<Item = &'a str>) {
-        self.staying = files.map(str::to_owned).collect();
+        let near = files.filter(|file| self.spells_file(file));
+        self.staying = near.map(str::to_owned).collect();
     }
 
     /// Links to `from` lead to `to` after the rename (graph paths).
     pub fn move_file(&mut self, from: &str, to: &str) {
-        self.staying.remove(from);
-        self.files
-            .insert(page_key(from).into_string(), to.to_owned());
+        let old = page_key(from).into_string();
+        let leaf = old.rsplit('/').next().unwrap_or(&old);
+        let dot = leaf.rfind('.').unwrap_or(0);
+        self.dots.insert((dot, leaf.len() - dot));
+        self.leaves.insert(leaf.to_owned());
+        self.files.insert(old, to.to_owned());
     }
 
     pub fn is_empty(&self) -> bool {
@@ -118,14 +130,17 @@ impl RenameMap {
     }
 
     /// Whether `raw` spells the name of a file links to which follow, as it is
-    /// or percent-encoded. O(bytes) for each moved file, no parse.
+    /// or percent-encoded. No parse; per dot of the text one lookup for each
+    /// length the files' names have, however many files move.
     pub fn spells_file(&self, raw: &str) -> bool {
         let spells = |raw: &str| {
             let folded = page_key(raw);
-            (self.files.keys()).any(|path| {
-                folded
-                    .as_str()
-                    .contains(path.rsplit('/').next().unwrap_or(path))
+            let text = folded.as_str();
+            memchr::memchr_iter(b'.', text.as_bytes()).any(|dot| {
+                self.dots.iter().any(|&(before, after)| {
+                    (text.get(dot.wrapping_sub(before)..dot + after))
+                        .is_some_and(|leaf| self.leaves.contains(leaf))
+                })
             })
         };
         spells(raw) || raw.contains('%') && spells(&crate::link::percent_decode(raw))
@@ -210,6 +225,98 @@ pub fn select_source(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A rename asks every text with a link; the work of one ask must not
+    /// grow with the files that move, and the answer is that of a search of
+    /// the text for each name.
+    #[test]
+    fn a_text_is_asked_once_for_all_moved_files() {
+        let mut map = RenameMap::new([("Old", "New")], None);
+        for n in 1000..3000 {
+            map.move_file(&format!("pages/Old%2FPage {n}.md"), "pages/New.md");
+        }
+        assert_eq!((map.leaves.len(), map.dots.len()), (2000, 1));
+        for name in ["Žluť.org", "a.b.md", "x.markdown", "İ ß.md"] {
+            map.move_file(&format!("pages/{name}"), "pages/New.md");
+        }
+        assert_eq!(map.dots.len(), 5);
+        let files: Vec<_> = (0..9000)
+            .map(|n| format!("pages/Old%2FPage {n}.md"))
+            .collect();
+        map.list_files(files.iter().map(String::as_str));
+        assert_eq!(
+            map.staying.len(),
+            2000,
+            "a plan holds the paths beside a moved one"
+        );
+        let mut map = RenameMap::new([("Old", "New")], None);
+        for name in [
+            "Old%2FPage 1000.md",
+            "Old%2FPage 1500.md",
+            "Old%2FPage 2999.md",
+            "Žluť.org",
+            "a.b.md",
+            "x.markdown",
+            "İ ß.md",
+        ] {
+            map.move_file(&format!("pages/{name}"), "pages/New.md");
+        }
+        let search = |raw: &str| {
+            let folded = page_key(raw);
+            map.leaves
+                .iter()
+                .any(|leaf| folded.as_str().contains(leaf.as_str()))
+        };
+        let parts = [
+            "old%2fpage 1500.md",
+            "Old%2FPage 2999.MD",
+            "Old/Page 1000.md",
+            "page 1500.md",
+            ".md",
+            ".",
+            "..",
+            "ž",
+            "%2F",
+            "ŽLUŤ.org",
+            "%C5%BDlu%C5%A5.org",
+            "žluť",
+            ".org",
+            "a.b.md",
+            "a.b",
+            "a.",
+            "b.md",
+            "x.markdown",
+            "x.mark",
+            "İ ß.md",
+            "i\u{307} ß.md",
+            "](",
+            ")",
+            " ",
+            "\n",
+            "Old%252FPage 1500.md",
+            "%",
+            "{{",
+            "|",
+        ];
+        let (mut seed, mut found) = (20261222u64, 0);
+        for _ in 0..4_000 {
+            let mut raw = String::new();
+            for _ in 0..seed % 7 {
+                seed = seed
+                    .wrapping_mul(6364136223846793005)
+                    .wrapping_add(1442695040888963407);
+                raw.push_str(parts[(seed >> 33) as usize % parts.len()]);
+            }
+            seed = seed
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            seed ^= seed >> 29;
+            let want = search(&raw) || search(&crate::link::percent_decode(&raw));
+            assert_eq!(map.spells_file(&raw), want, "{raw:?}");
+            found += usize::from(want);
+        }
+        assert!((800..3_600).contains(&found), "{found}");
+    }
 
     /// D-20261220-QA6 IM4: a rename writes a property key only where Logseq's
     /// parser reads it back as one, as adding a property row already requires.

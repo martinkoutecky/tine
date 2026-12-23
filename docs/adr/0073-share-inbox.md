@@ -97,9 +97,11 @@ states, each durable in `prepared.json` before the next step (review round 2):
 2. shaped: import the item's files into that graph (once; the names are
    recorded) and record the shaped block (OG transcription, src/shareShape.ts);
 3. armed: inside `writeOwned`, the shared capture writer records the admitted
-   journal's revision. If the revision still matches, it inserts the block
-   and starts the audited save without yielding. A changed revision leaves
-   the share pending for a new selection;
+   journal's revision, then inserts the block and starts the audited save
+   without yielding. A page that changed meanwhile and is still the day's
+   file takes the block as it now stands: the armed revision is recorded, not
+   compared. If the page now holds another file, nothing is inserted and the
+   next ingestion pass asks the day owner again;
 4. written: recorded once `watchCapture` witnesses Tine's own publication of the appended blocks;
 5. commit: tombstone, then remove the item.
 
@@ -107,10 +109,14 @@ Recovery never acknowledges an item on content equality:
 - `written`: commit the item. A later edit or removal of the block is the user's;
 - recorded graph is not the bound one: keep the item silently until that
   graph is bound (no toast, no import, no write into another graph);
-- an unwritten item re-asks the day owner for the recorded ordinal. If its
-  first read failed, it records the first available destination on retry.
-  Once the destination is recorded, it appends to the same concrete path
-  or the same still-vacant proposal. A changed answer keeps the item pending.
+- an unwritten item re-asks the day owner for the recorded ordinal and goes
+  to the file that holds that day now: the recorded path, or the one file
+  another writer made, renamed or left for the day since. A changed path is
+  recorded, and the block shaped for it, before the append. When the recorded
+  file still holds the day but is no longer the day's first answer (the file
+  the day opens), nothing is guessed: the item stays pending and the message
+  names both. Otherwise the item goes to the file the day opens, also when a
+  second file holds the day.
 - within one process, `watchCapture` tracks the block ids from the item's
   append. When a send's projection folds a captured root into the pre-block,
   that send holds the root only if the pre-block begins with its contributed
@@ -150,7 +156,7 @@ Every refusal keeps the item; none refuses to open the graph.
 | `prepared.json` undecodable or over 4 MiB | disk error (the write is atomic) | moved aside likewise; re-preparing could duplicate a landed append |
 | `.tmp-<id>/` older than 24 h | producer crashed mid-write; the user saw no confirmation | swept |
 | item bound to another graph (`prepared.graph`) | honest graph switch between a write and its commit | kept silently; ingested when that graph is bound again |
-| The selected day's claimant changed, its proposal became occupied, or the admitted revision moved while recording the append | external edit, sync delivery or another writer | item stays pending and the append writes nothing |
+| The recorded file still holds the day, but the day opens another file | external edit, sync delivery or another writer | item stays pending, the append writes nothing and the message names both files |
 | Android share whose stream is not a `content:` URI, or one Tine's own package provides | another app (malformed or hostile) asks the exported share target to copy a file only Tine can read | whole share refused, user told |
 | Android share with a malformed `EXTRA_STREAM` (another Parcelable, null entry, unparcel failure) | malformed input from another app | whole share refused, user told; no crash |
 | share with more than 32 files, a file over 64 MiB, an unreadable file or a non-image file (both platforms); iOS: a second different web link or an unsupported attachment | provider error; content Tine does not store | whole share refused, user told; never saved in part |
@@ -182,8 +188,8 @@ Nothing can lose an item. What can duplicate one:
 - an append to an existing claimant can repeat when the app is killed
   after the journal flush reached disk and before `written` did. This
   includes a failed flush whose block autosave later wrote before exit.
-  If the append created a recorded proposal, replay sees an occupied
-  path and keeps the item pending;
+  An append that created the day's file repeats in the same way: that file
+  holds the day;
 - Android: a share intent the system relaunches from Recents after its
   Activity finished, or after a reboot, comes back without its stamped
   occurrence id (the saved state is gone) and is published again; one whose

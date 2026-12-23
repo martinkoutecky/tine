@@ -1102,14 +1102,15 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
           </Show>
           <button
             class="fav-star"
-            classList={{ active: isFavorite(props.page.name, props.page.kind) }}
-            title={isFavorite(props.page.name, props.page.kind) ? t("page-ui-unfavorite") : t("page-ui-add-to-favorites")}
-            onClick={() => toggleFavorite(props.page.name, props.page.kind)}
+            disabled={isFavorite(props.page.name) === undefined}
+            classList={{ active: isFavorite(props.page.name) }}
+            title={isFavorite(props.page.name) ? t("page-ui-unfavorite") : t("page-ui-add-to-favorites")}
+            onClick={() => toggleFavorite(props.page.name)}
           >
             <svg viewBox="0 0 24 24" class="star-icon" aria-hidden="true">
               <path
                 d="M12 3.5l2.6 5.27 5.82.85-4.21 4.1.99 5.79L12 16.77l-5.2 2.73.99-5.79-4.21-4.1 5.82-.85z"
-                fill={isFavorite(props.page.name, props.page.kind) ? "currentColor" : "none"}
+                fill={isFavorite(props.page.name) ? "currentColor" : "none"}
                 stroke="currentColor"
                 stroke-width="1.6"
                 stroke-linejoin="round"
@@ -1183,7 +1184,7 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
       <div class="page-blocks" ref={el => { outline = el; registerOutlineBlankZone(el, owner); }} classList={{ "margin-active": margin.active() }}>
         <Show when={!leadingHeaderId()}>{openingRow()}</Show>
         <SeenRows seen={seen}><SeenRemoved first={null} /><BlockList ids={scope.roots} render={rootRow} /></SeenRows>
-        <Show when={graphMeta()?.default_journal_template && journalClock.isToday(props.page)}>
+        <Show when={pageActions.dailyTemplate() && journalClock.isToday(props.page)}>
           <div class="journal-template-pending" role="status">
             {pageActions.pendingJournalTemplate() === props.page.name && t("page-journal-template-pending")}
           </div>

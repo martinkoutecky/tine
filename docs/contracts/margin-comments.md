@@ -98,7 +98,7 @@ reference counts and Find remain unchanged.
   the caret and opens nothing; a press during the dwell cancels it. Touch and
   pen taps open the thread; Enter or Space on a focused highlight opens it.
   The thread opens in `PeekPopup`, sharing preview placement and outside-press,
-  Escape, scroll and resize dismissal; it stays live and editable, and a
+  Escape, scroll and resize dismissal (a bottom sheet has no scroll or resize dismissal); it stays live and editable, and a
   focused comment editor or reply draft holds it open past pointer exit.
   Hovering another passage preserves the current popup while it contains focus
   or a non-empty reply draft. Only
@@ -126,8 +126,10 @@ reference counts and Find remain unchanged.
   block is folded. Show/Hide comments removes these entry points and surfaces.
   Page routes, journal days, zoomed blocks, splits, sidebar blocks, references
   and embeds follow the same width rule. Crossing the medium/phone boundary
-  while editing changes placement without replacing the editor. A held sheet
-  fits the visual viewport when a soft keyboard shrinks it; opening above an
+  while editing changes placement without replacing the editor. A sheet
+  stays open and refits when the window or its visible part changes (a soft
+  keyboard coming or going, rotation, split screen) and when the page behind it
+  scrolls; an outside press closes it. Opening above an
   existing keyboard reveals the source in the visible text strip. Removing its source
   closes the compact surface; deleting its selected thread leaves any remaining
   thread visible and replyable.
@@ -359,7 +361,11 @@ Full-text search retains comment roots and every descendant reply as ordinary
 block hits. The palette, search workspace and search result excerpts label them
 **comment**, keeping the host block in their existing ancestor breadcrumbs.
 A page whose only matching text is a comment remains a content-search page hit;
-its matching comment also remains a labelled block hit. In-page Find and reference
+its matching comment also remains a labelled block hit. A search result, a block link
+and Find bring a comment on screen where its thread is drawn: the margin, its popup or
+the bottom sheet, also when it is resolved or comments are hidden (hidden comments show
+again). Find keeps the caret, and the popup it opened closes when the hit moves out of it.
+In-page Find and reference
 counts retain their existing inclusion of comments (V3).
 
 The result-only `QueryHit::Block.is_comment` fact comes from

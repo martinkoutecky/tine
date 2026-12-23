@@ -21,7 +21,7 @@ vi.mock("../navigation/viewportClass", async (importOriginal) => ({
 }));
 
 it("GH #926: the named close icon shares the graph picker row and first-level rows share a casing class", () => {
-  setFavorites([{ name: "Tine", kind: "page" }]);
+  setFavorites(["Tine"]);
   setRecentPages([{ name: "Tine", kind: "page" }]);
   mainPaneRouter.openPageTarget(fromRow({ name: "Project", pageKind: "page" }), { inPlace: false });
   open(fromRow({ name: "Second project", pageKind: "page" }), "background");
@@ -127,7 +127,7 @@ describe("GH #1050: modifier clicks on the left sidebar Journals entry", () => {
 });
 
 it("GH #761: sidebar sections and graph switcher share SVG disclosures that follow folding", () => {
-  setFavorites([{ name: "Tine", kind: "page" }]);
+  setFavorites(["Tine"]);
   setRecentPages([{ name: "Tine", kind: "page" }]);
   const host = document.body.appendChild(document.createElement("div"));
   const dispose = render(() => <Sidebar />, host);
@@ -214,8 +214,8 @@ describe("graph open recovery (master 9a9122b1544d)", () => {
 describe("left sidebar section disclosures", () => {
   it("collapses Favorites and Recent independently with semantic controls and counts", async () => {
     setFavorites([
-      { name: "Favorite one", kind: "page" },
-      { name: "Favorite two", kind: "page" },
+      "Favorite one",
+      "Favorite two",
     ]);
     setRecentPages([{ name: "Recent one", kind: "page" }]);
     const root = document.createElement("div");

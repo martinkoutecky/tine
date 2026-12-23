@@ -131,8 +131,7 @@ mod tests {
     }
 
     #[test]
-    fn written_snapshot_matches_the_selected_file_or_requested_proposal() {
-        use tine_names::{IndexedEntries, Inventory};
+    fn a_names_identity_is_the_file_else_the_day_else_the_folded_name_in_view_and_window() {
         for (title, stem) in [
             ("MMM do, yyyy", "yyyy_MM_dd"),
             ("yyyy-MM-dd", "yyyy_MM_dd"),
@@ -170,9 +169,8 @@ mod tests {
                     files.push((&duplicate, b"* Duplicate"));
                 }
                 let view = graph(&files);
-                let native = &*view._snapshot;
                 let mut index = NameIndex::new(7);
-                assert_eq!(index.resolve_written("Foo"), None);
+                assert_eq!(index.identity("Foo"), None);
                 assert_eq!(index.load(snapshot(&view)), Install::Applied);
                 for name in [
                     "Foo",
@@ -205,36 +203,20 @@ mod tests {
                         format!(" {name} "),
                         format!("/{name}/"),
                     ] {
-                        let answer =
-                            Inventory::new(&native.names).resolve(&tine_names::written(&text));
-                        let requested = answer.day().map(|d| d.ordinal());
-                        let before = tine_base::cost_counters::name_work().0;
-                        let result = index.resolve_written(&text).unwrap();
-                        assert_eq!(tine_base::cost_counters::name_work().0 - before, 1);
-                        let (expected, kind, day) = if let Some(proposal) = answer.proposal() {
-                            assert!(!result.existing);
-                            assert_eq!(&result.path, proposal.path());
-                            let name = requested.map_or_else(
-                                || text.trim().to_owned(),
-                                |d| native.journal_format.title(JournalDate::from_ordinal(d)),
-                            );
-                            (name, PageKind::from_journal(requested.is_some()), requested)
-                        } else {
-                            let id = answer.file().unwrap();
-                            assert!(result.existing);
-                            assert_eq!(&result.path, id);
-                            let entry = native.by_file(id).unwrap();
-                            (entry.name.clone(), entry.kind, entry.date_key)
+                        let answer = view.resolve_written(&text);
+                        let expected = match (answer.file(), answer.day()) {
+                            (Some(file), _) => format!("file:{}", file.as_str()),
+                            (None, Some(day)) => format!("day:{}", day.ordinal()),
+                            (None, None) => format!("page:{}", page_key(&text)),
                         };
-                        let identity = day.map_or_else(
-                            || format!("page:{}", page_key(&expected)),
-                            |d| format!("day:{d}"),
-                        );
+                        let before = tine_base::cost_counters::name_work().0;
                         assert_eq!(
-                            (result.title, result.kind, result.day, result.identity),
-                            (expected, kind, day, identity),
+                            index.identity(&text).unwrap(),
+                            expected,
                             "{text:?} / {title}"
                         );
+                        assert_eq!(tine_base::cost_counters::name_work().0 - before, 1);
+                        assert_eq!(view.names().identity(&text), expected, "{text:?} / {title}");
                     }
                 }
             }

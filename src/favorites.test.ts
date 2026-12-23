@@ -14,7 +14,7 @@ import { applyChangeSummary } from "./changeSummary";
 import {
   addFavoriteGroup, deleteFavoriteGroup, favorites, favoritesLayout, moveFavoriteRow,
   renameFavoriteGroup, seedFavorites, setFavoriteRowCollapsed, toggleFavorite,
-  forgetDeletedFavorite, unfavoriteBlock, favoriteBlock, isFavoriteBlock, favoritesPublished, writeFavoritesToConfig,
+  favoriteOfDeleted, unfavoriteBlock, favoriteBlock, isFavoriteBlock, favoritesPublished, writeFavoritesToConfig,
 } from "./favorites";
 import { ensurePageLoaded } from "./document";
 import { layoutToMarkdown } from "./favoritesLayout";
@@ -496,7 +496,7 @@ it("failed first name write creates nothing", async () => {
 });
 it("drops a deleted page, retaining duplicates and spaces", async () => {
   seedFavorites(["A", "B", "B", " C "]);
-  forgetDeletedFavorite("A", "page");
+  favoriteOfDeleted("A", "page")();
   await settle();
   expect(backend().getPage).not.toHaveBeenCalled();
   expect(backend().setFavorites).toHaveBeenCalledWith(["B", "B", " C "], null);

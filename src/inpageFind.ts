@@ -2,7 +2,7 @@ import { registerCommands } from "./actions";
 import { revealOutlineBlock } from "./navigation/leaf";
 import { revealFindSheetBlock } from "./sheet";
 import { batch, createMemo, createRoot, createSignal, onCleanup, untrack, type Accessor } from "solid-js";
-import { mainPages, loadedPage, feedNames, revealNode, resolveBlockRef, onBlockRawChanged, formatForBlock, node as docNode } from "./document";
+import { mainPages, loadedPage, feedNames, revealNode, resolveBlockRef, onBlockRawChanged, formatForBlock, node as docNode, blockIsOpaqueSheetView } from "./document";
 import { buildBlockFindModel, findParts, locateHits, placeHits, type BlockFindModel, type FindTextOptions, type WritableSourceRange } from "./render/shown";
 import { graphConfig } from "./graphSession";
 import { renderedBlocks } from "./modeHooks";
@@ -21,6 +21,8 @@ export interface InPageFindMatch {
   /** Present for visible non-outline surfaces such as query rows and references. */
   surfaceId?: string;
   dom?: true;
+  /** Its place draws every line of a PDF highlight, where the outline draws the first. */
+  whole?: boolean;
   /** The hit's place in the text its block draws; what it was read from is asked when it is used. */
   ordinalInBlock: number;
   start: number;
@@ -70,20 +72,23 @@ function findContentRoot(element: HTMLElement, source: "outline" | "display" | "
   return source === "display" && root?.matches(".macro-host") ? false : root;
 }
 
-const blockModelCache = new Map<string, { format: Format; options: FindTextOptions; model: BlockFindModel }>();
+/** Whether a drawn row shows every line of a PDF highlight, where the outline shows the first. */
+const drawsWhole = (row: HTMLElement) => row.matches(".ref-block,.sheet-title-cell");
+
+const blockModelCache = new Map<string, { format: Format; options: FindTextOptions; whole: boolean; model: BlockFindModel }>();
 const findTextOptions = createRoot(() => createMemo<FindTextOptions>(() => {
   const { block_hidden_properties, linkable_property_keys, show_brackets } = graphConfig();
   return { hiddenProperties: block_hidden_properties, linkableProperties: linkable_property_keys, stripLinks: !show_brackets };
 }, undefined as never, { equals: (a, b) => JSON.stringify(a) === JSON.stringify(b) }));
 
 /** The text a loaded block draws, with the source of each part; one build per block, raw and graph setting. */
-function blockFindModel(blockId: string): BlockFindModel | undefined {
+function blockFindModel(blockId: string, whole = false): BlockFindModel | undefined {
   const raw = docNode(blockId)?.raw, format = formatForBlock(blockId), options = findTextOptions();
   if (raw === undefined) return undefined;
   const cached = blockModelCache.get(blockId);
-  if (cached && cached.model.raw === raw && cached.format === format && cached.options === options) return cached.model;
-  const model = buildBlockFindModel(raw, format, options);
-  if (cached || blockModelCache.size < RENDERED_TEXT_CACHE_LIMIT) blockModelCache.set(blockId, { format, options, model });
+  if (cached && cached.model.raw === raw && cached.format === format && cached.options === options && (cached.whole === whole || !cached.model.annotation)) return cached.model;
+  const model = buildBlockFindModel(raw, format, options, whole);
+  if (cached || blockModelCache.size < RENDERED_TEXT_CACHE_LIMIT) blockModelCache.set(blockId, { format, options, whole, model });
   return model;
 }
 
@@ -142,19 +147,32 @@ const state = createRoot(() => {
   };
 });
 
+/** The blocks pane `scopeId` draws beside its outline, each at the place that draws most of it; of the outline's own (`listed`) those drawn whole. */
+function drawnBlocks(scopeId: string, listed: (id: string) => boolean) {
+  const out = new Map<string, { root: HTMLElement; whole: boolean }>();
+  for (const row of findScopeElement(scopeId)?.querySelectorAll<HTMLElement>(FIND_BLOCK_SELECTOR) ?? []) {
+    const id = row.dataset.blockId, whole = drawsWhole(row), had = id && out.get(id);
+    if (!id || (whole ? had && had.whole : had || listed(id))) continue;
+    const root = findContentRoot(row, "display");
+    if (root) out.set(id, { root, whole });
+  }
+  return out;
+}
+
 /** Index the reachable outline on structural changes and search it on query changes. A longer word visits only the
  * blocks the shorter one matched. A raw notification searches only that block; unchanged spans do not invalidate the
  * answer. Materializing a changed answer visits matching blocks, never nonmatches. */
 function createLiveMatches(query: Accessor<string>, surfaceRevision: Accessor<number>, scopeRevision: Accessor<number>): Accessor<InPageFindMatch[]> {
-  type Entry = { id: string; scopeId: string; scopeIndex: number; order: number; matches: InPageFindMatch[] };
+  type Entry = { id: string; scopeId: string; whole: boolean; scopeIndex: number; order: number; matches: InPageFindMatch[] };
   type Index = ReturnType<typeof outline> & { outline: object; q: string; matching: Set<Entry>; fresh: boolean };
   const [revision, setRevision] = createSignal(0);
-  const readBlock = (id: string, scopeId: string, q: string, accents: boolean, dom?: true): InPageFindMatch[] => {
-    const model = blockFindModel(id);
+  const readBlock = (id: string, scopeId: string, whole: boolean, q: string, accents: boolean, dom?: true): InPageFindMatch[] => {
+    const model = blockFindModel(id, whole);
     return model ? findTextOccurrences(model.text, q, accents)
-      .map((hit, ordinalInBlock) => ({ blockId: id, scopeId, ...(dom ? { dom } : {}), ordinalInBlock, ...hit })) : [];
+      .map((hit, ordinalInBlock) => ({ blockId: id, scopeId, ...(dom ? { dom } : {}), ...(whole ? { whole } : {}), ordinalInBlock, ...hit })) : [];
   };
   const searching = createMemo(() => !!query().trim());
+  let live: Index;
   const outline = createMemo(() => {
     scopeRevision();
     findTextOptions();
@@ -162,33 +180,24 @@ function createLiveMatches(query: Accessor<string>, surfaceRevision: Accessor<nu
     const scopes = searching() ? findScopes() : [];
     let order = 0;
     for (const [scopeIndex, scope] of scopes.entries()) {
-      const visit = (ids: readonly string[]) => {
+      const visit = (ids: readonly string[], whole = false) => {
         for (const id of ids) {
           const block = docNode(id);
           if (!block) continue;
-          const entry: Entry = { id, scopeId: scope.id, scopeIndex, order: order++, matches: [] };
+          const entry: Entry = { id, scopeId: scope.id, whole, scopeIndex, order: order++, matches: [] };
           const entries = byId.get(id);
           if (entries) entries.push(entry); else byId.set(id, [entry]);
-          visit(block.children);
+          if (block.children.length) visit(block.children, blockIsOpaqueSheetView(id, "table")); // asking may parse the block
         }
       };
       visit(scope.roots);
     }
-    return { accents: searchRemoveAccents(), byId, scopes };
-  });
-  const search = createMemo<Index>(prev => {
-    const tree = outline(), { accents, byId } = tree, q = query().trim(), matching = new Set<Entry>();
-    // A text with the longer word has the shorter one, in the matcher's own folding.
-    const narrower = prev?.outline === tree && findTextOccurrences(q, prev.q, accents).length > 0;
-    for (const entries of narrower ? [prev.matching] : byId.values()) for (const entry of entries) {
-      entry.matches = untrack(() => readBlock(entry.id, entry.scopeId, q, accents));
-      if (entry.matches.length) matching.add(entry);
-    }
-    const index: Index = { ...tree, outline: tree, q, matching, fresh: true };
+    // The words change while the outline stays, so its blocks are listened to once.
     onCleanup(onBlockRawChanged(id => {
+      const { q, accents, matching } = live;
       let changed = false;
       for (const entry of byId.get(id) ?? []) {
-        const next = readBlock(entry.id, entry.scopeId, q, accents);
+        const next = readBlock(entry.id, entry.scopeId, entry.whole, q, accents);
         if (next.length === entry.matches.length
           && next.every((m, i) => m.start === entry.matches[i].start && m.end === entry.matches[i].end)) continue;
         entry.matches = next;
@@ -197,34 +206,46 @@ function createLiveMatches(query: Accessor<string>, surfaceRevision: Accessor<nu
       }
       if (changed) setRevision(value => value + 1);
     }, byId.keys()));
-    return index;
+    return { accents: searchRemoveAccents(), byId, scopes };
+  });
+  const search = createMemo<Index>(prev => {
+    const tree = outline(), { accents, byId } = tree, q = query().trim(), matching = new Set<Entry>();
+    // A text with the longer word has the shorter one, in the matcher's own folding.
+    const narrower = prev?.outline === tree && findTextOccurrences(q, prev.q, accents).length > 0;
+    for (const entries of narrower ? [prev.matching] : byId.values()) for (const entry of entries) {
+      entry.matches = untrack(() => readBlock(entry.id, entry.scopeId, entry.whole, q, accents));
+      if (entry.matches.length) matching.add(entry);
+    }
+    return live = { ...tree, outline: tree, q, matching, fresh: true };
   });
   return createMemo(() => {
     const index = search();
     revision(); surfaceRevision();
-    const entries = [...index.matching].sort((a, b) => a.order - b.order);
+    // Another pane's outline says nothing about what this pane shows.
+    const listed = (scopeId: string, id: string) => !!index.byId.get(id)?.some(entry => entry.scopeId === scopeId);
+    const shownIn = new Map([...new Set(index.scopes.map(scope => scope.id))].map(scope => [scope, drawnBlocks(scope, id => listed(scope, id))]));
+    const rows = new Map([...index.matching].map(entry => [entry, entry.matches]));
+    // A highlight of the outline that another place of the pane draws whole has the hits of all its lines, once.
+    for (const [scopeId, blocks] of shownIn) for (const id of blocks.keys()) for (const entry of index.byId.get(id) ?? [])
+      if (entry.scopeId === scopeId && !entry.whole && blockFindModel(id, true)?.annotation) rows.set(entry, readBlock(id, scopeId, true, index.q, index.accents, true));
+    const entries = [...rows].sort(([a], [b]) => a.order - b.order);
     const out: InPageFindMatch[] = [];
-    const scanned = new Set<string>();
     const displayed = index.fresh ? new Set<string>() : null;
     for (const [scopeIndex, scope] of index.scopes.entries()) {
       // Entries are in outline order, including duplicate journal scopes.
-      for (const entry of entries) if (entry.scopeIndex === scopeIndex) out.push(...entry.matches);
-      if (scanned.has(scope.id)) continue;
-      scanned.add(scope.id);
+      for (const [entry, hits] of entries) if (entry.scopeIndex === scopeIndex) out.push(...hits);
+      const blocks = shownIn.get(scope.id);
+      if (!blocks) continue;
+      shownIn.delete(scope.id);
       const element = findScopeElement(scope.id);
       // GH #876: embeds and query tables display blocks outside the page's own
-      // tree. Add each displayed block the outline index did not walk, once.
+      // tree. Add each displayed block this pane's outline does not have, once.
       // Sheet cells share the block identity, not a second synthetic surface.
-      const shown = new Set<string>();
-      for (const block of element?.querySelectorAll<HTMLElement>(FIND_BLOCK_SELECTOR) ?? []) {
-        const id = block.dataset.blockId;
-        if (!id || index.byId.has(id) || shown.has(id)) continue;
-        const root = findContentRoot(block, "display");
-        if (!root) continue;
-        shown.add(id);
+      for (const [id, { root, whole }] of blocks) {
+        if (listed(scope.id, id)) continue;
         if (docNode(id)) {
           displayed?.add(id);
-          out.push(...readBlock(id, scope.id, index.q, index.accents, true));
+          out.push(...readBlock(id, scope.id, whole, index.q, index.accents, true));
           continue;
         }
         findTextOccurrences(findParts(root).text, index.q, index.accents).forEach((match, ordinalInBlock) => {
@@ -319,21 +340,22 @@ function findMembershipSettled() { return !!surfaceObserver && !surfaceObserverF
 
 // A row can stay mounted while editing or deferred. A macro host and rows
 // outside Find's content cannot stand in for a removed DOM-only result.
-function mountedCopy(row: HTMLElement) {
-  return findContentRoot(row, "display") !== false;
+// Nor can the outline's first line of a highlight for a place that drew them all.
+function mountedCopy(row: HTMLElement, whole = false) {
+  return (!whole || drawsWhole(row)) && findContentRoot(row, "display") !== false;
 }
 
 function mountedRow(match: InPageFindMatch) {
   findCountsForTests.mounted++;
   const scope = findScopeElement(match.scopeId ?? currentFindPaneId());
-  return Array.from(scope?.querySelectorAll<HTMLElement>(blockSelector(match.blockId)) ?? []).some(mountedCopy);
+  return Array.from(scope?.querySelectorAll<HTMLElement>(blockSelector(match.blockId)) ?? []).some(row => mountedCopy(row, match.whole));
 }
 
 /** Replace All scans the pane once at the first DOM-only hit. Check the
  * copies of each requested id once and cache the result for this click. */
 export function mountedRowsInScope(scopeId: string) {
   let copies: Map<string, HTMLElement[] | boolean> | undefined;
-  return (id: string) => {
+  return (id: string, whole?: boolean) => {
     findCountsForTests.mounted++;
     if (!copies) {
       findCountsForTests.scans++;
@@ -347,7 +369,7 @@ export function mountedRowsInScope(scopeId: string) {
     }
     const rows = copies.get(id);
     if (!Array.isArray(rows)) return !!rows;
-    const mounted = rows.some(mountedCopy);
+    const mounted = rows.some(row => mountedCopy(row, whole));
     copies.set(id, mounted);
     return mounted;
   };
@@ -532,13 +554,13 @@ export function inPageFindBlockElement(id: string, scopeId = currentFindPaneId()
 }
 
 function matchElements(match: InPageFindMatch) {
-  const scope = findScopeElement(match.scopeId ?? currentFindPaneId());
-  return scope?.querySelectorAll<HTMLElement>(match.surfaceId ? surfaceSelector(match.surfaceId) : blockSelector(match.blockId)) ?? [];
+  const selector = match.surfaceId ? surfaceSelector(match.surfaceId) : blockSelector(match.blockId);
+  return drawnParts(match.scopeId ?? currentFindPaneId()).flatMap(part => [...part.querySelectorAll<HTMLElement>(selector)]);
 }
 
 /** The range of the block's current text a hit may be replaced at, one per match of `blockId`; null where Replace may not write. */
 export function inPageFindSources(blockId: string, matches: readonly InPageFindMatch[]): (WritableSourceRange | null)[] {
-  const model = blockFindModel(blockId);
+  const model = blockFindModel(blockId, matches[0]?.whole);
   return model ? placeHits(model, matches).map(place => place.source) : matches.map(() => null);
 }
 
@@ -550,7 +572,7 @@ export function inPageFindActiveSource(replacement: string): WritableSourceRange
   const source = match && !match.surfaceId ? inPageFindSources(match.blockId, [match])[0] : null;
   if (!source || source.by === "all") return source && "all-only";
   const drawing = activeDrawing(match);
-  return (drawing ? drawing.exact && (source.by !== "html" || blockFindModel(match.blockId)!.redraws(source, drawing.range, replacement))
+  return (drawing ? drawing.exact && (source.by !== "html" || blockFindModel(match.blockId, match.whole)!.redraws(source, drawing.range, replacement))
     : drawing === undefined && source.by === "any") ? source : null;
 }
 
@@ -573,8 +595,8 @@ function activeDrawing(match: InPageFindMatch) {
 function drawnHits(root: HTMLElement, key: string) {
   const group = state.matchesByKey().get(key)?.map(({ match }) => match) ?? [], q = state.query().trim(), accents = searchRemoveAccents();
   if (!group.length) return [];
-  const { blockId, surfaceId } = group[0];
-  return locateHits(root, blockId, surfaceId ? undefined : blockFindModel(blockId), group, text => findTextOccurrences(text, q, accents), createRangeIn);
+  const { blockId, surfaceId, whole } = group[0];
+  return locateHits(root, blockId, surfaceId ? undefined : blockFindModel(blockId, whole), group, text => findTextOccurrences(text, q, accents), createRangeIn);
 }
 
 function disconnectFindSurfaceObserver() {
@@ -668,9 +690,9 @@ export async function revealInPageFindMatch(match: InPageFindMatch): Promise<boo
     if (!current()) return false;
     if (currentFindPaneId() !== findScope || !sameMatch(match, inPageFindMatches()[state.activeIndex()])) return false;
     if (!match.surfaceId) {
-      revealOutlineBlock(match.blockId, findScopeElement(scopeId));
+      revealOutlineBlock(match.blockId, findScopeElement(scopeId), true);
       revealFindSheetBlock(match.blockId, findScopeElement(scopeId)!);
-    }
+    } else revealOutlineBlock("", findScopeElement(scopeId), true); // no block: a comment popup Find opened goes
     const drawing = activeDrawing(match);
     const el = drawing?.element ?? (match.surfaceId ? findScopeElement(scopeId)?.querySelector<HTMLElement>(surfaceSelector(match.surfaceId))
       : inPageFindBlockElement(match.blockId, scopeId));
@@ -782,6 +804,12 @@ function findScopeElement(id: string): HTMLElement | null {
   return typeof document === "undefined" ? null : queryAllWindows<HTMLElement>(paneSelector(id));
 }
 
+/** What draws scope `id`: itself, and the comment popups, which stand outside it. */
+function drawnParts(id: string): HTMLElement[] {
+  const scope = findScopeElement(id);
+  return scope ? [scope, ...scope.ownerDocument.querySelectorAll<HTMLElement>(".comment-thread-popup")] : [];
+}
+
 function elementMatchKey(el: HTMLElement, id: string): string {
   const scope = el.closest<HTMLElement>("[data-sidebar-surface],[data-pane-id]");
   return `${scope?.dataset.sidebarSurface ?? scope?.dataset.paneId ?? currentFindPaneId()}\0${id}`;
@@ -802,10 +830,10 @@ function isViewportVisible(el: HTMLElement, clipRect?: DOMRect): boolean {
 
 function visibleFindElements(selector: string): HTMLElement[] {
   return [...new Set(findScopes().map((scope) => scope.id))].flatMap((id) => {
-    const scope = findScopeElement(id);
-    if (!scope) return [];
-    const rect = scope.getBoundingClientRect();
-    return Array.from(scope.querySelectorAll<HTMLElement>(selector)).filter((el) => isViewportVisible(el, rect));
+    return drawnParts(id).flatMap((part) => {
+      const rect = part.getBoundingClientRect();
+      return Array.from(part.querySelectorAll<HTMLElement>(selector)).filter((el) => isViewportVisible(el, rect));
+    });
   });
 }
 function visibleFindBlockElements(): HTMLElement[] {

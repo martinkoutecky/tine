@@ -434,10 +434,10 @@ export function AstBody(props: { raw: string; blockId?: string; format?: Format;
     const flows = blocks as Extract<AstBlock, { kind: "paragraph" | "bullet" | "heading" }>[];
     const candidates = flows.map(flow => hasQueryMacroCandidate(flow.inline));
     if (!candidates.some(Boolean)) return undefined;
-    const items = queryItems(props.raw, format);
+    const items = queryItems(props.raw, format), source = sourceText(props.raw); // one walk of the text for all its entries
     const runs = blocks.map((block, index) => {
       const flow = block as Extract<AstBlock, { kind: "paragraph" | "bullet" | "heading" }>;
-      return { entries: candidates[index] ? items(flow.inline)
+      return { source, entries: candidates[index] ? items(flow.inline)
         : flow.inline.map(inline => ({ inline, extent: undefined })), span: flow.span,
         heading: flow.kind === "heading" ? flow.size && flow.size >= 1 && flow.size <= 6 ? flow.size : undefined
           : index === 0 ? props.headingLevel : undefined };
@@ -462,7 +462,7 @@ export function AstBody(props: { raw: string; blockId?: string; format?: Format;
           <Index each={queryRuns()}>{(run, blockIndex) => {
             const { QueryMacro } = slots();
             const content = <Index each={run().entries}>{entry => <Show when={!!entry().extent}
-              fallback={renderInlines([entry().inline], props.blockId, true, false, props.format, props.raw)}>
+              fallback={renderInlines([entry().inline], props.blockId, true, false, props.format, props.raw, run().source)}>
               <QueryMacro body={`${entry().extent!.name} ${entry().extent!.argument}`} blockId={props.blockId}
                 hostRaw={{ raw: props.raw, format: props.format ?? "md" }}
                 sourceExtent={entry().extent} sourceRaw={props.raw.slice(entry().extent!.start, entry().extent!.end)} />

@@ -1,10 +1,11 @@
 import { backend, type TypedCall } from "../../interface";
 import { clearOnBindingInvalidated } from "../../binding";
-import { holdsLoadedAddress, loadedAddress, loadedDayDestination, sameDayDestination, selectedJournalDay, type DayDestination } from "../dayDestination";
+import { holdsLoadedAddress, loadedAddress, loadedDayDestination, selectedJournalDay, type DayDestination } from "../dayDestination";
 import { graphMeta } from "../../graphSession";
 import { ShareReceipt, type ShareInboxListing } from "../../nativeTineLinks";
 type ShareAppend = Awaited<ReturnType<ShareInboxListing["appendToDay"]>>;
 import type { ShareContent, ShareRecovery } from "../../interface/ipc.gen";
+import { msg } from "../../i18n";
 import { journalClock, journalTitle } from "../../journal";
 import { assetFileName, assetMarkdown } from "../../media";
 import { bindingOwner, readOwned, writeOwned, type WriteOwner } from "../../owned";
@@ -30,7 +31,7 @@ export function installShareReveal(handler: (day: DayDestination, block: string)
 function shareWritten(ids: readonly string[] = [], reveal?: { day: DayDestination; owner: WriteOwner }): ShareAppend {
   const block = ids[0];
   const receipt = new ShareReceipt(() => { if (block && reveal?.owner()) shareReveal?.(reveal.day, block); });
-  return { kind: "written", message: "share-ingest-captured", receipt, reveal: !!reveal };
+  return { kind: "written", message: msg("share-ingest-captured"), receipt, reveal: !!reveal };
 }
 
 /** Project one native listing to intake. Recovery lives for that pass, keyed
@@ -59,7 +60,7 @@ export async function listShareIntake(
   };
 }
 
-const retry = { kind: "pending", message: "share-ingest-shared-item-retry" } as const;
+const retry = { kind: "pending", message: msg("share-ingest-shared-item-retry") } as const;
 const elsewhere = { kind: "pending", message: null } as const;
 const stale = { kind: "refused", message: null } as const;
 
@@ -93,21 +94,21 @@ function basename(path: string): string {
   return path.split(/[\\/]/).pop() ?? "";
 }
 
-/** Import the item's files into the bound graph and shape its block (OG
+/** Import the item's files into the bound graph, unless `imported` names them, and shape its block (OG
  * transcription in shareShape.ts). */
-async function shape(item: ShareContent, day: string, live: () => boolean, page?: PageRead): Promise<{ markdown: string | null; assets: string[] } | "stale"> {
+async function shape(item: ShareContent, day: string, live: () => boolean, imported: readonly string[], page?: PageRead): Promise<{ markdown: string | null; assets: string[] } | "stale"> {
   const owner = bindingOwner(live);
   const format = page ? page.format ?? "md" : formatForPage(day);
   const pagePath = page ? page.id : loadedPage(day)?.id;
   const names: string[] = [];
   const links: string[] = [];
-  for (const resource of item.resources) {
+  for (const [i, resource] of item.resources.entries()) {
     const label = resource.name || basename(resource.path) || undefined;
-    const imported = await writeOwned(owner, trackAssetWrite(
+    const asset = imported[i] ? { kind: "current" as const, value: imported[i] } : await writeOwned(owner, trackAssetWrite(
       backend().importAsset(resource.path, assetFileName(label), backend().graphBindingGeneration())));
-    if (imported.kind === "stale") return "stale";
-    names.push(imported.value);
-    links.push(assetMarkdown(imported.value, { label, pagePath, format }));
+    if (asset.kind === "stale") return "stale";
+    names.push(asset.value);
+    links.push(assetMarkdown(asset.value, { label, pagePath, format }));
   }
   const meta = graphMeta();
   const content = shapeShare({ source: item.source, text: item.text, title: item.title, url: item.url, assets: links }, {
@@ -122,17 +123,19 @@ async function shape(item: ShareContent, day: string, live: () => boolean, page?
 
 /** Append one inbox operation's text and attachments to its frozen day and
  *  record the result through the existing inbox protocol. One day lookup on a
- *  new append or a replay that needs selection, and none on a written replay.
- *  An unavailable or changed selection keeps the item pending. Transport
- *  failures reject with their original error. */
+ *  new append (two with attachments) or a replay, one more for each change of
+ *  the page meanwhile, none on a written replay. The item lands in the file that
+ *  is its day when it is appended. An unavailable day, or one two files hold,
+ *  keeps the item pending. Transport failures reject with their original error. */
 async function appendToDay(
   id: string, content: ShareContent, prior: ShareRecovery | null, inbox: ShareRecoveryStore, owner: WriteOwner,
 ): Promise<ShareAppend> {
   const graph = graphMeta()?.root;
   if (!graph) return stale;
   const reveal = !prior && content.source === "android";
-  let prepared = prior;
-  if (!prepared) {
+  let prepared: ShareRecovery;
+  if (prior) prepared = prior;
+  else {
     const { at, day: ordinal } = journalClock.select();
     prepared = { graph, day: journalTitle(at), markdown: null, assets: [], armed: null, written: false, ordinal };
     await inbox.prepare(id, prepared);
@@ -144,20 +147,48 @@ async function appendToDay(
   if (mine?.watch?.proved) return acknowledge(inbox, id, prepared, mine);
 
   const nativeOwner = bindingOwner(owner);
-  let selected: ReturnType<typeof selectedJournalDay> = null;
-  if (prepared.ordinal !== undefined) {
-    const read = await readOwned(nativeOwner, backend().journalDay(prepared.ordinal));
-    if (read.kind === "stale") return stale;
-    selected = selectedJournalDay(read.value);
-    if (!selected) return retry;
-    if (prepared.destination) {
-      if (!sameDayDestination(prepared.destination, selected.target)) return retry;
-    } else {
-      prepared = { ...prepared, destination: { path: selected.target.path, proposed: selected.target.proposed } };
-      await inbox.prepare(id, prepared);
-      if (!owner()) return stale;
+  const { ordinal } = prepared;
+  // The day's owner answers which file is the day now, again after importing the
+  // item's files, which can take long. The recorded path is only asked whether it
+  // still holds the day too: then two files do, and the user must pick.
+  // All of it is the read a write admits: a page that changes meanwhile asks again.
+  const dayOf = async (): Promise<ReturnType<typeof selectedJournalDay> | ShareAppend> => {
+    let selected: ReturnType<typeof selectedJournalDay> = null;
+    if (ordinal !== undefined) {
+      const read = await readOwned(nativeOwner, backend().journalDay(ordinal));
+      if (read.kind === "stale") return stale;
+      selected = selectedJournalDay(read.value);
+      if (!selected) return retry;
+      const { path, proposed } = selected.target;
+      const chosen: ShareRecovery["destination"] = prepared.destination;
+      if (chosen && chosen.path !== path) {
+        const other = await readOwned(nativeOwner, backend().getPageByPath(chosen.path));
+        if (other.kind === "stale") return stale;
+        if (other.value?.day === ordinal) return { kind: "pending", message: msg("share-ingest-two-day-files", { first: chosen.path, second: path }) };
+      }
+      if (chosen?.path !== path || chosen.proposed !== proposed) {
+        // The shaped text is spelled for one file's format and place.
+        prepared = { ...prepared, destination: { path, proposed }, ...(chosen && chosen.path !== path ? { markdown: null } : {}) };
+        await inbox.prepare(id, prepared);
+        if (!owner()) return stale;
+      }
     }
-  }
+    if (mine || prepared.markdown !== null) return selected;
+    // 2. Import and shape once; recorded before any append.
+    const shaped = await shape(content, prepared.day, owner, prepared.assets, selected?.page);
+    if (shaped === "stale") return stale;
+    // Nothing to write (a template that drops every field): keep the item.
+    if (shaped.markdown === null) return retry;
+    prepared = { ...prepared, markdown: shaped.markdown, assets: shaped.assets };
+    await inbox.prepare(id, prepared);
+    if (!owner()) return stale;
+    return shaped.assets.length ? dayOf() : selected;
+  };
+  const admission = await admitRead(nativeOwner, dayOf, day => day && "target" in day && !mine ? [day.page.name] : [],
+    day => ({ day, target: day && "target" in day && !mine ? admitSelectedJournalDay(day, "Nothing was captured into it.") : null }));
+  if (admission.kind === "stale") return stale;
+  const { day: selected, target } = admission.value;
+  if (selected && "kind" in selected) return selected;
   if (mine) {
     const page = adoptAdmittedPath(mine);
     if (!holdsLoadedAddress(page, mine.path)
@@ -167,16 +198,6 @@ async function appendToDay(
     const flushed = await writeOwned(owner, flushPage(mine.day));
     if (flushed.kind === "stale") return stale;
     return mine.watch?.proved ? acknowledge(inbox, id, prepared, mine) : retry;
-  }
-  if (prepared.markdown === null) {
-    // 2. Import and shape once; recorded before any append.
-    const shaped = await shape(content, prepared.day, owner, selected?.page);
-    if (shaped === "stale") return stale;
-    // Nothing to write (a template that drops every field): keep the item.
-    if (shaped.markdown === null) return retry;
-    prepared = { ...prepared, markdown: shaped.markdown, assets: shaped.assets };
-    await inbox.prepare(id, prepared);
-    if (!owner()) return stale;
   }
   // 3. Arm inside the admitted read, then append into exactly the recorded day.
   const record = prepared;
@@ -194,13 +215,8 @@ async function appendToDay(
   };
   let append: Promise<boolean>;
   if (selected) {
-    const selection = selected;
-    const admission = await admitRead(nativeOwner, () => Promise.resolve(selection), ({ page }) => [page.name],
-      day => admitSelectedJournalDay(day, "Nothing was captured into it."));
-    if (admission.kind === "stale") return stale;
-    if (!admission.value) return retry;
-    const { name } = admission.value;
-    append = appendToSelectedJournalDay(admission.value, markdown, arm, ids => inserted(ids, name));
+    if (!target) return retry;
+    append = appendToSelectedJournalDay(target, markdown, arm, ids => inserted(ids, target.name));
   } else {
     append = appendToJournalDay(record.day, markdown, arm, ids => inserted(ids, record.day));
   }

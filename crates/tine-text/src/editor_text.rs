@@ -441,7 +441,10 @@ fn join_properties(
         if let Some(joined) = join_into_visible_group(visible, hidden, regions) {
             return Ok(joined);
         }
-        return Ok(markdown_property_without_group(visible, hidden));
+        if visible.is_empty() {
+            return Ok(hidden.to_string());
+        }
+        return Ok(regions.reattach_properties(visible, hidden));
     }
     regions.reattach_org_properties(visible, hidden)
 }
@@ -838,19 +841,6 @@ fn join_into_visible_group(visible: &str, hidden: &str, regions: &BlockRegions) 
         return Some(visible.to_string());
     }
     append_in_markdown_group(visible, hidden, regions, region)
-}
-
-fn markdown_property_without_group(visible: &str, hidden: &str) -> String {
-    // A final quote would swallow appended metadata as its lazy continuation.
-    if let Some(start) = crate::swallowed_rows::quote_tail(visible).and_then(|t| t.start) {
-        let hidden = hidden.strip_suffix('\r').unwrap_or(hidden);
-        return format!("{}{hidden}\n{}", &visible[..start], &visible[start..]);
-    }
-    if visible.is_empty() {
-        hidden.to_string()
-    } else {
-        format!("{visible}\n{hidden}")
-    }
 }
 
 fn append_in_markdown_group(

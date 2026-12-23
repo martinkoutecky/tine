@@ -1,5 +1,5 @@
 use crate::claims::{text_lookup, Claims, PhysicalClaims};
-use crate::identity::{Day, FileId, PageEntry, PageId, PageKind};
+use crate::identity::{FileId, PageEntry, PageId, PageKind};
 use crate::name_claims::OrdinaryClaims;
 use crate::target::Inventory;
 use crate::AliasClaims;
@@ -8,7 +8,6 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tine_base::format::Format;
-use tine_base::key_fold::page_key;
 use tine_config::{Config, FileNameFormat};
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
@@ -383,61 +382,6 @@ pub enum ResolvedWire {
     Unknown,
 }
 
-/// What written text opens: the identity (`day:<n>` or `page:<key>`), the
-/// file or proposed path, the shown title, the kind and the day.
-#[derive(Debug, PartialEq, Eq)]
-#[non_exhaustive]
-pub struct WrittenTarget {
-    pub identity: String,
-    pub existing: bool,
-    pub path: PageId,
-    pub title: String,
-    pub kind: PageKind,
-    pub day: Option<i64>,
-}
-
-fn resolve_written(claims: &Claims, text: &str) -> WrittenTarget {
-    #[cfg(feature = "test-faults")]
-    tine_base::cost_counters::written_name_request();
-    let lookup = text_lookup(claims.format(), text, None);
-    let target = Inventory::new(claims).resolve_lookup(&lookup, text, lookup.day.is_some());
-    let opened = target.opened_entry(claims);
-    let title = opened
-        .map(|e| e.name.as_str())
-        .or_else(|| target.proposal().map(|p| p.name()))
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| crate::PageKey::trim(text))
-        .to_owned();
-    let kind = opened
-        .map(|e| e.kind)
-        .or_else(|| target.proposal().map(|p| p.kind()))
-        .unwrap_or_else(|| PageKind::from_journal(target.day().is_some()));
-    let day = if target.file().is_some() {
-        opened.and_then(|e| e.date_key)
-    } else {
-        target
-            .proposal()
-            .and_then(|p| p.day())
-            .or_else(|| target.day())
-            .map(Day::ordinal)
-    };
-    let identity = day.map_or_else(
-        || format!("page:{}", page_key(&title)),
-        |d| format!("day:{d}"),
-    );
-    WrittenTarget {
-        identity,
-        existing: target.is_existing() || target.is_alias(),
-        path: target
-            .file_or_proposed_path()
-            .cloned()
-            .expect("written target always has a file or proposal"),
-        title,
-        kind,
-        day,
-    }
-}
-
 /// A window's copy of one binding, with a high-water mark for gap recovery.
 pub struct NameIndex {
     binding: u64,
@@ -453,9 +397,9 @@ pub enum Install {
 }
 
 impl NameIndex {
-    /// The held snapshot's answer to written text; `None` before a snapshot.
-    pub fn resolve_written(&self, text: &str) -> Option<WrittenTarget> {
-        Some(resolve_written(self.claims.as_ref()?, text))
+    /// [`Inventory::identity`] over the held snapshot; `None` before a snapshot.
+    pub fn identity(&self, name: &str) -> Option<String> {
+        Some(Inventory::new(self.claims.as_ref()?).identity(name))
     }
 
     pub fn new(binding: u64) -> Self {

@@ -301,10 +301,11 @@ export function disposeWorkspaceWindow(id: string, reason: WorkspaceCloseReason)
   entry.disposed = true;
   live.delete(id);
   // End an edit typed in this window first: blurring its editor lets the
-  // textarea's own handler commit the final buffer into the shared model.
+  // editor's own handler commit the final buffer into the shared model. Text
+  // that commit refuses stays unsaved work (`untakenTexts`) after the window.
   const doc = entry.popup && !entry.popup.closed ? entry.popup.document : null;
   const active = doc?.activeElement;
-  const editing = !!doc?.querySelector("textarea.block-editor");
+  const editing = !!doc?.querySelector('textarea.block-editor, [data-block-editor="cm6"]');
   if (isHTMLElementNode(active)) { try { active.blur(); } catch { /* closing */ } }
   if (editing) endEdit("blur");
   for (const stop of entry.teardown.splice(0).reverse()) {

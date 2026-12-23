@@ -247,7 +247,7 @@ describe("reference page headers follow the gesture contract (GH #207)", () => {
 
 describe("sidebar rows suppress the middle-mousedown default (GH #207)", () => {
   it("favorites row and journals row suppress autoscroll up front", () => {
-    setFavorites([{ name: "Fav One", kind: "page" }]);
+    setFavorites(["Fav One"]);
     const m = mount(() => <Sidebar />);
     try {
       const fav = m.root.querySelector<HTMLElement>("#sidebar-favorites-list .nav-page")!;

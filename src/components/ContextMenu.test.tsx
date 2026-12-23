@@ -403,7 +403,7 @@ describe("BlockMenu — convert an outline into a grid (Show children as →)", 
       await vi.waitFor(() => expect(toasts().some((t) => t.message === "Deleted “pages/笔记集/P.md”")).toBe(true));
       expect(loadedPage("P")).toBeUndefined();
       // The name lives on in pages/P.md, so its favorite stays.
-      expect(isFavorite("P", "page")).toBe(true);
+      expect(isFavorite("P")).toBe(true);
       // Without a twin, the same menu deletes by name.
       setConflictInventory({ sync_conflicts: [], vcs_markers: [], queue: [] });
       // The remaining file loads as every page load does (upsertPage), which lifts the delete's tombstone.
@@ -687,6 +687,7 @@ describe("BlockMenu — convert an outline into a grid (Show children as →)", 
 
   it("exposes stable semantic page actions and focuses the first item", async () => {
     load();
+    vi.spyOn(nameIndex, "namesArrived").mockReturnValue(true); // before, no favorite action
     const trigger = document.createElement("button");
     trigger.dataset.pageActionsTrigger = "";
     document.body.appendChild(trigger);
@@ -871,6 +872,7 @@ describe("BlockMenu — convert an outline into a grid (Show children as →)", 
 
   it("preserves mutable/read-only page and journal action availability", async () => {
     load(true);
+    vi.spyOn(nameIndex, "namesArrived").mockReturnValue(true); // before, no favorite action
     const dispose = mount(() => <ContextMenu />);
     const ids = () => [...document.querySelectorAll<HTMLElement>("[data-page-action-id]")]
       .map((item) => item.dataset.pageActionId);

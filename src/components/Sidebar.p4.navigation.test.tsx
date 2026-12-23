@@ -117,7 +117,7 @@ describe("GH #161 successful left-navigation boundary", () => {
       }),
     };
 
-    setFavorites([{ name: "Favorite same page", kind: "page" }]);
+    setFavorites(["Favorite same page"]);
     setRecentPages([{ name: "Recent destination", kind: "page" }]);
     const completion = vi.fn(completeActiveLeftNavigation);
     const root = document.createElement("div");

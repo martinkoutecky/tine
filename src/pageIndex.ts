@@ -306,8 +306,7 @@ function ensureInstalled() {
       return current.names = names;
     };
     // The reference-only pages All pages lists (D-20261102-CM4 CM-REFONLY):
-    // the backend's absent entities (a live journal may carry a safe opening
-    // spelling beside an ordinary same-title file), with
+    // the backend's absent entities, with
     // their supplied kind and day, less what OG's `get-all-pages`
     // drops (built-in pages, UUID names, drawings) by the Rust answer
     // (`hidden_from_all_pages`; CM step 2 batches 5 and 8). A patch that
@@ -319,7 +318,7 @@ function ensureInstalled() {
       if (current.refsCurrent) return current.refs!;
       const rows: PageEntry[] = [];
       for (const entry of orderedEntries(current)) {
-        if (entry.target.kind !== "absent" || (entry.link && (!entry.is_journal || entry.link.kind !== "journal")) || hidden_from_all_pages(entry.name)) continue;
+        if (entry.target.kind !== "absent" || entry.link || hidden_from_all_pages(entry.name)) continue;
         rows.push({ name: entry.name, kind: entry.is_journal ? "journal" : "page", date_key: entry.day, path: "" });
       }
       current.refsCurrent = true;

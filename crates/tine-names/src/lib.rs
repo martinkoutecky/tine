@@ -100,7 +100,6 @@ pub use identity::{
 pub use key_fold::fold_file_name;
 pub use name_publication::{
     Install, NameDelta, NameDestination, NameEdits, NameIndex, NameSnapshot, ResolvedWire,
-    WrittenTarget,
 };
 pub use real_page_names::{RealPageNames, RealPageOwners};
 pub use target::{

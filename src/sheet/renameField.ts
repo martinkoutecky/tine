@@ -101,8 +101,10 @@ const sameField = (a: string, b: string): boolean => identityOf(a) === identityO
 
 /** The located lines, reduced as the core projects them, are the block's properties. */
 function agreesWithFacets(located: readonly PropertyOccurrence[], pairs: RenameSource["recognizedProperties"]): boolean {
-  const lines = propertiesByIdentity(located.map(({ key, value }) => [key, value] as const));
-  const fields = propertiesByIdentity(pairs);
+  // Which of several ids a block shows is the core's answer, not the last line.
+  const named = (rows: readonly (readonly [string, string])[]) => propertiesByIdentity(rows.filter(([key]) => !sameField(key, "id")));
+  const lines = named(located.map(({ key, value }) => [key, value] as const));
+  const fields = named(pairs);
   return lines.size === fields.size && [...lines].every(([field, [, value]]) => fields.get(field)?.[1].trim() === value.trim());
 }
 
@@ -115,11 +117,12 @@ function recognizedOccurrences(source: RenameSource): readonly PropertyOccurrenc
 }
 
 function replaceAll(raw: string, replacements: readonly Replacement[]): string {
-  let out = raw;
-  for (const replacement of [...replacements].sort((a, b) => b.start - a.start)) {
-    out = out.slice(0, replacement.start) + replacement.value + out.slice(replacement.end);
+  let out = "", at = 0;
+  for (const { start, end, value } of [...replacements].sort((a, b) => a.start - b.start)) {
+    out += raw.slice(at, start) + value;
+    at = end;
   }
-  return out;
+  return out + raw.slice(at);
 }
 
 /** `raw` with every line of the field renamed: a field written twice stays one field. */

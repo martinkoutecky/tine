@@ -1113,6 +1113,7 @@ pub fn tine_names::Inventory<'g>::deletion(&self, &tine_names::target::Deletion<
 pub fn tine_names::Inventory<'g>::destination(&self, &tine_names::target::Operation<'_>) -> core::result::Result<tine_names::target::Target, tine_names::target::Refusal>
 pub fn tine_names::Inventory<'g>::files_at_or_under<'a>(&self, impl core::iter::traits::collect::IntoIterator<Item = &'a tine_names::identity::PageEntry>, &str) -> alloc::vec::Vec<tine_names::target::Row>
 pub fn tine_names::Inventory<'g>::full_row(&self, tine_names::target::Subject<'g>) -> tine_names::target::Row
+pub fn tine_names::Inventory<'g>::identity(&self, &str) -> alloc::string::String
 pub fn tine_names::Inventory<'g>::is_vacant(&self, &tine_names::target::Proposal) -> bool
 pub fn tine_names::Inventory<'g>::link_destination(&self, &str) -> tine_names::target::LinkDestination
 pub fn tine_names::Inventory<'g>::new(&'g tine_names::Claims) -> Self
@@ -1568,6 +1569,7 @@ pub fn tine_names::Inventory<'g>::deletion(&self, &tine_names::target::Deletion<
 pub fn tine_names::Inventory<'g>::destination(&self, &tine_names::target::Operation<'_>) -> core::result::Result<tine_names::target::Target, tine_names::target::Refusal>
 pub fn tine_names::Inventory<'g>::files_at_or_under<'a>(&self, impl core::iter::traits::collect::IntoIterator<Item = &'a tine_names::identity::PageEntry>, &str) -> alloc::vec::Vec<tine_names::target::Row>
 pub fn tine_names::Inventory<'g>::full_row(&self, tine_names::target::Subject<'g>) -> tine_names::target::Row
+pub fn tine_names::Inventory<'g>::identity(&self, &str) -> alloc::string::String
 pub fn tine_names::Inventory<'g>::is_vacant(&self, &tine_names::target::Proposal) -> bool
 pub fn tine_names::Inventory<'g>::link_destination(&self, &str) -> tine_names::target::LinkDestination
 pub fn tine_names::Inventory<'g>::new(&'g tine_names::Claims) -> Self
@@ -1640,10 +1642,10 @@ pub fn tine_names::NameEdits::deserialize<__D>(__D) -> core::result::Result<Self
 pub struct tine_names::NameIndex
 impl tine_names::NameIndex
 pub fn tine_names::NameIndex::apply(&mut self, tine_names::NameDelta) -> tine_names::Install
+pub fn tine_names::NameIndex::identity(&self, &str) -> core::option::Option<alloc::string::String>
 pub fn tine_names::NameIndex::load(&mut self, tine_names::NameSnapshot) -> tine_names::Install
 pub fn tine_names::NameIndex::new(u64) -> Self
 pub fn tine_names::NameIndex::resolve(&self, &str, bool) -> tine_names::ResolvedWire
-pub fn tine_names::NameIndex::resolve_written(&self, &str) -> core::option::Option<tine_names::WrittenTarget>
 pub struct tine_names::NameSnapshot
 impl serde_core::ser::Serialize for tine_names::NameSnapshot
 pub fn tine_names::NameSnapshot::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
@@ -1854,19 +1856,6 @@ pub fn tine_names::target::Target::eq(&self, &tine_names::target::Target) -> boo
 impl core::fmt::Debug for tine_names::target::Target
 pub fn tine_names::target::Target::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_names::target::Target
-#[non_exhaustive] pub struct tine_names::WrittenTarget
-pub tine_names::WrittenTarget::day: core::option::Option<i64>
-pub tine_names::WrittenTarget::existing: bool
-pub tine_names::WrittenTarget::identity: alloc::string::String
-pub tine_names::WrittenTarget::kind: tine_names::identity::PageKind
-pub tine_names::WrittenTarget::path: tine_names::identity::PageId
-pub tine_names::WrittenTarget::title: alloc::string::String
-impl core::cmp::Eq for tine_names::WrittenTarget
-impl core::cmp::PartialEq for tine_names::WrittenTarget
-pub fn tine_names::WrittenTarget::eq(&self, &tine_names::WrittenTarget) -> bool
-impl core::fmt::Debug for tine_names::WrittenTarget
-pub fn tine_names::WrittenTarget::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for tine_names::WrittenTarget
 pub trait tine_names::IndexedEntries
 pub fn tine_names::IndexedEntries::by_day(&self, tine_names::identity::Day) -> core::option::Option<&tine_names::identity::PageEntry>
 pub fn tine_names::IndexedEntries::by_file(&self, &tine_names::identity::PageId) -> core::option::Option<&tine_names::identity::PageEntry>

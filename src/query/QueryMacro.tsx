@@ -890,7 +890,7 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
         const byKey: Record<string, string> = {};
         for (const [k, val] of b.properties ?? []) {
           props[k] = val;
-          byKey[columnKey(k)] ??= val;
+          byKey[columnKey(k)] = val;
         }
         return { page: g.page, kind: g.kind, path: g.path, format, text: authoredBlockExcerpt(b.raw, format), props, byKey };
       });

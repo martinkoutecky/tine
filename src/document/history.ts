@@ -1,7 +1,7 @@
 import { msg } from "../i18n";
 import { FeedPage, Node, doc, documentWriteCount, editPages, loadedPage, setDoc, hasLoadedIdentityCollision } from "./model";
 import { capturePages, markDirty as addDirty, persistTransfer, transferInProgress } from "./host/wiring";
-import { activatePageInstance, pageInstanceGeneration, pageInstanceGenerations } from "./instance";
+import { pageInstanceGeneration, pageInstanceGenerations } from "./instance";
 import { sidebar } from "./sidebar";
 import { type HistoryEditorContext, captureHistoryEditorContext, editingId, admitExit, prepareEditEntry, restoreHistoryEditorContext } from "./editorController";
 import { unwrap } from "solid-js/store";
@@ -181,16 +181,16 @@ export function invalidateUndoForPage(name: string) {
 
 /** Before installing a reshape of our own submission, make the first inverse
  * in each direction restore the previous tree. Earlier raw entries can then
- * run against their original keys. Never revive history from an eviction. */
+ * run against their original keys. The page stays the same instance: the blocks
+ * the save did not split keep their keys. Never revive history from an eviction. */
 export function reshapeHistory(name: string) {
-  const old = pageInstanceGeneration(name), next = activatePageInstance(name);
+  const instance = pageInstanceGeneration(name);
   for (const stack of [undoStack, redoStack]) {
     for (let i = stack.length - 1, protect = 1; i >= 0; i--) {
       const e = stack[i];
-      if (e.instances[name] !== old) continue;
+      if (e.instances[name] !== instance) continue;
       if (protect && e.kind === "raw") stack[i] = { ...snapEntry([name], e.preservedIds), context: e.context, replay: e };
       protect = 0;
-      e.instances[name] = next;
     }
   }
   lastUndoTag = null;

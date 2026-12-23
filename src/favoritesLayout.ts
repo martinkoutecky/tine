@@ -26,8 +26,6 @@ export interface FavNode {
   /** A block-reference row in the ordinary Favorites page; never config.edn. */
   blockId?: string;
   raw: string;
-  /** In-session kind of a favorite; on disk kind is re-derived from the name. */
-  kind?: PageKind;
   collapsed?: boolean;
   children: FavNode[];
 }
@@ -58,8 +56,7 @@ export function linkOnlyTarget(raw: string, format: Format = "md"): string | nul
 }
 export const blockFavoriteNode = (id: string): FavNode => ({ target: null, blockId: id, raw: `((${id}))`, children: [] });
 export const itemKind = (name: string): PageKind => writtenDestination(name).kind;
-export const favoriteNode = (name: string, kind?: PageKind): FavNode =>
-  ({ target: name, raw: `[[${name}]]`, ...(kind && kind !== itemKind(name) ? { kind } : {}), children: [] });
+export const favoriteNode = (name: string): FavNode => ({ target: name, raw: `[[${name}]]`, children: [] });
 export const labelNode = (name: string): FavNode => ({ target: null, raw: name, children: [] });
 
 export function layoutFromBlocks(roots: readonly BlockDto[], format: Format = "md"): FavLayout {
@@ -88,7 +85,7 @@ export const carriesArrangement = (layout: FavLayout) =>
 /** Flat membership in pre-order: what `:favorites` receives. */
 export function layoutMembers(layout: FavLayout): FavItem[] {
   return layout.flatMap((node) => [
-    ...(node.target ? [{ name: node.target, kind: node.kind ?? itemKind(node.target) }] : []),
+    ...(node.target ? [{ name: node.target, kind: itemKind(node.target) }] : []),
     ...layoutMembers(node.children),
   ]);
 }

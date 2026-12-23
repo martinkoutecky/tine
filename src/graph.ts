@@ -622,25 +622,17 @@ export async function renameOrMergePage(
   const perform = async (saveFirst?: string): Promise<Awaited<ReturnType<typeof renamePageOnDisk>> | "cancelled"> => {
     let applied: AppliedEdits | null = null;
     if (edits.length) {
-      const made = await applyHelperEdits(edits);
-      if ("refused" in made) {
-        if (owner() && made.refused === "unrestored") pushToast(msg("rename-helper-not-restored", { pages: edits.map((edit) => edit.page).join(", ") }), "error");
-        else if (owner()) pushToast(msg(made.refused === "changed" ? "rename-helper-page-changed" : "rename-helper-unsaved", { page: made.page }), "error");
-        return "cancelled";
-      }
-      applied = made;
+      applied = await applyHelperEdits(edits);
+      if (!applied) return "cancelled";
     }
-    const putBack = async () => {
-      if (applied && !(await applied.undo()) && owner()) pushToast(msg("rename-helper-not-restored", { pages: edits.map((edit) => edit.page).join(", ") }), "error");
-    };
     try {
       // The graph may have changed during the saves: no rename in another graph.
       if (!owner()) return "cancelled";
       const done = await renamePageOnDisk(from, name, target, into, onRefreshed, saveFirst);
-      if (done !== "renamed" && done !== "merged" && done !== "uncertain") await putBack();
+      if (done !== "renamed" && done !== "merged" && done !== "uncertain") await applied?.putBack();
       return done;
     } catch (error) {
-      await putBack();
+      await applied?.putBack();
       throw error;
     } finally {
       applied?.release(); // the helper's pages stay loaded through the request and its put-back
@@ -701,6 +693,14 @@ const [pendingJournalTemplate, showPending] = graphScopedSignal<string>();
 export { pendingJournalTemplate };
 clearOnBindingInvalidated(() => { today = undefined; journalTemplateFlight = null; });
 
+/** The template today's journal gets, or none: the one answer to "does this graph
+ * make a journal page by itself?". Without journals (`:feature/enable-journals?
+ * false`) no day is made, as in Logseq (`create-today-journal!`). */
+export function dailyTemplate(): string | null {
+  const meta = graphMeta();
+  return isPublishedExport() || meta?.enable_journals === false ? null : meta?.default_journal_template || null;
+}
+
 function templateDay(day: number): TemplateDay {
   if (today?.day !== day) { showPending(null); today = { day }; }
   return today;
@@ -708,7 +708,7 @@ function templateDay(day: number): TemplateDay {
 
 function templateOwnerCurrent(owner: JournalTemplateOwner): boolean {
   const meta = graphMeta();
-  return !!meta && meta.root === owner.root && meta.default_journal_template === owner.template
+  return !!meta && meta.root === owner.root && dailyTemplate() === owner.template
     && graphEpoch() === owner.epoch && localDayKey() === owner.day;
 }
 
@@ -760,8 +760,7 @@ function templateStop(day: TemplateDay, slot?: string): "ready" | "deferred" | n
 export async function ensureJournalTemplateForDay(
   date: Date = journalClock.now(),
 ): Promise<JournalTemplateEnsureResult> {
-  if (isPublishedExport()) return "ready";
-  const meta = graphMeta(), template = meta?.default_journal_template;
+  const meta = graphMeta(), template = dailyTemplate();
   if (!meta || !template) return "ready";
   const owner: JournalTemplateOwner = { root: meta.root, epoch: graphEpoch(), day: localDayKey(date), template };
   if (!templateOwnerCurrent(owner)) return "stale";
@@ -859,14 +858,14 @@ export async function ensureJournalTemplateForDay(
  * (GH #811), and retries once on "stale" while the same day stays eligible.
  * "reread", which a day gives once, is always followed. */
 export function requestDailyJournalTemplate(date?: Date, retried = false): void {
-  if (isPublishedExport() || !graphMeta()?.default_journal_template || backend().graphBindingGeneration() === 0) return;
+  if (!dailyTemplate() || backend().graphBindingGeneration() === 0) return;
   const target = date ?? journalClock.now(), day = localDayKey(target), epoch = graphEpoch();
   void ensureJournalTemplateForDay(target).then((ensured) => {
     if (typeof ensured === "object") {
       recordFeedReason("template-error", ensured.error);
       if (graphEpoch() === epoch) pushToast(msg("page-ui-journal-template-not-applied", { error: String(ensured.error) }), "error");
     } else if ((ensured === "reread" || (ensured === "stale" && !retried)) && graphEpoch() === epoch && localDayKey() === day
-        && !!graphMeta()?.default_journal_template && !templateDay(day).done) {
+        && !!dailyTemplate() && !templateDay(day).done) {
       requestDailyJournalTemplate(target, true);
     }
   });
@@ -878,13 +877,13 @@ export function installDailyJournalTemplate(): () => void {
   return createRoot((dispose) => {
     createEffect(() => {
       graphEpoch(); changed("templates");
-      if (graphMeta()?.default_journal_template) untrack(() => requestDailyJournalTemplate());
+      if (dailyTemplate()) untrack(() => requestDailyJournalTemplate());
     });
     onDayRollover(() => requestDailyJournalTemplate());
     let waiting = false;
     createEffect(() => {
       graphEpoch();
-      if (!graphMeta()?.default_journal_template || isPublishedExport()) { waiting = false; showPending(null); return; }
+      if (!dailyTemplate()) { waiting = false; showPending(null); return; }
       mainPages(); pendingJournalTemplate(); // a new day's page, or a lookup that ended, asks again
       const day = templateDay(localDayKey()), stop = templateStop(day);
       if (stop) waiting = stop === "deferred";

@@ -205,7 +205,7 @@ fn o8_after_a_merge_every_repeated_favorite_is_listed_once() {
 
 /// O8 (finish-17c, call C2917): "the first entry of each page or day it
 /// opens". A favorite stored under an alias and the page's own favorite are
-/// one entry after a merge, as the window's `favoriteKey` counts them; an
+/// one entry after a merge, as the window counts them (`Inventory::identity`); an
 /// alias of the merged-away page opens the survivor afterwards.
 #[test]
 fn o8_after_a_merge_an_alias_spelling_and_its_page_are_one_entry() {

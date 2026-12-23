@@ -82,7 +82,7 @@ export function registerRouteState<K extends Route["kind"], P = unknown>(kind: K
 export function routeStateHandler<K extends Route["kind"]>(kind: K): RouteStateHandler<Extract<Route, { kind: K }>, any> | undefined { return routeStateHandlers[kind]; }
 export type ExternalPdfRead = (signal: AbortSignal) => Promise<Uint8Array>;
 export type NavigationNotice =
-  | { readonly kind: "reveal-block"; readonly blockId: string } | { readonly kind: "pane-focus-changed"; readonly paneId: string }
+  | { readonly kind: "reveal-block"; readonly blockId: string; readonly view?: Element | null; readonly drawn?: boolean } | { readonly kind: "pane-focus-changed"; readonly paneId: string }
   | { readonly kind: "pane-pointerdown" } | { readonly kind: "authorize-external-pdf"; readonly viewId: string; readonly filename: string; readonly read: ExternalPdfRead };
 const navigationListeners: ((notice: NavigationNotice) => void)[] = [];
 export function onNavigationNotice(listener: (notice: NavigationNotice) => void): () => void {

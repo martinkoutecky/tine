@@ -58,12 +58,10 @@ function startDrag(from: number, event: PointerEvent) {
     { touchHold: true });
 }
 
-/** The favorites tree. `targetName` is used only for the active highlight;
- *  `open` receives the favorite's stored name. Click opens, shift-click opens
+/** The favorites tree. `isActive` and `open` receive the favorite's stored name. Click opens, shift-click opens
  *  in the right sidebar, middle-click opens a new tab. */
 export function SidebarFavorites(props: {
   isActive: (name: string) => boolean;
-  targetName: (name: string, kind: PageKind) => string;
   open: (name: string, kind: PageKind, where: Exclude<Where, "tab"> | "context", point?: { x: number; y: number }) => void;
   onActiveNavigationComplete?: () => void;
 }): JSX.Element {
@@ -104,7 +102,7 @@ export function SidebarFavorites(props: {
                 aria-label={t("sidebar-favorites-delete-group", { groupName: String(row.node.raw) })} onClick={() => deleteFavoriteGroup(row.path)}>×</button>
             </div>
           );
-          const kind = row.node.kind ?? itemKind(name ?? "");
+          const kind = itemKind(name ?? "");
           const title = () => row.node.blockId ? (source()?.blocks[0] ? authoredBlockExcerpt(source()!.blocks[0].raw, formatForPage(source()!.page)) : row.node.blockId) : name!;
           const open = (where: Exclude<Where, "tab"> | "context", point?: { x: number; y: number }) => {
             if (!row.node.blockId) { props.open(name!, kind, where, point); return; }
@@ -117,7 +115,7 @@ export function SidebarFavorites(props: {
             else openAt(route, where);
           };
           return (
-            <div class="nav-page" data-row-index={i()} classList={{ active: name !== null && props.isActive(props.targetName(name, kind)), ...rowClass() }}
+            <div class="nav-page" data-row-index={i()} classList={{ active: name !== null && props.isActive(name), ...rowClass() }}
               style={style()}
               onPointerDown={(e) => startDrag(i(), e)}
               onMouseDown={linkMouseDown}

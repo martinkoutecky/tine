@@ -4,7 +4,7 @@
 use crate::block_regions::{raw_range, trimmed_range, BlockRegions, Property, Range};
 use crate::block_text::Coords;
 use crate::property_keys::same_field;
-use crate::{BlockText, Format, Positions};
+use crate::{BlockText, Positions};
 use lsdoc::ast::{Block, Inline};
 
 /// Built-in metadata rows that mldoc folds into a final quote's lazy
@@ -74,7 +74,7 @@ pub(crate) fn visit_author_facet<'a>(
     }
 }
 
-fn final_quote(blocks: &[Block]) -> Option<&Block> {
+pub(crate) fn final_quote(blocks: &[Block]) -> Option<&Block> {
     blocks
         .iter()
         .rfind(|b| !matches!(b, Block::Properties { .. }))
@@ -124,51 +124,6 @@ fn tail_rows(raw: &str, blocks: &[Block], positions: Positions) -> Vec<(Range, R
         .unwrap_or_default()
 }
 
-/// How a Markdown block relates to quotes (GH #721 follow-up F1/F3). Writers use
-/// it to place metadata BEFORE a quote, where the parser accepts it: a row
-/// appended after a final quote is its lazy continuation, and a row put after
-/// the first line of a titleless block lands inside that quote (the window's
-/// `joinProps` #684 placement and OG's `insert-property`, which prepends to a
-/// titleless quote, agree).
-pub(crate) struct QuoteTail {
-    /// Start of the line the final quote opens on, when the block's last
-    /// non-property node is a quote.
-    pub start: Option<usize>,
-    /// Start of the line the block's FIRST non-property node opens on, when that
-    /// node is itself a quote: the block has no title, its first line is quoted.
-    pub titleless: Option<usize>,
-}
-
-fn parse_quoted(raw: &str) -> Option<BlockText> {
-    raw.contains('>')
-        .then(|| BlockText::titled(raw, Format::Markdown))
-}
-
-pub(crate) fn quote_tail(raw: &str) -> Option<QuoteTail> {
-    let text = parse_quoted(raw)?;
-    let (blocks, at) = (text.tree(), text.positions());
-    let line_start = |at: usize| raw[..at].rfind('\n').map_or(0, |p| p + 1);
-    let coords = Coords::Block(at);
-    let quote_line = |b: &Block| match b {
-        Block::Quote { span, .. } => raw_range(raw, span, coords).map(|r| line_start(r.0)),
-        _ => None,
-    };
-    // The header bullet of a titleless block carries no title text, marker or priority.
-    let untitled = |b: &&Block| match b {
-        Block::Properties { .. } => true,
-        Block::Bullet {
-            inline,
-            marker: None,
-            priority: None,
-            ..
-        } => inline.is_empty(),
-        _ => false,
-    };
-    let titleless = blocks.iter().find(|b| !untitled(b)).and_then(quote_line);
-    let start = blocks.last().and_then(quote_line);
-    (start.is_some() || titleless.is_some()).then_some(QuoteTail { start, titleless })
-}
-
 /// Remove the swallowed rows' text from the render AST so they are not painted
 /// inside the quote (GH #721, #895). Source spans identify the start of the
 /// owned trailing run, including author values parsed as markup or hard breaks.
@@ -209,6 +164,7 @@ pub fn strip_swallowed_rows(raw: &str, text: &mut BlockText) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Format;
 
     #[test]
     fn quote_author_text_is_stripped_with_markup_and_hard_breaks() {
@@ -291,24 +247,12 @@ mod tests {
     }
 
     #[test]
-    fn quote_precheck_parses_only_when_gt_present() {
+    fn reading_a_swallowed_row_costs_one_parse() {
         let count = |f: &dyn Fn()| {
             crate::block::PARSES.with(|n| n.set(0));
             f();
             crate::block::PARSES.with(|n| n.replace(0))
         };
-        assert_eq!(
-            count(&|| {
-                let _ = quote_tail("Title\nbody\nowner:: x");
-            }),
-            0
-        );
-        assert_eq!(
-            count(&|| {
-                let _ = quote_tail("Title\n> quote");
-            }),
-            1
-        );
         assert_eq!(
             count(&|| {
                 let _ = crate::block_regions::parse("Title\nbody\nowner:: x", false);
@@ -322,7 +266,7 @@ mod tests {
             1
         );
         // Editing a swallowed fold row reuses BlockRegions' swallowed_region with no
-        // second parse for swallowed-row lookup (only parse + quote_tail + debug verify).
+        // second parse for swallowed-row lookup (only parse + debug verify).
         let regions = crate::block_regions::parse("Title\n> quote\ncollapsed:: true", false);
         assert_eq!(
             count(&|| {
@@ -338,20 +282,5 @@ mod tests {
             }),
             if cfg!(debug_assertions) { 1 } else { 0 }
         );
-    }
-
-    #[test]
-    fn single_gt_precheck_lives_only_in_swallowed_rows() {
-        fn prod(src: &str) -> &str {
-            src.split("\n#[cfg(test)]\nmod tests").next().unwrap()
-        }
-        let in_swallowed = prod(include_str!("swallowed_rows.rs"))
-            .matches("raw.contains('>')")
-            .count();
-        let in_regions = prod(include_str!("block_regions.rs"))
-            .matches("raw.contains('>')")
-            .count();
-        assert_eq!(in_swallowed, 1);
-        assert_eq!(in_regions, 0);
     }
 }

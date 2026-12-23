@@ -35,6 +35,7 @@ import {
   QuerySentence,
   QuerySheet,
   countConditions,
+  addsNothing,
   rawLeaves,
   stop,
   type AnchorPrompt,
@@ -736,7 +737,7 @@ export function QueryBuilder(props: {
     }
     const rootFilter = builderRoot(carried.filter);
     const sites = rawLeaves(rootFilter).filter(
-      (site) => site.leaf.diagnostic_kind === "not_applicable" && !site.disabled,
+      (site) => site.leaf.diagnostic_kind === "not_applicable" && !site.disabled && !addsNothing(carried, site.leaf),
     );
     setAnchorPrompt({
       anchor,

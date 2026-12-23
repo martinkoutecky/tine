@@ -20,8 +20,7 @@ import { changed, pageChangeKey } from "./changeKeys";
 import { seedGraphSignal, writeGraphSignal } from "./prefs/state";
 import { bindingOwner, readOwned, writeOwned } from "./owned";
 import { t } from "./i18n";
-import { canonicalDisplay } from "./names";
-import { parseJournalTitle } from "./journal";
+import { nameIdentity, namesArrived } from "./nameIndex";
 import { pageIdentityKey } from "./pageIdentity";
 import { pushToast } from "./toasts";
 import type { BlockDto, Format, PageDto, PageKind } from "./types";
@@ -109,26 +108,18 @@ const diskLayout = (page: PageDto) =>
   layoutFromBlocks(pageDoor().favoritesArrangementBlocks(page.blocks, page.format ?? "md"), page.format ?? "md");
 
 
-/** THE favorites identity: kind, then the day a journal names (Rust's
- *  `parse_written`), else the alias-resolved name folded like
- *  `tine_names::page_key`. Membership, arrangement and deletion all use it;
- *  a rename's merge asks the same of the names owner (`favorites_after_rename`). */
-export function favoriteKey(name: string, kind: PageKind): string {
-  const day = kind === "journal" ? parseJournalTitle(name)?.getTime() : undefined;
-  return `${kind}\0${day ?? pageIdentityKey(kind === "page" ? canonicalDisplay(name) : name)}`;
-}
-const nodeKey = (node: FavNode) => favoriteKey(node.target!, node.kind ?? itemKind(node.target!));
+/** A favorite is written text, as config.edn and the Favorites page store it.
+ *  Two are one when they open one thing (`nameIdentity`), as a rename's merge
+ *  counts them; so a page and a journal of one title are one favorite, the one
+ *  that text opens. One index per arrangement or name change. */
+const favoriteNames = createRoot(() => createMemo(() => new Set(favorites().map((f) => nameIdentity(f.name)))));
 
-/** Is this page (or journal) a favorite? True when a favorite of the same
- *  kind has the same `favoriteKey` (alias-resolved, folded name). Kind is part
- *  of the identity: a page and a journal with one title are two favorites. */
-export function isFavorite(name: string, kind: PageKind): boolean {
-  return isFavoriteKey(favoriteKey(name, kind));
-}
+/** Is this page a favorite, under any of its names? Undefined until the names tell: offer no toggle then. O(1) after the index. */
+export const isFavorite = (name: string): boolean | undefined => favoriteNames().has(nameIdentity(name)) || (namesArrived() ? false : undefined);
 
 /** Replace the arrangement with a flat membership list, without writing. */
-export function setFavorites(items: FavItem[]): void {
-  setLayout(items.map((item) => favoriteNode(item.name, item.kind)));
+export function setFavorites(names: readonly string[]): void {
+  setLayout(names.map(favoriteNode));
 }
 
 /** `base`: the page text of the tree the change was made on; the page is
@@ -140,22 +131,19 @@ function commit(next: FavLayout): void {
 /** The tree without the rows `hit` selects; their children move up. */
 const dropRows = (nodes: FavNode[], hit: (node: FavNode) => boolean): FavNode[] => nodes.flatMap((node) =>
   hit(node) ? dropRows(node.children, hit) : [{ ...node, children: dropRows(node.children, hit) }]);
-/** The tree without the favorite(s) matching `key`; their children move up. */
-const without = (nodes: FavNode[], key: string): FavNode[] =>
-  dropRows(nodes, (node) => node.target !== null && nodeKey(node) === key);
+/** The tree without the favorite(s) that open what `name` does; their children move up. */
+const without = (nodes: FavNode[], name: string): FavNode[] =>
+  dropRows(nodes, (node) => node.target !== null && nameIdentity(node.target) === nameIdentity(name));
 
-/** Every favorites mutator below (toggleFavorite, forgetDeletedFavorite,
+/** Every favorites mutator below (toggleFavorite, favoriteOfDeleted,
  *  and the arrangement edits) applies to the tree at once and returns before
  *  anything is saved; saves are queued in order (`persistArrangement`). Any
  *  failure rolls the tree back to the last saved one (if no newer change was
  *  made) and toasts "Could not save favorites.". */
 
-/** Add (at the end of the top level) or remove (its children move up) a
- *  favorite; `kind` defaults to "page", not the name's derived kind. */
-export function toggleFavorite(name: string, kind: PageKind = "page"): void {
-  const key = favoriteKey(name, kind);
-  if (isFavoriteKey(key)) commit(without(layout(), key));
-  else commit([...layout(), favoriteNode(name, kind)]);
+/** Add (at the end of the top level) or remove (its children move up) a favorite. */
+export function toggleFavorite(name: string): void {
+  commit(isFavorite(name) ? without(layout(), name) : [...layout(), favoriteNode(name)]);
 }
 
 /** Remove a block favorite (the block's durable id); a row's children move up,
@@ -164,14 +152,15 @@ export function unfavoriteBlock(id: string): void {
   if (isFavoriteBlock(id)) commit(dropRows(layout(), (node) => node.blockId === id));
 }
 
-/** A page or journal was deleted: drop exactly that kind's favorite. */
-export function forgetDeletedFavorite(name: string, kind: PageKind): void {
-  const key = favoriteKey(name, kind);
-  if (isFavoriteKey(key)) commit(without(layout(), key));
+/** A page or journal is about to be deleted: what drops its favorite once it is
+ *  gone, asked now because the delete changes what names open. Nothing goes when
+ *  the name opens a page of the other kind, which lives on. */
+export function favoriteOfDeleted(name: string, kind: PageKind): () => void {
+  const gone = itemKind(name) === kind ? favorites().filter((f) => nameIdentity(f.name) === nameIdentity(name)).map((f) => f.name) : [];
+  return () => { if (favorites().some((f) => gone.includes(f.name))) commit(dropRows(layout(), (node) => gone.includes(node.target!))); };
 }
-const isFavoriteKey = (key: string) => favorites().some((f) => favoriteKey(f.name, f.kind) === key);
 
-const showConfigList = () => setFavorites(configNames.map((name) => ({ name, kind: itemKind(name) })));
+const showConfigList = () => setFavorites(configNames);
 
 /** Adopt a freshly opened graph's favorites: config.edn's list until the page
  *  `page` names is read; if it exists, it decides. Nothing is written. */

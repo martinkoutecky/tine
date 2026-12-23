@@ -128,6 +128,7 @@ function openSwitcherKeepingSelection(opts: Parameters<typeof openSwitcher>[0]):
 }
 
 // Default command table. Editor command ids mirror OG Logseq where practical.
+let reloadWindow = () => window.location.reload();
 const COMMANDS: CommandDef[] = [
   // OG 6e7afa8eb uses Electron's native Quit menu role, not a shortcut-table
   // command. Tine additionally exposes app/quit for remapping. macOS keeps Cmd+Q
@@ -251,7 +252,7 @@ const COMMANDS: CommandDef[] = [
   // GH #797: the native webview reload (Ctrl/Cmd+R, F5) is consumed in the app
   // (see isWebviewReloadChord), so a stray key never reloads Tine.
   // This is the explicit way to reload, unbound; bind it here to get a reload key.
-  { id: "ui/reload-window", binding: "", label: msg("command-ui-reload-window"), scope: "global", available: () => activeWindowId() === MAIN_WINDOW_ID, run: () => window.location.reload(), global: true },
+  { id: "ui/reload-window", binding: "", label: msg("command-ui-reload-window"), scope: "global", available: () => activeWindowId() === MAIN_WINDOW_ID, run: () => reloadWindow(), global: true },
   { id: "ui/toggle-brackets", binding: "mod+c mod+b", label: msg("command-ui-toggle-brackets"), scope: "global", run: () => changeShowBrackets(!showBrackets()), global: true },
   { id: "ui/toggle-left-sidebar", binding: "t l", label: msg("command-ui-toggle-left-sidebar"), scope: "global", run: toggleSidebar },
   { id: "ui/toggle-right-sidebar", binding: "t r", label: msg("command-ui-toggle-right-sidebar"), scope: "global", run: toggleRightSidebar },
@@ -623,8 +624,10 @@ export interface Command {
 }
 
 /** Install the global shortcut handler, merging config overrides over defaults.
- *  A window without tabs says what `tab/close` does there. Returns a disposer. */
-export function installKeybindings(overrides: Record<string, ShortcutBinding> = {}, closeWindow?: () => void): () => void {
+ *  A window without tabs says what `tab/close` does there. `reload` is the app
+ *  window's guarded reload, which "Reload window" runs. Returns a disposer. */
+export function installKeybindings(overrides: Record<string, ShortcutBinding> = {}, closeWindow?: () => void, reload = reloadWindow): () => void {
+  reloadWindow = reload;
   overridesApplied = overrides;
   const builtIn = closeWindow ? COMMANDS.map(c => c.id === "tab/close" ? { ...c, run: closeWindow } : c) : COMMANDS;
   const allCommands = [...builtIn, ...pluginCommandDefs()];

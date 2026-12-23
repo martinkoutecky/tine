@@ -138,7 +138,7 @@ export function moveDayBlocks(day: string, page: string, stub: string, header?: 
   }
   const holds = putBack && (readPageProperty(day, putBack.key) ?? "").trim() === (putBack.after ?? "").trim();
   const persisted = commitOutlineChange(change, "move-day", [day, page], undefined, () => {
-    if (holds) pagePropertyEdit(day, putBack.key, putBack.before, plan.header ? doc.byId[plan.header] : null)?.();
+    if (holds) (pagePropertyEdit(day, putBack.key, putBack.before, plan.header ? doc.byId[plan.header] : null) || undefined)?.();
   });
   return { moved: ids.length, persisted };
 }

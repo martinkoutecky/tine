@@ -74,13 +74,14 @@ impl HomePage {
     const WELCOME: &'static str = "welcome to tine";
 
     /// A static site's welcome slug and the exported page keys its favorites
-    /// mark, out of the final public `slugs` (keyed by `page_key`).
+    /// open, out of the final public `slugs` (keyed by `page_key`).
     pub(crate) fn static_site<'a>(
         slugs: &'a HashMap<String, String>,
-        config: &Config,
+        graph: &WholeGraph,
     ) -> (Option<&'a String>, HashSet<&'a str>) {
-        let marks = config.publication_marks(|name| {
-            let key = tine_base::key_fold::FoldedKey::new(name);
+        let marks = graph.config().config.publication_marks(|name| {
+            let opened = graph.names().link_destination(name).name;
+            let key = tine_base::key_fold::FoldedKey::new(&opened);
             Some(slugs.get_key_value(key.as_str())?.0.as_str())
         });
         (slugs.get(Self::WELCOME), marks)

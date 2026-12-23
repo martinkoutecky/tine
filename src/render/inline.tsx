@@ -23,7 +23,7 @@ import { changed, changedAny, pageChangeKey } from "../changeKeys";
 import { pushToast } from "../toasts";
 import { outboundAnchorAttrs } from "./ExternalLink";
 import {
-  anchorDecision, filePathUrl, isSchemeLess, localTarget, mediaSource, webUrlPrefix, type MediaSource,
+  anchorDecision, filePathUrl, isSchemeLess, localTarget, mediaSource, webFileName, webUrlPrefix, type MediaSource,
 } from "../names";
 import { copyImageFromSrc } from "../copyImage";
 import { parseBlock, parserReady } from "../text/parse";
@@ -928,7 +928,7 @@ function MediaEmbed(props: {
   // is what `blobFallback()` above already exists to cover.
   const blob = () => readOr(blobResource, undefined, "inline audio asset");
   const src = () => blobFallback() || props.source?.web || blob();
-  const label = () => (rel() || props.source?.web || props.alt || "").split("/").pop() ?? "";
+  const label = () => !rel() && props.source?.web ? webFileName(props.source.web) : (rel() || props.alt || "").split("/").pop() ?? "";
   const open = (e: MouseEvent) => {
     e.stopPropagation();
     const r = rel();

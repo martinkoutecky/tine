@@ -93,11 +93,7 @@ function mount() {
 
 function mountFavorites() {
   seedFavorites(["Alpha", "Beta", "Gamma"]);
-  setFavorites([
-    { name: "Alpha", kind: "page" },
-    { name: "Beta", kind: "page" },
-    { name: "Gamma", kind: "page" },
-  ]);
+  setFavorites(["Alpha", "Beta", "Gamma"]);
   const { root, dispose } = mount();
   const rows = () => [...root.querySelectorAll<HTMLElement>("#sidebar-favorites-list .nav-page")];
   return { root, dispose, rows };

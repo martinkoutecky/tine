@@ -5,7 +5,7 @@ import { ReferenceDisclosure } from "../../components/ReferenceDisclosure";
 import { sectionOverride, setSectionOverride } from "../referenceSectionState";
 import { pageIdentityKey } from "../../pageIdentity";
 import { pageIcon } from "../../pageIconBatch";
-import { fromRow, namespaceAncestors, namespaceEntryRow, namespaceEntryTarget, namespaceTree, rowOpening, writtenDestination, type NamespaceNode } from "../../names";
+import { fromRow, namespaceAncestors, namespaceEntryRow, namespaceEntryTarget, namespaceTree, writtenDestination, type NamespaceNode } from "../../names";
 import { linkAuxClick, linkMouseDown, open, whereOf } from "../../navigation";
 import { allPageNames, comparePageListNames } from "../../pages";
 import { isNamespaceName, isNamespacePage } from "../../pageIndex";
@@ -26,7 +26,7 @@ import { shouldOpenTextContextMenu } from "../../actions";
  *  (GH #283), Alt → other pane (GH #438). `stop` keeps a row's own click
  *  handler from also firing. */
 export function nsLink(name: string, after?: () => void, stop = false, kind: PageKind = "page") {
-  const opening = () => { const o = rowOpening(name, kind); return fromRow({ name: o.name, pageKind: o.kind }); };
+  const opening = () => fromRow({ name, pageKind: kind });
   return {
     "data-ref": pageIdentityKey(name),
     onMouseDown: linkMouseDown,
@@ -72,11 +72,10 @@ export function NamespaceCrumb(props: { name: string }): JSX.Element {
 
 // --- Sidebar namespace tree -------------------------------------------------
 
-/** The typed page a tree row's actions target: the row's inventory kind, an
- *  absent day by its safe opening spelling (`entityOpening`). Every
+/** The typed page a tree row's actions target, by the row's inventory kind. Every
  *  namespace view's row menu, favorite and opening read it. */
 export function nsNodeTarget(node: NamespaceNode): { name: string; kind: PageKind } {
-  return rowOpening(node.full, node.kind ?? "page");
+  return { name: node.full, kind: node.kind ?? "page" };
 }
 
 const treeOfNames = new WeakMap<readonly string[], NamespaceNode[]>();

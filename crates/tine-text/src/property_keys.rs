@@ -90,7 +90,7 @@ const EDITABLE_UNPARSED_END: usize = 14;
 const RENDER_HIDDEN_EDITABLE_RANGE: std::ops::Range<usize> = 6..15;
 
 /// Keys stripped on block copy (`[0]`, R16 / OG `editor.cljs:1980`) and template apply (`[1]`).
-/// Matched ASCII case-insensitively (`custom_id` / `:CUSTOM_ID:` stripped; `custom-id` survives).
+/// Compared with [`same_field`]: `custom_id`, `:CUSTOM_ID:` and `custom-id` are one field.
 pub(crate) const STRIP_COPY_KEYS: [&[&str]; 2] = [
     &["id", "custom_id"],
     &["id", "custom_id", "template", "template-including-parent"],

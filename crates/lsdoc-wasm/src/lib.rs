@@ -300,7 +300,10 @@ pub fn authored_body_json(
     )
     .collect();
     let label = crumb_label(std::borrow::Cow::Borrowed(&lines[0]));
-    json(&(&lines, (label != lines[0]).then_some(label)))
+    // Where the first line stands in `raw`; none when it was put together from two parts.
+    let at = (lines[0].as_ptr() as usize).wrapping_sub(raw.as_ptr() as usize);
+    let at = (at < raw.len()).then_some(at);
+    json(&(&lines, (label != lines[0]).then_some(label), at))
 }
 
 /// Markdown page header (the parser's page properties, whether they are the
@@ -507,16 +510,13 @@ pub fn parse_block_bundle_json(raw: &str, is_org: bool, untitled: bool) -> Strin
         bundle.push_str(",\"own_numbered\":true");
     }
     let props_start = bundle.len();
-    block_text::visit_block_properties(&text, &regions, |key, value| {
+    block_text::visit_block_properties(&text, &regions, (raw, is_org), |key, value, start| {
         bundle.push_str(if bundle.len() == props_start {
-            ",\"properties\":[["
+            ",\"properties\":["
         } else {
-            ",["
+            ","
         });
-        bundle.push_str(&json(key));
-        bundle.push(',');
-        bundle.push_str(&json(value));
-        bundle.push(']');
+        bundle.push_str(&json(&(key, value, start)));
     });
     if bundle.len() != props_start {
         bundle.push(']');
@@ -569,101 +569,105 @@ pub fn with_own_numbered(raw: &str, is_org: bool, enabled: bool) -> Result<Strin
     editor_text::with_own_numbered(raw, is_org, enabled)
         .map_err(|_| JsValue::from_str("Structural edit refused: block cannot be parsed"))
 }
-/// The window's cached regions for exactly `raw`, as the structural editors take them.
+/// The window's cached regions for exactly `raw`, as the structural editors take them:
+/// everything an edit reads (`src/editor/rowDoors.test.ts`). Every field is named, so a
+/// new one is a decision here.
 fn regions_from_js(raw: &str, regions: &JsValue) -> Result<block_regions::BlockRegions, JsValue> {
-    use block_regions::{BlockRegions, Drawer, Planning, Property, Range};
+    use block_regions::{BlockRegions, Drawer, Header, Planning, Property, Range, TransientRegion};
     fn get(v: &JsValue, key: &str) -> JsValue {
         js_sys::Reflect::get(v, &JsValue::from_str(key)).unwrap_or(JsValue::UNDEFINED)
     }
     fn text(v: &JsValue, key: &str) -> String {
         get(v, key).as_string().unwrap_or_default()
     }
-    fn array(v: &JsValue, key: &str) -> js_sys::Array {
-        js_sys::Array::from(&get(v, key))
+    fn offset(raw: &str, v: &JsValue) -> Result<usize, JsValue> {
+        let at = v.as_f64().map(|at| at as usize);
+        at.filter(|at| raw.is_char_boundary(*at))
+            .ok_or_else(|| JsValue::from_str("Invalid region"))
     }
-    let range = |v: &JsValue| -> Result<Range, JsValue> {
+    fn range_of(raw: &str, v: &JsValue) -> Result<Range, JsValue> {
         let a = js_sys::Array::from(v);
-        let start = a
-            .get(0)
-            .as_f64()
-            .ok_or_else(|| JsValue::from_str("Invalid region"))? as usize;
-        let end = a
-            .get(1)
-            .as_f64()
-            .ok_or_else(|| JsValue::from_str("Invalid region"))? as usize;
-        if start > end
-            || end > raw.len()
-            || !raw.is_char_boundary(start)
-            || !raw.is_char_boundary(end)
-        {
+        let (start, end) = (offset(raw, &a.get(0))?, offset(raw, &a.get(1))?);
+        if start > end {
             return Err(JsValue::from_str("Invalid region"));
         }
         Ok(Range(start, end))
-    };
-    let mut r = BlockRegions::default();
-    r.quarantined = get(regions, "quarantined").as_bool().unwrap_or(true);
-    let headline_end = get(regions, "headline_end");
-    if !headline_end.is_null() && !headline_end.is_undefined() {
-        let at = headline_end.as_f64().map(|at| at as usize);
-        r.headline_end = Some(
-            at.filter(|&at| at <= raw.len() && raw.is_char_boundary(at))
-                .ok_or_else(|| JsValue::from_str("Invalid region"))?,
-        );
     }
-    for v in array(regions, "literals").iter() {
-        r.literals.push(range(&v)?);
+    fn ranges(raw: &str, v: &JsValue, key: &str) -> Result<Vec<Range>, JsValue> {
+        let items = js_sys::Array::from(&get(v, key));
+        items.iter().map(|v| range_of(raw, &v)).collect()
     }
-    for v in array(regions, "property_regions").iter() {
-        r.property_regions.push(range(&v)?);
+    fn property(raw: &str, p: &JsValue) -> Result<Property, JsValue> {
+        let flag = |key| get(p, key).as_bool();
+        Ok(Property {
+            key: text(p, "key"),
+            value: text(p, "value"),
+            line: range_of(raw, &get(p, "line"))?,
+            key_range: range_of(raw, &get(p, "key_range"))?,
+            value_range: range_of(raw, &get(p, "value_range"))?,
+            region: get(p, "region").as_f64().unwrap_or(0.0) as usize,
+            primary: flag("primary").unwrap_or(false),
+            directive: flag("directive").unwrap_or(false),
+            applicable: flag("applicable").unwrap_or(true),
+            sheet_field: flag("sheet_field").unwrap_or(true),
+        })
     }
-    if let Some(idx) = get(regions, "swallowed_region").as_f64() {
-        r.set_swallowed_region(idx as usize);
-    }
+    let array = |key| js_sys::Array::from(&get(regions, key));
+    let given = |key| Some(get(regions, key)).filter(|v| !v.is_null() && !v.is_undefined());
+    let head = get(regions, "header");
+    let property_regions = ranges(raw, regions, "property_regions")?;
+    let swallowed = get(regions, "swallowed_region").as_f64();
+    let swallowed = swallowed.map(|at| at as usize);
     // Omitted from the JSON when no region is opaque.
-    let opaque = get(regions, "opaque_regions");
-    if !opaque.is_undefined() {
-        for v in js_sys::Array::from(&opaque).iter() {
-            let index = v
-                .as_f64()
-                .ok_or_else(|| JsValue::from_str("Invalid region"))?;
-            r.opaque_regions.push(index as usize);
-        }
-    }
-    for p in array(regions, "properties").iter() {
-        r.properties.push(Property {
-            key: text(&p, "key"),
-            value: text(&p, "value"),
-            line: range(&get(&p, "line"))?,
-            key_range: range(&get(&p, "key_range"))?,
-            value_range: range(&get(&p, "value_range"))?,
-            region: get(&p, "region").as_f64().unwrap_or(0.0) as usize,
-            primary: get(&p, "primary").as_bool().unwrap_or(false),
-            directive: get(&p, "directive").as_bool().unwrap_or(false),
-            applicable: get(&p, "applicable").as_bool().unwrap_or(false),
-            sheet_field: get(&p, "sheet_field").as_bool().unwrap_or(true),
-        });
-    }
-    for p in array(regions, "planning").iter() {
-        r.planning.push(Planning {
+    let opaque = given("opaque_regions").map(|v| js_sys::Array::from(&v).to_vec());
+    let opaque = opaque.unwrap_or_default();
+    let properties = array("properties");
+    let properties = properties.iter().map(|p| property(raw, &p));
+    let mut planning = Vec::new();
+    for p in array("planning").iter() {
+        planning.push(Planning {
             kind: text(&p, "kind"),
-            line: range(&get(&p, "line"))?,
-            timestamp: range(&get(&p, "timestamp"))?,
+            line: range_of(raw, &get(&p, "line"))?,
+            timestamp: range_of(raw, &get(&p, "timestamp"))?,
+            // No edit reads the parsed date.
             date: serde_json::Value::Null,
         });
     }
-    for d in array(regions, "drawers").iter() {
-        let clocks = array(&d, "clocks")
-            .iter()
-            .map(|v| range(&v))
-            .collect::<Result<Vec<_>, _>>()?;
-        r.drawers.push(Drawer {
+    let mut drawers = Vec::new();
+    for d in array("drawers").iter() {
+        drawers.push(Drawer {
             name: text(&d, "name"),
-            range: range(&get(&d, "range"))?,
+            range: range_of(raw, &get(&d, "range"))?,
             close: get(&d, "close").as_f64().unwrap_or(0.0) as usize,
-            clocks,
+            clocks: ranges(raw, &d, "clocks")?,
         });
     }
-    Ok(r)
+    let id = given("id").map(|v| property(raw, &v)).transpose()?;
+    Ok(BlockRegions {
+        header: Header {
+            marker: get(&head, "marker").as_string(),
+            priority: get(&head, "priority").as_string(),
+            heading: get(&head, "heading").as_f64().map(|n| n as u32),
+            // No edit reads where the marks stand.
+            marker_range: None,
+            priority_range: None,
+        },
+        literals: ranges(raw, regions, "literals")?,
+        swallowed_region: TransientRegion(swallowed.filter(|at| *at < property_regions.len())),
+        property_regions,
+        properties: properties.collect::<Result<_, _>>()?,
+        planning,
+        drawers,
+        id: id.map(Box::new),
+        quarantined: get(regions, "quarantined").as_bool().unwrap_or(true),
+        // No edit reads these two.
+        literal_blocks: Vec::new(),
+        open_fence: None,
+        headline_end: given("headline_end").map(|v| offset(raw, &v)).transpose()?,
+        opaque_regions: (opaque.iter().filter_map(JsValue::as_f64))
+            .map(|at| at as usize)
+            .collect(),
+    })
 }
 
 #[wasm_bindgen]

@@ -106,16 +106,6 @@ pub struct FavoritesAfter {
     pub page: Option<String>,
 }
 
-/// What a favorite opens, for O8's one-entry rule: the window's
-/// `favoriteKey` asked of the names owner (`WholeGraph::resolve_written`):
-/// the file a name or alias opens, else the day it names, else its page key.
-#[derive(PartialEq, Eq, PartialOrd, Ord)]
-enum Target {
-    File(tine_names::PageId),
-    Day(tine_names::Day),
-    Page(String),
-}
-
 /// The favorites a rename carries, or `None` when it changes nothing.
 /// `renamed` maps a stored name to its new name (model r6 O1: the namespace
 /// prefix substitution, days pinned). OG `rename-page-aux` (page.cljs:507 at
@@ -145,16 +135,9 @@ pub(crate) fn favorites_after_rename(
     // After a merge the one-entry rule covers the whole list, entries the
     // merge did not move too (Lean `favoritesAfter`).
     if let Some(graph) = merged {
-        let target = |name: &str| {
-            let opens = graph.resolve_written(name);
-            match (opens.file(), opens.day()) {
-                (Some(file), _) => Target::File(file.clone()),
-                (None, Some(day)) => Target::Day(day),
-                (None, None) => Target::Page(tine_names::page_key(name).into_string()),
-            }
-        };
+        let known = graph.names();
         let mut seen = std::collections::BTreeSet::new();
-        names.retain(|name| seen.insert(target(name)));
+        names.retain(|name| seen.insert(known.identity(name)));
     }
     if page.is_none() && names == config.favorites {
         return None;

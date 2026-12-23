@@ -700,6 +700,7 @@ export interface MessageArgs {
   "document-operation-unrecorded": { "name": string | number };
   "document-read-refused": { "name": string | number };
   "document-review-unsaved": {};
+  "document-save-day-files": { "files": string | number; "name": string | number };
   "document-save-refused": { "detail": string | number; "name": string | number };
   "document-save-retrying": { "name": string | number; "step": string | number };
   "document-save-twin": { "existing": string | number; "name": string | number };
@@ -3021,6 +3022,7 @@ export interface MessageArgs {
   "share-ingest-couldn-t-read-tine-s-share-inbox": { "error": string | number };
   "share-ingest-rejected": { "count": number };
   "share-ingest-shared-item-retry": {};
+  "share-ingest-two-day-files": { "first": string | number; "second": string | number };
   "share-page-title-button": {};
   "share-query-icon": {};
   "share-topbar-title": {};
@@ -3359,6 +3361,7 @@ export interface MessageArgs {
   "unsaved-recovery-open-page-to-resolve-the-conflict": {};
   "unsaved-recovery-retry-saving": {};
   "unsaved-recovery-saving": {};
+  "unsaved-recovery-state": { "state": string | number };
   "unsaved-recovery-summary": { "count": number };
   "unsaved-recovery-unsaved-changes": {};
   "update-couldn-t-restart-tine-quit-and-start": { "error": string | number };

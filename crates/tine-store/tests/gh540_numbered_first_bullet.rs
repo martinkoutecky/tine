@@ -99,3 +99,41 @@ fn an_empty_numbered_first_bullet_stays_a_list_item_and_the_page_keeps_saving() 
     store.close();
     fs::remove_dir_all(root).unwrap();
 }
+
+/// A block's own property written with `_` is the same property: its bullet
+/// stays a bullet, byte for byte. A page's property still becomes the page's.
+#[test]
+fn a_first_bullet_with_an_underscored_block_property_stays_a_bullet() {
+    let _integration_guard = crate::integration_lock();
+    let root = scratch("underscore");
+    let cases = [
+        ("Colour", "background_color:: red", true),
+        ("List", "logseq.order_list_type:: number", true),
+        ("Group", "tine.group_by:: status", true),
+        ("Title", "title:: Title", false),
+        ("Alias", "alias:: Other", false),
+        ("Tags", "tags:: x", false),
+    ];
+    let text = |raw: &str| format!("- {raw}\n- below");
+    for (name, raw, _) in cases {
+        fs::write(root.join(format!("pages/{name}.md")), text(raw)).unwrap();
+    }
+    let store = std::sync::Arc::new(Store::open(&root, Default::default()).unwrap().0);
+    let host_writer = crate::test_host_writer::HostWriter::start(&store);
+    for (name, raw, bullet) in cases {
+        let id = PageId::from(format!("pages/{name}.md").as_str());
+        let read = store.page(&id).unwrap();
+        let mut next = read.doc.clone();
+        next.blocks.last_mut().unwrap().raw = "edited".into();
+        let base = SaveBase::Existing(read.rev);
+        let saved = host_writer.save(tine_store::EditKind::ReplacePage, &id, base, &next);
+        assert!(saved.is_ok(), "{name}: {saved:?}");
+        let written = fs::read_to_string(root.join(format!("pages/{name}.md"))).unwrap();
+        assert_eq!(written.starts_with("- "), bullet, "{name}: {written:?}");
+        if bullet {
+            assert_eq!(written.trim_end(), text(raw).replace("below", "edited"));
+        }
+    }
+    store.close();
+    fs::remove_dir_all(root).unwrap();
+}

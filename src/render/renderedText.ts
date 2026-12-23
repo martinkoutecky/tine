@@ -12,12 +12,12 @@ import type { JSX } from "solid-js";
 // for trivial inline scripts. Properties honor the built-in render-hidden set but not the
 // user's `:block-hidden-properties` (graph state).
 
-import { blockRegions, isQuarantined, parseBlock, type BlockRegions } from "../text/parse";
+import { blockRegions, isQuarantined, parseBlock, propertyStartsOf, type BlockRegions } from "../text/parse";
 import { calloutParts } from "./previewItems";
 import { hiccupToHtml } from "./hiccup";
 import { createExpansionGate, expandTemplate, templateExpansionSize, MACRO_EXPANSION_LIMIT_LABEL, MAX_MACRO_EXPANSION_DEPTH } from "../text/expansionBudget";
 import { typographic } from "../text";
-import { authoredBlockLine, isRenderHiddenProp, propertyKeyNorm, propertyValueFace } from "./block";
+import { authoredBlockLine, authoredLineStart, isRenderHiddenProp, propertyKeyNorm, propertyValueFace } from "./block";
 import { facetsOf, isAnnotationProperties, isCalcLang, renderedProperties } from "../text";
 import type { Block, Format, Inline, ListItem, Span, SpanMap, TimestampInline, TimestampPoint } from "../text/ast";
 
@@ -43,7 +43,7 @@ export interface RenderedPiece { start: number; end: number; text: string; write
 interface PieceCollector {
   buf: RenderedPiece[]; format: Format; regions: () => BlockRegions;
   /** The one row per field the block draws, in place of its first property group (`renderBlocks`). */
-  fields: [string, string][];
+  fields: [string, string][]; starts: readonly (number | null)[];
   /** `base`: the first byte in the block of the source being drawn. `unmarked`: a line drawn by itself (a property value,
    *  an annotation), so nothing in it marks its own element. `html`: the HTML drawn so far, before the sanitizer. */
   base: number; unmarked?: boolean; html: string[]; locked: boolean; host?: PieceHost;
@@ -185,6 +185,7 @@ export interface RenderedTextOptions {
   removeProperties: boolean; // drop property blocks
   hiddenProperties?: readonly string[]; // user `:block-hidden-properties`
   linkableProperties?: readonly string[]; // the graph's linkable property keys
+  wholeAnnotation?: boolean; // this place draws every line of a PDF highlight
   resolveBlockRefsFully?: boolean; // keep all resolved ref body lines instead of the inline first-line view
   mathAsUnicode?: boolean; // lossy only for trivial inline scripts; off by default
   resolveBlockRef?: (uuid: string) => RenderedTextResolvedLeaf | null;
@@ -495,12 +496,7 @@ export function shownBlock<C>(b: Block, o: RenderedTextOptions | null, p?: Block
     case "properties": {
       if (!o) return p!.properties(context!, b);
       if (o.removeProperties) return [];
-      const c = collector, [s0, s1] = b.span ?? [0, 0];
-      // A field's value stands on its last line: among the block's own lines, or inside this quoted group.
-      const own = c?.fields === b.props;
-      const rows = c && !c.locked && !c.regions().quarantined && !isAnnotationProperties(b.props)
-        ? c.regions().properties.filter(rp => own ? rp.sheet_field !== false : rp.line[0] >= s0 && rp.line[1] <= s1) : [];
-      const last = new Map(rows.map(rp => [propertyKeyNorm(rp.key), rp]));
+      const c = collector, starts = c?.fields === b.props && !isAnnotationProperties(b.props) ? c.starts : [];
       // Find reads the rows PropertyRows draws: one per key, at its first place, with its last value.
       const drawn = c ? [...new Map(b.props.map(([k], i) => [propertyKeyNorm(k), i])).values()] : b.props.map((_, i) => i);
       let emitted = 0;
@@ -509,11 +505,8 @@ export function shownBlock<C>(b: Block, o: RenderedTextOptions | null, p?: Block
         if (isRenderHiddenProp(k, o.hiddenProperties)) return [];
         if (emitted++) emit("\n");
         if (!c) return [`${k}:: ${v}`];
-        const key = propertyKeyNorm(k), row = last.get(key);
-        // The drawn value keeps the odd spaces the region leaves out of its value.
-        const lead = row ? v.indexOf(row.value) : -1;
-        const base = lead < 0 ? undefined : row!.value_range[0] - UTF8.encode(v.slice(0, lead)).length;
-        return [emit(key, "none", undefined, { property: key, selector: ".prop-key" }) + emit(":: ") + propertyValue(key, v, base, o)];
+        const key = propertyKeyNorm(k);
+        return [emit(key, "none", undefined, { property: key, selector: ".prop-key" }) + emit(":: ") + propertyValue(key, v, starts[i] ?? undefined, o)];
       });
     }
     case "hr": return o ? [drawn("---", b.span)] : p!.hr(context!, b);
@@ -556,14 +549,14 @@ export function renderedBlockText(raw: string, format: Format, o: RenderedTextOp
   const prev = collector, prevSource = source;
   let regions: BlockRegions | undefined, bytes: Uint8Array | undefined;
   const active: PieceCollector | null = output === "pieces"
-    ? { buf: [], locked: isQuarantined(blocks), format, regions: () => regions ??= blockRegions(raw, format), base: 0, html: [], fields: renderedProperties(blocks, format) } : null;
+    ? { buf: [], locked: isQuarantined(blocks), format, regions: () => regions ??= blockRegions(raw, format), base: 0, html: [], fields: renderedProperties(blocks, format), starts: propertyStartsOf(blocks) } : null;
   collector = active;
   source = () => bytes ??= UTF8.encode(raw);
   try {
-    // Find reads what the row draws: every field at the first property group, and of a PDF annotation its first line alone.
+    // Find reads what the place draws: every field at the first property group, and of a PDF annotation in the outline its first line alone.
     const group = blocks.find(b => b.kind === "properties");
-    const line = active && isAnnotationProperties(facetsOf(raw, format).properties) ? authoredBlockLine(raw, format, "") : null;
-    const lines = line === null ? [] : [lineText(line, sourceIn(line, blocks.find(b => b.kind !== "properties" && b.span?.[1])?.span)?.[0], o)];
+    const line = active && !o.wholeAnnotation && isAnnotationProperties(facetsOf(raw, format).properties) ? authoredBlockLine(raw, format, "") : null;
+    const lines = line === null ? [] : [lineText(line, authoredLineStart(raw, format) ?? undefined, o)];
     for (const b of blocks) {
       if (active && (b.kind === "properties" ? b !== group : line !== null)) continue;
       const mark = active?.buf.length ?? 0;

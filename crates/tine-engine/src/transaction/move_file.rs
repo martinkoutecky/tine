@@ -287,18 +287,11 @@ impl PagePlan<'_> {
             // probed here at the guard's already checked spelling; the rename
             // planner names the same occupant in its refusal. An occupant's
             // revision (through a link, as before) makes the conflict.
-            if self.door().occupant_at(to).map_err(failed)?.is_some() {
+            let occupant = self.door().occupant_at(to, &dst).map_err(failed)?;
+            if occupant.is_some() {
                 self.absent(to)?;
             }
             Ok(true)
-        }
-    }
-
-    fn verify_move_destination(&self, from: &FileId, to: &FileId, index: usize) -> Result<(), Why> {
-        if self.destination_is_source_spelling(from, &self.spelled_path(to)?)? {
-            Ok(())
-        } else {
-            self.verify(to, None, index)
         }
     }
 
@@ -512,7 +505,9 @@ impl PagePlan<'_> {
         let old = plan.old.as_deref().expect("move baseline");
         let new = plan.new.as_ref().expect("move bytes");
         self.verify(&plan.src, Some(old), index)?;
-        self.verify_move_destination(&plan.src, dst_id, index)?;
+        if !self.destination_is_source_spelling(&plan.src, &dst)? {
+            self.verify(dst_id, None, index)?;
+        }
         self.door().create_folder_of(&checked).map_err(failed)?;
         if new.as_slice() == old {
             // Content unchanged: a guarded no-replace rename, so no copy

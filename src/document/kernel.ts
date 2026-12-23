@@ -210,6 +210,8 @@ export function outlineChange(verb: OutlineVerb, pageNames: readonly string[], e
   try {
     const reads = outlineMarshal.whole || verb.verb === "insert_outline" && (!verb.source || verb.source === "imported") || verb.verb === "move_to_page_end" ? null : (JSON.parse(parser(() => outlineReads(JSON.stringify(verb)))) as OutlineRead[]);
     answer = ask(reads);
+    // A reorder that gives a block another parent reads what stands under it: that, not the whole page.
+    if (reads && answer.refused === "incomplete" && verb.verb === "replace_child_orders") answer = ask(reads.map(({ key }) => ({ key, subtree: true })));
     if (reads && answer.refused === "incomplete") {
       outlineMarshal.fallbacks++;
       answer = ask(null);

@@ -164,6 +164,19 @@ fn structural_edits_preserve_literals_and_reparse() {
 fn parity_fixture_is_identical_to_native_regions() {
     let fixtures: Vec<serde_json::Value> =
         serde_json::from_str(include_str!("fixtures/block-regions.json")).unwrap();
+    if std::env::var("TINE_UPDATE_GOLDEN").as_deref() == Ok("1") {
+        let read = |f: &serde_json::Value| {
+            let (raw, org) = (f["raw"].as_str().unwrap(), f["org"].as_bool().unwrap());
+            serde_json::to_value(parse(raw, org)).unwrap()
+        };
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/fixtures/block-regions-native.json"
+        );
+        let now = serde_json::Value::from_iter(fixtures.iter().map(read));
+        std::fs::write(path, now.to_string()).unwrap();
+        return;
+    }
     let expected: Vec<serde_json::Value> =
         serde_json::from_str(include_str!("fixtures/block-regions-native.json")).unwrap();
     assert_eq!(fixtures.len(), expected.len());
@@ -688,7 +701,7 @@ fn a_property_added_to_a_quote_block_goes_before_the_quote() {
         ),
         // A titleless quote followed by ordinary text: the first line is still quoted.
         ("> a\n\nbody", "foo", "foo:: 1\n> a\n\nbody"),
-        ("> a\n\nbody", "collapsed", "> a\n\nbody\ncollapsed:: 1"),
+        ("> a\n\nbody", "collapsed", "collapsed:: 1\n> a\n\nbody"),
         // A callout is a quote.
         ("> [!TIP]\n> helpful", "foo", "foo:: 1\n> [!TIP]\n> helpful"),
         // A swallowed built-in row does not drag the new row into the quote.
@@ -701,7 +714,7 @@ fn a_property_added_to_a_quote_block_goes_before_the_quote() {
         ("> q\r\n> r", "foo", "foo:: 1\r\n> q\r\n> r"),
         // Bodies that are not a trailing quote keep their placement.
         ("Title\nbody", "foo", "Title\nfoo:: 1\nbody"),
-        ("Title\nbody", "collapsed", "Title\nbody\ncollapsed:: 1"),
+        ("Title\nbody", "collapsed", "Title\ncollapsed:: 1\nbody"),
         ("a > b", "foo", "a > b\nfoo:: 1"),
     ] {
         let out = set(raw, key, "1");
@@ -760,7 +773,7 @@ fn a_property_added_to_a_block_opening_with_a_logbook_stays_outside_the_drawer()
     };
     // (raw, org, key, expected) for LF; each also runs as CRLF.
     let cases: Vec<(String, bool, &str, String)> = vec![
-        // Titleless Markdown: OG prepends. `id`/`collapsed` keep Tine's trailer
+        // Titleless Markdown: OG prepends, a fold row too. `id` keeps Tine's trailer
         // placement (end of block), which never entered the drawer.
         (lb.clone(), false, "foo", format!("foo:: true\n{lb}")),
         (
@@ -774,7 +787,7 @@ fn a_property_added_to_a_block_opening_with_a_logbook_stays_outside_the_drawer()
             lb.clone(),
             false,
             "collapsed",
-            format!("{lb}\ncollapsed:: true"),
+            format!("collapsed:: true\n{lb}"),
         ),
         (
             format!("{lb}\nbody"),
@@ -818,7 +831,7 @@ fn a_property_added_to_a_block_opening_with_a_logbook_stays_outside_the_drawer()
             format!("title\n{lb}"),
             false,
             "collapsed",
-            format!("title\n{lb}\ncollapsed:: true"),
+            format!("title\ncollapsed:: true\n{lb}"),
         ),
         (
             format!("title\n{lb}"),

@@ -220,7 +220,9 @@ export function PeekPopup(props: {
 
   onMount(() => {
     const anchor = props.anchor();
-    let revealingSource = false;
+    // An opener may have scrolled the source on screen just now; that event is still to come.
+    let arriving = true;
+    onCleanup(requestFrame(ownerWindow, () => { arriving = false; }));
     if (props.bottomSheet && anchor) {
       const bottom = anchor.getBoundingClientRect().bottom;
       const viewport = viewportOf(anchor);
@@ -228,9 +230,7 @@ export function PeekPopup(props: {
       if (bottom > sourceEdge) {
         for (let scroller = anchor.parentElement; scroller; scroller = scroller.parentElement) {
           if (scroller.scrollHeight <= scroller.clientHeight || !/auto|scroll/.test(ownerWindow.getComputedStyle(scroller).overflowY)) continue;
-          revealingSource = true;
           scroller.scrollTop += bottom - sourceEdge;
-          onCleanup(requestFrame(anchor, () => { revealingSource = false; }));
           break;
         }
       }
@@ -240,14 +240,15 @@ export function PeekPopup(props: {
     // and future editing must not move the popup underneath the pointer.
     queueMicrotask(updatePosition);
     const close = () => { if (!editingInside()) props.onDismiss(); };
-    const resize = () => { if (props.bottomSheet && editingInside()) updatePosition(); else close(); };
-    const resizeVisible = () => { if (props.bottomSheet) updatePosition(); else resize(); };
+    // A bottom sheet belongs to the window: it moves with it, and a page scrolled behind it (by the window's own
+    // change, or a wheel) leaves it; a finger's press outside closes it. A popup beside its words has lost them.
+    const resize = () => { if (props.bottomSheet) updatePosition(); else close(); };
     const visibleViewport = ownerWindow.visualViewport;
     // Dismiss when the PAGE BEHIND scrolls, but NOT when the user scrolls the
     // popup's own overflow body (or drags its scrollbar) — capture-phase scroll
     // fires for every scroller, so filter out events originating inside the popup.
     const onScroll = (e: Event) => {
-      if (revealingSource) return;
+      if (arriving || props.bottomSheet) return;
       if (ownsMenu()) return;
       const t = e.target as Node | null;
       if (popupEl && t && (popupEl === t || popupEl.contains(t))) return;
@@ -255,11 +256,11 @@ export function PeekPopup(props: {
     };
     ownerWindow.addEventListener("scroll", onScroll, true);
     ownerWindow.addEventListener("resize", resize);
-    visibleViewport?.addEventListener("resize", resizeVisible);
+    visibleViewport?.addEventListener("resize", resize);
     onCleanup(() => {
       ownerWindow.removeEventListener("scroll", onScroll, true);
       ownerWindow.removeEventListener("resize", resize);
-      visibleViewport?.removeEventListener("resize", resizeVisible);
+      visibleViewport?.removeEventListener("resize", resize);
     });
   });
 

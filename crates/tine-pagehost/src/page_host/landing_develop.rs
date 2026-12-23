@@ -71,14 +71,17 @@ fn landing(rel: &str, split: bool, replacement: &str) {
     let target = || row().into_iter().find(|b| b.raw == "TODO beta").unwrap().id;
     let id = target();
     if split {
-        assert!(
-            row().iter().all(|b| !before_keys.contains(&b.id)),
-            "a picker can stamp the held tree"
+        // Every block the save wrote on its own line keeps its key; the new one has none of them.
+        let kept: Vec<_> = (row().iter().filter(|b| b.raw != "nested"))
+            .map(|b| b.id.clone())
+            .collect();
+        assert_eq!(
+            kept, before_keys,
+            "a picker, a drag and a cut still find their block"
         );
-        assert!(
-            window.blocks.iter().all(|b| !before_keys.contains(&b.id)),
-            "a selection can delete a new sibling"
-        );
+        assert!(row()
+            .iter()
+            .all(|b| b.raw != "nested" || !before_keys.contains(&b.id)));
         assert_eq!(
             row().iter().map(|b| &b.id).collect::<Vec<_>>(),
             window.blocks.iter().map(|b| &b.id).collect::<Vec<_>>()

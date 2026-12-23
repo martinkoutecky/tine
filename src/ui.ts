@@ -19,7 +19,7 @@ import { fromFile as file, fromRow } from "./names";
 import { scheduleSessionSave, parseBlockPos, type PageFollower, type PageLocation, type PageTarget, mobileDrawerMode } from "./navigation/leaf";
 import { beginConflictRefresh, conflictQueue, conflictRefreshCurrent, forgetArrivalNotice, setConflictInventory, trackArrivalNotice } from "./conflictQueue";
 export { conflictQueue, settleArtifactConflict, syncConflicts, setSyncConflicts } from "./conflictQueue";
-import { forgetDeletedFavorite } from "./favorites";
+import { favoriteOfDeleted } from "./favorites";
 import { changeGraphSetting, theme, setAppearancePreference } from "./prefs/state";
 import { DONE_MARKERS } from "./markers";
 import { QUERY_MACRO_NAMES, type FieldId } from "./text";
@@ -337,16 +337,18 @@ export function closeQueryExport(): void { setQueryExportRequest(null); }
 
 export type PropsPanelScope = { kind: "page"; name: string } | { kind: "block"; id: string };
 /** The one open properties panel (GH #164) or null; page OR block scope despite the name (`name` = exact store page name, `id` = in-memory
- *  block id), at viewport x,y. open*Props replaces any open panel. `binding` = graph session at open: a graph switch closes the panel,
+ *  block id), at viewport x,y. open*Props leaves any open panel first (`leave`, set by the panel: false when the user keeps its unwritten text). `binding` = graph session at open: a graph switch closes the panel,
  *  and after a store reset or a reload of its page/block the panel refuses every write visibly and closes (PageProps.tsx writeOne).
  *  An unknown/unloaded block id or page opens a read-only notice, never an edit row. Nothing here persists; O(1). */
-export const [pagePropsPanel, setPagePropsPanel] = createSignal<{ scope: PropsPanelScope; x: number; y: number; binding: ReturnType<typeof captureBinding> } | null>(null);
-export function openPageProps(name: string, x: number, y: number) {
-  setPagePropsPanel({ scope: { kind: "page", name }, x, y, binding: captureBinding() });
+export const [pagePropsPanel, setPagePropsPanel] = createSignal<PropsPanel | null>(null);
+interface PropsPanel { scope: PropsPanelScope; x: number; y: number; binding: ReturnType<typeof captureBinding>; leave?: () => true | Promise<boolean> }
+function openPropsPanel(scope: PropsPanelScope, x: number, y: number) {
+  const next: PropsPanel = { scope, x, y, binding: captureBinding() };
+  const left = pagePropsPanel()?.leave?.() ?? true;
+  if (left === true) setPagePropsPanel(next); else void left.then((gone) => gone && setPagePropsPanel(next));
 }
-export function openBlockProps(id: string, x: number, y: number) {
-  setPagePropsPanel({ scope: { kind: "block", id }, x, y, binding: captureBinding() });
-}
+export const openPageProps = (name: string, x: number, y: number) => openPropsPanel({ kind: "page", name }, x, y);
+export const openBlockProps = (id: string, x: number, y: number) => openPropsPanel({ kind: "block", id }, x, y);
 export function closePageProps() {
   setPagePropsPanel(null);
 }
@@ -483,21 +485,7 @@ export function applySidebarSession(s: SidebarSessionState) {
 export { sidebarWidth, setSidebarWidth, rightSidebarWidth, setRightSidebarWidth } from "./sidebarSizing";
 
 // Favorites live in ./favorites (one arrangement tree, one identity key).
-export { favorites, favoriteKey, isFavorite, seedFavorites, setFavorites, toggleFavorite, type FavItem } from "./favorites";
-/** Remove navigation entries for a deleted target. Favorites match by
- * favoriteKey (kind + page identity); recents and sidebar check kind/path.
- * Favorite changes queue config write; others schedule session persistence.
- * O(favorites + recents + sidebar items). */
-export function removeDeletedPageFromNavigation(target: PageLocation): void;
-export function removeDeletedPageFromNavigation(name: string, kind: PageKind): void;
-export function removeDeletedPageFromNavigation(targetOrName: PageLocation | string, kind?: PageKind) {
-  const target: PageLocation = typeof targetOrName === "string"
-    ? { name: targetOrName, pageKind: kind! }
-    : targetOrName;
-  forgetDeletedFavorite(target.name, target.pageKind);
-  removeDeletedFileFromNavigation(target);
-}
-
+export { favorites, isFavorite, seedFavorites, setFavorites, toggleFavorite, type FavItem } from "./favorites";
 /** Recents and sidebar only: a deleted file whose name lives on keeps its favorite (GH #978). */
 export function removeDeletedFileFromNavigation(target: PageLocation, { pathlessOnly = false } = {}): void {
   const { name, pageKind: kind } = target;
@@ -1387,7 +1375,10 @@ installSidebar({
     const snapshot = captureHistorySidebarContext();
     return () => restoreHistorySidebarContext(snapshot);
   },
-  deleted: (target, file) => file ? removeDeletedFileFromNavigation(target) : removeDeletedPageFromNavigation(target),
+  deleting(target, file) {
+    const forgetFavorite = file ? undefined : favoriteOfDeleted(target.name, target.pageKind);
+    return () => { forgetFavorite?.(); removeDeletedFileFromNavigation(target); };
+  },
   removeBlocks: removeDeletedBlocksFromSidebar,
 });
 
@@ -1405,6 +1396,7 @@ interface PageActions {
   share(page: string): void;
   switchGraph(): void;
   requestDailyJournalTemplate(date: Date): void;
+  dailyTemplate: () => string | null;
   pendingJournalTemplate: () => string | null;
   renameOrMergePage(from: string, to: string, target?: RenameTarget, refreshed?: (owner: Owner) => void,
     recovered?: (outcome: "renamed" | "merged") => void): Promise<RenameOutcome>;

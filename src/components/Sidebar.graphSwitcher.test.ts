@@ -1,7 +1,6 @@
 import { fromRow, resolveForPlacement } from "../names";
 import { describe, expect, it, vi } from "vitest";
 import { openKnownGraph, type KnownGraphOpenDeps } from "../shell/Sidebar";
-import { favorites, isFavorite, setFavorites, toggleFavorite } from "../ui";
 import { pageIdentityKey } from "../pageIdentity";
 import { backend } from "../interface/backend";
 import { refreshPageIndex, resetPageIndex } from "../pageIndex";
@@ -49,11 +48,6 @@ describe("favorite alias navigation", () => {
   it("resolves an alias to its canonical page", async () => {
     await seedIndex(["Canonical", file("pages/Canonical.md")], ["shortcut", { kind: "alias", owners: ["pages/Canonical.md"] }, { name: "Canonical", kind: "page" }]);
     expect(resolved("Shortcut")).toEqual({ name: "Canonical", pageKind: "page" });
-
-    setFavorites([{ name: "Shortcut", kind: "page" }]);
-    expect(isFavorite("Canonical", "page")).toBe(true);
-    toggleFavorite("Canonical", "page");
-    expect(favorites()).toEqual([]);
 
     resetPageIndex();
     vi.restoreAllMocks();

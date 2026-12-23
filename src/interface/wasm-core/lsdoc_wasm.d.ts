@@ -172,14 +172,13 @@ export class NameIndex {
     free(): void;
     [Symbol.dispose](): void;
     apply(delta: string): number;
+    /**
+     * What makes two written names one thing; `undefined` before a snapshot.
+     */
+    identity(name: string): string | undefined;
     load(snapshot: string): number;
     constructor(binding: bigint);
     resolve(name: string, journal: boolean): string;
-    /**
-     * The owner's answer to written text as `[identity, existing, path,
-     * title, kind, day]`, no JSON; `undefined` before a snapshot.
-     */
-    resolve_written(text: string): Array<any> | undefined;
 }
 
 /**
@@ -765,10 +764,10 @@ export interface InitOutput {
     readonly mime_from_path: (a: number, b: number) => [number, number];
     readonly missing_feed_head: (a: number, b: number) => number;
     readonly nameindex_apply: (a: number, b: number, c: number) => [number, number, number];
+    readonly nameindex_identity: (a: number, b: number, c: number) => [number, number];
     readonly nameindex_load: (a: number, b: number, c: number) => [number, number, number];
     readonly nameindex_new: (a: bigint) => number;
     readonly nameindex_resolve: (a: number, b: number, c: number, d: number) => [number, number, number, number];
-    readonly nameindex_resolve_written: (a: number, b: number, c: number) => any;
     readonly namespace_ancestors: (a: number, b: number) => [number, number];
     readonly nested_reference_ranges: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number];
     readonly ordered_list_glyph: (a: number, b: number) => [number, number];

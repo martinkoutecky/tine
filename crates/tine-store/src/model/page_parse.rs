@@ -77,8 +77,9 @@ pub(super) fn key_page(doc: &mut Document, e: &PageEntry) {
 /// K09, the one answer to which runtime ids a parse of a page's bytes keeps:
 /// `reference`'s, when the parse holds its outline (the equality, ids aside,
 /// a publication's page delta compares), so an id never moves to another
-/// block and the publication reports no change of the page; otherwise none,
-/// and the caller keys the new tree (own reshapes use a new namespace).
+/// block and the publication reports no change of the page; otherwise none
+/// (an own reshape keeps what [`keep_written_ids`] proves), and the caller keys
+/// the blocks without one (own reshapes use a new namespace).
 /// The reference is the submitted document (the serializer's pair) or
 /// the page's row (a raw or external write, an owner adopting bytes it did not
 /// save, the desktop's reconciliation). Bytes that differ only in line
@@ -96,6 +97,55 @@ pub(super) fn keep_ids(parsed: &mut Document, reference: Option<&Document>) -> b
     };
     copy(&mut parsed.roots, &reference.roots);
     true
+}
+
+/// The ids `parsed`, the read-back of the bytes Tine wrote for `submitted`,
+/// keeps when it is another outline (K09): a block whose first line is the line
+/// `submitted` started a block on is that block, whatever became of the lines
+/// after it. Every writer puts one line per line of a block, in outline order,
+/// and the reader gives each back to one block, so lines counted from the first
+/// block name the same bytes in both. Nothing is kept when the pre-block or the
+/// number of lines differs. Never by position among siblings or by equal text:
+/// an id names its block or none. O(page bytes).
+pub(super) fn keep_written_ids(parsed: &mut Document, submitted: &Document) {
+    type Start = (usize, String);
+    fn starts<'a>(blocks: &'a [DocBlock], line: &mut usize, out: &mut Vec<(Start, &'a DocBlock)>) {
+        for block in blocks {
+            let text = doc::normalize_line_endings(block.raw());
+            let first = text.split('\n').next().unwrap_or_default().to_owned();
+            out.push(((*line, first), block));
+            *line += text.split('\n').count();
+            starts(&block.children, line, out);
+        }
+    }
+    fn read(doc: &Document) -> (Vec<(Start, &DocBlock)>, usize) {
+        let (mut out, mut lines) = (Vec::new(), 0);
+        starts(&doc.roots, &mut lines, &mut out);
+        // The writer owns the page's final line breaks.
+        let last = doc::normalize_line_endings(out.last().map_or("", |(_, block)| block.raw()));
+        let open = last.len() - last.trim_end_matches('\n').len();
+        (out, lines - open)
+    }
+    fn give(
+        blocks: &mut [DocBlock],
+        ids: &mut impl Iterator<Item = Option<tine_text::block_id::BlockId>>,
+    ) {
+        for block in blocks {
+            if let Some(id) = ids.next().flatten() {
+                block.uuid = id;
+            }
+            give(&mut block.children, ids);
+        }
+    }
+    let ((ours, lines), (theirs, read_lines)) = (read(submitted), read(parsed));
+    if parsed.pre_block != submitted.pre_block || lines != read_lines {
+        return;
+    }
+    let ours: HashMap<_, _> = ours.into_iter().collect();
+    let ids: Vec<_> = (theirs.iter())
+        .map(|(start, _)| ours.get(start).map(|block| block.uuid.clone()))
+        .collect();
+    give(&mut parsed.roots, &mut ids.into_iter());
 }
 
 /// Validate every projection a page's readers need: block bodies and the

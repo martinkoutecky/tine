@@ -205,6 +205,7 @@ fn bundled_guide_explains_legacy_precedence_and_weekday_choices() {
         "legacy setting untouched",
         "Tine does not support",
         "renames and rewrites nothing",
+        "Leaving the picker without choosing anything changes nothing",
     ] {
         assert!(
             page.markdown.contains(phrase),

@@ -103,6 +103,24 @@ it("bounds both endpoint scans by two passes plus two probes per hit", () => {
   expect(pieces([{ start: -1, end: 1 }, { start: 255, end: 257 }], createRangeIn)).toEqual([]);
 });
 
+it("hits asked one at a time walk the slots once, and one before the last walks them again", () => {
+  const root = document.createElement("div");
+  root.append(...Array.from({ length: 256 }, () => new Text("ab")));
+  const { parts, pieces } = findParts(root);
+  let probes = 0;
+  const hits = parts.map(({ start }) => ({ start, end: start + 1 }));
+  for (const part of parts) {
+    const { end } = part;
+    Object.defineProperty(part, "end", { get() { probes++; return end; } });
+  }
+  const places = () => hits.map(hit => pieces([hit], createRangeIn)[0]?.startContainer);
+  expect(places()).toEqual(parts.map(part => part.node));
+  expect(probes).toBeLessThanOrEqual(2 * (parts.length - 1 + hits.length));
+  expect(places()).toEqual(parts.map(part => part.node));
+  // One start twice: the shorter hit after the longer one ends in its own slot.
+  expect(pieces([{ start: 0, end: 4 }, { start: 0, end: 1 }], createRangeIn).map(range => range.endContainer)).toEqual([parts[1].node, parts[0].node]);
+});
+
 it("restores the first inclusive Text slot and leaves image and break holes", () => {
   const root = document.createElement("span");
   const empty = document.createTextNode("");
@@ -339,7 +357,7 @@ it("shares flattened ranges per coarse span without crossing into another target
   const hosts = [{ span: [0, 3] as [number, number] }, { span: [4, 7] as [number, number] }];
   const pieces = [[0, "x x"], [3, " "], [4, "x x"]].map(([start, text], i) => ({ start: start as number, end: (start as number) + (text as string).length, text: text as string, write: "none" as const, host: i === 1 ? undefined : hosts[i / 2] }));
   const query = vi.spyOn(root, "querySelectorAll");
-  const ranges = locateHits(root, "a", { raw: "x x x x", text: "x x x x", pieces, html: [], redraws: () => false }, [0, 2, 4, 6].map(start => ({ start, end: start + 1 })),
+  const ranges = locateHits(root, "a", { raw: "x x x x", text: "x x x x", pieces, html: [], annotation: false, redraws: () => false }, [0, 2, 4, 6].map(start => ({ start, end: start + 1 })),
     () => [{ start: 0, end: 1 }, { start: 2, end: 3 }], createRangeIn).map(d => d?.range);
   expect(ranges.map(r => [r?.startContainer.parentElement?.dataset.so, r?.startOffset])).toEqual([["0", 0], ["0", 2], ["4", 0], ["4", 2]]);
   expect(query).toHaveBeenCalledTimes(2);

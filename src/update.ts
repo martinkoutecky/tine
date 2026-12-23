@@ -336,6 +336,13 @@ export async function restartTine(): Promise<void> {
   }
 }
 
+/** The "Reload window" command: a reload ends every editor, so it passes the
+ * same exit gate; a rejected gate keeps the window as it is. */
+export async function reloadTine(): Promise<void> {
+  if (exitGuard && await exitGuard.prepare() !== "accepted") return;
+  window.location.reload();
+}
+
 /** @internal The toast action's body, exported so a test can prove that a
  * stale "Install update" action cannot install on a manual-only surface. */
 export const installUpdateForTest = (offered?: string): Promise<void> => applyUpdateOrOpen(offered);

@@ -53,3 +53,11 @@ it.each([renderRawHtml, renderSanitizedHtml])("suppresses raw and macro-expanded
   expect(root.textContent).toContain("not included");
   expect(root.textContent).toContain("local-photo.png — not included");
 });
+it("names a file that is not included as people write it, in Markdown and in HTML", () => {
+  shareMode();
+  const text = mount(() => <>{renderBlocks(parseBlock("![](../assets/My%20Talk%20%C3%A9.png) ![](../assets/100%.png)", false))}
+    {renderRawHtml('<img src="../assets/raw%20photo.png">')}</>).textContent;
+  expect(text).toContain("My Talk é.png — not included");
+  expect(text).toContain("100%.png — not included");
+  expect(text).toContain("raw photo.png — not included");
+});

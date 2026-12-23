@@ -68,14 +68,9 @@ pub(crate) fn alias_group_members(
             if own_day.is_some() && day.map(|d| d.ordinal_key()) == own_day {
                 continue;
             }
-            let masked = day.is_some()
-                && real
-                    .opening_entry(&canonical_key)
-                    .is_some_and(|entry| entry.kind == PageKind::Page);
-            let display = if masked { spelling } else { name };
             members
                 .entry((day.is_some(), canonical_key))
-                .or_insert(display);
+                .or_insert(name);
         }
     }
     members.into_iter().collect()

@@ -990,6 +990,10 @@ fn public_paths_are_only_inputs_and_handoffs() {
             "OS path containment check producing WriteTarget for tine-pagehost",
         ),
         (
+            "store::restore::RestoreSession::check_live",
+            "the checked assets folder, an OS path tine-pagehost's restore writes under",
+        ),
+        (
             "watch::Stamp::of_path",
             "OS metadata stamp of a host-held file path",
         ),
@@ -1045,6 +1049,10 @@ fn public_paths_are_only_inputs_and_handoffs() {
         ),
         (
             "store::Landing::observed",
+            "write engine only: the write engine writes these paths through checked targets (finish plan 17a)",
+        ),
+        (
+            "write_door::Door::occupant_at",
             "write engine only: the write engine writes these paths through checked targets (finish plan 17a)",
         ),
         (

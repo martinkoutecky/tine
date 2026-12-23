@@ -1,5 +1,5 @@
 import { t } from "../i18n";
-import { anchorDecision } from "../names";
+import { anchorDecision, webFileName } from "../names";
 
 function mediaDestination(value: string): { kind: "external"; url: URL } | { kind: "not-included" } {
   if (anchorDecision(value) !== "web") return { kind: "not-included" };
@@ -13,7 +13,7 @@ export function ShareMedia(props: { url: string; label?: string }) {
   const url = () => { const destination = mediaDestination(props.url); return destination.kind === "external" ? destination.url : null; };
   return <span class="quick-share-media">{url()
     ? <a href={url()!.href} target="_blank" rel="noreferrer">{t("quick-share-viewer-remote-media", { host: url()!.host })}</a>
-    : t("quick-share-viewer-asset", { name: props.url.split("/").pop() || props.label || props.url })}</span>;
+    : t("quick-share-viewer-asset", { name: webFileName(props.url) || props.label || props.url })}</span>;
 }
 
 /** Operate on inert, already sanitized HTML before insertion into the live DOM.
@@ -33,7 +33,7 @@ export function shareHtml(html: string, localImages: (string | null)[] = []): st
       replacement.setAttribute("href", url.href); replacement.setAttribute("target", "_blank"); replacement.setAttribute("rel", "noreferrer");
     }
     replacement.textContent = url ? t("quick-share-viewer-remote-media", { host: url.host })
-      : t("quick-share-viewer-asset", { name: source.replaceAll("\\", "/").split("/").pop() || resource.getAttribute("alt") || source });
+      : t("quick-share-viewer-asset", { name: webFileName(source.replaceAll("\\", "/")) || resource.getAttribute("alt") || source });
     resource.replaceWith(replacement);
   }
   return template.innerHTML;

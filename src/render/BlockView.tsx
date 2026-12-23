@@ -1,7 +1,7 @@
 import { t as translate } from "../i18n";
 import { stickyParents } from "../stickyParents";
 import { StickyAncestor } from "./StickyAncestor";
-import { splitProps, BUILTIN_HIDE, effectiveHeadingLevel, EMPTY_FACETS, type Facets } from "../text";
+import { splitProps, BUILTIN_HIDE, childrenSheetConfig, effectiveHeadingLevel, EMPTY_FACETS, type Facets } from "../text";
 import { Show, Switch, Match, For, createMemo, createSignal, createContext, useContext, createUniqueId, createEffect, type JSX } from "solid-js";
 import { formatForBlock, blockPageReadOnly, graphRewriteFrozen, orderedListMarker, depthOf, blockExternalId, blockHasPageEmbed, blockHasQueryBody, type OutlineScope, node as docNode, blockNodeBinding, isEditingId, editingOwner, editingSurface, propertyEditorSession } from "../document";
 import { isSelected, registerOutlineBlankZone, takeTextPress, copiesIn, copyIn, folded, setFolds, type FoldView, followBlockSwipe, bindRowHost, bindRowPosition, rowPosition, type RowHost, beginEditGesture, dragId, dropInd, bindCollapseCommandSurface, opensRowContextMenu } from "../actions";
@@ -64,7 +64,7 @@ export const FoldCopiesContext = createContext<{ view: FoldView | null; copyOf: 
 /** Render and edit one document block through the document door. Work scales
  * with its visible descendants; a failed structured paste shows fixed text. */
 export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded?: boolean; authorNeighbors?: AuthorNeighbors }): JSX.Element {
-  const { Editor, cm6EditorEnabled, BlockRefCountBadge, BlockReferences, childrenSheetConfig, SheetGrid, SheetTable, SheetBoard, SheetContainer, AuthorChip, CommentBelowChip, CommentComposer, CommentHeader, CommentMessages, CommentQuoteHeader, MarginMarker, QuoteHighlightProvider, commentFacts, marginOutline, quoteInGroup, hasDeclarativeDecoration, declarativeDecorationSetting } = slots();
+  const { Editor, cm6EditorEnabled, BlockRefCountBadge, BlockReferences, SheetGrid, SheetTable, SheetBoard, SheetContainer, AuthorChip, CommentBelowChip, CommentComposer, CommentHeader, CommentMessages, CommentQuoteHeader, MarginMarker, QuoteHighlightProvider, commentFacts, marginOutline, quoteInGroup, hasDeclarativeDecoration, declarativeDecorationSetting } = slots();
   // Share one node read across this block's derivations.
   const node = createMemo(blockNodeBinding(() => props.id).node);
   const propertySession = propertyEditorSession();

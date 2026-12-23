@@ -140,6 +140,36 @@ it("retains a draft that would lose a Markdown drawer ID and lets the user corre
   }
 });
 
+// Texts near a refusal of the id guard: each is saved with its id, or refused with the notice and kept in the editor.
+it.each([
+  ["a clock under an Org quote", "org", `:PROPERTIES:\n:id: 6512bd43-d9ca-4e3b-9f7a-1a2b3c4d5e6f\n:END:\n> q`, `\n:LOGBOOK:\n${CLOCK}\n:END:`, false],
+  ["a formula after a drawer on the task line", "md", "TODO \nid:: 6512bd43-d9ca-4e3b-9f7a-1a2b3c4d5e6f", ":NOTES:\nx\n:END:\n\\begin{x}\nmore", false],
+  ["$$ right after a closed formula", "md", "\\begin{align}\nx\n\\end{align}\nid:: 6512bd43-d9ca-4e3b-9f7a-1a2b3c4d5e6f", "$$ more", true],
+] as [string, "md" | "org", string, string, boolean][])("%s keeps the id, and the typed text is saved or kept with a notice", (_name, format, raw, typed, refused) => {
+  const { textarea, blockId, dispose } = mountPage(raw, true, format);
+  const onError = (e: ErrorEvent) => e.preventDefault();
+  window.addEventListener("error", onError);
+  try {
+    setToasts([]);
+    const start = textarea!.value();
+    for (const [at, ch] of [...typed].entries()) {
+      textarea!.select(start.length + at, start.length + at);
+      typeChar(textarea!, ch);
+    }
+    expect(textarea!.value()).toBe(start + typed);
+    expect(doc.byId[blockId].raw).toContain("6512bd43-d9ca-4e3b-9f7a-1a2b3c4d5e6f");
+    if (refused) expect(toasts()[0]).toMatchObject({ kind: "error", sticky: true, copyText: start + typed });
+    else {
+      expect(toasts()).toEqual([]);
+      for (const line of typed.split("\n")) expect(doc.byId[blockId].raw).toContain(line);
+    }
+  } finally {
+    window.removeEventListener("error", onError);
+    dispose();
+    setToasts([]);
+  }
+});
+
 it("accepts typing a new id character by character into an id-less block", () => {
   const { textarea, blockId, dispose } = mountPage("one", true, "md");
   try {

@@ -10,6 +10,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 
 ### Changed
 - The box over a bullet now opens after a short pause and no longer says "Unknown" when there is no date (UI-GH831-UNKNOWN).
+- Folding, colouring or dating a block that is a table, a quote box or a footnote no longer writes into it: the row goes above the content. On a task or heading whose own line opens a table, a box or a quote (`TODO | a |`), the row goes to the end of the block and the line stays whole, in Org except for properties. Under a `>` quote or a footnote an empty line goes before the row.
+- A footnote or a definition list can be typed into a block that other blocks refer to, and **Copy block reference** works on it.
+- A date typed below a table, quote or box that opens its block stays where you typed it, and leaving the editor no longer moves a date in front of a definition (`: text`) that would swallow it.
+- A date, colour or property added to a task or heading that is a `>` quote and has an `id` is still read in a copy of the block, which has no `id`.
+- Editing one part of a `{{query}}` keeps the parts Tine cannot read as you wrote them, as long as the block stays a `{{query}}`.
+- Editing the `id` cell of a block that also has a `#+id:` line changes the block's own id, not that line.
+- A query table sorts, groups and totals by the `id` its cell shows, the first one that is not blank; editing the cell changes that line, never a blank one above it, and a `#+id:` line is no `id`.
+- In the query builder, a condition without its argument, such as `(property)`, is no longer marked as not understood, and a condition that cannot be read says why.
+- Applying a template drops `custom-id` and `template_including_parent` too, the other spellings of rows it already dropped.
+- `tine journal 2026-05-04` is 4 May whatever the graph's date format, and `tine journal yesterday` and `--journal=-7d` work too.
 - When a block has a property on several lines, the last line is its value everywhere, and an edit in a table or panel changes all of its lines.
 - Renaming a table column to a name some rows already use, also as `due_date` beside `due-date`, now refuses and names where. A rename also follows the field in formulas, filters and grouping that spell it another way.
 - A table column named like one of Logseq's own properties, such as `Created At`, no longer adds that property to a row that does not have it.
@@ -27,7 +37,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - The sidebar of a published site lists journals newest first by date, whatever the title format.
 - A search whose text no query block can hold (for example one containing `}`) is no longer saved as a block that shows its source: Tine says why and saves nothing.
 - Printing a page shows the text of a referenced block that lives on another page, not its identifier, and a formula wider than the paper shrinks to fit instead of losing its end (GH #915).
-- A property value you typed stays in the properties panel when Tine cannot write it yet, for example during a rename across the graph, a backup restore, or a delete that does not go through, also when you add or remove other properties meanwhile. Enter, **Done**, a click outside and Back write it and close the panel only when nothing is left unwritten. Escape drops it. If the page itself was reloaded meanwhile, the panel closes with a message that the value was not saved.
+- A property value you typed stays in the properties panel when Tine cannot write it yet, for example during a rename across the graph, a backup restore, or a delete that does not go through, also when you add or remove other properties meanwhile. Enter, **Done**, a click outside and Back write it and close the panel only when nothing is left unwritten. Escape drops it. If the page cannot be edited, leaving the panel or opening another one asks whether to discard the value. If the page itself was reloaded meanwhile, the panel closes with a message that the value was not saved.
 - A formula stays in its open window when the page is locked and the formula cannot be saved.
 - Quick capture into a page that holds one empty bullet, such as an empty journal day, takes that bullet's place instead of leaving it above the captured text, as in Logseq. A bullet you are composing text in with an input method stays.
 - Up from the first line of an embed under a comment goes to the row above the embed instead of doing nothing.
@@ -41,7 +51,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - Only a code block marked exactly `calc` is a calculator, in the editor as in the page and in Logseq. `Calc` and `CALC` edit as code.
 - Find in page and copied text show a macro as you wrote it: `{{query (page "A,B")}}` no longer gains a space after the comma.
 - **Replace** in HTML, or in Hiccup that Tine draws, draws the block again first and changes it only if exactly the highlighted word changes. Before, a word joined from two Hiccup strings could change another place, such as a link address, and a typed tag or quote could break the block. **Replace** now says it cannot replace such a match (GH #208).
-- Find in page counts the property rows a block shows, including properties written further down in the block, and replaces text in their plain values, except in a PDF highlight; it no longer counts the lines of a highlight after its first.
+- Find in page counts the property rows a block shows, including properties written further down in the block, and replaces text in their plain values; in the outline it no longer counts the lines of a PDF highlight after its first; in a table and a reference, which show them all, it does. **Replace** in a highlight changes the text shown, never the same word in a hidden drawer or date line above it.
 - HTML tables typed in a note, and tables written as Hiccup, show as tables in the app, in shared links, on published pages and in print. Before, their cells ran together as plain text. Column and row spans, header scope and alignment are kept; of a table's styles, only colours are.
 - An `@@html: …@@` snippet can no longer run scripts on a published page: scripts, event handlers such as `onclick`, and script links are removed. Tables, styles, inline SVG drawings and YouTube or Vimeo frames still come out. Page-wide tags (`<link>`, `<meta>`, `<base>`), plug-ins (`<object>`, `<embed>`) and drop-down lists (`<select>`) are left out too. A tag may still open in one snippet and close in a later one in the same block; one you leave open now ends with its block instead of swallowing the rest of the page.
 - Quick Capture uses less memory before first use: it is prepared the first time you open it, and from then on at launch. So the very first time you open it on a device is slower, once: about 0.7 s until it takes your first key, against 0.2 s before, on Linux, and 0.5 to 0.8 s on Windows. The **Keep Quick Capture ready** switch in Settings → Journals → Advanced controls this; to keep it off, switch it on and then off (UI-CAPTURE-FIRST-KEY).
@@ -51,12 +61,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - Carrying unfinished tasks into a journal day that had no file yet now refuses (leaving tasks untouched) if another writer creates that day's file before the carry admits it.
 - A plain click on **Journals** now brings forward an existing background Journals tab in another pane and focuses that pane, matching modified Journals clicks.
 - A site made with live export or query export now contains the block parser as a file, `app/assets/parser-….wasm`. The web host has to serve it like the site's other files.
+- `{{video}}` now plays `.mov`, `.m4v` and other video and sound files, and addresses with a `#fragment`. A file your system cannot play shows its link.
+- Leaving the date picker by a click outside writes nothing when you chose nothing. Before, it wrote the day it showed, also over other text in a date column.
+- The comment sheet stays open when the window changes size, for example when the keyboard goes away or the phone is turned.
+- The label of audio and video from the web shows `My Talk.mp3` instead of `My%20Talk.mp3`.
+- A page whose first bullet holds only a block property written with `_`, such as `background_color:: red`, keeps that bullet when the page is saved.
+- A published site marks a favorite that is stored under a page's alias or another spelling of a day.
+- In the sidebar, a page and a journal of one name are no longer marked together, and a favorite stored under a day's alias is marked while that day is shown.
 - When a graph cannot be loaded, the message gives the reason in words instead of an internal value.
 - Git sync and **Turn off line-ending conversion for this repository** now refuse a graph that is not its repository's top folder with the same explanation as pulling does.
 - Sync conflict union on linkable properties (such as `tags::`) now trims plain members like Logseq, preserves link targets such as `[[x,y]]`, and skips incoming `#tag`/`[[link]]` spellings already present in mine.
 - Reopening the open graph or starting with another path spelling of the remembered graph now treats it as the same graph instead of closing windows or clearing the sidebar, recents, and tabs.
 - Desktop clipboard image paste now encodes PNG bytes losslessly in Rust within the decoder and asset byte limits.
-- A journal Favorite is now keyed by its day across date spellings (`2026_11_02` and `Nov 2nd, 2026`; a journal alias favorite is not yet merged with its date entry), and after a page merge, Favorites keep the first entry of each page or day opened in the merged graph (including across aliases).
+- A journal Favorite is now keyed by its day across date spellings (`2026_11_02` and `Nov 2nd, 2026`) and by its alias, and after a page merge, Favorites keep the first entry of each page or day opened in the merged graph (including across aliases).
 - Quick Switcher's learned ranking starts over once per graph (its stored key now uses the graph's session identifier).
 - The query builder's live results no longer briefly show an answer from before your notes changed while the query was being prepared; they wait for the fresh one.
 - Pasting HTML links and images now preserves non-web schemes (such as `obsidian://`, `zotero://`, and `file://`) as authored while still dropping `javascript:`, `vbscript:`, and non-image `data:` addresses.
@@ -115,6 +132,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - Global search does less work on graphs with many page headers: it skips simple property lists with numbers or commas (such as `tags:: tag1,tag2`) that do not contain the searched word, when the search is a word of plain letters.
 
 ### Fixed
+- Text a page could not take, such as a second `id::` line typed into a block, an unfinished table cell or a value the properties panel could not write, now counts as unsaved: closing the window, switching graphs, installing an update and reloading ask about it or refuse, and **Unsaved changes** shows the text. Before, the window closed without a word.
+- Typing in an empty journal day whose file another device or program has just made now goes on in that file: what each side wrote shows as a conflict, which clears by itself at the next look at the file when both hold the same text. Before, the text could not be saved until the page was opened again. If two files have taken the day, the message names them.
+- A shared item whose day got its file in the meantime is added to that file. Before, it stayed in the inbox and Tine asked you to retry without end. If the file it was meant for still holds the day but the day now opens another file, the item waits and the message names both; otherwise it goes to the file the day opens.
+- A graph with `:feature/enable-journals? false` no longer gets a journal page with the daily template at launch or after midnight, as in Logseq, and today's page no longer keeps a line for that template.
+- When a save splits a block (a line you typed became its own block), the other blocks keep their selection, zoom, sidebar card and open properties panel. If a property line the panel shows moved to the new block, the panel says so once you type and writes nothing more, and what you typed stays in it: copy the text, close the panel and open it again.
+- A block with an `id::` that is cut right after typing on its page keeps the `id::` when it is pasted on another page.
 - Renaming a page changes links to files only when they lead to the page's own file. Before, an Org link to a drawing, an asset or a file in another folder was changed too when that file had the page's name. A Markdown link to the page's file (`[x](../pages/Old.md)`) now follows the rename as well, percent-encoding only characters a bare Markdown link needs (such as spaces or parentheses) while keeping accented letters readable; after a merge it leads to the page that was kept, written from the kept file's folder.
 - Renaming a page that is used as a property now follows hyphenated property keys (`old-name::` for page "Old Name") across blocks, page headers and Org drawers, and refuses, naming those pages, when some blocks already have both properties (and the new key would be written). Before, such a block ended up with two lines of one property and showed only one of the values. The refusal does not see bare `#+old:` and `#+new:` lines in a Markdown file. A tag or alias change you chose in the rename dialog may be saved first and is taken back when the rename is refused.
 - Renaming a page when a link writes one of its sub-pages in other capitals (`[[Old/kid]]` for `Old/Kid`), or changing only the capitals of such a page, no longer stops with "this is a bug in Tine". Renaming a page used as a property to a built-in property name (`title`, `icon`) goes through and leaves that property as it was, and renaming a tag to a name starting with `$` brackets it (`#[[$ABC]]`) so it does not close earlier math on the line.
@@ -136,6 +159,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - The unsaved changes panel says "Not saved", not "Saving", for a page with typing the saving part of Tine has not taken yet.
 - A page file that is too large, or that is not UTF-8 text, is now described in plain words.
 - When you swap or move blocks and then outdent, indent or undo, Tine no longer sometimes saves a neighbouring block with one indentation too many or too few, or with another line ending.
+- Renaming a namespace with thousands of pages and links to their files is faster.
+- The properties panel of a block with hundreds of properties opens and takes the first letter faster.
+- Find in page finds every line of a PDF highlight that a table or a reference on the page shows, also when the highlight stands in the outline, of this or another pane, where only its first line shows.
+- When a file changes outside Tine while you edit one of its blocks, the editor stays on that block or closes; it no longer ends up in another block. Linked References, embeds and query results now keep it open when another block changed.
+- A search result, a block link and Find now show a comment also when comments open in a popup or on a phone, and when it is resolved and hidden.
 - Moving a row in a large grid is faster: Tine reads only the lists the move changes, not the whole grid.
 - While an input method or voice keyboard is still composing, the text on screen is now saved as you go, like typed text. Before, it was saved only when the keyboard finished or the editor closed, and could be lost (GH #767). Pasting while a word is still being composed no longer loses the pasted text.
 - On Android, text that a keyboard or dictation app copies and pastes in one step is no longer lost.

@@ -8,9 +8,9 @@ import { createContext, createMemo, createSignal, useContext, type Accessor } fr
 import type { CommentIndex } from "./commentIndex";
 import { formatForBlock, node, expandAncestors, threadRootOf, editingId, endEdit } from "../document";
 import { groupCommentEntries } from "./commentGroups";
-import { focusCommentReply } from "./commentReplyFocus";
+import { focusCommentReply, showCommentThread } from "./commentReplyFocus";
 import { revealCommentMargin } from "./commentMargin";
-import { revealOutlineBlock, scrollContainer } from "../navigation/leaf";
+import { onNavigationNotice, revealOutlineBlock, scrollContainer } from "../navigation/leaf";
 import { activeDocument } from "../windowRealm";
 import { focusedPaneId } from "../navigation";
 import { clearOnBindingInvalidated } from "../binding";
@@ -21,6 +21,8 @@ export interface CommentReview {
   order(): readonly string[];
   canMove(step: 1 | -1, from?: string): boolean;
   move(step: 1 | -1, from?: string): void;
+  /** Bring thread `id`'s passage on screen; the surface that shows its block, if one does. */
+  show(id: string): string | undefined;
   focus(id: string): void;
   registerRow(parent: string, row: HTMLElement, surface: string): () => void;
   mount(host: HTMLElement): () => void;
@@ -52,10 +54,16 @@ export function createCommentReview(index: CommentIndex, shown: Accessor<boolean
     registerRow(parent, row, surface) { rows.set(parent, { row, surface }); return () => { if (rows.get(parent)?.row === row) rows.delete(parent); }; },
     canMove: (step, from) => !!destination(step, from),
     move(step, from) {
-      const id = destination(step, from), parent = id && node(id)?.parent;
-      if (!id || !parent || !host) return;
+      const id = destination(step, from);
+      if (!id || !host) return;
       endEdit("page-navigation");
       if (editingId() !== null) return;
+      const surface = review.show(id);
+      if (surface !== undefined) focusCommentReply(id, surface, true);
+    },
+    show(id) {
+      const parent = node(id)?.parent;
+      if (!parent || !host || !parents().has(parent)) return;
       revealCommentMargin();
       expandAncestors(parent);
       revealOutlineBlock(parent, host);
@@ -72,15 +80,27 @@ export function createCommentReview(index: CommentIndex, shown: Accessor<boolean
           scroller.scrollTop += top - bounds.top - bounds.height / 2;
         } else row.scrollIntoView({ block: "center" });
       }
-      focusCommentReply(id, entry.surface, true);
+      return entry.surface;
     },
   };
   return review;
 }
 
 const scopes = new Map<HTMLElement, CommentReview>();
-let last: HTMLElement | undefined;
-clearOnBindingInvalidated(() => { scopes.clear(); last = undefined; });
+let last: HTMLElement | undefined, asked = false;
+clearOnBindingInvalidated(() => { scopes.clear(); last = undefined; asked = false; });
+/** A comment nothing draws is shown as its thread, in the scopes of the asking view. That popup goes when another block is asked for. */
+onNavigationNotice((notice) => {
+  const root = notice.kind === "reveal-block" && node(notice.blockId) ? threadRootOf(notice.blockId, formatForBlock(notice.blockId)) : null;
+  if (notice.kind !== "reveal-block") return;
+  if (asked && editingId() === null && (root === null || notice.drawn)) { asked = false; showCommentThread("", null); }
+  if (root === null || notice.drawn) return;
+  revealCommentMargin(); // GH #845, also where no scope is mounted yet
+  for (const [host, review] of scopes) {
+    const surface = notice.view?.contains(host) ? review.show(root) : undefined;
+    if (surface !== undefined) { asked = true; showCommentThread(root, surface); }
+  }
+});
 /** Register one mounted review scope. Pointer/focus entry selects a journal
  * day; palette focus may leave it without changing that selection. */
 export function registerCommentReview(host: HTMLElement, review: CommentReview): () => void {

@@ -61,3 +61,17 @@ it("scans a raw value once and reconciles only parser-confirmed query flows", ()
     expect(reconcile.mock.calls.length).toBe(2);
   } finally { dispose(); }
 });
+it("walks a text once for all its macros, also beside a query", () => {
+  const point = String.prototype.codePointAt;
+  const steps = (n: number, line = "") => {
+    let taken = 0;
+    const raw = `${`${line}{{unknown a,b}} `.repeat(n)}{{query (task TODO)}}`, root = document.createElement("div");
+    const spy = vi.spyOn(String.prototype, "codePointAt").mockImplementation(function (this: string, at) { taken++; return point.call(this, at!); });
+    const dispose = render(() => <AstBody raw={raw} />, root);
+    spy.mockRestore();
+    try { expect(root.textContent!.split("{{unknown a,b}}")).toHaveLength(n + 1); } finally { dispose(); }
+    return taken / raw.length;
+  };
+  expect(steps(400)).toBeLessThan(2 * steps(50));
+  expect(steps(400, "\n## ")).toBeLessThan(2 * steps(50, "\n## "));
+});

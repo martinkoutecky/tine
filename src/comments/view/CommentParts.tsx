@@ -152,7 +152,7 @@ export function CommentComposer(props: { id: string; surface: string; card?: () 
   const layerId = `comment-draft-${createUniqueId()}`;
   onMount(() => createEffect(() => {
     const held = replyFocusRequest();
-    if (!held || held.id !== props.id || held.surface !== null && held.surface !== props.surface) return;
+    if (!held || held.show || held.id !== props.id || held.surface !== null && held.surface !== props.surface) return;
     // A folded thread keeps this composer (and its draft) mounted but hides the box:
     // an explicit reply expands the fold, and this effect reruns once it is open.
     const folded = props.collapsed?.() ?? false;

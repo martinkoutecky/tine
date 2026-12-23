@@ -18,7 +18,7 @@ import { navReuseTabs } from "../prefs/state";
 import { isMobilePlatform } from "../nativeChrome";
 import type { PageKind } from "../types";
 import { retirePdfNavigationIntent } from "./pdfNavigation";
-import { notifyNavigation, routeStateHandler, type PageFollower, type PageLocation, type PageTarget, type QueryPresentation, type QueryRoute, type QueryRoutePatch, type PdfRoute, type Route } from "./routeTypes";
+import { routeStateHandler, type PageFollower, type PageLocation, type PageTarget, type QueryPresentation, type QueryRoute, type QueryRoutePatch, type PdfRoute, type Route } from "./routeTypes";
 import { mainWindow } from "../windowRealm";
 import { readingPlaceOf, restoreReadingPlace, type ReadingPlace } from "./readingPlace";
 import {
@@ -705,13 +705,11 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
         // query below can never match and the poll times out silently (GH #258).
         // Inside the poll because the page load is async.
         expandAncestors(id);
-        notifyNavigation({ kind: "reveal-block", blockId: id }); // GH #845: a comment link shows a hidden margin
       }
       const scroller = mainScroller();
-      if (id) revealOutlineBlock(id, scroller);
-      const el = id
-        ? scroller?.querySelector(`.ls-block[data-block-id="${id}"]`)
-        : null;
+      const row = `.ls-block[data-block-id="${id}"]`;
+      if (id) revealOutlineBlock(id, scroller, true); // GH #845: a comment link shows a hidden margin
+      const el = id ? scroller?.querySelector(row) ?? scroller?.ownerDocument.querySelector(`.comment-thread-popup ${row}`) : null;
       if (el) {
         el.scrollIntoView({ block: "center", behavior: "smooth" });
         el.classList.add("block-flash");
