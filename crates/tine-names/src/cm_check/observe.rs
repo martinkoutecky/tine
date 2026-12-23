@@ -114,6 +114,23 @@ pub(crate) fn observe_with_readings(
     content
 }
 
+/// The sites read inside the one link or tag that `native` is.
+pub(super) fn inner_sites(
+    native: &str,
+    org: bool,
+    queries: &dyn QueryMacros,
+) -> Vec<(Range<usize>, Site)> {
+    let reader = Reader {
+        readings: &RenameReadings::default(),
+        org,
+        path: "",
+        days: &tine_config::date::JournalFormat::default(),
+        queries,
+    };
+    let sites = block_sites(&projected(native, org), reader);
+    (sites.into_iter().next()).map_or_else(Vec::new, |(_, site)| site.inner)
+}
+
 fn projected(raw: &str, org: bool) -> DocBlock {
     let mut block = DocBlock::new(raw);
     block.set_org(org);
@@ -296,6 +313,7 @@ fn title_row(
         kind: SiteKind::Title,
         nested: false,
         rule: None,
+        in_property: false,
         context: Context::Ordinary,
         name: native.clone(),
         slot: 0..native.len(),
@@ -435,6 +453,13 @@ fn reference_sites(
         )
         .map(|(_, p)| std::ptr::from_ref(p))
         .collect();
+    // In source order, as the parser gives them.
+    let in_property = |at: &Range<usize>| {
+        let after = regions
+            .properties
+            .partition_point(|p| p.value_range.0 <= at.start);
+        after > 0 && at.end <= regions.properties[after - 1].value_range.1
+    };
     let mut sites: Vec<(Range<usize>, Site)> = Vec::new();
     for p in source {
         // A property member in a macro is observed as its macro argument.
@@ -449,7 +474,8 @@ fn reference_sites(
             } else {
                 SiteKind::Link
             };
-            if let Some((extent, s)) = label_site(kind, raw, p, r) {
+            if let Some((extent, mut s)) = label_site(kind, raw, p, r) {
+                s.in_property = in_property(&p.range);
                 sites.push((p.range.start + extent.start..p.range.start + extent.end, s));
                 continue;
             }
@@ -480,6 +506,7 @@ fn reference_sites(
         let mut s = site(kind, node, slot, name);
         s.nested = p.slot.nested;
         s.rule = Some(p.rule);
+        s.in_property = in_property(&p.range);
         if p.rule == "explicit_tag" && s.context == Context::Ordinary {
             s.context = if node.starts_with('#') {
                 Context::MdTag
@@ -585,6 +612,7 @@ fn site(kind: SiteKind, native: &str, slot: Range<usize>, name: Option<&str>) ->
         file_link: None,
         nested: false,
         rule: None,
+        in_property: false,
         inner: Vec::new(),
     }
 }

@@ -372,15 +372,15 @@ fn visit_inline_refs(
             );
             if let Some(reference) = projection.slots.as_mut().and_then(|s| s.get_mut(next)) {
                 let range = &reference.range;
-                // A PageRef child drops its brackets when the reader
-                // names the tag. NestedLink content retains them, and
-                // glued text makes the complete child sequence its name.
+                // A link or nested-link child's brackets are no part of
+                // the tag's name; glued text makes the complete child
+                // sequence its name.
                 let bracketed = matches!(
                     children.as_slice(),
                     [Inline::Link {
                         url: Url::PageRef { .. },
                         ..
-                    }]
+                    } | Inline::NestedLink { .. }]
                 );
                 reference.slot = NameSlot::whole(if bracketed {
                     range.start + 3..range.end - 2
