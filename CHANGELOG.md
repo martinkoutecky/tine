@@ -9,7 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 ## [Unreleased]
 
 ### Fixed
-- A voice recording now shows a notice with a Stop button while it runs, also when the microphone permission prompt has closed the keyboard, and its link goes into the block where it started even if you have left that block; if the block is gone, Tine names the saved file ([#1127](https://github.com/martinkoutecky/tine/issues/1127)).
+- A voice recording now keeps a Stop control while it runs, also when the microphone permission prompt has closed the keyboard, and its link goes into the block where it started even if you have left that block; if the link can no longer go there (the block was deleted, for example), Tine names the saved file ([#1127](https://github.com/martinkoutecky/tine/issues/1127)).
 
 ## [0.10.0-beta.3] - 2026-12-23
 

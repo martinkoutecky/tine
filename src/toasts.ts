@@ -31,8 +31,8 @@ export interface Toast {
   // sticky: an error means something actually went wrong and is worth reporting
   // (Martin, 2026-09-29), so it must be readable and copyable, not a 3 s flash.
   sticky?: boolean;
-  /** A running operation's notice: sticky with no ✕, removed only by its owner
-   *  or its action. */
+  /** A running recording's notice: sticky with no ✕, removed only by its owner
+   *  or its action, and not shown under the mobile editing dock (app.css). */
   pinned?: boolean;
   count?: number; // identical sticky errors shown so far (rendered "×N" above 1)
   // Optional action button (e.g. "Download"). Runs, then dismisses the toast.

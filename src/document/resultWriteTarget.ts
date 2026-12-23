@@ -82,29 +82,34 @@ export function liveWriteTarget(from: string | ResultRow): () => string | null {
   };
 }
 
-/** The block a running voice recording began in, held like the date picker's:
- * an install carries it to the block's new key or loses it, and its page stays
- * loaded. A local edit, move or undo keeps the key. O(1). */
-let recording: Hold | undefined;
-clearOnBindingInvalidated(() => { recording = undefined; });
-export const recordingHold = () => recording;
+/** The blocks that recordings began in, each held like the date picker's from
+ * the start until its link is placed: an install carries it to the block's new
+ * key or loses it, and its page stays loaded. A local edit, move or undo keeps
+ * the key. Once lost (seen at an install or a resolve) it stays lost, so a key
+ * given out again names no target. O(1) each. */
+const recordings = new Set<Hold>();
+clearOnBindingInvalidated(() => recordings.clear());
+export const recordingHolds = () => recordings;
 export function recordingTarget(blockId: string): { resolve: () => string | null; release: () => void } {
   const binding = captureBinding();
-  let opened: ReadonlyNode | undefined = node(blockId), instance = opened ? pageInstanceGeneration(opened.page) : null;
-  const hold: Hold = { ids: [blockId], advance(change) {
-    const id = change.resolve(hold.ids[0]);
-    hold.ids = id ? [id] : [];
-    opened = id ? node(id) : undefined;
-    instance = opened ? pageInstanceGeneration(opened.page) : null;
-  } };
-  recording = hold;
-  return {
-    resolve() {
-      const live = bindingCurrent(binding) && opened ? node(hold.ids[0]) : undefined;
-      return live && (live === opened || pageInstanceGeneration(live.page) === instance) ? hold.ids[0] : null;
-    },
-    release() { if (recording === hold) recording = undefined; },
+  let key = blockId;
+  let opened: ReadonlyNode | undefined = node(key), instance = opened ? pageInstanceGeneration(opened.page) : null;
+  const standing = () => {
+    const live = opened && bindingCurrent(binding) ? node(key) : undefined;
+    if (!live || (live !== opened && pageInstanceGeneration(live.page) !== instance)) opened = undefined;
+    return opened ? key : null;
   };
+  const hold: Hold = {
+    // Read before every install, while the key still says what it named.
+    get ids() { const id = standing(); return id ? [id] : []; },
+    advance(change) {
+      const id = opened ? change.resolve(key) : null;
+      opened = id ? node(id) : undefined;
+      if (opened) { key = id!; instance = pageInstanceGeneration(opened.page); }
+    },
+  };
+  recordings.add(hold);
+  return { resolve: standing, release: () => { recordings.delete(hold); } };
 }
 
 /** The open date picker's block. A sheet row keeps its own descriptor (`row`) instead. */

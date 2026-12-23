@@ -18,7 +18,7 @@ export function Toasts(): JSX.Element {
         {(t) => (
           <div
             class={`toast toast-${t.kind}`}
-            classList={{ "toast-sticky": t.sticky }}
+            classList={{ "toast-sticky": t.sticky, pinned: t.pinned }}
             // Transient toasts dismiss on any click; sticky ones only via the ✕.
             onClick={() => !t.sticky && dismissToast(t.id)}
           >

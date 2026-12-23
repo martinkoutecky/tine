@@ -6,6 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { createRoot, For, type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import { Blob as NodeBlob } from "node:buffer";
+import { readFileSync } from "node:fs";
 vi.mock("../inputCapability", async (original) => ({
   ...(await original<typeof import("../inputCapability")>()),
   touchPrimary: () => true,
@@ -13,7 +14,7 @@ vi.mock("../inputCapability", async (original) => ({
 import { maybeEditorIn, type EditorDriver } from "../tests/editorDriver";
 import { backend } from "../interface/backend";
 import { initParser } from "../text/parse";
-import { bindHost, deleteBlock, loadedPage, resetStore, splitBlock, undo } from "../document";
+import { beginPageHeaderEdit, bindHost, deleteBlock, loadedPage, resetStore, setRaw, splitBlock, undo } from "../document";
 import { loadSingle, reloadPage } from "../document/workingSet";
 import { loadGraphPath } from "../graph";
 import { submittedPages } from "../document/host/wiring.test.support";
@@ -188,8 +189,9 @@ describe("a voice memo started in the mobile editor", () => {
     await settle();
     stopControls()[0].click();
     await settle();
-    expect((maybeEditorIn(blocks.root) as EditorDriver).value()).toBe(`first\n${LINK}`);
-    expect(doc.byId[a].raw).toBe(`first\n${LINK}`);
+    // Through the open editor, at its caret, as an inserted asset is.
+    expect((maybeEditorIn(blocks.root) as EditorDriver).value()).toBe(`first${LINK}`);
+    expect(doc.byId[a].raw).toBe(`first${LINK}`);
   });
 
   it("keeps the recording and names the file when the block has been deleted", async () => {
@@ -265,6 +267,170 @@ describe("a voice memo started in the mobile editor", () => {
   });
 });
 
+/** Start a memo in `a`, lose the editor to the prompt, reopen it and compose a word there. */
+async function composingInReopenedEditor() {
+  const [a] = memoBlocks("first ");
+  const blocks = app("Memo");
+  nativeRecorder();
+  await tapMic(blocks.root, a);
+  closeEditorLikeThePrompt(blocks.root);
+  await settle();
+  startEditing(a, 6);
+  await settle();
+  const editor = maybeEditorIn(blocks.root) as EditorDriver;
+  editor.focus();
+  editor.compositionStart();
+  const compose = (value: string) =>
+    editor.input(value, value.length, { inputType: "insertCompositionText", data: value.slice(-1), isComposing: true });
+  compose("first he");
+  stopVoiceMemo();
+  await settle();
+  return { a, editor, compose };
+}
+
+describe("where the link goes when the block is not simply the one still open", () => {
+  it("waits for a word being composed in a reopened editor, then goes in through it", async () => {
+    const { a, editor, compose } = await composingInReopenedEditor();
+    compose("first hello");
+    expect(doc.byId[a].raw).toBe("first hello");
+    editor.compositionEnd();
+    await settle();
+    expect(editor.value()).toBe(`first hello${LINK}`);
+    expect(doc.byId[a].raw).toBe(`first hello${LINK}`);
+    editor.input(`first hello${LINK} more`);
+    expect(doc.byId[a].raw).toBe(`first hello${LINK} more`);
+  });
+
+  it("goes in at once at the caret of the editor it began in, and stays when composing goes on", async () => {
+    const [a] = memoBlocks("first ");
+    const blocks = app("Memo");
+    nativeRecorder();
+    await tapMic(blocks.root, a);
+    const editor = maybeEditorIn(blocks.root) as EditorDriver;
+    editor.select(6);
+    editor.compositionStart();
+    editor.input("first he", 8, { inputType: "insertCompositionText", data: "e", isComposing: true });
+    stopVoiceMemo();
+    await settle();
+    expect(doc.byId[a].raw).toBe(`first he${LINK}`);
+    const more = `${editor.value()} more`;
+    editor.input(more, more.length, { inputType: "insertCompositionText", data: "e", isComposing: true });
+    editor.compositionEnd();
+    await settle();
+    expect(doc.byId[a].raw).toBe(`first he${LINK} more`);
+  });
+
+  it("still lands when that editor closes with the word unfinished", async () => {
+    const { a } = await composingInReopenedEditor();
+    endEdit("blur");
+    await settle();
+    expect(doc.byId[a].raw).toContain("first he");
+    expect(doc.byId[a].raw.split(LINK)).toHaveLength(2);
+  });
+
+  it("never writes into a block that was deleted, also when a reload gives its key out again", async () => {
+    const [a] = memoBlocks("gone", "stays");
+    const blocks = app("Memo");
+    nativeRecorder();
+    await tapMic(blocks.root, a);
+    endEdit("blur");
+    deleteBlock(a);
+    reloadPage(page("Memo", [blk(a, "unrelated"), blk("x", "stays")]));
+    reloadPage(page("Memo", [blk(a, "unrelated"), blk("x", "stays"), blk("y", "more")]));
+    stopVoiceMemo();
+    await settle();
+    expect(loadedPage("Memo")!.roots.map((id) => doc.byId[id].raw)).toEqual(["unrelated", "stays", "more"]);
+    expect(toasts().some((toast) => toast.message.includes(`assets/${STORED}`) && toast.sticky)).toBe(true);
+  });
+
+  it("leaves a page header alone once its editor has closed, and names the file", async () => {
+    loadSingle({ ...page("Memo", [blk("body", "text")]), pre_block: "icon:: x" });
+    const header = beginPageHeaderEdit("Memo")!;
+    const blocks = app("Memo");
+    nativeRecorder();
+    await tapMic(blocks.root, header);
+    closeEditorLikeThePrompt(blocks.root);
+    await settle();
+    stopVoiceMemo();
+    await settle();
+    expect(doc.byId[header].raw).toBe("icon:: x");
+    expect(toasts().some((toast) => toast.message.includes(`assets/${STORED}`) && toast.sticky)).toBe(true);
+  });
+
+  it("still lands in an empty first block, which is no page header", async () => {
+    const [a] = memoBlocks("");
+    const blocks = app("Memo");
+    nativeRecorder();
+    await tapMic(blocks.root, a);
+    closeEditorLikeThePrompt(blocks.root);
+    await settle();
+    stopVoiceMemo();
+    await settle();
+    expect(doc.byId[a].raw).toBe(LINK);
+  });
+
+  it("keeps the first recording's block when a second start is refused", async () => {
+    const [a] = memoBlocks("target");
+    const blocks = app("Memo");
+    let starts = 0;
+    let allow!: (value: unknown) => void;
+    nativeRecorder(() => starts++ ? Promise.reject(new Error("Already recording"))
+      : new Promise((resolve) => { allow = resolve; }));
+    await tapMic(blocks.root, a);
+    dispatchFocusedEditorCommand("editor/voice-memo");
+    await settle();
+    allow({ status: "recording" });
+    await settle();
+    endEdit("blur");
+    reloadPage(page("Memo", [blk("new-0", "added by sync"), blk("new-1", "target")]));
+    stopVoiceMemo();
+    await settle();
+    expect(doc.byId["new-1"].raw).toBe(`target\n${LINK}`);
+  });
+
+  it("writes nothing into a Quick Capture draft cleared while the audio was being saved", async () => {
+    const [a] = memoBlocks("old draft");
+    let saved!: (name: string) => void;
+    const save = vi.spyOn(backend(), "captureSaveAsset").mockImplementation(() => new Promise((resolve) => { saved = resolve; }));
+    mount(() => <Toasts />);
+    const editor = desktopEditor(a, true);
+    startEditing(a, 0);
+    await editor.assets.desktopVoiceMemoToggle();
+    endEdit("blur");
+    editor.close();
+    await settle();
+    expect(save).toHaveBeenCalledOnce();
+    // Cancel and a successful File both clear the draft in place and open a new editor on it.
+    setRaw(a, "");
+    const blocks = mount(() => <Block id={a} />);
+    startEditing(a, 0);
+    await settle();
+    saved("20261223_memo.webm");
+    await settle();
+    expect(doc.byId[a].raw).toBe("");
+    expect((maybeEditorIn(blocks.root) as EditorDriver).value()).toBe("");
+    expect(toasts().some((toast) => toast.message.includes("assets/20261223_memo.webm") && toast.sticky)).toBe(true);
+  });
+
+  it("leaves Stop to the dock's mic while the dock is up, and shows the notice the moment it goes", async () => {
+    // The stylesheet's own rules for a notice under the dock.
+    const style = document.head.appendChild(document.createElement("style"));
+    style.textContent = readFileSync("src/styles/app.css", "utf8")
+      .match(/[^{}\/]*data-mobile-editing-dock[^{}]*\.toast[^{}]*\{[^{}]*\}/g)?.join("\n") ?? "";
+    disposers.push(() => style.remove());
+    const shown = (el: Element | null): boolean => !el || (getComputedStyle(el).display !== "none" && shown(el.parentElement));
+    const where = () => stopControls().filter(shown).map((button) => button.closest(".toast") ? "notice" : "dock");
+    const [a] = memoBlocks("one");
+    const blocks = app("Memo");
+    nativeRecorder();
+    await tapMic(blocks.root, a);
+    expect(where()).toEqual(["dock"]);
+    closeEditorLikeThePrompt(blocks.root);
+    await settle();
+    expect(where()).toEqual(["notice"]);
+  });
+});
+
 class FakeRecorder {
   state: RecordingState = "inactive";
   mimeType = "audio/webm";
@@ -280,7 +446,7 @@ class FakeRecorder {
 }
 
 /** The desktop `/record` path of one editor on block `id`, closable. */
-function desktopEditor(id: string) {
+function desktopEditor(id: string, capture = false) {
   vi.stubGlobal("Blob", NodeBlob);
   Object.defineProperty(URL, "createObjectURL", { configurable: true, value: () => "blob:memo" });
   Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: () => {} });
@@ -292,7 +458,7 @@ function desktopEditor(id: string) {
   const element = document.body.appendChild(document.createElement("textarea"));
   let mounted = true;
   return createRoot((dispose) => {
-    const assets = editorAssets({ id, element: () => element, mounted: () => mounted, insert: () => {} });
+    const assets = editorAssets({ id, element: () => element, mounted: () => mounted, composing: () => false, insert: () => {}, capture });
     return { assets, close: () => { mounted = false; dispose(); element.remove(); } };
   });
 }

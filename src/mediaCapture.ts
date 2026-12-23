@@ -33,11 +33,15 @@ export function recordingEnded(): void {
   setRecordingAudio(false);
 }
 
-/** Stop the running recording, if any, from any control. */
-export function stopVoiceMemo(): void {
+/** Stop the running recording, if any, from any control. True when there was one,
+ * or the desktop recorder is still asking for its microphone: then a start
+ * control must not start another. */
+export function stopVoiceMemo(): boolean {
+  const busy = running !== null || desktopSession !== null;
   const stop = running?.stop;
   recordingEnded();
   stop?.();
+  return busy;
 }
 
 export const DESKTOP_RECORDING_MAX_MS = 30 * 60 * 1000;
@@ -97,10 +101,6 @@ async function finishDesktopRecording(session: DesktopRecordingSession): Promise
     session.callbacks.error(String(error));
   }
   session.settle();
-}
-
-export function desktopVoiceRecordingActive(): boolean {
-  return desktopSession !== null;
 }
 
 export async function startDesktopVoiceRecording(

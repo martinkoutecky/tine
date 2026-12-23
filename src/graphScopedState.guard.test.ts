@@ -193,6 +193,7 @@ const BOUNDED_COLLECTIONS: Record<string, string> = {
   "src/editor/autopair.ts#CLOSERS": "values of the fixed PAIRS literal, no additions",
   "src/markers.ts#OPEN_MARKERS": "subset of the generated task vocabulary, no additions",
   "src/text/sheetConfig.ts#AGGREGATE_SET": "fixed 15-entry AGGREGATE_FNS vocabulary, no additions",
+  "src/editor/editorAssets.ts#openEditors": "one entry per mounted block editor; its Solid cleanup removes it, so a graph switch empties it with its editors",
 };
 
 interface Collection { key: string; scoped: boolean; fixed: boolean }

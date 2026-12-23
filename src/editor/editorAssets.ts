@@ -13,10 +13,33 @@ import { seedAssetBlob } from "../assetCache";
 import { ASSET_INGRESS_MAX_BYTES } from "../interface/wasm/lsdoc_wasm_bytes";
 import { msg } from "../i18n";
 import { pushToast, dismissToast } from "../toasts";
-import { isRecordingAudio, recordingStarted, stopVoiceMemo, cancelDesktopVoiceRecording, desktopVoiceRecordingActive, startDesktopVoiceRecording, stopDesktopVoiceRecording } from "../mediaCapture";
-import { BUILTIN_HIDE, joinProps, splitProps } from "../text";
+import { recordingStarted, stopVoiceMemo, cancelDesktopVoiceRecording, startDesktopVoiceRecording, stopDesktopVoiceRecording } from "../mediaCapture";
+import { BUILTIN_HIDE, isPropertiesOnly, joinProps, splitProps } from "../text";
 
 const MAX_CLIPBOARD_FILES = 32;
+
+/** The mounted editors, so that a recording that ends without its own goes in
+ * through one now open on its block and never behind it (GH #1127). */
+interface OpenEditor {
+  id: string;
+  mounted(): boolean;
+  composing(): boolean;
+  insert(stored: string): void;
+  /** Run when this editor's composition ends or it closes. */
+  waiting: (() => void)[];
+}
+const openEditors = new Set<OpenEditor>();
+function openEditorOn(id: string): OpenEditor | undefined {
+  const open = [...openEditors].filter((editor) => editor.id === id && editor.mounted());
+  return open.find((editor) => editor.composing()) ?? open.at(-1);
+}
+
+/** The page's header is property lines only: a link line would leave the page unsavable. */
+function isPageHeader(id: string): boolean {
+  const block = docNode(id);
+  return loadedPage(block.page)?.roots[0] === id && formatForBlock(id) === "md"
+    && (!!block.originatedFromPageHeader || isPropertiesOnly(block.raw));
+}
 
 /** Shared native acquisition, durable import and owned reference landing.
  * Editor adapters supply only identity and insertion into the live selection. */
@@ -24,6 +47,8 @@ export function editorAssets(ctx: {
   id: string;
   element(): HTMLElement;
   mounted(): boolean;
+  /** An input method's composition is open; call `composed` when it ends. */
+  composing(): boolean;
   insert(markup: string, current: () => boolean): void;
   /** Quick Capture has no graph slot of its own, so its pasted and uploaded files go to the
    *  narrow capture asset commands, never the graph-window ones (GH #835). */
@@ -35,6 +60,13 @@ export function editorAssets(ctx: {
     ctx.capture ? backend().captureImportAsset(path, name, generation) : backend().importAsset(path, name, generation);
   const captureAssetEditorToken = () => captureAssetEditor(ctx.element());
   const assetEditorCurrent = (token: AssetEditorToken) => ctx.mounted() && assetEditorIsCurrent(token, ctx.element(), true);
+  const open: OpenEditor = {
+    id: ctx.id, mounted: () => ctx.mounted(), composing: () => ctx.composing(), waiting: [],
+    insert: (stored) => ctx.insert(assetLinks(ctx.id, [{ stored }]), () => ctx.mounted()),
+  };
+  const composed = () => { for (const run of open.waiting.splice(0)) queueMicrotask(run); };
+  openEditors.add(open);
+  onCleanup(() => { openEditors.delete(open); composed(); });
 
   // Seed the preview cache, persist the bytes to assets/ (awaited: data before reference), then
   // insert a link to the STORED name at the caret (the backend may de-dup the candidate name).
@@ -77,31 +109,36 @@ export function editorAssets(ctx: {
     })).join("\n");
   };
 
-  /** Where a recording belongs, taken before the first await: at the caret while
-   * the editor that began it is still open, else on a new last line of the block
-   * it began in (one undo step; before its property lines). A block that is gone
-   * keeps the file and names it. */
+  /** Where a recording belongs, taken before the first await. `land` is the one
+   * place that decides where its link goes:
+   * - the editor that began it is open: at the caret;
+   * - another editor is open on the block: through that editor, after the
+   *   word it is composing, if any;
+   * - no editor: a new last line, before the property lines (one undo step).
+   * A lost block, a page header and a closed Quick Capture editor (its draft is
+   * reused) get nothing: the file is kept and named. */
   const captureRecordingLanding = () => {
     const token = captureAssetEditorToken();
     const target = recordingTarget(ctx.id);
-    return {
-      token,
-      release: target.release,
-      land(stored: string) {
-        const id = target.resolve();
+    const land = (stored: string) => {
+      if (assetEditorCurrent(token)) { target.release(); insertStoredAssets(token, [{ stored }]); return; }
+      const id = ctx.capture ? null : target.resolve();
+      if (!id || !blockWritable(id) || isPageHeader(id)) {
         target.release();
-        if (assetEditorCurrent(token)) { insertStoredAssets(token, [{ stored }]); return; }
-        if (!id || !blockWritable(id)) {
-          pushToast(msg("asset-landing-recording-saved-without-its-block", { stored }), "warn", { sticky: true });
-          return;
-        }
-        const raw = docNode(id).raw, format = formatForBlock(id);
-        const { visible, hidden } = splitProps(raw, BUILTIN_HIDE, format);
-        const link = assetLinks(id, [{ stored }]);
-        const next = joinProps(visible ? `${visible}\n${link}` : link, hidden, format, raw);
-        withUndoUnit("voice-memo", [docNode(id).page], () => setRaw(id, next, { timetracking: false }));
-      },
+        pushToast(msg("asset-landing-recording-saved-without-its-block", { stored }), "warn", { sticky: true });
+        return;
+      }
+      const editor = openEditorOn(id);
+      if (editor?.composing()) { editor.waiting.push(() => land(stored)); return; }
+      target.release();
+      if (editor) { editor.insert(stored); return; }
+      const raw = docNode(id).raw, format = formatForBlock(id);
+      const { visible, hidden } = splitProps(raw, BUILTIN_HIDE, format);
+      const link = assetLinks(id, [{ stored }]);
+      const next = joinProps(visible ? `${visible}\n${link}` : link, hidden, format, raw);
+      withUndoUnit("voice-memo", [docNode(id).page], () => setRaw(id, next, { timetracking: false }));
     };
+    return { token, release: target.release, land };
   };
 
   /** Import file-manager paths without materializing their bytes in the WebView.
@@ -276,7 +313,7 @@ export function editorAssets(ctx: {
     }
   };
   const voiceMemoToggle = async () => {
-    if (isRecordingAudio()) { stopVoiceMemo(); return; }
+    if (stopVoiceMemo()) return;
     const landing = captureRecordingLanding();
     let res;
     try {
@@ -300,10 +337,7 @@ export function editorAssets(ctx: {
     if (!stopDesktopVoiceRecording(desktopRecordingOwner)) cancelDesktopVoiceRecording(desktopRecordingOwner);
   });
   const desktopVoiceMemoToggle = async () => {
-    if (desktopVoiceRecordingActive()) {
-      stopVoiceMemo();
-      return;
-    }
+    if (stopVoiceMemo()) return;
     const landing = captureRecordingLanding();
     try {
       const status = await startDesktopVoiceRecording(desktopRecordingOwner, {
@@ -385,5 +419,5 @@ export function editorAssets(ctx: {
     })();
   };
   return { uploadAsset, capturePhotoCmd, voiceMemoToggle, desktopVoiceMemoToggle, createDrawioDiagram,
-    pasteClipboardFiles, pasteImage, holdsBlur: () => nativeAssetPickers > 0 };
+    pasteClipboardFiles, pasteImage, composed, holdsBlur: () => nativeAssetPickers > 0 };
 }
