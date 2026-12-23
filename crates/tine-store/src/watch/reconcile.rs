@@ -983,7 +983,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn a_save_whose_first_stamp_is_never_seen_again_is_reread_once() {
-        crate::test_host_probes::answer_creation_time_stamps();
+        crate::test_host_probes::answer_windows_stamps(true);
         let (dir, store) = open();
         store.watch.stop_background_for_test();
         let core = store.watch.core_for_load();

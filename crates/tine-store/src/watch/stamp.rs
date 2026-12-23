@@ -116,8 +116,7 @@ impl Stamp {
         let (modified, len, identity, changed) =
             tine_files::stamp::from_metadata(metadata)?.parts();
         #[cfg(all(unix, any(test, feature = "test-faults")))]
-        let (identity, changed) =
-            creation_time_answer(metadata, identity).unwrap_or((identity, changed));
+        let (identity, changed) = windows_answer(metadata, identity).unwrap_or((identity, changed));
         Some(Stamp {
             modified,
             len,
@@ -126,37 +125,56 @@ impl Stamp {
             rev: None,
         })
     }
+
+    /// The change time of a file whose folder gives no file id, which no stamp
+    /// holds (`tine_files::stamp::change_time_without_file_id`).
+    pub fn change_time_without_file_id(file: &fs::File) -> Option<i128> {
+        #[cfg(all(unix, any(test, feature = "test-faults")))]
+        if WINDOWS_STAMPS.with_borrow(|folder| matches!(folder, Some(WindowsFolder::Wsl(_)))) {
+            let metadata = file.metadata().ok()?;
+            return Some(tine_files::stamp::from_metadata(&metadata)?.parts().3);
+        }
+        tine_files::stamp::change_time_without_file_id(file)
+    }
 }
 
-/// Under `CREATION_TIME_STAMPS`, the identity and change time Windows would
-/// answer for a file: its creation time and a copy of its modification time.
-/// The first look at a file gives another creation time than every later one,
-/// by handle or by path, as measured on a WSL folder (GH #1033).
+/// Which Windows folder this thread's stamps answer for (`WINDOWS_STAMPS`).
 #[cfg(all(unix, any(test, feature = "test-faults")))]
-fn creation_time_answer(metadata: &fs::Metadata, file: u128) -> Option<(u128, i128)> {
-    CREATION_TIME_STAMPS.with_borrow_mut(|looked| {
-        let looked = looked.as_mut()?;
+pub(crate) enum WindowsFolder {
+    /// NTFS: a steady creation time, and file ids.
+    Local,
+    /// A WSL folder as measured (GH #1033): no file ids. The first look at a
+    /// file gives a creation time just before its modification time; every
+    /// later one, by handle or by path, gives the modification time itself.
+    /// Holds the files looked at so far (inode and creation time).
+    Wsl(std::collections::HashSet<(u128, u128)>),
+}
+
+/// Under `WINDOWS_STAMPS`, the identity and change time Windows would answer
+/// for a file: its creation time and a copy of its modification time.
+#[cfg(all(unix, any(test, feature = "test-faults")))]
+fn windows_answer(metadata: &fs::Metadata, file: u128) -> Option<(u128, i128)> {
+    WINDOWS_STAMPS.with_borrow_mut(|folder| {
         let nanos = |time: std::io::Result<SystemTime>| {
             let time = time.expect("the test's file system keeps creation times");
             time.duration_since(SystemTime::UNIX_EPOCH)
                 .unwrap()
                 .as_nanos()
         };
-        let created = nanos(metadata.created());
-        let first = looked.insert((file, created));
-        Some((
-            created - u128::from(first),
-            nanos(metadata.modified()) as i128,
-        ))
+        let (created, modified) = (nanos(metadata.created()), nanos(metadata.modified()));
+        let identity = match folder.as_mut()? {
+            WindowsFolder::Local => created,
+            WindowsFolder::Wsl(looked) => modified - u128::from(looked.insert((file, created))),
+        };
+        Some((identity, modified as i128))
     })
 }
 
 #[cfg(any(test, feature = "test-faults"))]
 thread_local! {
-    /// Test-only: this thread's stamps answer as `creation_time_answer`, with
-    /// the files looked at so far (inode and creation time). None: off.
+    /// Test-only: the Windows folder this thread's stamps answer for. None: off.
     #[cfg(unix)]
-    pub(crate) static CREATION_TIME_STAMPS: std::cell::RefCell<Option<std::collections::HashSet<(u128, u128)>>> =
+    pub(crate) static WINDOWS_STAMPS: std::cell::RefCell<Option<WindowsFolder>> =
         const { std::cell::RefCell::new(None) };
     /// Test-only: how many stamps this thread took by PATH (a per-file
     /// `symlink_metadata`, which on Windows opens the file). A full diff

@@ -172,3 +172,16 @@ fn uncertain_save_recovers_physical_draft_on_cold_reopen() {
         },
     );
 }
+
+/// GH #1033, on NTFS and on a WSL folder: another program's file of the same
+/// size, with a copy of the page's modification time, takes the page's place
+/// after the rename. The page's text stays, as a conflict.
+#[test]
+#[ignore = "F-M3S-1: requires TINE_STORAGE_ACCEPT_ROOT on the volume under acceptance"]
+fn a_same_size_and_time_replacement_keeps_the_text() {
+    on_volume("a_same_size_and_time_replacement_keeps_the_text", |f| {
+        let mut f = replaced_before_the_directory_sync(f);
+        assert_a_conflict_when_read(&mut f);
+        f
+    });
+}

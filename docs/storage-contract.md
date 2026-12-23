@@ -558,8 +558,7 @@ probes versus six before M3, for both 1 and 60 blocks). The publication read
 stamps its own handle twice: before its bytes, the watcher's own-write stamp
 (GH #623), and after them (GH #811). The post-sync probe compares time, size,
 identity and change time with the post-read stamp only; it reads and hashes no
-bytes. Reading can itself move
-a file's times. On Android shared storage with MediaProvider's FUSE passthrough,
+bytes. Reading can itself move a file's times. On Android shared storage with MediaProvider's FUSE passthrough,
 a rename over a page leaves the replaced file's mtime on the new file, and the
 read copies the backing file's times into the inode, so a pre-read witness
 failed every replacement and its retry (GH #811). A change landing during the
@@ -593,8 +592,18 @@ Windows file stamps use creation time as their identity witness, not the full
 directory FILE_ID_INFO. On a WSL folder the first read of a just renamed file
 moves its creation time, which then equals its modification time, by handle and
 by path (measured, GH #1033). So the two handle stamps are not compared with each
-other (one handle names one file), the watcher rereads each saved page once there,
-and a replacement of the same size and modification time passes on such a folder.
+other (one handle names one file), and the watcher rereads each saved page once
+there. The creation time then tells no more than the modification time, which any
+program can set. So where Windows gives no file id (`FileIdInfo` not supported: a
+WSL folder, FAT, some shares), this check, the receiver's (`durable_page`) and the
+end of a source witness also compare the change time (`FILE_BASIC_INFO.ChangeTime`),
+taken from the read's own handle after the read and from a new handle of the path.
+Where file ids work it is not compared: other programs move it on NTFS without
+touching the text. A change time missing on either side is no difference: such a
+folder keeps the comparison of the stamps alone, a replacement of the same size and
+times passes there, and no save is refused for it. Unit cost: on Windows one handle
+query per publication or witness read, and without file ids one more query there and one
+open with two queries per check, for 1 and 60 blocks alike (counted from the code).
 Publication-stamp capture after rename can itself race
 with external substitution; weak/reused stamps and a substitution restored
 between sync and the final probe remain residuals. Android's directory debt remains

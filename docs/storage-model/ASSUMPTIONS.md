@@ -425,8 +425,8 @@ containment and input-custody refusals remain. Both findings are active passing
 regressions with unchanged outcome assertions on identity-checking test storage;
 the native M3-2 replacement case excludes Android's approved vanish-only policy.
 Windows publication stamps use creation time (as it stands after the publication
-read, which moves it on a WSL folder, GH #1033), while directory witnesses use full
-FILE_ID_INFO. Weak/reused identities and swaps restored between sequential
+read, which moves it on a WSL folder, GH #1033) and, only where the folder gives no
+file id, the change time, while directory witnesses use full FILE_ID_INFO. Weak/reused identities and swaps restored between sequential
 probes remain; no exact original-parent flush is claimed for those windows.
 Directory behavior is tested against the model, never proven by it.
 C5/C7/C8 and the withdraw C6 power variant remain M4 work. The s3.5 external

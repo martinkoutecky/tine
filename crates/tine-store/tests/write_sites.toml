@@ -223,13 +223,13 @@ note = "Explicit confirmed removal of recognized snapshots in a revalidated old 
 mutations = "directory_durability::sync_private_directory=2, fs::remove_dir_all=1, fs::remove_file=1"
 
 [[site]]
-file = "crates/tine-files/src/root_binding.rs"
-fn = "identity"
+file = "crates/tine-files/src/stamp.rs"
+fn = "open_attributes"
 domain = "primitive"
 guard = ""
 test = "crates/tine-pagehost/src/page_host/production_guard_tests.rs#l9_replaced_root_refuses_creating_save_and_keeps_input"
 oracle = false
-note = "Read-only stat identity on Linux/macOS/iOS, vanish-only metadata on Android, and a short identity open/query on Windows. No held directory descriptor. The census counts Windows OpenOptions without write/create; no mutation or persisted identity."
+note = "A short open for a metadata query on Windows, without write/create: the graph root's identity (root_binding.rs#identity) and a saved page's change time. The census counts the OpenOptions; no mutation, held descriptor or persisted identity."
 mutations = "OpenOptions::new=1"
 
 [[site]]

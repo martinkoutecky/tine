@@ -85,37 +85,55 @@ fn nested_pair() -> Fixture {
 #[cfg(unix)]
 #[test]
 fn gh1033_a_rename_settles_where_the_first_read_moves_creation_times() {
-    tine_store::test_host_probes::answer_creation_time_stamps();
+    tine_store::test_host_probes::answer_windows_stamps(true);
     let mut f = nested_pair();
     assert_eq!(f.save("sub/a.md"), Outcome::Published);
     assert!(!f.graph.join("sub/a.md").exists());
     assert_eq!(state(&f, "sub/a.md").0, PairPhase::Settled);
 }
 
-/// The source's creation time is compared too: the original text's draft
-/// stays when the source is replaced, same size and time, at the end of its
-/// witness and no other file holds that text.
+/// The original text's draft stays when the source is replaced, same size
+/// and time, at the end of its witness and no other file holds that text: on
+/// a Windows disk and on a WSL folder.
 /// Scenario: sync delivery while Use Disk on the receiver is answered.
 #[cfg(unix)]
 #[test]
 fn gh1033_a_source_replaced_at_the_end_of_its_witness_keeps_its_draft() {
-    tine_store::test_host_probes::answer_creation_time_stamps();
-    let mut f = relaunched_after_a_crash_before_the_receiver_published();
-    assert_eq!(f.save("c.md"), Outcome::Published);
-    assert_eq!(f.save("b.md"), Outcome::Published);
-    replace_outside(&f, "c.md", "- other\n");
-    let path = f.graph.join("a.md");
-    before_witness_step(WitnessStep::Replaced, move || {
-        replace_keeping_time(&path, b"- 0ld\n");
-    });
-    f.send("c.md", RequestKind::Discard);
-    assert_eq!(on_disk(&f, "a.md").as_deref(), Some("- 0ld\n"));
-    for key in KEYS {
-        f.host.observe(key);
+    for wsl in [false, true] {
+        tine_store::test_host_probes::answer_windows_stamps(wsl);
+        let mut f = relaunched_after_a_crash_before_the_receiver_published();
+        assert_eq!(f.save("c.md"), Outcome::Published);
+        assert_eq!(f.save("b.md"), Outcome::Published);
+        replace_outside(&f, "c.md", "- other\n");
+        let path = f.graph.join("a.md");
+        before_witness_step(WitnessStep::Replaced, move || {
+            replace_keeping_time(&path, b"- 0ld\n");
+        });
+        f.send("c.md", RequestKind::Discard);
+        assert_eq!(on_disk(&f, "a.md").as_deref(), Some("- 0ld\n"));
+        for key in KEYS {
+            f.host.observe(key);
+        }
+        retire_drafts(&mut f);
+        assert!(drafted(&f, OLD), "wsl={wsl}");
+        assert!(drafted(&reopen(f), OLD), "wsl={wsl}");
     }
-    retire_drafts(&mut f);
-    assert!(drafted(&f, OLD));
-    assert!(drafted(&reopen(f), OLD));
+}
+
+/// `durable_page`: a receiver replaced, same size and time, after its save
+/// is no longer the page this host published.
+#[cfg(unix)]
+#[test]
+fn gh1033_a_replaced_receiver_is_not_durable() {
+    for wsl in [false, true] {
+        tine_store::test_host_probes::answer_windows_stamps(wsl);
+        let mut f = nested_pair();
+        assert!(f.host.fs.durable_page("c.md"), "wsl={wsl}");
+        let path = f.graph.join("c.md");
+        let same_size = vec![b'x'; fs::read(&path).unwrap().len()];
+        replace_keeping_time(&path, &same_size);
+        assert!(!f.host.fs.durable_page("c.md"), "wsl={wsl}");
+    }
 }
 
 /// E2·U·C (the first witness cut retained it): Use Disk on the source whose

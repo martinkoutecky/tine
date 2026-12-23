@@ -444,9 +444,9 @@ fn gh811_an_in_place_write_during_the_publication_read_reaches_the_watcher() {
 }
 
 /// Another program's `bytes` renamed over `path`, with the modification time
-/// of the file they replace. Its creation time is a clock tick later and has
-/// been looked at once, so only that time tells the two files apart.
-#[cfg(unix)]
+/// of the file they replace. Its creation and change times are later, and it
+/// has been read once, so on Windows only one of those two tells the files
+/// apart: the change time on a WSL folder, the creation time elsewhere.
 fn replace_keeping_time(path: &Path, bytes: &[u8]) {
     let modified = fs::metadata(path).unwrap().modified().unwrap();
     let delivered = path.with_file_name(".syncthing.delivered.tmp");
@@ -455,8 +455,12 @@ fn replace_keeping_time(path: &Path, bytes: &[u8]) {
     let file = fs::OpenOptions::new().write(true).open(&delivered).unwrap();
     file.set_times(fs::FileTimes::new().set_modified(modified))
         .unwrap();
+    drop(file);
     fs::rename(&delivered, path).unwrap();
+    assert_eq!(fs::read(path).unwrap(), bytes);
     tine_store::host_seam::Stamp::of_path(path).unwrap();
+    let copied = fs::metadata(path).unwrap().modified().unwrap();
+    assert_eq!(copied, modified, "the volume keeps a copied time");
 }
 
 /// GH #1033: on a WSL folder the first read of a just renamed file moves its
@@ -466,7 +470,7 @@ fn replace_keeping_time(path: &Path, bytes: &[u8]) {
 #[cfg(unix)]
 #[test]
 fn gh1033_a_creation_time_the_first_read_moves_does_not_fail_a_save() {
-    tine_store::test_host_probes::answer_creation_time_stamps();
+    tine_store::test_host_probes::answer_windows_stamps(true);
     let mut f = Fixture::new();
     for typed in ["- a bullet", "-"] {
         f.edit("a.md", typed);
@@ -478,11 +482,8 @@ fn gh1033_a_creation_time_the_first_read_moves_does_not_fail_a_save() {
 }
 
 /// "mine" is saved, and another program's "text" of the same size and time
-/// lands before the directory sync, under Windows's stamp answers.
-#[cfg(unix)]
-fn replaced_before_the_directory_sync() -> Fixture {
-    tine_store::test_host_probes::answer_creation_time_stamps();
-    let mut f = Fixture::new();
+/// lands before the directory sync.
+fn replaced_before_the_directory_sync(mut f: Fixture) -> Fixture {
     f.edit("a.md", "mine");
     let (outcome, _) = save_around_directory_sync(&mut f, "a.md", |path| {
         replace_keeping_time(path, b"text");
@@ -494,13 +495,9 @@ fn replaced_before_the_directory_sync() -> Fixture {
     f
 }
 
-/// The creation time is compared: the replacement above is a conflict once
-/// the page is read, not a silent reload over the saved text.
-/// Scenario: sync delivery between rename and sync, then the watcher.
-#[cfg(unix)]
-#[test]
-fn gh1033_a_same_size_and_time_replacement_is_a_conflict_when_read() {
-    let mut f = replaced_before_the_directory_sync();
+/// The replacement above is a conflict once the page is read, not a silent
+/// reload over the saved text.
+fn assert_a_conflict_when_read(f: &mut Fixture) {
     f.host.observe("a.md");
     let page = &f.host.pages["a.md"];
     assert!(page.conflict);
@@ -508,13 +505,59 @@ fn gh1033_a_same_size_and_time_replacement_is_a_conflict_when_read() {
     assert_eq!(fs::read(f.graph.join("a.md")).unwrap(), b"text");
 }
 
+/// Scenario: sync delivery between rename and sync, then the watcher, on a
+/// Windows disk and on a WSL folder.
+#[cfg(unix)]
+#[test]
+fn gh1033_a_same_size_and_time_replacement_is_a_conflict_when_read() {
+    for wsl in [false, true] {
+        tine_store::test_host_probes::answer_windows_stamps(wsl);
+        let mut f = replaced_before_the_directory_sync(Fixture::new());
+        assert_a_conflict_when_read(&mut f);
+    }
+}
+
 /// Scenario: the same delivery, then Tine is restarted.
 #[cfg(unix)]
 #[test]
 fn gh1033_a_same_size_and_time_replacement_keeps_the_save_across_a_relaunch() {
-    let f = replaced_before_the_directory_sync().cold_reopen();
-    assert_eq!(f.host.pages["a.md"].buf, text("mine"));
-    assert_eq!(fs::read(f.graph.join("a.md")).unwrap(), b"text");
+    for wsl in [false, true] {
+        tine_store::test_host_probes::answer_windows_stamps(wsl);
+        let f = replaced_before_the_directory_sync(Fixture::new()).cold_reopen();
+        assert_eq!(f.host.pages["a.md"].buf, text("mine"), "wsl={wsl}");
+        assert_eq!(fs::read(f.graph.join("a.md")).unwrap(), b"text");
+    }
+}
+
+/// The change time counts only where the folder gives no file id. On a
+/// Windows disk other programs move it without touching the text.
+/// Scenario: an attribute change between rename and sync, then a retry.
+#[cfg(unix)]
+#[test]
+fn gh1033_a_moved_change_time_fails_a_save_only_without_file_ids() {
+    use std::os::unix::fs::PermissionsExt;
+    for (wsl, expected) in [(false, Outcome::Published), (true, Outcome::Uncertain)] {
+        tine_store::test_host_probes::answer_windows_stamps(wsl);
+        let mut f = Fixture::new();
+        f.edit("a.md", "mine");
+        let (outcome, _) = save_around_directory_sync(&mut f, "a.md", |path| {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            fs::set_permissions(path, fs::Permissions::from_mode(0o600)).unwrap();
+        });
+        assert_eq!(outcome, expected, "wsl={wsl}");
+        let proof = &f.host.storage_diag.snapshot()["pageSaves"]["uncertainProof"];
+        assert_eq!(proof["changedFields"]["changeTime"], u64::from(wsl));
+        // The first retry sees the moved time, the second publishes.
+        for _ in 0..2 {
+            if !f.host.pages["a.md"].clean() {
+                f.host.start_save("a.md");
+                while f.host.job.is_some() {
+                    f.host.advance_save();
+                }
+            }
+        }
+        assert!(f.host.pages["a.md"].clean(), "wsl={wsl}");
+    }
 }
 
 #[test]

@@ -291,7 +291,9 @@ pub fn tine_files::stamp::FileStamp::eq(&self, &tine_files::stamp::FileStamp) ->
 impl core::fmt::Debug for tine_files::stamp::FileStamp
 pub fn tine_files::stamp::FileStamp::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_files::stamp::FileStamp
+pub fn tine_files::stamp::change_time_without_file_id(&std::fs::File) -> core::option::Option<i128>
 pub fn tine_files::stamp::from_metadata(&std::fs::Metadata) -> core::option::Option<tine_files::stamp::FileStamp>
+pub fn tine_files::stamp::open_attributes(&std::path::Path) -> std::io::error::Result<std::fs::File>
 pub mod tine_files::storage_diag
 pub enum tine_files::storage_diag::DraftAdoptionReason
 pub tine_files::storage_diag::DraftAdoptionReason::AppContainerMove
