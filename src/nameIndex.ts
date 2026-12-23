@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, type Accessor } from "solid-js";
+import { createEffect, createMemo, createSignal, untrack, type Accessor } from "solid-js";
 import { backend } from "./interface";
 import { bindingCurrent, captureBinding, clearOnBindingInvalidated, type Binding } from "./binding";
 import { graphEpoch, graphMeta } from "./graphSession";
@@ -19,8 +19,37 @@ interface BoundIndex {
   index: NameIndex;
   loading: boolean;
   recovery: number;
+  /** Times it was made again since the last delta, bounded so a name that itself stops the parser cannot loop. */
+  renewals: number;
 }
 let held: BoundIndex | undefined;
+const RENEWALS = 20;
+
+function hold(renewals = 0) {
+  const binding = captureBinding();
+  held = { binding, index: new NameIndex(BigInt(binding.backendGeneration)), loading: false, recovery: 0, renewals };
+  requestSnapshot(held);
+}
+
+/** The index lives in the parser's memory and is lost when the parser restarts (any text it stops on restarts it).
+ *  Make it again; names read as unknown until its snapshot arrives. */
+function renew(state: BoundIndex) {
+  if (held !== state || !bindingCurrent(state.binding) || state.renewals >= RENEWALS) return;
+  state.index.free();
+  untrack(() => hold(state.renewals + 1));
+}
+
+/** The one read of the held index; `undefined` while there is no answer. */
+function ask<T>(read: (index: NameIndex) => T): T | undefined {
+  const state = held;
+  if (!state || !bindingCurrent(state.binding)) return undefined;
+  try {
+    return read(state.index);
+  } catch {
+    renew(state);
+    return undefined;
+  }
+}
 
 function clear() {
   const previous = held;
@@ -38,7 +67,12 @@ function requestSnapshot(state: BoundIndex) {
   void readOwned(owner, api.nameSnapshot()).then(snapshot => {
     if (snapshot.kind === "stale") return;
     state.loading = false;
-    const result = state.index.load(snapshot.value);
+    let result: number;
+    try {
+      result = state.index.load(snapshot.value);
+    } catch {
+      return renew(state);
+    }
     if (result === APPLIED) changed(value => value + 1);
     else if (recovery !== state.recovery) requestSnapshot(state);
   }).catch(() => {
@@ -54,9 +88,7 @@ export function installNameIndex() {
     if (!graphMeta() || !parserReady() || !backend().nameSnapshot) return;
     if (held && bindingCurrent(held.binding)) return;
     if (held) clear();
-    const binding = captureBinding();
-    held = { binding, index: new NameIndex(BigInt(binding.backendGeneration)), loading: false, recovery: 0 };
-    requestSnapshot(held);
+    hold();
   });
 }
 
@@ -71,27 +103,20 @@ export function applyNameDelta(wire: string) {
       requestSnapshot(state);
     }
   } catch {
-    clear();
-    const binding = captureBinding();
-    held = { binding, index: new NameIndex(BigInt(binding.backendGeneration)), loading: false, recovery: 0 };
-    requestSnapshot(held);
+    state.renewals = 0;
+    renew(state);
+    changed(value => value + 1);
   }
 }
 
 export function resolveName(name: string, kind: PageKind): NameAnswer {
   revision();
-  const state = held;
-  if (!state || !bindingCurrent(state.binding)) return unknown;
-  try {
-    return JSON.parse(state.index.resolve(name, kind === "journal")) as NameAnswer;
-  } catch {
-    return unknown;
-  }
+  return ask(index => JSON.parse(index.resolve(name, kind === "journal")) as NameAnswer) ?? unknown;
 }
 
 function claimedIdentity(name: string): string | undefined {
   revision();
-  return held && bindingCurrent(held.binding) ? held.index.identity(name) : undefined;
+  return ask(index => index.identity(name));
 }
 /** Whether the names have arrived. Before, `nameIdentity` cannot tell that a name is another one's alias. */
 export const namesArrived = (): boolean => claimedIdentity("") !== undefined;
