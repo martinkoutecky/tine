@@ -2,7 +2,7 @@ import {
   logbook_apply_marker_transition,
   logbook_info_json,
 } from "./interface/wasm/lsdoc_wasm.js";
-import { parserReady } from "./text/parse";
+import { parserReady, refusedRead } from "./text/parse";
 import { reportUiFailure } from "./uiFailure";
 import type { Format } from "./types";
 
@@ -45,6 +45,10 @@ export function applyMarkerTransition(
 }
 
 export function logbookInfo(raw: string, format: Format): LogbookInfo {
+  if (refusedRead(raw, format === "org")) {
+    reportUiFailure("logbook", new Error("block refused by the parser"));
+    return EMPTY_INFO;
+  }
   try {
     const parsed = JSON.parse(logbook_info_json(raw, format === "org")) as LogbookInfo;
     return {

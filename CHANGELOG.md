@@ -16,6 +16,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - When a page changes on disk while you are editing it, the review now follows what you type and later changes to the file. The notice goes away by itself when the file already holds your text and only its indentation, line endings or last newline differ, and otherwise it always offers Keep mine and Use disk version (GH #1090).
 - On Windows, a save in a WSL folder no longer fails with "changed before directory sync" because reading the file back changes its creation time there (#1033).
 - The first word typed in Find is faster on pages with many blocks, most of all where blocks have properties.
+- When the text reader in the window stops and is restarted, the debug log now says which kind of reading it was and why, without the text that was read. A block it has refused is no longer given to it again by Find, and Find meeting many such blocks or property values no longer leaves page names, links and favorite stars unanswered.
 
 ## [0.10.0-beta.3] - 2026-12-23
 
