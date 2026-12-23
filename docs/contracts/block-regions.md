@@ -102,7 +102,14 @@ earlier one. An Org drawer is read only at the title or on the first line, so an
 Org property on a marked line still breaks that line. Taking the date back from a
 block without a title also takes the empty first line. A typed text that leaves no readable
 place for the block's id, such as `$$` right after `\end{align}`, is refused with a
-notice and kept in the editor (`Block.clockInParagraph.test.tsx`). One edit parses the block one to five times.
+notice and kept in the editor (`Block.clockInParagraph.test.tsx`). Leaving the editor
+keeps a date where it stands when no place reads it. One edit parses the block a small
+fixed number of times, whatever its size: at most six for leaving the editor (a
+definition under the title and a quote at the end), at most eight for a clock.
+
+The window makes these edits with the regions it has cached. `regions_from_js` hands
+over every field an edit reads, the title's marks and the id among them, so an edit in
+the window writes the text the core writes (`src/editor/rowDoors.test.ts`).
 
 A field of a block is every top-level property line with the same core
 property-key identity, and its value is the last of those lines

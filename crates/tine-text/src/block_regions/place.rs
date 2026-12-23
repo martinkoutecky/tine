@@ -8,7 +8,7 @@
 //!   empty line where the content would take the row in. That line stays whole.
 //!   An Org drawer is read only at the title, so there it does break the line.
 //! - The end only where the parser reads the row there and no quote ends the block.
-use super::{newline, raw_range, whole_line, BlockRegions, Property, Range};
+use super::{newline, raw_range, whole_line, BlockRegions, Property};
 use crate::block_text::Coords;
 use lsdoc::ast::Block;
 
@@ -72,17 +72,20 @@ impl BlockRegions {
     fn last_rows(&self, raw: &str) -> Option<usize> {
         let drawers = self.drawers.iter().map(|d| whole_line(raw, d.range));
         let others = self.planning.iter().map(|p| p.line).chain(drawers);
+        let groups = self.property_regions.iter().map(|r| (*r, true));
+        let mut rows: Vec<_> = others.map(|r| (r, false)).chain(groups).collect();
+        super::sort_by_start(&mut rows, |(r, _)| r.1);
         let (mut at, mut start) = (raw.len(), None);
-        loop {
-            let ends = |r: &Range| r.1 == at && r.0 < at;
-            if let Some(group) = self.property_regions.iter().rfind(|r| ends(r)) {
-                (at, start) = (group.0, Some(group.0));
-            } else if let Some(row) = others.clone().rfind(ends) {
+        // Once, from the last row back: each must end where the next one begins.
+        for (row, group) in rows.into_iter().rev() {
+            #[cfg(test)]
+            tests::ROWS.set(tests::ROWS.get() + 1);
+            if row.1 == at && row.0 < at {
                 at = row.0;
-            } else {
-                return start;
+                start = if group { Some(at) } else { start };
             }
         }
+        start
     }
     /// The one end-of-block rule: `rows` after `raw`'s last line, or `None` where
     /// the parser would not read them there. They never lean on the rows that
@@ -144,7 +147,9 @@ impl BlockRegions {
     pub(super) fn below_title_line(raw: &str, at: usize, row: &str) -> String {
         [if at == 0 { newline(raw) } else { "" }, row].concat()
     }
-    pub(super) fn write_planning(&self, raw: &str, org: bool, which: &str, row: &str) -> String {
+    /// `raw` with the date rows `row`, and whether they are read there. Where no place
+    /// reads them they stand at the title.
+    pub(super) fn dated(&self, raw: &str, org: bool, which: &str, row: &str) -> (String, bool) {
         let opening = self.opening(raw, org);
         let at = self.title_place(raw, org, &opening);
         let title = self.inserted(raw, at, &Self::below_title_line(raw, at, row));
@@ -153,12 +158,13 @@ impl BlockRegions {
         // The reader lists no closing date; its place is the title's.
         let read = which == "Closed" || reads_row_at(&title, org, start, true);
         if opening != Opening::Marked && read {
-            return title;
+            return (title, true);
         }
-        self.at_end(raw, org, row, &|| true).unwrap_or(title)
+        let end = self.at_end(raw, org, row, &|| true);
+        end.map_or((title, false), |end| (end, true))
     }
     /// `out`, a block whose planning was taken away, without the empty first
-    /// line [`Self::write_planning`] put above it.
+    /// line [`Self::dated`] put above it.
     pub(super) fn without_planning_line(&self, raw: &str, org: bool, out: &str) -> String {
         let nl = newline(raw);
         let ours = raw.starts_with(nl) && self.planning.iter().any(|p| p.line.0 == nl.len());
@@ -189,4 +195,54 @@ fn reads_row_at(raw: &str, org: bool, start: usize, after_quote: bool) -> bool {
     (regions.properties.iter()).any(|p| p.line.0 == start && own(p))
         || regions.drawers.iter().any(|d| d.range.0 == start)
         || (planning.iter()).any(|p| p.line_start == start && p.top_level)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{parse, whole_line, Range};
+    std::thread_local! {
+        /// Rows [`BlockRegions::last_rows`](super::BlockRegions::last_rows) looked at.
+        pub(super) static ROWS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+
+    /// The rows that end a block are walked once, however many there are, and the
+    /// answer is that of asking anew at every row.
+    #[test]
+    fn the_rows_that_end_a_block_are_walked_once() {
+        const ROW: &str = "SCHEDULED: <2026-01-01 Thu>\n";
+        const LOG: &str = ":LOGBOOK:\nCLOCK: [2026-01-01 Thu 08:00:00]\n:END:\n";
+        for (org, raw) in [
+            (false, format!("Title\n{}", ROW.repeat(500))),
+            (false, format!("Title\nid:: x\n{}", ROW.repeat(500))),
+            (false, format!("Title\n{}", LOG.repeat(200))),
+            (
+                false,
+                format!("Title\n{}", format!("a:: b\n{ROW}{LOG}").repeat(100)),
+            ),
+            (
+                true,
+                format!("Title\n{}", format!("{ROW}{LOG}").repeat(100)),
+            ),
+            (false, format!("Title\na:: b\n\nbody\n{}", ROW.repeat(100))),
+        ] {
+            let r = parse(&raw, org);
+            let drawers = r.drawers.iter().map(|d| whole_line(&raw, d.range));
+            let others: Vec<_> = r.planning.iter().map(|p| p.line).chain(drawers).collect();
+            let (mut at, mut start) = (raw.len(), None);
+            loop {
+                let ends = |r: &&Range| r.1 == at && r.0 < at;
+                if let Some(group) = r.property_regions.iter().rfind(ends) {
+                    (at, start) = (group.0, Some(group.0));
+                } else if let Some(row) = others.iter().rfind(ends) {
+                    at = row.0;
+                } else {
+                    break;
+                }
+            }
+            ROWS.set(0);
+            assert_eq!(r.last_rows(&raw), start, "{:?}", &raw[..40]);
+            assert!(others.len() >= 100);
+            assert!(ROWS.get() <= others.len() + r.property_regions.len());
+        }
+    }
 }

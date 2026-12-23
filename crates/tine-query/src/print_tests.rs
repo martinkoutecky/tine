@@ -1382,6 +1382,9 @@ fn an_unreadable_sample_does_not_stop_the_query() {
     for written in [
         "(and (task TODO) (sample oops))",
         "(task TODO) (sample oops)",
+        "(and (task TODO) (SAMPLE oops))",
+        "(task TODO) (Sample)",
+        "(task TODO) (sample oops",
     ] {
         let (query, view) = read(written);
         assert!(!query.is_invalid(), "{written}: {:?}", query.diagnostics);
@@ -1393,5 +1396,26 @@ fn an_unreadable_sample_does_not_stop_the_query() {
         );
     }
     assert_eq!(read("(sample oops)").0.evaluable_filter(), Filter::False);
-    assert_eq!(read("(and (task TODO) (sample 3))").1.sample, Some(3));
+    for count in [
+        "(and (task TODO) (sample 3))",
+        "(and (task TODO) (SAMPLE 3))",
+    ] {
+        assert_eq!(read(count).1.sample, Some(3));
+    }
+    // Anything else is no count: the query says what does not parse, and does not run.
+    for broken in [
+        "(sample 2 extra)",
+        "(Sample 2 extra)",
+        "(sample (task DONE))",
+        "(sample ())",
+        ") sample",
+        ") (sample oops)",
+    ] {
+        for written in [
+            format!("(task TODO) {broken}"),
+            format!("{broken} (task TODO)"),
+        ] {
+            assert!(read(&written).0.is_invalid(), "{written}");
+        }
+    }
 }

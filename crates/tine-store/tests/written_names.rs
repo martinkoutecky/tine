@@ -469,6 +469,7 @@ fn slash_wrapped_title_page_does_not_hide_journal_from_feed() {
 fn a_journal_argument_in_iso_form_is_that_day_under_a_crossed_title_format() {
     use tine_config::date::JournalFormat;
     use tine_names::{read_journal_argument, Day};
+    let _guard = crate::integration_lock();
     let fmt = JournalFormat::new(None, Some("yyyy-dd-MM"));
     let today = Day::from_ordinal(20261224).unwrap();
     for (text, day) in [

@@ -268,7 +268,7 @@ fn open_fence(raw: &str, literals: &[Range]) -> Option<OpenFence> {
     None
 }
 /// A property line lsdoc accepted. The JSON wire form (the editor's region
-/// answer, `page_regions_json`) omits `directive` and `applicable`; the binary
+/// answer, `page_regions_json`) has the last three only where they are unusual; the binary
 /// launch-checkpoint form (a non-human-readable serializer) keeps every field,
 /// because a positional format cannot skip a field it later deserializes.
 #[derive(Debug, Clone, Deserialize)]
@@ -323,14 +323,10 @@ impl Serialize for Property {
     fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
         use serde::ser::SerializeStruct;
         let wire = s.is_human_readable();
-        let mut out = s.serialize_struct(
-            "Property",
-            if wire {
-                7 + usize::from(!self.sheet_field)
-            } else {
-                9
-            },
-        )?;
+        let (directive, applicable) = (!wire || self.directive, !wire || !self.applicable);
+        let facet = wire && !self.sheet_field;
+        let rare = [directive, applicable, facet].map(usize::from);
+        let mut out = s.serialize_struct("Property", 7 + rare.iter().sum::<usize>())?;
         out.serialize_field("key", &self.key)?;
         out.serialize_field("value", &self.value)?;
         out.serialize_field("line", &self.line)?;
@@ -338,10 +334,13 @@ impl Serialize for Property {
         out.serialize_field("value_range", &self.value_range)?;
         out.serialize_field("region", &self.region)?;
         out.serialize_field("primary", &self.primary)?;
-        if !wire {
+        if directive {
             out.serialize_field("directive", &self.directive)?;
+        }
+        if applicable {
             out.serialize_field("applicable", &self.applicable)?;
-        } else if !self.sheet_field {
+        }
+        if facet {
             out.serialize_field("sheet_field", &false)?;
         }
         out.end()
@@ -363,8 +362,9 @@ pub struct Drawer {
     pub close: usize,
     pub clocks: Vec<Range>,
 }
+/// An index left out of equality and of the stored form.
 #[derive(Debug, Clone, Copy, Default)]
-pub(crate) struct TransientRegion(pub Option<usize>);
+pub struct TransientRegion(pub Option<usize>);
 impl PartialEq for TransientRegion {
     fn eq(&self, _: &Self) -> bool {
         true
@@ -399,7 +399,7 @@ pub struct BlockRegions {
     /// Index in `property_regions` of trailing Markdown rows recovered from a
     /// final quote's lazy continuation (GH #721/#895). Transient (not in wire).
     #[serde(skip)]
-    pub(crate) swallowed_region: TransientRegion,
+    pub swallowed_region: TransientRegion,
 }
 
 impl Serialize for BlockRegions {
@@ -806,7 +806,8 @@ impl BlockRegions {
     pub fn literal_at(&self, at: usize) -> bool {
         self.literals.iter().any(|r| r.contains(at))
     }
-    /// A block's dates moved to where [`Self::write_planning`] puts them.
+    /// A block's dates moved to where [`Self::dated`] puts them, or left
+    /// where they stand when it finds no place.
     fn hoist_planning(&self, raw: &str, org: bool) -> String {
         let open = self.planning.iter().filter(|p| p.kind != "Closed");
         let scheduled = |p: &&Planning| p.kind == "Scheduled";
@@ -822,11 +823,15 @@ impl BlockRegions {
         {
             return raw.to_string();
         }
-        let dates = entries.iter().map(|p| p.timestamp.slice(raw));
-        let dates = dates.collect::<Vec<_>>().join(newline(raw));
         let taken = |p: &&Planning| (Self::planning_removal(raw, p), String::new());
         let text = splice(raw, entries.iter().map(taken).collect());
-        parse(&text, org).write_planning(&text, org, "Scheduled", &dates)
+        // The dates can hold the block's only line ending.
+        let ending = Some(newline(raw)).filter(|_| !text.contains('\n'));
+        let text = text + ending.unwrap_or_default();
+        let dates = entries.iter().map(|p| p.timestamp.slice(raw));
+        let dates = dates.collect::<Vec<_>>().join(newline(&text));
+        let (moved, read) = parse(&text, org).dated(&text, org, "Scheduled", &dates);
+        Some(moved).filter(|_| read).unwrap_or(raw.to_string())
     }
     /// Where rows after the title go: after lsdoc's headline, or around a
     /// container the block opens with.
@@ -1148,8 +1153,7 @@ impl BlockRegions {
                 if !valid_property_input(&key, value.as_deref()) {
                     return Err("Invalid property edit".into());
                 }
-                // The window supplies row spans without the cached identity. An `id`
-                // the format does not read is still the row the cell shows.
+                // An `id` the format does not read is still the row the cell shows.
                 let shown =
                     |p: &&Property| p.sheet_field && same_field(p.key_range.slice(raw), &key);
                 let row = (self.id_rows(raw, org).next())
@@ -1197,7 +1201,7 @@ impl BlockRegions {
                         );
                         splice(raw, edits)
                     } else {
-                        self.write_planning(raw, org, &which, &text)
+                        self.dated(raw, org, &which, &text).0
                     }
                 } else {
                     let edits = matches

@@ -1,8 +1,9 @@
 //! Where a row Tine writes stands: the block reads it back, no other line
 //! moves, and taking it away gives the block back. `block_regions/place.rs`.
+use serde_json::{json, Value};
 use tine_text::block_regions::{block_id, edit, parse, Edit};
 use tine_text::block_text::text_format;
-use tine_text::editor_text::{join_preserving, split, HidePolicy};
+use tine_text::editor_text::{join_preserving, join_with, split, HidePolicy};
 use tine_text::BlockText;
 
 const ID: &str = "11111111-1111-4111-8111-111111111111";
@@ -208,12 +209,53 @@ fn a_date_that_is_read_is_still_read_after_leaving_the_editor() {
             );
         }
     }
+    // The title would give the date to the definition, and the open formula takes in
+    // every later line: the text stays as typed.
+    for open in ["\\begin{align}\nx", "\\begin{x}\ny"] {
+        for rows in [
+            vec!["SCHEDULED"],
+            vec!["DEADLINE"],
+            vec!["DEADLINE", "SCHEDULED"],
+        ] {
+            let rows = rows.iter().map(|which| format!("{which}: {DAY}\n"));
+            let text = format!("Title\n: def\n\n{}\n{open}", rows.collect::<String>());
+            for text in [text.replace('\n', "\r\n"), text] {
+                let left = edit(&text, false, Edit::NormalizePlanning).unwrap();
+                assert_eq!(left, text);
+            }
+        }
+    }
     let typed = format!("Title\nbody\nDEADLINE: {DAY}\nSCHEDULED: {DAY}");
     let left = edit(&typed, false, Edit::NormalizePlanning).unwrap();
     assert_eq!(
         left,
         format!("Title\nSCHEDULED: {DAY}\nDEADLINE: {DAY}\nbody")
     );
+}
+
+/// Dates that already stand under the title are not rewritten: each line keeps its
+/// own ending, also where the dates held the only one.
+#[test]
+fn leaving_the_editor_keeps_the_line_endings_of_dates_that_do_not_move() {
+    for org in [false, true] {
+        for eol in ["\n", "\r\n"] {
+            for rows in [
+                vec!["SCHEDULED"],
+                vec!["DEADLINE"],
+                vec!["SCHEDULED", "DEADLINE"],
+            ] {
+                for (head, tail) in [("Title", ""), ("TODO Title", ""), ("Title", "body")] {
+                    let rows = rows.iter().map(|which| format!("{which}: {DAY}"));
+                    let mut lines = vec![head.to_string()];
+                    lines.extend(rows);
+                    lines.extend((!tail.is_empty()).then(|| tail.to_string()));
+                    let text = lines.join(eol);
+                    let left = edit(&text, org, Edit::NormalizePlanning).unwrap();
+                    assert_eq!(left, text);
+                }
+            }
+        }
+    }
 }
 
 /// The fold command and a set of the property `collapsed` write the same text.
@@ -371,4 +413,92 @@ fn a_copy_drops_the_same_rows_in_every_spelling() {
         edit(raw, false, Edit::StripCopy { template: false }).unwrap(),
         raw
     );
+}
+
+/// What each edit writes with the block's own reading. `src/editor/rowDoors.test.ts`
+/// makes the same edits through the browser module, with the regions the window has
+/// cached. After a change that is meant, run once with `TINE_UPDATE_GOLDEN=1`.
+#[test]
+fn the_window_fixture_holds_what_every_edit_writes() {
+    let openings = |org: bool| {
+        let (rule, note) = if org { ("+", "[fn:1]") } else { ("|", "[^1]:") };
+        [
+            "Title".to_string(),
+            "Title\n: def".into(),
+            format!("| a | b |\n|---{rule}---|\n| 1 | 2 |"),
+            "#+BEGIN_QUOTE\nx\n#+END_QUOTE".into(),
+            "> q".into(),
+            format!("{note} one"),
+            "\\begin{x}\ny".into(),
+            if org { ": ex" } else { ":LOGBOOK:\n:END:" }.into(),
+        ]
+    };
+    let log = ":LOGBOOK:\nCLOCK: [2026-11-24 Tue 08:00:00]\n:END:";
+    let set = |key, value| json!({"kind": "property", "key": key, "value": value, "exact": false});
+    let requests = [
+        set("background-color", "red"),
+        set("id", ID),
+        json!({"kind": "fold", "value": true}),
+        json!({"kind": "planning", "which": "Deadline", "value": DAY}),
+        json!({"kind": "drawer_row", "name": "LOGBOOK", "value": "CLOCK: [2026-11-24 Tue 08:00:00]"}),
+        json!({"kind": "normalize_planning"}),
+        json!({"kind": "reattach_properties", "hidden": ":owner: Ada"}),
+        json!({"kind": "join", "hidden": log}),
+        // The cell of a table's `id` column.
+        json!({"kind": "property", "key": "id", "value": "x", "exact": true}),
+        json!({"kind": "property", "key": "id", "value": null, "exact": true}),
+    ];
+    let mut texts = Vec::new();
+    for org in [false, true] {
+        for mark in ["", "TODO ", if org { "[#A] " } else { "## " }] {
+            for opening in openings(org) {
+                let raw = format!("{mark}{opening}");
+                let with_id = edit(&raw, org, property("id", Some(ID))).unwrap();
+                texts.extend([(org, raw), (org, format!("{with_id}\nSCHEDULED: {DAY}"))]);
+            }
+        }
+        // An `id` line that is no id of the block, beside the one that is.
+        let id = if org {
+            format!(":PROPERTIES:\n:id: {ID}\n:END:")
+        } else {
+            format!("id:: {ID}")
+        };
+        for text in [
+            format!("Title\nowner:: Ada\n#+id: x\n{id}"),
+            format!("Title\n{id}\n#+id: x"),
+            format!("Title\n{log}\n{id}"),
+            format!("Title\n:PROPERTIES:\nid:: x\n:END:\n{id}"),
+        ] {
+            texts.push((org, text));
+        }
+    }
+    let mut blocks = Vec::new();
+    for (org, raw) in texts {
+        let regions = parse(&raw, org);
+        let write = |request: &Value| {
+            let hidden = request["hidden"].as_str().unwrap_or_default();
+            let out = match request["kind"].as_str().unwrap() {
+                "reattach_properties" => regions.reattach_org_properties(&raw, hidden),
+                "join" => join_with(&raw, hidden, org, &regions),
+                _ => regions.apply(&raw, org, serde_json::from_value(request.clone()).unwrap()),
+            };
+            out.map_or_else(|e| json!({ "refused": e }), Value::from)
+        };
+        let asked = requests
+            .iter()
+            .filter(|r| org || r["kind"] != "reattach_properties");
+        let answers: Vec<_> = asked.map(write).collect();
+        blocks.push(json!([org, raw, answers]).to_string());
+    }
+    let requests = Value::from(requests.to_vec());
+    let now = format!(
+        "{{\"requests\": {requests},\n\"blocks\": [\n{}\n]}}\n",
+        blocks.join(",\n")
+    );
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/row-doors.json");
+    if std::env::var("TINE_UPDATE_GOLDEN").as_deref() == Ok("1") {
+        std::fs::write(path, &now).unwrap();
+    }
+    let kept = std::fs::read_to_string(path).unwrap();
+    assert!(kept == now, "tests/fixtures/row-doors.json is stale");
 }

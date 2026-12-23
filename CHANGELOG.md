@@ -14,6 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - A date typed below a table, quote or box that opens its block stays where you typed it, and leaving the editor no longer moves a date in front of a definition (`: text`) that would swallow it.
 - A date, colour or property added to a task or heading that is a `>` quote and has an `id` is still read in a copy of the block, which has no `id`.
 - Editing one part of a `{{query}}` keeps the parts Tine cannot read as you wrote them, as long as the block stays a `{{query}}`.
+- Editing the `id` cell of a block that also has a `#+id:` line changes the block's own id, not that line.
 - A query table sorts, groups and totals by the `id` its cell shows, the first one that is not blank.
 - Applying a template drops `custom-id` and `template_including_parent` too, the other spellings of rows it already dropped.
 - `tine journal 2026-05-04` is 4 May whatever the graph's date format, and `tine journal yesterday` and `--journal=-7d` work too.

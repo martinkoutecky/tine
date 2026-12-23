@@ -80,6 +80,8 @@ export interface RegionProperty {
   key: string; value: string; line: ByteRange; key_range: ByteRange; value_range: ByteRange; region: number; primary: boolean;
   /** Only `false`, on a line that belongs to a quote or a list item, not to the block's own properties. */
   sheet_field?: false;
+  /** Only where unusual: a `#+key:` line, a row of a legacy drawer. The core reads both back. */
+  directive?: true; applicable?: false;
 }
 /** A block-level literal container lsdoc accepted; offsets are UTF-8 bytes. `close_start` begins the
  * container's last non-blank line (its closer); `delim_end` ends the opener's delimiter token. */

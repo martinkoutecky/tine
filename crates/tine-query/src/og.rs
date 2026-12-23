@@ -600,10 +600,16 @@ impl<'a> OgParse<'a> {
         let span = Some(Span::counted_from(self.src, &self.spanned, start..end));
         let mut kind = DiagnosticKind::Syntax;
         // Inside a group a bare head (`(property)`) adds no condition: OG builds nothing
-        // for it ([`Filter::is_dropped_clause`]), so it is no error.
-        // An unreadable `(sample x)` limits nothing there either.
-        let head = self.toks.get(at + 1).map(|t| &t.tok);
-        let bare = depth > 0 && self.pos == at + 3 || head == Some(&Tok::Word("sample".into()));
+        // for it ([`Filter::is_dropped_clause`]), so it is no error. A `(sample x)` whose
+        // one argument is no count limits nothing anywhere.
+        let form: Vec<_> = self.toks[at..self.pos].iter().map(|t| &t.tok).collect();
+        let bare = match form[..] {
+            [Tok::LParen, _, Tok::RParen] if depth > 0 => true,
+            [Tok::LParen, Tok::Word(head), ref args @ ..] if args.len() < 3 => {
+                head.eq_ignore_ascii_case("sample") && !args.contains(&&Tok::LParen)
+            }
+            _ => false,
+        };
         if self.diagnostics.len() == told && bare {
             kind = DiagnosticKind::NotApplicable;
         // An invalid string was reported when the text was tokenized.

@@ -29,9 +29,6 @@ impl BlockRegions {
     pub(crate) fn is_swallowed(&self, p: &Property) -> bool {
         self.swallowed_region.0 == Some(p.region)
     }
-    pub fn set_swallowed_region(&mut self, region: usize) {
-        self.swallowed_region.0 = (region < self.property_regions.len()).then_some(region);
-    }
     /// Last accepted boolean wins. Other authored text is not an override.
     pub fn fold_state(&self) -> FoldState {
         self.properties
