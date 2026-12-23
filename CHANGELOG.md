@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - Git sync and cloning work when your Git settings rewrite the remote's address (`url.….insteadOf` or `pushInsteadOf`, often used to turn GitHub's HTTPS addresses into SSH ones). Tine talks to the address stored in the repository, over HTTPS, so it still needs a sign-in there; before, it refused to sync ([#1109](https://github.com/martinkoutecky/tine/issues/1109)). A remote stored with an SSH address is still refused, and Settings now says how to change it.
 - Android: the release app now lets its certificate check download revocation lists, which it was blocking; that block is the likely reason Git sync refused servers with a Let's Encrypt certificate ([#1126](https://github.com/martinkoutecky/tine/issues/1126)). A failed certificate check is now named in the system log.
 - A click on a row in a query, Linked References, an embed or a hover preview, made before the row's page has loaded, now opens the editor as soon as the page arrives. It used to do nothing.
+- Quick Capture: a line typed while the window is still opening keeps its caret, so `[[` and a page name no longer turns into `[][name]`.
 
 ## [0.10.0-beta.3] - 2026-12-23
 
@@ -133,6 +134,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - Global search does less work on graphs with many page headers: it skips simple property lists with numbers or commas (such as `tags:: tag1,tag2`) that do not contain the searched word, when the search is a word of plain letters.
 
 ### Fixed
+- A page no longer fails with "This page could not be displayed" after the text reader has restarted, which could also happen, rarely, while Tine started.
 - Text a page could not take, such as a second `id::` line typed into a block, an unfinished table cell or a value the properties panel could not write, now counts as unsaved: closing the window, switching graphs, installing an update and reloading ask about it or refuse, and **Unsaved changes** shows the text. Before, the window closed without a word.
 - Typing in an empty journal day whose file another device or program has just made now goes on in that file: what each side wrote shows as a conflict, which clears by itself at the next look at the file when both hold the same text. Before, the text could not be saved until the page was opened again. If two files have taken the day, the message names them.
 - A shared item whose day got its file in the meantime is added to that file. Before, it stayed in the inbox and Tine asked you to retry without end. If the file it was meant for still holds the day but the day now opens another file, the item waits and the message names both; otherwise it goes to the file the day opens.
