@@ -58,6 +58,24 @@ graph-name-prompt-creating = 正在创建…
 
 graph-name-prompt-create-graph = 创建图谱
 
+graph-name-prompt-folder = 文件夹：
+
+graph-name-prompt-in-app-storage = 位于 Tine 的应用存储中。卸载 Tine 时会被清除。
+
+graph-name-prompt-allow-file-access = 允许访问文件
+
+graph-name-prompt-use-app-storage = 使用应用存储
+
+graph-name-prompt-access-still-off = 文件访问权限仍未开启。你可以在 Android 设置中为 Tine 授予该权限。
+
+graph-name-prompt-app-storage-intro = 如果没有文件访问权限，Tine 只能在自己的应用存储中创建图谱。这有两个缺点：
+
+graph-name-prompt-app-storage-no-sync = 其他应用（例如 Syncthing）无法同步它。
+
+graph-name-prompt-app-storage-erased = 卸载 Tine 时它会被清除。
+
+graph-name-prompt-app-storage-instead = 有了文件访问权限，图谱会改为存放在普通文件夹中。
+
 graph-publish-graph = 图谱
 
 graph-publish-open-another-graph = 打开其他图谱…

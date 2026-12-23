@@ -24,6 +24,7 @@ graph-page-already-exists-merge-into = صفحهٔ «{ $to }» از قبل هست
 graph-couldn-t-open-the-folder-picker = انتخابگر پوشهٔ { $platform } باز نشد. ({ $error })
 graph-tine-needs-a-folder-on-the-device-s = Tine به پوشه‌ای روی حافظهٔ خود دستگاه نیاز دارد. این پوشهٔ ارائه‌دهنده مستقیماً باز نمی‌شود. از امکان همگام‌سازی با پوشهٔ محلی ارائه‌دهنده استفاده کنید و همان پوشهٔ محلی را در باز کردن گراف انتخاب کنید.
 graph-grant-all-files-access-for-tine-then = مجوز "All files access" را به Tine بدهید و دوباره باز کردن را بزنید.
+graph-new-graph-folder-removed-with-app = چیزی ساخته نشد. وقتی برنامه‌ای که این پوشه متعلق به آن است حذف شود، Android پوشه را هم پاک می‌کند. پوشهٔ دیگری انتخاب کنید، مثلاً Documents یا یک پوشهٔ تازه.
 graph-choose-a-folder-inside-on-my-iphone = پوشه‌ای درون On My iPhone → TineOutline یا iCloud Drive → TineOutline انتخاب کنید. پوشه‌های برنامه‌های دیگر و ارائه‌دهندگان Files هنوز پشتیبانی نمی‌شوند.
 graph-couldn-t-prepare-the-icloud-location = مکان iCloud آماده نشد. ({ $error })
 graph-tineoutline-can-only-create-graphs-inside-on = TineOutline فقط می‌تواند گراف را درون On My iPhone → TineOutline یا iCloud Drive → TineOutline بسازد.

@@ -3504,6 +3504,25 @@ function __tineReset() {
   __tineCalls = 0;
   __tineResets++;
 }
+// Told once for every fresh instance a failed call costs: the export, the reason, and whether this is the first time
+// this export failed on these texts. The reason of a trap is the message the caller gets (I-5: location and literal
+// text); of another exception only its class name, since its message can quote what the call was given.
+const __tineRestartListeners = [];
+const __tineFailedOn = new Set(); // a hash of each export and its texts, never the texts
+export function __tineOnRestart(listener) { __tineRestartListeners.push(listener); }
+function __tineRestarted(name, reason, args) {
+  let hash = 2166136261;
+  for (const text of [name, ...args]) {
+    if (typeof text !== 'string') continue;
+    for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619);
+    hash = Math.imul(hash, 16777619);
+  }
+  const first = !__tineFailedOn.has(hash);
+  __tineFailedOn.add(hash);
+  for (const listener of __tineRestartListeners) {
+    try { listener(name, reason, first); } catch (_) { /* a listener cannot replace the caller's error */ }
+  }
+}
 // The shape of a trapping call, for its error message: types and lengths only (I-5: no page text).
 function __tineArgShape(args) {
   return args.map((a) => (typeof a === 'string' ? 'string:' + a.length : a === null ? 'null' : typeof a)).join(', ');
@@ -3530,6 +3549,7 @@ function __tineFail(name, e, args) {
         // skips the Rust epilogues: the shadow stack and externref slots it unwound stay leaked, and
         // enough of them make a later, ordinary call trap. Start fresh; the caller keeps its error.
         __tineReset();
+        __tineRestarted(name, 'lsdoc-wasm exception in ' + name + ': ' + (e instanceof Error ? e.constructor.name : typeof e), args);
         return e;
       }
       let panic = '';
@@ -3537,7 +3557,9 @@ function __tineFail(name, e, args) {
       const state = ' [instance: ' + (__tineCalls - 1) + ' calls, ' + __tineResets + ' resets, ' +
         (wasm.memory.buffer.byteLength >>> 16) + ' pages; args ' + __tineArgShape(args) + ']';
       __tineReset();
-      return new Error('lsdoc-wasm trap in ' + name + ': ' + (panic || e.message) + state, { cause: e });
+      const reason = 'lsdoc-wasm trap in ' + name + ': ' + (panic || e.message) + state;
+      __tineRestarted(name, reason, args);
+      return new Error(reason, { cause: e });
 }
 // A class handle's methods: guarded, and refused unless the handle is live (one
 // answer: not freed, and made by the current instance). Freeing a handle that is

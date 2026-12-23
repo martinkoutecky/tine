@@ -60,6 +60,24 @@ graph-name-prompt-creating = Creating…
 
 graph-name-prompt-create-graph = Create graph
 
+graph-name-prompt-folder = Folder:
+
+graph-name-prompt-in-app-storage = In Tine's app storage. It is erased when Tine is uninstalled.
+
+graph-name-prompt-allow-file-access = Allow file access
+
+graph-name-prompt-use-app-storage = Use app storage
+
+graph-name-prompt-access-still-off = File access is still off. You can allow it for Tine in Android's settings.
+
+graph-name-prompt-app-storage-intro = Without file access, Tine can create the graph only in its own app storage. That has two downsides:
+
+graph-name-prompt-app-storage-no-sync = Another app, such as Syncthing, cannot sync it.
+
+graph-name-prompt-app-storage-erased = It is erased when Tine is uninstalled.
+
+graph-name-prompt-app-storage-instead = With file access, it goes into a normal folder instead.
+
 graph-publish-graph = Graph
 
 graph-publish-open-another-graph = Open another graph…

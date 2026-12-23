@@ -727,7 +727,7 @@ tine_interface::commands! {
         capture_frontend_ready,
         #[ordered] graph::create_graph => _,
         graph::suggest_graph_name => _,
-        graph::default_graph_parent => _,
+        android_folder_picker::request_graph_parent => _,
         commands::guide_pages => _,
         commands::copy_guide_into_graph,
         #[ordered] settings::set_favorites,

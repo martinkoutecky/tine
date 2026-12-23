@@ -11,7 +11,7 @@ const tick = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); 
 
 it("explains the WSL storage refusal and the supported route", async () => {
   dispose = render(() => <GraphNamePrompt />, document.body);
-  const result = askGraphName("notes", vi.fn().mockRejectedValue("wsl-rootfs"));
+  const result = askGraphName({ dir: "/parent", inApp: false, suggestion: "notes" }, vi.fn().mockRejectedValue("wsl-rootfs"));
   await tick();
   document.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
   await tick();
@@ -28,7 +28,7 @@ it("explains the WSL storage refusal and the supported route", async () => {
 it("prefills the Rust suggestion and cancel creates nothing", async () => {
   dispose = render(() => <GraphNamePrompt />, document.body);
   const create = vi.fn(async () => "/parent/notes-2");
-  const result = askGraphName("notes-2", create);
+  const result = askGraphName({ dir: "/parent", inApp: false, suggestion: "notes-2" }, create);
   await tick();
   expect(document.querySelector("input")?.value).toBe("notes-2");
   expect(create).not.toHaveBeenCalled();
@@ -41,7 +41,7 @@ it("shows Rust's refusal inline and stays open for another name", async () => {
   dispose = render(() => <GraphNamePrompt />, document.body);
   const create = vi.fn().mockRejectedValueOnce(new Error("Graph folder is not empty. Choose another name."))
     .mockResolvedValueOnce("/parent/My notes");
-  const result = askGraphName("notes", create);
+  const result = askGraphName({ dir: "/parent", inApp: false, suggestion: "notes" }, create);
   await tick();
   document.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
   await tick();
@@ -52,14 +52,14 @@ it("shows Rust's refusal inline and stays open for another name", async () => {
   input.dispatchEvent(new Event("input", { bubbles: true }));
   document.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
   await expect(result).resolves.toBe("/parent/My notes");
-  expect(create).toHaveBeenLastCalledWith("My notes");
+  expect(create).toHaveBeenLastCalledWith("/parent", "My notes");
   expect(document.querySelector('[role="dialog"]')).toBeNull();
 });
 
 it("aborts a pending prompt when its graph binding changes", async () => {
   dispose = render(() => <GraphNamePrompt />, document.body);
   const create = vi.fn(async () => "/parent/notes");
-  const result = askGraphName("notes", create);
+  const result = askGraphName({ dir: "/parent", inApp: false, suggestion: "notes" }, create);
   await tick();
   invalidateBinding();
   await expect(result).resolves.toBeNull();
@@ -77,7 +77,7 @@ it("places the name prompt above mandatory Welcome", async () => {
   const welcome = document.createElement("div"); welcome.className = "welcome-overlay";
   document.body.append(welcome);
   dispose = render(() => <GraphNamePrompt />, document.body);
-  const result = askGraphName("notes", vi.fn(async () => "/parent/notes"));
+  const result = askGraphName({ dir: "/parent", inApp: false, suggestion: "notes" }, vi.fn(async () => "/parent/notes"));
   await tick();
   try {
     const overlay = document.querySelector<HTMLElement>(".graph-name-overlay")!;

@@ -1,5 +1,6 @@
 package page.tine.app
 
+import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ContentUris
@@ -14,33 +15,55 @@ import android.provider.MediaStore
 import android.provider.Settings
 import android.util.Log
 import androidx.activity.result.ActivityResult
+import androidx.annotation.RequiresApi
+import app.tauri.PermissionState
 import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
+import app.tauri.annotation.Permission
+import app.tauri.annotation.PermissionCallback
 import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 import java.io.File
 
-@TauriPlugin
+private const val STORAGE = "storage"
+
+@TauriPlugin(
+  permissions = [
+    Permission(
+      strings = [Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE],
+      alias = STORAGE
+    )
+  ]
+)
 class GraphFolderPickerPlugin(private val activity: Activity): Plugin(activity) {
   @Command
-  fun pickGraphFolder(invoke: Invoke) {
-    if (!fileAccessAllowed()) {
-      // Wait for the user to come back from the settings page, then continue
-      // to the folder picker in the same invoke (one tap, not two).
-      if (!launchAllFilesAccessSettings(invoke)) resolveStatus(invoke, "permission-needed")
-      return
+  fun pickGraphFolder(invoke: Invoke) = withFileAccess(invoke)
+
+  /** Ask for file access, then answer the shared Documents folder, where a new
+   *  graph goes; "permission-needed" when access is refused. */
+  @Command
+  fun requestGraphParent(invoke: Invoke) = withFileAccess(invoke)
+
+  /** Ask for file access where it is missing, and wait for the user to come back
+   *  from the question, so that one tap is enough. */
+  private fun withFileAccess(invoke: Invoke) {
+    when {
+      fileAccessAllowed() -> proceed(invoke)
+      // Before Android 11 file access is an ordinary permission dialog.
+      Build.VERSION.SDK_INT < Build.VERSION_CODES.R ->
+        requestPermissionForAlias(STORAGE, invoke, "storagePermissionResult")
+      !launchAllFilesAccessSettings(invoke) -> proceed(invoke)
     }
-    openFolderPicker(invoke)
   }
 
+  @PermissionCallback
+  fun storagePermissionResult(invoke: Invoke) = proceed(invoke)
+
+  // The settings page always returns RESULT_CANCELED; the grant is the answer.
   @ActivityCallback
-  fun allFilesAccessResult(invoke: Invoke, result: ActivityResult) {
-    // The settings page always returns RESULT_CANCELED; the grant is the answer.
-    if (fileAccessAllowed()) openFolderPicker(invoke)
-    else resolveStatus(invoke, "permission-needed")
-  }
+  fun allFilesAccessResult(invoke: Invoke, result: ActivityResult) = proceed(invoke)
 
   private fun openFolderPicker(invoke: Invoke) {
     val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
@@ -94,14 +117,28 @@ class GraphFolderPickerPlugin(private val activity: Activity): Plugin(activity) 
     }
   }
 
+  private fun proceed(invoke: Invoke) {
+    if (!fileAccessAllowed()) {
+      resolveStatus(invoke, "permission-needed")
+    } else if (invoke.command == "requestGraphParent") {
+      val ret = JSObject()
+      ret.put("status", "picked")
+      ret.put("path", Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS).absolutePath)
+      invoke.resolve(ret)
+    } else {
+      openFolderPicker(invoke)
+    }
+  }
+
   private fun fileAccessAllowed(): Boolean {
-    return Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager()
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Environment.isExternalStorageManager()
+    else getPermissionState(STORAGE) == PermissionState.GRANTED
   }
 
   /** Open the per-app All files access page (else the system-wide list) and
    *  report back through allFilesAccessResult. False when neither exists. */
+  @RequiresApi(Build.VERSION_CODES.R)
   private fun launchAllFilesAccessSettings(invoke: Invoke): Boolean {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
     val perApp = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION)
     perApp.data = Uri.fromParts("package", activity.packageName, null)
     for (intent in listOf(perApp, Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))) {

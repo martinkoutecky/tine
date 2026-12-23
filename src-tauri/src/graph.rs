@@ -1050,16 +1050,6 @@ fn platform_initialization_and_ipc_use_the_same_literal() {
     assert_eq!(json, format!("{platform:?}"));
 }
 
-#[tine_interface::command]
-pub(crate) fn default_graph_parent(app: tauri::AppHandle) -> Result<String, String> {
-    let dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|e| format!("couldn't resolve app data dir: {e}"))?;
-    std::fs::create_dir_all(&dir).map_err(|e| format!("couldn't create app data dir: {e}"))?;
-    Ok(dir.display().to_string())
-}
-
 /// Give the first journal paint a head start, then wait for a whole-graph view
 /// off the hot path. When the current graph's warm ends, mark it settled for
 /// the launch backup and start the Spotlight reindex.
