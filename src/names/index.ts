@@ -9,10 +9,11 @@ export {
   DEFERRED_HREF, anchorDecision, anchorKeepsHref, assetDestination, filePathUrl, iconName,
   isExternalPdf, isSchemeLess, linkDestination, linkScheme, localTarget, mediaHttpUrl, mediaSource,
   previewResourceDecision, publishedAssetUrl, rawHtmlLocalImagePath, refusedLinkScheme,
-  rememberableLinkScheme, resolveFileTarget, verifyBrowserHandoff, webFileName, webUrlPrefix,
+  rememberableLinkScheme, resolveFileTarget, verifyBrowserHandoff, webUrlPrefix,
   type AnchorDecision, type AssetName, type LocalDestination, type LocalFileRoute,
   type LocalPdf, type LocalRoute, type LocalTarget, type LocalTargetOrigin, type MediaSource,
 } from "./link";
+export { webFileName } from "./webFileName";
 export {
   GUIDE_DISPLAY_PREFIX, canonicalDisplay, canonicalLink, describeWritten, guideNameFor,
   guideTitleFrom, iconOwnerPath, isGuide, namespaceEntryRow, namespaceEntryTarget,
