@@ -53,56 +53,79 @@ function visibleBounds(el: Element) {
   return { left, right: left + (visual?.width ?? viewport.width), top, bottom };
 }
 
+/** The visible part of the window, narrowed to the scrollers around `el`: they clip whatever is positioned
+ *  inside `el`. O(depth of `el`). */
+function clippedBounds(el: Element) {
+  const view = visibleBounds(el);
+  for (let up = el.parentElement; up; up = up.parentElement) {
+    const { overflowX, overflowY } = getComputedStyle(up);
+    if (![overflowX, overflowY].some((o) => o === "auto" || o === "scroll")) continue;
+    const box = up.getBoundingClientRect();
+    view.left = Math.max(view.left, box.left);
+    view.right = Math.min(view.right, box.right);
+    view.top = Math.max(view.top, box.top);
+    view.bottom = Math.min(view.bottom, box.bottom);
+  }
+  return view;
+}
+
 const MIN_ROOM = 64; // about two rows: less than this on both sides and a list takes the whole visible part
 
-/** Where a `position:fixed` piece stands against `anchor` (viewport pixels), as CSS pixels. It goes below the
- *  anchor, or above it when only that side (or the larger one) holds `height`, and stays inside the visible
- *  part of `el`'s window. `tight` says what happens when a side is short: "scroll" returns the `room` the
- *  piece must be clamped to, "cover" moves a piece that cannot scroll over the anchor, `undefined` leaves it
- *  alone (a window that grows to fit its popups). `width` and `height` are CSS pixels. O(1). */
+/** Where a floating piece stands against `anchor` (viewport pixels), as CSS pixels. It goes below the anchor,
+ *  or above it when only that side (or the larger one) holds `height`, and stays inside the visible part of
+ *  `el`'s window. `tight` says what happens when a side is short: "scroll" returns the `room` the piece must
+ *  be clamped to, "cover" moves a piece that cannot scroll over the anchor, `undefined` leaves it alone (a
+ *  window that grows to fit its popups). The coordinates are for a `position:fixed` piece, unless `inside`
+ *  gives the bounds of a piece absolutely positioned in `el`: then they are read from `el`'s box. `width` and
+ *  `height` are CSS pixels. O(1). */
 export function floatingPosition(el: Element, anchor: { left: number; top: number; bottom: number },
-  piece: { width: number; height: number; gap: number; tight?: "scroll" | "cover" }) {
+  piece: { width: number; height: number; gap: number; tight?: "scroll" | "cover";
+    inside?: ReturnType<typeof visibleBounds> }) {
   const zoom = cssInterfaceZoom();
-  const viewport = viewportOf(el);
-  const view = visibleBounds(el);
+  const view = piece.inside ?? visibleBounds(el);
+  const origin = piece.inside ? el.getBoundingClientRect() : { left: 0, top: 0, bottom: viewportOf(el).height };
   const { tight, gap } = piece;
-  const within = (y: number) => tight ? Math.min(Math.max(y, view.top), view.bottom) : y;
+  // A list follows a caret line that left the view back to its edge; a hover box stays with its anchor.
+  const within = (y: number) => tight === "scroll" ? Math.min(Math.max(y, view.top), view.bottom) : y;
   const anchorTop = within(anchor.top), anchorBottom = within(anchor.bottom);
   const below = view.bottom - anchorBottom, above = anchorTop - (tight ? view.top : 0);
   const { flip } = placePopover(piece.height * zoom, below, above);
   const left = Math.max(view.left + EDGE, Math.min(anchor.left, view.right - piece.width * zoom - EDGE));
   const css = (px: number) => `${px / zoom}px`;
-  const style: { left: string; top?: string; bottom?: string } = { left: css(left) };
-  if (flip) style.bottom = css(viewport.height - anchorTop + gap);
-  else style.top = css(anchorBottom + gap);
+  const style: { left: string; top?: string; bottom?: string } = { left: css(left - origin.left) };
+  if (flip) style.bottom = css(origin.bottom - anchorTop + gap);
+  else style.top = css(anchorBottom + gap - origin.top);
   let room: number | null = null;
   const side = (flip ? above : below) - gap - GAP;
   if (tight === "scroll") {
     room = Math.floor(side / zoom);
     if (side < MIN_ROOM) {
       delete style.bottom;
-      style.top = css(view.top);
+      style.top = css(view.top - origin.top);
       room = Math.floor((view.bottom - view.top - GAP) / zoom);
     }
   } else if (tight === "cover" && side < piece.height * zoom - gap - GAP) {
     delete style.bottom;
-    style.top = css(Math.max(view.top, view.bottom - piece.height * zoom));
+    style.top = css(Math.max(view.top, view.bottom - piece.height * zoom) - origin.top);
   }
   return { ...style, room };
 }
 
-/** Place a hover tooltip against its parent element, outside any clipping ancestor. A hidden tooltip (no
- *  size) is left alone. */
+/** Place a hover tooltip, an absolute child of its anchor, so the window and the scrollers around it show it
+ *  whole. Being a child it follows the anchor afterwards. A hidden tooltip (no size) is left alone. */
 export function fitTooltip(tip: HTMLElement): void {
   const anchor = tip.parentElement;
   if (!anchor || !tip.isConnected) return;
-  Object.assign(tip.style, { position: "fixed", left: "0px", top: "0px", right: "auto", bottom: "auto" });
+  const zoom = cssInterfaceZoom();
+  const view = clippedBounds(anchor);
+  Object.assign(tip.style, { left: "0px", top: "0px", right: "auto", bottom: "auto" });
+  tip.style.setProperty("--tooltip-room", `${(view.right - view.left - 2 * EDGE) / zoom}px`);
   const width = tip.offsetWidth, height = tip.offsetHeight;
   if (!width) return;
   const box = anchor.getBoundingClientRect();
-  const left = isRtlContext(tip) ? box.right - width * cssInterfaceZoom() : box.left;
+  const left = isRtlContext(tip) ? box.right - width * zoom : box.left;
   const at = floatingPosition(anchor, { left, top: box.top, bottom: box.bottom },
-    { width, height: height + 10, gap: 6, tight: "cover" });
+    { width, height: height + 10, gap: 6, tight: "cover", inside: view });
   Object.assign(tip.style, { left: at.left, top: at.top ?? "auto", bottom: at.bottom ?? "auto" });
 }
 
