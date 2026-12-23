@@ -644,5 +644,162 @@ fn a_start_that_owns_nothing_leaves_an_unpublished_file() {
     live.host.stop();
 }
 
+/// `kept` is what stays of a page in conflict with its rename, typed or (for
+/// a text with merge markers) taken from the disk: what its file holds once
+/// the rename has ended. `also`: another page made before the answer,
+/// and whether it is saved by then.
+fn kept_after_a_rename(new: &str, kept: &str, also: Option<(&str, bool)>) -> String {
+    let live = graph();
+    let use_disk = kept.starts_with("<<<<<<<");
+    let target = format!("pages/{}.md", new.replace('/', "%2F"));
+    let pause = |page: Option<&str>| {
+        let paused = page.map(PageKey::from).into_iter().collect();
+        (live.host.driver.shared)
+            .notify(move |state| state.progress.host.paused_for_tests = paused);
+    };
+    live.faults(Phase::PageTemp, 10_000);
+    std::thread::scope(|scope| {
+        let renamed = scope.spawn(|| {
+            let (host, store) = (&live.host, &live.store);
+            replanned(host, store, OLD, &target, &[REF], ("Old", new))
+        });
+        let rewritten = format!("- see [[{new}]]\n");
+        until("the rewrite is applied", || {
+            live.host.driver.shared.with_state_for_tests(|state| {
+                (state.progress.host.pages.get(REF))
+                    .is_some_and(|page| page.buf.as_deref() == Some(rewritten.as_bytes()))
+            })
+        });
+        let (key, page) = live.open(REF);
+        let id = (live.submit(&key, "- see [[Old]] typed\n", page.version - 1, None)).unwrap();
+        live.answer(&key, id);
+        clear_faults(&live);
+        live.until_disk(&target, "- old\n");
+        let mail = {
+            let (generation, id) = (live.host.session(), live.id());
+            let page = PageId::from(REF);
+            live.host.open(generation, id, &page, "r").unwrap();
+            live.answer(&key, id).page.unwrap()
+        };
+        assert!(mail.conflict, "the stale edit is a conflict");
+        if let Some((page, saved)) = also {
+            type_into(&live, page, "- another page\n");
+            if saved {
+                live.until_disk(page, "- another page\n");
+                settle();
+            } else {
+                pause(Some(page));
+            }
+        }
+        let id = if use_disk {
+            live.rewrite_externally(REF, kept);
+            settle();
+            let (session, id) = (live.host.session(), live.id());
+            live.host.discard(session, id, &key).map(|()| id)
+        } else {
+            live.submit(&key, kept, mail.version, mail.disk.as_ref())
+        };
+        live.answer(&key, id.unwrap());
+        let _ = renamed.join().unwrap();
+    });
+    until("the rename ends", || census(&live.host) == (0, 0));
+    settle();
+    let disk = live.disk(REF);
+    pause(None);
+    live.host.stop();
+    disk
+}
+
+/// A text with an unresolved merge in it is the user's to settle: the late
+/// rewrite leaves it as the rename itself would.
+#[test]
+fn a_kept_text_with_merge_markers_is_not_rewritten() {
+    let kept = "<<<<<<< ours\n- see [[Old]]\n=======\n- also [[Old]]\n>>>>>>> theirs\n";
+    assert_eq!(kept_after_a_rename("New", kept, None), kept);
+}
+
+/// Old becomes Old/B: a link the kept text already has to the new name, or
+/// below it, is the rename's own result and is not renamed again.
+#[test]
+fn a_link_the_rename_already_changed_is_not_changed_again() {
+    let kept = "- [[Old/B]] [[Old/B/X]] [[Old]] [[Old/Y]]\n";
+    let want = "- [[Old/B]] [[Old/B/X]] [[Old/B]] [[Old/B/Y]]\n";
+    assert_eq!(kept_after_a_rename("Old/B", kept, None), want);
+}
+
+/// A page made below the old name since the rename is another page: links to
+/// it, and below it, stay; the others follow.
+#[test]
+fn a_link_to_a_new_page_below_the_old_name_is_not_renamed() {
+    let kept = "- [[Old/Child]] [[Old/Child/X]] [[Old]] [[Old/Y]]\n";
+    let want = "- [[Old/Child]] [[Old/Child/X]] [[New]] [[New/Y]]\n";
+    for saved in [true, false] {
+        let also = Some(("pages/Old%2FChild.md", saved));
+        assert_eq!(kept_after_a_rename("New", kept, also), want, "{saved}");
+    }
+}
+
+/// Recovery copies stop working once the first one is written: a page that
+/// can be saved is saved all the same, and Tine goes on taking input.
+/// `older`: the page has a record of an older text (its save failed once);
+/// otherwise its text waited behind a slow save.
+fn a_page_saves_while_records_fail(phase: Phase, older: bool) {
+    let live = Live::new(&[(PAGE, BASE), (OLD, BASE), (REF, BASE)]);
+    let delay = |ms: Option<u64>| {
+        live.host.driver.shared.with_state_for_tests(|state| {
+            let delays = &mut state.progress.host.fs.delays;
+            delays.clear();
+            delays.extend(ms.map(|ms| (Phase::PageTemp, Duration::from_millis(ms))));
+        });
+    };
+    if older {
+        live.faults(Phase::PageTemp, 1);
+        let version = type_into(&live, PAGE, MINE);
+        until("the first text is drafted", || {
+            live.host.driver.shared.with_state_for_tests(|state| {
+                let host = &state.progress.host;
+                host.worker.is_none() && !host.drafts.is_empty()
+            })
+        });
+        live.faults(phase, 10_000);
+        live.submit(PAGE, LATER, version, None).unwrap();
+    } else {
+        delay(Some(1500));
+        type_into(&live, OLD, MINE);
+        live.faults(phase, 10_000);
+        type_into(&live, PAGE, LATER);
+        live.until_disk(OLD, MINE);
+        delay(None);
+    }
+    live.until_disk(PAGE, LATER);
+    // The next text of the same page, and another page.
+    let (key, page) = live.open(PAGE);
+    live.submit(&key, MINE, page.version, None).unwrap();
+    live.until_disk(PAGE, MINE);
+    type_into(&live, REF, MINE);
+    live.until_disk(REF, MINE);
+    // Once records work again, none is left of a page that is saved.
+    clear_faults(&live);
+    until("the records are removed", || {
+        live.host.driver.shared.with_state_for_tests(|state| {
+            let host = &state.progress.host;
+            host.worker.is_none() && host.drafts.is_empty()
+        })
+    });
+    live.host.stop();
+}
+
+#[test]
+fn a_page_saves_while_the_recovery_folder_cannot_be_synced() {
+    a_page_saves_while_records_fail(Phase::DraftSync, false);
+    a_page_saves_while_records_fail(Phase::DraftSync, true);
+}
+
+#[test]
+fn a_page_saves_while_an_older_recovery_copy_cannot_be_removed() {
+    a_page_saves_while_records_fail(Phase::DraftUnlink, false);
+    a_page_saves_while_records_fail(Phase::DraftUnlink, true);
+}
+
 #[path = "binding_attack_tests.rs"]
 mod attack;

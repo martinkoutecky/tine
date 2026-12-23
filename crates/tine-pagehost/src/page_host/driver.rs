@@ -256,7 +256,7 @@ impl<F: BindingIo, C: Clock> State<F, C> {
             .inspect(|_| work(Work::Candidates, 1))
             .filter(move |(key, o)| {
                 o.due <= through
-                    && !host.busy(key)
+                    && !host.holds_up(key)
                     && !host.allocator_busy()
                     && self.contended.get(*key).is_none_or(retried)
                     && !opening(key)

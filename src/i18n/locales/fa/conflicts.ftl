@@ -17,7 +17,7 @@ conflict-overview-discard-copy = دور انداختن رونوشت
 
 conflict-overview-keep-as-page = نگه داشتن به‌عنوان صفحه
 
-conflict-overview-kept-name = { $name } (رونوشت نگه‌داشته)
+conflict-overview-kept-copy = رونوشت نگه‌داشته
 conflict-overview-conflict-copy = رونوشت تعارض
 conflict-resolution-previous-conflict = تعارض قبلی
 conflict-resolution-next-conflict = تعارض بعدی

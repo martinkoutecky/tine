@@ -895,15 +895,24 @@ impl<F: HostIo> Host<F> {
     }
 
     fn busy(&self, page: &str) -> bool {
+        self.holds_up(page) || (self.worker.as_ref()).is_some_and(|w| w.pages.contains(page))
+    }
+
+    /// Whether a save, a read or new input of `page` waits: [`Self::busy`],
+    /// except for a worker that only tidies, which may take until the app's
+    /// own disk works again.
+    fn holds_up(&self, page: &str) -> bool {
         #[cfg(any(test, feature = "test-faults"))]
         if self.paused_for_tests.contains(page) {
             return true;
         }
-        self.job.as_ref().is_some_and(|job| job.page == page)
-            || self
-                .worker
-                .as_ref()
-                .is_some_and(|worker| worker.pages.contains(page))
+        self.job.as_ref().is_some_and(|job| job.page == page) || self.recording(page)
+    }
+
+    /// Draft work that reads or may still change what the host holds for
+    /// `page`.
+    fn recording(&self, page: &str) -> bool {
+        (self.worker.as_ref()).is_some_and(|w| w.pages.contains(page) && !w.tidies())
     }
 
     fn admit(&mut self, request: Request) -> Disposition {
@@ -1031,9 +1040,9 @@ impl<F: HostIo> Host<F> {
         let Some(request) = self.queue.front() else {
             return Disposition::Disabled;
         };
-        if self.busy(&request.page)
+        if self.holds_up(&request.page)
             || self.allocator_busy()
-            || matches!(&request.kind, RequestKind::Move { receiver, .. } if self.busy(receiver))
+            || matches!(&request.kind, RequestKind::Move { receiver, .. } if self.holds_up(receiver))
         {
             return Disposition::Waiting;
         }
@@ -1049,7 +1058,7 @@ impl<F: HostIo> Host<F> {
         if self.test.paused {
             return Disposition::Waiting;
         }
-        if self.busy(&request.page) || self.allocator_busy() {
+        if self.holds_up(&request.page) || self.allocator_busy() {
             return Disposition::Waiting;
         }
         let mut keys = BTreeSet::from([request.page.clone()]);
@@ -1058,7 +1067,7 @@ impl<F: HostIo> Host<F> {
         if let (RequestKind::Discard, Some(src)) =
             (&request.kind, self.order.reverts(&request.page))
         {
-            if self.busy(&src) {
+            if self.holds_up(&src) {
                 return Disposition::Waiting;
             }
             keys.insert(src);
@@ -1187,7 +1196,7 @@ impl<F: HostIo> Host<F> {
             return Ok(Disposition::Disabled);
         }
         let keys = BTreeSet::from([key.into()]);
-        if self.busy(key) || self.allocator_busy() || self.lacks_locks(&keys) {
+        if self.holds_up(key) || self.allocator_busy() || self.lacks_locks(&keys) {
             return Ok(Disposition::Waiting);
         }
         self.with_locks(&keys, |host| {

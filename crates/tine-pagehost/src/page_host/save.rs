@@ -76,7 +76,7 @@ impl<F: HostIo> Host<F> {
         if !self.alive || self.job.is_some() {
             return Disposition::Disabled;
         }
-        if self.busy(key) {
+        if self.holds_up(key) {
             return Disposition::Waiting;
         }
         let Some(page) = self.pages.get(key).cloned() else {
@@ -145,11 +145,7 @@ impl<F: HostIo> Host<F> {
         let Some(job) = &self.job else {
             return Disposition::Disabled;
         };
-        if self
-            .worker
-            .as_ref()
-            .is_some_and(|w| w.pages.contains(&job.page))
-        {
+        if self.recording(&job.page) {
             return Disposition::Waiting;
         }
         let mut keys = BTreeSet::from([job.page.clone()]);

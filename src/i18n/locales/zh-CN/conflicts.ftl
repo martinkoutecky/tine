@@ -28,7 +28,7 @@ conflict-overview-discard-copy = 丢弃副本
 
 conflict-overview-keep-as-page = 保留为页面
 
-conflict-overview-kept-name = { $name }（保留的副本）
+conflict-overview-kept-copy = 保留的副本
 
 conflict-overview-conflict-copy = 冲突副本
 

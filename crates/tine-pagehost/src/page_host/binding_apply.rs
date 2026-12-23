@@ -489,11 +489,12 @@ impl PageHost {
 /// runs. A page that is in conflict then does not take it, so it is applied
 /// to whatever text the user keeps.
 pub(super) struct Relink {
-    /// The new bytes for the page, or None once the old name is a page again.
     rewrite: Rewriter,
     kinds: Vec<EditKind>,
 }
-type Rewriter = Box<dyn Fn(&PageId, &[u8]) -> Option<Arc<[u8]>> + Send + Sync>;
+
+type Rewriter =
+    Box<dyn Fn(&PageId, &[u8], &BTreeMap<String, bool>) -> Option<Arc<[u8]>> + Send + Sync>;
 
 impl<F: BindingIo, C: Clock> State<F, C> {
     /// Give one linking page whose conflict was answered the rewrite its
@@ -507,10 +508,12 @@ impl<F: BindingIo, C: Clock> State<F, C> {
         let (key, old) = (self.book.unlinked.iter())
             .find_map(|key| Some((key.clone(), host.holding(key).at_rest()?.clone())))?;
         let relink = self.book.relinks.get(&key).cloned();
-        let new = relink
-            .as_ref()
-            .zip(old.as_deref())
-            .and_then(|(relink, old)| (relink.rewrite)(&PageId::from(host.fs.spelling(&key)), old));
+        let new = (relink.as_ref().zip(old.as_deref())).and_then(|(relink, old)| {
+            let held = (host.pages.iter())
+                .map(|(key, page)| (host.fs.spelling(key), page.buf.is_some()))
+                .collect();
+            (relink.rewrite)(&PageId::from(host.fs.spelling(&key)), old, &held)
+        });
         let mut result = Disposition::Disabled;
         if new.is_some() && new != old {
             let effects = BTreeMap::from([(key.clone(), (new, old))]);

@@ -72,11 +72,12 @@ export function ConflictOverview(props: { router: PaneRouter }): JSX.Element {
       pushToast(msg("conflict-overview-couldn-t-discard-it", { error: String(e) }), "error");
     }
   };
-  // A copy whose page is gone becomes a page of its own: under that page's
-  // name, or, when the name is a day or is in use, under one that says so.
+  // A copy whose page is gone becomes a page of its own: under the name its
+  // text and file give it, or, when the name is a day or is in use, under one that says so.
   const keepCopy = async (copy: SyncConflict) => {
     const owner = bindingOwner(() => alive);
-    const kept = t("conflict-overview-kept-name", { name: copy.base_name });
+    // Put together here: a message sets marks around a name in a right-to-left language.
+    const kept = `${copy.base_name} (${t("conflict-overview-kept-copy")})`;
     const names = [...(copy.kind === "page" ? [copy.base_name] : []), kept, `${kept} 2`, `${kept} 3`];
     const free = (n: string) => {
       const answer = resolveName(n, "page");

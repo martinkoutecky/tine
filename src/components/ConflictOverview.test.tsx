@@ -8,6 +8,7 @@ import type { PaneRouter } from "../navigation/router";
 import type { ConflictInventory, ConflictObject, SyncConflict } from "../interface/ipc.gen";
 import { ConflictOverview } from "./ConflictOverview";
 import * as nameIndex from "../nameIndex";
+import { loadLocale, showLocale, t } from "../i18n";
 import { ConflictQueueBadge } from "../shell/Sidebar";
 import { setConflictInventory } from "../conflictQueue";
 
@@ -150,6 +151,24 @@ describe("the conflict overview", () => {
     await settle();
     expect(rename.mock.calls.map(([, name]) => name)).toEqual(["Dec 23rd, 2026 (kept copy)", "Gone (kept copy) 2"]);
     dispose();
+  });
+
+  it("names a kept copy without the marks a right-to-left interface puts around a name", async () => {
+    await loadLocale("fa");
+    showLocale("fa");
+    const day: SyncConflict = { ...orphan, base_name: "Dec 23rd, 2026", kind: "journal" };
+    vi.spyOn(backend(), "conflictInventory").mockResolvedValue({ sync_conflicts: [day], vcs_markers: [], queue: [] });
+    const rename = vi.spyOn(backend(), "renameFileToPage").mockResolvedValue();
+    const { host, dispose } = mount(() => <ConflictOverview router={{ openPageTarget: vi.fn() } as unknown as PaneRouter} />);
+    try {
+      await settle();
+      button(orphanRow(host), t("conflict-overview-keep-as-page")).click();
+      await settle();
+      expect(rename.mock.calls.map(([, name]) => name)).toEqual(["Dec 23rd, 2026 (رونوشت نگه‌داشته)"]);
+    } finally {
+      dispose();
+      showLocale("en");
+    }
   });
 
   it("says so when a copy cannot be kept, and leaves it listed", async () => {

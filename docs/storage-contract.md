@@ -72,8 +72,11 @@ differences, because that file is Tine's own and a crash can cut it off:
   is a running process of this machine (Windows cannot tell).
 
 A page whose file is gone does not come back: its text is a conflict copy
-without a page, which the conflict list offers to keep as a page (the
-collision checks every new page passes) or to discard. What stays hidden, as
+without a page, which the conflict list names as its own text and file name do
+(title first) and offers to keep as a page or to discard. The kept page is the
+page it is kept as: it passes the collision checks of every new page for that
+name, and a title in the copy that names another page is changed to it, so it
+never becomes a second file of a page. What stays hidden, as
 before: cut names, the other tags, and a draft record's own temporary, since
 nothing tells an old one from today's. Proof:
 `page_host/binding_crash_tests.rs` (a process killed at each step),
@@ -1963,12 +1966,17 @@ after it counts), a due save first writes the page's record (model
 `recordFirst`). The save never waits for a record that cannot be made: with
 draft I/O down or failing for that page, during a stop, or for a page held
 back by a rename, it runs at once, and a kill may then offer the older record
-as before. There is no lasting slow mode, and an ordinary save (no record, no
+as before. A page waits for its record only until that is durable or given up.
+Removing vehicles afterwards (older records, one that could not be synced, the
+record of a saved page) holds up neither its save nor any input, however long
+it fails; only another draft write waits for it. There is no lasting slow mode, and an ordinary save (no record, no
 slow step) keeps its two fsyncs. While one disk step is itself blocked nothing
 can be written. Proof `page_host/binding_crash_tests.rs`
 `only_text_that_waited_behind_a_slow_save_is_recorded_first`,
 `text_typed_during_a_slow_first_save_is_offered_again`,
 `a_recovery_copy_older_than_the_page_is_not_offered`;
+`a_page_saves_while_the_recovery_folder_cannot_be_synced`,
+`a_page_saves_while_an_older_recovery_copy_cannot_be_removed`;
 `page_host/binding_attack_tests.rs`
 `a_page_with_a_record_still_saves_when_records_cannot_be_written`.
 
@@ -1976,11 +1984,18 @@ can be written. Proof `page_host/binding_crash_tests.rs`
 running rename's name change for each linking page it writes. When such a page
 is in conflict instead, the same rewrite is applied to whichever text the user
 keeps, as an operation of its own, once that text is saved and the rename has
-ended. It is dropped when a page with an old name exists again, and it is kept
+ended. The rename's plan never read that text, so names are read as they are
+then: a link to a page that exists now, or to a name the rename gave, stays,
+and so does every name under it. A text a planned rewrite would refuse
+(unresolved merge markers, a read-only Org page, too large) is left as it is.
+The rewrite is kept
 in memory only: after a restart the kept text keeps its old links. Proof
 `page_host/binding_crash_tests.rs`
 `a_conflict_on_a_linking_page_kept_mine_still_follows_the_rename`,
-`a_link_to_a_page_that_exists_again_is_not_renamed`.
+`a_link_to_a_page_that_exists_again_is_not_renamed`,
+`a_link_to_a_new_page_below_the_old_name_is_not_renamed`,
+`a_link_the_rename_already_changed_is_not_changed_again`,
+`a_kept_text_with_merge_markers_is_not_rewritten`.
 
 `page_drafts_retry` re-probes draft I/O in the running host, keeping the
 census and live input, and finishes the cleanup launch skipped. Vehicles

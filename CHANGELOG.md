@@ -18,7 +18,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - The first word typed in Find is faster on pages with many blocks, most of all where blocks have properties.
 - A voice recording now keeps a Stop control while it runs, also when the microphone permission prompt has closed the keyboard, and its link goes into the block where it started even if you have left that block. If you have opened that block again meanwhile, Tine tells you that the recording is saved and adds the link when you leave the block; if the link can no longer go there (the block was deleted, for example), Tine names the saved file ([#1127](https://github.com/martinkoutecky/tine/issues/1127)).
 - After Tine is killed or crashes, text it had already written beside a page, but not yet put in place, is now offered as a copy at the next start; it used to stay in a hidden file. Text you type while a save is stuck on a slow disk also gets a recovery copy. A recovery copy older than the page is no longer offered as a conflict. The Conflicts list can keep a copy whose page is gone as a page of its own.
-- When a page that links to a renamed page had a conflict, the text you keep now links to the new name.
+- When a page that links to a renamed page had a conflict, the links to the old name in the text you keep now follow the rename.
 
 ## [0.10.0-beta.3] - 2026-12-23
 

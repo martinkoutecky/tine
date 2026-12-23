@@ -48,6 +48,10 @@ pub struct RenameMap {
     /// The graph paths of the files that stay beside one that moves, as they
     /// are spelled.
     staying: HashSet<String>,
+    /// Names that stay with everything under them, as page and as property
+    /// keys ([`Self::settle`]); empty for a rename that is being planned.
+    settled: HashSet<String>,
+    settled_keys: HashSet<String>,
     days: Option<JournalFormat>,
 }
 
@@ -72,6 +76,8 @@ impl RenameMap {
             leaves: HashSet::new(),
             dots: BTreeSet::new(),
             staying: HashSet::new(),
+            settled: HashSet::new(),
+            settled_keys: HashSet::new(),
             days: days.cloned(),
         }
     }
@@ -82,6 +88,21 @@ impl RenameMap {
     pub fn list_files<'a>(&mut self, files: impl Iterator<Item = &'a str>) {
         let near = files.filter(|file| self.spells_file(file));
         self.staying = near.map(str::to_owned).collect();
+    }
+
+    /// For a text the rename's plan did not read, once the rename is done:
+    /// `now` are the pages that exist (name, graph path). A link to one of
+    /// them, or to a name the rename itself gave, means that page and stays,
+    /// and so does every name under it. O(pages).
+    pub fn settle(&mut self, now: &[(String, String)]) {
+        self.list_files(now.iter().map(|(_, file)| file.as_str()));
+        let names = now.iter().map(|(name, _)| name);
+        let settled: HashSet<_> = (names.filter(|name| self.map_name(name).is_some()))
+            .chain(self.pages.values())
+            .map(|name| page_key(name).into_string())
+            .collect();
+        self.settled_keys = settled.iter().map(|name| fold_property_key(name)).collect();
+        self.settled = settled;
     }
 
     /// Links to `from` lead to `to` after the rename (graph paths).
@@ -152,7 +173,7 @@ impl RenameMap {
 
     /// Map `name` (exact or namespace prefix) without the day pin.
     pub fn map_name(&self, name: &str) -> Option<Cow<'_, str>> {
-        map_page_name(name, &self.pages)
+        map_page_name(name, &self.pages, &self.settled)
     }
 
     /// Map one site `name`, keeping any day spelling pinned (O2).
@@ -163,13 +184,14 @@ impl RenameMap {
     /// What replaces the start of `name`, and how many of its bytes; `None`
     /// when `name` is unmapped or a day (titles and retained inner sites).
     pub fn map_prefix(&self, name: &str) -> Option<(&str, usize)> {
-        self.pin(name, || map_destination(name, &self.pages))
+        self.pin(name, || map_destination(name, &self.pages, &self.settled))
     }
 
     /// Map a property key site (property-key fold boundary, day-pinned).
     pub fn map_property_key(&self, name: &str) -> Option<Cow<'_, str>> {
         self.pin(name, || {
-            map_page_name(&fold_property_key(page_key(name).as_str()), &self.keys)
+            let key = fold_property_key(page_key(name).as_str());
+            map_page_name(&key, &self.keys, &self.settled_keys)
         })
     }
 
@@ -189,8 +211,12 @@ impl RenameMap {
     }
 }
 
-fn map_page_name<'a>(name: &str, pages: &'a HashMap<String, String>) -> Option<Cow<'a, str>> {
-    map_destination(name, pages).map(|(to, prefix)| {
+fn map_page_name<'a>(
+    name: &str,
+    pages: &'a HashMap<String, String>,
+    settled: &HashSet<String>,
+) -> Option<Cow<'a, str>> {
+    map_destination(name, pages, settled).map(|(to, prefix)| {
         if prefix == name.len() {
             Cow::Borrowed(to)
         } else {
@@ -199,7 +225,15 @@ fn map_page_name<'a>(name: &str, pages: &'a HashMap<String, String>) -> Option<C
     })
 }
 
-fn map_destination<'a>(name: &str, pages: &'a HashMap<String, String>) -> Option<(&'a str, usize)> {
+fn map_destination<'a>(
+    name: &str,
+    pages: &'a HashMap<String, String>,
+    settled: &HashSet<String>,
+) -> Option<(&'a str, usize)> {
+    let stays = |name: &str| settled.contains(page_key(name).as_str());
+    if !settled.is_empty() && (stays(name) || ancestors(name).any(stays)) {
+        return None;
+    }
     if let Some(to) = pages.get(page_key(name).as_str()) {
         return Some((to.as_str(), name.len()));
     }
@@ -316,6 +350,33 @@ mod tests {
             found += usize::from(want);
         }
         assert!((800..3_600).contains(&found), "{found}");
+    }
+
+    /// A text the plan did not read, after Old became Old/B and Old/C D was
+    /// made again: names and files that are pages now, or the rename's own
+    /// result, stay with all under them; the rest still follows.
+    #[test]
+    fn a_settled_rename_keeps_links_to_pages_that_exist_now() {
+        let mut map = RenameMap::new([("Old", "Old/B")], None);
+        map.move_file("pages/Old.md", "pages/Old%2FB.md");
+        map.move_file("pages/Old%2FC D.md", "pages/Old%2FB%2FC D.md");
+        let page = |name: &str, file: &str| (name.to_owned(), file.to_owned());
+        map.settle(&[
+            page("Old/B", "pages/Old%2FB.md"),
+            page("old/c d", "pages/Old%2FC D.md"),
+            page("Else", "pages/Else.md"),
+        ]);
+        for stays in ["Old/B", "old/b", "Old/B/X", "Old/C D", "Old/C D/X", "Else"] {
+            assert_eq!(map.map_site(stays), None, "{stays}");
+            assert_eq!(map.map_prefix(stays), None, "{stays}");
+            assert_eq!(map.map_property_key(stays), None, "{stays}");
+        }
+        assert_eq!(map.map_property_key("old/c-d"), None);
+        assert_eq!(map.map_site("Old").as_deref(), Some("Old/B"));
+        assert_eq!(map.map_site("Old/C").as_deref(), Some("Old/B/C"));
+        assert_eq!(map.map_property_key("old").as_deref(), Some("Old/B"));
+        assert!(map.staying.contains("pages/Old%2FC D.md"));
+        assert!(!map.staying.contains("pages/Old.md"));
     }
 
     /// D-20261220-QA6 IM4: a rename writes a property key only where Logseq's

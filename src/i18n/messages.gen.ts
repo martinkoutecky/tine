@@ -409,7 +409,7 @@ export interface MessageArgs {
   "conflict-overview-each-page-is-resolved-on-the-page-itself": {};
   "conflict-overview-keep-as-page": {};
   "conflict-overview-kept": { "name": string | number };
-  "conflict-overview-kept-name": { "name": string | number };
+  "conflict-overview-kept-copy": {};
   "conflict-overview-name-order": {};
   "conflict-overview-no-conflicts-pages-that-need-a-decision-appear": {};
   "conflict-overview-open-the-page-to-resolve-it-shift-click": {};

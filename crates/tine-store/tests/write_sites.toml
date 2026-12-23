@@ -274,6 +274,16 @@ note = "Store/host transaction API; no raw graph filesystem access. PagePlan::pa
 mutations = ".create=2"
 
 [[site]]
+file = "crates/tine-ops/src/pages.rs"
+fn = "rename_file_to_page"
+domain = "graph"
+guard = "crates/tine-engine/src/transaction/preflight.rs#PagePlan::path"
+test = "crates/tine-ops/tests/host_moves.rs#a_kept_copy_with_a_title_is_the_page_it_is_kept_as"
+oracle = false
+note = "Store/host transaction API; no raw graph filesystem access. No-replace create of the page a conflict copy is kept as, when the copy's own title names another page; otherwise the file is moved verbatim. The source stays until the operation is Applied, then goes to the trash at its read revision, so a crash between keeps both files."
+mutations = ".create=1"
+
+[[site]]
 file = "crates/tine-ops/src/pdf_graph.rs"
 fn = "sidecar_steps"
 domain = "graph"

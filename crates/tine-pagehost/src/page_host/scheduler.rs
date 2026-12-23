@@ -236,15 +236,15 @@ impl Driver {
         }
         let blocked = match name {
             "deliverUp" => self.host.abstract_queue().first().is_some_and(|r|
-                    self.host.busy(&r.page) || self.host.allocator_busy()
-                    || matches!(&r.kind, RequestKind::Move { receiver, .. } if self.host.busy(receiver))),
+                    self.host.holds_up(&r.page) || self.host.allocator_busy()
+                    || matches!(&r.kind, RequestKind::Move { receiver, .. } if self.host.holds_up(receiver))),
             "observe" => self.host.pages.contains_key(&key(p))
-                && (self.host.busy(&key(p)) || self.host.allocator_busy()),
+                && (self.host.holds_up(&key(p)) || self.host.allocator_busy()),
             "load" => !self.host.pages.contains_key(&key(p))
                 && (self.host.busy(&key(p)) || self.host.allocator_busy()),
-            "flush" | "flushDel" => self.host.busy(&key(p)),
+            "flush" | "flushDel" => self.host.holds_up(&key(p)),
             "check" | "rename" | "dirSync" | "saveFail" => self.host.job.as_ref()
-                .is_some_and(|j| self.host.worker.as_ref().is_some_and(|w| w.pages.contains(&j.page))
+                .is_some_and(|j| self.host.recording(&j.page)
                     || name == "check" && matches!(j.phase, SavePhase::Check | SavePhase::Publish) && self.host.allocator_busy()
                     && j.base != Base::Known(self.host.fs.files.get(&format!("graph/{}", j.page)).cloned())),
             "draftSync" => self.host.worker.is_some(),

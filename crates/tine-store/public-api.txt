@@ -1012,6 +1012,7 @@ pub fn tine_store::write_door::Door<'a>::occupant_at(self, &tine_names::identity
 pub fn tine_store::write_door::Door<'a>::own_target(self, &str) -> std::io::error::Result<tine_store::host_seam::WriteTarget>
 pub fn tine_store::write_door::Door<'a>::page_entry(self, &tine_names::identity::FileId, core::option::Option<&str>) -> core::option::Option<tine_names::identity::PageEntry>
 pub fn tine_store::write_door::Door<'a>::path(self, &str) -> std::path::PathBuf
+pub fn tine_store::write_door::Door<'a>::published_pages(self) -> core::option::Option<alloc::vec::Vec<(alloc::string::String, alloc::string::String)>>
 pub fn tine_store::write_door::Door<'a>::recheck_target(self, &tine_names::identity::FileId, &tine_store::host_seam::WriteTarget) -> std::io::error::Result<tine_store::host_seam::WriteTarget>
 pub fn tine_store::write_door::Door<'a>::record_save(self, tine_store::write_door::SaveTiming, bool)
 pub fn tine_store::write_door::Door<'a>::require_layout(self, &tine_config::Config) -> std::io::error::Result<()>

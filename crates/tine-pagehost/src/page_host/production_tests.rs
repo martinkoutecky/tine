@@ -2229,7 +2229,8 @@ fn app_data_einval_and_persistent_errors_never_become_unsupported_or_release_cus
             f.host.worker.as_ref().unwrap().task.stage,
             Stage::CleanupSync
         );
-        assert_eq!(f.host.start_save("a.md"), Disposition::Waiting);
+        // The vehicle stays the worker's; the page's own save does not wait.
+        assert!(f.host.busy("a.md") && !f.host.holds_up("a.md"));
         assert!(f.host.logical_drafts().is_empty());
     }
     f.drain();

@@ -2,6 +2,22 @@
 //! installation and the worker's step and terminal handling.
 use super::*;
 
+impl DraftWorker {
+    /// One page's record is durable, given up or no longer wanted, and only
+    /// vehicles are left to remove: nothing that follows reads or changes
+    /// what the host holds for the page.
+    pub(super) fn tidies(&self) -> bool {
+        match &self.application {
+            Some(Application::Removal) => true,
+            Some(Application::Refresh(_)) => {
+                matches!(self.task.stage, Stage::CleanupUnlink | Stage::CleanupSync)
+            }
+            None => !self.allocator,
+            _ => false,
+        }
+    }
+}
+
 impl<F: HostIo> Host<F> {
     /// Logical entries are computed from durable files and the actual worker.
     /// Pending removal retains its previous entry; pending install is excluded.

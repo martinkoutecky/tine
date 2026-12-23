@@ -260,6 +260,12 @@ impl<'a> Door<'a> {
         .map(|entry| FileId::from(self.0.graph.rel_path(&entry.path)))
     }
 
+    /// Every published page: its name and its graph path. `None` before the
+    /// first publication. Memory only, O(pages).
+    pub fn published_pages(self) -> Option<Vec<(String, String)>> {
+        self.0.published_pages()
+    }
+
     /// The file of a held page not yet in any name index that claims
     /// `entry`'s name or day, other than `except`.
     pub fn held_claimant(self, entry: &PageEntry, except: Option<&FileId>) -> Option<FileId> {

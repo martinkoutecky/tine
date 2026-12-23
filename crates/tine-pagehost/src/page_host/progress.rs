@@ -442,7 +442,7 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
             .saves
             .iter()
             .inspect(|_| work(Work::Candidates, 1))
-            .filter(|key| !host.busy(key) && !host.order.gated(key))
+            .filter(|key| !host.holds_up(key) && !host.order.gated(key))
             .filter_map(|key| self.times[key].deadline());
         let refreshes = self
             .drafted
@@ -787,7 +787,8 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
             let due = stopping || deadline.is_some_and(|deadline| now >= deadline);
             // A kill during this save must not leave an older record as the
             // page's newest text on disk; and a text that waited behind a
-            // slow save has waited long enough without a record.
+            // slow save has waited long enough without a record. The save
+            // waits until that record is durable or given up, no longer.
             let record = self.host.draft_of(&key);
             let owed = match record {
                 Some(record) => due && record.bytes != self.host.pages[&key].buf,
@@ -825,8 +826,9 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
         }
         // The worker's wakeup delays its effect alone. Independent graph jobs
         // above use the existing busy/allocator guards and remain serialized.
-        // Keep request execution deferred while the physical worker is waiting.
-        if self.host.worker.is_some() {
+        // Keep request execution deferred while the physical worker is waiting,
+        // unless it only tidies: input does not wait for that.
+        if self.host.worker.as_ref().is_some_and(|w| !w.tidies()) {
             return Disposition::Disabled;
         }
         // A stream of admitted requests must not postpone an overdue save.
