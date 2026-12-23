@@ -1,4 +1,5 @@
-import { Show } from "solid-js";
+import { createEffect, Show } from "solid-js";
+import { fitTooltip } from "./popoverFit";
 import { t } from "../i18n";
 import { blockPageReadOnly } from "../document";
 import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
@@ -26,6 +27,13 @@ export function BlockBullet(props: { id: string; owner: string; closed: boolean;
     }}
     onAuxClick={e => { if (linkAuxClick(e, () => open(props.id, "background"))) e.stopPropagation(); }}>
     <Show when={props.order} fallback={<span class="bullet" />}><span class="bullet-order">{props.order}.</span></Show>
-    <Show when={history.visible()}><span class="clock-tooltip bullet-tooltip" role="tooltip">{history.text()}</span></Show>
+    <Show when={history.visible()}><BulletTooltip text={history.text()} /></Show>
   </span>;
+}
+
+/** The bullet's open hover box; placed again when the history answer changes its size. */
+export function BulletTooltip(props: { text: string }) {
+  let tip!: HTMLSpanElement;
+  createEffect(() => { props.text; queueMicrotask(() => fitTooltip(tip)); });
+  return <span ref={tip} class="clock-tooltip bullet-tooltip" role="tooltip">{props.text}</span>;
 }

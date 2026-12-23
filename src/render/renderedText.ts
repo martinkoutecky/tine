@@ -16,7 +16,7 @@ import { blockRegions, isQuarantined, parseBlock, parsedPropertiesOf, parseShown
 import { calloutParts } from "./previewItems";
 import { hiccupToHtml } from "./hiccup";
 import { createExpansionGate, expandTemplate, templateExpansionSize, MACRO_EXPANSION_LIMIT_LABEL, MAX_MACRO_EXPANSION_DEPTH } from "../text/expansionBudget";
-import { typographic } from "../text";
+import { nestedRef, typographic } from "../text";
 import { authoredBlockLine, authoredLineStart, isRenderHiddenProp, propertyKeyNorm, propertyValueFace } from "./block";
 import { isAnnotationProperties, isCalcLang } from "../text";
 import type { Block, Format, Inline, ListItem, Span, SpanMap, TimestampInline, TimestampPoint } from "../text/ast";
@@ -334,11 +334,13 @@ export function shownInline<C>(nodes: Inline | Inline[], o: RenderedTextOptions 
       case "target": if (!o) return p!.target(context!, s); out += emit(s.text, "any", sourceIn(s.text, s.span), { span: s.span }); break;
       case "break":
       case "hardbreak": if (!o) return p!.br(context!, s); out += emit("\n"); break;
-      case "tag":
+      case "tag": {
         if (!o) return p!.tag(context!, s);
         if (o.removeTags) break;
-        out += within({ host: { span: s.span }, locked: true }, () => emit("#") + shownInline(s.children, o));
+        const nested = nestedRef(s.children);
+        out += within({ host: { span: s.span }, locked: true }, () => emit("#") + (nested ? drawn(nested.name, s.span) : shownInline(s.children, o)));
         break;
+      }
       case "emphasis": if (!o) return p!.group(context!, s, style[(s as Extract<Inline, { k: "emphasis" }>).emph]);
       // fall through
       case "subscript": if (!o) return p!.group(context!, s, "sub");
@@ -366,7 +368,7 @@ export function shownInline<C>(nodes: Inline | Inline[], o: RenderedTextOptions 
         }
         break;
       }
-      case "nested_link": if (!o) return p!.nested_link(context!, s); out += drawn(o.stripLinks ? s.content : `[[${s.content}]]`, s.span); break;
+      case "nested_link": if (!o) return p!.nested_link(context!, s); out += drawn(o.stripLinks ? nestedRef([s])!.name : s.content, s.span); break;
       case "macro": if (!o) return p!.macro(context!, s); out += drawn(resolvedMacroText(s, o), s.span); break;
       case "latex": if (!o) return p!.latex(context!, s); out += drawn(latexInlineText(s, o), s.span); break;
       case "timestamp": if (!o) return p!.timestamp(context!, s); out += drawn(timestampText(s).text, s.span, ".date-chip"); break;

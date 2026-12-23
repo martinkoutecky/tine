@@ -5007,7 +5007,7 @@ body.file-drop-active::after {
   z-index: 60;
   display: none;
   width: max-content;
-  max-width: min(680px, calc(calc(100vw / var(--interface-zoom, 1)) - 48px));
+  max-width: min(680px, var(--tooltip-room, calc(calc(100vw / var(--interface-zoom, 1)) - 48px)));
   padding: 8px;
   border: 1px solid var(--border-color);
   border-radius: 6px;
@@ -5033,7 +5033,8 @@ body.file-drop-active::after {
   padding: 4px 8px;
   border-bottom: 1px solid var(--border-color);
   text-align: start;
-  white-space: nowrap;
+  overflow-wrap: normal; /* a narrow sidebar wraps a cell between words, never inside one */
+  word-break: normal;
 }
 
 .clock-tooltip th {
@@ -8442,6 +8443,10 @@ html.tine-embed-shading-accent .embed-block {
   /* Clip the rounded card without creating a second scroll container: its
      sticky ancestors follow the right sidebar's scrolling viewport. */
   overflow: clip;
+}
+/* A hover box is a child of its anchor, so the card must not cut it off while it is open (GH #1097). */
+.rs-item:has(.clock-badge:hover, .clock-badge:focus-within, .bullet-container:hover > .bullet-tooltip) {
+  overflow: visible;
 }
 
 .rs-item-head {

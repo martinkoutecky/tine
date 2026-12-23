@@ -6,6 +6,7 @@ import { t } from "../i18n";
  * them reads or writes anything beyond its arguments and, for the two toggles,
  * the block they name. */
 import { For, type JSX } from "solid-js";
+import { fitTooltip } from "./popoverFit";
 import { formatForBlock, node as docNode, setRaw } from "../document";
 import { toggleMarkerLabel, toggleTaskDone } from "../text";
 import type { LogbookInfo } from "../logbook";
@@ -36,8 +37,9 @@ export function toggleBlockCheckbox(id: string) {
 
 export function ClockBadge(props: { info: LogbookInfo }): JSX.Element {
   const rows = () => props.info.rows.slice().reverse().slice(0, 10);
+  const show = (e: Event) => fitTooltip((e.currentTarget as HTMLElement).lastElementChild as HTMLElement);
   return (
-    <span class="clock-badge" tabIndex={0}>
+    <span class="clock-badge" tabIndex={0} onPointerEnter={show} onFocusIn={show}>
       <span class="clock-badge-label">{props.info.summary}</span>
       <span class="clock-tooltip" role="tooltip">
         <table>

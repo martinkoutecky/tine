@@ -3,7 +3,7 @@ import { msg, t } from "../i18n";
 import { isRtlContext } from "../base/dom";
 import { createPeekBridge } from "./peekBridge";
 import { previewsEnabled, resolveMediaEditorCommand } from "../prefs/state";
-import { labelText, codeFences, isQueryMacroName, queryMacroExtentAtSpan, type MacroExtent } from "../text";
+import { labelText, nestedRef, codeFences, isQueryMacroName, queryMacroExtentAtSpan, type MacroExtent } from "../text";
 import { isFavoriteBlock, isFavoritesPage } from "../favorites";
 // Inline markdown -> Solid components. Produces real interactive DOM (clickable
 // [[links]] and #tags), not an innerHTML string. Used to render a block when it
@@ -61,7 +61,7 @@ import { touchPrimary } from "../inputCapability";
 import { blockRefTarget, resolveBlockBatched } from "../resolveBatch";
 import { SourceTaskCheckbox } from "./SourceTaskCheckbox";
 import { blockRef, setRaw, flushPage, formatForPage, formatForBlock, isBlockRefUuid, node as docNode, pageHeaderProperties } from "../document";
-import { builtin_macro } from "../interface/wasm/lsdoc_wasm.js";
+import { builtin_macro, nested_reference_ranges } from "../interface/wasm/lsdoc_wasm.js";
 import { EmbedMacro, Invocation } from "./EmbedMacro";
 import { VideoMacro, TweetMacro, YoutubeTimestamp, ClozeMacro, ZoteroMacro } from "./MediaMacros";
 import { PeekPopup, PeekContext, capBlockTree } from "./PeekPopup";
@@ -168,9 +168,17 @@ const paint: Paint<{ blockId: string | undefined; spanMode: boolean; macroExpans
     return inner;
   },
   link: ({ blockId, spanMode, macroExpansion, format, source }, s) => drawFace(linkFace(s, format, spanMode, macroExpansion), blockId, spanMode, macroExpansion, format, source),
-  nested_link: ({ blockId, spanMode }, s) => <PageRef origin="written" name={s.content} blockId={blockId} spanAttrs={spanMode ? coarseSpanAttrs(s.span) : undefined} />,
+  nested_link({ blockId, spanMode }, s) {
+    const label = <PageReferenceLabel>{nestedLabel(s.content, blockId)}</PageReferenceLabel>;
+    return <PageRef origin="written" name={nestedRef([s])!.name} alias={label} blockId={blockId} spanAttrs={spanMode ? coarseSpanAttrs(s.span) : undefined} />;
+  },
   target: ({ spanMode }, s) => <span class="org-target" {...((spanMode ? coarseSpanAttrs(s.span) : undefined) ?? {})}>{s.text}</span>,
-  tag: ({ blockId, spanMode }, s) => <PageRef origin="written" name={labelText(s.children, "drawn")} blockId={blockId} tag spanAttrs={spanMode ? coarseSpanAttrs(s.span) : undefined} />,
+  tag({ blockId, spanMode }, s) {
+    const nested = nestedRef(s.children);
+    const label = nested && nestedLabel(nested.content, blockId);
+    return <PageRef origin="written" name={nested?.name ?? labelText(s.children, "drawn")} alias={label}
+      blockId={blockId} tag spanAttrs={spanMode ? coarseSpanAttrs(s.span) : undefined} />;
+  },
   macro: ({ blockId, spanMode, macroExpansion, source }, s) => renderMacroBody(macroBody(s), blockId, s.args, macroExpansion ? undefined : rawQueryMacro(s, blockId),
       hostSpan(s, spanMode, macroExpansion), s.span?.[0], macroExpansion ? useContext(Invocation) : s.span, s.span && source && (() => source(s.span!))),
   latex: ({ spanMode }, s) => <MathView tex={s.body} display={s.mode === "Displayed"} spanAttrs={spanMode ? coarseSpanAttrs(s.span) : undefined} />,
@@ -212,6 +220,33 @@ export function renderInlines(
   return <For each={inlines}>{draw}</For>;
 }
 
+/** Parts of a nested reference are links this deep; deeper text belongs to the deepest link. */
+const NESTED_PART_DEPTH = 8;
+
+/** What `[[a [[b]] c]]` draws between its own brackets (also the title of the page it names): each inner part is a link
+ *  to its own page. One `block_regions::nested_targets` scan per call. */
+export function nestedLabel(content: string, blockId?: string, text: (run: string) => JSX.Element = run => run): JSX.Element {
+  const bytes = new TextEncoder().encode(content), decoder = new TextDecoder();
+  const parts: [number, number, string][] = JSON.parse(nested_reference_ranges(content, content, 0, bytes.length));
+  parts.pop(); // the reference itself closes last
+  parts.sort((a, b) => a[0] - b[0]);
+  let next = 0;
+  const draw = (from: number, to: number, depth: number): JSX.Element[] => {
+    const out: JSX.Element[] = [];
+    let at = from;
+    while (next < parts.length && parts[next][0] < to) {
+      const [start, end, name] = parts[next++];
+      if (depth > NESTED_PART_DEPTH) continue;
+      const label = draw(start + 2, end - 2, depth + 1);
+      out.push(text(decoder.decode(bytes.subarray(at, start + 2))), <PageRef origin="written" part name={name} alias={label} blockId={blockId} />);
+      at = end - 2;
+    }
+    out.push(text(decoder.decode(bytes.subarray(at, to))));
+    return out;
+  };
+  return draw(2, bytes.length - 2, 1);
+}
+
 /** The token's source span in its host block's raw (GH #417 occurrence actions):
  *  none for text that is not the host's own source (a macro expansion, a label). */
 function hostSpan(s: Inline, spanMode: boolean, macroExpansion: boolean): Span | undefined {
@@ -242,7 +277,9 @@ type PageRefOrigin =
   | { origin: "selected"; file?: never; day?: number }
   | { origin?: never; file: true; day?: never };
 
-export function PageRef(props: PageRefOrigin & { name: string; alias?: JSX.Element; tag?: boolean; blockId?: string; spanAttrs?: SpanDomAttrs }): JSX.Element {
+/** `part`: an inner part of a nested reference. It owns its click, middle click and menu; hover, hold and icon are the
+ *  whole reference's. */
+export function PageRef(props: PageRefOrigin & { name: string; alias?: JSX.Element; tag?: boolean; part?: boolean; blockId?: string; spanAttrs?: SpanDomAttrs }): JSX.Element {
   const pane = useContext(PaneContext);
   const insidePeek = useContext(PeekContext);
   let anchorEl: HTMLAnchorElement | undefined;
@@ -327,18 +364,18 @@ export function PageRef(props: PageRefOrigin & { name: string; alias?: JSX.Eleme
         // selection (GH #42) and middle-button autoscroll / PRIMARY paste (GH #207).
         onMouseDown={linkMouseDown}
         onClick={follow}
-        onPointerEnter={peek.anchorEnter}
-        onPointerLeave={peek.anchorLeave}
-        onPointerDown={longPress.onPointerDown}
-        onPointerMove={longPress.onPointerMove}
-        onPointerUp={longPress.onPointerUp}
-        onPointerCancel={longPress.onPointerCancel}
+        {...(props.part ? {} : {
+          onPointerEnter: peek.anchorEnter, onPointerLeave: peek.anchorLeave,
+          onPointerDown: longPress.onPointerDown, onPointerMove: longPress.onPointerMove,
+          onPointerUp: longPress.onPointerUp, onPointerCancel: longPress.onPointerCancel,
+        })}
         onAuxClick={(e) => {
           if (e.button === 1) e.stopPropagation();
           linkAuxClick(e, () => followTo("background"));
         }}
         onContextMenu={(e) => {
-          if (!shouldOpenTextContextMenu(e)) return;
+          // A touch hold on a part is the whole reference's hold.
+          if (!shouldOpenTextContextMenu(e) || (props.part && touchPrimary())) return;
           e.preventDefault();
           e.stopPropagation();
           if (touchPrimary() && isLongPressContextMenu(e) && peek.hold()) return;
@@ -348,7 +385,7 @@ export function PageRef(props: PageRefOrigin & { name: string; alias?: JSX.Eleme
           }
         }}
       >
-        <Show when={icon()}>
+        <Show when={!props.part && icon()}>
           <span class="page-icon page-ref-icon"><PageIcon value={icon()!} name={targetName()} /></span>
         </Show>
         <Show when={props.tag} fallback={
@@ -356,7 +393,7 @@ export function PageRef(props: PageRefOrigin & { name: string; alias?: JSX.Eleme
             {props.alias}
           </Show>
         }>
-          #{props.name}
+          #{props.alias ?? props.name}
         </Show>
       </PageRefCue>
       <Show when={peek.open() && preview()}>
