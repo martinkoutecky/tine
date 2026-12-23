@@ -6,7 +6,7 @@ import { setFavorites, seedFavorites, setRecentPages } from "../ui";
 afterEach(() => { setFavorites([]); setRecentPages([]); document.body.innerHTML = ""; });
 it("GH #563: favorites and recents reveal full titles only when hovered and truncated", () => {
   const name = "A long page title with 📚 that must remain identifiable";
-  seedFavorites([name]); setFavorites([{ name, kind: "page" }]); setRecentPages([{ name, kind: "page" }]);
+  seedFavorites([name]); setFavorites([name]); setRecentPages([{ name, kind: "page" }]);
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => <Sidebar />, root);
   try {

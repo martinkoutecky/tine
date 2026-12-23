@@ -17,7 +17,7 @@ export {
   GUIDE_DISPLAY_PREFIX, canonicalDisplay, canonicalLink, describeWritten, guideNameFor,
   guideTitleFrom, iconOwnerPath, isGuide, namespaceEntryRow, namespaceEntryTarget,
   ownerFileOf, ownerFilePath, presentPageRead, registerGuideTitles,
-  replacementHome, resolveGuideLinkName, rowOpening, writtenDestination,
+  replacementHome, resolveGuideLinkName, writtenDestination,
 } from "./inventory";
 export {
   adoptsPathRead, duplicateFeedRoute, externalReloadPath, filters,

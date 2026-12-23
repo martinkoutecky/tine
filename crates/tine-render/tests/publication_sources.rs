@@ -210,6 +210,45 @@ fn a_static_site_reads_macro_names_in_any_case_and_embeds_only_literal_video() {
     assert!(!html.contains("<iframe"), "{html}");
 }
 
+/// A favorite marks the exported page its text opens; one that opens a page
+/// left out marks nothing, and no name of that page reaches the site.
+#[test]
+fn a_static_site_marks_the_exported_pages_its_favorites_open() {
+    let _integration_guard = crate::integration_lock();
+    let scratch = tempfile::tempdir().unwrap();
+    let site = static_site(
+        scratch.path(),
+        &[
+            ("pages/Hidden.md", "alias:: Quiet Name\n\n- hidden body\n"),
+            ("pages/Owner.md", "public:: true\nalias:: Al\n\n- owner\n"),
+            ("pages/Plain.md", "public:: true\n\n- plain\n"),
+            ("pages/Other.md", "public:: true\n\n- other\n"),
+            ("journals/2026_11_04.md", "public:: true\n\n- day\n"),
+            (
+                "logseq/config.edn",
+                "{:favorites [\"Quiet Name\" \"Hidden\" \"Al\" \"plain\" \"2026-11-04\" \"Gone\"]}\n",
+            ),
+        ],
+    );
+    for (file, text) in &site {
+        for private in ["Quiet Name", "Hidden", "hidden body", "Gone"] {
+            assert!(!text.contains(private), "{file} holds {private}");
+        }
+    }
+    let index = &site["search-index.js"];
+    let pages = index.split("window.__tinePages=").nth(1).unwrap();
+    let pages: Vec<Value> = serde_json::Deserializer::from_str(pages)
+        .into_iter()
+        .next()
+        .unwrap()
+        .unwrap();
+    let marked: Vec<&str> = (pages.iter())
+        .filter(|page| page["favorite"] == true)
+        .map(|page| page["title"].as_str().unwrap())
+        .collect();
+    assert_eq!(marked, ["Nov 4th, 2026", "Owner", "Plain"], "{pages:?}");
+}
+
 const CONFIG: &str = "{:file/name-format :triple-lowbar}\n";
 
 /// Exported documents shared by both closure graphs: `public:: true` pages

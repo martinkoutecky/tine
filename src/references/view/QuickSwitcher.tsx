@@ -196,7 +196,7 @@ export function QuickSwitcher(): JSX.Element {
         path: r.path,
         adaptiveClass: "exact",
         adaptiveIdentity: `page:${r.kind}:${r.path || r.name.toLocaleLowerCase()}`,
-        adaptiveFavorite: isFavorite(r.name, r.kind),
+        adaptiveFavorite: isFavorite(r.name),
       }));
       if (recents.length) out.push({ header: "Recent", items: recents });
       return out;
@@ -215,7 +215,7 @@ export function QuickSwitcher(): JSX.Element {
         matchedAlias: hit.matched_alias ?? undefined,
         adaptiveClass: hit.match_class ?? "substring",
         adaptiveIdentity: `page:${hit.page.kind}:${hit.page.path || hit.page.name.toLocaleLowerCase()}`,
-        adaptiveFavorite: isFavorite(hit.page.name, hit.page.kind),
+        adaptiveFavorite: isFavorite(hit.page.name),
       }));
     const rankedPages = rankLauncherItems(
       graphMeta()?.session_id ?? "",
@@ -266,7 +266,7 @@ export function QuickSwitcher(): JSX.Element {
           spans: hit.evidence.flatMap((evidence) => evidence.spans),
           adaptiveClass: hit.match_class ?? "body_evidence",
           adaptiveIdentity: `block:${hit.kind}:${hit.path || hit.page.toLocaleLowerCase()}:${hit.block.id}`,
-          adaptiveFavorite: isFavorite(hit.page, hit.kind),
+          adaptiveFavorite: isFavorite(hit.page),
         },
         onCur: currentPageOnly() || !!(curRoute && sameDestination(curRoute, hitRoute, sameRoute)),
       });

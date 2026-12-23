@@ -27,8 +27,8 @@ const DOW = () => DOW_BASE.slice(startOfWeek()).concat(DOW_BASE.slice(0, startOf
 const pad2 = (n: number) => String(n).padStart(2, "0");
 const fieldDate = (y: number, m: number, d: number) => `${y}-${pad2(m + 1)}-${pad2(d)}`;
 
-// Shared calendar: planning drafts and journal links commit on Done/outside/Enter;
-// Escape cancels. Typed sheet day clicks also commit immediately. Existing planning/
+// Shared calendar: planning drafts and journal links commit on Done/Enter, and on a press
+// outside once something was chosen; Escape cancels. Typed sheet day clicks also commit immediately. Existing planning/
 // property dates seed the draft; journal links and empty dates start at today.
 export function DatePicker(): JSX.Element {
   return (
@@ -144,6 +144,7 @@ function Picker(props: NonNullable<ReturnType<typeof datePicker>>): JSX.Element 
     return writeFieldVisibly(bid, props.which.field, fieldTime ? `${picked} ${fieldTime}` : picked);
   };
   const [chosen, setChosen] = createSignal({ ...cursor() });
+  const shown = chosen(), shownTime = time(), shownRepeat = repeater();
   const commitDraft = () => {
     const date = chosen();
     if (writePickedDate(date.y, date.m, date.d)) close();
@@ -154,6 +155,8 @@ function Picker(props: NonNullable<ReturnType<typeof datePicker>>): JSX.Element 
   };
   const pick = (d: number) => selectDate({ ...view(), d });
   const matches = journalClock.matches;
+  /** Leaving by a press outside applies what was chosen here (GH #30); with nothing chosen it writes nothing. */
+  const leave = () => chosen() === shown && time() === shownTime && repeater() === shownRepeat ? close() : commitDraft();
   const isSel = (d: number) => chosen().y === view().y && chosen().m === view().m && chosen().d === d;
   const label = () => isScheduleTarget(props.which) ? t("date-target-label", { target: props.which }) : "insertJournal" in props.which ? t("date-target-label", { target: "journal" }) : fieldLabel(props.which.field);
 
@@ -185,7 +188,7 @@ function Picker(props: NonNullable<ReturnType<typeof datePicker>>): JSX.Element 
   });
 
   return (
-    <div class="dp-overlay" onClick={commitDraft} onContextMenu={(e) => { e.preventDefault(); commitDraft(); }}>
+    <div class="dp-overlay" onClick={leave} onContextMenu={(e) => { e.preventDefault(); leave(); }}>
       <div ref={root} class="date-picker" style={{ left: `${left()}px`, top: `${top()}px` }} onClick={(e) => e.stopPropagation()}
         role="dialog" aria-label={t("date-date-picker-choose-date", { value1: label() })}
         onKeyDown={(e) => {

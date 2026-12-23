@@ -19,7 +19,7 @@ import { fromFile as file, fromRow } from "./names";
 import { scheduleSessionSave, parseBlockPos, type PageFollower, type PageLocation, type PageTarget, mobileDrawerMode } from "./navigation/leaf";
 import { beginConflictRefresh, conflictQueue, conflictRefreshCurrent, forgetArrivalNotice, setConflictInventory, trackArrivalNotice } from "./conflictQueue";
 export { conflictQueue, settleArtifactConflict, syncConflicts, setSyncConflicts } from "./conflictQueue";
-import { forgetDeletedFavorite } from "./favorites";
+import { favoriteOfDeleted } from "./favorites";
 import { changeGraphSetting, theme, setAppearancePreference } from "./prefs/state";
 import { DONE_MARKERS } from "./markers";
 import { QUERY_MACRO_NAMES, type FieldId } from "./text";
@@ -483,21 +483,7 @@ export function applySidebarSession(s: SidebarSessionState) {
 export { sidebarWidth, setSidebarWidth, rightSidebarWidth, setRightSidebarWidth } from "./sidebarSizing";
 
 // Favorites live in ./favorites (one arrangement tree, one identity key).
-export { favorites, favoriteKey, isFavorite, seedFavorites, setFavorites, toggleFavorite, type FavItem } from "./favorites";
-/** Remove navigation entries for a deleted target. Favorites match by
- * favoriteKey (kind + page identity); recents and sidebar check kind/path.
- * Favorite changes queue config write; others schedule session persistence.
- * O(favorites + recents + sidebar items). */
-export function removeDeletedPageFromNavigation(target: PageLocation): void;
-export function removeDeletedPageFromNavigation(name: string, kind: PageKind): void;
-export function removeDeletedPageFromNavigation(targetOrName: PageLocation | string, kind?: PageKind) {
-  const target: PageLocation = typeof targetOrName === "string"
-    ? { name: targetOrName, pageKind: kind! }
-    : targetOrName;
-  forgetDeletedFavorite(target.name, target.pageKind);
-  removeDeletedFileFromNavigation(target);
-}
-
+export { favorites, isFavorite, seedFavorites, setFavorites, toggleFavorite, type FavItem } from "./favorites";
 /** Recents and sidebar only: a deleted file whose name lives on keeps its favorite (GH #978). */
 export function removeDeletedFileFromNavigation(target: PageLocation, { pathlessOnly = false } = {}): void {
   const { name, pageKind: kind } = target;
@@ -1387,7 +1373,10 @@ installSidebar({
     const snapshot = captureHistorySidebarContext();
     return () => restoreHistorySidebarContext(snapshot);
   },
-  deleted: (target, file) => file ? removeDeletedFileFromNavigation(target) : removeDeletedPageFromNavigation(target),
+  deleting(target, file) {
+    const forgetFavorite = file ? undefined : favoriteOfDeleted(target.name, target.pageKind);
+    return () => { forgetFavorite?.(); removeDeletedFileFromNavigation(target); };
+  },
   removeBlocks: removeDeletedBlocksFromSidebar,
 });
 

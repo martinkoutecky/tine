@@ -57,7 +57,7 @@ pub const BLOCK_SCOPED_PROPERTY_KEYS: &[&str] = &[
     "tine.result-kinds",
 ];
 
-/// Fast ASCII case-insensitive membership in [`BLOCK_SCOPED_PROPERTY_KEYS`].
+/// Fast membership in [`BLOCK_SCOPED_PROPERTY_KEYS`] by [`same_field`](crate::property_keys::same_field).
 pub(crate) fn is_block_scoped_key(key: &str) -> bool {
     let k = BLOCK_SCOPED_PROPERTY_KEYS;
     let s = match key.as_bytes() {
@@ -65,7 +65,7 @@ pub(crate) fn is_block_scoped_key(key: &str) -> bool {
         [b't' | b'T', _, _, _, b'.', ..] => &k[5..],
         _ => return false,
     };
-    s.iter().any(|x| key.eq_ignore_ascii_case(x))
+    s.iter().any(|x| crate::property_keys::same_field(key, x))
 }
 
 /// The ONE predicate for "this first root's raw is a page header" (TS twin:
@@ -204,6 +204,17 @@ mod tests {
         for &k in BLOCK_SCOPED_PROPERTY_KEYS {
             assert!(is_block_scoped_key(k), "{k}");
             assert!(is_block_scoped_key(&k.to_ascii_uppercase()), "{k}");
+        }
+        // One field in any spelling `same_field` reads as one, and no other.
+        let spell = |k: &str| [k.replace('-', "_"), k.replace('_', "-"), k.to_uppercase()];
+        let others = ["title", "alias", "tags", "tine.col", "tine-view", "i-d"];
+        for k in BLOCK_SCOPED_PROPERTY_KEYS.iter().chain(&others) {
+            for key in spell(k).iter().flat_map(|k| spell(k)) {
+                let scoped = BLOCK_SCOPED_PROPERTY_KEYS
+                    .iter()
+                    .any(|x| crate::property_keys::same_field(&key, x));
+                assert_eq!(is_block_scoped_key(&key), scoped, "{key}");
+            }
         }
         for other in [
             "",

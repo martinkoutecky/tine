@@ -12,17 +12,13 @@ import type { ContestedOffer, DayMoveOffer, PageKind } from "./types";
  *  as `before`; the helper writes `after` (null: the line goes). */
 export type HelperEdit = { page: string; journal: boolean; key: string; before: string; after: string | null; header?: string | null };
 
-/** The helper's edits, saved; `undo` puts back only the helper's own property
- *  values (each one only while it still holds the helper's value, so other
- *  typing survives) and saves, and does nothing once the graph binding retired.
+/** The helper's edits, saved. `putBack`, for a request that did not happen,
+ *  puts back only the helper's own property values (each one only while it
+ *  still holds the helper's value, so other typing survives), saves, and says
+ *  so when it could not; it does nothing once the graph binding retired.
  *  The edited pages stay in the working set (eviction pin) until `release`,
- *  which the caller calls once the request and any `undo` are over. */
-export type AppliedEdits = { undo: () => Promise<boolean>; release: () => void };
-
-/** Why the edits were not made: `page` changed since the backend read it (or
- *  could not be loaded, or the graph changed), or its save failed (then put
- *  back: `unsaved`; the put-back's own save failed too: `unrestored`). */
-export type EditsRefused = { refused: "changed" | "unsaved" | "unrestored"; page: string };
+ *  which the caller calls once the request and any `putBack` are over. */
+export type AppliedEdits = { putBack: () => Promise<void>; release: () => void };
 
 export type MovedDayNotes = { moved: string; kind: PageKind; path: string };
 
@@ -45,24 +41,32 @@ const same = (a: string | null, b: string) => (a ?? "").trim() === b.trim();
  *  emptied it; omitted, the header is found when written. Every page is
  *  pinned against eviction before the first load (so loading many pages, or
  *  the request's own loads, cannot drop one); the pins go on every refusal
- *  here, else with `release`. */
-export async function applyHelperEdits(edits: readonly HelperEdit[]): Promise<AppliedEdits | EditsRefused> {
+ *  here, else with `release`. Null: the edits were not made, and why was said:
+ *  a page changed since the backend read it (or could not be loaded), or its
+ *  save failed (then put back). */
+export async function applyHelperEdits(edits: readonly HelperEdit[]): Promise<AppliedEdits | null> {
   const owner = bindingOwner();
   const names = edits.map((edit) => edit.page);
   const unpins = names.map((_, i) => pinPageNearViewport(() => names[i]));
   const release = () => unpins.forEach((unpin) => unpin());
-  const refuse = (refused: EditsRefused["refused"], page: string): EditsRefused => { release(); return { refused, page }; };
+  const unrestored = () => { if (owner()) pushToast(msg("rename-helper-not-restored", { pages: edits.map((edit) => edit.page).join(", ") }), "error"); };
+  const refuse = (key: "rename-helper-page-changed" | "rename-helper-unsaved", page: string, restored = true) => {
+    release();
+    if (!restored) unrestored();
+    else if (owner()) pushToast(msg(key, { page }), "error");
+    return null;
+  };
   try {
     for (const [i, edit] of edits.entries()) {
       if (loadedPage(edit.page)) continue;
       const kind = edit.journal ? "journal" : "page";
       const loaded = await admitRead(owner, () => backend().getPage(edit.page, kind), (dto) => [edit.page, ...(dto ? [dto.name] : [])], (dto) => dto && !ensurePageLoaded(dto) ? dto.name : null);
-      if (loaded.kind === "stale" || !loaded.value) return refuse("changed", edit.page);
+      if (loaded.kind === "stale" || !loaded.value) return refuse("rename-helper-page-changed", edit.page);
       names[i] = loaded.value;
     }
     const holds = (i: number, value: string | null) => !!loadedPage(names[i]) && same(readPageProperty(names[i], edits[i].key), value ?? "");
     const stale = edits.findIndex((edit, i) => !owner() || !holds(i, edit.before));
-    if (stale >= 0) return refuse("changed", edits[stale].page);
+    if (stale >= 0) return refuse("rename-helper-page-changed", edits[stale].page);
     // One page at a time, in order, each published before the next is edited
     // (a crash between saves, KC2SE): the tag union is on disk before the
     // source's tag line goes; the put-back runs in reverse, over the edits
@@ -80,14 +84,14 @@ export async function applyHelperEdits(edits: readonly HelperEdit[]): Promise<Ap
       return true;
     };
     for (const [i, name] of names.entries()) {
-      if (!owner() || !holds(i, edits[i].before)) return refuse(await undo() ? "changed" : "unrestored", edits[i].page);
+      if (!owner() || !holds(i, edits[i].before)) return refuse("rename-helper-page-changed", edits[i].page, await undo());
       setPageProperty(name, edits[i].key, edits[i].after);
       made = i + 1;
       if (!holds(i, edits[i].after) || !(await flushPage(name)) || !owner()) {
-        return refuse(await undo() ? "unsaved" : "unrestored", edits[i].page);
+        return refuse("rename-helper-unsaved", edits[i].page, await undo());
       }
     }
-    return { undo, release };
+    return { putBack: async () => { if (!(await undo())) unrestored(); }, release };
   } catch (error) {
     release(); // a failed read or save rejects
     throw error;
@@ -135,43 +139,34 @@ export async function moveDayNotes(day: string, offer: DayMoveOffer): Promise<Mo
   const header = dayMovePlan(day).header;
   let applied: AppliedEdits | null = null;
   if (offer.release) {
-    const made = await applyHelperEdits([{ ...offer.release, header }]);
-    if ("refused" in made) {
-      if (!owner()) return null;
-      if (made.refused === "unrestored") pushToast(msg("rename-helper-not-restored", { pages: day }), "error");
-      else pushToast(msg(made.refused === "changed" ? "rename-helper-page-changed" : "rename-helper-unsaved", { page: made.page }), "error");
-      return null;
-    }
-    applied = made;
+    applied = await applyHelperEdits([{ ...offer.release, header }]);
+    if (!applied) return null;
   }
-  const putBack = async () => {
-    if (applied && !(await applied.undo()) && owner()) pushToast(msg("rename-helper-not-restored", { pages: day }), "error");
-  };
   const kind: PageKind = offer.journal ? "journal" : "page";
   const name = offer.name;
   let receipt;
   try {
-    if (!(await admit(owner, name, kind, offer.into?.path ?? null, offer.path)) || !owner()) { await putBack(); return null; }
+    if (!(await admit(owner, name, kind, offer.into?.path ?? null, offer.path)) || !owner()) { await applied?.putBack(); return null; }
     // The receiving file must be the one confirmed: a file, which one, or none
     // (DS-12). The store answers it; a page this window created holds no path.
     const at = await readOwned(owner, backend().resolvePage(name, kind));
-    if (at.kind === "stale" || !owner()) { await putBack(); return null; }
-    if ((at.value.kind === "existing" ? at.value.id : null) !== (offer.into?.path ?? null)) { await putBack(); return "again"; }
+    if (at.kind === "stale" || !owner()) { await applied?.putBack(); return null; }
+    if ((at.value.kind === "existing" ? at.value.id : null) !== (offer.into?.path ?? null)) { await applied?.putBack(); return "again"; }
     const from = loadedPage(day), to = loadedPage(name);
     if (!from || !to || (from.format ?? "md") !== (to.format ?? "md")) {
-      await putBack();
+      await applied?.putBack();
       if (owner()) pushToast(msg("rename-refused-different-formats", { source: offer.day.path ?? day, target: offer.into?.path ?? name }), "error");
       return null;
     }
     const moved = moveDayBlocks(day, name, `Moved to [[${name}]]`, header, offer.release ?? undefined);
     receipt = moved.moved ? await moved.persisted : false;
     if (!receipt) {
-      await putBack();
+      await applied?.putBack();
       if (!moved.moved && owner()) pushToast(msg("rename-day-not-moved", { day }), "error");
       return null;
     }
   } catch (error) {
-    await putBack();
+    await applied?.putBack();
     throw error;
   } finally {
     applied?.release(); // the day stays loaded through the move and its put-back

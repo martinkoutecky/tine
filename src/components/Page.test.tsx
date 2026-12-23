@@ -2121,7 +2121,7 @@ describe("page route loading", () => {
       await flushMicrotasks();
       expect(write).not.toHaveBeenCalled();
       expect(favorites().map((f) => f.name)).toEqual(["Page1"]);
-      expect(isFavorite("page1", "page")).toBe(true); // one favorite identity, either spelling
+      expect(isFavorite("page1")).toBe(true); // one favorite identity, either spelling
     } finally {
       dispose();
       clearRecent();

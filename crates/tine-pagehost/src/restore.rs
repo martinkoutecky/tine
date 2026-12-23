@@ -199,19 +199,15 @@ pub(crate) fn restore(
             return Err(fail("restore", error, done));
         }
     }
-    if let Err((phase, error)) = session.check_live() {
-        return Err(fail(phase, error, done));
-    }
+    let assets_path = match session.check_live() {
+        Ok(path) => path,
+        Err((phase, error)) => return Err(fail(phase, error, done)),
+    };
     let (pages_dir, journals_dir, trash_rel, asset_recovery_rel) = session.layout();
     let mut changed = false;
     let outcome: Result<(), (&'static str, io::Error)> = (|| {
-        let (graph_bound, assets_bound, assets_external) = session.bounds();
+        let (graph_bound, assets_bound) = session.bounds();
         let root_path = graph_bound.root().to_path_buf();
-        let assets_path = if assets_external {
-            assets_bound.root().to_path_buf()
-        } else {
-            root_path.join("assets")
-        };
         // Destination identity has one owner (REVIEW-backup-zip-2 R2, E2):
         // resolved here, before any recovery area is reserved.
         let destinations = files.iter().map(|file| match file.area {

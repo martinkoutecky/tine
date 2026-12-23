@@ -207,7 +207,7 @@ describe("modified-click contract on internal links (GH #283)", () => {
   });
 
   it("Favorites rows: Shift→sidebar, Ctrl→background tab", async () => {
-    setFavorites([{ name: "Fav One", kind: "page" }]);
+    setFavorites(["Fav One"]);
     const m = mount(() => <Sidebar />);
     try {
       // og: the whole favorite row is the link (master GH #464 makes only the title one).
@@ -377,7 +377,7 @@ describe("Alt+click opens the link in the other pane (GH #438)", () => {
   });
 
   it("Alt+click on a Favorites row opens the page in the other pane", async () => {
-    setFavorites([{ name: "Fav One", kind: "page" }]);
+    setFavorites(["Fav One"]);
     const m = mount(() => <Sidebar />);
     try {
       // og: the whole favorite row is the link (master GH #464 makes only the title one).

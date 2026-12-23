@@ -6,7 +6,7 @@
 //! admission rules private to `tine-store`.
 
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::host_seam::HostStore;
 use crate::model::WriteTarget;
@@ -114,8 +114,8 @@ impl RestoreSession<'_> {
         Ok(())
     }
 
-    /// Capture the pre-restore baseline and verify live managed paths and external assets.
-    pub fn check_live(&mut self) -> Result<(), (&'static str, io::Error)> {
+    /// Capture the pre-restore baseline and verify live managed paths; the answer is the assets folder it checked.
+    pub fn check_live(&mut self) -> Result<PathBuf, (&'static str, io::Error)> {
         self.baseline = Some(self.store.watch.restore_baseline());
         let root_path = &self.store.graph.root;
         let current = self.store.graph.current_config();
@@ -148,16 +148,12 @@ impl RestoreSession<'_> {
                 ),
             ));
         }
-        Ok(())
+        Ok(assets_path)
     }
 
-    /// Borrow the graph/assets directory bounds and whether assets live outside the graph root.
-    pub fn bounds(&self) -> (&BoundDirectory, &BoundDirectory, bool) {
-        (
-            &self.graph_bound,
-            &self.assets_bound,
-            self.store.graph.assets_external(),
-        )
+    /// Borrow the graph/assets directory bounds.
+    pub fn bounds(&self) -> (&BoundDirectory, &BoundDirectory) {
+        (&self.graph_bound, &self.assets_bound)
     }
 
     /// Current configured `(pages_dir, journals_dir, trash_rel, asset_recovery_rel)` strings.

@@ -5,6 +5,8 @@ import { graphEpoch, graphMeta } from "./graphSession";
 import { bindingOwner, readOwned } from "./owned";
 import type { NameAnswer } from "./interface/ipc.gen";
 import type { PageKind } from "./types";
+import { pageIdentityKey } from "./pageIdentity";
+import { parseJournalTitle } from "./journal";
 import { parserReady } from "./text/parse";
 import { NameIndex } from "./interface/wasm/lsdoc_wasm";
 
@@ -85,6 +87,15 @@ export function resolveName(name: string, kind: PageKind): NameAnswer {
   } catch {
     return unknown;
   }
+}
+
+/** What makes two written names one thing (the names owner's answer); while no snapshot is held, the day it reads as,
+ *  else the folded name. */
+export function nameIdentity(name: string): string {
+  revision();
+  const state = held;
+  const known = state && bindingCurrent(state.binding) ? state.index.identity(name) : undefined, day = known ? null : parseJournalTitle(name);
+  return known ?? (day ? `day:${day.getTime()}` : pageIdentityKey(name));
 }
 
 export function createNamedResolution(target: Accessor<{ name: string; pageKind: PageKind } | undefined>) {

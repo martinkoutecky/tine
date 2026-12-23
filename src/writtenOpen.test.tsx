@@ -1,14 +1,15 @@
 import { useEditorKind } from "./tests/editorKind";
 import { openConfiguredHomePage, openHomeBackground } from "./navigation/homePage";
 import { closePane, focusPane } from "./navigation";
-import { fromRow } from "./names";
+import { fromFile, fromRow } from "./names";
+import type { PageKind } from "./types";
 import { openBlockInSidebar, openSidebarTarget, moveRightSidebarItem, setAllRightSidebarItemsCollapsed, captureHistorySidebarContext, restoreHistorySidebarContext, setRightSidebarItemCollapsed, openWrittenSidebar } from "./ui";
 import { openInPageFind, closeInPageFind, setInPageFindQuery, inPageFindMatches } from "./inpageFind";
 
 import { setActiveLocale } from "./i18n";
 import { openJournalDay } from "./navigation/journalsNavigation";
 import { InlineText, PageRef } from "./render/inline";
-import { emptyPage, pinPageNearViewport, pinPageWhileDrafting } from "./document";
+import { deletePage, emptyPage, pinPageNearViewport, pinPageWhileDrafting } from "./document";
 import { invalidatePageRead } from "./document/readAdmission";
 import { routeTitle } from "./navigation/router";
 import { splitPane, paneRouter, layoutPaneIds } from "./navigation/panes";
@@ -38,7 +39,7 @@ import { NameIndex } from "./interface/wasm/lsdoc_wasm";
 import { writtenProposal } from "./document";
 import { editorIn, maybeEditorIn } from "./tests/editorDriver";
 import { pointerClick } from "./tests/openingClickCases";
-import { rightSidebar, closeRightSidebarItem, persistedCard, recentPages, setRecentPages, applySidebarSession, contextMenu, isFavorite, resetLeftSidebarSections, seedFavorites, setContextMenu, toggleFavorite } from "./ui";
+import { rightSidebar, closeRightSidebarItem, persistedCard, recentPages, setRecentPages, applySidebarSession, contextMenu, favorites, isFavorite, resetLeftSidebarSections, seedFavorites, setContextMenu, toggleFavorite } from "./ui";
 
 const journal = "journals/2026_11_04.md";
 const title = "Nov 4th, 2026";
@@ -141,16 +142,17 @@ async function edit(root: Element, body: string, path: string, api: ReturnType<t
   expect((await api.getPageByPath(path))?.blocks[0].raw).toBe("Edited here");
 }
 
-it("carries the selected file's day through Wasm and the requested day for a proposal", async () => {
+it("names one thing by its file, else its day, else its folded name, through Wasm", async () => {
   const { api } = await fixture("Foo");
   const index = new NameIndex(1n);
   cleanup.push(() => index.free());
-  expect(index.resolve_written("Foo")).toBeUndefined();
+  expect(index.identity("Foo")).toBeUndefined();
   expect(index.load(await api.nameSnapshot!())).toBe(1);
-  expect(index.resolve_written("Journal Alias")).toEqual(["day:20261104", true, journal, title, "journal", 20261104]);
-  expect(index.resolve_written("Briefing")).toEqual(["page:briefing", true, "journals/Briefing.md", "Briefing", "journal", null]);
-  expect(index.resolve_written("2026-11-07")).toEqual(["page:owner", true, "pages/Owner.md", "Owner", "page", null]);
-  expect(index.resolve_written("2026-11-08")).toMatchObject(["day:20261108", false, "journals/2026_11_08.md", expect.any(String), "journal", 20261108]);
+  for (const text of ["Journal Alias", "2026-11-04", title]) expect(index.identity(text)).toBe(`file:${journal}`);
+  expect(index.identity("Briefing")).toBe("file:journals/Briefing.md");
+  expect(index.identity("2026-11-07")).toBe("file:pages/Owner.md");
+  expect(index.identity("2026-11-08")).toBe("day:20261108");
+  expect(index.identity(" MISSING ")).toBe("page:missing");
   expect(writtenProposal((await api.writtenProposal("2026-11-08"))!)).toMatchObject({ day: 20261108, path: "journals/2026_11_08.md", proposed: true });
   expect(writtenProposal((await api.writtenProposal("Missing"))!)).toEqual({ name: "Missing", pageKind: "page" });
 });
@@ -228,14 +230,115 @@ it.each([["Journal Alias", false], ["2026_11_04", false], ["2026-11-04", false],
     const menu = contextMenu();
     if (menu?.kind !== "page") throw Error("Missing page menu");
     expect(menu.name).toBe(text === "Al" ? "Owner" : text);
-    expect(isFavorite(menu.name, menu.pageKind)).toBe(true);
+    expect(isFavorite(menu.name)).toBe(true);
     document.querySelector<HTMLElement>('[data-page-action-id="favorite-toggle"]')!.click();
     await settle();
     expect(saved.mock.calls.map(([names]) => names)).toEqual([["Keep Spelling"]]);
-    toggleFavorite(text, menu.pageKind);
+    toggleFavorite(text);
     await settle();
     expect(saved.mock.calls[1][0]).toEqual(["Keep Spelling", text]);
   });
+
+it.each([["Journal Alias", title], ["2026-11-04", title], ["Al", "Owner"], ["2026-11-07", "Owner"]] as const)(
+  "the star of the page a Favorite %s opens is on, and takes every such Favorite away", async (text, page) => {
+    const { saved } = await fixture(text);
+    toggleFavorite("Foo");
+    expect(isFavorite(page)).toBe(true);
+    toggleFavorite(page);
+    await settle();
+    expect(isFavorite(page)).toBe(false);
+    expect(saved.mock.calls.at(-1)![0]).toEqual(["Keep Spelling", "Foo"]);
+  });
+
+it.each([["2026_11_04", title], ["2026-11-04", title], ["2026-11-08", "Nov 8th, 2026"], ["foo", "Foo"]] as const)(
+  "before the names have arrived the star of %s is on for %s, and one click takes it off", async (text, page) => {
+    const { saved } = await fixture(text, { cold: true });
+    expect(isFavorite(page)).toBe(true);
+    toggleFavorite(page);
+    await settle();
+    expect(saved.mock.calls.at(-1)![0]).toEqual(["Keep Spelling"]);
+  });
+
+describe("a sidebar row is marked while its page is shown", () => {
+  const marked = (root: Element) => [...root.querySelectorAll<HTMLElement>("#sidebar-favorites-list .nav-page.active, #sidebar-recent-list .nav-page.active")]
+    .map(row => row.textContent!.trim().replace(/^⭐\s*/, ""));
+  const show = async (path: string, name: string, kind: PageKind, block?: string) => {
+    current().openPageTarget(fromFile(path as `${string}.md`, name, kind, block));
+    await settle();
+  };
+  it.each([["Al", false], ["Foo", false], [title, false], ["Journal Alias", false], ["Missing", false], ["Nov 8th, 2026", false], [title, true]] as const)(
+    "a Favorite %s, absent %s, opened from its row", async (text, absent) => {
+      const { root, row } = await fixture(text, { absent });
+      setRecentPages([]);
+      pointerClick(row);
+      await vi.waitFor(() => expect(current().route()).toMatchObject({ kind: "page" }));
+      await vi.waitFor(() => expect(recentPages()).toHaveLength(1));
+      await settle();
+      expect(marked(root)).toEqual([text, recentPages()[0].name]);
+    });
+  it("stays while the page is zoomed", async () => {
+    const { root, api } = await fixture("Al");
+    const block = (await api.getPageByPath("pages/Owner.md"))!.blocks[0].id;
+    await show("pages/Owner.md", "Owner", "page", block);
+    expect(current().route()).toMatchObject({ block });
+    setRecentPages([]);
+    expect(marked(root)).toEqual(["Al"]);
+  });
+  it("is the recent row of the shown file, and of the shown kind", async () => {
+    const extra: [string, string][] = [["pages/Twin.md", "- Page body"], ["journals/Twin.md", "- Journal body"]];
+    const { root } = await fixture("Twin", { extra });
+    setRecentPages([{ name: "Twin", kind: "page", path: "pages/Twin.md" }]);
+    await show("pages/Twin.md", "Twin", "page");
+    expect([...root.querySelectorAll("#sidebar-recent-list .active")]).toHaveLength(1);
+    expect([...root.querySelectorAll("#sidebar-favorites-list .active")]).toHaveLength(0);
+    await show("journals/Twin.md", "Twin", "journal");
+    expect([...root.querySelectorAll("#sidebar-favorites-list .active")]).toHaveLength(1);
+  });
+});
+
+// The names of a delete reach the window after the delete's own answer or before it, there with the page list or ahead of it;
+// or the window holds no names yet.
+describe.each(["after", "before", "alone before", "never before or after"] as const)("a delete whose names arrive %s its answer", order => {
+  async function remove(text: string, page: string, kind: PageKind, path: string, extra: [string, string][]) {
+    const { api, disk } = await fixture(text, { extra, cold: order === "never before or after" });
+    const publish = async () => {
+      if (order !== "alone before") await refreshPageIndex();
+      const { binding, sequence } = JSON.parse(await api.nameSnapshot!());
+      applyNameDelta(JSON.stringify({ binding, from: sequence - 1, to: sequence, edits: null }));
+      await settle();
+    };
+    current().openPageTarget(fromFile(path as `${string}.md`, page, kind));
+    await vi.waitFor(() => expect(loadedPage(page)?.id).toBe(path));
+    const byName = vi.mocked(api.pageDelete).getMockImplementation()!;
+    vi.mocked(api.pageDelete).mockImplementation(async (...args) => {
+      // The core refuses a name two files claim; the window's rule is the same whoever takes the file.
+      const answer = page === "Twin" ? "applied" : await byName(...args);
+      if (page === "Twin") await disk.current().write(path, null);
+      if (order !== "after") await publish();
+      return answer;
+    });
+    const failed = vi.fn();
+    expect(await deletePage(page, kind, undefined, undefined, failed), JSON.stringify(failed.mock.calls)).toBe(true);
+    if (order === "after") await publish();
+    expect((await api.getPageByPath(path))?.id).toBeUndefined();
+    await settle();
+    return favorites().map(f => f.name);
+  }
+  it.each([
+    ["Foo", "Foo", "page", "pages/Foo.md"], ["Al", "Owner", "page", "pages/Owner.md"],
+    [title, title, "journal", journal], ["Journal Alias", title, "journal", journal],
+    ["Loose", "Loose", "journal", "journals/Loose.md"],
+    ["2026_11_04", title, "journal", journal], ["2026-11-04", title, "journal", journal],
+  ] as const)("takes the Favorite %s of %s away", async (text, page, kind, path) => {
+    // Only the names say what an alias opens: without them its Favorite stays.
+    const stays = order === "never before or after" && ["Al", "Journal Alias"].includes(text) ? [text] : [];
+    expect(await remove(text, page, kind, path, [["journals/Loose.md", "- Loose body"]])).toEqual([...stays, "Keep Spelling"]);
+  });
+  it("keeps the Favorite of a journal file when the page of its title goes", async () => {
+    expect(await remove("Twin", "Twin", "page", "pages/Twin.md",
+      [["pages/Twin.md", "- Page body"], ["journals/Twin.md", "- Journal body"]])).toEqual(["Twin", "Keep Spelling"]);
+  });
+});
 
 it("opens the embedded journal's exact file under crossed formats", async () => {
   await fixture("Foo", { crossed: true });
@@ -973,18 +1076,7 @@ it.each(["other", "active", "return"])("a day open follows only its original vis
 });
 it("proposes the same unclaimed name and day as the current snapshot under crossed formats", async () => {
   const { api } = await fixture("Foo", { crossed: true, noApril: true, absent: true });
-  const index = new NameIndex(1n);
-  cleanup.push(() => index.free());
-  expect(index.load(await api.nameSnapshot!())).toBe(1);
-  for (const name of ["Foo", "Al", " Missing ", "2026_11_04"]) {
-    const [, existing, path, title, pageKind, day] = index.resolve_written(name)!;
-    const proposal = await api.writtenProposal(name);
-    if (existing) expect(proposal).toBeNull();
-    else {
-      const expected = day === null ? { name: title, pageKind } : { name: title, pageKind, day, path, proposed: true };
-      expect(writtenProposal(proposal!)).toEqual(expected);
-    }
-  }
+  for (const name of ["Foo", "Al"]) expect(await api.writtenProposal(name)).toBeNull();
   expect(writtenProposal((await api.writtenProposal("2026_11_04"))!)).toMatchObject({ day: 20260411, path: "journals/2026_04_11.md", proposed: true });
   expect(writtenProposal((await api.writtenProposal(" Missing "))!)).toEqual({ name: "Missing", pageKind: "page" });
 });

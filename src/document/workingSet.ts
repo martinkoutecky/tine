@@ -536,6 +536,7 @@ export async function deletePage(
   // L2-04, D-20261022-JJ6: a delete consumes local input only after Applied.
   // Every other outcome leaves the conflicted draft available for recovery.
   let deleted = false;
+  const forgetEntries = sidebar?.deleting({ name, pageKind: kind, ...(path ? { path } : {}) }, file);
   try {
     deleted = await deletePageOnDisk(name, kind, checkedPath, reportFailure, file);
   } catch (error) {
@@ -551,8 +552,7 @@ export async function deletePage(
     dbg(`route retirement after deleting ${name} failed: ${String(error)}`);
   }
   forgetPage(name); // success — now drop it from the working set + feed
-  const target = { name, pageKind: kind, ...(path ? { path } : {}) };
-  sidebar?.deleted(target, file);
+  forgetEntries?.();
   // The delete's publication carries a precise change summary (its page, its
   // blocks, the names it linked and the mounted queries it touched; full when
   // aliases regroup), which releases those readers like any publication

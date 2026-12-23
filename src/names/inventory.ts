@@ -101,16 +101,6 @@ export function canonicalLink(name: string): { readonly name: string; readonly k
   return inventoryOpening(name, "persisted");
 }
 
-/** Typed entity opening spelling: preserves an absent day's safe opening spelling. O(1). */
-export function rowOpening(name: string, kind: PageKind): { readonly name: string; readonly kind: PageKind } {
-  const key = pageIdentityKey(name);
-  const answer = readInventoryKey(key);
-  const entry = (kind === "journal" ? answer?.journals : answer?.pages)?.get(key);
-  return kind === "journal" && entry?.target.kind === "absent" && entry.link
-    ? entry.link
-    : { name, kind };
-}
-
 /** Inventory row for a namespace entry (`kind` selects that typed row). Keyed O(1). */
 export function namespaceEntryRow(name: string, kind?: PageKind): PageInventoryEntryWire | undefined {
   const key = pageIdentityKey(name);

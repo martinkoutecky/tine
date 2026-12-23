@@ -28,6 +28,22 @@ class __tine_raw_NameIndex {
         return ret[0];
     }
     /**
+     * What makes two written names one thing; `undefined` before a snapshot.
+     * @param {string} name
+     * @returns {string | undefined}
+     */
+    identity(name) {
+        const ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.nameindex_identity(this.__wbg_ptr, ptr0, len0);
+        let v2;
+        if (ret[0] !== 0) {
+            v2 = getStringFromWasm0(ret[0], ret[1]).slice();
+            wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        }
+        return v2;
+    }
+    /**
      * @param {string} snapshot
      * @returns {number}
      */
@@ -73,18 +89,6 @@ class __tine_raw_NameIndex {
         } finally {
             wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
         }
-    }
-    /**
-     * The owner's answer to written text as `[identity, existing, path,
-     * title, kind, day]`, no JSON; `undefined` before a snapshot.
-     * @param {string} text
-     * @returns {Array<any> | undefined}
-     */
-    resolve_written(text) {
-        const ptr0 = passStringToWasm0(text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-        const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.nameindex_resolve_written(this.__wbg_ptr, ptr0, len0);
-        return ret;
     }
 }
 
@@ -2023,20 +2027,7 @@ function __wbg_get_imports() {
             const ret = new Date();
             return ret;
         },
-        __wbg_new_36e147a8ced3c6e0: function() {
-            const ret = new Array();
-            return ret;
-        },
-        __wbg_push_f724b5db8acf89d2: function(arg0, arg1) {
-            const ret = arg0.push(arg1);
-            return ret;
-        },
-        __wbindgen_cast_0000000000000001: function(arg0) {
-            // Cast intrinsic for `F64 -> Externref`.
-            const ret = arg0;
-            return ret;
-        },
-        __wbindgen_cast_0000000000000002: function(arg0, arg1) {
+        __wbindgen_cast_0000000000000001: function(arg0, arg1) {
             // Cast intrinsic for `Ref(String) -> Externref`.
             const ret = getStringFromWasm0(arg0, arg1);
             return ret;

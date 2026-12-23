@@ -13,6 +13,12 @@ export function fileUrlTitle(dest: string): string | undefined {
   } catch { return dest; }
 }
 
+/** The readable name of the file a web address ends in; one that does not decode stays as written. */
+export function webFileName(url: string): string {
+  const name = url.slice(url.lastIndexOf("/") + 1);
+  try { return decodeURIComponent(name); } catch { return name; }
+}
+
 /**
  * An outbound link in graph-authored content (master b61bb9d25303, I-22).
  * The scheme controls the href. Activation goes through `openOutboundLink`.

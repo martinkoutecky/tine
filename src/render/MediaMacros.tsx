@@ -10,6 +10,7 @@ import { isQuickShareViewer } from "../interface";
 import { ShareMedia } from "../quickShare/ShareMedia";
 import { parseYoutubeTimestamp, formatYoutubeTimestamp } from "../youtubeTimestamp";
 import { mediaHttpUrl } from "../names";
+import { mime_from_path } from "../interface/wasm/lsdoc_wasm.js";
 import { videoFrame } from "../videoUrl";
 
 interface YoutubeApi {
@@ -79,6 +80,11 @@ export function VideoMacro(props: { body: string }): JSX.Element {
   const url = () => parsed().arg;
   const safeUrl = () => mediaHttpUrl(url());
   const embed = () => videoFrame(parsed(), mediaHttpUrl);
+  // A part of the address after its host names a video or a sound (OG frames every other address: og-1.0.0
+  // block.cljs macro-video-cp); `…/dl?name=clip.mp4` counts, a site called `clip.mov` does not.
+  const [dead, setDead] = createSignal<string>(); // an address whose player failed: its link again
+  const playable = () => safeUrl() !== dead() && (safeUrl() ?? "").split(/^\w+:\/+[^/?#]*|[?#]/)
+    .some((part) => /^(video|audio)\//.test(mime_from_path(part)));
   // OG parity (og-1.0.0 6e7afa8eb): the embed iframe's `allow`/`referrerpolicy`.
   // YouTube (youtube.cljs:54-70) preserves an HTTP(S) parent's origin referrer.
   // A custom-protocol desktop parent still needs native WebView identification
@@ -132,12 +138,12 @@ export function VideoMacro(props: { body: string }): JSX.Element {
       when={embed()}
       fallback={
         <Show
-          when={safeUrl() && /\.(mp4|webm|ogg)(\?|$)/i.test(url())}
+          when={playable()}
           fallback={safeUrl()
             ? <ExternalLink dest={safeUrl()!}>{url()}</ExternalLink>
             : <span>{url()}</span>}
         >
-          <video class="embed-video" src={safeUrl()} controls />
+          <video class="embed-video" src={safeUrl()} controls onError={() => setDead(safeUrl()!)} />
         </Show>
       }
     >

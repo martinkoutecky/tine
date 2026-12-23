@@ -50,12 +50,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - Carrying unfinished tasks into a journal day that had no file yet now refuses (leaving tasks untouched) if another writer creates that day's file before the carry admits it.
 - A plain click on **Journals** now brings forward an existing background Journals tab in another pane and focuses that pane, matching modified Journals clicks.
 - A site made with live export or query export now contains the block parser as a file, `app/assets/parser-….wasm`. The web host has to serve it like the site's other files.
+- `{{video}}` now plays `.mov`, `.m4v` and other video and sound files, and addresses with a `#fragment`. A file your system cannot play shows its link.
+- Leaving the date picker by a click outside writes nothing when you chose nothing. Before, it wrote the day it showed, also over other text in a date column.
+- The comment sheet stays open when the window changes size, for example when the keyboard goes away or the phone is turned.
+- The label of audio and video from the web shows `My Talk.mp3` instead of `My%20Talk.mp3`.
+- A page whose first bullet holds only a block property written with `_`, such as `background_color:: red`, keeps that bullet when the page is saved.
+- A published site marks a favorite that is stored under a page's alias or another spelling of a day.
+- In the sidebar, a page and a journal of one name are no longer marked together, and a favorite stored under a day's alias is marked while that day is shown.
 - When a graph cannot be loaded, the message gives the reason in words instead of an internal value.
 - Git sync and **Turn off line-ending conversion for this repository** now refuse a graph that is not its repository's top folder with the same explanation as pulling does.
 - Sync conflict union on linkable properties (such as `tags::`) now trims plain members like Logseq, preserves link targets such as `[[x,y]]`, and skips incoming `#tag`/`[[link]]` spellings already present in mine.
 - Reopening the open graph or starting with another path spelling of the remembered graph now treats it as the same graph instead of closing windows or clearing the sidebar, recents, and tabs.
 - Desktop clipboard image paste now encodes PNG bytes losslessly in Rust within the decoder and asset byte limits.
-- A journal Favorite is now keyed by its day across date spellings (`2026_11_02` and `Nov 2nd, 2026`; a journal alias favorite is not yet merged with its date entry), and after a page merge, Favorites keep the first entry of each page or day opened in the merged graph (including across aliases).
+- A journal Favorite is now keyed by its day across date spellings (`2026_11_02` and `Nov 2nd, 2026`) and by its alias, and after a page merge, Favorites keep the first entry of each page or day opened in the merged graph (including across aliases).
 - Quick Switcher's learned ranking starts over once per graph (its stored key now uses the graph's session identifier).
 - The query builder's live results no longer briefly show an answer from before your notes changed while the query was being prepared; they wait for the fresh one.
 - Pasting HTML links and images now preserves non-web schemes (such as `obsidian://`, `zotero://`, and `file://`) as authored while still dropping `javascript:`, `vbscript:`, and non-image `data:` addresses.

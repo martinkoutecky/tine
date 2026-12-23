@@ -2512,22 +2512,23 @@ describe("save engine (persistence)", () => {
   });
 
   it("deletePage removes journal feed entries plus sidebar favorites and recents", async () => {
+    const older = "Aug 24th, 2026";
     loadFeed([
       { name: "Today", kind: "journal", title: "Today", pre_block: null, blocks: [blk("today")] },
-      { name: "Older", kind: "journal", title: "Older", pre_block: null, blocks: [blk("older")] },
+      { name: older, kind: "journal", title: older, pre_block: null, blocks: [blk("older")] },
     ]);
-    setFavorites([{ name: "Older", kind: "journal" }, { name: "Pinned", kind: "page" }]);
-    setRecentPages([{ name: "Older", kind: "journal" }, { name: "Pinned", kind: "page" }]);
+    setFavorites([older, "Pinned"]);
+    setRecentPages([{ name: older, kind: "journal" }, { name: "Pinned", kind: "page" }]);
     setRightSidebar([
-      { kind: "page", name: "Older", pageKind: "journal", collapsed: true },
-      { kind: "block", uuid: "older-block", page: "Older", pageKind: "journal", collapsed: true },
+      { kind: "page", name: older, pageKind: "journal", collapsed: true },
+      { kind: "block", uuid: "older-block", page: older, pageKind: "journal", collapsed: true },
       { kind: "page", name: "Pinned", pageKind: "page" },
     ]);
 
-    expect(await deletePage("Older", "journal")).toBe(true);
+    expect(await deletePage(older, "journal")).toBe(true);
 
     expect(doc.feed).toEqual(["Today"]);
-    expect(loadedPage("Older")).toBeUndefined();
+    expect(loadedPage(older)).toBeUndefined();
     expect(favorites()).toEqual([{ name: "Pinned", kind: "page" }]);
     expect(recentPages()).toEqual([{ name: "Pinned", kind: "page" }]);
     expect(rightSidebar()).toEqual([{ kind: "page", name: "Pinned", pageKind: "page" }]);
@@ -2537,11 +2538,7 @@ describe("save engine (persistence)", () => {
   // config step answers them (model r6 O8; home_rename.rs
   // `a_favorite_renamed_onto_another_favorite_keeps_both_entries`, cm_settings.rs).
   it("a successful rename leaves favorites to the backend and collapses old/new recent duplicates", () => {
-    setFavorites([
-      { name: "Old", kind: "page" },
-      { name: "New", kind: "page" },
-      { name: "Pinned", kind: "page" },
-    ]);
+    setFavorites(["Old", "New", "Pinned"]);
     setRecentPages([
       { name: "New", kind: "page" },
       { name: "Other", kind: "page" },

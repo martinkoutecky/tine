@@ -992,6 +992,32 @@ fn complete_restore_crosses_from_app_data_to_a_distinct_live_filesystem() {
     fs::remove_dir_all(live_root).unwrap();
 }
 
+/// With no assets folder there is nowhere to restore to: the restore stops
+/// before anything is written, and makes no folder of its own.
+#[test]
+fn a_missing_assets_folder_stops_the_restore_before_any_write() {
+    let _integration_guard = crate::integration_lock();
+    let root = scratch("missing-assets");
+    let graph_root = root.join("graph");
+    let store = graph(&graph_root, None);
+    fs::write(graph_root.join("pages/Kept.md"), "kept").unwrap();
+    fs::remove_dir_all(graph_root.join("assets")).unwrap();
+    let source = root.join("source.edn");
+    fs::write(&source, b"new").unwrap();
+    let error = tine_pagehost::PageHost::restore(
+        tine_store::EditKind::ReplacePage,
+        &store,
+        vec![input(&source, Area::Assets, "new.edn")],
+        None,
+    )
+    .unwrap_err();
+    assert_eq!(error.done.restored, 0);
+    assert!(!graph_root.join("assets").exists());
+    assert_eq!(fs::read(graph_root.join("pages/Kept.md")).unwrap(), b"kept");
+    drop(store);
+    fs::remove_dir_all(root).unwrap();
+}
+
 #[cfg(unix)]
 #[test]
 fn approved_external_assets_restore_keeps_recovery_on_target() {

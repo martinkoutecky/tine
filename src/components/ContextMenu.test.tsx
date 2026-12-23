@@ -403,7 +403,7 @@ describe("BlockMenu — convert an outline into a grid (Show children as →)", 
       await vi.waitFor(() => expect(toasts().some((t) => t.message === "Deleted “pages/笔记集/P.md”")).toBe(true));
       expect(loadedPage("P")).toBeUndefined();
       // The name lives on in pages/P.md, so its favorite stays.
-      expect(isFavorite("P", "page")).toBe(true);
+      expect(isFavorite("P")).toBe(true);
       // Without a twin, the same menu deletes by name.
       setConflictInventory({ sync_conflicts: [], vcs_markers: [], queue: [] });
       // The remaining file loads as every page load does (upsertPage), which lifts the delete's tombstone.

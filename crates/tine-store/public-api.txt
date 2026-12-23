@@ -82,8 +82,8 @@ pub fn tine_store::host_seam::NoSection<'_>::panic_if_poisoned(self)
 pub struct tine_store::host_seam::RestoreSession<'a>
 impl tine_store::store::restore::RestoreSession<'_>
 pub fn tine_store::store::restore::RestoreSession<'_>::admit_file(&self, tine_store::store::Area, &str, &[u8]) -> std::io::error::Result<()>
-pub fn tine_store::store::restore::RestoreSession<'_>::bounds(&self) -> (&tine_store::root_binding::BoundDirectory, &tine_store::root_binding::BoundDirectory, bool)
-pub fn tine_store::store::restore::RestoreSession<'_>::check_live(&mut self) -> core::result::Result<(), (&'static str, std::io::error::Error)>
+pub fn tine_store::store::restore::RestoreSession<'_>::bounds(&self) -> (&tine_store::root_binding::BoundDirectory, &tine_store::root_binding::BoundDirectory)
+pub fn tine_store::store::restore::RestoreSession<'_>::check_live(&mut self) -> core::result::Result<std::path::PathBuf, (&'static str, std::io::error::Error)>
 pub fn tine_store::store::restore::RestoreSession<'_>::finish(self, bool, bool) -> tine_store::store::GraphRev
 pub fn tine_store::store::restore::RestoreSession<'_>::in_scope(&self, tine_store::store::Area, &str, bool) -> bool
 pub fn tine_store::store::restore::RestoreSession<'_>::layout(&self) -> (alloc::string::String, alloc::string::String, &'static str, &'static str)
@@ -373,8 +373,8 @@ pub mod tine_store::store::restore
 pub struct tine_store::store::restore::RestoreSession<'a>
 impl tine_store::store::restore::RestoreSession<'_>
 pub fn tine_store::store::restore::RestoreSession<'_>::admit_file(&self, tine_store::store::Area, &str, &[u8]) -> std::io::error::Result<()>
-pub fn tine_store::store::restore::RestoreSession<'_>::bounds(&self) -> (&tine_store::root_binding::BoundDirectory, &tine_store::root_binding::BoundDirectory, bool)
-pub fn tine_store::store::restore::RestoreSession<'_>::check_live(&mut self) -> core::result::Result<(), (&'static str, std::io::error::Error)>
+pub fn tine_store::store::restore::RestoreSession<'_>::bounds(&self) -> (&tine_store::root_binding::BoundDirectory, &tine_store::root_binding::BoundDirectory)
+pub fn tine_store::store::restore::RestoreSession<'_>::check_live(&mut self) -> core::result::Result<std::path::PathBuf, (&'static str, std::io::error::Error)>
 pub fn tine_store::store::restore::RestoreSession<'_>::finish(self, bool, bool) -> tine_store::store::GraphRev
 pub fn tine_store::store::restore::RestoreSession<'_>::in_scope(&self, tine_store::store::Area, &str, bool) -> bool
 pub fn tine_store::store::restore::RestoreSession<'_>::layout(&self) -> (alloc::string::String, alloc::string::String, &'static str, &'static str)

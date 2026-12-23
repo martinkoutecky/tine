@@ -214,8 +214,7 @@ describe("the All Pages view", () => {
     const { host, router, dispose } = await mountAllPages([
       existing(name),
       { key: name, name, is_journal: true, day: 20261023,
-        target: { kind: "absent", id: "journals/2026_10_23.md" },
-        link: { name: "2026-10-23", kind: "journal" } },
+        target: { kind: "absent", id: "journals/2026_10_23.md" } },
     ]);
     try {
       expect(rowNames(host)).toEqual([name]);
@@ -223,7 +222,7 @@ describe("the All Pages view", () => {
       await vi.waitFor(() => expect(rowNames(host)).toEqual([name, name]));
       const buttons = [...host.querySelectorAll<HTMLButtonElement>(".all-pages-open")];
       buttons.find(button => button.title === "")!.click();
-      expect(router.openPageTarget).toHaveBeenLastCalledWith({ name: "2026-10-23", pageKind: "journal", path: undefined });
+      expect(router.openPageTarget).toHaveBeenLastCalledWith({ name, pageKind: "journal", path: undefined });
       buttons.find(button => button.title !== "")!.click();
       expect(router.openPageTarget).toHaveBeenLastCalledWith({ name, pageKind: "page", path: `pages/${name}.md` });
     } finally { dispose(); }

@@ -172,8 +172,7 @@ it("keeps same-title ordinary and virtual journal namespace parents distinct whe
     { key: canonical, name: canonical, is_journal: false, day: null,
       target: { kind: "existing", id: `pages/${canonical}.md`, others: [] } },
     { key: canonical, name: canonical, is_journal: true, day: 20261023,
-      target: { kind: "absent", id: "journals/2026_10_23.md" }, namespace_parent: true,
-      link: { name: "2026-10-23", kind: "journal" } },
+      target: { kind: "absent", id: "journals/2026_10_23.md" }, namespace_parent: true },
     { key: "2026-10-23/child", name: "2026-10-23/child", is_journal: false, day: null,
       target: { kind: "absent", id: "pages/2026-10-23___child.md" }, parent: { name: canonical, kind: "journal" } },
     { key: `${canonical}/literal`, name: `${canonical}/literal`, is_journal: false, day: null,
@@ -191,9 +190,9 @@ it("keeps same-title ordinary and virtual journal namespace parents distinct whe
   try {
     await vi.waitFor(() => expect(root.querySelector(".ns-macro-tree .page-ref")?.textContent).toBe("child"));
     root.querySelector<HTMLAnchorElement>(".ns-macro-head .page-ref")!.click();
-    expect(current().route()).toMatchObject({ kind: "page", name: "2026-10-23", pageKind: "journal" });
+    expect(current().route()).toMatchObject({ kind: "page", name: canonical, pageKind: "journal" });
     root.querySelector<HTMLAnchorElement>(".ns-hier-row .page-ref")!.click();
-    expect(current().route()).toMatchObject({ kind: "page", name: "2026-10-23", pageKind: "journal" });
+    expect(current().route()).toMatchObject({ kind: "page", name: canonical, pageKind: "journal" });
   } finally {
     dispose();
     resetPageIndex();

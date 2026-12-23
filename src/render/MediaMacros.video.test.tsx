@@ -58,6 +58,33 @@ describe("VideoMacro live provider transitions and Quick Share Viewer", () => {
     }
   });
 
+  it.each([
+    ["https://h.example/a.mov", true], ["https://h.example/a.m4v", true], ["https://h.example/a.mp4#t=10", true],
+    ["https://h.example/a.mp4?x=1#t=10", true], ["https://h.example/A.MP4", true], ["https://h.example/a.ogg", true],
+    ["https://h.example/a.mp3", true], ["https://h.example/dl?name=clip.mp4", true], ["https://h.example/dl?name=clip.mp4?t=10", true],
+    ["https://h.example/watch", false], ["https://h.example/a.png", false], ["https://h.example/a.mp4/info", false], ["https://clip.mov", false],
+  ])("{{video %s}} plays: %s, at the address as written", (url, plays) => {
+    const root = document.createElement("div");
+    const dispose = render(() => <VideoMacro body={`video ${url}`} />, root);
+    try {
+      expect(root.querySelector("video")?.getAttribute("src") ?? null).toBe(plays ? url : null);
+      expect(root.querySelector("a")?.getAttribute("href") ?? null).toBe(plays ? null : url);
+    } finally { dispose(); }
+  });
+
+  it("a player that cannot play becomes the link again, and another address is tried anew", () => {
+    const [body, setBody] = createSignal("video https://h.example/a.avi");
+    const root = document.createElement("div");
+    const dispose = render(() => <VideoMacro body={body()} />, root);
+    try {
+      root.querySelector("video")!.dispatchEvent(new Event("error"));
+      expect(root.querySelector("video")).toBeNull();
+      expect(root.querySelector("a")?.getAttribute("href")).toBe("https://h.example/a.avi");
+      setBody("video https://h.example/b.mp4");
+      expect(root.querySelector("video")?.getAttribute("src")).toBe("https://h.example/b.mp4");
+    } finally { dispose(); }
+  });
+
   it("Quick Share Viewer short-circuits safeUrl -> embed.src -> url without mounting resources", () => {
     viewerMode.quickShare = true;
     const cases: Array<[string, string | null]> = [

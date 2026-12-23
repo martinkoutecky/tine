@@ -69,7 +69,7 @@ import { annotationInfoForBlock } from "../document";
 import { createLongPress, isLongPressContextMenu, shouldOpenTextContextMenu } from "../actions";
 import { hiccupToHtml } from "./hiccup";
 import { LinkDepthContext, MAX_DEPTH_OF_LINKS } from "./linkDepth";
-import { fileUrlTitle } from "./ExternalLink";
+import { fileUrlTitle, webFileName } from "./ExternalLink";
 import { ExternalPdfLink } from "./ExternalPdfLink";
 import { PdfAssetLink } from "./PdfAssetLink";
 import { RelativeFileLink } from "./RelativeFileLinkView";
@@ -928,7 +928,7 @@ function MediaEmbed(props: {
   // is what `blobFallback()` above already exists to cover.
   const blob = () => readOr(blobResource, undefined, "inline audio asset");
   const src = () => blobFallback() || props.source?.web || blob();
-  const label = () => (rel() || props.source?.web || props.alt || "").split("/").pop() ?? "";
+  const label = () => !rel() && props.source?.web ? webFileName(props.source.web) : (rel() || props.alt || "").split("/").pop() ?? "";
   const open = (e: MouseEvent) => {
     e.stopPropagation();
     const r = rel();

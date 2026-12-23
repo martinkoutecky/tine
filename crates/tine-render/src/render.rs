@@ -1933,7 +1933,7 @@ pub(crate) fn publish_graph(
             .unwrap_or_else(|| slug(name))
     };
     let (welcome_slug, favorite_keys) =
-        crate::publication_snapshot::HomePage::static_site(&slugs, &graph.whole.config());
+        crate::publication_snapshot::HomePage::static_site(&slugs, graph.whole);
     let home_file = welcome_slug
         .as_ref()
         .map(|slug| format!("{slug}.html"))

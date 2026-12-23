@@ -244,33 +244,36 @@ impl<'g> Inventory<'g> {
         self.resolve(&crate::identity::written(title))
     }
 
-    /// What a `[[name]]` link opens in this captured view: derived from the
-    /// single owner resolve (`resolve(&written(name))`), preserving a safe
-    /// opening spelling when an absent day's title is masked by another file.
+    /// What a `[[name]]` link opens in this captured view, in words: the one
+    /// wording of a written name. An absent day goes by its title, which always
+    /// reads back as that day and which no other file can hold (a file named
+    /// like a day is that day's file); an absent page keeps the typed text.
     pub fn link_destination(&self, name: &str) -> LinkDestination {
         let target = self.resolve(&crate::identity::written(name));
         if let Some(entry) = self.opened_entry(&target) {
             return entry.into();
         }
-        if let Some(p) = target.proposal().filter(|p| p.kind() == PageKind::Journal) {
-            let masked = self
-                .claims
-                .opening_real_entry(page_key(p.name()).as_str())
-                .is_some();
-            return LinkDestination {
-                name: if masked { name } else { p.name() }.to_owned(),
-                is_journal: true,
-            };
-        }
+        let day = target.proposal().filter(|p| p.kind() == PageKind::Journal);
         LinkDestination {
-            name: name.to_owned(),
-            is_journal: false,
+            name: day.map_or(name, |p| p.name()).to_owned(),
+            is_journal: day.is_some(),
         }
     }
 
     /// Look up the indexed physical [`PageEntry`] for `target`'s opened file on demand.
     pub fn opened_entry(&self, target: &Target) -> Option<&'g PageEntry> {
         target.file().and_then(|id| self.entry_for_owner(id))
+    }
+
+    /// What makes two written names one thing, as two favorites are: the file
+    /// they open, else the day, else the folded name. Cost as [`Self::resolve`].
+    pub fn identity(&self, name: &str) -> String {
+        let target = self.resolve(&crate::identity::written(name));
+        match (target.file(), target.day()) {
+            (Some(file), _) => format!("file:{}", file.as_str()),
+            (None, Some(day)) => format!("day:{}", day.ordinal()),
+            (None, None) => format!("page:{}", page_key(name)),
+        }
     }
 
     fn entry_for_owner(&self, id: &PageId) -> Option<&'g PageEntry> {
@@ -373,30 +376,17 @@ impl<'g> Inventory<'g> {
                 namespace_parent,
             } => {
                 let parsed_day = fmt.parse_written(spelling).map(Day::from_date);
-                let (display_name, opening_name) = match parsed_day {
-                    Some(d) => {
-                        let title = self.claims.format().title(d.date());
-                        let title_key = page_key(&title);
-                        let masked = self
-                            .claims
-                            .opening_real_entry(title_key.as_str())
-                            .is_some_and(|e| e.kind != PageKind::Journal);
-                        (title, masked.then(|| spelling.to_owned()))
-                    }
-                    None => (spelling.to_owned(), None),
-                };
-                let resolve_name = opening_name.as_deref().unwrap_or(&display_name);
+                let name = parsed_day.map_or_else(
+                    || spelling.to_owned(),
+                    |d| self.claims.format().title(d.date()),
+                );
                 let addr = if parsed_day.is_some() {
-                    crate::identity::persisted_journal(resolve_name)
+                    crate::identity::persisted_journal(&name)
                 } else {
-                    crate::identity::persisted_page(resolve_name)
+                    crate::identity::persisted_page(&name)
                 };
                 let target = self.resolve(&addr);
-                let mut row = Row::new(display_name, target, parsed_day.is_some(), parsed_day);
-                row.link = opening_name.map(|name| LinkDestination {
-                    name,
-                    is_journal: true,
-                });
+                let mut row = Row::new(name, target, parsed_day.is_some(), parsed_day);
                 row.namespace_parent = namespace_parent;
                 row
             }
@@ -426,8 +416,8 @@ impl<'g> Inventory<'g> {
         }
         let opened = self.opened_entry(&row.target);
         let declarer = opened.filter(|_| row.target.is_alias());
-        let link = (row.link.take())
-            .or_else(|| declarer.map(Into::into))
+        let link = declarer
+            .map(Into::into)
             .unwrap_or_else(|| self.link_destination(&row.name));
         let page = declarer
             .and_then(|e| self.claims.winner_in_bucket(&e.name, e.kind, None))

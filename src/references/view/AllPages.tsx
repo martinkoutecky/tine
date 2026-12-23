@@ -2,7 +2,7 @@ import { For, Show, createMemo, createSignal, onCleanup, onMount, type JSX } fro
 import { t } from "../../i18n";
 import { useAllPagesMetrics } from "../allPagesMetrics";
 import { type PaneRouter, linkAuxClick, linkMouseDown, open, whereOf } from "../../navigation";
-import { fromFile, fromRow, rowOpening } from "../../names";
+import { fromFile, fromRow } from "../../names";
 import type { PageEntry } from "../../types";
 import { allPages, pageListLabels } from "../../pages";
 import { installPageIndex, referenceOnlyPages } from "../../pageIndex";
@@ -95,9 +95,7 @@ export function AllPages(props: { router: PaneRouter }): JSX.Element {
 
   const targetFor = (entry: PageEntry) => {
     const path = entry.path?.trim() ? entry.path : undefined;
-    if (path) return fromFile(path, entry.name, entry.kind);
-    const open = rowOpening(entry.name, entry.kind);
-    return fromRow({ name: open.name, pageKind: open.kind });
+    return path ? fromFile(path, entry.name, entry.kind) : fromRow({ name: entry.name, pageKind: entry.kind });
   };
 
   return (
