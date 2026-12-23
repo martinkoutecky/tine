@@ -266,3 +266,4 @@ block-link-copy-copied =
         [ref] ارجاع بلوک کپی شد
        *[embed] جاسازی بلوک کپی شد
     }
+asset-landing-recording-saved-without-its-block = ضبط در assets/{ $stored } ذخیره شد، اما بلوکی که ضبط از آن آغاز شده بود دیگر در دسترس نیست و پیوندی افزوده نشد.

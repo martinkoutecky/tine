@@ -66,6 +66,7 @@ export interface MessageArgs {
   "app-tine-was-renamed-under-the-hood-so": {};
   "app-toggle-right-sidebar-t-r": {};
   "app-toggle-theme-t-t": {};
+  "asset-landing-recording-saved-without-its-block": { "stored": string | number };
   "asset-landing-saved-to-the-assets-of-graph-it-was": { "graphName": string | number; "stored": string | number };
   "asset-landing-the-asset-was-saved-but-it-was-not": {};
   "audio-overlay-back-15s": {};

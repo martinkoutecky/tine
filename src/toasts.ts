@@ -31,6 +31,9 @@ export interface Toast {
   // sticky: an error means something actually went wrong and is worth reporting
   // (Martin, 2026-09-29), so it must be readable and copyable, not a 3 s flash.
   sticky?: boolean;
+  /** A running operation's notice: sticky with no ✕, removed only by its owner
+   *  or its action. */
+  pinned?: boolean;
   count?: number; // identical sticky errors shown so far (rendered "×N" above 1)
   // Optional action button (e.g. "Download"). Runs, then dismisses the toast.
   action?: ToastAction;
@@ -53,7 +56,7 @@ export function toUiText(text: ToastText): UiText {
 export function pushToast(
   content: ToastText,
   kind: Toast["kind"] = "info",
-  opts: { sticky?: boolean; action?: ToastAction; onDismiss?: () => void; copyText?: string } = {}
+  opts: { sticky?: boolean; pinned?: boolean; action?: ToastAction; onDismiss?: () => void; copyText?: string } = {}
 ): number {
   const text = toUiText(content);
   const message = renderEnglish(text);
@@ -68,8 +71,8 @@ export function pushToast(
     return repeated.id;
   }
   const id = ++toastSeq;
-  const sticky = kind === "error" || opts.sticky;
-  setToasts([...toasts(), { id, text, message, key, kind, sticky, action: opts.action, onDismiss: opts.onDismiss, copyText: opts.copyText }]);
+  const sticky = kind === "error" || opts.sticky || opts.pinned;
+  setToasts([...toasts(), { id, text, message, key, kind, sticky, pinned: opts.pinned, action: opts.action, onDismiss: opts.onDismiss, copyText: opts.copyText }]);
   if (kind === "error") errorToastRecorder?.(message);
   if (!sticky) setTimeout(() => dismissToast(id), 3200);
   return id;

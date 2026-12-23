@@ -6370,6 +6370,10 @@ body.file-drop-active::after {
   gap: 8px;
   pointer-events: none;
 }
+/* The editing dock is at the bottom: a lasting notice must not cover it. */
+:root[data-mobile-editing-dock] .app-container .toast-stack {
+  bottom: var(--mobile-kb-toolbar-lift, 18px);
+}
 .toast {
   pointer-events: auto;
   min-width: 180px;

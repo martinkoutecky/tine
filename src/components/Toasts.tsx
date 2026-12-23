@@ -54,16 +54,18 @@ export function Toasts(): JSX.Element {
                 {tr("toast-copy")}
               </button>
             </Show>
-            <button
-              class="toast-close"
-              aria-label={tr("toast-dismiss")}
-              onClick={(e) => {
-                e.stopPropagation();
-                dismissToast(t.id);
-              }}
-            >
-              ×
-            </button>
+            <Show when={!t.pinned}>
+              <button
+                class="toast-close"
+                aria-label={tr("toast-dismiss")}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  dismissToast(t.id);
+                }}
+              >
+                ×
+              </button>
+            </Show>
           </div>
         )}
       </For>

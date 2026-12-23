@@ -212,6 +212,7 @@ rawToWrite  # why: the text an edit would write, so a structural gesture can ask
 readPageProperties  # why: list every page property for the GH #164 properties editor; batch14q5
 readPageProperty
 readUnsavedReport  # why: host-authoritative unsaved-changes query for recovery panel and close prompt (GH #540); batch-unit-pagehost3
+recordingTarget  # why: a voice recording holds the block it began in until it stops; batch/voice-memo-android
 redo
 registerEditEntryGuard  # why: document owns the moved registerEditEntryGuard entry; batch/unit-finish-20-shell
 registerEditExitGuard  # why: document owns the moved registerEditExitGuard entry; batch/unit-finish-20-shell

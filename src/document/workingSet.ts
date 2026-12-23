@@ -2,7 +2,7 @@ import { type PageDto, type BlockDto, type PageKind, type PageRead } from "../ty
 import { fromFile as file, type BrandedPageTarget as PageTarget } from "../names";
 import { holdsCommittedFile, journalFeedDestination, loadedDayDestination, selectedJournalDay, type DayDestination } from "./dayDestination";
 import { activatePageInstance, OutlineChange, type Hold, outlineKnown, pageInstanceGenerations, recordOutline, retirePageInstance } from "./instance";
-import { planningHold } from "./resultWriteTarget";
+import { planningHold, recordingHold } from "./resultWriteTarget";
 import { baseRevFor, deferExternalDelivery, deletePageOnDisk, deliverPendingChanges, forgetSaveState, hostBlocksReload, hostHolds, isConflicted, pageFrozen, rekeyPage, releaseHolds, setBaseRev, unsettledPages, untombstone } from "./host/wiring";
 import { clearCollapseEpochs, doc, editPages, hydrateWorkingSet, setDoc, setPageKind, setPageDay, writeWholePages, loadedPage, type ReadonlyFeedPage } from "./model";
 import { batch, untrack } from "solid-js";
@@ -579,7 +579,7 @@ export function registerSelectedRootsProvider(provider: () => Hold) {
   selectedRootsProvider = provider;
 }
 /** The selection and the open date picker, whose pages eviction keeps loaded. */
-const holds = () => [selectedRootsProvider(), planningHold()].filter((hold) => hold !== undefined);
+const holds = () => [selectedRootsProvider(), planningHold(), recordingHold()].filter((hold) => hold !== undefined);
 const holdsOn = (name: string) => untrack(holds).filter((hold) => hold.ids.some((id) => doc.byId[id]?.page === name));
 /** Text the user typed that its page does not have, and that no save can send. */
 export interface UntakenText { page: string; text: string }

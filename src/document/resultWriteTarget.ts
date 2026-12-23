@@ -73,12 +73,37 @@ function blockInRead({ id, stamp, dto }: ResultRow, page: PageDto): BlockDto | n
 export function liveWriteTarget(from: string | ResultRow): () => string | null {
   const binding = captureBinding();
   const [id, row] = typeof from === "string" ? [from] : from.dto ? [from.id, { ...from }] : [from.id];
-  const opened = node(id), instance = opened && pageInstanceGeneration(opened.page);
+  const opened = node(id), instance = opened ? pageInstanceGeneration(opened.page) : null;
   return () => {
     const live = !bindingCurrent(binding) ? null : row ? resolveResultRow(row)
       : opened && node(id) === opened && pageInstanceGeneration(opened.page) === instance ? opened : null;
     if (!live) row ? noticeChangedResults(1) : pushToast(t("document-block-changed"), "error");
     return live?.id ?? null;
+  };
+}
+
+/** The block a running voice recording began in, held like the date picker's:
+ * an install carries it to the block's new key or loses it, and its page stays
+ * loaded. A local edit, move or undo keeps the key. O(1). */
+let recording: Hold | undefined;
+clearOnBindingInvalidated(() => { recording = undefined; });
+export const recordingHold = () => recording;
+export function recordingTarget(blockId: string): { resolve: () => string | null; release: () => void } {
+  const binding = captureBinding();
+  let opened: ReadonlyNode | undefined = node(blockId), instance = opened ? pageInstanceGeneration(opened.page) : null;
+  const hold: Hold = { ids: [blockId], advance(change) {
+    const id = change.resolve(hold.ids[0]);
+    hold.ids = id ? [id] : [];
+    opened = id ? node(id) : undefined;
+    instance = opened ? pageInstanceGeneration(opened.page) : null;
+  } };
+  recording = hold;
+  return {
+    resolve() {
+      const live = bindingCurrent(binding) && opened ? node(hold.ids[0]) : undefined;
+      return live && (live === opened || pageInstanceGeneration(live.page) === instance) ? hold.ids[0] : null;
+    },
+    release() { if (recording === hold) recording = undefined; },
   };
 }
 

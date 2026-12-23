@@ -36,7 +36,7 @@ import { setGraphMeta } from "../graphSession";
 import { setToasts, toasts } from "../toasts";
 import type { BlockDto, PageDto } from "../types";
 import { Block } from "./BlockView";
-import { isRecordingAudio, setRecordingAudio } from "../mediaCapture";
+import { isRecordingAudio, stopVoiceMemo } from "../mediaCapture";
 
 const STALE_ASSET_TOAST =
   "The asset was saved, but it was not inserted because the graph or block changed.";
@@ -242,13 +242,10 @@ describe("mobile photo capture editor-token staleness (GH #493)", () => {
   });
 });
 
-// Master b3d64add (og-G #29): the recorder is one app-wide state, but the token
-// of the editor that started it lived in that Editor's closure. Stopping from
-// another editor found no token and returned before importing, so the native
-// recording never reached assets/ and nothing was said. It must be stored and
-// reported as not inserted.
+// The recorder is one app-wide state: stopping from another editor stores the
+// recording and links it in the block it began in (GH #1127).
 describe("mobile voice memo stopped from another editor", () => {
-  it("imports the recording into assets/ and reports that it was not inserted", async () => {
+  it("imports the recording into assets/ and links it in the block it began in", async () => {
     loadSingle(page("Memo", [blk("memo-a", "first"), blk("memo-b", "second")]));
     const [a, b] = loadedPage("Memo")!.roots;
     vi.spyOn(backend(), "startRecording").mockResolvedValue({ status: "recording" } as never);
@@ -268,11 +265,11 @@ describe("mobile voice memo stopped from another editor", () => {
       await settle();
       expect(isRecordingAudio()).toBe(false);
       expect(imported).toHaveBeenCalledWith("/cache/tine_memo_1.m4a", expect.stringMatching(/\.m4a$/), expect.any(Number), "/graphs/A");
-      expect(toasts().some((toast) => toast.message === STALE_ASSET_TOAST)).toBe(true);
-      expect(doc.byId[a].raw).toBe("first");
+      expect(toasts().some((toast) => toast.message === STALE_ASSET_TOAST)).toBe(false);
+      expect(doc.byId[a].raw).toBe("first\n![](../assets/20260929_memo.m4a)");
       expect(doc.byId[b].raw).toBe("second");
     } finally {
-      setRecordingAudio(false);
+      stopVoiceMemo();
       mounted.dispose();
     }
   });
@@ -316,7 +313,7 @@ describe("mobile voice memo stopped after a graph switch", () => {
       expect(told?.message).toContain("not inserted");
       expect(doc.byId[b].raw).toBe("in B");
     } finally {
-      setRecordingAudio(false);
+      stopVoiceMemo();
       second?.dispose();
     }
   });
