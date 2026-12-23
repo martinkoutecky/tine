@@ -40,6 +40,8 @@ pub enum Outcome {
     UpToDate,
     Diverged,
     AuthRequired,
+    /// The stored address is an SSH one; Tine syncs over HTTPS.
+    SshAddress,
     Network(String),
     Refused(String),
     /// Retryable lock contention, following autocommit's busy convention.
@@ -114,7 +116,7 @@ impl Operation {
             if head.parent_count() != 0 || head.message_bytes() != INITIAL_MESSAGE.as_bytes() {
                 return Err(refused("Repository setup can publish only Tine's first graph commit."));
             }
-            let mut remote = validated_remote(&repo, &target.push_url)?;
+            let mut remote = remote_at(&repo.repo, None, &target.push_url).map_err(git_error)?;
             let connection = remote.connect_auth(git2::Direction::Push, Some(self.callbacks()), None)
                 .map_err(|e| self.session.outcome(e))?;
             for entry in connection.list().map_err(git_error)? {
@@ -187,7 +189,7 @@ impl Operation {
             // Anonymous remote discards configured wildcard/mirror refspecs,
             // tag rules, pruning and local branch destinations. Fetch exactly
             // the tracked branch, allowing only its remote-tracking ref to move.
-            let mut remote = validated_remote(&repo, &target.fetch_url)?;
+            let mut remote = remote_at(&repo.repo, None, &target.fetch_url).map_err(git_error)?;
             let mut options = FetchOptions::new();
             options
                 .download_tags(AutotagOption::None)
@@ -295,7 +297,7 @@ impl Operation {
                 target.check_ref(&repo)?;
                 (target, head)
             };
-            let mut remote = validated_remote(&repo, &target.push_url)?;
+            let mut remote = remote_at(&repo.repo, None, &target.push_url).map_err(git_error)?;
             let mut rejection = None;
             let mut local_refusal = None;
             let mut callbacks = self.callbacks();
@@ -388,22 +390,52 @@ fn lock_error(error: crate::git_run::LockRefusal) -> Outcome {
     }
 }
 
-/// Anonymous remotes still apply Git's URL rewrite configuration. Inspect both
-/// effective URLs before creating a transport so an insteadOf/pushInsteadOf
-/// rule cannot bypass HTTPS/credential admission or silently change the remote.
-fn validated_remote<'a>(repo: &'a Repo, url: &str) -> Result<git2::Remote<'a>, Outcome> {
-    let remote = repo.repo.remote_anonymous(url).map_err(git_error)?;
-    if remote.url().map_err(git_error)? != url
-        || remote
-            .pushurl()
-            .map_err(git_error)?
-            .is_some_and(|push| push != url)
-    {
-        return Err(refused(
-            "sync refuses URL rewrites that change the remote endpoint",
+/// A remote at exactly `url`: anonymous, or `name` written to the repository's
+/// own config (a clone's origin). `url.<base>.insteadOf` and `pushInsteadOf`
+/// are the user's rules for the `git` command. libgit2 applies them whenever
+/// it makes a remote, and git2 does not offer its option to skip them, so the
+/// remote is made while `repo` reads a config without the user's: an empty
+/// one, or for a named remote the repository's file alone (a clone's, which
+/// libgit2 has just written).
+fn remote_at<'a>(
+    repo: &'a git2::Repository,
+    name: Option<&str>,
+    url: &str,
+) -> Result<git2::Remote<'a>, git2::Error> {
+    let user = repo.config()?;
+    let own = match name {
+        Some(_) => user.open_level(git2::ConfigLevel::Local)?,
+        None => git2::Config::new()?,
+    };
+    repo.set_config(&own)?;
+    let remote = match name {
+        Some(name) => repo.remote(name, url),
+        None => repo.remote_anonymous(url),
+    };
+    repo.set_config(&user)?;
+    only_at(remote?, url)
+}
+
+/// The last guard before a transport: `remote` fetches from and pushes to
+/// `url` and nowhere else, so no token or push leaves the checked address.
+fn only_at<'a>(remote: git2::Remote<'a>, url: &str) -> Result<git2::Remote<'a>, git2::Error> {
+    if remote.url()? != url || remote.pushurl()?.is_some_and(|push| push != url) {
+        return Err(git2::Error::from_str(
+            "a url.<base>.insteadOf or pushInsteadOf setting changes the remote's address, so nothing was sent; remove that setting to sync",
         ));
     }
     Ok(remote)
+}
+
+/// Whether git reads a stored address as SSH: an SSH scheme, or `host:path`.
+fn is_ssh(url: &str) -> bool {
+    match url.split_once("://") {
+        Some((scheme, _)) => matches!(scheme, "ssh" | "git+ssh" | "ssh+git"),
+        // One letter before the colon is a Windows drive.
+        None => url
+            .split_once(':')
+            .is_some_and(|(host, _)| host.len() > 1 && !host.contains(['/', '\\'])),
+    }
 }
 
 /// What Settings shows before sync is chosen: the tracked remote, or why sync
@@ -728,6 +760,8 @@ impl Target {
                 {
                     return Err(refused("sync requires a local file remote"));
                 }
+            } else if is_ssh(url) {
+                return Err(Outcome::SshAddress);
             } else {
                 http::https_url(url)?;
             }

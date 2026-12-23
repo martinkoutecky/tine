@@ -82,6 +82,9 @@ pub fn git_status(root: &Path, settings: GitSettings, git: &'static GitEnvironme
         (None, true) => match git_sync::remote(root, git) {
             Ok(remote) => (Some(remote), None),
             Err(git_sync::Outcome::Refused(why)) => (None, Some(("refused".into(), why))),
+            Err(git_sync::Outcome::SshAddress) => {
+                (None, Some(("ssh-address".into(), String::new())))
+            }
             Err(other) => (None, Some(("refused".into(), format!("{other:?}")))),
         },
     };

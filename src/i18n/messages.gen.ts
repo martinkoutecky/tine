@@ -1111,6 +1111,7 @@ export interface MessageArgs {
   "git-sync-pull-stopped": { "message": string | number; "path": string | number };
   "git-sync-refused": { "message": string | number };
   "git-sync-running": {};
+  "git-sync-ssh-address": {};
   "git-sync-stale-lock": { "path": string | number; "time": string | number };
   "git-sync-stale-lock-failed": { "error": string | number };
   "gpu-software-rendering-is-on-tine-gpu-0-webkit": {};

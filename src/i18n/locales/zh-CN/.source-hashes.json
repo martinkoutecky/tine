@@ -1108,6 +1108,7 @@
   "git-sync-pull-stopped": "7a6b0eeedde119f2",
   "git-sync-refused": "95b4b7aea16618c1",
   "git-sync-running": "5560eb5fd632bc66",
+  "git-sync-ssh-address": "06f65f41d30527e1",
   "git-sync-stale-lock": "eb95f70c4befbe92",
   "git-sync-stale-lock-failed": "f6c15691f1337208",
   "gpu-software-rendering-is-on-tine-gpu-0-webkit": "1517d5713f755626",
