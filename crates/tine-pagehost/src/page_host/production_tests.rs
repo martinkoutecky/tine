@@ -4,7 +4,7 @@
 use super::drafts::{self, Stage, Vehicle};
 use super::driver::BindingIo;
 use super::io::{HostIo, Phase, Witness};
-use super::production::ProductionIo;
+use super::production::{ProductionIo, PUBLICATION_READ_HOOK};
 use super::tests::text;
 use super::*;
 use std::fs;
@@ -320,6 +320,21 @@ fn save_with_publication_read(
     page: &str,
     during: impl FnOnce(&Path) + 'static,
 ) -> (Outcome, Option<&'static str>) {
+    save_with_read_hook(
+        f,
+        page,
+        |run| tine_store::test_host_probes::set_read_parse_bytes_hook(Some(run)),
+        during,
+    )
+}
+
+/// The same with `during` run where `arm` puts it.
+fn save_with_read_hook(
+    f: &mut Fixture,
+    page: &str,
+    arm: impl FnOnce(Box<dyn FnOnce()>),
+    during: impl FnOnce(&Path) + 'static,
+) -> (Outcome, Option<&'static str>) {
     assert_eq!(f.host.start_save(page), Disposition::Pending);
     let start = f.host.events.len();
     // The step before the publication (the comparison and the rename).
@@ -327,7 +342,7 @@ fn save_with_publication_read(
         f.host.advance_save();
     }
     let path = f.graph.join(page);
-    tine_store::test_host_probes::set_read_parse_bytes_hook(Some(Box::new(move || during(&path))));
+    arm(Box::new(move || during(&path)));
     for _ in 0..8 {
         if f.host.job.is_none() {
             break;
@@ -336,7 +351,8 @@ fn save_with_publication_read(
     }
     assert!(f.host.job.is_none());
     assert!(
-        tine_store::test_host_probes::read_parse_bytes_hook_is_none(),
+        tine_store::test_host_probes::read_parse_bytes_hook_is_none()
+            && PUBLICATION_READ_HOOK.take().is_none(),
         "the publication read ran the disturbance"
     );
     f.host.events[start..]
@@ -387,8 +403,11 @@ fn gh811_times_that_move_during_the_publication_read_still_publish() {
         tine_store::test_host_probes::stamp_rev(&stamp),
         Some(&tine_store::FileRev::from_bytes(b"mine"))
     );
-    assert!(!stamp
-        .same_metadata(&tine_store::host_seam::Stamp::of_path(&f.graph.join("a.md")).unwrap()));
+    let now = fs::symlink_metadata(f.graph.join("a.md")).unwrap();
+    assert_ne!(
+        Some(stamp.with_rev(None)),
+        tine_store::host_seam::Stamp::from_metadata(&now)
+    );
 }
 
 /// The post-read stamp is no looser for a replacement: a sync client renames
@@ -441,6 +460,252 @@ fn gh811_an_in_place_write_during_the_publication_read_reaches_the_watcher() {
         tine_store::test_host_probes::stamp_rev(&stamp),
         Some(&tine_store::FileRev::from_bytes(b"mine"))
     );
+}
+
+/// Another program's `bytes` renamed over `path`, with the modification time
+/// of the file they replace. On a Windows disk its later creation time tells
+/// the files apart. On a WSL folder that is a copy of the modification time,
+/// and only the bytes do. The looks at `path` after the rename belong to the
+/// scenario: from then on a handle held on a WSL folder answers for the new file.
+fn replace_keeping_time(path: &Path, bytes: &[u8]) {
+    let modified = fs::metadata(path).unwrap().modified().unwrap();
+    let delivered = path.with_file_name(".syncthing.delivered.tmp");
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    fs::write(&delivered, bytes).unwrap();
+    let file = fs::OpenOptions::new().write(true).open(&delivered).unwrap();
+    file.set_times(fs::FileTimes::new().set_modified(modified))
+        .unwrap();
+    drop(file);
+    rename_over(&delivered, path).unwrap();
+    assert_eq!(fs::read(path).unwrap(), bytes);
+    tine_files::stamp::FileStamp::from_metadata(&fs::symlink_metadata(path).unwrap()).unwrap();
+    let copied = fs::metadata(path).unwrap().modified().unwrap();
+    assert_eq!(copied, modified, "the volume keeps a copied time");
+}
+
+/// Rename as the other program would: on a real WSL folder a Linux one, which
+/// can replace a file that Windows has open.
+fn rename_over(from: &Path, to: &Path) -> io::Result<()> {
+    #[cfg(windows)]
+    if let Some((distribution, _)) = in_wsl(to) {
+        let status = std::process::Command::new("wsl")
+            .args(["-d", distribution, "-u", "root", "--exec", "mv", "-f"])
+            .args([from, to].map(|path| in_wsl(path).unwrap().1))
+            .status()
+            .unwrap();
+        assert!(status.success(), "mv inside WSL: {status}");
+        return Ok(());
+    }
+    fs::rename(from, to)
+}
+
+/// The distribution and Linux path of a canonical path in a WSL folder.
+#[cfg(windows)]
+fn in_wsl(path: &Path) -> Option<(&str, String)> {
+    let (distribution, file) = path
+        .to_str()?
+        .strip_prefix(r"\\?\UNC\wsl.localhost\")?
+        .split_once('\\')?;
+    Some((distribution, format!("/{}", file.replace('\\', "/"))))
+}
+
+/// GH #1033: on a WSL folder the first read of a just renamed file moves its
+/// creation time, Windows's file identity, so every save ended Uncertain and
+/// the graph could not be switched.
+/// Scenario: the reporter's steps under the stamp answers measured there.
+#[cfg(unix)]
+#[test]
+fn gh1033_a_creation_time_the_first_read_moves_does_not_fail_a_save() {
+    tine_files::stamp::windows_stamps::enable(true);
+    let mut f = Fixture::new();
+    for typed in ["- a bullet", "-"] {
+        f.edit("a.md", typed);
+        let ended = save_around_directory_sync(&mut f, "a.md", |_| {});
+        assert_eq!(ended, (Outcome::Published, None), "{typed}");
+        assert!(f.host.pages["a.md"].clean());
+        assert_eq!(fs::read(f.graph.join("a.md")).unwrap(), typed.as_bytes());
+    }
+}
+
+/// "mine" is saved, and another program's "text" of the same size and time
+/// lands before the directory sync.
+fn replaced_before_the_directory_sync(mut f: Fixture) -> Fixture {
+    f.edit("a.md", "mine");
+    let (outcome, _) = save_around_directory_sync(&mut f, "a.md", |path| {
+        replace_keeping_time(path, b"text");
+    });
+    drafted_after_uncertain(f, outcome)
+}
+
+/// The same, landing while the publication read has the saved file open:
+/// before its first byte, or after its last.
+fn replaced_during_the_publication_read(mut f: Fixture, after_the_bytes: bool) -> Fixture {
+    f.edit("a.md", "mine");
+    let replace = |path: &Path| replace_keeping_time(path, b"text");
+    let (outcome, _) = if after_the_bytes {
+        let arm = |run| PUBLICATION_READ_HOOK.set(Some(run));
+        save_with_read_hook(&mut f, "a.md", arm, replace)
+    } else {
+        save_with_publication_read(&mut f, "a.md", replace)
+    };
+    drafted_after_uncertain(f, outcome)
+}
+
+fn drafted_after_uncertain(mut f: Fixture, outcome: Outcome) -> Fixture {
+    assert_eq!(outcome, Outcome::Uncertain);
+    if f.host.begin_draft("a.md") == Disposition::Pending {
+        f.drain();
+    }
+    f
+}
+
+/// The replacement above is a conflict once the page is read, not a silent
+/// reload over the saved text.
+fn assert_a_conflict_when_read(f: &mut Fixture) {
+    f.host.observe("a.md");
+    let page = &f.host.pages["a.md"];
+    assert!(page.conflict);
+    assert_eq!(page.buf, text("mine"));
+    assert_eq!(fs::read(f.graph.join("a.md")).unwrap(), b"text");
+}
+
+/// Scenario: sync delivery between rename and sync, then the watcher, on a
+/// Windows disk and on a WSL folder.
+#[cfg(unix)]
+#[test]
+fn gh1033_a_same_size_and_time_replacement_is_a_conflict_when_read() {
+    for wsl in [false, true] {
+        tine_files::stamp::windows_stamps::enable(wsl);
+        let mut f = replaced_before_the_directory_sync(Fixture::new());
+        assert_a_conflict_when_read(&mut f);
+    }
+}
+
+#[cfg(unix)]
+fn assert_a_replacement_during_the_read_is_a_conflict(after_the_bytes: bool) {
+    for wsl in [false, true] {
+        tine_files::stamp::windows_stamps::enable(wsl);
+        let mut f = replaced_during_the_publication_read(Fixture::new(), after_the_bytes);
+        let proof = &f.host.storage_diag.snapshot()["pageSaves"]["uncertainProof"];
+        assert_eq!(proof["changedFields"]["identityFile"], 1, "wsl={wsl}");
+        assert_a_conflict_when_read(&mut f);
+    }
+}
+
+/// Scenario: sync delivery once the publication read has the page open, then
+/// the watcher, on a Windows disk and on a WSL folder.
+#[cfg(unix)]
+#[test]
+fn gh1033_a_replacement_before_the_read_backs_first_byte_is_a_conflict() {
+    assert_a_replacement_during_the_read_is_a_conflict(false);
+}
+
+/// Scenario: the same delivery after the read's last byte.
+#[cfg(unix)]
+#[test]
+fn gh1033_a_replacement_after_the_read_backs_last_byte_is_a_conflict() {
+    assert_a_replacement_during_the_read_is_a_conflict(true);
+}
+
+/// Scenario: the same delivery before the directory sync, then Tine is restarted.
+#[cfg(unix)]
+#[test]
+fn gh1033_a_same_size_and_time_replacement_keeps_the_save_across_a_relaunch() {
+    for wsl in [false, true] {
+        tine_files::stamp::windows_stamps::enable(wsl);
+        let f = replaced_before_the_directory_sync(Fixture::new()).cold_reopen();
+        assert_eq!(f.host.pages["a.md"].buf, text("mine"), "wsl={wsl}");
+        assert_eq!(fs::read(f.graph.join("a.md")).unwrap(), b"text");
+    }
+}
+
+/// Other programs change attributes without touching the text: no save fails
+/// for it, on a Windows disk or on a WSL folder.
+/// Scenario: an attribute change between rename and sync.
+#[cfg(unix)]
+#[test]
+fn gh1033_an_attribute_change_alone_does_not_fail_a_save() {
+    use std::os::unix::fs::PermissionsExt;
+    for wsl in [false, true] {
+        tine_files::stamp::windows_stamps::enable(wsl);
+        let mut f = Fixture::new();
+        f.edit("a.md", "mine");
+        let ended = save_around_directory_sync(&mut f, "a.md", |path| {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            fs::set_permissions(path, fs::Permissions::from_mode(0o600)).unwrap();
+        });
+        assert_eq!(ended, (Outcome::Published, None), "wsl={wsl}");
+        assert!(f.host.pages["a.md"].clean(), "wsl={wsl}");
+    }
+}
+
+/// Without file ids a page that can't be read again is not known to be the
+/// saved one: the text stays unsaved until it can. With them it is not read.
+/// Scenario: another program locks the page between rename and sync.
+#[cfg(unix)]
+#[test]
+fn gh1033_a_page_that_cannot_be_read_again_stays_unsaved_without_file_ids() {
+    use std::os::unix::fs::PermissionsExt;
+    let mode = |path: &Path, mode| {
+        fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
+    };
+    for (wsl, expected) in [(false, Outcome::Published), (true, Outcome::Uncertain)] {
+        tine_files::stamp::windows_stamps::enable(wsl);
+        let mut f = Fixture::new();
+        f.edit("a.md", "mine");
+        let mut readable = false;
+        let (outcome, _) = save_around_directory_sync(&mut f, "a.md", |path| {
+            mode(path, 0o000);
+            readable = fs::File::open(path).is_ok();
+        });
+        mode(&f.graph.join("a.md"), 0o600);
+        if readable {
+            return; // root reads every file
+        }
+        assert_eq!(outcome, expected, "wsl={wsl}");
+        assert_eq!(f.host.pages["a.md"].risk, wsl);
+        f.host.observe("a.md");
+        let page = &f.host.pages["a.md"];
+        assert!(!page.conflict);
+        assert_eq!(page.buf, text("mine"));
+        assert_eq!(fs::read(f.graph.join("a.md")).unwrap(), b"mine");
+    }
+}
+
+/// Scenario: another program overwrites the page in place, same size, between
+/// rename and sync, and puts its modification time back. Only a WSL folder is
+/// asked: on a Windows disk no compared fact shows it (as before GH #1033).
+#[cfg(unix)]
+#[test]
+fn gh1033_an_in_place_write_that_keeps_size_and_time_is_a_conflict_without_file_ids() {
+    tine_files::stamp::windows_stamps::enable(true);
+    let mut f = Fixture::new();
+    f.edit("a.md", "mine");
+    let (outcome, _) = save_around_directory_sync(&mut f, "a.md", |path| {
+        let modified = fs::metadata(path).unwrap().modified().unwrap();
+        fs::write(path, b"text").unwrap();
+        let file = fs::OpenOptions::new().write(true).open(path).unwrap();
+        file.set_times(fs::FileTimes::new().set_modified(modified))
+            .unwrap();
+    });
+    let mut f = drafted_after_uncertain(f, outcome);
+    assert_a_conflict_when_read(&mut f);
+}
+
+/// The check after a save reads the page once where the folder gives no file
+/// id and never elsewhere, whatever the page's size.
+#[cfg(unix)]
+#[test]
+fn gh1033_the_check_reads_the_page_once_and_only_without_file_ids() {
+    for (wsl, blocks) in [(false, 1), (false, 60), (true, 1), (true, 60)] {
+        tine_files::stamp::windows_stamps::enable(wsl);
+        let mut f = Fixture::new();
+        f.edit("a.md", &"- typed\n".repeat(blocks));
+        tine_files::stamp::STILL_AT_CHECKS.set((0, 0));
+        assert_eq!(f.save("a.md"), Outcome::Published);
+        let counts = tine_files::stamp::STILL_AT_CHECKS.get();
+        assert_eq!(counts, (1, usize::from(wsl)), "wsl={wsl} blocks={blocks}");
+    }
 }
 
 #[test]

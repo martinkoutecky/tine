@@ -278,7 +278,7 @@ fn save_model_id(store: &tine_store::Store, id: &tine_names::PageId, doc: &PageD
     let (bytes, (parsed, _)) =
         tine_engine::serialize_host_input(&store, &id.file(), doc, Some(&old), None).unwrap();
     fs::write(&path, &bytes).unwrap();
-    let stamp = tine_store::host_seam::Stamp::of_path(&path);
+    let stamp = tine_store::host_seam::Stamp::from_metadata(&fs::symlink_metadata(&path).unwrap());
     let writing = store.host_seam().writing(false);
     writing.hold_current(id.as_str().to_owned());
     writing

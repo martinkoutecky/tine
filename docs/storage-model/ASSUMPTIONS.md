@@ -424,7 +424,9 @@ sync custody, not a native power-cut test. The original binding,
 containment and input-custody refusals remain. Both findings are active passing
 regressions with unchanged outcome assertions on identity-checking test storage;
 the native M3-2 replacement case excludes Android's approved vanish-only policy.
-Windows publication stamps use creation time, while directory witnesses use full
+Windows publication stamps use creation time (as it stands after the publication
+read, which moves it on a WSL folder, GH #1033) and, only where the folder gives no
+file id, a second read of the page's bytes, while directory witnesses use full
 FILE_ID_INFO. Weak/reused identities and swaps restored between sequential
 probes remain; no exact original-parent flush is claimed for those windows.
 Directory behavior is tested against the model, never proven by it.
