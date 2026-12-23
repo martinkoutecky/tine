@@ -49,7 +49,7 @@ pub struct Cycle {
     /// The refusal-table row: `up-to-date`, `pulled`, `pushed`, `diverged`,
     /// `auth-required`, `network`, `pull-held-unsaved`, `pull-held-changed`,
     /// `pull-held-busy`, `busy`, `pull-incomplete`, `pull-refused`,
-    /// `no-upstream`, `refused`.
+    /// `no-upstream`, `ssh-address`, `refused`.
     pub code: &'static str,
     pub message: String,
     /// The file a held or refused pull names.

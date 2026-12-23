@@ -758,7 +758,7 @@ function PageMenu(props: {
     { id: "open-sidebar", label: msg("context-menu-ui-open-in-sidebar"), run: () => open(target(), "sidebar", { written: props.written }) },
     { id: "open-new-tab", label: msg("context-menu-ui-open-in-new-tab"), run: () => { open(target(), "background", { written: props.written }); pushToast(msg("links-opened-in-new-tab")); } },
     ...(workspaceWindowsSupported() ? [{ id: "open-new-window", label: msg("context-menu-ui-open-in-new-window"), run: () => void openRouteInNewWindow(props.written !== undefined ? { kind: "written", text: props.written } : { ...target(), kind: "page" }) }] : []),
-    ...(fav() !== undefined ? [{ id: "favorite-toggle", label: fav() ? msg("context-menu-ui-remove-from-favorites") : msg("context-menu-ui-add-to-favorites"), run: () => toggleFavorite(props.name) }] : []),
+    ...(fav() !== undefined ? [{ id: "favorite-toggle", label: fav() ? msg("context-menu-ui-remove-from-favorites") : msg("context-menu-ui-add-to-favorites"), run: () => { if (fav() !== undefined) toggleFavorite(props.name); } }] : []),
     ...(isFavoritesPage(props.name) && favoritesPageShown() ? [{ id: "favorites-write-config", label: msg("command-favorites-write-to-config"), run: () => void writeFavoritesToConfig() }] : []),
     ...(props.fileActions ? [{ id: "comment-visibility", label: msg(commentMarginHidden() ? "comment-show" : "comment-hide"), run: () => { runCommand("ui/toggle-comment-margin"); } }] : []),
     { id: "copy-as", label: msg("context-menu-ui-copy-as"), children: [

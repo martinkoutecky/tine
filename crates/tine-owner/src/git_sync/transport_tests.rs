@@ -655,7 +655,6 @@ fn unsupported_remote_configs_are_refused_without_contacting_them() {
     let f = Fixture::new();
     let before = f.snapshot();
     for url in [
-        "ssh://example.invalid/graph",
         "http://example.invalid/graph",
         "https://user:secret@example.invalid/graph",
         "https://example.invalid/graph?token=secret",
@@ -701,13 +700,11 @@ fn url_rewrites_cannot_bypass_the_validated_fetch_or_push_endpoint() {
             .unwrap()
             .set_str(&format!("url.{sink_url}.{setting}"), &f.url)
             .unwrap();
+        let tip = commit(&f.repo, "- local\n");
         let before = f.snapshot();
-        let outcome = operation().push_upstream(&f.root);
-        assert!(
-            matches!(outcome, Outcome::Refused(_)),
-            "{setting}: {outcome:?}"
-        );
-        assert!(matches!(operation().fetch(&f.root), Outcome::Refused(_)));
+        assert_eq!(operation().push_upstream(&f.root), Outcome::UpToDate);
+        assert_eq!(f.bare.refname_to_id("refs/heads/main").unwrap(), tip);
+        assert_eq!(operation().fetch(&f.root), Outcome::UpToDate);
         assert!(sink.references().unwrap().next().is_none());
         assert_eq!(f.snapshot(), before);
     }
@@ -1595,3 +1592,6 @@ fn sync_check_measure_25k() {
         );
     }
 }
+
+#[path = "rewrite_tests.rs"]
+mod rewrites;

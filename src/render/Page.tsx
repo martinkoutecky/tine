@@ -1105,7 +1105,7 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
             disabled={isFavorite(props.page.name) === undefined}
             classList={{ active: isFavorite(props.page.name) }}
             title={isFavorite(props.page.name) ? t("page-ui-unfavorite") : t("page-ui-add-to-favorites")}
-            onClick={() => toggleFavorite(props.page.name)}
+            onClick={() => isFavorite(props.page.name) !== undefined && toggleFavorite(props.page.name)}
           >
             <svg viewBox="0 0 24 24" class="star-icon" aria-hidden="true">
               <path
