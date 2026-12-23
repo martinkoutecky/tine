@@ -272,22 +272,19 @@ pub fn substring_spans(
     limit: usize,
     remove_accents: bool,
 ) -> Vec<Range<usize>> {
-    let (folded, map) = if remove_accents {
-        canonical_fold_with_map(text)
+    let (fold, with_map): (fn(&str) -> String, fn(&str) -> _) = if remove_accents {
+        (canonical_fold, canonical_fold_with_map)
     } else {
-        literal_fold_with_map(text)
+        (literal_fold, literal_fold_with_map)
     };
-    let hay: Vec<_> = folded.chars().collect();
-    let needle: Vec<_> = if remove_accents {
-        canonical_fold(needle)
-    } else {
-        literal_fold(needle)
-    }
-    .chars()
-    .collect();
-    if needle.is_empty() || needle.len() > hay.len() || limit == 0 {
+    let needle = fold(needle);
+    // Most texts of a page do not hold the word, and only one that does needs its map.
+    if needle.is_empty() || limit == 0 || !fold(text).contains(&needle) {
         return Vec::new();
     }
+    let (folded, map): (String, Vec<Range<usize>>) = with_map(text);
+    let hay: Vec<_> = folded.chars().collect();
+    let needle: Vec<_> = needle.chars().collect();
     let mut out = Vec::new();
     for at in 0..=hay.len() - needle.len() {
         if hay[at..at + needle.len()] == needle {

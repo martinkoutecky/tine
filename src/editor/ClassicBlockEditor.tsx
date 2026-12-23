@@ -369,6 +369,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
 
   const assets = editorAssets({
     id: props.id, element: () => ref, mounted: () => editorMounted, capture: !!cap,
+    settled: () => !compositionActive(),
     insert: (markdown, current) => {
       const start = ref.selectionStart, end = ref.selectionEnd;
       const newRaw = ref.value.slice(0, start) + markdown + ref.value.slice(end);
@@ -550,6 +551,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     setCompositionBefore(null);
     releaseCompositionHold?.();
     releaseCompositionHold = null;
+    assets.composed();
   };
   onCleanup(endCompositionHold);
   const beginComposition = () => {

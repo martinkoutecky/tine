@@ -1,6 +1,6 @@
 import { onCleanup } from "solid-js";
 import { backend, clipboardSizeAllowed } from "../interface";
-import { loadedPage, node as docNode, formatForBlock, trackAssetWrite } from "../document";
+import { loadedPage, node as docNode, formatForBlock, recordingTarget, trackAssetWrite } from "../document";
 import { assetEditorIsCurrent, captureAssetEditor, importCaptureToOrigin, reportStaleAsset, type AssetEditorToken } from "../assetLanding";
 import { bindingCurrent } from "../binding";
 import { bindingOwner, ownedWhen, readOwned, writeOwned } from "../owned";
@@ -13,18 +13,23 @@ import { seedAssetBlob } from "../assetCache";
 import { ASSET_INGRESS_MAX_BYTES } from "../interface/wasm/lsdoc_wasm_bytes";
 import { msg } from "../i18n";
 import { pushToast, dismissToast } from "../toasts";
-import { isRecordingAudio, setRecordingAudio, cancelDesktopVoiceRecording, desktopVoiceRecordingActive, startDesktopVoiceRecording, stopDesktopVoiceRecording } from "../mediaCapture";
+import { recordingStarted, stopVoiceMemo, cancelDesktopVoiceRecording, startDesktopVoiceRecording, stopDesktopVoiceRecording } from "../mediaCapture";
 
-// One recorder app-wide: Stop anywhere stores into the initiating graph.
-let mobileRecordingEditorToken: AssetEditorToken | null = null;
 const MAX_CLIPBOARD_FILES = 32;
+
+/** Every open block editor, with the links that wait for a word composed in it to end or for it to close (GH #1127). */
+interface OpenEditor {
+  id: string;
+  /** Give the store any text the view still holds; false while a word is being composed (`composed` tells its end). */
+  settled(): boolean;
+}
+const openEditors = new Map<OpenEditor, (() => void)[]>();
 
 /** Shared native acquisition, durable import and owned reference landing.
  * Editor adapters supply only identity and insertion into the live selection. */
-export function editorAssets(ctx: {
-  id: string;
-  element(): HTMLElement;
+export function editorAssets(ctx: OpenEditor & {
   mounted(): boolean;
+  element(): HTMLElement;
   insert(markup: string, current: () => boolean): void;
   /** Quick Capture has no graph slot of its own, so its pasted and uploaded files go to the
    *  narrow capture asset commands, never the graph-window ones (GH #835). */
@@ -35,13 +40,19 @@ export function editorAssets(ctx: {
   const importAsset = (path: string, name: string | undefined, generation: number) =>
     ctx.capture ? backend().captureImportAsset(path, name, generation) : backend().importAsset(path, name, generation);
   const captureAssetEditorToken = () => captureAssetEditor(ctx.element());
-  const assetEditorCurrent = (token: AssetEditorToken) => assetEditorIsCurrent(token, ctx.element(), ctx.mounted());
+  const assetEditorCurrent = (token: AssetEditorToken) => ctx.mounted() && assetEditorIsCurrent(token, ctx.element(), true);
+  const waiting: (() => void)[] = [];
+  const composed = () => { for (const run of waiting.splice(0)) queueMicrotask(run); };
+  openEditors.set(ctx, waiting);
+  onCleanup(() => { openEditors.delete(ctx); composed(); });
 
   // Seed the preview cache, persist the bytes to assets/ (awaited: data before reference), then
   // insert a link to the STORED name at the caret (the backend may de-dup the candidate name).
   // Shared by clipboard-image paste and mobile capture (camera / voice memo).
-  const insertAssetBytes = async (token: AssetEditorToken, bytes: Uint8Array, origName?: string, captureExt?: string) => {
-    const owner = bindingOwner(() => assetEditorCurrent(token));
+  const insertAssetBytes = async (token: AssetEditorToken, bytes: Uint8Array, origName?: string, captureExt?: string,
+    land = (stored: string) => { insertStoredAssets(token, [{ stored, label: origName }]); }) => {
+    // The write is owed to the graph, not to the editor; `land` decides where the link goes.
+    const owner = bindingOwner(() => bindingCurrent(token.binding));
     const candidate = captureExt !== undefined ? captureAssetFileName(captureExt) : assetFileName(origName);
     // Seed the same assets-relative name localTarget returns before the disk write lands.
     seedAssetBlob(candidate, bytes);
@@ -54,7 +65,7 @@ export function editorAssets(ctx: {
       stored = result.value;
     } catch (error) { pushToast(msg("editor-block-couldn-t-save-to-assets", { detail: String(error) }), "error"); return; }
     if (stored !== candidate) seedAssetBlob(stored, bytes);
-    insertStoredAssets(token, [{ stored, label: origName }]);
+    land(stored);
   };
 
   const insertStoredAssets = (token: AssetEditorToken, assets: { stored: string; label?: string }[]): boolean => {
@@ -63,14 +74,46 @@ export function editorAssets(ctx: {
       reportStaleAsset();
       return false;
     }
-    const page = loadedPage(docNode(ctx.id)?.page ?? "");
-    const markdown = assets.map(({ stored, label }) => assetMarkdown(stored, {
+    ctx.insert(assetLinks(ctx.id, assets), () => assetEditorCurrent(token));
+    return true;
+  };
+
+  const assetLinks = (id: string, assets: { stored: string; label?: string }[]) => {
+    const page = loadedPage(docNode(id)?.page ?? "");
+    return assets.map(({ stored, label }) => assetMarkdown(stored, {
       label,
       pagePath: page?.id,
-      format: formatForBlock(ctx.id),
+      format: formatForBlock(id),
     })).join("\n");
-    ctx.insert(markdown, () => assetEditorCurrent(token));
-    return true;
+  };
+
+  /** Where a recording belongs, taken before the first await. `land` is the one
+   * place that decides where its link goes:
+   * - the editor that began it is open: at its caret, after a word being composed;
+   * - another editor is open on the block: nothing is written behind it. The user
+   *   is told, and the link waits until the last one has closed;
+   * - none is open: a new last line. Only then is it asked whether the block may
+   *   take one: a lost block, a page header and a closed Quick Capture editor (its
+   *   draft is reused) get nothing, and the file is kept and named. */
+  const captureRecordingLanding = () => {
+    const token = captureAssetEditorToken();
+    const target = recordingTarget(ctx.id);
+    const land = (stored: string, notice?: number) => {
+      const began = assetEditorCurrent(token);
+      const key = began ? ctx.id : ctx.capture ? null : target.key();
+      const editors = [...openEditors.keys()].filter((editor) => editor.id === key);
+      const busy = began ? editors.find((editor) => !editor.settled()) : editors[0];
+      if (busy) {
+        if (!began) notice ??= pushToast(msg("asset-landing-recording-link-waits-for-its-block"), "info", { sticky: true, clearOfDock: true });
+        openEditors.get(busy)!.push(() => land(stored, notice));
+        return;
+      }
+      if (notice !== undefined) dismissToast(notice);
+      if (began) insertStoredAssets(token, [{ stored }]);
+      else if (!key || !target.append(assetLinks(key, [{ stored }]))) pushToast(msg("asset-landing-recording-saved-without-its-block", { stored }), "warn", { sticky: true });
+      target.release();
+    };
+    return { token, release: target.release, land };
   };
 
   /** Import file-manager paths without materializing their bytes in the WebView.
@@ -226,71 +269,65 @@ export function editorAssets(ctx: {
   });
 
   // Mobile: toggle voice-memo recording. First tap starts (prompts for mic
-  // permission); second tap stops and inserts the recorded audio at the caret.
-  const voiceMemoToggle = async () => {
-    if (isRecordingAudio()) {
-      const editorToken = mobileRecordingEditorToken ?? captureAssetEditorToken();
-      mobileRecordingEditorToken = null;
-      setRecordingAudio(false);
-      let res;
-      try {
-        res = await backend().stopRecording();
-      } catch (err) {
-        pushToast(msg("editor-block-couldn-t-save-the-recording", { detail: String(err) }), "error");
-        return;
-      }
-      if (res.status === "ok" && res.path) {
-        const candidate = captureAssetFileName(res.ext || "m4a");
-        try {
-          const stored = await trackAssetWrite(importCaptureToOrigin(editorToken, res.path, candidate));
-          if (stored) insertStoredAssets(editorToken, [{ stored }]);
-        } catch (err) {
-          pushToast(msg("editor-block-couldn-t-import-the-recording", { detail: String(err) }), "error");
-        }
-      }
+  // permission); the next tap, or the notice's Stop, stops and lands the audio.
+  const finishVoiceMemo = async (landing: ReturnType<typeof captureRecordingLanding>) => {
+    let res;
+    try {
+      res = await backend().stopRecording();
+    } catch (err) {
+      pushToast(msg("editor-block-couldn-t-save-the-recording", { detail: String(err) }), "error");
       return;
     }
-    const editorToken = captureAssetEditorToken();
+    if (res.status !== "ok" || !res.path) return;
+    const candidate = captureAssetFileName(res.ext || "m4a");
+    try {
+      const stored = await trackAssetWrite(importCaptureToOrigin(landing.token, res.path, candidate));
+      if (stored) landing.land(stored);
+    } catch (err) {
+      pushToast(msg("editor-block-couldn-t-import-the-recording", { detail: String(err) }), "error");
+    }
+  };
+  const voiceMemoToggle = async () => {
+    if (stopVoiceMemo()) return;
+    const landing = captureRecordingLanding();
     let res;
     try {
       res = await backend().startRecording();
     } catch (err) {
-      if (bindingCurrent(editorToken.binding)) pushToast(msg("editor-block-couldn-t-start-recording", { detail: String(err) }), "error");
+      landing.release();
+      if (bindingCurrent(landing.token.binding)) pushToast(msg("editor-block-couldn-t-start-recording", { detail: String(err) }), "error");
       return;
     }
-    if (!bindingCurrent(editorToken.binding)) { if (res.status === "recording") void backend().cancelRecording(); return; }
-    if (res.status === "recording") {
-      mobileRecordingEditorToken = editorToken;
-      setRecordingAudio(true);
-      pushToast(msg("editor-block-recording-tap-the-mic-again-to-stop"), "info");
-    }
+    if (!bindingCurrent(landing.token.binding)) { landing.release(); if (res.status === "recording") void backend().cancelRecording(); return; }
+    if (res.status !== "recording") { landing.release(); return; }
+    recordingStarted(msg("editor-block-recording-tap-the-mic-again-to-stop"), () => void finishVoiceMemo(landing));
   };
 
   // Desktop voice memo (/record): one process-wide owner reserves the physical
-  // recorder before permission, bounds time/bytes, and is cancelled if this editor
-  // unmounts. This keeps the microphone reachable and prevents concurrent sessions.
+  // recorder before permission and bounds time/bytes. It outlives its editor
+  // (the notice stops it); the Quick Capture window's recording ends with its
+  // editor, so a dismissed capture does not leave a hidden window listening.
   const desktopRecordingOwner = Symbol(`voice-recording:${ctx.id}`);
-  onCleanup(() => cancelDesktopVoiceRecording(desktopRecordingOwner));
+  if (ctx.capture) onCleanup(() => {
+    if (!stopDesktopVoiceRecording(desktopRecordingOwner)) cancelDesktopVoiceRecording(desktopRecordingOwner);
+  });
   const desktopVoiceMemoToggle = async () => {
-    if (desktopVoiceRecordingActive()) {
-      stopDesktopVoiceRecording();
-      return;
-    }
-    const editorToken = captureAssetEditorToken();
+    if (stopVoiceMemo()) return;
+    const landing = captureRecordingLanding();
     try {
       const status = await startDesktopVoiceRecording(desktopRecordingOwner, {
         complete: async (bytes, mime, limited) => {
           if (limited) pushToast(msg("editor-block-recording-limit-reached-saving-the-captured-audio"), "info");
-          await insertAssetBytes(editorToken, bytes, undefined, recordingExt(mime));
+          await insertAssetBytes(landing.token, bytes, undefined, recordingExt(mime), landing.land);
         },
         error: (message) => pushToast(msg("editor-block-desktop-recording-save-error", { error: String(message) }), "error"),
       });
       if (status === "busy") {
+        landing.release();
         pushToast(msg("editor-block-another-voice-recording-is-already-active"), "error");
-        return;
       }
-      pushToast(msg("editor-block-recording-run-record-again-to-stop"), "info");
     } catch (err) {
+      landing.release();
       pushToast(msg("editor-block-couldn-t-access-the-microphone", { detail: String(err) }), "error");
     }
   };
@@ -357,5 +394,5 @@ export function editorAssets(ctx: {
     })();
   };
   return { uploadAsset, capturePhotoCmd, voiceMemoToggle, desktopVoiceMemoToggle, createDrawioDiagram,
-    pasteClipboardFiles, pasteImage, holdsBlur: () => nativeAssetPickers > 0 };
+    pasteClipboardFiles, pasteImage, composed, holdsBlur: () => nativeAssetPickers > 0 };
 }
