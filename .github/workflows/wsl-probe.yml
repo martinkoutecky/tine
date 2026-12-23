@@ -20,8 +20,6 @@ jobs:
           wsl --version
           wsl --install -d Ubuntu --no-launch --web-download
           wsl --list --verbose
-          ubuntu install --root
-          wsl --list --verbose
           wsl -d Ubuntu -u root -- uname -a
       - name: The WSL share
         shell: pwsh
