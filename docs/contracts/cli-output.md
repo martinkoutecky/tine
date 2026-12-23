@@ -181,8 +181,9 @@ files claim reads the file that owns it (`id` says which), as the app opens it; 
 refuses (see *Writes*).
 
 `tine journal [DATE]` answers the same payload, kind `journal`. `DATE` is `YYYY-MM-DD`,
-that day in every graph; `today`, `yesterday` or an offset such as `-7d`; or a day as the
-graph's journal titles or file names spell it. Absent means today. `--journal=DATE` reads the same. Errors
+that day in every graph; `today` or `yesterday`; or a day as the graph's journal titles or file names
+spell it. Absent means today. `--journal=DATE` reads the same, and also an offset such as
+`--journal=-7d` (`tine journal -7d` is an unknown option). Errors
 add `bad-args` for an unreadable date, and `not-found` when that day has no file.
 
 The fields of both:

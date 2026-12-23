@@ -28,6 +28,7 @@ use tine_base::property_key::fold_property_key;
 use tine_config::date::{JournalDate, JournalFormat};
 
 use super::QUERY_NESTING_MAX;
+use std::cell::Cell;
 use std::ops::Range;
 
 pub const DATE_WINDOW_REFUSAL: &str = "Logseq ignores scheduled/deadline date windows in this query form, so this query cannot run here as written. Convert it to a Tine query to keep its date-window meaning.";
@@ -391,6 +392,8 @@ struct OgParse<'a> {
     /// `(page-tags …)`, and a page-ref property value. A rename rewrites
     /// exactly these (D-20261031-CMQ); a bare search string is none of them.
     page_names: Vec<(Range<usize>, String)>,
+    /// Where the last span ended ([`Span::counted_from`]).
+    spanned: Cell<(usize, u32)>,
 }
 
 /// Wrap a page-row filter so it reads through a block's owning page. At the
@@ -430,7 +433,7 @@ impl<'a> OgParse<'a> {
     fn span_at(&self, index: usize) -> Option<Span> {
         self.toks
             .get(index)
-            .map(|t| Span::from_byte_range(self.src, t.start, t.end))
+            .map(|t| Span::counted_from(self.src, &self.spanned, t.start..t.end))
     }
 
     fn diagnose(&mut self, kind: DiagnosticKind, message: impl Into<String>, span: Option<Span>) {
@@ -524,7 +527,7 @@ impl<'a> OgParse<'a> {
         let (names, end) = match read {
             Ok(read) => read,
             Err((message, end)) => {
-                let span = Some(Span::from_byte_range(self.src, at, end));
+                let span = Some(Span::counted_from(self.src, &self.spanned, at..end));
                 self.diagnose(DiagnosticKind::Syntax, message, span);
                 return None;
             }
@@ -594,11 +597,13 @@ impl<'a> OgParse<'a> {
             self.skip_to_close();
         }
         let (start, end) = (self.toks[at].start, self.toks[self.pos - 1].end);
-        let span = Some(Span::from_byte_range(self.src, start, end));
+        let span = Some(Span::counted_from(self.src, &self.spanned, start..end));
         let mut kind = DiagnosticKind::Syntax;
         // Inside a group a bare head (`(property)`) adds no condition: OG builds nothing
         // for it ([`Filter::is_dropped_clause`]), so it is no error.
-        let bare = depth > 0 && self.pos == at + 3;
+        // An unreadable `(sample x)` limits nothing there either.
+        let head = self.toks.get(at + 1).map(|t| &t.tok);
+        let bare = depth > 0 && self.pos == at + 3 || head == Some(&Tok::Word("sample".into()));
         if self.diagnostics.len() == told && bare {
             kind = DiagnosticKind::NotApplicable;
         // An invalid string was reported when the text was tokenized.
@@ -827,9 +832,7 @@ impl<'a> OgParse<'a> {
             }
             "sample" => {
                 // OG `build-sample` (`query_dsl.cljs:327-332`) only reads an integer.
-                if let Some(n) = self.name().and_then(|s| s.trim().parse::<u32>().ok()) {
-                    self.view.sample = Some(n);
-                }
+                self.view.sample = Some(self.name()?.trim().parse().ok()?);
                 Filter::True
             }
             "sort-by" => {
@@ -1104,18 +1107,20 @@ fn read<'a>(form: &'a str, format: &'a JournalFormat) -> (OgParse<'a>, Vec<Filte
     if toks.len() > 1 && matches!(toks.last().map(|t| &t.tok), Some(Tok::Word(w)) if w == "table") {
         toks.pop();
     }
+    let spanned = Cell::default();
     let diagnostics = toks
         .iter()
         .filter(|t| t.tok == Tok::InvalidString)
         .map(|t| {
             Diagnostic::new(DiagnosticKind::Syntax, "invalid EDN string in query")
-                .with_span(Some(Span::from_byte_range(form, t.start, t.end)))
+                .with_span(Some(Span::counted_from(form, &spanned, t.start..t.end)))
         })
         .collect();
     let mut parse = OgParse {
         toks,
         pos: 0,
         src: form,
+        spanned,
         format,
         view: ViewSettings::default(),
         diagnostics,

@@ -582,9 +582,15 @@ fn new_non_literal_builtin_rows_place_as_trailers_like_literal_spellings() {
             "logseq.order_list_type",
             "Logseq.Order-List-Type",
         ] {
+            // A new fold row goes where the fold command puts it: after the title.
+            let fold = key.eq_ignore_ascii_case("collapsed");
+            let place = |rows: String| match fold {
+                true => Ok(format!("title{nl}{rows}{nl}body line")),
+                false => Ok(format!("title{nl}body line{nl}{rows}")),
+            };
             assert_eq!(
                 edit(&body, false, plain(key, Some("V"))),
-                Ok(format!("title{nl}body line{nl}{key}:: V")),
+                place(format!("{key}:: V")),
                 "new trailer {key:?}"
             );
             // Batch partners move to the tail together, matching literal built-ins.
@@ -596,7 +602,7 @@ fn new_non_literal_builtin_rows_place_as_trailers_like_literal_spellings() {
                         values: vec![(key.into(), "V".into()), ("rank".into(), "2".into())],
                     },
                 ),
-                Ok(format!("title{nl}body line{nl}{key}:: V{nl}rank:: 2")),
+                place(format!("{key}:: V{nl}rank:: 2")),
                 "new batch trailer {key:?}"
             );
             // Quote-ending block still places before the quote.

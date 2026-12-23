@@ -102,6 +102,144 @@ fn a_date_below_an_id_is_still_read_when_the_id_goes() {
     }
 }
 
+fn dates(raw: &str, org: bool) -> Vec<&'static str> {
+    let text = BlockText::titled(raw, text_format(org));
+    let shown = tine_text::block_regions::top_level_render_planning(raw, &text);
+    let shown = shown.iter().filter(|p| p.top_level);
+    shown.map(|p| p.kind).collect()
+}
+
+/// Text typed over a block with an id can leave the id right under a quote, as
+/// old files have it. The next row does not lean on that id: it is still read
+/// when a copy drops the id, and the block keeps one property group.
+#[test]
+fn a_row_written_below_an_id_under_a_quote_is_read_without_the_id() {
+    let quotes = [
+        "TODO > q",
+        "## > q",
+        "[#A] > q",
+        "TODO > q\n> r",
+        "TODO | a |\n> q",
+        "> q",
+    ];
+    let mut leaning = Vec::new();
+    for org in [false, true] {
+        for quote in quotes {
+            let titled = edit("TODO x", org, property("id", Some(ID))).unwrap();
+            let hidden = split(&titled, org, &HidePolicy::Builtin).hidden;
+            let typed = join_preserving(quote, &hidden, org, &titled, &HidePolicy::Builtin);
+            let mut texts = vec![typed.unwrap()];
+            if !org {
+                texts.push(format!("{quote}\nid:: {ID}"));
+                texts.push(format!("{quote}\r\nid:: {ID}").replace("\r\n> r", "\n> r"));
+                texts.push(format!("{quote}\nid:: {ID}\nSCHEDULED: {DAY}"));
+            }
+            for text in texts {
+                let deadline = Edit::Planning {
+                    which: "Deadline".into(),
+                    value: Some(DAY.into()),
+                };
+                for (row, on) in [
+                    ("date", deadline),
+                    (
+                        "background-color",
+                        property("background-color", Some("red")),
+                    ),
+                    ("owner", property("owner", Some("Ada"))),
+                    ("collapsed", property("collapsed", Some("true"))),
+                    ("collapsed", Edit::Fold { value: Some(true) }),
+                    ("clock", clock()),
+                ] {
+                    let out = edit(&text, org, on).unwrap();
+                    let left = edit(&out, org, property("id", None)).unwrap();
+                    let read = parse(&left, org);
+                    let kept = match row {
+                        "date" => dates(&left, org).contains(&"Deadline"),
+                        "clock" => read.drawers.len() == 1,
+                        key => read.properties.iter().any(|p| p.primary && p.key == key),
+                    };
+                    let id = block_id(&out, org).as_deref() == Some(ID);
+                    // A block with no title takes a colour before the quote, and a row
+                    // after a date starts a group of its own, as everywhere.
+                    let own = org || quote == "> q" || text.contains("SCHEDULED");
+                    let one = own || parse(&out, org).property_regions.len() == 1;
+                    if !(kept && id && one) {
+                        leaning.push(format!("{row} {org} {text:?} -> {out:?} -> {left:?}"));
+                    }
+                }
+            }
+        }
+    }
+    assert!(
+        leaning.is_empty(),
+        "{}\n{}",
+        leaning.len(),
+        leaning.join("\n")
+    );
+}
+
+/// Leaving the editor moves no date to where a definition takes it as its term.
+#[test]
+fn a_date_that_is_read_is_still_read_after_leaving_the_editor() {
+    for body in [
+        "Title\n: def",
+        "Title\n: one\n: two",
+        "Title\n: def\n\nbody",
+        "Title\n: def\n\n> q",
+        "TODO Title\n: def",
+    ] {
+        for (eol, which) in ["\n", "\r\n"].into_iter().flat_map(|eol| {
+            [
+                (eol, vec!["Scheduled"]),
+                (eol, vec!["Deadline", "Scheduled"]),
+            ]
+        }) {
+            let mut dated = body.replace('\n', eol);
+            for which in &which {
+                let (which, value) = (which.to_string(), Some(DAY.into()));
+                dated = edit(&dated, false, Edit::Planning { which, value }).unwrap();
+            }
+            assert_eq!(dates(&dated, false).len(), which.len(), "{dated:?}");
+            let left = edit(&dated, false, Edit::NormalizePlanning).unwrap();
+            assert_eq!(
+                dates(&left, false).len(),
+                which.len(),
+                "{dated:?} -> {left:?}"
+            );
+        }
+    }
+    let typed = format!("Title\nbody\nDEADLINE: {DAY}\nSCHEDULED: {DAY}");
+    let left = edit(&typed, false, Edit::NormalizePlanning).unwrap();
+    assert_eq!(
+        left,
+        format!("Title\nSCHEDULED: {DAY}\nDEADLINE: {DAY}\nbody")
+    );
+}
+
+/// The fold command and a set of the property `collapsed` write the same text.
+#[test]
+fn a_fold_row_has_one_place() {
+    for (org, raw) in blocks() {
+        for raw in [
+            edit(&raw, org, property("id", Some(ID))).unwrap(),
+            edit(&raw, org, property("owner", Some("Ada"))).unwrap(),
+            raw,
+        ] {
+            let fold = edit(&raw, org, Edit::Fold { value: Some(true) }).unwrap();
+            let set = edit(&raw, org, property("collapsed", Some("true"))).unwrap();
+            assert_eq!(fold, set, "{org} {raw:?}");
+            assert!(
+                tine_text::block_regions::is_collapsed(&fold, org),
+                "{fold:?}"
+            );
+        }
+    }
+    let fold = |raw: &str| edit(raw, false, Edit::Fold { value: Some(true) }).unwrap();
+    assert_eq!(fold("Title\nbody"), "Title\ncollapsed:: true\nbody");
+    let table = "| a |\n| b |";
+    assert_eq!(fold(table), format!("collapsed:: true\n{table}"));
+}
+
 /// The parser cannot read `$$` right after a closed formula. Typing it neither
 /// panics nor drops the id.
 #[test]

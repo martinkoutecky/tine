@@ -72,7 +72,8 @@ line-leading timestamp's range, which also covers CLOSED.
 projects visible body, normalizes planning, inserts drawer rows and closes a
 clock row. It uses regions for exactly the supplied raw and format. Clock value
 interpretation lives in `logbook.rs`; the actual replacement goes through the
-region door. Leaving the editor hoists accepted planning in a block with a title;
+region door. Leaving the editor hoists accepted planning in a block with a title to the
+place a new date takes, so to the end when a definition would take it as its term;
 in a block that opens with a table, a quote, a footnote or a box, a date stays
 where it was typed. Literal planning lookalikes remain in place. Debug builds reparse edits and compare the
 header, unrelated metadata/drawers/planning and literal source slices.
@@ -87,11 +88,15 @@ block's first line holds:
 | no title: a table, quote, footnote, or a box that never ends | `[^1]: x` | before the content; a date after an empty first line |
 | a task, priority or heading mark, and such content on the same line | `TODO > q` | at the end of the block; the line stays whole |
 
-Markdown id, fold and list rows go to the end of the block where the parser reads
-them there, else to the place in the table. The parser is asked after the write,
-so no list of texts decides. The end is not taken right under a `>` quote, unless
-rows already stand there: under a mark the row goes after one empty line, which
-stays when the row is taken away. In Org the end of such a block is taken without an
+Markdown id and list rows go to the end of the block where the parser reads
+them there, else to the place in the table. A fold row goes to the place in the table,
+or joins the block's property group where that stands lower (`BlockRegions::trails`,
+for the fold command and a set of `collapsed` alike). The parser is asked after the write,
+so no list of texts decides. It is asked without the rows that already end the block
+(the last property group, and dates and drawers after it): a copy can drop them, so a
+new row never leans on them. The end is not taken right under a `>` quote: under a
+mark, or where a group already ends the block, one empty line goes before that group,
+or before the row, and stays when the row is taken away. In Org the end of such a block is taken without an
 empty line only where a drawer would be read, so a later row never leans on an
 earlier one. An Org drawer is read only at the title or on the first line, so an
 Org property on a marked line still breaks that line. Taking the date back from a

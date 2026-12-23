@@ -61,9 +61,7 @@ mod candidates;
 
 #[path = "exec_order.rs"]
 mod order;
-use order::{
-    base_order, is_recency_field, page_property, recency, statistics_keys, statistics_values,
-};
+use order::{base_order, is_recency_field, recency, statistics_keys, statistics_values};
 pub(crate) use order::{block_sort_decor, page_sort_decor};
 
 #[path = "exec_sample.rs"]
@@ -1071,8 +1069,7 @@ fn execute_cancellable(
                 }
                 if let Some(fold) = fold.as_mut() {
                     for (entry, facts) in matches.iter() {
-                        let property = |field: &str| page_property(facts.properties(), field);
-                        let values = statistics_values(fold, property);
+                        let values = statistics_values(fold, order::page_value(facts.properties()));
                         let keys = statistics_keys(
                             fold,
                             |field| match field {
@@ -1091,7 +1088,7 @@ fn execute_cancellable(
                                 }
                                 _ => None,
                             },
-                            property,
+                            order::page_value(facts.properties()),
                         );
                         fold.add(&values, keys)?;
                     }

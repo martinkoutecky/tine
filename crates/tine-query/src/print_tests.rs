@@ -1320,6 +1320,11 @@ fn a_part_that_cannot_be_read_survives_an_edit_of_another_part_byte_for_byte() {
             "(page-property)",
             "(not (task [2026Plan]))",
             "(all-page-tags x)",
+            "(sample oops)",
+            "(sample)",
+            "(sample -3)",
+            "(sample 1.5)",
+            "(sample 99999999999)",
         ]
         .map(String::from),
     );
@@ -1343,6 +1348,7 @@ fn a_part_that_cannot_be_read_survives_an_edit_of_another_part_byte_for_byte() {
         ] {
             let (mut query, view) = crate::og::parse_og(&written, day, &format);
             if !format!("{:?}", query.filter).contains("Raw") {
+                assert!(!part.starts_with("(sample"), "{written}: dropped");
                 continue; // Read whole: the ordinary printer's tests cover it.
             }
             driven += 1;
@@ -1364,4 +1370,28 @@ fn a_part_that_cannot_be_read_survives_an_edit_of_another_part_byte_for_byte() {
     }
     assert!(driven > 40, "{driven} unread parts");
     assert!(lost.is_empty(), "{}", lost.join("\n"));
+}
+
+/// A sample Tine cannot read limits nothing, as in Logseq: the rest still runs.
+#[test]
+fn an_unreadable_sample_does_not_stop_the_query() {
+    let format = JournalFormat::default();
+    let day = JournalDate::from_ordinal(20261224);
+    let read = |text: &str| crate::og::parse_og(text, day, &format);
+    let task = read("(task TODO)").0.evaluable_filter();
+    for written in [
+        "(and (task TODO) (sample oops))",
+        "(task TODO) (sample oops)",
+    ] {
+        let (query, view) = read(written);
+        assert!(!query.is_invalid(), "{written}: {:?}", query.diagnostics);
+        assert_eq!(view.sample, None);
+        let found = query.evaluable_filter();
+        assert!(
+            found == task || found == Filter::and(vec![task.clone()]),
+            "{found:?}"
+        );
+    }
+    assert_eq!(read("(sample oops)").0.evaluable_filter(), Filter::False);
+    assert_eq!(read("(and (task TODO) (sample 3))").1.sample, Some(3));
 }

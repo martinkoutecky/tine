@@ -69,15 +69,12 @@ pub(super) fn base_order(a: &PageEntry, b: &PageEntry) -> std::cmp::Ordering {
         .then_with(|| a.rel_path_str().as_bytes().cmp(b.rel_path_str().as_bytes()))
 }
 
-/// A page's value of `field`. A block's is [`DocBlock::property_value`], the one its cell shows.
-pub(super) fn page_property<'a>(
+/// A page's value of a field. A block's is [`DocBlock::property_value`], the one its cell shows.
+pub(super) fn page_value<'a>(
     properties: &'a [(String, String)],
-    field: &str,
-) -> Option<&'a str> {
-    field_value(
-        properties.iter().map(|(k, v)| (k.as_str(), v.as_str())),
-        field,
-    )
+) -> impl Fn(&str) -> Option<&'a str> {
+    let rows = move || properties.iter().map(|(k, v)| (k.as_str(), v.as_str()));
+    move |field| field_value(rows(), field)
 }
 
 /// One row's aggregate inputs: `count` reads no value; every other function
@@ -177,7 +174,7 @@ pub(crate) fn page_sort_decor(
         "day" | "journal-day" | "journal_day" => SortDecor::Num(entry.date_key.unwrap_or(i64::MIN)),
         _ if is_recency_field(field) => SortDecor::Num(page_recency),
         _ => SortDecor::Text(lexical_property_sort_text(
-            page_property(properties, field),
+            page_value(properties)(field),
             || entry.name.clone(),
         )),
     }

@@ -165,6 +165,13 @@ pub struct Header {
     pub priority_range: Option<Range>,
 }
 
+impl Header {
+    /// Whether a task, priority or heading mark opens the title line.
+    fn marks_title(&self) -> bool {
+        self.marker.is_some() || self.priority.is_some() || self.heading.is_some()
+    }
+}
+
 /// A block-level literal container lsdoc accepted (fence, `#+BEGIN_SRC`,
 /// example, export, comment, `$$` math, LaTeX environment, raw HTML, custom).
 /// `range` is the whole container including any trailing blank lines lsdoc
@@ -799,6 +806,7 @@ impl BlockRegions {
     pub fn literal_at(&self, at: usize) -> bool {
         self.literals.iter().any(|r| r.contains(at))
     }
+    /// A block's dates moved to where [`Self::write_planning`] puts them.
     fn hoist_planning(&self, raw: &str, org: bool) -> String {
         let open = self.planning.iter().filter(|p| p.kind != "Closed");
         let scheduled = |p: &&Planning| p.kind == "Scheduled";
@@ -814,22 +822,11 @@ impl BlockRegions {
         {
             return raw.to_string();
         }
-        let mut text = entries
-            .iter()
-            .map(|p| p.timestamp.slice(raw))
-            .collect::<Vec<_>>()
-            .join(newline(raw));
-        text.push_str(newline(raw));
-        let mut edits: Vec<_> = entries
-            .iter()
-            .map(|p| (Self::planning_removal(raw, p), String::new()))
-            .collect();
-        if let Some((_, replacement)) = edits.iter_mut().find(|(r, _)| r.0 == at) {
-            *replacement = text;
-        } else {
-            edits.push((Range(at, at), Self::below_title_line(raw, at, &text)));
-        }
-        splice(raw, edits)
+        let dates = entries.iter().map(|p| p.timestamp.slice(raw));
+        let dates = dates.collect::<Vec<_>>().join(newline(raw));
+        let taken = |p: &&Planning| (Self::planning_removal(raw, p), String::new());
+        let text = splice(raw, entries.iter().map(taken).collect());
+        parse(&text, org).write_planning(&text, org, "Scheduled", &dates)
     }
     /// Where rows after the title go: after lsdoc's headline, or around a
     /// container the block opens with.
@@ -843,8 +840,7 @@ impl BlockRegions {
         } else if let Some(d) = (self.drawers.iter()).find(|d| !org && d.range.0 == lead) {
             // On a task's or heading's own line: after it, or the row would
             // come before the marker.
-            let header = &self.header;
-            if header.marker.is_some() || header.priority.is_some() || header.heading.is_some() {
+            if self.header.marks_title() {
                 return whole_line(raw, d.range).1;
             }
             // A Markdown block that opens with a drawer (`- :LOGBOOK:`) has no
@@ -906,7 +902,7 @@ impl BlockRegions {
         // id) and drawer. This runs in release as well as debug builds.
         let keeps = |out: &String| self.insertion_preserves_metadata(raw, org, drawer, out);
         if opening == Opening::Marked {
-            if let Some(out) = self.at_end(raw, org, drawer, true).filter(keeps) {
+            if let Some(out) = self.at_end(raw, org, drawer, &|| true).filter(keeps) {
                 return Ok(out);
             }
         }
@@ -988,9 +984,6 @@ impl BlockRegions {
             // Every accepted row of the key gets the value.
             edits.extend(matching.iter().map(|p| p.refill(raw, &value)));
             if matching.is_empty() {
-                let trailer = ["id", "collapsed", "logseq.order-list-type"]
-                    .iter()
-                    .any(|t| same_field(t, &key));
                 let folded = fold_property_key(&key);
                 let fallback = sheet
                     && crate::property_keys::sheet_property_key_fallback_formats(&key, &folded)
@@ -1012,7 +1005,7 @@ impl BlockRegions {
                 } else {
                     format!("{write_key}:: {value}")
                 });
-                add_trailer |= trailer;
+                add_trailer |= self.trails(raw, org, &key);
             }
         }
         if !add.is_empty() {
@@ -1055,22 +1048,14 @@ impl BlockRegions {
             if trailer || self.literal_at(0) || opening == Opening::Marked {
                 // Rows taken out of a final quote were the block's last lines.
                 let kept = splice(raw, edits.clone());
-                if let Some(out) = self.at_end(&kept, org, lines, opening == Opening::Marked) {
+                let marked = || opening == Opening::Marked;
+                let left = (!edits.is_empty()).then(|| parse(&kept, org));
+                let regions = left.as_ref().unwrap_or(self);
+                if let Some(out) = regions.at_end(&kept, org, lines, &marked) {
                     return Ok(out);
                 }
             }
-            // After the properties that already stand there.
-            let head = self.row_place(raw, org, &opening);
-            let group =
-                (self.property_regions.iter().enumerate()).find(|(_, r)| at_head(raw, head, r.0));
-            let at = group.map_or(head, |(idx, r)| {
-                let tail = (self.properties.iter()).filter(|p| p.primary && p.region == idx);
-                let drawer =
-                    self.properties_drawer_at(raw, r.0) && self.insertion_close(raw, idx).is_some();
-                tail.map(|p| p.line.1)
-                    .max()
-                    .unwrap_or(if drawer { head } else { r.1 })
-            });
+            let at = self.group_place(raw, &opening);
             (at, lines.strip_suffix('\r').unwrap_or(lines).to_string())
         };
         let prefix = if at > 0 && !raw[..at].ends_with('\n') {
@@ -1091,6 +1076,20 @@ impl BlockRegions {
             edits.push((Range(at, at), format!("{prefix}{text}{suffix}")));
         }
         Ok(splice(raw, edits))
+    }
+    /// The Markdown place at the title: after the properties that already stand there.
+    fn group_place(&self, raw: &str, opening: &Opening) -> usize {
+        let head = self.row_place(raw, false, opening);
+        let group =
+            (self.property_regions.iter().enumerate()).find(|(_, r)| at_head(raw, head, r.0));
+        group.map_or(head, |(idx, r)| {
+            let tail = (self.properties.iter()).filter(|p| p.primary && p.region == idx);
+            let drawer =
+                self.properties_drawer_at(raw, r.0) && self.insertion_close(raw, idx).is_some();
+            tail.map(|p| p.line.1)
+                .max()
+                .unwrap_or(if drawer { head } else { r.1 })
+        })
     }
     /// Reattach already-split hidden Org property rows to this exact visible
     /// buffer. Shares property placement with `Properties`; O(block bytes), no

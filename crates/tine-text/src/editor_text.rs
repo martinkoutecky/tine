@@ -441,7 +441,10 @@ fn join_properties(
         if let Some(joined) = join_into_visible_group(visible, hidden, regions) {
             return Ok(joined);
         }
-        return markdown_property_without_group(visible, hidden, regions);
+        if visible.is_empty() {
+            return Ok(hidden.to_string());
+        }
+        return Ok(regions.reattach_properties(visible, hidden));
     }
     regions.reattach_org_properties(visible, hidden)
 }
@@ -838,17 +841,6 @@ fn join_into_visible_group(visible: &str, hidden: &str, regions: &BlockRegions) 
         return Some(visible.to_string());
     }
     append_in_markdown_group(visible, hidden, regions, region)
-}
-
-fn markdown_property_without_group(
-    visible: &str,
-    hidden: &str,
-    regions: &BlockRegions,
-) -> Result<String, String> {
-    if visible.is_empty() {
-        return Ok(hidden.to_string());
-    }
-    regions.reattach_properties(visible, hidden)
 }
 
 fn append_in_markdown_group(

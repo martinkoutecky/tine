@@ -8,7 +8,7 @@
 //!   empty line where the content would take the row in. That line stays whole.
 //!   An Org drawer is read only at the title, so there it does break the line.
 //! - The end only where the parser reads the row there and no quote ends the block.
-use super::{newline, raw_range, BlockRegions, Property};
+use super::{newline, raw_range, whole_line, BlockRegions, Property, Range};
 use crate::block_text::Coords;
 use lsdoc::ast::Block;
 
@@ -28,17 +28,11 @@ impl BlockRegions {
         let lead = text.positions().content_start();
         let [Block::Bullet {
             inline,
-            marker,
-            priority,
-            size,
             span: Some(span),
             ..
         }
         | Block::Heading {
             inline,
-            marker,
-            priority,
-            size,
             span: Some(span),
             ..
         }, next, ..] = text.tree()
@@ -52,7 +46,7 @@ impl BlockRegions {
         );
         if !inline.is_empty() || raw[lead..end].contains('\n') {
             Opening::Title
-        } else if marker.is_some() || priority.is_some() || size.is_some() {
+        } else if self.header.marks_title() {
             match next {
                 Block::Paragraph { .. } | Block::Properties { .. } | Block::Drawer { .. } => {
                     Opening::Title
@@ -70,36 +64,57 @@ impl BlockRegions {
     /// such container, else none.
     fn endless_literal(&self, raw: &str, org: bool, lead: usize) -> bool {
         const PROBE: &str = "SCHEDULED: <2026-01-01 Thu>";
-        self.literals
-            .iter()
-            .any(|r| r.0 == lead && super::whole_line(raw, *r).1 == raw.len())
-            && self.at_end(raw, org, PROBE, false).is_none()
+        (self.literals.iter()).any(|r| r.0 == lead && whole_line(raw, *r).1 == raw.len())
+            && self.at_end(raw, org, PROBE, &|| false).is_none()
+    }
+    /// Where the rows that end `raw` begin, if a property group is among them: that
+    /// group, with the dates and drawers after it.
+    fn last_rows(&self, raw: &str) -> Option<usize> {
+        let drawers = self.drawers.iter().map(|d| whole_line(raw, d.range));
+        let others = self.planning.iter().map(|p| p.line).chain(drawers);
+        let (mut at, mut start) = (raw.len(), None);
+        loop {
+            let ends = |r: &Range| r.1 == at && r.0 < at;
+            if let Some(group) = self.property_regions.iter().rfind(|r| ends(r)) {
+                (at, start) = (group.0, Some(group.0));
+            } else if let Some(row) = others.clone().rfind(ends) {
+                at = row.0;
+            } else {
+                return start;
+            }
+        }
     }
     /// The one end-of-block rule: `rows` after `raw`'s last line, or `None` where
-    /// the parser would not read them there.
-    pub(super) fn at_end(&self, raw: &str, org: bool, rows: &str, marked: bool) -> Option<String> {
-        // Right after a `>` quote only in a group that already stands there. A row
-        // that opened one would be all that keeps the next rows out of the quote.
-        let grouped = self.property_regions.iter().any(|r| r.1 == raw.len());
+    /// the parser would not read them there. They never lean on the rows that
+    /// already stand there: the parser is asked without those, since a copy can
+    /// drop them. Under a quote the one empty line goes before them all.
+    pub(super) fn at_end(
+        &self,
+        raw: &str,
+        org: bool,
+        rows: &str,
+        marked: &dyn Fn() -> bool,
+    ) -> Option<String> {
         let mut out = raw.to_string();
         if !raw.is_empty() && !raw.ends_with('\n') {
             out.push_str(newline(raw));
         }
-        for parted in [false, true].into_iter().take(1 + usize::from(marked)) {
-            let start = out.len();
+        let last = (self.last_rows(raw)).map_or(String::new(), |at| out.split_off(at));
+        let mut parted = !last.is_empty() && out.lines().last().map(str::trim) == Some("");
+        loop {
             // Org reads a date in more places than a drawer. The rows that follow a date
             // must not lean on it, so what is asked there is the drawer.
-            let stricter = org && marked && !parted && !grouped;
-            out.push_str(if stricter { ":LOGBOOK:\n:END:" } else { rows });
-            if reads_row_at(&out, org, start, parted || grouped) {
-                out.truncate(start);
-                out.push_str(rows);
-                return Some(out);
+            let stricter = org && !parted && marked();
+            let row = if stricter { ":LOGBOOK:\n:END:" } else { rows };
+            if reads_row_at(&[&out, row].concat(), org, out.len(), parted) {
+                return Some(out + &last + rows);
             }
-            out.truncate(start);
+            if parted || last.is_empty() && !marked() {
+                return None;
+            }
             out.push_str(newline(raw));
+            parted = true;
         }
-        None
     }
     /// The place at the title, before any planning.
     fn title_place(&self, raw: &str, org: bool, opening: &Opening) -> usize {
@@ -116,16 +131,15 @@ impl BlockRegions {
     }
     /// The editor's hidden Markdown rows under text without a property group.
     /// `raw` keeps its last line, an empty one too.
-    pub(crate) fn reattach_properties(&self, raw: &str, hidden: &str) -> Result<String, String> {
-        let end = |marked| self.at_end(&format!("{raw}\n"), false, hidden, marked);
+    pub(crate) fn reattach_properties(&self, raw: &str, hidden: &str) -> String {
         // Typing: most text takes the rows at the end, and costs that one parse.
-        let marked = || self.opening(raw, false) == Opening::Marked;
-        match end(false).or_else(|| marked().then(|| end(true))?) {
-            Some(out) => Ok(out),
-            None => self.add_properties(raw, false, hidden, false, "\n", Vec::new()),
-        }
+        let opening = std::cell::LazyCell::new(|| self.opening(raw, false));
+        let marked = || *opening == Opening::Marked;
+        let end = self.at_end(&format!("{raw}\n"), false, hidden, &marked);
+        let hidden = hidden.strip_suffix('\r').unwrap_or(hidden);
+        end.unwrap_or_else(|| self.inserted(raw, self.group_place(raw, &opening), hidden))
     }
-    /// Planning for the place `at`. A block's first line is its title, and Logseq
+    /// Dates for the place `at`. A block's first line is its title, and Logseq
     /// takes no date from it: at the first byte it goes after an empty line.
     pub(super) fn below_title_line(raw: &str, at: usize, row: &str) -> String {
         [if at == 0 { newline(raw) } else { "" }, row].concat()
@@ -134,14 +148,14 @@ impl BlockRegions {
         let opening = self.opening(raw, org);
         let at = self.title_place(raw, org, &opening);
         let title = self.inserted(raw, at, &Self::below_title_line(raw, at, row));
-        // A definition under the title would take the date as its term.
-        let start = at + title[at..].find(row).unwrap_or(0);
+        // A definition under the title would take the (last) date as its term.
+        let start = at + title[at..].find(row).unwrap_or(0) + row.rfind('\n').map_or(0, |p| p + 1);
         // The reader lists no closing date; its place is the title's.
         let read = which == "Closed" || reads_row_at(&title, org, start, true);
         if opening != Opening::Marked && read {
             return title;
         }
-        self.at_end(raw, org, row, true).unwrap_or(title)
+        self.at_end(raw, org, row, &|| true).unwrap_or(title)
     }
     /// `out`, a block whose planning was taken away, without the empty first
     /// line [`Self::write_planning`] put above it.
@@ -172,12 +186,7 @@ fn reads_row_at(raw: &str, org: bool, start: usize, after_quote: bool) -> bool {
     }
     let (regions, planning) = super::from_blocks_with_planning(raw, org, &text);
     let own = |p: &Property| p.primary && p.sheet_field && !regions.is_swallowed(p);
-    regions
-        .properties
-        .iter()
-        .any(|p| p.line.0 == start && own(p))
+    (regions.properties.iter()).any(|p| p.line.0 == start && own(p))
         || regions.drawers.iter().any(|d| d.range.0 == start)
-        || planning
-            .iter()
-            .any(|p| p.line_start == start && p.top_level)
+        || (planning.iter()).any(|p| p.line_start == start && p.top_level)
 }

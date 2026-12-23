@@ -1,4 +1,4 @@
-use super::{newline, splice, BlockRegions, Property};
+use super::{newline, same_field, splice, BlockRegions, Property};
 
 /// A block's primary fold rows. Authored values can be present without an override.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize)]
@@ -78,14 +78,21 @@ impl BlockRegions {
             ["collapsed:: false", "collapsed:: true"],
             [":collapsed: false", ":collapsed: true"],
         ][usize::from(org)][usize::from(collapsed)];
-        let head = self.head_end(raw, org);
-        let kept = |p: &&Property| p.primary && !self.is_swallowed(p);
-        let at_head = |p: &Property| {
-            self.property_regions
-                .get(p.region)
-                .is_some_and(|r| super::at_head(raw, head, r.0))
-        };
-        let trailer = !org && rows.clone().any(|p| kept(&p)) && !rows.filter(kept).any(at_head);
+        let trailer = self.trails(raw, org, "collapsed");
         self.add_properties(raw, org, row, trailer, newline(raw), edits)
+    }
+    /// Whether a new Markdown row of `key` goes to the end of the block: an id or a
+    /// list row does, a fold row only to join a group that does not stand at the title.
+    pub(super) fn trails(&self, raw: &str, org: bool, key: &str) -> bool {
+        if !same_field(key, "collapsed") {
+            return same_field(key, "id") || same_field(key, "logseq.order-list-type");
+        }
+        let kept = |p: &&Property| p.primary && !self.is_swallowed(p);
+        let rows = || self.properties.iter().filter(kept);
+        !org && rows().next().is_some() && {
+            let head = self.row_place(raw, org, &self.opening(raw, org));
+            let group = |p: &Property| self.property_regions.get(p.region);
+            !rows().any(|p| group(p).is_some_and(|r| super::at_head(raw, head, r.0)))
+        }
     }
 }
