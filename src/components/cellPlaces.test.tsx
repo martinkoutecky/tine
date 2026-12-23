@@ -79,7 +79,8 @@ const outcomes: Record<string, object> = {
   cardUndo: { ...KEPT, route: "Other" },
   cardCloseOthers: { ...KEPT, route: "Other" },
   cardCollapseExpand: { ...KEPT, route: "Other" },
-  cardCollapsed: { ...KEPT, highlight: false, route: "Other" },
+  // A collapsed card draws no cell: the key is not taken and the selection ends.
+  cardCollapsed: { ...ENDED, live: F, route: "Other" },
   scroll: { ...KEPT, route: "Host" },
   fold: { ...KEPT, route: "Host" },
   unfoldArrow: { ...KEPT, value: "ABCD/EFGH/IJKL/MNOP", end: ["col-seam", 2], route: "Host" },

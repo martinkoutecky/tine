@@ -2,8 +2,8 @@ import { graphConfig } from "../graphSession";
 import { msg, t } from "../i18n";
 import { formatForBlock, setRaw, setCellProperty, setSchedule, blockPageReadOnly, withUndoUnit, node as docNode } from "../document";
 import { hasTagMember, tagMemberKey } from "../names";
-import { facetsFromDto, facetsOf, parseBody, type Facets, nextMarker, setMarker, cycleMarkerSmart, toggleMarkerLabel, setPriority, propertiesByIdentity, propertyKeyCanCreate } from "../text";
-import { visibleTagsOf } from "../text/parse";
+import { facetsFromDto, facetsOf, parseBody, type Facets, nextMarker, setMarker, cycleMarkerSmart, toggleMarkerLabel, setPriority, propertiesByIdentity, propertyKeyCanCreate, hides, FORM_MANAGED } from "../text";
+import { blockRegions, visibleTagsOf } from "../text/parse";
 import { isRenderHiddenPropertyIdentity } from "../render/block";
 import { leadingMarker } from "../markers";
 import { MARKERS } from "../markers";
@@ -70,14 +70,30 @@ function tagSetHas(f: Facets, tag: string): boolean {
   return hasTagMember(f.tags, tag);
 }
 
-function firstLineTagRange(raw: string, tag: string): [number, number] | null {
-  const key = tagMemberKey(tag);
-  const newline = raw.indexOf("\n");
-  const lineEnd = utf8ByteLength(newline < 0 ? raw : raw.slice(0, newline));
-  for (const [name, range] of visibleTagsOf(parseBody(raw, "md"))) {
-    if (range && range[0] < range[1] && range[1] <= lineEnd && tagMemberKey(name) === key) {
-      return range;
+/** The UTF-16 range of the line a block shows as its title, without its line end: the first line that is no
+ * property, date or drawer row (an empty first line is an empty title). Null when the block has rows only. */
+function titleLine(raw: string): [start: number, end: number] | null {
+  const { property_regions, planning, drawers } = blockRegions(raw);
+  const rows = [...property_regions, ...planning.map((date) => date.line), ...drawers.map((drawer) => drawer.range)];
+  let byte = 0, start = 0;
+  for (const line of raw.split("\n")) {
+    const at = byte;
+    if (!rows.some(([from, to]) => from <= at && at < to) && (start === 0 || line.trim())) {
+      return [start, start + line.replace(/\r$/, "").length];
     }
+    byte += utf8ByteLength(line) + 1;
+    start += line.length + 1;
+  }
+  return null;
+}
+
+function titleTagRange(raw: string, tag: string): [number, number] | null {
+  const key = tagMemberKey(tag), title = titleLine(raw);
+  if (!title) return null;
+  for (const [name, range] of visibleTagsOf(parseBody(raw, "md"))) {
+    if (!range || range[0] >= range[1] || tagMemberKey(name) !== key) continue;
+    const start = utf8ByteToUtf16Offset(raw, range[0]), end = utf8ByteToUtf16Offset(raw, range[1]);
+    if (start >= title[0] && end <= title[1]) return [start, end];
   }
   return null;
 }
@@ -111,19 +127,30 @@ function normalizeFirstLineCut(raw: string, cutAt: number): string {
 }
 
 function removeTagFromRaw(raw: string, tag: string): string | null {
-  const range = firstLineTagRange(raw, tag);
+  const range = titleTagRange(raw, tag);
   if (!range) return null;
-  const [startByte, endByte] = range;
-  const start = utf8ByteToUtf16Offset(raw, startByte);
-  const end = utf8ByteToUtf16Offset(raw, endByte);
-  return normalizeFirstLineCut(raw.slice(0, start) + raw.slice(end), start);
+  const [start, end] = range, at = titleLine(raw)![0];
+  return raw.slice(0, at) + normalizeFirstLineCut(raw.slice(at, start) + raw.slice(end), start - at);
 }
 
-function addTagToRaw(raw: string, tag: string): string {
-  const lineEnd = raw.search(/\r?\n|$/);
-  const first = raw.slice(0, lineEnd).replace(/[ \t]+$/, "");
-  const rest = raw.slice(lineEnd);
-  return `${first}${first ? " " : ""}${tagRef(tag)}${rest}`;
+/** What a block says beside its text: a tag move changes none of it. */
+const rowsOf = ({ marker, priority, headingLevel, scheduled, deadline, properties }: Facets) =>
+  JSON.stringify([marker, priority, headingLevel, scheduled, deadline, properties]);
+
+/** `raw` with the tag at the end of its title, or as a title of its own above a block that has none
+ * (rows only, or a code block). Null when the block would not then show the tag beside what it says now. */
+function addTagToRaw(raw: string, tag: string): string | null {
+  const title = titleLine(raw), ref = tagRef(tag), before = rowsOf(facetsOf(raw, "md"));
+  const text = title && raw.slice(...title).replace(/[ \t]+$/, "");
+  const inTitle = title && `${raw.slice(0, title[0])}${text}${text ? " " : ""}${ref}${raw.slice(title[1])}`;
+  const above = `${ref}${raw.includes("\r\n") ? "\r\n" : "\n"}${raw}`;
+  return [inTitle, above].find((next) => next !== null && titleTagRange(next, tag) && rowsOf(facetsOf(next, "md")) === before) ?? null;
+}
+
+/** Drops the empty first line `addTagToRaw` made for the removed tag: adding the tag again would put it back. */
+function withoutEmptyTitle(raw: string, removed: string): string {
+  const rest = raw.replace(/^\r?\n/, "");
+  return rest !== raw && addTagToRaw(rest, removed) === tagRef(removed) + raw ? rest : raw;
 }
 
 export function fieldIdsForBlocks(ids: readonly string[], opts: { includePage?: boolean } = {}): FieldId[] {
@@ -132,6 +159,7 @@ export function fieldIdsForBlocks(ids: readonly string[], opts: { includePage?: 
 
 const BUILTIN_ORDER: readonly FieldId[] = ["state", "priority", "scheduled", "deadline", "tags"];
 const hiddenByIdentity: Record<string, boolean | undefined> = Object.create(null);
+const isHidden = (identity: string): boolean => hiddenByIdentity[identity] ??= isRenderHiddenPropertyIdentity(identity);
 
 export function observedFieldsInBlock(f: Facets | null): ReadonlyMap<FieldId, FieldId> {
   const fields = new Map<FieldId, FieldId>();
@@ -142,8 +170,7 @@ export function observedFieldsInBlock(f: Facets | null): ReadonlyMap<FieldId, Fi
   if (f.deadline) fields.set("deadline", "deadline");
   if (f.tags.length) fields.set("tags", "tags");
   for (const [identity, [key]] of propertiesByIdentity(f.properties)) {
-    const hidden = hiddenByIdentity[identity] ??= isRenderHiddenPropertyIdentity(identity);
-    if (!hidden) fields.set(`prop:${identity}`, `prop:${key}`);
+    if (!isHidden(identity)) fields.set(`prop:${identity}`, `prop:${key}`);
   }
   return fields;
 }
@@ -200,9 +227,16 @@ export function readField(id: string, field: FieldId, identity = fieldIdentity(f
   return n ? fieldValueFromFacets(facetsOf(n.raw, formatForBlock(id)), field, n.page, identity) : null;
 }
 
+const managed: Record<string, boolean | undefined> = Object.create(null);
+/** A property Tine keeps for itself (`id`, `collapsed`, `logseq.order-list-type`, `tine.*`): the properties form
+ * leaves it to its own control, and a cell shows it and never writes it. All of them are also hidden in the outline. */
+export function isManagedField(field: FieldId): boolean {
+  return field.startsWith("prop:")
+    && (managed[field] ??= isHidden(fieldIdentity(field).slice(5)) && hides(FORM_MANAGED, field.slice(5), []));
+}
 
 export function writeField(id: string, field: FieldId, value: string, refuse = (): false => false): boolean {
-  if (isFormulaField(field)) return refuse();
+  if (isFormulaField(field) || isManagedField(field)) return refuse();
   const n = docNode(id);
   if (!n || blockPageReadOnly(id)) return refuse();
   const trimmed = value.trim();
@@ -278,7 +312,7 @@ export function writeTagDelta(id: string, delta: { add?: string; remove?: string
 
   let raw = n.raw;
   if (remove) {
-    // The first line may carry the same tag more than once — cut until gone
+    // The title may carry the same tag more than once — cut until gone
     // (a single cut would return true while the block still carries the tag;
     // Phase-6 review finding, validated).
     let next = removeTagFromRaw(raw, remove);
@@ -289,7 +323,12 @@ export function writeTagDelta(id: string, delta: { add?: string; remove?: string
     }
   }
 
-  if (add && !tagSetHas(facetsOf(raw, "md"), add)) raw = addTagToRaw(raw, add);
+  if (add && !tagSetHas(facetsOf(raw, "md"), add)) {
+    const tagged = addTagToRaw(raw, add);
+    if (tagged === null) return false;
+    raw = tagged;
+  }
+  if (remove) raw = withoutEmptyTitle(raw, remove);
 
   if (raw !== n.raw) {
     withUndoUnit("sheet:tag-move", [n.page], () => {

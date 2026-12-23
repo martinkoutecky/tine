@@ -17,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - On Windows, a save in a WSL folder no longer fails with "changed before directory sync" because reading the file back changes its creation time there (#1033).
 - The first word typed in Find is faster on pages with many blocks, most of all where blocks have properties.
 - A voice recording now keeps a Stop control while it runs, also when the microphone permission prompt has closed the keyboard, and its link goes into the block where it started even if you have left that block. If you have opened that block again meanwhile, Tine tells you that the recording is saved and adds the link when you leave the block; if the link can no longer go there (the block was deleted, for example), Tine names the saved file ([#1127](https://github.com/martinkoutecky/tine/issues/1127)).
+- Sheets change only what you point at. A card moved to a tag column gets the tag on its title, never inside a property, a date line, a drawer or a code block above it; a card that has only such lines gets the tag on a line of its own above them. A table column named `id`, `collapsed`, `logseq.order-list-type` or `tine.…` shows the value and cannot be edited, because Tine keeps those for itself; until now, typing there replaced the block's own `id`. With several grids, boards or tables under one block, a key or a paste acts on the selected one. A key or paste no longer changes a selected cell whose sheet was folded, closed or removed.
 
 ## [0.10.0-beta.3] - 2026-12-23
 

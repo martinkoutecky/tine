@@ -327,7 +327,7 @@ function SheetGridInner(props: { id: string; depth: number }): JSX.Element {
     const row = rowIds().indexOf(rowId), col = cellId ? blockChildren(rowId).indexOf(cellId) : 0;
     if (row >= 0 && col >= 0) ensureSelectionVisible({ kind: "cell", gridId: props.id, surfaceId, row, col });
   }));
-  onCleanup(registerSheetViewAdapter(props.id, {
+  if (props.depth < MAX_GRID_DEPTH) onCleanup(registerSheetViewAdapter(props.id, {
     reveal: ensureSelectionVisible,
     bounds: () => ({ rows: rowIds().length, cols: rowIds().length ? fullColumnCount() : 0 }),
   }, surfaceId));
