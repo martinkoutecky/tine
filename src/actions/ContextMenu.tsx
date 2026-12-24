@@ -37,6 +37,7 @@ import { copyBlockLink, copyTineLink } from "./blockLinkCopy";
 import type { PageKind } from "../types";
 import { isHTMLElementNode, newResizeObserver, requestFrame, viewportOf, windowOf } from "../windowRealm";
 import { isRtlContext } from "../base/dom";
+import { holdFloating } from "../render";
 
 function reportCopy(write: Promise<void>, okMsg: Msg): void {
   void write.then(() => pushToast(okMsg, "success"))
@@ -99,17 +100,17 @@ export function ContextMenu(): JSX.Element {
   };
   let menuEl: HTMLDivElement | undefined;
   const [place, setPlace] = createSignal<{ left: number; top: number } | null>(null);
-  const [submenuSide, setSubmenuSide] = createSignal<"right" | "left" | "over">("right");
 
   // Viewport-aware placement. The menu opens at the click point, but a tall menu
   // opened low (e.g. "Delete namespace" near the sidebar bottom, GH nit) would
   // spill past the bottom edge and clip its own items out of reach. After it
   // renders, measure it and open UPWARD when there isn't room below (anchoring its
   // bottom at the cursor), and clamp horizontally, so every item stays on-screen.
-  // A menu (or a submenu) taller than the window scrolls instead (`data-tall`,
-  // fitWindow.css). Applies to every menu kind, and again when the window or the
-  // menu changes size. Hidden for the one frame before measurement to avoid a
-  // visible jump.
+  // A menu taller than the window scrolls instead (`data-tall`, fitWindow.css).
+  // Submenus are `position:fixed` flyouts, so they move no row and no scroller
+  // clips them. Applies to every menu kind, and again when the window or the menu
+  // changes size. Hidden for the one frame before measurement to avoid a visible
+  // jump.
   createEffect(() => {
     const cm = contextMenu();
     setPlace(null);
@@ -117,6 +118,8 @@ export function ContextMenu(): JSX.Element {
     const { x, y } = cm;
     let observer: ResizeObserver | null = null;
     let stopResize: (() => void) | undefined;
+    let submenuHolds: (() => void)[] = [];
+    const releaseSubmenus = () => submenuHolds.splice(0).forEach((stop) => stop());
     const apply = () => {
       const el = menuEl;
       if (!el || contextMenu() !== cm) return;
@@ -127,10 +130,7 @@ export function ContextMenu(): JSX.Element {
       const submenus = [...el.querySelectorAll<HTMLElement>(".ctx-submenu-menu")];
       const scrolled = el.scrollTop;
       el.removeAttribute("data-tall");
-      for (const sub of submenus) sub.style.marginTop = "";
-      const room = bottom - 12;
-      const tall = [el, ...submenus].some((part) => part.getBoundingClientRect().height > room);
-      el.toggleAttribute("data-tall", tall);
+      el.toggleAttribute("data-tall", el.getBoundingClientRect().height > bottom - 12);
       el.scrollTop = scrolled;
       const r = el.getBoundingClientRect();
       const placed = placeContextMenu(x, y, r.width, r.height, viewport.width, bottom);
@@ -139,13 +139,11 @@ export function ContextMenu(): JSX.Element {
       // here (GH #471). One side for the whole menu: sibling submenus opening
       // opposite ways would be worse than either.
       const widest = Math.max(0, ...submenus.map((sub) => sub.getBoundingClientRect().width));
-      setSubmenuSide(placeSubmenu(placed.left, r.width, widest, viewport.width, 6, isRtlContext(el)));
-      // A flyout hanging below the window is lifted until it ends inside it.
-      if (!tall) for (const sub of submenus) {
-        const box = sub.getBoundingClientRect();
-        const over = Math.min(box.bottom - (bottom - 6), box.top - 6);
-        if (over > 0) sub.style.marginTop = `${-over / zoom}px`;
-      }
+      const side = placeSubmenu(placed.left, r.width, widest, viewport.width, 6, isRtlContext(el));
+      el.dataset.submenuSide = side;
+      releaseSubmenus();
+      submenuHolds = submenus.map((sub) =>
+        holdFloating(sub, { anchor: sub.parentElement!, beside: side === "over" ? "below" : side }));
     };
     requestFrame(menuEl, () => {
       const el = menuEl;
@@ -163,6 +161,7 @@ export function ContextMenu(): JSX.Element {
     onCleanup(() => {
       observer?.disconnect();
       stopResize?.();
+      releaseSubmenus();
     });
   });
   createEffect(() => {
@@ -189,7 +188,6 @@ export function ContextMenu(): JSX.Element {
           <div
             ref={menuEl}
             class="ctx-menu"
-            data-submenu-side={submenuSide()}
             role={m().kind === "page" ? "menu" : undefined}
             aria-label={m().kind === "page" ? t("context-menu-ui-page-actions") : undefined}
             style={{

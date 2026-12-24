@@ -1,8 +1,10 @@
 // Real-layout check (GH #1140, #1056): in a small window every control of a
-// dialog or menu can be scrolled to and pressed. Loads the app's own
-// stylesheets, in the app's order, over static markup of each kind of surface.
+// dialog or menu can be scrolled to and pressed. First the app's own
+// stylesheets, in the app's order, over static markup of each kind of surface;
+// then the app itself (browser mock) for what a script places.
 // Usage: node scripts/check-fit-window.mjs
 import { chromium } from "playwright";
+import { createServer } from "vite";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -59,6 +61,7 @@ try {
     }
     await page.close();
   }
+  await checkApp();
 } finally {
   await browser.close();
 }
@@ -67,3 +70,105 @@ if (failures.length) {
   process.exit(1);
 }
 console.log("Every dialog and menu control is reachable at every size.");
+
+async function checkApp() {
+  const server = await createServer({ root, configFile: path.join(root, "vite.config.ts"), logLevel: "error",
+    server: { port: 5263, strictPort: true, fs: { allow: [root, fs.realpathSync(path.join(root, "node_modules"))] } } });
+  await server.listen();
+  const expect = (ok, what, got) => { if (!ok) failures.push(`${what}: ${JSON.stringify(got)}`); };
+  const scenario = async (name, options, run) => {
+    const context = await browser.newContext(options);
+    try {
+      const page = await context.newPage();
+      if (name === "keyboard") await page.addInitScript(() => {
+        // An iOS-style keyboard: the window keeps its size, the visual viewport shrinks.
+        const view = Object.assign(new EventTarget(), { width: 390, height: 812, offsetTop: 0, offsetLeft: 0, scale: 1 });
+        Object.defineProperty(window, "visualViewport", { value: view });
+        window.keyboard = (height) => { view.height = 812 - height; view.dispatchEvent(new Event("resize")); };
+      });
+      await page.goto(`http://localhost:5263/${name === "capture" ? "capture.html" : ""}`);
+      await page.waitForSelector("[data-block-id]", { timeout: 60000 });
+      await page.waitForTimeout(500);
+      await run(page);
+    } catch (error) {
+      failures.push(`${name}: ${String(error).split("\n")[0]}`);
+    } finally {
+      await context.close();
+    }
+  };
+  // Calls the app's own opener on its first block (or the first with children).
+  const openOn = async (page, what, at) => {
+    await page.evaluate(async ([what, at]) => {
+      const ui = await import("/src/ui.ts");
+      const own = (await import("/src/document/index.ts")).node;
+      const first = document.querySelector("[data-block-id]").getAttribute("data-block-id");
+      const parent = document.querySelector(".ls-block[data-block-id]:has(.block-children [data-block-id])");
+      if (what === "menu") ui.openContextMenu(at.x, at.y, parent?.getAttribute("data-block-id") ?? first);
+      if (what === "props") ui.openPageProps(own(first).page, at.x, at.y);
+      if (what === "date") ui.openDatePicker(first, "scheduled", at.x, at.y);
+      if (what === "formula") ui.openFormulaEditor({ mode: "add", ownerId: first, x: at.x, y: at.y, expr: at.expr ?? "", formulas: [], fields: ["state", "priority"] });
+    }, [what, at]);
+    await page.waitForTimeout(400);
+  };
+  const box = (page, selector) => page.locator(selector).first().evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return { top: r.top, bottom: r.bottom, height: r.height, scroll: el.scrollHeight, client: el.clientHeight };
+  });
+  try {
+    await scenario("properties", { viewport: { width: 1280, height: 800 } }, async (page) => {
+      await openOn(page, "props", { x: 300, y: 420 });
+      const panel = await box(page, ".page-props-panel");
+      expect(panel.scroll <= panel.client + 1 && panel.bottom <= 800, "properties opened low are lifted whole", panel);
+    });
+    await scenario("keyboard", { viewport: { width: 390, height: 812 } }, async (page) => {
+      await openOn(page, "formula", { x: 20, y: 500 });
+      await page.evaluate(() => window.keyboard(336));
+      await page.waitForTimeout(300);
+      const form = await box(page, ".formula-editor");
+      expect(form.height >= 300 && form.bottom <= 812 - 336, "formula editor stands above the keyboard", form);
+    });
+    await scenario("picker", { viewport: { width: 1280, height: 800 } }, async (page) => {
+      await openOn(page, "formula", { x: 100, y: 20, expr: "state" });
+      await page.locator(".formula-builder-value-wrap > button").first().click();
+      await page.waitForTimeout(300);
+      const free = await page.locator(".formula-builder-picker").evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(r.left + 20, r.bottom - 8));
+      });
+      expect(free, "a value picker is not clipped by the formula editor", free);
+    });
+    await scenario("capture", { viewport: { width: 640, height: 360 } }, async (page) => {
+      await openOn(page, "date", { x: 40, y: 80 });
+      const style = await page.locator(".date-picker").evaluate((el) => [getComputedStyle(el).maxHeight, getComputedStyle(el).overflowY]);
+      expect(style[0] !== "none" && style[1] === "auto", "Quick Capture's date picker is capped and scrolls", style);
+    });
+    for (const height of [660, 700, 740, 780]) {
+      await scenario("tap", { viewport: { width: 330, height }, hasTouch: true, isMobile: true }, async (page) => {
+        await openOn(page, "menu", { x: 80, y: 300 });
+        const row = page.locator(".ctx-submenu", { hasText: "Show children as" }).last();
+        await row.evaluate((el) => el.scrollIntoView({ block: "nearest" }));
+        const at = await row.boundingBox();
+        await page.touchscreen.tap(at.x + 40, at.y + at.height / 2);
+        await page.waitForTimeout(400);
+        const open = await page.locator(".ctx-menu").count();
+        expect(open === 1, `330x${height}: one tap on a submenu row runs none of its entries`, open);
+      });
+    }
+    for (const [width, height] of [[844, 390], [390, 660]]) {
+      await scenario("hover", { viewport: { width, height } }, async (page) => {
+        await openOn(page, "menu", { x: 200, y: 100 });
+        const tops = () => page.locator(".ctx-menu > *").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+        const row = page.locator(".ctx-submenu").first();
+        await row.evaluate((el) => el.scrollIntoView({ block: "center" }));
+        await page.waitForTimeout(200);
+        const before = await tops();
+        await row.hover({ position: { x: 20, y: 8 } });
+        await page.waitForTimeout(300);
+        const after = await tops();
+        expect(before.join() === after.join(), `${width}x${height}: opening a submenu moves no row`, { before, after });
+      });
+    }
+  } finally {
+    await server.close();
+  }
+}

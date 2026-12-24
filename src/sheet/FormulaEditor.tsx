@@ -7,6 +7,7 @@ import { astToExpr, encodeFormulaExpr, formulaNameValid, parseFormula, type Ast,
 import { registerTransientLayer } from "../actions";
 import { refuseStaleWrite } from "../binding";
 import { useOwnerWindow } from "../windowRealm";
+import { holdFloating } from "../render";
 
 // Deferred catalog messages; property getters resolve in the consuming computation.
 const UI_MESSAGES = {
@@ -231,7 +232,6 @@ function FormulaEditorPopup(props: { target: FormulaEditorTarget }): JSX.Element
   const [rawMode, setRawMode] = createSignal(initialParsed == null);
   const ownerWindow = typeof window !== "undefined" ? useOwnerWindow() : undefined;
   const [winW, setWinW] = createSignal(ownerWindow ? ownerWindow.innerWidth : 1280);
-  const [winH, setWinH] = createSignal(ownerWindow ? ownerWindow.innerHeight : 800);
   let firstInput: HTMLInputElement | HTMLTextAreaElement | undefined;
   let textarea: HTMLTextAreaElement | undefined;
 
@@ -273,7 +273,6 @@ function FormulaEditorPopup(props: { target: FormulaEditorTarget }): JSX.Element
     return `${" ".repeat(col)}^`;
   };
   const left = () => Math.max(4, Math.min(props.target.x, winW() - 460));
-  const top = () => Math.max(4, Math.min(props.target.y, winH() - 380));
   const ast = () => {
     const parsed = parseResult();
     return parsed.ok ? parsed.ast : null;
@@ -322,9 +321,10 @@ function FormulaEditorPopup(props: { target: FormulaEditorTarget }): JSX.Element
   onMount(() => {
     queueMicrotask(() => firstInput?.focus());
     if (!ownerWindow) return;
+    // At the click, but with a form's usual room below it, so it does not jump as it grows.
+    onCleanup(holdFloating(root!, { y: props.target.y, least: 380 }));
     const onResize = () => {
       setWinW(ownerWindow.innerWidth);
-      setWinH(ownerWindow.innerHeight);
     };
     ownerWindow.addEventListener("resize", onResize);
     onCleanup(() => {
@@ -344,7 +344,7 @@ function FormulaEditorPopup(props: { target: FormulaEditorTarget }): JSX.Element
       <form
         ref={root}
         class="formula-editor"
-        style={{ left: `${left()}px`, top: `${top()}px`, "max-height": `calc(var(--fit-height) - ${top()}px - 4px)` }}
+        style={{ left: `${left()}px` }}
         onClick={(e) => e.stopPropagation()}
         onSubmit={(e) => {
           e.preventDefault();
@@ -702,8 +702,11 @@ function ValuePicker(props: {
   rootRef: (element: HTMLDivElement) => void;
   onCommit: (ast: Ast) => void;
 }): JSX.Element {
+  let el!: HTMLDivElement;
+  // Against its chip but outside the form's flow: the form scrolls in a short window and would clip it.
+  onMount(() => onCleanup(holdFloating(el, { anchor: el.parentElement!, beside: "below" })));
   return (
-    <div ref={props.rootRef} class="qb-picker formula-builder-picker" onClick={(e) => e.stopPropagation()}>
+    <div ref={(element) => { el = element; props.rootRef(element); }} class="qb-picker formula-builder-picker" onClick={(e) => e.stopPropagation()}>
       <div class="qb-picker-title">{t("formula-field")}</div>
       <For each={props.fields}>
         {(field) => (

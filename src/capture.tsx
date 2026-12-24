@@ -56,6 +56,8 @@ import "@fontsource-variable/noto-emoji/wght.css";
 import { installEditableEmojiPlatform } from "./editableEmoji";
 import "./styles/editableEmoji.css";
 import "./styles/app.css";
+// Last of the shared sheets in main.tsx too: app.css reads its `--fit-height`.
+import "./styles/fitWindow.css";
 import "./styles/capture.css";
 import { endCaptureShow } from "./captureShow";
 

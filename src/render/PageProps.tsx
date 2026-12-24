@@ -1,7 +1,7 @@
 import { dismissTopTransient, registerTransientLayer } from "../actions";
 import { imeOwnsKey } from "../base/shortcutKey";
 import { msg, t } from "../i18n";
-import { For, Show, createComputed, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, type JSX } from "solid-js";
+import { For, Show, createComputed, createEffect, createMemo, onCleanup, onMount, untrack, type JSX } from "solid-js";
 import { createStore } from "solid-js/store";
 import { pagePropsPanel, closePageProps, type PropsPanelScope } from "../ui";
 import {
@@ -15,6 +15,7 @@ import { bindingCurrent, type Binding } from "../binding";
 import { pushToast } from "../toasts";
 import "../styles/props-panel.css";
 import { viewportOf } from "../windowRealm";
+import { holdFloating } from "./popoverFit";
 
 // Properties panel: labelled fields for the properties of a page's pre-block or
 // of one block. Every field reads the current value and writes back through the
@@ -137,11 +138,7 @@ function Panel(props: { panel: PropsPanel; scope: PropsPanelScope; x: number; y:
   onCleanup(pinPageWhileDrafting(() => null, untaken));
   const viewport = typeof window !== "undefined" ? viewportOf() : { width: 1280, height: 800 };
   const w = viewport.width;
-  const h = viewport.height;
   const left = Math.max(8, Math.min(props.x, w - 332));
-  // Anchor at the click, then once mounted lift the panel up by its measured
-  // height so its full content stays on-screen — no scrollbar for normal content.
-  const [top, setTop] = createSignal(Math.max(8, Math.min(props.y, h - 380)));
   let el: HTMLDivElement | undefined;
   createEffect(() => {
     const unregister = registerTransientLayer({ id: "page-properties", root: () => el ?? null, dismiss: (reason) => {
@@ -151,7 +148,8 @@ function Panel(props: { panel: PropsPanel; scope: PropsPanelScope; x: number; y:
     } });
     onCleanup(unregister);
   });
-  onMount(() => setTop(Math.max(8, Math.min(props.y, h - (el?.offsetHeight ?? 380) - 8))));
+  // At the click, lifted by its measured height so its full content stays on-screen.
+  onMount(() => onCleanup(holdFloating(el!, { y: props.y })));
   // Keyed by the KEY SET: an unrelated store change (reload, save) must not
   // remount the fields and discard what the user is halfway through typing.
   const format = props.scope.kind === "page" ? (loadedPage(props.scope.name)?.format ?? "md") : formatForBlock(props.scope.id);
@@ -246,7 +244,7 @@ function Panel(props: { panel: PropsPanel; scope: PropsPanelScope; x: number; y:
         leave();
       }}
     >
-      <div ref={el} class="page-props-panel" style={{ left: `${left}px`, top: `${top()}px`, "max-height": `calc(var(--fit-height) - ${top()}px - 8px)` }} onClick={(e) => e.stopPropagation()}>
+      <div ref={el} class="page-props-panel" style={{ left: `${left}px` }} onClick={(e) => e.stopPropagation()}>
         <div class="pp-head">
           {heading().title} <span class="pp-page">{heading().subject}</span>
         </div>

@@ -44,21 +44,12 @@
   .pdf-settings-menu { max-height: calc(100% - 76px); }
 }
 
-/* A context menu taller than the window scrolls. A scroller clips what hangs out of it, so its submenus
-   then open in place (ContextMenu sets `data-tall`; otherwise submenus stay flyouts). */
+/* A context menu taller than the window scrolls (ContextMenu sets `data-tall`). */
 .ctx-menu[data-tall] {
   max-height: calc(var(--fit-height) - 12px);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-.ctx-menu[data-tall] .ctx-submenu-menu {
-  display: none;
-  position: static;
-  margin-top: 4px;
-  box-shadow: none;
-}
-.ctx-menu[data-tall] .ctx-submenu:hover > .ctx-submenu-menu,
-.ctx-menu[data-tall] .ctx-submenu:focus-within > .ctx-submenu-menu { display: block; }
 
 /* The wide query sheet is not a scroller (its row menus hang out of it). In a short window it has to be. */
 @media (min-width: 601px) and (max-height: 600px) {

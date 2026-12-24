@@ -6,6 +6,8 @@ import { closeContextMenu, openContextMenu } from "../ui";
 import { resetStore } from "../document";
 import { setDoc } from "../document/model";
 import { installKeyboardInset } from "../systemInsets";
+import { holdFloating } from "../render";
+import { readFileSync } from "node:fs";
 
 // GH #1140: a menu taller than the window must scroll; GH #1056: an iOS
 // keyboard hides part of the window without shrinking it.
@@ -53,4 +55,44 @@ it("publishes what an overlaid keyboard hides, and nothing where the window shri
   view.scale = 2;
   view.dispatchEvent(new Event("resize"));
   expect(root.style.getPropertyValue("--keyboard-inset")).toBe("0px");
+});
+
+function box(rect: Partial<DOMRect>, size: { width: number; height: number }): HTMLElement {
+  const el = document.body.appendChild(document.createElement("div"));
+  vi.spyOn(el, "getBoundingClientRect").mockReturnValue({ left: 0, top: 0, right: 0, bottom: 0, ...rect } as DOMRect);
+  Object.defineProperties(el, { offsetWidth: { value: size.width }, offsetHeight: { value: size.height } });
+  return el;
+}
+
+it("lifts a popup opened at a point by its measured height, again when a keyboard takes the window", () => {
+  const view = Object.assign(new EventTarget(), { width: 1024, height: 768, offsetTop: 0, offsetLeft: 0, scale: 1 });
+  const before = window.visualViewport;
+  Object.defineProperty(window, "visualViewport", { configurable: true, value: view });
+  const popup = box({}, { width: 300, height: 400 });
+  const stop = holdFloating(popup, { y: 500 });
+  expect(popup.style.top).toBe("360px");
+  view.height = 450;
+  view.dispatchEvent(new Event("resize"));
+  expect(popup.style.top).toBe("42px");
+  stop();
+  Object.defineProperty(window, "visualViewport", { configurable: true, value: before });
+});
+
+it("puts a list below or above its row and never across it, clamped when neither side holds it", () => {
+  const low = box({ left: 50, top: 700, bottom: 730 }, { width: 200, height: 0 });
+  const list = box({}, { width: 180, height: 120 });
+  holdFloating(list, { anchor: low, beside: "below" })();
+  expect([list.style.top, list.style.bottom, list.style.maxHeight]).toEqual(["auto", `${window.innerHeight - 700}px`, ""]);
+  const middle = box({ left: 50, top: 370, bottom: 400 }, { width: 200, height: 0 });
+  const long = box({}, { width: 180, height: 900 });
+  holdFloating(long, { anchor: middle, beside: "below" })();
+  expect(long.style.bottom).toBe(`${window.innerHeight - 370}px`);
+  expect(parseInt(long.style.maxHeight)).toBeLessThanOrEqual(370);
+});
+
+it("loads the sheet that defines the fit height in every window that loads the app's styles", () => {
+  for (const entry of ["src/main.tsx", "src/capture.tsx"]) {
+    const source = readFileSync(entry, "utf8");
+    expect(source.indexOf('import "./styles/fitWindow.css"'), entry).toBeGreaterThan(source.indexOf('import "./styles/app.css"'));
+  }
 });

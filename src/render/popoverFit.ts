@@ -111,6 +111,63 @@ export function floatingPosition(el: Element, anchor: { left: number; top: numbe
   return { ...style, room };
 }
 
+/** Stand `piece`, a `position:fixed` box whose stylesheet cap depends only on the window, where all of it can be
+ *  reached, and keep it there as it, the window, the keyboard or a scroller changes. Returns the stop.
+ *  `{y, least}`: a popup opened at a point (viewport px); only `top` is set: at `y`, lifted until the box, or
+ *  `least` CSS px if it is shorter, ends above the window's visible bottom.
+ *  `{anchor, beside}`: a list hanging off a row or button. "below" goes under the anchor or above it, never
+ *  across it; "left"/"right" stands at that side, lifted to fit. It is clamped, and scrolls, when short of room. */
+export function holdFloating(piece: HTMLElement,
+  at: { y: number; least?: number } | { anchor: Element; beside: "below" | "left" | "right" }): () => void {
+  const place = () => {
+    const zoom = cssInterfaceZoom();
+    const view = visibleBounds(piece);
+    if ("y" in at) {
+      const top = (viewportOf(piece).visual?.offsetTop ?? 0) / zoom + EDGE;
+      const lifted = view.bottom / zoom - Math.max(piece.offsetHeight + EDGE, at.least ?? 0);
+      piece.style.top = `${Math.max(top, Math.min(at.y / zoom, lifted))}px`;
+      return;
+    }
+    // Measured at its natural height; taking the clamp off would otherwise reset the box's own scroll.
+    const scrolled = piece.scrollTop;
+    piece.style.maxHeight = "";
+    const width = piece.offsetWidth, height = piece.offsetHeight;
+    const box = at.anchor.getBoundingClientRect();
+    let room: number | null;
+    if (at.beside === "below") {
+      const left = isRtlContext(piece) ? box.right - width * zoom : box.left;
+      const spot = floatingPosition(at.anchor, { left, top: box.top, bottom: box.bottom },
+        { width, height, gap: 0, tight: "scroll" });
+      Object.assign(piece.style, { left: spot.left, top: spot.top ?? "auto", bottom: spot.bottom ?? "auto" });
+      room = spot.room;
+    } else {
+      const floor = view.bottom - 6;
+      room = Math.floor((floor - 6) / zoom);
+      const top = Math.max(6, Math.min(box.top - 4 * zoom, floor - Math.min(height, room) * zoom));
+      const left = at.beside === "right" ? box.right : box.left - width * zoom;
+      Object.assign(piece.style, { left: `${left / zoom}px`, top: `${top / zoom}px`, bottom: "auto" });
+    }
+    if (room !== null && room < height) piece.style.maxHeight = `${room}px`;
+    piece.scrollTop = scrolled;
+  };
+  const moved = (event: Event) => { if (!piece.contains(event.target as Node)) place(); };
+  const win = windowOf(piece);
+  win.addEventListener("resize", place);
+  win.addEventListener("scroll", moved, true);
+  win.visualViewport?.addEventListener("resize", place);
+  win.visualViewport?.addEventListener("scroll", place);
+  const observer = newResizeObserver(piece, place);
+  observer?.observe(piece);
+  place();
+  return () => {
+    observer?.disconnect();
+    win.removeEventListener("resize", place);
+    win.removeEventListener("scroll", moved, true);
+    win.visualViewport?.removeEventListener("resize", place);
+    win.visualViewport?.removeEventListener("scroll", place);
+  };
+}
+
 /** Place a hover tooltip, an absolute child of its anchor, so the window and the scrollers around it show it
  *  whole. Being a child it follows the anchor afterwards. A hidden tooltip (no size) is left alone. */
 export function fitTooltip(tip: HTMLElement): void {
