@@ -490,7 +490,7 @@ export function closeInPageFind(opts: { restoreFocus?: boolean } = {}) {
   }
   queueMicrotask(() => {
     if (target?.isConnected) target.focus?.({ preventScroll: true });
-    // The editor was drawn again, or the user moved on: back to whichever editor is open now.
+    // The editor was drawn again, or the user moved on: to whichever editor is open now, if any.
     else editor?.(acted);
     setPreserveEditorBlur(false);
   });

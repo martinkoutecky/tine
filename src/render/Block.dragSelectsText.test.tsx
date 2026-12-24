@@ -2,14 +2,18 @@ import { EditorView } from "@codemirror/view";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { For } from "solid-js";
 import { render } from "solid-js/web";
-import { maybeEditorIn, type EditorDriver } from "../tests/editorDriver";
+import { editorsIn, maybeEditorIn, type EditorDriver } from "../tests/editorDriver";
 import { onBothEditors } from "../tests/editorKind";
 import { editingId, endEdit, startEditing } from "../document/editorController";
 import { initParser } from "../text/parse";
-import { loadedPage, resetStore } from "../document";
+import { insertOutlineAfter, loadedPage, resetStore, setRaw } from "../document";
+import { clearSelection, selectedIds } from "../actions/selection";
+import { replaceActiveInPageFindMatch } from "../inpageReplace";
+import { resetPaneLayoutToSingle } from "../navigation/panes";
 import { renderedClickOffset } from "./renderedSelection";
 import { loadSingle } from "../document/workingSet";
-import { closeInPageFind, openInPageFind } from "../inpageFind";
+import { closeInPageFind, inPageFindMatches, openInPageFind, setInPageFindQuery } from "../inpageFind";
+import type { PaneSnapshot } from "../navigation/router";
 import type { PageDto } from "../types";
 import { Block } from "./BlockView";
 
@@ -32,6 +36,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  setInPageFindQuery("");
   closeInPageFind({ restoreFocus: false });
   endEdit("page-navigation");
   resetStore();
@@ -67,6 +72,24 @@ const mouse = (type: string, x: number) =>
 
 function selected(editor: EditorDriver): [number, number] {
   return editor.selection() as [number, number];
+}
+
+const pageSnapshot: PaneSnapshot = { tabs: [{ history: [{ kind: "page", name: page.name, pageKind: "page" }], pos: 0, pinned: false }], activeIndex: 0 };
+
+const under = (element: Element) => {
+  (document as Document & { elementFromPoint: () => Element | null }).elementFromPoint = () => element;
+};
+/** Press a block's rendered text near its end and hold; returns the row the pointer is over. */
+function drag(host: HTMLElement, id: string) {
+  const row = host.querySelector<HTMLElement>(`[data-block-id="${id}"]`)!;
+  row.querySelector(".block-content")!.dispatchEvent(mouse("mousedown", 90));
+  under(row);
+  return row;
+}
+function replaceWithFind(word: string, by: string) {
+  setInPageFindQuery(word);
+  expect(inPageFindMatches().length).toBe(1);
+  expect(replaceActiveInPageFindMatch(by).replaced).toBe(1);
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -206,22 +229,152 @@ onBothEditors(() => {
     }
   });
 
-  it("opens the editor again when the whole row that was clicked is redrawn", async () => {
+  it("opens no editor on closing Find when the clicked row, drawn twice, was drawn again", async () => {
+    loadSingle(page);
+    const first = [mount(), mount()];
+    press(first[0].host, "drag-text");
+    maybeEditorIn(first[0].host)!.select(3);
+    openInPageFind();
+    first.forEach((view) => view.dispose());
+    const second = [mount(), mount()];
+    try {
+      closeInPageFind();
+      await settle();
+      expect(editorsIn(document.body)).toEqual([]);
+    } finally {
+      second.forEach((view) => view.dispose());
+    }
+  });
+
+  it("keeps the redrawn editor's own caret after Find replaced a word in its block", async () => {
+    resetPaneLayoutToSingle(pageSnapshot);
     loadSingle(page);
     const first = mount();
-    press(first.host, "drag-text");
-    maybeEditorIn(first.host)!.select(3);
+    startEditing("drag-text", 9);
+    maybeEditorIn(first.host)!.select(6, 9);
     openInPageFind();
     first.dispose();
     const second = mount();
     try {
-      closeInPageFind();
+      await settle();
+      replaceWithFind("Caret", "A much longer word");
       await settle();
       const editor = maybeEditorIn(second.host)!;
+      const kept = selected(editor);
+      closeInPageFind();
+      await settle();
       expect(document.activeElement).toBe(editor.element);
-      expect(selected(editor)).toEqual([3, 3]);
+      expect(selected(editor)).toEqual(kept);
     } finally {
       second.dispose();
+    }
+  });
+
+  it("opens no editor after Find replaced a word in a clicked row that was drawn again", async () => {
+    resetPaneLayoutToSingle(pageSnapshot);
+    loadSingle(page);
+    const first = mount();
+    press(first.host, "drag-text");
+    maybeEditorIn(first.host)!.select(6, 9);
+    openInPageFind();
+    first.dispose();
+    replaceWithFind("Caret", "A much longer word");
+    const second = mount();
+    try {
+      closeInPageFind();
+      await settle();
+      expect(editorsIn(second.host)).toEqual([]);
+    } finally {
+      second.dispose();
+    }
+  });
+
+  it("selects what the last move showed, wherever and over whatever the button is released", () => {
+    loadSingle(page);
+    const { host, dispose } = mount();
+    try {
+      drag(host, "drag-text");
+      document.dispatchEvent(mouse("mousemove", 30));
+      // The selection moved the text under the pointer (markup shown): the same point is now another offset.
+      vi.mocked(EditorView.prototype.posAtCoords).mockImplementation(() => 5 as never);
+      document.dispatchEvent(mouse("mouseup", 30));
+      expect(selected(maybeEditorIn(host)!)).toEqual([3, 9]);
+    } finally {
+      dispose();
+    }
+  });
+
+  it("selects nothing on release over a row the last move did not reach", () => {
+    loadSingle(page);
+    const { host, dispose } = mount();
+    try {
+      drag(host, "drag-text");
+      document.dispatchEvent(mouse("mousemove", 30));
+      under(host.querySelector('[data-block-id="other-text"]')!);
+      document.dispatchEvent(mouse("mouseup", 10));
+      expect(selectedIds()).toEqual([]);
+      expect(selected(maybeEditorIn(host)!)).toEqual([3, 9]);
+    } finally {
+      dispose();
+    }
+  });
+
+  it("leaves a block selection alone on release, also one cancelled or overtaken by a newcomer", () => {
+    loadSingle(page);
+    const { host, dispose } = mount();
+    try {
+      const other = host.querySelector('[data-block-id="other-text"]')!;
+      drag(host, "drag-text");
+      under(other);
+      document.dispatchEvent(mouse("mousemove", 30));
+      expect(selectedIds()).toEqual(["drag-text", "other-text"]);
+      clearSelection(); // Escape
+      document.dispatchEvent(mouse("mouseup", 30));
+      expect(selectedIds()).toEqual([]);
+
+      drag(host, "drag-text");
+      under(other);
+      document.dispatchEvent(mouse("mousemove", 30));
+      const arrived = insertOutlineAfter("drag-text", [{ raw: "Arrived", children: [] }])!;
+      under(host.querySelector('[data-block-id="other-text"]')!);
+      document.dispatchEvent(mouse("mouseup", 30));
+      expect(selectedIds()).not.toContain(arrived);
+    } finally {
+      dispose();
+    }
+  });
+
+  it("ends the drag when the block's text changes while the button is held", () => {
+    loadSingle(page);
+    const { host, dispose } = mount();
+    try {
+      drag(host, "drag-text");
+      document.dispatchEvent(mouse("mousemove", 30));
+      const editor = maybeEditorIn(host)!;
+      editor.type("X");
+      const typed = selected(editor);
+      document.dispatchEvent(mouse("mousemove", 10));
+      document.dispatchEvent(mouse("mouseup", 10));
+      expect(selected(editor)).toEqual(typed);
+    } finally {
+      dispose();
+    }
+  });
+
+  it("ends a block drag when the pressed block's text changes while the button is held", () => {
+    loadSingle(page);
+    const { host, dispose } = mount();
+    try {
+      drag(host, "drag-text");
+      under(host.querySelector('[data-block-id="other-text"]')!);
+      document.dispatchEvent(mouse("mousemove", 30));
+      setRaw("drag-text", "Synced");
+      under(host.querySelector('[data-block-id="code-text"]')!);
+      document.dispatchEvent(mouse("mousemove", 10));
+      document.dispatchEvent(mouse("mouseup", 10));
+      expect(selectedIds()).toEqual(["drag-text", "other-text"]);
+    } finally {
+      dispose();
     }
   });
 

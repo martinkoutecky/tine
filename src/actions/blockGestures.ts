@@ -216,6 +216,8 @@ export function beginEditGesture(
   // edit before mouseup exactly like OG's mousedown path.
   e.preventDefault();
   startEditing(g.blockId, g.offset, g.owner);
+  // What the gesture holds (the anchor, the rows) was chosen on this text: a change of it ends the drag.
+  let text = docNode(g.blockId)?.raw;
   // The gesture's own window: listeners and hit tests follow the pointer's document.
   const doc = documentOf(e);
   // Edge autoscroll (GH #731): this press was preventDefault-ed, so there is no
@@ -224,6 +226,7 @@ export function beginEditGesture(
   // under a still pointer.
   let autoscroll: EdgeAutoscroll | null = null;
   const step = (px: number, py: number) => {
+    if (docNode(g.blockId)?.raw !== text) return stop();
     const row = rowAtPoint(doc, px, py);
     const over = row?.getAttribute("data-block-id") ?? null;
     const overSelection = startHost && row !== startRow && startRow?.contains(row) ? null : rowHostOf(row)?.id ?? over;
@@ -244,12 +247,13 @@ export function beginEditGesture(
       // the gesture (never de-escalate — flipping modes mid-drag is jarring).
       g.escalated = true;
       endEdit("select-block");
+      text = docNode(g.blockId)?.raw; // as the closed editor left it
       doc.getSelection()?.removeAllRanges();
       selectAtPosition(anchor);
       extendSelectionTo(overSelection, anchor.scope);
     }
   };
-  // The threshold tells a drag from a click; once it is a drag, every point counts, back at the press too.
+  // The threshold tells a drag from a click; once it is a drag, every move counts, back at the press too.
   let dragging = false;
   const onMove = (ev: MouseEvent) => {
     if (!dragging && !movedPastOutlinePress(ev, g.startX, g.startY)) return;
@@ -260,12 +264,12 @@ export function beginEditGesture(
     const hit = autoscroll.update(ev.clientX, ev.clientY, undefined, g.escalated ? EDGE_ZONE_PX : PRESS_ZONE_PX);
     step(hit.x, hit.y);
   };
-  const onUp = (ev: MouseEvent) => {
+  // The release selects nothing: what stands is what the last move showed.
+  const stop = () => {
     doc.removeEventListener("mousemove", onMove, true);
-    doc.removeEventListener("mouseup", onUp, true);
+    doc.removeEventListener("mouseup", stop, true);
     autoscroll?.stop();
-    if (dragging) step(ev.clientX, ev.clientY); // the release point may be past the last move
   };
   doc.addEventListener("mousemove", onMove, true);
-  doc.addEventListener("mouseup", onUp, true);
+  doc.addEventListener("mouseup", stop, true);
 }

@@ -3,6 +3,7 @@ import { batch, createComputed, createRoot, createSignal, untrack } from "solid-
 import { ChangeKeyRegistry } from "../changeKeyRegistry";
 import { renderedBlocks, revealEditingBlock } from "../modeHooks";
 import { clearOnBindingInvalidated } from "../binding";
+import { node } from "./model";
 import type { EditorFocusMissed } from "../interface/ipc.gen";
 
 // Where to put the caret when a block starts editing. Either a concrete offset
@@ -215,20 +216,18 @@ export function captureHistoryEditorContext(): HistoryEditorContext | null {
 }
 
 /** For something that borrows the keyboard from the editor (Find): call it before, and the result
- *  to give the keyboard back to whichever editor is open then. The selection held now is put back,
- *  also into an editor drawn again since, only if nothing newer happened: no edit request, and
- *  `userActed` false (the caller watches for input outside itself). Otherwise the open editor keeps
- *  the selection it has. */
+ *  to give the keyboard back to whichever editor is open then; it opens none. The selection held now
+ *  is put back, also into an editor drawn again since, only if the block's text is the same and
+ *  nothing newer happened: no edit request, and `userActed` false (the caller watches for input
+ *  outside itself). Otherwise the open editor keeps the selection it has. */
 export function holdEditorPlace(): ((userActed: boolean) => void) | null {
   const place = captureHistoryEditorContext();
   if (!place) return null;
   const unasked = captureEditIntent();
+  const text = node(place.blockId)?.raw;
   return (userActed) => {
-    const same = !userActed && unasked();
-    const target = openEditorTarget();
-    if (target) target.focus?.(same ? place : undefined);
-    // Its whole row was redrawn, so no occurrence answers to the old owner: open it on the surface.
-    else if (same) restoreHistoryEditorContext(place, place.selectionEnd);
+    const same = !userActed && unasked() && node(place.blockId)?.raw === text;
+    openEditorTarget()?.focus?.(same ? place : undefined);
   };
 }
 
