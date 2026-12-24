@@ -326,6 +326,8 @@ describe("writeTagDelta", () => {
   });
 
   it.each([
+    ["SCHEDULED: <2026-12-24 Thu> DEADLINE: <2026-12-31 Thu>", { add: "new" }],
+    ["DEADLINE: <2026-12-31 Thu> SCHEDULED: <2026-12-24 Thu>\nbody", { add: "new" }],
     ["TODO #old\nbody", { remove: "old" }],
     ["DONE\nCall Bob", { add: "new" }],
     ["> quoted", { add: "new" }],
