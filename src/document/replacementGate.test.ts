@@ -127,16 +127,17 @@ describe("a same-file reload while a block is open in the editor", () => {
     await vi.waitFor(() => expect(backend().pageOpen).toHaveBeenCalled());
     await new Promise((resolve) => setTimeout(resolve, 0));
   };
-  /** The host's push of P's disk text, as the native host mails it. */
-  const pushed = (raws: string[]) => {
+  /** The host's push of P's disk text, as the native host mails it: a block that is still there comes under its key. */
+  const pushed = (raws: string[], kept: Record<number, string> = {}) => {
     const dto = page("P", raws);
+    for (const [at, key] of Object.entries(kept)) dto.blocks[Number(at)].id = key;
     host.deliver({ key: dto.id, answer: null, page: mailPage(++version, dto) });
   };
   const editingRaw = () => { const id = editingId(); return id ? doc.byId[id]?.raw : null; };
 
   it("applies an external change (host mail) and reopens the editor at the same outline position", async () => {
     await open(["a", "b"], 1);
-    pushed(["a", "b on disk"]);
+    pushed(["a", "b on disk"], { 0: loadedPage("P")!.roots[0] });
     expect(raws("P")).toEqual(["a", "b on disk"]);
     expect(editingRaw()).toBe("b on disk");
   });
@@ -150,7 +151,8 @@ describe("a same-file reload while a block is open in the editor", () => {
 
   it("follows a block's id:: when the outline around it changed", async () => {
     await open(["a", `b\nid:: ${ID}`], 1);
-    pushed([`b\nid:: ${ID}`, "new", "a"]);
+    const [a, b] = loadedPage("P")!.roots;
+    pushed([`b\nid:: ${ID}`, "new", "a"], { 0: b, 2: a });
     expect(raws("P")).toEqual([`b\nid:: ${ID}`, "new", "a"]);
     expect(editingId()).toBe(loadedPage("P")!.roots[0]);
   });

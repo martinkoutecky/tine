@@ -63,12 +63,12 @@ it("retires a mounted result when its page is replaced, even with equal text and
   const { root, dispose } = await mountResult();
   try {
     // A watcher or conflict reload installs backend content over the loaded
-    // page: the same runtime id now names a block with another subtree.
-    reloadPage({ id: "pages/Source.md", name: "Source", title: "Source", kind: "page", pre_block: null, rev: "r2", stamp: "later",
-      blocks: [{ id: "task", raw: "TODO Selected", marker: "TODO", collapsed: false,
-        children: [{ id: "child", raw: "Replacement child", collapsed: false, children: [] }] }] });
+    // page: another block stands where the result's was, so it has a new key.
+    reloadPage({ id: "pages/Source.md", name: "Source", title: "Source", kind: "page", pre_block: null, rev: "r2",
+      blocks: [{ id: "stranger", raw: "TODO Selected", marker: "TODO", collapsed: false,
+        children: [{ id: "its child", raw: "Replacement child", collapsed: false, children: [] }] }] });
     await Promise.resolve();
-    expect(doc.byId.child.raw).toBe("Replacement child");
+    expect(doc.byId["its child"].raw).toBe("Replacement child");
     expect(root.textContent).not.toContain("Replacement child");
   } finally { dispose(); }
 });

@@ -13,7 +13,9 @@ mod completion_rank;
 pub(crate) mod derived;
 pub(crate) mod entry_identity;
 pub(crate) mod held_index;
-pub(crate) use checkpoint_state::{GraphState, LazyMarks, NotCaptured, PagesIn, PagesOut};
+pub(crate) use checkpoint_state::{
+    rekey_groups, GraphState, LaunchKeys, LazyMarks, NotCaptured, PagesIn, PagesOut,
+};
 pub(crate) use held_index::Source;
 pub(crate) mod index_probe;
 mod inline_map;
@@ -24,6 +26,8 @@ use tine_text::doc::parse_page;
 pub(crate) mod asset_ref_index;
 mod calendar_days;
 pub(crate) mod fileless_names;
+#[cfg(test)]
+mod follow_ids_tests;
 #[cfg(any(test, feature = "test-faults"))]
 pub(crate) mod index_oracle;
 #[cfg(test)]
@@ -32,7 +36,8 @@ pub(crate) mod index_oracle_tests;
 mod md_fidelity_corpus_tests;
 pub(crate) mod memory_graph;
 pub(crate) mod namespace_parents;
-pub(crate) mod outline;
+#[cfg(test)]
+mod one_key_tests;
 mod page_icons;
 mod page_identity;
 pub(crate) mod page_parse;
@@ -66,8 +71,8 @@ pub(crate) use page_identity::{
     graph_text_watch_relevant, journal_listing_covers,
 };
 use page_parse::{
-    isolate_page_parse, keep_ids, keep_written_ids, key_page, page_dto, parse_page_content,
-    parse_page_unkeyed, prime_projections,
+    follow_ids, forget_keys, isolate_page_parse, keep_ids, keep_written_ids, page_dto,
+    parse_page_content, parse_page_unkeyed, prime_projections,
 };
 
 use crate::reference_occurrences::{BlockSignature, ReferenceFilter};
@@ -555,7 +560,6 @@ impl crate::host_seam::HostStore<'_> {
             name,
             kind,
             blocks: doc.roots.iter().map(block_to_dto).collect(),
-            stamp: Some(PageDto::outline_stamp(&doc.roots)),
             pre_block: doc.pre_block,
             rev: None,
             format: Format::from_path(page.as_str().as_ref()),
@@ -1821,9 +1825,10 @@ impl ReadSnapshot {
         // scanning in production: the check diagnoses the invariant in tests.
         #[cfg(any(test, debug_assertions))]
         {
+            let key = tine_text::authored::AuthoredId::folded(uuid);
             let holds = |doc: &Document| {
                 let mut found = false;
-                SnapshotBlockIndex::for_each_block_id(doc, |id| found |= id == uuid);
+                SnapshotBlockIndex::for_each_block_id(doc, |id| found |= id == &*key);
                 found
             };
             if !owner.is_some_and(|(_, (_, doc))| holds(doc)) {
@@ -3430,10 +3435,12 @@ impl Graph {
         let (mut doc, observed) = parse_page_unkeyed(e, text);
         if own.is_some() {
             keep_ids(&mut doc, own);
+            assign_doc_runtime_ids(&mut doc.roots, e.rel_path_str());
         } else {
             self.kept_row(&e.path, &mut doc);
+            self.key_blocks(&e.path, &mut doc.roots);
         }
-        key_page(&mut doc, e);
+        prime_projections(&doc);
         let mut dto = page_dto(e, &doc);
         dto.read_only = read_only_org(&e.path, text);
         dto.rev = Some(observed.rev);
@@ -4186,7 +4193,6 @@ impl Graph {
         // `:journal/file-name-format` — so custom-format graphs create the correct
         // file for the day instead of a misplaced default-named duplicate.)
         let format = Format::from_path(path);
-        let rel = path.strip_prefix(&self.root).ok();
         let doc = tine_index::projection::page_dto_document(page, format.is_org());
         let old = existing.map(|source| {
             #[cfg(feature = "test-faults")]
@@ -4195,7 +4201,7 @@ impl Graph {
             if !keep_ids(&mut old, base) {
                 let row = self.with_cached(path, |row| row.map(|(_, row)| Arc::clone(row)));
                 keep_ids(&mut old, row.flatten().as_deref());
-                assign_doc_runtime_ids(&mut old.roots, &rel.unwrap_or(path).to_string_lossy());
+                assign_doc_runtime_ids(&mut old.roots, &self.rel_path(path));
             }
             prime_projections(&old);
             (old, opts.unwrap_or_default())
@@ -4209,13 +4215,9 @@ impl Graph {
         )?;
         if !exact {
             // The blocks the save made: no submitted block started on their
-            // line. Namespace their positions by the keyed input and output, so
-            // a reviewed retry names the same parsed blocks.
-            use sha2::{Digest, Sha256};
-            let mut scope = Sha256::new();
-            serde_json::to_writer(&mut scope, &(rel, &page.blocks))?;
-            scope.update(content.as_bytes());
-            assign_doc_runtime_ids(&mut parsed.roots, &format!("\0{:x}", scope.finalize()));
+            // line, and a reviewed retry names the same ones. No read gives
+            // these keys.
+            assign_doc_runtime_ids(&mut parsed.roots, &format!("{}\0own", self.rel_path(path)));
         }
         Ok((content, (parsed, exact)))
     }

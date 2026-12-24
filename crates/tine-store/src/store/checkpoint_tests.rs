@@ -1181,6 +1181,79 @@ fn a_warm_checkpoint_loads_warm_and_answers_as_a_fresh_build() {
     assert_eq!(edited, answers(&fresh));
 }
 
+/// A page changed while Tine ran holds keys a next launch does not give. The
+/// kept answers cross the restart, and name the blocks by the keys it gives.
+#[test]
+fn kept_answers_name_the_blocks_of_an_edited_page_by_their_keys_after_a_restart() {
+    let root = graph();
+    let dir = tempfile::tempdir().unwrap();
+    let cp = dir.path().join("graph.bin");
+    // What each answer names, and whether that block is in its page now.
+    let named = |store: &Store| {
+        let view = store.view(crate::Purpose::Lookup).unwrap();
+        let known = uuids(store);
+        let groups = [
+            view.graph.backlinks_bounded("A", 100, 1 << 20).groups,
+            view.graph
+                .run_query_bounded("(task TODO)", 100, 1 << 20)
+                .groups,
+        ];
+        let named = (groups.iter().flat_map(|groups| groups.iter()))
+            .flat_map(|group| &group.blocks)
+            .map(|block| {
+                (
+                    block.raw.clone(),
+                    known
+                        .iter()
+                        .any(|(_, ids)| ids.contains(&format!("{} {}", block.id, block.raw))),
+                )
+            })
+            .collect::<Vec<_>>();
+        (named, view.graph.warm_parts())
+    };
+    let store = open_cp(root.path(), &cp);
+    warm(&store);
+    fs::write(
+        root.path().join("pages/B.md"),
+        "alias:: Bee\ntags:: t0\n\n- above\n- TODO [#A] see [[A]] #t1\n  - child ((x))\n",
+    )
+    .unwrap();
+    let start = Instant::now();
+    while !uuids(&store)
+        .iter()
+        .any(|(_, blocks)| blocks.iter().any(|b| b.ends_with(" above")))
+    {
+        assert!(
+            start.elapsed() < Duration::from_secs(30),
+            "the change was not taken"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let (before, _) = named(&store);
+    assert!(before.iter().all(|(_, known)| *known), "{before:?}");
+    assert!(
+        before.iter().any(|(raw, _)| raw.starts_with("TODO")),
+        "{before:?}"
+    );
+    assert!(matches!(
+        store.write_checkpoint_now(),
+        Some(CheckpointWrite::Written { .. })
+    ));
+    store.close();
+
+    let again = open_cp(root.path(), &cp);
+    let kept = again
+        .view(crate::Purpose::Lookup)
+        .unwrap()
+        .graph
+        .warm_parts();
+    assert!(kept.3 > 0 && kept.4 > 0, "the answers were kept: {kept:?}");
+    let (after, _) = named(&again);
+    assert_eq!(load_outcome(&again), "loaded");
+    assert_eq!(after, before);
+    again.close();
+}
+
 #[test]
 fn a_served_checkpoint_is_readable_before_ready_and_destructive_reads_wait() {
     let root = graph();
@@ -1372,10 +1445,21 @@ fn offline_block_moves_deletions_and_duplicates_match_the_whole_fresh_index() {
     let fresh = Store::open(root.path(), Default::default()).unwrap().0;
     let warm_view = warm.view(crate::Purpose::Lookup).unwrap();
     let fresh_view = fresh.view(crate::Purpose::Lookup).unwrap();
-    let actual = warm_view.graph.block_index_image();
+    // A block without an `id::` keeps its key where a fresh open keys it anew.
+    let image = |view: &crate::WholeGraph| {
+        let mut rows = view.graph.block_index_image();
+        for (id, _) in &mut rows {
+            if ![moved, deleted, duplicate].contains(&id.as_str()) {
+                id.clear();
+            }
+        }
+        rows.sort();
+        rows
+    };
+    let actual = image(&warm_view);
     assert_eq!(load_outcome(&warm), "loaded");
     assert_eq!(warm_view.graph.block_index_full_builds(), 0);
-    assert_eq!(actual, fresh_view.graph.block_index_image());
+    assert_eq!(actual, image(&fresh_view));
     assert!(!actual.iter().any(|(id, _)| id == deleted));
     assert_eq!(
         actual.iter().find(|(id, _)| id == moved).unwrap().1,
@@ -1709,13 +1793,13 @@ fn the_golden_body_is_pinned_to_format() {
     let digest: String = sha256(&bytes).iter().map(|b| format!("{b:02x}")).collect();
     assert_eq!(
         (FORMAT, digest.as_str()),
-        (55, GOLDEN),
+        (56, GOLDEN),
         "ADR 0070: the checkpoint body changed; bump FORMAT and re-pin GOLDEN"
     );
 }
 
 #[cfg(unix)]
-const GOLDEN: &str = "58780b4648f9ebfd579f78917f8f5c6cc6492b682f6cceb9e8d5dc7a0e1c97c9";
+const GOLDEN: &str = "46386519fd8450cb0f87923aa49b493626b863114a92cbace624a3fce3d5723e";
 
 /// GH #623 (FORMAT 6): which cached pages carried a VCS anchor line travels
 /// in the checkpoint, so a warm launch answers the conflict inventory with no

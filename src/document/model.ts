@@ -5,7 +5,7 @@ import { ChangeKeyRegistry } from "../changeKeyRegistry";
 import { existingBlockId } from "../blockIdentity";
 import { graphConfig } from "../graphSession";
 import { graphConfigUnreadable } from "../graphConfig";
-import { bindLivePage, ownerFilePath, type BoundPage, type LivePagePostings } from "../names";
+import { bindLivePage, exactAuthoredId, ownerFilePath, type BoundPage, type LivePagePostings } from "../names";
 import { page_file_format } from "../interface/wasm/lsdoc_wasm.js";
 import { childrenSheetConfig, facetsOf, flushFacetOwners } from "../text";
 import { beginResultsChange } from "./queryResultsEpoch";
@@ -297,12 +297,17 @@ export function someBlockInTrees(roots: readonly string[], test: (n: ReadonlyNod
   });
 }
 
+function nodeAuthoredId(raw: string, id: string): string | null {
+  const authored = existingBlockId(raw, formatForBlock(id));
+  return authored === null ? null : exactAuthoredId(authored);
+}
+
 function updateAuthoredIdentity(id: string): void {
   const node = doc.byId[id];
   const index = node && authoredIdentityPages.get(node.page);
   if (!index || !index.byNode.has(id)) return;
   const before = index.byNode.get(id)!;
-  const after = existingBlockId(node.raw, formatForBlock(id));
+  const after = nodeAuthoredId(node.raw, id);
   if (before === after) return;
   if (before !== null) {
     const claims = index.claims.get(before)!;
@@ -360,7 +365,7 @@ export function bindPageClaims(
             if (next.byNode.has(id)) continue;
             const node = doc.byId[id];
             if (!node || node.page !== page) continue;
-            const authored = existingBlockId(node.raw, formatForBlock(id));
+            const authored = nodeAuthoredId(node.raw, id);
             next.byNode.set(id, authored);
             if (authored !== null) {
               const claims = next.claims.get(authored) ?? new Set<string>();

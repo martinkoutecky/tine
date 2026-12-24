@@ -2697,7 +2697,8 @@ describe("undo survives a self-write reload echo (Ctrl+Z of a delete)", () => {
     expect(shape()).toEqual([["keep"]]);
     // The watcher re-reports our OWN just-saved content (identical) — this must NOT
     // drop the undo entry we pushed for the delete.
-    reloadPage(echo([{ id: "x", raw: "keep", collapsed: false, children: [] }]));
+    // The core read back the file this window saved, so its blocks have the window's keys.
+    reloadPage(echo([{ id: doc.pages[0].roots[0], raw: "keep", collapsed: false, children: [] }]));
     undo();
     expect(shape()).toEqual([["keep"], ["victim"]]); // deletion undone
   });

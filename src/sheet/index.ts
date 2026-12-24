@@ -4,7 +4,7 @@ import { msg } from "../i18n";
 import { canConvertPipeTableToGrid, convertGridToPipeTable, convertPipeTableToGrid, delimitedCellCount, matrixGridNode } from "./conversions";
 import { editsLikeOutline, enterGridEdit, gridBlocksCommand, gridEditKey, gridNestedBlock, gridOutlineScope, openGridTarget, runGridOutline } from "./gridEditMove";
 import { containingGridCell, gridEntry } from "./gridNeighbour";
-import { appendSheetCellChild, deleteColumn, setBoardGroupBy, structuralSheetPasteNode } from "./mutations";
+import { appendSheetCellChild, columnRemoval, deleteColumn, setBoardGroupBy, structuralSheetPasteNode } from "./mutations";
 import { cellBlockId, cellForBlockId, focusCell, handleCellSelectionKey, handleSheetPasteEvent, moveCellAfterEdit, selectCellAfterEdit, selectTopRowSeamAfterEdit, setCellSel } from "./selection";
 import { SheetMenu } from "./SheetMenu";
 export { QUERY_AGGREGATE_FNS } from "./aggregate";
@@ -49,7 +49,7 @@ registerCommands("sheet", {
   "sheet/enter-grid-edit": (gridId: string, surface: string) => enterGridEdit(gridId, surface),
   "sheet/cell-selection-key": (e: KeyboardEvent) => handleCellSelectionKey(e),
   "sheet/paste-event": (e: ClipboardEvent) => handleSheetPasteEvent(e),
-  "sheet/delete-column": (gridId: string, col: number) => deleteColumn(gridId, col),
+  "sheet/column-removal": (cellId: string) => columnRemoval(cellId),
   "sheet/add-cell-child": (id: string, surfaceId?: string) => {
     const active = cellSel();
     const activeCell = active && active.kind !== "row-seam" && active.kind !== "col-seam" ? focusCell(active) : null;

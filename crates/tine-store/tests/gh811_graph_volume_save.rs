@@ -241,7 +241,6 @@ fn todays_journal_saves(client: bool) {
             format!("from the daily template, edit {edit}")
         };
         let doc = PageDto {
-            stamp: None,
             name: stem.clone(),
             kind: PageKind::Journal,
             title: today.title(),
@@ -393,7 +392,6 @@ fn same_size_saves_and_the_page_mtime_another_process_sees() {
     let mut seen = vec![other_process_stat(&page)];
     for edit in 1..=5 {
         let doc = PageDto {
-            stamp: None,
             name: "P".into(),
             kind: PageKind::Page,
             title: "P".into(),

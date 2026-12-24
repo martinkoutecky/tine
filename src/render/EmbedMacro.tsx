@@ -24,7 +24,7 @@ import { t } from "../i18n";
 import type { Span } from "../text/ast";
 import { blockRefTarget } from "../resolveBatch";
 import { open, whereOf, type OpenTarget, PaneContext } from "../navigation";
-import { authored, fromFile as file, fromRow, presentPageRead } from "../names";
+import { authored, exactAuthoredId, fromFile as file, fromRow, presentPageRead } from "../names";
 import { slots } from "./slots";
 
 /** The property value being drawn: its embeds' spans index `value`, not the block. */
@@ -68,7 +68,7 @@ export function EmbedMacro(props: { body: string; blockId?: string; span?: Span;
 
   const target = () => embedMacroArg(props.body);
   const pageTarget = () => embedPageTarget(target()) ?? undefined;
-  const blockTarget = () => embedBlockTarget(target()) ?? undefined;
+  const blockTarget = () => { const id = embedBlockTarget(target()); return id ? exactAuthoredId(id) : undefined; };
   const selfPageEmbed = () => {
     const sourcePage = props.blockId ? docNode(props.blockId)?.page : undefined;
     const targetPage = pageTarget();
@@ -96,7 +96,7 @@ export function EmbedMacro(props: { body: string; blockId?: string; span?: Span;
       const g = await resolveBlockBatched(uuid);
       // embedId = the embedded block's own id, so its ref-count badge is hidden
       // inside the embed (OG hide-block-refs-count?); its children keep theirs.
-      return { rev: "0", answer: g ? { page: g.page, kind: g.kind, path: g.path, format: g.format, stamp: g.stamp, blocks: g.blocks, embedId: g.blocks[0]?.id } : null };
+      return { rev: "0", answer: g ? { page: g.page, kind: g.kind, path: g.path, format: g.format, blocks: g.blocks, embedId: g.blocks[0]?.id } : null };
     }
     const pageName = pageTarget();
     if (pageName) {
@@ -219,7 +219,7 @@ export function EmbedMacro(props: { body: string; blockId?: string; span?: Span;
           }>
             {untrack(() => { // once per draw: the group keeps the key and watch it starts with
               const origin = embedSource(props.blockId, props.written ?? props.span, props.body);
-              return <LiveRefGroup selectionOwner={outlineOwner} page={embedded()!.page} kind={embedded()!.kind} path={embedded()!.path} format={embedded()!.format} stamp={embedded()!.stamp} blocks={embedded()!.blocks} embedId={embedded()!.embedId} wholePage={!!pageTarget()} hostBlockId={props.blockId} surfaceKey={origin?.surfaceKey} embed={origin?.embed} surface="embed" />;
+              return <LiveRefGroup selectionOwner={outlineOwner} page={embedded()!.page} kind={embedded()!.kind} path={embedded()!.path} format={embedded()!.format} blocks={embedded()!.blocks} embedId={embedded()!.embedId} wholePage={!!pageTarget()} hostBlockId={props.blockId} surfaceKey={origin?.surfaceKey} embed={origin?.embed} surface="embed" />;
             })}
           </Show>
         </Show>

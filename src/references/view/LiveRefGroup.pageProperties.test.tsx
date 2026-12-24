@@ -486,7 +486,7 @@ describe("synthetic row beside an ordinary row in a query group (card hCP6Js)", 
     } finally { dispose(); }
   });
 
-  it("shows static rows once the source page is replaced, until the rerun lands", async () => {
+  it("keeps a row live through an outside change beside it, and shows it as read once its block is gone, until the rerun lands", async () => {
     ensurePageLoaded(sourcePage());
     const rows = [propertyRow(), body()];
     ResultsTicket.capture().adopt(rows);
@@ -495,7 +495,10 @@ describe("synthetic row beside an ordinary row in a query group (card hCP6Js)", 
       await vi.waitFor(() => expect(liveBody(root)).not.toBeNull());
       // A watcher or conflict reload installs changed backend content over the loaded page.
       const changed = sourcePage();
-      reloadPage({ ...changed, rev: "r2", stamp: "r2", blocks: [...changed.blocks, { id: "extra", raw: "Extra block", collapsed: false, children: [] }] } as PageRead);
+      const extra = { id: "extra", raw: "Extra block", collapsed: false, children: [] };
+      reloadPage({ ...changed, rev: "r2", blocks: [...changed.blocks, extra] } as PageRead);
+      expect(liveBody(root)).not.toBeNull();
+      reloadPage({ ...changed, rev: "r3", blocks: [extra] } as PageRead);
       await vi.waitFor(() => expect(liveBody(root)).toBeNull());
       expect(root.textContent).toContain("Body block");
     } finally { dispose(); }

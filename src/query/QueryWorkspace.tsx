@@ -808,8 +808,7 @@ export function QueryWorkspace(props: QueryWorkspaceProps): JSX.Element {
     if (props.route.resultKinds === PAGES_AND_BLOCKS) return { kind: "full" };
     const dsl = queryWorkspaceDsl(source().trim());
     return { kind: "source", source: dsl.argument, dialect: dsl.dialect };
-  }, answerDay.day, () => !source().trim() || sourceKind() === "search" ? [] : [questionKey(), `ir-twin\0${questionKey()}`],
-    () => (executed()?.hits ?? []).flatMap(hit => hit.entity === "block" ? [hit] : []));
+  }, answerDay.day, () => !source().trim() || sourceKind() === "search" ? [] : [questionKey(), `ir-twin\0${questionKey()}`]);
   const [execution] = createMembershipResource(
     () => ({
       id: props.route.id,

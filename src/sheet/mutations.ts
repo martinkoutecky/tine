@@ -1,5 +1,5 @@
 import { msg, t } from "../i18n";
-import { blockIsGridView, blockPageReadOnly, blockProperty, blockSubtreeMarkdown, commitClipboardWrite, deleteBlock, deleteRoots, formatForBlock, insertEmptyChildBlock, insertOutlineChildren, depthOf, replaceChildOrders, setRaw, blockWritable, setBlockProperty, undo, withUndoUnit, node as docNode } from "../document";
+import { blockIsGridView, blockPageReadOnly, blockProperty, blockSubtreeMarkdown, commitClipboardWrite, deleteBlock, deleteRoots, formatForBlock, heldRemoval, insertEmptyChildBlock, insertOutlineChildren, depthOf, replaceChildOrders, setRaw, blockWritable, setBlockProperty, undo, withUndoUnit, node as docNode } from "../document";
 import { copyRich, type SheetPoint } from "../actions";
 import { SHEET_CELL_HIDE, FORM_MANAGED, fitsUnderDepthCap, hideKeys, joinProps, splitProps, splitLogbook, parseOutline, type OutlineNode } from "../text";
 import { authoredBlockExcerpt } from "../render/block";
@@ -277,6 +277,20 @@ export function deleteColumn(gridId: string, col: number): boolean {
   if (!ok) return false;
   invalidateMatrixDimensions(gridId);
   return true;
+}
+
+/** "Delete column" as it waits in the menu of `cellId`: at the click it deletes the column that cell stands in then, with
+ * no cell that came later. Null when the cell stands in no grid. */
+export function columnRemoval(cellId: string): (() => void) | null {
+  const column = () => {
+    const row = docNode(cellId)?.parent, gridId = row && docNode(row)?.parent, col = row ? docNode(row).children.indexOf(cellId) : -1;
+    return gridId ? { gridId, col, cells: (gridRows(gridId) ?? []).flatMap(id => docNode(id)?.children[col] ?? []) } : null;
+  };
+  const opened = column(), removable = heldRemoval(opened?.cells ?? []);
+  return opened && (() => {
+    const now = column();
+    if (removable(now?.gridId === opened.gridId ? now.cells : [])) deleteColumn(now!.gridId, now!.col);
+  });
 }
 
 export function deleteRows(gridId: string, top: number, bottom: number): boolean {

@@ -25,7 +25,8 @@ fn authored_ids_keep_exact_bytes_through_document_and_dto_round_trips() {
                 let dto = crate::projection::block_to_dto(&doc.roots[0]);
                 assert_eq!(dto.id, id);
                 doc.roots[0] = crate::projection::dto_block_to_doc(&dto, org);
-                assert_eq!(doc.roots[0].property("id").as_deref(), Some(id));
+                // Read without its case; the file keeps it (below).
+                assert_eq!(doc.roots[0].property("id"), Some(id.to_ascii_lowercase()));
                 let output = if org {
                     tine_text::org::serialize_org_detect(&doc, Some(&source))
                 } else {

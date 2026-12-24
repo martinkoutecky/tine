@@ -3,9 +3,9 @@
 import { afterEach, beforeAll, expect, it } from 'vitest';
 import { render } from 'solid-js/web';
 import { initParser } from '../text/parse';
-import { resetStore, node } from '../document';
+import { resetStore } from '../document';
 import { doc, setDoc } from '../document/model';
-import { replacedOutside } from '../document/outside.test.support';
+import { nodeNow, replacedOutside } from '../document/outside.test.support';
 import { beginResultsChange, ResultsTicket } from '../document/queryResultsEpoch';
 import { LiveRefGroup } from '../references/view/LiveRefGroup';
 import { DatePicker } from '../components/DatePicker';
@@ -42,15 +42,13 @@ function done(root: HTMLElement) { [...root.querySelectorAll<HTMLButtonElement>(
 
 it.each(['scheduled', 'deadline'])('query breadcrumb ancestor %s refuses same-ID replacement', async which => {
   const root = await openAncestor(which);
-  const opened = node('ancestor');
   const finish = beginResultsChange();
   setDoc('byId', 'ancestor', { ...doc.byId.ancestor, raw: raw.replace('Ancestor', 'Replacement') });
   finish(); replacedOutside(); await Promise.resolve();
-  expect(node('ancestor')).toBe(opened);
-  const before = doc.byId.ancestor.raw;
+  const before = nodeNow("ancestor").raw;
   done(root);
-  console.info(JSON.stringify({ commit: '175ba202d3b1d86a93e014543fcbaef30ba2c277', journey: `query breadcrumb ancestor ${which} replacement`, expected: { raw: before, pickerOpen: true }, observed: { raw: doc.byId.ancestor.raw, pickerOpen: datePicker() !== null }, classification: 'product' }));
-  expect(doc.byId.ancestor.raw, 'replacement must remain unchanged').toBe(before);
+  console.info(JSON.stringify({ commit: '175ba202d3b1d86a93e014543fcbaef30ba2c277', journey: `query breadcrumb ancestor ${which} replacement`, expected: { raw: before, pickerOpen: true }, observed: { raw: nodeNow("ancestor").raw, pickerOpen: datePicker() !== null }, classification: 'product' }));
+  expect(nodeNow("ancestor").raw, 'replacement must remain unchanged').toBe(before);
   expect(datePicker()).not.toBeNull();
 });
 

@@ -29,11 +29,11 @@ describe("dslBlockHits", () => {
     expect(macro).toHaveLength(2);
     expect(ws).toHaveLength(2);
 
-    expect(Object.keys(macro[0])).toEqual(["entity", "page", "kind", "stamp", "block", "display_text", "evidence"]);
+    expect(Object.keys(macro[0])).toEqual(["entity", "page", "kind", "block", "display_text", "evidence"]);
     expect(Object.hasOwn(macro[0], "path")).toBe(false);
     expect(Object.hasOwn(macro[1], "path")).toBe(false);
 
-    expect(Object.keys(ws[0])).toEqual(["entity", "page", "kind", "path", "stamp", "block", "display_text", "evidence"]);
+    expect(Object.keys(ws[0])).toEqual(["entity", "page", "kind", "path", "block", "display_text", "evidence"]);
     expect(Object.hasOwn(ws[0], "path")).toBe(true);
     expect(ws[0].entity === "block" && ws[0].path).toBeUndefined();
     expect(ws[1].entity === "block" && ws[1].path).toBe("journals/2026_01_02.org");

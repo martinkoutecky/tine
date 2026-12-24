@@ -44,9 +44,9 @@ exports[`CRLF keeps its roots and exact file bytes through page-header edits 1`]
 ["external","open",[[1,"Body",false]],"tags:: old\\r\\n\\r\\nOpening text.\\r\\n\\r\\n- Body\\r\\n",true,null,[]]
 ["external","first edit",[[1,"Body",false]],"status:: first\\r\\ntags:: old\\r\\n\\r\\nOpening text.\\r\\n\\r\\n- Body\\r\\n",true,null,[]]
 ["external","second edit after external write",[[1,"Body",false]],"- External text\\n",false,null,[]]
-["external","use disk",[[1,"External text",false]],"- External text\\n",true,true,[]]
-["external","Undo",[[1,"External text",false]],"- External text\\n",true,false,[]]
-["external","Redo",[[1,"External text",false]],"- External text\\n",true,null,[]]"
+["external","use disk",[[2,"External text",false]],"- External text\\n",true,true,[]]
+["external","Undo",[[2,"External text",false]],"- External text\\n",true,false,[]]
+["external","Redo",[[2,"External text",false]],"- External text\\n",true,null,[]]"
 `;
 
 exports[`Org keeps its roots and exact file bytes through page-header edits 1`] = `
@@ -83,9 +83,9 @@ exports[`Org keeps its roots and exact file bytes through page-header edits 1`] 
 ["external","open",[[1,"Body",false]],"#+tags: old\\nOpening text.\\n* Body\\n",true,null,[]]
 ["external","first edit",[[1,"Body",false]],"#+status: first\\n#+tags: old\\nOpening text.\\n* Body\\n",true,null,[]]
 ["external","second edit after external write",[[1,"Body",false]],"* External text\\n",false,null,[]]
-["external","use disk",[[1,"External text",false]],"* External text\\n",true,true,[]]
-["external","Undo",[[1,"External text",false]],"* External text\\n",true,false,[]]
-["external","Redo",[[1,"External text",false]],"* External text\\n",true,null,[]]"
+["external","use disk",[[2,"External text",false]],"* External text\\n",true,true,[]]
+["external","Undo",[[2,"External text",false]],"* External text\\n",true,false,[]]
+["external","Redo",[[2,"External text",false]],"* External text\\n",true,null,[]]"
 `;
 
 exports[`blocks keeps its roots and exact file bytes through page-header edits 1`] = `
@@ -132,9 +132,9 @@ exports[`blocks keeps its roots and exact file bytes through page-header edits 1
 ["external","open",[[1,"Body",false],[2,"Tail",false]],"- Body\\n- Tail\\n",true,null,[]]
 ["external","first edit",[[1,"Body",false],[2,"Tail",false]],"status:: first\\n\\n- Body\\n- Tail\\n",true,null,[]]
 ["external","second edit after external write",[[1,"Body",false],[2,"Tail",false]],"- External text\\n",false,null,[]]
-["external","use disk",[[1,"External text",false]],"- External text\\n",true,true,[]]
-["external","Undo",[[1,"External text",false]],"- External text\\n",true,false,[]]
-["external","Redo",[[1,"External text",false]],"- External text\\n",true,null,[]]"
+["external","use disk",[[3,"External text",false]],"- External text\\n",true,true,[]]
+["external","Undo",[[3,"External text",false]],"- External text\\n",true,false,[]]
+["external","Redo",[[3,"External text",false]],"- External text\\n",true,null,[]]"
 `;
 
 exports[`empty keeps its roots and exact file bytes through page-header edits 1`] = `
@@ -231,9 +231,9 @@ exports[`header above a property-only block keeps its roots and exact file bytes
 ["external","open",[[1,"status:: body",false],[2,"Body",false]],"tags:: old\\n- status:: body\\n- Body\\n",true,null,[]]
 ["external","first edit",[[1,"status:: first",false],[2,"Body",false]],"tags:: old\\n- status:: first\\n- Body\\n",true,null,[]]
 ["external","second edit after external write",[[1,"status:: second",false],[2,"Body",false]],"- External text\\n",false,null,[]]
-["external","use disk",[[1,"External text",false]],"- External text\\n",true,true,[]]
-["external","Undo",[[1,"External text",false]],"- External text\\n",true,false,[]]
-["external","Redo",[[1,"External text",false]],"- External text\\n",true,null,[]]"
+["external","use disk",[[3,"External text",false]],"- External text\\n",true,true,[]]
+["external","Undo",[[3,"External text",false]],"- External text\\n",true,false,[]]
+["external","Redo",[[3,"External text",false]],"- External text\\n",true,null,[]]"
 `;
 
 exports[`header and blocks keeps its roots and exact file bytes through page-header edits 1`] = `
@@ -280,9 +280,9 @@ exports[`header and blocks keeps its roots and exact file bytes through page-hea
 ["external","open",[[1,"Body",false]],"tags:: old\\n- Body\\n",true,null,[]]
 ["external","first edit",[[1,"Body",false]],"status:: first\\ntags:: old\\n- Body\\n",true,null,[]]
 ["external","second edit after external write",[[1,"Body",false]],"- External text\\n",false,null,[]]
-["external","use disk",[[1,"External text",false]],"- External text\\n",true,true,[]]
-["external","Undo",[[1,"External text",false]],"- External text\\n",true,false,[]]
-["external","Redo",[[1,"External text",false]],"- External text\\n",true,null,[]]"
+["external","use disk",[[2,"External text",false]],"- External text\\n",true,true,[]]
+["external","Undo",[[2,"External text",false]],"- External text\\n",true,false,[]]
+["external","Redo",[[2,"External text",false]],"- External text\\n",true,null,[]]"
 `;
 
 exports[`header and preamble keeps its roots and exact file bytes through page-header edits 1`] = `
@@ -329,9 +329,9 @@ exports[`header and preamble keeps its roots and exact file bytes through page-h
 ["external","open",[[1,"Body",false]],"tags:: old\\n\\nOpening text.\\n\\n- Body\\n",true,null,[]]
 ["external","first edit",[[1,"Body",false]],"status:: first\\ntags:: old\\n\\nOpening text.\\n\\n- Body\\n",true,null,[]]
 ["external","second edit after external write",[[1,"Body",false]],"- External text\\n",false,null,[]]
-["external","use disk",[[1,"External text",false]],"- External text\\n",true,true,[]]
-["external","Undo",[[1,"External text",false]],"- External text\\n",true,false,[]]
-["external","Redo",[[1,"External text",false]],"- External text\\n",true,null,[]]"
+["external","use disk",[[2,"External text",false]],"- External text\\n",true,true,[]]
+["external","Undo",[[2,"External text",false]],"- External text\\n",true,false,[]]
+["external","Redo",[[2,"External text",false]],"- External text\\n",true,null,[]]"
 `;
 
 exports[`header only keeps its roots and exact file bytes through page-header edits 1`] = `
@@ -427,9 +427,9 @@ exports[`journal keeps its roots and exact file bytes through page-header edits 
 ["external","open",[[1,"Body",false]],"tags:: old\\n- Body\\n",true,null,[]]
 ["external","first edit",[[1,"Body",false]],"status:: first\\ntags:: old\\n- Body\\n",true,null,[]]
 ["external","second edit after external write",[[1,"Body",false]],"- External text\\n",false,null,[]]
-["external","use disk",[[1,"External text",false]],"- External text\\n",true,true,[]]
-["external","Undo",[[1,"External text",false]],"- External text\\n",true,false,[]]
-["external","Redo",[[1,"External text",false]],"- External text\\n",true,null,[]]"
+["external","use disk",[[2,"External text",false]],"- External text\\n",true,true,[]]
+["external","Undo",[[2,"External text",false]],"- External text\\n",true,false,[]]
+["external","Redo",[[2,"External text",false]],"- External text\\n",true,null,[]]"
 `;
 
 exports[`ordinary block with properties keeps its roots and exact file bytes through page-header edits 1`] = `
@@ -476,9 +476,9 @@ exports[`ordinary block with properties keeps its roots and exact file bytes thr
 ["external","open",[[1,"Body\\ntags:: block",false]],"- Body\\n  tags:: block\\n",true,null,[]]
 ["external","first edit",[[1,"Body\\ntags:: block",false]],"status:: first\\n\\n- Body\\n  tags:: block\\n",true,null,[]]
 ["external","second edit after external write",[[1,"Body\\ntags:: block",false]],"- External text\\n",false,null,[]]
-["external","use disk",[[1,"External text",false]],"- External text\\n",true,true,[]]
-["external","Undo",[[1,"External text",false]],"- External text\\n",true,false,[]]
-["external","Redo",[[1,"External text",false]],"- External text\\n",true,null,[]]"
+["external","use disk",[[2,"External text",false]],"- External text\\n",true,true,[]]
+["external","Undo",[[2,"External text",false]],"- External text\\n",true,false,[]]
+["external","Redo",[[2,"External text",false]],"- External text\\n",true,null,[]]"
 `;
 
 exports[`preamble keeps its roots and exact file bytes through page-header edits 1`] = `
@@ -525,9 +525,9 @@ exports[`preamble keeps its roots and exact file bytes through page-header edits
 ["external","open",[[1,"Body",false]],"Opening text.\\n\\n- Body\\n",true,null,[]]
 ["external","first edit",[[1,"Body",false]],"status:: first\\nOpening text.\\n\\n- Body\\n",true,null,[]]
 ["external","second edit after external write",[[1,"Body",false]],"- External text\\n",false,null,[]]
-["external","use disk",[[1,"External text",false]],"- External text\\n",true,true,[]]
-["external","Undo",[[1,"External text",false]],"- External text\\n",true,false,[]]
-["external","Redo",[[1,"External text",false]],"- External text\\n",true,null,[]]"
+["external","use disk",[[2,"External text",false]],"- External text\\n",true,true,[]]
+["external","Undo",[[2,"External text",false]],"- External text\\n",true,false,[]]
+["external","Redo",[[2,"External text",false]],"- External text\\n",true,null,[]]"
 `;
 
 exports[`two property groups in the preamble keeps its roots and exact file bytes through page-header edits 1`] = `
@@ -575,9 +575,9 @@ exports[`two property groups in the preamble keeps its roots and exact file byte
 ["external","open",[[1,"Body",false]],"tags:: old\\n\\nstatus:: later\\n\\n- Body\\n",true,null,[]]
 ["external","first edit",[[1,"Body",false]],"status:: first\\ntags:: old\\n\\nstatus:: later\\n\\n- Body\\n",true,null,[]]
 ["external","second edit after external write",[[1,"Body",false]],"- External text\\n",false,null,[]]
-["external","use disk",[[1,"External text",false]],"- External text\\n",true,true,[]]
-["external","Undo",[[1,"External text",false]],"- External text\\n",true,false,[]]
-["external","Redo",[[1,"External text",false]],"- External text\\n",true,null,[]]"
+["external","use disk",[[2,"External text",false]],"- External text\\n",true,true,[]]
+["external","Undo",[[2,"External text",false]],"- External text\\n",true,false,[]]
+["external","Redo",[[2,"External text",false]],"- External text\\n",true,null,[]]"
 `;
 
 exports[`unmarked property root keeps its roots and exact file bytes through page-header edits 1`] = `
@@ -624,7 +624,7 @@ exports[`unmarked property root keeps its roots and exact file bytes through pag
 ["external","open",[[1,"tags:: old",false],[2,"Body",false]],"- tags:: old\\n- Body\\n",true,null,[]]
 ["external","first edit",[[1,"status:: first\\ntags:: old",true],[2,"Body",false]],"status:: first\\ntags:: old\\n\\n- Body\\n",true,null,[]]
 ["external","second edit after external write",[[1,"status:: second\\ntags:: old",true],[2,"Body",false]],"- External text\\n",false,null,[]]
-["external","use disk",[[1,"External text",false]],"- External text\\n",true,true,[]]
-["external","Undo",[[1,"External text",false]],"- External text\\n",true,false,[]]
-["external","Redo",[[1,"External text",false]],"- External text\\n",true,null,[]]"
+["external","use disk",[[3,"External text",false]],"- External text\\n",true,true,[]]
+["external","Undo",[[3,"External text",false]],"- External text\\n",true,false,[]]
+["external","Redo",[[3,"External text",false]],"- External text\\n",true,null,[]]"
 `;

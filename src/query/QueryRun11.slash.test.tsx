@@ -7,7 +7,7 @@ import { render } from 'solid-js/web';
 import { initParser } from '../text/parse';
 import { resetStore } from '../document';
 import { doc, setDoc } from '../document/model';
-import { replacedOutside } from '../document/outside.test.support';
+import { nodeNow, replacedOutside } from '../document/outside.test.support';
 import { beginResultsChange, ResultsTicket } from '../document/queryResultsEpoch';
 import { endEdit } from '../document/editorController';
 import { LiveRefGroup } from '../references/view/LiveRefGroup';
@@ -51,9 +51,9 @@ async function slashPicker(which: string) {
 it.each(['Scheduled', 'Deadline'])('query editor slash %s refuses a same-ID result replacement', async which => {
   const { root, targetCaptured } = await slashPicker(which);
   const finish = beginResultsChange(); setDoc('byId', 'hit', { ...doc.byId.hit, raw: raw.replace('Selected', 'Replacement') }); finish(); replacedOutside(); await Promise.resolve();
-  const before = doc.byId.hit.raw; done(root);
+  const before = nodeNow("hit").raw; done(root);
   expect(targetCaptured).toBe(true);
-  expect(doc.byId.hit.raw).toBe(before); expect(datePicker()).not.toBeNull();
+  expect(nodeNow("hit").raw).toBe(before); expect(datePicker()).not.toBeNull();
 });
 it.each(['Scheduled', 'Deadline'])('query editor slash %s still writes when the results did not change', async which => {
   const { root } = await slashPicker(which);

@@ -4,7 +4,7 @@ import { render } from "solid-js/web";
 import { initParser } from "../text/parse";
 import { applyGraphChange, blockProperty, resetStore } from "../document";
 import { doc, editPages, setDoc } from "../document/model";
-import { replacedOutside } from "../document/outside.test.support";
+import { nodeNow, replacedOutside } from "../document/outside.test.support";
 import { beginResultsChange, installResultsPendingGate, ResultsTicket } from "../document/queryResultsEpoch";
 import { resolveResultRow } from "../document";
 import { SheetTable } from "../sheet/SheetTable";
@@ -51,9 +51,9 @@ it.each(["Done", "Clear"])("R8-1: an open planning picker refuses %s after sourc
   const finish = beginResultsChange();
   setDoc("byId", "same", { ...doc.byId.same, raw: "Replacement\nSCHEDULED: <2026-10-14 Wed>" });
   finish(); replacedOutside(); await Promise.resolve();
-  const before = doc.byId.same.raw;
+  const before = nodeNow("same").raw;
   [...root.querySelectorAll<HTMLButtonElement>(".dp-btn")].find(button => button.textContent === action)!.click();
-  expect(doc.byId.same.raw).toBe(before);
+  expect(nodeNow("same").raw).toBe(before);
   expect(datePicker()).not.toBeNull();
   expect(root.querySelector(".dp-cell.selected")?.getAttribute("data-day")).toBe("20");
   expect(toasts()).toHaveLength(1);
@@ -65,7 +65,7 @@ it("R8-1: an open enum menu revalidates the result before writing", async () => 
   (cell(root, "prop:status").querySelector(".sheet-tag-chip") as HTMLElement).click();
   replacedOutside();
   [...document.querySelectorAll<HTMLElement>(".ctx-item")].find(button => button.textContent?.trim() === "doing")!.click();
-  expect(blockProperty("same", "status")).toBe("todo");
+  expect(blockProperty(nodeNow("same").id, "status")).toBe("todo");
   expect(toasts()).toHaveLength(1);
 });
 
@@ -76,7 +76,7 @@ it("R8-1: Board deadline popup guards the eventual write", async () => {
   expect(datePicker()?.which).toBe("deadline");
   replacedOutside();
   [...root.querySelectorAll<HTMLButtonElement>(".dp-btn")].find(button => button.textContent === "Clear")!.click();
-  expect(doc.byId.same.raw).toContain("DEADLINE:");
+  expect(nodeNow("same").raw).toContain("DEADLINE:");
   expect(datePicker()).not.toBeNull();
 });
 
@@ -88,7 +88,7 @@ it("R8-1: Table typed-date popup guards the immediate day-click write", async ()
   (cell(root, "prop:due").querySelector(".date-chip") as HTMLElement).click();
   replacedOutside();
   (root.querySelector('[data-day="20"]') as HTMLButtonElement).click();
-  expect(blockProperty("same", "due")).toBe("2026-10-14");
+  expect(blockProperty(nodeNow("same").id, "due")).toBe("2026-10-14");
   expect(datePicker()).not.toBeNull();
 });
 
@@ -101,13 +101,13 @@ it.each(["Enter", "Tab", "blur"])("R8-2: refused %s retains the typed draft acro
   replacedOutside();
   if (action === "blur") input.dispatchEvent(new FocusEvent("blur")); else key(input, action);
   expect(root.querySelector<HTMLInputElement>(".sheet-prop-input")?.value).toBe("Martin");
-  expect(blockProperty("same", "owner")).toBe("Original");
-  editPages(["Source"], state => { delete state.byId.same; state.byId.same = { id: "same", raw: "Replacement\nowner:: Replacement", page: "Source", parent: null, children: [], collapsed: false }; });
+  expect(blockProperty(nodeNow("same").id, "owner")).toBe("Original");
+  editPages(["Source"], state => { const { id } = nodeNow("same"); state.byId[id] = { ...state.byId[id], raw: "Replacement\nowner:: Replacement" }; });
   replacedOutside(); await Promise.resolve();
   setGroups([]);
   expect(root.querySelector<HTMLInputElement>(".sheet-prop-input")?.value).toBe("Martin");
   key(root.querySelector<HTMLInputElement>(".sheet-prop-input")!, "Enter");
-  expect(blockProperty("same", "owner")).toBe("Replacement");
+  expect(blockProperty(nodeNow("same").id, "owner")).toBe("Replacement");
   expect(root.querySelector<HTMLInputElement>(".sheet-prop-input")?.value).toBe("Martin");
 });
 
@@ -152,25 +152,26 @@ it("R8-2: a writer refusal on a now read-only page keeps the draft", async () =>
   expect(root.querySelector<HTMLInputElement>(".sheet-prop-input")?.value).toBe("Martin");
 });
 
-it.each(["shared", "missing"])("R8-3: fresh authored result %s resolves its unique remapped node within the source page", async locator => {
+it("R8-3: a result resolves the block its key names, on its own page only", async () => {
   await fixture();
   setDoc("pages", [page("A", ["shared"]), page("B", ["dup~B"])]);
   setDoc("byId", "shared", { id: "shared", raw: "A\nid:: shared", page: "A", parent: null, children: [], collapsed: false });
   setDoc("byId", "dup~B", { id: "dup~B", raw: "B\nid:: shared", page: "B", parent: null, children: [], collapsed: false });
   await Promise.resolve();
-  const hit = dto(locator, "B\nid:: shared"); ResultsTicket.capture().adopt(hit);
-  expect(resolveResultRow({ id: locator, page: "B", kind: "page", stamp: undefined, dto: hit })?.id).toBe("dup~B");
+  const hit = dto("dup~B", "B\nid:: shared"); ResultsTicket.capture().adopt(hit);
+  expect(resolveResultRow({ id: "dup~B", page: "B", kind: "page", dto: hit })?.id).toBe("dup~B");
+  expect(resolveResultRow({ id: "shared", page: "B", kind: "page", dto: hit })).toBeNull();
 });
 
 it("R8-3: stale ID-less locators and ambiguous authored IDs still refuse", async () => {
   const groups = await fixture();
   replacedOutside();
-  expect(resolveResultRow({ id: "same", page: "Source", stamp: undefined, dto: groups[0].blocks[0] })).toBeNull();
-  setDoc("byId", "same", "raw", "First\nid:: shared");
-  setDoc("byId", "query", "raw", "Second\nid:: shared");
+  expect(resolveResultRow({ id: "same", page: "Source", dto: groups[0].blocks[0] })).toBeNull();
+  setDoc("byId", nodeNow("same").id, "raw", "First\nid:: shared");
+  setDoc("byId", nodeNow("query").id, "raw", "Second\nid:: shared");
   await Promise.resolve();
   const hit = dto("missing", "Selected\nid:: shared"); ResultsTicket.capture().adopt(hit);
-  expect(resolveResultRow({ id: "missing", page: "Source", stamp: undefined, dto: hit })).toBeNull();
+  expect(resolveResultRow({ id: "missing", page: "Source", dto: hit })).toBeNull();
 });
 
 it("R8-4: one external notification starts one settled reread", async () => {
@@ -187,7 +188,7 @@ it("R8-4: host work leaves the shown rows usable and reuses the current answer o
   const root = mount(() => { const [answer] = createMembershipResource(() => "question", () => "scope", load, () => false, () => true, true); return <span>{answer()?.length}</span>; });
   await vi.waitFor(() => expect(root.textContent).toBe("1"));
   const [hit] = (await load.mock.results[0].value).answer;
-  const row = { id: hit.id, page: "Source", stamp: undefined, dto: hit };
+  const row = { id: hit.id, page: "Source", dto: hit };
   expect(resolveResultRow(row)?.id).toBe("same");
   setBusy(true); expect(ResultsTicket.capture().settled).toBe(false);
   expect(resolveResultRow(row)?.id).toBe("same");
@@ -205,7 +206,7 @@ it("own save work and a held change delay reruns but leave result actions availa
   const root = mount(() => { const [answer] = createMembershipResource(() => "question", () => "scope", load, () => false, () => true, true); return <span>{answer()?.length}</span>; });
   await vi.waitFor(() => expect(root.textContent).toBe("1"));
   const [hit] = (await load.mock.results[0].value).answer;
-  const row = { id: hit.id, page: "Source", stamp: undefined, dto: hit };
+  const row = { id: hit.id, page: "Source", dto: hit };
   setSaving(true);
   expect(ResultsTicket.capture().settled).toBe(false);
   expect(resolveResultRow(row)?.id).toBe("same");
@@ -227,13 +228,11 @@ it("an open Table draft commits during the user's own save work, not after an in
   setSaving(false);
 });
 
-it("an authored-ID result finds its block after an installed change only on the same text", async () => {
+it("a result row acts on the block with its key, whatever became of the text, and on no other", async () => {
   await fixture();
-  setDoc("byId", "same", "raw", "Selected\nid:: same-authored"); await Promise.resolve();
-  const hit = dto("missing", "Selected\nid:: same-authored");
-  const row = { id: "missing", page: "Source", stamp: undefined, dto: hit };
-  replacedOutside();
+  const hit = dto("same", doc.byId.same.raw), row = { id: "same", page: "Source", dto: hit };
+  setDoc("byId", "same", "raw", "Changed\nid:: same-authored"); await Promise.resolve();
   expect(resolveResultRow(row)?.id).toBe("same");
-  setDoc("byId", "same", { ...doc.byId.same, raw: "Changed\nid:: same-authored", loadedRaw: "Changed\nid:: same-authored" }); await Promise.resolve();
+  replacedOutside(); await Promise.resolve();
   expect(resolveResultRow(row)).toBeNull();
 });

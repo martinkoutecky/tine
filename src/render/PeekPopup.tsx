@@ -88,7 +88,6 @@ export function PeekPopup(props: {
   page?: string;
   pageKind?: "journal" | "page";
   path?: string;
-  stamp?: string;
   blockId?: string;
   properties?: [string, string][];
   format?: "md" | "org";
@@ -313,7 +312,7 @@ export function PeekPopup(props: {
           <Show when={props.page} fallback={
             <RefBlocks blocks={props.blocks()} page={props.page} pageKind={props.pageKind} path={props.path} sourceFormat={props.format} readOnly pageBody onOpenBlock={openSource} />
           }>
-            {(page) => { const { LiveRefGroup } = slots(); return <LiveRefGroup page={page()} kind={props.pageKind ?? "page"} path={props.path} format={props.format} stamp={props.stamp} blocks={props.blocks()}
+            {(page) => { const { LiveRefGroup } = slots(); return <LiveRefGroup page={page()} kind={props.pageKind ?? "page"} path={props.path} format={props.format} blocks={props.blocks()}
               surface="preview" surfaceKey={surfaceKey} eager onOpenBlock={openSource} />; }}
           </Show>
           </>}>{customContent()}</Show>

@@ -617,26 +617,6 @@ fn groups(groups: &[RefGroup]) -> Value {
     serde_json::to_value(map).unwrap()
 }
 
-/// Takes the outline stamps out of an answer: a stamp moves with any edit of its
-/// page, which the summary names by page, not by reader (the window rereads the
-/// answers that show the page, `observeReleases`). Each must be the page's own.
-fn take_stamps(answer: &mut Value, pages: &BTreeMap<String, Value>) {
-    match answer {
-        Value::Object(fields) => {
-            if let (Some(page), Some(stamp)) = (fields.get("page"), fields.get("stamp")) {
-                // By exact name: a graph can hold a file and its case twin.
-                if let Some(read) = pages.values().find(|read| read["name"] == *page) {
-                    assert_eq!(*stamp, read["stamp"], "an answer's stamp is its page's");
-                }
-            }
-            fields.remove("stamp");
-            fields.values_mut().for_each(|v| take_stamps(v, pages));
-        }
-        Value::Array(items) => items.iter_mut().for_each(|v| take_stamps(v, pages)),
-        _ => {}
-    }
-}
-
 fn answers(store: &Store, root: &std::path::Path) -> Answers {
     answers_with(store, root, &[], &[], &[])
 }
@@ -666,24 +646,7 @@ pub(super) fn answers_with(
     let extra = extra_queries
         .iter()
         .map(|(id, query)| (*id, query.clone(), Default::default()));
-    let mut carried = Vec::new();
     for (id, query, mut settings) in query_cases().into_iter().chain(extra) {
-        // The memo's own carried answer: only its stamps are checked.
-        let IrAnswer::Result(result) = view
-            .query_ir(
-                IrRequest::Run {
-                    query: &query,
-                    view: &settings,
-                    context: &Default::default(),
-                },
-                &Cancel::default(),
-            )
-            .unwrap()
-            .unwrap()
-        else {
-            panic!("query answer");
-        };
-        carried.push(serde_json::to_value(&result.rows).unwrap());
         settings.columns = vec![tine_query::ir::Field(format!(
             "oracle-{}",
             RUN.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
@@ -802,20 +765,6 @@ pub(super) fn answers_with(
             key,
             serde_json::to_value(view.page_icons(&[target.to_owned()]).get(target)).unwrap(),
         );
-    }
-    for answer in carried.iter_mut().chain(
-        [
-            &mut out.queries,
-            &mut out.linked,
-            &mut out.unlinked,
-            &mut out.blocks,
-            &mut out.referrers,
-            &mut out.tables,
-        ]
-        .into_iter()
-        .flat_map(|answers| answers.values_mut()),
-    ) {
-        take_stamps(answer, &out.pages);
     }
     out
 }
@@ -1392,6 +1341,11 @@ fn change_summary_wire_cost_is_the_changed_block_not_page_size() {
     let mut sizes = Vec::new();
     for blocks in [1, 60] {
         let (_dir, store) = fixture(blocks);
+        // The edited block keeps its key by its `id::`.
+        let own = "id:: 00000000-0000-4000-8000-0000000000a1";
+        edit(&store, "pages/A.md", |doc| {
+            doc.blocks[0].raw = format!("one\n{own}")
+        });
         // Unchanged references must not make a one-block edit's message grow.
         if blocks > 1 {
             edit(&store, "pages/A.md", |doc| {
@@ -1401,10 +1355,12 @@ fn change_summary_wire_cost_is_the_changed_block_not_page_size() {
             });
         }
         let wire = edit(&store, "pages/A.md", |doc| {
-            doc.blocks[0].raw = "one Target keystroke".into()
+            doc.blocks[0].raw = format!("one Target keystroke\n{own}")
         });
         assert_eq!(wire["summary"]["full"], false);
-        assert_eq!(wire["summary"]["blocks"].as_array().unwrap().len(), 1);
+        assert_eq!(wire["summary"]["blocks"].as_array().unwrap().len(), 2);
+        // The one block, by its key and by its `id::`.
+        assert!(wire["summary"]["blocks"].to_string().contains(&own[5..]));
         let summary_bytes = serde_json::to_vec(&wire["summary"]).unwrap().len();
         let answer_bytes = serde_json::to_vec(&wire).unwrap().len();
         eprintln!("GX4 wire: {blocks}-block page: summary={summary_bytes} bytes, answer envelope={answer_bytes} bytes");

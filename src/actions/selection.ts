@@ -373,26 +373,10 @@ export function enterSelectionDocument(document: Document): void {
   const home = untrack(selectionView)?.document ?? cellPlace?.document;
   if (home && home !== document) retireSelection();
 }
-/** The held roots and what an install does to them: each has one new key, or the selection ends. O(selected roots).
- * Of a selection a newcomer ended, only the anchor is kept, for `canExtendSelection`. */
-function selectionHold() {
-  const roots = choice().held ?? topSelected(), focus = selFocus(), start = selAnchor();
-  const held = roots.length || !start ? roots : [start];
-  const reversed = held.length > 1 && !!focus && (focus === held[0] || ancestorIn(focus, new Set([held[0]])));
-  return { ids: held, advance(change: { resolve(id: string): string | null }) {
-    const keys = held.map(id => change.resolve(id)).filter(id => id !== null);
-    if (keys.length !== held.length) return clearSelection();
-    const gesture = choice(), view = selectionView()!;
-    const first = keys[0], last = keys[keys.length - 1], anchor = reversed ? last : first;
-    if (gesture.whole?.blank) activeSelectionScope = frozenScope(Object.getPrototypeOf(view.scope), keys);
-    if (selectAllHead) selectAllHead = anchor;
-    gesture.held = roots.length ? keys : roots;
-    batch(() => {
-      setSelectionView({ ...view, id: anchor, scope: activeSelectionScope });
-      setSelAnchor(anchor);
-      setSelFocus(reversed ? first : last);
-    });
-  } };
+/** What the selection covers, or, when a newcomer ended it, its anchor, for `canExtendSelection`. */
+function selectionHold(): readonly string[] {
+  const roots = choice().held ?? topSelected(), start = selAnchor();
+  return roots.length || !start ? roots : [start];
 }
 export function clearCellSelection() {
   cellPlace = setCellOrigin(undefined);
@@ -458,12 +442,12 @@ export function selectionClaim(): () => boolean {
   return () => blankOutlineSelection() === gesture && JSON.stringify(selectedIds()) === ids;
 }
 export function moveSelection(dir: 1 | -1, extend: boolean) {
-  const f = selFocus();
-  if (!f) return;
   const topology = selectionTopology();
   const { order, index, end, previous } = topology;
-  const i = index.get(f);
-  if (i === undefined) return;
+  // The end that moves; its row can have gone in an outside change.
+  const f = [selFocus(), selAnchor()].find(id => index.has(id!));
+  if (!f) return;
+  const i = index.get(f)!;
   // Both directions are sibling-subtree steps. Logseq's
   // select-block-up-down/get-next-block-non-collapsed-skip supplies the downward
   // skip; upward promotion also avoids stopping inside the preceding subtree.

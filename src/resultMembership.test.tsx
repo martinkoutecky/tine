@@ -7,11 +7,10 @@ import { startEditing, endEdit } from "./document/editorController";
 import { bumpGraphEpoch } from "./graphSession";
 import type { BlockDto } from "./types";
 
-const save = vi.hoisted(() => ({ dirty: false, saving: false, pending: false, conflict: false, instance: 0, page: "Source" }));
+const save = vi.hoisted(() => ({ dirty: false, saving: false, pending: false, conflict: false, page: "Source" }));
 vi.mock("./document", async () => ({
   ...await import("./document/editorController"), ...await import("./document/queryResultsEpoch"),
   node: () => ({ page: save.page }),
-  pageInstanceGeneration: () => save.instance,
   isDirty: () => save.dirty, isSaving: () => save.saving,
   isConflicted: () => save.conflict,
 }));
@@ -20,7 +19,7 @@ const disposals: (() => void)[] = [];
 afterEach(() => {
   disposals.splice(0).forEach((dispose) => dispose());
   endEdit("blur");
-  Object.assign(save, { dirty: false, saving: false, pending: false, conflict: false, instance: 0, page: "Source" });
+  Object.assign(save, { dirty: false, saving: false, pending: false, conflict: false, page: "Source" });
   document.body.innerHTML = "";
 });
 function mount(load: (id: string) => Promise<string[]>, identity = () => "Target") {
@@ -143,7 +142,7 @@ it("embedded descendant editing retains the containing answer", () => {
   expect(blocksContainEdit([{ ...child, id: "root", children: [] }], "child")).toBe(false);
 });
 
-it.each([["replacement", true], ["transfer", true], ["replacement", false], ["transfer", false]] as const)(
+it.each([["loss", true], ["transfer", true], ["loss", false], ["transfer", false]] as const)(
   "source %s retires a held answer (after local split: %s)", async (change, localSplit) => {
   const { beginResultsChange } = await import("./document/queryResultsEpoch");
   const load = vi.fn(async () => ({ rev: "0", answer: ["task"] }));
@@ -159,8 +158,7 @@ it.each([["replacement", true], ["transfer", true], ["replacement", false], ["tr
   if (localSplit) { beginResultsChange()(); await turn(); }
   expect(root.textContent).toBe("task");
   expect(load).toHaveBeenCalledTimes(1);
-  if (change === "replacement") save.instance++;
-  else save.page = "Other";
+  save.page = change === "loss" ? "" : "Other";
   beginResultsChange()();
   await vi.waitFor(() => expect(root.textContent).toBe("replacement"));
   expect(load).toHaveBeenCalledTimes(2);

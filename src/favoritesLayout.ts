@@ -13,7 +13,7 @@
 // One node type. Every bullet round-trips verbatim; a blank bullet is dropped
 // but its children are kept.
 import type { BlockDto, Format, PageKind } from "./types";
-import { writtenDestination } from "./names";
+import { exactAuthoredId, writtenDestination } from "./names";
 import { pageIdentityKey } from "./pageIdentity";
 import { parseBlock } from "./text/parse";
 import { reference_target_name } from "./interface/wasm/lsdoc_wasm.js";
@@ -65,7 +65,7 @@ export function layoutFromBlocks(roots: readonly BlockDto[], format: Format = "m
     if (!block.raw.trim()) return children;
     // raw stays verbatim: it is written back byte for byte.
     const link = onlyLink(block.raw, format);
-    const blockId = link?.url.type === "block_ref" ? link.url.v : undefined;
+    const blockId = link?.url.type === "block_ref" ? exactAuthoredId(link.url.v) : undefined;
     return [{ target: blockId ? null : linkOnlyTarget(block.raw, format), ...(blockId ? { blockId } : {}), raw: block.raw, collapsed: block.collapsed || undefined, children }];
   });
 }

@@ -138,7 +138,7 @@ fn uuid_query_resolution_visits_only_candidate_blocks_at_graph_scale() {
         assert_eq!(request.current_page.as_deref(), Some("Query"));
         let count = tine_base::cost_counters::take_query_uuid_blocks(uuid);
         eprintln!(
-            "unrelated_pages={unrelated} (uuid_blocks,index_keys)={count:?} lookup_us={}",
+            "unrelated_pages={unrelated} uuid_blocks={count:?} lookup_us={}",
             started.elapsed().as_micros()
         );
         visits.push(count);
@@ -154,7 +154,7 @@ fn uuid_query_resolution_visits_only_candidate_blocks_at_graph_scale() {
         ));
         store.close();
     }
-    assert_eq!(visits, [(1, 1), (1, 1)]);
+    assert_eq!(visits, [1, 1]);
     // The lookup's walk lists one stamp per page file and, with nothing moved, reads none.
     assert_eq!(io_work, [(0, 0, 0, 0, 0, 201, 0), (0, 0, 0, 0, 0, 2001, 0)]);
 }

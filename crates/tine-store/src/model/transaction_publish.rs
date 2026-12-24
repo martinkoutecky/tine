@@ -28,6 +28,9 @@ impl Graph {
                 row.map(|(entry, _)| (entry.kind, entry.name.clone()))
             })
             .flatten();
+        if saved.is_some() || bytes.is_none() {
+            self.note_homes(path, saved);
+        }
         let mut named = None;
         match bytes {
             Some(bytes) => match validate_parse_text(bytes, path) {

@@ -3,7 +3,6 @@ import { backend } from "./interface";
 import { blockRef, resolveBlockRef, resolveGuideBlockRef } from "./document";
 import { graphEpoch } from "./graphSession";
 import { changeKeyHasConsumers, onChangeKeyAcquired, onChangeKeyReleased, observeReleases } from "./changeKeys";
-import { pageIdentityKey } from "./pageIdentity";
 import { clearOnBindingInvalidated } from "./binding";
 import { isQuickCaptureWindow } from "./windowRole";
 import { createComputed, createRoot } from "solid-js";
@@ -107,9 +106,7 @@ onChangeKeyReleased(keys => {
   }
   trim();
 });
-observeReleases({ outside: pages => [...cache.values()]
-  .filter(entry => entry.group && pages.has(pageIdentityKey(entry.group.page))).map(entry => `block:${entry.id}`),
-flushed(affected) {
+observeReleases({ flushed(affected) {
   const superseded: [string, Request][] = [];
   const ids = affected ? [...affected].filter(key => key.startsWith("block:")).map(key => key.slice(6)) : cache.keys();
   for (const id of ids) {

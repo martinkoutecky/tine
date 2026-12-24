@@ -17,9 +17,9 @@ export function QueryResultsSelection(props: { hits: QueryHit[] }): JSX.Element 
     const pages = [];
     for (const hit of chosen()) {
       if (hit.entity === "page") { pages.push(hit.page); continue; }
-      const key = `${hit.kind}\0${hit.path ?? hit.page}\0${hit.stamp}`;
+      const key = `${hit.kind}\0${hit.path ?? hit.page}`;
       let group = groups.get(key);
-      if (!group) { group = { page: hit.page, kind: hit.kind, path: hit.path, stamp: hit.stamp, blocks: [] }; groups.set(key, group); }
+      if (!group) { group = { page: hit.page, kind: hit.kind, path: hit.path, blocks: [] }; groups.set(key, group); }
       group.blocks.push(hit.block);
     }
     void openQueryResultsCopy([...groups.values()], pages);

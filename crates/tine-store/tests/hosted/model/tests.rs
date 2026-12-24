@@ -322,9 +322,10 @@ fn completion_reference_baseline_survives_live_save_and_reload() {
         let before = published_snapshot(&store);
         // Warm both indexes so save must refresh carried facts correctly.
         probes::view_warm_referenced_names(&before);
-        let id = probes::view_first_block_uuid(&before, "Notes");
         save_model_page(&store, "Notes", |page| page.blocks[0].raw = after.into());
         let live = published_snapshot(&store);
+        // The editor holds the key of the block it reads.
+        let id = probes::view_first_block_uuid(&live, "Notes");
         assert_eq!(probes::view_quick_switch_first(&live, "Fz", 8, None), "Fz");
         assert_eq!(
             probes::view_quick_switch_first(&live, "Fz", 8, Some(("Notes", &id, "start"))),
@@ -337,6 +338,7 @@ fn completion_reference_baseline_survives_live_save_and_reload() {
         store.close();
         let reopened = model_store(&dir);
         let snapshot = published_snapshot(&reopened);
+        let id = probes::view_first_block_uuid(&snapshot, "Notes");
         assert_eq!(
             probes::view_quick_switch_first(&snapshot, "Fz", 8, Some(("Notes", &id, "start"))),
             "Fuzzy Existing"
@@ -1133,7 +1135,6 @@ fn guide_flagged_pages_are_never_written_to_graph_files() {
     let store = std::sync::Arc::new(store);
     let host_writer = crate::test_host_writer::HostWriter::start(&store);
     let page = PageDto {
-        stamp: None,
         name: "Tine-guide/Features/Sheets".into(),
         kind: PageKind::Page,
         title: "Features/Sheets".into(),
@@ -1360,7 +1361,6 @@ fn new_page_uses_preferred_format_org() {
     g.close();
     // Create a brand-new page via save (no baseline) — it must land as .org.
     let page = PageDto {
-        stamp: None,
         name: "Fresh".into(),
         kind: PageKind::Page,
         title: "Fresh".into(),
@@ -1667,7 +1667,6 @@ fn new_property_only_first_root_becomes_canonical_page_header() {
     let store = std::sync::Arc::new(store);
     let _ = store.whole_graph().unwrap();
     let page = PageDto {
-        stamp: None,
         name: "Property Authoring".into(),
         kind: PageKind::Page,
         title: "Property Authoring".into(),
@@ -1718,7 +1717,7 @@ fn new_property_only_first_root_becomes_canonical_page_header() {
 }
 
 #[test]
-fn a_saved_page_reads_back_with_the_ids_of_a_cold_parse() {
+fn a_saved_page_keeps_its_ids_in_a_later_read() {
     let _integration = crate::integration_lock();
     let dir = scratch("dto-save-runtime-ids");
     let store = tine_store::Store::open(&dir, Default::default()).unwrap().0;
@@ -1726,7 +1725,6 @@ fn a_saved_page_reads_back_with_the_ids_of_a_cold_parse() {
     let _ = store.whole_graph().unwrap();
     let id = tine_names::PageId::from("pages/Runtime.md");
     let mut dto = PageDto {
-        stamp: None,
         name: "Runtime".into(),
         kind: PageKind::Page,
         title: "Runtime".into(),
@@ -1756,19 +1754,22 @@ fn a_saved_page_reads_back_with_the_ids_of_a_cold_parse() {
     let second = store.page(&id).unwrap().doc;
     assert_eq!(second.blocks[0].raw, "Parent edited");
     assert_eq!(second.blocks[0].children[0].raw, "Child");
-    // Publication reads the bytes it wrote, so a live read agrees with a
-    // cold one; a caller's runtime ids stay in the caller's own buffer.
+    // Publication reads the bytes it wrote: a caller's runtime ids stay in the
+    // caller's own buffer, and the block nobody edited keeps its key.
     assert_ne!(second.blocks[0].id, "live-parent");
     assert_ne!(second.blocks[0].children[0].id, "live-child");
-    store.close();
-    let cold_store = tine_store::Store::open(&dir, Default::default()).unwrap().0;
-    let cold = cold_store.page(&id).unwrap().doc;
-    assert_eq!(cold.blocks[0].id, second.blocks[0].id);
     assert_eq!(
-        cold.blocks[0].children[0].id,
+        second.blocks[0].children[0].id,
+        first.blocks[0].children[0].id
+    );
+    store.refresh(tine_store::Depth::Rebuild).unwrap();
+    let again = store.page(&id).unwrap().doc;
+    assert_eq!(again.blocks[0].id, second.blocks[0].id);
+    assert_eq!(
+        again.blocks[0].children[0].id,
         second.blocks[0].children[0].id
     );
-    cold_store.close();
+    store.close();
 
     let _ = fs::remove_dir_all(&dir);
 }
@@ -1799,7 +1800,6 @@ fn gh198_canonical_preamble_dto_resaves_cleanly_over_existing_preamble() {
     assert!(loaded.blocks.is_empty());
 
     let dto = PageDto {
-        stamp: None,
         name: "The Nazi Mind".into(),
         kind: PageKind::Page,
         title: "The Nazi Mind".into(),
@@ -2026,7 +2026,6 @@ fn page_header_authoring_never_promotes_unsafe_or_nonfirst_roots() {
         let store = tine_store::Store::open(&dir, Default::default()).unwrap().0;
         let store = std::sync::Arc::new(store);
         let page = PageDto {
-            stamp: None,
             name: format!("Negative {label}"),
             kind: PageKind::Page,
             title: format!("Negative {label}"),
@@ -2755,7 +2754,6 @@ fn deleting_highlight_write_is_not_seen_as_external() {
 
 fn jdto(name: &str) -> PageDto {
     PageDto {
-        stamp: None,
         name: name.into(),
         kind: PageKind::Journal,
         title: name.into(),
@@ -3106,7 +3104,6 @@ fn journal_filename_format_cannot_escape_graph_on_save() {
     let store = std::sync::Arc::new(store);
     let host_writer = crate::test_host_writer::HostWriter::start(&store);
     let page = PageDto {
-        stamp: None,
         name: "Jul 10th, 2026".into(),
         kind: PageKind::Journal,
         title: "Jul 10th, 2026".into(),

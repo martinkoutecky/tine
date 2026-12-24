@@ -20,9 +20,9 @@ it("I-12: result consumers use the shared boundary and never directly look up a 
     };
     visit(source);
     expect(bad, `${rule}: ${file}`).toEqual([]);
-    expect(code, `${rule}: ${file}`).toMatch(/resolveResultRow|liveResultRow|liveFormulaRowNode|SourceTaskCheckbox/);
+    expect(code, `${rule}: ${file}`).toMatch(/resolveResultRow|liveFormulaRowNode|SourceTaskCheckbox/);
   }
   const boundary = readFileSync("src/document/resultWriteTarget.ts", "utf8");
-  expect(boundary, rule).toContain("outlineKnown");
-  expect(boundary, rule).not.toMatch(/contentFingerprint|sameQueryResult/);
+  expect(boundary, rule).toContain("export function resolveResultRow");
+  expect(boundary, rule).not.toMatch(/contentFingerprint|sameQueryResult|stamp/);
 });

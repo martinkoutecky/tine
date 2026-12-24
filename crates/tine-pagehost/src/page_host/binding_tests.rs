@@ -25,6 +25,10 @@ use std::path::PathBuf;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
+#[path = "key_asis_tests.rs"]
+mod key_asis_tests;
+#[path = "one_key_tests.rs"]
+mod one_key_tests;
 #[path = "retirement_tests.rs"]
 mod retirement_tests;
 #[path = "runtime_id_own_save_tests.rs"]

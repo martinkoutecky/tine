@@ -1,0 +1,90 @@
+// A result row acts on the block its key names, on the page it was read from, or on nothing.
+import { afterEach, beforeAll, expect, it, vi } from "vitest";
+import { initParser } from "../text/parse";
+import { authored } from "../names";
+import { ensurePageLoaded, loadedPage, resetStore, resolveResultRow, setRaw, undo } from ".";
+import { doc } from "./model";
+import { installWindowText, reloadPage } from "./workingSet";
+import { bindTestHost } from "./host/wiring.test.support";
+import { installDiskHost } from "../diskHost.test.support";
+import { toggleTaskAtSource } from "../render/SourceTaskCheckbox";
+import type { PageDto } from "../types";
+
+beforeAll(initParser);
+afterEach(() => { resetStore(); vi.useRealTimers(); vi.restoreAllMocks(); });
+const path = "pages/Source.md", tick = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+const block = (id: string, raw: string) => ({ id, raw, collapsed: false, children: [] });
+const source = (rev: string, blocks = [block("a", "TODO alpha"), block("b", "TODO beta")], name = "Source"): PageDto & { id: string } =>
+  ({ id: `pages/${name}.md`, name, title: name, kind: "page", format: "md", pre_block: null, blocks, rev, read_only: false, guide: false });
+const row = (id = "b", raw = "TODO beta") => ({ id, page: "Source", kind: "page" as const, path, dto: block(id, raw) });
+const evict = () => { for (let i = 0; i < 81; i++) ensurePageLoaded(source("other", [], `Other${i}`)); expect(loadedPage("Source")).toBeUndefined(); };
+
+/** The window bound to a host that keeps the keys of each save. */
+async function bound(delay = 0) {
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+  let disk = source("s0"), saves = 0;
+  ensurePageLoaded(disk);
+  const host = await bindTestHost();
+  installDiskHost({ ...host, deliver(mail) { setTimeout(() => host.deliver(mail), delay); } },
+    { read: () => disk, write(_key, dto) { const rev = `s${++saves}`; disk = { ...disk, ...dto, rev }; return rev; } });
+  return { saves: () => saves, disk: () => disk };
+}
+
+it("a row acts across own saves and undo", async () => {
+  const { saves } = await bound();
+  setRaw("a", "TODO alpha changed"); await tick(800);
+  expect(saves()).toBe(1);
+  expect(resolveResultRow(row())?.id).toBe("b");
+  undo(); await tick(800);
+  expect(saves()).toBe(2);
+  expect(resolveResultRow(row())?.id).toBe("b");
+  expect(resolveResultRow(row("never"))).toBeNull();
+});
+
+it("a row acts while an own save is under way", async () => {
+  const { saves } = await bound(50);
+  setRaw("a", "TODO alpha changed");
+  while (!saves()) await tick(10);
+  const click = toggleTaskAtSource({ uuid: authored(row().dto).external, page: "Source", pageKind: "page", path }, false, row());
+  await tick(60);
+  expect(await click).toBe("toggled");
+  expect(doc.byId.b.raw).toContain("DONE beta");
+});
+
+it("a page that left memory answers for its blocks when it is back, and for no other", async () => {
+  const { disk } = await bound();
+  setRaw("a", "TODO alpha changed"); await tick(800);
+  evict(); ensurePageLoaded(disk());
+  expect(resolveResultRow(row())?.id).toBe("b");
+  evict();
+  expect(resolveResultRow(row())).toBeNull();
+  ensurePageLoaded(source("outside", [block("c", "TODO new"), block("a", "TODO alpha")]));
+  expect(resolveResultRow(row())).toBeNull();
+  expect(resolveResultRow(row("a", "TODO alpha"))?.raw).toBe("TODO alpha");
+});
+
+it("equal bytes under other keys replace the page: its new rows act, its old ones do not", () => {
+  ensurePageLoaded(source("s0"));
+  reloadPage(source("s0", [block("c", "TODO alpha"), block("d", "TODO beta")]));
+  expect(resolveResultRow(row("d"))?.raw).toBe("TODO beta");
+  expect(resolveResultRow(row())).toBeNull();
+});
+
+it("a text this window made keeps its rows", () => {
+  ensurePageLoaded(source("s0"));
+  installWindowText("Source", source("s0", [block("a", "TODO other"), block("b", "TODO beta")]));
+  expect(resolveResultRow(row())?.raw).toBe("TODO beta");
+});
+
+it("a page with unsaved text keeps its rows while its file changes outside", async () => {
+  await bound();
+  setRaw("a", "TODO typed");
+  ensurePageLoaded(source("outside", [block("c", "TODO new"), block("a", "TODO alpha")]));
+  expect(resolveResultRow(row())?.raw).toBe("TODO beta");
+  expect(resolveResultRow(row("c", "TODO new"))).toBeNull();
+});
+
+it.each([{ page: "Other" }, { path: "pages/other/Source.md" }, { kind: "journal" as const }, { detached: true }])("a row of another page answers nothing: %j", (other) => {
+  ensurePageLoaded(source("s0"));
+  expect(resolveResultRow({ ...row(), ...other })).toBeNull();
+});

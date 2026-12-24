@@ -1,0 +1,135 @@
+//! One block, one key, through the host: a move between pages whose two saves an outside change parts, and a rename.
+use super::*;
+use tine_index::model::BlockDto;
+
+fn flat(blocks: &[BlockDto], out: &mut Vec<(String, String)>) {
+    for b in blocks {
+        out.push((b.raw.clone(), b.id.clone()));
+        flat(&b.children, out);
+    }
+}
+fn keys(dto: &PageDto) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    flat(&dto.blocks, &mut out);
+    out
+}
+fn dto_of(page: &MailPage) -> PageDto {
+    match &page.text {
+        MailText::Page { dto } => (**dto).clone(),
+        other => panic!("{other:?}"),
+    }
+}
+fn read(live: &Live, rel: &str) -> Vec<(String, String)> {
+    keys(&live.store.page(&PageId::from(rel)).unwrap().doc)
+}
+fn shared(live: &Live, pages: &[&str]) -> Vec<String> {
+    let mut seen = std::collections::HashMap::new();
+    let mut out = Vec::new();
+    for rel in pages {
+        for (raw, key) in read(live, rel) {
+            if let Some(other) = seen.insert(key.clone(), format!("{rel} {raw:?}")) {
+                out.push(format!("{key}: {other} and {rel} {raw:?}"));
+            }
+        }
+    }
+    out
+}
+fn send(live: &Live, key: &str, dto: &PageDto, version: u64) -> u64 {
+    let id = live.id();
+    (live.host)
+        .submit(
+            live.host.session(),
+            id,
+            key,
+            dto,
+            version,
+            None,
+            &[EditKind::MoveBlocks],
+        )
+        .unwrap();
+    id
+}
+
+/// `b` goes from P to Q. Q is saved; another program changes P before P's own save comes.
+#[test]
+fn a_move_whose_first_page_changes_outside_before_its_save() {
+    let (p, q) = ("pages/p.md", "pages/q.md");
+    let live = Live::new(&[(p, "- a\n- b\n- c\n"), (q, "- q\n")]);
+    let (_, from) = live.open(p);
+    let (q_key, into) = live.open(q);
+    let (mut from, mut target) = (dto_of(&from), dto_of(&into));
+    target.blocks.push(from.blocks.remove(1));
+    let id = send(&live, &q_key, &target, into.version);
+    live.answer(&q_key, id);
+    live.until_disk(q, "- q\n- b\n");
+    live.until_indexed(q, "- q\n- b\n");
+    let text = "- a\n- b\n- c\n- d\n";
+    let mail = keys(&dto_of(&live.adopt_externally(p, text)));
+    live.until_indexed(p, text);
+    let wrong = shared(&live, &[p, q]);
+    let moved = keys(&target)[1].1.clone();
+    live.host.stop();
+    assert!(
+        wrong.is_empty() && mail.iter().all(|(_, key)| *key != moved),
+        "read: {wrong:?}; mail of p: {mail:?}; moved: {moved}"
+    );
+}
+
+/// The same with P's save in conflict, and the user takes the file's text.
+#[test]
+fn a_move_whose_first_page_is_in_conflict_and_the_file_wins() {
+    let (p, q) = ("pages/p.md", "pages/q.md");
+    let live = Live::new(&[(p, "- a\n- b\n- c\n"), (q, "- q\n")]);
+    let (p_key, opened) = live.open(p);
+    let (q_key, into) = live.open(q);
+    let (mut from, mut target) = (dto_of(&opened), dto_of(&into));
+    target.blocks.push(from.blocks.remove(1));
+    let id = send(&live, &q_key, &target, into.version);
+    live.answer(&q_key, id);
+    live.until_disk(q, "- q\n- b\n");
+    live.until_indexed(q, "- q\n- b\n");
+    // P's own save waits until the other program has written.
+    live.pause(true);
+    send(&live, &p_key, &from, opened.version);
+    let text = "- a\n- b\n- c\n- d\n";
+    live.replace_externally(p, text);
+    live.pause(false);
+    let mail = live.wait(&p_key, "conflict", |mail| {
+        mail.page.as_ref().is_some_and(|page| page.conflict)
+    });
+    let page = mail.page.unwrap();
+    let id = live
+        .submit(&p_key, text, page.version, Some(&token(text)))
+        .unwrap();
+    live.answer(&p_key, id);
+    live.until_indexed(p, text);
+    let wrong = shared(&live, &[p, q]);
+    live.host.stop();
+    assert!(wrong.is_empty(), "{wrong:?}");
+}
+
+/// An edited open page is renamed, and its old file comes back from outside.
+#[test]
+fn a_renamed_page_and_its_old_file_share_no_key() {
+    let (old, new) = ("pages/Old.md", "pages/New.md");
+    let live = Live::new(&[(old, "- a\n- b\n")]);
+    let (key, opened) = live.open(old);
+    let mut dto = dto_of(&opened);
+    dto.blocks[0].raw = "a2".into();
+    let id = send(&live, &key, &dto, opened.version);
+    live.answer(&key, id);
+    live.until_disk(old, "- a2\n- b\n");
+    live.until_indexed(old, "- a2\n- b\n");
+    let view = live.store.whole_graph().unwrap();
+    let map = tine_names::rename::RenameMap::new([("Old", "New")], None);
+    (live.host)
+        .rename(&PageId::from(old), &PageId::from(new), &[], &map, &view)
+        .unwrap();
+    live.until_disk(new, "- a2\n- b\n");
+    live.until_indexed(new, "- a2\n- b\n");
+    fs::write(live.root.join(old), "- a2\n- b\n").unwrap();
+    live.until_indexed(old, "- a2\n- b\n");
+    let wrong = shared(&live, &[old, new]);
+    live.host.stop();
+    assert!(wrong.is_empty(), "{wrong:?}");
+}

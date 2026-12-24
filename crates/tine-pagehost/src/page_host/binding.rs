@@ -168,10 +168,6 @@ pub enum MailText {
         /// The buffer's revision.
         #[cfg_attr(feature = "ts", ts(optional = nullable))]
         rev: Option<FileRev>,
-        /// The outline stamp of a text the host took: the index's own.
-        #[cfg_attr(feature = "ts", ts(optional))]
-        #[serde(skip_serializing_if = "Option::is_none")]
-        stamp: Option<String>,
     },
     /// The page has no file.
     NoFile,

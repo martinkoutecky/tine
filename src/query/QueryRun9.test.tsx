@@ -6,7 +6,7 @@ import { render } from 'solid-js/web';
 import { initParser } from '../text/parse';
 import { applyGraphChange, resetStore } from '../document';
 import { doc, setDoc } from '../document/model';
-import { replacedOutside } from '../document/outside.test.support';
+import { nodeNow, replacedOutside } from '../document/outside.test.support';
 import { backend } from '../interface/backend';
 import { beginResultsChange, ResultsTicket } from '../document/queryResultsEpoch';
 import { LiveRefGroup } from '../references/view/LiveRefGroup';
@@ -42,9 +42,9 @@ it('List query planning popup refuses replacement after the live result unmounts
   const finish = beginResultsChange();
   setDoc('byId', 'same', { ...doc.byId.same, raw: 'TODO Replacement\nSCHEDULED: <2026-10-14 Wed>' });
   finish(); replacedOutside(); await Promise.resolve();
-  const before = doc.byId.same.raw;
+  const before = nodeNow("same").raw;
   [...root.querySelectorAll<HTMLButtonElement>('.dp-btn')].find(b => b.textContent === 'Done')!.click();
-  expect(doc.byId.same.raw).toBe(before);
+  expect(nodeNow("same").raw).toBe(before);
   expect(datePicker()).not.toBeNull();
 });
 
@@ -58,14 +58,14 @@ it.each(['search', 'list', 'table', 'board'] as const)('Search workspace %s task
   const router = { route: () => route, updateActiveQuery: vi.fn(), openInNewTab: vi.fn(), replaceActiveRoute: vi.fn() } as unknown as PaneRouter;
   vi.spyOn(backend(), 'getPageByPath').mockImplementation(async () => {
     await applyGraphChange({ name: 'Unloaded', kind: 'page', created: false, removed: false });
-    return { id: 'pages/Source.md', name: 'Source', title: 'Source', kind: 'page', format: 'md', pre_block: null, stamp: 'later', blocks: [hit('TODO Replacement')] };
+    return { id: 'pages/Source.md', name: 'Source', title: 'Source', kind: 'page', format: 'md', pre_block: null, blocks: [{ ...hit('TODO Replacement'), id: 'stranger' }] };
   });
   const root = mount(() => <QueryWorkspace route={route} router={router} deps={deps} />);
   await vi.waitFor(() => expect(root.querySelector('[role="checkbox"]')).not.toBeNull());
   root.querySelector('[role="checkbox"]')!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
-  await vi.waitFor(() => expect(doc.byId.same).toBeDefined());
+  await vi.waitFor(() => expect(doc.byId.stranger).toBeDefined());
   await new Promise(resolve => setTimeout(resolve, 0));
-  expect(doc.byId.same.raw).toBe('TODO Replacement');
+  expect(doc.byId.stranger.raw).toBe('TODO Replacement');
 });
 
 it('control: Table planning popup refuses the same replacement', async () => {
@@ -80,9 +80,9 @@ it('control: Table planning popup refuses the same replacement', async () => {
   const finish = beginResultsChange();
   setDoc('byId', 'same', { ...doc.byId.same, raw: 'TODO Replacement\nSCHEDULED: <2026-10-14 Wed>' });
   finish(); replacedOutside(); await Promise.resolve();
-  const before = doc.byId.same.raw;
+  const before = nodeNow("same").raw;
   [...root.querySelectorAll<HTMLButtonElement>('.dp-btn')].find(b => b.textContent === 'Done')!.click();
-  expect(doc.byId.same.raw).toBe(before);
+  expect(nodeNow("same").raw).toBe(before);
   expect(datePicker()).not.toBeNull();
 });
 
@@ -90,13 +90,13 @@ it('control: a task given result provenance refuses the same hydration replaceme
   const selected = hit('TODO Selected'); ResultsTicket.capture().adopt(selected);
   vi.spyOn(backend(), 'getPageByPath').mockImplementation(async () => {
     await applyGraphChange({ name: 'Unloaded', kind: 'page', created: false, removed: false });
-    return { id: 'pages/Source.md', name: 'Source', title: 'Source', kind: 'page', format: 'md', pre_block: null, stamp: 'later', blocks: [hit('TODO Replacement')] };
+    return { id: 'pages/Source.md', name: 'Source', title: 'Source', kind: 'page', format: 'md', pre_block: null, blocks: [{ ...hit('TODO Replacement'), id: 'stranger' }] };
   });
-  const root = mount(() => <QueryResultTask row={{ id: 'same', page: 'Source', kind: 'page', path: 'pages/Source.md', stamp: undefined, dto: selected }} />);
+  const root = mount(() => <QueryResultTask row={{ id: 'same', page: 'Source', kind: 'page', path: 'pages/Source.md', dto: selected }} />);
   root.querySelector('[role="checkbox"]')!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
-  await vi.waitFor(() => expect(doc.byId.same).toBeDefined());
+  await vi.waitFor(() => expect(doc.byId.stranger).toBeDefined());
   await new Promise(resolve => setTimeout(resolve, 0));
-  expect(doc.byId.same.raw).toBe('TODO Replacement');
+  expect(doc.byId.stranger.raw).toBe('TODO Replacement');
 });
 
 it.each(['', ' '])('D-18 Convert and Undo are available with surrounding whitespace %j', async padding => {

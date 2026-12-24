@@ -3,7 +3,7 @@ import { render } from "solid-js/web";
 import { initParser } from "../text/parse";
 import { applyGraphChange, blockProperty, insertEmptyChildBlock, resetStore } from "../document";
 import { doc, setDoc } from "../document/model";
-import { replacedOutside } from "../document/outside.test.support";
+import { nodeNow, replacedOutside } from "../document/outside.test.support";
 import { backend } from "../interface/backend";
 import { beginResultsChange, ResultsTicket } from "../document/queryResultsEpoch";
 import { QueryResultTask } from "./QueryResultTask";
@@ -35,15 +35,15 @@ it("refuses a task click when an external notification arrives during source hyd
   const hit = adopt(block("same", "TODO Selected"));
   vi.spyOn(backend(), "getPageByPath").mockImplementation(async () => {
     await applyGraphChange({ name: "Unloaded", kind: "page", created: false, removed: false });
-    return { id: "pages/Source.md", name: "Source", title: "Source", kind: "page", pre_block: null, stamp: "later",
-      blocks: [block("same", "TODO Unrelated replacement")] };
+    return { id: "pages/Source.md", name: "Source", title: "Source", kind: "page", pre_block: null,
+      blocks: [block("stranger", "TODO Unrelated replacement")] };
   });
   const root = document.createElement("div"); document.body.append(root);
-  const dispose = render(() => <QueryResultTask row={{ id: hit.id, dto: hit, page: "Source", kind: "page", path: "pages/Source.md", stamp: undefined }} />, root);
+  const dispose = render(() => <QueryResultTask row={{ id: hit.id, dto: hit, page: "Source", kind: "page", path: "pages/Source.md" }} />, root);
   try {
     root.querySelector('[role="checkbox"]')!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
     await vi.waitFor(() => expect(toasts()).toHaveLength(1));
-    expect(doc.byId.same.raw).toBe("TODO Unrelated replacement");
+    expect(doc.byId.stranger.raw).toBe("TODO Unrelated replacement");
   } finally { dispose(); }
 });
 
@@ -53,7 +53,7 @@ it("a click after a local structural insert acts on the block it shows", async (
   insertEmptyChildBlock("same", 0);
   const { toggleTaskAtSource } = await import("../render/SourceTaskCheckbox");
   expect(await toggleTaskAtSource({ uuid: "same", page: "Source", pageKind: "page", path: "pages/Source.md" }, false,
-    { id: hit.id, dto: hit, page: "Source", kind: "page", path: "pages/Source.md", stamp: undefined })).not.toBe("stale");
+    { id: hit.id, dto: hit, page: "Source", kind: "page", path: "pages/Source.md" })).not.toBe("stale");
   expect(doc.byId.same.raw).toContain("DONE Selected");
   expect(ResultsTicket.settled()).toBe(false); // unpublished local input is not a fresh result boundary
 });
@@ -63,17 +63,17 @@ it("refuses equal-text replacements in bulk fold and copy (R2)", async () => {
   const groups = adopt([group([block("same", "Repeated heading", [block("old-child", "Selected subtree")])])]);
   replacedOutside();
   await collapseQueryResults(groups, true);
-  expect(blockProperty("same", "collapsed")).toBeNull();
+  expect(blockProperty(nodeNow("same").id, "collapsed")).toBeNull();
   await openQueryResultsCopy(groups);
   expect(exportModal()).toBeNull();
 });
 
-it("refuses the whole copy if an external change arrives after an earlier group was read", async () => {
+it("refuses the whole copy if another program replaces a block of an earlier group while a later one is read", async () => {
   await load();
   const groups = adopt([group([block("same", "TODO Selected")]), { page: "Later", kind: "page" as const, path: "pages/Later.md", blocks: [block("later", "Later")] }]);
   vi.spyOn(backend(), "getPageByPath").mockImplementation(async () => {
-    await applyGraphChange({ name: "Unloaded", kind: "page", created: false, removed: false });
-    return { id: "pages/Later.md", name: "Later", title: "Later", kind: "page", pre_block: null, stamp: "later", blocks: [block("later", "Later")] };
+    replacedOutside();
+    return { id: "pages/Later.md", name: "Later", title: "Later", kind: "page", pre_block: null, blocks: [block("later", "Later")] };
   });
   await openQueryResultsCopy(groups);
   expect(exportModal()).toBeNull();
@@ -92,7 +92,7 @@ it("renders stale List and Table rows from their result snapshot (R3)", async ()
   try {
     await vi.waitFor(() => expect(root.textContent).toContain("Selected"));
     expect(root.textContent).not.toContain("Replacement");
-    expect(doc.byId.same.raw).toBe("TODO [#B] Replacement");
+    expect(nodeNow("same").raw).toBe("TODO [#B] Replacement");
     expect(root.querySelector(".sheet-field-cell .block-priority")).toBeNull();
   } finally { dispose(); }
 });
@@ -149,7 +149,7 @@ it("a fold over many source pages leaves the working set at its cap", async () =
 
 // L7s6-05 review: a fold's hold must not read as unsaved work. A clean slot held
 // by another file of the same name is replaced, as any load replaces it; a
-// positional row then reads as changed, an id:: row folds.
+// row whose key that file does not have then reads as changed, an id:: row folds.
 it("folds a result whose page name a different clean file holds", async () => {
   const uuid = "11111111-1111-4111-8111-111111111111";
   const raw = `Row\nid:: ${uuid}`;
@@ -157,8 +157,8 @@ it("folds a result whose page name a different clean file holds", async () => {
     pages: [{ id: "journals/day.md", name: "Day", kind: "page", title: "Day", preBlock: null, roots: ["canon"], format: "md", readOnly: false, guide: false }],
     feed: [], loaded: true });
   vi.spyOn(backend(), "getPageByPath").mockImplementation(async (path: string) => ({ id: path, name: "Day", title: "Day", kind: "page", format: "md", read_only: false, pre_block: null,
-    blocks: [block("disk", raw, [block("disk-kid", "Child")])] }) as never);
-  const groups = adopt([{ page: "Day", kind: "page" as const, path: "journals/stray.md", blocks: [block("stale-id", raw, [block("stale-kid", "Child")])] }]);
+    blocks: [block(uuid, raw, [block("disk-kid", "Child")])] }) as never);
+  const groups = adopt([{ page: "Day", kind: "page" as const, path: "journals/stray.md", blocks: [block(uuid, raw, [block("stale-kid", "Child")])] }]);
   expect(await collapseQueryResults(groups, true)).not.toBeNull();
   expect(toasts()).toEqual([]);
   expect(doc.pages[0].id).toBe("journals/stray.md");

@@ -1,7 +1,6 @@
-import { liveResultRow } from "../query/queryResultIdentity";
 import { createMemo, getOwner, mapArray, runWithOwner, type Accessor } from "solid-js";
 import { changedAny, pageChangeKey } from "../changeKeys";
-import { formatForBlock, type Node as StoreNode, type ResultRow } from "../document";
+import { formatForBlock, resolveResultRow, type Node as StoreNode, type ResultRow } from "../document";
 import { facetsFromDto, facetsOf } from "../text";
 import { evaluate, parseFormula, type Ast, type FormulaClock, type FormulaValue, type ParseResult } from "./formula";
 import {
@@ -26,9 +25,7 @@ export function formulaRowKey(row: Pick<FormulaEvalRow, "id" | "page" | "kind">)
   return row.kind ? `${row.kind}\0${row.page}\0${row.id}` : row.id;
 }
 
-/** Sheet field writers use row.id; a moved authored identity remains read-only
- * here until the requery supplies its current locator. */
-export const liveFormulaRowNode = (row: FormulaEvalRow): StoreNode | null => liveResultRow(row);
+export const liveFormulaRowNode = (row: FormulaEvalRow): StoreNode | null => resolveResultRow(row) as StoreNode | null;
 
 interface FormulaResultsOptions {
   rows: Accessor<readonly FormulaEvalRow[]>;

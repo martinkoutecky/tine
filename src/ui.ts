@@ -1117,7 +1117,8 @@ export interface RefOccurrence {
 
 export type OwnedOccurrence = RefOccurrence & { owner: string | null };
 
-export type SheetCellRemoveCtx = { rowId?: string; gridId?: string; col?: number };
+/** What a cell's menu can delete: its row, and (`column`) the column the cell stands in. */
+export type SheetCellRemoveCtx = { rowId?: string; column?: boolean };
 
 export type CtxTarget =
   | { kind: "block"; blockId: string }

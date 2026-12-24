@@ -328,7 +328,7 @@ describe("the source identity check shared by the embed row and the fold command
     loadSingle(page("Fixture", [block("p", "Parent", [block("h1", `{{embed ((${U}))}}`)])]));
     ensurePageLoaded(source);
     await resolveBlockBatched(U);
-    const row: ResultRow = { id: "s1", dto, page: "Source", kind: "page", stamp: undefined, embed: true };
+    const row: ResultRow = { id: "s1", dto, page: "Source", kind: "page", embed: true };
     expect(resolveResultRow(row)?.id).toBe("s1");
     expect(embedHostSource("h1")).toBe("s1");
     // The block is still resident and the answer still cached, but its id is gone.

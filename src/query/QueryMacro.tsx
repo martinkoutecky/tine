@@ -403,7 +403,7 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
   }, () => runRequest()?.context.day ?? answerDay.day(), () => {
     const request = runRequest();
     return !request ? [] : request.twinKey ? [request.key, `ir-twin\0${request.twinKey}`] : [request.key];
-  }, () => groups());
+  });
   const runOwners = {};
   const [operation] = createMembershipResource(runRequest, () => runRequest()?.displayKey ?? "", async (request): Promise<Served<QueryOperation> | undefined> => {
     if (!await subscription.ready()) return undefined;
@@ -429,7 +429,7 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
       for (const hit of hits) {
         if (hit.entity !== "block") continue;
         const key = `${hit.kind}\0${hit.page}\0${hit.path ?? ""}`;
-        const group = grouped.get(key) ?? { page: hit.page, kind: hit.kind, path: hit.path, stamp: hit.stamp, blocks: [] };
+        const group = grouped.get(key) ?? { page: hit.page, kind: hit.kind, path: hit.path, blocks: [] };
         group.blocks.push(hit.block);
         grouped.set(key, group);
       }

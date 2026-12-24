@@ -848,7 +848,7 @@ installHistoryRouteContextAdapter({
 });
 installLastTabCloseHandler((paneId) => closePane(paneId));
 installNavigationInterceptor((paneId, r) => r.kind === "journals" && revealOpenJournalsFeed(windowOfPane(paneId), paneId));
-registerPaneRouteProvider(activePaneRoutes);
+registerPaneRouteProvider(activePaneRoutes, () => [...routers.values()].flatMap(router => router.tabs().flatMap(tab => tab.history)));
 
 export type TabMoveTarget =
   | { kind: "tab"; paneId: string; index: number }

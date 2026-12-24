@@ -1,11 +1,11 @@
-import { liveResultRow, resultRow } from "../../query/queryResultIdentity";
+import { resultRow } from "../../query/queryResultIdentity";
 import { For, Show, batch, createEffect, createMemo, createSignal, createUniqueId, on, onCleanup, onMount, untrack, useContext, type JSX, type Signal } from "solid-js";
 import { nearestAncestors } from "../../render/blockTrail";
 import { ownSelectionSurface, topSelected, bindLiveOutlineSelection, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, registerOutlineBlankZone, clearResultFolds, copiesIn, embedView, fileView, folded, resultView, type FoldView, registerQueryResultFold, type QueryResultList } from "../../actions";
 import { createGraphResource } from "../../graphResource";
 import { backend, readOr } from "../../interface";
 import { graphOwner, latestOwner } from "../../owned";
-import { admitRead, beginPageHeaderEdit, captureEditInstance, blockPageReadOnly, collapseEpochOf, ensurePageLoaded, formatForBlock, loadedPage, outlineKnown, pinPageNearViewport, sourceFormatForPage, node as docNode, pageOpening, promotePagePreamble, pageInstanceGeneration, noticeChangedResults, editingId, startEditing } from "../../document";
+import { admitRead, beginPageHeaderEdit, captureEditInstance, blockPageReadOnly, collapseEpochOf, ensurePageLoaded, formatForBlock, loadedPage, pinPageNearViewport, sourceFormatForPage, node as docNode, pageOpening, promotePagePreamble, noticeChangedResults, resolveResultRow, type Node, editingId, startEditing } from "../../document";
 import { loadSourcePage } from "../../sourcePage";
 import { Block, BulletOpenContext, CollapseSurfaceContext, EmbedNavExitContext, OutlineScopeContext, RefBlocks, SurfaceContext, detectMacro, AncestorCrumb, BlockList } from "../../render";
 import { inPageFindOpen, openPageProps } from "../../ui";
@@ -75,8 +75,6 @@ interface LiveRefGroupProps {
   kind: PageKind;
   path?: string;
   format?: Format;
-  /** The outline the shown blocks were read from. */
-  stamp?: string;
   blocks: BlockDto[];
   embedId?: string;
   /** A page transclusion renders the loaded page's current roots, rather than
@@ -334,7 +332,7 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
     // Hydration needs source identity, not write permission. Published pages
     // are read-only too: Block guards edits and uses presentation-only folds,
     // while the shallow membership DTO has no descendants to render.
-    return liveResultRow({ ...resultRow(props, dto), embed: props.surface === "embed" }) ?? undefined;
+    return resolveResultRow({ ...resultRow(props, dto), embed: props.surface === "embed" }) as Node | null ?? undefined;
   };
   const ready = () => readOr(readyResource, undefined, "reference group source page") && queryReady();
   createEffect(() => props.onSourceMounted(!!ready() && !!loadedPage(props.page)));
@@ -347,10 +345,10 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
   const evidenceById = createMemo<Map<string, ReferenceBlockEvidence>>((previous) =>
     keepUnchanged(previous, (props.evidence ?? []).map((item) => [item.block_id, item])));
   const dtoById = (id: string) => byId().get(id);
-  const [promotedPreamble, setPromotedPreamble] = createSignal<{ id: string; node: ReturnType<typeof docNode>; instance: number | null } | null>(null);
+  const [promotedPreamble, setPromotedPreamble] = createSignal<string | null>(null);
   const promotedPreambleId = () => {
-    const promoted = promotedPreamble();
-    return promoted && docNode(promoted.id) === promoted.node && promoted.instance === pageInstanceGeneration(props.page) ? promoted.id : null;
+    const id = promotedPreamble();
+    return id && docNode(id)?.page === props.page ? id : null;
   };
   let releasePreambleDraft: (() => void) | undefined;
   const releasePreamble = () => { releasePreambleDraft?.(); releasePreambleDraft = undefined; };
@@ -368,7 +366,7 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
     // A synthetic row (a page's properties, or the prose before its first block)
     // has no live block of its own; the page's outline answers for it.
     || props.blocks.every(block => block.page_property || block.page_preamble
-      ? (block.page_preamble && !!promotedPreambleId()) || outlineKnown(props.page, props.stamp)
+      ? (block.page_preamble && !!promotedPreambleId()) || !!loadedPage(props.page)
       : !!liveNode(block.id))
     // The row that kept its editor through an outside text; the others stay on their DTO, as in a reference group.
     || props.blocks.some(block => liveNode(block.id) && holdsEditor(block.id)));
@@ -460,7 +458,7 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
       try {
         const id = promotePagePreamble(props.page);
         if (!id) { releasePreamble(); return; }
-        setPromotedPreamble({ id, node: docNode(id), instance: pageInstanceGeneration(props.page) });
+        setPromotedPreamble(id);
         startEditing(id, docNode(id).raw.length, null, surface);
       } catch (error) { releasePreamble(); throw error; }
     });
@@ -490,7 +488,7 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
     untrack(() => {
       drop();
       const { row, block, openIn, current } = press;
-      if (!current() || !liveRow(row) || !liveResultRow(resultRow(props, block)) || blockPageReadOnly(block.id)) return;
+      if (!current() || !liveRow(row) || !resolveResultRow(resultRow(props, block)) || blockPageReadOnly(block.id)) return;
       // A block can stand twice in one group (a match under another match): open the pressed row's copy.
       const outermost = (el: Element): Element => {
         const above = el.parentElement?.closest(".ls-block");
@@ -821,7 +819,6 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
                           : <RefBlocks blocks={[readOnlyRow(d())]} page={props.page} pageKind={props.kind} path={props.path}
                               sourceFormat={sourceFormat()} pageBody={props.surface === "embed"} localFolds={props.surface === "embed"}
                               readOnly={!d().page_property && !liveNode(id)}
-                              stamp={props.stamp}
                               onPress={readyResource.loading ? (block, openIn) => holdPress(id, block, openIn) : undefined}
                               onEditPreamble={d().page_preamble ? () => { void editPreamble(d()); } : undefined}
                               onEditPageProperties={(event) => { void editPageProperties(event); }} />}

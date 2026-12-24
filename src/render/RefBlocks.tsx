@@ -56,7 +56,6 @@ export function RefBlocks(props: {
   /** A text press on an ordinary row, which has no editor. `openIn` starts the edit at the
    *  pressed caret in the live row (`.ls-block`) of the same block. The browser keeps the press. */
   onPress?: CopyPress;
-  stamp?: string;
   readOnly?: boolean;
   /** Hover previews share the source's fold (GH #748). Unwritable or missing
    *  sources retain a local fold. Text remains read-only. */
@@ -86,14 +85,12 @@ function RefBlocksAtDepth(props: {
   localFolds?: boolean;
   onOpenBlock?: (id: string) => void;
   treeDepth: number;
-  stamp?: string;
 }): JSX.Element {
   return (
     <For each={props.blocks}>
       {(b) => (
         <RefBlock
           block={b}
-          stamp={props.stamp}
           page={props.page}
           pageKind={props.pageKind}
           path={props.path}
@@ -128,7 +125,6 @@ function RefBlock(props: {
   onOpenBlock?: (id: string) => void;
   depth: number;
   treeDepth: number;
-  stamp?: string;
 }): JSX.Element {
   // Header facts stay on the DTO's shipped fields (audit P3): no facet parse.
   // M-19: the body shares AstBody with Block, so fences and dates match the
@@ -315,7 +311,7 @@ function RefBlock(props: {
               {/* GH #518: ticks the SOURCE block through its own checkbox path
                   (OG block-checkbox on a referenced block). */}
               <SourceTaskCheckbox marker={facets().marker} target={refTarget}
-                result={{ id: props.block.id, page: props.page ?? "", kind: props.pageKind, path: props.path, stamp: props.stamp, dto: props.block }} />{" "}
+                result={{ id: props.block.id, page: props.page ?? "", kind: props.pageKind, path: props.path, dto: props.block }} />{" "}
             </Show>
             <Show when={props.sourceFormat && facets().marker}>
               <span class={`block-marker marker-${facets().marker?.toLowerCase()}`}>
@@ -366,7 +362,7 @@ function RefBlock(props: {
         <div class="block-children-container">
           <div class="block-children">
             <RefBlocksAtDepth blocks={props.block.children} page={props.page} pageKind={props.pageKind} path={props.path}
-              sourceFormat={props.sourceFormat} stamp={props.stamp}
+              sourceFormat={props.sourceFormat}
               onEditPageProperties={props.onEditPageProperties}
               onEditPreamble={props.onEditPreamble}
               onPress={props.onPress}

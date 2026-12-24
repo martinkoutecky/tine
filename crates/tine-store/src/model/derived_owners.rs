@@ -395,6 +395,9 @@ impl Graph {
             row = (bytes.as_deref())
                 .and_then(|bytes| self.claimed_row(key, bytes, doc, claim.take()));
         }
+        if doc.is_some() {
+            self.note_homes(&path, doc);
+        }
         let mut guard = self.derived.cache.write().unwrap();
         #[cfg(any(test, feature = "test-faults"))]
         crate::store::pause_at_hook(&self.cache_publish_pause);

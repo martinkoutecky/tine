@@ -221,10 +221,7 @@ pub tine_index::model::PageDto::name: alloc::string::String
 pub tine_index::model::PageDto::pre_block: core::option::Option<alloc::string::String>
 pub tine_index::model::PageDto::read_only: bool
 pub tine_index::model::PageDto::rev: core::option::Option<alloc::string::String>
-pub tine_index::model::PageDto::stamp: core::option::Option<alloc::string::String>
 pub tine_index::model::PageDto::title: alloc::string::String
-impl tine_index::model::PageDto
-pub fn tine_index::model::PageDto::outline_stamp(&[tine_text::doc::DocBlock]) -> alloc::string::String
 impl core::clone::Clone for tine_index::model::PageDto
 pub fn tine_index::model::PageDto::clone(&self) -> tine_index::model::PageDto
 impl core::fmt::Debug for tine_index::model::PageDto
@@ -239,7 +236,6 @@ pub tine_index::model::RefGroup::evidence: alloc::vec::Vec<tine_index::model::Re
 pub tine_index::model::RefGroup::format: core::option::Option<tine_base::format::Format>
 pub tine_index::model::RefGroup::kind: tine_names::identity::PageKind
 pub tine_index::model::RefGroup::page: alloc::string::String
-pub tine_index::model::RefGroup::stamp: core::option::Option<alloc::string::String>
 impl core::clone::Clone for tine_index::model::RefGroup
 pub fn tine_index::model::RefGroup::clone(&self) -> tine_index::model::RefGroup
 impl core::fmt::Debug for tine_index::model::RefGroup
@@ -491,7 +487,6 @@ pub tine_index::query_plan::QueryHit::Block::match_class: tine_index::query_plan
 pub tine_index::query_plan::QueryHit::Block::page: alloc::string::String
 pub tine_index::query_plan::QueryHit::Block::path: tine_names::identity::PageId
 pub tine_index::query_plan::QueryHit::Block::score: i32
-pub tine_index::query_plan::QueryHit::Block::stamp: core::option::Option<alloc::string::String>
 pub tine_index::query_plan::QueryHit::Page
 pub tine_index::query_plan::QueryHit::Page::display_text: alloc::string::String
 pub tine_index::query_plan::QueryHit::Page::evidence: alloc::vec::Vec<tine_index::query_plan::MatchEvidence>
@@ -767,10 +762,7 @@ pub tine_index::PageDto::name: alloc::string::String
 pub tine_index::PageDto::pre_block: core::option::Option<alloc::string::String>
 pub tine_index::PageDto::read_only: bool
 pub tine_index::PageDto::rev: core::option::Option<alloc::string::String>
-pub tine_index::PageDto::stamp: core::option::Option<alloc::string::String>
 pub tine_index::PageDto::title: alloc::string::String
-impl tine_index::model::PageDto
-pub fn tine_index::model::PageDto::outline_stamp(&[tine_text::doc::DocBlock]) -> alloc::string::String
 impl core::clone::Clone for tine_index::model::PageDto
 pub fn tine_index::model::PageDto::clone(&self) -> tine_index::model::PageDto
 impl core::fmt::Debug for tine_index::model::PageDto
@@ -785,7 +777,6 @@ pub tine_index::RefGroup::evidence: alloc::vec::Vec<tine_index::model::Reference
 pub tine_index::RefGroup::format: core::option::Option<tine_base::format::Format>
 pub tine_index::RefGroup::kind: tine_names::identity::PageKind
 pub tine_index::RefGroup::page: alloc::string::String
-pub tine_index::RefGroup::stamp: core::option::Option<alloc::string::String>
 impl core::clone::Clone for tine_index::model::RefGroup
 pub fn tine_index::model::RefGroup::clone(&self) -> tine_index::model::RefGroup
 impl core::fmt::Debug for tine_index::model::RefGroup

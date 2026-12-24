@@ -12,7 +12,10 @@ fn extending_completion_only_ranks_previous_matches() {
         } else {
             format!("Other {n}")
         };
-        std::fs::write(root.path().join(format!("pages/{name}.md")), "- body\n").unwrap();
+        // An `id::` keeps the edited block's key through the save, as the
+        // window's own save does.
+        let text = format!("- body\n  id:: 00000000-0000-4000-8000-{n:012}\n");
+        std::fs::write(root.path().join(format!("pages/{name}.md")), text).unwrap();
     }
     let store = std::sync::Arc::new(
         tine_store::Store::open(root.path(), Default::default())
@@ -33,7 +36,7 @@ fn extending_completion_only_ranks_previous_matches() {
     let work = probes::completion_scores();
     assert!(work <= 160, "extension ranked {work} names: no rejected name should be revisited (160 previous matches)");
     let mut doc = read.doc;
-    doc.blocks[0].raw = "[[New reference being authored]]".into();
+    doc.blocks[0].raw = original.replace("body", "[[New reference being authored]]");
     writer
         .save(
             tine_store::EditKind::ReplacePage,

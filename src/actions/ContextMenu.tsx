@@ -19,8 +19,8 @@ import { carryDay } from "./carry";
 import { sharesPageName } from "../conflictQueue";
 import { journalClock } from "../journal";
 import { BLOCK_COLOR_NAMES, BLOCK_COLOR_SWATCH } from "../blockColors";
-import { blockSubtreeMarkdown, deleteBlock, withUndoUnit, setBlockProperty, setPageProperty, toggleOwnNumberedList, isOwnNumberedList, blockProperty, blockWritable, setCollapsedTrees, flushPage, deletePage, restoreTodayJournalInFeed, reportPageLoadRefusal, blockPageReadOnly, loadedDayDestination, loadedPage, buildClipboardPayload, insertOutlineBefore, liveWriteTarget, blockExternalId, isConflicted, pageEditable, pageInstanceGeneration, pageReadOnly, threadRootOf, node as docNode, startEditing } from "../document";
-import { deleteSelection, commandTargetIds, hasSelection, selectedIds, selectionClaim, selectionGesture, selectionMarkdown, setSelectionHeading, menuTargetIds } from "./selection";
+import { blockSubtreeMarkdown, deleteBlock, withUndoUnit, setBlockProperty, setPageProperty, toggleOwnNumberedList, isOwnNumberedList, blockProperty, blockWritable, setCollapsedTrees, flushPage, deletePage, restoreTodayJournalInFeed, reportPageLoadRefusal, blockPageReadOnly, loadedDayDestination, loadedPage, buildClipboardPayload, insertOutlineBefore, heldRemoval, liveWriteTarget, blockExternalId, isConflicted, pageEditable, pageInstanceGeneration, pageReadOnly, threadRootOf, node as docNode, startEditing } from "../document";
+import { deleteSelection, commandTargetIds, hasSelection, selectionClaim, selectionGesture, selectionMarkdown, setSelectionHeading, menuTargetIds } from "./selection";
 import { markCommandConsumer, menuSection, menuSectionItems, runCommand, type MenuActionItem, type MenuSectionRenderer } from "./commandRegistry";
 markCommandConsumer();
 import { imeOwnsKey } from "../base/shortcutKey";
@@ -350,17 +350,24 @@ function CopyAsSubmenu(props: { items: MenuAction[]; page?: boolean; close: () =
 }
 
 function BlockMenu(props: { id: string; x: number; y: number; close: () => void }): JSX.Element {
-  // The block, the selection and whether the block stood for all of it are fixed as the menu opens, and asked again
-  // at each click: an outside change can have put another block under the same key. A new selection closes the menu.
+  // What the menu acts on and which entries it has are fixed as it opens, and each click asks whether that still
+  // stands: a block that went meanwhile leaves its entries, which then say so. A new selection closes the menu.
   const opened = createMemo(on(() => props.id, id => {
-    const target = liveWriteTarget(id), gesture = selectionGesture(), selected = hasSelection(), multi = menuTargetIds(id).length > 1;
+    const target = liveWriteTarget(id), gesture = selectionGesture(), selected = hasSelection(), ids = menuTargetIds(id), multi = ids.length > 1;
     const one: MenuGuard = run => () => { if (target()) run(); };
     const chosen: MenuGuard = run => () => {
       if (selectionGesture() === gesture && hasSelection()) run();
       else pushToast(msg("document-block-changed"), "error");
     };
-    // A heading command applies to the active selection when there is one (GH #240).
-    return { target, multi, one, all: multi ? chosen : one, heading: selected ? chosen : one };
+    const all = multi ? chosen : one, removable = heldRemoval(ids);
+    const removes: MenuGuard = run => all(() => { if (removable()) run(); });
+    // Margin dialogue: words selected in this block's rendered text when the menu
+    // opened (the menu's own focus change can clear the DOM selection later).
+    const commentSelection = runCommand("comment/capture-rendered-selection", id) ?? null;
+    return { target, readOnly: blockPageReadOnly(id), headings: commandTargetIds(false, id).every(blockWritable),
+      children: !!docNode(id)?.children.length, one, actions: blockActions(id, ids, props.x, props.y, { one, all, removes }, commentSelection),
+      // A heading command applies to the active selection when there is one (GH #240).
+      heading: selected ? chosen : one };
   }));
   createEffect(on(selectionGesture, () => { if (hasSelection()) props.close(); }, { defer: true }));
   const act: MenuAct = run => { opened().one(run)(); props.close(); };
@@ -368,20 +375,14 @@ function BlockMenu(props: { id: string; x: number; y: number; close: () => void 
     opened().heading(() => { setSelectionHeading(props.id, state); })();
     props.close();
   };
-  // Margin dialogue: words selected in this block's rendered text when the menu
-  // opened (the menu's own focus change can clear the DOM selection later).
-  const commentSelection = runCommand("comment/capture-rendered-selection", props.id) ?? null;
-  const hasChildren = () => (docNode(props.id)?.children.length ?? 0) > 0;
-  const readOnly = () => blockPageReadOnly(props.id);
-  const headingsWritable = () => commandTargetIds(false, props.id).every(blockWritable);
   return (
     <>
-      <Show when={!readOnly()}>
+      <Show when={!opened().readOnly}>
         {/* Color row */}
         <ColorPalette id={props.id} act={act} />
       </Show>
 
-      <Show when={headingsWritable()}>
+      <Show when={opened().headings}>
         {/* Heading row */}
         <div class="ctx-row ctx-headings">
           <button class="ctx-h" title={t("context-menu-ui-automatic-heading")} onClick={() => setHeading(true)}>{t("context-menu-ui-auto")}</button>
@@ -398,9 +399,9 @@ function BlockMenu(props: { id: string; x: number; y: number; close: () => void 
         </div>
       </Show>
 
-      <Show when={!readOnly() || headingsWritable()}><div class="ctx-sep" /></Show>
+      <Show when={!opened().readOnly || opened().headings}><div class="ctx-sep" /></Show>
 
-      <For each={blockActions(props.id, props.x, props.y, opened(), commentSelection)}>
+      <For each={opened().actions}>
         {(it) => (
           <div
             class="ctx-item"
@@ -414,7 +415,7 @@ function BlockMenu(props: { id: string; x: number; y: number; close: () => void 
 
       {/* Turn a plain outline into a grid/table in place. Only meaningful when the
           block actually has children to lay out. */}
-      <Show when={hasChildren() && !readOnly()}>
+      <Show when={opened().children && !opened().readOnly}>
         <div class="ctx-sep" />
         <ShowChildrenAsSubmenu id={props.id} act={act} />
       </Show>
@@ -450,25 +451,14 @@ function ColorPalette(props: { id: string; act: MenuAct }): JSX.Element {
 }
 
 function SheetCellMenu(props: { id: string; surfaceId?: string; remove?: SheetCellRemoveCtx; close: () => void }): JSX.Element {
-  const canDeleteRow = () => !!props.remove?.rowId && !!docNode(props.remove.rowId);
-  const canDeleteColumn = () =>
-    props.remove?.gridId != null && props.remove?.col != null && !!docNode(props.remove.gridId);
-  const deleteRow = () => {
-    const rowId = props.remove?.rowId;
-    if (rowId && docNode(rowId)) deleteBlock(rowId);
-    props.close();
-  };
-  const deleteColumnHere = () => {
-    const { gridId, col } = props.remove ?? {};
-    if (gridId != null && col != null) runCommand("sheet/delete-column", gridId, col);
-    props.close();
-  };
-  const addChild = () => {
-    runCommand("sheet/add-cell-child", props.id, props.surfaceId);
-    props.close();
-  };
-
-  const act: MenuAct = run => { run(); props.close(); };
+  // As the block menu: what each command acts on is fixed as the menu opens, and asked again at the click.
+  const opened = createMemo(on([() => props.id, () => props.remove], ([id, remove]) => {
+    const rowId = remove?.rowId, removable = rowId && docNode(rowId) ? heldRemoval([rowId]) : null;
+    return { target: liveWriteTarget(id),
+      deleteRow: removable && (() => { if (removable()) deleteBlock(rowId!); }),
+      deleteColumn: remove?.column ? runCommand<(() => void) | null>("sheet/column-removal", id) ?? null : null };
+  }));
+  const act: MenuAct = run => { if (opened().target()) run(); props.close(); };
 
   return (
     <>
@@ -477,22 +467,19 @@ function SheetCellMenu(props: { id: string; surfaceId?: string; remove?: SheetCe
       <ShowChildrenAsSubmenu id={props.id} act={act} />
       <div
         class="ctx-item"
-        onClick={addChild}
+        onClick={() => act(() => { runCommand("sheet/add-cell-child", props.id, props.surfaceId); })}
       >{t("context-menu-ui-add-child-bullet")}</div>
       <div
         class="ctx-item"
-        onClick={() => {
-          open(props.id);
-          props.close();
-        }}
+        onClick={() => act(() => { open(props.id); })}
       >{t("context-menu-ui-zoom-into-cell")}</div>
-      <Show when={canDeleteRow() || canDeleteColumn()}>
+      <Show when={opened().deleteRow || opened().deleteColumn}>
         <div class="ctx-sep" />
-        <Show when={canDeleteRow()}>
-          <div class="ctx-item danger" onClick={deleteRow}>{t("context-menu-ui-delete-row")}</div>
+        <Show when={opened().deleteRow}>
+          <div class="ctx-item danger" onClick={() => { opened().deleteRow!(); props.close(); }}>{t("context-menu-ui-delete-row")}</div>
         </Show>
-        <Show when={canDeleteColumn()}>
-          <div class="ctx-item danger" onClick={deleteColumnHere}>{t("context-menu-ui-delete-column")}</div>
+        <Show when={opened().deleteColumn}>
+          <div class="ctx-item danger" onClick={() => { opened().deleteColumn!(); props.close(); }}>{t("context-menu-ui-delete-column")}</div>
         </Show>
       </Show>
     </>
@@ -1021,9 +1008,8 @@ function favoriteAction(id: string): MenuActionItem {
     : { label: msg("favorites-block-action"), run: () => void favoriteBlock(id) };
 }
 
-function blockActions(id: string, x: number, y: number, { multi, one, all }: { multi: boolean; one: MenuGuard; all: MenuGuard }, commentSelection: unknown): MenuAction[] {
-  // An install carries the selection, so a multi menu reads it again; the pointer's block is only `target`'s to name.
-  const ids = multi ? selectedIds() : [id];
+function blockActions(id: string, ids: string[], x: number, y: number, { one, all, removes }: { one: MenuGuard; all: MenuGuard; removes: MenuGuard }, commentSelection: unknown): MenuAction[] {
+  const multi = ids.length > 1;
   const commentRoot = threadRootOf(id);
   const commentParent = commentRoot ? docNode(commentRoot)!.parent! : id;
   const section = (guard: MenuGuard, items: readonly MenuActionItem[]) => items.map(item => ({ ...item, run: guard(item.run) }));
@@ -1092,11 +1078,11 @@ function blockActions(id: string, x: number, y: number, { multi, one, all }: { m
     ...section(one, menuSectionItems("block-sheet", { id })),
     {
       label: msg("context-menu-ui-cut", { count: ids.length }),
-      run: all(() => {
+      run: all(removes(() => {
         const owns = selectionClaim();
         void cutBlocks(ids, text(), () => !multi || owns() ? text() : "", () => multi ? deleteSelection() : deleteBlock(id))
           .catch(() => pushToast(msg("context-menu-ui-couldn-t-cut-clipboard-write-failed", { count: ids.length }), "error"));
-      }),
+      })),
     },
     {
       label: numbered ? msg("context-menu-ui-remove-numbered-list") : msg("context-menu-ui-numbered-list"),
@@ -1112,6 +1098,6 @@ function blockActions(id: string, x: number, y: number, { multi, one, all }: { m
           },
         ]
       : []),
-    { label: msg("context-menu-ui-delete", { count: ids.length }), run: all(() => { if (multi) deleteSelection(); else deleteBlock(id); }), danger: true },
+    { label: msg("context-menu-ui-delete", { count: ids.length }), run: all(removes(() => { if (multi) deleteSelection(); else deleteBlock(id); })), danger: true },
   ];
 }
