@@ -26,6 +26,14 @@ it("asks for file access before anything else on every supported Android version
   expect(plugin).toContain('requestPermissionForAlias(STORAGE, invoke, "storagePermissionResult")');
 });
 
+it("says which file access was refused, since Android 10 and older have no All files access", () => {
+  const plugin = readFileSync(new URL("../src-tauri/gen/android/app/src/main/java/page/tine/app/GraphFolderPickerPlugin.kt", import.meta.url), "utf8");
+  const status = plugin.slice(plugin.indexOf("private fun resolveStatus("));
+  expect(status.slice(0, status.indexOf("\n  }"))).toContain('ret.put("ordinary_permission", Build.VERSION.SDK_INT < Build.VERSION_CODES.R)');
+  const bridge = readFileSync(new URL("../src-tauri/src/android_folder_picker.rs", import.meta.url), "utf8");
+  expect(bridge).toContain("ordinary_permission: answer.ordinary_permission");
+});
+
 it("asks Android to offer keeping the app's data when Tine is uninstalled", () => {
   const manifest = readFileSync(new URL("../src-tauri/gen/android/app/src/main/AndroidManifest.xml", import.meta.url), "utf8");
   const application = manifest.slice(manifest.indexOf("<application"), manifest.indexOf("<activity"));

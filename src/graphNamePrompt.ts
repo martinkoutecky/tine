@@ -2,7 +2,9 @@ import { clearOnBindingInvalidated, graphScopedSignal } from "./binding";
 
 /** Where a new graph would go. `inApp`: the app's private storage on Android,
  * which no other app can read and which is erased with Tine. */
-export type NewGraphPlace = { dir: string; inApp: boolean; suggestion: string };
+export type NewGraphPlace = { dir: string; inApp: boolean; suggestion: string;
+  /** The refused file access is the Storage permission of Android 10 and older. */
+  ordinaryPermission?: boolean };
 /** How the prompt moves to another place; null keeps the current one. */
 export type NewGraphMoves = {
   /** Ask for file access again and answer the usual place. */

@@ -9,6 +9,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { remote } from "webdriverio";
 import { ensureMainWindow } from "./lib/e2e-main-window.mjs";
 import { startPrivateIbus } from "./lib/e2e-ibus-fixture.mjs";
+import { seedClassicEditorProfile } from "./lib/e2e-classic-profile.mjs";
 
 const out = process.env.TINE_IME_OUT;
 if (!out || !process.env.IBUS_ADDRESS) throw new Error("Use the private X/DBus IME environment");
@@ -34,7 +35,14 @@ const report = {
   cases: [], failureCapsules: [],
 };
 let runIndex = 0;
-for (const mode of ["textarea"]) {
+const editors = {
+  cm6: '[data-block-editor="cm6"] .cm-content',
+  // Old editor: it stays for people until 0.11, with its own IME handling.
+  textarea: "textarea.block-editor",
+};
+for (const mode of (process.env.TINE_IME_MODES ?? "cm6,textarea").split(",")) {
+  const selector = editors[mode];
+  if (!selector) throw new Error(`Unknown TINE_IME_MODES entry ${mode}`);
   for (const [scenario, base, at] of scenarios) {
     const dir = path.join(out, mode, scenario);
     const graph = path.join(dir, "graph");
@@ -48,6 +56,7 @@ for (const mode of ["textarea"]) {
     fs.writeFileSync(page, `- ${base}\n- Neighbour stays intact\n`);
     fs.writeFileSync(path.join(graph, "pages", "한글.md"), "- Candidate page\n");
     fs.writeFileSync(path.join(graph, "logseq", "config.edn"), "{}\n");
+    if (mode === "textarea") seedClassicEditorProfile({ E2E_CLASSIC_PROFILE: "1", XDG_DATA_HOME: path.resolve(dir, "data") });
     const log = fs.openSync(path.join(dir, "driver.log"), "w");
     const port = Number(process.env.TINE_IME_PORT || 4960) + runIndex++ * 2;
     const driver = spawn(process.env.TAURI_DRIVER || `${process.env.CARGO_HOME}/bin/tauri-driver`, ["--port", String(port), "--native-port", String(port + 1), "--native-driver", "/usr/bin/WebKitWebDriver"], {
@@ -73,12 +82,15 @@ for (const mode of ["textarea"]) {
       journey.runtime = await browser.execute(() => ({ userAgent: navigator.userAgent, platform: navigator.platform,
         url: location.href }));
       // Observe trusted native events before activating the editor.
-      await browser.execute(() => {
+      await browser.execute(selector => {
         window.__imeEvents = [];
         window.__imeRead = () => {
-          const e = document.querySelector("textarea.block-editor");
-          return { text: e?.value ?? null, anchor: e?.selectionStart ?? null, head: e?.selectionEnd ?? null,
-            focus: document.activeElement?.matches("textarea.block-editor") ?? false,
+          const e = document.querySelector(selector);
+          const view = e && !(e instanceof HTMLTextAreaElement) ? e.cmTile?.root?.view : null;
+          const selection = view?.state.selection.main;
+          return { text: (view ? view.state.doc.toString() : e?.value) ?? null,
+            anchor: (view ? selection.anchor : e?.selectionStart) ?? null, head: (view ? selection.head : e?.selectionEnd) ?? null,
+            focus: !!e && document.activeElement === e,
             blockId: e?.closest(".ls-block")?.dataset.blockId };
         };
         for (const type of ["compositionstart", "compositionupdate", "compositionend", "beforeinput", "input", "keydown", "keyup"]) {
@@ -90,13 +102,16 @@ for (const mode of ["textarea"]) {
             queueMicrotask(() => { item.defaultPrevented = e.defaultPrevented; item.after = window.__imeRead(); });
           }, true);
         }
-      });
+      }, selector);
       await browser.execute(() => document.querySelector(".main-content .ls-block .block-content-wrapper").dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 })));
-      await browser.$("textarea.block-editor").waitForExist({ timeout: 10000 });
+      await browser.$(selector).waitForExist({ timeout: 10000 });
       execFileSync("ibus", ["engine", "xkb:us::eng"]);
-      await browser.execute(at => {
-        const e = document.querySelector("textarea.block-editor"); e.setSelectionRange(at, at); e.focus();
-      }, at);
+      await browser.execute((selector, at) => {
+        const e = document.querySelector(selector);
+        if (e instanceof HTMLTextAreaElement) e.setSelectionRange(at, at);
+        else e.cmTile.root.view.dispatch({ selection: { anchor: at } });
+        e.focus();
+      }, selector, at);
       const ids = execFileSync("xdotool", ["search", "--onlyvisible", "--class", "tine"], { encoding: "utf8" }).trim().split("\n");
       execFileSync("xdotool", ["windowfocus", "--sync", ids.at(-1)]);
       const key = async (...keys) => {
@@ -104,12 +119,18 @@ for (const mode of ["textarea"]) {
         execFileSync("xdotool", ["key", "--clearmodifiers", "--delay", "100", ...keys]);
         await sleep(300);
       };
-      const state = () => browser.execute(() => {
+      const state = () => browser.execute(selector => {
         const s = window.__imeRead();
-        const e = document.querySelector("textarea.block-editor");
+        const e = document.querySelector(selector);
         const rect = r => r && ({ left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height });
         let caret = null, first = null, last = null;
-        if (e) {
+        if (e && !(e instanceof HTMLTextAreaElement)) {
+          const measure = at => {
+            const r = e.cmTile.root.view.coordsAtPos(at);
+            return r && { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.right - r.left, height: r.bottom - r.top };
+          };
+          caret = measure(s.head); first = measure(0); last = measure(s.text.length);
+        } else if (e) {
           // Same-style offscreen mirror, read only; never alter the editor DOM.
           const mirror = document.createElement("div"), cs = getComputedStyle(e);
           for (const p of ["box-sizing", "width", "padding", "border", "font", "letter-spacing", "line-height", "white-space", "word-break", "overflow-wrap", "tab-size", "text-indent"]) mirror.style.setProperty(p, cs.getPropertyValue(p));
@@ -134,7 +155,7 @@ for (const mode of ["textarea"]) {
         return { ...s, caret, first, last, viewport: { width: innerWidth, height: innerHeight }, scrollers,
           autocomplete: !!popup,
           candidates, events: window.__imeEvents };
-      });
+      }, selector);
       const snapshot = async name => {
         const s = await state();
         journey.snapshots[name] = s;
@@ -208,7 +229,7 @@ for (const mode of ["textarea"]) {
           // Backspace must make completion usable again.
           if (!after.focus) {
             await browser.execute(() => document.querySelector(".main-content .ls-block .block-content-wrapper").dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 })));
-            await browser.$("textarea.block-editor").waitForExist({ timeout: 10000 });
+            await browser.$(selector).waitForExist({ timeout: 10000 });
           }
           await key("BackSpace");
           // Empty page queries intentionally have no textarea candidates.

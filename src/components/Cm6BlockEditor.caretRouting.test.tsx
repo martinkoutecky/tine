@@ -37,7 +37,7 @@ afterEach(async () => {
   endEdit("page-navigation");
   applySidebarSession({ right: false, items: [] });
   resetStore();
-  setCm6EditorEnabled(false);
+  setCm6EditorEnabled(true);
   await flush();
   document.body.replaceChildren();
   vi.restoreAllMocks();

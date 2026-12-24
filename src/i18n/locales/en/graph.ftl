@@ -41,8 +41,16 @@ graph-page-already-exists-merge-into = Page “{ $to }” already exists. Merge 
 # $error is an untranslated diagnostic from the operating system or backend.
 graph-couldn-t-open-the-folder-picker = Couldn't open the { $platform } folder picker. ({ $error })
 graph-tine-needs-a-folder-on-the-device-s = Tine needs a folder on the device's own storage. This provider folder can't be opened directly. Use your provider's sync-to-local-folder feature, then pick that local folder in Open graph.
-graph-grant-all-files-access-for-tine-then = Grant "All files access" for Tine, then tap Open again.
-graph-new-graph-folder-removed-with-app = Nothing was created. Android deletes that folder when the app it belongs to is uninstalled. Choose another folder, for example Documents or a new one.
+# $setting is storage on Android 10 and older, whose permission is called Storage, otherwise all-files.
+graph-grant-all-files-access-for-tine-then = { $setting ->
+    [storage] Tine needs the Storage permission. Allow it in Android's settings, under Apps → Tine → Permissions, then try again.
+   *[all-files] Grant "All files access" for Tine, then tap Open again.
+    }
+# $purpose is move when an existing graph is being moved, otherwise create.
+graph-new-graph-folder-removed-with-app = { $purpose ->
+    [move] Nothing was moved.
+   *[create] Nothing was created.
+    } Android deletes that folder when the app it belongs to is uninstalled. Choose another folder, for example Documents or a new one.
 graph-choose-a-folder-inside-on-my-iphone = Choose a folder inside On My iPhone → { $app } or iCloud Drive → { $app }. Other apps' folders and Files providers aren't supported yet.
 # $error is an untranslated diagnostic from the operating system or backend.
 graph-couldn-t-prepare-the-icloud-location = Couldn't prepare the iCloud location. ({ $error })
@@ -52,6 +60,8 @@ graph-couldn-t-create-the-graph = { $graphState ->
     [open] Couldn't create the graph. The current graph is still open. ({ $error })
    *[none] Couldn't create the graph. ({ $error })
     }
+# $error is an untranslated diagnostic.
+graph-new-graph-folder-unusable = Tine can't use the Documents folder. Choose another folder. ({ $error })
 graph-open-graph = Open graph
 graph-created-the-graph-at-but-couldn-t = Created the graph at { $root }, but couldn't open it. ({ $detail })
 graph-created-the-graph-at-but-it = Created the graph at { $root }, but it wasn't opened. You can open this folder again.
@@ -94,3 +104,36 @@ root-recovery-moved-durability-unwitnessed = The unsaved edits were moved into t
 graph-open-other-app = The graph is open in another Tine window.
 root-moved-draft-error = The graph folder was moved, replaced or disconnected, and its recovery copy could not be written. Keep this window open and copy your unsaved text until device storage is working again.
 graph-merge-unites-tags = Both pages have tags. Before the merge, the remaining page's tags become: { $tags }
+
+## The open graph's folder on Android, and moving the graph out of app storage
+# $place is app for Tine's private storage, shared for a folder another app may own (Android/data, Android/media, Android/obb).
+graph-home-notice = { $place ->
+    [shared] This graph is in a folder that belongs to an app. Android erases it when that app is uninstalled. You can move it to a normal folder, such as Documents.
+   *[app] This graph is in Tine's app storage. Android erases it when Tine is uninstalled, and another app, such as Syncthing, cannot sync it. You can move it to a normal folder, such as Documents.
+    }
+graph-home-move = Move graph…
+graph-home-old-copy = The graph was moved here. Its old copy is still at { $path }.
+graph-home-old-left = Deleting an old copy of a graph was interrupted. What is left of it is at { $path }. Files are missing there, so do not use it as a graph.
+graph-home-delete-old = Delete old copy
+graph-home-delete-old-confirm = Delete the old copy at { $path } for good? The graph you have open stays as it is.
+graph-home-old-deleted = The old copy was deleted.
+graph-home-old-changed = The old copy was not deleted: something in { $path } was added or changed after the move, so it may not be in the open graph. Look there with a file manager first.
+graph-home-left-kept = What is left at { $path } was not deleted: it may hold something that isn't in the open graph. Look there with a file manager first.
+# $error is an untranslated diagnostic.
+graph-home-delete-old-failed = Could not delete the whole old copy: { $error }
+graph-move-confirm = Move this graph to { $path }? Tine copies every file, checks the copy and opens the graph there. The old copy stays until you delete it. Keep Tine open until the move is done.
+graph-move-running = Moving the graph to { $path }. Keep Tine open…
+graph-move-done = The graph is now in { $path }. Its old copy is still on this device. You can delete it now, or later in Settings → Graph.
+# Fills the window until Tine is started again. $error is an untranslated diagnostic.
+graph-move-stopped = The graph was not moved, and Tine can't open it again right now. Your notes are saved, but you can't type until Tine starts again. Free some space on this device, then close Tine and open it again. ({ $error })
+# $detail names untranslated files or folders, or is an untranslated diagnostic; unsaved-unknown and disk-full have none.
+graph-move-refused = { $reason ->
+    [unsaved] The graph was not moved: changes to these pages aren't saved: { $detail }.
+    [unsaved-unknown] The graph was not moved: some changes aren't saved yet. Try again.
+    [occupied] The graph was not moved: { $detail } already exists or is inside the graph. Choose another folder.
+    [not-a-file] The graph was not moved: { $detail } is a link or a special file, which Tine can't copy.
+    [same-name] The graph was not moved: the new folder can't hold { $detail } next to a file whose name differs only in letter case.
+    [disk-full] The graph was not moved: there isn't enough free space.
+    [not-opened] The graph was not moved: Tine couldn't switch to the copy, which stays at { $detail }.
+   *[failed] The graph was not moved. ({ $detail })
+    }

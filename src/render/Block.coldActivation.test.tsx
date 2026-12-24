@@ -9,8 +9,8 @@ vi.mock("../editor/Cm6BlockEditor", async original => {
   return original();
 });
 vi.mock("../appIdentity", () => ({ APP_UPDATE_CHANNEL: "beta", APP_PRODUCT_NAME: "Tine" }));
-// This case owns both engines even in the forced-CM6 suite, starting classic
-// without preloading the deliberately held-back chunk in the driver's hook.
+// Old editor: the subject is the text box drawn while the CM6 chunk is pending, so
+// this starts classic, keeping the setup and driver hooks off the held-back chunk.
 vi.mock("../editor/cm6Setting", async original => {
   const setting = await original<typeof import("../editor/cm6Setting")>();
   setting.setCm6EditorEnabled(false);

@@ -30,7 +30,8 @@ use std::sync::Arc;
 
 use tine_store::{OpenOptions, Store, WatchMode};
 
-use crate::state::{GraphContext, GraphSlot};
+use crate::state::{AppState, GraphSlot};
+use tauri::Manager;
 
 pub(crate) enum CaptureTarget {
     Bound(Arc<GraphSlot>),
@@ -58,14 +59,21 @@ impl Drop for CaptureTarget {
     }
 }
 
-/// The command's entry: the device's known graphs and asset approvals from app
-/// settings, the live stores from the window registry.
+/// The command's entry, for a caller that holds `graph_load`: the device's
+/// known graphs and asset approvals from app settings, the live stores from the
+/// window registry.
 pub(crate) fn pick(
     window_slot: Arc<GraphSlot>,
     graph_root: Option<String>,
     app: &tauri::AppHandle,
-    ctx: &GraphContext<'_>,
+    state: &AppState,
 ) -> Result<CaptureTarget, String> {
+    let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    // The graph may have been moved to another folder since the capture began.
+    let graph_root = graph_root.map(|root| {
+        let now = crate::graph_move::now_at(&data, Path::new(&root));
+        now.display().to_string()
+    });
     let known: Vec<String> = crate::settings::list_known_graphs(app.clone())
         .into_iter()
         .map(|graph| graph.path)
@@ -74,7 +82,7 @@ pub(crate) fn pick(
         window_slot,
         graph_root.as_deref(),
         |root| {
-            let graphs = ctx.state.graphs.read().unwrap();
+            let graphs = state.graphs.read().unwrap();
             graphs.owner(root).and_then(|window| graphs.slot(&window))
         },
         &known,

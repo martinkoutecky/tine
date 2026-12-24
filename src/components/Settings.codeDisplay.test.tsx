@@ -14,6 +14,7 @@ import { Settings } from "../settings/Settings";
 import { commandDefaults, paletteCommands, runGlobalCommand } from "../actions/keybindings";
 import { holdReadingPlace } from "../navigation/readingPlace";
 import { readFileSync } from "node:fs";
+import { onBothEditors } from "../tests/editorKind";
 
 function observe(scroller: HTMLElement) {
   let resize!: ResizeObserverCallback;
@@ -132,19 +133,20 @@ it.each([true, false])("GH453: toggling wrap to %s keeps the visible row after a
   } finally { disposers.forEach(dispose => dispose()); }
 });
 
-it("Settings globally wraps reading and editing, and remembers the device preference", async () => {
-  const saved = vi.spyOn(backend(), "setAppString").mockResolvedValue();
-  loadSingle({ name: "Code", title: "Code", kind: "page", pre_block: null, blocks: [
-    { id: "code2", raw: "```js\na\nb\n```", collapsed: false, children: [] },
-    { id: "code", raw: "```python\nx = 1\ny = 2\n```", collapsed: false, children: [] },
-  ] });
-  const root = document.createElement("div"); document.body.append(root);
-  const dispose = render(() => <><Settings /><Block id="code" /><Block id="code2" /></>, root);
-  openSettings("appearance"); await tick();
-  expect(codeWrapping()).toBe(false);
-  expect(root.querySelector(".code-language")?.textContent).toBe("python");
-  expect([...root.querySelectorAll("pre.code-block .calc-lineno")].map(el => el.textContent)).toEqual(["1", "2", "1", "2"]);
-  startEditing("code", "```python\n".length); await tick();
+onBothEditors(() => {
+  it("Settings globally wraps reading and editing, and remembers the device preference", async () => {
+    const saved = vi.spyOn(backend(), "setAppString").mockResolvedValue();
+    loadSingle({ name: "Code", title: "Code", kind: "page", pre_block: null, blocks: [
+      { id: "code2", raw: "```js\na\nb\n```", collapsed: false, children: [] },
+      { id: "code", raw: "```python\nx = 1\ny = 2\n```", collapsed: false, children: [] },
+    ] });
+    const root = document.createElement("div"); document.body.append(root);
+    const dispose = render(() => <><Settings /><Block id="code" /><Block id="code2" /></>, root);
+    openSettings("appearance"); await tick();
+    expect(codeWrapping()).toBe(false);
+    expect(root.querySelector(".code-language")?.textContent).toBe("python");
+    expect([...root.querySelectorAll("pre.code-block .calc-lineno")].map(el => el.textContent)).toEqual(["1", "2", "1", "2"]);
+    startEditing("code", "```python\n".length); await tick();
   const ta = maybeEditorIn(root)!;
   expectWrap(ta, false);
   const toggle = root.querySelector<HTMLButtonElement>('[data-setting-label="Wrap code lines"] [role="switch"]')!;
@@ -159,6 +161,7 @@ it("Settings globally wraps reading and editing, and remembers the device prefer
   expect(saved).toHaveBeenLastCalledWith("code_line_wrapping", "0");
   dispose();
 });
+});
 
 it("loads the preference without letting a delayed read undo a later Settings change", async () => {
   vi.spyOn(backend(), "getAppString").mockResolvedValue("1");
@@ -170,18 +173,20 @@ it("loads the preference without letting a delayed read undo a later Settings ch
   await pending; expect(codeWrapping()).toBe(false);
 });
 
-it("open code cards react immediately to the global wrap preference", async () => {
-  vi.spyOn(backend(), "setAppString").mockResolvedValue();
-  loadSingle({ name: "Code", title: "Code", kind: "page", pre_block: null, blocks: [
-    { id: "edit", raw: "```js\na\n```", collapsed: false, children: [] },
-    { id: "view", raw: "```js\nb\n```", collapsed: false, children: [] },
-  ] });
-  const root = document.createElement("div"); document.body.append(root);
-  const dispose = render(() => <><Block id="edit" /><Block id="view" /></>, root);
-  try {
-    startEditing("edit", "```js\n".length); await tick();
+onBothEditors(() => {
+  it("open code cards react immediately to the global wrap preference", async () => {
+    vi.spyOn(backend(), "setAppString").mockResolvedValue();
+    loadSingle({ name: "Code", title: "Code", kind: "page", pre_block: null, blocks: [
+      { id: "edit", raw: "```js\na\n```", collapsed: false, children: [] },
+      { id: "view", raw: "```js\nb\n```", collapsed: false, children: [] },
+    ] });
+    const root = document.createElement("div"); document.body.append(root);
+    const dispose = render(() => <><Block id="edit" /><Block id="view" /></>, root);
+    try {
+      startEditing("edit", "```js\n".length); await tick();
     changeCodeWrapping(true); await tick();
     expectWrap(maybeEditorIn(root)!, true);
     expect.soft(root.querySelector("pre.code-block")?.classList.contains("code-wrapping")).toBe(true);
   } finally { dispose(); }
+});
 });

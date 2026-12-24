@@ -10,6 +10,7 @@ import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import type { BlockDto, PageDto } from "../types";
 import { Block } from "./BlockView";
+import { onBothEditors } from "../tests/editorKind";
 
 beforeAll(async () => {
   await initParser();
@@ -187,29 +188,31 @@ describe("outline Tab ownership (GH #157)", () => {
     }
   });
 
-  it("captures the selection before committing pending editor text", () => {
-    loadSingle(page("Tabs", [block("previous", "parent"), block("current", "hello")]));
-    disposeKeys = installKeybindings();
-    const { root, dispose } = mount(() => (
-      <For each={loadedPage("Tabs")?.roots ?? []}>{(id) => <Block id={id} />}</For>
-    ));
-    startEditing("current", 0);
-    try {
-      const editor = activeEditor(root);
-      // A textarea can hold an unreported browser draft; CM owns its text in
-      // state. Preserve the textarea ordering and exercise the same resulting
-      // text/selection through CM's public input transaction.
-      if (editor.kind === "textarea") editor.replaceText("hello world");
-      else editor.input("hello world");
-      editor.select(2, 8, "backward");
-      keydown(editor, "Tab");
-      const next = activeEditor(root);
-      expect([next.selection()[0], next.selection()[1], next.direction()]).toEqual([2, 8, "backward"]);
-      expect(doc.byId.current.raw).toBe("hello world");
-      expect(doc.byId.current.parent).toBe("previous");
-    } finally {
-      dispose();
-    }
+  onBothEditors(() => {
+    it("captures the selection before committing pending editor text", () => {
+      loadSingle(page("Tabs", [block("previous", "parent"), block("current", "hello")]));
+      disposeKeys = installKeybindings();
+      const { root, dispose } = mount(() => (
+        <For each={loadedPage("Tabs")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      ));
+      startEditing("current", 0);
+      try {
+        const editor = activeEditor(root);
+        // A textarea can hold an unreported browser draft; CM owns its text in
+        // state. Preserve the textarea ordering and exercise the same resulting
+        // text/selection through CM's public input transaction.
+        if (editor.kind === "textarea") editor.replaceText("hello world");
+        else editor.input("hello world");
+        editor.select(2, 8, "backward");
+        keydown(editor, "Tab");
+        const next = activeEditor(root);
+        expect([next.selection()[0], next.selection()[1], next.direction()]).toEqual([2, 8, "backward"]);
+        expect(doc.byId.current.raw).toBe("hello world");
+        expect(doc.byId.current.parent).toBe("previous");
+      } finally {
+        dispose();
+      }
+    });
   });
 
   it("indents and outdents an actual editor target, but declines every modified Tab", async () => {

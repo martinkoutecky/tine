@@ -11,6 +11,7 @@ import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import type { BlockDto, PageDto } from "../types";
 import { Block } from "./BlockView";
+import { onBothEditors } from "../tests/editorKind";
 
 // GH #412/#413 body-only code editor contract: a code click enters a complete
 // parser-owned wrapper (Markdown fence or Org #+BEGIN_SRC/EXAMPLE;
@@ -94,11 +95,12 @@ describe("body-only code editor (GH #412/#413)", () => {
       expect(editingId()).toBeNull();
     } finally { dispose(); }
   });
-  it("shows only the payload of a complete markdown fence, never the fences", () => {
-    const { textarea, dispose } = mountPage("```\necho hello\n```");
-    try {
-      expect(textarea.value()).toBe("echo hello");
-      expect(textarea.value()).not.toContain("```");
+  onBothEditors(() => {
+    it("shows only the payload of a complete markdown fence, never the fences", () => {
+      const { textarea, dispose } = mountPage("```\necho hello\n```");
+      try {
+        expect(textarea.value()).toBe("echo hello");
+        expect(textarea.value()).not.toContain("```");
       // The code-card presentation itself is unchanged (GH #357 contract).
       expect(textarea.element.classList.contains("code-edit")).toBe(true);
       if (textarea.kind === "textarea") expect(textarea.element.getAttribute("wrap")).toBe("off");
@@ -106,6 +108,7 @@ describe("body-only code editor (GH #412/#413)", () => {
     } finally {
       dispose();
     }
+  });
   });
 
   it("commits through the body and preserves the exact raw wrapper bytes", () => {
@@ -217,17 +220,19 @@ describe("body-only code editor (GH #412/#413)", () => {
     }
   });
 
-  it.each(["js", "calc"])("a URL pasted over selected %s payload replaces literal text without a link wrapper", lang => {
-    const { textarea, blockId, dispose } = mountPage("```" + lang + "\nselected\n```");
-    try {
-      textarea.select(0, textarea.value().length);
-      const url = "https://example.org/code";
-      const event = textarea.paste({ text: url });
-      // jsdom has no native textarea paste; CM applies its own paste default.
-      if (textarea.kind === "textarea" && !event.defaultPrevented) textarea.type(url);
-      expect(textarea.value()).toBe(url);
-      expect(doc.byId[blockId].raw).toBe("```" + lang + "\n" + url + "\n```");
-    } finally { dispose(); }
+  onBothEditors(() => {
+    it.each(["js", "calc"])("a URL pasted over selected %s payload replaces literal text without a link wrapper", lang => {
+      const { textarea, blockId, dispose } = mountPage("```" + lang + "\nselected\n```");
+      try {
+        textarea.select(0, textarea.value().length);
+        const url = "https://example.org/code";
+        const event = textarea.paste({ text: url });
+        // jsdom has no native textarea paste; CM applies its own paste default.
+        if (textarea.kind === "textarea" && !event.defaultPrevented) textarea.type(url);
+        expect(textarea.value()).toBe(url);
+        expect(doc.byId[blockId].raw).toBe("```" + lang + "\n" + url + "\n```");
+      } finally { dispose(); }
+    });
   });
 
 });

@@ -10,6 +10,7 @@ import { startEditing } from "../document/editorController";
 import type { BlockDto, PageDto } from "../types";
 import { Block } from "./BlockView";
 import { toasts, setToasts } from "../toasts";
+import { onBothEditors } from "../tests/editorKind";
 
 beforeAll(() => initParser());
 afterEach(() => { resetStore(); setToasts([]); document.body.innerHTML = ""; });
@@ -591,38 +592,40 @@ describe("multiline paste into editor-visible empty blocks", () => {
     }
   });
 
-  it("leaves a non-video bare URL to the existing native paste path", () => {
-    const block: BlockDto = {
-      id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
-      raw: "before ",
-      collapsed: false,
-      children: [],
-    };
-    loadSingle({ name: "Paste", kind: "page", title: "Paste", pre_block: null, blocks: [block] });
-    startEditing(block.id, block.raw.length);
-    const { root, dispose } = mount(() => (
-      <For each={loadedPage("Paste")?.roots ?? []}>{(id) => <Block id={id} />}</For>
-    ));
-    try {
-      const textarea = maybeEditorIn(root) as EditorDriver;
-      textarea.select(textarea.value().length, textarea.value().length);
-      const event = paste(textarea, "https://example.com/watch?v=dQw4w9WgXcQ");
+  onBothEditors(() => {
+    it("leaves a non-video bare URL to the existing native paste path", () => {
+      const block: BlockDto = {
+        id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        raw: "before ",
+        collapsed: false,
+        children: [],
+      };
+      loadSingle({ name: "Paste", kind: "page", title: "Paste", pre_block: null, blocks: [block] });
+      startEditing(block.id, block.raw.length);
+      const { root, dispose } = mount(() => (
+        <For each={loadedPage("Paste")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      ));
+      try {
+        const textarea = maybeEditorIn(root) as EditorDriver;
+        textarea.select(textarea.value().length, textarea.value().length);
+        const event = paste(textarea, "https://example.com/watch?v=dQw4w9WgXcQ");
 
-      if (textarea.kind === "textarea") {
-        // The textarea leaves literal insertion to the browser default action;
-        // a synthetic paste has no browser default action in this fixture.
-        expect(event.defaultPrevented).toBe(false);
-        expect(doc.byId[block.id].raw).toBe("before ");
-      } else {
-        // CM owns literal insertion too. Preserve the same plain URL, with no
-        // video macro or HTML conversion, through its actual paste pipeline.
-        expect(event.defaultPrevented).toBe(true);
-        expect(doc.byId[block.id].raw).toBe("before https://example.com/watch?v=dQw4w9WgXcQ");
-        expect(textarea.value()).toBe(doc.byId[block.id].raw);
+        if (textarea.kind === "textarea") {
+          // The textarea leaves literal insertion to the browser default action;
+          // a synthetic paste has no browser default action in this fixture.
+          expect(event.defaultPrevented).toBe(false);
+          expect(doc.byId[block.id].raw).toBe("before ");
+        } else {
+          // CM owns literal insertion too. Preserve the same plain URL, with no
+          // video macro or HTML conversion, through its actual paste pipeline.
+          expect(event.defaultPrevented).toBe(true);
+          expect(doc.byId[block.id].raw).toBe("before https://example.com/watch?v=dQw4w9WgXcQ");
+          expect(textarea.value()).toBe(doc.byId[block.id].raw);
+        }
+      } finally {
+        dispose();
       }
-    } finally {
-      dispose();
-    }
+    });
   });
 });
 

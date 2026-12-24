@@ -39,8 +39,9 @@ import { setToasts, toasts } from "../toasts";
 import { editorIn } from "../tests/editorDriver";
 import { useEditorKind } from "../tests/editorKind";
 
-// The CodeMirror engine has its own file; under the CM6 census this half would silently run CM6.
 describe("textarea editor: a failed Enter over a selection", () => {
+  // Old editor: its own Enter-over-a-selection path. CM6's half is
+  // components/Cm6BlockEditor.structureFailure.test.tsx.
   useEditorKind("textarea");
   let dispose: (() => void) | undefined;
   beforeEach(async () => { await initParser(); setToasts([]); });

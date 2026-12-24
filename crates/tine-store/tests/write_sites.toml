@@ -43,6 +43,56 @@ note = "Refused-clone cleanup only before checkout: rechecks bound root and owne
 mutations = "fs::remove_dir=1, fs::remove_dir_all=1"
 
 [[site]]
+file = "src-tauri/src/graph_move.rs"
+fn = "copy_file"
+domain = "create-root"
+guard = ""
+test = "src-tauri/src/graph_move_tests.rs#every_file_unsaved_text_and_device_state_is_in_the_new_folder_and_the_old_one_waits"
+oracle = false
+note = "User-confirmed graph move, under graph_load with the page host stopped: writes one file of the copy into the hidden new sibling of the target, never into an existing folder; then its modification time. The source is opened read-only."
+mutations = ".publish=1, .write=1, PreparedWrite::prepare=1"
+
+[[site]]
+file = "src-tauri/src/graph_move.rs"
+fn = "copy_verified"
+domain = "create-root"
+guard = ""
+test = "src-tauri/src/graph_move_tests.rs#a_refused_move_leaves_the_old_graph_running_and_the_target_as_it_was"
+oracle = false
+note = "Creates the hidden copy folder (create_dir refuses an existing one) and its folders, syncs them, then compares names and bytes with the source. Only a verified copy is published, by a no-replace rename."
+mutations = "directory_durability::sync_directory_entry=1, fs::create_dir=2"
+
+[[site]]
+file = "src-tauri/src/graph_move.rs"
+fn = "remove_if_empty"
+domain = "create-root"
+guard = ""
+test = "src-tauri/src/graph_move_tests.rs#clearing_a_half_made_copy_keeps_what_tine_did_not_put_there"
+oracle = false
+note = "Called by clear_copy only, on an unfinished copy: removes a folder the old folder also has, and the copy's own hidden folder, never one that holds anything."
+mutations = "fs::remove_dir=1"
+
+[[site]]
+file = "src-tauri/src/graph_move.rs"
+fn = "remove_unchanged"
+domain = "create-root"
+guard = ""
+test = "src-tauri/src/graph_move_tests.rs#a_file_that_changes_during_a_deletion_stays_and_stops_it"
+oracle = false
+note = "The one removal of a file, only while its length and date are as listed. Called by clear_copy for a file of an unfinished copy whose bytes the old folder has at the same place, and by remove_entries within the user's confirmed Delete old copy."
+mutations = "fs::remove_file=1"
+
+[[site]]
+file = "src-tauri/src/graph_move.rs"
+fn = "remove_entries"
+domain = "create-root"
+guard = ""
+test = "src-tauri/src/graph_move_tests.rs#a_deletion_that_is_cut_short_waits_for_another_press"
+oracle = false
+note = "Only within the user's confirmed Delete old copy: removes the files just read and found to have the bytes that were copied, through remove_unchanged, then the empty folders. Anything else in a folder stops it."
+mutations = "fs::remove_dir=2"
+
+[[site]]
 file = "crates/tine-owner/src/git_sync/clone.rs"
 fn = "directory_identity"
 domain = "primitive"
@@ -194,7 +244,7 @@ mutations = "fs::create_dir_all=1"
 
 [[site]]
 file = "src-tauri/src/root_identity.rs"
-fn = "relocate_namespaces"
+fn = "rename_namespaces"
 domain = "app"
 guard = ""
 test = "src-tauri/src/root_identity.rs#relocation_is_idempotent_and_preserves_sealed_bytes"
