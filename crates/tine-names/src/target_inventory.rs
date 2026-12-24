@@ -334,11 +334,7 @@ impl<'g> Inventory<'g> {
             }
             Subject::Named(name) => {
                 let day = fmt.parse_written(name).map(Day::from_date);
-                let addr = if day.is_some() {
-                    crate::identity::persisted_journal(name)
-                } else {
-                    crate::identity::persisted_page(name)
-                };
+                let addr = crate::identity::persisted(name, PageKind::from_journal(day.is_some()));
                 Row::new(name.to_owned(), self.resolve(&addr), day.is_some(), day)
             }
             Subject::DeclaredAlias { spelling, day } => {
@@ -380,11 +376,8 @@ impl<'g> Inventory<'g> {
                     || spelling.to_owned(),
                     |d| self.claims.format().title(d.date()),
                 );
-                let addr = if parsed_day.is_some() {
-                    crate::identity::persisted_journal(&name)
-                } else {
-                    crate::identity::persisted_page(&name)
-                };
+                let kind = PageKind::from_journal(parsed_day.is_some());
+                let addr = crate::identity::persisted(&name, kind);
                 let target = self.resolve(&addr);
                 let mut row = Row::new(name, target, parsed_day.is_some(), parsed_day);
                 row.namespace_parent = namespace_parent;
@@ -392,7 +385,7 @@ impl<'g> Inventory<'g> {
             }
             Subject::ReferencedDay(day) => {
                 let name = self.claims.format().title(day.date());
-                let target = self.resolve(&crate::identity::persisted_journal(&name));
+                let target = self.resolve(&crate::identity::persisted(&name, PageKind::Journal));
                 Row::new(name, target, true, Some(day))
             }
         };
@@ -462,9 +455,9 @@ impl<'g> Inventory<'g> {
     }
 
     fn resolve_page_or_journal(&self, name: &str) -> Target {
-        let target = self.resolve(&crate::identity::persisted_page(name));
+        let target = self.resolve(&crate::identity::persisted(name, PageKind::Page));
         if target.is_absent() {
-            self.resolve(&crate::identity::persisted_journal(name))
+            self.resolve(&crate::identity::persisted(name, PageKind::Journal))
         } else {
             target
         }
@@ -488,7 +481,7 @@ impl<'g> Inventory<'g> {
             }
             Operation::Rescue { name, format } => {
                 if let Some(id) = self
-                    .resolve(&crate::identity::persisted_page(name))
+                    .resolve(&crate::identity::persisted(name, PageKind::Page))
                     .claimant()
                 {
                     return Err(Refusal::AlreadyExists(id.clone()));
@@ -519,9 +512,9 @@ impl<'g> Inventory<'g> {
                 }
                 self.single_owner_target(target)
             }
-            Operation::CliWriteOrCreate { name } => {
-                self.single_owner_target(self.resolve(&crate::identity::persisted_page(name)))
-            }
+            Operation::CliWriteOrCreate { name } => self.single_owner_target(
+                self.resolve(&crate::identity::persisted(name, PageKind::Page)),
+            ),
             Operation::CliRead { name } => {
                 let target = self.resolve_page_or_journal(name);
                 if target.is_existing() {
@@ -544,16 +537,17 @@ impl<'g> Inventory<'g> {
 
     /// Confirmed named deletion decision.
     pub fn deletion(&self, op: &Deletion<'_>) -> Result<Target, Refusal> {
-        let (address, expected_path) = match *op {
+        let (name, kind, expected_path) = match *op {
             Deletion::ConfirmedPage {
                 name,
                 expected_path,
-            } => (crate::identity::persisted_page(name), expected_path),
+            } => (name, PageKind::Page, expected_path),
             Deletion::ConfirmedJournal {
                 name,
                 expected_path,
-            } => (crate::identity::persisted_journal(name), expected_path),
+            } => (name, PageKind::Journal, expected_path),
         };
+        let address = crate::identity::persisted(name, kind);
         let target = self.resolve(&address);
         let expected_path = expected_path.filter(|path| !path.trim().is_empty());
         let existing_path = expected_path.filter(|_| target.is_existing());
@@ -727,8 +721,10 @@ impl<'g> Inventory<'g> {
         namespace_seed: impl FnOnce() -> Option<&'a str>,
         fileless_for_day: impl Fn(Day) -> Option<(String, bool)>,
     ) -> Option<Row> {
-        let claimed = self.resolve(&persisted_page(key)).is_existing()
-            || self.resolve(&persisted_journal(key)).is_existing();
+        let claimed = self.resolve(&persisted(key, PageKind::Page)).is_existing()
+            || self
+                .resolve(&persisted(key, PageKind::Journal))
+                .is_existing();
         if day.is_none() && claimed || day.is_some() && self.has_opening_journal(key) {
             return None;
         }

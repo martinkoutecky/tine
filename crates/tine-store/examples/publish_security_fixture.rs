@@ -16,6 +16,7 @@ fn main() {
         "site",
         store.config().all_pages_public,
         true,
+        None,
     )
     .expect("publish security fixture");
     println!("{}\n{}", receipt.pages, receipt.path);

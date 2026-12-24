@@ -83,10 +83,7 @@ pub fn source_path_for_os_handoff(
             PageReadError::Store(StoreError::InvalidTarget("invalid page path".into()))
         })?
     } else {
-        let addr = match kind {
-            PageKind::Page => tine_names::persisted_page(name),
-            PageKind::Journal => tine_names::persisted_journal(name),
-        };
+        let addr = tine_names::persisted(name, kind);
         store
             .whole_graph()
             .map_err(PageReadError::Load)?
@@ -419,7 +416,10 @@ pub fn follow_page_identity(store: &Store, path: &str, old: &str) -> io::Result<
     let Some(name) = name.filter(|name| !refs::same_page(name, old)) else {
         return Ok(IdentityFollow::default());
     };
-    if !graph.resolve(&tine_names::persisted_page(old)).is_absent() {
+    if !graph
+        .resolve(&tine_names::persisted(old, tine_names::PageKind::Page))
+        .is_absent()
+    {
         return Ok(IdentityFollow::default());
     }
     // A title edit is not a rename request (model r6 Scope): only the one

@@ -83,7 +83,10 @@ fn rename_onto_a_free_day_spelling_makes_that_page_file_the_day() {
             );
         }
         let view = graph.store.whole_graph().unwrap();
-        let resolved = view.resolve(&tine_names::persisted_journal("Nov 2nd, 2026"));
+        let resolved = view.resolve(&tine_names::persisted(
+            "Nov 2nd, 2026",
+            tine_names::PageKind::Journal,
+        ));
         let Some(id) = resolved.claimant() else {
             panic!("{new}: the day is the renamed file where it lies, got {resolved:?}");
         };

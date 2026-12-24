@@ -108,7 +108,7 @@ fn failed_initial_load_defers_page_and_save_publication_until_recovery() {
     let read = store.page(&id).unwrap();
     assert!(read.doc.blocks[0].raw.contains("changed outside"));
     assert!(store
-        .page_named(&tine_names::persisted_page("A"))
+        .page_named(&tine_names::persisted("A", tine_names::PageKind::Page))
         .unwrap()
         .is_some());
     assert!(matches!(store.whole_graph(), Err(LoadError::Failed { .. })));
@@ -305,7 +305,9 @@ fn create_during_cold_load_is_in_first_complete_view() {
         .pages
         .iter()
         .any(|page| page.name == "Meta"));
-    assert!((view.resolve(&tine_names::persisted_page("Meta"))).is_existing());
+    assert!(
+        (view.resolve(&tine_names::persisted("Meta", tine_names::PageKind::Page))).is_existing()
+    );
     assert!(view
         .inventory(InventoryScope::All)
         .0
@@ -367,7 +369,7 @@ fn own_page_writes_stay_in_view_with_notify_and_poll() {
         assert!((store
             .whole_graph()
             .unwrap()
-            .resolve(&tine_names::persisted_page("A")))
+            .resolve(&tine_names::persisted("A", tine_names::PageKind::Page)))
         .is_existing());
 
         let read = store.page(&a).unwrap();
@@ -401,8 +403,12 @@ fn own_page_writes_stay_in_view_with_notify_and_poll() {
         );
         host_writer.apply(moving.plan().unwrap()).unwrap();
         let moved = store.whole_graph().unwrap();
-        assert!((moved.resolve(&tine_names::persisted_page("B"))).is_existing());
-        assert!(!(moved.resolve(&tine_names::persisted_page("A"))).is_existing());
+        assert!(
+            (moved.resolve(&tine_names::persisted("B", tine_names::PageKind::Page))).is_existing()
+        );
+        assert!(
+            !(moved.resolve(&tine_names::persisted("A", tine_names::PageKind::Page))).is_existing()
+        );
 
         // A restore runs with the host stopped (`binding.rs`, §7 step 4).
         drop(host_writer);
@@ -420,8 +426,14 @@ fn own_page_writes_stay_in_view_with_notify_and_poll() {
         )
         .unwrap();
         let restored = store.whole_graph().unwrap();
-        assert!((restored.resolve(&tine_names::persisted_page("C"))).is_existing());
-        assert!(!(restored.resolve(&tine_names::persisted_page("B"))).is_existing());
+        assert!(
+            (restored.resolve(&tine_names::persisted("C", tine_names::PageKind::Page)))
+                .is_existing()
+        );
+        assert!(
+            !(restored.resolve(&tine_names::persisted("B", tine_names::PageKind::Page)))
+                .is_existing()
+        );
         assert!(restored.corpus(None, false).pages.iter().any(|page| {
             page.name == "C" && page.document.roots[0].raw().contains("restored word")
         }));
@@ -1095,7 +1107,7 @@ fn whole_graph_reader_completes_during_writer_and_snapshot_publication() {
             let acquired = reader_store.whole_graph().unwrap();
             let result = (
                 reader_view.backlinks("Target").unwrap().len(),
-                acquired.resolve(&tine_names::persisted_page("Source")),
+                acquired.resolve(&tine_names::persisted("Source", tine_names::PageKind::Page)),
             );
             send.send(result).unwrap();
         });
@@ -1253,7 +1265,10 @@ fn whole_graph_concurrent_reader_writer_watcher_loop() {
                 let page_count = view.corpus(None, false).pages.len();
                 let _ = view.backlinks("Target").unwrap();
                 let _ = view.query("[[Target]]", QueryDialect::Simple).unwrap();
-                let _ = view.resolve(&tine_names::persisted_page("External"));
+                let _ = view.resolve(&tine_names::persisted(
+                    "External",
+                    tine_names::PageKind::Page,
+                ));
                 let _ = view.inventory(InventoryScope::All);
                 assert_eq!(view.rev(), rev);
                 assert_eq!(view.corpus(None, false).pages.len(), page_count);
@@ -1313,7 +1328,7 @@ fn view_answers(view: &tine_store::WholeGraph) -> Vec<(&'static str, String)> {
         tine_store::QueryResult::Advanced(rows) => format!("{rows:?}"),
     };
     let resolved = |name| {
-        let target = view.resolve(&tine_names::persisted_page(name));
+        let target = view.resolve(&tine_names::persisted(name, tine_names::PageKind::Page));
         if let Some(id) = target.claimant() {
             format!("existing:{id:?}:{:?}", target.alternates())
         } else if target.is_alias() {
@@ -1482,7 +1497,7 @@ fn whole_graph_view_is_stable_across_external_publication() {
     let old_corpus = old.corpus(None, false).pages.len();
     let old_backlinks = old.backlinks("Target").unwrap().len();
     let old_inventory = old.inventory(InventoryScope::All).0.len();
-    assert!((old.resolve(&tine_names::persisted_page("Added"))).is_absent());
+    assert!((old.resolve(&tine_names::persisted("Added", tine_names::PageKind::Page))).is_absent());
 
     let source = PageId::from("pages/Source.md");
     let read = store.page(&source).unwrap();
@@ -1540,9 +1555,15 @@ fn whole_graph_view_is_stable_across_external_publication() {
     assert_eq!(old.corpus(None, false).pages.len(), old_corpus);
     assert_eq!(old.backlinks("Target").unwrap().len(), old_backlinks);
     assert_eq!(old.inventory(InventoryScope::All).0.len(), old_inventory);
-    assert!((old.resolve(&tine_names::persisted_page("Added"))).is_absent());
-    assert!((fresh.resolve(&tine_names::persisted_page("Added"))).is_existing());
-    assert!((fresh.resolve(&tine_names::persisted_page("New Alias"))).is_alias());
+    assert!((old.resolve(&tine_names::persisted("Added", tine_names::PageKind::Page))).is_absent());
+    assert!(
+        (fresh.resolve(&tine_names::persisted("Added", tine_names::PageKind::Page))).is_existing()
+    );
+    assert!((fresh.resolve(&tine_names::persisted(
+        "New Alias",
+        tine_names::PageKind::Page
+    )))
+    .is_alias());
     assert_eq!(view_answers(&old), original_answers);
     let fresh_answers = view_answers(&fresh);
     store.close();

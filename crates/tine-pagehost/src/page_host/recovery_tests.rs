@@ -166,7 +166,7 @@ fn recovered_page_at_depth(depth: Option<tine_store::Depth>, cold: bool) {
         },
     };
     read.join().unwrap();
-    let resolved = view.resolve(&tine_names::persisted_page("Old"));
+    let resolved = view.resolve(&tine_names::persisted("Old", PageKind::Page));
     let after = store.diagnostics();
     // Clean up before asserting, including the fail-before path.
     PUBLICATION_PAUSES
@@ -310,12 +310,12 @@ fn rebuild_release(nested: usize, check: bool, during_certification: bool) {
     }
     pause.resume();
     let (view, released) = read.join().unwrap();
-    let resolved = view.resolve(&tine_names::persisted_page("Recovered"));
+    let resolved = view.resolve(&tine_names::persisted("Recovered", PageKind::Page));
     if check {
         let format = store.config().config.journal_format();
         let title = format.title(format.parse_stem("2026_06_26").unwrap());
         {
-            let target = view.resolve(&tine_names::persisted_journal(&title));
+            let target = view.resolve(&tine_names::persisted(&title, PageKind::Journal));
             assert_eq!(
                 target.claimant().map(PageId::as_str),
                 Some("journals/2026_06_26.md")
@@ -428,7 +428,7 @@ fn refresh_publishes_an_external_edit_to_a_held_page_before_returning() {
             (store
                 .whole_graph()
                 .unwrap()
-                .resolve(&tine_names::persisted_page(&title)))
+                .resolve(&tine_names::persisted(&title, PageKind::Page)))
             .is_existing(),
             "{depth:?}: external title is published before return"
         );

@@ -11,8 +11,9 @@
 //! and exports public pages, or all pages on explicit request. Query exports
 //! suppress nested-query counts of outside results. Observable
 //! failures are parser/selection refusal, output budget, stale plan and I/O;
-//! callers show them. For query exports, an asset-budget refusal offers Settings,
-//! missing assets are visible warnings, and replacement reports retained output.
+//! callers show them. Every export here shares one attachment limit
+//! ([`AssetBudgetExceeded`]). Query exports report missing assets as visible
+//! warnings, and replacement reports retained output.
 
 use crate::publication_snapshot::{self, HomePage, Snapshot};
 use crate::render::{self, RenderGraph, SheetExport, SheetIndex};
@@ -32,8 +33,6 @@ use tine_query::{macro_text::format_query_macro, FormFamily};
 use tine_store::{IrAnswer, IrRequest, PlanView, Purpose, Store, WholeGraph};
 
 const MAX_PAGES: usize = 20_000;
-/// What a whole-graph export may carry in attachments.
-const EXPORT_ASSET_BYTES: u64 = 32 * 1024 * 1024;
 const MAX_EXPORT_BYTES: usize = 128 * 1024 * 1024;
 
 /// The export clock in seconds: `SOURCE_DATE_EPOCH` when set (reproducible
@@ -69,18 +68,24 @@ pub use source::{query_request_by_uuid, query_request_inline, query_request_on_p
 
 pub use crate::publication_options::{ExportPage, ExportReceipt, LeftOutPage, QueryExportPlan};
 
-/// Default cumulative budget for a query export's copied assets, in bytes.
-pub const QUERY_EXPORT_DEFAULT_ASSET_BUDGET_BYTES: u64 = 1024 * 1024 * 1024;
+/// How many bytes of attachments one export may copy unless its caller says
+/// otherwise (the app passes the device's setting, the command line its flag).
+const DEFAULT_ASSET_BUDGET_BYTES: u64 = 1024 * 1024 * 1024;
 
-/// Typed refusal: assets would exceed the device limit. No output was committed.
+/// Typed refusal: `file` did not fit the export's attachment limit. No output
+/// was committed.
 #[derive(Debug)]
 pub struct AssetBudgetExceeded {
-    pub limit: u64,
+    pub file: String,
     pub len: u64,
+    pub limit: u64,
+    /// Bytes the attachments copied before `file` already took.
+    pub used: u64,
 }
 impl std::fmt::Display for AssetBudgetExceeded {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "Export stopped: copied assets exceed the {} MiB limit (next asset: {} bytes). Raise \"Query export size limit\" in Settings → Graph, or remove the asset from the exported pages.", self.limit as f64 / 1048576.0, self.len)
+        let mib = |bytes: u64| bytes as f64 / 1048576.0;
+        write!(f, "Export stopped: {} ({:.1} MiB) does not fit. One export may copy {:.0} MiB of attachments, and other files already take {:.1} MiB. Raise \"Export attachment size limit\" in Settings → Graph (on the command line: --attachment-limit-mib <MiB>), or remove the file from the exported pages.", self.file, mib(self.len), mib(self.limit), mib(self.used))
     }
 }
 impl std::error::Error for AssetBudgetExceeded {}
@@ -400,7 +405,7 @@ fn collect_static(
     corpus: &tine_index::Corpus,
     sheets: &SheetIndex,
     query_export: bool,
-    asset_budget: u64,
+    asset_budget: Option<u64>,
     warnings: &mut Vec<String>,
 ) -> io::Result<Vec<(String, Vec<u8>)>> {
     let mut render_graph = RenderGraph::new(corpus, graph, store, Some(sheets));
@@ -429,18 +434,12 @@ fn collect_static(
             Ok(())
         },
     )?;
-    files.extend(
-        read_export_assets(store, corpus, asset_budget, warnings).map_err(|error| match error {
-            tine_store::StoreError::TooLarge { len, .. } if query_export => io::Error::new(
-                io::ErrorKind::InvalidInput,
-                AssetBudgetExceeded {
-                    limit: asset_budget,
-                    len,
-                },
-            ),
-            other => std::io::Error::from(other),
-        })?,
-    );
+    files.extend(read_export_assets(
+        store,
+        corpus,
+        asset_budget.unwrap_or(DEFAULT_ASSET_BUDGET_BYTES),
+        warnings,
+    )?);
     Ok(files)
 }
 
@@ -514,15 +513,15 @@ fn app_files(
 
 /// Read the assets selected by [`tine_names::link::AssetName::export_list`]
 /// over `Corpus::asset_refs`, through the store's validated asset reader.
-/// Missing files and non-files warn; `TooLarge` refuses the caller's
-/// cumulative byte budget before publication. Cost O(selected text + asset
-/// bytes); no graph writes.
+/// Missing files and non-files warn; a file over what is left of the caller's
+/// cumulative byte budget refuses with [`AssetBudgetExceeded`] before
+/// publication. Cost O(selected text + asset bytes); no graph writes.
 fn read_export_assets(
     store: &Store,
     corpus: &tine_index::Corpus,
     budget: u64,
     warnings: &mut Vec<String>,
-) -> Result<Vec<(String, Vec<u8>)>, tine_store::StoreError> {
+) -> io::Result<Vec<(String, Vec<u8>)>> {
     let assets = tine_names::link::AssetName::export_list(corpus.asset_refs());
     let mut out = Vec::new();
     let mut remaining = budget;
@@ -552,7 +551,18 @@ fn read_export_assets(
                     error.kind(),
                     io::ErrorKind::InvalidFilename | io::ErrorKind::NotADirectory
                 ) => {}
-            Err(error) => return Err(error),
+            Err(tine_store::StoreError::TooLarge { len, .. }) => {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    AssetBudgetExceeded {
+                        file: format!("assets/{name}"),
+                        len,
+                        limit: budget,
+                        used: budget - remaining,
+                    },
+                ))
+            }
+            Err(error) => return Err(error.into()),
         }
     }
     Ok(out)
@@ -565,7 +575,12 @@ fn commit(
     files: Vec<(String, Vec<u8>)>,
     pages: usize,
 ) -> io::Result<ExportReceipt> {
-    let total: usize = files.iter().map(|(_, data)| data.len()).sum();
+    // Attachments have their own limit (`read_export_assets`).
+    let total: usize = files
+        .iter()
+        .filter(|(path, _)| !path.starts_with("assets/"))
+        .map(|(_, data)| data.len())
+        .sum();
     if total > MAX_EXPORT_BYTES {
         return Err(refusal("export byte budget exceeded"));
     }
@@ -607,8 +622,8 @@ pub(crate) fn planned_page_keys(
 }
 
 /// Commit a reviewed query to its in-graph leaf. Replace retains the old leaf
-/// and reports recovery; create refuses a concurrent winner. Default asset
-/// budget is 1 GiB; AssetBudgetExceeded is typed inside the io::Error. It re-runs the
+/// and reports recovery; create refuses a concurrent winner.
+/// [`AssetBudgetExceeded`] is typed inside the io::Error. It re-runs the
 /// plan and refuses changed membership or content before creating output.
 /// The resulting folder contains static HTML and the read-only browser app.
 pub fn publish_query(
@@ -677,9 +692,7 @@ fn publish_at(
                 &corpus,
                 &SheetIndex::new(sheets),
                 true,
-                request
-                    .asset_budget_bytes
-                    .unwrap_or(QUERY_EXPORT_DEFAULT_ASSET_BUDGET_BYTES),
+                request.asset_budget_bytes,
                 &mut warnings,
             )?;
             let query = request.include_query_text.then(|| home_query(request));
@@ -735,6 +748,7 @@ fn publish_at(
 /// Publish a whole-graph read-only browser app, with the static site as a
 /// fallback. The caller explicitly selects `all_pages`; otherwise only pages
 /// with `public:: true` are included. Output is create-only outside the graph.
+/// Attachments are held to the default limit.
 pub fn publish_live(
     store: &Store,
     parent: &Path,
@@ -751,6 +765,7 @@ pub fn publish_live(
         include_comments,
         None,
         bundle,
+        None,
     )
 }
 
@@ -766,6 +781,7 @@ pub fn publish_live_home(
     include_comments: bool,
     home: Option<&str>,
     bundle: &[(String, Vec<u8>)],
+    asset_budget_bytes: Option<u64>,
 ) -> io::Result<ExportReceipt> {
     live(
         store,
@@ -776,6 +792,7 @@ pub fn publish_live_home(
         home,
         bundle,
         None,
+        asset_budget_bytes,
     )
 }
 
@@ -791,6 +808,7 @@ pub fn publish_live_with_sheets(
     include_comments: bool,
     bundle: &[(String, Vec<u8>)],
     sheets: Vec<SheetExport>,
+    asset_budget_bytes: Option<u64>,
 ) -> io::Result<ExportReceipt> {
     live(
         store,
@@ -801,6 +819,7 @@ pub fn publish_live_with_sheets(
         None,
         bundle,
         Some(sheets),
+        asset_budget_bytes,
     )
 }
 
@@ -820,6 +839,7 @@ fn live(
     requested_home: Option<&str>,
     bundle: &[(String, Vec<u8>)],
     sheets: Option<Vec<SheetExport>>,
+    asset_budget_bytes: Option<u64>,
 ) -> io::Result<ExportReceipt> {
     if name.trim().is_empty() || name.len() > 256 {
         return Err(refusal("live export name is invalid"));
@@ -851,7 +871,7 @@ fn live(
                 &corpus,
                 &SheetIndex::new(sheets.unwrap_or_default()),
                 false,
-                EXPORT_ASSET_BYTES,
+                asset_budget_bytes,
                 &mut Vec::new(),
             )?;
             Ok((
@@ -885,6 +905,7 @@ pub fn publish_static(
     name: &str,
     all_pages: bool,
     include_comments: bool,
+    asset_budget_bytes: Option<u64>,
 ) -> io::Result<ExportReceipt> {
     if name.trim().is_empty() || name.len() > 256 {
         return Err(refusal("static export name is invalid"));
@@ -912,7 +933,7 @@ pub fn publish_static(
                 &corpus,
                 &SheetIndex::default(),
                 false,
-                EXPORT_ASSET_BYTES,
+                asset_budget_bytes,
                 &mut Vec::new(),
             )
         },
@@ -945,7 +966,8 @@ mod snapshot_consistency_tests {
         let (store, _, _) = Store::open(root, Default::default()).unwrap();
         let corpus = store.whole_graph().unwrap().corpus(None, true);
         let assets =
-            read_export_assets(&store, &corpus, EXPORT_ASSET_BYTES, &mut Vec::new()).unwrap();
+            read_export_assets(&store, &corpus, DEFAULT_ASSET_BUDGET_BYTES, &mut Vec::new())
+                .unwrap();
         let names: Vec<_> = assets.iter().map(|(name, _)| name.as_str()).collect();
         assert_eq!(names, ["assets/pic.png"]);
         store.close();

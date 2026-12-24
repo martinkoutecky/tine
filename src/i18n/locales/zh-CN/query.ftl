@@ -146,9 +146,9 @@ query-export-dialog-exporting = 正在导出…
 
 query-export-dialog-export = 导出
 
-query-export-limit-setting-query-export-size-limit = 查询导出大小上限
+query-export-limit-setting-query-export-size-limit = 导出附件大小上限
 
-query-export-limit-setting-query-export-size-limit-mi-b = 查询导出大小上限（MiB）
+query-export-limit-setting-query-export-size-limit-mi-b = 导出附件大小上限（MiB）
 
 query-export-limit-setting-default-1-gi-b = 默认：1 GiB
 
@@ -156,7 +156,7 @@ query-export-limit-setting-mi-b = { " " }MiB
 
 query-export-limit-setting-reset = 重置
 
-query-export-limit-setting-default-1-gi-b-copied-assets-must-fit = 默认：1 GiB。复制的附件必须在此上限内，超出后导出将停止。保存在本设备上。
+query-export-limit-setting-default-1-gi-b-copied-assets-must-fit = 默认：1 GiB。一次导出复制的附件必须在此上限内，超出后导出将停止。保存在本设备上。
 
 query-legacy-table-content = 内容
 

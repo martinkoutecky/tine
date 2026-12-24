@@ -91,9 +91,9 @@ fn publish(store: &Store, key: &str, bytes: Option<&str>) {
 fn resolves(store: &Store, name: &str, journal: bool) -> Option<(String, Vec<String>)> {
     let view = store.whole_graph().unwrap();
     let target = view.resolve(&if journal {
-        tine_names::persisted_journal(name)
+        tine_names::persisted(name, tine_names::PageKind::Journal)
     } else {
-        tine_names::persisted_page(name)
+        tine_names::persisted(name, tine_names::PageKind::Page)
     });
     let id = target.claimant()?;
     Some((

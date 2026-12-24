@@ -71,9 +71,9 @@ pub(super) fn answers(graph: &WholeGraph, root: &str, times: bool) -> Vec<String
             "{} -> {:?} / {:?}",
             entry.name,
             graph.resolve(&if entry.is_journal {
-                tine_names::persisted_journal(&entry.name)
+                tine_names::persisted(&entry.name, PageKind::Journal)
             } else {
-                tine_names::persisted_page(&entry.name)
+                tine_names::persisted(&entry.name, PageKind::Page)
             }),
             graph.backlinks(&entry.name).map(|groups| groups.len())
         )));

@@ -127,9 +127,11 @@ export function knownIdentityAbsent(raw: string, format: Format): boolean {
 }
 
 /** A block's header facets. Seeded (loaded) blocks and recently-derived edits ⇒ no
- *  parse; a never-seen raw ⇒ one wasm lsdoc parse (cached in the small `derived` LRU). */
-export function facetsOf(raw: string, format: Format): Facets {
-  const s = seededFacetsOf(raw, format);
+ *  parse; a never-seen raw ⇒ one wasm lsdoc parse (cached in the small `derived` LRU).
+ *  `fromText` passes over the seeds, which spell an answer differently from a parse:
+ *  for comparing the readings of two texts. */
+export function facetsOf(raw: string, format: Format, fromText = false): Facets {
+  const s = fromText ? undefined : seededFacetsOf(raw, format);
   if (s) return s;
   const k = keyOf(raw, format);
   const d = derived.get(k);

@@ -472,6 +472,21 @@ struct QueryExportArgs {
     /// Leave comment threads out of this export.
     #[arg(long)]
     no_comments: bool,
+    #[command(flatten)]
+    limit: AttachmentLimit,
+}
+
+#[derive(Debug, Args)]
+struct AttachmentLimit {
+    /// Most attachment data this export may copy, in MiB (default 1024).
+    #[arg(long, value_name = "MIB", value_parser = clap::value_parser!(u64).range(1..=1 << 20))]
+    attachment_limit_mib: Option<u64>,
+}
+
+impl AttachmentLimit {
+    fn bytes(&self) -> Option<u64> {
+        self.attachment_limit_mib.map(|mib| mib << 20)
+    }
 }
 
 #[derive(Debug, Args)]
@@ -504,6 +519,8 @@ struct ExportArgs {
     /// Leave comment threads out of this export.
     #[arg(long)]
     no_comments: bool,
+    #[command(flatten)]
+    limit: AttachmentLimit,
 }
 
 /// What a launch asks the GUI to do; the same value comes from the cold-start
@@ -589,6 +606,7 @@ fn export(format: ExportFormat) -> Result<ExportReceipt, String> {
             !args.no_comments,
             home.as_deref(),
             &bundle(),
+            args.limit.bytes(),
         ),
         None => publish_static(
             &store,
@@ -596,6 +614,7 @@ fn export(format: ExportFormat) -> Result<ExportReceipt, String> {
             &display,
             args.all_pages,
             !args.no_comments,
+            args.limit.bytes(),
         ),
     };
     result
@@ -657,6 +676,7 @@ fn query_export_args(args: &QueryExportArgs) -> Result<tine_owner::query_export:
         force: args.force,
         no_comments: args.no_comments,
         epoch: tine_render::publish_query::export_epoch().map_err(|e| e.to_string())?,
+        asset_budget_bytes: args.limit.bytes(),
     })
 }
 

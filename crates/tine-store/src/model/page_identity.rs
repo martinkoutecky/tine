@@ -187,10 +187,7 @@ mod cold_index_tests {
             ("2026_10_05", PageKind::Journal),
             ("Bad", PageKind::Page),
         ] {
-            let address = match kind {
-                PageKind::Page => tine_names::persisted_page(name),
-                PageKind::Journal => tine_names::persisted_journal(name),
-            };
+            let address = tine_names::persisted(name, kind);
             let read = store.page_named(&address);
             assert!(matches!(read, Ok(Some(_))), "{name}: {:?}", read.err());
         }
@@ -245,7 +242,10 @@ mod cold_index_tests {
         let feed_reads = GRAPH_PREAMBLE_READS.with(|reads| reads.get());
         fs::remove_file(dir.join(".tine-test-pause-load")).unwrap();
         let graph = store.whole_graph().unwrap();
-        let target = graph.resolve(&tine_names::persisted_page("Claimed"));
+        let target = graph.resolve(&tine_names::persisted(
+            "Claimed",
+            tine_names::PageKind::Page,
+        ));
         let id = target.claimant().expect("late title claimant missing");
         let others = target.alternates();
         assert_eq!(others.len(), 1);
@@ -253,7 +253,10 @@ mod cold_index_tests {
         assert_eq!(store.page(id).unwrap().doc.name, "Claimed");
         assert_eq!(
             graph
-                .resolve(&tine_names::persisted_page("Elsewhere"))
+                .resolve(&tine_names::persisted(
+                    "Elsewhere",
+                    tine_names::PageKind::Page
+                ))
                 .claimant()
                 .map(tine_names::PageId::as_str),
             Some("pages/Claimed.md")

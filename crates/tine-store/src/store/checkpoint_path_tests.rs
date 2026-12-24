@@ -28,7 +28,7 @@ fn a_late_publication_for_a_missing_path_does_not_create_a_file_claimant() {
     }
     {
         let view = store.whole_graph().unwrap();
-        let target = view.resolve(&tine_names::persisted_page("A"));
+        let target = view.resolve(&tine_names::persisted("A", tine_names::PageKind::Page));
         assert_eq!(
             target.claimant().map(PageId::as_str),
             Some("pages/sub/A.md")
@@ -53,7 +53,10 @@ fn an_external_move_while_closed_retires_every_old_path() {
     let store = open_cp(root.path(), &cp);
     store.view(crate::Purpose::Lookup).unwrap();
     let read = store
-        .page_named(&tine_names::persisted_page("Survey test"))
+        .page_named(&tine_names::persisted(
+            "Survey test",
+            tine_names::PageKind::Page,
+        ))
         .unwrap()
         .unwrap();
     assert_eq!(read.id.as_str(), old_path);
@@ -68,7 +71,10 @@ fn an_external_move_while_closed_retires_every_old_path() {
     let view = store.view(crate::Purpose::Lookup).unwrap();
     assert_eq!(load_outcome(&store), "loaded");
     {
-        let target = view.resolve(&tine_names::persisted_page("Survey test"));
+        let target = view.resolve(&tine_names::persisted(
+            "Survey test",
+            tine_names::PageKind::Page,
+        ));
         assert_eq!(target.claimant().map(PageId::as_str), Some(new_path));
         assert!(
             target.alternates().is_empty(),
@@ -78,7 +84,10 @@ fn an_external_move_while_closed_retires_every_old_path() {
     }
     assert_eq!(
         store
-            .page_named(&tine_names::persisted_page("Survey test"))
+            .page_named(&tine_names::persisted(
+                "Survey test",
+                tine_names::PageKind::Page
+            ))
             .unwrap()
             .unwrap()
             .id
@@ -138,7 +147,7 @@ fn a_checkpoint_path_without_a_stamp_cannot_outlive_an_external_move() {
     let view = store.view(crate::Purpose::Lookup).unwrap();
     assert_eq!(load_outcome(&store), "decode");
     {
-        let target = view.resolve(&tine_names::persisted_page("A"));
+        let target = view.resolve(&tine_names::persisted("A", tine_names::PageKind::Page));
         assert_eq!(
             target.claimant().map(PageId::as_str),
             Some("pages/sub/A.md")
@@ -150,7 +159,7 @@ fn a_checkpoint_path_without_a_stamp_cannot_outlive_an_external_move() {
     }
     assert_eq!(
         store
-            .page_named(&tine_names::persisted_page("A"))
+            .page_named(&tine_names::persisted("A", tine_names::PageKind::Page))
             .unwrap()
             .unwrap()
             .id
@@ -208,7 +217,7 @@ fn a_stale_checkpoint_claimant_or_name_map_recovers_without_touching_the_real_fi
         let view = store.view(crate::Purpose::Lookup).unwrap();
         assert_eq!(load_outcome(&store), "decode", "{site}");
         {
-            let target = view.resolve(&tine_names::persisted_page("A"));
+            let target = view.resolve(&tine_names::persisted("A", tine_names::PageKind::Page));
             assert_eq!(
                 target.claimant().map(PageId::as_str),
                 Some("pages/sub/A.md")
@@ -249,7 +258,7 @@ fn a_sync_style_move_while_running_retires_the_old_path() {
         store
             .whole_graph()
             .unwrap()
-            .resolve(&tine_names::persisted_page("A"))
+            .resolve(&tine_names::persisted("A", tine_names::PageKind::Page))
             .alternates()
             .len(),
         1
@@ -258,7 +267,7 @@ fn a_sync_style_move_while_running_retires_the_old_path() {
     store.refresh(Depth::Stamps).unwrap();
     {
         let view = store.whole_graph().unwrap();
-        let target = view.resolve(&tine_names::persisted_page("A"));
+        let target = view.resolve(&tine_names::persisted("A", tine_names::PageKind::Page));
         assert_eq!(
             target.claimant().map(PageId::as_str),
             Some("pages/sub/A.md")

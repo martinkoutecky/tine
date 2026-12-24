@@ -417,8 +417,10 @@ mod inventory_adapter_tests {
         for key in ["real", "café"] {
             let entries: Vec<_> = wire.entries.iter().filter(|e| e.key == key).collect();
             assert_eq!(entries.len(), 1, "one entry for {key}");
-            let resolved =
-                ResolvedWire::from(&view.resolve(&tine_names::persisted_page(&entries[0].name)));
+            let resolved = ResolvedWire::from(&view.resolve(&tine_names::persisted(
+                &entries[0].name,
+                tine_names::PageKind::Page,
+            )));
             assert_eq!(
                 serde_json::to_string(&entries[0].target).unwrap(),
                 serde_json::to_string(&resolved).unwrap(),

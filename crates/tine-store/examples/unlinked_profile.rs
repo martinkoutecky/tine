@@ -21,7 +21,7 @@ fn main() {
         for run in 1..=3 {
             let t = Instant::now();
             let id = view
-                .resolve(&tine_names::persisted_page(target))
+                .resolve(&tine_names::persisted(target, tine_names::PageKind::Page))
                 .claimant()
                 .cloned();
             let resolve = t.elapsed();
