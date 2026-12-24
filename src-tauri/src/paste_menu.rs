@@ -1,15 +1,22 @@
-//! Extend Tauri's default macOS menu with a plain-text paste in Edit (both entry
-//! methods use the frontend's shared plain-text paste action, never WebKit's
-//! rich paste) and a Close Window item that also reaches Quick Capture.
+//! Extend Tauri's default macOS menu with two File items (a new window for this
+//! graph, the frontend's open-current-page-in-new-window action, and another
+//! graph in a new window, its All graphs list), a plain-text paste in Edit (both
+//! entry methods use the frontend's shared plain-text paste action, never
+//! WebKit's rich paste) and a Close Window item that also reaches Quick Capture.
 
 // Desktop unit builds also type-check the wiring on Linux/Windows, without
 // needing a display or pretending to execute AppKit.
 #[cfg(any(target_os = "macos", all(test, desktop)))]
 mod macos {
-    use tauri::{menu::MenuItem, Emitter, EventTarget, Manager};
+    use tauri::{
+        menu::{MenuItem, PredefinedMenuItem},
+        Emitter, EventTarget, Manager,
+    };
 
     const ITEM: &str = "tine-paste-plain";
     const CLOSE_ITEM: &str = "tine-close-window";
+    const NEW_WINDOW_ITEM: &str = "tine-new-window";
+    const OTHER_GRAPH_ITEM: &str = "tine-other-graph-window";
 
     #[derive(Debug, PartialEq)]
     enum Close {
@@ -29,6 +36,23 @@ mod macos {
         })
     }
 
+    /// The webview that acts on a new-window item while the Tine window
+    /// `focused` is in front, and whether it asks for another graph; `None` for
+    /// any other menu event. A workspace window has no script of its own, so its opener acts
+    /// for it; Quick Capture, or no focused window, leaves it to the main window.
+    fn new_window_request(id: &str, focused: Option<&str>) -> Option<(EventTarget, bool)> {
+        let another_graph = match id {
+            NEW_WINDOW_ITEM => false,
+            OTHER_GRAPH_ITEM => true,
+            _ => return None,
+        };
+        let label = match focused {
+            Some("capture") | None => "main",
+            Some(label) => crate::workspace_windows::opener_of(label).unwrap_or(label),
+        };
+        Some((EventTarget::webview_window(label), another_graph))
+    }
+
     fn paste_target(
         event: &tauri::menu::MenuEvent,
         focused: impl FnOnce() -> Option<String>,
@@ -44,6 +68,29 @@ mod macos {
         let Some(menu) = app.menu() else {
             return Ok(());
         };
+        let locale = crate::i18n_shell::resolved_locale(
+            crate::settings::read_settings_value(app.handle()).as_ref(),
+        );
+        for item in menu.items()? {
+            if let Some(file) = item.as_submenu() {
+                if file.text()? != "File" {
+                    continue;
+                }
+                for (position, (id, key)) in [
+                    (NEW_WINDOW_ITEM, "shell-file-new-window"),
+                    (OTHER_GRAPH_ITEM, "shell-file-other-graph-window"),
+                ]
+                .into_iter()
+                .enumerate()
+                {
+                    let label = crate::i18n_shell::shell_text(&locale, key);
+                    let item = MenuItem::with_id(app, id, label, true, None::<&str>)?;
+                    file.insert(&item, position)?;
+                }
+                file.insert(&PredefinedMenuItem::separator(app)?, 2)?;
+                break;
+            }
+        }
         // Tauri 2.12's default menu names this submenu "Edit" (it has no id).
         // Keep the rest of that native menu, including standard responder actions.
         for item in menu.items()? {
@@ -51,9 +98,6 @@ mod macos {
                 if edit.text()? != "Edit" {
                     continue;
                 }
-                let locale = crate::i18n_shell::resolved_locale(
-                    crate::settings::read_settings_value(app.handle()).as_ref(),
-                );
                 let paste = MenuItem::with_id(
                     app,
                     ITEM,
@@ -104,6 +148,17 @@ mod macos {
                 }
                 None => {}
             }
+            if let Some((target, another_graph)) =
+                new_window_request(event.id().as_ref(), focused.as_deref())
+            {
+                if let Err(error) = app.emit_to(
+                    target,
+                    crate::event_surface::NEW_WINDOW_REQUESTED,
+                    another_graph,
+                ) {
+                    crate::debug::diag_private("new-window-menu", error.to_string());
+                }
+            }
             if let Some(target) = paste_target(&event, || focused) {
                 if let Err(error) =
                     app.emit_to(target, crate::event_surface::EDITOR_PASTE_PLAIN, ())
@@ -130,14 +185,21 @@ mod macos {
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub(crate) fn relabel(app: &tauri::AppHandle, locale: &str) {
         let app_handle = app.clone();
-        let label = crate::i18n_shell::shell_text(locale, "shell-edit-paste-match-style");
+        let labels = [
+            (ITEM, "shell-edit-paste-match-style"),
+            (NEW_WINDOW_ITEM, "shell-file-new-window"),
+            (OTHER_GRAPH_ITEM, "shell-file-other-graph-window"),
+        ]
+        .map(|(id, key)| (id, crate::i18n_shell::shell_text(locale, key)));
         let _ = app.run_on_main_thread(move || {
             if let Some(menu) = app_handle.menu() {
                 for item in menu.items().unwrap_or_default() {
-                    if let Some(edit) = item.as_submenu() {
-                        if let Some(item) = edit.get(ITEM) {
-                            if let Some(item) = item.as_menuitem() {
-                                let _ = item.set_text(label);
+                    if let Some(submenu) = item.as_submenu() {
+                        for (id, label) in &labels {
+                            if let Some(item) = submenu.get(*id) {
+                                if let Some(item) = item.as_menuitem() {
+                                    let _ = item.set_text(label);
+                                }
                             }
                         }
                     }
@@ -166,6 +228,27 @@ mod macos {
                 paste_target(&other, || panic!("unrelated menu event")),
                 None
             );
+        }
+
+        #[test]
+        fn menu_new_window_reaches_the_script_that_owns_the_focused_window() {
+            for (focused, target) in [
+                (Some("main"), "main"),
+                (Some("graph-2"), "graph-2"),
+                (Some("ws-graph-2-1"), "graph-2"),
+                (Some("ws-main-3"), "main"),
+                (Some("capture"), "main"),
+                (None, "main"),
+            ] {
+                for (item, another_graph) in [(NEW_WINDOW_ITEM, false), (OTHER_GRAPH_ITEM, true)] {
+                    assert_eq!(
+                        new_window_request(item, focused),
+                        Some((EventTarget::webview_window(target), another_graph)),
+                        "{focused:?}"
+                    );
+                }
+            }
+            assert_eq!(new_window_request(ITEM, Some("main")), None);
         }
 
         #[test]

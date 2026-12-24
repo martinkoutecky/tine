@@ -63,6 +63,17 @@ function detectPlatformKind(): AppPlatform {
  *  Evaluated once at module load; O(1). */
 export const platformKind: AppPlatform = detectPlatformKind();
 
+export type OperatingSystem = "linux" | "windows" | "macos" | "android" | "ios";
+
+/** Which of the five systems this is, for text about what the system itself
+ * does. O(1). */
+export function operatingSystem(): OperatingSystem {
+  if (platformKind !== "desktop") return platformKind;
+  if (isMac) return "macos";
+  const ua = typeof navigator !== "undefined" ? (navigator.userAgent ?? "") : "";
+  return browserPlatform(ua).windows ? "windows" : "linux";
+}
+
 /** Android or iOS: a mobile OS that owns the window. Identity, not layout and
  *  not input: UI features ask `viewportClass.ts` (room) and `inputCapability.ts`
  *  (pointer) instead (D-20261018-W1). The importers that remain are listed with
