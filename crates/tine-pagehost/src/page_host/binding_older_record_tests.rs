@@ -50,11 +50,15 @@ fn break_records(live: &Live, fault: &str) {
     }
 }
 
-pub(super) fn type_new_behind_a_slow_save(live: &Live) {
+fn slow(live: &Live, phase: Phase) {
     live.host.driver.shared.with_state_for_tests(|state| {
         let delays = &mut state.progress.host.fs.delays;
-        delays.insert(Phase::PageTemp, Duration::from_millis(1500));
+        delays.insert(phase, Duration::from_millis(1500));
     });
+}
+
+pub(super) fn type_new_behind_a_slow_save(live: &Live) {
+    slow(live, Phase::PageTemp);
     type_into(live, PAGE, MINE);
     type_into(live, NEW_PAGE, MINE);
 }
@@ -87,8 +91,7 @@ pub(super) fn worker(live: &Live, action: &str, fault: &str) {
             live.until_disk(OLD, "- old\n");
             std::process::abort();
         }
-        // A new page typed while another page's save is slow, saved, and its
-        // record cannot be removed.
+        // A new page typed while another page's save is slow, and saved.
         "older-new" => {
             break_records(live, fault);
             type_new_behind_a_slow_save(live);
@@ -99,7 +102,22 @@ pub(super) fn worker(live: &Live, action: &str, fault: &str) {
                     host.pages.get(NEW_PAGE).is_none_or(Page::clean)
                 })
             });
-            assert!(!records(live).is_empty());
+            std::process::abort();
+        }
+        // The same, but the new page's own save fails.
+        "older-new-fails" => {
+            slow(live, Phase::PageSync);
+            type_into(live, PAGE, MINE);
+            live.until_disk(PAGE, MINE);
+            live.faults(Phase::PageTemp, 10_000);
+            type_into(live, NEW_PAGE, MINE);
+            until("the new page is recorded", || {
+                live.host.driver.shared.with_state_for_tests(|state| {
+                    let host = &state.progress.host;
+                    host.worker.is_none()
+                        && host.drafts.values().flatten().any(|r| r.page == NEW_PAGE)
+                })
+            });
             std::process::abort();
         }
         _ => {
@@ -249,21 +267,8 @@ fn a_changed_date_asks_and_an_unchanged_page_does_not() {
     assert!(!asks_after(|page| date(page, SystemTime::now() - hours(3))));
 }
 
-/// What `dir`'s start says of the new page: offered or not, and never
-/// written while nobody answers. Its live host.
-fn asks_for_the_new_page(dir: tempfile::TempDir, asks: bool) -> Live {
-    let live = attack::start(dir);
-    let unsaved: Vec<_> = (live.host.draft_status().unsaved.into_iter())
-        .map(|page| (page.path, page.conflict))
-        .filter(|(path, _)| path == NEW_PAGE)
-        .collect();
-    let expected = asks.then(|| (NEW_PAGE.to_string(), true));
-    assert_eq!(unsaved, Vec::from_iter(expected));
-    live
-}
-
-/// A new page was saved, its record stayed behind, and another device deleted
-/// or renamed the page: it does not come back by itself.
+/// A new page typed behind a slow save was saved, and another device deleted
+/// or renamed it: it does not come back, and nothing is asked.
 #[test]
 fn a_new_page_deleted_or_renamed_elsewhere_does_not_come_back() {
     for renamed in [false, true] {
@@ -274,40 +279,36 @@ fn a_new_page_deleted_or_renamed_elsewhere_does_not_come_back() {
         } else {
             fs::remove_file(pages.join("Bar.md")).unwrap();
         }
-        let live = asks_for_the_new_page(dir, true);
+        let live = attack::start(dir);
+        assert!(live.host.draft_status().unsaved.is_empty());
         assert!(!live.root.join(NEW_PAGE).exists(), "renamed: {renamed}");
         live.host.stop();
     }
-    // Still there, it has the text: nothing to ask.
-    let live = asks_for_the_new_page(attack::dead("older-new:unlink"), false);
-    assert_eq!(live.disk(NEW_PAGE), MINE);
-    live.host.stop();
 }
 
-/// Killed before the new page was ever saved: the text is offered, also at
-/// the start after a second kill, and kept once the user says so.
+/// Killed before a new page typed behind a slow save was ever saved: its text
+/// is not covered. The start holds nothing for the page, so a capture sent to
+/// it replaces no text, and no notice names a page that cannot be opened.
 #[test]
-fn a_new_page_that_was_never_saved_keeps_its_text() {
-    let dir = attack::dead("create-waiting:PageTemp#1");
-    assert!(!dir.path().join("graph").join(NEW_PAGE).exists());
-    // The folders as this start leaves them, as a kill now would.
-    let again = tempfile::tempdir().unwrap();
-    let live = asks_for_the_new_page(dir, true);
-    assert!(!live.root.join(NEW_PAGE).exists());
-    for (path, bytes) in files(live._dir.path()) {
-        let to = again.path().join(path);
-        fs::create_dir_all(to.parent().unwrap()).unwrap();
-        fs::write(to, bytes).unwrap();
-    }
-    live.host.stop();
-    let live = asks_for_the_new_page(again, true);
-    let (key, held) = live.open(NEW_PAGE);
-    live.host.driver.shared.with_state_for_tests(|state| {
-        let page = &state.progress.host.pages[NEW_PAGE];
-        assert_eq!(page.buf.as_deref(), Some(MINE.as_bytes()));
-    });
-    live.submit(&key, MINE, held.version, Some(&held.disk.unwrap()))
+fn a_new_page_killed_before_its_first_save_has_no_recovery_copy() {
+    let reopened = killed("create-waiting:PageTemp#1");
+    assert_eq!(reopened.offered, []);
+    assert!(!reopened.live.root.join(NEW_PAGE).exists());
+    let (key, page) = reopened.live.open(NEW_PAGE);
+    assert!(!page.conflict && !page.risk);
+    (reopened.live)
+        .submit(&key, "- captured\n", page.version, None)
         .unwrap();
-    live.until_disk(NEW_PAGE, MINE);
-    live.host.stop();
+    reopened.live.until_disk(NEW_PAGE, "- captured\n");
+    reopened.end();
+}
+
+/// Its save had failed before the kill: the ordinary record brings the text
+/// back without a question.
+#[test]
+fn a_new_page_whose_save_failed_is_saved_at_the_next_start() {
+    let reopened = killed("older-new-fails:none");
+    assert_eq!(reopened.offered, [(NEW_PAGE.to_string(), true, false)]);
+    reopened.live.until_disk(NEW_PAGE, MINE);
+    reopened.end();
 }

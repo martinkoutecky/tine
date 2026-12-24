@@ -81,10 +81,7 @@ impl<F: HostIo> Host<F> {
     }
 
     /// Put `key`'s unsaved page at risk and begin its record now, before its
-    /// own save (the model's `recordFirst`, then `draftSync`). If the page has
-    /// no file, the record says its base is unknown: that save may still
-    /// publish, and a later start without the file could not tell a page that
-    /// was never saved from one deleted or renamed since.
+    /// own save (the model's `recordFirst`, then `draftSync`).
     pub(super) fn record_first(&mut self, key: &str) -> Disposition {
         let keys = BTreeSet::from([key.into()]);
         if !self.alive || self.worker.is_some() || self.lacks_locks(&keys) {
@@ -95,7 +92,7 @@ impl<F: HostIo> Host<F> {
             page.hold();
             host.set_page(key, Some(page));
         });
-        self.start_draft(key, true)
+        self.begin_draft_retiring(key)
     }
 
     /// One page's draft step, the model's single-page `draftSync`: never
@@ -112,11 +109,6 @@ impl<F: HostIo> Host<F> {
     /// whole when it can (RENAME-COST L1): each of its pages' removal steps
     /// at one terminal.
     pub(super) fn begin_draft_retiring(&mut self, key: &str) -> Disposition {
-        self.start_draft(key, false)
-    }
-
-    /// `first`: the record comes before any save of the page's text failed.
-    fn start_draft(&mut self, key: &str, first: bool) -> Disposition {
         if !self.alive || self.worker.is_some() {
             return Disposition::Waiting;
         }
@@ -140,10 +132,7 @@ impl<F: HostIo> Host<F> {
                 if previous.is_some_and(|r| r.holds(page)) {
                     return Disposition::Disabled;
                 }
-                let mut record = host.record(key, page);
-                if first && record.base == Base::Known(None) {
-                    record.base = Base::Unknown;
-                }
+                let record = host.record(key, page);
                 let task = Vehicle::write(drafts::page_name(key), std::slice::from_ref(&record));
                 // L2 (RENAME-COST): the new record supersedes this page's
                 // record in its operation vehicle, which then retires.

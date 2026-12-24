@@ -1062,6 +1062,59 @@ fn stale_same_bytes_draft_does_not_report_a_new_conflict_before_refresh() {
     }
 }
 
+/// The newer text of a page whose record holds an older one is recorded
+/// before its save (`Progress::recordable`), except on a page without a file:
+/// its save runs first. A rename or a move already recorded its receiver, and
+/// the ordinary refresh renews that record.
+#[test]
+fn a_page_without_a_file_is_not_recorded_before_its_save() {
+    for (case, key, moved, recorded) in [
+        ("has a file", "a.md", false, true),
+        ("new", "c.md", false, false),
+        ("new, an operation's receiver", "c.md", true, true),
+    ] {
+        let mut p = timed();
+        p.with_host(|h| {
+            open(h, "a.md");
+            if key != "a.md" {
+                open(h, key);
+            }
+        });
+        if moved {
+            p.with_host(|h| {
+                let kind = RequestKind::Move {
+                    receiver: key.into(),
+                    source_text: text("source"),
+                    receiver_text: text("older"),
+                    source_version: h.pages["a.md"].version,
+                    receiver_version: h.pages[key].version,
+                };
+                assert_eq!(send(h, "a.md", kind), Disposition::Pending);
+            });
+            explode(&mut p);
+        } else {
+            p.host.fs.inject(Phase::PageTemp, [Fault::Before]);
+            p.with_host(|h| edit(h, key, "older"));
+            pump(&mut p);
+        }
+        let logical = p.host.logical_drafts();
+        assert_eq!(logical[key].bytes, text("older"), "{case}");
+        time(&p, 50);
+        p.with_host(|h| edit(h, key, "newer"));
+        p.host.fs.calls.clear();
+        time(&p, 100);
+        pump(&mut p);
+        let (draft, save) = (first(&p, Phase::DraftTemp), first(&p, Phase::PageTemp));
+        assert!(save.is_some(), "{case}");
+        assert_eq!(
+            draft.is_some_and(|draft| Some(draft) < save),
+            recorded,
+            "{case}"
+        );
+        assert_eq!(p.host.fs.files[&format!("graph/{key}")].as_ref(), b"newer");
+    }
+}
+
 /// The refused move is answered once however its record's cleanup ends and
 /// whatever is applied then: typed text is not dropped, and the graph can be
 /// switched.

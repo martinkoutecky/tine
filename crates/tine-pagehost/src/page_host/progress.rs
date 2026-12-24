@@ -39,9 +39,6 @@ struct Timing {
     urgent: bool,
     retry: Option<u64>,
     last_draft: Option<u64>,
-    /// At risk only because its record came before its save: no save of it
-    /// has failed since (`Host::record_first`).
-    untried: bool,
     notice: Notice,
 }
 
@@ -79,7 +76,6 @@ impl Timing {
             urgent: false,
             retry: None,
             last_draft: None,
-            untried: false,
             notice: Notice::default(),
         }
     }
@@ -104,7 +100,6 @@ impl Timing {
             self.first = None;
             self.urgent = false;
             self.retry = None;
-            self.untried = false;
             // An unapplied operation can fail while its old pages remain
             // clean. Keep its surfaced draft error across unrelated calls.
             self.notice = Notice {
@@ -149,14 +144,9 @@ fn names(draft_errors: &BTreeMap<String, DraftFailure>, key: &str) -> bool {
 }
 
 impl Record {
-    /// This draft is exactly the page's buffer at its version. One made
-    /// before the first save of a page without a file does not name its base
-    /// (`Host::record_first`).
+    /// This draft is exactly the page's buffer at its version.
     pub(super) fn holds(&self, page: &Page) -> bool {
-        let unnamed = self.base == Base::Unknown && page.base == Base::Known(None);
-        self.bytes == page.buf
-            && self.version == page.version
-            && (self.base == page.base || unnamed)
+        self.bytes == page.buf && self.base == page.base && self.version == page.version
     }
 }
 
@@ -183,7 +173,6 @@ fn apply_events(
                 let t = times.get_mut(page).unwrap();
                 t.notice = Notice::default();
                 t.retry = None;
-                t.untried = false;
                 t.first = (!pages[page].clean()).then_some(now);
                 t.last = now;
             }
@@ -194,7 +183,6 @@ fn apply_events(
             } => {
                 touched.insert(page.clone());
                 let t = times.get_mut(page).unwrap();
-                t.untried = false;
                 t.notice.operation = cause.and_then(|cause| cause.operation);
                 t.notice.os_error = cause.and_then(|cause| cause.os_error);
                 t.notice.failures = t
@@ -757,11 +745,7 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
             });
             let later = desired.is_none() && deferring && self.host.op_waits(&key);
             if due && !later && !desired.is_some_and(|page| self.held_back(&key, page)) {
-                let result = if desired.is_some() && self.times[&key].untried {
-                    self.host.record_first(&key)
-                } else {
-                    self.host.begin_draft_retiring(&key)
-                };
+                let result = self.host.begin_draft_retiring(&key);
                 if self.host.lock_request.is_some() {
                     return Disposition::Waiting;
                 }
@@ -863,13 +847,16 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
 
     /// Whether `key`'s unsaved text can be recorded before its save: never
     /// in a stop (which saves first), and not while records cannot be
-    /// written. The save does not wait for a record that cannot be made.
+    /// written. The save does not wait for a record that cannot be made. A
+    /// page without a file has none: left behind, it would bring the page
+    /// back after another device deleted it.
     fn recordable(&self, key: &str) -> bool {
         let host = &self.host;
         self.stopping.is_none()
             && host.worker.is_none()
             && self.saves.contains(key)
             && host.pages[key].buf.is_some()
+            && host.pages[key].base != Base::Known(None)
             && !host.busy(key)
             && !host.order.gated(key)
             && !self.draft_error_names(key)
@@ -877,21 +864,13 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
     }
 
     fn record_first(&mut self, key: &str, now: u64) -> Disposition {
-        // Already at risk otherwise: a save of it failed, or an operation or
-        // a start put it there, and its record is the ordinary one.
-        let untried = self.times[key].untried || !self.host.pages[key].risk;
-        let result = if untried {
-            self.host.record_first(key)
-        } else {
-            self.host.begin_draft_retiring(key)
-        };
+        let result = self.host.record_first(key);
         if result == Disposition::Pending {
             if let Some(t) = self.times.get_mut(key) {
                 t.last_draft = Some(now);
-                t.untried = untried;
             }
             #[cfg(test)]
-            self.reference.recorded_first(key, now, untried);
+            self.reference.drafted_at(key, now);
         }
         result
     }
@@ -939,13 +918,6 @@ impl Reference {
     fn drafted_at(&mut self, key: &str, at: u64) {
         if let Some(t) = self.times.get_mut(key) {
             t.last_draft = Some(at);
-        }
-    }
-
-    fn recorded_first(&mut self, key: &str, at: u64, untried: bool) {
-        self.drafted_at(key, at);
-        if let Some(t) = self.times.get_mut(key) {
-            t.untried = untried;
         }
     }
 

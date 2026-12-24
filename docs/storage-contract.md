@@ -1977,18 +1977,19 @@ files do, and hold when the recovery folder takes no more writes:
   becomes unknown. The date is the later of the file's modification time and its
   creation time where the system keeps one, so a file another program replaced
   counts as later even when it kept an older modification time.
-- *A page that had no file* has no date once its file is gone: it was never
-  saved, or it was saved and then deleted or renamed elsewhere. So a record made
-  of such a page before any save of it failed says that its base is unknown, not
-  that there was no file, and a start that finds no file offers its text as a
-  conflict and writes nothing. A record made after a failed save, or by a rename,
-  a delete or a move, keeps "there was no file" and is saved without a question.
+- *A page that has no file yet* cannot be dated once its file is gone: it was
+  never saved, or it was saved and then deleted or renamed elsewhere. So such a
+  page gets no record before its save, and **a new page's first text is not
+  covered**: killed behind a slow save, before its own save wrote anything, it is
+  lost. Its records are the ones made after a failed save, or by a rename or a
+  move; a start that finds no file saves them without a question, also when the
+  page was saved and deleted elsewhere since.
 
 So no save and no input waits for a record to be removed, or for one that cannot
-be made. While the newest record of a page holds another text than the page, or
-the text was typed before a slow save ended (a step over 1 s; input admitted up
-to 0.5 s after it counts), a due save first writes the page's record (model
-`recordFirst`) and waits until it is durable or given up. It runs at once when
+be made. For a page with a file, while its newest record holds another text than
+the page, or the text was typed before a slow save ended (a step over 1 s; input
+admitted up to 0.5 s after it counts), a due save first writes the page's record
+(model `recordFirst`) and waits until it is durable or given up. It runs at once when
 draft I/O is down or failing for that page, during a stop, and for a page held
 back by a rename. What is left of a draft write after its outcome is certain
 (removing vehicles, retrying their sync, copying a retired operation's other
@@ -2013,6 +2014,7 @@ if nothing was saved since. Proof `page_host/binding_crash_tests.rs`
 `a_page_saves_while_the_recovery_folder_cannot_be_synced`,
 `a_page_saves_while_an_older_recovery_copy_cannot_be_removed`;
 `page_host/binding_older_record_tests.rs`; `page_host/progress_tests.rs`
+`a_page_without_a_file_is_not_recorded_before_its_save`,
 `a_refused_move_is_answered_once_and_drops_no_later_input`;
 `page_host/binding_attack_tests.rs`
 `a_page_with_a_record_still_saves_when_records_cannot_be_written`.

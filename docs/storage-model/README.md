@@ -91,9 +91,8 @@ older text, or the text waited behind a slow save. It permits and never
 requires, so `flush` is unchanged. `ownRecordFirst` pins a kill during that
 save (the newer text is recovered), `ownSaveWithoutRecord` and
 `ownSaveWithoutRecordPublishes` a save with no draft store. The host
-records a page that has no file with an unknown base there, which the model does
-not: its draft then takes the model's existing path for one (offered, never saved
-by itself), so the host asks where the model may save. What launch does
+never takes the step for a page that has no file yet, so a new page's first text
+is not covered by it. What launch does
 with an interrupted save's file is outside the model, which has no such file.
 
 And s3.6 has `later`: the pages whose file was written after their newest draft
