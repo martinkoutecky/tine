@@ -44,7 +44,7 @@ it("GH #926: the named close icon shares the graph picker row and first-level ro
   } finally { dispose(); }
 });
 
-it("GH #740: Shift-click the top-left Journals entry keeps the main page and opens today in the right sidebar", () => {
+it("GH #740: Shift-click the top-left Journals entry keeps the main page and opens today in the right sidebar", async () => {
   mainPaneRouter.openPageTarget(fromRow({ name: "Project", pageKind: "page" }), { inPlace: true });
   const before = currentRouter().route();
   const completed = vi.fn();
@@ -53,7 +53,7 @@ it("GH #740: Shift-click the top-left Journals entry keeps the main page and ope
   try {
     const journals = [...root.querySelectorAll<HTMLElement>(".nav-item")].find(el => el.textContent === "Journals")!;
     journals.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
-    expect(rightSidebar()).toContainEqual(expect.objectContaining({ kind: "page", name: journalTitle(journalClock.now()), pageKind: "journal" }));
+    await vi.waitFor(() => expect(rightSidebar()).toContainEqual(expect.objectContaining({ kind: "page", name: journalTitle(journalClock.now()), pageKind: "journal" })));
     expect(currentRouter().route()).toEqual(before);
     expect(completed).not.toHaveBeenCalled();
 

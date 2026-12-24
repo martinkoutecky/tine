@@ -1,4 +1,3 @@
-import { fromRow } from "../names";
 import type { MouseHistoryDirection, ShortcutBinding, WindowEvents } from "../interface/ipc.gen";
 import { setCurrentPageCollapsed, toggleCurrentPageCollapsed } from "./pageCollapse";
 import { ensureSeenAvailability, markGraphSeenNow, markPageSeenNow, seenAvailable } from "../seen/seenState";
@@ -25,7 +24,7 @@ import {
   current as currentRouter, makeQueryRoute, open, pageTargetFromRoute, closePane, adjustPaneSize, focusPane, focusedPaneId,
   layoutHasMultiplePanes, layoutRoot, moveActiveTabInDirection, splitPane,
   togglePaneMaximize, installMouseHistory, routedPage,
-  openTodayInSidebar, requestAppQuit, goHome,
+  openJournalDay, requestAppQuit, goHome,
 } from "../navigation";
 import { pushToast } from "../toasts";
 import { msg, render, renderEnglish, type UiText, type Msg } from "../i18n";
@@ -34,7 +33,7 @@ import { isTauri } from "../interface";
 import { zoomInOnTarget, zoomOutOneLevel } from "./zoomCommands";
 import { activeWindowId, MAIN_WINDOW_ID, onEachWindow } from "../windowRealm";
 import { carryDaysBack } from "./carry";
-import { journalTitle, parseJournalTitle, journalClock } from "../journal";
+import { parseJournalTitle, journalClock, localDayKey } from "../journal";
 import { undo, redo, toggleUndoRedoMode } from "../document";
 import { installBindings, isMac } from "./keys";
 import { editSelectedBlock, enterPaneSelectFromFocus, installDispatch, releaseHeldHandoffKey } from "./dispatch";
@@ -57,7 +56,7 @@ export function goAdjacentJournal(dir: 1 | -1): void {
   const anchor = current.kind === "page" && current.pageKind === "journal"
     ? parseJournalTitle(current.name) ?? journalClock.now()
     : journalClock.now();
-  open(fromRow({ name: journalTitle(new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() + dir)), pageKind: "journal" }));
+  void openJournalDay(localDayKey(new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() + dir)), "here");
 }
 function currentPluginBlock(): Parameters<typeof openCommandPalette>[0] {
   return (captureDynamicFocusedBlock() as Parameters<typeof openCommandPalette>[0]) ?? null;
@@ -153,7 +152,7 @@ const COMMANDS: CommandDef[] = [
   { id: "editor/open-link-in-sidebar", binding: "mod+shift+o", label: msg("command-editor-open-link-in-sidebar"), scope: "global", run: () => { openLinkUnderCaretInSidebar(); }, global: true },
   // GH #928, unbound by decision. "Today" is OG's `:sidebar/open-today-page` (config.cljs:396, alt+shift+j,
   // mod+shift+j on mac, which is Toggle devtools here); "current page" is the page menu's "Open in sidebar".
-  { id: "sidebar/open-today", binding: "", label: msg("command-sidebar-open-today"), scope: "global", run: openTodayInSidebar, global: true },
+  { id: "sidebar/open-today", binding: "", label: msg("command-sidebar-open-today"), scope: "global", run: () => void openJournalDay(localDayKey(), "sidebar"), global: true },
   { id: "sidebar/open-current-page", binding: "", label: msg("command-sidebar-open-current-page"), scope: "global", available: () => pageTargetFromRoute(currentRouter().route()) !== null, run: openCurrentPageInSidebar, global: true },
   { id: "command-palette/toggle", binding: "mod+shift+p", label: msg("command-command-palette-toggle"), scope: "global", run: () => { runCommand("comment/remember-palette-selection"); openCommandPalette(currentPluginBlock()); }, global: true },
   // Margin dialogue (vision §3.7): the palette form of Ctrl/Cmd+R. Opening the
@@ -178,6 +177,8 @@ const COMMANDS: CommandDef[] = [
   { id: "seen/previous-change", binding: "", label: msg("command-seen-previous-change"), scope: "global", available: () => seenStepAvailable(seenRoutedPage()), run: () => stepSeenChange(seenRoutedPage(), -1) },
   { id: "seen/mark-graph", binding: "", label: msg("command-seen-mark-graph"), scope: "global", available: () => { ensureSeenAvailability(); return seenAvailable() === true; }, run: () => void markGraphSeenNow() },
   { id: "go/journals", binding: "g j", label: msg("command-go-journals"), scope: "global", run: () => open({ kind: "journals" }) },
+  // GH #1061: today's page on its own, in the focused pane. Unbound: Logseq has no such command.
+  { id: "go/today", binding: "", label: msg("command-go-today"), scope: "global", run: () => void openJournalDay(localDayKey(), "here"), global: true },
   { id: "go/all-graphs", binding: "g shift+g", label: msg("command-go-all-graphs"), scope: "global", run: () => open({ kind: "all-graphs" }) },
   { id: "go/home", binding: "g h", label: msg("command-go-home"), scope: "global", run: goHome },
   { id: "go/journal-next", binding: "g n", label: msg("command-go-journal-next"), scope: "global", run: () => goAdjacentJournal(1) },

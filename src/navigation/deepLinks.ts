@@ -18,7 +18,8 @@ export const blockLink = (id: string) => `tine://block/${blockId(id)}`;
 /** Current-graph routes (S3 of the native integrations, ADR 0073): quick
  * actions, launcher shortcuts, App Intents and Spotlight results. Open-only
  * like every Tine address; `capture` starts editing an empty bottom block of
- * today's journal and writes nothing until the user types. */
+ * today's journal. A day still missing gets its daily template first;
+ * otherwise nothing is written until the user types. */
 export type AppRoute =
   | { route: "today" } | { route: "capture" }
   | { route: "search"; query: string } | { route: "page"; page: string };

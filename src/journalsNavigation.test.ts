@@ -108,10 +108,10 @@ describe("with no feed open", () => {
 });
 
 it.each([["Shift+Alt", { shiftKey: true, altKey: true }], ["Shift+Ctrl", { shiftKey: true, ctrlKey: true }]] as const)(
-  "%s-click still opens today in the right sidebar and leaves the panes alone", (_name, init) => {
+  "%s-click still opens today in the right sidebar and leaves the panes alone", async (_name, init) => {
     layout([project], [other]);
     click(init);
-    expect(rightSidebar()).toContainEqual(expect.objectContaining({ kind: "page", name: journalTitle(journalClock.now()), pageKind: "journal" }));
+    await vi.waitFor(() => expect(rightSidebar()).toContainEqual(expect.objectContaining({ kind: "page", name: journalTitle(journalClock.now()), pageKind: "journal" })));
     expect(paneRouter("main").tabs().map(tabRoute)).toEqual([project]);
     expect(paneRouter("pane-2").tabs().map(tabRoute)).toEqual([other]);
     expect(feedTabs()).toHaveLength(0);
