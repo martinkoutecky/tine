@@ -90,6 +90,26 @@ it("puts a list below or above its row and never across it, clamped when neither
   expect(parseInt(long.style.maxHeight)).toBeLessThanOrEqual(370);
 });
 
+it("never lays a row's list over its row, however short the window, and owns both side edges", () => {
+  const before = window.innerHeight;
+  const crossed: string[] = [];
+  for (let height = 100; height <= 900; height += 10) {
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: height });
+    for (const top of [0, Math.round(height / 2) - 14, height - 28]) {
+      for (const natural of [40, 300, 900]) {
+        const row = box({ left: 50, top, bottom: top + 28 }, { width: 200, height: 28 });
+        const list = box({}, { width: 180, height: natural });
+        holdFloating(list, { anchor: row, beside: "below" })();
+        const clear = list.style.top === "auto"
+          ? height - parseFloat(list.style.bottom) <= top : parseFloat(list.style.top) >= top + 28;
+        if (!clear || list.style.right !== "auto") crossed.push(`${height} row ${top} list ${natural}`);
+      }
+    }
+  }
+  Object.defineProperty(window, "innerHeight", { configurable: true, value: before });
+  expect(crossed).toEqual([]);
+});
+
 it("loads the sheet that defines the fit height in every window that loads the app's styles", () => {
   for (const entry of ["src/main.tsx", "src/capture.tsx"]) {
     const source = readFileSync(entry, "utf8");

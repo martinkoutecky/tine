@@ -60,8 +60,9 @@ const MIN_ROOM = 64; // about two rows: less than this on both sides and a list 
  *  or above it when only that side (or the larger one) holds `height`, and stays inside the visible part of
  *  `el`'s window. `tight` says what happens when a side is short: "scroll" returns the `room` the piece must
  *  be clamped to, "cover" moves a piece that cannot scroll over the anchor, `undefined` leaves it alone (a
- *  window that grows to fit its popups). The coordinates are for a `position:fixed` piece, unless `inside`
- *  gives the bounds of a piece absolutely positioned in `el`: then they are read from `el`'s box. `width` and
+ *  window that grows to fit its popups). "clear" is "scroll" for a piece that must never cross its anchor:
+ *  its `room` is what that side has, at least a row, and it may then leave the window. The coordinates are for
+ *  a `position:fixed` piece, unless `inside` gives the bounds of a piece absolutely positioned in `el`: then they are read from `el`'s box. `width` and
  *  `height` are CSS pixels.
  *
  *  `window` is for a popup that never covers its anchor: the box it measured, taken from the corner and in rect
@@ -69,7 +70,7 @@ const MIN_ROOM = 64; // about two rows: less than this on both sides and a list 
  *  off both, `free` is the px left on that side, and `room` clamps a piece that neither side holds (`null`
  *  while one does). `at` is the coordinates. O(1). */
 export function floatingPosition(el: Element, anchor: { left: number; top: number; bottom: number },
-  piece: { width: number; height: number; gap: number; tight?: "scroll" | "cover";
+  piece: { width: number; height: number; gap: number; tight?: "scroll" | "clear" | "cover";
     inside?: ReturnType<typeof visibleBounds>; window?: { width: number; height: number } }) {
   const box = piece.window;
   const zoom = box ? 1 : cssInterfaceZoom();
@@ -97,6 +98,8 @@ export function floatingPosition(el: Element, anchor: { left: number; top: numbe
       style.top = css(view.top - origin.top);
       room = Math.floor((view.bottom - view.top - GAP) / zoom);
     }
+  } else if (tight === "clear") {
+    room = Math.floor(Math.max(side, MIN_ROOM / 2) / zoom);
   } else if (tight === "cover" && side < piece.height * zoom - gap - GAP) {
     delete style.bottom;
     style.top = css(Math.max(view.top, view.bottom - piece.height * zoom) - origin.top);
@@ -109,7 +112,8 @@ export function floatingPosition(el: Element, anchor: { left: number; top: numbe
  *  `{y, least}`: a popup opened at a point (viewport px); only `top` is set: at `y`, lifted until the box, or
  *  `least` CSS px if it is shorter, ends above the window's visible bottom.
  *  `{anchor, beside}`: a list hanging off a row or button. "below" goes under the anchor or above it, never
- *  across it; "left"/"right" stands at that side, lifted to fit. It is clamped, and scrolls, when short of room. */
+ *  across it, so in a very short window it may leave the window; "left"/"right" stands at that side, lifted to
+ *  fit. It is clamped, and scrolls, when short of room. */
 export function holdFloating(piece: HTMLElement,
   at: { y: number; least?: number } | { anchor: Element; beside: "below" | "left" | "right" }): () => void {
   const place = () => {
@@ -130,15 +134,16 @@ export function holdFloating(piece: HTMLElement,
     if (at.beside === "below") {
       const left = isRtlContext(piece) ? box.right - width * zoom : box.left;
       const spot = floatingPosition(at.anchor, { left, top: box.top, bottom: box.bottom },
-        { width, height, gap: 0, tight: "scroll" });
-      Object.assign(piece.style, { left: spot.at.left, top: spot.at.top ?? "auto", bottom: spot.at.bottom ?? "auto" });
+        { width, height, gap: 0, tight: "clear" });
+      // Both side edges: a stylesheet's inline-start is `right` in right-to-left, and would stretch the piece.
+      Object.assign(piece.style, { left: spot.at.left, right: "auto", top: spot.at.top ?? "auto", bottom: spot.at.bottom ?? "auto" });
       room = spot.room;
     } else {
       const floor = view.bottom - 6;
       room = Math.floor((floor - 6) / zoom);
       const top = Math.max(6, Math.min(box.top - 4 * zoom, floor - Math.min(height, room) * zoom));
       const left = at.beside === "right" ? box.right : box.left - width * zoom;
-      Object.assign(piece.style, { left: `${left / zoom}px`, top: `${top / zoom}px`, bottom: "auto" });
+      Object.assign(piece.style, { left: `${left / zoom}px`, right: "auto", top: `${top / zoom}px`, bottom: "auto" });
     }
     if (room !== null && room < height) piece.style.maxHeight = `${room}px`;
     piece.scrollTop = scrolled;

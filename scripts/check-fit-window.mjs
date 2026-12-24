@@ -84,7 +84,11 @@ async function checkApp() {
         // An iOS-style keyboard: the window keeps its size, the visual viewport shrinks.
         const view = Object.assign(new EventTarget(), { width: 390, height: 812, offsetTop: 0, offsetLeft: 0, scale: 1 });
         Object.defineProperty(window, "visualViewport", { value: view });
-        window.keyboard = (height) => { view.height = 812 - height; view.dispatchEvent(new Event("resize")); };
+        window.keyboard = (height, pan = 0) => {
+          Object.assign(view, { height: 812 - height, offsetTop: pan });
+          view.dispatchEvent(new Event("resize"));
+          view.dispatchEvent(new Event("scroll"));
+        };
       });
       await page.goto(`http://localhost:5263/${name === "capture" ? "capture.html" : ""}`);
       await page.waitForSelector("[data-block-id]", { timeout: 60000 });
@@ -127,6 +131,46 @@ async function checkApp() {
       const form = await box(page, ".formula-editor");
       expect(form.height >= 300 && form.bottom <= 812 - 336, "formula editor stands above the keyboard", form);
     });
+    for (const [what, selector] of [["props", ".page-props-panel"], ["formula", ".formula-editor"]]) {
+      await scenario("keyboard", { viewport: { width: 390, height: 812 } }, async (page) => {
+        await openOn(page, what, { x: 20, y: 500 });
+        // A 570px form in the 476px the keyboard leaves, its last control at the end.
+        await page.locator(selector).evaluate((el) => {
+          const last = el.appendChild(document.createElement("button"));
+          last.className = "check-last";
+          last.textContent = "last";
+          last.style.flexShrink = "0";
+          last.style.marginTop = `${Math.max(0, 570 - el.scrollHeight - last.offsetHeight)}px`;
+        });
+        for (const pan of [0, 100, 250]) {
+          await page.evaluate((pan) => window.keyboard(336, pan), pan);
+          await page.waitForTimeout(300);
+          const got = await page.locator(selector).evaluate((el) => {
+            el.scrollTop = el.scrollHeight;
+            return { top: el.getBoundingClientRect().top, height: el.getBoundingClientRect().height,
+              last: el.querySelector(".check-last").getBoundingClientRect().bottom };
+          });
+          expect(got.top >= pan && got.last <= pan + 476 && got.height >= 300, `${what} panned by ${pan}: all of it is reachable`, got);
+        }
+      });
+    }
+    await scenario("picker-rtl", { viewport: { width: 1280, height: 800 } }, async (page) => {
+      await page.evaluate(() => { document.documentElement.dir = "rtl"; });
+      for (const x of [0, 420, 1280]) {
+        await openOn(page, "formula", { x, y: 20, expr: "state" });
+        const chip = page.locator(".formula-builder-value-wrap > button").first();
+        await chip.click();
+        await page.waitForTimeout(300);
+        const at = await chip.boundingBox();
+        const got = await page.locator(".formula-builder-picker").evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return { left: r.left, right: r.right, width: r.width };
+        });
+        const beside = Math.abs(got.right - (at.x + at.width)) <= 1 || got.left <= 9;
+        expect(got.width < 400 && beside, `right-to-left picker at x=${x} stands at its chip`, { got, at });
+        await page.evaluate(async () => (await import("/src/ui.ts")).closeFormulaEditor());
+      }
+    });
     await scenario("picker", { viewport: { width: 1280, height: 800 } }, async (page) => {
       await openOn(page, "formula", { x: 100, y: 20, expr: "state" });
       await page.locator(".formula-builder-value-wrap > button").first().click();
@@ -142,17 +186,27 @@ async function checkApp() {
       const style = await page.locator(".date-picker").evaluate((el) => [getComputedStyle(el).maxHeight, getComputedStyle(el).overflowY]);
       expect(style[0] !== "none" && style[1] === "auto", "Quick Capture's date picker is capped and scrolls", style);
     });
-    for (const height of [660, 700, 740, 780]) {
-      await scenario("tap", { viewport: { width: 330, height }, hasTouch: true, isMobile: true }, async (page) => {
-        await openOn(page, "menu", { x: 80, y: 300 });
-        const row = page.locator(".ctx-submenu", { hasText: "Show children as" }).last();
-        await row.evaluate((el) => el.scrollIntoView({ block: "nearest" }));
-        const at = await row.boundingBox();
-        await page.touchscreen.tap(at.x + 40, at.y + at.height / 2);
-        await page.waitForTimeout(400);
-        const open = await page.locator(".ctx-menu").count();
-        expect(open === 1, `330x${height}: one tap on a submenu row runs none of its entries`, open);
-      });
+    for (const [width, height] of [[330, 660], [330, 700], [330, 740], [330, 780], [390, 150]]) {
+      for (const where of ["nearest", "start", "center"]) {
+        await scenario("tap", { viewport: { width, height }, hasTouch: true, isMobile: true }, async (page) => {
+          await openOn(page, "menu", { x: 80, y: Math.min(300, height - 50) });
+          const row = page.locator(".ctx-submenu", { hasText: "Show children as" }).last();
+          await row.evaluate((el, block) => el.scrollIntoView({ block }), where);
+          await page.waitForTimeout(200);
+          const over = await row.evaluate((el) => {
+            const head = el.getBoundingClientRect(), list = el.querySelector(".ctx-submenu-menu").getBoundingClientRect();
+            const x = Math.min(head.right, list.right) - Math.max(head.left, list.left);
+            const y = Math.min(head.bottom, list.bottom) - Math.max(head.top, list.top);
+            return x > 1 && y > 1 ? { head: [head.top, head.bottom], list: [list.top, list.bottom] } : null;
+          });
+          expect(!over, `${width}x${height} ${where}: a submenu leaves its row uncovered`, over);
+          const at = await row.boundingBox();
+          await page.touchscreen.tap(at.x + 40, at.y + at.height / 2);
+          await page.waitForTimeout(400);
+          const open = await page.locator(".ctx-menu").count();
+          expect(open === 1, `${width}x${height} ${where}: one tap on a submenu row runs none of its entries`, open);
+        });
+      }
     }
     for (const [width, height] of [[844, 390], [390, 660]]) {
       await scenario("hover", { viewport: { width, height } }, async (page) => {

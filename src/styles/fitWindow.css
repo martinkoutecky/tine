@@ -2,11 +2,12 @@
    A dialog needs no rule of its own: a child of a centred overlay is capped to the overlay and scrolls.
    A surface with its own taller cap writes it as `min(<cap>, 100%)`. A menu that hangs off a button is
    listed below with the room its anchor takes. `--keyboard-inset` and `--keyboard-top` are what the
-   on-screen keyboard hides (systemInsets.ts); both are 0 where the window itself shrinks. Imported last. */
+   on-screen keyboard hides (systemInsets.ts); both are 0 where the window itself shrinks. The fit height is
+   what stays visible, however far the view is panned. Imported last. */
 
 :root {
   --fit-height: calc(
-    (100vh - var(--keyboard-inset, 0px)) / var(--interface-zoom, 1) - var(--overlay-inset-top) - var(--overlay-inset-bottom)
+    (100vh - var(--keyboard-inset, 0px) - var(--keyboard-top, 0px)) / var(--interface-zoom, 1) - var(--overlay-inset-top) - var(--overlay-inset-bottom)
   );
 }
 
