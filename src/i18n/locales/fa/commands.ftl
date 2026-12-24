@@ -11,6 +11,7 @@ command-command-palette-toggle = فهرست فرمان‌ها
 command-ui-toggle-devtools = ابزارهای توسعه‌دهنده
 command-ui-toggle-custom-css = روشن یا خاموش کردن CSS سفارشی (حالت امن، این نشست)
 command-go-journals = رفتن به روزنوشت‌ها
+command-go-today = رفتن به ژورنال امروز
 command-go-home = رفتن به صفحهٔ خانه
 command-go-journal-next = رفتن به روز بعدی روزنوشت
 command-go-journal-prev = رفتن به روز قبلی روزنوشت

@@ -1279,10 +1279,10 @@ export function TagPageTable(props: { pageName: string }): JSX.Element {
   // failure row because an empty table would claim "no tagged blocks".
   const answer = () => readOr(groupsResource, undefined, "tag table");
   const addRow = async () => {
-    const ok = await appendToTodayJournal(`${tagRef(props.pageName)} `);
+    let id: string | undefined;
+    // The caret goes to the block the capture wrote, whatever day it is by now.
+    const ok = await appendToTodayJournal(`${tagRef(props.pageName)} `, (_name, ids) => { id = ids.at(-1); });
     if (!ok) return;
-    const today = loadedPage(journalClock.title());
-    const id = today?.roots[today.roots.length - 1];
     if (id && docNode(id)) startEditing(id, docNode(id).raw.length);
   };
   return (

@@ -16,7 +16,7 @@ import { setGraphMeta, bumpGraphEpoch, bumpPageInventoryRev, graphConfig, graphM
 import { applyTaskWorkflow, setRightSidebar, seedFavorites, pruneSidebarBlocks, refreshJournalConflicts, refreshSyncConflicts, clearRecent, followPagesInNavigation, resetLeftSidebarSections, closePageProps, setAudioPlayer } from "./ui";
 import { dismissToast, pushToast } from "./toasts";
 import { restartTine } from "./update";
-import { bindHost, resetStore, flushAllUnsettled, createPage, CreatePageRefusal, flushPage, insertOutlineAfter, isConflicted, journalDraft, loadedPage, loadedPageByPath, mainPages, node as docNode, journalTemplatePage, installRenameRefreshHandler, renamePageOnDisk, favoritesArrangementPage, favoritesArrangementBlocks, tryFreezeGraphRewrite, ensurePageLoaded, journalWorkingPage, selectedJournalDay, type PageFollower, type PageLocation, type RenameTarget, endEdit } from "./document";
+import { bindHost, resetStore, flushAllUnsettled, createPage, CreatePageRefusal, flushPage, insertOutlineAfter, isConflicted, journalDraft, loadedPage, loadedPageByPath, mainPages, node as docNode, journalTemplatePage, installRenameRefreshHandler, renamePageOnDisk, favoritesArrangementPage, favoritesArrangementBlocks, tryFreezeGraphRewrite, ensurePageLoaded, journalWorkingPage, selectedJournalDay, installDayTemplate, type PageFollower, type PageLocation, type RenameTarget, endEdit } from "./document";
 import { favoritesPublished, installFavoritesPageDoor } from "./favorites";
 import { clearAssetBlobCache } from "./assetCache";
 import {
@@ -24,7 +24,7 @@ import {
   rewritePagesAcrossPanes, open, hasRestoredSession, openConfiguredHomePage,
 } from "./navigation";
 import { fromRow } from "./names";
-import { journalClock, localDayKey, onDayRollover, setJournalFormats } from "./journal";
+import { journalClock, localDateFromDayKey, localDayKey, onDayRollover, setJournalFormats } from "./journal";
 import { changed } from "./changeKeys";
 import { errorFamily } from "./errorFamily";
 import { recordFeedReason } from "./journalFeedDiagnostic";
@@ -771,17 +771,19 @@ export async function ensureJournalTemplateForDay(
   const owner: JournalTemplateOwner = { root: meta.root, epoch: graphEpoch(), day: localDayKey(date), template };
   if (!templateOwnerCurrent(owner)) return "stale";
   const day = templateDay(owner.day);
-  const early = templateStop(day);
-  if (early) return early;
   if (journalTemplateFlight && journalTemplateFlight.owner.root === owner.root && journalTemplateFlight.owner.epoch === owner.epoch
       && journalTemplateFlight.owner.day === owner.day && journalTemplateFlight.owner.template === owner.template)
     return journalTemplateFlight.promise;
+  const early = templateStop(day);
+  if (early) return early;
 
   const binding = captureBinding();
   day.unmet = undefined;
   const failed = (error: unknown): JournalTemplateEnsureResult => {
     if (!templateOwnerCurrent(owner)) return "stale";
     unmet(day, "failed");
+    recordFeedReason("template-error", error);
+    pushToast(msg("page-ui-journal-template-not-applied", { error: String(error) }), "error");
     return { kind: "error", error };
   };
   const promise = (async (): Promise<JournalTemplateEnsureResult> => {
@@ -859,23 +861,22 @@ export async function ensureJournalTemplateForDay(
   finally { if (journalTemplateFlight === flight) { journalTemplateFlight = null; showPending(null); } }
 }
 
-/** Fire-and-forget trigger for today's configured daily journal template.
- * Reports failures via diagnostic + toast without blanking the Journals feed
- * (GH #811), and retries once on "stale" while the same day stays eligible.
- * "reread", which a day gives once, is always followed. */
-export function requestDailyJournalTemplate(date?: Date, retried = false): void {
+/** Trigger for today's configured daily journal template. Never rejects; a
+ * failure is reported by the lookup (GH #811). Retries once on "stale" while
+ * the same day stays eligible; "reread", which a day gives once, is always
+ * followed. Resolves when nothing more is coming for `date`'s day now: the
+ * template is on disk, or it cannot be added yet or at all. A capture waits for
+ * that (GH #1095); a `date` other than today resolves at once. */
+export async function requestDailyJournalTemplate(date?: Date, retried = false): Promise<void> {
   if (!dailyTemplate() || backend().graphBindingGeneration() === 0) return;
   const target = date ?? journalClock.now(), day = localDayKey(target), epoch = graphEpoch();
-  void ensureJournalTemplateForDay(target).then((ensured) => {
-    if (typeof ensured === "object") {
-      recordFeedReason("template-error", ensured.error);
-      if (graphEpoch() === epoch) pushToast(msg("page-ui-journal-template-not-applied", { error: String(ensured.error) }), "error");
-    } else if ((ensured === "reread" || (ensured === "stale" && !retried)) && graphEpoch() === epoch && localDayKey() === day
-        && !!dailyTemplate() && !templateDay(day).done) {
-      requestDailyJournalTemplate(target, true);
-    }
-  });
+  const ensured = await ensureJournalTemplateForDay(target);
+  if ((ensured === "reread" || (ensured === "stale" && !retried)) && graphEpoch() === epoch && localDayKey() === day
+      && !!dailyTemplate() && !templateDay(day).done) {
+    await requestDailyJournalTemplate(target, true);
+  }
 }
+installDayTemplate((day) => requestDailyJournalTemplate(localDateFromDayKey(day)));
 
 /** Install the window's single graph-scoped daily journal template owner.
  * Runs independently of whether any Journals surface is mounted. */

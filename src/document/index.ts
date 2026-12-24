@@ -113,7 +113,7 @@ export type { HeadingState } from "./edits/properties";
 export { reportQueryFoldOption, storedFold } from "./edits/queryFoldOption";
 export { seenPageSnapshot } from "./seenSnapshot";
 export { pasteClipboardPayload, lookupOutlinePasteIds, type PasteIdLookup } from "./edits/paste";
-export { appendToTodayJournal, appendQueryBlock, captureToPage } from "./edits/capture";
+export { appendToTodayJournal, appendQueryBlock, captureToPage, installDayTemplate } from "./edits/capture";
 export { installShareReveal, listShareIntake } from "./edits/share";
 export { beginPageHeaderEdit, blockPageReadOnly, blockProperty, blockWritable, pageEditable, propertyHomeEditable, collapsibleDescendantIds, expandAncestors, finishPageHeaderEdit, isOwnNumberedList, makeOwnNumberedList, orderedListMarker, pageAliasNames, pageHeaderIcon, pageHeaderProperties, pageOpening, promotePagePreamble, readPageProperties, readPageProperty, removeOwnNumberedList, setBlockProperty, setCellProperty, setCollapsedDeep, setCollapsedTrees, setEmbedRootFold, setHeading, setPageProperty, setSchedule, stopOwnNumberedListOnEmptyEnter, toggleListItemAtIndex, toggleOwnNumberedList, writeFoldBatch } from "./edits/properties";
 export { ensurePagePropertyOnKeyPage } from "./edits/propertyDeclaration";

@@ -74,7 +74,6 @@ openJournalsFromClick  # why: handle sidebar and toolbar gestures; batch-crate-w
 openOutboundLink  # why: moved to its owner; batch/unit-finish-19a-moves
 openPdf
 openPdfNotes
-openTodayInSidebar  # why: handle the journal shortcut; batch-crate-wnavigation-7b
 pageLink  # why: copy and report page links; batch-navigation
 pageTargetFromFeedPage
 pageTargetFromRoute

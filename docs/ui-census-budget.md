@@ -235,3 +235,6 @@ journey (`scripts/e2e-*.mjs`), not here.
   config.edn** (no default key), which copies the Favorites page's page links into `config.edn :favorites`. It is
   offered in the palette, and as a row of the Favorites page's own menu, only while that page exists, so the default
   palette and page-menu counts do not grow. No Settings control is added.
+- 2026-12-24, GH #1061: `commands.registry` 158→159 and `commands.palette` 97→98 for the requested remappable
+  **Go to today's journal** (today's page in the focused pane; no default key). No menu, topbar or Settings
+  control is added.

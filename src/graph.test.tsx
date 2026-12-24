@@ -171,7 +171,7 @@ async function loadHarness(
       return () => revision === typing;
     },
     resetStore, flushAllUnsettled, flushAll: async () => await flushAllUnsettled(false) === null, tryFreezeGraphRewrite, bindHost: vi.fn(async () => {}),
-    editingId: () => null, endEdit: vi.fn(),
+    editingId: () => null, endEdit: vi.fn(), installDayTemplate: vi.fn(),
     installRenameRefreshHandler: vi.fn(),
     installShareReveal: vi.fn(),
     selectedJournalDay,

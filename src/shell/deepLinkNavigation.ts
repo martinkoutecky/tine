@@ -9,14 +9,14 @@ import { ownedWhen, readOwned, writeOwned, readOwnedResource } from "../owned";
 import { filePref, readFileString } from "../prefs";
 import { backend, isTauri } from "../interface";
 import { captureBinding, stillBound } from "../binding";
-import { loadGraphPath } from "../graph";
+import { loadGraphPath, requestDailyJournalTemplate } from "../graph";
 import { graphMeta } from "../graphSession";
-import { fromFile as file, fromRow } from "../names";
-import { focusedPaneId, current as currentRouter, open, parseExternalLink } from "../navigation/index";
+import { fromFile as file } from "../names";
+import { focusedPaneId, current as currentRouter, open, openJournalDay, parseExternalLink } from "../navigation/index";
 import { pushToast } from "../toasts";
-import { admitPageFile, captureEmptyPage, loadedPage, reportPageLoadRefusal } from "../document";
+import { loadedPage } from "../document";
 import { focusPageTrailing, hasTextCaret, paneSurface } from "../actions";
-import { journalClock } from "../journal";
+import { localDateFromDayKey, localDayKey } from "../journal";
 import { openSwitcher } from "../ui";
 import { platformKind } from "../nativeChrome";
 import { activeElement, nextFrame } from "../windowRealm";
@@ -104,7 +104,6 @@ async function openAppRoute(app: Extract<ReturnType<typeof parseExternalLink>, {
     await showKeyboardForFocusedInput(current);
     return;
   }
-  const today = journalClock.title();
   if (app.route === "page") {
     // The owner reads the written name and opens what exists.
     const read = await readOwned(owner, backend().getPage(app.page));
@@ -113,15 +112,17 @@ async function openAppRoute(app: Extract<ReturnType<typeof parseExternalLink>, {
     open(file(read.value.id, read.value.name, read.value.kind), "tab", { router });
     return;
   }
-  open(fromRow({ name: today, pageKind: "journal" }), "here", { router });
-  if (app.route === "today") return;
-  // Quick capture: the same "continue writing below" as the page's trailing
-  // target, in the pane that shows the journal.
-  const admitted = await admitPageFile(today, "journal", owner, captureEmptyPage(today, "journal"));
-  if (admitted.kind === "refused") reportPageLoadRefusal(admitted.refusal, "Nothing was opened for writing.");
-  if (admitted.kind !== "admitted" || !owner()) return;
+  // One day from here to the caret, also across midnight.
+  const day = localDayKey();
+  if (app.route === "today") { await openJournalDay(day, "here", router); return; }
+  // Quick capture: today's daily template first, then the same "continue writing
+  // below" as the page's trailing target, in the pane that shows the journal.
+  await requestDailyJournalTemplate(localDateFromDayKey(day));
+  if (!owner()) return;
+  const name = await openJournalDay(day, "here", router);
+  if (!name || !owner()) return;
   const pane = focusedPaneId();
-  if (focusPageTrailing(loadedPage(today), paneSurface(pane))) await showKeyboardForFocusedInput(current);
+  if (focusPageTrailing(loadedPage(name), paneSurface(pane))) await showKeyboardForFocusedInput(current);
 }
 
 const ROUTE_FOCUS_FRAMES = 60;
