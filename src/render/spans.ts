@@ -110,28 +110,72 @@ export function beyondFinalGlyph(boxes: ArrayLike<LineBox>, x: number, y: number
   // coordinate rather than by taking the last entry.
   let lowest = boxes[0];
   for (let i = 1; i < boxes.length; i++) if (boxes[i].bottom > lowest.bottom) lowest = boxes[i];
-  const bottom = lowest.bottom;
-  let top = Infinity;
-  let right = -Infinity;
-  let left = Infinity;
+  const line = lineOf(boxes, lowest);
+  return y >= line.top && y <= line.bottom && (rtl ? x < line.left : x > line.right);
+}
+
+/** One visual line holds boxes of different bottoms: an emoji, inline code or
+ *  an image can reach below the text beside it (GH #767). A box is on the line
+ *  of `of` when it shares most of its height, or of that box's, with it. */
+function onLineOf(box: LineBox, of: LineBox): boolean {
+  const shared = Math.min(box.bottom, of.bottom) - Math.max(box.top, of.top);
+  return 2 * shared > Math.min(box.bottom - box.top, of.bottom - of.top);
+}
+
+function lineOf(boxes: ArrayLike<LineBox>, of: LineBox) {
+  const line = { top: of.top, bottom: of.bottom, left: of.left ?? Infinity, right: of.right };
   for (let i = 0; i < boxes.length; i++) {
     const box = boxes[i];
-    // One visual line holds boxes of different bottoms: an emoji, inline code or
-    // an image can reach below the text beside it (GH #767). A box is on the last
-    // line when it shares most of its height, or the lowest box's, with it.
-    const shared = box.bottom - Math.max(box.top, lowest.top);
-    if (2 * shared <= Math.min(box.bottom - box.top, bottom - lowest.top)) continue;
-    top = Math.min(top, box.top);
-    right = Math.max(right, box.right);
-    left = Math.min(left, box.left ?? Infinity);
+    if (!onLineOf(box, of)) continue;
+    line.top = Math.min(line.top, box.top);
+    line.bottom = Math.max(line.bottom, box.bottom);
+    line.right = Math.max(line.right, box.right);
+    line.left = Math.min(line.left, box.left ?? Infinity);
   }
-  return y >= top && y <= bottom && (rtl ? x < left : x > right);
+  return line;
 }
+
+const outside = (at: number, from: number, to: number) => Math.max(from - at, at - to, 0);
+
+/** Where a press that names no character lies in what `root` draws. "start" and "end" are the ends of all its text:
+ *  the outer end of its first or last line where that is no farther than any text with a source, or the nearer edge of
+ *  a drawing without a source.
+ *  Otherwise the drawn element nearest the press, on its line if one is there, and the point of it nearest the press.
+ *  Null without layout. `leaves`: the drawn elements with a source. Reads the layout of the whole block, once per such press. */
+export function nearestDrawn(root: Element, leaves: () => readonly Element[], x: number, y: number): "start" | "end" | { el: Element; x: number; y: number } | null {
+  const boxes = lineBoxes(root), whole = root.getBoundingClientRect();
+  if (!boxes.length) return null;
+  if (y > whole.bottom) return "end";
+  const line = lineOf(boxes, boxes.reduce((a, b) => outside(y, b.top, b.bottom) < outside(y, a.top, a.bottom) ? b : a));
+  const first = !boxes.some(box => box.bottom <= line.top), last = !boxes.some(box => box.top >= line.bottom);
+  let best: { el: Element; rect: DOMRect; dy: number; dx: number } | undefined;
+  for (const el of leaves()) {
+    for (const rect of el.getClientRects()) {
+      if (!rect.height) continue;
+      const dy = onLineOf(rect, line) ? 0 : outside(y, rect.top, rect.bottom), dx = outside(x, rect.left, rect.right);
+      if (!best || dy < best.dy || dy === best.dy && dx < best.dx) best = { el, rect, dy, dx };
+    }
+  }
+  const [toLeft, toRight] = [Math.max(x - line.left, 0), Math.max(line.right - x, 0)], rtl = isRtl(root);
+  const toStart = first ? rtl ? toRight : toLeft : Infinity, toEnd = last ? rtl ? toLeft : toRight : Infinity;
+  const toText = best?.dy === 0 ? best.dx : Infinity;
+  if ((first || last) && Math.min(toStart, toEnd) <= toText) return toStart <= toEnd ? "start" : "end";
+  if (!best) return y < (whole.top + whole.bottom) / 2 ? "start" : "end";
+  const { el, rect } = best, within = (at: number, from: number, to: number) => Math.max(Math.min(at, to - 1), Math.min(from + 1, (from + to) / 2));
+  return { el, x: within(x, rect.left, rect.right), y: within(y, rect.top, rect.bottom) };
+}
+
+/** GH #823: a right-to-left block's text ends at its left edge. */
+const isRtl = (root: Element) => root.closest("[dir]")?.getAttribute("dir") === "rtl";
 
 /** {@link beyondFinalGlyph} against a live element's rendered line boxes.
  *  Measures the CONTENTS, not the element: a block-level container is full
  *  width, so its own border box says nothing about where the text ends. */
 export function clickBeyondRenderedEnd(root: Element, x: number, y: number): boolean {
+  return beyondFinalGlyph(lineBoxes(root), x, y, isRtl(root));
+}
+
+function lineBoxes(root: Element): LineBox[] {
   const doc = root.ownerDocument;
   const range = doc.createRange();
   // An environment with no layout engine has no line boxes to ask about: jsdom
@@ -139,13 +183,12 @@ export function clickBeyondRenderedEnd(root: Element, x: number, y: number): boo
   // out of the click handler and took the whole edit gesture with it. Declining
   // is the right answer, not an approximation — the caller falls back to the
   // ordinary span mapping, which is what ran before GH #465.
-  if (typeof range.getClientRects !== "function") return false;
+  if (typeof range.getClientRects !== "function") return [];
   const view = doc.defaultView;
   const boxes: LineBox[] = [];
   for (const child of Array.from(root.childNodes)) collectInFlowRects(child, view, range, boxes);
   range.detach?.();
-  // GH #823: a right-to-left block's text ends at its left edge.
-  return beyondFinalGlyph(boxes, x, y, root.closest("[dir]")?.getAttribute("dir") === "rtl");
+  return boxes;
 }
 
 /** Line boxes of the IN-FLOW content of `node`, appended to `out`.

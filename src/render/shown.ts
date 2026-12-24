@@ -246,7 +246,7 @@ function shownCard(root: Element, card: Element, buffer: () => string, format: P
     if (!point || !text.contains(point.startContainer)) return length;
     return Math.min(ShownText.read(text, point).caret ?? length, length);
   }
-  return { bodyStart, offset };
+  return { bodyStart, offset, text };
 }
 
 export type SpanDomData = PlainClaim | { kind: "coarse"; start: number; end: number | null };
@@ -356,19 +356,25 @@ export function mountedEditor(
         if (!snap) return null;
         byte = data.start;
         if (data.end != null) {
-          const { text, caret } = ShownText.read(el, range);
+          // A formula carries its text twice; only the drawn copy tells its halves apart.
+          const at = range.startContainer, drawn = ("closest" in at ? at as Element : at.parentElement)?.closest(".katex-html");
+          const { text, caret } = ShownText.read(drawn && el.contains(drawn) ? drawn : el, range);
           if (text.length && caret != null && caret * 2 >= text.length) byte = data.end;
+          // A block's span can hold its line break: the press is at the end of this line, not on the next one.
+          if (mode === "click" && byte > data.start && bytes()[byte - 1] === 10) byte--;
         }
       }
       const offset = toVisible(decode(bytes(), byte));
       return mode === "handoff" ? Math.min(offset, buffer().length) : offset;
     }
 
+    /** The innermost drawn elements with a place in this source. O(elements). */
+    const leaves = () => Array.from(root.querySelectorAll("[data-so]")).filter(el => !el.querySelector("[data-so]") && !hasForeignSourceWithin(root, el));
+
     function point(offset: number, edge: Exact["edge"]) {
       const sourceByte = visibleOffsetToRawByte(raw, offset, hide, format);
       const candidates: { shown: ShownText; text: Uint8Array; hit: number; defer: boolean }[] = [];
-      for (const el of root.querySelectorAll("[data-so]")) {
-        if (el.querySelector("[data-so]")) continue;
+      for (const el of leaves()) {
         const data = spanDataFromElement(el);
         if (data?.kind !== "plain") continue;
         const leaf = read(el, data, { root, bytes, sourceByte });
@@ -383,7 +389,12 @@ export function mountedEditor(
       }
       return null;
     }
-    return { at, point, buffer, toVisible, card: (pre: Element) => shownCard(root, pre, buffer, format) };
+    /** Whether `at` answers for a very character of the text pressed at `target`, not for an edge near it. */
+    const exact = ({ startContainer }: Boundary, target: Node) => {
+      const el = closest(root, startContainer);
+      return !!el?.contains(target) && spanDataFromElement(el)?.kind === "plain" && !hasForeignSourceWithin(root, el);
+    };
+    return { at, exact, leaves, point, buffer, toVisible, card: (pre: Element) => shownCard(root, pre, buffer, format) };
   };
 }
 

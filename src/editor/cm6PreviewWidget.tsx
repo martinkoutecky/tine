@@ -1,7 +1,7 @@
 import { runWithOwner, type Owner } from "solid-js";
 import { render } from "solid-js/web";
 import { EditorView, WidgetType } from "@codemirror/view";
-import { BodySourceContext, PageRef, renderBlocks, renderInlines, renderedClickOffset } from "../render";
+import { BodySourceContext, PageRef, renderBlocks, renderInlines, pressedPlace } from "../render";
 import { CalGlyph } from "../render/blockParts";
 import { taskCheckboxState } from "../markers";
 import type { PreviewSpan } from "./cm6Preview";
@@ -79,7 +79,7 @@ export class PreviewWidget extends WidgetType {
     const press = (event: MouseEvent) => {
       if (!takePreviewPress(event)) return;
       const lo = span.revealFrom ?? span.from;
-      const offset = renderedClickOffset(el, this.raw, format, event) ?? lo;
+      const { offset } = pressedPlace(el, this.raw, format, event);
       const head = Math.max(lo, Math.min(span.to, offset));
       view.dispatch({ selection: { anchor: event.shiftKey ? view.state.selection.main.anchor : head, head }, scrollIntoView: true });
       view.focus();

@@ -16,7 +16,7 @@ import { AnnotationBody } from "./AnnotationBody";
 import { takeTextPress, flashTaskToggle, beginEditGesture } from "../actions";
 import { blockBackgroundColor } from "../blockColors";
 import { isQuarantined, parseBlock, parserReady, soleBlockMacro } from "../text/parse";
-import { renderedClickOffset } from "./renderedSelection";
+import { pressedPlace } from "./renderedSelection";
 import { CalGlyph, ClockBadge, toggleBlockMarkerLabel, toggleBlockCheckbox } from "./blockParts";
 import { slots } from "./slots";
 import type { Span } from "../text/ast";
@@ -100,13 +100,8 @@ function RenderedContent(props: {
   // AnnotationBody.
   const annotation = () => annotationInfo(facets().properties);
 
-  // Click edits the block, placing the caret WHERE you clicked when lsdoc span
-  // data can map the rendered leaf back through source bytes and hidden props.
-  // Anything without trustworthy span data (chips, macro hosts, parser fallback)
-  // keeps the old end-of-block behavior.
-  let contentRef: HTMLDivElement | undefined;
-  const clickOffset = (e: MouseEvent): number | null =>
-    contentRef ? renderedClickOffset(contentRef, node().raw, formatForBlock(node().id), e) : null;
+  // Click edits the block, placing the caret WHERE you clicked, or at the place
+  // nearest to it where nothing drawn there names a character (pressedPlace).
   // For annotation blocks the editor shows only the highlight text (metadata
   // stays hidden); the colored prefix still jumps to the PDF.
   //
@@ -120,7 +115,7 @@ function RenderedContent(props: {
     beginEditGesture(
       e,
       props.id,
-      e.shiftKey ? 0 : clickOffset(e) ?? node().raw.length,
+      e.shiftKey ? 0 : pressedPlace(e.currentTarget as HTMLElement, node().raw, formatForBlock(node().id), e).offset,
       props.owner ?? null,
       props.outlineScope ?? null,
     );
@@ -169,7 +164,6 @@ function RenderedContent(props: {
       }
     >
     <div
-      ref={contentRef}
       class="block-content"
       dir={blockDirAttr(node().raw, fmt())}
       // GH #375: the rendered-selection toolbar formats text selected here

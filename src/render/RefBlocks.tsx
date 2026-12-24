@@ -21,7 +21,7 @@ import { authored, fromRow } from "../names";
 import { PagePropertyValue } from "./PagePropertyValue";
 import { PropertyKey, visiblePageProperties } from "./PropertyKey";
 import { PropertyRows } from "./PropertyRows";
-import { instanceOwnerOf, renderedClickOffset } from "./renderedSelection";
+import { instanceOwnerOf, pressedPlace } from "./renderedSelection";
 import { slots } from "./slots";
 import { inspectBeginQuery } from "./beginQuery";
 import { SourceTaskCheckbox } from "./SourceTaskCheckbox";
@@ -287,8 +287,8 @@ function RefBlock(props: {
         <div class="block-content-wrapper" onMouseDown={(event) => {
           const { block, sourceFormat: format, onPress } = props;
           if (!onPress || block.page_property || block.page_preamble || !takeTextPress(event, "copy")) return;
-          const content = event.currentTarget.querySelector<HTMLElement>(".block-content");
-          const offset = (content && format ? renderedClickOffset(content, block.raw, format, event) : null) ?? block.raw.length;
+          const content = event.currentTarget.querySelector<HTMLElement>(".block-content") ?? event.currentTarget;
+          const { offset } = pressedPlace(content, block.raw, format ?? "md", event);
           onPress(block, row => {
             const owner = instanceOwnerOf(row);
             if (owner) startEditing(block.id, offset, owner);

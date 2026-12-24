@@ -4,6 +4,7 @@ import { BUILTIN_HIDE } from "../text/properties";
 import { AstBody } from "./body";
 import { initParser } from "../text/parse";
 import { clickBeyondRenderedEnd, editorProjection } from "./spans";
+import { pressedPlace } from "./renderedSelection";
 import { focusPane, paneRouter, resetPaneLayoutToSingle, splitPane } from "../navigation/panes";
 import { PaneContext } from "../navigation/paneContext";
 
@@ -43,6 +44,40 @@ function elementRange(el: Element, offset: number): Range {
   range.setStart(el, offset);
   return range;
 }
+
+describe("the place a press names", () => {
+  /** Press `target` where the browser finds the caret at `range`. */
+  function press(root: HTMLElement, raw: string, range: Range, target: Element) {
+    const doc = root.ownerDocument as { caretRangeFromPoint?: unknown };
+    doc.caretRangeFromPoint = () => range;
+    const event = new MouseEvent("mousedown", { clientX: 1, clientY: 1 });
+    Object.defineProperty(event, "target", { value: target });
+    try { return pressedPlace(root, raw, "md", event); } finally { delete doc.caretRangeFromPoint; }
+  }
+
+  it("is exact only on a character of the block's own text", () => {
+    const raw = "some **bold** and {{unknownmacro x}}";
+    const { root, dispose } = mountedBody(raw);
+    try {
+      const bold = textRange(root, "bold", 2), macro = textRange(root, "unknownmacro", 1);
+      const at = raw.indexOf("bold") + 2;
+      expect(press(root, raw, bold, bold.startContainer.parentElement!)).toEqual({ offset: at, exact: true });
+      // The browser names the nearest character also for a press beside the text.
+      expect(press(root, raw, bold, root)).toEqual({ offset: at, exact: false });
+      expect(press(root, raw, macro, macro.startContainer.parentElement!)).toEqual({ offset: raw.indexOf("{{"), exact: false });
+    } finally { dispose(); }
+  });
+
+  it("is asked of the text's own window", () => {
+    const { root, dispose } = mountedBody("Caret now");
+    try {
+      document.implementation.createHTMLDocument("popup").body.appendChild(root);
+      const range = root.ownerDocument.createRange(), text = textRange(root, "Caret", 0).startContainer;
+      range.setStart(text, 3);
+      expect(press(root, "Caret now", range, text.parentElement!)).toEqual({ offset: 3, exact: true });
+    } finally { dispose(); }
+  });
+});
 
 describe("click-to-caret span mapping", () => {
   it.each([

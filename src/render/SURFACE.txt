@@ -29,9 +29,9 @@ embedHostSource  # why: moved with macroFold.ts to its owner, named by actions; 
 floatingPosition  # why: the editor's completion popup asks where it stands in the visible window; batch/popups-in-view
 installRenderSlots  # why: shell installs feature and editor slots once at window start; batch/unit-finish-19a-render
 locateRenderedSelection  # why: toolbar, Delete and Comment share the rendered selection locator; batch-rendered-selection
+pressedPlace  # why: the editors use the renderer's click and code-card mapping; batch-rendered-selection
 previewItems  # why: CM6 consumes shown ranges and glyphs together; batch-crate-render-R56h
 renderBlocks
 renderInlines
-renderedClickOffset  # why: the editors use the renderer's click and code-card mapping; batch-rendered-selection
 renderedSelectionRoot  # why: the toolbar can end editing before asking for exact endpoints; batch-rendered-selection
 visiblePageProperties

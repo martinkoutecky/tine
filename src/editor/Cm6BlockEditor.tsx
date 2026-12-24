@@ -17,7 +17,7 @@ import { GlyphWidget, PreviewWidget } from "./cm6PreviewWidget";
 import { cm6Formatting } from "./cm6Formatting";
 import { cm6Structure } from "./cm6Structure";
 import { commentKey } from "./commentKeys";
-import { AstBody, CaptureCtx, CollapseSurfaceContext, CopyButton, EmbedNavExitContext, previewItems, renderedClickOffset } from "../render";
+import { AstBody, CaptureCtx, CollapseSurfaceContext, CopyButton, EmbedNavExitContext, previewItems, pressedPlace } from "../render";
 import { captureKeyIntent } from "./captureKeys";
 import { cm6CommandHandlers } from "./cm6Commands";
 import { EditorCellContext, cellHost, commentHost } from "./hosts";
@@ -120,7 +120,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
     if (!view || !context || !takeTextPress(event, "mixed-code")) return;
     const raw = context[side];
     const offset = (side === "after" ? visible().length - raw.length : 0)
-      + (renderedClickOffset(event.currentTarget as HTMLElement, raw, format, event) ?? raw.length);
+      + pressedPlace(event.currentTarget as HTMLElement, raw, format, event).offset;
     codeView.enter(offset);
     showText(view, shown(), offset - (code()?.open.length ?? 0));
     view.focus();
@@ -224,11 +224,6 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
         if (!view || !current() || typing.active() || !container.contains(view.contentDOM)) return false;
         view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text }, selection: { anchor: text.length }, userEvent: "input" });
         return true;
-      },
-      textDrag: () => {
-        const anchor = view!.state.selection.main.anchor;
-        return (x, y) => { if (view?.dom.isConnected) view.dispatch({ selection: { anchor: Math.min(anchor, view.state.doc.length),
-          head: view.posAtCoords({ x, y }, false) }, userEvent: "select.pointer" }); };
       },
       textSelection: () => {
         const s = view?.state.selection.main;

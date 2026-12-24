@@ -24,7 +24,7 @@ import { arrowLeave, blockDirAttr, codeFences, commentEditorHide, type Edit, SHE
 import { editorKey, registerFocusedEditorCommandBridge, registerTransientLayer, takeTextPress, isPermittedTabGesture, isTabLikeEvent, rowPosition, selectAtPosition, type MobileEditorCommandId } from "../actions";
 import { imeOwnsKey, shortcutKey } from "../base/shortcutKey";
 import { EditorCellContext, cellHost, commentHost } from "./hosts";
-import { AstBody, CaptureCtx, CollapseSurfaceContext, CopyButton, EmbedNavExitContext, OutlineScopeContext, SurfaceContext, renderedClickOffset } from "../render";
+import { AstBody, CaptureCtx, CollapseSurfaceContext, CopyButton, EmbedNavExitContext, OutlineScopeContext, SurfaceContext, pressedPlace } from "../render";
 import { CodeLanguage, blurToOwnCodeLanguage } from "../render/CodeLanguage";
 import { BlockRenderBoundary } from "../render/BlockRenderBoundary";
 import { codeGutterStyle, LineGutter } from "../render/LineGutter";
@@ -43,7 +43,7 @@ import { selectionToolbarPlacement } from "./selectionToolbarPlacement";
 import { PRIMARY_SELECTION_GUARD_PLACEHOLDER } from "./textareaPrimarySelection";
 import { editorAssets } from "./editorAssets";
 import { completionStyle, EditorAutocomplete } from "./EditorAutocomplete";
-import { caretAtFirstRow, caretAtLastRow, caretColumnOnVisualRow, caretOffsetOnLastRow, textareaCaretLineRect, textareaDrag } from "./caretRows";
+import { caretAtFirstRow, caretAtLastRow, caretColumnOnVisualRow, caretOffsetOnLastRow, textareaCaretLineRect } from "./caretRows";
 import { revealCaret, revealCaretColumn } from "./caretReveal";
 import { commitBlockEditorExit, editorCommit } from "./commitExit";
 import { editorWindowFocus } from "./windowFocus";
@@ -418,7 +418,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     if (!context || !takeTextPress(event, "mixed-code")) return;
     const raw = context[side];
     const offset = (side === "after" ? editorValue().length - raw.length : 0)
-      + (renderedClickOffset(event.currentTarget as HTMLElement, raw, pageFmt(), event) ?? raw.length);
+      + pressedPlace(event.currentTarget as HTMLElement, raw, pageFmt(), event).offset;
     // Parser-owned entry selects another code body or the surrounding source.
     codeView.enter(offset);
     ref.value = textareaValue();
@@ -666,7 +666,6 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
       blockId: props.id, cell: sheetCell ?? undefined,
       dispatch: dispatchMobileEditorCommand,
       blur: () => ref.blur(),
-      textDrag: () => textareaDrag(ref),
       textSelection: () => (ref && ref.selectionStart !== ref.selectionEnd
         ? { text: ref.value, start: ref.selectionStart, end: ref.selectionEnd }
         : null),

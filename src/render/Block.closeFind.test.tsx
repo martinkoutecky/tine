@@ -1,38 +1,21 @@
-import { EditorView } from "@codemirror/view";
-import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, expect, it } from "vitest";
 import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { editorsIn, maybeEditorIn, type EditorDriver } from "../tests/editorDriver";
 import { onBothEditors } from "../tests/editorKind";
 import { editingId, endEdit, startEditing } from "../document/editorController";
 import { initParser } from "../text/parse";
-import { insertOutlineAfter, loadedPage, resetStore, setRaw } from "../document";
-import { clearSelection, selectedIds } from "../actions/selection";
+import { loadedPage, resetStore } from "../document";
 import { replaceActiveInPageFindMatch } from "../inpageReplace";
 import { resetPaneLayoutToSingle } from "../navigation/panes";
-import { renderedClickOffset } from "./renderedSelection";
 import { loadSingle } from "../document/workingSet";
 import { closeInPageFind, inPageFindMatches, openInPageFind, setInPageFindQuery } from "../inpageFind";
 import type { PaneSnapshot } from "../navigation/router";
 import type { PageDto } from "../types";
 import { Block } from "./BlockView";
 
-// Neither test environment has layout: both editors are told the same thing, one
-// line whose character `n` starts at x = 10n.
-vi.mock("../base/caretGeometry", async (original) => ({
-  ...await original<typeof import("../base/caretGeometry")>(),
-  textareaCaretPoints: (ta: { value: string }) =>
-    Array.from({ length: ta.value.length + 1 }, (_, i) => ({ x: i * 10, y: 0 })),
-}));
-
 beforeAll(async () => {
   await initParser();
-});
-
-beforeEach(() => {
-  vi.spyOn(EditorView.prototype, "posAtCoords").mockImplementation(function (this: EditorView, at) {
-    return Math.max(0, Math.min(this.state.doc.length, Math.round(at.x / 10)));
-  });
 });
 
 afterEach(() => {
@@ -41,17 +24,15 @@ afterEach(() => {
   endEdit("page-navigation");
   resetStore();
   document.body.innerHTML = "";
-  delete (document as Partial<Document>).elementFromPoint;
-  vi.restoreAllMocks();
 });
 
 const page: PageDto = {
-  name: "Drag text",
+  name: "Find and editor",
   kind: "page",
-  title: "Drag text",
+  title: "Find and editor",
   pre_block: null,
   blocks: [
-    { id: "drag-text", raw: "Caret now", collapsed: false, children: [] },
+    { id: "first-text", raw: "Caret now", collapsed: false, children: [] },
     { id: "other-text", raw: "Elsewhere", collapsed: false, children: [] },
     { id: "code-text", raw: "```js\nabcdefgh\n```", collapsed: false, children: [] },
   ],
@@ -67,25 +48,12 @@ function mount() {
   return { host, dispose: () => { dispose(); host.remove(); } };
 }
 
-const mouse = (type: string, x: number) =>
-  new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: 13 });
-
 function selected(editor: EditorDriver): [number, number] {
   return editor.selection() as [number, number];
 }
 
 const pageSnapshot: PaneSnapshot = { tabs: [{ history: [{ kind: "page", name: page.name, pageKind: "page" }], pos: 0, pinned: false }], activeIndex: 0 };
 
-const under = (element: Element) => {
-  (document as Document & { elementFromPoint: () => Element | null }).elementFromPoint = () => element;
-};
-/** Press a block's rendered text near its end and hold; returns the row the pointer is over. */
-function drag(host: HTMLElement, id: string) {
-  const row = host.querySelector<HTMLElement>(`[data-block-id="${id}"]`)!;
-  row.querySelector(".block-content")!.dispatchEvent(mouse("mousedown", 90));
-  under(row);
-  return row;
-}
 function replaceWithFind(word: string, by: string) {
   setInPageFindQuery(word);
   expect(inPageFindMatches().length).toBe(1);
@@ -97,52 +65,12 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 function press(host: HTMLElement, id: string) {
   const content = host.querySelector(`[data-block-id="${id}"] .block-content`)!;
   content.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
-  content.dispatchEvent(mouse("mousedown", 90));
+  content.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0, buttons: 1 }));
   // On the document: the editor has replaced the pressed text by now.
-  document.dispatchEvent(mouse("mouseup", 90));
+  document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, button: 0 }));
 }
 
-it("asks the pressed text's own window where the pointer is", () => {
-  loadSingle(page);
-  const { host, dispose } = mount();
-  const popup = document.implementation.createHTMLDocument("popup");
-  try {
-    const content = host.querySelector<HTMLElement>('[data-block-id="drag-text"] .block-content')!;
-    popup.body.appendChild(content);
-    const walker = popup.createTreeWalker(content, 4 /* text */);
-    let text = walker.nextNode() as Text;
-    while (!text.data.startsWith("Caret")) text = walker.nextNode() as Text;
-    (popup as unknown as { caretRangeFromPoint: () => Range }).caretRangeFromPoint = () => {
-      const range = popup.createRange();
-      range.setStart(text, 3);
-      return range;
-    };
-    const event = mouse("mousedown", 30);
-    content.dispatchEvent(event);
-    expect(renderedClickOffset(content, "Caret now", "md", event)).toBe(3);
-  } finally {
-    dispose();
-  }
-});
-
 onBothEditors(() => {
-  it("leaves no selection when a drag returns to where it was pressed", () => {
-    loadSingle(page);
-    const { host, dispose } = mount();
-    try {
-      const row = host.querySelector<HTMLElement>('[data-block-id="drag-text"]')!;
-      row.querySelector(".block-content")!.dispatchEvent(mouse("mousedown", 90));
-      (document as Document & { elementFromPoint: () => Element | null }).elementFromPoint = () => row;
-      document.dispatchEvent(mouse("mousemove", 30));
-      document.dispatchEvent(mouse("mousemove", 88));
-      document.dispatchEvent(mouse("mouseup", 90));
-
-      expect(selected(maybeEditorIn(host)!)).toEqual([9, 9]);
-    } finally {
-      dispose();
-    }
-  });
-
   it("gives a redrawn code editor the same body selection, in the same direction", async () => {
     loadSingle(page);
     const first = mount();
@@ -191,10 +119,10 @@ onBothEditors(() => {
     const first = mount();
     const second = mount();
     try {
-      press(first.host, "drag-text");
+      press(first.host, "first-text");
       maybeEditorIn(first.host)!.select(2);
       openInPageFind();
-      press(second.host, "drag-text");
+      press(second.host, "first-text");
       maybeEditorIn(second.host)!.select(5);
       closeInPageFind();
       await settle();
@@ -212,7 +140,7 @@ onBothEditors(() => {
   it("keeps a caret the user moved in a redrawn editor", async () => {
     loadSingle(page);
     const first = mount();
-    startEditing("drag-text", 3);
+    startEditing("first-text", 3);
     openInPageFind();
     first.dispose();
     const second = mount();
@@ -232,7 +160,7 @@ onBothEditors(() => {
   it("opens no editor on closing Find when the clicked row, drawn twice, was drawn again", async () => {
     loadSingle(page);
     const first = [mount(), mount()];
-    press(first[0].host, "drag-text");
+    press(first[0].host, "first-text");
     maybeEditorIn(first[0].host)!.select(3);
     openInPageFind();
     first.forEach((view) => view.dispose());
@@ -250,7 +178,7 @@ onBothEditors(() => {
     resetPaneLayoutToSingle(pageSnapshot);
     loadSingle(page);
     const first = mount();
-    startEditing("drag-text", 9);
+    startEditing("first-text", 9);
     maybeEditorIn(first.host)!.select(6, 9);
     openInPageFind();
     first.dispose();
@@ -274,7 +202,7 @@ onBothEditors(() => {
     resetPaneLayoutToSingle(pageSnapshot);
     loadSingle(page);
     const first = mount();
-    press(first.host, "drag-text");
+    press(first.host, "first-text");
     maybeEditorIn(first.host)!.select(6, 9);
     openInPageFind();
     first.dispose();
@@ -289,130 +217,21 @@ onBothEditors(() => {
     }
   });
 
-  it("selects what the last move showed, wherever and over whatever the button is released", () => {
-    loadSingle(page);
-    const { host, dispose } = mount();
-    try {
-      drag(host, "drag-text");
-      document.dispatchEvent(mouse("mousemove", 30));
-      // The selection moved the text under the pointer (markup shown): the same point is now another offset.
-      vi.mocked(EditorView.prototype.posAtCoords).mockImplementation(() => 5 as never);
-      document.dispatchEvent(mouse("mouseup", 30));
-      expect(selected(maybeEditorIn(host)!)).toEqual([3, 9]);
-    } finally {
-      dispose();
-    }
-  });
-
-  it("selects nothing on release over a row the last move did not reach", () => {
-    loadSingle(page);
-    const { host, dispose } = mount();
-    try {
-      drag(host, "drag-text");
-      document.dispatchEvent(mouse("mousemove", 30));
-      under(host.querySelector('[data-block-id="other-text"]')!);
-      document.dispatchEvent(mouse("mouseup", 10));
-      expect(selectedIds()).toEqual([]);
-      expect(selected(maybeEditorIn(host)!)).toEqual([3, 9]);
-    } finally {
-      dispose();
-    }
-  });
-
-  it("leaves a block selection alone on release, also one cancelled or overtaken by a newcomer", () => {
-    loadSingle(page);
-    const { host, dispose } = mount();
-    try {
-      const other = host.querySelector('[data-block-id="other-text"]')!;
-      drag(host, "drag-text");
-      under(other);
-      document.dispatchEvent(mouse("mousemove", 30));
-      expect(selectedIds()).toEqual(["drag-text", "other-text"]);
-      clearSelection(); // Escape
-      document.dispatchEvent(mouse("mouseup", 30));
-      expect(selectedIds()).toEqual([]);
-
-      drag(host, "drag-text");
-      under(other);
-      document.dispatchEvent(mouse("mousemove", 30));
-      const arrived = insertOutlineAfter("drag-text", [{ raw: "Arrived", children: [] }])!;
-      under(host.querySelector('[data-block-id="other-text"]')!);
-      document.dispatchEvent(mouse("mouseup", 30));
-      expect(selectedIds()).not.toContain(arrived);
-    } finally {
-      dispose();
-    }
-  });
-
-  it("ends the drag when the block's text changes while the button is held", () => {
-    loadSingle(page);
-    const { host, dispose } = mount();
-    try {
-      drag(host, "drag-text");
-      document.dispatchEvent(mouse("mousemove", 30));
-      const editor = maybeEditorIn(host)!;
-      editor.type("X");
-      const typed = selected(editor);
-      document.dispatchEvent(mouse("mousemove", 10));
-      document.dispatchEvent(mouse("mouseup", 10));
-      expect(selected(editor)).toEqual(typed);
-    } finally {
-      dispose();
-    }
-  });
-
-  it("ends a block drag when the pressed block's text changes while the button is held", () => {
-    loadSingle(page);
-    const { host, dispose } = mount();
-    try {
-      drag(host, "drag-text");
-      under(host.querySelector('[data-block-id="other-text"]')!);
-      document.dispatchEvent(mouse("mousemove", 30));
-      setRaw("drag-text", "Synced");
-      under(host.querySelector('[data-block-id="code-text"]')!);
-      document.dispatchEvent(mouse("mousemove", 10));
-      document.dispatchEvent(mouse("mouseup", 10));
-      expect(selectedIds()).toEqual(["drag-text", "other-text"]);
-    } finally {
-      dispose();
-    }
-  });
-
   it("keeps a newer caret after the user left the block and came back", async () => {
     loadSingle(page);
     const { host, dispose } = mount();
     try {
-      press(host, "drag-text");
+      press(host, "first-text");
       maybeEditorIn(host)!.select(0, 5);
       openInPageFind();
       press(host, "other-text");
-      press(host, "drag-text");
-      maybeEditorIn(host, "drag-text")!.select(7);
+      press(host, "first-text");
+      maybeEditorIn(host, "first-text")!.select(7);
       closeInPageFind();
       await settle();
-      const editor = maybeEditorIn(host, "drag-text")!;
+      const editor = maybeEditorIn(host, "first-text")!;
       expect(document.activeElement).toBe(editor.element);
       expect(selected(editor)).toEqual([7, 7]);
-    } finally {
-      dispose();
-    }
-  });
-
-  it("selects from the press to the pointer in the editor the press opened", () => {
-    loadSingle(page);
-    const { host, dispose } = mount();
-    try {
-      const row = host.querySelector<HTMLElement>('[data-block-id="drag-text"]')!;
-      // The press maps no rendered text here, so it anchors at the end of the block.
-      row.querySelector(".block-content")!.dispatchEvent(mouse("mousedown", 90));
-      (document as Document & { elementFromPoint: () => Element | null }).elementFromPoint = () => row;
-      document.dispatchEvent(mouse("mousemove", 30));
-      document.dispatchEvent(mouse("mousemove", 60));
-      document.dispatchEvent(mouse("mouseup", 60));
-
-      const editor = maybeEditorIn(host)!;
-      expect(selected(editor)).toEqual([6, 9]);
-      expect(editor.direction()).toBe("backward");
     } finally {
       dispose();
     }
@@ -425,7 +244,7 @@ onBothEditors(() => {
     bar.className = "inpage-find-bar";
     const field = bar.appendChild(document.createElement("input"));
     try {
-      startEditing("drag-text", 3);
+      startEditing("first-text", 3);
       const editor = maybeEditorIn(host)!;
       openInPageFind();
       document.body.appendChild(bar);
@@ -433,7 +252,7 @@ onBothEditors(() => {
       openInPageFind();
       bar.remove();
       closeInPageFind();
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await settle();
       expect(document.activeElement).toBe(editor.element);
       expect(selected(editor)).toEqual([3, 3]);
     } finally {
@@ -445,16 +264,16 @@ onBothEditors(() => {
     loadSingle(page);
     const first = mount();
     // No occurrence is named, so whichever draws the block next shows its editor.
-    startEditing("drag-text", 9);
+    startEditing("first-text", 9);
     maybeEditorIn(first.host)!.select(3);
 
     openInPageFind();
     first.dispose();
     const second = mount();
     try {
-      expect(editingId()).toBe("drag-text");
+      expect(editingId()).toBe("first-text");
       closeInPageFind();
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await settle();
 
       const editor = maybeEditorIn(second.host)!;
       expect(document.activeElement).toBe(editor.element);

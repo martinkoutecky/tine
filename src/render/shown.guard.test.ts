@@ -171,3 +171,10 @@ it("keeps the logical text walk and plain segment decisions in shown.ts", () => 
   });
   expect(others).toEqual([]);
 });
+
+it("asks the browser which character a press names in one place", () => {
+  const askers = readdirSync("src", { recursive: true, encoding: "utf8" })
+    .filter(path => /\.tsx?$/.test(path) && !/\.test\./.test(path) && /\bcaret(?:RangeFrom|PositionFrom)Point\b/.test(readFileSync(`src/${path}`, "utf8")))
+    .map(path => path.replaceAll("\\", "/"));
+  expect(askers).toEqual(["render/renderedSelection.ts"]);
+});

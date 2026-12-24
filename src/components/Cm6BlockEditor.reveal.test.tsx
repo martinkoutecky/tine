@@ -109,7 +109,7 @@ it("clicking rendered markup reveals its host source without following a link", 
   const raw = "before [[Target]] after";
   const { root, editor } = mount(raw);
   editor.select(0);
-  root.querySelector('[data-cm6-construct="page"]')!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+  root.querySelector('[data-cm6-construct="page"] [data-so]')!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
   expect(root.querySelector('[data-cm6-construct="page"]')).toBeNull();
   expect(editor.selection()).toEqual([7, 7]);
   expect(node("reveal").raw).toBe(raw);

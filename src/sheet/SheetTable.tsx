@@ -1123,7 +1123,7 @@ function TitleCell(props: {
       setCellSel(cell());
       return;
     }
-    startCellEditing(cell(), sheetClickOffset(e, contentRef, raw(), BUILTIN_HIDE) ?? undefined);
+    startCellEditing(cell(), sheetClickOffset(e, contentRef, raw(), BUILTIN_HIDE));
   };
   const openCellMenu = (e: MouseEvent) => {
     if (!liveFormulaRowNode(props.row)) return;

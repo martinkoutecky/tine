@@ -1,8 +1,8 @@
 import { blockWritable, formatForBlock, node as docNode } from "../document";
-import { calcSource, BUILTIN_HIDE } from "../text";
+import { calcSource, BUILTIN_HIDE, type HidePolicy } from "../text";
 import {
   clickBeyondRenderedEnd, editorProjection,
-  hasForeignSourceWithin, renderedRangeEndIsOwned,
+  hasForeignSourceWithin, nearestDrawn, renderedRangeEndIsOwned,
 } from "./spans";
 
 export const RENDERED_BLOCK_ATTR = "data-rendered-block";
@@ -110,31 +110,40 @@ function codeCardOf(contentRef: Element, node: Node): { card: Element; own: bool
   return { card, own: !parent || !hasForeignSourceWithin(contentRef, parent) };
 }
 
-/** Click on rendered block content -> raw caret offset for the editor, placing
- *  the caret WHERE you clicked when lsdoc span data can map the rendered leaf
- *  back through source bytes and hidden props. Anything without trustworthy
- *  span data (chips, macro hosts, parser fallback) returns null and the caller
- *  keeps the old end-of-block behaviour. */
-export function renderedClickOffset(contentRef: HTMLElement, raw: string, fmt: "md" | "org", e: MouseEvent): number | null {
+/** Where a press on a drawn block puts the caret, in the text its editor shows. `exact`: the press named this
+ *  character. Otherwise it is only the nearest place known, and nothing may be selected from it. */
+export interface PressedPlace { offset: number; exact: boolean }
+
+/** The one answer to "which character does this press name?". `content` draws `raw`; the press may lie outside it.
+ *  O(1) layout reads on text; the block's layout once where no character is under the press. */
+export function pressedPlace(content: HTMLElement, raw: string, fmt: "md" | "org", e: MouseEvent, hidden: HidePolicy = BUILTIN_HIDE): PressedPlace {
   // The text's own window: a workspace window is another document.
-  const d = contentRef.ownerDocument as Document & { caretRangeFromPoint?: (x: number, y: number) => Range | null };
+  const d = content.ownerDocument as Document & { caretRangeFromPoint?: (x: number, y: number) => Range | null };
+  const view = editorProjection(content, raw, hidden, fmt);
+  const caretAt = (x: number, y: number) => {
+    const range = d.caretRangeFromPoint?.(x, y);
+    return range && content.contains(range.startContainer) ? range : null;
+  };
+  const range = caretAt(e.clientX, e.clientY), target = e.target as Node;
+  const end = view.buffer().length;
   // GH #489/#510: highlight.js has no inline spans. Find the clicked card's
   // parser-owned fence, then map its rendered body to visible-raw coordinates.
-  const view = editorProjection(contentRef, raw, BUILTIN_HIDE, fmt);
-  const visible = view.buffer();
-  const range = d.caretRangeFromPoint?.(e.clientX, e.clientY);
-  const hit = codeCardOf(contentRef, e.target as Node);
+  const hit = codeCardOf(content, target);
   const card = hit?.own && view.card(hit.card);
-  if (card) return card.bodyStart + card.offset(range ?? null);
+  if (card) return { offset: card.bodyStart + card.offset(range), exact: !!range && card.text.contains(range.startContainer) && card.text.contains(target) };
   // Another source's code card names none of this block's text: the click opens the block at its end, in source.
-  if (hit?.own === false) return visible.length;
-  // An outside edge can resolve to a nearby code glyph; it still chooses source.
-  if (range && codeCardOf(contentRef, range.startContainer)?.card.querySelector(":scope > code")?.contains(range.startContainer)) return visible.length;
+  if (hit?.own === false) return { offset: end, exact: false };
   // GH #465: a click in the empty run-out past the last glyph means "the end",
   // whatever the block ends with. Asked before the span map, because a trailing
   // construct with an invisible closing delimiter (`*italic*`) maps that click
   // to a legitimate-looking interior offset just before the delimiter.
-  if (clickBeyondRenderedEnd(contentRef, e.clientX, e.clientY)) return visible.length;
-  if (!range) return null;
-  return view.at(range, "click");
+  if (clickBeyondRenderedEnd(content, e.clientX, e.clientY)) return { offset: end, exact: false };
+  const named = range && view.at(range, "click");
+  if (content.contains(target) && named !== null) return { offset: named, exact: view.exact(range!, target) };
+  const near = nearestDrawn(content, view.leaves, e.clientX, e.clientY);
+  // Without layout only the pressed element is known.
+  if (!near) return { offset: named ?? view.at({ startContainer: target, startOffset: 0 }, "click") ?? end, exact: false };
+  if (typeof near === "string") return { offset: near === "start" ? 0 : end, exact: false };
+  const beside = caretAt(near.x, near.y);
+  return { offset: (beside && view.at(beside, "click")) ?? view.at({ startContainer: near.el, startOffset: 0 }, "click") ?? end, exact: false };
 }

@@ -29,7 +29,7 @@ import {
   sheetGridIdFromEventTarget,
 } from "./pointerSelection";
 import { setColumnWidth } from "./mutations";
-import { SHEET_CELL_HIDE, splitProps } from "../text";
+import { SHEET_CELL_HIDE } from "../text";
 import { openSheetContextMenu } from "../ui";
 import { open } from "../navigation";
 import { blockBackgroundColor } from "../blockColors";
@@ -391,7 +391,7 @@ function SheetGridInner(props: { id: string; depth: number }): JSX.Element {
         if (!n) return;
         const body = clickedBody ?? el?.querySelector<HTMLDivElement>(".sheet-cell-body") ?? undefined;
         captureStableColumns();
-        const offset = sheetClickOffset(e, body, n.raw, SHEET_CELL_HIDE) ?? splitProps(n.raw, SHEET_CELL_HIDE).visible.length;
+        const offset = sheetClickOffset(e, body, n.raw, SHEET_CELL_HIDE);
         setCellSel(cell);
         startEditing(blockId, offset, cellOwner(cell));
       });
@@ -693,8 +693,8 @@ function SheetGridCell(props: { gridId: string; surfaceId: string; cell: MatrixC
     const blockId = props.cell.blockId;
     if (!blockId) return;
     const node = docNode(blockId);
-    const offset = node ? sheetClickOffset(e, contentRef, node.raw, SHEET_CELL_HIDE) : null;
-    startCellEditing(sel(), offset ?? undefined);
+    const offset = node ? sheetClickOffset(e, contentRef, node.raw, SHEET_CELL_HIDE) : undefined;
+    startCellEditing(sel(), offset);
   };
   const removeCtx = () => ({
     rowId: docNode(props.gridId)?.children[props.cell.row],
@@ -800,9 +800,8 @@ function SheetBlock(props: {
     if (!takeTextPress(e, "nested-cell")) return;
     const n = node();
     if (!n) return;
-    const fallback = splitProps(n.raw, SHEET_CELL_HIDE).visible.length;
     setCellSel(props.cell);
-    startEditing(props.id, sheetClickOffset(e, contentRef, n.raw, SHEET_CELL_HIDE) ?? fallback, cellOwner(props.cell));
+    startEditing(props.id, sheetClickOffset(e, contentRef, n.raw, SHEET_CELL_HIDE), cellOwner(props.cell));
   };
 
   return (

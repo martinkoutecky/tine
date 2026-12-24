@@ -13,7 +13,7 @@ import { openContextMenu, blockReferencesRequest } from "../ui";
 import { open } from "../navigation";
 import { parserReady } from "../text/parse";
 import { blockListProps } from "./BlockList";
-import { noteInstanceOwner } from "./renderedSelection";
+import { noteInstanceOwner, pressedPlace } from "./renderedSelection";
 import { isBlockEmbedMacro } from "./blockParts";
 import { slots, type AuthorNeighbors } from "./slots";
 import { authorMarksHidden, noteLayoutDirAttr } from "../prefs/state";
@@ -249,10 +249,11 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
           title={authorTinted() && !editing() ? translate("comment-written-by", { author: author()! }) : undefined}
           onMouseDown={(e) => {
             // Mousedown anywhere in the row (not on a link/chip) arms the same
-            // click-or-drag gesture as block content, with an end-of-block caret
-            // (the row padding has no text to map). Read-only org pages don't edit.
-            if (!editing() && !readOnly() && takeTextPress(e, "row-padding"))
-              beginEditGesture(e, props.id, docNode(props.id).raw.length, instanceId, outlineScope);
+            // click-or-drag gesture as block content, with the caret at the text
+            // nearest the press. Read-only org pages don't edit.
+            if (editing() || readOnly() || !takeTextPress(e, "row-padding")) return;
+            const content = e.currentTarget.querySelector<HTMLElement>(".block-content") ?? e.currentTarget;
+            beginEditGesture(e, props.id, e.shiftKey ? 0 : pressedPlace(content, docNode(props.id).raw, fmt(), e).offset, instanceId, outlineScope);
           }}
         >
           <Show
