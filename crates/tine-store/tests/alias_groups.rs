@@ -26,9 +26,9 @@ fn group(view: &WholeGraph, name: &str) -> (Vec<String>, Vec<String>) {
     let (mut aliases, mut pages) = (Vec::new(), Vec::new());
     for entry in &view.inventory(InventoryScope::AliasGroup(name)).0 {
         let address = if entry.is_journal {
-            tine_names::persisted_journal(&entry.name)
+            tine_names::persisted(&entry.name, tine_names::PageKind::Journal)
         } else {
-            tine_names::persisted_page(&entry.name)
+            tine_names::persisted(&entry.name, tine_names::PageKind::Page)
         };
         assert_eq!(ids(&entry.target), ids(&view.resolve(&address)));
         if entry.target.is_existing() {
@@ -393,7 +393,7 @@ fn every_resolver_picks_the_same_first_owner() {
         ("pages/a b.md", "alias:: shared\n\n- spaced\n"),
     ]);
     let view = store.whole_graph().unwrap();
-    let target = view.resolve(&tine_names::persisted_page("shared"));
+    let target = view.resolve(&tine_names::persisted("shared", tine_names::PageKind::Page));
     assert!(target.is_alias(), "shared is an alias");
     let owners = target.alias_owners().to_vec();
     let inventory = view.inventory(InventoryScope::All);
@@ -407,6 +407,6 @@ fn every_resolver_picks_the_same_first_owner() {
         .expect("the inventory lists the alias");
     assert_eq!(owners[0], PageId::from("pages/a b.md".to_owned()));
     assert_eq!(owners[0], listed[0]);
-    let opened = store.page_named(&tine_names::persisted_page("shared"));
+    let opened = store.page_named(&tine_names::persisted("shared", tine_names::PageKind::Page));
     assert_eq!(opened.unwrap().unwrap().id, owners[0]);
 }

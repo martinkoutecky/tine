@@ -68,7 +68,10 @@ fn favorites_arrangement_page_in_an_org_preferred_graph() {
     let id = store
         .whole_graph()
         .unwrap()
-        .resolve(&tine_names::persisted_page("Favorites"))
+        .resolve(&tine_names::persisted(
+            "Favorites",
+            tine_names::PageKind::Page,
+        ))
         .proposal()
         .expect("Favorites is not absent")
         .path()

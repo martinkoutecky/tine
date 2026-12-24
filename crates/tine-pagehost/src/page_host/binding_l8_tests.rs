@@ -329,7 +329,7 @@ fn l8_02_first_save_after(arrival: (&str, &[u8]), refuses: bool) -> (bool, Vec<u
         "submit {answer:?}; A.md created {exists}; status {:?}; resolve(A) {:?}",
         live.host.draft_status(),
         live.store.whole_graph().ok().map(|view| {
-            let target = view.resolve(&tine_names::persisted_page("A"));
+            let target = view.resolve(&tine_names::persisted("A", PageKind::Page));
             if let Some(id) = target.claimant() {
                 format!(
                     "existing {} others {:?}",

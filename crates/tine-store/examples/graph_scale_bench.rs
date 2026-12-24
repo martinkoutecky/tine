@@ -477,7 +477,7 @@ fn bench_find_entry(root: &Path, names: &[String]) -> io::Result<(f64, f64)> {
             let id = store
                 .whole_graph()
                 .unwrap()
-                .resolve(&tine_names::persisted_page(name))
+                .resolve(&tine_names::persisted(name, tine_names::PageKind::Page))
                 .claimant()
                 .unwrap_or_else(|| panic!("generated page not found: {name}"))
                 .clone();

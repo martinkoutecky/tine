@@ -40,7 +40,7 @@ pub(super) struct VisibleTexts {
     /// Visible (non-property) text, original case — `raw` minus the byte ranges lsdoc
     /// recognized as `Properties` blocks. `None` when identical to `raw`.
     pub(super) visible: Option<Box<str>>,
-    /// `visible` folded with accent-removing `canonical_fold`, independent of graph
+    /// `visible` folded with accents removed, independent of graph
     /// policy. `None` when identical to the visible text.
     pub(super) visible_lower: Option<Box<str>>,
 }

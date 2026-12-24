@@ -466,7 +466,11 @@ fn a_date_named_pages_file_is_the_day_and_its_alias_delta_patches() {
             day.target.claimant().map(PageId::as_str),
             Some("pages/2026_10_23.md")
         );
-        assert!((view.resolve(&tine_names::persisted_page("2026_10_23"))).is_existing());
+        assert!((view.resolve(&tine_names::persisted(
+            "2026_10_23",
+            tine_names::PageKind::Page
+        )))
+        .is_existing());
         assert_eq!(view.link_target("2026-10-23").name, "2026_10_23");
         assert!(view.link_target("2026-10-23").is_journal);
         // Linked References leave out the day's own block; Owner's alias
@@ -569,7 +573,10 @@ fn a_masked_journal_cannot_extend_an_ordinary_files_literal_date_claim() {
     let journal = "journals/2026_10_23.md";
     assert_eq!(
         store
-            .page_named(&tine_names::persisted_journal("2026-10-23"))
+            .page_named(&tine_names::persisted(
+                "2026-10-23",
+                tine_names::PageKind::Journal
+            ))
             .unwrap()
             .unwrap()
             .id
@@ -580,9 +587,9 @@ fn a_masked_journal_cannot_extend_an_ordinary_files_literal_date_claim() {
     for spelling in ["2026-10-23", "2026_10_23"] {
         for is_journal in [false, true] {
             let target = view.resolve(&if is_journal {
-                tine_names::persisted_journal(spelling)
+                tine_names::persisted(spelling, tine_names::PageKind::Journal)
             } else {
-                tine_names::persisted_page(spelling)
+                tine_names::persisted(spelling, tine_names::PageKind::Page)
             });
             let id = target
                 .claimant()
@@ -1498,7 +1505,7 @@ fn real_file_opens_itself_even_when_empty_and_aliased() {
         // Still a real page: listed with its own file.
         let view = store.whole_graph().unwrap();
         assert_eq!(
-            view.resolve(&tine_names::persisted_page("ML"))
+            view.resolve(&tine_names::persisted("ML", tine_names::PageKind::Page))
                 .claimant()
                 .map(PageId::as_str),
             Some("pages/ML.md"),

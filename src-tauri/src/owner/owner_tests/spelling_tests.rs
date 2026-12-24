@@ -37,9 +37,9 @@ fn app_opens(graph: &Graph, name: &str) -> String {
     let view = graph.store.whole_graph().unwrap();
     let link = view.link_target(name);
     let address = if link.is_journal {
-        tine_names::persisted_journal(&link.name)
+        tine_names::persisted(&link.name, tine_names::PageKind::Journal)
     } else {
-        tine_names::persisted_page(&link.name)
+        tine_names::persisted(&link.name, tine_names::PageKind::Page)
     };
     view.resolve(&address)
         .file_or_proposed_path()
@@ -316,8 +316,11 @@ fn an_add_to_a_day_is_saved_into_the_file_that_holds_it() {
     let retitle = "title:: 2026-11-09\n\n- notes, retitled\n";
     std::fs::write(graph.root.join(retitled), retitle).unwrap();
     settle(&graph, "outside retitle", |view| {
-        view.resolve(&tine_names::persisted_journal("Nov 9th, 2026"))
-            .is_existing()
+        view.resolve(&tine_names::persisted(
+            "Nov 9th, 2026",
+            tine_names::PageKind::Journal,
+        ))
+        .is_existing()
     });
     assert_eq!(add_to_day(&graph, "2026-11-08"), "journals/2026_11_08.md");
     assert_eq!(
@@ -351,7 +354,10 @@ fn an_add_after_a_day_winner_is_deleted_goes_to_its_twin() {
     let (_endpoint, _gate) = super::endpoint(&graph, slot);
     std::fs::remove_file(graph.root.join("pages/P.md")).unwrap();
     settle(&graph, "outside delete", |view| {
-        let target = view.resolve(&tine_names::persisted_journal("2026-11-02"));
+        let target = view.resolve(&tine_names::persisted(
+            "2026-11-02",
+            tine_names::PageKind::Journal,
+        ));
         target.claimant().map(PageId::as_str) == Some("pages/Q.md")
             && target.alternates().is_empty()
     });

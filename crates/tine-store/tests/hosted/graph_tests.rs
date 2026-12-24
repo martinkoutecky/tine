@@ -27,7 +27,7 @@ fn save_named(
     let id = store
         .whole_graph()
         .unwrap()
-        .resolve(&tine_names::persisted_page(name))
+        .resolve(&tine_names::persisted(name, tine_names::PageKind::Page))
         .claimant()
         .unwrap_or_else(|| panic!("missing page {name}"))
         .clone();
@@ -1156,7 +1156,10 @@ fn legacy_namespace_file_round_trips() {
     let id = store
         .whole_graph()
         .unwrap()
-        .resolve(&tine_names::persisted_page("math/algebra"))
+        .resolve(&tine_names::persisted(
+            "math/algebra",
+            tine_names::PageKind::Page,
+        ))
         .claimant()
         .expect("legacy %2F file should resolve under its slashed name")
         .clone();

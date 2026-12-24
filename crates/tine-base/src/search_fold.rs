@@ -64,22 +64,20 @@ fn fold_lowered(lowered: &str) -> String {
     out.nfc().collect()
 }
 
-/// The one comparison form for non-regex search. It matches master's accent,
-/// compatibility and letter-making-mark policy without changing stored text.
-pub fn canonical_fold(value: &str) -> String {
+/// The one comparison form for non-regex search, and the one place that decides
+/// whether accents count. With `remove_accents` it matches master's accent,
+/// compatibility and letter-making-mark policy; without it (OG's
+/// `:feature/enable-search-remove-accents? false`) compatibility forms still
+/// fold but accents remain significant. Stored text is never changed.
+pub fn fold(value: &str, remove_accents: bool) -> String {
     if value.is_ascii() {
         return value.to_ascii_lowercase();
     }
-    fold_lowered(&value.to_lowercase())
-}
-
-/// OG's explicit `:feature/enable-search-remove-accents? false` behavior:
-/// compatibility forms still fold, but accents remain significant.
-pub fn literal_fold(value: &str) -> String {
-    if value.is_ascii() {
-        return value.to_ascii_lowercase();
+    if remove_accents {
+        fold_lowered(&value.to_lowercase())
+    } else {
+        value.to_lowercase().nfkc().collect()
     }
-    value.to_lowercase().nfkc().collect()
 }
 
 /// Content for [`Matcher::parse_exact`]: NFC only, borrowed when already NFC.
@@ -91,23 +89,14 @@ pub fn exact_text(value: &str) -> std::borrow::Cow<'_, str> {
     }
 }
 
-/// Fold with original UTF-16 spans for search evidence. Each output scalar
-/// points to its whole source grapheme, including discarded combining marks.
-pub fn canonical_fold_with_map(value: &str) -> (String, Vec<Range<usize>>) {
-    fold_with_map(value, true)
-}
-
-/// Mapped comparison form when the graph disables accent removal.
-pub fn literal_fold_with_map(value: &str) -> (String, Vec<Range<usize>>) {
-    fold_with_map(value, false)
-}
-
 #[cfg(test)]
 thread_local! {
     static MAPPED_UNICODE_GRAPHEMES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
-fn fold_with_map(value: &str, remove_accents: bool) -> (String, Vec<Range<usize>>) {
+/// [`fold`] with original UTF-16 spans for search evidence. Each output scalar
+/// points to its whole source grapheme, including discarded combining marks.
+pub fn fold_with_map(value: &str, remove_accents: bool) -> (String, Vec<Range<usize>>) {
     if value.is_ascii() {
         // Each byte is its own source grapheme, except CRLF: both scalars keep its whole span.
         let bytes = value.as_bytes();
@@ -173,9 +162,9 @@ fn fold_with_map(value: &str, remove_accents: bool) -> (String, Vec<Range<usize>
     debug_assert_eq!(
         output,
         if remove_accents {
-            canonical_fold(value)
+            fold(value, true)
         } else {
-            literal_fold(value)
+            fold(value, false)
         }
     );
     (output, spans)
@@ -187,9 +176,9 @@ mod tests {
 
     #[test]
     fn ascii_search_evidence_skips_unicode_normalization_and_keeps_crlf_spans() {
-        for fold in [canonical_fold_with_map, literal_fold_with_map] {
+        for remove_accents in [true, false] {
             MAPPED_UNICODE_GRAPHEMES.with(|count| count.set(0));
-            let (folded, spans) = fold("AB\r\nCd");
+            let (folded, spans) = fold_with_map("AB\r\nCd", remove_accents);
             assert_eq!(folded, "ab\r\ncd");
             assert_eq!(spans, vec![0..1, 1..2, 2..4, 2..4, 4..5, 5..6]);
             assert_eq!(
@@ -209,14 +198,10 @@ mod tests {
             for b in chars.chars() {
                 for c in chars.chars() {
                     let text = String::from_iter([a, b, c]);
+                    assert_eq!(fold_with_map(&text, true).0, fold(&text, true), "{text:?}");
                     assert_eq!(
-                        canonical_fold_with_map(&text).0,
-                        canonical_fold(&text),
-                        "{text:?}"
-                    );
-                    assert_eq!(
-                        literal_fold_with_map(&text).0,
-                        literal_fold(&text),
+                        fold_with_map(&text, false).0,
+                        fold(&text, false),
                         "{text:?}"
                     );
                 }
@@ -235,7 +220,7 @@ mod tests {
                         .grapheme_indices(true)
                         .flat_map(|(at, g)| std::iter::repeat_n(at..at + g.len(), g.len()))
                         .collect();
-                    assert_eq!(canonical_fold_with_map(&text).1, spans, "{text:?}");
+                    assert_eq!(fold_with_map(&text, true).1, spans, "{text:?}");
                 }
             }
         }
@@ -260,7 +245,7 @@ mod tests {
             ("Ｔｉｎｅ", "tine"),
             ("a\u{034f}b", "ab"),
         ] {
-            assert_eq!(canonical_fold(raw), canonical_fold(plain), "{raw:?}");
+            assert_eq!(fold(raw, true), fold(plain, true), "{raw:?}");
         }
         for (raw, plain) in [
             ("が", "か"),
@@ -275,9 +260,9 @@ mod tests {
             ("ў", "у"),
             ("ѐ", "е"),
         ] {
-            assert_ne!(canonical_fold(raw), canonical_fold(plain), "{raw:?}");
+            assert_ne!(fold(raw, true), fold(plain, true), "{raw:?}");
         }
-        let (folded, spans) = canonical_fold_with_map("🧠 cafe\u{301} café");
+        let (folded, spans) = fold_with_map("🧠 cafe\u{301} café", true);
         assert_eq!(folded, "🧠 cafe cafe");
         assert_eq!(spans[5], 6..8);
         assert_eq!(spans[6], 8..9);
@@ -294,12 +279,12 @@ mod tests {
             ("İstanbul", "istanbul", (0, 0..1)),
             ("ΟΣ Σ", "ος σ", (1, 1..2)),
         ] {
-            let (mapped, spans) = canonical_fold_with_map(raw);
-            assert_eq!(canonical_fold(raw), folded, "{raw:?}");
+            let (mapped, spans) = fold_with_map(raw, true);
+            assert_eq!(fold(raw, true), folded, "{raw:?}");
             assert_eq!(mapped, folded, "{raw:?}");
             assert_eq!(spans[span_at.0], span_at.1, "{raw:?}");
         }
-        assert_ne!(canonical_fold("Straße"), canonical_fold("STRASSE"));
+        assert_ne!(fold("Straße", true), fold("STRASSE", true));
     }
 
     #[test]
@@ -312,10 +297,35 @@ mod tests {
             ("a\u{301}", "a"),
             ("ΟΣ Σ", "ος σ"),
         ] {
-            let (mapped, spans) = canonical_fold_with_map(raw);
-            assert_eq!(canonical_fold(raw), expected, "{raw:?}");
+            let (mapped, spans) = fold_with_map(raw, true);
+            assert_eq!(fold(raw, true), expected, "{raw:?}");
             assert_eq!(mapped, expected, "{raw:?}");
             assert_eq!(spans.len(), mapped.chars().count(), "{raw:?}");
+        }
+    }
+
+    /// Composed and decomposed accents and other scripts, with accent removal
+    /// on and off.
+    #[test]
+    fn the_accent_choice_folds_each_script_and_form() {
+        for (raw, removed, kept) in [
+            ("Caf\u{e9}", "cafe", "caf\u{e9}"),
+            ("Cafe\u{301}", "cafe", "caf\u{e9}"),
+            ("\u{401}\u{43b}\u{43a}\u{430}", "елка", "ёлка"),
+            ("\u{435}\u{308}", "е", "ё"),
+            ("γειά", "γεια", "γειά"),
+            ("שָׁלוֹם", "שלום", "שָׁלוֹם"),
+            ("한글", "한글", "한글"),
+            ("Ｔｉｎｅ", "tine", "tine"),
+            ("Łódź", "lodz", "łódź"),
+        ] {
+            for (remove_accents, expected) in [(true, removed), (false, kept)] {
+                let plain = fold(raw, remove_accents);
+                let (mapped, spans) = fold_with_map(raw, remove_accents);
+                assert_eq!(plain, expected, "{raw:?} {remove_accents}");
+                assert_eq!(mapped, expected, "{raw:?} {remove_accents}");
+                assert_eq!(spans.len(), mapped.chars().count(), "{raw:?}");
+            }
         }
     }
 }

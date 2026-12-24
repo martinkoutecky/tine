@@ -34,6 +34,7 @@ sheet-cell-refused = آن خانه{ $hasValue ->
         [1] { " " }به «{ $value }»
        *[other] { "" }
     } تغییر نکرد: صفحه فقط‌خواندنی است، ردیف از بین رفته، یا مقدار با ستون سازگار نیست.
+sheet-tag-move-refused = این کارت جابه‌جا نشد: Tine نتوانست برچسب‌هایش را با اطمینان تغییر دهد.
 sheet-type-text = متن
 sheet-type-number = عدد
 sheet-type-date = تاریخ

@@ -186,7 +186,7 @@ mod tests {
         let store = Store::open(root.path(), Default::default()).unwrap().0;
         store.stop_watcher_for_tests();
         let graph = store.whole_graph().unwrap();
-        let resolved = graph.resolve(&tine_names::persisted_page("Large"));
+        let resolved = graph.resolve(&tine_names::persisted("Large", tine_names::PageKind::Page));
         let id = resolved.claimant().expect("fixture page").clone();
         assert_eq!(
             query_request_on_page(&graph, &id, None, false)
@@ -265,7 +265,7 @@ mod tests {
         let store = Store::open(root.path(), Default::default()).unwrap().0;
         store.stop_watcher_for_tests();
         let graph = store.whole_graph().unwrap();
-        let resolved = graph.resolve(&tine_names::persisted_page("Large"));
+        let resolved = graph.resolve(&tine_names::persisted("Large", tine_names::PageKind::Page));
         let id = resolved.claimant().expect("fixture page").clone();
         for error in [
             query_request_on_page(&graph, &id, None, false).unwrap_err(),
@@ -299,7 +299,10 @@ mod tests {
             let store = Store::open(root.path(), Default::default()).unwrap().0;
             store.stop_watcher_for_tests();
             let graph = store.whole_graph().unwrap();
-            let resolved = graph.resolve(&tine_names::persisted_page("SourceCost"));
+            let resolved = graph.resolve(&tine_names::persisted(
+                "SourceCost",
+                tine_names::PageKind::Page,
+            ));
             let id = resolved.claimant().expect("fixture page").clone();
             PAGE_SOURCE_PARSES.with(|count| count.set(0));
             let start = std::time::Instant::now();

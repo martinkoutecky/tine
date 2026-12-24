@@ -195,11 +195,17 @@ fn a_config_change_applies() {
     assert_eq!(
         format!(
             "{:?}",
-            view.resolve(&tine_names::persisted_journal("Nov 23rd, 2026"))
+            view.resolve(&tine_names::persisted(
+                "Nov 23rd, 2026",
+                tine_names::PageKind::Journal
+            ))
         ),
         format!(
             "{:?}",
-            open(&files).resolve(&tine_names::persisted_journal("Nov 23rd, 2026"))
+            open(&files).resolve(&tine_names::persisted(
+                "Nov 23rd, 2026",
+                tine_names::PageKind::Journal
+            ))
         )
     );
     assert_opens_alike(&view, &files);
