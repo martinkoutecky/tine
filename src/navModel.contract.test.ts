@@ -13,7 +13,7 @@ import { resetStore } from "./document";
 import { type FeedPage, type Node as StoreNode } from "./document/model";
 import { setDoc } from "./document/model";
 import { endEdit } from "./document/editorController";
-import { handleCellSelectionKey, sheetView, resetCellSelectionForTests, setCellSel } from "./sheet/selection";
+import { handleCellSelectionKey, registerSheetViewAdapter, sheetView, resetCellSelectionForTests, setCellSel } from "./sheet/selection";
 import { handlePaneSelectKey } from "./actions/dispatch";
 import { enterPaneSelect, exitPaneSelect, paneSel } from "./actions/paneSelect";
 import { focusPane, layoutPaneIds, layoutRoot, resetPaneLayoutToSingle, splitRootAtEdge } from "./navigation/panes";
@@ -49,6 +49,7 @@ interface NavHarness {
   regionCount(): number;
 }
 
+let undrawGrid = () => {};
 const sheetHarness: NavHarness = {
   name: "sheet grid",
   setup() {
@@ -81,10 +82,13 @@ const sheetHarness: NavHarness = {
       feed: ["Sheet"],
       loaded: true,
     });
+    // Keys act on a drawn sheet only.
+    undrawGrid = registerSheetViewAdapter("grid", { bounds: () => sheetView("grid", "not drawn").bounds() }, "main");
     setCellSel({ kind: "cell", gridId: "grid", surfaceId: "main", row: 0, col: 0 });
   },
   teardown() {
     endEdit("blur");
+    undrawGrid();
     resetCellSelectionForTests();
     resetStore();
   },

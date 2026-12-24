@@ -82,10 +82,17 @@ export function sheetSurfaceKey(gridId: string, surfaceId: string): string {
   return `sheet:${surfaceId}:${gridId}`;
 }
 
-export function enclosingSheetSurface(nestedSurfaceId: string, outerGridId: string): string {
+/** The surface of the table or board one query draws: the block's own sheet and its other queries' are other sheets. */
+export function querySurfaceKey(hostSurface: string, query: string): string {
+  return `query:${JSON.stringify([hostSurface, query])}`;
+}
+
+/** The surface a sheet stands on, outside its own query and one matching outer grid. */
+export function enclosingSheetSurface(nestedSurfaceId: string, outerGridId: string | null): string {
+  const surface: string = nestedSurfaceId.startsWith("query:") ? JSON.parse(nestedSurfaceId.slice("query:".length))[0] : nestedSurfaceId;
   const suffix = `:${outerGridId}`;
-  return nestedSurfaceId.startsWith("sheet:") && nestedSurfaceId.endsWith(suffix)
-    ? nestedSurfaceId.slice("sheet:".length, -suffix.length) : nestedSurfaceId;
+  return outerGridId !== null && surface.startsWith("sheet:") && surface.endsWith(suffix)
+    ? surface.slice("sheet:".length, -suffix.length) : surface;
 }
 
 export function editingInSheet(owner: string | null, gridId: string, surfaceId: string): boolean {

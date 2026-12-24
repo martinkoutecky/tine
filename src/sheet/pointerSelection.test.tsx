@@ -13,6 +13,7 @@ function cell(row: number, col: number): HTMLElement {
   const el = document.createElement("div");
   el.className = "sheet-cell";
   el.dataset.sheetGridId = "g";
+  el.dataset.sheetSurfaceId = "main";
   el.dataset.row = String(row);
   el.dataset.col = String(col);
   document.body.append(el);

@@ -40,8 +40,8 @@
  * clears it. `cellOwner(cell)` is a cell's edit owner key: an edit that starts under
  * an owner without its `sheet:` prefix clears the cell selection. `cellIsSelected`, `cellIsInRange` and `cellIsInLegacyRange` say which
  * cells a grid draws as selected; each wakes only that grid's readers.
- * `sheetSurfaceKey` names a grid on a host. `enclosingSheetSurface` unwraps one matching grid or returns
- * the input. `editingInSheet` checks a view's edit prefix. All three cost O(key length).
+ * `sheetSurfaceKey` names a grid on a host, `querySurfaceKey` the sheet of one query there. `enclosingSheetSurface`
+ * unwraps the query and one matching grid. `editingInSheet` checks a view's edit prefix. All cost O(key length).
  *
  * Which command a key names: `installBindings(commands, overrides)` builds the one ranked binding table;
  * `commandFor(e, ctx)` and `editorCommandFor(e)` resolve a single chord against it,
@@ -64,7 +64,7 @@ export { cycleSelectionTasks, indentSelection, outdentSelection, deleteSelection
   setSelectionHeading, commandTargetIds, paneSurface, surfacePane, selectCells, clearCellSelection } from "./selection";
 export { cellSel, replaceCellSelection, type CellSel, type ColSeamSel, type RangeSel, type RowSeamSel, type SheetCellCtx, type SheetPoint, type SheetSel } from "./cellSelection";
 export { cellOwner, cellIsSelected, cellIsInLegacyRange, cellIsInRange } from "./cellSelection";
-export { sheetSurfaceKey, editingInSheet, enclosingSheetSurface } from "./cellSelection";
+export { sheetSurfaceKey, querySurfaceKey, editingInSheet, enclosingSheetSurface } from "./cellSelection";
 export { commandFor, editorCommandFor, eventToBindingString, shortcutBindingsConflict, isTabLikeEvent,
   isPermittedTabGesture, isWebviewReloadChord, setKeybindingsSuspended, textFieldOf, hasTextCaret } from "./keys";
 export { primaryPress, sheetControlAt, sidebarControlAt, takeBulletPress, takeTextPress } from "./press";
