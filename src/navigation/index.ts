@@ -7,7 +7,7 @@ export { activePane, installPaneFocusTracking } from "./panes";
 export { installMouseHistory } from "./mouseHistory";
 export { PaneContext } from "./paneContext";
 export { decodeNavIntent, navDirectionForKey, type NavDirection } from "./navProtocol";
-export { openJournalDay, openJournalsFromClick, openTodayInSidebar, readJournalTarget } from "./journalsNavigation";
+export { openJournalDay, openJournalsFromClick, readJournalTarget } from "./journalsNavigation";
 export { requestAppQuit } from "./appQuit";
 export { observeViewportWindow } from "./viewportWindow";
 export { installSessionActivity } from "./sessionActivity";

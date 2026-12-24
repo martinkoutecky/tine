@@ -17,7 +17,7 @@ import { flushPage, watchCapture } from "../host/wiring";
 import { pageInstanceGeneration } from "../instance";
 import { formatForPage, loadedPage } from "../model";
 import { admitSelectedJournalDay } from "../workingSet";
-import { appendToJournalDay, appendToSelectedJournalDay } from "./capture";
+import { appendToJournalDay, appendToSelectedJournalDay, templateBeforeCapture } from "./capture";
 
 interface ShareRecoveryStore {
   prepare(id: string, recovery: ShareRecovery): Promise<void>;
@@ -148,6 +148,11 @@ async function appendToDay(
 
   const nativeOwner = bindingOwner(owner);
   const { ordinal } = prepared;
+  // A new append to today comes after today's daily template.
+  if (!mine && ordinal !== undefined) {
+    await templateBeforeCapture(ordinal);
+    if (!nativeOwner()) return stale;
+  }
   // The day's owner answers which file is the day now, again after importing the
   // item's files, which can take long. The recorded path is only asked whether it
   // still holds the day too: then two files do, and the user must pick.
