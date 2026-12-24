@@ -156,10 +156,6 @@ async function selfContainedDocument(doc: Document): Promise<string> {
     style.textContent = css;
     link.replaceWith(style);
   }
-  // The print sheet sets the margins; a page rule would add to them.
-  const page = doc.createElement("style");
-  page.textContent = "@page{margin:0}";
-  copy.querySelector("head")!.appendChild(page);
   return `<!doctype html>${copy.outerHTML}`;
 }
 

@@ -126,6 +126,8 @@ fn open_print_sheet(
             .clone()
     });
     let info: Retained<NSPrintInfo> = NSPrintInfo::sharedPrintInfo().copy();
+    // The same value as the document's `@page` rule: a WebKit that reads the
+    // rule takes it over these, an older one only reads these.
     let margin = f64::from(margin_mm.min(50)) * 72.0 / 25.4;
     info.setTopMargin(margin);
     info.setRightMargin(margin);

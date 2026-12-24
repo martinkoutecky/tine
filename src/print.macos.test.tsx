@@ -8,7 +8,7 @@ import { toasts, setToasts } from "./toasts";
 
 vi.mock("./nativeChrome", async (load) => ({ ...(await load<typeof import("./nativeChrome")>()), isMac: true }));
 
-const PAGE = `<!doctype html><html><head></head><body class="print"><main>printed text</main></body></html>`;
+const PAGE = `<!doctype html><html><head><style>@page{margin:24mm}</style></head><body class="print"><main>printed text</main></body></html>`;
 const CSS = `@font-face{font-family:K;src:url(/assets/k.woff2) format("woff2"),url(/assets/k.ttf)}`;
 
 /** Start an export and load its frame as a webview would. */
@@ -61,7 +61,9 @@ describe("PDF export in the macOS app", () => {
     expect(html).toContain("printed text");
     expect(html).not.toContain("<link");
     expect(html).toContain("url(data:font/woff2;base64,");
-    expect(html).toContain("@page{margin:0}");
+    // This system's engine takes the page rule over the print sheet's margins,
+    // so the document's own rule has to arrive as the last word.
+    expect(html.match(/@page\{[^}]*\}/g)).toEqual(["@page{margin:24mm}"]);
     expect(toasts()).toHaveLength(0);
     expect(document.querySelector('iframe[aria-hidden="true"]')).toBeNull();
   });

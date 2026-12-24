@@ -47,8 +47,9 @@ dialog there (discussion #1105). One function, `printFrame` in `src/pdf/print.ts
 answers who prints. Linux and Windows print the frame. The macOS app writes the
 frame's document, with the app's stylesheets and fonts inside it, and hands it to
 `src-tauri/src/print_document.rs`, which loads it into a WKWebView of its own and
-opens the system print sheet with the dialog's margin (the document's `@page` rule
-is zeroed there). That view has JavaScript off, no script message handlers, no
+opens the system print sheet with the dialog's margin, given both by the document's
+`@page` rule and by the print settings (a WebKit that reads the rule takes it over
+the settings; an older one reads only the settings). That view has JavaScript off, no script message handlers, no
 URL schemes and no base URL: the printed document cannot call Tine.
 
 Concretely:

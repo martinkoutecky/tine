@@ -68,7 +68,7 @@ function screenshot(name) {
   catch (error) { log(`screenshot ${name} failed: ${error.message}`); }
 }
 function dumpUi(name) {
-  try { fs.writeFileSync(path.join(out, `${name}-ui.txt`), inApp("return entire contents of window 1")); }
+  try { fs.writeFileSync(path.join(out, `${name}-ui.txt`), inApp("return entire contents of every window")); }
   catch (error) { log(`ui dump ${name} failed: ${error.message}`); }
 }
 
@@ -81,6 +81,7 @@ async function check(id, fn) {
     log(`FAIL ${id}: ${results[id].detail}`);
     screenshot(`fail-${id}`);
     dumpUi(`fail-${id}`);
+    await closeSheets();
   }
 }
 
@@ -96,10 +97,18 @@ async function openPage(name) {
 
 const sheetOpen = () => inApp("return (count of sheets of window 1) > 0") === "true";
 
+/** Escape out of whatever a failed step left up, so the next step starts clean. */
+async function closeSheets() {
+  try {
+    for (let i = 0; i < 3 && sheetOpen(); i++) { front(); code("escape"); await sleep(1500); }
+  } catch (error) { log(`closing the dialogs failed: ${error.message}`); }
+}
+
 /** Command palette, then the options dialog, then Export: by Enter, or by
  * clicking the named option buttons and Export. */
 async function exportDialog(buttons = []) {
   front();
+  if (sheetOpen()) throw new Error("a dialog from an earlier step is still open");
   chord("p", "command down, shift down");
   await sleep(1000);
   keys("Export current page to PDF");
@@ -107,11 +116,12 @@ async function exportDialog(buttons = []) {
   code("enter");
   await sleep(1500);
   screenshot("options-dialog");
-  for (const name of buttons.length ? [...buttons, "Export"] : []) {
-    inApp(`repeat with element in (entire contents of window 1)
+  dumpUi("options-dialog");
+  for (const name of buttons.length ? [...buttons, "Export…"] : []) {
+    inApp(`repeat with candidate in (get entire contents of window 1)
   try
-    if class of element is button and name of element is ${JSON.stringify(name)} then
-      click element
+    if role of candidate is "AXButton" and name of candidate is "${name}" then
+      click candidate
       return
     end if
   end try
@@ -126,20 +136,43 @@ error "no button ${name}"`);
   dumpUi("print-dialog");
 }
 
-/** The print sheet's PDF menu, "Save as PDF…", then the save panel. */
+/** A PDF written since the export started, outside the folder asked for. */
+function strayPdf(since) {
+  const home = process.env.HOME;
+  for (const dir of [out, graph, home, ...["Documents", "Desktop", "Downloads"].map((n) => path.join(home, n))]) {
+    try {
+      for (const name of fs.readdirSync(dir)) {
+        const found = path.join(dir, name);
+        if (name.toLowerCase().endsWith(".pdf") && fs.statSync(found).mtimeMs >= since) return found;
+      }
+    } catch (error) { log(`cannot look in ${dir}: ${error.message}`); }
+  }
+  return null;
+}
+
+/** The print sheet's PDF menu, "Save as PDF…", then the save panel. Returns
+ * where the file landed. The menu button has no name; it is addressed by its
+ * place in the sheet (seen in the UI dump of the hosted runner). */
 async function savePdf(file) {
-  inApp(`repeat with element in (entire contents of sheet 1 of window 1)
-  try
-    if class of element is menu button and (name of element is "PDF" or description of element is "PDF") then
-      click element
-      delay 1
-      click (first menu item of menu 1 of element whose name starts with "Save as PDF")
-      return
-    end if
-  end try
-end repeat
-error "no PDF menu button in the print dialog"`);
-  await sleep(2000);
+  const since = Date.now() - 2000;
+  const button = "menu button 1 of group 2 of splitter group 1 of sheet 1 of window 1";
+  // System Events may not answer while the menu it opened is up.
+  try { inApp(`click ${button}`); } catch (error) { log(`opening the PDF menu: ${error.message}`); }
+  await sleep(1500);
+  screenshot("pdf-menu");
+  try {
+    inApp(`click (first menu item of menu 1 of ${button} whose name starts with "Save as PDF")`);
+  } catch (error) {
+    // The open menu takes typed item names.
+    log(`menu item not addressable, typing it: ${error.message}`);
+    dumpUi("pdf-menu");
+    keys("Save as PDF");
+    await sleep(500);
+    code("enter");
+  }
+  await sleep(2500);
+  screenshot("save-panel");
+  dumpUi("save-panel");
   chord("g", "command down, shift down");
   await sleep(1000);
   keys(path.dirname(file));
@@ -149,11 +182,21 @@ error "no PDF menu button in the print dialog"`);
   chord("a");
   keys(path.basename(file));
   await sleep(500);
-  screenshot("save-panel");
+  screenshot("save-panel-named");
+  dumpUi("save-panel-named");
   code("enter");
-  await until(() => fs.existsSync(file) && fs.statSync(file).size > 1000, 60_000, `no PDF at ${file}`);
+  let landed = file;
+  try {
+    await until(() => fs.existsSync(file) && fs.statSync(file).size > 1000, 30_000, `no PDF at ${file}`);
+  } catch (error) {
+    landed = strayPdf(since);
+    if (!landed) throw error;
+    await sleep(3000);
+    fs.copyFileSync(landed, file);
+  }
   await until(() => !sheetOpen(), 30_000, "the print dialog stayed open");
   await sleep(1000);
+  return landed;
 }
 
 function readPdf(file) {
@@ -162,7 +205,9 @@ function readPdf(file) {
   const fonts = run("pdffonts", [file]);
   const images = run("pdfimages", ["-list", file]).trim().split("\n").length - 2;
   const bbox = run("pdftotext", ["-bbox", "-f", "1", "-l", "1", file, "-"]);
-  const left = Math.min(...[...bbox.matchAll(/<word xMin="([\d.]+)"/g)].map((m) => Number(m[1])));
+  const words = [...bbox.matchAll(/<word xMin="([\d.]+)" yMin="([\d.]+)"/g)];
+  const left = Math.min(...words.map((m) => Number(m[1])));
+  const top = Math.min(...words.map((m) => Number(m[2])));
   const prefix = file.replace(/\.pdf$/, "-page");
   run("pdftoppm", ["-r", "30", "-f", "1", "-l", "1", file, prefix]);
   const ppm = fs.readFileSync(path.join(out, fs.readdirSync(out).find((n) => n.startsWith(path.basename(prefix)) && n.endsWith(".ppm"))));
@@ -171,7 +216,7 @@ function readPdf(file) {
   for (let lines = 0; lines < 3; at++) if (ppm[at] === 10) lines++;
   const pixels = ppm.subarray(at);
   const brightness = pixels.reduce((sum, value) => sum + value, 0) / pixels.length;
-  return { pages, text, fonts, images, left, brightness };
+  return { pages, text, fonts, images, left, top, brightness };
 }
 
 await check("launch", async () => {
@@ -195,11 +240,11 @@ await check("print-dialog", async () => {
 });
 await check("save-pdf", async () => {
   const file = path.join(out, "page.pdf");
-  await savePdf(file);
+  const landed = await savePdf(file);
   pdf = readPdf(file);
   fs.writeFileSync(path.join(out, "page.txt"), pdf.text);
   fs.writeFileSync(path.join(out, "page-fonts.txt"), pdf.fonts);
-  return `${fs.statSync(file).size} bytes, ${pdf.pages} pages, ${pdf.images} images, left ${pdf.left} pt, brightness ${pdf.brightness.toFixed(0)}`;
+  return `${fs.statSync(file).size} bytes saved at ${landed}, ${pdf.pages} pages, ${pdf.images} images, left ${pdf.left} pt, top ${pdf.top} pt, brightness ${pdf.brightness.toFixed(0)}`;
 });
 await check("content", async () => {
   if (!pdf) throw new Error("no PDF");
@@ -211,6 +256,8 @@ await check("content", async () => {
     ["image", pdf.images > 0],
     ["more than one sheet", pdf.pages > 1],
     ["light background", pdf.brightness > 220],
+    // 16 mm is 45 pt; a margin applied twice would be 90.
+    [`page margins (left ${pdf.left} pt, top ${pdf.top} pt)`, pdf.left > 35 && pdf.left < 75 && pdf.top > 30 && pdf.top < 90],
   ].filter(([, ok]) => !ok).map(([name]) => name);
   if (missing.length) throw new Error(`missing: ${missing.join(", ")}`);
   return "text, formula, image, several sheets, light";
@@ -220,13 +267,13 @@ await check("options", async () => {
   if (!pdf) throw new Error("no PDF");
   await exportDialog(["Keep folded", "Wide"]);
   const file = path.join(out, "options.pdf");
-  await savePdf(file);
+  const landed = await savePdf(file);
   const other = readPdf(file);
   if (other.text.includes("FOLDEDCHILD")) throw new Error("keep folded did not count");
   // 16 mm to 24 mm is 22.7 pt on each side.
   const moved = other.left - pdf.left;
   if (moved < 15 || moved > 31) throw new Error(`margin moved the text by ${moved} pt, expected about 23`);
-  return `folded child left out; text moved ${moved.toFixed(1)} pt`;
+  return `saved at ${landed}; folded child left out; text moved ${moved.toFixed(1)} pt`;
 });
 
 await check("cancel", async () => {
@@ -235,8 +282,9 @@ await check("cancel", async () => {
   await until(() => !sheetOpen(), 15_000, "Escape did not close the print dialog");
   await sleep(2000);
   screenshot("after-cancel");
+  if (inApp("return entire contents of window 1").includes("Print failed")) throw new Error("cancelling showed an error");
   if (child.exitCode !== null) throw new Error("the app exited");
-  return "cancelled; see the after-cancel screenshot for no error message";
+  return "cancelled, no error message";
 });
 
 // Recorded only: what one Edit > Undo and one Cmd+Z take back after typing.
