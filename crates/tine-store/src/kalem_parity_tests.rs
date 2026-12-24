@@ -140,11 +140,7 @@ fn kalem_logseq_answers() {
                             // identifies a pre-block by the source file's line 0.
                             let raw = if block.page_property {
                                 store
-                                    .page_named(&if group.kind == tine_names::PageKind::Journal {
-                                        tine_names::persisted_journal(&group.page)
-                                    } else {
-                                        tine_names::persisted_page(&group.page)
-                                    })
+                                    .page_named(&tine_names::persisted(&group.page, group.kind))
                                     .unwrap()
                                     .unwrap()
                                     .doc

@@ -134,7 +134,7 @@ impl BlockProjection {
         } else {
             self.visible_literal
                 .get_or_init(|| {
-                    let folded = tine_base::search_fold::literal_fold(visible);
+                    let folded = tine_base::search_fold::fold(visible, false);
                     (folded != visible).then(|| Box::new(folded.into_boxed_str()))
                 })
                 .as_ref()
@@ -390,7 +390,7 @@ impl DocBlock {
     }
 
     /// [`Self::visible_text`] folded for the graph's search policy:
-    /// accent-removing `canonical_fold` when `remove_accents`, else `literal_fold`.
+    /// search fold under the accent policy `remove_accents`.
     /// The ONE reader of the folded text; each form is computed once per body.
     pub fn visible_folded(&self, remove_accents: bool) -> &str {
         self.projection().visible_folded(&self.raw, remove_accents)

@@ -3439,7 +3439,7 @@ mod rev5_tests {
                 .filter(|(alias, _, _)| tine_names::refs::same_page(alias, name))
                 .map(|(_, _, path)| PageId::from(path))
                 .collect();
-            let resolved = view.resolve(&tine_names::persisted_page(name));
+            let resolved = view.resolve(&tine_names::persisted(name, tine_names::PageKind::Page));
             if resolved.is_alias() {
                 assert_eq!(
                     resolved.alias_owners(),
@@ -3458,11 +3458,8 @@ mod rev5_tests {
             }
         }
         for entry in &inventory.0 {
-            let actual = view.resolve(&if entry.is_journal {
-                tine_names::persisted_journal(&entry.name)
-            } else {
-                tine_names::persisted_page(&entry.name)
-            });
+            let kind = tine_names::PageKind::from_journal(entry.is_journal);
+            let actual = view.resolve(&tine_names::persisted(&entry.name, kind));
             let target = &entry.target;
             if actual.is_alias() && target.is_alias() {
                 assert_eq!(actual.alias_owners(), target.alias_owners());
@@ -3734,11 +3731,13 @@ mod rev5_tests {
             .0
             .iter()
             .any(|entry| entry.name == "Present"));
-        assert!((store
-            .whole_graph()
-            .unwrap()
-            .resolve(&tine_names::persisted_page("Present")))
-        .is_existing());
+        assert!(
+            (store.whole_graph().unwrap().resolve(&tine_names::persisted(
+                "Present",
+                tine_names::PageKind::Page
+            )))
+            .is_existing()
+        );
         store.close();
         drop(store);
         fs::remove_dir_all(root).unwrap();

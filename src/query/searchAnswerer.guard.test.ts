@@ -19,8 +19,7 @@ it("I-12: search grammar, regex and spans come from tine-query::search_query and
   expect(evalSource, rule).toContain("tine_query::search_query::compile_regex(pattern)");
   for (const source of [evalSource, plan]) expect(source, rule).not.toMatch(/RegexBuilder|common_regex_pattern/);
   expect(plan, rule).toContain("tine_query::search_query::regex_spans(");
-  expect(wasm, rule).toContain("tine_base::search_fold::canonical_fold(text)");
-  expect(wasm, rule).toContain("tine_base::search_fold::literal_fold(text)");
+  expect(wasm, rule).toContain("tine_base::search_fold::fold(text, remove_accents)");
   expect(wasm, rule).toContain("tine_query::search_query::Matcher::parse_with_policy(");
   expect(wasm, rule).toContain("tine_query::search_query::substring_spans(");
   expect(leaf, rule).not.toContain("common_regex_pattern");

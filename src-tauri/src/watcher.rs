@@ -1329,7 +1329,7 @@ mod tests {
             .store
             .whole_graph()
             .unwrap()
-            .resolve(&tine_names::persisted_page("New"));
+            .resolve(&tine_names::persisted("New", tine_names::PageKind::Page));
         assert_eq!(
             resolved.claimant().map(tine_names::PageId::as_str),
             Some("pages/New.md")

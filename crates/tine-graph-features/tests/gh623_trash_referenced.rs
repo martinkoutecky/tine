@@ -25,7 +25,7 @@ fn fixture(files: &[(&str, &str)]) -> (tempfile::TempDir, Arc<Store>) {
 
 fn drop_reference(store: &Arc<Store>, name: &str) {
     let read = store
-        .page_named(&tine_names::persisted_page(name))
+        .page_named(&tine_names::persisted(name, PageKind::Page))
         .unwrap()
         .unwrap();
     let mut doc = read.doc.clone();

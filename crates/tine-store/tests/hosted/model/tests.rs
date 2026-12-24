@@ -162,7 +162,7 @@ fn gh62_alias_typed_into_first_block_survives_save_and_reload() {
     assert_eq!(
         {
             let view = store.whole_graph().unwrap();
-            let target = view.resolve(&tine_names::persisted_page("book"));
+            let target = view.resolve(&tine_names::persisted("book", tine_names::PageKind::Page));
             assert!(target.is_alias(), "book alias missing");
             store.page(&target.alias_owners()[0]).unwrap().doc.name
         },
@@ -210,7 +210,7 @@ fn alias_completion_case_only_save_refreshes_live_and_reloaded_spelling() {
     assert!((store
         .whole_graph()
         .unwrap()
-        .resolve(&tine_names::persisted_page("sSE")))
+        .resolve(&tine_names::persisted("sSE", tine_names::PageKind::Page)))
     .is_alias());
     store.close();
     let reopened = model_store(&dir);
@@ -247,8 +247,8 @@ fn save_on_store(
 ) -> Result<tine_store::FileRev, crate::test_host_writer::SaveRefused> {
     let host_writer = crate::test_host_writer::HostWriter::start(store);
     let address = match page.kind {
-        PageKind::Page => tine_names::persisted_page(&page.name),
-        PageKind::Journal => tine_names::persisted_journal(&page.name),
+        PageKind::Page => tine_names::persisted(&page.name, tine_names::PageKind::Page),
+        PageKind::Journal => tine_names::persisted(&page.name, tine_names::PageKind::Journal),
     };
     let view = store.whole_graph().unwrap();
     let target = view.resolve(&address);
@@ -298,7 +298,7 @@ fn save_model_page(store: &tine_store::Store, name: &str, edit: impl FnOnce(&mut
     let id = store
         .whole_graph()
         .unwrap()
-        .resolve(&tine_names::persisted_page(name))
+        .resolve(&tine_names::persisted(name, tine_names::PageKind::Page))
         .claimant()
         .unwrap_or_else(|| panic!("missing page {name}"))
         .clone();
@@ -472,7 +472,7 @@ fn reference_candidate_index_tracks_every_cache_seam_and_falls_back_safely() {
     let source_id = store
         .whole_graph()
         .unwrap()
-        .resolve(&tine_names::persisted_page("Source"))
+        .resolve(&tine_names::persisted("Source", tine_names::PageKind::Page))
         .claimant()
         .expect("source page missing")
         .clone();
@@ -559,7 +559,7 @@ fn parsed_doc_cache_index_does_not_serve_deleted_page() {
     assert!((store
         .whole_graph()
         .unwrap()
-        .resolve(&tine_names::persisted_page("Gone")))
+        .resolve(&tine_names::persisted("Gone", tine_names::PageKind::Page)))
     .is_absent());
     let _ = fs::remove_dir_all(&dir);
 }
@@ -587,7 +587,7 @@ fn parsed_doc_cache_index_rebuilds_after_rename() {
     assert!((store
         .whole_graph()
         .unwrap()
-        .resolve(&tine_names::persisted_page("Old")))
+        .resolve(&tine_names::persisted("Old", tine_names::PageKind::Page)))
     .is_absent());
     let new_page = store
         .page(&tine_names::PageId::from("pages/New.md"))
@@ -606,13 +606,29 @@ fn find_entry_cache_rebuilds_after_file_rescue_generation_bump() {
     let host = crate::test_fixture_io::test_host(&store);
 
     let before = store.whole_graph().unwrap();
-    assert!((before.resolve(&tine_names::persisted_page("Rescued"))).is_absent());
-    assert!((before.resolve(&tine_names::persisted_journal("Loose"))).is_existing());
+    assert!((before.resolve(&tine_names::persisted(
+        "Rescued",
+        tine_names::PageKind::Page
+    )))
+    .is_absent());
+    assert!((before.resolve(&tine_names::persisted(
+        "Loose",
+        tine_names::PageKind::Journal
+    )))
+    .is_existing());
 
     tine_ops::pages::rename_file_to_page(&store, &host, "journals/Loose.md", "Rescued").unwrap();
     let after = store.whole_graph().unwrap();
-    assert!((after.resolve(&tine_names::persisted_journal("Loose"))).is_absent());
-    assert!((after.resolve(&tine_names::persisted_page("Rescued"))).is_existing());
+    assert!((after.resolve(&tine_names::persisted(
+        "Loose",
+        tine_names::PageKind::Journal
+    )))
+    .is_absent());
+    assert!((after.resolve(&tine_names::persisted(
+        "Rescued",
+        tine_names::PageKind::Page
+    )))
+    .is_existing());
     drop(host);
     store.close();
     let _ = fs::remove_dir_all(&dir);
@@ -817,11 +833,13 @@ fn warmed_save_cache_upsert_keeps_future_and_duplicate_days_out_of_feed() {
         vec![Some(20300715), Some(20300714)],
         "guarded save/cache-upsert must not leak a future day into warm feed membership"
     );
-    assert!((store
-        .whole_graph()
-        .unwrap()
-        .resolve(&tine_names::persisted_journal("Jul 17th, 2030")))
-    .is_existing());
+    assert!(
+        (store.whole_graph().unwrap().resolve(&tine_names::persisted(
+            "Jul 17th, 2030",
+            tine_names::PageKind::Journal
+        )))
+        .is_existing()
+    );
     assert!(store
         .whole_graph()
         .unwrap()
@@ -855,7 +873,10 @@ fn warmed_save_cache_upsert_keeps_future_and_duplicate_days_out_of_feed() {
         !duplicate
             .whole_graph()
             .unwrap()
-            .resolve(&tine_names::persisted_journal("Jul 17th, 2030"))
+            .resolve(&tine_names::persisted(
+                "Jul 17th, 2030",
+                tine_names::PageKind::Journal
+            ))
             .alternates()
             .is_empty(),
         "future duplicate remains discoverable outside feed"
@@ -1064,7 +1085,10 @@ fn org_page_lists_loads_edits_and_round_trips() {
 
     // Listed, recognized as an org page.
     let view = store.whole_graph().unwrap();
-    let entry = view.resolve(&tine_names::persisted_page("Org Notes"));
+    let entry = view.resolve(&tine_names::persisted(
+        "Org Notes",
+        tine_names::PageKind::Page,
+    ));
     assert_eq!(entry.claimant(), Some(&id));
     assert_eq!(Format::from_path(&dir.join(id.as_str())), Format::Org);
 
@@ -2018,7 +2042,10 @@ fn page_header_authoring_never_promotes_unsafe_or_nonfirst_roots() {
         let id = store
             .whole_graph()
             .unwrap()
-            .resolve(&tine_names::persisted_page(&page.name))
+            .resolve(&tine_names::persisted(
+                &page.name,
+                tine_names::PageKind::Page,
+            ))
             .claimant()
             .expect("saved page missing")
             .clone();
@@ -3212,7 +3239,7 @@ fn nested_page_edit_saves_in_place_with_no_flat_twin() {
     let id = store
         .whole_graph()
         .unwrap()
-        .resolve(&tine_names::persisted_page("foo"))
+        .resolve(&tine_names::persisted("foo", tine_names::PageKind::Page))
         .claimant()
         .expect("nested page must resolve by name to an existing page")
         .clone();
@@ -3633,7 +3660,10 @@ fn rename_file_to_page_rescues_stray_and_refuses_collision() {
     let id = store
         .whole_graph()
         .unwrap()
-        .resolve(&tine_names::persisted_page("Old Friday"))
+        .resolve(&tine_names::persisted(
+            "Old Friday",
+            tine_names::PageKind::Page,
+        ))
         .claimant()
         .expect("rescue did not publish page")
         .clone();

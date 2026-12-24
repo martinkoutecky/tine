@@ -319,9 +319,9 @@ pub fn compare(view: &WholeGraph, spec: &GraphSpec, input: &Value, model: &Value
             view,
             &journal,
             &view.resolve(&if link.is_journal {
-                tine_names::persisted_journal(&link.name)
+                tine_names::persisted(&link.name, PageKind::Journal)
             } else {
-                tine_names::persisted_page(&link.name)
+                tine_names::persisted(&link.name, PageKind::Page)
             }),
             &link.name,
             link.is_journal,

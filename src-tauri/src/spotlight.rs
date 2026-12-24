@@ -370,11 +370,10 @@ fn changed_page(
     kind: Option<PageKind>,
 ) -> Result<Option<tine_store::PageRead>, tine_store::StoreError> {
     match kind {
-        Some(PageKind::Page) => store.page_named(&tine_names::persisted_page(name)),
-        Some(PageKind::Journal) => store.page_named(&tine_names::persisted_journal(name)),
-        None => match store.page_named(&tine_names::persisted_page(name))? {
+        Some(kind) => store.page_named(&tine_names::persisted(name, kind)),
+        None => match store.page_named(&tine_names::persisted(name, tine_names::PageKind::Page))? {
             Some(read) => Ok(Some(read)),
-            None => store.page_named(&tine_names::persisted_journal(name)),
+            None => store.page_named(&tine_names::persisted(name, tine_names::PageKind::Journal)),
         },
     }
 }

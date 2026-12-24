@@ -570,8 +570,10 @@ fn run(case: Case) -> (Result<String, String>, BTreeMap<String, Vec<u8>>) {
             }
             _ => {
                 let address = match doc.kind {
-                    PageKind::Page => tine_names::persisted_page(&doc.name),
-                    PageKind::Journal => tine_names::persisted_journal(&doc.name),
+                    PageKind::Page => tine_names::persisted(&doc.name, tine_names::PageKind::Page),
+                    PageKind::Journal => {
+                        tine_names::persisted(&doc.name, tine_names::PageKind::Journal)
+                    }
                 };
                 let view = store.whole_graph().unwrap();
                 let target = view.resolve(&address);
@@ -783,7 +785,10 @@ fn absent_resolve_names_the_file_by_name_format_and_preferred_format() {
     let id = store
         .whole_graph()
         .unwrap()
-        .resolve(&tine_names::persisted_page("Proj/Child"))
+        .resolve(&tine_names::persisted(
+            "Proj/Child",
+            tine_names::PageKind::Page,
+        ))
         .proposal()
         .expect("a brand-new name must resolve Absent")
         .path()
@@ -813,7 +818,7 @@ fn create_new_onto_a_name_that_now_exists_conflicts_and_writes_nothing() {
     let id = store
         .whole_graph()
         .unwrap()
-        .resolve(&tine_names::persisted_page("New"))
+        .resolve(&tine_names::persisted("New", tine_names::PageKind::Page))
         .proposal()
         .expect("a brand-new name must resolve Absent")
         .path()
@@ -907,8 +912,11 @@ fn own_journal_creation_updates_day_and_published_answers() {
     );
     let view = store.whole_graph().unwrap();
     assert_eq!(
-        view.resolve(&tine_names::persisted_journal("Sep 25th, 2026"))
-            .claimant(),
+        view.resolve(&tine_names::persisted(
+            "Sep 25th, 2026",
+            tine_names::PageKind::Journal
+        ))
+        .claimant(),
         Some(&id)
     );
     assert!(view
@@ -945,7 +953,10 @@ fn a_loaded_stray_journal_saves_to_its_own_file() {
     let resolved = store
         .whole_graph()
         .unwrap()
-        .resolve(&tine_names::persisted_journal(&doc.name))
+        .resolve(&tine_names::persisted(
+            &doc.name,
+            tine_names::PageKind::Journal,
+        ))
         .claimant()
         .expect("the day must resolve to an existing journal")
         .clone();

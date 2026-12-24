@@ -185,10 +185,7 @@ fn main() {
     let opened: Vec<_> = names
         .iter()
         .map(|(name, kind)| {
-            let address = match *kind {
-                tine_names::PageKind::Page => tine_names::persisted_page(name),
-                tine_names::PageKind::Journal => tine_names::persisted_journal(name),
-            };
+            let address = tine_names::persisted(name, *kind);
             store.page_named(&address).unwrap().unwrap()
         })
         .collect();

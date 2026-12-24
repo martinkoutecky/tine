@@ -107,7 +107,7 @@ fn fixture(root: &Path, files: &[(&str, &str)]) -> std::sync::Arc<Store> {
 fn owner(store: &Store, name: &str) -> Option<String> {
     let graph = store.whole_graph().unwrap();
     graph
-        .resolve(&tine_names::persisted_page(name))
+        .resolve(&tine_names::persisted(name, PageKind::Page))
         .file()
         .map(|id| id.as_str().to_owned())
 }

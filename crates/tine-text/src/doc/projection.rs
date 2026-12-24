@@ -121,7 +121,7 @@ impl DocBlock {
                 .apply(&self.raw, self.is_org, block_regions::Edit::Visible)
                 .expect("parsed regions");
             let regions = shared_regions(regions);
-            let visible_lower = tine_base::search_fold::canonical_fold(&visible);
+            let visible_lower = tine_base::search_fold::fold(&visible, true);
             let config = self
                 .property_ref_config
                 .as_deref()

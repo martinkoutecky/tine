@@ -23,10 +23,7 @@
 //! term / operator / regex switches both pages and blocks to this grammar.
 
 use std::ops::Range;
-use tine_base::search_fold::{
-    canonical_fold, canonical_fold_with_map, exact_text, is_search_whitespace, literal_fold,
-    literal_fold_with_map,
-};
+use tine_base::search_fold::{exact_text, fold, fold_with_map, is_search_whitespace};
 
 /// Maximum regex program and lazy DFA cache bytes, for every search/TQL engine.
 pub const REGEX_PROGRAM_MAX_BYTES: usize = 1 << 20;
@@ -45,7 +42,7 @@ pub fn compile_regex(pattern: &str) -> Result<regex::Regex, regex::Error> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Term {
     /// Needle folded with the matcher's policy. Compare only with a body folded
-    /// the same way: `canonical_fold` by default, `literal_fold` when accents
+    /// the same way: [`fold`] removing accents by default, keeping them when accents
     /// remain significant. `projection().visible_lower` is canonical only.
     pub text: String,
     pub negated: bool,
@@ -79,14 +76,7 @@ impl Matcher {
 
     /// Parse using the graph's OG accent-removal setting.
     pub fn parse_with_policy(query: &str, remove_accents: bool) -> Matcher {
-        Self::parse_with_fold(
-            query,
-            if remove_accents {
-                canonical_fold
-            } else {
-                literal_fold
-            },
-        )
+        Self::parse_with_fold(query, |q| fold(q, remove_accents))
     }
 
     /// Parse deliberate query content without case or accent folding. Only
@@ -97,7 +87,7 @@ impl Matcher {
         Self::parse_with_fold(query, |q| exact_text(q).into_owned())
     }
 
-    fn parse_with_fold(query: &str, fold: fn(&str) -> String) -> Matcher {
+    fn parse_with_fold(query: &str, fold: impl Fn(&str) -> String) -> Matcher {
         let q = query.trim_matches(is_search_whitespace);
         if q.is_empty() {
             return Matcher::Empty;
@@ -127,7 +117,7 @@ impl Matcher {
     }
 
     /// Does the body match? `lower` must use the same policy as the matcher:
-    /// `canonical_fold` for `parse`/policy true, `literal_fold` for policy false.
+    /// [`fold`] with accent removal for `parse`/policy true, without for policy false.
     /// For `parse_exact`, pass [`exact_text`] of the content as `lower`. `orig` is the
     /// original body for regex; Empty/InvalidRegex match nothing.
     pub fn matches(&self, lower: &str, orig: &str) -> bool {
@@ -177,7 +167,7 @@ fn group_matches(group: &AndGroup, lower: &str) -> bool {
 
 /// Tokenize + group a boolean query. `OR` (bare, uppercase) starts a new group;
 /// other tokens accumulate into the current group.
-fn parse_boolean(q: &str, fold: fn(&str) -> String) -> Vec<AndGroup> {
+fn parse_boolean(q: &str, fold: impl Fn(&str) -> String) -> Vec<AndGroup> {
     let tokens = tokenize(q);
     let mut groups: Vec<AndGroup> = Vec::new();
     let mut cur: AndGroup = Vec::new();
@@ -272,17 +262,12 @@ pub fn substring_spans(
     limit: usize,
     remove_accents: bool,
 ) -> Vec<Range<usize>> {
-    let (fold, with_map): (fn(&str) -> String, fn(&str) -> _) = if remove_accents {
-        (canonical_fold, canonical_fold_with_map)
-    } else {
-        (literal_fold, literal_fold_with_map)
-    };
-    let needle = fold(needle);
+    let needle = fold(needle, remove_accents);
     // Most texts of a page do not hold the word, and only one that does needs its map.
-    if needle.is_empty() || limit == 0 || !fold(text).contains(&needle) {
+    if needle.is_empty() || limit == 0 || !fold(text, remove_accents).contains(&needle) {
         return Vec::new();
     }
-    let (folded, map): (String, Vec<Range<usize>>) = with_map(text);
+    let (folded, map): (String, Vec<Range<usize>>) = fold_with_map(text, remove_accents);
     let hay: Vec<_> = folded.chars().collect();
     let needle: Vec<_> = needle.chars().collect();
     let mut out = Vec::new();
@@ -351,11 +336,7 @@ impl Matcher {
                 })
                 .collect(),
             Self::Boolean(groups) => {
-                let lower = if remove_accents {
-                    canonical_fold(text)
-                } else {
-                    literal_fold(text)
-                };
+                let lower = fold(text, remove_accents);
                 let Some(group) = groups.iter().find(|group| group_matches(group, &lower)) else {
                     return Vec::new();
                 };
@@ -403,11 +384,7 @@ mod tests {
     fn substring_spans_keep_monotone_unique_utf16_ranges() {
         for remove_accents in [false, true] {
             let text = "😀ﬃ ﬃ ㄱㅏ İ e\u{301}\r\n";
-            let (_, map) = if remove_accents {
-                super::canonical_fold_with_map(text)
-            } else {
-                super::literal_fold_with_map(text)
-            };
+            let (_, map) = super::fold_with_map(text, remove_accents);
             assert!(map
                 .windows(2)
                 .all(|s| s[0].start <= s[1].start && s[0].end <= s[1].end));
@@ -435,7 +412,7 @@ mod tests {
     }
     // Convenience: match against text (folds the boolean side once).
     fn hit(q: &str, text: &str) -> bool {
-        m(q).matches(&canonical_fold(text), text)
+        m(q).matches(&fold(text, true), text)
     }
 
     #[test]
@@ -605,11 +582,11 @@ mod tests {
     #[test]
     fn config_off_uses_literal_case_and_canonical_equivalence() {
         let match_off = Matcher::parse_with_policy("cafe", false);
-        assert!(!match_off.matches(&literal_fold("café"), "café"));
+        assert!(!match_off.matches(&fold("café", false), "café"));
         assert!(Matcher::parse_with_policy("café", false)
-            .matches(&literal_fold("cafe\u{301}"), "cafe\u{301}"));
-        assert_eq!(literal_fold("Ｔｉｎｅ"), "tine");
-        let (mapped, spans) = literal_fold_with_map("Ｔｉｎｅ");
+            .matches(&fold("cafe\u{301}", false), "cafe\u{301}"));
+        assert_eq!(fold("Ｔｉｎｅ", false), "tine");
+        let (mapped, spans) = fold_with_map("Ｔｉｎｅ", false);
         assert_eq!(mapped, "tine");
         assert_eq!(spans, vec![0..1, 1..2, 2..3, 3..4]);
     }
@@ -645,7 +622,7 @@ mod unicode_contract {
             let m = Matcher::parse(q);
             assert!(matches!(m, Matcher::Regex(_)), "{q}");
             assert_eq!(
-                m.matches(&canonical_fold(text), text),
+                m.matches(&fold(text, true), text),
                 row["match"].as_bool().unwrap(),
                 "{q}"
             );

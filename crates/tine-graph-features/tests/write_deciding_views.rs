@@ -55,7 +55,7 @@ impl Graph {
     }
     fn published(&self, name: &str) -> Vec<String> {
         let view = self.store.whole_graph().unwrap();
-        let target = view.resolve(&tine_names::persisted_page(name));
+        let target = view.resolve(&tine_names::persisted(name, PageKind::Page));
         if target.is_existing() {
             target
                 .all_claimants()

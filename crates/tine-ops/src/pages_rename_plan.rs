@@ -303,7 +303,7 @@ pub(super) enum Holder {
 }
 
 pub(super) fn holder(graph: &tine_store::WholeGraph, name: &str) -> Holder {
-    let page_target = graph.resolve(&tine_names::persisted_page(name));
+    let page_target = graph.resolve(&tine_names::persisted(name, tine_names::PageKind::Page));
     let files = page_target.all_claimants();
     if !files.is_empty() {
         return Holder::Files(files);
@@ -792,7 +792,7 @@ fn plan_request(
     ));
     #[cfg(test)]
     after_inventory();
-    let resolved = graph.resolve(&tine_names::persisted_page(old));
+    let resolved = graph.resolve(&tine_names::persisted(old, tine_names::PageKind::Page));
     // O0: a page has a file, a reference or a namespace child (files under
     // it are in `owned`, referenced children in the referrers index under
     // every namespace prefix); an alias is declared. Anything else is no

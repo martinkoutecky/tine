@@ -90,7 +90,7 @@ fn active_twins_mask_meaning_and_promote_unchanged_siblings() {
         );
         // The physical corpus is the mutation input, including inactive sites.
         assert_eq!(view.corpus(None, false).pages.len(), 2);
-        let target = view.resolve(&tine_names::persisted_page("Shared"));
+        let target = view.resolve(&tine_names::persisted("Shared", PageKind::Page));
         let id = target.claimant().unwrap_or_else(|| panic!("{target:?}"));
         assert_eq!(
             id.as_str(),
@@ -102,7 +102,7 @@ fn active_twins_mask_meaning_and_promote_unchanged_siblings() {
     std::fs::write(&hold, "").unwrap();
     let store = open();
     let cold = store
-        .page_named(&tine_names::persisted_page("Shared"))
+        .page_named(&tine_names::persisted("Shared", PageKind::Page))
         .unwrap()
         .unwrap();
     assert_eq!(cold.id.as_str(), "pages/A.org");
@@ -224,9 +224,9 @@ fn cross_kind_claims_prefer_the_journals_directory_and_keep_all_physical_files()
     let view = store.whole_graph().unwrap();
     for is_journal in [false, true] {
         let target = view.resolve(&if is_journal {
-            tine_names::persisted_journal("Nov 6th, 2026")
+            tine_names::persisted("Nov 6th, 2026", PageKind::Journal)
         } else {
-            tine_names::persisted_page("Nov 6th, 2026")
+            tine_names::persisted("Nov 6th, 2026", PageKind::Page)
         });
         let id = target.claimant().expect("real file");
         let others = target.alternates();
@@ -261,9 +261,9 @@ fn cross_kind_claims_prefer_the_journals_directory_and_keep_all_physical_files()
         for spelling in ["Nov 6th, 2026", "2026-11-06", "2026_11_06"] {
             for is_journal in [false, true] {
                 let target = view.resolve(&if is_journal {
-                    tine_names::persisted_journal(spelling)
+                    tine_names::persisted(spelling, PageKind::Journal)
                 } else {
-                    tine_names::persisted_page(spelling)
+                    tine_names::persisted(spelling, PageKind::Page)
                 });
                 let id = target.claimant().expect("the day file");
                 let others = target.alternates();

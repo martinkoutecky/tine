@@ -147,7 +147,7 @@ fn an_identical_restore_revalidates_content_before_retiring_uncertainty() {
             let live = store.whole_graph().unwrap();
             let cold = fresh.view(tine_store::Purpose::Lookup).unwrap();
             let claim = |view: &tine_store::WholeGraph, name: &str| {
-                let target = view.resolve(&tine_names::persisted_page(name));
+                let target = view.resolve(&tine_names::persisted(name, tine_names::PageKind::Page));
                 if let Some(id) = target.claimant() {
                     (true, id.clone(), target.alternates().to_vec())
                 } else if let Some(proposal) = target.proposal() {
@@ -324,8 +324,10 @@ fn focus_observation_retries_an_intervening_save_and_keeps_external_changes() {
         "saved during observation"
     );
     let graph = store.whole_graph().unwrap();
-    assert!((graph.resolve(&tine_names::persisted_page("New"))).is_existing());
-    assert!((graph.resolve(&tine_names::persisted_page("P1"))).is_absent());
-    assert!((graph.resolve(&tine_names::persisted_page("P2"))).is_absent());
+    assert!(
+        (graph.resolve(&tine_names::persisted("New", tine_names::PageKind::Page))).is_existing()
+    );
+    assert!((graph.resolve(&tine_names::persisted("P1", tine_names::PageKind::Page))).is_absent());
+    assert!((graph.resolve(&tine_names::persisted("P2", tine_names::PageKind::Page))).is_absent());
     store.close();
 }

@@ -18,10 +18,7 @@ fn nov_2() -> Day {
 }
 
 fn address(name: &str, kind: PageKind) -> tine_names::Address<'_> {
-    match kind {
-        PageKind::Page => tine_names::persisted_page(name),
-        PageKind::Journal => tine_names::persisted_journal(name),
-    }
+    tine_names::persisted(name, kind)
 }
 
 fn graph(files: &[(&str, &str)]) -> (tempfile::TempDir, Store) {
@@ -159,10 +156,16 @@ fn with_both_files_the_journals_one_opens_and_the_other_is_a_visible_conflict() 
     // Only the opening file contributes: the loser's alias names nothing and
     // its reference counts for no page.
     assert!(
-        view.resolve(&tine_names::persisted_page("Loser Alias"))
-            .is_absent(),
+        view.resolve(&tine_names::persisted(
+            "Loser Alias",
+            tine_names::PageKind::Page
+        ))
+        .is_absent(),
         "{:?}",
-        view.resolve(&tine_names::persisted_page("Loser Alias"))
+        view.resolve(&tine_names::persisted(
+            "Loser Alias",
+            tine_names::PageKind::Page
+        ))
     );
     assert!(view.backlinks("Only From The Loser").unwrap().is_empty());
     assert_eq!(
@@ -221,7 +224,10 @@ fn before_the_first_view_a_day_opens_the_same_file() {
         );
         let view = store.whole_graph().unwrap();
         assert_eq!(
-            existing(&view.resolve(&tine_names::persisted_journal("Nov 2nd, 2026")))[0],
+            existing(&view.resolve(&tine_names::persisted(
+                "Nov 2nd, 2026",
+                tine_names::PageKind::Journal
+            )))[0],
             expected,
             "journal file present: {journal}"
         );
@@ -236,11 +242,17 @@ fn a_title_that_is_a_date_makes_the_file_that_day() {
     let before = bytes(dir.path(), &files);
     let view = store.whole_graph().unwrap();
     assert_eq!(
-        existing(&view.resolve(&tine_names::persisted_journal("Nov 2nd, 2026"))),
+        existing(&view.resolve(&tine_names::persisted(
+            "Nov 2nd, 2026",
+            tine_names::PageKind::Journal
+        ))),
         ["pages/meeting.md"]
     );
     assert_eq!(
-        existing(&view.resolve(&tine_names::persisted_page("2026-11-02"))),
+        existing(&view.resolve(&tine_names::persisted(
+            "2026-11-02",
+            tine_names::PageKind::Page
+        ))),
         ["pages/meeting.md"]
     );
     assert_eq!(
@@ -248,7 +260,10 @@ fn a_title_that_is_a_date_makes_the_file_that_day() {
         "pages/meeting.md"
     );
     assert!(view
-        .resolve(&tine_names::persisted_page("meeting"))
+        .resolve(&tine_names::persisted(
+            "meeting",
+            tine_names::PageKind::Page
+        ))
         .is_absent());
     assert_eq!(bytes(dir.path(), &files), before);
 }
@@ -261,7 +276,10 @@ fn a_date_named_org_file_is_the_day() {
     let before = bytes(dir.path(), &files);
     let view = store.whole_graph().unwrap();
     assert_eq!(
-        existing(&view.resolve(&tine_names::persisted_journal("Nov 2nd, 2026"))),
+        existing(&view.resolve(&tine_names::persisted(
+            "Nov 2nd, 2026",
+            tine_names::PageKind::Journal
+        ))),
         ["pages/2026-11-02.org"]
     );
     assert_eq!(
@@ -346,7 +364,10 @@ fn short_year_stems_read_like_other_non_date_files() {
                         || read.doc.kind != control.doc.kind
                         || row.day.is_some()
                         || !view
-                            .resolve(&tine_names::persisted_journal(&format!("{padded}-11-02")))
+                            .resolve(&tine_names::persisted(
+                                &format!("{padded}-11-02"),
+                                tine_names::PageKind::Journal,
+                            ))
                             .is_absent()
                     {
                         classified.push((path, read.doc.name, read.doc.kind, row.day));
@@ -455,7 +476,10 @@ fn the_title_pattern_supplies_a_file_claim_when_the_file_pattern_rejects_the_yea
     let link = view.link_target(spelling);
     assert!(link.is_journal);
     assert_eq!(
-        existing(&view.resolve(&tine_names::persisted_journal(&link.name))),
+        existing(&view.resolve(&tine_names::persisted(
+            &link.name,
+            tine_names::PageKind::Journal
+        ))),
         [
             "journals/0026-11-02.md",
             "pages/02-11-26.md",
@@ -463,7 +487,10 @@ fn the_title_pattern_supplies_a_file_claim_when_the_file_pattern_rejects_the_yea
         ]
     );
     assert_eq!(
-        existing(&view.resolve(&tine_names::persisted_journal("0002-11-26"))),
+        existing(&view.resolve(&tine_names::persisted(
+            "0002-11-26",
+            tine_names::PageKind::Journal
+        ))),
         ["journals/0002-11-26.md"]
     );
     assert_eq!(
@@ -489,8 +516,11 @@ fn a_short_year_authored_title_opens_as_an_ordinary_page() {
             exact.doc.name,
             exact.doc.kind,
             opens(&store, "Nov 2nd, 26", PageKind::Page),
-            view.resolve(&tine_names::persisted_journal("Nov 2nd, 0026"))
-                .is_absent(),
+            view.resolve(&tine_names::persisted(
+                "Nov 2nd, 0026",
+                tine_names::PageKind::Journal,
+            ))
+            .is_absent(),
         ));
         assert_eq!(exact.doc.blocks[0].raw, "notes");
         assert_eq!(bytes(dir.path(), &files), before);
@@ -521,7 +551,10 @@ fn a_short_year_link_opens_the_existing_ordinary_page() {
     assert_eq!(link.name, "26-11-02");
     assert!(!link.is_journal);
     let opened = store
-        .page_named(&tine_names::persisted_page(&link.name))
+        .page_named(&tine_names::persisted(
+            &link.name,
+            tine_names::PageKind::Page,
+        ))
         .unwrap();
     assert_eq!(bytes(dir.path(), &files), before);
     let opened = opened.expect("the linked page opens");
@@ -543,7 +576,7 @@ fn configured_file_names_use_their_own_year_field() {
         let view = store.whole_graph().unwrap();
         actual.push((
             opens(&store, query, PageKind::Journal),
-            view.resolve(&tine_names::persisted_journal(query))
+            view.resolve(&tine_names::persisted(query, tine_names::PageKind::Journal))
                 .is_absent(),
         ));
         assert_eq!(
@@ -657,7 +690,10 @@ fn a_short_year_link_reopens_the_page_it_created() {
         let view = reopened.whole_graph().unwrap();
         let link = view.link_target(name);
         let opened = reopened
-            .page_named(&tine_names::persisted_page(&link.name))
+            .page_named(&tine_names::persisted(
+                &link.name,
+                tine_names::PageKind::Page,
+            ))
             .unwrap();
         if link.is_journal
             || !opened.is_some_and(|read| {
@@ -705,7 +741,7 @@ fn month_day_page(day_file: &str) {
             .collect::<Vec<_>>()
     );
     assert_eq!(
-        existing(&view.resolve(&tine_names::persisted_page("11-02"))),
+        existing(&view.resolve(&tine_names::persisted("11-02", tine_names::PageKind::Page))),
         ["pages/11-02.md"]
     );
     assert!(!view.link_target("11-02").is_journal);
@@ -715,7 +751,10 @@ fn month_day_page(day_file: &str) {
     );
     // The day itself is still reached by a spelling that names it.
     assert_eq!(
-        existing(&view.resolve(&tine_names::persisted_page("2026-11-02"))),
+        existing(&view.resolve(&tine_names::persisted(
+            "2026-11-02",
+            tine_names::PageKind::Page
+        ))),
         [day_file]
     );
     let row = view.inventory(InventoryScope::File(&PageId::from(day_file)));
@@ -814,8 +853,11 @@ fn an_outside_retitle_moves_a_file_off_the_day_it_held() {
     .unwrap();
     settle(&store, "outside retitle", |store| {
         let view = store.whole_graph().unwrap();
-        view.resolve(&tine_names::persisted_journal("Nov 4th, 2026"))
-            .is_existing()
+        view.resolve(&tine_names::persisted(
+            "Nov 4th, 2026",
+            tine_names::PageKind::Journal,
+        ))
+        .is_existing()
     });
     let (days, names) = (
         [nov_2(), nov_3, nov_4],
@@ -855,7 +897,10 @@ fn deleting_a_short_year_day_winner_promotes_its_twin() {
     fs::remove_file(dir.path().join(rels[1])).unwrap();
     settle(&store, "outside delete", |store| {
         let view = store.whole_graph().unwrap();
-        let target = view.resolve(&tine_names::persisted_journal("2026-11-02"));
+        let target = view.resolve(&tine_names::persisted(
+            "2026-11-02",
+            tine_names::PageKind::Journal,
+        ));
         target.claimant().map(PageId::as_str) == Some("pages/B.md")
             && target.alternates().is_empty()
     });

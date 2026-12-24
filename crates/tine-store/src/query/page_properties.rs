@@ -108,12 +108,12 @@ mod tests {
             crate::store::Store::open(&dir, crate::store::OpenOptions::default()).unwrap();
         let graph = store.whole_graph().unwrap();
         assert!(
-            !(graph.resolve(&tine_names::persisted_page("Ghost"))).is_alias(),
+            !(graph.resolve(&tine_names::persisted("Ghost", PageKind::Page))).is_alias(),
             "I-12: plain alias:: is not an Org page alias"
         );
-        assert!((graph.resolve(&tine_names::persisted_page("Novel"))).is_alias());
+        assert!((graph.resolve(&tine_names::persisted("Novel", PageKind::Page))).is_alias());
         assert!(
-            (graph.resolve(&tine_names::persisted_page("Vacant"))).is_alias(),
+            (graph.resolve(&tine_names::persisted("Vacant", PageKind::Page))).is_alias(),
             "I-12: a drawer-only .org file still contributes a page alias"
         );
         let _ = std::fs::remove_dir_all(dir);
