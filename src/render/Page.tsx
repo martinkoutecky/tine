@@ -641,7 +641,7 @@ export function PageView(): JSX.Element {
     if (currentRoute().kind !== "journals") return;
     if (!isLoaded() || feedNames().length === 0) return; // re-runs when the feed populates
     requestFrame(ownerWindow, () => {
-      const el = ownerWindow.document.querySelector<HTMLElement>(".main-content:not(.pane-branch-covered *)");
+      const el = ownerWindow.document.querySelector<HTMLElement>(".main-content");
       if (!el) return;
       void el.scrollHeight; // read: flush pending layout
       const prev = el.style.overflowY;

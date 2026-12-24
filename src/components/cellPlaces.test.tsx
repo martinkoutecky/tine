@@ -260,9 +260,7 @@ it.each(Object.keys(outcomes))("%s",async event=>{
     }
     if(event!=="immediate"){
       await tick();
-      if(["cardCollapsed","embedGoneFold","inlineGone","macroGone","selfFoldGone","cardGone"].includes(event)||event.endsWith("Leave"))expect(cell()).toBeNull();
-      // A maximized other pane covers this one: its cell stays mounted, out of sight.
-      else if(event==="hide")expect(cell()?.closest(".pane-branch-covered")).toBeTruthy();
+      if(["hide","cardCollapsed","embedGoneFold","inlineGone","macroGone","selfFoldGone","cardGone"].includes(event)||event.endsWith("Leave"))expect(cell()).toBeNull();
       else await ready(cell,host);
     }
     const live=position(),highlight=!!cell()?.classList.contains("sheet-cell-selected");

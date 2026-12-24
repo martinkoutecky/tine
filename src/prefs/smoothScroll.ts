@@ -31,7 +31,7 @@ let cancelFrame: (() => void) | undefined;
 function install(): void {
   if (lenis) return;
   // The journal feed's scroller exists only in the main window.
-  const wrapper = mainWindow.document.querySelector<HTMLElement>(".main-content:not(.pane-branch-covered *)");
+  const wrapper = mainWindow.document.querySelector<HTMLElement>(".main-content");
   const content = wrapper?.querySelector<HTMLElement>(".main-content-inner");
   if (!wrapper || !content) return; // feed not mounted yet — apply() retries on next toggle
   lenis = new Lenis({

@@ -4,7 +4,6 @@ import { PaneTree } from "../App";
 import { focusPane, layoutRoot, paneRouter, resetPaneLayoutToSingle, restorePaneLayout, togglePaneMaximize, type LayoutNode } from "../navigation/panes";
 import { setPaneSel } from "../actions/paneSelect";
 import { resetStore } from "../document";
-import { focusMainContent } from "../ui";
 import type { PaneSnapshot } from "../navigation/router";
 
 const pageSnapshot = (name: string): PaneSnapshot => ({
@@ -23,7 +22,7 @@ afterEach(() => {
 });
 
 describe("PaneTree", () => {
-  it("keeps every pane mounted while one is maximized and restored (GH #1062)", () => {
+  it("keeps the maximized pane mounted and only that one, and restores the others (GH #1062)", () => {
     restorePaneLayout(
       { kind: "split", dir: "row", ratio: 0.5, children: [{ kind: "pane", paneId: "main" }, { kind: "pane", paneId: "pane-2" }] },
       new Map([["main", pageSnapshot("Left")], ["pane-2", pageSnapshot("Right")]]),
@@ -33,23 +32,25 @@ describe("PaneTree", () => {
     document.body.appendChild(root);
     const dispose = render(() => <PaneTree node={layoutRoot()} path={[]} />, root);
     const main = root.querySelector('[data-pane-id="main"]')!;
-    const covered = () => [...root.querySelectorAll(".pane-branch-covered [data-pane-id]")].map(el => el.getAttribute("data-pane-id"));
+    const mounted = () => [...root.querySelectorAll("[data-pane-id]")].map(el => el.getAttribute("data-pane-id"));
 
     expect(togglePaneMaximize("main")).toBe(true);
     expect(root.querySelector('[data-pane-id="main"]')).toBe(main);
-    expect(covered()).toEqual(["pane-2"]);
+    expect(mounted()).toEqual(["main"]);
     expect(root.querySelector(".pane-resizer")).toBeNull();
 
     expect(togglePaneMaximize("main")).toBe(true);
     expect(root.querySelector('[data-pane-id="main"]')).toBe(main);
-    expect(covered()).toEqual([]);
+    expect(mounted()).toEqual(["main", "pane-2"]);
     expect(root.querySelector(".pane-resizer")).not.toBeNull();
 
-    // The covered pane comes first in the document; focus must not go to it.
+    // The second child, with the pane that comes first in the document covered.
+    const second = root.querySelector('[data-pane-id="pane-2"]')!;
     expect(togglePaneMaximize("pane-2")).toBe(true);
-    focusMainContent();
-    expect(document.activeElement?.closest("[data-pane-id]")?.getAttribute("data-pane-id")).toBe("pane-2");
+    expect(mounted()).toEqual(["pane-2"]);
     expect(togglePaneMaximize("pane-2")).toBe(true);
+    expect(root.querySelector('[data-pane-id="pane-2"]')).toBe(second);
+    expect(mounted()).toEqual(["main", "pane-2"]);
     dispose();
   });
 

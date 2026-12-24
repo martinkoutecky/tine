@@ -3,8 +3,11 @@
 //   GH #767   a click right of an emoji (or inline code) lands where it was made
 //   GH #1062  maximize and restore pane keep the edit, its selection and a word being composed
 //   KNA-1127-8 ArrowDown in a sheet title is not stopped by the property lines below it
+// The sections run side by side, each in its own browser context; name some on the command line to
+// run only those (windows-click, android-tap, maximize, covered, sheet-down).
 // `TINE_CARET_BASE_REF=<commit>` serves the source files that commit holds, for fail-before.
 import { execFileSync } from "node:child_process";
+import net from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
@@ -15,9 +18,16 @@ const reference = process.env.TINE_CARET_BASE_REF;
 const changed = reference
   ? execFileSync("git", ["diff", "--name-only", reference, "--", "src"], { cwd: root, encoding: "utf8" }).split("\n").filter(file => file && !file.includes(".test."))
   : [];
+// Vite takes port 0 as its default port, which another checkout may hold: ask the system for a free one.
+const port = await new Promise((resolve, reject) => {
+  const probe = net.createServer().once("error", reject).listen(0, "127.0.0.1", () => {
+    const { port } = probe.address();
+    probe.close(() => resolve(port));
+  });
+});
 const server = await createServer({
   root, configFile: path.join(root, "vite.config.ts"), mode: "mock",
-  server: { host: "127.0.0.1", port: 0, hmr: false },
+  server: { host: "127.0.0.1", port, hmr: false },
   plugins: [{
     name: "caret-base-ref", enforce: "pre",
     load(id) {
@@ -41,11 +51,17 @@ const ANDROID = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KH
 async function open(options, query = "") {
   const context = await browser.newContext(options);
   const page = await context.newPage();
+  page.setDefaultTimeout(15_000);
   page.on("pageerror", error => failures.push("page error: " + error.message));
-  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/${query}`, { timeout: 120_000 });
+  await page.goto(`http://127.0.0.1:${port}/${query}`, { timeout: 120_000 });
   await page.waitForSelector(".ls-block .block-content", { timeout: 120_000 });
   return { page, context };
 }
+const only = process.argv.slice(2);
+const sections = [];
+const section = (name, run) => {
+  if (!only.length || only.includes(name)) sections.push(run().catch(error => failures.push(`${name}: ${error.message}`)));
+};
 const settle = page => page.waitForTimeout(350);
 const engine = async (page, cm6) => {
   await page.evaluate(async on => (await import("/src/editor/cm6Setting.ts")).setCm6EditorEnabled(on), cm6);
@@ -82,9 +98,9 @@ const LINES = [
 const SHALLOW = `@font-face { font-family: shallow; src: local("DejaVu Sans"), local("Liberation Sans"); ascent-override: 90%; descent-override: 15%; }
   :root { --ls-font-family: shallow !important; } body, .block-content { font-family: shallow !important; }`;
 for (const [device, options, query, css] of [
-  ["windows click", { viewport: { width: 1280, height: 800 }, userAgent: WINDOWS }, "", SHALLOW],
-  ["android tap", { viewport: { width: 412, height: 840 }, userAgent: ANDROID, hasTouch: true, isMobile: true }, "?platform=android", ""],
-]) {
+  ["windows-click", { viewport: { width: 1280, height: 800 }, userAgent: WINDOWS }, "", SHALLOW],
+  ["android-tap", { viewport: { width: 412, height: 840 }, userAgent: ANDROID, hasTouch: true, isMobile: true }, "?platform=android", ""],
+]) section(device, async () => {
   const { page, context } = await open(options, query);
   if (css) await page.addStyleTag({ content: css });
   const id = await page.evaluate(() => document.querySelector(".ls-block").getAttribute("data-block-id"));
@@ -116,10 +132,10 @@ for (const [device, options, query, css] of [
     }
   }
   await context.close();
-}
+});
 
 // ---- GH #1062: maximize and restore pane -------------------------------------------------------
-{
+section("maximize", async () => {
   const { page, context } = await open({ viewport: { width: 1280, height: 800 } });
   const cdp = await context.newCDPSession(page);
   const state = () => page.evaluate(async () => {
@@ -127,10 +143,11 @@ for (const [device, options, query, css] of [
     const el = document.activeElement;
     return { id, focused: !!el?.closest(".cm-content, textarea"), selected: el?.tagName === "TEXTAREA"
       ? el.value.slice(el.selectionStart, el.selectionEnd) : String(getSelection()),
-    panes: [...document.querySelectorAll(".pane-leaf")].filter(pane => getComputedStyle(pane).visibility === "visible").length };
+    panes: document.querySelectorAll(".pane-leaf").length };
   });
-  for (const cm6 of [true, false]) {
-    const editor = cm6 ? "new" : "classic";
+  // Both panes show the same page; the one being edited is the first, then the second.
+  for (const [cm6, pane] of [[true, 0], [true, 1], [false, 0], [false, 1]]) {
+    const editor = `pane ${pane + 1}, ${cm6 ? "new" : "classic"}`;
     await engine(page, cm6);
     await page.keyboard.press("Control+Alt+Backslash");
     await page.waitForSelector(".pane-leaf");
@@ -138,7 +155,7 @@ for (const [device, options, query, css] of [
     const id = await page.evaluate(() => document.querySelector(".pane-leaf .ls-block").getAttribute("data-block-id"));
     await setRaw(page, id, "maximize keeps this");
     await settle(page);
-    const content = page.locator(`.pane-leaf .ls-block[data-block-id="${id}"] > .block-main .block-content`).first();
+    const content = page.locator(".pane-leaf").nth(pane).locator(`.ls-block[data-block-id="${id}"] > .block-main .block-content`).first();
     await content.click({ position: { x: 4, y: 8 } });
     await settle(page);
     await page.keyboard.press("End");
@@ -166,10 +183,69 @@ for (const [device, options, query, css] of [
     await settle(page);
   }
   await context.close();
-}
+});
+
+// ---- GH #1062: what the maximized pane covers takes no part ------------------------------------
+section("covered", async () => {
+  const { page, context } = await open({ viewport: { width: 1280, height: 800 } });
+  // One picture and one video, in a block that both panes show.
+  await page.route("https://example.org/**", route => route.fulfill({ contentType: "image/svg+xml",
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40"/></svg>' }));
+  await page.route(/youtube\.com/, route => route.fulfill({ contentType: "text/html", body: "" }));
+  await page.keyboard.press("Control+Alt+Backslash");
+  await page.waitForSelector(".pane-split");
+  await settle(page);
+  const id = await page.evaluate(() => document.querySelector(".pane-leaf .ls-block").getAttribute("data-block-id"));
+  await setRaw(page, id, "![one](https://example.org/one.svg) {{video https://www.youtube.com/watch?v=aqz-KE-bpKQ}} {{youtube-timestamp 7}}");
+  await page.waitForFunction(() => document.querySelectorAll('iframe[src*="youtube.com"]').length === 2
+    && document.querySelectorAll("img.inline-image").length === 2);
+  // Stand-ins for the two players: the pane to be covered played last, and is at 99 s.
+  await page.evaluate(async () => {
+    const players = await import("/src/youtubePlayer.ts");
+    window.seeks = [];
+    const frames = [...document.querySelectorAll('iframe[src*="youtube.com"]')];
+    const focused = frame => !!frame.closest(".pane-focused");
+    for (const frame of frames.sort((a, b) => Number(focused(b)) - Number(focused(a)))) {
+      const name = focused(frame) ? "shown" : "covered";
+      players.registerYoutubePlayer(frame.id, { seekTo: () => window.seeks.push(name), getCurrentTime: () => name === "shown" ? 11 : 99 });
+      players.recordYoutubePlayback(frame.id);
+    }
+  });
+  await page.keyboard.press("Control+Alt+m");
+  await settle(page);
+  const shown = page.locator(".pane-focused");
+  const at = await page.evaluate(async id => (await import("/src/youtubeTimestamp.ts"))
+    .youtubeTimestampMacroFor(document.querySelector(`.pane-focused .ls-block[data-block-id="${id}"]`)), id);
+  check("maximized, the time a timestamp is made from", at, "{{youtube-timestamp 11}}");
+  await shown.locator(".youtube-ts").first().click();
+  check("maximized, a click on a timestamp seeks", await page.evaluate(() => window.seeks), ["shown"]);
+  await shown.locator("img.inline-image").first().click();
+  await page.waitForSelector(".lightbox-img");
+  check("maximized, pictures in the viewer", await page.locator(".lightbox-count").allTextContents(), []);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Control+Alt+m");
+  await settle(page);
+  // Not maximized: a menu that a pane opens stands above the right sidebar beside it.
+  await page.evaluate(async () => (await import("/src/ui.ts")).applySidebarSession({ right: true, items: [{ kind: "page", name: "Tine", pageKind: "page" }] }));
+  await page.waitForSelector(".right-sidebar");
+  await settle(page);
+  check("a pane's menu over the sidebar", await page.evaluate(() => {
+    const menu = document.createElement("div");
+    menu.className = "pdf-color-menu";
+    menu.textContent = "colours";
+    const panes = [...document.querySelectorAll(".pane-leaf")];
+    panes.at(-1).append(menu);
+    const side = document.querySelector(".right-sidebar").getBoundingClientRect();
+    Object.assign(menu.style, { left: `${side.left - 20}px`, top: "300px", width: "120px" });
+    const hit = document.elementFromPoint(side.left + 40, 310);
+    menu.remove();
+    return hit === menu;
+  }), true);
+  await context.close();
+});
 
 // ---- KNA-1127-8: ArrowDown in a sheet title ----------------------------------------------------
-{
+section("sheet-down", async () => {
   const { page, context } = await open({ viewport: { width: 1280, height: 900 } });
   const sheets = async () => {
     await page.evaluate(async () => (await import("/src/navigation/open.ts")).open({ kind: "page", name: "Sheets demo", pageKind: "page" }));
@@ -224,8 +300,9 @@ for (const [device, options, query, css] of [
     await leave(page);
   }
   await context.close();
-}
+});
 
+await Promise.all(sections);
 await browser.close();
 await server.close();
 console.log(JSON.stringify({ reference: reference || "worktree", checks, failures }, null, 2));
