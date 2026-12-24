@@ -2349,6 +2349,7 @@ export interface Commands {
   block_ref_counts: { args: Record<string, never>; result: Served<{ [key in string]: number }> };
   block_referrers: { args: { uuid: string }; result: Served<Array<RefGroup>> };
   cancel_graph_verification: { args: { operationId: string }; result: void };
+  cancel_print_document: { args: Record<string, never>; result: void };
   cancel_recording: { args: Record<string, never>; result: MediaCaptureResult };
   capture_frontend_ready: { args: { generation?: number | null }; result: number | null };
   capture_graph_binding: { args: Record<string, never>; result: CaptureGraphBindingResult };
@@ -2485,6 +2486,7 @@ export interface Commands {
   pick_graph_folder: { args: Record<string, never>; result: GraphFolderPickResult };
   prepare_graph_folder: { args: { path: string }; result: PreparedGraphFolder };
   preview_block: { args: { uuid: string; maxNodes: number }; result: BlockPreview | null };
+  print_document: { args: { html: string; title: string; marginMm: number }; result: void };
   publish_live: { args: { destination: string; name: string; allPages: boolean; includeComments: boolean; sheets: Array<SheetExport> }; result: ExportReceipt };
   publish_query: { args: { request: QueryExportRequest; fingerprint: string; sheets: Array<SheetExport> }; result: ExportReceipt };
   publish_query_plan: { args: { request: QueryExportRequest }; result: QueryExportPlan };
@@ -2640,6 +2642,7 @@ export abstract class NativePassThrough {
   getBlockRefCounts() { return this.call("block_ref_counts", {}); }
   getBlockReferrers(uuid: IpcPayload<"block_referrers">["uuid"]) { return this.call("block_referrers", { uuid }); }
   cancelGraphVerification(operationId: IpcPayload<"cancel_graph_verification">["operationId"]) { return this.call("cancel_graph_verification", { operationId }); }
+  cancelPrintDocument() { return this.call("cancel_print_document"); }
   cancelRecording() { return this.call("cancel_recording"); }
   capturePhoto() { return this.call("capture_photo"); }
   captureReceipt(id: IpcPayload<"capture_receipt">["id"], action: IpcPayload<"capture_receipt">["action"], receiptGeneration: IpcPayload<"capture_receipt">["receiptGeneration"]) { return this.call("capture_receipt", { id, action, receiptGeneration }); }
@@ -2736,6 +2739,7 @@ export abstract class NativePassThrough {
   pickGraphFolder() { return this.call("pick_graph_folder"); }
   prepareGraphFolder(path: IpcPayload<"prepare_graph_folder">["path"]) { return this.call("prepare_graph_folder", { path }); }
   previewBlock(uuid: IpcPayload<"preview_block">["uuid"], maxNodes: IpcPayload<"preview_block">["maxNodes"]) { return this.call("preview_block", { uuid, maxNodes }); }
+  printDocument(html: IpcPayload<"print_document">["html"], title: IpcPayload<"print_document">["title"], marginMm: IpcPayload<"print_document">["marginMm"]) { return this.call("print_document", { html, title, marginMm }); }
   publishQuery(request: IpcPayload<"publish_query">["request"], fingerprint: IpcPayload<"publish_query">["fingerprint"], sheets: IpcPayload<"publish_query">["sheets"]) { return this.call("publish_query", { request, fingerprint, sheets }); }
   publishQueryPlan(request: IpcPayload<"publish_query_plan">["request"]) { return this.call("publish_query_plan", { request }); }
   queryExplainEmpty(query: IpcPayload<"query_explain_empty">["query"], view: IpcPayload<"query_explain_empty">["view"], context?: IpcPayload<"query_explain_empty">["context"]) { return this.call("query_explain_empty", { query, view, context }); }
@@ -2874,5 +2878,5 @@ export const COMMAND_POLICY = {
   refreshRead: new Set(["block_referrers", "get_backlink_filter_context", "get_backlinks", "get_unlinked_refs", "journal_content_days", "journal_feed_page", "list_template_names", "list_templates", "page_backlink_counts", "page_icons", "page_modified", "preview_block", "query_parse", "query_registry", "query_run", "resolve_blocks", "run_graph_search"]) as ReadonlySet<string>,
   diagnostic: new Set(["clear_diagnostics", "debug_info", "debug_log", "diagnostic_frontend_event", "diagnostic_ipc_event", "diagnostic_report", "diagnostic_session_active", "diagnostic_timing_event", "diagnostic_workspace_open", "save_diagnostic_report"]) as ReadonlySet<string>,
   timed: new Set(["get_backlinks", "get_page", "get_page_by_path", "journal_feed_page", "page_inventory", "search"]) as ReadonlySet<string>,
-  sync: new Set(["app_architecture", "app_platform", "apply_spellcheck", "bench_event", "cancel_graph_verification", "capture_frontend_ready", "capture_graph_binding", "capture_receipt", "capture_target", "close_graph_window", "close_search_workspace", "debug_info", "debug_log", "detect_media_editor", "diagnostic_frontend_event", "diagnostic_ipc_event", "diagnostic_timing_event", "get_app_bool", "get_app_string", "get_backup_keep", "get_capture_enter_files", "get_link_first_match", "get_smooth_scroll", "get_watch_mode", "gpu_env", "guide_pages", "handoff_tine_link", "inspect_graph_access", "legacy_drafts_file", "list_installed_plugins", "list_known_graphs", "load_plugin_registry_cache", "load_session", "load_workspaces", "local_clock", "owner_current_page_answer", "owner_flush_answer", "quick_share_connect_cancel", "quick_share_connect_status", "quick_share_copy_link", "quick_share_discard", "read_plugin_entry", "request_app_quit", "startup_graph_path", "stream_asset_path", "take_data_home_fallback_notice", "take_identifier_migration_notice", "take_tine_links", "tine_open_devtools", "verify_plugin_registry", "watcher_latency_recent", "workspace_window_destroy", "workspace_window_prepare"]) as ReadonlySet<string>,
+  sync: new Set(["app_architecture", "app_platform", "apply_spellcheck", "bench_event", "cancel_graph_verification", "cancel_print_document", "capture_frontend_ready", "capture_graph_binding", "capture_receipt", "capture_target", "close_graph_window", "close_search_workspace", "debug_info", "debug_log", "detect_media_editor", "diagnostic_frontend_event", "diagnostic_ipc_event", "diagnostic_timing_event", "get_app_bool", "get_app_string", "get_backup_keep", "get_capture_enter_files", "get_link_first_match", "get_smooth_scroll", "get_watch_mode", "gpu_env", "guide_pages", "handoff_tine_link", "inspect_graph_access", "legacy_drafts_file", "list_installed_plugins", "list_known_graphs", "load_plugin_registry_cache", "load_session", "load_workspaces", "local_clock", "owner_current_page_answer", "owner_flush_answer", "quick_share_connect_cancel", "quick_share_connect_status", "quick_share_copy_link", "quick_share_discard", "read_plugin_entry", "request_app_quit", "startup_graph_path", "stream_asset_path", "take_data_home_fallback_notice", "take_identifier_migration_notice", "take_tine_links", "tine_open_devtools", "verify_plugin_registry", "watcher_latency_recent", "workspace_window_destroy", "workspace_window_prepare"]) as ReadonlySet<string>,
 } as const;
