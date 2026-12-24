@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { remote } from "webdriverio";
 import { openPageByName } from "./lib/e2e-navigation.mjs";
 import { ensureMainWindow } from "./lib/e2e-main-window.mjs";
+import { editorSelector, editorText, selectEditor } from "./lib/e2e-block-editor.mjs";
 import { waitForFileText } from "./e2e-file-poll.mjs";
 import { installAccountHome } from "./lib/e2e-account-home.mjs";
 
@@ -62,17 +63,17 @@ try {
     }
     const contents = await browser.$$(".main-content .block-content");
     await contents.at(-1).click();
-    const editor = await browser.$(".main-content textarea.block-editor");
+    const editor = await browser.$(editorSelector(".main-content"));
     await editor.waitForExist({timeout:10000});
     await browser.keys(["Control", "a", "NULL"]);
     await browser.keys(["Backspace"]);
-    assert.equal(await editor.getValue(), "", "the sibling is empty before merging");
+    assert.equal(await editorText(browser, ".main-content"), "", "the sibling is empty before merging");
     await browser.keys(["Backspace"]);
-    await browser.waitUntil(async () => (await browser.$(".main-content textarea.block-editor").getValue()) === "```js\nconst x = 1;\n```", {
+    await browser.waitUntil(async () => (await editorText(browser, ".main-content")) === "```js\nconst x = 1;\n```", {
       timeout:5000, timeoutMsg:"Backspace into standalone code did not expose editable fences",
     });
     shot(`source-${layout}.png`);
-    await browser.execute(() => document.querySelector(".main-content textarea.block-editor").setSelectionRange(3, 5));
+    await selectEditor(browser, 3, 5, ".main-content");
     await browser.keys("python");
     await browser.waitUntil(() => browser.execute(() => {
       const language = [...document.querySelectorAll(".autocomplete .ac-item")]
@@ -83,7 +84,7 @@ try {
     }), {timeout:10000, timeoutMsg:"the Python language option was not offered"});
     // D-20261114-CS879: language completion keeps an existing raw source
     // session raw, so surrounding prose can be added without changing modes.
-    await browser.waitUntil(async () => (await browser.$(".main-content textarea.block-editor").getValue()) === "```python\nconst x = 1;\n```", {timeout:5000});
+    await browser.waitUntil(async () => (await editorText(browser, ".main-content")) === "```python\nconst x = 1;\n```", {timeout:5000});
     await browser.keys(["Control", "End", "NULL"]);
     // Shift+Enter appends a newline within the raw block rather than splitting.
     await browser.keys(["Shift", "Enter", "NULL"]);
@@ -98,14 +99,17 @@ try {
   stage = "mixed code and reference";
   await browser.$(".embed-block pre.code-block code").waitForExist({timeout:15000});
   await browser.$(".block-ref pre.code-block code").waitForExist({timeout:15000});
+  // The box gives the vertical position and its text the horizontal one. The old
+  // editor's text box is both; CM6 draws the box around its content element.
   const measure = () => browser.execute(() => {
-    const el = document.querySelector(".embed-block pre.code-block, .embed-block textarea.code-edit");
-    const r=el.getBoundingClientRect(), s=getComputedStyle(el);
-    return {left:r.left+parseFloat(s.paddingLeft)+parseFloat(s.borderLeftWidth),top:r.top,height:r.height,text:el.closest(".ls-block").textContent};
+    const box = document.querySelector(".embed-block :is(pre.code-block, textarea.code-edit, .code-editor-region)");
+    const el = document.querySelector(".embed-block :is(pre.code-block, textarea.code-edit, .cm-content)");
+    const r=el.getBoundingClientRect(), outer=box.getBoundingClientRect(), s=getComputedStyle(el);
+    return {left:r.left+parseFloat(s.paddingLeft)+parseFloat(s.borderLeftWidth),top:outer.top,height:outer.height,text:el.closest(".ls-block").textContent};
   });
   const before = await measure();
   await browser.$(".embed-block pre.code-block code").click();
-  await browser.$(".embed-block textarea.code-edit").waitForExist({timeout:10000});
+  await browser.$(".embed-block :is(textarea.code-edit, .cm-content)").waitForExist({timeout:10000});
   const after = await measure();
   assert.ok(after.text.includes("AAA") && after.text.includes("DDD"),"surrounding text stays visible");
   assert.ok(Math.abs(after.left-before.left)<2 && Math.abs(after.top-before.top)<2,"mixed code stays aligned");
@@ -116,7 +120,7 @@ try {
   await input.waitForDisplayed({timeout:10000});
   await input.setValue("Select embedding block");
   await browser.keys(["Enter"]);
-  await browser.waitUntil(()=>browser.execute(()=>!!document.querySelector(".block-embed-host > .block-main.selected") && !document.querySelector("textarea.block-editor")),{timeout:10000});
+  await browser.waitUntil(()=>browser.execute(()=>!!document.querySelector(".block-embed-host > .block-main.selected") && !document.querySelector('textarea.block-editor, [data-block-editor="cm6"]')),{timeout:10000});
   assert.equal(fs.readFileSync(path.join(GRAPH,"pages/Code source.md"),"utf8"),source,"selecting the host does not mutate the source");
   // Start the scroll journey after a normal navigation boundary, with the
   // completed editor/palette transaction no longer owning a scroll anchor.

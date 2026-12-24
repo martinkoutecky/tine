@@ -11,6 +11,8 @@ afterEach(() => {
 });
 
 function editorWith(text: string, caret: number): EditorDriver {
+  // Old editor: a hand-made text box stands for the focused block editor, to
+  // drive the global key layer without mounting one.
   const ta = document.createElement("textarea");
   ta.className = "block-editor";
   document.body.appendChild(ta);

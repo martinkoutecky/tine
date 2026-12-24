@@ -41,6 +41,7 @@ const fixture = accountHomeFixture(out, out, { ...process.env, HOME: path.join(o
   XDG_DATA_HOME: path.join(out, "data"), XDG_CONFIG_HOME: path.join(out, "config"),
   XDG_CACHE_HOME: path.join(out, "cache"), XDG_STATE_HOME: path.join(out, "state"),
   WEBKIT_DISABLE_DMABUF_RENDERER: "1", WEBKIT_DISABLE_COMPOSITING_MODE: "1", LIBGL_ALWAYS_SOFTWARE: "1", GDK_BACKEND: "x11" });
+// Old editor: it stays until 0.11, so this journey checks both.
 if (kind === "textarea") seedClassicEditorProfile({ ...fixture.env, E2E_CLASSIC_PROFILE: "1" });
 async function freePort() {
   const server = net.createServer();

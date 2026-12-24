@@ -94,6 +94,7 @@ try {
   await ensureMainWindow(browser);
   await browser.$(".app-container").waitForExist({ timeout: 30000 });
   await assertAppLease(fixture);
+  // Old editor: it stays until 0.11, so this journey checks both.
   for (const mode of ["textarea", "cm6"]) {
     await browser.setWindowSize(1600, 1000);
     stage = `choose ${mode}`;

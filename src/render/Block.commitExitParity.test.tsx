@@ -70,7 +70,7 @@ describe.each(["textarea", "cm6"] as const)("%s commit and exit parity", kind =>
     endEdit("page-navigation");
     resetStore();
     setToasts([]);
-    setCm6EditorEnabled(false);
+    setCm6EditorEnabled(true);
     vi.restoreAllMocks();
     document.body.innerHTML = "";
   });

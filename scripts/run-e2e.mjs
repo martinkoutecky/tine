@@ -12,7 +12,6 @@ import { windowsWebviewProfileSnapshot } from "./e2e-capabilities.mjs";
 import { privateSessionLaunch } from "./lib/e2e-session-bus.mjs";
 import { privateIbusEnvironment } from "./lib/e2e-ibus-fixture.mjs";
 import { accountHomeFixture } from "./lib/e2e-account-home.mjs";
-import { defaultClassicEditorProfile } from "./lib/e2e-classic-profile.mjs";
 import { BY_NAME, selectScenarios } from "./lib/e2e-scenario-selection.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -101,7 +100,7 @@ const suites = {
     ["query-subscriptions", "scripts/e2e-query-subscriptions.mjs", {}, BY_NAME],
     ["prop-hiding", "scripts/e2e-prop-hiding.mjs", {}, BY_NAME],
     ["margin-polish", "scripts/e2e-margin-polish.mjs", {}, BY_NAME],
-    ["editor-bugs", "scripts/e2e-editor-bugs.mjs", { E2E_CLASSIC_PROFILE: "1" }, BY_NAME],
+    ["editor-bugs", "scripts/e2e-editor-bugs.mjs", {}, BY_NAME],
     ["parity-09", "scripts/e2e-parity-09.mjs", {}, BY_NAME],
     ["code-scrollbar", "scripts/e2e-code-scrollbar.mjs", {}, BY_NAME],
     ["dup-id-row-resolve", "scripts/e2e-dup-id-row-resolve.mjs", {}, BY_NAME],
@@ -121,9 +120,9 @@ const suites = {
     ["beta-conflict-875", "scripts/e2e-beta-conflict-875.mjs", {}, BY_NAME],
     ["pinyin", "scripts/e2e-pinyin.mjs", {}, BY_NAME],
     ["ref-body-bench", "scripts/e2e-ref-body-bench.mjs", {}, BY_NAME],
-    ["editor-context", "scripts/e2e-editor-context.mjs", { E2E_CLASSIC_PROFILE: "1" }, BY_NAME],
+    ["editor-context", "scripts/e2e-editor-context.mjs", {}, BY_NAME],
     ["pdf-area-ref", "scripts/e2e-pdf-area-ref.mjs", {}, BY_NAME],
-    ["linux-inline-preedit", "scripts/e2e-linux-inline-preedit.mjs", { E2E_CLASSIC_PROFILE: "1" }, BY_NAME],
+    ["linux-inline-preedit", "scripts/e2e-linux-inline-preedit.mjs", {}, BY_NAME],
     ["reference-keys", "scripts/e2e-reference-keys.mjs", {}, BY_NAME],
     ["gh729-page-template", "scripts/e2e-gh729-page-template.mjs", {}, BY_NAME],
     // scripts/e2e-journals-today.mjs is not a release scenario: it needs a tine-store/test-faults build and
@@ -162,8 +161,9 @@ const suites = {
     ["gh745-outdent", "scripts/e2e-gh745-windows-probe.mjs", {}, BY_NAME],
     ["empty-page-edit", "scripts/e2e-empty-page-edit.mjs", {}, BY_NAME],
     ["editor-content-height", "scripts/e2e-editor-content-height.mjs", {}, BY_NAME],
-    ["cm6-setting-restart", "scripts/e2e-cm6-setting-restart.mjs", { E2E_CLASSIC_PROFILE: "0" }, BY_NAME],
+    ["cm6-setting-restart", "scripts/e2e-cm6-setting-restart.mjs", {}, BY_NAME],
     ["cm6-native", "scripts/e2e-editor-native.mjs", { E2E_EDITOR: "cm6" }],
+    // Old editor: it stays until 0.11; the shared acceptance runs on both (beside cm6-native).
     ["textarea-native", "scripts/e2e-editor-native.mjs", { E2E_EDITOR: "textarea" }],
     ["wayland-app-id", "scripts/e2e-wayland-app-id.mjs", {}],
     ["caret-agenda", "scripts/e2e-caret.mjs", { CARET_MODE: "agenda", CARET_LABEL: "runner" }],
@@ -186,7 +186,7 @@ const suites = {
     ["tray", "scripts/e2e-tray.mjs", { E2E_WINDOW_MANAGER: "openbox" }],
     ["sheets", "scripts/e2e-sheets.mjs", {}],
     ["formula-builder", "scripts/probe-formula-builder.mjs", {}],
-    ["selection-wrap", "scripts/e2e-selectwrap.mjs", { E2E_CLASSIC_PROFILE: "1" }],
+    ["selection-wrap", "scripts/e2e-selectwrap.mjs", {}],
     ["tag-autocomplete", "scripts/e2e-tag-autocomplete.mjs", {}],
     ["structured-paste", "scripts/e2e-structured-paste.mjs", {}],
     ["media", "scripts/e2e-media.mjs", {}],
@@ -199,6 +199,7 @@ const suites = {
     ["find-replace", "scripts/e2e-find-replace.mjs", {}],
     ["capture", "scripts/e2e-capture.mjs", { E2E_WINDOW_MANAGER: process.env.E2E_WINDOW_MANAGER || "openbox" }],
     ["ime-blur-cm6", "scripts/e2e-ime-blur.mjs", { E2E_EDITOR: "cm6", E2E_WINDOW_MANAGER: process.env.E2E_WINDOW_MANAGER || "openbox" }],
+    // Old editor: it stays until 0.11; the row above runs the same journey on CM6.
     ["ime-blur-textarea", "scripts/e2e-ime-blur.mjs", { E2E_EDITOR: "textarea", E2E_WINDOW_MANAGER: process.env.E2E_WINDOW_MANAGER || "openbox" }],
     ["native-titlebar", "scripts/e2e-native-titlebar.mjs", { E2E_WINDOW_MANAGER: "openbox" }],
     ["page-file-actions", "scripts/e2e-page-file-actions.mjs", {}],
@@ -223,6 +224,7 @@ const suites = {
   ],
   "windows-smoke": [
     ["cm6-native", "scripts/e2e-editor-native.mjs", { E2E_EDITOR: "cm6" }],
+    // Old editor: it stays until 0.11; the shared acceptance runs on both.
     ["textarea-native", "scripts/e2e-editor-native.mjs", { E2E_EDITOR: "textarea" }],
     // GH #745 reopened: opt-in hosted WebView2 proof, outside the default fan-out.
     ["gh745-outdent", "scripts/e2e-gh745-windows-probe.mjs", { GH745_STRICT: "1" }, BY_NAME],
@@ -532,10 +534,6 @@ async function runScenario([id, script, extraEnv], contractEntry) {
     const previewPort = await freePort();
     const env = {
       ...baseProcessEnv,
-      // The shared driver's import marks a migrated default-editor journey.
-      // Unmigrated harnesses and explicit classic coverage retain their pin.
-      E2E_CLASSIC_PROFILE: process.env.E2E_CLASSIC_PROFILE
-        ?? defaultClassicEditorProfile(fs.readFileSync(path.join(root, script), "utf8")),
       ...extraEnv,
       TINE_APP: app,
       TINE_APP_BINARY: app,

@@ -8,6 +8,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 
 ## [Unreleased]
 
+### Changed
+- Tine's own tests and release checks now use the CodeMirror editor, the default, unless they name the old one.
+
 ### Fixed
 - In a link to a page whose name holds a link, such as `[[Lorem [[Impsum]]]]`, clicking the inner name now opens that page and clicking the rest opens `Lorem [[Impsum]]`; neither opens a new page named with the outer brackets. The page's title links the inner name, and the doubled brackets are gone from the text ([#1052](https://github.com/martinkoutecky/tine/issues/1052)).
 - A click to the right of an emoji or inline code now puts the caret where you clicked, also where it used to jump to the end of the block ([#767](https://github.com/martinkoutecky/tine/issues/767)). Maximizing and restoring a pane keeps you editing, with the same selection and any word you are composing ([#1062](https://github.com/martinkoutecky/tine/issues/1062)). Down in a sheet title is no longer caught in the property lines below it.

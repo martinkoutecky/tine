@@ -22,7 +22,7 @@ beforeAll(async () => {
   if (!Range.prototype.getBoundingClientRect) Range.prototype.getBoundingClientRect = () => new DOMRect();
 });
 afterAll(() => disposeKeys?.());
-afterEach(() => { endEdit("page-navigation"); resetStore(); setCm6EditorEnabled(false); document.body.innerHTML = ""; });
+afterEach(() => { endEdit("page-navigation"); resetStore(); setCm6EditorEnabled(true); document.body.innerHTML = ""; });
 const date = "\ntine.date:: 2026-11-07T13:37Z";
 function block(id: string, raw: string, children: BlockDto[] = []): BlockDto {
   return { id, raw, children, collapsed: false, properties: blockRegions(raw, "md").properties.map(p => [p.key, p.value]) };
