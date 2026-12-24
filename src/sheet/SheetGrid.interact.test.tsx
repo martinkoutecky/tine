@@ -26,6 +26,7 @@ import {
   resetCellSelectionForTests,
   rowSeamSel,
   setCellSel,
+  registerSheetViewAdapter,
 } from "./selection";
 
 beforeAll(async () => {
@@ -627,6 +628,7 @@ describe("SheetGrid interaction", () => {
     )!;
 
     expect(nestedRight).not.toBeNull();
+    const undraw = registerSheetViewAdapter("c2", { bounds: () => ({ rows: 1, cols: 1 }) }, "sheet:pane:right:grid");
     setCellSel(rowSeamSel("c2", 0, 0, "sheet:pane:right:grid"));
     expect(cellSel()?.surfaceId).toBe("sheet:pane:right:grid");
 
@@ -641,6 +643,7 @@ describe("SheetGrid interaction", () => {
     expect(editors).toHaveLength(1);
     expect(editors[0].element.closest('[data-sheet-surface-id="pane:right"]')).not.toBeNull();
     endEdit("select-block");
+    undraw();
     dispose();
   });
 

@@ -13,13 +13,13 @@ export function sheetGridIdFromEventTarget(target: EventTarget | null): string |
 export function sheetCellFromEventTarget(target: EventTarget | null, gridId: string, surfaceId: string): SheetCellCtx | null {
   if (!isElementNode(target)) return null;
   const cell = target.closest(".sheet-cell[data-sheet-grid-id][data-row][data-col]") as HTMLElement | null;
-  if (!cell || cell.dataset.sheetGridId !== gridId) return null;
+  if (!cell || cell.dataset.sheetGridId !== gridId || cell.dataset.sheetSurfaceId !== surfaceId) return null;
   const row = Number(cell.dataset.row);
   const col = Number(cell.dataset.col);
   if (!Number.isInteger(row) || !Number.isInteger(col)) return null;
   return {
     gridId,
-    surfaceId: cell.dataset.sheetSurfaceId || surfaceId,
+    surfaceId,
     rowId: cell.dataset.sheetRowId,
     columnId: cell.dataset.sheetColumnId,
     row,

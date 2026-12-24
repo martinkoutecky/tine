@@ -13,7 +13,7 @@ import { applySidebarSession, setRightSidebar } from "../ui";
 import { RightSidebar } from "../shell/RightSidebar";
 
 import { PaneTree } from "../App";
-import { togglePaneMaximize, visibleLayoutNode, moveActiveTabToPane } from "../navigation/panes";
+import { togglePaneMaximize, layoutRoot, moveActiveTabToPane } from "../navigation/panes";
 import { closeOtherRightSidebarItems, setAllRightSidebarItemsCollapsed } from "../ui";
 import { revealOutlineBlock } from "../navigation/outlineViewport";
 import { applyGraphChange } from "../document";
@@ -79,7 +79,8 @@ const outcomes: Record<string, object> = {
   cardUndo: { ...KEPT, route: "Other" },
   cardCloseOthers: { ...KEPT, route: "Other" },
   cardCollapseExpand: { ...KEPT, route: "Other" },
-  cardCollapsed: { ...KEPT, highlight: false, route: "Other" },
+  // A collapsed card draws no cell: the key is not taken and the selection ends.
+  cardCollapsed: { ...ENDED, live: F, route: "Other" },
   scroll: { ...KEPT, route: "Host" },
   fold: { ...KEPT, route: "Host" },
   unfoldArrow: { ...KEPT, value: "ABCD/EFGH/IJKL/MNOP", end: ["col-seam", 2], route: "Host" },
@@ -165,7 +166,7 @@ it.each(Object.keys(outcomes))("%s",async event=>{
   }
   if(card)applySidebarSession({right:true,items:[{kind:"page",name:cardName,pageKind:"page"},{kind:"page",name:"Other",pageKind:"page"}]});
   const host=document.createElement("div"); document.body.append(host);
-  const stop=render(()=><><PaneTree node={visibleLayoutNode()} path={[]}/><RightSidebar/></>,host);
+  const stop=render(()=><><PaneTree node={layoutRoot()} path={[]}/><RightSidebar/></>,host);
   const cell=()=>host.querySelector<HTMLElement>('.sheet-cell[data-block-id="c11"]');
   try {
     if(name==="Table"){

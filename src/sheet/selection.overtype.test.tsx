@@ -4,14 +4,14 @@ import { endEdit } from "../document/editorController";
 import { resetStore } from "../document";
 import { setDoc } from "../document/model";
 import { bumpGraphEpoch } from "../graphSession";
-import { handleCellSelectionKey, resetCellSelectionForTests, setCellSel } from "./selection";
+import { handleCellSelectionKey, registerSheetViewAdapter, resetCellSelectionForTests, setCellSel } from "./selection";
 
 function node(id: string, raw: string, parent: string | null, children: string[] = []) {
   return { id, raw, collapsed: false, parent, page: "Sheet", children };
 }
 
 describe("typing over a selected sheet cell (I-20)", () => {
-  let textarea: EditorDriver;
+  let textarea: EditorDriver, undraw: () => void;
   beforeEach(() => {
     setDoc({
       byId: {
@@ -35,9 +35,11 @@ describe("typing over a selected sheet cell (I-20)", () => {
     document.body.append(cell);
     textarea = editorIn(cell);
     textarea.replaceText("A");
+    undraw = registerSheetViewAdapter("grid", { bounds: () => ({ rows: 1, cols: 1 }) }, "main");
     setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 0 });
   });
   afterEach(() => {
+    undraw();
     document.body.innerHTML = "";
     resetCellSelectionForTests();
     resetStore();

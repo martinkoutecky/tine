@@ -218,6 +218,14 @@ export function PaneTree(props: { node: LayoutNode; path: number[] }): JSX.Eleme
   // collapse) must REMOUNT, not update — otherwise it keeps rendering the old
   // pane's router/tabs.
   const leafId = () => (n().kind === "pane" ? (n() as Extract<LayoutNode, { kind: "pane" }>).paneId : null);
+  // While a pane is maximized only the branches that lead to it are mounted. The split
+  // around it stays, so the pane itself is not remounted: that would end the edit, its
+  // selection and a word being composed (GH #1062).
+  const windowId = useWindowId();
+  const shown = (node: LayoutNode) => {
+    const ids = layoutPaneIds(visibleLayoutNode(windowId));
+    return layoutPaneIds(node).some(id => ids.includes(id));
+  };
   return (
     <Show
       when={n().kind === "split" ? (n() as Extract<LayoutNode, { kind: "split" }>) : null}
@@ -228,15 +236,19 @@ export function PaneTree(props: { node: LayoutNode; path: number[] }): JSX.Eleme
       }
     >
       {(split) => {
+        const both = () => split().children.every(shown);
+        const branch = (child: 0 | 1) => (
+          <Show when={shown(split().children[child])}>
+            <div class="pane-branch" style={{ flex: both() ? `0 0 ${(child ? 1 - split().ratio : split().ratio) * 100}%` : "1" }}>
+              <PaneTree node={split().children[child]} path={[...props.path, child]} />
+            </div>
+          </Show>
+        );
         return (
           <div class={`pane-split pane-split-${split().dir}`}>
-            <div class="pane-branch" style={{ flex: `0 0 ${split().ratio * 100}%` }}>
-              <PaneTree node={split().children[0]} path={[...props.path, 0]} />
-            </div>
-            <PaneResizer dir={split().dir} path={props.path} />
-            <div class="pane-branch" style={{ flex: `0 0 ${(1 - split().ratio) * 100}%` }}>
-              <PaneTree node={split().children[1]} path={[...props.path, 1]} />
-            </div>
+            {branch(0)}
+            <Show when={both()}><PaneResizer dir={split().dir} path={props.path} /></Show>
+            {branch(1)}
           </div>
         );
       }}
@@ -1333,7 +1345,7 @@ export function App(): JSX.Element {
           <DrawerBackground class="drawer-workspace" blockedBy="right">
           <PaneEdgeHighlights />
           <PaneSelectHint />
-          <PaneTree node={visibleLayoutNode(MAIN_WINDOW_ID)} path={[]} />
+          <PaneTree node={layoutRoot(MAIN_WINDOW_ID)} path={[]} />
           </DrawerBackground>
           <FailureBoundary region="The reference sidebar"><RightSidebar /></FailureBoundary>
         </div>

@@ -8,7 +8,7 @@ import { doc, setDoc } from "../document/model";
 import { SHEET_CELL_HIDE } from "../text";
 import { cellSel } from "../actions";
 import { gridEditKey } from "./gridEditMove";
-import { handleCellSelectionKey, setCellSel } from "./selection";
+import { handleCellSelectionKey, registerSheetViewAdapter, setCellSel } from "./selection";
 import { convertGridToPipeTable } from "./conversions";
 import type { BlockDto, PageDto } from "../types";
 import {
@@ -998,6 +998,7 @@ describe("sheet hidden metadata transfer class", () => {
     noteSurfaceFocused("main");
     startEditing(heldChild.id, 0, "cell", "main");
     const denyExit = registerEditExitGuard(() => false);
+    const undraw = registerSheetViewAdapter(grid.id, { bounds: () => ({ rows: 3, cols: 3 }) }, "main");
     try {
       // Single row, multi-row, single column, multi-column deletions must all refuse with zero writes.
       expect(deleteRow(grid.id, 1)).toBe(false);
@@ -1038,6 +1039,7 @@ describe("sheet hidden metadata transfer class", () => {
       expect(cellSel()).toEqual(rangeBefore);
       expect(snapshot()).toBe(before);
     } finally {
+      undraw();
       denyExit();
       endEdit("page-navigation");
     }
