@@ -92,11 +92,15 @@ async function move(label: string, after: string): Promise<boolean> {
   return moved;
 }
 async function cutPaste(label: string, after: string): Promise<void> {
-  await copyBlockOutline("cut", `- ${label}`, buildClipboardPayload([key(label)])!);
-  deleteBlock(key(label));
-  await pasteClipboardPayload(key(after), peekClipboardPayload()!);
+  await cutOnly(label);
+  await pasteAfter(after);
   expect(pagesOf(label)).toHaveLength(1);
 }
+async function cutOnly(label: string): Promise<void> {
+  await copyBlockOutline("cut", `- ${label}`, buildClipboardPayload([key(label)])!);
+  deleteBlock(key(label));
+}
+const pasteAfter = (after: string) => pasteClipboardPayload(key(after), peekClipboardPayload()!);
 const DISCARDED = "Undo history for this page was discarded: the page was reloaded since those edits";
 const told = () => toasts().some((toast) => toast.message === DISCARDED);
 
@@ -275,6 +279,111 @@ describe.each([["global", false], ["page only", true]] as const)("Undo and Redo,
     expect(pagesOf("a2")).toEqual(["B"]);
   });
 
+  /** A step between a cut on A and its paste on B; the page C it also covers then changes. */
+  const between: Record<string, () => unknown> = {
+    "a move from the paste's page": () => move("b2", "c4"),
+    "a move from the cut's page": () => move("a3", "c4"),
+    "an edit of the cut's page": () => cycleTasks([key("a3"), key("c2")]),
+    "an edit of the paste's page": () => cycleTasks([key("b3"), key("c2")]),
+  };
+  const ways: Record<string, () => unknown> = { "changes outside": () => outside("C"), "is closed": () => leave("C") };
+  const cases = Object.keys(between).flatMap((what) => Object.keys(ways).map((how) => [what, how]));
+  /** Press `press` on every page until nothing more happens. A cut block may be on no page only until the next steps. */
+  async function drain(press: () => unknown, label: string): Promise<void> {
+    for (let i = 0; i < 24; i++) { route = NAMES[i % 4]; press(); await transferred(); expect(pagesOf(label).length).toBeLessThan(2); }
+    expect(pagesOf(label)).toHaveLength(1);
+  }
+  it.each(cases)("a cut block comes back or stays pasted: %s between, whose other page %s after the paste", async (what, how) => {
+    await cutOnly("a2");
+    await between[what]();
+    await pasteAfter("b4");
+    await ways[how]();
+    for (const press of [undo, redo, undo]) await drain(press, "a2");
+  });
+
+  it.each(cases)("the same with %s, whose other page %s before the paste", async (what, how) => {
+    await cutOnly("a2");
+    await between[what]();
+    await ways[how]();
+    await pasteAfter("b4");
+    expect(pagesOf("a2")).toEqual(["B"]);
+    for (const press of [undo, redo, undo]) await drain(press, "a2");
+  });
+
+  it.each(cases)("the same for Redo, with %s, whose other page %s after the Undo", async (what, how) => {
+    await cutOnly("a2");
+    await between[what]();
+    await pasteAfter("b4");
+    for (let i = 0; i < 12; i++) { route = NAMES[i % 4]; undo(); await transferred(); }
+    expect(pagesOf("a2")).toEqual(["A"]);
+    await ways[how]();
+    for (const press of [redo, undo, redo]) await drain(press, "a2");
+  });
+
+  it("a paste stays when its cut is older than the history reaches", async () => {
+    await cutOnly("a2");
+    await pasteAfter("b4");
+    for (let i = 0; i < 199; i++) (i % 2 ? outdentBlock : indentBlock)(key("d4"), 0);
+    for (const name of ["D", "B"]) { route = name; for (let i = 0; i < 200; i++) undo(); }
+    expect(pagesOf("a2")).toEqual(["B"]);
+    expect(told()).toBe(true);
+  });
+
+  it("a paste redone after its cut's step was dropped stays", async () => {
+    await cutPaste("a2", "b4");
+    route = "B";
+    undo();
+    await outside("A");
+    redo();
+    expect(undo()).toBe(false);
+    expect(pagesOf("a2")).toEqual(["B"]);
+    expect(told()).toBe(true);
+  });
+
+  it("a cut is not undone while its paste is on a page that was closed", async () => {
+    await cutPaste("a2", "b4");
+    await leave("B");
+    const before = all();
+    route = "A";
+    expect(undo()).toBe(false);
+    expect(told()).toBe(true);
+    await pressAll(() => expect(all()).toEqual(before));
+  });
+
+  it("a cut is not redone once its undone paste was dropped", async () => {
+    await cutPaste("a2", "b4");
+    route = "B"; undo();
+    await outside("B");
+    route = "A"; undo(); redo();
+    expect(pagesOf("a2")).toEqual(["A"]);
+    expect(told()).toBe(true);
+  });
+
+  it("a cut whose undone paste gave way to a new edit is redone as before", async () => {
+    await cutPaste("a2", "b4");
+    route = "B"; undo();
+    setRaw(key("b1"), "TODO b1 typed");
+    undo();
+    route = "A"; undo();
+    expect(pagesOf("a2")).toEqual(["A"]);
+    redo();
+    expect(pagesOf("a2")).toEqual([]);
+    undo();
+    expect(pagesOf("a2")).toEqual(["A"]);
+    expect(told()).toBe(false);
+  });
+
+  it("only the steps a dropped one touched go: the cut under it can still be undone", async () => {
+    await cutOnly("a2");
+    await move("b2", "c4");
+    await pasteAfter("b4");
+    await outside("C");
+    route = "B"; expect(undo()).toBe(true);
+    route = "A"; expect(undo()).toBe(true);
+    expect(shown("A")).toEqual(["TODO a1", "  a5", "a2", "a3", "a4"]);
+    expect([pagesOf("a2"), pagesOf("b2")]).toEqual([["A"], ["C"]]);
+  });
+
   it("steps on pages no dropped step touched stay, and so do newer ones", async () => {
     setRaw(key("c1"), "c1 typed");
     setRaw(key("d1"), "d1 typed");
@@ -320,22 +429,24 @@ const random = (seed: number) => () => { // mulberry32
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
 it("random edits, moves, saves, outside changes, closings, undos and redos leave each block on one page", async () => {
-  const count = { undo: 0, redo: 0, told: 0, moved: 0 };
+  const count = { undo: 0, redo: 0, told: 0, moved: 0, back: 0 };
   for (let seed = 1; seed <= SEEDS; seed++) {
     if (seed > 1) { stop(); await start(); }
     const next = random(seed), below = (n: number) => Math.floor(next() * n), log: string[] = [];
     if (seed % 3 === 0) toggleUndoRedoMode();
     const names = NAMES.slice(0, 3);
-    const labels = () => names.flatMap((name) => shown(name)).map((line) => line.trim().split(" ").find((word) => word !== "TODO")!).filter(Boolean);
+    const labels = () => names.flatMap((name) => shown(name)).map((line) => line.trim().split(" ").find((word) => !/^[A-Z]+$/.test(word))!).filter(Boolean);
     const excused = new Set<string>(); // deleted by the user or removed outside
     const cut = new Set<string>(); // on no page between the cut's step and the paste's
+    const paired = new Set<string>(); // cut and pasted as the same block
     const remade = new Set<string>(); // brought back by Redo, whose steps have no tag
-    let made = 0;
+    let made = 0, pasted = false;
     for (let step = 0; step < STEPS; step++) {
       route = names[below(3)];
       names.forEach(open);
       const live = labels(), some = () => live[below(live.length)], label = some(), other = some();
-      const before = new Set(live), dice = below(20);
+      const before = new Set(live), dice = pasted ? 14 : below(20); // a paste is undone at once: most of what can go wrong is under it
+      pasted = false;
       const at = `seed ${seed}: ${log.join("; ")}`;
       if (dice < 2) { log.push(`type ${label}`); setRaw(key(label), `${doc.byId[key(label)].raw} t${step}`); }
       else if (dice < 3) { log.push(`indent ${label}`); indentBlock(key(label), 0); }
@@ -357,8 +468,19 @@ it("random edits, moves, saves, outside changes, closings, undos and redos leave
         await copyBlockOutline("cut", label, buildClipboardPayload([id])!);
         deleteBlock(id);
         for (const gone of before) if (!labels().includes(gone)) cut.add(gone);
+        // Another step, over two pages, and one of the three pages changing or closing before the paste or after it.
+        const [one, two] = [some(), some()].map((each) => labels().includes(each) ? each : null), late = next() < 0.5;
+        const disturb = async () => { const name = names[below(3)]; log.push(`disturb ${name}`); if (next() < 0.5) await outside(name, `o${++made}`, next() < 0.5); else await leave(name); };
+        if (one && two && next() < 0.7) {
+          log.push(`between: ${one}, ${two}`);
+          if (next() < 0.5) await move(one, two); else cycleTasks([key(one), key(two)]);
+          if (!late) { await disturb(); names.forEach(open); }
+        }
         const target = labels().includes(other) ? other : names.map(shown).find((lines) => lines.length)?.[0].trim().split(" ").pop();
         if (target) await pasteClipboardPayload(key(target), peekClipboardPayload()!);
+        if (doc.byId[id]) paired.add(label); else paired.delete(label); // else it was pasted as a copy
+        if (late) await disturb();
+        pasted = true;
         for (const gone of cut) if (!labels().includes(gone)) excused.add(gone);
       }
       else if (dice < 10) { log.push(`move ${label} after ${other}`); if (await move(label, other)) count.moved++; }
@@ -384,9 +506,20 @@ it("random edits, moves, saves, outside changes, closings, undos and redos leave
         if (!back) for (const each of now) if (!before.has(each)) remade.add(each);
         for (const gone of before) if (!now.includes(gone)) expect(tag === `make ${gone}` || back && tag === null && remade.has(gone) || cut.has(gone) && (!back || tag === "clipboard-paste") || excused.has(gone), `${gone} is lost. ${at}; ${log.at(-1)}`).toBe(true);
       }
+      // What an undone paste took away comes back by pressing Undo on.
+      const taken = [...before].find((each) => paired.has(each) && log.at(-1)!.startsWith("undo on") && !excused.has(each) && !labels().includes(each));
+      if (taken) {
+        const pageOnly = historyPageOnlyMode();
+        if (pageOnly) toggleUndoRedoMode();
+        for (let i = 0; i < 40 && !labels().includes(taken); i++) { undo(); await transferred(); }
+        if (pageOnly) toggleUndoRedoMode();
+        expect(labels(), `${taken} does not come back. ${at}; ${log.at(-1)}`).toContain(taken);
+        count.back++;
+      }
       const now = labels();
       expect(now.filter((each, i) => now.indexOf(each) !== i), `doubled. ${at}; ${log.at(-1)}`).toEqual([]);
     }
   }
   expect(Math.min(count.undo, count.redo, count.moved, count.told), JSON.stringify(count)).toBeGreaterThan(SEEDS / 4);
+  expect(count.back).toBeGreaterThan(0);
 });

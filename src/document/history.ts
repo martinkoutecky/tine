@@ -33,8 +33,9 @@ interface SnapEntry {
   instances: Record<string, number>;
   /** Identity-bearing clipboard paste whose redo must fail on a live conflict. */
   preservedIds?: string[];
-  /** Shared by a cut and the paste that took its blocks: together they are one move (`pairWithCut`). */
-  move?: object;
+  /** This step cut blocks that a paste took, or is that paste: two halves of one move (`pairWithCut`).
+   *  `lost`: a half was dropped from the history. */
+  move?: { half: "cut" | "paste"; pair: { lost?: true } };
   /** The `pushUndo` tag, so a caller can ask whether Undo would take back ITS change. */
   tag?: string;
 }
@@ -56,6 +57,7 @@ interface RawEntry {
 }
 type UndoEntry = SnapEntry | RawEntry;
 const tagOf = (entry: UndoEntry | undefined): string | null => (entry && "tag" in entry ? entry.tag ?? null : null);
+const moveOf = (entry: UndoEntry) => (entry.kind === "snap" ? entry.move : undefined);
 const undoStack: UndoEntry[] = [];
 let redoStack: UndoEntry[] = [];
 /** The pages whose steps were discarded from each stack, so that a press that finds none can say why. */
@@ -175,30 +177,42 @@ function historyIndex(stack: UndoEntry[]): number {
  *  it would mark the page dirty and let autosave overwrite the external version —
  *  or, for a forgotten/deleted page, resurrect the file. */
 export function invalidateUndoForPage(name: string) {
-  dropSteps(undoStack, undoStack.length - 1, [name], undoDiscarded);
-  dropSteps(redoStack, redoStack.length - 1, [name], redoDiscarded);
+  const touches = (e: UndoEntry) => entryTouchesPage(e, name);
+  dropSteps(undoStack, touches, undoDiscarded);
+  dropSteps(redoStack, touches, redoDiscarded);
   lastUndoTag = null; // don't coalesce a later edit onto a now-dropped entry
   bumpHistory();
 }
 
-/** The steps of `stack` that go only together with `e`: itself, and the other half of its cut and paste. */
-const together = (e: UndoEntry, stack: readonly UndoEntry[]): UndoEntry[] =>
-  e.kind === "snap" && e.move ? stack.filter((other) => other.kind === "snap" && other.move === e.move) : [e];
-
-/** From `stack[from]` down, drop each step that touches `pages` or a page of a
- *  step dropped on the way. A step restores its pages whole, as they were before
+/** Drop the steps of `stack` that are `gone`, and each older one that touches a
+ *  page of a step dropped on the way. A step restores its pages whole, as they were before
  *  every step above it: with one of those gone it would take back what that step
  *  did to a page they share, and leave its other pages, so a moved block would be
  *  on no page or on two. A step is never applied to some of its pages only.
- *  O(steps), and for each half of a cut and paste O(steps) more. */
-function dropSteps(stack: UndoEntry[], from: number, pages: readonly string[], discarded: Set<string>): void {
-  const touched = new Set(pages);
-  for (let i = from; i >= 0; i--) {
-    const steps = together(stack[i], stack);
-    if (!steps.some((e) => [...touched].some((name) => entryTouchesPage(e, name)))) continue;
-    for (const e of steps) for (const name of e.kind === "raw" ? [e.page] : e.dirty) { touched.add(name); discarded.add(name); }
+ *  The upper half of a cut and paste takes the lower one along, which would put the
+ *  blocks back a second time; an upper half left alone is refused at its press
+ *  (`losesBlocks`). O(steps). */
+function dropSteps(stack: UndoEntry[], gone: (e: UndoEntry) => boolean, discarded: Set<string>): void {
+  const touched = new Set<string>(), pairs = new Set<object>();
+  for (let i = stack.length - 1; i >= 0; i--) {
+    const e = stack[i], pair = moveOf(e)?.pair;
+    if (!gone(e) && !(pair && pairs.has(pair)) && ![...touched].some((name) => entryTouchesPage(e, name))) continue;
+    for (const name of e.kind === "raw" ? [e.page] : e.dirty) { touched.add(name); discarded.add(name); }
+    if (pair) { pairs.add(pair); pair.lost = true; }
     stack.splice(i, 1);
   }
+}
+
+/** Would `e` take the blocks of a cut and paste off their page (the paste undone, the
+ *  cut redone) with no step under it (it is `stack[at]`) that will put them on the other one?
+ *  That step may be gone, or go when a stale step above it is met. A cut whose
+ *  undone paste gave way to a new edit is a plain deletion. O(1) for any other step. */
+function losesBlocks(e: UndoEntry, stack: readonly UndoEntry[], at: number, direction: "undo" | "redo"): boolean {
+  const move = moveOf(e);
+  if (!move || (move.half === "paste") !== (direction === "undo")) return false;
+  const older = stack.slice(0, at);
+  dropSteps(older, (step) => staleInstances(step).length > 0, new Set());
+  return !older.some((step) => moveOf(step)?.pair === move.pair) && (direction === "undo" || !!move.pair.lost);
 }
 
 /** Before installing a reshape of our own submission, make the first inverse
@@ -332,15 +346,12 @@ function recordUndo(entry: UndoEntry, tag: string) {
 }
 
 /** The step just recorded pasted the block `key` of a cut: with the cut's step it moves blocks between pages.
- *  O(steps). */
+ *  The cut's step may be gone already; the paste can then not be undone (`losesBlocks`). O(steps). */
 export function pairWithCut(key: string): void {
-  const paste = undoStack[undoStack.length - 1];
-  for (let i = undoStack.length - 2; i >= 0; i--) {
-    const cut = undoStack[i];
-    if (cut.kind !== "snap" || !Object.hasOwn(cut.nodes, key)) continue;
-    if (paste.kind === "snap") paste.move = cut.move = {};
-    return;
-  }
+  const paste = undoStack[undoStack.length - 1], pair = {};
+  const cut = undoStack.slice(0, -1).reverse().find((e) => e.kind === "snap" && Object.hasOwn(e.nodes, key));
+  if (paste.kind === "snap") paste.move = { half: "paste", pair };
+  if (cut?.kind === "snap") cut.move = { half: "cut", pair };
 }
 
 export function captureTransferRollback(pages: string[]): () => void {
@@ -528,8 +539,9 @@ function transferOrder(entry: UndoEntry, inverse: UndoEntry): (readonly [string,
 /** Undo the selected global or page-scoped entry, restore its UI context and
  *  schedule affected pages for save. O(blocks of those pages). Returns false if
  *  empty, a graph rewrite is frozen, or the entry was recorded against a page
- *  instance that is gone (evicted, reloaded, rebound, forgotten): that page's
- *  history is then dropped with an info toast instead of replayed (GH #305).
+ *  instance that is gone (evicted, reloaded, rebound, forgotten), or would lose
+ *  the blocks of a cut and paste (`losesBlocks`): it is then dropped, with the
+ *  steps that rest on it and an info toast, instead of replayed (GH #305).
  *  The same toast answers a press that finds no step because they were dropped. */
 export function undo(): boolean { return replay("undo"); }
 
@@ -556,16 +568,18 @@ function replay(direction: "undo" | "redo"): boolean {
   if (chosen.context.editor && prepareEditEntry() !== "same") return false;
   const stack = currentStack();
   if (untrack(historyRev) !== rev || stack[i] !== chosen || historyIndex(stack) !== i) return false;
-  const steps = together(chosen, stack);
-  let stale = steps.flatMap(staleInstances);
-  if (!stale.length) {
+  const pair = moveOf(chosen)?.pair;
+  // The other half of a cut and paste counts too: on a closed page it holds the blocks where `heldElsewhere` cannot see them.
+  let refused = stack.some((e) => (e === chosen || pair && moveOf(e)?.pair === pair) && staleInstances(e).length > 0)
+    || losesBlocks(chosen, stack, i, direction);
+  if (!refused) {
     const elsewhere = heldElsewhere(chosen), page = waitsFor(chosen, stack.slice(i + 1), elsewhere);
     if (page !== null) { pushToast(msg("history-newer-step-on-another-page", { page, direction }), "info"); return false; }
-    if (elsewhere !== null) stale = Object.keys(chosen.instances);
+    refused = elsewhere !== null;
   }
   // Silence would read as "undo did nothing", which is how this class of bug hides.
-  if (stale.length) {
-    dropSteps(stack, Math.max(...steps.map((e) => stack.indexOf(e))), stale, discarded());
+  if (refused) {
+    dropSteps(stack, (e) => e === chosen, discarded());
     lastUndoTag = null;
     bumpHistory();
     tellDiscarded();
