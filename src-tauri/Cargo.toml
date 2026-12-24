@@ -125,11 +125,14 @@ tine-ios-native-integrations = { path = "ios-native-integrations" }
 [target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
 signal-hook-registry = "=1.4.8"
 
-# The Close Window menu item sends `performClose:` itself (src/paste_menu.rs).
-# Both are already in Cargo.lock through tauri, at these versions.
+# The Close Window menu item sends `performClose:` itself (src/paste_menu.rs);
+# PDF export opens the print sheet through a WKWebView (src/print_document.rs).
+# All are already in Cargo.lock through tauri, at these versions.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6.4"
-objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSApplication", "NSResponder"] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSApplication", "NSResponder", "NSView", "NSWindow", "NSPrintInfo", "NSPrintOperation", "objc2-core-foundation"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSGeometry", "NSObject", "NSString", "NSZone", "objc2-core-foundation"] }
+objc2-web-kit = { version = "0.3.2", default-features = false, features = ["std", "objc2-app-kit", "objc2-core-foundation", "WKNavigation", "WKWebView", "WKWebViewConfiguration", "WKWebpagePreferences", "WKWebsiteDataStore"] }
 
 # Quick share's GitHub transport (DESIGN §3.3) on Linux, macOS, Android and
 # iOS: rustls with the platform verifier and the ring provider, the updater's

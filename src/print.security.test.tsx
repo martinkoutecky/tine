@@ -64,6 +64,28 @@ describe("print document privilege boundary", () => {
     } finally { vi.restoreAllMocks(); }
   });
 
+  it("says so when the frame fails to load or never gets to print", async () => {
+    setToasts([]);
+    vi.spyOn(documentStore, "flushAll").mockResolvedValue(true);
+    vi.spyOn(backend(), "pagePrintHtml").mockResolvedValue("<html><body></body></html>");
+    const frame = () => document.querySelector<HTMLIFrameElement>('iframe[aria-hidden="true"]');
+    try {
+      await exportPagePdf("Broken");
+      frame()!.onload = null;
+      frame()!.onerror!(new Event("error"));
+      expect(toasts().map((toast) => toast.message)).toEqual(["Print failed"]);
+      expect(frame()).toBeNull();
+
+      setToasts([]);
+      vi.useFakeTimers();
+      await exportPagePdf("Stalled");
+      frame()!.onload = null;
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(toasts().map((toast) => toast.message)).toEqual(["Print failed"]);
+      expect(frame()).toBeNull();
+    } finally { vi.useRealTimers(); vi.restoreAllMocks(); setToasts([]); }
+  });
+
   it("graph retirement releases pending preparation and hides a late backend rejection", async () => {
     setToasts([]);
     vi.spyOn(documentStore, "flushAll").mockResolvedValue(true);
