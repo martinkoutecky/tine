@@ -307,12 +307,11 @@ export function mergeWithNext(
   id: string,
   scope: OutlineScope | null = null,
   editingSurface: string | null = null,
-  join?: number,
 ): boolean {
   if (!blockWritable(id)) return false;
   const next = nextVisible(id, scope, "merge");
   if (next === null) return false;
-  return absorbInto(id, next, editingSurface, join);
+  return absorbInto(id, next, editingSurface);
 }
 
 /** The one merge answer for Backspace-at-start and Delete-at-end: the
@@ -322,9 +321,8 @@ export function mergeWithNext(
  *  transfers only when the survivor has none. Two IDs refuse rather than break
  *  references (OG rewrites graph-wide referrers, outside this page-local verb).
  *  Cold/unavailable counts conservatively preserve the absorbed identity. Refuses
- *  (false) across pages and past the outline cap. `join` is the caret in the text of an editor
- *  that stays on the survivor, which may hold rows the kernel's offset leaves out. */
-function absorbInto(survivor: string, absorbed: string, editingSurface: string | null, join?: number): boolean {
+ *  (false) across pages and past the outline cap. */
+function absorbInto(survivor: string, absorbed: string, editingSurface: string | null): boolean {
   const pageName = doc.byId[absorbed].page;
   const id = existingBlockId(doc.byId[absorbed].raw, formatForBlock(absorbed));
   const count = id ? captureReferenceChangeCount([id]) : 0;
@@ -340,7 +338,7 @@ function absorbInto(survivor: string, absorbed: string, editingSurface: string |
   }
   const transferred = change.notices.some((n) => n.kind === "id_transferred");
   const notice = prepareReferenceChangeNotice([absorbed], false, transferred);
-  const enter = change.focus && admitEditing(change.focus.key, join ?? change.focus.editorOffset ?? 0, editingSurface);
+  const enter = change.focus && admitEditing(change.focus.key, change.focus.editorOffset ?? 0, editingSurface);
   if (change.focus && !enter) return false;
   commitOutlineChange(change, notice.tag, [pageName], undefined, enter ?? undefined);
   notice.show();

@@ -32,6 +32,8 @@ interface StructureContext {
   code(): number | null;
   calc(): boolean;
   annotation(): boolean;
+  /** The editor's text holds the block's LOGBOOK ("Edit clock entries"). */
+  logbook: boolean;
   /** The policy that made the editor's text. */
   hide(): HidePolicy;
   viewPrev(): string | null;
@@ -124,6 +126,8 @@ export function cm6Structure(ctx: StructureContext) {
     if (isTabLikeEvent(e) && !isPermittedTabGesture(e)) return false;
     const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
     const s = v.state.selection.main;
+    // An editor open for its clock entries joins no blocks: the key at that edge is used up.
+    if (ctx.logbook && plain && s.empty && (e.key === "Backspace" && s.head === 0 || e.key === "Delete" && s.head === v.state.doc.length)) return true;
     if (e.key === "Enter" || e.key === "Backspace" || e.key === "Delete") {
       const read = () => ({ raw: v.state.doc.toString(), start: s.from, end: s.to });
       if (e.key === "Backspace" && plain && s.empty && v.state.doc.length === 0 && !ctx.annotation()

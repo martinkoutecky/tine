@@ -7,6 +7,8 @@ import "../sheet";
 import { installKeybindings, paletteCommands, runGlobalCommand } from "../actions/keybindings";
 import { ContextMenu } from "../actions/ContextMenu";
 import { initParser } from "../text/parse";
+import { AstBody } from "../render/body";
+import { backend } from "../interface/backend";
 import { isDirty, loadedPage, resetStore, undo, setRaw } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
@@ -189,29 +191,23 @@ describe.each(["md", "org"] as const)("Edit clock entries (%s)", format => {
     expect(everyClock()).toEqual([FIRST, SECOND]);
   });
 
-  it("merging backwards keeps one copy of the history", () => {
-    mount(format);
-    chooseFromMenu();
-    editor().select(0);
-    editor().keydown({ key: "Backspace" });
-    expect(loadedPage("P")!.roots).toEqual(["before"]);
-    expect(everyClock()).toEqual([FIRST, SECOND]);
-    expect(doc.byId.before.raw.match(/:LOGBOOK:/g)).toHaveLength(1);
-  });
-
-  it("merging forwards keeps one copy of the history", () => {
-    loadSingle({ name: "P", kind: "page", title: "P", format, pre_block: null,
-      blocks: [block(ID, raws[format]), block("after", "after")] });
-    root = document.createElement("div");
-    document.body.append(root);
-    dispose = render(() => <><For each={loadedPage("P")?.roots ?? []}>{id => <Block id={id} />}</For><ContextMenu /></>, root);
-    chooseFromMenu();
-    editor().select(editor().value().length);
-    editor().keydown({ key: "Delete" });
-    expect(loadedPage("P")!.roots).toEqual([ID]);
-    expect(everyClock()).toEqual([FIRST, SECOND]);
-    expect(stored().match(/:LOGBOOK:/g)).toHaveLength(1);
-  });
+  it.each([["Backspace", "start", "\nnotes"], ["Delete", "end", "\nnotes"], ["Backspace", "start", ""], ["Delete", "end", ""]])(
+    "%s at its %s joins nothing (block tail %j)", (key, edge, tail) => {
+      const raw = raws[format].replace("\nnotes", tail);
+      loadSingle({ name: "P", kind: "page", title: "P", format, pre_block: null,
+        blocks: [block("before", "before"), block(ID, raw), block("after", "after")] });
+      root = document.createElement("div");
+      document.body.append(root);
+      dispose = render(() => <><For each={loadedPage("P")?.roots ?? []}>{id => <Block id={id} />}</For><ContextMenu /></>, root);
+      chooseFromMenu();
+      const text = editor().value(), at = edge === "start" ? 0 : text.length;
+      editor().select(at);
+      expect(editor().keydown({ key }).defaultPrevented).toBe(true);
+      expect(allRaw()).toEqual(["before", raw, "after"]);
+      expect(editor().value()).toBe(text);
+      expect(editor().selection()).toEqual([at, at]);
+      expect(editingId()).toBe(ID);
+    });
 
   it("indenting keeps the history", () => {
     mount(format);
@@ -255,7 +251,6 @@ describe.each(["md", "org"] as const)("Edit clock entries (%s)", format => {
 });
 
 const tick = () => new Promise<void>(done => setTimeout(done, 0));
-const titled = (format: Format) => raws[format].replace("\nnotes", "\nnotes\nmore notes");
 
 describe.each(["md", "org"] as const)("Edit clock entries on a copy of the block (%s)", format => {
   // Linked References, query results and embeds draw a block on a surface of its own.
@@ -328,27 +323,6 @@ describe.each(["md", "org"] as const)("Edit clock entries on a copy of the block
 });
 
 describe.each(["md", "org"] as const)("Edit clock entries, offsets and other writers (%s)", format => {
-  function mountWithNext(raw: string) {
-    loadSingle({ name: "P", kind: "page", title: "P", format, pre_block: null,
-      blocks: [block(ID, raw), block("after", "after")] });
-    root = document.createElement("div");
-    document.body.append(root);
-    dispose = render(() => <><For each={loadedPage("P")?.roots ?? []}>{id => <Block id={id} />}</For><ContextMenu /></>, root);
-  }
-
-  it("Delete at the end of the notes leaves the caret at the join", async () => {
-    mountWithNext(titled(format));
-    chooseFromMenu();
-    const at = editor().value().length;
-    editor().select(at);
-    editor().keydown({ key: "Delete" });
-    await tick();
-    expect(editor().selection()).toEqual([at, at]);
-    editor().type("!");
-    expect(editor().value()).toBe(`${inSession}\nmore notes!after`);
-    expect(everyClock()).toEqual([FIRST, SECOND]);
-  });
-
   it.each(["while editing", "after leaving"])("Undo %s returns to the clock editor at the same place", async when => {
     mount(format);
     chooseFromMenu();
@@ -361,22 +335,6 @@ describe.each(["md", "org"] as const)("Edit clock entries, offsets and other wri
     expect(stored()).toBe(raws[format]);
     expect(editor().value()).toBe(inSession);
     expect(editor().selection()).toEqual([at + 1, at + 1]); // after the typed digit, as in any editor
-  });
-
-  it("a clock stopped during a composition is kept by the next composed input", async () => {
-    mount(format);
-    chooseFromMenu();
-    const compose = (text: string) => editor().input(editor().value().replace("notes", text), editor().value().length, { isComposing: true });
-    editor().compositionStart();
-    compose("notesk");
-    const stopped = "CLOCK: [2026-10-23 Fri 10:00:00]--[2026-10-23 Fri 11:00:00] =>  01:00:00";
-    setRaw(ID, stored().replace(SECOND, `${SECOND}\n${stopped}`), { timetracking: false });
-    compose("noteska");
-    expect(clockLines()).toEqual([FIRST, SECOND, stopped]);
-    editor().compositionEnd();
-    await tick();
-    expect(clockLines()).toEqual([FIRST, SECOND, stopped]);
-    expect(stored()).toContain("notes");
   });
 
   it.each([":LOGBOOK:", ":END:"])("breaking and repairing %s on a running task starts no clock", line => {
@@ -398,6 +356,116 @@ describe.each(["md", "org"] as const)("Edit clock entries, offsets and other wri
     exit();
     expect(clockLines()).toHaveLength(3);
     expect(stored().match(/:LOGBOOK:/g)).toHaveLength(1);
+  });
+});
+
+// What an input method does for one composed character at the caret.
+function compose(e: EditorDriver, text: string) {
+  const [at] = e.selection();
+  e.input(e.value().slice(0, at) + text + e.value().slice(at), at + text.length, { isComposing: true });
+}
+
+describe.each(["md", "org"] as const)("Edit clock entries during a composition (%s)", format => {
+  const running = "CLOCK: [2026-10-23 Fri 10:00:00]";
+  const doing = raws[format].replace("DONE", "DOING").replace(SECOND, `${SECOND}\n${running}`);
+
+  it.each([["the title", "é🙂"], ["a CLOCK row", "08:10:00"], ["the drawer's last line", "00:10:00\n:END:"], ["the notes", "notes"]])(
+    "composing in %s keeps the editor open", (_where, anchor) => {
+      mount(format);
+      chooseFromMenu();
+      const e = editor();
+      e.select(e.value().indexOf(anchor) + anchor.length);
+      e.compositionStart();
+      compose(e, "k");
+      compose(e, " ");
+      e.compositionEnd();
+      expect(editingId()).toBe(ID);
+      expect(stored()).toBe(raws[format].replace(anchor, `${anchor}k `));
+    });
+
+  it("a checkbox ticked in a block reference keeps both, and later input reaches no CLOCK row", async () => {
+    vi.spyOn(backend(), "resolveBlocks").mockResolvedValue([{ page: "P", kind: "page", blocks: [block(ID, doing)] }]);
+    mount(format, doing);
+    const reference = document.createElement("div");
+    document.body.append(reference);
+    const disposeReference = render(() => <AstBody raw={`((${ID}))`} />, reference);
+    try {
+      const box = await vi.waitFor(() => {
+        const el = reference.querySelector(".block-ref .block-task-checkbox");
+        expect(el).not.toBeNull();
+        return el!;
+      });
+      chooseFromMenu();
+      const e = editor();
+      e.focus();
+      e.select(e.value().indexOf("é🙂") + "é🙂".length);
+      e.compositionStart();
+      compose(e, "k");
+      box.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
+      await vi.waitFor(() => expect(stored().startsWith("DONE")).toBe(true));
+      const ticked = stored();
+      expect(ticked).toContain("é🙂k\n");
+      expect(clockLines()).toHaveLength(3);
+      expect(clockLines()[2]).toContain(`${running}--[`);
+      await tick();
+      compose(e, "a");
+      e.type("z");
+      e.compositionEnd();
+      await tick();
+      expect(stored()).toBe(ticked);
+      expect(editingId()).toBeNull();
+    } finally { disposeReference(); }
+  });
+});
+
+describe.each(["md", "org"] as const)("Keys and menus of other editors (%s)", format => {
+  function mountPage(blocks: BlockDto[]) {
+    loadSingle({ name: "P", kind: "page", title: "P", format, pre_block: null, blocks });
+    root = document.createElement("div");
+    document.body.append(root);
+    dispose = render(() => <><For each={loadedPage("P")?.roots ?? []}>{id => <Block id={id} />}</For><ContextMenu /></>, root);
+  }
+
+  it.each(format === "md" ? ["heading:: true", "collapsed:: true"] : [":PROPERTIES:\n:heading: true\n:END:"])(
+    "Delete after typing %j leaves the caret at the join", async property => {
+      mountPage([block(ID, "title"), block("after", "a long line of the following block")]);
+      startEditing(ID, 0);
+      editor().select("title".length);
+      editor().type(`\n${property}`);
+      editor().keydown({ key: "Delete" });
+      await tick();
+      expect(loadedPage("P")!.roots).toEqual([ID]);
+      editor().type("!");
+      expect(editor().value()).toContain("title!a long line");
+    });
+
+  const code = format === "md" ? "```js\nlet a = 1\n```" : "#+BEGIN_SRC js\nlet a = 1\n#+END_SRC";
+  const menuOfCodeEditor = () => {
+    startEditing(ID, code.indexOf("let"));
+    editor().focus();
+    expect(editor().value()).toBe("let a = 1");
+    editor().contextmenu(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    return [...document.querySelectorAll<HTMLElement>(".ctx-item")];
+  };
+
+  it.each([code, `${code}\n${DRAWER}`])("the first click in the menu of a focused code block acts (%#)", raw => {
+    mountPage([block(ID, raw)]);
+    const item = menuOfCodeEditor().find(el => el.textContent?.trim() === "Insert block above")!;
+    expect(item).toBeDefined();
+    item.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+    vi.spyOn(document, "hasFocus").mockReturnValue(true); // the window keeps the focus, the editor loses it
+    editor().blur(); // the press takes the focus, which ends the edit, before the click
+    expect(editingId()).toBeNull();
+    expect(item.isConnected).toBe(true);
+    item.click();
+    expect(loadedPage("P")!.roots).toHaveLength(2);
+  });
+
+  it("the palette offers the command from a focused code block", () => {
+    mountPage([block(ID, `${code}\n${DRAWER}`)]);
+    startEditing(ID, 0);
+    paletteCommands().find(c => c.label === LABEL)!.run();
+    expect(editor().value()).toContain(FIRST);
   });
 });
 

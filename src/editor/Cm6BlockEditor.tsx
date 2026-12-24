@@ -111,12 +111,17 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
   };
   const syncView = (ended = false) => {
     // Redrawing under an open composition resets the keyboard: typing calls this when it ended. Undo and redo do not wait.
-    // An editor holding the LOGBOOK redraws even so: a clock started or stopped elsewhere would be
-    // written back over by the next composed input.
-    if (!view || updating || !current() || typing.active() && !clockHide && !ended && !historyReplaying() || edit.recovery.held()) return;
+    // An editor holding the LOGBOOK cannot wait, or the next composed input would write its old CLOCK rows
+    // back: it takes the new text and closes, so that nothing typed afterwards lands in a row it moved to.
+    const composing = typing.active() && !ended && !historyReplaying();
+    if (!view || updating || !current() || composing && !clockHide || edit.recovery.held()) return;
     codeView.redrawn();
     const text = shown().replace(/\r\n?/g, "\n"), before = view.state.doc.toString(), s = view.state.selection.main;
-    if (text !== before) showText(view, text, offsetThroughRewrite(before, text, s.anchor), offsetThroughRewrite(before, text, s.head));
+    if (text !== before) {
+      showText(view, text, offsetThroughRewrite(before, text, s.anchor), offsetThroughRewrite(before, text, s.head));
+      // After the write that brought the text: closing unmounts the editor.
+      if (composing) queueMicrotask(() => { if (current()) endEdit("external-reload"); });
+    }
     view.contentDOM.classList.toggle("code-edit", codeEditing());
   };
   const editMixedContext = (event: MouseEvent, side: "before" | "after") => {
@@ -132,7 +137,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
   const embedExit = useContext(EmbedNavExitContext);
   const gridCell = !!cell && cellHost().editsLikeOutline(cell);
   const scope = gridCell ? cellHost().gridOutlineScope(cell!) : props.scope;
-  const structure = cm6Structure({ ...props, scope, cell, format, current, composing: () => typing.active(), commit, stage, deleteSelection, embedExit, code: () => code()?.open.length ?? null, calc: isCalc,
+  const structure = cm6Structure({ ...props, scope, cell, format, current, composing: () => typing.active(), logbook: !!clockHide, commit, stage, deleteSelection, embedExit, code: () => code()?.open.length ?? null, calc: isCalc,
     view: () => view, capture: !!capture, edit: edit => formatting.apply(edit), closeCompletion: () => completion.close(),
     writers: structuralWriters({ records: !!cell && !gridCell }),
     annotation: () => annotationInfo(propertySession.facets(source(), format).properties) !== null,
@@ -387,7 +392,8 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
           contextmenu: (event, v) => {
             if (!codeEditing() || touchPrimary() || !v.state.selection.main.empty) return false;
             event.preventDefault(); event.stopPropagation();
-            openContextMenu(event.clientX, event.clientY, props.id);
+            // No copy named: the press on a menu row ends this edit, so "Edit clock entries" is the palette's here.
+            openContextMenu(event.clientX, event.clientY, props.id, null);
             return true;
           },
           // CM defaults to copying/cutting a whole line without a selection.

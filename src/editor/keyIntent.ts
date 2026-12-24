@@ -189,7 +189,7 @@ export function outlineKeyIntent(e: KeyboardEvent, read: () => KeyBuffer, ctx: O
   const nextRaw = node(next)?.raw ?? "";
   if (isAnnotationBlock(nextRaw, format) || calcSource(nextRaw) !== null) return false;
   ctx.flushDomDraft?.(raw);
-  if (!writers.mergeWithNext(id, scope, surface, start)) return false;
+  if (!writers.mergeWithNext(id, scope, surface)) return false;
   ctx.caret(start, true);
   return true;
 }
