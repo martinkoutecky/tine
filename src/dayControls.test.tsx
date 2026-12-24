@@ -104,10 +104,12 @@ it("two captures before the day exists give one template and both texts in order
   expect(texts(TODAY)).toEqual(["## One", "## Two", "first", "second"]);
 });
 
-it("a capture typed with today's date as its title gets the template too", async () => {
-  const { texts } = await graph(templated());
+it("a capture titled with today's date is saved at once, without waiting for the template", async () => {
+  const { reads, texts } = await graph(templated());
+  const held = heldTemplates(reads);
   expect(await captureToPage("Nov 9th, 2026", "- titled")).toBe(true);
-  expect(texts(TODAY)).toEqual(["## One", "## Two", "titled"]);
+  expect(texts(TODAY)).toEqual(["titled"]);
+  held.release();
 });
 
 it("a typed title that another page holds as an alias keeps going to that page", async () => {
@@ -252,20 +254,6 @@ it("tine://capture opens today before the template is there, and the caret follo
   const roots = loadedPage("Nov 9th, 2026")!.roots;
   expect(roots.map((id) => doc.byId[id].raw)).toEqual(["## One", "## Two", ""]);
   expect(editingId()).toBe(roots[2]);
-});
-
-it("a titled capture goes to the page its title meant when it was sent", async () => {
-  const { reads, texts } = await graph(templated({ [WORK]: "- work\n" }));
-  const held = heldTemplates(reads);
-  const sending = captureToPage("Nov 9th, 2026", "- titled");
-  await held.asked();
-  // A sync gives the written name to another page while the template is read.
-  const answer = vi.mocked(backend().getPage).getMockImplementation()!;
-  vi.mocked(backend().getPage).mockImplementation((name, kind) => answer(name === "Nov 9th, 2026" ? "Work" : name, kind));
-  held.release();
-  expect(await sending).toBe(true);
-  expect(texts(TODAY)).toEqual(["## One", "## Two", "titled"]);
-  expect(texts(WORK)).toEqual(["work"]);
 });
 
 it.each([

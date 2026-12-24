@@ -1,4 +1,4 @@
-import { localDayKey, parseJournalTitle } from "../../journal";
+import { localDayKey } from "../../journal";
 import { operation, type CaptureCommand } from "../../names";
 import { fitsUnderDepthCap, parseOutline, type OutlineNode } from "../../text";
 import { type Format } from "../../types";
@@ -103,15 +103,8 @@ export async function captureToPage(
   const name = title.trim();
   if (!name) return false;
   const nodes = parseOutline(markdown);
-  let admitted: AdmittedPage | null = null;
-  return captureOutlineInto(async owner => admitted = await admitCaptureCommand(operation("capture-typed", name), owner),
-    shape ? shape(nodes) : nodes, (ids, page) => inserted?.(page, ids), async () => {
-      // A title that reached today's page gets the daily template first; an alias of the date reached another page.
-      // The title is not looked up again: the capture stays with the page it reached.
-      const date = parseJournalTitle(admitted!.name), today = localDayKey();
-      if (date && localDayKey(date) === today) await templateBeforeCapture(today);
-      return true;
-    });
+  return captureOutlineInto(owner => admitCaptureCommand(operation("capture-typed", name), owner),
+    shape ? shape(nodes) : nodes, (ids, page) => inserted?.(page, ids));
 }
 
 /** Append ONE query block (`query` macro text plus its `key:: value` properties,
