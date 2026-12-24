@@ -1062,6 +1062,73 @@ fn stale_same_bytes_draft_does_not_report_a_new_conflict_before_refresh() {
     }
 }
 
+/// The refused move is answered once however its record's cleanup ends and
+/// whatever is applied then: typed text is not dropped, and the graph can be
+/// switched.
+#[test]
+fn a_refused_move_is_answered_once_and_drops_no_later_input() {
+    for (failures, step) in (3..=8).flat_map(|n| [10, 70, 100, 1000].map(|step| (n, step))) {
+        let case = format!("{failures} failures, a poll each {step} ms");
+        let mut p = timed();
+        p.with_host(|h| {
+            open(h, "a.md");
+            open(h, "b.md");
+        });
+        p.host
+            .fs
+            .inject(Phase::DraftSync, vec![Fault::Before; failures]);
+        p.with_host(|h| {
+            let kind = RequestKind::Move {
+                receiver: "b.md".into(),
+                source_text: text("source"),
+                receiver_text: text("target"),
+                source_version: h.pages["a.md"].version,
+                receiver_version: h.pages["b.md"].version,
+            };
+            assert_eq!(send(h, "a.md", kind), Disposition::Pending);
+        });
+        let id = p.host.last_admitted;
+        let (mut answers, mut typed, mut now) = (0, 0, 0);
+        for _ in 0..3000 {
+            // The cleanup's last retries are 30 s apart.
+            now += if typed < 40 { step } else { 1000 };
+            time(&p, now);
+            poll(&mut p);
+            answers += (p.take_events().iter())
+                .filter(|event| matches!(event, Event::Answer { answer, .. } if answer.id == id))
+                .count();
+            // Typed one after the other while the cleanup goes on.
+            if answers > 0 && typed < 40 && p.host.last_applied == p.host.last_admitted {
+                typed += 1;
+                p.with_host(|h| {
+                    let request = Request {
+                        id: h.last_admitted + 1,
+                        generation: h.generation,
+                        page: "a.md".into(),
+                        kind: RequestKind::Submit {
+                            bytes: text(&format!("typed {typed}")),
+                            version: h.pages["a.md"].version,
+                            resolve: None,
+                        },
+                    };
+                    assert_eq!(h.admit(request), Disposition::Applied);
+                });
+            }
+        }
+        assert_eq!(answers, 2, "{case}: once for each of the move's pages");
+        assert!(p.host.worker.is_none(), "{case}");
+        assert_eq!(typed, 40, "{case}: a request was never finished");
+        assert_eq!(p.host.pages["a.md"].buf, text("typed 40"), "{case}");
+        assert_eq!(p.host.pages["b.md"].buf, text("B"), "{case}");
+        for key in ["a.md", "b.md"] {
+            p.host.receive(key);
+        }
+        let last = p.host.last_admitted;
+        assert_eq!(p.host.switch_ready(last), Disposition::Applied, "{case}");
+        assert_eq!(p.host.switch_finish(), Disposition::Applied, "{case}");
+    }
+}
+
 #[test]
 fn a_move_whose_record_cannot_be_cleared_fails_and_input_goes_on() {
     let mut p = timed();

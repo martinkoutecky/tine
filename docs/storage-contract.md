@@ -1977,6 +1977,12 @@ files do, and hold when the recovery folder takes no more writes:
   becomes unknown. The date is the later of the file's modification time and its
   creation time where the system keeps one, so a file another program replaced
   counts as later even when it kept an older modification time.
+- *A page that had no file* has no date once its file is gone: it was never
+  saved, or it was saved and then deleted or renamed elsewhere. So a record made
+  of such a page before any save of it failed says that its base is unknown, not
+  that there was no file, and a start that finds no file offers its text as a
+  conflict and writes nothing. A record made after a failed save, or by a rename,
+  a delete or a move, keeps "there was no file" and is saved without a question.
 
 So no save and no input waits for a record to be removed, or for one that cannot
 be made. While the newest record of a page holds another text than the page, or
@@ -1988,7 +1994,9 @@ back by a rename. What is left of a draft write after its outcome is certain
 (removing vehicles, retrying their sync, copying a retired operation's other
 records) holds up only other draft writes, never a save or input. What needs a
 record of its own fails or waits instead: a block moved between pages is refused
-once the cleanup has failed three times, and newer text on a renamed page's old
+while an earlier cleanup has failed three times, and when its own record failed
+and cannot be cleared either (the draft worker that holds the move is the only
+one that answers it, once); and newer text on a renamed page's old
 name waits while its rename's record is being replaced. There is no
 lasting slow mode, and an ordinary save (no record, no slow step) keeps its two
 fsyncs and gains no file access. While one disk step is itself blocked nothing
@@ -2004,7 +2012,9 @@ if nothing was saved since. Proof `page_host/binding_crash_tests.rs`
 `a_recovery_copy_older_than_the_page_is_not_offered`,
 `a_page_saves_while_the_recovery_folder_cannot_be_synced`,
 `a_page_saves_while_an_older_recovery_copy_cannot_be_removed`;
-`page_host/binding_older_record_tests.rs`; `page_host/binding_attack_tests.rs`
+`page_host/binding_older_record_tests.rs`; `page_host/progress_tests.rs`
+`a_refused_move_is_answered_once_and_drops_no_later_input`;
+`page_host/binding_attack_tests.rs`
 `a_page_with_a_record_still_saves_when_records_cannot_be_written`.
 
 `page_drafts_retry` re-probes draft I/O in the running host, keeping the

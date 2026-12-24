@@ -105,6 +105,7 @@ fn crash_worker() {
             let version = type_into(&live, PAGE, MINE);
             live.submit(PAGE, LATER, version, None).unwrap();
         }
+        "create-waiting" => older::type_new_behind_a_slow_save(&live),
         // The page's own save keeps failing, so the host drafts it.
         "draft" => {
             live.faults(Phase::PageTemp, 10_000);

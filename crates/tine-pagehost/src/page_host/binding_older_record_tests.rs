@@ -50,6 +50,15 @@ fn break_records(live: &Live, fault: &str) {
     }
 }
 
+pub(super) fn type_new_behind_a_slow_save(live: &Live) {
+    live.host.driver.shared.with_state_for_tests(|state| {
+        let delays = &mut state.progress.host.fs.delays;
+        delays.insert(Phase::PageTemp, Duration::from_millis(1500));
+    });
+    type_into(live, PAGE, MINE);
+    type_into(live, NEW_PAGE, MINE);
+}
+
 /// The worker's part (`crash_worker`): type, one failed save and its record,
 /// then `after`, and the process ends without any cleanup.
 pub(super) fn worker(live: &Live, action: &str, fault: &str) {
@@ -76,6 +85,21 @@ pub(super) fn worker(live: &Live, action: &str, fault: &str) {
             until("the page is renamed", || !live.root.join(OLD).exists());
             type_into(live, OLD, "- old\n");
             live.until_disk(OLD, "- old\n");
+            std::process::abort();
+        }
+        // A new page typed while another page's save is slow, saved, and its
+        // record cannot be removed.
+        "older-new" => {
+            break_records(live, fault);
+            type_new_behind_a_slow_save(live);
+            live.until_disk(NEW_PAGE, MINE);
+            until("the new page is saved", || {
+                live.host.driver.shared.with_state_for_tests(|state| {
+                    let host = &state.progress.host;
+                    host.pages.get(NEW_PAGE).is_none_or(Page::clean)
+                })
+            });
+            assert!(!records(live).is_empty());
             std::process::abort();
         }
         _ => {
@@ -223,4 +247,67 @@ fn a_changed_date_asks_and_an_unchanged_page_does_not() {
     assert!(asks_after(|page| date(page, SystemTime::now() + hours(3))));
     // Written in place with an old date: nothing tells it from no change.
     assert!(!asks_after(|page| date(page, SystemTime::now() - hours(3))));
+}
+
+/// What `dir`'s start says of the new page: offered or not, and never
+/// written while nobody answers. Its live host.
+fn asks_for_the_new_page(dir: tempfile::TempDir, asks: bool) -> Live {
+    let live = attack::start(dir);
+    let unsaved: Vec<_> = (live.host.draft_status().unsaved.into_iter())
+        .map(|page| (page.path, page.conflict))
+        .filter(|(path, _)| path == NEW_PAGE)
+        .collect();
+    let expected = asks.then(|| (NEW_PAGE.to_string(), true));
+    assert_eq!(unsaved, Vec::from_iter(expected));
+    live
+}
+
+/// A new page was saved, its record stayed behind, and another device deleted
+/// or renamed the page: it does not come back by itself.
+#[test]
+fn a_new_page_deleted_or_renamed_elsewhere_does_not_come_back() {
+    for renamed in [false, true] {
+        let dir = attack::dead("older-new:unlink");
+        let pages = dir.path().join("graph/pages");
+        if renamed {
+            fs::rename(pages.join("Bar.md"), pages.join("Better name.md")).unwrap();
+        } else {
+            fs::remove_file(pages.join("Bar.md")).unwrap();
+        }
+        let live = asks_for_the_new_page(dir, true);
+        assert!(!live.root.join(NEW_PAGE).exists(), "renamed: {renamed}");
+        live.host.stop();
+    }
+    // Still there, it has the text: nothing to ask.
+    let live = asks_for_the_new_page(attack::dead("older-new:unlink"), false);
+    assert_eq!(live.disk(NEW_PAGE), MINE);
+    live.host.stop();
+}
+
+/// Killed before the new page was ever saved: the text is offered, also at
+/// the start after a second kill, and kept once the user says so.
+#[test]
+fn a_new_page_that_was_never_saved_keeps_its_text() {
+    let dir = attack::dead("create-waiting:PageTemp#1");
+    assert!(!dir.path().join("graph").join(NEW_PAGE).exists());
+    // The folders as this start leaves them, as a kill now would.
+    let again = tempfile::tempdir().unwrap();
+    let live = asks_for_the_new_page(dir, true);
+    assert!(!live.root.join(NEW_PAGE).exists());
+    for (path, bytes) in files(live._dir.path()) {
+        let to = again.path().join(path);
+        fs::create_dir_all(to.parent().unwrap()).unwrap();
+        fs::write(to, bytes).unwrap();
+    }
+    live.host.stop();
+    let live = asks_for_the_new_page(again, true);
+    let (key, held) = live.open(NEW_PAGE);
+    live.host.driver.shared.with_state_for_tests(|state| {
+        let page = &state.progress.host.pages[NEW_PAGE];
+        assert_eq!(page.buf.as_deref(), Some(MINE.as_bytes()));
+    });
+    live.submit(&key, MINE, held.version, Some(&held.disk.unwrap()))
+        .unwrap();
+    live.until_disk(NEW_PAGE, MINE);
+    live.host.stop();
 }

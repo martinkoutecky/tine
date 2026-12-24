@@ -1077,7 +1077,9 @@ impl<F: HostIo> Host<F> {
         if let RequestKind::Move { receiver, .. } = &request.kind {
             // A move needs a record: it fails, as when its own cannot be
             // written, rather than keep all later input waiting.
-            if (self.worker.as_ref()).is_some_and(|w| w.tidies() && w.failures >= 3) {
+            if (self.worker.as_ref())
+                .is_some_and(|w| w.tidies() && w.failures >= 3 && !w.answers_move())
+            {
                 return self.refuse_move(&request, receiver, Refusal::DraftFailed);
             }
             if self.busy(receiver) || self.worker.is_some() {
