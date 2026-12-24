@@ -44,7 +44,7 @@ fn rev_of(root: &tempfile::TempDir, path: &str) -> String {
 
 fn claimants(store: &Store) -> Vec<String> {
     let view = store.whole_graph().unwrap();
-    let target = view.resolve(&tine_names::persisted_page("XX1"));
+    let target = view.resolve(&tine_names::persisted("XX1", tine_names::PageKind::Page));
     if target.is_existing() {
         target
             .all_claimants()

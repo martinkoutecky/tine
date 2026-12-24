@@ -313,6 +313,31 @@ describe("writeTagDelta", () => {
     expect(doc.byId.a.raw).toBe(before);
   });
 
+  it.each([
+    ["#old", { remove: "old" }, ""],
+    ["#old\nCall Bob", { remove: "old" }, "\nCall Bob"],
+    ["<div>x</div> #old\nbody", { remove: "old" }, "<div>x</div>\nbody"],
+    ["<div>x</div>", { add: "new" }, "<div>x</div> #new"],
+    ["#old\nsee #old notes", { remove: "old", add: "Old" }, "\nsee #old notes"],
+  ])("still writes %j, where the text only loses or gains the tag", (raw, delta, expected) => {
+    loadOne(raw);
+    expect(writeTagDelta("a", delta)).toBe(true);
+    expect(doc.byId.a.raw).toBe(expected);
+  });
+
+  it.each([
+    ["SCHEDULED: <2026-12-24 Thu> DEADLINE: <2026-12-31 Thu>", { add: "new" }],
+    ["DEADLINE: <2026-12-31 Thu> SCHEDULED: <2026-12-24 Thu>\nbody", { add: "new" }],
+    ["TODO #old\nbody", { remove: "old" }],
+    ["DONE\nCall Bob", { add: "new" }],
+    ["> quoted", { add: "new" }],
+    ["#old\nTODO Call Bob", { remove: "old" }],
+  ])("refuses %j, where a task would appear or vanish or the tag would not read as one", (raw, delta) => {
+    loadOne(raw);
+    expect(writeTagDelta("a", delta)).toBe(false);
+    expect(doc.byId.a.raw).toBe(raw);
+  });
+
   it("removes both bare and bracketed source forms", () => {
     loadOne("Read #tag");
     expect(writeTagDelta("a", { remove: "tag" })).toBe(true);

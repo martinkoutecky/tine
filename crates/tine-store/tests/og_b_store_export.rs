@@ -38,6 +38,7 @@ fn export_targets_use_real_ids_in_markdown_and_org() {
         "site",
         store.config().all_pages_public,
         true,
+        None,
     )
     .unwrap();
     let html: String = fs::read_dir(&site.path)

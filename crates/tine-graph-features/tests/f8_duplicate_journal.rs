@@ -738,7 +738,10 @@ fn the_duplicate_day_keeper_is_the_file_the_day_opens() {
     assert_eq!(conflicts.len(), 1, "{conflicts:?}");
     let day = &conflicts[0];
     let opened = store
-        .page_named(&tine_names::persisted_journal(&day.title))
+        .page_named(&tine_names::persisted(
+            &day.title,
+            tine_names::PageKind::Journal,
+        ))
         .unwrap()
         .expect("the day opens");
     assert_eq!(opened.id.as_str(), opened_file, "claimant order");

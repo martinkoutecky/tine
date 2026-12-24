@@ -1009,9 +1009,12 @@ fn transaction_journal_create_updates_day_and_view() {
     );
     let view = f.store.whole_graph().unwrap();
     assert_eq!(
-        view.resolve(&tine_names::persisted_journal("Sep 25th, 2026"))
-            .claimant()
-            .map(PageId::as_str),
+        view.resolve(&tine_names::persisted(
+            "Sep 25th, 2026",
+            tine_names::PageKind::Journal
+        ))
+        .claimant()
+        .map(PageId::as_str),
         Some(id.as_str())
     );
     assert!(view

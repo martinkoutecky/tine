@@ -149,6 +149,7 @@ fn the_apps_export_lays_out_as_table_board_and_grid() {
         true,
         &bundle(),
         exports(),
+        None,
     )
     .unwrap();
     let html = sheets_html(&base);
@@ -226,6 +227,7 @@ fn export_html(sheets: Vec<SheetExport>) -> String {
         true,
         &bundle(),
         sheets,
+        None,
     )
     .expect("a bad sheet must never fail the export");
     let html = sheets_html(&base);
@@ -375,6 +377,7 @@ fn exported_sheets_have_the_structure_of_masters_static_export() {
         true,
         &bundle(),
         exports(),
+        None,
     )
     .unwrap();
     let mine = landmarks(&sheets_html(&base));
@@ -479,6 +482,7 @@ fn a_sheet_inside_a_grid_cell_is_found_by_its_path_and_laid_out_in_the_cell() {
         true,
         &bundle(),
         sheets,
+        None,
     )
     .unwrap();
     let html = fs::read_to_string(base.join("output/export/nested.html")).unwrap();
@@ -508,6 +512,7 @@ fn a_card_in_two_board_columns_keeps_page_anchors_unique() {
         true,
         &bundle(),
         serde_json::from_value(exports).unwrap(),
+        None,
     )
     .unwrap();
     let html = sheets_html(&base);
@@ -540,6 +545,7 @@ fn query_backed_sheets_lay_out_as_table_and_board_in_place_of_the_result_list() 
         true,
         &bundle(),
         exports(),
+        None,
     )
     .unwrap();
     let html = tail_queries_html(&base);
@@ -609,6 +615,7 @@ fn export_html_of(all: &[Value]) -> (Scratch, String) {
         true,
         &bundle(),
         serde_json::from_value(Value::Array(all.to_vec())).unwrap(),
+        None,
     )
     .unwrap();
     let html = tail_queries_html(&base);
@@ -666,6 +673,7 @@ fn a_query_sheet_leaves_out_a_row_on_an_unpublished_page_and_keeps_the_rest() {
         true,
         &bundle(),
         answer,
+        None,
     )
     .unwrap();
     let html = tail_queries_html(&base);
@@ -729,6 +737,7 @@ fn grid_render_uses_only_rows_sent_for_aggregates_and_charges_their_area() {
             true,
             &bundle(),
             sheets,
+            None,
         )
         .unwrap();
         let html = fs::read_to_string(base.join("output/export/big.html")).unwrap();

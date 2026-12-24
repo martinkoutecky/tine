@@ -6,11 +6,7 @@ use super::*;
 /// source graphemes, including compatibility-decomposed Hangul Jamo, and unions
 /// their spans.
 fn folded_with_map(original: &str, remove_accents: bool) -> (Vec<char>, Vec<MatchSpan>) {
-    let (folded, map) = if remove_accents {
-        tine_base::search_fold::canonical_fold_with_map(original)
-    } else {
-        tine_base::search_fold::literal_fold_with_map(original)
-    };
+    let (folded, map) = tine_base::search_fold::fold_with_map(original, remove_accents);
     (
         folded.chars().collect(),
         map.into_iter()
@@ -23,13 +19,7 @@ fn folded_with_map(original: &str, remove_accents: bool) -> (Vec<char>, Vec<Matc
 }
 
 fn folded_chars(value: &str, remove_accents: bool) -> Vec<char> {
-    (if remove_accents {
-        canonical_fold(value)
-    } else {
-        literal_fold(value)
-    })
-    .chars()
-    .collect()
+    fold(value, remove_accents).chars().collect()
 }
 
 fn merge_spans(spans: impl IntoIterator<Item = MatchSpan>) -> Vec<MatchSpan> {

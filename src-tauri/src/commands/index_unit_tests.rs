@@ -2209,9 +2209,9 @@ mod harness {
                 let n = name.to_owned();
                 Box::new(move || {
                     let addr = if journal {
-                        tine_names::persisted_journal(&n)
+                        tine_names::persisted(&n, tine_names::PageKind::Journal)
                     } else {
-                        tine_names::persisted_page(&n)
+                        tine_names::persisted(&n, tine_names::PageKind::Page)
                     };
                     page_named_json(s.page_named(&addr))
                 }) as Box<dyn FnOnce() -> Value + Send>
@@ -2241,9 +2241,9 @@ mod harness {
         for (name, journal, held_val, maybe_then, counters_held) in drained {
             let kind_s = if journal { "journal" } else { "page" };
             let addr = if journal {
-                tine_names::persisted_journal(name)
+                tine_names::persisted(name, tine_names::PageKind::Journal)
             } else {
-                tine_names::persisted_page(name)
+                tine_names::persisted(name, tine_names::PageKind::Page)
             };
             let before_after = CounterSnap::now();
             let after_val = page_named_json(store.page_named(&addr));
@@ -2792,7 +2792,10 @@ mod harness {
                 } else {
                     // Warm listing once outside timed loop for stable per-iter counts.
                     let _ = store
-                        .page_named(&tine_names::persisted_journal("Dec 30th, 2099"))
+                        .page_named(&tine_names::persisted(
+                            "Dec 30th, 2099",
+                            tine_names::PageKind::Journal,
+                        ))
                         .unwrap();
                 }
 
@@ -2802,12 +2805,18 @@ mod harness {
                 for _ in 0..iters {
                     if is_day {
                         let r = store
-                            .page_named(&tine_names::persisted_journal("Dec 31st, 2099"))
+                            .page_named(&tine_names::persisted(
+                                "Dec 31st, 2099",
+                                tine_names::PageKind::Journal,
+                            ))
                             .unwrap();
                         assert!(r.is_none());
                     } else {
                         let r = store
-                            .page_named(&tine_names::persisted_page("Page 001"))
+                            .page_named(&tine_names::persisted(
+                                "Page 001",
+                                tine_names::PageKind::Page,
+                            ))
                             .unwrap();
                         assert_eq!(r.unwrap().id.as_str(), "pages/Page 001.md");
                     }

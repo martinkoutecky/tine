@@ -33,7 +33,7 @@ afterEach(() => { document.body.innerHTML = ""; vi.restoreAllMocks(); });
 describe("og Graph publish (ported GH #560)", () => {
   it("offers comments on by default and sends an explicit exclusion to the shared publisher", async () => {
     const { root, dispose } = await exportFromGraphTab(1, false, false);
-    expect(backend().publishLive).toHaveBeenCalledWith("/mock/out", "Tine graph", false, [], false);
+    expect(backend().publishLive).toHaveBeenCalledWith("/mock/out", "Tine graph", false, [], false, undefined);
     expect([...root.querySelectorAll("label")].find(label => label.textContent?.includes("Include comments"))!.querySelector("input")!.checked).toBe(false);
     dispose();
   });
@@ -56,7 +56,7 @@ describe("og Graph publish (ported GH #560)", () => {
     const status = root.querySelector('[role="status"]')?.textContent ?? "";
     expect(status).toContain("Exported 0 pages");
     expect(status).not.toContain("public:: true");
-    expect(backend().publishLive).toHaveBeenCalledWith("/mock/out", "Tine graph", true, [], true);
+    expect(backend().publishLive).toHaveBeenCalledWith("/mock/out", "Tine graph", true, [], true, undefined);
     dispose();
   });
 });

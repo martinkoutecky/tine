@@ -535,6 +535,7 @@ pub fn tine_owner::query_export::Source::serialize<__S>(&self, __S) -> core::res
 impl<'de> serde_core::de::Deserialize<'de> for tine_owner::query_export::Source
 pub fn tine_owner::query_export::Source::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct tine_owner::query_export::Args
+pub tine_owner::query_export::Args::asset_budget_bytes: core::option::Option<u64>
 pub tine_owner::query_export::Args::epoch: i64
 pub tine_owner::query_export::Args::force: bool
 pub tine_owner::query_export::Args::name: core::option::Option<alloc::string::String>

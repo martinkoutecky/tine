@@ -308,8 +308,8 @@ class TauriBackend extends NativePassThrough {
     if (mergeInto) dropDisplayedFor({ name: mergeInto });
     return this.call("rename_page", { old, new: next, expectedPath, mergeInto, unsavedPaths, saveFirst, unsavedKeys });
   }
-  publishLive(destination: string, name: string, allPages: boolean, sheets: SheetExport[], includeComments = true) {
-    return this.call("publish_live", { destination, name, allPages, sheets, includeComments });
+  publishLive(destination: string, name: string, allPages: boolean, sheets: SheetExport[], includeComments = true, assetBudgetBytes?: number) {
+    return this.call("publish_live", { destination, name, allPages, sheets, includeComments, assetBudgetBytes });
   }
   quickShareDelete(target: { shareId: string } | { gistId: string }) {
     return this.call("quick_share_delete", {

@@ -61,15 +61,21 @@ fn configured_hidden_paths_are_not_page_claimants_or_path_targets() {
     std::fs::write(f.0.join("pages/Private.md"), "- hidden\n").unwrap();
     let store = f.store();
     assert!(store
-        .page_named(&tine_names::persisted_page("Secret"))
+        .page_named(&tine_names::persisted("Secret", tine_names::PageKind::Page))
         .unwrap()
         .is_none());
     assert!(store
-        .page_named(&tine_names::persisted_page("Private"))
+        .page_named(&tine_names::persisted(
+            "Private",
+            tine_names::PageKind::Page
+        ))
         .unwrap()
         .is_none());
     assert!(store
-        .page_named(&tine_names::persisted_page("Visible"))
+        .page_named(&tine_names::persisted(
+            "Visible",
+            tine_names::PageKind::Page
+        ))
         .unwrap()
         .is_some());
     assert!(store
@@ -162,7 +168,7 @@ fn hidden_prefix_answers_match_master_for_listing_and_discovery() {
             let stem = rel.rsplit('/').next().unwrap().trim_end_matches(".md");
             assert_eq!(
                 store
-                    .page_named(&tine_names::persisted_page(stem))
+                    .page_named(&tine_names::persisted(stem, tine_names::PageKind::Page))
                     .unwrap()
                     .is_some(),
                 visible.contains(&rel),
@@ -194,7 +200,7 @@ fn hidden_entry_with_unicode_edge_whitespace_is_inert() {
     for name in ["Nbsp", "Ideo"] {
         assert!(
             store
-                .page_named(&tine_names::persisted_page(name))
+                .page_named(&tine_names::persisted(name, tine_names::PageKind::Page))
                 .unwrap()
                 .is_some(),
             "{name} stays visible"
@@ -233,7 +239,7 @@ fn malformed_hidden_value_hides_all_graph_text() {
         for name in ["Secret", "Note"] {
             assert!(
                 store
-                    .page_named(&tine_names::persisted_page(name))
+                    .page_named(&tine_names::persisted(name, tine_names::PageKind::Page))
                     .unwrap()
                     .is_none(),
                 "{name} under {config:.40}"
@@ -262,13 +268,13 @@ fn a_repaired_hidden_value_restores_the_graph_text() {
     .unwrap()
     .0;
     assert!(store
-        .page_named(&tine_names::persisted_page("Note"))
+        .page_named(&tine_names::persisted("Note", tine_names::PageKind::Page))
         .unwrap()
         .is_none());
     f.put("logseq/config.edn", br#"{:hidden ["archive"]}"#);
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
     while store
-        .page_named(&tine_names::persisted_page("Note"))
+        .page_named(&tine_names::persisted("Note", tine_names::PageKind::Page))
         .unwrap()
         .is_none()
     {
@@ -311,7 +317,7 @@ fn an_oversized_config_hides_pages_on_desktop_open() {
     f.put("logseq/config.edn", &oversized_config());
     let store = polled_store(&f);
     assert!(store
-        .page_named(&tine_names::persisted_page("Note"))
+        .page_named(&tine_names::persisted("Note", tine_names::PageKind::Page))
         .unwrap()
         .is_none());
     assert_closed(&store.config());
@@ -351,14 +357,14 @@ fn an_oversized_config_hides_pages_on_live_reload() {
     f.put("logseq/config.edn", b"{}");
     let store = polled_store(&f);
     assert!(store
-        .page_named(&tine_names::persisted_page("Note"))
+        .page_named(&tine_names::persisted("Note", tine_names::PageKind::Page))
         .unwrap()
         .is_some());
     f.put("logseq/config.edn", &oversized_config());
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
     // A page hidden by a reload is refused by name (`InvalidTarget`).
     while matches!(
-        store.page_named(&tine_names::persisted_page("Note")),
+        store.page_named(&tine_names::persisted("Note", tine_names::PageKind::Page)),
         Ok(Some(_))
     ) {
         assert!(
@@ -476,8 +482,11 @@ fn direct_first_read_publishes_creation_and_updates_name_claimants() {
     assert_eq!(change.files[0].1, ChangeKind::Created);
     let view = store.whole_graph().unwrap();
     assert_eq!(
-        view.resolve(&tine_names::persisted_page("Arrived"))
-            .claimant(),
+        view.resolve(&tine_names::persisted(
+            "Arrived",
+            tine_names::PageKind::Page
+        ))
+        .claimant(),
         Some(&id)
     );
     assert!(view
@@ -518,8 +527,11 @@ fn direct_first_read_updates_journal_day_and_derived_answers() {
     assert_eq!(store.day_file_or_proposal(day), id);
     let view = store.whole_graph().unwrap();
     assert_eq!(
-        view.resolve(&tine_names::persisted_journal("Sep 25th, 2026"))
-            .claimant(),
+        view.resolve(&tine_names::persisted(
+            "Sep 25th, 2026",
+            tine_names::PageKind::Journal
+        ))
+        .claimant(),
         Some(&id)
     );
     assert!(view
@@ -576,7 +588,7 @@ fn page_symlinks_are_not_pages() {
         assert!((store
             .whole_graph()
             .unwrap()
-            .resolve(&tine_names::persisted_page(name)))
+            .resolve(&tine_names::persisted(name, tine_names::PageKind::Page)))
         .is_absent());
     }
     std::fs::remove_file(outside).unwrap();
@@ -736,9 +748,9 @@ fn resolve_then_page_covers_titles_aliases_namespaces_and_journals() {
         ("Sep 25th, 2026", true, "journals/2026_09_25.md"),
     ] {
         let resolved = view.resolve(&if journal {
-            tine_names::persisted_journal(name)
+            tine_names::persisted(name, tine_names::PageKind::Journal)
         } else {
-            tine_names::persisted_page(name)
+            tine_names::persisted(name, tine_names::PageKind::Page)
         });
         let id = resolved
             .file()
@@ -757,7 +769,10 @@ fn page_named_accepts_journal_file_stem() {
     let store = f.store();
     assert_eq!(
         store
-            .page_named(&tine_names::persisted_journal("2026_09_25"))
+            .page_named(&tine_names::persisted(
+                "2026_09_25",
+                tine_names::PageKind::Journal
+            ))
             .unwrap()
             .unwrap()
             .id

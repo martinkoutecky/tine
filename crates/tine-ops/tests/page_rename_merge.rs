@@ -109,7 +109,7 @@ fn rename_collision_merges_content_and_rewrites_graph_refs() {
         "the merged source stays recoverable in graph trash"
     );
     let graph = store.whole_graph().unwrap();
-    assert!((graph.resolve(&tine_names::persisted_page("Old"))).is_absent());
+    assert!((graph.resolve(&tine_names::persisted("Old", PageKind::Page))).is_absent());
     drop(store);
     fs::remove_dir_all(root).unwrap();
 }
@@ -158,7 +158,7 @@ fn rename_merge_keeps_survivor_identity_and_joins_aliases() {
     );
     let graph = store.whole_graph().unwrap();
     for name in ["New", "Former", "Kept", "Shared"] {
-        let target = graph.resolve(&tine_names::persisted_page(name));
+        let target = graph.resolve(&tine_names::persisted(name, PageKind::Page));
         let owner = target
             .file()
             .unwrap_or_else(|| panic!("{name} lost its page"));
@@ -283,7 +283,7 @@ fn namespaced_title_pages_rebind_their_own_title_on_rename() {
     let graph = store.whole_graph().unwrap();
     for name in ["Arch", "Arch/Sub", "Arch/Loose"] {
         assert!(
-            (graph.resolve(&tine_names::persisted_page(name))).is_existing(),
+            (graph.resolve(&tine_names::persisted(name, PageKind::Page))).is_existing(),
             "{name}"
         );
     }
@@ -309,7 +309,7 @@ fn plain_merge_never_carries_the_source_title_into_the_survivor_header() {
     assert!(merged.starts_with("note:: kept\n"), "{merged}");
     assert!(merged.contains("-\n  title:: Source"), "{merged}");
     let graph = store.whole_graph().unwrap();
-    assert!((graph.resolve(&tine_names::persisted_page("dst"))).is_existing());
+    assert!((graph.resolve(&tine_names::persisted("dst", PageKind::Page))).is_existing());
     drop(host);
     drop(store);
     fs::remove_dir_all(root).unwrap();
@@ -476,7 +476,7 @@ fn org_merge_keeps_the_source_directives() {
     );
     let graph = store.whole_graph().unwrap();
     for name in ["New", "Former", "Kept"] {
-        let target = graph.resolve(&tine_names::persisted_page(name));
+        let target = graph.resolve(&tine_names::persisted(name, PageKind::Page));
         let owner = target
             .file()
             .unwrap_or_else(|| panic!("{name} lost its page"));

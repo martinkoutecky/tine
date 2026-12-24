@@ -154,8 +154,8 @@ fn title_owned_rename_rebinds_identity_and_plain_rename_keeps_lookup() {
             "- [[Renamed]]\n"
         );
         let graph = store.whole_graph().unwrap();
-        assert!((graph.resolve(&tine_names::persisted_page("Renamed"))).is_existing());
-        assert!((graph.resolve(&tine_names::persisted_page(old))).is_absent());
+        assert!((graph.resolve(&tine_names::persisted("Renamed", PageKind::Page))).is_existing());
+        assert!((graph.resolve(&tine_names::persisted(old, PageKind::Page))).is_absent());
     }
 }
 
@@ -211,11 +211,11 @@ fn org_title_directive_rename_rebinds_identity() {
             );
             let graph = store.whole_graph().unwrap();
             assert!(
-                (graph.resolve(&tine_names::persisted_page("Renamed"))).is_existing(),
+                (graph.resolve(&tine_names::persisted("Renamed", PageKind::Page))).is_existing(),
                 "{label}"
             );
             assert!(
-                (graph.resolve(&tine_names::persisted_page("Effective"))).is_absent(),
+                (graph.resolve(&tine_names::persisted("Effective", PageKind::Page))).is_absent(),
                 "{label}"
             );
         }
@@ -297,6 +297,6 @@ fn a_rename_whose_move_already_happened_rebinds_the_title_in_place() {
         "- [[New]]\n"
     );
     let graph = store.whole_graph().unwrap();
-    assert!((graph.resolve(&tine_names::persisted_page("New"))).is_existing());
-    assert!((graph.resolve(&tine_names::persisted_page("Old"))).is_absent());
+    assert!((graph.resolve(&tine_names::persisted("New", PageKind::Page))).is_existing());
+    assert!((graph.resolve(&tine_names::persisted("Old", PageKind::Page))).is_absent());
 }

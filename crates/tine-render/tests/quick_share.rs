@@ -224,6 +224,7 @@ fn malformed_namespaced_hidden_stays_out_of_both_publication_selectors() {
                         "index.html".into(),
                         b"<html><head><title>Tine</title></head></html>".to_vec(),
                     )],
+                    None,
                 );
                 let label = format!("{root_prefix} / {newline:?} / {damage}");
                 for (selector, error, expected) in [

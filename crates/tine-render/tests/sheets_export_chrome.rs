@@ -72,6 +72,7 @@ fn publish() -> (Scratch, String, String) {
         true,
         &bundle(),
         exports(),
+        None,
     )
     .unwrap();
     let html = sheets_html(&base);

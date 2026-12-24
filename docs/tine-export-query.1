@@ -4,7 +4,7 @@
 .SH NAME
 tine\-export\-query \- Publish result pages of a query into published\-queries/. Sheets keep plain row outlines, as in other command\-line exports
 .SH SYNOPSIS
-\fBtine export query\fR [\fB\-\-query\fR] [\fB\-\-debug\fR] [\fB\-\-page\fR] [\fB\-\-name\fR] [\fB\-\-force\fR] [\fB\-\-no\-comments\fR] [\fB\-h\fR|\fB\-\-help\fR] <\fIGRAPH\fR> [\fI((UUID))\fR] 
+\fBtine export query\fR [\fB\-\-query\fR] [\fB\-\-debug\fR] [\fB\-\-page\fR] [\fB\-\-name\fR] [\fB\-\-force\fR] [\fB\-\-no\-comments\fR] [\fB\-\-attachment\-limit\-mib\fR] [\fB\-h\fR|\fB\-\-help\fR] <\fIGRAPH\fR> [\fI((UUID))\fR] 
 .SH DESCRIPTION
 Publish result pages of a query into published\-queries/. Sheets keep plain row outlines, as in other command\-line exports
 .SH OPTIONS
@@ -26,6 +26,9 @@ Replace an existing output, keeping the previous export in recovery
 .TP
 \fB\-\-no\-comments\fR
 Leave comment threads out of this export
+.TP
+\fB\-\-attachment\-limit\-mib\fR \fI<MIB>\fR
+Most attachment data this export may copy, in MiB (default 1024)
 .TP
 \fB\-h\fR, \fB\-\-help\fR
 Print help

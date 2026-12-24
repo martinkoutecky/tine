@@ -3,6 +3,7 @@ import { Show, createSignal, onCleanup, type JSX } from "solid-js";
 import { filePref, readFileString } from "../../prefs";
 import { backend } from "../../interface";
 import { exportSheets } from "../../sheet";
+import { initQueryExportBudget, queryExportBudgetBytes } from "../../query/ui";
 import { graphMeta } from "../../graphSession";
 import { switchGraph } from "../../graph";
 import { bindingOwner, readOwned, writeOwned } from "../../owned";
@@ -39,7 +40,9 @@ export function GraphPublish(): JSX.Element {
       const exportName = name().trim() || "Tine graph";
       const sheets = await readOwned(owner, exportSheets(undefined, { kind: "live", allPages: everyPage, includeComments: includeComments() }));
       if (sheets.kind === "stale" || !owner()) return;
-      const result = await writeOwned(owner, backend().publishLive(destination, exportName, everyPage, sheets.value, includeComments()));
+      await initQueryExportBudget();
+      if (!owner()) return;
+      const result = await writeOwned(owner, backend().publishLive(destination, exportName, everyPage, sheets.value, includeComments(), queryExportBudgetBytes()));
       // A zero reads as a broken button unless it names the rule (GH #560, master 350efef1f).
       if (result.kind === "current" && owner()) setMessage(result.value.pages === 0 && !everyPage
         ? `Exported 0 pages to ${result.value.path} — only pages with “public:: true” are exported.`

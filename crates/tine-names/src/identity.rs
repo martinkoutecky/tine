@@ -144,7 +144,7 @@ pub(crate) enum Origin<'a> {
 /// Narrowly constructed address carrying how the input arose.
 ///
 /// The inner origin enum is private: callers choose the constructor matching
-/// their boundary, never a generic `(name, kind)` lookup switch.
+/// their boundary.
 #[derive(Clone, Copy, Debug)]
 pub struct Address<'a>(pub(crate) Origin<'a>);
 
@@ -169,14 +169,13 @@ pub fn subject(entry: &PageEntry) -> Address<'_> {
     Address(Origin::ListedSubject(entry))
 }
 
-/// A typed page operand decoded from a persisted route, scope or command.
-pub fn persisted_page(name: &str) -> Address<'_> {
-    Address(Origin::PersistedPage(name))
-}
-
-/// A typed journal operand decoded from a persisted route, scope or command.
-pub fn persisted_journal(name: &str) -> Address<'_> {
-    Address(Origin::PersistedJournal(name))
+/// A typed operand decoded from a persisted route, scope or command: which
+/// stored page a name of this kind means.
+pub fn persisted(name: &str, kind: PageKind) -> Address<'_> {
+    Address(match kind {
+        PageKind::Page => Origin::PersistedPage(name),
+        PageKind::Journal => Origin::PersistedJournal(name),
+    })
 }
 
 /// A generated bundled Guide page title.

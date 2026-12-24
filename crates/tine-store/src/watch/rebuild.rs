@@ -190,7 +190,7 @@ mod tests {
             store
                 .whole_graph()
                 .unwrap()
-                .resolve(&tine_names::persisted_page(title))
+                .resolve(&tine_names::persisted(title, PageKind::Page))
                 .claimant()
                 == Some(&page)
         };
@@ -259,7 +259,7 @@ mod tests {
             store
                 .whole_graph()
                 .unwrap()
-                .resolve(&tine_names::persisted_page("Unreadable"))
+                .resolve(&tine_names::persisted("Unreadable", PageKind::Page))
                 .claimant(),
             Some(&page)
         );
@@ -307,7 +307,7 @@ mod tests {
                 .publish_rebuilt(Origin::External, Vec::new(), false);
         }
         let view = store.whole_graph().unwrap();
-        assert!((view.resolve(&tine_names::persisted_page("Recovered"))).is_absent());
+        assert!((view.resolve(&tine_names::persisted("Recovered", PageKind::Page))).is_absent());
         assert!(
             view.corpus(None, false)
                 .pages
@@ -422,7 +422,7 @@ mod tests {
         second.join().unwrap().unwrap();
         let after = store.whole_graph().unwrap();
         for (view, title) in [(before, "First"), (after, "Second")] {
-            assert!((view.resolve(&tine_names::persisted_page(title))).is_existing());
+            assert!((view.resolve(&tine_names::persisted(title, PageKind::Page))).is_existing());
             assert_eq!(
                 view.corpus(None, false).pages[0].name,
                 title,

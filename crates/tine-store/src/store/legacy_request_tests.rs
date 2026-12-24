@@ -1,4 +1,4 @@
-//! Persisted typed addresses (`persisted_page` / `persisted_journal`) answer
+//! Persisted typed addresses (`persisted`) answer
 //! identically to develop's typed request, against an independent copy of
 //! develop's rule kept here: the stem reader, the typed bucket widened to both
 //! kinds when it holds the name, no alias step for a non-date journal request,
@@ -210,8 +210,10 @@ fn the_legacy_request_answers_as_develops_typed_request_on_every_harness_text() 
             for kind in [PageKind::Page, PageKind::Journal] {
                 let develop = develop_typed(names, config, format, &text, kind);
                 let address = match kind {
-                    PageKind::Page => tine_names::persisted_page(&text),
-                    PageKind::Journal => tine_names::persisted_journal(&text),
+                    PageKind::Page => tine_names::persisted(&text, tine_names::PageKind::Page),
+                    PageKind::Journal => {
+                        tine_names::persisted(&text, tine_names::PageKind::Journal)
+                    }
                 };
                 let legacy = answer(view.resolve(&address));
                 assert_eq!(legacy, develop, "{config_text} {text:?} {kind:?}");

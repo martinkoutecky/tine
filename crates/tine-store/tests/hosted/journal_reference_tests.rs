@@ -43,7 +43,7 @@ fn rewrite_notes(store: &std::sync::Arc<Store>, raw: &str) {
     let id: PageId = store
         .whole_graph()
         .unwrap()
-        .resolve(&tine_names::persisted_page("Notes"))
+        .resolve(&tine_names::persisted("Notes", tine_names::PageKind::Page))
         .claimant()
         .expect("Notes must exist")
         .clone();

@@ -182,7 +182,8 @@ fn publishes_only_public_pages() {
     let out = root.with_extension("site");
     std::fs::create_dir_all(&out).unwrap();
     let receipt =
-        tine_render::publish_query::publish_static(&store, &out, "site", false, true).unwrap();
+        tine_render::publish_query::publish_static(&store, &out, "site", false, true, None)
+            .unwrap();
     let (dir, n) = (receipt.path, receipt.pages);
     assert_eq!(n, 1, "only the public page is published");
     let p = std::fs::read_to_string(std::path::Path::new(&dir).join("shared.html"))
@@ -533,7 +534,8 @@ fn opening_text_between_directives_and_directive_lines_is_indexed() {
         .map(|b| b.page.clone())
         .collect();
     pages.sort();
-    let alias = |name| (graph.resolve(&tine_names::persisted_page(name))).is_alias();
+    let alias =
+        |name| (graph.resolve(&tine_names::persisted(name, tine_names::PageKind::Page))).is_alias();
     assert_eq!(
         (pages, [alias("Ali"), alias("Ra")]),
         (

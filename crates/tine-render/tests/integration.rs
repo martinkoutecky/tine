@@ -37,6 +37,7 @@ fn published_site(store: &tine_store::Store) -> std::io::Result<(String, usize)>
         "site",
         store.config().all_pages_public,
         true,
+        None,
     )?;
     Ok((receipt.path, receipt.pages))
 }
@@ -46,6 +47,9 @@ mod cm_keys_publish;
 
 #[path = "comment_surfaces.rs"]
 mod comment_surfaces;
+
+#[path = "export_limit.rs"]
+mod export_limit;
 
 #[path = "export_written_links.rs"]
 mod export_written_links;

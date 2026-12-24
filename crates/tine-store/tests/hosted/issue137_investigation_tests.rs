@@ -64,10 +64,7 @@ impl FixtureGraph {
     }
 
     fn find_entry(&self, name: &str, kind: PageKind) -> Option<PageId> {
-        let address = match kind {
-            PageKind::Page => tine_names::persisted_page(name),
-            PageKind::Journal => tine_names::persisted_journal(name),
-        };
+        let address = tine_names::persisted(name, kind);
         self.store
             .whole_graph()
             .unwrap()

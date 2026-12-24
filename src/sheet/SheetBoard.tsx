@@ -564,9 +564,11 @@ function moveRowToColumn(row: RowRecord, from: string | null, target: string | n
   if (isFormulaField(field)) return false;
   if (field !== "tags") return writeFieldVisibly(row.id, field, target ?? "");
   const tags = groupKeysForBlock(row, "tags").filter((key): key is string => key !== null);
-  if (from === null) return target !== null && writeTagDelta(row.id, { add: target });
-  if (target === null) return tags.length === 1 && writeTagDelta(row.id, { remove: from });
-  return writeTagDelta(row.id, { remove: from, add: target });
+  const moved = from === null ? target !== null && writeTagDelta(row.id, { add: target })
+    : target === null ? tags.length === 1 && writeTagDelta(row.id, { remove: from })
+    : writeTagDelta(row.id, { remove: from, add: target });
+  if (!moved) pushToast(msg("sheet-tag-move-refused"), "error");
+  return moved;
 }
 
 // Lazy-mount virtualization (P2): a board card's heavy content (title

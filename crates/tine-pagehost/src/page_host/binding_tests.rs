@@ -1520,7 +1520,7 @@ fn a_failed_first_publication_of_an_unchanged_file_keeps_its_row() {
             .store
             .whole_graph()
             .unwrap()
-            .resolve(&tine_names::persisted_page("Disk")))
+            .resolve(&tine_names::persisted("Disk", PageKind::Page)))
         .is_existing()
     };
     assert!(named());
@@ -1554,7 +1554,7 @@ fn an_external_write_after_the_hold_is_published_by_the_open_read() {
             .store
             .whole_graph()
             .unwrap()
-            .resolve(&tine_names::persisted_page(name)))
+            .resolve(&tine_names::persisted(name, PageKind::Page)))
         .is_existing()
     };
     live.pause(true);
@@ -2086,11 +2086,11 @@ fn a_consumer_publication_names_the_bytes_it_publishes() {
     drop(writer);
     let view = store.whole_graph().unwrap();
     assert!(
-        (view.resolve(&tine_names::persisted_page("Owner"))).is_existing(),
+        (view.resolve(&tine_names::persisted("Owner", PageKind::Page))).is_existing(),
         "(G): the publication's own name was not published"
     );
     assert!(
-        !(view.resolve(&tine_names::persisted_page("Disk"))).is_existing(),
+        !(view.resolve(&tine_names::persisted("Disk", PageKind::Page))).is_existing(),
         "(G): the publication named the page from its file"
     );
     store.close();

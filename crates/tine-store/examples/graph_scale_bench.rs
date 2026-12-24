@@ -477,7 +477,7 @@ fn bench_find_entry(root: &Path, names: &[String]) -> io::Result<(f64, f64)> {
             let id = store
                 .whole_graph()
                 .unwrap()
-                .resolve(&tine_names::persisted_page(name))
+                .resolve(&tine_names::persisted(name, tine_names::PageKind::Page))
                 .claimant()
                 .unwrap_or_else(|| panic!("generated page not found: {name}"))
                 .clone();
@@ -541,6 +541,7 @@ fn bench_publish(root: &Path) -> io::Result<(f64, usize)> {
             "site",
             store.config().all_pages_public,
             true,
+            None,
         )?;
         durations.push(started.elapsed());
         let count = receipt.pages;

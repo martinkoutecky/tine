@@ -26,6 +26,6 @@ it("keeps the user's newer choice when startup finishes late and rolls back a re
   expect(budget.queryExportBudgetMiB()).toBe(2);
   const { pushToast } = await import("./toasts");
   const [text, kind] = vi.mocked(pushToast).mock.calls.at(-1)!;
-  expect(renderEnglish(typeof text === "string" ? rawText(text) : text)).toBe("Could not save query export size limit.");
+  expect(renderEnglish(typeof text === "string" ? rawText(text) : text)).toBe("Could not save the export size limit.");
   expect(kind).toBe("error");
 });

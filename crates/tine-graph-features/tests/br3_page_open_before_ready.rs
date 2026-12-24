@@ -96,7 +96,7 @@ fn an_unclaimed_journal_day_is_absent_before_ready_and_aliases_never_claim_it() 
         let (send, receive) = mpsc::channel();
         let (store, name) = (Arc::clone(&store), name.to_owned());
         std::thread::spawn(move || {
-            let address = tine_names::persisted_journal(&name);
+            let address = tine_names::persisted(&name, tine_names::PageKind::Journal);
             let _ = send.send(store.absent_day_before_view(&address));
         });
         receive.recv_timeout(Duration::from_secs(5))
@@ -128,7 +128,10 @@ fn an_unclaimed_journal_day_is_absent_before_ready_and_aliases_never_claim_it() 
     let resolved = store
         .whole_graph()
         .unwrap()
-        .resolve(&tine_names::persisted_journal("Oct 19th, 2026"))
+        .resolve(&tine_names::persisted(
+            "Oct 19th, 2026",
+            tine_names::PageKind::Journal,
+        ))
         .proposal()
         .expect("an alias claimed a journal day")
         .path()

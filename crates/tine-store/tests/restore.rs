@@ -571,9 +571,12 @@ fn restore_journal_updates_day_and_view() {
     );
     let view = store.whole_graph().unwrap();
     assert_eq!(
-        view.resolve(&tine_names::persisted_journal("Sep 25th, 2026"))
-            .claimant()
-            .map(tine_names::PageId::as_str),
+        view.resolve(&tine_names::persisted(
+            "Sep 25th, 2026",
+            tine_names::PageKind::Journal
+        ))
+        .claimant()
+        .map(tine_names::PageId::as_str),
         Some("journals/2026_09_25.org")
     );
     assert!(view

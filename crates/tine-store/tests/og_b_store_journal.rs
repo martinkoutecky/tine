@@ -15,11 +15,15 @@ fn absent_journal_proposals_share_the_path_rule() {
             let store = Store::open(dir.path(), Default::default()).unwrap().0;
             let from_day = store.day_file_or_proposal(Day::from_ordinal(20260930).unwrap());
             let view = store.whole_graph().unwrap();
-            let resolved = view.resolve(&tine_names::persisted_journal(stem));
+            let resolved =
+                view.resolve(&tine_names::persisted(stem, tine_names::PageKind::Journal));
             let id = resolved.proposal().expect("fixture day is absent").path();
             assert_eq!(id, &from_day);
             assert_eq!(id.as_str(), format!("diary/{stem}.{ext}"));
-            let resolved = view.resolve(&tine_names::persisted_journal("not-a-day"));
+            let resolved = view.resolve(&tine_names::persisted(
+                "not-a-day",
+                tine_names::PageKind::Journal,
+            ));
             let id = resolved.proposal().expect("absent invalid name").path();
             assert_eq!(id.as_str(), format!("diary/not-a-day.{ext}"));
             store.close();
