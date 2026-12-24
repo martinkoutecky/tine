@@ -17,12 +17,21 @@ pub struct FileStamp {
     len: u64,
     identity: u128,
     changed: i128,
-    /// The hash of the bytes read, only where the folder gives no file id
-    /// (`FileStamp::of`): the other fields can't tell the file there from
-    /// another of the same size and modification time (GH #1033). Boxed, as
-    /// the asset watcher keeps a stamp per asset and never has it.
-    read: Option<Box<u64>>,
+    /// What tells the file read from another of the same size and times
+    /// (`FileStamp::of`), only on Windows, where the other fields can't.
+    /// Boxed, as the asset watcher keeps a stamp per asset and never has it.
+    proof: Option<Box<Proof>>,
 }
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Proof {
+    FileId(FileId),
+    /// The hash of the bytes read, where the folder gives no file id (GH #1033).
+    Bytes(u64),
+}
+
+/// A volume and a file on it.
+type FileId = (u64, u128);
 
 impl FileStamp {
     /// Stamp a regular file from its no-follow [`fs::Metadata`].
@@ -63,7 +72,7 @@ impl FileStamp {
             len: metadata.len(),
             identity,
             changed,
-            read: None,
+            proof: None,
         })
     }
 
@@ -71,15 +80,19 @@ impl FileStamp {
     /// `bytes` just read from it. Taken after the read, since reading can
     /// itself move a file's times.
     pub fn of(file: &fs::File, bytes: &[u8]) -> Option<Self> {
+        let proof = needs_proof().then(|| {
+            Box::new(file_id(file).map_or_else(|| Proof::Bytes(fnv1a64(bytes)), Proof::FileId))
+        });
         Some(Self {
-            read: lacks_file_id(file).then(|| Box::new(fnv1a64(bytes))),
+            proof,
             ..Self::from_metadata(&file.metadata().ok()?)?
         })
     }
 
-    /// Whether `path` still holds this file, unchanged: one metadata call,
-    /// and one read of the file where the folder gives no file id. There a
-    /// failed read is a change too.
+    /// Whether `path` still holds this file, unchanged: one metadata call, on
+    /// Windows with one query of the file id on the same handle, or one read
+    /// of the file where the folder gives no file id. There a failed read is
+    /// a change too.
     pub fn still_at(&self, path: &Path) -> Result<(), UncertainProof> {
         #[cfg(feature = "test-faults")]
         {
@@ -89,13 +102,19 @@ impl FileStamp {
             });
             tine_base::cost_counters::file_stamp(true, false);
         }
-        let mut change = fs::symlink_metadata(path)
-            .ok()
-            .and_then(|metadata| Self::from_metadata(&metadata))
-            .map(|actual| self.change_to(&actual))
-            .ok_or(UncertainProof::PublicationMissing)?;
-        if let (true, Some(read)) = (change == StampChange::default(), &self.read) {
-            change.identity_file = !hash_at(path, self.len).is_ok_and(|now| now == **read);
+        let (metadata, id) = match self.proof.as_deref() {
+            Some(Proof::FileId(_)) => metadata_and_id(path),
+            _ => fs::symlink_metadata(path).map(|metadata| (metadata, None)),
+        }
+        .map_err(|_| UncertainProof::PublicationMissing)?;
+        let actual = Self::from_metadata(&metadata).ok_or(UncertainProof::PublicationMissing)?;
+        let mut change = self.change_to(&actual);
+        if change == StampChange::default() {
+            change.identity_file = match self.proof.as_deref() {
+                None => false,
+                Some(Proof::FileId(read)) => id != Some(*read),
+                Some(Proof::Bytes(read)) => !hash_at(path, self.len).is_ok_and(|now| now == *read),
+            };
         }
         if change == StampChange::default() {
             return Ok(());
@@ -158,34 +177,78 @@ fn hash_at(path: &Path, len: u64) -> io::Result<u64> {
     Ok(fnv1a64(&bytes))
 }
 
-/// Whether Windows gives no file id for this open file, whatever the reason:
-/// a WSL folder, FAT, some shares. Nothing else asked of the handle would do:
-/// on a WSL folder it answers with the index and change time of a file renamed
-/// over it, once anything on Windows opens the path (measured, GH #1033).
+/// Whether this platform's stamp can be the same for two files that stood at
+/// one path. On a Windows disk a file can take the creation time of the one it
+/// replaces (measured: `docs/storage-contract.md`). Elsewhere the stamp's
+/// identity is the file's own (device and inode).
+fn needs_proof() -> bool {
+    #[cfg(all(unix, feature = "test-faults"))]
+    return windows_stamps::enabled();
+    #[cfg(not(all(unix, feature = "test-faults")))]
+    cfg!(windows)
+}
+
+/// The id of this open file, or `None` where Windows gives none, whatever the
+/// reason: a WSL folder, FAT, some shares. Nothing else asked of the handle
+/// would do: on a WSL folder it answers with the index and change time of a
+/// file renamed over it, once anything on Windows opens the path (measured,
+/// GH #1033).
 #[cfg(windows)]
-fn lacks_file_id(file: &fs::File) -> bool {
+fn file_id(file: &fs::File) -> Option<FileId> {
     use std::os::windows::io::AsRawHandle;
     use windows_sys::Win32::Storage::FileSystem::{
         FileIdInfo, GetFileInformationByHandleEx, FILE_ID_INFO,
     };
     let mut id = FILE_ID_INFO::default();
-    unsafe {
+    let given = unsafe {
         GetFileInformationByHandleEx(
             file.as_raw_handle(),
             FileIdInfo,
             (&mut id as *mut FILE_ID_INFO).cast(),
             std::mem::size_of::<FILE_ID_INFO>() as u32,
-        ) == 0
-    }
+        ) != 0
+    };
+    given.then(|| {
+        (
+            id.VolumeSerialNumber,
+            u128::from_le_bytes(id.FileId.Identifier),
+        )
+    })
 }
 
-/// Elsewhere the stamp's identity is the file's own (device and inode).
+/// `fs::symlink_metadata` with the file id, from one open: the same open that
+/// it makes, which asks for no access and so works on a file another program
+/// holds locked.
+#[cfg(windows)]
+fn metadata_and_id(path: &Path) -> io::Result<(fs::Metadata, Option<FileId>)> {
+    use std::os::windows::fs::OpenOptionsExt;
+    use windows_sys::Win32::Storage::FileSystem::{
+        FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
+    };
+    let file = fs::OpenOptions::new()
+        .access_mode(0)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
+        .open(path)?;
+    Ok((file.metadata()?, file_id(&file)))
+}
+
+/// Asked only by tests that answer as Windows does (`needs_proof`).
 #[cfg(not(windows))]
-fn lacks_file_id(_file: &fs::File) -> bool {
+fn file_id(_file: &fs::File) -> Option<FileId> {
     #[cfg(all(unix, feature = "test-faults"))]
-    return windows_stamps::lacks_file_id();
+    return windows_stamps::file_id(&_file.metadata().ok()?);
     #[cfg(not(all(unix, feature = "test-faults")))]
-    false
+    None
+}
+
+#[cfg(not(windows))]
+fn metadata_and_id(path: &Path) -> io::Result<(fs::Metadata, Option<FileId>)> {
+    let metadata = fs::symlink_metadata(path)?;
+    #[cfg(all(unix, feature = "test-faults"))]
+    let id = windows_stamps::file_id(&metadata);
+    #[cfg(not(all(unix, feature = "test-faults")))]
+    let id = None;
+    Ok((metadata, id))
 }
 
 #[cfg(feature = "test-faults")]
@@ -204,7 +267,9 @@ pub mod windows_stamps {
     use std::collections::HashSet;
 
     enum Folder {
-        /// NTFS: a steady creation time, and file ids.
+        /// A Windows disk at its worst, as measured on `C:` of a hosted
+        /// runner: a file that takes another's place has that one's creation
+        /// time, so here all files share one. File ids.
         Local,
         /// A WSL folder as measured: no file ids. The first look at a file
         /// gives a creation time just before its modification time; every
@@ -239,14 +304,22 @@ pub mod windows_stamps {
             let folder = folder.as_mut()?;
             let (created, modified) = (nanos(metadata.created()), nanos(metadata.modified()));
             let identity = match folder {
-                Folder::Local => created,
+                Folder::Local => 0,
                 Folder::Wsl(looked) => modified - u128::from(looked.insert((file, created))),
             };
             Some((identity, modified as i128))
         })
     }
 
-    pub(super) fn lacks_file_id() -> bool {
-        FOLDER.with_borrow(|folder| matches!(folder, Some(Folder::Wsl(_))))
+    pub(super) fn enabled() -> bool {
+        FOLDER.with_borrow(Option::is_some)
+    }
+
+    /// The id a local disk gives for a file.
+    pub(super) fn file_id(metadata: &fs::Metadata) -> Option<super::FileId> {
+        use std::os::unix::fs::MetadataExt;
+        FOLDER.with_borrow(|folder| {
+            matches!(folder, Some(Folder::Local)).then(|| (metadata.dev(), metadata.ino().into()))
+        })
     }
 }

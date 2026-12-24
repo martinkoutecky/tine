@@ -75,6 +75,7 @@ mod pdf_crop_rollback;
 mod platform;
 mod plugins;
 mod portable;
+mod print_document;
 #[path = "commands/query_export.rs"]
 mod query_export;
 #[path = "commands/query_ir.rs"]
@@ -793,6 +794,8 @@ tine_interface::commands! {
         query_export::publish_live,
         query_export::sheet_export_inputs,
         commands::page_print_html => _,
+        print_document::print_document => _,
+        print_document::cancel_print_document => _,
         commands::export_query_subtrees => _,
         commands::query_facets => _,
         #[refresh_read] query_ir::query_registry => _,

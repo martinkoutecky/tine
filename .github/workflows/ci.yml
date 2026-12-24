@@ -29,6 +29,7 @@ on:
           - android
           - performance
           - multiwindow
+          - macos-print
           - window-size
           - macos
           - linux
@@ -892,6 +893,39 @@ jobs:
         with:
           name: multiwindow-${{ matrix.os }}
           path: test-results/hosted-multiwindow
+          if-no-files-found: warn
+
+  # Export to PDF on macOS (not part of `full`): the real app opens the system
+  # print dialog, a PDF is saved from it and read back.
+  macos-print:
+    name: Focused / macOS PDF export
+    if: github.event_name == 'workflow_dispatch' && inputs.scope == 'macos-print'
+    runs-on: macos-latest
+    timeout-minutes: 45
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@1.96.0
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+      - run: npm ci
+      - run: npm run build
+      - run: cargo build --features custom-protocol --manifest-path src-tauri/Cargo.toml
+      - run: brew install poppler
+      - run: node scripts/hosted-macos-print.mjs
+      - name: Upload evidence (even on failure)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-print
+          path: test-results/hosted-macos-print
           if-no-files-found: warn
 
   # GH #1043 focused proof (not part of `full`): on Windows, a restarted main
