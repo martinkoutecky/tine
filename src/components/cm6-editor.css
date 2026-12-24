@@ -44,7 +44,8 @@
    without a stack order they hid behind its background. The textarea card has no positioned box of its own. */
 .cm6-block-editor .code-editor-region > :is(.code-gutter, .code-language) { z-index: 1; }
 .cm6-block-editor.calc-wrap .code-editor-region > div:has(> .cm-editor) { grid-column: 2; }
-.cm6-block-editor.calc-wrap .cm-scroller { overflow-x: auto; }
+/* The calculator's card already has the padding: a second one here set every expression 2px below its number. */
+.cm6-block-editor.calc-wrap .cm-content { padding: 0; min-height: 0; }
 /* The marker's checkbox is drawn by the view's own `.block-task-checkbox`; here a pointer reveals the source (it does not
    toggle), so it keeps the text cursor (above) and shows no hover tint. */
 .cm6-preview .block-task-checkbox:not(.checked):hover { background: none; }

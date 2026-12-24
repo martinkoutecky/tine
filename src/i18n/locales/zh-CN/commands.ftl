@@ -187,6 +187,8 @@ command-editor-kill-line-before = 删除至行首
 
 command-editor-kill-line-after = 删除至行尾
 
+command-editor-beginning-of-block = 光标移到块首
+command-editor-end-of-block = 光标移到块尾
 command-editor-backward-word = 光标移到上一个词
 
 command-editor-forward-word = 光标移到下一个词

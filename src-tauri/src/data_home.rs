@@ -30,6 +30,7 @@
 #[cfg(all(desktop, target_os = "linux"))]
 use crate::debug::{diag, diag_private};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 
 /// The fallback data home iff this launch relocated; taken once by the command.
@@ -41,6 +42,8 @@ static VOLATILE: Mutex<bool> = Mutex::new(false);
 pub(crate) struct DataHomeNotice {
     relocated_to: Option<String>,
     volatile: bool,
+    /// The settings file that exists and could not be read.
+    settings_unreadable: Option<String>,
 }
 
 /// Classify the actual Tauri app-data location, including ordinary launches
@@ -229,18 +232,35 @@ fn fatal_no_data_home_message(kind: std::io::ErrorKind) -> String {
 #[cfg(not(all(desktop, target_os = "linux")))]
 pub(crate) fn ensure_usable(_identifier: &str) {}
 
-/// Command: relocation and detected volatile storage ONCE per launch.
+/// Command: what startup found wrong with the app data, ONCE per launch:
+/// relocation, volatile storage, and a settings file that exists and cannot be
+/// read (Tine then runs on defaults; no writer replaces that file).
 #[tine_interface::command]
 pub(crate) fn take_data_home_fallback_notice() -> Option<DataHomeNotice> {
+    static SETTINGS_CHECKED: AtomicBool = AtomicBool::new(false);
+    let settings = (!SETTINGS_CHECKED.swap(true, Ordering::SeqCst))
+        .then(crate::app_identity::current_app_data_dir)
+        .flatten()
+        .map(|dir| crate::settings::settings_path_in(&dir));
+    take_notice(settings.as_deref())
+}
+
+fn take_notice(settings: Option<&Path>) -> Option<DataHomeNotice> {
+    let settings_unreadable = settings
+        .filter(|path| crate::settings::read_settings_at(path).is_err())
+        .map(|path| path.display().to_string());
     let relocated_to = RELOCATED_TO
         .lock()
         .unwrap_or_else(|poison| poison.into_inner())
         .take();
     let volatile = std::mem::take(&mut *VOLATILE.lock().unwrap_or_else(|p| p.into_inner()));
-    (relocated_to.is_some() || volatile).then_some(DataHomeNotice {
-        relocated_to,
-        volatile,
-    })
+    (relocated_to.is_some() || volatile || settings_unreadable.is_some()).then_some(
+        DataHomeNotice {
+            relocated_to,
+            volatile,
+            settings_unreadable,
+        },
+    )
 }
 
 #[cfg(all(test, desktop, target_os = "linux"))]
@@ -308,13 +328,56 @@ mod tests {
         *RELOCATED_TO.lock().unwrap() = Some("/tmp/example".to_string());
         *VOLATILE.lock().unwrap() = true;
         assert_eq!(
-            take_data_home_fallback_notice(),
+            take_notice(None),
             Some(DataHomeNotice {
                 relocated_to: Some("/tmp/example".to_string()),
-                volatile: true
+                volatile: true,
+                settings_unreadable: None
             })
         );
-        assert_eq!(take_data_home_fallback_notice(), None);
+        assert_eq!(take_notice(None), None);
+    }
+
+    /// The settings file through the real reader and writer: a first start says
+    /// nothing; a file that cannot be read is named and is never replaced.
+    #[test]
+    fn an_unreadable_settings_file_is_reported_and_never_overwritten() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("tine-settings.json");
+        let write = |json: &mut serde_json::Value| json["a"] = 1.into();
+        assert_eq!(take_notice(Some(&path)), None, "first start");
+        std::fs::write(&path, " \n").unwrap();
+        assert_eq!(take_notice(Some(&path)), None, "blank file");
+        std::fs::write(&path, "{}").unwrap();
+        assert_eq!(take_notice(Some(&path)), None, "readable file");
+
+        let expect_refusal = |label: &str| {
+            let notice = take_notice(Some(&path)).unwrap_or_else(|| panic!("{label}: no notice"));
+            assert_eq!(notice.settings_unreadable, Some(path.display().to_string()));
+            assert!(
+                crate::settings::update_settings_at(&path, write).is_err(),
+                "{label}: the writer must refuse"
+            );
+        };
+        for damaged in ["{\"known_graphs\": [", "[1,2]", "null"] {
+            std::fs::write(&path, damaged).unwrap();
+            expect_refusal(damaged);
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), damaged);
+        }
+        let kept = "{\"backup_keep\": 5}";
+        std::fs::write(&path, kept).unwrap();
+        set_mode(&path, 0o000);
+        // A privileged test run reads through the mode; nothing to assert then.
+        if std::fs::read(&path).is_err() {
+            expect_refusal("no permission");
+            assert_eq!(
+                std::fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+                0
+            );
+        }
+        set_mode(&path, 0o600);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), kept);
     }
 }
 

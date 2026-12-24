@@ -288,7 +288,11 @@ export type CssFile = { text: string, revision: string | null, };
 export type CurrentPage = { "kind": "current-page", name: string, url: string, block_url: string | null, } | { "kind": "no-current-page", reason: NoCurrentPage, };
 export type CurrentPageRequest = { binding_generation: number, graph_id: string, id: number, };
 export type CustomCssChange = { global?: boolean, binding_generation?: number, };
-export type DataHomeNotice = { relocated_to: string | null, volatile: boolean, };
+export type DataHomeNotice = { relocated_to: string | null, volatile: boolean, 
+/**
+ * The settings file that exists and could not be read.
+ */
+settings_unreadable: string | null, };
 export type DayMove = { 
 /**
  * The model's refusal (`Day`, O0/O2) the move is offered instead of.
@@ -2323,6 +2327,7 @@ export interface Events {
   "history-navigate": HistoryNavigate;
   "inboxChanged": InboxChanged;
   "link-scheme-consent-changed": PreferenceOrigin;
+  "new-window-requested": boolean;
   "owner-current-page-request": CurrentPageRequest;
   "owner-flush-request": OwnerFlushRequest;
   "owner-page-renamed": OwnerPageRename;

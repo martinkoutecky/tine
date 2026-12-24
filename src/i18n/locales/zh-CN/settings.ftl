@@ -486,6 +486,8 @@ settings-ui-tick-the-dictionaries-to-check-several-at-once-is = 勾选要检查�
 settings-ui-not-installed = 未安装
 
 settings-ui-no-dictionaries-found-install-one-e-g-hunspell-en = 未找到词典。请安装词典（如 <code>hunspell-en-us</code>），然后重新扫描。
+settings-spelling-checked-by-system = 此处由 { $system } 进行拼写检查。Tine 不选择其语言。
+settings-spelling-underline-on-a-phone = 编辑时使用系统拼写检查器为拼写错误的单词添加下划线。<strong>默认开启</strong>，与 Logseq 相同。立即生效，无需重启。
 
 settings-ui-rescan = ↻ 重新扫描
 
