@@ -3036,6 +3036,11 @@ html[data-system-insets="native-viewport"] {
   visibility: visible;
 }
 
+/* The rows changed under it (ContextMenu): closed until a row is used again. */
+.ctx-submenu[data-shut] > .ctx-submenu-menu {
+  visibility: hidden;
+}
+
 .ctx-row {
   display: flex;
   align-items: center;

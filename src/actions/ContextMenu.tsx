@@ -145,10 +145,44 @@ export function ContextMenu(): JSX.Element {
       submenuHolds = submenus.map((sub) =>
         holdFloating(sub, { anchor: sub.parentElement!, beside: side === "over" ? "below" : side }));
     };
+    // A submenu is never open away from its row: when a row is added, removed, rewritten or changes
+    // height under an open menu, every submenu shuts until a row is used again (`data-shut`).
+    let stopRows: (() => void) | undefined;
+    const watchRows = (el: HTMLElement) => {
+      const heights = () => [...el.children].map((row) => (row as HTMLElement).offsetHeight).join();
+      let measured = "";
+      const sizes = newResizeObserver(el, () => { if (heights() !== measured) shut(); });
+      const observeRows = () => {
+        measured = heights();
+        for (const row of el.children) sizes?.observe(row);
+      };
+      const shut = () => {
+        for (const row of el.querySelectorAll(".ctx-submenu")) row.setAttribute("data-shut", "");
+        apply();
+        observeRows();
+      };
+      const content = new (windowOf(el) as Window & typeof globalThis).MutationObserver((records) => {
+        const inSubmenu = ({ target }: MutationRecord) =>
+          (target.nodeType === 1 ? target as Element : target.parentElement)?.closest(".ctx-submenu-menu");
+        if (!records.every(inSubmenu)) shut();
+      });
+      content.observe(el, { childList: true, characterData: true, subtree: true });
+      const used = (event: Event) =>
+        (event.target as Element).closest(".ctx-submenu")?.removeAttribute("data-shut");
+      const uses = ["pointermove", "pointerdown", "focusin", "keydown"];
+      uses.forEach((type) => el.addEventListener(type, used));
+      observeRows();
+      stopRows = () => {
+        content.disconnect();
+        sizes?.disconnect();
+        uses.forEach((type) => el.removeEventListener(type, used));
+      };
+    };
     requestFrame(menuEl, () => {
       const el = menuEl;
       if (!el || contextMenu() !== cm) return;
       apply();
+      watchRows(el);
       observer = newResizeObserver(el, apply);
       observer?.observe(el);
       const win = windowOf(el);
@@ -161,6 +195,7 @@ export function ContextMenu(): JSX.Element {
     onCleanup(() => {
       observer?.disconnect();
       stopResize?.();
+      stopRows?.();
       releaseSubmenus();
     });
   });

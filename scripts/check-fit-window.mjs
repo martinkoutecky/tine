@@ -208,6 +208,51 @@ async function checkApp() {
         });
       }
     }
+    // Rows that change under an open submenu shut it: Undo takes the "Use for new journals" row
+    // away, Redo puts it back above "Show children as".
+    for (const [height, key, before] of [[660, "Control+z", true], [560, "Control+z", true], [660, "Control+Shift+z", false]]) {
+      await scenario("rows", { viewport: { width: 330, height }, hasTouch: true, isMobile: true }, async (page) => {
+        const name = `330x${height} ${key}`;
+        await page.addStyleTag({ content: ".toast { display: none !important; }" });
+        const id = await page.evaluate(async () => {
+          const doc = await import("/src/document/index.ts");
+          const id = document.querySelector(".ls-block[data-block-id]:has(.block-children [data-block-id])").getAttribute("data-block-id");
+          doc.setBlockProperty(id, "template", "check");
+          return id;
+        });
+        if (!before) await page.keyboard.press("Control+z");
+        await page.waitForTimeout(300);
+        await openOn(page, "menu", { x: 80, y: 300 });
+        const view = () => page.evaluate(async (id) => (await import("/src/document/index.ts")).blockProperty(id, "tine.view") ?? null, id);
+        const row = page.locator(".ctx-submenu", { hasText: "Show children as" }).last();
+        const open = () => page.locator(".ctx-submenu-menu").evaluateAll((els) => els.filter((el) => getComputedStyle(el).visibility === "visible").length);
+        const tap = async () => {
+          const at = await row.boundingBox();
+          await page.touchscreen.tap(at.x + 40, at.y + at.height / 2);
+          await page.waitForTimeout(400);
+        };
+        await row.evaluate((el) => el.scrollIntoView({ block: "end" }));
+        await page.waitForTimeout(200);
+        await tap();
+        expect(await open() === 1, `${name}: a tap opens the submenu`, await open());
+        const rows = () => page.locator(".ctx-menu > *").count();
+        const count = await rows();
+        await page.keyboard.press(key);
+        await page.waitForTimeout(400);
+        expect(await rows() !== count, `${name}: the key changes the menu's rows`, { count });
+        expect(await open() === 0, `${name}: no submenu stays open when rows change`, await open());
+        await row.evaluate((el) => el.scrollIntoView({ block: "nearest" }));
+        await page.waitForTimeout(200);
+        await tap();
+        expect(await open() === 1 && await page.locator(".ctx-menu").count() === 1 && await view() === null,
+          `${name}: one tap opens the submenu again and changes nothing`, { open: await open(), view: await view() });
+        const beside = await row.evaluate((el) => {
+          const head = el.getBoundingClientRect(), list = el.querySelector(".ctx-submenu-menu").getBoundingClientRect();
+          return Math.min(Math.abs(list.bottom - head.top), Math.abs(list.top - head.bottom));
+        });
+        expect(beside <= 1, `${name}: the reopened submenu is at its row`, beside);
+      });
+    }
     for (const [width, height] of [[844, 390], [390, 660]]) {
       await scenario("hover", { viewport: { width, height } }, async (page) => {
         await openOn(page, "menu", { x: 200, y: 100 });
@@ -220,6 +265,19 @@ async function checkApp() {
         await page.waitForTimeout(300);
         const after = await tops();
         expect(before.join() === after.join(), `${width}x${height}: opening a submenu moves no row`, { before, after });
+        // While the rows stay as they are, no submenu shuts: hover away and back, then move focus.
+        const shown = () => row.locator(".ctx-submenu-menu").evaluate((el) => getComputedStyle(el).visibility === "visible");
+        const states = [await shown()];
+        await page.locator(".ctx-menu > .ctx-item:not(.ctx-submenu)").first().hover();
+        states.push(await shown());
+        await row.hover({ position: { x: 20, y: 8 } });
+        await page.waitForTimeout(300);
+        states.push(await shown());
+        await page.mouse.move(1, 1);
+        await row.evaluate((el) => { el.tabIndex = -1; el.focus(); });
+        await page.waitForTimeout(300);
+        states.push(await shown(), await page.locator("[data-shut]").count());
+        expect(states.join() === "true,false,true,true,0", `${width}x${height}: hover and focus open and close as before`, states);
       });
     }
   } finally {
