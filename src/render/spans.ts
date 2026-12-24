@@ -108,16 +108,19 @@ export function beyondFinalGlyph(boxes: ArrayLike<LineBox>, x: number, y: number
   // Line boxes arrive in DOM order, which is visual order for text but need not
   // be once floats or inline-blocks are involved, so find the bottom band by
   // coordinate rather than by taking the last entry.
-  let bottom = -Infinity;
-  for (let i = 0; i < boxes.length; i++) bottom = Math.max(bottom, boxes[i].bottom);
+  let lowest = boxes[0];
+  for (let i = 1; i < boxes.length; i++) if (boxes[i].bottom > lowest.bottom) lowest = boxes[i];
+  const bottom = lowest.bottom;
   let top = Infinity;
   let right = -Infinity;
   let left = Infinity;
   for (let i = 0; i < boxes.length; i++) {
     const box = boxes[i];
-    // Half a pixel of slack: sub-pixel line heights otherwise split one visual
-    // line into two bands that each look like "not the last one".
-    if (box.bottom < bottom - 0.5) continue;
+    // One visual line holds boxes of different bottoms: an emoji, inline code or
+    // an image can reach below the text beside it (GH #767). A box is on the last
+    // line when it shares most of its height, or the lowest box's, with it.
+    const shared = box.bottom - Math.max(box.top, lowest.top);
+    if (2 * shared <= Math.min(box.bottom - box.top, bottom - lowest.top)) continue;
     top = Math.min(top, box.top);
     right = Math.max(right, box.right);
     left = Math.min(left, box.left ?? Infinity);

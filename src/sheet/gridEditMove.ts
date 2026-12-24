@@ -2,10 +2,10 @@
 // (CM6 and the textarea), so the two never drift. Table title cells and board cards keep
 // today's sheet keys; only cells of a `tine.view:: grid` edit like an outline.
 import { batch } from "solid-js";
-import { blockIsGridView, blockIsOpaqueSheetView, deleteBlock, node, splitBlock, type OutlineScope, editingId, editingOwner, startEditing, takeCaretFor, type CaretPos } from "../document";
+import { blockIsGridView, blockIsOpaqueSheetView, deleteBlock, formatForBlock, node, splitBlock, type OutlineScope, editingId, editingOwner, startEditing, takeCaretFor, type CaretPos } from "../document";
 import { cellOwner, isPermittedTabGesture, sheetSurfaceKey, type SheetCellCtx } from "../actions";
 import { registerCellHost, type SheetKeyCtx } from "../editor";
-import { SHEET_CELL_HIDE, splitProps } from "../text";
+import { HIDE_ALL, SHEET_CELL_HIDE, splitProps } from "../text";
 import { gridEntry, gridNeighbour, type GridMove, type GridTarget } from "./gridNeighbour";
 import { appendSheetCellChild, structuralSheetPasteNode, wrapCompactGridCell } from "./mutations";
 import { sheetFaceGridId, sheetOutlineNeighbor } from "./outlineNavigation";
@@ -210,8 +210,17 @@ function sheetCellKey(e: KeyboardEvent, ctx: SheetKeyCtx): boolean {
   return true;
 }
 
+/** Property lines below a sheet's title are not on the way down: ArrowDown enters the sheet, or moves on in it,
+ *  as from a block without them. A collapsed grid has nowhere to go, so its lines stay reachable. */
+function downEnd(id: string, cell: SheetCellCtx | null | undefined, text: string, caret: number): number {
+  const title = !!cell && id === cellBlockId(cell) || blockIsGridView(id) && !node(id)?.collapsed;
+  const end = text.indexOf("\n", caret);
+  return title && end >= 0 && splitProps(text, HIDE_ALL, formatForBlock(id)).visible === text.slice(0, end)
+    ? end : text.length;
+}
+
 registerCellHost({
-  editsLikeOutline, gridBlocksCommand, gridNestedBlock, gridOutlineScope, runGridOutline, structuralSheetPasteNode,
+  editsLikeOutline, gridBlocksCommand, gridNestedBlock, gridOutlineScope, runGridOutline, structuralSheetPasteNode, downEnd,
   enterGridFromOutline: (id, side, col, surface, nav, commit) => {
     const entry = gridEntry(id, side, col, surface);
     if (!entry) return false;
