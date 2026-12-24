@@ -3140,6 +3140,7 @@ export interface MessageArgs {
   "shell-cli-page-properties-refusal": {};
   "shell-edit-paste-match-style": {};
   "shell-file-new-window": {};
+  "shell-file-other-graph-window": {};
   "shell-tray-capture": {};
   "shell-tray-open": {};
   "shell-tray-quit": {};
@@ -3160,6 +3161,7 @@ export interface MessageArgs {
   "sidebar-new-page": {};
   "sidebar-new-window": {};
   "sidebar-open-graph": {};
+  "sidebar-other-graph-window": {};
   "sidebar-recent": {};
   "sidebar-review-the-pages-that-need-a-decision": {};
   "sidebar-tine": {};

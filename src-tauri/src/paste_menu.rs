@@ -1,5 +1,6 @@
-//! Extend Tauri's default macOS menu with New Window in File (the frontend's
-//! open-current-page-in-new-window action), a plain-text paste in Edit (both
+//! Extend Tauri's default macOS menu with two File items (a new window for this
+//! graph, the frontend's open-current-page-in-new-window action, and another
+//! graph in a new window, its All graphs list), a plain-text paste in Edit (both
 //! entry methods use the frontend's shared plain-text paste action, never
 //! WebKit's rich paste) and a Close Window item that also reaches Quick Capture.
 
@@ -15,6 +16,7 @@ mod macos {
     const ITEM: &str = "tine-paste-plain";
     const CLOSE_ITEM: &str = "tine-close-window";
     const NEW_WINDOW_ITEM: &str = "tine-new-window";
+    const OTHER_GRAPH_ITEM: &str = "tine-other-graph-window";
 
     #[derive(Debug, PartialEq)]
     enum Close {
@@ -34,18 +36,21 @@ mod macos {
         })
     }
 
-    /// The webview that opens the new window while the Tine window `focused` is
-    /// in front; `None` for any other menu event. A workspace window has no
-    /// script of its own, so its opener acts for it; Quick Capture, or no
-    /// focused window, leaves it to the main window.
-    fn new_window_target(id: &str, focused: Option<&str>) -> Option<EventTarget> {
-        (id == NEW_WINDOW_ITEM).then(|| {
-            let label = match focused {
-                Some("capture") | None => "main",
-                Some(label) => crate::workspace_windows::opener_of(label).unwrap_or(label),
-            };
-            EventTarget::webview_window(label)
-        })
+    /// The webview that acts on a new-window item while the Tine window
+    /// `focused` is in front, and whether it asks for another graph; `None` for
+    /// any other menu event. A workspace window has no script of its own, so its opener acts
+    /// for it; Quick Capture, or no focused window, leaves it to the main window.
+    fn new_window_request(id: &str, focused: Option<&str>) -> Option<(EventTarget, bool)> {
+        let another_graph = match id {
+            NEW_WINDOW_ITEM => false,
+            OTHER_GRAPH_ITEM => true,
+            _ => return None,
+        };
+        let label = match focused {
+            Some("capture") | None => "main",
+            Some(label) => crate::workspace_windows::opener_of(label).unwrap_or(label),
+        };
+        Some((EventTarget::webview_window(label), another_graph))
     }
 
     fn paste_target(
@@ -71,15 +76,18 @@ mod macos {
                 if file.text()? != "File" {
                     continue;
                 }
-                let new_window = MenuItem::with_id(
-                    app,
-                    NEW_WINDOW_ITEM,
-                    crate::i18n_shell::shell_text(&locale, "shell-file-new-window"),
-                    true,
-                    None::<&str>,
-                )?;
-                file.insert(&new_window, 0)?;
-                file.insert(&PredefinedMenuItem::separator(app)?, 1)?;
+                for (position, (id, key)) in [
+                    (NEW_WINDOW_ITEM, "shell-file-new-window"),
+                    (OTHER_GRAPH_ITEM, "shell-file-other-graph-window"),
+                ]
+                .into_iter()
+                .enumerate()
+                {
+                    let label = crate::i18n_shell::shell_text(&locale, key);
+                    let item = MenuItem::with_id(app, id, label, true, None::<&str>)?;
+                    file.insert(&item, position)?;
+                }
+                file.insert(&PredefinedMenuItem::separator(app)?, 2)?;
                 break;
             }
         }
@@ -140,10 +148,14 @@ mod macos {
                 }
                 None => {}
             }
-            if let Some(target) = new_window_target(event.id().as_ref(), focused.as_deref()) {
-                if let Err(error) =
-                    app.emit_to(target, crate::event_surface::NEW_WINDOW_REQUESTED, ())
-                {
+            if let Some((target, another_graph)) =
+                new_window_request(event.id().as_ref(), focused.as_deref())
+            {
+                if let Err(error) = app.emit_to(
+                    target,
+                    crate::event_surface::NEW_WINDOW_REQUESTED,
+                    another_graph,
+                ) {
                     crate::debug::diag_private("new-window-menu", error.to_string());
                 }
             }
@@ -176,6 +188,7 @@ mod macos {
         let labels = [
             (ITEM, "shell-edit-paste-match-style"),
             (NEW_WINDOW_ITEM, "shell-file-new-window"),
+            (OTHER_GRAPH_ITEM, "shell-file-other-graph-window"),
         ]
         .map(|(id, key)| (id, crate::i18n_shell::shell_text(locale, key)));
         let _ = app.run_on_main_thread(move || {
@@ -227,13 +240,15 @@ mod macos {
                 (Some("capture"), "main"),
                 (None, "main"),
             ] {
-                assert_eq!(
-                    new_window_target(NEW_WINDOW_ITEM, focused),
-                    Some(EventTarget::webview_window(target)),
-                    "{focused:?}"
-                );
+                for (item, another_graph) in [(NEW_WINDOW_ITEM, false), (OTHER_GRAPH_ITEM, true)] {
+                    assert_eq!(
+                        new_window_request(item, focused),
+                        Some((EventTarget::webview_window(target), another_graph)),
+                        "{focused:?}"
+                    );
+                }
             }
-            assert_eq!(new_window_target(ITEM, Some("main")), None);
+            assert_eq!(new_window_request(ITEM, Some("main")), None);
         }
 
         #[test]

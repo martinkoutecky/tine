@@ -401,6 +401,7 @@ export function GraphSwitcher(props: {
           <Show when={workspaceWindowsSupported()}>
             <div class="ctx-separator" />
             <button class="ctx-item" data-graph-menu-new-window onClick={() => { close(); openCurrentPageInNewWindow(); }}>{t("sidebar-new-window")}</button>
+            <button class="ctx-item" data-graph-menu-other-graph-window onClick={() => { close(); open({ kind: "all-graphs" }); props.onActiveNavigationComplete?.(); }}>{t("sidebar-other-graph-window")}</button>
           </Show>
         </div>
       </Show>

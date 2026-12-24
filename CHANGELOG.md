@@ -8,7 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 
 ## [Unreleased]
 
-- Settings: the caret starts in the search box (not on a touch screen), Up, Down and Enter work in the results, and "System" in the Mode switch stays on one line. The spelling section says which system does the checking and offers dictionaries only on Linux. Tine now says so when it cannot read its settings file, and New window is in the graph menu (on macOS also in the File menu). (GH #996, #1007, #1114, #1115, #1042, #1108)
+- Settings: the caret starts in the search box (not on a touch screen), Up, Down and Enter work in the results, and "System" in the Mode switch stays on one line. The spelling section says which system does the checking and offers dictionaries only on Linux. Tine now says so when it cannot read its settings file, and the graph menu (on macOS also the File menu) has New window for this graph and Open another graph in a new window. (GH #996, #1007, #1114, #1115, #1042, #1108)
 
 ### Fixed
 - Static and live exports now allow 1 GiB of attachments, as query exports do, instead of 32 MiB. An export over the limit names the file that did not fit and the limit; raise it with **Export attachment size limit** in Settings → Graph, which now applies to every export started in the app, or with `--attachment-limit-mib` on the command line ([#1098](https://github.com/martinkoutecky/tine/issues/1098)).

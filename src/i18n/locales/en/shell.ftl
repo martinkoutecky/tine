@@ -4,7 +4,8 @@ shell-tray-open = Open Tine
 shell-tray-capture = Quick Capture
 shell-tray-quit = Quit
 shell-edit-paste-match-style = Paste and Match Style
-shell-file-new-window = New Window
+shell-file-new-window = New Window for This Graph
+shell-file-other-graph-window = Open Another Graph in New Window…
 shell-boot-opening = Opening Tine…
 ## CLI output currently selects English, as do the existing CLI replies.
 shell-cli-delete-help = Delete a block with its children; refuses broken references without --yes and prints the removed text (up to 65,536 UTF-8 bytes, with omitted byte count)

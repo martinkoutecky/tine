@@ -10,10 +10,10 @@ const native = vi.hoisted(() => ({
   closeRequested: undefined as ((event: { payload: string }) => void) | undefined,
   destroyed: undefined as ((event: { payload: string }) => void) | undefined,
   label: 0,
-  newWindow: undefined as (() => void) | undefined,
+  newWindow: undefined as ((event: { payload: boolean }) => void) | undefined,
 }));
 vi.mock("@tauri-apps/api/webviewWindow", () => ({
-  getCurrentWebviewWindow: () => ({ listen: async (name: string, handler: () => void) => {
+  getCurrentWebviewWindow: () => ({ listen: async (name: string, handler: (event: { payload: boolean }) => void) => {
     if (name === "new-window-requested") native.newWindow = handler;
     return () => { native.newWindow = undefined; };
   } }),
@@ -283,7 +283,7 @@ describe("workspace window lifecycle (P4)", () => {
   it("the app menu's and the graph menu's New window open the page the user is on (GH #1108)", async () => {
     paneRouter("main").replaceActiveRoute(page("Alpha"));
     await vi.waitFor(() => expect(native.newWindow).toBeDefined());
-    native.newWindow!();
+    native.newWindow!({ payload: false });
     expect(workspaceWindowCount()).toBe(1);
 
     const host = document.createElement("div");
@@ -291,7 +291,7 @@ describe("workspace window lifecycle (P4)", () => {
     cleanups.push(render(() => <GraphSwitcher actions={{} as never} />, host), () => host.remove());
     host.querySelector<HTMLButtonElement>(".graph-switch-btn")!.click();
     const entry = host.querySelector<HTMLButtonElement>("[data-graph-menu-new-window]")!;
-    expect(entry.textContent).toBe("New window");
+    expect(entry.textContent).toBe("New window for this graph");
     entry.click();
     expect(workspaceWindowCount()).toBe(2);
     expect(host.querySelector(".graph-switch-menu")).toBeNull();
@@ -299,6 +299,25 @@ describe("workspace window lifecycle (P4)", () => {
     for (const id of layoutWindowIds().filter((id) => id !== MAIN_WINDOW_ID)) {
       expect(paneRouter(layoutPaneIds(layoutRoot(id))[0]).route()).toMatchObject({ kind: "page", name: "Alpha" });
     }
+  });
+
+  it("the app menu and the graph menu lead to another graph in its own window (GH #1108)", async () => {
+    paneRouter("main").replaceActiveRoute(page("Alpha"));
+    await vi.waitFor(() => expect(native.newWindow).toBeDefined());
+    native.newWindow!({ payload: true });
+    expect(paneRouter("main").route()).toEqual({ kind: "all-graphs" });
+
+    paneRouter("main").replaceActiveRoute(page("Alpha"));
+    const host = document.createElement("div");
+    document.body.append(host);
+    cleanups.push(render(() => <GraphSwitcher actions={{} as never} />, host), () => host.remove());
+    host.querySelector<HTMLButtonElement>(".graph-switch-btn")!.click();
+    const entry = host.querySelector<HTMLButtonElement>("[data-graph-menu-other-graph-window]")!;
+    expect(entry.textContent).toBe("Open another graph in a new window…");
+    entry.click();
+    expect(paneRouter("main").route()).toEqual({ kind: "all-graphs" });
+    expect(host.querySelector(".graph-switch-menu")).toBeNull();
+    expect(workspaceWindowCount()).toBe(0);
   });
 
   it("refuses past MAX_WORKSPACE_WINDOWS with a visible reason", () => {

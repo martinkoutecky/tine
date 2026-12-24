@@ -23,7 +23,7 @@ import { platformKind } from "./nativeChrome";
 import { endEdit, flushAll } from "./document";
 import {
   createWindowLayout, current as currentRouter, dropWindowLayout, installWorkspaceWindowCloser, restorePaneLayout, type LayoutNode,
-  type PaneSnapshot, type ParsedWindow, type WorkspaceWindowSession,
+  open, type PaneSnapshot, type ParsedWindow, type WorkspaceWindowSession,
 } from "./navigation";
 import { scheduleSessionSave, type Route } from "./navigation/leaf";
 import { pushToast } from "./toasts";
@@ -437,8 +437,12 @@ export function installWorkspaceWindows(
       ]))
       .then((handles) => { if (stopped) handles.forEach((stop) => stop()); else unlisten.push(...handles); })
       .catch(() => console.error("workspace window native listeners failed"));
-    // The macOS File menu names one webview: listen on this one only.
-    void listenWebviewEvent("new-window-requested", openCurrentPageInNewWindow)
+    // The macOS File menu names one webview: listen on this one only. Another
+    // graph is chosen in All graphs, whose rows open in a new window.
+    void listenWebviewEvent("new-window-requested", ({ payload: anotherGraph }) => {
+      if (anotherGraph) open({ kind: "all-graphs" });
+      else openCurrentPageInNewWindow();
+    })
       .then((stop) => { if (stopped) stop(); else unlisten.push(stop); })
       .catch(() => console.error("Could not listen for the native New Window action"));
     stops.push(() => { stopped = true; for (const stop of unlisten.splice(0)) stop(); });

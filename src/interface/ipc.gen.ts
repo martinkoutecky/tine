@@ -2299,7 +2299,7 @@ export interface Events {
   "history-navigate": HistoryNavigate;
   "inboxChanged": InboxChanged;
   "link-scheme-consent-changed": PreferenceOrigin;
-  "new-window-requested": null;
+  "new-window-requested": boolean;
   "owner-current-page-request": CurrentPageRequest;
   "owner-flush-request": OwnerFlushRequest;
   "owner-page-renamed": OwnerPageRename;
