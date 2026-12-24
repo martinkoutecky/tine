@@ -7,7 +7,7 @@ const GAP = 4; // slack kept past the piece, on its far side from the anchor
 const EDGE = 8; // breathing room kept against the viewport edge
 const MIN_HEIGHT = 120; // never clamp a popover below this; it would be unusable
 
-export interface PopoverPlacement {
+interface PopoverPlacement {
   /** Open upward (`bottom:100%`) instead of downward. */
   flip: boolean;
   /** Clamp to this many px and scroll inside; `null` = natural height. */
@@ -15,7 +15,7 @@ export interface PopoverPlacement {
 }
 
 /** Pure placement arithmetic: `needed` is the popover's natural height, `below`/`above` the free px each side. */
-export function placePopover(needed: number, below: number, above: number): PopoverPlacement {
+function placePopover(needed: number, below: number, above: number): PopoverPlacement {
   if (needed <= below) return { flip: false, maxHeight: null };
   if (needed <= above) return { flip: true, maxHeight: null };
   const flip = above > below;
@@ -62,26 +62,34 @@ const MIN_ROOM = 64; // about two rows: less than this on both sides and a list 
  *  be clamped to, "cover" moves a piece that cannot scroll over the anchor, `undefined` leaves it alone (a
  *  window that grows to fit its popups). The coordinates are for a `position:fixed` piece, unless `inside`
  *  gives the bounds of a piece absolutely positioned in `el`: then they are read from `el`'s box. `width` and
- *  `height` are CSS pixels. O(1). */
+ *  `height` are CSS pixels.
+ *
+ *  `window` is for a popup that never covers its anchor: the box it measured, taken from the corner and in rect
+ *  pixels (no zoom correction, and `el` is not read). The side is chosen with `gap` and the edge margin taken
+ *  off both, `free` is the px left on that side, and `room` clamps a piece that neither side holds (`null`
+ *  while one does). `at` is the coordinates. O(1). */
 export function floatingPosition(el: Element, anchor: { left: number; top: number; bottom: number },
   piece: { width: number; height: number; gap: number; tight?: "scroll" | "cover";
-    inside?: ReturnType<typeof visibleBounds> }) {
-  const zoom = cssInterfaceZoom();
-  const view = piece.inside ?? visibleBounds(el);
-  const origin = piece.inside ? el.getBoundingClientRect() : { left: 0, top: 0, bottom: viewportOf(el).height };
+    inside?: ReturnType<typeof visibleBounds>; window?: { width: number; height: number } }) {
+  const box = piece.window;
+  const zoom = box ? 1 : cssInterfaceZoom();
+  const view = box ? { left: 0, top: 0, right: box.width, bottom: box.height } : piece.inside ?? visibleBounds(el);
+  const origin = piece.inside ? el.getBoundingClientRect() : { left: 0, top: 0, bottom: box?.height ?? viewportOf(el).height };
   const { tight, gap } = piece;
   // A list follows a caret line that left the view back to its edge; a hover box stays with its anchor.
   const within = (y: number) => tight === "scroll" ? Math.min(Math.max(y, view.top), view.bottom) : y;
   const anchorTop = within(anchor.top), anchorBottom = within(anchor.bottom);
-  const below = view.bottom - anchorBottom, above = anchorTop - (tight ? view.top : 0);
-  const { flip } = placePopover(piece.height * zoom, below, above);
+  const margin = box ? gap + EDGE : 0;
+  const below = view.bottom - anchorBottom - margin, above = anchorTop - (tight ? view.top : 0) - margin;
+  const { flip, maxHeight } = placePopover(piece.height * zoom, below, above);
+  const free = flip ? above : below;
   const left = Math.max(view.left + EDGE, Math.min(anchor.left, view.right - piece.width * zoom - EDGE));
   const css = (px: number) => `${px / zoom}px`;
   const style: { left: string; top?: string; bottom?: string } = { left: css(left - origin.left) };
   if (flip) style.bottom = css(origin.bottom - anchorTop + gap);
   else style.top = css(anchorBottom + gap - origin.top);
-  let room: number | null = null;
-  const side = (flip ? above : below) - gap - GAP;
+  let room: number | null = box ? maxHeight : null;
+  const side = free - gap - GAP;
   if (tight === "scroll") {
     room = Math.floor(side / zoom);
     if (side < MIN_ROOM) {
@@ -93,7 +101,7 @@ export function floatingPosition(el: Element, anchor: { left: number; top: numbe
     delete style.bottom;
     style.top = css(Math.max(view.top, view.bottom - piece.height * zoom) - origin.top);
   }
-  return { ...style, room };
+  return { at: style, flip, free, room };
 }
 
 /** Stand `piece`, a `position:fixed` box whose stylesheet cap depends only on the window, where all of it can be
@@ -123,7 +131,7 @@ export function holdFloating(piece: HTMLElement,
       const left = isRtlContext(piece) ? box.right - width * zoom : box.left;
       const spot = floatingPosition(at.anchor, { left, top: box.top, bottom: box.bottom },
         { width, height, gap: 0, tight: "scroll" });
-      Object.assign(piece.style, { left: spot.left, top: spot.top ?? "auto", bottom: spot.bottom ?? "auto" });
+      Object.assign(piece.style, { left: spot.at.left, top: spot.at.top ?? "auto", bottom: spot.at.bottom ?? "auto" });
       room = spot.room;
     } else {
       const floor = view.bottom - 6;
@@ -166,7 +174,7 @@ export function fitTooltip(tip: HTMLElement): void {
   if (!width) return;
   const box = anchor.getBoundingClientRect();
   const left = isRtlContext(tip) ? box.right - width * zoom : box.left;
-  const at = floatingPosition(anchor, { left, top: box.top, bottom: box.bottom },
+  const { at } = floatingPosition(anchor, { left, top: box.top, bottom: box.bottom },
     { width, height: height + 10, gap: 6, tight: "cover", inside: view });
   Object.assign(tip.style, { left: at.left, top: at.top ?? "auto", bottom: at.bottom ?? "auto" });
 }

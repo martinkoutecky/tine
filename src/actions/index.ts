@@ -55,8 +55,8 @@
  * it while Settings records a binding.
  *
  * Where a floating piece stands in the visible window: `floatingPosition` answers once for a piece against an
- * anchor, `holdFloating` places a fixed box and keeps it reachable until stopped, `fitTooltip` places a hover
- * label, and `placePopover` is their above-or-below arithmetic.
+ * anchor, `holdFloating` places a fixed box and keeps it reachable until stopped, and `fitTooltip` places a hover
+ * label.
  *
  * Press actions classify the input and target in O(DOM depth). The rendered
  * surface applies its edit, reveal, control or drag action. Outline bindings
@@ -82,7 +82,7 @@ export { flashTaskToggle } from "./justToggled";
 export { paneSel, samePaneTarget, exitPaneSelect, takeBlockSelectionForPaneReturn } from "./paneSelect";
 export { installEdgeSwipe } from "./edgeSwipe";
 export { createCollapsedRevision } from "./collapsedRevision";
-export { fitTooltip, floatingPosition, holdFloating, placePopover } from "./floating";
+export { fitTooltip, floatingPosition, holdFloating } from "./floating";
 export { bindingAlternatives, shortcutValue } from "./shortcutBindings";
 export { clearResultFolds, copiesIn, copyIn, embedView, fileView, folded, resultView, setFolds, type FoldCopy, type FoldView } from "./fold";
 export { focusPageTrailing } from "./pageTrailing";

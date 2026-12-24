@@ -1,6 +1,6 @@
 import { newResizeObserver, requestFrame, viewportOf, windowOf } from "../windowRealm";
 import { isRtlContext } from "../base/dom";
-import { placePopover } from "../actions";
+import { floatingPosition } from "../actions";
 // **A query-sheet popover always fits the viewport (GH #619).** The popovers are `position:absolute` under their
 // trigger. A long list (the Task value list in the original report, the field chooser) hung off the bottom of
 // the screen, and since the sheet is `position:fixed` nothing could scroll it back: the wheel had nowhere to
@@ -74,11 +74,10 @@ export function fitPopoverToViewport(menu: HTMLElement): () => void {
     if (held) menu.style.maxHeight = "";
     const chrome = menu.offsetHeight - menu.clientHeight;
     const needed = menu.scrollHeight + chrome;
-    const below = height - box.bottom - GAP - EDGE;
-    const above = box.top - GAP - EDGE;
     const scroller = scrollingAncestor(menu);
-    const placement = scroller ? { flip: false, maxHeight: null } : placePopover(needed, below, above);
-    const next = placement.maxHeight === null ? "" : `${placement.maxHeight}px`;
+    const placement = scroller ? { flip: false, room: null }
+      : floatingPosition(anchor, box, { width: menu.offsetWidth, height: needed, gap: GAP, window: { width, height } });
+    const next = placement.room === null ? "" : `${placement.room}px`;
     menu.style.maxHeight = next;
     const top = placement.flip ? "auto" : "";
     if (menu.style.top !== top) {

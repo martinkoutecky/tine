@@ -76,7 +76,7 @@ extendSelectionTo
 fileView  # why: file-backed fold view for page, zoom, sidebar and preview rows; batch-unit-wactions
 fitTooltip  # why: the rendered bullet and chips hand their tooltip to the one placement owner; batch/small-windows
 flashTaskToggle  # why: mark the pressed task controls for animation; batch-crate-wactions-7a
-floatingPosition  # why: the editor's completion popup asks where it stands in the visible window; batch/popups-in-view
+floatingPosition  # why: the completion popup, the preview popup and the query popovers ask where they stand; batch/popups-in-view
 focusOnMount  # why: focus a mounted form field without unreliable autofocus attribute; batch-unit-wactions-home
 focusPageTrailing  # why: focus or append a trailing block on a page; batch-unit-wrender-home
 focusableElements  # why: list Tab-reachable controls for modal focus traps; batch/step-wrender-components-owners
@@ -105,7 +105,6 @@ overlayWindowId  # why: resolve the window id of an overlay host element; batch-
 ownSelectionSurface
 paneSel  # why: read the active pane target; batch-crate-wactions-7b
 paneSurface  # why: the one spelling of the selection surface key of a pane's outline; batch-crate-wactions-1
-placePopover  # why: the preview popup and the query popovers share the above-or-below arithmetic; batch/small-windows
 primaryPress  # why: shares the primary gesture's modifier rule with sheet presses; batch-crate-wactions-G
 queryResultFolds  # why: list registered query result fold views for bulk fold commands; batch-unit-wactions-home
 queryResultLists  # why: list registered query result lists for collapse commands; batch-unit-wactions-home

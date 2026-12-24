@@ -6,7 +6,7 @@ import { contextMenu, openPageContextMenu } from "../ui";
 import { PagePropertyValue } from "./PagePropertyValue";
 import { PropertyKey, visiblePageProperties } from "./PropertyKey";
 import { FloatingPortal } from "../components/FloatingPortal";
-import { placePopover } from "../actions";
+import { floatingPosition } from "../actions";
 import { RefBlocks } from "./RefBlocks";
 import { slots } from "./slots";
 import { editingId, endEdit } from "../document";
@@ -168,22 +168,17 @@ export function PeekPopup(props: {
       Math.max(0, viewportWidth - POPUP_MARGIN * 2),
     );
     const naturalHeight = Math.min(popupEl?.offsetHeight || POPUP_FALLBACK_HEIGHT, peekMaxHeight(viewportHeight));
-    const maxLeft = Math.max(POPUP_MARGIN, viewportWidth - width - POPUP_MARGIN);
-    const left = Math.min(Math.max(rect.left, POPUP_MARGIN), maxLeft);
-    const below = Math.max(0, viewportHeight - POPUP_MARGIN - rect.bottom - POPUP_OFFSET);
-    const above = Math.max(0, rect.top - POPUP_OFFSET - POPUP_MARGIN);
     // Prefer below, then above. If neither fits, use the larger side: never
-    // clamp the popup back across its reference (GH #750).
-    const openAbove = placePopover(naturalHeight, below, above).flip;
-    const room = openAbove ? above : below;
+    // clamp the popup back across its reference (GH #750). The margin the
+    // owner keeps to the window edge is POPUP_MARGIN.
+    const spot = floatingPosition(anchor, rect, { width, height: naturalHeight, gap: POPUP_OFFSET,
+      window: { width: viewportWidth, height: viewportHeight } });
     // Pin the edge next to the reference and reserve the room on that side:
     // later growth (images, embeds, folds) extends away from the link and
     // scrolls inside the popup, never across it. Even a tiny viewport must
     // respect the available room.
-    const maxHeight = `${Math.min(peekMaxHeight(viewportHeight), room)}px`;
-    setStyle(openAbove
-      ? { left: `${left}px`, bottom: `${viewportHeight - rect.top + POPUP_OFFSET}px`, "max-height": maxHeight }
-      : { left: `${left}px`, top: `${rect.bottom + POPUP_OFFSET}px`, "max-height": maxHeight });
+    const maxHeight = `${Math.min(peekMaxHeight(viewportHeight), Math.max(0, spot.free))}px`;
+    setStyle({ ...spot.at, "max-height": maxHeight });
   };
   // Click-triggered previews can switch to another passage without unmounting.
   createEffect<boolean>(previousSheet => {

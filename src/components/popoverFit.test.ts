@@ -2,22 +2,29 @@
 // being squeezed to a few px (jsdom has no layout; the Chromium proof is scripts/shot-query-chooser.mjs).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { placePopover } from "../actions";
+import { floatingPosition } from "../actions";
 import { placeSheetTop } from "../render/popoverFit";
 
-describe("placePopover", () => {
+describe("floatingPosition, for a popup that never covers its anchor", () => {
+  // An anchor 20 px tall with exactly `below` and `above` px left once the 4 px gap and 8 px margin are off.
+  const place = (height: number, below: number, above: number) => {
+    const top = above + 12, bottom = top + 20;
+    return floatingPosition({} as Element, // not read with a `window`
+      { left: 100, top, bottom },
+      { width: 200, height, gap: 4, window: { width: 1000, height: bottom + 12 + below } });
+  };
   it("stays below when it fits there", () => {
-    expect(placePopover(200, 300, 100)).toEqual({ flip: false, maxHeight: null });
+    expect(place(200, 300, 100)).toMatchObject({ flip: false, room: null, at: { left: "100px", top: "136px" } });
   });
   it("flips above when it only fits there", () => {
-    expect(placePopover(200, 100, 300)).toEqual({ flip: true, maxHeight: null });
+    expect(place(200, 100, 300)).toMatchObject({ flip: true, room: null, at: { bottom: "136px" } });
   });
   it("clamps to the larger side and scrolls inside when it fits nowhere", () => {
-    expect(placePopover(900, 300, 200)).toEqual({ flip: false, maxHeight: 300 });
-    expect(placePopover(900, 200, 330.7)).toEqual({ flip: true, maxHeight: 330 });
+    expect(place(900, 300, 200)).toMatchObject({ flip: false, room: 300 });
+    expect(place(900, 200, 330.7)).toMatchObject({ flip: true, room: 330 });
   });
   it("never clamps below a usable height", () => {
-    expect(placePopover(900, 40, 30).maxHeight).toBe(120);
+    expect(place(900, 40, 30).room).toBe(120);
   });
 });
 

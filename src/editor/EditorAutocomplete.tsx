@@ -9,7 +9,7 @@ export function completionStyle(editor: Element, anchor: { left: number; top: nu
   list: HTMLElement | undefined, capture: boolean): Record<string, string> {
   if (!anchor) return {};
   // Content-sized (min 240px); 300px is the 280px list plus its gaps.
-  const { room, ...at } = floatingPosition(editor, anchor,
+  const { room, at } = floatingPosition(editor, anchor,
     { width: list?.offsetWidth || 240, height: 300, gap: 2, tight: capture ? undefined : "scroll" });
   return room === null ? at : { ...at, "max-height": `min(280px, ${room}px)` };
 }
