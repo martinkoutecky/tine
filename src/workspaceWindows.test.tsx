@@ -50,7 +50,7 @@ import {
   workspaceWindowCount,
   resetWorkspaceWindowsForTest,
 } from "./workspaceWindows";
-import { closePane, layoutPaneIds, layoutRoot, layoutWindowIds, paneRouter, resetPaneLayoutToSingle } from "./navigation/panes";
+import { closePane, installPaneFocusTracking, layoutPaneIds, layoutRoot, layoutWindowIds, paneRouter, resetPaneLayoutToSingle, splitPane } from "./navigation/panes";
 import { GraphSwitcher } from "./shell/Sidebar";
 import { installWorkspaceWindowSession } from "./navigation/session";
 import { MAIN_WINDOW_ID, MAX_WORKSPACE_WINDOWS, mainWindow, setActiveWindowId, windowById, windowIds } from "./windowRealm";
@@ -300,6 +300,54 @@ describe("workspace window lifecycle (P4)", () => {
       expect(paneRouter(layoutPaneIds(layoutRoot(id))[0]).route()).toMatchObject({ kind: "page", name: "Alpha" });
     }
   });
+
+  /** A split main window with the real pane-focus listeners, and the graph menu
+   * beside the panes, as the sidebar is. `press` is a pointer press and its click. */
+  function splitMainWithGraphMenu() {
+    paneRouter("main").replaceActiveRoute(page("Alpha"));
+    const second = splitPane("main")!;
+    paneRouter(second).replaceActiveRoute(page("Beta"));
+    const host = document.createElement("div");
+    document.body.append(host);
+    cleanups.push(render(() => (
+      <>
+        <div data-pane-id="main" />
+        <div data-pane-id={second} />
+        <GraphSwitcher actions={{} as never} />
+      </>
+    ), host), () => host.remove(), installPaneFocusTracking());
+    const press = (selector: string) => {
+      const target = host.querySelector<HTMLElement>(selector)!;
+      target.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+      target.click();
+    };
+    return { second, press };
+  }
+
+  it.each([["second", "Beta"], ["first", "Alpha"]])(
+    "the graph menu's New window opens the page of the %s pane, the one worked in (GH #1108)",
+    async (which, name) => {
+      const { second, press } = splitMainWithGraphMenu();
+      press(`[data-pane-id="${which === "second" ? second : "main"}"]`);
+      press(".graph-switch-btn");
+      press("[data-graph-menu-new-window]");
+      const id = layoutWindowIds().find((id) => id !== MAIN_WINDOW_ID)!;
+      await vi.waitFor(() => expect(windowById(id)).toBeTruthy());
+      expect(paneRouter(layoutPaneIds(layoutRoot(id))[0]).route()).toMatchObject({ kind: "page", name });
+    },
+  );
+
+  it.each([".graph-switch-menu > button.ctx-item:not([data-graph-menu-new-window])", "[data-graph-menu-other-graph-window]"])(
+    "the graph menu's %s still opens All graphs in the main pane",
+    (entry) => {
+      const { second, press } = splitMainWithGraphMenu();
+      press(`[data-pane-id="${second}"]`);
+      press(".graph-switch-btn");
+      press(entry);
+      expect(paneRouter("main").route()).toEqual({ kind: "all-graphs" });
+      expect(paneRouter(second).route()).toMatchObject({ kind: "page", name: "Beta" });
+    },
+  );
 
   it("the app menu and the graph menu lead to another graph in its own window (GH #1108)", async () => {
     paneRouter("main").replaceActiveRoute(page("Alpha"));
