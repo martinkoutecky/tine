@@ -2,7 +2,7 @@ import { registerCommands } from "./actions";
 import { revealOutlineBlock } from "./navigation/leaf";
 import { revealFindSheetBlock } from "./sheet";
 import { batch, createMemo, createRoot, createSignal, onCleanup, untrack, type Accessor } from "solid-js";
-import { mainPages, loadedPage, feedNames, revealNode, resolveBlockRef, onBlockRawChanged, formatForBlock, node as docNode, blockIsOpaqueSheetView } from "./document";
+import { mainPages, loadedPage, feedNames, revealNode, resolveBlockRef, onBlockRawChanged, formatForBlock, node as docNode, blockIsOpaqueSheetView, captureHistoryEditorContext, editingId, startEditing } from "./document";
 import { buildBlockFindModel, findParts, locateHits, placeHits, type BlockFindModel, type FindTextOptions, type WritableSourceRange } from "./render/shown";
 import { graphConfig } from "./graphSession";
 import { renderedBlocks } from "./modeHooks";
@@ -12,7 +12,7 @@ import { focusedPaneId, layoutPaneIds, visibleLayoutNode, paneRouter, sameRoute 
 import { captureBinding, stillBound } from "./binding";
 import { searchSubstringSpans } from "./query";
 import { rightSidebar, rightSidebarOpen, sidebarSurface, searchRemoveAccents, inPageFindOpen, setInPageFindOpen, setPreserveEditorBlur } from "./ui";
-import { activeDocument, activeElement, activeWindow, bodyOf, createRangeIn, isElementNode, isElementTag, selectionOf, queryAllWindows, queryAllWindowsAll, registeredWindows, requestFrame, viewportOf, windowOf } from "./windowRealm";
+import { activeElement, activeWindow, bodyOf, createRangeIn, isElementNode, isElementTag, selectionOf, queryAllWindows, queryAllWindowsAll, registeredWindows, requestFrame, viewportOf, windowOf } from "./windowRealm";
 
 export interface InPageFindMatch {
   blockId: string;
@@ -266,6 +266,7 @@ function createLiveMatches(query: Accessor<string>, surfaceRevision: Accessor<nu
 }
 
 let restoreFocusEl: HTMLElement | null = null;
+let restoreEditor: ReturnType<typeof captureHistoryEditorContext> = null;
 let revealToken = 0;
 let highlightToken = 0;
 let overlayRoot: HTMLDivElement | null = null;
@@ -438,7 +439,11 @@ export function openInPageFind() {
     ? input.value.slice(input.selectionStart ?? 0, input.selectionEnd ?? 0)
     : selectionOf()?.toString() ?? "";
   const seed = /[\r\n\u2028\u2029]/.test(selection) ? "" : selection.trim();
-  if (typeof document !== "undefined") restoreFocusEl = activeElement() as HTMLElement | null;
+  // Pressing Find again from its own bar keeps what the first press found.
+  if (typeof document !== "undefined" && !(active as Element | null)?.closest?.(".inpage-find-bar")) {
+    restoreFocusEl = active as HTMLElement | null;
+    restoreEditor = captureHistoryEditorContext();
+  }
   batch(() => {
     state.setPaneId(notesPaneId(focusedPaneId()));
     setPreserveEditorBlur(true);
@@ -453,8 +458,8 @@ export function openInPageFind() {
 export function closeInPageFind(opts: { restoreFocus?: boolean } = {}) {
   revealToken++;
   const restoreFocus = opts.restoreFocus !== false;
-  const target = restoreFocusEl;
-  restoreFocusEl = null;
+  const target = restoreFocusEl, editor = restoreEditor;
+  restoreFocusEl = restoreEditor = null;
   batch(() => {
     setInPageFindOpen(false);
     state.setActiveIndex(-1);
@@ -467,9 +472,10 @@ export function closeInPageFind(opts: { restoreFocus?: boolean } = {}) {
     return;
   }
   queueMicrotask(() => {
-    const fallback = activeDocument().querySelector(".block-editor") as HTMLElement | null;
-    const el = target?.isConnected ? target : fallback;
-    el?.focus?.({ preventScroll: true });
+    if (target?.isConnected) target.focus?.({ preventScroll: true });
+    // The editor was drawn again (or replaced): ask the block's open editor, whichever it is, for the same selection.
+    else if (editor && editingId() === editor.blockId) startEditing(editor.blockId,
+      { start: editor.selectionStart, end: editor.selectionEnd, direction: "forward", codeBodyStart: editor.codeBodyStart }, editor.owner, editor.surface);
     setPreserveEditorBlur(false);
   });
 }

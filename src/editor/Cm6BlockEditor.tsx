@@ -225,6 +225,11 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
         view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text }, selection: { anchor: text.length }, userEvent: "input" });
         return true;
       },
+      textDrag: () => {
+        const anchor = view!.state.selection.main.anchor;
+        return (x, y) => { if (view?.dom.isConnected) view.dispatch({ selection: { anchor: Math.min(anchor, view.state.doc.length),
+          head: view.posAtCoords({ x, y }, false) }, userEvent: "select.pointer" }); };
+      },
       textSelection: () => {
         const s = view?.state.selection.main;
         return view && s && !s.empty ? { text: view.state.doc.toString(), start: s.from, end: s.to } : null;

@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - Tine's own tests and release checks now use the CodeMirror editor, the default, unless they name the old one.
 
 ### Fixed
+- Dragging over the text of a block that is not being edited now opens it with that text selected, not just a caret. Closing Find now also returns the caret to an editor that was drawn again.
 - Static and live exports now allow 1 GiB of attachments, as query exports do, instead of 32 MiB. An export over the limit names the file that did not fit and the limit; raise it with **Export attachment size limit** in Settings → Graph, which now applies to every export started in the app, or with `--attachment-limit-mib` on the command line ([#1098](https://github.com/martinkoutecky/tine/issues/1098)).
 - On macOS, **Export to PDF** now opens the system's print dialog, where **PDF → Save as PDF** saves the file; before, the options closed and nothing happened. On every desktop system, an export that cannot reach the print dialog now says that printing failed ([discussion #1105](https://github.com/martinkoutecky/tine/discussions/1105)).
 - On a board grouped by tags, dragging or keying a card to another column no longer puts the tag into a property, date or drawer line, a code fence or a rule, and no longer turns the words after a removed tag into a property, date or task. Such a card now stays where it is and Tine says so.

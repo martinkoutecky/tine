@@ -227,6 +227,25 @@ export function caretRowTarget(points: Array<{ x: number; y: number }>, offset: 
   return best;
 }
 
+/** A pointer selection anchored at the caret: the result moves the other end to the caret stop nearest a
+ *  viewport point. Measures the stops once; a no-op when layout is unavailable. */
+export function textareaDrag(ta: HTMLTextAreaElement): (clientX: number, clientY: number) => void {
+  const anchor = ta.selectionStart, points = textareaCaretPoints(ta);
+  return (clientX, clientY) => {
+    if (!points?.length) return;
+    const rect = ta.getBoundingClientRect();
+    const x = clientX - rect.left + ta.scrollLeft, y = clientY - rect.top + ta.scrollTop;
+    const lineHeight = parseFloat(getComputedStyle(ta).lineHeight) || 26;
+    let best = 0, bestScore = Infinity;
+    for (let i = 0; i < points.length; i++) {
+      // Prefer the correct visual row overwhelmingly, then the nearest horizontal stop on that row.
+      const score = Math.abs(points[i].y + lineHeight / 2 - y) * 10_000 + Math.abs(points[i].x - x);
+      if (score < bestScore) { best = i; bestScore = score; }
+    }
+    ta.setSelectionRange(Math.min(anchor, best), Math.max(anchor, best), best < anchor ? "backward" : "forward");
+  };
+}
+
 /** Move the caret one visual row, where the browser has no Emacs Ctrl+P / Ctrl+N of its own
  *  (everywhere but macOS). A selection collapses to its start (up) or end (down), as the arrow
  *  keys do. A no-op when layout is unavailable. */

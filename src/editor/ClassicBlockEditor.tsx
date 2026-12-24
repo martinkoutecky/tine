@@ -43,7 +43,7 @@ import { selectionToolbarPlacement } from "./selectionToolbarPlacement";
 import { PRIMARY_SELECTION_GUARD_PLACEHOLDER } from "./textareaPrimarySelection";
 import { editorAssets } from "./editorAssets";
 import { completionStyle, EditorAutocomplete } from "./EditorAutocomplete";
-import { caretAtFirstRow, caretAtLastRow, caretColumnOnVisualRow, caretOffsetOnLastRow, textareaCaretLineRect } from "./caretRows";
+import { caretAtFirstRow, caretAtLastRow, caretColumnOnVisualRow, caretOffsetOnLastRow, textareaCaretLineRect, textareaDrag } from "./caretRows";
 import { revealCaret, revealCaretColumn } from "./caretReveal";
 import { commitBlockEditorExit, editorCommit } from "./commitExit";
 import { editorWindowFocus } from "./windowFocus";
@@ -660,6 +660,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
       blockId: props.id, cell: sheetCell ?? undefined,
       dispatch: dispatchMobileEditorCommand,
       blur: () => ref.blur(),
+      textDrag: () => textareaDrag(ref),
       textSelection: () => (ref && ref.selectionStart !== ref.selectionEnd
         ? { text: ref.value, start: ref.selectionStart, end: ref.selectionEnd }
         : null),

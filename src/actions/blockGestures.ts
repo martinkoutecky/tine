@@ -22,8 +22,8 @@ import { msg } from "../i18n";
 import { pushToast } from "../toasts";
 import { blockDropPosition, type BlockDropPosition } from "./blockDropPosition";
 import { isRtlContext } from "../base/dom";
-import { textareaCaretPoints } from "../base/caretGeometry";
-import { documentOf, isElementTag } from "../windowRealm";
+import { focusedEditorCommandBridge } from "./editorCommandBridge";
+import { documentOf } from "../windowRealm";
 import { rowHostOf, rowPositionOf, selectAtPosition } from "./embedRowHost";
 
 // Pointer-based drag reorder (HTML5 DnD is unreliable in WebKitGTK).
@@ -161,9 +161,8 @@ interface EditGesture {
   startX: number;
   startY: number;
   escalated: boolean;
-  /** Caret stops of the mounted textarea, measured lazily on the first in-block
-   *  drag move (undefined = not yet measured, null = no layout available). */
-  caretPoints: Array<{ x: number; y: number }> | null | undefined;
+  /** The opened editor's selection drag, begun at the first in-block move. */
+  drag?: (clientX: number, clientY: number) => void;
 }
 
 function rowAtPoint(doc: Document, x: number, y: number): Element | null {
@@ -211,7 +210,6 @@ export function beginEditGesture(
     startX: e.clientX,
     startY: e.clientY,
     escalated: false,
-    caretPoints: undefined,
   };
   // The old rendered target is replaced synchronously. Prevent its native
   // focus default from blurring the newly mounted textarea back out, then enter
@@ -234,39 +232,11 @@ export function beginEditGesture(
       return;
     }
     if (over === g.blockId) {
-      const active = doc.activeElement;
-      if (isElementTag(active, "textarea") && active.classList.contains("block-editor")) {
-        if (g.caretPoints === undefined) {
-          // Edit entry maps raw source offsets into the actual textarea (code
-          // wrappers, for example, are hidden). Continue from that native
-          // anchor rather than mixing raw-block and editor coordinates.
-          g.offset = active.selectionStart;
-          g.caretPoints = textareaCaretPoints(active);
-        }
-        const points = g.caretPoints;
-        if (points?.length) {
-          const rect = active.getBoundingClientRect();
-          const x = px - rect.left + active.scrollLeft;
-          const y = py - rect.top + active.scrollTop;
-          const lineHeight = parseFloat(getComputedStyle(active).lineHeight) || 26;
-          let best = 0;
-          let bestScore = Infinity;
-          for (let i = 0; i < points.length; i++) {
-            // Prefer the correct visual row overwhelmingly, then the nearest
-            // horizontal caret stop on that row.
-            const score = Math.abs(points[i].y + lineHeight / 2 - y) * 10_000 + Math.abs(points[i].x - x);
-            if (score < bestScore) {
-              best = i;
-              bestScore = score;
-            }
-          }
-          active.setSelectionRange(
-            Math.min(g.offset, best),
-            Math.max(g.offset, best),
-            best < g.offset ? "backward" : "forward",
-          );
-        }
-      }
+      // The press put a caret in the editor it opened, which selects from there to the pointer. Its own
+      // coordinates, not the raw block's: an editor may hide lines (code wrappers, for example).
+      const bridge = focusedEditorCommandBridge();
+      if (bridge?.blockId === g.blockId) g.drag ??= bridge.textDrag?.();
+      g.drag?.(px, py);
       return;
     }
     if (anchor && over && over !== g.blockId && overSelection) {
