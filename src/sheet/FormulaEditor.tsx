@@ -7,7 +7,7 @@ import { astToExpr, encodeFormulaExpr, formulaNameValid, parseFormula, type Ast,
 import { registerTransientLayer } from "../actions";
 import { refuseStaleWrite } from "../binding";
 import { useOwnerWindow } from "../windowRealm";
-import { holdFloating } from "../render";
+import { holdFloating } from "../actions";
 
 // Deferred catalog messages; property getters resolve in the consuming computation.
 const UI_MESSAGES = {

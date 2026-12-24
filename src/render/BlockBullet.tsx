@@ -1,5 +1,5 @@
 import { createEffect, Show } from "solid-js";
-import { fitTooltip } from "./popoverFit";
+import { fitTooltip } from "../actions";
 import { t } from "../i18n";
 import { blockPageReadOnly } from "../document";
 import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";

@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { For, Show, createEffect, type JSX } from "solid-js";
 import { FloatingPortal } from "../components/FloatingPortal";
-import { floatingPosition } from "../render";
+import { floatingPosition } from "../actions";
 
 /** Inline style of the completion popup hanging at the caret's line (`anchor`, viewport pixels; `left` is the
  *  editor's). In quick capture the window grows to hold the popup, so it is not clamped there. */

@@ -15,7 +15,7 @@ import { bindingCurrent, type Binding } from "../binding";
 import { pushToast } from "../toasts";
 import "../styles/props-panel.css";
 import { viewportOf } from "../windowRealm";
-import { holdFloating } from "./popoverFit";
+import { holdFloating } from "../actions";
 
 // Properties panel: labelled fields for the properties of a page's pre-block or
 // of one block. Every field reads the current value and writes back through the

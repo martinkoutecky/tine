@@ -37,7 +37,7 @@ import { copyBlockLink, copyTineLink } from "./blockLinkCopy";
 import type { PageKind } from "../types";
 import { isHTMLElementNode, newResizeObserver, requestFrame, viewportOf, windowOf } from "../windowRealm";
 import { isRtlContext } from "../base/dom";
-import { holdFloating } from "../render";
+import { holdFloating } from "./floating";
 
 function reportCopy(write: Promise<void>, okMsg: Msg): void {
   void write.then(() => pushToast(okMsg, "success"))

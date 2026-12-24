@@ -6,7 +6,7 @@ import { t } from "../i18n";
  * them reads or writes anything beyond its arguments and, for the two toggles,
  * the block they name. */
 import { For, type JSX } from "solid-js";
-import { fitTooltip } from "./popoverFit";
+import { fitTooltip } from "../actions";
 import { formatForBlock, node as docNode, setRaw } from "../document";
 import { toggleMarkerLabel, toggleTaskDone } from "../text";
 import type { LogbookInfo } from "../logbook";

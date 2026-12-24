@@ -6,7 +6,7 @@ import { closeContextMenu, openContextMenu } from "../ui";
 import { resetStore } from "../document";
 import { setDoc } from "../document/model";
 import { installKeyboardInset } from "../systemInsets";
-import { holdFloating } from "../render";
+import { holdFloating } from "../actions";
 import { readFileSync } from "node:fs";
 
 // GH #1140: a menu taller than the window must scroll; GH #1056: an iOS

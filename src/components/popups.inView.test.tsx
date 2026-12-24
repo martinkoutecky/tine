@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { completionStyle } from "../editor/EditorAutocomplete";
 import { selectionToolbarPlacement } from "../editor/selectionToolbarPlacement";
 import { ClockBadge } from "../render/blockParts";
-import { fitTooltip } from "../render/popoverFit";
+import { fitTooltip } from "../actions";
 
 const rect = (left: number, top: number, width: number, height: number) => new DOMRect(left, top, width, height);
 const place = (el: HTMLElement, box: DOMRect) => {

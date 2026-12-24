@@ -6,7 +6,7 @@ import { contextMenu, openPageContextMenu } from "../ui";
 import { PagePropertyValue } from "./PagePropertyValue";
 import { PropertyKey, visiblePageProperties } from "./PropertyKey";
 import { FloatingPortal } from "../components/FloatingPortal";
-import { placePopover } from "./popoverFit";
+import { placePopover } from "../actions";
 import { RefBlocks } from "./RefBlocks";
 import { slots } from "./slots";
 import { editingId, endEdit } from "../document";
