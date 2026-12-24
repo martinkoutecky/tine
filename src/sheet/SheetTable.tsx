@@ -28,6 +28,7 @@ import {
   toggleStateMarkerLabel,
   fieldLabel,
   isFormulaField,
+  isManagedField,
   readField,
   writeFieldVisibly,
   type FieldId,
@@ -690,10 +691,7 @@ export function SheetTable(props: {
     const opened = readField(rowId, field)?.text ?? "";
     setEditingProp({ rowId, field, opened, initial: initial ?? opened, rows, fields: fields(), resolve: liveWriteTarget(rowId) });
   };
-  const propUsesInlineInput = (field: FieldId): boolean => {
-    const type = declaredSpec(field)?.type;
-    return field.startsWith("prop:") && type !== "checkbox" && type !== "date" && type !== "datetime" && !isEnumFieldType(type);
-  };
+  const propUsesInlineInput = (field: FieldId): boolean => usesInlineInput(field, declaredSpec(field)?.type);
   const addChildRow = () => {
     if (props.rowSource !== "children") return;
     const owner = docNode(props.ownerId);
@@ -1215,6 +1213,9 @@ function TitleCell(props: {
   );
 }
 
+const usesInlineInput = (field: FieldId, type?: FieldType): boolean =>
+  field.startsWith("prop:") && !isManagedField(field) && type !== "checkbox" && type !== "date" && type !== "datetime" && !isEnumFieldType(type);
+
 function FieldCell(props: {
   ownerId: string;
   surfaceId: string;
@@ -1248,12 +1249,6 @@ function FieldCell(props: {
     row: props.rowIndex,
     col: props.colIndex,
   });
-  const inlinePropEditor = () =>
-    props.field.startsWith("prop:") &&
-    props.fieldType !== "checkbox" &&
-    props.fieldType !== "date" &&
-    props.fieldType !== "datetime" &&
-    !isEnumFieldType(props.fieldType);
   const bgColor = createMemo(() => {
     const f = recordFacets(props.row);
     return f ? blockBackgroundColor(f.properties) : undefined;
@@ -1290,11 +1285,11 @@ function FieldCell(props: {
   const runControlAction = (e: MouseEvent) => {
     if (e.button !== 0 || e.ctrlKey || e.metaKey || e.altKey) return;
     const checkboxControl = props.field.startsWith("prop:") && props.fieldType === "checkbox";
-    if (!checkboxControl) e.preventDefault();
+    if (!checkboxControl || isManagedField(props.field)) e.preventDefault();
     e.stopPropagation();
     props.freezeColumns();
     select();
-    if (!editable()) return;
+    if (!editable() || isManagedField(props.field)) return;
     if (props.field === "state") toggleStateMarkerLabel(props.row.id);
     else if (props.field === "priority") cycleField(props.row.id, "priority");
     else if (props.field === "scheduled" || props.field === "deadline") {
@@ -1337,7 +1332,7 @@ function FieldCell(props: {
     e.stopPropagation();
     props.freezeColumns();
     select();
-    if (editable() && inlinePropEditor()) props.openPropInput(props.row.id, props.field);
+    if (editable() && usesInlineInput(props.field, props.fieldType)) props.openPropInput(props.row.id, props.field);
   };
   const openCellMenu = (e: MouseEvent) => {
     if (!editable()) return;
@@ -1354,7 +1349,7 @@ function FieldCell(props: {
       classList={{
         "sheet-cell-selected": props.selected,
         "sheet-cell-in-range": props.inRange,
-        "sheet-readonly-cell": !editable() || props.field === "tags" || props.field === "page" || isFormulaField(props.field),
+        "sheet-readonly-cell": !editable() || props.field === "tags" || props.field === "page" || isFormulaField(props.field) || isManagedField(props.field),
         "sheet-number-cell":
           (props.field.startsWith("prop:") && props.fieldType === "number") ||
           (isFormulaField(props.field) && props.formulaValue?.kind === "number"),

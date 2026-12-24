@@ -2,7 +2,7 @@ import { graphConfig } from "../graphSession";
 import { msg, t } from "../i18n";
 import { formatForBlock, setRaw, setCellProperty, setSchedule, blockPageReadOnly, withUndoUnit, node as docNode } from "../document";
 import { hasTagMember, tagMemberKey } from "../names";
-import { facetsFromDto, facetsOf, parseBody, type Facets, nextMarker, setMarker, cycleMarkerSmart, toggleMarkerLabel, setPriority, propertiesByIdentity, propertyKeyCanCreate } from "../text";
+import { facetsFromDto, facetsOf, parseBody, type Facets, nextMarker, setMarker, cycleMarkerSmart, toggleMarkerLabel, setPriority, propertiesByIdentity, propertyKeyCanCreate, hides, FORM_MANAGED } from "../text";
 import { visibleTagsOf } from "../text/parse";
 import { isRenderHiddenPropertyIdentity } from "../render/block";
 import { leadingMarker } from "../markers";
@@ -132,6 +132,7 @@ export function fieldIdsForBlocks(ids: readonly string[], opts: { includePage?: 
 
 const BUILTIN_ORDER: readonly FieldId[] = ["state", "priority", "scheduled", "deadline", "tags"];
 const hiddenByIdentity: Record<string, boolean | undefined> = Object.create(null);
+const isHidden = (identity: string): boolean => hiddenByIdentity[identity] ??= isRenderHiddenPropertyIdentity(identity);
 
 export function observedFieldsInBlock(f: Facets | null): ReadonlyMap<FieldId, FieldId> {
   const fields = new Map<FieldId, FieldId>();
@@ -142,8 +143,7 @@ export function observedFieldsInBlock(f: Facets | null): ReadonlyMap<FieldId, Fi
   if (f.deadline) fields.set("deadline", "deadline");
   if (f.tags.length) fields.set("tags", "tags");
   for (const [identity, [key]] of propertiesByIdentity(f.properties)) {
-    const hidden = hiddenByIdentity[identity] ??= isRenderHiddenPropertyIdentity(identity);
-    if (!hidden) fields.set(`prop:${identity}`, `prop:${key}`);
+    if (!isHidden(identity)) fields.set(`prop:${identity}`, `prop:${key}`);
   }
   return fields;
 }
@@ -200,9 +200,16 @@ export function readField(id: string, field: FieldId, identity = fieldIdentity(f
   return n ? fieldValueFromFacets(facetsOf(n.raw, formatForBlock(id)), field, n.page, identity) : null;
 }
 
+const managed: Record<string, boolean | undefined> = Object.create(null);
+/** A property Tine keeps for itself (`id`, `collapsed`, `logseq.order-list-type`, `tine.*`): the properties form
+ * leaves it to its own control, and a cell shows it and never writes it. All of them are also hidden in the outline. */
+export function isManagedField(field: FieldId): boolean {
+  return field.startsWith("prop:")
+    && (managed[field] ??= isHidden(fieldIdentity(field).slice(5)) && hides(FORM_MANAGED, field.slice(5), []));
+}
 
 export function writeField(id: string, field: FieldId, value: string, refuse = (): false => false): boolean {
-  if (isFormulaField(field)) return refuse();
+  if (isFormulaField(field) || isManagedField(field)) return refuse();
   const n = docNode(id);
   if (!n || blockPageReadOnly(id)) return refuse();
   const trimmed = value.trim();
