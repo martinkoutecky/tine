@@ -176,6 +176,15 @@ describe("beyondFinalGlyph (GH #465)", () => {
     expect(beyondFinalGlyph(split, 160, 10)).toBe(false);
   });
 
+  it("keeps the words on the last line when an emoji reaches below them (GH #767)", () => {
+    const emojiLower = [
+      { top: 0, bottom: 22, right: 120 },
+      { top: 1, bottom: 19, right: 200 },
+    ];
+    expect(beyondFinalGlyph(emojiLower, 160, 10)).toBe(false);
+    expect(beyondFinalGlyph(emojiLower, 210, 10)).toBe(true);
+  });
+
   it("says nothing about a block that rendered no line boxes", () => {
     expect(beyondFinalGlyph([], 100, 100)).toBe(false);
   });

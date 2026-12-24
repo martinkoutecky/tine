@@ -19,6 +19,9 @@ export interface CellHost {
   structuralSheetPasteNode(text: string): OutlineNode | null;
   enterGridFromOutline(blockId: string, side: "above" | "below", col: number, surface: string, navSurface: string | undefined, commit: () => void): boolean;
   sheetKey(e: KeyboardEvent, ctx: SheetKeyCtx): boolean;
+  /** Where the editor text ends for ArrowDown: the end of the caret's line when only property lines follow the
+   *  title of a sheet block or cell, else the whole text. */
+  downEnd(id: string, cell: SheetCellCtx | null | undefined, text: string, caret: number): number;
 }
 
 export interface CommentHost {
@@ -37,6 +40,7 @@ const noCellHost: CellHost = {
   editsLikeOutline: () => false, gridBlocksCommand: () => false, gridNestedBlock: () => false,
   gridOutlineScope: () => ({ roots: [] }), runGridOutline: (_cell, action) => action(),
   structuralSheetPasteNode: () => null, enterGridFromOutline: () => false, sheetKey: () => false,
+  downEnd: (_id, _cell, text) => text.length,
 };
 let activeCellHost: CellHost = noCellHost, activeCommentHost: CommentHost | null = null, activeSlashCommands: SlashCommandSource | null = null;
 export const registerCellHost = (host: CellHost) => { activeCellHost = host; };

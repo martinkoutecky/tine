@@ -24,7 +24,7 @@ export function cm6SheetKeys(id: string, cell: SheetCellCtx, commit: (text: stri
         if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return null;
         const cursor = EditorSelection.cursor(s.head), rowStart = v.moveToLineBoundary(cursor, false).head;
         if (e.key === "ArrowUp" && rowStart === 0) return { move: "up", col: s.head - rowStart };
-        if (e.key === "ArrowDown" && v.moveToLineBoundary(cursor, true).head === v.state.doc.length) return { move: "down", col: s.head - rowStart };
+        if (e.key === "ArrowDown" && v.moveToLineBoundary(cursor, true).head === cellHost().downEnd(id, cell, v.state.doc.toString(), s.head)) return { move: "down", col: s.head - rowStart };
         return null;
       },
     });
