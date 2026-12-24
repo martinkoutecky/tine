@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { Settings } from "../settings/Settings";
+import { WindowOverlays } from "./WindowOverlays";
+import { overlayWindowId } from "../actions";
 import { closeSettings, openSettings } from "../ui";
 import { setSpellcheckEnabled } from "../prefs/state";
 
@@ -10,11 +11,17 @@ afterEach(() => {
   dispose(); closeSettings(); vi.restoreAllMocks(); vi.unstubAllGlobals(); document.body.replaceChildren();
 });
 
+// Settings is mounted the way the app mounts it: loaded on demand, under WindowOverlays' Suspense.
 function mount() {
   const root = document.createElement("div");
   document.body.append(root);
-  dispose = render(() => <><button onClick={() => openSettings()}>Open Settings</button><Settings /></>, root);
+  dispose = render(() => <><button onClick={() => openSettings()}>Open Settings</button><WindowOverlays windowId={overlayWindowId()} /></>, root);
   return root;
+}
+async function open(root: HTMLElement, act: () => void = () => openSettings()) {
+  act();
+  await vi.waitFor(() => expect(box(root)).not.toBeNull());
+  await tick();
 }
 const box = (root: HTMLElement) => root.querySelector<HTMLInputElement>(".settings-search-input")!;
 async function type(root: HTMLElement, query: string) {
@@ -36,8 +43,7 @@ function touch() {
 describe("Settings by keyboard", () => {
   it("puts the caret in the search box when opened by a command", async () => {
     const root = mount();
-    openSettings();
-    await tick();
+    await open(root);
     expect(document.activeElement).toBe(box(root));
   });
 
@@ -45,8 +51,7 @@ describe("Settings by keyboard", () => {
     const root = mount();
     const button = root.querySelector("button")!;
     button.focus();
-    button.click();
-    await tick();
+    await open(root, () => button.click());
     expect(document.activeElement).toBe(box(root));
   });
 
@@ -54,8 +59,8 @@ describe("Settings by keyboard", () => {
     const root = mount();
     const button = root.querySelector("button")!;
     button.focus();
-    button.click();
-    await tick();
+    await open(root, () => button.click());
+    expect(document.activeElement).toBe(box(root));
     closeSettings();
     await tick();
     expect(document.activeElement).toBe(button);
@@ -64,15 +69,24 @@ describe("Settings by keyboard", () => {
   it("leaves focus alone on a touch screen, so no keyboard comes up", async () => {
     touch();
     const root = mount();
-    openSettings();
-    await tick();
+    await open(root);
     expect(document.activeElement).not.toBe(box(root));
+  });
+
+  it("still opens a requested section, with the caret in the search box", async () => {
+    const root = mount();
+    await open(root, () => openSettings("plugins"));
+    expect(root.querySelector('[data-settings-tab="plugins"]')?.classList.contains("active")).toBe(true);
+    expect(document.activeElement).toBe(box(root));
+    closeSettings();
+    await open(root, () => openSettings("toolbar"));
+    expect(root.querySelector('[data-setting-id="toolbar-title"]')).not.toBeNull();
+    expect(document.activeElement).toBe(box(root));
   });
 
   it("moves through results with Up and Down, names the chosen one, and Enter opens it", async () => {
     const root = mount();
-    openSettings();
-    await tick();
+    await open(root);
     await type(root, "mode");
     const options = () => [...root.querySelectorAll<HTMLElement>('[role="listbox"] [role="option"]')];
     const chosen = () => root.ownerDocument.getElementById(box(root).getAttribute("aria-activedescendant")!);
@@ -99,8 +113,7 @@ describe("Settings by keyboard", () => {
 
   it("starts again at the first result when the query changes", async () => {
     const root = mount();
-    openSettings();
-    await tick();
+    await open(root);
     await type(root, "mode");
     press(root, "ArrowDown");
     await type(root, "wide");
@@ -110,8 +123,7 @@ describe("Settings by keyboard", () => {
 
   it("has no chosen result when nothing matches", async () => {
     const root = mount();
-    openSettings();
-    await tick();
+    await open(root);
     await type(root, "zzzzqqq");
     expect(box(root).hasAttribute("aria-activedescendant")).toBe(false);
     expect(press(root, "Enter").defaultPrevented).toBe(false);
@@ -128,8 +140,7 @@ describe("spelling text per system", () => {
     vi.stubGlobal("navigator", { userAgent, platform: "", language: "en-US", languages: ["en-US"] });
     setSpellcheckEnabled(true);
     const root = mount();
-    openSettings("editor");
-    await tick();
+    await open(root, () => openSettings("editor"));
     return root;
   }
   const field = (root: HTMLElement) => root.querySelector('[data-setting-id="settings-ui-spellcheck-languages"]')!.textContent!;

@@ -10,8 +10,9 @@ import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { editingId, endEdit, startEditing } from "../document/editorController";
 import { installKeybindings } from "../actions/keybindings";
+import { overlayWindowId } from "../actions";
 import { Block } from "../render/BlockView";
-import { Settings } from "../settings/Settings";
+import { WindowOverlays } from "./WindowOverlays";
 import { closeSettings, openSettings, settingsOpen } from "../ui";
 
 const ID = "10070000-1111-4111-8111-111111111111";
@@ -33,13 +34,14 @@ it("keeps the typed text when Settings opens over an edit, and Escape clears the
   startEditing(ID, 6);
   const root = document.createElement("div");
   document.body.append(root);
-  dispose = render(() => <><For each={loadedPage("Notes")?.roots ?? []}>{(id) => <Block id={id} />}</For><Settings /></>, root);
+  dispose = render(() => <><For each={loadedPage("Notes")?.roots ?? []}>{(id) => <Block id={id} />}</For><WindowOverlays windowId={overlayWindowId()} /></>, root);
   const editor = maybeEditorIn(root, ID)!;
   editor.focus();
   editor.input("before and after");
 
   openSettings();
   const box = () => root.querySelector<HTMLInputElement>(".settings-search-input")!;
+  await vi.waitFor(() => expect(box()).not.toBeNull());
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(document.activeElement).toBe(box());
   expect(doc.byId[ID].raw).toBe("before and after");

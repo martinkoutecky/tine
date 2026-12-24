@@ -128,7 +128,9 @@ export function Settings(): JSX.Element {
   const [settingsPlatform] = createResource(platformKind);
   // Unknown native platforms fail closed: do not reveal a package host whose
   // platform policy could not be established (ADR 0052; master b89a9e77f).
-  const hostPlatform = () => readOr(settingsPlatform, undefined, "settings-platform");
+  // Never read it while pending: that suspends the whole dialog, which then is not in the
+  // document when the search box takes the caret (GH #1007).
+  const hostPlatform = () => settingsPlatform.loading ? undefined : readOr(settingsPlatform, undefined, "settings-platform");
   const onDesktop = () => hostPlatform() === "desktop";
   const pluginsAvailable = () => onDesktop() || hostPlatform() === "android";
   // Sharing appears where quick share is on (DESIGN §5: off in shipped builds until its viewer is deployed).
