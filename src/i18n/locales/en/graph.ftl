@@ -113,15 +113,19 @@ graph-home-notice = { $place ->
     }
 graph-home-move = Move graph…
 graph-home-old-copy = The graph was moved here. Its old copy is still at { $path }.
+graph-home-old-left = Deleting an old copy of a graph was interrupted. What is left of it is at { $path }. Files are missing there, so do not use it as a graph.
 graph-home-delete-old = Delete old copy
 graph-home-delete-old-confirm = Delete the old copy at { $path } for good? The graph you have open stays as it is.
 graph-home-old-deleted = The old copy was deleted.
 graph-home-old-changed = The old copy was not deleted: something in { $path } was added or changed after the move, so it may not be in the open graph. Look there with a file manager first.
+graph-home-left-kept = What is left at { $path } was not deleted: it may hold something that isn't in the open graph. Look there with a file manager first.
 # $error is an untranslated diagnostic.
 graph-home-delete-old-failed = Could not delete the whole old copy: { $error }
 graph-move-confirm = Move this graph to { $path }? Tine copies every file, checks the copy and opens the graph there. The old copy stays until you delete it. Keep Tine open until the move is done.
 graph-move-running = Moving the graph to { $path }. Keep Tine open…
 graph-move-done = The graph is now in { $path }. Its old copy is still on this device. You can delete it now, or later in Settings → Graph.
+# Fills the window until Tine is started again. $error is an untranslated diagnostic.
+graph-move-stopped = The graph was not moved, and Tine can't open it again right now. Your notes are saved, but you can't type until Tine starts again. Free some space on this device, then close Tine and open it again. ({ $error })
 # $detail names untranslated files or folders, or is an untranslated diagnostic; unsaved-unknown and disk-full have none.
 graph-move-refused = { $reason ->
     [unsaved] The graph was not moved: changes to these pages aren't saved: { $detail }.

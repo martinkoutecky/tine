@@ -130,14 +130,17 @@ graph-home-notice = { $place ->
     }
 graph-home-move = 移动图谱…
 graph-home-old-copy = 图谱已移动到此处。旧副本仍在 { $path }。
+graph-home-old-left = 删除图谱旧副本时被中断。剩余部分位于 { $path }。那里缺少文件，请勿将其用作图谱。
 graph-home-delete-old = 删除旧副本
 graph-home-delete-old-confirm = 永久删除 { $path } 处的旧副本？当前打开的图谱不受影响。
 graph-home-old-deleted = 旧副本已删除。
 graph-home-old-changed = 旧副本未删除：移动之后，{ $path } 中有内容被新增或更改，可能不在当前打开的图谱中。请先用文件管理器查看。
+graph-home-left-kept = { $path } 处的剩余部分未删除：其中可能有当前打开的图谱中没有的内容。请先用文件管理器查看。
 graph-home-delete-old-failed = 无法完整删除旧副本：{ $error }
 graph-move-confirm = 将此图谱移动到 { $path }？Tine 会复制每个文件、检查副本，然后在新位置打开图谱。旧副本会保留，直到你将其删除。移动完成前请保持 Tine 打开。
 graph-move-running = 正在将图谱移动到 { $path }。请保持 Tine 打开…
 graph-move-done = 图谱现在位于 { $path }。旧副本仍在此设备上。你可以现在删除它，也可以稍后在“设置 → 图谱”中删除。
+graph-move-stopped = 图谱未移动，Tine 目前也无法重新打开它。你的笔记已保存，但在 Tine 重新启动之前无法输入。请在此设备上腾出一些空间，然后关闭 Tine 并重新打开。（{ $error }）
 graph-move-refused = { $reason ->
     [unsaved] 图谱未移动：以下页面的更改尚未保存：{ $detail }。
     [unsaved-unknown] 图谱未移动：部分更改尚未保存。请重试。

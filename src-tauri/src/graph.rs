@@ -673,7 +673,7 @@ pub(crate) fn load_graph_locked(
         None => {
             #[cfg(target_os = "android")]
             if let Ok(data) = app.path().app_data_dir() {
-                crate::graph_move::resume(&data, &root_key);
+                crate::graph_move::resume(&data, &root_key)?;
             }
             #[cfg(target_os = "ios")]
             let mut draft_namespace_adopted = false;

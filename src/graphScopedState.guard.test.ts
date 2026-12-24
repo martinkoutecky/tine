@@ -68,6 +68,7 @@ const CLASSIFIED: Record<string, string> = {
   "src/document/editorController.ts#pendingHistoryEditorRestore": "caret selection hint consumed by the mounting editor; never written back",
   "src/favorites.ts#layout": "graph preference reseeded on open; its writes capture bindingOwner (writeGraphSignal)",
   "src/graphSession.ts#graphMeta": "the open graph's identity (the binding itself)",
+  "src/graphSession.ts#graphStopped": "a catalog message, no graph content; it means no graph in this window can be edited until Tine starts again, so it must outlive any binding",
   "src/plugins/manager.ts#installedPlugins": "device-level plugin catalog, not graph content",
   "src/plugins/registry.ts#communityPlugins": "remote registry catalog, not graph content",
   "src/plugins/registry.ts#communityThemes": "remote registry catalog, not graph content",

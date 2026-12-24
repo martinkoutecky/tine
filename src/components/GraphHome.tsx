@@ -27,13 +27,17 @@ export function GraphHomeSetting(): JSX.Element {
     try { await deleteOldGraphCopy(path); }
     finally { setDeleting(false); }
   };
+  const DeleteButton = (props: { path: string }) =>
+    <button class="settings-btn" disabled={deleting() || graphTransitioning()} onClick={() => void remove(props.path)}>{t("graph-home-delete-old")}</button>;
   return <>
     <Show when={graphHomeState()?.erasedWith}>{place =>
       <div class="settings-hint" data-graph-home><p>{t("graph-home-notice", { place: place() })}</p><MoveButton /></div>
     }</Show>
     <Show when={graphHomeState()?.oldCopy}>{path =>
-      <div class="settings-hint" data-graph-old-copy><p>{t("graph-home-old-copy", { path: path() })}</p>
-        <button class="settings-btn" disabled={deleting() || graphTransitioning()} onClick={() => void remove(path())}>{t("graph-home-delete-old")}</button></div>
+      <div class="settings-hint" data-graph-old-copy><p>{t("graph-home-old-copy", { path: path() })}</p><DeleteButton path={path()} /></div>
+    }</Show>
+    <Show when={graphHomeState()?.left}>{path =>
+      <div class="settings-hint" data-graph-old-copy-left><p>{t("graph-home-old-left", { path: path() })}</p><DeleteButton path={path()} /></div>
     }</Show>
   </>;
 }

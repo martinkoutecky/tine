@@ -232,6 +232,7 @@ fn every_file_unsaved_text_and_device_state_is_in_the_new_folder_and_the_old_one
             in_app_storage: false,
             removed_with_app: false,
             old_copy: Some(f.root.display().to_string()),
+            left: None,
         }
     );
 }
@@ -290,47 +291,164 @@ fn an_old_folder_with_anything_new_in_it_is_kept() {
     }
 }
 
-/// A kill between any two steps of a deletion, and a file that arrives while the
-/// folder is read: the folder is whole or gone, never in between.
+fn killed_at<T>(step: &'static str, run: impl FnOnce() -> T) {
+    KILL_AT.with(|at| at.set(Some(step)));
+    let killed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(run));
+    KILL_AT.with(|at| at.set(None));
+    assert!(killed.is_err(), "{step}");
+}
+
+/// A graph that was moved, with its slot at the new folder.
+fn moved(f: &Fixture) -> GraphSlot {
+    let store = move_open_graph(&f.data, &f.slot(), 0, &f.shared, open).unwrap();
+    GraphSlot::new(Arc::new(store), f.target())
+}
+
+/// The hidden folders of a move beside the old one.
+fn set_aside(f: &Fixture) -> Vec<PathBuf> {
+    let beside = fs::read_dir(&f.data).unwrap().map(|e| e.unwrap().path());
+    beside
+        .filter(|path| path.display().to_string().contains("/.tine-moving"))
+        .collect()
+}
+
+/// Killed before the first file is deleted, and a file that arrives while the
+/// folder is read: the folder is whole and has its name.
 #[test]
-fn a_deletion_that_is_cut_short_is_finished_or_undone() {
-    for (step, gone) in [
-        ("the old folder was read", false),
-        ("the old folder is set aside", false),
-        ("the old folder may go", true),
-    ] {
+fn a_deletion_that_deleted_nothing_yet_is_undone() {
+    for step in ["the old folder was read", "the old folder is set aside"] {
         let f = Fixture::new();
-        let store = move_open_graph(&f.data, &f.slot(), 0, &f.shared, open).unwrap();
-        let moved = GraphSlot::new(Arc::new(store), f.target());
+        let slot = moved(&f);
         let (old, before) = (f.root.display().to_string(), files(&f.root));
-        KILL_AT.with(|at| at.set(Some(step)));
-        let killed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            delete_old_copy(&f.data, &moved, &old)
-        }));
-        KILL_AT.with(|at| at.set(None));
-        assert!(killed.is_err(), "{step}");
-        resume(&f.data, &f.target());
-        assert_eq!(f.root.exists(), !gone, "{step}");
-        let hidden = fs::read_dir(&f.data).unwrap().filter(|entry| {
-            let name = entry.as_ref().unwrap().file_name();
-            name.to_string_lossy().starts_with(".tine-moving")
-        });
-        assert_eq!(hidden.count(), 0, "{step}");
-        if !gone {
-            assert_eq!(files(&f.root), before, "{step}");
-            assert_eq!(delete_old_copy(&f.data, &moved, &old), Ok(true));
-        }
+        killed_at(step, || delete_old_copy(&f.data, &slot, &old));
+        resume(&f.data, &f.target()).unwrap();
+        assert_eq!(files(&f.root), before, "{step}");
+        assert_eq!(set_aside(&f).len(), 0, "{step}");
+        let home = graph_home_at(&f.data, &f.target(), true);
+        assert_eq!((home.old_copy.as_ref(), home.left), (Some(&old), None));
+        assert_eq!(delete_old_copy(&f.data, &slot, &old), Ok(true));
         assert_eq!(now_at(&f.data, &f.root), f.target());
     }
     let f = Fixture::new();
-    let store = move_open_graph(&f.data, &f.slot(), 0, &f.shared, open).unwrap();
-    let moved = GraphSlot::new(Arc::new(store), f.target());
+    let slot = moved(&f);
     let late = f.root.join("pages/late.md");
     WRITE_AT.with(|at| at.replace(Some(("the old folder was read", late.clone()))));
     let old = f.root.display().to_string();
-    assert_eq!(delete_old_copy(&f.data, &moved, &old), Ok(false));
+    assert_eq!(delete_old_copy(&f.data, &slot, &old), Ok(false));
     assert_eq!(fs::read(late).unwrap(), b"- late\n");
     assert!(f.root.join("pages/a.md").is_file());
+}
+
+/// Something else took the old name meanwhile: the old copy is offered where it is.
+#[test]
+fn an_old_folder_that_cannot_go_back_is_named_where_it_is() {
+    let f = Fixture::new();
+    let slot = moved(&f);
+    let (old, before) = (f.root.display().to_string(), files(&f.root));
+    killed_at("the old folder is set aside", || {
+        delete_old_copy(&f.data, &slot, &old)
+    });
+    fs::create_dir(&f.root).unwrap();
+    fs::write(f.root.join("theirs.md"), "theirs").unwrap();
+    resume(&f.data, &f.target()).unwrap();
+    let aside = set_aside(&f).pop().unwrap();
+    assert_eq!(files(&aside), before);
+    let named = aside.display().to_string();
+    let home = graph_home_at(&f.data, &f.target(), true);
+    assert_eq!((home.old_copy.as_ref(), home.left), (Some(&named), None));
+    assert_eq!(delete_old_copy(&f.data, &slot, &named), Ok(true));
+    assert_eq!(set_aside(&f).len(), 0);
+    assert_eq!(fs::read(f.root.join("theirs.md")).unwrap(), b"theirs");
+}
+
+/// Killed once files may be deleted: no open deletes anything, the rest is named
+/// in Settings and is no graph, and another press compares it again.
+#[test]
+fn a_deletion_that_is_cut_short_waits_for_another_press() {
+    let change: [Option<(&str, &str)>; 4] = [
+        None,
+        Some((".git/HEAD", "ref: refs/heads/mine\n")),
+        Some((".git/objects/ab/new", "- added\n")),
+        Some(("journals/late.md", "- added\n")),
+    ];
+    for (step, change) in ["the old folder may go", "a file is deleted"]
+        .into_iter()
+        .flat_map(|step| change.map(|change| (step, change)))
+    {
+        let f = Fixture::new();
+        let slot = moved(&f);
+        // An edit in the open graph does not make the old text a new one.
+        fs::write(f.target().join(".git/HEAD"), "ref: refs/heads/open\n").unwrap();
+        let (old, kept) = (f.root.display().to_string(), files(&f.target()));
+        killed_at(step, || delete_old_copy(&f.data, &slot, &old));
+        let aside = set_aside(&f).pop().unwrap();
+        let deleted = usize::from(step == "a file is deleted");
+        assert_eq!(files(&aside).len(), kept.len() - deleted);
+        if let Some((path, text)) = change {
+            fs::write(aside.join(path), text).unwrap();
+        }
+        let rest = files(&aside);
+
+        for _ in 0..2 {
+            resume(&f.data, &f.target()).unwrap();
+        }
+        assert_eq!(files(&aside), rest, "{step}: an open deletes nothing");
+        assert!(!f.root.exists(), "not under a name that looks whole");
+        let left = aside.display().to_string();
+        let home = graph_home_at(&f.data, &f.target(), true);
+        assert_eq!((home.old_copy, home.left), (None, Some(left.clone())));
+        let refused = resume(&f.data, &aside).unwrap_err();
+        assert!(refused.contains("Files are missing"), "{refused}");
+
+        let pressed = delete_old_copy(&f.data, &slot, &left);
+        assert_eq!(pressed, Ok(change.is_none()), "{step} {change:?}");
+        assert_eq!(files(&f.target()), kept);
+        if change.is_some() {
+            assert_eq!(files(&aside), rest, "{step} {change:?}");
+            continue;
+        }
+        assert!(!aside.exists());
+        assert_eq!(graph_home_at(&f.data, &f.target(), true).left, None);
+        assert_eq!(now_at(&f.data, &f.root), f.target());
+        assert_eq!(records(&f.data).len(), 1, "the rest is forgotten");
+    }
+}
+
+/// What a cut-short deletion left stays named after the graph moves on, also
+/// back to its first folder, and goes only while the graph holds the copy.
+#[test]
+fn what_is_left_of_an_old_copy_stays_in_sight() {
+    let f = Fixture::new();
+    let slot = moved(&f);
+    let old = f.root.display().to_string();
+    killed_at("a file is deleted", || {
+        delete_old_copy(&f.data, &slot, &old)
+    });
+    let left = Some(set_aside(&f)[0].display().to_string());
+    relocate(&f.data, &f.target(), &f.root).unwrap();
+    resume(&f.data, &f.root).unwrap();
+    assert_eq!(graph_home_at(&f.data, &f.root, true).left, left);
+    let second = f.shared.join("notes 2");
+    relocate(&f.data, &f.root, &second).unwrap();
+    resume(&f.data, &second).unwrap();
+    assert_eq!(graph_home_at(&f.data, &second, true).left, left);
+    // Another graph at that path: the rest may be all there is of the notes.
+    fs::rename(&second, f.shared.join("elsewhere")).unwrap();
+    fs::create_dir_all(second.join("pages")).unwrap();
+    let other = GraphSlot::new(Arc::new(open(&second).unwrap()), second);
+    assert_eq!(delete_old_copy(&f.data, &other, &left.unwrap()), Ok(false));
+}
+
+/// Only what was read and proved goes, also when a writer is still at work.
+#[test]
+fn a_file_that_changes_during_a_deletion_stays_and_stops_it() {
+    for path in ["assets/new.md", "assets/none.bin"] {
+        let f = Fixture::new();
+        let entries = census(&f.root).unwrap();
+        fs::write(f.root.join(path), "- new\n").unwrap();
+        assert!(remove_entries(&f.root, &entries).is_err());
+        assert_eq!(fs::read(f.root.join(path)).unwrap(), b"- new\n");
+    }
 }
 
 #[test]
@@ -343,7 +461,7 @@ fn another_graph_at_the_new_path_is_not_offered_the_old_notes_for_deletion() {
         fs::create_dir_all(f.target().join(folder)).unwrap();
     }
     fs::write(f.target().join("pages/a.md"), "- one\n").unwrap();
-    resume(&f.data, &f.target());
+    resume(&f.data, &f.target()).unwrap();
     assert_eq!(graph_home_at(&f.data, &f.target(), true).old_copy, None);
     let other = GraphSlot::new(Arc::new(open(&f.target()).unwrap()), f.target());
     let old = f.root.display().to_string();
@@ -370,7 +488,7 @@ fn a_graph_named_by_its_old_path_is_found_where_it_is_now() {
         [second.clone(), f.target(), f.root.clone()]
     );
     relocate(&f.data, &second, &f.root).unwrap();
-    resume(&f.data, &f.root);
+    resume(&f.data, &f.root).unwrap();
     assert_eq!(now_at(&f.data, &second), f.root);
     assert_eq!(now_at(&f.data, &f.root), f.root);
     assert_eq!(places(&f.data, &f.root).len(), 3);
@@ -416,11 +534,11 @@ fn the_old_folder_opened_after_a_killed_move_is_the_graph_again() {
         // The new folder is not there at the next launch (a removed card).
         let away = f.shared.join("away");
         fs::rename(f.target(), &away).unwrap();
-        resume(&f.data, &f.root);
+        resume(&f.data, &f.root).unwrap();
         f.assert_is_the_graph(&f.root);
         fs::write(f.root.join("pages/a.md"), "- newer here\n").unwrap();
         fs::rename(&away, f.target()).unwrap();
-        resume(&f.data, &f.target());
+        resume(&f.data, &f.target()).unwrap();
         let home = graph_home_at(&f.data, &f.target(), true);
         assert_eq!(home.old_copy, None, "{step}");
         f.assert_is_the_graph(&f.root);
@@ -437,7 +555,7 @@ fn a_folder_of_the_user_beside_the_target_is_never_touched() {
     let killed = std::panic::catch_unwind(|| relocate(&f.data, &f.root, &f.target()));
     KILL_AT.with(|at| at.set(None));
     assert!(killed.is_err());
-    resume(&f.data, &f.root);
+    resume(&f.data, &f.root).unwrap();
     move_open_graph(&f.data, &f.slot(), 0, &f.shared, open).unwrap();
     assert_eq!(fs::read(theirs.join("theirs.md")).unwrap(), b"theirs");
     assert_eq!(fs::read_dir(&f.shared).unwrap().count(), 2);
@@ -447,9 +565,9 @@ fn a_folder_of_the_user_beside_the_target_is_never_touched() {
 fn an_old_folder_opened_as_a_graph_again_is_no_longer_offered_for_deletion() {
     let f = Fixture::new();
     let store = move_open_graph(&f.data, &f.slot(), 0, &f.shared, open).unwrap();
-    resume(&f.data, &f.target());
+    resume(&f.data, &f.target()).unwrap();
     assert!(graph_home_at(&f.data, &f.target(), true).old_copy.is_some());
-    resume(&f.data, &f.root);
+    resume(&f.data, &f.root).unwrap();
     fs::write(f.root.join("pages/a.md"), "- newer here\n").unwrap();
     assert_eq!(graph_home_at(&f.data, &f.target(), true).old_copy, None);
     let moved = GraphSlot::new(Arc::new(store), f.target());
@@ -577,6 +695,61 @@ fn a_copy_that_does_not_open_gives_everything_back_to_the_old_folder() {
     assert!(slot.host.read().unwrap().running().is_ok());
 }
 
+/// The copy does not open and the settings cannot be written back: they still
+/// name the copy, so it is the graph, and nothing may be typed anywhere else.
+#[cfg(unix)]
+#[test]
+fn a_copy_that_does_not_open_with_settings_that_cannot_be_written_stops_all_editing() {
+    use std::os::unix::fs::PermissionsExt;
+    let writable = |f: &Fixture, mode| {
+        fs::set_permissions(&f.data, fs::Permissions::from_mode(mode)).unwrap();
+    };
+    let next_launch = |f: &Fixture| {
+        let root = PathBuf::from(f.settings()["last_graph_path"].as_str().unwrap());
+        resume(&f.data, &root).map(|()| root)
+    };
+    for full_at_restart in [true, false] {
+        let f = Fixture::new();
+        let (slot, before) = (f.slot(), files(&f.root));
+        writable(&f, 0o500);
+        let probe = fs::write(f.data.join("probe"), "").is_ok();
+        writable(&f, 0o700);
+        if probe {
+            return; // run as root
+        }
+        let refused = move_open_graph(&f.data, &slot, 0, &f.shared, |_| {
+            writable(&f, 0o500);
+            Err::<(), _>("no".to_owned())
+        });
+        assert!(
+            matches!(refused, Err((MoveRefusal::Halted { .. }, false))),
+            "{refused:?}"
+        );
+        assert!(slot.host.read().unwrap().running().is_err());
+
+        if !full_at_restart {
+            writable(&f, 0o700);
+        }
+        assert_eq!(next_launch(&f), Ok(f.target()));
+        assert_eq!(files(&f.target()), before);
+        f.assert_is_the_graph(&f.target());
+        // The user picks the old folder instead.
+        let old = resume(&f.data, &f.root);
+        assert_eq!(old.is_err(), full_at_restart, "{old:?}");
+        if full_at_restart {
+            fs::write(f.target().join("pages/a.md"), "- typed\n").unwrap();
+            writable(&f, 0o700);
+            assert_eq!(next_launch(&f), Ok(f.target()));
+            assert_eq!(
+                fs::read(f.target().join("pages/a.md")).unwrap(),
+                b"- typed\n"
+            );
+            f.assert_is_the_graph(&f.target());
+        }
+        assert_eq!(files(&f.root), before);
+    }
+}
+
 /// Every gap between two durable steps. Whatever the settings name after the
 /// kill opens, is whole and has its device state; the old folder is whole.
 #[test]
@@ -597,7 +770,7 @@ fn a_kill_at_any_step_leaves_one_whole_graph_with_its_device_state() {
         assert_eq!(files(&f.root), before, "{step}");
         let named = PathBuf::from(f.settings()["last_graph_path"].as_str().unwrap());
         assert_eq!(named, if moved { f.target() } else { f.root.clone() });
-        resume(&f.data, &named);
+        resume(&f.data, &named).unwrap();
         assert_eq!(files(&named), before, "{step}");
         open(&named).unwrap();
         f.assert_is_the_graph(&named);

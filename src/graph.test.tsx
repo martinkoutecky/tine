@@ -155,6 +155,7 @@ async function loadHarness(
   vi.doMock("./graphSession", () => ({
     graphTransitioning: () => false,
     setGraphTransitioning: vi.fn(),
+    setGraphStopped,
     setGraphMeta: (next: GraphMeta | null) => { meta = next; },
     graphMeta: () => meta,
     graphConfig: () => meta ?? GRAPH_CONFIG_DEFAULTS,
@@ -167,6 +168,7 @@ async function loadHarness(
     retirePdfOwnership,
     activatePdfOwnership,
   }));
+  const setGraphStopped = vi.fn<(why: UiText) => void>();
   let typing = 0;
   const noteTyping = () => { typing++; };
   vi.doMock("./document", () => ({
@@ -225,7 +227,7 @@ async function loadHarness(
   const { loadGraphPath, moveGraph, switchGraph, createNewGraph, chooseNewGraphParent, refreshAfterRename, ensureJournalTemplateForDay, applyGraphConfigChange } = await import("./graph");
   return {
     loadGraphPath, moveGraph, bindHost, switchGraph, createNewGraph, chooseNewGraphParent, refreshAfterRename, ensureJournalTemplateForDay, applyGraphConfigChange, api, createPage, events, resetPageIndex, resetAt,
-    drainPdfWork, retirePdfOwnership, activatePdfOwnership, resetTabsToJournals, flushAll, resetStore, resetFrozen, isFrozen, tryFreezeGraphRewrite,
+    drainPdfWork, retirePdfOwnership, activatePdfOwnership, resetTabsToJournals, flushAll, resetStore, resetFrozen, isFrozen, tryFreezeGraphRewrite, setGraphStopped,
     applyTemplateVars, prepareTemplateVars, localDayKey, openPageTarget, noteTyping, closeAllWorkspaceWindows,
   };
 }
@@ -827,6 +829,32 @@ describe("a graph inside the app on Android", () => {
     expect(h.bindHost, "the restarted page host is bound again").toHaveBeenCalledOnce();
     expect(h.activatePdfOwnership).toHaveBeenLastCalledWith(OLD);
     expect(h.isFrozen()).toBe(false);
+  });
+
+  it("holds all input and says what to do when neither folder can be opened", async () => {
+    const h = await opened();
+    h.api.moveGraph.mockResolvedValue({ kind: "refused", refusal: { reason: "halted", error: "disk full" }, reloaded: false });
+    await h.moveGraph();
+    expect(h.isFrozen(), "nothing typed now could be saved").toBe(true);
+    expect(h.bindHost).not.toHaveBeenCalled();
+    const why = toastLabel(h.setGraphStopped.mock.calls.at(-1)![0]);
+    expect(why).toContain("you can't type until Tine starts again");
+    expect(why).toContain("close Tine and open it again. (disk full)");
+  });
+
+  it("names what is left of an interrupted deletion as incomplete, and deletes it only on another press", async () => {
+    const h = await opened({});
+    const LEFT = "/data/user/0/page.tine.app/.tine-moving-1";
+    h.api.graphHome.mockResolvedValue({ in_app_storage: false, removed_with_app: false, old_copy: null, left: LEFT });
+    await h.loadGraphPath(OLD, { forceRefresh: true });
+    await settle();
+    expect(h.setting.textContent).toContain(`What is left of it is at ${LEFT}. Files are missing there`);
+    expect(h.api.deleteOldGraphCopy).not.toHaveBeenCalled();
+    h.api.deleteOldGraphCopy.mockResolvedValue(false);
+    await h.press(h.setting, "Delete old copy");
+    expect(h.api.deleteOldGraphCopy).toHaveBeenCalledExactlyOnceWith(LEFT);
+    expect(h.toasts().at(-1)?.message).toContain(`What is left at ${LEFT} was not deleted`);
+    expect(h.setting.textContent).toContain(LEFT);
   });
 
   it("a move that fails outright leaves the graph open and says so", async () => {

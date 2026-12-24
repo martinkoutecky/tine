@@ -53,7 +53,7 @@ import {
 import { fromRow, highlight } from "./names";
 import { mobileDrawerMode, pdfTakesOverPane, tabStripFits, type InvalidRoute, type PdfRoute, type QueryRoute } from "./navigation/leaf";
 import { theme, toggleTheme, sidebarOpen, toggleSidebar, rightSidebarOpen, toggleRightSidebar, openSwitcher, sidebarWidth, openSettings, settingsOpen, welcomeOpen, closeWelcome, shortcutOverrides, wideMode, documentMode, focusMode, dimInactiveBlocks, exitFocusMode, installBackupFailureFeedback, refreshSyncConflicts, activeDrawer, completeActiveLeftNavigation, dismissMobileDrawer, setLeftSidebarOpen, restoreDrawerFocus } from "./ui";
-import { graphTransitioning, setGraphTransitioning, graphConfig, graphMeta, firstLoadDone, setFirstLoadDone, graphEpoch, setStartupOpenFailure } from "./graphSession";
+import { setGraphTransitioning, graphConfig, graphMeta, firstLoadDone, setFirstLoadDone, graphEpoch, setStartupOpenFailure } from "./graphSession";
 import { openShareDialog } from "./shareState";
 import { applyGraphChange, installAliasDraftRouteHandler, installExternalChangeUiHandler, flushAll, readUnsavedReport, subscribeOwnerFlush, loadedPage, endEdit } from "./document";
 
@@ -61,6 +61,7 @@ installAliasDraftRouteHandler((name, kind) => open(fromRow({ name, pageKind: kin
 import { pushToast } from "./toasts";
 import { RootRecoveryNotice } from "./components/RootRecoveryNotice";
 import { GraphHomeNotice } from "./components/GraphHome";
+import { GraphTransitionShield } from "./components/GraphTransitionShield";
 import { OwnerProtectionNotice } from "./components/OwnerProtectionNotice";
 import { GitSyncNotice } from "./components/GitSyncNotice";
 import { dragOpeningMobileDrawer, settleMobileDrawer } from "./mobileDrawerMotion";
@@ -1227,9 +1228,7 @@ export function App(): JSX.Element {
       <Show when={parserFailed()}>
         <DrawerBackground class="parser-error-banner" blockedBy="any" role="alert">{t("app-the-block-renderer-failed-to-load")}</DrawerBackground>
       </Show>
-      <Show when={graphTransitioning()}>
-        <DrawerBackground class="graph-transition-shield" blockedBy="any" role="status" ariaLive="polite">{t("app-finishing-graph-operation")}</DrawerBackground>
-      </Show>
+      <FailureBoundary region="The graph operation notice"><GraphTransitionShield /></FailureBoundary>
         <MobileDrawerPanel
           open={sidebarOpen()}
           side="left"

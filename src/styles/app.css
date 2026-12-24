@@ -8681,6 +8681,15 @@ html.tine-embed-shading-accent .embed-block {
   font-size: 13px;
   cursor: progress;
 }
+.graph-transition-shield.stopped {
+  padding: 24px;
+  overflow-y: auto;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-size: 15px;
+  cursor: default;
+}
+.graph-transition-shield.stopped > p { max-width: 480px; }
 
 /* Search/query workspace --------------------------------------------------
    A virtual route uses the same pane shell as pages, but keeps its friendly

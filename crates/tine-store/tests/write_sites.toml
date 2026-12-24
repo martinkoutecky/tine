@@ -69,8 +69,18 @@ domain = "create-root"
 guard = ""
 test = "src-tauri/src/graph_move_tests.rs#a_folder_of_the_user_beside_the_target_is_never_touched"
 oracle = false
-note = "Removes only a folder with a fresh random name of ours that a move record names: the partial copy, or the old folder set aside after the user's confirmed word, once every file in it was found to have the bytes that were copied. A link at the path is not followed."
+note = "Removes only the partial copy: a folder with a fresh random name of ours that a move record names. A link at the path is not followed."
 mutations = "fs::remove_dir_all=1"
+
+[[site]]
+file = "src-tauri/src/graph_move.rs"
+fn = "remove_entries"
+domain = "create-root"
+guard = ""
+test = "src-tauri/src/graph_move_tests.rs#a_deletion_that_is_cut_short_waits_for_another_press"
+oracle = false
+note = "Only within the user's confirmed Delete old copy: removes the files just read and found to have the bytes that were copied, each only while its length and date are as read, then the empty folders. Anything else in a folder stops it."
+mutations = "fs::remove_dir=2, fs::remove_file=1"
 
 [[site]]
 file = "crates/tine-owner/src/git_sync/clone.rs"
@@ -224,7 +234,7 @@ mutations = "fs::create_dir_all=1"
 
 [[site]]
 file = "src-tauri/src/root_identity.rs"
-fn = "relocate_namespaces"
+fn = "rename_namespaces"
 domain = "app"
 guard = ""
 test = "src-tauri/src/root_identity.rs#relocation_is_idempotent_and_preserves_sealed_bytes"

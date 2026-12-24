@@ -554,7 +554,11 @@ removed_with_app: boolean,
 /**
  * The folder the graph was moved out of, until it is deleted.
  */
-old_copy: string | null, };
+old_copy: string | null, 
+/**
+ * What is left of an old copy whose deletion was cut short.
+ */
+left?: string, };
 export type GraphMeta = { 
 /**
  * Ordered Logseq default journal queries.
@@ -1088,7 +1092,7 @@ file: string,
 reason: string, };
 export type MouseHistoryDirection = "back" | "forward";
 export type MoveGraphReply = { "kind": "moved", graph: LoadGraphResult, } | { "kind": "refused", refusal: MoveRefusal, reloaded: boolean, };
-export type MoveRefusal = { "reason": "unsaved", pages: Array<string>, } | { "reason": "occupied", path: string, } | { "reason": "not-a-file", path: string, } | { "reason": "same-name", path: string, } | { "reason": "disk-full" } | { "reason": "not-opened", path: string, error: string, } | { "reason": "failed", error: string, };
+export type MoveRefusal = { "reason": "unsaved", pages: Array<string>, } | { "reason": "occupied", path: string, } | { "reason": "not-a-file", path: string, } | { "reason": "same-name", path: string, } | { "reason": "disk-full" } | { "reason": "not-opened", path: string, error: string, } | { "reason": "halted", error: string, } | { "reason": "failed", error: string, };
 export type NameAnswer = { "kind": "existing", id: PageId, others: Array<PageId>, destination: NameDestination | null, day: number | null, } | { "kind": "alias", owners: Array<PageId>, destination: NameDestination | null, day: number | null, } | { "kind": "absent", id: PageId, day: number | null, } | { "kind": "unknown" };
 export type NameDestination = { path: PageId, title: string, kind: PageKind, day: number | null, diagnostic?: string, };
 export type NearDir = "out" | "in" | "both";

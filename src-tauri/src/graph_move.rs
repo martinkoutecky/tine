@@ -14,11 +14,15 @@
 //! alone never proves what is there: the old folder is deleted only while every
 //! file in it is one that was copied, and only for a folder that still holds
 //! the copy ([`Copied`]).
+//!
+//! One settings write decides which folder is the graph, and a page host runs
+//! only on the folder it names. Only the user's press deletes the old folder;
+//! no open finishes a deletion that was cut short.
 
 use crate::graph::LoadGraphResult;
 use crate::state::{AppState, GraphContext, GraphSlot, PageHostSlot};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::io::{self, BufRead};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
@@ -40,15 +44,14 @@ enum Stage {
     Following(Copied),
     /// Done. The old folder waits for the user's word.
     Moved(Copied),
-    /// The user said so: the old folder is `aside`, out of the reach of other
-    /// apps. Until it is `checked` that nothing changed on the way, it goes back.
-    Deleting {
-        aside: PathBuf,
-        copied: Copied,
-        checked: bool,
-    },
-    /// Done, and the old folder is deleted.
+    /// The user said so: the old folder is, or is about to be, `aside`, out of
+    /// the reach of other apps. Nothing in it is deleted yet, so it goes back.
+    Deleting { aside: PathBuf, copied: Copied },
+    /// Done, and the old folder is no longer at `from`.
     Deleted,
+    /// `from` is an old folder that was set aside, and files in it are deleted.
+    /// `marks`: of everything it held ([`mark`]).
+    Left { copied: Copied, marks: String },
     /// Done, and later the old folder was opened again: a graph of its own since,
     /// though backups made before the move still name it.
     Reopened,
@@ -99,6 +102,12 @@ pub(crate) enum MoveRefusal {
     /// The complete copy stays at `path`, but Tine could not switch to it.
     NotOpened {
         path: String,
+        error: String,
+    },
+    /// Nothing is lost, but the old folder is not open either: it could not be
+    /// opened again, or the settings still name the copy and cannot be written.
+    /// Nothing may be typed until Tine starts again.
+    Halted {
         error: String,
     },
     Failed {
@@ -187,6 +196,19 @@ impl TreeDigest {
     fn finish(self) -> String {
         format!("{:x}", self.0.finalize())
     }
+}
+
+/// How long one mark is in [`Stage::Left`].
+const MARK: usize = 16;
+
+/// One name and its file's bytes, short: it tells a changed file from the one
+/// that was there.
+fn mark(relative: &Path, file: Option<&str>) -> String {
+    let mut digest = TreeDigest::default();
+    digest.add(relative, file);
+    let mut mark = digest.finish();
+    mark.truncate(MARK);
+    mark
 }
 
 fn copy_file(from: &Path, to: &Path) -> io::Result<()> {
@@ -336,27 +358,44 @@ fn records(data: &Path) -> Vec<Record> {
         .unwrap_or_default()
 }
 
-/// Replace the record of the last move out of `from` (`None`: forget it), with
-/// `also` in the same settings write. A folder that was reopened keeps its
-/// earlier record beside a new move's.
+/// Replace the record of the last move out of `from` by `next` (none: forget
+/// it), with `also` in the same settings write. A folder that was reopened keeps
+/// its earlier record beside a new move's. `also` run twice changes nothing.
 fn record(
     data: &Path,
     from: &Path,
-    next: Option<Record>,
+    next: &[Record],
     also: impl Fn(&mut serde_json::Value),
 ) -> Result<(), String> {
-    crate::settings::update_settings_at(&crate::settings::settings_path_in(data), |json| {
+    let path = crate::settings::settings_path_in(data);
+    let edit = |json: &mut serde_json::Value| {
         let mut all: Vec<Record> = json
             .get(RECORDS)
             .and_then(|all| serde_json::from_value(all.clone()).ok())
             .unwrap_or_default();
         all.retain(|record| {
-            record.from != from
-                || (record.stage == Stage::Reopened && next.as_ref() != Some(record))
+            !next.contains(record) && (record.from != from || record.stage == Stage::Reopened)
         });
-        all.extend(next.clone());
+        all.extend_from_slice(next);
         json[RECORDS] = serde_json::json!(all);
         also(json);
+    };
+    let written = crate::settings::update_settings_at(&path, edit);
+    #[cfg(test)]
+    let written = written.and_then(|()| match tests::REPORT_ERROR.get() {
+        true => Err("reported".into()),
+        false => Ok(()),
+    });
+    written.or_else(|error| {
+        // The write can fail after the new settings are in place, and what the
+        // settings say is what the next launch opens.
+        let found = crate::settings::read_settings_value_at(&path);
+        let mut wanted = found.clone();
+        wanted.iter_mut().for_each(edit);
+        match found.is_some() && found == wanted {
+            true => Ok(()),
+            false => Err(error),
+        }
     })
 }
 
@@ -415,7 +454,7 @@ pub(crate) fn relocate(data: &Path, from: &Path, to: &Path) -> Result<(), MoveRe
     };
     let settings = |error| MoveRefusal::Failed { error };
     let copying = at(Stage::Copying { copy: copy.clone() });
-    record(data, from, Some(copying), |_| {}).map_err(settings)?;
+    record(data, from, &[copying], |_| {}).map_err(settings)?;
     let verified = copy_verified(from, &copy).and_then(|copied| {
         step("the copy is complete");
         match tine_files::no_replace::publish_directory_entry(&copy, to) {
@@ -430,56 +469,47 @@ pub(crate) fn relocate(data: &Path, from: &Path, to: &Path) -> Result<(), MoveRe
         Ok(copied) => copied,
         Err(refusal) => {
             if remove_folder(&copy).is_ok() {
-                let _ = record(data, from, None, |_| {});
+                let _ = record(data, from, &[], |_| {});
             }
             return Err(refusal);
         }
     };
     step("the copy has its name");
-    let following = at(Stage::Following(copied.clone()));
-    let written = record(data, from, Some(following.clone()), |json| {
-        crate::root_identity::follow_in_settings(json, from, to)
-    });
-    #[cfg(test)]
-    let written = written.and_then(|()| match tests::REPORT_ERROR.get() {
-        true => Err("reported".into()),
-        false => Ok(()),
-    });
-    if let Err(error) = written {
-        // The write can fail after the new settings are in place, and what the
-        // settings say is what the next launch opens.
-        if !records(data).contains(&following) {
-            return Err(MoveRefusal::NotOpened {
-                path: shown(to),
-                error,
-            });
-        }
-    }
+    record(
+        data,
+        from,
+        &[at(Stage::Following(copied.clone()))],
+        |json| crate::root_identity::follow_in_settings(json, from, to),
+    )
+    .map_err(|error| MoveRefusal::NotOpened {
+        path: shown(to),
+        error,
+    })?;
     step("the settings name the copy");
     follow(data, at(Stage::Moved(copied)));
     Ok(())
 }
 
 /// Undo a move whose settings name the new folder: the old one is the graph
-/// again, with its device state. `false`: the settings could not be written, so
-/// the next launch still opens the new folder.
-fn give_back(data: &Path, from: &Path, to: &Path) -> bool {
-    crate::root_identity::relocate_namespaces(data, to, from);
-    let written = record(data, from, None, |json| {
+/// again, with its device state. An error: the next launch still opens the new
+/// folder, which keeps the device state.
+fn give_back(data: &Path, from: &Path, to: &Path) -> Result<(), String> {
+    crate::root_identity::rename_namespaces(data, to, from);
+    let given = record(data, from, &[], |json| {
         crate::root_identity::follow_in_settings(json, to, from)
     });
-    written.is_ok()
-        || !records(data)
-            .iter()
-            .any(|record| record.from == from && record.stage != Stage::Reopened)
+    if given.is_err() {
+        crate::root_identity::rename_namespaces(data, from, to);
+    }
+    given
 }
 
 /// Bring the device state kept by graph root along, then note the move as done.
 /// Each part is retried at the next open until the note is written.
 fn follow(data: &Path, done: Record) {
-    crate::root_identity::relocate_namespaces(data, &done.from, &done.to);
+    crate::root_identity::rename_namespaces(data, &done.from, &done.to);
     step("the device state followed");
-    if let Err(error) = record(data, &done.from.clone(), Some(done), |_| {}) {
+    if let Err(error) = record(data, &done.from.clone(), &[done], |_| {}) {
         crate::debug::diag_private("graph-move-record", error);
     }
 }
@@ -487,8 +517,17 @@ fn follow(data: &Path, done: Record) {
 /// The graph at `root` is about to open, before its page host starts: finish
 /// what a killed move into it left. A move out of it is over whatever its stage:
 /// the folder is a graph with its own edits again, not a copy to offer for
-/// deletion. One settings read when there was no move.
-pub(crate) fn resume(data: &Path, root: &Path) {
+/// deletion. An error, for the user, refuses the open: the settings cannot say
+/// so, and edits made here would not be in the folder the next launch opens; or
+/// the folder is what is left of a deleted one. One settings read when there was
+/// no move.
+pub(crate) fn resume(data: &Path, root: &Path) -> Result<(), String> {
+    let unwritten = |error| {
+        format!(
+            "This graph was moved to another folder, and Tine could not save that this folder is \
+             used again. Free some space on this device, then try again. ({error})"
+        )
+    };
     for found in records(data) {
         let into = found.to == root;
         if !into && found.from != root {
@@ -500,30 +539,35 @@ pub(crate) fn resume(data: &Path, root: &Path) {
                 let stage = Stage::Moved(copied.clone());
                 follow(data, Record { stage, ..found });
             }
-            Stage::Following(_) => {
-                give_back(data, &found.from, &found.to);
-            }
+            Stage::Following(_) => give_back(data, &found.from, &found.to).map_err(unwritten)?,
             Stage::Copying { copy } if !into => {
                 if remove_folder(copy).is_ok() {
-                    let _ = record(data, root, None, |_| {});
+                    let _ = record(data, root, &[], |_| {});
                 }
             }
             Stage::Moved(_) | Stage::Deleted if !into => {
                 let stage = Stage::Reopened;
-                let _ = record(data, root, Some(Record { stage, ..found }), |_| {});
+                record(data, root, &[Record { stage, ..found }], |_| {}).map_err(unwritten)?;
+            }
+            Stage::Left { .. } if !into => {
+                return Err(format!(
+                    "Files are missing in {}: it is what is left of the old copy of a moved \
+                     graph, whose deletion was interrupted.",
+                    root.display()
+                ));
             }
             _ => {}
         }
     }
+    Ok(())
 }
 
 /// Move the graph open in `slot` into `parent`, under its present folder name,
 /// and open it there with `load`. The caller holds `graph_load`. The page host
 /// is out of its slot meanwhile, so page writers are refused (its lock is not
 /// held: `load` takes the registry, which comes first in the lock order).
-/// Refused, the old graph's host runs again; `true` when it was restarted. It
-/// stays stopped only if the settings could not be given back: the next launch
-/// opens the copy, so nothing may be saved in the old folder after it.
+/// Refused, the old graph's host runs again; `true` when it was restarted. After
+/// [`MoveRefusal::Halted`] no host runs.
 fn move_open_graph<T>(
     data: &Path,
     slot: &GraphSlot,
@@ -552,7 +596,6 @@ fn move_open_graph<T>(
             }
         }
     };
-    let mut old_is_the_graph = true;
     let moved = crate::git_settings::around(
         from,
         || "Move the graph folder".to_owned(),
@@ -565,7 +608,11 @@ fn move_open_graph<T>(
     .and_then(|()| {
         load(&to).map_err(|error| {
             // Nothing was typed since the settings changed: all of it goes back.
-            old_is_the_graph = give_back(data, from, &to);
+            // If it cannot, the next launch opens the copy, so nothing may be
+            // saved in the old folder.
+            if let Err(error) = give_back(data, from, &to) {
+                return MoveRefusal::Halted { error };
+            }
             let json =
                 crate::settings::read_settings_value_at(&crate::settings::settings_path_in(data));
             crate::git_settings::set_leaving(from, json.as_ref());
@@ -576,17 +623,17 @@ fn move_open_graph<T>(
         })
     });
     moved.map_err(|refusal| {
-        if !old_is_the_graph {
+        if matches!(refusal, MoveRefusal::Halted { .. }) {
             return (refusal, false);
         }
         match relaunch() {
             Ok(host) => {
                 host.window_reloaded();
                 *slot.host.write().unwrap_or_else(|e| e.into_inner()) = PageHostSlot::Running(host);
+                (refusal, true)
             }
-            Err(error) => crate::debug::diag_private("page-host-relaunch-failed", error),
+            Err(error) => (MoveRefusal::Halted { error }, false),
         }
-        (refusal, true)
     })
 }
 
@@ -623,7 +670,13 @@ pub(crate) async fn move_graph(
         let moved = move_open_graph(&data, &slot, consumed_last_id, Path::new(&parent), load);
         Ok(match moved {
             Ok(graph) => MoveGraphReply::Moved { graph },
-            Err((refusal, reloaded)) => MoveGraphReply::Refused { refusal, reloaded },
+            Err((refusal, reloaded)) => {
+                if matches!(refusal, MoveRefusal::Halted { .. }) {
+                    // An open of the old folder must go through `resume`.
+                    crate::state::release_window_graph(&state.graphs, &window);
+                }
+                MoveGraphReply::Refused { refusal, reloaded }
+            }
         })
     })
     .await
@@ -639,34 +692,39 @@ pub(crate) struct GraphHome {
     removed_with_app: bool,
     /// The folder the graph was moved out of, until it is deleted.
     old_copy: Option<String>,
+    /// What is left of an old copy whose deletion was cut short.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    left: Option<String>,
 }
 
 fn graph_home_at(data: &Path, root: &Path, android: bool) -> GraphHome {
+    let (left, whole): (Vec<_>, Vec<_>) = old_folders(data, root)
+        .into_iter()
+        .partition(|found| matches!(found.stage, Stage::Left { .. }));
+    let first = |found: Vec<Record>| found.first().map(|found| shown(&found.from));
     GraphHome {
         in_app_storage: android && crate::android_folder_picker::in_app_storage(data, root),
         removed_with_app: android && crate::android_folder_picker::removed_with_app(&shown(root)),
-        old_copy: old_copy(data, root).map(|path| shown(&path)),
+        old_copy: first(whole),
+        left: first(left),
     }
 }
 
-fn old_copy(data: &Path, root: &Path) -> Option<PathBuf> {
-    moved_into(data, root).map(|(from, _)| from)
-}
-
-/// The move that made the folder `root`, while its old folder is there to delete.
-fn moved_into(data: &Path, root: &Path) -> Option<(PathBuf, Copied)> {
-    records(data)
-        .into_iter()
-        .find_map(|found| match found.stage {
-            Stage::Moved(copied)
-                if found.to == root
-                    && fs::symlink_metadata(&found.from).is_ok_and(|meta| meta.is_dir())
-                    && holds_copy(root, &copied) =>
-            {
-                Some((found.from, copied))
-            }
-            _ => None,
-        })
+/// The folders the graph at `root` left behind and the user can delete: the one
+/// it was moved out of, while `root` holds the copy, and what is left of any.
+fn old_folders(data: &Path, root: &Path) -> Vec<Record> {
+    let places = places(data, root);
+    let mut found = records(data);
+    found.retain(|found| {
+        let ours = match &found.stage {
+            Stage::Moved(copied) => found.to == root && holds_copy(root, copied),
+            Stage::Left { .. } => places.contains(&found.to),
+            _ => false,
+        };
+        ours && fs::symlink_metadata(&found.from).is_ok_and(|meta| meta.is_dir())
+    });
+    found
 }
 
 #[tine_interface::command]
@@ -683,9 +741,9 @@ pub(crate) async fn graph_home(
     .await
 }
 
-/// Delete `path`, the folder the open graph was moved out of, on the user's
-/// word. `false`: something in it was added or changed since it was copied, and
-/// nothing was deleted. Cost: the old folder's bytes read once.
+/// Delete `path`, the folder the open graph was moved out of or what is left of
+/// it, on the user's word. `false`: something in it was added or changed since it
+/// was copied, and nothing was deleted. Cost: that folder's bytes read once.
 #[tine_interface::command]
 pub(crate) async fn delete_old_graph_copy(
     path: String,
@@ -706,15 +764,17 @@ fn delete_old_copy(data: &Path, slot: &GraphSlot, path: &str) -> Result<bool, St
     slot.store
         .check_graph_root()
         .map_err(|e| format!("{e:?}"))?;
-    let (old, copied) = moved_into(data, &slot.root_key)
-        .filter(|(old, _)| shown(old) == path)
+    let found = old_folders(data, &slot.root_key)
+        .into_iter()
+        .find(|found| shown(&found.from) == path)
         .ok_or_else(|| format!("{path} is not the old copy of the open graph"))?;
-    let entries = match census(&old) {
+    let old = found.from.as_path();
+    let entries = match census(old) {
         Ok(entries) => entries,
         Err(MoveRefusal::NotAFile { .. }) => return Ok(false),
         Err(refusal) => return Err(format!("{refusal:?}")),
     };
-    let mut digest = TreeDigest::default();
+    let (mut digest, mut marks) = (TreeDigest::default(), String::new());
     for (relative, file) in &entries {
         let at = old.join(relative);
         let bytes = file
@@ -722,64 +782,110 @@ fn delete_old_copy(data: &Path, slot: &GraphSlot, path: &str) -> Result<bool, St
             .transpose();
         let bytes = bytes.map_err(|error| format!("{}: {error}", at.display()))?;
         digest.add(relative, bytes.as_deref());
+        marks.push_str(&mark(relative, bytes.as_deref()));
     }
-    if digest.finish() != copied.sha256 {
-        return Ok(false);
-    }
+    step("the old folder was read");
+    let copied = match found.stage {
+        Stage::Moved(copied) if digest.finish() == copied.sha256 => copied,
+        Stage::Left {
+            copied,
+            marks: held,
+        } if holds_copy(&slot.root_key, &copied) => {
+            let held: HashSet<&[u8]> = held.as_bytes().chunks(MARK).collect();
+            if !marks
+                .as_bytes()
+                .chunks(MARK)
+                .all(|mark| held.contains(mark))
+            {
+                return Ok(false);
+            }
+            return delete_read(data, old, &entries);
+        }
+        _ => return Ok(false),
+    };
     // From here no other app finds the folder, so what is still as it was read
     // stays so until it is gone.
-    let aside = own_folder(&old);
-    let deleting = |checked| Record {
-        from: old.clone(),
-        to: slot.root_key.clone(),
-        stage: Stage::Deleting {
+    let aside = own_folder(old);
+    let at = |from: &Path, stage| Record {
+        from: from.to_path_buf(),
+        to: found.to.clone(),
+        stage,
+    };
+    let deleting = at(
+        old,
+        Stage::Deleting {
             aside: aside.clone(),
             copied: copied.clone(),
-            checked,
         },
-    };
-    step("the old folder was read");
-    record(data, &old, Some(deleting(false)), |_| {})?;
-    let set_aside = tine_files::no_replace::publish_directory_entry(&old, &aside);
+    );
+    record(data, old, &[deleting.clone()], |_| {})?;
+    let set_aside = tine_files::no_replace::publish_directory_entry(old, &aside);
     step("the old folder is set aside");
-    let unchanged = set_aside.is_ok() && census(&aside).is_ok_and(|now| now == entries);
-    let ready = match (&set_aside, unchanged) {
-        (Err(error), _) => Err(format!("{}: {error}", old.display())),
-        (Ok(()), true) => record(data, &old, Some(deleting(true)), |_| {}),
-        (Ok(()), false) => Ok(()),
+    let begun = match set_aside {
+        Err(error) => Err(format!("{}: {error}", old.display())),
+        Ok(()) if census(&aside).is_ok_and(|now| now == entries) => {
+            let left = at(&aside, Stage::Left { copied, marks });
+            record(data, old, &[at(old, Stage::Deleted), left], |_| {}).map(|()| true)
+        }
+        Ok(()) => Ok(false),
     };
-    step("the old folder may go");
-    match settle_deletion(data, deleting(unchanged && ready.is_ok())).stage {
-        Stage::Deleted => Ok(true),
-        Stage::Moved(_) => ready.map(|()| false),
-        _ => Err(aside.display().to_string()),
+    if begun != Ok(true) {
+        settle_deletion(data, deleting);
+        return begun;
     }
+    step("the old folder may go");
+    delete_read(data, &aside, &entries)
 }
 
-/// Finish the deletion of an old folder that was set aside, or put it back.
-/// Answers the record as it then is; unchanged, it is tried again at the next
-/// open.
-fn settle_deletion(data: &Path, found: Record) -> Record {
-    let stage = match &found.stage {
-        Stage::Deleting {
-            aside,
-            checked: true,
-            ..
-        } if remove_folder(aside).is_ok() => Stage::Deleted,
-        Stage::Deleting {
-            aside,
-            copied,
-            checked: false,
-        } if !aside.exists()
-            || tine_files::no_replace::publish_directory_entry(aside, &found.from).is_ok() =>
-        {
-            Stage::Moved(copied.clone())
+/// Delete the old folder `folder`, whose `entries` were just read and proved.
+fn delete_read(data: &Path, folder: &Path, entries: &Census) -> Result<bool, String> {
+    remove_entries(folder, entries).map_err(|error| format!("{}: {error}", folder.display()))?;
+    let _ = record(data, folder, &[], |_| {});
+    Ok(true)
+}
+
+/// Delete exactly `entries` and then `folder`; stop at a file that changed since
+/// it was listed and at a folder that holds anything else.
+fn remove_entries(folder: &Path, entries: &Census) -> io::Result<()> {
+    for (relative, file) in entries.iter().rev() {
+        let at = folder.join(relative);
+        if let Some(listed) = file {
+            let meta = fs::symlink_metadata(&at)?;
+            if !meta.is_file() || (meta.len(), meta.modified()?) != *listed {
+                return Err(io::Error::other("a file was changed meanwhile"));
+            }
+            fs::remove_file(&at)?;
+        } else {
+            fs::remove_dir(&at)?;
         }
-        _ => return found,
+        step("a file is deleted");
+    }
+    fs::remove_dir(folder)
+}
+
+/// An old folder that was set aside, and nothing in it deleted yet, goes back
+/// under its name. If something else has that name, the old copy is where it is
+/// now. Answers the record of the move as it then is.
+fn settle_deletion(data: &Path, found: Record) -> Record {
+    let Stage::Deleting { aside, copied } = &found.stage else {
+        return found;
     };
-    let settled = Record { stage, ..found };
-    let _ = record(data, &settled.from, Some(settled.clone()), |_| {});
-    settled
+    let at = |from: &Path, stage| Record {
+        from: from.to_path_buf(),
+        to: found.to.clone(),
+        stage,
+    };
+    let old = Stage::Moved(copied.clone());
+    let back = tine_files::no_replace::publish_directory_entry(aside, &found.from).is_ok();
+    let settled = if back || (!aside.exists() && found.from.is_dir()) {
+        vec![at(&found.from, old)]
+    } else if aside.is_dir() {
+        vec![at(&found.from, Stage::Deleted), at(aside, old)]
+    } else {
+        return found;
+    };
+    let _ = record(data, &found.from, &settled, |_| {});
+    settled[0].clone()
 }
 
 #[cfg(test)]

@@ -16,6 +16,8 @@ interface GraphHomeState {
   told: boolean;
   /** Where the graph was before it was moved here, until that folder is deleted. */
   oldCopy: string | null;
+  /** What is left of an old copy whose deletion was cut short. */
+  left: string | null;
 }
 
 /** Null until known, and always null outside Android. */
@@ -29,10 +31,10 @@ export async function refreshGraphHome(): Promise<void> {
   try {
     const read = await readOwned(owner, backend().graphHome());
     if (read.kind === "stale") return;
-    const { in_app_storage, removed_with_app, old_copy } = read.value;
+    const { in_app_storage, removed_with_app, old_copy, left } = read.value;
     setGraphHome({
       erasedWith: in_app_storage ? "app" : removed_with_app ? "shared" : null,
-      told: pref("graphHomeTold").includes(graphMeta()?.root), oldCopy: old_copy,
+      told: pref("graphHomeTold").includes(graphMeta()?.root), oldCopy: old_copy, left: left ?? null,
     });
   } catch { console.warn("Could not read where the graph is"); }
 }
@@ -46,10 +48,11 @@ export function noteGraphHomeTold(): void {
   if (home) setGraphHome({ ...home, told: true });
 }
 
-/** Delete `path`, the folder the open graph was moved out of, after the user
- * confirmed. A button that outlived its graph changes nothing and says so. */
+/** Delete `path`, the folder the open graph was moved out of or what is left of
+ * it, after the user confirmed. A button that outlived its graph changes nothing and says so. */
 export async function deleteOldGraphCopy(path: string): Promise<void> {
-  if (graphHomeState()?.oldCopy !== path) return refuseStaleWrite(t("graph-home-delete-old"));
+  const partial = graphHomeState()?.left === path;
+  if (!partial && graphHomeState()?.oldCopy !== path) return refuseStaleWrite(t("graph-home-delete-old"));
   const owner = bindingOwner();
   try {
     const confirmed = await readOwned(owner, backend().confirm(t("graph-home-delete-old-confirm", { path }),
@@ -58,7 +61,7 @@ export async function deleteOldGraphCopy(path: string): Promise<void> {
     const deleted = await writeOwned(owner, backend().deleteOldGraphCopy(path));
     if (deleted.kind === "stale") return;
     if (deleted.value) pushToast(msg("graph-home-old-deleted"), "success");
-    else pushToast(msg("graph-home-old-changed", { path }), "error", { sticky: true });
+    else pushToast(msg(partial ? "graph-home-left-kept" : "graph-home-old-changed", { path }), "error", { sticky: true });
   } catch (error) {
     pushToast(msg("graph-home-delete-old-failed", { error: String(error) }), "error");
   }

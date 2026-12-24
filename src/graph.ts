@@ -13,7 +13,7 @@ import { backend, isPublishedExport } from "./interface";
 import type { CustomCssChange, GraphConfigChange } from "./interface/ipc.gen";
 import { captureBinding, bindingCurrent, clearOnBindingInvalidated, graphScopedSignal } from "./binding";
 import { bindingOwner, graphOwner, latestOwner, readOwned, writeOwned, type Owned, type Owner } from "./owned";
-import { setGraphMeta, bumpGraphEpoch, bumpPageInventoryRev, graphConfig, graphMeta, graphEpoch, graphTransitioning, setGraphTransitioning } from "./graphSession";
+import { setGraphMeta, bumpGraphEpoch, bumpPageInventoryRev, graphConfig, graphMeta, graphEpoch, graphTransitioning, setGraphTransitioning, setGraphStopped } from "./graphSession";
 import { applyTaskWorkflow, setRightSidebar, seedFavorites, pruneSidebarBlocks, refreshJournalConflicts, refreshSyncConflicts, clearRecent, followPagesInNavigation, resetLeftSidebarSections, closePageProps, setAudioPlayer } from "./ui";
 import { dismissToast, pushToast } from "./toasts";
 import { restartTine } from "./update";
@@ -353,6 +353,12 @@ export async function loadGraphPath(
     else {
       waitingToast = pushToast(msg("graph-move-running", { path: movedPath(path, moveInto) }), "info", { sticky: true });
       const moved = await backend().moveGraph(moveInto, consumedAnswer());
+      if (moved.kind === "refused" && moved.refusal.reason === "halted") {
+        // No page host runs, so nothing typed could be kept: input stays frozen.
+        unfreeze = null;
+        setGraphStopped(msg("graph-move-stopped", { error: moved.refusal.error }));
+        return { kind: "aborted" };
+      }
       if (moved.kind === "refused") {
         moveRefused(moved.refusal);
         if (rebindsPdfOwner && prev) activatePdfOwnership(prev);
@@ -939,7 +945,7 @@ function moveRefused(refusal: MoveRefusal): void {
       ? refusal.pages.length ? [refusal.reason, refusal.pages.join(", ")] : ["unsaved-unknown", ""]
     : refusal.reason === "disk-full" ? [refusal.reason, ""]
     : refusal.reason === "not-opened" ? [refusal.reason, `${refusal.path} (${refusal.error})`]
-    : refusal.reason === "failed" ? [refusal.reason, refusal.error]
+    : refusal.reason === "failed" || refusal.reason === "halted" ? ["failed", refusal.error]
     : [refusal.reason, refusal.path];
   pushToast(msg("graph-move-refused", { reason, detail }), "error");
 }

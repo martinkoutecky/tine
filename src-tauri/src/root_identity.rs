@@ -156,9 +156,25 @@ fn rename_empty_target_with_sync(
     })
 }
 
-/// Each independent rename can be retried after a partial failure. No vehicle,
-/// v1 draft or sealed archive is decoded or rewritten here.
+/// Every device namespace and setting kept by graph root, moved from `old` to
+/// `new`. True when crash drafts moved.
 pub(crate) fn relocate_namespaces(data: &Path, old: &Path, new: &Path) -> bool {
+    let draft_adopted = rename_namespaces(data, old, new);
+    if let Err(e) =
+        crate::settings::update_settings_at(&crate::settings::settings_path_in(data), |json| {
+            follow_in_settings(json, old, new)
+        })
+    {
+        crate::debug::diag_private("graph-relocation-step-failed", e);
+    }
+    draft_adopted
+}
+
+/// [`relocate_namespaces`] without the settings, for a caller whose own settings
+/// write carries [`follow_in_settings`]. Each independent rename can be retried
+/// after a partial failure. No vehicle, v1 draft or sealed archive is decoded or
+/// rewritten here.
+pub(crate) fn rename_namespaces(data: &Path, old: &Path, new: &Path) -> bool {
     let mut draft_adopted = false;
     let a = crate::settings::host_graph_id(old);
     let b = crate::settings::host_graph_id(new);
@@ -223,13 +239,6 @@ pub(crate) fn relocate_namespaces(data: &Path, old: &Path, new: &Path) -> bool {
         if e.kind() != io::ErrorKind::NotFound {
             crate::debug::diag_private("graph-relocation-step-failed", e.to_string());
         }
-    }
-    if let Err(e) =
-        crate::settings::update_settings_at(&crate::settings::settings_path_in(data), |json| {
-            follow_in_settings(json, old, new)
-        })
-    {
-        crate::debug::diag_private("graph-relocation-step-failed", e);
     }
     draft_adopted
 }
