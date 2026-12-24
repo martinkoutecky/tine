@@ -4,7 +4,7 @@ import { render } from "solid-js/web";
 import { PaneTree } from "../App";
 import { RightSidebar } from "../shell/RightSidebar";
 import { applySidebarSession, setAllRightSidebarItemsCollapsed } from "../ui";
-import { visibleLayoutNode, resetPaneLayoutToSingle } from "../navigation/panes";
+import { layoutRoot, resetPaneLayoutToSingle } from "../navigation/panes";
 import { mainPaneRouter as main } from "../navigation/router";
 import { maybeEditorIn } from "../tests/editorDriver";
 import { installKeybindings } from "../actions/keybindings";
@@ -85,7 +85,7 @@ function open(page: (name: string) => ReturnType<typeof pageOf>, card: boolean):
   if (card) applySidebarSession({ right: true, items: [{ kind: "page", name: "Host", pageKind: "page" }] });
   const root = document.createElement("div");
   document.body.append(root);
-  releases.push(render(() => <><PaneTree node={visibleLayoutNode()} path={[]} /><RightSidebar /></>, root), () => root.remove());
+  releases.push(render(() => <><PaneTree node={layoutRoot()} path={[]} /><RightSidebar /></>, root), () => root.remove());
   return root;
 }
 

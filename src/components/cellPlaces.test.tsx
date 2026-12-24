@@ -13,7 +13,7 @@ import { applySidebarSession, setRightSidebar } from "../ui";
 import { RightSidebar } from "../shell/RightSidebar";
 
 import { PaneTree } from "../App";
-import { togglePaneMaximize, visibleLayoutNode, moveActiveTabToPane } from "../navigation/panes";
+import { togglePaneMaximize, layoutRoot, moveActiveTabToPane } from "../navigation/panes";
 import { closeOtherRightSidebarItems, setAllRightSidebarItemsCollapsed } from "../ui";
 import { revealOutlineBlock } from "../navigation/outlineViewport";
 import { applyGraphChange } from "../document";
@@ -166,7 +166,7 @@ it.each(Object.keys(outcomes))("%s",async event=>{
   }
   if(card)applySidebarSession({right:true,items:[{kind:"page",name:cardName,pageKind:"page"},{kind:"page",name:"Other",pageKind:"page"}]});
   const host=document.createElement("div"); document.body.append(host);
-  const stop=render(()=><><PaneTree node={visibleLayoutNode()} path={[]}/><RightSidebar/></>,host);
+  const stop=render(()=><><PaneTree node={layoutRoot()} path={[]}/><RightSidebar/></>,host);
   const cell=()=>host.querySelector<HTMLElement>('.sheet-cell[data-block-id="c11"]');
   try {
     if(name==="Table"){

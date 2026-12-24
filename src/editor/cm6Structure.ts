@@ -56,9 +56,9 @@ export function cm6Structure(ctx: StructureContext) {
     v.dispatch(v.state.replaceSelection("\n"), { scrollIntoView: true, userEvent: "input" });
     return true;
   };
-  const atEdge = (v: EditorView, forward: boolean) => {
+  const atEdge = (v: EditorView, forward: boolean, last = v.state.doc.length) => {
     const s = v.state.selection.main;
-    return v.moveToLineBoundary(EditorSelection.cursor(s.head), forward).head === (forward ? v.state.doc.length : 0);
+    return v.moveToLineBoundary(EditorSelection.cursor(s.head), forward).head === (forward ? last : 0);
   };
   const restore = (v: EditorView, s: CaretSelection) => {
     if (!ctx.current() || !v.dom.isConnected || editingId() !== ctx.id) return;
@@ -108,8 +108,8 @@ export function cm6Structure(ctx: StructureContext) {
     writers: ctx.writers, checkCalcDraft: true, claimProtectedEdge: true,
   });
   const vertical = (v: EditorView, forward: boolean) => {
-    if (!v.state.selection.main.empty || !atEdge(v, forward)) return false;
     const s = v.state.selection.main;
+    if (!s.empty || !atEdge(v, forward, forward ? cellHost().downEnd(ctx.id, ctx.cell, v.state.doc.toString(), s.head) : undefined)) return false;
     const col = s.head - v.moveToLineBoundary(s, false).head;
     return navigateBlockVertical(forward, col, col, {
       id: ctx.id, surface: ctx.surface, navigationSurface: navSurface(), scope: ctx.scope, embedExit: ctx.embedExit,
