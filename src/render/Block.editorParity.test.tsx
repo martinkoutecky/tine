@@ -52,7 +52,7 @@ function remap(id: string, key = "alt+shift+k") {
   uninstall = installKeybindings({ [id]: key });
 }
 
-function mount(kind: EditorKind, raw = "captured thought", options: { capture?: boolean; enterFiles?: boolean; neighbors?: boolean; sheet?: boolean } = {}) {
+function mount(kind: EditorKind, raw = "captured thought", options: { capture?: boolean; enterFiles?: boolean; neighbors?: boolean; sheet?: boolean; caret?: number } = {}) {
   loadSingle({ name: "Parity", title: "Parity", kind: "page", pre_block: null, blocks: [
     ...(options.neighbors ? [{ id: "previous", raw: "previous", collapsed: false, children: [] }] : []),
     { id: "parity", raw, collapsed: false, children: [],
@@ -60,7 +60,7 @@ function mount(kind: EditorKind, raw = "captured thought", options: { capture?: 
     ...(options.neighbors ? [{ id: "next", raw: "next", collapsed: false, children: [] }] : []),
   ] });
   const cell = options.sheet ? { gridId: "grid", surfaceId: "main", row: 0, col: 0 } : null;
-  startEditing("parity", raw.length, cell ? cellOwner(cell) : null);
+  startEditing("parity", options.caret ?? raw.length, cell ? cellOwner(cell) : null);
   const root = document.createElement("div"); document.body.append(root);
   const api = { submit: vi.fn(), cancel: vi.fn(), enterFiles: () => options.enterFiles ?? true, quickSwitch: vi.fn<CaptureApi["quickSwitch"]>(async () => []) };
   dispose = render(() => <CaptureCtx.Provider value={options.capture ? api : null}>
@@ -303,6 +303,27 @@ describe.each<EditorKind>(["textarea", "cm6"])("editor parity: %s", kind => {
     expect(editor.selection()).toEqual([raw.length, raw.length]);
     expect(editor.value()).toBe(raw);
     expect(isDirty("Parity")).toBe(false);
+  });
+
+  it.each([["a", "before"], ["e", "after"]])("leaves a code view for the block's own edge (Alt+%s)", (key, side) => {
+    const raw = "intro\n```js\ncode\n```\noutro";
+    const { editor } = mount(kind, raw, { caret: raw.indexOf("code") + 2 });
+    expect(editor.value()).toBe("code");
+    editor.keydown({ key, altKey: true });
+    const edge = side === "before" ? 0 : raw.length;
+    expect(editor.value()).toBe(raw);
+    expect(editor.selection()).toEqual([edge, edge]);
+    expect(node("parity").raw).toBe(raw);
+    expect(isDirty("Parity")).toBe(false);
+  });
+
+  it("stays in the body of a block that is only code", () => {
+    const raw = "```js\nfirst\nsecond\n```";
+    const { editor } = mount(kind, raw, { caret: raw.indexOf("second") });
+    editor.keydown({ key: "a", altKey: true });
+    expect([editor.value(), editor.selection()]).toEqual(["first\nsecond", [0, 0]]);
+    editor.keydown({ key: "e", altKey: true });
+    expect(editor.selection()).toEqual([12, 12]);
   });
 
   it("binds spellcheck initially and reacts to preference changes on the same editor", async () => {

@@ -209,6 +209,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
           selection: { anchor: edit.start, head: edit.end }, scrollIntoView: true, userEvent: "input" });
       },
       move: pos => view!.dispatch({ selection: { anchor: pos }, scrollIntoView: true }),
+      showWholeBlock: () => { const raw = codeView.leaveMixed(); if (raw !== null) showText(view!, raw, 0); },
     },
     table: structure.commands, completion: completion.commands, clipboard: clipboard.commands,
     capture: submitCapture, upload: () => { void assets.uploadAsset(); },

@@ -29,7 +29,7 @@ import { pushToast } from "../toasts";
 import { copyBlockLink } from "../actions/blockLinkCopy";
 import { activeElement, isElementTag, selectionOf } from "../windowRealm";
 import { soleBlockMacro } from "../text/parse";
-import { embedHostSource } from "../render";
+import { embedHostSource, selectionText } from "../render";
 
 // ---------------------------------------------------------------------------
 // Keyboard block commands (R2 B1). Each acts on the block selection when there
@@ -329,7 +329,7 @@ export function selectedTextForSearch(): string {
     const el = active as HTMLTextAreaElement;
     return el.value.slice(el.selectionStart ?? 0, el.selectionEnd ?? 0).trim();
   }
-  return selectionOf()?.toString().trim() ?? "";
+  return selectionText(selectionOf()).trim();
 }
 
 /** GH #633: open the search switcher with the selected text filled in (plain

@@ -11,6 +11,7 @@
  * `enter` takes a visible-source UTF-16 range and selects a body only if it contains the range.
  * `leaveOnKey` consumes boundary arrows/Backspace and restores raw coordinates.
  * `leaveRange` supplies that same transition to editors with state-owned selections.
+ * `leaveMixed` returns a block that is more than the body to its source, for a motion to the block's own edge.
  * `selection` maps editor coordinates to source and carries the chosen body into restores, in O(1).
  * `revealRaw` alone calls the editor's guarded
  * commit before disabling projection and returning visible source, or null if
@@ -88,7 +89,13 @@ export function createCodeBodyEditor(visibleRaw: Accessor<string>, format: Acces
     ta.setSelectionRange(Math.min(range.anchor, range.head), Math.max(range.anchor, range.head), range.direction);
     return true;
   };
-  return { shown, mixed, enter, leaveOnKey, leaveRange,
+  const leaveMixed = () => {
+    if (!mixed()) return null;
+    setRegion(null);
+    setRawMode(true);
+    return visibleRaw();
+  };
+  return { shown, mixed, enter, leaveOnKey, leaveRange, leaveMixed,
     redrawn: () => { if (!shown()) onScreen = null; },
     // OG extensions/code.cljs render!: Esc saves the code editor and calls
     // edit-block! with :max. Stay raw for this editing session so native

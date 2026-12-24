@@ -35,4 +35,5 @@ renderBlocks
 renderInlines
 renderedClickOffset  # why: the editors use the renderer's click and code-card mapping; batch-rendered-selection
 renderedSelectionRoot  # why: the toolbar can end editing before asking for exact endpoints; batch-rendered-selection
+selectionText  # why: a drawn emoji is an image, which Selection.toString() drops; only the module that draws it can read it back; batch-same-while-editing
 visiblePageProperties

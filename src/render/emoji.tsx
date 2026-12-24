@@ -75,6 +75,24 @@ export function emojiRuns(text: string): { from: number; to: number; emoji: stri
   });
 }
 
+/** The text of a DOM selection with each drawn emoji as its characters: Selection.toString() leaves images out.
+ *  Without one in the selection it is the browser's own answer. O(selection). */
+export function selectionText(selection: Selection | null): string {
+  if (!selection?.rangeCount) return "";
+  const picked = selection.getRangeAt(0).cloneContents();
+  if (!picked.querySelector("img.emoji")) return selection.toString();
+  let text = "";
+  const read = (node: Node) => {
+    if (node.nodeType === Node.TEXT_NODE) { text += node.nodeValue; return; }
+    const element = node as Element;
+    if (element.matches?.("img.emoji")) { text += element.getAttribute("alt"); return; }
+    if (element.matches?.("br, div, p, li, tr, pre, blockquote, h1, h2, h3, h4, h5, h6") && text && !text.endsWith("\n")) text += "\n";
+    node.childNodes.forEach(read);
+  };
+  read(picked);
+  return text;
+}
+
 /** Keep complete emoji sequences together, using the installed platform policy. */
 export function EmojiText(props: { text: string }): JSX.Element {
   return <For each={emojiSplit(props.text)}>{(p) => p.t === "text" ? <>{p.v}</> : drawEmoji(p.v)}</For>;

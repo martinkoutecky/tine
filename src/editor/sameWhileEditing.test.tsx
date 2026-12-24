@@ -11,6 +11,8 @@ import { loadSingle } from "../document/workingSet";
 import { endEdit, startEditing } from "../document/editorController";
 import { editorIn } from "../tests/editorDriver";
 import { preloadCm6Editor } from "./EditorGate";
+import { selectedTextForSearch } from "../references/blockRefActions";
+import { closeInPageFind, inPageFindQuery, openInPageFind } from "../inpageFind";
 
 beforeAll(preloadCm6Editor);
 beforeEach(() => {
@@ -82,6 +84,27 @@ it("draws an emoji inside a construct once, concealed and revealed", async () =>
   editorIn(view.root).select(4); // the caret in the bold run shows its source
   expect(images(content)).toEqual(shown);
   expect(editorIn(view.root).value()).toBe(raw);
+});
+
+it.each([["red😀blue", "red😀blue"], ["😀", "😀"], ["**bold 🛠️** ♠", "**bold 🛠️** ♠"]])(
+  "seeds Find and Search with the emoji selected in the editor: %s", async (raw, seed) => {
+    const view = mount(raw);
+    const content = await view.edit(raw.length);
+    editorIn(view.root).select(0, raw.length);
+    await vi.waitFor(() => expect(content.querySelector("img.emoji")).not.toBeNull());
+    const range = document.createRange(); range.selectNodeContents(content);
+    window.getSelection()!.removeAllRanges(); window.getSelection()!.addRange(range);
+    expect(selectedTextForSearch()).toBe(seed);
+    openInPageFind();
+    expect(inPageFindQuery()).toBe(seed);
+    closeInPageFind({ restoreFocus: false });
+  });
+
+it("seeds Find and Search with the emoji selected in shown text", () => {
+  const view = mount("red😀blue");
+  const range = document.createRange(); range.selectNodeContents(view.root.querySelector("img.emoji")!.parentElement!);
+  window.getSelection()!.removeAllRanges(); window.getSelection()!.addRange(range);
+  expect(selectedTextForSearch()).toBe("red😀blue");
 });
 
 it("wraps a calculator line as the view does and gives its number and result that height", async () => {

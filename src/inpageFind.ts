@@ -4,6 +4,7 @@ import { revealFindSheetBlock } from "./sheet";
 import { batch, createMemo, createRoot, createSignal, onCleanup, untrack, type Accessor } from "solid-js";
 import { mainPages, loadedPage, feedNames, revealNode, resolveBlockRef, onBlockRawChanged, formatForBlock, node as docNode, blockIsOpaqueSheetView } from "./document";
 import { buildBlockFindModel, findParts, locateHits, placeHits, type BlockFindModel, type FindTextOptions, type WritableSourceRange } from "./render/shown";
+import { selectionText } from "./render";
 import { graphConfig } from "./graphSession";
 import { renderedBlocks } from "./modeHooks";
 import { createPendingFindHosts } from "./inpageFindHosts";
@@ -436,7 +437,7 @@ export function openInPageFind() {
     ? active as HTMLTextAreaElement | HTMLInputElement : null;
   const selection = input
     ? input.value.slice(input.selectionStart ?? 0, input.selectionEnd ?? 0)
-    : selectionOf()?.toString() ?? "";
+    : selectionText(selectionOf());
   const seed = /[\r\n\u2028\u2029]/.test(selection) ? "" : selection.trim();
   if (typeof document !== "undefined") restoreFocusEl = activeElement() as HTMLElement | null;
   batch(() => {
