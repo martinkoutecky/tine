@@ -82,6 +82,8 @@ const motions = [
   { id: "editor/forward-word", key: "f", text: "first second", caret: 12 },
   { id: "editor/backward-kill-word", key: "w", text: "second", caret: 0 },
   { id: "editor/forward-kill-word", key: "d", text: "first ", caret: 6 },
+  { id: "editor/beginning-of-block", key: "a", text: "first second", caret: 0 },
+  { id: "editor/end-of-block", key: "e", text: "first second", caret: 12 },
 ];
 
 describe.each<EditorKind>(["textarea", "cm6"])("editor parity: %s", kind => {
@@ -287,9 +289,21 @@ describe.each<EditorKind>(["textarea", "cm6"])("editor parity: %s", kind => {
       expect(editor.value()).toBe(text);
       expect(node("parity").raw).toBe(text);
       expect(editor.selection()).toEqual([caret, caret]);
-      if (id === "editor/backward-word" || id === "editor/forward-word") expect(isDirty("Parity")).toBe(false);
+      if (/-word$|-of-block$/.test(id) && !id.includes("kill")) expect(isDirty("Parity")).toBe(false);
     },
   );
+
+  it("moves to the first and last character of a block with several lines", async () => {
+    const raw = "first line\nsecond\n\nlast line";
+    const { editor } = mount(kind, raw);
+    editor.select(13);
+    editor.keydown({ key: "a", altKey: true });
+    expect(editor.selection()).toEqual([0, 0]);
+    editor.keydown({ key: "e", altKey: true });
+    expect(editor.selection()).toEqual([raw.length, raw.length]);
+    expect(editor.value()).toBe(raw);
+    expect(isDirty("Parity")).toBe(false);
+  });
 
   it("binds spellcheck initially and reacts to preference changes on the same editor", async () => {
     const { editor } = mount(kind);

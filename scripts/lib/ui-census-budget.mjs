@@ -34,9 +34,10 @@ const mobileMenu = (key, budget) => ({ env: "mobile", budget, what: `rows, menu.
 export const SURFACES = Object.freeze({
   // --- Commands: registries, no rendering ---------------------------------
   // GH #805 (0.10 lane brief): Quit Tine must be remappable in Shortcuts.
-  "commands.registry": { env: "desktop", budget: 159, // +1 Go to today's journal, GH #1061; +2 open-comments review (this page / the graph), margin DESIGN §12 (D-20261108-MC4 family); +2 sidebar commands, GH #928; +1 Write favorites to config.edn
+  "commands.registry": { env: "desktop", budget: 161, // +2 beginning / end of block, GH #1110; +1 Go to today's journal, GH #1061; +2 open-comments review (this page / the graph), margin DESIGN §12 (D-20261108-MC4 family); +2 sidebar commands, GH #928; +1 Write favorites to config.edn
     what: "command ids in the Shortcuts list (remappable)", source: "src/actions/keybindings.ts COMMANDS via commandDefaults()" },
-  "commands.registry.editor": { env: "desktop", budget: 27, what: "editor-scope command ids", source: "commandDefaults() rows with scope \"editor\"" },
+  "commands.registry.editor": { env: "desktop", budget: 29, // +2 beginning / end of block, GH #1110
+    what: "editor-scope command ids", source: "commandDefaults() rows with scope \"editor\"" },
   "commands.palette": { env: "desktop", budget: 98, // +1 Go to today's journal, GH #1061; +2 open-comments review commands, margin DESIGN §12; +1 open today in sidebar, GH #928; +1 Remove author listed without a block in play, GH #918
     what: "built-in rows in the command palette (plugin rows excluded)", source: "paletteCommands() minus plugin: ids; a registry command with paletteHidden stays out of it" },
   "keys.builtin": { env: "desktop", budget: 23, what: "non-remappable builtin key rows (documentation only)", source: "src/actions/keybindings.ts BUILTIN_KEYS" },

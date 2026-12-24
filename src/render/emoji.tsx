@@ -44,31 +44,38 @@ export function emojiSplit(text: string): EmojiPart[] {
   return out.length ? out : [{ t: "text", v: text }];
 }
 
+/** One emoji sequence as the installed platform policy draws it. */
+function drawEmoji(emoji: string): HTMLElement {
+  if (usesNativeEmojiDisplay()) {
+    const span = document.createElement("span");
+    span.className = "emoji-native";
+    span.textContent = emoji;
+    return span;
+  }
+  const img = document.createElement("img");
+  img.className = "emoji";
+  img.draggable = false;
+  img.alt = emoji;
+  img.src = `/twemoji/${twemojiName(emoji)}.svg`;
+  img.addEventListener("error", () => {
+    // No bundled SVG (a very new emoji) → fall back to the raw glyph.
+    const span = document.createElement("span");
+    span.textContent = emoji;
+    img.replaceWith(span);
+  });
+  return img;
+}
+
+/** Where the emoji of a text are and how each is drawn, for an editor that draws over its buffer. */
+export function emojiRuns(text: string): { from: number; to: number; emoji: string; draw(): HTMLElement }[] {
+  let from = 0;
+  return emojiSplit(text).flatMap(part => {
+    const start = from, to = from += part.v.length;
+    return part.t === "emoji" ? [{ from: start, to, emoji: part.v, draw: () => drawEmoji(part.v) }] : [];
+  });
+}
+
 /** Keep complete emoji sequences together, using the installed platform policy. */
 export function EmojiText(props: { text: string }): JSX.Element {
-  const native = usesNativeEmojiDisplay();
-  return (
-    <For each={emojiSplit(props.text)}>
-      {(p) =>
-        p.t === "text" ? (
-          <>{p.v}</>
-        ) : native ? (
-          <span class="emoji-native">{p.v}</span>
-        ) : (
-          <img
-            class="emoji"
-            draggable={false}
-            alt={p.v}
-            src={`/twemoji/${twemojiName(p.v)}.svg`}
-            onError={(e) => {
-              // No bundled SVG (a very new emoji) → fall back to the raw glyph.
-              const span = document.createElement("span");
-              span.textContent = p.v;
-              e.currentTarget.replaceWith(span);
-            }}
-          />
-        )
-      }
-    </For>
-  );
+  return <For each={emojiSplit(props.text)}>{(p) => p.t === "text" ? <>{p.v}</> : drawEmoji(p.v)}</For>;
 }

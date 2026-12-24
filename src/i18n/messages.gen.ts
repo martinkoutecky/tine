@@ -176,6 +176,7 @@ export interface MessageArgs {
   "command-comment-review-graph": {};
   "command-editor-backward-kill-word": {};
   "command-editor-backward-word": {};
+  "command-editor-beginning-of-block": {};
   "command-editor-bold": {};
   "command-editor-clear-block": {};
   "command-editor-collapse": {};
@@ -187,6 +188,7 @@ export interface MessageArgs {
   "command-editor-duplicate-block": {};
   "command-editor-duplicate-block-above": {};
   "command-editor-edit-selected-block": {};
+  "command-editor-end-of-block": {};
   "command-editor-expand": {};
   "command-editor-expand-all": {};
   "command-editor-expand-children": {};

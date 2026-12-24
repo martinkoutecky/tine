@@ -10,6 +10,8 @@ export const textCommands: Readonly<Record<string, (text: string, start: number)
   "editor/forward-kill-word": killWordForward,
   "editor/backward-word": wordBackward,
   "editor/forward-word": wordForward,
+  "editor/beginning-of-block": () => 0,
+  "editor/end-of-block": text => text.length,
 };
 
 export function textCommandHandlers(ctx: {

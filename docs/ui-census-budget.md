@@ -238,3 +238,6 @@ journey (`scripts/e2e-*.mjs`), not here.
 - 2026-12-24, GH #1061: `commands.registry` 158→159 and `commands.palette` 97→98 for the requested remappable
   **Go to today's journal** (today's page in the focused pane; no default key). No menu, topbar or Settings
   control is added.
+- 2026-12-24, GH #1110: `commands.registry` 159→161 and `commands.registry.editor` 27→29 for the requested
+  **Move cursor to the beginning / end of the block** editor commands, as in Logseq (Alt+A, Alt+E; no default
+  key on macOS). Editor commands are not palette rows; no menu, topbar or Settings control is added.

@@ -12,9 +12,9 @@ export function codeGutterStyle(lineCount: number): JSX.CSSProperties {
  * live or not) and cannot break a line elsewhere (GH #970).
  * O(lines of the displayed payload); callers supply already-parsed content.
  */
-export function LineGutter(props: { lines: string[]; code?: boolean }): JSX.Element {
+export function LineGutter(props: { lines: string[]; code?: boolean; heights?: number[] }): JSX.Element {
   return <div class="calc-gutter" classList={{ "code-gutter": props.code }} aria-hidden="true">
-    <For each={props.lines}>{(line, i) => <div class="gutter-row">
+    <For each={props.lines}>{(line, i) => <div class="gutter-row" style={{ height: props.heights?.[i()] ? `${props.heights[i()]}px` : undefined }}>
       <span class="calc-lineno">{i() + 1}</span>
       <Show when={props.code}><span class="gutter-mirror">{line || "\u00a0"}</span></Show>
     </div>}</For>
