@@ -1,5 +1,6 @@
 import { admitWrittenRoute, createPinnedPathRecovery, adoptPageRead, followChangedIdentity, refusedPageOpen, resolveRouteBlock, sameRoute, pageTargetFromFeedPage, pageTargetFromRoute, type PaneRouter, type PinnedPathRefusal, removePageTargetAcrossPanes, rewritePageTargetAcrossPanes, current as currentRouter, linkAuxClick, linkMouseDown, open, whereOf, readJournalTarget, PaneContext, PageLoadError } from "../navigation";
 import { PageIcon } from "./PageIcon";
+import { nestedLabel } from "./inline";
 import { readJournalFeedWindow, reportUnreadableJournals, responseMatches } from "./journalFeedRead";
 import { pageIcon } from "../pageIconBatch";
 import { Rich } from "../i18n/Rich";
@@ -1069,7 +1070,9 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
                 </span>
               )}
             </Show>
-            <EmojiText text={props.page.title} />
+            <Show when={props.page.title.includes("[[")} fallback={<EmojiText text={props.page.title} />}>
+              {nestedLabel(`[[${props.page.title}]]`, undefined, run => <EmojiText text={run} />)}
+            </Show>
           </h1>
         </Show>
         <Show when={journalClock.isToday(props.page) && selectedThemePresentation().todayTaskSummary === "compact"}>

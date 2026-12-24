@@ -1107,7 +1107,7 @@ it("keeps each spelling in its tab title until activation, including after reope
   expect(current().route()).toMatchObject({ path: "pages/Foo.md" });
 });
 
-it("keeps the complete parsed spelling of a nested link in the background", async () => {
+it("asks for a nested link's name without its own brackets in the background", async () => {
   const { api } = await fixture("Al");
   const router = current();
   const before = router.activeId();
@@ -1124,7 +1124,7 @@ it("keeps the complete parsed spelling of a nested link in the background", asyn
   await settle();
   expect(router.activeId()).toBe(before);
   expect(router.tabs()).toHaveLength(2);
-  expect(router.tabs().at(-1)!.history).toEqual([{ kind: "written", text }]);
+  expect(router.tabs().at(-1)!.history).toEqual([{ kind: "written", text: "a [[b]] c" }]);
   expect(api.getPage).not.toHaveBeenCalled();
 });
 

@@ -27,6 +27,7 @@ import { inspectBeginQuery } from "./beginQuery";
 import { SourceTaskCheckbox } from "./SourceTaskCheckbox";
 import { takeTextPress } from "../actions";
 import { CalGlyph } from "./blockParts";
+import { BulletTooltip } from "./BlockBullet";
 import { blockDirAttr } from "../text";
 import { noteLayoutDirAttr } from "../prefs/state";
 import { annotationInfo } from "../document";
@@ -280,7 +281,7 @@ function RefBlock(props: {
             }}
           >
             <span class="bullet" />
-            <Show when={history.visible()}><span class="clock-tooltip bullet-tooltip" role="tooltip">{history.text()}</span></Show>
+            <Show when={history.visible()}><BulletTooltip text={history.text()} /></Show>
           </span>
         </div>
         <div class="block-content-wrapper" onMouseDown={(event) => {
