@@ -7,8 +7,8 @@ vi.mock("../editor/Cm6BlockEditor", async () => {
   throw new Error("unreachable");
 });
 vi.mock("../appIdentity", () => ({ APP_UPDATE_CHANNEL: "beta", APP_PRODUCT_NAME: "Tine" }));
-// This fixture owns engine activation: the driver must not await the held
-// import before the test can reject it and exercise the classic fallback.
+// Old editor: the subject is the fallback to it. Start classic, so neither the
+// setup nor the driver hook awaits the held import before the test rejects it.
 vi.mock("../editor/cm6Setting", async original => {
   const setting = await original<typeof import("../editor/cm6Setting")>();
   setting.setCm6EditorEnabled(false);

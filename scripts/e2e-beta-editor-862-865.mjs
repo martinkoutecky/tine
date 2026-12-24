@@ -61,6 +61,7 @@ try {
   await ensureMainWindow(browser);
   await browser.$(".app-container").waitForExist({ timeout: 30000 });
   await assertAppLease(fixture);
+  // Old editor: GH #862 and #865 were reported in the text box; CM6 follows below.
   await chooseEditor(browser, "textarea");
   for (const [name, format, raw] of cases) {
     stage = name;

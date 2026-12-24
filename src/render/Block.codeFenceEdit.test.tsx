@@ -9,6 +9,7 @@ import type { PageDto } from "../types";
 import { Block } from "./BlockView";
 import { installBlockEditorLifecycle, mount, blk, page } from "../tests/blockEditorTestkit";
 import { Editor } from "../editor/ClassicBlockEditor";
+import { onBothEditors } from "../tests/editorKind";
 
 // GH #357/#412/#413: body editing retains the code card and exact wrapper
 // bytes. D-20261114-CS879: raw source always uses ordinary block presentation.
@@ -46,10 +47,11 @@ describe("code-fence editor presentation", () => {
     } finally { dispose(); }
   });
 
-  it("presents the editor of a code-only fenced block as the same code card", () => {
-    loadSingle(page("Code", [blk("c1", "```js\nconst x = 1;\nconsole.log(x);\n```")]));
-    const id = loadedPage("Code")!.roots[0];
-    startEditing(id, "```js\n".length);
+  onBothEditors(() => {
+    it("presents the editor of a code-only fenced block as the same code card", () => {
+      loadSingle(page("Code", [blk("c1", "```js\nconst x = 1;\nconsole.log(x);\n```")]));
+      const id = loadedPage("Code")!.roots[0];
+      startEditing(id, "```js\n".length);
     const { root, dispose } = mount(() => (
       <For each={loadedPage("Code")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>
     ));
@@ -67,6 +69,7 @@ describe("code-fence editor presentation", () => {
     } finally {
       dispose();
     }
+  });
   });
 
   it("keeps ordinary editing presentation for mixed paragraph+fence content", () => {
@@ -102,23 +105,25 @@ describe("code-fence editor presentation", () => {
     }
   });
 
-  it("org #+BEGIN_SRC blocks get the same code-card editing", () => {
-    loadSingle({ ...page("OrgCode", [blk("c4", "#+BEGIN_SRC python\nx = 1\n#+END_SRC")]), format: "org" } as PageDto);
-    const id = loadedPage("OrgCode")!.roots[0];
-    startEditing(id, "#+BEGIN_SRC python\n".length);
-    const { root, dispose } = mount(() => (
-      <For each={loadedPage("OrgCode")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>
-    ));
-    try {
-      const ta = maybeEditorIn(root)!;
-      expect(ta.element.classList.contains("code-edit")).toBe(true);
-      if (ta.kind === "textarea") expect(ta.element.getAttribute("wrap")).toBe("off");
-      else expect(ta.element.classList.contains("cm-lineWrapping")).toBe(false);
-      expect(root.querySelector(".code-language")?.textContent).toBe("python");
-      expect(root.querySelector(".calc-lineno")?.textContent).toBe("1");
-    } finally {
-      dispose();
-    }
+  onBothEditors(() => {
+    it("org #+BEGIN_SRC blocks get the same code-card editing", () => {
+      loadSingle({ ...page("OrgCode", [blk("c4", "#+BEGIN_SRC python\nx = 1\n#+END_SRC")]), format: "org" } as PageDto);
+      const id = loadedPage("OrgCode")!.roots[0];
+      startEditing(id, "#+BEGIN_SRC python\n".length);
+      const { root, dispose } = mount(() => (
+        <For each={loadedPage("OrgCode")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>
+      ));
+      try {
+        const ta = maybeEditorIn(root)!;
+        expect(ta.element.classList.contains("code-edit")).toBe(true);
+        if (ta.kind === "textarea") expect(ta.element.getAttribute("wrap")).toBe("off");
+        else expect(ta.element.classList.contains("cm-lineWrapping")).toBe(false);
+        expect(root.querySelector(".code-language")?.textContent).toBe("python");
+        expect(root.querySelector(".calc-lineno")?.textContent).toBe("1");
+      } finally {
+        dispose();
+      }
+    });
   });
 
   it("raw source keeps ordinary presentation when surrounding prose changes", async () => {

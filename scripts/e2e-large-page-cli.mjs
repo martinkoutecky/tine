@@ -31,6 +31,8 @@ const env = { ...process.env, HOME: path.join(run, "home"), TINE_GRAPH: graph, T
   TAURI_WEBVIEW_AUTOMATION: "true", WEBKIT_DISABLE_DMABUF_RENDERER: "1",
   WEBKIT_DISABLE_COMPOSITING_MODE: "1", LIBGL_ALWAYS_SOFTWARE: "1", GDK_BACKEND: "x11" };
 fs.mkdirSync(env.HOME, { recursive: true });
+// Old editor: the refusal under test is of composition text that exists only in a
+// text box's DOM, which the journey writes there. It does not check CM6's composition.
 seedClassicEditorProfile({ ...env, E2E_CLASSIC_PROFILE: "1" });
 const port = Number(process.env.E2E_DRIVER_PORT || 4794);
 const native = Number(process.env.E2E_NATIVE_PORT || 4795);

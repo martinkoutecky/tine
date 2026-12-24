@@ -10,6 +10,7 @@ import { node, loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { setAutoPairing, setTypographyMode } from "../ui";
 import { Block } from "./BlockView";
+import { onBothEditors } from "../tests/editorKind";
 
 beforeAll(initParser);
 afterEach(() => {
@@ -40,35 +41,37 @@ function backspace(ta: EditorDriver) {
     ta.input(before.slice(0, at - 1) + before.slice(at), at - 1, { inputType: "deleteContentBackward", data: null });
 }
 
-describe("L10-S1: in-block list editing ignores code text", () => {
-  it("Backspace after `+ ` in a code body removes one character, not the list prefix", () => {
-    const { ta, dispose } = mount("```text\n+ keep\n```");
-    try {
-      expect(ta.value()).toBe("+ keep");
-      const at = ta.value().indexOf("+ keep") + 2;
-      ta.select(at, at); backspace(ta);
-      expect(ta.value()).toBe("+keep");
-      expect(node("b")!.raw).toBe("```text\n+keep\n```");
-    } finally { dispose(); }
-  });
-  it("Backspace after `+ ` on a fenced line of the raw view is not list editing either", () => {
-    const raw = "intro\n```text\n+ keep\n```\n+ real";
-    const { ta, dispose } = mount(raw);
-    try {
-      expect(ta.value()).toBe(raw); // mixed prose/fence stays in the raw view
-      const at = raw.indexOf("+ keep") + 2;
-      ta.select(at, at); backspace(ta);
-      expect(node("b")!.raw).toBe(raw.replace("+ keep", "+keep"));
-    } finally { dispose(); }
-  });
-  it("a real list line keeps its Backspace behaviour", () => {
-    const raw = "intro\n+ real";
-    const { ta, dispose } = mount(raw);
-    try {
-      const at = raw.indexOf("+ real") + 2;
-      ta.select(at, at); key(ta, "Backspace");
-      expect(node("b")!.raw).toBe("intro\nreal");
-    } finally { dispose(); }
+onBothEditors(() => {
+  describe("L10-S1: in-block list editing ignores code text", () => {
+    it("Backspace after `+ ` in a code body removes one character, not the list prefix", () => {
+      const { ta, dispose } = mount("```text\n+ keep\n```");
+      try {
+        expect(ta.value()).toBe("+ keep");
+        const at = ta.value().indexOf("+ keep") + 2;
+        ta.select(at, at); backspace(ta);
+        expect(ta.value()).toBe("+keep");
+        expect(node("b")!.raw).toBe("```text\n+keep\n```");
+      } finally { dispose(); }
+    });
+    it("Backspace after `+ ` on a fenced line of the raw view is not list editing either", () => {
+      const raw = "intro\n```text\n+ keep\n```\n+ real";
+      const { ta, dispose } = mount(raw);
+      try {
+        expect(ta.value()).toBe(raw); // mixed prose/fence stays in the raw view
+        const at = raw.indexOf("+ keep") + 2;
+        ta.select(at, at); backspace(ta);
+        expect(node("b")!.raw).toBe(raw.replace("+ keep", "+keep"));
+      } finally { dispose(); }
+    });
+    it("a real list line keeps its Backspace behaviour", () => {
+      const raw = "intro\n+ real";
+      const { ta, dispose } = mount(raw);
+      try {
+        const at = raw.indexOf("+ real") + 2;
+        ta.select(at, at); key(ta, "Backspace");
+        expect(node("b")!.raw).toBe("intro\nreal");
+      } finally { dispose(); }
+    });
   });
 });
 

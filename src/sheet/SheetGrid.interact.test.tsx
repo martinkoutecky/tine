@@ -3,7 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
 import { readFileSync } from "node:fs";
-import { useEditorKind } from "../tests/editorKind";
+import { useEditorKind, onBothEditors } from "../tests/editorKind";
 import { Block, SurfaceContext } from "../render/BlockView";
 import { SheetGrid } from "./SheetGrid";
 import { ContextMenu } from "../actions/ContextMenu";
@@ -1250,31 +1250,33 @@ describe("SheetGrid interaction", () => {
     }
   });
 
-  it("tabs from an actively edited cell through the block-editor ownership path", async () => {
-    const { root, dispose } = setup();
+  onBothEditors(() => {
+    it("tabs from an actively edited cell through the block-editor ownership path", async () => {
+      const { root, dispose } = setup();
 
-    setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 1 });
-    keydown(window, "Enter");
-    await tick();
-    const editor = activeEditor(root);
-    inputText(editor, "Edited Beta");
+      setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 1 });
+      keydown(window, "Enter");
+      await tick();
+      const editor = activeEditor(root);
+      inputText(editor, "Edited Beta");
 
-    const forward = keydown(editor, "Tab");
-    await tick();
-    expect(forward.defaultPrevented).toBe(true);
-    expect(doc.byId.c2.raw).toBe("Edited Beta");
-    expect(editingId()).toBe("c3");
-    expect(cellSel()).toEqual({ kind: "cell", gridId: "grid", row: 1, col: 0 });
-    expect(selectedCell(root)).toBe(cell(root, 1, 0));
-    expect(activeEditor(root).selection()).toEqual([0, 0]);
-    const reverse = keydown(activeEditor(root), "Unidentified", { code: "Tab", shiftKey: true });
-    await tick();
-    expect(reverse.defaultPrevented).toBe(true);
-    expect(editingId()).toBe("c2");
-    expect(cellSel()).toEqual({ kind: "cell", gridId: "grid", row: 0, col: 1 });
-    expect(selectedCell(root)).toBe(cell(root, 0, 1));
+      const forward = keydown(editor, "Tab");
+      await tick();
+      expect(forward.defaultPrevented).toBe(true);
+      expect(doc.byId.c2.raw).toBe("Edited Beta");
+      expect(editingId()).toBe("c3");
+      expect(cellSel()).toEqual({ kind: "cell", gridId: "grid", row: 1, col: 0 });
+      expect(selectedCell(root)).toBe(cell(root, 1, 0));
+      expect(activeEditor(root).selection()).toEqual([0, 0]);
+      const reverse = keydown(activeEditor(root), "Unidentified", { code: "Tab", shiftKey: true });
+      await tick();
+      expect(reverse.defaultPrevented).toBe(true);
+      expect(editingId()).toBe("c2");
+      expect(cellSel()).toEqual({ kind: "cell", gridId: "grid", row: 0, col: 1 });
+      expect(selectedCell(root)).toBe(cell(root, 0, 1));
 
-    dispose();
+      dispose();
+    });
   });
 
   it("overtype edits through the mounted editor and Enter creates a child without moving cells", async () => {
@@ -1306,40 +1308,42 @@ describe("SheetGrid interaction", () => {
     dispose();
   });
 
-  it("sheet-cell editing hides tine and built-in props, rejoins them on commit, and keeps raw on Escape (GH874)", async () => {
-    loadSheetDoc();
-    setDoc("byId", "c1", "raw", "Visible body\ntine.view:: grid\nid:: abc-123");
-    disposeKeys = installKeybindings();
-    const { root, dispose } = mount(() => <Block id="grid" />);
+  onBothEditors(() => {
+    it("sheet-cell editing hides tine and built-in props, rejoins them on commit, and keeps raw on Escape (GH874)", async () => {
+      loadSheetDoc();
+      setDoc("byId", "c1", "raw", "Visible body\ntine.view:: grid\nid:: abc-123");
+      disposeKeys = installKeybindings();
+      const { root, dispose } = mount(() => <Block id="grid" />);
 
-    setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 0 });
-    keydown(window, "Enter");
-    await tick();
+      setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 0 });
+      keydown(window, "Enter");
+      await tick();
 
-    let editor = activeEditor(root);
-    expect(editor.value()).toBe("Visible body");
-    inputText(editor, "Changed body");
-    expect(doc.byId.c1.raw).toBe("Changed body\ntine.view:: grid\nid:: abc-123");
+      let editor = activeEditor(root);
+      expect(editor.value()).toBe("Visible body");
+      inputText(editor, "Changed body");
+      expect(doc.byId.c1.raw).toBe("Changed body\ntine.view:: grid\nid:: abc-123");
 
-    keydown(editor, "Escape");
-    await tick();
-    expect(editingId()).toBeNull();
-    expect(doc.byId.c1.raw).toBe("Changed body\ntine.view:: grid\nid:: abc-123");
+      keydown(editor, "Escape");
+      await tick();
+      expect(editingId()).toBeNull();
+      expect(doc.byId.c1.raw).toBe("Changed body\ntine.view:: grid\nid:: abc-123");
 
-    keydown(window, "Enter");
-    await tick();
-    editor = activeEditor(root);
-    inputText(editor, "Scratch");
-    expect(doc.byId.c1.raw).toBe("Scratch\ntine.view:: grid\nid:: abc-123");
+      keydown(window, "Enter");
+      await tick();
+      editor = activeEditor(root);
+      inputText(editor, "Scratch");
+      expect(doc.byId.c1.raw).toBe("Scratch\ntine.view:: grid\nid:: abc-123");
 
-    keydown(editor, "Escape");
-    await tick();
+      keydown(editor, "Escape");
+      await tick();
 
-    expect(editingId()).toBeNull();
-    expect(cellSel()).toEqual({ kind: "cell", gridId: "grid", row: 0, col: 0 });
-    expect(doc.byId.c1.raw).toBe("Scratch\ntine.view:: grid\nid:: abc-123");
+      expect(editingId()).toBeNull();
+      expect(cellSel()).toEqual({ kind: "cell", gridId: "grid", row: 0, col: 0 });
+      expect(doc.byId.c1.raw).toBe("Scratch\ntine.view:: grid\nid:: abc-123");
 
-    dispose();
+      dispose();
+});
   });
 
   it("ArrowDown from the last editor line enters a hosted sub-grid's first cell in Edit (GH #874)", async () => {

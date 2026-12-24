@@ -138,6 +138,7 @@ try {
   await shot("02-continuation-names-its-author");
   assert.equal(fs.readFileSync(file, "utf8"), initial + extraFixture, "Reading/disclosing marks changed the graph");
 
+  // Old editor: it stays until 0.11, so this journey checks both.
   for (const editor of ["textarea", "cm6"]) {
     stage = `${editor}: edit continuation with retained author and tint`;
     await settings();

@@ -8,6 +8,7 @@ import { startEditing } from "../document/editorController";
 import { calcSource } from "../text/calc";
 import { Block } from "./BlockView";
 import { installBlockEditorLifecycle, mount, blk, page } from "../tests/blockEditorTestkit";
+import { onBothEditors } from "../tests/editorKind";
 
 installBlockEditorLifecycle();
 
@@ -15,58 +16,62 @@ installBlockEditorLifecycle();
 // commit must NOT run planning-normalization over the calc expressions (which
 // would reorder a SCHEDULED:-looking line and mangle the block).
 describe("calc block persistence on blur", () => {
-  it("retains ordinary block text after the calc fence when an expression changes", () => {
-    const original = "```calc\n1 + 1\n```\nordinary text";
-    loadSingle(page("Calc suffix", [blk("calc-suffix", original)]));
-    const id = loadedPage("Calc suffix")!.roots[0];
-    startEditing(id, 0);
-    const { root, dispose } = mount(() => <Block id={id} />);
-    try {
-      const ta = editorIn(root);
-      expect(ta.value()).toBe("1 + 1");
-      ta.focus();
-      // Retain the textarea's unreported native draft/blur ordering. CM owns
-      // its buffer in state, so the same user edit is a reported transaction.
-      if (ta.kind === "textarea") ta.replaceText("2 + 2");
-      else ta.input("2 + 2");
-      ta.reportBlur();
-      expect(doc.byId[id].raw, "calc exit rule: Block keeps text after the closing fence").toBe("```calc\n2 + 2\n```\nordinary text");
-    } finally {
-      dispose();
-    }
+  onBothEditors(() => {
+    it("retains ordinary block text after the calc fence when an expression changes", () => {
+      const original = "```calc\n1 + 1\n```\nordinary text";
+      loadSingle(page("Calc suffix", [blk("calc-suffix", original)]));
+      const id = loadedPage("Calc suffix")!.roots[0];
+      startEditing(id, 0);
+      const { root, dispose } = mount(() => <Block id={id} />);
+      try {
+        const ta = editorIn(root);
+        expect(ta.value()).toBe("1 + 1");
+        ta.focus();
+        // Retain the textarea's unreported native draft/blur ordering. CM owns
+        // its buffer in state, so the same user edit is a reported transaction.
+        if (ta.kind === "textarea") ta.replaceText("2 + 2");
+        else ta.input("2 + 2");
+        ta.reportBlur();
+        expect(doc.byId[id].raw, "calc exit rule: Block keeps text after the closing fence").toBe("```calc\n2 + 2\n```\nordinary text");
+      } finally {
+        dispose();
+      }
+    });
   });
 
-  it("stays a calc block on blur and preserves expression order", () => {
-    loadSingle(page("Calc", [blk("calc-1", "```calc\n1 + 1\n```")]));
-    const id = loadedPage("Calc")!.roots[0];
+  onBothEditors(() => {
+    it("stays a calc block on blur and preserves expression order", () => {
+      loadSingle(page("Calc", [blk("calc-1", "```calc\n1 + 1\n```")]));
+      const id = loadedPage("Calc")!.roots[0];
 
-    startEditing(id, 0);
-    const { root, dispose } = mount(() => (
-      <For each={loadedPage("Calc")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>
-    ));
+      startEditing(id, 0);
+      const { root, dispose } = mount(() => (
+        <For each={loadedPage("Calc")?.roots ?? []}>{(bid) => <Block id={bid} />}</For>
+      ));
 
-    try {
-      const ta = editorIn(root);
-      expect(ta).not.toBeNull();
-      // Editor shows the fence-stripped expressions.
-      expect(ta!.value()).toBe("1 + 1");
+      try {
+        const ta = editorIn(root);
+        expect(ta).not.toBeNull();
+        // Editor shows the fence-stripped expressions.
+        expect(ta!.value()).toBe("1 + 1");
 
-      // User edits: adds a line and a SCHEDULED line AFTER it (the order that
-      // normalizePlanning would scramble by hoisting SCHEDULED to line 2).
-      ta!.focus();
-      const expressions = "1 + 1\n2 + 2\nSCHEDULED: <2026-07-06 Mon>";
-      if (ta.kind === "textarea") ta.replaceText(expressions);
-      else ta.input(expressions);
-      ta!.reportBlur();
+        // User edits: adds a line and a SCHEDULED line AFTER it (the order that
+        // normalizePlanning would scramble by hoisting SCHEDULED to line 2).
+        ta!.focus();
+        const expressions = "1 + 1\n2 + 2\nSCHEDULED: <2026-07-06 Mon>";
+        if (ta.kind === "textarea") ta.replaceText(expressions);
+        else ta.input(expressions);
+        ta!.reportBlur();
 
-      const raw = doc.byId[id]?.raw ?? "";
-      // Block still exists AND is still a ```calc fence (didn't vanish).
+        const raw = doc.byId[id]?.raw ?? "";
+        // Block still exists AND is still a ```calc fence (didn't vanish).
       expect(calcSource(raw)).not.toBeNull();
       // Expression order preserved — planning-normalization did NOT reorder it.
       expect(calcSource(raw)).toBe("1 + 1\n2 + 2\nSCHEDULED: <2026-07-06 Mon>");
     } finally {
       dispose();
     }
+  });
   });
 });
 

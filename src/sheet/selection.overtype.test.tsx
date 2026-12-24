@@ -29,6 +29,8 @@ describe("typing over a selected sheet cell (I-20)", () => {
     cell.dataset.sheetSurfaceId = "main";
     cell.dataset.row = "0";
     cell.dataset.col = "0";
+    // Old editor: overtype writes into a text box directly; CM6 takes the typed
+    // text through its command bridge instead.
     const element = document.createElement("textarea");
     element.className = "block-editor";
     cell.append(element);
