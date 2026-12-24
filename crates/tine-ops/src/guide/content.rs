@@ -1530,12 +1530,17 @@ mod rename_guide_tests {
             "if the graph is in a normal folder",
             "another app such as Syncthing cannot sync it",
             "Android deletes when you uninstall Tine",
-            "a path that starts with `/data/` is inside the app",
+            "one that starts with `/data/` is inside the app",
+            "one with `Android/data`, `Android/media` or `Android/obb` in it is deleted",
+            "Any other path that starts with `/storage/` is a normal folder",
+            "choose Move graph…",
+            "The old copy stays until you choose **Delete old copy**",
             "its backup snapshots",
             "offers to keep the app's data",
         ] {
             assert!(mobile.contains(detail), "missing: {detail}");
         }
+        assert!(!mobile.contains("one that starts with `/storage/` is not"));
     }
 
     #[test]

@@ -53,9 +53,15 @@ graph-couldn-t-open-the-folder-picker = 无法打开 { $platform } 文件夹选�
 
 graph-tine-needs-a-folder-on-the-device-s = Tine 需要设备本地存储中的文件夹，无法直接打开此提供商的文件夹。请使用提供商的同步到本地文件夹功能，再在“打开图谱”中选择该本地文件夹。
 
-graph-grant-all-files-access-for-tine-then = 请授予 Tine“所有文件访问权限”，然后再次点击“打开”。
+graph-grant-all-files-access-for-tine-then = { $setting ->
+    [storage] Tine 需要“存储”权限。请在 Android 设置的“应用 → Tine → 权限”中允许该权限，然后重试。
+   *[all-files] 请授予 Tine“所有文件访问权限”，然后再次点击“打开”。
+    }
 
-graph-new-graph-folder-removed-with-app = 未创建任何内容。该文件夹所属的应用被卸载时，Android 会删除该文件夹。请选择其他文件夹，例如“Documents”或新建一个文件夹。
+graph-new-graph-folder-removed-with-app = { $purpose ->
+    [move] 未移动任何内容。
+   *[create] 未创建任何内容。
+    }该文件夹所属的应用被卸载时，Android 会删除该文件夹。请选择其他文件夹，例如“Documents”或新建一个文件夹。
 
 graph-choose-a-folder-inside-on-my-iphone = 请选择“我的 iPhone → { $app }”或“iCloud Drive → { $app }”中的文件夹。目前不支持其他应用的文件夹和“文件”提供商。
 
@@ -116,3 +122,28 @@ root-recovery-moved-durability-unwitnessed = 未保存的编辑已移入当前�
 graph-open-other-app = 此图谱已在另一个 Tine 窗口中打开。
 root-moved-draft-error = 图谱文件夹被移动、替换或断开连接，且无法写入恢复副本。请保持此窗口打开并复制未保存的文本，直到设备存储恢复正常。
 graph-merge-unites-tags = 两个页面都有标签。合并前，保留页面的标签将变为：{ $tags }
+graph-new-graph-folder-unusable = Tine 无法使用 Documents 文件夹。请选择其他文件夹。（{ $error }）
+
+graph-home-notice = { $place ->
+    [shared] 此图谱位于某个应用所属的文件夹中。卸载该应用时，Android 会清除它。你可以把它移到普通文件夹，例如“Documents”。
+   *[app] 此图谱位于 Tine 的应用存储中。卸载 Tine 时，Android 会清除它；其他应用（例如 Syncthing）也无法同步它。你可以把它移到普通文件夹，例如“Documents”。
+    }
+graph-home-move = 移动图谱…
+graph-home-old-copy = 图谱已移动到此处。旧副本仍在 { $path }。
+graph-home-delete-old = 删除旧副本
+graph-home-delete-old-confirm = 永久删除 { $path } 处的旧副本？当前打开的图谱不受影响。
+graph-home-old-deleted = 旧副本已删除。
+graph-home-delete-old-failed = 无法完整删除旧副本：{ $error }
+graph-move-confirm = 将此图谱移动到 { $path }？Tine 会复制每个文件、检查副本，然后在新位置打开图谱。旧副本会保留，直到你将其删除。移动完成前请保持 Tine 打开。
+graph-move-running = 正在将图谱移动到 { $path }。请保持 Tine 打开…
+graph-move-done = 图谱现在位于 { $path }。旧副本仍在此设备上。你可以现在删除它，也可以稍后在“设置 → 图谱”中删除。
+graph-move-refused = { $reason ->
+    [unsaved] 图谱未移动：以下页面的更改尚未保存：{ $detail }。
+    [unsaved-unknown] 图谱未移动：部分更改尚未保存。请重试。
+    [occupied] 图谱未移动：{ $detail } 已存在或位于图谱内部。请选择其他文件夹。
+    [not-a-file] 图谱未移动：{ $detail } 是链接或特殊文件，Tine 无法复制。
+    [same-name] 图谱未移动：新文件夹无法同时保存 { $detail } 和另一个仅大小写不同的文件。
+    [disk-full] 图谱未移动：可用空间不足。
+    [not-opened] 图谱未移动：Tine 无法切换到副本，副本保留在 { $detail }。
+   *[failed] 图谱未移动。（{ $detail }）
+    }

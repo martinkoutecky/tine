@@ -23,8 +23,14 @@ graph-crash-recovery-copies-from-an-older-tine-are = نسخه‌های بازی�
 graph-page-already-exists-merge-into = صفحهٔ «{ $to }» از قبل هست. «{ $from }» در آن ادغام شود؟
 graph-couldn-t-open-the-folder-picker = انتخابگر پوشهٔ { $platform } باز نشد. ({ $error })
 graph-tine-needs-a-folder-on-the-device-s = Tine به پوشه‌ای روی حافظهٔ خود دستگاه نیاز دارد. این پوشهٔ ارائه‌دهنده مستقیماً باز نمی‌شود. از امکان همگام‌سازی با پوشهٔ محلی ارائه‌دهنده استفاده کنید و همان پوشهٔ محلی را در باز کردن گراف انتخاب کنید.
-graph-grant-all-files-access-for-tine-then = مجوز "All files access" را به Tine بدهید و دوباره باز کردن را بزنید.
-graph-new-graph-folder-removed-with-app = چیزی ساخته نشد. وقتی برنامه‌ای که این پوشه متعلق به آن است حذف شود، Android پوشه را هم پاک می‌کند. پوشهٔ دیگری انتخاب کنید، مثلاً Documents یا یک پوشهٔ تازه.
+graph-grant-all-files-access-for-tine-then = { $setting ->
+    [storage] Tine به مجوز حافظه (Storage) نیاز دارد. آن را در تنظیمات Android، بخش برنامه‌ها ← Tine ← مجوزها، بدهید و دوباره امتحان کنید.
+   *[all-files] مجوز "All files access" را به Tine بدهید و دوباره باز کردن را بزنید.
+    }
+graph-new-graph-folder-removed-with-app = { $purpose ->
+    [move] چیزی جابه‌جا نشد.
+   *[create] چیزی ساخته نشد.
+    } وقتی برنامه‌ای که این پوشه متعلق به آن است حذف شود، Android پوشه را هم پاک می‌کند. پوشهٔ دیگری انتخاب کنید، مثلاً Documents یا یک پوشهٔ تازه.
 graph-choose-a-folder-inside-on-my-iphone = پوشه‌ای درون On My iPhone → TineOutline یا iCloud Drive → TineOutline انتخاب کنید. پوشه‌های برنامه‌های دیگر و ارائه‌دهندگان Files هنوز پشتیبانی نمی‌شوند.
 graph-couldn-t-prepare-the-icloud-location = مکان iCloud آماده نشد. ({ $error })
 graph-tineoutline-can-only-create-graphs-inside-on = TineOutline فقط می‌تواند گراف را درون On My iPhone → TineOutline یا iCloud Drive → TineOutline بسازد.
@@ -73,3 +79,27 @@ root-recovery-lock-unavailable = Tine نتوانست این گراف را برا
 root-recovery-moved-durability-unwitnessed = ویرایش‌های ذخیره‌نشده به این گراف منتقل شدند، اما Tine نتوانست ماندگاری انتقال را تأیید کند. این پنجره را باز نگه دارید و پیش از بستن Tine ویرایش‌های بازیابی‌شده را بررسی کنید.
 graph-open-other-app = این گراف در پنجرهٔ دیگری از Tine باز است.
 root-moved-draft-error = پوشهٔ گراف جابه‌جا، جایگزین یا جدا شد و نسخهٔ بازیابی آن نوشته نشد. این پنجره را باز نگه دارید و متن ذخیره‌نشده را تا درست شدن حافظهٔ دستگاه کپی کنید.
+graph-new-graph-folder-unusable = Tine نمی‌تواند از پوشهٔ Documents استفاده کند. پوشهٔ دیگری انتخاب کنید. ({ $error })
+graph-home-notice = { $place ->
+    [shared] این گراف در پوشه‌ای است که به یک برنامه تعلق دارد. با حذف آن برنامه، Android گراف را هم پاک می‌کند. می‌توانید آن را به یک پوشهٔ معمولی، مثلاً Documents، ببرید.
+   *[app] این گراف در حافظهٔ برنامهٔ Tine است. با حذف Tine، Android آن را پاک می‌کند و برنامهٔ دیگری مانند Syncthing نمی‌تواند آن را همگام کند. می‌توانید آن را به یک پوشهٔ معمولی، مثلاً Documents، ببرید.
+    }
+graph-home-move = جابه‌جایی گراف…
+graph-home-old-copy = گراف به اینجا آمده است. نسخهٔ قدیمی هنوز در { $path } است.
+graph-home-delete-old = حذف نسخهٔ قدیمی
+graph-home-delete-old-confirm = نسخهٔ قدیمی در { $path } برای همیشه حذف شود؟ گرافی که باز است دست نمی‌خورد.
+graph-home-old-deleted = نسخهٔ قدیمی حذف شد.
+graph-home-delete-old-failed = نسخهٔ قدیمی کامل حذف نشد: { $error }
+graph-move-confirm = این گراف به { $path } برود؟ Tine همهٔ فایل‌ها را کپی و بررسی می‌کند و گراف را در آنجا باز می‌کند. نسخهٔ قدیمی تا وقتی خودتان حذفش نکنید می‌ماند. تا پایان کار Tine را باز نگه دارید.
+graph-move-running = گراف به { $path } می‌رود. Tine را باز نگه دارید…
+graph-move-done = گراف اکنون در { $path } است. نسخهٔ قدیمی هنوز روی این دستگاه است. می‌توانید آن را همین حالا یا بعداً در تنظیمات ← گراف حذف کنید.
+graph-move-refused = { $reason ->
+    [unsaved] گراف جابه‌جا نشد: تغییرات این صفحه‌ها ذخیره نشده است: { $detail }.
+    [unsaved-unknown] گراف جابه‌جا نشد: بعضی تغییرات هنوز ذخیره نشده‌اند. دوباره امتحان کنید.
+    [occupied] گراف جابه‌جا نشد: { $detail } از قبل وجود دارد یا درون خود گراف است. پوشهٔ دیگری انتخاب کنید.
+    [not-a-file] گراف جابه‌جا نشد: { $detail } پیوند یا فایل ویژه است و Tine نمی‌تواند آن را کپی کند.
+    [same-name] گراف جابه‌جا نشد: پوشهٔ تازه نمی‌تواند { $detail } را کنار فایلی نگه دارد که نامش فقط در بزرگی و کوچکی حروف فرق دارد.
+    [disk-full] گراف جابه‌جا نشد: فضای خالی کافی نیست.
+    [not-opened] گراف جابه‌جا نشد: Tine نتوانست به نسخهٔ تازه برود؛ آن نسخه در { $detail } می‌ماند.
+   *[failed] گراف جابه‌جا نشد. ({ $detail })
+    }

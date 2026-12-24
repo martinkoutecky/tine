@@ -60,6 +60,7 @@ import { applyGraphChange, installAliasDraftRouteHandler, installExternalChangeU
 installAliasDraftRouteHandler((name, kind) => open(fromRow({ name, pageKind: kind })));
 import { pushToast } from "./toasts";
 import { RootRecoveryNotice } from "./components/RootRecoveryNotice";
+import { GraphHomeNotice } from "./components/GraphHome";
 import { OwnerProtectionNotice } from "./components/OwnerProtectionNotice";
 import { GitSyncNotice } from "./components/GitSyncNotice";
 import { dragOpeningMobileDrawer, settleMobileDrawer } from "./mobileDrawerMotion";
@@ -1261,7 +1262,7 @@ export function App(): JSX.Element {
           />
         </MobileDrawerPanel>
       <DrawerBackground class="main-container" blockedBy="left">
-        <FailureBoundary region="Graph recovery"><RootRecoveryNotice /></FailureBoundary>
+        <FailureBoundary region="Graph recovery"><RootRecoveryNotice /><GraphHomeNotice /></FailureBoundary>
         {/* In focus mode the topbar is hidden; this thin strip at the very top
             reveals it on hover (CSS adjacency), so controls are reachable. */}
         <DrawerBackground blockedBy="right">

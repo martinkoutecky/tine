@@ -103,11 +103,10 @@ pub(crate) fn restore_hosted(
             reloaded: None,
         });
     };
-    let stopped = match host.stop_saved(consumed_last_id, tine_pagehost::StopMode::Restore) {
-        Ok(stopped) => stopped,
+    let relaunch_host = match stop_saved(host, consumed_last_id) {
+        Ok(relaunch_host) => relaunch_host,
         Err((host, pages)) => {
             *slot = PageHostSlot::Running(*host);
-            let pages: Vec<_> = pages.iter().map(tine_names::PageId::as_str).collect();
             return Err(format!(
                 "restore-aborted: unsaved pages: {}",
                 pages.join(", ")
@@ -115,7 +114,7 @@ pub(crate) fn restore_hosted(
         }
     };
     let error = restore().err();
-    let host = stopped.relaunch().map_err(|relaunch| {
+    let host = relaunch_host().map_err(|relaunch| {
         let relaunch = format!("page-host-relaunch-failed: {relaunch}");
         error
             .iter()
@@ -127,6 +126,25 @@ pub(crate) fn restore_hosted(
         error,
         reloaded: Some(reloaded),
     })
+}
+
+/// Stop a host whose graph folder is about to be replaced (a restore) or left
+/// (a move): every drained edit saved and published, every draft and custody
+/// debt retired. Answers how to start a fresh host on the folder as it then is,
+/// or the host still running and the pages it could not save.
+pub(crate) fn stop_saved(
+    host: tine_pagehost::PageHost,
+    consumed_last_id: u64,
+) -> Result<
+    impl FnOnce() -> Result<tine_pagehost::PageHost, String>,
+    (Box<tine_pagehost::PageHost>, Vec<String>),
+> {
+    host.stop_saved(consumed_last_id, tine_pagehost::StopMode::Restore)
+        .map(|stopped| move || stopped.relaunch())
+        .map_err(|(host, pages)| {
+            let pages = pages.iter().map(|page| page.as_str().to_owned()).collect();
+            (host, pages)
+        })
 }
 
 /// Every refusal of a snapshot whose own bytes are missing, torn, oversized

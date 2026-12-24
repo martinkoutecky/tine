@@ -174,6 +174,11 @@ pub(crate) fn relocate_namespaces(data: &Path, old: &Path, new: &Path) -> bool {
             data.join("drafts").join(format!("{b}.v1.json")),
             false,
         ),
+        (
+            data.join("seen-git").join(format!("{a}.json")),
+            data.join("seen-git").join(format!("{b}.json")),
+            false,
+        ),
     ];
     for suffix in [".json", "-workspaces.json", "-notices.json"] {
         steps.push((
@@ -205,31 +210,44 @@ pub(crate) fn relocate_namespaces(data: &Path, old: &Path, new: &Path) -> bool {
     }
     if let Err(e) =
         crate::settings::update_settings_at(&crate::settings::settings_path_in(data), |json| {
-            let old = old.to_string_lossy();
-            let new = new.to_string_lossy();
-            if let Some(graphs) = json.get_mut("known_graphs").and_then(|v| v.as_array_mut()) {
-                for graph in graphs {
-                    if graph["path"].as_str() == Some(old.as_ref()) {
-                        graph["path"] = serde_json::json!(new);
-                    }
-                }
-            }
-            if json["last_graph_path"].as_str() == Some(old.as_ref()) {
-                json["last_graph_path"] = serde_json::json!(new);
-            }
-            if let Some(approvals) = json
-                .get_mut("external_assets_approvals")
-                .and_then(|v| v.as_object_mut())
-            {
-                if let Some(approval) = approvals.remove(old.as_ref()) {
-                    approvals.entry(new.into_owned()).or_insert(approval);
-                }
-            }
+            follow_in_settings(json, old, new)
         })
     {
         crate::debug::diag_private("graph-relocation-step-failed", e);
     }
     draft_adopted
+}
+
+/// Every device setting kept by graph root, moved from `old` to `new`. Repeating
+/// it changes nothing.
+pub(crate) fn follow_in_settings(json: &mut serde_json::Value, old: &Path, new: &Path) {
+    crate::git_settings::follow(json, old, new);
+    let old = old.to_string_lossy();
+    let new = new.to_string_lossy();
+    let (css_draft, _) = crate::settings::file_prefs::CSSDRAFT;
+    if let Some(settings) = json.as_object_mut() {
+        if let Some(draft) = settings.remove(&format!("{css_draft}{old}")) {
+            settings.entry(format!("{css_draft}{new}")).or_insert(draft);
+        }
+    }
+    if let Some(graphs) = json.get_mut("known_graphs").and_then(|v| v.as_array_mut()) {
+        for graph in graphs {
+            if graph["path"].as_str() == Some(old.as_ref()) {
+                graph["path"] = serde_json::json!(new);
+            }
+        }
+    }
+    if json["last_graph_path"].as_str() == Some(old.as_ref()) {
+        json["last_graph_path"] = serde_json::json!(new);
+    }
+    if let Some(approvals) = json
+        .get_mut("external_assets_approvals")
+        .and_then(|v| v.as_object_mut())
+    {
+        if let Some(approval) = approvals.remove(old.as_ref()) {
+            approvals.entry(new.into_owned()).or_insert(approval);
+        }
+    }
 }
 
 pub(crate) fn relocate_if_idle(

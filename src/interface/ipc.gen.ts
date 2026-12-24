@@ -536,7 +536,25 @@ export type GraphFolderPickResult = { status: string, path: string | null,
 /**
  * Android deletes this folder when some app is uninstalled, so no new graph goes there.
  */
-removed_with_app?: boolean, };
+removed_with_app?: boolean, 
+/**
+ * The refused file access is the Storage permission of Android 10 and older,
+ * which has no "All files access" setting.
+ */
+ordinary_permission?: boolean, };
+export type GraphHome = { 
+/**
+ * In Tine's private directory: erased with Tine, and no other app can read it.
+ */
+in_app_storage: boolean, 
+/**
+ * In a shared folder Android deletes with the app it belongs to.
+ */
+removed_with_app: boolean, 
+/**
+ * The folder the graph was moved out of, until it is deleted.
+ */
+old_copy: string | null, };
 export type GraphMeta = { 
 /**
  * Ordered Logseq default journal queries.
@@ -1069,6 +1087,8 @@ file: string,
  */
 reason: string, };
 export type MouseHistoryDirection = "back" | "forward";
+export type MoveGraphReply = { "kind": "moved", graph: LoadGraphResult, } | { "kind": "refused", refusal: MoveRefusal, reloaded: boolean, };
+export type MoveRefusal = { "reason": "unsaved", pages: Array<string>, } | { "reason": "occupied", path: string, } | { "reason": "not-a-file", path: string, } | { "reason": "same-name", path: string, } | { "reason": "disk-full" } | { "reason": "not-opened", path: string, error: string, } | { "reason": "failed", error: string, };
 export type NameAnswer = { "kind": "existing", id: PageId, others: Array<PageId>, destination: NameDestination | null, day: number | null, } | { "kind": "alias", owners: Array<PageId>, destination: NameDestination | null, day: number | null, } | { "kind": "absent", id: PageId, day: number | null, } | { "kind": "unknown" };
 export type NameDestination = { path: PageId, title: string, kind: PageKind, day: number | null, diagnostic?: string, };
 export type NearDir = "out" | "in" | "both";
@@ -1077,7 +1097,11 @@ export type NewGraphParent = { path: string,
  * File access was refused, so this is the app's private directory: no other
  * app can read it and Android deletes it with the app.
  */
-in_app_storage: boolean, };
+in_app_storage: boolean, 
+/**
+ * See [`GraphFolderPickResult::ordinary_permission`].
+ */
+ordinary_permission?: boolean, };
 export type NoCurrentPage = "no-owner-endpoint" | "no-focused-window" | "not-page" | "journals";
 export type ObjectiveMatchClass = "exact" | "prefix" | "substring" | "fuzzy" | "transliteration" | "body_evidence";
 export type ObservedType = "text" | "number" | "date" | "checkbox" | "ref";
@@ -2345,6 +2369,7 @@ export interface Commands {
   debug_log: { args: { line: string }; result: void };
   defender_hint: { args: Record<string, never>; result: DefenderHint };
   delete_old_backups: { args: { id: string }; result: void };
+  delete_old_graph_copy: { args: Record<string, never>; result: void };
   detect_media_editor: { args: { id: string }; result: string };
   diagnostic_frontend_event: { args: { kind: DiagnosticFrontendKind; line?: number | null; column?: number | null; delayMs?: number | null; updaterStage?: UpdaterFailureStage | null; updaterCause?: UpdaterFailureCause | null; closeReason?: DiscardReason | null; pages?: number | null; journalFeedReason?: JournalFeedReason | null; journalFeedCause?: JournalFeedCause | null; pageOpen?: PageOpenRefusal | null; editorFocus?: EditorFocusMissed | null }; result: void };
   diagnostic_ipc_event: { args: { command: string; phase: string; elapsedMs: number }; result: void };
@@ -2390,6 +2415,7 @@ export interface Commands {
   git_sync_notice: { args: Record<string, never>; result: SyncStatus | null };
   git_sync_now: { args: Record<string, never>; result: GitStatus };
   gpu_env: { args: Record<string, never>; result: GpuEnv };
+  graph_home: { args: Record<string, never>; result: GraphHome };
   graph_link_identity: { args: { path?: string | null }; result: string };
   guide_pages: { args: Record<string, never>; result: Array<GuidePage> };
   handoff_tine_link: { args: { target: LinkTarget }; result: boolean };
@@ -2421,6 +2447,7 @@ export interface Commands {
   merge_duplicate_journal_day: { args: { canonical: string; stray: string; saveFirst?: string | null }; result: void };
   merge_live_conflict: { args: { path: string; page: PageInput; conflictRev: string; mergeBaseRev?: string | null; decisions: { [key in string]: string }; preChoice?: string | null }; result: PageDto };
   merge_pages: { args: { src: string; dst: string; saveFirst?: string | null }; result: void };
+  move_graph: { args: { parent: string; consumedLastId: number }; result: MoveGraphReply };
   name_snapshot: { args: Record<string, never>; result: string };
   open_asset: { args: { name: string }; result: void };
   open_external: { args: { url: string; confirmedScheme?: string | null; purpose?: FilePurpose | null; show?: number | null }; result: void };
@@ -2623,6 +2650,7 @@ export abstract class NativePassThrough {
   debugLog(line: IpcPayload<"debug_log">["line"]) { return this.call("debug_log", { line }); }
   defenderHint() { return this.call("defender_hint"); }
   deleteOldBackups(id: IpcPayload<"delete_old_backups">["id"]) { return this.call("delete_old_backups", { id }); }
+  deleteOldGraphCopy() { return this.call("delete_old_graph_copy"); }
   detectMediaEditor(id: IpcPayload<"detect_media_editor">["id"]) { return this.call("detect_media_editor", { id }); }
   diagnosticSessionActive(active: IpcPayload<"diagnostic_session_active">["active"]) { return this.call("diagnostic_session_active", { active }); }
   dismissDefenderHint() { return this.call("dismiss_defender_hint"); }
@@ -2659,6 +2687,7 @@ export abstract class NativePassThrough {
   gitSyncNotice() { return this.call("git_sync_notice"); }
   gitSyncNow() { return this.call("git_sync_now"); }
   gpuEnv() { return this.call("gpu_env"); }
+  graphHome() { return this.call("graph_home"); }
   guidePages() { return this.call("guide_pages"); }
   inspectGraphAccess(path: IpcPayload<"inspect_graph_access">["path"], previous?: IpcPayload<"inspect_graph_access">["previous"]) { return this.call("inspect_graph_access", { path, previous }); }
   journalContentDays() { return this.call("journal_content_days"); }

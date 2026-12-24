@@ -675,8 +675,10 @@ fn every_content_mutation_has_a_reviewed_owner() {
             // D-20261031-GCL adds one explicit new-root writer: libgit2 clone
             // after destination admission. CloneFolder::cleanup can remove only
             // that attempt's metadata and its own empty child before checkout;
-            // unexpected user contents are retained. None of these owners may
-            // mutate an existing graph's page files.
+            // unexpected user contents are retained. A graph move writes only
+            // its own new folder; its remove_folder also deletes the folder a
+            // finished move left, when the user says so. None of these owners
+            // may otherwise mutate an existing graph's page files.
             assert!([
                 ("crates/tine-store/src/store.rs", "Store::create_graph"),
                 (
@@ -687,6 +689,9 @@ fn every_content_mutation_has_a_reviewed_owner() {
                     "crates/tine-owner/src/git_sync/clone.rs",
                     "CloneFolder::cleanup"
                 ),
+                ("src-tauri/src/graph_move.rs", "copy_file"),
+                ("src-tauri/src/graph_move.rs", "copy_verified"),
+                ("src-tauri/src/graph_move.rs", "remove_folder"),
             ]
             .contains(&(key.0.as_str(), key.1.as_str())));
         }
@@ -873,6 +878,9 @@ fn oracle_rows_cover_the_mutating_phase_list_and_exceptions_are_pinned() {
                 "crates/tine-owner/src/git_sync/clone.rs",
                 "CloneFolder::cleanup"
             ),
+            ("src-tauri/src/graph_move.rs", "copy_file"),
+            ("src-tauri/src/graph_move.rs", "copy_verified"),
+            ("src-tauri/src/graph_move.rs", "remove_folder"),
             ("crates/tine-store/src/store.rs", "Store::create_graph"),
         ]
     );

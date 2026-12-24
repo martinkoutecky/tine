@@ -1,7 +1,7 @@
 import { fromRow } from "./names";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { renderEnglish, type UiText } from "./i18n";
-import type { GraphFolderPickResult, PreparedGraphFolder } from "./interface/ipc.gen";
+import type { GraphFolderPickResult, MoveGraphReply, PreparedGraphFolder } from "./interface/ipc.gen";
 import type { Backend, LoadGraphResult } from "./interface/backend";
 import type { GraphMeta } from "./interface/ipc.gen";
 import type { JournalDayAnswer, PageDto, PageRead } from "./types";
@@ -68,6 +68,9 @@ async function loadHarness(
     pickGraphFolder: vi.fn(async (): Promise<GraphFolderPickResult> => mobile.pickerResult ?? { status: "cancelled", path: null }),
     prepareGraphFolder: vi.fn(async (_path: string): Promise<PreparedGraphFolder> => ({ status: "ready", location: "local" })),
     requestGraphParent: vi.fn(async () => ({ path: "/tmp", in_app_storage: false })),
+    graphHome: vi.fn(async (): ReturnType<Backend["graphHome"]> => ({ in_app_storage: false, removed_with_app: false, old_copy: null })),
+    moveGraph: vi.fn<Backend["moveGraph"]>(async () => { throw new Error("not moved in this test"); }),
+    deleteOldGraphCopy: vi.fn(async () => null),
     suggestGraphName: vi.fn(async (_dir: string) => "notes"),
     createGraph: vi.fn<Backend["createGraph"]>(async () => META.root),
     getPage: vi.fn(async (_name: string) => existing),
@@ -122,6 +125,7 @@ async function loadHarness(
     return flushed === true ? null : flushed === false ? { kind: "no-answer" } : flushed;
   });
   const resetFrozen: boolean[] = [];
+  const bindHost = vi.fn(async () => {});
   const resetStore = vi.fn(() => { resetFrozen.push(frozen); });
 
   vi.doMock("./interface/backend", () => ({ backend: () => api }));
@@ -170,7 +174,7 @@ async function loadHarness(
       const revision = typing;
       return () => revision === typing;
     },
-    resetStore, flushAllUnsettled, flushAll: async () => await flushAllUnsettled(false) === null, tryFreezeGraphRewrite, bindHost: vi.fn(async () => {}),
+    resetStore, flushAllUnsettled, flushAll: async () => await flushAllUnsettled(false) === null, tryFreezeGraphRewrite, bindHost, consumedAnswer: () => 7,
     editingId: () => null, endEdit: vi.fn(),
     installRenameRefreshHandler: vi.fn(),
     installShareReveal: vi.fn(),
@@ -218,9 +222,9 @@ async function loadHarness(
   const closeAllWorkspaceWindows = vi.fn((_reason: string) => { events.push("close-windows"); });
   vi.doMock("./workspaceWindows", () => ({ closeAllWorkspaceWindows }));
 
-  const { loadGraphPath, switchGraph, createNewGraph, chooseNewGraphParent, refreshAfterRename, ensureJournalTemplateForDay, applyGraphConfigChange } = await import("./graph");
+  const { loadGraphPath, moveGraph, switchGraph, createNewGraph, chooseNewGraphParent, refreshAfterRename, ensureJournalTemplateForDay, applyGraphConfigChange } = await import("./graph");
   return {
-    loadGraphPath, switchGraph, createNewGraph, chooseNewGraphParent, refreshAfterRename, ensureJournalTemplateForDay, applyGraphConfigChange, api, createPage, events, resetPageIndex, resetAt,
+    loadGraphPath, moveGraph, bindHost, switchGraph, createNewGraph, chooseNewGraphParent, refreshAfterRename, ensureJournalTemplateForDay, applyGraphConfigChange, api, createPage, events, resetPageIndex, resetAt,
     drainPdfWork, retirePdfOwnership, activatePdfOwnership, resetTabsToJournals, flushAll, resetStore, resetFrozen, isFrozen, tryFreezeGraphRewrite,
     applyTemplateVars, prepareTemplateVars, localDayKey, openPageTarget, noteTyping, closeAllWorkspaceWindows,
   };
@@ -609,6 +613,44 @@ describe("a new graph on Android", () => {
     expect(h.api.createGraph).not.toHaveBeenCalled();
   });
 
+  it("on Android 10 and older names the permission that exists there", async () => {
+    const h = await creating({ ...refused, ordinary_permission: true } as typeof refused);
+    await h.press("Allow file access");
+    expect(h.host.querySelector('[role="alert"]')?.textContent).toContain("Apps → Tine → Permissions → Storage");
+  });
+
+  it("an unusable Documents folder leads to the folder picker", async () => {
+    const h = await loadHarness(null, undefined, true, false, undefined, undefined,
+      { platform: "android", pickerResult: { status: "picked", path: "/storage/emulated/0/Sync" } });
+    h.api.requestGraphParent.mockRejectedValue(new Error("couldn't create /storage/emulated/0/Documents"));
+    await expect(h.createNewGraph()).resolves.toEqual({ kind: "loaded", root: META.root });
+    expect(h.api.createGraph).toHaveBeenCalledExactlyOnceWith("/storage/emulated/0/Sync", "notes");
+    const { toasts } = await import("./toasts");
+    expect(toasts()[0]).toMatchObject({ kind: "error" });
+    expect(toasts()[0].message).toContain("Choose another folder");
+  });
+
+  it("a Documents folder that is unusable after access was allowed keeps the prompt and opens the picker", async () => {
+    const h = await creating(refused);
+    h.api.requestGraphParent.mockRejectedValue(new Error("Read-only file system"));
+    await h.press("Allow file access");
+    expect(h.text()).toContain("erased when Tine is uninstalled");
+    h.api.pickGraphFolder.mockResolvedValue({ status: "picked", path: "/storage/1A2B-3C4D" });
+    await h.press("Allow file access");
+    expect(h.text()).toContain("/storage/1A2B-3C4D/notes");
+  });
+
+  it("does not repeat the app-storage notice for a graph just put there on purpose", async () => {
+    const h = await creating(refused);
+    h.api.graphHome.mockResolvedValue({ in_app_storage: true, removed_with_app: false, old_copy: null });
+    await h.press("Use app storage");
+    await h.press("Create graph");
+    await h.result;
+    await settle();
+    const { graphHomeState } = await import("./graphHome");
+    expect(graphHomeState()).toMatchObject({ erasedWith: "app", told: true });
+  });
+
   it("reports a folder that cannot be prepared", async () => {
     const h = await loadHarness(null, undefined, true, false, undefined, undefined, { platform: "android" });
     h.api.requestGraphParent.mockRejectedValue(new Error("couldn't create /storage/emulated/0/Documents"));
@@ -619,7 +661,156 @@ describe("a new graph on Android", () => {
   });
 });
 
+describe("a graph inside the app on Android", () => {
+  const OLD = "/data/user/0/page.tine.app/notes";
+  const DOCUMENTS = "/storage/emulated/0/Documents";
+  const NEW = `${DOCUMENTS}/notes`;
+  const at = (root: string): LoadGraphResult => ({ kind: "loaded", meta: { ...META, root }, binding_generation: 1 });
+  const settle = async () => { for (let i = 0; i < 40; i++) await Promise.resolve(); };
+  async function opened(home: { in_app_storage?: boolean; removed_with_app?: boolean } = { in_app_storage: true }) {
+    const h = await loadHarness(null, undefined, true, false, undefined, undefined,
+      { platform: "android", pickerResult: { status: "picked", path: `${DOCUMENTS}/` } });
+    Object.assign(h.api, { readCssFile: async () => ({ text: "", revision: "" }) });
+    h.api.loadGraph.mockResolvedValue(at(OLD));
+    h.api.graphHome.mockResolvedValue({ in_app_storage: false, removed_with_app: false, old_copy: null, ...home });
+    await h.loadGraphPath(OLD);
+    const { render } = await import("solid-js/web");
+    const { GraphHomeNotice, GraphHomeSetting } = await import("./components/GraphHome");
+    const { toasts } = await import("./toasts");
+    const { graphMeta } = await import("./graphSession");
+    const { pref } = await import("./prefs");
+    const [notice, setting] = [document.createElement("div"), document.createElement("div")];
+    document.body.append(notice, setting);
+    const disposers = [render(() => <GraphHomeNotice />, notice), render(() => <GraphHomeSetting />, setting)];
+    onTestFinished(() => disposers.forEach(dispose => dispose()));
+    await settle();
+    const press = async (host: Element, label: string) => {
+      const button = [...host.querySelectorAll("button")].find(b => b.textContent === label);
+      if (!button) throw new Error(`no button ${label} in: ${host.textContent}`);
+      button.click();
+      await settle();
+    };
+    h.resetTabsToJournals.mockClear(); h.bindHost.mockClear(); h.activatePdfOwnership.mockClear();
+    return { ...h, notice, setting, press, toasts, graphMeta, pref };
+  }
+
+  it("is told to the user once, with a move, and stays findable in Settings", async () => {
+    const h = await opened();
+    expect(h.notice.textContent).toContain("Android erases it when Tine is uninstalled");
+    expect(h.notice.textContent).toContain("another app, such as Syncthing, cannot sync it");
+    expect([...h.notice.querySelectorAll("button")].map(b => b.textContent)).toEqual(["Move graph…", "Not now"]);
+    await h.press(h.notice, "Not now");
+    expect(h.notice.textContent).toBe("");
+    await h.loadGraphPath(OLD, { forceRefresh: true });
+    await settle();
+    expect(h.notice.textContent).toBe("");
+    expect(h.setting.textContent).toContain("Android erases it when Tine is uninstalled");
+    expect(h.setting.querySelector("button")?.textContent).toBe("Move graph…");
+  });
+
+  it("names a shared folder that belongs to an app as such, and says nothing about a normal one", async () => {
+    const shared = await opened({ removed_with_app: true });
+    expect(shared.notice.textContent).toContain("Android erases it when that app is uninstalled");
+    expect(shared.notice.textContent).not.toContain("Syncthing");
+    const normal = await opened({});
+    expect(normal.notice.textContent).toBe("");
+    expect(normal.setting.textContent).toBe("");
+  });
+
+  it("moves to the picked folder after showing the path, with typing held, and keeps the tabs", async () => {
+    const h = await opened();
+    let frozen = false;
+    h.api.moveGraph.mockImplementation(async () => { frozen = h.isFrozen(); return { kind: "moved", graph: at(NEW) } as MoveGraphReply; });
+    h.api.graphHome.mockResolvedValue({ in_app_storage: false, removed_with_app: false, old_copy: OLD });
+    await h.press(h.notice, "Move graph…");
+    expect(h.api.confirm).toHaveBeenCalledExactlyOnceWith(expect.stringContaining(`Move this graph to ${NEW}?`), expect.anything());
+    expect(h.api.moveGraph).toHaveBeenCalledExactlyOnceWith(`${DOCUMENTS}/`, 7);
+    expect(frozen).toBe(true);
+    expect(h.isFrozen()).toBe(false);
+    expect(h.graphMeta()?.root).toBe(NEW);
+    expect(h.pref("graphPath")).toBe(NEW);
+    expect(h.bindHost).toHaveBeenCalledOnce();
+    expect(h.resetTabsToJournals).not.toHaveBeenCalled();
+    expect(h.notice.textContent).toBe("");
+    expect(h.toasts().map(toast => toast.message)).toEqual([expect.stringContaining(`The graph is now in ${NEW}`)]);
+    // The old copy goes only after a second question.
+    expect(h.setting.textContent).toContain(OLD);
+    h.api.confirm.mockResolvedValue(false);
+    await h.press(h.setting, "Delete old copy");
+    expect(h.api.deleteOldGraphCopy).not.toHaveBeenCalled();
+    h.api.confirm.mockResolvedValue(true);
+    h.api.graphHome.mockResolvedValue({ in_app_storage: false, removed_with_app: false, old_copy: null });
+    await h.press(h.setting, "Delete old copy");
+    expect(h.api.confirm).toHaveBeenLastCalledWith(expect.stringContaining(OLD), expect.anything());
+    expect(h.api.deleteOldGraphCopy).toHaveBeenCalledOnce();
+    expect(h.setting.textContent).toBe("");
+  });
+
+  it("does nothing when the path is not confirmed, or Android would erase that folder too", async () => {
+    const h = await opened();
+    h.api.confirm.mockResolvedValue(false);
+    await h.moveGraph();
+    h.api.pickGraphFolder.mockResolvedValue({ status: "picked", path: "/storage/emulated/0/Android/media/x", removed_with_app: true });
+    await h.moveGraph();
+    expect(h.toasts().at(-1)?.message).toMatch(/^Nothing was moved. Android deletes that folder/);
+    expect(h.api.moveGraph).not.toHaveBeenCalled();
+    expect(h.graphMeta()?.root).toBe(OLD);
+  });
+
+  it("names the pages whose text is not saved and moves nothing", async () => {
+    const h = await opened();
+    h.flushAll.mockResolvedValue({ kind: "stuck", files: ["pages/a.md", "pages/b.md"] });
+    await h.moveGraph();
+    expect(h.toasts().at(-1)?.message).toBe("The graph was not moved: changes to these pages aren't saved: pages/a.md, pages/b.md.");
+    expect(h.api.moveGraph).not.toHaveBeenCalled();
+    expect(h.isFrozen()).toBe(false);
+  });
+
+  it.each([
+    [{ reason: "unsaved", pages: ["pages/c.md"] }, "aren't saved: pages/c.md"],
+    [{ reason: "unsaved", pages: [] }, "some changes aren't saved yet"],
+    [{ reason: "occupied", path: NEW }, `${NEW} already exists`],
+    [{ reason: "not-a-file", path: "assets/link" }, "assets/link is a link"],
+    [{ reason: "same-name", path: "pages/A.md" }, "can't hold pages/A.md"],
+    [{ reason: "disk-full" }, "isn't enough free space"],
+    [{ reason: "not-opened", path: NEW, error: "why" }, `stays at ${NEW} (why)`],
+    [{ reason: "failed", error: "why" }, "The graph was not moved. (why)"],
+  ] as const)("a refused move leaves the graph open and says why: %j", async (refusal, text) => {
+    const h = await opened();
+    h.api.moveGraph.mockResolvedValue({ kind: "refused", refusal: structuredClone(refusal) as never, reloaded: true });
+    await h.moveGraph();
+    expect(h.toasts().map(toast => toast.message)).toEqual([expect.stringContaining(text)]);
+    expect(h.graphMeta()?.root).toBe(OLD);
+    expect(h.bindHost, "the restarted page host is bound again").toHaveBeenCalledOnce();
+    expect(h.activatePdfOwnership).toHaveBeenLastCalledWith(OLD);
+    expect(h.isFrozen()).toBe(false);
+  });
+
+  it("a move that fails outright leaves the graph open and says so", async () => {
+    const h = await opened();
+    h.api.moveGraph.mockRejectedValue(new Error("ipc"));
+    await h.moveGraph();
+    expect(h.toasts().at(-1)?.message).toContain("ipc");
+    expect(h.graphMeta()?.root).toBe(OLD);
+    expect(h.activatePdfOwnership).toHaveBeenLastCalledWith(OLD);
+    expect(h.isFrozen()).toBe(false);
+  });
+});
+
 describe("GH #630 Android picker outcomes", () => {
+  it("names the Storage permission where All files access does not exist", async () => {
+    const h = await loadHarness(null, undefined, true, false, undefined, undefined,
+      { platform: "android", pickerResult: { status: "permission-needed", path: null, ordinary_permission: true } });
+    await h.switchGraph();
+    await h.chooseNewGraphParent();
+    const { toasts } = await import("./toasts");
+    expect(toasts()).toHaveLength(2);
+    for (const toast of toasts()) {
+      expect(toast.message).toContain("Storage permission");
+      expect(toast.message).not.toContain("All files access");
+    }
+  });
+
   it("explains the local-folder requirement for an unresolved provider", async () => {
     const h = await loadHarness(null, undefined, true, false, undefined, undefined, { platform: "android" });
     // Native transport passes status through the existing Rust DTO unchanged.

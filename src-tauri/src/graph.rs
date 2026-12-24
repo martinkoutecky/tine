@@ -600,10 +600,21 @@ fn load_graph_with_relocation(
     window_label: &str,
     state: &State<'_, AppState>,
 ) -> Result<LoadGraphResult, String> {
+    let _load = state.graph_load.lock().unwrap();
+    load_graph_locked(path, relocated_from, app, window_label, state)
+}
+
+/// [`load_graph_for_label`] for a caller that holds `graph_load`.
+pub(crate) fn load_graph_locked(
+    path: String,
+    relocated_from: Option<String>,
+    app: &tauri::AppHandle,
+    window_label: &str,
+    state: &State<'_, AppState>,
+) -> Result<LoadGraphResult, String> {
     let root = resolve_root(&path)
         .ok_or_else(|| "no graph path provided (set TINE_GRAPH or pass a path)".to_string())?;
     let root_key = canonical_graph_root(&root)?;
-    let _load = state.graph_load.lock().unwrap();
     let routed = route_bound_root(
         state,
         &root_key,
@@ -660,6 +671,10 @@ fn load_graph_with_relocation(
             (slot, meta, lease.map(Owner::Adopted))
         }
         None => {
+            #[cfg(target_os = "android")]
+            if let Ok(data) = app.path().app_data_dir() {
+                crate::graph_move::resume(&data, &root_key);
+            }
             #[cfg(target_os = "ios")]
             let mut draft_namespace_adopted = false;
             // Only a fresh open may move namespaces, after the retirement

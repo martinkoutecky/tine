@@ -37,6 +37,8 @@ src/filedrop.ts browserPlatform x1  # why: native-api; the native drop position 
 src/filedrop.ts navigator.userAgent x1  # why: native-api; the native drop position is client pixels on Windows and view points elsewhere (GH #1039)
 src/graph.ts platform-literal x14  # why: native-api; folder picking and graph containers differ per host; D-20261031-GCL clones choose Android shared storage
 src/graph.ts platformKind x5  # why: native-api; folder picking and graph containers differ per host; only Android proposes a folder for a new graph
+src/graphHome.ts platform-literal x1  # why: native-api; only Android erases a graph folder with an app and can move the graph out
+src/graphHome.ts platformKind x1  # why: native-api; only Android erases a graph folder with an app and can move the graph out
 src/navigation/androidBack.ts platform-literal x1  # why: host-event; Android back button is a host event
 src/navigation/router.ts isMobilePlatform x1  # why: host-event; Android Back and iOS swipe-back drive the history API
 src/pdf/view/PdfViewer.tsx isMac x1  # why: os-convention; the area-highlight modifier is the OS convention

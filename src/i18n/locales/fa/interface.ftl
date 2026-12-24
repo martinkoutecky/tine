@@ -32,7 +32,10 @@ graph-name-prompt-folder = پوشه:
 graph-name-prompt-in-app-storage = در حافظهٔ برنامهٔ Tine. با حذف Tine پاک می‌شود.
 graph-name-prompt-allow-file-access = اجازهٔ دسترسی به فایل‌ها
 graph-name-prompt-use-app-storage = استفاده از حافظهٔ برنامه
-graph-name-prompt-access-still-off = دسترسی به فایل‌ها هنوز خاموش است. می‌توانید آن را در تنظیمات Android برای Tine مجاز کنید.
+graph-name-prompt-access-still-off = { $setting ->
+    [storage] دسترسی به فایل‌ها هنوز خاموش است. می‌توانید آن را در تنظیمات Android، بخش برنامه‌ها ← Tine ← مجوزها ← حافظه (Storage)، مجاز کنید.
+   *[all-files] دسترسی به فایل‌ها هنوز خاموش است. می‌توانید آن را در تنظیمات Android برای Tine مجاز کنید.
+    }
 graph-name-prompt-app-storage-intro = بدون دسترسی به فایل‌ها، Tine گراف را فقط در حافظهٔ برنامهٔ خودش می‌تواند بسازد. این کار دو عیب دارد:
 graph-name-prompt-app-storage-no-sync = برنامهٔ دیگری مانند Syncthing نمی‌تواند آن را همگام کند.
 graph-name-prompt-app-storage-erased = با حذف Tine پاک می‌شود.
