@@ -463,10 +463,12 @@ fn gh811_an_in_place_write_during_the_publication_read_reaches_the_watcher() {
 }
 
 /// Another program's `bytes` renamed over `path`, with the modification time
-/// of the file they replace. On a Windows disk its later creation time tells
-/// the files apart. On a WSL folder that is a copy of the modification time,
-/// and only the bytes do. The looks at `path` after the rename belong to the
-/// scenario: from then on a handle held on a WSL folder answers for the new file.
+/// of the file they replace. On a Windows disk the new file can have the old
+/// one's creation time too (measured on `C:` when the old one was open, never
+/// on `D:`), but its file id is its own. On a WSL folder the creation time is a
+/// copy of the modification time, and only the bytes tell the files apart. The
+/// looks at `path` after the rename belong to the scenario: from then on a
+/// handle held on a WSL folder answers for the new file.
 fn replace_keeping_time(path: &Path, bytes: &[u8]) {
     let modified = fs::metadata(path).unwrap().modified().unwrap();
     let delivered = path.with_file_name(".syncthing.delivered.tmp");
@@ -637,6 +639,43 @@ fn gh1033_an_attribute_change_alone_does_not_fail_a_save() {
         assert_eq!(ended, (Outcome::Published, None), "wsl={wsl}");
         assert!(f.host.pages["a.md"].clean(), "wsl={wsl}");
     }
+}
+
+/// A look at a page compares metadata only, so on a Windows disk it can miss
+/// another program's file of the same size and time. No text is lost by it:
+/// the next save compares the file's bytes.
+/// Scenario: sync delivery after a finished save, not noticed; the user types on.
+#[test]
+fn a_save_after_a_missed_replacement_is_a_conflict_and_overwrites_nothing() {
+    #[cfg(unix)]
+    tine_files::stamp::windows_stamps::enable(false);
+    let mut f = Fixture::new();
+    f.edit("a.md", "mine");
+    assert_eq!(f.save("a.md"), Outcome::Published);
+    let path = f.graph.join("a.md");
+    let look = || {
+        tine_store::host_seam::Stamp::from_metadata(&fs::symlink_metadata(&path).unwrap()).unwrap()
+    };
+    let before = look();
+    // Open, as for an indexer or a backup: then the look misses it on `C:` too.
+    let held = fs::File::open(&path).unwrap();
+    replace_keeping_time(&path, b"text");
+    drop(held);
+    #[cfg(unix)]
+    assert_eq!(look(), before, "the look misses it");
+    #[cfg(windows)]
+    eprintln!("the look misses it: {}", look() == before);
+    f.edit("a.md", "mine, typed on");
+    assert_eq!(f.host.start_save("a.md"), Disposition::Pending);
+    for _ in 0..15 {
+        if f.host.job.is_some() {
+            f.host.advance_save();
+        }
+    }
+    let page = &f.host.pages["a.md"];
+    assert!(f.host.job.is_none() && page.conflict);
+    assert_eq!(page.buf, text("mine, typed on"));
+    assert_eq!(fs::read(&path).unwrap(), b"text");
 }
 
 /// Without file ids a page that can't be read again is not known to be the
