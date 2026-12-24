@@ -2,6 +2,39 @@
 //! installation and the worker's step and terminal handling.
 use super::*;
 
+impl DraftWorker {
+    /// The outcome is certain, and only vehicles are left to remove or copy:
+    /// nothing that follows reads or changes what the host holds for a page,
+    /// however long the app's own disk takes. A save it does not wait for is
+    /// dated after every record it leaves behind (`Host::records_of`).
+    pub(super) fn tidies(&self) -> bool {
+        self.given_up()
+            || match &self.application {
+                Some(Application::Refresh(_) | Application::Operation { .. }) => false,
+                // Its pairs move to the new draft before the first unlink.
+                Some(Application::Rewrite(_)) => self.task.bytes.is_none(),
+                _ => true,
+            }
+    }
+
+    fn given_up(&self) -> bool {
+        matches!(self.task.stage, Stage::CleanupUnlink | Stage::CleanupSync)
+    }
+
+    /// A window's move whose record was given up, and the attempt cannot be
+    /// cleared either: the window hears it now, since every later input
+    /// waits for its answer.
+    fn drops_move(&self) -> bool {
+        self.given_up() && self.failures > 3 && self.answers_move()
+    }
+
+    /// The window's applying move is this worker's: it alone answers it.
+    pub(super) fn answers_move(&self) -> bool {
+        let window = |reply: &Reply| matches!(reply, Reply::Window(_));
+        matches!(&self.application, Some(Application::Operation { reply, .. }) if window(reply))
+    }
+}
+
 impl<F: HostIo> Host<F> {
     /// Logical entries are computed from durable files and the actual worker.
     /// Pending removal retains its previous entry; pending install is excluded.
@@ -45,6 +78,21 @@ impl<F: HostIo> Host<F> {
             }
         }
         logical
+    }
+
+    /// Put `key`'s unsaved page at risk and begin its record now, before its
+    /// own save (the model's `recordFirst`, then `draftSync`).
+    pub(super) fn record_first(&mut self, key: &str) -> Disposition {
+        let keys = BTreeSet::from([key.into()]);
+        if !self.alive || self.worker.is_some() || self.lacks_locks(&keys) {
+            return Disposition::Waiting;
+        }
+        self.with_locks(&keys, |host| {
+            let mut page = host.pages[key].clone();
+            page.hold();
+            host.set_page(key, Some(page));
+        });
+        self.begin_draft_retiring(key)
     }
 
     /// One page's draft step, the model's single-page `draftSync`: never
@@ -314,7 +362,8 @@ impl<F: HostIo> Host<F> {
             .collect();
         let id = uuid::Uuid::new_v4().into_bytes();
         let new = drafts::op_vehicle(&id);
-        let mut tasks = VecDeque::from([Vehicle::write_operation(new.clone(), &kept, &pairs)]);
+        let copy = Vehicle::write_operation(new.clone(), &kept, &pairs).copied(op);
+        let mut tasks = VecDeque::from([copy]);
         let mut decisions = BTreeMap::new();
         for decision in paired.decisions.values() {
             // `rewrite_target` admits only decisions this code acts on.
@@ -426,7 +475,7 @@ impl<F: HostIo> Host<F> {
         }
         let records = self.drafts[op].iter().filter(|r| !except.contains(&r.page));
         let mut tasks: VecDeque<_> = records
-            .map(|r| Vehicle::write(drafts::page_name(&r.page), std::slice::from_ref(r)))
+            .map(|r| Vehicle::write(drafts::page_name(&r.page), std::slice::from_ref(r)).copied(op))
             .collect();
         tasks.push_back(Vehicle::remove(op.into()));
         tasks
@@ -519,7 +568,8 @@ impl<F: HostIo> Host<F> {
         // pages stays logical (`busy`), so no phase copies or relocks the
         // whole operation.
         let terminal = matches!(worker.task.stage, Stage::Present | Stage::Absent);
-        let keys: BTreeSet<PageKey> = match (terminal, &worker.application) {
+        let dropped = worker.drops_move();
+        let keys: BTreeSet<PageKey> = match (terminal || dropped, &worker.application) {
             (true, Some(_)) => worker.pages.clone(),
             (true, None) => BTreeSet::new(),
             (false, _) => worker.records.iter().map(|r| r.page.clone()).collect(),
@@ -529,6 +579,17 @@ impl<F: HostIo> Host<F> {
             return Disposition::Waiting;
         }
         let mut worker = self.worker.take().unwrap();
+        if dropped {
+            let application = worker.application.take().unwrap();
+            self.with_locks(&keys, |host| {
+                host.apply_draft_terminal(&mut worker, application, false);
+            });
+            for key in &worker.pages {
+                self.mark(key);
+            }
+            self.worker = Some(worker);
+            return Disposition::Pending;
+        }
         if !terminal {
             let failures = worker.task.failures;
             self.with_locks(&keys, |host| {
@@ -572,8 +633,10 @@ impl<F: HostIo> Host<F> {
             return Disposition::Pending;
         }
         if worker.retry_copy && worker.task.stage == Stage::Absent && worker.task.bytes.is_some() {
-            worker.task =
-                Vehicle::write(drafts::page_name(&worker.records[0].page), &worker.records);
+            let name = drafts::page_name(&worker.records[0].page);
+            let mut copy = Vehicle::write(name, &worker.records);
+            copy.dated = worker.task.dated;
+            worker.task = copy;
             self.worker = Some(worker);
             return Disposition::Pending;
         }

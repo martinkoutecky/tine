@@ -8,10 +8,16 @@ import { admitJournalDay, admitPageFile, reportPageLoadRefusal, type AdmittedJou
 import { holdsDayDestination } from "../dayDestination";
 import { captureEmptyPage, queryBlockRaw } from "../convert";
 import { pageWritable } from "./properties";
-import { insertOutlineAfter, deleteBlock, ensureEmptyBlock } from "./blocks";
+import { insertOutlineAfter, deleteBlock, ensureEmptyBlock, captureTyping } from "./blocks";
 import { destinationPlaceholder } from "./carry";
 import { withUndoUnit } from "../history";
 import { markDirty, flushPage, baseRevFor } from "../host/wiring";
+
+/** What a day still gets before a capture writes to it: the daily template
+ *  (GH #1095), installed by its owner (graph.ts). Resolves at once without one. */
+let dayTemplate: (day: number) => Promise<void> = async () => {};
+export function installDayTemplate(run: (day: number) => Promise<void>): void { dayTemplate = run; }
+export const templateBeforeCapture = (day: number): Promise<void> => dayTemplate(day);
 
 /** Append a quick-capture (Logseq outline markdown, as produced by the capture
  *  window's editor — usually one bullet, but templates/multi-line paste can make
@@ -20,18 +26,24 @@ import { markDirty, flushPage, baseRevFor } from "../host/wiring";
  *  than a separate-process file append) means a capture can't race a main-view
  *  edit of today's journal into a conflict. Loads — or, if the day has no file
  *  yet, proposes — the selected day first while preserving in-progress edits.
+ *  A day that is today gets its daily template first.
  *  `shape` rewrites the parsed outline before
- *  it is inserted (the configured Quick Capture template). Returns whether the
+ *  it is inserted (the configured Quick Capture template). `inserted` also gets
+ *  `untouched`: whether no edit was started, ended or typed in since this call,
+ *  for a caller that moves the caret to the new block. Returns whether the
  *  write reached disk. */
 export async function appendToTodayJournal(
   markdown: string,
-  inserted?: (name: string, ids: string[]) => void,
+  inserted?: (name: string, ids: string[], untouched: () => boolean) => void,
   shape?: (nodes: OutlineNode[]) => OutlineNode[],
   day = localDayKey(),
 ): Promise<boolean> {
   const nodes = parseOutline(markdown);
+  const binding = bindingOwner(), untouched = captureTyping("intent");
+  await templateBeforeCapture(day);
+  if (!binding()) return false;
   return captureOutlineInto(owner => admitJournalDay(day, owner, "Nothing was captured into it."), shape ? shape(nodes) : nodes,
-    (ids, name) => inserted?.(name, ids));
+    (ids, name) => inserted?.(name, ids, untouched));
 }
 
 /** Append `markdown` to the admitted journal through the same writer as

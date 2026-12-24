@@ -73,7 +73,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("reference authoring (%s editor)"
     if (!Range.prototype.getBoundingClientRect) Range.prototype.getBoundingClientRect = () => new DOMRect();
     setCm6EditorEnabled(kind === "cm6"); await Promise.resolve();
   });
-  afterEach(() => setCm6EditorEnabled(false));
+  afterEach(() => setCm6EditorEnabled(true));
 
   it.each(["md", "org"] as const)("keeps the following page link when completing a tag in %s", async format => {
     const raw = "See #a [[Other]]";

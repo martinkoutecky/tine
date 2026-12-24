@@ -392,7 +392,10 @@ export function PageView(): JSX.Element {
     untrack(() =>
       endEditForSurface("page-navigation", paneSurface(pane.paneId))
     );
-    void (async () => {
+    // Untracked: the loader reruns for what is read above and nothing else. A
+    // read of the loaded page here reran it on the page's first save, which
+    // ended the editor under the user.
+    void untrack(async () => {
       try {
         if (r.kind === "query" || r.kind === "pdf" || r.kind === "invalid" || r.kind === "conflicts" || r.kind === "all-pages" || r.kind === "namespaces" || r.kind === "all-graphs") {
           // Query workspaces are rendered by PaneLeaf, not PageView. Keep this
@@ -505,7 +508,7 @@ export function PageView(): JSX.Element {
         setReady(true);
         if (pathRefusal) cancelRetry = pinnedPath.refuse(publication, pathRefusal, r, owned);
       }
-    })();
+    });
   });
 
   const loadMore = async () => {
@@ -1279,10 +1282,11 @@ export function TagPageTable(props: { pageName: string }): JSX.Element {
   // failure row because an empty table would claim "no tagged blocks".
   const answer = () => readOr(groupsResource, undefined, "tag table");
   const addRow = async () => {
-    const ok = await appendToTodayJournal(`${tagRef(props.pageName)} `);
-    if (!ok) return;
-    const today = loadedPage(journalClock.title());
-    const id = today?.roots[today.roots.length - 1];
+    let id: string | undefined, untouched = () => false;
+    // The caret goes to the block the capture wrote, whatever day it is by now,
+    // unless the user has opened or left an editor since the click.
+    const ok = await appendToTodayJournal(`${tagRef(props.pageName)} `, (_name, ids, since) => { id = ids.at(-1); untouched = since; });
+    if (!ok || !untouched()) return;
     if (id && docNode(id)) startEditing(id, docNode(id).raw.length);
   };
   return (

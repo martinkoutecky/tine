@@ -785,7 +785,8 @@ fn launch_seeds_all_readable_versions_and_canonical_unknown_base() {
         },
     ];
     let name = drafts::op_name();
-    h.fs.draft_temp(&name, &drafts::encode(&records)).unwrap();
+    h.fs.draft_temp(&name, &drafts::encode(&records), &Dated::After(vec![]))
+        .unwrap();
     h.fs.draft_rename(&name).unwrap();
     restart(&mut h, false, false);
     assert_eq!(h.pages["a.md"].version, 81);
@@ -815,7 +816,8 @@ fn launch_takes_its_locks_before_quarantining_an_unreadable_vehicle() {
         bytes: text("one"),
     };
     let name = drafts::page_name("a.md");
-    h.fs.draft_temp(&name, &drafts::encode(&[record])).unwrap();
+    h.fs.draft_temp(&name, &drafts::encode(&[record]), &Dated::After(vec![]))
+        .unwrap();
     h.fs.draft_rename(&name).unwrap();
     h.fs.files.insert(
         "draft/p-corrupt.draft".into(),
@@ -854,7 +856,8 @@ fn m2_an_unsynced_launch_retires_nothing_until_a_retry_syncs_the_census() {
             bytes: text(bytes),
         };
         let name = drafts::page_name("a.md");
-        h.fs.draft_temp(&name, &drafts::encode(&[record])).unwrap();
+        h.fs.draft_temp(&name, &drafts::encode(&[record]), &Dated::After(vec![]))
+            .unwrap();
         h.fs.draft_rename(&name).unwrap();
         names.push(name);
     }
@@ -870,7 +873,10 @@ fn m2_an_unsynced_launch_retires_nothing_until_a_retry_syncs_the_census() {
     assert!(h.fs.draft_files(true).is_empty());
     let files = h.fs.files.clone();
     assert!(h.fs.draft_unlink(&names[0]).is_err());
-    assert!(h.fs.draft_temp("p-new.draft", b"x").is_err());
+    assert!(h
+        .fs
+        .draft_temp("p-new.draft", b"x", &Dated::After(vec![]))
+        .is_err());
     assert_eq!(h.fs.files, files);
     assert_eq!(h.drafts_retry(), Ok(Disposition::Pending));
     while h.worker.is_some() {
@@ -896,7 +902,8 @@ fn unreadable_files_are_preserved_and_equal_wseq_disagreement_is_quarantined() {
     two.bytes = text("two");
     for records in [vec![one], vec![two]] {
         let name = drafts::page_name("a.md");
-        h.fs.draft_temp(&name, &drafts::encode(&records)).unwrap();
+        h.fs.draft_temp(&name, &drafts::encode(&records), &Dated::After(vec![]))
+            .unwrap();
         h.fs.draft_rename(&name).unwrap();
     }
     h.fs.files.insert(
@@ -1369,6 +1376,7 @@ fn host_and_oracle_stay_private_one_path_starts_a_host_and_runtime_has_no_filesy
         assert!(
             runtime_file
                 || file == "production.rs"
+                || file == "production_dates.rs"
                 || file == "production_drafts.rs"
                 || test_only.contains(file),
             "page_host/{file} is runtime code the scan misses"
@@ -1541,6 +1549,24 @@ pub(super) fn lazy_unpaired_group() -> Host<ModelFs> {
     h
 }
 
+/// A start copies an operation's records into one file per page. The copy of
+/// an older record is as old as that record: killed again before the user
+/// answers, the page saved after it still only gets a question.
+#[test]
+fn a_copy_of_an_older_record_stays_older_than_the_later_save() {
+    let mut h = lazy_unpaired_group();
+    saved(&mut h, "b.md");
+    edit(&mut h, "b.md", "valuable original b");
+    saved(&mut h, "b.md");
+    for start in 1..=3 {
+        restart(&mut h, false, false);
+        assert_eq!(h.pages["b.md"].buf, text("valuable operation b"), "{start}");
+        assert_eq!(h.pages["b.md"].base, Base::Unknown, "start {start}");
+        assert!((h.fs.draft_files(true).iter()).all(|(name, _)| !name.starts_with("op-")));
+    }
+    assert_eq!(h.fs.files["graph/b.md"].as_ref(), b"valuable original b");
+}
+
 /// The unpaired operation: a removal's first sibling copy fails, and the
 /// sibling's newest bytes still recover. The paired case has no copy to fail
 /// (`a_paired_removal_copies_nothing_and_keeps_the_sibling_after_crash`).
@@ -1644,7 +1670,7 @@ fn rename_cost_removal_first_copy_requires_sibling_path_lock() {
 }
 
 #[test]
-fn rename_cost_retire_keeps_its_pages_busy_and_relaunch_preserves_owed() {
+fn rename_cost_retire_owns_its_pages_and_holds_up_no_read() {
     let mut h = lazy_operation_group();
     assert!(h.op_waits("c.md"));
     restart(&mut h, true, false);
@@ -1664,7 +1690,7 @@ fn rename_cost_retire_keeps_its_pages_busy_and_relaunch_preserves_owed() {
     ));
     for key in ["a.md", "b.md", "c.md"] {
         assert!(h.busy(key));
-        assert_eq!(h.observe(key), Disposition::Waiting);
+        assert_eq!(h.observe(key), Disposition::Applied);
     }
     drain(&mut h);
     assert!(h.fs.draft_files(true).is_empty());

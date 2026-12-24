@@ -36,6 +36,7 @@ async function openPage(name) {
 try {
   server = await startMockPreview({ port, env });
   browser = await chromium.launch({ env });
+  // Old editor: it stays until 0.11, so this journey checks both.
   for (const engine of ["textarea", "cm6"]) for (const mobile of [false, true]) {
     const context = await browser.newContext({ viewport: mobile ? { width: 390, height: 780 } : { width: 1100, height: 850 },
       hasTouch: mobile, isMobile: mobile, permissions: ["clipboard-read", "clipboard-write"] });

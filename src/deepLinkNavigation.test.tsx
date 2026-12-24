@@ -9,7 +9,7 @@ import { DeepLinkGraphChoice } from "./shell/navigationViews";
 import { ContextMenu } from "./actions/ContextMenu";
 import { openPageContextMenu, openContextMenu, closeContextMenu, setSwitcherOpen, switcherOpen, switcherPrefill } from "./ui";
 import { resetPageIndex } from "./pageIndex";
-import { journalTitle, journalClock } from "./journal";
+import { journalTitle, journalClock, localDayKey } from "./journal";
 import { editingId } from "./document/editorController";
 import { initParser } from "./text/parse";
 import { loadSingle } from "./document/workingSet";
@@ -201,8 +201,10 @@ describe("current-graph app routes (ADR 0073): quick actions, shortcuts, intents
   });
   it("capture opens today's journal and starts editing an empty bottom block, writing nothing yet", async () => {
     const api = await setup(); const save = vi.spyOn(api, "pageSubmit");
-    vi.spyOn(api, "getPage").mockResolvedValue({ name: today(), kind: "journal", title: today(), id: "journals/today.md", rev: "r", pre_block: null,
-      blocks: [{ id: "j1", raw: "first", collapsed: false, children: [] }] } as any);
+    const day = localDayKey();
+    vi.spyOn(api, "journalDay").mockResolvedValue({ source: null, journal: { day, proposed: false, unreadable: null },
+      page: { name: today(), kind: "journal", title: today(), id: "journals/today.md", rev: "r", day, pre_block: null,
+        blocks: [{ id: "j1", raw: "first", collapsed: false, children: [] }] } } as any);
     await openTineLink({ kind: "url", url: "tine://capture" });
     expect(currentRouter().route()).toMatchObject({ kind: "page", name: today(), pageKind: "journal" });
     const roots = loadedPage(today())!.roots;

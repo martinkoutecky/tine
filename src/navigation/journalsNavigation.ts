@@ -1,4 +1,4 @@
-import { journalClock } from "../journal";
+import { localDayKey } from "../journal";
 import { open, whereOf, type Where } from "./open";
 import { focusedRouter as current, openRouteInOtherPane, revealOpenJournalsFeed } from "./panes";
 import { backend } from "../interface";
@@ -6,16 +6,23 @@ import { admitRead, captureTyping, journalWorkingPage, loadRoutedPage, pageLoadR
 import { bindingOwner, latestOwner, ownedWhen, readOwned, type Owner } from "../owned";
 import { reportUiFailure } from "../uiFailure";
 import { t } from "../i18n";
-import { fromRow } from "../names";
 import { journalFeedDestination, selectedJournalDay, type DayDestination } from "../document";
 
-/** Open a selected ordinal's exact file or proposal in the initiating pane. */
-export async function openJournalDay(day: number, where: Exclude<Where, "sidebar">, router = current(), source?: string): Promise<void> {
+/** Open a selected ordinal's exact file or proposal, in the initiating pane or
+ *  at `where`. The one way a control that means a day opens it: it never asks by
+ *  name, so a page that holds the date as an alias is not opened. Nothing is
+ *  written. Answers the opened page's name and `untouched`: whether the pane has
+ *  since stayed there with no edit started, ended or typed in, for a caller that
+ *  moves the caret after a wait. Undefined when nothing opened (superseded, or
+ *  the failure was reported). */
+export async function openJournalDay(day: number, where: Where, router = current(), source?: string):
+  Promise<{ name: string; untouched: () => boolean } | undefined> {
   const revision = router.routeIntentRevision();
   const foreground = where === "here";
   const typing = foreground ? captureTyping() : undefined;
   const owner = latestOwner(router, foreground ? "foreground-open" : "journal-open",
-    bindingOwner(() => router.routeIntentRevision() === revision && (!typing || typing())));
+    // A sidebar card does not depend on where the pane goes meanwhile.
+    bindingOwner(() => (where === "sidebar" || router.routeIntentRevision() === revision) && (!typing || typing())));
   try {
     const read = await admitRead(owner, () => backend().journalDay(day), answer => {
       const selected = selectedJournalDay(answer);
@@ -30,6 +37,8 @@ export async function openJournalDay(day: number, where: Exclude<Where, "sidebar
     });
     if (read.kind === "stale") return;
     open(read.value, where, { router, source });
+    const visit = router.routeIntentRevision(), edit = captureTyping("intent");
+    return { name: read.value.name, untouched: () => router.routeIntentRevision() === visit && edit() };
   } catch (error) {
     if (owner()) reportUiFailure("page-refresh", error);
   }
@@ -49,13 +58,6 @@ export async function readJournalTarget(target: DayDestination, owner: Owner) {
   return current?.target.path === target.path ? journalWorkingPage(current.page, current.target) : null;
 }
 
-/** Park today's journal in the right sidebar: OG's `:sidebar/open-today-page`
- *  and the Journals Shift-click. Nothing is written here; a day with no file
- *  yet gets one when it is first typed in, as in the Journals feed. */
-export function openTodayInSidebar(): void {
-  open(fromRow({ name: journalClock.title(), pageKind: "journal" }), "sidebar");
-}
-
 /** A click or middle-click on Journals (left sidebar, toolbar, toolbar overflow): the one answer for all three.
  *  Any Shift click opens today beside the current page (OG's Journals Shift-click), a plain click the feed here.
  *  Ctrl/Cmd, middle-click and Alt take the page-link destinations (navigation/index.ts, GH #1050): a feed some tab of
@@ -65,7 +67,8 @@ export function openTodayInSidebar(): void {
 export function openJournalsFromClick(event: MouseEvent): boolean {
   const dest = whereOf(event);
   if (dest === "sidebar") {
-    openTodayInSidebar();
+    // OG's `:sidebar/open-today-page`.
+    void openJournalDay(localDayKey(), "sidebar");
     return false;
   }
   if (dest !== "here" && revealOpenJournalsFeed()) return true;

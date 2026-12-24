@@ -100,6 +100,8 @@ impl Default for Window {
 struct Driver<F: ConformanceIo = ModelFs> {
     host: Host<F>,
     oracle: Oracle,
+    /// The pages the last launch found written after their newest record.
+    later: Vec<usize>,
     windows: Vec<Window>,
     pending_ids: Vec<Option<u64>>,
     /// The raw version the window held at each admitted Discard, by
@@ -179,6 +181,7 @@ impl<F: ConformanceIo> Driver<F> {
             // STEP3 §2: keys register dynamically, as the binding opens them.
             host: Host::new(fs, BTreeMap::new()),
             oracle,
+            later: vec![],
             windows: vec![Window::default(); count],
             pending_ids: vec![None; count],
             discard_versions: BTreeMap::new(),
@@ -254,6 +257,7 @@ impl<F: ConformanceIo> Driver<F> {
                 paused_for_tests: BTreeSet::new(),
             },
             oracle: self.oracle.clone(),
+            later: self.later.clone(),
             windows: self.windows.clone(),
             pending_ids: self.pending_ids.clone(),
             discard_versions: self.discard_versions.clone(),
@@ -315,8 +319,33 @@ impl<F: ConformanceIo> Driver<F> {
     /// and the map must be strictly increasing; a version a host step shows
     /// that the model did not allocate there fails one of these.
     fn register_versions(&mut self, name: &str, args: &[Value], previous_inc: u64) {
-        let model = self.oracle.next(name, args).expect("enabled").state();
+        let model = self.successor(name, args).expect("enabled").state();
         self.learn_versions(&model, previous_inc, name);
+    }
+
+    /// The model's next state, a launch with the dates its own ledger gives.
+    pub(super) fn successor(&self, name: &str, args: &[Value]) -> Option<Oracle> {
+        if name == "launch" {
+            self.oracle.launch(&self.later)
+        } else {
+            self.oracle.next(name, args)
+        }
+    }
+
+    /// The pages whose file the physical ledger dates after their newest
+    /// record: what the model's `later` holds before a launch.
+    pub(super) fn written_later(&self) -> Vec<usize> {
+        let fs = self.host.fs.physical();
+        let scan = drafts::scan(fs.draft_files(false));
+        let newest = |(name, records): (&String, &Vec<Record>)| {
+            let own = records
+                .iter()
+                .filter(|r| scan.logical[&r.page].wseq == r.wseq);
+            own.filter(|r| fs.saved_since(&r.page, name))
+                .map(|r| index(&r.page))
+                .collect::<Vec<_>>()
+        };
+        scan.files.iter().flat_map(newest).collect()
     }
 
     /// A physical step the model sees as a stutter learns against its
@@ -1246,6 +1275,11 @@ impl<F: ConformanceIo> Driver<F> {
                         .map(|e| self.oracle.eval_observed(e, &self.observed))
                         .collect();
                     if !self.step(op[1].as_str().unwrap(), &args) {
+                        if !self.later.is_empty() && op[1] == "rename" {
+                            // The script saves a record the start only offers
+                            // (s3.6 `qOldDraftAfterStaleCrash` waits there).
+                            return Err("older-record-refinement");
+                        }
                         return Err("disabled");
                     }
                     if self.twin_failures > twin_failures {

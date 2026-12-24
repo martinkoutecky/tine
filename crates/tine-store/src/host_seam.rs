@@ -62,12 +62,17 @@ impl HostStore<'_> {
         (g.bound_directory(), g.storage_diag.clone())
     }
 
-    /// Recover displaced temp files noticed during open using `known` bytes per path.
-    pub fn sweep_launch_displaced<'b>(&self, known: &dyn Fn(&Path) -> Vec<&'b [u8]>) {
+    /// Take what interrupted saves left, as noticed during open, using `known` bytes
+    /// per path. A save's unpublished file only when `owned`: it could be a running
+    /// Tine's.
+    pub fn sweep_launch_displaced<'b>(&self, owned: bool, known: &dyn Fn(&Path) -> Vec<&'b [u8]>) {
         let displaced = self.0.graph.launch_displaced.0.lock().unwrap().take();
         for (entry, kind) in displaced.into_iter().flatten() {
             let ok = |dir| self.0.graph.ensure_write_target(dir).is_ok();
-            if entry.parent().is_some_and(ok) {
+            let name = entry.file_name().and_then(|name| name.to_str());
+            let left = name.and_then(tine_files::atomic_file::interrupted_save);
+            let taken = left.is_some_and(|(_, displaced)| owned || displaced);
+            if taken && entry.parent().is_some_and(ok) {
                 let _ = tine_files::atomic_file::keep_displaced(&entry, kind, known);
             }
         }

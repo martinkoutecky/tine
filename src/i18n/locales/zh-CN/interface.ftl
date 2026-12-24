@@ -66,7 +66,10 @@ graph-name-prompt-allow-file-access = 允许访问文件
 
 graph-name-prompt-use-app-storage = 使用应用存储
 
-graph-name-prompt-access-still-off = 文件访问权限仍未开启。你可以在 Android 设置中为 Tine 授予该权限。
+graph-name-prompt-access-still-off = { $setting ->
+    [storage] 文件访问权限仍未开启。你可以在 Android 设置的“应用 → Tine → 权限 → 存储”中允许该权限。
+   *[all-files] 文件访问权限仍未开启。你可以在 Android 设置中为 Tine 授予该权限。
+    }
 
 graph-name-prompt-app-storage-intro = 如果没有文件访问权限，Tine 只能在自己的应用存储中创建图谱。这有两个缺点：
 

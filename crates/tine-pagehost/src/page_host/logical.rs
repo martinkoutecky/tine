@@ -2,6 +2,19 @@
 //! (M4), split from `mod.rs` along that seam.
 use super::*;
 
+/// The vehicles holding each page's newest record, by one pass.
+pub(super) fn newest_vehicles(scan: &drafts::Scan) -> BTreeMap<&str, Vec<&str>> {
+    let mut vehicles: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    for (name, records) in &scan.files {
+        for record in records {
+            if scan.logical[&record.page].wseq == record.wseq {
+                vehicles.entry(&record.page).or_default().push(name);
+            }
+        }
+    }
+    vehicles
+}
+
 /// RENAME-COST L1: whether a page held as `page` still owes the publication
 /// of an operation record at `version`.
 pub(super) fn owes(page: Option<&Page>, version: u64) -> bool {
@@ -372,6 +385,41 @@ impl<F: HostIo> Host<F> {
             .map(|(key, record)| (key.as_str(), record))
             .collect();
         self.fs.launch_displaced(&recovered);
+    }
+
+    /// The base launch recovers `key`'s `record` (held by `vehicles`) on. A
+    /// page whose file holds the record's base may hold it because the
+    /// record's text was never saved, which saves it now without a question,
+    /// or because the base was saved again later: then it is unknown, so the
+    /// record's text is offered as a conflict and never replaces the file by
+    /// itself. The page's file is read only when it is the later one.
+    pub(super) fn recovered_base(&mut self, key: &str, record: &Record, vehicles: &[&str]) -> Base {
+        // Identical copies: the oldest tells when the record was made.
+        if !(vehicles.iter()).any(|name| self.fs.saved_since(key, name)) {
+            return record.base.clone();
+        }
+        match self.fs.read_page(key) {
+            Ok(disk) if disk == record.bytes || record.base != Base::Known(disk.clone()) => {
+                record.base.clone()
+            }
+            _ => Base::Unknown,
+        }
+    }
+
+    /// Every vehicle that may still hold a record of `key` at the next start,
+    /// also one whose write or census is not durable: a save of `key` is
+    /// dated after them.
+    pub(super) fn records_of(&self, key: &str) -> Vec<String> {
+        let mut names: Vec<String> = (self.vehicles_of.get(key).into_iter().flatten())
+            .cloned()
+            .collect();
+        let worker = self.worker.as_ref().filter(|w| w.pages.contains(key));
+        names.extend(worker.map(|w| w.task.name.clone()));
+        if self.vehicle_debt.contains(key) {
+            // Draft I/O is down: no index of what launch read.
+            names.extend(self.fs.draft_files(false).into_iter().map(|(name, _)| name));
+        }
+        names
     }
 
     pub(super) fn adopt_pairing(&mut self, scan: &drafts::Scan) -> BTreeSet<PageKey> {

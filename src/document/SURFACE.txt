@@ -125,6 +125,7 @@ insertOutlineBefore  # why: Insert block above any bullet (GH #480); batch17a
 insertOutlineChildren
 insertSiblingAfterSubtree  # why: Alt+Enter adds a block after the current block's whole subtree (GH #818); batch-og-merge-sibling-764-818
 installAliasDraftRouteHandler
+installDayTemplate  # why: graph installs the daily template as the step a capture into a day waits for, without document importing graph (GH #1095); batch-day-controls
 installEditEffects  # why: document owns the moved installEditEffects entry; batch/unit-finish-20-shell
 installExternalChangeUiHandler
 installHistoryRouteContextAdapter

@@ -143,8 +143,9 @@ read (the sender's grant ended) is refused with a toast naming the file.
 
 Routes stay open-only (ADR 0071): `tine://today`, `tine://search[?q=]`,
 `tine://capture` and graph-less `tine://page/<name>` (current graph) open or
-focus; `capture` starts editing an empty bottom block of today's journal and
-writes nothing until the user types.
+focus; `capture` starts editing an empty bottom block of today's journal. A day that
+is still missing gets its daily template first, as it does for a share or Quick
+Capture; otherwise nothing is written until the user types.
 
 ## Refusal table
 The threat model is `specs/notes/2026-08-07-trust-model-and-threat-model-decision.md`.

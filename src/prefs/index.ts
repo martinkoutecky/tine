@@ -78,6 +78,8 @@ const PREFS = {
   commentsInPopup: bool("logseq-claude.comments-in-popup", false),
   authorMarksHidden: bool("logseq-claude.author-marks-hidden", false),
   graphPath: text("tine.graphPath", ""),
+  /** Roots of the graphs whose app-storage notice was answered (Android). */
+  graphHomeTold: json("tine.graphHomeTold", "array"),
   pdfTheme: choice("ls-pdf-viewer-theme", ["light", "warm", "dark"]),
   refFilters: json("logseq-claude.refFilters", "object"),
   queryCollapsed: json("logseq-claude.queryCollapsed", "object"),

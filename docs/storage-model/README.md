@@ -85,6 +85,28 @@ transition) are caught by their scenarios, not by the invariants: the model's
 replays both traces on real files against the physical ledger. The Rust
 oracle `page_state` remains the s3.5 transcription and does not model it.
 
+s3.6 also has `recordFirst(p)`: an unsaved page may be put at risk, and so
+drafted, before its own save. The host does it when the page's record holds an
+older text, or the text waited behind a slow save. It permits and never
+requires, so `flush` is unchanged. `ownRecordFirst` pins a kill during that
+save (the newer text is recovered), `ownSaveWithoutRecord` and
+`ownSaveWithoutRecordPublishes` a save with no draft store. The host
+never takes the step for a page that has no file yet, so a new page's first text
+is not covered by it. What launch does
+with an interrupted save's file is outside the model, which has no such file.
+
+And s3.6 has `later`: the pages whose file was written after their newest draft
+was, as the two files' dates tell the host. `launch` gives such a page an unknown
+base when its file holds the draft's base again, so the draft's text is offered
+and not saved by itself. `ownOlderRecord`, `ownOlderDeletion` and
+`ownRecordNotSaved` pin the three outcomes; the mutant `MLR` ignores `later` and
+overwrites the later save. This changes one old outcome:
+`qOldDraftAfterStaleCrash`, where another program puts the draft's base back
+after the draft, now waits for the user instead of saving. The dates themselves,
+and what makes one wrong, are outside the model. The Rust oracle `page_state`
+stays the s3.5 transcription; the host's conformance driver adds this one rule
+to its launch (`conformance::Oracle::launch`), from the physical ledger's dates.
+
 `replay/replay36.py` exports 36 semantic endpoints from actual Quint ITF tests
 (nine scenarios in four profiles). It hash-links both the model and scenarios
 to `s36-policy.json`. The new native binding tests use its base-profile
