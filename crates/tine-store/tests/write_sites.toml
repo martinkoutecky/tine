@@ -233,6 +233,16 @@ note = "Explicit confirmed removal of recognized snapshots in a revalidated old 
 mutations = "directory_durability::sync_private_directory=2, fs::remove_dir_all=1, fs::remove_file=1"
 
 [[site]]
+file = "crates/tine-files/src/stamp.rs"
+fn = "metadata_and_id"
+domain = "primitive"
+guard = ""
+test = "crates/tine-pagehost/src/page_host/production_tests.rs#gh1033_a_same_size_and_time_replacement_is_a_conflict_when_read"
+oracle = false
+note = "Read-only metadata and file id of a page on Windows, from one short open that asks for no access and does not follow a reparse point. The census counts OpenOptions without write/create. No mutation."
+mutations = "OpenOptions::new=1"
+
+[[site]]
 file = "crates/tine-files/src/root_binding.rs"
 fn = "identity"
 domain = "primitive"
