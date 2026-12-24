@@ -65,7 +65,9 @@ it("opens the selected file without a save and writes November 9 only after typi
   if (opened.kind !== "loaded") throw new Error("Expected a loaded graph");
   applyConfigDerivedState(opened.meta, null);
   const api = backend();
-  const read = vi.spyOn(api, "getPage").mockImplementation(graph.getPage);
+  vi.spyOn(api, "getPage").mockImplementation(graph.getPage);
+  // The calendar asks for the day, not for a name.
+  const read = vi.spyOn(api, "journalDay").mockImplementation(graph.journalDay);
   vi.spyOn(api, "getPageByPath").mockImplementation(graph.getPageByPath);
   vi.spyOn(api, "journalContentDays").mockImplementation(graph.journalContentDays);
   vi.spyOn(api, "onPageMail").mockImplementation(graph.onPageMail);
@@ -86,7 +88,7 @@ it("opens the selected file without a save and writes November 9 only after typi
     .find(button => button.textContent === number)!;
   const readsVisible = () => vi.waitFor(async () => {
     const route = current().route();
-    const page = await read.mock.results.at(-1)?.value;
+    const page = (await read.mock.results.at(-1)?.value)?.page;
     expect(page?.name).toBe(route.kind === "page" ? route.name : null);
     expect(page?.blocks[0]?.raw).toBeTruthy();
     expect(root.textContent).toContain(page!.blocks[0].raw);
@@ -95,7 +97,7 @@ it("opens the selected file without a save and writes November 9 only after typi
     calendar().click();
     root.querySelector<HTMLButtonElement>(".dp-today")!.click();
     await readsVisible();
-    const todayRead = await read.mock.results.at(-1)?.value;
+    const todayRead = (await read.mock.results.at(-1)?.value)?.page;
     expect.soft(todayRead?.id).toBe(ninth);
     expect(await snapshot()).toEqual(before);
     expect(submit).not.toHaveBeenCalled();
@@ -145,7 +147,7 @@ describe("CalendarJump transient ownership", () => {
       if (target !== "trigger") trigger.click();
       const button = target === "trigger" ? trigger : root.querySelector<HTMLButtonElement>(target === "today" ? ".dp-today" : ".dp-cell.today")!;
       button.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
-      expect(rightSidebar()).toContainEqual(expect.objectContaining({ kind: "page", name: journalTitle(journalClock.now()), pageKind: "journal" }));
+      await vi.waitFor(() => expect(rightSidebar()).toContainEqual(expect.objectContaining({ kind: "page", name: journalTitle(journalClock.now()), pageKind: "journal" })));
       expect(current().route()).toEqual(before);
       expect(root.querySelector(".calendar-jump-pop")).toBeNull();
     } finally { dispose(); }

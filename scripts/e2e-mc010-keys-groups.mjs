@@ -13,6 +13,7 @@ import { accountHomeFixture, assertAppLease } from "./lib/e2e-account-home.mjs";
 import { waitForFileText } from "./e2e-file-poll.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
+// Old editor: it stays until 0.11, so this journey checks both.
 const modes = process.env.MC010_EDITOR ? [process.env.MC010_EDITOR] : ["textarea", "cm6"];
 assert.ok(modes.every(mode => mode === "textarea" || mode === "cm6"), "MC010_EDITOR must be textarea or cm6");
 const artifacts = process.env.E2E_ARTIFACT_DIR || path.join(root, "target/artifacts/og-mc010-keys-groups");

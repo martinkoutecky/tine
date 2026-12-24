@@ -26,6 +26,7 @@ command-ui-toggle-custom-css = 切换自定义 CSS（安全模式，仅本次会
 command-ui-toggle-embed-breadcrumbs = 切换块嵌入面包屑的显示
 
 command-go-journals = 前往日记
+command-go-today = 前往今天的日记
 
 command-go-home = 前往首页
 

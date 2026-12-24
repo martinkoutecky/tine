@@ -26,6 +26,7 @@ import type { BlockDto, PageDto } from "../types";
 import type { CompletionPageEntry } from "../interface/ipc.gen";
 import { Block } from "./BlockView";
 import { autoPairing, setAutoPairing } from "../ui";
+import { onBothEditors } from "../tests/editorKind";
 
 beforeAll(() => initParser());
 
@@ -188,53 +189,55 @@ describe("IME composition", () => {
     }
   });
 
-  it("stores each step of a composed page reference, writes nothing more on its end, and ignores the trailing duplicate input", async () => {
-    vi.useFakeTimers();
-    const quickSwitch = vi.spyOn(backend(), "quickSwitch").mockResolvedValue([]);
-    loadSingle(page(""));
-    startEditing("ime-composition", 0);
-    const { root, dispose } = mount(() => (
-      <For each={loadedPage("IME composition")?.roots ?? []}>{(id) => <Block id={id} />}</For>
-    ));
+  onBothEditors(() => {
+    it("stores each step of a composed page reference, writes nothing more on its end, and ignores the trailing duplicate input", async () => {
+      vi.useFakeTimers();
+      const quickSwitch = vi.spyOn(backend(), "quickSwitch").mockResolvedValue([]);
+      loadSingle(page(""));
+      startEditing("ime-composition", 0);
+      const { root, dispose } = mount(() => (
+        <For each={loadedPage("IME composition")?.roots ?? []}>{(id) => <Block id={id} />}</For>
+      ));
 
-    try {
-      const textarea = maybeEditorIn(root) as EditorDriver;
-      setRawSpy.mockClear();
-      const autosize = vi.spyOn(window, "requestAnimationFrame");
+      try {
+        const textarea = maybeEditorIn(root) as EditorDriver;
+        setRawSpy.mockClear();
+        const autosize = vi.spyOn(window, "requestAnimationFrame");
 
-      compositionStart(textarea);
-      composingInput(textarea, "[[P");
-      composingInput(textarea, "[[Pa");
+        compositionStart(textarea);
+        composingInput(textarea, "[[P");
+        composingInput(textarea, "[[Pa");
 
-      expect(textarea.value()).toBe("[[Pa");
-      expect(doc.byId["ime-composition"].raw).toBe("[[Pa");
-      expect(setRawSpy).toHaveBeenCalledTimes(2);
-      if (textarea.kind === "textarea") expect(autosize).not.toHaveBeenCalled();
-      await vi.advanceTimersByTimeAsync(100);
-      expect(quickSwitch).not.toHaveBeenCalled();
+        expect(textarea.value()).toBe("[[Pa");
+        expect(doc.byId["ime-composition"].raw).toBe("[[Pa");
+        expect(setRawSpy).toHaveBeenCalledTimes(2);
+        if (textarea.kind === "textarea") expect(autosize).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(100);
+        expect(quickSwitch).not.toHaveBeenCalled();
 
-      await compositionEnd(textarea);
-      expect(doc.byId["ime-composition"].raw).toBe("[[Pa");
-      expect(setRawSpy).toHaveBeenCalledTimes(2);
-      if (textarea.kind === "textarea") expect(autosize).toHaveBeenCalledTimes(1);
-      await vi.advanceTimersByTimeAsync(100);
-      expect(quickSwitch).toHaveBeenLastCalledWith("Pa", 100, { pageName: "IME composition", blockId: "ime-composition", originalRaw: "", session: expect.any(String) }, false);
+        await compositionEnd(textarea);
+        expect(doc.byId["ime-composition"].raw).toBe("[[Pa");
+        expect(setRawSpy).toHaveBeenCalledTimes(2);
+        if (textarea.kind === "textarea") expect(autosize).toHaveBeenCalledTimes(1);
+        await vi.advanceTimersByTimeAsync(100);
+        expect(quickSwitch).toHaveBeenLastCalledWith("Pa", 100, { pageName: "IME composition", blockId: "ime-composition", originalRaw: "", session: expect.any(String) }, false);
 
-      input(textarea, "[[Pa");
-      expect(setRawSpy).toHaveBeenCalledTimes(2);
-      if (textarea.kind === "textarea") expect(autosize).toHaveBeenCalledTimes(1);
-      await vi.advanceTimersByTimeAsync(100);
-      expect(quickSwitch).toHaveBeenCalledTimes(1);
+        input(textarea, "[[Pa");
+        expect(setRawSpy).toHaveBeenCalledTimes(2);
+        if (textarea.kind === "textarea") expect(autosize).toHaveBeenCalledTimes(1);
+        await vi.advanceTimersByTimeAsync(100);
+        expect(quickSwitch).toHaveBeenCalledTimes(1);
 
-      input(textarea, "[[Par");
-      expect(doc.byId["ime-composition"].raw).toBe("[[Par");
-      expect(setRawSpy).toHaveBeenCalledTimes(3);
-      if (textarea.kind === "textarea") expect(autosize).toHaveBeenCalledTimes(2);
-      await vi.advanceTimersByTimeAsync(100);
-      expect(quickSwitch).toHaveBeenLastCalledWith("Par", 100, { pageName: "IME composition", blockId: "ime-composition", originalRaw: "", session: expect.any(String) }, false);
-    } finally {
-      dispose();
-    }
+        input(textarea, "[[Par");
+        expect(doc.byId["ime-composition"].raw).toBe("[[Par");
+        expect(setRawSpy).toHaveBeenCalledTimes(3);
+        if (textarea.kind === "textarea") expect(autosize).toHaveBeenCalledTimes(2);
+        await vi.advanceTimersByTimeAsync(100);
+        expect(quickSwitch).toHaveBeenLastCalledWith("Par", 100, { pageName: "IME composition", blockId: "ime-composition", originalRaw: "", session: expect.any(String) }, false);
+      } finally {
+        dispose();
+      }
+    });
   });
 
   it("normalizes a full-width reference once at composition end and retains it through immediate blur", async () => {

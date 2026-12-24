@@ -74,6 +74,8 @@ class GraphFolderPickerPlugin(private val activity: Activity): Plugin(activity) 
   private fun resolveStatus(invoke: Invoke, status: String) {
     val ret = JSObject()
     ret.put("status", status)
+    // "All files access" exists from Android 11 on; the guidance names what is there.
+    ret.put("ordinary_permission", Build.VERSION.SDK_INT < Build.VERSION_CODES.R)
     invoke.resolve(ret)
   }
 

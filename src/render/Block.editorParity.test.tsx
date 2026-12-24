@@ -16,7 +16,8 @@ import { cellOwner } from "../actions";
 import { SheetCellContext } from "../sheet/context";
 import * as cm6Commands from "../editor/cm6Commands";
 
-// The classic mount goes through EditorGate. The CodeMirror mount is explicit.
+// Old editor: it is one side of the parity comparison, and its mount goes through
+// EditorGate. The CodeMirror mount is explicit.
 vi.mock("../editor/cm6Setting", async importOriginal => ({
   ...await importOriginal<typeof import("../editor/cm6Setting")>(),
   cm6EditorEnabled: () => false,

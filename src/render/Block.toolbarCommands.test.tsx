@@ -90,8 +90,9 @@ it("preserves the selected range through dock indent and outdent", async () => {
   expect(editorIn().selection()).toEqual([2, 8]); expect(editorIn().direction()).toBe("backward");
 });
 
-describe("textarea in a table", () => {
-  useEditorKind("textarea");
+// Old editor as well as CM6: a table cell reaches the dock's Indent through either.
+describe.each(["textarea", "cm6"] as const)("%s editor in a table", kind => {
+  useEditorKind(kind);
 
   it("keeps a table title under the table when tapping Indent", async () => {
     loadSingle({ name: "Dock", title: "Dock", kind: "page", format: "md", pre_block: null, blocks: [
@@ -109,7 +110,7 @@ describe("textarea in a table", () => {
       return cell!;
     });
     title.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true }));
-    await vi.waitFor(() => expect(editorIn().kind).toBe("textarea"));
+    await vi.waitFor(() => expect(editorIn().kind).toBe(kind));
     expect(editingId()).toBe("task");
     tap("Indent");
     expect(node("table").children).toEqual(["before", "task"]);
@@ -186,9 +187,8 @@ it("refuses dock text commands after read-only replacement", async () => {
 
 it("keeps CM's native IME preedit out of dock text commands", async () => {
   mount(); const editor = editorIn(); await Promise.resolve();
-  // CM owns a native contenteditable composition; the textarea's mobile
-  // command adapter does not expose that guard.
-  if (editor.kind !== "cm6") return;
+  // CM6 only (the default): it owns a native contenteditable composition; the textarea's
+  // mobile command adapter does not expose that guard.
   editor.compositionStart(); dispatchFocusedEditorCommand("editor/cycle-todo");
   expect(node("task").raw).toBe("selected text");
   editor.compositionEnd();

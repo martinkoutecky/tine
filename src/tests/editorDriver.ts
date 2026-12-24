@@ -11,9 +11,12 @@
  * an edit as its outcome (`input`) or as the user's action (`type`, `keydown`,
  * `paste`, composition); assert through `value()`/`selection()`. `element` is
  * for focus/containment checks and event listeners, not for `.value` or
- * selection APIs. A test of a textarea-only quirk (e.g. WebView selection
- * getters) may use `element` as a textarea, says so in a comment, and guards
- * on `kind === "textarea"`.
+ * selection APIs. A test that names no editor runs on CM6. A test of a
+ * textarea-only quirk (e.g. WebView selection getters) names it with
+ * `useEditorKind("textarea")` and the reason, and may then use `element` as a
+ * textarea; it never returns early for another kind, which would pass unchecked.
+ * A step or assertion for one `kind` sits in a test that runs on that kind
+ * (`onBothEditors`).
  * The chosen optional engine is preloaded in beforeAll. Tests that reset their
  * module graph preload its fresh engine explicitly.
  */

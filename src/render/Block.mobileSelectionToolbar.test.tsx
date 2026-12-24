@@ -9,6 +9,7 @@ import { loadSingle } from "../document/workingSet";
 import { loadedPage } from "../document/model";
 import type { BlockDto } from "../types";
 import { Block } from "./BlockView";
+import { useEditorKind } from "../tests/editorKind";
 
 const platform = vi.hoisted(() => ({ mobile: true }));
 // A touch-first device (D-20261018-W1: the dock and docked selection toolbar follow the
@@ -73,43 +74,49 @@ describe("selected-text toolbar platform ownership (GH #375)", () => {
   });
   // A selection in another RENDERED block no longer hands off to that block's
   // editor (D-20261018-LP2): RenderedSelectionToolbar.test.tsx owns that path.
-  it("tracks native selectionchange without a select or mouseup event", async () => {
-    const mounted = await mountEditor(true);
-    try {
-      // WebView native selection getters change without desktop selection events.
-      if (mounted.textarea.kind !== "textarea") return;
-      let start = 6;
-      let end = 14;
-      // Native WebView selection updates the DOM range without the desktop
-      // select/mouseup events. Avoid jsdom's synthetic setSelectionRange events.
-      Object.defineProperty(mounted.textarea.element, "selectionStart", { configurable: true, get: () => start });
-      Object.defineProperty(mounted.textarea.element, "selectionEnd", { configurable: true, get: () => end });
-      document.dispatchEvent(new Event("selectionchange"));
-      expect(mounted.root.querySelector("[data-mobile-selection-toolbar]")).not.toBeNull();
-      start = end;
-      mounted.textarea.reportSelection(new Event("selectionchange"));
-      expect(mounted.root.querySelector("[data-mobile-selection-toolbar]")).toBeNull();
-    } finally {
-      mounted.dispose();
-    }
+  // Old editor: only the text box reads its selection from DOM getters (GH #375).
+  describe("old editor", () => {
+    useEditorKind("textarea");
+    it("tracks native selectionchange without a select or mouseup event", async () => {
+      const mounted = await mountEditor(true);
+      try {
+        // WebView native selection getters change without desktop selection events.
+        let start = 6;
+        let end = 14;
+        // Native WebView selection updates the DOM range without the desktop
+        // select/mouseup events. Avoid jsdom's synthetic setSelectionRange events.
+        Object.defineProperty(mounted.textarea.element, "selectionStart", { configurable: true, get: () => start });
+        Object.defineProperty(mounted.textarea.element, "selectionEnd", { configurable: true, get: () => end });
+        document.dispatchEvent(new Event("selectionchange"));
+        expect(mounted.root.querySelector("[data-mobile-selection-toolbar]")).not.toBeNull();
+        start = end;
+        mounted.textarea.reportSelection(new Event("selectionchange"));
+        expect(mounted.root.querySelector("[data-mobile-selection-toolbar]")).toBeNull();
+      } finally {
+        mounted.dispose();
+      }
+    });
   });
 
-  it("ignores selection changes owned by another focused control", async () => {
-    const mounted = await mountEditor(true);
-    const other: HTMLTextAreaElement = document.createElement("textarea");
-    document.body.append(other);
-    try {
-      // Native textarea getters simulate a selection owned by another control.
-      if (mounted.textarea.kind !== "textarea") return;
-      other.focus();
-      Object.defineProperty(mounted.textarea.element, "selectionStart", { configurable: true, get: () => 6 });
-      Object.defineProperty(mounted.textarea.element, "selectionEnd", { configurable: true, get: () => 14 });
-      document.dispatchEvent(new Event("selectionchange"));
-      expect(mounted.root.querySelector("[data-mobile-selection-toolbar]")).toBeNull();
-    } finally {
-      other.remove();
-      mounted.dispose();
-    }
+  // Old editor: only the text box reads its selection from DOM getters (GH #375).
+  describe("old editor", () => {
+    useEditorKind("textarea");
+    it("ignores selection changes owned by another focused control", async () => {
+      const mounted = await mountEditor(true);
+      const other: HTMLTextAreaElement = document.createElement("textarea");
+      document.body.append(other);
+      try {
+        // Native textarea getters simulate a selection owned by another control.
+        other.focus();
+        Object.defineProperty(mounted.textarea.element, "selectionStart", { configurable: true, get: () => 6 });
+        Object.defineProperty(mounted.textarea.element, "selectionEnd", { configurable: true, get: () => 14 });
+        document.dispatchEvent(new Event("selectionchange"));
+        expect(mounted.root.querySelector("[data-mobile-selection-toolbar]")).toBeNull();
+      } finally {
+        other.remove();
+        mounted.dispose();
+      }
+    });
   });
 
   it("marks the mobile formatting surface for keyboard-dock positioning", async () => {

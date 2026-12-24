@@ -18,6 +18,7 @@ for (const mode of ["editor", "rendered"] as const) for (const text of ["needle"
     document.body.innerHTML = '<main data-pane-id="main"><div data-inpage-find-surface="fixture">needle needle</div></main>';
     setInPageFindQuery("previous");
     if (mode === "editor") {
+      // Old editor: a hand-made text box, for its own selection API.
       const editor = document.createElement("textarea"); editor.className = "block-editor";
       editor.value = text; document.body.append(editor); editor.focus(); editor.setSelectionRange(0, text.length);
     } else {

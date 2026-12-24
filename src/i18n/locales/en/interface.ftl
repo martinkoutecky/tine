@@ -68,7 +68,11 @@ graph-name-prompt-allow-file-access = Allow file access
 
 graph-name-prompt-use-app-storage = Use app storage
 
-graph-name-prompt-access-still-off = File access is still off. You can allow it for Tine in Android's settings.
+# $setting is storage on Android 10 and older, whose permission is called Storage, otherwise all-files.
+graph-name-prompt-access-still-off = { $setting ->
+    [storage] File access is still off. You can allow it in Android's settings, under Apps → Tine → Permissions → Storage.
+   *[all-files] File access is still off. You can allow it for Tine in Android's settings.
+    }
 
 graph-name-prompt-app-storage-intro = Without file access, Tine can create the graph only in its own app storage. That has two downsides:
 

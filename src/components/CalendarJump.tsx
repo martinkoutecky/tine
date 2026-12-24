@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { stepMonth } from "./primitives";
 import { For, Show, createEffect, createMemo, createSignal, createUniqueId, onCleanup, onMount, type JSX } from "solid-js";
-import { journalTitle, journalClock } from "../journal";
+import { journalClock, localDayKey } from "../journal";
 import { graphEpoch } from "../graphSession";
 import { changed } from "../changeKeys";
 import { firstDayOfWeek } from "../ui";
@@ -9,8 +9,7 @@ import { backend } from "../interface";
 import { graphOwner, readOwned } from "../owned";
 import { registerTransientLayer } from "../actions";
 import { readOr } from "../interface";
-import { fromRow } from "../names";
-import { open as openAt, whereOf, type Where } from "../navigation";
+import { openJournalDay, whereOf, type Where } from "../navigation";
 import { createGraphResource } from "../graphResource";
 import { ToolbarActionIcon } from "./ToolbarActionIcon";
 
@@ -62,7 +61,7 @@ export function CalendarJump(props: { onOpenReady?: (open: () => void) => void; 
   // today's journal beside the current page. The grid applies it to its day,
   // and the trigger's plain click toggles the picker instead.
   const pickDate = (date: Date, where: Exclude<Where, "tab">) => {
-    openAt(fromRow({ name: journalTitle(date), pageKind: "journal" }), where);
+    void openJournalDay(localDayKey(date), where);
     setOpen(false);
   };
   const matches = journalClock.matches;

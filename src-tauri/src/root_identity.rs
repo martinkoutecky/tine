@@ -66,7 +66,23 @@ pub(crate) fn is_container_rebase(old: &Path, new: &Path) -> bool {
     }
 }
 
-pub(crate) fn backup_root_matches(old: &str, new: &Path) -> bool {
+/// Every place the graph at `root` was, for its snapshots in `base`
+/// (`<app-data>/backups/<id>`): a sealed snapshot keeps naming the folder it
+/// was made in after the graph moved.
+pub(crate) fn backup_roots(base: &Path, root: &Path) -> Vec<std::path::PathBuf> {
+    match base.parent().and_then(Path::parent) {
+        Some(data) => crate::graph_move::places(data, root),
+        None => vec![root.to_path_buf()],
+    }
+}
+
+/// Whether a snapshot recorded at `old` belongs to the graph with these places
+/// ([`backup_roots`]).
+pub(crate) fn backup_root_matches(old: &str, roots: &[std::path::PathBuf]) -> bool {
+    roots.iter().any(|root| same_backup_root(old, root))
+}
+
+fn same_backup_root(old: &str, new: &Path) -> bool {
     if old == new.to_string_lossy() {
         return true;
     }
@@ -140,9 +156,25 @@ fn rename_empty_target_with_sync(
     })
 }
 
-/// Each independent rename can be retried after a partial failure. No vehicle,
-/// v1 draft or sealed archive is decoded or rewritten here.
+/// Every device namespace and setting kept by graph root, moved from `old` to
+/// `new`. True when crash drafts moved.
 pub(crate) fn relocate_namespaces(data: &Path, old: &Path, new: &Path) -> bool {
+    let draft_adopted = rename_namespaces(data, old, new);
+    if let Err(e) =
+        crate::settings::update_settings_at(&crate::settings::settings_path_in(data), |json| {
+            follow_in_settings(json, old, new)
+        })
+    {
+        crate::debug::diag_private("graph-relocation-step-failed", e);
+    }
+    draft_adopted
+}
+
+/// [`relocate_namespaces`] without the settings, for a caller whose own settings
+/// write carries [`follow_in_settings`]. Each independent rename can be retried
+/// after a partial failure. No vehicle, v1 draft or sealed archive is decoded or
+/// rewritten here.
+pub(crate) fn rename_namespaces(data: &Path, old: &Path, new: &Path) -> bool {
     let mut draft_adopted = false;
     let a = crate::settings::host_graph_id(old);
     let b = crate::settings::host_graph_id(new);
@@ -174,6 +206,11 @@ pub(crate) fn relocate_namespaces(data: &Path, old: &Path, new: &Path) -> bool {
             data.join("drafts").join(format!("{b}.v1.json")),
             false,
         ),
+        (
+            data.join("seen-git").join(format!("{a}.json")),
+            data.join("seen-git").join(format!("{b}.json")),
+            false,
+        ),
     ];
     for suffix in [".json", "-workspaces.json", "-notices.json"] {
         steps.push((
@@ -203,33 +240,39 @@ pub(crate) fn relocate_namespaces(data: &Path, old: &Path, new: &Path) -> bool {
             crate::debug::diag_private("graph-relocation-step-failed", e.to_string());
         }
     }
-    if let Err(e) =
-        crate::settings::update_settings_at(&crate::settings::settings_path_in(data), |json| {
-            let old = old.to_string_lossy();
-            let new = new.to_string_lossy();
-            if let Some(graphs) = json.get_mut("known_graphs").and_then(|v| v.as_array_mut()) {
-                for graph in graphs {
-                    if graph["path"].as_str() == Some(old.as_ref()) {
-                        graph["path"] = serde_json::json!(new);
-                    }
-                }
-            }
-            if json["last_graph_path"].as_str() == Some(old.as_ref()) {
-                json["last_graph_path"] = serde_json::json!(new);
-            }
-            if let Some(approvals) = json
-                .get_mut("external_assets_approvals")
-                .and_then(|v| v.as_object_mut())
-            {
-                if let Some(approval) = approvals.remove(old.as_ref()) {
-                    approvals.entry(new.into_owned()).or_insert(approval);
-                }
-            }
-        })
-    {
-        crate::debug::diag_private("graph-relocation-step-failed", e);
-    }
     draft_adopted
+}
+
+/// Every device setting kept by graph root, moved from `old` to `new`. Repeating
+/// it changes nothing.
+pub(crate) fn follow_in_settings(json: &mut serde_json::Value, old: &Path, new: &Path) {
+    crate::git_settings::follow(json, old, new);
+    let old = old.to_string_lossy();
+    let new = new.to_string_lossy();
+    let (css_draft, _) = crate::settings::file_prefs::CSSDRAFT;
+    if let Some(settings) = json.as_object_mut() {
+        if let Some(draft) = settings.remove(&format!("{css_draft}{old}")) {
+            settings.entry(format!("{css_draft}{new}")).or_insert(draft);
+        }
+    }
+    if let Some(graphs) = json.get_mut("known_graphs").and_then(|v| v.as_array_mut()) {
+        for graph in graphs {
+            if graph["path"].as_str() == Some(old.as_ref()) {
+                graph["path"] = serde_json::json!(new);
+            }
+        }
+    }
+    if json["last_graph_path"].as_str() == Some(old.as_ref()) {
+        json["last_graph_path"] = serde_json::json!(new);
+    }
+    if let Some(approvals) = json
+        .get_mut("external_assets_approvals")
+        .and_then(|v| v.as_object_mut())
+    {
+        if let Some(approval) = approvals.remove(old.as_ref()) {
+            approvals.entry(new.into_owned()).or_insert(approval);
+        }
+    }
 }
 
 pub(crate) fn relocate_if_idle(

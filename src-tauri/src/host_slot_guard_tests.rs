@@ -455,15 +455,15 @@ fn every_graph_window_binding_runs_a_host() {
     );
     assert_eq!(
         binds(&files),
-        ["graph.rs::load_graph_with_relocation"],
-        "a graph window binds only in load_graph_with_relocation, which starts its page host \
+        ["graph.rs::load_graph_locked"],
+        "a graph window binds only in load_graph_locked, which starts its page host \
          (the only writer of the window's page edits; a binding without one has no save \
          path); a second binding site would need its own host start"
     );
     let (_, graph) = files.iter().find(|(f, _)| f.ends_with("graph.rs")).unwrap();
     let (_, load) = functions(graph)
         .into_iter()
-        .find(|(name, _)| name == "load_graph_with_relocation")
+        .find(|(name, _)| name == "load_graph_locked")
         .unwrap();
     // The new-open arm starts the host; the adopted arm keeps its own.
     assert!(load.contains("start_host(") && load.contains("PageHostSlot::Running(host)"));
