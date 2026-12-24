@@ -495,8 +495,14 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
       blockId: props.id,
       owner: editingOwner(),
       surface: surfaceKey,
-      selection: () => codeView.selection(ref.selectionStart, ref.selectionEnd),
+      selection: () => ({ ...codeView.selection(ref.selectionStart, ref.selectionEnd), backward: ref.selectionDirection === "backward" }),
       focused: () => !!ref && documentOf(ref).activeElement === ref,
+      focus: place => {
+        ref.focus({ preventScroll: true });
+        if (!place) return;
+        ref.setSelectionRange(codeView.local(place.selectionStart), codeView.local(place.selectionEnd), place.backward ? "backward" : "forward");
+        revealCaretColumn(ref, place.backward ? ref.selectionStart : ref.selectionEnd);
+      },
     });
     onCleanup(unregisterHistoryTarget);
     focusMountedEditor(props.id, surfaceKey, () => ref, focusNow);

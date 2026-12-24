@@ -249,8 +249,11 @@ export function beginEditGesture(
       extendSelectionTo(overSelection, anchor.scope);
     }
   };
+  // The threshold tells a drag from a click; once it is a drag, every point counts, back at the press too.
+  let dragging = false;
   const onMove = (ev: MouseEvent) => {
-    if (!movedPastOutlinePress(ev, g.startX, g.startY)) return;
+    if (!dragging && !movedPastOutlinePress(ev, g.startX, g.startY)) return;
+    dragging = true;
     autoscroll ??= startEdgeAutoscroll(doc, step, home);
     // A press that may still be a click or an in-block selection only scrolls
     // when pushed against the edge; once it is a block selection, the full zone.
@@ -261,7 +264,7 @@ export function beginEditGesture(
     doc.removeEventListener("mousemove", onMove, true);
     doc.removeEventListener("mouseup", onUp, true);
     autoscroll?.stop();
-    if (g.escalated) return; // block selection stands
+    if (dragging) step(ev.clientX, ev.clientY); // the release point may be past the last move
   };
   doc.addEventListener("mousemove", onMove, true);
   doc.addEventListener("mouseup", onUp, true);

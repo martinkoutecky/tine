@@ -107,6 +107,8 @@ export function createCodeBodyEditor(visibleRaw: Accessor<string>, format: Acces
       if (!captured) return null;
       return codeBodyJoin(captured.source, body);
     },
+    /** The inverse of `selection`: a source offset in the editor's own text. */
+    local: (offset: number) => Math.max(0, offset - (shown()?.open.length ?? 0)),
     selection: (start: number, end: number) => {
       const offset = shown()?.open.length ?? 0;
       return offset ? { start: start + offset, end: end + offset, codeBodyStart: offset } : { start, end };

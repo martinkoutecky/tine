@@ -115,6 +115,7 @@ formatOfFile  # why: the day move holds a new destination in its file's format, 
 graphRewriteFrozen  # why: hide query crossing Undo while graph rewrites freeze edits; batch14q4a-followup
 hasMessageDate  # why: dated margin replies are messages with outline bodies (MC5/MC6, #891); batch-mc-messages-1111
 historyReplaying  # why: an editor that undo or redo closes during a composition saves nothing, so history keeps its stacks (GH #767); batch-fix-767-composition
+holdEditorPlace  # why: Find gives the keyboard and selection back to the open editor through the controller that knows it; batch/drag-selects-text
 holdsDayDestination  # why: moved from navigation/routeTypes to document/dayDestination (F3); batch/unit-finish-19a-lower
 indentBlock
 indentRoots  # why: indent the subtree roots the block selection supplies, within its view scope; batch-crate-wactions-1

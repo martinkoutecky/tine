@@ -407,8 +407,17 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
     completion.mount();
     formatting.mount();
     onCleanup(registerHistoryEditorTarget({ blockId: props.id, owner: editingOwner(), surface: props.surface,
-      selection: () => { const s = view!.state.selection.main; return codeView.selection(s.from, s.to); },
-      focused: () => !!view?.hasFocus }));
+      selection: () => { const s = view!.state.selection.main; return { ...codeView.selection(s.from, s.to), backward: s.anchor > s.head }; },
+      focused: () => !!view?.hasFocus,
+      focus: place => {
+        if (!view) return;
+        if (place) {
+          const at = (offset: number) => Math.min(codeView.local(offset), view!.state.doc.length);
+          const [anchor, head] = place.backward ? [place.selectionEnd, place.selectionStart] : [place.selectionStart, place.selectionEnd];
+          view.dispatch({ selection: { anchor: at(anchor), head: at(head) }, scrollIntoView: true });
+        }
+        view.focus();
+      } }));
     // Keep application/CM commands out of native IME preedit. Ordinary history
     // belongs to the document, just like the mobile toolbar and textarea.
     const compositionKeys = (event: KeyboardEvent) => {

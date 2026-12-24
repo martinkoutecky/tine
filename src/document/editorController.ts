@@ -129,6 +129,8 @@ export interface HistoryEditorContext {
   selectionEnd: number;
   /** Visible-source body start when code editing was chosen; absent for source. */
   codeBodyStart?: number;
+  /** The selection was made from its end to its start. */
+  backward?: boolean;
   owner: string | null;
   surface: string;
 }
@@ -137,8 +139,10 @@ interface HistoryEditorTarget {
   blockId: string;
   owner: string | null;
   surface: string;
-  selection: () => { start: number; end: number; codeBodyStart?: number };
+  selection: () => { start: number; end: number; codeBodyStart?: number; backward?: boolean };
   focused?: () => boolean;
+  /** Takes the keyboard. With `place` (source offsets, as `selection` answers), selects that first. */
+  focus?: (place?: HistoryEditorContext) => void;
 }
 
 const historyEditorTargets = new Set<HistoryEditorTarget>();
@@ -153,15 +157,13 @@ export function registerHistoryEditorTarget(target: HistoryEditorTarget): () => 
   return () => historyEditorTargets.delete(target);
 }
 
-/** Capture the active textarea's exact selection when available. The controller
- * owns this bridge because a block can have several mounted surface instances. */
-export function captureHistoryEditorContext(): HistoryEditorContext | null {
+/** The mounted editor of the block being edited: the focused one, else the one its occurrence names. */
+function openEditorTarget(): HistoryEditorTarget | undefined {
   const blockId = editingId();
-  if (!blockId) return null;
   const owner = editingOwner();
   const surface = activeSurface();
   const candidates = [...historyEditorTargets].filter((target) => target.blockId === blockId);
-  const target = candidates.find((candidate) => {
+  return candidates.find((candidate) => {
     try {
       return candidate.focused?.() ?? false;
     } catch {
@@ -170,15 +172,27 @@ export function captureHistoryEditorContext(): HistoryEditorContext | null {
   }) ?? candidates.find((candidate) =>
     candidate.owner === owner && (!surface || candidate.surface === surface)
   ) ?? candidates.find((candidate) => !surface || candidate.surface === surface) ?? candidates[0];
+}
+
+/** Capture the active editor's exact selection when available. The controller
+ * owns this bridge because a block can have several mounted surface instances. */
+export function captureHistoryEditorContext(): HistoryEditorContext | null {
+  const blockId = editingId();
+  if (!blockId) return null;
+  const owner = editingOwner();
+  const surface = activeSurface();
+  const target = openEditorTarget();
   let start = 0;
   let end = 0;
   let codeBodyStart: number | undefined;
+  let backward: boolean | undefined;
   if (target) {
     try {
       const selection = target.selection();
       start = Math.max(0, Math.trunc(selection.start));
       end = Math.max(start, Math.trunc(selection.end));
       codeBodyStart = selection.codeBodyStart;
+      backward = selection.backward;
     } catch {
       // A target can unmount between the edit signal read and selection read.
     }
@@ -196,7 +210,26 @@ export function captureHistoryEditorContext(): HistoryEditorContext | null {
     surface: targetSurface,
   };
   if (codeBodyStart !== undefined) context.codeBodyStart = codeBodyStart;
+  if (backward) context.backward = true;
   return context;
+}
+
+/** For something that borrows the keyboard from the editor (Find): call it before, and the result
+ *  to give the keyboard back to whichever editor is open then. The selection held now is put back,
+ *  also into an editor drawn again since, only if nothing newer happened: no edit request, and
+ *  `userActed` false (the caller watches for input outside itself). Otherwise the open editor keeps
+ *  the selection it has. */
+export function holdEditorPlace(): ((userActed: boolean) => void) | null {
+  const place = captureHistoryEditorContext();
+  if (!place) return null;
+  const unasked = captureEditIntent();
+  return (userActed) => {
+    const same = !userActed && unasked();
+    const target = openEditorTarget();
+    if (target) target.focus?.(same ? place : undefined);
+    // Its whole row was redrawn, so no occurrence answers to the old owner: open it on the surface.
+    else if (same) restoreHistoryEditorContext(place, place.selectionEnd);
+  };
 }
 
 /** Queue a surface-scoped editor reopen after data replay or navigation. The caller validates

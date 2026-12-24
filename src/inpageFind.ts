@@ -2,7 +2,7 @@ import { registerCommands } from "./actions";
 import { revealOutlineBlock } from "./navigation/leaf";
 import { revealFindSheetBlock } from "./sheet";
 import { batch, createMemo, createRoot, createSignal, onCleanup, untrack, type Accessor } from "solid-js";
-import { mainPages, loadedPage, feedNames, revealNode, resolveBlockRef, onBlockRawChanged, formatForBlock, node as docNode, blockIsOpaqueSheetView, captureHistoryEditorContext, editingId, startEditing } from "./document";
+import { mainPages, loadedPage, feedNames, revealNode, resolveBlockRef, onBlockRawChanged, formatForBlock, node as docNode, blockIsOpaqueSheetView, holdEditorPlace } from "./document";
 import { buildBlockFindModel, findParts, locateHits, placeHits, type BlockFindModel, type FindTextOptions, type WritableSourceRange } from "./render/shown";
 import { graphConfig } from "./graphSession";
 import { renderedBlocks } from "./modeHooks";
@@ -12,7 +12,7 @@ import { focusedPaneId, layoutPaneIds, visibleLayoutNode, paneRouter, sameRoute 
 import { captureBinding, stillBound } from "./binding";
 import { searchSubstringSpans } from "./query";
 import { rightSidebar, rightSidebarOpen, sidebarSurface, searchRemoveAccents, inPageFindOpen, setInPageFindOpen, setPreserveEditorBlur } from "./ui";
-import { activeElement, activeWindow, bodyOf, createRangeIn, isElementNode, isElementTag, selectionOf, queryAllWindows, queryAllWindowsAll, registeredWindows, requestFrame, viewportOf, windowOf } from "./windowRealm";
+import { activeElement, activeWindow, bodyOf, createRangeIn, isElementNode, isElementTag, selectionOf, queryAllWindows, queryAllWindowsAll, listen, onEachWindow, registeredWindows, requestFrame, viewportOf, windowOf } from "./windowRealm";
 
 export interface InPageFindMatch {
   blockId: string;
@@ -266,7 +266,20 @@ function createLiveMatches(query: Accessor<string>, surfaceRevision: Accessor<nu
 }
 
 let restoreFocusEl: HTMLElement | null = null;
-let restoreEditor: ReturnType<typeof captureHistoryEditorContext> = null;
+let restoreEditor: ((userActed: boolean) => void) | null = null;
+let userActed = false;
+let stopWatchingUser: (() => void) | undefined;
+
+/** Whether the user presses or types anywhere but in Find's bar, from now until the watch is stopped. */
+function watchUser() {
+  stopWatchingUser?.();
+  userActed = false;
+  const note = (event: Event) => { if (!(event.target as Element | null)?.closest?.(".inpage-find-bar")) userActed = true; };
+  stopWatchingUser = onEachWindow(win => {
+    const stops = (["pointerdown", "keydown", "beforeinput"] as const).map(type => listen(win, type, note, true));
+    return () => { for (const stop of stops) stop(); };
+  });
+}
 let revealToken = 0;
 let highlightToken = 0;
 let overlayRoot: HTMLDivElement | null = null;
@@ -442,7 +455,8 @@ export function openInPageFind() {
   // Pressing Find again from its own bar keeps what the first press found.
   if (typeof document !== "undefined" && !(active as Element | null)?.closest?.(".inpage-find-bar")) {
     restoreFocusEl = active as HTMLElement | null;
-    restoreEditor = captureHistoryEditorContext();
+    restoreEditor = holdEditorPlace();
+    watchUser();
   }
   batch(() => {
     state.setPaneId(notesPaneId(focusedPaneId()));
@@ -460,6 +474,9 @@ export function closeInPageFind(opts: { restoreFocus?: boolean } = {}) {
   const restoreFocus = opts.restoreFocus !== false;
   const target = restoreFocusEl, editor = restoreEditor;
   restoreFocusEl = restoreEditor = null;
+  const acted = userActed;
+  stopWatchingUser?.();
+  stopWatchingUser = undefined;
   batch(() => {
     setInPageFindOpen(false);
     state.setActiveIndex(-1);
@@ -473,9 +490,8 @@ export function closeInPageFind(opts: { restoreFocus?: boolean } = {}) {
   }
   queueMicrotask(() => {
     if (target?.isConnected) target.focus?.({ preventScroll: true });
-    // The editor was drawn again (or replaced): ask the block's open editor, whichever it is, for the same selection.
-    else if (editor && editingId() === editor.blockId) startEditing(editor.blockId,
-      { start: editor.selectionStart, end: editor.selectionEnd, direction: "forward", codeBodyStart: editor.codeBodyStart }, editor.owner, editor.surface);
+    // The editor was drawn again, or the user moved on: back to whichever editor is open now.
+    else editor?.(acted);
     setPreserveEditorBlur(false);
   });
 }

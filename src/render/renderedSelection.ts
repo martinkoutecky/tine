@@ -116,7 +116,8 @@ function codeCardOf(contentRef: Element, node: Node): { card: Element; own: bool
  *  span data (chips, macro hosts, parser fallback) returns null and the caller
  *  keeps the old end-of-block behaviour. */
 export function renderedClickOffset(contentRef: HTMLElement, raw: string, fmt: "md" | "org", e: MouseEvent): number | null {
-  const d = document as Document & { caretRangeFromPoint?: (x: number, y: number) => Range | null };
+  // The text's own window: a workspace window is another document.
+  const d = contentRef.ownerDocument as Document & { caretRangeFromPoint?: (x: number, y: number) => Range | null };
   // GH #489/#510: highlight.js has no inline spans. Find the clicked card's
   // parser-owned fence, then map its rendered body to visible-raw coordinates.
   const view = editorProjection(contentRef, raw, BUILTIN_HIDE, fmt);
