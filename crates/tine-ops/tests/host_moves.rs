@@ -218,7 +218,9 @@ fn a_kept_copy_with_a_title_is_the_page_it_is_kept_as() {
     assert!(f.host.quiesce_for_tests(Duration::from_secs(10)));
     for name in ["Project", "Project (kept copy)", "Custom"] {
         let graph = f.store.whole_graph().unwrap();
-        let files = graph.names().resolve(&tine_names::persisted_page(name));
+        let files = graph
+            .names()
+            .resolve(&tine_names::persisted(name, tine_names::PageKind::Page));
         assert_eq!(files.all_claimants().len(), 1, "{name}");
     }
 }
