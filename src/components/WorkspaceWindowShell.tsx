@@ -6,7 +6,7 @@ import { TabBar } from "../shell/navigationViews";
 import { FailureBoundary } from "./FailureBoundary";
 import { WindowOverlays } from "./WindowOverlays";
 import {
-  firstPaneId, layoutHasMultiplePanes, layoutRoot, paneRouter, visibleLayoutNode, routeTitle, current,
+  firstPaneId, layoutHasMultiplePanes, layoutRoot, paneRouter, routeTitle, current,
 } from "../navigation";
 import { dimInactiveBlocks, documentMode, openSwitcher, wideMode } from "../ui";
 import { WindowContext, windowById } from "../windowRealm";
@@ -67,7 +67,7 @@ export function WorkspaceWindowShell(props: { windowId: string }): JSX.Element {
             <div class="drawer-workspace">
               <PaneEdgeHighlights />
               <PaneSelectHint />
-              <PaneTree node={visibleLayoutNode(id)} path={[]} />
+              <PaneTree node={layoutRoot(id)} path={[]} />
             </div>
           </div>
         </div>

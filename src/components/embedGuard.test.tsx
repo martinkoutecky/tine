@@ -1,10 +1,10 @@
-// A cell selected in an embed keeps its commands exactly while the text that shows that embed stays (UI-SHEET-EMBED).
+// A cell selected in an embed keeps its commands exactly while the text that shows that embed stays and the embed is drawn (UI-SHEET-EMBED).
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { PaneTree } from "../App";
 import { RightSidebar } from "../shell/RightSidebar";
 import { applySidebarSession, setAllRightSidebarItemsCollapsed } from "../ui";
-import { visibleLayoutNode, resetPaneLayoutToSingle } from "../navigation/panes";
+import { layoutRoot, resetPaneLayoutToSingle } from "../navigation/panes";
 import { mainPaneRouter as main } from "../navigation/router";
 import { maybeEditorIn } from "../tests/editorDriver";
 import { installKeybindings } from "../actions/keybindings";
@@ -85,7 +85,7 @@ function open(page: (name: string) => ReturnType<typeof pageOf>, card: boolean):
   if (card) applySidebarSession({ right: true, items: [{ kind: "page", name: "Host", pageKind: "page" }] });
   const root = document.createElement("div");
   document.body.append(root);
-  releases.push(render(() => <><PaneTree node={visibleLayoutNode()} path={[]} /><RightSidebar /></>, root), () => root.remove());
+  releases.push(render(() => <><PaneTree node={layoutRoot()} path={[]} /><RightSidebar /></>, root), () => root.remove());
   return root;
 }
 
@@ -127,9 +127,11 @@ it.each(runs)("$label $mode", async ({ label, before, after, keep, mode }) => {
   const cell = cellIn(root);
   expect({ shown: !!cell, highlight: !!cell?.classList.contains("sheet-cell-selected"), active: !!cellSel() })
     .toEqual({ shown, highlight: shown && keep, active: keep });
-  expect(press()).toBe(keep);
+  // A collapsed card draws no cell, so no key acts on it.
+  const acts = keep && shown;
+  expect(press()).toBe(acts);
   await tick();
-  expect(node("cellAlpha")?.raw).toBe(keep ? "" : "F");
+  expect(node("cellAlpha")?.raw).toBe(acts ? "" : "F");
   if (node("cellBeta")) expect(node("cellBeta").raw).toBe("F");
 });
 

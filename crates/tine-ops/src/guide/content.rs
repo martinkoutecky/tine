@@ -978,6 +978,7 @@ mod search_guide_tests {
             "uses the column's spelling when it fits the row's format",
             "`Due Date` adds `due-date::` in Markdown or `:due-date:` in an Org property drawer",
             "The column still reads `Due Date`",
+            "A column named `id`, `collapsed`, `logseq.order-list-type` or `tine.*` only shows its value",
         ] {
             assert!(sheets.contains(text), "missing sheet Guide detail: {text}");
         }
