@@ -13,6 +13,7 @@ import { type FeedPage, type Node as StoreNode } from "../document/model";
 import { doc, setDoc } from "../document/model";
 import { closeContextMenu, openSheetContextMenu, setWorkflow } from "../ui";
 import { setToasts, toasts } from "../toasts";
+import { msg } from "../i18n";
 import { cellForBlockId, handleCellSelectionKey, resetCellSelectionForTests, setCellSel, startCellEditing } from "./selection";
 import { installBlockSelectionDrag } from "../actions/blockDrag";
 import type { RefGroup } from "../types";
@@ -1110,6 +1111,90 @@ describe("SheetBoard", () => {
     expect(walked).toEqual(["alphaBeta", "gamma", "none", "betaDeltaAlpha", "delta", "gammaBeta"]);
 
     dispose();
+  });
+
+  describe.each(["drag", "key"] as const)("a tag move by %s that would damage the card's text", (how) => {
+    const uuid = "6512a0f0-0000-4000-8000-000000000001";
+    // `from` / `to` are column headers; "(none)" is the untagged column.
+    function move(raw: string, from: string, to: string, peer = to === "(none)" ? "Peer" : `Peer #${to}`) {
+      loadTagBoard({ move: raw, peer });
+      const { root, dispose } = mount(() => <Block id="board" />);
+      const columns = [...root.querySelectorAll(".sheet-board-column:not(.sheet-board-add-tag-column) .sheet-board-header span:first-child")]
+        .map((header) => header.textContent);
+      const source = columns.indexOf(from), target = columns.indexOf(to);
+      expect(Math.abs(target - source)).toBe(1);
+      const card = root.querySelector<HTMLElement>(`[data-board-col="${source}"] [data-block-id="move"]`)!;
+      card.click();
+      const selected = cellSel();
+      if (how === "key") {
+        expect(handleCellSelectionKey(keydown(target > source ? "ArrowRight" : "ArrowLeft", { ctrlKey: true }))).toBe(true);
+      } else {
+        const previous = document.elementFromPoint;
+        const column = root.querySelector<HTMLElement>(`[data-board-col="${target}"]`)!;
+        document.elementFromPoint = () => column;
+        card.dispatchEvent(pointer("pointerdown", 0, 0));
+        window.dispatchEvent(pointer("pointermove", 12, 0));
+        window.dispatchEvent(pointer("pointerup", 12, 0));
+        document.elementFromPoint = previous;
+      }
+      return { root, dispose, source, selected };
+    }
+
+    it.each([
+      ["a property", "owner:: Alice", "(none)", "work"],
+      ["a property above the tag", "owner:: Alice\n#old", "old", "new"],
+      ["a date line", "SCHEDULED: <2026-12-24 Thu>", "(none)", "work"],
+      ["a CLOSED date line", "CLOSED: [2026-12-24 Thu]\n#old", "old", "new"],
+      ["a drawer", ":LOGBOOK:\nCLOCK: [2026-12-24 Thu 10:00:00]\n:END:", "(none)", "work"],
+      ["an empty line", "\nCall Bob", "(none)", "work"],
+      ["an empty line above the tag", "\n#old", "old", "(none)"],
+      ["a tag before what reads as an id", `#old id:: ${uuid}`, "old", "(none)"],
+      ["a tag before what reads as a property", "#old owner:: Alice", "old", "new"],
+      ["a tag before what reads as a task", "#old TODO call", "old", "(none)"],
+      ["a tag before what reads as a date", "#old SCHEDULED: <2026-12-24 Thu>", "old", "new"],
+      ["a tag before what reads as a rule", "#old ---", "old", "(none)"],
+      ["a tag before a code fence", "#old ```\nx\n```", "old", "(none)"],
+      ["a code fence", "```js\nx\n```", "(none)", "work"],
+      ["a table", "| a | b |\n|---|---|\n| 1 | 2 |", "(none)", "work"],
+      ["a rule", "---", "(none)", "work"],
+    ])("writes nothing and says so when the card starts with %s", (_, raw, from, to) => {
+      const { root, dispose, source, selected } = move(raw, from, to);
+      expect(doc.byId.move.raw).toBe(raw);
+      expect(toasts().map((toast) => toast.text)).toEqual([msg("sheet-tag-move-refused")]);
+      expect(root.querySelector(`[data-board-col="${source}"] [data-block-id="move"]`)).not.toBeNull();
+      expect(cellSel()).toEqual(selected);
+      dispose();
+    });
+
+    it.each([
+      ["Call #old Bob", "old", "new", "Call Bob #new"],
+      ["TODO [#A] Call #old, then\nowner:: Alice", "old", "new", "TODO [#A] Call, then #new\nowner:: Alice"],
+      ["#old\nCall Bob", "old", "new", "#new\nCall Bob"],
+      ["#old\nCall Bob", "old", "(none)", "\nCall Bob"],
+      ["SCHEDULED: <2026-12-24 Thu> Call #old", "old", "new", "SCHEDULED: <2026-12-24 Thu> Call #new"],
+      ["Call Bob", "(none)", "work", "Call Bob #work"],
+    ])("writes %j moved from %s to %s as before", (raw, from, to, expected) => {
+      const { dispose } = move(raw, from, to);
+      expect(doc.byId.move.raw).toBe(expected);
+      expect(toasts()).toEqual([]);
+      dispose();
+    });
+
+    it("moves between two columns that differ in capitals under the same rule", () => {
+      move("Call #old", "old", "Old").dispose();
+      expect(doc.byId.move.raw).toBe("Call #Old");
+      document.body.innerHTML = "";
+      move("owner:: Alice\n#old\nBody", "old", "Old").dispose();
+      expect(doc.byId.move.raw).toBe("owner:: Alice\n#old\nBody");
+      expect(toasts()).toHaveLength(1);
+    });
+
+    it("says so and writes nothing when the tag is only below the title", () => {
+      const { dispose } = move("Title\nbody #old", "old", "new");
+      expect(doc.byId.move.raw).toBe("Title\nbody #old");
+      expect(toasts()).toHaveLength(1);
+      dispose();
+    });
   });
 
   it("Ctrl+Arrow on a tag board rewrites the raw tag token", () => {

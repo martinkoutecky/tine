@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 ## [Unreleased]
 
 ### Fixed
+- On a board grouped by tags, dragging or keying a card to another column no longer puts the tag into a property, date or drawer line, a code fence or a rule, and no longer turns the words after a removed tag into a property, date or task. Such a card now stays where it is and Tine says so.
 - In a link to a page whose name holds a link, such as `[[Lorem [[Impsum]]]]`, clicking the inner name now opens that page and clicking the rest opens `Lorem [[Impsum]]`; neither opens a new page named with the outer brackets. The page's title links the inner name, and the doubled brackets are gone from the text ([#1052](https://github.com/martinkoutecky/tine/issues/1052)).
 - A click to the right of an emoji or inline code now puts the caret where you clicked, also where it used to jump to the end of the block ([#767](https://github.com/martinkoutecky/tine/issues/767)). Maximizing and restoring a pane keeps you editing, with the same selection and any word you are composing ([#1062](https://github.com/martinkoutecky/tine/issues/1062)). Down in a sheet title is no longer caught in the property lines below it.
 - Renaming a page to a name that holds a link, such as `Dolor [[Impsum]]`, now writes `[[Dolor [[Impsum]]]]` instead of `[[Dolor \[\[Impsum\]\]]]`, which Logseq reads as another page, and a rename now also follows `#[[Lorem [[Impsum]]]]` ([#1052](https://github.com/martinkoutecky/tine/issues/1052)).
