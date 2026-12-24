@@ -29,6 +29,7 @@ import { nativeTineLinks } from "./nativeTineLinks";
 import type { BlockDto as NativeBlock, ShareRecovery } from "./interface/ipc.gen";
 import type { PageDto, PageRead } from "./types";
 import { current as currentRouter } from "./navigation";
+import "./graph";
 
 beforeAll(initParser);
 
@@ -163,6 +164,57 @@ function share(id: string, text: string, extra: Partial<ShareInboxItem> = {}) {
 
 const shared = (text: string, raws = journal()) => raws.filter((raw) => raw.endsWith(`[[quick capture]]: ${text}`));
 const errorToasts = () => toasts().filter((toast) => toast.kind === "error");
+
+/** A graph with a daily template, whose day has no file yet. */
+function withDailyTemplate() {
+  setGraphMeta({ ...graphMeta()!, default_journal_template: "Daily" });
+  vi.spyOn(backend(), "graphBindingGeneration").mockReturnValue(1);
+  vi.spyOn(backend(), "listTemplates").mockResolvedValue([{ name: "Daily", page: "Templates", kind: "page",
+    blocks: [{ id: "", raw: "## Today", collapsed: false, children: [] }] }]);
+}
+
+it("two shares before the day exists give one template and both texts in order", async () => {
+  withDailyTemplate();
+  share("a", "first");
+  share("b", "second");
+  await ingestShares();
+  expect(journal()).toHaveLength(3);
+  expect(journal()[0]).toBe("## Today");
+  expect(shared("first", [journal()[1]])).toHaveLength(1);
+  expect(shared("second", [journal()[2]])).toHaveLength(1);
+  expect(inbox.size).toBe(0);
+});
+
+it("a kill between the template and the shared text loses and doubles neither", async () => {
+  withDailyTemplate();
+  saveFails = false;
+  const prepare = recovery.prepare;
+  recovery.prepare = async (id, prepared) => {
+    if (prepared.armed) throw new Error("killed after the template");
+    await prepare(id, prepared);
+  };
+  share("a", "kept");
+  await ingestShares();
+  expect(journal()).toEqual(["## Today"]);
+  expect(inbox.size).toBe(1);
+  recovery.prepare = prepare;
+  await restart();
+  withDailyTemplate();
+  await ingestShares();
+  expect(journal()).toHaveLength(2);
+  expect(shared("kept")).toHaveLength(1);
+  expect(inbox.size).toBe(0);
+});
+
+it("a share that belongs to an earlier day gets no template", async () => {
+  withDailyTemplate();
+  const ordinal = 20200102;
+  const earlier = journalTitle(localDateFromDayKey(ordinal));
+  share("old", "late", { prepared: { day: earlier, graph: "/g", ordinal, markdown: "- late", assets: [], armed: null, written: false } });
+  await ingestShares();
+  expect(journal(earlier)).toEqual(["late"]);
+  expect(journal()).toEqual([]);
+});
 
 it.each(["unavailable", "unreadable", "rejected"] as const)("day_at_retry after a %s first read", async failure => {
   vi.useFakeTimers({ toFake: ["Date"] });

@@ -238,6 +238,7 @@ export interface MessageArgs {
   "command-go-search-pages": {};
   "command-go-search-selection": {};
   "command-go-search-tab": {};
+  "command-go-today": {};
   "command-graph-export-html": {};
   "command-guide-open": {};
   "command-page-export-pdf": {};

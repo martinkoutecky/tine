@@ -16,6 +16,7 @@ command-ui-toggle-devtools = Toggle developer tools
 command-ui-toggle-custom-css = Toggle custom CSS (safe mode, this session)
 command-ui-toggle-embed-breadcrumbs = Toggle embed breadcrumbs
 command-go-journals = Go to journals
+command-go-today = Go to today's journal
 command-go-home = Go to home page
 command-go-journal-next = Go to next journal day
 command-go-journal-prev = Go to previous journal day

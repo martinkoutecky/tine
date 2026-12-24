@@ -990,6 +990,13 @@ describe("tag-page table", () => {
     await vi.waitFor(() => expect(root.textContent).toContain("Tagged row"));
     expect(root.textContent).toContain("Martin");
 
+    // Midnight passes while the row is being saved: the caret still goes to the row.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const submit = backend().pageSubmit.bind(backend());
+    vi.spyOn(backend(), "pageSubmit").mockImplementation(async (...args) => {
+      vi.setSystemTime(Date.now() + 86_400_000);
+      return submit(...args);
+    });
     (root.querySelector(".sheet-add-row-ghost") as HTMLButtonElement).click();
     await flushMicrotasks();
     await flushMicrotasks();
@@ -998,6 +1005,8 @@ describe("tag-page table", () => {
     const newId = today.roots[today.roots.length - 1];
     expect(doc.byId[newId].raw).toMatch(/^#Tag\s*$/);
     await vi.waitFor(() => expect(editingId()).toBe(newId));
+
+    vi.useRealTimers();
 
     dispose();
   });
