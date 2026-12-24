@@ -74,7 +74,7 @@ fn create_page(store: &Store, writer: &HostWriter, name: &str) {
     let id = store
         .whole_graph()
         .unwrap()
-        .resolve(&tine_names::persisted_page(name))
+        .resolve(&tine_names::persisted(name, tine_names::PageKind::Page))
         .proposal()
         .unwrap_or_else(|| panic!("{name} should resolve as absent"))
         .path()
@@ -156,9 +156,9 @@ fn creates_and_a_favourite_toggle_list_and_open_no_other_page() {
     let view = store.whole_graph().unwrap();
     let existing = |name: &str, journal: bool| {
         let address = if journal {
-            tine_names::persisted_journal(name)
+            tine_names::persisted(name, tine_names::PageKind::Journal)
         } else {
-            tine_names::persisted_page(name)
+            tine_names::persisted(name, tine_names::PageKind::Page)
         };
         let target = view.resolve(&address);
         let id = target
@@ -222,10 +222,10 @@ fn an_outside_favourite_edit_rescans_nothing_but_a_hidden_edit_does() {
     );
     let view = store.whole_graph().unwrap();
     assert!(view
-        .resolve(&tine_names::persisted_page("Name 0"))
+        .resolve(&tine_names::persisted("Name 0", tine_names::PageKind::Page))
         .is_absent());
     assert!(view
-        .resolve(&tine_names::persisted_page("Name 1"))
+        .resolve(&tine_names::persisted("Name 1", tine_names::PageKind::Page))
         .is_existing());
     store.close();
     let _ = fs::remove_dir_all(root);

@@ -660,7 +660,7 @@ fn a_contested_name_offers_its_claiming_files() {
 
 fn resolved_name(store: &Store, name: &str) -> String {
     let graph = store.whole_graph().unwrap();
-    let target = graph.resolve(&tine_names::persisted_page(name));
+    let target = graph.resolve(&tine_names::persisted(name, PageKind::Page));
     let id = target
         .file()
         .unwrap_or_else(|| panic!("{name} resolves to {target:?}"));
@@ -1294,7 +1294,7 @@ fn every_surviving_link_that_opens_another_page_is_listed() {
 /// The file and name `spelling` opens; a name no file claims or declares
 /// opens its page with no file, shown by the name.
 fn page_at(graph: &tine_store::WholeGraph, spelling: &str) -> (String, String) {
-    let target = graph.resolve(&tine_names::persisted_page(spelling));
+    let target = graph.resolve(&tine_names::persisted(spelling, PageKind::Page));
     let Some(id) = target.file().cloned() else {
         return (String::new(), spelling.to_owned());
     };

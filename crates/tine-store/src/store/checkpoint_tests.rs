@@ -186,7 +186,10 @@ fn short_year_day_claims_from_format_44_are_rebuilt() {
     let legacy_view = legacy.view(crate::Purpose::Lookup).unwrap();
     assert_eq!(
         legacy_view
-            .resolve(&tine_names::persisted_journal("26-11-02"))
+            .resolve(&tine_names::persisted(
+                "26-11-02",
+                tine_names::PageKind::Journal
+            ))
             .claimant()
             .map(PageId::as_str),
         Some("journals/26_11_02.md")
@@ -215,10 +218,7 @@ fn short_year_day_claims_from_format_44_are_rebuilt() {
         }
         for (rel, text, kind, name) in files {
             let id = PageId::from(rel);
-            let address = match kind {
-                PageKind::Page => tine_names::persisted_page(name),
-                PageKind::Journal => tine_names::persisted_journal(name),
-            };
+            let address = tine_names::persisted(name, kind);
             assert_eq!(view.resolve(&address).claimant(), Some(&id), "{rel}");
             let read = store.page(&id).unwrap();
             assert_eq!(
@@ -316,7 +316,7 @@ fn format_47_checkpoint_is_rebuilt_for_first_root_title_and_file_links() {
         "format 47 checkpoint must rebuild"
     );
     assert_eq!(
-        view.resolve(&tine_names::persisted_page("Foo"))
+        view.resolve(&tine_names::persisted("Foo", tine_names::PageKind::Page))
             .claimant()
             .map(PageId::as_str),
         Some("pages/bar.md")
@@ -582,7 +582,7 @@ fn old_file_name_decoder_checkpoints_are_rebuilt() {
     assert_eq!(load_outcome(&store), "format");
     assert!(parse_passes(&store) > 0, "old derived state must rebuild");
     for (name, path) in [("lead", "pages/___lead.md"), ("%E9", "pages/%E9.md")] {
-        let resolved = graph.resolve(&tine_names::persisted_page(name));
+        let resolved = graph.resolve(&tine_names::persisted(name, tine_names::PageKind::Page));
         let id = resolved
             .claimant()
             .unwrap_or_else(|| panic!("{name} does not name {path}"));

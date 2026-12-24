@@ -295,7 +295,7 @@ fn alias_dialog(
         unreachable!("the alias dialog answers O3's alias-held refusal only");
     };
     let owners = graph
-        .resolve(&tine_names::persisted_page(new))
+        .resolve(&tine_names::persisted(new, tine_names::PageKind::Page))
         .alias_owners()
         .to_vec();
     let source_id = if expected_path.is_some_and(|p| p.trim().is_empty()) {
@@ -459,9 +459,10 @@ fn day_move(
     let same_day = days
         .parse_written(new)
         .is_some_and(|day| days.parse_written(old) == Some(day));
-    let Some(day_id) = existing(graph.resolve(&tine_names::persisted_journal(old)))
-        .into_iter()
-        .find(|id| expected_path.is_none_or(|path| id.as_str() == path))
+    let Some(day_id) =
+        existing(graph.resolve(&tine_names::persisted(old, tine_names::PageKind::Journal)))
+            .into_iter()
+            .find(|id| expected_path.is_none_or(|path| id.as_str() == path))
     else {
         return Ok(refused(reason));
     };
@@ -472,7 +473,7 @@ fn day_move(
     let mut release = None;
     let mut retargeted = None;
     let mut path = None;
-    let resolved_new = graph.resolve(&tine_names::persisted_page(new));
+    let resolved_new = graph.resolve(&tine_names::persisted(new, tine_names::PageKind::Page));
     let into = if let Some(id) = resolved_new.claimant() {
         let others = resolved_new.alternates();
         if !others.is_empty() {
@@ -562,7 +563,7 @@ fn day_move(
 /// opens now. Cost: one name resolution.
 fn contested(graph: &tine_store::WholeGraph, name: String, files: Vec<String>) -> RenameOffer {
     let opens = graph
-        .resolve(&tine_names::persisted_page(&name))
+        .resolve(&tine_names::persisted(&name, tine_names::PageKind::Page))
         .claimant()
         .map(|id| id.as_str().to_owned());
     let reason = RenameBlocked::Contested {

@@ -276,9 +276,9 @@ fn view_image(view: &tine_store::WholeGraph) -> String {
             out.push_str(&format!(
                 "resolve {name:?} {journal} {}\n",
                 resolved(view.resolve(&if journal {
-                    tine_names::persisted_journal(name)
+                    tine_names::persisted(name, tine_names::PageKind::Journal)
                 } else {
-                    tine_names::persisted_page(name)
+                    tine_names::persisted(name, tine_names::PageKind::Page)
                 }))
             ));
         }
@@ -1222,7 +1222,10 @@ fn a_duplicate_day_stray_is_indexed_as_a_cold_build_does() {
                 live.store
                     .whole_graph()
                     .unwrap()
-                    .resolve(&tine_names::persisted_journal(&title))
+                    .resolve(&tine_names::persisted(
+                        &title,
+                        tine_names::PageKind::Journal
+                    ))
                     .alternates()
                     .len(),
                 1,
@@ -1304,7 +1307,8 @@ fn a_journal_claimant_is_promoted_after_arrival_removal_and_held_reload() {
 fn a_twin_claimed_name_keeps_its_icon_across_a_config_reload() {
     let image = |store: &Store| {
         let view = store.whole_graph().unwrap();
-        let canonical = resolved(view.resolve(&tine_names::persisted_page("Delta")));
+        let canonical =
+            resolved(view.resolve(&tine_names::persisted("Delta", tine_names::PageKind::Page)));
         format!("{canonical} {:?}", view.page_icons(&["Delta".to_owned()]))
     };
     for watch in [tine_store::WatchMode::Notify, tine_store::WatchMode::Poll] {
@@ -1364,7 +1368,7 @@ fn a_twin_icon_uses_path_precedence_and_preserves_an_absent_icon() {
         let store = Store::open(temp.path(), Default::default()).unwrap().0;
         let view = store.whole_graph().unwrap();
         {
-            let target = view.resolve(&tine_names::persisted_page("Delta"));
+            let target = view.resolve(&tine_names::persisted("Delta", tine_names::PageKind::Page));
             assert_eq!(target.claimant().map(PageId::as_str), Some("pages/AAA.md"));
             assert_eq!(target.alternates().len(), 1);
         }

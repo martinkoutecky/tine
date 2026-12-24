@@ -1407,7 +1407,7 @@ fn merge_keeps_bodies_and_mixed_line_endings_verbatim() {
                 }
                 let graph = store.whole_graph().unwrap();
                 let id = graph
-                    .resolve(&tine_names::persisted_page("dst"))
+                    .resolve(&tine_names::persisted("dst", PageKind::Page))
                     .claimant()
                     .expect("missing survivor")
                     .clone();
@@ -1442,7 +1442,7 @@ fn merge_empty_survivor_keeps_its_name_and_org_directives_are_nested() {
                 "dst"
             );
             let graph = store.whole_graph().unwrap();
-            assert!((graph.resolve(&tine_names::persisted_page("dst"))).is_existing());
+            assert!((graph.resolve(&tine_names::persisted("dst", PageKind::Page))).is_existing());
             if org {
                 assert!(
                     text.contains("#+BEGIN_QUOTE\n#+TITLE: src\n#+END_QUOTE"),
@@ -1569,7 +1569,7 @@ fn alias_union_uses_exact_spelling_and_protects_non_native_remainders() {
                 );
                 let graph = store.whole_graph().unwrap();
                 let id = graph
-                    .resolve(&tine_names::persisted_page("dst"))
+                    .resolve(&tine_names::persisted("dst", PageKind::Page))
                     .claimant()
                     .unwrap()
                     .clone();
@@ -1605,7 +1605,7 @@ fn org_quote_preserves_clashing_property_reference_occurrences() {
             assert!(text.contains("#+BEGIN_QUOTE\n#+tags: [[x]]\n#+CATEGORY: source\n#+END_QUOTE"));
             let graph = store.whole_graph().unwrap();
             let id = graph
-                .resolve(&tine_names::persisted_page("dst"))
+                .resolve(&tine_names::persisted("dst", PageKind::Page))
                 .claimant()
                 .unwrap()
                 .clone();
@@ -1724,7 +1724,7 @@ fn first_root_headers_and_source_heading_style_are_realized_from_original_bytes(
                 .into_iter()
                 .filter(|a| *a != "Kept" || target.contains("Kept"))
             {
-                assert!((graph.resolve(&tine_names::persisted_page(alias))).is_alias());
+                assert!((graph.resolve(&tine_names::persisted(alias, PageKind::Page))).is_alias());
             }
             assert!(proof.origins.iter().all(|o| !o.is_empty()));
         });

@@ -403,7 +403,7 @@ fn reference_literal_search(
     if limit == 0 || query.is_empty() {
         return Vec::new();
     }
-    let query = canonical_fold(query);
+    let query = fold(query, true);
     let fragments: Vec<&str> = query.split_whitespace().collect();
     if fragments.is_empty() {
         return Vec::new();
@@ -636,7 +636,7 @@ fn canonical_unicode_matches_pages_aliases_blocks_and_original_utf16_spans() {
     let block_plan = QueryPlan::block_search("Résumé", 8);
     let block_pred = &block_plan.branches[0].predicate;
     let original = "🧠 Re\u{301}sume\u{301}";
-    let folded = canonical_fold(original);
+    let folded = fold(original, true);
     assert!(eval_expr_fast(
         &block_plan,
         block_pred,

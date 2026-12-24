@@ -40,13 +40,13 @@ fn a_cold_load_lists_the_page_an_index_stage_panics_on() {
         assert_rest_of_graph_answers(&store, &tag, fillers + 1);
         assert!(
             store
-                .page_named(&tine_names::persisted_page("Bad"))
+                .page_named(&tine_names::persisted("Bad", tine_names::PageKind::Page))
                 .unwrap()
                 .is_some(),
             "{tag}: the page keeps its name and opens"
         );
         let good = store
-            .page_named(&tine_names::persisted_page("Good"))
+            .page_named(&tine_names::persisted("Good", tine_names::PageKind::Page))
             .unwrap()
             .unwrap();
         assert!(edit_good(&store, &good).is_ok(), "{tag}");
@@ -108,7 +108,7 @@ fn a_settings_rescan_keeps_the_graph_with_a_contained_page() {
     }
     assert!(!probes::writer_is_poisoned(&store));
     let good = store
-        .page_named(&tine_names::persisted_page("Good"))
+        .page_named(&tine_names::persisted("Good", tine_names::PageKind::Page))
         .unwrap()
         .unwrap();
     assert!(edit_good(&store, &good).is_ok());
@@ -548,7 +548,7 @@ fn an_own_create_a_capture_missed_is_named_after_refresh() {
             (store
                 .whole_graph()
                 .unwrap()
-                .resolve(&tine_names::persisted_page("Fresh")))
+                .resolve(&tine_names::persisted("Fresh", tine_names::PageKind::Page)))
             .is_existing(),
             "{tag}"
         );

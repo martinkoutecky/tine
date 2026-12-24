@@ -61,7 +61,7 @@ fn direct_read_classifies_by_published_path() {
     assert!(matches!(change.inventory_delta(), (true, None)));
     let named = |name| {
         store
-            .page_named(&tine_names::persisted_page(name))
+            .page_named(&tine_names::persisted(name, PageKind::Page))
             .unwrap()
             .map(|read| read.id)
     };
@@ -245,7 +245,7 @@ fn a_config_and_page_batch_publishes_one_current_view() {
     assert!(changes.try_recv().unwrap().is_none());
     assert_indexed(&store, "A", "same batch [[Target]]");
     let graph = store.whole_graph().unwrap();
-    assert!((graph.resolve(&tine_names::persisted_page("B"))).is_absent());
+    assert!((graph.resolve(&tine_names::persisted("B", PageKind::Page))).is_absent());
     assert_eq!(graph.explicit_referrers(&["Target".into()]).len(), 1);
     core.reconcile(None, true, false, DiffTrigger::Test)
         .unwrap();

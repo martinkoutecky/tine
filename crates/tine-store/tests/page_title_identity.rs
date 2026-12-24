@@ -65,7 +65,7 @@ fn normalization_alias_opens_only_the_listed_disk_spelling() {
     let read = store.page(&PageId::from(alias)).unwrap();
     assert_eq!(read.id.as_str(), listed);
     let view = store.whole_graph().unwrap();
-    let resolved = view.resolve(&tine_names::persisted_page("café"));
+    let resolved = view.resolve(&tine_names::persisted("café", tine_names::PageKind::Page));
     let id = resolved.claimant().expect("the listed page must resolve");
     assert_eq!(id.as_str(), listed);
     assert!(
@@ -92,7 +92,10 @@ fn nonportable_graph_text_path_is_outside_page_scope() {
     assert!(store
         .whole_graph()
         .unwrap()
-        .resolve(&tine_names::persisted_page("Unsafe path"))
+        .resolve(&tine_names::persisted(
+            "Unsafe path",
+            tine_names::PageKind::Page
+        ))
         .is_absent());
     drop(store);
     fs::remove_dir_all(root).unwrap();
@@ -120,10 +123,16 @@ fn title_property_owns_page_name_through_store() {
     assert!(store
         .whole_graph()
         .unwrap()
-        .resolve(&tine_names::persisted_page("Effective"))
+        .resolve(&tine_names::persisted(
+            "Effective",
+            tine_names::PageKind::Page
+        ))
         .is_existing());
     let page = store
-        .page_named(&tine_names::persisted_page("Effective"))
+        .page_named(&tine_names::persisted(
+            "Effective",
+            tine_names::PageKind::Page,
+        ))
         .unwrap()
         .unwrap();
     assert_eq!(page.doc.name, "Effective");
@@ -144,12 +153,18 @@ fn title_property_owns_page_name_through_store() {
     assert!(store
         .whole_graph()
         .unwrap()
-        .resolve(&tine_names::persisted_page("Renamed"))
+        .resolve(&tine_names::persisted(
+            "Renamed",
+            tine_names::PageKind::Page
+        ))
         .is_existing());
     assert!(store
         .whole_graph()
         .unwrap()
-        .resolve(&tine_names::persisted_page("Effective"))
+        .resolve(&tine_names::persisted(
+            "Effective",
+            tine_names::PageKind::Page
+        ))
         .is_absent());
     assert!(store
         .whole_graph()
@@ -159,7 +174,10 @@ fn title_property_owns_page_name_through_store() {
         .iter()
         .any(|group| group.page == "Referrer"));
     let mut renamed = store
-        .page_named(&tine_names::persisted_page("Renamed"))
+        .page_named(&tine_names::persisted(
+            "Renamed",
+            tine_names::PageKind::Page,
+        ))
         .unwrap()
         .unwrap();
     assert_eq!(renamed.doc.name, "Renamed");
@@ -175,12 +193,15 @@ fn title_property_owns_page_name_through_store() {
     assert!(store
         .whole_graph()
         .unwrap()
-        .resolve(&tine_names::persisted_page("Saved"))
+        .resolve(&tine_names::persisted("Saved", tine_names::PageKind::Page))
         .is_existing());
     assert!(store
         .whole_graph()
         .unwrap()
-        .resolve(&tine_names::persisted_page("Renamed"))
+        .resolve(&tine_names::persisted(
+            "Renamed",
+            tine_names::PageKind::Page
+        ))
         .is_absent());
     assert!(store
         .whole_graph()
@@ -219,17 +240,26 @@ fn ordinary_page_outside_standard_directories_is_discoverable() {
     assert!(store
         .whole_graph()
         .unwrap()
-        .resolve(&tine_names::persisted_page("Archived"))
+        .resolve(&tine_names::persisted(
+            "Archived",
+            tine_names::PageKind::Page
+        ))
         .is_existing());
     let mut page = store
-        .page_named(&tine_names::persisted_page("Archived"))
+        .page_named(&tine_names::persisted(
+            "Archived",
+            tine_names::PageKind::Page,
+        ))
         .unwrap()
         .unwrap();
     assert_eq!(page.id.as_str(), "archive/Physical.md");
     assert!(store
         .whole_graph()
         .unwrap()
-        .resolve(&tine_names::persisted_page("Excluded"))
+        .resolve(&tine_names::persisted(
+            "Excluded",
+            tine_names::PageKind::Page
+        ))
         .is_absent());
     page.doc.blocks[0].raw = "edited".into();
     host_writer
@@ -256,22 +286,31 @@ fn ordinary_page_outside_standard_directories_is_discoverable() {
     assert!(store
         .whole_graph()
         .unwrap()
-        .resolve(&tine_names::persisted_page("Later"))
+        .resolve(&tine_names::persisted("Later", tine_names::PageKind::Page))
         .is_existing());
     assert!(store
         .whole_graph()
         .unwrap()
-        .resolve(&tine_names::persisted_page("Markdown"))
+        .resolve(&tine_names::persisted(
+            "Markdown",
+            tine_names::PageKind::Page
+        ))
         .is_existing());
     assert!(store
         .whole_graph()
         .unwrap()
-        .resolve(&tine_names::persisted_page("Org title"))
+        .resolve(&tine_names::persisted(
+            "Org title",
+            tine_names::PageKind::Page
+        ))
         .is_existing());
     assert!(store
         .whole_graph()
         .unwrap()
-        .resolve(&tine_names::persisted_page("Top Level"))
+        .resolve(&tine_names::persisted(
+            "Top Level",
+            tine_names::PageKind::Page
+        ))
         .is_existing());
     drop(store);
     fs::remove_dir_all(root).unwrap();
@@ -289,7 +328,7 @@ fn the_first_path_wins_even_when_its_claim_comes_from_a_title() {
     let id = store
         .whole_graph()
         .unwrap()
-        .resolve(&tine_names::persisted_page("Z"))
+        .resolve(&tine_names::persisted("Z", tine_names::PageKind::Page))
         .claimant()
         .expect("Z must resolve")
         .clone();
@@ -317,14 +356,17 @@ fn safe_new_filename_and_legacy_existing_path_keep_master_bytes() {
     let id = store
         .whole_graph()
         .unwrap()
-        .resolve(&tine_names::persisted_page(title))
+        .resolve(&tine_names::persisted(title, tine_names::PageKind::Page))
         .proposal()
         .expect("new page expected")
         .path()
         .clone();
     assert_eq!(id.as_str(), "pages/2026-07-23_18%3A01%3A20.md");
     let mut doc = store
-        .page_named(&tine_names::persisted_page("Template"))
+        .page_named(&tine_names::persisted(
+            "Template",
+            tine_names::PageKind::Page,
+        ))
         .unwrap()
         .unwrap()
         .doc;
@@ -339,7 +381,7 @@ fn safe_new_filename_and_legacy_existing_path_keep_master_bytes() {
     let store = std::sync::Arc::new(store);
     let host_writer = crate::test_host_writer::HostWriter::start(&store);
     let mut reopened = store
-        .page_named(&tine_names::persisted_page(title))
+        .page_named(&tine_names::persisted(title, tine_names::PageKind::Page))
         .unwrap()
         .unwrap();
     assert_eq!(reopened.id, id);
@@ -362,7 +404,7 @@ fn safe_new_filename_and_legacy_existing_path_keep_master_bytes() {
     let host_writer = crate::test_host_writer::HostWriter::start(&store);
     assert_eq!(
         store
-            .page_named(&tine_names::persisted_page(title))
+            .page_named(&tine_names::persisted(title, tine_names::PageKind::Page))
             .unwrap()
             .unwrap()
             .doc
@@ -371,7 +413,10 @@ fn safe_new_filename_and_legacy_existing_path_keep_master_bytes() {
         "edited and durable"
     );
     let legacy = store
-        .page_named(&tine_names::persisted_page("Release 1.0"))
+        .page_named(&tine_names::persisted(
+            "Release 1.0",
+            tine_names::PageKind::Page,
+        ))
         .unwrap()
         .unwrap();
     assert_eq!(legacy.id.as_str(), "pages/Release 1.0.md");
@@ -422,15 +467,24 @@ fn page_name_agrees_with_the_outline_preamble() {
     let store = Store::open(&root, Default::default()).unwrap().0;
     let graph = store.whole_graph().unwrap();
     assert!(graph
-        .resolve(&tine_names::persisted_page("Physical"))
+        .resolve(&tine_names::persisted(
+            "Physical",
+            tine_names::PageKind::Page
+        ))
         .is_existing());
     assert!(graph
-        .resolve(&tine_names::persisted_page("Not The Page"))
+        .resolve(&tine_names::persisted(
+            "Not The Page",
+            tine_names::PageKind::Page
+        ))
         .is_absent());
     // Opening text (the fence) before the property node makes it opening
     // text: no title (named difference; OG reads it; REG-CM-HEADER-TEXT-HIDDEN).
     assert!(graph
-        .resolve(&tine_names::persisted_page("Fenced Title"))
+        .resolve(&tine_names::persisted(
+            "Fenced Title",
+            tine_names::PageKind::Page
+        ))
         .is_absent());
     let heading = store.page(&PageId::from("pages/Physical.md")).unwrap();
     assert_eq!(heading.doc.name, "Physical");
@@ -509,7 +563,7 @@ fn file_names_with_malformed_escapes_and_empty_namespace_parts_get_ogs_name() {
             let read = store.page(&id).unwrap();
             assert_eq!(read.doc.name, want, "{stem}.md ({config:?})");
             let found = graph
-                .resolve(&tine_names::persisted_page(want))
+                .resolve(&tine_names::persisted(want, tine_names::PageKind::Page))
                 .claimant()
                 .unwrap_or_else(|| panic!("{want:?} does not resolve to {stem}.md ({config:?})"))
                 .clone();
@@ -518,7 +572,10 @@ fn file_names_with_malformed_escapes_and_empty_namespace_parts_get_ogs_name() {
         // Creating such a page: the proposed file reads back as that page.
         for name in ["%E9", "bad%E9", "lead", "50%25 of 100%"] {
             let id = graph
-                .resolve(&tine_names::persisted_page(&format!("{name} new")))
+                .resolve(&tine_names::persisted(
+                    &format!("{name} new"),
+                    tine_names::PageKind::Page,
+                ))
                 .proposal()
                 .unwrap_or_else(|| panic!("{name} new exists"))
                 .path()

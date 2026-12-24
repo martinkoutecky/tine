@@ -231,10 +231,7 @@ fn run_graph_search_after_scope(
     let within = scope.map(|scope| match scope.path {
         Some(path) => PageId::from(path),
         None => {
-            let addr = match scope.kind {
-                PageKind::Page => tine_names::persisted_page(&scope.name),
-                PageKind::Journal => tine_names::persisted_journal(&scope.name),
-            };
+            let addr = tine_names::persisted(&scope.name, scope.kind);
             view.resolve(&addr)
                 .file_or_proposed_path()
                 .cloned()

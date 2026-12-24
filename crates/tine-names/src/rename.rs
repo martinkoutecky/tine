@@ -9,7 +9,7 @@ use tine_base::key_fold::page_key;
 use tine_base::property_key::fold_property_key;
 use tine_config::date::JournalFormat;
 
-use crate::identity::{ancestors, persisted_page, PageId};
+use crate::identity::{ancestors, persisted, PageId, PageKind};
 use crate::link::FileLink;
 use crate::target::Inventory;
 
@@ -217,7 +217,9 @@ pub fn select_source(
     old: &str,
     expected_path: Option<&str>,
 ) -> Result<Option<PageId>, crate::target::Refusal> {
-    let ids = inventory.resolve(&persisted_page(old)).all_claimants();
+    let ids = inventory
+        .resolve(&persisted(old, PageKind::Page))
+        .all_claimants();
     crate::target::validate_claimants(&ids, expected_path)?;
     Ok(ids.into_iter().next())
 }

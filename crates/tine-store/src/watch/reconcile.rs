@@ -1214,7 +1214,7 @@ mod tests {
         }
         let view = store.whole_graph().unwrap();
         assert!(
-            (view.resolve(&tine_names::persisted_page("P0"))).is_existing(),
+            (view.resolve(&tine_names::persisted("P0", PageKind::Page))).is_existing(),
             "a failed file observation must retain its last good page"
         );
         assert!(view
@@ -1552,7 +1552,7 @@ mod tests {
         assert!((store
             .whole_graph()
             .unwrap()
-            .resolve(&tine_names::persisted_page("P2")))
+            .resolve(&tine_names::persisted("P2", PageKind::Page)))
         .is_absent());
         store.close();
     }

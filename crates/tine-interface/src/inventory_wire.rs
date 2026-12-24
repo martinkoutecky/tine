@@ -55,11 +55,7 @@ pub fn resolve_name(view: &WholeGraph, name: &str, journal: bool) -> ResolvedWir
 /// The address a routed name of a kind asks: the request the view resolves
 /// and the store's pre-view listing probes.
 pub fn page_address(name: &str, journal: bool) -> tine_names::Address<'_> {
-    if journal {
-        tine_names::persisted_journal(name)
-    } else {
-        tine_names::persisted_page(name)
-    }
+    tine_names::persisted(name, tine_names::PageKind::from_journal(journal))
 }
 
 #[derive(Clone, Debug, Serialize)]

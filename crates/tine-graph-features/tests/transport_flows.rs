@@ -35,7 +35,7 @@ fn journal_template_save_matches_master_bytes() {
     let id = store
         .whole_graph()
         .unwrap()
-        .resolve(&tine_names::persisted_journal(name))
+        .resolve(&tine_names::persisted(name, tine_names::PageKind::Journal))
         .proposal()
         .expect("expected absent journal")
         .path()
@@ -75,7 +75,7 @@ fn journal_template_save_matches_master_bytes() {
     drop(store);
     let reopened = fixture.store();
     let loaded = reopened
-        .page_named(&tine_names::persisted_journal(name))
+        .page_named(&tine_names::persisted(name, tine_names::PageKind::Journal))
         .unwrap()
         .expect("templated journal survives reopening");
     assert_eq!(
@@ -108,12 +108,18 @@ fn page_resolution_and_force_save_preserve_the_live_revision_guard() {
     let fixture = Fixture::new();
     let store = fixture.store();
     let alias = store
-        .page_named(&tine_names::persisted_page("Shortcut"))
+        .page_named(&tine_names::persisted(
+            "Shortcut",
+            tine_names::PageKind::Page,
+        ))
         .unwrap()
         .unwrap();
     assert_eq!(alias.id, PageId::from("pages/Note.md"));
     assert!(store
-        .page_named(&tine_names::persisted_page("Missing"))
+        .page_named(&tine_names::persisted(
+            "Missing",
+            tine_names::PageKind::Page
+        ))
         .unwrap()
         .is_none());
 

@@ -43,7 +43,8 @@ fn a_date_named_pages_file_is_the_day_unless_a_journal_holds_it_in_cold_and_read
             } else {
                 format!("pages/{filename}")
             };
-            let early = store.page_named(&tine_names::persisted_journal(name));
+            let early =
+                store.page_named(&tine_names::persisted(name, tine_names::PageKind::Journal));
             std::fs::remove_file(pause).unwrap();
             assert_eq!(
                 early
@@ -54,12 +55,12 @@ fn a_date_named_pages_file_is_the_day_unless_a_journal_holds_it_in_cold_and_read
             );
             let view = store.whole_graph().unwrap();
             assert_eq!(
-                view.resolve(&tine_names::persisted_journal(name))
+                view.resolve(&tine_names::persisted(name, tine_names::PageKind::Journal))
                     .claimant(),
                 Some(&PageId::from(expected.clone()))
             );
             let read = store
-                .page_named(&tine_names::persisted_journal(name))
+                .page_named(&tine_names::persisted(name, tine_names::PageKind::Journal))
                 .unwrap()
                 .unwrap();
             assert_eq!(read.id, PageId::from(expected.clone()));
@@ -67,14 +68,21 @@ fn a_date_named_pages_file_is_the_day_unless_a_journal_holds_it_in_cold_and_read
             // A date names no ordinary page (CM-DATE): a page lookup of it
             // opens the same day.
             assert_eq!(
-                view.resolve(&tine_names::persisted_page(name)).claimant(),
+                view.resolve(&tine_names::persisted(name, tine_names::PageKind::Page))
+                    .claimant(),
                 Some(&PageId::from(expected.clone()))
             );
             assert!(view
-                .resolve(&tine_names::persisted_journal("Oct 27th, 2026"))
+                .resolve(&tine_names::persisted(
+                    "Oct 27th, 2026",
+                    tine_names::PageKind::Journal
+                ))
                 .is_alias());
             assert!(view
-                .resolve(&tine_names::persisted_page("Oct 27th, 2026"))
+                .resolve(&tine_names::persisted(
+                    "Oct 27th, 2026",
+                    tine_names::PageKind::Page
+                ))
                 .is_alias());
             store.close();
         }
@@ -92,7 +100,7 @@ fn day_opens(root: &std::path::Path, names: &[&str]) -> Vec<(String, String, Str
         .iter()
         .map(|name| {
             match store
-                .page_named(&tine_names::persisted_journal(name))
+                .page_named(&tine_names::persisted(name, tine_names::PageKind::Journal))
                 .unwrap()
             {
                 Some(read) => read.id.as_str().to_owned(),
@@ -106,7 +114,7 @@ fn day_opens(root: &std::path::Path, names: &[&str]) -> Vec<(String, String, Str
         .iter()
         .zip(cold)
         .map(|(name, cold)| {
-            let target = view.resolve(&tine_names::persisted_journal(name));
+            let target = view.resolve(&tine_names::persisted(name, tine_names::PageKind::Journal));
             let ready = if let Some(id) = target.claimant() {
                 std::iter::once(id)
                     .chain(target.alternates())

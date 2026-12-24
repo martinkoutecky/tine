@@ -51,7 +51,8 @@ impl WholeGraph {
                 .and_then(|stem| stem.to_str())
                 .and_then(|stem| {
                     let (name, _) = crate::model::journal_stem_name(&self.journal_format, stem);
-                    let resolved = inv.resolve(&tine_names::persisted_journal(&name));
+                    let resolved =
+                        inv.resolve(&tine_names::persisted(&name, tine_names::PageKind::Journal));
                     let entry = (resolved.claimant() == Some(id))
                         .then(|| inv.opened_entry(&resolved))
                         .flatten()?;

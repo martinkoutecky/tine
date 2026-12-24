@@ -9,7 +9,7 @@ use std::cmp::Ordering;
 use std::collections::{BinaryHeap, HashMap, HashSet};
 use std::sync::Arc;
 use tine_base::format::Format;
-use tine_base::search_fold::{canonical_fold, literal_fold};
+use tine_base::search_fold::fold;
 use tine_index::query_plan::{
     ExplainNode, MatchEvidence, MatchSpan, ObjectiveMatchClass, QueryDiagnostic, QueryExecution,
     QueryExplanation, QueryHasMore, QueryHit, TextField, TextMatchMode,
@@ -183,11 +183,7 @@ impl QueryPlan {
     }
 
     fn fold(&self, value: &str) -> String {
-        if self.remove_accents {
-            canonical_fold(value)
-        } else {
-            literal_fold(value)
-        }
+        fold(value, self.remove_accents)
     }
     /// Ctrl-K graph providers: fuzzy page names for a single bare term, but
     /// ordinary contains/phrase/regex semantics for block content.  Multi-term
@@ -338,11 +334,7 @@ impl QueryPlan {
                     clause_id: 1,
                     field: TextField::PageName,
                     mode: TextMatchMode::Fuzzy,
-                    value: if remove_accents {
-                        canonical_fold(&value)
-                    } else {
-                        literal_fold(&value)
-                    },
+                    value: fold(&value, remove_accents),
                 }),
                 limit,
             }],
@@ -438,11 +430,7 @@ impl QueryPlan {
         limit: usize,
         remove_accents: bool,
     ) -> Self {
-        let folded = if remove_accents {
-            canonical_fold(query)
-        } else {
-            literal_fold(query)
-        };
+        let folded = fold(query, remove_accents);
         let mut words = Vec::new();
         let mut fragments_by_clause = Vec::new();
         let branches = if folded.split_whitespace().next().is_none() {

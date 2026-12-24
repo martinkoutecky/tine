@@ -56,10 +56,7 @@ pub(crate) fn delete(
         let session = serde_json::to_value(host.window_reloaded()).unwrap()["session"]
             .as_u64()
             .unwrap();
-        let address = match kind {
-            PageKind::Page => tine_names::persisted_page(name),
-            PageKind::Journal => tine_names::persisted_journal(name),
-        };
+        let address = tine_names::persisted(name, kind);
         let file = store
             .whole_graph()
             .unwrap()
