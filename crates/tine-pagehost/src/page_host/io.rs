@@ -1,4 +1,5 @@
 //! Phase seam shared by ModelFs and the production adapter.
+use super::drafts::Dated;
 use super::Text;
 
 /// A physical step of the host's I/O; tests outside the crate name one to
@@ -172,8 +173,8 @@ pub(super) trait HostIo {
     fn folded_keys(&self, _key: &str) -> Vec<String> {
         Vec::new()
     }
-    /// Launch's rule for each entry the graph's open listing found under a
-    /// displaced name (`tine_files::atomic_file::keep_displaced`), with the
+    /// Launch's rule for each entry the graph's open listing found that an
+    /// interrupted save left (`tine_files::atomic_file::keep_displaced`), with the
     /// draft records launch recovers, by page key, once they are durable:
     /// before any page is published.
     fn launch_displaced(&mut self, _recovered: &[(&str, &super::drafts::Record)]) {}
@@ -202,7 +203,9 @@ pub(super) trait HostIo {
     fn keeps_file(&self, _page: &str, _draft: &[u8], _disk: &[u8]) -> bool {
         false
     }
-    fn page_temp(&mut self, page: &str, bytes: &Text) -> IoResult<()>;
+    /// Write and flush the page's temp, dated after each of `records` (the
+    /// draft vehicles that may hold an older text of it).
+    fn page_temp(&mut self, page: &str, bytes: &Text, records: &[String]) -> IoResult<()>;
     /// Publish the page's temp only while its file still holds `expected`
     /// (`None`: absent, a no-replace create), comparing as the last step
     /// before the containment check and the rename, with nothing between.
@@ -288,7 +291,11 @@ pub(super) trait HostIo {
     /// the new bytes, or None once removed. A live host keeps its decoded
     /// draft index in step with these instead of rescanning every vehicle.
     fn draft_changes(&mut self) -> Vec<(String, Option<Vec<u8>>)>;
-    fn draft_temp(&mut self, name: &str, bytes: &[u8]) -> IoResult<()>;
+    /// Whether `page`'s file was written after draft vehicle `record` was
+    /// made: by their dates, which `page_temp` and `draft_temp` keep in the
+    /// order of the writes. A missing file or vehicle: no.
+    fn saved_since(&self, page: &str, record: &str) -> bool;
+    fn draft_temp(&mut self, name: &str, bytes: &[u8], dated: &Dated) -> IoResult<()>;
     fn draft_rename(&mut self, name: &str) -> IoResult<()>;
     fn draft_unlink(&mut self, name: &str) -> IoResult<()>;
     fn draft_sync(&mut self) -> IoResult<Witness>;

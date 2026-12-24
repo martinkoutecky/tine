@@ -1033,7 +1033,9 @@ fn unwritable(_store: &Store, page: &PageId) -> io::Error {
 
 /// Rescue a stray page or journal file into a uniquely named normal page.
 /// Its bytes are unchanged and inbound references are not rewritten, matching
-/// v0.6.5 model.rs 1779. One host operation of the source and
+/// v0.6.5 model.rs 1779; only a conflict copy whose title names another page
+/// than `new_name` has that title follow, since a title names its page
+/// whatever the file is called, and could make a second file of it. One host operation of the source and
 /// the target (DESIGN §3.1): their unsaved input is saved first. Cost one
 /// stat walk and one listing of the pages area (O(P)), then O(source bytes)
 /// per try; four tries maximum.
@@ -1085,20 +1087,26 @@ pub fn rename_file_to_page(
         }
     };
     let max = Some(tine_store::PARSE_INPUT_MAX_BYTES);
-    let transaction = |rev| {
+    let transaction = |bytes: &[u8], rev| {
         let mut tx = store.page_plan(Some(tine_store::EditKind::RenamePage));
-        tx.move_file(&src, rev, &to, None);
-        tx
+        let copy = store.as_page(&src).is_none();
+        let retitled = copy.then(|| retitled_copy(&src, bytes, name));
+        match retitled.transpose()?.flatten() {
+            // The source is no page: it goes to the trash once this is there.
+            Some(text) => tx.create(&to, tine_engine::Content::Bytes(text.into())),
+            None => tx.move_file(&src, rev, &to, None),
+        };
+        io::Result::Ok(tx)
     };
     let mut cleanup_rev = None;
     let plan = || {
         unclaimed()?;
-        let (_, rev) = store.read(&src, max)?;
+        let (bytes, rev) = store.read(&src, max)?;
         if store.as_page(&src).is_none() {
             // C2: destination through the host, source retained until Applied.
             cleanup_rev = Some(rev.clone());
         }
-        host_write::plan(transaction(rev)).map(Some)
+        host_write::plan(transaction(&bytes, rev)?).map(Some)
     };
     #[cfg(any(test, feature = "test-faults"))]
     store.pause_while(".tine-test-pause-rescue");
@@ -1115,6 +1123,29 @@ pub fn rename_file_to_page(
         trash_rescue_source(store, &src, rev)?;
     }
     Ok(())
+}
+
+/// The text of `src`, a file that is no page (a conflict copy), with its own
+/// title changed to `name`; `None` when it has no title or that one already.
+fn retitled_copy(src: &FileId, bytes: &[u8], name: &str) -> io::Result<Option<String>> {
+    let Ok(text) = std::str::from_utf8(bytes) else {
+        return Ok(None);
+    };
+    let format = Format::from_path(src.as_str().as_ref());
+    let title = tine_names::page_title::page_title_from_header(text, format);
+    if title.is_none_or(|title: String| refs::same_page(&title, name)) {
+        return Ok(None);
+    }
+    // The title's one producer, with no reference edits.
+    let failed = |why: tine_text::text_trace::TraceError| {
+        let message = format!("{}: its title cannot be changed: {why}", src.as_str());
+        error(io::ErrorKind::InvalidData, &message)
+    };
+    let syntax = refs::RenameFormat::new(src.as_str(), qm());
+    let (org, none) = (format == Format::Org, Default::default());
+    let mut proposal = refs::rename_proposal(text, org, &none, syntax).map_err(failed)?;
+    proposal.rebind_title(org, name).map_err(failed)?;
+    Ok(Some(proposal.text))
 }
 
 /// Post-Applied non-page cleanup. A crash keeps both copies; a changed

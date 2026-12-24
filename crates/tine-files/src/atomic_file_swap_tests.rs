@@ -18,12 +18,16 @@ fn names(dir: &Path) -> Vec<String> {
     names
 }
 
+fn displaced_name(name: &str) -> bool {
+    interrupted_save(name).is_some_and(|(_, displaced)| displaced)
+}
+
 /// Launch over one folder, as the store's open listing hands it: each entry
 /// under a displaced name, with its listed kind, to [`keep_displaced`].
 /// Returns the copies made.
 fn launch(dir: &Path) -> Vec<PathBuf> {
     let listed = fs::read_dir(dir).unwrap().map(|entry| entry.unwrap());
-    let displaced = listed.filter(|entry| is_displaced_name(entry.file_name().to_str().unwrap()));
+    let displaced = listed.filter(|entry| displaced_name(entry.file_name().to_str().unwrap()));
     let kinds = displaced.map(|entry| {
         let kind = entry.file_type().unwrap();
         let kind = match (kind.is_file(), kind.is_dir()) {
@@ -488,15 +492,15 @@ fn a_failure_after_the_exchange_keeps_the_displaced_file_for_launch() {
     }
 }
 
-/// The launch rule takes only an entry under a displaced name: another
-/// temp, handed to it as a file, stays; a displaced entry gone since the
+/// The launch rule takes no other kind of temp (a save's own unpublished file
+/// apart, below): handed to it as a file, it stays; a displaced entry gone since the
 /// listing moves nothing; a displaced file becomes a copy beside its page.
 #[test]
 fn keep_displaced_moves_only_a_displaced_name() {
     let (dir, page) = fixture();
-    let other = temp_path(&page, 4, TempTag::Replace);
+    let other = temp_path(&page, 4, TempTag::New);
     fs::write(&other, BASE).unwrap();
-    assert!(!is_displaced_name(
+    assert!(!displaced_name(
         other.file_name().unwrap().to_str().unwrap()
     ));
     assert_eq!(
@@ -547,6 +551,81 @@ fn keep_displaced_removes_only_the_saves_own_bytes() {
     assert_eq!(names(dir.path()).len(), 2, "the page, the copy");
 }
 
+/// A page save's unpublished file is Tine's own, whole or cut off: a
+/// beginning of a text the page or a record holds is removed, and so is an
+/// empty one. Another text becomes a copy dated as the file is, without what
+/// a crash left behind its last whole character.
+#[test]
+fn an_unpublished_file_is_offered_only_for_a_text_nothing_holds() {
+    let (dir, page) = fixture();
+    fs::write(&page, "- on the page\n").unwrap();
+    let old = page.with_file_name(".a.md.4294964242.7.tmp");
+    let take = |held: &[u8]| {
+        fs::write(&old, held).unwrap();
+        let written = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_764_507_723);
+        let file = fs::File::options().write(true).open(&old).unwrap();
+        file.set_modified(written).unwrap();
+        let copy = keep_displaced(&old, EntryKind::File, |named| {
+            assert_eq!(named, page);
+            vec![b"- on record\n"]
+        });
+        copy
+    };
+    for known in ["", "- on", "- on the page\n", "- on record\n"] {
+        assert_eq!(take(known.as_bytes()), None, "{known:?}");
+        assert!(!old.exists(), "{known:?}");
+    }
+    // Damaged, and without a text of its own: no copy, and not removed.
+    for damaged in ["\0\0\0", "- on\0\0"] {
+        assert_eq!(take(damaged.as_bytes()), None, "{damaged:?}");
+        assert_eq!(fs::read(&old).unwrap(), damaged.as_bytes());
+    }
+    let copy = take("- typed \u{9875}".as_bytes()).unwrap();
+    assert!(copy.ends_with("a (Tine conflicted copy 2025-11-30 13-02-03).md"));
+    let copy = take(b"- typed \xe9\xa1\0\0").unwrap();
+    assert_eq!(fs::read(copy).unwrap(), b"- typed ");
+    assert!(!old.exists());
+    assert_eq!(fs::read(&page).unwrap(), b"- on the page\n");
+    drop(dir);
+}
+
+/// The file a live writer is at work on is no leftover: this process's own
+/// prepared write, or one that names another running process.
+#[test]
+fn a_running_writers_file_is_not_taken() {
+    let (_dir, page) = fixture();
+    let own = prepare(&page);
+    let temporary = own.temporary.clone();
+    let none = |_: &Path| Vec::<&[u8]>::new();
+    assert_eq!(keep_displaced(&temporary, EntryKind::File, none), None);
+    assert!(temporary.exists());
+    drop(own);
+    #[cfg(unix)]
+    {
+        let parent = std::os::unix::process::parent_id();
+        let other = page.with_file_name(format!(".a.md.{parent}.0.tmp"));
+        fs::write(&other, MINE).unwrap();
+        assert_eq!(keep_displaced(&other, EntryKind::File, none), None);
+        assert!(other.exists());
+    }
+}
+
+/// A name that may have been cut names no page.
+#[test]
+fn a_name_that_may_be_cut_is_not_read_as_a_page() {
+    for length in 1..=250 {
+        let page = PathBuf::from(format!("{}.md", "n".repeat(length)));
+        let temp = temp_path(&page, 3, TempTag::Replace);
+        let read = interrupted_save(temp.to_str().unwrap());
+        assert!(read.is_none_or(|(name, moved)| Path::new(name) == page && !moved));
+        assert_eq!(read.is_some(), temp.as_os_str().len() < 97, "{length}");
+    }
+    for tag in [TempTag::New, TempTag::Private] {
+        let temp = temp_path(Path::new("a.md"), 3, tag);
+        assert_eq!(interrupted_save(temp.to_str().unwrap()), None);
+    }
+}
+
 /// A taken copy name takes the next mark inside the parentheses.
 #[test]
 fn a_taken_copy_name_takes_the_next_mark() {
@@ -561,7 +640,7 @@ fn a_taken_copy_name_takes_the_next_mark() {
         .unwrap();
         let displaced = dir.path().join("displaced");
         fs::write(&displaced, EXT).unwrap();
-        let copy = conflict_copy(&displaced, &page).unwrap();
+        let copy = conflict_copy(&displaced, &page, now()).unwrap();
         if utc_stamp(std::time::SystemTime::now()) == stamp {
             let expected = format!("a (Tine conflicted copy {stamp} 2).md");
             assert_eq!(copy, dir.path().join(expected));
@@ -587,7 +666,7 @@ fn a_leftover_no_copy_name_carries_whole_stays() {
     fs::write(&leftover, EXT).unwrap();
     assert_eq!(launch(dir.path()), Vec::<PathBuf>::new());
     assert_eq!(fs::read(&leftover).unwrap(), EXT);
-    let error = conflict_copy(&leftover, &page).unwrap_err();
+    let error = conflict_copy(&leftover, &page, now()).unwrap_err();
     assert_eq!(error.kind(), io::ErrorKind::InvalidFilename);
 }
 

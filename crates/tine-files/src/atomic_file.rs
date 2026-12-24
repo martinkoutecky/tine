@@ -5,9 +5,14 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::SystemTime;
 
 use super::platform_step::at;
 use super::regular_file::read_app_text;
+
+mod leftover;
+use leftover::writing;
+pub use leftover::{interrupted_save, keep_displaced};
 
 /// The sequence part of every [`temp_path`] this file makes.
 static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
@@ -315,7 +320,7 @@ pub static ANDROID_MTIME_RESET_FAILED: std::sync::atomic::AtomicU64 =
 /// `path`'s mtime without opening it (utimensat, the atime untouched): one
 /// FUSE SETATTR on Android shared storage, and no open there.
 #[cfg(target_os = "android")]
-fn set_modified_at(path: &Path, modified: std::time::SystemTime) -> io::Result<()> {
+fn set_modified_at(path: &Path, modified: SystemTime) -> io::Result<()> {
     use std::os::unix::ffi::OsStrExt;
     let since = modified
         .duration_since(std::time::UNIX_EPOCH)
@@ -516,6 +521,7 @@ pub enum Mode {
 /// adds at least 1 rename and 1 `symlink_metadata`, then what the displaced
 /// entry's kind needs; every prepare adds 1 `fstat` of the temp.
 pub struct PreparedWrite {
+    seq: u64,
     temporary: PathBuf,
     /// The temp's name from its move before the exchange, which then
     /// holds the file the exchange displaced.
@@ -541,6 +547,19 @@ impl PreparedWrite {
         mode: Mode,
         tag: TempTag,
     ) -> io::Result<Self> {
+        Self::prepare_dated(target, source, mode, tag, None)
+    }
+
+    /// [`Self::prepare`], the temp dated by `date` before its fsync: given
+    /// the modification time the file system gave it, the time it gets
+    /// instead, if any. A file system that takes no time keeps its own.
+    pub fn prepare_dated(
+        target: &Path,
+        source: Source<'_>,
+        mode: Mode,
+        tag: TempTag,
+        date: Option<&dyn Fn(SystemTime) -> Option<SystemTime>>,
+    ) -> io::Result<Self> {
         let options = temp_options(mode)?;
         let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
         let temporary = temp_path(target, seq, tag);
@@ -548,7 +567,9 @@ impl PreparedWrite {
             .open(&temporary)
             .map_err(at("create temporary file"))?;
         let displaced = temp_path(target, seq, TempTag::Displaced);
+        writing().insert(seq);
         let mut prepared = Self {
+            seq,
             temporary,
             swaps: carries_target(&displaced, target),
             displaced,
@@ -575,6 +596,12 @@ impl PreparedWrite {
             }
         };
         count_write(written);
+        if let Some(date) = date {
+            let own = file.metadata().and_then(|own| own.modified());
+            if let Some(date) = own.ok().and_then(date) {
+                let _ = file.set_modified(date);
+            }
+        }
         sync_file_handle(&file).map_err(at("fsync temporary file"))?;
         prepared.mine = file.metadata().ok();
         Ok(prepared)
@@ -754,7 +781,7 @@ impl PreparedWrite {
                 Ok(true) => fs::remove_file(displaced),
                 Ok(false) => {
                     return Ok(Published::Kept {
-                        copy: conflict_copy(displaced, &self.target).ok(),
+                        copy: conflict_copy(displaced, &self.target, now()).ok(),
                     })
                 }
                 Err(error) => Err(error),
@@ -786,7 +813,7 @@ impl PreparedWrite {
                 let _ = fs::remove_file(&self.displaced);
             }
             Ok(entry) if entry.is_file() => {
-                let _ = conflict_copy(&self.displaced, &self.target);
+                let _ = conflict_copy(&self.displaced, &self.target, now());
             }
             _ => {}
         }
@@ -928,6 +955,7 @@ static REFUSED_SWAP: std::sync::Mutex<Vec<u64>> = std::sync::Mutex::new(Vec::new
 
 impl Drop for PreparedWrite {
     fn drop(&mut self) {
+        writing().remove(&self.seq);
         // Only this protocol's unpublished scratch file, while it holds the
         // temp name; never the target or the displaced name.
         if !self.published {
@@ -985,15 +1013,15 @@ fn unchanged(mine: &fs::Metadata, entry: &fs::Metadata) -> bool {
 }
 
 /// Move `displaced` with no-replace to a visible conflict copy beside `page`:
-/// `{stem} (Tine conflicted copy YYYY-MM-DD HH-MM-SS){ext}` in UTC, then the
+/// `{stem} (Tine conflicted copy YYYY-MM-DD HH-MM-SS){ext}` of `made` in UTC, then the
 /// same with ` 2` to ` 9` inside the parentheses. The sync-copy
 /// listing pairs it with `page` by that name, so a name that would cut
 /// `page`'s stem is never made: `InvalidFilename`, the file stays. Every
 /// name taken: the last `AlreadyExists`.
-fn conflict_copy(displaced: &Path, page: &Path) -> io::Result<PathBuf> {
+fn conflict_copy(displaced: &Path, page: &Path, made: SystemTime) -> io::Result<PathBuf> {
     let dir = page.parent().unwrap_or_else(|| Path::new("."));
     let name = page.file_name().and_then(|s| s.to_str());
-    let stamp = utc_stamp(tine_base::clock::system_now());
+    let stamp = utc_stamp(made);
     let mut taken = io::Error::from(io::ErrorKind::AlreadyExists);
     for n in 1..=9 {
         let copy = name.and_then(|name| whole_copy_name(name, &copy_mark(&stamp, n)));
@@ -1005,6 +1033,10 @@ fn conflict_copy(displaced: &Path, page: &Path) -> io::Result<PathBuf> {
         }
     }
     Err(taken)
+}
+
+fn now() -> SystemTime {
+    tine_base::clock::system_now()
 }
 
 /// The `n`th (1 to 9) conflict copy mark of `stamp`.
@@ -1024,7 +1056,7 @@ fn whole_copy_name(name: &str, mark: &str) -> Option<String> {
 }
 
 /// `YYYY-MM-DD HH-MM-SS` of `time` in UTC.
-fn utc_stamp(time: std::time::SystemTime) -> String {
+fn utc_stamp(time: SystemTime) -> String {
     let secs = time
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |since| since.as_secs());
@@ -1054,58 +1086,6 @@ impl From<fs::FileType> for EntryKind {
             EntryKind::Dir
         } else {
             EntryKind::Other
-        }
-    }
-}
-
-/// Whether `name` is a displaced name ([`TempTag::Displaced`], read by the
-/// one parser, [`parse_temp_name`]): what a launch listing hands to
-/// [`keep_displaced`].
-pub fn is_displaced_name(name: &str) -> bool {
-    parse_temp_name(name).is_some_and(|(_, tag)| tag == TempTag::Displaced.suffix())
-}
-
-/// Launch's rule for one entry a listing found under a displaced name (a
-/// save a crash interrupted after its tag move), by the kind the listing
-/// gave: a regular file holding exactly one of the bytes `known` names for
-/// the page its name carries (the interrupted save's base or its own bytes,
-/// as a durable record of that save holds them) is removed, as the save
-/// would have removed it or will publish it again; any other regular file is
-/// moved to a conflict copy beside that page; a directory is moved back to
-/// that page's name when nothing stands there; anything else, and anything a
-/// move cannot place (every copy name taken, an I/O error), stays, with a
-/// fixed diagnostic line (no path: I-5). An entry gone since the listing is
-/// left alone. Launch never exchanges. Returns the copy made. Cost: no
-/// listing; a file reads at most each known text's length plus one byte, then
-/// one rename or unlink; no lock: every move is no-replace.
-pub fn keep_displaced<B: AsRef<[u8]>>(
-    entry: &Path,
-    kind: EntryKind,
-    known: impl FnOnce(&Path) -> Vec<B>,
-) -> Option<PathBuf> {
-    let name = entry.file_name().and_then(|name| name.to_str());
-    let page = match name.and_then(parse_temp_name) {
-        Some((page, tag)) if tag == TempTag::Displaced.suffix() => entry.with_file_name(page),
-        _ => return None,
-    };
-    let placed = match kind {
-        EntryKind::File
-            if (known(&page).iter()).any(|bytes| holds(entry, bytes.as_ref()).unwrap_or(false)) =>
-        {
-            fs::remove_file(entry).map(|()| None)
-        }
-        EntryKind::File => conflict_copy(entry, &page).map(Some),
-        EntryKind::Dir => super::no_replace::move_file_noreplace(entry, &page).map(|()| None),
-        EntryKind::Other => Err(io::ErrorKind::Unsupported.into()),
-    };
-    match placed {
-        Ok(copy) => copy,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
-        Err(_) => {
-            tine_base::diag_line::diagnostic_line(
-                "A displaced entry stays under its hidden .displaced name",
-            );
-            None
         }
     }
 }

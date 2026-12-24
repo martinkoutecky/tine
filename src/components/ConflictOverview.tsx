@@ -3,7 +3,8 @@ import { For, Show, onCleanup, onMount, type JSX } from "solid-js";
 import { backend } from "../interface";
 import { bindingOwner, readOwned, writeOwned } from "../owned";
 import { type PaneRouter, linkAuxClick, open as openAt, whereOf } from "../navigation";
-import { fromFile as file } from "../names";
+import { fromFile as file, fromRow } from "../names";
+import { resolveName } from "../nameIndex";
 import { pushToast } from "../toasts";
 import { errorFamily } from "../errorFamily";
 import type { SyncConflict } from "../interface/ipc.gen";
@@ -71,6 +72,28 @@ export function ConflictOverview(props: { router: PaneRouter }): JSX.Element {
       pushToast(msg("conflict-overview-couldn-t-discard-it", { error: String(e) }), "error");
     }
   };
+  // A copy whose page is gone becomes a page of its own: under the name its
+  // text and file give it, or, when the name is a day or is in use, under one that says so.
+  const keepCopy = async (copy: SyncConflict) => {
+    const owner = bindingOwner(() => alive);
+    // Put together here: a message sets marks around a name in a right-to-left language.
+    const kept = `${copy.base_name} (${t("conflict-overview-kept-copy")})`;
+    const names = [...(copy.kind === "page" ? [copy.base_name] : []), kept, `${kept} 2`, `${kept} 3`];
+    const free = (n: string) => {
+      const answer = resolveName(n, "page");
+      return answer.kind === "absent" && answer.day === null;
+    };
+    const name = names.find(free) ?? names[0];
+    try {
+      const result = await writeOwned(owner, backend().renameFileToPage(copy.path, name, "rename-page"));
+      if (result.kind === "stale") return;
+      pushToast(msg("conflict-overview-kept", { name }), "success");
+      openAt(fromRow({ name, pageKind: "page" }), "here", { router: props.router });
+    } catch (e) {
+      pushToast(msg("conflict-overview-couldn-t-keep-it", { error: String(e) }), "error");
+    }
+    await readOwned(owner, refreshSyncConflicts());
+  };
   const orphans = (): SyncConflict[] => syncConflicts().filter((c) => !c.base_path);
   const open = (conflict: ReviewConflict, event: MouseEvent) => {
     openAt(file(conflict.page_path, conflict.page_name, conflict.kind), whereOf(event), { router: props.router });
@@ -131,6 +154,7 @@ export function ConflictOverview(props: { router: PaneRouter }): JSX.Element {
                         <span class="conflict-overview-open conflict-overview-orphan">{copy.base_name}</span>
                         <span class="conflict-overview-source">{t("conflict-overview-orphan-source", { tag: copy.tag || t("conflict-overview-conflict-copy") })}</span>
                         <span class="conflict-overview-count">—</span>
+                        <button class="settings-btn" onClick={() => void keepCopy(copy)}>{t("conflict-overview-keep-as-page")}</button>
                         <button class="settings-btn settings-btn-danger" onClick={() => void discardCopy(copy.path, copy.base_name)}>{t("conflict-overview-discard-copy")}</button>
                       </div>
                     )}

@@ -535,10 +535,27 @@ pub(super) enum Stage {
     Absent,
 }
 
+/// What a record's file is dated by, so that its date and its pages' tell
+/// which was written last (`HostIo::saved_since`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum Dated {
+    /// After the files of these pages, which it records.
+    After(Vec<String>),
+    /// As this vehicle, whose records it copies.
+    As(String),
+}
+
+impl Dated {
+    fn after(records: &[Record]) -> Self {
+        Self::After(records.iter().map(|r| r.page.clone()).collect())
+    }
+}
+
 #[derive(Clone, Debug)]
 pub(super) struct Vehicle {
     pub name: String,
     pub bytes: Option<Vec<u8>>,
+    pub dated: Dated,
     pub stage: Stage,
     pub failures: u32,
     sync_failures: u32,
@@ -549,9 +566,18 @@ impl Vehicle {
         Self {
             name,
             bytes: Some(encode(records)),
+            dated: Dated::after(records),
             stage: Stage::Temp,
             failures: 0,
             sync_failures: 0,
+        }
+    }
+
+    /// This vehicle as a copy of records `from` holds.
+    pub fn copied(self, from: &str) -> Self {
+        Self {
+            dated: Dated::As(from.into()),
+            ..self
         }
     }
 
@@ -559,6 +585,7 @@ impl Vehicle {
     pub fn write_operation(name: String, records: &[Record], pairs: &[(u32, u32)]) -> Self {
         Self {
             bytes: Some(encode_operation(records, pairs)),
+            dated: Dated::after(records),
             ..Self::write(name, &[])
         }
     }
@@ -583,7 +610,7 @@ impl Vehicle {
     /// Unsupported is never a durability witness for app-data metadata.
     pub fn advance(&mut self, fs: &mut impl HostIo) {
         let result = match self.stage {
-            Stage::Temp => fs.draft_temp(&self.name, self.bytes.as_ref().unwrap()),
+            Stage::Temp => fs.draft_temp(&self.name, self.bytes.as_ref().unwrap(), &self.dated),
             Stage::Rename => fs.draft_rename(&self.name),
             Stage::CleanupUnlink | Stage::Unlink => fs.draft_unlink(&self.name),
             Stage::Sync | Stage::CleanupSync | Stage::UnlinkSync => match fs.draft_sync() {

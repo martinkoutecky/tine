@@ -43,18 +43,49 @@ the file system refuses the exchange (remembered per device for the process),
 when a `.displaced` or copy name holding the page's whole file name cannot be
 made (a cut name would pair the copy with another page), and on Windows, the replace is an ordinary rename and a write landing in that
 window is still overwritten (the R1 window). A crash between the move and
-the exchange, or after it, leaves the displaced name in place. When the page host starts for a graph,
-each `.displaced` name the graph's open listing saw (every folder it lists
-for pages: the pages and journals folders, `logseq/` and the graph's other
-folders, but no hidden, excluded or symlinked one) is taken by its kind, with
-no listing of its own: a regular file holding exactly the base or the bytes
-of a draft record launch recovers for that page (the interrupted save's own:
-what the save would have removed, or what its recovered draft publishes again)
-is removed, once that record is durable and before the draft is published; any
-other regular file becomes such a
-conflict copy, a directory moves back to its page's name when nothing stands
-there, anything else stays. One temporary
-file, two fsyncs and one rename per create, whether the source is bytes or a
+the exchange, or after it, leaves the displaced name in place; one before the
+move leaves the temporary under its own name.
+
+**What an interrupted save leaves is evidence of a text, never of a page's
+state.** It can only add an offer: it never blocks a save, wins over a record
+that has its name, names, creates or removes a page. When the page host starts
+for a graph, it takes, by its kind, each `.displaced` name the graph's open
+listing saw (every folder it lists for pages: the pages and journals folders,
+`logseq/` and the graph's other folders, but no hidden, excluded or symlinked
+one), with no listing of its own, once the draft records launch recovers are
+durable and before any page is published. A regular file holding exactly the
+base or the bytes of a record recovered for that page (the interrupted save's
+own), or what the page itself holds, is removed; any other regular file becomes
+such a conflict copy, dated as the file is; a directory moves back to its
+page's name when nothing stands there, anything else stays. It takes a page
+save's unpublished temporary (tag `""`) by the same rule with these
+differences, because that file is Tine's own and a crash can cut it off:
+- one that is empty, or a beginning of one of those texts, is removed too (a
+  deletion at the end of a page is all that this can undo); zero bytes and a
+  part of a character at its end are not text: a copy is made without them,
+  and a file that has nothing new without them stays hidden;
+- it is taken only when its name is a page file's and is certainly not cut
+  (under 97 bytes; a cut name could be another page's), so a settings file's
+  is never;
+- it is left alone while its writer may still run: when this host does not own
+  the draft records or could not make them durable, or when the pid in its name
+  is a running process of this machine (Windows cannot tell).
+
+A page whose file is gone does not come back: its text is a conflict copy
+without a page, which the conflict list names as its own text and file name do
+(title first) and offers to keep as a page or to discard. The kept page is the
+page it is kept as: it passes the collision checks of every new page for that
+name, and a title in the copy that names another page is changed to it, so it
+never becomes a second file of a page. What stays hidden, as
+before: cut names, the other tags, and a draft record's own temporary, since
+nothing tells an old one from today's. Proof:
+`page_host/binding_crash_tests.rs` (a process killed at each step),
+`page_host/binding_attack_tests.rs`, `atomic_file_swap_tests.rs`
+(`an_unpublished_file_is_offered_only_for_a_text_nothing_holds`,
+`a_running_writers_file_is_not_taken`,
+`a_name_that_may_be_cut_is_not_read_as_a_page`).
+
+One temporary file, two fsyncs and one rename per create, whether the source is bytes or a
 byte-capped open file (on Windows a graph folder's rename is write-through and
 its directory is not flushed). Restore creates each file through this same
 create. A streamed create's stage uses the fixed form `.tine-{kind}-{unique}.tmp`
@@ -1940,12 +1971,77 @@ no host). `unsaved` is the persistent indicator at each open (SPEC-s2 §4.11,
 STEP3 §9): every page whose text is not on disk, by spelling, with
 `recovered` (launch installed it from a draft and it is still at that
 version), `conflict` (changed on disk) and `failing` (its save fails). The
+host reads each recovered page's file once at launch, before any save of it:
+a page whose file holds the recovered text already is not in `unsaved` (it is
+saved again all the same, which finishes what the crash interrupted), and one
+whose file changed since is in conflict there. The
 window names recovered pages in a sticky notice ("Recovered unsaved edits …
 Tine is saving them") and any other held page with why, as an error when one
 needs the user. Wire-only; unit cost: none (nothing persisted). Proof
 `crates/tine-pagehost/src/page_host/binding_tests.rs`
 `s9_draft_status_names_recovered_and_unsaved_pages`,
 `src/graphDraftStatus.test.tsx`.
+
+**Was the page saved after this record was made?** Two decisions need that
+answer: whether a save may leave an older record behind, and whether a start may
+save a record's text without asking. The presence of a record does not give it,
+since a record may be impossible to replace or remove. The dates of the two
+files do, and hold when the recovery folder takes no more writes:
+- *At a write.* Each file is dated after the other one's date at that moment. A
+  record is dated after the page files it names, and a page's save after every
+  record of that page. The file system's own time normally is; where it is not
+  (a clock set back, a page dated in the future, a coarse file system), the file
+  gets the other's date plus 2 s before its flush. A copy of a record in another
+  vehicle keeps the record's date.
+- *At a start.* A record whose page still holds the record's base is saved
+  without a question only if the page file is not dated after the record. If it
+  is, that text was put there later (an undo that was saved, a page made again
+  after a deletion), so the record is only offered, as a conflict: its base
+  becomes unknown. The date is the later of the file's modification time and its
+  creation time where the system keeps one, so a file another program replaced
+  counts as later even when it kept an older modification time.
+- *A page that has no file yet* cannot be dated once its file is gone: it was
+  never saved, or it was saved and then deleted or renamed elsewhere. So such a
+  page gets no record before its save, and **a new page's first text is not
+  covered**: killed behind a slow save, before its own save wrote anything, it is
+  lost. Its records are the ones made after a failed save, or by a rename or a
+  move; a start that finds no file saves them without a question, also when the
+  page was saved and deleted elsewhere since.
+
+So no save and no input waits for a record to be removed, or for one that cannot
+be made. For a page with a file, while its newest record holds another text than
+the page, or the text was typed before a slow save ended (a step over 1 s; input
+admitted up to 0.5 s after it counts), a due save first writes the page's record
+(model `recordFirst`) and waits until it is durable or given up. It runs at once when
+draft I/O is down or failing for that page, during a stop, and for a page held
+back by a rename. What is left of a draft write after its outcome is certain
+(removing vehicles, retrying their sync, copying a retired operation's other
+records) holds up only other draft writes, never a save or input. What needs a
+record of its own fails or waits instead: a block moved between pages is refused
+while an earlier cleanup has failed three times, and when its own record failed
+and cannot be cleared either (the draft worker that holds the move is the only
+one that answers it, once); and newer text on a renamed page's old
+name waits while its rename's record is being replaced. There is no
+lasting slow mode, and an ordinary save (no record, no slow step) keeps its two
+fsyncs and gains no file access. While one disk step is itself blocked nothing
+can be written.
+
+What a wrong date does: a program that gives the page file a later date without
+changing its text causes a question. One that puts the base text back into the
+same file with an older modification time is not seen, and a recreated or
+unlisted recovery folder has no record to date against; the start then acts as
+if nothing was saved since. Proof `page_host/binding_crash_tests.rs`
+`only_text_that_waited_behind_a_slow_save_is_recorded_first`,
+`text_typed_during_a_slow_first_save_is_offered_again`,
+`a_recovery_copy_older_than_the_page_is_not_offered`,
+`a_page_saves_while_the_recovery_folder_cannot_be_synced`,
+`a_page_saves_while_an_older_recovery_copy_cannot_be_removed`;
+`page_host/binding_older_record_tests.rs`; `page_host/progress_tests.rs`
+`a_page_without_a_file_is_not_recorded_before_its_save`,
+`a_refused_move_is_answered_once_and_drops_no_later_input`;
+`page_host/binding_attack_tests.rs`
+`a_page_with_a_record_still_saves_when_records_cannot_be_written`.
+
 `page_drafts_retry` re-probes draft I/O in the running host, keeping the
 census and live input, and finishes the cleanup launch skipped. Vehicles
 first listed by a Retry are not recovered into the running host: draft I/O

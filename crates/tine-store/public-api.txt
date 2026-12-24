@@ -55,7 +55,7 @@ pub fn tine_store::host_seam::HostStore<'_>::launch_parts(&self) -> (tine_store:
 pub fn tine_store::host_seam::HostStore<'_>::matches_view(&self, tine_store::store::GraphRev, tine_store::store::GraphRev, &alloc::sync::Arc<tine_config::Config>) -> bool
 pub fn tine_store::host_seam::HostStore<'_>::page_bytes_read_only(&self, &tine_names::identity::PageId, &[u8]) -> bool
 pub fn tine_store::host_seam::HostStore<'_>::page_lock(&self, &tine_names::identity::PageId) -> alloc::sync::Arc<std::sync::poison::mutex::Mutex<()>>
-pub fn tine_store::host_seam::HostStore<'_>::sweep_launch_displaced<'b>(&self, &dyn core::ops::function::Fn(&std::path::Path) -> alloc::vec::Vec<&'b [u8]>)
+pub fn tine_store::host_seam::HostStore<'_>::sweep_launch_displaced<'b>(&self, bool, &dyn core::ops::function::Fn(&std::path::Path) -> alloc::vec::Vec<&'b [u8]>)
 pub fn tine_store::host_seam::HostStore<'_>::valid_page_spot(&self, &tine_names::identity::PageId) -> bool
 pub fn tine_store::host_seam::HostStore<'_>::view_current(&self, &tine_store::host_seam::HostView) -> bool
 impl tine_store::host_seam::HostStore<'_>

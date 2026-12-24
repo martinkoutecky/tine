@@ -201,17 +201,24 @@ fn page_answer_of(store: &Store, id: &PageId, bytes: &[u8]) -> Option<(PageKind,
 /// answers for empty text. Its bytes are never taken as empty content: the
 /// file-name answer is the store's rule for that case, and the copy stays
 /// listed (I-22) with its own preview read reporting its own failures. A
-/// path the store cannot name as a page keeps the directory's kind and the
-/// raw stem. Cost O(winner
+/// copy whose winner is gone (`alone`) is the only text of its page, so its
+/// own bytes, read as the winner's, name it: that is the page it can be kept
+/// as. A path the store cannot name as a page keeps the directory's kind and
+/// the raw stem. Cost O(winner or copy
 /// bytes + blocks), once per copy per listing.
 fn sync_copy_base(
     store: &Store,
     winner: &str,
+    alone: Option<&FileId>,
     kind: PageKind,
     base_stem: &str,
 ) -> (PageKind, String) {
     let id = PageId::from(winner);
-    let read = match store.read(&id.file(), Some(tine_store::PARSE_INPUT_MAX_BYTES)) {
+    let winner = id.file();
+    let read = match store.read(
+        alone.unwrap_or(&winner),
+        Some(tine_store::PARSE_INPUT_MAX_BYTES),
+    ) {
         Ok((bytes, _)) => page_answer_of(store, &id, &bytes),
         Err(_) => None,
     };
@@ -258,14 +265,16 @@ fn sync_copy_entry(
     let Some(winner) = sync_copy_winner(file.as_str()) else {
         return Ok(None);
     };
-    let (kind, base_name) = sync_copy_base(store, &winner, kind, base_stem);
+    let exists = winner_exists(&winner)?;
+    let alone = (!exists).then_some(file);
+    let (kind, base_name) = sync_copy_base(store, &winner, alone, kind, base_stem);
     let tag = stem[base_stem.len()..]
         .trim_matches(|ch: char| matches!(ch, '.' | ' ' | '(' | ')'))
         .to_owned();
     Ok(Some(SyncConflict {
         path: file.as_str().to_owned(),
         base_name,
-        base_path: winner_exists(&winner)?.then_some(winner),
+        base_path: exists.then_some(winner),
         kind,
         tag,
         preview: preview(store, file)?,

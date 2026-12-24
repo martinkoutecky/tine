@@ -335,8 +335,12 @@ fn review_f7_missing_backend_refusal_guards_are_called_directly() {
         base: Base::Known(None),
         bytes: text("recover"),
     };
-    h.fs.draft_temp("p-unknown.draft", &drafts::encode(&[record]))
-        .unwrap();
+    h.fs.draft_temp(
+        "p-unknown.draft",
+        &drafts::encode(&[record]),
+        &Dated::After(vec![]),
+    )
+    .unwrap();
     h.fs.draft_rename("p-unknown.draft").unwrap();
     assert_eq!(h.launch(), Disposition::Refused);
     assert!(!h.alive);
@@ -996,7 +1000,7 @@ fn ro3a_power_cut_loses_only_unflushed_external_trash_data() {
         if external {
             fs.external("a.md", text("A"), false);
         } else {
-            fs.page_temp("a.md", &text("A")).unwrap();
+            fs.page_temp("a.md", &text("A"), &[]).unwrap();
             fs.page_publish("a.md", None).unwrap();
             assert_eq!(fs.page_sync("a.md").unwrap(), Witness::Durable);
         }
