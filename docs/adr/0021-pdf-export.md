@@ -42,6 +42,15 @@ We will export a page to PDF by **rendering it to a self-contained HTML document
 `tine-core` and printing that document through the webview's own print engine**, via
 the OS print dialog ("Save as PDF").
 
+**macOS.** WKWebView ignores `window.print()`, so the hidden frame cannot open the
+dialog there (discussion #1105). One function, `printFrame` in `src/pdf/print.ts`,
+answers who prints. Linux and Windows print the frame. The macOS app writes the
+frame's document, with the app's stylesheets and fonts inside it, and hands it to
+`src-tauri/src/print_document.rs`, which loads it into a WKWebView of its own and
+opens the system print sheet with the dialog's margin (the document's `@page` rule
+is zeroed there). That view has JavaScript off, no script message handlers, no
+URL schemes and no base URL: the printed document cannot call Tine.
+
 Concretely:
 
 - `publish::page_print_html(graph, name)` renders one page to a **standalone** HTML
@@ -74,18 +83,20 @@ Concretely:
 ## Consequences
 
 - **Easier:** zero new runtime dependencies; the PDF's content is exactly the HTML
-  export's (one render path to maintain, already tested); all platforms work through
-  the same `window.print()` path; the weakest webview (WebKitGTK) is a first-class
+  export's (one render path to maintain, already tested); Linux and Windows work
+  through the same `window.print()` path and macOS needs only its own way to open the
+  dialog; the weakest webview (WebKitGTK) is a first-class
   target, not an afterthought.
 - **Harder / costs we accept:**
   - The MVP is **dialog-driven** — the user picks "Save as PDF" (or a printer). A
     silent, no-dialog, choose-your-filename export (a Rust `export_pdf` command +
     `PrintOperation` file output) is a deferred follow-up (Linux-easy; Windows
-    `PrintToPdfAsync` / mac `createPDF` are the per-platform cost).
+    `PrintToPdfAsync` / mac `createPDF`, which does not paginate, are the per-platform cost).
   - **Whole-page only** for now; block-subtree export is a deferred follow-up.
-  - Math / code typeset from **CDN** inside the print frame (KaTeX / highlight.js),
-    same as a published page — offline prints raw TeX / plain code.
+  - Math and code are typeset in the window, with the bundled KaTeX and
+    highlight.js, before the document is printed.
   - The print *document* render is screenshot-verified (`scripts/shot-printdoc.mjs`),
     but the interactive GTK print dialog can't be asserted headlessly — the
     end-to-end "dialog → good PDF" smoke test on real WebKitGTK is a tracked
-    follow-up (see the backlog).
+    follow-up (see the backlog). On macOS `scripts/hosted-macos-print.mjs` saves a
+    PDF from the real print sheet (CI scope `macos-print`).

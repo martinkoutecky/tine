@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 ## [Unreleased]
 
 ### Fixed
+- On macOS, **Export to PDF** now opens the system's print dialog, where **PDF → Save as PDF** saves the file; before, the options closed and nothing happened. On every desktop system, an export that cannot reach the print dialog now says that printing failed ([discussion #1105](https://github.com/martinkoutecky/tine/discussions/1105)).
 - In a link to a page whose name holds a link, such as `[[Lorem [[Impsum]]]]`, clicking the inner name now opens that page and clicking the rest opens `Lorem [[Impsum]]`; neither opens a new page named with the outer brackets. The page's title links the inner name, and the doubled brackets are gone from the text ([#1052](https://github.com/martinkoutecky/tine/issues/1052)).
 - A click to the right of an emoji or inline code now puts the caret where you clicked, also where it used to jump to the end of the block ([#767](https://github.com/martinkoutecky/tine/issues/767)). Maximizing and restoring a pane keeps you editing, with the same selection and any word you are composing ([#1062](https://github.com/martinkoutecky/tine/issues/1062)). Down in a sheet title is no longer caught in the property lines below it.
 - Renaming a page to a name that holds a link, such as `Dolor [[Impsum]]`, now writes `[[Dolor [[Impsum]]]]` instead of `[[Dolor \[\[Impsum\]\]]]`, which Logseq reads as another page, and a rename now also follows `#[[Lorem [[Impsum]]]]` ([#1052](https://github.com/martinkoutecky/tine/issues/1052)).
