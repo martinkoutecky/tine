@@ -108,7 +108,9 @@ function seamPreview(
 }
 
 function edgeSideAt(x: number, y: number, rect: DOMRect, contentTop = rect.top): SplitSide | null {
-  const zone = (extent: number) => Math.max(24, Math.min(extent * 0.2, 96));
+  // GH #499: a share of the pane, so the zones grow with it on a big screen and
+  // the middle stays three fifths; 24px keeps an edge reachable in a tiny pane.
+  const zone = (extent: number) => Math.max(24, extent * 0.2);
   const horizontalZone = zone(rect.width);
   const verticalZone = zone(rect.height);
   const hits = [

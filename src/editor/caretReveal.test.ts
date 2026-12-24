@@ -82,6 +82,13 @@ it("keeps the caret below a page-embed pin while its tall embedded body is still
   revealCaret(f.editor, f.scroller);
   expect(f.scroller.scrollTop).toBe(1000 + 10 - 30 - 8);
 });
+it("on a phone clears only the three pins that stay, so the text keeps its room (GH #1128)", () => {
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(pointer: coarse)" }));
+  Object.defineProperty(window, "screen", { configurable: true, value: { width: 390, height: 844 } });
+  const f = fixture(10, 8);
+  revealCaret(f.editor, f.scroller);
+  expect(f.scroller.scrollTop).toBe(1000 + (10 - (90 + 8)));
+});
 it("keeps a revealed caret below a wrapped sticky seen notice", () => {
   const f = fixture(30);
   f.scroller.style.scrollPaddingTop = "82px";

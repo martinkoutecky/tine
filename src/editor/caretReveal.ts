@@ -1,7 +1,7 @@
 import { documentOf, isElementTag, windowOf } from "../windowRealm";
 import { textareaCaretLeft, textareaCaretRow } from "./caretRows";
 import { cssInterfaceZoom } from "../prefs/state";
-import { stickyRow } from "../stickyGeometry";
+import { pinStack, stickyRow } from "../stickyGeometry";
 
 /** GH #745. The one rule for where the view goes when the caret lands in a
  * block editor (Enter split, Backspace/Delete merge, paste, indent/outdent,
@@ -12,9 +12,6 @@ import { stickyRow } from "../stickyGeometry";
  * view does not move while the caret row is already visible, and otherwise
  * moves by the least amount that shows it, below the sticky parent pins. */
 const MARGIN = 8;
-/** Height of one pinned ancestor row and the slot each depth pins into
- * (`StickyAncestor`: depth * 30 from the scroller top). */
-const PIN = 30;
 
 /** Android's interface zoom is CSS `zoom` on the document root (`zoom.ts`): rects
  * are in viewport pixels, while the pin and margin sizes here, computed-style
@@ -42,8 +39,9 @@ function pinnedBottom(editor: HTMLElement, scroller: HTMLElement): number {
   const viewTop = scroller.getBoundingClientRect().top + scroller.clientTop * z;
   const reserved = parseFloat(windowOf(scroller).getComputedStyle(scroller).getPropertyValue("--seen-header-height")) || 0;
   let bottom = 0;
+  const pins = pinStack();
   parents.forEach((ancestor, i) => {
-    const slotBottom = viewTop + (reserved + (parents.length - i) * PIN) * z; // outermost pins below the notice
+    const slotBottom = viewTop + (reserved + pins.height(parents.length - i)) * z; // outermost pins below the notice
     const row = stickyRow(ancestor);
     if (row && row.getBoundingClientRect().bottom <= slotBottom) bottom = Math.max(bottom, slotBottom);
   });

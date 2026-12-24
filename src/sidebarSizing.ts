@@ -5,7 +5,8 @@
  */
 import { createSignal } from "solid-js";
 import { pref, setPref } from "./prefs";
-import { mainWindow, viewportOf } from "./windowRealm";
+import { rootIsRtl } from "./base/dom";
+import { mainWindow, viewportOf, windowOf } from "./windowRealm";
 
 export const RIGHT_MIN = 220;
 /** GH #521. OG caps its right sidebar at 70% of the window (og-1.0.0
@@ -53,6 +54,30 @@ export function resizeSidebar(side: Side, width: number, windowWidth: number = c
 export function commitSidebarWidth(side: Side): void {
   if (side === "left") setPref("sidebarWidth", sidebarWidth());
   else setPref("rightSidebarWidth", rightSidebarWidth());
+}
+
+/** A press on a sidebar's resize line: the line follows that mouse button, finger or
+ * pen until it is let go or the system takes the pointer away, then the width is
+ * saved. The handle captures the pointer, and `touch-action: none` on it keeps a
+ * finger from scrolling instead. O(1) per move. */
+export function dragSidebarEdge(side: Side, down: PointerEvent & { currentTarget: HTMLElement }): void {
+  if (down.button !== 0) return;
+  down.preventDefault();
+  const handle = down.currentTarget;
+  const { pointerId } = down;
+  const fromRight = (side === "right") !== rootIsRtl();
+  const move = (event: PointerEvent) => {
+    if (event.pointerId === pointerId) resizeSidebar(side, fromRight ? windowOf(handle).innerWidth - event.clientX : event.clientX);
+  };
+  const end = (event: PointerEvent) => {
+    if (event.pointerId !== pointerId) return;
+    for (const type of ["pointerup", "pointercancel", "lostpointercapture"] as const) handle.removeEventListener(type, end);
+    handle.removeEventListener("pointermove", move);
+    commitSidebarWidth(side);
+  };
+  handle.setPointerCapture?.(pointerId);
+  handle.addEventListener("pointermove", move);
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"] as const) handle.addEventListener(type, end);
 }
 
 /** Grow/shrink by 48 pixels, sharing pointer bounds and device persistence.

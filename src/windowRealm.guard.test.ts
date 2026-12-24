@@ -73,10 +73,6 @@ const REALM_ALLOW: Record<string, string> = {
     "installMobileExternalLinkHandler returns inert on desktop; on iOS/Android main is the only window.",
   "src/App.tsx mainWindow.document.querySelector":
     "The edge-swipe surface is installed only on touch platforms, where main is the only window.",
-  "src/App.tsx mainWindow.addEventListener":
-    "The left sidebar and its resizer exist only in the main window (workspace windows render no sidebars).",
-  "src/App.tsx mainWindow.removeEventListener":
-    "The left sidebar and its resizer exist only in the main window (workspace windows render no sidebars).",
   "src/render/MediaMacros.tsx mainWindow.document.getElementById":
     "The YouTube IFrame API is one process-wide script loaded once into the main realm's <head>.",
   "src/components/MobileDrawerShell.tsx mainWindow.document.querySelector":
@@ -88,10 +84,6 @@ const REALM_ALLOW: Record<string, string> = {
   "src/shell/RightSidebar.tsx mainWindow.document.activeElement":
     "The right sidebar (its focus handling and resizer) exists only in the main window; workspace windows render no sidebars.",
   "src/shell/RightSidebar.tsx mainWindow.innerWidth":
-    "The right sidebar (its focus handling and resizer) exists only in the main window; workspace windows render no sidebars.",
-  "src/shell/RightSidebar.tsx mainWindow.addEventListener":
-    "The right sidebar (its focus handling and resizer) exists only in the main window; workspace windows render no sidebars.",
-  "src/shell/RightSidebar.tsx mainWindow.removeEventListener":
     "The right sidebar (its focus handling and resizer) exists only in the main window; workspace windows render no sidebars.",
   "src/mobileDrawers.ts mainWindow.document.querySelector":
     "Mobile drawers classify and contain focus in the main window's sidebars; workspace windows are desktop-only and have no sidebars.",
