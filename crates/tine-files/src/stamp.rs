@@ -18,7 +18,8 @@ pub struct FileStamp {
     identity: u128,
     changed: i128,
     /// What tells the file read from another of the same size and times
-    /// (`FileStamp::of`), only on Windows, where the other fields can't.
+    /// (`FileStamp::of`), only on Windows, where the other fields can't, or
+    /// after `FileStamp::with_bytes`.
     /// Boxed, as the asset watcher keeps a stamp per asset and never has it.
     proof: Option<Box<Proof>>,
 }
@@ -26,7 +27,8 @@ pub struct FileStamp {
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Proof {
     FileId(FileId),
-    /// The hash of the bytes read, where the folder gives no file id (GH #1033).
+    /// The hash of the bytes read, where the folder gives no file id
+    /// (GH #1033) or the stamp may be of other bytes (`with_bytes`).
     Bytes(u64),
 }
 
@@ -89,10 +91,20 @@ impl FileStamp {
         })
     }
 
+    /// This stamp, taken after `bytes` were read from a file that changed
+    /// during that read: it may describe another program's text, so it holds
+    /// only where the path has `bytes` too.
+    pub fn with_bytes(self, bytes: &[u8]) -> Self {
+        Self {
+            proof: Some(Box::new(Proof::Bytes(fnv1a64(bytes)))),
+            ..self
+        }
+    }
+
     /// Whether `path` still holds this file, unchanged: one metadata call, on
     /// Windows with one query of the file id on the same handle, or one read
-    /// of the file where the folder gives no file id. There a failed read is
-    /// a change too.
+    /// of the file where the folder gives no file id or the stamp is
+    /// [`with_bytes`](Self::with_bytes). There a failed read is a change too.
     pub fn still_at(&self, path: &Path) -> Result<(), UncertainProof> {
         #[cfg(feature = "test-faults")]
         {

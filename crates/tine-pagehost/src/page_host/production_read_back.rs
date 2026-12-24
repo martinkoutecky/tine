@@ -17,7 +17,8 @@ pub(super) fn observed(bytes: &[u8], metadata: &fs::Metadata) -> Option<Stamp> {
 /// M3-1). But a size or modification time that moved in the read may as well be
 /// another program's write around the bytes read. Such a read says nothing
 /// about the text, equal or not: the file is read once more, and that read's
-/// bytes and the length after them decide, whatever its times did.
+/// bytes decide. If the file moved in that read too, its post-read stamp may be
+/// the other program's, so the post-sync check compares the bytes with it.
 pub(super) fn read_published(
     path: &Path,
     written: &[u8],
@@ -43,11 +44,15 @@ pub(super) fn read_published(
     };
     let (mut bytes, before, mut after, moved) = read()?;
     if moved {
-        (bytes, _, after, _) = read()?;
+        let again;
+        (bytes, _, after, again) = read()?;
+        if again {
+            after = after.map(|after| after.with_bytes(&bytes));
+        }
     }
     let verdict = match after {
         None => Err(UncertainProof::PublicationUnread),
-        Some(after) if bytes == written && after.parts().1 == written.len() as u64 => Ok(after),
+        Some(after) if bytes == written => Ok(after),
         Some(_) => Err(UncertainProof::PublicationDiffers),
     };
     Ok((before, verdict))

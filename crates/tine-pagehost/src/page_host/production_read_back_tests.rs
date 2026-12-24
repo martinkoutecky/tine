@@ -257,29 +257,45 @@ fn times_that_move_in_every_read_do_not_keep_a_save_from_ending() {
 }
 
 /// Another program's version under the second read is found as under the first,
-/// also when that read had its bytes already and only the length tells.
+/// also when that read had its bytes already and the version has their length:
+/// the stamp taken after those bytes is then the other version's.
 /// Scenario: a sync client sets the page's times, then writes its version.
 #[test]
 fn a_version_landing_in_the_second_read_leaves_the_text_unsaved() {
-    let theirs = "mine, and theirs";
-    for when in [When::BeforeFirstByte, When::AfterLastByte] {
-        let mut f = Fixture::new();
-        f.edit("a.md", "mine");
-        let outcome = save_with_two_disturbed_reads(&mut f, touch_times, move |path| {
-            let act = move |path: &Path| deliver(path, Way::InPlace, theirs);
-            if when == When::BeforeFirstByte {
-                return at_the_next_reads_first_byte(path, act);
-            }
-            let path = path.to_path_buf();
-            PUBLICATION_READ_HOOK.set(Some(Box::new(move || act(&path))));
-        });
-        assert_eq!(outcome, Outcome::Uncertain, "{when:?}");
-        f.host.observe("a.md");
-        let page = &f.host.pages["a.md"];
-        assert!(page.conflict, "{when:?}");
-        assert_eq!(page.buf, text("mine"));
-        assert_eq!(fs::read(f.graph.join("a.md")).unwrap(), theirs.as_bytes());
+    for theirs in ["text", "mine, and theirs"] {
+        for when in [When::BeforeFirstByte, When::AfterLastByte] {
+            assert_found_in_the_second_read(theirs, when);
+        }
     }
+}
+
+/// Scenario: the same, on a Windows disk and on a WSL folder.
+#[cfg(unix)]
+#[test]
+fn a_version_landing_in_the_second_read_on_windows_leaves_the_text_unsaved() {
+    for wsl in [false, true] {
+        tine_files::stamp::windows_stamps::enable(wsl);
+        assert_found_in_the_second_read("text", When::AfterLastByte);
+    }
+}
+
+fn assert_found_in_the_second_read(theirs: &'static str, when: When) {
+    let mut f = Fixture::new();
+    f.edit("a.md", "mine");
+    let outcome = save_with_two_disturbed_reads(&mut f, touch_times, move |path| {
+        let act = move |path: &Path| deliver(path, Way::InPlace, theirs);
+        if when == When::BeforeFirstByte {
+            return at_the_next_reads_first_byte(path, act);
+        }
+        let path = path.to_path_buf();
+        PUBLICATION_READ_HOOK.set(Some(Box::new(move || act(&path))));
+    });
+    assert_eq!(outcome, Outcome::Uncertain, "{when:?} {theirs}");
+    f.host.observe("a.md");
+    let page = &f.host.pages["a.md"];
+    assert!(page.conflict, "{when:?} {theirs}");
+    assert_eq!(page.buf, text("mine"));
+    assert_eq!(fs::read(f.graph.join("a.md")).unwrap(), theirs.as_bytes());
 }
 
 /// An ordinary save reads its text back once, writes one file, and syncs that

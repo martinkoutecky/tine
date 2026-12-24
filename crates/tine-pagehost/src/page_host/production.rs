@@ -980,7 +980,8 @@ impl HostIo for ProductionIo {
             .and_then(|witness| {
                 if let Some(published) = self.publications.get(page) {
                     // One metadata call, on Windows with the file id; the
-                    // page is read again only where it gives none. Parent loss or
+                    // page is read again only where it gives none, or where
+                    // the file moved in both publication reads. Parent loss or
                     // replacement after rename must take the Uncertain path,
                     // including a platform's tolerated/no-op directory sync.
                     // The path must still hold the file the publication read

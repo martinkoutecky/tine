@@ -52,9 +52,12 @@ the bytes it wrote; after the directory sync it checks that the path still holds
 that file, unchanged. A read during which the file's size or modification time
 moved says nothing about the text, whatever it read: another program may have
 written behind the bytes, or be rewriting the same text. The file is then read
-once more, and that read's bytes and the length after them decide, whether or not
-the time moved again, so a file system that moves it in every read cannot keep a
-save from ending. Another program's version there, written in place or put there
+once more, and that read's bytes decide. If the time moved in that read too, the
+stamp taken after its bytes may be another program's, so it vouches only
+together with them: the check after the directory sync then reads the path and
+compares its text as well. A file system that moves the time in every read thus
+cannot keep a save from ending, and no save ends on a stamp whose text was not
+compared. Another program's version there, written in place or put there
 as a new file, ends the save as not done:
 - nothing is written over that version, and the page keeps the user's text,
   which gets a recovery copy;
@@ -76,9 +79,8 @@ Not covered: the ordinary rename's window above (Windows, and file systems
 without an exchange), where the other version is overwritten before the read back
 can see it; a version that lands after the last check, which is an ordinary
 outside change; a write in place that keeps the size within one tick of the file
-system's clock after the bytes were read, or, where the time had already moved
-during the first read, one that keeps the size after the second read's bytes;
-a program that is still rewriting the same text when the last read ends, which
+system's clock after the bytes were read, or sets the modification time back to
+what it was before the stamp is taken; a program that is still rewriting the same text when the last read ends, which
 leaves the save undone (it runs again; text typed before that meets Tine's own
 text as a conflict, as after any save that could not be confirmed); and a kill between the read back and
 the recovery copy, which is text not yet recorded, as before any save.
@@ -632,7 +634,7 @@ probes versus six before M3, for both 1 and 60 blocks). The publication read
 stamps its own handle twice: before its bytes, the watcher's own-write stamp
 (GH #623), and after them (GH #811). The post-sync probe compares time, size,
 identity and change time with the post-read stamp only, on Windows the file id
-too; it reads and hashes no bytes, except where Windows gives no file id (below). Reading can itself move a file's times. On Android shared storage with MediaProvider's FUSE passthrough,
+too; it reads and hashes no bytes, except where Windows gives no file id or the time moved in both reads (below). Reading can itself move a file's times. On Android shared storage with MediaProvider's FUSE passthrough,
 a rename over a page leaves the replaced file's mtime on the new file, and the
 read copies the backing file's times into the inode, so a pre-read witness
 failed every replacement and its retry (GH #811). A change landing during the
@@ -640,8 +642,10 @@ read is still caught: a replacement (honest sync clients replace by rename)
 gives the path another identity than the read's handle; an in-place write
 changes the bytes read back, or, after them, the size or modification time
 between the read's own metadata and its post-read stamp, and then a second read's
-bytes or the length after them decide. That second read runs for no ordinary save where reading moves no modification time; on
-Android shared storage it runs when the reset below did not take. Unit cost (I-25): one handle `fstat` per page create or
+bytes decide. That second read runs for no ordinary save where reading moves no modification time; on
+Android shared storage it runs when the reset below did not take. Where the time
+moves in the second read too, the post-sync probe also reads and hashes the file
+(`stamp.rs#with_bytes`), a third read. Unit cost (I-25): one handle `fstat` per page create or
 replace, 0 bytes, 0 files and 0 transport bytes, for 1 and 60 blocks alike
 (counted from the code: one `File::metadata` in
 `production_read_back.rs#read_published`). A missing, unreadable, different or changed publication
