@@ -49,17 +49,24 @@ move leaves the temporary under its own name.
 **A page save is done only when the page's file holds what Tine wrote.** After
 the file is in place the page host reads it back once and compares the bytes with
 the bytes it wrote; after the directory sync it checks that the path still holds
-that file, unchanged. Where a size or modification time moved during the read,
-another program may have written behind the bytes already read, so the file is
-read once more. Another program's version there, written in place or put there as
-a new file, ends the save as not done:
+that file, unchanged. A read during which the file's size or modification time
+moved says nothing about the text, whatever it read: another program may have
+written behind the bytes, or be rewriting the same text. The file is then read
+once more, and that read's bytes and the length after them decide, whether or not
+the time moved again, so a file system that moves it in every read cannot keep a
+save from ending. Another program's version there, written in place or put there
+as a new file, ends the save as not done:
 - nothing is written over that version, and the page keeps the user's text,
   which gets a recovery copy;
 - the next read of the file (the watcher's, or the retry's comparison) makes the
   page an ordinary conflict between the two. Text typed meanwhile is part of the
   user's side; a page in conflict is not saved again, so there is one question;
-- exactly the same bytes are the save, whoever wrote them last. The text the page
-  held before the save is no conflict, as at any other moment: the save runs again;
+- exactly the same bytes are the save, whoever wrote them last;
+- **the text the page held before the save is overwritten without a question**,
+  also where another program put it back on purpose (a revert, a sync client
+  restoring its version). A file that returns to the text the user typed on is
+  never a conflict, at this moment as at any other: the save runs again and puts
+  the user's text there. The other program's text is the one from before the save;
 - a write Tine makes without showing the page (a rename's linking pages, a
   capture, a date shift) is told "not written yet". Its text waits as that page's
   conflict, also after a restart; a rename keeps the old page until its new page
@@ -69,7 +76,11 @@ Not covered: the ordinary rename's window above (Windows, and file systems
 without an exchange), where the other version is overwritten before the read back
 can see it; a version that lands after the last check, which is an ordinary
 outside change; a write in place that keeps the size within one tick of the file
-system's clock after the bytes were read; and a kill between the read back and
+system's clock after the bytes were read, or, where the time had already moved
+during the first read, one that keeps the size after the second read's bytes;
+a program that is still rewriting the same text when the last read ends, which
+leaves the save undone (it runs again; text typed before that meets Tine's own
+text as a conflict, as after any save that could not be confirmed); and a kill between the read back and
 the recovery copy, which is text not yet recorded, as before any save.
 
 **What an interrupted save leaves is evidence of a text, never of a page's
@@ -628,9 +639,8 @@ failed every replacement and its retry (GH #811). A change landing during the
 read is still caught: a replacement (honest sync clients replace by rename)
 gives the path another identity than the read's handle; an in-place write
 changes the bytes read back, or, after them, the size or modification time
-between the read's own metadata and its post-read stamp, and then the bytes of a
-second read. Neither is the save's text, so the save is not done. That second
-read runs for no ordinary save where reading moves no modification time; on
+between the read's own metadata and its post-read stamp, and then a second read's
+bytes or the length after them decide. That second read runs for no ordinary save where reading moves no modification time; on
 Android shared storage it runs when the reset below did not take. Unit cost (I-25): one handle `fstat` per page create or
 replace, 0 bytes, 0 files and 0 transport bytes, for 1 and 60 blocks alike
 (counted from the code: one `File::metadata` in
@@ -3177,7 +3187,14 @@ entry that already exists refuses, moving nothing. If the second half fails,
 the entry moves back to the source; if that fails too, the bytes stay whole
 at the temporary entry, the page is absent from both spellings until the
 graph is opened again, and the move reports failure (`SpellingIncomplete`,
-whose message also says to reopen the graph). `logseq/.tine-*` keeps the
+whose message also says to reopen the graph). When the way back failed, or its
+folders could not be synced, the transaction's error says that Tine could not
+confirm on disk that the file is back under its old name, beside the first
+failure. After a power cut the bytes are then under the old name or at the
+temporary entry, which the next launch finishes. That error is an ordinary I/O
+failure: never a directory sync failure, which callers read as "the move
+happened", nor a collision. The move is not done and the fresh listing decides
+as before. The page host's refusal keeps its fixed text, which covers both. `logseq/.tine-*` keeps the
 entry out of git staging, the pull and the page index (D-20261029-GT). The
 temporary entry is per device; a sync service that carries
 `logseq/.tine-respell` to another device makes that device's next launch
@@ -3198,6 +3215,8 @@ Diagnostics count completed and trashed entries
 (`caseMovesFinishedAtLaunch`), without names. Proof:
 `move_file.rs` `a_provider_keeping_the_old_case_moves_through_a_temporary_entry`,
 `a_failed_temporary_case_move_puts_the_source_back`,
+`internal_case_transactions.rs`
+`an_unconfirmed_way_back_of_a_case_move_is_told_and_is_no_move`,
 `a_launch_finishes_a_case_move_left_at_its_temporary_entry`,
 `a_launch_keeps_a_temporary_entry_in_trash_when_its_name_is_taken`;
 `internal_case_transactions.rs`

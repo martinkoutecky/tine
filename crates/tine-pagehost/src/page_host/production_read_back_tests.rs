@@ -185,6 +185,103 @@ fn the_same_bytes_written_by_another_program_are_no_conflict() {
     }
 }
 
+/// Save `page` "mine" while each of the two reads back meets a disturbance:
+/// `first` at the first one's first byte, and what `between` arms.
+fn save_with_two_disturbed_reads(
+    f: &mut Fixture,
+    first: impl FnOnce(&Path) + 'static,
+    between: impl FnOnce(&Path) + 'static,
+) -> Outcome {
+    let path = f.graph.join("a.md");
+    PUBLICATION_READ_HOOK.set(Some(Box::new(move || between(&path))));
+    let arm = |run| tine_store::test_host_probes::set_read_parse_bytes_hook(Some(run));
+    save_with_read_hook(f, "a.md", arm, first).0
+}
+
+fn at_the_next_reads_first_byte(path: &Path, run: impl FnOnce(&Path) + 'static) {
+    let path = path.to_path_buf();
+    let run = Box::new(move || run(&path));
+    tine_store::test_host_probes::set_read_parse_bytes_hook(Some(run));
+}
+
+fn type_on(f: &mut Fixture, bytes: &str) {
+    let version = f.host.pages["a.md"].version;
+    let kind = RequestKind::Submit {
+        bytes: text(bytes),
+        version,
+        resolve: None,
+    };
+    f.send("a.md", kind);
+}
+
+/// The save is done, and text typed after it is saved without a question.
+fn assert_done_and_typing_on_asks_nothing(mut f: Fixture, outcome: Outcome) {
+    assert_eq!(outcome, Outcome::Published);
+    assert!(f.host.pages["a.md"].clean());
+    type_on(&mut f, "mine, typed on");
+    f.host.observe("a.md");
+    assert!(!f.host.pages["a.md"].conflict, "against Tine's own text");
+    assert_eq!(f.save("a.md"), Outcome::Published);
+    let disk = fs::read(f.graph.join("a.md")).unwrap();
+    assert_eq!(disk, b"mine, typed on");
+}
+
+/// Another program empties the page and writes the very same text into it, and
+/// the read back falls between the two: what it read is no version of anyone.
+/// Scenario: an external editor or a sync client rewrites the page in place.
+#[test]
+fn the_same_text_rewritten_in_place_under_the_read_is_a_save() {
+    for half in ["", "mi"] {
+        let mut f = Fixture::new();
+        f.edit("a.md", "mine");
+        let outcome = save_with_two_disturbed_reads(
+            &mut f,
+            move |path| deliver(path, Way::InPlace, half),
+            |path| deliver(path, Way::InPlace, "mine"),
+        );
+        assert_done_and_typing_on_asks_nothing(f, outcome);
+    }
+}
+
+/// A file system that moves the modification time in every read says nothing
+/// about the text: the save ends.
+/// Scenario: a file system whose reads move a file's times.
+#[test]
+fn times_that_move_in_every_read_do_not_keep_a_save_from_ending() {
+    let mut f = Fixture::new();
+    f.edit("a.md", "mine");
+    let outcome = save_with_two_disturbed_reads(&mut f, touch_times, |path| {
+        at_the_next_reads_first_byte(path, touch_times)
+    });
+    assert_done_and_typing_on_asks_nothing(f, outcome);
+}
+
+/// Another program's version under the second read is found as under the first,
+/// also when that read had its bytes already and only the length tells.
+/// Scenario: a sync client sets the page's times, then writes its version.
+#[test]
+fn a_version_landing_in_the_second_read_leaves_the_text_unsaved() {
+    let theirs = "mine, and theirs";
+    for when in [When::BeforeFirstByte, When::AfterLastByte] {
+        let mut f = Fixture::new();
+        f.edit("a.md", "mine");
+        let outcome = save_with_two_disturbed_reads(&mut f, touch_times, move |path| {
+            let act = move |path: &Path| deliver(path, Way::InPlace, theirs);
+            if when == When::BeforeFirstByte {
+                return at_the_next_reads_first_byte(path, act);
+            }
+            let path = path.to_path_buf();
+            PUBLICATION_READ_HOOK.set(Some(Box::new(move || act(&path))));
+        });
+        assert_eq!(outcome, Outcome::Uncertain, "{when:?}");
+        f.host.observe("a.md");
+        let page = &f.host.pages["a.md"];
+        assert!(page.conflict, "{when:?}");
+        assert_eq!(page.buf, text("mine"));
+        assert_eq!(fs::read(f.graph.join("a.md")).unwrap(), theirs.as_bytes());
+    }
+}
+
 /// An ordinary save reads its text back once, writes one file, and syncs that
 /// file and its folder.
 #[test]

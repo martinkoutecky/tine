@@ -65,6 +65,8 @@ pub enum FaultPoint {
     CaseMoveAliasNoop,
     /// Fail the second half of a case move through its temporary entry (GS1).
     CaseMoveTemporaryIo,
+    /// Fail the directory sync after such a failed second half moved back.
+    CaseMoveUndoSyncIo,
     /// Abort with the page at its temporary entry, between the two halves of
     /// a case move (GS1); requires `test-faults`.
     AbortBetweenCaseMoveSteps,

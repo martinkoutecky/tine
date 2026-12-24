@@ -199,3 +199,35 @@ fn a_rename_with_a_replaced_page_ends_once_its_conflict_is_answered() {
         }
     }
 }
+
+/// The running host: another program empties the page and writes Tine's own
+/// new text into it again under the read back, and the user types on at once.
+/// Scenario: a sync client rewrites the page in place.
+#[cfg(target_os = "linux")] // the step before the read back is the exchange's
+#[test]
+fn typing_on_at_once_after_the_same_text_was_rewritten_asks_nothing() {
+    for watch in [tine_store::WatchMode::Notify, tine_store::WatchMode::Poll] {
+        let live = Live::watching(&[(OTHER, "- base\n")], watch);
+        let (key, page) = live.open(OTHER);
+        let path = live.root.join(OTHER);
+        let emptied = path.clone();
+        (live.host.driver.shared)
+            .call(move |_| {
+                tine_files::atomic_file::on_step(&emptied.clone(), "inspect", move || {
+                    std::thread::sleep(Duration::from_millis(20));
+                    fs::write(&emptied, "")
+                });
+                let rewrite = move || fs::write(path, "- typed\n").unwrap();
+                crate::page_host::production::PUBLICATION_READ_HOOK.set(Some(Box::new(rewrite)));
+            })
+            .unwrap();
+        let id = live.submit(&key, "- typed\n", page.version, None).unwrap();
+        let version = live.answer(&key, id).answer.unwrap().version;
+        live.until_disk(OTHER, "- typed\n");
+        let later = "- typed\n- and on\n";
+        live.submit(&key, later, version, None).unwrap();
+        live.until_disk(OTHER, later);
+        assert_eq!(held(&live, OTHER), Some((later.into(), false)));
+        live.host.stop();
+    }
+}

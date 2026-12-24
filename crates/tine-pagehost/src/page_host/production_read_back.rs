@@ -10,42 +10,47 @@ pub(super) fn observed(bytes: &[u8], metadata: &fs::Metadata) -> Option<Stamp> {
 
 /// Read `path` back after its save wrote `written`: the first read's stamp
 /// for the watcher ([`observed`]), and the same handle's file after the bytes
-/// for the post-sync check (GH #811), if those bytes are `written`. Reading can
+/// for the post-sync check (GH #811), if the file holds `written`. Reading can
 /// itself move a file's times: on Android shared storage with FUSE passthrough
 /// the read copies the backing file's times into the inode, so only the
 /// post-read stamp still describes the file the path holds (storage contract,
-/// M3-1). A size or modification time that moved in the read may as well be
-/// another program's write behind the bytes already read: then, and only then,
-/// the file is read once more.
+/// M3-1). But a size or modification time that moved in the read may as well be
+/// another program's write around the bytes read. Such a read says nothing
+/// about the text, equal or not: the file is read once more, and that read's
+/// bytes and the length after them decide, whatever its times did.
 pub(super) fn read_published(
     path: &Path,
     written: &[u8],
 ) -> io::Result<(Option<Stamp>, Result<FileStamp, UncertainProof>)> {
     use std::io::Seek;
     let mut input = fs::File::open(path)?;
-    let (mut bytes, mut opened) = read_parse_open_file(&mut input)?;
-    let before = observed(&bytes, &opened);
-    #[cfg(test)]
-    if let Some(run) = PUBLICATION_READ_HOOK.take() {
-        run();
+    let mut read = || {
+        input.rewind()?;
+        let (bytes, opened) = read_parse_open_file(&mut input)?;
+        // Before the post-read stamp: on a WSL folder the first look at a file
+        // gives another creation time than every later one (GH #1033).
+        let before = observed(&bytes, &opened);
+        #[cfg(test)]
+        if let Some(run) = PUBLICATION_READ_HOOK.take() {
+            run();
+        }
+        let after = FileStamp::of(&input, &bytes);
+        let moved = after.as_ref().is_none_or(|after| {
+            let (modified, len, ..) = after.parts();
+            (modified, len) != (opened.modified().ok(), opened.len())
+        });
+        io::Result::Ok((bytes, before, after, moved))
+    };
+    let (mut bytes, before, mut after, moved) = read()?;
+    if moved {
+        (bytes, _, after, _) = read()?;
     }
-    for again in [true, false] {
-        if bytes != written {
-            return Ok((before, Err(UncertainProof::PublicationDiffers)));
-        }
-        let Some(after) = FileStamp::of(&input, &bytes) else {
-            break;
-        };
-        let (modified, len, ..) = after.parts();
-        if (modified, len) == (opened.modified().ok(), opened.len()) {
-            return Ok((before, Ok(after)));
-        }
-        if again {
-            input.rewind()?;
-            (bytes, opened) = read_parse_open_file(&mut input)?;
-        }
-    }
-    Ok((before, Err(UncertainProof::PublicationUnread)))
+    let verdict = match after {
+        None => Err(UncertainProof::PublicationUnread),
+        Some(after) if bytes == written && after.parts().1 == written.len() as u64 => Ok(after),
+        Some(_) => Err(UncertainProof::PublicationDiffers),
+    };
+    Ok((before, verdict))
 }
 
 /// The failed check, for the page's notice (GH #811: it named no step, as
