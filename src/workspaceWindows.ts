@@ -17,11 +17,12 @@ import { msg } from "./i18n";
 import { createEffect, createRoot } from "solid-js";
 import { clearDelegatedEvents, delegateEvents, DelegatedEvents } from "solid-js/web";
 import { invokeNative, invokeNativeIfReady, isTauri, isPublishedExport } from "./interface";
+import { listenWebviewEvent } from "./interface/ipc.gen";
 import type { Commands, WindowEvents, WindowGeometry } from "./interface/ipc.gen";
 import { platformKind } from "./nativeChrome";
 import { endEdit, flushAll } from "./document";
 import {
-  createWindowLayout, dropWindowLayout, installWorkspaceWindowCloser, restorePaneLayout, type LayoutNode,
+  createWindowLayout, current as currentRouter, dropWindowLayout, installWorkspaceWindowCloser, restorePaneLayout, type LayoutNode,
   type PaneSnapshot, type ParsedWindow, type WorkspaceWindowSession,
 } from "./navigation";
 import { scheduleSessionSave, type Route } from "./navigation/leaf";
@@ -128,6 +129,12 @@ export function openWorkspaceWindow(spec: OpenWorkspaceWindowSpec): string | nul
 /** Open `route` in a new workspace window: one pane, one tab. */
 export function openRouteInNewWindow(route: Route): string | null {
   return openWorkspaceWindow({ snapshot: { tabs: [{ history: [route], pos: 0, pinned: false }], activeIndex: 0 } });
+}
+
+/** Open the page the user is on in a new workspace window: the one action
+ * behind the command, the graph menu's entry and the macOS File menu. */
+export function openCurrentPageInNewWindow(): void {
+  if (workspaceWindowsSupported()) openWorkspaceWindow({ snapshot: currentRouter().duplicateActiveSnapshot() });
 }
 
 async function launch(entry: Entry, geometry: WindowGeometry | null, activate: boolean): Promise<void> {
@@ -430,6 +437,10 @@ export function installWorkspaceWindows(
       ]))
       .then((handles) => { if (stopped) handles.forEach((stop) => stop()); else unlisten.push(...handles); })
       .catch(() => console.error("workspace window native listeners failed"));
+    // The macOS File menu names one webview: listen on this one only.
+    void listenWebviewEvent("new-window-requested", openCurrentPageInNewWindow)
+      .then((stop) => { if (stopped) stop(); else unlisten.push(stop); })
+      .catch(() => console.error("Could not listen for the native New Window action"));
     stops.push(() => { stopped = true; for (const stop of unlisten.splice(0)) stop(); });
   }
   return () => { for (const stop of stops.splice(0).reverse()) stop(); };

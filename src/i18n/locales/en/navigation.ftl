@@ -101,6 +101,7 @@ sidebar-new-page = + New page
 sidebar-open-graph = Open graph…
 
 sidebar-new-graph = New graph…
+sidebar-new-window = New window
 
 sidebar-review-the-pages-that-need-a-decision = Review the pages that need a decision
 

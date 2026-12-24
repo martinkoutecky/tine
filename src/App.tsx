@@ -805,6 +805,9 @@ export function App(): JSX.Element {
       if (result.value.volatile) {
         pushToast(msg("app-drafts-on-volatile-storage"), "warn", { sticky: true });
       }
+      if (result.value.settings_unreadable) {
+        pushToast(msg("app-settings-file-unreadable", { path: result.value.settings_unreadable }), "warn", { sticky: true });
+      }
     } catch {
       dbg("data-home notice unavailable");
     }

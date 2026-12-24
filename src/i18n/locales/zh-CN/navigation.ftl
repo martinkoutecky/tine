@@ -99,6 +99,7 @@ sidebar-new-page = + 新页面
 sidebar-open-graph = 打开图谱…
 
 sidebar-new-graph = 新建图谱…
+sidebar-new-window = 新建窗口
 
 sidebar-review-the-pages-that-need-a-decision = 检查需要你决定如何处理的页面
 

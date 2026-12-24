@@ -9,7 +9,7 @@ import { showWorkspaces, zoomReset, toggleAuthorMarks } from "../prefs/state";
 import { adjustSidebarWidth } from "../sidebarSizing";
 import { openCssEditor, openCssInDefaultApp } from "../prefs/cssEditor";
 import { isMobilePlatform } from "../nativeChrome";
-import { openWorkspaceWindow, workspaceWindowsSupported } from "../workspaceWindows";
+import { openCurrentPageInNewWindow, workspaceWindowsSupported } from "../workspaceWindows";
 // Configurable keyboard shortcuts. Defaults mirror OG Logseq command ids and
 // bindings; users override them via config.edn `:shortcuts {:cmd "binding"}`
 // or OG vectors such as `:shortcuts {:cmd ["mod+k" "mod+j"]}`.
@@ -217,7 +217,7 @@ const COMMANDS: CommandDef[] = [
   { id: "pane/split-down", binding: "mod+alt+shift+\\", label: msg("command-pane-split-down"), scope: "global", run: () => void splitPane(focusedPaneId(), "col"), global: true },
   { id: "pane/close", binding: "", label: msg("command-pane-close"), scope: "global", run: () => void closePane(focusedPaneId()), global: true },
   { id: "pane/toggle-maximize", binding: "mod+alt+m", label: msg("command-pane-toggle-maximize"), scope: "global", run: () => { togglePaneMaximize(); }, global: true },
-  { id: "window/open-in-new-window", binding: "", label: msg("command-window-open-in-new-window"), scope: "global", available: () => workspaceWindowsSupported(), run: () => { if (workspaceWindowsSupported()) openWorkspaceWindow({ snapshot: currentRouter().duplicateActiveSnapshot() }); }, global: true },
+  { id: "window/open-in-new-window", binding: "", label: msg("command-window-open-in-new-window"), scope: "global", available: () => workspaceWindowsSupported(), run: openCurrentPageInNewWindow, global: true },
   { id: "sidebar/grow-width", paletteHidden: true, binding: "", label: msg("command-sidebar-grow-width"), scope: "global", run: () => adjustSidebarWidth("left", true), global: true },
   { id: "sidebar/shrink-width", paletteHidden: true, binding: "", label: msg("command-sidebar-shrink-width"), scope: "global", run: () => adjustSidebarWidth("left", false), global: true },
   { id: "right-sidebar/grow-width", paletteHidden: true, binding: "", label: msg("command-right-sidebar-grow-width"), scope: "global", run: () => adjustSidebarWidth("right", true), global: true },

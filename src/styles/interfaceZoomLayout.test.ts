@@ -43,6 +43,14 @@ describe("interface zoom layout (GH #926)", () => {
     expect(block(app, ".settings-segment button")).not.toMatch(/white-space:\s*nowrap/);
   });
 
+  it("never breaks a word of the Mode switch, and drops its icons in a narrow pane (GH #1114)", () => {
+    const controls = sheets.find((s) => s.name === join("styles", "settingsControls.css"))!.css;
+    expect(block(controls, ".theme-opt")).toMatch(/white-space:\s*nowrap/);
+    expect(block(controls, ".theme-switch")).toMatch(/grid-auto-columns:\s*1fr/);
+    expect(block(controls, ".theme-switch")).toMatch(/flex-shrink:\s*0/);
+    expect(controls).toMatch(/@container \(max-width: \d+em\) \{\s*\.theme-ico \{ display: none; \}/);
+  });
+
   it("wraps the page title row and the references header instead of widening the page", () => {
     expect(block(app, ".page-title-row")).toMatch(/flex-wrap:\s*wrap/);
     expect(block(app, ".references-header")).toMatch(/flex-wrap:\s*wrap/);

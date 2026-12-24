@@ -31,6 +31,7 @@ import { canRevealInFileManager } from "../nativeChrome";
 import { readOr } from "../interface";
 import { ResourceFailure } from "../components/ResourceFailure";
 import { queryAllWindows } from "../windowRealm";
+import { openCurrentPageInNewWindow, workspaceWindowsSupported } from "../workspaceWindows";
 
 
 export interface GraphNavigationActions {
@@ -397,6 +398,10 @@ export function GraphSwitcher(props: {
             }}
           >{t("sidebar-new-graph")}</div>
           <div class="ctx-item" onClick={() => { close(); setCloning(true); }}>{t("git-clone-label")}</div>
+          <Show when={workspaceWindowsSupported()}>
+            <div class="ctx-separator" />
+            <button class="ctx-item" data-graph-menu-new-window onClick={() => { close(); openCurrentPageInNewWindow(); }}>{t("sidebar-new-window")}</button>
+          </Show>
         </div>
       </Show>
       <Show when={cloning()}><CloneGraphDialog onClose={() => setCloning(false)} onOpened={props.onActiveNavigationComplete} /></Show>

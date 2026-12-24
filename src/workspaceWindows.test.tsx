@@ -10,6 +10,13 @@ const native = vi.hoisted(() => ({
   closeRequested: undefined as ((event: { payload: string }) => void) | undefined,
   destroyed: undefined as ((event: { payload: string }) => void) | undefined,
   label: 0,
+  newWindow: undefined as (() => void) | undefined,
+}));
+vi.mock("@tauri-apps/api/webviewWindow", () => ({
+  getCurrentWebviewWindow: () => ({ listen: async (name: string, handler: () => void) => {
+    if (name === "new-window-requested") native.newWindow = handler;
+    return () => { native.newWindow = undefined; };
+  } }),
 }));
 vi.mock("./interface/backend", async (importOriginal) => ({ ...(await importOriginal<typeof import("./interface/backend")>()), isTauri: () => true }));
 vi.mock("@tauri-apps/api/core", () => ({
@@ -43,7 +50,8 @@ import {
   workspaceWindowCount,
   resetWorkspaceWindowsForTest,
 } from "./workspaceWindows";
-import { closePane, layoutPaneIds, layoutRoot, layoutWindowIds, resetPaneLayoutToSingle } from "./navigation/panes";
+import { closePane, layoutPaneIds, layoutRoot, layoutWindowIds, paneRouter, resetPaneLayoutToSingle } from "./navigation/panes";
+import { GraphSwitcher } from "./shell/Sidebar";
 import { installWorkspaceWindowSession } from "./navigation/session";
 import { MAIN_WINDOW_ID, MAX_WORKSPACE_WINDOWS, mainWindow, setActiveWindowId, windowById, windowIds } from "./windowRealm";
 import { editingId, startEditing } from "./document/editorController";
@@ -270,6 +278,27 @@ describe("workspace window lifecycle (P4)", () => {
     expect(layoutWindowIds()).toEqual([MAIN_WINDOW_ID]);
     await vi.waitFor(() => expect(destroys().sort()).toEqual(["ws-main-1", "ws-main-2"]));
     expect(saves.flushAll).not.toHaveBeenCalled();
+  });
+
+  it("the app menu's and the graph menu's New window open the page the user is on (GH #1108)", async () => {
+    paneRouter("main").replaceActiveRoute(page("Alpha"));
+    await vi.waitFor(() => expect(native.newWindow).toBeDefined());
+    native.newWindow!();
+    expect(workspaceWindowCount()).toBe(1);
+
+    const host = document.createElement("div");
+    document.body.append(host);
+    cleanups.push(render(() => <GraphSwitcher actions={{} as never} />, host), () => host.remove());
+    host.querySelector<HTMLButtonElement>(".graph-switch-btn")!.click();
+    const entry = host.querySelector<HTMLButtonElement>("[data-graph-menu-new-window]")!;
+    expect(entry.textContent).toBe("New window");
+    entry.click();
+    expect(workspaceWindowCount()).toBe(2);
+    expect(host.querySelector(".graph-switch-menu")).toBeNull();
+    for (const id of windowIds().filter((id) => id !== MAIN_WINDOW_ID)) await vi.waitFor(() => expect(windowById(id)).toBeTruthy());
+    for (const id of layoutWindowIds().filter((id) => id !== MAIN_WINDOW_ID)) {
+      expect(paneRouter(layoutPaneIds(layoutRoot(id))[0]).route()).toMatchObject({ kind: "page", name: "Alpha" });
+    }
   });
 
   it("refuses past MAX_WORKSPACE_WINDOWS with a visible reason", () => {
