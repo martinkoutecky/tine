@@ -2,11 +2,10 @@ import { admitWrittenRoute, adoptPageRead, holdReadingPlace } from "../navigatio
 import { t } from "../i18n";
 import { graphOwner } from "../owned";
 import { beginRowReorderDrag, dismissOnOutsidePointer, ownSelectionSurface, registerTransientLayer, rowReorderClickSuppressed, sidebarControlAt, type RowDropTarget } from "../actions";
-import { rootIsRtl } from "../base/dom";
 import { AncestorCrumb, Block, BlockList, OutlineScopeContext, SurfaceContext } from "../render";
 import { fromRow, isObsoletePlaceholder, matches as matchesSlot, resolveMissingTarget } from "../names";
 import { CommentSurface, openThreadsMacroBody, setCommentReviewAuthor } from "../comments";
-import { resizeSidebar, commitSidebarWidth, setLeftSidebarReserve } from "../sidebarSizing";
+import { dragSidebarEdge, setLeftSidebarReserve } from "../sidebarSizing";
 import { For, Match, Show, Switch, batch, createEffect, createSignal, createUniqueId, onCleanup, onMount, untrack, type JSX } from "solid-js";
 import { claimSidebarSlot, placeSidebarCard, rightSidebar, rightSidebarFocusRequest, rightSidebarOpen, toggleRightSidebar, closeRightSidebarItem, closeOtherRightSidebarItems, collapseOtherRightSidebarItems, moveRightSidebarItem, closeAllRightSidebarItems, setRightSidebarItemCollapsed, setAllRightSidebarItemsCollapsed, rightSidebarWidth, sidebarOpen, sidebarWidth, sidebarSurface, registerRightSidebarClosePreparation, removeDeletedFileFromNavigation, replaceSidebarBlock, type SidebarBlock, type SidebarItem, type SidebarPage, type SidebarQuery } from "../ui";
 import { replaceSidebarItem } from "./sidebarReplace";
@@ -142,21 +141,7 @@ export function RightSidebar(): JSX.Element {
           "--mobile-drawer-width": `${rightSidebarWidth()}px`,
         }}
       >
-        <div
-          class="rs-resizer"
-          onMouseDown={(e) => {
-            e.preventDefault();
-            const onMove = (ev: MouseEvent) =>
-              resizeSidebar("right", rootIsRtl() ? ev.clientX : mainWindow.innerWidth - ev.clientX);
-            const onUp = () => {
-              mainWindow.removeEventListener("mousemove", onMove);
-              mainWindow.removeEventListener("mouseup", onUp);
-              commitSidebarWidth("right");
-            };
-            mainWindow.addEventListener("mousemove", onMove);
-            mainWindow.addEventListener("mouseup", onUp);
-          }}
-        />
+        <div class="rs-resizer" onPointerDown={(e) => dragSidebarEdge("right", e)} />
         <div class="right-sidebar-header">
           <span>{t("right-sidebar-sidebar")}</span>
           <div class="rs-header-actions">
