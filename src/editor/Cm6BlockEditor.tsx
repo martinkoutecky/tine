@@ -68,7 +68,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
   const visible = () => parts().visible;
   const [isCalc, setCalc] = createSignal(calcSource(visible()) !== null);
   const [pickingLanguage, setPickingLanguage] = createSignal(false);
-  const codeView = createCodeBodyEditor(visible, () => format, () => !cell && !isCalc() && !pickingLanguage(), source);
+  const codeView = createCodeBodyEditor(visible, () => format, () => !cell && !isCalc() && !pickingLanguage(), source, () => edit.recovery.held());
   const code = codeView.shown;
   const literal = () => isCalc() || code() !== null;
   const shown = () => isCalc() ? calcSource(visible()) ?? visible() : code()?.body ?? visible();
@@ -462,7 +462,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
       }
       const s = view.state.selection.main;
       const leave = code() && codeView.leaveRange(navigation, view.state.doc.toString(), s.from, s.to);
-      if (leave) showText(view, visible(), leave.anchor, leave.head);
+      if (leave && leave !== "stay") showText(view, visible(), leave.anchor, leave.head);
       let handled: boolean;
       try {
         handled = !!cellHost().runGridOutline(cell, () => leave || clipboard.keydown(original) || sheet?.keydown(navigation, view!, id)

@@ -224,7 +224,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
   });
   const { ac, acItems, acBlockState, acIndex, acVisible, closeAc,
     selectAc, updateAutocomplete, refresh: refreshAutocompleteAfterInput } = completion;
-  const codeView = createCodeBodyEditor(editorValue, pageFmt, () => !sheetCell && !isCalc() && ac()?.kind !== "code-language", () => node().raw);
+  const codeView = createCodeBodyEditor(editorValue, pageFmt, () => !sheetCell && !isCalc() && ac()?.kind !== "code-language", () => node().raw, () => edit.recovery.held());
   const codeShown = codeView.shown;
   const mixedCodeContext = createMemo(() => {
     const p = codeShown();

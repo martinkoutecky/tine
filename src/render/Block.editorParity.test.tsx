@@ -1,16 +1,17 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { Cm6BlockEditor } from "../editor/Cm6BlockEditor";
 import { CaptureCtx, type CaptureApi } from "./BlockView";
 import { Editor } from "../editor/ClassicBlockEditor";
 import { backend } from "../interface/backend";
-import { blockProperty, isDirty, node, loadedPage, resetStore } from "../document";
+import { blockProperty, isDirty, node, loadedPage, resetStore, setRaw } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { endEdit, startEditing } from "../document/editorController";
+import { setToasts, toasts } from "../toasts";
 import { editorIn, type EditorKind } from "../tests/editorDriver";
 import { commandDefaults, installKeybindings } from "../actions/keybindings";
 import { setSpellcheckEnabled, spellcheckEnabled } from "../prefs/spellcheckSettings";
-import { blockRegions } from "../text/parse";
+import { blockRegions, initParser } from "../text/parse";
 import { setAutoPairing, setTypographyMode } from "../ui";
 import { cellOwner } from "../actions";
 import { SheetCellContext } from "../sheet/context";
@@ -27,6 +28,7 @@ vi.mock("../editor/cm6Setting", async importOriginal => ({
 // editors are real mounts; CaptureCtx and configured key dispatch stay live.
 let dispose: (() => void) | undefined;
 let uninstall: (() => void) | undefined;
+beforeAll(() => initParser());
 beforeEach(() => {
   if (!Range.prototype.getClientRects) Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
   if (!Range.prototype.getBoundingClientRect) Range.prototype.getBoundingClientRect = () => new DOMRect();
@@ -40,7 +42,7 @@ beforeEach(() => {
 afterEach(async () => {
   dispose?.(); dispose = undefined;
   uninstall?.(); uninstall = undefined;
-  endEdit("page-navigation"); resetStore(); document.body.innerHTML = "";
+  endEdit("page-navigation"); resetStore(); setToasts([]); document.body.innerHTML = "";
   setSpellcheckEnabled(true);
   // Let preference writes finish before restoring the fake backend boundary.
   await Promise.resolve(); await Promise.resolve();
@@ -324,6 +326,44 @@ describe.each<EditorKind>(["textarea", "cm6"])("editor parity: %s", kind => {
     expect([editor.value(), editor.selection()]).toEqual(["first\nsecond", [0, 0]]);
     editor.keydown({ key: "e", altKey: true });
     expect(editor.selection()).toEqual([12, 12]);
+  });
+
+  // A code body is held when the block around it changed under a composition; the change is then taken back.
+  it.each([
+    ["Alt+A", { key: "a", altKey: true }, "start"], ["Alt+E", { key: "e", altKey: true }, "end"],
+    ["ArrowLeft", { key: "ArrowLeft" }, "start"], ["ArrowUp", { key: "ArrowUp" }, "start"],
+    ["ArrowRight", { key: "ArrowRight" }, "end"], ["ArrowDown", { key: "ArrowDown" }, "end"],
+    ["Backspace", { key: "Backspace" }, "start"],
+  ] as const)("keeps a refused code draft on screen: %s", async (_name, key, side) => {
+    const raw = "intro\n```js\nx\n```\noutro\nid:: 12345678-1234-1234-1234-123456789abc";
+    const { editor } = mount(kind, raw, { caret: raw.indexOf("\nx\n") + 1, neighbors: true });
+    const compose = (value: string) =>
+      editor.input(value, value.length, { inputType: "insertCompositionText", data: value.slice(-1), isComposing: true });
+    editor.compositionStart();
+    compose("xy");
+    const stored = node("parity").raw;
+    setRaw("parity", stored.replace("intro", "changed").replace("xy", "other"));
+    // The refusal is reported and thrown to the event door; jsdom and CodeMirror print it.
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const swallow = (event: ErrorEvent) => event.preventDefault();
+    window.addEventListener("error", swallow);
+    try {
+      try { compose("xyz"); } catch { /* as above */ }
+      try { editor.compositionEnd(); } catch { /* as above */ }
+      await new Promise(resolve => setTimeout(resolve, 0));
+      setRaw("parity", stored);
+      const at = side === "start" ? 0 : 3;
+      editor.select(at);
+      editor.keydown(key);
+      await Promise.resolve();
+      expect([editor.value(), editor.selection()]).toEqual(["xyz", [at, at]]);
+      expect(node("parity").raw).toBe(stored);
+      expect(toasts().map(toast => toast.copyText)).toEqual(["xyz"]);
+      // The block takes the text again, so leaving it stores the draft.
+      editor.blur();
+      await new Promise(resolve => setTimeout(resolve, 0));
+      expect(node("parity").raw).toBe(stored.replace("xy", "xyz"));
+    } finally { window.removeEventListener("error", swallow); }
   });
 
   it("binds spellcheck initially and reacts to preference changes on the same editor", async () => {
