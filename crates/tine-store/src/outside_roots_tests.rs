@@ -58,13 +58,13 @@ fn documents_outside_the_configured_roots_follow_the_graph_text_policy() {
     let graph = store.whole_graph().unwrap();
     for (path, name) in accepted {
         assert!(
-            (graph.resolve(&tine_names::persisted_page(name))).is_existing(),
+            (graph.resolve(&tine_names::persisted(name, PageKind::Page))).is_existing(),
             "{path} must be discoverable as {name}"
         );
     }
     for (path, name) in excluded {
         assert!(
-            !(graph.resolve(&tine_names::persisted_page(name))).is_existing(),
+            !(graph.resolve(&tine_names::persisted(name, PageKind::Page))).is_existing(),
             "{path} must stay outside the graph text scope"
         );
     }

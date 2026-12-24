@@ -533,7 +533,8 @@ fn opening_text_between_directives_and_directive_lines_is_indexed() {
         .map(|b| b.page.clone())
         .collect();
     pages.sort();
-    let alias = |name| (graph.resolve(&tine_names::persisted_page(name))).is_alias();
+    let alias =
+        |name| (graph.resolve(&tine_names::persisted(name, tine_names::PageKind::Page))).is_alias();
     assert_eq!(
         (pages, [alias("Ali"), alias("Ra")]),
         (

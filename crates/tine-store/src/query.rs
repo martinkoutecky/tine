@@ -2601,9 +2601,16 @@ mod tests {
         let (store, _, _) =
             crate::store::Store::open(&dir, crate::store::OpenOptions::default()).unwrap();
         let graph = store.whole_graph().unwrap();
-        assert!((graph.resolve(&tine_names::persisted_page("Plain"))).is_alias());
-        assert!(!(graph.resolve(&tine_names::persisted_page("Blocky"))).is_alias());
-        assert!(!(graph.resolve(&tine_names::persisted_page("Left"))).is_alias());
+        assert!(
+            (graph.resolve(&tine_names::persisted("Plain", tine_names::PageKind::Page))).is_alias()
+        );
+        assert!(
+            !(graph.resolve(&tine_names::persisted("Blocky", tine_names::PageKind::Page)))
+                .is_alias()
+        );
+        assert!(
+            !(graph.resolve(&tine_names::persisted("Left", tine_names::PageKind::Page))).is_alias()
+        );
         drop(graph);
         store.close();
         let _ = std::fs::remove_dir_all(dir);
@@ -2626,8 +2633,13 @@ mod tests {
         let (store, _, _) =
             crate::store::Store::open(&dir, crate::store::OpenOptions::default()).unwrap();
         let graph = store.whole_graph().unwrap();
-        assert!((graph.resolve(&tine_names::persisted_page("Novel"))).is_alias());
-        assert!((graph.resolve(&tine_names::persisted_page("Vacant"))).is_alias());
+        assert!(
+            (graph.resolve(&tine_names::persisted("Novel", tine_names::PageKind::Page))).is_alias()
+        );
+        assert!(
+            (graph.resolve(&tine_names::persisted("Vacant", tine_names::PageKind::Page)))
+                .is_alias()
+        );
         let snapshot = graph.test_read_snapshot();
         assert_eq!(run_query(&snapshot, "(page-property title Book)").len(), 1);
         assert_eq!(run_query(&snapshot, "(page-tags research)").len(), 1);

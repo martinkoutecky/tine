@@ -59,7 +59,7 @@ fn y4_merge_unites_full_width_separated_aliases_without_duplicates() {
     );
     let graph = store.whole_graph().unwrap();
     for name in ["New", "Former", "Kept", "Shared"] {
-        let target = graph.resolve(&tine_names::persisted_page(name));
+        let target = graph.resolve(&tine_names::persisted(name, PageKind::Page));
         let owner = target
             .file()
             .unwrap_or_else(|| panic!("{name} lost its page"));

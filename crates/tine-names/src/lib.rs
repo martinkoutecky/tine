@@ -93,9 +93,8 @@ pub use claims::{Claims, ClaimsOverlay, DayIndex, PhysicalClaims};
 pub use identity::{
     ancestors, cli_handle, collision_paths, compare_page_claimants, day, decode_page_name,
     encode_page_name, facet, file, generated_guide, generated_pdf, is_namespace_name,
-    namespace_prefixes, persisted_journal, persisted_page, read, read_journal_argument, subject,
-    url_has_origin, written, Address, Day, FileId, HighlightName, Identity, Invalid, PageEntry,
-    PageId, PageKind,
+    namespace_prefixes, persisted, read, read_journal_argument, subject, url_has_origin, written,
+    Address, Day, FileId, HighlightName, Identity, Invalid, PageEntry, PageId, PageKind,
 };
 pub use key_fold::fold_file_name;
 pub use name_publication::{

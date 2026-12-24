@@ -110,8 +110,7 @@ pub fn get_page(
 ) -> Result<Option<PageWire>, StoreError> {
     let address = match kind {
         None => tine_names::written(name),
-        Some(PageKind::Page) => tine_names::persisted_page(name),
-        Some(PageKind::Journal) => tine_names::persisted_journal(name),
+        Some(kind) => tine_names::persisted(name, kind),
     };
     match source {
         PageSource::Live(store) => Ok(store.page_named(&address)?.map(PageWire::from)),

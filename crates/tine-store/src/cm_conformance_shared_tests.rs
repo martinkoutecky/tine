@@ -1193,11 +1193,10 @@ pub fn frontend_case(
         let backend = k::resolved_page(
             view,
             journal,
-            &view.resolve(&if link.is_journal {
-                tine_names::persisted_journal(&link.name)
-            } else {
-                tine_names::persisted_page(&link.name)
-            }),
+            &view.resolve(&tine_names::persisted(
+                &link.name,
+                tine_names::PageKind::from_journal(link.is_journal),
+            )),
             &link.name,
             link.is_journal,
         );
@@ -1212,14 +1211,14 @@ pub fn frontend_case(
             let j = k::resolved_page(
                 view,
                 journal,
-                &view.resolve(&tine_names::persisted_journal(n)),
+                &view.resolve(&tine_names::persisted(n, tine_names::PageKind::Journal)),
                 n,
                 true,
             );
             let p = k::resolved_page(
                 view,
                 journal,
-                &view.resolve(&tine_names::persisted_page(n)),
+                &view.resolve(&tine_names::persisted(n, tine_names::PageKind::Page)),
                 n,
                 false,
             );

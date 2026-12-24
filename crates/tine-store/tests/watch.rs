@@ -535,7 +535,7 @@ fn scan_refresh_keeps_journal_day_index_current() {
     );
     let view = graph.store.whole_graph().unwrap();
     assert_eq!(
-        view.resolve(&tine_names::persisted_journal("Sep 25th, 2026"))
+        view.resolve(&tine_names::persisted("Sep 25th, 2026", PageKind::Journal))
             .claimant()
             .map(tine_names::PageId::as_str),
         Some("journals/2026_09_25.org")
@@ -623,7 +623,7 @@ fn unreadable_subdirectory_keeps_its_pages_until_access_returns() {
             id.as_str() == "pages/nested/Kept.md" && *kind == ChangeKind::Removed
         }));
     let view = graph.store.whole_graph().unwrap();
-    assert!((view.resolve(&tine_names::persisted_page("Kept"))).is_existing());
+    assert!((view.resolve(&tine_names::persisted("Kept", PageKind::Page))).is_existing());
     assert!(view
         .unreadable_files()
         .iter()

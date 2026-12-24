@@ -2952,7 +2952,7 @@ mod i2_guide_sentence_tests {
 
     #[test]
     fn search_guide_mark_examples_are_what_search_does() {
-        use tine_base::search_fold::canonical_fold;
+        use tine_base::search_fold::fold;
         let page = include_str!("templates/pages-links-references-search.md");
         for (query, text) in [
             ("cafe", "café"),
@@ -2961,17 +2961,13 @@ mod i2_guide_sentence_tests {
             ("елка", "ёлка"),
         ] {
             assert!(page.contains(&format!("`{query}` finds `{text}`")));
-            assert_eq!(
-                canonical_fold(query),
-                canonical_fold(text),
-                "{query} finds {text}"
-            );
+            assert_eq!(fold(query, true), fold(text, true), "{query} finds {text}");
         }
         for (query, text) in [("か", "が"), ("и", "й"), ("क", "कु")] {
             assert!(page.contains(&format!("`{query}` does not find `{text}`")));
             assert_ne!(
-                canonical_fold(query),
-                canonical_fold(text),
+                fold(query, true),
+                fold(text, true),
                 "{query} must not find {text}"
             );
         }

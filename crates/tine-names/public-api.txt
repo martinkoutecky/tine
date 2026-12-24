@@ -488,8 +488,7 @@ pub fn tine_names::identity::generated_guide(&str) -> tine_names::identity::Addr
 pub fn tine_names::identity::generated_pdf(&str) -> tine_names::identity::Address<'_>
 pub fn tine_names::identity::is_namespace_name(&str) -> bool
 pub fn tine_names::identity::namespace_prefixes(&str) -> impl core::iter::traits::iterator::Iterator<Item = &str>
-pub fn tine_names::identity::persisted_journal(&str) -> tine_names::identity::Address<'_>
-pub fn tine_names::identity::persisted_page(&str) -> tine_names::identity::Address<'_>
+pub fn tine_names::identity::persisted(&str, tine_names::identity::PageKind) -> tine_names::identity::Address<'_>
 pub fn tine_names::identity::read(&tine_names::identity::Address<'_>, &tine_config::date::JournalFormat) -> core::result::Result<tine_names::identity::Identity, tine_names::identity::Invalid>
 pub fn tine_names::identity::read_journal_argument(core::option::Option<&str>, &tine_config::date::JournalFormat, tine_names::identity::Day) -> core::result::Result<tine_names::identity::Day, tine_names::identity::Invalid>
 pub fn tine_names::identity::subject(&tine_names::identity::PageEntry) -> tine_names::identity::Address<'_>
@@ -1873,8 +1872,7 @@ pub fn tine_names::generated_guide(&str) -> tine_names::identity::Address<'_>
 pub fn tine_names::generated_pdf(&str) -> tine_names::identity::Address<'_>
 pub fn tine_names::is_namespace_name(&str) -> bool
 pub fn tine_names::namespace_prefixes(&str) -> impl core::iter::traits::iterator::Iterator<Item = &str>
-pub fn tine_names::persisted_journal(&str) -> tine_names::identity::Address<'_>
-pub fn tine_names::persisted_page(&str) -> tine_names::identity::Address<'_>
+pub fn tine_names::persisted(&str, tine_names::identity::PageKind) -> tine_names::identity::Address<'_>
 pub fn tine_names::propose(&tine_config::Config, &tine_config::date::JournalFormat, tine_names::target::ProposalOp<'_>) -> tine_names::target::Proposal
 pub fn tine_names::read(&tine_names::identity::Address<'_>, &tine_config::date::JournalFormat) -> core::result::Result<tine_names::identity::Identity, tine_names::identity::Invalid>
 pub fn tine_names::read_journal_argument(core::option::Option<&str>, &tine_config::date::JournalFormat, tine_names::identity::Day) -> core::result::Result<tine_names::identity::Day, tine_names::identity::Invalid>

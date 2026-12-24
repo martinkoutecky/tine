@@ -28,7 +28,7 @@ fn page_id(store: &Store, name: &str) -> PageId {
     store
         .whole_graph()
         .unwrap()
-        .resolve(&tine_names::persisted_page(name))
+        .resolve(&tine_names::persisted(name, PageKind::Page))
         .claimant()
         .unwrap_or_else(|| panic!("page {name:?} not listed"))
         .clone()

@@ -300,7 +300,7 @@ fn rename_then_delete(old: &str, new: &str, namespace: bool) {
                 .store
                 .whole_graph()
                 .unwrap()
-                .resolve(&tine_names::persisted_page(&name))
+                .resolve(&tine_names::persisted(&name, tine_names::PageKind::Page))
                 .is_existing(),
             "completed rename lost {name}"
         );
@@ -821,8 +821,11 @@ fn a_cli_add_to_an_alias_added_while_closed_lands_in_its_page_right_after_launch
         },
         |view| {
             assert_eq!(
-                view.resolve(&tine_names::persisted_page("Zqx Alias"))
-                    .file(),
+                view.resolve(&tine_names::persisted(
+                    "Zqx Alias",
+                    tine_names::PageKind::Page
+                ))
+                .file(),
                 None
             )
         },

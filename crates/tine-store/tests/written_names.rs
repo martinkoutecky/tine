@@ -64,7 +64,7 @@ fn under_default_formats_a_journals_iso_stem_still_claims_its_day() {
             Some(file)
         );
     }
-    let persisted = tine_names::persisted_journal("Nov 4th, 2026");
+    let persisted = tine_names::persisted("Nov 4th, 2026", tine_names::PageKind::Journal);
     assert_eq!(opens(&store, &persisted), file);
     // The day's writes land in the file that claims it.
     assert_eq!(
@@ -111,7 +111,7 @@ fn under_crossed_formats_a_journals_own_title_opens_its_day_through_the_owner() 
         "absent journals/2026_04_11.md"
     );
     // The persisted-journal address shares the same written date reader.
-    let persisted = tine_names::persisted_journal("2026_04_11");
+    let persisted = tine_names::persisted("2026_04_11", tine_names::PageKind::Journal);
     assert_eq!(opens(&store, &persisted), file);
     assert_eq!(reads(&store, &persisted).as_deref(), Some(file));
 }
@@ -134,7 +134,10 @@ fn written_text_has_no_kind_and_reads_through_the_key_boundary() {
         "journals/Exports.md"
     );
     assert_eq!(
-        opens(&store, &tine_names::persisted_page("Exports")),
+        opens(
+            &store,
+            &tine_names::persisted("Exports", tine_names::PageKind::Page)
+        ),
         "absent pages/Exports.md"
     );
     assert_eq!(
@@ -315,8 +318,8 @@ fn ordinary_trailing_slash_collision_keeps_journal_winner_and_separate_inventory
         "slash-titled page claims the day as an alternate, never a separate ordinary row"
     );
     for address in [
-        tine_names::persisted_page("Nov 9th, 2026/"),
-        tine_names::persisted_journal("Nov 9th, 2026/"),
+        tine_names::persisted("Nov 9th, 2026/", tine_names::PageKind::Page),
+        tine_names::persisted("Nov 9th, 2026/", tine_names::PageKind::Journal),
     ] {
         assert_eq!(
             view.resolve(&address).file().map(PageId::as_str),
@@ -369,12 +372,12 @@ fn slashed_title_format_unifies_written_referenced_journals_query_and_cli() {
         "ReferencedJournals missing 20261219: {ref_days:?}"
     );
 
-    // Written, persisted_page, persisted_journal, and CLI read_journal_argument all agree
+    // Written, both persisted kinds, and CLI read_journal_argument all agree
     for address in [
         tine_names::written("18.12.2026"),
         tine_names::written("/18.12.2026/"),
-        tine_names::persisted_page("18.12.2026"),
-        tine_names::persisted_journal("18.12.2026"),
+        tine_names::persisted("18.12.2026", tine_names::PageKind::Page),
+        tine_names::persisted("18.12.2026", tine_names::PageKind::Journal),
     ] {
         assert_eq!(
             view.resolve(&address).file().map(PageId::as_str),
@@ -449,11 +452,11 @@ fn slash_wrapped_title_page_does_not_hide_journal_from_feed() {
         store.journal_feed_file(d02).as_deref(),
         Some("journals/2026_11_02.md")
     );
-    // Card 3: written, persisted_page, and persisted_journal all open the journal file
+    // Card 3: written and both persisted kinds all open the journal file
     for address in [
         tine_names::written("/Nov 2nd, 2026/"),
-        tine_names::persisted_page("/Nov 2nd, 2026/"),
-        tine_names::persisted_journal("/Nov 2nd, 2026/"),
+        tine_names::persisted("/Nov 2nd, 2026/", tine_names::PageKind::Page),
+        tine_names::persisted("/Nov 2nd, 2026/", tine_names::PageKind::Journal),
     ] {
         assert_eq!(
             view.resolve(&address).file().map(PageId::as_str),

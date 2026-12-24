@@ -33,7 +33,7 @@ fn editing_raw_invalidates_projection() {
 fn projection_matches_direct_computation() {
     let b = DocBlock::new("TODO ship [[Foo Bar]] and #tag\nid:: abc\nprop:: secret");
     let p = b.projection();
-    // visible_lower == canonical_fold(visible_text(raw)): property lines dropped
+    // visible_lower == fold(visible_text(raw), true): property lines dropped
     assert_eq!(b.visible_folded(true), "todo ship [[foo bar]] and #tag");
     assert!(
         !b.visible_folded(true).contains("secret"),

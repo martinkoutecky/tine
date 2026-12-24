@@ -4,10 +4,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use tine_config::Config;
 use tine_names::{
-    ancestors, collision_paths, day, page_key, persisted_journal, persisted_page, propose, written,
-    AliasClaims, Claims, Day, Deletion, HighlightName, IndexedEntries, Inventory, Listing,
-    Operation, PageEntry, PageId, PageKind, PhysicalClaims, ProposalOp, PublishedSet,
-    RealPageNames, RealPageOwners, Refusal,
+    ancestors, collision_paths, day, page_key, persisted, propose, written, AliasClaims, Claims,
+    Day, Deletion, HighlightName, IndexedEntries, Inventory, Listing, Operation, PageEntry, PageId,
+    PageKind, PhysicalClaims, ProposalOp, PublishedSet, RealPageNames, RealPageOwners, Refusal,
 };
 
 fn entry(name: &str, path: Option<&str>, date_key: Option<i64>) -> PageEntry {
@@ -85,7 +84,7 @@ fn claimed_ranks_an_ordinary_claim_then_the_journals_directory_then_the_path() {
     ];
     let claims = claims_for(Config::default(), &entries, AliasClaims::default());
     let inventory = Inventory::new(&claims);
-    let target = inventory.resolve(&persisted_journal("x"));
+    let target = inventory.resolve(&persisted("x", PageKind::Journal));
     assert_eq!(target.file().unwrap().as_str(), "pages/z.md");
 }
 
@@ -172,7 +171,7 @@ fn absent_proposes_the_day_file_the_journal_file_or_the_page_file() {
     );
     assert_eq!(
         inventory
-            .resolve(&persisted_page(&format.title(d.date())))
+            .resolve(&persisted(&format.title(d.date()), PageKind::Page))
             .proposal()
             .unwrap()
             .path()
@@ -181,7 +180,7 @@ fn absent_proposes_the_day_file_the_journal_file_or_the_page_file() {
     );
     assert_eq!(
         inventory
-            .resolve(&persisted_journal("notes"))
+            .resolve(&persisted("notes", PageKind::Journal))
             .proposal()
             .unwrap()
             .path()
@@ -191,7 +190,7 @@ fn absent_proposes_the_day_file_the_journal_file_or_the_page_file() {
     let page_file = format!("{}/notes.{ext}", config.pages_dir);
     assert_eq!(
         inventory
-            .resolve(&persisted_page("notes"))
+            .resolve(&persisted("notes", PageKind::Page))
             .proposal()
             .unwrap()
             .path()
@@ -453,4 +452,40 @@ fn rows_name_the_page_a_stored_route_opens_only_when_a_link_opens_another() {
     let dated = (to("Nov 4th, 2026", true), to("2026_11_04", false));
     assert_eq!(opens(&entries[4]), dated);
     assert_eq!(opens(&entries[5]), (None, None));
+}
+
+/// A name that reads as a date opens the day under either kind, also when an
+/// ordinary page has the same name; a plain name opens as a page only.
+#[test]
+fn a_persisted_name_is_read_by_its_stated_kind() {
+    let entries = [
+        entry(
+            "Nov 2nd, 2026",
+            Some("journals/2026_11_02.md"),
+            Some(20261102),
+        ),
+        entry("Nov 2nd, 2026", Some("pages/Nov 2nd, 2026.md"), None),
+        entry("Plain", Some("pages/Plain.md"), None),
+    ];
+    let claims = claims_for(Config::default(), &entries, AliasClaims::default());
+    let inventory = Inventory::new(&claims);
+    let file = |name, kind| {
+        inventory
+            .resolve(&persisted(name, kind))
+            .file()
+            .map(|id| id.as_str().to_owned())
+    };
+    assert_eq!(
+        file("Nov 2nd, 2026", PageKind::Page).as_deref(),
+        Some("journals/2026_11_02.md")
+    );
+    assert_eq!(
+        file("Nov 2nd, 2026", PageKind::Journal).as_deref(),
+        Some("journals/2026_11_02.md")
+    );
+    assert_eq!(
+        file("plain", PageKind::Page).as_deref(),
+        Some("pages/Plain.md")
+    );
+    assert_eq!(file("Plain", PageKind::Journal), None);
 }

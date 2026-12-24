@@ -178,10 +178,7 @@ fn a_cold_day_lookup_uses_the_journals_directory_that_discovered_its_claimants()
         probes::set_discovery_walk_pause(&store, Some(Arc::clone(&hook)));
         let lookup = Arc::clone(&store);
         let lookup = std::thread::spawn(move || {
-            let address = match kind {
-                PageKind::Page => tine_names::persisted_page(name),
-                PageKind::Journal => tine_names::persisted_journal(name),
-            };
+            let address = tine_names::persisted(name, kind);
             lookup.page_named(&address)
         });
         wait_hook(&hook);
@@ -293,7 +290,7 @@ fn assert_once(store: &Store, name: &str, text: &str) {
         found[0].document.roots[0].raw().contains(text),
         "{name} holds the saved bytes"
     );
-    assert!((view.resolve(&tine_names::persisted_page(name))).is_existing());
+    assert!((view.resolve(&tine_names::persisted(name, tine_names::PageKind::Page))).is_existing());
     assert_eq!(
         view.inventory(InventoryScope::All)
             .0
@@ -529,9 +526,9 @@ fn day_answers(store: &Store) -> Vec<String> {
     for name in ["Nov 2nd, 2026", "Nov 3rd, 2026"] {
         for is_journal in [false, true] {
             let target = view.resolve(&if is_journal {
-                tine_names::persisted_journal(name)
+                tine_names::persisted(name, tine_names::PageKind::Journal)
             } else {
-                tine_names::persisted_page(name)
+                tine_names::persisted(name, tine_names::PageKind::Page)
             });
             let image = if let Some(id) = target.claimant() {
                 format!(
@@ -857,7 +854,10 @@ fn early_file_answers_stand_down_while_a_launch_checkpoint_is_served() {
     );
     let today = tine_config::date::JournalDate::today().title();
     assert!(store
-        .page_named(&tine_names::persisted_journal(&today))
+        .page_named(&tine_names::persisted(
+            &today,
+            tine_names::PageKind::Journal
+        ))
         .unwrap()
         .is_none());
     fs::remove_file(&held).unwrap();

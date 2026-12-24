@@ -41,7 +41,7 @@ fn owner(store: &Store, name: &str) -> Option<String> {
     store
         .whole_graph()
         .unwrap()
-        .resolve(&tine_names::persisted_page(name))
+        .resolve(&tine_names::persisted(name, PageKind::Page))
         .file()
         .map(|id| id.as_str().to_owned())
 }
