@@ -122,8 +122,9 @@ fn a_crash_inside_the_exchange_leaves_a_conflict_copy_after_relaunch() {
 /// Launch takes every displaced-named file in each folder the store's graph
 /// walk lists (the pages and journals trees, the top of `logseq/` and the
 /// graph's other folders) and makes it a conflict copy beside the page its
-/// name carries. A hidden folder and a symlinked folder are not walked, and
-/// no other temp moves.
+/// name carries, and so is a page save's unpublished file (not a settings
+/// file's, and no other kind of temp). A hidden folder and a symlinked folder
+/// are not walked.
 #[test]
 fn launch_moves_only_displaced_names_in_the_folders_the_graph_walk_lists() {
     use tine_files::atomic_file::{temp_path, TempTag};
@@ -135,7 +136,10 @@ fn launch_moves_only_displaced_names_in_the_folders_the_graph_walk_lists() {
         let page = folder.join("p.md");
         let name = temp_path(&page, 3, TempTag::Displaced);
         fs::write(&name, MINE).unwrap();
-        fs::write(temp_path(&page, 4, TempTag::Replace), BASE).unwrap();
+        fs::write(temp_path(&page, 4, TempTag::New), BASE).unwrap();
+        // One a dead process left: no pid is this large.
+        fs::write(folder.join(".q.md.4294967295.4.tmp"), BASE).unwrap();
+        fs::write(folder.join(".q.edn.4294967295.5.tmp"), BASE).unwrap();
         name
     };
     let taken = ["pages", "pages/x/y", "journals", "logseq", "notes"].map(leftover);
@@ -154,13 +158,24 @@ fn launch_moves_only_displaced_names_in_the_folders_the_graph_walk_lists() {
         assert_eq!(copies.len(), 1, "{folder:?}: {copies:?}");
         let copy = folder.join(copies.pop().unwrap());
         assert_eq!(fs::read(copy).unwrap(), MINE);
-        assert_eq!(
-            fs::read(temp_path(&folder.join("p.md"), 4, TempTag::Replace)).unwrap(),
-            BASE
+        let other = temp_path(&folder.join("p.md"), 4, TempTag::New);
+        assert_eq!(fs::read(other).unwrap(), BASE);
+        assert!(folder.join(".q.edn.4294967295.5.tmp").exists());
+        assert!(
+            !folder.join(".q.md.4294967295.4.tmp").exists(),
+            "{folder:?}"
         );
+        let copies = fs::read_dir(folder).unwrap().filter(|entry| {
+            let name = entry.as_ref().unwrap().file_name();
+            name.to_str()
+                .unwrap()
+                .starts_with("q (Tine conflicted copy ")
+        });
+        assert_eq!(copies.count(), 1, "{folder:?}");
     }
     for name in kept {
         assert_eq!(fs::read(&name).unwrap(), MINE, "{name:?}");
+        assert!(name.with_file_name(".q.md.4294967295.4.tmp").exists());
     }
     drop(host);
     store.close();

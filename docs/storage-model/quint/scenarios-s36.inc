@@ -161,12 +161,13 @@
     .then(wSend(0)).then(extWrite(0, 2)).then(observe(0)).then(deliverUp(false)).then(flush(0)).then(check)
     .then(rename).expect(ok)
   // Induction round 2 + cutoff lane (10/08), on the flag-based G: an old draft restored after a crash, while
-  // the flag belonged to a newer undrafted stale text; the file was changed back to the draft's base.
+  // the flag belonged to a newer undrafted stale text; the file was changed back to the draft's base:
+  // that write came after the draft, so the draft is only offered.
   run qOldDraftAfterStaleCrash = init.then(wOpen(0)).then(deliverUp(true)).then(wRecv(0)).then(wEdit(0, 2)).then(wSend(0))
     .then(deliverUp(true)).then(wRecv(0)).then(flush(0)).then(saveFail).then(draftSync(0)).then(flush(0)).then(check)
     .then(rename).then(dirSync(true)).then(wEdit(0, 1)).then(extWrite(0, 3)).then(observe(0)).then(wSend(0))
     .then(deliverUp(true)).then(wRecv(0)).then(crash).then(extWrite(0, 1)).then(launch).then(flush(0)).then(check)
-    .then(rename).expect(ok)
+    .then(if (s.job.on) rename else noop).expect(s.disk.get(0) == 1 and ok)
   // Byte-based G still flags a save over a change the user never saw: the window never shows 3.
   run qGNeverShown = init.then(open(0)).then(wEdit(0, 2)).then(extWrite(0, 3)).then(observe(0)).then(wSend(0))
     .then(deliverUp(true)).expect(ok and s.pages.get(0).conflict)
@@ -682,6 +683,27 @@
     .expect(s.disk.get(0) == 1 and s.drafts.get(0).bytes == 3 and ok)
   run ownProgressRefresh = ownProgressConflict.then(typeIn(0, 1)).then(progressDraft(0))
     .expect(s.drafts.get(0).bytes == 1 and s.drafts.get(0).ver == s.pages.get(0).ver and ok)
+  // An older record, the next text, a kill before that text is published: the newer text is offered.
+  action recordedOlder = ownProgressFailure.then(typeIn(0, 2))
+  run ownRecordFirst = recordedOlder.then(save(0).then(typeIn(0, 3))).then(recordFirst(0)).then(draftSync(0))
+    .then(flush(0)).then(crash).then(launch)
+    .expect(s.pages.get(0).buf == 3 and s.pages.get(0).risk and s.disk.get(0) == 2 and ok)
+  // No record can be written: the save runs all the same, and the older record is still there.
+  run ownSaveWithoutRecord = recordedOlder.then(draftStore(false)).then(recordFirst(0).fail())
+  run ownSaveWithoutRecordPublishes = recordedOlder.then(draftStore(false)).then(save(0))
+    .expect(s.disk.get(0) == 2 and s.drafts.get(0).bytes == 3 and ok)
+  // The older record cannot be replaced or removed, the user undoes to its base, that is saved, Tine is killed: the
+  // record's text is only offered. Not saved since, it is saved now; and so if a power cut takes the later save back.
+  action undoneOverOlder = ownProgressFailure.then(save(0)).then(typeIn(0, 1)).then(flush(0)).then(check).then(rename)
+  action relaunched = crash.then(launch).then(observe(0))
+  run ownOlderRecord = undoneOverOlder.then(dirSync(true)).then(relaunched)
+    .expect(s.pages.get(0).conflict and s.pages.get(0).buf == 3 and s.disk.get(0) == 1 and ok)
+  run ownRecordNotSaved = ownProgressFailure.then(relaunched).then(save(0))
+    .expect(clean(s.pages.get(0)) and s.disk.get(0) == 3 and ok)
+  run ownOlderDeletion = init.then(open(0)).then(opDelete(0)).then(saveD(0)).then(wRecv(0)).then(typeIn(0, 1)).then(save(0)).then(relaunched)
+    .expect(s.pages.get(0).conflict and s.pages.get(0).buf == ABSENT and s.disk.get(0) == 1 and ok)
+  run mMLR = undoneOverOlder.then(dirSync(true)).then(crash).then(launch).then(flush(0)).then(check)
+    .then(if (s.job.on) rename else noop).expect(s.disk.get(0) == 1)
   run ownProgressThree = init.then(open(0)).then(typeIn(0, 3))
     .then(open(1)).then(typeIn(1, 3)).then(plainCreate)
     .then(save(0)).then(save(1)).then(save(2))

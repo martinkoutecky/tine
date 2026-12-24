@@ -481,12 +481,14 @@ function switchRefused(reason: Awaited<ReturnType<typeof flushAllUnsettled>>): v
  * closed window still holds, with why (B-QA). */
 function reportDraftStatus(status: DraftStatus | null): void {
   const unsaved = status?.unsaved ?? [];
-  const recovered = unsaved.filter((page) => page.recovered);
+  // A recovered page in conflict is saved only once the user chooses.
+  const saving = (page: (typeof unsaved)[number]) => page.recovered && !page.conflict;
+  const recovered = unsaved.filter(saving);
   if (recovered.length) {
     pushToast(msg("graph-recovered-unsaved-edits-on-page-s-tine", { count: recovered.length, pages: recovered.map((page) => page.path).join(", ") }),
       "info", { sticky: true });
   }
-  const held = unsaved.filter((page) => !page.recovered);
+  const held = unsaved.filter((page) => !saving(page));
   if (held.length) {
     const why = (page: (typeof held)[number]) => page.conflict ? " (changed on disk; open it to choose)"
       : page.failing ? " (saving fails)" : "";

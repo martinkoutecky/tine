@@ -344,6 +344,16 @@ note = "Store/host transaction API; no raw graph filesystem access. PagePlan::pa
 mutations = ".create=2"
 
 [[site]]
+file = "crates/tine-ops/src/pages.rs"
+fn = "rename_file_to_page"
+domain = "graph"
+guard = "crates/tine-engine/src/transaction/preflight.rs#PagePlan::path"
+test = "crates/tine-ops/tests/host_moves.rs#a_kept_copy_with_a_title_is_the_page_it_is_kept_as"
+oracle = false
+note = "Store/host transaction API; no raw graph filesystem access. No-replace create of the page a conflict copy is kept as, when the copy's own title names another page; otherwise the file is moved verbatim. The source stays until the operation is Applied, then goes to the trash at its read revision, so a crash between keeps both files."
+mutations = ".create=1"
+
+[[site]]
 file = "crates/tine-ops/src/pdf_graph.rs"
 fn = "sidecar_steps"
 domain = "graph"
@@ -474,14 +484,24 @@ note = "Shared I/O primitive; target policy belongs to the caller. Own body is c
 mutations = "fs::remove_file=2"
 
 [[site]]
-file = "crates/tine-files/src/atomic_file.rs"
+file = "crates/tine-files/src/atomic_file/leftover.rs"
 fn = "keep_displaced"
 domain = "primitive"
 guard = ""
 test = ""
 oracle = false
-note = "Shared I/O primitive; target policy belongs to the caller. Own body is censused separately; no independent oracle claim. Launch moves a leftover displaced directory back to its page name with no-replace (never over an entry), and never exchanges; it unlinks only a regular displaced file whose bytes equal one the caller names (the base or bytes of a durable draft record launch recovers for that page); tested by displaced_entry_custody_table, keep_displaced_removes_only_the_saves_own_bytes and launch_removes_a_displaced_file_only_when_its_draft_record_holds_its_bytes."
-mutations = "fs::remove_file=1, no_replace::move_file_noreplace=1"
+note = "Shared I/O primitive; target policy belongs to the caller. Own body is censused separately; no independent oracle claim. Launch moves a leftover displaced directory back to its page name with no-replace (never over an entry), and never exchanges; a file goes to keep_text; tested by displaced_entry_custody_table."
+mutations = "no_replace::move_file_noreplace=1"
+
+[[site]]
+file = "crates/tine-files/src/atomic_file/leftover.rs"
+fn = "keep_text"
+domain = "primitive"
+guard = ""
+test = ""
+oracle = false
+note = "Shared I/O primitive; target policy belongs to the caller. Own body is censused separately; no independent oracle claim. Launch unlinks only a leftover whose text the page holds or the caller names (the base or bytes of a durable draft record launch recovers for that page): a displaced file equal to it, an unpublished file that is empty or a beginning of it. An unpublished file it keeps is cut, in place, to its last whole character before it becomes a conflict copy; never the page; tested by keep_displaced_removes_only_the_saves_own_bytes, an_unpublished_file_is_offered_only_for_a_text_nothing_holds and launch_removes_a_displaced_file_only_when_its_draft_record_holds_its_bytes."
+mutations = ".set_len=1, .write=1, fs::remove_file=1"
 
 [[site]]
 file = "crates/tine-files/src/atomic_file.rs"
@@ -505,7 +525,7 @@ mutations = "no_replace::move_file_noreplace=1, rename_replace=1"
 
 [[site]]
 file = "crates/tine-files/src/atomic_file.rs"
-fn = "PreparedWrite::prepare"
+fn = "PreparedWrite::prepare_dated"
 domain = "primitive"
 guard = ""
 test = ""
@@ -1011,7 +1031,7 @@ guard = ""
 test = ""
 oracle = false
 note = "Shared graph/app-data host helper; containment comes from graph caller check_path. App callers target draft/custody vehicles."
-mutations = "PreparedWrite::prepare=1"
+mutations = "PreparedWrite::prepare_dated=1"
 
 [[site]]
 file = "crates/tine-store/src/publish.rs"

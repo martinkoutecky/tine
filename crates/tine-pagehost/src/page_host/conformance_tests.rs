@@ -480,6 +480,7 @@ fn all_s3_scenarios_in_four_profiles() {
     let mut effective = 0;
     let mut mismatches = Vec::new();
     let mut published = Vec::new();
+    let mut older = Vec::new();
     for oracle in fixture["oracles"]
         .as_array()
         .unwrap()
@@ -504,7 +505,9 @@ fn all_s3_scenarios_in_four_profiles() {
                     continue;
                 }
             };
-            if outcome == Err("publish-refinement") {
+            if outcome == Err("older-record-refinement") {
+                older.push(format!("{profile}/{name}"));
+            } else if outcome == Err("publish-refinement") {
                 published.push(format!("{profile}/{name}"));
             } else if outcome != Err("twin-saveFail-refinement") {
                 let observed = outcome.map_or_else(|e| e, |_| "pass");
@@ -542,10 +545,12 @@ fn all_s3_scenarios_in_four_profiles() {
         .flat_map(|p| r1.map(|n| format!("{p}/{n}")))
         .collect();
     assert_eq!(published, expected);
+    let expected = ["base", "R1", "weak", "all"].map(|p| format!("{p}/qOldDraftAfterStaleCrash"));
+    assert_eq!(older, expected);
     assert_eq!(comparisons, 824);
     assert_eq!(
         (actions, barriers, twins, occupied, queued, effective),
-        (8492, 11430, 4, 0, 0, 8)
+        (8484, 11426, 4, 0, 0, 8)
     );
     eprintln!("host scenarios: {comparisons} outcomes / {actions} actions / {barriers} barriers / {twins} twin saveFail / {occupied} occupied stutters / {queued} queued stutters / {effective} effective renames");
 }

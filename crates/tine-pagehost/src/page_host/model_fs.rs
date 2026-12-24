@@ -3,6 +3,7 @@
 //! persist independently at a power cut, constrained only by single-move
 //! atomicity and A4 rule 5. Each HostIo call is a sequence of system calls, and
 //! `Fault::Cut` lands between any two of them (REVIEW-2b-r2 R1).
+use super::drafts::Dated;
 use super::io::{
     DraftStatus, ErrorKind, HostIo, IoFailure, IoResult, MoveResult, PagePublished, Phase,
     SourceWitness, Witness, WitnessStep,
@@ -98,6 +99,10 @@ pub(super) struct ModelFs {
     /// Another program's writes `(page, bytes, durable)` that land inside the
     /// next page publication, after its comparison and before its rename.
     pub(super) in_publish: Vec<(String, Text, bool)>,
+    /// When each `graph/` and `draft/` file was made, in write order
+    /// (`HostIo::saved_since`), and the date a power cut leaves a page's.
+    pub(super) dates: BTreeMap<String, u64>,
+    pub(super) stable_dates: BTreeMap<String, u64>,
 }
 
 /// One power outcome for readable trash names that are not yet durable.
@@ -112,13 +117,29 @@ pub(super) struct Cut {
 }
 
 impl ModelFs {
+    /// `key` was written now.
+    fn date(&mut self, key: &str) {
+        let last = self.dates.values().max().copied().unwrap_or(0);
+        self.dates.insert(key.into(), last + 1);
+    }
+
+    /// A power cut keeps `key` as it is now.
+    fn date_stable(&mut self, key: &str) {
+        match self.dates.get(key) {
+            Some(date) => self.stable_dates.insert(key.into(), *date),
+            None => self.stable_dates.remove(key),
+        };
+    }
+
     pub fn external(&mut self, page: &str, bytes: Text, durable: bool) {
         let key = format!("graph/{page}");
+        self.date(&key);
         if bytes.is_some() {
             self.env.seed_dirs(&self.env.parent(&key));
         }
         set(&mut self.files, &key, bytes.clone());
         if durable {
+            self.date_stable(&key);
             set(&mut self.stable, &key, bytes);
             self.volatile.remove(&key);
         } else {
@@ -268,6 +289,15 @@ impl ModelFs {
         let (forced, _) = self.trash_outcomes(keep);
         let readable = self.files.clone();
         self.files = self.stable.clone();
+        let mut dates = std::mem::take(&mut self.stable_dates);
+        dates.retain(|key, _| key.starts_with("graph/"));
+        for (key, date) in std::mem::take(&mut self.dates) {
+            if key.starts_with("draft/") || keep.contains(key.trim_start_matches("graph/")) {
+                dates.insert(key, date);
+            }
+        }
+        self.dates = dates.clone();
+        self.stable_dates = dates;
         for page in keep {
             let graph = format!("graph/{page}");
             set(&mut self.files, &graph, readable.get(&graph).cloned());
@@ -481,6 +511,7 @@ impl ModelFs {
     fn sync_entry(&mut self, key: &str) {
         if !self.weak_graph && (self.files.contains_key(key) || self.stable.contains_key(key)) {
             self.record_mutation(key);
+            self.date_stable(key);
             set(&mut self.stable, key, self.files.get(key).cloned());
         }
     }
@@ -496,6 +527,7 @@ impl ModelFs {
         self.publication_epochs
             .insert(page.into(), self.epochs.get(page).copied().unwrap_or(0));
         self.record_mutation(&key);
+        self.date(&key);
         set(&mut self.files, &key, bytes);
         self.volatile.remove(&key);
         self.issue(page, None);
@@ -653,7 +685,7 @@ impl HostIo for ModelFs {
         })
     }
 
-    fn page_temp(&mut self, page: &str, bytes: &Text) -> IoResult<()> {
+    fn page_temp(&mut self, page: &str, bytes: &Text, _records: &[String]) -> IoResult<()> {
         self.run(Phase::PageTemp, |fs| {
             fs.root_step()?;
             fs.retry_directories();
@@ -781,6 +813,7 @@ impl HostIo for ModelFs {
             // already advanced stable in external().
             if fs.publications.get(page) == Some(&current) {
                 fs.record_mutation(&key);
+                fs.date_stable(&key);
                 set(&mut fs.stable, &key, current.clone());
                 let epoch = fs.epochs.get(page).copied().unwrap_or(0);
                 fs.witnessed.insert(page.into(), (epoch, current));
@@ -815,6 +848,7 @@ impl HostIo for ModelFs {
         if self.weak_graph {
             return SourceWitness::Weak;
         }
+        self.date_stable(&key);
         set(&mut self.stable, &key, bytes.clone());
         self.volatile.remove(&key);
         SourceWitness::Durable
@@ -1035,9 +1069,25 @@ impl HostIo for ModelFs {
         changes
     }
 
-    fn draft_temp(&mut self, name: &str, bytes: &[u8]) -> IoResult<()> {
+    fn saved_since(&self, page: &str, record: &str) -> bool {
+        let date = |key: String| self.files.contains_key(&key).then(|| self.dates.get(&key));
+        let page = date(format!("graph/{page}")).flatten();
+        let record = date(format!("draft/{record}")).flatten();
+        page.zip(record).is_some_and(|(page, record)| page > record)
+    }
+
+    fn draft_temp(&mut self, name: &str, bytes: &[u8], dated: &Dated) -> IoResult<()> {
         self.run(Phase::DraftTemp, |fs| {
             fs.root_step()?;
+            let key = format!("draft/{name}");
+            let source = match dated {
+                Dated::As(record) => fs.dates.get(&format!("draft/{record}")).copied(),
+                Dated::After(_) => None,
+            };
+            match source {
+                Some(date) => drop(fs.dates.insert(key, date)),
+                None => fs.date(&key),
+            }
             fs.files
                 .insert(format!("temp/draft/{name}"), Arc::from(bytes));
             Ok(())

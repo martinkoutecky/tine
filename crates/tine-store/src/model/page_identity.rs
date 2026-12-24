@@ -908,10 +908,10 @@ pub(crate) fn effective_page_name_from_text(
     })
 }
 
-/// The entries under a displaced name the graph walks listed since open, by
-/// kind (`Store::open`'s own listing comes before any page host attaches),
-/// until the page host's launch takes them; closed after, when walks report
-/// nothing.
+/// The entries under a displaced name, and the unpublished files of page
+/// saves, that the graph walks listed since open, by kind (`Store::open`'s
+/// own listing comes before any page host attaches), until the page host's
+/// launch takes them; closed after, when walks report nothing.
 pub(crate) struct LaunchDisplaced(
     pub(crate) std::sync::Mutex<Option<BTreeMap<PathBuf, EntryKind>>>,
 );
@@ -923,7 +923,7 @@ impl Default for LaunchDisplaced {
 }
 
 impl Graph {
-    /// A graph walk listed `entry` under a displaced name, as `kind`.
+    /// A graph walk listed `entry`, which an interrupted save left, as `kind`.
     fn listed_displaced(&self, entry: PathBuf, kind: EntryKind) {
         if let Some(listed) = self.launch_displaced.0.lock().unwrap().as_mut() {
             listed.insert(entry, kind);
@@ -933,8 +933,9 @@ impl Graph {
 
 /// [`walk_graph_page_files`] over every watch-relevant file, saying whether
 /// each is graph text (`graph_text_eligible`) or tracked only (a conflict copy).
-/// Each entry under a displaced name, whatever its kind, goes to
-/// [`LaunchDisplaced`] for the page host's launch.
+/// Each entry under a displaced name, whatever its kind, and each file under
+/// the unpublished name of a page's save (graph text only, never a settings
+/// file) goes to [`LaunchDisplaced`] for the page host's launch.
 fn walk_graph_text_files(
     graph: &Graph,
     root: &Path,
@@ -965,7 +966,12 @@ fn walk_graph_text_files(
             };
             let path = entry.path.clone();
             let name = path.file_name().and_then(|name| name.to_str());
-            if name.is_some_and(tine_files::atomic_file::is_displaced_name) {
+            let left = name.and_then(tine_files::atomic_file::interrupted_save);
+            if left.is_some_and(|(page, displaced)| {
+                displaced
+                    || entry.kind == EntryKind::File
+                        && graph_text_eligible(root, &dir.join(page), config)
+            }) {
                 graph.listed_displaced(path, entry.kind);
                 continue;
             }

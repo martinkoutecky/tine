@@ -232,7 +232,10 @@ impl<'ast> Visit<'ast> for Mutations {
                     | "rename_publish_entry"
                     | "rename_spelling_replace"
             ) || (parent == "PreparedWrite"
-                && matches!(method, "prepare" | "publish" | "publish_and_sync"))
+                && matches!(
+                    method,
+                    "prepare" | "prepare_dated" | "publish" | "publish_and_sync"
+                ))
                 || (parent == "DirectoryCreation" && method == "new");
             if raw || own {
                 self.hit(if parent.is_empty() {
@@ -810,7 +813,7 @@ fn census_detects_raw_handle_and_crate_primitives_and_respects_cfg() {
         #[cfg(not(test))] fn rogue() { std::fs::write("page.md", b"lost"); }
         fn wrappers(dir: &cap_std::fs::Dir) {
             dir.create("page.md"); dir.rename("a", dir, "b"); dir.remove_file("a");
-            PreparedWrite::prepare(); DirectoryCreation::new(); move_file_noreplace();
+            PreparedWrite::prepare(); PreparedWrite::prepare_dated(); DirectoryCreation::new(); move_file_noreplace();
             rename_noreplace_dir(); rename_replace(); create_dir_all_durable();
             create_dir_all_with_sync(); atomic_copy_new(); atomic_copy_file_new();
             graph.withdraw_file_to_conflict_if(); prepared.publish();
@@ -827,7 +830,7 @@ fn census_detects_raw_handle_and_crate_primitives_and_respects_cfg() {
     let mut scan = Mutations::default();
     scan.visit_file(&planted);
     assert_eq!(scan.owners["rogue"].operations["fs::write"], 1);
-    assert_eq!(scan.owners["wrappers"].operations.len(), 21);
+    assert_eq!(scan.owners["wrappers"].operations.len(), 22);
     assert_eq!(scan.owners["shipped"].operations["fs::create_dir_all"], 1);
     assert!(!scan.owners.keys().any(|name| name.contains("hidden")));
 }

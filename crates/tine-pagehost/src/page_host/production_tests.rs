@@ -2129,14 +2129,14 @@ fn new_graph_directory_retry_keeps_the_missing_ancestor_sync_obligation() {
     assert!(f
         .host
         .fs
-        .page_temp(page, &Some(Arc::from(b"draft".as_slice())))
+        .page_temp(page, &Some(Arc::from(b"draft".as_slice())), &[])
         .is_err());
     assert!(parent.exists());
     #[cfg(feature = "test-faults")]
     tine_files::directory_durability::take_synced_directories();
     f.host
         .fs
-        .page_temp(page, &Some(Arc::from(b"draft".as_slice())))
+        .page_temp(page, &Some(Arc::from(b"draft".as_slice())), &[])
         .unwrap();
     #[cfg(feature = "test-faults")]
     assert_eq!(
@@ -2268,7 +2268,8 @@ fn app_data_einval_and_persistent_errors_never_become_unsupported_or_release_cus
             f.host.worker.as_ref().unwrap().task.stage,
             Stage::CleanupSync
         );
-        assert_eq!(f.host.start_save("a.md"), Disposition::Waiting);
+        // The vehicle stays the worker's; the page's own save does not wait.
+        assert!(f.host.busy("a.md") && !f.host.holds_up("a.md"));
         assert!(f.host.logical_drafts().is_empty());
     }
     f.drain();

@@ -270,6 +270,8 @@ fn host_publication_witnesses_cover_exactly_the_five_shipped_targets() {
         // not-Unix pairs: `is_node` (FIFO, socket and device kinds) and
         // `unchanged` (the temp's identity).
         ("../tine-files/src/atomic_file.rs", 16),
+        // Whether a leftover's writer still runs: a Unix / not-Unix pair.
+        ("../tine-files/src/atomic_file/leftover.rs", 2),
         // The Windows-only best-effort flush module adds a standalone arm, and
         // its process-wide flush counts (read by tine-store's storage report)
         // another.

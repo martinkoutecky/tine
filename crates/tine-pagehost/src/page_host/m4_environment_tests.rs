@@ -427,7 +427,7 @@ fn assert_model_aliases_refused(pairs: &[(&str, &str)]) {
             Some(existing.into())
         );
         assert_eq!(fs.read_page("creating-key").unwrap(), bytes(OLD));
-        fs.page_temp("creating-key", &bytes(INPUT)).unwrap();
+        fs.page_temp("creating-key", &bytes(INPUT), &[]).unwrap();
         assert_eq!(
             fs.page_publish("creating-key", Some(OLD)).unwrap_err().kind,
             ErrorKind::Collision
@@ -455,7 +455,7 @@ fn assert_model_aliases_refused(pairs: &[(&str, &str)]) {
         let mut fs = ModelFs::default();
         fs.external(existing, bytes(OLD), true);
         assert_eq!(fs.case_alias(proposed), None);
-        fs.page_temp(proposed, &bytes(INPUT)).unwrap();
+        fs.page_temp(proposed, &bytes(INPUT), &[]).unwrap();
         fs.page_publish(proposed, None).unwrap();
         fs.page_sync(proposed).unwrap();
         assert_eq!(fs.alpha(existing, true), bytes(OLD));
@@ -481,7 +481,7 @@ fn sb1_c8_model_respelled_key_can_still_save_its_own_file() {
             None
         );
         assert_eq!(fs.read_page("same-key").unwrap(), bytes(OLD));
-        fs.page_temp("same-key", &bytes(INPUT)).unwrap();
+        fs.page_temp("same-key", &bytes(INPUT), &[]).unwrap();
         fs.page_publish("same-key", Some(OLD)).unwrap();
         fs.page_sync("same-key").unwrap();
         assert_eq!(fs.alpha("same-key", true), bytes(INPUT));
