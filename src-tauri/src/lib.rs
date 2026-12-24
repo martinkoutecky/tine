@@ -40,6 +40,7 @@ mod flight_store;
 mod git_settings;
 mod git_setup;
 mod graph;
+mod graph_move;
 mod graph_verification;
 #[cfg(test)]
 mod host_off_refusal_tests;
@@ -729,6 +730,9 @@ tine_interface::commands! {
         #[ordered] graph::create_graph => _,
         graph::suggest_graph_name => _,
         android_folder_picker::request_graph_parent => _,
+        graph_move::graph_home => _,
+        graph_move::move_graph,
+        graph_move::delete_old_graph_copy => _,
         commands::guide_pages => _,
         commands::copy_guide_into_graph,
         #[ordered] settings::set_favorites,

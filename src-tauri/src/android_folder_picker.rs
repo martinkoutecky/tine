@@ -19,6 +19,11 @@ pub(crate) struct GraphFolderPickResult {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     #[cfg_attr(test, ts(as = "Option<bool>", optional))]
     removed_with_app: bool,
+    /// The refused file access is the Storage permission of Android 10 and older,
+    /// which has no "All files access" setting.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(test, ts(as = "Option<bool>", optional))]
+    ordinary_permission: bool,
 }
 
 /// Where Tine proposes to put a new graph on Android.
@@ -29,12 +34,15 @@ pub(crate) struct NewGraphParent {
     /// File access was refused, so this is the app's private directory: no other
     /// app can read it and Android deletes it with the app.
     in_app_storage: bool,
+    /// See [`GraphFolderPickResult::ordinary_permission`].
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(test, ts(as = "Option<bool>", optional))]
+    ordinary_permission: bool,
 }
 
 /// Whether Android deletes `path` with the app that owns it: anything at or
 /// below `Android/data`, `Android/media` or `Android/obb` of a shared volume. Pure.
-#[cfg(any(target_os = "android", test))]
-fn removed_with_app(path: &str) -> bool {
+pub(crate) fn removed_with_app(path: &str) -> bool {
     let names: Vec<&str> = path.split('/').filter(|name| !name.is_empty()).collect();
     names.windows(2).any(|pair| {
         pair[0].eq_ignore_ascii_case("Android")
@@ -42,6 +50,13 @@ fn removed_with_app(path: &str) -> bool {
                 .iter()
                 .any(|owned| pair[1].eq_ignore_ascii_case(owned))
     })
+}
+
+/// Whether the canonical path `root` is in this app's private directory
+/// `app_data`, which Android deletes with the app and no other app can read.
+pub(crate) fn in_app_storage(app_data: &std::path::Path, root: &std::path::Path) -> bool {
+    let private = app_data.canonicalize();
+    root.starts_with(private.as_deref().unwrap_or(app_data))
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -104,7 +119,8 @@ pub(crate) async fn request_graph_parent<R: Runtime>(
     app: AppHandle<R>,
     picker: State<'_, AndroidFolderPicker<R>>,
 ) -> Result<NewGraphParent, String> {
-    let shared = picker.call("requestGraphParent")?.path;
+    let answer = picker.call("requestGraphParent")?;
+    let shared = answer.path;
     let in_app_storage = shared.is_none();
     let dir = match shared {
         Some(path) => std::path::PathBuf::from(path),
@@ -117,6 +133,7 @@ pub(crate) async fn request_graph_parent<R: Runtime>(
     Ok(NewGraphParent {
         path: dir.display().to_string(),
         in_app_storage,
+        ordinary_permission: answer.ordinary_permission,
     })
 }
 

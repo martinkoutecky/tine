@@ -1,22 +1,26 @@
-import { afterEach, beforeEach } from "vitest";
+import { afterEach, beforeEach, describe } from "vitest";
 import { setCm6EditorEnabled } from "../editor/cm6Setting";
 import type { EditorKind } from "./editorDriver";
 import { preloadCm6Editor } from "../editor/EditorGate";
 
 /** Run the enclosing `describe` on one editor engine. Call it inside
- * `describe.each<EditorKind>(["textarea", "cm6"])`. CM6 measures ranges, even
- * after a test ends; jsdom has no layout, so supply empty geometry (as
- * setup.cm6.ts does), never fabricated visual rows. Under vitest.cm6.config,
- * where CM6 is forced on, the textarea half is skipped: it would silently run
- * CM6, and the CM6 half already covers that engine. */
+ * `describe.each<EditorKind>(["textarea", "cm6"])`, or with "textarea" alone,
+ * beside the reason the test needs the old text box. A test that names no editor
+ * runs on CM6, the product default (testSetup.render.ts); this restores it. */
 export function useEditorKind(kind: EditorKind): void {
-  beforeEach(async ctx => {
-    if (kind === "textarea" && (globalThis as { __tineCm6Suite?: boolean }).__tineCm6Suite) { ctx.skip(); return; }
+  beforeEach(async () => {
     if (kind === "cm6") await preloadCm6Editor();
-    if (!Range.prototype.getClientRects) Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
-    if (!Range.prototype.getBoundingClientRect) Range.prototype.getBoundingClientRect = () => new DOMRect();
     setCm6EditorEnabled(kind === "cm6");
     await Promise.resolve();
   });
-  afterEach(() => setCm6EditorEnabled(false));
+  afterEach(() => setCm6EditorEnabled(true));
+}
+
+/** Run `body` once on each engine: for a test that asserts or does something
+ * that only one of them shows. */
+export function onBothEditors(body: () => void): void {
+  describe.each<EditorKind>(["textarea", "cm6"])("%s editor", (kind) => {
+    useEditorKind(kind);
+    body();
+  });
 }

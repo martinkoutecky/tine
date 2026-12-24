@@ -529,7 +529,7 @@ fn read_manifest(dir: &std::path::Path) -> Option<SnapshotManifest> {
     (supported && manifest.complete).then_some(manifest)
 }
 
-fn hash_snapshot_file(path: &std::path::Path) -> std::io::Result<String> {
+pub(crate) fn hash_snapshot_file(path: &std::path::Path) -> std::io::Result<String> {
     #[cfg(test)]
     PAYLOAD_HASH_READS.with(|reads| reads.set(reads.get() + 1));
     let mut file = std::fs::File::open(path)?;
@@ -1421,11 +1421,12 @@ pub(crate) async fn list_backups(
 /// Both namespaces, newest first. Legacy snapshots list as before (an
 /// unreadable manifest hides it); a zip lists with its status, read from
 /// its central directory and manifest entry only (item 7).
-fn list_backups_from_base(base: &std::path::Path, root: &std::path::Path) -> Vec<BackupInfo> {
-    let current_root = Store::canonical_root(root)
-        .unwrap_or_else(|_| root.to_path_buf())
-        .display()
-        .to_string();
+pub(crate) fn list_backups_from_base(
+    base: &std::path::Path,
+    root: &std::path::Path,
+) -> Vec<BackupInfo> {
+    let current_root = Store::canonical_root(root).unwrap_or_else(|_| root.to_path_buf());
+    let roots = crate::root_identity::backup_roots(base, &current_root);
     let Ok(scan) = scan(base, &zip_base(base)) else {
         return Vec::new();
     };
@@ -1435,10 +1436,7 @@ fn list_backups_from_base(base: &std::path::Path, root: &std::path::Path) -> Vec
         let info = match record.namespace {
             naming::Namespace::Legacy => match read_manifest(&record.path) {
                 Some(manifest)
-                    if crate::root_identity::backup_root_matches(
-                        &manifest.root,
-                        std::path::Path::new(&current_root),
-                    ) =>
+                    if crate::root_identity::backup_root_matches(&manifest.root, &roots) =>
                 {
                     BackupInfo {
                         id: format!("dir:{name}"),
@@ -1453,10 +1451,7 @@ fn list_backups_from_base(base: &std::path::Path, root: &std::path::Path) -> Vec
             naming::Namespace::Zip => {
                 let (files, status) = match zip_listing(&record.path) {
                     Ok(manifest)
-                        if crate::root_identity::backup_root_matches(
-                            &manifest.root,
-                            std::path::Path::new(&current_root),
-                        ) =>
+                        if crate::root_identity::backup_root_matches(&manifest.root, &roots) =>
                     {
                         (manifest.files.len(), "ok")
                     }

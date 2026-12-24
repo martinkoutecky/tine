@@ -395,7 +395,6 @@ describe("where the link goes when the block is not simply the one still open", 
 
   it("goes in after text that CodeMirror had not reported when its editor closed", async () => {
     const { a, editor } = await reopened("first", 5);
-    if (editor.kind !== "cm6") return; // the textarea reports every input at once
     const view = EditorView.findFromDOM(editor.element)!;
     stopVoiceMemo();
     await settle();

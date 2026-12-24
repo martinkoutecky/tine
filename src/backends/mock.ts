@@ -170,6 +170,9 @@ export function mockBackend(options: MockOptions = {}): Backend {
     async requestGraphParent() {
       return { path: "/mock", in_app_storage: false };
     },
+    async graphHome() { return { in_app_storage: false, removed_with_app: false, old_copy: null }; },
+    moveGraph: () => Promise.reject(new Error("The browser mock has no graph folder to move.")),
+    async deleteOldGraphCopy() { return false; },
     graphBindingGeneration: () => 1,
     // The bundled Guide is native content (crates/tine-ops/src/guide); the preview has none, as a published export.
     async guidePages() {

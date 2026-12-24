@@ -99,6 +99,8 @@ pub tine_files::atomic_file::TempTag::New
 pub tine_files::atomic_file::TempTag::Private
 pub tine_files::atomic_file::TempTag::Replace
 pub tine_files::atomic_file::TempTag::Restore
+impl tine_files::atomic_file::TempTag
+pub fn tine_files::atomic_file::TempTag::is_temp_of(self, &std::ffi::os_str::OsStr, &std::path::Path) -> bool
 impl core::clone::Clone for tine_files::atomic_file::TempTag
 pub fn tine_files::atomic_file::TempTag::clone(&self) -> tine_files::atomic_file::TempTag
 impl core::cmp::Eq for tine_files::atomic_file::TempTag
@@ -111,6 +113,7 @@ impl core::marker::StructuralPartialEq for tine_files::atomic_file::TempTag
 pub struct tine_files::atomic_file::PreparedWrite
 impl tine_files::atomic_file::PreparedWrite
 pub fn tine_files::atomic_file::PreparedWrite::prepare(&std::path::Path, tine_files::atomic_file::Source<'_>, tine_files::atomic_file::Mode, tine_files::atomic_file::TempTag) -> std::io::error::Result<Self>
+pub fn tine_files::atomic_file::PreparedWrite::prepare_dated(&std::path::Path, tine_files::atomic_file::Source<'_>, tine_files::atomic_file::Mode, tine_files::atomic_file::TempTag, core::option::Option<&dyn core::ops::function::Fn(std::time::SystemTime) -> core::option::Option<std::time::SystemTime>>) -> std::io::error::Result<Self>
 pub fn tine_files::atomic_file::PreparedWrite::publish(self, bool) -> std::io::error::Result<()>
 pub fn tine_files::atomic_file::PreparedWrite::publish_and_sync(self, bool) -> std::io::error::Result<()>
 pub fn tine_files::atomic_file::PreparedWrite::publish_if(&mut self, core::option::Option<&[u8]>, impl core::ops::function::FnOnce() -> std::io::error::Result<()>) -> std::io::error::Result<tine_files::atomic_file::Published>
@@ -122,7 +125,7 @@ pub fn tine_files::atomic_file::atomic_write(&std::path::Path, &[u8]) -> std::io
 pub fn tine_files::atomic_file::atomic_write_new(&std::path::Path, &[u8]) -> std::io::error::Result<()>
 pub fn tine_files::atomic_file::atomic_write_private(&std::path::Path, &[u8]) -> std::io::error::Result<()>
 pub fn tine_files::atomic_file::fixed_temp_name(tine_files::atomic_file::FixedTempKind, &str) -> alloc::string::String
-pub fn tine_files::atomic_file::is_displaced_name(&str) -> bool
+pub fn tine_files::atomic_file::interrupted_save(&str) -> core::option::Option<(&str, bool)>
 pub fn tine_files::atomic_file::is_temp_name(&str) -> bool
 pub fn tine_files::atomic_file::keep_displaced<B: core::convert::AsRef<[u8]>>(&std::path::Path, tine_files::atomic_file::EntryKind, impl core::ops::function::FnOnce(&std::path::Path) -> alloc::vec::Vec<B>) -> core::option::Option<std::path::PathBuf>
 pub fn tine_files::atomic_file::marked_name(&str, &str, &str) -> alloc::string::String

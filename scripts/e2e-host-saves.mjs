@@ -15,6 +15,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { startWebdriverApplication, stopWebdriverApplication, tauriCapabilities, webdriverServerArgs } from "./e2e-capabilities.mjs";
 import { ensureMainWindow } from "./lib/e2e-main-window.mjs";
+import { editorState } from "./lib/e2e-block-editor.mjs";
 import { openPageByName } from "./lib/e2e-navigation.mjs";
 import { APP_ID } from "./lib/app-identity.mjs";
 import { waitForFileText } from "./e2e-file-poll.mjs";
@@ -98,14 +99,16 @@ const typeKeys = async (text) => { for (const key of text) await browser.keys([k
 
 /** Click the routed page's first block and put the caret at its end. */
 async function editFirstBlock() {
-  await browser.waitUntil(() => browser.execute(() => {
-    const content = document.querySelector(".page .ls-block .block-content-wrapper");
-    if (!(content instanceof HTMLElement)) return false;
-    content.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
-    content.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, cancelable: true, button: 0 }));
-    content.click();
-    return document.activeElement instanceof HTMLTextAreaElement;
-  }), { timeout: 10_000, interval: 300, timeoutMsg: "the first block's editor did not open" });
+  await browser.waitUntil(async () => {
+    await browser.execute(() => {
+      const content = document.querySelector(".page .ls-block .block-content-wrapper");
+      if (!(content instanceof HTMLElement)) return;
+      content.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
+      content.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, cancelable: true, button: 0 }));
+      content.click();
+    });
+    return !!(await editorState(browser))?.focused;
+  }, { timeout: 10_000, interval: 300, timeoutMsg: "the first block's editor did not open" });
   await browser.keys(["End"]);
 }
 
@@ -178,7 +181,7 @@ try {
   await editFirstBlock();
   await typeKeys(" typed");
   await waitForFileText(file("Keystroke"), (text) => text === "- start typed\n");
-  if (!(await browser.execute(() => document.activeElement instanceof HTMLTextAreaElement))) throw new Error("the save closed the editor");
+  if (!(await editorState(browser))?.focused) throw new Error("the save closed the editor");
   await browser.keys(["Escape"]);
   steps.push("keystroke saved while editing");
 

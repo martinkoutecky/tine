@@ -140,8 +140,19 @@ impl PageHost {
         });
         held.map_err(|_| DOWN)?;
         // Draft I/O failures never stop a launch (§4, B-Q1): they leave it
-        // down, and `draft_status` says why.
-        this.locked(|host| host.launch());
+        // down, and `draft_status` says why. Then what each recovered page's
+        // file holds now, before any save of it: the first status can tell a
+        // page whose text is there already, or that changed since.
+        let pages = keys.clone();
+        this.locked(move |host| {
+            host.launch();
+            for key in &pages {
+                if host.lock_request.is_some() {
+                    return;
+                }
+                let _ = host.observe_read(key);
+            }
+        });
         let launched = this.driver.shared.read(move |state| {
             let host = &state.progress.host;
             let recovered = host
@@ -242,9 +253,14 @@ fn reported_unsaved(
         .into_iter()
         .filter_map(|key| {
             let (version, conflict) = host.holding(&key).reported()?;
+            let recovered = recovered.get(&key) == Some(&version);
+            // Recovered, but the file has it already: nothing to tell.
+            if recovered && host.holding(&key).on_disk() {
+                return None;
+            }
             Some(io::UnsavedPage {
                 path: host.fs.spelling(&key),
-                recovered: recovered.get(&key) == Some(&version),
+                recovered,
                 conflict,
                 failing: state.progress.notice(&key).save_error,
                 key,

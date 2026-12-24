@@ -13,6 +13,7 @@ import { clearTransientLayersForTest } from "../actions/transientLayers";
 import { installKeybindings } from "../actions/keybindings";
 import { Block } from "./BlockView";
 import { DatePicker } from "../components/DatePicker";
+import { useEditorKind } from "../tests/editorKind";
 
 // GH #986: Logseq binds Ctrl+P / Ctrl+N beside Up / Down (editor, autocomplete, date picker).
 beforeAll(() => initParser());
@@ -143,14 +144,17 @@ describe("Ctrl+P / Ctrl+N move between blocks like Up / Down (GH #986)", () => {
     }
   });
 
-  it("does not move a textarea selection while composing", () => {
-    const root = mountPage(["a\nb\nc"], 0, 2);
-    const editor = editorIn(root);
-    if (editor.kind === "cm6") return;
-    editor.select(2, 3);
-    editor.keydown({ ...UP, isComposing: true });
-    editor.keydown({ ...DOWN, isComposing: true });
-    expect(editor.selection()).toEqual([2, 3]);
+  // Old editor: CodeMirror handles composition itself; this is the text box's own key handler.
+  describe("old editor", () => {
+    useEditorKind("textarea");
+    it("does not move a textarea selection while composing", () => {
+      const root = mountPage(["a\nb\nc"], 0, 2);
+      const editor = editorIn(root);
+      editor.select(2, 3);
+      editor.keydown({ ...UP, isComposing: true });
+      editor.keydown({ ...DOWN, isComposing: true });
+      expect(editor.selection()).toEqual([2, 3]);
+    });
   });
 
   it.each([[UP, "editor/bold", "**bar**"], [DOWN, "editor/italics", "*bar*"]] as const)("lets %o bound to %s keep working", (chord, command, expected) => {
@@ -184,15 +188,18 @@ describe("Ctrl+P / Ctrl+N move between blocks like Up / Down (GH #986)", () => {
     expect(editorIn(again).selection()[0]).toBe(prefix.length + body.length + 1);
   });
 
-  it("collapses a textarea selection to the arrow key's endpoint off macOS", () => {
-    const root = mountPage(["a\nb\nc"], 0, 2);
-    const editor = editorIn(root);
-    if (editor.kind === "cm6") return; // CodeMirror's own keymap owns this
-    editor.select(2, 3, "forward");
-    expect(editor.keydown(UP).defaultPrevented).toBe(true);
-    expect(editor.selection()).toEqual([2, 2]);
-    editor.select(2, 3, "backward");
-    expect(editor.keydown(DOWN).defaultPrevented).toBe(true);
-    expect(editor.selection()).toEqual([3, 3]);
+  // Old editor: CodeMirror's keymap collapses a selection itself.
+  describe("old editor", () => {
+    useEditorKind("textarea");
+    it("collapses a textarea selection to the arrow key's endpoint off macOS", () => {
+      const root = mountPage(["a\nb\nc"], 0, 2);
+      const editor = editorIn(root);
+      editor.select(2, 3, "forward");
+      expect(editor.keydown(UP).defaultPrevented).toBe(true);
+      expect(editor.selection()).toEqual([2, 2]);
+      editor.select(2, 3, "backward");
+      expect(editor.keydown(DOWN).defaultPrevented).toBe(true);
+      expect(editor.selection()).toEqual([3, 3]);
+    });
   });
 });

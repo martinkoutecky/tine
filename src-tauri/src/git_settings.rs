@@ -38,6 +38,22 @@ pub(crate) fn bound(app: &tauri::AppHandle, slot: &Arc<GraphSlot>) {
     prepare_ignore(app, slot, settings);
 }
 
+/// A moved graph keeps its choice; its old folder is left with the default.
+pub(crate) fn follow(json: &mut serde_json::Value, old: &Path, new: &Path) {
+    let settings = autocommit::settings_from_json(json, old);
+    if settings != GitSettings::default() {
+        autocommit::settings_into_json(json, new, settings);
+        autocommit::settings_into_json(json, old, GitSettings::default());
+    }
+}
+
+/// Stop the background commits and sync of a folder whose graph is leaving
+/// it, or give them back (`json`: the device settings).
+pub(crate) fn set_leaving(root: &Path, json: Option<&serde_json::Value>) {
+    let settings = json.map(|json| autocommit::settings_from_json(json, root));
+    autocommit::set_settings(root, settings.unwrap_or_default());
+}
+
 fn prepare_ignore(app: &tauri::AppHandle, slot: &GraphSlot, settings: GitSettings) {
     if !settings.policy.commits() {
         return;

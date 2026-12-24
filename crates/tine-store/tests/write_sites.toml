@@ -43,6 +43,56 @@ note = "Refused-clone cleanup only before checkout: rechecks bound root and owne
 mutations = "fs::remove_dir=1, fs::remove_dir_all=1"
 
 [[site]]
+file = "src-tauri/src/graph_move.rs"
+fn = "copy_file"
+domain = "create-root"
+guard = ""
+test = "src-tauri/src/graph_move_tests.rs#every_file_unsaved_text_and_device_state_is_in_the_new_folder_and_the_old_one_waits"
+oracle = false
+note = "User-confirmed graph move, under graph_load with the page host stopped: writes one file of the copy into the hidden new sibling of the target, never into an existing folder; then its modification time. The source is opened read-only."
+mutations = ".publish=1, .write=1, PreparedWrite::prepare=1"
+
+[[site]]
+file = "src-tauri/src/graph_move.rs"
+fn = "copy_verified"
+domain = "create-root"
+guard = ""
+test = "src-tauri/src/graph_move_tests.rs#a_refused_move_leaves_the_old_graph_running_and_the_target_as_it_was"
+oracle = false
+note = "Creates the hidden copy folder (create_dir refuses an existing one) and its folders, syncs them, then compares names and bytes with the source. Only a verified copy is published, by a no-replace rename."
+mutations = "directory_durability::sync_directory_entry=1, fs::create_dir=2"
+
+[[site]]
+file = "src-tauri/src/graph_move.rs"
+fn = "remove_if_empty"
+domain = "create-root"
+guard = ""
+test = "src-tauri/src/graph_move_tests.rs#clearing_a_half_made_copy_keeps_what_tine_did_not_put_there"
+oracle = false
+note = "Called by clear_copy only, on an unfinished copy: removes a folder the old folder also has, and the copy's own hidden folder, never one that holds anything."
+mutations = "fs::remove_dir=1"
+
+[[site]]
+file = "src-tauri/src/graph_move.rs"
+fn = "remove_unchanged"
+domain = "create-root"
+guard = ""
+test = "src-tauri/src/graph_move_tests.rs#a_file_that_changes_during_a_deletion_stays_and_stops_it"
+oracle = false
+note = "The one removal of a file, only while its length and date are as listed. Called by clear_copy for a file of an unfinished copy whose bytes the old folder has at the same place, and by remove_entries within the user's confirmed Delete old copy."
+mutations = "fs::remove_file=1"
+
+[[site]]
+file = "src-tauri/src/graph_move.rs"
+fn = "remove_entries"
+domain = "create-root"
+guard = ""
+test = "src-tauri/src/graph_move_tests.rs#a_deletion_that_is_cut_short_waits_for_another_press"
+oracle = false
+note = "Only within the user's confirmed Delete old copy: removes the files just read and found to have the bytes that were copied, through remove_unchanged, then the empty folders. Anything else in a folder stops it."
+mutations = "fs::remove_dir=2"
+
+[[site]]
 file = "crates/tine-owner/src/git_sync/clone.rs"
 fn = "directory_identity"
 domain = "primitive"
@@ -194,7 +244,7 @@ mutations = "fs::create_dir_all=1"
 
 [[site]]
 file = "src-tauri/src/root_identity.rs"
-fn = "relocate_namespaces"
+fn = "rename_namespaces"
 domain = "app"
 guard = ""
 test = "src-tauri/src/root_identity.rs#relocation_is_idempotent_and_preserves_sealed_bytes"
@@ -292,6 +342,16 @@ test = "crates/tine-store/tests/transaction.rs#preflight_refusals_leave_disk_and
 oracle = false
 note = "Store/host transaction API; no raw graph filesystem access. PagePlan::path is the delegated containment guard; outside HostIo refinement."
 mutations = ".create=2"
+
+[[site]]
+file = "crates/tine-ops/src/pages.rs"
+fn = "rename_file_to_page"
+domain = "graph"
+guard = "crates/tine-engine/src/transaction/preflight.rs#PagePlan::path"
+test = "crates/tine-ops/tests/host_moves.rs#a_kept_copy_with_a_title_is_the_page_it_is_kept_as"
+oracle = false
+note = "Store/host transaction API; no raw graph filesystem access. No-replace create of the page a conflict copy is kept as, when the copy's own title names another page; otherwise the file is moved verbatim. The source stays until the operation is Applied, then goes to the trash at its read revision, so a crash between keeps both files."
+mutations = ".create=1"
 
 [[site]]
 file = "crates/tine-ops/src/pdf_graph.rs"
@@ -424,14 +484,24 @@ note = "Shared I/O primitive; target policy belongs to the caller. Own body is c
 mutations = "fs::remove_file=2"
 
 [[site]]
-file = "crates/tine-files/src/atomic_file.rs"
+file = "crates/tine-files/src/atomic_file/leftover.rs"
 fn = "keep_displaced"
 domain = "primitive"
 guard = ""
 test = ""
 oracle = false
-note = "Shared I/O primitive; target policy belongs to the caller. Own body is censused separately; no independent oracle claim. Launch moves a leftover displaced directory back to its page name with no-replace (never over an entry), and never exchanges; it unlinks only a regular displaced file whose bytes equal one the caller names (the base or bytes of a durable draft record launch recovers for that page); tested by displaced_entry_custody_table, keep_displaced_removes_only_the_saves_own_bytes and launch_removes_a_displaced_file_only_when_its_draft_record_holds_its_bytes."
-mutations = "fs::remove_file=1, no_replace::move_file_noreplace=1"
+note = "Shared I/O primitive; target policy belongs to the caller. Own body is censused separately; no independent oracle claim. Launch moves a leftover displaced directory back to its page name with no-replace (never over an entry), and never exchanges; a file goes to keep_text; tested by displaced_entry_custody_table."
+mutations = "no_replace::move_file_noreplace=1"
+
+[[site]]
+file = "crates/tine-files/src/atomic_file/leftover.rs"
+fn = "keep_text"
+domain = "primitive"
+guard = ""
+test = ""
+oracle = false
+note = "Shared I/O primitive; target policy belongs to the caller. Own body is censused separately; no independent oracle claim. Launch unlinks only a leftover whose text the page holds or the caller names (the base or bytes of a durable draft record launch recovers for that page): a displaced file equal to it, an unpublished file that is empty or a beginning of it. An unpublished file it keeps is cut, in place, to its last whole character before it becomes a conflict copy; never the page; tested by keep_displaced_removes_only_the_saves_own_bytes, an_unpublished_file_is_offered_only_for_a_text_nothing_holds and launch_removes_a_displaced_file_only_when_its_draft_record_holds_its_bytes."
+mutations = ".set_len=1, .write=1, fs::remove_file=1"
 
 [[site]]
 file = "crates/tine-files/src/atomic_file.rs"
@@ -455,7 +525,7 @@ mutations = "no_replace::move_file_noreplace=1, rename_replace=1"
 
 [[site]]
 file = "crates/tine-files/src/atomic_file.rs"
-fn = "PreparedWrite::prepare"
+fn = "PreparedWrite::prepare_dated"
 domain = "primitive"
 guard = ""
 test = ""
@@ -961,7 +1031,7 @@ guard = ""
 test = ""
 oracle = false
 note = "Shared graph/app-data host helper; containment comes from graph caller check_path. App callers target draft/custody vehicles."
-mutations = "PreparedWrite::prepare=1"
+mutations = "PreparedWrite::prepare_dated=1"
 
 [[site]]
 file = "crates/tine-store/src/publish.rs"

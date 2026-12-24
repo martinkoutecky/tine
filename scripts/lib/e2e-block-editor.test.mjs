@@ -3,14 +3,15 @@ import test from "node:test";
 import fs from "node:fs";
 import { JSDOM } from "jsdom";
 import { editorState, editorText, selectEditor, withEditor, pasteEditorText } from "./e2e-block-editor.mjs";
-import { defaultClassicEditorProfile } from "./e2e-classic-profile.mjs";
 
-test("migrated native journeys have one editor owner and no classic profile seed", () => {
-  const migrated = fs.readdirSync(new URL("../", import.meta.url)).filter(file => /^e2e-.*\.mjs$/.test(file))
-    .map(file => [file, fs.readFileSync(new URL(`../${file}`, import.meta.url), "utf8")])
-    .filter(([, source]) => defaultClassicEditorProfile(source) === "0");
-  assert.ok(migrated.length > 0);
-  assert.deepEqual(migrated.filter(([, source]) => /textarea\.block-editor/.test(source)).map(([file]) => file), []);
+// A journey runs on the product default, CM6. One that chooses the old text box
+// (in its suite row, by its profile or in Settings) says why, as "Old editor:".
+test("a script that chooses the old editor gives the reason", () => {
+  const scripts = fs.readdirSync(new URL("../", import.meta.url)).filter(file => /^(e2e-.*|run-e2e)\.mjs$/.test(file))
+    .map(file => [file, fs.readFileSync(new URL(`../${file}`, import.meta.url), "utf8")]);
+  const chooses = /E2E_CLASSIC_PROFILE:\s*"1"|E2E_EDITOR:\s*"textarea"|chooseEditor\(browser, "textarea"\)|\["textarea", "cm6"\]/;
+  assert.ok(scripts.some(([, source]) => chooses.test(source)));
+  assert.deepEqual(scripts.filter(([, source]) => chooses.test(source) && !source.includes("Old editor:")).map(([file]) => file), []);
 });
 
 test("native inspection reads the full CM document beyond rendered lines and scopes duplicate blocks", async () => {

@@ -475,7 +475,7 @@ export function applySidebarSession(s: SidebarSessionState) {
   // another session save. Keep it on the same visibility boundary as scrim,
   // Escape, Back, toolbar, and explicit close instead of writing the signal.
   if (typeof s.right === "boolean") {
-    setRightSidebarOpenState(s.right, { persist: false, prepared: collectionPrepared });
+    setRightSidebarOpenState(s.right, { saveSession: false, prepared: collectionPrepared });
   }
   setFavoritesSectionExpanded(s.favoritesExpanded ?? true);
   setRecentSectionExpanded(s.recentExpanded ?? true);
@@ -807,11 +807,9 @@ export function focusOpenedSidebarItem() {
 // The right sidebar has its own open/closed state (persisted), independent of
 // whether it currently holds items — so it can be toggled (icon / `t r`) and
 // shows an empty hint when open but empty. Opening an item forces it open.
-// Open if explicitly persisted open, or (migration / first run) if items were
-// restored — so a populated sidebar shows even before the open-state was tracked.
-const [rightSidebarOpen, setRightSidebarOpenSignal] = createSignal(
-  pref("rightSidebarOpen") || rightSidebar().length > 0
-);
+// The device preference follows every change, session restores included, so the
+// first draw (before a session can be read) is what was last on screen.
+const [rightSidebarOpen, setRightSidebarOpenSignal] = createSignal(pref("rightSidebarOpen"));
 export { rightSidebarOpen };
 let prepareRightSidebarClose: (() => void) | undefined;
 let preparingRightSidebarClose = false;
@@ -867,7 +865,7 @@ export function activeDrawer(): DrawerSide | null {
 
 function setRightSidebarOpenState(
   v: boolean,
-  options: { trigger?: HTMLElement | null; persist?: boolean; prepared?: boolean } = {}
+  options: { trigger?: HTMLElement | null; saveSession?: boolean; prepared?: boolean } = {}
 ): boolean {
   if (rightSidebarOpen() === v) return false;
   if (!v && !options.prepared) prepareRightSidebarMountedSurfaces();
@@ -876,10 +874,8 @@ function setRightSidebarOpenState(
     captureDrawerOpener(options.trigger);
   }
   setRightSidebarOpenSignal(v);
-  if (options.persist !== false) {
-    setPref("rightSidebarOpen", v);
-    scheduleSessionSave();
-  }
+  setPref("rightSidebarOpen", v);
+  if (options.saveSession !== false) scheduleSessionSave();
   return true;
 }
 function setRightSidebarOpenRaw(v: boolean, trigger?: HTMLElement | null): boolean {

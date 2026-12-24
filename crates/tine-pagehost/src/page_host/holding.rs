@@ -182,6 +182,12 @@ impl<'a, F: HostIo> Holding<'a, F> {
         }
     }
 
+    /// The key's applied text equals what its file was last seen to hold.
+    pub(super) fn on_disk(&self) -> bool {
+        self.page()
+            .is_some_and(|page| !page.conflict && page.obs.as_ref() == Some(&page.buf))
+    }
+
     /// [`Self::reported`]'s conflict bit, read from the flag: no buffer compare.
     pub(super) fn in_conflict(&self) -> bool {
         matches!(

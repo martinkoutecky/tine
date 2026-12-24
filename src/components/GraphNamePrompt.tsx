@@ -45,7 +45,7 @@ function NameForm(props: { request: GraphNameRequest }) {
     if (!next) return;
     if (name() === place().suggestion) setName(next.suggestion);
     setPlace(next);
-    if (how === "allowAccess" && next.inApp) setError(t("graph-name-prompt-access-still-off"));
+    if (how === "allowAccess" && next.inApp) setError(t("graph-name-prompt-access-still-off", { setting: next.ordinaryPermission ? "storage" : "all-files" }));
   });
   const submit = (event: SubmitEvent) => {
     event.preventDefault();

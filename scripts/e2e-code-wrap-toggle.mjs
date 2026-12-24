@@ -43,6 +43,7 @@ const env = { ...process.env, HOME: path.join(out, "home"), TINE_GRAPH: graph, X
   WEBKIT_DISABLE_DMABUF_RENDERER: "1", WEBKIT_DISABLE_COMPOSITING_MODE: "1", LIBGL_ALWAYS_SOFTWARE: "1", GDK_BACKEND: "x11" };
 const port = Number(process.env.E2E_DRIVER_PORT || 4876);
 const paletteAction = process.env.E2E_WRAP_PALETTE_ACTION || "click";
+// Old editor: it stays until 0.11, so this journey checks both.
 const modes = process.env.E2E_EDITOR ? [process.env.E2E_EDITOR] : ["textarea", "cm6"];
 if (!modes.every(mode => ["textarea", "cm6"].includes(mode))) throw Error("Unknown E2E_EDITOR");
 if (!["click", "enter"].includes(paletteAction)) throw Error("Unknown E2E_WRAP_PALETTE_ACTION");

@@ -797,6 +797,7 @@ impl<F: ConformanceIo> Driver<F> {
                 for recovered in self.host.recovered_keys() {
                     self.register(index(&recovered));
                 }
+                self.later = self.written_later();
                 self.host.launch();
                 self.register_versions(name, args, old_inc);
                 self.finish(name, args);
@@ -1218,7 +1219,7 @@ impl<F: ConformanceIo> Driver<F> {
         // guarantee predicates, never to manufacture a host push.
         after["g"] = instrumented["g"].clone();
         self.observed = after;
-        self.oracle = self.oracle.next(name, args).unwrap();
+        self.oracle = self.successor(name, args).unwrap();
         self.compare_projection(&self.observed["s"].clone(), name);
         assert_eq!(
             self.observed["g"],

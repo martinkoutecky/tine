@@ -4,7 +4,7 @@ import { Rich } from "./i18n/Rich";
 import type { AppPlatform, ShortcutBinding, WindowEvents } from "./interface/ipc.gen";
 import { DeepLinkGraphChoice, RightSidebar, Sidebar, TabBar, installTineLinks, tabDropHighlightsPane, tabSplitPreviewSideForPane } from "./shell/navigationViews";
 import { installShareIngest } from "./shareIngest";
-import { resizeSidebar, commitSidebarWidth } from "./sidebarSizing";
+import { dragSidebarEdge } from "./sidebarSizing";
 import { For, Match, Show, Suspense, Switch, createEffect, createMemo, createSignal, on, onCleanup, onMount, type JSX } from "solid-js";
 import { JournalsIcon } from "./components/JournalsIcon";
 import { ShareIcon, AllPages, Namespaces, InPageFind } from "./references";
@@ -53,13 +53,15 @@ import {
 import { fromRow, highlight } from "./names";
 import { mobileDrawerMode, pdfTakesOverPane, tabStripFits, type InvalidRoute, type PdfRoute, type QueryRoute } from "./navigation/leaf";
 import { theme, toggleTheme, sidebarOpen, toggleSidebar, rightSidebarOpen, toggleRightSidebar, openSwitcher, sidebarWidth, openSettings, settingsOpen, welcomeOpen, closeWelcome, shortcutOverrides, wideMode, documentMode, focusMode, dimInactiveBlocks, exitFocusMode, installBackupFailureFeedback, refreshSyncConflicts, activeDrawer, completeActiveLeftNavigation, dismissMobileDrawer, setLeftSidebarOpen, restoreDrawerFocus } from "./ui";
-import { graphTransitioning, setGraphTransitioning, graphConfig, graphMeta, firstLoadDone, setFirstLoadDone, graphEpoch, setStartupOpenFailure } from "./graphSession";
+import { setGraphTransitioning, graphConfig, graphMeta, firstLoadDone, setFirstLoadDone, graphEpoch, setStartupOpenFailure } from "./graphSession";
 import { openShareDialog } from "./shareState";
 import { applyGraphChange, installAliasDraftRouteHandler, installExternalChangeUiHandler, flushAll, readUnsavedReport, subscribeOwnerFlush, loadedPage, endEdit } from "./document";
 
 installAliasDraftRouteHandler((name, kind) => open(fromRow({ name, pageKind: kind })));
 import { pushToast } from "./toasts";
 import { RootRecoveryNotice } from "./components/RootRecoveryNotice";
+import { GraphHomeNotice } from "./components/GraphHome";
+import { GraphTransitionShield } from "./components/GraphTransitionShield";
 import { OwnerProtectionNotice } from "./components/OwnerProtectionNotice";
 import { GitSyncNotice } from "./components/GitSyncNotice";
 import { dragOpeningMobileDrawer, settleMobileDrawer } from "./mobileDrawerMotion";
@@ -79,7 +81,6 @@ import { warnIfSoftwareRendering } from "./gpu";
 import { initSmoothScroll } from "./prefs/smoothScroll";
 import { captureRenderedCommentSelection, initCommentIdentity, initCommentNamePrompt, openSelectedComment, probeGraphGit } from "./comments";
 import { MobileKeyboardToolbar, initCm6EditorSetting, preloadChosenEditor } from "./editor";
-import { rootIsRtl } from "./base/dom";
 import { dbg, recordDiagnostic, recordSessionActive } from "./debug";
 import { initDebug } from "./shell/initDebug";
 import { WindowControls, ResizeGrips, installWindowChrome, maximized } from "./components/WindowChrome";
@@ -1226,9 +1227,7 @@ export function App(): JSX.Element {
       <Show when={parserFailed()}>
         <DrawerBackground class="parser-error-banner" blockedBy="any" role="alert">{t("app-the-block-renderer-failed-to-load")}</DrawerBackground>
       </Show>
-      <Show when={graphTransitioning()}>
-        <DrawerBackground class="graph-transition-shield" blockedBy="any" role="status" ariaLive="polite">{t("app-finishing-graph-operation")}</DrawerBackground>
-      </Show>
+      <FailureBoundary region="The graph operation notice"><GraphTransitionShield /></FailureBoundary>
         <MobileDrawerPanel
           open={sidebarOpen()}
           side="left"
@@ -1255,25 +1254,10 @@ export function App(): JSX.Element {
           <Show when={mobileDrawerMode() && !isPublishedExport()}>
             <button type="button" class="mobile-drawer-settings" onClick={() => { dismissDrawerAndRestore("navigation"); openSettings(); }}>{t("settings-ui-settings")}</button>
           </Show>
-          <div
-            class="sidebar-resizer"
-            onMouseDown={(e) => {
-              e.preventDefault();
-              const onMove = (ev: MouseEvent) =>
-                resizeSidebar("left", rootIsRtl() ? windowOf(ev.target as Element).innerWidth - ev.clientX : ev.clientX);
-              const onUp = () => {
-                mainWindow.removeEventListener("mousemove", onMove);
-                mainWindow.removeEventListener("mouseup", onUp);
-                commitSidebarWidth("left");
-              };
-              // The left sidebar exists only in the main window.
-              mainWindow.addEventListener("mousemove", onMove);
-              mainWindow.addEventListener("mouseup", onUp);
-            }}
-          />
+          <div class="sidebar-resizer" onPointerDown={(e) => dragSidebarEdge("left", e)} />
         </MobileDrawerPanel>
       <DrawerBackground class="main-container" blockedBy="left">
-        <FailureBoundary region="Graph recovery"><RootRecoveryNotice /></FailureBoundary>
+        <FailureBoundary region="Graph recovery"><RootRecoveryNotice /><GraphHomeNotice /></FailureBoundary>
         {/* In focus mode the topbar is hidden; this thin strip at the very top
             reveals it on hover (CSS adjacency), so controls are reachable. */}
         <DrawerBackground blockedBy="right">

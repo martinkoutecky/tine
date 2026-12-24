@@ -4,5 +4,5 @@ export { scheduleSessionSave } from "./sessionPersistence";
 export { listenForOutlinePrint, printingOutline, registerOutlineWindow, revealOutlineBlock } from "./outlineViewport";
 export { revealPlace } from "./readingPlace";
 export { cachedScrollContainer, scrollContainer } from "./scrollContainer";
-export { installMainViewportLayout, mobileDrawerMode, pdfTakesOverPane, settingsPhoneLayout, tabStripFits } from "./viewportClass";
+export { installMainViewportLayout, isPhoneScreen, mobileDrawerMode, pdfTakesOverPane, settingsPhoneLayout, tabStripFits } from "./viewportClass";
 export type { DayDestination, PageFollower, PageLocation, RenameTarget } from "../document";

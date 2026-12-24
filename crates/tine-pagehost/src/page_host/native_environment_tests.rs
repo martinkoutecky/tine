@@ -601,10 +601,10 @@ fn m3_finding_c4_model_retained_directory_sync_must_not_acknowledge_a_new_inode(
         Phase::PageTemp,
         [Fault::Errno(stdio::ErrorKind::Other, Some(2))],
     );
-    assert!(fs.page_temp(PAGE, &bytes(INPUT)).is_err());
+    assert!(fs.page_temp(PAGE, &bytes(INPUT), &[]).is_err());
     assert_eq!(fs.owed, ["dir/pages/new", "dir/pages/new/deep"]);
     fs.apply_env(EnvStep::InodeChange("pages/new".into()));
-    let result = fs.page_temp(PAGE, &bytes(INPUT));
+    let result = fs.page_temp(PAGE, &bytes(INPUT), &[]);
     assert!(
         result.is_err(),
         "C4 ModelFs retired old epoch debt by syncing replacement paths: {result:?}, owed={:?}",
@@ -623,9 +623,9 @@ fn m3_model_partial_directory_creation_recovers() {
                 Phase::PageTemp,
                 [Fault::Errno(stdio::ErrorKind::Other, Some(2))],
             );
-            assert!(fs.page_temp(PAGE, &bytes(INPUT)).is_err());
+            assert!(fs.page_temp(PAGE, &bytes(INPUT), &[]).is_err());
             fs.apply_env(EnvStep::InodeChange("pages/new".into()));
-            assert!(fs.page_temp(PAGE, &bytes(INPUT)).is_err());
+            assert!(fs.page_temp(PAGE, &bytes(INPUT), &[]).is_err());
             assert!(fs.replan_directories);
             // Leave the current chain with deep missing before its next mkdir.
             fs.apply_env(EnvStep::DirRename(
@@ -638,13 +638,13 @@ fn m3_model_partial_directory_creation_recovers() {
             if replanned { 1 } else { 2 },
             EnvStep::DirRename("pages/new".into(), "pages/moved-new".into()),
         );
-        assert!(fs.page_temp(PAGE, &bytes(INPUT)).is_err());
+        assert!(fs.page_temp(PAGE, &bytes(INPUT), &[]).is_err());
         fs.assert_no_escapes();
         assert!(!fs.owed.is_empty(), "partial creation keeps unpaid debt");
         assert!(!fs.env.dirs.contains_key("pages/new/deep"));
         // ModelFs rescans missing components on every page_temp. Its single
         // modeled mkdir step does not split the native check-to-mkdir window.
-        fs.page_temp(PAGE, &bytes(INPUT)).unwrap();
+        fs.page_temp(PAGE, &bytes(INPUT), &[]).unwrap();
         assert!(fs.owed.is_empty());
         assert!(fs.env.dirs.contains_key("pages/new/deep"));
         fs.assert_no_escapes();

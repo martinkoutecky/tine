@@ -232,7 +232,10 @@ impl<'ast> Visit<'ast> for Mutations {
                     | "rename_publish_entry"
                     | "rename_spelling_replace"
             ) || (parent == "PreparedWrite"
-                && matches!(method, "prepare" | "publish" | "publish_and_sync"))
+                && matches!(
+                    method,
+                    "prepare" | "prepare_dated" | "publish" | "publish_and_sync"
+                ))
                 || (parent == "DirectoryCreation" && method == "new");
             if raw || own {
                 self.hit(if parent.is_empty() {
@@ -675,8 +678,13 @@ fn every_content_mutation_has_a_reviewed_owner() {
             // D-20261031-GCL adds one explicit new-root writer: libgit2 clone
             // after destination admission. CloneFolder::cleanup can remove only
             // that attempt's metadata and its own empty child before checkout;
-            // unexpected user contents are retained. None of these owners may
-            // mutate an existing graph's page files.
+            // unexpected user contents are retained. A graph move writes only
+            // its own new folder; its clear_copy removes from an unfinished one
+            // only what the old folder proves was copied, and its
+            // remove_entries deletes the folder a
+            // finished move left, when the user says so and only while it holds
+            // nothing but what was copied. None of these owners
+            // may otherwise mutate an existing graph's page files.
             assert!([
                 ("crates/tine-store/src/store.rs", "Store::create_graph"),
                 (
@@ -687,6 +695,11 @@ fn every_content_mutation_has_a_reviewed_owner() {
                     "crates/tine-owner/src/git_sync/clone.rs",
                     "CloneFolder::cleanup"
                 ),
+                ("src-tauri/src/graph_move.rs", "copy_file"),
+                ("src-tauri/src/graph_move.rs", "copy_verified"),
+                ("src-tauri/src/graph_move.rs", "remove_if_empty"),
+                ("src-tauri/src/graph_move.rs", "remove_unchanged"),
+                ("src-tauri/src/graph_move.rs", "remove_entries"),
             ]
             .contains(&(key.0.as_str(), key.1.as_str())));
         }
@@ -800,7 +813,7 @@ fn census_detects_raw_handle_and_crate_primitives_and_respects_cfg() {
         #[cfg(not(test))] fn rogue() { std::fs::write("page.md", b"lost"); }
         fn wrappers(dir: &cap_std::fs::Dir) {
             dir.create("page.md"); dir.rename("a", dir, "b"); dir.remove_file("a");
-            PreparedWrite::prepare(); DirectoryCreation::new(); move_file_noreplace();
+            PreparedWrite::prepare(); PreparedWrite::prepare_dated(); DirectoryCreation::new(); move_file_noreplace();
             rename_noreplace_dir(); rename_replace(); create_dir_all_durable();
             create_dir_all_with_sync(); atomic_copy_new(); atomic_copy_file_new();
             graph.withdraw_file_to_conflict_if(); prepared.publish();
@@ -817,7 +830,7 @@ fn census_detects_raw_handle_and_crate_primitives_and_respects_cfg() {
     let mut scan = Mutations::default();
     scan.visit_file(&planted);
     assert_eq!(scan.owners["rogue"].operations["fs::write"], 1);
-    assert_eq!(scan.owners["wrappers"].operations.len(), 21);
+    assert_eq!(scan.owners["wrappers"].operations.len(), 22);
     assert_eq!(scan.owners["shipped"].operations["fs::create_dir_all"], 1);
     assert!(!scan.owners.keys().any(|name| name.contains("hidden")));
 }
@@ -873,6 +886,11 @@ fn oracle_rows_cover_the_mutating_phase_list_and_exceptions_are_pinned() {
                 "crates/tine-owner/src/git_sync/clone.rs",
                 "CloneFolder::cleanup"
             ),
+            ("src-tauri/src/graph_move.rs", "copy_file"),
+            ("src-tauri/src/graph_move.rs", "copy_verified"),
+            ("src-tauri/src/graph_move.rs", "remove_if_empty"),
+            ("src-tauri/src/graph_move.rs", "remove_unchanged"),
+            ("src-tauri/src/graph_move.rs", "remove_entries"),
             ("crates/tine-store/src/store.rs", "Store::create_graph"),
         ]
     );

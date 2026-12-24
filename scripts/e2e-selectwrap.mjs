@@ -19,12 +19,28 @@ const check = (name, got, want) => {
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}: ${JSON.stringify(got)}${ok ? "" : ` (want ${JSON.stringify(want)})`}`);
 };
 
+const EDITOR = '[data-block-editor="cm6"] .cm-content';
+
+// The open editor's text and selection (CodeMirror keeps both in its view), or null.
+const editorState = page => page.evaluate(selector => {
+  const view = document.querySelector(selector)?.cmTile?.root?.view;
+  if (!view) return null;
+  const { anchor, head, from, to } = view.state.selection.main;
+  return { value: view.state.doc.toString(), selection: [from, to, anchor > head ? "backward" : "forward"] };
+}, EDITOR);
+
+const select = (page, anchor, head) => page.evaluate(([selector, anchor, head]) => {
+  const view = document.querySelector(selector).cmTile.root.view;
+  view.focus();
+  view.dispatch({ selection: { anchor, head }, userEvent: "select" });
+}, [EDITOR, anchor, head]);
+
 // Fill fixture text without invoking select-all: on an empty block that command
 // correctly enters block selection. The wrapping/formatting keys below remain
 // real keydown events through the editor.
 async function prepareEditor(page, content) {
   await page.locator(".ls-block .block-content").first().click();
-  await page.locator("textarea.block-editor").fill(content);
+  await page.locator(EDITOR).fill(content);
 }
 
 // Enter the first block's editor, replace its text with `content`, then select
@@ -32,14 +48,10 @@ async function prepareEditor(page, content) {
 async function gesture(page, content, selStart, selEnd, keys) {
   await prepareEditor(page, content);
   await sleep(120);
-  await page.evaluate(([s, e]) => {
-    const ta = document.querySelector("textarea.block-editor");
-    ta.focus();
-    ta.setSelectionRange(s, e);
-  }, [selStart, selEnd]);
+  await select(page, selStart, selEnd);
   for (const k of keys) { await page.keyboard.press(k); await sleep(90); }
   await sleep(150);
-  const value = await page.evaluate(() => document.querySelector("textarea.block-editor")?.value ?? null);
+  const value = (await editorState(page))?.value ?? null;
   const acOpen = await page.evaluate(() => !!document.querySelector(".autocomplete"));
   return { value, acOpen };
 }
@@ -49,20 +61,10 @@ async function gesture(page, content, selStart, selEnd, keys) {
 async function formatGesture(page, content, selStart, selEnd, key, direction = "backward") {
   await prepareEditor(page, content);
   await sleep(120);
-  await page.evaluate(([s, e, dir]) => {
-    const ta = document.querySelector("textarea.block-editor");
-    ta.focus();
-    ta.setSelectionRange(s, e, dir);
-  }, [selStart, selEnd, direction]);
+  await select(page, ...(direction === "backward" ? [selEnd, selStart] : [selStart, selEnd]));
   await page.keyboard.press(key);
   await sleep(150);
-  return page.evaluate(() => {
-    const ta = document.querySelector("textarea.block-editor");
-    return {
-      value: ta?.value ?? null,
-      selection: ta ? [ta.selectionStart, ta.selectionEnd, ta.selectionDirection] : null,
-    };
-  });
+  return await editorState(page) ?? { value: null, selection: null };
 }
 
 try {
@@ -73,15 +75,6 @@ try {
   page.on("pageerror", (e) => errors.push(String(e)));
   await page.goto(server.url);
   await page.waitForSelector(".ls-block", { timeout: 5000 });
-  // This journey exercises the classic editor's wrapping path.
-  if (process.env.E2E_CLASSIC_PROFILE !== "0") {
-    await page.keyboard.press("Control+,");
-    await page.locator(".settings-search-input").fill("CodeMirror");
-    await page.locator(".settings-search-result").first().click();
-    await page.locator('[data-setting-id="settings-cm6-label"]').getByRole("switch").click();
-    await page.keyboard.press("Escape");
-  }
-
   // 1) select "foo" in "hello foo world", type [ [ → page ref + search open
   {
     const { value, acOpen } = await gesture(page, "hello foo world", 6, 9, ["[", "["]);
@@ -90,7 +83,7 @@ try {
     // "hit [[ <enter>": accepting the completion must not leave a dangling `]]`.
     await page.keyboard.press("Enter");
     await sleep(150);
-    const after = await page.evaluate(() => document.querySelector("textarea.block-editor")?.value ?? null);
+    const after = (await editorState(page))?.value ?? null;
     check("Enter accepts a clean page ref (no dangling ]])", /^hello \[\[[^\]]+\]\] world$/.test(after ?? ""), true);
   }
   // 2) select "bar" in "bar baz", type ( ( → block ref + search open

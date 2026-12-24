@@ -96,6 +96,14 @@ describe("crash-recovery status at graph open (STEP3 §9, B-Q1)", () => {
     expect(errors()).toEqual([]);
   });
 
+  it("a recovered page that waits for a choice is not said to be saving", async () => {
+    await openGraph({ unavailable: null, unreadable: [], unsaved: [
+      { key: "pages/P.md", path: "pages/P.md", recovered: true, conflict: true, failing: false },
+    ] });
+    expect(said("Tine is saving them")).toEqual([]);
+    expect(said("open it to choose")).toEqual([expect.objectContaining({ kind: "error", sticky: true })]);
+  });
+
   it("pages a kept host still holds are named with why, as an error when one needs the user (B-QA)", async () => {
     await openGraph({ unavailable: null, unreadable: [], unsaved: [
       { key: "pages/P.md", path: "pages/P.md", recovered: false, conflict: true, failing: false },

@@ -16,6 +16,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { openPageByName } from "./lib/e2e-navigation.mjs";
+import { editorSelector } from "./lib/e2e-block-editor.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const APP = process.env.TINE_APP || path.join(ROOT, "target/release/tine");
@@ -244,7 +245,7 @@ await withApp(0, async (browser) => {
     const target = document.querySelector(".page-trailing-block-target");
     if (target instanceof HTMLElement) target.click();
   });
-  const editor = await browser.$(".page-blocks textarea");
+  const editor = await browser.$(editorSelector(".page-blocks"));
   await editor.waitForExist({ timeout: 10_000 });
   // The sheet anchors below this sentence. Leave room for its controls after
   // the preceding probes have scrolled through the query answers.
