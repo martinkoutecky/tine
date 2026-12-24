@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - Tine's own tests and release checks now use the CodeMirror editor, the default, unless they name the old one.
 
 ### Fixed
+- The block, page and sheet menus and the properties panel stand whole in the window, also a small one or with a phone's keyboard up, and scroll inside when they do not fit. While one is open it stays where it is: a double-click on **Remove** removes one property, and the row stays, empty, until you close the panel. Keys pressed while one is open no longer change the notes behind it, and Escape closes only the topmost one.
 - On a tablet, the line beside a sidebar can be dragged with a finger or a pen ([#1092](https://github.com/martinkoutecky/tine/issues/1092)).
 - A right sidebar you closed stays closed at the next start, also when it still has items in it; before, it showed at the start and could slide away again ([#1123](https://github.com/martinkoutecky/tine/issues/1123)).
 - On a phone, at most three parent rows now stay at the top, the nearest ones ([#1128](https://github.com/martinkoutecky/tine/issues/1128)).

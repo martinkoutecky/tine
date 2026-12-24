@@ -1,7 +1,8 @@
-import { dismissTopTransient, registerTransientLayer } from "../actions";
+import { dismissTopTransient } from "../actions";
+import { FloatingBox } from "../actions/views";
 import { imeOwnsKey } from "../base/shortcutKey";
 import { msg, t } from "../i18n";
-import { For, Show, createComputed, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, type JSX } from "solid-js";
+import { For, Show, createComputed, createMemo, onCleanup, untrack, type JSX } from "solid-js";
 import { createStore } from "solid-js/store";
 import { pagePropsPanel, closePageProps, type PropsPanelScope } from "../ui";
 import {
@@ -14,7 +15,6 @@ import { blockRegions, parsedPropertiesOf } from "../text/parse";
 import { bindingCurrent, type Binding } from "../binding";
 import { pushToast } from "../toasts";
 import "../styles/props-panel.css";
-import { viewportOf } from "../windowRealm";
 
 // Properties panel: labelled fields for the properties of a page's pre-block or
 // of one block. Every field reads the current value and writes back through the
@@ -135,23 +135,6 @@ function Panel(props: { panel: PropsPanel; scope: PropsPanelScope; x: number; y:
     return name && rows.length ? { page: name, text: rows.map((row) => `${row.key}:: ${row.value}`).join("\n") } : null;
   };
   onCleanup(pinPageWhileDrafting(() => null, untaken));
-  const viewport = typeof window !== "undefined" ? viewportOf() : { width: 1280, height: 800 };
-  const w = viewport.width;
-  const h = viewport.height;
-  const left = Math.max(8, Math.min(props.x, w - 332));
-  // Anchor at the click, then once mounted lift the panel up by its measured
-  // height so its full content stays on-screen — no scrollbar for normal content.
-  const [top, setTop] = createSignal(Math.max(8, Math.min(props.y, h - 380)));
-  let el: HTMLDivElement | undefined;
-  createEffect(() => {
-    const unregister = registerTransientLayer({ id: "page-properties", root: () => el ?? null, dismiss: (reason) => {
-      if (reason === "escape") drop();
-      else leave();
-      return true;
-    } });
-    onCleanup(unregister);
-  });
-  onMount(() => setTop(Math.max(8, Math.min(props.y, h - (el?.offsetHeight ?? 380) - 8))));
   // Keyed by the KEY SET: an unrelated store change (reload, save) must not
   // remount the fields and discard what the user is halfway through typing.
   const format = props.scope.kind === "page" ? (loadedPage(props.scope.name)?.format ?? "md") : formatForBlock(props.scope.id);
@@ -180,16 +163,17 @@ function Panel(props: { panel: PropsPanel; scope: PropsPanelScope; x: number; y:
     if (unwritten().length) refuse(unwritten()[0].key);
   }));
   const idOf = (key: string) => `prop:${propertyKeyIdentities([key])[0]}`;
-  // A draft keeps its row when its property is deleted elsewhere.
-  const rows = createMemo(() => rowsFor(props.scope, own(), [...[...existing().values()].map(([key]) => key), ...Object.values(drafts).map((draft) => draft.key)]),
-    undefined, { equals: sameKeys });
+  const property = (key: string) => existing().get(propertyKeyIdentities([key])[0]);
+  // A row once shown stays until the panel closes, empty like a preset when its property is gone, so that no other row
+  // comes to stand under the pointer. New properties come after the rows there are.
+  const rows = createMemo<PagePropSpec[]>((was) => rowsFor(props.scope, own(), [...was.map(({ key }) => property(key)?.[0] ?? key), ...[...existing().values()].map(([key]) => key), ...Object.values(drafts).map((draft) => draft.key)]),
+    [], { equals: sameKeys });
   // An unknown or no-longer-loaded page/block shows the read-only notice, never an edit row.
   const writable = createMemo(() => propertyHomeEditable(props.scope));
   // Fields once shown stay, locked, while the page cannot be written: a delete that
   // comes back, or a page that turns read-only, must not discard a typed value,
   // which the window that draws the panel next shows too.
   const shown = createMemo<boolean>((was) => was || writable() || !!untaken(), false);
-  const property = (key: string) => existing().get(propertyKeyIdentities([key])[0]);
   const savedValue = (key: string) => {
     const value = property(key)?.[1] ?? "";
     return props.scope.kind === "block" ? value.trim() : value;
@@ -238,15 +222,8 @@ function Panel(props: { panel: PropsPanel; scope: PropsPanelScope; x: number; y:
     }).finally(() => { asking = undefined; });
   };
   return (
-    <div
-      class="pp-overlay"
-      onClick={leave}
-      onContextMenu={(e) => {
-        e.preventDefault();
-        leave();
-      }}
-    >
-      <div ref={el} class="page-props-panel" style={{ left: `${left}px`, top: `${top()}px` }} onClick={(e) => e.stopPropagation()}>
+    <FloatingBox id="page-properties" layer="panel" tight="lift" class="page-props-panel" veilClass="pp-overlay" x={props.x} y={props.y}
+      dismiss={(reason) => { if (reason === "escape") drop(); else leave(); }}>
         <div class="pp-head">
           {heading().title} <span class="pp-page">{heading().subject}</span>
         </div>
@@ -257,6 +234,7 @@ function Panel(props: { panel: PropsPanel; scope: PropsPanelScope; x: number; y:
               spec={spec}
               format={format}
               locked={locked()}
+              there={!!property(spec.key)}
               value={drafts[idOf(spec.key)]?.value ?? savedValue(spec.key)}
               edit={(value) => locked() ? refuse(spec.key) : setDrafts(idOf(spec.key), value === savedValue(spec.key) ? undefined! : { key: spec.key, value })}
               save={() => save(drafts[idOf(spec.key)])}
@@ -273,8 +251,7 @@ function Panel(props: { panel: PropsPanel; scope: PropsPanelScope; x: number; y:
         <div class="pp-foot">
           <button class="pp-done" onClick={leave}>{t("page-props-done")}</button>
         </div>
-      </div>
-    </div>
+    </FloatingBox>
   );
 }
 
@@ -290,8 +267,8 @@ function typed(e: { currentTarget: HTMLInputElement }, edit: (value: string) => 
 /** A letter pressed in a read-only field, which fires no input event. */
 const isLetter = (e: KeyboardEvent) => e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey;
 
-/** `value` is the draft, or else the saved value; `save` writes the draft, if there is one. */
-function Field(props: { value: string; locked: boolean; spec: PagePropSpec; format: "md" | "org"; edit: (value: string) => void; save: () => void; write: (value: string | null) => void; leave: () => void }): JSX.Element {
+/** `there`: the property exists. `value` is the draft, or else the saved value; `save` writes the draft, if there is one. */
+function Field(props: { value: string; locked: boolean; there: boolean; spec: PagePropSpec; format: "md" | "org"; edit: (value: string) => void; save: () => void; write: (value: string | null) => void; leave: () => void }): JSX.Element {
   if (props.spec.kind === "bool") {
     const on = () => props.value.toLowerCase() === "true";
     return (
@@ -323,7 +300,7 @@ function Field(props: { value: string; locked: boolean; spec: PagePropSpec; form
       <div class="pp-row-head">
         <label class="pp-label">{props.spec.label}</label>
         <Show when={removable}>
-          <button class="pp-remove" disabled={props.locked} title={t("page-props-remove", { key: String(props.spec.key) })} onClick={() => props.write(null)}>{t("page-props-remove-action")}</button>
+          <button class="pp-remove" disabled={props.locked || !props.there} title={t("page-props-remove", { key: String(props.spec.key) })} onClick={() => props.write(null)}>{t("page-props-remove-action")}</button>
         </Show>
       </div>
       <input

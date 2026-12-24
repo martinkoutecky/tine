@@ -5,7 +5,9 @@
  * `dismissOnOutsidePointer` below is its one producer for the whole app
  * (GH #472, master 8198daf34). */
 import { createEffect, createMemo, createRoot, createSignal, onCleanup } from "solid-js";
-import { MAIN_WINDOW_ID, activeWindowId, documentOf, onEachWindow, queryAllWindows, windowById, windowIds } from "../windowRealm";
+import { shortcutKey } from "../base/shortcutKey";
+import { focusableElements } from "./focusableElements";
+import { MAIN_WINDOW_ID, activeWindowId, documentOf, isKeyboardEventValue, isNodeValue, onEachWindow, queryAllWindows, windowById, windowIds } from "../windowRealm";
 
 export type TransientDismissReason = "escape" | "back" | "explicit";
 export interface TransientLayer {
@@ -18,7 +20,8 @@ export interface TransientLayer {
 }
 
 type LayerKey = string | symbol;
-type Entry = { key: LayerKey; layer: TransientLayer; token: number };
+/** `box`: a floating box, which has the keys while it is topmost and gives the focus back itself. */
+type Entry = { key: LayerKey; layer: TransientLayer; token: number; box?: true };
 let serial = 0;
 const layers = new Map<LayerKey, Entry>();
 /** Moves whenever a layer registers or unregisters, so the overlay window
@@ -42,14 +45,19 @@ export function registerModalLayer(layer: TransientLayer & Required<Pick<Transie
   return registerLayer(layer, Symbol());
 }
 
+/** The layer of a floating box (`FloatingBox.tsx`), whose root stands in a `.floating-veil`. */
+export function registerBoxLayer(layer: TransientLayer & Required<Pick<TransientLayer, "root">>): () => void {
+  return registerLayer(layer, layer.id, true);
+}
+
 function removeEntry(entry: Entry) {
   if (layers.get(entry.key) !== entry) return;
   layers.delete(entry.key);
   bumpLayers();
 }
 
-function registerLayer(layer: TransientLayer, key: LayerKey): () => void {
-  const entry: Entry = { key, layer: { ...layer }, token: ++serial };
+function registerLayer(layer: TransientLayer, key: LayerKey, box?: true): () => void {
+  const entry: Entry = { key, layer: { ...layer }, token: ++serial, box };
   layers.delete(key);
   layers.set(key, entry);
   bumpLayers();
@@ -80,10 +88,36 @@ function registerLayer(layer: TransientLayer, key: LayerKey): () => void {
   };
 }
 
-/** Whether a connected modal owns selection keys in this document. O(open layers). */
+/** Whether this key, input or paste belongs to the topmost layer because that is a floating box: no command and no
+ *  editor behind the box gets it. One aimed at the page behind is stopped here; one inside the box goes on to its
+ *  control. Tab stays in the box, and enters it. False with no box on top. O(open layers). */
+export function boxOwnsInput(event: Event): boolean {
+  let any = false;
+  for (const entry of layers.values()) any ||= !!entry.box;
+  const top = any ? topLayerEntry() : undefined;
+  const veil = top?.box && top.layer.root?.()?.closest<HTMLElement>(".floating-veil");
+  if (!veil || veil.ownerDocument !== documentOf(event)) return false;
+  const tab = isKeyboardEventValue(event) && event.key === "Tab" ? event : null;
+  const inside = containsEventTarget(veil, event.target);
+  // What the window draws after the box (a toast, a dialog it asked for) lies over it.
+  if (!inside && isNodeValue(event.target) && !(veil.compareDocumentPosition(event.target) & 2 /* PRECEDING */)) return false;
+  if (tab) {
+    event.preventDefault();
+    const stops = focusableElements(veil).filter((el) => el.tabIndex >= 0 && !el.matches(":disabled"));
+    const at = stops.indexOf(veil.ownerDocument.activeElement as HTMLElement);
+    stops.at(tab.shiftKey ? (at < 0 ? -1 : at - 1) : (at + 1) % stops.length)?.focus();
+  }
+  if (inside) return true;
+  event.stopPropagation();
+  // Copying what is selected changes nothing.
+  if (!(isKeyboardEventValue(event) && (event.ctrlKey || event.metaKey) && shortcutKey(event) === "c")) event.preventDefault();
+  return true;
+}
+
+/** Whether a connected modal or floating box owns selection keys in this document. O(open layers). */
 export function modalOpenIn(doc: Document): boolean {
-  for (const { key, layer } of layers.values()) {
-    const root = typeof key === "symbol" ? layer.root?.() : null;
+  for (const { key, layer, box } of layers.values()) {
+    const root = box || typeof key === "symbol" ? layer.root?.() : null;
     if (root?.isConnected && root.ownerDocument === doc) return true;
   }
   return false;
@@ -167,8 +201,8 @@ export function dismissTopTransient(reason: TransientDismissReason): boolean {
   const top = topLayerEntry();
   if (!top) return false;
   const handled = top.layer.dismiss(reason);
-  if (handled) queueMicrotask(() => restoreAfterTransientDismissal(top.layer));
-  else removeEntry(top);
+  if (!handled) removeEntry(top);
+  else if (!top.box) queueMicrotask(() => restoreAfterTransientDismissal(top.layer));
   return true;
 }
 

@@ -1,4 +1,4 @@
-import { For, Show, type JSX } from "solid-js";
+import { For, Show, untrack, type JSX } from "solid-js";
 import { node as docNode } from "../document";
 import { t } from "../i18n";
 import { open } from "../navigation";
@@ -18,7 +18,9 @@ function sheetFields(ownerId: string): FieldId[] {
 export type SheetMenuTarget = Extract<CtxTarget, { kind: "sheet" }> & { x: number; y: number };
 
 export function SheetMenu(props: SheetMenuTarget & { close: () => void }): JSX.Element {
-  const fields = () => sheetFields(props.ownerId);
+  // The menu keeps the rows it opened with, whatever changes in the sheet meanwhile.
+  const opened = untrack(() => sheetFields(props.ownerId));
+  const fields = () => opened;
   const formulaFields = () => props.fields ?? formulaReferenceNames(fields());
   const formulaActions = () => props.surface === "table" || props.surface === "board";
   const doHierarchify = (field: FieldId) => {

@@ -16,7 +16,7 @@ import { copyBlockOutline } from "./clipboard";
 import { cutBlocks } from "./cut";
 import { ctrlArrowAlias } from "./ctrlArrowAlias";
 import { documentOf, onEachWindow, queryAllWindows, selectionOf } from "../windowRealm";
-import { dismissTopTransient, modalOpenIn } from "./transientLayers";
+import { boxOwnsInput, dismissTopTransient, modalOpenIn } from "./transientLayers";
 import { createOutlinePresses } from "./outlinePress";
 import { enterPaneSelect, exitPaneSelect, movePaneSelection, paneSel, previousPaneSelectionTarget, rememberBlockSelectionForPaneReturn, takeBlockSelectionForPaneReturn } from "./paneSelect";
 import { blankOutlineSelection, canExtendSelection, selectionClaim, hasSelection, moveSelection, cycleSelectionTasks, enterSelectionDocument, expandBlockSelection,
@@ -258,6 +258,8 @@ export function installDispatch(): () => void {
     if (isTauri() && isWebviewReloadChord(e)) e.preventDefault();
     // Ignore bare modifier presses (incl. Super/Windows).
     if (isModifierKey(e)) return;
+    // An open menu or panel has the keys; Escape goes to it below, through the layers.
+    if (e.key !== "Escape" && boxOwnsInput(e)) { resetSeq(); return; }
     const chord = eventToChord(e);
     const field = textFieldOf(e.target);
     const editing = field !== null || isOutlineBlockEditorTarget(e.target);
@@ -437,7 +439,10 @@ export function installDispatch(): () => void {
   // Super+key chord can be captured.
   const superTracker = (e: KeyboardEvent) => trackSuperKey(e);
   const clearSuper = () => releaseSuperKey();
+  // Input that no key announces: a soft keyboard, an input method, a paste from a menu.
+  const inputHandler = (e: Event) => void boxOwnsInput(e);
   const pasteHandler = (e: ClipboardEvent) => {
+    if (boxOwnsInput(e)) return;
     enterSelectionDocument(documentOf(e));
     if (modalOpenIn(documentOf(e)) || textFieldOf(e.target) || isOutlineBlockEditorTarget(e.target)) return;
     if (!cellSel()) return;
@@ -446,6 +451,7 @@ export function installDispatch(): () => void {
   return onEachWindow((win) => {
     const detachOutlinePresses = outlines.attach(win);
     win.addEventListener("keydown", handler, true);
+    win.addEventListener("beforeinput", inputHandler, true);
     win.addEventListener("paste", pasteHandler, true);
     win.addEventListener("keydown", superTracker, true);
     win.addEventListener("keyup", superTracker, true);
@@ -453,6 +459,7 @@ export function installDispatch(): () => void {
     return () => {
       detachOutlinePresses();
       win.removeEventListener("keydown", handler, true);
+      win.removeEventListener("beforeinput", inputHandler, true);
       win.removeEventListener("paste", pasteHandler, true);
       win.removeEventListener("keydown", superTracker, true);
       win.removeEventListener("keyup", superTracker, true);

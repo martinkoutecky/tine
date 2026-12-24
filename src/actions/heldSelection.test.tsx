@@ -17,7 +17,7 @@ import { editorIn, maybeEditorIn } from "../tests/editorDriver";
 import { recordOutline } from "../document/instance";
 import { reloadPage } from "../document/workingSet";
 import { registerWindow } from "../windowRealm";
-import { clearSelection, cycleSelectionTasks, deleteSelection, expandBlockSelection, extendSelectionTo, selectBlock, selectedIds, topSelected } from "./selection";
+import { clearSelection, cycleSelectionTasks, deleteSelection, expandBlockSelection, extendSelectionTo, moveSelection, selectBlock, selectedIds, topSelected } from "./selection";
 import { installKeybindings } from "./keybindings";
 
 beforeAll(initParser);
@@ -241,7 +241,7 @@ const key = (init: KeyboardEventInit) =>
 
 it.each([
   ["Down", { key: "ArrowDown" }], ["Shift+Down", { key: "ArrowDown", shiftKey: true }], ["Up", { key: "ArrowUp" }],
-])("%s while a menu on two chosen blocks is open closes the menu", (_name, init) => {
+])("%s while a menu on two chosen blocks is open leaves the blocks chosen; a new choice closes the menu", (_name, init) => {
   const off = installKeybindings();
   try {
     ensurePageLoaded(page("zero", "alpha", "beta", "gamma", "delta"));
@@ -250,6 +250,9 @@ it.each([
     openContextMenu(1, 1, "1");
     expect(entryIn(root, "Delete blocks")).toBeTruthy();
     key(init);
+    expect(topSelected()).toEqual(["1", "2"]);
+    expect(entryIn(root, "Delete blocks")).toBeTruthy();
+    moveSelection(1, "shiftKey" in init);
     expect(topSelected()).not.toEqual(["1", "2"]);
     entryIn(root, "Delete blocks")?.click();
     entryIn(root, "Delete block")?.click();

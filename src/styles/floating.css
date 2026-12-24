@@ -1,0 +1,25 @@
+/* Floating boxes (src/actions/FloatingBox.tsx). The layers a box can lie in, lowest first. Both lie over all of the
+   page, the editing dock and the help corner, and under the dialogs. A box names its layer; it has no number. */
+.floating-veil {
+  position: fixed;
+  inset: 0;
+}
+.floating-veil[data-layer="panel"] { z-index: 130; }
+.floating-veil[data-layer="menu"] { z-index: 150; }
+
+/* Placed and capped by the owner. What does not fit scrolls in the box and never moves the page behind it. */
+.floating-box {
+  position: fixed;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Laid out while hidden, so the owner can measure it. */
+.floating-box .ctx-submenu-menu {
+  position: fixed;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.floating-box .ctx-submenu-menu[data-open] {
+  visibility: visible;
+}

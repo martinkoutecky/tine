@@ -35,13 +35,14 @@ try {
     await page.locator(".ctx-submenu").first().hover();
     const menu = await page.locator(".ctx-menu").evaluate(el => {
       const r = el.querySelector(".ctx-submenu-menu").getBoundingClientRect();
-      return { side: el.dataset.submenuSide, left: r.left, right: r.right, width: innerWidth };
+      return { side: r.left > el.getBoundingClientRect().left ? "right" : "left", left: r.left, right: r.right, width: innerWidth };
     });
     facts.push({ menu, x });
     check(menu.left >= 0 && menu.right <= menu.width, `submenu at ${x} stays on screen`);
     check(menu.side === (x === 10 ? "right" : "left"), `submenu at ${x} prefers the available physical side`);
     await page.screenshot({ path: `${out}/submenu-${x}.png` });
-    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape"); // the submenu
+    await page.keyboard.press("Escape"); // the menu
   }
   // Browser builds have no native chrome. Use the exact production grip classes.
   const grips = await page.evaluate(() => {
