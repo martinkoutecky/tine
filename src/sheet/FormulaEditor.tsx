@@ -344,7 +344,7 @@ function FormulaEditorPopup(props: { target: FormulaEditorTarget }): JSX.Element
       <form
         ref={root}
         class="formula-editor"
-        style={{ left: `${left()}px`, top: `${top()}px` }}
+        style={{ left: `${left()}px`, top: `${top()}px`, "max-height": `calc(var(--fit-height) - ${top()}px - 4px)` }}
         onClick={(e) => e.stopPropagation()}
         onSubmit={(e) => {
           e.preventDefault();

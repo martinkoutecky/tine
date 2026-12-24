@@ -31,3 +31,25 @@ export function installSystemInsetOwner(
   root.dataset.systemInsets = owner;
   return owner;
 }
+
+/**
+ * Publish how much of the window an on-screen keyboard hides, as
+ * `--keyboard-inset` (bottom) and `--keyboard-top` (how far the view was panned
+ * down) on the root, in viewport pixels, for fitWindow.css. iOS lays the
+ * keyboard over the page; where the window shrinks instead (desktop, Android)
+ * both stay 0. A pinch-zoomed view is not a keyboard. Call once. O(1) per event.
+ */
+export function installKeyboardInset(root: HTMLElement = document.documentElement, win: Window = window): void {
+  const view = win.visualViewport;
+  if (!view) return;
+  const publish = () => {
+    const zoomed = view.scale > 1.01;
+    const top = zoomed ? 0 : Math.max(0, view.offsetTop);
+    const bottom = zoomed ? 0 : Math.max(0, win.innerHeight - view.height - view.offsetTop);
+    root.style.setProperty("--keyboard-top", `${top}px`);
+    root.style.setProperty("--keyboard-inset", `${bottom}px`);
+  };
+  view.addEventListener("resize", publish);
+  view.addEventListener("scroll", publish);
+  publish();
+}

@@ -1600,8 +1600,7 @@ html[data-system-insets="native-viewport"] {
 .page-props-panel {
   position: fixed;
   width: 320px;
-  max-height: calc(calc(100vh / var(--interface-zoom, 1)) - 16px);
-  overflow-y: auto;
+  max-height: calc(var(--fit-height) - 16px);
   background: var(--bg-primary);
   border: 1px solid var(--border-color);
   border-radius: 10px;
@@ -1680,7 +1679,7 @@ html[data-system-insets="native-viewport"] {
 .settings-modal.share-dialog {
   width: 640px;
   height: auto;
-  max-height: calc(82vh / var(--interface-zoom, 1));
+  max-height: min(calc(82vh / var(--interface-zoom, 1)), 100%);
   outline: none;
 }
 .share-dialog .settings-pane-head { flex: 0 0 auto; }
@@ -1720,7 +1719,7 @@ html[data-system-insets="native-viewport"] {
 .export-modal {
   width: 620px;
   max-width: calc(94vw / var(--interface-zoom, 1));
-  max-height: calc(80vh / var(--interface-zoom, 1));
+  max-height: min(calc(80vh / var(--interface-zoom, 1)), 100%);
   display: flex;
   flex-direction: column;
   background: var(--bg-primary);
@@ -1907,7 +1906,7 @@ html[data-system-insets="native-viewport"] {
   width: 840px;
   max-width: calc(94vw / var(--interface-zoom, 1));
   height: calc(70vh / var(--interface-zoom, 1));
-  max-height: 640px;
+  max-height: min(640px, 100%);
   background: var(--bg-primary);
   border: 1px solid var(--border-color);
   border-radius: 12px;
@@ -1919,6 +1918,8 @@ html[data-system-insets="native-viewport"] {
 .settings-nav {
   width: 200px;
   flex: 0 0 200px;
+  min-height: 0;
+  overflow-y: auto;
   background: var(--bg-secondary, rgba(0, 0, 0, 0.03));
   border-inline-end: 1px solid var(--border-color);
   padding: 16px 10px;
@@ -1979,6 +1980,7 @@ html[data-system-insets="native-viewport"] {
 }
 .settings-search-input {
   margin-inline-start: auto;
+  min-width: 0; /* shrinks, so the close button stays inside a narrow dialog */
   width: min(260px, calc(40vw / var(--interface-zoom, 1)));
   border: 1px solid var(--border-color);
   border-radius: 7px;
@@ -5079,8 +5081,7 @@ body.file-drop-active::after {
   z-index: 60;
 }
 .date-picker {
-  max-height: calc(calc(100dvh / var(--interface-zoom, 1)) - 8px);
-  overflow-y: auto;
+  max-height: calc(var(--fit-height) - 8px);
   position: fixed;
   /* Wide enough that the longest header title — the scheduled/deadline picker's
      "September 2026 · Scheduled" — stays on ONE line (measured single-line floor
@@ -9009,7 +9010,7 @@ html.tine-embed-shading-accent .embed-block {
 }
 .query-advanced-modal {
   width: min(720px, 100%);
-  max-height: min(720px, calc(88vh / var(--interface-zoom, 1)));
+  max-height: min(720px, calc(88vh / var(--interface-zoom, 1)), 100%);
   overflow: auto;
   box-sizing: border-box;
   padding: 18px;

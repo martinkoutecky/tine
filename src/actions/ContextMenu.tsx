@@ -31,11 +31,11 @@ import { renameDestination } from "../renameRefusal";
 import { createNamedResolution } from "../nameIndex";
 import { favoriteBlock, favoritesPageShown, isFavoriteBlock, isFavoritesPage, unfavoriteBlock, writeFavoritesToConfig } from "../favorites";
 import { t, msg, render as renderUiText, type UiText, type Msg } from "../i18n";
-import { commentMarginHidden, copyStripCollapsed } from "../prefs/state";
+import { commentMarginHidden, copyStripCollapsed, cssInterfaceZoom } from "../prefs/state";
 import { cutBlocks } from "./cut";
 import { copyBlockLink, copyTineLink } from "./blockLinkCopy";
 import type { PageKind } from "../types";
-import { isHTMLElementNode, requestFrame, viewportOf } from "../windowRealm";
+import { isHTMLElementNode, newResizeObserver, requestFrame, viewportOf, windowOf } from "../windowRealm";
 import { isRtlContext } from "../base/dom";
 
 function reportCopy(write: Promise<void>, okMsg: Msg): void {
@@ -106,31 +106,63 @@ export function ContextMenu(): JSX.Element {
   // spill past the bottom edge and clip its own items out of reach. After it
   // renders, measure it and open UPWARD when there isn't room below (anchoring its
   // bottom at the cursor), and clamp horizontally, so every item stays on-screen.
-  // Applies to every menu kind. Hidden for the one frame before measurement to
-  // avoid a visible jump.
+  // A menu (or a submenu) taller than the window scrolls instead (`data-tall`,
+  // fitWindow.css). Applies to every menu kind, and again when the window or the
+  // menu changes size. Hidden for the one frame before measurement to avoid a
+  // visible jump.
   createEffect(() => {
     const cm = contextMenu();
     setPlace(null);
     if (!cm) return;
     const { x, y } = cm;
-    requestFrame(menuEl, () => {
+    let observer: ResizeObserver | null = null;
+    let stopResize: (() => void) | undefined;
+    const apply = () => {
       const el = menuEl;
       if (!el || contextMenu() !== cm) return;
-      const r = el.getBoundingClientRect();
       const viewport = viewportOf(el);
-      const placed = placeContextMenu(x, y, r.width, r.height, viewport.width, viewport.height);
-      setPlace(placed);
+      // Rects are viewport pixels; CSS positions are pre-zoom pixels (Android, iOS).
+      const zoom = cssInterfaceZoom();
+      const bottom = viewport.visual ? viewport.visual.offsetTop + viewport.visual.height : viewport.height;
+      const submenus = [...el.querySelectorAll<HTMLElement>(".ctx-submenu-menu")];
+      const scrolled = el.scrollTop;
+      el.removeAttribute("data-tall");
+      for (const sub of submenus) sub.style.marginTop = "";
+      const room = bottom - 12;
+      const tall = [el, ...submenus].some((part) => part.getBoundingClientRect().height > room);
+      el.toggleAttribute("data-tall", tall);
+      el.scrollTop = scrolled;
+      const r = el.getBoundingClientRect();
+      const placed = placeContextMenu(x, y, r.width, r.height, viewport.width, bottom);
+      setPlace({ left: placed.left / zoom, top: placed.top / zoom });
       // Submenus are laid out but hidden by `visibility`, so they are measurable
       // here (GH #471). One side for the whole menu: sibling submenus opening
       // opposite ways would be worse than either.
-      const widest = Math.max(
-        0,
-        ...[...el.querySelectorAll<HTMLElement>(".ctx-submenu-menu")].map((sub) => sub.getBoundingClientRect().width),
-      );
+      const widest = Math.max(0, ...submenus.map((sub) => sub.getBoundingClientRect().width));
       setSubmenuSide(placeSubmenu(placed.left, r.width, widest, viewport.width, 6, isRtlContext(el)));
+      // A flyout hanging below the window is lifted until it ends inside it.
+      if (!tall) for (const sub of submenus) {
+        const box = sub.getBoundingClientRect();
+        const over = Math.min(box.bottom - (bottom - 6), box.top - 6);
+        if (over > 0) sub.style.marginTop = `${-over / zoom}px`;
+      }
+    };
+    requestFrame(menuEl, () => {
+      const el = menuEl;
+      if (!el || contextMenu() !== cm) return;
+      apply();
+      observer = newResizeObserver(el, apply);
+      observer?.observe(el);
+      const win = windowOf(el);
+      win.addEventListener("resize", apply);
+      stopResize = () => win.removeEventListener("resize", apply);
       if (cm.kind === "page") {
         el.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')?.focus();
       }
+    });
+    onCleanup(() => {
+      observer?.disconnect();
+      stopResize?.();
     });
   });
   createEffect(() => {

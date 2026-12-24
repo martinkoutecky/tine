@@ -1,0 +1,69 @@
+/* Every dialog and menu fits the window it is shown in and scrolls inside itself (GH #1140, #1056).
+   A dialog needs no rule of its own: a child of a centred overlay is capped to the overlay and scrolls.
+   A surface with its own taller cap writes it as `min(<cap>, 100%)`. A menu that hangs off a button is
+   listed below with the room its anchor takes. `--keyboard-inset` and `--keyboard-top` are what the
+   on-screen keyboard hides (systemInsets.ts); both are 0 where the window itself shrinks. Imported last. */
+
+:root {
+  --fit-height: calc(
+    (100vh - var(--keyboard-inset, 0px)) / var(--interface-zoom, 1) - var(--overlay-inset-top) - var(--overlay-inset-bottom)
+  );
+}
+
+/* Overlays stand in the part of the window the keyboard leaves. */
+.modal-overlay, .switcher-overlay, .welcome-overlay, .audio-overlay, .qs-overlay {
+  top: calc(var(--keyboard-top, 0px) / var(--interface-zoom, 1));
+  bottom: calc(var(--keyboard-inset, 0px) / var(--interface-zoom, 1));
+  overscroll-behavior: contain;
+}
+
+/* The one rule for dialogs. `:where` so a dialog's own cap or inner scroller wins. */
+:where(.modal-overlay, .audio-overlay) > :where(*) {
+  min-height: 0;
+  max-height: 100%;
+  overflow-y: auto;
+}
+:where(.modal-overlay, .audio-overlay) > *,
+.settings-nav, .settings-pane-body, .switcher-results, .welcome-overlay {
+  overscroll-behavior: contain;
+}
+.switcher { display: flex; flex-direction: column; min-height: 0; max-height: 100%; }
+.switcher-results { min-height: 0; flex: 0 1 auto; }
+/* Menus and panels hanging off a button: the window less the room the button takes. */
+.help-menu, .graph-switch-menu, .topbar-overflow-menu, .workspace-quick-menu, .workspace-menu, .tab-overview,
+.page-props-panel, .date-picker, .formula-editor, .pdf-settings-menu {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.help-menu { max-height: calc(var(--fit-height) - var(--mobile-navigation-height, 0px) - 72px); }
+.graph-switch .graph-switch-menu { max-height: calc(var(--fit-height) - 96px); }
+.topbar-overflow-menu { max-height: calc(var(--fit-height) - var(--ls-headbar-height) - 16px); }
+.formula-editor { max-height: calc(var(--fit-height) - 8px); }
+.pdf-settings-menu { box-sizing: border-box; max-height: calc(100% - 56px); }
+@container pdfviewer (max-width: 32.5rem) {
+  .pdf-settings-menu { max-height: calc(100% - 76px); }
+}
+
+/* A context menu taller than the window scrolls. A scroller clips what hangs out of it, so its submenus
+   then open in place (ContextMenu sets `data-tall`; otherwise submenus stay flyouts). */
+.ctx-menu[data-tall] {
+  max-height: calc(var(--fit-height) - 12px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.ctx-menu[data-tall] .ctx-submenu-menu {
+  display: none;
+  position: static;
+  margin-top: 4px;
+  box-shadow: none;
+}
+.ctx-menu[data-tall] .ctx-submenu:hover > .ctx-submenu-menu,
+.ctx-menu[data-tall] .ctx-submenu:focus-within > .ctx-submenu-menu { display: block; }
+
+/* The wide query sheet is not a scroller (its row menus hang out of it). In a short window it has to be. */
+@media (min-width: 601px) and (max-height: 600px) {
+  .qs-sheet { max-height: calc(var(--fit-height) - 16px); overflow-y: auto; overscroll-behavior: contain; }
+}
+@media (max-width: 600px) {
+  .qs-sheet-anchor { bottom: calc(var(--keyboard-inset, 0px) / var(--interface-zoom, 1)); }
+}

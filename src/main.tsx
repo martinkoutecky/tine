@@ -29,7 +29,7 @@ import "./styles/theme.css";
 import "./plugins/lsShimInstall";
 import "./shell/installFeatureCommands";
 import "./shell/installRenderSlots";
-import { installSystemInsetOwner } from "./systemInsets";
+import { installKeyboardInset, installSystemInsetOwner } from "./systemInsets";
 import { installPlatformAttribute } from "./nativeChrome";
 import { installEditableEmojiPlatform } from "./editableEmoji";
 import { installRenderStallMonitor } from "./renderStalls";
@@ -53,6 +53,7 @@ import "./styles/namespacesView.css";
 import "./styles/comments.css";
 import "./styles/region-failure.css";
 import "./styles/published.css";
+import "./styles/fitWindow.css";
 
 // The ES5 check already explains GH #572; preserve its card and reveal the window.
 if ((window as { __tineUnsupportedEngine?: boolean }).__tineUnsupportedEngine) {
@@ -63,6 +64,7 @@ if ((window as { __tineUnsupportedEngine?: boolean }).__tineUnsupportedEngine) {
 installPlatformAttribute();
 if (isTauri()) installBackendClock(() => backend().localClock());
 installSystemInsetOwner();
+installKeyboardInset();
 installEditableEmojiPlatform();
 installTextareaPrimarySelectionGuard();
 installMiddleClickPasteGuard();

@@ -246,7 +246,7 @@ function Panel(props: { panel: PropsPanel; scope: PropsPanelScope; x: number; y:
         leave();
       }}
     >
-      <div ref={el} class="page-props-panel" style={{ left: `${left}px`, top: `${top()}px` }} onClick={(e) => e.stopPropagation()}>
+      <div ref={el} class="page-props-panel" style={{ left: `${left}px`, top: `${top()}px`, "max-height": `calc(var(--fit-height) - ${top()}px - 8px)` }} onClick={(e) => e.stopPropagation()}>
         <div class="pp-head">
           {heading().title} <span class="pp-page">{heading().subject}</span>
         </div>

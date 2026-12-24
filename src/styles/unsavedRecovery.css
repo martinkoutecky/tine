@@ -1,7 +1,7 @@
 .unsaved-recovery-panel {
   width: 720px;
   max-width: 94vw;
-  max-height: 76vh;
+  max-height: min(76vh, 100%);
   overflow: auto;
   background: var(--bg-primary);
   border: 1px solid var(--border-color);
