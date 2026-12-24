@@ -84,19 +84,22 @@ export interface SheetViewAdapter {
 const [aggregateFooterPins, writeAggregateFooterPins] = createRoot(() => createStore<Record<string, boolean | undefined>>(Object.create(null)));
 const [emptyTagColumns, writeEmptyTagColumns] = createRoot(() => createStore<Record<string, readonly string[] | undefined>>(Object.create(null)));
 const lastByGrid = new Map<string, { row: number; col: number }>();
-const adapters = new Map<string, SheetViewAdapter>();
+/** The drawn views of each sheet, newest last: one page can draw a sheet twice on one surface. */
+const adapters = new Map<string, readonly SheetViewAdapter[]>();
 const instanceKey = (gridId: string, surfaceId: string) => `${surfaceId}\0${gridId}`;
 
 export function registerSheetViewAdapter(gridId: string, adapter: SheetViewAdapter, surfaceId: string): () => void {
   const key = instanceKey(gridId, surfaceId);
-  adapters.set(key, adapter);
+  adapters.set(key, [...adapters.get(key) ?? [], adapter]);
   return () => {
-    if (adapters.get(key) === adapter) adapters.delete(key);
+    const left = adapters.get(key)!.filter((view) => view !== adapter);
+    if (left.length) adapters.set(key, left);
+    else adapters.delete(key);
   };
 }
 
 function adapterFor(gridId: string, surfaceId: string): SheetViewAdapter | null {
-  return adapters.get(instanceKey(gridId, surfaceId)) ?? null;
+  return adapters.get(instanceKey(gridId, surfaceId))?.at(-1) ?? null;
 }
 
 /** The remembered cells, footer pins and empty tag columns end with the graph. */
@@ -207,7 +210,7 @@ function rememberSelection(sel: SheetSel): void {
 export function setCellSel(sel: SheetSelInput | null): void {
   if (sel) {
     const normalized = normalizeSel(sel);
-    adapters.get(instanceKey(normalized.gridId, normalized.surfaceId))?.reveal?.(normalized);
+    adapterFor(normalized.gridId, normalized.surfaceId)?.reveal?.(normalized);
     rememberSelection(normalized);
     selectCells(normalized);
     return;
@@ -319,9 +322,9 @@ export function cellForBlockId(blockId: string, surfaceId: string): CellSel | nu
   if (cell && cellBlockId(cell) === blockId) {
     return withCellMeta({ kind: "cell", gridId: cell.gridId, row: cell.row, col: cell.col } as CellSel, surfaceId);
   }
-  for (const [key, adapter] of adapters) {
+  for (const [key, views] of adapters) {
     if (!key.startsWith(`${surfaceId}\0`)) continue;
-    const match = adapter.cellForBlock?.(blockId);
+    const match = views.at(-1)!.cellForBlock?.(blockId);
     if (match) return match;
   }
   return null;
@@ -358,8 +361,30 @@ function clampCell(gridId: string, wanted: SheetPoint, surfaceId: string, bounds
   );
 }
 
-function hasAdapter(gridId: string, surfaceId: string): boolean {
-  return adapterFor(gridId, surfaceId) !== null;
+/** A table or board lists records; a grid's cells are blocks at their position. The sheet drawn says which,
+ * not its block: a grid's block can also draw a query's board. */
+function listsRecords(sel: SheetSel): boolean {
+  return !!adapterFor(sel.gridId, sel.surfaceId)?.rowIdAt;
+}
+
+/** The selection as the grid verbs take it: records are no cells of any grid. */
+const gridCells = <T extends SheetSel>(sel: T): T => listsRecords(sel) ? { ...sel, gridId: "" } : sel;
+
+/** The selection a key or paste may act on: its sheet is drawn, not hidden (focus mode hides the sidebars by
+ * style alone) and still has the cell. Otherwise it ends. */
+function drawnSelection(): SheetSel | null {
+  const sel = cellSel();
+  if (!sel) return null;
+  const view = adapterFor(sel.gridId, sel.surfaceId);
+  const inside = ({ row, col }: SheetPoint, edge: number) => {
+    const bounds = view!.bounds();
+    return row < rowSpan(bounds) + edge && col < bounds.cols + edge;
+  };
+  const hidden = () => sheetElement(sel, "")?.checkVisibility?.() === false;
+  if (view && !hidden() && (view.rowIdAt || (sel.kind === "range" ? inside(sel.anchor, 0) && inside(sel.focus, 0)
+    : sel.kind === "cell" ? inside(sel, 0) : inside(sel.anchor, 1)))) return sel;
+  clearCellSelection();
+  return null;
 }
 
 function setRangeOrCell(gridId: string, anchor: SheetPoint, focus: SheetPoint, surfaceId: string, snap: BoundsSnapshot = snapshotBounds(sheetView(gridId, surfaceId).bounds())): boolean {
@@ -396,8 +421,8 @@ export function extendCellSelectionTo(gridId: string, focus: SheetPoint, surface
 }
 
 export function selectTopRowSeam(gridId: string, col: number, surfaceId: string): boolean {
-  const bounds = sheetView(gridId, surfaceId).bounds();
-  if (rowSpan(bounds) <= 0 || bounds.cols <= 0) return false;
+  const bounds = adapterFor(gridId, surfaceId)?.bounds();
+  if (!bounds || rowSpan(bounds) <= 0 || bounds.cols <= 0) return false;
   setCellSel(rowSeamSel(gridId, 0, Math.max(0, Math.min(col, bounds.cols - 1)), surfaceId));
   return true;
 }
@@ -440,7 +465,7 @@ type CellDirection = NavDirection;
 
 function exitSheet(sel: SheetSel, neighbour?: (id: string) => string | null): boolean {
   clearCellSelection();
-  selectBlock(neighbour?.(sel.gridId) ?? sel.gridId, null, sel.surfaceId);
+  selectBlock(neighbour?.(sel.gridId) ?? sel.gridId, null, enclosingSheetSurface(sel.surfaceId, null));
   return true;
 }
 
@@ -500,7 +525,7 @@ export function moveCellSelectionFrom(sel: SheetSel, dir: CellDirection): boolea
 
   const bounds = sheetView(sel.gridId, sel.surfaceId).bounds();
   if (bounds.cols <= 0 || ("rows" in bounds && bounds.rows <= 0)) return false;
-  if (hasAdapter(sel.gridId, sel.surfaceId) && !blockIsGridView(sel.gridId)) {
+  if (listsRecords(sel)) {
     if (dir === "up") {
       if (sel.row <= 0) return exitSheet(sel, prevVisible);
       return setClampedCell(sel.gridId, sel.row - 1, sel.col, sel.surfaceId, bounds) || exitSheet(sel, prevVisible);
@@ -615,15 +640,14 @@ export function moveCellAfterEdit(sel: SheetCellCtx, dir: CellDirection | "tab-f
   else moveCellSelectionFrom(cell, dir);
 }
 
-function cellElement(sel: CellSelInput): HTMLElement | null {
+function sheetElement(sel: { gridId: string; surfaceId: string }, cell: string): HTMLElement | null {
   if (typeof document === "undefined") return null;
   const esc = (value: string) =>
     typeof CSS !== "undefined" && CSS.escape ? CSS.escape(value) : value.replace(/["\\]/g, "\\$&");
   const surface = sel.surfaceId ? `[data-sheet-surface-id="${esc(sel.surfaceId)}"]` : "";
-  return queryAllWindows<HTMLElement>(
-    `.sheet-cell[data-sheet-grid-id="${esc(sel.gridId)}"]${surface}[data-row="${sel.row}"][data-col="${sel.col}"]`
-  );
+  return queryAllWindows<HTMLElement>(`[data-sheet-grid-id="${esc(sel.gridId)}"]${surface}${cell}`);
 }
+const cellElement = (sel: CellSelInput) => sheetElement(sel, `.sheet-cell[data-row="${sel.row}"][data-col="${sel.col}"]`);
 
 function replaceThroughMountedEditor(sel: CellSelInput, text: string): void {
   // The editor mounts a tick later and is found by grid coordinates, which are
@@ -728,6 +752,7 @@ function reselectAfterRemoval(sel: SheetSel, next: CellSel | null): boolean {
 // block — clears contents. Martin's rule: selection shape disambiguates, so
 // there's no separate "delete row" command to reach for.
 function removeCellsOrClear(sel: CellSel | RangeSel): boolean {
+  if (listsRecords(sel)) return false;
   const bounds = sheetView(sel.gridId, sel.surfaceId).bounds();
   const rows = rowSpan(bounds);
   if (rows <= 0 || bounds.cols <= 0) return false;
@@ -763,8 +788,8 @@ function deleteFromSeam(sel: RowSeamSel | ColSeamSel, side: "before" | "after"):
 }
 
 export function handleSheetPasteEvent(e: ClipboardEvent): boolean {
-  const sel = cellSel();
-  if (!sel || isSeamSel(sel)) return false;
+  const sel = drawnSelection();
+  if (!sel || isSeamSel(sel) || listsRecords(sel)) return false;
   const text = e.clipboardData?.getData("text/plain") ?? "";
   if (text === "") return false;
   const structural = splatStructuralSheetSelection(sel, text);
@@ -778,7 +803,7 @@ export function handleSheetPasteEvent(e: ClipboardEvent): boolean {
 }
 
 export function handleCellSelectionKey(e: KeyboardEvent): boolean {
-  const sel = cellSel();
+  const sel = drawnSelection();
   if (!sel) return false;
   const mod = e.ctrlKey || e.metaKey;
   const key = shortcutKey(e);
@@ -793,24 +818,19 @@ export function handleCellSelectionKey(e: KeyboardEvent): boolean {
     const cell = focusCell(sel);
     const adapter = adapterFor(cell.gridId, cell.surfaceId);
     if (adapter?.moveWithMod) return adapter.moveWithMod(cell, arrowDir);
-    const next = moveSheetSelection(sel, arrowDir as SheetMoveDirection);
-    if (next) {
-      const rowId = next.kind === "cell"
-        ? adapterFor(next.gridId, sel.surfaceId)?.rowIdAt?.(next.row) ?? undefined
-        : undefined;
-      setCellSel(withCellMeta(next, sel.surfaceId, rowId));
-    }
+    const next = moveSheetSelection(gridCells(sel), arrowDir as SheetMoveDirection);
+    if (next) setCellSel(withCellMeta(next, sel.surfaceId));
     return true;
   }
-  if (mod && !e.altKey && !e.shiftKey && key === "d" && !isSeamSel(sel)) return fillSheetSelection(sel, "down");
-  if (mod && !e.altKey && !e.shiftKey && key === "r" && !isSeamSel(sel)) return fillSheetSelection(sel, "right");
+  if (mod && !e.altKey && !e.shiftKey && key === "d" && !isSeamSel(sel)) return fillSheetSelection(gridCells(sel), "down");
+  if (mod && !e.altKey && !e.shiftKey && key === "r" && !isSeamSel(sel)) return fillSheetSelection(gridCells(sel), "right");
   if (mod && !e.altKey && !e.shiftKey && key === "c" && !isSeamSel(sel)) {
-    void copySheetSelection(sel)
+    void copySheetSelection(gridCells(sel))
       .catch(() => pushToast(msg("sheet-couldn-t-copy-cells-clipboard-write-failed"), "error"));
     return true;
   }
   if (mod && !e.altKey && !e.shiftKey && key === "x" && !isSeamSel(sel)) {
-    void cutSheetSelection(sel);
+    void cutSheetSelection(gridCells(sel));
     return true;
   }
   if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === "Tab" || e.code === "Tab")) {
@@ -830,7 +850,7 @@ export function handleCellSelectionKey(e: KeyboardEvent): boolean {
       }
       const rowId = docNode(sel.gridId)?.parent ?? null;
       const outerGridId = rowId ? docNode(rowId)?.parent ?? null : null;
-      const outer = cellForBlockId(sel.gridId, outerGridId ? enclosingSheetSurface(sel.surfaceId, outerGridId) : sel.surfaceId);
+      const outer = cellForBlockId(sel.gridId, enclosingSheetSurface(sel.surfaceId, outerGridId));
       if (outer) {
         setCellSel(outer);
         return true;

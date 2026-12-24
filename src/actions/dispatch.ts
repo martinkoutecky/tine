@@ -58,7 +58,7 @@ function focusedGridSurface(gridId: string): string | null {
   const pane = queryAllWindows<HTMLElement>(`[data-pane-id="${esc(paneId)}"]`);
   if (!pane) return expected;
   const surfaces = new Set(
-    [...pane.querySelectorAll<HTMLElement>(`[data-sheet-grid-id="${esc(gridId)}"][data-sheet-surface-id]`)]
+    [...pane.querySelectorAll<HTMLElement>(`.sheet-grid[data-sheet-grid-id="${esc(gridId)}"][data-sheet-surface-id]`)]
       .map((grid) => grid.dataset.sheetSurfaceId)
       .filter((surface): surface is string => !!surface)
   );

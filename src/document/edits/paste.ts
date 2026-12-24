@@ -14,6 +14,7 @@ import { backend } from "../../interface";
 import { pushToast } from "../../toasts";
 import { pasteIds } from "../../text/parse";
 import type { OutlineNode } from "../../text";
+import { pairWithCut } from "../history";
 import { commitOutlineChange, noteOutlineRefusal, outlineChange } from "../kernel";
 
 const ID_LOOKUP_CHUNK_SIZE = 128;
@@ -165,6 +166,7 @@ export function pasteClipboardPayload(
     }
     if (grant && !change.movedIds) pushToast(msg("paste-pasted-as-a-copy-references-to-these-blocks"), "error");
     commitOutlineChange(change, "clipboard-paste", [target.page], change.movedIds ?? []);
+    if (change.movedIds) pairWithCut(slot.blocks[0].key!);
     return change.focus?.key ?? null;
   })();
 }

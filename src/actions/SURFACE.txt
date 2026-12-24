@@ -105,6 +105,7 @@ paneSurface  # why: the one spelling of the selection surface key of a pane's ou
 primaryPress  # why: shares the primary gesture's modifier rule with sheet presses; batch-crate-wactions-G
 queryResultFolds  # why: list registered query result fold views for bulk fold commands; batch-unit-wactions-home
 queryResultLists  # why: list registered query result lists for collapse commands; batch-unit-wactions-home
+querySurfaceKey  # why: names the sheet of one query apart from its block's other sheets; batch-sheet-writes
 readClipboardText  # why: read plain text from the OS clipboard through the single clipboard owner; batch-unit-wactions-home
 registerCommands  # why: features register command handlers by id without actions importing features; batch/unit-finish-19a-lower
 registerDynamicCommands  # why: features register dynamic palette command sources without actions importing features; batch/unit-finish-19a-lower

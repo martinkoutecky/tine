@@ -94,7 +94,14 @@ function press(key: string, init: Partial<KeyboardEvent> = {}) {
   expect(handleCellSelectionKey(event)).toBe(true);
 }
 
+/** Keys act on a drawn sheet only, so the grids of a key test have a view on "main". */
+const drawGrid = (gridId: string) => registerSheetViewAdapter(gridId, { bounds: () => sheetView(gridId, "not drawn").bounds() }, "main");
+
 describe("cell selection state", () => {
+  let undraw: (() => void)[] = [];
+  beforeEach(() => { undraw = ["grid", "outer", "host"].map(drawGrid); });
+  afterEach(() => { for (const stop of undraw) stop(); });
+
   it("a graph switch clears the cell selection, block selection and grid memory", () => {
     loadGrid();
     selectBlock("grid");

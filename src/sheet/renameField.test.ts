@@ -338,3 +338,10 @@ it("renames the field where a formula, filter or group names it in another spell
   const result = plan("tine.fields:: qty=number\ntine.formula.f:: Qty * 2\ntine.filter:: QTY > 1\ntine.group-by:: prop:Qty", [], "price", "qty");
   expect(result.ok && result.plan.ownerRaw).toBe("Table\ntine.fields:: price=number\ntine.formula.f:: price * 2\ntine.filter:: price > 1\ntine.group-by:: prop:price");
 });
+
+it("neither renames a property Tine keeps for itself nor turns a field into one", () => {
+  expect(plan("tine.fields:: id=text", ["One\nid:: a1"], "code", "id")).toEqual({ ok: false, error: "Tine keeps id for itself." });
+  for (const name of ["id", "collapsed"]) {
+    expect(plan("tine.fields:: due_date=text", ["One\ndue_date:: 1"], name)).toEqual({ ok: false, error: `Tine keeps ${name} for itself.` });
+  }
+});

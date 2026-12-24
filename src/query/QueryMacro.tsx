@@ -1,6 +1,6 @@
 import displayKeys from "../../docs/contracts/query-display-keys.json";
 import { dslBlockHits } from "./blockHits";
-import { focusOnMount } from "../actions";
+import { focusOnMount, ownSelectionSurface, querySurfaceKey } from "../actions";
 import { FailureBoundary } from "../components/FailureBoundary";
 import { msg, t, rawText, render as renderMessage, type UiText } from "../i18n";
 import { Rich } from "../i18n/Rich";
@@ -184,10 +184,11 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
   const linkDepth = useContext(LinkDepthContext);
   if (linkDepth > MAX_DEPTH_OF_LINKS) return <LinkDepthWarning />;
   const sourceLocation = useContext(QueryLocationContext);
+  const sourceStart = () => props.sourceExtent?.start ?? props.sourceOffset ?? "begin";
   const location = () => {
     if (!isQuickShareViewer()) return undefined;
     const host = props.blockId ?? props.findHost;
-    const offset = props.sourceExtent?.start ?? props.sourceOffset ?? "begin";
+    const offset = sourceStart();
     if (sourceLocation !== undefined) return `${sourceLocation}/${offset}`;
     return host ? `${queryBlockLocation(host)}/${offset}`
       : JSON.stringify(["detached", props.currentPage, props.title, props.body]);
@@ -768,6 +769,11 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
   // The query itself remounts before parsing/execution can produce group shells.
   // Keep its complete measured box through that asynchronous gap as well (#810).
   const hostSurface = useContext(SurfaceContext);
+  const sheetSurface = querySurfaceKey(hostSurface, `${sourceStart()}/${props.body}`);
+  ownSelectionSurface(sheetSurface, undefined, hostSurface);
+  const QuerySheet = (sheet: { children: JSX.Element }) => (
+    <SurfaceContext.Provider value={sheetSurface}><SheetContainer>{sheet.children}</SheetContainer></SurfaceContext.Provider>
+  );
   let hasAnswer = false;
   createComputed(() => { hasAnswer = !!displayed(); });
   const reservedQuery = reservedGroupHeight(() => props.blockId === undefined ? undefined
@@ -1210,17 +1216,17 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
                           body: (
                             <Switch fallback={listResults()}>
                               <Match when={blockFace() === "table"}>
-                                <SheetContainer>
+                                <QuerySheet>
                                   <SheetTable ownerId={sheetOwnerId()} hostProperties={hostAllProperties()} rowSource="query" groups={groups()}
                                     queryDisplay={{ view: displayView(),
                                       ...(both().ownAnchor === "block" ? { statistics: displayed()?.statistics, statisticsView: runnable()?.view } : {}),
                                       apply: props.blockId ? (next) => void applyDisplay(next) : undefined }} />
-                                </SheetContainer>
+                                </QuerySheet>
                               </Match>
                               <Match when={blockFace() === "board"}>
-                                <SheetContainer>
+                                <QuerySheet>
                                   <SheetBoard ownerId={sheetOwnerId()} hostProperties={hostAllProperties()} rowSource="query" groupBy={runnable()?.view.group_by ?? sheet().groupBy} groups={groups()} />
-                                </SheetContainer>
+                                </QuerySheet>
                               </Match>
                             </Switch>
                           ),
@@ -1243,7 +1249,7 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
                 </Match>
                 <Match when={sheetFace()}>
                   <Show when={groups().length > 0} fallback={empty()}>
-                      <SheetContainer>
+                      <QuerySheet>
                         <Switch>
                           <Match when={blockFace() === "table"}>
                             <SheetTable ownerId={sheetOwnerId()} hostProperties={hostAllProperties()} rowSource="query" groups={groups()}
@@ -1254,7 +1260,7 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
                             <SheetBoard ownerId={sheetOwnerId()} hostProperties={hostAllProperties()} rowSource="query" groupBy={runnable()?.view.group_by ?? sheet().groupBy} groups={groups()} />
                           </Match>
                         </Switch>
-                      </SheetContainer>
+                      </QuerySheet>
                   </Show>
                 </Match>
                 <Match when={currentView() === "search"}>

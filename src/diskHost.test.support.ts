@@ -36,6 +36,9 @@ export interface DiskHostOptions {
    *  a barrier on the page finds that retry already run, against the disk as
    *  it is now. Off, a failed page stays failed. */
   retryFailed?: boolean;
+  /** Receives the call for "another program wrote the file at `key`": the host takes the bytes of a page it holds
+   *  clean and mails them. A page the window has closed here takes no mail: its test reloads it as the watcher does. */
+  outside?: (changed: (key: string) => void) => void;
 }
 
 export function installDiskHost(host: TestHost, disk: FakeDisk, options: DiskHostOptions = {}) {
@@ -67,6 +70,13 @@ export function installDiskHost(host: TestHost, disk: FakeDisk, options: DiskHos
       state.owed = undefined;
     } catch { /* still failing: the host keeps retrying */ }
   };
+  options.outside?.((key) => {
+    const state = held.get(key);
+    if (!state) return;
+    const dto = disk.read(key, state.name);
+    Object.assign(state, { version: ++version, rev: dto?.rev ?? null });
+    host.deliver({ key, page: view(key, state, dto), answer: null });
+  });
   const spies = {
     open: vi.spyOn(b, "pageOpen").mockImplementation(async (_session, id, page) => {
       let key = page.path;
