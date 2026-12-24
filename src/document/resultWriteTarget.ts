@@ -51,21 +51,28 @@ function blockInRead({ id, dto }: ResultRow, page: PageDto): BlockDto | null {
   return block && block.raw === dto?.raw ? block : null;
 }
 
-/** What a deferred control writes to, asked at its commit: the block it was opened on; null after a notice. */
+/** Whether block `id` still has the text a waiting command saw in `was`, its node then. The window's own typing changes
+ * that node; a text from outside (or an Undo) puts another in its place. A key alone never says that a text is the same. */
+const standsAs = (id: string, was: { readonly raw: string } | null | undefined): boolean => !!was && node(id)?.raw === was.raw;
+
+/** What a deferred control writes to, asked at its commit: the block it was opened on, unless that is gone or another
+ * program changed its text since; then null, after a notice. */
 export function liveWriteTarget(from: string | ResultRow): () => string | null {
   const binding = captureBinding(), row = typeof from === "string" ? null : { ...from }, id = typeof from === "string" ? from : from.id;
+  const find = () => row ? resolveResultRow(row) : node(id), was = find() ?? row?.dto;
   return () => {
-    const live = !bindingCurrent(binding) ? null : row ? resolveResultRow(row) : node(id);
+    const live = bindingCurrent(binding) && find() && standsAs(id, was);
     if (!live) row?.dto ? noticeChangedResults(1) : pushToast(t("document-block-changed"), "error");
     return live ? id : null;
   };
 }
 
 /** What a removal that waits for a click may take: `ids` and all that stood under them when it was made. Asked at the
- * click with the blocks it would remove; false, after a notice, when one is gone or anything new stands under them. */
+ * click with the blocks it would remove; false, after a notice, when one is gone, or anything new stands under them or
+ * was written into them from outside. */
 export function heldRemoval(ids: readonly string[]): (now?: readonly string[]) => boolean {
-  const binding = captureBinding(), held = new Set<string>(), hold = (key: string) => { held.add(key); node(key)?.children.forEach(hold); };
-  const stands = (key: string): boolean => held.has(key) && !!node(key)?.children.every(stands);
+  const binding = captureBinding(), held = new Map<string, ReadonlyNode>(), hold = (key: string) => { const at = node(key); if (at) held.set(key, at); at?.children.forEach(hold); };
+  const stands = (key: string): boolean => standsAs(key, held.get(key)) && node(key).children.every(stands);
   ids.forEach(hold);
   return (now = ids) => {
     const may = bindingCurrent(binding) && now.length > 0 && now.every(stands);

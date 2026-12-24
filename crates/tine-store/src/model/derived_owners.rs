@@ -363,8 +363,8 @@ impl Graph {
 
     /// The owner's publication of held `key` (R1): its bytes (None: no
     /// file) become the page's index, and its row is derived from them, in
-    /// one critical section. `doc` is the Document the bytes were
-    /// serialized from, when the owner has it (R8, E104). Returns the entry
+    /// one critical section. `own`: the owner wrote them, and which blocks
+    /// are in them (R8, E104). Returns the entry
     /// named from the bytes (the derived row's, when one was derived), None
     /// when the page has no row. `Err` when no host holds `key`: the caller
     /// publishes as for disk.
@@ -373,8 +373,12 @@ impl Graph {
         &self,
         key: &str,
         bytes: Option<Arc<[u8]>>,
-        doc: Option<&Document>,
+        own: Option<Own<'_>>,
     ) -> Result<Option<PageEntry>, ()> {
+        let doc = match own {
+            Some(Own::Saved(doc)) => Some(doc),
+            _ => None,
+        };
         let path = self.root.join(self.held.spellings().spelling(key));
         let rev = bytes
             .as_deref()
@@ -393,7 +397,7 @@ impl Graph {
         };
         if self.cache_built() && self.cached_rev(&path) != rev {
             row = (bytes.as_deref())
-                .and_then(|bytes| self.claimed_row(key, bytes, doc, claim.take()));
+                .and_then(|bytes| self.claimed_row(key, bytes, own, claim.take()));
         }
         if doc.is_some() {
             self.note_homes(&path, doc);
@@ -427,7 +431,7 @@ impl Graph {
                 // since (the writer excludes that; this keeps it exact).
                 if row.is_none() {
                     row = (bytes.as_deref())
-                        .and_then(|bytes| self.claimed_row(key, bytes, doc, claim.take()));
+                        .and_then(|bytes| self.claimed_row(key, bytes, own, claim.take()));
                 }
                 match row.take() {
                     Some(row) => {

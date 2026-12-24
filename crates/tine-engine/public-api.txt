@@ -265,6 +265,7 @@ pub tine_engine::HostOp::moves: alloc::vec::Vec<(tine_names::identity::PageId, t
 pub tine_engine::HostOp::pages: alloc::vec::Vec<(tine_names::identity::PageId, tine_engine::HostEffect, tine_engine::HostExpected)>
 pub tine_engine::HostOp::policy: tine_engine::Input
 pub tine_engine::HostOp::publications: core::option::Option<alloc::sync::Arc<std::sync::poison::mutex::Mutex<alloc::collections::btree::set::BTreeSet<tine_names::identity::PageId>>>>
+pub tine_engine::HostOp::rewritten: alloc::collections::btree::set::BTreeSet<tine_names::identity::PageId>
 pub tine_engine::HostOp::saved: alloc::vec::Vec<(tine_names::identity::PageId, tine_engine::HostSaved)>
 pub tine_engine::HostOp::separate_case_entries: bool
 pub tine_engine::HostOp::unsent: alloc::collections::btree::set::BTreeSet<alloc::string::String>

@@ -72,7 +72,7 @@ impl World {
                 rel,
                 FileId::from(rel.to_owned()),
                 bytes.map(Arc::from),
-                own,
+                own.map(|own| own.map(Own::Saved)),
                 None,
                 None,
             )

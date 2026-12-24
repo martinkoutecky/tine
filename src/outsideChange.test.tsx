@@ -19,7 +19,9 @@ import { PageView } from "./render/Page";
 import { QueryMacro } from "./query/QueryMacro";
 import { backendReadsQueries, blockRunResult } from "./tests/queryReadingsTestkit";
 import { installFileDrop } from "./filedrop";
-import { closeContextMenu, openContextMenu, openSheetCellContextMenu } from "./ui";
+import { closeContextMenu, openBlockInSidebar, openContextMenu, openSheetCellContextMenu, rightSidebar, setRightSidebar } from "./ui";
+import { tabTitle } from "./shell/TabBar";
+import { deleteBlock } from "./document";
 import { corePage, type CorePage } from "./document/coreKeys.test.support";
 import { setToasts, toasts } from "./toasts";
 import { t } from "./i18n";
@@ -28,7 +30,7 @@ const drag = vi.hoisted(() => ({ listener: null as null | ((event: unknown) => P
 vi.mock("@tauri-apps/api/webview", () => ({ getCurrentWebview: () => ({ onDragDropEvent: async (l: never) => { drag.listener = l; return () => {}; } }) }));
 beforeAll(initParser);
 let core: CorePage | undefined;
-afterEach(() => { endEdit("blur"); vi.restoreAllMocks(); closeContextMenu(); resetStore(); setToasts([]); document.body.replaceChildren(); core?.graph.free(); core = undefined; });
+afterEach(() => { endEdit("blur"); vi.restoreAllMocks(); closeContextMenu(); resetTabsToJournals(); setRightSidebar([]); resetStore(); setToasts([]); document.body.replaceChildren(); core?.graph.free(); core = undefined; });
 
 const shown = (ids: readonly string[] = loadedPage("P")!.roots, depth = 0): string[] =>
   ids.flatMap(id => [`${"  ".repeat(depth)}${doc.byId[id].raw}`, ...shown(doc.byId[id].children, depth + 1)]);
@@ -109,35 +111,58 @@ describe.each(Object.entries(changes))("%s", (_, { text, c, under }) => {
   });
 });
 
+const zoom = (block: string) => mainPaneRouter.replaceActiveRoute({ kind: "page", name: "P", pageKind: "page", block } as never);
+const zoomed = () => resolveRouteBlock(mainPaneRouter.route());
+const carded = () => rightSidebar().map(item => resolveBlockRef(item as never, { navigation: true }));
+
 describe("a text rewritten in its place", () => {
   const follows = async (from: string, to: string, block = "b") => {
     await open(from);
     const id = Object.values(doc.byId).find(({ raw }) => raw.split("\n")[0] === block)!.id;
-    const route = { kind: "page", name: "P", pageKind: "page", block: id } as never;
+    zoom(id); openBlockInSidebar({ uuid: id, page: "P", pageKind: "page" });
     startEditing(id, 1);
     const late = liveWriteTarget(id);
     outside(to);
     expect(late(), "a command never follows").toBe(null);
-    const now = resolveRouteBlock(route);
-    expect(resolveBlockRef({ uuid: id, page: "P", pageKind: "page" }, { navigation: true })).toBe(now);
+    const now = zoomed();
+    expect(carded()).toEqual([now]);
     expect(editingId()).toBe(now);
     return now && doc.byId[now].raw;
   };
   it("keeps the caret, the zoomed view and the sidebar card", async () => expect(await follows("- a\n- b\n- c\n", "- a\n- b2\n- c\n")).toBe("b2"));
   it("again and again", async () => {
     await open("- a\n- b\n- c\n");
-    const route = { kind: "page", name: "P", pageKind: "page", block: key("b") } as never;
-    for (const raw of ["b2", "b3", "b", "b4"]) { outside(`- a\n- ${raw}\n- c\n`); expect(doc.byId[resolveRouteBlock(route)!].raw).toBe(raw); }
+    zoom(key("b"));
+    for (const raw of ["b2", "b3", "b", "b4"]) { outside(`- a\n- ${raw}\n- c\n`); expect(doc.byId[zoomed()!].raw).toBe(raw); }
+  });
+  it("keeps the tab's title, one sidebar card, and the card's end with its block", async () => {
+    await open("- a\n- b\n- c\n");
+    zoom(key("b")); openBlockInSidebar({ uuid: key("b"), page: "P", pageKind: "page" });
+    outside("- a\n- b2\n- c\n");
+    expect(tabTitle(mainPaneRouter.route())).toBe("b2");
+    openBlockInSidebar({ uuid: key("b2"), page: "P", pageKind: "page" });
+    expect(carded()).toEqual([key("b2")]);
+    deleteBlock(key("b2"));
+    expect(rightSidebar()).toEqual([]);
   });
   it("a change put back before the page is read again leaves the window with the core's keys", async () => {
     await open("- a\n- b\n- c\n");
-    const route = { kind: "page", name: "P", pageKind: "page", block: key("b") } as never;
+    zoom(key("b"));
     core!.outside("- a\n- x\n- c\n");
     const back = { ...core!.outside("- a\n- b\n- c\n"), rev: "1" }; // the same bytes, so the same revision
     expect(back.blocks[1].id).not.toBe(key("b"));
     ensurePageLoaded(back as never);
     expect(key("b")).toBe(back.blocks[1].id);
-    expect(resolveRouteBlock(route)).toBe(key("b"));
+    expect(zoomed()).toBe(key("b"));
+  });
+  // The old text still stands: the block may have moved there, or it or its twin went.
+  it.each([["- x\n- x\n- z\n", "- new\n- z\n- x\n"], ["- x\n- x\n- z\n", "- new\n- x\n- z\n"]])("not when the old text still stands: %j, %j", async (from, to) => {
+    await open(from);
+    const id = loadedPage("P")!.roots[0];
+    zoom(id); startEditing(id, 1);
+    outside(to);
+    expect([zoomed(), editingId()]).toEqual([null, null]);
+    expect(told()).toBe(true);
   });
   it("not with a line above", async () => expect(await follows("- a\n- b\n- c\n", "- new\n- a\n- b2\n- c\n")).toBeNull());
   it("not when the new text is a neighbour's", async () => expect(await follows("- a\n- t\n- t\n", "- t\n- t\n- t\n", "a")).toBeNull());
@@ -145,6 +170,54 @@ describe("a text rewritten in its place", () => {
     const id = "\n  id:: 6a3b0c1e-1111-4111-8111-111111111111";
     expect(await follows(`- a\n- b\n- c${id}\n`, `- a\n- c2${id}\n- d\n`)).toBeNull();
   });
+});
+
+describe("another program changes the text of a block known by its id::, on which a command waits", () => {
+  const id = "6a3b0c1e-1111-4111-8111-111111111111";
+  const text = (words: string, day: string, kid = "kid") => `- a\n- ${words}\n  SCHEDULED: <2026-10-${day} Wed>\n  id:: ${id}\n\t- ${kid}\n- c\n`;
+  const block = () => loadedPage("P")!.roots[1];
+  it.each([["the text", text("b from the phone", "14")], ["the day", text("b", "21")]])("%s: nothing is written over it and the user is told", async (_, to) => {
+    await open(text("b", "14"));
+    const row = { id: block(), page: "P", kind: "page" as const, dto: core!.read().blocks[1] };
+    const late = [liveWriteTarget(block()), liveWriteTarget(row), planningTarget({ blockId: block(), which: "scheduled" })!.resolve];
+    outside(to);
+    expect(late.map(resolve => resolve())).toEqual([null, null, null]);
+    expect(told()).toBe(true);
+    planningTarget(null);
+  });
+  it.each([["its text", text("b from the phone", "14")], ["a block under it", text("b", "14", "kid\n\t  id:: 6a3b0c1e-1111-4111-8111-222222222222\n\t  more")]])("%s: Delete removes nothing", async (_, to) => {
+    await open(text("b", "14", "kid\n\t  id:: 6a3b0c1e-1111-4111-8111-222222222222"));
+    const dispose = mount(() => <ContextMenu />);
+    openContextMenu(1, 1, block());
+    outside(to);
+    const before = shown();
+    click(t("context-menu-ui-delete", { count: 1 }));
+    expect(shown()).toEqual(before);
+    expect(told()).toBe(true);
+    dispose();
+  });
+  it("a change elsewhere, or the user's own typing, ends no command", async () => {
+    await open(text("b", "14"));
+    const late = liveWriteTarget(block());
+    outside(`- new\n${text("b", "14")}`);
+    expect(late()).toBe(loadedPage("P")!.roots[2]);
+    const typed = liveWriteTarget(late()!);
+    setRaw(late()!, doc.byId[late()!].raw.replace("b", "b typed"));
+    expect(typed()).toBe(loadedPage("P")!.roots[2]);
+    expect(told()).toBe(false);
+  });
+});
+
+it("Delete never takes the equal block under another parent when the two parents change places", async () => {
+  await open("- P\n\t- TODO review\n- Q\n\t- TODO review\n");
+  const dispose = mount(() => <ContextMenu />);
+  openContextMenu(1, 1, doc.byId[key("Q")].children[0]);
+  outside("- Q\n\t- TODO review\n- P\n\t- TODO review\n");
+  const before = shown();
+  click(t("context-menu-ui-delete", { count: 1 }));
+  expect(shown()).toEqual(before);
+  expect(told()).toBe(true);
+  dispose();
 });
 
 it.each(["", "\n  id:: 6a3b0c1e-1111-4111-8111-111111111111"])("the text another program wrote into the open block%s is not overwritten by its old editor", async id => {

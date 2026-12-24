@@ -741,12 +741,12 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     route.kind === "page" && route.name === target.name && route.pageKind === target.pageKind
       && (target.path !== undefined ? route.path === target.path : route.path === undefined);
 
-  /** Point every history entry (open and closed tabs) that shows a page `follow` moved at its new place. */
+  /** Point every history entry (open and closed tabs) that shows a page or block `follow` moved at its new place. */
   function rewritePages(follow: PageFollower) {
     const rewrite = (r: Route): Route => {
       if (r.kind !== "page") return r;
       const to = follow(r);
-      return to ? { kind: "page", path: undefined, ...to, block: r.block, blockPos: r.blockPos } : r;
+      return to ? { kind: "page", path: undefined, block: r.block, blockPos: r.blockPos, ...to } : r;
     };
     setTabs(tabs().map((tab) => ({ ...tab, history: tab.history.map(rewrite) })));
     for (const closed of closedTabs) closed.history = closed.history.map(rewrite);

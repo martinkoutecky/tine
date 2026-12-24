@@ -43,6 +43,12 @@ pub fn tine_store::host_seam::EntryIdentity::eq(&self, &tine_store::host_seam::E
 impl core::fmt::Debug for tine_store::host_seam::EntryIdentity
 pub fn tine_store::host_seam::EntryIdentity::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_store::host_seam::EntryIdentity
+pub enum tine_store::host_seam::Own<'a>
+pub tine_store::host_seam::Own::Rewritten
+pub tine_store::host_seam::Own::Saved(&'a tine_text::doc::Document)
+impl<'a> core::clone::Clone for tine_store::host_seam::Own<'a>
+pub fn tine_store::host_seam::Own<'a>::clone(&self) -> tine_store::host_seam::Own<'a>
+impl<'a> core::marker::Copy for tine_store::host_seam::Own<'a>
 pub struct tine_store::host_seam::DayProposal
 pub tine_store::host_seam::DayProposal::day: tine_names::identity::Day
 pub tine_store::host_seam::DayProposal::path: tine_names::identity::PageId
@@ -61,7 +67,7 @@ pub fn tine_store::host_seam::HostStore<'_>::view_current(&self, &tine_store::ho
 impl tine_store::host_seam::HostStore<'_>
 pub fn tine_store::host_seam::HostStore<'_>::bytes_hold_block_id(&self, &tine_names::identity::PageId, &[u8], &str) -> bool
 pub fn tine_store::host_seam::HostStore<'_>::note_page(&self, &tine_names::identity::PageId, core::option::Option<&[u8]>)
-pub fn tine_store::host_seam::HostStore<'_>::page_dto_for_bytes(&self, &tine_names::identity::PageId, &[u8], core::option::Option<&tine_text::doc::Document>) -> std::io::error::Result<core::option::Option<tine_index::model::PageDto>>
+pub fn tine_store::host_seam::HostStore<'_>::page_dto_for_bytes(&self, &tine_names::identity::PageId, &[u8], core::option::Option<tine_store::host_seam::Own<'_>>) -> std::io::error::Result<core::option::Option<tine_index::model::PageDto>>
 pub fn tine_store::host_seam::HostStore<'_>::page_dto_for_document(&self, &tine_names::identity::PageId, tine_text::doc::Document) -> tine_index::model::PageDto
 impl<'a> tine_store::host_seam::HostStore<'a>
 pub fn tine_store::host_seam::HostStore<'a>::begin_restore(&self, core::option::Option<(&[alloc::string::String], bool)>) -> core::result::Result<(tine_store::store::restore::RestoreSession<'a>, tine_store::store::GraphRev), (tine_store::store::GraphRev, std::io::error::Error)>
@@ -142,7 +148,7 @@ impl tine_store::host_seam::Writing<'_>
 pub fn tine_store::host_seam::Writing<'_>::hold_current(&self, alloc::string::String)
 pub fn tine_store::host_seam::Writing<'_>::hold_observed(&self, alloc::string::String, core::option::Option<alloc::sync::Arc<[u8]>>)
 impl tine_store::host_seam::Writing<'_>
-pub fn tine_store::host_seam::Writing<'_>::land_held(&self, &str, tine_names::identity::FileId, core::option::Option<alloc::sync::Arc<[u8]>>, core::option::Option<core::option::Option<&tine_text::doc::Document>>, core::option::Option<tine_store::host_seam::Stamp>, core::option::Option<u64>) -> core::result::Result<core::option::Option<tine_store::store::FileRev>, ()>
+pub fn tine_store::host_seam::Writing<'_>::land_held(&self, &str, tine_names::identity::FileId, core::option::Option<alloc::sync::Arc<[u8]>>, core::option::Option<core::option::Option<tine_store::host_seam::Own<'_>>>, core::option::Option<tine_store::host_seam::Stamp>, core::option::Option<u64>) -> core::result::Result<core::option::Option<tine_store::store::FileRev>, ()>
 impl<'a> tine_store::host_seam::Writing<'a>
 pub fn tine_store::host_seam::Writing<'a>::respelled(&self, &str, &tine_names::identity::PageId, &tine_names::identity::PageId) -> bool
 pub fn tine_store::host_seam::Writing<'a>::store(&self) -> &'a tine_store::store::Store
@@ -1078,7 +1084,7 @@ impl tine_store::host_seam::Writing<'_>
 pub fn tine_store::host_seam::Writing<'_>::hold_current(&self, alloc::string::String)
 pub fn tine_store::host_seam::Writing<'_>::hold_observed(&self, alloc::string::String, core::option::Option<alloc::sync::Arc<[u8]>>)
 impl tine_store::host_seam::Writing<'_>
-pub fn tine_store::host_seam::Writing<'_>::land_held(&self, &str, tine_names::identity::FileId, core::option::Option<alloc::sync::Arc<[u8]>>, core::option::Option<core::option::Option<&tine_text::doc::Document>>, core::option::Option<tine_store::host_seam::Stamp>, core::option::Option<u64>) -> core::result::Result<core::option::Option<tine_store::store::FileRev>, ()>
+pub fn tine_store::host_seam::Writing<'_>::land_held(&self, &str, tine_names::identity::FileId, core::option::Option<alloc::sync::Arc<[u8]>>, core::option::Option<core::option::Option<tine_store::host_seam::Own<'_>>>, core::option::Option<tine_store::host_seam::Stamp>, core::option::Option<u64>) -> core::result::Result<core::option::Option<tine_store::store::FileRev>, ()>
 impl<'a> tine_store::host_seam::Writing<'a>
 pub fn tine_store::host_seam::Writing<'a>::respelled(&self, &str, &tine_names::identity::PageId, &tine_names::identity::PageId) -> bool
 pub fn tine_store::host_seam::Writing<'a>::store(&self) -> &'a tine_store::store::Store

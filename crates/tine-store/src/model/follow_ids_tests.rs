@@ -64,6 +64,20 @@ fn a_block_proven_there_keeps_its_key_and_no_other_gets_it() {
         from("- x\n\t- a\n- x\n\t- b\n", "- x\n\t- b\n- x\n\t- a\n"),
         [None, Some(3), None, Some(1)]
     );
+    // Two parents, each with an equal child, change places; the same without children.
+    assert_eq!(
+        from("- P\n\t- x\n- Q\n\t- x\n", "- Q\n\t- x\n- P\n\t- x\n"),
+        [Some(2), None, Some(0), None]
+    );
+    assert_eq!(
+        from("- P\n- x\n- Q\n- x\n", "- Q\n- x\n- P\n- x\n"),
+        [Some(2), None, Some(0), None]
+    );
+    // Equal lines above and below what changed.
+    assert_eq!(
+        from("- x\n- a\n- b\n- x\n", "- x\n- b\n- new\n- a\n- x\n"),
+        [Some(0), Some(2), None, Some(1), Some(3)]
+    );
     // Two empty bullets, a line above them.
     assert_eq!(
         from("- a\n-\n-\n", "- a2\n- n\n-\n-\n"),

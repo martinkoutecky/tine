@@ -109,6 +109,13 @@ impl Bridge {
     }
 }
 
+/// Which blocks an own text holds, when the host knows.
+fn own_text(document: Option<&Document>, rewritten: bool) -> Option<Own<'_>> {
+    document
+        .map(Own::Saved)
+        .or(rewritten.then_some(Own::Rewritten))
+}
+
 /// Index the holder's publication in the caller's write section.
 pub(super) fn index(
     writing: &tine_store::host_seam::Writing<'_>,
@@ -117,7 +124,7 @@ pub(super) fn index(
     let own = publication
         .own
         .as_ref()
-        .map(|(_, document)| document.as_deref());
+        .map(|(_, document)| own_text(document.as_deref(), publication.rewritten));
     match writing.land_held(
         &publication.key,
         FileId::from(publication.spelling.clone()),
@@ -133,7 +140,7 @@ pub(super) fn index(
 
 fn page_mail(store: &Store, key: PageKey, mail: Mail, facts: MailFacts) -> PageMail {
     let seam = store.host_seam();
-    let own = facts.submitted.as_deref();
+    let own = own_text(facts.submitted.as_deref(), facts.rewritten);
     let page = mail.page.map(|page| MailPage {
         version: page.version,
         conflict: page.conflict,

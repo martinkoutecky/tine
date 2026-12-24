@@ -1,5 +1,5 @@
 import { type PageDto, type BlockDto, type PageKind, type PageRead } from "../types";
-import { fromFile as file, sameBlockId, type BrandedPageTarget as PageTarget } from "../names";
+import { fromFile as file, fromRow, sameBlockId, type BrandedPageTarget as PageTarget } from "../names";
 import { holdsCommittedFile, journalFeedDestination, loadedDayDestination, selectedJournalDay, type DayDestination } from "./dayDestination";
 import { activatePageInstance, pageInstanceGenerations, retirePageInstance } from "./instance";
 import { heldTargets } from "./resultWriteTarget";
@@ -33,9 +33,11 @@ import { conflictPolicyAlwaysAsk, holdExternalChange } from "../conflictPolicy";
 import type { GraphChange } from "../graphAnswers";
 import type { Content } from "./host/client";
 
-let publishIdentityNavigation: ((from: PageTarget, to: PageTarget) => void) | null = null;
+/** A page, or with `block` one block of it by its key. */
+type Shown = PageTarget & { block?: string };
+let publishIdentityNavigation: ((from: Shown, to: Shown) => void) | null = null;
 /** The UI installs the exact-path route, tab, Recent and sidebar rewrite. */
-export function installPageIdentityNavigation(handler: (from: PageTarget, to: PageTarget) => void): void {
+export function installPageIdentityNavigation(handler: (from: Shown, to: Shown) => void): void {
   publishIdentityNavigation = handler;
 }
 
@@ -83,16 +85,6 @@ function matrixRowsForPage(name: string): string[] {
   return ids;
 }
 
-/** By the key of a block whose text another program replaced, what stands in its place now. One entry per such change. */
-const replacements = new Map<string, string>();
-clearOnBindingInvalidated(() => replacements.clear());
-/** Where a view that shows block `key` looks: at the block, or, its text replaced in place from outside, at what stands
- * there now. For the caret, a zoomed view and a sidebar card only; a command that finds no `key` does nothing. */
-export function shownInPlace(key: string): string {
-  while (!doc.byId[key] && replacements.has(key)) key = replacements.get(key)!;
-  return key;
-}
-
 type OutlineRow = { key: string; raw: string; parent: string | null };
 const outlineRows = (name: string): OutlineRow[] => matrixRowsForPage(name).flatMap(key => {
   const { raw, parent, originatedFromPageHeader } = doc.byId[key];
@@ -100,15 +92,19 @@ const outlineRows = (name: string): OutlineRow[] => matrixRowsForPage(name).flat
 });
 
 /** After an outside change from `old`: a new text in the place of a block without an `id::`, nothing above it changed and
- * as many blocks as before. A text or an `id::` that another block had is that block's, not this one's. O(page blocks). */
-function noteReplacement(old: readonly OutlineRow[], name: string, format: ReadonlyFeedPage["format"]): void {
+ * as many blocks as before. A text or an `id::` that another block had is that block's, and a block whose old text stands
+ * elsewhere may have moved there. What shows the old block (the route, the sidebar card) then shows what stands in its
+ * place, by its key; returns both keys, for the caret. No command follows. O(page blocks). */
+function followReplacement(old: readonly OutlineRow[], { id: path, name, kind, format = "md" }: WorkingPage): { from: string; to: string } | undefined {
   const now = outlineRows(name), at = old.findIndex((row, i) => row.key !== now[i]?.key);
   const from = old[at], to = now[at];
   if (!from || now.length !== old.length || from.parent !== to.parent || doc.byId[from.key] || existingBlockId(from.raw, format)) return;
   const id = existingBlockId(to.raw, format);
-  if (old.some((row) => row !== from && (row.key === to.key || row.raw === to.raw || (!!id && sameBlockId(existingBlockId(row.raw, format), id))))) return;
-  replacements.delete(to.key); // it stands again, so no walk over these can come round
-  replacements.set(from.key, to.key);
+  if (now.some((row) => row !== to && row.raw === from.raw)
+    || old.some((row) => row !== from && (row.key === to.key || row.raw === to.raw || (!!id && sameBlockId(existingBlockId(row.raw, format), id))))) return;
+  const shown = (block: string) => fromRow({ name, pageKind: kind, path, block }); // a page may have no file yet
+  publishIdentityNavigation?.(shown(from.key), shown(to.key));
+  return { from: from.key, to: to.key };
 }
 
 function upsertPage(dto: WorkingPage, own = false) {
@@ -163,8 +159,8 @@ function upsertPage(dto: WorkingPage, own = false) {
     });
     if (replacing) write(); else hydrateWorkingSet(write);
     after = matrixRowsForPage(dto.name);
-    noteReplacement(old, dto.name, dto.format ?? "md");
-    if (edited) reopenEditor(dto, { ...edited, id: shownInPlace(edited.id) });
+    const replaced = followReplacement(old, dto);
+    if (edited) reopenEditor(dto, { ...edited, id: replaced?.from === edited.id ? replaced.to : edited.id });
     if (!own) activatePageInstance(dto.name);
   });
   notifyDocumentChange({ kind: "rows", rows: [...matrixRows, ...after] });

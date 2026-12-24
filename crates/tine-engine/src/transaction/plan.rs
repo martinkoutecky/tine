@@ -53,6 +53,7 @@ impl PagePlan<'_> {
             separate_case_entries: false,
             unsent: Default::default(),
             pages: Vec::new(),
+            rewritten: Default::default(),
             kinds: self.kinds.clone(),
             policy: Input::Refuse,
             moves: Vec::new(),
@@ -137,6 +138,9 @@ impl PagePlan<'_> {
                             },
                         ));
                     }
+                }
+                if matches!(step, Step::Rewrite { .. }) {
+                    op.rewritten.insert(page.clone());
                 }
                 let effect =
                     new.map_or(HostEffect::Delete, |bytes| HostEffect::Write(bytes.into()));

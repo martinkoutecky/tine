@@ -47,6 +47,7 @@ import { markSeenOnLeave } from "../seen/leave";
 import { createGraphResource } from "../graphResource";
 
 installPageIdentityNavigation((from, to) => {
+  if (from.block) return followChangedIdentity(from, to);
   // Rewrite both pinned and formerly pathless routes to the exact file owner.
   // The document working set publishes the new logical name afterward.
   renamePageInNavigation(from, to);

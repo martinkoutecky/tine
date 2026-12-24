@@ -114,6 +114,38 @@ fn rename_collision_merges_content_and_rewrites_graph_refs() {
     fs::remove_dir_all(root).unwrap();
 }
 
+/// The merge rewrites links in the page that stays and appends to it: the blocks it had stay the blocks they were.
+#[test]
+fn a_merge_keeps_the_keys_of_the_blocks_that_were_there() {
+    let _integration_guard = crate::integration_lock();
+    let there = "- a [[Old]]\n-\n- [[Old]]\n-\n- [[New]]\n";
+    let (root, store) = fixture(
+        "keys",
+        &[("pages/Old.md", "- [[Old]]\n"), ("pages/New.md", there)],
+    );
+    let keys = || -> Vec<(String, String)> {
+        let page = store.page(&tine_names::PageId::from("pages/New.md"));
+        let blocks = page.unwrap().doc.blocks;
+        blocks.into_iter().map(|b| (b.raw, b.id)).collect()
+    };
+    store.whole_graph().unwrap();
+    let was = keys();
+    hosted(&store, |host| {
+        let into = Some("pages/New.md");
+        pages::rename_or_merge_page(&store, host, "Old", "New", None, into, &[], None)
+    })
+    .unwrap();
+    let now = keys();
+    assert_eq!(now[2].0, "[[New]]");
+    assert_eq!(now.len(), was.len() + 1);
+    for (was, now) in was.iter().zip(&now) {
+        assert_eq!(was.1, now.1, "{:?} became {:?}", was.0, now.0);
+    }
+    assert!(was.iter().all(|(_, key)| *key != now[5].1));
+    drop(store);
+    fs::remove_dir_all(root).unwrap();
+}
+
 /// OG `merge-pages!` moves the source's property block with its blocks; the
 /// source's identity (`title::`) never renames the survivor, and aliases join.
 #[test]

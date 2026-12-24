@@ -98,17 +98,39 @@ pub(super) fn forget_keys(blocks: &mut [DocBlock]) {
 /// terminators, a final terminator or anything else the parse normalizes keep
 /// the ids. Whether it kept them; O(page blocks), with no parse.
 pub(super) fn keep_ids(parsed: &mut Document, reference: Option<&Document>) -> bool {
+    let same = reference.filter(|reference| **reference == *parsed);
+    keep_places(parsed, same);
+    same.is_some()
+}
+
+/// The ids `parsed` keeps from `reference` when Tine rewrote names in that text
+/// ([`Own::Rewritten`]): every block stands where it stood, whatever became of
+/// its text, and blocks a merge appended have none. False: the page changed.
+/// O(page blocks).
+pub(super) fn keep_places(parsed: &mut Document, reference: Option<&Document>) -> bool {
     fn copy(parsed: &mut [DocBlock], reference: &[DocBlock]) {
         for (parsed, reference) in parsed.iter_mut().zip(reference) {
             parsed.uuid.clone_from(&reference.uuid);
             copy(&mut parsed.children, &reference.children);
         }
     }
-    let Some(reference) = reference.filter(|reference| **reference == *parsed) else {
-        return false;
-    };
-    copy(&mut parsed.roots, &reference.roots);
-    true
+    if let Some(reference) = reference {
+        copy(&mut parsed.roots, &reference.roots);
+    }
+    false
+}
+
+/// Which of the page's blocks the blocks of a text Tine did not serialize from
+/// them are: [`follow_ids`] or [`keep_places`].
+pub(crate) type Keep = fn(&mut Document, Option<&Document>) -> bool;
+
+/// Whose text an own write of a page is.
+#[derive(Clone, Copy)]
+pub enum Own<'a> {
+    /// Serialized from this Document, which names its blocks.
+    Saved(&'a Document),
+    /// The page's text before it with names rewritten, each block in its place.
+    Rewritten,
 }
 
 /// The ids `parsed`, a text Tine did not write, keeps from `reference`, the
@@ -117,12 +139,13 @@ pub(super) fn keep_ids(parsed: &mut Document, reference: Option<&Document>) -> b
 /// - its `id::` stands once in both outlines; or, for a block without one,
 /// - its text, not blank, stands once in both; or
 /// - only another block's text changed, in its place; or
-/// - its text stands as often as before, and it lies with all its children in
-///   the unchanged run at the top or at the bottom of the page.
+/// - no block with its text stands in the changed part of either outline, between
+///   the unchanged runs at the top and the bottom of the page, and it lies with
+///   all its children in one of those runs.
 ///
 /// Every other block gets a key no block had ([`Graph::key_blocks`]): a key names its
 /// block or none. Whether the outline is the same. O(page bytes), no parse.
-pub(super) fn follow_ids(parsed: &mut Document, reference: Option<&Document>) -> bool {
+pub(crate) fn follow_ids(parsed: &mut Document, reference: Option<&Document>) -> bool {
     if keep_ids(parsed, reference) {
         return true;
     }
@@ -162,15 +185,25 @@ pub(super) fn follow_ids(parsed: &mut Document, reference: Option<&Document>) ->
     let bottom = ends.take(left).take_while(same).count();
     let one =
         was.len() == now.len() && top + bottom + 1 == was.len() && was[top].depth == now[top].depth;
-    // How often a name stands in each outline, and where it stood last.
-    let mut names: HashMap<(bool, &str), (usize, usize, usize)> = HashMap::new();
+    // How often a name stands in each outline, where it stood last, and whether it
+    // stands in the changed part of one: such a block may have come from a run.
+    #[derive(Default)]
+    struct Seen {
+        then: usize,
+        still: usize,
+        place: usize,
+        moved: bool,
+    }
+    let mut names: HashMap<(bool, &str), Seen> = HashMap::new();
     for (at, line) in was.iter().enumerate() {
         let seen = names.entry(line.name).or_default();
-        (seen.0, seen.2) = (seen.0 + 1, at);
+        (seen.then, seen.place) = (seen.then + 1, at);
+        seen.moved |= at >= top && at + bottom < was.len();
     }
-    for line in &now {
+    for (at, line) in now.iter().enumerate() {
         if let Some(seen) = names.get_mut(&line.name) {
-            seen.1 += 1;
+            seen.still += 1;
+            seen.moved |= at >= top && at + bottom < now.len();
         }
     }
     let ids: Vec<_> = (now.iter().enumerate())
@@ -178,12 +211,12 @@ pub(super) fn follow_ids(parsed: &mut Document, reference: Option<&Document>) ->
             if one && at != top {
                 return Some(at);
             }
-            let &(then, still, place) = names.get(&line.name)?;
-            if then != still || (then > 1 && line.name.0) {
-                return None;
+            let seen = names.get(&line.name)?;
+            if seen.then == 1 && seen.still == 1 && !line.name.1.trim().is_empty() {
+                return Some(seen.place);
             }
-            if then == 1 && !line.name.1.trim().is_empty() {
-                return Some(place);
+            if seen.moved || line.name.0 {
+                return None;
             }
             let from = if at + line.below < top {
                 at

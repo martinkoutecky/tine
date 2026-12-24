@@ -133,3 +133,38 @@ fn a_renamed_page_and_its_old_file_share_no_key() {
     live.host.stop();
     assert!(wrong.is_empty(), "{wrong:?}");
 }
+
+/// A rename rewrites many blocks of an open page, equal ones and blank ones between them: every block stays the block it
+/// was, in the mail and in every later read.
+#[test]
+fn a_rename_in_tine_rewrites_blocks_in_their_place() {
+    let (old, new, rel) = ("pages/Old.md", "pages/New.md", "pages/r.md");
+    let text = "- a [[Old]]\n-\n- [[Old]]\n\t- kid\n- [[New]]\n- [[Old]]\n\t- kid\n-\n- z\n";
+    let after = text.replace("[[Old]]", "[[New]]");
+    let live = Live::new(&[(old, "- o\n"), (rel, text)]);
+    let (key, opened) = live.open(rel);
+    let was = keys(&dto_of(&opened));
+    let view = live.store.whole_graph().unwrap();
+    let map = tine_names::rename::RenameMap::new([("Old", "New")], None);
+    (live.host)
+        .rename(
+            &PageId::from(old),
+            &PageId::from(new),
+            &[PageId::from(rel)],
+            &map,
+            &view,
+        )
+        .unwrap();
+    let mail = live.wait(&key, "the rewritten text", |mail| {
+        (mail.page.as_ref()).is_some_and(|page| matches!(page.text, MailText::Page { .. }))
+    });
+    live.until_disk(rel, &after);
+    live.until_indexed(rel, &after);
+    let (mailed, read) = (keys(&dto_of(&mail.page.unwrap())), read(&live, rel));
+    live.host.stop();
+    assert_eq!(mailed[0].0, "a [[New]]");
+    let ids =
+        |blocks: &[(String, String)]| -> Vec<_> { blocks.iter().map(|b| b.1.clone()).collect() };
+    assert_eq!(ids(&mailed), ids(&was), "the mail");
+    assert_eq!(ids(&read), ids(&was), "a read");
+}

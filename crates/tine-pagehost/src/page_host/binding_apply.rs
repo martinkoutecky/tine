@@ -230,6 +230,11 @@ impl PageHost {
             return Err(ApplyRefusal::Refused);
         }
         let op_view = op.view();
+        // What the index and the mail are told of these texts (`Own::Rewritten`).
+        let rewritten: Vec<(PageKey, Text)> = (op.rewritten.iter())
+            .filter_map(|page| spellings.get(page))
+            .map(|key| (key.clone(), effects[key].0.clone()))
+            .collect();
         let creations: Vec<_> = op
             .pages
             .iter()
@@ -276,6 +281,7 @@ impl PageHost {
         let slot = loop {
             let (effects, admission_keys, moved) = (effects.clone(), keys.clone(), moved.clone());
             let kinds = kinds.clone();
+            let rewritten = rewritten.clone();
             let shared = shared.clone();
             let store = store.clone();
             let creations = creations.clone();
@@ -385,6 +391,7 @@ impl PageHost {
                         for kind in &kinds {
                             state.book.took(keys.iter().cloned(), *kind);
                         }
+                        state.book.rewritten.extend(rewritten.iter().cloned());
                         Wait::Ready(Ok(Admitted::Slot(ReplySlot::new(shared.clone(), id))))
                     }
                     (Disposition::Waiting | Disposition::Pending, _) => {

@@ -85,11 +85,11 @@ impl Graph {
         &self,
         key: &str,
         bytes: &[u8],
-        doc: Option<&Document>,
+        own: Option<Own<'_>>,
         claim: Option<Row>,
     ) -> Option<Row> {
         let rev = std::str::from_utf8(bytes).ok().map(content_rev);
-        let reuse = claim.filter(|(_, _, disk)| doc.is_none() && rev.as_ref() == Some(&disk.rev));
+        let reuse = claim.filter(|(_, _, disk)| own.is_none() && rev.as_ref() == Some(&disk.rev));
         if let Some((old, document, disk)) = reuse {
             let entry = self.owned_entry(key, bytes)?;
             if entry.path == old.path
@@ -101,7 +101,7 @@ impl Graph {
             }
         }
         // No row: the publication settles the page, which lists why.
-        self.owned_row(key, bytes, doc).ok().flatten()
+        self.owned_row(key, bytes, own).ok().flatten()
     }
 
     pub(crate) fn source(&self, path: &Path) -> Source {

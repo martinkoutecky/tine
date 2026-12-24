@@ -7,7 +7,7 @@ import { admitRead } from "../readAdmission";
 import { blockWritable } from "./properties";
 import { isConflicted, markDirty, settleWithWitness } from "../host/wiring";
 import { backend } from "../../interface";
-import { ensurePageLoaded, shownInPlace } from "../workingSet";
+import { ensurePageLoaded } from "../workingSet";
 import { editBlock, type BlockIdentityFacts } from "../../text/parse";
 
 export { existingBlockId } from "../../blockIdentity";
@@ -75,8 +75,7 @@ function positionOf(roots: readonly string[], target: string): number[] | null {
  * acts as a second identity (GH #373). `navigation` is for a route or sidebar
  * item that opened an ID-less block by its runtime key and must keep showing it
  * after a reference to it stamps an `id::` in the same session: there the key
- * stays a locator for a block on the ref's page even once it has an id, and a
- * text another program put in that block's place is shown (`shownInPlace`).
+ * stays a locator for a block on the ref's page even once it has an id.
  * `locator` is for a caller that read `ref.uuid` as a runtime key and nothing
  * else: only the live node under that key, on the ref's page, matches. */
 export function resolveBlockRef(ref: LoadedBlockRef, opts: { navigation?: boolean; locator?: boolean } = {}): string | null {
@@ -111,10 +110,9 @@ export function resolveBlockRef(ref: LoadedBlockRef, opts: { navigation?: boolea
   if (claims.kind === "one") return claims.block;
   if (claims.kind === "many") return null;
 
-  const key = opts.navigation ? shownInPlace(ref.uuid) : ref.uuid;
-  const runtime = doc.byId[key];
+  const runtime = doc.byId[ref.uuid];
   if (!runtime || runtime.page !== ref.page) return null;
-  return opts.navigation || existingBlockId(runtime.raw, formatForBlock(key)) === null ? key : null;
+  return opts.navigation || existingBlockId(runtime.raw, formatForBlock(ref.uuid)) === null ? ref.uuid : null;
 }
 
 /** `raw` with a durable `id` property added in the page's on-disk format.

@@ -2,9 +2,8 @@
 //! the own change before the outside change. A landing starts from a write
 //! section ([`Writing::landing`]).
 use super::*;
-use crate::model::{content_rev, ModelMark};
+use crate::model::{content_rev, ModelMark, Own};
 use crate::watch::Stamp;
-use tine_text::doc::Document;
 
 type Landed = (FileId, ChangeKind, Option<FileRev>);
 
@@ -37,8 +36,7 @@ impl<'s> Landing<'s> {
 
 impl Writing<'_> {
     /// A holder's publication of its page: its bytes (none: no file), the
-    /// Document they were serialized from when it has one, and whether they
-    /// are its own save. The index says whether that is a change. Returns
+    /// whether they are its own write, and whose blocks they then hold when it knows. The index says whether that is a change. Returns
     /// the revision indexed; `Err` when the store has closed. At most one page
     /// parse and one publication.
     /// Land one held-page publication inside the caller's write section.
@@ -47,7 +45,7 @@ impl Writing<'_> {
         key: &str,
         id: FileId,
         bytes: Option<Arc<[u8]>>,
-        own: Option<Option<&Document>>,
+        own: Option<Option<Own<'_>>>,
         stamp: Option<Stamp>,
         writer_session: Option<u64>,
     ) -> Result<Option<FileRev>, ()> {
@@ -76,9 +74,9 @@ impl Writing<'_> {
             (true, None) => Some(ChangeKind::Removed),
             (true, Some(_)) => Some(ChangeKind::Modified),
         };
-        let document = own.flatten();
+        let own_text = own.flatten();
         // The owner's bytes and the derived row move in one critical section (G).
-        let owned = graph.publish_owned(key, bytes.clone(), document);
+        let owned = graph.publish_owned(key, bytes.clone(), own_text);
         let stamps = stamp.map(|stamp| (id.clone(), stamp)).into_iter().collect();
         // A known removal goes through the deferred publication. An
         // uncached absence has no change to publish but can retire a day.
@@ -100,6 +98,10 @@ impl Writing<'_> {
         let mut landing = self.landing();
         let held = owned.is_ok();
         let entry = owned.unwrap_or_else(|()| {
+            let document = match own_text {
+                Some(Own::Saved(document)) => Some(document),
+                _ => None,
+            };
             graph.transaction_publish_page_inner(&path, now, document, kind != ChangeKind::Modified)
         });
         if first {

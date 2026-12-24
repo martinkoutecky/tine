@@ -19,6 +19,7 @@ pub fn host_op(
         creation_checks: Vec::new(),
         journal_create: None,
         pages,
+        rewritten: Default::default(),
         kinds,
         policy,
         moves: Vec::new(),

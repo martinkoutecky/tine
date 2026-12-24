@@ -365,8 +365,8 @@ impl Graph {
     }
 
     /// The row `key`'s owner bytes give: its entry named from `bytes`, and
-    /// its document and observations from the same bytes. `saved`, when
-    /// given, is the owner's Document for them (R8): only its runtime
+    /// its document and observations from the same bytes. `own`, when
+    /// saved, is the owner's Document for them (R8): only its runtime
     /// identities are kept, and only when its content is exactly what
     /// `bytes` parse to; its content never reaches the row (REVIEW-3a4 #5,
     /// E126). With none, the bytes are ones the owner did not save, and
@@ -378,7 +378,7 @@ impl Graph {
         &self,
         key: &str,
         bytes: &[u8],
-        saved: Option<&Document>,
+        own: Option<Own<'_>>,
     ) -> io::Result<Option<Row>> {
         let Some(mut entry) = self.owned_listing(key) else {
             return Ok(None);
@@ -389,11 +389,12 @@ impl Graph {
         let _ = self.name_from(&mut entry, content);
         let (doc, disk) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             let (mut doc, disk) = parse_page_unkeyed(&entry, content);
-            if let Some(saved) = saved {
+            if let Some(Own::Saved(saved)) = own {
                 keep_ids(&mut doc, Some(saved));
                 assign_doc_runtime_ids(&mut doc.roots, entry.rel_path_str());
             } else {
-                follow_ids(&mut doc, self.held.document(key).as_deref());
+                let keep = own.map_or(follow_ids as Keep, |_| keep_places);
+                keep(&mut doc, self.held.document(key).as_deref());
                 self.key_blocks(&entry.path, &mut doc.roots);
             }
             prime_projections(&doc);
