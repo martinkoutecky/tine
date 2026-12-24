@@ -113,16 +113,17 @@ async function openAppRoute(app: Extract<ReturnType<typeof parseExternalLink>, {
     return;
   }
   // One day from here to the caret, also across midnight.
-  const day = localDayKey();
-  if (app.route === "today") { await openJournalDay(day, "here", router); return; }
-  // Quick capture: today's daily template first, then the same "continue writing
-  // below" as the page's trailing target, in the pane that shows the journal.
+  const day = localDayKey(), pane = focusedPaneId();
+  const opened = await openJournalDay(day, "here", router);
+  if (app.route === "today" || !opened || !owner()) return;
+  // Quick capture: today's daily template, then the same "continue writing below"
+  // as the page's trailing target. The day is open meanwhile, and the caret stays
+  // wherever the user has gone since.
+  const caret = activeElement();
   await requestDailyJournalTemplate(localDateFromDayKey(day));
-  if (!owner()) return;
-  const name = await openJournalDay(day, "here", router);
-  if (!name || !owner()) return;
-  const pane = focusedPaneId();
-  if (focusPageTrailing(loadedPage(name), paneSurface(pane))) await showKeyboardForFocusedInput(current);
+  if (!owner() || focusedPaneId() !== pane || !opened.untouched()
+    || (activeElement() !== caret && hasTextCaret(activeElement()))) return;
+  if (focusPageTrailing(loadedPage(opened.name), paneSurface(pane))) await showKeyboardForFocusedInput(current);
 }
 
 const ROUTE_FOCUS_FRAMES = 60;

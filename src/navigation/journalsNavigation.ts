@@ -11,9 +11,12 @@ import { journalFeedDestination, selectedJournalDay, type DayDestination } from 
 /** Open a selected ordinal's exact file or proposal, in the initiating pane or
  *  at `where`. The one way a control that means a day opens it: it never asks by
  *  name, so a page that holds the date as an alias is not opened. Nothing is
- *  written. Answers the opened page's name, or undefined when nothing opened
- *  (superseded, or the failure was reported). */
-export async function openJournalDay(day: number, where: Where, router = current(), source?: string): Promise<string | undefined> {
+ *  written. Answers the opened page's name and `untouched`: whether the pane has
+ *  since stayed there with no edit started, ended or typed in, for a caller that
+ *  moves the caret after a wait. Undefined when nothing opened (superseded, or
+ *  the failure was reported). */
+export async function openJournalDay(day: number, where: Where, router = current(), source?: string):
+  Promise<{ name: string; untouched: () => boolean } | undefined> {
   const revision = router.routeIntentRevision();
   const foreground = where === "here";
   const typing = foreground ? captureTyping() : undefined;
@@ -34,7 +37,8 @@ export async function openJournalDay(day: number, where: Where, router = current
     });
     if (read.kind === "stale") return;
     open(read.value, where, { router, source });
-    return read.value.name;
+    const visit = router.routeIntentRevision(), edit = captureTyping("intent");
+    return { name: read.value.name, untouched: () => router.routeIntentRevision() === visit && edit() };
   } catch (error) {
     if (owner()) reportUiFailure("page-refresh", error);
   }

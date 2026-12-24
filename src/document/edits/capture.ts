@@ -8,7 +8,7 @@ import { admitJournalDay, admitPageFile, reportPageLoadRefusal, type AdmittedJou
 import { holdsDayDestination } from "../dayDestination";
 import { captureEmptyPage, queryBlockRaw } from "../convert";
 import { pageWritable } from "./properties";
-import { insertOutlineAfter, deleteBlock, ensureEmptyBlock } from "./blocks";
+import { insertOutlineAfter, deleteBlock, ensureEmptyBlock, captureTyping } from "./blocks";
 import { destinationPlaceholder } from "./carry";
 import { withUndoUnit } from "../history";
 import { markDirty, flushPage, baseRevFor } from "../host/wiring";
@@ -28,20 +28,22 @@ export const templateBeforeCapture = (day: number): Promise<void> => dayTemplate
  *  yet, proposes — the selected day first while preserving in-progress edits.
  *  A day that is today gets its daily template first.
  *  `shape` rewrites the parsed outline before
- *  it is inserted (the configured Quick Capture template). Returns whether the
+ *  it is inserted (the configured Quick Capture template). `inserted` also gets
+ *  `untouched`: whether no edit was started, ended or typed in since this call,
+ *  for a caller that moves the caret to the new block. Returns whether the
  *  write reached disk. */
 export async function appendToTodayJournal(
   markdown: string,
-  inserted?: (name: string, ids: string[]) => void,
+  inserted?: (name: string, ids: string[], untouched: () => boolean) => void,
   shape?: (nodes: OutlineNode[]) => OutlineNode[],
   day = localDayKey(),
 ): Promise<boolean> {
   const nodes = parseOutline(markdown);
-  const binding = bindingOwner();
+  const binding = bindingOwner(), untouched = captureTyping("intent");
   await templateBeforeCapture(day);
   if (!binding()) return false;
   return captureOutlineInto(owner => admitJournalDay(day, owner, "Nothing was captured into it."), shape ? shape(nodes) : nodes,
-    (ids, name) => inserted?.(name, ids));
+    (ids, name) => inserted?.(name, ids, untouched));
 }
 
 /** Append `markdown` to the admitted journal through the same writer as
@@ -101,15 +103,15 @@ export async function captureToPage(
   const name = title.trim();
   if (!name) return false;
   const nodes = parseOutline(markdown);
-  return captureOutlineInto(async owner => {
-    const admit = () => admitCaptureCommand(operation("capture-typed", name), owner);
-    const target = await admit();
-    // A title that reached today's page gets the daily template first; an alias of the date reached another page.
-    const date = target && parseJournalTitle(target.name), today = localDayKey();
-    if (!date || localDayKey(date) !== today) return target;
-    await templateBeforeCapture(today);
-    return owner() ? admit() : null;
-  }, shape ? shape(nodes) : nodes, (ids, page) => inserted?.(page, ids));
+  let admitted: AdmittedPage | null = null;
+  return captureOutlineInto(async owner => admitted = await admitCaptureCommand(operation("capture-typed", name), owner),
+    shape ? shape(nodes) : nodes, (ids, page) => inserted?.(page, ids), async () => {
+      // A title that reached today's page gets the daily template first; an alias of the date reached another page.
+      // The title is not looked up again: the capture stays with the page it reached.
+      const date = parseJournalTitle(admitted!.name), today = localDayKey();
+      if (date && localDayKey(date) === today) await templateBeforeCapture(today);
+      return true;
+    });
 }
 
 /** Append ONE query block (`query` macro text plus its `key:: value` properties,
