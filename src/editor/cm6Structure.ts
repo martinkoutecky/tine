@@ -4,7 +4,7 @@ import type { OutlineScope, PendingEdit } from "../document";
 import { editingId, type EditorSelection as CaretSelection } from "../document";
 import { isPermittedTabGesture, isTabLikeEvent, rowPosition, selectAtPosition, type EditorNavigationKey, type FoldView, type RowHost, type SheetCellCtx } from "../actions";
 import { editorCommandTable } from "./editorCommands";
-import { BUILTIN_HIDE, SHEET_CELL_HIDE, type Edit } from "../text";
+import { BUILTIN_HIDE, SHEET_CELL_HIDE, type Edit, type HidePolicy } from "../text";
 import { cellHost } from "./hosts";
 import { cm6ArrowLeave } from "./cm6ArrowLeave";
 import { navigateBlockHorizontal, navigateBlockVertical } from "./editorNavigation";
@@ -32,6 +32,8 @@ interface StructureContext {
   code(): number | null;
   calc(): boolean;
   annotation(): boolean;
+  /** The policy that made the editor's text. */
+  hide(): HidePolicy;
   viewPrev(): string | null;
   viewNext(): string | null;
   embedExit: { hostBlockId: string; hostSurface: string; firstRoot(): string | undefined; rowHost?(id: string): RowHost | null } | null;
@@ -97,7 +99,7 @@ export function cm6Structure(ctx: StructureContext) {
   });
   const outlineKeys = (v: EditorView) => ({
     ...keyMode, ...keyRow, surface: editSurface(), navigationSurface: navSurface(),
-    hide: () => cellHost().gridNestedBlock(ctx.id, ctx.cell) ? SHEET_CELL_HIDE : BUILTIN_HIDE, emptyHide: BUILTIN_HIDE,
+    hide: () => cellHost().gridNestedBlock(ctx.id, ctx.cell) ? SHEET_CELL_HIDE : ctx.hide(), emptyHide: BUILTIN_HIDE,
     collapse: ctx.collapse, annotation: ctx.annotation,
     commit: ctx.commit, stage: ctx.stage, deleteSelection: (from: number, to: number) => ctx.deleteSelection(v, from, to),
     softNewline: () => softNewline(v),

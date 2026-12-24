@@ -103,6 +103,7 @@ command-comment-on-selection = نظر روی انتخاب
 command-select-copy-block-ref = کپی ارجاع بلوک‌های انتخاب‌شده
 command-editor-duplicate-block = تکثیر بلوک در پایین (با فرزندان)
 command-editor-duplicate-block-above = تکثیر بلوک در بالا (با فرزندان)
+command-editor-edit-clock-entries = ویرایش ورودی‌های ساعت کاری
 command-editor-insert-child-block = درج بلوک فرزند
 command-editor-select-embedding-block = انتخاب بلوک جاسازی‌کننده
 command-editor-collapse-children = جمع کردن (یک سطح)

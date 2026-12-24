@@ -51,6 +51,7 @@ caretInFence
 caretOnOpeningFence
 childrenSheetConfig  # why: the document and the sheets ask one place which sheet draws a block's children; batch/step-unsaved-text
 clearSeededFacets  # why: moved with facets.ts to its owner, named by document; batch-unit-finish-18b
+clockEntriesView  # why: the policy and first caret of the editor opened on a block's clock entries; batch/clock-entries
 codeBodyEnd  # why: closed fence payload end shared by shown and codeFence; batch-unit-wrender-home
 codeFences
 codeSourceCaret  # why: map rendered code fence byte to language caret; batch-unit-wrender-home

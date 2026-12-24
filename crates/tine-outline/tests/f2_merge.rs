@@ -51,6 +51,7 @@ fn merge(
         &HidePolicy::Configured {
             keys: vec!["secret".into()],
             sheet_cell: false,
+            logbook: false,
         },
     )
 }

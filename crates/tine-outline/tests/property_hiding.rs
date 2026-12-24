@@ -35,6 +35,7 @@ fn configured_projection_keeps_metadata_on_enter_and_drops_it_on_merge_per_f2() 
     let hide = HidePolicy::Configured {
         keys: vec!["secret".into()],
         sheet_cell: false,
+        logbook: false,
     };
     for format in [Format::Md, Format::Org] {
         let org = format.is_org();

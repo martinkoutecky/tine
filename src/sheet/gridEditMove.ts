@@ -6,7 +6,7 @@ import { blockIsGridView, blockIsOpaqueSheetView, deleteBlock, formatForBlock, n
 import { cellOwner, isPermittedTabGesture, sheetSurfaceKey, type SheetCellCtx } from "../actions";
 import { registerCellHost, type SheetKeyCtx } from "../editor";
 import { HIDE_ALL, SHEET_CELL_HIDE, splitProps } from "../text";
-import { gridEntry, gridNeighbour, type GridMove, type GridTarget } from "./gridNeighbour";
+import { containingGridCell, gridEntry, gridNeighbour, type GridMove, type GridTarget } from "./gridNeighbour";
 import { appendSheetCellChild, structuralSheetPasteNode, wrapCompactGridCell } from "./mutations";
 import { sheetFaceGridId, sheetOutlineNeighbor } from "./outlineNavigation";
 import { cellBlockId, moveCellAfterEdit, selectCellAfterEdit, selectTopRowSeamAfterEdit, setCellSel } from "./selection";
@@ -220,7 +220,7 @@ function downEnd(id: string, cell: SheetCellCtx | null | undefined, text: string
 }
 
 registerCellHost({
-  editsLikeOutline, gridBlocksCommand, gridNestedBlock, gridOutlineScope, runGridOutline, structuralSheetPasteNode, downEnd,
+  editsLikeOutline, gridBlocksCommand, gridNestedBlock, outlineBlock: id => containingGridCell(id, "") === null, gridOutlineScope, runGridOutline, structuralSheetPasteNode, downEnd,
   enterGridFromOutline: (id, side, col, surface, nav, commit) => {
     const entry = gridEntry(id, side, col, surface);
     if (!entry) return false;

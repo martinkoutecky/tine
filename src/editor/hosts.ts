@@ -14,6 +14,8 @@ export interface CellHost {
   editsLikeOutline(cell: SheetCellCtx): boolean;
   gridBlocksCommand(id: string, cell: SheetCellCtx, command: string): boolean;
   gridNestedBlock(id: string, cell: SheetCellCtx | null | undefined): boolean;
+  /** A block of the ordinary outline: not in a grid cell, table or board. */
+  outlineBlock(id: string): boolean;
   gridOutlineScope(cell: SheetCellCtx): OutlineScope;
   runGridOutline<T>(cell: SheetCellCtx | null | undefined, action: () => T): T;
   structuralSheetPasteNode(text: string): OutlineNode | null;
@@ -37,7 +39,7 @@ export interface SlashCommandSource {
 
 export const EditorCellContext = createContext<SheetCellCtx | null>(null);
 const noCellHost: CellHost = {
-  editsLikeOutline: () => false, gridBlocksCommand: () => false, gridNestedBlock: () => false,
+  editsLikeOutline: () => false, gridBlocksCommand: () => false, gridNestedBlock: () => false, outlineBlock: () => true,
   gridOutlineScope: () => ({ roots: [] }), runGridOutline: (_cell, action) => action(),
   structuralSheetPasteNode: () => null, enterGridFromOutline: () => false, sheetKey: () => false,
   downEnd: (_id, _cell, text) => text.length,

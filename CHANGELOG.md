@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 ## [Unreleased]
 
 ### Fixed
+- A wrong clock entry can be corrected in Tine again: **Edit clock entries**, in the block's menu and the command palette, opens the task with its logbook in the text. Normal editing keeps it hidden ([#975](https://github.com/martinkoutecky/tine/issues/975)).
 - In a link to a page whose name holds a link, such as `[[Lorem [[Impsum]]]]`, clicking the inner name now opens that page and clicking the rest opens `Lorem [[Impsum]]`; neither opens a new page named with the outer brackets. The page's title links the inner name, and the doubled brackets are gone from the text ([#1052](https://github.com/martinkoutecky/tine/issues/1052)).
 - A click to the right of an emoji or inline code now puts the caret where you clicked, also where it used to jump to the end of the block ([#767](https://github.com/martinkoutecky/tine/issues/767)). Maximizing and restoring a pane keeps you editing, with the same selection and any word you are composing ([#1062](https://github.com/martinkoutecky/tine/issues/1062)). Down in a sheet title is no longer caught in the property lines below it.
 - Renaming a page to a name that holds a link, such as `Dolor [[Impsum]]`, now writes `[[Dolor [[Impsum]]]]` instead of `[[Dolor \[\[Impsum\]\]]]`, which Logseq reads as another page, and a rename now also follows `#[[Lorem [[Impsum]]]]` ([#1052](https://github.com/martinkoutecky/tine/issues/1052)).

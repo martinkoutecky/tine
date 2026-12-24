@@ -37,6 +37,8 @@ import { carryDaysBack } from "./carry";
 import { journalTitle, parseJournalTitle, journalClock } from "../journal";
 import { undo, redo, toggleUndoRedoMode } from "../document";
 import { installBindings, isMac } from "./keys";
+import { commandTargetIds } from "./selection";
+import { switcherPluginBlock } from "../ui";
 import { editSelectedBlock, enterPaneSelectFromFocus, installDispatch, releaseHeldHandoffKey } from "./dispatch";
 import { followLinkUnderCaret, openLinkUnderCaretInSidebar } from "./followLink";
 import { dispatchFocusedEditorCommand } from "./editorCommandBridge";
@@ -58,6 +60,20 @@ export function goAdjacentJournal(dir: 1 | -1): void {
     ? parseJournalTitle(current.name) ?? journalClock.now()
     : journalClock.now();
   open(fromRow({ name: journalTitle(new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() + dir)), pageKind: "journal" }));
+}
+const clockEntries = (id: string) => runCommand<(() => void) | null>("editor/clock-entries", id) ?? null;
+// The palette ends the edit before it runs a command, so "Edit clock entries" notes its
+// block while the commands are listed (the block focused when the palette opened).
+let listedClockEntries: (() => void) | null = null;
+function clockEntriesAvailable(): boolean {
+  const id = switcherPluginBlock()?.block.id ?? commandTargetIds()[0];
+  if (!id) return false;
+  listedClockEntries = clockEntries(id);
+  return listedClockEntries !== null;
+}
+function runClockEntries(): void {
+  const id = commandTargetIds()[0];
+  (id ? clockEntries(id) : listedClockEntries)?.();
 }
 function currentPluginBlock(): Parameters<typeof openCommandPalette>[0] {
   return (captureDynamicFocusedBlock() as Parameters<typeof openCommandPalette>[0]) ?? null;
@@ -313,6 +329,7 @@ const COMMANDS: CommandDef[] = [
   { id: "editor/insert-child-block", binding: "", label: msg("command-editor-insert-child-block"), scope: "global", run: () => { runCommand("editor/insert-child-block"); }, global: true },
   // GH #764 (D-20261101-L5): palette and keymap only, no default key. Acts on a block selection.
   { id: "editor/merge-selected-blocks", binding: "", label: msg("command-editor-merge-selected-blocks"), scope: "global", run: () => { runCommand("editor/merge-selected-blocks"); }, global: true },
+  { id: "editor/edit-clock-entries", binding: "", label: msg("command-editor-edit-clock-entries"), scope: "global", available: clockEntriesAvailable, run: runClockEntries, global: true }, // GH #975
   // GH #918: the block context menu's Remove author. Always listed; with no authored block it says so.
   { id: "editor/remove-author", binding: "", label: msg("command-editor-remove-author"), scope: "global", run: () => { runCommand("editor/remove-author"); }, global: true },
   { id: "favorites/write-to-config", binding: "", label: msg("command-favorites-write-to-config"), scope: "global", run: () => void writeFavoritesToConfig(), available: favoritesPageShown, global: true },

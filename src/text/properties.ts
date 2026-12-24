@@ -174,10 +174,12 @@ export function caretOnPropertyLine(raw: string, caret: number): boolean {
 }
 
 /** Whether Enter at the caret adds a line to the block instead of splitting it, outside code and math:
- *  on a property line of a page header block, or in a `#+BEGIN_…` box, from after its start to before the
+ *  at or before a LOGBOOK drawer in the text, on a property line of a page header block, or in a `#+BEGIN_…` box, from after its start to before the
  *  end of its closer line (OG `thingatpt.cljs` `org-admonition&src-at-point`): note, tip, quote, query, export. */
 export function enterAddsLine(raw: string, offset: number, format: Format, header: boolean): boolean {
   if (header && caretOnPropertyLine(raw, offset)) return true;
+  // A split at or before a LOGBOOK drawer in the text would move the clock history to the new block.
+  if (beforeDrawerEnd(raw, offset, format)) return true;
   if (!raw.includes("#+") || !parserReady()) return false;
   const at = utf8ToUtf16Cursor(raw);
   return blockRegions(raw, format).literal_blocks.some(b => {
@@ -257,11 +259,13 @@ function preambleContent(raw: string, headed: boolean, remainder: string | null)
  *  `editor_text::HidePolicy` (twin 13). The kernel owns the key lists. */
 export type HidePolicy =
   | { readonly kind: "builtin" | "sheet_cell" | "all" | "form_managed" | "structural" }
-  | { readonly kind: "configured"; readonly keys: readonly string[]; readonly sheet_cell?: boolean }
+  | { readonly kind: "configured"; readonly keys: readonly string[]; readonly sheet_cell?: boolean; readonly logbook?: boolean }
   | { readonly kind: "keys"; readonly keys: readonly string[]; readonly norm?: boolean };
 /** A normal block editor: LOGBOOK, OG hidden built-ins and tine.author;
  *  comment context only when its own primary properties include quote. */
 export const BUILTIN_HIDE: HidePolicy = Object.freeze({ kind: "builtin" });
+/** As {@link BUILTIN_HIDE}, with LOGBOOK drawers in the text. */
+const CLOCK_ENTRIES_HIDE: HidePolicy = Object.freeze({ kind: "configured", keys: [], logbook: true });
 /** Properties with dedicated controls; other metadata remains editable in the form. */
 export const FORM_MANAGED: HidePolicy = Object.freeze({ kind: "form_managed" });
 const STRUCTURAL_HIDE: HidePolicy = Object.freeze({ kind: "structural" });
@@ -271,6 +275,20 @@ export function hasLogbookDrawer(raw: string, format: Format = "md"): boolean {
   // Ordinary property-only buffers must keep their existing parse budget.
   if (!mayHaveLogbook(raw)) return false;
   return blockRegions(raw, format).drawers.some(d => d.name.toLowerCase() === "logbook");
+}
+/** The editor opened on a block's clock entries: the policy that keeps its LOGBOOK in the text, and the
+ *  caret on the first CLOCK line there. Null without a drawer. O(block bytes). */
+export function clockEntriesView(raw: string, format: Format): { hide: HidePolicy; caret: number } | null {
+  if (!hasLogbookDrawer(raw, format)) return null;
+  const drawer = blockRegions(raw, format).drawers.find(d => d.name.toLowerCase() === "logbook")!;
+  const first = utf8ToUtf16Cursor(raw)(drawer.clocks[0]?.[0] ?? drawer.range[0]);
+  return { hide: CLOCK_ENTRIES_HIDE, caret: rawOffsetToVisibleOffset(raw, first, CLOCK_ENTRIES_HIDE, format) };
+}
+/** Whether `offset` is at or before the end of a LOGBOOK drawer in `text`. */
+function beforeDrawerEnd(text: string, offset: number, format: Format): boolean {
+  if (!hasLogbookDrawer(text, format)) return false;
+  const last = blockRegions(text, format).drawers.filter(d => d.name.toLowerCase() === "logbook").at(-1)!;
+  return offset <= text.slice(0, utf8ToUtf16Cursor(text)(last.range[1])).trimEnd().length;
 }
 /** Opaque accepted history, separate from property syntax for rich transfers
  * and active authoring. Hidden Org transport rows have no PROPERTIES wrapper;
@@ -312,18 +330,19 @@ export const hideKeys = (keys: readonly string[], norm = false): HidePolicy => O
 const policyJson = new WeakMap<HidePolicy, string>();
 // One slot per kind: a sheet-cell projection must not evict the editor's policy,
 // whose identity keys the property session's cache.
-const configured: Partial<Record<"builtin" | "sheet_cell", { signature: string; policy: HidePolicy }>> = {};
+const configured: Partial<Record<"builtin" | "sheet_cell" | "logbook", { signature: string; policy: HidePolicy }>> = {};
 /** Snapshot current graph config for projections, session caches and kernel verbs.
  * Config is read reactively, including when an editor is already mounted. */
 export function editorHidePolicy(policy: HidePolicy = BUILTIN_HIDE): HidePolicy {
-  if (policy.kind !== "builtin" && policy.kind !== "sheet_cell") return policy;
+  const kind = policy.kind === "configured" && policy.logbook ? "logbook" : policy.kind;
+  if (kind !== "builtin" && kind !== "sheet_cell" && kind !== "logbook") return policy;
   const keys = graphConfig().block_hidden_properties;
   if (!keys.length) return policy;
-  const signature = JSON.stringify([policy.kind, keys]);
-  const slot = configured[policy.kind];
+  const signature = JSON.stringify([kind, keys]);
+  const slot = configured[kind];
   if (slot?.signature === signature) return slot.policy;
-  const next = { signature, policy: Object.freeze({ kind: "configured", keys: [...keys], sheet_cell: policy.kind === "sheet_cell" }) as HidePolicy };
-  configured[policy.kind] = next;
+  const next = { signature, policy: Object.freeze({ kind: "configured", keys: [...keys], sheet_cell: kind === "sheet_cell", logbook: kind === "logbook" }) as HidePolicy };
+  configured[kind] = next;
   return next.policy;
 }
 function policyText(policy: HidePolicy): string {

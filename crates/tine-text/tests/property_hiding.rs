@@ -9,6 +9,7 @@ fn source_edits_keep_all_properties_in_the_group_og_reads() {
     let hide = HidePolicy::Configured {
         keys: vec!["secret".into()],
         sheet_cell: false,
+        logbook: false,
     };
     for row in ["id:: X", "collapsed:: true", "secret:: opaque"] {
         let mut raw = format!("Title\n{row}\nbody");
@@ -99,6 +100,7 @@ fn text_only_edits_splice_hidden_rows_without_reordering() {
     let hide = HidePolicy::Configured {
         keys: vec!["secret".into()],
         sheet_cell: false,
+        logbook: false,
     };
     for raw in [
         "Title\nheading:: true\nowner:: Ada\nbody",
@@ -131,6 +133,7 @@ fn raw_read_then_edit_does_not_duplicate_retained_properties() {
     let hide = HidePolicy::Configured {
         keys: vec!["secret".into()],
         sheet_cell: false,
+        logbook: false,
     };
     for org in [false, true] {
         let raw = if org {
@@ -226,6 +229,7 @@ fn every_hidden_builtin_and_configured_key_keeps_bytes_after_edit_and_clear() {
     let hide = HidePolicy::Configured {
         keys: vec!["secret".into(), "tine.custom".into()],
         sheet_cell: false,
+        logbook: false,
     };
     for key in HIDDEN_BUILT_IN_PROPERTY_KEYS
         .iter()
@@ -282,6 +286,7 @@ fn org_hidden_crlf_bytes_survive_lf_textarea_edits() {
         let hide = HidePolicy::Configured {
             keys: vec!["secret".into()],
             sheet_cell: false,
+            logbook: false,
         };
         let row = format!(":{key}: true  \t\r");
         let raw = format!("Body\r\n:PROPERTIES:\r\n{row}\n:owner: Ada\r\n:END:");
@@ -311,6 +316,7 @@ fn a_hidden_row_stays_in_the_block_s_own_property_group() {
     let hide = HidePolicy::Configured {
         keys: vec!["secret".into()],
         sheet_cell: false,
+        logbook: false,
     };
     for (raw, expected) in [
         (
@@ -368,6 +374,7 @@ fn the_logbook_splice_uses_the_caller_s_policy() {
     let hide = HidePolicy::Configured {
         keys: vec!["secret".into()],
         sheet_cell: false,
+        logbook: false,
     };
     let raw = "TODO Title\n:LOGBOOK:\nCLOCK: [2026-01-01 Thu 10:00:00]--[2026-01-01 Thu 11:00:00] =>  01:00:00\n:END:\nsecret:: s";
     let parts = editor_text::split(raw, false, &hide);

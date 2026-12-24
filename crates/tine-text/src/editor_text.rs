@@ -46,6 +46,9 @@ pub enum HidePolicy {
         keys: Vec<String>,
         #[serde(default)]
         sheet_cell: bool,
+        /// An editor opened for clock entries: LOGBOOK drawers stay in its text.
+        #[serde(default)]
+        logbook: bool,
     },
     /// Dedicated-control keys excluded from the properties form. This is not
     /// the textarea policy: newly hidden metadata must remain editable there.
@@ -96,7 +99,9 @@ impl HidePolicy {
         match self {
             HidePolicy::Builtin => builtin(),
             HidePolicy::SheetCell => builtin() || lower.starts_with("tine."),
-            HidePolicy::Configured { keys, sheet_cell } => {
+            HidePolicy::Configured {
+                keys, sheet_cell, ..
+            } => {
                 builtin()
                     || (*sheet_cell && lower.starts_with("tine."))
                     || keys.iter().any(|k| fold_property_key(k) == lower)
@@ -111,6 +116,11 @@ impl HidePolicy {
                 keys.iter().any(|k| k.to_lowercase() == key.to_lowercase())
             }
         }
+    }
+
+    /// Whether this editor was opened with the LOGBOOK drawers in its text.
+    fn edits_logbook(&self) -> bool {
+        matches!(self, HidePolicy::Configured { logbook: true, .. })
     }
 }
 
@@ -183,7 +193,7 @@ fn classify_in_context(
             class[line_at(p.line.0)] = Line::Hidden;
         }
     }
-    if !matches!(hide, HidePolicy::Keys { .. }) {
+    if !matches!(hide, HidePolicy::Keys { .. }) && !hide.edits_logbook() {
         for drawer in regions
             .drawers
             .iter()
@@ -562,7 +572,8 @@ pub fn join_session(
     assigning: bool,
 ) -> Result<(String, bool, bool, bool), String> {
     let r = block_regions::may_have_logbook(visible).then(|| block_regions::parse(visible, is_org));
-    let typed = r.as_ref().is_some_and(has_logbook);
+    // A drawer the editor opened with is ordinary text, not one typed over the hidden history.
+    let typed = !hide.edits_logbook() && r.as_ref().is_some_and(has_logbook);
     let (props, had_drawer) = if (replaced || typed) && block_regions::may_have_logbook(hidden) {
         let (p, d) = logbook_parts(hidden, false);
         (p, !d.is_empty())
@@ -671,8 +682,9 @@ fn rejoin(
     // The caller's policy produced `hidden`; another would miss the splice.
     let previous = split_with(source, is_org, &regions, hide);
     if previous.hidden == hidden
-        && !(block_regions::may_have_logbook(visible)
-            && has_logbook(&block_regions::parse(visible, is_org)))
+        && (hide.edits_logbook()
+            || !(block_regions::may_have_logbook(visible)
+                && has_logbook(&block_regions::parse(visible, is_org))))
     {
         if previous.visible == visible {
             return Ok(source.to_string());

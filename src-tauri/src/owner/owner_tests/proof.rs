@@ -37,6 +37,7 @@ fn cli_edit_keeps_builtin_srs_and_configured_hidden_lines() {
             let hide = tine_text::editor_text::HidePolicy::Configured {
                 keys: vec!["secret".into()],
                 sheet_cell: false,
+                logbook: false,
             };
             tine_text::editor_text::split(parsed.roots[0].raw(), org, &hide).hidden
         };

@@ -1950,6 +1950,7 @@ fn page_header_authoring_never_promotes_unsafe_or_nonfirst_roots() {
                     &tine_text::editor_text::HidePolicy::Configured {
                         keys: vec!["secret".into()],
                         sheet_cell: false,
+                        logbook: false,
                     },
                 )
                 .unwrap(),

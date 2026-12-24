@@ -9,6 +9,7 @@ import { cm6CaretReveal } from "./cm6CaretReveal";
 import { cm6EmptyCaret } from "./cm6EmptyCaret";
 import { cm6CodeHighlight, refreshCodeHighlight } from "./cm6CodeHighlight";
 import { SHEET_CELL_HIDE, blockDirAttr, codeFences, codeSourceCaret, calcSource, commentEditorHide, evalCalc, effectiveHeadingLevel } from "../text";
+import { clockEntriesHide } from "./clockEntries";
 import { commitBlockEditorExit, editorCommit } from "./commitExit";
 import { editorWindowFocus } from "./windowFocus";
 import { glyphsShown, inPageFindPreservesEditorBlur, openContextMenu } from "../ui";
@@ -58,8 +59,10 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
   const current = () => alive && binding.current() && edit.writable();
   const cell = useContext(EditorCellContext);
   const capture = useContext(CaptureCtx);
+  // Set while the block is open for "Edit clock entries": the drawer stays in the text.
+  const clockHide = clockEntriesHide(props.id);
   const hiddenProperties = cell ? SHEET_CELL_HIDE
-    : commentEditorHide(shownNode, propertySession.facets(shownNode.raw, format).properties, format, node);
+    : clockHide ?? commentEditorHide(shownNode, propertySession.facets(shownNode.raw, format).properties, format, node);
   // A directly mounted editor can outlive its node during graph replacement.
   // Its projections fall back to the node captured at mount.
   const source = () => binding.node().raw;
@@ -67,7 +70,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
   const visible = () => parts().visible;
   const [isCalc, setCalc] = createSignal(calcSource(visible()) !== null);
   const [pickingLanguage, setPickingLanguage] = createSignal(false);
-  const codeView = createCodeBodyEditor(visible, () => format, () => !cell && !isCalc() && !pickingLanguage(), source);
+  const codeView = createCodeBodyEditor(visible, () => format, () => !cell && !clockHide && !isCalc() && !pickingLanguage(), source);
   const code = codeView.shown;
   const literal = () => isCalc() || code() !== null;
   const shown = () => isCalc() ? calcSource(visible()) ?? visible() : code()?.body ?? visible();
@@ -132,6 +135,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
     view: () => view, capture: !!capture, edit: edit => formatting.apply(edit), closeCompletion: () => completion.close(),
     writers: structuralWriters({ records: !!cell && !gridCell }),
     annotation: () => annotationInfo(propertySession.facets(source(), format).properties) !== null,
+    hide: () => hiddenProperties,
     collapse: useContext(CollapseSurfaceContext),
     ...(commentHost()?.marginNavigation(props.id, scope, props.surface, () => format)
       ?? { viewPrev: () => prevVisible(props.id, scope), viewNext: () => nextVisible(props.id, scope) }),
@@ -239,7 +243,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
     });
   };
   const exitEditOnBlur = (v: EditorView, handoff?: HTMLElement, intentIsCurrent = captureEditIntent()) => {
-    commitBlockEditorExit({ id: props.id, text: v.state.doc.toString(), format, literal: literal(), handoff: !!handoff, commit });
+    commitBlockEditorExit({ id: props.id, text: v.state.doc.toString(), format, literal: literal() || !!clockHide, handoff: !!handoff, commit });
     const endIfCurrent = () => {
       if (!intentIsCurrent() || editingId() !== props.id) return;
       if (handoff?.isConnected && handoff.ownerDocument.activeElement === handoff) return;

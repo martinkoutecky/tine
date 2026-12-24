@@ -1031,6 +1031,7 @@ function blockActions(id: string, x: number, y: number, { multi, one, all }: { m
   const text = () => multi ? selectionMarkdown() : blockSubtreeMarkdown(id, 0, true, copyStripCollapsed());
   const copy = () => reportCopy(copyBlockOutline("copy", text(), buildClipboardPayload(ids)), msg("context-menu-ui-copied", { count: ids.length }));
   const writable = ids.every(blockWritable);
+  const clocks = multi ? null : runCommand<() => void>("editor/clock-entries", id);
   const mutate = (tag: string, action: (target: string) => void) => {
     if (ids.some((target) => !blockWritable(target))) return;
     withUndoUnit(tag, [...new Set(ids.map((target) => docNode(target)!.page))], () => ids.forEach(action));
@@ -1063,6 +1064,8 @@ function blockActions(id: string, x: number, y: number, { multi, one, all }: { m
     ...section(one, menuSectionItems("block-comments", { multi, commentParent, commentSelection })),
     // GH #164: in the WRITABLE arm only; the read-only arm returned above.
     { label: msg("context-menu-ui-properties"), run: one(() => openBlockProps(id, x, y)) },
+    // GH #975: the LOGBOOK stays hidden while typing; this opens it for correcting clock entries.
+    ...(clocks ? [{ label: msg("command-editor-edit-clock-entries"), run: one(clocks) }] : []),
     ...authorActions,
     // The keyboard route to "a block above this one" is Enter at offset 0, which
     // splits; a code block owns its Enter key, so a code block first on a page

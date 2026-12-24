@@ -596,6 +596,7 @@ pub tine_text::editor_text::HidePolicy::All
 pub tine_text::editor_text::HidePolicy::Builtin
 pub tine_text::editor_text::HidePolicy::Configured
 pub tine_text::editor_text::HidePolicy::Configured::keys: alloc::vec::Vec<alloc::string::String>
+pub tine_text::editor_text::HidePolicy::Configured::logbook: bool
 pub tine_text::editor_text::HidePolicy::Configured::sheet_cell: bool
 pub tine_text::editor_text::HidePolicy::FormManaged
 pub tine_text::editor_text::HidePolicy::Keys
