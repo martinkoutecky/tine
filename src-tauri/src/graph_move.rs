@@ -23,7 +23,7 @@ use crate::graph::LoadGraphResult;
 use crate::state::{AppState, GraphContext, GraphSlot, PageHostSlot};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
-use std::io::{self, BufRead};
+use std::io::{self, BufRead, Read};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 use std::{fs, fs::File};
@@ -231,9 +231,9 @@ fn copy_file(from: &Path, to: &Path) -> io::Result<()> {
 }
 
 /// The digest of two files with the same bytes; `None` when they differ.
-fn same_bytes(a: &Path, b: &Path) -> io::Result<Option<String>> {
-    let open = |path| File::open(path).map(|file| io::BufReader::with_capacity(1 << 16, file));
-    let (mut a, mut b) = (open(a)?, open(b)?);
+fn same_bytes(a: impl Read, b: impl Read) -> io::Result<Option<String>> {
+    let mut a = io::BufReader::with_capacity(1 << 16, a);
+    let mut b = io::BufReader::with_capacity(1 << 16, b);
     let mut digest = Sha256::new();
     loop {
         let (x, y) = (a.fill_buf()?, b.fill_buf()?);
@@ -285,7 +285,8 @@ fn copy_verified(from: &Path, to: &Path) -> Result<Copied, MoveRefusal> {
     for (relative, file) in &entries {
         let same = match file {
             Some(_) => {
-                let same = same_bytes(&from.join(relative), &to.join(relative))
+                let same = File::open(from.join(relative))
+                    .and_then(|old| same_bytes(old, File::open(to.join(relative))?))
                     .map_err(|error| failed(relative, error))?;
                 Some(same.ok_or_else(|| changed(relative))?)
             }
@@ -338,18 +339,95 @@ fn holds_copy(to: &Path, copied: &Copied) -> bool {
     })
 }
 
-/// A hidden name beside `path` that nobody else can have given: only a folder
-/// named by this is ever removed whole.
+/// A hidden name beside `path` that nobody else can have given. It says who made
+/// the folder, not what others put there later.
 fn own_folder(path: &Path) -> PathBuf {
     let id = uuid::Uuid::new_v4().simple();
     path.with_file_name(format!(".tine-moving-{id}"))
 }
 
-fn remove_folder(path: &Path) -> io::Result<()> {
-    match fs::remove_dir_all(path) {
-        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+/// `lstat`, or `None` where nothing is.
+fn entry_at(path: &Path) -> io::Result<Option<fs::Metadata>> {
+    match fs::symlink_metadata(path) {
+        Ok(meta) => Ok(Some(meta)),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+/// Clear away the half-made copy `copy` of the folder `from`: each file that the
+/// old folder has at the same place with the same bytes, or with more after them
+/// (the copy was cut off), and the folders this empties. Anything else is not
+/// Tine's and stays, with the folders it lies in. An error, as when `from` cannot
+/// be read: not finished, and nothing was removed unless a removal failed.
+/// Cost: the bytes of the copy read once, and as many of `from`.
+fn clear_copy(from: &Path, copy: &Path) -> io::Result<()> {
+    if !entry_at(copy)?.is_some_and(|meta| meta.is_dir()) {
+        return Ok(());
+    }
+    let mut ours = Census::new();
+    let mut folders = vec![PathBuf::new()];
+    while let Some(folder) = folders.pop() {
+        let olds = fs::read_dir(from.join(&folder))?
+            .map(|old| Ok(old?.path()))
+            .collect::<io::Result<Vec<_>>>()?;
+        for entry in fs::read_dir(copy.join(&folder))? {
+            let name = entry?.file_name();
+            let relative = folder.join(&name);
+            let (at, old) = (copy.join(&relative), from.join(&relative));
+            let meta = fs::symlink_metadata(&at)?;
+            let there = entry_at(&old)?;
+            if meta.is_dir() {
+                if there.is_some_and(|old| old.is_dir()) {
+                    folders.push(relative.clone());
+                    ours.insert(relative, None);
+                }
+            } else if meta.is_file() {
+                // A file cut off while it was written still has its other name.
+                let sources = match there {
+                    Some(_) => vec![&old],
+                    None => olds
+                        .iter()
+                        .filter(|old| TempTag::New.is_temp_of(&name, old))
+                        .collect(),
+                };
+                for old in sources {
+                    if entry_at(old)?.is_some_and(|old| old.is_file())
+                        && same_bytes(File::open(old)?.take(meta.len()), File::open(&at)?)?
+                            .is_some()
+                    {
+                        ours.insert(relative, Some((meta.len(), meta.modified()?)));
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    for (relative, file) in ours.iter().rev() {
+        let at = copy.join(relative);
+        match file {
+            Some(listed) => drop(remove_unchanged(&at, *listed)?),
+            None => remove_if_empty(&at)?,
+        }
+    }
+    remove_if_empty(copy)
+}
+
+fn remove_if_empty(folder: &Path) -> io::Result<()> {
+    match fs::remove_dir(folder) {
+        Err(error) if error.kind() != io::ErrorKind::DirectoryNotEmpty => Err(error),
         _ => Ok(()),
     }
+}
+
+/// Remove a file unless it changed since it was `listed`; whether it went.
+fn remove_unchanged(at: &Path, listed: (u64, SystemTime)) -> io::Result<bool> {
+    let meta = fs::symlink_metadata(at)?;
+    let same = meta.is_file() && (meta.len(), meta.modified()?) == listed;
+    if same {
+        fs::remove_file(at)?;
+    }
+    Ok(same)
 }
 
 fn records(data: &Path) -> Vec<Record> {
@@ -444,7 +522,7 @@ pub(crate) fn places(data: &Path, root: &Path) -> Vec<PathBuf> {
 }
 
 /// Build the verified copy and make it the graph. An error leaves the old folder
-/// the graph, and no copy unless the refusal names it.
+/// the graph, and nothing of the copy unless the refusal names it.
 pub(crate) fn relocate(data: &Path, from: &Path, to: &Path) -> Result<(), MoveRefusal> {
     let copy = own_folder(to);
     let at = |stage| Record {
@@ -468,7 +546,7 @@ pub(crate) fn relocate(data: &Path, from: &Path, to: &Path) -> Result<(), MoveRe
     let copied = match verified {
         Ok(copied) => copied,
         Err(refusal) => {
-            if remove_folder(&copy).is_ok() {
+            if clear_copy(from, &copy).is_ok() {
                 let _ = record(data, from, &[], |_| {});
             }
             return Err(refusal);
@@ -541,7 +619,7 @@ pub(crate) fn resume(data: &Path, root: &Path) -> Result<(), String> {
             }
             Stage::Following(_) => give_back(data, &found.from, &found.to).map_err(unwritten)?,
             Stage::Copying { copy } if !into => {
-                if remove_folder(copy).is_ok() {
+                if clear_copy(root, copy).is_ok() {
                     let _ = record(data, root, &[], |_| {});
                 }
             }
@@ -850,11 +928,9 @@ fn remove_entries(folder: &Path, entries: &Census) -> io::Result<()> {
     for (relative, file) in entries.iter().rev() {
         let at = folder.join(relative);
         if let Some(listed) = file {
-            let meta = fs::symlink_metadata(&at)?;
-            if !meta.is_file() || (meta.len(), meta.modified()?) != *listed {
+            if !remove_unchanged(&at, *listed)? {
                 return Err(io::Error::other("a file was changed meanwhile"));
             }
-            fs::remove_file(&at)?;
         } else {
             fs::remove_dir(&at)?;
         }

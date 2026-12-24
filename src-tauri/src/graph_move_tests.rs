@@ -12,6 +12,9 @@ thread_local! {
     /// Another app writes this file at this step.
     pub(super) static WRITE_AT: std::cell::RefCell<Option<(&'static str, PathBuf)>> =
         const { std::cell::RefCell::new(None) };
+    /// Something else happens at this step.
+    pub(super) static DO_AT: std::cell::RefCell<Option<(&'static str, Box<dyn FnOnce()>)>> =
+        const { std::cell::RefCell::new(None) };
     /// The settings write that makes the copy the graph happens, then fails.
     pub(super) static REPORT_ERROR: Cell<bool> = const { Cell::new(false) };
 }
@@ -20,6 +23,9 @@ pub(super) fn at_step(name: &str) {
     KILL_AT.with(|at| assert_ne!(at.get(), Some(name), "killed"));
     if let Some((_, path)) = WRITE_AT.with(|at| at.borrow_mut().take_if(|at| at.0 == name)) {
         fs::write(path, "- late\n").unwrap();
+    }
+    if let Some((_, run)) = DO_AT.with(|at| at.borrow_mut().take_if(|at| at.0 == name)) {
+        run();
     }
 }
 
@@ -306,7 +312,11 @@ fn moved(f: &Fixture) -> GraphSlot {
 
 /// The hidden folders of a move beside the old one.
 fn set_aside(f: &Fixture) -> Vec<PathBuf> {
-    let beside = fs::read_dir(&f.data).unwrap().map(|e| e.unwrap().path());
+    hidden_in(&f.data)
+}
+
+fn hidden_in(folder: &Path) -> Vec<PathBuf> {
+    let beside = fs::read_dir(folder).unwrap().map(|e| e.unwrap().path());
     beside
         .filter(|path| path.display().to_string().contains("/.tine-moving"))
         .collect()
@@ -779,4 +789,154 @@ fn a_kill_at_any_step_leaves_one_whole_graph_with_its_device_state() {
         let old = graph_home_at(&f.data, &named, true).old_copy;
         assert_eq!(old.is_some(), moved, "{step}");
     }
+}
+
+/// Leave a copy that is not finished, once by a move that fails and once by a
+/// kill, do `change` in it, and clear it away as Tine does. Answers what is in
+/// the chosen folder's hidden copy afterwards, if it is still there.
+fn cleared_copy(f: &Fixture, killed: bool, change: fn(&Path)) -> Option<PathBuf> {
+    let (shared, before) = (f.shared.clone(), files(&f.root));
+    if killed {
+        killed_at("the copy is complete", || {
+            relocate(&f.data, &f.root, &f.target())
+        });
+        change(&hidden_in(&shared)[0]);
+        resume(&f.data, &f.root).unwrap();
+    } else {
+        let target = f.target();
+        let meanwhile = Box::new(move || {
+            change(&hidden_in(&shared)[0]);
+            fs::create_dir(target).unwrap();
+        });
+        DO_AT.with(|at| at.replace(Some(("the copy is complete", meanwhile))));
+        let refused = relocate(&f.data, &f.root, &f.target());
+        assert!(matches!(refused, Err(MoveRefusal::Occupied { .. })));
+        fs::remove_dir(f.target()).unwrap();
+    }
+    assert_eq!(files(&f.root), before);
+    f.assert_is_the_graph(&f.root);
+    assert!(records(&f.data).is_empty(), "the next open reads nothing");
+    hidden_in(&f.shared).pop()
+}
+
+/// What Tine did not put into a half-made copy stays where it is, with the
+/// folders it lies in and nothing else, and does not stop another move.
+#[test]
+fn clearing_a_half_made_copy_keeps_what_tine_did_not_put_there() {
+    let cases: [(fn(&Path), &[&str]); 6] = [
+        (
+            |copy| fs::write(copy.join("pages/mine.md"), "- mine\n").unwrap(),
+            &["pages", "pages/mine.md"],
+        ),
+        (
+            |copy| fs::write(copy.join("pages/a.md"), "- two\n").unwrap(),
+            &["pages", "pages/a.md"],
+        ),
+        (
+            |copy| fs::write(copy.join("pages/a.md"), "- one\n- more\n").unwrap(),
+            &["pages", "pages/a.md"],
+        ),
+        (
+            |copy| fs::create_dir(copy.join("journals/new")).unwrap(),
+            &["journals", "journals/new"],
+        ),
+        (
+            |copy| {
+                fs::remove_file(copy.join("assets/none.bin")).unwrap();
+                fs::create_dir(copy.join("assets/none.bin")).unwrap();
+                fs::write(copy.join("assets/none.bin/x"), "x").unwrap();
+            },
+            &["assets", "assets/none.bin", "assets/none.bin/x"],
+        ),
+        (
+            |copy| {
+                fs::rename(copy, copy.with_file_name("elsewhere")).unwrap();
+                fs::create_dir(copy).unwrap();
+                fs::write(copy.join("theirs.md"), "theirs").unwrap();
+            },
+            &["theirs.md"],
+        ),
+    ];
+    for (change, kept) in cases {
+        for killed in [false, true] {
+            let f = Fixture::new();
+            let copy = cleared_copy(&f, killed, change).expect("their file is there");
+            let left = files(&copy);
+            let names: Vec<_> = left.keys().map(|path| path.to_str().unwrap()).collect();
+            assert_eq!(names, kept, "killed: {killed}");
+            // The bytes are theirs too.
+            let again = tempfile::tempdir().unwrap();
+            let again = again.path().join("copy");
+            copy_verified(&f.root, &again).unwrap();
+            change(&again);
+            for (path, bytes) in &left {
+                let theirs = files(&again).remove(path);
+                assert_eq!(theirs.as_ref(), Some(bytes), "{}", path.display());
+            }
+            move_open_graph(&f.data, &f.slot(), 0, &f.shared, open).unwrap();
+            assert_eq!(files(&f.target()), files(&f.root));
+            assert_eq!(files(&copy), left);
+        }
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn clearing_a_half_made_copy_keeps_and_never_follows_a_link() {
+    for killed in [false, true] {
+        let f = Fixture::new();
+        let copy = cleared_copy(&f, killed, |copy| {
+            let theirs = copy.with_file_name("theirs");
+            fs::rename(copy.join("pages"), &theirs).unwrap();
+            std::os::unix::fs::symlink(&theirs, copy.join("pages")).unwrap();
+        });
+        let link = copy.unwrap().join("pages");
+        assert!(fs::symlink_metadata(link).unwrap().is_symlink());
+        assert!(f.shared.join("theirs/a.md").is_file());
+    }
+}
+
+/// Nothing foreign inside: a whole copy, one cut off within a file, whose rest
+/// has either the file's name or the name it is written under, and empty folders.
+#[test]
+fn clearing_a_half_made_copy_leaves_nothing_of_it() {
+    let cut: [fn(&Path); 4] = [
+        |_| {},
+        |copy| fs::write(copy.join("pages/a.md"), "- o").unwrap(),
+        |copy| fs::write(copy.join("pages/a.md"), "").unwrap(),
+        |copy| {
+            for (page, bytes) in [("a".to_owned(), "- o"), ("日".repeat(60), "- lo")] {
+                let page = copy.join(format!("pages/{page}.md"));
+                fs::remove_file(&page).unwrap();
+                let part = tine_files::atomic_file::temp_path(&page, 7, TempTag::New);
+                fs::write(part, bytes).unwrap();
+            }
+        },
+    ];
+    for cut in cut {
+        for killed in [false, true] {
+            let f = Fixture::new();
+            let long = format!("pages/{}.md", "日".repeat(60));
+            fs::write(f.root.join(long), "- long\n").unwrap();
+            assert_eq!(cleared_copy(&f, killed, cut), None, "killed: {killed}");
+        }
+    }
+}
+
+/// The old folder cannot be read: nothing goes, and a later open clears it.
+#[test]
+fn a_half_made_copy_stays_while_the_old_folder_cannot_be_read() {
+    let f = Fixture::new();
+    killed_at("the copy is complete", || {
+        relocate(&f.data, &f.root, &f.target())
+    });
+    let copy = hidden_in(&f.shared).pop().unwrap();
+    let before = files(&copy);
+    let away = f.data.join("away");
+    fs::rename(&f.root, &away).unwrap();
+    resume(&f.data, &f.root).unwrap();
+    assert_eq!(files(&copy), before);
+    fs::rename(&away, &f.root).unwrap();
+    resume(&f.data, &f.root).unwrap();
+    assert!(!copy.exists());
 }

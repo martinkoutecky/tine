@@ -676,7 +676,9 @@ fn every_content_mutation_has_a_reviewed_owner() {
             // after destination admission. CloneFolder::cleanup can remove only
             // that attempt's metadata and its own empty child before checkout;
             // unexpected user contents are retained. A graph move writes only
-            // its own new folder; its remove_entries deletes the folder a
+            // its own new folder; its clear_copy removes from an unfinished one
+            // only what the old folder proves was copied, and its
+            // remove_entries deletes the folder a
             // finished move left, when the user says so and only while it holds
             // nothing but what was copied. None of these owners
             // may otherwise mutate an existing graph's page files.
@@ -692,7 +694,8 @@ fn every_content_mutation_has_a_reviewed_owner() {
                 ),
                 ("src-tauri/src/graph_move.rs", "copy_file"),
                 ("src-tauri/src/graph_move.rs", "copy_verified"),
-                ("src-tauri/src/graph_move.rs", "remove_folder"),
+                ("src-tauri/src/graph_move.rs", "remove_if_empty"),
+                ("src-tauri/src/graph_move.rs", "remove_unchanged"),
                 ("src-tauri/src/graph_move.rs", "remove_entries"),
             ]
             .contains(&(key.0.as_str(), key.1.as_str())));
@@ -882,7 +885,8 @@ fn oracle_rows_cover_the_mutating_phase_list_and_exceptions_are_pinned() {
             ),
             ("src-tauri/src/graph_move.rs", "copy_file"),
             ("src-tauri/src/graph_move.rs", "copy_verified"),
-            ("src-tauri/src/graph_move.rs", "remove_folder"),
+            ("src-tauri/src/graph_move.rs", "remove_if_empty"),
+            ("src-tauri/src/graph_move.rs", "remove_unchanged"),
             ("src-tauri/src/graph_move.rs", "remove_entries"),
             ("crates/tine-store/src/store.rs", "Store::create_graph"),
         ]

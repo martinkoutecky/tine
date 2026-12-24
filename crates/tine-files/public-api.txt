@@ -99,6 +99,8 @@ pub tine_files::atomic_file::TempTag::New
 pub tine_files::atomic_file::TempTag::Private
 pub tine_files::atomic_file::TempTag::Replace
 pub tine_files::atomic_file::TempTag::Restore
+impl tine_files::atomic_file::TempTag
+pub fn tine_files::atomic_file::TempTag::is_temp_of(self, &std::ffi::os_str::OsStr, &std::path::Path) -> bool
 impl core::clone::Clone for tine_files::atomic_file::TempTag
 pub fn tine_files::atomic_file::TempTag::clone(&self) -> tine_files::atomic_file::TempTag
 impl core::cmp::Eq for tine_files::atomic_file::TempTag
