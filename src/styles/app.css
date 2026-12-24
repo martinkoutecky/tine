@@ -229,6 +229,7 @@ html[data-system-insets="native-viewport"] {
   height: 100%;
   cursor: col-resize;
   z-index: 20;
+  touch-action: none;
 }
 
 .sidebar-resizer:hover {
@@ -3444,10 +3445,16 @@ html[data-system-insets="native-viewport"] {
 .block-main.dragging {
   opacity: 0.4;
 }
-.block-main.selected,
+/* GH #995: a selected block and its children are one box from the block's left
+   edge, as in Logseq. A selected parent selects what is under it, so only the
+   topmost selected block draws. */
+.ls-block:has(> .block-main.selected),
 .sheet-cell-line.selected {
   background: var(--block-select-bg);
   border-radius: 4px;
+}
+.ls-block:has(> .block-main.selected) :is(.ls-block:has(> .block-main.selected), .sheet-cell-line.selected) {
+  background: transparent;
 }
 .bullet-container {
   -webkit-user-select: none;
@@ -8345,10 +8352,16 @@ html.tine-embed-shading-accent .embed-block {
   position: absolute;
   top: 0;
   inset-inline-start: 0;
-  width: 7px;
+  width: var(--sidebar-resizer-width);
   height: 100%;
   cursor: col-resize;
   z-index: 20;
+  touch-action: none;
+}
+/* GH #1092: a finger or pen needs a wider line to land on; the left sidebar's
+   scrollbar gutter follows the same width. */
+@media (any-pointer: coarse) {
+  :root { --sidebar-resizer-width: 14px; }
 }
 .rs-resizer:hover {
   background: color-mix(in srgb, var(--link-color) 40%, transparent);

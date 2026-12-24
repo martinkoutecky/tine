@@ -196,7 +196,9 @@
     padding-inline-end: 48px;
   }
 }
-/* A selected row has one colour, the selection's. */
+/* A selected row has one colour, the selection's: no card or reply fill covers the box (GH #995). */
+.ls-block:has(> .block-main.selected) .block-main,
+.ls-block:has(> .block-main.selected) .ls-block.comment-card { background: transparent; }
 :where(:root:not(.tine-author-marks-thread)) .ls-block.author-tinted > .block-main.selected > .block-content-wrapper { background: transparent; }
 
 /* GH #892: the thread look, switched on by one class on <html> (`tine-author-marks-thread`, which Settings >

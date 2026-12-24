@@ -54,6 +54,15 @@ export function isSinglePaneShell(): boolean {
   return touchPrimary() && !isTabletViewport();
 }
 
+/** A phone: touch-first, on a screen too small for two documents. It reads the
+ * screen, not the window, so a soft keyboard that shrinks a tablet's window does
+ * not turn it into a phone. Reactive; O(1). */
+export function isPhoneScreen(): boolean {
+  viewportTick();
+  const screen = mainWindow?.screen;
+  return touchPrimary() && !isTabletViewport(screen?.width, screen?.height);
+}
+
 /** The tab strip fits when the sidebar is docked. Reactive. */
 export function tabStripFits(): boolean {
   return !mobileDrawerMode();

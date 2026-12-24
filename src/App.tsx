@@ -4,7 +4,7 @@ import { Rich } from "./i18n/Rich";
 import type { AppPlatform, ShortcutBinding, WindowEvents } from "./interface/ipc.gen";
 import { DeepLinkGraphChoice, RightSidebar, Sidebar, TabBar, installTineLinks, tabDropHighlightsPane, tabSplitPreviewSideForPane } from "./shell/navigationViews";
 import { installShareIngest } from "./shareIngest";
-import { resizeSidebar, commitSidebarWidth } from "./sidebarSizing";
+import { dragSidebarEdge } from "./sidebarSizing";
 import { For, Match, Show, Suspense, Switch, createEffect, createMemo, createSignal, on, onCleanup, onMount, type JSX } from "solid-js";
 import { JournalsIcon } from "./components/JournalsIcon";
 import { ShareIcon, AllPages, Namespaces, InPageFind } from "./references";
@@ -79,7 +79,6 @@ import { warnIfSoftwareRendering } from "./gpu";
 import { initSmoothScroll } from "./prefs/smoothScroll";
 import { captureRenderedCommentSelection, initCommentIdentity, initCommentNamePrompt, openSelectedComment, probeGraphGit } from "./comments";
 import { MobileKeyboardToolbar, initCm6EditorSetting, preloadChosenEditor } from "./editor";
-import { rootIsRtl } from "./base/dom";
 import { dbg, recordDiagnostic, recordSessionActive } from "./debug";
 import { initDebug } from "./shell/initDebug";
 import { WindowControls, ResizeGrips, installWindowChrome, maximized } from "./components/WindowChrome";
@@ -1255,22 +1254,7 @@ export function App(): JSX.Element {
           <Show when={mobileDrawerMode() && !isPublishedExport()}>
             <button type="button" class="mobile-drawer-settings" onClick={() => { dismissDrawerAndRestore("navigation"); openSettings(); }}>{t("settings-ui-settings")}</button>
           </Show>
-          <div
-            class="sidebar-resizer"
-            onMouseDown={(e) => {
-              e.preventDefault();
-              const onMove = (ev: MouseEvent) =>
-                resizeSidebar("left", rootIsRtl() ? windowOf(ev.target as Element).innerWidth - ev.clientX : ev.clientX);
-              const onUp = () => {
-                mainWindow.removeEventListener("mousemove", onMove);
-                mainWindow.removeEventListener("mouseup", onUp);
-                commitSidebarWidth("left");
-              };
-              // The left sidebar exists only in the main window.
-              mainWindow.addEventListener("mousemove", onMove);
-              mainWindow.addEventListener("mouseup", onUp);
-            }}
-          />
+          <div class="sidebar-resizer" onPointerDown={(e) => dragSidebarEdge("left", e)} />
         </MobileDrawerPanel>
       <DrawerBackground class="main-container" blockedBy="left">
         <FailureBoundary region="Graph recovery"><RootRecoveryNotice /></FailureBoundary>

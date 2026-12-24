@@ -9,6 +9,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 ## [Unreleased]
 
 ### Fixed
+- On a tablet, the line beside a sidebar can be dragged with a finger or a pen ([#1092](https://github.com/martinkoutecky/tine/issues/1092)).
+- A right sidebar you closed stays closed at the next start, also when it still has items in it; before, it showed at the start and could slide away again ([#1123](https://github.com/martinkoutecky/tine/issues/1123)).
+- On a phone, at most three parent rows now stay at the top, the nearest ones ([#1128](https://github.com/martinkoutecky/tine/issues/1128)).
+- The zones for dropping a tab at a pane's edge are a fifth of the pane on every screen; they no longer stop at 96 pixels, which was small on large screens ([#499](https://github.com/martinkoutecky/tine/issues/499)).
+- A selected block and its children are drawn as one box, as in Logseq, instead of a separate stripe for each row ([#995](https://github.com/martinkoutecky/tine/issues/995)).
 - Static and live exports now allow 1 GiB of attachments, as query exports do, instead of 32 MiB. An export over the limit names the file that did not fit and the limit; raise it with **Export attachment size limit** in Settings → Graph, which now applies to every export started in the app, or with `--attachment-limit-mib` on the command line ([#1098](https://github.com/martinkoutecky/tine/issues/1098)).
 - On macOS, **Export to PDF** now opens the system's print dialog, where **PDF → Save as PDF** saves the file; before, the options closed and nothing happened. On every desktop system, an export that cannot reach the print dialog now says that printing failed ([discussion #1105](https://github.com/martinkoutecky/tine/discussions/1105)).
 - On a board grouped by tags, dragging or keying a card to another column no longer puts the tag into a property, date or drawer line, a code fence or a rule, and no longer turns the words after a removed tag into a property, date or task. Such a card now stays where it is and Tine says so.
