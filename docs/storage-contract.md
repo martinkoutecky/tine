@@ -46,6 +46,32 @@ window is still overwritten (the R1 window). A crash between the move and
 the exchange, or after it, leaves the displaced name in place; one before the
 move leaves the temporary under its own name.
 
+**A page save is done only when the page's file holds what Tine wrote.** After
+the file is in place the page host reads it back once and compares the bytes with
+the bytes it wrote; after the directory sync it checks that the path still holds
+that file, unchanged. Where a size or modification time moved during the read,
+another program may have written behind the bytes already read, so the file is
+read once more. Another program's version there, written in place or put there as
+a new file, ends the save as not done:
+- nothing is written over that version, and the page keeps the user's text,
+  which gets a recovery copy;
+- the next read of the file (the watcher's, or the retry's comparison) makes the
+  page an ordinary conflict between the two. Text typed meanwhile is part of the
+  user's side; a page in conflict is not saved again, so there is one question;
+- exactly the same bytes are the save, whoever wrote them last. The text the page
+  held before the save is no conflict, as at any other moment: the save runs again;
+- a write Tine makes without showing the page (a rename's linking pages, a
+  capture, a date shift) is told "not written yet". Its text waits as that page's
+  conflict, also after a restart; a rename keeps the old page until its new page
+  and linking pages are saved or their conflicts answered, then ends.
+
+Not covered: the ordinary rename's window above (Windows, and file systems
+without an exchange), where the other version is overwritten before the read back
+can see it; a version that lands after the last check, which is an ordinary
+outside change; a write in place that keeps the size within one tick of the file
+system's clock after the bytes were read; and a kill between the read back and
+the recovery copy, which is text not yet recorded, as before any save.
+
 **What an interrupted save leaves is evidence of a text, never of a page's
 state.** It can only add an offer: it never blocks a save, wins over a record
 that has its name, names, creates or removes a page. When the page host starts
@@ -601,14 +627,14 @@ read copies the backing file's times into the inode, so a pre-read witness
 failed every replacement and its retry (GH #811). A change landing during the
 read is still caught: a replacement (honest sync clients replace by rename)
 gives the path another identity than the read's handle; an in-place write
-changes the bytes read back, whose revision the watcher's own-write check
-(`watch.rs#note_own`) compares with the saved bytes' and reconciles as an
-external change; an in-place write after the bytes and before the post-read
-stamp leaves the watcher's pre-read stamp stale, so that check re-stamps and
-rehashes the file. Unit cost (I-25): one handle `fstat` per page create or
+changes the bytes read back, or, after them, the size or modification time
+between the read's own metadata and its post-read stamp, and then the bytes of a
+second read. Neither is the save's text, so the save is not done. That second
+read runs for no ordinary save where reading moves no modification time; on
+Android shared storage it runs when the reset below did not take. Unit cost (I-25): one handle `fstat` per page create or
 replace, 0 bytes, 0 files and 0 transport bytes, for 1 and 60 blocks alike
 (counted from the code: one `File::metadata` in
-`production.rs#read_published`). A missing, unreadable or changed publication
+`production_read_back.rs#read_published`). A missing, unreadable, different or changed publication
 witness returns Uncertain, retaining input risk for drafting/retry and watcher
 reconciliation. The same flush pins a replaced page's mtime: every later
 version keeps the first one's on the backing volume, and with passthrough on

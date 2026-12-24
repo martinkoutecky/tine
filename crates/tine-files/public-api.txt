@@ -307,6 +307,7 @@ impl core::marker::Copy for tine_files::storage_diag::DraftAdoptionReason
 pub enum tine_files::storage_diag::UncertainProof
 pub tine_files::storage_diag::UncertainProof::DirectorySync
 pub tine_files::storage_diag::UncertainProof::PublicationChanged(tine_files::storage_diag::StampChange)
+pub tine_files::storage_diag::UncertainProof::PublicationDiffers
 pub tine_files::storage_diag::UncertainProof::PublicationMissing
 pub tine_files::storage_diag::UncertainProof::PublicationUnread
 impl core::clone::Clone for tine_files::storage_diag::UncertainProof

@@ -30,6 +30,8 @@ mod dates;
 mod drafts_dir;
 #[path = "production_guard.rs"]
 mod guard;
+#[path = "production_read_back.rs"]
+mod read_back;
 use dates::{page_date, Date};
 pub use drafts_dir::drafts_dir_empty;
 use drafts_dir::list;
@@ -70,7 +72,9 @@ pub(super) struct ProductionIo {
     pub(super) day_proposals: BTreeMap<String, DayProposal>,
     pub(super) bound: BoundDirectory,
     drafts: PathBuf,
-    page_temps: BTreeMap<String, PreparedWrite>,
+    /// Each page's prepared file and the bytes it holds, which the
+    /// publication read must find.
+    page_temps: BTreeMap<String, (PreparedWrite, Text)>,
     draft_temps: BTreeMap<String, PreparedWrite>,
     draft_payloads: BTreeMap<String, Vec<u8>>,
     readable: BTreeMap<String, Vec<u8>>,
@@ -83,9 +87,9 @@ pub(super) struct ProductionIo {
     /// `BindingIo::take_stamp`'s stamps, per page key until taken.
     stamps: BTreeMap<String, Stamp>,
     /// Publication metadata survives watcher stamp handoff until page_finish:
-    /// the file as the publication read left it (GH #811). None means that
-    /// read could not establish an identity.
-    publications: BTreeMap<String, Option<FileStamp>>,
+    /// the file as the publication read left it (GH #811), or why that read
+    /// does not vouch for the save.
+    publications: BTreeMap<String, Result<FileStamp, UncertainProof>>,
     /// `HostIo::durable_page`: each page's file as this host's last own
     /// publication left it once its directory sync succeeded (its post-read
     /// stamp), kept past the save while the host needs it: only receivers of
@@ -553,30 +557,9 @@ fn failure(error: io::Error) -> IoFailure {
 /// store's bounded reader: a page over the I-22 parse cap is a read failure,
 /// never an allocation of its whole length (audit L6-02).
 fn read_observed(path: &Path) -> io::Result<(Vec<u8>, Option<Stamp>)> {
-    read_open(&mut fs::File::open(path)?)
-}
-
-fn read_open(input: &mut fs::File) -> io::Result<(Vec<u8>, Option<Stamp>)> {
-    let (bytes, metadata) = read_parse_open_file(input)?;
-    let stamp = Stamp::from_metadata(&metadata);
-    let rev = FileRev::from_bytes(&bytes);
-    Ok((bytes, stamp.map(|stamp| stamp.with_rev(Some(rev)))))
-}
-
-/// The publication read: [`read_observed`]'s pre-read stamp, for the
-/// watcher, and the same handle's file after the bytes, for the post-sync
-/// check (GH #811). Reading can itself move a file's times: on Android
-/// shared storage with FUSE passthrough the read copies the backing file's
-/// mtime and ctime into the inode, so only the post-read stamp still
-/// describes the file the path holds (storage contract, M3-1).
-fn read_published(path: &Path) -> io::Result<Option<(Stamp, FileStamp)>> {
-    let mut input = fs::File::open(path)?;
-    let (bytes, before) = read_open(&mut input)?;
-    #[cfg(test)]
-    if let Some(run) = PUBLICATION_READ_HOOK.take() {
-        run();
-    }
-    Ok(before.zip(FileStamp::of(&input, &bytes)))
+    let (bytes, metadata) = read_parse_open_file(&mut fs::File::open(path)?)?;
+    let stamp = read_back::observed(&bytes, &metadata);
+    Ok((bytes, stamp))
 }
 
 /// A source witness's file steps (`HostIo::source_witnessed`), on one
@@ -927,6 +910,7 @@ impl HostIo for ProductionIo {
         let target = self.page_path(page);
         self.graph_directory(target.parent().unwrap())?;
         let target = self.check_target(&target)?;
+        let written = bytes.clone();
         let bytes = bytes.as_deref().ok_or(IoFailure {
             kind: ErrorKind::Io,
             completed: false,
@@ -942,14 +926,14 @@ impl HostIo for ProductionIo {
         let records = records.iter().map(|name| self.record_date(name));
         let prepared = temp(&target, bytes, Date::After(records.max().flatten()));
         let prepared = prepared.map_err(failure)?;
-        self.page_temps.insert(page.into(), prepared);
+        self.page_temps.insert(page.into(), (prepared, written));
         Ok(())
     }
 
     fn page_publish(&mut self, page: &str, expected: Option<&[u8]>) -> IoResult<PagePublished> {
         self.before(super::io::Phase::PageRename)?;
         let path = self.page_path(page);
-        let mut prepared = self.page_temps.remove(page).ok_or(IoFailure {
+        let (mut prepared, written) = self.page_temps.remove(page).ok_or(IoFailure {
             kind: ErrorKind::Io,
             completed: false,
             operation: None,
@@ -970,19 +954,17 @@ impl HostIo for ProductionIo {
             // conflict copy beside it.
             Published::Done | Published::Kept { .. } => {}
             Published::Changed { .. } => {
-                self.page_temps.insert(page.into(), prepared);
+                self.page_temps.insert(page.into(), (prepared, written));
                 return Ok(PagePublished::Changed);
             }
         }
         // The publication read (GH #623): the bytes now at the path with
         // their handle's stamp, instead of the watcher's open and hash. A
         // failed read leaves the watcher its own stamp.
-        let stamps = self
-            .check_path(&path)
-            .ok()
-            .and_then(|_| read_published(&path).ok())
-            .flatten();
-        let (before, after) = stamps.unzip();
+        let written = written.as_deref().unwrap_or_default();
+        let read = (self.check_path(&path).ok())
+            .and_then(|_| read_back::read_published(&path, written).ok());
+        let (before, after) = read.unwrap_or((None, Err(UncertainProof::PublicationUnread)));
         self.stamp(page, before);
         self.publications.insert(page.into(), after);
         Ok(PagePublished::Done)
@@ -1006,33 +988,12 @@ impl HostIo for ProductionIo {
                     // stamp (GH #811). The pre-read one is not compared: on a
                     // WSL folder the first read of a just renamed file moves
                     // its creation time, a part of the stamp (GH #1033).
-                    // The toast names the failed check (GH #811: it named
-                    // no step, as this failure has no OS error).
-                    let checked = published
-                        .as_ref()
-                        .ok_or(UncertainProof::PublicationUnread)
+                    let checked = (published.as_ref().map_err(|proof| *proof))
                         .and_then(|after| after.still_at(&path));
-                    let Err(proof) = checked else {
-                        return Ok(witness);
+                    return match checked {
+                        Ok(()) => Ok(witness),
+                        Err(proof) => Err((read_back::failed_check(proof), proof)),
                     };
-                    let operation = match proof {
-                        UncertainProof::PublicationUnread => {
-                            "publication check: no stamp after rename"
-                        }
-                        UncertainProof::PublicationMissing => {
-                            "publication check: no file after directory sync"
-                        }
-                        _ => "publication check: changed before directory sync",
-                    };
-                    return Err((
-                        IoFailure {
-                            kind: ErrorKind::Io,
-                            completed: true,
-                            operation: Some(operation),
-                            os_error: None,
-                        },
-                        proof,
-                    ));
                 }
                 Ok(witness)
             });
@@ -1040,7 +1001,7 @@ impl HostIo for ProductionIo {
             Ok(witness) => {
                 self.creation_rules.remove(page);
                 self.day_proposals.remove(page);
-                if let Some(Some(after)) = self.publications.get(page) {
+                if let Some(Ok(after)) = self.publications.get(page) {
                     self.durable_pages.insert(page.into(), after.clone());
                 }
                 Ok(witness)
