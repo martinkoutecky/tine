@@ -1,0 +1,392 @@
+// A step dropped from the history (its page changed outside, was closed, renamed or deleted) takes with it
+// every older step that rests on it. Otherwise the older step puts back a page as if the dropped one had not
+// happened, and a block moved between pages ends on neither page or on both.
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { backend } from "../interface/backend";
+import { copyBlockOutline } from "../actions/clipboard";
+import {
+  buildClipboardPayload, carryUnfinished, clearClipboardPayload, cycleTasks, deleteBlock, deletePage, deleteRoots, ensurePageLoaded,
+  evictIfNeeded, flushAll, indentBlock, insertSiblingAfterSubtree, installHistoryRouteContextAdapter, loadFeed, loadedPage,
+  moveBlockFeed, moveBlocksRelative, moveDayBlocks, moveRoots, outdentBlock, pasteClipboardPayload, peekClipboardPayload,
+  pinPageNearViewport, redo, resetStore, retireFeedPages, setBlockProperty, setHeadings, setRaw, toggleUndoRedoMode, undo, undoTopTag, withUndoUnit,
+} from "./index";
+import { historyPageOnlyMode, invalidateUndoForPage } from "./history";
+import { forgetPage, installPageIdentityNavigation, rekeyPageIdentityByPath, reloadPageIfStillSafe } from "./workingSet";
+import { setCollapsedTrees } from "./edits/properties";
+import { journalFeedDestination } from "./dayDestination";
+import { captureBinding } from "../binding";
+import { endEdit } from "./editorController";
+import { doc, setDoc } from "./model";
+import { pageToDto } from "./convert";
+import { initParser } from "../text/parse";
+import { setGraphMeta } from "../graphSession";
+import { setToasts, toasts } from "../toasts";
+import { bindTestHost } from "./host/wiring.test.support";
+import { transferInProgress, unsettledPages } from "./host/wiring";
+import { installDiskHost } from "../diskHost.test.support";
+import type { BlockDto, PageDto } from "../types";
+
+type File = PageDto & { id: string; rev: string };
+const NAMES = ["A", "B", "C", "D"];
+let serial = 0, rev = 0, route = "A";
+let files: Map<string, File>;
+let changedOutside: (key: string) => void;
+let unpin: (() => void)[] = [];
+/** The page `leave` lets go; every other one stays loaded. */
+let leaving = "";
+
+const block = (raw: string, children: BlockDto[] = []): BlockDto => ({ id: `k${++serial}`, raw, collapsed: false, children });
+const page = (name: string, blocks: BlockDto[]): File => ({
+  id: `journals/${name}.md`, rev: `r${++rev}`, name, title: name, kind: "journal", day: 20261201 + NAMES.indexOf(name),
+  pre_block: null, blocks, format: "md",
+} as unknown as File);
+
+/** Each block of the page, indented by its depth: what the window shows, or the file of a page that is not loaded. */
+function shown(name: string): string[] {
+  const lines: string[] = [];
+  const walk = (blocks: readonly BlockDto[], depth: number) => {
+    for (const each of blocks) { lines.push("  ".repeat(depth) + each.raw.split("\n")[0]); walk(each.children, depth + 1); }
+  };
+  walk((loadedPage(name) ? pageToDto(name)! : files.get(name)!).blocks, 0);
+  return lines;
+}
+const all = () => Object.fromEntries([...files.keys()].map((name) => [name, shown(name)]));
+/** The key of the block whose text starts with `label`. */
+const key = (label: string) => Object.values(doc.byId).find((node) => node.raw.split(/\s/).includes(label))!.id;
+const pagesOf = (label: string) => Object.entries(all()).flatMap(([name, lines]) => lines.filter((line) => line.split(/\s/).includes(label)).map(() => name));
+
+async function saved(): Promise<void> {
+  await transferred();
+  expect(await flushAll()).toBe(true);
+}
+/** Another program writes `name`'s file; the window takes it. The blocks get new keys, or keep theirs. */
+async function outside(name: string, line = "outside", keepKeys = false, change?: (blocks: BlockDto[]) => BlockDto[]): Promise<void> {
+  await saved();
+  const again = (each: BlockDto): BlockDto => ({ ...each, id: keepKeys ? each.id : `k${++serial}`, children: each.children.map(again) });
+  const now = files.get(name)!.blocks.map(again);
+  const next = { ...files.get(name)!, rev: `r${++rev}`, blocks: change ? change(now) : [...now, block(line)] };
+  files.set(name, next);
+  if (!loadedPage(name)) return;
+  const taken = () => pageToDto(name)!.blocks.map((each) => each.raw).join("\n") === next.blocks.map((each) => each.raw).join("\n");
+  changedOutside(next.id);
+  if (!taken()) reloadPageIfStillSafe(name, structuredClone(next));
+  expect(taken()).toBe(true);
+}
+/** `name` leaves memory, as the oldest page over the working set's cap does. */
+async function leave(name: string): Promise<void> {
+  await saved();
+  for (let i = 0; i < 80; i++) if (!loadedPage(`Filler ${i}`)) ensurePageLoaded({ ...page("A", [block("x")]), id: `pages/Filler ${i}.md`, name: `Filler ${i}`, title: `Filler ${i}`, kind: "page", day: undefined } as never);
+  setDoc("feed", doc.feed.filter((each) => each !== name)); // a day in the feed never leaves this way
+  endEdit("external-reload"); // nor does the page being edited
+  await vi.waitFor(() => expect(unsettledPages()).not.toContain(name));
+  leaving = name;
+  evictIfNeeded();
+  leaving = "";
+  expect(loadedPage(name)).toBeUndefined();
+}
+const open = (name: string) => { if (!loadedPage(name)) expect(ensurePageLoaded(structuredClone(files.get(name)!))).toBeNull(); };
+const transferred = () => vi.waitFor(() => expect(transferInProgress()).toBe(false));
+async function move(label: string, after: string): Promise<boolean> {
+  const moved = await moveBlocksRelative([key(label)], key(after), "after");
+  await transferred(); // nothing is edited or undone meanwhile
+  return moved;
+}
+async function cutPaste(label: string, after: string): Promise<void> {
+  await copyBlockOutline("cut", `- ${label}`, buildClipboardPayload([key(label)])!);
+  deleteBlock(key(label));
+  await pasteClipboardPayload(key(after), peekClipboardPayload()!);
+  expect(pagesOf(label)).toHaveLength(1);
+}
+const DISCARDED = "Undo history for this page was discarded: the page was reloaded since those edits";
+const told = () => toasts().some((toast) => toast.message === DISCARDED);
+
+/** Press Undo, then Redo, far more often than there are steps, on each page in turn; `check` after each press. */
+async function pressAll(check: () => void): Promise<void> {
+  for (const press of [undo, redo, undo]) for (let i = 0; i < 16; i++) {
+    route = NAMES[i % 4];
+    press();
+    await transferred();
+    check();
+  }
+}
+
+beforeAll(() => initParser());
+async function start(): Promise<void> {
+  serial = 0; route = "A"; leaving = "";
+  setToasts([]);
+  vi.spyOn(backend(), "writeRich").mockResolvedValue();
+  vi.spyOn(backend(), "resolveBlocks").mockImplementation(async (ids) => ids.map(() => null));
+  installHistoryRouteContextAdapter({
+    capture: () => ({ paneId: "main", page: route, route: { kind: "page", name: route } }), restore: () => true,
+  });
+  files = new Map(NAMES.map((name) => {
+    const a = name.toLowerCase();
+    return [name, page(name, [block(`TODO ${a}1`, [block(`${a}5`)]), block(`${a}2`), block(`${a}3`), block(`${a}4`)])];
+  }));
+  loadFeed([...files.values()].map((file) => structuredClone(file)));
+  setGraphMeta({ root: "/graph" } as never);
+  installDiskHost(await bindTestHost(), {
+    read: (path) => [...files.values()].find((file) => file.id === path) ?? null,
+    write: (path, dto) => {
+      const file = [...files.values()].find((each) => each.id === path);
+      if (file) files.set(file.name, { ...file, ...structuredClone(dto), id: path, rev: `r${++rev}` });
+      return `r${rev}`;
+    },
+  }, { outside: (changed) => { changedOutside = changed; } });
+  unpin = [...NAMES, ...Array.from({ length: 80 }, (_, i) => `Filler ${i}`)].map((name) => pinPageNearViewport(() => name === leaving ? null : name));
+}
+function stop(): void {
+  unpin.forEach((release) => release());
+  if (historyPageOnlyMode()) toggleUndoRedoMode();
+  installHistoryRouteContextAdapter({ capture: () => null, restore: () => false });
+  clearClipboardPayload();
+  resetStore();
+  setGraphMeta(null);
+  setToasts([]);
+  vi.restoreAllMocks();
+}
+beforeEach(start);
+afterEach(stop);
+
+describe.each([["global", false], ["page only", true]] as const)("Undo and Redo, %s", (_mode, pageOnly) => {
+  beforeEach(() => { if (pageOnly) toggleUndoRedoMode(); });
+
+  it.each([true, false])("a moved block is not lost when the page it left changes outside (keys kept: %s)", async (keep) => {
+    indentBlock(key("b2"), 0);
+    await move("a2", "b4");
+    await outside("A", "outside", keep);
+    await pressAll(() => {
+      expect(pagesOf("a2")).toEqual(["B"]);
+      expect(pagesOf("outside")).toEqual(["A"]);
+      expect(shown("B")).toEqual(["TODO b1", "  b5", "  b2", "b3", "b4", "a2"]);
+    });
+    expect(told()).toBe(true);
+  });
+
+  it.each(["changes outside", "leaves memory"])("a moved block is not doubled when the page it went to %s", async (how) => {
+    indentBlock(key("a4"), 0);
+    setRaw(key("a1"), "a1 typed");
+    await move("a2", "b4");
+    if (how === "changes outside") await outside("B"); else { await leave("B"); open("B"); }
+    const before = all();
+    await pressAll(() => expect(all()).toEqual(before));
+    expect(told()).toBe(true);
+  });
+
+  it.each([1, 2])("a chain of moves goes as a whole (%i more)", async (more) => {
+    indentBlock(key("a4"), 0);
+    await move("a2", "c4");
+    if (more === 2) await move("c1", "d4");
+    await move("b2", more === 2 ? "d1" : "c1");
+    await outside("B");
+    const before = all();
+    await pressAll(() => expect(all()).toEqual(before));
+  });
+
+  it("the same for Redo: a step undone after the dropped one does not double the block", async () => {
+    await move("a2", "b4");
+    indentBlock(key("b3"), 0);
+    route = "B";
+    undo(); undo();
+    expect(pagesOf("a2")).toEqual(["A"]);
+    await outside("A");
+    const before = all();
+    await pressAll(() => expect(all()).toEqual(before));
+    expect(told()).toBe(true);
+  });
+
+  it("the same for Redo over a chain", async () => {
+    await move("a2", "b4");
+    await move("b2", "c4");
+    indentBlock(key("c3"), 0);
+    for (const name of ["C", "C", "B"]) { route = name; undo(); await transferred(); }
+    expect(all()).toEqual({ A: ["TODO a1", "  a5", "a2", "a3", "a4"], B: ["TODO b1", "  b5", "b2", "b3", "b4"], C: ["TODO c1", "  c5", "c2", "c3", "c4"], D: ["TODO d1", "  d5", "d2", "d3", "d4"] });
+    await outside("A");
+    const before = all();
+    await pressAll(() => expect(all()).toEqual(before));
+  });
+
+  /** Every step that covers several pages; it changes A and B. */
+  const steps: Record<string, () => unknown> = {
+    "move a block": () => move("a2", "b4"),
+    "move a selection": () => moveBlocksRelative([key("a2"), key("a3")], key("b1"), "child"),
+    "move a block to the next day": () => moveBlockFeed(key("a4"), 1),
+    "move a selection to the next day": () => moveRoots(captureBinding(), [key("a3"), key("a4")], 1),
+    "nudge a selection over two days": () => moveRoots(captureBinding(), [key("a3"), key("b3")], -1),
+    "carry unfinished tasks": () => carryUnfinished(journalFeedDestination(files.get("B") as never)!, [journalFeedDestination(files.get("A") as never)!], false, null).persisted,
+    "move a day's notes": () => moveDayBlocks("A", "B", "stub").persisted,
+    "cut and paste": () => cutPaste("a2", "b4"),
+    "delete a selection": () => deleteRoots([key("a2"), key("b2")]),
+    "cycle tasks": () => cycleTasks([key("a2"), key("b2")]),
+    "set headings": () => setHeadings([key("a2"), key("b2")], 2),
+    "set a property": () => setBlockProperty([key("a2"), key("b2")], "color", "red"),
+    "fold": () => setCollapsedTrees([key("a1"), key("b1")], true),
+    "a unit of edits (replace, table fields, menu)": () => withUndoUnit("find-replace", ["A", "B"], () => { setRaw(key("a2"), "a2 new"); setRaw(key("b2"), "b2 new"); return true; }),
+  };
+  it.each(Object.keys(steps).flatMap((kind) => [[kind, "A"], [kind, "B"]]))("%s: nothing older goes back when %s changes outside", async (kind, changed) => {
+    indentBlock(key("a4"), 0);
+    outdentBlock(key("a4"), 0);
+    setRaw(key("b1"), "TODO b1 typed");
+    indentBlock(key("b4"), 0);
+    outdentBlock(key("b4"), 0);
+    const without = all();
+    const raws = () => NAMES.map((name) => JSON.stringify(pageToDto(name)!.blocks, (field, value) => field === "id" ? undefined : value));
+    const rawsWithout = raws();
+    await steps[kind]();
+    await saved();
+    expect(raws()).not.toEqual(rawsWithout);
+    expect(Object.keys(without)).toEqual(NAMES);
+    await outside(changed);
+    const before = raws();
+    await pressAll(() => expect(raws()).toEqual(before));
+  });
+
+  /** Every other way a step is dropped. The moved block stays where the move put it. */
+  const drops: Record<string, () => unknown> = {
+    "deleted": async () => { expect(await deletePage("A", "journal", "journals/A.md")).toBe(true); files.delete("A"); },
+    "forgotten": () => forgetPage("A"),
+    "renamed": () => {
+      installPageIdentityNavigation(() => {});
+      expect(rekeyPageIdentityByPath("journals/A.md", "A2")).toBe(true);
+      files.set("A2", { ...files.get("A")!, name: "A2" }); files.delete("A");
+    },
+    "rewritten by a rename elsewhere": () => invalidateUndoForPage("A"),
+    "closed": () => leave("A"),
+    "closed and opened again": async () => { await leave("A"); open("A"); },
+    "closed, changed and opened again": async () => { await leave("A"); await outside("A"); open("A"); },
+  };
+  it.each(Object.keys(drops).flatMap((how) => [[how, "move"], [how, "cut and paste"]]))("the page a block left is %s, after a %s", async (how, kind) => {
+    indentBlock(key("b2"), 0);
+    await (kind === "move" ? move : cutPaste)("a2", "b4");
+    await saved();
+    await drops[how]();
+    const before = all();
+    await pressAll(() => expect(all()).toEqual(before));
+    expect(told()).toBe(true);
+  });
+
+  it("a cut whose paste was undone comes back by Redo after the cut's page changes", async () => {
+    await cutPaste("a2", "b4");
+    route = "B";
+    undo();
+    expect(pagesOf("a2")).toEqual([]);
+    await outside("A");
+    redo();
+    expect(pagesOf("a2")).toEqual(["B"]);
+  });
+
+  it("steps on pages no dropped step touched stay, and so do newer ones", async () => {
+    setRaw(key("c1"), "c1 typed");
+    setRaw(key("d1"), "d1 typed");
+    await move("a2", "b4");
+    setRaw(key("b1"), "b1 typed");
+    await outside("A");
+    for (const name of ["B", "D", "C"]) { route = name; expect(undo()).toBe(true); }
+    expect([shown("B")[0], shown("C")[0], shown("D")[0]]).toEqual(["TODO b1", "TODO c1", "TODO d1"]);
+    expect(pagesOf("a2")).toEqual(["B"]);
+    expect(told()).toBe(false);
+    route = "B";
+    expect(undo()).toBe(false);
+    expect(told()).toBe(true);
+  });
+
+  it("an empty history that lost nothing says nothing", () => {
+    expect(undo()).toBe(false);
+    redo();
+    setRaw(key("a1"), "a1 typed");
+    undo(); undo();
+    expect(toasts()).toEqual([]);
+  });
+});
+
+it("retiring a day of the feed drops its steps with the older ones they rest on", async () => {
+  indentBlock(key("b2"), 0);
+  await move("a2", "b4");
+  await saved();
+  unpin.forEach((release) => release());
+  const extra = Array.from({ length: 10 }, (_, i) => ({ ...page("A", [block("x")]), id: `journals/E${i}.md`, name: `E${i}`, title: `E${i}`, day: 20260101 + i }) as never);
+  loadFeed([...NAMES.map((name) => structuredClone(files.get(name)!)), ...extra]);
+  expect(retireFeedPages(["A"])).toEqual(["A"]);
+  const before = all();
+  await pressAll(() => expect(all()).toEqual(before));
+});
+
+/** Random histories. Every block has a label of its own; a copy never arises here. */
+const SEEDS = 24, STEPS = 28;
+const random = (seed: number) => () => { // mulberry32
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+it("random edits, moves, saves, outside changes, closings, undos and redos leave each block on one page", async () => {
+  const count = { undo: 0, redo: 0, told: 0, moved: 0 };
+  for (let seed = 1; seed <= SEEDS; seed++) {
+    if (seed > 1) { stop(); await start(); }
+    const next = random(seed), below = (n: number) => Math.floor(next() * n), log: string[] = [];
+    if (seed % 3 === 0) toggleUndoRedoMode();
+    const names = NAMES.slice(0, 3);
+    const labels = () => names.flatMap((name) => shown(name)).map((line) => line.trim().split(" ").find((word) => word !== "TODO")!).filter(Boolean);
+    const excused = new Set<string>(); // deleted by the user or removed outside
+    const cut = new Set<string>(); // on no page between the cut's step and the paste's
+    const remade = new Set<string>(); // brought back by Redo, whose steps have no tag
+    let made = 0;
+    for (let step = 0; step < STEPS; step++) {
+      route = names[below(3)];
+      names.forEach(open);
+      const live = labels(), some = () => live[below(live.length)], label = some(), other = some();
+      const before = new Set(live), dice = below(20);
+      const at = `seed ${seed}: ${log.join("; ")}`;
+      if (dice < 2) { log.push(`type ${label}`); setRaw(key(label), `${doc.byId[key(label)].raw} t${step}`); }
+      else if (dice < 3) { log.push(`indent ${label}`); indentBlock(key(label), 0); }
+      else if (dice < 4) { log.push(`outdent ${label}`); outdentBlock(key(label), 0); }
+      else if (dice < 5) {
+        const fresh = `n${++made}`;
+        log.push(`make ${fresh} after ${label}`);
+        const id = key(label);
+        withUndoUnit(`make ${fresh}`, [doc.byId[id].page], () => { setRaw(insertSiblingAfterSubtree(id, () => {})!, fresh); return true; });
+      }
+      else if (dice < 6) {
+        log.push(`delete ${label}`);
+        deleteBlock(key(label));
+        for (const gone of before) if (!labels().includes(gone)) excused.add(gone);
+      }
+      else if (dice < 7) {
+        log.push(`cut ${label}, paste after ${other}`);
+        const id = key(label);
+        await copyBlockOutline("cut", label, buildClipboardPayload([id])!);
+        deleteBlock(id);
+        for (const gone of before) if (!labels().includes(gone)) cut.add(gone);
+        const target = labels().includes(other) ? other : names.map(shown).find((lines) => lines.length)?.[0].trim().split(" ").pop();
+        if (target) await pasteClipboardPayload(key(target), peekClipboardPayload()!);
+        for (const gone of cut) if (!labels().includes(gone)) excused.add(gone);
+      }
+      else if (dice < 10) { log.push(`move ${label} after ${other}`); if (await move(label, other)) count.moved++; }
+      else if (dice < 11) { const name = names[below(3)]; log.push(`outside ${name}`); await outside(name, `o${++made}`, next() < 0.5); }
+      else if (dice < 12) {
+        const name = names[below(3)];
+        log.push(`outside removes from ${name}`);
+        await saved();
+        await outside(name, "", next() < 0.5, (blocks) => blocks.slice(1));
+        for (const gone of before) if (!labels().includes(gone)) excused.add(gone);
+      }
+      else if (dice < 13) { const name = names[below(3)]; log.push(`close ${name}`); await leave(name); }
+      else if (dice < 14) { log.push("save"); await saved(); }
+      else {
+        const back = dice < 18, tag = back ? undoTopTag() : null;
+        log.push(back ? `undo on ${route}` : `redo on ${route}`);
+        setToasts([]);
+        if (back) undo(); else redo();
+        if (told()) count.told++;
+        count[back ? "undo" : "redo"]++;
+        await transferred();
+        const now = labels();
+        if (!back) for (const each of now) if (!before.has(each)) remade.add(each);
+        for (const gone of before) if (!now.includes(gone)) expect(tag === `make ${gone}` || back && tag === null && remade.has(gone) || cut.has(gone) && (!back || tag === "clipboard-paste") || excused.has(gone), `${gone} is lost. ${at}; ${log.at(-1)}`).toBe(true);
+      }
+      const now = labels();
+      expect(now.filter((each, i) => now.indexOf(each) !== i), `doubled. ${at}; ${log.at(-1)}`).toEqual([]);
+    }
+  }
+  expect(Math.min(count.undo, count.redo, count.moved, count.told), JSON.stringify(count)).toBeGreaterThan(SEEDS / 4);
+});

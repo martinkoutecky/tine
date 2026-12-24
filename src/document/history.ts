@@ -3,6 +3,7 @@ import { FeedPage, Node, doc, documentWriteCount, editPages, loadedPage, setDoc,
 import { capturePages, markDirty as addDirty, persistTransfer, transferInProgress } from "./host/wiring";
 import { pageInstanceGeneration, pageInstanceGenerations } from "./instance";
 import { sidebar } from "./sidebar";
+import { clearOnBindingInvalidated } from "../binding";
 import { type HistoryEditorContext, captureHistoryEditorContext, editingId, admitExit, prepareEditEntry, restoreHistoryEditorContext } from "./editorController";
 import { unwrap } from "solid-js/store";
 import { batch, createSignal, untrack } from "solid-js";
@@ -10,7 +11,7 @@ import { purgePageNodes } from "./convert";
 import { notifyDocumentChange } from "./changeNotice";
 import { pageWritable } from "./edits/properties";
 import { graphRewriteFrozen } from "./graphRewriteState";
-import { pushToast } from "../toasts";
+import { pushToast, pushToastUnique } from "../toasts";
 import { applyOutlineChange, outlineChange } from "./kernel";
 
 // ---------------------------------------------------------------------------
@@ -32,6 +33,8 @@ interface SnapEntry {
   instances: Record<string, number>;
   /** Identity-bearing clipboard paste whose redo must fail on a live conflict. */
   preservedIds?: string[];
+  /** Shared by a cut and the paste that took its blocks: together they are one move (`pairWithCut`). */
+  move?: object;
   /** The `pushUndo` tag, so a caller can ask whether Undo would take back ITS change. */
   tag?: string;
 }
@@ -55,6 +58,9 @@ type UndoEntry = SnapEntry | RawEntry;
 const tagOf = (entry: UndoEntry | undefined): string | null => (entry && "tag" in entry ? entry.tag ?? null : null);
 const undoStack: UndoEntry[] = [];
 let redoStack: UndoEntry[] = [];
+/** The pages whose steps were discarded from each stack, so that a press that finds none can say why. */
+const undoDiscarded = new Set<string>(), redoDiscarded = new Set<string>();
+clearOnBindingInvalidated(() => { undoDiscarded.clear(); redoDiscarded.clear(); });
 let lastUndoTag: string | null = null;
 let undoSuppressionDepth = 0;
 let replaying = false;
@@ -162,21 +168,37 @@ function historyIndex(stack: UndoEntry[]): number {
   return -1;
 }
 
-/** Drop undo/redo entries that reference `name`. Called when a page's on-disk
+/** Drop undo/redo entries that reference `name`, and those that rest on one of
+ *  them (`dropSteps`). Called when a page's on-disk
  *  content is reloaded under us (external edit → new baseRev) or the page is
  *  forgotten/deleted: a snapshot taken before that reload is stale, and replaying
  *  it would mark the page dirty and let autosave overwrite the external version —
- *  or, for a forgotten/deleted page, resurrect the file. We drop the whole entry
- *  (not just the page's slice) because a snap can't be partially applied; this can
- *  cost an unrelated co-snapshotted page its undo step, which is the safe tradeoff
- *  (lose an undo vs. clobber a file). */
+ *  or, for a forgotten/deleted page, resurrect the file. */
 export function invalidateUndoForPage(name: string) {
-  for (let i = undoStack.length - 1; i >= 0; i--) {
-    if (entryTouchesPage(undoStack[i], name)) undoStack.splice(i, 1);
-  }
-  redoStack = redoStack.filter((e) => !entryTouchesPage(e, name));
+  dropSteps(undoStack, undoStack.length - 1, [name], undoDiscarded);
+  dropSteps(redoStack, redoStack.length - 1, [name], redoDiscarded);
   lastUndoTag = null; // don't coalesce a later edit onto a now-dropped entry
   bumpHistory();
+}
+
+/** The steps of `stack` that go only together with `e`: itself, and the other half of its cut and paste. */
+const together = (e: UndoEntry, stack: readonly UndoEntry[]): UndoEntry[] =>
+  e.kind === "snap" && e.move ? stack.filter((other) => other.kind === "snap" && other.move === e.move) : [e];
+
+/** From `stack[from]` down, drop each step that touches `pages` or a page of a
+ *  step dropped on the way. A step restores its pages whole, as they were before
+ *  every step above it: with one of those gone it would take back what that step
+ *  did to a page they share, and leave its other pages, so a moved block would be
+ *  on no page or on two. A step is never applied to some of its pages only.
+ *  O(steps), and for each half of a cut and paste O(steps) more. */
+function dropSteps(stack: UndoEntry[], from: number, pages: readonly string[], discarded: Set<string>): void {
+  const touched = new Set(pages);
+  for (let i = from; i >= 0; i--) {
+    const steps = together(stack[i], stack);
+    if (!steps.some((e) => [...touched].some((name) => entryTouchesPage(e, name)))) continue;
+    for (const e of steps) for (const name of e.kind === "raw" ? [e.page] : e.dirty) { touched.add(name); discarded.add(name); }
+    stack.splice(i, 1);
+  }
 }
 
 /** Before installing a reshape of our own submission, make the first inverse
@@ -236,13 +258,6 @@ function heldElsewhere(e: UndoEntry): string | null {
 function waitsFor(e: UndoEntry, newer: readonly UndoEntry[], elsewhere: string | null): string | null {
   return newer.flatMap((later) => later.kind === "raw" ? [later.page] : later.dirty)
     .find((page) => page === elsewhere || entryTouchesPage(e, page)) ?? null;
-}
-
-/** Drop the popped stale entry's page histories and say so: silence would read
- *  as "undo did nothing", which is how this class of bug hides. */
-function discardStaleHistory(stale: readonly string[]): void {
-  for (const name of stale) invalidateUndoForPage(name);
-  pushToast(msg("history-undo-history-for-this-page-was-discarded-the"), "info");
 }
 
 // Hand-rolled clones — Node/FeedPage are flat (primitives + a string[]), so a
@@ -311,8 +326,21 @@ function recordUndo(entry: UndoEntry, tag: string) {
   undoStack.push(entry);
   if (undoStack.length > 200) undoStack.shift();
   redoStack = [];
+  redoDiscarded.clear();
   lastUndoTag = tag;
   bumpHistory();
+}
+
+/** The step just recorded pasted the block `key` of a cut: with the cut's step it moves blocks between pages.
+ *  O(steps). */
+export function pairWithCut(key: string): void {
+  const paste = undoStack[undoStack.length - 1];
+  for (let i = undoStack.length - 2; i >= 0; i--) {
+    const cut = undoStack[i];
+    if (cut.kind !== "snap" || !Object.hasOwn(cut.nodes, key)) continue;
+    if (paste.kind === "snap") paste.move = cut.move = {};
+    return;
+  }
 }
 
 export function captureTransferRollback(pages: string[]): () => void {
@@ -399,6 +427,7 @@ function applyEntry(e: UndoEntry): UndoEntry {
   }
   // Capture the CURRENT state of the same page scope as the inverse (for redo).
   const inverse = snapEntry(e.pages, e.preservedIds);
+  if (e.move) inverse.move = e.move;
   if (e.pages === null) {
     // Whole-working-set snapshot (fallback): replace byId + pages wholesale so the
     // store is always internally consistent. (A page loaded AFTER the snapshot is
@@ -454,7 +483,7 @@ export function withUndoUnit<T>(tag: string, pages: string[], fn: () => T): T | 
   if (undoSuppressionDepth > 0) return fn();
 
   const undoBefore = undoStack.slice();
-  const redoBefore = redoStack.slice();
+  const redoBefore = redoStack.slice(), redoDiscardedBefore = [...redoDiscarded];
   const tagBefore = lastUndoTag;
   const writesBefore = documentWriteCount();
   pushUndo(tag, pages);
@@ -468,6 +497,7 @@ export function withUndoUnit<T>(tag: string, pages: string[], fn: () => T): T | 
     undoStack.length = 0;
     undoStack.push(...undoBefore);
     redoStack = redoBefore;
+    for (const page of redoDiscardedBefore) redoDiscarded.add(page);
     lastUndoTag = tagBefore;
     bumpHistory();
   };
@@ -499,7 +529,8 @@ function transferOrder(entry: UndoEntry, inverse: UndoEntry): (readonly [string,
  *  schedule affected pages for save. O(blocks of those pages). Returns false if
  *  empty, a graph rewrite is frozen, or the entry was recorded against a page
  *  instance that is gone (evicted, reloaded, rebound, forgotten): that page's
- *  history is then dropped with an info toast instead of replayed (GH #305). */
+ *  history is then dropped with an info toast instead of replayed (GH #305).
+ *  The same toast answers a press that finds no step because they were dropped. */
 export function undo(): boolean { return replay("undo"); }
 
 /** Reapply the next edit unless its preserved identities now conflict. */
@@ -509,9 +540,15 @@ function replay(direction: "undo" | "redo"): boolean {
   // A transfer in progress holds its pages' host text apart from the display.
   if (graphRewriteFrozen() || transferInProgress()) return false;
   const currentStack = () => (direction === "undo" ? undoStack : redoStack);
+  const discarded = () => (direction === "undo" ? undoDiscarded : redoDiscarded);
+  const tellDiscarded = () => pushToastUnique(msg("history-undo-history-for-this-page-was-discarded-the"), "info");
   const initialStack = currentStack();
   const i = historyIndex(initialStack);
-  if (i < 0) return false;
+  if (i < 0) {
+    const page = pageOnlyHistoryMode ? activeHistoryPage() : null;
+    if (page ? discarded().has(page) : discarded().size) tellDiscarded();
+    return false;
+  }
   const chosen = initialStack[i];
   const rev = untrack(historyRev);
   const exit = admitExit(direction);
@@ -519,14 +556,22 @@ function replay(direction: "undo" | "redo"): boolean {
   if (chosen.context.editor && prepareEditEntry() !== "same") return false;
   const stack = currentStack();
   if (untrack(historyRev) !== rev || stack[i] !== chosen || historyIndex(stack) !== i) return false;
-  let stale = staleInstances(chosen);
+  const steps = together(chosen, stack);
+  let stale = steps.flatMap(staleInstances);
   if (!stale.length) {
     const elsewhere = heldElsewhere(chosen), page = waitsFor(chosen, stack.slice(i + 1), elsewhere);
     if (page !== null) { pushToast(msg("history-newer-step-on-another-page", { page, direction }), "info"); return false; }
     if (elsewhere !== null) stale = Object.keys(chosen.instances);
   }
+  // Silence would read as "undo did nothing", which is how this class of bug hides.
+  if (stale.length) {
+    dropSteps(stack, Math.max(...steps.map((e) => stack.indexOf(e))), stale, discarded());
+    lastUndoTag = null;
+    bumpHistory();
+    tellDiscarded();
+    return false;
+  }
   const entry = i === stack.length - 1 ? stack.pop()! : stack.splice(i, 1)[0];
-  if (stale.length) { discardStaleHistory(stale); return false; }
   if (direction === "redo" && entry.preservedIds && hasLoadedIdentityCollision(entry.preservedIds)) {
     // The selected prerequisite is already popped. A later redo snapshot cannot
     // remain valid without it, including in page-only mode where the tagged
