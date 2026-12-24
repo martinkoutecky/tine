@@ -312,10 +312,15 @@ fn gh1090_a_conflict_ends_exactly_when_keep_mine_would_leave_the_file() {
 /// ordinary save in that layout.
 #[test]
 fn gh1090_typing_across_the_ending_saves_in_the_files_layout() {
+    // The two files another program delivers differ in length: `deliver` gives
+    // both one modification time, and on a Windows disk (measured on `C:`) a
+    // file delivered through the same temporary name within seconds also has
+    // the earlier one's creation time, so a look can miss it. No text is lost
+    // then: `keep_mine_after_a_missed_delivery_overwrites_nothing`.
     let (live, key, mut draft) = conflict_with(
         "pages/a.md",
         "- base\n- parent\n\t- child\n",
-        "- theirs\n- parent\n\t- child\n",
+        "- other\n- parent\n\t- child\n",
         false,
     );
     let (_, conflict, version) = held(&live, &key);
@@ -337,6 +342,21 @@ fn gh1090_typing_across_the_ending_saves_in_the_files_layout() {
     assert_eq!(held(&live, &key).0, typed_on);
     assert!(!held(&live, &key).1);
     assert_eq!(live.disk(&key), typed_on);
+}
+
+/// The host shows a conflict with one file, and misses another of the same size
+/// and time that took its place: Keep mine, answered about the first, does not
+/// overwrite the second.
+#[test]
+fn keep_mine_after_a_missed_delivery_overwrites_nothing() {
+    let (live, key, draft) = conflict_with("pages/a.md", "- base\n", "- theirs\n", false);
+    let (_, conflict, version) = held(&live, &key);
+    assert!(conflict);
+    deliver(&live, &key, b"- newest\n");
+    send(&live, &key, &draft, version, Some(&token("- theirs\n")));
+    let (text, conflict, _) = held(&live, &key);
+    assert_eq!((text.as_str(), conflict), ("- typed\n", true));
+    assert_eq!(live.disk(&key), "- newest\n");
 }
 
 /// GH #1090: while a conflict stands the draft stays through any number of file
