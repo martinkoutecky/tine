@@ -4,6 +4,7 @@ import { astToExpr, decodeFormulaExpr, encodeFormulaExpr, formulaNameValid, pars
 import { blockRegions } from "../text/parse";
 import type { Format } from "../text/ast";
 import { propertiesByIdentity } from "../text";
+import { isManagedField } from "./fields";
 
 const PROPERTY_NAME = /^[A-Za-z_][A-Za-z0-9_-]*$/;
 const FORMULA_LITERAL_NAMES = new Set(["true", "false", "null"]);
@@ -339,6 +340,8 @@ export function planSheetFieldRename(input: PlanSheetFieldRenameInput): SheetFie
   }
   if (FORMULA_LITERAL_NAMES.has(newName)) return fail(`${newName} is reserved by the formula language.`);
   if (newName === oldName) return fail("Enter a different field name.");
+  const kept = [oldName, newName].find((name) => isManagedField(`prop:${name}`));
+  if (kept) return fail(`Tine keeps ${kept} for itself.`);
   if (isSheetBuiltinField(identityOf(newName))) return fail(`${newName} is a built-in field name.`);
   if (input.rows.some((row) => row.page !== input.owner.page)) {
     return fail("All direct rows must belong to the table owner's page.");

@@ -1,4 +1,4 @@
-// A cell selected in an embed keeps its commands exactly while the text that shows that embed stays (UI-SHEET-EMBED).
+// A cell selected in an embed keeps its commands exactly while the text that shows that embed stays and the embed is drawn (UI-SHEET-EMBED).
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { PaneTree } from "../App";
@@ -127,9 +127,11 @@ it.each(runs)("$label $mode", async ({ label, before, after, keep, mode }) => {
   const cell = cellIn(root);
   expect({ shown: !!cell, highlight: !!cell?.classList.contains("sheet-cell-selected"), active: !!cellSel() })
     .toEqual({ shown, highlight: shown && keep, active: keep });
-  expect(press()).toBe(keep);
+  // A collapsed card draws no cell, so no key acts on it.
+  const acts = keep && shown;
+  expect(press()).toBe(acts);
   await tick();
-  expect(node("cellAlpha")?.raw).toBe(keep ? "" : "F");
+  expect(node("cellAlpha")?.raw).toBe(acts ? "" : "F");
   if (node("cellBeta")) expect(node("cellBeta").raw).toBe("F");
 });
 
