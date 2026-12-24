@@ -10,6 +10,13 @@ const native = vi.hoisted(() => ({
   closeRequested: undefined as ((event: { payload: string }) => void) | undefined,
   destroyed: undefined as ((event: { payload: string }) => void) | undefined,
   label: 0,
+  newWindow: undefined as ((event: { payload: boolean }) => void) | undefined,
+}));
+vi.mock("@tauri-apps/api/webviewWindow", () => ({
+  getCurrentWebviewWindow: () => ({ listen: async (name: string, handler: (event: { payload: boolean }) => void) => {
+    if (name === "new-window-requested") native.newWindow = handler;
+    return () => { native.newWindow = undefined; };
+  } }),
 }));
 vi.mock("./interface/backend", async (importOriginal) => ({ ...(await importOriginal<typeof import("./interface/backend")>()), isTauri: () => true }));
 vi.mock("@tauri-apps/api/core", () => ({
@@ -43,7 +50,8 @@ import {
   workspaceWindowCount,
   resetWorkspaceWindowsForTest,
 } from "./workspaceWindows";
-import { closePane, layoutPaneIds, layoutRoot, layoutWindowIds, resetPaneLayoutToSingle } from "./navigation/panes";
+import { closePane, installPaneFocusTracking, layoutPaneIds, layoutRoot, layoutWindowIds, paneRouter, resetPaneLayoutToSingle, splitPane } from "./navigation/panes";
+import { GraphSwitcher } from "./shell/Sidebar";
 import { installWorkspaceWindowSession } from "./navigation/session";
 import { MAIN_WINDOW_ID, MAX_WORKSPACE_WINDOWS, mainWindow, setActiveWindowId, windowById, windowIds } from "./windowRealm";
 import { editingId, startEditing } from "./document/editorController";
@@ -270,6 +278,94 @@ describe("workspace window lifecycle (P4)", () => {
     expect(layoutWindowIds()).toEqual([MAIN_WINDOW_ID]);
     await vi.waitFor(() => expect(destroys().sort()).toEqual(["ws-main-1", "ws-main-2"]));
     expect(saves.flushAll).not.toHaveBeenCalled();
+  });
+
+  it("the app menu's and the graph menu's New window open the page the user is on (GH #1108)", async () => {
+    paneRouter("main").replaceActiveRoute(page("Alpha"));
+    await vi.waitFor(() => expect(native.newWindow).toBeDefined());
+    native.newWindow!({ payload: false });
+    expect(workspaceWindowCount()).toBe(1);
+
+    const host = document.createElement("div");
+    document.body.append(host);
+    cleanups.push(render(() => <GraphSwitcher actions={{} as never} />, host), () => host.remove());
+    host.querySelector<HTMLButtonElement>(".graph-switch-btn")!.click();
+    const entry = host.querySelector<HTMLButtonElement>("[data-graph-menu-new-window]")!;
+    expect(entry.textContent).toBe("New window for this graph");
+    entry.click();
+    expect(workspaceWindowCount()).toBe(2);
+    expect(host.querySelector(".graph-switch-menu")).toBeNull();
+    for (const id of windowIds().filter((id) => id !== MAIN_WINDOW_ID)) await vi.waitFor(() => expect(windowById(id)).toBeTruthy());
+    for (const id of layoutWindowIds().filter((id) => id !== MAIN_WINDOW_ID)) {
+      expect(paneRouter(layoutPaneIds(layoutRoot(id))[0]).route()).toMatchObject({ kind: "page", name: "Alpha" });
+    }
+  });
+
+  /** A split main window with the real pane-focus listeners, and the graph menu
+   * beside the panes, as the sidebar is. `press` is a pointer press and its click. */
+  function splitMainWithGraphMenu() {
+    paneRouter("main").replaceActiveRoute(page("Alpha"));
+    const second = splitPane("main")!;
+    paneRouter(second).replaceActiveRoute(page("Beta"));
+    const host = document.createElement("div");
+    document.body.append(host);
+    cleanups.push(render(() => (
+      <>
+        <div data-pane-id="main" />
+        <div data-pane-id={second} />
+        <GraphSwitcher actions={{} as never} />
+      </>
+    ), host), () => host.remove(), installPaneFocusTracking());
+    const press = (selector: string) => {
+      const target = host.querySelector<HTMLElement>(selector)!;
+      target.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+      target.click();
+    };
+    return { second, press };
+  }
+
+  it.each([["second", "Beta"], ["first", "Alpha"]])(
+    "the graph menu's New window opens the page of the %s pane, the one worked in (GH #1108)",
+    async (which, name) => {
+      const { second, press } = splitMainWithGraphMenu();
+      press(`[data-pane-id="${which === "second" ? second : "main"}"]`);
+      press(".graph-switch-btn");
+      press("[data-graph-menu-new-window]");
+      const id = layoutWindowIds().find((id) => id !== MAIN_WINDOW_ID)!;
+      await vi.waitFor(() => expect(windowById(id)).toBeTruthy());
+      expect(paneRouter(layoutPaneIds(layoutRoot(id))[0]).route()).toMatchObject({ kind: "page", name });
+    },
+  );
+
+  it.each([".graph-switch-menu > button.ctx-item:not([data-graph-menu-new-window])", "[data-graph-menu-other-graph-window]"])(
+    "the graph menu's %s still opens All graphs in the main pane",
+    (entry) => {
+      const { second, press } = splitMainWithGraphMenu();
+      press(`[data-pane-id="${second}"]`);
+      press(".graph-switch-btn");
+      press(entry);
+      expect(paneRouter("main").route()).toEqual({ kind: "all-graphs" });
+      expect(paneRouter(second).route()).toMatchObject({ kind: "page", name: "Beta" });
+    },
+  );
+
+  it("the app menu and the graph menu lead to another graph in its own window (GH #1108)", async () => {
+    paneRouter("main").replaceActiveRoute(page("Alpha"));
+    await vi.waitFor(() => expect(native.newWindow).toBeDefined());
+    native.newWindow!({ payload: true });
+    expect(paneRouter("main").route()).toEqual({ kind: "all-graphs" });
+
+    paneRouter("main").replaceActiveRoute(page("Alpha"));
+    const host = document.createElement("div");
+    document.body.append(host);
+    cleanups.push(render(() => <GraphSwitcher actions={{} as never} />, host), () => host.remove());
+    host.querySelector<HTMLButtonElement>(".graph-switch-btn")!.click();
+    const entry = host.querySelector<HTMLButtonElement>("[data-graph-menu-other-graph-window]")!;
+    expect(entry.textContent).toBe("Open another graph in a new window…");
+    entry.click();
+    expect(paneRouter("main").route()).toEqual({ kind: "all-graphs" });
+    expect(host.querySelector(".graph-switch-menu")).toBeNull();
+    expect(workspaceWindowCount()).toBe(0);
   });
 
   it("refuses past MAX_WORKSPACE_WINDOWS with a visible reason", () => {

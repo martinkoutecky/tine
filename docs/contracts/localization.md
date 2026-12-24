@@ -109,7 +109,8 @@ revisions 2 and 3).
   system's language and switches when the read lands, unless anything changed
   the language meanwhile. A read the IPC call rejects toasts and keeps the
   system's language. An unreadable or invalid `tine-settings.json` reads as
-  absent, as for every device preference: the system's language, no toast.
+  absent, as for every device preference: the system's language. The language
+  read raises no toast; the app's startup notice says the file was unreadable.
 - One operation owns the UI language at a time (`src/i18n/preference.ts`):
   the startup read and its fallback, a broadcast from another window, the
   user's choice and a failed save's re-read each start one, and only the

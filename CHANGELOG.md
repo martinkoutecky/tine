@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 
 ### Changed
 - Tine's own tests and release checks now use the CodeMirror editor, the default, unless they name the old one.
+- Settings: the caret starts in the search box (not on a touch screen), Up, Down and Enter work in the results, and "System" in the Mode switch stays on one line. The spelling section says which system does the checking and offers dictionaries only on Linux. Tine now says so when it cannot read its settings file, and the graph menu (on macOS also the File menu) has New window for this graph and Open another graph in a new window. (GH #996, #1007, #1114, #1115, #1042, #1108)
 
 ### Fixed
 - On a tablet, the line beside a sidebar can be dragged with a finger or a pen ([#1092](https://github.com/martinkoutecky/tine/issues/1092)).
