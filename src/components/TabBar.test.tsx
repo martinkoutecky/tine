@@ -6,7 +6,7 @@ import { layoutPaneIds, layoutRoot, paneRouter, resetPaneLayoutToSingle, restore
 import { resetStore } from "../document";
 import { clearTransientLayersForTest, registerTransientLayer } from "../actions/transientLayers";
 import { tabRoute, type PaneSnapshot } from "../navigation/router";
-import { TabBar, tabDragState } from "../shell/TabBar";
+import { TabBar, tabDragState, tabDropTargetAt } from "../shell/TabBar";
 
 const pageSnapshot = (names: string[], activeIndex = 0): PaneSnapshot => ({
   tabs: names.map((name) => ({ history: [{ kind: "page", name, pageKind: "page" }], pos: 0, pinned: false })),
@@ -358,6 +358,28 @@ describe("TabBar pointer tab drag", () => {
       ] });
     } finally {
       document.elementFromPoint = previous;
+      dispose();
+    }
+  });
+
+  it("GH #499: the edge zones are a fifth of the pane however large it is, and the middle stays the pane", () => {
+    const { root, dispose } = renderSplit(["A", "B"], ["X"]);
+    const target = root.querySelector('[data-pane-id="pane-2"]')!;
+    const body = target.querySelector(".pane-main-content")!;
+    const at = (width: number, height: number, x: number, y: number) => {
+      setRect(target, 0, 0, width, height);
+      setRect(target.querySelector(".tab-bar"), 0, 0, width, 32);
+      const drop = tabDropTargetAt(body, x, y);
+      return drop?.kind === "split" ? drop.side : drop?.kind;
+    };
+    try {
+      expect(at(1900, 2000, 350, 1000)).toBe("left");
+      expect(at(1900, 2000, 1550, 1000)).toBe("right");
+      expect(at(1900, 2000, 950, 1650)).toBe("bottom");
+      expect(at(1900, 2000, 950, 400)).toBe("top");
+      expect(at(1900, 2000, 950, 1000)).toBe("pane");
+      expect(at(200, 150, 100, 90)).toBe("pane");
+    } finally {
       dispose();
     }
   });
