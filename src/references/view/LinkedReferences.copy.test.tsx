@@ -23,6 +23,7 @@ import { closeExportModal, requestBlockReferences, setBlockReferencesRequest } f
 import { ExportModal } from "./ExportModal";
 import { LiveRefGroup } from "./LiveRefGroup";
 import { PageView } from "../../render/Page";
+import { onBothEditors } from "../../tests/editorKind";
 
 const block = (id: string, raw: string, children: BlockDto[] = []): BlockDto => ({
   id, raw, children, collapsed: false,
@@ -268,49 +269,51 @@ it("copies selected roots from different source depths as siblings, with their c
   expect(roots.map(root => root.querySelector("ul li")?.textContent)).toEqual(["Alpha child", "Other Alpha child"]);
 });
 
-it("keeps child and grandchild levels after Ctrl+A with multiple reference groups loaded", async () => {
-  const grandchild = block("alpha-grandchild", "Alpha grandchild");
-  const child = block("alpha-child", "Alpha child [[Target]]", [grandchild]);
-  const tree = { ...hit, children: [child] };
-  const sourcePages = [{ ...sources[0], blocks: [tree, sources[0].blocks[1]] }, ...sources.slice(1)];
-  const referenceGroups = [{ ...groups[0], blocks: [...groups[0].blocks, shallow(child)] }, ...groups.slice(1)];
-  setGraphMeta({ root: "/graphs/A", ref_default_open_blocks_level: 5 } as never);
-  const { root, liveRow, readByPath, writeRich } = await mountTarget(sourcePages, referenceGroups, ["Alpha", "Beta", "Gamma"]);
-  await vi.waitFor(() => {
-    for (const id of [grandchild.id, nestedHit.id, "beta-grandchild", excludedHit.id]) {
-      expect(liveRow(id), id).not.toBeNull();
+onBothEditors(() => {
+  it("keeps child and grandchild levels after Ctrl+A with multiple reference groups loaded", async () => {
+    const grandchild = block("alpha-grandchild", "Alpha grandchild");
+    const child = block("alpha-child", "Alpha child [[Target]]", [grandchild]);
+    const tree = { ...hit, children: [child] };
+    const sourcePages = [{ ...sources[0], blocks: [tree, sources[0].blocks[1]] }, ...sources.slice(1)];
+    const referenceGroups = [{ ...groups[0], blocks: [...groups[0].blocks, shallow(child)] }, ...groups.slice(1)];
+    setGraphMeta({ root: "/graphs/A", ref_default_open_blocks_level: 5 } as never);
+    const { root, liveRow, readByPath, writeRich } = await mountTarget(sourcePages, referenceGroups, ["Alpha", "Beta", "Gamma"]);
+    await vi.waitFor(() => {
+      for (const id of [grandchild.id, nestedHit.id, "beta-grandchild", excludedHit.id]) {
+        expect(liveRow(id), id).not.toBeNull();
+      }
+    });
+    const readsBeforeCopy = readByPath.mock.calls.length;
+    const mouseEditor = await openBlockEditor(root, hit.id);
+    mouseEditor.keydown({ key: "Escape" });
+    expect(press("c", { ctrlKey: true }).defaultPrevented).toBe(true);
+    expect(writeRich).toHaveBeenCalledOnce();
+    const singleTree = writeRich.mock.calls[0];
+
+    const editor = await openBlockEditor(root, hit.id);
+    editor.keydown({ key: "a", ctrlKey: true });
+    // jsdom has no native textarea select-all default action.
+    if (editor.kind === "textarea") editor.selectByUser(0, editor.value().length);
+    expect(editor.keydown({ key: "a", ctrlKey: true }).defaultPrevented).toBe(true);
+    for (let i = 0; i < 2; i++) expect(press("a", { ctrlKey: true }).defaultPrevented).toBe(true);
+    expect(press("c", { ctrlKey: true }).defaultPrevented).toBe(true);
+    expect(writeRich).toHaveBeenCalledTimes(2);
+    expect(readByPath).toHaveBeenCalledTimes(readsBeforeCopy);
+
+    const [plain, html] = writeRich.mock.calls[1];
+    expect(singleTree[0]).toBe("- Alpha reference [[Target]]\n\t- Alpha child [[Target]]\n\t\t- Alpha grandchild");
+    expect(plain).toBe(`${singleTree[0]}\n- Other Alpha reference [[Target]]\n\t- Other Alpha child`);
+    const copied = new DOMParser().parseFromString(html, "text/html");
+    const roots = [...copied.body.querySelectorAll(":scope > ul > li")];
+    const single = new DOMParser().parseFromString(singleTree[1], "text/html");
+    expect(roots.map(root => root.firstChild?.textContent)).toEqual([hit.raw, nestedHit.raw]);
+    for (const [label, document] of [["single tree", single], ["Ctrl+A", copied]] as const) {
+      const firstChild = document.body.querySelector(":scope > ul > li > ul > li");
+      expect(firstChild?.firstChild?.textContent, label).toBe(child.raw);
+      expect(firstChild?.querySelector(":scope > ul > li")?.textContent, label).toBe(grandchild.raw);
     }
+    expect(roots[1].querySelector(":scope > ul > li")?.textContent).toBe(nestedHit.children[0].raw);
   });
-  const readsBeforeCopy = readByPath.mock.calls.length;
-  const mouseEditor = await openBlockEditor(root, hit.id);
-  mouseEditor.keydown({ key: "Escape" });
-  expect(press("c", { ctrlKey: true }).defaultPrevented).toBe(true);
-  expect(writeRich).toHaveBeenCalledOnce();
-  const singleTree = writeRich.mock.calls[0];
-
-  const editor = await openBlockEditor(root, hit.id);
-  editor.keydown({ key: "a", ctrlKey: true });
-  // jsdom has no native textarea select-all default action.
-  if (editor.kind === "textarea") editor.selectByUser(0, editor.value().length);
-  expect(editor.keydown({ key: "a", ctrlKey: true }).defaultPrevented).toBe(true);
-  for (let i = 0; i < 2; i++) expect(press("a", { ctrlKey: true }).defaultPrevented).toBe(true);
-  expect(press("c", { ctrlKey: true }).defaultPrevented).toBe(true);
-  expect(writeRich).toHaveBeenCalledTimes(2);
-  expect(readByPath).toHaveBeenCalledTimes(readsBeforeCopy);
-
-  const [plain, html] = writeRich.mock.calls[1];
-  expect(singleTree[0]).toBe("- Alpha reference [[Target]]\n\t- Alpha child [[Target]]\n\t\t- Alpha grandchild");
-  expect(plain).toBe(`${singleTree[0]}\n- Other Alpha reference [[Target]]\n\t- Other Alpha child`);
-  const copied = new DOMParser().parseFromString(html, "text/html");
-  const roots = [...copied.body.querySelectorAll(":scope > ul > li")];
-  const single = new DOMParser().parseFromString(singleTree[1], "text/html");
-  expect(roots.map(root => root.firstChild?.textContent)).toEqual([hit.raw, nestedHit.raw]);
-  for (const [label, document] of [["single tree", single], ["Ctrl+A", copied]] as const) {
-    const firstChild = document.body.querySelector(":scope > ul > li > ul > li");
-    expect(firstChild?.firstChild?.textContent, label).toBe(child.raw);
-    expect(firstChild?.querySelector(":scope > ul > li")?.textContent, label).toBe(grandchild.raw);
-  }
-  expect(roots[1].querySelector(":scope > ul > li")?.textContent).toBe(nestedHit.children[0].raw);
 });
 
 it("copies only the clicked group after repeated select all", async () => {
@@ -844,76 +847,78 @@ it.each(["Delete", "Backspace", "Cut"])("leaves the undisplayed parent and sibli
   expect(node(target.blocks[0].id)?.raw).toBe(target.blocks[0].raw);
 });
 
-it.each([
-  ["nested zoom", ".zoomed-page", "Delete"],
-  ["nested block embed", ".embed-block", "Backspace"],
-  ["child-only Linked References", ".linked-references", "Cut"],
-  ["child-only Unlinked References", ".unlinked-references", "Delete"],
-  ["child-only block references", ".block-references", "Backspace"],
-  ["child-only query results", ".query-group", "Cut"],
-])("clears selection and never selects the undrawn parent after editor Ctrl+A in %s (%s, %s)", async (surface, selector, action) => {
-  const uuid = "1d5ea000-0000-4000-a000-000000000002";
-  const leaf = block("scope-leaf", "Last scoped block");
-  const tree = block("scope-root", surface === "nested block embed" ? `Scoped tree\nid:: ${uuid}` : "Scoped tree", [leaf]);
-  const sibling = block("scope-sibling", "Another branch");
-  const parent = block("scope-parent", "Source parent", [tree, sibling]);
-  const source = page("Source", [parent]);
-  const result = { page: source.name, kind: source.kind, path: source.id, blocks: [shallow(tree)] };
-  const routed = { ...target, blocks: [...target.blocks] };
-  if (surface === "nested zoom") routed.blocks.push(parent);
-  if (surface === "nested block embed") {
-    routed.blocks.push(block("embed-host", `{{embed ((${uuid}))}}`));
-    vi.spyOn(backend(), "resolveBlocks").mockImplementation(async ids => ids.map(id => id === uuid ? result : null));
-  }
-  if (surface === "child-only block references") vi.spyOn(backend(), "getBlockReferrers").mockResolvedValue({ rev: "0", answer: [result] });
-  if (surface === "child-only Unlinked References") {
-    vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [{ ...result, blocks: [shallow(leaf)] }] });
-  }
-  if (surface === "child-only query results") {
-    routed.blocks.push(block("query-host", "{{query (task TODO)}}"));
-    backendReadsQueries({ "(task TODO)": { form: "(task TODO)" } });
-    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([result]) });
-  }
-  const linked = surface === "child-only Linked References" ? [...groups, result] : groups;
-  const { root, writeRich } = await mountTarget([...sources, source], linked, ["Alpha", "Source"], routed);
-  if (surface === "nested zoom") mainPaneRouter.zoomToBlock(fromRow({ name: routed.name, pageKind: "page", block: tree.id }));
-  if (surface === "child-only block references") requestBlockReferences(target.blocks[0].id);
-  if (surface === "child-only Unlinked References") {
-    root.querySelector<HTMLElement>(`${selector} .references-header`)!.click();
-    const crumb = await vi.waitFor(() => {
-      const crumb = [...root.querySelectorAll<HTMLElement>(`${selector} .ref-crumb[role=button]`)]
-        .find(crumb => crumb.textContent === tree.raw);
-      expect(crumb).toBeDefined();
-      return crumb!;
+onBothEditors(() => {
+  it.each([
+    ["nested zoom", ".zoomed-page", "Delete"],
+    ["nested block embed", ".embed-block", "Backspace"],
+    ["child-only Linked References", ".linked-references", "Cut"],
+    ["child-only Unlinked References", ".unlinked-references", "Delete"],
+    ["child-only block references", ".block-references", "Backspace"],
+    ["child-only query results", ".query-group", "Cut"],
+  ])("clears selection and never selects the undrawn parent after editor Ctrl+A in %s (%s, %s)", async (surface, selector, action) => {
+    const uuid = "1d5ea000-0000-4000-a000-000000000002";
+    const leaf = block("scope-leaf", "Last scoped block");
+    const tree = block("scope-root", surface === "nested block embed" ? `Scoped tree\nid:: ${uuid}` : "Scoped tree", [leaf]);
+    const sibling = block("scope-sibling", "Another branch");
+    const parent = block("scope-parent", "Source parent", [tree, sibling]);
+    const source = page("Source", [parent]);
+    const result = { page: source.name, kind: source.kind, path: source.id, blocks: [shallow(tree)] };
+    const routed = { ...target, blocks: [...target.blocks] };
+    if (surface === "nested zoom") routed.blocks.push(parent);
+    if (surface === "nested block embed") {
+      routed.blocks.push(block("embed-host", `{{embed ((${uuid}))}}`));
+      vi.spyOn(backend(), "resolveBlocks").mockImplementation(async ids => ids.map(id => id === uuid ? result : null));
+    }
+    if (surface === "child-only block references") vi.spyOn(backend(), "getBlockReferrers").mockResolvedValue({ rev: "0", answer: [result] });
+    if (surface === "child-only Unlinked References") {
+      vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [{ ...result, blocks: [shallow(leaf)] }] });
+    }
+    if (surface === "child-only query results") {
+      routed.blocks.push(block("query-host", "{{query (task TODO)}}"));
+      backendReadsQueries({ "(task TODO)": { form: "(task TODO)" } });
+      vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([result]) });
+    }
+    const linked = surface === "child-only Linked References" ? [...groups, result] : groups;
+    const { root, writeRich } = await mountTarget([...sources, source], linked, ["Alpha", "Source"], routed);
+    if (surface === "nested zoom") mainPaneRouter.zoomToBlock(fromRow({ name: routed.name, pageKind: "page", block: tree.id }));
+    if (surface === "child-only block references") requestBlockReferences(target.blocks[0].id);
+    if (surface === "child-only Unlinked References") {
+      root.querySelector<HTMLElement>(`${selector} .references-header`)!.click();
+      const crumb = await vi.waitFor(() => {
+        const crumb = [...root.querySelectorAll<HTMLElement>(`${selector} .ref-crumb[role=button]`)]
+          .find(crumb => crumb.textContent === tree.raw);
+        expect(crumb).toBeDefined();
+        return crumb!;
+      });
+      crumb.click();
+    }
+    const outline = await vi.waitFor(() => {
+      const outline = root.querySelector(selector);
+      expect(outline?.querySelector(`.ls-block:not(.ref-block)[data-block-id="${leaf.id}"] > .block-main`)).toBeTruthy();
+      return outline!;
     });
-    crumb.click();
-  }
-  const outline = await vi.waitFor(() => {
-    const outline = root.querySelector(selector);
-    expect(outline?.querySelector(`.ls-block:not(.ref-block)[data-block-id="${leaf.id}"] > .block-main`)).toBeTruthy();
-    return outline!;
+    const editor = await openBlockEditor(outline, leaf.id);
+    editor.keydown({ key: "a", ctrlKey: true });
+    // jsdom has no native textarea select-all default action.
+    if (editor.kind === "textarea") editor.selectByUser(0, editor.value().length);
+    expect(editor.keydown({ key: "a", ctrlKey: true }).defaultPrevented).toBe(true);
+    expect(selectedIds()).toEqual([leaf.id]);
+    for (let step = 0; step < 2; step++) expect(press("a", { ctrlKey: true }).defaultPrevented).toBe(true);
+    expect(topSelected()).toEqual([tree.id]);
+    expect(selectedIds()).toEqual([tree.id, leaf.id]);
+    expect(pressAction("Copy").defaultPrevented).toBe(true);
+    expectClipboard(writeRich.mock.lastCall!, [{ ...tree, raw: "Scoped tree" }]);
+    expect((action === "Cut" ? press("x", { ctrlKey: true }) : press(action)).defaultPrevented).toBe(true);
+    await vi.waitFor(() => expect(node(tree.id)).toBeUndefined());
+    if (action === "Cut") expectClipboard(writeRich.mock.lastCall!, [tree]);
+    expect(node(leaf.id)).toBeUndefined();
+    // B1 (S-SURV): deleting every row an outline draws clears selection; the undrawn parent is never selected.
+    expect(selectedIds()).toEqual([]);
+    expect(press("Delete").defaultPrevented).toBe(false);
+    expect(node(parent.id)?.children).toEqual([sibling.id]);
+    expect(node(sibling.id)?.raw).toBe(sibling.raw);
+    expect(node(target.blocks[0].id)?.raw).toBe(target.blocks[0].raw);
   });
-  const editor = await openBlockEditor(outline, leaf.id);
-  editor.keydown({ key: "a", ctrlKey: true });
-  // jsdom has no native textarea select-all default action.
-  if (editor.kind === "textarea") editor.selectByUser(0, editor.value().length);
-  expect(editor.keydown({ key: "a", ctrlKey: true }).defaultPrevented).toBe(true);
-  expect(selectedIds()).toEqual([leaf.id]);
-  for (let step = 0; step < 2; step++) expect(press("a", { ctrlKey: true }).defaultPrevented).toBe(true);
-  expect(topSelected()).toEqual([tree.id]);
-  expect(selectedIds()).toEqual([tree.id, leaf.id]);
-  expect(pressAction("Copy").defaultPrevented).toBe(true);
-  expectClipboard(writeRich.mock.lastCall!, [{ ...tree, raw: "Scoped tree" }]);
-  expect((action === "Cut" ? press("x", { ctrlKey: true }) : press(action)).defaultPrevented).toBe(true);
-  await vi.waitFor(() => expect(node(tree.id)).toBeUndefined());
-  if (action === "Cut") expectClipboard(writeRich.mock.lastCall!, [tree]);
-  expect(node(leaf.id)).toBeUndefined();
-  // B1 (S-SURV): deleting every row an outline draws clears selection; the undrawn parent is never selected.
-  expect(selectedIds()).toEqual([]);
-  expect(press("Delete").defaultPrevented).toBe(false);
-  expect(node(parent.id)?.children).toEqual([sibling.id]);
-  expect(node(sibling.id)?.raw).toBe(sibling.raw);
-  expect(node(target.blocks[0].id)?.raw).toBe(target.blocks[0].raw);
 });
 
 it.each(removalKeys)("ends an earlier selection when a blank hit has no live rows, before %s", async action => {

@@ -187,9 +187,8 @@ it("refuses dock text commands after read-only replacement", async () => {
 
 it("keeps CM's native IME preedit out of dock text commands", async () => {
   mount(); const editor = editorIn(); await Promise.resolve();
-  // CM owns a native contenteditable composition; the textarea's mobile
-  // command adapter does not expose that guard.
-  if (editor.kind !== "cm6") return;
+  // CM6 only (the default): it owns a native contenteditable composition; the textarea's
+  // mobile command adapter does not expose that guard.
   editor.compositionStart(); dispatchFocusedEditorCommand("editor/cycle-todo");
   expect(node("task").raw).toBe("selected text");
   editor.compositionEnd();

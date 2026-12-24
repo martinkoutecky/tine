@@ -1,4 +1,5 @@
 import { editorIn } from "./tests/editorDriver";
+import { useEditorKind } from "./tests/editorKind";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { For, type JSX } from "solid-js";
 import { render } from "solid-js/web";
@@ -27,7 +28,9 @@ function mount(node: () => JSX.Element) {
   return { root, dispose: render(node, root) };
 }
 
+// Old editor: WebKitGTK serializes a text box this way; CM6 has no text box.
 describe("textarea PRIMARY-selection guard (GH #530)", () => {
+  useEditorKind("textarea");
   it("the block editor textarea always carries a non-empty placeholder", () => {
     loadSingle({ name: "Primary", kind: "page", title: "Primary", pre_block: null, blocks: [
       { id: "one", raw: "single line block", collapsed: false, children: [] },
@@ -36,8 +39,6 @@ describe("textarea PRIMARY-selection guard (GH #530)", () => {
     const mounted = mount(() => <For each={loadedPage("Primary")?.roots ?? []}>{(id) => <Block id={id} />}</For>);
     try {
       const editor = editorIn(mounted.root);
-      // WebKitGTK textarea serialization quirk; other editors have no native placeholder.
-      if (editor.kind !== "textarea") return;
       const textarea = editor.element as HTMLTextAreaElement;
       expect(textarea.placeholder).not.toBe("");
     } finally {

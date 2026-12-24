@@ -1,4 +1,4 @@
-import { afterEach, beforeEach } from "vitest";
+import { afterEach, beforeEach, describe } from "vitest";
 import { setCm6EditorEnabled } from "../editor/cm6Setting";
 import type { EditorKind } from "./editorDriver";
 import { preloadCm6Editor } from "../editor/EditorGate";
@@ -14,4 +14,13 @@ export function useEditorKind(kind: EditorKind): void {
     await Promise.resolve();
   });
   afterEach(() => setCm6EditorEnabled(true));
+}
+
+/** Run `body` once on each engine: for a test that asserts or does something
+ * that only one of them shows. */
+export function onBothEditors(body: () => void): void {
+  describe.each<EditorKind>(["textarea", "cm6"])("%s editor", (kind) => {
+    useEditorKind(kind);
+    body();
+  });
 }

@@ -37,6 +37,8 @@ const driver = spawn(DRIVER, ["--port", String(port), "--native-port", String(po
 let browser;
 const proof = { commit: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(), app: APP,
   binarySha256: createHash("sha256").update(fs.readFileSync(APP)).digest("hex"), observations: [] };
+// Old editor: the runner's second row asks for the text box, where GH #530 happened.
+const classic = process.env.E2E_CLASSIC_PROFILE === "1";
 // The open editor's selected text, or undefined when none is open.
 async function selectedText() {
   const state = await editorState(browser);
@@ -110,6 +112,8 @@ try {
   await saved(checked);
   await browser.execute(() => [...document.querySelectorAll(".main-content .block-content")].find(el => el.textContent.startsWith("Tasks")).dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 })));
   await browser.$(BLOCK_EDITOR).waitForExist({ timeout: 10000 });
+  proof.editor = (await editorState(browser)).kind;
+  if (proof.editor !== (classic ? "textarea" : "cm6")) throw new Error(`Journey opened the wrong editor: ${proof.editor}`);
   await browser.keys(["Control", "Home"]);
   for (let i = 0; i < 5; i++) await browser.keys(["Shift", "ArrowRight"]);
   await browser.waitUntil(async () => await selectedText() === "Tasks", { timeout: 5000 });
@@ -132,23 +136,26 @@ try {
     { type: "pointerUp", button: 0 },
   ] }]);
   const dragged = await selectedText() ?? await browser.execute(() => window.getSelection()?.toString());
-  // EXPECTED FAILURE, a fault of the CM6 editor: a drag that starts on rendered
-  // text selects nothing (the old editor extends the selection). Pinned, so the
-  // fix makes this line fail: then delete the second drag and check this one.
-  if (dragged !== "") throw new Error(`expected CM6 drag fault did not occur: ${JSON.stringify(dragged)}`);
-  // The editor is open now, so a drag inside it still checks what a drag publishes.
-  const inside = await browser.execute(() => {
-    const view = document.querySelector('[data-block-editor="cm6"] .cm-content').cmTile.root.view;
-    const from = view.coordsAtPos(0), to = view.coordsAtPos("Tasks".length);
-    return { start: Math.ceil(from.left), end: Math.floor(to.left), y: Math.round((from.top + from.bottom) / 2) };
-  });
-  await browser.performActions([{ type: "pointer", id: "mouse-inside", parameters: { pointerType: "mouse" }, actions: [
-    { type: "pointerMove", duration: 0, origin: "viewport", x: inside.start, y: inside.y },
-    { type: "pointerDown", button: 0 },
-    { type: "pointerMove", duration: 300, origin: "viewport", x: inside.end, y: inside.y },
-    { type: "pointerUp", button: 0 },
-  ] }]);
-  const passed = await selectedText();
+  let passed = dragged;
+  if (!classic) {
+    // EXPECTED FAILURE, a fault of the CM6 editor: a drag that starts on rendered
+    // text selects nothing (the old editor extends the selection). Pinned, so the
+    // fix makes this line fail: then delete the second drag and check this one.
+    if (dragged !== "") throw new Error(`expected CM6 drag fault did not occur: ${JSON.stringify(dragged)}`);
+    // The editor is open now, so a drag inside it still checks what a drag publishes.
+    const inside = await browser.execute(() => {
+      const view = document.querySelector('[data-block-editor="cm6"] .cm-content').cmTile.root.view;
+      const from = view.coordsAtPos(0), to = view.coordsAtPos("Tasks".length);
+      return { start: Math.ceil(from.left), end: Math.floor(to.left), y: Math.round((from.top + from.bottom) / 2) };
+    });
+    await browser.performActions([{ type: "pointer", id: "mouse-inside", parameters: { pointerType: "mouse" }, actions: [
+      { type: "pointerMove", duration: 0, origin: "viewport", x: inside.start, y: inside.y },
+      { type: "pointerDown", button: 0 },
+      { type: "pointerMove", duration: 300, origin: "viewport", x: inside.end, y: inside.y },
+      { type: "pointerUp", button: 0 },
+    ] }]);
+    passed = await selectedText();
+  }
   if (!passed || !"Tasks".includes(passed)) throw new Error(`Mouse drag did not select a bounded passage: ${JSON.stringify(passed)}`);
   const dragSelection = JSON.parse(execFileSync("python3", ["scripts/read-primary-selection.py"], { env, encoding: "utf8" }));
   proof.dragSelection = { expected: passed, ...dragSelection };

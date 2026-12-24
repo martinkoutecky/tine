@@ -101,6 +101,8 @@ const suites = {
     ["prop-hiding", "scripts/e2e-prop-hiding.mjs", {}, BY_NAME],
     ["margin-polish", "scripts/e2e-margin-polish.mjs", {}, BY_NAME],
     ["editor-bugs", "scripts/e2e-editor-bugs.mjs", {}, BY_NAME],
+    // Old editor: GH #530 was a fault of how WebKitGTK serializes a text box; the row above runs on CM6.
+    ["editor-bugs-textarea", "scripts/e2e-editor-bugs.mjs", { E2E_CLASSIC_PROFILE: "1" }, BY_NAME],
     ["parity-09", "scripts/e2e-parity-09.mjs", {}, BY_NAME],
     ["code-scrollbar", "scripts/e2e-code-scrollbar.mjs", {}, BY_NAME],
     ["dup-id-row-resolve", "scripts/e2e-dup-id-row-resolve.mjs", {}, BY_NAME],

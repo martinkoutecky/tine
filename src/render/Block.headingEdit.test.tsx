@@ -7,6 +7,7 @@ import { loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { editorIn } from "../tests/editorDriver";
 import { Block } from "./BlockView";
+import { onBothEditors } from "../tests/editorKind";
 
 // CM6-HEADING. A heading block is sized by the view (`heading-text hN` on its header line); entering edit must
 // not change that size, or the page jumps. OG's editor textarea takes `hN` from the block's properties
@@ -33,43 +34,45 @@ function shownLevel(root: HTMLElement, editor: ReturnType<typeof editorIn>): num
   return level ? Number(level[1]) : null;
 }
 
-describe("a heading block edits at the view's heading size", () => {
-  it("takes the level from the heading:: property that the editor text no longer contains", () => {
-    for (const level of [1, 2, 3, 4, 5, 6]) {
-      const { root, editor } = edit(`Title\nheading:: ${level}`, [["heading", String(level)]]);
-      expect(editor.value(), "the property is hidden from the editor text").toBe("Title");
-      expect(shownLevel(root, editor), `heading:: ${level}`).toBe(level);
-      endEdit("page-navigation"); resetStore(); document.body.innerHTML = "";
-    }
-  });
-  it("derives heading:: true from the depth, as the view does", () => {
-    const { root, editor } = edit("Title\nheading:: true", [["heading", "true"]]);
-    expect(shownLevel(root, editor)).toBe(1);
-  });
-  it("keeps the size of a markdown # heading", () => {
-    const { root, editor } = edit("## Title", undefined, 2); // the backend ships the ATX level with the block
-    expect(shownLevel(root, editor)).toBe(2);
-  });
-  it("leaves a block without a heading at body size", () => {
-    const { root, editor } = edit("Title\nfoo:: bar", [["foo", "bar"]]);
-    expect(shownLevel(root, editor)).toBeNull();
-  });
-  it("sizes only a single-line heading in the textarea (OG uniline-block); CM6 sizes the header line either way", () => {
-    const { root, editor } = edit("Title\nsecond line\nheading:: 2", [["heading", "2"]]);
-    expect(shownLevel(root, editor)).toBe(editor.kind === "textarea" ? null : 2);
-  });
-  it("follows a # prefix as it is typed and removed (OG reads the content)", () => {
-    const { root, editor } = edit("Title");
-    expect(shownLevel(root, editor)).toBeNull();
-    editor.input("## Title");
-    expect(shownLevel(root, editor)).toBe(2);
-    editor.input("Title");
-    expect(shownLevel(root, editor)).toBeNull();
-  });
-  it("lets a typed # prefix win over the hidden heading:: property, as the view's ATX level does", () => {
-    const { root, editor } = edit("Title\nheading:: 3", [["heading", "3"]]);
-    expect(shownLevel(root, editor)).toBe(3);
-    editor.input("# Title");
-    expect(shownLevel(root, editor)).toBe(1);
+onBothEditors(() => {
+  describe("a heading block edits at the view's heading size", () => {
+    it("takes the level from the heading:: property that the editor text no longer contains", () => {
+      for (const level of [1, 2, 3, 4, 5, 6]) {
+        const { root, editor } = edit(`Title\nheading:: ${level}`, [["heading", String(level)]]);
+        expect(editor.value(), "the property is hidden from the editor text").toBe("Title");
+        expect(shownLevel(root, editor), `heading:: ${level}`).toBe(level);
+        endEdit("page-navigation"); resetStore(); document.body.innerHTML = "";
+      }
+    });
+    it("derives heading:: true from the depth, as the view does", () => {
+      const { root, editor } = edit("Title\nheading:: true", [["heading", "true"]]);
+      expect(shownLevel(root, editor)).toBe(1);
+    });
+    it("keeps the size of a markdown # heading", () => {
+      const { root, editor } = edit("## Title", undefined, 2); // the backend ships the ATX level with the block
+      expect(shownLevel(root, editor)).toBe(2);
+    });
+    it("leaves a block without a heading at body size", () => {
+      const { root, editor } = edit("Title\nfoo:: bar", [["foo", "bar"]]);
+      expect(shownLevel(root, editor)).toBeNull();
+    });
+    it("sizes only a single-line heading in the textarea (OG uniline-block); CM6 sizes the header line either way", () => {
+      const { root, editor } = edit("Title\nsecond line\nheading:: 2", [["heading", "2"]]);
+      expect(shownLevel(root, editor)).toBe(editor.kind === "textarea" ? null : 2);
+    });
+    it("follows a # prefix as it is typed and removed (OG reads the content)", () => {
+      const { root, editor } = edit("Title");
+      expect(shownLevel(root, editor)).toBeNull();
+      editor.input("## Title");
+      expect(shownLevel(root, editor)).toBe(2);
+      editor.input("Title");
+      expect(shownLevel(root, editor)).toBeNull();
+    });
+    it("lets a typed # prefix win over the hidden heading:: property, as the view's ATX level does", () => {
+      const { root, editor } = edit("Title\nheading:: 3", [["heading", "3"]]);
+      expect(shownLevel(root, editor)).toBe(3);
+      editor.input("# Title");
+      expect(shownLevel(root, editor)).toBe(1);
+    });
   });
 });

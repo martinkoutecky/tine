@@ -16,6 +16,7 @@ import {
 import { Block } from "./BlockView";
 import { Editor } from "../editor/ClassicBlockEditor";
 import { editorIn, editorsIn, type EditorDriver } from "../tests/editorDriver";
+import { useEditorKind } from "../tests/editorKind";
 
 beforeAll(() => initParser());
 
@@ -293,12 +294,11 @@ describe("selection toolbar overflow transient ownership", () => {
 
 // GH #375 (master b5894baba): native WebView selection updates the textarea
 // range without select/mouseup; the toolbar follows selectionchange.
-// Textarea-only quirk: these replace the textarea's selection getters, so they
-// run only when the mounted editor is a textarea (editorDriver rule).
+// Old editor: only the text box reads its selection from DOM getters, which these replace.
 describe("selected-text toolbar follows native selectionchange (GH #375)", () => {
+  useEditorKind("textarea");
   it("tracks native selectionchange without a select or mouseup event", () => {
     const { root, editor, dispose } = mountEditor();
-    if (editor.kind !== "textarea") return dispose();
     const textarea = editor.element;
     try {
       editor.focus();
@@ -319,7 +319,6 @@ describe("selected-text toolbar follows native selectionchange (GH #375)", () =>
 
   it("ignores selection changes owned by another focused control", () => {
     const { root, editor, dispose } = mountEditor();
-    if (editor.kind !== "textarea") return dispose();
     const textarea = editor.element;
     const other = document.createElement("textarea");
     document.body.append(other);

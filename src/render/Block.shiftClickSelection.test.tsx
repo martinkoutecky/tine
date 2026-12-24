@@ -10,6 +10,7 @@ import { initParser } from "../text/parse";
 import { editorIn, maybeEditorIn } from "../tests/editorDriver";
 import { installKeybindings } from "../actions/keybindings";
 import type { PageDto } from "../types";
+import { onBothEditors } from "../tests/editorKind";
 
 beforeAll(initParser);
 afterEach(() => {
@@ -79,20 +80,22 @@ describe("Shift+click selects whole blocks from the editing caret (GH #924)", ()
     } finally { dispose(); }
   });
 
-  it("keeps Shift+click within the active editor a native text selection", () => {
-    const { host, dispose } = mount("page", "main");
-    try {
-      press(host, "A");
-      const editor = editorIn(host);
-      editor.select(7);
-      const event = new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0, shiftKey: true });
-      editor.element.dispatchEvent(event);
-      // The textarea keeps the browser's own Shift+click text extension; CodeMirror
-      // extends its selection itself and cancels the default (view handlers.mousedown).
-      if (editor.kind === "textarea") expect(event.defaultPrevented).toBe(false);
-      expect(editingId()).toBe("A");
-      expect(hasSelection()).toBe(false);
-    } finally { dispose(); }
+  onBothEditors(() => {
+    it("keeps Shift+click within the active editor a native text selection", () => {
+      const { host, dispose } = mount("page", "main");
+      try {
+        press(host, "A");
+        const editor = editorIn(host);
+        editor.select(7);
+        const event = new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0, shiftKey: true });
+        editor.element.dispatchEvent(event);
+        // The textarea keeps the browser's own Shift+click text extension; CodeMirror
+        // extends its selection itself and cancels the default (view handlers.mousedown).
+        if (editor.kind === "textarea") expect(event.defaultPrevented).toBe(false);
+        expect(editingId()).toBe("A");
+        expect(hasSelection()).toBe(false);
+      } finally { dispose(); }
+    });
   });
 
   it("keeps an unanchored Shift+click outside editing unchanged", () => {
