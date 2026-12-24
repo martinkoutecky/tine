@@ -3447,8 +3447,9 @@ html[data-system-insets="native-viewport"] {
 }
 /* GH #995: a selected block and its children are one box from the block's left
    edge, as in Logseq. A selected parent selects what is under it, so only the
-   topmost selected block draws. */
-.ls-block:has(> .block-main.selected),
+   topmost selected block draws. The box must outrank whatever fill the block has
+   of its own (comment card, author tint), hence the class written twice. */
+.ls-block.ls-block:has(> .block-main.selected),
 .sheet-cell-line.selected {
   background: var(--block-select-bg);
   border-radius: 4px;

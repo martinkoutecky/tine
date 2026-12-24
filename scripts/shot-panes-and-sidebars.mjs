@@ -32,13 +32,22 @@ const basePlugin = {
 
 // A page of real blocks with the app's own styles, for the outline cases.
 writeFileSync(`${out}/fixture.html`, `<html data-theme="light"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0"><div id="root"></div><script type="module" src="/${out}/fixture.tsx"></script></body></html>`);
+// A module of its own: imports run in order, and some modules ask for the backend as they load.
+writeFileSync(`${out}/backend.ts`, `
+import { installBackend } from "/src/interface/backend";
+import { browserMockBackend, loadBrowserMock } from "/src/backends/browserMock";
+const mock = browserMockBackend();
+installBackend(() => mock, async () => []);
+await loadBrowserMock();
+`);
 writeFileSync(`${out}/fixture.tsx`, `
+import "./backend.ts";
 import { render } from "solid-js/web";
 import "/src/styles/theme.css";
 import "/src/styles/ls-shim.css";
 import "/src/styles/app.css";
 import "/src/styles/comments.css";
-import { initParser } from "/src/text/parse";
+import { blockRegions, initParser } from "/src/text/parse";
 import { loadSingle } from "/src/document/workingSet";
 import "/src/shell/installRenderSlots";
 import { Block } from "/src/render";
@@ -46,10 +55,11 @@ import { Block } from "/src/render";
 import { installMainViewportLayout } from "/src/navigation/viewportClass";
 import * as selection from "/src/actions/selection";
 import { startEditing } from "/src/document/editorController";
+import { CommentGroup } from "/src/comments/view/CommentGroup";
 await initParser();
 installMainViewportLayout();
 let dispose;
-const block = (id, raw, children = [], collapsed = false) => ({ id, raw, collapsed, children });
+const block = (id, raw, children = [], collapsed = false) => ({ id, raw, collapsed, children, properties: blockRegions(raw, "md").properties.filter((p) => p.primary).map((p) => [p.key, p.value]) });
 window.selection = selection;
 window.edit = (id) => startEditing(id, 0);
 window.mount = ({ kind, sidebar, rtl }) => {
@@ -59,6 +69,14 @@ window.mount = ({ kind, sidebar, rtl }) => {
     let chain = Array.from({ length: 40 }, (_, i) => block("leaf" + i, "Deep text " + i));
     for (let d = 7; d >= 0; d--) chain = [block("p" + d, "Parent " + d, chain)];
     blocks = chain;
+  } else if (kind === "comments") {
+    const card = (id, author, replies = []) => block(id, "A comment\\ntine.quote:: passage" + (author ? "\\ntine.author:: " + author : ""), replies);
+    blocks = [
+      block("o", "A passage with an own comment", [card("mine", "", [block("r", "A reply\\ntine.author:: claude")])]),
+      block("p", "A passage with an agent comment", [card("theirs", "claude")]),
+      block("q", "A passage with two comments", [card("g1", ""), card("g2", "claude")]),
+      block("s", "A passage with a comment drawn on its own", [card("alone", "claude")]),
+    ];
   } else if (kind === "cards") {
     blocks = [block("x", "Selected parent of filled blocks", [
       block("x1", "Written by someone else\\ntine.author:: claude"),
@@ -77,7 +95,10 @@ window.mount = ({ kind, sidebar, rtl }) => {
   loadSingle({ name: "Shot", title: "Shot", kind: "page", pre_block: null, format: "md", blocks });
   dispose = render(() => <main dir={rtl ? "rtl" : "ltr"} class={sidebar ? "right-sidebar" : "main-content"}
     style={sidebar ? "width:100%;max-width:none;height:100vh;overflow:auto" : "height:100vh;overflow:auto;padding:0;margin:0"}>
-    <div style="padding:0 12px 100vh">{blocks.map(b => <Block id={b.id} />)}</div></main>, document.getElementById("root"));
+    <div style="padding:0 12px 100vh">{kind === "comments"
+      // Comment cards as the margin column and the thread popup draw them, and one on its own.
+      ? [["mine"], ["theirs"], ["g1", "g2"]].map(ids => <CommentGroup ids={ids} />).concat(<Block id="alone" />)
+      : blocks.map(b => <Block id={b.id} />)}</div></main>, document.getElementById("root"));
 };
 `);
 
@@ -94,7 +115,7 @@ async function open({ width, height, touch = false, mobile = false, init, path =
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
   page.setDefaultNavigationTimeout(90000);
-  page.on("pageerror", (error) => console.error(String(error)));
+  page.on("pageerror", (error) => console.error(String(error.stack)));
   if (init) await page.addInitScript(init.run, init.arg);
   await page.goto(url + path);
   return page;
@@ -325,6 +346,29 @@ const cases = {
       await shot(page, `selection-filled-${theme}`);
       expect(`${theme}: no row or card inside the box draws over it`, await page.evaluate(() => [...document.querySelectorAll(".ls-block, .ls-block .block-main, .sheet-cell-line")]
         .filter((el) => getComputedStyle(el).backgroundColor !== "rgba(0, 0, 0, 0)").map((el) => el.dataset.blockId ?? el.className)), ["x"]);
+      await page.context().close();
+    }
+    // A selected comment card shows the selection, over its card, author and resolved fills: in the
+    // outline and in the thread box the margin column and the popup draw.
+    for (const theme of ["light", "dark"]) {
+      const page = await open({ width: 640, height: 640, path: `${out}/fixture.html` });
+      await page.waitForFunction(() => !!window.mount);
+      await page.evaluate((theme) => { document.documentElement.dataset.theme = theme; window.mount({ kind: "comments" }); }, theme);
+      await page.waitForTimeout(400);
+      const ids = await page.evaluate(() => [...document.querySelectorAll(".ls-block.comment-card")].map((el) => el.dataset.blockId));
+      expect(`${theme}: comment cards drawn`, ids, ["mine", "theirs", "g1", "g2", "alone"]);
+      for (const [name, selected] of [["own card", ["mine"]], ["another author's card", ["theirs"]], ["cards of a group", ["g1", "g2"]], ["a card on its own", ["alone"]]]) {
+        await page.evaluate(([first, last]) => { window.selection.selectBlock(first); if (last) window.selection.extendSelectionTo(last); }, selected);
+        await page.waitForTimeout(200);
+        await shot(page, `selection-${theme}-${name.replaceAll(/\W+/g, "-")}`);
+        expect(`${theme}: ${name} shows the selection colour`, await page.evaluate((selected) => {
+          const probe = document.body.appendChild(document.createElement("div"));
+          probe.style.background = "var(--block-select-bg)";
+          const colour = getComputedStyle(probe).backgroundColor;
+          probe.remove();
+          return selected.map((id) => getComputedStyle(document.querySelector(`.ls-block[data-block-id="${id}"]`)).backgroundColor === colour);
+        }, selected), selected.map(() => true));
+      }
       await page.context().close();
     }
   },

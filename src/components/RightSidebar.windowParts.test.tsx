@@ -30,6 +30,8 @@ it("the sidebar's resize line follows a finger and a pen, and the width is saved
 
 it("a sidebar closed with items in it starts closed, and an open one open, before any session is read (GH #1123)", async () => {
   localStorage.setItem("logseq-claude.rightSidebarItems", JSON.stringify([{ kind: "page", name: "A", pageKind: "page" }]));
+  // The render setup's per-test preload may already have loaded ui, which reads storage once when it loads.
+  vi.resetModules();
   const closed = await import("../ui");
   expect(closed.rightSidebar()).toHaveLength(1);
   expect(closed.rightSidebarOpen()).toBe(false);
