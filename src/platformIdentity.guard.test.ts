@@ -24,7 +24,7 @@ const ROOT = join(__dirname, "..");
 
 const IDENTITY_EXPORTS = new Set([
   "isMobilePlatform", "platformKind", "touchGesturePlatform", "osDrawsWindowControls",
-  "canRevealInFileManager", "isMac", "isMobile", "browserPlatform",
+  "canRevealInFileManager", "isMac", "isMobile", "browserPlatform", "operatingSystem",
 ]);
 const IDENTITY_MODULES = /(^|\/)(nativeChrome|platform|browserPlatform|interface)$/;
 /** Files that DEFINE or transport identity; reading it is their job. */

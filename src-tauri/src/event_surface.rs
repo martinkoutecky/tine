@@ -55,6 +55,9 @@ events! {
     HISTORY_NAVIGATE: HistoryNavigate<'_> = "history-navigate",
     #[cfg(any(test, target_os = "macos"))]
     EDITOR_PASTE_PLAIN: () = "editor-paste-plain",
+    #[cfg(any(test, target_os = "macos"))]
+    // The payload: whether another graph was asked for, not this one.
+    NEW_WINDOW_REQUESTED: bool = "new-window-requested",
     TINE_LINK_PENDING: () = "tine-link-pending",
     CAPTURE_SHOWN: u64 = "capture-shown";
 

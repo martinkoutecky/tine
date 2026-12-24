@@ -1,4 +1,6 @@
 shell-tray-open = باز کردن Tine
 shell-tray-capture = یادداشت سریع
 shell-tray-quit = خروج
+shell-file-new-window = پنجرهٔ جدید برای این گراف
+shell-file-other-graph-window = باز کردن گرافی دیگر در پنجرهٔ جدید…
 shell-boot-opening = در حال باز کردن Tine…

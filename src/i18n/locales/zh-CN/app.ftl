@@ -32,6 +32,7 @@ app-tine-was-renamed-under-the-hood-so = Tine 的内部名称已更改，我们�
 
 app-tine-could-not-write-its-usual-application-data = Tine 无法写入通常使用的应用数据文件夹，本次会话的设置和备份将保存在 { $fallbackDirectory }。修复原文件夹的权限后即可恢复正常位置。
 app-drafts-on-volatile-storage = Tine 正将应用数据保存在临时存储或内存存储中。其中未保存的草稿可能无法在重启后保留。请在重启设备前将编辑保存到图谱。
+app-settings-file-unreadable = Tine 无法读取其设置文件，因此以默认设置启动。在该文件无法读取期间，Tine 不会写入它：{ $path }
 
 app-quick-capture-could-not-connect-to-this = 快速记录无法连接到此图谱窗口。
 

@@ -81,13 +81,18 @@ pub(crate) fn decode_settings(text: &str) -> serde_json::Result<Option<serde_jso
 }
 
 /// The device-settings file at `path`: `None` when it is missing or blank, an
-/// error when it exists but cannot be read or decoded.
+/// error when it exists but cannot be read, decoded, or is not a JSON object.
 pub(crate) fn read_settings_at(
     path: &std::path::Path,
 ) -> std::io::Result<Option<serde_json::Value>> {
     match read_app_text(path) {
-        Ok(text) => decode_settings(&text)
-            .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error)),
+        Ok(text) => {
+            let invalid = |error| std::io::Error::new(std::io::ErrorKind::InvalidData, error);
+            match decode_settings(&text).map_err(|error| invalid(error.to_string()))? {
+                Some(json) if !json.is_object() => Err(invalid("not a JSON object".into())),
+                json => Ok(json),
+            }
+        }
         // A link whose target is absent is an entry that exists.
         Err(error)
             if error.kind() == std::io::ErrorKind::NotFound
