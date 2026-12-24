@@ -979,15 +979,15 @@ impl HostIo for ProductionIo {
             .map_err(|error| (error, UncertainProof::DirectorySync))
             .and_then(|witness| {
                 if let Some(published) = self.publications.get(page) {
-                    // One metadata call; the page is read again only where
-                    // Windows gives no file id. Parent loss or
+                    // One metadata call, on Windows with the file id; the
+                    // page is read again only where it gives none. Parent loss or
                     // replacement after rename must take the Uncertain path,
                     // including a platform's tolerated/no-op directory sync.
                     // The path must still hold the file the publication read
                     // read, unchanged since that read ended: its post-read
                     // stamp (GH #811). The pre-read one is not compared: on a
                     // WSL folder the first read of a just renamed file moves
-                    // its creation time, Windows's identity (GH #1033).
+                    // its creation time, a part of the stamp (GH #1033).
                     // The toast names the failed check (GH #811: it named
                     // no step, as this failure has no OS error).
                     let checked = published
