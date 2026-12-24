@@ -2931,13 +2931,14 @@ An interruption may leave an unpublished hidden stage; it never exposes a partia
 leaf. After retirement the previous leaf remains in recovery, even if installation
 has not happened. Callers inspect output/recovery on any post-rename I/O failure.
 
-`tine-graph-features::publish_query::publication_assets` takes names from
+`tine-render`'s `publish_query::read_export_assets` takes names from
 `tine_index::Corpus::asset_refs` (the orphan detector's collector), reads each
 through `Store::file_id(Area::Assets)` + `Store::read`, and bounds reads during
-copying. Its caller supplies the cumulative budget and a warning collection. Query exports use one Rust default of 1 GiB, optionally
-replaced by the device-local Settings limit. `TooLarge` becomes typed
-`AssetBudgetExceeded` / IPC `assetBudget`; no leaf or recovery is touched on that
-refusal. A missing asset is a visible warning. Live/CLI limits remain unchanged.
+copying. Static, live and query exports share one Rust default of 1 GiB, which
+the app replaces with the device-local Settings limit and the command line with
+`--attachment-limit-mib`. A file that does not fit becomes the typed
+`AssetBudgetExceeded` naming it (IPC `assetBudget` for query exports); no leaf or
+recovery is touched on that refusal. A missing asset is a visible warning.
 
 Refusals defend these in-scope scenarios: imported invalid folder names or output
 aliases (invalid destination); an external editor/provider retargeting a stage or

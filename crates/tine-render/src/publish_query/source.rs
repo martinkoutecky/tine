@@ -81,17 +81,27 @@ pub fn query_request_on_page(
     name: Option<&str>,
     replace: bool,
 ) -> io::Result<QueryExportRequest> {
+    // A page over the read limit or otherwise unreadable is not in the view:
+    // name it, rather than call it absent.
+    let absent = || match graph
+        .unreadable_files()
+        .iter()
+        .find(|(file, _)| file.as_str() == id.as_str())
+    {
+        Some((file, why)) => refusal(format!(
+            "Export stopped: cannot read {}: {why}.",
+            file.as_str()
+        )),
+        None => refusal("query page is absent"),
+    };
     let inventory = graph.inventory(tine_names::inventory::InventoryScope::File(id));
-    let entry = inventory
-        .0
-        .first()
-        .ok_or_else(|| refusal("query page is absent"))?;
+    let entry = inventory.0.first().ok_or_else(absent)?;
     let corpus = graph.corpus(Some(entry.name.as_str()), true);
     let page = corpus
         .pages
         .iter()
         .find(|page| &page.id == id)
-        .ok_or_else(|| refusal("query page is absent"))?;
+        .ok_or_else(absent)?;
     let mut stack = vec![page.document.roots.iter()];
     while let Some(blocks) = stack.last_mut() {
         let Some(block) = blocks.next() else {

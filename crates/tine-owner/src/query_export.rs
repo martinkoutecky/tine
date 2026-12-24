@@ -19,6 +19,9 @@ pub struct Args {
     /// The invoking CLI's export clock (its `SOURCE_DATE_EPOCH` or now), so
     /// the owner's own environment never stamps the output.
     pub epoch: i64,
+    /// The invoking CLI's attachment limit; `None` uses the publisher's default.
+    #[serde(default)]
+    pub asset_budget_bytes: Option<u64>,
 }
 
 /// One source, selected by the CLI's mutually exclusive argument group.
@@ -54,6 +57,7 @@ pub fn publish(
     if args.no_comments {
         request.include_comments = Some(false);
     }
+    request.asset_budget_bytes = args.asset_budget_bytes;
     let plan = plan_query(store, &graph, &request).map_err(|e| e.to_string())?;
     drop(graph);
     DestinationOccupied::refuse(plan.exists, args.force).map_err(|_: DestinationOccupied| {

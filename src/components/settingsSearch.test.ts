@@ -121,7 +121,7 @@ it("lists label, keyword and alias matches before description-only matches, keep
   expect(ranked).toHaveLength(all.length);
   const names = ranked.map(entry => text(entry.label));
   expect(names[0]).toBe("Developer tools");
-  expectOrderedIn(names, "Developer tools", "Query export size limit");
+  expectOrderedIn(names, "Developer tools", "Export attachment size limit");
   const nameHit = (entry: typeof all[number]) => [entry.label, entry.keywords ?? "", ...(entry.aliases ?? [])]
     .some(text => (typeof text === "string" ? text : render(text)).toLowerCase().includes("dev"));
   const flags = ranked.map(nameHit);

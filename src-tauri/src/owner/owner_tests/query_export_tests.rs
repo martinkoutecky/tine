@@ -48,6 +48,7 @@ fn warm_owner_query_export_matches_shared_publisher_without_source_reopen() {
         force: false,
         no_comments: false,
         epoch: 0,
+        asset_budget_bytes: None,
     };
     // Freeze the old path's shared publisher output before using the socket.
     let expected =
@@ -230,6 +231,7 @@ fn page_source_exports_a_page_saved_on_disk_and_not_yet_published() {
         force: false,
         no_comments: false,
         epoch: 0,
+        asset_budget_bytes: None,
     };
     let receipt =
         tine_owner::query_export::publish(&graph.store, args, &crate::cli::bundle()).unwrap();

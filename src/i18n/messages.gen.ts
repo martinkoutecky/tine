@@ -3119,6 +3119,7 @@ export interface MessageArgs {
   "sheet-sheet-table-some-direct-rows-are-not-loaded-no-fields-were-renamed": {};
   "sheet-sheet-table-this-order-cannot-be-saved-while-a-computed-column-is": {};
   "sheet-sheet-table-type": {};
+  "sheet-tag-move-refused": {};
   "sheet-type-checkbox": {};
   "sheet-type-date": {};
   "sheet-type-datetime": {};

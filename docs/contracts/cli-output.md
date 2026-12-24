@@ -15,6 +15,10 @@ prints `Published N pages to PATH` on success. If public-page selection publishe
 stderr also explains that no publishable page has `public:: true` and names `--all-pages` as the override.
 This warning keeps the successful export status (exit 0).
 
+Static, live and query exports copy at most 1 GiB of attachments, or
+`--attachment-limit-mib`; a file that does not fit is named on stderr (exit 1)
+and nothing is written.
+
 Static, live and query exports include comment threads by default. `--no-comments`
 omits complete threads and leaves their body hosts intact. Static HTML labels
 included comments as annotations (author/date where known); the live viewer uses

@@ -31,6 +31,7 @@ fn a_cli_query_export_walks_once_for_review_and_once_for_confirmation() {
             force: true,
             no_comments: false,
             epoch: 0,
+            asset_budget_bytes: None,
         };
         let bundle = [("index.html".to_string(), b"<head></head>".to_vec())];
         let before = cost_counters::snapshot().listing_stamps;
