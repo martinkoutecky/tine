@@ -103,11 +103,10 @@ pub(crate) fn restore_hosted(
             reloaded: None,
         });
     };
-    let stopped = match host.stop_saved(consumed_last_id, tine_pagehost::StopMode::Restore) {
-        Ok(stopped) => stopped,
+    let relaunch_host = match stop_saved(host, consumed_last_id) {
+        Ok(relaunch_host) => relaunch_host,
         Err((host, pages)) => {
             *slot = PageHostSlot::Running(*host);
-            let pages: Vec<_> = pages.iter().map(tine_names::PageId::as_str).collect();
             return Err(format!(
                 "restore-aborted: unsaved pages: {}",
                 pages.join(", ")
@@ -115,7 +114,7 @@ pub(crate) fn restore_hosted(
         }
     };
     let error = restore().err();
-    let host = stopped.relaunch().map_err(|relaunch| {
+    let host = relaunch_host().map_err(|relaunch| {
         let relaunch = format!("page-host-relaunch-failed: {relaunch}");
         error
             .iter()
@@ -127,6 +126,25 @@ pub(crate) fn restore_hosted(
         error,
         reloaded: Some(reloaded),
     })
+}
+
+/// Stop a host whose graph folder is about to be replaced (a restore) or left
+/// (a move): every drained edit saved and published, every draft and custody
+/// debt retired. Answers how to start a fresh host on the folder as it then is,
+/// or the host still running and the pages it could not save.
+pub(crate) fn stop_saved(
+    host: tine_pagehost::PageHost,
+    consumed_last_id: u64,
+) -> Result<
+    impl FnOnce() -> Result<tine_pagehost::PageHost, String>,
+    (Box<tine_pagehost::PageHost>, Vec<String>),
+> {
+    host.stop_saved(consumed_last_id, tine_pagehost::StopMode::Restore)
+        .map(|stopped| move || stopped.relaunch())
+        .map_err(|(host, pages)| {
+            let pages = pages.iter().map(|page| page.as_str().to_owned()).collect();
+            (host, pages)
+        })
 }
 
 /// Every refusal of a snapshot whose own bytes are missing, torn, oversized
@@ -244,7 +262,10 @@ fn verified_zip(
     };
     drop(bytes);
     let manifest = verified.manifest;
-    if !crate::root_identity::backup_root_matches(&manifest.root, &source.root) {
+    if !crate::root_identity::backup_root_matches(
+        &manifest.root,
+        &crate::root_identity::backup_roots(base, &source.root),
+    ) {
         return Err("backup belongs to a different graph".into());
     }
     let policy = &manifest.graph_text_policy;
@@ -296,7 +317,10 @@ fn verified_dir(
             return Err("backup not found".into());
         }
         let manifest = read_manifest(&src).ok_or("backup is incomplete or unverified")?;
-        if !crate::root_identity::backup_root_matches(&manifest.root, &source.root) {
+        if !crate::root_identity::backup_root_matches(
+            &manifest.root,
+            &crate::root_identity::backup_roots(base, &source.root),
+        ) {
             return Err("backup belongs to a different graph".into());
         }
         if !verify_snapshot(&src, &manifest) {
@@ -475,6 +499,39 @@ fn read_verified_dir_files(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn snapshots_made_before_a_move_list_and_restore_in_the_moved_graph() {
+        let dir = tempfile::tempdir().unwrap();
+        let base = std::fs::canonicalize(dir.path()).unwrap();
+        let (data, new) = (base.join("app"), base.join("Documents/notes"));
+        let old = data.join("notes");
+        write(&old.join("pages/A.md"), "- backed up\n");
+        for folder in [old.join("assets"), base.join("Documents")] {
+            std::fs::create_dir(folder).unwrap();
+        }
+        let namespace = |root: &std::path::Path| data.join("backups").join(root_backup_id(root));
+        let store = Store::open(&old, Default::default()).unwrap().0;
+        let source = BackupSource::from_store(&store, &old).unwrap();
+        assert!(snapshot(&namespace(&old), &store, &source, "")
+            .failure
+            .is_none());
+        store.close();
+        drop(store);
+        crate::graph_move::relocate(&data, &old, &new).unwrap();
+        write(&new.join("pages/A.md"), "- edited since\n");
+        let (id, _) = newest_zip(&namespace(&new), &new);
+        let moved = Store::open(&new, Default::default()).unwrap().0;
+        let source = BackupSource::from_store(&moved, &new).unwrap();
+        restore_from_backup_source(&id, &namespace(&new), &moved, source, |source| {
+            snapshot(&namespace(&new), &moved, source, "pre-restore")
+        })
+        .unwrap();
+        assert_eq!(
+            std::fs::read(new.join("pages/A.md")).unwrap(),
+            b"- backed up\n"
+        );
+    }
 
     #[test]
     fn l9_old_location_backups_restore_verified_bytes_without_rewriting_the_zip() {

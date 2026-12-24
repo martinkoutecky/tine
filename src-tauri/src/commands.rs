@@ -4,7 +4,8 @@ use crate::debug::diag_private;
 #[cfg(desktop)]
 use crate::platform::{open_page_source, opener_command, reveal_page_source, spawn_reaped};
 use crate::state::{
-    capture_quick_switch_slot, slot_for_context, AppState, GraphContext, GraphSlot,
+    capture_quick_switch_slot, slot_for_bound_window, slot_for_context, AppState, GraphContext,
+    GraphSlot,
 };
 use serde::Serialize;
 use std::sync::Arc;
@@ -1391,10 +1392,18 @@ pub(crate) async fn import_native_capture(
 ) -> Result<String, String> {
     use cap_std::{ambient_authority, fs::Dir};
     use tauri::Manager;
-    let target = crate::capture_target::pick(slot_for_context(&state)?, graph_root, &app, &state)?;
+    let slot = slot_for_context(&state)?;
+    let window = state.window.label().to_owned();
     // The copy into the graph takes the store writer and fsyncs (R3): off the
-    // main thread. Choosing the target (registry + settings reads) stays here.
+    // main thread.
     crate::state::off_ui(move || {
+        let state = app.state::<AppState>();
+        // A move of the graph folder holds this lock from before it lists the
+        // files: the capture is copied with them, or waits and is told that the
+        // binding changed, never left behind in the old folder.
+        let _load = state.graph_load.lock().unwrap();
+        let slot = slot_for_bound_window(&state, &window, Some(slot.binding_generation))?;
+        let target = crate::capture_target::pick(slot, graph_root, &app, &state)?;
         let source = std::path::Path::new(&path);
         let filename = source
             .file_name()

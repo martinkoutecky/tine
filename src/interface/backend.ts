@@ -248,6 +248,11 @@ class TauriBackend extends NativePassThrough {
     if (result.kind !== "focused_existing") this.bindingGeneration = result.binding_generation;
     return result;
   }
+  async moveGraph(parent: string, consumedLastId: number) {
+    const reply = await this.call("move_graph", { parent, consumedLastId });
+    if (reply.kind === "moved" && reply.graph.kind !== "focused_existing") this.bindingGeneration = reply.graph.binding_generation;
+    return reply;
+  }
   openGraphWindow(path: string) {
     return this.call("open_graph_window", { path }).catch(graphOpenFailure);
   }

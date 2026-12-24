@@ -1,7 +1,7 @@
 import { backend, type TypedCall } from "../../interface";
 import { clearOnBindingInvalidated } from "../../binding";
 import { holdsLoadedAddress, loadedAddress, loadedDayDestination, selectedJournalDay, type DayDestination } from "../dayDestination";
-import { graphMeta } from "../../graphSession";
+import { graphMeta, graphTransitioning } from "../../graphSession";
 import { ShareReceipt, type ShareInboxListing } from "../../nativeTineLinks";
 type ShareAppend = Awaited<ReturnType<ShareInboxListing["appendToDay"]>>;
 import type { ShareContent, ShareRecovery } from "../../interface/ipc.gen";
@@ -103,6 +103,8 @@ async function shape(item: ShareContent, day: string, live: () => boolean, impor
   const names: string[] = [];
   const links: string[] = [];
   for (const [i, resource] of item.resources.entries()) {
+    // A graph being left or moved takes no new files: they would miss the copy.
+    if (!imported[i] && graphTransitioning()) return "stale";
     const label = resource.name || basename(resource.path) || undefined;
     const asset = imported[i] ? { kind: "current" as const, value: imported[i] } : await writeOwned(owner, trackAssetWrite(
       backend().importAsset(resource.path, assetFileName(label), backend().graphBindingGeneration())));

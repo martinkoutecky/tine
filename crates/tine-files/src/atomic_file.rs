@@ -1,5 +1,6 @@
 //! Shared atomic writes for store and device files.
 
+use std::ffi::OsStr;
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -62,6 +63,19 @@ impl TempTag {
             Self::Displaced => ".displaced",
         }
     }
+
+    /// Whether `name` is a temp of this tag that a run of Tine, this or an
+    /// earlier one, can have made for `path` ([`temp_path`]). Two long names can
+    /// share a shortened one. O(name length), no I/O.
+    pub fn is_temp_of(self, name: &OsStr, path: &Path) -> bool {
+        let Some(name) = name.to_str() else {
+            return false;
+        };
+        parse_temp_name(name).is_some_and(|(carried, tag)| {
+            let end = name.len() - tag.len() - ".tmp".len();
+            tag == self.suffix() && temp_name(path, &name[1 + carried.len()..end], self) == name
+        })
+    }
 }
 
 /// Same-directory temp for `path`: `.{name}.{pid}.{seq}{tag}.tmp`. Its name is
@@ -77,14 +91,20 @@ impl TempTag {
 /// fails only refuses the swap ([`carries_target`]).
 pub fn temp_path(path: &Path, seq: u64, tag: TempTag) -> PathBuf {
     let dir = path.parent().unwrap_or_else(|| Path::new("."));
+    let unique = format!(".{}.{seq}", std::process::id());
+    dir.join(temp_name(path, &unique, tag))
+}
+
+/// The name [`temp_path`] gives; `unique` is `.{pid}.{seq}`.
+fn temp_name(path: &Path, unique: &str, tag: TempTag) -> String {
     let fname = path.file_name().and_then(|s| s.to_str()).unwrap_or("page");
-    let suffix = format!(".{}.{seq}{}.tmp", std::process::id(), tag.suffix());
+    let suffix = format!("{unique}{}.tmp", tag.suffix());
     let limit = match tag {
         TempTag::Displaced => NAME_MAX_BYTES,
         _ => fname.len().max(TEMP_NAME_FLOOR).min(NAME_MAX_BYTES),
     };
     let (stem, ext) = split_short_ext(fname);
-    dir.join(fit_name(".", stem, &format!("{ext}{suffix}"), limit))
+    fit_name(".", stem, &format!("{ext}{suffix}"), limit)
 }
 
 /// Whether the displaced name `displaced` and every conflict copy name
@@ -1599,6 +1619,27 @@ mod tests {
         let code = &source[..source.find("#[cfg(test)]\nmod tests").unwrap()];
         assert!(!code.contains("set_permissions"));
         assert_eq!(code.matches(".mode(0o600)").count(), 1);
+    }
+
+    /// Also a shortened name and one an earlier process made.
+    #[test]
+    fn a_temp_is_told_by_its_target_and_tag() {
+        let long = format!("{}.md", "漢".repeat(84));
+        for name in ["A.md", long.as_str()] {
+            let target = Path::new("/g/pages").join(name);
+            let temp = temp_path(&target, 7, TempTag::New);
+            let temp = temp.file_name().unwrap().to_str().unwrap();
+            let pid = std::process::id().to_string();
+            let earlier = temp.replace(&pid, &"9".repeat(pid.len()));
+            for temp in [temp, earlier.as_str()] {
+                let is = |path: &Path, tag: TempTag| tag.is_temp_of(OsStr::new(temp), path);
+                assert!(is(&target, TempTag::New), "{temp}");
+                assert!(!is(&target, TempTag::Replace), "{temp}");
+                assert!(!is(Path::new("/g/pages/B.md"), TempTag::New), "{temp}");
+            }
+        }
+        let theirs = OsStr::new(".A.md.new.tmp");
+        assert!(!TempTag::New.is_temp_of(theirs, Path::new("A.md")));
     }
 
     /// Every tag in use and a long, shortened name: `parse_temp_name` gives
