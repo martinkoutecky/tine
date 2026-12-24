@@ -154,7 +154,7 @@ The inventory includes gated controls (CM6, desktop, touch, Sharing) even where 
 | `home-page-setting-home-page` | `home-page-setting-home-page` | Home page | Basic |
 | `graph-publish-graph` | `graph-publish-graph` | Graph | Basic |
 | `graph-publish-publish` | `graph-publish-publish` | Publish | Basic |
-| `query-export-limit-setting-query-export-size-limit` | `query-export-limit-setting-query-export-size-limit` | Query export size limit | Basic |
+| `query-export-limit-setting-query-export-size-limit` | `query-export-limit-setting-query-export-size-limit` | Export attachment size limit | Basic |
 
 <!-- tab:sharing -->
 

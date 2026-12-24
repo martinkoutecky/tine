@@ -14,6 +14,7 @@ import { ensureMainWindow } from "./lib/e2e-main-window.mjs";
 import { openPageByName } from "./lib/e2e-navigation.mjs";
 import { accountHomeFixture, assertAppLease } from "./lib/e2e-account-home.mjs";
 import { waitForFileText } from "./e2e-file-poll.mjs";
+import { judgeTyping, MEASURED_KEYS, TYPED_KEYS, TYPING_P95_MS, watchTypingThreads } from "./lib/e2e-typing-budget.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 // Old editor: it stays until 0.11, so this journey checks both.
@@ -46,7 +47,9 @@ const seed = `- First passage then second passage.
 `;
 for (const mode of ["textarea", "cm6"]) fs.writeFileSync(path.join(graph, `pages/Comments ${mode}.md`), mode === "cm6" ? seed.replaceAll("01000000", "02000000") : seed);
 // 64 ordinary siblings of one comment root; the typed sibling has its own id.
-const SIBLINGS = 64, TYPED = 32, TYPING_P95_MS = 16;
+const SIBLINGS = 64, TYPED = 32;
+// Extra work per keystroke, to show that slower typing fails: milliseconds of an idle processor.
+const PLANTED_MS = Number(process.env.MC010_TYPING_PLANT_MS || 0);
 const siblingSeed = prefix => `- A commented passage among many siblings
   - Comment on the passage
     tine.quote:: commented passage
@@ -141,23 +144,30 @@ async function datedReply(file, text) {
 }
 // GH #891 finding 1: keystroke-to-paint latency while typing in one ordinary sibling
 // (round 2: or in a folded block, `target`).
-async function siblingTyping(mode, tier, count, target = siblingId, measurement = "sibling typing") {
+async function siblingTyping(mode, tier, target = siblingId, measurement = "sibling typing") {
   await browser.$(`${row(target)} > .block-main .block-content`).click();
   await browser.$(editorSelector).waitForExist();
   await keys("End");
-  await browser.execute(() => {
+  await browser.execute(planted => {
     const p = window.__siblingTyping = { paint: [] };
-    p.key = event => { if (event.key !== "x") return; const at = performance.now(); requestAnimationFrame(() => setTimeout(() => p.paint.push(performance.now() - at), 0)); };
+    const work = turns => { let x = 1; while (turns-- > 0) x = Math.imul(x, 48271) ^ turns; p.sink = x; };
+    // The quickest of several runs, each long beside the clock's 1 ms step, is the one other programs disturbed least.
+    let quickest = Infinity;
+    for (let run = 0; planted && run < 20; run++) { const at = performance.now(); work(2e7); quickest = Math.min(quickest, performance.now() - at); }
+    const turns = planted ? planted * 2e7 / quickest : 0;
+    p.key = event => { if (event.key !== "x" && event.key !== "Backspace") return; const at = performance.now(); work(turns);
+      requestAnimationFrame(() => setTimeout(() => p.paint.push({ at: performance.timeOrigin + at, ms: performance.now() - at }), 0)); };
     document.addEventListener("keydown", p.key, true);
-  });
-  await type("x".repeat(count));
+  }, PLANTED_MS);
+  const threads = await watchTypingThreads(driver.pid);
+  await type(TYPED_KEYS);
   await browser.executeAsync(done => requestAnimationFrame(() => setTimeout(done, 0)));
   const paint = await browser.execute(() => { const p = window.__siblingTyping; document.removeEventListener("keydown", p.key, true); return p.paint; });
+  const readings = await threads.stop();
   await keys("Escape");
-  const sorted = [...paint].sort((a, b) => a - b), p95 = sorted[Math.ceil(sorted.length * 0.95) - 1];
-  const result = { mode, tier, case: measurement, siblings: SIBLINGS, samples: paint.length, p50: sorted[Math.floor(sorted.length / 2)], p95, load: fs.readFileSync("/proc/loadavg", "utf8").trim() };
+  const result = { mode, tier, case: measurement, siblings: SIBLINGS, ...judgeTyping(paint, readings), load: fs.readFileSync("/proc/loadavg", "utf8").trim() };
   proof.typing.push(result); console.log(JSON.stringify({ measurement, ...result }));
-  assert.equal(paint.length, count);
+  assert.equal(paint.length, TYPED_KEYS.length);
 }
 async function commentsDisplay(choice) {
   await browser.$('button[title^="Settings"]').click();
@@ -268,10 +278,10 @@ try {
     const siblingsFile = path.join(graph, `pages/Siblings ${mode}.md`);
     await openPageByName(browser, `Siblings ${mode}`);
     await browser.$(".margin-column .comment-card").waitForDisplayed();
-    await siblingTyping(mode, "wide", 12);
+    await siblingTyping(mode, "wide");
     await browser.setWindowSize(850, 1000);
     await browser.waitUntil(() => browser.execute(() => !document.querySelector(".margin-column")));
-    await siblingTyping(mode, "medium", 12);
+    await siblingTyping(mode, "medium");
     const typed = siblingSeed(mode === "cm6" ? "04" : "03").replace(`  - Sibling ${TYPED}\n`, `  - Sibling ${TYPED}${"x".repeat(24)}\n`);
     await waitForFileText(siblingsFile, text => text === typed);
     assert.equal(fs.readFileSync(siblingsFile, "utf8"), typed, "Typing beside many siblings saves exact Markdown");
@@ -281,7 +291,7 @@ try {
     await openPageByName(browser, `Folded ${mode}`);
     const below = await browser.$(`${row(foldedId)} > .block-main .comment-below-chip`);
     await below.waitForDisplayed(); assert.equal(await below.getText(), "1 below", "The folded block counts its hidden thread");
-    await siblingTyping(mode, "medium", 12, foldedId, "folded parent typing");
+    await siblingTyping(mode, "medium", foldedId, "folded parent typing");
     assert.equal(await below.getText(), "1 below", "Typing in the folded block keeps its count");
     const foldedTyped = foldedSeed(foldedPrefix).replace("- A folded block with many hidden children\n", `- A folded block with many hidden children${"x".repeat(12)}\n`);
     await waitForFileText(foldedFile, text => text === foldedTyped);
@@ -435,8 +445,9 @@ try {
   }
   fixture.verify();
   stage = "sibling typing budget";
-  const overBudget = proof.typing.filter(result => !(result.p95 < TYPING_P95_MS));
-  assert.deepEqual(overBudget, [], `Typing p95 beside ${SIBLINGS} siblings or above ${SIBLINGS} hidden children must stay under ${TYPING_P95_MS} ms`);
+  const typedIn = verdict => proof.typing.filter(result => result.verdict === verdict);
+  assert.deepEqual(typedIn("too slow"), [], `Typing p95 beside ${SIBLINGS} siblings or above ${SIBLINGS} hidden children must stay under ${TYPING_P95_MS} ms`);
+  assert.deepEqual(typedIn("not measured"), [], `Typing was not measured: fewer than ${MEASURED_KEYS} of ${TYPED_KEYS.length} keystrokes had the thread counters read around them`);
   if (process.env.MC010_LAYOUT_PROBE === "1") {
     stage = "baseline width assertions";
     const deviations = proof.outcomes.flatMap(({ mode, observations }) => observations.flatMap(state => {

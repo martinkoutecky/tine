@@ -12,6 +12,7 @@ icon:: ⌨️
 	- `PARENT` must be an existing folder outside the graph, given as an absolute path. Tine creates one new child folder in it, named after the graph (or after `--name`), and refuses to replace an existing folder of that name.
 	- Publication follows the graph's existing privacy settings: only pages with `public:: true` are included, unless `:publishing/all-pages-public?` is enabled. Add `--all-pages` to override that selection for one export.
 	- If a static export publishes zero pages under that selection, its warning explains that no page has `public:: true` and names `--all-pages`.
+	- One export may copy at most 1 GiB of attachments. An export over that names the file that did not fit, writes nothing, and can be rerun with a higher limit: `--attachment-limit-mib 4096` (all three export commands). The app's **Export attachment size limit** setting applies to exports started in the app only.
 	- Example: `tine export live ~/notes --all-pages --output ~/Sites --name "My notes"`
 	- A live export opens on the configured home page when it is exported, then **Welcome to Tine**, then the first exported page. Use `--home "Page name"` to choose explicitly; a home page that is not exported is refused.
 - ## Publish a query

@@ -122,9 +122,9 @@ query-export-dialog-exporting = Exporting…
 
 query-export-dialog-export = Export
 
-query-export-limit-setting-query-export-size-limit = Query export size limit
+query-export-limit-setting-query-export-size-limit = Export attachment size limit
 
-query-export-limit-setting-query-export-size-limit-mi-b = Query export size limit (MiB)
+query-export-limit-setting-query-export-size-limit-mi-b = Export attachment size limit (MiB)
 
 query-export-limit-setting-default-1-gi-b = Default: 1 GiB
 
@@ -132,7 +132,7 @@ query-export-limit-setting-mi-b = { " " }MiB
 
 query-export-limit-setting-reset = Reset
 
-query-export-limit-setting-default-1-gi-b-copied-assets-must-fit = Default: 1 GiB. Copied assets must fit this limit; an oversized export stops. Saved on this device.
+query-export-limit-setting-default-1-gi-b-copied-assets-must-fit = Default: 1 GiB. The attachments one export copies must fit this limit; an oversized export stops. Saved on this device.
 
 query-legacy-table-content = Content
 

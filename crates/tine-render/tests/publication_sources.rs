@@ -177,7 +177,7 @@ fn static_site(root: &Path, files: &[(&str, &str)]) -> BTreeMap<String, String> 
     let store = graph(&root.join("graph"), files);
     let output = root.join("output");
     fs::create_dir_all(&output).unwrap();
-    let receipt = publish_static(&store, &output, "Site", false, true).unwrap();
+    let receipt = publish_static(&store, &output, "Site", false, true, None).unwrap();
     store.close();
     site_files(Path::new(&receipt.path))
 }
@@ -316,7 +316,7 @@ fn files(private: &[(&'static str, &'static str)]) -> Vec<(&'static str, &'stati
 /// exported ones, so the closure test is not vacuous.
 fn assert_private_pages_matter(store: &Store) {
     let view = store.whole_graph().unwrap();
-    let topic = view.resolve(&tine_names::persisted_page("Topic"));
+    let topic = view.resolve(&tine_names::persisted("Topic", tine_names::PageKind::Page));
     assert!(
         topic.is_existing() && !topic.alternates().is_empty(),
         "Topic resolves to {topic:?}"
@@ -433,13 +433,16 @@ fn source_snapshots_are_closed_by_the_exported_documents() {
     let browser = snapshot_graph(&doc_b["snapshot"]);
     assert_eq!(
         browser
-            .resolve(&tine_names::persisted_page("Empty Name"))
+            .resolve(&tine_names::persisted(
+                "Empty Name",
+                tine_names::PageKind::Page
+            ))
             .claimant()
             .map(tine_names::PageId::as_str),
         Some("pages/Empty Name.md")
     );
     {
-        let topic = browser.resolve(&tine_names::persisted_page("Topic"));
+        let topic = browser.resolve(&tine_names::persisted("Topic", tine_names::PageKind::Page));
         assert!(topic.is_existing() && topic.alternates().is_empty());
     }
 
@@ -528,7 +531,7 @@ fn a_generated_home_never_shadows_an_answered_name() {
         let graph = snapshot_graph(&snapshot);
         assert_eq!(graph.config().default_home.as_deref(), Some(renamed));
         assert!(graph
-            .resolve(&tine_names::persisted_page(renamed))
+            .resolve(&tine_names::persisted(renamed, tine_names::PageKind::Page))
             .claimant()
             .is_some_and(|id| !id.as_str().is_empty()));
         let target = graph.link_target(name);
@@ -550,7 +553,11 @@ fn a_generated_home_never_shadows_an_answered_name() {
     let doc = share_document(root.path(), CLASH, &clash_request("Nowhere")).unwrap();
     let graph = snapshot_graph(&doc["snapshot"]);
     assert_eq!(graph.config().default_home.as_deref(), Some("Nowhere"));
-    assert!((graph.resolve(&tine_names::persisted_page("Nowhere"))).is_existing());
+    assert!((graph.resolve(&tine_names::persisted(
+        "Nowhere",
+        tine_names::PageKind::Page
+    )))
+    .is_existing());
     let root = tempfile::tempdir().unwrap();
     let (snapshot, _) = query_export(root.path(), CLASH, &clash_request("Nowhere"));
     assert_eq!(

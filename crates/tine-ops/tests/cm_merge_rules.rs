@@ -67,7 +67,7 @@ fn resolve(store: &Store, name: &str) -> tine_names::Target {
     store
         .whole_graph()
         .unwrap()
-        .resolve(&tine_names::persisted_page(name))
+        .resolve(&tine_names::persisted(name, PageKind::Page))
 }
 
 fn backlink_pages(store: &Store, name: &str) -> Vec<String> {
@@ -587,7 +587,10 @@ fn selected_spelling_at(site: &str) {
                 "namespace" => {
                     let view = store.whole_graph().unwrap();
                     let id = view
-                        .resolve(&tine_names::persisted_page("Machine Learning/sub"))
+                        .resolve(&tine_names::persisted(
+                            "Machine Learning/sub",
+                            PageKind::Page,
+                        ))
                         .claimant()
                         .unwrap_or_else(|| {
                             panic!("the child must move under the selected member: {files:?}")

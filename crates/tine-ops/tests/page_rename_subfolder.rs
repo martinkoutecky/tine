@@ -31,7 +31,7 @@ fn a_space_padded_device_stem_still_opens_and_renames() {
     ]);
 
     let read = store
-        .page_named(&tine_names::persisted_page("con"))
+        .page_named(&tine_names::persisted("con", PageKind::Page))
         .unwrap()
         .unwrap();
     assert_eq!(read.id.as_str(), original);

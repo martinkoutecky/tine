@@ -946,11 +946,7 @@ fn outline_request<'a, T: serde::Deserialize<'a>>(input: &'a str) -> Result<T, J
 /// Shared comparison form; O(text bytes), no graph access.
 #[wasm_bindgen]
 pub fn search_fold(text: &str, remove_accents: bool) -> String {
-    if remove_accents {
-        tine_base::search_fold::canonical_fold(text)
-    } else {
-        tine_base::search_fold::literal_fold(text)
-    }
+    tine_base::search_fold::fold(text, remove_accents)
 }
 
 /// Bounded original UTF-16 evidence, O(text × needle scalars).

@@ -553,7 +553,8 @@ fn comment_surface_inventory() {
         assert!(!omitted.contains("COMMENTMARKER"));
         assert!(!omitted.contains("REPLYMARKER"));
     }
-    let site = publish_query::publish_static(&store, scratch.path(), "site", true, true).unwrap();
+    let site =
+        publish_query::publish_static(&store, scratch.path(), "site", true, true, None).unwrap();
     let mut html_pages = 0;
     for entry in fs::read_dir(&site.path).unwrap() {
         let path = entry.unwrap().path();
@@ -581,6 +582,7 @@ fn comment_surface_inventory() {
         true,
         &bundle,
         vec![],
+        None,
     )
     .unwrap();
     let snapshot =
@@ -650,11 +652,19 @@ fn comment_surface_inventory() {
                 false,
                 &bundle,
                 vec![],
+                None,
             )
             .unwrap()
         } else {
-            publish_query::publish_static(&store, scratch.path(), "without-static", true, false)
-                .unwrap()
+            publish_query::publish_static(
+                &store,
+                scratch.path(),
+                "without-static",
+                true,
+                false,
+                None,
+            )
+            .unwrap()
         };
         let index = fs::read_to_string(std::path::Path::new(&receipt.path).join("search-index.js"))
             .unwrap();

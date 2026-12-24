@@ -400,6 +400,9 @@ fn export_requires_an_output_parent_and_accepts_both_formats() {
         name: None,
         all_pages: false,
         no_comments: false,
+        limit: AttachmentLimit {
+            attachment_limit_mib: None,
+        },
     }));
     assert_eq!(
         relative.unwrap_err(),
@@ -418,6 +421,9 @@ fn static_export_explains_empty_public_selection_and_all_pages_override() {
             name: Some(name.into()),
             all_pages,
             no_comments: false,
+            limit: AttachmentLimit {
+                attachment_limit_mib: None,
+            },
         }))
         .unwrap()
     };
@@ -833,4 +839,77 @@ fn gh1011_clap_prints_the_one_program_name() {
     let error = printed(&["tine", "page", "no-such-verb"]);
     assert!(error.contains("Usage: tine-other page"), "{error}");
     assert!(!error.contains("Usage: tine "), "{error}");
+}
+
+#[test]
+fn an_export_over_the_attachment_limit_names_the_file_and_the_flag() {
+    let graph = tempfile::tempdir().unwrap();
+    for dir in ["pages", "assets"] {
+        std::fs::create_dir(graph.path().join(dir)).unwrap();
+    }
+    std::fs::write(
+        graph.path().join("pages/Note.md"),
+        "public:: true\n- TODO ![f](../assets/scan.pdf)\n",
+    )
+    .unwrap();
+    std::fs::File::create(graph.path().join("assets/scan.pdf"))
+        .unwrap()
+        .set_len(2 << 20)
+        .unwrap();
+    let output = tempfile::tempdir().unwrap();
+    let parsed = |limit: &str| {
+        Cli::try_parse_from([
+            "tine".as_ref(),
+            "export".as_ref(),
+            "static".as_ref(),
+            graph.path().as_os_str(),
+            "--output".as_ref(),
+            output.path().as_os_str(),
+            "--attachment-limit-mib".as_ref(),
+            std::ffi::OsStr::new(limit),
+        ])
+    };
+    let run = |limit: &str| {
+        let Some(Command::Export { format }) = parsed(limit).unwrap().command else {
+            panic!("export did not parse");
+        };
+        export(format)
+    };
+    let error = run("1").unwrap_err();
+    assert!(
+        error.contains("assets/scan.pdf") && error.contains("--attachment-limit-mib"),
+        "{error}"
+    );
+    run("2").unwrap();
+    assert!(parsed("0").is_err());
+
+    let query = Cli::try_parse_from([
+        "tine",
+        "export",
+        "query",
+        "g",
+        "--page",
+        "Note",
+        "--attachment-limit-mib",
+        "1",
+    ])
+    .unwrap();
+    let Some(Command::Export {
+        format: ExportFormat::Query(args),
+    }) = query.command
+    else {
+        panic!("query export did not parse");
+    };
+    let args = query_export_args(&args).unwrap();
+    assert_eq!(args.asset_budget_bytes, Some(1 << 20));
+    let store = open_store(graph.path()).unwrap();
+    let args = tine_owner::query_export::Args {
+        source: tine_owner::query_export::Source::Inline {
+            query: "(task TODO)".into(),
+        },
+        name: Some("Scans".into()),
+        ..args
+    };
+    let error = tine_owner::query_export::publish(&store, args, &bundle()).unwrap_err();
+    assert!(error.contains("assets/scan.pdf"), "{error}");
 }

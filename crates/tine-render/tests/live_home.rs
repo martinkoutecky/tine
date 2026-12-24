@@ -78,6 +78,7 @@ fn a_requested_home_wins_and_an_unexported_one_is_refused_before_writing() {
         true,
         Some("alpha"),
         &bundle(),
+        None,
     )
     .unwrap();
     assert_eq!(home(&base, "site"), "Alpha");
@@ -90,6 +91,7 @@ fn a_requested_home_wins_and_an_unexported_one_is_refused_before_writing() {
         true,
         Some("Hidden"),
         &bundle(),
+        None,
     )
     .unwrap_err();
     assert_eq!(refused.kind(), std::io::ErrorKind::InvalidInput);

@@ -126,7 +126,7 @@ fn main() {
     };
     let first = timed(|| {
         store
-            .page_named(&tine_names::persisted_page(first_name))
+            .page_named(&tine_names::persisted(first_name, PageKind::Page))
             .unwrap()
             .unwrap()
             .doc
@@ -159,12 +159,12 @@ fn main() {
         for name in ["QF2 Small", "QF2 Sixty"] {
             out[name] = json!([
                 timed(|| store
-                    .page_named(&tine_names::persisted_page(name))
+                    .page_named(&tine_names::persisted(name, PageKind::Page))
                     .unwrap()
                     .unwrap()
                     .doc),
                 timed(|| store
-                    .page_named(&tine_names::persisted_page(name))
+                    .page_named(&tine_names::persisted(name, PageKind::Page))
                     .unwrap()
                     .unwrap()
                     .doc),
@@ -192,7 +192,7 @@ fn main() {
         std::thread::sleep(Duration::from_millis(2));
         out["pageDuringFocus"] = timed(|| {
             store
-                .page_named(&tine_names::persisted_page("QF2 Sixty"))
+                .page_named(&tine_names::persisted("QF2 Sixty", PageKind::Page))
                 .unwrap()
                 .unwrap()
                 .doc
@@ -207,7 +207,7 @@ fn main() {
             for i in 0..600 {
                 let name = ["QF2 Small", "QF2 Sixty", "QF2 Big"][i % 3];
                 let _ = store
-                    .page_named(&tine_names::persisted_page(name))
+                    .page_named(&tine_names::persisted(name, PageKind::Page))
                     .unwrap()
                     .unwrap();
                 if i % 6 == 0 {

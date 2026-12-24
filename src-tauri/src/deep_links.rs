@@ -753,7 +753,7 @@ mod tests {
         let (store, _, _) = Store::open(temp.path(), Default::default()).unwrap();
         store.whole_graph().unwrap();
         let page = store
-            .page_named(&tine_names::persisted_page("Note"))
+            .page_named(&tine_names::persisted("Note", tine_names::PageKind::Page))
             .unwrap()
             .unwrap();
         let runtime = page.doc.blocks[0].id.clone();

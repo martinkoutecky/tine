@@ -7622,7 +7622,10 @@ mod tests {
             store
                 .whole_graph()
                 .unwrap()
-                .resolve(&tine_names::persisted_journal("Friday, 26-06-2026"))
+                .resolve(&tine_names::persisted(
+                    "Friday, 26-06-2026",
+                    tine_names::PageKind::Journal
+                ))
                 .claimant()
                 .map(tine_names::PageId::as_str),
             Some("journals/2026_06_26.org")
@@ -7674,7 +7677,7 @@ mod tests {
             store
                 .whole_graph()
                 .unwrap()
-                .resolve(&tine_names::persisted_page("foo"))
+                .resolve(&tine_names::persisted("foo", tine_names::PageKind::Page))
                 .claimant()
                 .map(tine_names::PageId::as_str),
             Some("pages/client-a/foo.md")

@@ -563,8 +563,8 @@ sync, plus one file metadata probe after sync (seven path metadata/identity
 probes versus six before M3, for both 1 and 60 blocks). The publication read
 stamps its own handle twice: before its bytes, the watcher's own-write stamp
 (GH #623), and after them (GH #811). The post-sync probe compares time, size,
-identity and change time with the post-read stamp only; it reads and hashes no
-bytes, except where Windows gives no file id (below). Reading can itself move a file's times. On Android shared storage with MediaProvider's FUSE passthrough,
+identity and change time with the post-read stamp only, on Windows the file id
+too; it reads and hashes no bytes, except where Windows gives no file id (below). Reading can itself move a file's times. On Android shared storage with MediaProvider's FUSE passthrough,
 a rename over a page leaves the replaced file's mtime on the new file, and the
 read copies the backing file's times into the inode, so a pre-read witness
 failed every replacement and its retry (GH #811). A change landing during the
@@ -595,7 +595,29 @@ answers with its write-access check and a `utimensat` beneath; 0 bytes, 0 files,
 kernel/MediaProvider source). This check also runs after
 Unsupported sync and Windows's no-op sync; it adds no Windows directory flush.
 Windows file stamps use creation time as their identity witness, not the full
-directory FILE_ID_INFO. On a WSL folder the first read of a just renamed file
+directory FILE_ID_INFO. On a Windows disk it does not always tell two files apart.
+Measured on a hosted Windows runner (`C:` and `D:`, both NTFS; three times each, all
+alike), for a file with a copy of the modification time renamed over the page:
+
+| Volume | The page was | Creation time at the path after it |
+|---|---|---|
+| `C:` | open | the replaced file's, also when that had stood there for 20 s |
+| `C:` | closed | the new file's own; but a file written under a temporary name that was renamed away a moment before starts with the creation time of the file that had that name (after 20 s it did not) |
+| `D:` | open or closed | the new file's own |
+
+The file id at the path was the new file's own in every case, and a handle held on the
+replaced file kept that file's id. On `C:` 8.3 names were on, on `D:` off; whether that is
+the cause was not measured. So the stamp taken after the read also keeps the file id
+(`FileIdInfo`: volume and 128-bit id), and this check, the receiver's (`durable_page`) and
+the end of a source witness ask it again, on the one open of the path that reads the
+metadata. Looks at a page (the watcher, a page read) compare the stamp without the id, so on
+Windows they can miss a file of the same size and time. No text is lost by it: the next save
+compares the file's bytes before it replaces them, ends as a conflict and overwrites nothing
+(`production_tests.rs#a_save_after_a_missed_replacement_is_a_conflict_and_overwrites_nothing`).
+Where there are file ids, an in-place write between the read and this check that keeps the
+size and puts the modification time back is not seen by it.
+
+On a WSL folder the first read of a just renamed file
 moves its creation time, which then equals its modification time, by handle and
 by path (measured, GH #1033). So the two handle stamps are not compared with each
 other (one handle names one file), and the watcher rereads each saved page once
@@ -610,7 +632,8 @@ folder a handle on a replaced file answers with the new file's index and change
 time once anything on Windows opens the path (measured, 24 of 24), while its bytes
 stay its own. A replacement with the same bytes, size and times counts as the same
 page; no text is lost by it. Where file ids work, and off Windows, nothing is hashed or
-read again. Unit cost: on Windows one handle query per publication and two per source witness;
+read again. Unit cost: on Windows one handle query per publication and two per source witness,
+and where file ids work one more per check, with no open more (counted from the code);
 without file ids also one hash of the bytes just read with each of these, and per check one
 open and one read of the page (its bytes are transport on a network share), for 1 and 60
 blocks alike, nothing written
@@ -2908,13 +2931,14 @@ An interruption may leave an unpublished hidden stage; it never exposes a partia
 leaf. After retirement the previous leaf remains in recovery, even if installation
 has not happened. Callers inspect output/recovery on any post-rename I/O failure.
 
-`tine-graph-features::publish_query::publication_assets` takes names from
+`tine-render`'s `publish_query::read_export_assets` takes names from
 `tine_index::Corpus::asset_refs` (the orphan detector's collector), reads each
 through `Store::file_id(Area::Assets)` + `Store::read`, and bounds reads during
-copying. Its caller supplies the cumulative budget and a warning collection. Query exports use one Rust default of 1 GiB, optionally
-replaced by the device-local Settings limit. `TooLarge` becomes typed
-`AssetBudgetExceeded` / IPC `assetBudget`; no leaf or recovery is touched on that
-refusal. A missing asset is a visible warning. Live/CLI limits remain unchanged.
+copying. Static, live and query exports share one Rust default of 1 GiB, which
+the app replaces with the device-local Settings limit and the command line with
+`--attachment-limit-mib`. A file that does not fit becomes the typed
+`AssetBudgetExceeded` naming it (IPC `assetBudget` for query exports); no leaf or
+recovery is touched on that refusal. A missing asset is a visible warning.
 
 Refusals defend these in-scope scenarios: imported invalid folder names or output
 aliases (invalid destination); an external editor/provider retargeting a stage or

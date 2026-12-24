@@ -3,7 +3,7 @@ import { msg, t } from "../i18n";
 import { formatForBlock, setRaw, setCellProperty, setSchedule, blockPageReadOnly, withUndoUnit, node as docNode } from "../document";
 import { hasTagMember, tagMemberKey } from "../names";
 import { facetsFromDto, facetsOf, parseBody, type Facets, nextMarker, setMarker, cycleMarkerSmart, toggleMarkerLabel, setPriority, propertiesByIdentity, propertyKeyCanCreate, hides, FORM_MANAGED } from "../text";
-import { visibleTagsOf } from "../text/parse";
+import { blockRegions, visibleTagsOf } from "../text/parse";
 import { isRenderHiddenPropertyIdentity } from "../render/block";
 import { leadingMarker } from "../markers";
 import { MARKERS } from "../markers";
@@ -124,6 +124,53 @@ function addTagToRaw(raw: string, tag: string): string {
   const first = raw.slice(0, lineEnd).replace(/[ \t]+$/, "");
   const rest = raw.slice(lineEnd);
   return `${first}${first ? " " : ""}${tagRef(tag)}${rest}`;
+}
+
+const EMPTY_FIRST_LINE = /^[ \t\r]*(\n|$)/;
+
+/** Whether the block's first line is a title: not empty, and no property, drawer or line of dates alone. */
+function startsWithTitle(raw: string): boolean {
+  const { property_regions, planning, drawers } = blockRegions(raw);
+  if (EMPTY_FIRST_LINE.test(raw) || property_regions.some(([from]) => from === 0) || drawers.some(({ range }) => range[0] === 0)) return false;
+  if (!planning.some(({ line }) => line[0] === 0)) return true;
+  // The regions list only a date that starts a line; the tree has every date on it.
+  for (const item of (parseBody(raw, "md")[0] as { inline: any[] }).inline) {
+    if (item.k === "break" || item.k === "hardbreak") break;
+    if (item.k !== "timestamp" && !(item.k === "plain" && !item.text.trim())) return true;
+  }
+  return false;
+}
+
+/** The parser's reading of the text apart from the tags `moved` (member keys), blank space and where each
+ * thing stands in the source. */
+function treeBeside(raw: string, moved: readonly string[]): string {
+  const gone = (item: any): boolean => item?.k === "plain" ? !item.text.trim()
+    : item?.k === "tag" ? moved.includes(tagMemberKey(item.children.map((c: any) => c.text ?? c.url?.v).join("")))
+    : item?.kind === "paragraph" && item.inline.every(gone);
+  return JSON.stringify(parseBody(raw, "md"), (key, value) => {
+    if (key === "span" || key === "span_map") return undefined;
+    if (key === "text" && typeof value === "string") return value.replace(/\s/g, "");
+    if (!Array.isArray(value)) return value;
+    return value.filter((item) => !gone(item)).reduce((out: any[], item) => {
+      const last = out[out.length - 1];
+      if (item?.k === "plain" && last?.k === "plain") out[out.length - 1] = { k: "plain", text: last.text + item.text };
+      else if (item?.k !== "break" || out.length) out.push(item);
+      return out;
+    }, []);
+  });
+}
+
+/** May `next` be written for a tag move from `raw`? Only when the first line is a title, the added tag reads
+ * as a tag, and nothing else becomes another thing: not a word, property, date or drawer. Both texts are read
+ * by the same parse, never from a loaded block's stored facets, which spell the same answer differently. */
+function keepsText(raw: string, next: string, add?: string, remove?: string): boolean {
+  if (!startsWithTitle(raw)) return false;
+  const before = facetsOf(raw, "md", true), after = facetsOf(next, "md", true);
+  if (add && !tagSetHas(after, add)) return false;
+  const facts = (read: Facets) => JSON.stringify({ ...read, tags: undefined });
+  const moved = [add, remove].flatMap((tag) => tag ? [tagMemberKey(tag)] : []);
+  // A title that was only the tag leaves an empty first line; the lines below keep their bytes.
+  return facts(before) === facts(after) && (EMPTY_FIRST_LINE.test(next) || treeBeside(raw, moved) === treeBeside(next, moved));
 }
 
 export function fieldIdsForBlocks(ids: readonly string[], opts: { includePage?: boolean } = {}): FieldId[] {
@@ -297,6 +344,7 @@ export function writeTagDelta(id: string, delta: { add?: string; remove?: string
   }
 
   if (add && !tagSetHas(facetsOf(raw, "md"), add)) raw = addTagToRaw(raw, add);
+  if (!keepsText(n.raw, raw, add, remove)) return false;
 
   if (raw !== n.raw) {
     withUndoUnit("sheet:tag-move", [n.page], () => {

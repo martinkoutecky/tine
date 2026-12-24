@@ -43,7 +43,7 @@ fn graph(pages: usize) -> (std::path::PathBuf, std::sync::Arc<Store>) {
 fn read_aliases(store: &Store, alias: &str) -> usize {
     let view = store.whole_graph().unwrap();
     view.backlinks(alias).unwrap();
-    let target = view.resolve(&tine_names::persisted_page(alias));
+    let target = view.resolve(&tine_names::persisted(alias, PageKind::Page));
     if target.is_alias() {
         target.alias_owners().len()
     } else {

@@ -247,7 +247,7 @@ fn a_hold_retires_an_installed_colliding_entry() {
         "REVIEW-3a4 #3: the hold left an unknown entry's disk row installed"
     );
     let view = store.whole_graph().unwrap();
-    let target = view.resolve(&tine_names::persisted_page("a"));
+    let target = view.resolve(&tine_names::persisted("a", PageKind::Page));
     let claimants = (
         target.claimant().expect("the held page is unnamed").clone(),
         target.alternates().to_vec(),

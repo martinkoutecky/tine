@@ -81,17 +81,27 @@ pub fn query_request_on_page(
     name: Option<&str>,
     replace: bool,
 ) -> io::Result<QueryExportRequest> {
+    // A page over the read limit or otherwise unreadable is not in the view:
+    // name it, rather than call it absent.
+    let absent = || match graph
+        .unreadable_files()
+        .iter()
+        .find(|(file, _)| file.as_str() == id.as_str())
+    {
+        Some((file, why)) => refusal(format!(
+            "Export stopped: cannot read {}: {why}.",
+            file.as_str()
+        )),
+        None => refusal("query page is absent"),
+    };
     let inventory = graph.inventory(tine_names::inventory::InventoryScope::File(id));
-    let entry = inventory
-        .0
-        .first()
-        .ok_or_else(|| refusal("query page is absent"))?;
+    let entry = inventory.0.first().ok_or_else(absent)?;
     let corpus = graph.corpus(Some(entry.name.as_str()), true);
     let page = corpus
         .pages
         .iter()
         .find(|page| &page.id == id)
-        .ok_or_else(|| refusal("query page is absent"))?;
+        .ok_or_else(absent)?;
     let mut stack = vec![page.document.roots.iter()];
     while let Some(blocks) = stack.last_mut() {
         let Some(block) = blocks.next() else {
@@ -176,7 +186,7 @@ mod tests {
         let store = Store::open(root.path(), Default::default()).unwrap().0;
         store.stop_watcher_for_tests();
         let graph = store.whole_graph().unwrap();
-        let resolved = graph.resolve(&tine_names::persisted_page("Large"));
+        let resolved = graph.resolve(&tine_names::persisted("Large", tine_names::PageKind::Page));
         let id = resolved.claimant().expect("fixture page").clone();
         assert_eq!(
             query_request_on_page(&graph, &id, None, false)
@@ -255,7 +265,7 @@ mod tests {
         let store = Store::open(root.path(), Default::default()).unwrap().0;
         store.stop_watcher_for_tests();
         let graph = store.whole_graph().unwrap();
-        let resolved = graph.resolve(&tine_names::persisted_page("Large"));
+        let resolved = graph.resolve(&tine_names::persisted("Large", tine_names::PageKind::Page));
         let id = resolved.claimant().expect("fixture page").clone();
         for error in [
             query_request_on_page(&graph, &id, None, false).unwrap_err(),
@@ -289,7 +299,10 @@ mod tests {
             let store = Store::open(root.path(), Default::default()).unwrap().0;
             store.stop_watcher_for_tests();
             let graph = store.whole_graph().unwrap();
-            let resolved = graph.resolve(&tine_names::persisted_page("SourceCost"));
+            let resolved = graph.resolve(&tine_names::persisted(
+                "SourceCost",
+                tine_names::PageKind::Page,
+            ));
             let id = resolved.claimant().expect("fixture page").clone();
             PAGE_SOURCE_PARSES.with(|count| count.set(0));
             let start = std::time::Instant::now();

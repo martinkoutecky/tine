@@ -68,7 +68,7 @@ fn create_by_name(
     let id = store
         .whole_graph()
         .unwrap()
-        .resolve(&tine_names::persisted_page(name))
+        .resolve(&tine_names::persisted(name, tine_names::PageKind::Page))
         .proposal()
         .unwrap_or_else(|| panic!("{name} should resolve as absent"))
         .path()
@@ -145,7 +145,7 @@ fn a_repaired_file_no_longer_blocks_its_name() {
     assert!(store
         .whole_graph()
         .unwrap()
-        .resolve(&tine_names::persisted_page("Target"))
+        .resolve(&tine_names::persisted("Target", tine_names::PageKind::Page))
         .is_existing());
     let (_, outcome) = create_by_name(&store, "Fresh");
     assert!(outcome.is_ok(), "{outcome:?}");

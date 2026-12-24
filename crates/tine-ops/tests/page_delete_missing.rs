@@ -72,10 +72,7 @@ fn delete_after_external_removal_accepts_the_displayed_path_without_writes() {
             fs::read(root.path().join("pages/Kept.md")).unwrap(),
             b"- kept\n"
         );
-        let address = match kind {
-            PageKind::Page => tine_names::persisted_page(name),
-            PageKind::Journal => tine_names::persisted_journal(name),
-        };
+        let address = tine_names::persisted(name, kind);
         assert!(reopened.page_named(&address).unwrap().is_none());
     }
 }
@@ -138,10 +135,7 @@ fn confirming_no_file_keeps_a_new_claimant_and_its_text() {
         let files: Vec<_> = original.into_iter().map(|text| (path, text)).collect();
         let (root, store) = fixture(&files);
         store.stop_watcher_for_tests();
-        let address = match kind {
-            PageKind::Page => tine_names::persisted_page(name),
-            PageKind::Journal => tine_names::persisted_journal(name),
-        };
+        let address = tine_names::persisted(name, kind);
         assert!(store.page_named(&address).unwrap().is_none());
         assert_eq!(
             delete(&store, name, kind, None).unwrap(),

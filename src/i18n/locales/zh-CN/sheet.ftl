@@ -58,6 +58,7 @@ sheet-cell-refused = 无法将该单元格{ $hasValue ->
     [1] { " " }改为“{ $value }”
    *[other] { "" }
     }：页面只读、行已不存在，或值不符合列要求。
+sheet-tag-move-refused = 无法移动此卡片：Tine 无法安全地更改其标签。
 
 sheet-type-text = 文本
 

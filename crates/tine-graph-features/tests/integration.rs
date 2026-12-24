@@ -43,6 +43,7 @@ fn published_site(store: &tine_store::Store) -> std::io::Result<(String, usize)>
         "site",
         store.config().all_pages_public,
         true,
+        None,
     )?;
     Ok((receipt.path, receipt.pages))
 }

@@ -37,6 +37,7 @@ sheet-cell-refused = Couldn't change that cell{ $hasValue ->
         [1] { " " }to “{ $value }”
        *[other] { "" }
     }: the page is read-only, the row is gone, or the value doesn't fit the column.
+sheet-tag-move-refused = Couldn't move this card: Tine couldn't safely change its tags.
 # Human-readable labels for the fixed tine.fields:: type tokens.
 sheet-type-text = text
 sheet-type-number = number

@@ -40,9 +40,9 @@ fn toggle_and_save(store: &std::sync::Arc<Store>, name: &str, journal: bool) {
         .whole_graph()
         .unwrap()
         .resolve(&if journal {
-            tine_names::persisted_journal(name)
+            tine_names::persisted(name, tine_names::PageKind::Journal)
         } else {
-            tine_names::persisted_page(name)
+            tine_names::persisted(name, tine_names::PageKind::Page)
         })
         .claimant()
         .unwrap_or_else(|| panic!("missing page {name}"))
@@ -69,7 +69,7 @@ fn save_named(
     let id = store
         .whole_graph()
         .unwrap()
-        .resolve(&tine_names::persisted_page(name))
+        .resolve(&tine_names::persisted(name, tine_names::PageKind::Page))
         .claimant()
         .unwrap_or_else(|| panic!("missing page {name}"))
         .clone();
@@ -290,7 +290,7 @@ fn frontend_added_id_survives_reload_and_resolves() {
     let id = store
         .whole_graph()
         .unwrap()
-        .resolve(&tine_names::persisted_page("TODOs"))
+        .resolve(&tine_names::persisted("TODOs", tine_names::PageKind::Page))
         .claimant()
         .expect("TODOs missing")
         .clone();
@@ -697,7 +697,7 @@ fn delete_page_moves_to_trash_recoverable() {
     assert!((store
         .whole_graph()
         .unwrap()
-        .resolve(&tine_names::persisted_page("Doomed")))
+        .resolve(&tine_names::persisted("Doomed", tine_names::PageKind::Page)))
     .is_absent());
     assert!(store
         .whole_graph()

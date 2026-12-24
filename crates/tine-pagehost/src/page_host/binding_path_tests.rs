@@ -312,10 +312,15 @@ fn gh1090_a_conflict_ends_exactly_when_keep_mine_would_leave_the_file() {
 /// ordinary save in that layout.
 #[test]
 fn gh1090_typing_across_the_ending_saves_in_the_files_layout() {
+    // The two files another program delivers differ in length: `deliver` gives
+    // both one modification time, and on a Windows disk (measured on `C:`) a
+    // file delivered through the same temporary name within seconds also has
+    // the earlier one's creation time, so a look can miss it. No text is lost
+    // then: `keep_mine_after_a_missed_delivery_overwrites_nothing`.
     let (live, key, mut draft) = conflict_with(
         "pages/a.md",
         "- base\n- parent\n\t- child\n",
-        "- theirs\n- parent\n\t- child\n",
+        "- other\n- parent\n\t- child\n",
         false,
     );
     let (_, conflict, version) = held(&live, &key);
@@ -337,6 +342,21 @@ fn gh1090_typing_across_the_ending_saves_in_the_files_layout() {
     assert_eq!(held(&live, &key).0, typed_on);
     assert!(!held(&live, &key).1);
     assert_eq!(live.disk(&key), typed_on);
+}
+
+/// The host shows a conflict with one file, and misses another of the same size
+/// and time that took its place: Keep mine, answered about the first, does not
+/// overwrite the second.
+#[test]
+fn keep_mine_after_a_missed_delivery_overwrites_nothing() {
+    let (live, key, draft) = conflict_with("pages/a.md", "- base\n", "- theirs\n", false);
+    let (_, conflict, version) = held(&live, &key);
+    assert!(conflict);
+    deliver(&live, &key, b"- newest\n");
+    send(&live, &key, &draft, version, Some(&token("- theirs\n")));
+    let (text, conflict, _) = held(&live, &key);
+    assert_eq!((text.as_str(), conflict), ("- typed\n", true));
+    assert_eq!(live.disk(&key), "- newest\n");
 }
 
 /// GH #1090: while a conflict stands the draft stays through any number of file
@@ -448,7 +468,10 @@ fn a_pinned_fileless_day_never_answers_its_twin() {
         ));
     }
     let named = (live.store)
-        .page_named(&tine_names::persisted_journal("Nov 10th, 2026"))
+        .page_named(&tine_names::persisted(
+            "Nov 10th, 2026",
+            tine_names::PageKind::Journal,
+        ))
         .unwrap()
         .expect("the day opens by name");
     assert_eq!(named.id.as_str(), "journals/2026-11-10.md");
@@ -572,7 +595,10 @@ fn an_absent_day_opens_a_file_delivered_unobserved_under_another_accepted_name()
         b"- delivered under the ISO name\n",
     );
     let read = (live.store)
-        .page_named(&tine_names::persisted_journal("Nov 10th, 2026"))
+        .page_named(&tine_names::persisted(
+            "Nov 10th, 2026",
+            tine_names::PageKind::Journal,
+        ))
         .unwrap()
         .expect("the delivered day opens");
     assert_eq!(read.id.as_str(), "journals/2026-11-10.md");
@@ -625,7 +651,10 @@ fn a_held_absent_day_keeps_an_unobserved_masked_delivery_absent() {
         for spelling in ["2026-10-23", "2026_10_23"] {
             let day = live
                 .store
-                .page_named(&tine_names::persisted_journal(spelling))
+                .page_named(&tine_names::persisted(
+                    spelling,
+                    tine_names::PageKind::Journal,
+                ))
                 .unwrap()
                 .expect("the day's file");
             assert_eq!(day.id.as_str(), "pages/2026_10_23.md");
@@ -691,7 +720,10 @@ fn a_held_absent_day_opens_by_name_a_missed_delivery_its_busy_owner_observes() {
     deliver(&live, &key, b"- Journal delivered by sync\n");
     let store = Arc::clone(&live.store);
     let named = std::thread::spawn(move || {
-        store.page_named(&tine_names::persisted_journal("Nov 10th, 2026"))
+        store.page_named(&tine_names::persisted(
+            "Nov 10th, 2026",
+            tine_names::PageKind::Journal,
+        ))
     });
     // The owner stays busy until the lookup waits for it (or answered).
     let deadline = Instant::now() + Duration::from_secs(10);
@@ -723,7 +755,10 @@ fn an_absent_day_whose_unobserved_delivery_cannot_be_read_answers_the_error() {
     // The watcher's refusal keeps the file's stamp: a second lookup sees it
     // unchanged since observed and must still answer the error (review r4).
     for lookup in 1..=2 {
-        match (live.store).page_named(&tine_names::persisted_journal("Nov 10th, 2026")) {
+        match (live.store).page_named(&tine_names::persisted(
+            "Nov 10th, 2026",
+            tine_names::PageKind::Journal,
+        )) {
             Err(tine_store::StoreError::NotFound(_)) | Ok(None) => {
                 panic!("lookup {lookup}: an unreadable delivered day answered absent")
             }
@@ -749,7 +784,10 @@ fn an_absent_day_in_an_unsearchable_journals_folder_answers_the_error() {
     let journals = live.root.join("journals");
     fs::set_permissions(&journals, fs::Permissions::from_mode(0o600)).unwrap();
     let probe = fs::symlink_metadata(journals.join("2026-11-10.md"));
-    let named = (live.store).page_named(&tine_names::persisted_journal("Nov 10th, 2026"));
+    let named = (live.store).page_named(&tine_names::persisted(
+        "Nov 10th, 2026",
+        tine_names::PageKind::Journal,
+    ));
     fs::set_permissions(&journals, fs::Permissions::from_mode(0o755)).unwrap();
     if probe.is_ok() {
         return; // running with privileges that bypass the permission bits
@@ -782,7 +820,10 @@ fn an_absent_day_held_before_its_first_publication_opens_its_delivered_file() {
         tine_store::PageReadSource::HeldUnindexed
     ));
     let read = (live.store)
-        .page_named(&tine_names::persisted_journal("Nov 10th, 2026"))
+        .page_named(&tine_names::persisted(
+            "Nov 10th, 2026",
+            tine_names::PageKind::Journal,
+        ))
         .unwrap()
         .expect("the held delivered day opens");
     assert_eq!(read.id.as_str(), rel);
@@ -806,7 +847,10 @@ fn an_absent_day_opens_an_unpadded_delivery_and_proposes_no_duplicate() {
     deaf(&live);
     deliver(&live, "journals/2026-11-1.md", b"- delivered unpadded\n");
     let read = (live.store)
-        .page_named(&tine_names::persisted_journal("Nov 1st, 2026"))
+        .page_named(&tine_names::persisted(
+            "Nov 1st, 2026",
+            tine_names::PageKind::Journal,
+        ))
         .unwrap()
         .expect("the delivered day opens");
     assert_eq!(read.id.as_str(), "journals/2026-11-1.md");
@@ -832,7 +876,10 @@ fn a_live_subfolder_move_of_a_clean_held_page_retires_its_old_claimant() {
         let (key, _) = live.open("pages/shared-elias/Survey test.md");
         {
             let view = live.store.whole_graph().unwrap();
-            let target = view.resolve(&tine_names::persisted_page("Survey test"));
+            let target = view.resolve(&tine_names::persisted(
+                "Survey test",
+                tine_names::PageKind::Page,
+            ));
             assert_eq!(target.claimant().map(PageId::as_str), Some(key.as_str()));
             assert!(target.alternates().is_empty());
         }
@@ -847,7 +894,10 @@ fn a_live_subfolder_move_of_a_clean_held_page_retires_its_old_claimant() {
         let deadline = Instant::now() + Duration::from_secs(10);
         loop {
             let view = live.store.whole_graph().unwrap();
-            let target = view.resolve(&tine_names::persisted_page("Survey test"));
+            let target = view.resolve(&tine_names::persisted(
+                "Survey test",
+                tine_names::PageKind::Page,
+            ));
             if target.claimant().map(PageId::as_str) == Some("pages/live/Survey test.md")
                 && target.alternates().is_empty()
             {
@@ -880,7 +930,10 @@ fn closing_a_stale_sidebar_path_does_not_create_a_phantom_file_claimant() {
     assert!(live.host.quiesce_for_tests(Duration::from_secs(10)));
     {
         let view = live.store.whole_graph().unwrap();
-        let target = view.resolve(&tine_names::persisted_page("Survey test"));
+        let target = view.resolve(&tine_names::persisted(
+            "Survey test",
+            tine_names::PageKind::Page,
+        ));
         assert_eq!(
             target.claimant().map(PageId::as_str),
             Some("pages/shared-elias/Survey test.md")

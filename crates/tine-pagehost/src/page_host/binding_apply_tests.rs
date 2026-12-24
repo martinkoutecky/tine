@@ -90,7 +90,8 @@ fn a_spelling_move_publishes_once_before_success_or_sync_error() {
             tine_store::test_host_probes::rev_u64(changes.start_rev()) + 1
         );
         assert_eq!(
-            view.resolve(&tine_names::persisted_page("old")).claimant(),
+            view.resolve(&tine_names::persisted("old", PageKind::Page))
+                .claimant(),
             Some(&dst)
         );
         if fail_sync {
@@ -1557,7 +1558,7 @@ fn a_completed_move_stays_visible_when_the_receiver_closes_first() {
                 live.store
                     .whole_graph()
                     .unwrap()
-                    .resolve(&tine_names::persisted_page(&target_name))
+                    .resolve(&tine_names::persisted(&target_name, PageKind::Page))
                     .claimant()
                     .map(PageId::as_str)
                     == Some(to.as_str())

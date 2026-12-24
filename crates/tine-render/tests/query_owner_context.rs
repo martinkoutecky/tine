@@ -65,7 +65,8 @@ fn check(query: &str, sheet: bool) {
                 .unwrap()
             })
             .collect();
-        publish_live_with_sheets(&store, &out, "Context", false, true, &bundle, exports).unwrap();
+        publish_live_with_sheets(&store, &out, "Context", false, true, &bundle, exports, None)
+            .unwrap();
     } else {
         publish_live(&store, &out, "Context", false, true, &bundle).unwrap();
     }

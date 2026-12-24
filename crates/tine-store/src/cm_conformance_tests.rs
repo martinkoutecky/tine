@@ -342,10 +342,7 @@ fn conceptual_model_conformance() {
                     .keys()
                     .map(|name| {
                         let at = |kind| {
-                            let address = match kind {
-                                PageKind::Page => tine_names::persisted_page(name),
-                                PageKind::Journal => tine_names::persisted_journal(name),
-                            };
+                            let address = tine_names::persisted(name, kind);
                             store
                                 .page_named(&address)
                                 .unwrap()
@@ -709,7 +706,7 @@ fn alias_header_cases() {
         let declared = document_alias_spellings(&shared::parse_file(rel, text));
         let mut resolves = BTreeMap::new();
         for alias in &declared {
-            let target = view.resolve(&tine_names::persisted_page(alias));
+            let target = view.resolve(&tine_names::persisted(alias, tine_names::PageKind::Page));
             let to = target.file().map(|id| id.as_str().to_owned());
             resolves.insert(alias.clone(), to);
         }

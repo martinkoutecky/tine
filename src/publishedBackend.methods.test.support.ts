@@ -202,6 +202,8 @@ export const PUBLISHED_REFUSED_METHODS = [
   "publishQueryPlan",
   "publishQuery",
   "pagePrintHtml",
+  "printDocument",
+  "cancelPrintDocument",
   "queryExplainEmpty",
   "taggedPages",
   "tagTableAvailable",

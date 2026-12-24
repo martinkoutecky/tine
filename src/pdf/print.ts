@@ -1,14 +1,16 @@
 import { msg } from "../i18n";
 // Print / export-to-PDF: render a whole page to a self-contained HTML document in
 // the Rust core (assets inlined, no sidebar — see publish::page_print_html), drop
-// it into a hidden same-origin <iframe>, and print that frame. The user's native
-// print dialog (WebKitGTK / WebView2 / WKWebView) then offers "Save as PDF".
+// it into a hidden same-origin <iframe>, and print that document. The system's
+// print dialog then offers "Save as PDF"; who opens it is answered by
+// `printFrame` below.
 //
 // Why an iframe and not window.print() on the live app: the editor virtualizes
 // blocks (only the on-screen ones are in the DOM), so printing the live page would
 // drop most of a long page. The core-rendered document is complete and unstyled by
 // the app chrome, so the PDF is the page, nothing else.
-import { backend } from "../interface";
+import { backend, isTauri } from "../interface";
+import { isMac } from "../nativeChrome";
 import { exportSheets } from "../sheet";
 import { graphOwner, readOwned } from "../owned";
 import { clearOnBindingInvalidated } from "../binding";
@@ -125,17 +127,81 @@ export async function preparePrintHtml(html: string): Promise<string> {
   return `<!doctype html>${parsed.documentElement.outerHTML}`;
 }
 
+/** The frame's document with the app's stylesheets and their fonts written
+ * into it, for a print view that cannot reach the app's files. */
+async function selfContainedDocument(doc: Document): Promise<string> {
+  const read = async (url: URL) => {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error("print stylesheet unavailable");
+    return response;
+  };
+  const copy = doc.documentElement.cloneNode(true) as HTMLElement;
+  for (const link of copy.querySelectorAll('link[rel="stylesheet"]')) {
+    const sheet = new URL(link.getAttribute("href")!, document.baseURI);
+    let css = await (await read(sheet)).text();
+    const font = /url\(\s*["']?([^"')]+\.woff2)["']?\s*\)/g;
+    const fonts = new Map<string, string>();
+    for (const [, ref] of css.matchAll(font)) {
+      if (fonts.has(ref)) continue;
+      const blob = await (await read(new URL(ref, sheet))).blob();
+      fonts.set(ref, await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result as string);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(blob);
+      }));
+    }
+    css = css.replace(font, (_, ref: string) => `url(${fonts.get(ref)})`);
+    const style = doc.createElement("style");
+    style.textContent = css;
+    link.replaceWith(style);
+  }
+  return `<!doctype html>${copy.outerHTML}`;
+}
+
+/** Who prints the finished frame, for every system. The webview's own
+ * `window.print()` does, except in the macOS app: WKWebView ignores it, so the
+ * app opens the print sheet itself (src-tauri/src/print_document.rs). Resolves
+ * once the frame is no longer needed, or returns at once if the webview will
+ * say so with `afterprint`. */
+async function printFrame(
+  frame: Window,
+  name: string,
+  marginMm: number,
+  signal: AbortSignal,
+  done: () => void,
+): Promise<void> {
+  if (!(isMac && isTauri())) {
+    frame.addEventListener("afterprint", done, { once: true });
+    frame.focus();
+    frame.print();
+    return;
+  }
+  const html = await selfContainedDocument(frame.document);
+  if (signal.aborted) return;
+  const cancel = () => void backend().cancelPrintDocument();
+  signal.addEventListener("abort", cancel, { once: true });
+  try {
+    await readOwned(graphOwner(() => !signal.aborted), backend().printDocument(html, name, marginMm));
+  } finally {
+    signal.removeEventListener("abort", cancel);
+  }
+  done();
+}
+
 /** Export through a hidden print frame and the OS dialog. First flush every
  * dirty page in the graph, costing O(dirty pages) writes. A failed save or any
- * unresolved conflict shows an error toast and opens no dialog. Missing pages
- * and backend errors also toast; this function does not reject. It resolves
+ * unresolved conflict shows an error toast and opens no dialog. Missing pages,
+ * backend errors and a frame that never gets to print also toast; this function does not reject. It resolves
  * when the frame is attached, before its load/fonts/print dialog complete.
  * Renderer-declared query limits show their reason and attach no frame. HTML
  * preparation scales with the rendered page; a newer call supersedes pending
  * preparation or an attached frame.
  * Supersession, graph retirement and window teardown silently settle pending
- * preparation. A frame releases on afterprint, load/print failure, retirement,
- * teardown, supersession or a 60-second watchdog; native print exceptions toast and remove it. */
+ * preparation. A frame releases on afterprint (macOS app: when the print sheet
+ * is up), load/print failure, retirement, teardown, supersession or a 60-second
+ * watchdog; print exceptions toast and remove it. Cancelling in the system's
+ * dialog is silent. */
 export async function exportPagePdf(name: string, opts: PrintOpts = DEFAULT_PRINT_OPTS): Promise<void> {
   activePrint?.abort();
   const controller = new AbortController();
@@ -193,6 +259,12 @@ export async function exportPagePdf(name: string, opts: PrintOpts = DEFAULT_PRIN
     return;
   }
 
+  let handedOver = false;
+  const failed = () => {
+    const current = owner();
+    cleanup();
+    if (current) pushToast(msg("print-print-failed"), "error");
+  };
   try {
     iframe = document.createElement("iframe");
     iframe.setAttribute("aria-hidden", "true");
@@ -212,7 +284,7 @@ export async function exportPagePdf(name: string, opts: PrintOpts = DEFAULT_PRIN
       if (done) return;
       const win = iframe!.contentWindow;
       if (!win) {
-        cleanup();
+        failed();
         return;
       }
       try {
@@ -224,25 +296,24 @@ export async function exportPagePdf(name: string, opts: PrintOpts = DEFAULT_PRIN
         if (done) return;
         if (!owner()) { cleanup(); return; }
         fitMathToPaper(win.document);
-        win.addEventListener("afterprint", cleanup, { once: true });
-        win.focus();
-        win.print();
+        await printFrame(win, name, opts.margin_mm ?? DEFAULT_PRINT_OPTS.margin_mm!, controller.signal, cleanup);
+        handedOver = true;
       } catch (e) {
-        if (owner()) pushToast(msg("print-print-failed"), "error");
         console.error("iframe print failed");
-        cleanup();
+        failed();
       }
     };
 
-    iframe.onerror = cleanup;
+    iframe.onerror = failed;
     // A failed load, stalled font, or missing afterprint must release the guard.
-    watchdog = setTimeout(cleanup, 60_000);
+    watchdog = setTimeout(() => {
+      if (!handedOver && owner()) pushToast(msg("print-print-failed"), "error");
+      controller.abort();
+    }, 60_000);
     // The print frame is the main window's; the OS print dialog belongs to it.
     mainWindow.document.body.appendChild(iframe);
   } catch {
-    const current = owner();
-    cleanup();
-    if (current) pushToast(msg("print-print-failed"), "error");
+    failed();
     console.error("iframe setup failed");
   }
 }
