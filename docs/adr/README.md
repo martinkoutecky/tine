@@ -51,7 +51,7 @@ where an ADR below names an older owner, that page wins.
 | [0018](0018-in-app-lsdoc-mldoc-diff-panel.md) | In-app lsdoc↔mldoc diff panel bundles mldoc lazily and runs it in a worker | Retired |
 | [0019](0019-raw-html-sanitizer.md) | Raw HTML renders live via a shared sanitizer allowlist (DOMPurify + ammonia), mirrored and contract-tested | Accepted |
 | [0020](0020-sync-conflict-merge.md) | Sync-conflict copies: detect + block-tree merge from one shared alignment; resolve only through the safe save path | Accepted |
-| [0021](0021-pdf-export.md) | PDF export reuses the HTML render + the webview's own print engine (hidden iframe + `window.print()`), no new deps | Accepted |
+| [0021](0021-pdf-export.md) | PDF export reuses the HTML render + the webview's own print engine (hidden iframe + `window.print()`; on macOS the app opens the print sheet), no new deps | Accepted |
 | [0022](0022-logbook-clock-drawer-format.md) | Logbook CLOCK drawer parsing and writes live in one Rust module shared with wasm | Accepted |
 | [0023](0023-sheets-render-substrate.md) | Sheets lays out on CSS Grid max-content tracks (Phase-0 spike GO; table-auto rejected) | Accepted |
 | [0024](0024-sheets-header-row.md) | Sheets positional-grid header row is explicit opt-in (`tine.header:: true`), never auto-detected | Accepted |
