@@ -1,5 +1,5 @@
 import { type BlockDto, type Format, type PageDto, type RefGroup } from "../types";
-import { Node, FeedPage, DocState, doc, freshId, loadedPage, type ReadonlyFeedPage, type ReadonlyNode } from "./model";
+import { Node, FeedPage, DocState, doc, freshId, loadedPage, type ReadonlyFeedPage } from "./model";
 import { facetsFromDto, acquireSeededFacets, trimBlockTrailingSpace, headerForFold, hides, commentEditorHide } from "../text";
 import { blockRegions } from "../text/parse";
 import { utf8ByteLength } from "../text/utf16Cursor";
@@ -243,23 +243,14 @@ function toDto(id: string): BlockDto {
  *  contributed there. Evidence of that one projection, never of a later text. */
 export interface Fold { id: string; text: string }
 
-const foldedHeader = (p: ReadonlyFeedPage, first: ReadonlyNode, promoteBullet: boolean) =>
-  first.originatedFromPageHeader || (promoteBullet && !p.preBlock) ? headerForFold(first) : null;
-
-/** Whether a save takes this block, with the text `raw`, for its page's properties instead of a bullet.
- * O(first root bytes); other blocks O(1). */
-export function holdsPageProperties(id: string, raw?: string): boolean {
-  const n = doc.byId[id], p = n && loadedPage(n.page);
-  return !!p && p.roots[0] === id && foldedHeader(p, raw === undefined ? n : { ...n, raw }, true) !== null;
-}
-
 /** Compare and carry below a marked header only. For a save, also promote
  * a property-only bullet when there is no preamble (GH #198). Use the exact
  * accepted text for both the DTO and its fold evidence. O(first root bytes). */
 export function foldMarkedPageHeader(p: ReadonlyFeedPage, promoteBullet = false):
   { preBlock: string | null; rootIds: readonly string[]; fold: Fold | null } | null {
   const first = doc.byId[p.roots[0]];
-  const text = first ? foldedHeader(p, first, promoteBullet) : null;
+  const text = first && (first.originatedFromPageHeader || (promoteBullet && !p.preBlock))
+    ? headerForFold(first) : null;
   if (text === null) return { preBlock: p.preBlock, rootIds: p.roots, fold: null };
   if (typeof text !== "string") return null;
   // Empty draft deletes only the header. Never reconsider the next root.
