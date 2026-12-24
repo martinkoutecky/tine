@@ -7,7 +7,7 @@ import { pushToast } from "../toasts";
 import { t } from "../i18n";
 import type { BlockDto, PageDto, PageKind, RefGroup } from "../types";
 import { formatForBlock, loadedPage, node, type ReadonlyNode } from "./model";
-import { foldMarkedPageHeader } from "./convert";
+import { holdsPageProperties } from "./convert";
 import { outlineKnown, pageInstanceGeneration, type Hold } from "./instance";
 import { resolveBlockRef } from "./edits/identity";
 import { bindingCurrent, captureBinding, clearOnBindingInvalidated } from "../binding";
@@ -116,8 +116,8 @@ export function recordingTarget(blockId: string): { key: () => string | null; ap
     },
   };
   const append = (line: string) => {
-    const id = standing(), page = id ? loadedPage(node(id)!.page) : undefined;
-    if (!id || (page!.roots[0] === id && foldMarkedPageHeader(page!, true)?.rootIds[0] !== id)) return false;
+    const id = standing();
+    if (!id || holdsPageProperties(id)) return false;
     const { raw } = node(id)!, format = formatForBlock(id), { visible, hidden } = splitProps(raw, BUILTIN_HIDE, format);
     return !!withUndoUnit("voice-memo", [node(id)!.page], () => {
       setRaw(id, joinProps(visible ? `${visible}\n${line}` : line, hidden, format, raw), { timetracking: false });

@@ -116,6 +116,7 @@ graphRewriteFrozen  # why: hide query crossing Undo while graph rewrites freeze 
 hasMessageDate  # why: dated margin replies are messages with outline bodies (MC5/MC6, #891); batch-mc-messages-1111
 historyReplaying  # why: an editor that undo or redo closes during a composition saves nothing, so history keeps its stacks (GH #767); batch-fix-767-composition
 holdsDayDestination  # why: moved from navigation/routeTypes to document/dayDestination (F3); batch/unit-finish-19a-lower
+holdsPageProperties  # why: a tag move and a voice memo leave a block alone that the save folds into its page's properties; batch-sheet-writes
 indentBlock
 indentRoots  # why: indent the subtree roots the block selection supplies, within its view scope; batch-crate-wactions-1
 insertEditorOutline  # why: a template completion and a multi-line paste in either editor choose where their outline goes and say why it was refused in one place; batch-og-enter-family-1109

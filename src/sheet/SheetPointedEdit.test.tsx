@@ -121,13 +121,28 @@ describe("a card dragged between the columns of a tags board", () => {
     expect(doc.byId.card.raw).toBe(gone);
   });
 
+  it("moves a card whose date stands behind its tag there, back and out", () => {
+    const raw = "#home SCHEDULED: <2026-12-24 Thu>";
+    load("Board\ntine.view:: board\ntine.group-by:: tags", { card: raw, plain: "Plain", "in-work": "Other #work", "in-home": "Other #home" });
+    const root = mount(() => <Block id="host" />);
+    drag(root, "card", "work");
+    expect(doc.byId.card.raw).toBe("#work SCHEDULED: <2026-12-24 Thu>");
+    drag(root, "card", "home");
+    expect(doc.byId.card.raw).toBe(raw);
+    drag(root, "card", null);
+    expect(doc.byId.card.raw).toBe("SCHEDULED: <2026-12-24 Thu>");
+    drag(root, "card", "work");
+    expect(doc.byId.card.raw).toBe("#work\nSCHEDULED: <2026-12-24 Thu>");
+  });
+
   describe("the first block of a page", () => {
-    const board = (card: string) => {
+    const board = (card: string, preBlock: string | null = null, children: string[] = []) => {
       load("Board\ntine.view:: board\ntine.group-by:: tags", { card, plain: "Plain", "in-work": "Other #work" });
       const root = mount(() => <Block id="host" />);
       // The page a query's card lives on: the card is its first block.
-      setDoc("byId", "card", { ...doc.byId.card, page: "Cards", parent: null });
-      setDoc("pages", 1, { name: "Cards", kind: "page", title: "Cards", preBlock: null, roots: ["card"], format: "md", readOnly: false, guide: false });
+      setDoc("byId", "card", { ...doc.byId.card, page: "Cards", parent: null, children });
+      for (const id of children) setDoc("byId", id, { id, raw: "child", collapsed: false, parent: "card", page: "Cards", children: [] });
+      setDoc("pages", 1, { name: "Cards", kind: "page", title: "Cards", preBlock, roots: ["card"], format: "md", readOnly: false, guide: false });
       return root;
     };
     it.each([
@@ -141,6 +156,16 @@ describe("a card dragged between the columns of a tags board", () => {
       expect(doc.byId.card.raw).toBe(gone);
       expect(projectPage("Cards")!.dto).toMatchObject({ pre_block: null, blocks: [{ raw: gone }] });
     });
+
+    it.each([["below the page's properties", "title:: Cards", []], ["with a child", null, ["child"]]] as [string, string | null, string[]][])(
+      "%s is an ordinary card", (_where, preBlock, children) => {
+        const root = board("owner:: Alice", preBlock, children);
+        drag(root, "card", "work");
+        expect(doc.byId.card.raw).toBe("#work\nowner:: Alice");
+        drag(root, "card", null);
+        expect(doc.byId.card.raw).toBe("owner:: Alice");
+        expect(projectPage("Cards")!.dto).toMatchObject({ pre_block: preBlock, blocks: [{ raw: "owner:: Alice" }] });
+      });
 
     it.each(["alias:: Project", "alias:: Project\r\nicon:: x"])("%j holds the page's properties and takes no tag", (raw) => {
       drag(board(raw), "card", "work");

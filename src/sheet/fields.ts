@@ -1,9 +1,9 @@
 import { graphConfig } from "../graphSession";
 import { msg, t } from "../i18n";
-import { formatForBlock, setRaw, setCellProperty, setSchedule, blockPageReadOnly, withUndoUnit, node as docNode, loadedPage } from "../document";
+import { formatForBlock, setRaw, setCellProperty, setSchedule, blockPageReadOnly, withUndoUnit, node as docNode, holdsPageProperties } from "../document";
 import { hasTagMember, tagMemberKey } from "../names";
-import { facetsFromDto, facetsOf, parseBody, type Facets, nextMarker, setMarker, cycleMarkerSmart, toggleMarkerLabel, setPriority, propertiesByIdentity, propertyKeyCanCreate, hides, FORM_MANAGED, headerForFold } from "../text";
-import { blockRegions, visibleTagsOf } from "../text/parse";
+import { facetsFromDto, facetsOf, parseBody, type Facets, nextMarker, setMarker, cycleMarkerSmart, toggleMarkerLabel, setPriority, propertiesByIdentity, propertyKeyCanCreate, hides, FORM_MANAGED } from "../text";
+import { blockRegions, renderPlanningOf, visibleTagsOf } from "../text/parse";
 import { isRenderHiddenPropertyIdentity } from "../render/block";
 import { leadingMarker } from "../markers";
 import { MARKERS } from "../markers";
@@ -71,11 +71,12 @@ function tagSetHas(f: Facets, tag: string): boolean {
 }
 
 /** Where the line a block shows as its title starts (UTF-16): the first line that is no property, date or
- * drawer row (an empty first line is an empty title). Null when the block has rows only. A tag move asks
- * once, of the text before it: an emptied title is still the title. */
+ * drawer row (text after a date on its line is a title; an empty first line is an empty title). Null when the
+ * block has rows only. */
 function titleStart(raw: string): number | null {
   const { property_regions, planning, drawers } = blockRegions(raw);
-  const rows = [...property_regions, ...planning.map((date) => date.line), ...drawers.map((drawer) => drawer.range)];
+  const texts = renderPlanningOf(parseBody(raw, "md")).filter((date) => date.has_trailing_body).map((date) => date.line_start);
+  const rows = [...property_regions, ...planning.map((date) => date.line).filter(([from]) => !texts.includes(from)), ...drawers.map((drawer) => drawer.range)];
   let byte = 0, start = 0;
   for (const line of raw.split("\n")) {
     const at = byte;
@@ -106,8 +107,7 @@ function titleTagRange(raw: string, tag: string, title: number): [number, number
 const readingOf = (raw: string) => JSON.stringify(parseBody(raw, "md"), (key, value) => key === "text" || key === "span" ? undefined : value);
 
 function normalizeFirstLineCut(raw: string, cutAt: number): string {
-  const nl = raw.indexOf("\n");
-  const lineEnd = nl === -1 ? raw.length : nl;
+  const lineEnd = lineEndFrom(raw, 0);
   let line = raw.slice(0, lineEnd);
   const rest = raw.slice(lineEnd);
   const pos = Math.min(cutAt, line.length);
@@ -130,27 +130,43 @@ function normalizeFirstLineCut(raw: string, cutAt: number): string {
   return `${line}${rest}`;
 }
 
-function removeTagFromRaw(raw: string, tag: string, title: number): string | null {
-  const range = titleTagRange(raw, tag, title);
-  if (!range) return null;
-  const [start, end] = range;
-  return raw.slice(0, title) + normalizeFirstLineCut(raw.slice(title, start) + raw.slice(end), start - title);
+/** `raw` without `tag` on its title line, which may carry it more than once. */
+function cutTag(raw: string, tag: string, title: number): string {
+  for (let at = titleTagRange(raw, tag, title); at; at = titleTagRange(raw, tag, title)) {
+    raw = raw.slice(0, title) + normalizeFirstLineCut(raw.slice(title, at[0]) + raw.slice(at[1]), at[0] - title);
+  }
+  return raw;
 }
 
-/** What a block says beside its text: a tag move changes none of it. */
-const rowsOf = ({ marker, priority, headingLevel, scheduled, deadline, properties }: Facets) =>
-  JSON.stringify([marker, priority, headingLevel, scheduled, deadline, properties]);
+/** What a block says beside its text. A cut may turn the text after the tag into more of it (`#a TODO b`);
+ * what was there before a tag move stays. */
+function factsOf(raw: string): string[] {
+  const { marker, priority, headingLevel, scheduled, deadline, properties } = facetsOf(raw, "md");
+  return [...Object.entries({ marker, priority, headingLevel, scheduled, deadline }).filter(([, value]) => value !== null),
+    ...propertiesByIdentity(properties), ...blockRegions(raw).drawers.map((_, at) => ["drawer", at])].map((fact) => JSON.stringify(fact));
+}
+const keepsFacts = (next: string, facts: readonly string[]): boolean => {
+  const now = factsOf(next);
+  return facts.every((fact) => now.includes(fact));
+};
 
-/** `raw` with the tag at the end of its title, or as a title of its own above a block that has none
- * (rows only, or a code block). Null when the block would not then show the tag beside what it says now. */
-function addTagToRaw(raw: string, tag: string, title: number | null): string | null {
-  const ref = tagRef(tag), before = rowsOf(facetsOf(raw, "md")), places: [next: string, title: number][] = [];
-  if (title !== null) {
+/** `raw` with the tag at the end of the line `title`, if that is its title still, else in the place of the removed
+ * tag (`replaced`), else as a title of its own above a block that has none (rows only, or a code block), else on the
+ * line below an empty first one (a task stays one). Null when none shows the tag on the title and keeps `facts`. */
+function addTagToRaw(raw: string, tag: string, title: number | null, facts = factsOf(raw), replaced?: string): string | null {
+  const ref = tagRef(tag), places: string[] = [];
+  if (title !== null && title === titleStart(raw)) {
     const end = lineEndFrom(raw, title), text = raw.slice(title, end).replace(/[ \t]+$/, "");
-    places.push([`${raw.slice(0, title)}${text}${text ? " " : ""}${ref}${raw.slice(end)}`, title]);
+    places.push(`${raw.slice(0, title)}${text}${text ? " " : ""}${ref}${raw.slice(end)}`);
   }
-  places.push([`${ref}${raw.includes("\r\n") ? "\r\n" : "\n"}${raw}`, 0]);
-  return places.find(([next, at]) => titleTagRange(next, tag, at) && rowsOf(facetsOf(next, "md")) === before)?.[0] ?? null;
+  if (replaced !== undefined) places.push(replaced);
+  places.push(`${ref}${raw.includes("\r\n") ? "\r\n" : "\n"}${raw}`);
+  const place = places.find((next) => {
+    const at = titleStart(next);
+    return at !== null && titleTagRange(next, tag, at) && keepsFacts(next, facts);
+  });
+  const below = raw.replace(/^\r?\n/, "");
+  return place ?? (below === raw ? null : addTagToRaw(below, tag, titleStart(below), facts));
 }
 
 /** Drops the empty first line `addTagToRaw` made for the removed tag: adding the tag again would put it back. */
@@ -158,10 +174,6 @@ function withoutEmptyTitle(raw: string, removed: string): string {
   const rest = raw.replace(/^\r?\n/, "");
   return rest !== raw && addTagToRaw(rest, removed, titleStart(rest)) === tagRef(removed) + raw ? rest : raw;
 }
-
-/** Whether `raw` in this block would be its page's properties: the save folds such a first block into the page. */
-const holdsPageProperties = (n: NonNullable<ReturnType<typeof docNode>>, raw: string) =>
-  loadedPage(n.page)?.roots[0] === n.id && headerForFold({ ...n, raw, children: [] }) !== null;
 
 export function fieldIdsForBlocks(ids: readonly string[], opts: { includePage?: boolean } = {}): FieldId[] {
   return mergeObservedFields(ids.map((id) => observedFieldsInBlock(facetsForBlock(id))), !!opts.includePage);
@@ -320,30 +332,27 @@ export function writeTagDelta(id: string, delta: { add?: string; remove?: string
   const add = delta.add?.trim() || undefined;
   if (!remove && !add) return false;
   // A tag move never makes a block its page's properties, nor the other way round.
-  if (holdsPageProperties(n, n.raw)) return false;
+  if (holdsPageProperties(id)) return false;
 
-  let raw = n.raw;
-  const title = titleStart(raw);
-  if (remove) {
-    // The title may carry the same tag more than once — cut until gone
-    // (a single cut would return true while the block still carries the tag;
-    // Phase-6 review finding, validated).
-    let next = title === null ? null : removeTagFromRaw(raw, remove, title);
-    if (next == null) return false;
-    while (next != null) {
-      raw = next;
-      next = removeTagFromRaw(raw, remove, title!);
-    }
+  const title = titleStart(n.raw), facts = factsOf(n.raw);
+  const old = remove && title !== null ? titleTagRange(n.raw, remove, title) : null;
+  if (remove && !old) return false;
+  const cut = old ? cutTag(n.raw, remove!, title!) : n.raw;
+  let places = [cut];
+  if (add && !tagSetHas(facetsOf(cut, "md"), add)) {
+    const replaced = old ? cutTag(n.raw.slice(0, old[0]) + tagRef(add) + n.raw.slice(old[1]), remove!, title!) : undefined;
+    const tagged = addTagToRaw(cut, add, title, facts, replaced);
+    places = tagged === null ? [] : [tagged];
+  } else if (old) {
+    // `TODO` alone above another line is a task only with a space after it.
+    const end = lineEndFrom(cut, title!);
+    places = [withoutEmptyTitle(cut, remove!), cut];
+    if (end > title!) places.push(`${cut.slice(0, end)} ${cut.slice(end)}`);
   }
-
-  if (add && !tagSetHas(facetsOf(raw, "md"), add)) {
-    const tagged = addTagToRaw(raw, add, title);
-    if (tagged === null) return false;
-    raw = tagged;
-  }
-  const kept = [remove ? withoutEmptyTitle(raw, remove) : raw, raw].find((next) => !holdsPageProperties(n, next));
-  if (kept === undefined) return false;
-  raw = kept;
+  // Never a card that no tag column would take back.
+  const raw = places.find((next) => keepsFacts(next, facts) && !holdsPageProperties(id, next) &&
+    (add || addTagToRaw(next, remove!, titleStart(next)) !== null));
+  if (raw === undefined) return false;
 
   if (raw !== n.raw) {
     withUndoUnit("sheet:tag-move", [n.page], () => {

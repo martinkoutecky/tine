@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { initParser } from "../text/parse";
-import { facetsOf } from "../text";
+import { blockRegions, initParser, visibleTagsOf } from "../text/parse";
+import { facetsOf, parseBody } from "../text";
 import { resetStore, undo } from "../document";
 import { type FeedPage, type Node } from "../document/model";
 import { doc, setDoc } from "../document/model";
@@ -347,6 +347,72 @@ describe("writeTagDelta", () => {
         }
       }
     });
+});
+
+describe("a tag move is right or nothing is written", () => {
+  const ROWS = ["owner:: Alice", "SCHEDULED: <2026-12-24 Thu>", "DEADLINE: <2026-12-25 Fri>", ":LOGBOOK:\nCLOCK: [2026-12-24 Thu 10:00:00]\n:END:"];
+  const TITLES = ["#old", "#old #old", "#old Call", "Call #old Bob", "Call #old", "#old Call #old"];
+  const BODIES = ["", "\nsee #old notes", "\nowner:: Bob", "\nSCHEDULED: <2026-12-20 Sun>", "\n> q", "\nTODO x"];
+  const move = (raw: string, delta: { add?: string; remove?: string }) => {
+    // Not the page's first block, whose text can also be the page's properties.
+    setDoc({ byId: { a: node("a", raw) }, pages: [page(["other", "a"])], feed: ["Sheet"], loaded: true });
+    return writeTagDelta("a", delta) ? doc.byId.a.raw : null;
+  };
+  const words = (raw: string) => raw.replace(/#(old|new)\b/g, "").split(/\s+/).filter(Boolean).join(" ");
+  const facts = (raw: string) => {
+    const { marker, priority, headingLevel, scheduled, deadline, properties } = facetsOf(raw, "md");
+    return { marker, priority, headingLevel, scheduled, deadline, drawers: blockRegions(raw).drawers.length || null, ...Object.fromEntries([...properties].reverse()) };
+  };
+  const count = (raw: string, tag: string) => visibleTagsOf(parseBody(raw, "md")).filter(([name]) => name === tag).length;
+
+  it.each(["", "TODO ", "## ", "TODO [#A] "])("on titles that start with %j", (prefix) => {
+    const refused: string[] = [];
+    for (const title of TITLES) for (const row of ["", ...ROWS]) for (const body of BODIES) {
+      const texts = row ? [`${prefix}${title} ${row}${body}`, `${prefix}${row} ${title}${body}`, `${row}\n${prefix}${title}${body}`, `${prefix}${title}\n${row}${body}`]
+        : [`${prefix}${title}${body}`];
+      for (const raw of texts) {
+        const before = facts(raw);
+        // A tag in a property's value is no tag of the title: the body line is the title then.
+        const inBody = body.includes("#old") && count(raw, "old") > 1 ? 1 : 0;
+        const right = (next: string, note: string) => {
+          expect(words(next), note).toBe(words(raw));
+          for (const [name, value] of Object.entries(before)) if (value !== null) expect(facts(next), note).toMatchObject({ [name]: value });
+        };
+        for (const add of ["new", undefined]) {
+          const note = JSON.stringify([raw, add]), next = move(raw, { remove: "old", add });
+          if (next === null) {
+            // Development moved every card whose first line shows the tag.
+            if (count(raw.split("\n")[0], "old")) refused.push(`${add ?? "untagged"}: ${raw}`);
+            continue;
+          }
+          right(next, note);
+          expect([count(next, "old"), count(next, "new")], note).toEqual([inBody, add ? 1 : 0]);
+          const back = move(next, { remove: add, add: "old" });
+          expect(back, note).not.toBeNull();
+          right(back!, note);
+          expect(count(back!, "old"), note).toBeGreaterThan(0);
+        }
+      }
+    }
+    // Refused: without the tag a property stands right after the marker or `##`, where no column could give
+    // the card a tag again; or the date behind the tag would take the place of the block's own date.
+    const only = (raw: string) => /^untagged: (TODO |## |TODO \[#A\] )(#old )+owner::/.test(raw)
+      || /^untagged: (#old )+SCHEDULED: <2026-12-24 Thu>\nSCHEDULED: <2026-12-20 Sun>$/.test(raw);
+    expect(refused.filter((raw) => !only(raw))).toEqual([]);
+  });
+
+  it.each([
+    ["#old SCHEDULED: <2026-12-24 Thu>", "#new SCHEDULED: <2026-12-24 Thu>", "SCHEDULED: <2026-12-24 Thu>"],
+    ["#old owner:: Alice", "#new owner:: Alice", "owner:: Alice"],
+    ["SCHEDULED: <2026-12-24 Thu> Call #old\nbody", "SCHEDULED: <2026-12-24 Thu> Call #new\nbody", "SCHEDULED: <2026-12-24 Thu> Call\nbody"],
+    ["TODO #old\nbody", "TODO #new\nbody", "TODO \nbody"],
+    ["#old\nTODO x", "#new\nTODO x", "\nTODO x"],
+    ["TODO #old > q", "TODO #new > q", null],
+  ])("%j", (raw, moved, gone) => {
+    expect(move(raw, { remove: "old", add: "new" })).toBe(moved);
+    expect(move(moved, { remove: "new", add: "old" })).toBe(raw);
+    expect(move(raw, { remove: "old" })).toBe(gone);
+  });
 });
 
 describe("cell edits report refusal (I-9)", () => {
