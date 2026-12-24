@@ -49,7 +49,8 @@ fn a_live_export_reads_every_file_once_and_carries_a_delivered_change() {
 
     let app = compared(|| {
         sheets();
-        publish_live_with_sheets(&store, &out, "App", true, true, &bundle, Vec::new()).unwrap();
+        publish_live_with_sheets(&store, &out, "App", true, true, &bundle, Vec::new(), None)
+            .unwrap();
     });
     let command_line = compared(|| {
         publish_live(&store, &out, "Cli", true, true, &bundle).unwrap();
@@ -59,7 +60,17 @@ fn a_live_export_reads_every_file_once_and_carries_a_delivered_change() {
     sheets();
     fs::write(graph.join("pages/P3.md"), "- changed between the calls\n").unwrap();
     store.refresh(Depth::Stamps).unwrap();
-    publish_live_with_sheets(&store, &out, "Changed", true, true, &bundle, Vec::new()).unwrap();
+    publish_live_with_sheets(
+        &store,
+        &out,
+        "Changed",
+        true,
+        true,
+        &bundle,
+        Vec::new(),
+        None,
+    )
+    .unwrap();
     let snapshot = fs::read_to_string(out.join("changed/app/snapshot.json")).unwrap();
     assert!(snapshot.contains("changed between the calls"));
     store.close();

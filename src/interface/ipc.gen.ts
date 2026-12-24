@@ -2454,7 +2454,7 @@ export interface Commands {
   pick_graph_folder: { args: Record<string, never>; result: GraphFolderPickResult };
   prepare_graph_folder: { args: { path: string }; result: PreparedGraphFolder };
   preview_block: { args: { uuid: string; maxNodes: number }; result: BlockPreview | null };
-  publish_live: { args: { destination: string; name: string; allPages: boolean; includeComments: boolean; sheets: Array<SheetExport> }; result: ExportReceipt };
+  publish_live: { args: { destination: string; name: string; allPages: boolean; includeComments: boolean; sheets: Array<SheetExport>; assetBudgetBytes?: number | null }; result: ExportReceipt };
   publish_query: { args: { request: QueryExportRequest; fingerprint: string; sheets: Array<SheetExport> }; result: ExportReceipt };
   publish_query_plan: { args: { request: QueryExportRequest }; result: QueryExportPlan };
   query_explain_empty: { args: { query: Query; view: ViewSettings; context?: ExecutionContext | null }; result: ExplainEmptyResult };

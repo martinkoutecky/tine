@@ -102,6 +102,7 @@ pub(crate) async fn publish_live(
     all_pages: bool,
     include_comments: bool,
     sheets: Vec<SheetExport>,
+    asset_budget_bytes: Option<u64>,
     state: GraphContext<'_>,
 ) -> Result<ExportReceipt, String> {
     let slot = slot_for_context(&state)?;
@@ -115,6 +116,7 @@ pub(crate) async fn publish_live(
             include_comments,
             &bundle,
             sheets,
+            asset_budget_bytes,
         )
         .map_err(|e| e.to_string())
     })

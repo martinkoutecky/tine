@@ -541,6 +541,7 @@ fn bench_publish(root: &Path) -> io::Result<(f64, usize)> {
             "site",
             store.config().all_pages_public,
             true,
+            None,
         )?;
         durations.push(started.elapsed());
         let count = receipt.pages;

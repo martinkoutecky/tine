@@ -177,7 +177,7 @@ fn static_site(root: &Path, files: &[(&str, &str)]) -> BTreeMap<String, String> 
     let store = graph(&root.join("graph"), files);
     let output = root.join("output");
     fs::create_dir_all(&output).unwrap();
-    let receipt = publish_static(&store, &output, "Site", false, true).unwrap();
+    let receipt = publish_static(&store, &output, "Site", false, true, None).unwrap();
     store.close();
     site_files(Path::new(&receipt.path))
 }
