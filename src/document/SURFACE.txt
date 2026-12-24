@@ -83,6 +83,7 @@ deliverPendingChanges  # why: returning to the window replays pending external c
 depthOf
 depthsOf  # why: the block selection's topology memo reads the depths of its visible order; batch-crate-wactions-1
 editingAddress  # why: document owns authored address lookup for the active editing block; batch/unit-finish-20-window
+editingClockEntries  # why: whether the open editor holds the LOGBOOK is part of the edit request, which document owns; batch/clock-entries
 editingId  # why: document owns the moved editingId entry; batch/unit-finish-20-shell
 editingOwner  # why: document owns the moved editingOwner entry; batch/unit-finish-20-shell
 editingSurface  # why: document owns the moved editingSurface entry; batch/unit-finish-20-shell

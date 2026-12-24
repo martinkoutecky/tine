@@ -161,7 +161,7 @@ export function ReferenceExcerptBlocks(props: {
               const id = resolveBlockRef({ uuid: authored(block).external, page: props.page, pageKind: props.kind, ...(props.path ? { path: props.path } : {}) });
               if (!id || !shouldOpenBlockContextMenu(event.target)) return;
               event.preventDefault();
-              openContextMenu(event.clientX, event.clientY, id);
+              openContextMenu(event.clientX, event.clientY, id, null);
             }}
           >
             {/* GH #556 item 7: the bullet is the block-level way into the source

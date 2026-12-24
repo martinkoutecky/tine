@@ -19,7 +19,7 @@ import { carryDay } from "./carry";
 import { sharesPageName } from "../conflictQueue";
 import { journalClock } from "../journal";
 import { BLOCK_COLOR_NAMES, BLOCK_COLOR_SWATCH } from "../blockColors";
-import { blockSubtreeMarkdown, deleteBlock, withUndoUnit, setBlockProperty, setPageProperty, toggleOwnNumberedList, isOwnNumberedList, blockProperty, blockWritable, setCollapsedTrees, flushPage, deletePage, restoreTodayJournalInFeed, reportPageLoadRefusal, blockPageReadOnly, loadedDayDestination, loadedPage, buildClipboardPayload, insertOutlineBefore, liveWriteTarget, blockExternalId, isConflicted, pageEditable, pageInstanceGeneration, pageReadOnly, threadRootOf, node as docNode, startEditing } from "../document";
+import { blockSubtreeMarkdown, deleteBlock, withUndoUnit, setBlockProperty, setPageProperty, toggleOwnNumberedList, isOwnNumberedList, blockProperty, blockWritable, setCollapsedTrees, flushPage, deletePage, restoreTodayJournalInFeed, reportPageLoadRefusal, blockPageReadOnly, loadedDayDestination, loadedPage, buildClipboardPayload, insertOutlineBefore, liveWriteTarget, blockExternalId, isConflicted, pageEditable, pageInstanceGeneration, pageReadOnly, threadRootOf, node as docNode, startEditing, editingId, captureHistoryEditorContext } from "../document";
 import { deleteSelection, commandTargetIds, hasSelection, selectedIds, selectionClaim, selectionGesture, selectionMarkdown, setSelectionHeading, menuTargetIds } from "./selection";
 import { markCommandConsumer, menuSection, menuSectionItems, runCommand, type MenuActionItem, type MenuSectionRenderer } from "./commandRegistry";
 markCommandConsumer();
@@ -176,7 +176,7 @@ export function ContextMenu(): JSX.Element {
           >
             <Switch>
               <Match when={m().kind === "block"}>
-                <BlockMenu id={(m() as { blockId: string }).blockId} x={m().x} y={m().y} close={close} />
+                <BlockMenu id={(m() as { blockId: string }).blockId} owner={(m() as { owner?: string | null }).owner} x={m().x} y={m().y} close={close} />
               </Match>
               <Match when={m().kind === "blockref"}>
                 <BlockRefMenu
@@ -349,7 +349,7 @@ function CopyAsSubmenu(props: { items: MenuAction[]; page?: boolean; close: () =
   </div>;
 }
 
-function BlockMenu(props: { id: string; x: number; y: number; close: () => void }): JSX.Element {
+function BlockMenu(props: { id: string; owner?: string | null; x: number; y: number; close: () => void }): JSX.Element {
   // The block, the selection and whether the block stood for all of it are fixed as the menu opens, and asked again
   // at each click: an outside change can have put another block under the same key. A new selection closes the menu.
   const opened = createMemo(on(() => props.id, id => {
@@ -400,7 +400,7 @@ function BlockMenu(props: { id: string; x: number; y: number; close: () => void 
 
       <Show when={!readOnly() || headingsWritable()}><div class="ctx-sep" /></Show>
 
-      <For each={blockActions(props.id, props.x, props.y, opened(), commentSelection)}>
+      <For each={blockActions(props.id, props.owner, props.x, props.y, opened(), commentSelection)}>
         {(it) => (
           <div
             class="ctx-item"
@@ -1021,7 +1021,7 @@ function favoriteAction(id: string): MenuActionItem {
     : { label: msg("favorites-block-action"), run: () => void favoriteBlock(id) };
 }
 
-function blockActions(id: string, x: number, y: number, { multi, one, all }: { multi: boolean; one: MenuGuard; all: MenuGuard }, commentSelection: unknown): MenuAction[] {
+function blockActions(id: string, owner: string | null | undefined, x: number, y: number, { multi, one, all }: { multi: boolean; one: MenuGuard; all: MenuGuard }, commentSelection: unknown): MenuAction[] {
   // An install carries the selection, so a multi menu reads it again; the pointer's block is only `target`'s to name.
   const ids = multi ? selectedIds() : [id];
   const commentRoot = threadRootOf(id);
@@ -1031,7 +1031,10 @@ function blockActions(id: string, x: number, y: number, { multi, one, all }: { m
   const text = () => multi ? selectionMarkdown() : blockSubtreeMarkdown(id, 0, true, copyStripCollapsed());
   const copy = () => reportCopy(copyBlockOutline("copy", text(), buildClipboardPayload(ids)), msg("context-menu-ui-copied", { count: ids.length }));
   const writable = ids.every(blockWritable);
-  const clocks = multi ? null : runCommand<() => void>("editor/clock-entries", id);
+  // The command edits the copy the menu was opened on; a row that draws no editor has none.
+  const clocks = multi || owner === null ? null
+    : runCommand<() => void>("editor/clock-entries", id,
+      owner ? { owner, surface: null } : editingId() === id ? captureHistoryEditorContext() ?? undefined : undefined);
   const mutate = (tag: string, action: (target: string) => void) => {
     if (ids.some((target) => !blockWritable(target))) return;
     withUndoUnit(tag, [...new Set(ids.map((target) => docNode(target)!.page))], () => ids.forEach(action));

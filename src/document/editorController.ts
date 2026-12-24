@@ -17,6 +17,8 @@ export type EditorSelection = {
   start: number; end: number; direction: "forward" | "backward" | "none";
   /** Visible-source body start, retaining code mode across a structural remount. */
   codeBodyStart?: number;
+  /** The editor this opens has the block's LOGBOOK in its text ("Edit clock entries"). */
+  clockEntries?: boolean;
 };
 export type CaretPos = number | { col: number; edge: "first" | "last" } | EditorSelection;
 
@@ -37,6 +39,11 @@ type EndEditReason =
 
 const [editingId, setEditingId] = createSignal<string | null>(null);
 const editorMembers = new ChangeKeyRegistry();
+// The block whose editor has its LOGBOOK in the text. The request that opens it says so; keys and structure
+// gestures that reopen the same block (no owner) keep it, and a press on a drawn copy opens an ordinary editor.
+// Only meaningful with `editingId`, which a graph switch ends; nothing subscribes to it.
+let clockBlock: string | null = null;
+export const editingClockEntries = (id: string): boolean => editingId() === id && clockBlock === id;
 createRoot(() => {
   let previous: string | null = null;
   createComputed(() => {
@@ -129,6 +136,8 @@ export interface HistoryEditorContext {
   selectionEnd: number;
   /** Visible-source body start when code editing was chosen; absent for source. */
   codeBodyStart?: number;
+  /** The offsets count the LOGBOOK, and the editor reopens with it in its text. */
+  clockEntries?: boolean;
   owner: string | null;
   surface: string;
 }
@@ -196,6 +205,7 @@ export function captureHistoryEditorContext(): HistoryEditorContext | null {
     surface: targetSurface,
   };
   if (codeBodyStart !== undefined) context.codeBodyStart = codeBodyStart;
+  if (editingClockEntries(blockId)) context.clockEntries = true;
   return context;
 }
 
@@ -213,7 +223,8 @@ export function restoreHistoryEditorContext(
   const end = Math.min(Math.max(0, context.selectionEnd), restoredTextLength);
   const start = Math.min(Math.max(0, context.selectionStart), end);
   const pending = { ...context, selectionStart: start, selectionEnd: end };
-  const reopen = requestEditing(context.blockId, start, null, context.surface, true);
+  const caret: CaretPos = context.clockEntries ? { start, end, direction: "none", clockEntries: true } : start;
+  const reopen = requestEditing(context.blockId, caret, null, context.surface, true);
   if (!reopen) return false;
   setPendingHistoryEditorRestore(pending);
   pendingFocusSurface.set(context.blockId, context.surface);
@@ -313,7 +324,10 @@ function requestEditing(
     // In WebKitGTK that intermediate chip-bearing state drops focus, so ArrowDown/Up into
     // a scheduled block lost the caret. batch() collapses the setters into one flush so
     // the target goes Rendered->Editor directly, matching the working direct-click path.
+    const clocks = typeof offset === "object" && "clockEntries" in offset && offset.clockEntries
+      || owner === null && editingClockEntries(id);
     batch(() => {
+      clockBlock = clocks ? id : null;
       setCaretTarget({ id, offset });
       if (owner === null) {
         // Unscoped: pin the caret to the surface that currently has it, so the new

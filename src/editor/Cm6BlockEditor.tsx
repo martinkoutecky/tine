@@ -3,13 +3,12 @@ import { createEffect, createMemo, createSignal, For, Show, getOwner, onCleanup,
 import { Annotation, Compartment, EditorSelection, EditorState, StateEffect, StateField, type Transaction } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, keymap, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import { cursorLineDown, cursorLineUp, defaultKeymap } from "@codemirror/commands";
-import { annotationInfo, depthOf, finishPageHeaderEdit, historyReplaying, isBlockMoving, nextVisible, node, loadedPage, prevVisible, propertyEditorSession, type OutlineScope, type PendingEdit, blockNodeBinding, captureEditIntent, editingId, editingOwner, endEdit, noteSurfaceFocused, registerHistoryEditorTarget, takeCaretFor, takeHistoryEditorSelectionFor, type CaretPos } from "../document";
+import { annotationInfo, depthOf, finishPageHeaderEdit, historyReplaying, isBlockMoving, nextVisible, node, loadedPage, prevVisible, propertyEditorSession, type OutlineScope, type PendingEdit, blockNodeBinding, captureEditIntent, editingClockEntries, editingId, editingOwner, endEdit, noteSurfaceFocused, registerHistoryEditorTarget, takeCaretFor, takeHistoryEditorSelectionFor, type CaretPos } from "../document";
 import { focusMountedEditor } from "./surfaceFocus";
 import { cm6CaretReveal } from "./cm6CaretReveal";
 import { cm6EmptyCaret } from "./cm6EmptyCaret";
 import { cm6CodeHighlight, refreshCodeHighlight } from "./cm6CodeHighlight";
-import { SHEET_CELL_HIDE, blockDirAttr, codeFences, codeSourceCaret, calcSource, commentEditorHide, evalCalc, effectiveHeadingLevel } from "../text";
-import { clockEntriesHide } from "./clockEntries";
+import { SHEET_CELL_HIDE, blockDirAttr, codeFences, codeSourceCaret, calcSource, clockEntriesView, commentEditorHide, evalCalc, effectiveHeadingLevel } from "../text";
 import { commitBlockEditorExit, editorCommit } from "./commitExit";
 import { editorWindowFocus } from "./windowFocus";
 import { glyphsShown, inPageFindPreservesEditorBlur, openContextMenu } from "../ui";
@@ -60,7 +59,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
   const cell = useContext(EditorCellContext);
   const capture = useContext(CaptureCtx);
   // Set while the block is open for "Edit clock entries": the drawer stays in the text.
-  const clockHide = clockEntriesHide(props.id);
+  const clockHide = editingClockEntries(props.id) ? clockEntriesView(shownNode.raw, format).hide : null;
   const hiddenProperties = cell ? SHEET_CELL_HIDE
     : clockHide ?? commentEditorHide(shownNode, propertySession.facets(shownNode.raw, format).properties, format, node);
   // A directly mounted editor can outlive its node during graph replacement.
@@ -91,7 +90,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
   let updating = false;
   const edit = editorCommit({ id: props.id, binding, format: () => format, session: propertySession,
     hidden: () => parts().hidden, hide: () => hiddenProperties, visible, shown, calc: isCalc, code: codeView,
-    element: () => view?.contentDOM, buffer: () => view?.state.doc.toString() ?? "",
+    element: () => view?.contentDOM, buffer: () => view?.state.doc.toString() ?? "", logbook: !!clockHide,
     write(apply) {
       apply();
     },
@@ -112,7 +111,9 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
   };
   const syncView = (ended = false) => {
     // Redrawing under an open composition resets the keyboard: typing calls this when it ended. Undo and redo do not wait.
-    if (!view || updating || !current() || typing.active() && !ended && !historyReplaying() || edit.recovery.held()) return;
+    // An editor holding the LOGBOOK redraws even so: a clock started or stopped elsewhere would be
+    // written back over by the next composed input.
+    if (!view || updating || !current() || typing.active() && !clockHide && !ended && !historyReplaying() || edit.recovery.held()) return;
     codeView.redrawn();
     const text = shown().replace(/\r\n?/g, "\n"), before = view.state.doc.toString(), s = view.state.selection.main;
     if (text !== before) showText(view, text, offsetThroughRewrite(before, text, s.anchor), offsetThroughRewrite(before, text, s.head));

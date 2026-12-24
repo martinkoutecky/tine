@@ -1120,7 +1120,8 @@ export type OwnedOccurrence = RefOccurrence & { owner: string | null };
 export type SheetCellRemoveCtx = { rowId?: string; gridId?: string; col?: number };
 
 export type CtxTarget =
-  | { kind: "block"; blockId: string }
+  /** `owner`: the drawn copy the menu was opened on; null on a row that draws no editor. */
+  | { kind: "block"; blockId: string; owner?: string | null }
   | {
       kind: "page";
       name: string;
@@ -1156,8 +1157,8 @@ export interface ContextMenuAction {
 export const [contextMenu, setContextMenu] = graphScopedSignal<
   { x: number; y: number } & CtxTarget
 >();
-export function openContextMenu(x: number, y: number, blockId: string) {
-  setContextMenu({ x, y, kind: "block", blockId });
+export function openContextMenu(x: number, y: number, blockId: string, owner?: string | null) {
+  setContextMenu({ x, y, kind: "block", blockId, owner });
 }
 export function openWrittenContextMenu(x: number, y: number, name: string) {
   setContextMenu({ x, y, kind: "page", name, pageKind: "page", written: true, fileActions: false });

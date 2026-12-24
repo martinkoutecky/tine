@@ -26,6 +26,8 @@ export interface BlockRowSwipeDeps {
   position(): RowPosition;
   /** The block whose editor this row mounts. */
   editorId: string;
+  /** This drawn copy, as `startEditing` names it. */
+  owner?: string;
   editing(): boolean;
   readOnly(id: string): boolean;
 }
@@ -96,12 +98,12 @@ export function wireBlockSwipe(row: HTMLElement, deps: BlockRowSwipeDeps): () =>
         else if (action === "outdent") dispatchFocusedEditorCommand("editor/outdent");
         // The action menu from an editing row opens on the same block; the
         // editor stays as it is (the menu is a transient layer above it).
-        else openContextMenu(x, y, position.id);
+        else openContextMenu(x, y, position.id, deps.owner);
         return;
       }
       if (action === "actions") {
         selectAtPosition(position);
-        openContextMenu(x, y, position.id);
+        openContextMenu(x, y, position.id, deps.owner);
         return;
       }
       selectAtPosition(position);

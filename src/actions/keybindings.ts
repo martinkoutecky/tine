@@ -35,7 +35,7 @@ import { zoomInOnTarget, zoomOutOneLevel } from "./zoomCommands";
 import { activeWindowId, MAIN_WINDOW_ID, onEachWindow } from "../windowRealm";
 import { carryDaysBack } from "./carry";
 import { journalTitle, parseJournalTitle, journalClock } from "../journal";
-import { undo, redo, toggleUndoRedoMode } from "../document";
+import { captureHistoryEditorContext, editingId, undo, redo, toggleUndoRedoMode } from "../document";
 import { installBindings, isMac } from "./keys";
 import { commandTargetIds } from "./selection";
 import { switcherPluginBlock } from "../ui";
@@ -61,14 +61,19 @@ export function goAdjacentJournal(dir: 1 | -1): void {
     : journalClock.now();
   open(fromRow({ name: journalTitle(new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() + dir)), pageKind: "journal" }));
 }
-const clockEntries = (id: string) => runCommand<(() => void) | null>("editor/clock-entries", id) ?? null;
+const clockEntries = (id: string, at = editingId() === id ? captureHistoryEditorContext() : null) =>
+  runCommand<(() => void) | null>("editor/clock-entries", id, at ?? undefined) ?? null;
 // The palette ends the edit before it runs a command, so "Edit clock entries" notes its
-// block while the commands are listed (the block focused when the palette opened).
+// block while the commands are listed (the block focused when the palette opened), on the
+// copy of it that was being edited as the palette opened.
+// It counts only while the palette holds that block (`switcherPluginBlock`), so a later palette cannot use it.
+let paletteEditor: ReturnType<typeof captureHistoryEditorContext> = null;
 let listedClockEntries: (() => void) | null = null;
 function clockEntriesAvailable(): boolean {
   const id = switcherPluginBlock()?.block.id ?? commandTargetIds()[0];
   if (!id) return false;
-  listedClockEntries = clockEntries(id);
+  const left = editingId() !== id && switcherPluginBlock()?.block.id === id && paletteEditor?.blockId === id;
+  listedClockEntries = clockEntries(id, left ? paletteEditor : undefined);
   return listedClockEntries !== null;
 }
 function runClockEntries(): void {
@@ -138,8 +143,13 @@ function openCurrentPageInSidebar(): void {
   const target = pageTargetFromRoute(currentRouter().route()); if (target) open(target, "sidebar");
 }
 
-function openSwitcherKeepingSelection(opts: Parameters<typeof openSwitcher>[0]): void {
+/** What a palette command needs from the editor that opening the palette ends. */
+function rememberEditorForPalette(): void {
   runCommand("comment/remember-palette-selection");
+  paletteEditor = captureHistoryEditorContext();
+}
+function openSwitcherKeepingSelection(opts: Parameters<typeof openSwitcher>[0]): void {
+  rememberEditorForPalette();
   openSwitcher(opts);
 }
 
@@ -171,7 +181,7 @@ const COMMANDS: CommandDef[] = [
   // mod+shift+j on mac, which is Toggle devtools here); "current page" is the page menu's "Open in sidebar".
   { id: "sidebar/open-today", binding: "", label: msg("command-sidebar-open-today"), scope: "global", run: openTodayInSidebar, global: true },
   { id: "sidebar/open-current-page", binding: "", label: msg("command-sidebar-open-current-page"), scope: "global", available: () => pageTargetFromRoute(currentRouter().route()) !== null, run: openCurrentPageInSidebar, global: true },
-  { id: "command-palette/toggle", binding: "mod+shift+p", label: msg("command-command-palette-toggle"), scope: "global", run: () => { runCommand("comment/remember-palette-selection"); openCommandPalette(currentPluginBlock()); }, global: true },
+  { id: "command-palette/toggle", binding: "mod+shift+p", label: msg("command-command-palette-toggle"), scope: "global", run: () => { rememberEditorForPalette(); openCommandPalette(currentPluginBlock()); }, global: true },
   // Margin dialogue (vision §3.7): the palette form of Ctrl/Cmd+R. Opening the
   // palette blurs the editor, so the selection is remembered as it opens.
   { id: "comment/on-selection", binding: "", label: msg("command-comment-on-selection"), scope: "global", run: () => { runCommand("comment/on-selection"); }, global: true },

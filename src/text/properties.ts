@@ -277,9 +277,9 @@ export function hasLogbookDrawer(raw: string, format: Format = "md"): boolean {
   return blockRegions(raw, format).drawers.some(d => d.name.toLowerCase() === "logbook");
 }
 /** The editor opened on a block's clock entries: the policy that keeps its LOGBOOK in the text, and the
- *  caret on the first CLOCK line there. Null without a drawer. O(block bytes). */
-export function clockEntriesView(raw: string, format: Format): { hide: HidePolicy; caret: number } | null {
-  if (!hasLogbookDrawer(raw, format)) return null;
+ *  caret on the first CLOCK line there, null without a drawer. O(block bytes). */
+export function clockEntriesView(raw: string, format: Format): { hide: HidePolicy; caret: number | null } {
+  if (!hasLogbookDrawer(raw, format)) return { hide: CLOCK_ENTRIES_HIDE, caret: null };
   const drawer = blockRegions(raw, format).drawers.find(d => d.name.toLowerCase() === "logbook")!;
   const first = utf8ToUtf16Cursor(raw)(drawer.clocks[0]?.[0] ?? drawer.range[0]);
   return { hide: CLOCK_ENTRIES_HIDE, caret: rawOffsetToVisibleOffset(raw, first, CLOCK_ENTRIES_HIDE, format) };

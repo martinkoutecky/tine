@@ -4,16 +4,16 @@ import { For } from "solid-js";
 import { render } from "solid-js/web";
 import ".";
 import "../sheet";
-import { installKeybindings } from "../actions/keybindings";
+import { installKeybindings, paletteCommands, runGlobalCommand } from "../actions/keybindings";
 import { ContextMenu } from "../actions/ContextMenu";
-import { paletteCommands } from "../actions/keybindings";
 import { initParser } from "../text/parse";
 import { isDirty, loadedPage, resetStore, undo, setRaw } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { editingId, endEdit, startEditing } from "../document/editorController";
-import { Block } from "../render/BlockView";
-import { closeContextMenu, openContextMenu } from "../ui";
+import { Block, SurfaceContext } from "../render/BlockView";
+import { instanceOwnerOf } from "../render/renderedSelection";
+import { closeContextMenu, closeSwitcher, openContextMenu, setSwitcherPluginBlock } from "../ui";
 import { clearTransientLayersForTest } from "../actions/transientLayers";
 import { maybeEditorIn, type EditorDriver } from "../tests/editorDriver";
 import { setToasts } from "../toasts";
@@ -128,7 +128,7 @@ describe.each(["md", "org"] as const)("Edit clock entries (%s)", format => {
     const disposeSecond = render(() => <Block id={ID} />, second);
     try {
       chooseFromMenu();
-      // An edit opened from the menu has an editor in every place that shows the block.
+      // A menu that names no drawn copy of the block opens it like a keyboard edit: in every pane.
       for (const pane of [root, second]) expect(maybeEditorIn(pane)?.value()).toBe(inSession);
       replaceIn("09:00:00] =>  01:00:00", "09:30:00] =>  01:30:00");
       expect(stored()).toBe(raws[format].replace("09:00:00] =>  01:00:00", "09:30:00] =>  01:30:00"));
@@ -251,6 +251,153 @@ describe.each(["md", "org"] as const)("Edit clock entries (%s)", format => {
     expect(editor().value()).toContain(running);
     replaceIn("09:00:00] =>  01:00:00", "09:30:00] =>  01:30:00");
     expect(clockLines()).toEqual([FIRST.replace("09:00:00] =>  01:00:00", "09:30:00] =>  01:30:00"), SECOND, running]);
+  });
+});
+
+const tick = () => new Promise<void>(done => setTimeout(done, 0));
+const titled = (format: Format) => raws[format].replace("\nnotes", "\nnotes\nmore notes");
+
+describe.each(["md", "org"] as const)("Edit clock entries on a copy of the block (%s)", format => {
+  // Linked References, query results and embeds draw a block on a surface of its own.
+  function mountCopies(surfaces: readonly string[]) {
+    loadSingle({ name: "P", kind: "page", title: "P", format, pre_block: null, blocks: [block(ID, raws[format])] });
+    root = document.createElement("div");
+    document.body.append(root);
+    dispose = render(() => <><For each={surfaces}>{surface => <div data-surface={surface}>
+      <SurfaceContext.Provider value={surface}><Block id={ID} /></SurfaceContext.Provider></div>}</For><ContextMenu /></>, root);
+  }
+  const pane = (surface: string) => root.querySelector<HTMLElement>(`[data-surface="${surface}"]`)!;
+  const rightClick = (surface: string) => pane(surface).querySelector(".block-main")!
+    .dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+
+  it.each([["ref:x", ["ref:x"]], ["ref:x", ["main", "ref:x"]], ["embed:x", ["main", "embed:x"]], ["pane:2", ["main", "pane:2"]]] as const)(
+    "the menu of the row on %s opens its editor there (drawn on %j)", (surface, surfaces) => {
+      mountCopies(surfaces);
+      rightClick(surface);
+      menuRow()!.click();
+      expect(maybeEditorIn(pane(surface))?.value()).toBe(inSession);
+      for (const other of surfaces.filter(s => s !== surface)) expect(maybeEditorIn(pane(other))).toBeNull();
+    });
+
+  it("a press on another copy afterwards opens it with the LOGBOOK hidden", () => {
+    mountCopies(["main", "ref:x"]);
+    rightClick("main");
+    menuRow()!.click();
+    startEditing(ID, 0, instanceOwnerOf(pane("ref:x").querySelector(".ls-block")!)!);
+    expect(maybeEditorIn(pane("ref:x"))?.value()).toBe(shownAfterwards);
+  });
+
+  it("Undo of an entry corrected in a reference row reopens that row with the drawer", async () => {
+    mountCopies(["main", "ref:x"]);
+    rightClick("ref:x");
+    menuRow()!.click();
+    const row = () => maybeEditorIn(pane("ref:x")) as EditorDriver;
+    row().focus();
+    const at = row().value().indexOf("09:00:00") + 1;
+    row().select(at, at + 1);
+    row().type("8");
+    undo();
+    await tick();
+    expect(stored()).toBe(raws[format]);
+    expect(row().value()).toBe(inSession);
+    expect(maybeEditorIn(pane("main"))).toBeNull();
+  });
+
+  it("is not offered by the menu of a row that draws no editor", () => {
+    mountCopies(["main"]);
+    openContextMenu(10, 10, ID, null);
+    expect(menuRow()).toBeUndefined();
+  });
+
+  it("the palette opened from an editor in a reference row reopens that row", () => {
+    mountCopies(["main", "ref:x"]);
+    startEditing(ID, 0, instanceOwnerOf(pane("ref:x").querySelector(".ls-block")!)!);
+    (maybeEditorIn(pane("ref:x")) as EditorDriver).focus();
+    runGlobalCommand("command-palette/toggle");
+    // The palette holds the block it was opened from, as the plugin source captures it in the app.
+    setSwitcherPluginBlock({ owner: { graphRoot: "", generation: "" }, block: { id: ID, raw: raws[format], parentId: null, depth: 0, format } });
+    expect(paletteCommands().map(c => c.label)).toContain(LABEL);
+    endEdit("blur");
+    // Typing in the palette lists the commands again, after the editor has gone.
+    const command = paletteCommands().find(c => c.label === LABEL)!;
+    closeSwitcher();
+    command.run();
+    expect(maybeEditorIn(pane("ref:x"))?.value()).toBe(inSession);
+    expect(maybeEditorIn(pane("main"))).toBeNull();
+  });
+});
+
+describe.each(["md", "org"] as const)("Edit clock entries, offsets and other writers (%s)", format => {
+  function mountWithNext(raw: string) {
+    loadSingle({ name: "P", kind: "page", title: "P", format, pre_block: null,
+      blocks: [block(ID, raw), block("after", "after")] });
+    root = document.createElement("div");
+    document.body.append(root);
+    dispose = render(() => <><For each={loadedPage("P")?.roots ?? []}>{id => <Block id={id} />}</For><ContextMenu /></>, root);
+  }
+
+  it("Delete at the end of the notes leaves the caret at the join", async () => {
+    mountWithNext(titled(format));
+    chooseFromMenu();
+    const at = editor().value().length;
+    editor().select(at);
+    editor().keydown({ key: "Delete" });
+    await tick();
+    expect(editor().selection()).toEqual([at, at]);
+    editor().type("!");
+    expect(editor().value()).toBe(`${inSession}\nmore notes!after`);
+    expect(everyClock()).toEqual([FIRST, SECOND]);
+  });
+
+  it.each(["while editing", "after leaving"])("Undo %s returns to the clock editor at the same place", async when => {
+    mount(format);
+    chooseFromMenu();
+    const at = editor().value().indexOf("09:00:00") + 1;
+    editor().select(at, at + 1);
+    editor().type("8");
+    if (when === "after leaving") exit();
+    undo();
+    await tick();
+    expect(stored()).toBe(raws[format]);
+    expect(editor().value()).toBe(inSession);
+    expect(editor().selection()).toEqual([at + 1, at + 1]); // after the typed digit, as in any editor
+  });
+
+  it("a clock stopped during a composition is kept by the next composed input", async () => {
+    mount(format);
+    chooseFromMenu();
+    const compose = (text: string) => editor().input(editor().value().replace("notes", text), editor().value().length, { isComposing: true });
+    editor().compositionStart();
+    compose("notesk");
+    const stopped = "CLOCK: [2026-10-23 Fri 10:00:00]--[2026-10-23 Fri 11:00:00] =>  01:00:00";
+    setRaw(ID, stored().replace(SECOND, `${SECOND}\n${stopped}`), { timetracking: false });
+    compose("noteska");
+    expect(clockLines()).toEqual([FIRST, SECOND, stopped]);
+    editor().compositionEnd();
+    await tick();
+    expect(clockLines()).toEqual([FIRST, SECOND, stopped]);
+    expect(stored()).toContain("notes");
+  });
+
+  it.each([":LOGBOOK:", ":END:"])("breaking and repairing %s on a running task starts no clock", line => {
+    mount(format, raws[format].replace("DONE", "DOING"));
+    chooseFromMenu();
+    const at = editor().value().indexOf(line);
+    editor().select(at, at + 1);
+    editor().type("");
+    editor().select(at);
+    editor().type(":");
+    exit();
+    expect(stored()).toBe(raws[format].replace("DONE", "DOING"));
+  });
+
+  it("a marker typed in the clock editor still starts a clock", () => {
+    mount(format, raws[format].replace("DONE", "TODO"));
+    chooseFromMenu();
+    replaceIn("TODO", "DOING");
+    exit();
+    expect(clockLines()).toHaveLength(3);
+    expect(stored().match(/:LOGBOOK:/g)).toHaveLength(1);
   });
 });
 

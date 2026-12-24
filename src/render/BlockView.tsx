@@ -199,7 +199,7 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
           mainEl = el; registerOutlineBlankZone(el);
           // GH #501: touch swipes on the row while a touch input exists, following
           // it if it appears or goes away (src/actions/blockSwipe.ts).
-          followBlockSwipe(el, { position, editorId: props.id, editing, readOnly: blockPageReadOnly });
+          followBlockSwipe(el, { position, editorId: props.id, owner: instanceId, editing, readOnly: blockPageReadOnly });
         }}
         classList={{
           // Heading level on the row so the bullet column can match the (taller)
@@ -221,7 +221,7 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
           // GH #726: a nested result/embed row owns its menu (contextMenuPolicy).
           if (!opensRowContextMenu(e.target, mainEl)) return;
           e.preventDefault();
-          openContextMenu(e.clientX, e.clientY, position().id);
+          openContextMenu(e.clientX, e.clientY, position().id, instanceId);
         }}
       >
         <Show when={!blockEmbedHost() && !bulletless()}>

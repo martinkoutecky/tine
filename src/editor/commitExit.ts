@@ -22,6 +22,8 @@ export function editorCommit(e: {
   session: ReturnType<typeof propertyEditorSession>; hidden: () => string; hide: () => HidePolicy;
   visible: () => string; shown: () => string; calc: () => boolean; code: { join(body: string): string | null };
   element: () => HTMLElement | undefined; buffer: () => string; write: (apply: () => void, calc: boolean) => void;
+  /** The editor's text holds the block's LOGBOOK. */
+  logbook?: boolean;
 }) {
   const { id, binding, format } = e;
   let rawBeforeCommit = binding.shownNode.raw;
@@ -37,7 +39,11 @@ export function editorCommit(e: {
     const next = recovery.join(() => (calc ? null : e.code.join(text))
       ?? e.session.join(calc ? serializeCalcExitCommit(text, e.visible()) : text, e.hidden(), raw, e.hide(), format()), text);
     if (next === raw) return unchanged();
-    const settled = rawToWrite(id, next, { markerBaseline: baseline(raw) });
+    // An editor holding the LOGBOOK writes it as typed, and only a changed marker clocks: the kernel
+    // would otherwise add a clock to a running task whose drawer is broken in mid-edit.
+    const before = baseline(raw);
+    const asTyped = e.logbook && leadingMarker(before, format()) === leadingMarker(next, format());
+    const settled = asTyped ? next : rawToWrite(id, next, { markerBaseline: before });
     return { raw: settled, editorText: text, write: () => e.write(() => {
       rawBeforeCommit = binding.node().raw;
       setRaw(id, settled, { timetracking: false });

@@ -235,3 +235,6 @@ journey (`scripts/e2e-*.mjs`), not here.
   config.edn** (no default key), which copies the Favorites page's page links into `config.edn :favorites`. It is
   offered in the palette, and as a row of the Favorites page's own menu, only while that page exists, so the default
   palette and page-menu counts do not grow. No Settings control is added.
+- 2026-12-24, GH #975: `commands.registry` 158→159 for **Edit clock entries** (no default key), which opens a
+  block with its LOGBOOK in the editor. It is offered in the palette and the block menu only on a writable block
+  that has a LOGBOOK, so the default palette and block-menu counts do not grow. No Settings control is added.
