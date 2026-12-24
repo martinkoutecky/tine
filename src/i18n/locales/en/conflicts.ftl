@@ -29,6 +29,11 @@ conflict-overview-open-the-page-to-resolve-it-shift-click = Open the page to res
 
 conflict-overview-discard-copy = Discard copy
 
+conflict-overview-keep-as-page = Keep as page
+
+# Added in parentheses to a page name.
+conflict-overview-kept-copy = kept copy
+
 conflict-overview-conflict-copy = conflict copy
 
 conflict-resolution-previous-conflict = Previous conflict

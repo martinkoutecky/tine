@@ -1,4 +1,4 @@
-import { msg } from "./i18n";
+import { msg, type Msg } from "./i18n";
 import { createMemo, createRoot, createSignal } from "solid-js";
 import { type GraphConfig, type GraphMeta } from "./types";
 import { GRAPH_CONFIG_DEFAULTS } from "./graphConfigDefaults.gen";
@@ -85,4 +85,9 @@ export function bumpPageAliasRev() {
 // A graph switch/restore/close is a quiescent state transition: once true, the
 // current editor has been committed and no UI interaction may create another
 // mutation until the transition either installs the new graph or aborts.
-export const [graphTransitioning, setGraphTransitioning] = createSignal(false);
+const [transitioning, setTransitioning] = createSignal(false);
+export const setGraphTransitioning = (on: boolean): void => { setTransitioning(on); };
+/** Why no graph can be edited until Tine starts again; null while one can. It
+ * holds every window action a transition holds, and nothing ends it. */
+export const [graphStopped, setGraphStopped] = createSignal<Msg | null>(null);
+export const graphTransitioning = (): boolean => transitioning() || graphStopped() !== null;

@@ -68,6 +68,7 @@ const CLASSIFIED: Record<string, string> = {
   "src/document/editorController.ts#pendingHistoryEditorRestore": "caret selection hint consumed by the mounting editor; never written back",
   "src/favorites.ts#layout": "graph preference reseeded on open; its writes capture bindingOwner (writeGraphSignal)",
   "src/graphSession.ts#graphMeta": "the open graph's identity (the binding itself)",
+  "src/graphSession.ts#graphStopped": "a catalog message, no graph content; it means no graph in this window can be edited until Tine starts again, so it must outlive any binding",
   "src/plugins/manager.ts#installedPlugins": "device-level plugin catalog, not graph content",
   "src/plugins/registry.ts#communityPlugins": "remote registry catalog, not graph content",
   "src/plugins/registry.ts#communityThemes": "remote registry catalog, not graph content",
@@ -312,6 +313,7 @@ export function unprovenPopupConsumers(sources: Sources = repoSources()): string
 // Readers of a graph-scoped target that do not prove a binding check, and why
 // each cannot write into another graph. Shrink-only.
 const CLASSIFIED_CONSUMERS: Record<string, string> = {
+  "src/components/GraphHome.tsx#graphHomeState": "draws the notice and the old copy's path and hands that path to deleteOldGraphCopy, which refuses a stale one; no write here",
   "src/comments/view/CommentEntry.tsx#replyFocusRequest": "reveals the mounted block's thread only; no graph write or delayed action. The entry unmounts with its source block and graphScopedSignal clears the request on binding invalidation",
   "src/changeSummary.ts#latest": "read-only publication evidence; graphScopedSignal clears it at binding invalidation, the accessor checks graphEpoch, and it never writes graph content",
   "src/query/queryResultDrafts.ts#drafts": "read-only result retention leases, not a popup writer; graphScopedSignal clears them at binding invalidation, release checks its captured binding, and liveWriteTarget guards the actual cell write",
@@ -381,6 +383,7 @@ describe("graph-scoped UI state (I-20)", () => {
       "src/components/RenameAliasDialog.tsx#aliasDialogRequest",
       "src/components/RenameHelperDialog.tsx#renameHelperRequest",
       "src/components/RootRecoveryNotice.tsx#rootRecoveryOffers",
+      "src/graphHome.ts#graphHomeState",
       "src/references/view/QuickShareAll.tsx#batchOwner",
       "src/settings/AssetsSettings.tsx#orphanScan",
       "src/sheet/FormulaEditor.tsx#formulaEditor",

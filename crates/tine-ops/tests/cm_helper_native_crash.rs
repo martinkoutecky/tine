@@ -14,7 +14,8 @@
 //! Asserted at each kill and again after the relaunch: every file holds whole
 //! bytes of one of the flow's states; no block text and no tag or alias is
 //! lost; no two files claim one name; after the relaunch the graph is exactly
-//! one of the flow's named states (the contract's "helpers are not atomic"
+//! one of the flow's named states, beside a conflict copy of a text the killed
+//! save had written but not put in place (the contract's "helpers are not atomic"
 //! prefixes, the finished request, or for the day move the duplicate SPEC-s2
 //! §1 accepts). The window-side matrix is `src/renameHelpers.interrupt.test.ts`;
 //! the page host's own move kills are `page_host/production_move_crash_tests.rs`.
@@ -306,6 +307,23 @@ fn strays(root: &Path) -> usize {
         .count()
 }
 
+/// Take the conflict copies out of `now`: each holds, for its page, the text
+/// of one of the flow's states, and one the page does not hold itself.
+fn take_copies(label: &str, now: &mut Snapshot, states: &[Snapshot]) -> usize {
+    let whole = now.clone();
+    now.retain(|path, _| !path.contains(" (Tine conflicted copy "));
+    let copies = whole.iter().filter(|(path, _)| !now.contains_key(*path));
+    for (path, text) in copies.clone() {
+        let page = format!("{}.md", path.split(" (Tine").next().unwrap());
+        assert!(
+            states.iter().any(|state| state.get(&page) == Some(text)),
+            "{label}: {path} holds text of no state:\n{text}"
+        );
+        assert_ne!(now.get(&page), Some(text), "{label}: {path} adds nothing");
+    }
+    copies.count()
+}
+
 fn build(flow: Flow, root: &Path) {
     for dir in ["pages", "journals", "logseq"] {
         fs::create_dir_all(root.join(dir)).unwrap();
@@ -504,8 +522,10 @@ fn run_matrix(flow: Flow, tag: &str, accepted: impl Fn(&[Snapshot]) -> Vec<(Stri
             let stray_at_kill = strays(&root);
             check_whole(flow, &label, &killed, &states);
             check_kept(flow, &format!("{label} at the kill"), &killed);
-            let reopened = relaunch(&root, &app);
-            let stray_after = strays(&root);
+            let mut reopened = relaunch(&root, &app);
+            assert_eq!(strays(&root), 0, "{flow:?} {label}: a hidden file stays");
+            let copies = take_copies(&label, &mut reopened, &states);
+            assert!(copies <= stray_at_kill, "{flow:?} {label}: {copies} copies");
             check_kept(flow, &format!("{label} after the relaunch"), &reopened);
             let outcome = named.iter().find(|(_, state)| *state == reopened);
             assert!(
@@ -517,7 +537,7 @@ fn run_matrix(flow: Flow, tag: &str, accepted: impl Fn(&[Snapshot]) -> Vec<(Stri
                 .find(|(_, state)| *state == killed)
                 .map_or("between states", |(name, _)| name.as_str());
             outcomes.push(format!(
-                "{label}: kill left {at_kill}; reopened as {}; hidden temp files {stray_at_kill} -> {stray_after}",
+                "{label}: kill left {at_kill}; reopened as {}; hidden temp files {stray_at_kill}, copies {copies}",
                 outcome.unwrap().0
             ));
         }

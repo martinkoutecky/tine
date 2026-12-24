@@ -624,9 +624,15 @@ fn review_f3_every_retained_effect_uses_backoff_and_missing_sync_only() {
                 .draft_retry_at()
                 .expect("failed effect must schedule its retry");
             assert_eq!(due, p.clock.now_ms() + delay, "{effect}");
+            // The recovered pages save meanwhile; the effect itself waits.
+            for _ in 0..32 {
+                if effect != "representation" || poll(&mut p) == Disposition::Disabled {
+                    break;
+                }
+            }
             let calls = p.host.fs.calls.len();
             for _ in 0..8 {
-                assert_eq!(poll(&mut p), Disposition::Disabled);
+                assert_eq!(poll(&mut p), Disposition::Disabled, "{effect}");
             }
             assert_eq!(
                 p.host.fs.calls.len(),
@@ -1056,8 +1062,128 @@ fn stale_same_bytes_draft_does_not_report_a_new_conflict_before_refresh() {
     }
 }
 
+/// The newer text of a page whose record holds an older one is recorded
+/// before its save (`Progress::recordable`), except on a page without a file:
+/// its save runs first. A rename or a move already recorded its receiver, and
+/// the ordinary refresh renews that record.
 #[test]
-fn pending_move_keeps_custody_and_answers_after_disk_recovery() {
+fn a_page_without_a_file_is_not_recorded_before_its_save() {
+    for (case, key, moved, recorded) in [
+        ("has a file", "a.md", false, true),
+        ("new", "c.md", false, false),
+        ("new, an operation's receiver", "c.md", true, true),
+    ] {
+        let mut p = timed();
+        p.with_host(|h| {
+            open(h, "a.md");
+            if key != "a.md" {
+                open(h, key);
+            }
+        });
+        if moved {
+            p.with_host(|h| {
+                let kind = RequestKind::Move {
+                    receiver: key.into(),
+                    source_text: text("source"),
+                    receiver_text: text("older"),
+                    source_version: h.pages["a.md"].version,
+                    receiver_version: h.pages[key].version,
+                };
+                assert_eq!(send(h, "a.md", kind), Disposition::Pending);
+            });
+            explode(&mut p);
+        } else {
+            p.host.fs.inject(Phase::PageTemp, [Fault::Before]);
+            p.with_host(|h| edit(h, key, "older"));
+            pump(&mut p);
+        }
+        let logical = p.host.logical_drafts();
+        assert_eq!(logical[key].bytes, text("older"), "{case}");
+        time(&p, 50);
+        p.with_host(|h| edit(h, key, "newer"));
+        p.host.fs.calls.clear();
+        time(&p, 100);
+        pump(&mut p);
+        let (draft, save) = (first(&p, Phase::DraftTemp), first(&p, Phase::PageTemp));
+        assert!(save.is_some(), "{case}");
+        assert_eq!(
+            draft.is_some_and(|draft| Some(draft) < save),
+            recorded,
+            "{case}"
+        );
+        assert_eq!(p.host.fs.files[&format!("graph/{key}")].as_ref(), b"newer");
+    }
+}
+
+/// The refused move is answered once however its record's cleanup ends and
+/// whatever is applied then: typed text is not dropped, and the graph can be
+/// switched.
+#[test]
+fn a_refused_move_is_answered_once_and_drops_no_later_input() {
+    for (failures, step) in (3..=8).flat_map(|n| [10, 70, 100, 1000].map(|step| (n, step))) {
+        let case = format!("{failures} failures, a poll each {step} ms");
+        let mut p = timed();
+        p.with_host(|h| {
+            open(h, "a.md");
+            open(h, "b.md");
+        });
+        p.host
+            .fs
+            .inject(Phase::DraftSync, vec![Fault::Before; failures]);
+        p.with_host(|h| {
+            let kind = RequestKind::Move {
+                receiver: "b.md".into(),
+                source_text: text("source"),
+                receiver_text: text("target"),
+                source_version: h.pages["a.md"].version,
+                receiver_version: h.pages["b.md"].version,
+            };
+            assert_eq!(send(h, "a.md", kind), Disposition::Pending);
+        });
+        let id = p.host.last_admitted;
+        let (mut answers, mut typed, mut now) = (0, 0, 0);
+        for _ in 0..3000 {
+            // The cleanup's last retries are 30 s apart.
+            now += if typed < 40 { step } else { 1000 };
+            time(&p, now);
+            poll(&mut p);
+            answers += (p.take_events().iter())
+                .filter(|event| matches!(event, Event::Answer { answer, .. } if answer.id == id))
+                .count();
+            // Typed one after the other while the cleanup goes on.
+            if answers > 0 && typed < 40 && p.host.last_applied == p.host.last_admitted {
+                typed += 1;
+                p.with_host(|h| {
+                    let request = Request {
+                        id: h.last_admitted + 1,
+                        generation: h.generation,
+                        page: "a.md".into(),
+                        kind: RequestKind::Submit {
+                            bytes: text(&format!("typed {typed}")),
+                            version: h.pages["a.md"].version,
+                            resolve: None,
+                        },
+                    };
+                    assert_eq!(h.admit(request), Disposition::Applied);
+                });
+            }
+        }
+        assert_eq!(answers, 2, "{case}: once for each of the move's pages");
+        assert!(p.host.worker.is_none(), "{case}");
+        assert_eq!(typed, 40, "{case}: a request was never finished");
+        assert_eq!(p.host.pages["a.md"].buf, text("typed 40"), "{case}");
+        assert_eq!(p.host.pages["b.md"].buf, text("B"), "{case}");
+        for key in ["a.md", "b.md"] {
+            p.host.receive(key);
+        }
+        let last = p.host.last_admitted;
+        assert_eq!(p.host.switch_ready(last), Disposition::Applied, "{case}");
+        assert_eq!(p.host.switch_finish(), Disposition::Applied, "{case}");
+    }
+}
+
+#[test]
+fn a_move_whose_record_cannot_be_cleared_fails_and_input_goes_on() {
     let mut p = timed();
     p.with_host(|h| {
         open(h, "a.md");
@@ -1086,11 +1212,33 @@ fn pending_move_keeps_custody_and_answers_after_disk_recovery() {
         time(&p, now * 100);
         poll(&mut p);
     }
+    // The attempt's own cleanup is still owed, and holds up nobody.
     assert!(p.host.worker.is_some());
-    assert!(p.host.applying.is_some());
-    assert!(p.host.receive("a.md").is_none());
-    assert!(p.host.allocator_busy());
+    assert!(p.host.busy("b.md") && !p.host.allocator_busy());
+    assert!(p.host.applying.is_none());
+    for key in ["a.md", "b.md"] {
+        assert!(!p.host.receive(key).unwrap().answer.unwrap().took);
+    }
     assert!(p.notice("b.md").draft_error);
+    // Another move fails at once; typing is taken and saved.
+    p.with_host(|h| {
+        let (source_version, receiver_version) = (h.pages["a.md"].version, h.pages["b.md"].version);
+        let again = RequestKind::Move {
+            receiver: "b.md".into(),
+            source_text: text("source"),
+            receiver_text: text("target"),
+            source_version,
+            receiver_version,
+        };
+        assert_eq!(send(h, "a.md", again), Disposition::Refused);
+        edit(h, "a.md", "typed on");
+    });
+    for now in 16..=60 {
+        time(&p, now * 100);
+        poll(&mut p);
+    }
+    assert!(p.host.worker.is_some());
+    assert_eq!(p.host.fs.files["graph/a.md"].as_ref(), b"typed on");
     p.with_host(|_| ());
     assert!(
         p.notice("b.md").draft_error,
@@ -1103,10 +1251,7 @@ fn pending_move_keeps_custody_and_answers_after_disk_recovery() {
     assert!(p.host.applying.is_none());
     assert!(!p.host.allocator_busy());
     assert!(p.host.lock_ownership.is_empty());
-    for key in ["a.md", "b.md"] {
-        assert!(!p.host.receive(key).unwrap().answer.unwrap().took);
-    }
-    assert_eq!(p.host.pages["a.md"].buf, text("A"));
+    assert_eq!(p.host.pages["a.md"].buf, text("typed on"));
     assert_eq!(p.host.pages["b.md"].buf, text("B"));
     p.with_host(|h| edit(h, "a.md", "healthy retry"));
     time(&p, p.clock.now_ms() + 400);

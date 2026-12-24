@@ -7,6 +7,8 @@ import { setToasts, toasts } from "../toasts";
 import type { PaneRouter } from "../navigation/router";
 import type { ConflictInventory, ConflictObject, SyncConflict } from "../interface/ipc.gen";
 import { ConflictOverview } from "./ConflictOverview";
+import * as nameIndex from "../nameIndex";
+import { loadLocale, showLocale, t } from "../i18n";
 import { ConflictQueueBadge } from "../shell/Sidebar";
 import { setConflictInventory } from "../conflictQueue";
 
@@ -112,6 +114,72 @@ describe("the conflict overview", () => {
     await settle();
     expect(host.textContent).toContain("No conflicts.");
     expect(toasts().some((t) => t.message.includes("copy is no longer on disk"))).toBe(true);
+    dispose();
+  });
+
+  const orphanRow = (host: HTMLElement) =>
+    [...host.querySelectorAll(".conflict-overview-row")].find((row) => row.querySelector(".conflict-overview-orphan"))!;
+  const button = (row: Element, text: string) =>
+    [...row.querySelectorAll("button")].find((b) => b.textContent === text) as HTMLButtonElement;
+
+  it("keeps a copy whose page is gone as a page, and opens it", async () => {
+    const list = vi.spyOn(backend(), "conflictInventory").mockResolvedValue(inventory);
+    const rename = vi.spyOn(backend(), "renameFileToPage").mockResolvedValue();
+    const router = { openPageTarget: vi.fn() } as unknown as PaneRouter;
+    const { host, dispose } = mount(() => <ConflictOverview router={router} />);
+    await settle();
+    expect([...host.querySelectorAll("button")].filter((b) => b.textContent === "Keep as page")).toHaveLength(1);
+    button(orphanRow(host), "Keep as page").click();
+    await settle();
+    expect(rename).toHaveBeenCalledWith(orphan.path, "Gone", "rename-page");
+    expect(router.openPageTarget).toHaveBeenCalledWith({ name: "Gone", pageKind: "page" });
+    expect(list).toHaveBeenCalledTimes(2);
+    dispose();
+  });
+
+  it("keeps a copy of a journal day, or of a name in use, under a name that is free", async () => {
+    const day: SyncConflict = { ...orphan, path: "journals/2026_12_23.sync-conflict-20261223-141233-ABCDEFG.md", base_name: "Dec 23rd, 2026", kind: "journal" };
+    const taken = new Set(["gone", "gone (kept copy)"]);
+    vi.spyOn(nameIndex, "resolveName").mockImplementation((name) => taken.has(name.toLowerCase())
+      ? { kind: "existing", id: `pages/${name}.org`, others: [], destination: null, day: null }
+      : { kind: "absent", id: `pages/${name}.md`, day: null });
+    vi.spyOn(backend(), "conflictInventory").mockResolvedValue({ sync_conflicts: [day, orphan], vcs_markers: [], queue: [] });
+    const rename = vi.spyOn(backend(), "renameFileToPage").mockResolvedValue();
+    const { host, dispose } = mount(() => <ConflictOverview router={{ openPageTarget: vi.fn() } as unknown as PaneRouter} />);
+    await settle();
+    for (const row of host.querySelectorAll(".conflict-overview-row")) button(row, "Keep as page").click();
+    await settle();
+    expect(rename.mock.calls.map(([, name]) => name)).toEqual(["Dec 23rd, 2026 (kept copy)", "Gone (kept copy) 2"]);
+    dispose();
+  });
+
+  it("names a kept copy without the marks a right-to-left interface puts around a name", async () => {
+    await loadLocale("fa");
+    showLocale("fa");
+    const day: SyncConflict = { ...orphan, base_name: "Dec 23rd, 2026", kind: "journal" };
+    vi.spyOn(backend(), "conflictInventory").mockResolvedValue({ sync_conflicts: [day], vcs_markers: [], queue: [] });
+    const rename = vi.spyOn(backend(), "renameFileToPage").mockResolvedValue();
+    const { host, dispose } = mount(() => <ConflictOverview router={{ openPageTarget: vi.fn() } as unknown as PaneRouter} />);
+    try {
+      await settle();
+      button(orphanRow(host), t("conflict-overview-keep-as-page")).click();
+      await settle();
+      expect(rename.mock.calls.map(([, name]) => name)).toEqual(["Dec 23rd, 2026 (رونوشت نگه‌داشته)"]);
+    } finally {
+      dispose();
+      showLocale("en");
+    }
+  });
+
+  it("says so when a copy cannot be kept, and leaves it listed", async () => {
+    vi.spyOn(backend(), "conflictInventory").mockResolvedValue(inventory);
+    vi.spyOn(backend(), "renameFileToPage").mockRejectedValue("a page with that name already exists");
+    const { host, dispose } = mount(() => <ConflictOverview router={{} as PaneRouter} />);
+    await settle();
+    button(orphanRow(host), "Keep as page").click();
+    await settle();
+    expect(toasts().some((t) => t.kind === "error" && t.message.includes("already exists"))).toBe(true);
+    expect(orphanRow(host)).toBeTruthy();
     dispose();
   });
 

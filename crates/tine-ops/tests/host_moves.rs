@@ -162,6 +162,69 @@ fn a_non_page_rescue_is_published_by_the_host() {
     );
 }
 
+/// A copy an interrupted save left for a page that is gone, or for a day
+/// with no journal file, can be kept: as that page, or beside the day.
+#[test]
+fn a_kept_copy_of_a_missing_page_becomes_a_page() {
+    let _integration_guard = crate::integration_lock();
+    let page = "pages/Bar (Tine conflicted copy 2026-12-23 10-00-00).md";
+    let day = "journals/2026_12_23 (Tine conflicted copy 2026-12-23 10-00-00).md";
+    let f = hosted(&[(page, "- typed\n"), (day, "- a day\n")]);
+    pages::rename_file_to_page(&f.store, &f.host, page, "Bar").unwrap();
+    let name = "Dec 23rd, 2026 (kept copy)";
+    pages::rename_file_to_page(&f.store, &f.host, day, name).unwrap();
+    assert_eq!(
+        files(&f.root, "pages"),
+        [
+            ("Bar.md".to_owned(), "- typed\n".to_owned()),
+            (format!("{name}.md"), "- a day\n".to_owned()),
+        ]
+    );
+    assert!(files(&f.root, "journals").is_empty());
+}
+
+/// A copy's title names its page, whatever its file is called: it is listed
+/// under that name, and kept under another one its title follows, so it never
+/// becomes a second file of a page that exists.
+#[test]
+fn a_kept_copy_with_a_title_is_the_page_it_is_kept_as() {
+    let _integration_guard = crate::integration_lock();
+    let taken = "pages/Notes (Tine conflicted copy 2026-12-23 10-00-00).md";
+    let free = "pages/Other (Tine conflicted copy 2026-12-23 10-00-00).md";
+    let f = hosted(&[
+        ("pages/Project.md", "- the project\n"),
+        (taken, "title:: Project\ntags:: a\n\n- typed [[Project]]\n"),
+        (free, "title:: Custom\n\n- other\n"),
+    ]);
+    let listed = tine_pagehost::conflicts::list_sync_conflicts(&f.store).unwrap();
+    let names: Vec<_> = listed.iter().map(|copy| copy.base_name.as_str()).collect();
+    assert_eq!(names, ["Custom", "Project"]);
+    let refused = pages::rename_file_to_page(&f.store, &f.host, taken, "Project").unwrap_err();
+    assert_eq!(refused.kind(), io::ErrorKind::AlreadyExists, "{refused}");
+    pages::rename_file_to_page(&f.store, &f.host, taken, "Project (kept copy)").unwrap();
+    pages::rename_file_to_page(&f.store, &f.host, free, "Custom").unwrap();
+    assert_eq!(
+        files(&f.root, "pages"),
+        [
+            ("Custom.md", "title:: Custom\n\n- other\n"),
+            (
+                "Project (kept copy).md",
+                "title:: Project (kept copy)\ntags:: a\n\n- typed [[Project]]\n"
+            ),
+            ("Project.md", "- the project\n"),
+        ]
+        .map(|(name, text)| (name.to_owned(), text.to_owned()))
+    );
+    assert!(f.host.quiesce_for_tests(Duration::from_secs(10)));
+    for name in ["Project", "Project (kept copy)", "Custom"] {
+        let graph = f.store.whole_graph().unwrap();
+        let files = graph
+            .names()
+            .resolve(&tine_names::persisted(name, tine_names::PageKind::Page));
+        assert_eq!(files.all_claimants().len(), 1, "{name}");
+    }
+}
+
 #[test]
 fn a_non_page_rescue_preserves_invalid_utf8() {
     let _integration_guard = crate::integration_lock();
