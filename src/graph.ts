@@ -390,7 +390,9 @@ export async function loadGraphPath(
   await bindHost();
   reportDraftStatus(result.draft_status ?? null);
   void reportLegacyDrafts();
-  clearWorkspaces();
+  // restoreSession below reads the registry of the graph it opens; a refresh of
+  // the same graph keeps the one it has.
+  if (switching || !hadGraph) clearWorkspaces();
   closePageProps();
   setAudioPlayer(null);
   resetPageIndex();

@@ -1,6 +1,6 @@
 // Whether Android would erase the open graph with an app, the one-time notice
 // about it, and the old copy a move leaves behind.
-import { graphScopedSignal } from "./binding";
+import { graphScopedSignal, refuseStaleWrite } from "./binding";
 import { graphMeta } from "./graphSession";
 import { t, msg } from "./i18n";
 import { backend } from "./interface";
@@ -46,15 +46,19 @@ export function noteGraphHomeTold(): void {
   if (home) setGraphHome({ ...home, told: true });
 }
 
-/** Delete the folder the graph was moved out of, after the user confirmed. */
+/** Delete `path`, the folder the open graph was moved out of, after the user
+ * confirmed. A button that outlived its graph changes nothing and says so. */
 export async function deleteOldGraphCopy(path: string): Promise<void> {
+  if (graphHomeState()?.oldCopy !== path) return refuseStaleWrite(t("graph-home-delete-old"));
   const owner = bindingOwner();
   try {
     const confirmed = await readOwned(owner, backend().confirm(t("graph-home-delete-old-confirm", { path }),
       { okLabel: t("graph-home-delete-old"), cancelLabel: t("confirm-cancel") }));
     if (confirmed.kind === "stale" || !confirmed.value) return;
-    if ((await writeOwned(owner, backend().deleteOldGraphCopy())).kind === "stale") return;
-    pushToast(msg("graph-home-old-deleted"), "success");
+    const deleted = await writeOwned(owner, backend().deleteOldGraphCopy(path));
+    if (deleted.kind === "stale") return;
+    if (deleted.value) pushToast(msg("graph-home-old-deleted"), "success");
+    else pushToast(msg("graph-home-old-changed", { path }), "error", { sticky: true });
   } catch (error) {
     pushToast(msg("graph-home-delete-old-failed", { error: String(error) }), "error");
   }

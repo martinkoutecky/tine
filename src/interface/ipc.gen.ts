@@ -2369,7 +2369,7 @@ export interface Commands {
   debug_log: { args: { line: string }; result: void };
   defender_hint: { args: Record<string, never>; result: DefenderHint };
   delete_old_backups: { args: { id: string }; result: void };
-  delete_old_graph_copy: { args: Record<string, never>; result: void };
+  delete_old_graph_copy: { args: { path: string }; result: boolean };
   detect_media_editor: { args: { id: string }; result: string };
   diagnostic_frontend_event: { args: { kind: DiagnosticFrontendKind; line?: number | null; column?: number | null; delayMs?: number | null; updaterStage?: UpdaterFailureStage | null; updaterCause?: UpdaterFailureCause | null; closeReason?: DiscardReason | null; pages?: number | null; journalFeedReason?: JournalFeedReason | null; journalFeedCause?: JournalFeedCause | null; pageOpen?: PageOpenRefusal | null; editorFocus?: EditorFocusMissed | null }; result: void };
   diagnostic_ipc_event: { args: { command: string; phase: string; elapsedMs: number }; result: void };
@@ -2650,7 +2650,7 @@ export abstract class NativePassThrough {
   debugLog(line: IpcPayload<"debug_log">["line"]) { return this.call("debug_log", { line }); }
   defenderHint() { return this.call("defender_hint"); }
   deleteOldBackups(id: IpcPayload<"delete_old_backups">["id"]) { return this.call("delete_old_backups", { id }); }
-  deleteOldGraphCopy() { return this.call("delete_old_graph_copy"); }
+  deleteOldGraphCopy(path: IpcPayload<"delete_old_graph_copy">["path"]) { return this.call("delete_old_graph_copy", { path }); }
   detectMediaEditor(id: IpcPayload<"detect_media_editor">["id"]) { return this.call("detect_media_editor", { id }); }
   diagnosticSessionActive(active: IpcPayload<"diagnostic_session_active">["active"]) { return this.call("diagnostic_session_active", { active }); }
   dismissDefenderHint() { return this.call("dismiss_defender_hint"); }

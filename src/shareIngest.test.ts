@@ -19,7 +19,7 @@ import { installDiskHost, type FakeDisk } from "./diskHost.test.support";
 import { resetStore, loadedPage, node, appendToTodayJournal, deleteBlock, ensurePageLoaded, flushPage, resolveConflict, setRaw, moveBlocksRelative, applyLiveResolution, liveConflictDraft, isConflicted } from "./document";
 import { transferInProgress } from "./document/host/wiring";
 import { loadFeed, loadSingle } from "./document/workingSet";
-import { graphMeta, setGraphMeta } from "./graphSession";
+import { graphMeta, setGraphMeta, setGraphTransitioning } from "./graphSession";
 import { setToasts, toasts } from "./toasts";
 import { journalTitle, journalClock, localDateFromDayKey, localDayKey } from "./journal";
 import { initParser } from "./text/parse";
@@ -744,6 +744,26 @@ it("files are imported into the recorded graph once, and a retry reuses them", a
   await restart("/g");
   await ingestShares();
   expect(imports).toEqual([expect.stringMatching(/^\/g:/)]);
+  expect(journal().filter((raw) => raw.includes("p.png"))).toHaveLength(1);
+  expect(inbox.size).toBe(0);
+});
+
+it("a share that arrives while the graph is being moved or left waits, and lands when that is over", async () => {
+  setGraphTransitioning(true);
+  share("a", "", { text: null, resources: [{ path: "/inbox/a/p.png", name: "p.png", type: "image/png" }] });
+  await ingestShares();
+  expect([imports.length, inbox.get("a")?.prepared, toasts().length]).toEqual([0, undefined, 0]);
+  setGraphTransitioning(false);
+  // The move starts while the item is being prepared: no file goes into the old folder.
+  const prepare = recovery.prepare;
+  recovery.prepare = async (id, prepared) => { await prepare(id, prepared); setGraphTransitioning(true); };
+  await ingestShares();
+  expect(inbox.get("a")?.prepared).toMatchObject({ markdown: null, assets: [] });
+  expect(imports).toHaveLength(0);
+  recovery.prepare = prepare;
+  setGraphTransitioning(false);
+  await ingestShares();
+  expect(imports).toHaveLength(1);
   expect(journal().filter((raw) => raw.includes("p.png"))).toHaveLength(1);
   expect(inbox.size).toBe(0);
 });

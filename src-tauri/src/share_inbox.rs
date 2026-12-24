@@ -348,6 +348,20 @@ pub(crate) fn list(root: &Path) -> Result<Listing, String> {
     Ok(listing)
 }
 
+/// A waiting item belongs to a graph, not to the folder that graph was in when
+/// the item was prepared. One settings read per prepared item.
+fn follow_moved_graphs(mut listing: Listing, data: &Path) -> Listing {
+    for recovery in listing
+        .items
+        .iter_mut()
+        .filter_map(|item| item.recovery.as_mut())
+    {
+        let now = crate::graph_move::now_at(data, Path::new(&recovery.graph));
+        recovery.graph = now.display().to_string();
+    }
+    listing
+}
+
 fn item_dir(root: &Path, id: &str) -> Result<PathBuf, String> {
     if !valid_id(id) {
         return Err(format!("not a share inbox item id: {id:?}"));
@@ -406,7 +420,11 @@ fn inbox_root(_app: &tauri::AppHandle) -> Result<Option<PathBuf>, String> {
 #[tine_interface::command]
 pub(crate) async fn share_inbox_list(app: tauri::AppHandle) -> Result<Listing, String> {
     crate::state::off_ui(move || match inbox_root(&app)? {
-        Some(root) => list(&root),
+        Some(root) => {
+            use tauri::Manager;
+            let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
+            list(&root).map(|listing| follow_moved_graphs(listing, &data))
+        }
         None => Ok(Listing::default()),
     })
     .await
@@ -718,6 +736,43 @@ mod tests {
         assert_eq!(record.day, "2026-11");
         assert_eq!(record.ordinal, None);
         assert_eq!(record.destination, None);
+    }
+
+    #[test]
+    fn an_item_that_waited_through_a_move_of_its_graph_belongs_to_the_moved_graph() {
+        let temp = tempfile::tempdir().unwrap();
+        let (data, root) = (temp.path().join("app"), temp.path().join("inbox"));
+        let (old, new) = (data.join("notes"), temp.path().join("notes"));
+        for dir in [&old.join("pages"), &root] {
+            fs::create_dir_all(dir).unwrap();
+        }
+        for (id, graph) in [("a", &old), ("b", &temp.path().join("other"))] {
+            publish(
+                &root,
+                id,
+                r#"{"version":1,"source":"android","text":"t"}"#,
+                &[],
+            );
+            let prepared = Prepared {
+                graph: graph.display().to_string(),
+                day: "d".into(),
+                ordinal: None,
+                destination: None,
+                markdown: None,
+                assets: vec![],
+                armed: None,
+                written: false,
+            };
+            prepare(&root, id, &prepared).unwrap();
+        }
+        crate::graph_move::relocate(&data, &old, &new).unwrap();
+        let listing = follow_moved_graphs(list(&root).unwrap(), &data);
+        let graphs = listing.items.iter().map(|item| {
+            let recovery = item.recovery.as_ref().unwrap();
+            recovery.graph.clone()
+        });
+        let other = temp.path().join("other");
+        assert!(graphs.eq([new, other].map(|root| root.display().to_string())));
     }
 
     #[test]

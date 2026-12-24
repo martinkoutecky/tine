@@ -1,6 +1,5 @@
 import { Show, createSignal, type JSX } from "solid-js";
 import { deleteOldGraphCopy, graphHomeState, noteGraphHomeTold } from "../graphHome";
-import { refuseStaleWrite } from "../binding";
 import { moveGraph } from "../graph";
 import { graphTransitioning } from "../graphSession";
 import { t } from "../i18n";
@@ -24,7 +23,6 @@ export function GraphHomeNotice(): JSX.Element {
 export function GraphHomeSetting(): JSX.Element {
   const [deleting, setDeleting] = createSignal(false);
   const remove = async (path: string) => {
-    if (graphHomeState()?.oldCopy !== path) return refuseStaleWrite(t("graph-home-delete-old"));
     setDeleting(true);
     try { await deleteOldGraphCopy(path); }
     finally { setDeleting(false); }

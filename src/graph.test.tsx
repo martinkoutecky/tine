@@ -70,7 +70,7 @@ async function loadHarness(
     requestGraphParent: vi.fn(async () => ({ path: "/tmp", in_app_storage: false })),
     graphHome: vi.fn(async (): ReturnType<Backend["graphHome"]> => ({ in_app_storage: false, removed_with_app: false, old_copy: null })),
     moveGraph: vi.fn<Backend["moveGraph"]>(async () => { throw new Error("not moved in this test"); }),
-    deleteOldGraphCopy: vi.fn(async () => null),
+    deleteOldGraphCopy: vi.fn<Backend["deleteOldGraphCopy"]>(async () => true),
     suggestGraphName: vi.fn(async (_dir: string) => "notes"),
     createGraph: vi.fn<Backend["createGraph"]>(async () => META.root),
     getPage: vi.fn(async (_name: string) => existing),
@@ -742,8 +742,51 @@ describe("a graph inside the app on Android", () => {
     h.api.graphHome.mockResolvedValue({ in_app_storage: false, removed_with_app: false, old_copy: null });
     await h.press(h.setting, "Delete old copy");
     expect(h.api.confirm).toHaveBeenLastCalledWith(expect.stringContaining(OLD), expect.anything());
-    expect(h.api.deleteOldGraphCopy).toHaveBeenCalledOnce();
+    expect(h.api.deleteOldGraphCopy).toHaveBeenCalledExactlyOnceWith(OLD);
     expect(h.setting.textContent).toBe("");
+  });
+
+  it("the notice of a move deletes nothing once another graph is open", async () => {
+    const h = await opened();
+    h.api.moveGraph.mockResolvedValue({ kind: "moved", graph: at(NEW) } as MoveGraphReply);
+    h.api.graphHome.mockResolvedValue({ in_app_storage: false, removed_with_app: false, old_copy: OLD });
+    await h.moveGraph();
+    const deleteOld = h.toasts().at(-1)!.action!;
+    // The graph open now was moved here too, out of another folder.
+    h.api.loadGraph.mockResolvedValue(at("/storage/emulated/0/Documents/work"));
+    h.api.graphHome.mockResolvedValue({ in_app_storage: false, removed_with_app: false, old_copy: "/data/user/0/page.tine.app/work" });
+    await h.loadGraphPath("/storage/emulated/0/Documents/work");
+    await settle();
+    h.api.confirm.mockClear();
+    deleteOld.run();
+    await settle();
+    expect(h.api.confirm).not.toHaveBeenCalled();
+    expect(h.api.deleteOldGraphCopy).not.toHaveBeenCalled();
+    expect(h.toasts().at(-1)?.message).toContain("Delete old copy was not saved");
+  });
+
+  it("an old copy with something newer in it stays, and the user is told", async () => {
+    const h = await opened({});
+    h.api.graphHome.mockResolvedValue({ in_app_storage: false, removed_with_app: false, old_copy: OLD });
+    await h.loadGraphPath(OLD, { forceRefresh: true });
+    await settle();
+    h.api.deleteOldGraphCopy.mockResolvedValue(false);
+    await h.press(h.setting, "Delete old copy");
+    expect(h.toasts().at(-1)?.message).toContain(`something in ${OLD} was added or changed after the move`);
+    expect(h.setting.textContent).toContain(OLD);
+  });
+
+  it("keeps the workspaces through a move and reads them again only for another graph", async () => {
+    const h = await opened();
+    const { clearWorkspaces } = await import("./workspaces");
+    vi.mocked(clearWorkspaces).mockClear();
+    h.api.moveGraph.mockResolvedValue({ kind: "moved", graph: at(NEW) } as MoveGraphReply);
+    await h.moveGraph();
+    expect(h.graphMeta()?.root).toBe(NEW);
+    expect(clearWorkspaces).not.toHaveBeenCalled();
+    h.api.loadGraph.mockResolvedValue(at("/storage/emulated/0/Documents/work"));
+    await h.loadGraphPath("/storage/emulated/0/Documents/work");
+    expect(clearWorkspaces).toHaveBeenCalledOnce();
   });
 
   it("does nothing when the path is not confirmed, or Android would erase that folder too", async () => {

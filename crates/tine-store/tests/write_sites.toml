@@ -67,9 +67,9 @@ file = "src-tauri/src/graph_move.rs"
 fn = "remove_folder"
 domain = "create-root"
 guard = ""
-test = "src-tauri/src/graph_move_tests.rs#the_old_folder_goes_only_when_asked_for_the_graph_that_replaced_it"
+test = "src-tauri/src/graph_move_tests.rs#a_folder_of_the_user_beside_the_target_is_never_touched"
 oracle = false
-note = "Removes either this move's own hidden partial copy, or the old folder: only on the user's confirmed word, only the one a finished move's record names for the open graph, after that graph's root was checked. A link at the path is not followed."
+note = "Removes only a folder with a fresh random name of ours that a move record names: the partial copy, or the old folder set aside after the user's confirmed word, once every file in it was found to have the bytes that were copied. A link at the path is not followed."
 mutations = "fs::remove_dir_all=1"
 
 [[site]]

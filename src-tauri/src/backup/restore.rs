@@ -262,7 +262,10 @@ fn verified_zip(
     };
     drop(bytes);
     let manifest = verified.manifest;
-    if !crate::root_identity::backup_root_matches(&manifest.root, &source.root) {
+    if !crate::root_identity::backup_root_matches(
+        &manifest.root,
+        &crate::root_identity::backup_roots(base, &source.root),
+    ) {
         return Err("backup belongs to a different graph".into());
     }
     let policy = &manifest.graph_text_policy;
@@ -314,7 +317,10 @@ fn verified_dir(
             return Err("backup not found".into());
         }
         let manifest = read_manifest(&src).ok_or("backup is incomplete or unverified")?;
-        if !crate::root_identity::backup_root_matches(&manifest.root, &source.root) {
+        if !crate::root_identity::backup_root_matches(
+            &manifest.root,
+            &crate::root_identity::backup_roots(base, &source.root),
+        ) {
             return Err("backup belongs to a different graph".into());
         }
         if !verify_snapshot(&src, &manifest) {
@@ -493,6 +499,39 @@ fn read_verified_dir_files(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn snapshots_made_before_a_move_list_and_restore_in_the_moved_graph() {
+        let dir = tempfile::tempdir().unwrap();
+        let base = std::fs::canonicalize(dir.path()).unwrap();
+        let (data, new) = (base.join("app"), base.join("Documents/notes"));
+        let old = data.join("notes");
+        write(&old.join("pages/A.md"), "- backed up\n");
+        for folder in [old.join("assets"), base.join("Documents")] {
+            std::fs::create_dir(folder).unwrap();
+        }
+        let namespace = |root: &std::path::Path| data.join("backups").join(root_backup_id(root));
+        let store = Store::open(&old, Default::default()).unwrap().0;
+        let source = BackupSource::from_store(&store, &old).unwrap();
+        assert!(snapshot(&namespace(&old), &store, &source, "")
+            .failure
+            .is_none());
+        store.close();
+        drop(store);
+        crate::graph_move::relocate(&data, &old, &new).unwrap();
+        write(&new.join("pages/A.md"), "- edited since\n");
+        let (id, _) = newest_zip(&namespace(&new), &new);
+        let moved = Store::open(&new, Default::default()).unwrap().0;
+        let source = BackupSource::from_store(&moved, &new).unwrap();
+        restore_from_backup_source(&id, &namespace(&new), &moved, source, |source| {
+            snapshot(&namespace(&new), &moved, source, "pre-restore")
+        })
+        .unwrap();
+        assert_eq!(
+            std::fs::read(new.join("pages/A.md")).unwrap(),
+            b"- backed up\n"
+        );
+    }
 
     #[test]
     fn l9_old_location_backups_restore_verified_bytes_without_rewriting_the_zip() {

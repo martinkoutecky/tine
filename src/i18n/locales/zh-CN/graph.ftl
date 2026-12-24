@@ -133,6 +133,7 @@ graph-home-old-copy = 图谱已移动到此处。旧副本仍在 { $path }。
 graph-home-delete-old = 删除旧副本
 graph-home-delete-old-confirm = 永久删除 { $path } 处的旧副本？当前打开的图谱不受影响。
 graph-home-old-deleted = 旧副本已删除。
+graph-home-old-changed = 旧副本未删除：移动之后，{ $path } 中有内容被新增或更改，可能不在当前打开的图谱中。请先用文件管理器查看。
 graph-home-delete-old-failed = 无法完整删除旧副本：{ $error }
 graph-move-confirm = 将此图谱移动到 { $path }？Tine 会复制每个文件、检查副本，然后在新位置打开图谱。旧副本会保留，直到你将其删除。移动完成前请保持 Tine 打开。
 graph-move-running = 正在将图谱移动到 { $path }。请保持 Tine 打开…

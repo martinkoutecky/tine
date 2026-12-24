@@ -677,7 +677,8 @@ fn every_content_mutation_has_a_reviewed_owner() {
             // that attempt's metadata and its own empty child before checkout;
             // unexpected user contents are retained. A graph move writes only
             // its own new folder; its remove_folder also deletes the folder a
-            // finished move left, when the user says so. None of these owners
+            // finished move left, when the user says so and only while it holds
+            // nothing but what was copied. None of these owners
             // may otherwise mutate an existing graph's page files.
             assert!([
                 ("crates/tine-store/src/store.rs", "Store::create_graph"),

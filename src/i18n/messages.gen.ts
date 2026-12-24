@@ -1142,6 +1142,7 @@ export interface MessageArgs {
   "graph-home-delete-old-failed": { "error": string | number };
   "graph-home-move": {};
   "graph-home-notice": { "place": string | number };
+  "graph-home-old-changed": { "path": string | number };
   "graph-home-old-copy": { "path": string | number };
   "graph-home-old-deleted": {};
   "graph-merge-unites-tags": { "tags": string | number };

@@ -66,7 +66,23 @@ pub(crate) fn is_container_rebase(old: &Path, new: &Path) -> bool {
     }
 }
 
-pub(crate) fn backup_root_matches(old: &str, new: &Path) -> bool {
+/// Every place the graph at `root` was, for its snapshots in `base`
+/// (`<app-data>/backups/<id>`): a sealed snapshot keeps naming the folder it
+/// was made in after the graph moved.
+pub(crate) fn backup_roots(base: &Path, root: &Path) -> Vec<std::path::PathBuf> {
+    match base.parent().and_then(Path::parent) {
+        Some(data) => crate::graph_move::places(data, root),
+        None => vec![root.to_path_buf()],
+    }
+}
+
+/// Whether a snapshot recorded at `old` belongs to the graph with these places
+/// ([`backup_roots`]).
+pub(crate) fn backup_root_matches(old: &str, roots: &[std::path::PathBuf]) -> bool {
+    roots.iter().any(|root| same_backup_root(old, root))
+}
+
+fn same_backup_root(old: &str, new: &Path) -> bool {
     if old == new.to_string_lossy() {
         return true;
     }

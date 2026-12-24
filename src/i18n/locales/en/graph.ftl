@@ -116,6 +116,7 @@ graph-home-old-copy = The graph was moved here. Its old copy is still at { $path
 graph-home-delete-old = Delete old copy
 graph-home-delete-old-confirm = Delete the old copy at { $path } for good? The graph you have open stays as it is.
 graph-home-old-deleted = The old copy was deleted.
+graph-home-old-changed = The old copy was not deleted: something in { $path } was added or changed after the move, so it may not be in the open graph. Look there with a file manager first.
 # $error is an untranslated diagnostic.
 graph-home-delete-old-failed = Could not delete the whole old copy: { $error }
 graph-move-confirm = Move this graph to { $path }? Tine copies every file, checks the copy and opens the graph there. The old copy stays until you delete it. Keep Tine open until the move is done.

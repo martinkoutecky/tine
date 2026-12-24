@@ -1,7 +1,7 @@
 import { createRoot, createEffect, on } from "solid-js";
 import { backend, isTauri } from "./interface";
 import { ShareReceipt } from "./nativeTineLinks";
-import { graphMeta } from "./graphSession";
+import { graphMeta, graphTransitioning } from "./graphSession";
 import { msg, type Msg } from "./i18n";
 import { bindingOwner } from "./owned";
 import { pushToast } from "./toasts";
@@ -12,7 +12,7 @@ const say = (message: Msg, written: boolean) => pushToast(message, written ? "in
 /** One pass over the inbox. Resolves when it finished; never rejects. */
 export async function ingestShares(): Promise<void> {
   const inbox = backend().tineLinks?.inbox;
-  if (!inbox || !graphMeta()) return;
+  if (!inbox || !graphMeta() || graphTransitioning()) return;
   const owner = bindingOwner();
   let reveal: ShareReceipt | undefined;
   try {
@@ -52,7 +52,8 @@ export function requestShareIngest(): Promise<void> {
   return running;
 }
 
-/** Ingest when a graph is bound, on foreground return and on native arrival.
+/** Ingest when a graph is bound and its opening (or a refused move) is over, on
+ * foreground return and on native arrival.
  * Returns an idempotent disposer. */
 export async function installShareIngest(alive: () => boolean): Promise<() => void> {
   const inbox = backend().tineLinks?.inbox;
@@ -60,7 +61,7 @@ export async function installShareIngest(alive: () => boolean): Promise<() => vo
   let disposed = false;
   const run = () => { if (!disposed && alive()) void requestShareIngest(); };
   const disposeRoot = createRoot((dispose) => {
-    createEffect(on(() => graphMeta()?.root, (root) => { if (root) run(); }));
+    createEffect(on(() => graphTransitioning() ? undefined : graphMeta()?.root, (root) => { if (root) run(); }));
     return dispose;
   });
   const offReturn = onAppReturn(run);
