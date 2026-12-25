@@ -4,6 +4,11 @@ use super::*;
 use crate::model::WriteTarget;
 use std::io;
 
+/// The graph root's `.gitignore` or a conflict copy of it.
+fn root_gitignore(path: &str) -> bool {
+    tine_names::file_kind::sync_conflict_base(path).unwrap_or(path) == ".gitignore"
+}
+
 impl Store {
     /// Whether the page file `file` may carry a VCS anchor line (`<<<<<<< ` or
     /// `>>>>>>> ` at column 0), from state the store already holds (the launch
@@ -181,14 +186,15 @@ impl Store {
         {
             return Err(StoreError::InvalidTarget(path.to_owned()));
         }
-        // D-20261026-GI: only this fixed graph-root non-page file joins the
-        // existing areas, for autocommit's guarded ignore-rule append.
+        // D-20261026-GI: only this fixed graph-root non-page file, and its
+        // conflict copies, join the existing areas, for autocommit's guarded
+        // ignore-rule append and the git way out (ADR 0078 §4).
         if tine_config::layout::file_id_parts(&config.pages_dir, &config.journals_dir, path)
             .is_none()
             && !path.starts_with("assets/")
             && !path.starts_with("logseq/")
             && !crate::model::graph_text_relative_eligible(path, config)
-            && path != ".gitignore"
+            && !root_gitignore(path)
         {
             return Err(StoreError::InvalidTarget(path.to_owned()));
         }
@@ -207,7 +213,7 @@ impl Store {
             } else {
                 &config.pages_dir
             }
-        } else if path == ".gitignore" || crate::model::graph_text_relative_eligible(path, &config)
+        } else if root_gitignore(path) || crate::model::graph_text_relative_eligible(path, &config)
         {
             return Ok(self.graph.root.clone());
         } else {

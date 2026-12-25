@@ -145,6 +145,7 @@ pub trait tine_owner::git_autocommit::WorkerBinding: core::marker::Send + core::
 pub fn tine_owner::git_autocommit::WorkerBinding::apply_on_host(&self, tine_engine::transaction::host_op::HostOp) -> core::result::Result<core::result::Result<(), tine_pagehost::page_host::binding::apply::ApplyRefusal>, alloc::string::String>
 pub fn tine_owner::git_autocommit::WorkerBinding::cancelled(&self) -> bool
 pub fn tine_owner::git_autocommit::WorkerBinding::root_key(&self) -> &std::path::Path
+pub fn tine_owner::git_autocommit::WorkerBinding::save_open_input(&self) -> core::result::Result<core::result::Result<(), tine_pagehost::page_host::binding::apply::ApplyRefusal>, alloc::string::String>
 pub fn tine_owner::git_autocommit::WorkerBinding::store(&self) -> &alloc::sync::Arc<tine_store::store::Store>
 pub fn tine_owner::git_autocommit::around<T, E>(&std::path::Path, &'static tine_owner::git_autocommit::GitEnvironment, impl core::ops::function::FnOnce() -> alloc::string::String, impl core::ops::function::FnOnce() -> core::result::Result<T, E>) -> core::result::Result<T, E>
 pub fn tine_owner::git_autocommit::backgrounded()
@@ -390,6 +391,18 @@ pub fn tine_owner::git_sync::initial_push_pending(&std::path::Path, &'static tin
 pub fn tine_owner::git_sync::push_pending(&std::path::Path, &'static tine_owner::git_autocommit::GitEnvironment) -> bool
 pub fn tine_owner::git_sync::remote(&std::path::Path, &'static tine_owner::git_autocommit::GitEnvironment) -> core::result::Result<tine_owner::git_sync::Remote, tine_owner::git_sync::Outcome>
 pub fn tine_owner::git_sync::sign_in_origin(&std::path::Path, &'static tine_owner::git_autocommit::GitEnvironment) -> core::result::Result<alloc::string::String, alloc::string::String>
+pub mod tine_owner::git_way_out
+pub struct tine_owner::git_way_out::WayOut
+pub tine_owner::git_way_out::WayOut::copies: usize
+pub tine_owner::git_way_out::WayOut::replaced: usize
+impl core::clone::Clone for tine_owner::git_way_out::WayOut
+pub fn tine_owner::git_way_out::WayOut::clone(&self) -> tine_owner::git_way_out::WayOut
+impl core::cmp::Eq for tine_owner::git_way_out::WayOut
+impl core::cmp::PartialEq for tine_owner::git_way_out::WayOut
+pub fn tine_owner::git_way_out::WayOut::eq(&self, &tine_owner::git_way_out::WayOut) -> bool
+impl core::fmt::Debug for tine_owner::git_way_out::WayOut
+pub fn tine_owner::git_way_out::WayOut::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_owner::git_way_out::WayOut
 pub mod tine_owner::git_worker_sync
 pub enum tine_owner::git_worker_sync::Class
 pub tine_owner::git_worker_sync::Class::Held

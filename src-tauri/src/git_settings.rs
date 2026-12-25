@@ -345,6 +345,7 @@ mod tests {
             "git_status",
             "git_sync",
             "git_sync_cycle",
+            "git_way_out",
             "git_worker_sync",
             "seen",
         ] {

@@ -1023,8 +1023,8 @@ fn conflict_copy(displaced: &Path, page: &Path, made: SystemTime) -> io::Result<
     let name = page.file_name().and_then(|s| s.to_str());
     let stamp = utc_stamp(made);
     let mut taken = io::Error::from(io::ErrorKind::AlreadyExists);
-    for n in 1..=9 {
-        let copy = name.and_then(|name| whole_copy_name(name, &copy_mark(&stamp, n)));
+    for n in COPIES {
+        let copy = name.and_then(|name| copy_name(name, &stamp, n));
         let copy = dir.join(copy.ok_or(io::ErrorKind::InvalidFilename)?);
         match super::no_replace::move_file_noreplace(displaced, &copy) {
             Ok(()) => return Ok(copy),
@@ -1037,6 +1037,25 @@ fn conflict_copy(displaced: &Path, page: &Path, made: SystemTime) -> io::Result<
 
 fn now() -> SystemTime {
     tine_base::clock::system_now()
+}
+
+/// The conflict copies one second can name for one file.
+const COPIES: std::ops::RangeInclusive<u32> = 1..=9;
+
+/// The `n`th conflict copy name of the file name `name`; `None` where
+/// NAME_MAX would cut it.
+fn copy_name(name: &str, stamp: &str, n: u32) -> Option<String> {
+    whole_copy_name(name, &copy_mark(stamp, n))
+}
+
+/// A name for a conflict copy of the file name `name` made now, the first
+/// that `free` accepts, for a writer that creates the copy itself. `None`:
+/// `name` is too long to carry the mark, or every name is taken.
+pub fn free_copy_name(name: &str, mut free: impl FnMut(&str) -> bool) -> Option<String> {
+    let stamp = utc_stamp(now());
+    COPIES
+        .filter_map(|n| copy_name(name, &stamp, n))
+        .find(|copy| free(copy))
 }
 
 /// The `n`th (1 to 9) conflict copy mark of `stamp`.

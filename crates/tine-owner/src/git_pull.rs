@@ -25,6 +25,10 @@
 //! graph switch before step 5, is overwritten by the resume; that text is
 //! `H`'s blob and stays in git history.
 //!
+//! A diverged branch has no such `U`. When the user takes the server's version,
+//! [`crate::git_way_out`] makes one: a commit on top of `H` and the server's
+//! tip, which the same steps apply, its conflict copies first.
+//!
 //! The whole pull holds the runs' lock (ADR §3), so no autocommit or run
 //! commit falls between its steps. Sync needs the graph root to be the work
 //! tree root (ADR §1): a bigger repository's fast-forward changes files Tine
@@ -42,6 +46,7 @@ use tine_store::{EditKind, FileRev, Why};
 
 use crate::git_autocommit::{self, GitEnvironment, Outcome, Unusable, WorkerBinding};
 use crate::git_run::{LockRefusal, Repo, RUN_LOCK};
+use crate::git_way_out;
 
 const REFLOG: &str = "tine: pull (fast-forward)";
 
@@ -126,7 +131,7 @@ struct Applied {
 
 static APPLIED: Mutex<Option<HashMap<PathBuf, Applied>>> = Mutex::new(None);
 
-fn applied_paths(key: &Path, base: Oid, upstream: Oid) -> HashSet<String> {
+pub(crate) fn applied_paths(key: &Path, base: Oid, upstream: Oid) -> HashSet<String> {
     let map = APPLIED.lock().unwrap_or_else(|p| p.into_inner());
     map.as_ref()
         .and_then(|m| m.get(key))
@@ -178,30 +183,34 @@ fn pinned_target(repo: &Repo) -> Option<(Oid, Oid, String)> {
     Some((entry.base, entry.upstream, entry.branch.clone()))
 }
 
-fn forget_applied(key: &Path) {
+pub(crate) fn forget_applied(key: &Path) {
     let mut map = APPLIED.lock().unwrap_or_else(|p| p.into_inner());
     if let Some(map) = map.as_mut() {
         map.remove(key);
     }
 }
 
-fn work_tree_key(repo: &Repo) -> Option<PathBuf> {
+pub(crate) fn work_tree_key(repo: &Repo) -> Option<PathBuf> {
     std::fs::canonicalize(repo.repo.workdir()?).ok()
 }
 
 // ---- the upstream and P3 ---------------------------------------------------------
 
 /// The branch's remote-tracking tip, as the last fetch left it.
-fn upstream(repo: &Repo) -> Option<Oid> {
+pub(crate) fn upstream(repo: &Repo) -> Option<Oid> {
     let name = repo.repo.branch_upstream_name(&repo.branch).ok()?;
     repo.repo.refname_to_id(name.as_str().ok()?).ok()
 }
 
-/// A fetched `U` that is a strict descendant of `HEAD`'s `H`.
+/// A fetched `U` (or a way out's commit, [`git_way_out::pending`]) that is a
+/// strict descendant of `HEAD`'s `H`.
 fn pending_upstream(repo: &Repo) -> Option<(Oid, Oid)> {
     let head = repo.tip().ok()??.id();
     if let Some((base, up, branch)) = pinned_target(repo) {
         return (head == base && repo.branch == branch).then_some((base, up));
+    }
+    if let Some(up) = git_way_out::pending(repo, head) {
+        return Some((head, up));
     }
     let up = upstream(repo)?;
     (up != head && repo.repo.graph_descendant_of(up, head).ok()?).then_some((head, up))
@@ -442,7 +451,7 @@ impl Change {
     }
 }
 
-fn refused(path: &str, reason: impl Into<String>) -> PullOutcome {
+pub(crate) fn refused(path: &str, reason: impl Into<String>) -> PullOutcome {
     PullOutcome::Refused {
         path: path.to_string(),
         reason: reason.into(),
@@ -487,7 +496,10 @@ fn pull_locked(slot: &dyn WorkerBinding, git: &'static GitEnvironment) -> PullOu
         Err(error) => return PullOutcome::Unusable(Unusable::Failed(error.message)),
     };
     let descends = |a: Oid, b: Oid| repo.repo.graph_descendant_of(a, b).unwrap_or(false);
-    let up = if let Some((base, pending, branch)) = pinned_target(&repo) {
+    let way_out = git_way_out::pending(&repo, head);
+    let up = if let Some(way_out) = way_out {
+        way_out
+    } else if let Some((base, pending, branch)) = pinned_target(&repo) {
         if head != base || repo.branch != branch {
             return PullOutcome::Diverged("the branch changed while a pull was pending".into());
         }
@@ -506,31 +518,64 @@ fn pull_locked(slot: &dyn WorkerBinding, git: &'static GitEnvironment) -> PullOu
     if !descends(up, head) {
         return PullOutcome::Diverged("this device and the remote both have new commits".into());
     }
-    // The pre-pull autocommit (ADR §3); the resume test inside it (P3)
-    // keeps a half-applied pull from being committed as a local change.
-    match git_autocommit::commit_locked(root, git_autocommit::MESSAGE, git) {
-        Ok(Outcome::Committed(_)) => {
+    match commit_first(&repo, root, git) {
+        Ok(false) => {}
+        Ok(true) => {
             return PullOutcome::Diverged(
                 "this device had changes, now committed; the remote has others".into(),
             )
         }
-        Ok(Outcome::Clean | Outcome::PullPending) => {}
-        Err(Unusable::Busy) => return PullOutcome::Held(Held::Busy("index.lock".into())),
-        Err(error) => return PullOutcome::Unusable(error),
+        Err(outcome) => return outcome,
     }
-    if repo.repo.path().join("gc.pid").exists() {
-        return PullOutcome::Held(Held::Busy("gc.pid".into()));
+    apply_target(slot, &repo, head, up)
+}
+
+/// The pre-pull autocommit (ADR §3), answering whether it made a commit; the
+/// resume test inside it (P3) keeps a half-applied pull from being committed
+/// as a local change.
+pub(crate) fn commit_first(
+    repo: &Repo,
+    root: &Path,
+    git: &'static GitEnvironment,
+) -> Result<bool, PullOutcome> {
+    let committed = match git_autocommit::commit_locked(root, git_autocommit::MESSAGE, git) {
+        Ok(outcome) => matches!(outcome, Outcome::Committed(_)),
+        Err(Unusable::Busy) => return Err(PullOutcome::Held(Held::Busy("index.lock".into()))),
+        Err(error) => return Err(PullOutcome::Unusable(error)),
+    };
+    if !committed && repo.repo.path().join("gc.pid").exists() {
+        return Err(PullOutcome::Held(Held::Busy("gc.pid".into())));
     }
-    let outcome = apply_pull(slot, &repo, head, up);
-    late_refusal(
+    Ok(committed)
+}
+
+/// Steps 1–5 from `HEAD` = `head` to its descendant `up`, for a caller that
+/// holds [`RUN_LOCK`] and has committed local changes.
+pub(crate) fn apply_target(
+    slot: &dyn WorkerBinding,
+    repo: &Repo,
+    head: Oid,
+    up: Oid,
+) -> PullOutcome {
+    let outcome = apply_pull(slot, repo, head, up);
+    // A way out's copies replace nothing: with only them written, a refusal
+    // is still one before any file was updated.
+    let copies = git_way_out::copies(repo, head, up).unwrap_or_default();
+    let outcome = late_refusal(
         outcome,
-        work_tree_key(&repo).is_some_and(|key| !applied_paths(&key, head, up).is_empty()),
-    )
+        work_tree_key(repo).is_some_and(|key| {
+            (applied_paths(&key, head, up).iter()).any(|path| !copies.contains(path))
+        }),
+    );
+    if matches!(outcome, PullOutcome::Landed { .. }) {
+        git_way_out::forget_name(repo);
+    }
+    outcome
 }
 
 /// Sync refuses what a checkout would rewrite (G5, ADR §1): a graph inside a
 /// bigger work tree, and eol normalisation.
-fn check_sync(repo: &Repo) -> Result<(), PullOutcome> {
+pub(crate) fn check_sync(repo: &Repo) -> Result<(), PullOutcome> {
     repo.check_top_folder()
         .map_err(|why| PullOutcome::Unusable(Unusable::Repository(why.into())))?;
     let failed = |e: git2::Error| PullOutcome::Unusable(Unusable::Failed(e.message().into()));
@@ -557,6 +602,7 @@ fn changes(
     repo: &Repo,
     h_tree: &git2::Tree<'_>,
     u_tree: &git2::Tree<'_>,
+    copies: &BTreeSet<String>,
 ) -> Result<Vec<Change>, PullOutcome> {
     let git = |e: git2::Error| PullOutcome::Unusable(Unusable::Failed(e.message().into()));
     let mut diff = repo
@@ -571,10 +617,10 @@ fn changes(
         .ok()
         .and_then(|c| c.get_bool("core.filemode").ok())
         .unwrap_or(cfg!(unix));
+    // A conflict copy is a file beside a page, never a page.
     let is_page = |path: &str| {
-        slot.store()
-            .as_page(&FileId::from(path.to_string()))
-            .is_some()
+        let file = FileId::from(path.to_string());
+        !copies.contains(path) && slot.store().as_page(&file).is_some()
     };
     let mut out = Vec::new();
     for delta in diff.deltas() {
@@ -618,7 +664,7 @@ fn changes(
         let old = side(delta.old_file(), &old_path)?;
         let new = side(delta.new_file(), &new_path)?;
         match (&old, &new) {
-            (Some(o), Some(n)) if o.mode != n.mode => {
+            (Some(o), Some(n)) if o.mode != n.mode && !copies.contains(&n.path) => {
                 return Err(refused(&new_path, "a file mode change"))
             }
             (None, Some(n)) if filemode && n.mode == 0o100755 => {
@@ -628,8 +674,8 @@ fn changes(
         }
         let renamed = old_path != new_path && old.is_some() && new.is_some();
         if renamed && !(is_page(&old_path) && is_page(&new_path)) {
-            // Only a page rename is a host move; other files are a delete
-            // and an add.
+            // Only a page rename is a host move; other files (a copy of a
+            // deleted page among them) are a delete and an add.
             out.push(Change {
                 page: is_page(&old_path),
                 old,
@@ -648,6 +694,7 @@ fn changes(
             new,
         });
     }
+    pair_spellings(&mut out);
     // A file that becomes a folder or the other way round.
     let old_paths: BTreeSet<&str> = out
         .iter()
@@ -670,6 +717,29 @@ fn changes(
         }
     }
     Ok(out)
+}
+
+/// Two spellings of one page are one directory entry on a volume that folds
+/// case, however little their text has in common: always a move.
+fn pair_spellings(changes: &mut Vec<Change>) {
+    let folded = |side: &Side| tine_names::fold_file_name(&side.path);
+    let gone: HashMap<String, Side> = (changes.iter())
+        .filter(|c| c.page && c.new.is_none())
+        .filter_map(|c| c.old.clone())
+        .map(|old| (folded(&old), old))
+        .collect();
+    let mut moved = BTreeSet::new();
+    for change in changes.iter_mut().filter(|c| c.page && c.old.is_none()) {
+        let Some(new) = &change.new else { continue };
+        let id = |side: &Side| FileId::from(side.path.clone());
+        change.old = (gone.get(&folded(new)))
+            .filter(|old| old.mode == new.mode)
+            .filter(|old| tine_names::file_kind::case_only(&id(old), &id(new)))
+            .filter(|old| moved.insert(old.path.clone()))
+            .cloned();
+    }
+    changes
+        .retain(|c| c.new.is_some() || c.old.as_ref().is_none_or(|old| !moved.contains(&old.path)));
 }
 
 /// Step 1: refuse by name before anything is written, and return what is
@@ -814,10 +884,15 @@ fn apply_pull(slot: &dyn WorkerBinding, repo: &Repo, head: Oid, up: Oid) -> Pull
         Ok(trees) => trees,
         Err(error) => return git(error),
     };
-    let changes = match changes(slot, repo, &h_tree, &u_tree) {
+    let copies = match git_way_out::copies(repo, head, up) {
+        Ok(copies) => copies,
+        Err(error) => return git(error),
+    };
+    let changes = match changes(slot, repo, &h_tree, &u_tree, &copies) {
         Ok(changes) => changes,
         Err(outcome) => return outcome,
     };
+    let is_copy = |c: &Change| c.new.as_ref().is_some_and(|s| copies.contains(&s.path));
     let applied = applied_paths(&key, head, up);
     let todo = match pre_check(slot, repo, &changes, &applied) {
         Ok(todo) => todo,
@@ -853,7 +928,7 @@ fn apply_pull(slot: &dyn WorkerBinding, repo: &Repo, head: Oid, up: Oid) -> Pull
             Err(outcome) => return outcome,
         }
     }
-    let mut others = Vec::new();
+    let (mut kept, mut others) = (Vec::new(), Vec::new());
     for change in todo.iter().filter(|c| !c.page) {
         let mut tx = match plan_other(slot, change, &blob) {
             Ok(tx) => tx,
@@ -862,19 +937,27 @@ fn apply_pull(slot: &dyn WorkerBinding, repo: &Repo, head: Oid, up: Oid) -> Pull
         if let Err(why) = tx.validate() {
             return planned(why, change.paths()[0]);
         }
-        others.push((change, tx));
+        if is_copy(change) {
+            kept.push((change, tx));
+        } else {
+            others.push((change, tx));
+        }
     }
     let sink = publication_sink(&key, head, up, &repo.branch);
-    let late = |outcome| {
-        late_refusal(
-            outcome,
-            !sink.lock().unwrap_or_else(|p| p.into_inner()).is_empty(),
-        )
-    };
+    // A way out's copies are written, and durable, before anything they are
+    // copies of is replaced: if the rest never happens, both versions exist.
+    if let Err(outcome) = commit_others(kept, &sink) {
+        return outcome;
+    }
+    #[cfg(any(test, feature = "test-hooks"))]
+    if test_hook::crash(Step::AfterCopies) {
+        forget_applied(&key);
+        return PullOutcome::Incomplete("test: crash after the copies".into());
+    }
     for mut op in ops {
         op.publications = Some(sink.clone());
         if let Err(outcome) = host_apply(slot, op) {
-            return late(outcome);
+            return outcome;
         }
     }
     #[cfg(any(test, feature = "test-hooks"))]
@@ -884,27 +967,8 @@ fn apply_pull(slot: &dyn WorkerBinding, repo: &Repo, head: Oid, up: Oid) -> Pull
     }
 
     // Step 3: other files, each in its own guarded transaction.
-    for (change, tx) in others {
-        match tx.commit() {
-            TxOutcome::Committed { .. } => {
-                let mut paths = sink.lock().unwrap_or_else(|p| p.into_inner());
-                paths.extend(change.paths().into_iter().map(PageId::from));
-            }
-            TxOutcome::NotCommitted { why, .. } => {
-                return late(planned(why, change.paths()[0]));
-            }
-            TxOutcome::PublicationIncomplete { .. } => {
-                // This outcome means commit published its steps, but the
-                // subsequent readback failed. Do not lose that publication.
-                sink.lock()
-                    .unwrap_or_else(|p| p.into_inner())
-                    .extend(change.paths().into_iter().map(PageId::from));
-                return PullOutcome::Incomplete(format!(
-                    "{}: a pulled file was written but could not be read back",
-                    change.paths()[0]
-                ));
-            }
-        }
+    if let Err(outcome) = commit_others(others, &sink) {
+        return outcome;
     }
     if git_autocommit::exiting() {
         return PullOutcome::Incomplete("Tine is quitting".into());
@@ -961,10 +1025,10 @@ fn apply_pull(slot: &dyn WorkerBinding, repo: &Repo, head: Oid, up: Oid) -> Pull
             match lock.set_committed(path, blob, size, mode, h, h) {
                 Ok(crate::git_run::IndexSync::Synced) => {}
                 Ok(crate::git_run::IndexSync::StagedKept) => {
-                    return late(refused(
+                    return refused(
                         path,
                         "a staged change other than this device's or the remote's",
-                    ))
+                    )
                 }
                 Err(error) => return git(error),
             }
@@ -1208,14 +1272,18 @@ fn host_apply(slot: &dyn WorkerBinding, op: HostOp) -> Result<(), PullOutcome> {
     };
     #[cfg(any(test, feature = "test-hooks"))]
     test_hook::after_host();
-    result.map_err(|refusal| match refusal {
+    result.map_err(host_refused)
+}
+
+pub(crate) fn host_refused(refusal: ApplyRefusal) -> PullOutcome {
+    match refusal {
         ApplyRefusal::Unsaved { spelling, .. } => {
             PullOutcome::Held(Held::Unsaved(spelling.as_str().to_string()))
         }
         ApplyRefusal::Changed => PullOutcome::Held(Held::Changed(String::new())),
         ApplyRefusal::Busy => PullOutcome::Held(Held::Busy("pages".into())),
         other => PullOutcome::Incomplete(format!("{other:?}")),
-    })
+    }
 }
 
 /// Step 3 for one non-page change: the store's checked atomic writer.
@@ -1240,6 +1308,33 @@ fn plan_other<'a>(
         }
         (None, None) => unreachable!("a pending change has at least one path"),
     })
+}
+
+/// Publish planned non-page changes one by one, each recorded in `sink`.
+fn commit_others(
+    others: Vec<(&Change, tine_engine::OneChange<'_>)>,
+    sink: &Mutex<BTreeSet<PageId>>,
+) -> Result<(), PullOutcome> {
+    for (change, tx) in others {
+        let published = || {
+            let mut paths = sink.lock().unwrap_or_else(|p| p.into_inner());
+            paths.extend(change.paths().into_iter().map(PageId::from));
+        };
+        match tx.commit() {
+            TxOutcome::Committed { .. } => published(),
+            TxOutcome::NotCommitted { why, .. } => return Err(planned(why, change.paths()[0])),
+            TxOutcome::PublicationIncomplete { .. } => {
+                // This outcome means commit published its steps, but the
+                // subsequent readback failed. Do not lose that publication.
+                published();
+                return Err(PullOutcome::Incomplete(format!(
+                    "{}: a pulled file was written but could not be read back",
+                    change.paths()[0]
+                )));
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Step 4 (P2): every changed path and its folder synced, those already at
@@ -1294,6 +1389,8 @@ fn barrier(slot: &dyn WorkerBinding, root: &Path, changes: &[Change]) -> std::io
 #[cfg(any(test, feature = "test-hooks"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Step {
+    /// After a way out's copies, before anything is replaced.
+    AfterCopies,
     AfterPages,
     BarrierFails,
     AfterBarrier,
@@ -1301,150 +1398,5 @@ pub enum Step {
 }
 
 #[cfg(any(test, feature = "test-hooks"))]
-pub mod test_hook {
-    use super::*;
-
-    type HostHook = Box<dyn FnMut(&HostOp) -> Option<(bool, Result<(), ApplyRefusal>)>>;
-    thread_local! {
-        static HOST: std::cell::RefCell<Option<HostHook>> = const { std::cell::RefCell::new(None) };
-        static CRASH: std::cell::RefCell<Option<Step>> = const { std::cell::RefCell::new(None) };
-        static BEFORE_LOCK: std::cell::RefCell<Option<Box<dyn FnOnce()>>> = const { std::cell::RefCell::new(None) };
-        static AFTER_HOST: std::cell::RefCell<Option<Box<dyn FnOnce()>>> = const { std::cell::RefCell::new(None) };
-        static FOLDING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-        static STATUS_FAILS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-        static HASH_FAILS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-        static RESUME_NOTES: std::cell::RefCell<Option<Vec<String>>> = const { std::cell::RefCell::new(None) };
-    }
-
-    /// Capture the actual P3 decisions without an extra status scan racing
-    /// host recovery before the cycle under investigation.
-    pub fn record_resume() {
-        RESUME_NOTES.with(|notes| *notes.borrow_mut() = Some(Vec::new()));
-    }
-
-    pub fn take_resume_notes() -> Vec<String> {
-        RESUME_NOTES.with(|notes| notes.borrow_mut().take().unwrap_or_default())
-    }
-
-    pub(super) fn resume_note(message: std::fmt::Arguments<'_>) {
-        RESUME_NOTES.with(|notes| {
-            if let Some(notes) = notes.borrow_mut().as_mut() {
-                notes.push(message.to_string());
-            }
-        });
-    }
-
-    /// Answer the next host operations: `Some((apply_first, result))`
-    /// reports `result`, after really applying when `apply_first`.
-    pub fn on_host(
-        hook: impl FnMut(&HostOp) -> Option<(bool, Result<(), ApplyRefusal>)> + 'static,
-    ) {
-        HOST.with(|h| *h.borrow_mut() = Some(Box::new(hook)));
-    }
-
-    /// Stop the next pull at `step` as a crash would (one shot).
-    pub fn crash_at(step: Step) {
-        CRASH.with(|c| *c.borrow_mut() = Some(step));
-    }
-
-    pub fn clear() {
-        HOST.with(|h| *h.borrow_mut() = None);
-        CRASH.with(|c| *c.borrow_mut() = None);
-        BEFORE_LOCK.with(|h| *h.borrow_mut() = None);
-        AFTER_HOST.with(|h| *h.borrow_mut() = None);
-        FOLDING.with(|f| f.set(false));
-        STATUS_FAILS.with(|f| f.set(false));
-        HASH_FAILS.with(|f| f.set(false));
-        RESUME_NOTES.with(|notes| *notes.borrow_mut() = None);
-    }
-
-    /// Fail the next resume test's status scan, as a page save replacing a
-    /// file under libgit2's hashing does (one shot).
-    pub fn fail_status() {
-        STATUS_FAILS.with(|f| f.set(true));
-    }
-
-    pub(super) fn status_fails() -> bool {
-        STATUS_FAILS.with(|f| f.replace(false))
-    }
-
-    /// Fail the next on-disk hash, as a read racing a save's replace can
-    /// (one shot).
-    pub fn fail_hash() {
-        HASH_FAILS.with(|f| f.set(true));
-    }
-
-    pub(super) fn hash_fails() -> bool {
-        HASH_FAILS.with(|f| f.replace(false))
-    }
-
-    pub(super) fn host(op: &HostOp) -> Option<(bool, Result<(), ApplyRefusal>)> {
-        HOST.with(|h| h.borrow_mut().as_mut().and_then(|hook| hook(op)))
-    }
-
-    pub(super) fn crash(step: Step) -> bool {
-        CRASH.with(|c| {
-            let hit = *c.borrow() == Some(step);
-            if hit {
-                *c.borrow_mut() = None;
-            }
-            hit
-        })
-    }
-
-    /// What this process's P4 set holds for the graph at `root`.
-    pub fn applied(root: &Path) -> Vec<String> {
-        let key = std::fs::canonicalize(root).unwrap();
-        let map = APPLIED.lock().unwrap();
-        let mut paths: Vec<String> = map
-            .as_ref()
-            .and_then(|m| m.get(&key))
-            .map(|a| {
-                a.paths
-                    .lock()
-                    .unwrap()
-                    .iter()
-                    .map(|p| p.as_str().to_string())
-                    .collect()
-            })
-            .unwrap_or_default();
-        paths.sort();
-        paths
-    }
-
-    /// A process restart: the P4 set is gone.
-    pub fn restart(root: &Path) {
-        forget_applied(&std::fs::canonicalize(root).unwrap());
-    }
-
-    pub fn on_before_lock(hook: impl FnOnce() + 'static) {
-        BEFORE_LOCK.with(|h| *h.borrow_mut() = Some(Box::new(hook)));
-    }
-
-    pub(super) fn before_lock() {
-        BEFORE_LOCK.with(|h| {
-            if let Some(hook) = h.borrow_mut().take() {
-                hook();
-            }
-        });
-    }
-
-    pub fn on_after_host(hook: impl FnOnce() + 'static) {
-        AFTER_HOST.with(|h| *h.borrow_mut() = Some(Box::new(hook)));
-    }
-
-    pub(super) fn after_host() {
-        AFTER_HOST.with(|h| {
-            if let Some(hook) = h.borrow_mut().take() {
-                hook();
-            }
-        });
-    }
-
-    pub fn simulate_folding() {
-        FOLDING.with(|f| f.set(true));
-    }
-    pub(super) fn folding() -> bool {
-        FOLDING.with(|f| f.get())
-    }
-}
+#[path = "git_pull/test_hook.rs"]
+pub mod test_hook;

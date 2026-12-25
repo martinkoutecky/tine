@@ -56,6 +56,21 @@ impl WorkerBinding for GraphSlot {
     fn apply_on_host(&self, op: HostOp) -> Result<Result<(), ApplyRefusal>, String> {
         crate::page_commands::with_host(self, |host| host.apply(op))
     }
+
+    fn save_open_input(&self) -> Result<Result<(), ApplyRefusal>, String> {
+        use tine_owner::write::Flushed;
+        let window = self.window.get().map(|window| window.flush_all());
+        // The host names the page; the window only says there is one.
+        let host = crate::page_commands::with_host(self, |host| {
+            let inputs = host.inputs()?;
+            let pages: Vec<_> = inputs.pages().map(|(page, ..)| page.clone()).collect();
+            host.flush_input(&pages)
+        })?;
+        Ok(host.and(match window {
+            None | Some(Flushed::Saved) => Ok(()),
+            Some(Flushed::Unsaved | Flushed::NoAnswer) => Err(ApplyRefusal::Busy),
+        }))
+    }
 }
 
 /// The app lease's requests reach the slot holding the host now.

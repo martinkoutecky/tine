@@ -235,16 +235,21 @@ pub(crate) fn sync_copy_of(store: &Store, file: &FileId) -> Option<String> {
 }
 
 /// The winner a sync-conflict copy shadows: the same directory and extension
-/// with the provider's tail removed. `None` when `copy` is not a recognized
+/// (if it has one) with the provider's tail removed. `None` when `copy` is not a recognized
 /// copy name. Pure path arithmetic; the winner may not exist.
 pub fn sync_copy_winner(copy: &str) -> Option<String> {
     let (dir, name) = copy.rsplit_once('/').map_or(("", copy), |(d, n)| (d, n));
-    let (stem, ext) = name.rsplit_once('.')?;
-    let base = sync_conflict_base(stem)?;
+    let winner = match name.rsplit_once('.') {
+        Some((stem, ext)) if sync_conflict_base(stem).is_some() => {
+            format!("{}.{ext}", sync_conflict_base(stem)?)
+        }
+        // A file without an extension (`.gitignore`, `assets/LICENSE`).
+        _ => sync_conflict_base(name)?.to_owned(),
+    };
     Some(if dir.is_empty() {
-        format!("{base}.{ext}")
+        winner
     } else {
-        format!("{dir}/{base}.{ext}")
+        format!("{dir}/{winner}")
     })
 }
 

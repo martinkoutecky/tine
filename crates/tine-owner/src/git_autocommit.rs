@@ -70,6 +70,9 @@ pub trait WorkerBinding: Send + Sync {
         &self,
         op: tine_engine::HostOp,
     ) -> Result<Result<(), tine_pagehost::ApplyRefusal>, String>;
+    /// Save the text typed on every page, in the window and on the host;
+    /// a refusal names a page whose text cannot be saved.
+    fn save_open_input(&self) -> Result<Result<(), tine_pagehost::ApplyRefusal>, String>;
 }
 
 #[path = "git_commit_cadence.rs"]

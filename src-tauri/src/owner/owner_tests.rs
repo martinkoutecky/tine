@@ -73,6 +73,10 @@ mod git_pull;
 #[path = "owner_tests/git_sync_cycle_tests.rs"]
 mod git_sync_cycle;
 
+#[cfg(desktop)]
+#[path = "owner_tests/git_way_out_tests.rs"]
+mod git_way_out;
+
 struct Graph {
     _dir: tempfile::TempDir,
     root: PathBuf,
@@ -777,6 +781,10 @@ fn the_endpoint_has_no_webview_or_plugin_door() {
             include_str!("../../../crates/tine-owner/src/git_pull.rs"),
         ),
         (
+            "git_way_out",
+            include_str!("../../../crates/tine-owner/src/git_way_out.rs"),
+        ),
+        (
             "git_run",
             include_str!("../../../crates/tine-owner/src/git_run.rs"),
         ),
@@ -921,7 +929,7 @@ fn the_endpoint_has_no_webview_or_plugin_door() {
         );
     }
     let app = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    for (dir, count) in [("src/owner", 7), ("../crates/tine-owner/src", 43)] {
+    for (dir, count) in [("src/owner", 7), ("../crates/tine-owner/src", 44)] {
         let files = std::fs::read_dir(app.join(dir))
             .unwrap()
             .filter(|entry| {

@@ -14,7 +14,9 @@
 //! - `git_run`, `git_autocommit` and `git_stale_lock`: serialized Git writes and the
 //!   worker's cadence. The binding supplies the device identity and diagnostics;
 //! - `git_sync`, `git_pull` and `git_sync_cycle`: the remote transport, the
-//!   fast-forward pull and one sync cycle on the worker; `git_status`,
+//!   fast-forward pull and one sync cycle on the worker; `git_way_out`: what
+//!   a diverged branch moves to when the server's version is taken;
+//!   `git_status`,
 //!   `git_ignore_setup` and `git_setup`: what Git settings show and set up.
 
 mod add;
@@ -39,6 +41,7 @@ pub mod git_setup;
 pub mod git_stale_lock;
 pub mod git_status;
 pub mod git_sync;
+pub mod git_way_out;
 pub mod git_worker_sync;
 test_mod! { git_identity, git_open, git_run, git_sync_cycle, handles, op_counts }
 pub mod lease;

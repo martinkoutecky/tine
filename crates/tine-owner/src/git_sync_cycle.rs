@@ -3,7 +3,8 @@
 //! worker's; no new thread, no async worker). Each step takes the runs' lock
 //! itself ([`crate::git_run::RUN_LOCK`]), so an autocommit, a run commit or a
 //! structural bracket never falls inside one, and the worker never runs two at
-//! once. A cycle changes the graph only through the pull ([`git_pull::pull`]).
+//! once. A cycle changes the graph only through the pull ([`git_pull::pull`]),
+//! which also finishes an interrupted way out ([`way_out`]).
 //!
 //! When nothing changed on either side a cycle costs one fetch negotiation
 //! (the remote's ref advertisement; no pack, no push). Push runs only when the
@@ -21,6 +22,7 @@ use std::sync::{Arc, OnceLock};
 use crate::git_autocommit::{GitEnvironment, Unusable, WorkerBinding};
 use crate::git_pull::{self, Held, PullOutcome};
 use crate::git_sync::{line_endings, Operation, Outcome as Net, TransportOptions};
+use crate::git_way_out::{self, WayOut};
 use crate::git_worker_sync::{Class, Credentials, Cycle, LineEndingsProbe};
 
 fn cycle_of(class: Class, code: &'static str, message: impl Into<String>) -> Cycle {
@@ -105,6 +107,12 @@ pub fn cycle(
     if stopped() {
         return cycle_of(Class::Quit, "cancelled", "");
     }
+    // The graph may be half at the server's version: that comes before the
+    // network, which may be gone.
+    match git_way_out::finish_pending(slot, git) {
+        None | Some(PullOutcome::Landed { .. }) => {}
+        Some(other) => return pull_outcome(other),
+    }
     let (ahead, behind) = match operation(credentials, git).map(|op| op.fetch(root)) {
         Ok(Net::UpToDate) => return ok("up-to-date"),
         Ok(Net::Fetched { ahead, behind, .. }) => (ahead, behind),
@@ -125,6 +133,46 @@ pub fn cycle(
         return ok("up-to-date");
     }
     push_branch(root, credentials, git)
+}
+
+/// What a press of the way out came to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum WayOutAnswer {
+    /// Nothing was changed. This is what it would do now: the first answer,
+    /// or a new one because either side moved since `agreed`.
+    Ask(WayOut),
+    /// How it went, as a cycle: after the graph is at the server's version an
+    /// ordinary one runs, which sends the result.
+    Went(Cycle),
+}
+
+/// Both sides have new commits: take the server's version and keep this
+/// device's as conflict copies ([`git_way_out`]). Without `agreed`, or when
+/// the server or this device moved since, it only answers what it would do.
+/// Always fetches first; without the network nothing is changed.
+pub fn way_out(
+    slot: &dyn WorkerBinding,
+    credentials: &Arc<dyn Credentials>,
+    agreed: Option<&WayOut>,
+    git: &'static GitEnvironment,
+) -> WayOutAnswer {
+    if stopped() {
+        return WayOutAnswer::Went(cycle_of(Class::Quit, "cancelled", ""));
+    }
+    let went = match operation(credentials, git).map(|op| op.fetch(slot.root_key())) {
+        // Text not committed yet can still make the two sides part.
+        Ok(Net::Diverged | Net::UpToDate | Net::Fetched { .. }) => match git_way_out::finish_pending(slot, git) {
+            None => match git_way_out::take_servers(slot, agreed, git) {
+                Ok(Some(way_out)) => return WayOutAnswer::Ask(way_out),
+                Ok(None) | Err(PullOutcome::UpToDate) => cycle(slot, credentials, git),
+                Err(outcome) => pull_outcome(outcome),
+            },
+            Some(PullOutcome::Landed { .. }) => cycle(slot, credentials, git),
+            Some(outcome) => pull_outcome(outcome),
+        },
+        Ok(other) | Err(other) => network_outcome(other),
+    };
+    WayOutAnswer::Went(went)
 }
 
 fn push_branch(

@@ -319,6 +319,41 @@ Refusals (contract refusal table rows, each with its in-scope threat):
 
 Push never forces and never rebases.
 
+**The way out of `diverged` (#1141).** A phone has no terminal, so sync itself offers one: take the server's
+version and keep this device's differing files as conflict copies. It is not a merge (that is phase 2).
+
+With `H` this device's tip and `U` the fetched one, neither descending from the other, Tine makes one commit `W`
+with the parents `H` and `U`, in that order. Its tree is `U`'s, plus the files only this device has, plus a
+conflict copy of each file this device changed and the server has otherwise (or no longer has). The branch then
+goes to `W` by steps 1–5 above, with `W` in the place of `U`: `W` is a strict descendant of `H`, so the pull takes
+no step the storage model s3.7 does not have. `W` also descends from `U`, so the push that follows is an ordinary
+fast-forward. Nothing but that push reaches the server.
+
+- **Which files get a copy.** A file is this device's own version when its content is in none of the merge bases of
+  `H` and `U`, under that name or its other spelling. A file only the server changed gets none: its old content is
+  in the history both sides have, and copying it would copy the whole graph on a device that was long away.
+  Without a merge base every difference is this device's own. A copy with the same content, of the same file,
+  that the server or this device already has is not made again, so two devices taking the way out in turn add none.
+- **Names that differ only in case.** The server's spelling stays. A page is moved to it, as a case-only rename is.
+  Another file is refused by name where the volume folds case (`core.ignorecase`): its two names are one entry there.
+- **Copies come first.** In step 2 the copies are written, each durable, before the first page operation. Wherever
+  the apply stops, a file still holds this device's version or its copy exists.
+- **Asking.** The first press changes no page of the server's or this device's: it saves what is typed in every open
+  editor, commits it, and answers how many files are replaced and how many of them are kept as copies. Only a press
+  that carries that same answer (both tips and both counts) goes on. If either side moved since, it asks again.
+- **`refs/tine/way-out/<branch>`** names `W` before the first write. While `HEAD` is `W`'s first parent, `W` is the
+  pending target of the pull and of the resume rule, before the pin in memory and before the tracking tip, also
+  after a restart and without a network. The ref goes when the branch reaches `W`. If `HEAD` is anything else, the
+  ref means nothing. A server that moved meanwhile is met after `W` landed, as an ordinary `diverged`.
+- **Withdrawn.** A refusal before anything was replaced names the file, moves the copies already written to the
+  graph's trash and drops the ref: the graph is as it was. After the first replacement the way out is not
+  withdrawn. The next cycle finishes it, and until then the graph is not reported as synced.
+- **This device's commits** stay in its repository as the first parent of `W`: `git log HEAD^1` right afterwards.
+
+Its own refusals, all before anything is written: `pull-refused` for a non-page file whose name differs from the
+server's only in case on a folding volume, a name too long for a copy beside it, a file here that is a folder on
+the server (or the reverse); `pull-held-unsaved` for a page whose text cannot be saved.
+
 ### 5. Transport and credentials
 HTTPS through a libgit2 smart transport registered over Tine's Rust HTTP/TLS stack (spike `gitspike/src/transport.rs`),
 token auth; system trust store on every platform (Android via rustls-platform-verifier, G8). SSH only when a user

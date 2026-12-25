@@ -204,12 +204,32 @@ mutations = ".create=1"
 
 [[site]]
 file = "crates/tine-owner/src/git_pull.rs"
-fn = "apply_pull"
+fn = "commit_others"
 domain = "graph"
 guard = "crates/tine-engine/src/transaction/preflight.rs#PagePlan::path"
 test = "src-tauri/src/owner/owner_tests/git_pull_tests.rs#q_git_pull_lands_a_fast_forward"
 oracle = false
 note = "ADR 0078 §4 rev 2 step 3 (SB1-GITSYNC census): commit each non-page transaction plan_other built and validated. The commit is the store's audited transaction path (base-revision guard, temp + fsync + rename, trash for deletions); a refusal after page publications is a late refusal that names partial progress. Index and ref moves are IndexLock::install and Repo::advance."
+mutations = ".commit=1"
+
+[[site]]
+file = "crates/tine-owner/src/git_way_out.rs"
+fn = "begin"
+domain = "dotgit"
+guard = "crates/tine-owner/src/git_run.rs#GitMutationGuard::check_git"
+test = "src-tauri/src/owner/owner_tests/git_way_out_tests.rs#changed_on_both_sides"
+oracle = false
+note = "ADR 0078 §4, the way out: under RUN_LOCK, the tree and commit objects of the way out, then its private ref refs/tine/way-out/<branch>. check_git runs before the objects and again before the ref; no HEAD, branch, index or work-tree write. The same libgit2 multi-syscall limit as Repo::advance."
+mutations = ".commit=1, .reference=1, .write_tree_to=1"
+
+[[site]]
+file = "crates/tine-owner/src/git_way_out.rs"
+fn = "take_back"
+domain = "graph"
+guard = "crates/tine-engine/src/transaction/preflight.rs#PagePlan::path"
+test = "src-tauri/src/owner/owner_tests/git_way_out_tests.rs#typing_during_the_press_changes_nothing"
+oracle = false
+note = "ADR 0078 §4, the way out: a refusal before anything was replaced moves the conflict copies this press wrote to the graph trash, each only while it holds the bytes it was written with."
 mutations = ".commit=1"
 
 [[site]]
