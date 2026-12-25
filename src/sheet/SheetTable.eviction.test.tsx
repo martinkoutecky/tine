@@ -44,7 +44,7 @@ describe("sheet prop-cell draft and working-set eviction (K17a)", () => {
     expect(untakenTexts(), "a cell just opened holds nothing").toEqual([]);
     input.value = "Martin";
     input.dispatchEvent(new Event("input", { bubbles: true }));
-    expect(untakenTexts(), "a close asks about the draft").toEqual([{ page: "Remote", text: "Martin" }]);
+    expect(untakenTexts(), "a close asks about the draft").toEqual([{ page: "Remote", text: "Martin", parts: [expect.anything()] }]);
 
     for (let i = 0; i < 90; i++) ensurePageLoaded(filler(`Filler ${i}`));
 
@@ -54,6 +54,21 @@ describe("sheet prop-cell draft and working-set eviction (K17a)", () => {
     open!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
     expect(doc.byId.r1.raw).toBe("Row one\nowner:: Martin");
     expect(untakenTexts()).toEqual([]);
+
+    // Each time a cell is opened and typed in, it is a new draft (its age starts again).
+    const draftOfTyping = (value: string) => {
+      (root.querySelector('.sheet-cell[data-sheet-grid-id="table"][data-row="0"][data-col="1"]') as HTMLElement)
+        .dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true, button: 0 }));
+      const field = root.querySelector("input.sheet-prop-input") as HTMLInputElement;
+      const type = (text: string) => { field.value = text; field.dispatchEvent(new Event("input", { bubbles: true })); };
+      type(value);
+      const [draft] = untakenTexts();
+      type(`${value}!`);
+      expect(untakenTexts()[0].parts[0], "typing on keeps the draft").toBe(draft.parts[0]);
+      field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+      return draft.parts[0];
+    };
+    expect(draftOfTyping("one")).not.toBe(draftOfTyping("two"));
     dispose();
   });
 
@@ -81,7 +96,7 @@ describe("sheet prop-cell draft and working-set eviction (K17a)", () => {
       expect(disposeWorkspaceWindow(id, door)).toBe(true);
       if (deleted) expect(doc.byId.r1).toBeUndefined();
       else expect(doc.byId.r1.raw).toBe("Row one\ncost:: 1");
-      expect(untakenTexts()).toEqual([{ page: "Sheet", text: "12x" }]);
+      expect(untakenTexts()).toEqual([{ page: "Sheet", text: "12x", parts: [expect.anything()] }]);
       const kept = toasts().filter(toast => toast.copyText === "12x");
       expect(kept).toHaveLength(1);
       dismissToast(kept[0].id);

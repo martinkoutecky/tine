@@ -1354,6 +1354,32 @@
 {"id":"UI-OTHER-GRAPH-WINDOW","title":"Opening another graph in its own window can only be found by Shift-click or right-click","family":"navigation","sources":{"issues":[1108],"commits":[]},"platforms":["linux","windows","macos"],"layer":"render","status":"covered","coverage":{"tests":["src/workspaceWindows.test.tsx","src/components/AllGraphs.test.tsx"],"scenario":null,"failBefore":"proven"}},
 {"id":"UI-GRAPH-MENU-WINDOW-PANE","title":"In a split window, the graph menu's New window for this graph opens the main pane's page instead of the page of the pane worked in","family":"navigation","sources":{"issues":[1108],"commits":[]},"platforms":["linux","windows","macos"],"layer":"render","status":"covered","coverage":{"tests":["src/workspaceWindows.test.tsx"],"scenario":null,"failBefore":"proven"}},
 {"id":"UI-EDIT-LOOKS-SAME","title":"A block being edited shows empty boxes or another glyph for emoji and symbols, stacks calculator results at the top instead of beside their lines, drops selected emoji from Find, moves only within a code body on a command for the block start or end, or loses a code draft it could not save to a key that leaves the code","family":"block-text","sources":{"issues":[1079,1113,1067],"commits":[]},"platforms":["all"],"layer":"render","status":"covered","coverage":{"tests":["src/editor/sameWhileEditing.test.tsx","src/render/Block.editorParity.test.tsx"],"scenario":null,"failBefore":"proven"}},
+    {
+      "id": "UI-GH1146-UNSAVED-SIGN",
+      "title": "Typed text that never reaches the file leaves the page looking saved",
+      "family": "persistence",
+      "sources": {
+        "issues": [
+          1146
+        ],
+        "commits": []
+      },
+      "platforms": [
+        "all"
+      ],
+      "layer": "render",
+      "status": "fixing",
+      "coverage": {
+        "tests": [
+          "src/document/host/wiring.unwritten.test.ts",
+          "src/components/UnsavedSign.test.tsx",
+          "src/sheet/SheetTable.eviction.test.tsx"
+        ],
+        "scenario": null,
+        "failBefore": "proven"
+      },
+      "notes": "Harm: a send or open never answered, a silent refusal, a stuck disk step, a conflict or a recovered page nobody opened left no sign; the old text came back after a restart. The window records each typed edit and only a publication proof or Use disk closes it; after a minute the page is named at the bottom of every window."
+    },
 {"id":"UI-LINK-SAME-FILE-EVERY-WAY","title":"The follow-link key opens nothing for most links to files, pictures and PDFs a click opens, or another page; a PDF outside the graph written as a bare path has no reader","family":"links","sources":{"issues":[732],"commits":[]},"platforms":["all"],"layer":"render","status":"covered","coverage":{"tests":["src/render/localTarget.table.test.tsx"],"scenario":null,"failBefore":"proven"}},
 {"id":"UI-FAVORITE-OUTSIDE-KEPT","title":"A star in the app writes the window's whole list and drops a favorite another program added meanwhile","family":"favorites","sources":{"issues":[],"commits":[]},"platforms":["all"],"layer":"render","status":"covered","coverage":{"tests":["src/favorites.test.ts"],"scenario":null,"failBefore":"proven"}}
-]}
+  ]}

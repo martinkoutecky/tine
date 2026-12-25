@@ -89,6 +89,7 @@ import { touchPrimary } from "./inputCapability";
 import { leaveAllSeenPages } from "./seen/seenState";
 import { openUnsavedRecovery } from "./unsavedRecovery";
 import { UnsavedRecovery } from "./components/UnsavedRecovery";
+import { UnsavedSign } from "./components/UnsavedSign";
 import { assetKey, currentPdfOwnership, drainPdfWork } from "./pdf";
 import { installBackgroundFlush } from "./backgroundFlush";
 import { gitLifecycleEdge } from "./gitLifecycle";
@@ -132,7 +133,7 @@ export const safeClose = createSafeCloseCoordinator({
       { title: t("app-quit-without-saving-title", { count: report.complete ? report.entries.length : 0 }), okLabel: t("confirm-discard-and-quit"), cancelLabel: t("confirm-go-back") },
     );
   },
-  onDiscardDeclined: openUnsavedRecovery,
+  onDiscardDeclined: () => openUnsavedRecovery(),
   recordDiscard: (reason) => recordDiagnostic("close_discarded_unsaved", { closeReason: reason, pages: lastDiscardPages }),
   // `flushAll` already waited for publication (above); a page it could not
   // save keeps its host draft. The close only persists the session layout.
@@ -1336,6 +1337,7 @@ export function App(): JSX.Element {
           </DrawerBackground>
           <FailureBoundary region="The reference sidebar"><RightSidebar /></FailureBoundary>
         </div>
+        <FailureBoundary region="The unsaved notice"><UnsavedSign /></FailureBoundary>
         <Show when={navigationAtBottom()}>
           <DrawerBackground class="mobile-navigation-toolbar" blockedBy="any">
             <FailureBoundary region="Navigation"><NavigationActions /></FailureBoundary>

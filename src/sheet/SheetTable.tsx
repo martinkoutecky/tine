@@ -100,14 +100,14 @@ export function SheetTable(props: {
   const [extraFields, setExtraFields] = createSignal<FieldId[]>([]);
   const [addingColumn, setAddingColumn] = createSignal(false);
   const [renamingField, setRenamingField] = createSignal<{ field: FieldId; value: string } | null>(null);
-  const [editingProp, setEditingProp] = createSignal<{ rowId: string; field: FieldId; opened: string; initial: string; rows: RowRecord[]; fields: FieldId[]; resolve: ReturnType<typeof liveWriteTarget> } | null>(null);
+  const [editingProp, setEditingProp] = createSignal<{ rowId: string; field: FieldId; opened: string; initial: string; rows: RowRecord[]; fields: FieldId[]; resolve: ReturnType<typeof liveWriteTarget>; draft: object } | null>(null);
   let releaseDraft: (() => void) | undefined;
   const closePropInput = () => { setEditingProp(null); releaseDraft?.(); releaseDraft = undefined; };
   onCleanup(() => releaseDraft?.());
   const draftPage = () => { const edit = editingProp(); return edit && (docNode(edit.rowId)?.page ?? edit.rows.find(row => row.id === edit.rowId)?.page); };
   const untaken = () => {
     const edit = editingProp(), page = draftPage();
-    return edit && page && edit.initial.trim() !== edit.opened.trim() ? { page, text: edit.initial } : null;
+    return edit && page && edit.initial.trim() !== edit.opened.trim() ? { page, text: edit.initial, parts: [edit.draft] } : null;
   };
   onCleanup(pinPageWhileDrafting(draftPage, untaken)); // K17a: eviction keeps the draft
   onCleanup(() => { // closed over a refused value: the copy counts as unsaved until it is dismissed, as a block editor's does
@@ -689,7 +689,7 @@ export function SheetTable(props: {
     releaseDraft?.();
     releaseDraft = retainResultDraft(rowId);
     const opened = readField(rowId, field)?.text ?? "";
-    setEditingProp({ rowId, field, opened, initial: initial ?? opened, rows, fields: fields(), resolve: liveWriteTarget(rowId) });
+    setEditingProp({ rowId, field, opened, initial: initial ?? opened, rows, fields: fields(), resolve: liveWriteTarget(rowId), draft: {} });
   };
   const propUsesInlineInput = (field: FieldId): boolean => usesInlineInput(field, declaredSpec(field)?.type);
   const addChildRow = () => {
