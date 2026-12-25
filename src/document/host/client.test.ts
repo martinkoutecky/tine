@@ -7,6 +7,8 @@ beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
 
 const KEY = "pages/P.md";
+const refused = (id: number, version: number, reason: "draft-failed" | "not-held") =>
+  ({ id, version, took: false, outcome: { kind: "refused" as const, reason } });
 
 describe("§4.2 send and answer (model wSend/wRecv)", () => {
   it("sends input on the version its text is typed on and adopts the version the host took", async () => {
@@ -93,6 +95,39 @@ describe("S4 installation gate and the took-answer rule", () => {
     client.sendNow("P");
     await tick();
     expect(host.last("submit").version).toBe(4);
+  });
+
+  // The host could not keep it beside the text it holds, or holds no page: it has it nowhere.
+  it.each(["draft-failed", "not-held"] as const)("a submit refused after its admission (%s) stays unsent input", async (reason) => {
+    const { host, doc, client, id } = await sending();
+    const older = reason === "not-held" ? null
+      : mailPage(5, { kind: "page", dto: page("P", "recovered") }, { conflict: true, risk: true });
+    client.receive(mail(7, KEY, older, refused(id, 5, reason)));
+    expect([doc.text("P"), client.isDirty("P"), client.busy("P")]).toEqual(["ab", true, true]);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(host.count("submit")).toBe(1);
+    if (reason === "not-held") return;
+    expect([client.conflicted("P"), versionOf(client, "P")]).toEqual([true, 3]);
+    client.sendNow("P");
+    await tick();
+    const again = host.last("submit");
+    expect([textOf(again.dto), again.version, again.kinds]).toEqual(["ab", 3, ["save-block"]]);
+    expect(client.refusal("P")).toBe("draft-failed");
+    client.receive(mail(7, KEY, mailPage(6, { kind: "unchanged" }), took(again.id, 6)));
+    expect([client.refusal("P"), client.isDirty("P")]).toEqual([null, false]);
+  });
+
+  it("text typed on from one the host set aside goes on that text's version; without any the host's text installs", async () => {
+    for (const typing of [true, false]) {
+      const { host, doc, client, id } = await sending();
+      if (typing) { doc.type("P", "abc"); client.noteEdit("P", "save-block"); }
+      client.receive(mail(7, KEY, mailPage(5, { kind: "page", dto: page("P", "recovered") }, { conflict: true, risk: true }), applied(id, 8)));
+      expect([doc.text("P"), versionOf(client, "P")]).toEqual(typing ? ["abc", 8] : ["recovered", 5]);
+      if (!typing) continue;
+      client.sendNow("P");
+      await tick();
+      expect(host.last("submit").version).toBe(8);
+    }
   });
 
   it("took coalesced with a newer external page, no newer input: adopts the page at its version", async () => {

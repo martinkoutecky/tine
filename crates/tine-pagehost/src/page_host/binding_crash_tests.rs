@@ -75,6 +75,9 @@ fn crash_worker() {
     if let Some((name, n)) = cut.split_once('#') {
         crate::page_host::faults::abort_before(phase(name), n.parse().unwrap());
     }
+    if action == "newest-again" {
+        newest::start_and_die(cut);
+    }
     let live = Live::new(&[(PAGE, BASE), (OLD, "- old\n"), (REF, "- see [[Old]]\n")]);
     if ["exchange", "inspect"].contains(&cut) {
         let step = if cut == "exchange" {

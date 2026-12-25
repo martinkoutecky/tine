@@ -79,8 +79,8 @@ export interface AssetWrites {
 type Request = "open" | "submit" | "move" | "discard" | "close";
 type Phase =
   | { kind: "idle" }
-  | { kind: "sending"; id: number; request: Request; editSeq: number; instance: number | null; clock: number }
-  | { kind: "inFlight"; id: number; request: Request; editSeq: number; instance: number | null; clock: number };
+  | { kind: "sending" | "inFlight"; id: number; request: Request; editSeq: number; instance: number | null; clock: number;
+    kinds?: readonly EditKind[] };
 
 type Refusal = PageRefusal | AliasOpenRefusal | string;
 
@@ -949,13 +949,20 @@ export class HostClient {
   private answer(page: Page, mail: PageMail): void {
     const answer = mail.answer!;
     this.consumed = Math.max(this.consumed, answer.id);
-    const { request, instance, clock } = page.phase as { request: Request; instance: number | null; clock: number };
+    const { request, instance, clock, editSeq, kinds } = page.phase as Exclude<Phase, { kind: "idle" }>;
     page.phase = { kind: "idle" };
+    // The host has this text nowhere: it is unsent input again, as when the
+    // command is not admitted, and nothing is installed over it.
+    const untaken = request === "submit" && answer.outcome.kind === "refused";
+    if (untaken) {
+      page.sentSeq = Math.min(page.sentSeq, editSeq - 1);
+      this.unsend(page, kinds);
+    }
     if (answer.took && (request === "submit" || request === "move") && page.key) this.unproved.took(page.name, clock, answer.version, page.key);
     // Use disk gave up what was typed before it.
     if (request === "discard" && answer.outcome.kind !== "refused") this.unproved.gaveUp(page.name, clock, page.key);
     page.notice = mail.notice;
-    if (answer.outcome.kind === "refused") page.refusal = answer.outcome.reason;
+    page.refusal = answer.outcome.kind === "refused" ? answer.outcome.reason : null;
     const result: Answered = { took: answer.took, refusal: answer.outcome.kind === "refused" ? answer.outcome.reason : null };
     for (const watch of page.watches) {
       // Use disk can retain ids on an equal install. End the watch before
@@ -995,8 +1002,8 @@ export class HostClient {
     this.observe(page, mail.page);
     const content = this.contentOf(mail.page);
     const newer = page.editSeq > page.sentSeq;
-    // A refusal's text is the rollback of the window's own request; a discard,
-    // move or close answer is no external change: none of them is asked.
+    // A refused move's text is the rollback of the window's own request; a
+    // discard, move or close answer is no external change: none of them is asked.
     const own = request === "submit" && takenHere && answer.version === mail.page.version;
     if (own && content?.kind === "page") content.own = OWN;
     const asks = !own && (request === "open" || request === "submit") && answer.outcome.kind !== "refused" && asksAlways(mail.page);
@@ -1008,7 +1015,8 @@ export class HostClient {
       // request's text; an Open grants a version only by the baseline rule (D-b),
       // never to text kept instead of the answer's ("always ask"); otherwise it
       // keeps the version it was typed on.
-      if (answer.took) page.version = answer.version;
+      // Text the host set aside has a version of its own, on which it is typed on.
+      if (answer.took || (request === "submit" && !untaken)) page.version = answer.version;
       else if (!asked && request === "open" && this.openGrants(page, mail.page)) page.version = mail.page.version;
       if (!newer && content) page.delivery = { kind: "mail", content, version: mail.page.version, asks };
       else if (page.delivery?.kind === "mail" || (content?.kind === "page" && page.delivery?.kind === "removed")) page.delivery = null;
@@ -1020,9 +1028,15 @@ export class HostClient {
     // Observers see the answer together with the close it may start: a
     // settled page that is closing is still busy, never briefly idle.
     this.settled(page, result, false);
-    if (page.editSeq > page.sentSeq) this.schedule(page);
+    // A refused text goes again with the next key or barrier, not by itself.
+    if (page.editSeq > (untaken ? editSeq : page.sentSeq)) this.schedule(page);
     this.maybeClose(page);
     this.onChange();
+  }
+
+  /** The kinds of edits a request did not hand over go with the next one. */
+  private unsend(page: Page, kinds: readonly EditKind[] = []): void {
+    for (const kind of kinds) if (!page.kinds.includes(kind)) page.kinds.push(kind);
   }
 
   /** Mail without an answer for this page: observation always; text only for an
@@ -1234,10 +1248,10 @@ export class HostClient {
     kinds: readonly EditKind[] = [], dto?: PageDto, fold: Fold | null = null): Promise<Answered> {
     const id = this.nextId++;
     if (dto) this.sent(page, id, dto, fold);
-    page.phase = { kind: "sending", id, request, editSeq: page.editSeq, instance: this.instanceOf(page), clock: this.editClock };
+    page.phase = { kind: "sending", id, request, editSeq: page.editSeq, instance: this.instanceOf(page), clock: this.editClock, kinds };
     const answered = new Promise<Answered>((resolve) => page.answered.push(resolve));
     void call(id).then((refusal) => {
-      if (refusal) for (const kind of kinds) if (!page.kinds.includes(kind)) page.kinds.push(kind);
+      if (refusal) this.unsend(page, kinds);
       this.admitted(page, id, refusal);
     });
     // A clean page (a close, a discard) turns busy here: say so, or the

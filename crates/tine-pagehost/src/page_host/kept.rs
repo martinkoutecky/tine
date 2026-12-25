@@ -85,7 +85,9 @@ impl Kept {
     }
 
     /// Keep each `(page, text)` that is not kept already, a stretch of its
-    /// own. One look at the folder and one sync of it, however many.
+    /// own. One look at the folder and one sync of it, however many; also
+    /// when all are there: the Tine that wrote them may have died before its
+    /// sync.
     pub(super) fn put_all(&self, mut texts: Vec<(String, &[u8])>) -> io::Result<()> {
         let there: BTreeSet<_> = (self.list().texts.into_iter())
             .map(|kept| (kept.page, kept.text))
@@ -96,9 +98,6 @@ impl Kept {
     }
 
     fn store(&self, texts: &[(String, String, &[u8])]) -> io::Result<()> {
-        if texts.is_empty() {
-            return Ok(());
-        }
         durability::create_dir_all_with_sync(&self.dir, durability::sync_private_directory)?;
         self.alone(|| {
             for (id, page, text) in texts {
@@ -108,7 +107,12 @@ impl Kept {
                 });
                 super::production::temp(&self.entry(id)?, &body)?.publish(false)?;
             }
-            durability::sync_private_directory(&self.dir)
+            // A folder that is there may have been made by a Tine that died
+            // before it synced the one above.
+            for dir in self.dir.ancestors().take(3) {
+                durability::sync_private_directory(dir)?;
+            }
+            Ok(())
         })
     }
 

@@ -119,6 +119,13 @@ its scenario file takes the Uncertain one. The host's conformance driver already
 took that step for such a write (`conformance_step.rs`). s3.7-gitpull does not
 have this rule, `later` or the source witness yet.
 
+One difference is not in the s3.x models yet: their `recoveredGates` lets the
+linking pages of a move go at `launch` once its source's removal is cancelled,
+also while its receiver is not saved. The host keeps them behind the receiver
+(`Order::recovered_gates`). It only waits longer; the conformance driver leaves
+these pairs out of the compared order (`Driver::abstract_state`), and
+`page_host/binding_newest_order_tests.rs` checks the wait on real files.
+
 `replay/replay36.py` exports 36 semantic endpoints from actual Quint ITF tests
 (nine scenarios in four profiles). It hash-links both the model and scenarios
 to `s36-policy.json`. The new native binding tests use its base-profile

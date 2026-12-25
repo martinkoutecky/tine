@@ -10,7 +10,7 @@ import { sharedQueryResult } from "../../query/queryResultCache";
 import { doc, loadedPage, setDoc } from "../model";
 import { pageToDto, toFeedPage } from "../convert";
 import { ensurePageLoaded, installPageIdentityNavigation, reloadPageIfStillSafe, resetStore } from "../workingSet";
-import { bindHost, conflicts, markDirty, readUnsavedReport } from "./wiring";
+import { bindHost, conflicts, flushAllUnsettled, markDirty, readUnsavedReport } from "./wiring";
 import { HostClient } from "./client";
 import { settle } from "./settle";
 import { beginPageHeaderEdit, finishPageHeaderEdit } from "../edits/properties";
@@ -85,8 +85,8 @@ beforeAll(async () => {
   vi.spyOn(b, "pageClose").mockImplementation((session, id, key) => enqueue({ op: "close", session, id, key }));
   vi.spyOn(b, "pageDiscard").mockImplementation((session, id, key) => enqueue({ op: "discard", session, id, key }));
   vi.spyOn(b, "pageSaveNow").mockImplementation(async (session, keys) => { await peer.rpc({ op: "save", session, keys }); });
-  vi.spyOn(b, "pageWait").mockImplementation((session, needs) => new Promise(resolve => {
-    const start = () => { void peer.rpc<PublishedRevision[] | false | null>({ op: "wait", session, needs }).then(resolve); };
+  vi.spyOn(b, "pageWait").mockImplementation((session, needs, _bound, departure) => new Promise(resolve => {
+    const start = () => { void peer.rpc<PublishedRevision[] | false | null>({ op: "wait", session, needs, departure }).then(resolve); };
     if (holdWaits) waits.push(start); else start();
   }));
   vi.spyOn(b, "pageUnsaved").mockImplementation(session => peer.rpc({ op: "unsaved", session }));
@@ -170,6 +170,42 @@ it("a key typed before the recovered text arrives replaces neither it nor its re
   expect(toasts().filter(toast => toast.message.includes("What you typed on it is not on the page"))).toHaveLength(1);
   expect(await kept[0].throwAway()).toBe(true);
   expect((await readUnsavedReport()).kept).toEqual([]);
+}, 60_000);
+
+// REG-RECOVERED-TEXT-EARLY-KEY: the same while nothing can be kept beside the
+// recovered text (a full disk): the typed text stays in the editor.
+it("a key typed before the recovered text arrives stays in the editor while it can be kept nowhere", async () => {
+  const name = await openRecovered();
+  await peer.rpc({ op: "block_kept", blocked: true });
+  setRaw(loadedPage(name)!.roots[0], "base, k");
+  await bindHost(); await pump(1);
+  await vi.advanceTimersByTimeAsync(2000); await pump(1);
+  expect(shown(name)).toEqual(["base, k"]);
+  expect(client.isDirty(name)).toBe(true);
+  expect(toasts().filter(toast => toast.message.includes("your edits stay in the editor"))).toHaveLength(1);
+  const held = await peer.rpc<{ buffers: Record<string, { bytes: string }> }>({ op: "inspect" });
+  expect(held.buffers["pages/Foo.md"].bytes).toBe("- typed in Tine\n");
+  // Room again: the next key keeps both.
+  await peer.rpc({ op: "block_kept", blocked: false });
+  setRaw(loadedPage(name)!.roots[0], "base, key");
+  await vi.advanceTimersByTimeAsync(2000); await pump(1);
+  expect((await readUnsavedReport()).kept.map(({ text }) => text)).toEqual(["- base, key\n"]);
+  expect(toasts().filter(toast => toast.message.includes("your edits stay in the editor"))).toEqual([]);
+  expect(shown(name)).toEqual(["typed in Tine"]);
+}, 60_000);
+
+// REG-RECOVERED-PAGE-HOLDS-SWITCH: the window opened the page by itself.
+it("a recovered page in conflict that nobody touched does not hold the user in the graph", async () => {
+  const name = await openRecovered();
+  await peer.rpc({ op: "external", path: "pages/Foo.md", bytes: "- theirs\n" });
+  await bindHost(); await pump(1);
+  await vi.waitFor(async () => { await pump(1); expect(conflicts()).toEqual([name]); });
+  expect(client.isOpen(name)).toBe(true);
+  expect(await flushAllUnsettled(true)).toBeNull();
+  setRaw(loadedPage(name)!.roots[0], "typed in Tine, and now");
+  const leaving = flushAllUnsettled(true);
+  for (let n = 0; n < 8; n++) await pump(1);
+  expect(await leaving).not.toBeNull();
 }, 60_000);
 
 it("a header's removal, Undo and Redo write the exact outline through the native host", async () => {

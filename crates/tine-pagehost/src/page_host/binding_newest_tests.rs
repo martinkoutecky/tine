@@ -4,6 +4,12 @@
 use super::*;
 use crate::page_host::kept::{Kept, KeptTexts};
 
+#[path = "binding_newest_order_tests.rs"]
+mod order;
+pub(super) fn start_and_die(page: &str) {
+    order::start_and_die(page)
+}
+
 fn hold(live: &Live, phase: Phase, ms: u64) {
     live.host.driver.shared.with_state_for_tests(|state| {
         let delays = &mut state.progress.host.fs.delays;
@@ -70,6 +76,16 @@ pub(super) fn worker(live: &Live, action: &str) {
                 "NEWEST old name on disk: {:?}",
                 fs::read_to_string(live.root.join(OLD))
             );
+        }
+        // A rename cannot remove its old page yet; the user writes a page
+        // under the old name, and that cannot be saved either.
+        "newest-old-text" => {
+            live.faults(Phase::TrashMove, 10_000);
+            drop(rename(&live.host, &live.store));
+            live.until_disk(NEW, "- old\n");
+            live.faults(Phase::PageTemp, 10_000);
+            type_into(live, OLD, MINE);
+            order::recorded_alone(live, OLD);
         }
         // The disk is stuck in one step for four seconds; the user types on.
         "newest-stuck" => {
@@ -311,9 +327,10 @@ fn a_key_typed_before_the_recovered_text_arrived_replaces_nothing() {
     let live = attack::start_failing(dir);
     let (key, held) = live.open(PAGE);
     let id = live.submit(&key, "- old file\n- k", 0, None).unwrap();
-    let mail = live.answer(PAGE, id);
-    assert!(!mail.answer.unwrap().took);
-    let id = live.submit(&key, "- old file\n- key", 0, None).unwrap();
+    let answer = live.answer(PAGE, id).answer.unwrap();
+    assert!(!answer.took);
+    // Typed on: the version the host gave that text says so.
+    let id = (live.submit(&key, "- old file\n- key", answer.version, None)).unwrap();
     live.answer(PAGE, id);
     let reopened = Reopened {
         live,

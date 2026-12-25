@@ -380,7 +380,8 @@ impl Order {
     /// touch no other running order (`touches`).
     pub fn install(&mut self, gates: Option<Gates>) {
         if let Some(gates) = &gates {
-            for (dst, src) in &gates.moves {
+            let removed = |(_, src): &&(_, PageKey)| gates.versions.contains_key(src);
+            for (dst, src) in gates.moves.iter().filter(removed) {
                 // A later move back into an old source replaces that
                 // handoff; do not retain a cycle between reused keys.
                 self.release_receivers.remove(dst);
@@ -398,6 +399,16 @@ impl Order {
 
     pub fn released(&mut self, key: &str) {
         self.release_receivers.remove(key);
+    }
+
+    /// Whether an unfinished move still puts text on `key` or takes it away.
+    pub fn moving(&self, key: &str) -> bool {
+        self.gates
+            .iter()
+            .any(|g| g.open.contains(key) && (g.receiver(key) || g.source(key)))
+            || self
+                .pairs()
+                .any(|(_, p)| p.phase.unresolved() && (p.receiver == key || p.source == key))
     }
 
     /// Whether a running order still waits for `key`'s witness.
@@ -772,28 +783,36 @@ impl Order {
         changed
     }
 
-    /// Launch: the order of each adopted operation over its held pages,
-    /// with its uncancelled moves (none when every pair was cancelled).
-    /// The order covers the endpoints of those moves and the operation's
-    /// referrers, never the endpoints of a resolved or retained pair.
+    /// Launch: the order of each adopted operation over its held pages. The
+    /// pages it changes besides a move's own wait for every new page that is
+    /// still to be saved, whatever became of the old page's removal; without
+    /// such a page a cancelled move orders nothing. An old page is in the
+    /// order only while it may still be removed. None when nothing is ordered.
     pub fn recovered_gates(&self, pages: &BTreeMap<PageKey, Page>) -> Vec<Gates> {
+        let pair = |op: &PairedOp, key: &PageKey| {
+            let end = |p: &&Pair| p.receiver == *key || p.source == *key;
+            op.pairs.iter().find(end).cloned()
+        };
+        let ordered = |op: &PairedOp, key: &PageKey, linked: bool| match pair(op, key) {
+            None => true,
+            Some(p) if p.source == *key => p.phase.gated(),
+            Some(p) => p.phase.gated() || (linked && p.choice != PairChoice::ReceiverDisk),
+        };
         self.paired
             .values()
             .filter_map(|op| {
-                let gated: Vec<_> = (op.pairs.iter()).filter(|p| p.phase.gated()).collect();
-                let moves: Vec<_> = (gated.iter())
-                    .filter(|p| pages.contains_key(&p.receiver) || pages.contains_key(&p.source))
-                    .map(|p| (p.receiver.clone(), p.source.clone()))
-                    .collect();
-                let endpoint = |key: &PageKey, pairs: &[&Pair]| {
-                    pairs.iter().any(|p| &p.receiver == key || &p.source == key)
-                };
-                let all: Vec<_> = op.pairs.iter().collect();
+                let linked =
+                    (op.pages.iter()).any(|key| pages.contains_key(key) && pair(op, key).is_none());
                 let versions: BTreeMap<PageKey, u64> = (op.pages.iter())
-                    .filter(|key| endpoint(key, &gated) || !endpoint(key, &all))
+                    .filter(|key| ordered(op, key, linked))
                     .filter_map(|key| Some((key.clone(), pages.get(key)?.version)))
                     .collect();
-                (!moves.is_empty() && !versions.is_empty()).then(|| Gates::new(moves, versions))
+                let held = |key| versions.contains_key(key);
+                let moves: Vec<_> = (op.pairs.iter())
+                    .filter(|p| held(&p.receiver) || held(&p.source))
+                    .map(|p| (p.receiver.clone(), p.source.clone()))
+                    .collect();
+                (!moves.is_empty()).then(|| Gates::new(moves, versions))
             })
             .collect()
     }
@@ -968,12 +987,17 @@ impl Order {
     }
 
     /// The page whose disk bytes a Discard of `key` also reads: a running
-    /// move's source, when `key` is its unwitnessed destination.
+    /// move's source that is still to be removed, when `key` is its
+    /// unwitnessed destination.
     pub fn partner(&self, key: &str) -> Option<&PageKey> {
         self.gates
             .iter()
             .filter(|g| g.open.contains(key))
-            .find_map(|g| g.moves.iter().find(|(dst, _)| dst == key))
+            .find_map(|g| {
+                let of =
+                    |(dst, src): &&(PageKey, PageKey)| dst == key && g.versions.contains_key(src);
+                g.moves.iter().find(of)
+            })
             .map(|(_, src)| src)
     }
 

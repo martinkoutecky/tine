@@ -923,7 +923,8 @@ export type MailAnswer = {
  */
 id: number, 
 /**
- * The page version the answer leaves.
+ * The page version the answer leaves; for input set aside as a kept
+ * text, the version that text is typed on.
  */
 version: number, 
 /**

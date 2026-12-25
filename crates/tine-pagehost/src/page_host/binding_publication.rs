@@ -36,16 +36,22 @@ fn published(state: &State<ProductionIo, SystemClock>, pages: &Needs) -> Option<
 /// Whether a window leaving the graph may leave this need behind (tine#1041):
 /// a conflicted page no window is subscribed to, settled at or past the
 /// needed version, whose exact durable draft the next launch recovers, with
-/// nothing working on its key. Every part is the host's state in this step;
+/// nothing working on its key; or one still as the last start `recovered` it,
+/// which a window opens by itself to show its question. Every part is the host's state in this step;
 /// the draft part is `Host::exact_copy`, the answer the host's own stop gives
 /// for a page at risk. A need with a block witness is never left behind.
 fn left_to_its_draft(
     state: &State<ProductionIo, SystemClock>,
+    recovered: &BTreeMap<PageKey, u64>,
     (key, version, witness): &(String, u64, Option<String>),
 ) -> bool {
     let host = &state.progress.host;
+    let untouched = || {
+        let held = host.holding(key).reported().map(|(version, _)| version);
+        held.is_some() && held.as_ref() == recovered.get(key)
+    };
     witness.is_none()
-        && !host.subscriptions.contains(key)
+        && (!host.subscriptions.contains(key) || untouched())
         && (host.holding(key)).leaves_to_draft(*version, || !state.progress.draft_error_names(key))
 }
 
@@ -176,6 +182,9 @@ impl PageHost {
         let mut again = false;
         loop {
             let needs = needs.to_vec();
+            let recovered: BTreeMap<PageKey, u64> = (needs.iter())
+                .filter_map(|(key, ..)| Some((key.clone(), *self.recovered.get(key)?)))
+                .collect();
             let mut first = std::mem::take(&mut again);
             let step = move |state: &mut State<ProductionIo, SystemClock>| {
                 if state.book.session != session || !state.progress.host.alive {
@@ -186,7 +195,7 @@ impl PageHost {
                     let rest: Vec<_>;
                     let needs = if departure {
                         rest = (needs.iter())
-                            .filter(|need| !left_to_its_draft(state, need))
+                            .filter(|need| !left_to_its_draft(state, &recovered, need))
                             .cloned()
                             .collect();
                         &rest

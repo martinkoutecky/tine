@@ -344,7 +344,7 @@ impl<F: ConformanceIo> Driver<F> {
         let scan = drafts::scan(self.host.fs.draft_files(false));
         let stranded = self.host.stranded(&scan);
         let own = (scan.logical.values())
-            .filter(|r| stranded.contains(&r.wseq) || !self.host.known(r, &scan));
+            .filter(|r| stranded.contains(&r.page) || !self.host.known(r, &scan));
         own.map(|r| index(&r.page)).collect()
     }
 
@@ -518,16 +518,27 @@ impl<F: ConformanceIo> Driver<F> {
             .host
             .order
             .view()
-            .map(|(moves, versions, open)| {
-                let moves: BTreeSet<_> = moves
-                    .iter()
+            .filter_map(|(moves, versions, open)| {
+                // Declared: after a start the model lets the linking pages of
+                // a move go once its removal is cancelled. The host keeps them
+                // behind the new page: it waits more and writes nothing else.
+                let choice = |src: &str| self.host.order.source_state(src).map(|(_, c)| c);
+                let (extra, moves): (Vec<_>, Vec<_>) = moves.iter().partition(|(_, src)| {
+                    use order::PairChoice::{Lapsed, SourceDisk};
+                    !versions.contains_key(src) && matches!(choice(src), Some(SourceDisk | Lapsed))
+                });
+                let extra = |key: &str| extra.iter().any(|(dst, _)| dst == key);
+                let vers: Vec<_> = (0..self.windows.len())
+                    .map(|p| versions.get(&key(p)).filter(|_| !extra(&key(p))))
+                    .map(|v| v.map_or(NONE, |v| self.version(*v)))
+                    .collect();
+                let open: BTreeSet<_> = (open.iter().filter(|k| !extra(k)))
+                    .map(|k| index(k))
+                    .collect();
+                let moves: BTreeSet<_> = (moves.iter())
                     .map(|(dst, src)| (index(dst), index(src)))
                     .collect();
-                let vers: Vec<_> = (0..self.windows.len())
-                    .map(|p| versions.get(&key(p)).map_or(NONE, |v| self.version(*v)))
-                    .collect();
-                let open: BTreeSet<_> = open.iter().map(|k| index(k)).collect();
-                json!({"moves":moves,"vers":vers,"open":open})
+                (!moves.is_empty()).then(|| json!({"moves":moves,"vers":vers,"open":open}))
             })
             .collect();
         let pairs = self.abstract_pairs();

@@ -168,13 +168,13 @@ describe("unsaved-changes recovery (GH #540)", () => {
     const root = document.createElement("div");
     document.body.appendChild(root);
     const dispose = render(() => <UnsavedRecovery />, root);
-    const shown = () => [...root.querySelectorAll("pre")].map((pre) => pre.textContent);
-    const throwFirst = () => [...root.querySelectorAll("button")].find((b) => b.textContent === "Throw away")!.click();
+    const shown = () => [...document.body.querySelectorAll("pre")].map((pre) => pre.textContent);
+    const throwFirst = () => [...document.body.querySelectorAll("button")].find((b) => b.textContent === "Throw away")!.click();
     try {
       await vi.waitFor(() => expect(shown()).toEqual(["- first\n", "- second\n"]));
-      expect(root.textContent).toContain("kept/x.kept");
+      expect(document.body.textContent).toContain("kept/x.kept");
       throwFirst();
-      await vi.waitFor(() => expect(root.textContent).toContain("could not be thrown away yet"));
+      await vi.waitFor(() => expect(document.body.textContent).toContain("could not be thrown away yet"));
       expect(shown()).toEqual(["- first\n", "- second\n"]);
       stays = false;
       throwFirst();

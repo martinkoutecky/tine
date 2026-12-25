@@ -52,13 +52,15 @@ impl<F: HostIo> Host<F> {
     /// whose record it holds at `version`: the page is held at risk at that
     /// version, without a conflict. The records of a paired operation leave
     /// only together, so it also waits while its record is the only one of
-    /// text the file does not have: in a conflict, and until a newer record.
+    /// text the file does not have: in a conflict, and until a newer record;
+    /// and while that newer record is not the page as it is: a start judges
+    /// it by this operation (`Host::stranded`).
     pub(super) fn owes(&self, name: &str, key: &str, version: u64) -> bool {
         let Some(page) = self.pages.get(key).filter(|p| p.risk) else {
             return false;
         };
         if self.order.paired(name).is_some() {
-            return (self.durable.get(key)).is_some_and(|r| r.version == version);
+            return (self.durable.get(key)).is_some_and(|r| r.version == version || !r.holds(page));
         }
         !page.conflict && page.version == version
     }

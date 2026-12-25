@@ -14,7 +14,8 @@ export interface SettleOptions {
   witness?: string;
   /** The window is leaving this graph for another (tine#1041): the host's wait
    * is `departure`, which also passes a page no window has worked on whose exact draft
-   * the next launch recovers. Everything else is the same barrier. */
+   * the next launch recovers. The host's yes covers that page's conflict too:
+   * a window opens a recovered page by itself. Everything else is the same barrier. */
   departure?: boolean;
 }
 
@@ -122,7 +123,8 @@ function quiescent(
   const covered = (key: string, version: number) => (proven.get(key) ?? -1) >= version;
   return (scope === "all" ? client.editClock === start.clock
     : client.editSeqs(names).every((seq, i) => seq === start.edits[i]))
-    && names.every((name) => !client.busy(name) && !(options.noConflict && client.conflicted(name)))
+    && names.every((name) => !client.busy(name)
+      && !(options.noConflict && client.conflicted(name) && !(options.departure && proven.has(client.keyOf(name) ?? ""))))
     && client.needs(names).every((need) => covered(need.key, need.version))
     && after.every((owed) => covered(owed.key, owed.version))
     && (!options.assets || (client.assets.pending().length === 0 && client.assets.started() === start.assets));

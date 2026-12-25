@@ -1905,20 +1905,24 @@ keeps the page while the notice stands.
 A wait asked with `departure` (the window is leaving this graph for another)
 first sets aside each need the host may leave to its draft: a settled
 conflicted page at or past the needed version, asked without a block witness,
-that no window is subscribed to, with nothing working on its key, no draft
+that no window is subscribed to, or that is still as the last start recovered it
+(a window opens such a page by itself, to show its text), with nothing working
+on its key, no draft
 vehicle of it still owed to the launch census, no surfaced draft error naming
 it, and a durable draft that is exactly its text, base and version
 (`Host::exact_copy`, the answer the host's own stop gives for a page at risk).
 A window subscribes with `page_open`, which it sends when it first works on
 the page: a block of it enters editing, a command changes it without an
 editor (a task checkbox, a block id stamped for a copied reference, a move
-that names it as an endpoint), the page is created, or the pages a window
-has loaded are re-read after an explicit draft recovery. A page that is only
+that names it as an endpoint), the page is created, the pages a window
+has loaded are re-read after an explicit draft recovery, or the page has text
+recovered at a start. Any other page that is only
 displayed is not subscribed. The subscription outlives that work while the
 host owes the window a save (the window-close rule below), so a conflicted
 page holds the switch from the moment a window first works on it until the
 conflict is resolved. The
-returned revisions say nothing about a key set aside; its draft stays on disk
+returned revisions say nothing about a key set aside, and the window's own check
+for conflicts passes the pages this answer covers; the draft stays on disk
 and the next launch of the graph recovers and reports it. Only a switch to
 another graph asks with `departure`: a refresh of the same graph, restore,
 print, rename, window close and quit keep the full answer. What the departure
@@ -2048,19 +2052,27 @@ question. One function answers it, at a start (`page_host/newest.rs`):
 | is not there | the text becomes a **kept text**, and the page does not come back |
 
 - *While Tine runs* a page whose file is deleted elsewhere is treated as in the
-  last row: its unsaved text is kept, and the page follows the deletion.
+  last row: its unsaved text is kept, the page follows the deletion, and no
+  rename waits for it any more. A page whose own rename or block move is not
+  done is asked about instead, since the answer decides that too.
 - *A text typed on an older version* than the host holds (a key pressed before a
   recovered text reached the window) replaces neither the held text nor its
   record while the file does not have it. It is kept beside it, and the page is
-  asked about. When it cannot be kept, the host refuses it and the window still
-  has it.
+  asked about. The answer gives the kept text a version of its own; only what is
+  typed on from it goes on that version and replaces it. A text the user made in
+  the conflict review never does. When it cannot be kept, the host refuses it:
+  in the window it is unsent input again, nothing is shown over it, and the next
+  key or a flush sends it once more.
 - *A block move cut off by a crash* is asked about on the receiving page, unless
   the page the blocks came from has let them go, in its file or in a newer record.
 - *A rename cut off by a crash* removes the old page only while it is the very
   file the rename saw. Another text there ends the removal, the same text in
   another file asks. When the new page is gone although the old page is no longer
   the file the rename saw, the new page had been saved: its text is kept. The
-  other pages such a rename would change (its links) are asked about.
+  other pages such a rename would change (its links) are asked about. While the
+  new page is still to be saved, those pages wait for it, also when the removal
+  of the old page has ended and also after they were recorded again: no file
+  gets a link to a page the user has not decided about.
 - *What a start could not know* it does not learn later: the base stays unknown
   when the file changes again, and a later deletion of the file keeps the text.
 - *A host without the graph's owner lock* knows of no record that it is the
@@ -2090,8 +2102,10 @@ its kept texts along, beside those of its new place
 (`src-tauri/src/root_identity.rs`), and a folder with a kept text counts as user
 data (`migrate_identifier.rs`). A host without the graph's owner lock keeps
 nothing, since the text can be the one another Tine is about to save. In
-ordinary typing nothing is written there. Unit cost: one file written, with two
-flushes, per text that lost its page.
+ordinary typing nothing is written there. A start flushes the entries' folder and
+the two above it before a record goes, also when the entry was there already: the
+Tine that wrote it may have died before its flush. Unit cost: one file written,
+with four flushes (the file and these folders), per text that lost its page.
 
 So no save and no input waits for a record to be removed, or for one that cannot
 be made. For a page with a file, while its newest record holds another text than
@@ -2127,7 +2141,8 @@ writable the text is in the window only. Proof `page_host/binding_crash_tests.rs
 `a_refused_move_is_answered_once_and_drops_no_later_input`;
 `page_host/binding_attack_tests.rs`
 `a_page_with_a_record_still_saves_when_records_cannot_be_written`;
-`page_host/binding_newest_tests.rs`; `src/document/host/nativeConformance.test.ts`;
+`page_host/binding_newest_tests.rs`; `page_host/binding_newest_order_tests.rs`;
+`src/document/host/nativeConformance.test.ts`;
 the state models `docs/storage-model/quint/newest-text.qnt` (one page) and
 `newest-text-pairs.qnt` (renames and block moves).
 

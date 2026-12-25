@@ -12,7 +12,8 @@ use super::*;
 
 /// The text of a page's window that was put among the kept texts: typed on
 /// version `version`, as stretch `id`. What the window types on from it
-/// replaces it there.
+/// replaces it there: only that text is sent on the same version, since a
+/// text set aside gets a version of its own.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Aside {
     pub(super) version: u64,
@@ -71,7 +72,8 @@ impl<F: HostIo> Host<F> {
 
     /// The renames whose old page is not removed after all, as (operation,
     /// old page's record index): it holds another text than the rename saw,
-    /// or the new page is gone though it had been saved.
+    /// it is gone with newer text of its own, or the new page is gone though
+    /// it had been saved.
     pub(super) fn lapsed(&mut self, scan: &drafts::Scan) -> Vec<(String, u32)> {
         let mut lapsed = vec![];
         for (name, pairs) in &scan.pairs {
@@ -82,7 +84,8 @@ impl<F: HostIo> Host<F> {
                 let changed = !self.stands(old)
                     && (self.fs.read_page(&old.page))
                         .is_ok_and(|text| text.is_some() && old.base != Base::Known(text));
-                if changed || self.gone(new, scan) {
+                let typed = scan.logical.get(&old.page).unwrap_or(old);
+                if changed || self.gone(typed, scan) || self.gone(new, scan) {
                     lapsed.push((name.clone(), source));
                 }
             }
@@ -100,7 +103,7 @@ impl<F: HostIo> Host<F> {
             }
             (self.storage_diag.drafts_recovered).fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             self.version = self.next_version();
-            let base = self.recovered_base(record, scan, stranded.contains(&record.wseq));
+            let base = self.recovered_base(record, scan, stranded.contains(key));
             let page = Page {
                 buf: record.bytes.clone(),
                 base,
@@ -143,10 +146,11 @@ impl<F: HostIo> Host<F> {
         gone.into_iter().map(|(key, _)| key).collect()
     }
 
-    /// The records (by write sequence) of the pages a rename that is not made
-    /// would change besides its own: a new page of it is gone, or was never
-    /// saved and is not to be.
-    pub(super) fn stranded(&self, scan: &drafts::Scan) -> BTreeSet<u64> {
+    /// The pages that a rename which is not made would still change besides
+    /// its own: a new page of it is gone, or was never saved and is not to be.
+    /// A page's own later record counts while it stands on the same text as
+    /// the rename's: the change has not reached the file.
+    pub(super) fn stranded(&self, scan: &drafts::Scan) -> BTreeSet<PageKey> {
         let mut stranded = BTreeSet::new();
         for (name, pairs) in &scan.pairs {
             let records = &scan.files[name];
@@ -157,7 +161,8 @@ impl<F: HostIo> Host<F> {
             if pairs.iter().any(gone) {
                 let ends: BTreeSet<u32> = pairs.iter().flat_map(|&(a, b)| [a, b]).collect();
                 let others = (0..).zip(records).filter(|(at, _)| !ends.contains(at));
-                stranded.extend(others.map(|(_, record)| record.wseq));
+                let waits = others.filter(|(_, r)| scan.logical[&r.page].base == r.base);
+                stranded.extend(waits.map(|(_, record)| record.page.clone()));
             }
         }
         stranded
@@ -188,15 +193,16 @@ impl<F: HostIo> Host<F> {
     }
 
     /// `key`'s file was deleted elsewhere while its page held text of its
-    /// own: that text is kept, and the page has no file any more. False when
-    /// there is no such text, or it could not be kept: then both stay in
-    /// conflict.
+    /// own: that text is kept, the page has no file any more, and no
+    /// operation waits for it. False when there is no such text, or it could
+    /// not be kept, or a rename still moves text into or out of the page and
+    /// the answer decides that too: then both stay in conflict.
     pub(super) fn deleted_elsewhere(&mut self, key: &str) -> bool {
         let page = &self.pages[key];
         let Some(text) = page.buf.clone().filter(|_| !page.clean()) else {
             return false;
         };
-        if page.base == Base::Known(None) {
+        if page.base == Base::Known(None) || self.order.moving(key) {
             return false;
         }
         #[cfg(test)]
@@ -210,14 +216,41 @@ impl<F: HostIo> Host<F> {
         self.aside.insert(key.into(), Aside { version, id });
         self.version = self.next_version();
         self.set_page(key, Some(Self::initial_page(None, self.version)));
+        self.order.discarded(key);
+        true
+    }
+
+    /// Whether `request`'s text was set aside: it is answered with the version
+    /// that text has now, or refused when it could not be kept.
+    pub(super) fn answers_aside(
+        &mut self,
+        request: &Request,
+        bytes: &Text,
+        version: u64,
+        reviewed: bool,
+    ) -> bool {
+        let key = &request.page;
+        match self.set_aside(key, bytes, version, reviewed) {
+            None => return false,
+            Some(Some(version)) => self.answer_at(request, key, false, version),
+            Some(None) => self.refused(request, key, Refusal::DraftFailed),
+        }
         true
     }
 
     /// A text typed on an older version of `key` never replaces a text the
     /// host holds and the file does not have, nor that text's record: it is
     /// kept beside it, and the user is asked about the page. None when
-    /// nothing is replaced; else whether the text is kept.
-    pub(super) fn set_aside(&mut self, key: &str, bytes: &Text, version: u64) -> Option<bool> {
+    /// nothing is replaced; else the version of the text kept, on which the
+    /// window types on, or None when it could not be kept. A `reviewed` text
+    /// is typed on from none.
+    fn set_aside(
+        &mut self,
+        key: &str,
+        bytes: &Text,
+        version: u64,
+        reviewed: bool,
+    ) -> Option<Option<u64>> {
         #[cfg(test)]
         if self.test.no_kept_texts {
             return None;
@@ -229,15 +262,18 @@ impl<F: HostIo> Host<F> {
             .clone();
         let text = bytes.as_ref().filter(|_| page.buf != *bytes)?;
         let from = (self.aside.get(key))
-            .filter(|aside| aside.version == version)
-            .map(|aside| aside.id.clone());
+            .filter(|aside| aside.version == version && !reviewed)
+            .cloned();
         let holds = !page.clean() && page.buf.is_some();
         if from.is_none() && !holds {
             return None;
         }
-        let Some(id) = self.fs.keep(from.as_deref(), key, text) else {
-            return Some(false);
+        let of = from.as_ref().map(|aside| aside.id.as_str());
+        let Some(id) = self.fs.keep(of, key, text) else {
+            return Some(None);
         };
+        let version = from.map_or_else(|| self.next_version(), |aside| aside.version);
+        self.version = self.version.max(version);
         self.aside.insert(key.into(), Aside { version, id });
         if holds {
             page.base = Base::Unknown;
@@ -245,6 +281,6 @@ impl<F: HostIo> Host<F> {
             page.hold();
             self.set_page(key, Some(page));
         }
-        Some(true)
+        Some(Some(version))
     }
 }

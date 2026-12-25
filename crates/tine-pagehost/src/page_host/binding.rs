@@ -227,7 +227,8 @@ pub enum AnswerOutcome {
 pub struct MailAnswer {
     /// The request id answered.
     pub id: u64,
-    /// The page version the answer leaves.
+    /// The page version the answer leaves; for input set aside as a kept
+    /// text, the version that text is typed on.
     pub version: u64,
     /// The request's input became the buffer.
     pub took: bool,

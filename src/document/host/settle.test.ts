@@ -222,6 +222,26 @@ describe("a departure barrier (tine#1041)", () => {
     expect(await settle(ctx.client, "all")).toBe(true);
     expect(ctx.host.last("wait").departure).toBe(false);
   });
+
+  it("leaves a conflicted page the host lets go of, and only that one", async () => {
+    const ctx = await healthy();
+    ctx.client.acquire("P");
+    await tick();
+    const { version } = ctx.client.needs(["P"])[0] ?? { version: 101 };
+    ctx.client.receive(mail(7, "pages/P.md", mailPage(version, { kind: "unchanged" }, { conflict: true, risk: true })));
+    expect(ctx.client.conflicted("P")).toBe(true);
+    const leave = (departure: boolean) => settle(ctx.client, "all", { noConflict: true, departure });
+    // The host names no debt for it, so it said nothing about it.
+    expect(await leave(true)).toBe(false);
+    const owed = [{ key: "pages/P.md", version }];
+    ctx.host.owedPages = owed;
+    expect(await leave(true)).toBe(true);
+    ctx.host.owedPages = owed;
+    expect(await leave(false)).toBe(false);
+    ctx.host.owedPages = owed;
+    ctx.host.onWait = () => false;
+    expect(await leave(true)).toBe(false);
+  });
 });
 
 describe("publication results are the session's (REVIEW-3b-P1 F1)", () => {

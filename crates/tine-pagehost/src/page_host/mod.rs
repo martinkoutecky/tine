@@ -951,10 +951,14 @@ impl<F: HostIo> Host<F> {
     }
 
     fn answer(&mut self, request: &Request, key: &str, took: bool) {
+        let version = self.pages.get(key).map_or(0, |p| p.version);
+        self.answer_at(request, key, took, version);
+    }
+
+    fn answer_at(&mut self, request: &Request, key: &str, took: bool, version: u64) {
         if request.generation != self.generation {
             return;
         }
-        let version = self.pages.get(key).map_or(0, |p| p.version);
         let answer = Answer {
             id: request.id,
             generation: request.generation,
@@ -1129,12 +1133,7 @@ impl<F: HostIo> Host<F> {
                     self.finish_request(request);
                     return Disposition::Refused;
                 };
-                if let Some(kept) = self.set_aside(key, bytes, *version) {
-                    if kept {
-                        self.answer(request, key, false);
-                    } else {
-                        self.refused(request, key, Refusal::DraftFailed);
-                    }
+                if self.answers_aside(request, bytes, *version, resolve.is_some()) {
                     self.finish_request(request);
                     return Disposition::Applied;
                 }

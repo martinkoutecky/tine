@@ -243,10 +243,13 @@ fn command(
                     )
                 })
                 .collect();
-            match run
-                .host
-                .wait_published(session, &needs, Duration::from_millis(50))
-            {
+            let bound = Duration::from_millis(50);
+            let answer = if arg["departure"] == json!(true) {
+                run.host.wait_departure(session, &needs, bound)
+            } else {
+                run.host.wait_published(session, &needs, bound)
+            };
+            match answer {
                 (PageOperation::Applied, revisions, _) => json!(revisions),
                 (PageOperation::Refused, _, stuck) if stuck.is_empty() => json!(false),
                 (PageOperation::Refused, _, stuck) => json!({ "refused": stuck }),
@@ -258,6 +261,15 @@ fn command(
             .map(|(key, version)| json!({"key":key,"version":version}))
             .collect::<Vec<_>>())),
         "unsaved" => json!(run.host.unsaved(session, Duration::from_secs(5))),
+        // Nothing can be kept, or it can again.
+        "block_kept" => {
+            if arg["blocked"] == json!(true) {
+                run.cannot_keep();
+            } else {
+                fs::remove_file(run.app().join("kept")).unwrap();
+            }
+            Value::Null
+        }
         "kept" => json!(run.host.kept()),
         "throw_away" => json!(run
             .host
