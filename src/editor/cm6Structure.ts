@@ -2,7 +2,7 @@ import { EditorSelection } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import type { OutlineScope, PendingEdit } from "../document";
 import { editingId, type EditorSelection as CaretSelection } from "../document";
-import { isPermittedTabGesture, isTabLikeEvent, rowPosition, selectAtPosition, type EditorNavigationKey, type FoldView, type RowHost, type SheetCellCtx } from "../actions";
+import { rowPosition, selectAtPosition, type EditorNavigationKey, type FoldView, type RowHost, type SheetCellCtx } from "../actions";
 import { editorCommandTable } from "./editorCommands";
 import { BUILTIN_HIDE, SHEET_CELL_HIDE, type Edit } from "../text";
 import { cellHost } from "./hosts";
@@ -119,7 +119,6 @@ export function cm6Structure(ctx: StructureContext) {
   };
   const keydown = (e: EditorNavigationKey, v: EditorView) => {
     if (!ctx.current()) return false;
-    if (isTabLikeEvent(e) && !isPermittedTabGesture(e)) return false;
     const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
     const s = v.state.selection.main;
     if (e.key === "Enter" || e.key === "Backspace" || e.key === "Delete") {

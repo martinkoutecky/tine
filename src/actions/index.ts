@@ -47,7 +47,7 @@
  * Which command a key names: `installBindings(commands, overrides)` builds the one ranked binding table;
  * `commandFor(e, ctx)` and `editorCommandFor(e)` resolve a single chord against it,
  * `eventToBindingString` names an event as a binding, `shortcutBindingsConflict` compares two bindings, and
- * `isTabLikeEvent`, `isPermittedTabGesture` and `isWebviewReloadChord` classify an event.
+ * `isPermittedTabGesture` says whether an event is a bare Tab; `editorKey(e)` reads a key once for a block editor.
  * `textFieldOf(target)` finds a form field or editing host in O(DOM depth); `hasTextCaret(target)`
  * checks for a text caret at the target, with an O(DOM depth) attribute fallback.
  *
@@ -66,8 +66,8 @@ export { cycleSelectionTasks, indentSelection, outdentSelection, deleteSelection
 export { cellSel, replaceCellSelection, type CellSel, type ColSeamSel, type RangeSel, type RowSeamSel, type SheetCellCtx, type SheetPoint, type SheetSel } from "./cellSelection";
 export { cellOwner, cellIsSelected, cellIsInLegacyRange, cellIsInRange } from "./cellSelection";
 export { sheetSurfaceKey, querySurfaceKey, editingInSheet, enclosingSheetSurface } from "./cellSelection";
-export { commandFor, editorCommandFor, eventToBindingString, shortcutBindingsConflict, isTabLikeEvent,
-  isPermittedTabGesture, isWebviewReloadChord, setKeybindingsSuspended, textFieldOf, hasTextCaret } from "./keys";
+export { commandFor, editorCommandFor, eventToBindingString, shortcutBindingsConflict,
+  isPermittedTabGesture, setKeybindingsSuspended, textFieldOf, hasTextCaret } from "./keys";
 export { movedPastOutlinePress, primaryPress, sheetControlAt, sidebarControlAt, takeBulletPress, takeTextPress } from "./press";
 export { bindLiveOutlineSelection, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, registerOutlineBlankZone } from "./outlinePress";
 export { installMiddleClickPasteGuard } from "./middleClickPaste";

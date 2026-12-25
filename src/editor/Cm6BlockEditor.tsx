@@ -25,7 +25,7 @@ import { captureKeyIntent } from "./captureKeys";
 import { cm6CommandHandlers } from "./cm6Commands";
 import { EditorCellContext, cellHost, commentHost } from "./hosts";
 import { structuralWriters } from "./keyIntent";
-import { isPermittedTabGesture, isWebviewReloadChord, takeTextPress, editorKey, registerFocusedEditorCommandBridge } from "../actions";
+import { takeTextPress, editorKey, registerFocusedEditorCommandBridge } from "../actions";
 import { imeOwnsKey } from "../base/shortcutKey";
 import { cm6SheetKeys } from "./cm6SheetKeys";
 import { editorClipboard } from "./editorClipboard";
@@ -475,13 +475,11 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
       // Global capture (including transient/suspension ownership) runs first.
       // Tab and native reload chords are pre-cancelled there while their bound
       // editor commands still own dispatch. Transients stop propagation upstream.
-      const preCancelled = event.defaultPrevented && !isPermittedTabGesture(event);
-      if (preCancelled && !isWebviewReloadChord(event)) return;
-      const { original, navigation, command: id } = editorKey(event);
-      if (preCancelled && !id) return;
+      const { original, navigation, command: id, tab, reload } = editorKey(event);
+      if (event.defaultPrevented && tab !== "bare" && !(reload && id)) return;
       // Run before CM's target handler: desktop WebKit suppresses its keymaps
       // just after compositionend, including an already committed plain Enter.
-      if (completion.keydown(navigation)) {
+      if (completion.keydown(navigation, tab === "bare")) {
         event.preventDefault(); event.stopImmediatePropagation(); return;
       }
       if (commentKey(original, props.id, () => view!.dispatch(view!.state.replaceSelection("\n"), { userEvent: "input" }), () => { commit(view!.state.doc.toString()); endEdit("page-navigation"); })) {
@@ -507,7 +505,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
       let handled: boolean;
       try {
         handled = !!cellHost().runGridOutline(cell, () => leave || clipboard.keydown(original) || sheet?.keydown(navigation, view!, id)
-          || id && command(id) || formatting.keydown(original, id) || structure.keydown(navigation, view!));
+          || id && command(id) || formatting.keydown(original, id) || tab !== "modified" && structure.keydown(navigation, view!));
       } catch (error) {
         // A command that threw (a refused commit, a parser trap before the kernel answered) still
         // owns its key: CodeMirror's own binding would put the Enter or Tab into the text, and the

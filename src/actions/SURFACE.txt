@@ -89,8 +89,6 @@ installMiddleClickPasteGuard  # why: guard paste after a middle press outside th
 isLongPressContextMenu  # why: distinguish synthetic long-press contextmenu events; batch-unit-wrender-home
 isPermittedTabGesture  # why: a bare Tab the editors own; moved from src/keybindings.ts; batch-crate-wactions-3
 isSelected
-isTabLikeEvent  # why: a Tab press by key or code; moved from src/keybindings.ts; batch-crate-wactions-3
-isWebviewReloadChord  # why: the webview's reload chords, which the dispatcher and the editor consume; moved from src/keybindings.ts; batch-crate-wactions-3
 mergeSelection
 moveSelection
 moveSelectionItems
