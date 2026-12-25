@@ -2,7 +2,7 @@ import { msg } from "../i18n";
 import { batch, createRoot } from "solid-js";
 import { createStore } from "solid-js/store";
 import { pushToast } from "../toasts";
-import { prevVisible, nextVisible, blockIsGridView, withUndoUnit, blockPageReadOnly, node as docNode, endEdit, prepareEditEntry, startEditing, caretRequest } from "../document";
+import { prevVisible, nextVisible, blockIsGridView, withUndoUnit, blockPageReadOnly, node as docNode, endEdit, prepareEditEntry, startEditing } from "../document";
 import { cellOwner, cellSel, clearCellSelection, enclosingSheetSurface, replaceCellSelection, selectBlock, selectCells, type CellSel, type ColSeamSel, type RangeSel, type RowSeamSel, type SheetCellCtx, type SheetPoint, type SheetSel } from "../actions";
 import { shortcutKey } from "../base/shortcutKey";
 import { clearOnBindingInvalidated } from "../binding";
@@ -762,20 +762,7 @@ export function handleSheetPasteEvent(e: ClipboardEvent): boolean {
   return !!next;
 }
 
-/** A key of an edit whose editor is not there yet: it types, takes back or ends the edit; no other key acts. */
-function waitingKey(e: KeyboardEvent, waiting: NonNullable<ReturnType<typeof caretRequest>>["waiting"]): void {
-  const intent = decodeNavIntent(e);
-  if (intent?.kind === "overtype") waiting.text += intent.char;
-  else if (intent?.kind === "dismiss") endEdit("select-block");
-  else if (intent?.kind === "remove" && intent.side === "before") waiting.text = waiting.text.replace(/.$/su, "");
-}
-
 export function handleCellSelectionKey(e: KeyboardEvent): boolean {
-  const waiting = cellSel() && caretRequest()?.waiting;
-  if (waiting && !waiting.taken) {
-    waitingKey(e, waiting);
-    return true;
-  }
   const sel = drawnSelection();
   if (!sel) return false;
   const mod = e.ctrlKey || e.metaKey;

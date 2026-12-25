@@ -1,19 +1,18 @@
 import { blockNow, pageNow } from "../tests/shownNow.test.support";
-import { maybeEditorIn, editorsIn } from "../tests/editorDriver";
+import { maybeEditorIn, editorsIn, focusedEditor } from "../tests/editorDriver";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { initCm6EditorSetting, setCm6EditorEnabled } from "../editor/cm6Setting";
 import { preloadCm6Editor } from "../editor/EditorGate";
 import { Block } from "../render/BlockView";
-import { resetStore, setRaw, undo } from "../document";
+import { resetStore, undo } from "../document";
 import { doc, setDoc } from "../document/model";
-import { endEdit } from "../document/editorController";
+import { endEdit, startEditing } from "../document/editorController";
 import { installKeybindings } from "../actions/keybindings";
 import { current as currentRouter } from "../navigation";
 import { cellSel } from "../actions";
 import { initParser } from "../text/parse";
-import { deleteRow } from "./mutations";
 import { cellForBlockId, colSeamSel, resetCellSelectionForTests, rowSeamSel, setCellSel } from "./selection";
 
 beforeAll(async () => {
@@ -36,28 +35,32 @@ afterEach(async () => {
 const node = (id: string, raw: string, parent: string | null, children: string[] = []) =>
   ({ id, raw, collapsed: false, parent, page: "Sheet", children, ...blockNow() });
 
-function show(nested = false): HTMLElement {
+function show(shortcuts: Record<string, string> = {}, view = "grid"): HTMLElement {
+  const table = view === "table";
   setDoc({
     byId: {
-      sheet: node("sheet", "Grid\ntine.view:: grid", null, ["r1"]),
-      r1: node("r1", "", "sheet", ["c1", "c2"]),
-      c1: node("c1", "Alpha", "r1", nested ? ["n1"] : []),
-      c2: node("c2", "Beta", "r1"),
-      ...(nested ? { n1: node("n1", "Child", "c1") } : {}),
+      sheet: node("sheet", `Grid\ntine.view:: ${view}`, null, table ? ["r1", "r2"] : ["r1"]),
+      r1: node("r1", table ? "One" : "", "sheet", table ? ["n1"] : ["c1", "c2"]),
+      ...(table
+        ? { n1: node("n1", "Child", "r1"), r2: node("r2", "Two", "sheet") }
+        : { c1: node("c1", "Alpha", "r1"), c2: node("c2", "Beta", "r1") }),
     },
     pages: [{ name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots: ["sheet"], format: "md", readOnly: false, guide: false, ...pageNow() }],
     feed: ["Sheet"],
     loaded: true,
   });
   const root = document.body.appendChild(document.createElement("div"));
-  dispose.push(installKeybindings(), render(() => <Block id="sheet" />, root));
+  dispose.push(installKeybindings(shortcuts), render(() => <Block id="sheet" />, root));
   return root;
 }
 
 const select = () => setCellSel(cellForBlockId("c1", "main"));
-/** A key as the window gets it: on the focused element, or the page when nothing has focus. */
-const press = (key: string) => (document.activeElement ?? document.body)
-  .dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+/** A key as the window gets it: in the focused editor, which types what nobody else took, else on the page. */
+function press(key: string, init: KeyboardEventInit = {}): void {
+  const editor = focusedEditor();
+  if (!editor) document.body.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init }));
+  else if (!editor.keydown({ key, ...init }).defaultPrevented && key.length === 1 && !init.ctrlKey) editor.type(key);
+}
 const tick = () => new Promise(resolve => setTimeout(resolve, 0));
 
 /** Holds back the stored editor choice, as a slow start does; the returned call lets it land. */
@@ -73,8 +76,8 @@ function holdEditorChoice(cm6: boolean): () => Promise<void> {
   };
 }
 
-describe.each([["textarea", false], ["cm6", true]] as const)("typing over a selected cell, %s editor arriving late", (kind, cm6) => {
-  async function typeLate(root: HTMLElement, target: () => void, ...keys: string[]) {
+describe.each([["textarea", false], ["cm6", true]] as const)("typing over a selected cell, %s editor, choice still being read", (kind, cm6) => {
+  async function typeEarly(target: () => void, ...keys: string[]) {
     const arrive = holdEditorChoice(cm6);
     await tick();
     target();
@@ -82,92 +85,22 @@ describe.each([["textarea", false], ["cm6", true]] as const)("typing over a sele
       press(key);
       await new Promise(resolve => setTimeout(resolve, 40)); // long past any one frame
     }
-    expect(maybeEditorIn(root)).toBeNull();
-    await arrive();
+    return arrive;
   }
-  function expectCell(root: HTMLElement, id: string, text: string) {
+  function expectCell(root: HTMLElement, id: string, text: string, caret = text.length) {
     expect(editorsIn(root).map(editor => [editor.kind, editor.value(), editor.selection()]))
-      .toEqual([[kind, text, [text.length, text.length]]]);
+      .toEqual([[kind, text, [caret, caret]]]);
     expect(doc.byId[id].raw).toBe(text);
   }
 
   it("keeps every letter typed over a cell, and one Undo restores it", async () => {
     const root = show();
-    await typeLate(root, select, "a", "b", "c");
+    const arrive = await typeEarly(select, "a", "b", "c");
+    expectCell(root, "c1", "abc");
+    await arrive();
     expectCell(root, "c1", "abc");
     expect(undo()).toBe(true);
     expect(doc.byId.c1.raw).toBe("Alpha");
-  });
-
-  it("keeps the letters when Enter comes before the editor", async () => {
-    const root = show();
-    await typeLate(root, select, "a", "b", "Enter");
-    expectCell(root, "c1", "ab");
-  });
-
-  it("adds to the cell's text what is typed after Enter and before the editor", async () => {
-    const root = show();
-    await typeLate(root, select, "Enter", "x");
-    expectCell(root, "c1", "Alphax");
-  });
-
-  it("gives Backspace to the waiting letters and leaves the other keys without effect", async () => {
-    const root = show();
-    await typeLate(root, select, "a", "b", "x", "Backspace", "Delete", "Tab", "ArrowDown", "c");
-    expectCell(root, "c1", "abc");
-    expect(undo()).toBe(true);
-    expect(doc.byId.c1.raw).toBe("Alpha");
-  });
-
-  it("empties the cell when the letter typed over it is taken back", async () => {
-    const root = show();
-    await typeLate(root, select, "a", "Backspace");
-    expectCell(root, "c1", "");
-  });
-
-  it("runs neither Undo nor Back while the editor is on its way", async () => {
-    const root = show();
-    setRaw("c2", "Changed");
-    const back = vi.spyOn(currentRouter(), "goBack");
-    const arrive = holdEditorChoice(cm6);
-    await tick();
-    select();
-    press("a");
-    for (const init of [{ key: "z", code: "KeyZ", ctrlKey: true }, { key: "ArrowLeft", code: "ArrowLeft", altKey: true }])
-      document.body.dispatchEvent(new KeyboardEvent("keydown", { ...init, bubbles: true, cancelable: true }));
-    await arrive();
-    expect(back).not.toHaveBeenCalled();
-    expectCell(root, "c1", "a");
-    expect(doc.byId.c2.raw).toBe("Changed");
-  });
-
-  it("gives the waiting letters to no later request for the same block", async () => {
-    const root = show();
-    const arrive = holdEditorChoice(cm6);
-    await tick();
-    const other = document.body.appendChild(document.createElement("div"));
-    dispose.push(render(() => <Block id="c1" />, other));
-    select();
-    press("a");
-    const text = [...other.querySelectorAll<HTMLElement>("*")].find(el => !el.children.length && el.textContent === "Alpha")!;
-    for (const type of ["mousedown", "mouseup", "click"])
-      text.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 }));
-    await arrive();
-    expectCell(other, "c1", "Alpha");
-    expect(maybeEditorIn(root)).toBeNull();
-  });
-
-  it("types into the nested block that was pressed, not over its cell", async () => {
-    const root = show(true);
-    const arrive = holdEditorChoice(cm6);
-    await tick();
-    const text = [...root.querySelectorAll<HTMLElement>("*")].find(el => !el.children.length && el.textContent === "Child")!;
-    for (const type of ["mousedown", "mouseup", "click"])
-      text.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 }));
-    press("x");
-    await arrive();
-    expect(doc.byId.c1.raw).toBe("Alpha");
-    expectCell(root, "n1", "Childx");
   });
 
   it.each([
@@ -176,10 +109,77 @@ describe.each([["textarea", false], ["cm6", true]] as const)("typing over a sele
   ] as const)("keeps every letter typed on a %s seam", async (_seam, target) => {
     const root = show();
     const before = new Set(["sheet", "r1", "c1", "c2"]);
-    await typeLate(root, target, "a", "b", "c");
+    const arrive = await typeEarly(target, "a", "b", "c");
     const written = Object.values(doc.byId).filter(n => !before.has(n.id) && n.raw === "abc");
     expect(written).toHaveLength(1);
     expectCell(root, written[0].id, "abc");
+    await arrive();
+  });
+
+  it("writes a typed letter nowhere when another request starts before an editor takes it", async () => {
+    const arrive = holdEditorChoice(cm6);
+    await tick();
+    show();
+    const root = document.body.appendChild(document.createElement("div"));
+    dispose.push(render(() => <Block id="c1" />, root));
+    startEditing("c1", 0);
+    await tick();
+    // An editor already mounted takes a request a moment later; a newer request or the end comes first.
+    startEditing("c1", { typed: "z" });
+    startEditing("c1", 0);
+    await tick();
+    expectCell(root, "c1", "Alpha", 0);
+    startEditing("c1", { typed: "z" });
+    endEdit("graph-switch");
+    await tick();
+    startEditing("c1", 0);
+    await tick();
+    expectCell(root, "c1", "Alpha", 0);
+    await arrive();
+  });
+
+  it("runs a Back shortcut saved as Backspace and leaves the cell alone", async () => {
+    const root = show({ "go/backward": "backspace" });
+    const back = vi.spyOn(currentRouter(), "goBack");
+    select();
+    press("Backspace");
+    await tick();
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(doc.byId.c1.raw).toBe("Alpha");
+    expect(maybeEditorIn(root)).toBeNull();
+  });
+
+  it("keeps no keys for a grid folded away right after typing over its cell", async () => {
+    const root = show();
+    const arrive = await typeEarly(select, "a");
+    const fold = () => root.querySelector<HTMLElement>(".collapse-toggle.has-children")!.click();
+    fold();
+    await tick();
+    expect(maybeEditorIn(root)).toBeNull();
+    const back = vi.spyOn(currentRouter(), "goBack");
+    press("b");
+    expect(cellSel()).toBeNull();
+    press("ArrowLeft", { code: "ArrowLeft", altKey: true });
+    expect(back).toHaveBeenCalledTimes(1);
+    await arrive();
+    fold();
+    await tick();
+    expect(doc.byId.c1.raw).toBe("a");
+  });
+
+  it("keeps cell keys working when an edit is on a child that has no editor in a table", async () => {
+    const root = show({}, "table");
+    const arrive = holdEditorChoice(cm6);
+    await tick();
+    setCellSel(cellForBlockId("r1", "main"));
+    press("Enter");
+    await tick();
+    press("Enter", { altKey: true });
+    await tick();
+    expect(maybeEditorIn(root)).toBeNull();
+    press("ArrowDown");
+    expect(cellSel()).toMatchObject({ kind: "cell", row: 1 });
+    await arrive();
   });
 
   it("does not take a key an input method is composing as typing over the cell", async () => {
@@ -190,52 +190,5 @@ describe.each([["textarea", false], ["cm6", true]] as const)("typing over a sele
     await tick();
     expect(maybeEditorIn(root)).toBeNull();
     expect(doc.byId.c1.raw).toBe("Alpha");
-  });
-
-  it("writes nothing when Escape leaves the cell first", async () => {
-    const root = show();
-    await typeLate(root, select, "a", "b", "Escape");
-    expect(cellSel()).toMatchObject({ kind: "cell", row: 0, col: 0 });
-    expect(maybeEditorIn(root)).toBeNull();
-    expect([doc.byId.c1.raw, doc.byId.c2.raw]).toEqual(["Alpha", "Beta"]);
-  });
-
-  it("writes into no other block when the edit moves on first", async () => {
-    const root = show();
-    const arrive = holdEditorChoice(cm6);
-    await tick();
-    select();
-    press("a");
-    setCellSel(cellForBlockId("c2", "main"));
-    press("Enter");
-    await arrive();
-    expectCell(root, "c2", "Beta");
-    expect(doc.byId.c1.raw).toBe("Alpha");
-  });
-
-  it("writes nothing when the row is deleted first", async () => {
-    const root = show();
-    const arrive = holdEditorChoice(cm6);
-    await tick();
-    select();
-    press("a");
-    expect(deleteRow("sheet", 0)).toBe(true);
-    await arrive();
-    expect(maybeEditorIn(root)).toBeNull();
-    expect(Object.values(doc.byId).map(n => n.raw)).toEqual(["Grid\ntine.view:: grid"]);
-  });
-
-  it("does not hand the letters to an editor opened later", async () => {
-    const root = show();
-    const arrive = holdEditorChoice(cm6);
-    await tick();
-    select();
-    press("a");
-    endEdit("graph-switch");
-    await arrive();
-    select();
-    press("Enter");
-    await tick();
-    expectCell(root, "c1", "Alpha");
   });
 });

@@ -69,10 +69,7 @@ const [editingOwner, setEditingOwner] = createSignal<string | null>(null);
 // `editingOwner` cannot name that future instance, so the caller can instead
 // bind the editor to the current stable SurfaceContext key.
 const [editingSurface, setEditingSurface] = createSignal<string | null>(null);
-/** Keys of an edit before an editor has its request. `over`: the edit began as typing over the block, so
- *  `text` replaces what the block shows; otherwise `text` goes in at the caret. `taken`: an editor has it. */
-type Waiting = { text: string; over: boolean; taken: boolean };
-const [caretTarget, setCaretTarget] = createSignal<{ id: string; offset: CaretPos; waiting: Waiting } | null>(null);
+const [caretTarget, setCaretTarget] = createSignal<{ id: string; offset: CaretPos; typed: string | null } | null>(null);
 let editIntentRevision = 0;
 
 /** Async navigation may complete only until the next edit intent, even when
@@ -245,7 +242,7 @@ export function takeHistoryEditorSelectionFor(
 
 export { activeSurface, editingId, editingOwner, editingSurface };
 
-/** The caret `startEditing` last asked for, until an editor takes it (`takeCaretFor`) or the edit ends. A new request is a
+/** The caret `startEditing` last asked for, until an editor takes it (`takeCaretFor`). A new request is a
  *  new object, also for the block an editor already edits. */
 export const caretRequest = caretTarget;
 
@@ -281,7 +278,7 @@ export function installEditEffects(check: FocusCheck, started: NonNullable<typeo
   editingStarted = started;
 }
 
-/** Keys typed over a block that no editor shows yet: they replace its text. */
+/** An edit begun by typing over a block: the editor that takes the request replaces its text with this. */
 type TypedText = { typed: string };
 
 /** `offset` null, from a press that names no character of the block: at its end. */
@@ -329,10 +326,9 @@ function requestEditing(
     // In WebKitGTK that intermediate chip-bearing state drops focus, so ArrowDown/Up into
     // a scheduled block lost the caret. batch() collapses the setters into one flush so
     // the target goes Rendered->Editor directly, matching the working direct-click path.
-    const typed = typeof offset === "object" && offset && "typed" in offset ? offset : null;
-    const waiting = { text: typed?.typed ?? "", over: !!typed, taken: false };
+    const typed = typeof offset === "object" && offset && "typed" in offset ? offset.typed : null;
     batch(() => {
-      setCaretTarget({ id, offset: typed ? 0 : (offset as CaretPos | null) ?? Infinity, waiting });
+      setCaretTarget({ id, offset: typed !== null ? 0 : (offset as CaretPos | null) ?? Infinity, typed });
       if (owner === null) {
         // Unscoped: pin the caret to the surface that currently has it, so the new
         // block doesn't get its focus stolen by another surface rendering the same id.
@@ -362,7 +358,6 @@ export function admitExit(_reason: EndEditReason) {
 
 function retireEdit() {
   batch(() => {
-    setCaretTarget(null);
     setPendingHistoryEditorRestore(null);
     setEditingId(null);
     setEditingOwner(null);
