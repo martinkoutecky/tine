@@ -70,7 +70,7 @@ fn todays_journal_created_on_the_host_while_loading_waits_for_no_graph_build() {
     let stem = today.file_stem();
     let rel = format!("journals/{stem}.md");
     let page = PageId::from(rel.as_str());
-    let opened = host.open(session, id, &page, &today.title()).unwrap();
+    let opened = host.open(session, id, &page).unwrap();
     let key = serde_json::to_value(opened).unwrap()["key"]
         .as_str()
         .unwrap()

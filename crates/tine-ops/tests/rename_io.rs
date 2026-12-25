@@ -291,12 +291,7 @@ fn a_forwarded_echo_bills_as_an_observation_read() {
     let session = reloaded["session"].as_u64().unwrap();
     let id = reloaded["nextId"].as_u64().unwrap();
     let opened = host
-        .open(
-            session,
-            id,
-            &tine_names::PageId::from("pages/Held.md"),
-            "Held",
-        )
+        .open(session, id, &tine_names::PageId::from("pages/Held.md"))
         .unwrap();
     let key = serde_json::to_value(&opened).unwrap()["key"]
         .as_str()

@@ -448,12 +448,11 @@ fn hold_unsaved<M: serde::Serialize>(
     host: &PageHost,
     mail: &mpsc::Receiver<M>,
     page: &PageId,
-    title: &str,
 ) -> String {
     let window = serde_json::to_value(host.window_reloaded()).unwrap();
     let session = window["session"].as_u64().unwrap();
     let id = window["nextId"].as_u64().unwrap();
-    let opened = host.open(session, id, page, title).unwrap();
+    let opened = host.open(session, id, page).unwrap();
     let opened = serde_json::to_value(opened).unwrap();
     let key = opened["key"].as_str().unwrap();
     let answer = |id| loop {
@@ -515,7 +514,7 @@ fn assert_unsaved_duplicate_day(
 
     let participant = PageId::from([keeper, stray][blocked]);
     let page = live_path(participant.as_str());
-    let key = hold_unsaved(&store, &host, &rx, &participant, &days[0].title);
+    let key = hold_unsaved(&store, &host, &rx, &participant);
     if page != participant {
         host.respell_for_tests(&key, &participant, &page);
         assert_eq!(host.read(&participant).unwrap().page, page);
@@ -830,7 +829,7 @@ fn a_marker_resolution_refuses_unsaved_input() {
     .unwrap();
     let review = marker_review(&store);
     let page = PageId::from(MARKED);
-    hold_unsaved(&store, &host, &rx, &page, "Marked");
+    hold_unsaved(&store, &host, &rx, &page);
     let error = resolve_markers(&store, &host, &review)
         .expect_err("the resolution must refuse unsaved input");
     assert_eq!(error.kind(), std::io::ErrorKind::AlreadyExists);
@@ -853,7 +852,7 @@ fn resolution_survives_relaunch(root: &Path, app_data: &Path) {
     let session = serde_json::to_value(host.window_reloaded()).unwrap()["session"]
         .as_u64()
         .unwrap();
-    host.open(session, 1, &page, "recovered").unwrap();
+    host.open(session, 1, &page).unwrap();
     let deadline = std::time::Instant::now() + Duration::from_secs(20);
     while host.read(&page).unwrap().bytes.as_deref() != Some(RESOLVED) {
         assert!(

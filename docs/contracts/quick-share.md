@@ -294,7 +294,10 @@ The static exports (`publish_live`, `publish_query`, the CLI's
 *every* file they emit from it, the HTML fallback included (only asset bytes
 come from the real store): a query's "results on non-public pages omitted"
 notice counts only names the exported documents link without exporting a file
-of that name, never an unexported page. A query export's home-query record
+of that name, never an unexported page. One list comes from the whole graph:
+the static HTML marks as favorites the exported pages the app shows as favorites
+(the Favorites page's rows while it exists, else `:favorites`); the Favorites
+page itself and rows for unexported pages reach no file. A query export's home-query record
 names its execution page (`executed_context.current_page`) only when that page
 is exported, by its exported name; an unexported host is omitted. Hidden
 folders (`:hidden`) are never selectable. The private graph is built in

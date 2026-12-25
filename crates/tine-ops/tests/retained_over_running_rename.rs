@@ -108,7 +108,7 @@ fn take_disk_for_two(f: &Fixture) {
     let id = reloaded["nextId"].as_u64().unwrap();
     let opened = f
         .host
-        .open(session, id, &PageId::from("pages/two.md"), "two")
+        .open(session, id, &PageId::from("pages/two.md"))
         .unwrap();
     let key = serde_json::to_value(&opened).unwrap()["key"]
         .as_str()

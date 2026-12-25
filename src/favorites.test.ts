@@ -2,7 +2,7 @@ import { flushChangeKeys } from "./changeKeys";
 // Family 22 (master 5b3808ce2, d5bb17858, 7b162cb8d): the arrangement page as
 // user data. Drives the real entry points against a fake disk behind the
 // backend: page reads/writes through the document door, config through
-// setFavorites.
+// changeFavorites.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "./graph"; // installs the Favorites page door, as at app start
 import { invalidateBinding } from "./binding";
@@ -16,8 +16,9 @@ import {
   renameFavoriteGroup, seedFavorites, setFavoriteRowCollapsed, toggleFavorite,
   favoriteOfDeleted, unfavoriteBlock, favoriteBlock, isFavoriteBlock, favoritesPublished, writeFavoritesToConfig,
 } from "./favorites";
-import { ensurePageLoaded } from "./document";
-import { layoutToMarkdown } from "./favoritesLayout";
+import { favoritesAfter } from "./favorites.test.support";
+import { ensurePageLoaded, favoritesArrangementBlocks } from "./document";
+import { layoutFromBlocks, layoutMembers, layoutToMarkdown } from "./favoritesLayout";
 import { renamePageInNavigation } from "./ui";
 import { toasts, setToasts } from "./toasts";
 import type { BlockDto, Format, GraphMeta, PageRead } from "./types";
@@ -39,6 +40,7 @@ const preferred = (): Format => graphMeta()?.preferred_format ?? "md";
 // let several task turns pass, not one.
 const settle = async () => { for (let turn = 0; turn < 8; turn++) { for (let i = 0; i < 30; i++) await Promise.resolve(); await new Promise((r) => setTimeout(r, 0)); } };
 const md = () => layoutToMarkdown(favoritesLayout());
+const rowAt = (index: number) => favoritesLayout()[index].row!;
 const line = (x: BlockDto, d: number): string => `${"\t".repeat(d)}- ${x.raw}\n${x.children.map((c) => line(c, d + 1)).join("")}`;
 const shape = (page: DiskPage) => ({ pre: page.pre_block, text: page.blocks.map((x) => line(x, 0)).join("") });
 
@@ -70,9 +72,12 @@ beforeEach(async () => {
       return String(rev);
     },
   });
-  vi.spyOn(api, "setFavorites").mockImplementation(async (names: string[], page?: string | null) => {
-    config = { names: [...names], page: page ?? config.page };
+  vi.spyOn(api, "changeFavorites").mockImplementation(async (change) => {
+    const page = change.kind === "start_page" ? change.page : null;
+    const names = change.kind === "copy_page" ? layoutMembers(layoutFromBlocks(favoritesArrangementBlocks(disk.get(config.page!)!.blocks, "md"))).map((f) => f.name) : favoritesAfter(config.names, change);
+    config = { names, page: page ?? config.page };
     writes.push(`config:${names.join("|")}:${page ?? "-"}`);
+    return names;
   });
   seedFavorites([]);
 });
@@ -145,22 +150,22 @@ describe("favorites arrangement page", () => {
     toggleFavorite("B");
     addFavoriteGroup("Work");
     await settle();
-    moveFavoriteRow([0], [2], 0); // A into Work
+    moveFavoriteRow(rowAt(0), [2], 0); // A into Work
     await settle();
     expect(md()).toBe("- [[B]]\n- Work\n\t- [[A]]\n");
     expect(favorites().map((f) => f.name)).toEqual(["B", "A"]);
     expect(config.names).toEqual(["A", "B"]); // the page decides; config.edn keeps its list
     addFavoriteGroup("Work");
-    renameFavoriteGroup([1], "work");
+    renameFavoriteGroup(rowAt(1), "work");
     await settle();
     expect(md()).toBe("- [[B]]\n- work\n\t- [[A]]\n- Work 2\n");
-    setFavoriteRowCollapsed([1], true);
+    setFavoriteRowCollapsed(rowAt(1), true);
     await settle();
     expect(disk.get("Favorites")!.blocks[1].raw).toBe("work\ncollapsed:: true");
     seedFavorites(config.names, config.page); // reopen: collapse came back from disk
     await settle();
     expect(favoritesLayout()[1]).toMatchObject({ raw: "work", collapsed: true });
-    deleteFavoriteGroup([1]);
+    deleteFavoriteGroup(rowAt(1));
     await settle();
     expect(md()).toBe("- [[B]]\n- [[A]]\n- Work 2\n");
     expect(favorites().map((f) => f.name)).toEqual(["B", "A"]);
@@ -240,7 +245,7 @@ describe("favorites arrangement page", () => {
     disk.set("Favs", { pre_block: "tine/favorites:: true", blocks: [b("[[A]]"), b("Home")], rev: 2 });
     addFavoriteGroup("Mine");
     await settle();
-    expect(backend().setFavorites).not.toHaveBeenCalled();
+    expect(backend().changeFavorites).not.toHaveBeenCalled();
     expect(backend().pageSubmit).not.toHaveBeenCalled();
     expect(shape(disk.get("Favs")!).text).toBe("- [[A]]\n- Home\n");
     expect(md()).toBe("- [[A]]\n- Home\n");
@@ -266,6 +271,7 @@ describe("favorites arrangement page", () => {
 
   it("a marked page config.edn does not name is left alone; the first grouped edit takes the next free name", async () => {
     disk.set("Favorites", { pre_block: "tine.favorites:: true", blocks: [b("[[A]]"), b("Kept")], rev: 1 });
+    config = { names: ["A"], page: null };
     seedFavorites(["A"]);
     await settle();
     addFavoriteGroup("Work");
@@ -289,7 +295,7 @@ describe("favorites arrangement page", () => {
     await settle();
     expect(md()).toBe("- [[A]]\n- G\n- [[B]]\n");
     expect(writes).toHaveLength(1);
-    moveFavoriteRow([0], [], 0); // dropped where it was
+    moveFavoriteRow(rowAt(0), [], 0); // dropped where it was
     await settle();
     expect(writes).toHaveLength(1);
     favoritesPublished(["A"], null); // the setting removed: config.edn's list again
@@ -306,7 +312,7 @@ describe("favorites arrangement page", () => {
     disk.delete("Favs"); // not yet noticed
     toggleFavorite("B");
     await settle();
-    expect(backend().setFavorites).not.toHaveBeenCalled();
+    expect(backend().changeFavorites).not.toHaveBeenCalled();
     expect(backend().pageSubmit).not.toHaveBeenCalled();
     expect(config.names).toEqual(["A", "C"]);
     expect(md()).toBe("- [[A]]\n- [[C]]\n");
@@ -321,7 +327,7 @@ describe("favorites arrangement page", () => {
     await settle();
     answer(true);
     await done;
-    expect(backend().setFavorites).not.toHaveBeenCalled();
+    expect(backend().changeFavorites).not.toHaveBeenCalled();
     expect(backend().pageSubmit).not.toHaveBeenCalled();
     expect(config.names).toEqual(["A", "C"]);
   });
@@ -407,11 +413,11 @@ describe("favorites arrangement page", () => {
     // The backend's config step moved `:tine/favorites-page` (one answerer,
     // scenario f10); the window adopts its answer and writes nothing.
     config = { names: ["A"], page: "Faves" };
-    const writes = vi.mocked(backend().setFavorites).mock.calls.length;
+    const writes = vi.mocked(backend().changeFavorites).mock.calls.length;
     renamePageInNavigation("Favorites", "Faves");
     favoritesPublished(["A"], "Faves");
     await settle();
-    expect(vi.mocked(backend().setFavorites).mock.calls.length).toBe(writes);
+    expect(vi.mocked(backend().changeFavorites).mock.calls.length).toBe(writes);
     expect(favorites().map((f) => f.name)).toEqual(["A"]);
     addFavoriteGroup("H");
     await settle();
@@ -434,7 +440,7 @@ describe("favorites arrangement page", () => {
     toggleFavorite("A");
     addFavoriteGroup("Work");
     await settle();
-    setFavoriteRowCollapsed([1], true);
+    setFavoriteRowCollapsed(rowAt(1), true);
     await settle();
     const page = disk.get("Favorites")!;
     expect(page.format).toBe("org");
@@ -462,12 +468,13 @@ it.each(["md", "org"] as const)("arrangement edits preserve the %s page preamble
 });
 
 it("flat queue and config failure preserve the settled list", async () => {
-  seedFavorites(["Café", "B"]);
-  vi.mocked(backend().setFavorites).mockRejectedValueOnce(new Error("refuse"));
+  config.names = ["Café", "B"];
+  seedFavorites(config.names);
+  vi.mocked(backend().changeFavorites).mockRejectedValueOnce(new Error("refuse"));
   toggleFavorite("One");
   await settle();
-  expect(backend().setFavorites).toHaveBeenCalledTimes(1);
-  expect(backend().setFavorites).toHaveBeenCalledWith(["Café", "B", "One"], null);
+  expect(backend().changeFavorites).toHaveBeenCalledTimes(1);
+  expect(backend().changeFavorites).toHaveBeenCalledWith({ kind: "add", name: "One" });
   expect(backend().getPage).not.toHaveBeenCalled();
   expect(favorites().map(f => f.name)).toEqual(["Café", "B"]);
   expect(toasts().some(t => t.kind === "error")).toBe(true);
@@ -479,27 +486,30 @@ it("flat queue and config failure preserve the settled list", async () => {
 it("same text is a no-op, even on a named page", async () => {
   disk.set("Favs",{pre_block: null, blocks: [b("[[A]]")], rev: 1});
   seedFavorites(["A"],"Favs"); await settle();
-  setFavoriteRowCollapsed([0], false); await settle();
-  expect(backend().setFavorites).not.toHaveBeenCalled();
+  setFavoriteRowCollapsed(rowAt(0), false); await settle();
+  expect(backend().changeFavorites).not.toHaveBeenCalled();
   expect(backend().pageSubmit).not.toHaveBeenCalled();
   expect(writes).toEqual([]);
 });
 it("failed first name write creates nothing", async () => {
-  seedFavorites(["Café", "B"]);
-  vi.mocked(backend().setFavorites).mockRejectedValueOnce(new Error("refuse"));
+  config.names = ["Café", "B"];
+  seedFavorites(config.names);
+  vi.mocked(backend().changeFavorites).mockRejectedValueOnce(new Error("refuse"));
   addFavoriteGroup("Work"); await settle();
-  expect(backend().setFavorites).toHaveBeenCalledTimes(1);
-  expect(backend().setFavorites).toHaveBeenCalledWith(["Café", "B"], "Favorites");
+  expect(backend().changeFavorites).toHaveBeenCalledTimes(1);
+  expect(backend().changeFavorites).toHaveBeenCalledWith({ kind: "start_page", page: "Favorites" });
   expect(backend().pageSubmit).not.toHaveBeenCalled();
   expect(disk.size).toBe(0);
   expect(md()).toBe("- [[Café]]\n- [[B]]\n");
 });
 it("drops a deleted page, retaining duplicates and spaces", async () => {
-  seedFavorites(["A", "B", "B", " C "]);
+  config.names = ["A", "B", "B", " C "];
+  seedFavorites(config.names);
   favoriteOfDeleted("A", "page")();
   await settle();
   expect(backend().getPage).not.toHaveBeenCalled();
-  expect(backend().setFavorites).toHaveBeenCalledWith(["B", "B", " C "], null);
+  expect(backend().changeFavorites).toHaveBeenCalledWith({ kind: "remove", names: ["A"] });
+  expect(config.names).toEqual(["B", "B", " C "]);
 });
 it("unstar block and promote its child over an empty preamble", async () => {
   const id = "57000000-0000-4000-8000-000000000001";
@@ -508,16 +518,16 @@ it("unstar block and promote its child over an empty preamble", async () => {
   await settle();
   unfavoriteBlock(id);
   await settle();
-  expect(backend().setFavorites).not.toHaveBeenCalled();
+  expect(backend().changeFavorites).not.toHaveBeenCalled();
   expect(writes.length).toBe(1);
   expect(shape(disk.get("Favs")!)).toEqual({ pre: "", text: "- [[A]]\n" });
 });
 it("flat projection skips empty targets but keeps duplicates and collapse", async () => {
   seedFavorites(["", "B", "B"]);
-  setFavoriteRowCollapsed([1], true);
+  setFavoriteRowCollapsed(rowAt(1), true);
   await settle();
   expect(backend().getPage).not.toHaveBeenCalled();
-  expect(backend().setFavorites).toHaveBeenCalledWith(["B", "B"], null);
+  expect(backend().changeFavorites).not.toHaveBeenCalled(); // the flat list has nothing to say about collapse
   expect(favoritesLayout()[1].collapsed).toBe(true);
 });
 it("retires a pending save lookup with its binding", async () => {
@@ -531,7 +541,7 @@ it("retires a pending save lookup with its binding", async () => {
   invalidateBinding();
   release();
   await settle();
-  expect(backend().setFavorites).not.toHaveBeenCalled();
+  expect(backend().changeFavorites).not.toHaveBeenCalled();
   expect(backend().pageSubmit).not.toHaveBeenCalled();
   expect(writes).toEqual([]);
 });
@@ -541,10 +551,11 @@ it("removing :tine/favorites-page during a pending read drops stale page favorit
     `{:favorites [${names.map((n) => JSON.stringify(n)).join(" ")}]${page ? ` :tine/favorites-page ${JSON.stringify(page)}` : ""}}\n`;
   disk.set("Favs", { pre_block: "tine/favorites:: true", blocks: [b("[[A]]")], rev: 1 });
   let configEdn = edn(["B"], "Favs");
-  vi.mocked(backend().setFavorites).mockImplementation(async (names: string[], page?: string | null) => {
-    config = { names: [...names], page: page ?? null };
-    configEdn = edn(names, page ?? null);
-    writes.push(`config:${names.join("|")}:${page ?? "-"}`);
+  vi.mocked(backend().changeFavorites).mockImplementation(async (change) => {
+    const names = favoritesAfter(JSON.parse(configEdn.match(/\[.*?\]/)![0].replaceAll('" "', '","')), change);
+    config = { names, page: null };
+    configEdn = edn(names, null);
+    return names;
   });
   const getPage = vi.mocked(backend().getPage);
   const realGetPage = getPage.getMockImplementation()!;
@@ -578,4 +589,94 @@ it("removing :tine/favorites-page during a pending read drops stale page favorit
   favoritesPublished(["B"], "Favs");
   await settle();
   expect(favorites().map((f) => f.name)).toEqual(["A"]);
+});
+
+describe("a favorite another program changed in config.edn since this window read it", () => {
+  it("stays when the user stars, unstars or reorders here, and shows", async () => {
+    config.names = ["A", "B"];
+    seedFavorites(["A", "B"]);
+    config.names = ["A", "B", "Outside"]; // not yet noticed
+    toggleFavorite("C");
+    await settle();
+    expect(config.names).toEqual(["A", "B", "Outside", "C"]);
+    expect(favorites().map((f) => f.name).sort()).toEqual(["A", "B", "C", "Outside"]);
+    config.names = ["A", "B", "C", "Outside", "Later"];
+    toggleFavorite("A");
+    await settle();
+    expect(config.names).toEqual(["B", "C", "Outside", "Later"]);
+    config.names = [...config.names, "Last"];
+    moveFavoriteRow(rowAt(1), [], 0);
+    await settle();
+    expect(config.names).toContain("Last");
+    expect(favorites().map((f) => f.name)).toContain("Last");
+  });
+  it("one removed there is not brought back by a star here", async () => {
+    config.names = ["A", "B"];
+    seedFavorites(["A", "B"]);
+    config.names = ["B"];
+    toggleFavorite("C");
+    await settle();
+    expect(config.names).toEqual(["B", "C"]);
+    expect(favorites().map((f) => f.name)).toEqual(["B", "C"]);
+  });
+  it("is on the page the first label creates", async () => {
+    config.names = ["A"];
+    seedFavorites(["A"]);
+    config.names = ["A", "Outside"];
+    addFavoriteGroup("Work");
+    await settle();
+    expect(shape(disk.get("Favorites")!).text).toBe("- [[A]]\n- Work\n- [[Outside]]\n");
+    expect(favorites().map((f) => f.name)).toEqual(["A", "Outside"]);
+  });
+
+  // Every way the outside edit, the window's changes and their answers can meet.
+  const steps = {
+    "a star": () => toggleFavorite("B"),
+    "two stars": () => { toggleFavorite("B"); toggleFavorite("C"); },
+    "a star and an unstar": () => { toggleFavorite("B"); toggleFavorite("A"); },
+    "three stars": () => { toggleFavorite("B"); toggleFavorite("C"); toggleFavorite("D"); },
+    "a star and a move": () => { toggleFavorite("B"); moveFavoriteRow(rowAt(0), [], 2); },
+    "a star and a collapsed row": () => { toggleFavorite("B"); setFavoriteRowCollapsed(rowAt(0), true); },
+  };
+  const outside = { added: ["Outside", "A", "Z"], removed: ["A"], both: ["Outside", "A"] };
+  const refusals = [null, 1, 2];
+  it.each(Object.keys(steps).flatMap((step) => Object.keys(outside).flatMap((edit) => [false, true].flatMap((published) =>
+    refusals.map((refused) => [step, edit, published, refused] as const)))))(
+    "%s, outside %s, published before the answer: %s, refused save: %s: the sidebar lists what config.edn lists, and the first label writes each once",
+    async (step, edit, published, refused) => {
+      config.names = ["A", "Z"];
+      seedFavorites(["A", "Z"]);
+      config.names = [...outside[edit as keyof typeof outside]]; // not yet noticed
+      const change = vi.mocked(backend().changeFavorites);
+      const apply = change.getMockImplementation()!;
+      let call = 0;
+      change.mockImplementation(async (wanted) => {
+        call += 1;
+        if (call === 1 && published) favoritesPublished([...config.names], null);
+        if (call === refused) throw new Error("refuse");
+        return apply(wanted);
+      });
+      steps[step as keyof typeof steps]();
+      await settle();
+      // A window whose only save was refused has not been told of the outside edit.
+      if (published || call > (refused ?? 0)) expect(favorites().map((f) => f.name)).toEqual(config.names);
+      change.mockImplementation(apply);
+      const listed = [...config.names];
+      addFavoriteGroup("Work");
+      await settle();
+      if (edit === "added") expect(layoutMembers(layoutFromBlocks(favoritesArrangementBlocks(disk.get("Favorites")!.blocks, "md"))).map((f) => f.name).sort()).toEqual(listed.sort());
+    });
+  it("stays in view when the page the first label needs cannot be written, and is on it at the next try", async () => {
+    config.names = ["A"];
+    seedFavorites(["A"]);
+    config.names = ["A", "Outside"];
+    vi.spyOn(backend(), "pageOpen").mockResolvedValueOnce({ reason: "failed", message: "disk full" });
+    addFavoriteGroup("Work");
+    await settle();
+    expect(disk.size).toBe(0);
+    expect(md()).toBe("- [[A]]\n- [[Outside]]\n");
+    addFavoriteGroup("Work");
+    await settle();
+    expect(shape(disk.get("Favorites")!).text).toBe("- [[A]]\n- [[Outside]]\n- Work\n");
+  });
 });

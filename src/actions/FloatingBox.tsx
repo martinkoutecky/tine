@@ -360,7 +360,7 @@ function Box(props: FloatingBoxProps & { place: () => Text }): JSX.Element {
   };
   const body = () => (
     <div {...props.attrs} ref={(el) => { box = el; props.box?.(el); }} class={`floating-box ${props.class}`}
-      data-pane-focus-neutral="" data-at={typeof props.at === "string" ? props.at : undefined} data-keys={keys ? "" : undefined} tabIndex={keys ? -1 : undefined}
+      data-at={typeof props.at === "string" ? props.at : undefined} data-keys={keys ? "" : undefined} tabIndex={keys ? -1 : undefined}
       role={props.role} aria-label={props.label} aria-modal={props.role === "dialog" && props.at === "centre" ? "true" : undefined}
       onPointerDown={() => { began = true; }} onKeyDown={(e) => props.onKeyDown?.(e)}>
       {props.children}
@@ -368,7 +368,7 @@ function Box(props: FloatingBoxProps & { place: () => Text }): JSX.Element {
   );
   return (
     <Show when={keys} fallback={body()}>
-      <div ref={veil} class={`floating-veil ${props.veilClass ?? ""}`} data-pane-focus-neutral="" data-through={props.veilClass ? undefined : ""}
+      <div ref={veil} class={`floating-veil ${props.veilClass ?? ""}`} data-through={props.veilClass ? undefined : ""}
         onPointerDown={(e) => { if (e.target === e.currentTarget) began = false; }}
         onClick={outsidePress}
         onContextMenu={(e) => { if (e.target === veil && props.at !== "centre") { e.preventDefault(); outsidePress(e); } }}>

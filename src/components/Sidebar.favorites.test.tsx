@@ -1,15 +1,23 @@
 // Family 22 (master fdf2490fc, 7b162cb8d, c3adf171c, GH #211 favorites part):
 // the Favorites list renders the arrangement tree, edits groups in place and
 // reorders/nests rows by pointer drag, persisting through the real store.
+import type { FavoritesChange } from "../interface/ipc.gen";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { render } from "solid-js/web";
 import "../graph"; // installs the Favorites page door, as at app start
 import { backend } from "../interface/backend";
+import { loadBrowserCore } from "../interface/browserCore";
 import type { EditKinds } from "../editKind";
 import type { PageDto } from "../types";
 import { bindTestHost } from "../document/host/wiring.test.support";
-import { contextMenu, favorites, seedFavorites, setContextMenu, setRecentPages } from "../ui";
+import { contextMenu, favorites, seedFavorites, setContextMenu, setRecentPages, toggleFavorite } from "../ui";
+import { favoritesLayout, favoritesPublished } from "../favorites";
+import { layoutToMarkdown } from "../favoritesLayout";
+import { applyChangeSummary } from "../changeSummary";
+import { flushChangeKeys } from "../changeKeys";
+import { setToasts, toasts } from "../toasts";
+import type { BlockDto } from "../types";
 import { current } from "../navigation";
 import { paneRouter, resetPaneLayoutToSingle } from "../navigation/panes";
 import { setNavReuseTabs } from "../prefs/navSettings";
@@ -33,7 +41,7 @@ const touch = (type: string, x: number, y: number) => {
 
 /** What the page host was handed: each submitted page and its edit kinds. */
 let saved: { page: PageDto; kinds: EditKinds }[];
-let configWrites: [string[], string | null | undefined][];
+let configWrites: FavoritesChange[];
 beforeEach(async () => {
   await bindTestHost();
   saved = [];
@@ -50,7 +58,10 @@ beforeEach(async () => {
     saved.push({ page: args[3], kinds: args[6] });
     return submit(...args);
   });
-  vi.spyOn(backend(), "setFavorites").mockImplementation(async (names: string[], page?: string | null) => { configWrites.push([names, page]); });
+  vi.spyOn(backend(), "changeFavorites").mockImplementation(async (change) => {
+    configWrites.push(change);
+    return favorites().map((f) => f.name);
+  });
 });
 afterEach(async () => {
   await settle();
@@ -96,7 +107,7 @@ describe("favorites arrangement in the sidebar", () => {
       root.querySelector<HTMLElement>("#sidebar-favorites-list .nav-page")!.click();
       expect(current().route()).toMatchObject({ kind: "page", name: "Source", block: uuid });
       expect(complete).toHaveBeenCalledOnce();
-      expect(configWrites.flatMap(([names]) => names)).not.toContain(`((${uuid}))`);
+      expect(JSON.stringify(configWrites)).not.toContain(uuid);
     } finally { dispose(); }
   });
 
@@ -187,7 +198,7 @@ describe("favorites arrangement in the sidebar", () => {
     drag(alpha, gamma, [10, 10], [10, 85]);
     await settle();
     expect(favorites().map((f) => f.name)).toEqual(["Beta", "Gamma", "Alpha"]);
-    expect(configWrites).toEqual([[["Beta", "Gamma", "Alpha"], null]]);
+    expect(configWrites).toEqual([{ kind: "move", name: "Alpha", before: null }]);
     expect(saved).toEqual([]);
     dispose();
   });
@@ -203,7 +214,7 @@ describe("favorites arrangement in the sidebar", () => {
     expect(favorites().map((f) => f.name)).toEqual(["Alpha", "Beta", "Gamma"]);
     expect(saved[0].page.blocks.map((b) => [b.raw, b.children.map((c) => c.raw)])).toEqual([["[[Alpha]]", ["[[Beta]]"]], ["[[Gamma]]", []]]);
     expect(saved[0].kinds).toEqual(["create-page"]);
-    expect(configWrites.at(-1)).toEqual([["Alpha", "Beta", "Gamma"], "Favorites"]);
+    expect(configWrites.at(-1)).toEqual({ kind: "start_page", page: "Favorites" });
     dispose();
     document.documentElement.removeAttribute("dir");
   });
@@ -342,7 +353,7 @@ describe("favorites arrangement in the sidebar", () => {
       vi.useRealTimers();
       await settle();
       expect(favorites().map((f) => f.name)).toEqual(["Beta", "Gamma", "Alpha"]);
-      expect(configWrites).toEqual([[["Beta", "Gamma", "Alpha"], null]]);
+      expect(configWrites).toEqual([{ kind: "move", name: "Alpha", before: null }]);
       expect(saved).toEqual([]);
       dispose();
     });
@@ -357,7 +368,7 @@ describe("favorites arrangement in the sidebar", () => {
       await settle();
       expect(rows().map((row) => row.style.paddingInlineStart)).toEqual(["6px", "22px", "6px"]);
       expect(saved[0].page.blocks.map((b) => [b.raw, b.children.map((c) => c.raw)])).toEqual([["[[Alpha]]", ["[[Beta]]"]], ["[[Gamma]]", []]]);
-      expect(configWrites.at(-1)).toEqual([["Alpha", "Beta", "Gamma"], "Favorites"]);
+      expect(configWrites.at(-1)).toEqual({ kind: "start_page", page: "Favorites" });
       dispose();
     });
 
@@ -489,7 +500,7 @@ describe("favorites arrangement in the sidebar", () => {
       await settle();
       expect(contextMenu()).toBeFalsy();
       expect(favorites().map((f) => f.name)).toEqual(["Beta", "Gamma", "Alpha"]);
-      expect(configWrites).toEqual([[["Beta", "Gamma", "Alpha"], null]]);
+      expect(configWrites).toEqual([{ kind: "move", name: "Alpha", before: null }]);
       dispose();
     });
 
@@ -522,5 +533,330 @@ describe("favorites arrangement in the sidebar", () => {
       expect(saved.length).toBe(before);
       dispose();
     });
+  });
+});
+
+describe("a row stays the same row", () => {
+  const b = (raw: string, children: BlockDto[] = [], collapsed = false): BlockDto => ({ id: raw, raw, collapsed, children });
+  const text = () => layoutToMarkdown(favoritesLayout());
+  let page: BlockDto[] | null;
+  let rev = 200_000;
+  /** Another program writes the Favorites page. */
+  const outside = async (blocks: BlockDto[]) => {
+    page = blocks;
+    applyChangeSummary({ rev: String(++rev), full: false, pages: ["favorites"], blocks: [], linksTo: [], props: {}, inventoryChanged: false });
+    flushChangeKeys(true);
+    await settle();
+  };
+  const onPage = async (blocks: BlockDto[]) => {
+    page = blocks;
+    vi.mocked(backend().getPage).mockImplementation(async (name: string) => page && name === "Favorites"
+      ? { name, kind: "page", title: name, id: "pages/Favorites.md", rev: `r${rev}`, format: "md", pre_block: "tine.favorites:: true", blocks: page } as never : null);
+    const view = mount([]);
+    seedFavorites(["A"], "Favorites");
+    await settle();
+    return view;
+  };
+  const field = (at = 0) => document.querySelectorAll<HTMLInputElement>(".nav-fav-group-name")[at];
+  /** Type into a group's name, up to the caret, without leaving the field. */
+  const type = (input: HTMLInputElement, value: string, caret: number) => {
+    input.focus();
+    input.value = value;
+    input.setSelectionRange(caret, caret);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  const expectTyping = (value: string, caret: number) => {
+    const active = document.activeElement as HTMLInputElement;
+    expect([active.className, active.value, active.selectionStart, active.selectionEnd]).toEqual(["nav-fav-group-name", value, caret, caret]);
+  };
+  const leave = async (input: HTMLInputElement) => { input.dispatchEvent(new Event("change", { bubbles: true })); input.blur(); await settle(); };
+  afterEach(() => setToasts([]));
+
+  it.each(["nothing else", "a star", "a favorite added outside, noticed before the reply"])(
+    "a new group's name being typed outlives the reply of its first save, with %s meanwhile", async (meanwhile) => {
+      const { root, dispose } = mount(["Alpha"]);
+      let reply!: () => void;
+      vi.mocked(backend().changeFavorites).mockImplementationOnce(() => new Promise((done) => {
+        reply = () => done(meanwhile.startsWith("a favorite") ? ["Outside", "Alpha"] : ["Alpha"]);
+      }));
+      root.querySelector<HTMLButtonElement>(".nav-fav-add-group")!.click();
+      await settle();
+      type(field(), "Proj", 2);
+      if (meanwhile === "a star") toggleFavorite("Beta");
+      if (meanwhile.startsWith("a favorite")) favoritesPublished(["Outside", "Alpha"], null);
+      await settle();
+      expectTyping("Proj", 2);
+      reply();
+      await settle();
+      expectTyping("Proj", 2);
+      expect(toasts()).toEqual([]);
+      await leave(field());
+      expect(text()).toContain("- Proj\n");
+      if (meanwhile.startsWith("a favorite")) expect(text()).toContain("- [[Outside]]\n");
+      dispose();
+    });
+
+  it("a newer group's name being typed outlives the echo of the write before it", async () => {
+    const { root, dispose } = await onPage([b("[[A]]")]);
+    const submit = vi.mocked(backend().pageSubmit).getMockImplementation()!;
+    let release!: () => void;
+    vi.mocked(backend().pageSubmit).mockImplementationOnce(async (...args) => {
+      await new Promise<void>((done) => { release = done; });
+      return submit(...args);
+    });
+    const add = root.querySelector<HTMLButtonElement>(".nav-fav-add-group")!;
+    add.click();
+    add.click();
+    await settle();
+    type(field(1), "Proj", 4);
+    await outside([b("[[A]]"), b("New group")]);
+    expectTyping("Proj", 4);
+    release();
+    await settle();
+    expectTyping("Proj", 4);
+    dispose();
+  });
+
+  it.each<[string, BlockDto[]]>([
+    ["adds a favorite before it", [b("[[New]]"), b("[[A]]"), b("Work", [b("[[B]]")]), b("[[C]]")]],
+    ["puts it last", [b("[[C]]"), b("[[A]]"), b("Work", [b("[[B]]")])]],
+    ["puts it first", [b("Work", [b("[[B]]")]), b("[[C]]"), b("[[A]]")]],
+    ["moves it into a new group", [b("[[A]]"), b("Home", [b("Work", [b("[[B]]")])]), b("[[C]]")]],
+    ["moves it into a closed group", [b("[[A]]"), b("Home", [b("Work", [b("[[B]]")])], true), b("[[C]]")]],
+    ["puts it last and drops another group", [b("[[C]]"), b("[[A]]"), b("Work", [b("[[B]]")])]],
+    ["empties it", [b("[[A]]"), b("Work"), b("[[C]]")]],
+    ["renames it", [b("[[A]]"), b("Office", [b("[[B]]")]), b("[[C]]")]],
+  ])("typing a group's name goes on when another program %s", async (_what, blocks) => {
+    const { dispose } = await onPage([b("[[A]]"), b("Work", [b("[[B]]")]), b("[[C]]"), b("Other")]);
+    type(field(), "Proj", 1);
+    await outside(blocks);
+    expectTyping("Proj", 1);
+    expect(toasts()).toEqual([]);
+    await leave(document.activeElement as HTMLInputElement);
+    expect(text()).toContain("- Proj\n");
+    expect(text()).not.toMatch(/Work|Office/);
+    dispose();
+  });
+
+  it("typing goes on in the right one of two groups with the same name", async () => {
+    const { dispose } = await onPage([b("Work", [b("[[A]]")]), b("Work", [b("[[B]]")])]);
+    type(field(1), "Proj", 4);
+    await outside([b("Work", [b("[[B]]")]), b("[[A]]")]);
+    expectTyping("Proj", 4);
+    await leave(field());
+    expect(text()).toBe("- Proj\n\t- [[B]]\n- [[A]]\n");
+    dispose();
+  });
+
+  it("says so when the group whose name is being typed is gone", async () => {
+    const { dispose } = await onPage([b("[[A]]"), b("Work", [b("[[B]]")])]);
+    type(field(), "Proj", 4);
+    await outside([b("[[A]]"), b("[[B]]")]);
+    expect(toasts().map((toast) => [toast.kind, toast.message])).toEqual([["error", expect.stringMatching(/Work.*Proj/)]]);
+    expect(text()).toBe("- [[A]]\n- [[B]]\n");
+    dispose();
+  });
+
+  it("a group renamed elsewhere shows its new name, and a name refused as taken shows the one it got", async () => {
+    const { dispose } = await onPage([b("Work", [b("[[A]]")]), b("Home")]);
+    await outside([b("Office", [b("[[A]]")]), b("Home")]);
+    expect(field().value).toBe("Office");
+    type(field(), "Home", 4);
+    await leave(field());
+    expect(field().value).toBe("Home 2");
+    type(field(), " ", 1);
+    await leave(field());
+    expect(field().value).toBe("Home 2");
+    dispose();
+  });
+
+  /** Drag `from` over `over`; the list changes between the last move and the release. */
+  const dragWhile = async (from: HTMLElement, over: HTMLElement, end: [number, number], change: () => Promise<void>) => {
+    from.dispatchEvent(pointer("pointerdown", 10, 10));
+    const prev = document.elementFromPoint;
+    document.elementFromPoint = () => over;
+    try {
+      document.dispatchEvent(pointer("pointermove", ...end));
+      await change();
+      document.dispatchEvent(pointer("pointerup", ...end));
+    } finally { document.elementFromPoint = prev; }
+    await settle();
+  };
+  it.each<[string, BlockDto[], string]>([
+    ["reordered", [b("[[B]]"), b("[[A]]"), b("[[C]]")], "- [[B]]\n- [[C]]\n- [[A]]\n"],
+    ["longer at the top", [b("[[X]]"), b("[[A]]"), b("[[B]]"), b("[[C]]")], "- [[X]]\n- [[B]]\n- [[C]]\n- [[A]]\n"],
+    ["nested, the row in a closed group", [b("Work", [b("[[A]]")], true), b("[[B]]"), b("[[C]]")], "- Work\n  collapsed:: true\n- [[B]]\n- [[C]]\n- [[A]]\n"],
+    ["without the row", [b("[[B]]"), b("[[C]]")], "- [[B]]\n- [[C]]\n"],
+    ["without the row it is over", [b("[[A]]"), b("[[B]]")], "- [[A]]\n- [[B]]\n"],
+  ])("a drag moves the row it began on when the list is %s at the drop", async (_what, blocks, after) => {
+    const { dispose, rows, layoutRows } = await onPage([b("[[A]]"), b("[[B]]"), b("[[C]]")]);
+    layoutRows();
+    await dragWhile(rows()[0], rows()[2], [10, 85], () => outside(blocks));
+    expect(text()).toBe(after);
+    dispose();
+  });
+  it("a drag moves the row it began on when a star's reply reorders the list", async () => {
+    const { dispose, rows, layoutRows } = mount(["A", "B"]);
+    let reply!: () => void;
+    vi.mocked(backend().changeFavorites).mockImplementationOnce(() => new Promise((done) => { reply = () => done(["B", "A", "C"]); }));
+    toggleFavorite("C");
+    await settle();
+    layoutRows();
+    await dragWhile(rows()[0], rows()[2], [10, 85], async () => { reply(); await settle(); });
+    expect(configWrites).toEqual([{ kind: "move", name: "A", before: null }]);
+    dispose();
+  });
+});
+
+describe("a group's name is the words of its bullet's title line", () => {
+  const UUID = "abcdefab-1111-4111-8111-111111111111";
+  let graph: InstanceType<Awaited<ReturnType<typeof loadBrowserCore>>["BrowserGraph"]>;
+  let path: string;
+  let rev = 300_000;
+  let writes: number;
+  let close = () => {};
+  /** The page's bytes (of the window's own Uint8Array): its marker, a favorite, without which the sidebar hides the list, and `text`. */
+  const encode = (text: string, org: boolean) => Uint8Array.from(new TextEncoder().encode((org ? "#+tine.favorites: true\n\n* [[A]]\n" : "tine.favorites:: true\n\n- [[A]]\n") + text));
+  /** The Favorites page as a file of a real graph core: what Tine reads from it and writes to it. */
+  const open = async (text: string, org = false) => {
+    path = `pages/Favorites.${org ? "org" : "md"}`;
+    const { BrowserGraph } = await loadBrowserCore();
+    graph = new BrowserGraph([path], [encode(text, org)], '{"editable":true}');
+    writes = 0;
+    vi.mocked(backend().getPage).mockImplementation(async (name: string) => name === "Favorites"
+      ? { ...JSON.parse(graph.get_page_by_path_json(path)).page, rev: String(graph.version(path)) } : null);
+    const submit = vi.mocked(backend().pageSubmit).getMockImplementation()!;
+    vi.mocked(backend().pageSubmit).mockImplementation(async (...args) => {
+      writes += 1;
+      expect(JSON.parse(graph.submit_page_json(path, JSON.stringify(args[3]), graph.version(path))).written).toBeTruthy();
+      return submit(...args);
+    });
+    const view = mount([]);
+    close = view.dispose;
+    seedFavorites(["A"], "Favorites");
+    await settle();
+    return view;
+  };
+  /** The file after its favorite `A`. */
+  const file = () => {
+    const page = JSON.parse(graph.get_page_by_path_json(path)).page as PageDto;
+    return (JSON.parse(graph.submit_page_json(path, JSON.stringify(page), graph.version(path))).written.text as string).split("\n").slice(3).join("\n");
+  };
+  const outside = async (text: string, org = false) => {
+    graph.replace_files([path], [encode(text, org)]);
+    applyChangeSummary({ rev: String(++rev), full: false, pages: ["favorites"], blocks: [], linksTo: [], props: {}, inventoryChanged: false });
+    flushChangeKeys(true);
+    await settle();
+  };
+  const field = (at = 0) => document.querySelectorAll<HTMLInputElement>(".nav-fav-group-name")[at];
+  const enter = (input: HTMLInputElement, value: string) => {
+    input.focus();
+    input.value = value;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  const rename = async (input: HTMLInputElement, value: string) => {
+    enter(input, value);
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    input.blur();
+    await settle();
+  };
+  afterEach(() => { close(); setToasts([]); graph.free(); });
+
+  /** A bullet named `name`, written with each name, and what it holds. */
+  const shapes: [what: string, name: string, org: boolean, bullet: (name: string) => string][] = [
+    ["an id::", "Work", false, (name) => `- ${name}\n  id:: ${UUID}\n\t- [[B]]\n`],
+    ["an Org drawer", "Work", true, (name) => `* ${name}\n:PROPERTIES:\n:id: ${UUID}\n:note: kept\n:END:\n** [[B]]\n`],
+    ["a second line of text", "Work", false, (name) => `- ${name}\n  second line, not Work\n\t- [[B]]\n`],
+    ["an Org second line", "Work", true, (name) => `* ${name}\nsecond line\n** [[B]]\n`],
+    ["properties around it", "Žluť 🐎 a", false, (name) => `- note:: Žluť 🐎 a\n  ${name}  \n  more\n  id:: ${UUID}\n\t- [[B]]\n`],
+    ["a task marker and a date", "TODO Work", false, (name) => `- ${name}\n  SCHEDULED: <2026-01-01 Thu>\n  id:: ${UUID}\n\t- [[B]]\n`],
+    ["a property in code", "Work", false, (name) => `- ${name}\n  \`\`\`\n  id:: in code\n  \`\`\`\n\t- [[B]]\n`],
+  ];
+
+  it.each(shapes)("%s: entering and leaving the field writes nothing and says nothing", async (_what, name, org, bullet) => {
+    await open(bullet(name), org);
+    expect(field().value).toBe(name);
+    field().focus();
+    field().blur();
+    await settle();
+    field().focus();
+    await outside("", org); // the group is removed while its field has the focus
+    expect(field()).toBeUndefined();
+    await outside(bullet(name), org);
+    field().focus();
+    seedFavorites(["Other"], null); // another graph
+    await settle();
+    expect(field()).toBeUndefined();
+    expect(writes).toBe(0);
+    expect(toasts()).toEqual([]);
+  });
+
+  it.each(shapes)("%s: a rename changes the name and nothing else", async (_what, name, org, bullet) => {
+    const { root } = await open(bullet(name), org);
+    const before = file();
+    expect(before).toContain(bullet(name).trimEnd());
+    await rename(field(), "Projects of 2026");
+    expect(toasts()).toEqual([]);
+    expect(writes).toBe(1);
+    expect(file()).toBe(before.replace(bullet(name).trimEnd(), bullet("Projects of 2026").trimEnd()));
+    expect(field().value).toBe("Projects of 2026");
+    expect(field().size).toBe("Projects of 2026".length);
+    expect(field().getAttribute("aria-label")).toMatch(/Projects of 2026\W*$/);
+    expect(root.querySelector(".nav-fav-group-delete")!.getAttribute("aria-label")).toMatch(/Projects of 2026\W*$/);
+    if (bullet(name).includes(UUID)) {
+      const found = JSON.parse(graph.resolve_blocks_json(JSON.stringify([UUID])))[0];
+      expect(JSON.stringify(found)).toContain("Projects of 2026");
+    }
+    // A second rename works on what the first one wrote.
+    await rename(field(), "P");
+    expect(file()).toBe(before.replace(bullet(name).trimEnd(), bullet("P").trimEnd()));
+  });
+
+  it("a name another group has counts as taken, and the message about a lost one gives the name, whatever else the bullets hold", async () => {
+    await open(`- Work\n  id:: ${UUID}\n- Home\n  second line\n`);
+    await rename(field(1), "work");
+    expect(field(1).value).toBe("work 2");
+    expect(file()).toContain("- work 2\n  second line");
+    enter(field(0), "Proj");
+    await outside("");
+    expect(toasts().map((toast) => toast.message)).toEqual([expect.stringMatching(/Work\W.*Proj/)]);
+    expect(toasts()[0].message).not.toContain("id::");
+  });
+
+  it("a property added to the group while its name is typed stays", async () => {
+    await open("- Home\n- Work\n");
+    enter(field(1), "Proj");
+    await outside(`- Work\n  id:: ${UUID}\n`);
+    expect([document.activeElement, field().value]).toEqual([field(), "Proj"]);
+    field().blur();
+    await settle();
+    expect(file()).toContain(`- Proj\n  id:: ${UUID}`);
+    expect(toasts()).toEqual([]);
+  });
+
+  it("of two empty groups of one name, typing goes on in the one with the same bullet", async () => {
+    await open(`- Work\n  id:: ${UUID}\n- Work\n  second\n`);
+    enter(field(1), "Proj");
+    await outside("- Work\n  second\n");
+    expect([document.activeElement, field().value]).toEqual([field(), "Proj"]);
+    expect(toasts()).toEqual([]);
+  });
+
+  it.each<[string, boolean, string, string]>([
+    ["Markdown", false, `- id:: ${UUID}\n  note:: kept\n`, `- Named\n  id:: ${UUID}\n  note:: kept\n`],
+    ["Markdown, an empty title line", false, `-\n  id:: ${UUID}\n`, `- Named\n  id:: ${UUID}\n`],
+    ["Org", true, `*\n:PROPERTIES:\n:id: ${UUID}\n:END:\n`, `* Named\n:PROPERTIES:\n:id: ${UUID}\n:END:\n`],
+  ])("a bullet of properties only has an empty name, and a rename keeps them (%s)", async (_what, org, bullet, named) => {
+    await open(bullet, org);
+    expect(field().value).toBe("");
+    field().focus();
+    field().blur();
+    await settle();
+    expect(writes).toBe(0);
+    await rename(field(), "Named");
+    expect(file().trimEnd()).toBe(named.trimEnd());
+    await rename(field(), " ");
+    expect(field().value).toBe("Named");
+    expect(file().trimEnd()).toBe(named.trimEnd());
   });
 });

@@ -338,14 +338,14 @@ describe("workspace window lifecycle (P4)", () => {
   );
 
   it.each([".graph-switch-menu > button.ctx-item:not([data-graph-menu-new-window])", "[data-graph-menu-other-graph-window]"])(
-    "the graph menu's %s still opens All graphs in the main pane",
+    "the graph menu's %s opens All graphs in the pane worked in",
     (entry) => {
       const { second, press } = splitMainWithGraphMenu();
       press(`[data-pane-id="${second}"]`);
       press(".graph-switch-btn");
       press(entry);
-      expect(paneRouter("main").route()).toEqual({ kind: "all-graphs" });
-      expect(paneRouter(second).route()).toMatchObject({ kind: "page", name: "Beta" });
+      expect(paneRouter(second).route()).toEqual({ kind: "all-graphs" });
+      expect(paneRouter("main").route()).toMatchObject({ kind: "page", name: "Alpha" });
     },
   );
 

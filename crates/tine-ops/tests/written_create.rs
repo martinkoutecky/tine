@@ -342,7 +342,7 @@ fn create_refuses_while_unsaved_text_for_the_page_is_held() {
     let window = serde_json::to_value(typed_in.window_reloaded()).unwrap();
     let session = window["session"].as_u64().unwrap();
     let next = window["nextId"].as_u64().unwrap();
-    let opened = typed_in.open(session, next, &id, "Work").unwrap();
+    let opened = typed_in.open(session, next, &id).unwrap();
     let opened = serde_json::to_value(opened).unwrap();
     let version = answer(next)["page"]["version"].as_u64().unwrap();
     let dto = PageDto {
@@ -407,4 +407,29 @@ fn create_refuses_while_unsaved_text_for_the_page_is_held() {
     create_written(&store, &host, "Work").unwrap();
     assert!(root.path().join(id.as_str()).exists());
     assert_eq!(kept(), serde_json::json!([id.as_str()]));
+}
+
+/// Logseq joins folder settings as paths, so `pages/` and `./pages` are the
+/// folder `pages`: a page there is found, and a new one lands beside it.
+#[test]
+fn a_folder_setting_in_any_spelling_is_the_same_folder() {
+    let _guard = crate::integration_lock();
+    for dir in ["pages", "pages/", "./pages", "pages//", "./pages/."] {
+        let root = tempfile::tempdir().unwrap();
+        for area in ["pages", "journals", "logseq"] {
+            fs::create_dir(root.path().join(area)).unwrap();
+        }
+        let config = format!("{{:pages-directory {dir:?}}}\n");
+        fs::write(root.path().join("logseq/config.edn"), config).unwrap();
+        fs::write(root.path().join("pages/Old.md"), "- old\n").unwrap();
+        let store = Arc::new(Store::open(root.path(), Default::default()).unwrap().0);
+        store.whole_graph().unwrap();
+        store.stop_watcher_for_tests();
+        let host = HostWriter::start(&store);
+        let old = file(create_written(&store, &host, "Old").unwrap());
+        assert_eq!(old.id.as_str(), "pages/Old.md", "{dir}");
+        let fresh = file(create_written(&store, &host, "Fresh").unwrap());
+        assert_eq!(fresh.id.as_str(), "pages/Fresh.md", "{dir}");
+        assert!(root.path().join("pages/Fresh.md").is_file(), "{dir}");
+    }
 }

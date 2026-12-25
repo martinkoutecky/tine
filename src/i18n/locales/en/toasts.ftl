@@ -264,6 +264,9 @@ history-newer-step-on-another-page = { $direction ->
 # $error is an untranslated diagnostic from the operating system or backend.
 favorites-could-not-read-the-favorites-page = Could not read the Favorites page "{ $page }": { $error }
 
+# $group is the favorites group's name; $name is what the user was typing as its new name.
+favorites-group-is-no-longer-there = "{ $group }" is no longer there, so its new name "{ $name }" was not saved.
+
 # $count (number): how many page favorites the Favorites page lists.
 favorites-write-to-config-confirm = Replace config.edn's favorites with the { $count } pages the Favorites page lists, in order? Groups and block favorites are left out.
 

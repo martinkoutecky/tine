@@ -1,6 +1,6 @@
 import { type BlockDto, type Format, type PageDto, type RefGroup } from "../types";
 import { Node, FeedPage, DocState, doc, freshId, loadedPage, type ReadonlyFeedPage } from "./model";
-import { facetsFromDto, acquireSeededFacets, trimBlockTrailingSpace, headerForFold, hides, commentEditorHide } from "../text";
+import { facetsFromDto, acquireSeededFacets, trimBlockTrailingSpace, headerForFold, hides, commentEditorHide, titleSpan } from "../text";
 import { blockRegions } from "../text/parse";
 import { utf8ByteLength } from "../text/utf16Cursor";
 import { page_file_format } from "../interface/wasm/lsdoc_wasm.js";
@@ -67,9 +67,14 @@ export function favoritesArrangementPage(name: string, marker: string, blocks: B
     ({ ...b, raw: rawWithCollapsed(b.raw, b.collapsed, format), children: persist(b.children) }));
   return { name, kind: "page", title: name, pre_block: marker, blocks: persist(blocks) };
 }
-/** Read side: the page's blocks with the collapsed property left in the flag only. */
-export function favoritesArrangementBlocks(blocks: readonly BlockDto[], format: Format): BlockDto[] {
-  return blocks.map((b) => ({ ...b, raw: rawWithCollapsed(b.raw, false, format), children: favoritesArrangementBlocks(b.children, format) }));
+interface TitledBlock extends BlockDto { title: [from: number, to: number]; children: TitledBlock[] }
+/** Read side: the page's blocks with the collapsed property left in the flag only, each with the place of its
+ *  title words in its raw (`titleSpan`). */
+export function favoritesArrangementBlocks(blocks: readonly BlockDto[], format: Format): TitledBlock[] {
+  return blocks.map((b) => {
+    const raw = rawWithCollapsed(b.raw, false, format);
+    return { ...b, raw, title: titleSpan(raw, format), children: favoritesArrangementBlocks(b.children, format) };
+  });
 }
 
 /** Today's sections use an ordinary page, published through createPage. The

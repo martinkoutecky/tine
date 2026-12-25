@@ -117,7 +117,7 @@ const DURABLE_BACKEND_METHODS = new Set([
   "storePluginRegistryCache", "setSystemBarAppearance", "createGraph", "copyGuideIntoGraph", "createWrittenPage",
   // The page host's writes: each takes or drops page text, a delete, or makes a save due.
   "pageSubmit", "pageMove", "pageDiscard", "pageClose", "pageDelete", "pageDeleteFile", "pageSaveNow", "pageKept",
-  "setGuideAnnounced", "renamePage", "followPageIdentity", "publishQuery", "publishLive", "setFavorites",
+  "setGuideAnnounced", "renamePage", "followPageIdentity", "publishQuery", "publishLive", "changeFavorites",
   "setPreferredWorkflow", "setDefaultHome", "setTimetrackingEnabled", "setShowBrackets", "setEnableTooltip", "setDocModeEnterForNewBlock",
   "setLogicalOutdenting", "setPreferredFormat", "setJournalTitleFormat", "setDefaultJournalTemplate",
   "setStartOfWeek", "editAssetExternal", "editCustomCss", "editGlobalCss", "trashAsset", "emptyAssetTrash", "trashJournalFile",

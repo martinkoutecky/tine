@@ -1,4 +1,4 @@
-import { openPdf } from "../navigation";
+import { openWrittenLink } from "../navigation";
 import type { AssetName } from "../names";
 import type { SpanDomAttrs } from "./spans";
 
@@ -6,7 +6,6 @@ export function PdfAssetLink(props: { name: AssetName; fallback: string; page?: 
   const label = props.label || props.fallback;
   return <a class="external-link pdf-link" {...(props.spanAttrs ?? {})} onClick={(e) => {
     e.stopPropagation();
-    if (props.page) openPdf(props.name, label, props.page);
-    else openPdf(props.name, label);
+    openWrittenLink({ kind: "pdf", name: props.name, page: props.page, label });
   }}>📄 {label}</a>;
 }

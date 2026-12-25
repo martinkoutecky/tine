@@ -400,8 +400,12 @@ fn previous_membership(bytes: Option<Vec<u8>>) -> Option<Vec<String>> {
     }
 }
 
+/// `favorites` come from the whole graph's view: the Favorites page itself
+/// is rarely among the exported pages, so the build graph cannot answer them.
+#[allow(clippy::too_many_arguments)]
 fn collect_static(
     store: &Store,
+    favorites: Vec<String>,
     graph: &WholeGraph,
     corpus: &tine_index::Corpus,
     sheets: &SheetIndex,
@@ -411,6 +415,7 @@ fn collect_static(
 ) -> io::Result<(Vec<(String, Vec<u8>)>, Attachments)> {
     let mut render_graph = RenderGraph::new(corpus, graph, store, Some(sheets));
     render_graph.query_export = query_export;
+    render_graph.favorites = favorites;
     let mut files = Vec::new();
     let mut used = 0usize;
     render::publish_graph(
@@ -751,6 +756,7 @@ fn publish_at(
         |build, corpus, sources| {
             let files = collect_static(
                 store,
+                HomePage::favorites(&graph),
                 build,
                 &corpus,
                 &SheetIndex::new(sheets),
@@ -916,6 +922,7 @@ fn live(
         |build, corpus, sources| {
             let files = collect_static(
                 store,
+                HomePage::favorites(&graph),
                 build,
                 &corpus,
                 &SheetIndex::new(sheets.unwrap_or_default()),
@@ -979,6 +986,7 @@ pub fn publish_static(
         |build, _meta, corpus| {
             collect_static(
                 store,
+                HomePage::favorites(&graph),
                 build,
                 &corpus,
                 &SheetIndex::default(),

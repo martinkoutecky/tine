@@ -12,11 +12,13 @@ import { msg } from "../i18n";
 import { nearestLink, type NearestLink } from "./nearestLink";
 import { formatForBlock, node as docNode, editingId } from "../document";
 import type { Format } from "../text/ast";
-import { open, openOutboundLink, focusedSurfaceOwner } from "../navigation";
-import { fromRow } from "../names";
+import { open, openWrittenLink, focusedSurfaceOwner } from "../navigation";
+import { fromRow, writtenLink } from "../names";
+import { labelText } from "../text";
 import { pushToast } from "../toasts";
 import { blockRefTarget, resolveBlockBatched } from "../resolveBatch";
 import { readOwned } from "../owned";
+import { openLightbox } from "../ui";
 import { activeElement, isElementTag } from "../windowRealm";
 import { focusedEditorCommandBridge } from ".";
 
@@ -45,8 +47,8 @@ export interface FollowLinkDeps {
 /** `mod+o`: follow the link nearest the caret in the block being edited.
  *
  *  Contract: returns false (and does nothing) when nothing is being edited or
- *  the text holds no link; otherwise dispatches and returns true. URLs open
- *  externally (a failure is toasted); page refs and tags navigate in place;
+ *  the text holds no link; otherwise dispatches and returns true. A file, a
+ *  picture or an address opens as a click on it does; page refs and tags navigate in place;
  *  a bare `((uuid))` resolves its owner asynchronously through the shared
  *  block-ref resolver and toasts when the block is not found. */
 export function followLinkUnderCaret(deps: FollowLinkDeps = {}): boolean {
@@ -54,7 +56,7 @@ export function followLinkUnderCaret(deps: FollowLinkDeps = {}): boolean {
   if (!context) return false;
   const link = nearestLink(context.text, context.caret, { includeUrls: true, format: context.format });
   if (!link) return false;
-  return dispatch(link, "here");
+  return dispatch(link, "here", context.format);
 }
 
 /** `mod+shift+o`: as `followLinkUnderCaret`, but opens in the right sidebar
@@ -65,14 +67,25 @@ export function openLinkUnderCaretInSidebar(deps: FollowLinkDeps = {}): boolean 
   if (!context) return false;
   const link = nearestLink(context.text, context.caret, { format: context.format });
   if (!link) return false;
-  return dispatch(link, "sidebar");
+  return dispatch(link, "sidebar", context.format);
 }
 
-function dispatch(link: NearestLink, where: "here" | "sidebar"): boolean {
-  if (link.kind === "url") {
-    // Not graph-scoped: opening a URL stays meaningful across graph switches,
-    // so the owner is always live and a failure is always surfaced (I-9).
-    void openOutboundLink(link.value, false);
+function dispatch(link: NearestLink, where: "here" | "sidebar", format: Format): boolean {
+  if (link.link) {
+    const written = writtenLink(link.link, format);
+    switch (written.kind) {
+      // Not graph-scoped: opening a URL stays meaningful across graph switches,
+      // so the owner is always live and a failure is always surfaced (I-9).
+      case "url": openWrittenLink(written, undefined, false); break;
+      case "image": if (written.source) openLightbox(written.source); break;
+      // A player starts on its own controls; the key opens the file, as its chip does.
+      case "media":
+        if (written.source?.asset) openWrittenLink({ kind: "asset", dest: written.dest, decision: "relative", name: written.source.asset });
+        else openWrittenLink({ kind: "url", dest: written.dest }, undefined, false);
+        break;
+      case "pdf": case "outsidePdf": case "asset": case "file":
+        openWrittenLink(written, link.link.label?.length ? labelText(link.link.label, "drawn") : undefined);
+    }
     return true;
   }
   if (link.kind === "block") {
@@ -98,8 +111,6 @@ function dispatch(link: NearestLink, where: "here" | "sidebar"): boolean {
   }
   // Page and tag are the same destination; OG strips the `#` and routes both
   // through the page name.
-  const target = fromRow({ name: link.value, pageKind: "page" });
-  if (link.file) open(target, where);
-  else open(target, where, { written: link.value });
+  open(fromRow({ name: link.value, pageKind: "page" }), where, { written: link.value });
   return true;
 }

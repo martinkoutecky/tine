@@ -57,7 +57,7 @@ impl Core {
         state.last = observed();
     }
 
-    pub(super) fn check_config(&self, scan: bool) -> Result<Option<Change>, LoadError> {
+    pub(super) fn check_config(&self, trigger: DiffTrigger) -> Result<Option<Change>, LoadError> {
         let path = self.graph.root.join(CONFIG_FILE);
         let mut state = self.observation.lock().unwrap();
         let old = state.last.as_ref();
@@ -68,7 +68,19 @@ impl Core {
         };
         let build_changed = match state.install(self, &path) {
             Ok(changed) => changed,
-            Err(e) if scan => return Err(e),
+            // A caller that asked is told; a background cycle keeps the config
+            // it has and goes on.
+            Err(e)
+                if matches!(
+                    trigger,
+                    DiffTrigger::Rescan
+                        | DiffTrigger::Recovery
+                        | DiffTrigger::Rebuild
+                        | DiffTrigger::Bytes
+                ) =>
+            {
+                return Err(e)
+            }
             Err(_) => return Ok(None),
         };
         state.last = current;

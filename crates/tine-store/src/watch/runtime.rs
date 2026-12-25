@@ -69,7 +69,7 @@ pub(super) fn run(
                 // A recreated root, or a watch installed after polling, can
                 // already contain files (or a config.edn) it never reported.
                 // Reconcile once, config included.
-                let _ = core.reconcile(None, true, false, DiffTrigger::WatchInstall);
+                let _ = core.reconcile(None, true, DiffTrigger::WatchInstall);
                 core.observe_custom_css();
             }
         }

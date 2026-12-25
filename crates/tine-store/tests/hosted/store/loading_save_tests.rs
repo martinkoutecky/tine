@@ -671,7 +671,7 @@ fn a_page_held_unindexed_through_the_launch_install_still_refuses_a_twin() {
             .as_u64()
             .unwrap();
         let id = PageId::from(id);
-        let opened_res = writer.open(session, 1, &id, name).unwrap();
+        let opened_res = writer.open(session, 1, &id).unwrap();
         let key = serde_json::to_value(&opened_res).unwrap()["key"]
             .as_str()
             .unwrap()

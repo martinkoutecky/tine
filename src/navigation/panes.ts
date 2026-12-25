@@ -474,17 +474,15 @@ export function installPaneFocusTracking(): () => void {
   const update = (e: Event) => {
     const target = e.target as Element | null;
     const container = target?.closest?.("[data-pane-id]") ?? null;
-    // Overlays retain pane focus. An outside pointer press selects that window's default pane.
+    // Nothing outside the panes changes the pane the user is in. A press there still
+    // moves them to the window pressed, into the pane they last used in it.
     if (e.type === "focusin" && !container) return;
-    const paneId = container?.getAttribute("data-pane-id") ?? null;
-    const windowId = windowIdOf(windowOf(e)) ?? MAIN_WINDOW_ID;
-    focusPane(paneId ?? (windowId === MAIN_WINDOW_ID ? "main" : firstPaneId(layoutRoot(windowId)) ?? "main"));
+    focusPane(container?.getAttribute("data-pane-id") ?? focusedPaneId(windowIdOf(windowOf(e)) ?? MAIN_WINDOW_ID));
   };
   const pointerdown = (e: Event) => {
     notifyNavigation({ kind: "pane-pointerdown" });
-    // Background-tab presses and global chrome controls keep the pane they target.
+    // A background-tab press keeps the pane the user is in, also over another pane.
     if ("button" in e && e.button === 1) return;
-    if ((e.target as Element | null)?.closest?.("[data-pane-focus-neutral]")) return;
     update(e);
   };
   return onEachWindow((win) => {

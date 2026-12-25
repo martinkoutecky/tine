@@ -1018,14 +1018,8 @@ impl PageHost {
     /// first, and the consumer publishes the Open read. An unchanged file
     /// keeps its row through the hold, so an open publishes nothing
     /// (PERF-FIXES D4).
-    pub fn open(
-        &self,
-        session: u64,
-        id: u64,
-        page: &PageId,
-        name: &str,
-    ) -> Result<Opened, PageRefusal> {
-        self.open_file(session, id, page, name, None)
+    pub fn open(&self, session: u64, id: u64, page: &PageId) -> Result<Opened, PageRefusal> {
+        self.open_file(session, id, page, None)
     }
 
     /// Open the day `page` was proposed for: the proposal, revalidated under the
@@ -1040,9 +1034,9 @@ impl PageHost {
         page: &PageId,
         day: tine_names::Day,
     ) -> Result<Opened, PageRefusal> {
-        match self.open_file(session, id, page, "", Some(day)) {
+        match self.open_file(session, id, page, Some(day)) {
             Err(PageRefusal::DayFiles { files }) if files.len() == 1 => {
-                self.open_file(session, id, &files[0].as_str().into(), "", None)
+                self.open_file(session, id, &files[0].as_str().into(), None)
             }
             opened => opened,
         }
@@ -1071,12 +1065,11 @@ impl PageHost {
         session: u64,
         id: u64,
         page: &PageId,
-        name: &str,
         proposal: Option<tine_names::Day>,
     ) -> Result<Opened, PageRefusal> {
         let (key, spelling, held, baseline_entry) = self.try_identify(page).ok_or_else(stopped)?;
         if !held && proposal.is_none() {
-            tine_engine::check_admission(&self.store, &spelling.file(), Some(name), None, true)?;
+            tine_engine::check_admission(&self.store, &spelling.file(), None, None, true)?;
         }
         self.try_register(&key, &spelling).ok_or_else(stopped)?;
         let request = Request {

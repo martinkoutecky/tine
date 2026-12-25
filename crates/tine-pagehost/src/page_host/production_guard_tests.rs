@@ -310,7 +310,7 @@ fn l8_02_raw_creation_rules_survive_failure_and_new_input_revokes_them() {
     );
     f.host.fs.store = Arc::downgrade(&store);
     let raw = text("title:: Hidden\n\n- raw\n");
-    f.host.fs.note_creation("c.md", raw.clone(), None, None);
+    f.host.fs.note_creation("c.md", raw.clone(), true, None);
     f.host
         .fs
         .faults

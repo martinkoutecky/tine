@@ -96,7 +96,6 @@ pub(crate) enum OpenReply {
 pub(crate) struct OpenPage {
     id: u64,
     path: String,
-    name: String,
     proposal_day: Option<i64>,
 }
 
@@ -121,7 +120,7 @@ pub(crate) async fn page_open(
                             message: error.to_string(),
                         }),
                     },
-                    None => host.open(session, page.id, &path, &page.name),
+                    None => host.open(session, page.id, &path),
                 }
                 .map_or_else(OpenReply::Refused, OpenReply::Opened)
             })
@@ -506,8 +505,7 @@ mod wire_tests {
         let binding = serde_json::to_value(host.window_reloaded()).unwrap();
         let session = binding["session"].as_u64().unwrap();
         let request = binding["nextId"].as_u64().unwrap();
-        let opened =
-            serde_json::to_value(host.open(session, request, &page, "a").unwrap()).unwrap();
+        let opened = serde_json::to_value(host.open(session, request, &page).unwrap()).unwrap();
         let key = opened["key"].as_str().unwrap();
         let version = host.read(&page).unwrap().revision.unwrap().1;
         let mut dto = store.page(&page).unwrap().doc;

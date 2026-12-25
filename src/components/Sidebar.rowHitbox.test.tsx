@@ -177,7 +177,7 @@ describe("left-sidebar row hitbox (GH #468)", () => {
   });
 
   it("dragging a favorite by its blank space reorders it and does not open it", () => {
-    vi.spyOn(backend(), "setFavorites").mockResolvedValue();
+    vi.spyOn(backend(), "changeFavorites").mockImplementation(async () => favorites().map((f) => f.name));
     const { dispose, rows } = mountFavorites();
     try {
       const [first, second] = rows();

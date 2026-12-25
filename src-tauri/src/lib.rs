@@ -735,7 +735,7 @@ tine_interface::commands! {
         graph_move::delete_old_graph_copy => _,
         commands::guide_pages => _,
         commands::copy_guide_into_graph,
-        #[ordered] settings::set_favorites,
+        #[ordered] settings::change_favorites => _,
         #[ordered] settings::set_default_home => _,
         #[ordered] commands::set_preferred_workflow => _,
         #[ordered] commands::set_timetracking_enabled => _,

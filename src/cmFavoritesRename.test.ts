@@ -11,7 +11,7 @@
 // :tine/favorites-page)`), it runs the window's real receive paths with the
 // backend's answer (the scenario's target, which the Rust entries are pinned
 // to produce) and records any config write the window makes
-// (`backend().setFavorites`, expected: none) and what the sidebar shows.
+// (`backend().changeFavorites`, expected: none) and what the sidebar shows.
 // - rename/merge: graph.ts `refreshAfterRename` (navigation; must leave
 //   favorites alone) then graphRewrite `applyOwnerPageRename` with a report
 //   carrying `favorites`, as a CLI rename a window hears about does (an app
@@ -26,6 +26,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { backend } from "./interface/backend";
+import type { FavoritesChange } from "./interface/ipc.gen";
 import { refreshAfterRename } from "./graph";
 import { applyOwnerPageRename, followPageIdentity, followRename } from "./document/graphRewrite";
 import { seedFavorites, favorites } from "./favorites";
@@ -68,10 +69,8 @@ const showList = (names: string[]) => `[${names.map((n) => JSON.stringify(n)).jo
 
 async function runScenario(s: Scenario): Promise<string[]> {
   const api = backend();
-  const written: { names: string[]; page: string | null }[] = [];
-  vi.spyOn(api, "setFavorites").mockImplementation(async (names: string[], page?: string | null) => {
-    written.push({ names: [...names], page: page ?? null });
-  });
+  const written: FavoritesChange[] = [];
+  vi.spyOn(api, "changeFavorites").mockImplementation(async (change) => { written.push(change); return []; });
   // The arrangement page's contents are not this check's question (the
   // backend rewrites its links); an unread page leaves the seeded flat list.
   vi.spyOn(api, "getPage").mockResolvedValue(null);
@@ -107,7 +106,7 @@ async function runScenario(s: Scenario): Promise<string[]> {
     } as never);
   }
   await settle();
-  if (written.length) diffs.push(`frontend wrote favorites: ${written.map((w) => showList(w.names)).join("; ")}`);
+  if (written.length) diffs.push(`frontend wrote favorites: ${JSON.stringify(written)}`);
   const shown = favorites().map((f) => f.name);
   if (JSON.stringify(shown) !== JSON.stringify(s.target.favorites)) {
     diffs.push(`frontend sidebar: target ${showList(s.target.favorites)}, shown ${showList(shown)}`);
