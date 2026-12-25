@@ -43,7 +43,9 @@ function typingThreads(driverPid) {
  * answers the readings: [time, page ran, page waited, frame clock waited] in ms. */
 export async function watchTypingThreads(driverPid) {
   const stopped = new Int32Array(new SharedArrayBuffer(4));
-  const worker = new Worker(new URL(import.meta.url), { workerData: { files: typingThreads(driverPid), stopped } });
+  // A worker takes over node's options unless told otherwise, and a journey started
+  // with `--input-type` then cannot start one from a file.
+  const worker = new Worker(new URL(import.meta.url), { execArgv: [], workerData: { files: typingThreads(driverPid), stopped } });
   const message = () => new Promise((resolve, reject) => { worker.once("message", resolve); worker.once("error", reject); });
   await message();
   return { stop: () => { const readings = message(); Atomics.store(stopped, 0, 1); return readings; } };

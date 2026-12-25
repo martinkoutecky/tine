@@ -111,7 +111,13 @@ async function activate(selector, scaled = false) {
   if (!scaled) return browser.$(selector).click();
   await browser.execute(selector => document.querySelector(selector).focus(), selector); await keys("Enter");
 }
-async function closePopup(scaled = false) { await activate(".comment-popup-close", scaled); await browser.$(".comment-thread-popup").waitForExist({ reverse: true }); }
+// Ask the page: WebDriver can fail with "stale element" when it looks up an
+// element that is being removed, so a wait for one to go must not look it up.
+async function gone(selector, timeout) {
+  await browser.waitUntil(() => browser.execute(selector => !document.querySelector(selector), selector),
+    { timeout, timeoutMsg: `still there: ${selector}` });
+}
+async function closePopup(scaled = false) { await activate(".comment-popup-close", scaled); await gone(".comment-thread-popup"); }
 async function pause(ms) { await browser.executeAsync((ms, done) => setTimeout(done, ms), ms); }
 const highlight = id => `.page-blocks ${row(ids.parent)} .comment-quote-anchor[data-comment-id="${id}"]`;
 async function shownThread(text) {
@@ -134,7 +140,7 @@ async function clickPlacesCaret(id, file, expected) {
   await pause(1600);
   assert.equal(await browser.$(".comment-thread-popup").isExisting(), false, "A click on a highlight opens no thread");
   await shot(stage.replaceAll(": ", "-").replaceAll(" ", "-").toLowerCase());
-  await keys("Escape"); await browser.$(editorSelector).waitForExist({ reverse: true });
+  await keys("Escape"); await gone(editorSelector);
   assert.equal(fs.readFileSync(file, "utf8"), expected, "Placing the caret must not change the file");
 }
 async function datedReply(file, text) {
@@ -254,7 +260,7 @@ async function resolutionJourney(file, expected, mode, tier, scaled = false) {
   }
   await waitForFileText(file, text => text === expected);
   assert.equal(fs.readFileSync(file, "utf8"), expected, "Reopen must restore the exact original Markdown");
-  await browser.$(".main-content .comment-resolved-toggle").waitForExist({ reverse: true });
+  await gone(".main-content .comment-resolved-toggle");
   if (scaled) await activate(parent + " .margin-marker", scaled); else await hoverOpen(highlight(runtimeIds.one));
   await browser.$(".comment-thread-popup").waitForDisplayed();
   proof.outcomes.push({ mode, tier, resolve: true, reveal: true, explicitReopen: true, compactDate: true, exactMarkdown: true });
@@ -380,7 +386,7 @@ try {
     await shot(`${mode}-wide-popup-replied`); await closePopup();
     stage = `${mode}: wide In a popup leave closes`;
     await hoverOpen(highlight(runtimeIds.two), "Second thread");
-    await browser.$(".main-content h1.page-title").moveTo(); await browser.$(".comment-thread-popup").waitForExist({ reverse: true, timeout: 3000 });
+    await browser.$(".main-content h1.page-title").moveTo(); await gone(".comment-thread-popup", 3000);
     stage = `${mode}: wide In a popup click places caret`;
     await clickPlacesCaret(runtimeIds.two, file, expected);
     await commentsDisplay("margin");
