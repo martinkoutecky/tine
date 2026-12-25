@@ -20,3 +20,7 @@ it("explains that closing the last window over a page that cannot be saved reope
 it("explains that an outside change equal to the unsaved text is not a conflict and the edit is still saved", () => {
   expect(page).toMatch(/exactly your unsaved text[^\n]*is not a conflict[^\n]*still saves your edit/);
 });
+
+it("explains the sign for typed text that is not in its file", () => {
+  expect(page).toMatch(/still not in its file after a minute[^\n]*bottom of every Tine window[^\n]*goes away by itself once the file has the text/);
+});

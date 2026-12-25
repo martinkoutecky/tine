@@ -31,8 +31,8 @@ export function editorCommitRecovery(
     // Retain the final buffer even if the earlier error was dismissed.
     const ref = editor();
     if (release && ref) {
-      const text = buffer();
-      report(text, pinPageWhileDrafting(() => null, () => page ? { page, text } : null));
+      const text = buffer(), parts = [{}];
+      report(text, pinPageWhileDrafting(() => null, () => page ? { page, text, parts } : null));
     }
     applied();
   });
@@ -49,7 +49,8 @@ export function editorCommitRecovery(
     refused(error: unknown, text: string): never {
       if (!release) {
         page = node(id)?.page;
-        const unpin = pinPageWhileDrafting(() => node(id)?.page, () => page ? { page: node(id)?.page ?? page, text: buffer() } : null);
+        const parts = [{}];
+        const unpin = pinPageWhileDrafting(() => node(id)?.page, () => page ? { page: node(id)?.page ?? page, text: buffer(), parts } : null);
         const unguard = registerEditExitGuard(() => {
           const ref = editor();
           if (!ref?.isConnected || !current()) return true;

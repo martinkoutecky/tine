@@ -1,4 +1,7 @@
 document-review-unsaved = بررسی موارد ذخیره‌نشده
+document-unwritten-page = «{ $name }»: آنچه از { $time } تایپ کرده‌اید هنوز در پرونده ذخیره نشده است.
+document-unwritten-page-earlier = «{ $name }»: آنچه پیش‌تر تایپ کرده‌اید هنوز در پرونده ذخیره نشده است.
+document-unwritten-advice = پیش از بستن Tine آن را رونوشت کنید یا بررسی کنید.
 document-create-unreadable = «{ $name }» ساخته نشد: { $hasOwner ->
         [1] { $owner }
        *[other] یک فایل صفحه
