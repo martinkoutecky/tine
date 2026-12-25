@@ -21,6 +21,7 @@ import type { PaneSnapshot } from "../../navigation/router";
 import { RightSidebar } from "../../shell/RightSidebar";
 import { setRightSidebar, setRightSidebarOpen } from "../../ui";
 import { backendReadsQueries, blockRunResult } from "../../tests/queryReadingsTestkit";
+import { maybeEditorIn } from "../../tests/editorDriver";
 
 const block = (id: string, raw: string, children: BlockDto[] = []): BlockDto =>
   ({ id, raw, collapsed: raw.includes("collapsed:: true") || raw.includes(":collapsed: true"), children });
@@ -253,18 +254,40 @@ describe("Find folds what it opened", () => {
     expect(shown("deep")).toBe(true);
   });
 
+  const editorKind = (id: string) => {
+    const row = document.querySelector<HTMLElement>(`.ls-block[data-block-id="${id}"]`);
+    return row ? maybeEditorIn(row)?.kind : undefined;
+  };
+
   it("does not fold over the open editor", async () => {
     await mount([nested()]);
     openInPageFind(); setInPageFindQuery("needle");
     for (const id of ["m1", "m4", "m5"]) await stepTo(id);
     startEditing("m1", 0);
-    await frames();
-    const editor = () => document.querySelector('.ls-block[data-block-id="m1"] textarea, .ls-block[data-block-id="m1"] [data-block-editor]');
-    expect(editor()).not.toBeNull();
+    await vi.waitFor(() => expect(editorKind("m1")).toBe("cm6"));
     closeInPageFind({ restoreFocus: false });
     await frames();
-    expect(editor()).not.toBeNull();
+    expect(editorKind("m1")).toBe("cm6");
     expect([shown("m1"), shown("m4"), shown("m5")]).toEqual([true, false, true]);
+  });
+
+  it("does not fold over the editor open inside an embed", async () => {
+    const source = block("src", "embedded source", [block("deep", "embedded text")]);
+    vi.spyOn(backend(), "resolveBlocks").mockImplementation(async ids =>
+      ids.map(id => id === "src" ? { page: "Src", kind: "page" as const, blocks: [{ ...source, children: [] }] } : null));
+    await mount([page("Host", [folded("p", "parent", [block("m", "needle one"), block("e", "{{embed ((src))}}")]),
+      folded("d", "delta", [block("m4", "needle four")])]), page("Src", [source])]);
+    openInPageFind(); setInPageFindQuery("needle");
+    for (const id of ["m", "m4"]) await stepTo(id);
+    await vi.waitFor(() => expect(shown("deep")).toBe(true));
+    // Click the embed's row: only that copy edits.
+    const wrapper = document.querySelector<HTMLElement>('.ls-block[data-block-id="deep"] > .block-main .block-content-wrapper')!;
+    for (const type of ["mousedown", "mouseup"]) wrapper.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 }));
+    await vi.waitFor(() => expect(editorKind("deep")).toBe("cm6"));
+    closeInPageFind({ restoreFocus: false });
+    await frames();
+    // Nothing but the editor holds "p": the match stopped on is elsewhere.
+    expect(editorKind("deep")).toBe("cm6");
   });
 
   it("folds a block again that was selected before Find opened it", async () => {

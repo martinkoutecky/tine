@@ -13,6 +13,9 @@ import { persistCommentMarginHidden } from "../../prefs/commentMarginPref";
 import { endEdit } from "../../document/editorController";
 import { closeInPageFind, inPageFindActiveIndex, inPageFindMatches, openInPageFind, setInPageFindQuery, stepInPageFind } from "../../inpageFind";
 import type { BlockDto } from "../../types";
+import { reloadPage } from "../../document/workingSet";
+import { doc } from "../../document/model";
+import { corePage, outlineFile } from "../../document/coreKeys.test.support";
 
 let dispose: (() => void) | undefined;
 beforeAll(async () => { await initParser(); if (!Range.prototype.getClientRects) Range.prototype.getClientRects = () => [] as unknown as DOMRectList; HTMLElement.prototype.scrollIntoView = () => {}; });
@@ -28,6 +31,9 @@ function mount() {
     b("o", "outer\ncollapsed:: true", [b("p", "first then last", [b("first", "Needle one\ntine.quote:: first")])]),
     b("tail", "Needle tail"),
   ] });
+  show();
+}
+function show() {
   const pane = document.createElement("main"); pane.className = "main-content"; pane.dataset.paneId = "main"; document.body.append(pane);
   Object.defineProperty(pane, "clientWidth", { value: 1400 });
   dispose = render(() => <Show when={onPage()}><CommentSurface main page={loadedPage("Review")}>
@@ -81,4 +87,32 @@ it("does not bring back a sent or a cancelled reply", async () => {
     await vi.waitFor(() => expect(box()).not.toBeNull());
     expect(box()!.value).toBe("");
   }
+});
+
+const thread = (name: string) => `${name}\ntine.quote:: first`;
+const file = (first: string[], second: string[] = []) => outlineFile(
+  [["first then last", first], ["second passage", second]].map(([text, threads]) =>
+    [text as string, (threads as string[]).map(name => [thread(name)] as const)] as const));
+const boxOf = (name: string) => {
+  const id = Object.values(doc.byId).find(n => n.raw === thread(name))?.id;
+  return document.querySelector<HTMLTextAreaElement>(`textarea.comment-reply-draft[data-reply-root="${id}"]`);
+};
+
+it.each([
+  ["another thread is put above it", file(["new", "mine"])],
+  ["it moves away and another thread takes its place", file(["new"], ["mine"])],
+])("keeps a reply on its own thread after an outside change: %s", async (_, after) => {
+  // The keys are the core's own, as a page changed outside gets them.
+  const core = await corePage("pages/Review.md", file(["mine"]));
+  try {
+    loadSingle(core.read() as never);
+    show();
+    await vi.waitFor(() => expect(boxOf("mine")).not.toBeNull());
+    boxOf("mine")!.value = "half a reply";
+    boxOf("mine")!.dispatchEvent(new Event("input", { bubbles: true }));
+    reloadPage(core.outside(after) as never);
+    await vi.waitFor(() => expect(boxOf("new")).not.toBeNull());
+    await vi.waitFor(() => expect(boxOf("mine")?.value).toBe("half a reply"));
+    expect(boxOf("new")!.value).toBe("");
+  } finally { core.graph.free(); }
 });
