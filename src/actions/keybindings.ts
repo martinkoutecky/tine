@@ -28,7 +28,7 @@ import {
 } from "../navigation";
 import { pushToast } from "../toasts";
 import { msg, render, renderEnglish, type UiText, type Msg } from "../i18n";
-import { customCssDisabled, setCustomCssDisabled, KNOBS, setKnob, styleKnobValues } from "../prefs/themes";
+import { toggleCustomCssDisabled, toggleKnob } from "../prefs/themes";
 import { isTauri } from "../interface";
 import { zoomInOnTarget, zoomOutOneLevel } from "./zoomCommands";
 import { activeWindowId, MAIN_WINDOW_ID, onEachWindow } from "../windowRealm";
@@ -172,8 +172,8 @@ const COMMANDS: CommandDef[] = [
   // devtools shortcut (console) — is NOT grabbed by WebKit, so it works here. A
   // mod-chord, so it fires even while editing; remap it in Settings if you like.
   { id: "ui/toggle-devtools", binding: "mod+shift+j", label: msg("command-ui-toggle-devtools"), scope: "global", overBoxes: true, run: openDevtools, global: true },
-  { id: "ui/toggle-custom-css", binding: "", label: msg("command-ui-toggle-custom-css"), scope: "global", overBoxes: true, run: () => setCustomCssDisabled(!customCssDisabled()), global: true },
-  { id: "ui/toggle-embed-breadcrumbs", binding: "", label: msg("command-ui-toggle-embed-breadcrumbs"), scope: "global", overBoxes: true, run: () => setKnob(KNOBS.find(knob => knob.id === "embed-breadcrumbs")!, styleKnobValues()["embed-breadcrumbs"] !== true), global: true },
+  { id: "ui/toggle-custom-css", binding: "", label: msg("command-ui-toggle-custom-css"), scope: "global", overBoxes: true, run: toggleCustomCssDisabled, global: true },
+  { id: "ui/toggle-embed-breadcrumbs", binding: "", label: msg("command-ui-toggle-embed-breadcrumbs"), scope: "global", overBoxes: true, run: () => toggleKnob("embed-breadcrumbs"), global: true },
   // "Changed since you last looked" (ADR 0079): offered only once a git read answered for this graph.
   { id: "seen/mark-page", binding: "", label: msg("command-seen-mark-page"), scope: "global", overBoxes: false, available: () => { ensureSeenAvailability(); return seenAvailable() === true && seenRoutedPage() !== null; }, run: () => { const name = seenRoutedPage(); if (name) void markPageSeenNow(name); } },
   { id: "seen/next-change", binding: "", label: msg("command-seen-next-change"), scope: "global", overBoxes: false, available: () => seenStepAvailable(seenRoutedPage()), run: () => stepSeenChange(seenRoutedPage(), 1) },

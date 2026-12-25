@@ -43,6 +43,7 @@ acceptedPropertyLine
 acquireSeededFacets  # why: moved with seededFacets.ts to its owner, named by document; batch-unit-finish-18b
 arrowLeave  # why: moved non-rendering helper from render to text; batch-unit-finish-19a-editor
 authorOf  # why: moved to its owner; batch/unit-finish-19a-moves
+authoredIdOf  # why: block identity asks for the id, not for the fact and the regions; batch-narrow-at-the-limit
 blockDirAttr  # why: moved non-rendering helper from render to text; batch-unit-finish-19a-editor
 blockTextDirection  # why: moved non-rendering helper from render to text; batch-unit-finish-19a-editor
 calcSource  # why: extract calc body shared by renderer and editor; batch-unit-wrender-home
@@ -99,7 +100,6 @@ killLineAfter
 killLineBefore
 killWordBackward
 killWordForward
-knownIdentityAbsent  # why: moved with facets.ts to its owner, named by blockIdentity.ts; batch-unit-finish-18b
 labelText  # why: moved with labelText.ts to its owner, named by actions, render, sheet; batch/unit-finish-19a-moves
 languageEntry  # why: info-string language caret position on a fence; batch-unit-wrender-home
 lineStartsInFence

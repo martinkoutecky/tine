@@ -1,8 +1,7 @@
 /** Draw blocks, properties, references and ancestor labels. */
 export { BlockList } from "./BlockList";
 export { Block, BulletOpenContext, type CaptureApi, CaptureCtx, CollapseSurfaceContext, EmbedNavExitContext, OutlineScopeContext, SurfaceContext } from "./BlockView";
-export { BodySourceContext } from "./shown";
-export { AstBody, renderBlocks } from "./body";
+export { AstBody, renderPreviewBlock } from "./body";
 export { AncestorCrumb } from "./AncestorCrumb";
 export { AssetImage, CopyButton, InlineText, PageRef, renderInlines } from "./inline";
 export { PagePropertyValue } from "./PagePropertyValue";

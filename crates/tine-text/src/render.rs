@@ -24,6 +24,20 @@ pub fn parse_block(raw: &str, is_org: bool) -> BlockText {
     BlockText::titled(raw, text_format(is_org))
 }
 
+/// The body of one block without what the block draws apart from it: its
+/// properties, metadata rows a final Markdown quote swallowed (GH #721) and
+/// planning lines. O(block bytes), one parse.
+pub fn parse_body(raw: &str, is_org: bool) -> BlockText {
+    let mut text = parse_block(raw, is_org);
+    if !is_org {
+        crate::block_regions::strip_swallowed_rows(raw, &mut text);
+    }
+    crate::doc::strip_planning_lines(&mut text, raw);
+    text.tree_mut()
+        .retain(|b| !matches!(b, Block::Properties { .. }));
+    text
+}
+
 /// One block body → its read and its references in a SINGLE parse
 /// ([`BlockText::projected`]). `lsdoc::parse` and `lsdoc::refs` each call
 /// `parse_format` internally, so calling both parses the same block twice; this

@@ -110,9 +110,9 @@ focusSurfaceFor  # why: document owns the moved focusSurfaceFor entry; batch/uni
 followPageIdentity  # why: a title:: name change moves home and favorites through the rename's Rust config step (FAV-RETITLE, I-12); batch-cm-favorites
 formatForBlock
 formatForPage
-formatOfFile  # why: the day move holds a new destination in its file's format, so the format check sees an Org page as Org (merge review d326456c6 finding 3); batch-cm-helpers-day-move
 graphRewriteFrozen  # why: hide query crossing Undo while graph rewrites freeze edits; batch14q4a-followup
 hasMessageDate  # why: dated margin replies are messages with outline bodies (MC5/MC6, #891); batch-mc-messages-1111
+hasUnsavedText  # why: the feed, the conflict view and kept results asked typed, sending and conflicted together; batch-narrow-at-the-limit
 heldBlocks  # why: a menu holds what it was opened on, and one place decides whether its command may still change them; batch-block-keys
 historyReplaying  # why: an editor that undo or redo closes during a composition saves nothing, so history keeps its stacks (GH #767); batch-fix-767-composition
 historyStep  # why: a panel over the page undoes only the steps made in it; batch/floating-boxes
@@ -136,14 +136,12 @@ installShareReveal  # why: navigation installs Android share-receipt reveal hook
 installSidebar  # why: document owns the moved installSidebar entry; batch/unit-finish-20-shell
 isAnnotationBlock  # why: moved non-rendering helper from render to document; batch-unit-finish-19a-editor
 isBlockMoving
-isBlockRefUuid  # why: an unresolved ((id)) that is not a UUID is shown, never looked up (GH #589); batch20b
 isCommentId  # why: GH #891: one parsed comment discriminator for document structure and all editor surfaces; batch-fix-beta-mc-structure
 isConflicted
 isDirty
 isEditingId  # why: document owns the moved isEditingId entry; batch/unit-finish-20-shell
 isLoaded
 isOwnNumberedList  # why: the menu, keyboard and bullet share the parsed own-numbered facet; batch-outline-list-type
-isSaving
 journalDraft  # why: the daily template owner's one observation of a drafted page before it appends; batch/step-template-early
 journalFeedDestination  # why: moved from navigation/routeTypes to document/dayDestination (F3); batch/unit-finish-19a-lower
 journalFeedTarget  # why: a feed slot retains the ordinal and path after releasing its body; batch-crate-names-R2d1

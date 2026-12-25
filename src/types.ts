@@ -1,9 +1,9 @@
 // Window models and shared wire type exports.
 
-import type { BlockDto as NativeBlockDto, BlockPreview as NativeBlockPreview, Commands, CompletionPageEntry, DiffRow, GraphMeta as NativeGraphMeta, JournalTitleSetting, PageDto as NativePageDto, PageWire, RefGroup as NativeRefGroup, RenameOffer, RenameRefusal as NativeRenameRefusal, TemplateDto as NativeTemplateDto } from "./interface/ipc.gen";
+import type { BlockDto as NativeBlockDto, Commands, CompletionPageEntry, DiffRow, GraphMeta as NativeGraphMeta, JournalTitleSetting, PageDto as NativePageDto, PageWire, RefGroup as NativeRefGroup, RenameOffer, RenameRefusal as NativeRenameRefusal, TemplateDto as NativeTemplateDto } from "./interface/ipc.gen";
 export type {
   BacklinkFilterContext, BacklinkFilterEntry, BacklinkFilterTarget, Format, PageKind,
-  PageReadSource, ReferenceBlockEvidence, ReferenceKind, ReferenceOccurrence, Served,
+  PageReadSource, ReferenceBlockEvidence, ReferenceOccurrence, Served,
 } from "./interface/ipc.gen";
 
 /** Blocks authored in the window can omit the breadcrumb that serde defaults. */
@@ -13,10 +13,9 @@ export type BlockDto = Omit<NativeBlockDto, "children" | "breadcrumb"> & {
 };
 
 export type {
-  QueryExportBatch, QueryExportResult, QueryExportSpec,
+  QueryExportResult, QueryExportSpec,
   QueryExportRequest as QueryPublicationRequest,
   QueryExportPlan as QueryPublicationPlan,
-  ExportReceipt as PublicationReceipt,
 } from "./interface/ipc.gen";
 /** Editable page input, where serde fills the omitted revision and defaults. */
 type PageInputDefaults = "rev" | "format" | "read_only" | "guide";
@@ -45,7 +44,6 @@ export type WireGroup = Omit<NativeRefGroup, "blocks"> & {
 };
 /** A result group the window shows. `readAt`: the page clock when its answer was asked for (`answerRead`). */
 export type RefGroup = WireGroup & { readAt: number };
-export type BlockPreview = WindowRead<NativeBlockPreview>;
 export type TemplateDto = WindowRead<NativeTemplateDto>;
 
 /** Use the window's page, block and reference models inside the generated reply envelopes. */
@@ -56,7 +54,7 @@ export type WindowRead<T> = T extends PageWire ? PageRead
   : T extends object ? { [K in keyof T]: WindowRead<T[K]> }
   : T;
 
-export type { MatchEvidence, MatchSpan, QueryDiagnostic, QueryPageScope } from "./interface/ipc.gen";
+export type { MatchSpan, QueryDiagnostic, QueryPageScope } from "./interface/ipc.gen";
 
 export type { ExplainNode as QueryExplainNode } from "./interface/ipc.gen";
 

@@ -33,7 +33,8 @@ import { pageInventoryRev, setGraphMeta } from "./graphSession";
 import { fullChangeKeyFlushCount } from "./changeKeys";
 import { toasts, setToasts } from "./toasts";
 import { journalTitle, localDayKey } from "./journal";
-import { formatOfFile, loadedDayDestination } from "./document";
+import { loadedDayDestination } from "./document";
+import { formatOfFile } from "./document/convert";
 import type { BlockDto, PageDto, PageRead } from "./types";
 import { resetPaneLayoutToSingle } from "./navigation/panes";
 

@@ -346,14 +346,13 @@ pub fn tine_index::model::block_dto_estimated_bytes(&tine_index::model::BlockDto
 pub fn tine_index::model::ref_groups_estimated_bytes(&[tine_index::model::RefGroup]) -> usize
 pub mod tine_index::projection
 pub fn tine_index::projection::assign_doc_runtime_ids(&mut [tine_text::doc::DocBlock], &str)
-pub fn tine_index::projection::block_to_bounded_dto(&tine_text::doc::DocBlock, &mut usize, &mut usize) -> core::option::Option<tine_index::model::BlockDto>
+pub fn tine_index::projection::block_to_bounded_dto(&tine_text::doc::DocBlock, &mut usize, &mut usize) -> (core::option::Option<tine_index::model::BlockDto>, usize)
 pub fn tine_index::projection::block_to_dto(&tine_text::doc::DocBlock) -> tine_index::model::BlockDto
 pub fn tine_index::projection::block_to_shallow_dto(&tine_text::doc::DocBlock) -> tine_index::model::BlockDto
 pub fn tine_index::projection::dto_block_to_doc(&tine_index::model::BlockDto, bool) -> tine_text::doc::DocBlock
 pub fn tine_index::projection::markdown_page_dto(&str, &str, &str) -> tine_index::model::PageDto
 pub fn tine_index::projection::may_be_runtime_block_id(&str) -> bool
 pub fn tine_index::projection::page_dto_document(&tine_index::model::PageDto, bool) -> tine_text::doc::Document
-pub fn tine_index::projection::subtree_node_count(&tine_text::doc::DocBlock) -> usize
 pub fn tine_index::projection::visit_doc_runtime_ids<'a>(&'a [tine_text::doc::DocBlock], &str, impl core::ops::function::FnMut(&'a tine_text::doc::DocBlock, uuid::Uuid) -> bool) -> bool
 pub mod tine_index::query
 pub enum tine_index::query::QueryRows

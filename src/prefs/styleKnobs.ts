@@ -286,6 +286,11 @@ export function setKnob(knob: StyleKnob, value: KnobValue | undefined): void {
     (written) => backend().setAppString(KNOB_PREF.key, JSON.stringify(written)), msg("toast-save-style-failed"));
 }
 
+/** Turn one on/off knob of the table the other way. */
+export function toggleKnob(id: string): void {
+  setKnob(KNOBS.find(knob => knob.id === id)!, values()[id] !== true);
+}
+
 /** Load the stored values at startup and paint. A read failure toasts and
  *  leaves the defaults; a choice made meanwhile wins. */
 export async function initStyleKnobs(): Promise<void> {

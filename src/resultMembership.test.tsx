@@ -11,8 +11,7 @@ const save = vi.hoisted(() => ({ dirty: false, saving: false, pending: false, co
 vi.mock("./document", async () => ({
   ...await import("./document/editorController"), ...await import("./document/queryResultsEpoch"),
   node: () => ({ page: save.page }),
-  isDirty: () => save.dirty, isSaving: () => save.saving,
-  isConflicted: () => save.conflict,
+  hasUnsavedText: () => save.dirty || save.saving || save.conflict,
 }));
 vi.mock("./changeKeys", async (original) => ({ ...await original<typeof import("./changeKeys")>(), pendingDataRevision: () => save.pending }));
 const disposals: (() => void)[] = [];
