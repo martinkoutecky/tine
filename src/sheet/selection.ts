@@ -2,7 +2,7 @@ import { msg } from "../i18n";
 import { batch, createRoot } from "solid-js";
 import { createStore } from "solid-js/store";
 import { pushToast } from "../toasts";
-import { prevVisible, nextVisible, blockIsGridView, withUndoUnit, blockPageReadOnly, node as docNode, editingId, editingOwner, endEdit, prepareEditEntry, startEditing } from "../document";
+import { prevVisible, nextVisible, blockIsGridView, withUndoUnit, blockPageReadOnly, node as docNode, endEdit, prepareEditEntry, startEditing, caretRequest } from "../document";
 import { cellOwner, cellSel, clearCellSelection, enclosingSheetSurface, replaceCellSelection, selectBlock, selectCells, type CellSel, type ColSeamSel, type RangeSel, type RowSeamSel, type SheetCellCtx, type SheetPoint, type SheetSel } from "../actions";
 import { shortcutKey } from "../base/shortcutKey";
 import { clearOnBindingInvalidated } from "../binding";
@@ -447,8 +447,7 @@ export function startCellEditing(sel: CellSelInput, offset?: Parameters<typeof s
   const node = docNode(blockId);
   if (!node) return false;
   if (!prepareEditEntry()) return false;
-  // A cell whose edit is on keeps it: selecting the cell again would end it, with what was typed before its editor was there.
-  if (editingId() !== blockId || editingOwner() !== cellOwner(sel)) setCellSel(sel);
+  setCellSel(sel);
   startEditing(blockId, offset ?? null, cellOwner(sel));
   return true;
 }
@@ -648,11 +647,7 @@ function sheetElement(sel: { gridId: string; surfaceId: string }): HTMLElement |
 
 function overtypeCell(sel: CellSel, text: string): boolean {
   const adapter = adapterFor(sel.gridId, sel.surfaceId);
-  // A view with its own cells declines (false) those that edit as blocks, as `activate` does: a table's title.
-  if (adapter?.overtype) {
-    if (!adapter.overtype(sel, text)) startCellEditing(sel, { typed: text });
-    return true;
-  }
+  if (adapter?.overtype) return adapter.overtype(sel, text);
   if (!cellBlockId(sel) && !materializeCell(sel.gridId, sel.row, sel.col)) return true;
   startCellEditing(sel, { typed: text });
   return true;
@@ -767,7 +762,20 @@ export function handleSheetPasteEvent(e: ClipboardEvent): boolean {
   return !!next;
 }
 
+/** A key of an edit whose editor is not there yet: it types, takes back or ends the edit; no other key acts. */
+function waitingKey(e: KeyboardEvent, waiting: NonNullable<ReturnType<typeof caretRequest>>["waiting"]): void {
+  const intent = decodeNavIntent(e);
+  if (intent?.kind === "overtype") waiting.text += intent.char;
+  else if (intent?.kind === "dismiss") endEdit("select-block");
+  else if (intent?.kind === "remove" && intent.side === "before") waiting.text = waiting.text.replace(/.$/su, "");
+}
+
 export function handleCellSelectionKey(e: KeyboardEvent): boolean {
+  const waiting = cellSel() && caretRequest()?.waiting;
+  if (waiting && !waiting.taken) {
+    waitingKey(e, waiting);
+    return true;
+  }
   const sel = drawnSelection();
   if (!sel) return false;
   const mod = e.ctrlKey || e.metaKey;

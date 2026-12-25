@@ -574,8 +574,10 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
     };
     focusMountedEditor(props.id, props.surface, () => view!.contentDOM, again => {
       if (current()) focusNow(again);
-    }, text => {
-      if (current()) view!.dispatch({ changes: { from: 0, to: view!.state.doc.length, insert: text }, selection: { anchor: text.length }, userEvent: "input" });
+    }, (text, over) => {
+      if (!current()) return;
+      const { from, to } = over ? { from: 0, to: view!.state.doc.length } : view!.state.selection.main;
+      view!.dispatch({ changes: { from, to, insert: text }, selection: { anchor: from + text.length }, userEvent: "input" });
     });
     const caretReveal = cm6CaretReveal(view);
     view.dispatch({ effects: StateEffect.appendConfig.of(caretReveal.extension) });

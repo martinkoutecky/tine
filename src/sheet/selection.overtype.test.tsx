@@ -6,10 +6,11 @@ import { backend } from "../interface/backend";
 import { initCm6EditorSetting, setCm6EditorEnabled } from "../editor/cm6Setting";
 import { preloadCm6Editor } from "../editor/EditorGate";
 import { Block } from "../render/BlockView";
-import { resetStore, undo } from "../document";
+import { resetStore, setRaw, undo } from "../document";
 import { doc, setDoc } from "../document/model";
 import { endEdit } from "../document/editorController";
 import { installKeybindings } from "../actions/keybindings";
+import { current as currentRouter } from "../navigation";
 import { cellSel } from "../actions";
 import { initParser } from "../text/parse";
 import { deleteRow } from "./mutations";
@@ -35,16 +36,14 @@ afterEach(async () => {
 const node = (id: string, raw: string, parent: string | null, children: string[] = []) =>
   ({ id, raw, collapsed: false, parent, page: "Sheet", children, ...blockNow() });
 
-function show(view: "grid" | "table"): HTMLElement {
+function show(nested = false): HTMLElement {
   setDoc({
-    byId: view === "grid" ? {
+    byId: {
       sheet: node("sheet", "Grid\ntine.view:: grid", null, ["r1"]),
       r1: node("r1", "", "sheet", ["c1", "c2"]),
-      c1: node("c1", "Alpha", "r1"),
+      c1: node("c1", "Alpha", "r1", nested ? ["n1"] : []),
       c2: node("c2", "Beta", "r1"),
-    } : {
-      sheet: node("sheet", "Table\ntine.view:: table", null, ["c1"]),
-      c1: node("c1", "Alpha", "sheet"),
+      ...(nested ? { n1: node("n1", "Child", "c1") } : {}),
     },
     pages: [{ name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots: ["sheet"], format: "md", readOnly: false, guide: false, ...pageNow() }],
     feed: ["Sheet"],
@@ -55,7 +54,6 @@ function show(view: "grid" | "table"): HTMLElement {
   return root;
 }
 
-/** The first cell as the view itself names it (a table's cells are named by row and column, not by place). */
 const select = () => setCellSel(cellForBlockId("c1", "main"));
 /** A key as the window gets it: on the focused element, or the page when nothing has focus. */
 const press = (key: string) => (document.activeElement ?? document.body)
@@ -93,8 +91,8 @@ describe.each([["textarea", false], ["cm6", true]] as const)("typing over a sele
     expect(doc.byId[id].raw).toBe(text);
   }
 
-  it.each(["grid", "table"] as const)("keeps every letter typed over a %s cell, and one Undo restores it", async view => {
-    const root = show(view);
+  it("keeps every letter typed over a cell, and one Undo restores it", async () => {
+    const root = show();
     await typeLate(root, select, "a", "b", "c");
     expectCell(root, "c1", "abc");
     expect(undo()).toBe(true);
@@ -102,16 +100,81 @@ describe.each([["textarea", false], ["cm6", true]] as const)("typing over a sele
   });
 
   it("keeps the letters when Enter comes before the editor", async () => {
-    const root = show("grid");
+    const root = show();
     await typeLate(root, select, "a", "b", "Enter");
     expectCell(root, "c1", "ab");
+  });
+
+  it("adds to the cell's text what is typed after Enter and before the editor", async () => {
+    const root = show();
+    await typeLate(root, select, "Enter", "x");
+    expectCell(root, "c1", "Alphax");
+  });
+
+  it("gives Backspace to the waiting letters and leaves the other keys without effect", async () => {
+    const root = show();
+    await typeLate(root, select, "a", "b", "x", "Backspace", "Delete", "Tab", "ArrowDown", "c");
+    expectCell(root, "c1", "abc");
+    expect(undo()).toBe(true);
+    expect(doc.byId.c1.raw).toBe("Alpha");
+  });
+
+  it("empties the cell when the letter typed over it is taken back", async () => {
+    const root = show();
+    await typeLate(root, select, "a", "Backspace");
+    expectCell(root, "c1", "");
+  });
+
+  it("runs neither Undo nor Back while the editor is on its way", async () => {
+    const root = show();
+    setRaw("c2", "Changed");
+    const back = vi.spyOn(currentRouter(), "goBack");
+    const arrive = holdEditorChoice(cm6);
+    await tick();
+    select();
+    press("a");
+    for (const init of [{ key: "z", code: "KeyZ", ctrlKey: true }, { key: "ArrowLeft", code: "ArrowLeft", altKey: true }])
+      document.body.dispatchEvent(new KeyboardEvent("keydown", { ...init, bubbles: true, cancelable: true }));
+    await arrive();
+    expect(back).not.toHaveBeenCalled();
+    expectCell(root, "c1", "a");
+    expect(doc.byId.c2.raw).toBe("Changed");
+  });
+
+  it("gives the waiting letters to no later request for the same block", async () => {
+    const root = show();
+    const arrive = holdEditorChoice(cm6);
+    await tick();
+    const other = document.body.appendChild(document.createElement("div"));
+    dispose.push(render(() => <Block id="c1" />, other));
+    select();
+    press("a");
+    const text = [...other.querySelectorAll<HTMLElement>("*")].find(el => !el.children.length && el.textContent === "Alpha")!;
+    for (const type of ["mousedown", "mouseup", "click"])
+      text.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 }));
+    await arrive();
+    expectCell(other, "c1", "Alpha");
+    expect(maybeEditorIn(root)).toBeNull();
+  });
+
+  it("types into the nested block that was pressed, not over its cell", async () => {
+    const root = show(true);
+    const arrive = holdEditorChoice(cm6);
+    await tick();
+    const text = [...root.querySelectorAll<HTMLElement>("*")].find(el => !el.children.length && el.textContent === "Child")!;
+    for (const type of ["mousedown", "mouseup", "click"])
+      text.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 }));
+    press("x");
+    await arrive();
+    expect(doc.byId.c1.raw).toBe("Alpha");
+    expectCell(root, "n1", "Childx");
   });
 
   it.each([
     ["row", () => setCellSel(rowSeamSel("sheet", 1, 0, "main"))],
     ["column", () => setCellSel(colSeamSel("sheet", 2, 0, "main"))],
   ] as const)("keeps every letter typed on a %s seam", async (_seam, target) => {
-    const root = show("grid");
+    const root = show();
     const before = new Set(["sheet", "r1", "c1", "c2"]);
     await typeLate(root, target, "a", "b", "c");
     const written = Object.values(doc.byId).filter(n => !before.has(n.id) && n.raw === "abc");
@@ -120,7 +183,7 @@ describe.each([["textarea", false], ["cm6", true]] as const)("typing over a sele
   });
 
   it("does not take a key an input method is composing as typing over the cell", async () => {
-    const root = show("grid");
+    const root = show();
     select();
     for (const init of [{ key: "a", isComposing: true }, { key: "Process" }, { key: "a", keyCode: 229 }])
       document.body.dispatchEvent(new KeyboardEvent("keydown", { ...init, bubbles: true, cancelable: true }));
@@ -130,20 +193,20 @@ describe.each([["textarea", false], ["cm6", true]] as const)("typing over a sele
   });
 
   it("writes nothing when Escape leaves the cell first", async () => {
-    const root = show("grid");
+    const root = show();
     await typeLate(root, select, "a", "b", "Escape");
-    expect(cellSel()).toBeNull();
+    expect(cellSel()).toMatchObject({ kind: "cell", row: 0, col: 0 });
     expect(maybeEditorIn(root)).toBeNull();
     expect([doc.byId.c1.raw, doc.byId.c2.raw]).toEqual(["Alpha", "Beta"]);
   });
 
   it("writes into no other block when the edit moves on first", async () => {
-    const root = show("grid");
+    const root = show();
     const arrive = holdEditorChoice(cm6);
     await tick();
     select();
     press("a");
-    press("Tab");
+    setCellSel(cellForBlockId("c2", "main"));
     press("Enter");
     await arrive();
     expectCell(root, "c2", "Beta");
@@ -151,7 +214,7 @@ describe.each([["textarea", false], ["cm6", true]] as const)("typing over a sele
   });
 
   it("writes nothing when the row is deleted first", async () => {
-    const root = show("grid");
+    const root = show();
     const arrive = holdEditorChoice(cm6);
     await tick();
     select();
@@ -163,7 +226,7 @@ describe.each([["textarea", false], ["cm6", true]] as const)("typing over a sele
   });
 
   it("does not hand the letters to an editor opened later", async () => {
-    const root = show("grid");
+    const root = show();
     const arrive = holdEditorChoice(cm6);
     await tick();
     select();

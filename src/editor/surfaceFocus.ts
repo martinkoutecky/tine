@@ -11,21 +11,23 @@ import { documentOf } from "../windowRealm";
  *  and the caret still goes to the end of the new text (OG `edit-last-block-after-inserted!`, `:max`).
  *  At mount `focus` takes the request (`takeCaretFor`); later it gets the request's caret and leaves the
  *  request in place, so an editor that mounts for the block afterwards (a move to another journal day
- *  remounts it) still finds it. The editor that gets the focus also takes, once, the text typed over the
- *  block before it was there, and `replace` puts it in place of the editor's text. Call it while the editor's owner is live (onMount); the subscription ends
+ *  remounts it) still finds it. The editor that gets the focus also takes, once, the keys typed before it
+ *  was there, and `insert` types them: in place of its text when `over`, else at the caret. Call it while the editor's owner is live (onMount); the subscription ends
  *  with it. */
 export function focusMountedEditor(
   id: string,
   surface: string,
   editor: () => HTMLElement,
   focus: (again?: { offset: CaretPos }) => void,
-  replace: (text: string) => void,
+  insert: (text: string, over: boolean) => void,
 ): void {
   const take = (again?: { offset: CaretPos }) => {
     const request = caretRequest(); // before `focus` takes it
     focus(again);
-    const typed = request?.id === id ? request.takeTyped() : "";
-    if (typed) replace(typed);
+    const waiting = request?.id === id ? request.waiting : null;
+    if (!waiting || waiting.taken) return;
+    waiting.taken = true;
+    if (waiting.over || waiting.text) insert(waiting.text, waiting.over);
   };
   const arbitrate = (again?: { offset: CaretPos }) => {
     // The stamp covers siblings in one render flush. The active surface also

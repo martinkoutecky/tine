@@ -392,14 +392,8 @@ export function installDispatch(): () => void {
       if (isOutlineBlockEditorTarget(e.target) && isPermittedTabGesture(e, chord)) e.preventDefault();
       resetSeq(); return;
     }
-    single[0] = chord;
-    const one = commandAt(ctx, single), history = typeof one === "object" && one && HISTORY_COMMANDS.has(one.id) ? one : null;
-    // GH #1040: on macOS Option+Left/Right (default rank 1) is text-field word motion; saved keys (rank 0) and
-    // Cmd+[ / ] aliases (rank 2) still navigate.
-    if (history && isMac && history.rank === 1 && hasTextCaret(e.target)) { resetSeq(); return; }
-    if (history) { e.preventDefault(); resetSeq(); history.run!(); return; }
-
-    // Cell-selection mode keys (no editor focused).
+    // Cell-selection mode keys (no editor focused). Ahead of Back and Forward: an edit on its way
+    // to a cell has every key.
     if (selectionKeys && cellSel()) {
       if (runCommand<boolean>("sheet/cell-selection-key", e)) {
         e.preventDefault();
@@ -407,6 +401,13 @@ export function installDispatch(): () => void {
         return;
       }
     }
+
+    single[0] = chord;
+    const one = commandAt(ctx, single), history = typeof one === "object" && one && HISTORY_COMMANDS.has(one.id) ? one : null;
+    // GH #1040: on macOS Option+Left/Right (default rank 1) is text-field word motion; saved keys (rank 0) and
+    // Cmd+[ / ] aliases (rank 2) still navigate.
+    if (history && isMac && history.rank === 1 && hasTextCaret(e.target)) { resetSeq(); return; }
+    if (history) { e.preventDefault(); resetSeq(); history.run!(); return; }
 
     if (modKey === "a") {
       if (field && !isOutlineBlockEditorTarget(e.target)) {

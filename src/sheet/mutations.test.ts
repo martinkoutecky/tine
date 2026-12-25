@@ -2,7 +2,7 @@
 import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { initParser } from "../text/parse";
-import { blockProperty, blockIsGridView, blockSubtreeMarkdown, editingId, endEdit, isDirty, noteSurfaceFocused, redo, registerEditEntryGuard, registerEditExitGuard, resetStore, setRaw, splitBlock, startEditing, undo, undoTopTag } from "../document";
+import { blockProperty, blockIsGridView, blockSubtreeMarkdown, caretRequest, editingId, endEdit, isDirty, noteSurfaceFocused, redo, registerEditEntryGuard, registerEditExitGuard, resetStore, setRaw, splitBlock, startEditing, undo, undoTopTag } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { pageToDto } from "../document/convert";
 import { doc, setDoc } from "../document/model";
@@ -998,6 +998,7 @@ describe("sheet hidden metadata transfer class", () => {
 
     noteSurfaceFocused("main");
     startEditing(heldChild.id, 0, "cell", "main");
+    caretRequest()!.waiting.taken = true; // as the held editor did when it took the focus
     const denyExit = registerEditExitGuard(() => false);
     const undraw = registerSheetViewAdapter(grid.id, { bounds: () => ({ rows: 3, cols: 3 }) }, "main");
     try {

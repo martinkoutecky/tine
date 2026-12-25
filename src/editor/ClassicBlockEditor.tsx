@@ -490,9 +490,8 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
       focused: () => !!ref && documentOf(ref).activeElement === ref,
     });
     onCleanup(unregisterHistoryTarget);
-    focusMountedEditor(props.id, surfaceKey, () => ref, focusNow, text => {
-      ref.value = text;
-      ref.setSelectionRange(text.length, text.length);
+    focusMountedEditor(props.id, surfaceKey, () => ref, focusNow, (text, over) => {
+      ref.setRangeText(text, over ? 0 : ref.selectionStart, over ? ref.value.length : ref.selectionEnd, "end");
       ref.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: text }));
     });
     resizeNow();

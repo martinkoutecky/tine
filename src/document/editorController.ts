@@ -69,8 +69,10 @@ const [editingOwner, setEditingOwner] = createSignal<string | null>(null);
 // `editingOwner` cannot name that future instance, so the caller can instead
 // bind the editor to the current stable SurfaceContext key.
 const [editingSurface, setEditingSurface] = createSignal<string | null>(null);
-/** `takeTyped`: the text typed over the block and not yet in an editor, once; "" when there is none. */
-const [caretTarget, setCaretTarget] = createSignal<{ id: string; offset: CaretPos; takeTyped: () => string } | null>(null);
+/** Keys of an edit before an editor has its request. `over`: the edit began as typing over the block, so
+ *  `text` replaces what the block shows; otherwise `text` goes in at the caret. `taken`: an editor has it. */
+type Waiting = { text: string; over: boolean; taken: boolean };
+const [caretTarget, setCaretTarget] = createSignal<{ id: string; offset: CaretPos; waiting: Waiting } | null>(null);
 let editIntentRevision = 0;
 
 /** Async navigation may complete only until the next edit intent, even when
@@ -328,13 +330,9 @@ function requestEditing(
     // a scheduled block lost the caret. batch() collapses the setters into one flush so
     // the target goes Rendered->Editor directly, matching the working direct-click path.
     const typed = typeof offset === "object" && offset && "typed" in offset ? offset : null;
-    // Typed text no editor has taken yet stays with the next request for its block, and goes with the edit.
-    const waiting = caretTarget();
-    let text = (waiting?.id === id ? waiting.takeTyped() : "") + (typed?.typed ?? "");
-    const takeTyped = () => { const all = text; text = ""; return all; };
-
+    const waiting = { text: typed?.typed ?? "", over: !!typed, taken: false };
     batch(() => {
-      setCaretTarget({ id, offset: typed ? 0 : (offset as CaretPos | null) ?? Infinity, takeTyped });
+      setCaretTarget({ id, offset: typed ? 0 : (offset as CaretPos | null) ?? Infinity, waiting });
       if (owner === null) {
         // Unscoped: pin the caret to the surface that currently has it, so the new
         // block doesn't get its focus stolen by another surface rendering the same id.
