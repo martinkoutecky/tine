@@ -1140,7 +1140,7 @@ export type CtxTarget =
       kind: "sheet";
       ownerId: string;
       surface: "grid" | "table" | "board";
-      /** The sheet as it is now, asked at each click; null once that view of it is gone. */
+      /** The sheet as it is now, asked at each click; null once nothing shows it that way there. */
       read: () => SheetMenuState | null;
     }
   | { kind: "action-menu"; items: readonly ContextMenuAction[] };

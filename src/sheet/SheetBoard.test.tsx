@@ -1,7 +1,7 @@
 import { editorIn, maybeEditorIn } from "../tests/editorDriver";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { createMemo, createSignal, untrack, type ComponentProps, type JSX } from "solid-js";
+import { createMemo, createSignal, Show, untrack, type ComponentProps, type JSX } from "solid-js";
 import { Block } from "../render/BlockView";
 import { ContextMenu } from "../actions/ContextMenu";
 import { __sheetBoardTestHooks, SheetBoard as ActualSheetBoard } from "./SheetBoard";
@@ -435,6 +435,26 @@ describe("SheetBoard", () => {
     closeFormulaEditor();
     dispose();
   });
+
+  it.each([["board", ".sheet-board-header"], ["table", ".sheet-title-header"]])(
+    "the menu of a %s works after the sheet is drawn anew, as when a query's answer arrives", async (view, spot) => {
+      loadBoardDoc();
+      setRaw("board", `Board\ntine.view:: ${view}\ntine.group-by:: state`);
+      const [drawing, setDrawing] = createSignal(1);
+      const { root, dispose } = mount(() => <><Show when={drawing()} keyed>{(_drawing) => <Block id="board" />}</Show><ContextMenu /></>);
+      await tick();
+      const before = root.querySelector(spot)!;
+      contextMenu(before);
+      await tick();
+      setDrawing(2);
+      await tick();
+      expect(before.isConnected).toBe(false);
+      pressRow("Add formula…");
+      expect(toasts()).toEqual([]);
+      expect(formulaEditor()?.ownerId).toBe("board");
+      closeFormulaEditor();
+      dispose();
+    });
 
   it("a row of the sheet's menu does nothing and says so when the sheet is no longer that view", async () => {
     const { dispose } = openBoardMenu();

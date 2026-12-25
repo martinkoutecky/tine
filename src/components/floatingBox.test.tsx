@@ -366,3 +366,41 @@ it("a box that moved in one window takes no press from a box in a window opened 
   button.dispatchEvent(new later.MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
   expect(clicks).toBe(1);
 });
+
+/** The editing dock as app.css and the dock's owner leave it: the page, which fixed boxes are placed in, ends at
+ *  `end`, and the keyboard leaves `seen` of the window in sight. */
+function dockUp(seen: number) {
+  const page = { end: innerHeight };
+  document.documentElement.setAttribute("data-mobile-editing-dock", "");
+  document.body.getBoundingClientRect = () => new DOMRect(0, 0, 390, page.end);
+  vi.stubGlobal("visualViewport", Object.assign(new EventTarget(), { width: 390, height: seen, offsetTop: 0, offsetLeft: 0, scale: 1 }));
+  stop.push(() => {
+    document.documentElement.removeAttribute("data-mobile-editing-dock");
+    document.documentElement.removeAttribute("style");
+    delete (document.body as { getBoundingClientRect?: unknown }).getBoundingClientRect;
+    vi.unstubAllGlobals();
+  });
+  return page;
+}
+const sheet = () => {
+  stop.push(render(() => <FloatingBox id="sheet" keys={false} at="bottom" class="bottom-sheet" dismiss={() => {}}><button /></FloatingBox>,
+    document.body.appendChild(document.createElement("div"))));
+  return document.querySelector<HTMLElement>(".bottom-sheet")!;
+};
+
+it("a box is placed again from the page's new end, which moves after the window's own events", () => {
+  const resized: (() => void)[] = [];
+  const page = dockUp(448);
+  vi.stubGlobal("ResizeObserver", class { constructor(callback: () => void) { resized.push(callback); } observe() {} disconnect() {} });
+  const box = sheet();
+  page.end = 440; // published a frame after the keyboard's resize; no window event follows
+  resized.forEach((each) => each());
+  expect(box.style.bottom).toBe("0px");
+});
+
+it("the gutter under the keyboard is not kept free a second time above the editing bar", () => {
+  dockUp(448).end = 440;
+  document.documentElement.style.setProperty("--system-inset-bottom", "34px");
+  document.documentElement.style.setProperty("--overlay-inset-bottom", "0px"); // as app.css has it while the dock is up
+  expect(sheet().style.bottom).toBe("0px");
+});

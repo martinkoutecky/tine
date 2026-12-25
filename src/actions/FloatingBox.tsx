@@ -84,11 +84,12 @@ function visiblePart(el: Element) {
   const win = windowOf(el), visual = win.visualViewport;
   const view = visual && !(visual.scale > 1.01) ? visual : null;
   const root = getComputedStyle(documentOf(el).documentElement);
-  const inset = (side: string) => parseFloat(root.getPropertyValue(`--system-inset-${side}`)) || 0;
+  // The gutters for what is fixed (app.css says which: none at the bottom while it is under a keyboard).
+  const inset = (side: string) => parseFloat(root.getPropertyValue(`--overlay-inset-${side}`)) || 0;
   const left = Math.max(view?.offsetLeft ?? 0, inset("left")), top = Math.max(view?.offsetTop ?? 0, inset("top"));
   const right = Math.min(view ? view.offsetLeft + view.width : win.innerWidth, win.innerWidth - inset("right"));
-  const bottom = Math.min(view ? view.offsetTop + view.height : win.innerHeight, floorOf(el) - inset("bottom"));
-  return { left, top, right, bottom, width: right - left, height: bottom - top };
+  const floor = floorOf(el), bottom = Math.min(view ? view.offsetTop + view.height : win.innerHeight, floor - inset("bottom"));
+  return { left, top, right, bottom, width: right - left, height: bottom - top, floor };
 }
 
 /** Where fixed boxes end, in viewport pixels: the window's lower edge, or the page's while it ends above the editing
@@ -215,7 +216,7 @@ function Box(props: FloatingBoxProps & { place: () => Text }): JSX.Element {
   const active = useOwnerWindow().document.activeElement; // before anything in the box takes the focus
 
   const place = (always = false) => {
-    const view = visiblePart(box), size = [view.width, view.height, cssInterfaceZoom()].join();
+    const view = visiblePart(box), size = [view.width, view.height, view.floor, cssInterfaceZoom()].join();
     if (size === placedIn && !always) return;
     const again = placedIn !== "" && keys, scrolled = box.scrollTop, zoom = cssInterfaceZoom();
     const { at } = props, before = again ? box.getBoundingClientRect() : null;
@@ -297,12 +298,17 @@ function Box(props: FloatingBoxProps & { place: () => Text }): JSX.Element {
     const follow = (event: Event) => { if (typeof props.at !== "string" && !inUse() && !event.composedPath().includes(box)) place(true); };
     submenus = holdSubmenus(box, props.id);
     place();
+    // The page's end also moves on its own, after the window's events: the editing dock is measured a frame later.
+    const Observer = (win as Window & typeof globalThis).ResizeObserver;
+    const page = Observer && new Observer(() => place());
+    page?.observe(doc.body);
     win.addEventListener("resize", resized);
     win.visualViewport?.addEventListener("resize", resized);
     if (keys) win.visualViewport?.addEventListener("scroll", panned);
     else win.addEventListener("scroll", follow, true);
     onCleanup(() => {
       onceDrawn?.();
+      page?.disconnect();
       submenus?.stop();
       win.removeEventListener("resize", resized);
       win.visualViewport?.removeEventListener("resize", resized);

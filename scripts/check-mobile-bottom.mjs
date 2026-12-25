@@ -29,6 +29,22 @@ const browser = await chromium.launch({ args: ["--no-sandbox", "--disable-gpu", 
 const KEYBOARD = { portrait: 320, landscape: 170 };
 const sizes = { portrait: { width: 390, height: 844 }, landscape: { width: 844, height: 390 } };
 
+/** An iOS-style keyboard: the window keeps its size and the visual viewport shrinks. */
+function fakeKeyboard() {
+  const listeners = [], add = window.visualViewport.addEventListener.bind(window.visualViewport);
+  window.visualViewport.addEventListener = (type, listener, how) => { listeners.push([type, listener]); add(type, listener, how); };
+  window.keyboard = (height) => {
+    const size = { width: innerWidth, height: innerHeight - height, offsetTop: 0, offsetLeft: 0, scale: 1 };
+    if (window.visualViewport.fake) Object.assign(window.visualViewport, size);
+    else {
+      const view = Object.assign(new EventTarget(), size, { fake: true });
+      Object.defineProperty(window, "visualViewport", { configurable: true, value: view });
+      for (const [type, listener] of listeners) view.addEventListener(type, listener);
+    }
+    window.visualViewport.dispatchEvent(new Event("resize"));
+  };
+}
+
 /** What stands at the bottom, by name. The last three are controls nothing in the app knows about. */
 async function furnish(page) {
   await page.evaluate(async () => {
@@ -85,17 +101,7 @@ async function play(orientation, keyboard) {
     const page = await context.newPage();
     page.setDefaultTimeout(8000);
     page.on("pageerror", (error) => failures.push(`${name}: ${String(error.stack).slice(0, 300)}`));
-    await page.addInitScript(() => {
-      // An iOS-style keyboard: the window keeps its size and the visual viewport shrinks.
-      const listeners = [], add = window.visualViewport.addEventListener.bind(window.visualViewport);
-      window.visualViewport.addEventListener = (type, listener, how) => { listeners.push([type, listener]); add(type, listener, how); };
-      window.keyboard = (height) => {
-        const view = Object.assign(new EventTarget(), { width: innerWidth, height: innerHeight - height, offsetTop: 0, offsetLeft: 0, scale: 1 });
-        Object.defineProperty(window, "visualViewport", { configurable: true, value: view });
-        for (const [type, listener] of listeners) view.addEventListener(type, listener);
-        view.dispatchEvent(new Event("resize"));
-      };
-    });
+    await page.addInitScript(fakeKeyboard);
     await page.goto(`http://localhost:${port}/`, { timeout: 90000 });
     await page.waitForSelector("[data-block-id]", { timeout: 30000 });
     await page.addStyleTag({ content: ".toast { display: none !important; }" });
@@ -160,8 +166,87 @@ async function play(orientation, keyboard) {
   }
 }
 
+/** The boxes over an edit, on a phone with a home indicator and an iOS-style keyboard that comes up, or changes,
+ *  while they are open: a bottom sheet stands just above the bar, and the completion list stays at its line. */
+async function boxes(orientation) {
+  const name = `${orientation} boxes`, size = sizes[orientation], height = KEYBOARD[orientation];
+  const context = await browser.newContext({ viewport: size, hasTouch: true, isMobile: true });
+  try {
+    const page = await context.newPage();
+    page.setDefaultTimeout(8000);
+    page.on("pageerror", (error) => failures.push(`${name}: ${String(error.stack).slice(0, 300)}`));
+    await page.addInitScript(fakeKeyboard);
+    await page.goto(`http://localhost:${port}/`, { timeout: 90000 });
+    await page.waitForSelector("[data-block-id]", { timeout: 30000 });
+    await page.addStyleTag({ content: ".toast { display: none !important; } :root { --system-inset-bottom: 34px; }" });
+    await page.waitForTimeout(800);
+    await page.evaluate(async () => {
+      const doc = await import("/src/document/index.ts");
+      const id = document.querySelector(".main-content .ls-block[data-block-id]:has(.block-children [data-block-id])").getAttribute("data-block-id");
+      const comment = doc.node(id).children[0];
+      doc.setBlockProperty(comment, "tine.quote", doc.node(id).raw.split("\n")[0]);
+    });
+    await page.waitForTimeout(400);
+    const where = () => page.evaluate(() => {
+      const of = (selector) => document.querySelector(selector)?.getBoundingClientRect();
+      const sheet = of(".comment-bottom-sheet"), list = of(".autocomplete"), bar = of(".mobile-keyboard-toolbar");
+      const range = window.getSelection().rangeCount ? window.getSelection().getRangeAt(0).getBoundingClientRect() : null;
+      const line = range && range.height ? range : document.activeElement.getBoundingClientRect();
+      return { dock: bar && bar.height ? bar.top : null, sheet: sheet && { top: sheet.top, bottom: sheet.bottom },
+        list: list && { top: list.top, bottom: list.bottom }, line: { top: line.top, bottom: line.bottom } };
+    });
+    // Only a phone's width shows a thread as a bottom sheet.
+    if (orientation === "portrait") {
+      // A click, not a tap: the sample page puts a triangle over the middle of the marker.
+      await page.locator(".margin-marker").first().dispatchEvent("click");
+      await page.waitForSelector(".comment-bottom-sheet");
+      await page.waitForTimeout(400);
+      await page.locator(".comment-bottom-sheet .block-content >> visible=true").first().tap();
+      await page.waitForSelector(".mobile-keyboard-toolbar", { state: "visible" });
+      for (const [what, keyboard] of [["comes up", height], ["grows", height + 40], ["shrinks", height - 30]]) {
+        await page.evaluate((h) => window.keyboard(h), keyboard);
+        await page.waitForTimeout(500);
+        const got = await where();
+        expect(got.sheet && got.sheet.bottom <= got.dock + 0.5 && got.sheet.bottom >= got.dock - 10 && got.sheet.top >= -0.5,
+          `${name}: the comment sheet stands just above the bar when the keyboard ${what}`, got);
+      }
+      if (pictures) await page.screenshot({ path: path.join(pictures, `${orientation}-comment-sheet.png`) });
+    }
+    await page.evaluate(() => window.keyboard(0));
+    // Away from the sheet, and into a block low on the page, where the list opens above its line.
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await page.evaluate(() => document.activeElement?.blur());
+    await page.waitForTimeout(500);
+    await page.locator(".main-content .block-content >> visible=true").filter({ hasText: /\w{4}/ }).first().tap({ position: { x: 20, y: 8 } });
+    await page.waitForSelector(".mobile-keyboard-toolbar", { state: "visible" });
+    await page.evaluate((h) => window.keyboard(h), height);
+    await page.waitForTimeout(500);
+    await page.keyboard.press("End");
+    await page.keyboard.press("Space");
+    await page.keyboard.press("/");
+    await page.waitForSelector(".autocomplete");
+    for (const [what, keyboard] of [["opens", height], ["grows", height + 40], ["shrinks", height - 30]]) {
+      await page.evaluate((h) => window.keyboard(h), keyboard);
+      await page.waitForTimeout(500);
+      const got = await where();
+      // By its line; or, where neither side has room for it (landscape), over the line and down to the bar.
+      const beside = got.list && (Math.abs(got.line.top - got.list.bottom) <= 12 || Math.abs(got.list.top - got.line.bottom) <= 12
+        || orientation === "landscape" && got.dock - got.list.bottom <= 16);
+      expect(beside && got.list.bottom <= got.dock + 0.5 && got.list.top >= -0.5,
+        `${name}: the completion list stays at its line, above the bar, as the keyboard ${what}`, got);
+    }
+    if (pictures) await page.screenshot({ path: path.join(pictures, `${orientation}-completion-list.png`) });
+  } catch (error) {
+    failures.push(`${name}: ${String(error).split("\n").slice(0, 3).join(" ")}`);
+  } finally {
+    await context.close();
+  }
+}
+
 try {
-  for (const orientation of Object.keys(sizes))
+  for (const orientation of Object.keys(sizes)) await boxes(orientation);
+  if (!process.env.BOXES_ONLY) for (const orientation of Object.keys(sizes))
     for (const keyboard of ["dock hidden", "no keyboard", "keyboard over the window", "keyboard shrinks the window"])
       await play(orientation, keyboard);
 } finally {

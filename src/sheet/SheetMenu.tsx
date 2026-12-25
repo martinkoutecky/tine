@@ -1,7 +1,8 @@
-import { For, onCleanup, untrack, type JSX } from "solid-js";
+import { For, onCleanup, untrack, useContext, type JSX } from "solid-js";
 import { liveWriteTarget, node as docNode } from "../document";
 import { msg, t } from "../i18n";
 import { open } from "../navigation";
+import { SurfaceContext } from "../render";
 import { pushToast } from "../toasts";
 import { openFormulaEditor, openSheetContextMenu, type CtxTarget } from "../ui";
 import { boardGroupField as groupFieldForToken, formulaReferenceNames } from "./boardColumns";
@@ -19,16 +20,22 @@ function sheetFields(ownerId: string): FieldId[] {
 export type SheetMenuTarget = Extract<CtxTarget, { kind: "sheet" }> & { x: number; y: number };
 type SheetState = NonNullable<ReturnType<SheetMenuTarget["read"]>>;
 
-/** The right press on a sheet, to be made once by the view that shows it: `read` is asked at each click, and answers
- *  nothing once that view is gone. */
+/** The sheet views on screen now. */
+const drawn = new Set<{ place: string; ownerId: () => string; surface: SheetMenuTarget["surface"]; read: () => SheetState }>();
+
+/** The right press on a sheet, to be made once by each view that shows one. Its menu asks at each click the view that
+ *  shows that block in that way at that place then: a sheet drawn anew (a query's answer) is the same sheet. */
 export function sheetMenuOpener(ownerId: () => string, surface: SheetMenuTarget["surface"], read: () => SheetState): (event: MouseEvent) => void {
-  let shown = true;
-  onCleanup(() => { shown = false; });
+  const view = { place: useContext(SurfaceContext), ownerId, surface, read };
+  drawn.add(view);
+  onCleanup(() => drawn.delete(view));
   return (event) => {
-    if (!docNode(ownerId())) return;
+    const id = ownerId();
+    if (!docNode(id)) return;
     event.preventDefault();
     event.stopPropagation();
-    openSheetContextMenu(event.clientX, event.clientY, ownerId(), surface, () => (shown ? read() : null));
+    openSheetContextMenu(event.clientX, event.clientY, id, surface, () =>
+      [...drawn].find((each) => each.place === view.place && each.surface === surface && each.ownerId() === id)?.read() ?? null);
   };
 }
 
