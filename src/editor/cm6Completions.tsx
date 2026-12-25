@@ -110,8 +110,8 @@ export function cm6Completions(props: {
     });
   };
   const commands = completion.menuCommands(() => current() && !props.composing());
-  const keydown = (event: EditorNavigationKey): boolean =>
-    completion.keydown(event, () => props.completeRegion(text(), caret()));
+  const keydown = (event: EditorNavigationKey, bareTab: boolean): boolean =>
+    completion.keydown(event, bareTab, () => props.completeRegion(text(), caret()));
   const [rect, setRect] = createSignal<{ left: number; top: number; bottom: number } | null>(null);
   const reanchor = () => {
     if (!props.view() || !acVisible()) return;
