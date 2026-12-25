@@ -194,7 +194,9 @@ first, before anything touches a page (`settleOp`). For every new page the file 
 the operation found it: then each is written by the guarded save, unchanged link pages become unsaved text, and each
 unchanged source goes to the trash if its destination's file holds the text at that moment. Else the sources and
 their links stand; a new page's text is dropped only if its source's file holds the same text, and is that page's
-unsaved text otherwise. The record goes either way. `launchCut` cuts, fails or races a start at any of its steps.
+unsaved text otherwise. The record goes either way.
+A page an operation makes without an old page is asked the same question by itself: written where its place is as
+it was, else unsaved text; the record of every operation keeps it until it has a file. `launchCut` cuts, fails or races a start at any of its steps.
 
 A Discard of an unwitnessed destination gives up the whole operation: every page of it that still holds what the
 operation gave it takes its disk bytes. The source's deletion looks at the destination's file just before the trash

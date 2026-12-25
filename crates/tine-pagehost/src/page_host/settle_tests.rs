@@ -553,10 +553,11 @@ fn a_damaged_decision_ends_its_rename() {
     ends(&mut start(f), Some(OLD), LINK, None);
 }
 
-/// A record of several pages that names no moved page is one unsaved text for
-/// each page. The file that never was waits, and its text is in the record.
+/// A record of several pages that names no moved page, as an earlier Tine left
+/// it too: each page is saved by itself. The new page is written, since its
+/// place is as the operation found it.
 #[test]
-fn a_record_without_moves_is_each_pages_unsaved_text() {
+fn a_record_without_moves_is_saved_page_by_page() {
     let f = fixture();
     let records = [
         record("b.md", 1, LINK, Some(RELINKED)),
@@ -567,10 +568,59 @@ fn a_record_without_moves_is_each_pages_unsaved_text() {
     assert!(run(&mut f, usize::MAX));
     assert_eq!(at(&f, "b.md").as_deref(), Some(RELINKED));
     assert_eq!(
-        (at(&f, "a.md").as_deref(), at(&f, "c.md")),
-        (Some(OLD), None)
+        (at(&f, "a.md").as_deref(), at(&f, "c.md").as_deref()),
+        (Some(OLD), Some("- new\n"))
     );
-    waits(&f, "c.md", "- new\n");
+    assert!(f.host.fs.draft_files(true).is_empty());
+}
+
+/// A text the user typed for a page without a file waits, however often Tine
+/// starts: the first text of a new page, a page deleted elsewhere, and both
+/// pages of a block move. So does the text of a page an operation made whose
+/// place was taken, also when the place is free again later. No such text
+/// is ever taken for one still to be written.
+#[test]
+fn text_without_a_file_waits_at_every_later_start() {
+    let f = fixture();
+    let typed = [
+        record("c.md", 1, "", Some("- first\n")),
+        record("d.md", 2, "- was here\n", Some("- was here, moved away\n")),
+        record("e.md", 3, "", Some("- moved here\n")),
+    ];
+    for r in &typed {
+        plant(
+            &f,
+            &drafts::page_name(&r.page),
+            &drafts::encode(std::slice::from_ref(r)),
+        );
+    }
+    let mut f = start(f);
+    for _ in 0..3 {
+        assert!(run(&mut f, usize::MAX));
+        for r in &typed {
+            assert_eq!(at(&f, &r.page), None, "{}", r.page);
+            let text = String::from_utf8(r.bytes.as_deref().unwrap().to_vec()).unwrap();
+            waits(&f, &r.page, &text);
+        }
+        f = start(f);
+    }
+
+    let f = fixture();
+    let made = [
+        record("c.md", 1, "", Some("- new\n")),
+        record("d.md", 2, "", Some("- also new\n")),
+    ];
+    plant(&f, &drafts::op_name(), &drafts::encode(&made));
+    fs::write(f.graph.join("c.md"), "- other\n").unwrap();
+    let mut f = start(f);
+    for _ in 0..3 {
+        assert!(run(&mut f, usize::MAX));
+        assert_eq!(at(&f, "d.md").as_deref(), Some("- also new\n"));
+        waits(&f, "c.md", "- new\n");
+        let _ = fs::rename(f.graph.join("c.md"), f.root.path().join("gone.md"));
+        f = start(f);
+        assert_eq!(at(&f, "c.md"), None);
+    }
 }
 
 /// "Use disk" on the text a stopped rename left: no later start has it again.

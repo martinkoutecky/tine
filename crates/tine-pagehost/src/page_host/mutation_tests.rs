@@ -384,20 +384,14 @@ fn switch_checks_job_and_representation_worker_after_confirmation() {
     assert_eq!(scan.logical["c.md"].bytes, text("edited"));
     assert_eq!(h.switch_ready(h.last_admitted), Disposition::Applied);
 
-    // The unpaired operation (no move: the legacy body).
+    // A refresh applied, its page's older draft still to remove.
     let mut h = host();
-    let effects = BTreeMap::from([
-        ("a.md".to_string(), (None, text("A"))),
-        ("c.md".to_string(), (text("A"), None)),
-    ]);
-    assert_eq!(h.apply(&effects, &[]), Disposition::Pending);
-    for _ in 0..4 {
-        h.advance_draft();
-    }
-    // RENAME-COST L2: an edit's refresh retires the operation vehicle; its
-    // copy of a's record is a representation phase.
-    edit(&mut h, "c.md", "edited");
-    assert_eq!(h.begin_draft("c.md"), Disposition::Pending);
+    open(&mut h, "a.md");
+    edit(&mut h, "a.md", "dirty");
+    risk(&mut h, "a.md");
+    draft(&mut h, "a.md");
+    edit(&mut h, "a.md", "edited");
+    assert_eq!(h.begin_draft("a.md"), Disposition::Pending);
     for _ in 0..4 {
         h.advance_draft();
     }

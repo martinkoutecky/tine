@@ -281,7 +281,7 @@ impl<'a, F: HostIo> Holding<'a, F> {
         page.is_none_or(|p| p.clean() || p.risk)
             && match page.filter(|p| p.risk) {
                 Some(p) => host.exact_copy(key, p),
-                None => host.draft_of(key).is_none() || host.op_keeps(key),
+                None => host.draft_of(key).is_none() || host.op_waits(key),
             }
     }
 

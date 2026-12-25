@@ -212,6 +212,11 @@ impl Page {
         self.risk = true;
     }
 
+    /// It holds a text for a page that has no file.
+    fn makes_page(&self) -> bool {
+        self.base == Base::Known(None) && self.buf.is_some()
+    }
+
     /// Its save of `bytes` published: they are the base, nothing is owed.
     fn published(&mut self, bytes: Text) {
         self.base = Base::Known(bytes);
@@ -509,8 +514,6 @@ struct Host<F: HostIo> {
     /// RENAME-COST L1: every operation vehicle in `drafts`, kept in step with
     /// `drafts` and `pages` by `index_vehicle` and `set_page`.
     live_ops: BTreeMap<String, LiveOp>,
-    /// The vehicles in `drafts` that hold a rename or merge.
-    moving: BTreeSet<String>,
     /// M4: keys whose page or live logical draft changed since `Progress`
     /// last reconciled, `true` for a page an operation's caller applied or a
     /// window Submit changed (its saves skip the edit debounce). Drained by
@@ -559,7 +562,6 @@ struct Host<F: HostIo> {
 impl<F: HostIo> Host<F> {
     fn new(mut fs: F, locks: BTreeMap<PageKey, Arc<Mutex<()>>>) -> Self {
         let scan = drafts::scan(fs.draft_files(true));
-        let (drafts, moving) = (scan.files, scan.pairs.into_keys().collect());
         fs.draft_changes();
         let mut host = Self {
             storage_diag: Arc::new(StorageCounters::default()),
@@ -570,11 +572,10 @@ impl<F: HostIo> Host<F> {
             held: None,
             lock_request: None,
             contended: BTreeSet::new(),
-            drafts,
+            drafts: scan.files,
             vehicles_of: BTreeMap::new(),
             durable: BTreeMap::new(),
             live_ops: BTreeMap::new(),
-            moving,
             changed: BTreeMap::new(),
             vehicle_debt: BTreeSet::new(),
             pages: BTreeMap::new(),
@@ -1231,8 +1232,7 @@ impl<F: HostIo> Host<F> {
 
     /// A rename still finishing over any of `keys` (M6): its running
     /// order, or its operation worker, which holds the pages from admission
-    /// until its order installs and through a references-only rename's
-    /// explosion.
+    /// until its order installs and its older records are gone.
     fn renaming(&self, keys: &BTreeSet<PageKey>) -> bool {
         self.order.touches(keys)
             || (self.worker.as_ref())
@@ -1366,12 +1366,7 @@ impl<F: HostIo> Host<F> {
                     .drafts_recovered
                     .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 host.version = host.next_version();
-                let base = match host.recovered_base(key, record, &vehicles[key.as_str()]) {
-                    // Never written, or written and then deleted elsewhere: a
-                    // start cannot tell, so the text waits for the user.
-                    Base::Known(None) if record.bytes.is_some() => Base::Unknown,
-                    base => base,
-                };
+                let base = host.start_base(record, &vehicles, scan.made.contains(key));
                 host.set_page(
                     key,
                     Some(Page {
@@ -1391,7 +1386,6 @@ impl<F: HostIo> Host<F> {
         }
         let durable = drafts::scan(self.fs.draft_files(true));
         self.drafts = durable.files;
-        self.moving = durable.pairs.into_keys().collect();
         self.index_drafts();
         self.vehicle_debt = if synced {
             BTreeSet::new()
@@ -1433,30 +1427,11 @@ impl<F: HostIo> Host<F> {
         Ok(self.tidy_drafts(vec![]))
     }
 
-    /// Launch's representation cleanup over the durable index (§4):
-    /// explode operation vehicles into page copies and retire superseded
-    /// vehicles. Only once the census is durable (M2).
+    /// Launch's representation cleanup over the durable index (§4): retire
+    /// superseded page vehicles. Only once the census is durable (M2).
     fn tidy_drafts(&mut self, stale: Vec<String>) -> Disposition {
         let logical = drafts::logical(self.drafts.values());
         let mut tasks = VecDeque::new();
-        for (name, records) in &self.drafts {
-            // One this launch wrote holds its pages' own versions; a rename's
-            // goes whole.
-            let op = self.live_ops.get(name);
-            if op.is_some_and(|op| !op.moves && op.owed.is_empty()) {
-                let mut superseded = vec![];
-                for record in records {
-                    let copy = drafts::page_name(&record.page);
-                    let task = Vehicle::write(copy.clone(), std::slice::from_ref(record));
-                    tasks.push_back(task.copied(name));
-                    if record.wseq < logical[&record.page].wseq {
-                        superseded.push(Vehicle::remove(copy));
-                    }
-                }
-                tasks.push_back(Vehicle::remove(name.clone()));
-                tasks.extend(superseded);
-            }
-        }
         for (key, record) in &logical {
             tasks.extend(
                 drafts::older_vehicles(&self.drafts, key, Some(record.wseq))
@@ -1468,19 +1443,14 @@ impl<F: HostIo> Host<F> {
         let Some(task) = tasks.pop_front() else {
             return Disposition::Applied;
         };
-        let records = task
-            .bytes
-            .as_ref()
-            .and_then(|b| drafts::decode(b).ok())
-            .unwrap_or_default();
         self.worker = Some(DraftWorker {
             effect: task.name.clone(),
             refresh: None,
             pages: logical.keys().cloned().collect(),
             before: logical,
             application: Some(Application::Representation),
-            retry_copy: task.bytes.is_some(),
-            records,
+            retry_copy: false,
+            records: vec![],
             task,
             remaining: tasks,
             allocator: true,

@@ -16,7 +16,7 @@ a page that was never made.
 
 ## Decision
 
-Nothing of a cut-off operation lives on after a start.
+Nothing of a cut-off rename or merge lives on after a start.
 
 1. While Tine runs the order is as before: new pages, links, old pages to the
    trash. Just before an old page goes, Tine looks whether the new page's file
@@ -34,10 +34,18 @@ Nothing of a cut-off operation lives on after a start.
    every other case, a read error included, it is that page's unsaved text.
 5. The operation's record goes. A crash in between repeats the same steps with
    the same result.
-6. A recovered text whose page has no file waits for the user. A start cannot
-   tell a page that was never saved from one deleted on another device.
+6. A page that Tine makes by itself without an old page (a Git pull, a new page
+   or journal, the Guide, a highlights page) is asked the same question, page by
+   page, since no old page depends on it. Is its place still as the operation
+   found it, it is saved; else its text is that page's unsaved text. What the
+   user typed on it since goes with it.
+7. Any other recovered text whose page has no file is the user's and waits. A
+   start cannot tell a page that was never saved from one deleted on another
+   device. A text that waits after one start waits after every later one.
 
-The format of the record does not change. Decision files of earlier versions are
+Every operation's record stands whole until none of its pages owes a save. The
+format of the record does not change, and records of several pages without a moved
+one, which earlier versions left, are read by the same rule. Decision files of earlier versions are
 read, and stop their operation. None is written.
 
 Unit cost: unchanged on the way of a rename without a crash, less one read of
@@ -51,8 +59,8 @@ writes one plain record of what is still to be saved.
   guarded restoration of ADR 0082 are gone, over 1,300 lines.
 - A rename whose new name was taken while Tine was not running is undone and
   not finished later. The user renames again.
-- A new page of a rename that is deleted on another device between the crash and
-  the start comes back once. The full list of what is taken for granted is in
+- A new page of an operation that is deleted on another device between the crash
+  and the start comes back once. The full list of what is taken for granted is in
   the storage contract, "Rename order".
 - The Quint models have the rule (`settleOp`), with starts cut, failed or raced
   at each of their steps. The Lean proof is about the earlier rule.

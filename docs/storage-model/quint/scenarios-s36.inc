@@ -470,7 +470,7 @@
     .expect(s.disk.get(1) == 2 and s.drafts.get(0).bytes == 3 and ok).then(launch).expect(merged and ok)
   // A stopped merge: its text is the new page's unsaved text, the old page stands.
   run ownMergeStops = init.then(merge).then(crash).then(extWrite(0, 2)).then(launch).then(observe(0))
-    .expect(s.pages.get(0).buf == 3 and s.pages.get(0).conflict and s.disk.get(1) == 2 and s.ops == List() and ok)
+    .expect(s.pages.get(0).buf == 3 and s.pages.get(0).conflict and s.disk.get(1) == 2 and noMoves and ok)
   // A Discard of the unwitnessed survivor cancels the merge: the source takes its disk bytes again.
   run ownMergeDiscardSurvivor = init.then(merge).then(open(0)).then(discard(0))
     .expect(s.pages.get(0).buf == 1 and s.pages.get(1).buf == 2 and clean(s.pages.get(1)) and s.gates == List()
@@ -581,7 +581,7 @@
   action cutOff = renLoaded.then(crash)
   // Whatever cut the start off, the next one ends in the same state.
   action twice(at: int, kind: str): bool = start(at, kind, 0, 0).expect(not(s.alive) and s.ops != List() and ok).then(launch)
-  val settled = s.ops == List() and s.gates == List() and s.drafts.get(0) == NODRAFT and s.drafts.get(2) == NODRAFT
+  val settled = noMoves and s.gates == List() and s.drafts.get(0) == NODRAFT and s.drafts.get(2) == NODRAFT
   val finished = s.disk.get(0) == ABSENT and s.trash.get(0) == Set(1) and s.disk.get(2) == 1
     and s.pages.get(1).buf == 3 and s.pages.get(1).risk and s.drafts.get(1).bytes == 3
   val stopped = not(s.pages.get(0).held) and not(s.pages.get(1).held) and not(s.pages.get(2).held)
@@ -625,14 +625,14 @@
     .expect(s.disk.get(2) == 3 and s.disk.get(0) == 1 and settled and ok)
   // The text is on no page any more: it is the new page's unsaved text, and the user decides.
   run ownStartTextOnNoPage = init.then(cutOff).then(extWrite(0, ABSENT)).then(extWrite(2, 3)).then(launch)
-    .expect(s.pages.get(2).buf == 1 and s.drafts.get(2).bytes == 1 and s.ops == List() and ok)
+    .expect(s.pages.get(2).buf == 1 and s.drafts.get(2).bytes == 1 and noMoves and ok)
     .then(crash).then(launch).then(observe(2)).expect(s.pages.get(2).buf == 1 and s.pages.get(2).conflict and ok)
   // Text typed on the new page before it was written, the place then taken: it is on no other page either.
   run ownStartTypedOnNew = init.then(renLoaded).then(open(2)).then(typeIn(2, 2)).then(draftSync(2)).then(crash)
     .then(extWrite(2, 3)).then(launch).then(observe(2))
     .expect(s.pages.get(2).buf == 2 and s.pages.get(2).conflict and s.disk.get(0) == 1 and s.drafts.get(1) == NODRAFT and ok)
   run ownStartTypedOnNewFinishes = init.then(renLoaded).then(open(2)).then(typeIn(2, 2)).then(draftSync(2)).then(crash)
-    .then(launch).expect(s.disk.get(2) == 2 and s.disk.get(0) == ABSENT and s.trash.get(0) == Set(1) and s.ops == List() and ok)
+    .then(launch).expect(s.disk.get(2) == 2 and s.disk.get(0) == ABSENT and s.trash.get(0) == Set(1) and noMoves and ok)
   // Text typed under the old name of an unfinished rename waits for nothing, and no start removes it.
   run ownTypedOnOld = init.then(renLoaded).then(open(0)).then(typeIn(0, 3)).then(save(0)).expect(s.disk.get(0) == 3 and ok)
     .then(save(2)).then(save(1)).then(draftSync(0)).expect(s.ops == List() and s.disk.get(0) == 3 and s.disk.get(2) == 1 and ok)
@@ -661,6 +661,33 @@
     .expect(s.pages.get(2).buf == 3 and s.pages.get(2).base == UNKNOWN and s.disk.get(2) == ABSENT and ok).then(flush(2).then(check))
     .expect(s.pages.get(2).conflict and s.disk.get(2) == ABSENT and ok)
 
+  // ---- a page an operation makes without an old page (a pull, a page Tine makes) is asked about by itself.
+  action make = load(2).then(opApply(Map(2 -> 3), cur, NONE, NONE))
+  // Two new pages and a changed one.
+  action pullOf3 = extWriteD(0, ABSENT, true).then(load(0)).then(load(1)).then(load(2)).then(opApply(Map(0 -> 3, 1 -> 3, 2 -> 1), cur, NONE, NONE))
+  action again = crash.then(launch)
+  val asks = s.pages.get(2).buf == 3 and s.pages.get(2).conflict and s.drafts.get(2).bytes == 3
+  run ownMadePageIsWritten = init.then(make).then(again)
+    .expect(s.disk.get(2) == ABSENT and s.pages.get(2).base == ABSENT and s.ops != List() and ok)
+    .then(save(2)).then(draftSync(2)).expect(s.disk.get(2) == 3 and s.ops == List() and s.drafts.get(2) == NODRAFT and ok)
+  run ownMadePageCutAgain = init.then(make).then(again).then(again).then(crash).then(start(0, "keep", 0, 0)).then(again)
+    .then(flush(2)).then(again).then(save(2)).expect(s.disk.get(2) == 3 and ok).then(again)
+    .expect(s.disk.get(2) == 3 and ok)
+  // Its place was taken, and is free again later: the text waits at every start.
+  run ownMadePageTaken = init.then(make).then(crash).then(extWrite(2, 1)).then(launch).then(observe(2))
+    .expect(asks and s.disk.get(2) == 1 and ok).then(again).then(extWrite(2, ABSENT)).then(again).then(observe(2))
+    .expect(asks and s.disk.get(2) == ABSENT and ok).then(again).expect(s.pages.get(2).base == UNKNOWN and ok)
+  run ownMadePageTyped = init.then(make).then(open(2)).then(typeIn(2, 2)).then(draftSync(2)).then(again).then(again)
+    .then(save(2)).then(draftSync(2)).expect(s.disk.get(2) == 2 and s.ops == List() and s.drafts.get(2) == NODRAFT and ok)
+  // Written, then deleted elsewhere before the record went: it comes back once.
+  run ownMadePageDeletedLater = init.then(make).then(save(2)).then(crash).then(extWrite(2, ABSENT)).then(launch).then(save(2))
+    .then(draftSync(2)).expect(s.disk.get(2) == 3 and s.ops == List() and ok)
+    .then(crash).then(extWrite(2, ABSENT)).then(launch).expect(not(s.pages.get(2).held) and s.disk.get(2) == ABSENT and ok)
+  run ownPullIsFinished = init.then(pullOf3).then(again).then(save(2)).then(again).then(observe(2)).then(save(2)).then(save(0)).then(save(1)).then(draftSync(1))
+    .expect(s.disk.get(0) == 3 and s.disk.get(1) == 3 and s.disk.get(2) == 1 and s.ops == List() and ok)
+  run ownPullOneTaken = init.then(pullOf3).then(crash).then(extWrite(0, 2)).then(launch).then(observe(0)).then(save(1)).then(save(2))
+    .expect(s.disk.get(0) == 2 and s.pages.get(0).buf == 3 and s.pages.get(0).conflict and s.disk.get(1) == 3 and s.disk.get(2) == 1 and ok)
+
   run mMSkipPrecheck = init.then(if (MUTANT == "MSkipPrecheck") allButOld.then(extWrite(2, 3)).then(flushDel(0)).then(check) else noop)
     .expect(ok)
   run mMDropRetained = init.then(if (MUTANT == "MDropRetained") renLoaded.then(save(2)).then(draftSync(2)) else noop)
@@ -676,6 +703,11 @@
     .expect(s.pages.get(2).base == UNKNOWN)
   run mMGiveUpOne = init.then(renLoaded).then(open(2)).then(discard(2)).expect(s.pages.get(1).buf == 2)
   run mMTypedWaits = init.then(renLoaded).then(open(0)).then(typeIn(0, 3)).expect(not(gated(s, 0)))
+  run mMMadeWaits = init.then(make).then(again).expect(s.pages.get(2).base == ABSENT)
+  run mMMadeBlind = init.then(make).then(crash).then(extWrite(2, 1)).then(launch).expect(s.pages.get(2).base == UNKNOWN)
+  run mMMadeForgotten = init.then(pullOf3).then(open(2)).then(typeIn(2, 2)).then(draftSync(2)).then(save(0)).then(save(1))
+    .then(if (MUTANT == "MMadeForgotten") draftSync(1) else noop).then(again).expect(s.pages.get(2).base == ABSENT)
+  run mMMadeOnce = init.then(make).then(again).then(again).expect(s.pages.get(2).base == ABSENT)
 
   // ---- s3.6: a plain creating save keeps input while its slot is occupied.
   action plainCreate = open(2).then(typeIn(2, 3))

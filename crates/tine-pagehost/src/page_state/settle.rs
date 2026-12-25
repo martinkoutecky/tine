@@ -40,12 +40,26 @@ impl Op {
     fn newest(&self, drafts: &[Draft], p: usize) -> bool {
         self.member(p) && drafts[p] == self.records[p]
     }
+    /// Quint: makesPage, of its record of `p`, where no old page depends on it
+    fn makes(&self, p: usize) -> bool {
+        makes_page(&self.records[p]) && !self.moves.iter().any(|&(dst, _)| dst == p)
+    }
     /// Quint: owes
-    pub(super) fn owes(&self, s: &Sys) -> bool {
+    pub(super) fn owes(&self, x: &State, s: &Sys) -> bool {
         s.pages.iter().enumerate().any(|(p, pg)| {
-            self.member(p) && pg.held && pg.risk && !pg.conflict && pg.ver == self.records[p].ver
+            let made = makes_page(&draft_entry(pg)) && !x.config.mutant("MMadeForgotten");
+            self.member(p)
+                && pg.held
+                && pg.risk
+                && !pg.conflict
+                && (pg.ver == self.records[p].ver || made)
         })
     }
+}
+
+/// Quint: makesPage
+fn makes_page(d: &Draft) -> bool {
+    d.bytes != NONE && d.bytes != ABSENT && d.base == ABSENT
 }
 
 /// Quint: canDraft
@@ -53,27 +67,30 @@ pub(super) fn can_draft(s: &Sys) -> bool {
     s.owners.contains(&0) && s.draft_ok
 }
 /// Quint: retained
-pub(super) fn retained(s: &Sys, p: usize) -> bool {
-    s.ops.iter().any(|op| op.member(p) && op.owes(s))
+pub(super) fn retained(x: &State, p: usize) -> bool {
+    x.s.ops.iter().any(|op| op.member(p) && op.owes(x, &x.s))
 }
 /// Quint: wantedDraft
 pub(super) fn wanted_draft(x: &State, p: usize) -> Draft {
     let wanted = draft_entry(&x.s.pages[p]);
-    if wanted.bytes == NONE && !x.config.mutant("MDropRetained") && retained(&x.s, p) {
+    if wanted.bytes == NONE && !x.config.mutant("MDropRetained") && retained(x, p) {
         x.s.drafts[p].clone()
     } else {
         wanted
     }
 }
 /// Quint: retire
-pub(super) fn retire(s: &mut Sys, p: usize) {
+pub(super) fn retire(x: &State, s: &mut Sys, p: usize) {
     let (gone, ops) =
         (s.ops.drain(..).collect::<Vec<_>>().into_iter()).partition::<Vec<_>, _>(|op| {
             op.member(p)
-                && !op.owes(&Sys {
-                    ops: vec![],
-                    ..s.clone()
-                })
+                && !op.owes(
+                    x,
+                    &Sys {
+                        ops: vec![],
+                        ..s.clone()
+                    },
+                )
         });
     s.ops = ops;
     let before = s.drafts.clone();
@@ -109,7 +126,7 @@ impl Run<'_> {
         let now = self.s.disk[p];
         if self.mutant("MRB") && d.base == UNKNOWN {
             now
-        } else if self.later.contains(&p) && now == d.base && d.bytes != d.base {
+        } else if self.later.contains(&p) && now != ABSENT && now == d.base && d.bytes != d.base {
             UNKNOWN
         } else {
             d.base
@@ -118,6 +135,22 @@ impl Run<'_> {
     /// Quint: unchanged
     fn unchanged(&self, p: usize, d: &Draft) -> bool {
         self.recovered_base(p, d) == self.s.disk[p]
+    }
+    /// Quint: mayWrite
+    fn may_write(&self, p: usize, d: &Draft) -> bool {
+        d.bytes != ABSENT && (self.s.disk[p] == d.bytes || self.unchanged(p, d))
+    }
+    /// Quint: restoredBase, with `made`
+    fn restored_base(&self, p: usize, d: &Draft) -> Text {
+        let made = self.x.s.ops.iter().any(|op| op.makes(p));
+        let saved = made
+            && (self.may_write(p, d) || self.mutant("MMadeBlind"))
+            && !self.mutant("MMadeWaits");
+        match self.recovered_base(p, d) {
+            // A page with no file: never written, or deleted elsewhere since.
+            ABSENT if d.bytes != ABSENT && !saved && !self.mutant("MNewPageSaves") => UNKNOWN,
+            base => base,
+        }
     }
     fn clean(&mut self, p: usize, bytes: Text) {
         self.s.pages[p] = Page {
@@ -205,15 +238,12 @@ impl Run<'_> {
 
     /// Quint: settleOp
     fn settle(&mut self, op: &Op) {
-        if self.dead {
+        if self.dead || op.moves.is_empty() {
             return;
         }
         let drafts = self.x.s.drafts.clone();
         let ext = self.g.ext.clone();
-        let may = |&(dst, _): &(usize, usize)| {
-            let d = &drafts[dst];
-            d.bytes != ABSENT && (self.s.disk[dst] == d.bytes || self.unchanged(dst, d))
-        };
+        let may = |&(dst, _): &(usize, usize)| self.may_write(dst, &drafts[dst]);
         let mut go = self.cut() != "unread"
             && if self.mutant("MSettleAny") {
                 op.moves.iter().any(may)
@@ -268,7 +298,8 @@ impl Run<'_> {
             }
         }
         let end = |p| op.moves.iter().any(|&(dst, src)| dst == p || src == p);
-        for p in (0..drafts.len()).filter(|&p| !end(p) && op.newest(&drafts, p)) {
+        let link = |p: &usize| !end(*p) && op.newest(&drafts, *p) && !makes_page(&op.records[*p]);
+        for p in (0..drafts.len()).filter(link) {
             if (!go && !self.mutant("MSettleLinks")) || !self.unchanged(p, &op.records[p]) {
                 self.settled.insert(p);
             }
@@ -308,16 +339,22 @@ pub(super) fn launch(x: &State, claim: bool, later: &[usize], cut: Option<&Cut>)
         return commit(x, down(&left), ghost, "crash");
     }
     let drop = can_draft(&run.s) && cut.is_none_or(|c| c.kind != "keep");
+    let mut stays = vec![vec![false; x.s.pages.len()]; x.s.ops.len()];
     for p in 0..x.s.pages.len() {
         let d = &x.s.drafts[p];
-        let theirs = x.s.ops.iter().any(|op| op.newest(&x.s.drafts, p));
+        let back = d.bytes != NONE && !run.settled.contains(&p);
+        let base = if back {
+            run.restored_base(p, d)
+        } else {
+            d.base
+        };
+        let found = Draft { base, ..d.clone() };
+        for (op, stays) in x.s.ops.iter().zip(&mut stays) {
+            stays[p] = back && op.member(p) && (op.newest(&x.s.drafts, p) || makes_page(&found));
+        }
+        let theirs = (x.s.ops.iter().zip(&stays)).any(|(op, s)| op.newest(&x.s.drafts, p) || s[p]);
         let gone = drop && theirs;
-        if d.bytes != NONE && !run.settled.contains(&p) {
-            // A page with no file: never written, or deleted elsewhere since.
-            let base = match run.recovered_base(p, d) {
-                ABSENT if d.bytes != ABSENT && !x.config.mutant("MNewPageSaves") => UNKNOWN,
-                base => base,
-            };
+        if back {
             let (s, g) = (&mut run.s, &mut run.g);
             g.vc = next(g.vc);
             s.pages[p] = Page {
@@ -348,6 +385,14 @@ pub(super) fn launch(x: &State, claim: bool, later: &[usize], cut: Option<&Cut>)
     }
     if drop {
         run.s.ops.clear();
+        for stays in stays.iter().filter(|_| !x.config.mutant("MMadeOnce")) {
+            // The oldest operation keeps a page of two.
+            let kept = |p: &usize| stays[*p] && !run.s.ops.iter().any(|op| op.member(*p));
+            let kept: BTreeSet<_> = (0..stays.len()).filter(kept).collect();
+            if !kept.is_empty() {
+                install_op(&mut run.s, &BTreeMap::new(), &kept);
+            }
+        }
     }
     run.s.alive = true;
     commit(x, run.s, run.g, "launch")
@@ -360,10 +405,15 @@ pub(super) fn disjoint_moves(s: &Sys) -> bool {
         (op.moves.iter()).all(|&(dst, src)| ends.insert(dst) && ends.insert(src))
     })
 }
+/// Quint: noMoves
+pub(super) fn no_moves(s: &Sys) -> bool {
+    s.ops.iter().all(|op| op.moves.is_empty())
+}
 /// Quint: retainedRecords
-pub(super) fn retained_records(s: &Sys) -> bool {
+pub(super) fn retained_records(x: &State) -> bool {
+    let s = &x.s;
     let kept = |op: &Op| (0..s.drafts.len()).all(|p| !op.member(p) || s.drafts[p].bytes != NONE);
-    s.ops.iter().filter(|op| op.owes(s)).all(kept)
+    s.ops.iter().filter(|op| op.owes(x, s)).all(kept)
 }
 
 pub(super) fn other_owner(x: &State, claim: bool) -> Option<State> {

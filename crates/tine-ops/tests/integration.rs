@@ -126,6 +126,9 @@ mod page_op_walks;
 
 mod written_create;
 
+#[cfg(unix)]
+mod made_page_kill;
+
 #[path = "page_rename_identity.rs"]
 mod page_rename_identity;
 

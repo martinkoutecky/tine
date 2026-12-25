@@ -186,9 +186,8 @@ pub(super) fn op_rename(
     if full && op_cur(&x.s, dst) != ABSENT {
         g.bad.insert("rename-clobbered-target".into());
     }
-    if full {
-        install_op(&mut s, &BTreeMap::from([(dst, src)]), &all3);
-    }
+    let moves = full.then(|| BTreeMap::from([(dst, src)]));
+    install_op(&mut s, &moves.unwrap_or_default(), &all3);
     commit(x, s, g, if full { "opRename" } else { "opRenameRefs" })
 }
 /// Quint: opDelete
@@ -215,6 +214,9 @@ pub(super) fn op_delete(x: &State, p: usize) -> Option<State> {
         g.promise[p] = ack(&g.promise[p], ABSENT, v1, false, 0);
     }
     s.pages[p] = np;
+    if !x.config.mutant("MDD") {
+        install_op(&mut s, &BTreeMap::new(), &BTreeSet::from([p]));
+    }
     g.vc = v1;
     g.mine = BTreeSet::from([p]);
     unrename(&mut g.renamed, &[p]);
@@ -292,8 +294,8 @@ pub(super) fn op_apply_moves(
         }
         s.pages[p] = np;
     }
+    install_op(&mut s, moves, &ps);
     if !moves.is_empty() {
-        install_op(&mut s, moves, &ps);
         let gate = Gate {
             moves: moves.iter().map(|(&dst, &src)| (dst, src)).collect(),
             vers: (0..versions.len())

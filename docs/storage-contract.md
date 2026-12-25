@@ -1591,10 +1591,19 @@ order itself lives in memory only.
   plain draft first. A crash or power cut anywhere in between leaves the same
   question to the next start, with the same answer. When the draft directory
   cannot be written the draft stays, and the next start settles it again.
+- **A page Tine makes without an old one** (a Git pull, a new page or journal,
+  the Guide, a highlights page) is asked the same question for itself, in
+  whichever operation: its place is as the operation found it, so it is an
+  ordinary save of the running host; else its text waits. What was typed on the
+  page since is its newest text and goes with it. Every operation, with moves or
+  not, keeps its draft whole while one of its pages owes a save, so the next
+  start still knows which pages it made (`Scan::made`, `start_base`;
+  `made_page_kill.rs`, `a_pull_killed_at_each_write_ends_with_all_of_its_pages`).
 - **One recovered page.** Its file holds the text: done. Its file is as it was
-  when the text was typed: saved. Changed: both are kept and Tine asks. No file:
-  the text waits for the user, whether the page was never saved or was deleted
-  elsewhere.
+  when the text was typed: saved. Changed: both are kept and Tine asks. No file,
+  and no operation of Tine made the page: the text waits for the user, whether
+  the page was never saved or was deleted elsewhere. A text that waits is
+  recorded without a base, so it waits after every later start too.
 - **Giving up a new page** that was not written yet (Use Disk, or a Discard of
   its page) gives up the whole operation: the old pages and the link pages take
   their disk bytes again. Newer input typed into one of them stays.
@@ -1609,7 +1618,7 @@ order itself lives in memory only.
 
   | Taken for granted | When it is false |
   |---|---|
-  | A new page of a rename that is not there was not written yet | It was deleted on another device between the crash and the start: it comes back once |
+  | A new page of an operation (a rename, a pull, a page Tine made) that is not there was not written yet | It was deleted on another device between the crash and the start: it comes back once |
   | No other program writes in the instant between Tine's last look and its step (R1) | The old text is in the trash |
   | The disk keeps what it said it had saved | A page may be older after a power cut |
   | The draft directory can be written at the start | The same rename is settled again next time, with the same result |
@@ -3231,8 +3240,8 @@ draft, and the new one into the page (three payload copies). Each extra page
 of an operation adds one file (its page) and two syncs (the file and its
 directory). The operation draft retires whole after the operation's last
 publication: one unlink and one draft-directory sync, with no per-page draft
-copy, unless a page of the operation changes its draft state alone first
-(then the remaining records are copied out before that change). Measured by
+copy, unless a text of it still waits for the user then (that text is copied
+out first). Measured by
 `rename_cost.rs` with every host write, byte and sync counted at the `HostIo`
 seam (`page_host/production.rs`, `cost_counters`). No transport bytes.
 

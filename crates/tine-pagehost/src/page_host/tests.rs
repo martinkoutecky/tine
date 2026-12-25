@@ -595,34 +595,30 @@ fn completed_trash_move_error_keeps_observed_removal_and_reports_uncertain() {
 }
 
 #[test]
-fn repeated_launch_explosion_retains_one_identical_copy_per_page() {
+fn repeated_starts_retain_one_record_of_an_operation() {
     let mut h = host();
     h.delete("a.md");
     drain(&mut h);
-    // A crash leaves the operation vehicle; launch explodes it. Cut after
-    // the explosion copy is durable, before op retirement.
+    // A crash leaves the operation's record; the start writes its own and
+    // removes that one. It stays once: the removal fails.
     h.stop();
     h.fs.crash();
-    assert_eq!(h.launch(), Disposition::Pending);
-    for _ in 0..3 {
-        h.advance_draft();
-    }
+    h.fs.inject(Phase::DraftUnlink, [Fault::Before; 8]);
+    assert_eq!(h.launch(), Disposition::Applied);
     assert_eq!(h.fs.draft_files(true).len(), 2);
+    h.fs.faults.clear();
     restart(&mut h, false, false);
     assert_eq!(h.fs.draft_files(true).len(), 1);
     restart(&mut h, false, false);
     assert_eq!(h.fs.draft_files(true).len(), 1);
 }
 
-/// RENAME-COST L1/L2: an applied operation is not exploded, so its pages
-/// save at once; a refresh that supersedes one page's record retires the
-/// vehicle after durable copies of the others' (a failed copy is retried).
-/// A refresh that fails keeps the vehicle whole. This is the unpaired
-/// operation's representation (no move: the legacy body); a rename's
-/// paired operation draft is immutable
-/// (`a_paired_operation_draft_stays_whole_through_a_refresh`).
+/// RENAME-COST L1/L2: an applied operation's pages save at once and its vehicle
+/// stands, also through a refresh of one of its pages, done or failed. Once
+/// nothing is owed, a removal retires it after a durable copy of a text that
+/// still waits (a failed copy is retried).
 #[test]
-fn operation_vehicle_retires_through_a_refresh_and_retries_failed_copy() {
+fn operation_vehicle_stands_through_a_refresh_and_its_removal_retries_failed_copy() {
     for refresh_fails in [false, true] {
         let mut h = host();
         h.fs.external("b.md", text("- [[A]] unrelated"), true);
@@ -635,30 +631,30 @@ fn operation_vehicle_retires_through_a_refresh_and_retries_failed_copy() {
         assert_eq!(h.begin_draft("b.md"), Disposition::Pending);
         if refresh_fails {
             h.fs.inject(Phase::DraftTemp, [Fault::Before]);
-            drain(&mut h);
-            let scan = drafts::scan(h.fs.draft_files(true));
-            assert_eq!(scan.files.len(), 1, "the vehicle stays whole");
-            assert!(scan.files.keys().all(|name| name.starts_with("op-")));
-            assert_eq!(scan.logical["b.md"].bytes, text("- [[C]] unrelated"));
-            continue;
         }
-        // The refresh is durable and applied; the first copy fails once.
-        for _ in 0..4 {
-            h.advance_draft();
-        }
-        h.fs.inject(Phase::DraftTemp, [Fault::Before]);
         drain(&mut h);
         let scan = drafts::scan(h.fs.draft_files(true));
-        assert_eq!(scan.logical.len(), 3);
-        assert_eq!(scan.files.len(), 3);
+        assert_eq!(scan.files[&files[0].0].len(), 3, "the vehicle stays whole");
+        assert_eq!(scan.files.len(), 2 - usize::from(refresh_fails));
+        let b = ["- [[C]] edited", "- [[C]] unrelated"][usize::from(refresh_fails)];
+        assert_eq!(scan.logical["b.md"].bytes, text(b));
+        // Nothing is owed any more, and c's text waits: it needs its own copy.
+        saved(&mut h, "a.md");
+        saved(&mut h, "b.md");
+        h.fs.external("c.md", text("foreign c"), true);
+        assert_eq!(h.observe("c.md"), Disposition::Applied);
+        h.fs.inject(Phase::DraftTemp, [Fault::Before]);
+        assert_eq!(h.begin_draft("b.md"), Disposition::Pending);
+        drain(&mut h);
+        let scan = drafts::scan(h.fs.draft_files(true));
+        assert_eq!((scan.files.len(), scan.logical.len()), (1, 1));
         assert!(scan.files.keys().all(|name| name.starts_with("p-")));
-        assert_eq!(scan.logical["b.md"].bytes, text("- [[C]] edited"));
-        saved(&mut h, "c.md");
+        assert_eq!(scan.logical["c.md"].bytes, text("A"));
     }
 }
 
 /// An operation's three records without a move (the legacy operation body,
-/// which launch explodes and a refresh or removal absorbs): a.md's deletion,
+/// which a removal absorbs once nothing is owed): a.md's deletion,
 /// c.md taking a.md's text, and b.md's `new` over `old`.
 pub(super) fn unpaired_operation(h: &mut Host<ModelFs>, old: &str, new: &str) {
     let effects = BTreeMap::from([
@@ -787,16 +783,14 @@ fn launch_seeds_all_readable_versions_and_canonical_unknown_base() {
     restart(&mut h, false, false);
     assert_eq!(h.pages["a.md"].version, 81);
     assert_eq!(h.pages["c.md"].version, 82);
-    assert_eq!(h.wseq, 11);
+    // The start's own record of both follows theirs.
+    assert_eq!(h.wseq, 13);
     let a = &h.pages["a.md"];
     assert!(a.typed && a.risk && !a.conflict);
     assert_eq!(a.obs, None);
     assert_eq!(a.base, Base::Unknown);
-    assert!(h
-        .fs
-        .draft_files(true)
-        .iter()
-        .all(|(name, _)| name.starts_with("p-")));
+    let scan = drafts::scan(h.fs.draft_files(true));
+    assert_eq!((scan.files.len(), scan.logical.len()), (1, 2));
 }
 
 /// STEP3 §1: launch plans its path locks before any side effect, so the
@@ -1612,7 +1606,7 @@ pub(super) fn lazy_unpaired_group() -> Host<ModelFs> {
     h
 }
 
-/// A start copies an operation's records into one file per page. The copy of
+/// A start copies an operation's texts into a record of its own. The copy of
 /// an older record is as old as that record: killed again before the user
 /// answers, the page saved after it still only gets a question.
 #[test]
@@ -1625,7 +1619,7 @@ fn a_copy_of_an_older_record_stays_older_than_the_later_save() {
         restart(&mut h, false, false);
         assert_eq!(h.pages["b.md"].buf, text("valuable operation b"), "{start}");
         assert_eq!(h.pages["b.md"].base, Base::Unknown, "start {start}");
-        assert!((h.fs.draft_files(true).iter()).all(|(name, _)| !name.starts_with("op-")));
+        assert_eq!(h.fs.draft_files(true).len(), 1, "start {start}");
     }
     assert_eq!(h.fs.files["graph/b.md"].as_ref(), b"valuable original b");
 }
@@ -1713,6 +1707,8 @@ fn rename_cost_removal_first_copy_requires_sibling_path_lock() {
     assert_eq!(h.fs.calls.len(), calls, "paired: no copy, no I/O");
     let mut h = lazy_unpaired_group();
     saved(&mut h, "c.md");
+    h.fs.external("b.md", text("foreign b"), true);
+    assert_eq!(h.observe("b.md"), Disposition::Applied);
     assert_eq!(
         send(&mut h, "a.md", RequestKind::Discard),
         Disposition::Applied
@@ -1796,11 +1792,12 @@ fn rename_cost_retire_every_cut_recovers_only_published_bytes() {
 }
 
 /// RENAME-COST L2 crash cuts (REVIEW-rename-cost F2): op1 (a.md → c.md, b.md
-/// a referrer) published but its vehicle live; op2 renames c.md → d.md and
-/// absorbs op1 at its terminal. Cut after every step, by crash and by power
-/// loss: b.md recovers only its published bytes and nothing conflicts.
+/// a referrer) published but its vehicle live; op2 renames c.md → d.md. Cut
+/// after every step, by crash and by power loss: b.md recovers only its
+/// published bytes and nothing conflicts. Uncut, both records leave together
+/// once c.md, which both name, has nothing more to record.
 #[test]
-fn rename_cost_an_op_absorbing_an_older_op_keeps_published_bytes_at_every_cut() {
+fn rename_cost_an_op_over_an_older_op_keeps_published_bytes_at_every_cut() {
     for power in [false, true] {
         let mut completed = false;
         for k in 0..40 {
@@ -1819,18 +1816,15 @@ fn rename_cost_an_op_absorbing_an_older_op_keeps_published_bytes_at_every_cut() 
                 }
                 h.advance_draft();
             }
-            completed |= h.worker.is_none();
-            if h.worker.is_none() {
-                // `live_op`: outside a running worker a page has at most one
-                // unpaired operation vehicle (op2 absorbed any unpaired one).
-                // A paired one is never absorbed: it leaves whole, once its
-                // pair settled (items 2 and call 20).
-                for (page, names) in &h.vehicles_of {
-                    let ops = (names.iter())
-                        .filter(|n| n.starts_with("op-") && !h.live_ops[*n].moves)
-                        .count();
-                    assert!(ops <= 1, "{page} in {ops} unpaired operation vehicles");
-                }
+            if h.worker.is_none() && !completed {
+                completed = true;
+                saved(&mut h, "d.md");
+                assert_eq!(h.begin_draft_retiring("c.md"), Disposition::Disabled);
+                saved(&mut h, "c.md");
+                assert_eq!(h.begin_draft_retiring("c.md"), Disposition::Pending);
+                drain(&mut h);
+                assert!(h.fs.draft_files(true).is_empty(), "both records left");
+                continue;
             }
             restart(&mut h, power, false);
             if let Some(b) = h.pages.get("b.md") {

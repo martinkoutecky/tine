@@ -132,9 +132,6 @@ impl<F: HostIo> Host<F> {
                 }
                 let record = host.record(key, page);
                 let task = Vehicle::write(drafts::page_name(key), std::slice::from_ref(&record));
-                // L2 (RENAME-COST): the new record supersedes this page's
-                // record in its operation vehicle, which then retires.
-                let absorb = host.live_op(key).map(|op| host.absorb(&op, &keys));
                 host.worker = Some(DraftWorker {
                     effect: task.name.clone(),
                     refresh: Some(key.into()),
@@ -142,7 +139,7 @@ impl<F: HostIo> Host<F> {
                     before: durable.clone(),
                     task,
                     application: Some(Application::Refresh(record.clone())),
-                    remaining: absorb.unwrap_or_default(),
+                    remaining: VecDeque::new(),
                     allocator: false,
                     retry_copy: false,
                     records: vec![record],
@@ -155,21 +152,21 @@ impl<F: HostIo> Host<F> {
                 if previous.is_none() {
                     return Disposition::Disabled;
                 }
-                // A rename's records leave together, once nothing is owed.
+                // An operation's records leave together, once nothing is owed.
+                if host.op_waits(key) {
+                    return Disposition::Waiting;
+                }
                 let ops: Vec<String> = (host.vehicles_of.get(key).into_iter().flatten())
                     .filter(|name| name.starts_with("op-"))
                     .cloned()
                     .collect();
-                if ops.iter().any(|op| host.retire_whole(op)) {
+                if host.retire_whole(&ops) {
                     return Disposition::Pending;
                 }
-                if host.op_keeps(key) {
-                    return Disposition::Waiting;
-                }
-                let op = host.live_op(key);
                 // L2 (RENAME-COST): this page's record leaves with its
                 // operation vehicle, after the other pages' copies.
-                let mut tasks = op.map(|op| host.absorb(&op, &keys)).unwrap_or_default();
+                let tasks = ops.iter().flat_map(|op| host.absorb(op, &keys));
+                let mut tasks: VecDeque<_> = tasks.collect();
                 tasks.extend(
                     host.older_vehicles(key, None)
                         .into_iter()
@@ -201,40 +198,36 @@ impl<F: HostIo> Host<F> {
         })
     }
 
-    /// RENAME-COST L1: retire operation vehicle `op` whole when none of its
-    /// pages owes its publication and each wants its record gone (not at
-    /// risk, the record its winner). False, with nothing
+    /// RENAME-COST L1: retire a page's operation vehicles `ops`, which owe
+    /// nothing, whole when each of their pages wants its record gone (not at
+    /// risk, the record its winner) or has a newer one. False, with nothing
     /// done, otherwise.
-    fn retire_whole(&mut self, op: &str) -> bool {
+    fn retire_whole(&mut self, ops: &[String]) -> bool {
         #[cfg(test)]
         if self.test.single_page_drafts {
             return false;
         }
-        let live = &self.live_ops[op];
-        let records = &self.drafts[op];
-        let whole = live.owed.is_empty()
-            && records.iter().all(|r| {
-                let winner = self.durable.get(&r.page).is_some_and(|w| w.wseq == r.wseq);
-                let superseded = self.durable.get(&r.page).is_some_and(|w| w.wseq > r.wseq);
-                (winner && !self.pages.get(&r.page).is_some_and(|p| p.risk))
-                    || (live.moves && superseded)
-            });
-        if !whole {
+        let records = ops.iter().flat_map(|op| &self.drafts[op]);
+        let mut records: Vec<_> = records.cloned().collect();
+        records.sort_by_key(|r| r.wseq);
+        let leaves = |r: &Record| {
+            let newest = self.durable.get(&r.page).map_or(0, |w| w.wseq);
+            newest > r.wseq || newest == r.wseq && !self.pages.get(&r.page).is_some_and(|p| p.risk)
+        };
+        if records.is_empty() || !records.iter().all(leaves) {
             return false;
         }
-        let pages: BTreeSet<PageKey> = live.versions.keys().cloned().collect();
-        let records = records.clone();
         let mut tasks: VecDeque<_> = records
             .iter()
             .flat_map(|r| self.older_vehicles(&r.page, Some(r.wseq)))
+            .chain(ops.iter().cloned())
             .map(Vehicle::remove)
             .collect();
-        tasks.push_back(Vehicle::remove(op.into()));
         let task = tasks.pop_front().unwrap();
         self.worker = Some(DraftWorker {
-            effect: op.into(),
+            effect: ops[0].clone(),
             refresh: None,
-            pages,
+            pages: records.iter().map(|r| r.page.clone()).collect(),
             before: records.into_iter().map(|r| (r.page.clone(), r)).collect(),
             task,
             application: Some(Application::Retire),
@@ -250,19 +243,16 @@ impl<F: HostIo> Host<F> {
         true
     }
 
-    /// L2 (RENAME-COST): the vehicles that retire live operation vehicle
-    /// `op` once an effect supersedes or removes its records of `except`:
-    /// a durable copy of each other page's record, then its unlink. For
-    /// those pages a representation stutter (§2a rule 3).
+    /// L2 (RENAME-COST): the vehicles that retire live operation vehicle `op`
+    /// once a removal ends its records of `except`: a durable copy of each
+    /// other page's record, then its unlink. For those pages a representation
+    /// stutter (§2a rule 3).
     pub(super) fn absorb(&self, op: &str, except: &BTreeSet<PageKey>) -> VecDeque<Vehicle> {
-        // A rename's record stands while it owes a save; after that only the
-        // texts still at risk need a copy, never its removals.
-        let live = &self.live_ops[op];
-        if live.moves && !live.owed.is_empty() {
-            return VecDeque::new();
-        }
+        // It owes no save, so only the texts still at risk need a copy, never
+        // its removals.
         let needed = |r: &Record| {
-            !live.moves || r.bytes.is_some() && self.pages.get(&r.page).is_some_and(|p| p.risk)
+            let newest = self.durable.get(&r.page).is_some_and(|w| w.wseq == r.wseq);
+            newest && r.bytes.is_some() && self.pages.get(&r.page).is_some_and(|p| p.risk)
         };
         let records = self.drafts[op].iter();
         let records = records.filter(|r| !except.contains(&r.page) && needed(r));
@@ -455,7 +445,7 @@ impl<F: HostIo> Host<F> {
         if worker.remaining.is_empty() && !worker.tidied {
             worker.tidied = true;
             // Launch may find identical highest-sequence copies left by a
-            // crash during explosion. Retain one, so repeated crashes cannot
+            // crash while they were copied. Retain one, so repeated crashes cannot
             // accumulate recovery vehicles without bound.
             for key in &worker.pages {
                 let mut vehicles = self.page_vehicles(key);
@@ -538,20 +528,6 @@ impl<F: HostIo> Host<F> {
                     #[cfg(test)]
                     self.events
                         .extend(records.iter().cloned().map(Event::Draft));
-                    // L2 (RENAME-COST): an older operation vehicle naming a
-                    // page this one writes retires now, after copies of its
-                    // other pages' records.
-                    let written: BTreeSet<PageKey> =
-                        records.iter().map(|r| r.page.clone()).collect();
-                    let older: BTreeSet<String> = written
-                        .iter()
-                        .flat_map(|key| self.vehicles_of.get(key).into_iter().flatten())
-                        .filter(|name| name.starts_with("op-") && **name != worker.task.name)
-                        .cloned()
-                        .collect();
-                    for op in older {
-                        worker.remaining.extend(self.absorb(&op, &written));
-                    }
                     for record in &records {
                         worker.remaining.extend(
                             self.older_vehicles(&record.page, Some(record.wseq))
@@ -597,9 +573,6 @@ impl<F: HostIo> Host<F> {
             }
             Application::Refresh(_) => {
                 worker.recover_notice = false;
-                // The operation vehicle this refresh would have retired
-                // still holds the page's newest record (RENAME-COST L2).
-                worker.remaining.clear();
             }
             Application::Representation => {}
         }

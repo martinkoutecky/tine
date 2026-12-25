@@ -1,5 +1,5 @@
-//! What a start leaves of a cut-off rename, merge and rename with a page
-//! beneath it, for all that can have happened to their pages since: on real
+//! What a start leaves of a cut-off rename, merge, rename with a page beneath
+//! it and Git pull, for all that can have happened to their pages since: on real
 //! files with the starting process killed again and again, and in the file
 //! model with the power cut at every disk call of the first start and of the
 //! second.
@@ -13,7 +13,9 @@ const PARENT: &str = "- to [[C/x]]\n";
 const PARENT_OLD: &str = "- to [[A/x]]\n";
 const CHILD: &str = "- child\n";
 const CHANGED: &str = "- changed\n";
+const OTHER_NEW: &str = "- new\n";
 const OTHER: &str = "- other\n";
+const PULLED: &str = "- old\n- pulled\n";
 const KEYS: [&str; 5] = ["a.md", "b.md", "c.md", "d.md", "e.md"];
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -21,6 +23,8 @@ enum Shape {
     Rename,
     Merge,
     Nested,
+    /// Two new pages (c, d) and a changed one (a): no old page.
+    Pull,
 }
 use Shape::*;
 
@@ -31,7 +35,12 @@ impl Shape {
             Rename => (OLD, None, OLD),
             Merge => (OLD, Some(TARGET), MERGED),
             Nested => (PARENT_OLD, None, PARENT),
+            Pull => (OLD, None, OTHER_NEW),
         }
+    }
+
+    fn end(self, row: &Row) -> End {
+        *row.4.get(self as usize).unwrap_or(&Done)
     }
 
     fn before(self) -> Vec<(&'static str, &'static str)> {
@@ -44,6 +53,13 @@ impl Shape {
 
     fn operation(self) -> Vec<u8> {
         let (old, target, new) = self.texts();
+        if self == Pull {
+            return drafts::encode(&[
+                record("a.md", 1, old, Some(PULLED)),
+                record("c.md", 2, "", Some(new)),
+                record("d.md", 3, "", Some(CHILD)),
+            ]);
+        }
         let mut records = vec![
             record("c.md", 1, target.unwrap_or(""), Some(new)),
             record("a.md", 2, old, None),
@@ -173,7 +189,19 @@ fn expected(shape: Shape, row: &Row) -> (Pages, Pages) {
     }
     let (old, _, new) = shape.texts();
     let mut waits = Pages::new();
-    match row.4[shape as usize] {
+    if shape == Pull {
+        // Page by page: written where nobody else wrote, else it waits.
+        for (key, theirs, text) in [
+            ("a.md", row.2.is_some(), PULLED),
+            ("c.md", row.3 == Some(OTHER), new),
+            ("d.md", false, CHILD),
+        ] {
+            let kept = if theirs { &mut waits } else { &mut pages };
+            kept.insert(key.into(), text.into());
+        }
+        return (pages, waits);
+    }
+    match shape.end(row) {
         Done => {
             for (key, text) in [("a.md", old), ("d.md", CHILD)] {
                 if pages.get(key).is_some_and(|now| now == text) {
@@ -201,10 +229,12 @@ fn nothing_lost(shape: Shape, row: &Row, pages: &Pages, held: &Pages, trash: &[S
     let (old, _, new) = shape.texts();
     let anywhere = |text: &str| pages.values().chain(held.values()).any(|t| t == text);
     assert!(
-        anywhere(new) || anywhere(old),
+        anywhere(new) || shape != Pull && anywhere(old),
         "{shape:?} {row:?}: {pages:?} {held:?}"
     );
-    if row.2.is_none() {
+    if shape == Pull {
+        assert!(anywhere(PULLED) && anywhere(CHILD), "{row:?}: {held:?}");
+    } else if row.2.is_none() {
         assert!(anywhere(old) || trash.iter().any(|t| t == old), "{row:?}");
     }
     if row.2 == Some("") || row.2 == Some(CHANGED) {
@@ -263,7 +293,9 @@ fn check(shape: Shape, row: &Row, mut f: Fixture, case: &str) {
         assert_eq!(pages_of(&f), pages, "{case}");
         assert_eq!(held_of(&f.host), waits, "{case}");
         assert_eq!(asks(&f.host).len(), waits.len(), "{case}");
-        assert_eq!(records(&f), waits.len(), "{case}");
+        // Two texts that wait share the start's record, or have one each.
+        let (files, least) = (records(&f), waits.len().min(1));
+        assert!((least..=waits.len()).contains(&files), "{case}: {files}");
         nothing_lost(shape, row, &pages, &waits, &trashed(&f));
         f = start(f);
     }
@@ -271,7 +303,7 @@ fn check(shape: Shape, row: &Row, mut f: Fixture, case: &str) {
 
 #[test]
 fn every_change_before_the_start_ends_as_the_table_says() {
-    for shape in [Rename, Merge, Nested] {
+    for shape in [Rename, Merge, Nested, Pull] {
         for row in &TABLE {
             check(shape, row, start(left_on_disk(shape, row)), "no cut");
         }
@@ -282,7 +314,7 @@ fn every_change_before_the_start_ends_as_the_table_says() {
 /// one at a later start with the disk working again.
 #[test]
 fn a_start_on_a_full_or_read_only_disk_loses_no_text() {
-    for shape in [Rename, Merge, Nested] {
+    for shape in [Rename, Merge, Nested, Pull] {
         for row in &TABLE {
             for faults in [
                 vec![(Phase::PageTemp, 90)],
@@ -348,12 +380,67 @@ fn a_start_that_is_killed() {
     while host.worker.is_some() {
         host.advance_draft();
     }
+    if std::env::var_os("TINE_SETTLE_PULL").is_some() {
+        let text = super::text;
+        let effects = BTreeMap::from([
+            ("a.md".to_string(), (text(PULLED), text(OLD))),
+            ("c.md".to_string(), (text(OTHER_NEW), None)),
+            ("d.md".to_string(), (text(CHILD), None)),
+        ]);
+        assert_eq!(host.apply(&effects, &[]), Disposition::Pending);
+        while host.worker.is_some() {
+            host.advance_draft();
+        }
+    }
+    saves(&mut host);
+}
+
+/// Each page's file read, the page saved, and the records it leaves.
+fn saves<F: HostIo>(host: &mut Host<F>) {
+    let keys = host.pages.keys().cloned().collect::<Vec<_>>();
+    for key in &keys {
+        host.observe(key);
+        if host.start_save(key) == Disposition::Pending {
+            turns(host, |host| {
+                host.job.is_some() && host.advance_save() != Disposition::Disabled
+            });
+        }
+    }
+    // With the recovery folder out of order, records stay until the next start.
+    let down = host.fs.draft_status().unavailable.is_some();
+    for key in keys.iter().filter(|_| !down) {
+        if host.begin_draft_retiring(key) == Disposition::Pending {
+            turns(host, |host| {
+                host.worker.is_some() && host.advance_draft() != Disposition::Disabled
+            });
+        }
+    }
+}
+
+/// `step` until it has nothing more to do, which must come.
+fn turns<F: HostIo>(host: &mut Host<F>, step: impl Fn(&mut Host<F>) -> bool) {
+    for _ in 0..500 {
+        if !step(host) {
+            return;
+        }
+    }
+    let worker = host
+        .worker
+        .as_ref()
+        .map(|w| (&w.task, &w.effect, w.remaining.len()));
+    panic!("no end: job {}, worker {worker:?}", host.job.is_some());
 }
 
 /// The starting process killed at `CUTS[cut]`; whether it got there.
 fn killed(f: &Fixture, cut: usize) -> bool {
+    killed_in(f, cut, &[])
+}
+
+/// The same of a process that pulls once it has started.
+fn killed_in(f: &Fixture, cut: usize, pulling: &[(&str, &str)]) -> bool {
     let output = Command::new(tine_store::test_binary::own_test_binary())
         .args(["--exact", WORKER, "--nocapture"])
+        .envs(pulling.iter().copied())
         .env("TINE_SETTLE_ROOT", f.root.path())
         .env("TINE_SETTLE_CUT", cut.to_string())
         .output()
@@ -394,6 +481,54 @@ fn starts_killed_one_after_the_other_settle_a_nested_rename() {
     kills(Nested);
 }
 
+#[test]
+fn starts_killed_one_after_the_other_settle_a_pull() {
+    kills(Pull);
+}
+
+/// A pull killed at each of its writes, then starts killed at each of theirs:
+/// all of its pages, or none when its record had not reached the disk, and
+/// nothing left that would hold up the next pull.
+#[test]
+fn a_pull_killed_at_each_write_ends_with_all_of_its_pages() {
+    let (before, mut recorded) = (Pages::from([("a.md".into(), OLD.into())]), 0);
+    let whole = Pages::from(
+        [("a.md", PULLED), ("c.md", OTHER_NEW), ("d.md", CHILD)]
+            .map(|(key, text)| (key.into(), text.into())),
+    );
+    for cut in 0..CUTS.len() {
+        let f = Fixture::new();
+        fs::remove_file(f.graph.join("b.md")).unwrap();
+        fs::write(f.graph.join("a.md"), OLD).unwrap();
+        let died = killed_in(&f, cut, &[("TINE_SETTLE_PULL", "1")]);
+        let left = fs::read_dir(f.app.join("drafts-v2/test-graph")).unwrap();
+        let mut left = left.map(|file| file.unwrap().file_name());
+        let record = left.any(|name| name.to_string_lossy().ends_with(".draft"));
+        let started = record || pages_of(&f) != before;
+        recorded += usize::from(record);
+        for again in 0..CUTS.len() {
+            killed(&f, again);
+        }
+        let mut f = f;
+        for start_no in 1..=3 {
+            f = start(f);
+            assert!(run(&mut f, usize::MAX));
+            let case = format!("cut {cut} ({died}), start {start_no}");
+            assert_eq!(
+                pages_of(&f),
+                if started { &whole } else { &before }.clone(),
+                "{case}"
+            );
+            assert!(
+                held_of(&f.host).is_empty() && asks(&f.host).is_empty(),
+                "{case}"
+            );
+            assert_eq!(records(&f), 0, "{case}");
+        }
+    }
+    assert!(recorded >= 8, "{recorded}");
+}
+
 // The file model.
 
 fn left_in_model(shape: Shape, row: &Row) -> ModelFs {
@@ -423,14 +558,7 @@ fn started(mut fs: ModelFs, call: Option<usize>) -> (Host<ModelFs>, bool) {
         while host.worker.is_some() {
             host.advance_draft();
         }
-        for key in host.pages.keys().cloned().collect::<Vec<_>>() {
-            host.observe(&key);
-            if host.start_save(&key) == Disposition::Pending {
-                while host.job.is_some() {
-                    host.advance_save();
-                }
-            }
-        }
+        saves(&mut host);
         host.fs.planted.clear();
     }));
     (host, end.is_err())
@@ -514,30 +642,41 @@ fn the_power_cut_at_every_call_of_the_starts_settles_a_nested_rename() {
     power_cuts(Nested);
 }
 
+#[test]
+fn the_power_cut_at_every_call_of_the_starts_settles_a_pull() {
+    power_cuts(Pull);
+}
+
 /// A disk call that fails at the start, whichever it is, loses no text.
 #[test]
 fn a_failure_at_every_call_of_the_start_loses_no_text() {
-    for shape in [Rename, Merge, Nested] {
-        for row in &TABLE {
-            for call in 1.. {
-                let mut fs = left_in_model(shape, row);
-                fs.planted.insert(call, Planted::Failure);
-                let (host, died) = started(fs, None);
-                assert!(!died);
-                let reached = host.fs.calls.len() >= call;
-                let mut fs = host.fs.clone();
-                fs.crash();
-                let (last, _) = started(fs, None);
-                for host in [&host, &last] {
-                    let trash: Vec<_> = (host.fs.files.iter())
-                        .filter(|(key, _)| key.starts_with("trash/"))
-                        .map(|(_, bytes)| String::from_utf8_lossy(bytes).into_owned())
-                        .collect();
-                    nothing_lost(shape, row, &model_pages(&host.fs), &held_of(host), &trash);
-                }
-                if !reached {
-                    break;
-                }
+    std::thread::scope(|threads| {
+        for shape in [Rename, Merge, Nested, Pull] {
+            threads.spawn(move || failures(shape));
+        }
+    });
+}
+
+fn failures(shape: Shape) {
+    for row in &TABLE {
+        for call in 1.. {
+            let mut fs = left_in_model(shape, row);
+            fs.planted.insert(call, Planted::Failure);
+            let (host, died) = started(fs, None);
+            assert!(!died);
+            let reached = host.fs.calls.len() >= call;
+            let mut fs = host.fs.clone();
+            fs.crash();
+            let (last, _) = started(fs, None);
+            for host in [&host, &last] {
+                let trash: Vec<_> = (host.fs.files.iter())
+                    .filter(|(key, _)| key.starts_with("trash/"))
+                    .map(|(_, bytes)| String::from_utf8_lossy(bytes).into_owned())
+                    .collect();
+                nothing_lost(shape, row, &model_pages(&host.fs), &held_of(host), &trash);
+            }
+            if !reached {
+                break;
             }
         }
     }
@@ -551,10 +690,15 @@ fn a_failure_at_every_call_of_the_start_loses_no_text() {
 #[test]
 fn a_page_written_at_any_call_of_the_start_is_not_replaced() {
     const THEIRS: &str = "- written during the start\n";
-    for shape in [Rename, Merge, Nested] {
+    for shape in [Rename, Merge, Nested, Pull] {
         for row in &TABLE {
             let calls = started(left_in_model(shape, row), None).0.fs.calls;
-            let written = calls.iter().position(|call| *call == Phase::PageRename);
+            // The new page's own write: a pull's changed page is saved first.
+            let first = usize::from(shape == Pull && row.2.is_none());
+            let mut renames = (0..)
+                .zip(&calls)
+                .filter(|(_, call)| **call == Phase::PageRename);
+            let written = renames.nth(first).map(|(n, _)| n);
             for key in KEYS {
                 for call in 1.. {
                     let mut fs = left_in_model(shape, row);
@@ -572,10 +716,10 @@ fn a_page_written_at_any_call_of_the_start_is_not_replaced() {
                     };
                     let case = format!("{shape:?}, {}, {key} at {call}: {pages:?}", row.0);
                     let theirs = pages.get(key).is_some_and(|text| text == THEIRS);
-                    let removed = ["a.md", "d.md"].contains(&key) && trash(THEIRS);
+                    let removed = shape != Pull && ["a.md", "d.md"].contains(&key) && trash(THEIRS);
                     assert!(theirs || removed, "{case}");
-                    let ours = row.1 || written.is_some_and(|n| call > n + 1);
-                    let stands = row.4[shape as usize] == Stands;
+                    let ours = row.1 || written.is_some_and(|n: usize| call > n + 1);
+                    let stands = shape.end(row) == Stands;
                     if key == "c.md" && ours || key == "a.md" && stands {
                         continue;
                     }

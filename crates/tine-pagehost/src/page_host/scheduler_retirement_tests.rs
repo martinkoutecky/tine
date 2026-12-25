@@ -13,7 +13,7 @@ pub(super) fn published_group(profile: &str) -> Driver {
     d
 }
 
-fn publish(d: &mut Driver, p: usize) {
+pub(super) fn publish(d: &mut Driver, p: usize) {
     let flush = if d.host.pages[&key(p)].buf.is_none() {
         "flushDel"
     } else {
@@ -51,6 +51,13 @@ fn whole_retirement_preserves_unpublished_siblings() {
         assert_eq!(
             d.host.live_ops.values().next().unwrap().owed,
             BTreeSet::from([key(0), key(1)])
+        );
+        assert_eq!(d.host.begin_draft_retiring(&key(2)), Disposition::Waiting);
+        // Page 1's text waits for the user, and nothing is owed.
+        publish(&mut d, 0);
+        run(
+            &mut d,
+            &[("extWriteD", json!([1, 1, true])), ("observe", json!([1]))],
         );
         d.draft_retiring(2);
         assert_eq!(

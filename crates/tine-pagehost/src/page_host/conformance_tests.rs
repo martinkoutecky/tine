@@ -549,10 +549,10 @@ fn all_s3_scenarios_in_four_profiles() {
     assert_eq!(published, expected);
     let expected = ["base", "R1", "weak", "all"].map(|p| format!("{p}/qOldDraftAfterStaleCrash"));
     assert_eq!(older, expected);
-    assert_eq!(comparisons, 944);
+    assert_eq!(comparisons, 988);
     assert_eq!(
         (actions, barriers, twins, occupied, queued, effective),
-        (9868, 13650, 4, 0, 0, 8)
+        (10552, 14470, 4, 0, 0, 8)
     );
     eprintln!("host scenarios: {comparisons} outcomes / {actions} actions / {barriers} barriers / {twins} twin saveFail / {occupied} occupied stutters / {queued} queued stutters / {effective} effective renames");
 }
@@ -598,7 +598,7 @@ pub(super) fn vehicle_scenarios_through_host<F: ConformanceIo>() -> BTreeSet<Str
             comparisons += 1;
         }
     }
-    assert_eq!(comparisons, 60);
+    assert_eq!(comparisons, 64);
     assert!(
         mismatches.is_empty(),
         "{} host divergences\n{}",
@@ -891,7 +891,7 @@ fn ratchet(r: &Replayed, expected: &str) {
 fn committed_itf_traces_through_host() {
     let fixture: Value =
         serde_json::from_str(include_str!("../../tests/fixtures/s2/traces.json")).unwrap();
-    ratchet(&replay(&fixture, None), "Replayed { traces: 32, scripted: 1280, actions: 1299, barriers: 2222, twins: 1, occupied: 0, queued: 5, effective: 0, save_kinds: 0, stutters: {\"publish/check\": 24, \"refusal-continuation/check\": 2, \"refusal-continuation/dirSync\": 1, \"refusal-continuation/draftSync\": 2, \"refusal-continuation/flush\": 1, \"refusal-continuation/flushDel\": 1, \"refusal-continuation/observe\": 2, \"refusal-continuation/rename\": 1, \"refusal-continuation/wRecv\": 1, \"refusal-continuation/wResolve\": 1, \"twin-suffix/dirSync\": 1}, truncated: [], unreplayed: 0 }");
+    ratchet(&replay(&fixture, None), "Replayed { traces: 32, scripted: 1280, actions: 1298, barriers: 1884, twins: 1, occupied: 0, queued: 3, effective: 0, save_kinds: 0, stutters: {\"publish/check\": 26, \"refusal-continuation/check\": 1, \"refusal-continuation/deliverUp\": 1, \"refusal-continuation/dirSync\": 1, \"refusal-continuation/draftSync\": 2, \"refusal-continuation/flush\": 1, \"refusal-continuation/rename\": 1, \"refusal-continuation/wEdit\": 2, \"refusal-continuation/wOpTo\": 1, \"refusal-continuation/wRecv\": 4, \"refusal-continuation/wResolve\": 2, \"twin-continuation/draftSync\": 1, \"twin-suffix/dirSync\": 1}, truncated: [], unreplayed: 0 }");
 }
 
 fn frozen_twin_then_delete() -> Value {
@@ -1039,7 +1039,7 @@ fn generated_itf_traces_through_host() {
 fn committed_witnesses_through_host() {
     let fixture: Value =
         serde_json::from_str(include_str!("../../tests/fixtures/s2/witnesses.json")).unwrap();
-    ratchet(&replay(&fixture, None), "Replayed { traces: 45, scripted: 8509, actions: 8531, barriers: 10730, twins: 0, occupied: 0, queued: 0, effective: 0, save_kinds: 0, stutters: {\"publish/check\": 24}, truncated: [\"truncated/publish@6:R1/save-phases-and-r1-race\"], unreplayed: 2 }");
+    ratchet(&replay(&fixture, None), "Replayed { traces: 45, scripted: 8509, actions: 8531, barriers: 10716, twins: 0, occupied: 0, queued: 0, effective: 0, save_kinds: 0, stutters: {\"publish/check\": 24}, truncated: [\"truncated/publish@6:R1/save-phases-and-r1-race\"], unreplayed: 2 }");
 }
 
 #[test]
@@ -1052,5 +1052,5 @@ fn short_witnesses_through_host() {
         .as_array_mut()
         .unwrap()
         .retain(|trace| trace["states"].as_array().unwrap().len() <= 100);
-    ratchet(&replay(&fixture, None), "Replayed { traces: 42, scripted: 500, actions: 522, barriers: 719, twins: 0, occupied: 0, queued: 0, effective: 0, save_kinds: 0, stutters: {\"publish/check\": 24}, truncated: [\"truncated/publish@6:R1/save-phases-and-r1-race\"], unreplayed: 2 }");
+    ratchet(&replay(&fixture, None), "Replayed { traces: 42, scripted: 500, actions: 522, barriers: 705, twins: 0, occupied: 0, queued: 0, effective: 0, save_kinds: 0, stutters: {\"publish/check\": 24}, truncated: [\"truncated/publish@6:R1/save-phases-and-r1-race\"], unreplayed: 2 }");
 }

@@ -51,7 +51,8 @@ impl Driver {
                     let page = &self.oracle.state()["s"]["pages"][index(k)];
                     page["risk"] == true
                         && page["conflict"] == false
-                        && page["ver"] == self.version(**v)
+                        && (page["ver"] == self.version(**v)
+                            || page["base"] == ABSENT && page["buf"] != ABSENT)
                 })
                 .map(|(k, _)| k.clone())
                 .collect();
@@ -97,29 +98,10 @@ impl Driver {
                 if let Some(pages) = retired {
                     assert_eq!(name, "draftSync");
                     let terminal = self.abstract_state();
-                    // This terminal is atomic physically. Its virtual cuts
-                    // remove exactly one record at a time; all other fields
-                    // already have their observed terminal values. Check each
-                    // against an enabled model step, including its ghosts.
-                    if terminal["ops"] != self.observed["s"]["ops"] {
-                        // A rename's records leave together, in one step.
-                        let page = json!(index(pages.iter().next().unwrap()));
-                        self.finish_projection("draftSync", &[page], terminal);
-                        return;
-                    }
-                    let mut projected = terminal.clone();
-                    projected["drafts"] = self.observed["s"]["drafts"].clone();
-                    for page in pages {
-                        let p = index(&page);
-                        assert_eq!(self.oracle.state()["s"]["pages"][p]["risk"], false);
-                        projected["drafts"][p] = terminal["drafts"][p].clone();
-                        self.finish_projection("draftSync", &[json!(p)], projected.clone());
-                    }
-                    assert_eq!(
-                        projected, terminal,
-                        "whole retirement changed only its records"
-                    );
-                    self.compare("whole retirement physical terminal");
+                    // An operation's records leave together, in one step.
+                    assert_ne!(terminal["ops"], self.observed["s"]["ops"]);
+                    let page = json!(index(pages.iter().next().unwrap()));
+                    self.finish_projection("draftSync", &[page], terminal);
                 } else {
                     self.finish(&name, &args);
                 }
@@ -127,9 +109,6 @@ impl Driver {
                 stutter(self, "failed fresh install stutters");
             }
         } else {
-            if self.effect.is_none() {
-                self.earlier_operation_left();
-            }
             stutter(self, "physical draft barrier");
         }
     }
@@ -520,7 +499,7 @@ fn restart_redoes_custody_before_marker_retires_and_before_recreation() {
         d.host.fs.calls.clear();
         run(&mut d, &[("launch", json!([]))]);
         let launch = d.host.fs.calls.clone();
-        // Launch explodes the deletion's surviving operation vehicle.
+        // The start keeps the deletion in an operation vehicle of its own.
         d.settle();
         assert_eq!(
             launch[..2],
@@ -570,7 +549,7 @@ fn failing_custody_fails_saves_until_the_three_failure_escape() {
     d.fault(false, false);
     d.host.fs.inject(Phase::TrashSync, [Fault::Before]);
     run(&mut d, &[("launch", json!([]))]);
-    // Launch explodes the deletion's surviving operation vehicle.
+    // The start keeps the deletion in an operation vehicle of its own.
     d.settle();
     run(&mut d, &[("observe", json!([0]))]);
     d.settle();
@@ -973,13 +952,22 @@ fn one_post_unlink_sync_failure_completes_cleanup_retirement_removal_and_op_reti
                 );
             }
             _ => {
-                // RENAME-COST L2: a refresh that supersedes the operation
-                // vehicle's record retires the vehicle.
+                // RENAME-COST L2: a removal retires its page's operation
+                // vehicle too.
                 assert!(d.step("opDelete", &[json!(0)]));
                 d.settle();
                 run(&mut d, &[("wRecv", json!([0]))]);
                 edit(&mut d, 0, 2);
-                assert!(d.step("draftSync", &[json!(0)]));
+                risk_draft(&mut d, 0);
+                run(
+                    &mut d,
+                    &[
+                        ("wDiscard", json!([0])),
+                        ("deliverUp", json!([true])),
+                        ("wRecv", json!([0])),
+                        ("draftSync", json!([0])),
+                    ],
+                );
                 for _ in 0..80 {
                     let w = d.host.worker.as_ref().unwrap();
                     if w.task.name.starts_with("op-") {
@@ -1283,8 +1271,7 @@ fn r1_every_constituent_cut_of_a_deletion_refines_the_oracle() {
 #[test]
 fn a_crash_during_a_removal_copy_leaves_the_removal_unapplied() {
     let mut d = Driver::stepped("base");
-    // The removal-copy protocol operates on an unpaired vehicle. An
-    // unresolved pair keeps its original vehicle intact.
+    // Nothing is owed, and page 1's text waits: it needs its own copy.
     run(
         &mut d,
         &[(
@@ -1298,14 +1285,16 @@ fn a_crash_during_a_removal_copy_leaves_the_removal_unapplied() {
         )],
     );
     d.settle();
-    assert!(d.attempt("flush", &[json!(2)]));
-    while d.host.job.as_ref().unwrap().phase == SavePhase::Temp {
-        assert!(d.attempt("check", &[]));
-    }
-    assert!(d.attempt("check", &[]));
-    assert!(d.attempt("rename", &[]));
-    assert!(d.attempt("dirSync", &[json!(true)]));
-    run(&mut d, &[("draftSync", json!([2]))]);
+    retirement::publish(&mut d, 2);
+    retirement::publish(&mut d, 0);
+    run(
+        &mut d,
+        &[
+            ("extWriteD", json!([1, 1, true])),
+            ("observe", json!([1])),
+            ("draftSync", json!([2])),
+        ],
+    );
     for _ in 0..3 {
         d.tick_draft();
     }
@@ -1313,6 +1302,6 @@ fn a_crash_during_a_removal_copy_leaves_the_removal_unapplied() {
     d.fault(true, false);
     run(&mut d, &[("launch", json!([]))]);
     d.settle();
-    run(&mut d, &[("draftSync", json!([0]))]);
-    d.settle();
+    // Page 2's record is still there.
+    assert!(d.host.logical_drafts().contains_key(&key(2)));
 }

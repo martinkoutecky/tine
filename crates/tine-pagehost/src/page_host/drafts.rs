@@ -14,6 +14,13 @@ pub(super) struct Record {
     pub bytes: Text,
 }
 
+impl Record {
+    /// A text for a page that had no file.
+    pub fn makes_page(&self) -> bool {
+        self.base == Base::Known(None) && self.bytes.is_some()
+    }
+}
+
 /// A4 trash custody marker: the exact page key and payload basename.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(super) struct Marker {
@@ -233,6 +240,8 @@ pub(super) struct Scan {
     pub max_wseq: u64,
     /// Paired operation drafts' pairs, by vehicle name (a subset of `files`).
     pub pairs: BTreeMap<String, Pairs>,
+    /// The pages an operation made without an old page.
+    pub made: BTreeSet<String>,
     /// Old decision files: each ends its operation, by vehicle name.
     pub decisions: BTreeMap<String, String>,
 }
@@ -323,6 +332,16 @@ pub(super) fn scan(files: Vec<(String, Vec<u8>)>) -> Scan {
         result.decisions.insert(name, vehicle);
     }
     result.logical = logical(result.files.values());
+    for (name, records) in result
+        .files
+        .iter()
+        .filter(|(name, _)| name.starts_with("op-"))
+    {
+        let pairs = result.pairs.get(name).map_or(&[][..], Vec::as_slice);
+        let moved = |n: usize| pairs.iter().any(|&(new, _)| new as usize == n);
+        let made = (records.iter().enumerate()).filter(|(n, r)| r.makes_page() && !moved(*n));
+        result.made.extend(made.map(|(_, r)| r.page.clone()));
+    }
     result
 }
 

@@ -273,18 +273,6 @@ fn applied_delete(p: &mut Timed) {
     assert!(p.host.worker.is_none());
 }
 
-/// A crash leaves an applied deletion's operation vehicle; launch explodes
-/// it, a representation worker over a.md. Polled to its first copy.
-fn launch_exploding(p: &mut Timed) {
-    applied_delete(p);
-    p.with_host(|h| {
-        h.stop();
-        h.fs.crash();
-        assert_eq!(h.launch(), Disposition::Pending);
-    });
-    assert!(p.host.worker.as_ref().unwrap().retry_copy);
-}
-
 /// The applied group operation's three records (a.md's deletion, c.md
 /// taking its text, b.md a referrer): a rename's paired operation draft, or
 /// the same records with no move (the unpaired, legacy body).
@@ -315,20 +303,25 @@ fn group(p: &mut Timed, paired: bool) {
     assert!(p.host.worker.is_none(), "L1: no explosion");
 }
 
-/// RENAME-COST L2: an applied unpaired group operation whose page b.md is
-/// edited: the refresh retires the operation vehicle after durable copies
-/// of a's and c's records. Polled to the first copy, a representation phase
-/// of the refresh's effect on b.md.
+/// RENAME-COST L2: an applied unpaired group operation that owes nothing (a
+/// and c wait for the user) once b.md is saved: b's removal retires the
+/// operation vehicle after a durable copy of c's text. Polled to that copy, a
+/// representation phase of the removal's effect on b.md.
 fn absorbing(p: &mut Timed) {
     group(p, false);
-    p.with_host(|h| edit(h, "b.md", "edited b"));
+    p.with_host(|h| {
+        for page in ["a.md", "c.md"] {
+            h.fs.external(page, text("theirs"), true);
+            h.observe(page);
+        }
+    });
     for _ in 0..16 {
         if p.host.worker.as_ref().is_some_and(|w| w.retry_copy) {
             return;
         }
         poll(p);
     }
-    panic!("the refresh never reached its copies");
+    panic!("the removal never reached its copies");
 }
 
 /// The paired case: a rename's operation draft is immutable, so b.md's
@@ -538,13 +531,15 @@ fn review_f5_operation_loaded_page_retires_after_publication_and_draft_removal()
 fn review_f3_every_retained_effect_uses_backoff_and_missing_sync_only() {
     for effect in ["cleanup", "representation", "retirement", "op-retirement"] {
         let mut p = timed();
+        // A copy's failure is its refreshed page's.
+        let page = ["a.md", "b.md"][usize::from(effect == "representation")];
         let phase = if effect == "representation" {
             Phase::DraftTemp
         } else {
             Phase::DraftSync
         };
         match effect {
-            "representation" => launch_exploding(&mut p),
+            "representation" => absorbing(&mut p),
             "op-retirement" => {
                 // RENAME-COST L1: retired whole once its page publishes.
                 applied_delete(&mut p);
@@ -644,7 +639,7 @@ fn review_f3_every_retained_effect_uses_backoff_and_missing_sync_only() {
             time(&p, due);
             poll(&mut p);
         }
-        assert!(p.notice("a.md").draft_error);
+        assert!(p.notice(page).draft_error);
         if effect != "representation" {
             assert_eq!(
                 p.host
@@ -664,7 +659,7 @@ fn review_f3_every_retained_effect_uses_backoff_and_missing_sync_only() {
         pump(&mut p);
         assert!(p.host.worker.is_none(), "{effect} recovers");
         assert!(
-            !p.notice("a.md").draft_error,
+            !p.notice(page).draft_error,
             "{effect} clears only after recovery"
         );
         assert!(!p.host.allocator_busy());
@@ -1482,7 +1477,7 @@ fn r2_unknown_custody_is_retried_on_the_backoff_until_listed() {
     h.stop();
     h.fs.crash();
     h.fs.inject(Phase::CustodyList, [Fault::Before; 3]);
-    // Pending: launch explodes the deletion's surviving operation vehicle.
+    // The deletion's operation vehicle survives, as the start's own record.
     assert!(matches!(
         h.launch(),
         Disposition::Applied | Disposition::Pending
@@ -2013,70 +2008,40 @@ fn rename_cost_removal_copy_failure_keeps_the_sibling_through_progress() {
 }
 
 /// REVIEW-rename-cost F1: a page of a rename whose save keeps failing must
-/// not keep its published siblings' records in the operation file through a
-/// stop. The stop drafts the failing page (its exact record) and explodes the
-/// operation file, as before RENAME-COST (`a_switch_drafts_a_page_only_after_its_save_fails`),
-/// so a close, switch or exit completes instead of waiting forever.
+/// not hold up a stop. The failing page keeps its exact record and the
+/// operation file stays as it is, so a close, switch or exit completes instead of waiting forever.
 #[test]
 fn rename_cost_a_failing_operation_page_does_not_block_a_stop() {
-    // The paired case: the stop completes too, and the operation draft,
-    // which still owes a's removal, stays whole for the next launch (c's
-    // published record with it); b's record is its exact draft.
-    let mut h = super::lazy_operation_group();
-    saved(&mut h, "c.md");
-    let mut p = Progress::new(h, ManualClock(Cell::new(0)));
-    p.host.fs.inject(Phase::PageTemp, [Fault::Before; 200]);
-    pump(&mut p);
-    assert!(p.host.pages["b.md"].risk && !p.host.pages["b.md"].conflict);
-    assert!(p.host.op_waits("c.md"));
-    begin_stop(&mut p, false);
-    for n in 1..=20 {
-        time(&p, n * 60_000);
+    // The stop completes, and the operation draft stays whole for the next
+    // start (c's published record with it), with or without a moved page;
+    // b's record is its exact draft.
+    for mut h in [super::lazy_operation_group(), super::lazy_unpaired_group()] {
+        saved(&mut h, "c.md");
+        let mut p = Progress::new(h, ManualClock(Cell::new(0)));
+        p.host.fs.inject(Phase::PageTemp, [Fault::Before; 200]);
         pump(&mut p);
+        assert!(p.host.pages["b.md"].risk && !p.host.pages["b.md"].conflict);
+        assert!(p.host.op_waits("c.md"));
+        begin_stop(&mut p, false);
+        for n in 1..=20 {
+            time(&p, n * 60_000);
+            pump(&mut p);
+        }
+        assert_eq!(state(&p), StopState::Ready);
+        let scan = drafts::scan(p.host.fs.draft_files(true));
+        assert_eq!(scan.files.len(), 1, "the operation draft, whole");
+        assert!(scan.logical.contains_key("c.md") && scan.logical.contains_key("a.md"));
+        let (b, record) = (&p.host.pages["b.md"], &scan.logical["b.md"]);
+        assert_eq!(
+            (&record.bytes, &record.base, record.version),
+            (&b.buf, &b.base, b.version),
+            "the failing page keeps its exact draft"
+        );
     }
-    assert_eq!(state(&p), StopState::Ready);
-    let scan = drafts::scan(p.host.fs.draft_files(true));
-    assert_eq!(scan.files.len(), 1, "the paired operation draft, whole");
-    assert!(scan.logical.contains_key("c.md") && scan.logical.contains_key("a.md"));
-    let (b, record) = (&p.host.pages["b.md"], &scan.logical["b.md"]);
-    assert_eq!(
-        (&record.bytes, &record.base, record.version),
-        (&b.buf, &b.base, b.version),
-        "the failing page keeps its exact draft"
-    );
-
-    // The unpaired operation (the legacy body).
-    let mut h = super::lazy_unpaired_group();
-    saved(&mut h, "c.md");
-    let mut p = Progress::new(h, ManualClock(Cell::new(0)));
-    p.host.fs.inject(Phase::PageTemp, [Fault::Before; 200]);
-    pump(&mut p);
-    assert!(p.host.pages["b.md"].risk && !p.host.pages["b.md"].conflict);
-    assert!(
-        p.host.op_waits("c.md"),
-        "precondition: c's record waits for b"
-    );
-    begin_stop(&mut p, false);
-    for n in 1..=20 {
-        time(&p, n * 60_000);
-        pump(&mut p);
-    }
-    assert_eq!(state(&p), StopState::Ready);
-    let logical = drafts::scan(p.host.fs.draft_files(true)).logical;
-    assert!(
-        !logical.contains_key("c.md"),
-        "the published page's record is gone"
-    );
-    let (b, record) = (&p.host.pages["b.md"], &logical["b.md"]);
-    assert_eq!(
-        (&record.bytes, &record.base, record.version),
-        (&b.buf, &b.base, b.version),
-        "the failing page keeps its exact draft"
-    );
 }
 
 /// REVIEW-rename-cost R3-1: a stop runs its save-first saves before it
-/// explodes an operation vehicle (§6 step 3). With every owed referrer
+/// writes any draft (§6 step 3). With every owed referrer
 /// saving, the operation file retires whole: no draft copy is written.
 #[test]
 fn rename_cost_a_stop_saves_owed_referrers_before_any_draft() {

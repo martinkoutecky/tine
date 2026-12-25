@@ -198,8 +198,9 @@ pub(super) fn draft_sync(x: &State, p: usize) -> Option<State> {
     if e.bytes != NONE {
         g.wrote[p].insert((e.bytes, e.ver));
         g.promise[p] = ack(&g.promise[p], e.bytes, e.ver, false, 0);
+    } else {
+        retire(x, &mut s, p);
     }
-    retire(&mut s, p);
     for q in 0..s.drafts.len() {
         // A removal that leaves with its operation's record promises nothing.
         if x.s.drafts[q].bytes == ABSENT && s.drafts[q].bytes == NONE && !g.promise[q].saved {

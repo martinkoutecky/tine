@@ -1310,7 +1310,7 @@ fn syncs() -> u64 {
 
 thread_local! {
     /// File syncs `relaunch` saw up to the end of `launch`, before it drains
-    /// the representation worker (an operation vehicle's explosion).
+    /// the representation worker (superseded page drafts).
     static LAUNCH_SYNCS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
@@ -1464,8 +1464,8 @@ fn launch_redoes_ancestor_custody_before_retiring_the_marker() {
         let synced = relaunch(&mut f);
         assert_eq!(
             LAUNCH_SYNCS.with(std::cell::Cell::get),
-            0,
-            "launch syncs no payload data"
+            1,
+            "launch syncs its own record and no payload data"
         );
         #[cfg(feature = "test-faults")]
         {
@@ -1703,6 +1703,11 @@ fn collision_after_launch_rewrites_no_draft_and_leaves_no_unused_marker() {
     f.drain();
     f.restart();
     let drafts = f.host.fs.draft_files(true);
+    let text = |f: &mut Fixture| {
+        let record = drafts::scan(f.host.fs.draft_files(true)).logical["a.md"].clone();
+        (record.bytes, record.base)
+    };
+    let unsaved = text(&mut f);
     assert_eq!(f.host.start_save("a.md"), Disposition::Pending);
     f.host.advance_save(); // guard
     f.host.advance_save(); // marker
@@ -1717,8 +1722,9 @@ fn collision_after_launch_rewrites_no_draft_and_leaves_no_unused_marker() {
     assert_eq!(f.host.job.as_ref().unwrap().phase, SavePhase::Marker);
     assert_eq!(markers(&mut f), 0, "unused marker retired");
     assert_eq!(fs::read(f.graph.join("a.md")).unwrap(), b"A");
-    f.restart(); // a crash between the collision and the retry
     assert_eq!(f.host.fs.draft_files(true), drafts);
+    f.restart(); // a crash between the collision and the retry
+    assert_eq!(text(&mut f), unsaved);
     assert_eq!(f.save("a.md"), Outcome::Published);
     assert_eq!(fs::read(&foreign).unwrap(), b"foreign");
     assert!(trash_holds(&f, b"A"));
@@ -2010,7 +2016,8 @@ fn k_page_operation_keeps_independent_deletion_custody_after_restart() {
     assert_eq!(markers(&mut f), 2);
     reset_syncs();
     relaunch(&mut f);
-    assert_eq!(syncs(), 0, "launch custody syncs no payload data (RO3 (a))");
+    // The one file sync is the start's own record of the texts still to save.
+    assert_eq!(syncs(), 1, "launch custody syncs no payload data (RO3 (a))");
     assert_eq!(markers(&mut f), 0);
     for page in ["a.md", "b.md"] {
         assert_eq!(f.host.observe(page), Disposition::Applied);
@@ -2333,10 +2340,10 @@ fn process_restart_selects_newest_draft_preserves_corruption_and_ignores_v1() {
     assert!(f.root.path().exists());
 }
 
-/// The unpaired operation (no move, the legacy body) is exploded at
-/// launch into page drafts, every record kept.
+/// An operation without a move keeps its record whole over any number of
+/// starts, until its pages are saved.
 #[test]
-fn real_operation_install_explosion_and_restart_keep_all_records() {
+fn real_operation_install_and_restarts_keep_all_records() {
     let mut f = Fixture::new();
     fs::write(f.graph.join("b.md"), b"- [[A]]\n").unwrap();
     let bytes = |b: &[u8]| Some(Arc::from(b));
@@ -2353,21 +2360,23 @@ fn real_operation_install_explosion_and_restart_keep_all_records() {
         f.host.advance_draft();
     }
     assert_eq!(f.host.start_save("c.md"), Disposition::Waiting);
-    f.restart(); // durable-but-unapplied op recovered from real files
-    assert_eq!(f.host.pages["c.md"].buf.as_deref(), Some(b"A".as_slice()));
-    assert_eq!(f.host.pages["a.md"].buf, None);
-    assert_eq!(
-        f.host.pages["b.md"].buf.as_deref(),
-        Some(b"- [[C]]\n".as_slice())
-    );
-    let files = f.host.fs.draft_files(true);
-    assert_eq!(files.len(), 3);
-    assert!(files.iter().all(|(name, _)| name.starts_with("p-")));
+    for _ in 0..3 {
+        f.restart(); // durable-but-unapplied op recovered from real files
+        assert_eq!(f.host.pages["c.md"].buf.as_deref(), Some(b"A".as_slice()));
+        assert_eq!(f.host.pages["a.md"].buf, None);
+        assert_eq!(
+            f.host.pages["b.md"].buf.as_deref(),
+            Some(b"- [[C]]\n".as_slice())
+        );
+        let files = f.host.fs.draft_files(true);
+        assert_eq!(files.len(), 1, "the operation's record stays whole");
+        assert_eq!(drafts::scan(files).logical.len(), 3);
+    }
     assert_eq!(f.save("b.md"), Outcome::Published);
-    // A page without a file waits for the user.
+    // The page the operation makes is written: its place is still empty.
     f.host.observe("c.md");
-    assert!(f.host.pages["c.md"].conflict);
-    assert_eq!(f.host.start_save("c.md"), Disposition::Disabled);
+    assert_eq!(f.save("c.md"), Outcome::Published);
+    assert_eq!(fs::read(f.graph.join("c.md")).unwrap(), b"A");
 }
 
 /// A rename's: launch settles it from its one draft, and only the link
@@ -2484,7 +2493,7 @@ fn r2_listing_failure_opens_the_graph_until_a_retry_settles_the_debt() {
         .fs
         .faults
         .insert(Phase::CustodyList, [io::ErrorKind::Other; 2].into());
-    // Pending: launch explodes the deletion's surviving operation vehicle.
+    // The deletion's operation vehicle survives, as the start's own record.
     assert!(matches!(
         f.host.launch(),
         Disposition::Applied | Disposition::Pending
@@ -2530,7 +2539,8 @@ fn r2_retirement_errors_do_not_turn_into_history() {
     let Fixture { root, host, .. } = f;
     let clock = super::native_cost::ManualClock(std::cell::Cell::new(0));
     let mut p = super::progress::Progress::new(host, clock);
-    for now in (0..=1000).step_by(100) {
+    // The four deletions' records leave first, one step at a time.
+    for now in (0..=2000).step_by(100) {
         p.clock.0.set(now);
         p.poll();
     }
@@ -3048,8 +3058,8 @@ fn review_p1_m2_published_page_cannot_finish_with_known_unsynced_vehicle() {
 }
 
 /// R2: an operation vehicle names several pages, and each is debt until
-/// the census syncs, whichever of them was saved; Retry explodes the
-/// vehicle and each clean page's copy then retires.
+/// the census syncs, whichever of them was saved; after Retry the vehicle
+/// retires whole.
 #[test]
 fn review_p1_m2_an_operation_vehicle_keeps_each_page_it_names_as_debt() {
     let mut f = Fixture::new();
@@ -3072,11 +3082,9 @@ fn review_p1_m2_an_operation_vehicle_keeps_each_page_it_names_as_debt() {
     f.host.switch_abort();
     assert!(f.host.drafts_retry().is_ok());
     f.drain();
-    for page in ["a.md", "b.md"] {
-        assert_eq!(f.host.begin_draft(page), Disposition::Pending);
-        f.drain();
-    }
-    assert!(draft_dir(&f).is_empty(), "every copy retired");
+    assert_eq!(f.host.begin_draft_retiring("a.md"), Disposition::Pending);
+    f.drain();
+    assert!(draft_dir(&f).is_empty(), "the record left whole");
     let last = f.host.last_admitted;
     assert_eq!(f.host.switch_ready(last), Disposition::Applied);
     assert!(f.host.can_switch());

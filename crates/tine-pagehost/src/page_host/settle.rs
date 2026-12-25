@@ -1,17 +1,19 @@
-//! What a start does with a rename or merge a crash cut off. While Tine runs
-//! the writing order is new pages, links, old pages. So a start asks one
-//! question, once, before anything else touches a page: does every new page
-//! hold its text, or is its place as the operation found it? Then they are
-//! written and the rest that is unchanged is finished; else nothing more is
-//! done and the old pages and their links stand. Either way the operation's
-//! record goes.
+//! What a start does with an operation a crash cut off. It asks one question
+//! of a new page, before anything else touches it: does its file hold its
+//! text, or is its place as the operation found it (`may_write`)? A page
+//! without an old one is asked for itself: it is saved, or its text waits for
+//! the user. A rename or merge goes whole or not at all, since its old pages
+//! go: while Tine runs the writing order is new pages, links, old pages. Then
+//! the new pages are written and the rest that is unchanged is finished; else
+//! nothing more is done and the old pages and their links stand. Either way
+//! the rename is over.
 use super::*;
 
 /// The vehicles holding each page's newest record.
 type Newest<'a> = BTreeMap<&'a str, Vec<&'a str>>;
 
 impl<F: HostIo> Host<F> {
-    /// Settle each recorded operation, oldest first; the pages whose newest
+    /// Settle each recorded rename or merge, oldest first; the pages whose newest
     /// record has nothing more to do. Every other record is its page's
     /// unsaved text.
     pub(super) fn settle_operations(
@@ -54,7 +56,8 @@ impl<F: HostIo> Host<F> {
                 }
             }
             let ends = |key: &PageKey| moves.iter().any(|(n, o)| [&n.page, &o.page].contains(&key));
-            for link in records.iter().filter(|r| newest(r) && !ends(&r.page)) {
+            let links = |r: &&Record| newest(r) && !ends(&r.page) && !r.makes_page();
+            for link in records.iter().filter(links) {
                 if !go || self.unchanged(link, vehicles) == Ok(false) {
                     settled.insert(link.page.clone());
                 }
@@ -69,29 +72,52 @@ impl<F: HostIo> Host<F> {
         settled
     }
 
+    /// The base `record`'s page starts with. A text whose page has no file is
+    /// the user's (never written, or deleted elsewhere: a start cannot tell),
+    /// so it waits; but a page an operation made (`made`) is still to be
+    /// written while its place is as the operation found it.
+    pub(super) fn start_base(&mut self, record: &Record, vehicles: &Newest, made: bool) -> Base {
+        if record.makes_page() && !(made && self.may_write(record, vehicles)) {
+            return Base::Unknown;
+        }
+        self.recovered_base(&record.page, record, &vehicles[record.page.as_str()])
+    }
+
     /// The operations' records go: the texts still to save move to one plain
-    /// record of this launch, then the old vehicle leaves.
+    /// record of this launch, then the old vehicle leaves. A page still to be
+    /// made stays in its operation's, whatever was typed on it since.
     pub(super) fn drop_operations(
         &mut self,
         scan: &drafts::Scan,
         vehicles: &Newest,
         settled: &BTreeSet<PageKey>,
     ) {
-        for name in scan.pairs.keys() {
+        let ops = scan
+            .files
+            .iter()
+            .filter(|(name, _)| name.starts_with("op-"));
+        let mut ops: Vec<_> = ops.collect();
+        ops.sort_by_key(|(_, records)| records[0].wseq);
+        let mut moved = BTreeSet::new();
+        for (name, records) in ops {
             // A decision's text is read only beside its operation.
             let held = |v: &&str| *v == name || scan.decisions.get(*v) == Some(name);
             let mut kept = vec![];
-            for r in &scan.files[name] {
+            for r in records {
                 let here = vehicles[r.page.as_str()].iter().any(held);
                 let page = self.pages.get(&r.page).cloned();
-                if let Some(page) = page.filter(|_| here && !settled.contains(&r.page)) {
-                    kept.push(self.record(&r.page, &page));
+                let here = |p: &Page| here || p.makes_page();
+                if let Some(page) = page.filter(|p| here(p) && !settled.contains(&r.page)) {
+                    if moved.insert(&r.page) {
+                        kept.push(self.record(&r.page, &page));
+                    }
                 }
             }
             let copy = Vehicle::write(drafts::op_name(), &kept).copied(name);
-            if kept.is_empty() || copy.finish(&mut self.fs) {
-                Vehicle::remove(name.clone()).finish(&mut self.fs);
+            if !kept.is_empty() && !copy.finish(&mut self.fs) {
+                return;
             }
+            Vehicle::remove(name.clone()).finish(&mut self.fs);
         }
     }
 

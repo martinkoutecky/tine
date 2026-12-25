@@ -235,7 +235,6 @@ impl<F: ConformanceIo> Driver<F> {
                 vehicles_of: h.vehicles_of.clone(),
                 durable: h.durable.clone(),
                 live_ops: h.live_ops.clone(),
-                moving: h.moving.clone(),
                 changed: h.changed.clone(),
                 pages: h.pages.clone(),
                 queue: h.queue.clone(),
@@ -355,10 +354,13 @@ impl<F: ConformanceIo> Driver<F> {
     /// current state.
     fn learn_versions(&mut self, model: &Value, previous_inc: u64, name: &str) {
         if previous_inc != self.host.incarnation {
+            // A start's own records may reuse the sequence of a lost one.
+            let own = self.host.pages.values().map(|page| page.version).min();
             let surviving: BTreeSet<_> = drafts::scan(self.host.fs.draft_files(false))
                 .files
                 .values()
                 .flatten()
+                .filter(|r| own.is_none_or(|own| r.version < own))
                 .map(|r| r.wseq)
                 .collect();
             self.record_versions
@@ -447,13 +449,8 @@ impl<F: ConformanceIo> Driver<F> {
             .map(|(p, record)| {
                 let old = &self.observed["s"]["drafts"][p];
                 let of = |op: &Value| op["records"][p] == *old && old["bytes"] != NONE;
-                let pending = self
-                    .host
-                    .worker
-                    .as_ref()
-                    .is_some_and(|w| w.application.is_some());
                 let gone = |op: &Value| of(op) && !self.on_disk(op);
-                if pending && ops.iter().any(gone) {
+                if self.effect_pending() && ops.iter().any(gone) {
                     old.clone()
                 } else {
                     record
@@ -566,13 +563,12 @@ impl<F: ConformanceIo> Driver<F> {
             "trash":trash(&self.host.fs.physical().files),"trashStable":trash(&self.host.fs.physical().stable)})
     }
 
-    /// The rename and merge records on the disk, and one that is leaving it.
+    /// The operations' records on the disk, and one that is leaving it.
     fn abstract_ops(&self) -> Vec<Value> {
-        let pending = |worker: &&DraftWorker| worker.application.is_some();
         let mut ops = self.recorded_ops();
         // Like the logical draft records, one that is leaving stays until the
         // worker's terminal: its physical unlink is an earlier worker turn.
-        if self.host.worker.as_ref().is_some_and(|w| pending(&w)) {
+        if self.effect_pending() {
             let old = self.observed["s"]["ops"].as_array().unwrap();
             for (i, op) in old.iter().enumerate() {
                 if !ops.contains(op) {
@@ -583,11 +579,22 @@ impl<F: ConformanceIo> Driver<F> {
         ops
     }
 
+    /// Whether a worker still owes the model an effect. The tidying after a
+    /// start owes none: that start's own step took the old records away.
+    fn effect_pending(&self) -> bool {
+        let application = self
+            .host
+            .worker
+            .as_ref()
+            .and_then(|w| w.application.as_ref());
+        application.is_some_and(|a| !matches!(a, Application::Representation))
+    }
+
     fn on_disk(&self, op: &Value) -> bool {
         self.recorded_ops().contains(op)
     }
 
-    /// The rename and merge records on the disk, oldest first.
+    /// The operations' records on the disk, oldest first.
     fn recorded_ops(&self) -> Vec<Value> {
         let pending = |worker: &&DraftWorker| worker.application.is_some();
         let worker = self.host.worker.as_ref().filter(pending);
@@ -596,13 +603,16 @@ impl<F: ConformanceIo> Driver<F> {
             .filter(|(name, _)| installing.is_none_or(|worker| worker.task.name != *name))
             .collect();
         let scan = drafts::scan(files);
-        let mut ops: Vec<_> = scan.pairs.iter().collect();
-        ops.sort_by_key(|(name, _)| scan.files[*name][0].wseq);
+        let ops = scan
+            .files
+            .iter()
+            .filter(|(name, _)| name.starts_with("op-"));
+        let mut ops: Vec<_> = ops.collect();
+        ops.sort_by_key(|(_, records)| records[0].wseq);
         (ops.into_iter())
-            .map(|(name, pairs)| {
-                let records = &scan.files[name];
+            .map(|(name, records)| {
                 let page = |member: u32| index(&records[member as usize].page);
-                let moves: BTreeSet<_> = (pairs.iter())
+                let moves: BTreeSet<_> = (scan.pairs.get(name).into_iter().flatten())
                     .map(|&(dst, src)| (page(dst), page(src)))
                     .collect();
                 let mut footprint =
@@ -892,32 +902,10 @@ impl<F: ConformanceIo> Driver<F> {
                 self.finish(name, args);
                 applied = true;
             } else {
-                if applied {
-                    self.earlier_operation_left();
-                }
                 self.compare(&format!("{name}/physical"));
             }
         }
         panic!("{name}: nonterminal draft effect");
-    }
-
-    /// A later operation over a page of a finished rename drops that rename's
-    /// record right after its own is durable: the model's `draftSync` of a
-    /// page with nothing left to save.
-    fn earlier_operation_left(&mut self) {
-        let now = self.abstract_state();
-        let state = self.oracle.state()["s"].clone();
-        for op in state["ops"].as_array().unwrap() {
-            if now["ops"].as_array().unwrap().contains(op) {
-                continue;
-            }
-            let left = (0..self.windows.len()).find(|&p| {
-                state["drafts"][p] == op["records"][p] && now["drafts"][p] != op["records"][p]
-            });
-            if let Some(p) = left {
-                self.finish_projection("draftSync", &[json!(p)], now.clone());
-            }
-        }
     }
 
     /// Physical claimant paths are durable external files, separate from the

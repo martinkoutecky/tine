@@ -183,11 +183,19 @@ and their links stand, and a new page's text is dropped only when the old page's
 file holds the same text; otherwise it waits as unsaved text. Either way the
 operation's record goes.
 
+Every operation has such a record (`ops`), most of them without a move. A page
+one of them makes without an old page is asked the same question by itself
+(`mayWrite`, `made`, `restoredBase`): written where its place is as the operation
+found it, else unsaved text. It stays in an operation's record until it has a
+file. Any other text for a page without a file waits. A record that owes no save
+leaves whole when one of its pages has nothing more to record.
+
 `launchCut` is a start that dies, or meets a failed write or another program's
 write, at one of its steps. `settleStep` is a random driver for renames and such
 starts, checked for the guarantee, `orderHolds`, `renameResolves` and three
 record invariants. New mutants: `MSettleDrop`, `MSettleBlind`, `MSettleAny`,
-`MSettleLinks`, `MSettleForgetsOld`, `MNewPageSaves`, `MGiveUpOne`, `MTypedWaits`.
+`MSettleLinks`, `MSettleForgetsOld`, `MNewPageSaves`, `MGiveUpOne`, `MTypedWaits`,
+`MMadeWaits`, `MMadeBlind`, `MMadeForgotten`, `MMadeOnce`.
 The Rust oracle has the same rule (`page_state/settle.rs`) and the same random
 search (`random_renames_and_cut_starts_hold_the_guarantee`).
 

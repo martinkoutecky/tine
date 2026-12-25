@@ -648,8 +648,9 @@ pub(super) fn eval(e: &Value, x: &State) -> Value {
                 "orderHolds" => json!(order_holds(x)),
                 "renameResolves" => json!(rename_resolves(x)),
                 "draftOwner" => json!(x.s.owners.len() <= 1),
-                "retainedRecords" => json!(retained_records(&x.s)),
+                "retainedRecords" => json!(retained_records(x)),
                 "disjointMoves" => json!(disjoint_moves(&x.s)),
+                "noMoves" => json!(no_moves(&x.s)),
                 "canSwitch" => json!(can_switch(x)),
                 "ABSENT" => json!(ABSENT),
                 "NONE" => json!(NONE),
@@ -1012,11 +1013,11 @@ fn scenario_outcomes_equal_quint_in_all_profiles_and_mutants() {
     assert_eq!(fixture["model_sha256"], MODEL_SHA);
     assert_eq!(
         fixture["scenario_sha256"],
-        "be194ce94d0ad282d311f6ddcd7c0ddb6f0d5415e44bc510e79dd76bd4e0134b"
+        "0699b5afb3c8865e7a2e5925fb47d7f126567268af2dcf19568e92d854eecf18"
     );
     let scenarios = fixture["scenarios"].as_object().unwrap();
-    assert_eq!(scenarios.len(), 251);
-    assert_eq!(fixture["oracles"].as_array().unwrap().len(), 54);
+    assert_eq!(scenarios.len(), 263);
+    assert_eq!(fixture["oracles"].as_array().unwrap().len(), 58);
     let mut comparisons = 0;
     let mut differences = Vec::new();
     for oracle in fixture["oracles"].as_array().unwrap() {
@@ -1039,7 +1040,7 @@ fn scenario_outcomes_equal_quint_in_all_profiles_and_mutants() {
             comparisons += 1;
         }
     }
-    assert_eq!(comparisons, 12834);
+    assert_eq!(comparisons, 14422);
     assert!(
         differences.is_empty(),
         "{} differences\n{}",
@@ -1084,6 +1085,10 @@ fn every_declared_mutant_is_caught() {
                 | "MNewPageSaves"
                 | "MGiveUpOne"
                 | "MTypedWaits"
+                | "MMadeWaits"
+                | "MMadeBlind"
+                | "MMadeForgotten"
+                | "MMadeOnce"
         ) {
             assert!(!checked(&x), "{mutant} failed only a scenario predicate");
         }
@@ -1101,7 +1106,7 @@ fn every_declared_mutant_is_caught() {
         );
         count += 1;
     }
-    assert_eq!(count, 50);
+    assert_eq!(count, 54);
 }
 
 fn replay_traces(fixture: &Value) -> (usize, usize) {
@@ -1358,7 +1363,7 @@ fn random_action(x: &State, below: &mut impl FnMut(usize) -> usize) -> Action {
 }
 
 fn holds(x: &State) -> bool {
-    checked(x) && settle::disjoint_moves(&x.s) && settle::retained_records(&x.s)
+    checked(x) && settle::disjoint_moves(&x.s) && settle::retained_records(x)
 }
 
 /// The first random run that breaks the guarantee, and the steps taken.

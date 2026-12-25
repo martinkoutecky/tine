@@ -16,9 +16,10 @@ pub(super) fn newest_vehicles(scan: &drafts::Scan) -> BTreeMap<&str, Vec<&str>> 
 }
 
 /// RENAME-COST L1: whether a page held as `page` still owes the publication
-/// of an operation record at `version`.
+/// of an operation record at `version`. A page the operation makes owes it
+/// until it has a file, whatever is typed on it meanwhile.
 pub(super) fn owes(page: Option<&Page>, version: u64) -> bool {
-    page.is_some_and(|p| p.risk && !p.conflict && p.version == version)
+    page.is_some_and(|p| p.risk && !p.conflict && (p.version == version || p.makes_page()))
 }
 
 /// RENAME-COST L1: a durable operation vehicle retires whole once none of
@@ -30,9 +31,6 @@ pub(super) struct LiveOp {
     /// Pages held at risk, without a conflict, at their record's version:
     /// the operation's saves still to publish.
     pub(super) owed: BTreeSet<PageKey>,
-    /// It removes a page beside a written one (a rename or a merge): its
-    /// records leave together, never as separate copies.
-    pub(super) moves: bool,
 }
 
 /// A host's test-only schedule knobs.
@@ -82,13 +80,9 @@ impl<F: HostIo> Host<F> {
     /// Apply the adapter's durable census changes to the draft index.
     pub(super) fn sync_drafts(&mut self) {
         for (name, bytes) in self.fs.draft_changes() {
-            let bytes = bytes.as_deref();
-            if bytes.and_then(drafts::pairs_of).is_some() {
-                self.moving.insert(name.clone());
-            } else {
-                self.moving.remove(&name);
-            }
-            let records = bytes.and_then(|bytes| drafts::vehicle(&name, bytes));
+            let records = bytes
+                .as_deref()
+                .and_then(|bytes| drafts::vehicle(&name, bytes));
             self.index_vehicle(name, records);
         }
     }
@@ -158,15 +152,7 @@ impl<F: HostIo> Host<F> {
             .filter(|(key, version)| owes(self.pages.get(*key), **version))
             .map(|(key, _)| key.clone())
             .collect();
-        let moves = self.moving.contains(name);
-        self.live_ops.insert(
-            name.into(),
-            LiveOp {
-                versions,
-                owed,
-                moves,
-            },
-        );
+        self.live_ops.insert(name.into(), LiveOp { versions, owed });
     }
 
     /// RENAME-COST L1: keep the owed sets of `key`'s operation vehicles in
@@ -194,34 +180,12 @@ impl<F: HostIo> Host<F> {
         }
     }
 
-    /// RENAME-COST L1: the operation vehicle holding a record of `key`.
-    /// Outside a running worker there is at most one unpaired one: an
-    /// operation install absorbs its pages' older unpaired vehicle before it
-    /// finishes, and launch explodes every vehicle (pinned by
-    /// `rename_cost_an_op_absorbing_an_older_op_keeps_published_bytes_at_every_cut`).
-    /// A rename's vehicle may share a page with that one, which is preferred.
-    pub(super) fn live_op(&self, key: &str) -> Option<String> {
-        let names = self.vehicles_of.get(key).into_iter().flatten();
-        let mut ops = names.filter(|n| n.starts_with("op-"));
-        let ops: Vec<&String> = ops.by_ref().collect();
-        (ops.iter().find(|n| !self.live_ops[**n].moves))
-            .or(ops.first())
-            .map(|n| (*n).clone())
-    }
-
-    /// RENAME-COST L1: a page whose desired draft is none keeps its record
-    /// in its operation vehicle, rather than retiring it alone, while the
-    /// vehicle still owes another page's publication.
+    /// RENAME-COST L1: `key`'s record stays in an operation's vehicle that
+    /// still owes a save: no stop or retirement removes it alone, since the
+    /// next start needs the whole record.
     pub(super) fn op_waits(&self, key: &str) -> bool {
         let mut names = self.vehicles_of.get(key).into_iter().flatten();
         names.any(|n| (self.live_ops.get(n)).is_some_and(|op| !op.owed.is_empty()))
-    }
-
-    /// `key`'s records stay in the vehicle of a rename or merge that still
-    /// owes a save: no stop or retirement removes them alone.
-    pub(super) fn op_keeps(&self, key: &str) -> bool {
-        let mut names = self.vehicles_of.get(key).into_iter().flatten();
-        names.any(|n| (self.live_ops.get(n)).is_some_and(|op| op.moves && !op.owed.is_empty()))
     }
 
     /// Recompute `page`'s highest-sequence record from its vehicles.
