@@ -1,16 +1,19 @@
 // Real-layout check of floating boxes, in the app itself (browser mock): a menu or panel stands whole in the visible
 // part of its window and on top of the page, does not move while it is open, never lays a submenu over its row, and
 // has the keys. jsdom lays nothing out, so none of this can be seen there.
-// Usage: source scripts/env.sh && node scripts/check-floating-boxes.mjs [name part]
+// Usage: source scripts/env.sh && node scripts/check-floating-boxes.mjs [pattern of names]
+//   FLOATING_BOXES_ROOT=<another checkout>  looks at that one instead
+//   FLOATING_BOXES_TABLE=1                  prints where every other box stands
 import { chromium } from "playwright";
 import { createServer } from "vite";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const root = process.env.FLOATING_BOXES_ROOT ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const table = process.env.FLOATING_BOXES_TABLE ? {} : null;
 const port = Number(process.env.FLOATING_BOXES_PORT ?? 5264);
-const only = process.argv[2] ?? "";
+const only = new RegExp(process.argv[2] ?? "");
 const failures = [];
 let checks = 0;
 const expect = (ok, what, got) => {
@@ -19,6 +22,7 @@ const expect = (ok, what, got) => {
 };
 
 const server = await createServer({ root, configFile: path.join(root, "vite.config.ts"), logLevel: "error",
+  ...(process.env.FLOATING_BOXES_ROOT ? { cacheDir: path.join(root, ".vite-check") } : {}), optimizeDeps: { entries: ["index.html"] },
   server: { port, strictPort: true, hmr: false, fs: { allow: [root, fs.realpathSync(path.join(root, "node_modules"))] } } });
 await server.listen();
 const browser = await chromium.launch({ args: ["--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage"] });
@@ -27,13 +31,15 @@ const PANEL = ".page-props-panel", MENU = ".ctx-menu";
 const phone = (width, height) => ({ viewport: { width, height }, hasTouch: true, isMobile: true });
 const desktop = { viewport: { width: 1280, height: 800 } };
 
-/** Queued here, run three at a time at the end. */
+/** Queued here, run six at a time at the end. */
 const queue = [];
-const scenario = (name, options, run) => { if (name.includes(only)) queue.push(() => play(name, options, run)); };
+const scenario = (name, options, run) => { if (only.test(name)) queue.push(() => play(name, options, run)); };
 async function play(name, options, run) {
   const context = await browser.newContext(options);
   try {
     const page = await context.newPage();
+    page.setDefaultTimeout(6000);
+    page.on("pageerror", (error) => failures.push(`${name}: ${String(error.stack).slice(0, 300)}`));
     // An iOS-style keyboard: the window keeps its size, the visual viewport shrinks and may be panned.
     await page.addInitScript(() => {
       window.keyboard = (height, pan = 0) => {
@@ -51,7 +57,7 @@ async function play(name, options, run) {
       window.visualViewport.addEventListener = (type, listener, how) => { window.viewListeners.push([type, listener]); add(type, listener, how); };
     });
     await page.goto(`http://localhost:${port}/`, { timeout: 90000 });
-    await page.waitForSelector("[data-block-id]", { timeout: 60000 });
+    await page.waitForSelector("[data-block-id]", { timeout: 20000 });
     await page.addStyleTag({ content: ".toast { display: none !important; }" });
     await page.waitForTimeout(500);
     await run(page, name);
@@ -97,13 +103,15 @@ async function stands(page, selector, view, what) {
     const r = el.getBoundingClientRect(), out = [];
     if (r.left < view.left - 1 || r.top < view.top - 1 || r.right > view.right + 1 || r.bottom > view.bottom + 1)
       out.push(`stands at ${[r.left, r.top, r.right, r.bottom].map(Math.round)} in ${[view.left, view.top, view.right, view.bottom]}`);
-    for (const [fx, fy] of [[.02, .02], [.98, .02], [.5, .5], [.02, .98], [.98, .98]]) {
-      const x = r.left + r.width * fx, y = r.top + r.height * fy, hit = document.elementFromPoint(x, y);
+    for (const [x, y] of [[r.left + 6, r.top + 6], [r.right - 6, r.top + 6], [(r.left + r.right) / 2, (r.top + r.bottom) / 2], [r.left + 6, r.bottom - 6], [r.right - 6, r.bottom - 6]]) {
+      const hit = document.elementFromPoint(x, y);
       if (!el.contains(hit)) out.push(`covered at ${Math.round(x)},${Math.round(y)} by ${hit?.className || hit?.tagName}`);
     }
-    const controls = [...el.querySelectorAll("button, .ctx-item, input")].filter((c) => !c.closest(".ctx-submenu-menu"));
+    const controls = [...el.querySelectorAll("button, .ctx-item, input")].filter((c) => !c.closest(".ctx-submenu-menu") && c.getClientRects().length);
     const last = controls.at(-1);
+    if (!last || el.matches(".peek-popup, .lightbox-overlay")) return out;
     el.scrollTop = el.scrollHeight;
+    last.scrollIntoView({ block: "nearest" });
     const at = last.getBoundingClientRect(), hit = document.elementFromPoint(at.left + 12, at.top + at.height / 2);
     if (!last.contains(hit) || at.bottom > view.bottom + 1) out.push(`last control "${last.textContent.slice(0, 20)}" at ${Math.round(at.top)}..${Math.round(at.bottom)} cannot be pressed`);
     el.scrollTop = 0;
@@ -127,6 +135,105 @@ try {
       }
     });
   }
+
+  // Every other box, each opened the way the app opens it, near the lower right corner where it can choose.
+  const click = (selector) => async (page) => { await page.locator(`${selector} >> visible=true`).first().click(); };
+  const ui = (call) => (page, width, height) => page.evaluate(async ([call, x, y]) => {
+    const ui = await import("/src/ui.ts"), doc = await import("/src/document/index.ts"), nav = await import("/src/navigation/index.ts");
+    const id = document.querySelector(".ls-block[data-block-id]:has(.block-children [data-block-id])").getAttribute("data-block-id");
+    const all = { ui, doc, nav, id, x, y, at: (path) => import(path) };
+    await new Function(...Object.keys(all), `return (async () => { ${call} })()`)(...Object.values(all));
+  }, [call, width - 20, height - 40]);
+  const type = (...keys) => async (page) => {
+    await page.locator(".block-content >> visible=true").filter({ hasText: /\w{4}/ }).first().click({ position: { x: 20, y: 8 } });
+    await page.waitForTimeout(300);
+    for (const key of keys) await page.keyboard.press(key);
+  };
+  const sidebar = async (page) => { await ui(`nav.open(id, "sidebar"); nav.open({ name: "Sheets demo", pageKind: "page" }, "sidebar"); ui.setRightSidebarOpen(true);`)(page, 0, 0); await page.waitForTimeout(400); };
+  const queryMenu = async (page) => {
+    await ui(`nav.open({ name: "Sheets demo", pageKind: "page" });`)(page, 0, 0);
+    for (let i = 0; i < 25 && !await page.locator(".query-block .qc-actions").count(); i += 1) {
+      await page.evaluate(() => [...document.querySelectorAll("[data-block-id]")].at(-1).scrollIntoView());
+      await page.waitForTimeout(150);
+    }
+    const query = page.locator(".query-block:has(.qc-actions)").first();
+    await query.scrollIntoViewIfNeeded();
+    await query.hover();
+    await query.locator(".qc-actions summary").click();
+  };
+  const picture = `ui.openLightbox("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='200'/%3E");`;
+  const others = [
+    ["share", ".share-dialog", ui(`(await at("/src/shareState.ts")).openShareDialog({ page: doc.node(id).page });`)],
+    ["unsaved changes", ".unsaved-recovery-panel", ui(`(await at("/src/unsavedRecovery.ts")).openUnsavedRecovery();`)],
+    ["comment name", ".comment-name-prompt", ui(`const { setCommentNameRequest: ask } = await at("/src/comments/commentNamePrompt.ts"); ask({ finish: () => ask(null) });`)],
+    ["bullet note", ".bullet-tooltip", async (page) => { await page.mouse.move(2, 2); await page.locator(".bullet-container >> visible=true").first().hover(); }],
+    ["date picker", ".date-picker", ui(`ui.openDatePicker(id, "scheduled", x, y);`)],
+    ["calendar", ".calendar-jump-pop", click(".topbar [data-toolbar-action=calendar], .topbar .icon-btn[title*='date']")],
+    ["formula form", ".formula-editor", ui(`ui.openFormulaEditor({ mode: "add", ownerId: id, x, y, expr: "", formulas: [], fields: ["state"] });`)],
+    ["completion list", ".autocomplete", type("End", "Space", "/")],
+    ["marking toolbar", ".sel-toolbar", type("End", "Shift+Home")],
+    ["preview", ".peek-popup", async (page) => page.locator(".page-ref >> visible=true").first().hover()],
+    ["all tabs", ".tab-overview", async (page) => {
+      await ui(`for (let i = 0; i < 14; i += 1) nav.open({ name: "A page with a long name " + i, pageKind: "page" }, "background");`)(page, 0, 0);
+      await page.waitForTimeout(300);
+      await click("[data-tab-overview-trigger]")(page);
+    }],
+    ["sidebar menu", ".rs-actions-menu", async (page) => { await sidebar(page); await click("[data-right-sidebar-actions]")(page); }],
+    ["sidebar item menu", ".rs-actions-menu", async (page) => { await sidebar(page); await click("[data-right-sidebar-item-actions]")(page); }],
+    ["toolbar overflow", ".topbar-overflow-menu", click("[data-topbar-overflow-trigger]")],
+    ["workspaces", ".workspace-menu", async (page) => { await ui(`ui.setLeftSidebarOpen(true);`)(page, 0, 0); await page.waitForTimeout(400); await click(".workspace-switcher button")(page); }],
+    ["graphs", ".graph-switch-menu", async (page) => { await ui(`ui.setLeftSidebarOpen(true);`)(page, 0, 0); await page.waitForTimeout(400); await click(".graph-switch-btn")(page); }],
+    ["help", ".help-menu", ui(`ui.toggleHelpPopup();`)],
+    ["search", ".switcher", ui(`ui.openSwitcher();`)],
+    ["settings", ".settings-modal", ui(`ui.openSettings();`)],
+    ["css editor", ".css-editor, .settings-modal", ui(`(await at("/src/prefs/cssEditor.ts")).openCssEditor(false, () => {});`)],
+    ["export", ".export-modal", ui(`ui.openExportModal([id]);`)],
+    ["print", ".pdf-export-modal", ui(`ui.openPdfExport(doc.node(id).page);`)],
+    ["graph name", ".graph-name-prompt", ui(`void (await at("/src/graphNamePrompt.ts")).askGraphName({ dir: "/parent", inApp: false, suggestion: "notes" }, async () => null);`)],
+    ["link question", ".link-scheme-prompt", ui(`void (await at("/src/linkSchemePrompt.ts")).askLinkScheme("zotero", "zotero://select/x", () => true);`)],
+    ["picture", ".lightbox-overlay", ui(picture)],
+    ["picture menu", ".lightbox-menu", async (page, width, height) => {
+      await ui(picture)(page, 0, 0);
+      const box = await page.locator(".lightbox-img").boundingBox();
+      await page.mouse.click(box.x + box.width - 3, box.y + box.height - 3, { button: "right" });
+    }],
+    ["sound", ".audio-panel", (page) => page.evaluate(() => window.__tineOpenAudio("data:audio/wav;base64,UklGRg==", "a.wav"))],
+    ["query menu", ".qc-menu", async (page) => {
+      await queryMenu(page);
+    }],
+    ["query condition", ".qs-popover, .qs-add-wrap .qs-menu", async (page) => {
+      await queryMenu(page);
+      await page.locator(".qc-menu button").nth(1).click();
+      await page.locator(".qs-add").first().click();
+    }],
+    ["notice", ".toast", ui(`(await at("/src/toasts.ts")).pushToast("A notice", "error");`)],
+  ];
+  for (const [name, width, height, options] of [...sizes, ["keyboard", 390, 812, phone(390, 812)]]) for (let part = 0; part < 5; part += 1)
+    scenario(`others ${name} ${part}`, { viewport: { width, height }, ...options }, async (page, name) => {
+      const keyboard = name.includes("keyboard") ? 336 : 0;
+      if (keyboard) await page.evaluate((height) => window.keyboard(height), keyboard);
+      for (const [what, selector, opened] of others.filter((_, i) => i % 5 === part)) {
+        try {
+          if (what === "notice") await page.addStyleTag({ content: ".toast { display: flex !important; }" });
+          if (width < 900) await ui(`ui.setLeftSidebarOpen(false); ui.setRightSidebarOpen(false); await new Promise((done) => setTimeout(done, 300));`)(page, 0, 0);
+          await opened(page, width, height - keyboard);
+          await page.locator(selector).first().waitFor();
+        } catch (error) {
+          if (table) (table[what] ??= {})[name.split(" ")[1]] = `not opened: ${String(error).split("\n")[0].slice(0, 60)}`;
+          else if (width >= 1200) expect(false, `${name}: ${what} opens`, String(error).split("\n")[0]);
+          await page.keyboard.press("Escape");
+          continue;
+        }
+        await page.waitForTimeout(250);
+        const at = await rect(page, selector);
+        await stands(page, selector, // a picture takes the whole window, and no notice stands over a keyboard the window does not know of
+          { left: 0, top: 0, right: width, bottom: height - (what === "picture" || what === "notice" ? 0 : keyboard) }, `${name}: ${what}`);
+        if (table) (table[what] ??= {})[name.split(" ")[1]] = `${[at.left, at.top, at.right, at.bottom].map(Math.round)}${failures.filter((f) => f.startsWith(`${name}: ${what}: `)).map((f) => ` ✗ ${f.slice(name.length + what.length + 4)}`)}`;
+        for (let i = 0; i < 3 && await page.locator(selector).count(); i += 1) { await page.keyboard.press("Escape"); await page.waitForTimeout(150); }
+        if (what === "bullet note") await page.mouse.move(2, 2);
+        else if (await page.locator(selector).count()) expect(what === "notice", `${name}: ${what}: Escape closes it`, null);
+      }
+    });
 
   scenario("over panes and sidebars", { viewport: { width: 1200, height: 600 } }, async (page) => {
     await open(page, "menu", 300, 60);
@@ -448,7 +555,7 @@ try {
       await open(page, what, 500, 100);
       const at = await rect(page, selector);
       expect(at.scrolls, `a ${what} taller than the window scrolls`, at);
-      const tops = () => page.evaluate(() => [...document.querySelectorAll("*")].filter((el) => el.scrollTop && !el.closest(".ctx-overlay, .pp-overlay")).map((el) => el.scrollTop));
+      const tops = () => page.evaluate(() => [...document.querySelectorAll("*")].filter((el) => el.scrollTop && !el.closest(".floating-veil")).map((el) => el.scrollTop));
       const before = await tops();
       await page.mouse.move((at.left + at.right) / 2, (at.top + at.bottom) / 2);
       for (let i = 0; i < 8; i += 1) { await page.mouse.wheel(0, 400); await page.waitForTimeout(40); }
@@ -458,13 +565,175 @@ try {
       await close(page);
     }
   });
+  // What a user does while a box is open must not be lost, and must not go into the notes behind it.
+  const block = (page) => page.locator(".ls-block[data-block-id]:has(.block-children [data-block-id])").first();
+  const text = (page) => page.evaluate(async () => (await import("/src/document/index.ts")).node(window.checkBlock).raw);
+  const edit = async (page) => {
+    await open(page, "none", 0, 0);
+    await block(page).locator(".block-content").first().click({ position: { x: 20, y: 8 } });
+    await page.waitForTimeout(400);
+    await page.keyboard.type("ABC");
+  };
+  const bulletMenu = async (page) => {
+    await block(page).locator(".bullet-container").first().click({ button: "right" });
+    await page.waitForTimeout(250);
+  };
+  const menuRow = (page, name) => page.locator(`${MENU} > .ctx-item`).filter({ hasText: name }).first();
+  const composed = async (page) => {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Input.imeSetComposition", { text: "ni", selectionStart: 2, selectionEnd: 2 });
+    await page.waitForTimeout(100);
+    await cdp.send("Input.insertText", { text: "\u4f60" });
+    await page.waitForTimeout(300);
+  };
+  for (const [name, act] of [
+    ["a click outside", (page) => page.mouse.click(1270, 790)],
+    ["Escape", (page) => page.keyboard.press("Escape")],
+    ["a colour", (page) => page.locator(".ctx-color").nth(2).click()],
+    ["a heading", (page) => page.locator(".ctx-h", { hasText: "H2" }).click()],
+    ["the properties panel", async (page) => {
+      await menuRow(page, /^Properties/).click();
+      await page.locator(`${PANEL} .pp-add-key`).click();
+      await page.keyboard.press("Escape");
+    }],
+  ]) scenario(`typing goes on after ${name}`, desktop, async (page) => {
+    await edit(page);
+    await bulletMenu(page);
+    await act(page);
+    await page.waitForTimeout(400);
+    await page.keyboard.type("def");
+    await page.waitForTimeout(300);
+    expect((await text(page)).includes("ABCdef"), `letters typed after ${name} go in at the caret`, await text(page));
+  });
+  scenario("an input method", desktop, async (page) => {
+    for (const what of ["menu", "props"]) {
+      await edit(page);
+      await open(page, what, 300, 100);
+      const before = await raw(page);
+      await composed(page);
+      expect(await raw(page) === before, `what an input method writes with an open ${what} stays out of the note`, await text(page));
+      await close(page);
+      await page.waitForTimeout(150);
+    }
+  });
+  scenario("an editor in a preview", desktop, async (page) => {
+    const at = await page.evaluate(() => {
+      const link = [...document.querySelectorAll(".ls-block a.page-ref")].find((el) => { const r = el.getBoundingClientRect(); return r.width && el.contains(document.elementFromPoint(r.left + 4, r.top + r.height / 2)); }).getBoundingClientRect();
+      return [link.left + 4, link.top + link.height / 2];
+    });
+    await page.mouse.move(5, 5);
+    await page.mouse.move(at[0], at[1], { steps: 4 });
+    await page.waitForSelector(".peek-popup [data-block-id]", { timeout: 6000 });
+    await page.waitForTimeout(400);
+    const peek = await page.locator(".peek-popup").boundingBox();
+    await page.mouse.move(peek.x + 40, peek.y + 30, { steps: 6 });
+    await page.locator(".peek-popup .block-content").first().click({ position: { x: 15, y: 8 } });
+    await page.waitForTimeout(400);
+    const now = () => page.evaluate(async () => (await import("/src/document/index.ts")).node(window.peeked)?.raw);
+    await page.evaluate(async () => {
+      window.peeked = document.activeElement.closest("[data-block-id]").getAttribute("data-block-id");
+      (await import("/src/ui.ts")).openContextMenu(300, 100, window.peeked);
+    });
+    await page.waitForTimeout(250);
+    const before = await now();
+    await page.keyboard.type("xyz");
+    await composed(page);
+    expect(before !== undefined && await now() === before, "no letter reaches an editor in a preview behind an open menu", { before, now: await now() });
+    expect(await page.locator(".peek-popup").count() === 1, "the preview stays under the menu opened in it", null);
+  });
+  scenario("copying the chosen block", { ...desktop, permissions: ["clipboard-read", "clipboard-write"] }, async (page) => {
+    await open(page, "none", 0, 0);
+    await page.evaluate(async () => {
+      await navigator.clipboard.writeText("OLD");
+      (await import("/src/actions/index.ts")).selectBlock(window.checkBlock);
+    });
+    await bulletMenu(page);
+    await page.keyboard.press("Control+c");
+    await page.waitForTimeout(400);
+    const got = await page.evaluate(() => navigator.clipboard.readText());
+    expect(got !== "OLD" && got.length > 0 && await page.locator(MENU).count() === 1, "Ctrl+C with the menu open copies the chosen block", got);
+  });
+  scenario("a double-click opens a box", desktop, async (page) => {
+    await open(page, "none", 0, 0);
+    await bulletMenu(page);
+    const row = await menuRow(page, /^Properties/).boundingBox();
+    await page.mouse.dblclick(row.x + 30, row.y + 10);
+    await page.waitForTimeout(300);
+    expect(await page.locator(PANEL).count() === 1, "a double-click on Properties leaves the panel open", null);
+    await close(page);
+    const more = page.locator("[data-page-actions-trigger]").first();
+    await more.hover({ force: true });
+    const at = await more.boundingBox();
+    await page.mouse.dblclick(at.x + at.width / 2, at.y + at.height / 2);
+    await page.waitForTimeout(300);
+    expect(await page.locator(MENU).count() === 1, "a double-click on the page's button leaves its menu open", null);
+  });
+  scenario("a choice right after the tap that opened its submenu", phone(330, 660), async (page) => {
+    for (const [down, wait] of [[0.5, 100], [0.9, 100], [0.9, 650]]) {
+      await open(page, "page-menu", 80, 60);
+      await page.waitForTimeout(500);
+      const row = page.locator('[data-page-action-id="copy-as"]'), at = await row.boundingBox();
+      await page.touchscreen.tap(at.x + 60, at.y + at.height * down);
+      await page.waitForTimeout(wait);
+      const first = await row.locator(".ctx-submenu-menu > .ctx-item").first().boundingBox();
+      await page.touchscreen.tap(at.x + 60, first.y + 8);
+      await page.waitForTimeout(300);
+      expect(await page.locator(MENU).count() === 0, `the choice ${Math.round(first.y + 8 - at.y - at.height * down)} px and ${wait} ms from the tap is taken`, null);
+      await close(page);
+    }
+  });
+  scenario("a dialog over an open panel", desktop, async (page) => {
+    await open(page, "page-props", 480, 100);
+    await page.evaluate(async () => {
+      const { openUnsavedRecovery } = await import("/src/unsavedRecovery.ts");
+      (await import("/src/toasts.ts")).pushToast("Not saved", "error", { sticky: true, action: { label: "Review", run: openUnsavedRecovery } });
+    });
+    await page.addStyleTag({ content: ".toast { display: flex !important; }" });
+    await page.locator(".toast button", { hasText: "Review" }).click();
+    await page.waitForTimeout(600);
+    const covered = await page.evaluate(() => [...document.querySelectorAll(".unsaved-recovery-panel button")].filter((button) => {
+      const r = button.getBoundingClientRect();
+      return !button.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+    }).map((button) => button.textContent));
+    expect(!covered.length, "the dialog lies over the panel that was open", covered);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(200);
+    expect(await page.locator(".unsaved-recovery-panel").count() === 0 && await page.locator(PANEL).count() === 1, "Escape closes the dialog, not the panel under it", null);
+  });
+  scenario("the view pans after the keyboard came", phone(390, 812), async (page) => {
+    await open(page, "page-props", 60, 700);
+    await page.evaluate(() => window.keyboard(336));
+    await page.waitForTimeout(150);
+    await page.evaluate(() => window.keyboard(336, 250));
+    await page.waitForTimeout(200);
+    await stands(page, PANEL, { left: 0, top: 250, right: 390, bottom: 726 }, "the panel follows the view to where the keyboard leaves room");
+  });
+  scenario("marking text in a field", desktop, async (page) => {
+    await open(page, "props", 300, 100, 1);
+    const field = await page.locator(`${PANEL} .pp-add-key`).boundingBox();
+    await page.locator(`${PANEL} .pp-add-key`).fill("abcdef");
+    await page.mouse.move(field.x + 40, field.y + 8);
+    await page.mouse.down();
+    await page.mouse.move(20, field.y + 8, { steps: 4 });
+    await page.mouse.up();
+    await page.waitForTimeout(150);
+    expect(await page.locator(PANEL).count() === 1, "marking text out over the panel's edge leaves it open", null);
+    await page.locator(`${PANEL} .pp-add-key`).click({ button: "right" });
+    await page.waitForTimeout(150);
+    expect(await page.locator(PANEL).count() === 1, "a right-click in a field leaves the panel open", null);
+    await close(page);
+    await page.evaluate(async () => (await import("/src/document/index.ts")).setBlockProperty(window.checkBlock, "a-very-long-property-name-".repeat(6) + "x", "1"));
+    await open(page, "props", 300, 100);
+    expect(await page.locator(PANEL).evaluate((el) => el.scrollWidth <= el.clientWidth + 1), "a long property name does not make the panel scroll sideways", null);
+  });
   // One page first, so that the server has transformed the modules once.
   await queue.shift()?.();
-  await Promise.all([1, 2, 3].map(async () => { while (queue.length) await queue.shift()(); }));
+  await Promise.all([1, 2, 3, 4, 5, 6].map(async () => { while (queue.length) await queue.shift()(); }));
 } finally {
   await browser.close();
   await server.close();
 }
+if (table) console.log(Object.entries(table).map(([what, sizes]) => `${what}\n${Object.entries(sizes).map(([size, at]) => `  ${size}: ${at}`).join("\n")}`).join("\n"));
 if (failures.length) {
   console.error(`${failures.length} of ${checks} checks failed:\n${failures.map((f) => f.slice(0, 500)).join("\n")}`);
   process.exit(1);

@@ -114,10 +114,8 @@ describe("query sheet placement (GH #619)", () => {
   describe("vertical placement", () => {
     const place = async (sheetHeight: number, view: number, box = BOX) => {
       vi.spyOn(window, "innerHeight", "get").mockReturnValue(view);
-      vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
-        return this.classList.contains("qs-sheet") ? sheetHeight : 0;
-      });
       vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+        if (this.classList.contains("qs-sheet-anchor")) return new DOMRect(0, 0, 800, sheetHeight);
         return (this.isConnected && this.classList.contains("qs-sentence")
           ? { ...box, toJSON() {} }
           : { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0, x: 0, y: 0, toJSON() {} }) as DOMRect;
@@ -127,19 +125,19 @@ describe("query sheet placement (GH #619)", () => {
       host.querySelector<HTMLButtonElement>(".qs-gear")!.click();
       await frames(8);
       const anchor = document.querySelector<HTMLElement>(".qs-sheet-anchor");
-      const result = { top: anchor?.style.top, hidden: anchor?.style.visibility === "hidden" };
+      const result = { top: anchor?.style.top, hidden: anchor?.style.visibility === "hidden", most: anchor?.style.maxHeight };
       dispose();
       return result;
     };
     it("stays under the sentence when it fits", async () => {
-      expect(await place(300, 820)).toEqual({ top: "140px", hidden: false });
+      expect(await place(300, 820)).toEqual({ top: "140px", hidden: false, most: "674px" });
     });
     it("flips above a sentence near the bottom of the window", async () => {
       const low = { ...BOX, top: 700, bottom: 740, y: 700 };
-      expect(await place(290, 820, low)).toEqual({ top: "410px", hidden: false });
+      expect(await place(290, 820, low)).toEqual({ top: "410px", hidden: false, most: "290px" });
     });
-    it("is clamped into the window when it fits on neither side", async () => {
-      expect(await place(700, 820)).toEqual({ top: "112px", hidden: false });
+    it("scrolls inside, still beneath the sentence, when it fits on neither side", async () => {
+      expect(await place(700, 820)).toEqual({ top: "140px", hidden: false, most: "674px" });
     });
   });
 });

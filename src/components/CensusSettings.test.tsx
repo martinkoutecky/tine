@@ -38,27 +38,27 @@ it("diagnoses ignored unknown shortcut ids including retired carry presets", () 
 });
 
 it("keeps Themes separate from Appearance and reveals rare controls through search", async () => {
-  const root = mount(() => <Settings />); openSettings("appearance"); await tick();
-  expect(root.querySelector('[data-setting-id="settings-ui-mode"]')).not.toBeNull();
-  expect(root.querySelector('[data-setting-id="themes-style"]')).toBeNull();
-  expect(root.textContent).not.toContain("Fine-tuning");
+  mount(() => <Settings />); openSettings("appearance"); await tick();
+  expect(document.querySelector('[data-setting-id="settings-ui-mode"]')).not.toBeNull();
+  expect(document.querySelector('[data-setting-id="themes-style"]')).toBeNull();
+  expect(document.body.textContent).not.toContain("Fine-tuning");
   for (const query of ["custom css", "global css", "developer tools", "embedded blocks", "standard page width"]) {
-    const search = root.querySelector<HTMLInputElement>(".settings-search-input")!;
+    const search = document.querySelector<HTMLInputElement>(".settings-search-input")!;
     search.value = query; search.dispatchEvent(new InputEvent("input", { bubbles: true })); await tick();
-    const result = [...root.querySelectorAll<HTMLButtonElement>(".settings-search-result")].find((button) => button.textContent?.includes("Advanced"))!;
+    const result = [...document.querySelectorAll<HTMLButtonElement>(".settings-search-result")].find((button) => button.textContent?.includes("Advanced"))!;
     expect(result, query).toBeDefined(); result.click(); await tick();
-    expect(root.querySelector(".settings-advanced-toggle")?.getAttribute("aria-expanded")).toBe("true");
+    expect(document.querySelector(".settings-advanced-toggle")?.getAttribute("aria-expanded")).toBe("true");
   }
 });
 
 it("hides empty Namespaces and follows live graph inventory", async () => {
   const inventory = vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { unreadable: [], entries: [] } });
-  const root = mount(() => <Sidebar />); await refreshPageIndex();
-  expect(root.textContent?.toLowerCase()).not.toContain("namespaces");
+  mount(() => <Sidebar />); await refreshPageIndex();
+  expect(document.body.textContent?.toLowerCase()).not.toContain("namespaces");
   inventory.mockResolvedValue({ rev: "2", answer: { unreadable: [], entries: [{ key: "project/roadmap", name: "Project/Roadmap", is_journal: false, day: null, target: { kind: "absent", id: "pages/Project___Roadmap.md" } }] } });
-  await refreshPageIndex(); expect(root.textContent?.toLowerCase()).toContain("namespaces");
+  await refreshPageIndex(); expect(document.body.textContent?.toLowerCase()).toContain("namespaces");
   inventory.mockResolvedValue({ rev: "3", answer: { unreadable: [], entries: [] } });
-  await refreshPageIndex(); expect(root.textContent?.toLowerCase()).not.toContain("namespaces");
+  await refreshPageIndex(); expect(document.body.textContent?.toLowerCase()).not.toContain("namespaces");
 });
 
 it.each([false, true])("opens the switcher's same new-workspace form from Commands (compact=%s)", async (compact) => {
@@ -68,7 +68,7 @@ it.each([false, true])("opens the switcher's same new-workspace form from Comman
     const root = mount(() => <WorkspaceSwitcher compact={compact} />);
     const command = paletteCommands().find((c) => c.id === "workspace/new");
     expect(command?.label).toBe("New workspace…"); command!.run(); await tick();
-    expect(root.querySelector('[aria-label="New workspace name"]')).not.toBeNull();
+    expect(document.querySelector('[aria-label="New workspace name"]')).not.toBeNull();
     expect(root.querySelector(".workspace-switcher-mark")?.textContent).toBe("W");
   } finally { setLeftSidebarOpen(wasOpen); }
 });

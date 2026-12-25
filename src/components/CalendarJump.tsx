@@ -1,13 +1,13 @@
 import { t } from "../i18n";
 import { stepMonth } from "./primitives";
-import { For, Show, createEffect, createMemo, createSignal, createUniqueId, onCleanup, onMount, type JSX } from "solid-js";
+import { For, Show, createMemo, createSignal, onCleanup, onMount, type JSX } from "solid-js";
 import { journalClock, localDayKey } from "../journal";
 import { graphEpoch } from "../graphSession";
 import { changed } from "../changeKeys";
 import { firstDayOfWeek } from "../ui";
 import { backend } from "../interface";
 import { graphOwner, readOwned } from "../owned";
-import { registerTransientLayer } from "../actions";
+import { FloatingBox } from "../actions/FloatingBox";
 import { readOr } from "../interface";
 import { openJournalDay, whereOf, type Where } from "../navigation";
 import { createGraphResource } from "../graphResource";
@@ -24,9 +24,7 @@ const DOW_BASE = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 // honours :start-of-week, matching the scheduled/deadline picker.
 export function CalendarJump(props: { onOpenReady?: (open: () => void) => void; triggerClass?: string; triggerStyle?: JSX.CSSProperties } = {}): JSX.Element {
   const [open, setOpen] = createSignal(false);
-  const transientId = `calendar-jump-${createUniqueId()}`;
   let trigger: HTMLButtonElement | undefined;
-  let overlayRoot: HTMLDivElement | undefined;
   // "today" is REFRESHED each time the popup opens (see `toggle`), not captured once:
   // CalendarJump is mounted permanently in the topbar, so a plain `new Date()` would
   // freeze at the app-launch day and never roll over (issue #11).
@@ -84,30 +82,24 @@ export function CalendarJump(props: { onOpenReady?: (open: () => void) => void; 
   const hasContent = (d: number) =>
     haveContent().has(view().y * 10000 + (view().m + 1) * 100 + d);
 
-  createEffect(() => {
-    if (!open()) return;
-    const unregister = registerTransientLayer({
-      id: transientId,
-      root: () => overlayRoot ?? null,
-      trigger: () => trigger ?? null,
-      dismiss: () => { setOpen(false); return true; },
-    });
-    onCleanup(unregister);
-  });
-
   onMount(() => {
     props.onOpenReady?.(openCalendar);
     onCleanup(() => props.onOpenReady?.(() => {}));
   });
 
+  // It hangs in the toolbar's far corner, whichever button opened it.
+  const corner = () => {
+    const bar = (trigger!.closest(".topbar") ?? trigger!).getBoundingClientRect();
+    return { left: bar.left + 12, right: bar.right - 12, top: bar.top, bottom: bar.bottom };
+  };
   return (
     <>
       <button ref={trigger} data-toolbar-action={props.triggerStyle ? "calendar" : undefined} style={props.triggerStyle} class={`icon-btn ${props.triggerClass ?? ""}`} title={t("calendar-jump-go-to-date")} onClick={(event) => { const where = whereOf(event); if (where === "here") toggle(); else pickDate(journalClock.now(), where); }}>
         <ToolbarActionIcon id="calendar" />
       </button>
       <Show when={open()}>
-        <div ref={overlayRoot} class="dp-overlay" onClick={() => setOpen(false)}>
-          <div class="date-picker calendar-jump-pop" onClick={(e) => e.stopPropagation()}>
+          <FloatingBox id="calendar-jump" at={corner} opener={trigger} align="end" gap={-2} class="date-picker calendar-jump-pop" role="dialog"
+            label={t("calendar-jump-go-to-date")} dismiss={() => setOpen(false)}>
             <div class="dp-head">
               <button class="dp-nav" onClick={() => step(-1)} title={t("calendar-jump-previous-month")}>‹</button>
               <span class="dp-title">{MONTHS[view().m]} {view().y}</span>
@@ -135,8 +127,7 @@ export function CalendarJump(props: { onOpenReady?: (open: () => void) => void; 
             <div class="dp-foot">
               <button class="dp-today" onClick={(event) => pickDate(today, whereOf(event))}>{t("calendar-jump-today")}</button>
             </div>
-          </div>
-        </div>
+          </FloatingBox>
       </Show>
     </>
   );

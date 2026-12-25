@@ -4,6 +4,7 @@ import { For, Show, type Accessor, type JSX, type Setter } from "solid-js";
 import { isMac } from "../../nativeChrome";
 import { fromRow, highlight } from "../../names";
 import { open } from "../../navigation";
+import { FloatingBox } from "../../actions/FloatingBox";
 import { assetKey } from "../pdf";
 import { pdfTakesOverPane } from "../../navigation/leaf";
 import type { PdfOutlineItem } from "./pdfOutline";
@@ -53,6 +54,7 @@ export interface PdfViewerViewModel {
   commitPageField: () => void;
   openFind: () => void;
   closeFind: () => void;
+  closeHighlightMenu: () => void;
   zoomBy: (factor: number) => void;
   fitWidthScale: () => number;
   fitHeightScale: () => number;
@@ -79,14 +81,9 @@ export interface PdfViewerViewModel {
   deleteHighlight: (id: string) => Promise<void>;
   setViewerRootEl: (el: HTMLDivElement) => void;
   setFindTriggerEl: (el: HTMLButtonElement) => void;
-  setSettingsTriggerEl: (el: HTMLButtonElement) => void;
-  setOutlineTriggerEl: (el: HTMLButtonElement) => void;
-  setSettingsRootEl: (el: HTMLDivElement) => void;
-  setOutlineRootEl: (el: HTMLDivElement) => void;
   setFindRootEl: (el: HTMLDivElement) => void;
   setFindInputEl: (el: HTMLInputElement) => void;
   setScrollRef: (el: HTMLDivElement) => void;
-  setHighlightMenuRootEl: (el: HTMLDivElement) => void;
 }
 
 /** Render the reader controls and overlays supplied by one mounted viewer. */
@@ -103,9 +100,11 @@ export function PdfViewerView(view: PdfViewerViewModel): JSX.Element {
     activateOutlineItem, scheduleFind, nextMatch, onAreaDown, onMouseUp,
     onTouchSelectionEnd, onWheel, onScroll, recolorHighlight, createAreaHighlight,
     createHighlight, copyExistingHighlightRef, openExistingHighlightReferences,
-    deleteHighlight, setViewerRootEl, setFindTriggerEl, setSettingsTriggerEl,
-    setOutlineTriggerEl, setSettingsRootEl, setOutlineRootEl, setFindRootEl,
-    setFindInputEl, setScrollRef, setHighlightMenuRootEl } = view;
+    deleteHighlight, setViewerRootEl, setFindTriggerEl, setFindRootEl,
+    setFindInputEl, setScrollRef, closeHighlightMenu } = view;
+  let settingsTrigger!: HTMLButtonElement, outlineTrigger!: HTMLButtonElement;
+  // In a narrow reader the tools that do not fit in its bar are in the menu.
+  const narrow = () => !outlineTrigger.getClientRects().length;
   return (
     <div
       ref={setViewerRootEl}
@@ -191,7 +190,7 @@ export function PdfViewerView(view: PdfViewerViewModel): JSX.Element {
             {t("pdf-notes")}</button>
           </Show>
           <button
-            ref={setOutlineTriggerEl}
+            ref={outlineTrigger}
             type="button"
             class="icon-btn pdf-overflow-action"
             classList={{ active: outlineOpen() }}
@@ -206,7 +205,7 @@ export function PdfViewerView(view: PdfViewerViewModel): JSX.Element {
             ☷
           </button>
           <button
-            ref={setSettingsTriggerEl}
+            ref={settingsTrigger}
             type="button"
             class="icon-btn"
             classList={{ active: settingsOpen() }}
@@ -242,7 +241,8 @@ export function PdfViewerView(view: PdfViewerViewModel): JSX.Element {
         </div>
       </Show>
       <Show when={settingsOpen()}>
-        <div ref={setSettingsRootEl} class="pdf-settings-menu" role="dialog" aria-label={t("pdf-pdf-settings")}>
+        <FloatingBox id="pdf-settings" at={settingsTrigger} align="end" gap={8} class={`pdf-settings-menu ${narrow() ? "narrow" : ""}`} role="dialog"
+          label={t("pdf-pdf-settings")} attrs={{ "data-theme": theme() }} dismiss={() => setSettingsOpen(false)}>
           <div class="pdf-settings-overflow" aria-label={t("pdf-reader-tools")}>
             <button type="button" onClick={() => { setScale(fitWidthScale()); setSettingsOpen(false); }}>{t("pdf-fit-width")}</button>
             <button type="button" onClick={() => { setScale(fitHeightScale()); setSettingsOpen(false); }}>{t("pdf-fit-height")}</button>
@@ -283,10 +283,11 @@ export function PdfViewerView(view: PdfViewerViewModel): JSX.Element {
               }}
             </For>
           </div>
-        </div>
+        </FloatingBox>
       </Show>
       <Show when={outlineOpen()}>
-        <div ref={setOutlineRootEl} class="pdf-outline-panel" role="dialog" aria-label={t("pdf-document-outline")}>
+        <FloatingBox id="pdf-outline" at={narrow() ? settingsTrigger : outlineTrigger} align="end" gap={8} room={480} class="pdf-outline-panel" role="dialog"
+          label={t("pdf-document-outline")} attrs={{ "data-theme": theme() }} dismiss={() => setOutlineOpen(false)}>
           <div class="pdf-outline-heading">{t("pdf-outline")}</div>
           <Show when={outlineReady()} fallback={<div class="pdf-outline-loading">{t("pdf-loading-outline")}</div>}>
             <Show when={outlineTruncated()}>
@@ -301,7 +302,7 @@ export function PdfViewerView(view: PdfViewerViewModel): JSX.Element {
               />
             </Show>
           </Show>
-        </div>
+        </FloatingBox>
       </Show>
       <Show when={findOpen()}>
         <div ref={setFindRootEl} class="pdf-find-bar">
@@ -348,11 +349,10 @@ export function PdfViewerView(view: PdfViewerViewModel): JSX.Element {
         />
       </Show>
       <Show when={menu()}>
-        <div
-          ref={setHighlightMenuRootEl}
-          class="pdf-color-menu"
-          style={{ left: `${menu()!.x}px`, top: `${menu()!.y + 8}px` }}
-        >
+        {/* The words stay marked while it is open. Pressing elsewhere gives up an area that has no colour yet; the menu
+            of a highlight stays. */}
+        <FloatingBox id="pdf-highlight-menu" at={{ x: menu()!.x, y: menu()!.y + 8 }} keys={false} class="pdf-color-menu"
+          dismiss={(reason) => { if (reason !== "explicit" || pendingArea()) closeHighlightMenu(); }}>
           <For each={COLORS}>
             {(c) => (
               <button
@@ -398,7 +398,7 @@ export function PdfViewerView(view: PdfViewerViewModel): JSX.Element {
               ✕
             </button>
           </Show>
-        </div>
+        </FloatingBox>
       </Show>
     </div>
   );

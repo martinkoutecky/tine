@@ -89,7 +89,7 @@ describe("mobile safe-area insets", () => {
     const bar = block(css, ".sel-toolbar");
     expect(bar).toContain("padding: 3px;");
     expect(bar).toContain("border: 1px solid");
-    expect(block(css, ".sel-toolbar button")).toContain("height: 24px;");
+    expect(block(css, ":is(.sel-toolbar, .sel-toolbar-overflow) button")).toContain("height: 24px;");
   });
 
   it("puts a phone-width modal's top edge on the inset and fills the inset box", () => {

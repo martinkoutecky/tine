@@ -28,7 +28,7 @@ function mountedHost() {
 function registryListeners(calls: unknown[][]) {
   // The registry registers ONE function for both `focusin` and `pointerdown`.
   // Other producers put capture listeners on the same document — an open
-  // popover's `dismissOnOutsidePointer` registers a different function for
+  // box registers a different function for
   // `pointerdown` and `mousedown` — so identify the registry's pair by that
   // shared identity rather than by event type alone, or this scan silently
   // adopts a neighbour's listener and asserts its lifecycle instead.
@@ -60,7 +60,7 @@ afterEach(() => {
 });
 
 describe("GH #161 P1D1-C registry identity and listener lifecycle", () => {
-  it("reactivates real Find by focus, then routes window Escape through the global dispatcher without closing newer Help", async () => {
+  it("Escape closes the open Help menu, a box over the page, before Find, whichever was opened or focused last", async () => {
     const host = mountedHost();
     const dispose = render(() => <><InPageFind /><HelpPopup /></>, host);
     const uninstall = installKeybindings();
@@ -73,15 +73,18 @@ describe("GH #161 P1D1-C registry identity and listener lifecycle", () => {
       find.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
 
       expect(host.querySelector(".inpage-find-bar")).not.toBeNull();
-      expect(host.querySelector(".help-menu")).not.toBeNull();
-      expect(topTransientLayer()?.id).toBe("in-page-find");
+      expect(document.querySelector(".help-menu")).not.toBeNull();
+      expect(topTransientLayer()?.id).toBe("help");
 
       const event = escape();
       window.dispatchEvent(event);
       await tick();
       expect(event.defaultPrevented).toBe(true);
+      expect(document.querySelector(".help-menu")).toBeNull();
+      expect(host.querySelector(".inpage-find-bar")).not.toBeNull();
+      window.dispatchEvent(escape());
+      await tick();
       expect(host.querySelector(".inpage-find-bar")).toBeNull();
-      expect(host.querySelector(".help-menu")).not.toBeNull();
     } finally {
       closeInPageFind({ restoreFocus: false });
       closeHelpPopup();
@@ -105,7 +108,7 @@ describe("GH #161 P1D1-C registry identity and listener lifecycle", () => {
       const help = host.querySelector<HTMLElement>(".help-corner")!;
       help.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
 
-      expect(host.querySelector(".help-menu")).not.toBeNull();
+      expect(document.querySelector(".help-menu")).not.toBeNull();
       expect(host.querySelector(".inpage-find-bar")).not.toBeNull();
       expect(topTransientLayer()?.id).toBe("help");
 
@@ -113,7 +116,7 @@ describe("GH #161 P1D1-C registry identity and listener lifecycle", () => {
       window.dispatchEvent(event);
       await tick();
       expect(event.defaultPrevented).toBe(true);
-      expect(host.querySelector(".help-menu")).toBeNull();
+      expect(document.querySelector(".help-menu")).toBeNull();
       expect(host.querySelector(".inpage-find-bar")).not.toBeNull();
     } finally {
       closeInPageFind({ restoreFocus: false });
@@ -141,13 +144,14 @@ describe("GH #161 P1D1-C registry identity and listener lifecycle", () => {
       await tick();
       expectRemoved(removeSpy, findListeners);
 
+      // A box is brought forward by nothing but being opened: it has no such listeners.
       const beforeHelp = addSpy.mock.calls.length;
       toggleHelpPopup();
       await tick();
-      const oldHelp = host.querySelector<HTMLElement>(".help-corner")!;
-      const helpListeners = registryListeners(addSpy.mock.calls.slice(beforeHelp));
+      const oldHelp = document.querySelector<HTMLElement>(".help-menu")!;
+      expect(registryListeners(addSpy.mock.calls.slice(beforeHelp))).toEqual([]);
       dispose();
-      expectRemoved(removeSpy, helpListeners);
+      expect(topTransientLayer()).toBeUndefined();
 
       // Keep the old DOM roots observable after their ordinary/component
       // cleanup.  Their former handlers must not re-register or steal recency.

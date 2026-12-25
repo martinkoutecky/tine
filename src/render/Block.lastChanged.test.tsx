@@ -13,7 +13,7 @@ import { RefBlocks } from "./RefBlocks";
 beforeAll(() => initParser());
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); resetStore(); document.body.innerHTML = ""; });
-const tooltipText = (bullet: HTMLElement) => bullet.querySelector('[role="tooltip"]')?.textContent ?? "";
+const tooltipText = (bullet: HTMLElement) => document.querySelector('[role="tooltip"]')?.textContent ?? "";
 const hover = (bullet: HTMLElement) => bullet.dispatchEvent(new MouseEvent("mouseenter"));
 const leave = (bullet: HTMLElement) => bullet.dispatchEvent(new MouseEvent("mouseleave"));
 const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
@@ -44,7 +44,7 @@ it.each(rows)("the box over a %s bullet opens after the pointer has rested 500 m
     expect(bullet.querySelector('[role="tooltip"]')).toBeNull();
     expect(read).not.toHaveBeenCalled();
     await wait(1);
-    expect(bullet.querySelector('[role="tooltip"]')).not.toBeNull();
+    expect(document.querySelector('[role="tooltip"]')).not.toBeNull();
     expect(read).toHaveBeenCalledOnce();
     expect(bullet.title).toBe(""); // one visible tooltip, without a second native popup
   } finally { dispose(); }
@@ -95,7 +95,7 @@ it.each<[BlockLastChanged, string]>([
     expect(read).toHaveBeenCalledOnce();
     expect(read.mock.calls[0][0]).toBe("pages/History.md");
     expect(read.mock.calls[0][1]).toContain("A note");
-    expect(bullet.querySelectorAll('[role="tooltip"]')).toHaveLength(1);
+    expect(document.querySelectorAll('[role="tooltip"]')).toHaveLength(1);
     leave(bullet);
     expect(bullet.querySelector('[role="tooltip"]')).toBeNull();
   } finally { dispose(); }

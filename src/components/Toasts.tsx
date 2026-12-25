@@ -1,12 +1,12 @@
-import { For, Show, batch, createEffect, createMemo, createSignal, onCleanup, untrack, type JSX } from "solid-js";
+import { For, Show, batch, createEffect, createMemo, createSignal, untrack, type JSX } from "solid-js";
 import { toasts, dismissToast, pushToast, toUiText } from "../toasts";
 import { t, msg, render, t as tr } from "../i18n";
-import { writeClipboardText, registerTransientLayer } from "../actions";
+import { writeClipboardText } from "../actions";
+import { FloatingBox } from "../actions/FloatingBox";
 import { lightbox, setLightbox, lightboxGallery, lightboxIndex, setLightboxIndex } from "../ui";
 import { createImageViewerGestures, type Transform } from "../imageViewerGestures";
 import { stepIndex } from "../imageGallery";
 import { copyImageFromSrc as copyLightboxImage } from "../copyImage";
-import { queryAllWindows } from "../windowRealm";
 import { assetNameForBlobUrl } from "../assetCache";
 import { bindingOwner } from "../owned";
 
@@ -95,19 +95,6 @@ export function Lightbox(): JSX.Element {
       pushToast(msg("toasts-couldn-t-copy-the-image"), "error");
     }
   };
-  createEffect(() => {
-    if (!lightbox()) return;
-    const unregister = registerTransientLayer({
-      id: "image-lightbox",
-      root: () => queryAllWindows<HTMLElement>(".lightbox-overlay"),
-      dismiss: () => {
-        if (menu()) { setMenu(null); return true; }
-        setLightbox(null);
-        return true;
-      },
-    });
-    onCleanup(unregister);
-  });
   // The page's images and the slot showing now (GH #501). A plain setLightbox(src)
   // that matches no slot shows that one image alone.
   const gallery = createMemo(() => {
@@ -175,13 +162,11 @@ export function Lightbox(): JSX.Element {
   };
   return (
     <Show when={lightbox()}>
-      <div
-        class="lightbox-overlay"
-        classList={{ "lightbox-ui-hidden": !controls() }}
-        ref={bind}
+      <FloatingBox id="image-lightbox" at="window" dismiss={() => setLightbox(null)} box={bind}
+        class={`lightbox-overlay ${controls() ? "" : "lightbox-ui-hidden"}`} attrs={{
         // PhotoSwipe's backdrop opacity during a vertical drag: 1 - |offset| / (viewport height / 3).
-        style={{ "--lightbox-dim": String(Math.max(0, 1 - Math.abs(view().dy) / ((overlayEl?.clientHeight || 800) / 3))) }}
-        onClick={(e) => {
+        get style() { return { "--lightbox-dim": String(Math.max(0, 1 - Math.abs(view().dy) / ((overlayEl?.clientHeight || 800) / 3))) }; },
+        onClick: (e) => {
           // A touch never closes by tapping (PhotoSwipe: a tap toggles the
           // controls; the viewer closes by drag, pinch, the close button or
           // Back). The click that follows a drag / pinch / double-tap is not a
@@ -190,8 +175,7 @@ export function Lightbox(): JSX.Element {
           if (gestures.swallowClick(e.timeStamp)) { e.stopPropagation(); return; }
           setMenu(null);
           setLightbox(null);
-        }}
-      >
+        } }}>
         <img
           ref={imgEl}
           class="lightbox-img"
@@ -227,16 +211,11 @@ export function Lightbox(): JSX.Element {
             void copy();
           }}
         >{t("toasts-copy")}</button>
-        <Show when={menu()}>
-          <div
-            class="lightbox-menu"
-            style={{ left: `${menu()!.x}px`, top: `${menu()!.y}px` }}
-            onClick={(e) => e.stopPropagation()}
-          >
+        <Show when={menu()}>{(at) =>
+          <FloatingBox id="image-menu" at={at()} class="lightbox-menu" dismiss={() => setMenu(null)}>
             <button onClick={() => void copy()}>{t("toasts-copy-image")}</button>
-          </div>
-        </Show>
-      </div>
+          </FloatingBox>}</Show>
+      </FloatingBox>
     </Show>
   );
 }

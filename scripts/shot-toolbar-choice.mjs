@@ -97,7 +97,7 @@ try {
     await page.keyboard.press("Escape");
     await page.locator('[data-topbar-overflow-trigger]').click();
     await page.locator('[data-topbar-overflow-action="workspaces"]').click();
-    await page.locator('[data-workspace-switcher-sidebar] .workspace-menu').waitFor();
+    await page.locator('.workspace-menu').waitFor();
     assert.equal(await page.locator('.workspace-edit-input').count(), 0, "Workspaces must open the picker without a creation form");
     await page.evaluate(async () => { (await import("/src/ui.ts")).setLeftSidebarOpen(false); });
     await page.locator('[data-topbar-overflow-trigger]').click();
@@ -117,8 +117,8 @@ try {
     await page.keyboard.press("Tab");
     assert.equal(await page.evaluate(() => document.activeElement.dataset.toolbarAction), "calendar", "Tab continues through the chosen toolbar order");
     await page.locator('header.topbar [data-workspace-switcher] > button').click();
-    await page.locator('header.topbar .workspace-menu').waitFor();
-    assert(await page.locator('header.topbar .workspace-menu').evaluate(menu => { const rect = menu.getBoundingClientRect(); return rect.left >= 0 && rect.right <= window.innerWidth; }), "chosen Workspaces menu leaves the screen");
+    await page.locator('.workspace-menu').waitFor();
+    assert(await page.locator('.workspace-menu').evaluate(menu => { const rect = menu.getBoundingClientRect(); return rect.left >= 0 && rect.right <= window.innerWidth; }), "chosen Workspaces menu leaves the screen");
     await page.locator('header.topbar [data-workspace-switcher] > button').click();
     await page.setViewportSize({ width: 900, height: 1200 });
     await page.evaluate(async () => { (await import("/src/ui.ts")).openSettings("appearance"); });

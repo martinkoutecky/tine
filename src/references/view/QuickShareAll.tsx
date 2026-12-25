@@ -11,7 +11,7 @@ import { exportSheets } from "../../sheet";
 import { initQueryExportBudget, queryExportBudgetBytes } from "../../query/ui";
 import { propertiesByIdentity, queryMacroExtents } from "../../text";
 import { queryWorkspaceDsl } from "../../query";
-import { registerModalLayer, trapTab } from "../../actions";
+import { FloatingBox } from "../../actions/FloatingBox";
 import { pushToast } from "../../toasts";
 import { dbg } from "../../debug";
 import { FolderExportMembership } from "./FolderExportMembership";
@@ -217,17 +217,9 @@ function BatchDialog(props: { close: () => void; target: object }): JSX.Element 
     }
     if (owner()) setBusy(null);
   };
-  let dialog!: HTMLDivElement;
-  let overlay!: HTMLDivElement;
-  onMount(() => {
-    onCleanup(registerModalLayer({ id: "quick-share-all", root: () => overlay, dismiss: () => { props.close(); return true; } }));
-    queueMicrotask(() => dialog?.focus());
-    void prepare();
-  });
-  return <div class="modal-overlay" ref={overlay} onClick={props.close}>
-    <div ref={dialog} class="settings-modal share-dialog quick-share-all-dialog" role="dialog" aria-modal="true"
-      aria-labelledby="quick-share-all-title" tabIndex={-1} onClick={event => event.stopPropagation()}
-      onKeyDown={event => trapTab(event, dialog)}>
+  onMount(() => void prepare());
+  return <FloatingBox id="quick-share-all" at="centre" veilClass="modal-overlay" class="settings-modal share-dialog quick-share-all-dialog"
+      role="dialog" attrs={{ "aria-labelledby": "quick-share-all-title" }} dismiss={() => props.close()}>
       <div class="settings-pane">
         <div class="settings-pane-head"><span id="quick-share-all-title">{t("quick-share-all")}</span>
           <button type="button" class="icon-btn quick-share-all-close" aria-label={t("share-dialog-close")} onClick={props.close}>✕</button></div>
@@ -273,6 +265,5 @@ function BatchDialog(props: { close: () => void; target: object }): JSX.Element 
               || (entries().some(entry => entry.folder?.plan.anchor === "block") && !acknowledged())} onClick={() => void confirm()}>{t("quick-share-all-confirm")}</button></Show>
         </div>
       </div>
-    </div>
-  </div>;
+    </FloatingBox>;
 }

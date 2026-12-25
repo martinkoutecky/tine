@@ -118,15 +118,15 @@ describe("GH #705 + D-20261018-W1: modified-click and chord paths open a backgro
     const dispose = render(() => <QuickSwitcher />, root);
     try {
       openSwitcher();
-      await vi.waitFor(() => expect(root.querySelector(".switcher-row")).not.toBeNull());
+      await vi.waitFor(() => expect(document.querySelector(".switcher-row")).not.toBeNull());
       const before = tabCount();
-      root.querySelector<HTMLElement>(".switcher-row")!.dispatchEvent(new MouseEvent("mousedown", {
+      document.querySelector<HTMLElement>(".switcher-row")!.dispatchEvent(new MouseEvent("mousedown", {
         button: 0, ctrlKey: true, bubbles: true, cancelable: true,
       }));
       await vi.waitFor(() => expect(tabCount()).toBe(before + 1));
       // The switcher stays open so several results can fan out.
-      expect(root.querySelector(".switcher-overlay")).not.toBeNull();
-      root.querySelector<HTMLInputElement>(".switcher-input")!.dispatchEvent(new KeyboardEvent("keydown", {
+      expect(document.querySelector(".switcher-overlay")).not.toBeNull();
+      document.querySelector<HTMLInputElement>(".switcher-input")!.dispatchEvent(new KeyboardEvent("keydown", {
         key: "Enter", ctrlKey: true, bubbles: true, cancelable: true,
       }));
       await vi.waitFor(() => expect(tabCount()).toBe(before + 2));

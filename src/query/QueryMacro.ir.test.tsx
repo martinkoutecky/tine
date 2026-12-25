@@ -997,7 +997,7 @@ describe("B5: the save path chooses the name and answers NotApplicable", () => {
       });
       save.focus(); save.click();
       await settle();
-      if (expressible) expect(document.activeElement).toBe(root.querySelector(".query-text-pane-input"));
+      if (expressible) expect(document.activeElement).toBe(document.querySelector(".query-text-pane-input"));
       else expect(root.querySelector(".qc-panel")?.contains(document.activeElement)).toBe(true);
       document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
       expect(root.querySelector(".qc-panel")).toBeNull();

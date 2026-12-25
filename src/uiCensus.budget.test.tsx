@@ -48,22 +48,22 @@ const labels: Record<string, string[]> = {};
 async function measureSettings() {
   // The home-page picker lists graph pages; an empty graph keeps it structural.
   vi.spyOn(backend(), "quickSwitch").mockResolvedValue([]);
-  const { root, dispose } = mount(() => <Settings />);
+  const { dispose } = mount(() => <Settings />);
   try {
     openSettings("appearance");
-    const nav = await settled(() => root.querySelectorAll(".settings-nav-item").length);
+    const nav = await settled(() => document.querySelectorAll(".settings-nav-item").length);
     counts["settings.tabs"] = nav;
     // Keep the ordinary navigation budget, then expose gated tab bodies too.
     resetQuickShareGateForTest();
     vi.spyOn(backend(), "quickShareList").mockResolvedValue({ connectionTestAvailable: false, account: null, shares: [], error: null });
     await primeQuickShareGate();
-    await settled(() => root.querySelectorAll(".settings-nav-item").length);
-    const tabs = [...root.querySelectorAll<HTMLElement>(".settings-nav-item")].map(item => item.dataset.settingsTab as SettingsTabId);
+    await settled(() => document.querySelectorAll(".settings-nav-item").length);
+    const tabs = [...document.querySelectorAll<HTMLElement>(".settings-nav-item")].map(item => item.dataset.settingsTab as SettingsTabId);
     for (const tab of tabs) {
       openSettings(tab);
       // Anchor: the tab is current once its nav item is active.
-      await settled(() => [root.querySelector(".settings-nav-item.active")?.textContent, root.querySelector(".settings-pane-body")?.innerHTML.length]);
-      const body = required(root.querySelector<HTMLElement>(".settings-pane-body"), `Settings ${tab} body`);
+      await settled(() => [document.querySelector(".settings-nav-item.active")?.textContent, document.querySelector(".settings-pane-body")?.innerHTML.length]);
+      const body = required(document.querySelector<HTMLElement>(".settings-pane-body"), `Settings ${tab} body`);
       // Shortcut rows are the command registry rendered once more (143 rows);
       // the chrome around them is the Settings surface. Search results are not settings.
       const own = (el: HTMLElement) => !el.closest(".settings-search-results, .help-shortcut-row, .spellcheck-dict");

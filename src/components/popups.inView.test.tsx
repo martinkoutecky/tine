@@ -1,13 +1,13 @@
-// GH #1065, #1097, #1142: popups stand in the visible part of the window, against what they belong to.
-// jsdom has no layout, so the rectangles here are made up; they pin the arithmetic and the wiring.
+// GH #1065, #1097, #1142, #619: popups stand in the visible part of the window, against what they belong to.
+// jsdom has no layout, so the rectangles here are made up; `scripts/check-floating-boxes.mjs` looks at the real ones.
 import { readFileSync } from "node:fs";
 import { createRoot } from "solid-js";
 import { render } from "solid-js/web";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { completionStyle } from "../editor/EditorAutocomplete";
+import { FloatingBox, placeBeside } from "../actions/FloatingBox";
+import { EditorAutocomplete } from "../editor/EditorAutocomplete";
 import { selectionToolbarPlacement } from "../editor/selectionToolbarPlacement";
 import { ClockBadge } from "../render/blockParts";
-import { fitTooltip } from "../render/popoverFit";
 
 const rect = (left: number, top: number, width: number, height: number) => new DOMRect(left, top, width, height);
 const place = (el: HTMLElement, box: DOMRect) => {
@@ -31,84 +31,50 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-describe("completion popup (GH #1065)", () => {
+describe("a box beside its control", () => {
+  const window = { top: 0, bottom: 480 };
+  it("stays below when it fits there", () => expect(placeBeside({ top: 100, bottom: 130 }, 280, window, 2)).toEqual({ side: "below", room: 342 }));
+  it("goes above when it only fits there", () => expect(placeBeside({ top: 400, bottom: 430 }, 280, window, 2)).toEqual({ side: "above", room: 392 }));
+  it("takes the larger side and scrolls inside when it fits on neither (GH #1065)", () =>
+    expect(placeBeside({ top: 240, bottom: 270 }, 280, { top: 0, bottom: 422 }, 2)).toEqual({ side: "above", room: 232 }));
+  it("covers its control when neither side holds two rows", () =>
+    expect(placeBeside({ top: 60, bottom: 90 }, 280, { top: 0, bottom: 140 }, 2)).toEqual({ side: "across", room: 128 }));
+  it("does not change sides while it follows its control and has room there", () => {
+    expect(placeBeside({ top: 300, bottom: 330 }, 100, window, 2, "below", "above").side).toBe("above");
+    expect(placeBeside({ top: 100, bottom: 130 }, 280, window, 2, "below", "above").side).toBe("below");
+  });
+});
+
+describe("completion list (GH #1065)", () => {
   it("stays between the top bar and the editing toolbar, scrolling inside", () => {
     view(390, 480);
     add("topbar", rect(0, 0, 390, 48));
     add("mobile-keyboard-toolbar", rect(0, 422, 390, 58));
-    const editor = add("block-editor", rect(34, 240, 340, 30));
-    const style = completionStyle(editor, { left: 34, top: 240, bottom: 270 }, undefined, false);
-    // Above the caret line: 240 - 48 = 192px of room, less the gaps.
-    expect(style).toEqual({ left: "34px", bottom: "242px", "max-height": "min(280px, 186px)" });
-  });
-
-  it("stands as before where there is room below, and near the right edge", () => {
-    view(1280, 800);
-    const editor = add("block-editor", rect(1200, 100, 80, 30));
-    expect(completionStyle(editor, { left: 1200, top: 100, bottom: 130 }, undefined, false))
-      .toMatchObject({ left: "1032px", top: "132px" });
-  });
-
-  it("does not clamp in quick capture, whose window grows to fit", () => {
-    view(640, 120);
-    const editor = add("block-editor", rect(20, 20, 600, 30));
-    expect(completionStyle(editor, { left: 20, top: 20, bottom: 50 }, undefined, true))
-      .toEqual({ left: "20px", top: "52px" });
+    const dispose = render(() => <EditorAutocomplete items={[{ label: "one" }]} index={0} id="list" dismiss={() => {}} select={() => {}}
+      blockState={null} retry={() => {}} at={() => ({ left: 34, top: 240, bottom: 270 })} />, add("host", rect(0, 0, 390, 480)));
+    const { left, bottom, maxHeight } = document.querySelector<HTMLElement>(".autocomplete")!.style;
+    // Over the caret's line: 240 - 48 = 192 px of room, less the gaps.
+    expect({ left, bottom, maxHeight }).toEqual({ left: "34px", bottom: "244px", maxHeight: "182px" });
+    dispose();
   });
 });
 
 describe("hover tooltip (GH #1097)", () => {
-  // The box is a child of its anchor, so `left`/`top`/`bottom` are read from the anchor's box. That holds
-  // in a query result (its box is transformed) and keeps the box on the anchor through a scroll.
-  function tooltip(anchor: DOMRect, width: number, height: number, parent?: HTMLElement) {
-    const bullet = add("bullet-container", anchor, parent);
-    const tip = add("bullet-tooltip", rect(0, 0, width, height), bullet);
-    Object.defineProperty(tip, "offsetWidth", { value: width });
-    Object.defineProperty(tip, "offsetHeight", { value: height });
-    fitTooltip(tip);
-    return tip.style;
-  }
-  const offsets = (style: CSSStyleDeclaration) => [style.position, style.left, style.top, style.bottom];
-
-  it("is kept inside the window, offset from its own anchor", () => {
-    view(1000, 600);
-    expect(offsets(tooltip(rect(900, 150, 16, 16), 400, 60))).toEqual(["", "-308px", "22px", "auto"]);
-  });
-
-  it("goes above its bullet at the bottom edge", () => {
-    view(1000, 600);
-    expect(offsets(tooltip(rect(100, 560, 16, 16), 400, 60))).toEqual(["", "0px", "auto", "22px"]);
-  });
-
-  it("is narrowed and kept inside a sidebar that would clip it", () => {
-    view(1000, 600);
-    const sidebar = add("right-sidebar", rect(640, 48, 360, 552));
-    sidebar.style.overflowY = "auto";
-    const style = tooltip(rect(900, 150, 16, 16), 300, 60, sidebar);
-    expect(style.getPropertyValue("--tooltip-room")).toBe("344px");
-    expect(style.left).toBe("-208px");
-  });
-
-  // jsdom cannot lay this out; the browser run shows it. This keeps the rule from being dropped.
-  it("is not cut off by the sidebar card it opens in", () => {
-    const css = readFileSync("src/styles/app.css", "utf8");
-    expect(css).toMatch(/\.rs-item:has\(\.clock-badge:hover, \.clock-badge:focus-within, \.bullet-container:hover > \.bullet-tooltip\) \{\s*overflow: visible;/);
-  });
-
-  it("stays where it was placed when the page scrolls its focused badge away", () => {
+  it("goes out of sight with its badge, and comes back with it", () => {
     view(1000, 600);
     const host = add("host", rect(0, 0, 1000, 600));
     const dispose = render(() => <ClockBadge info={{ summary: "1m", seconds: 60, rows: [] }} />, host);
     const badge = place(host.querySelector<HTMLElement>(".clock-badge")!, rect(100, 150, 60, 18));
-    const tip = host.querySelector<HTMLElement>(".clock-tooltip")!;
-    Object.defineProperty(tip, "offsetWidth", { value: 300 });
-    Object.defineProperty(tip, "offsetHeight", { value: 90 });
     badge.focus();
-    const placed = tip.getAttribute("style");
-    expect([tip.style.position, tip.style.top]).toEqual(["", "24px"]);
+    const tip = document.querySelector<HTMLElement>(".clock-tooltip")!;
+    expect(host.contains(tip)).toBe(false);
+    expect([tip.style.visibility, tip.style.top]).toEqual(["", "174px"]);
     place(badge, rect(100, -900, 60, 18));
     window.dispatchEvent(new Event("scroll"));
-    expect(tip.getAttribute("style")).toBe(placed);
+    expect(tip.style.visibility).toBe("hidden");
+    place(badge, rect(100, 130, 60, 18));
+    window.dispatchEvent(new Event("scroll"));
+    expect([tip.style.visibility, tip.style.top]).toEqual(["", "154px"]);
     dispose();
   });
 });
@@ -121,12 +87,43 @@ describe("selection toolbar (GH #1142)", () => {
     createRoot((dispose) => {
       const placement = selectionToolbarPlacement(() => editor, () => true,
         () => ({ first: { left: 900, top: 152, bottom: 176 }, last: { left: 990, top: 152, bottom: 176 } }));
-      const toolbar = add("sel-toolbar", rect(0, 0, 240, 32));
-      placement.toolbar(toolbar as HTMLDivElement);
-      placement.position();
-      expect(toolbar.style.left).toBe("900px");
-      expect(toolbar.style.top).toBe("116px");
+      expect(placement.at()).toEqual({ left: 900, right: 900, top: 152, bottom: 176, ceiling: 48 });
       dispose();
     });
+  });
+});
+
+describe("a box and the block that made it (GH #619)", () => {
+  it("keeps every press, key and right-click in it from that block, and runs its own handlers", () => {
+    const seen: string[] = [], root = add("root", rect(0, 0, 100, 100));
+    const dispose = render(() => (
+      <div onMouseDown={() => seen.push("mousedown")} onClick={() => seen.push("click")} onKeyDown={() => seen.push("keydown")}
+        onContextMenu={() => seen.push("contextmenu")}>
+        <FloatingBox id="made" at={{ x: 5, y: 5 }} class="made"><button type="button" onClick={() => seen.push("own")}>x</button></FloatingBox>
+      </div>), root);
+    const button = document.querySelector(".made button")!;
+    expect(root.contains(button)).toBe(false);
+    for (const type of ["mousedown", "click", "contextmenu"]) button.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true }));
+    button.dispatchEvent(new KeyboardEvent("keydown", { key: "a", bubbles: true, cancelable: true }));
+    expect(seen).toEqual(["own"]);
+    dispose();
+  });
+});
+
+describe("query sheet list rows never shrink (GH #619)", () => {
+  const css = readFileSync("src/styles/query.css", "utf8");
+  const rule = (selector: string) => {
+    const at = css.indexOf(`\n${selector} {`);
+    expect(at, `${selector} rule exists`).toBeGreaterThanOrEqual(0);
+    return css.slice(at, css.indexOf("}", at));
+  };
+  it("a vocabulary row is a fixed-height, non-shrinking slot", () => {
+    const row = rule(".qs-vocab-row");
+    expect(row).toMatch(/flex:\s*none/);
+    expect(row).toMatch(/height:\s*48px/);
+  });
+  it("direct children of a popover column do not shrink", () => {
+    expect(css).toMatch(/\.qs-menu > \*\s*{[^}]*flex:\s*none/);
+    expect(css).toMatch(/\.qs-options > \*\s*{[^}]*flex:\s*none/);
   });
 });

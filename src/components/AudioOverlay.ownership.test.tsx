@@ -19,10 +19,10 @@ it.each(["cancel", "replace", "close", "unmount"])("L10:65: audio scrubbing ends
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => <AudioOverlay />, root);
   await tick();
-  const audio = root.querySelector("audio")!;
+  const audio = document.querySelector("audio")!;
   Object.defineProperty(audio, "duration", { value: 100 });
   audio.dispatchEvent(new Event("loadedmetadata"));
-  const canvas = root.querySelector("canvas")!;
+  const canvas = document.querySelector("canvas")!;
   vi.spyOn(canvas, "getBoundingClientRect").mockReturnValue({ left: 0, width: 100 } as DOMRect);
   canvas.dispatchEvent(pointer("pointerdown"));
   expect(audio.currentTime).toBe(25);
@@ -31,7 +31,7 @@ it.each(["cancel", "replace", "close", "unmount"])("L10:65: audio scrubbing ends
   else if (end === "close") setAudioPlayer(null);
   else dispose();
   await tick();
-  const current = root.querySelector("audio");
+  const current = document.querySelector("audio");
   if (current) current.currentTime = 25;
   window.dispatchEvent(pointer("pointermove", 7, 90));
   expect(current?.currentTime ?? audio.currentTime).toBe(25);

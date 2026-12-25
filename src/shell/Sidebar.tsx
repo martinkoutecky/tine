@@ -26,11 +26,11 @@ import { SidebarFavorites } from "./SidebarFavorites";
 import { SidebarTabs } from "./SidebarTabs";
 import { graphRowMenuActions, opensNewWindow } from "../components/graphRowMenu";
 import { favoriteCount } from "../favorites";
-import { registerTransientLayer, writeClipboardText } from "../actions";
+import { writeClipboardText } from "../actions";
+import { FloatingBox } from "../actions/FloatingBox";
 import { canRevealInFileManager } from "../nativeChrome";
 import { readOr } from "../interface";
 import { ResourceFailure } from "../components/ResourceFailure";
-import { queryAllWindows } from "../windowRealm";
 
 
 export interface GraphNavigationActions {
@@ -279,6 +279,7 @@ export function GraphSwitcher(props: {
   onActiveNavigationComplete?: () => void;
   actions: GraphNavigationActions;
 }): JSX.Element {
+  let button!: HTMLButtonElement;
   const [menuOpen, setMenuOpen] = createSignal(false);
   const [cloning, setCloning] = createSignal(false);
   let alive = true;
@@ -293,19 +294,15 @@ export function GraphSwitcher(props: {
     if (menuOpen()) void refetch();
   });
 
-  createEffect(() => {
-    if (!menuOpen()) return;
-    const unregister = registerTransientLayer({
-      id: "graph-switch-menu",
-      root: () => queryAllWindows<HTMLElement>(".graph-switch-menu"),
-      dismiss: () => { close(); return true; },
-    });
-    onCleanup(unregister);
-  });
-
+  // A little narrower than its button.
+  const edges = () => {
+    const own = button.getBoundingClientRect();
+    return { left: own.left + 6, right: own.right - 6, top: own.top, bottom: own.bottom };
+  };
   return (
     <div class="graph-switch">
       <button
+        ref={button}
         class="graph-switch-btn"
         title={graphMeta()?.display_root ?? graphMeta()?.root ?? undefined}
         onClick={() => setMenuOpen(!menuOpen())}
@@ -319,15 +316,7 @@ export function GraphSwitcher(props: {
         <ReferenceDisclosure class="graph-switch-caret" collapsed={false} />
       </button>
       <Show when={menuOpen()}>
-        <div
-          class="graph-switch-backdrop"
-          onClick={close}
-          onContextMenu={(e) => {
-            e.preventDefault();
-            close();
-          }}
-        />
-        <div class="ctx-menu graph-switch-menu">
+        <FloatingBox id="graph-switch-menu" at={edges} opener={button} gap={0} room={240} veilClass="graph-switch-backdrop" class="ctx-menu graph-switch-menu" dismiss={close}>
           <ResourceFailure of={knownGraphsResource} what="your other graphs" onRetry={() => void refetch()} />
           <button class="ctx-item" onClick={() => { close(); open({ kind: "all-graphs" }); props.onActiveNavigationComplete?.(); }}>{t("command-go-all-graphs")}</button>
           <For each={knownGraphs() ?? []}>
@@ -397,7 +386,7 @@ export function GraphSwitcher(props: {
             }}
           >{t("sidebar-new-graph")}</div>
           <div class="ctx-item" onClick={() => { close(); setCloning(true); }}>{t("git-clone-label")}</div>
-        </div>
+        </FloatingBox>
       </Show>
       <Show when={cloning()}><CloneGraphDialog onClose={() => setCloning(false)} onOpened={props.onActiveNavigationComplete} /></Show>
     </div>

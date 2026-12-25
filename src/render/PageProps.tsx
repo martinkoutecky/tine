@@ -1,5 +1,5 @@
 import { dismissTopTransient } from "../actions";
-import { FloatingBox } from "../actions/views";
+import { FloatingBox } from "../actions/FloatingBox";
 import { imeOwnsKey } from "../base/shortcutKey";
 import { msg, t } from "../i18n";
 import { For, Show, createComputed, createMemo, onCleanup, untrack, type JSX } from "solid-js";
@@ -7,7 +7,7 @@ import { createStore } from "solid-js/store";
 import { pagePropsPanel, closePageProps, type PropsPanelScope } from "../ui";
 import {
   formatForBlock, node, loadedPage, pageHeaderProperties, pageOpening, pageInstanceGeneration, propertyHomeEditable,
-  confirmDiscardUntaken, historyReplaying, pinPageWhileDrafting, setBlockProperty, setPageProperty,
+  confirmDiscardUntaken, historyReplaying, historyStep, pinPageWhileDrafting, setBlockProperty, setPageProperty,
 } from "../document";
 import { COMMENT_QUOTE_KEY, PAGE_PROP_SPECS, isEditablePropertyKey, FORM_MANAGED, hides, propertiesByIdentity, propertyKeyIdentities, type PagePropSpec, facetsOf, parseBody } from "../text";
 import { literalBlockLine } from "./block";
@@ -115,12 +115,12 @@ const sameKeys = (a: PagePropSpec[], b: PagePropSpec[]) =>
  *  `drafts`: the typed values not written yet, by key identity. A field may unmount whenever the rows change. Only a
  *  draft is written on leaving, so an untouched field never overwrites a value reloaded underneath. `added`: the Add
  *  row, a draft once it was submitted and refused. `view`: what it showed last; `told`: it said why it is locked;
- *  `writing`: its own write is changing the lines now. */
+ *  `writing`: its own write is changing the lines now; `steps`: what it did, in the undo history. */
 function holdFor(scope: PropsPanelScope) {
   const name = scope.kind === "page" ? scope.name : node(scope.id)?.page;
   const [drafts, setDrafts] = createStore<Record<string, Draft>>({});
   const [added, setAdded] = createStore<Added>({ key: "", value: "", submitted: false });
-  return { name, view: undefined as View | undefined, told: false, writing: false, subject: subjectOf(scope), instance: name ? pageInstanceGeneration(name) : null, drafts, setDrafts, added, setAdded };
+  return { name, view: undefined as View | undefined, told: false, writing: false, steps: new WeakSet<object>(), subject: subjectOf(scope), instance: name ? pageInstanceGeneration(name) : null, drafts, setDrafts, added, setAdded };
 }
 type PropsPanel = NonNullable<ReturnType<typeof pagePropsPanel>>;
 const held = new WeakMap<PropsPanel, ReturnType<typeof holdFor>>();
@@ -180,11 +180,25 @@ function Panel(props: { panel: PropsPanel; scope: PropsPanelScope; x: number; y:
   };
   const write = (key: string, value: string | null) => {
     hold.writing = true;
+    const before = historyStep("undo");
     let written: boolean;
     try { written = !locked() && writeOne(props.scope, props.binding, subject, instance, property(key)?.[0] ?? key, value); }
     finally { hold.writing = false; }
+    const step = historyStep("undo");
+    if (step && step !== before) hold.steps.add(step);
     if (written) setDrafts(idOf(key), undefined!);
     return written;
+  };
+  // Undo and redo take back and repeat what this panel did, never an older edit of the page behind it. What is typed and
+  // not written yet is the field's own to undo.
+  const runs = (command: string, run: () => void) => {
+    const way = command === "editor/undo" ? "undo" : command === "editor/redo" ? "redo" : null;
+    const step = way && !unwritten().length && historyStep(way);
+    if (!way || !step || !hold.steps.has(step)) return false;
+    run();
+    const back = historyStep(way === "undo" ? "redo" : "undo");
+    if (back) hold.steps.add(back);
+    return true;
   };
   const save = (draft: Draft | undefined) => !draft || write(draft.key, draft.value.trim() || null);
   const heading = createMemo(() => scopeLabel(props.scope));
@@ -222,7 +236,7 @@ function Panel(props: { panel: PropsPanel; scope: PropsPanelScope; x: number; y:
     }).finally(() => { asking = undefined; });
   };
   return (
-    <FloatingBox id="page-properties" layer="panel" tight="lift" class="page-props-panel" veilClass="pp-overlay" x={props.x} y={props.y}
+    <FloatingBox id="page-properties" tight="lift" class="page-props-panel" veilClass="pp-overlay" at={{ x: props.x, y: props.y }} runs={runs}
       dismiss={(reason) => { if (reason === "escape") drop(); else leave(); }}>
         <div class="pp-head">
           {heading().title} <span class="pp-page">{heading().subject}</span>
@@ -295,12 +309,18 @@ function Field(props: { value: string; locked: boolean; there: boolean; spec: Pa
   // read-only: rewriting it would keep a key some Tine readers cannot see.
   const removable = !PAGE_PROP_SPECS.some((spec) => spec.key === props.spec.key);
   const editable = isEditablePropertyKey(props.spec.key, props.format);
+  const remove = (event: MouseEvent & { currentTarget: HTMLButtonElement }) => {
+    const row = event.currentTarget.closest(".pp-field");
+    props.write(null);
+    // From the keyboard, Tab goes on from this row: the button, disabled now, cannot keep the focus.
+    if (!event.detail) row?.querySelector("input")?.focus();
+  };
   return (
     <div class="pp-field">
       <div class="pp-row-head">
         <label class="pp-label">{props.spec.label}</label>
         <Show when={removable}>
-          <button class="pp-remove" disabled={props.locked || !props.there} title={t("page-props-remove", { key: String(props.spec.key) })} onClick={() => props.write(null)}>{t("page-props-remove-action")}</button>
+          <button class="pp-remove" disabled={props.locked || !props.there} title={t("page-props-remove", { key: String(props.spec.key) })} onClick={remove}>{t("page-props-remove-action")}</button>
         </Show>
       </div>
       <input

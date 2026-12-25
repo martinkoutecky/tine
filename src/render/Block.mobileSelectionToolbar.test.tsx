@@ -58,8 +58,8 @@ async function mountSelectedEditor(mobile: boolean) {
   const { textarea } = mounted;
   textarea.select(6, 14);
   textarea.reportSelection(new Event("select", { bubbles: true }));
-  await vi.waitFor(() => expect(mounted.root.querySelector(".sel-toolbar")).not.toBeNull());
-  return { ...mounted, textarea, toolbar: mounted.root.querySelector<HTMLElement>(".sel-toolbar")! };
+  await vi.waitFor(() => expect(document.querySelector(".sel-toolbar")).not.toBeNull());
+  return { ...mounted, textarea, toolbar: document.querySelector<HTMLElement>(".sel-toolbar")! };
 }
 
 describe("selected-text toolbar platform ownership (GH #375)", () => {

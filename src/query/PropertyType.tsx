@@ -2,6 +2,7 @@ import { msg, t } from "../i18n";
 import { For, Show, createSignal, type Accessor, type JSX } from "solid-js";
 import { ensurePagePropertyOnKeyPage } from "../document";
 import { pushToast } from "../toasts";
+import { FloatingBox } from "../actions/FloatingBox";
 import type { Cardinality, ObservedType, RegistryRow } from ".";
 import { registryRowFor } from ".";
 
@@ -23,6 +24,7 @@ export function PropertyType(props: {
 }): JSX.Element {
   const row = () => registryRowFor(props.rows(), props.propertyKey);
   const [open, setOpen] = createSignal(false);
+  let trigger!: HTMLButtonElement;
   const [many, setMany] = createSignal(false);
   const [busy, setBusy] = createSignal(false);
   const phrase = (type: ObservedType, cardinality: Cardinality) => declarationValue(type, cardinality);
@@ -51,15 +53,15 @@ export function PropertyType(props: {
           <span class="qb-prop-type-mismatch">{t("property-type-mismatches", { count: String(current().mismatch_count) })}</span>
         </Show>
         <Show when={!props.readOnly}>
-          <button class="settings-btn" type="button" disabled={busy()} onClick={() => setOpen(!open())}>{t("property-type-declare-type")}</button>
-          <Show when={open()}><span class="qb-prop-type-menu">
+          <button ref={trigger} class="settings-btn" type="button" disabled={busy()} onClick={() => setOpen(!open())}>{t("property-type-declare-type")}</button>
+          <Show when={open()}><FloatingBox id="property-type" at={trigger} class="qb-prop-type-menu" dismiss={() => setOpen(false)}>
             <label><input type="checkbox" checked={many()} onChange={(event) => setMany(event.currentTarget.checked)} />{t("property-type-list-of")}</label>
             <For each={DECLARABLE_TYPES}>{(type) => <button class="settings-btn" type="button"
               onClick={() => void write(declarationValue(type, many() ? "many" : "one"))}>
               {declarationValue(type, many() ? "many" : "one")}
             </button>}</For>
             <Show when={current().declared}><button class="settings-btn" type="button" onClick={() => void write(null)}>{t("property-type-remove-declaration")}</button></Show>
-          </span></Show>
+          </FloatingBox></Show>
         </Show>
       </>}
     </Show>

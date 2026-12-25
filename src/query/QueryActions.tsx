@@ -1,8 +1,6 @@
-import { Show, createEffect, createSignal, createUniqueId, onCleanup, type JSX } from "solid-js";
+import { Show, createSignal, createUniqueId, type JSX } from "solid-js";
 import { t } from "../i18n";
-import { FloatingPortal } from "../components/FloatingPortal";
-import { registerTransientLayer } from "../actions";
-import { windowOf } from "../windowRealm";
+import { FloatingBox } from "../actions/FloatingBox";
 
 /** One native disclosure works with pointer, keyboard and touch. Actions live
  * here; the host owns all reads and the existing guarded writes. */
@@ -18,40 +16,17 @@ export function QueryActions(props: {
   folded?: boolean;
 }): JSX.Element {
   const [open, setOpen] = createSignal(false);
-  const [position, setPosition] = createSignal({ left: 0, top: 0 });
   const id = `query-actions-${createUniqueId()}`;
-  let menu: HTMLDivElement | undefined;
+  let summary!: HTMLElement;
   let details: HTMLDetailsElement | undefined;
   const close = () => { if (details) details.open = false; setOpen(false); };
   const run = (action: () => void) => { close(); action(); };
-  createEffect(() => {
-    if (!open()) return;
-    const unregister = registerTransientLayer({ id, root: () => menu ?? null,
-      trigger: () => details?.querySelector("summary") ?? null,
-      dismiss: () => { close(); details?.querySelector("summary")?.focus(); return true; } });
-    queueMicrotask(() => { if (open()) menu?.querySelector("button")?.focus(); });
-    onCleanup(unregister);
-  });
-  const toggle = (element: HTMLDetailsElement) => {
-    if (element.open) {
-      const box = element.getBoundingClientRect();
-      const win = windowOf(element);
-      setPosition({ left: Math.max(4, Math.min(box.right - 180, win.innerWidth - 184)),
-        top: Math.max(4, Math.min(box.bottom, win.innerHeight - 330)) });
-    }
-    setOpen(element.open);
-  };
-  return <details ref={details} class="qc-actions" onToggle={(event) => toggle(event.currentTarget)}
+  return <details ref={details} class="qc-actions" onToggle={(event) => setOpen(event.currentTarget.open)}
     onMouseDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()}
-    onKeyDown={(event) => {
-      event.stopPropagation();
-      if (event.key === "Escape") { close(); details?.querySelector("summary")?.focus(); }
-    }}>
-    <summary aria-label={t("query-calm-actions")} aria-controls={id}>⋯</summary>
-    <Show when={open()}><FloatingPortal><div ref={menu} id={id} class="qc-menu"
-      style={{ position: "fixed", left: `${position().left}px`, top: `${position().top}px`, right: "auto" }}
-      onMouseDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}
-      onKeyDown={event => { event.stopPropagation(); if (event.key === "Escape") { close(); details?.querySelector("summary")?.focus(); } }}>
+    onKeyDown={(event) => event.stopPropagation()}>
+    <summary ref={summary} aria-label={t("query-calm-actions")} aria-controls={id}>⋯</summary>
+    <Show when={open()}><FloatingBox id={id} at={summary} align="end" gap={0} class="qc-menu" attrs={{ id }} opener={summary} dismiss={close}
+      box={(box) => queueMicrotask(() => box.querySelector("button")?.focus())}>
       <Show when={props.editable}>
         <button type="button" onClick={() => run(() => props.edit("display"))}>{t("query-calm-view")}</button>
         <button type="button" onClick={() => run(() => props.edit("filter"))}>{t("query-calm-edit")}</button>
@@ -64,6 +39,6 @@ export function QueryActions(props: {
       <button type="button" onClick={() => run(props.search)}>{t("query-calm-search")}</button>
       <button type="button" disabled={!props.results} onClick={() => run(props.export)}>{t("query-calm-export")}</button>
       <button type="button" onClick={() => run(props.share)}>{t("query-calm-share")}</button>
-    </div></FloatingPortal></Show>
+    </FloatingBox></Show>
   </details>;
 }

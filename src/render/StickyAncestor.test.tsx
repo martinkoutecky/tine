@@ -53,18 +53,20 @@ it("GH #643: a pinned parent shows its rendered first line and a bullet in the r
 });
 
 it("GH #643: pins stay below menus, toolbars and modals at every depth", () => {
+  const pane = Number(readFileSync("src/styles/floating.css", "utf8").match(/--layer-pane: (\d+)/)![1]);
+  const number = (z: string) => pane - Number(z.match(/^calc\(var\(--layer-pane\) - (\d+)\)$/)![1]);
   for (const depth of [0, 1, 5, 10, 40]) {
-    expect(stickyZ(depth)).toBeGreaterThan(8);
-    expect(stickyZ(depth)).toBeLessThan(20);
+    expect(number(stickyZ(depth))).toBeGreaterThan(8);
+    expect(number(stickyZ(depth))).toBeLessThan(pane);
   }
-  expect(stickyZ(0)).toBeGreaterThan(stickyZ(1));
+  expect(number(stickyZ(0))).toBeGreaterThan(number(stickyZ(1)));
   let block: BlockDto = { id: "leaf", raw: "leaf", collapsed: false, children: [] };
   block = { id: "top", raw: "top", collapsed: false, children: [block] };
   loadSingle({ name: "Z", title: "Z", kind: "page", pre_block: null, blocks: [block] });
   const root = document.createElement("div"); root.className = "main-content"; document.body.append(root);
   const dispose = render(() => <Block id="top" />, root);
   try {
-    expect(Number(root.querySelector<HTMLElement>('[data-sticky-block="top"]')!.style.zIndex)).toBeLessThan(20);
+    expect(number(root.querySelector<HTMLElement>('[data-sticky-block="top"]')!.style.zIndex)).toBeLessThan(pane);
   } finally { dispose(); }
 });
 

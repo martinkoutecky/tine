@@ -41,10 +41,9 @@ it("asks Android to offer keeping the app's data when Tine is uninstalled", () =
 });
 
 it("shows notices above the Welcome screen and the new-graph dialog", () => {
-  const app = readFileSync(new URL("./styles/app.css", import.meta.url), "utf8");
-  const welcome = readFileSync(new URL("./styles/pdf-workspace.css", import.meta.url), "utf8");
-  const above = Number(app.match(/:has\(\.welcome-overlay, \.graph-name-overlay\) \.toast-stack \{ z-index: (\d+);/)?.[1]);
-  const overlay = Number(welcome.match(/\.welcome-overlay \{[^}]*?z-index: (\d+);/)?.[1]);
-  expect(above).toBeGreaterThan(overlay);
-  expect(above).toBeGreaterThan(Number(app.match(/\.graph-name-overlay \{ z-index: (\d+);/)?.[1]));
+  const read = (sheet: string) => readFileSync(new URL(`./styles/${sheet}.css`, import.meta.url), "utf8");
+  const layer = (name?: string) => Number(read("floating").match(new RegExp(`${name}: (\\d+)`))?.[1]);
+  const above = layer(read("app").match(/\.toast-stack \{[^}]*?z-index: var\((--[a-z-]+)\)/)?.[1]);
+  expect(above).toBeGreaterThan(layer(read("pdf-workspace").match(/\.welcome-overlay \{[^}]*?z-index: var\((--[a-z-]+)\)/)?.[1]));
+  expect(above).toBeGreaterThan(layer(read("floating").match(/\.floating-veil \{[^}]*?z-index: var\((--[a-z-]+)\)/)?.[1]));
 });

@@ -61,7 +61,7 @@ const type = (value: string) => {
   input.value = value;
   input.dispatchEvent(new Event("input", { bubbles: true }));
 };
-const submit = () => document.querySelector<HTMLFormElement>(".comment-name-prompt")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+const submit = () => document.querySelector<HTMLFormElement>(".comment-name-prompt form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
 const children = () => doc.byId["p"].children;
 const gitGraph = () => resetCommentNamePromptForTests({ repository: true });
 

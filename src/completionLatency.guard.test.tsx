@@ -123,7 +123,7 @@ function switcher(pagesOnly = true) {
   openSwitcher(pagesOnly ? { mode: "pages" } : undefined);
   const root = document.createElement("div"); document.body.append(root);
   disposals.push(render(() => <QuickSwitcher />, root));
-  const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
+  const input = document.querySelector<HTMLInputElement>(".switcher-input")!;
   return { root, input: (q: string) => { input.value = q; input.dispatchEvent(new InputEvent("input", { bubbles: true })); } };
 }
 
@@ -133,7 +133,7 @@ it("GH #899: quick-switcher page rows update without advancing the clock", async
   for (const [index, q] of ["t", "to", "topic 1", "topic 10"].entries()) {
     mounted.input(q); await flush();
     expect(read.mock.calls.length).toBeLessThanOrEqual(index + 1);
-    expect(mounted.root.querySelector(".switcher-row .switcher-name")?.textContent).toBe(result(q)[0].name);
+    expect(document.querySelector(".switcher-row .switcher-name")?.textContent).toBe(result(q)[0].name);
   }
 });
 
@@ -147,8 +147,8 @@ it("GH #899: quick-switcher coalesces busy reads and publishes only the current 
   await flush(); expect(read).toHaveBeenCalledOnce();
   reply(execution("topic 1")); await flush();
   expect(read.mock.calls.map(call => call[0])).toEqual(["t", "topic 9"]);
-  expect(mounted.root.textContent).toContain("Topic 9");
-  expect(mounted.root.textContent).not.toContain("Topic 1");
+  expect(document.body.textContent).toContain("Topic 9");
+  expect(document.body.textContent).not.toContain("Topic 1");
 });
 
 it("GH #899: Ctrl+K paints the page pool before its block scan finishes", async () => {
@@ -157,11 +157,11 @@ it("GH #899: Ctrl+K paints the page pool before its block scan finishes", async 
     ? { rev: "0", answer: execution(q) } : new Promise(resolve => { finishBlocks = value => resolve({ rev: "0", answer: value }); }));
   const mounted = switcher(false); await flush();
   mounted.input("topic 9"); await flush();
-  expect(mounted.root.textContent).toContain("Topic 9");
+  expect(document.body.textContent).toContain("Topic 9");
   expect(read.mock.calls.map(call => call.slice(0, 3))).toEqual([["topic 9", 100, 0]]);
   await vi.advanceTimersByTimeAsync(110); await flush();
   expect(read.mock.calls.map(call => call.slice(0, 3))).toEqual([["topic 9", 100, 0], ["topic 9", 0, 100]]);
-  expect(mounted.root.textContent).toContain("Topic 9");
+  expect(document.body.textContent).toContain("Topic 9");
   finishBlocks({ ...execution(""), hits: [] }); await flush();
-  expect(mounted.root.textContent).toContain("Topic 9");
+  expect(document.body.textContent).toContain("Topic 9");
 });

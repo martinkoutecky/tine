@@ -57,7 +57,6 @@ createOutlineOwner  # why: identifies an outline even while its roots are cold; 
 ctrlArrowAlias  # why: map Ctrl+P/Ctrl+N to Up/Down navigation events across editors and popups; batch-unit-wactions-home
 cycleSelectionTasks
 deleteSelection
-dismissOnOutsidePointer  # why: install capture outside-pointer dismissal on the transient layer owner; batch-unit-wactions-home
 dismissTopTransient  # why: dismiss the topmost active transient overlay layer; batch-unit-wactions-home
 dispatchFocusedEditorCommand  # why: dispatch a command to the focused editor command bridge; batch-unit-wactions-home
 dragId  # why: reactive dragged block id for row highlight; batch-unit-wrender-home
@@ -111,7 +110,6 @@ registerCommands  # why: features register command handlers by id without action
 registerDynamicCommands  # why: features register dynamic palette command sources without actions importing features; batch/unit-finish-19a-lower
 registerFocusedEditorCommandBridge  # why: register the active block editor's mobile command bridge; batch-unit-wactions-home
 registerMenuSection  # why: features register context menu sections by id without actions importing features; batch/unit-finish-19a-lower
-registerModalLayer  # why: register a modal overlay in the transient layer stack; batch-unit-wactions-home
 registerOutlineBlankZone  # why: registers layout as empty space in its outline; batch-crate-wactions-G
 registerQueryResultFold  # why: register a query result fold view with collapseCommandSurface; batch-unit-wactions-home
 registerQueryResultList  # why: register a query result list with collapseCommandSurface; batch-unit-wactions-home

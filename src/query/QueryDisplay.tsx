@@ -1,9 +1,9 @@
-import { For, Show, createComputed, createEffect, createSignal, createUniqueId, on, onCleanup, type JSX } from "solid-js";
+import { For, Show, createComputed, createEffect, createSignal, createUniqueId, on, type JSX } from "solid-js";
 import { VIEW_KINDS, type AggFn, type ViewSettings } from "./index";
 import { QUERY_AGGREGATE_FNS } from "../sheet";
 import type { RegistryAccess } from "./querySheetParts";
 import { QueryVocabularyPicker, displayFieldEntries, type DisplaySlot } from "./QueryVocabularyPicker";
-import { registerTransientLayer } from "../actions";
+import { FloatingBox } from "../actions/FloatingBox";
 import { msg, t } from "../i18n";
 import { pushToastUnique } from "../toasts";
 
@@ -17,7 +17,6 @@ export function QueryDisplay(props: {
   registry: RegistryAccess;
   rowKind: () => "block" | "page";
   formulas?: () => readonly string[];
-  parentTransientId?: string;
   onOpenChange?: (open: boolean) => void;
   inline?: boolean;
   defaultColumns?: () => readonly string[];
@@ -36,15 +35,7 @@ export function QueryDisplay(props: {
     if (sampleText() === sampleOf(sampleBase)) { setSampleText(sampleOf(next)); sampleBase = next; }
   }, { defer: true }));
   const id = `query-display-${createUniqueId()}`;
-  let trigger: HTMLButtonElement | undefined;
-  let panel: HTMLDivElement | undefined;
-  createEffect(() => {
-    if (!open() || props.inline) return;
-    const unregister = registerTransientLayer({ id, parentId: props.parentTransientId,
-      root: () => panel ?? null, trigger: () => trigger ?? null,
-      dismiss: () => { setOpen(false); return true; } });
-    onCleanup(unregister);
-  });
+  let trigger!: HTMLButtonElement;
   const view = props.view;
   const columns = () => view().columns ?? [...props.defaultColumns?.() ?? []];
   // Availability follows the answer; saved choices survive even while absent.
@@ -111,12 +102,8 @@ export function QueryDisplay(props: {
     sampleBase = parsed.value;
     void Promise.resolve(props.apply({ ...view(), sample: parsed.value })).then(saved => { if (saved === false) sampleBase = view().sample; });
   };
-  return <div class="qd-root">
-    <Show when={!props.inline}><button ref={trigger} type="button" class="qd-trigger" aria-expanded={open()} aria-controls={id}
-      onClick={openPanel}>{props.rowKind() === "page" ? t("query-query-display-display-pages") : t("query-query-display-display")}</button></Show>
-    <Show when={open()}><div ref={panel} id={id} class="qd-panel" role="dialog"
-      aria-label={props.rowKind() === "page" ? t("query-query-display-page-display") : t("query-query-display-block-display")}
-      onClick={(event) => event.stopPropagation()}>
+  const title = () => props.rowKind() === "page" ? t("query-query-display-page-display") : t("query-query-display-block-display");
+  const sections = () => <>
       <section><h4>{t("query-query-display-view")}</h4><div role="group" aria-label={t("query-query-display-query-view")}>
         <For each={VIEW_KINDS}>{(kind) =>
           <button class="settings-btn" type="button" classList={{ active: (view().view ?? "list") === kind }}
@@ -171,7 +158,14 @@ export function QueryDisplay(props: {
         <Show when={sample().valid && sample().value === 0}><div>{t("query-query-display-no-results-sample-0")}</div></Show>
       </section>
       <Show when={!props.inline}><button class="settings-btn" type="button" onClick={() => setOpen(false)}>{t("query-query-display-done")}</button></Show>
-    </div></Show>
+  </>;
+  return <div class="qd-root">
+    <Show when={!props.inline}><button ref={trigger} type="button" class="qd-trigger" aria-expanded={open()} aria-controls={id}
+      onClick={openPanel}>{props.rowKind() === "page" ? t("query-query-display-display-pages") : t("query-query-display-display")}</button></Show>
+    <Show when={open()}><Show when={props.inline} fallback={<FloatingBox id={id} at={trigger} class="qd-panel" role="dialog" label={title()} attrs={{ id }}
+      dismiss={() => setOpen(false)}>{sections()}</FloatingBox>}>
+      <div id={id} class="qd-panel" role="dialog" aria-label={title()} onClick={(event) => event.stopPropagation()}>{sections()}</div>
+    </Show></Show>
   </div>;
 }
 

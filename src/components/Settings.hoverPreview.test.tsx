@@ -14,15 +14,15 @@ it("GH #824: Editor exposes one searchable numeric hover delay and persists vali
   const dispose = render(() => <Settings />, root);
   ui.openSettings("editor");
   await tick();
-  const search = root.querySelector<HTMLInputElement>(".settings-search-input")!;
+  const search = document.querySelector<HTMLInputElement>(".settings-search-input")!;
   search.value = "hover preview delay";
   search.dispatchEvent(new InputEvent("input", { bubbles: true }));
   await tick();
   try {
-    expect(root.querySelector(".settings-search-result")?.textContent).toContain("Hover preview delay");
-    root.querySelector<HTMLButtonElement>(".settings-search-result")!.click();
+    expect(document.querySelector(".settings-search-result")?.textContent).toContain("Hover preview delay");
+    document.querySelector<HTMLButtonElement>(".settings-search-result")!.click();
     await tick();
-    const input = root.querySelector<HTMLInputElement>('input[aria-label="Hover preview delay (seconds)"]');
+    const input = document.querySelector<HTMLInputElement>('input[aria-label="Hover preview delay (seconds)"]');
     expect(input).not.toBeNull();
     expect(input!.value).toBe("1");
     for (const value of ["0.25", "100", "1e30", "0"]) {

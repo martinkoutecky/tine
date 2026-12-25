@@ -1,3 +1,4 @@
+import { dismissTopTransient } from "../actions";
 import { fromRow } from "../names";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
@@ -68,7 +69,7 @@ it("a refused request is not offered: the dialog says why and shows the request 
   expect(dialog()!.querySelector('[data-choice="own"]')).toBeNull();
   expect(dialog()!.textContent).toContain("Using “ML” for this page is not possible: Couldn't rename: “ML notes/x” would become “ML/x”");
   expect(dialog()!.querySelector('[data-choice="merge"]')).not.toBeNull();
-  document.querySelector(".tine-rename-alias-overlay")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  dismissTopTransient("escape");
   expect(await done).toBe("cancelled");
 });
 

@@ -226,10 +226,10 @@ describe("Settings: Fine-tuning control", () => {
     const dispose = render(() => <Settings />, root);
     openSettings("appearance");
     await tick();
-    expect(root.textContent).not.toContain("Fine-tuning");
-    root.querySelector<HTMLButtonElement>(".settings-advanced-toggle")!.click();
-    expect(root.querySelector(".settings-advanced-body")?.textContent).toContain("Fine-tuning");
-    expect(root.querySelector(".settings-advanced-body")?.textContent).toContain("Custom CSS");
+    expect(document.body.textContent).not.toContain("Fine-tuning");
+    document.querySelector<HTMLButtonElement>(".settings-advanced-toggle")!.click();
+    expect(document.querySelector(".settings-advanced-body")?.textContent).toContain("Fine-tuning");
+    expect(document.querySelector(".settings-advanced-body")?.textContent).toContain("Custom CSS");
     dispose();
   });
 });

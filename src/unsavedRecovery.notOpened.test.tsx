@@ -27,11 +27,11 @@ it.each(["page", "journal"] as const)("a %s this window only read is named witho
   openUnsavedRecovery();
   const root = document.body.appendChild(document.createElement("div"));
   dispose = render(() => <UnsavedRecovery />, root);
-  await vi.waitFor(() => expect(root.querySelector("h3")?.textContent).toBe("Read — Conflict"));
-  expect(root.textContent).toContain("No page draft is available in this window");
-  expect(root.textContent).not.toContain("text of the file");
-  expect([...root.querySelectorAll("button")].map(b => b.textContent)).not.toContain("Copy draft");
-  root.querySelector<HTMLButtonElement>(".unsaved-recovery-entry button")!.click();
+  await vi.waitFor(() => expect(document.querySelector("h3")?.textContent).toBe("Read — Conflict"));
+  expect(document.body.textContent).toContain("No page draft is available in this window");
+  expect(document.body.textContent).not.toContain("text of the file");
+  expect([...document.querySelectorAll("button")].map(b => b.textContent)).not.toContain("Copy draft");
+  document.querySelector<HTMLButtonElement>(".unsaved-recovery-entry button")!.click();
   expect(current().route()).toMatchObject({ kind: "page", name: "Read", pageKind: kind });
 });
 

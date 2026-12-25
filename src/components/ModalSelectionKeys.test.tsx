@@ -11,7 +11,7 @@ import { initParser } from "../text/parse";
 import { setCellSel } from "../sheet/selection";
 import { modalOpenIn } from "../actions/transientLayers";
 import { closeSettings, openSettings } from "../ui";
-import { registerWindow } from "../windowRealm";
+import { WindowContext, registerWindow } from "../windowRealm";
 import { Block } from "../render/BlockView";
 import { ReferenceExportChooser } from "../references/view/ReferenceExportChooser";
 import { RenameDialogFrame } from "./RenameDialogFrame";
@@ -152,9 +152,9 @@ it.each(["Select All", "rendered Delete"])("lets %s act in the window without th
   const frame = document.createElement("iframe");
   document.body.append(frame);
   cleanups.push(registerWindow("modal-key-second-window", frame.contentWindow!));
-  cleanups.push(render(() => <RenameDialogFrame id="remote-rename" label="Rename page" dismiss={() => undefined}>
+  cleanups.push(render(() => <WindowContext.Provider value="modal-key-second-window"><RenameDialogFrame id="remote-rename" label="Rename page" dismiss={() => undefined}>
     <button type="button">Cancel</button>
-  </RenameDialogFrame>, frame.contentDocument!.body));
+  </RenameDialogFrame></WindowContext.Provider>, frame.contentDocument!.body));
 
   const outline = document.createElement("div");
   document.body.append(outline);

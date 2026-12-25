@@ -4,7 +4,7 @@ import { pageIconPropertyInUse, readPageIconProperty } from "../pageIconBatch";
 import { Rich } from "../i18n/Rich";
 import { openRouteInNewWindow, workspaceWindowsSupported } from "../workspaceWindows";
 import { reportUiFailure } from "../uiFailure";
-import { For, Show, Switch, Match, createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack, type JSX } from "solid-js";
+import { For, Show, Switch, Match, createEffect, createMemo, createSignal, on, onMount, untrack, type JSX } from "solid-js";
 import { contextMenu, closeContextMenu, isFavorite, toggleFavorite, openPageProps, openBlockProps, openExportModal, openPdfExport, type ContextMenuAction, type SheetCellRemoveCtx, pageActions } from "../ui";
 import { isMobilePlatform } from "../nativeChrome";
 import { touchPrimary } from "../inputCapability";
@@ -27,7 +27,7 @@ import { imeOwnsKey } from "../base/shortcutKey";
 import { focusOnMount } from "./focusOnMount";
 import { copyBlockOutline, writeClipboardText } from "./clipboard";
 import { FloatingBox } from "./FloatingBox";
-import { dismissTopTransient, registerTransientLayer, type TransientDismissReason } from "./transientLayers";
+import { dismissTopTransient, type TransientDismissReason } from "./transientLayers";
 import { renameDestination } from "../renameRefusal";
 import { createNamedResolution } from "../nameIndex";
 import { favoriteBlock, favoritesPageShown, isFavoriteBlock, isFavoritesPage, unfavoriteBlock, writeFavoritesToConfig } from "../favorites";
@@ -65,7 +65,7 @@ export function ContextMenu(): JSX.Element {
         const isPage = menu.kind === "page";
         if (menu.kind === "page") onMount(focusFirst);
         return (
-          <FloatingBox id="context-menu" layer="menu" tight="flip" class="ctx-menu" veilClass="ctx-overlay" x={menu.x} y={menu.y}
+          <FloatingBox id="context-menu" tight="flip" class="ctx-menu" veilClass="ctx-overlay" at={menu}
             box={(el) => { menuEl = el; }}
             role={isPage ? "menu" : undefined}
             label={isPage ? t("context-menu-ui-page-actions") : undefined}
@@ -771,6 +771,7 @@ function PageIconMenu(props: { name: string; close: () => void }): JSX.Element {
     } else setPageProperty(props.name, pageIconPropertyInUse(props.name) || PAGE_ICON_PROPERTIES[0], value);
     props.close();
   };
+  const cancel = () => { setEditing(false); queueMicrotask(() => trigger?.focus()); };
   createEffect(() => { if (editing()) queueMicrotask(() => input?.focus()); });
   return <>
     <Show when={editing()} fallback={
@@ -778,13 +779,13 @@ function PageIconMenu(props: { name: string; close: () => void }): JSX.Element {
         onClick={() => setEditing(true)}>{t("page-icon-set")}</button>
     }>
       <div class="ctx-rename-form" onClick={e => e.stopPropagation()}>
-        <input ref={input} class="ctx-rename-name" data-page-icon-input aria-label={t("page-icon-label")}
+        <input ref={(el) => { input = el; el.addEventListener("tine-dismiss-inline", cancel, { once: true }); }} class="ctx-rename-name" data-page-icon-input aria-label={t("page-icon-label")}
           value={value()} onInput={e => setValue(e.currentTarget.value)}
           onKeyDown={e => {
             e.stopPropagation();
             if (imeOwnsKey(e)) return;
             if (e.key === "Enter") { e.preventDefault(); write(value().trim() || null); }
-            else if (e.key === "Escape") { e.preventDefault(); setEditing(false); queueMicrotask(() => trigger?.focus()); }
+            else if (e.key === "Escape") { e.preventDefault(); cancel(); }
           }} />
         <div class="pp-hint">{t("page-icon-hint")}</div>
         <button type="button" class="ctx-template-submit" onClick={() => write(value().trim() || null)}>{t("page-icon-save")}</button>
@@ -815,23 +816,10 @@ function RenamePage(props: {
   const [value, setValue] = createSignal(props.name);
   let expectedPath: string | undefined;
   let renameItem: HTMLButtonElement | undefined;
-  let renameInput: HTMLInputElement | undefined;
   const cancel = () => {
     setEditing(false);
     queueMicrotask(() => renameItem?.focus());
   };
-
-  createEffect(() => {
-    if (!editing()) return;
-    const unregister = registerTransientLayer({
-      id: "context-menu-page-rename",
-      parentId: "context-menu",
-      root: () => renameInput ?? null,
-      trigger: () => renameItem ?? null,
-      dismiss: () => { cancel(); return true; },
-    });
-    onCleanup(unregister);
-  });
 
   const submit = async () => {
     // Snapshot everything we need BEFORE close() disposes this component — reading
@@ -901,7 +889,6 @@ function RenamePage(props: {
         <input
           class="ctx-rename-name"
           ref={(el) => {
-            renameInput = el;
             queueMicrotask(() => (el.focus(), el.select()));
             el.addEventListener("tine-dismiss-inline", cancel, { once: true });
           }}

@@ -1,22 +1,31 @@
-/** Where a floating box stands, what it lies over, and that it has the keys.
+/** Where a floating box stands, what it lies over, and which one has the keys.
  *
- * A box is drawn at the top of its window, outside every pane, in one of the named layers of `floating.css`. It is
- * placed when it opens, by its measured size, in the part of the window one can see (above the keyboard, inside the
- * safe areas, at any interface zoom); what does not fit scrolls inside it. After that it stays where it is, whatever
- * changes in it, until the window itself changes size. While it is the topmost layer no key reaches the page behind
- * it, Escape closes it alone, and closing it gives the focus back.
+ * Every box (menu, picker, panel, preview, tooltip, dialog) is mounted at the end of its window's body when it opens,
+ * outside every pane: the one opened last lies on top. It is placed when it opens, by its measured size, in the part
+ * of the window one can see (above the keyboard, inside the safe areas, at any interface zoom); what does not fit
+ * scrolls inside it. After that it stays where it is, whatever changes in it, until the window itself changes. A box
+ * takes the focus and the keys (`keys={false}`: neither, and it follows its anchor instead); Escape closes the topmost
+ * alone, and closing it gives the focus back.
  *
  * Rows marked `.ctx-submenu` open their `.ctx-submenu-menu`, a box of its own, beside the row or, where the window is
- * too narrow for that, under or over it; never across it. */
-import { createEffect, on, onCleanup, onMount, type JSX } from "solid-js";
-import "../styles/floating.css";
+ * too narrow for that, under or over it; never across it.
+ *
+ * Placing costs O(1) layout reads; nothing is measured while a box stays open and the window keeps its size. */
+import { Show, createEffect, on, onCleanup, onMount, type JSX } from "solid-js";
+import { Portal } from "solid-js/web";
 import { isRtlContext } from "../base/dom";
 import { cssInterfaceZoom } from "../prefs/state";
-import { documentOf, isHTMLElementNode, viewportOf, windowOf } from "../windowRealm";
-import { registerBoxLayer, type TransientDismissReason } from "./transientLayers";
+import { documentOf, isHTMLElementNode, onEachWindow, requestFrame, useOwnerWindow, windowOf } from "../windowRealm";
+import { boxOnTop, focusWhatIsOpen, registerBoxLayer, type BoxLayer, type TransientDismissReason } from "./transientLayers";
 
 const EDGE = 6; // kept free between a box and the edge of what one can see
 const ROW = 32; // a submenu is never clamped below one row; it may then leave the window
+const FEW_ROWS = 64; // with less room than this on both sides of its anchor, a box covers the anchor
+
+type Rect = { left: number; top: number; right: number; bottom: number };
+/** What a box stands at, in viewport pixels: the point it was asked for, the control it belongs to, the line a function
+ *  finds (null: nowhere yet, the box is hidden; `ceiling`: it may reach up to there), the centre of the window, its bottom edge, or all of it. */
+export type BoxAnchor = { x: number; y: number } | Element | (() => Rect & { ceiling?: number } | null) | "centre" | "bottom" | "window";
 
 /** Viewport-clamped placement for a menu opened at (x, y). Opens DOWN from the
  *  cursor by default; opens UP (bottom anchored at the cursor) when opening down
@@ -56,128 +65,311 @@ export function placeSubmenu(
   return "over";
 }
 
+/** Which side of its anchor a box stands on, and how much room it has there. The side it asks for (below), unless only
+ *  the other one holds `height`, or neither does and the other is larger. `stay`: the side it stands on already, left
+ *  only when it is too low there and the other side holds it. Pure. */
+export function placeBeside(anchor: { top: number; bottom: number }, height: number, view: { top: number; bottom: number }, gap: number,
+  first: "below" | "above" = "below", stay?: "below" | "above"): { side: "below" | "above" | "across"; room: number } {
+  const below = view.bottom - EDGE - gap - anchor.bottom, above = anchor.top - gap - view.top - EDGE;
+  if (stay && height > (stay === "above" ? above : below) && height <= (stay === "above" ? below : above)) stay = undefined;
+  const up = stay ? stay === "above" : first === "above" ? height <= above || above > below : height > below && above > below;
+  const room = up ? above : below;
+  if (room < Math.min(height, FEW_ROWS)) return { side: "across", room: view.bottom - view.top - 2 * EDGE };
+  return { side: up ? "above" : "below", room };
+}
+
 /** The part of `el`'s window one can see and reach, in viewport pixels. A pinch-zoomed view is a magnifier, not a
- *  smaller window, so it does not count. O(1). */
-function visiblePart(el: Element) {
-  const { width, height, visual } = viewportOf(el);
+ *  smaller window, so it does not count. A box without the keys leaves the editing dock free. O(1). */
+function visiblePart(el: Element, dock = false) {
+  const win = windowOf(el), visual = win.visualViewport;
   const view = visual && !(visual.scale > 1.01) ? visual : null;
   const root = getComputedStyle(documentOf(el).documentElement);
   const inset = (side: string) => parseFloat(root.getPropertyValue(`--system-inset-${side}`)) || 0;
   const left = Math.max(view?.offsetLeft ?? 0, inset("left")), top = Math.max(view?.offsetTop ?? 0, inset("top"));
-  const right = Math.min(view ? view.offsetLeft + view.width : width, width - inset("right"));
-  const bottom = Math.min(view ? view.offsetTop + view.height : height, height - inset("bottom"));
+  const right = Math.min(view ? view.offsetLeft + view.width : win.innerWidth, win.innerWidth - inset("right"));
+  let bottom = Math.min(view ? view.offsetTop + view.height : win.innerHeight, win.innerHeight - inset("bottom"));
+  const bar = dock && documentOf(el).querySelector(".mobile-keyboard-toolbar")?.getBoundingClientRect();
+  if (bar && bar.height) bottom = Math.min(bottom, bar.top);
   return { left, top, right, bottom, width: right - left, height: bottom - top };
 }
 
-/** Puts `el` at viewport pixels, capped so that it ends inside `view`. */
-function stand(el: HTMLElement, left: number, top: number, view: { right: number; bottom: number }): void {
-  const zoom = cssInterfaceZoom();
-  Object.assign(el.style, { left: `${left / zoom}px`, top: `${top / zoom}px`,
-    maxWidth: `${Math.ceil((view.right - EDGE - left) / zoom)}px`, maxHeight: `${Math.ceil((view.bottom - EDGE - top) / zoom)}px` });
+/** Puts `el` at viewport pixels, capped so that it ends inside `view`. `up`: `top` is where its lower edge stays. */
+function stand(el: HTMLElement, left: number, top: number, view: { top?: number; right: number; bottom: number }, up = false): void {
+  const zoom = cssInterfaceZoom(), css = (px: number) => `${px / zoom}px`;
+  Object.assign(el.style, { left: css(left), top: up ? "auto" : css(top), bottom: up ? css(windowOf(el).innerHeight - top) : "auto", maxWidth: "", maxHeight: "" });
+  // The box's own style may ask for less.
+  const own = getComputedStyle(el), cap = (px: number, most: string) => `${Math.min(Math.ceil(px / zoom), parseFloat(most) || Infinity)}px`;
+  el.style.maxWidth = cap(view.right - EDGE - left, own.maxWidth);
+  el.style.maxHeight = cap(up ? top - (view.top ?? 0) - EDGE : view.bottom - EDGE - top, own.maxHeight);
 }
 
-/** Where the focus was before the box that now holds it opened, by the box's veil. */
-const homes = new WeakMap<Element, HTMLElement>();
+/** Where the focus was before each open box took it, by the box: the first of them that is still there gets it back. */
+const homes = new WeakMap<Element, HTMLElement[]>();
+/** The boxes that want to know of a box opened from inside them. */
+const holders = new WeakMap<Element, (held: boolean) => void>();
 
-export function FloatingBox(props: {
-  /** Names its layer for Escape and Back; at most one box of a name is open. */
+/* The presses of every window. The second press of a double-click belongs to what the first one hit: when the first one
+   opened a box, or changed what stands there in a box, or when a box has just been placed again, it does nothing. */
+let press = { time: -Infinity, x: 0, y: 0, on: null as Element | null, spot: { left: 0, top: 0, right: 0, bottom: 0 }, opened: false };
+let movedAt = -Infinity;
+let stray = false;
+let spent = false; // the press closed a box: the veil under it does nothing more with it
+const CONTROL = "button, a, input, select, textarea, label, [role], .ctx-item";
+onEachWindow((win) => {
+  if (typeof win.addEventListener !== "function") return;
+  const pressed = (event: PointerEvent) => {
+    spent = false;
+    const target = event.target as Element, on = target.closest?.(CONTROL) ?? target, inBox = !!target.closest?.(".floating-veil");
+    const away = Math.hypot(event.clientX - press.x, event.clientY - press.y), { left, top, right, bottom } = press.spot;
+    const same = away <= 8 || away <= 24 && event.clientX >= left && event.clientX <= right && event.clientY >= top && event.clientY <= bottom;
+    stray = event.timeStamp - press.time < 500 && same && (press.opened || inBox && on !== press.on)
+      || inBox && event.timeStamp - movedAt < 300;
+    if (stray) press.time = event.timeStamp;
+    else press = { time: event.timeStamp, x: event.clientX, y: event.clientY, on, spot: on.getBoundingClientRect?.() ?? press.spot, opened: false };
+  };
+  const clicked = (event: MouseEvent) => {
+    if (stray && event.detail) { event.preventDefault(); event.stopPropagation(); } // a click without a press is a key's
+    stray = false;
+  };
+  // A press that asks for a menu leaves the caret in the open editor.
+  const asked = (event: MouseEvent) => {
+    const editor = win.document.activeElement?.closest(".block-editor, [data-block-editor]");
+    if (event.button === 2 && editor && !editor.contains(event.target as Node)) event.preventDefault();
+  };
+  win.addEventListener("pointerdown", pressed, true);
+  win.addEventListener("click", clicked, true);
+  win.addEventListener("mousedown", asked, true);
+  return () => {
+    win.removeEventListener("pointerdown", pressed, true);
+    win.removeEventListener("click", clicked, true);
+    win.removeEventListener("mousedown", asked, true);
+  };
+});
+
+export interface FloatingBoxProps {
+  /** Names its layer for Escape and Back. */
   id: string;
-  layer: "panel" | "menu";
+  at: BoxAnchor;
   class: string;
-  /** The full-window layer the box stands in; a press on it dismisses the box. */
-  veilClass: string;
-  /** Viewport pixels: where it was asked for. */
-  x: number;
-  y: number;
-  /** Short of room below: `flip` opens a menu upwards from that point, `lift` raises a panel until it fits. */
-  tight: "flip" | "lift";
-  role?: "menu";
+  /** False: typing goes on where it is, and the box follows its anchor. */
+  keys?: boolean;
+  /** A full-window layer under the box that takes the presses outside it. Without one such a press closes the box and
+   *  still reaches what it hit. */
+  veilClass?: string;
+  /** At a point, short of room below: open upwards from the point, or be raised until it fits. */
+  tight?: "flip" | "lift";
+  /** The side of its control it stands on where there is room. */
+  side?: "below" | "above";
+  /** The edge it shares with its control, in reading direction. */
+  align?: "start" | "end";
+  /** CSS pixels between the box and its control. */
+  gap?: number;
+  /** CSS pixels: how high it may still grow, when what it lists comes later. */
+  room?: number;
+  role?: JSX.AriaAttributes["role"];
   label?: string;
+  /** More attributes and handlers of the box's element. */
+  attrs?: JSX.HTMLAttributes<HTMLDivElement> & { [data: `data-${string}`]: string | undefined };
   /** What gets the focus back; by default what had it. */
   opener?: HTMLElement;
-  /** Closes the box, or one step inside it. `explicit`: a press outside. */
-  dismiss: (reason: TransientDismissReason) => void;
+  /** Closes the box, or one step inside it. `explicit`: a press outside. Without it the box is only shown. */
+  dismiss?: (reason: TransientDismissReason) => void;
+  /** Offered each command of the app pressed while this box is on top, and how to run it; true when the key was its. */
+  runs?: BoxLayer["runs"];
+  /** A box opened from inside this one, or closed again. */
+  held?: (held: boolean) => void;
   onKeyDown?: (event: KeyboardEvent) => void;
   /** Hands over the box's element. */
   box?: (el: HTMLDivElement) => void;
   children: JSX.Element;
-}): JSX.Element {
-  let veil!: HTMLDivElement;
+}
+
+export function FloatingBox(props: FloatingBoxProps): JSX.Element {
+  // Solid would go on sending the box's events to the block that rendered it (GH #619): they end at the body.
+  const place = <Portal mount={useOwnerWindow().document.body}
+    ref={(end) => { Object.defineProperty(end, "_$host", { value: undefined, configurable: true }); }}><Box {...props} place={() => place as Text} /></Portal>;
+  return place; // an empty text node, where the box is written
+}
+
+function Box(props: FloatingBoxProps & { place: () => Text }): JSX.Element {
+  let veil: HTMLDivElement | undefined;
   let box!: HTMLDivElement;
   let submenus: ReturnType<typeof holdSubmenus> | undefined;
-  let placedIn = "";
+  let onceDrawn: (() => void) | undefined;
+  let placedIn = "", sizedAt = -Infinity;
+  let stay: "below" | "above" | undefined; // a box that follows its anchor does not change sides on the way
+  const keys = props.keys !== false;
+  const active = useOwnerWindow().document.activeElement; // before anything in the box takes the focus
 
-  const place = () => {
-    const view = visiblePart(box), size = [view.width, view.height, cssInterfaceZoom()].join();
-    if (size === placedIn) return; // the view was panned, or nothing changed
-    const again = placedIn !== "", scrolled = box.scrollTop;
+  const place = (always = false) => {
+    const view = visiblePart(box, !keys), size = [view.width, view.height, cssInterfaceZoom()].join();
+    if (size === placedIn && !always) return;
+    const again = placedIn !== "" && keys, scrolled = box.scrollTop, zoom = cssInterfaceZoom();
+    const { at } = props, before = again ? box.getBoundingClientRect() : null;
+    if (size !== placedIn) stay = undefined;
     placedIn = size;
     submenus?.shut();
-    stand(box, EDGE, EDGE, { right: view.width, bottom: view.height }); // measured with all the room there is
-    const { width, height } = box.getBoundingClientRect();
-    const x = props.x - view.left, y = props.y - view.top;
-    const at = placeContextMenu(x, y, width, height, view.width, view.height);
-    if (props.tight === "lift") at.top = Math.max(EDGE, Math.min(y, view.height - height - EDGE));
-    stand(box, view.left + at.left, view.top + at.top, view);
+    if (at === "window") return;
+    if (at === "centre") {
+      // The style sheet centres it once. Raised, and capped, where the visible part is lower than that, it then keeps
+      // its upper edge when what is in it grows.
+      Object.assign(box.style, { alignSelf: "", top: "0px", maxHeight: "", minHeight: props.room ? `min(${props.room}px, 100%)` : "" });
+      const own = box.getBoundingClientRect(), edge = own.height < view.height - 2 * EDGE ? EDGE : 0;
+      const top = Math.max(view.top + edge, Math.min(own.top, view.bottom - edge - own.height));
+      const most = parseFloat(getComputedStyle(box).maxHeight) || Infinity;
+      box.style.alignSelf = "flex-start";
+      const start = box.getBoundingClientRect().top;
+      Object.assign(box.style, { top: `${(top - start) / zoom}px`, minHeight: "", maxHeight: `${Math.min(most, (view.bottom - edge - top) / zoom)}px` });
+      // Its most is a share of the window's height.
+      box.dataset.needsBottom = String(Math.max(own.top + box.scrollHeight * zoom, view.bottom * box.scrollHeight / most));
+    } else if (at === "bottom") {
+      box.style.setProperty("--view-height", `${view.height / zoom}px`);
+      stand(box, view.left + EDGE, view.bottom, { top: view.top, right: view.right, bottom: view.bottom }, true);
+      box.style.right = `${(windowOf(box).innerWidth - view.right + EDGE) / zoom}px`;
+    } else {
+      box.style.right = "";
+      const point = !isElement(at) && "x" in at ? { left: at.x, right: at.x, top: at.y, bottom: at.y } : null;
+      const line = typeof at === "function" ? at() : null;
+      const anchor = point ?? (typeof at === "function" ? line : (at as Element).getBoundingClientRect());
+      const here = !!anchor && (!isElement(at) || at.isConnected);
+      // What only belongs to a control goes out of sight with it.
+      const seen = here && (keys || !isElement(at) || anchor.bottom >= view.top && anchor.top <= view.bottom);
+      box.style.visibility = seen ? "" : "hidden";
+      if (!here) {
+        // Its control is not in the page yet.
+        if (isElement(at)) onceDrawn ??= requestFrame(box, () => { onceDrawn = undefined; place(true); });
+        return;
+      }
+      box.style.setProperty("--anchor-width", `${(anchor.right - anchor.left) / zoom}px`);
+      box.style.minHeight = "";
+      stand(box, EDGE, EDGE, { right: view.width, bottom: view.height }); // measured with all the room there is
+      const { width, height } = box.getBoundingClientRect(), tall = Math.max(height, (props.room ?? 0) * zoom);
+      const whole = (box.scrollHeight + box.offsetHeight - box.clientHeight) * zoom;
+      if (point) {
+        const spot = placeContextMenu(anchor.left - view.left, anchor.top - view.top, width, tall, view.width, view.height);
+        if (props.tight === "lift") spot.top = Math.max(EDGE, Math.min(anchor.top - view.top, view.height - tall - EDGE));
+        stand(box, view.left + spot.left, view.top + spot.top, view);
+        box.dataset.needsBottom = String(anchor.top + Math.max(height, whole));
+      } else {
+        const gap = (props.gap ?? 4) * zoom, inside = (y: number) => Math.max(view.top, Math.min(y, view.bottom));
+        const roof = Math.max(view.top, line?.ceiling ?? 0);
+        const beside = { top: inside(anchor.top), bottom: inside(anchor.bottom) };
+        const { side, room } = placeBeside(beside, tall, { top: roof, bottom: view.bottom }, gap, props.side, stay);
+        if (!keys && side !== "across") stay = side;
+        const end = (props.align === "end") !== isRtlContext(box);
+        const left = Math.max(view.left + EDGE, Math.min(end ? anchor.right - width : anchor.left, view.right - EDGE - width));
+        if (side === "above") {
+          // One with the keys keeps its upper edge, and so its rows, when it grows; the others keep to their anchor.
+          const lower = beside.top - gap;
+          if (keys) {
+            stand(box, left, lower - Math.min(tall, room), { right: view.right, bottom: lower + EDGE });
+            box.style.minHeight = `${Math.min(tall, room) / zoom}px`;
+          } else stand(box, left, lower, { ...view, top: roof }, true);
+        } else stand(box, left, side === "below" ? beside.bottom + gap : roof + EDGE + Math.max(0, room - tall), view);
+        box.dataset.needsBottom = String(anchor.bottom + gap + Math.max(height, whole));
+      }
+    }
     box.scrollTop = scrolled;
-    const focused = documentOf(box).activeElement;
-    if (again && focused !== box && box.contains(focused)) focused!.scrollIntoView?.({ block: "nearest" });
-  };
-
-  // The second press of a double-click belongs to what the first one hit. When the first press opened the box, or
-  // changed what stands there, the second one does nothing.
-  let first = { target: null as EventTarget | null, x: props.x, y: props.y, time: -Infinity };
-  let stray = false;
-  const pressed = (event: PointerEvent) => {
-    const near = event.pointerType === "touch" ? 24 : 6;
-    stray = event.timeStamp - first.time < 500 && Math.hypot(event.clientX - first.x, event.clientY - first.y) <= near
-      && event.target !== first.target;
-    if (!stray) first = { target: event.target, x: event.clientX, y: event.clientY, time: event.timeStamp };
-  };
-  const clicked = (event: MouseEvent) => {
-    if (!stray) return;
-    stray = false;
-    event.preventDefault();
-    event.stopPropagation();
+    if (!before) return;
+    const now = box.getBoundingClientRect(), win = windowOf(box), focused = documentOf(box).activeElement;
+    if (Math.abs(now.top - before.top) > 1 || Math.abs(now.left - before.left) > 1) movedAt = win.performance.now();
+    if (focused !== box && box.contains(focused)) focused!.scrollIntoView?.({ block: "nearest" });
   };
 
   onMount(() => {
-    const win = windowOf(box), active = documentOf(box).activeElement;
-    const home = props.opener ?? homes.get(active?.closest(".floating-veil") ?? box) ?? (isHTMLElementNode(active) ? active : null);
-    if (home) homes.set(veil, home);
-    first.time = win.performance.now(); // the clock of this window's events
+    const win = windowOf(box), doc = documentOf(box);
+    const resized = () => { sizedAt = win.performance.now(); place(); };
+    // A keyboard that comes up may pan the view to the field a moment later. One's own pan moves no box.
+    const panned = () => { if (win.performance.now() - sizedAt < 1000) place(true); };
+    const follow = (event: Event) => { if (typeof props.at !== "string" && !event.composedPath().includes(box)) place(true); };
     submenus = holdSubmenus(box, props.id);
     place();
-    veil.addEventListener("pointerdown", pressed, true);
-    veil.addEventListener("click", clicked, true);
-    win.addEventListener("resize", place);
-    win.visualViewport?.addEventListener("resize", place);
-    const unregister = registerBoxLayer({ id: props.id, root: () => box, dismiss: (reason) => { props.dismiss(reason); return true; } });
+    win.addEventListener("resize", resized);
+    win.visualViewport?.addEventListener("resize", resized);
+    if (keys) win.visualViewport?.addEventListener("scroll", panned);
+    else win.addEventListener("scroll", follow, true);
     onCleanup(() => {
-      unregister();
+      onceDrawn?.();
       submenus?.stop();
-      win.removeEventListener("resize", place);
-      win.visualViewport?.removeEventListener("resize", place);
-      const doc = documentOf(box);
-      if (home && home !== doc.body) queueMicrotask(() => {
-        const now = doc.activeElement;
-        if ((!now || now === doc.body || veil.contains(now)) && home.isConnected) home.focus({ preventScroll: true });
-      });
+      win.removeEventListener("resize", resized);
+      win.visualViewport?.removeEventListener("resize", resized);
+      win.visualViewport?.removeEventListener("scroll", panned);
+      win.removeEventListener("scroll", follow, true);
     });
+    if (props.held) {
+      holders.set(box, props.held);
+      onCleanup(() => holders.delete(box));
+    }
+    if (props.dismiss) {
+      onCleanup(registerBoxLayer({ id: props.id, root: () => box, dismiss: (reason) => { props.dismiss!(reason); return true; } },
+        { keys, runs: props.runs, place: () => props.place().parentElement }));
+      const outside = (event: Event) => {
+        const target = event.target as Element, over = target.closest?.(".floating-box") ?? boxOnTop(doc);
+        if (veil?.contains(target) || box.contains(target) || stray
+          || isElement(props.at) && props.at.contains(target) || props.opener?.contains(target)) return;
+        // A box opened over this one takes its own presses, and those that close it.
+        if (over && over !== box && box.compareDocumentPosition(over) & 4 /* FOLLOWING */) return;
+        spent = true;
+        props.dismiss!("explicit");
+      };
+      // A press in another window of the app is outside too. Touch and pen deliver the first, some paths only the second.
+      if (!props.veilClass) for (const type of ["pointerdown", "mousedown"] as const) onCleanup(onEachWindow((each) => {
+        each.document?.addEventListener?.(type, outside, true);
+        return () => each.document?.removeEventListener?.(type, outside, true);
+      }));
+    }
+    if (!keys) return;
+    press.opened = true;
+    const was = isHTMLElementNode(active) && active !== doc.body ? active : null, below = was?.closest(".floating-box");
+    const before = below ? homes.get(below) ?? [] : [], control = isElement(props.at) ? props.at : null;
+    // Where a press on a control does not focus it, the box around it had the focus: then the control gets it.
+    const home = [props.opener, ...(was === below ? [control, was] : [was, control]), ...before].filter(isHTMLElementNode);
+    homes.set(box, home);
+    const holding = new Set([below, press.on?.closest(".floating-box")].filter((el): el is Element => !!el && el !== box));
+    for (const holder of holding) holders.get(holder)?.(true);
+    if (!box.contains(doc.activeElement)) box.focus({ preventScroll: true });
+    // A caret left in a rich editor would still take what an input method commits. The editor keeps its own place.
+    const caret = doc.getSelection();
+    if (caret?.isCollapsed && !box.contains(caret.anchorNode)) caret.removeAllRanges();
+    onCleanup(() => queueMicrotask(() => {
+      const now = doc.activeElement;
+      if (!now || now === doc.body || box.contains(now)) {
+        const to = home.find((el) => el.isConnected && !box.contains(el));
+        if (to) to.focus({ preventScroll: true }); else focusWhatIsOpen();
+      }
+      for (const holder of holding) holders.get(holder)?.(false);
+    }));
   });
-  createEffect(on(cssInterfaceZoom, place, { defer: true }));
+  createEffect(on(cssInterfaceZoom, () => place(), { defer: true }));
+  if (!keys) createEffect(on(() => typeof props.at === "function" ? props.at() : props.at, () => place(true), { defer: true }));
 
-  return (
-    <div ref={veil} class={`floating-veil ${props.veilClass}`} data-layer={props.layer}
-      onClick={() => props.dismiss("explicit")}
-      onContextMenu={(e) => { e.preventDefault(); props.dismiss("explicit"); }}>
-      <div ref={(el) => { box = el; props.box?.(el); }} class={`floating-box ${props.class}`} role={props.role} aria-label={props.label}
-        onClick={(e) => e.stopPropagation()} onKeyDown={(e) => props.onKeyDown?.(e)}>
-        {props.children}
-      </div>
+  // A press that began in the box (text marked with the mouse) and ended outside it does not close it.
+  let began = false;
+  const outsidePress = (e: MouseEvent) => {
+    if (e.target === veil && !began && !spent) props.dismiss?.("explicit");
+    began = spent = false;
+  };
+  const body = () => (
+    <div {...props.attrs} ref={(el) => { box = el; props.box?.(el); }} class={`floating-box ${props.class}`}
+      data-pane-focus-neutral="" data-at={typeof props.at === "string" ? props.at : undefined} data-keys={keys ? "" : undefined} tabIndex={keys ? -1 : undefined}
+      role={props.role} aria-label={props.label} aria-modal={props.role === "dialog" && props.at === "centre" ? "true" : undefined}
+      onPointerDown={() => { began = true; }} onKeyDown={(e) => props.onKeyDown?.(e)}>
+      {props.children}
     </div>
   );
+  return (
+    <Show when={keys} fallback={body()}>
+      <div ref={veil} class={`floating-veil ${props.veilClass ?? ""}`} data-pane-focus-neutral="" data-through={props.veilClass ? undefined : ""}
+        onPointerDown={(e) => { if (e.target === e.currentTarget) began = false; }}
+        onClick={outsidePress}
+        onContextMenu={(e) => { if (e.target === veil && props.at !== "centre") { e.preventDefault(); outsidePress(e); } }}>
+        {body()}
+      </div>
+    </Show>
+  );
 }
+
+const isElement = (at: unknown): at is Element => isHTMLElementNode(at as Node) || !!(at as Element | null)?.getBoundingClientRect;
 
 /** The submenus of `box`'s rows. At most one is open: for the row under the mouse, the row tapped, or the row with
  *  the focus. It is never open away from its row: when the row moves, for whatever reason, it closes. */
@@ -218,7 +410,7 @@ function holdSubmenus(box: HTMLElement, parentId: string): { shut: () => void; s
       stand(list, side === "right" ? head.right : head.left - width, top, view);
     }
     list.setAttribute("data-open", "");
-    shown = { row, list, at: spot(row), unregister: registerBoxLayer({ id: `${parentId}-submenu`, parentId, root: () => list, dismiss: () => { shut(); return true; } }) };
+    shown = { row, list, at: spot(row), unregister: registerBoxLayer({ id: `${parentId}-submenu`, parentId, root: () => list, dismiss: () => { shut(); return true; } }, { keys: false }) };
   };
   const rowOf = (event: Event) => (event.target as Element).closest<HTMLElement>(".ctx-submenu");
   const follow = (event: Event) => { const row = rowOf(event); if (row) open(row); else if (event.target !== box) shut(); };

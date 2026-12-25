@@ -17,7 +17,7 @@ it("opens the journal picker without requesting template bodies", async () => {
   const dispose = render(() => <Settings />, host);
   try {
     openSettings("journals");
-    await vi.waitFor(() => expect(host.querySelector(".settings-jtmpl select")?.textContent).toContain("meeting"));
+    await vi.waitFor(() => expect(document.querySelector(".settings-jtmpl select")?.textContent).toContain("meeting"));
     expect(bodies).not.toHaveBeenCalled();
   } finally { dispose(); }
 });
@@ -32,13 +32,13 @@ it("keeps names in order and resolves only the chosen definition when Edit is cl
   const dispose = render(() => <Settings />, host);
   try {
     openSettings("journals");
-    await vi.waitFor(() => expect(host.querySelectorAll(".settings-jtmpl option")).toHaveLength(4));
-    const select = host.querySelector<HTMLSelectElement>(".settings-jtmpl select")!;
+    await vi.waitFor(() => expect(document.querySelectorAll(".settings-jtmpl option")).toHaveLength(4));
+    const select = document.querySelector<HTMLSelectElement>(".settings-jtmpl select")!;
     expect([...select.options].map(o => o.value)).toEqual(["", "Daily", "Weekly", "Daily"]);
     select.value = "Weekly"; select.dispatchEvent(new Event("change", { bubbles: true }));
     await vi.waitFor(() => expect(write).toHaveBeenCalledWith("Weekly"));
     expect(bodies).not.toHaveBeenCalled();
-    host.querySelector<HTMLButtonElement>(".settings-jtmpl .settings-link")!.click();
+    document.querySelector<HTMLButtonElement>(".settings-jtmpl .settings-link")!.click();
     await vi.waitFor(() => expect(open).toHaveBeenCalledWith({ name: "Plans", pageKind: "page" }));
     expect(bodies.mock.calls).toEqual([["Weekly"]]);
   } finally { dispose(); }
@@ -53,10 +53,10 @@ it("refreshes the names when Edit finds the chosen definition gone", async () =>
   const dispose = render(() => <Settings />, host);
   try {
     openSettings("journals");
-    await vi.waitFor(() => expect(host.querySelector(".settings-jtmpl .settings-link")).not.toBeNull());
-    host.querySelector<HTMLButtonElement>(".settings-jtmpl .settings-link")!.click();
+    await vi.waitFor(() => expect(document.querySelector(".settings-jtmpl .settings-link")).not.toBeNull());
+    document.querySelector<HTMLButtonElement>(".settings-jtmpl .settings-link")!.click();
     await vi.waitFor(() => expect(names).toHaveBeenCalledTimes(2));
-    await vi.waitFor(() => expect(host.querySelector(".settings-jtmpl .settings-link")).toBeNull());
+    await vi.waitFor(() => expect(document.querySelector(".settings-jtmpl .settings-link")).toBeNull());
     expect(open).not.toHaveBeenCalled();
   } finally { dispose(); }
 });
@@ -70,14 +70,14 @@ it("reports Edit read failures and ignores an Edit result after the selection ch
   const dispose = render(() => <Settings />, host);
   try {
     openSettings("journals");
-    await vi.waitFor(() => expect(host.querySelector(".settings-jtmpl .settings-link")).not.toBeNull());
-    host.querySelector<HTMLButtonElement>(".settings-jtmpl .settings-link")!.click();
+    await vi.waitFor(() => expect(document.querySelector(".settings-jtmpl .settings-link")).not.toBeNull());
+    document.querySelector<HTMLButtonElement>(".settings-jtmpl .settings-link")!.click();
     await vi.waitFor(() => expect(toasts().some(t => t.kind === "error")).toBe(true));
     expect(open).not.toHaveBeenCalled();
     // Resolve after a new selection, still in the same mounted settings pane.
     let resolve!: (value: import("../types").TemplateDto[]) => void;
     bodies.mockImplementationOnce(() => new Promise(r => { resolve = r; }));
-    host.querySelector<HTMLButtonElement>(".settings-jtmpl .settings-link")!.click();
+    document.querySelector<HTMLButtonElement>(".settings-jtmpl .settings-link")!.click();
     setGraphMeta({ ...graphMeta()!, default_journal_template: "Weekly" });
     resolve([{ name: "Daily", page: "Old selection", kind: "page", blocks: [] }]);
     await new Promise(r => setTimeout(r, 0));
@@ -94,11 +94,11 @@ it("shows unavailable templates with Retry rather than asserting the configured 
   openSettings("journals");
   await vi.waitFor(() => expect(read).toHaveBeenCalled());
   await new Promise((resolve) => setTimeout(resolve, 0));
-  expect(host.textContent).not.toContain("Daily (not found)");
-  expect(host.querySelector(".settings-jtmpl .resource-failure")?.textContent).toContain("Retry");
+  expect(document.body.textContent).not.toContain("Daily (not found)");
+  expect(document.querySelector(".settings-jtmpl .resource-failure")?.textContent).toContain("Retry");
   expect(toasts().some((t) => t.kind === "error")).toBe(true);
   read.mockResolvedValue([]);
-  host.querySelector<HTMLButtonElement>(".settings-jtmpl .resource-failure-retry")!.click();
-  await vi.waitFor(() => expect(host.textContent).toContain("Daily (not found)"));
+  document.querySelector<HTMLButtonElement>(".settings-jtmpl .resource-failure-retry")!.click();
+  await vi.waitFor(() => expect(document.body.textContent).toContain("Daily (not found)"));
   dispose();
 });

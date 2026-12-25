@@ -31,19 +31,19 @@ it("the Quick Capture switch is off when unstored, stores on or off, and re-read
   try {
     openSettings("journals");
     const search = await vi.waitFor(() => {
-      const input = root.querySelector<HTMLInputElement>(".settings-search-input");
+      const input = document.querySelector<HTMLInputElement>(".settings-search-input");
       expect(input).toBeTruthy();
       return input!;
     });
     search.value = "Keep Quick Capture ready";
     search.dispatchEvent(new InputEvent("input", { bubbles: true }));
     (await vi.waitFor(() => { // The row waits for the host to say it is a desktop.
-      const result = root.querySelector<HTMLButtonElement>(".settings-search-result");
+      const result = document.querySelector<HTMLButtonElement>(".settings-search-result");
       expect(result).toBeTruthy();
       return result!;
     })).click();
     const toggle = await vi.waitFor(() => {
-      const found = root.querySelector<HTMLButtonElement>('[data-setting-id="settings-capture-ready"] [role="switch"]');
+      const found = document.querySelector<HTMLButtonElement>('[data-setting-id="settings-capture-ready"] [role="switch"]');
       expect(found?.getAttribute("aria-checked")).toBe("false");
       return found!;
     });
@@ -69,12 +69,12 @@ it("Beta search explains the classic opt-out and switching back mounts a documen
     expect(cm6EditorEnabled()).toBe(true);
     openSettings("editor");
     await new Promise(resolve => setTimeout(resolve, 0));
-    const search = settings.querySelector<HTMLInputElement>(".settings-search-input")!;
+    const search = document.querySelector<HTMLInputElement>(".settings-search-input")!;
     search.value = "CodeMirror";
     search.dispatchEvent(new InputEvent("input", { bubbles: true }));
-    settings.querySelector<HTMLButtonElement>(".settings-search-result")!.click();
+    document.querySelector<HTMLButtonElement>(".settings-search-result")!.click();
     await new Promise(resolve => setTimeout(resolve, 0));
-    const field = settings.querySelector('[data-setting-id="settings-cm6-label"]')!;
+    const field = document.querySelector('[data-setting-id="settings-cm6-label"]')!;
     expect(field.textContent).toContain("Use classic editor");
     expect(field.textContent).toContain("CodeMirror is the default");
     expect(field.textContent).toContain("classic editor is planned to be retired");

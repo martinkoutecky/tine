@@ -89,10 +89,10 @@ module.exports = {
     },
     {
       name: "actions-index-only",
-      comment: "Enter actions through index, views, focusFullscreen, blockLinkCopy, or a locked narrow entry (tests and mocks excepted)",
+      comment: "Enter actions through index, views, FloatingBox (kept off the menus, for Quick Capture and small dialogs), focusFullscreen, blockLinkCopy, or a locked narrow entry (tests and mocks excepted)",
       severity: "error",
       from: { path: "^src/", pathNot: ["^src/actions/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$"] },
-      to: { path: "^src/actions/", pathNot: "^src/actions/(?:index|views|focusFullscreen|blockLinkCopy|carry|keybindings|nearestLink|transientLayers)\\.ts$" },
+      to: { path: "^src/actions/", pathNot: "^src/actions/(?:index|views|focusFullscreen|blockLinkCopy|carry|keybindings|nearestLink|transientLayers)\\.ts$|^src/actions/FloatingBox\\.tsx$" },
     },
     {
       name: "actions-nearest-link-only",
@@ -103,9 +103,9 @@ module.exports = {
     },
     {
       name: "actions-transient-layers-only",
-      comment: "Only mobileDrawers, GraphNamePrompt and LinkSchemePrompt enter transientLayers directly to keep ui -> mobileDrawers cycle-free and standalone prompts/Capture off actions/index",
+      comment: "Only mobileDrawers enters transientLayers directly to keep ui -> mobileDrawers cycle-free",
       severity: "error",
-      from: { path: "^src/", pathNot: ["^src/actions/", "^src/(?:mobileDrawers\\.ts|components/(?:GraphNamePrompt|LinkSchemePrompt)\\.tsx)$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
+      from: { path: "^src/", pathNot: ["^src/actions/", "^src/mobileDrawers\\.ts$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
       to: { path: "^src/actions/transientLayers\\.ts$" },
     },
     {
@@ -251,12 +251,6 @@ module.exports = {
       severity: "error",
       from: { path: "^src/", pathNot: ["^src/render/", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
       to: { path: "^src/render/(?:AnnotationBody|outlineWindowModel|MeasuredContentWindow|Block(?:Bullet|List|View)|body|DeferredStandaloneMacro|EmbedMacro|inline|OpeningText|PageEmbedHeader|PagePropertyValue|PeekPopup|PropertyKey|RefBlocks|Rendered|slots|StickyAncestor|block/rowChrome)\\.tsx?$" },
-    },
-    {
-      name: "render-popover-fit-only",
-      severity: "error",
-      from: { path: "^src/", pathNot: ["^src/render/", "^src/query/(?:QueryBuilderView|querySheetParts)\\.tsx$", "\\.test\\.", "\\.d\\.ts$", "/mock\\.ts$", "^src/tests/", "^src/testSetup\\."] },
-      to: { path: "^src/render/popoverFit\\.ts$" },
     },
     {
       name: "render-export-index-only",

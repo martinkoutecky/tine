@@ -2,10 +2,10 @@
  * listener order, is the authority for Escape and Android Back.
  *
  * "The user pressed outside" is a different question from Escape/Back, and
- * `dismissOnOutsidePointer` below is its one producer for the whole app
- * (GH #472, master 8198daf34). */
-import { createEffect, createMemo, createRoot, createSignal, onCleanup } from "solid-js";
-import { shortcutKey } from "../base/shortcutKey";
+ * `FloatingBox.tsx` is its one producer for the whole app (GH #472, master
+ * 8198daf34). */
+import { createMemo, createRoot, createSignal } from "solid-js";
+import { imeOwnsKey } from "../base/shortcutKey";
 import { focusableElements } from "./focusableElements";
 import { MAIN_WINDOW_ID, activeWindowId, documentOf, isKeyboardEventValue, isNodeValue, onEachWindow, queryAllWindows, windowById, windowIds } from "../windowRealm";
 
@@ -20,8 +20,12 @@ export interface TransientLayer {
 }
 
 type LayerKey = string | symbol;
-/** `box`: a floating box, which has the keys while it is topmost and gives the focus back itself. */
-type Entry = { key: LayerKey; layer: TransientLayer; token: number; box?: true };
+/** `keys`: it has the focus and the keys while it is topmost. `runs`: offered each command of the app pressed then, and
+ *  how to run it; true when that key was the box's. `place`: what it is written in, though it is drawn at the end of
+ *  the window. */
+export interface BoxLayer { keys: boolean; runs?: (command: string, run: () => void) => boolean; place?: () => Element | null }
+/** `box`: a floating box, which lies over every other layer and gives the focus back itself. */
+type Entry = { key: LayerKey; layer: TransientLayer; token: number; box?: BoxLayer };
 let serial = 0;
 const layers = new Map<LayerKey, Entry>();
 /** Moves whenever a layer registers or unregisters, so the overlay window
@@ -41,13 +45,9 @@ export function registerTransientLayer(layer: TransientLayer): () => void {
   return registerLayer(layer, layer.id);
 }
 
-export function registerModalLayer(layer: TransientLayer & Required<Pick<TransientLayer, "root">>): () => void {
-  return registerLayer(layer, Symbol());
-}
-
-/** The layer of a floating box (`FloatingBox.tsx`), whose root stands in a `.floating-veil`. */
-export function registerBoxLayer(layer: TransientLayer & Required<Pick<TransientLayer, "root">>): () => void {
-  return registerLayer(layer, layer.id, true);
+/** The layer of a floating box (`FloatingBox.tsx`), whose root is the box. */
+export function registerBoxLayer(layer: TransientLayer & Required<Pick<TransientLayer, "root">>, box: BoxLayer): () => void {
+  return registerLayer(layer, Symbol(), box);
 }
 
 function removeEntry(entry: Entry) {
@@ -56,11 +56,13 @@ function removeEntry(entry: Entry) {
   bumpLayers();
 }
 
-function registerLayer(layer: TransientLayer, key: LayerKey, box?: true): () => void {
+function registerLayer(layer: TransientLayer, key: LayerKey, box?: BoxLayer): () => void {
   const entry: Entry = { key, layer: { ...layer }, token: ++serial, box };
   layers.delete(key);
   layers.set(key, entry);
   bumpLayers();
+  // A box opened later lies on top, wherever the pointer or the focus goes.
+  if (box) return () => removeEntry(entry);
   // A visible owner can be brought in front of another visible owner without a
   // remount (for example two right-sidebar editors).  Bind this at the actual
   // registered root rather than relying on a registry-only test call.
@@ -88,36 +90,50 @@ function registerLayer(layer: TransientLayer, key: LayerKey, box?: true): () => 
   };
 }
 
-/** Whether this key, input or paste belongs to the topmost layer because that is a floating box: no command and no
- *  editor behind the box gets it. One aimed at the page behind is stopped here; one inside the box goes on to its
- *  control. Tab stays in the box, and enters it. False with no box on top. O(open layers). */
-export function boxOwnsInput(event: Event): boolean {
-  let any = false;
-  for (const entry of layers.values()) any ||= !!entry.box;
-  const top = any ? topLayerEntry() : undefined;
-  const veil = top?.box && top.layer.root?.()?.closest<HTMLElement>(".floating-veil");
-  if (!veil || veil.ownerDocument !== documentOf(event)) return false;
-  const tab = isKeyboardEventValue(event) && event.key === "Tab" ? event : null;
-  const inside = containsEventTarget(veil, event.target);
-  // What the window draws after the box (a toast, a dialog it asked for) lies over it.
-  if (!inside && isNodeValue(event.target) && !(veil.compareDocumentPosition(event.target) & 2 /* PRECEDING */)) return false;
-  if (tab) {
-    event.preventDefault();
-    const stops = focusableElements(veil).filter((el) => el.tabIndex >= 0 && !el.matches(":disabled"));
-    const at = stops.indexOf(veil.ownerDocument.activeElement as HTMLElement);
-    stops.at(tab.shiftKey ? (at < 0 ? -1 : at - 1) : (at + 1) % stops.length)?.focus();
+/** The topmost open box of `doc` that takes the keys. O(open layers). */
+function keyedBox(doc: Document): { root: HTMLElement; box: BoxLayer } | undefined {
+  let top: { root: HTMLElement; box: BoxLayer } | undefined;
+  for (const { layer, box } of layers.values()) {
+    const root = box?.keys ? layer.root?.() : null;
+    if (root?.isConnected && root.ownerDocument === doc) top = { root, box: box! };
   }
-  if (inside) return true;
+  return top;
+}
+export const boxOnTop = (doc: Document): HTMLElement | undefined => keyedBox(doc)?.root;
+
+/** The topmost box, when this key, input or paste is its: no command and no editor behind the box gets it. One aimed at
+ *  the page behind is stopped here, and the focus comes back to the box; one inside the box, or at a toast over it, goes
+ *  on to its control. Tab stays in the box. Undefined with no box open, and for a block's editor inside the box, which
+ *  has its own commands. O(open layers). */
+export function boxOwnsInput(event: Event): BoxLayer | undefined {
+  const top = keyedBox(documentOf(event));
+  if (!top) return;
+  const { root, box } = top, target = isNodeValue(event.target) ? event.target as Element : null;
+  const inside = containsEventTarget(root, target) || !!target?.closest?.(".toast-stack");
+  if (inside && target?.closest?.(".block-editor, [data-block-editor]")) return;
+  if (isKeyboardEventValue(event) && event.key === "Tab" && !imeOwnsKey(event)) {
+    event.preventDefault();
+    const stops = focusableElements(root).filter((el) => el.tabIndex >= 0 && !el.matches(":disabled"));
+    const active = root.ownerDocument.activeElement as HTMLElement, back = event.shiftKey;
+    let at = stops.indexOf(active);
+    // A control that was disabled under the focus still says where Tab goes on from.
+    if (at < 0 && active !== root && root.contains(active)) {
+      const next = stops.findIndex((el) => active.compareDocumentPosition(el) & 4 /* FOLLOWING */);
+      at = back ? (next < 0 ? stops.length : next) : (next < 0 ? stops.length : next) - 1;
+    }
+    stops.at(back ? (at < 0 ? -1 : at - 1) : (at + 1) % stops.length)?.focus();
+  }
+  if (inside) return box;
+  if (!root.contains(root.ownerDocument.activeElement)) root.focus({ preventScroll: true });
   event.stopPropagation();
-  // Copying what is selected changes nothing.
-  if (!(isKeyboardEventValue(event) && (event.ctrlKey || event.metaKey) && shortcutKey(event) === "c")) event.preventDefault();
-  return true;
+  event.preventDefault();
+  return box;
 }
 
 /** Whether a connected modal or floating box owns selection keys in this document. O(open layers). */
 export function modalOpenIn(doc: Document): boolean {
   for (const { key, layer, box } of layers.values()) {
-    const root = box || typeof key === "symbol" ? layer.root?.() : null;
+    const root = (box ? box.keys : typeof key === "symbol") ? layer.root?.() : null;
     if (root?.isConnected && root.ownerDocument === doc) return true;
   }
   return false;
@@ -135,8 +151,11 @@ function topLayerEntry(): Entry | undefined {
   for (const entry of layers.values()) byId.set(entry.layer.id, entry);
   const parent = new Map<Entry, Entry | undefined>();
   for (const entry of layers.values()) {
-    const { parentId } = entry.layer;
-    parent.set(entry, parentId ? byId.get(parentId) : undefined);
+    const { parentId } = entry.layer, root = entry.layer.root?.();
+    // A layer drawn inside a box is one of its steps; so is one drawn nowhere (a drag) that began while the box was open.
+    const around = parentId || entry.box ? undefined
+      : [...layers.values()].filter((it) => it.box && (root ? it.layer.root?.()?.contains(root) : it.token < entry.token)).at(-1);
+    parent.set(entry, parentId ? byId.get(parentId) : around);
   }
   const visited = new Set<Entry>();
   for (const start of parent.keys()) {
@@ -179,7 +198,8 @@ function topLayerEntry(): Entry | undefined {
   });
 
   if (!roots.length) return undefined;
-  let entry = greatest(roots);
+  const boxes = roots.filter(({ box }) => box);
+  let entry = greatest(boxes.length ? boxes : roots);
   for (;;) {
     const directChildren = children.get(entry);
     if (!directChildren?.length) return entry;
@@ -239,8 +259,11 @@ function tryFocusRoot(root: HTMLElement | null | undefined): boolean {
  * owner, and finally the active drawer.  The registry deliberately stays
  * independent of ui.ts. */
 function restoreAfterTransientDismissal(top: TransientLayer) {
-  if (typeof document === "undefined") return;
-  if (tryFocus(top.trigger?.())) return;
+  if (typeof document !== "undefined" && !tryFocus(top.trigger?.())) focusWhatIsOpen();
+}
+
+/** The focus goes to the topmost layer still open, or else into an open drawer. */
+export function focusWhatIsOpen(): void {
   const newer = topTransientLayer();
   if (newer && tryFocus(newer.trigger?.())) return;
   if (newer && tryFocusRoot(newer.root?.())) return;
@@ -254,14 +277,14 @@ export function clearTransientLayersForTest() {
   bumpLayers();
 }
 
-/** Is an app-level overlay (a layer whose root is not inside a pane, such as
+/** Is an app-level overlay (a layer that does not belong to a pane, such as
  * the switcher, a context menu or a dialog) open? Pane-local popovers do not
- * count. Reactive; O(layers). */
+ * count, and a box opened from another counts as that one. Reactive; O(layers). */
 function appOverlayOpen(): boolean {
   layerVersion();
   for (const entry of layers.values()) {
-    const root = entry.layer.root?.();
-    if (root?.isConnected && !root.closest("[data-pane-id]")) return true;
+    const root = entry.box?.place?.() ?? entry.layer.root?.();
+    if (root?.isConnected && !root.closest("[data-pane-id], .floating-box")) return true;
   }
   return false;
 }
@@ -277,48 +300,3 @@ export const overlayWindowId = createRoot(() => createMemo<string>((previous) =>
   if (previous && previous !== active && ids.includes(previous) && appOverlayOpen()) return previous;
   return windowById(active) ? active : MAIN_WINDOW_ID;
 }));
-
-/** Close a popover when a pointer goes down outside it.
- *
- * The registry above answers Escape and Android Back.  "The user pressed
- * somewhere else" is a SEPARATE question, and this is its one producer — call
- * it, never hand-roll another capture listener.  GH #472 is what the hand-rolled
- * version costs: a popover that forgot it stayed open while the user clicked
- * away, while the one beside it closed.
- *
- * `inside` lists what does NOT count as outside.  It must include the trigger as
- * well as the popover root: a press on the trigger of an open popover has to
- * reach the trigger's own toggle, rather than being closed here and immediately
- * reopened by the click that follows.  It is read per event, so a portalled root
- * looked up by id is fine.
- *
- * Both `pointerdown` and `mousedown` are observed in the CAPTURE phase: touch
- * and pen deliver the first, synthesized and compatibility paths sometimes only
- * the second, and these popovers sit inside surfaces that stop propagation.
- * Dismissing twice is harmless — the effect tears its listeners down as soon as
- * `open` goes false. */
-export function dismissOnOutsidePointer(options: {
-  open: () => boolean;
-  inside: () => (HTMLElement | null | undefined)[];
-  dismiss: () => void;
-}): void {
-  createEffect(() => {
-    if (!options.open()) return;
-    if (typeof document === "undefined") return;
-    const onDown = (event: Event) => {
-      const target = event.target;
-      for (const element of options.inside()) {
-        if (element && containsEventTarget(element, target)) return;
-      }
-      options.dismiss();
-    };
-    // A press in ANY Tine window is outside a popover unless it hit `inside`,
-    // so clicking into another workspace window closes it too.
-    onCleanup(onEachWindow((win) => {
-      const doc = win.document;
-      if (typeof doc?.addEventListener !== "function") return;
-      for (const type of ["pointerdown", "mousedown"] as const) doc.addEventListener(type, onDown, true);
-      return () => { for (const type of ["pointerdown", "mousedown"] as const) doc.removeEventListener(type, onDown, true); };
-    }));
-  });
-}

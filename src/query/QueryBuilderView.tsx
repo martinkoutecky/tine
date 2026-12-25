@@ -11,8 +11,7 @@ import {
   type JSX,
 } from "solid-js";
 import { DialogActions } from "../components/DialogActions";
-import { FloatingPortal } from "../components/FloatingPortal";
-import { placeSheetTop } from "../render/popoverFit";
+import { FloatingBox } from "../actions/FloatingBox";
 import { backend } from "../interface";
 import {
   builderRoot,
@@ -48,13 +47,12 @@ import { graphEpoch, graphMeta } from "../graphSession";
 import { createQuerySubscription } from "./querySubscription";
 import { queryBuilderAutoOpen, setQueryBuilderAutoOpen } from "../ui";
 import { queryTextOpen, setQueryTextOpen as rememberTextOpen } from "../prefs/state";
-import { dismissOnOutsidePointer, registerTransientLayer } from "../actions";
 import { QueryDisplay } from "./QueryDisplay";
 import { t, msg } from "../i18n";
 import { Rich } from "../i18n/Rich";
 import { QueryLivePreview } from "./QueryLivePreview";
 import { readLatestOr } from "../interface";
-import { activeWindow, newResizeObserver, queryAllWindows, registeredWindows, requestFrame, viewportOf, windowOf } from "../windowRealm";
+import { requestFrame } from "../windowRealm";
 import { createGraphResource } from "../graphResource";
 
 /** One animation frame later on the active window's clock (a timer where there
@@ -539,7 +537,6 @@ export function QueryBuilder(props: {
   previewContext?: () => import("./index").ExecutionContext | undefined;
   /** The macro's "pages and blocks" choice (GH #619 item 9); absent on the workspace. */
   both?: import("./querySheetParts").BothKindsControl;
-  parentTransientId?: string;
   /** Display writes use the host's guarded query save. Workspace callers may
    * leave it absent until their route owns a display draft. */
   display?: { view: () => ViewSettings; apply: (view: ViewSettings) => void | Promise<boolean>;
@@ -765,116 +762,7 @@ export function QueryBuilder(props: {
 
   // **A ROOT transient layer whose id is unique per MOUNT, not per block.** `transientLayers` keys by id and a …
   const sheetLayerId = `query-sheet:${props.blockId ?? "workspace"}:${createUniqueId()}`;
-  let sheetEl: HTMLDivElement | undefined;
   let sentenceEl: HTMLSpanElement | undefined;
-
-  const dismissable = () => open() && !props.sheetAlwaysOpen && !props.inline;
-  createEffect(() => {
-    if (!dismissable()) return;
-    const unregister = registerTransientLayer({
-      id: sheetLayerId,
-      root: () => sheetEl ?? null,
-      trigger: () => sentenceEl ?? null,
-      dismiss: () => {
-        setOpen(false);
-        return true;
-      },
-    });
-    onCleanup(unregister);
-  });
-  dismissOnOutsidePointer({
-    open: dismissable,
-    // A press while one of the sheet's own popovers is open belongs to that popover's rung: closing the sheet …
-    inside: () =>
-      openMenu() !== null
-      || sheetEl?.querySelector(".qs-menu, .qb-picker, .qb-menu")
-      || queryAllWindows(`[data-transient-parent="${sheetLayerId}"]`)
-        ? registeredWindows().map((win) => win.document.body)
-        : [sheetEl ?? null, sentenceEl ?? null],
-    dismiss: () => setOpen(false),
-  });
-
-  // The sheet is portalled and positioned from the sentence's rect on wide screens.
-  // **Measured only from a CONNECTED sentence, and the sheet is not drawn until it has been (GH #619).** A
-  // detached element's rect is all zeros, and the fixed anchor used to be drawn from that: the sheet opened at
-  // the viewport's top-left. A builder whose sentence is not in the document yet retries each frame; once it
-  // is, it measures, then re-measures after layout settles, on scroll/resize and when the sentence resizes.
-  const [rect, setRect] = createSignal<{ top: number; left: number; width: number; placed: boolean } | null>(null);
-  let observeSheet: (() => void) | undefined;
-  const measure = (): boolean => {
-    const element = sentenceEl;
-    if (!element || !element.isConnected) return false;
-    const box = element.getBoundingClientRect();
-    // The sheet's own height (known once it is mounted) decides whether it hangs below, flips above, or is
-    // pushed up so it never runs off the window. Hidden until that has been measured, so it never jumps.
-    const viewport = viewportOf(element);
-    const view = viewport.visual?.height ?? viewport.height;
-    const next = {
-      top: sheetEl ? placeSheetTop(box.top, box.bottom, sheetEl.offsetHeight, view) : box.bottom,
-      left: box.left,
-      width: Math.max(box.width, 320),
-      placed: !!sheetEl,
-    };
-    const prev = untrack(rect);
-    if (!prev || prev.top !== next.top || prev.left !== next.left || prev.width !== next.width || prev.placed !== next.placed) {
-      setRect(next);
-    }
-    observeSheet?.();
-    return true;
-  };
-  createEffect(() => {
-    if (!open() || props.sheetAlwaysOpen || props.inline) {
-      setRect(null);
-      return;
-    }
-    let alive = true;
-    let frame: (() => void) | undefined;
-    const settle = () => {
-      if (!alive) return;
-      if (!measure()) {
-        frame = nextFrame(settle);
-        return;
-      }
-      // Layout that lands just after mount (the answers above hydrating) moves the sentence: look once more.
-      frame = nextFrame(() => {
-        measure();
-        frame = nextFrame(measure);
-      });
-    };
-    settle();
-    const remeasure = () => void measure();
-    let observer: ResizeObserver | undefined;
-    // The builder's own window (OG-MULTIWINDOW P1).
-    const ownerWindow = typeof window !== "undefined" ? (sentenceEl?.isConnected ? windowOf(sentenceEl) : activeWindow()) : undefined;
-    if (ownerWindow) {
-      ownerWindow.addEventListener("scroll", remeasure, true);
-      ownerWindow.addEventListener("resize", remeasure);
-      const watching = newResizeObserver(ownerWindow, remeasure);
-      if (watching) {
-        observer = watching;
-        let watchedSheet: Element | undefined;
-        // The sheet mounts only after the first measurement; watch it from the first measurement after that.
-        observeSheet = () => {
-          if (sheetEl && sheetEl !== watchedSheet) {
-            watchedSheet = sheetEl;
-            watching.observe(sheetEl);
-          }
-        };
-        if (sentenceEl) observer.observe(sentenceEl);
-        const block = sentenceEl?.closest(".query-block");
-        if (block) observer.observe(block);
-      }
-    }
-    onCleanup(() => {
-      alive = false;
-      cancelFrame(frame);
-      observer?.disconnect();
-      observeSheet = undefined;
-      if (!ownerWindow) return;
-      ownerWindow.removeEventListener("scroll", remeasure, true);
-      ownerWindow.removeEventListener("resize", remeasure);
-    });
-  });
 
   // The pane publishes a handle while it is mounted, so the sheet's `⟨advanced⟩` control and its retained rows …
   const [paneHandle, setPaneHandle] = createSignal<PaneHandle | null>(null);
@@ -897,8 +785,7 @@ export function QueryBuilder(props: {
         defaultColumns={props.display!.defaultColumns}
         breadcrumbs={props.display!.breadcrumbs}
         inline={props.inline}
-        rowKind={() => session()?.query.anchor ?? "block"}
-        parentTransientId={props.sheetAlwaysOpen ? props.parentTransientId : sheetLayerId} /></Show>
+        rowKind={() => session()?.query.anchor ?? "block"} /></Show>
       {/* GH #619 item 4: the text is one toggle away, not in the way. The sheet's rows are the
           primary editor; "Edit as text" opens the pane (remembered across sheets), and a
           retained leaf that rows cannot edit opens it for the user. A resting sentence and a
@@ -938,7 +825,7 @@ export function QueryBuilder(props: {
     </>
   );
 
-  const sheet = (extraRef?: (element: HTMLDivElement) => void) => (
+  const sheet = () => (
     <QuerySheet
       anchor={() => session()?.query.anchor ?? "block"}
       onAnchor={(anchor) => void switchAnchor(anchor)}
@@ -957,14 +844,8 @@ export function QueryBuilder(props: {
       suggestions={suggestions}
       openMenu={openMenu}
       setOpenMenu={setOpenMenu}
-      // In the workspace the sheet is not a layer of its own: its menus parent to the Advanced modal exactly as …
-      layerId={props.sheetAlwaysOpen ? props.parentTransientId : sheetLayerId}
       footer={footer()}
       stale={stale()}
-      sheetRef={(element) => {
-        sheetEl = element;
-        extraRef?.(element);
-      }}
     />
   );
 
@@ -1005,27 +886,10 @@ export function QueryBuilder(props: {
               </Show>
             </div>
           </Show>
-          <Show when={!props.inline && open() && !props.sheetAlwaysOpen && rect() !== null}>
-            <FloatingPortal>
-              <div
-                class="qs-overlay"
-                onClick={(e) => {
-                  stop(e);
-                  setOpen(false);
-                }}
-              />
-              <div
-                class="qs-sheet-anchor"
-                style={{
-                  top: `${rect()?.top ?? 0}px`,
-                  left: `${rect()?.left ?? 0}px`,
-                  width: `${rect()?.width ?? 320}px`,
-                  visibility: rect()?.placed ? undefined : "hidden",
-                }}
-              >
-                {sheet()}
-              </div>
-            </FloatingPortal>
+          <Show when={!props.inline && open() && !props.sheetAlwaysOpen}>
+            <FloatingBox id={sheetLayerId} at={sentenceEl!} gap={0} veilClass="qs-overlay" class="qs-sheet-anchor" dismiss={() => setOpen(false)}>
+              {sheet()}
+            </FloatingBox>
           </Show>
         </div>
       )}

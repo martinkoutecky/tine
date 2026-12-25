@@ -140,6 +140,7 @@ test("src/actions is entered through its index only, and src/document never impo
     "src/actions/nearestLink.ts": "export const nl = 1;\n",
     "src/actions/shortcutKey.ts": "export const sk = 1;\n",
     "src/actions/transientLayers.ts": "export const tl = 1;\n",
+    "src/actions/FloatingBox.tsx": "export const box = 1;\n",
     "src/actions/selection.test.ts": 'import { select } from "./selection";\nexport const t = select;\n',
     "src/document/door.test.ts": 'import { select } from "../actions/selection";\nexport const t = select;\n',
     "src/keys.ts": 'import { select } from "./actions";\nimport { copyBlockLink } from "./actions/blockLinkCopy";\nexport const k = [select, copyBlockLink];\n',
@@ -147,8 +148,8 @@ test("src/actions is entered through its index only, and src/document never impo
     "src/App.tsx": 'import { kb } from "./actions/keybindings";\nexport const app = kb;\n',
     "src/actions/followLink.ts": 'import { nl } from "../actions/nearestLink";\nexport const fl = nl;\n',
     "src/mobileDrawers.ts": 'import { tl } from "./actions/transientLayers";\nexport const md = tl;\n',
-    "src/components/GraphNamePrompt.tsx": 'import { tl } from "../actions/transientLayers";\nexport const gnp = tl;\n',
-    "src/components/LinkSchemePrompt.tsx": 'import { tl } from "../actions/transientLayers";\nexport const lsp = tl;\n',
+    "src/components/GraphNamePrompt.tsx": 'import { box } from "../actions/FloatingBox";\nexport const gnp = box;\n',
+    "src/components/LinkSchemePrompt.tsx": 'import { box } from "../actions/FloatingBox";\nexport const lsp = box;\n',
     "src/deep.test.ts": 'export { select } from "./actions/selection";\n',
   };
   assert.deepEqual(violations(actions), []);

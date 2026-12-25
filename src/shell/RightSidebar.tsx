@@ -1,7 +1,7 @@
 import { admitWrittenRoute, adoptPageRead, holdReadingPlace } from "../navigation/index";
 import { t } from "../i18n";
 import { graphOwner } from "../owned";
-import { beginRowReorderDrag, dismissOnOutsidePointer, ownSelectionSurface, registerTransientLayer, rowReorderClickSuppressed, sidebarControlAt, type RowDropTarget } from "../actions";
+import { beginRowReorderDrag, ownSelectionSurface, rowReorderClickSuppressed, sidebarControlAt, type RowDropTarget } from "../actions";
 import { AncestorCrumb, Block, BlockList, OutlineScopeContext, SurfaceContext } from "../render";
 import { fromRow, isObsoletePlaceholder, matches as matchesSlot, resolveMissingTarget } from "../names";
 import { CommentSurface, openThreadsMacroBody, setCommentReviewAuthor } from "../comments";
@@ -12,7 +12,7 @@ import { replaceSidebarItem } from "./sidebarReplace";
 import "../styles/rightSidebarReorder.css";
 import { graphEpoch } from "../graphSession";
 import { mobileDrawerMode, type PageTarget } from "../navigation/leaf";
-import { FloatingPortal } from "../components/FloatingPortal";
+import { FloatingBox } from "../actions/FloatingBox";
 import { MobileDrawerPanel, dismissDrawerAndRestore } from "../components/MobileDrawerShell";
 import { nearestAncestors } from "../render/blockTrail";
 import { readJournalTarget } from "../navigation/index";
@@ -87,10 +87,6 @@ export function RightSidebar(): JSX.Element {
   });
   const [actionsOpen, setActionsOpen] = createSignal(false);
   let actionsButton: HTMLButtonElement | undefined;
-  let actionsMenu: HTMLDivElement | undefined;
-  createEffect(() => {
-    if (actionsOpen()) queueMicrotask(() => actionsMenu?.querySelector<HTMLButtonElement>("button")?.focus());
-  });
   const prepareAll = () => {
     for (const item of rightSidebar()) prepareSurfaceForUnmount(sidebarSurface(item));
   };
@@ -98,36 +94,12 @@ export function RightSidebar(): JSX.Element {
   // GH #521: the right sidebar's max width keeps the main pane usable beside the
   // left sidebar; a drawer-mode left sidebar overlays instead of taking room.
   createEffect(() => setLeftSidebarReserve(sidebarOpen() && !mobileDrawerMode() ? sidebarWidth() : 0));
-  createEffect(() => {
-    if (!actionsOpen()) return;
-    const unregister = registerTransientLayer({
-      id: "right-sidebar-actions",
-      root: () => actionsMenu ?? null,
-      trigger: () => actionsButton ?? null,
-      dismiss: () => { setActionsOpen(false); actionsButton?.focus(); return true; },
-    });
-    onCleanup(unregister);
-  });
   const runBulk = (action: "collapse" | "expand" | "close") => {
     if (action !== "expand") prepareAll();
     if (action === "collapse") setAllRightSidebarItemsCollapsed(true);
     else if (action === "expand") setAllRightSidebarItemsCollapsed(false);
     else closeAllRightSidebarItems();
     setActionsOpen(false);
-    actionsButton?.focus();
-  };
-  const onMenuKeyDown: JSX.EventHandlerUnion<HTMLDivElement, KeyboardEvent> = (event) => {
-    const buttons = [...(actionsMenu?.querySelectorAll<HTMLButtonElement>("button") ?? [])];
-    const index = buttons.indexOf(mainWindow.document.activeElement as HTMLButtonElement);
-    let next = index;
-    if (event.key === "ArrowDown") next = (index + 1 + buttons.length) % buttons.length;
-    else if (event.key === "ArrowUp") next = (index - 1 + buttons.length) % buttons.length;
-    else if (event.key === "Home") next = 0;
-    else if (event.key === "End") next = buttons.length - 1;
-    else if (event.key === "Escape") return; // global transient registry owns it
-    else return;
-    event.preventDefault();
-    buttons[next]?.focus();
   };
   return (
       <MobileDrawerPanel
@@ -157,11 +129,11 @@ export function RightSidebar(): JSX.Element {
               onClick={() => setActionsOpen((open) => !open)}
             >⋯</button>
             <Show when={actionsOpen()}>
-              <div ref={actionsMenu} class="rs-actions-menu" role="menu" onKeyDown={onMenuKeyDown}>
+              <SidebarMenu id="right-sidebar-actions" at={actionsButton!} close={() => setActionsOpen(false)}>
                 <button type="button" role="menuitem" data-right-sidebar-action="collapse-all" onClick={() => runBulk("collapse")}>{t("right-sidebar-collapse-all")}</button>
                 <button type="button" role="menuitem" data-right-sidebar-action="expand-all" onClick={() => runBulk("expand")}>{t("right-sidebar-expand-all")}</button>
                 <button type="button" role="menuitem" data-right-sidebar-action="close-all" onClick={() => runBulk("close")}>{t("right-sidebar-close-all")}</button>
-              </div>
+              </SidebarMenu>
             </Show>
             <button class="rs-close" title={t("right-sidebar-close-sidebar-t-r")} onClick={() => {
               if (mobileDrawerMode()) dismissDrawerAndRestore("explicit");
@@ -319,55 +291,37 @@ function SidebarItemView(props: {
   );
 }
 
-/** The per-item "more actions" menu with the item's close button (GH #462).
- * Close others and Collapse others need a second item; Open as page is page-only.
- * Item toggles and header bulk actions retain the other operations.
- * The menu floats out of the item (the
- * item clips its overflow) and closes on an outside press or Escape. */
-function ItemActions(props: { index: number; surfaceKey: string; page?: SidebarPage; collapsed: boolean; onClose: () => void }): JSX.Element {
-  const [open, setOpen] = createSignal(false);
-  const [pos, setPos] = createSignal({ top: 0, right: 0 });
-  const menuId = `rs-item-menu-${createUniqueId()}`;
-  let button: HTMLButtonElement | undefined;
-  let menu: HTMLDivElement | undefined;
-  const count = () => rightSidebar().length;
-  const prepareOthers = () => rightSidebar().forEach((it, i) => { if (i !== props.index) prepareSurfaceForUnmount(sidebarSurface(it)); });
-  const finish = () => {
-    setOpen(false);
-    queueMicrotask(() => { if (button?.isConnected) button.focus(); });
-  };
-  const run = (action: () => void) => () => { action(); finish(); };
-  const toggleOpen = () => {
-    if (!open() && button) {
-      const rect = button.getBoundingClientRect();
-      setPos({ top: rect.bottom + 4, right: Math.max(8, mainWindow.innerWidth - rect.right) });
-    }
-    setOpen(!open());
-  };
-  createEffect(() => {
-    if (!open()) return;
-    queueMicrotask(() => menu?.querySelector<HTMLButtonElement>("button")?.focus());
-    const unregister = registerTransientLayer({
-      id: menuId,
-      root: () => menu ?? null,
-      trigger: () => button ?? null,
-      dismiss: () => { setOpen(false); button?.focus(); return true; },
-    });
-    onCleanup(unregister);
-  });
-  dismissOnOutsidePointer({ open, inside: () => [button, menu], dismiss: () => setOpen(false) });
-  const onKeyDown: JSX.EventHandlerUnion<HTMLDivElement, KeyboardEvent> = (event) => {
-    const buttons = [...(menu?.querySelectorAll<HTMLButtonElement>("button") ?? [])];
-    const index = buttons.indexOf(mainWindow.document.activeElement as HTMLButtonElement);
+/** The buttons of a "more actions" menu, under its control; the arrow keys walk them. */
+function SidebarMenu(props: { id: string; at: HTMLElement; close: () => void; children: JSX.Element }): JSX.Element {
+  let menu!: HTMLDivElement;
+  onMount(() => queueMicrotask(() => menu.querySelector("button")?.focus()));
+  const onKeyDown = (event: KeyboardEvent) => {
+    const buttons = [...menu.querySelectorAll("button")];
+    const index = buttons.indexOf(menu.ownerDocument.activeElement as HTMLButtonElement);
     let next = index;
     if (event.key === "ArrowDown") next = (index + 1 + buttons.length) % buttons.length;
     else if (event.key === "ArrowUp") next = (index - 1 + buttons.length) % buttons.length;
     else if (event.key === "Home") next = 0;
     else if (event.key === "End") next = buttons.length - 1;
-    else return; // Escape: the global transient registry owns it
+    else return;
     event.preventDefault();
     buttons[next]?.focus();
   };
+  return <FloatingBox id={props.id} at={props.at} align="end" class="rs-actions-menu" role="menu" attrs={{ id: props.id }} opener={props.at}
+    box={(box) => { menu = box; }} dismiss={() => props.close()} onKeyDown={onKeyDown}>{props.children}</FloatingBox>;
+}
+
+/** The per-item "more actions" menu with the item's close button (GH #462).
+ * Close others and Collapse others need a second item; Open as page is page-only.
+ * Item toggles and header bulk actions retain the other operations.
+ */
+function ItemActions(props: { index: number; surfaceKey: string; page?: SidebarPage; collapsed: boolean; onClose: () => void }): JSX.Element {
+  const [open, setOpen] = createSignal(false);
+  const menuId = `rs-item-menu-${createUniqueId()}`;
+  let button: HTMLButtonElement | undefined;
+  const count = () => rightSidebar().length;
+  const prepareOthers = () => rightSidebar().forEach((it, i) => { if (i !== props.index) prepareSurfaceForUnmount(sidebarSurface(it)); });
+  const run = (action: () => void) => () => { action(); setOpen(false); };
   return (
     <div class="rs-item-actions">
       <Show when={count() > 1 || props.page}>
@@ -381,20 +335,12 @@ function ItemActions(props: { index: number; surfaceKey: string; page?: SidebarP
         aria-expanded={open()}
         aria-controls={open() ? menuId : undefined}
         data-right-sidebar-item-actions
-        onClick={toggleOpen}
+        onClick={() => setOpen(!open())}
       >⋯</button>
       </Show>
       <button class="rs-close" onClick={props.onClose} title={t("right-sidebar-close")}>✕</button>
       <Show when={open()}>
-        <FloatingPortal>
-          <div
-            ref={menu}
-            id={menuId}
-            class="rs-actions-menu rs-item-menu"
-            role="menu"
-            style={{ top: `${pos().top}px`, right: `${pos().right}px` }}
-            onKeyDown={onKeyDown}
-          >
+          <SidebarMenu id={menuId} at={button!} close={() => setOpen(false)}>
             <Show when={count() > 1}>
               <button type="button" role="menuitem" data-right-sidebar-item-action="close-others" onClick={run(() => { prepareOthers(); closeOtherRightSidebarItems(props.index); })}>{t("right-sidebar-close-others")}</button>
               <button type="button" role="menuitem" data-right-sidebar-item-action="collapse-others" onClick={run(() => { prepareOthers(); collapseOtherRightSidebarItems(props.index); })}>{t("right-sidebar-collapse-others")}</button>
@@ -402,8 +348,7 @@ function ItemActions(props: { index: number; surfaceKey: string; page?: SidebarP
             <Show when={props.page}>
               {(p) => <button type="button" role="menuitem" data-right-sidebar-item-action="open-as-page" onClick={run(() => openAt(fromRow(p())))}>{t("right-sidebar-open-as-page")}</button>}
             </Show>
-          </div>
-        </FloatingPortal>
+          </SidebarMenu>
       </Show>
     </div>
   );

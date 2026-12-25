@@ -49,7 +49,7 @@ async function mounted(router: PaneRouter = mainPaneRouter) {
     <SurfaceContext.Provider value={surface}><PageView /></SurfaceContext.Provider>
   </PaneContext.Provider>, host);
   disposers.push(dispose);
-  await vi.waitFor(() => expect(host.textContent).toContain("Cold visible content"));
+  await vi.waitFor(() => expect(document.body.textContent).toContain("Cold visible content"));
   return { host, dispose };
 }
 function pressDelete() {
@@ -59,12 +59,12 @@ function pressDelete() {
 // Port of the cold-selection lane's literal routed-page departure probe.
 // Ifods deliberately owns selection by route, including navigation without an outside click.
 it("leaving a routed page releases its selection", async () => {
-  const { host } = await mounted();
+  const { } = await mounted();
   selectBlock("Cold-root");
   expect(selectedIds()).toEqual(["Cold-root"]);
   mainPaneRouter.replaceActiveRoute({ kind: "page", name: "Other", pageKind: "page" });
-  await vi.waitFor(() => expect(host.textContent).toContain("Other visible content"));
-  expect(host.textContent).not.toContain("Cold visible content");
+  await vi.waitFor(() => expect(document.body.textContent).toContain("Other visible content"));
+  expect(document.body.textContent).not.toContain("Cold visible content");
   expect(selectedIds()).toEqual([]);
 });
 
@@ -76,7 +76,7 @@ it.each(["link", "palette", "back", "forward", "keyboard"])("Delete after %s nav
     mainPaneRouter.goBack();
   }
   const source = entry === "back" ? "Other" : "Cold";
-  await vi.waitFor(() => expect(host.textContent).toContain(`${source} visible content`));
+  await vi.waitFor(() => expect(document.body.textContent).toContain(`${source} visible content`));
   selectBlock(`${source}-root`);
   const before = pageToDto(source);
   if (entry === "link") host.querySelector<HTMLAnchorElement>("a.page-ref")!.click();
@@ -86,7 +86,7 @@ it.each(["link", "palette", "back", "forward", "keyboard"])("Delete after %s nav
     setRecentPages([{ name: "Other", kind: "page", path: "pages/Other.md" }]);
     openSwitcher({ mode: "pages" });
     const row = await vi.waitFor(() => {
-      const row = [...paletteHost.querySelectorAll<HTMLElement>(".switcher-row")].find(row => row.textContent?.includes("Other"));
+      const row = [...document.querySelectorAll<HTMLElement>(".switcher-row")].find(row => row.textContent?.includes("Other"));
       expect(row).toBeDefined(); return row!;
     });
     row.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
@@ -94,7 +94,7 @@ it.each(["link", "palette", "back", "forward", "keyboard"])("Delete after %s nav
   if (entry === "back") mainPaneRouter.goBack();
   if (entry === "forward") mainPaneRouter.goForward();
   if (entry === "keyboard") runGlobalCommand("go/journals");
-  await vi.waitFor(() => expect(host.textContent).not.toContain(`${source} visible content`));
+  await vi.waitFor(() => expect(document.body.textContent).not.toContain(`${source} visible content`));
   pressDelete();
   expect(pageToDto(source)).toEqual(before);
   expect(selectedIds()).toEqual([]);
@@ -132,7 +132,7 @@ it("unmounting the selected surface retires selection", async () => {
 });
 
 it("a sidebar selection survives main-pane navigation and retires when its own card closes", async () => {
-  const { host } = await mounted();
+  const { } = await mounted();
   applySidebarSession({ right: true, items: [{ kind: "page", name: "Cold", pageKind: "page" }] });
   const sidebar = document.createElement("div"); document.body.append(sidebar);
   disposers.push(render(() => <RightSidebar />, sidebar));
@@ -140,7 +140,7 @@ it("a sidebar selection survives main-pane navigation and retires when its own c
   const surface = sidebar.querySelector<HTMLElement>("[data-sidebar-surface]")!.dataset.sidebarSurface!;
   noteSurfaceFocused(surface); selectBlock("Cold-root");
   mainPaneRouter.openPageTarget(fromRow({ name: "Other", pageKind: "page" }));
-  await vi.waitFor(() => expect(host.textContent).toContain("Other visible content"));
+  await vi.waitFor(() => expect(document.body.textContent).toContain("Other visible content"));
   expect(selectedIds()).toEqual(["Cold-root"]);
   const before = pageToDto("Cold");
   setRightSidebar([]); pressDelete();
@@ -166,7 +166,7 @@ it("navigation retires selection made by Escape inside a nested editable page em
   expect(selectedIds()).toEqual(["Source-root"]);
   const before = pageToDto("Source");
   mainPaneRouter.openPageTarget(fromRow({ name: "Other", pageKind: "page" }));
-  await vi.waitFor(() => expect(host.textContent).toContain("Other visible content"));
+  await vi.waitFor(() => expect(document.body.textContent).toContain("Other visible content"));
   pressDelete();
   expect(selectedIds()).toEqual([]);
   expect(pageToDto("Source")).toEqual(before);
@@ -199,7 +199,7 @@ it.each(["delete", "merge"])("the block reselected after %s is still retired by 
   }
   const before = pageToDto("Cold");
   mainPaneRouter.openPageTarget(fromRow({ name: "Other", pageKind: "page" }));
-  await vi.waitFor(() => expect(host.textContent).toContain("Other visible content"));
+  await vi.waitFor(() => expect(document.body.textContent).toContain("Other visible content"));
   pressDelete();
   expect(selectedIds()).toEqual([]);
   expect(pageToDto("Cold")).toEqual(before);
@@ -219,12 +219,12 @@ it("paging and scrolling to another journal day preserves the still-visible sele
   mainPaneRouter.resetTabsToJournals();
   const host = document.createElement("div"); document.body.append(host);
   disposers.push(render(() => <PageView />, host));
-  await vi.waitFor(() => expect(host.textContent).toContain(`${today.name} visible content`));
+  await vi.waitFor(() => expect(document.body.textContent).toContain(`${today.name} visible content`));
   selectBlock(`${today.name}-root`);
   await extendFeedForScroll();
   host.dispatchEvent(new Event("scroll"));
-  await vi.waitFor(() => expect(host.textContent).toContain(`${older.name} visible content`));
-  expect(host.textContent).toContain(`${today.name} visible content`);
+  await vi.waitFor(() => expect(document.body.textContent).toContain(`${older.name} visible content`));
+  expect(document.body.textContent).toContain(`${today.name} visible content`);
   expect(selectedIds()).toEqual([`${today.name}-root`]);
   vi.unstubAllGlobals();
 });

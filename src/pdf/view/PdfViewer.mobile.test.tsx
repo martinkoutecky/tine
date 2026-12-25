@@ -123,7 +123,7 @@ describe("mobile PDF pane transient ownership", () => {
 
       (host.querySelector('button[title="More settings"]') as HTMLButtonElement).click();
       await flush();
-      expect([...host.querySelectorAll(".pdf-settings-overflow button")].map((button) => button.textContent?.trim())).toEqual([
+      expect([...document.querySelectorAll(".pdf-settings-overflow button")].map((button) => button.textContent?.trim())).toEqual([
         "Fit width",
         "Fit height",
         "Area highlight",
@@ -173,7 +173,7 @@ describe("mobile PDF pane transient ownership", () => {
       } as unknown as Selection);
       span.dispatchEvent(new TouchEvent("touchend", { bubbles: true, touches: [] }));
       await flush();
-      expect(host.querySelectorAll(".pdf-color-swatch")).toHaveLength(5);
+      expect(document.querySelectorAll(".pdf-color-swatch")).toHaveLength(5);
     } finally { dispose(); }
   });
 
@@ -202,7 +202,7 @@ describe("mobile PDF pane transient ownership", () => {
       highlight.dispatchEvent(longPress);
       await flush();
       expect(longPress.defaultPrevented).toBe(true);
-      const labels = [...host.querySelectorAll<HTMLButtonElement>(".pdf-color-menu button")]
+      const labels = [...document.querySelectorAll<HTMLButtonElement>(".pdf-color-menu button")]
         .map((button) => button.textContent?.trim()).filter(Boolean);
       expect(labels).toEqual(expect.arrayContaining(["Copy ref", "Linked references", "✕"]));
     } finally { dispose(); }

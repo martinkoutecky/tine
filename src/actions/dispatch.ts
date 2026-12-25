@@ -16,7 +16,7 @@ import { copyBlockOutline } from "./clipboard";
 import { cutBlocks } from "./cut";
 import { ctrlArrowAlias } from "./ctrlArrowAlias";
 import { documentOf, onEachWindow, queryAllWindows, selectionOf } from "../windowRealm";
-import { boxOwnsInput, dismissTopTransient, modalOpenIn } from "./transientLayers";
+import { boxOwnsInput, dismissTopTransient, modalOpenIn, type BoxLayer } from "./transientLayers";
 import { createOutlinePresses } from "./outlinePress";
 import { enterPaneSelect, exitPaneSelect, movePaneSelection, paneSel, previousPaneSelectionTarget, rememberBlockSelectionForPaneReturn, takeBlockSelectionForPaneReturn } from "./paneSelect";
 import { blankOutlineSelection, canExtendSelection, selectionClaim, hasSelection, moveSelection, cycleSelectionTasks, enterSelectionDocument, expandBlockSelection,
@@ -235,6 +235,22 @@ function handleSelectionKey(e: KeyboardEvent, cmd: Claim | null): boolean {
   return false;
 }
 
+/** Commands about the window, not about what is in it. */
+const WINDOW_COMMANDS = new Set(["ui/reset-zoom", "ui/toggle-devtools", "ui/reload-window", "ui/toggle-theme"]);
+
+/** A key pressed while `box` is on top: copying the chosen blocks, a command of the window, or one the box takes. */
+function keyInBox(e: KeyboardEvent, box: BoxLayer): boolean {
+  const chord = eventToChord(e), doc = documentOf(e);
+  if (chord.mod && chord.key === "c" && !chord.shift && !chord.alt && !textFieldOf(e.target) && !selectionOf(e)?.toString()) {
+    enterSelectionDocument(doc);
+    if (hasSelection()) return writeSelectionToClipboard(false), true;
+  }
+  const claim = commandAt("window", [chord]);
+  if (typeof claim !== "object" || !claim || claim.scope !== "global") return false;
+  if (WINDOW_COMMANDS.has(claim.id)) return claim.run!(), true;
+  return !!box.runs?.(claim.id, () => claim.run!());
+}
+
 /** Install the dispatcher on every Tine window over the ranked binding table installed in `keys.ts`. Returns a disposer. */
 export function installDispatch(): () => void {
   let seq: Chord[] = [];
@@ -249,6 +265,8 @@ export function installDispatch(): () => void {
 
   const handler = (e: KeyboardEvent) => {
     if (swallowHeldHandoffRepeat(e)) return; // ahead of every editor
+    // An open box has the keys, an input method's too; Escape goes to it below, through the layers.
+    const box = e.key === "Escape" || isKeybindingsSuspended() ? undefined : boxOwnsInput(e);
     // IME composition owns Escape.  It must not fall through to a transient,
     // shortcut recorder, editor, or pane handler.
     if (imeOwnsKey(e)) return;
@@ -258,8 +276,11 @@ export function installDispatch(): () => void {
     if (isTauri() && isWebviewReloadChord(e)) e.preventDefault();
     // Ignore bare modifier presses (incl. Super/Windows).
     if (isModifierKey(e)) return;
-    // An open menu or panel has the keys; Escape goes to it below, through the layers.
-    if (e.key !== "Escape" && boxOwnsInput(e)) { resetSeq(); return; }
+    if (box) {
+      resetSeq();
+      if (keyInBox(e, box)) e.preventDefault();
+      return;
+    }
     const chord = eventToChord(e);
     const field = textFieldOf(e.target);
     const editing = field !== null || isOutlineBlockEditorTarget(e.target);

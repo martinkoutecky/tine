@@ -8,9 +8,9 @@ import { calcSource } from "../text";
 import { spaceAfterRefCompletion } from "../prefs/state";
 import { openDatePicker } from "../ui";
 import { CaptureCtx } from "../render";
-import { completionStyle, EditorAutocomplete } from "./EditorAutocomplete";
+import { EditorAutocomplete } from "./EditorAutocomplete";
 import { editorAssets } from "./editorAssets";
-import { type EditorNavigationKey, registerTransientLayer } from "../actions";
+import { type EditorNavigationKey } from "../actions";
 import { msg } from "../i18n";
 import { pushToast } from "../toasts";
 import type { PendingEdit } from "../document";
@@ -35,7 +35,6 @@ export function cm6Completions(props: {
   const caret = () => view().state.selection.main.head;
   const current = () => props.current() && !!props.view()?.dom.isConnected;
   let applying = false;
-  let acListRef: HTMLDivElement | undefined;
   // Completion edits are a single CM transaction, with the caret restored before
   // any picker takes focus. The document update listener uses the ordinary commit.
   const apply = (raw: string, start: number, end = start, focus = true) => {
@@ -122,19 +121,13 @@ export function cm6Completions(props: {
   };
   createEffect(() => { ac(); if (acVisible()) queueMicrotask(() => { if (current()) reanchor(); }); });
   const layerId = `cm6-completion-${createUniqueId()}`;
-  createEffect(() => {
-    if (!acVisible()) return;
-    onCleanup(registerTransientLayer({ id: layerId, root: () => acListRef ?? null,
-      trigger: () => props.view()?.contentDOM ?? null,
-      dismiss: () => { closeAc(); if (current()) view().focus(); return true; } }));
-  });
   const mount = () => {
     const win = view().dom.ownerDocument.defaultView!;
     win.addEventListener("scroll", reanchor, true); win.addEventListener("resize", reanchor);
     onCleanup(() => { win.removeEventListener("scroll", reanchor, true); win.removeEventListener("resize", reanchor); });
   };
-  const Popup = () => <Show when={acVisible()}><EditorAutocomplete items={acItems()} index={acIndex()} style={completionStyle(view().contentDOM, rect(), acListRef, !!cap)}
-    listRef={element => { acListRef = element; }} select={selectAc}
+  const Popup = () => <Show when={acVisible()}><EditorAutocomplete items={acItems()} index={acIndex()} id={layerId} at={rect}
+    dismiss={() => { closeAc(); if (current()) view().focus(); }} select={selectAc}
     blockState={acBlockState()} retry={() => void updateAutocomplete()} /></Show>;
   const scaffold = () => completion.openLanguagePicker("", 3, false);
   return { mount, changed, input, keydown, commands, selectionChanged, close: closeAc, scaffold,

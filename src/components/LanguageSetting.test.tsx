@@ -22,19 +22,19 @@ describe("the language setting", () => {
     const root = document.createElement("div");
     document.body.append(root);
     const dispose = render(() => <LanguageSetting />, root);
-    expect(root.querySelector(".settings-label")!.textContent).toBe("Language");
+    expect(document.querySelector(".settings-label")!.textContent).toBe("Language");
 
     const select = root.querySelector("select")!;
     select.value = "zh-CN";
     select.dispatchEvent(new Event("change", { bubbles: true }));
     await vi.waitFor(() => expect(activeLocale()).toBe("zh-CN"));
-    expect(root.querySelector(".settings-label")!.textContent).toBe("语言");
+    expect(document.querySelector(".settings-label")!.textContent).toBe("语言");
     expect(document.documentElement.lang).toBe("zh-CN");
     await settle();
     expect(saved).toHaveBeenCalledWith("ui_language", "zh-CN");
     expect(native).toHaveBeenLastCalledWith("zh-CN");
     // Search identity stays stable while the display label changes language.
-    expect(root.querySelector("[data-setting-id]")!.getAttribute("data-setting-id")).toBe("settings-language-label");
+    expect(document.querySelector("[data-setting-id]")!.getAttribute("data-setting-id")).toBe("settings-language-label");
     dispose();
   });
 

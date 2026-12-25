@@ -84,7 +84,7 @@ describe("capture preference request ownership", () => {
     const { openOutboundLink } = await import("./navigation/outboundLink");
     const pending = openOutboundLink("shortcuts://capture", false);
     await vi.waitFor(() => expect(document.querySelector('.link-scheme-prompt')).not.toBeNull());
-    const form = document.querySelector<HTMLFormElement>('.link-scheme-prompt')!;
+    const form = document.querySelector<HTMLFormElement>('.link-scheme-prompt form')!;
     expect(form.textContent).toContain("shortcuts://capture");
     form.requestSubmit(); await pending;
     expect(open).toHaveBeenCalledExactlyOnceWith("shortcuts://capture", "shortcuts");

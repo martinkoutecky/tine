@@ -93,7 +93,7 @@ const FAMILIES: PopoverFamily[] = [
 
 /** Where a family's panel is drawn. */
 const shown = (family: PopoverFamily, sheet: HTMLElement): Element | null =>
-  (family.portalled ? document : sheet).querySelector(family.visible);
+  document.querySelector(family.visible);
 
 /** Let the shared registry request resolve through its promise chain, and
  *  report how many backend calls it took. */
@@ -167,7 +167,7 @@ describe("QueryBuilder transient ownership (post-GH #161)", () => {
       // Opening the picker and typing in its search is pure frontend work over
       // the snapshot already in hand — never a keystroke-per-request (I-13).
       sheet.querySelector<HTMLButtonElement>(".qs-add")!.click();
-      const search = sheet.querySelector<HTMLInputElement>(".qs-menu-filter")!;
+      const search = document.querySelector<HTMLInputElement>(".qs-menu-filter")!;
       for (const text of ["o", "ow", "own", "owne"]) {
         search.value = text;
         search.dispatchEvent(new Event("input", { bubbles: true }));
@@ -258,15 +258,15 @@ describe("QueryBuilder transient ownership (post-GH #161)", () => {
       const secondSheet = second.open();
       firstSheet.querySelector<HTMLButtonElement>(".qs-row .qs-field")!.click();
       secondSheet.querySelector<HTMLButtonElement>(".qs-row .qs-field")!.click();
-      expect(firstSheet.querySelector(".qs-menu")).not.toBeNull();
-      expect(secondSheet.querySelector(".qs-menu")).not.toBeNull();
+      const [firstMenu, secondMenu] = document.querySelectorAll<HTMLElement>(".qs-menu");
+      expect(secondMenu).toBeDefined();
 
-      firstSheet.querySelector(".qs-menu")!.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
-      expect(firstSheet.querySelector(".qs-menu")).not.toBeNull();
-      expect(secondSheet.querySelector(".qs-menu")).toBeNull();
+      firstMenu.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+      expect([firstMenu.isConnected, secondMenu.isConnected]).toEqual([true, false]);
+      expect([firstSheet.isConnected, secondSheet.isConnected]).toEqual([true, true]);
 
       expect(dismissTopTransient("escape")).toBe(true);
-      expect(firstSheet.querySelector(".qs-menu")).toBeNull();
+      expect(document.querySelector(".qs-menu")).toBeNull();
     } finally {
       first.dispose();
       second.dispose();
@@ -286,11 +286,13 @@ describe("GH #472: every Query Builder popover closes on an outside press", () =
   const popovers = FAMILIES;
 
   // A press elsewhere in the document — the page background, another block.
+  let pressedAt = 0;
   const pressOutside = (type: "mousedown" | "pointerdown") => {
-    const elsewhere = document.createElement("div");
-    document.body.append(elsewhere);
-    elsewhere.dispatchEvent(new MouseEvent(type, { bubbles: true }));
-    elsewhere.remove();
+    // The sheet's own layer takes what is pressed outside it: the press and the click that ends it.
+    const veil = document.querySelector<HTMLElement>(".qs-overlay")!;
+    // Each press at a place of its own: a second one where a box has just opened belongs to the first.
+    veil.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX: pressedAt += 50 }));
+    veil.click();
   };
 
   const expectAllClosedBy = (type: "mousedown" | "pointerdown") => {
@@ -494,7 +496,7 @@ describe("QueryBuilder registry landing (I-20)", () => {
       await settleRegistry(registry);
       expect(propertyKeys(sheet)).toEqual(["obsolete-type"]);
       sheet.querySelector<HTMLButtonElement>(".qs-add")!.click();
-      expect(sheet.querySelector(".qs-registry-pending")).not.toBeNull();
+      expect(document.querySelector(".qs-registry-pending")).not.toBeNull();
       sheet.querySelector<HTMLButtonElement>(".qs-add")!.click();
       release(snapshot([["current-type", 4]]));
       await settleRegistry(registry);
@@ -549,7 +551,7 @@ function propertyKeys(sheet: HTMLElement): string[] {
 function listboxPropertyKeys(sheet: HTMLElement): string[] {
   const keys: string[] = [];
   let section = "";
-  for (const el of sheet.querySelectorAll<HTMLElement>(".qs-options > *")) {
+  for (const el of document.querySelectorAll<HTMLElement>(".qs-options > *")) {
     if (el.classList.contains("qs-option-section")) section = el.textContent ?? "";
     else if (section === "Properties") keys.push(el.childNodes[0]?.textContent ?? "");
   }

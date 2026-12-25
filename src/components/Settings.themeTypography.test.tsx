@@ -36,7 +36,7 @@ async function mountThemes() {
   return { root, dispose };
 }
 const rowFor = (root: HTMLElement, name: string) =>
-  [...root.querySelectorAll<HTMLElement>(".installed-theme-row")].find((row) => row.textContent?.includes(name))!;
+  [...document.querySelectorAll<HTMLElement>(".installed-theme-row")].find((row) => row.textContent?.includes(name))!;
 const button = (row: HTMLElement, label: string) =>
   [...row.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === label);
 
@@ -76,7 +76,7 @@ describe("Settings → Themes: typography (GH #760)", () => {
 
     const typo = await installTypography();
     mounted = await mountThemes();
-    const select = mounted.root.querySelector<HTMLSelectElement>('select[aria-label="Typography"]');
+    const select = document.querySelector<HTMLSelectElement>('select[aria-label="Typography"]');
     expect([...select!.options].map((option) => option.value)).toEqual(["", typo.key]);
     select!.value = typo.key;
     select!.dispatchEvent(new Event("change", { bubbles: true }));

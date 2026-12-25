@@ -46,9 +46,9 @@ describe("TopbarOverflowMenu", () => {
       ["forward", actions.onForward],
     ] as const) {
       trigger.click();
-      host.querySelector<HTMLButtonElement>(`[data-topbar-overflow-action="${id}"]`)!.click();
+      document.querySelector<HTMLButtonElement>(`[data-topbar-overflow-action="${id}"]`)!.click();
       expect(handler).toHaveBeenCalledTimes(1);
-      expect(host.querySelector(".topbar-overflow-menu")).toBeNull();
+      expect(document.querySelector(".topbar-overflow-menu")).toBeNull();
     }
   });
 
@@ -57,12 +57,12 @@ describe("TopbarOverflowMenu", () => {
     const onCustomize = vi.fn();
     const { host } = mount({ onSettings, onShare: vi.fn(), actions: ["theme", "settings"], onCustomize });
     host.querySelector<HTMLButtonElement>("[data-topbar-overflow-trigger]")!.click();
-    const rows = [...host.querySelectorAll<HTMLButtonElement>("[data-topbar-overflow-action]")].filter(row => !["back", "forward"].includes(row.dataset.topbarOverflowAction!));
+    const rows = [...document.querySelectorAll<HTMLButtonElement>("[data-topbar-overflow-action]")].filter(row => !["back", "forward"].includes(row.dataset.topbarOverflowAction!));
     expect(rows.map(row => row.dataset.topbarOverflowAction)).toEqual(["theme", "settings"]);
-    expect(host.querySelector('[role="menu"] button:last-child')!.textContent).toBe("Customize toolbar…");
+    expect(document.querySelector('[role="menu"] button:last-child')!.textContent).toBe("Customize toolbar…");
     rows[1].click();
     expect(onSettings).toHaveBeenCalledOnce();
-    expect(host.querySelector(".topbar-overflow-menu")).toBeNull();
+    expect(document.querySelector(".topbar-overflow-menu")).toBeNull();
   });
 
   it("omits the Settings row where Settings does not apply (a published export)", () => {
@@ -79,24 +79,25 @@ describe("TopbarOverflowMenu", () => {
 
     const none = mount({ onShare: vi.fn(), canShare: () => false });
     none.host.querySelector<HTMLButtonElement>("[data-topbar-overflow-trigger]")!.click();
-    expect(none.host.querySelector<HTMLButtonElement>('[data-topbar-overflow-action="share"]')!.disabled).toBe(true);
+    expect(document.querySelector<HTMLButtonElement>('[data-topbar-overflow-action="share"]')!.disabled).toBe(true);
     dispose(); dispose = () => {}; document.body.innerHTML = "";
 
     const { host, actions } = mount({ onShare: vi.fn(), canShare: () => true });
     host.querySelector<HTMLButtonElement>("[data-topbar-overflow-trigger]")!.click();
-    host.querySelector<HTMLButtonElement>('[data-topbar-overflow-action="share"]')!.click();
+    document.querySelector<HTMLButtonElement>('[data-topbar-overflow-action="share"]')!.click();
     expect(actions.onShare).toHaveBeenCalledTimes(1);
-    expect(host.querySelector(".topbar-overflow-menu")).toBeNull();
+    expect(document.querySelector(".topbar-overflow-menu")).toBeNull();
   });
 
-  it("is a transient-layer popover that dismisses and restores trigger focus", () => {
+  it("is a transient-layer popover that dismisses and restores trigger focus", async () => {
     const { host } = mount();
     const trigger = host.querySelector<HTMLButtonElement>("[data-topbar-overflow-trigger]")!;
     trigger.click();
-    expect(host.querySelector('[role="menu"]')).not.toBeNull();
+    expect(document.querySelector('[role="menu"]')).not.toBeNull();
 
     expect(dismissTopTransient("escape")).toBe(true);
-    expect(host.querySelector('[role="menu"]')).toBeNull();
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+    await Promise.resolve();
     expect(document.activeElement).toBe(trigger);
   });
 
@@ -104,7 +105,7 @@ describe("TopbarOverflowMenu", () => {
     const { host } = mount();
     const trigger = host.querySelector<HTMLButtonElement>("[data-topbar-overflow-trigger]")!;
     trigger.click();
-    expect(host.querySelector('[role="menu"]')).not.toBeNull();
+    expect(document.querySelector('[role="menu"]')).not.toBeNull();
 
     // A click somewhere else on the page (here: document.body) must close it.
     const outside = document.createElement("button");
@@ -117,9 +118,9 @@ describe("TopbarOverflowMenu", () => {
     const { host } = mount();
     const trigger = host.querySelector<HTMLButtonElement>("[data-topbar-overflow-trigger]")!;
     trigger.click();
-    const item = host.querySelector<HTMLButtonElement>('[data-topbar-overflow-action="theme"]')!;
+    const item = document.querySelector<HTMLButtonElement>('[data-topbar-overflow-action="theme"]')!;
     item.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
-    expect(host.querySelector('[role="menu"]')).not.toBeNull();
+    expect(document.querySelector('[role="menu"]')).not.toBeNull();
   });
 
   // GH #472 (master 8198daf34): "the user pressed outside" has one producer.
@@ -131,15 +132,15 @@ describe("TopbarOverflowMenu", () => {
     document.body.appendChild(outside);
     const trigger = host.querySelector<HTMLButtonElement>("[data-topbar-overflow-trigger]")!;
     trigger.click();
-    expect(host.querySelector(".topbar-overflow-menu")).not.toBeNull();
+    expect(document.querySelector(".topbar-overflow-menu")).not.toBeNull();
     outside.dispatchEvent(new Event("pointerdown", { bubbles: true }));
-    expect(host.querySelector(".topbar-overflow-menu")).toBeNull();
+    expect(document.querySelector(".topbar-overflow-menu")).toBeNull();
 
     trigger.click();
     trigger.dispatchEvent(new Event("pointerdown", { bubbles: true }));
     trigger.dispatchEvent(new Event("mousedown", { bubbles: true }));
-    expect(host.querySelector(".topbar-overflow-menu")).not.toBeNull();
+    expect(document.querySelector(".topbar-overflow-menu")).not.toBeNull();
     trigger.click();
-    expect(host.querySelector(".topbar-overflow-menu")).toBeNull();
+    expect(document.querySelector(".topbar-overflow-menu")).toBeNull();
   });
 });

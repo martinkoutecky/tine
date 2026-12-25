@@ -108,12 +108,11 @@ it("CM6 desktop toolbar follows the selected line, flips below a notice, and hid
   const f = mount();
   f.view.dispatch({ selection: { anchor: 11, head: 24 } });
   await Promise.resolve();
-  const toolbar = f.pane.querySelector<HTMLElement>(".sel-toolbar")!;
+  const toolbar = document.querySelector<HTMLElement>(".sel-toolbar")!;
   toolbar.getBoundingClientRect = () => new DOMRect(0, 0, 250, 30);
-  // Offset parent is the editor wrapper, which may start above the viewport.
-  Object.defineProperty(toolbar, "offsetParent", { value: f.pane });
   f.pane.dispatchEvent(new Event("scroll"));
-  const viewportTop = () => parseFloat(toolbar.style.top) - f.pane.scrollTop + 100;
+  const viewportTop = () => toolbar.style.top === "auto"
+    ? window.innerHeight - parseFloat(toolbar.style.bottom) - 30 : parseFloat(toolbar.style.top);
   expect(viewportTop()).toBeLessThan(f.caretTop());
   expect(viewportTop()).toBeGreaterThanOrEqual(100);
   const notice = document.createElement("div"); notice.dataset.seenHeader = "";

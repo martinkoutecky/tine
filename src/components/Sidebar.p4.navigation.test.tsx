@@ -147,7 +147,7 @@ describe("GH #161 successful left-navigation boundary", () => {
     const graphMenu = async () => {
       dispatch(root.querySelector(".graph-switch-btn")!);
       return vi.waitFor(() => {
-        const menu = root.querySelector<HTMLElement>(".graph-switch-menu");
+        const menu = document.querySelector<HTMLElement>(".graph-switch-menu");
         expect(menu).not.toBeNull();
         return menu!;
       });
@@ -181,7 +181,7 @@ describe("GH #161 successful left-navigation boundary", () => {
       dispatch(findText(root, ".nav-section-header", "All pages"));
       await expectCompleted(before);
       expect(currentRouter().route()).toMatchObject({ kind: "all-pages" });
-      expect(root.textContent).not.toContain("A path target");
+      expect(document.body.textContent).not.toContain("A path target");
 
       armLeft();
       before = completion.mock.calls.length;
@@ -242,7 +242,7 @@ describe("GH #161 successful left-navigation boundary", () => {
       let menu = await graphMenu();
       dispatch(findText(menu, ".graph-switch-row", "Known graph"));
       await expectCompleted(before);
-      expect(root.querySelector(".graph-switch-menu")).toBeNull();
+      expect(document.querySelector(".graph-switch-menu")).toBeNull();
 
       armLeft();
       knownOutcome = { kind: "loaded", root: "/graphs/known" };

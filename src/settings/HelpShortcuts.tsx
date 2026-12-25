@@ -1,12 +1,13 @@
 import { Rich } from "../i18n/Rich";
 import { msg, t, render, renderEnglish, type Msg } from "../i18n";
-import { For, Show, createEffect, createMemo, createSignal, onCleanup, type JSX } from "solid-js";
+import { For, Show, createMemo, createSignal, type JSX } from "solid-js";
 import { openExternal } from "../components/primitives";
 import { closeHelpPopup, closeSettings, helpPopupOpen, openSettings, openWelcome, toggleHelpPopup } from "../ui";
 import { showHelpButton } from "../prefs/state";
 import { graphConfig } from "../graphSession";
 import { BUILTIN_KEYS, type BuiltinKeyDef, type ShortcutScope } from "../actions/keybindings";
-import { bindingAlternatives, dismissOnOutsidePointer, registerTransientLayer, shortcutBindingsConflict } from "../actions";
+import { bindingAlternatives, shortcutBindingsConflict } from "../actions";
+import { FloatingBox } from "../actions/FloatingBox";
 import type { ShortcutBinding } from "../interface/ipc.gen";
 import { EmojiText } from "../render/emoji";
 import { openGuide } from "../guide";
@@ -81,14 +82,9 @@ export function HelpLinks(): JSX.Element {
 }
 
 export function HelpPopup(): JSX.Element {
-  let root: HTMLDivElement | undefined;
-
-  dismissOnOutsidePointer({ open: helpPopupOpen, inside: () => [root], dismiss: closeHelpPopup });
-  createEffect(() => {
-    if (!helpPopupOpen()) return;
-    const unregister = registerTransientLayer({ id: "help", root: () => root ?? null, dismiss: () => { closeHelpPopup(); return true; } });
-    onCleanup(unregister);
-  });
+  let root!: HTMLDivElement;
+  // The same key closes it.
+  const runs = (command: string, toggle: () => void) => { if (command === "ui/toggle-help") toggle(); return command === "ui/toggle-help"; };
 
   const run = (item: HelpItem) => {
     closeHelpPopup();
@@ -98,7 +94,7 @@ export function HelpPopup(): JSX.Element {
   return (
     <div class="help-corner" ref={root}>
       <Show when={helpPopupOpen()}>
-        <div class="help-menu" role="menu" aria-label={t("help-help")}>
+        <FloatingBox id="help" at={root} side="above" align="end" gap={8} class="help-menu" role="menu" label={t("help-help")} runs={runs} dismiss={closeHelpPopup}>
           <For each={HELP_ITEMS}>
             {(item) => (
               <button class="help-menu-item" role="menuitem" onClick={() => run(item)}>
@@ -111,7 +107,7 @@ export function HelpPopup(): JSX.Element {
               </button>
             )}
           </For>
-        </div>
+        </FloatingBox>
       </Show>
       {/* Hidden by the device setting "Show the help button" (GH #926); the
           menu above still opens from the palette's "Toggle help" (shift+?). */}

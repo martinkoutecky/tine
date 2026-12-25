@@ -221,8 +221,8 @@ describe("SheetBoard", () => {
     const { root, dispose } = mount(() => (
       <SheetBoard ownerId="board" rowSource="query" groupBy="state" groups={groups} />
     ));
-    expect(root.textContent).toContain("Loaded page row");
-    expect(root.textContent).toContain("Journal DTO");
+    expect(document.body.textContent).toContain("Loaded page row");
+    expect(document.body.textContent).toContain("Journal DTO");
     const doingColumn = [...root.querySelectorAll<HTMLElement>(".sheet-board-column")].find(
       (column) => column.querySelector(".sheet-board-header span")?.textContent === "DOING"
     )!;
@@ -274,9 +274,9 @@ describe("SheetBoard", () => {
       <SheetBoard ownerId="board" rowSource="query" groupBy="state" groups={groups} />
     ));
 
-    expect(root.textContent).not.toContain("Journal DTO");
+    expect(document.body.textContent).not.toContain("Journal DTO");
     (root.querySelector(".sheet-load-more") as HTMLButtonElement).click();
-    expect(root.textContent).toContain("Journal DTO");
+    expect(document.body.textContent).toContain("Journal DTO");
     dispose();
   });
 
@@ -349,7 +349,7 @@ describe("SheetBoard", () => {
     expect(dropdown.value).toBe("prop:status");
     expect([...dropdown.options].filter(option => option.value.startsWith("prop:")).map(option => option.textContent)).toEqual(["status"]);
     contextMenu(root.querySelector<HTMLElement>(".sheet-board")!);
-    const active = root.querySelector(".ctx-submenu-menu > .ctx-active");
+    const active = document.querySelector(".ctx-submenu-menu > .ctx-active");
     expect(active?.textContent?.trim()).toBe("✓ status");
     dispose();
   });
@@ -392,11 +392,11 @@ describe("SheetBoard", () => {
 
     openSheetContextMenu(20, 30, "board", "grid", "children");
     await tick();
-    expect(root.textContent).not.toContain("Group by");
+    expect(document.body.textContent).not.toContain("Group by");
 
     openSheetContextMenu(20, 30, "board", "table", "children");
     await tick();
-    expect(root.textContent).not.toContain("Group by");
+    expect(document.body.textContent).not.toContain("Group by");
     expect(root.querySelector(".sheet-board-groupby")).toBeNull();
 
     dispose();
@@ -1458,7 +1458,7 @@ describe("SheetBoard", () => {
 
     expect(root.querySelectorAll(".sheet-board")).toHaveLength(1);
     expect(root.querySelector(".block-sheet-container > .sheet-scroll > .sheet-board-wrap > .sheet-board")).not.toBeNull();
-    expect(root.textContent).toContain("From query");
+    expect(document.body.textContent).toContain("From query");
 
     dispose();
   });
@@ -1487,7 +1487,7 @@ describe("SheetBoard", () => {
     await tick();
 
     expect(root.querySelectorAll(".sheet-board")).toHaveLength(1);
-    expect(root.textContent).toContain("From query");
+    expect(document.body.textContent).toContain("From query");
 
     dispose();
   });
@@ -1513,7 +1513,7 @@ describe("SheetBoard", () => {
     await tick();
 
     expect(root.querySelectorAll(".sheet-board")).toHaveLength(1);
-    expect(root.textContent).toContain("From inline query");
+    expect(document.body.textContent).toContain("From inline query");
 
     dispose();
   });

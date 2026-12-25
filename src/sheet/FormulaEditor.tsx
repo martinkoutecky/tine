@@ -1,12 +1,11 @@
 import { msg, render, t } from "../i18n";
 import { DialogActions } from "../components/DialogActions";
-import { For, Show, createEffect, createMemo, createSignal, createUniqueId, onCleanup, onMount, type JSX } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, onMount, type JSX } from "solid-js";
 import { closeFormulaEditor, formulaEditor, type FormulaEditorHome, type FormulaEditorTarget } from "../ui";
 import { propertyHomeEditable, setBlockProperty, setPageProperty, node as docNode } from "../document";
 import { astToExpr, encodeFormulaExpr, formulaNameValid, parseFormula, type Ast, type BinaryOp } from ".";
-import { registerTransientLayer } from "../actions";
+import { FloatingBox } from "../actions/FloatingBox";
 import { refuseStaleWrite } from "../binding";
-import { useOwnerWindow } from "../windowRealm";
 
 // Deferred catalog messages; property getters resolve in the consuming computation.
 const UI_MESSAGES = {
@@ -215,11 +214,6 @@ export function FormulaEditor(): JSX.Element {
 }
 
 function FormulaEditorPopup(props: { target: FormulaEditorTarget }): JSX.Element {
-  let root: HTMLFormElement | undefined;
-  createEffect(() => {
-    const unregister = registerTransientLayer({ id: "formula-editor", root: () => root ?? null, dismiss: () => { closeFormulaEditor(); return true; } });
-    onCleanup(unregister);
-  });
   const [name, setName] = createSignal(props.target.mode === "add" ? "" : props.target.name ?? "");
   const [expr, setExpr] = createSignal(props.target.expr);
   const initialParsed = (() => {
@@ -229,9 +223,6 @@ function FormulaEditorPopup(props: { target: FormulaEditorTarget }): JSX.Element
     return parsed.ok ? parsed.ast : null;
   })();
   const [rawMode, setRawMode] = createSignal(initialParsed == null);
-  const ownerWindow = typeof window !== "undefined" ? useOwnerWindow() : undefined;
-  const [winW, setWinW] = createSignal(ownerWindow ? ownerWindow.innerWidth : 1280);
-  const [winH, setWinH] = createSignal(ownerWindow ? ownerWindow.innerHeight : 800);
   let firstInput: HTMLInputElement | HTMLTextAreaElement | undefined;
   let textarea: HTMLTextAreaElement | undefined;
 
@@ -272,8 +263,6 @@ function FormulaEditorPopup(props: { target: FormulaEditorTarget }): JSX.Element
     const col = before.split("\n").at(-1)?.length ?? 0;
     return `${" ".repeat(col)}^`;
   };
-  const left = () => Math.max(4, Math.min(props.target.x, winW() - 460));
-  const top = () => Math.max(4, Math.min(props.target.y, winH() - 380));
   const ast = () => {
     const parsed = parseResult();
     return parsed.ok ? parsed.ast : null;
@@ -319,33 +308,13 @@ function FormulaEditorPopup(props: { target: FormulaEditorTarget }): JSX.Element
     if (h.kind === "block" ? setBlockProperty(h.id, key, encodeFormulaExpr(value)) : setPageProperty(h.name, key, encodeFormulaExpr(value))) closeFormulaEditor();
   };
 
-  onMount(() => {
-    queueMicrotask(() => firstInput?.focus());
-    if (!ownerWindow) return;
-    const onResize = () => {
-      setWinW(ownerWindow.innerWidth);
-      setWinH(ownerWindow.innerHeight);
-    };
-    ownerWindow.addEventListener("resize", onResize);
-    onCleanup(() => {
-      ownerWindow.removeEventListener("resize", onResize);
-    });
-  });
+  onMount(() => queueMicrotask(() => firstInput?.focus()));
 
   return (
-    <div
-      class="formula-editor-overlay"
-      onClick={closeFormulaEditor}
-      onContextMenu={(e) => {
-        e.preventDefault();
-        closeFormulaEditor();
-      }}
-    >
+    <FloatingBox id="formula-editor" at={{ x: props.target.x, y: props.target.y }} tight="lift" veilClass="formula-editor-overlay"
+      class="formula-editor" role="dialog" label={modeLabel()} dismiss={closeFormulaEditor}>
       <form
-        ref={root}
-        class="formula-editor"
-        style={{ left: `${left()}px`, top: `${top()}px` }}
-        onClick={(e) => e.stopPropagation()}
+        class="floating-form"
         onSubmit={(e) => {
           e.preventDefault();
           save();
@@ -448,7 +417,7 @@ function FormulaEditorPopup(props: { target: FormulaEditorTarget }): JSX.Element
           primary={<button type="submit" class="formula-editor-btn primary" disabled={!canSave()}>
             {t("formula-save")}</button>} />
       </form>
-    </div>
+    </FloatingBox>
   );
 }
 
@@ -642,23 +611,7 @@ function ValueFace(props: {
   }
 
   const [open, setOpen] = createSignal(false);
-  const transientId = `formula-picker-${createUniqueId()}`;
-  let pickerRoot: HTMLDivElement | undefined;
-  let trigger: HTMLButtonElement | undefined;
-  createEffect(() => {
-    if (!open()) return;
-    const unregister = registerTransientLayer({
-      id: transientId,
-      parentId: "formula-editor",
-      root: () => pickerRoot ?? null,
-      trigger: () => trigger ?? null,
-      dismiss: () => {
-        setOpen(false);
-        return true;
-      },
-    });
-    onCleanup(unregister);
-  });
+  let trigger!: HTMLButtonElement;
   const commit = (next: Ast) => {
     props.onChange(next);
     setOpen(false);
@@ -685,9 +638,8 @@ function ValueFace(props: {
           ast={props.ast}
           fields={props.fields}
           formulas={props.formulas}
-          rootRef={(element) => {
-            pickerRoot = element;
-          }}
+          at={trigger}
+          close={() => setOpen(false)}
           onCommit={commit}
         />
       </Show>
@@ -699,11 +651,12 @@ function ValuePicker(props: {
   ast: Ast;
   fields: readonly string[];
   formulas: readonly [string, string][];
-  rootRef: (element: HTMLDivElement) => void;
+  at: Element;
+  close: () => void;
   onCommit: (ast: Ast) => void;
 }): JSX.Element {
   return (
-    <div ref={props.rootRef} class="qb-picker formula-builder-picker" onClick={(e) => e.stopPropagation()}>
+    <FloatingBox id="formula-picker" at={props.at} class="qb-picker formula-builder-picker" dismiss={() => props.close()}>
       <div class="qb-picker-title">{t("formula-field")}</div>
       <For each={props.fields}>
         {(field) => (
@@ -784,7 +737,7 @@ function ValuePicker(props: {
       <div class="qb-divider" />
       <div class="qb-picker-title">{t("formula-raw-expression")}</div>
       <RawCommitInput source={astToExpr(props.ast)} onCommit={props.onCommit} />
-    </div>
+    </FloatingBox>
   );
 }
 

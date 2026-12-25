@@ -165,13 +165,13 @@ it("shows a failure row instead of throwing, and Retry loads the references", as
     </>
   ), root);
   try {
-    await vi.waitFor(() => expect(root.querySelector(".resource-failure")).not.toBeNull());
-    expect(root.querySelector(".resource-failure")!.textContent).toContain("Couldn’t load references to this block.");
-    expect(root.querySelector(".resource-failure")!.textContent).not.toContain("referrers unavailable");
+    await vi.waitFor(() => expect(document.querySelector(".resource-failure")).not.toBeNull());
+    expect(document.querySelector(".resource-failure")!.textContent).toContain("Couldn’t load references to this block.");
+    expect(document.querySelector(".resource-failure")!.textContent).not.toContain("referrers unavailable");
     expect(root.querySelector(".sibling")?.textContent).toBe("still rendered");
-    root.querySelector<HTMLButtonElement>(".resource-failure-retry")!.click();
+    document.querySelector<HTMLButtonElement>(".resource-failure-retry")!.click();
     await vi.waitFor(() => expect(root.querySelectorAll(".reference-group").length).toBe(1));
-    expect(root.querySelector(".resource-failure")).toBeNull();
+    expect(document.querySelector(".resource-failure")).toBeNull();
     expect(referrers).toHaveBeenCalledTimes(2);
   } finally { dispose(); }
 });

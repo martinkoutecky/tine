@@ -1719,8 +1719,8 @@ describe("SheetTable", () => {
     ));
 
     (cell(root, 0, 1).querySelector(".date-chip") as HTMLElement).click();
-    expect(root.querySelector(".date-picker")).not.toBeNull();
-    const day10 = [...root.querySelectorAll(".date-picker .dp-cell")]
+    expect(document.querySelector(".date-picker")).not.toBeNull();
+    const day10 = [...document.querySelectorAll(".date-picker .dp-cell")]
       .find((el) => el.textContent?.trim() === "10") as HTMLButtonElement | undefined;
     day10!.click();
     // Editing the `due` cell keeps `due` in its original (first) position — a
@@ -1728,7 +1728,7 @@ describe("SheetTable", () => {
     expect(doc.byId.r1.raw).toBe("Task\ndue:: 2026-07-10\nstarts:: 2026-07-08 09:30");
 
     (cell(root, 0, 2).querySelector(".date-chip") as HTMLElement).click();
-    const day11 = [...root.querySelectorAll(".date-picker .dp-cell")]
+    const day11 = [...document.querySelectorAll(".date-picker .dp-cell")]
       .find((el) => el.textContent?.trim() === "11") as HTMLButtonElement | undefined;
     day11!.click();
     expect(doc.byId.r1.raw).toBe("Task\ndue:: 2026-07-10\nstarts:: 2026-07-11 09:30");
@@ -1756,8 +1756,8 @@ describe("SheetTable", () => {
     const dueCell = cell(root, 0, 1);
     expect(dueCell.querySelector(".date-chip")).toBeNull(); // empty → nothing to click before the fix
     dueCell.click();
-    expect(root.querySelector(".date-picker")).not.toBeNull();
-    const day15 = [...root.querySelectorAll(".date-picker .dp-cell")].find(
+    expect(document.querySelector(".date-picker")).not.toBeNull();
+    const day15 = [...document.querySelectorAll(".date-picker .dp-cell")].find(
       (el) => el.textContent?.trim() === "15"
     ) as HTMLButtonElement | undefined;
     day15!.click();
@@ -1937,8 +1937,8 @@ describe("SheetTable", () => {
 
     const { root, dispose } = mount(() => <SheetTable ownerId="q" rowSource="query" groups={groups} />);
 
-    expect(root.textContent).toContain("Query row");
-    expect(root.textContent).toContain("Page");
+    expect(document.body.textContent).toContain("Query row");
+    expect(document.body.textContent).toContain("Page");
     expect(root.querySelector(".sheet-add-column-ghost")).toBeNull();
     dispose();
   });
@@ -1957,7 +1957,7 @@ describe("SheetTable", () => {
     });
     const { root, dispose } = mount(() => <Block id="table" />);
 
-    expect(root.textContent).toContain("7 (1 skipped)");
+    expect(document.body.textContent).toContain("7 (1 skipped)");
     expect(root.querySelector(".sheet-aggregate-corner-toggle")).toBeNull();
 
     dispose();
@@ -2207,16 +2207,16 @@ describe("SheetTable", () => {
     ));
 
     (cell(root, 0, 3).querySelector(".date-chip") as HTMLElement).click();
-    expect(root.querySelector(".date-picker")).not.toBeNull();
-    const day10 = [...root.querySelectorAll(".date-picker .dp-cell")]
+    expect(document.querySelector(".date-picker")).not.toBeNull();
+    const day10 = [...document.querySelectorAll(".date-picker .dp-cell")]
       .find((el) => el.textContent?.trim() === "10") as HTMLButtonElement | undefined;
     expect(day10).not.toBeUndefined();
     day10!.click();
-    [...root.querySelectorAll<HTMLButtonElement>(".dp-btn")].find(button => button.textContent === "Done")!.click();
+    [...document.querySelectorAll<HTMLButtonElement>(".dp-btn")].find(button => button.textContent === "Done")!.click();
     expect(doc.byId.r1.raw).toContain("SCHEDULED: <2026-07-10 Fri>");
 
     (cell(root, 0, 3).querySelector(".date-chip") as HTMLElement).click();
-    (root.querySelector(".date-picker .dp-clear") as HTMLButtonElement).click();
+    (document.querySelector(".date-picker .dp-clear") as HTMLButtonElement).click();
     expect(doc.byId.r1.raw).not.toContain("SCHEDULED:");
 
     dispose();
@@ -2236,14 +2236,14 @@ describe("SheetTable", () => {
     });
     const { root, dispose } = mount(() => <Block id="table" />);
 
-    expect(root.textContent).toContain("7 (1 skipped)");
+    expect(document.body.textContent).toContain("7 (1 skipped)");
     doubleClick(cell(root, 1, 2));
     const input = root.querySelector("input.sheet-prop-input") as HTMLInputElement | null;
     expect(input).not.toBeNull();
     input!.value = "8h";
     keydown(input!, "Enter");
 
-    expect(root.textContent).toContain("10 (1 skipped)");
+    expect(document.body.textContent).toContain("10 (1 skipped)");
     dispose();
   });
 });
