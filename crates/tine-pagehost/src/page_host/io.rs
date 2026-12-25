@@ -1,5 +1,5 @@
 //! Phase seam shared by ModelFs and the production adapter.
-use super::drafts::Dated;
+use super::drafts::Over;
 use super::Text;
 
 /// A physical step of the host's I/O; tests outside the crate name one to
@@ -139,6 +139,9 @@ pub struct DraftStatus {
     pub(crate) unavailable: Option<String>,
     pub(crate) unreadable: Vec<String>,
     pub(crate) unsaved: Vec<UnsavedPage>,
+    /// The pages (files in the graph) of the texts no page holds, kept to
+    /// be offered: `page_kept` lists them.
+    pub(crate) kept: Vec<String>,
 }
 
 /// A page whose text is not on disk yet, and why (STEP3 §9, B-QA).
@@ -203,9 +206,8 @@ pub(super) trait HostIo {
     fn keeps_file(&self, _page: &str, _draft: &[u8], _disk: &[u8]) -> bool {
         false
     }
-    /// Write and flush the page's temp, dated after each of `records` (the
-    /// draft vehicles that may hold an older text of it).
-    fn page_temp(&mut self, page: &str, bytes: &Text, records: &[String]) -> IoResult<()>;
+    /// Write and flush the page's temp.
+    fn page_temp(&mut self, page: &str, bytes: &Text) -> IoResult<()>;
     /// Publish the page's temp only while its file still holds `expected`
     /// (`None`: absent, a no-replace create), comparing as the last step
     /// before the containment check and the rename, with nothing between.
@@ -291,11 +293,20 @@ pub(super) trait HostIo {
     /// the new bytes, or None once removed. A live host keeps its decoded
     /// draft index in step with these instead of rescanning every vehicle.
     fn draft_changes(&mut self) -> Vec<(String, Option<Vec<u8>>)>;
-    /// Whether `page`'s file was written after draft vehicle `record` was
-    /// made: by their dates, which `page_temp` and `draft_temp` keep in the
-    /// order of the writes. A missing file or vehicle: no.
-    fn saved_since(&self, page: &str, record: &str) -> bool;
-    fn draft_temp(&mut self, name: &str, bytes: &[u8], dated: &Dated) -> IoResult<()>;
+    /// Which file `page` has now (`Record::over`): one metadata call.
+    fn over(&self, page: &str) -> Over;
+    /// Put `text`, typed on `page`, among the kept texts: offered to the user,
+    /// never a page by itself. It replaces the one it was typed on `from`.
+    /// Its name, or None when it is not durable there.
+    fn keep(&mut self, _from: Option<&str>, _page: &str, _text: &[u8]) -> Option<String> {
+        None
+    }
+    /// Put each `(page, text)` among the kept texts that is not there yet.
+    /// False unless all of them are durable there.
+    fn keep_all(&mut self, _texts: &[(super::PageKey, std::sync::Arc<[u8]>)]) -> bool {
+        false
+    }
+    fn draft_temp(&mut self, name: &str, bytes: &[u8]) -> IoResult<()>;
     fn draft_rename(&mut self, name: &str) -> IoResult<()>;
     fn draft_unlink(&mut self, name: &str) -> IoResult<()>;
     fn draft_sync(&mut self) -> IoResult<Witness>;

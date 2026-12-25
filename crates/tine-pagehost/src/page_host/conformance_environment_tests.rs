@@ -140,7 +140,7 @@ fn m3_c3_moves_multiple_physical_pages_and_temps_without_aliasing_them() {
     for (page, spelling, value) in [("a.md", "pages/sub/a.md", 1), ("b.md", "pages/sub/b.md", 2)] {
         fs.spell(page, spelling);
         fs.external(page, text(value), true);
-        fs.page_temp(page, &text(value + 2), &[]).unwrap();
+        fs.page_temp(page, &text(value + 2)).unwrap();
     }
     fs.apply_env(EnvStep::DirRename("pages/sub".into(), "pages/moved".into()));
     for (page, value) in [("a.md", 1), ("b.md", 2)] {
@@ -392,12 +392,11 @@ fn physical_fixture(phase: Phase) -> ModelFs {
     fs.spell("a.md", "pages/sub/a.md");
     fs.external("a.md", text(1), true);
     fs.spell("new.md", "pages/new/deep/new.md");
-    fs.draft_temp("draft", b"device input", &Dated::After(vec![]))
-        .unwrap();
+    fs.draft_temp("draft", b"device input").unwrap();
     fs.draft_rename("draft").unwrap();
     fs.draft_sync().unwrap();
     if phase == Phase::PageRename {
-        fs.page_temp("a.md", &text(3), &[]).unwrap();
+        fs.page_temp("a.md", &text(3)).unwrap();
     }
     if phase == Phase::TrashSync {
         fs.trash_move("a.md", "payload").result.unwrap();
@@ -408,7 +407,7 @@ fn physical_fixture(phase: Phase) -> ModelFs {
 fn physical_step(fs: &mut ModelFs, phase: Phase) -> io::IoResult<()> {
     match phase {
         Phase::Read => fs.read_page("a.md").map(|_| ()),
-        Phase::PageTemp => fs.page_temp("new.md", &text(3), &[]),
+        Phase::PageTemp => fs.page_temp("new.md", &text(3)),
         Phase::PageRename => {
             let current = fs.alpha("a.md", false);
             fs.page_publish("a.md", current.as_deref()).map(|_| ())
@@ -419,7 +418,7 @@ fn physical_step(fs: &mut ModelFs, phase: Phase) -> io::IoResult<()> {
         Phase::CustodyWrite => fs.custody_write("marker", b"custody"),
         Phase::CustodyRetire => fs.custody_retire("marker"),
         Phase::CustodyList => fs.custody_markers().map(|_| ()).map_err(|_| unreachable!()),
-        Phase::DraftTemp => fs.draft_temp("next", b"next input", &Dated::After(vec![])),
+        Phase::DraftTemp => fs.draft_temp("next", b"next input"),
         Phase::DraftRename => fs.draft_rename("next"),
         Phase::DraftUnlink => fs.draft_unlink("draft"),
         Phase::DraftSync => fs.draft_sync().map(|_| ()),
@@ -460,8 +459,7 @@ fn m2_c1_c2_syscall_cross_product_including_trash_and_app_data() {
             ] {
                 let mut fs = physical_fixture(phase);
                 if phase == Phase::DraftRename {
-                    fs.draft_temp("next", b"next input", &Dated::After(vec![]))
-                        .unwrap();
+                    fs.draft_temp("next", b"next input").unwrap();
                 }
                 fs.inject_env(phase, k, step.clone());
                 let result = physical_step(&mut fs, phase);
@@ -546,7 +544,7 @@ fn m2_alpha_checks_every_parent_and_escape_history_survives_crash() {
 fn m2_driver_rejects_escape_even_on_disabled_step() {
     let mut d = Driver::new("base", 3);
     d.host.fs.spell(&key(0), "pages/sub/0000.md");
-    d.host.fs.page_temp(&key(0), &text(3), &[]).unwrap();
+    d.host.fs.page_temp(&key(0), &text(3)).unwrap();
     d.host
         .fs
         .apply_env(EnvStep::SymlinkSwap("pages/sub".into()));

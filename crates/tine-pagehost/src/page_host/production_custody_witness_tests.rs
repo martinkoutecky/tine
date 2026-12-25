@@ -223,7 +223,7 @@ fn a_restoration_whose_witness_fails_stays_restore_until_a_good_witness() {
 
 /// E4·U: newer text equal to the preimage, published while the root's
 /// sync fails and the receiver is not certified, retains the pair
-/// (Superseded, the draft keeps A's text). Use Disk on the receiver, once
+/// (Lapsed, the draft keeps A's text). Use Disk on the receiver, once
 /// the witness succeeds, cancels: the in-session exit for this state.
 #[test]
 fn a_disarm_whose_witness_fails_retains_until_use_disk_on_the_receiver() {
@@ -234,7 +234,7 @@ fn a_disarm_whose_witness_fails_retains_until_use_disk_on_the_receiver() {
     assert_eq!(f.save("sub/a.md"), Outcome::Published);
     assert_eq!(
         state(&f, "sub/a.md"),
-        (PairPhase::Retained, PairChoice::Superseded)
+        (PairPhase::Retained, PairChoice::Lapsed)
     );
     assert_eq!(witness_failures(&f, "directorySync"), 1);
     retire_drafts(&mut f);

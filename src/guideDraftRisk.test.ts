@@ -9,6 +9,7 @@ const page = readFileSync("crates/tine-ops/src/guide/templates/files-external-ed
 
 it("explains that recovered text is put back and saved at the next start, named, and never written over a changed file", () => {
   expect(page).toMatch(/next start Tine puts it back on the page and saves it[^\n]*Recovered unsaved edits[^\n]*changed on disk[^\n]*nothing is written over unseen/);
+  expect(page).toMatch(/deleted or renamed elsewhere[^\n]*the page does not come back[^\n]*\*\*Unsaved changes\*\* lists it with \*\*Copy draft\*\* and \*\*Throw away\*\*/);
   // tine#1041: such a page no longer holds a switch to another graph until a window has worked on it.
   expect(page).toContain("As long as no window has worked on such a page since, it does not stop you from switching to another graph");
 });

@@ -1,10 +1,10 @@
-//! Durable rename recovery, slice 2 review round 2 (rcd-impl-2e): the
-//! superseding decision is durable before newer source text publishes, in
-//! the uncertain-write and the rewrite windows (F2), and a stalled
-//! operation rewrites its settled pairs out at once (F1); two durable
-//! superseding decisions on one source are acted on once (F9). Fixture: an
-//! operation of `k` disjoint moves `s<i>.md -> t<i>.md` on the model
-//! filesystem, admitted through `Host::apply`.
+//! Newer text on the old page of a rename that is not finished: it is saved
+//! at once and writes nothing else, no later start removes it, and a stalled
+//! operation rewrites its settled pairs out at once. An older Tine wrote a
+//! superseding decision before such a save; the ones it left are still read,
+//! kept and removed with their operation. Fixture: an operation of `k`
+//! disjoint moves `s<i>.md -> t<i>.md` on the model filesystem, admitted
+//! through `Host::apply`.
 use super::*;
 use crate::page_host::order::{PairPhase, Removal};
 
@@ -49,7 +49,7 @@ fn operation(h: &Host<ModelFs>) -> String {
     name
 }
 
-/// Durable superseding decisions on `key` (the source of a pair).
+/// Superseding decisions an older Tine left on `key` (the source of a pair).
 fn durable_superseding(h: &Host<ModelFs>, key: &str) -> usize {
     let scan = drafts::scan(h.fs.draft_files(true));
     // `p-<page hash>-`: every vehicle name for `key` starts with it.
@@ -71,41 +71,31 @@ fn finish_save(h: &mut Host<ModelFs>, key: &str) {
     assert!(h.pages[key].clean(), "{key} saved");
 }
 
-/// F2, uncertain write: the superseding decision's vehicle neither reached
-/// Present nor is durably absent. The save waits; its retry writes the
-/// decision again, so it is durable before the newer text publishes, and a
-/// crash right after that publication relaunches with the newer text, not
-/// the reinstalled removal. Before, the uncertain write marked the pair
-/// Superseded and the retry published with no durable decision behind it.
+/// Newer text on the old page is saved with no other write, also while no
+/// record can be written, and the next start does not remove it.
 #[test]
-fn an_uncertain_superseding_write_is_retried_before_the_text_publishes() {
-    let mut h = admitted(2);
-    saved(&mut h, &dst(0));
-    saved(&mut h, &dst(1));
-    edit(&mut h, &src(0), "S0 newer");
-    // Sync fails until the vehicle's cleanup sync is left owed.
-    h.fs.inject(Phase::DraftSync, [Fault::Before; 8]);
-    assert_eq!(h.start_save(&src(0)), Disposition::Disabled);
-    assert!(h.job.is_none());
-    h.fs.faults.clear();
-    assert!(
-        h.order.supersedes(&src(0)).is_some(),
-        "an uncertain decision is not a durable one"
-    );
-    assert_eq!(h.start_save(&src(0)), Disposition::Pending);
-    assert_eq!(
-        durable_superseding(&h, &src(0)),
-        1,
-        "the decision is durable before the newer text can publish"
-    );
-    finish_save(&mut h, &src(0));
-    restart(&mut h, false, false);
-    relaunched_with_newer_text(&mut h);
+fn newer_text_on_the_old_page_is_not_removed_by_the_next_start() {
+    for broken in [false, true] {
+        let mut h = admitted(2);
+        saved(&mut h, &dst(0));
+        saved(&mut h, &dst(1));
+        edit(&mut h, &src(0), "S0 newer");
+        if broken {
+            h.fs.inject(Phase::DraftTemp, [Fault::Before; 8]);
+        }
+        let records = h.fs.draft_files(false);
+        assert_eq!(h.start_save(&src(0)), Disposition::Pending);
+        finish_save(&mut h, &src(0));
+        assert_eq!(h.fs.draft_files(false), records, "a save writes one file");
+        h.fs.faults.clear();
+        restart(&mut h, false, false);
+        relaunched_with_newer_text(&mut h);
+    }
 }
 
-/// After a relaunch the newer text on `s0` stands: launch adopted the
-/// superseding decision, so no pair arms its removal again (the pair keeps
-/// custody of the original text until its receiver is witnessed).
+/// After a relaunch the newer text on `s0` stands: no pair arms its removal
+/// again (the pair keeps custody of the original text until its receiver is
+/// witnessed).
 fn relaunched_with_newer_text(h: &mut Host<ModelFs>) {
     assert!(
         !matches!(h.order.removal(&src(0)), Removal::Checked { .. }),
@@ -119,19 +109,17 @@ fn relaunched_with_newer_text(h: &mut Host<ModelFs>) {
     );
 }
 
-/// F2, rewrite window: while a settlement rewrite's unlink of the original
-/// draft keeps failing, the operation's pages belong to the rewrite worker,
-/// so newer text on a surviving source waits and writes no decision under
-/// either request id. Once the rewrite commits, its decision is written
-/// under the new draft's id and launch acts on it (it is not the stale
-/// decision of an uncommitted copy).
+/// Newer text on a surviving source is saved while a settlement rewrite's
+/// unlink of the original draft keeps failing. The rewrite commits after it,
+/// and the new draft carries the pair as that save left it.
 #[test]
-fn newer_source_text_waits_out_a_failing_rewrite_unlink() {
+fn newer_source_text_is_saved_during_a_failing_rewrite_unlink() {
     let mut h = admitted(2);
     saved(&mut h, &dst(0));
     saved(&mut h, &dst(1));
     saved(&mut h, &src(1));
     edit(&mut h, &src(0), "S0 newer");
+    draft(&mut h, &src(0));
     let old = operation(&h);
     assert!(h.live_ops[&old].owed.is_empty(), "nothing owed: it stalls");
     assert_eq!(h.begin_draft_retiring(&src(1)), Disposition::Pending);
@@ -150,42 +138,56 @@ fn newer_source_text_waits_out_a_failing_rewrite_unlink() {
     let w = h.worker.as_ref().unwrap();
     assert!(w.task.name == old && w.task.failures > 0, "unlink failing");
     let files = h.fs.draft_files(false).len();
-    assert_eq!(h.start_save(&src(0)), Disposition::Waiting);
-    assert_eq!(h.fs.draft_files(false).len(), files, "no decision written");
+    assert_eq!(h.start_save(&src(0)), Disposition::Pending);
+    finish_save(&mut h, &src(0));
+    assert_eq!(h.fs.draft_files(false).len(), files, "no record written");
     h.fs.faults.clear();
     drain(&mut h);
     let new = operation(&h);
     assert_ne!(new, old, "the rewrite committed");
-    assert_eq!(h.start_save(&src(0)), Disposition::Pending);
-    assert_eq!(durable_superseding(&h, &src(0)), 1);
-    finish_save(&mut h, &src(0));
+    let phase = h.order.paired(&new).unwrap().pairs[0].phase;
+    assert!(!matches!(phase, PairPhase::Armed), "{phase:?}");
     let scan = drafts::scan(h.fs.draft_files(true));
     assert!(scan.stale_decisions.is_empty() && scan.rewrites.is_empty());
     restart(&mut h, false, false);
     relaunched_with_newer_text(&mut h);
 }
 
-/// F9 (rcd-impl-2 round 2): newer text on `s0` whose first superseding
-/// write ends uncertain with its cleanup unlinks failing, so the retry
-/// writes a second decision under a fresh name and both are durable.
+/// An older Tine saved newer text on `s0` after two superseding decisions
+/// (its first write ended uncertain), and died. This one starts on that.
 fn doubled_superseding(h: &mut Host<ModelFs>) {
     edit(h, &src(0), "S0 newer");
-    h.fs.inject(Phase::DraftSync, [Fault::Before; 3]);
-    h.fs.inject(Phase::DraftUnlink, [Fault::Before; 8]);
-    assert_eq!(h.start_save(&src(0)), Disposition::Disabled);
-    h.fs.faults.clear();
-    assert!(h.order.supersedes(&src(0)).is_some(), "still owed");
     assert_eq!(h.start_save(&src(0)), Disposition::Pending);
-    assert_eq!(
-        durable_superseding(h, &src(0)),
-        2,
-        "two durable superseding decisions on one source"
-    );
+    finish_save(h, &src(0));
+    let scan = drafts::scan(h.fs.draft_files(true));
+    let (name, pairs) = scan.pairs.iter().next().unwrap();
+    let (records, op) = (&scan.files[name], drafts::op_id(name).unwrap());
+    let at = |p: &&(u32, u32)| records[p.1 as usize].page == src(0);
+    let member = pairs.iter().find(at).unwrap().1;
+    for wseq in [90, 91] {
+        let bytes: Arc<[u8]> = drafts::encode_decision(&drafts::Decision {
+            op,
+            member,
+            wseq,
+            choice: drafts::Choice::Text {
+                superseding: true,
+                version: 7,
+                base: Base::Known(text("S0")),
+                bytes: text("S0 newer"),
+            },
+        })
+        .into();
+        let key = format!("draft/{}", drafts::decision_vehicle(&src(0), &op, member));
+        h.fs.files.insert(key.clone(), bytes.clone());
+        h.fs.stable.insert(key, bytes);
+    }
+    assert_eq!(durable_superseding(h, &src(0)), 2);
     // Scan acts on both: neither blocks the operation nor is stale.
     let scan = drafts::scan(h.fs.draft_files(true));
     assert!(scan.blocking.is_empty(), "{:?}", scan.blocking);
     assert!(scan.stale_decisions.is_empty() && scan.rewrites.is_empty());
-    finish_save(h, &src(0));
+    restart(h, false, false);
+    relaunched_with_newer_text(h);
 }
 
 /// Run the progress loop's retirement steps over every page of the
@@ -210,8 +212,7 @@ fn retire_all(h: &mut Host<ModelFs>, k: usize) -> usize {
     panic!("retirement keeps starting");
 }
 
-/// F9, retirement: with both decisions durable and the receiver witnessed,
-/// the newer text disarms the pair once; when the sibling settles the whole
+/// Once the new page is saved again and the sibling settles, the whole
 /// operation retires with both decisions, leaving no draft, and a relaunch
 /// keeps the newer text.
 #[test]
@@ -221,19 +222,23 @@ fn two_superseding_decisions_on_one_source_retire_with_the_operation() {
     saved(&mut h, &dst(1));
     doubled_superseding(&mut h);
     let name = operation(&h);
-    let phase = |h: &Host<ModelFs>, i: usize| {
-        let paired = h.order.paired(&name).unwrap();
-        paired
-            .pairs
-            .iter()
-            .find(|p| p.source == src(i))
-            .unwrap()
-            .phase
-    };
-    assert_eq!(phase(&h, 0), PairPhase::Disarmed);
-    saved(&mut h, &src(1));
-    assert_eq!(phase(&h, 1), PairPhase::Settled);
-    assert_eq!(retire_all(&mut h, 2), 0, "whole retirement, no rewrite");
+    for key in [dst(0), dst(1), src(1)] {
+        // A new page's file holds its text already: the first save sees it.
+        for _ in 0..2 {
+            if h.pages.get(&key).is_some_and(|p| !p.clean()) {
+                assert_eq!(h.start_save(&key), Disposition::Pending);
+                while h.job.is_some() {
+                    h.advance_save_at(0);
+                }
+            }
+        }
+        assert!(h.pages.get(&key).is_none_or(Page::clean), "{key}");
+    }
+    let paired = h.order.paired(&name).unwrap();
+    let phase = |i: usize| (paired.pairs.iter().find(|p| p.source == src(i))).map(|p| p.phase);
+    assert_eq!(phase(0), Some(PairPhase::Cancelled));
+    assert_eq!(phase(1), Some(PairPhase::Settled));
+    retire_all(&mut h, 2);
     assert!(
         h.fs.draft_files(false).is_empty(),
         "every record and decision retired: {:?}",
@@ -246,23 +251,13 @@ fn two_superseding_decisions_on_one_source_retire_with_the_operation() {
     relaunched_with_newer_text(&mut h);
 }
 
-/// F9, launch: a crash with both decisions durable and the sibling still
-/// armed. Launch adopts both (the newer text stands, no removal replays
-/// over it); having no receiver witness it keeps the original's custody
-/// (Retained), while the sibling's removal still recovers and settles.
+/// The sibling's removal still recovers and settles after such a start.
 #[test]
-fn two_superseding_decisions_on_one_source_relaunch() {
+fn two_superseding_decisions_on_one_source_leave_its_sibling_alone() {
     let mut h = admitted(2);
     saved(&mut h, &dst(0));
     saved(&mut h, &dst(1));
     doubled_superseding(&mut h);
-    restart(&mut h, false, false);
-    relaunched_with_newer_text(&mut h);
-    // Either may go once the other stays durable; at least one stays.
-    assert!(
-        durable_superseding(&h, &src(0)) >= 1,
-        "launch keeps a decision"
-    );
     assert!(
         matches!(h.order.removal(&src(1)), Removal::Checked { .. }),
         "the sibling pair's removal still recovers"
@@ -271,33 +266,26 @@ fn two_superseding_decisions_on_one_source_relaunch() {
     saved(&mut h, &dst(1));
     saved(&mut h, &src(1));
     let paired = h.order.paired(&operation(&h)).unwrap();
-    let phases: Vec<_> = (0..2)
-        .map(|i| {
-            paired
-                .pairs
-                .iter()
-                .find(|p| p.source == src(i))
-                .unwrap()
-                .phase
-        })
-        .collect();
-    assert_eq!(phases, [PairPhase::Retained, PairPhase::Settled]);
-    let logical = drafts::scan(h.fs.draft_files(true)).logical;
-    assert_eq!(logical[&src(0)].base, Base::Known(text("S0")));
+    let sibling = paired.pairs.iter().find(|p| p.source == src(1)).unwrap();
+    assert_eq!(sibling.phase, PairPhase::Settled);
+    assert_eq!(h.fs.files["graph/s0.md"].as_ref(), b"S0 newer");
 }
 
-/// F9, settlement rewrite: the same two decisions on a Retained pair (its
-/// receiver carries no witness) survive the stalled operation's rewrite of
-/// its settled sibling, each copied under the new draft's id, and the next
-/// launch still keeps the newer text and the original's custody.
+/// The same two decisions on a Retained pair (its receiver was changed by
+/// another program) survive the stalled operation's rewrite of its settled
+/// sibling, each copied under the new draft's id, and the next launch still
+/// keeps the newer text and the original's custody.
 #[test]
 fn two_superseding_decisions_survive_a_settlement_rewrite() {
     let mut h = admitted(2);
     saved(&mut h, &dst(0));
     saved(&mut h, &dst(1));
-    // Another program writes the same bytes: no witness of this host.
-    h.fs.external(&dst(0), text("S0"), true);
+    h.fs.external(&dst(0), text("other"), true);
     doubled_superseding(&mut h);
+    // Its text is asked about: typed on, it has a record of its own.
+    edit(&mut h, &dst(0), "S0 more");
+    draft(&mut h, &dst(0));
+    saved(&mut h, &dst(1));
     saved(&mut h, &src(1));
     let old = operation(&h);
     assert!(h.live_ops[&old].owed.is_empty() && h.order.holds(&old));

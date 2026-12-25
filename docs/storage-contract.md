@@ -734,6 +734,8 @@ Device state keeps its existing canonical-path keys and formats. An iOS-only
 validated container-UUID rebase independently renames drafts, both legacy and
 zip backup namespaces, sessions, notices, workspaces, v1 drafts and concord
 ledgers before host attachment; the obsolete launch checkpoint is deleted.
+Kept texts move first and beside what the new id already holds, since no two
+of them share a name.
 Settings paths and asset-approval keys use the existing atomic settings door.
 Only empty targets can be removed; nonempty namespaces never merge, and each
 failed step is diagnosed without refusing the graph open. Relocation runs only
@@ -1597,18 +1599,17 @@ from the scanned drafts before any recovered save or choice.
   cut may still revert, hold the removal like different bytes. The second
   check does not surface the receiver's read; its next observation does. An
   exact, witnessed receiver observed later resumes the pair.
-- **Newer text on a source** whose pair may still remove it supersedes the
-  removal. Before that text's save starts, a decision record with choice `2`
-  (superseding input: the page version, its base and the text) is written
-  through the draft vehicle path, so no relaunch replays the removal over
-  the newer file; while draft I/O is down, or when that write fails, the save
-  waits. When the save publishes, the pair is **disarmed** if the original
-  text is still anchored (the newer text equals it, or the receiver holds its
-  certified image), else **retained**: the newer file stays, the operation
-  draft keeps the source's admitted text as its only copy, the original
-  removal stays disarmed across relaunch while sibling pairs continue, and the
-  operation's pages stay held (no chaining). A launch recovers neither the
-  source's deletion record nor a removal for such a pair.
+- **Newer text on a source** whose pair may still remove it ends the removal.
+  The text is saved like any other, with nothing written before it. When the
+  save publishes, the pair is **disarmed** if the original text is still
+  anchored (the newer text equals it, or the receiver holds its certified
+  image), else **retained**: the newer file stays, the operation draft keeps
+  the source's admitted text as its only copy, sibling pairs continue, and the
+  operation's pages stay held (no chaining). No later start replays the
+  removal: the source is then not the file the rename saw ("Which text of a
+  page is the newest?"). A decision with choice `2`, which an older Tine wrote
+  before such a save, says the same and is still read. A launch recovers
+  neither the source's deletion record nor a removal for such a pair.
   One host check answers whether a receiver holds its certified image (equal
   bytes plus the witness), and every pair decision asks it: both removal
   checks, a held pair's resumption, Use Disk's choice and phase, and a
@@ -2011,7 +2012,7 @@ the restore lock; a retiring host's stop re-probes on each pass). Scenario:
 power loss before the census sync leaves the copy unsynced, and closing
 over it would let the next launch recover a stale copy over a newer or
 restored file. M1 (an unlisted census) is unchanged. `load_graph`
-replies with `draft_status` (`{unavailable, unreadable, unsaved}`; none with
+replies with `draft_status` (`{unavailable, unreadable, unsaved, kept}`; none with
 no host). `unsaved` is the persistent indicator at each open (SPEC-s2 §4.11,
 STEP3 §9): every page whose text is not on disk, by spelling, with
 `recovered` (launch installed it from a draft and it is still at that
@@ -2019,39 +2020,77 @@ version), `conflict` (changed on disk) and `failing` (its save fails). The
 host reads each recovered page's file once at launch, before any save of it:
 a page whose file holds the recovered text already is not in `unsaved` (it is
 saved again all the same, which finishes what the crash interrupted), and one
-whose file changed since is in conflict there. The
-window names recovered pages in a sticky notice ("Recovered unsaved edits …
+whose file changed since is in conflict there. `kept` names the pages of the
+kept texts, which are safe and hold up no closing. The window opens every loaded
+copy of a page in `unsaved` as soon as it is bound, and each copy loaded later,
+so the page shows the host's text, or its question, before the first click. It
+names recovered pages in a sticky notice ("Recovered unsaved edits …
 Tine is saving them") and any other held page with why, as an error when one
 needs the user. Wire-only; unit cost: none (nothing persisted). Proof
 `crates/tine-pagehost/src/page_host/binding_tests.rs`
 `s9_draft_status_names_recovered_and_unsaved_pages`,
 `src/graphDraftStatus.test.tsx`.
 
-**Was the page saved after this record was made?** Two decisions need that
-answer: whether a save may leave an older record behind, and whether a start may
-save a record's text without asking. The presence of a record does not give it,
-since a record may be impossible to replace or remove. The dates of the two
-files do, and hold when the recovery folder takes no more writes:
-- *At a write.* Each file is dated after the other one's date at that moment. A
-  record is dated after the page files it names, and a page's save after every
-  record of that page. The file system's own time normally is; where it is not
-  (a clock set back, a page dated in the future, a coarse file system), the file
-  gets the other's date plus 2 s before its flush. A copy of a record in another
-  vehicle keeps the record's date.
-- *At a start.* A record whose page still holds the record's base is saved
-  without a question only if the page file is not dated after the record. If it
-  is, that text was put there later (an undo that was saved, a page made again
-  after a deletion), so the record is only offered, as a conflict: its base
-  becomes unknown. The date is the later of the file's modification time and its
-  creation time where the system keeps one, so a file another program replaced
-  counts as later even when it kept an older modification time.
-- *A page that has no file yet* cannot be dated once its file is gone: it was
-  never saved, or it was saved and then deleted or renamed elsewhere. So such a
-  page gets no record before its save, and **a new page's first text is not
-  covered**: killed behind a slow save, before its own save wrote anything, it is
-  lost. Its records are the ones made after a failed save, or by a rename or a
-  move; a start that finds no file saves them without a question, also when the
-  page was saved and deleted elsewhere since.
+**Which text of a page is the newest?** A recovery record names the very file its
+text was typed over, by the file's **mark**: length, modification time and the time
+it last changed in any way (Unix `ctime`, Windows `ChangeTime`); not its inode
+number, which FAT and FUSE renew. "No file" is a mark too. A file system without a change time gives
+no mark. The mark is read from the file's metadata, without opening the file
+where the system has a change time there (Unix). Nothing compares or sets a date for this
+question. One function answers it, at a start (`page_host/newest.rs`):
+
+| The page's file now | Then |
+|---|---|
+| holds the record's text | it is saved again, which makes it durable, and the record goes |
+| is the very file the text was typed over | the text is saved without a question |
+| is another file, or the record has no mark | both stay, and the user is asked about the page |
+| is not there | the text becomes a **kept text**, and the page does not come back |
+
+- *While Tine runs* a page whose file is deleted elsewhere is treated as in the
+  last row: its unsaved text is kept, and the page follows the deletion.
+- *A text typed on an older version* than the host holds (a key pressed before a
+  recovered text reached the window) replaces neither the held text nor its
+  record while the file does not have it. It is kept beside it, and the page is
+  asked about. When it cannot be kept, the host refuses it and the window still
+  has it.
+- *A block move cut off by a crash* is asked about on the receiving page, unless
+  the page the blocks came from has let them go, in its file or in a newer record.
+- *A rename cut off by a crash* removes the old page only while it is the very
+  file the rename saw. Another text there ends the removal, the same text in
+  another file asks. When the new page is gone although the old page is no longer
+  the file the rename saw, the new page had been saved: its text is kept. The
+  other pages such a rename would change (its links) are asked about.
+- *What a start could not know* it does not learn later: the base stays unknown
+  when the file changes again, and a later deletion of the file keeps the text.
+- *A host without the graph's owner lock* knows of no record that it is the
+  newest, since another Tine may hold a newer text: it saves none by itself.
+- *A leftover of an interrupted save* (`keep_displaced`) needs no such answer: it
+  never replaces a page. It goes only when it equals a recovered record's text or
+  base, and otherwise stays beside the page as a conflict copy.
+
+A record is the postcard list an older Tine reads, with the marks after it. An
+older Tine ignores what follows the list, so it still offers the text; a record
+it wrote has no marks, and asks once if the file still has the text it was typed
+on. The record of a rename or of a block move has tag `2`. Unit cost: the marks
+add about 40 bytes and one look at one file per record written; a start looks
+once at the file of each record. No other write or flush is added.
+
+**Kept texts** are texts no page holds, one file each in
+`<app data>/kept/<graph id>/<id>.kept` (magic `TINEKEPT`, version, postcard
+`{page, text}`, SHA-256). An entry belongs to one stretch of typing with a random
+id, so two texts typed in one place are two entries, also from two Tine
+processes; only text typed on from an entry replaces it. The folder has its own
+lock and needs no step of the page host. `page_kept` lists the entries and throws
+one away: only the text the user saw, and only when no recovery record still
+holds it, since the next start would offer it again. An entry that cannot be read
+stays in place and is named. A text that cannot be kept is not passed over: at a
+start its record stays and the page is held in conflict. A graph that moves takes
+its kept texts along, beside those of its new place
+(`src-tauri/src/root_identity.rs`), and a folder with a kept text counts as user
+data (`migrate_identifier.rs`). A host without the graph's owner lock keeps
+nothing, since the text can be the one another Tine is about to save. In
+ordinary typing nothing is written there. Unit cost: one file written, with two
+flushes, per text that lost its page.
 
 So no save and no input waits for a record to be removed, or for one that cannot
 be made. For a page with a file, while its newest record holds another text than
@@ -2063,29 +2102,33 @@ back by a rename. What is left of a draft write after its outcome is certain
 (removing vehicles, retrying their sync, copying a retired operation's other
 records) holds up only other draft writes, never a save or input. What needs a
 record of its own fails or waits instead: a block moved between pages is refused
-while an earlier cleanup has failed three times, and when its own record failed
+while an earlier cleanup has failed three times, or when its own record failed
 and cannot be cleared either (the draft worker that holds the move is the only
-one that answers it, once); and newer text on a renamed page's old
-name waits while its rename's record is being replaced. There is no
+one that answers it, once). There is no
 lasting slow mode, and an ordinary save (no record, no slow step) keeps its two
 fsyncs and gains no file access. While one disk step is itself blocked nothing
 can be written.
 
-What a wrong date does: a program that gives the page file a later date without
-changing its text causes a question. One that puts the base text back into the
-same file with an older modification time is not seen, and a recreated or
-unlisted recovery folder has no record to date against; the start then acts as
-if nothing was saved since. Proof `page_host/binding_crash_tests.rs`
+Limits: a program that puts the same text back with the same times and length is
+not seen; a refused move whose record could not be removed is made by the next
+start if the user then took the same block out of its page (on disk that is a
+move cut off between its two saves); a cut-off move whose page of origin was
+typed on after it was saved is asked about, a program that only changes a file's rights between the crash and the
+start causes a needless question, and with neither a record nor the kept folder
+writable the text is in the window only. Proof `page_host/binding_crash_tests.rs`
 `only_text_that_waited_behind_a_slow_save_is_recorded_first`,
 `text_typed_during_a_slow_first_save_is_offered_again`,
 `a_recovery_copy_older_than_the_page_is_not_offered`,
 `a_page_saves_while_the_recovery_folder_cannot_be_synced`,
 `a_page_saves_while_an_older_recovery_copy_cannot_be_removed`;
 `page_host/binding_older_record_tests.rs`; `page_host/progress_tests.rs`
-`a_page_without_a_file_is_not_recorded_before_its_save`,
+`a_page_without_a_file_is_recorded_before_its_save`,
 `a_refused_move_is_answered_once_and_drops_no_later_input`;
 `page_host/binding_attack_tests.rs`
-`a_page_with_a_record_still_saves_when_records_cannot_be_written`.
+`a_page_with_a_record_still_saves_when_records_cannot_be_written`;
+`page_host/binding_newest_tests.rs`; `src/document/host/nativeConformance.test.ts`;
+the state models `docs/storage-model/quint/newest-text.qnt` (one page) and
+`newest-text-pairs.qnt` (renames and block moves).
 
 `page_drafts_retry` re-probes draft I/O in the running host, keeping the
 census and live input, and finishes the cleanup launch skipped. Vehicles
@@ -3357,15 +3400,15 @@ pages once; it still reloads only clean rewritten pages and discards moved pages
 
 Unit cost (step 3b P2b, a single page's rename through the page host, Q-P2b-2;
 re-measured after RENAME-COST 2026-10-11 and flat `.recycle` D-20261218-TRL): the 1-/60-block referrer fixtures
-write 4 files and 320/4,157 bytes with 14 syncs for the rename itself (the paired operation
-draft adds 5 bytes: escape, tag, pair count and two indexes; a 60-block source writes
-1,915 bytes; the flat `.recycle/` custody payload prefix adds 15 bytes to the custody marker so legacy bare payloads keep resolving to `logseq/.tine-trash/pages/`, and removes one trash directory level), with no added sync, launch read or listing; the two receiver checks add
+write 4 files and 361/4,199 bytes with 14 syncs for the rename itself (the paired operation
+draft adds 5 bytes: escape, tag, pair count and two indexes; the marks of the files its records
+were made over add 41 or 42; a 60-block source writes 1,957 bytes; the flat `.recycle/` custody payload prefix adds 15 bytes to the custody marker so legacy bare payloads keep resolving to `logseq/.tine-trash/pages/`, and removes one trash directory level), with no added sync, launch read or listing; the two receiver checks add
 two receiver reads per removed source: the operation draft, the
 referrer, the destination page and the source's custody marker (16 before
 RO3 (a), which stopped syncing the trashed source's data). The probe counts 18: one more is the
 host launch's draft sync, and three are the fresh graph's first deletion creating the trash chain
 and the custody directory (each created directory's parent sync, counted since 2026-10-21). On
-Windows the custody marker is not written, so a rename writes 3 files and 204/4,041 bytes and counts 15 syncs
+Windows the custody marker is not written, so a rename writes 3 files and 245/4,083 bytes and counts 15 syncs
 (measured with markers forced off on Linux; the counter counts each sync call, and Windows'
 directory syncs are no-ops). The
 referrer's old and new payloads are each written once into the operation

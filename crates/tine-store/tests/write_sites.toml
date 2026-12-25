@@ -293,6 +293,16 @@ note = "Read-only metadata and file id of a page on Windows, from one short open
 mutations = "OpenOptions::new=1"
 
 [[site]]
+file = "crates/tine-files/src/stamp.rs"
+fn = "placed"
+domain = "primitive"
+guard = ""
+test = "crates/tine-pagehost/src/page_host/binding_newest_tests.rs#a_page_put_back_with_the_same_text_is_asked_about"
+oracle = false
+note = "Read-only metadata and change time of a page on Windows, from one short open that asks for no access. The census counts OpenOptions without write/create. No mutation."
+mutations = "OpenOptions::new=1"
+
+[[site]]
 file = "crates/tine-files/src/root_binding.rs"
 fn = "identity"
 domain = "primitive"
@@ -301,6 +311,46 @@ test = "crates/tine-pagehost/src/page_host/production_guard_tests.rs#l9_replaced
 oracle = false
 note = "Read-only stat identity on Linux/macOS/iOS, vanish-only metadata on Android, and a short identity open/query on Windows. No held directory descriptor. The census counts Windows OpenOptions without write/create; no mutation or persisted identity."
 mutations = "OpenOptions::new=1"
+
+[[site]]
+file = "crates/tine-pagehost/src/page_host/kept.rs"
+fn = "Kept::store"
+domain = "app"
+guard = ""
+test = "crates/tine-pagehost/src/page_host/binding_newest_tests.rs#a_new_page_killed_before_its_first_save_is_offered_as_a_kept_text"
+oracle = false
+note = "Kept texts in the app folder, never in the graph. Names are random ids Tine makes; under the folder's own lock."
+mutations = ".publish=1, durability::create_dir_all_with_sync=1, durability::sync_private_directory=1, production::temp=1"
+
+[[site]]
+file = "crates/tine-pagehost/src/page_host/kept.rs"
+fn = "Kept::remove"
+domain = "app"
+guard = ""
+test = "crates/tine-pagehost/src/page_host/binding_newest_tests.rs#a_new_page_killed_before_its_first_save_is_offered_as_a_kept_text"
+oracle = false
+note = "Kept texts in the app folder, never in the graph. Names are random ids Tine makes; under the folder's own lock."
+mutations = "durability::sync_private_directory=1, fs::remove_file=1"
+
+[[site]]
+file = "crates/tine-pagehost/src/page_host/kept.rs"
+fn = "Kept::alone"
+domain = "app"
+guard = ""
+test = "crates/tine-pagehost/src/page_host/binding_newest_tests.rs#two_kept_texts_of_one_place_are_thrown_away_one_by_one"
+oracle = false
+note = "The empty lock file of the kept texts; nothing is ever written into it."
+mutations = ".create=1, .write=1, OpenOptions::new=1"
+
+[[site]]
+file = "crates/tine-pagehost/src/page_host/kept.rs"
+fn = "move_kept"
+domain = "app"
+guard = ""
+test = "src-tauri/src/root_identity.rs#kept_texts_follow_a_moved_graph"
+oracle = false
+note = "Kept texts follow a moved graph, one no-replace move each; no two share a name."
+mutations = "durability::create_dir_all_with_sync=1, durability::sync_private_directory=1, no_replace::move_file_noreplace=1"
 
 [[site]]
 file = "crates/tine-pagehost/src/page_host/production.rs"
@@ -515,7 +565,7 @@ mutations = "no_replace::move_file_noreplace=1, rename_replace=1"
 
 [[site]]
 file = "crates/tine-files/src/atomic_file.rs"
-fn = "PreparedWrite::prepare_dated"
+fn = "PreparedWrite::prepare"
 domain = "primitive"
 guard = ""
 test = ""
@@ -1021,7 +1071,7 @@ guard = ""
 test = ""
 oracle = false
 note = "Shared graph/app-data host helper; containment comes from graph caller check_path. App callers target draft/custody vehicles."
-mutations = "PreparedWrite::prepare_dated=1"
+mutations = "PreparedWrite::prepare=1"
 
 [[site]]
 file = "crates/tine-store/src/publish.rs"

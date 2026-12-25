@@ -446,8 +446,9 @@ fn crash_worker() {
 }
 
 /// The window at relaunch: the host restored what it held; the pages with
-/// unsaved input are saved, and the graph is read once it stops changing.
-fn relaunch(root: &Path, app: &Path) -> Snapshot {
+/// unsaved input are saved, and the graph is read once it stops changing. Also
+/// the pages the user is asked about: they are not saved until then.
+fn relaunch(root: &Path, app: &Path) -> (Snapshot, Vec<String>) {
     let store = open_store(root);
     let host = PageHost::start_for_tests(&store, app).unwrap();
     let session = serde_json::to_value(host.window_reloaded()).unwrap()["session"]
@@ -455,7 +456,7 @@ fn relaunch(root: &Path, app: &Path) -> Snapshot {
         .unwrap();
     let (mut last, mut since) = (snapshot(root), Instant::now());
     let deadline = Instant::now() + Duration::from_secs(30);
-    loop {
+    let asked = loop {
         let owed = host.owed(session, None).unwrap_or_default();
         if !owed.is_empty() {
             let keys: Vec<String> = owed.into_iter().map(|(key, _)| key).collect();
@@ -465,16 +466,28 @@ fn relaunch(root: &Path, app: &Path) -> Snapshot {
         let now = snapshot(root);
         if now != last {
             (last, since) = (now, Instant::now());
-        } else if since.elapsed() > Duration::from_millis(400)
-            && host.owed(session, None).is_some_and(|owed| owed.is_empty())
-        {
-            break;
+        } else if since.elapsed() > Duration::from_millis(400) {
+            let status = serde_json::to_value(host.draft_status()).unwrap();
+            let waiting = status["unsaved"].as_array().unwrap().iter();
+            let asked: Vec<String> = waiting
+                .filter(|page| page["conflict"] == true)
+                .map(|page| page["key"].as_str().unwrap().to_owned())
+                .collect();
+            let owed = host.owed(session, None);
+            if owed.is_some_and(|owed| owed.iter().all(|(key, _)| asked.contains(key))) {
+                break asked;
+            }
         }
-        assert!(Instant::now() < deadline, "the relaunch never settled");
-    }
+        assert!(
+            Instant::now() < deadline,
+            "the relaunch never settled: {:?} owed, {:?} waiting for the user, on disk {last:#?}",
+            host.owed(session, None),
+            host.draft_status()
+        );
+    };
     drop(host);
     store.close();
-    last
+    (last, asked)
 }
 
 fn run_matrix(flow: Flow, tag: &str, accepted: impl Fn(&[Snapshot]) -> Vec<(String, Snapshot)>) {
@@ -522,7 +535,17 @@ fn run_matrix(flow: Flow, tag: &str, accepted: impl Fn(&[Snapshot]) -> Vec<(Stri
             let stray_at_kill = strays(&root);
             check_whole(flow, &label, &killed, &states);
             check_kept(flow, &format!("{label} at the kill"), &killed);
-            let mut reopened = relaunch(&root, &app);
+            let (mut reopened, asked) = relaunch(&root, &app);
+            // Only a move cut off before either page was saved is asked about,
+            // on the receiver, and nothing changes by itself.
+            if !asked.is_empty() {
+                assert_eq!(
+                    (flow, asked.as_slice()),
+                    (Flow::Day, &["pages/Trip.md".to_owned()][..]),
+                    "{label}"
+                );
+                assert_eq!((&killed, &reopened), (&states[1], &states[1]), "{label}");
+            }
             assert_eq!(strays(&root), 0, "{flow:?} {label}: a hidden file stays");
             let copies = take_copies(&label, &mut reopened, &states);
             assert!(copies <= stray_at_kill, "{flow:?} {label}: {copies} copies");
@@ -537,7 +560,7 @@ fn run_matrix(flow: Flow, tag: &str, accepted: impl Fn(&[Snapshot]) -> Vec<(Stri
                 .find(|(_, state)| *state == killed)
                 .map_or("between states", |(name, _)| name.as_str());
             outcomes.push(format!(
-                "{label}: kill left {at_kill}; reopened as {}; hidden temp files {stray_at_kill}, copies {copies}",
+                "{label}: kill left {at_kill}; reopened as {}; asked {asked:?}; hidden temp files {stray_at_kill}, copies {copies}",
                 outcome.unwrap().0
             ));
         }

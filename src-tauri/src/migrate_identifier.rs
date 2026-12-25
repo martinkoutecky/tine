@@ -94,6 +94,7 @@ fn has_real_user_data(dir: &Path) -> bool {
             Ok(None) => false,
             Err(_) => true,
         }
+        || tine_pagehost::kept_graphs(dir).map_or(true, |graphs| !graphs.is_empty())
 }
 
 /// Core migration, factored out of the platform dir lookup so it is unit-testable:
@@ -297,6 +298,11 @@ mod tests {
         let dir = temp.path().join("odd");
         write(&dir, "drafts-v2", "not a directory");
         assert!(has_real_user_data(&dir), "fails closed");
+        let dir = temp.path().join("kept-text");
+        write(&dir.join("kept/graph"), "lock", "");
+        assert!(!has_real_user_data(&dir));
+        write(&dir.join("kept/graph"), "one.kept", "x");
+        assert!(has_real_user_data(&dir));
     }
 
     #[test]

@@ -235,6 +235,14 @@ unsaved-recovery-host-unreachable = Tine 无法联系保存主机以确认所有
 
 unsaved-recovery-loaded-fallback = 此窗口中已打开的页面（保存主机不可达时可复制）
 
+unsaved-recovery-kept-texts = 不在任何页面上的内容
+
+unsaved-recovery-throw-away = 丢弃
+
+unsaved-recovery-not-thrown-away = 暂时无法丢弃这段内容。请重新查看，或稍后再试。
+
+unsaved-recovery-kept-unreadable = 这些保留的内容无法读取，仍留在原处：{ $files }
+
 row-chrome-expand-all-descendants = 展开所有后代块
 
 row-chrome-collapse-all-descendants = 折叠所有后代块

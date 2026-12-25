@@ -12,6 +12,69 @@ pub(super) struct Record {
     pub version: u64,
     pub base: Base,
     pub bytes: Text,
+    pub over: Over,
+}
+
+impl Record {
+    /// The same record, whatever is known of the file it was made over.
+    fn same_text(&self, other: &Self) -> bool {
+        let text = |r: &Self| (r.wseq, r.version);
+        text(self) == text(other)
+            && self.page == other.page
+            && self.base == other.base
+            && self.bytes == other.bytes
+    }
+}
+
+/// Which file of its page a record was made over. A start knows the record's
+/// text as the newer one only while that very file is still there.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(super) enum Over {
+    /// Not known: an older Tine's record, or a file that gave no mark.
+    Unmarked,
+    NoFile,
+    File {
+        modified: i128,
+        /// When it was put there or last changed.
+        placed: i128,
+        len: u64,
+    },
+    /// The text got blocks moved from page `source`. The move is known to be
+    /// made only once that page is without them: its file holds the text
+    /// `left` names (`text_id`), or a later record of it exists.
+    Move {
+        receiver: Box<Over>,
+        source: String,
+        left: [u8; 32],
+    },
+}
+
+/// Names one text of a page, without holding it.
+pub(super) fn text_id(text: &[u8]) -> [u8; 32] {
+    Sha256::digest(text).into()
+}
+
+/// A record as Tine wrote it before `Record::over`.
+#[derive(Serialize, Deserialize)]
+struct Unmarked {
+    page: String,
+    wseq: u64,
+    version: u64,
+    base: Base,
+    bytes: Text,
+}
+
+impl Unmarked {
+    fn over(self, over: Over) -> Record {
+        Record {
+            page: self.page,
+            wseq: self.wseq,
+            version: self.version,
+            base: self.base,
+            bytes: self.bytes,
+            over,
+        }
+    }
 }
 
 /// A4 trash custody marker: the exact page key and payload basename.
@@ -46,8 +109,24 @@ fn open<T: serde::de::DeserializeOwned>(magic: &[u8; 8], bytes: &[u8]) -> Result
     postcard::from_bytes(&bytes[9..end]).map_err(|_| ())
 }
 
+/// The records as every Tine reads them, then their marks (`Record::over`),
+/// one per record: an older Tine reads the list and stops there, so it still
+/// offers the text.
 pub(super) fn encode(records: &[Record]) -> Vec<u8> {
-    seal(DRAFT, &records)
+    let plain: Vec<Unmarked> = (records.iter().cloned())
+        .map(|r| Unmarked {
+            page: r.page,
+            wseq: r.wseq,
+            version: r.version,
+            base: r.base,
+            bytes: r.bytes,
+        })
+        .collect();
+    let mut body = Vec::new();
+    push(&mut body, &plain);
+    let marks: Vec<&Over> = records.iter().map(|r| &r.over).collect();
+    push(&mut body, &marks);
+    seal_raw(DRAFT, &body)
 }
 
 /// Zero-based `(receiver, source)` record indexes of a paired operation.
@@ -59,6 +138,8 @@ pub(super) type Pairs = Vec<(u32, u32)>;
 const ESCAPE: u8 = 0;
 const TAG_OPERATION: u8 = 0;
 const TAG_DECISION: u8 = 1;
+/// A paired operation whose records have marks (`Record::over`).
+const TAG_MARKED_OPERATION: u8 = 2;
 
 /// A durable choice on one paired endpoint, the receiver or the source
 /// (the design's tag 1 record).
@@ -145,9 +226,9 @@ fn push(body: &mut Vec<u8>, value: &impl Serialize) {
     body.extend(postcard::to_stdvec(value).expect("app-data serialization"));
 }
 
-/// A paired operation draft: escape, tag 0, the ordered records, the pairs.
+/// A paired operation draft: escape, its tag, the ordered records, the pairs.
 pub(super) fn encode_operation(records: &[Record], pairs: &[(u32, u32)]) -> Vec<u8> {
-    let mut body = vec![ESCAPE, TAG_OPERATION];
+    let mut body = vec![ESCAPE, TAG_MARKED_OPERATION];
     push(&mut body, &records);
     push(&mut body, &pairs);
     seal_raw(DRAFT, &body)
@@ -215,12 +296,27 @@ pub(super) fn pairing(records: &[Record], moves: &[(String, String)]) -> Option<
     (valid_records(records) && valid_pairs(records, &pairs)).then_some(pairs)
 }
 
+/// Records without marks: an older Tine wrote them.
+fn unmarked(records: Vec<Unmarked>) -> Vec<Record> {
+    let records = records.into_iter();
+    records.map(|r| r.over(Over::Unmarked)).collect()
+}
+
 /// The one decoder for every draft body. Extended bodies must be consumed
 /// exactly; anything else is unreadable.
 pub(super) fn decode_body(bytes: &[u8]) -> Result<Body, ()> {
     let body = open_raw(DRAFT, bytes)?;
     if body.first() != Some(&ESCAPE) {
-        let records: Vec<Record> = postcard::from_bytes(body).map_err(|_| ())?;
+        let mut rest = body;
+        let plain: Vec<Unmarked> = take(&mut rest)?;
+        // Marks this Tine cannot read are unknown marks; the text stays.
+        let marks: Vec<Over> = take(&mut rest).unwrap_or_default();
+        let records = if marks.len() == plain.len() {
+            let both = plain.into_iter().zip(marks);
+            both.map(|(r, over)| r.over(over)).collect()
+        } else {
+            unmarked(plain)
+        };
         return valid_records(&records)
             .then_some(Body::Records(records))
             .ok_or(());
@@ -229,8 +325,11 @@ pub(super) fn decode_body(bytes: &[u8]) -> Result<Body, ()> {
     let tag: u8 = *rest.first().ok_or(())?;
     rest = &rest[1..];
     let result = match tag {
-        TAG_OPERATION => {
-            let records: Vec<Record> = take(&mut rest)?;
+        TAG_OPERATION | TAG_MARKED_OPERATION => {
+            let records: Vec<Record> = match tag {
+                TAG_OPERATION => unmarked(take(&mut rest)?),
+                _ => take(&mut rest)?,
+            };
             let pairs: Pairs = take(&mut rest)?;
             if !valid_records(&records) || !valid_pairs(&records, &pairs) {
                 return Err(());
@@ -283,6 +382,17 @@ pub(super) fn pairs_of(bytes: &[u8]) -> Option<Pairs> {
         Body::Operation { pairs, .. } => Some(pairs),
         _ => None,
     }
+}
+
+const KEPT: &[u8; 8] = b"TINEKEPT";
+
+/// The envelope of a kept text (`kept.rs`).
+pub(super) fn seal_kept(body: &impl Serialize) -> Vec<u8> {
+    seal(KEPT, body)
+}
+
+pub(super) fn open_kept<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, ()> {
+    open(KEPT, bytes)
 }
 
 pub(super) fn encode_marker(marker: &Marker) -> Vec<u8> {
@@ -368,6 +478,8 @@ pub(super) fn scan(files: Vec<(String, Vec<u8>)>) -> Scan {
     let mut result = Scan::default();
     let mut sequences: BTreeMap<u64, (Record, BTreeSet<String>)> = BTreeMap::new();
     let mut decisions = vec![];
+    // Copies of one record, one of them by an older Tine that knew no mark.
+    let mut doubted = BTreeSet::new();
     for (name, bytes) in files {
         if let Some((op, member)) = decision_name(&name) {
             decisions.push((name, op, member, decode_body(&bytes)));
@@ -387,11 +499,18 @@ pub(super) fn scan(files: Vec<(String, Vec<u8>)>) -> Scan {
                 .entry(record.wseq)
                 .or_insert_with(|| (record.clone(), BTreeSet::new()));
             owners.insert(name.clone());
-            if previous != record {
+            if previous.over != record.over {
+                doubted.insert(record.wseq);
+            }
+            if !previous.same_text(record) {
                 result.unreadable.extend(owners.iter().cloned());
             }
         }
         result.files.insert(name, records);
+    }
+    let records = result.files.values_mut().flatten();
+    for record in records.filter(|r| doubted.contains(&r.wseq)) {
+        record.over = Over::Unmarked;
     }
     // A third identical copy of either side of a bad sequence is bad too.
     let bad_sequences: BTreeSet<_> = result
@@ -535,27 +654,10 @@ pub(super) enum Stage {
     Absent,
 }
 
-/// What a record's file is dated by, so that its date and its pages' tell
-/// which was written last (`HostIo::saved_since`).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) enum Dated {
-    /// After the files of these pages, which it records.
-    After(Vec<String>),
-    /// As this vehicle, whose records it copies.
-    As(String),
-}
-
-impl Dated {
-    fn after(records: &[Record]) -> Self {
-        Self::After(records.iter().map(|r| r.page.clone()).collect())
-    }
-}
-
 #[derive(Clone, Debug)]
 pub(super) struct Vehicle {
     pub name: String,
     pub bytes: Option<Vec<u8>>,
-    pub dated: Dated,
     pub stage: Stage,
     pub failures: u32,
     sync_failures: u32,
@@ -566,18 +668,9 @@ impl Vehicle {
         Self {
             name,
             bytes: Some(encode(records)),
-            dated: Dated::after(records),
             stage: Stage::Temp,
             failures: 0,
             sync_failures: 0,
-        }
-    }
-
-    /// This vehicle as a copy of records `from` holds.
-    pub fn copied(self, from: &str) -> Self {
-        Self {
-            dated: Dated::As(from.into()),
-            ..self
         }
     }
 
@@ -585,7 +678,6 @@ impl Vehicle {
     pub fn write_operation(name: String, records: &[Record], pairs: &[(u32, u32)]) -> Self {
         Self {
             bytes: Some(encode_operation(records, pairs)),
-            dated: Dated::after(records),
             ..Self::write(name, &[])
         }
     }
@@ -610,7 +702,7 @@ impl Vehicle {
     /// Unsupported is never a durability witness for app-data metadata.
     pub fn advance(&mut self, fs: &mut impl HostIo) {
         let result = match self.stage {
-            Stage::Temp => fs.draft_temp(&self.name, self.bytes.as_ref().unwrap(), &self.dated),
+            Stage::Temp => fs.draft_temp(&self.name, self.bytes.as_ref().unwrap()),
             Stage::Rename => fs.draft_rename(&self.name),
             Stage::CleanupUnlink | Stage::Unlink => fs.draft_unlink(&self.name),
             Stage::Sync | Stage::CleanupSync | Stage::UnlinkSync => match fs.draft_sync() {

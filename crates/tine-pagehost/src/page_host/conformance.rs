@@ -139,6 +139,7 @@ struct Driver<F: ConformanceIo = ModelFs> {
     /// The next saveFail lands after this many system calls of its HostIo
     /// call instead of before the call (REVIEW-2b-r2 R1).
     cut: Option<usize>,
+    lapsed: std::cell::RefCell<BTreeSet<(i64, usize, usize)>>,
 }
 
 /// Everything a refusal must leave untouched.
@@ -177,9 +178,11 @@ impl<F: ConformanceIo> Driver<F> {
         let fs = F::fresh(profile, count);
         let oracle = Oracle::new(profile, count);
         let observed = oracle.state(); // Only the model's fixed init state.
+                                       // STEP3 §2: keys register dynamically, as the binding opens them.
+        let mut host = Host::new(fs, BTreeMap::new());
+        host.test.no_kept_texts = true;
         Self {
-            // STEP3 §2: keys register dynamically, as the binding opens them.
-            host: Host::new(fs, BTreeMap::new()),
+            host,
             oracle,
             later: vec![],
             windows: vec![Window::default(); count],
@@ -209,6 +212,7 @@ impl<F: ConformanceIo> Driver<F> {
             whole_retires: 0,
             escaped: BTreeMap::new(),
             cut: None,
+            lapsed: Default::default(),
         }
     }
 
@@ -240,6 +244,7 @@ impl<F: ConformanceIo> Driver<F> {
                 outbox: h.outbox.clone(),
                 subscriptions: h.subscriptions.clone(),
                 events: h.events.clone(),
+                aside: h.aside.clone(),
                 job: h.job.clone(),
                 worker: h.worker.clone(),
                 order: h.order.clone(),
@@ -285,6 +290,7 @@ impl<F: ConformanceIo> Driver<F> {
             whole_retires: self.whole_retires,
             escaped: self.escaped.clone(),
             cut: self.cut,
+            lapsed: self.lapsed.clone(),
         })
     }
 
@@ -332,20 +338,14 @@ impl<F: ConformanceIo> Driver<F> {
         }
     }
 
-    /// The pages whose file the physical ledger dates after their newest
-    /// record: what the model's `later` holds before a launch.
-    pub(super) fn written_later(&self) -> Vec<usize> {
-        let fs = self.host.fs.physical();
-        let scan = drafts::scan(fs.draft_files(false));
-        let newest = |(name, records): (&String, &Vec<Record>)| {
-            let own = records
-                .iter()
-                .filter(|r| scan.logical[&r.page].wseq == r.wseq);
-            own.filter(|r| fs.saved_since(&r.page, name))
-                .map(|r| index(&r.page))
-                .collect::<Vec<_>>()
-        };
-        scan.files.iter().flat_map(newest).collect()
+    /// The pages whose newest record is not known to be newer than their file:
+    /// what the model's `later` holds before a launch.
+    pub(super) fn written_later(&mut self) -> Vec<usize> {
+        let scan = drafts::scan(self.host.fs.draft_files(false));
+        let stranded = self.host.stranded(&scan);
+        let own = (scan.logical.values())
+            .filter(|r| stranded.contains(&r.wseq) || !self.host.known(r, &scan));
+        own.map(|r| index(&r.page)).collect()
     }
 
     /// A physical step the model sees as a stutter learns against its
@@ -539,6 +539,21 @@ impl<F: ConformanceIo> Driver<F> {
             "trash":trash(&self.host.fs.physical().files),"trashStable":trash(&self.host.fs.physical().stable)})
     }
 
+    /// Whether the removal of a pair lapsed with its source's newer text. The
+    /// model writes that down with the text; the host reads it off the file at
+    /// the next start, so a stopped host answers what its pair last did.
+    fn lapsed(&self, pair: (i64, usize, usize), live: Option<&order::Pair>) -> bool {
+        let mut known = self.lapsed.borrow_mut();
+        if let Some(live) = live {
+            if live.choice == order::PairChoice::Lapsed {
+                known.insert(pair);
+            } else {
+                known.remove(&pair);
+            }
+        }
+        known.contains(&pair)
+    }
+
     fn abstract_pairs(&self) -> Vec<Value> {
         use order::PairPhase;
         let installing = self
@@ -595,16 +610,7 @@ impl<F: ConformanceIo> Driver<F> {
                     "sourceDisk"
                 } else if scan.blocking.values().any(|blocked| blocked == name) {
                     "unreadable"
-                } else if scan
-                    .decisions
-                    .values()
-                    .any(|d| d.op == id && d.member == source && d.choice.superseding())
-                    && live.is_none_or(|pair| {
-                        // Durable before the newer text's save; the model's
-                        // decision is taken when that text publishes.
-                        !matches!(pair.phase, PairPhase::Armed | PairPhase::Held { .. })
-                    })
-                {
+                } else if self.lapsed((vehicle, dst, src), live) {
                     "disarmed"
                 } else {
                     "none"
@@ -1199,17 +1205,29 @@ impl<F: ConformanceIo> Driver<F> {
         }
     }
 
+    /// The observed state as an s3 script expects it after a launch: it does
+    /// not know that a start holds a record on an unknown base (s3.6).
+    fn with_known_bases(&self) -> Value {
+        let mut observed = self.observed.clone();
+        for &p in &self.later {
+            let base = observed["s"]["drafts"][p]["base"].clone();
+            let page = &mut observed["s"]["pages"][p];
+            if page["risk"] == true && page["base"] == json!(UNKNOWN) {
+                page["base"] = base;
+            }
+        }
+        observed
+    }
+
     fn program(&mut self, program: &[Value]) -> Result<(), &'static str> {
         for op in program {
             match op[0].as_str().unwrap() {
                 "init" => *self = Self::new_with_io(&self.profile, self.windows.len()),
                 "expect" => {
-                    if !self
-                        .oracle
-                        .eval_observed(&op[1], &self.observed)
-                        .as_bool()
-                        .unwrap()
-                    {
+                    let holds = |observed: &Value| {
+                        (self.oracle.eval_observed(&op[1], observed).as_bool()).unwrap()
+                    };
+                    if !holds(&self.observed) && !holds(&self.with_known_bases()) {
                         return Err("assertion");
                     }
                 }

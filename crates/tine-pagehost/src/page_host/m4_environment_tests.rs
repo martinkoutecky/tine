@@ -99,15 +99,20 @@ fn launch<F: HostIo>(fs: F, keys: &[&str]) -> Host<F> {
     h
 }
 
-fn recovered<F: HostIo>(h: &mut Host<F>) {
-    assert_eq!(h.pages.len(), KEYS.len());
-    for key in KEYS {
+fn recovered<F: HostIo>(h: &mut Host<F>, keys: &[&str]) {
+    assert_eq!(h.pages.len(), keys.len());
+    for &key in keys {
         assert_eq!(h.pages[key].buf, bytes(INPUT));
         assert!(h.pages[key].risk);
         save(h, key);
         if key == KEYS[2] {
             assert!(h.pages[key].conflict);
             assert_eq!(h.fs.read_page(key).unwrap(), bytes(EXTERNAL));
+        } else if key == KEYS[1] {
+            // The model cannot keep the text of a page without a file: the
+            // page is asked about.
+            assert!(h.pages[key].conflict);
+            assert_eq!(h.fs.read_page(key).unwrap(), None);
         } else {
             assert!(h.pages[key].clean());
             assert_eq!(h.fs.read_page(key).unwrap(), bytes(INPUT));
@@ -148,7 +153,7 @@ fn m4_c5_model_relaunch_at_new_path_surfaces_then_recovers_every_draft() {
     }
     new.stop();
     assert_eq!(new.launch(), Disposition::Applied);
-    recovered(&mut new);
+    recovered(&mut new, &KEYS);
     new.fs.assert_no_escapes();
 }
 
@@ -221,7 +226,11 @@ fn m4_c5_native_moved_root_keeps_physical_orphans_and_recovers_after_adoption() 
     tine_files::directory_durability::sync_private_directory(target.parent().unwrap()).unwrap();
     let io = ProductionIo::attach(&moved, &app, "new-path", &moved.join("logseq/.recycle"));
     let mut new = launch(io, &KEYS);
-    recovered(&mut new);
+    // The page without a file is a text of its own.
+    recovered(&mut new, &[KEYS[0], KEYS[2]]);
+    let kept = new.fs.kept.list().texts;
+    assert_eq!(kept.len(), 1);
+    assert_eq!((&*kept[0].page, &kept[0].text[..]), (KEYS[1], INPUT));
     assert!(!old_root.exists());
     assert_eq!(
         fs::read_dir(dir.path()).unwrap().count(),
@@ -427,7 +436,7 @@ fn assert_model_aliases_refused(pairs: &[(&str, &str)]) {
             Some(existing.into())
         );
         assert_eq!(fs.read_page("creating-key").unwrap(), bytes(OLD));
-        fs.page_temp("creating-key", &bytes(INPUT), &[]).unwrap();
+        fs.page_temp("creating-key", &bytes(INPUT)).unwrap();
         assert_eq!(
             fs.page_publish("creating-key", Some(OLD)).unwrap_err().kind,
             ErrorKind::Collision
@@ -455,7 +464,7 @@ fn assert_model_aliases_refused(pairs: &[(&str, &str)]) {
         let mut fs = ModelFs::default();
         fs.external(existing, bytes(OLD), true);
         assert_eq!(fs.case_alias(proposed), None);
-        fs.page_temp(proposed, &bytes(INPUT), &[]).unwrap();
+        fs.page_temp(proposed, &bytes(INPUT)).unwrap();
         fs.page_publish(proposed, None).unwrap();
         fs.page_sync(proposed).unwrap();
         assert_eq!(fs.alpha(existing, true), bytes(OLD));
@@ -481,7 +490,7 @@ fn sb1_c8_model_respelled_key_can_still_save_its_own_file() {
             None
         );
         assert_eq!(fs.read_page("same-key").unwrap(), bytes(OLD));
-        fs.page_temp("same-key", &bytes(INPUT), &[]).unwrap();
+        fs.page_temp("same-key", &bytes(INPUT)).unwrap();
         fs.page_publish("same-key", Some(OLD)).unwrap();
         fs.page_sync("same-key").unwrap();
         assert_eq!(fs.alpha("same-key", true), bytes(INPUT));

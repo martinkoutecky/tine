@@ -39,6 +39,7 @@ graph-tine-left-unreadable-crash-recovery-file-s-in-place = { $count ->
    *[other] Tine 保留了 { $count } 个无法读取的崩溃恢复文件：{ $files }。
     }
 
+graph-kept-texts = 有 { $count } 段您输入的内容不在任何页面上，已为您保留：{ $pages }。
 graph-crash-recovery-is-off-for-this-graph = 此图谱的崩溃恢复已关闭：{ $unavailable }。你的编辑仍会正常保存。
 
 graph-crash-recovery-is-on-again = 崩溃恢复已重新启用。

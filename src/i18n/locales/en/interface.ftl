@@ -241,6 +241,14 @@ unsaved-recovery-host-unreachable = Tine couldn't reach the save host to confirm
 
 unsaved-recovery-loaded-fallback = Open pages in this window (copyable while the save host is unreachable)
 
+unsaved-recovery-kept-texts = Texts that are on no page
+
+unsaved-recovery-throw-away = Throw away
+
+unsaved-recovery-not-thrown-away = This text could not be thrown away yet. Look at it again, or try later.
+
+unsaved-recovery-kept-unreadable = These kept texts can't be read and stay where they are: { $files }
+
 row-chrome-expand-all-descendants = Expand all descendants
 
 row-chrome-collapse-all-descendants = Collapse all descendants

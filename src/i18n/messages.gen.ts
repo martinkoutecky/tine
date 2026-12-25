@@ -716,6 +716,7 @@ export interface MessageArgs {
   "document-save-retrying": { "name": string | number; "step": string | number };
   "document-save-twin": { "existing": string | number; "name": string | number };
   "document-save-undecodable": { "name": string | number };
+  "document-text-set-aside": { "name": string | number };
   "document-transfer-rolled-back": {};
   "document-wiring-changed-meanwhile-choose-again": { "value1": string | number };
   "document-wiring-changed-since-was-added-to-it-copy-the-rest-of": { "value1": string | number; "value2": string | number; "value3": string | number };
@@ -1155,6 +1156,7 @@ export interface MessageArgs {
   "graph-home-old-copy": { "path": string | number };
   "graph-home-old-deleted": {};
   "graph-home-old-left": { "path": string | number };
+  "graph-kept-texts": { "count": number; "pages": string | number };
   "graph-merge-unites-tags": { "tags": string | number };
   "graph-move-confirm": { "path": string | number };
   "graph-move-done": { "path": string | number };
@@ -3399,15 +3401,19 @@ export interface MessageArgs {
   "unsaved-recovery-copy-draft": {};
   "unsaved-recovery-host-unreachable": {};
   "unsaved-recovery-keep-working": {};
+  "unsaved-recovery-kept-texts": {};
+  "unsaved-recovery-kept-unreadable": { "files": string | number };
   "unsaved-recovery-loaded-fallback": {};
   "unsaved-recovery-no-page-draft-is-available-in-this-window": {};
   "unsaved-recovery-no-pending-page-drafts-if-closing-still-fails": {};
+  "unsaved-recovery-not-thrown-away": {};
   "unsaved-recovery-open-page": {};
   "unsaved-recovery-open-page-to-resolve-the-conflict": {};
   "unsaved-recovery-retry-saving": {};
   "unsaved-recovery-saving": {};
   "unsaved-recovery-state": { "state": string | number };
   "unsaved-recovery-summary": { "count": number };
+  "unsaved-recovery-throw-away": {};
   "unsaved-recovery-unsaved-changes": {};
   "update-couldn-t-restart-tine-quit-and-start": { "error": string | number };
   "update-diagnostics": {};

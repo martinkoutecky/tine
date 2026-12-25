@@ -309,7 +309,7 @@ fn a_journal_title_creates_the_same_file_as_the_calendars_first_save() {
 /// disk: here, text recovered from the last run's draft on a disk that is
 /// still full. The text is kept, and no empty page is written in its place.
 #[test]
-fn create_refuses_while_recovered_text_for_the_page_is_held() {
+fn create_refuses_while_unsaved_text_for_the_page_is_held() {
     use tine_pagehost::host_faults::{fail, Phase};
     use tine_store::feature_refusal::FeatureRefusal;
     let _guard = crate::integration_lock();
@@ -317,8 +317,8 @@ fn create_refuses_while_recovered_text_for_the_page_is_held() {
     let app = tempfile::tempdir().unwrap();
     let id = tine_names::PageId::from("pages/Work.md");
     let (deliver, mail) = mpsc::channel();
-    let start = || {
-        fail(Phase::PageTemp, std::io::ErrorKind::StorageFull, 1_000);
+    let start = |failures| {
+        fail(Phase::PageTemp, std::io::ErrorKind::StorageFull, failures);
         let deliver = deliver.clone();
         PageHost::start(
             &store,
@@ -338,7 +338,7 @@ fn create_refuses_while_recovered_text_for_the_page_is_held() {
             .expect("the window's answer")
     };
 
-    let typed_in = start();
+    let typed_in = start(1_000);
     let window = serde_json::to_value(typed_in.window_reloaded()).unwrap();
     let session = window["session"].as_u64().unwrap();
     let next = window["nextId"].as_u64().unwrap();
@@ -388,16 +388,23 @@ fn create_refuses_while_recovered_text_for_the_page_is_held() {
         assert!(std::time::Instant::now() < deadline, "no draft was written");
         std::thread::sleep(Duration::from_millis(5));
     }
-    drop(typed_in);
-    assert!(!root.path().join(id.as_str()).exists());
-
-    let host = start();
-    let held = || host.read(&id).unwrap().bytes.expect("the recovered text");
+    let held = || typed_in.read(&id).unwrap().bytes.expect("the typed text");
     assert!(held().starts_with(b"- typed before the crash"));
-    let Err(error) = create_written(&store, &host, "Work") else {
+    let Err(error) = create_written(&store, &typed_in, "Work") else {
         panic!("Create must refuse while the page's text is unsaved");
     };
     assert_eq!(FeatureRefusal::unsaved_page(&error), Some(&id), "{error:?}");
     assert!(held().starts_with(b"- typed before the crash"));
     assert!(!root.path().join(id.as_str()).exists());
+    drop(typed_in);
+
+    // At the next start that text is on no page: it is kept, and holds up no
+    // new page of the name.
+    let host = start(0);
+    let kept = || serde_json::to_value(host.draft_status()).unwrap()["kept"].clone();
+    assert_eq!(kept(), serde_json::json!([id.as_str()]));
+    assert_eq!(host.read(&id).unwrap().bytes, None);
+    create_written(&store, &host, "Work").unwrap();
+    assert!(root.path().join(id.as_str()).exists());
+    assert_eq!(kept(), serde_json::json!([id.as_str()]));
 }

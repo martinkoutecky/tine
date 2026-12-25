@@ -755,12 +755,11 @@ fn no_operation_vehicle_caches_whether_its_order_holds() {
 }
 
 /// One answerer of "which pair's removal does newer text on this source
-/// supersede now" (rcd-impl-2e B1): `Order::superseded` alone names the
-/// phase set (Armed, or Held before the source moved); `supersedes` (is a
-/// durable decision still owed) and `disarming`/`disarm` (which pair the
-/// published text disarms or retains) ask it.
-const SUPERSEDED_PHASES: &str = "PairPhase :: Armed | PairPhase :: Held { removed : false }";
-const SUPERSEDED_ANSWERER: &str = "order.rs::superseded";
+/// end now" (rcd-impl-2e B1): `Order::lapsing` alone names the phase set
+/// (Armed, or Held before the source moved); `disarming` and `disarm`
+/// (which pair the published text disarms or retains) ask it.
+const LAPSING_PHASES: &str = "PairPhase :: Armed | PairPhase :: Held { removed : false }";
+const LAPSING_ANSWERER: &str = "order.rs::lapsing";
 
 /// One answerer of "does the source hold its admitted text" (rcd-impl-2e
 /// B2, the model's `sourcePresent`): `order::source_present` alone compares
@@ -875,8 +874,8 @@ fn answerer_violations(files: &BTreeMap<String, String>) -> Vec<String> {
     let (_, calls) = census(files);
     let mut out = Vec::new();
     for (function, body) in &calls {
-        if body.contains(SUPERSEDED_PHASES) && function != SUPERSEDED_ANSWERER {
-            out.push(format!("{function} names the superseded phase set"));
+        if body.contains(LAPSING_PHASES) && function != LAPSING_ANSWERER {
+            out.push(format!("{function} names the lapsing phase set"));
         }
         if compares_preimage(body) && function != PREIMAGE_ANSWERER {
             out.push(format!("{function} compares bytes with a preimage"));
@@ -954,12 +953,12 @@ fn answerer_violations(files: &BTreeMap<String, String>) -> Vec<String> {
 }
 
 #[test]
-fn one_function_answers_each_superseding_question() {
+fn one_function_answers_each_lapsing_question() {
     let files = production_files(&page_host_dir());
     let violations = answerer_violations(&files);
     assert!(violations.is_empty(), "{}", violations.join("\n"));
     let (_, calls) = census(&files);
-    assert!(calls[SUPERSEDED_ANSWERER].contains(SUPERSEDED_PHASES));
+    assert!(calls[LAPSING_ANSWERER].contains(LAPSING_PHASES));
     assert!(compares_preimage(&calls[PREIMAGE_ANSWERER]));
     let original = squashed(&calls[ORIGINAL_ANSWERER]);
     assert!(original.contains("source_present(") && original.contains("witness()"));
@@ -994,8 +993,8 @@ fn one_function_answers_each_superseding_question() {
         ),
         (
             "order.rs",
-            "        (self.launch_judged(reads))\n            .filter(|j| source_present(",
-            "        (self.decided_pairs(reads))\n            .filter(|j| source_present(",
+            "        (self.launch_judged(reads))\n            .flat_map(|j| {",
+            "        (self.decided_pairs(reads))\n            .flat_map(|j| {",
         ),
         (
             "save.rs",
@@ -1024,8 +1023,8 @@ fn one_function_answers_each_superseding_question() {
         ),
         (
             "order.rs",
-            "    /// The superseded pair (`superseded`)",
-            "    fn armed_mutant(p: &Pair) -> bool {\n        matches!(p.phase, PairPhase::Armed | PairPhase::Held { removed: false })\n    }\n    /// The superseded pair (`superseded`)",
+            "    /// The pair whose removal lapses with newer text",
+            "    fn armed_mutant(p: &Pair) -> bool {\n        matches!(p.phase, PairPhase::Armed | PairPhase::Held { removed: false })\n    }\n    /// The pair whose removal lapses with newer text",
         ),
     ];
     for (file, from, to) in mutants {

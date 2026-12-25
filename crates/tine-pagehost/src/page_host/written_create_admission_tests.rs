@@ -223,7 +223,7 @@ fn assert_recovered_text_is_preserved(existing: bool, ownership: DraftOwnership)
         .draft_status()
         .unsaved
         .iter()
-        .any(|page| page.path == PATH && page.recovered && page.conflict == existing)
+        .any(|page| page.path == PATH && page.recovered && page.conflict)
     {
         assert!(
             Instant::now() < deadline,
@@ -263,16 +263,43 @@ fn assert_recovered_text_is_preserved(existing: bool, ownership: DraftOwnership)
     live.host.stop();
 }
 
+/// A start that does not own the records keeps no text apart.
 #[test]
 fn create_refuses_recovered_text_after_external_deletion() {
-    for ownership in [DraftOwnership::Owned, DraftOwnership::Unowned] {
-        assert_recovered_text_is_preserved(true, ownership);
-    }
+    assert_recovered_text_is_preserved(true, DraftOwnership::Unowned);
+}
+
+/// A start that owns them does: the page is free, and creating it replaces
+/// nothing.
+#[test]
+fn a_page_deleted_elsewhere_is_created_beside_its_kept_text() {
+    let live = relaunch(true, DraftOwnership::Owned);
+    let kept = |live: &Live| {
+        let texts = live.host.kept().texts;
+        assert_eq!(texts.len(), 1);
+        (texts[0].page.clone(), texts[0].text.clone())
+    };
+    assert_eq!(kept(&live), (PATH.to_string(), RECOVERED.to_string()));
+    let dto = live.dto(PATH, "-\n");
+    let op = create_operation(&live, PATH, None, &dto);
+    let input = Input::Refuse;
+    host_write::operation(
+        &live.host,
+        input,
+        &[],
+        "creating a page",
+        "name changed",
+        || Ok(Some(op.clone())),
+    )
+    .unwrap();
+    assert!(live.root.join(PATH).exists());
+    assert_eq!(kept(&live), (PATH.to_string(), RECOVERED.to_string()));
+    live.host.stop();
 }
 
 #[test]
 fn create_refuses_recovered_text_on_a_never_written_file() {
-    for ownership in [DraftOwnership::Owned, DraftOwnership::Unowned] {
-        assert_recovered_text_is_preserved(false, ownership);
-    }
+    // A start that owns the records keeps the text apart instead
+    // (`newest::a_new_page_killed_before_its_first_save_is_offered_as_a_kept_text`).
+    assert_recovered_text_is_preserved(false, DraftOwnership::Unowned);
 }

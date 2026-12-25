@@ -218,6 +218,7 @@ export async function bindHost(options: { refreshLoaded?: boolean } = {}): Promi
     await client.rebind();
     if (options.refreshLoaded) await refreshLoadedHostPages(client);
     hostChanged();
+    await findRecovered(client);
     return;
   }
   const next = ensureClient();
@@ -234,6 +235,7 @@ export async function bindHost(options: { refreshLoaded?: boolean } = {}): Promi
   early.clear();
   if (options.refreshLoaded) await refreshLoadedHostPages(next);
   hostChanged();
+  await findRecovered(next);
 }
 
 /** After explicit draft adoption, loaded view-only pages also need the new
@@ -241,11 +243,40 @@ export async function bindHost(options: { refreshLoaded?: boolean } = {}): Promi
  * graph page and await its Open answer, without a publication/conflict barrier.
  * Input was flushed and frozen before the native saved-stop/relaunch. Cost is
  * one Open/Close per loaded graph page, only on this explicit recovery action. */
-async function refreshLoadedHostPages(c: HostClient): Promise<void> {
-  const names = doc.pages.filter(page => !page.guide && !pageReadOnly(page)).map(page => page.name);
+async function refreshLoadedHostPages(c: HostClient, only?: ReadonlySet<string>): Promise<void> {
+  const names = doc.pages.filter(page => !page.guide && !pageReadOnly(page) && (!only || only.has(page.name))).map(page => page.name);
   const releases = names.map(name => c.acquire(name));
   try { await c.drain(names); }
   finally { for (const release of releases) release(); }
+}
+
+/** The files whose text the host held at the bind and the file did not have:
+ * a loaded copy of one is the older text. */
+const recoveredPaths = new Set<string>();
+const [recoveredRevision, setRecoveredRevision] = createSignal(0);
+async function findRecovered(c: HostClient): Promise<void> {
+  const pages = await c.unsaved(UNSAVED_QUERY_TIMEOUT_MS);
+  if (!pages || !pages.length || host() !== c) return;
+  for (const page of pages) recoveredPaths.add(page.path);
+  setRecoveredRevision((n) => n + 1);
+}
+
+/** Each loaded copy of such a page takes the host's text at once, in whatever
+ * view it is, and shows the page's question if there is one. Opening a page
+ * saved since then changes nothing. */
+function watchRecovered(): void {
+  const shown = new Map<string, number | null>();
+  createEffect(() => {
+    recoveredRevision();
+    if (!recoveredPaths.size) return;
+    const loaded = doc.pages.filter((page) => page.id && recoveredPaths.has(page.id)).map((page) => page.name);
+    untrack(() => {
+      const c = host();
+      const names = loaded.filter((name) => shown.get(name) !== pageInstanceGeneration(name));
+      for (const name of names) shown.set(name, pageInstanceGeneration(name));
+      if (c && names.length) void refreshLoadedHostPages(c, new Set(names));
+    });
+  });
 }
 
 // The binding's page client and its baseline/tombstone state end with the
@@ -268,6 +299,8 @@ clearOnBindingInvalidated(() => {
   landedAliasDrafts.clear();
   landing.clear();
   problemToasts.clear();
+  toldAside.clear();
+  recoveredPaths.clear();
   inventoryPending = false;
   pendingNeeds.clear();
   resetRefreshReads();
@@ -315,6 +348,7 @@ function watch(): void {
       });
     });
     createEffect(on(() => isBlockMoving(), (moving) => { if (!moving) releaseHolds(); }, { defer: true }));
+    watchRecovered();
   });
 }
 
@@ -493,6 +527,11 @@ export interface UnsavedReport {
   complete: boolean;
   entries: UnsavedEntry[];
   loadedPages: { name: string; path: string | null; page: PageDto }[];
+  /** Texts that are on no page. They are safe on the device: nothing waits
+   * for them, and closing loses none of them. */
+  kept: { page: string; text: string; id: string; throwAway: () => Promise<boolean> }[];
+  /** Files of such texts that could not be read, or why the list could not. */
+  keptUnreadable: string[];
 }
 
 /** Shorter than Rust's PAGE_UNSAVED_BOUND (2500 ms) per R7 so the window
@@ -530,7 +569,8 @@ function loadedFallbackPages(entries: readonly UnsavedEntry[]): { name: string; 
  * edits plus loaded pages as copyable fallbacks (never caching stale answers).
  * A page's entry lists the text it refused. O(pages + texts). */
 export async function readUnsavedReport(): Promise<UnsavedReport> {
-  const report = await savedReport(), listed = new Map(report.entries.map((entry) => [entry.name, entry]));
+  const [saved, kept] = await Promise.all([savedReport(), keptReport()]);
+  const report = { ...saved, ...kept }, listed = new Map(report.entries.map((entry) => [entry.name, entry]));
   for (const { page: name, text } of untakenTexts()) {
     let entry = listed.get(name);
     if (!entry) {
@@ -543,7 +583,22 @@ export async function readUnsavedReport(): Promise<UnsavedReport> {
   return report;
 }
 
-async function savedReport(): Promise<UnsavedReport> {
+/** The kept texts; `throwAway` is false when the text is there still. */
+async function keptReport(): Promise<Pick<UnsavedReport, "kept" | "keptUnreadable">> {
+  const owner = bindingOwner();
+  const read = await writeOwned(owner, backend().pageKept(null)).catch((error) => String(error));
+  if (typeof read === "string") return { kept: [], keptUnreadable: [read] };
+  const list = read.kind === "current" ? read.value : null;
+  return {
+    kept: (list?.texts ?? []).map((entry) => ({ ...entry, throwAway: async () => {
+      const left = await writeOwned(owner, backend().pageKept({ texts: [entry], unreadable: [] }));
+      return left.kind === "current" && !left.value.texts.some(({ id }) => id === entry.id);
+    } })),
+    keptUnreadable: list?.unreadable ?? [],
+  };
+}
+
+async function savedReport(): Promise<Omit<UnsavedReport, "kept" | "keptUnreadable">> {
   const c = host();
   const binding = captureBinding();
   const preUntaken = localUntakenEntries(c);
@@ -579,6 +634,8 @@ async function savedReport(): Promise<UnsavedReport> {
 // ------------------------------------------------------------------ problems
 
 const problemToasts = new Map<string, { said: string; id: number }>();
+/** The kept texts this window told the user about. */
+const toldAside = new Set<string>();
 const SILENT = new Set(["not-admitted", "alias", "stale", "not-held", "not-open", "endpoint-busy", "rebound"]);
 
 /** R-CREATE-UNREADABLE-OWNER (docs/storage-contract.md): the host refused to
@@ -626,6 +683,11 @@ function reportProblems(c: HostClient | null, names: string[]): void {
   for (const name of names) {
     const refusal = c!.refusal(name);
     const notice = c!.notice(name);
+    if (notice?.setAside && !toldAside.has(notice.setAside)) {
+      toldAside.add(notice.setAside);
+      pushToast(msg("document-text-set-aside", { name }), "info",
+        { sticky: true, action: { label: msg("document-review-unsaved"), run: openUnsavedRecovery } });
+    }
     const text = (notice?.operation === "GraphRootMoved"
       ? notice.draftError ? msg("root-moved-draft-error") : msg("root-moved-notice") : null)
       ?? (refusal && !(typeof refusal === "object" ? SILENT.has(refusal.reason) : SILENT.has(refusal))

@@ -122,10 +122,9 @@ pub(super) enum PairPhase {
     /// later slice), or a draft store that is down: the destructive step
     /// stays blocked; nothing settles.
     Blocked,
-    /// The source took newer text (its own save published it, after its
-    /// durable superseding choice) while the original text is anchored (the
-    /// newer text is the preimage, or the receiver is certified): the
-    /// removal is superseded, as for an ordinary page. Owes nothing.
+    /// The source took newer text (its own save published it) while the
+    /// original text is anchored (the newer text is the preimage, or the
+    /// receiver is certified): the removal lapsed. Owes nothing.
     Disarmed,
 }
 
@@ -154,9 +153,10 @@ pub(super) enum PairChoice {
     SourceDisk,
     /// Use Disk on the receiver: the move is cancelled.
     ReceiverDisk,
-    /// Newer editor input on the source replaces its removal (the
-    /// superseding decision, durable before that input publishes).
-    Superseded,
+    /// The source has newer text, or its receiver is gone: the removal
+    /// lapsed. Read off the files at a start (`Host::lapsed`), or off the
+    /// decision an older Tine wrote; nothing writes one.
+    Lapsed,
 }
 
 /// Which endpoint of a pair a Use Disk chose (`Order::use_disk`).
@@ -528,7 +528,7 @@ impl Order {
             op.pairs.iter().find_map(|p| {
                 let on_receiver = p.receiver == key
                     && match p.choice {
-                        PairChoice::None | PairChoice::Superseded => {
+                        PairChoice::None | PairChoice::Lapsed => {
                             p.phase.unresolved()
                                 && (unwitnessed
                                     || p.phase != PairPhase::Armed
@@ -592,56 +592,53 @@ impl Order {
         }
     }
 
-    /// The one answer to "which pair's removal does newer text on `source`
-    /// supersede now": its unresolved pair, while that removal may still
-    /// run (Armed, or Held before the source moved). Both questions below
-    /// ask it: whether a superseding decision must be made durable before
-    /// the text saves (`supersedes`), and which pair the published text
-    /// disarms or retains (`disarming`, `disarm`).
-    fn superseded(&self, source: &str) -> Option<(&String, &PairedOp, &Pair)> {
+    /// The one answer to "which pair's removal lapses with newer text on
+    /// `source`": its unresolved pair, while that removal may still run
+    /// (Armed, or Held before the source moved).
+    fn lapsing(&self, source: &str) -> Option<(&String, &Pair)> {
         let (name, pair) = self.active(source)?;
         matches!(
             pair.phase,
             PairPhase::Armed | PairPhase::Held { removed: false }
         )
-        .then(|| (name, &self.paired[name], pair))
+        .then_some((name, pair))
     }
 
-    /// The superseded pair (`superseded`) whose superseding decision is not
-    /// known durable yet (its choice is still None): newer text saved on
-    /// `source` first writes that decision (`Host::start_save`). As
-    /// (vehicle name, request id, source member).
-    pub fn supersedes(&self, source: &str) -> Option<(String, [u8; 16], u32)> {
-        self.superseded(source)
-            .filter(|(_, _, p)| p.choice == PairChoice::None)
-            .map(|(name, op, p)| (name.clone(), op.id, p.source_member))
+    /// The removal of the old page at `member` of `name` lapses: that page
+    /// has newer text, or the new page is gone. The operation keeps its
+    /// records until the new page's text is proved safe (`proved`), and
+    /// `decision`, the vehicle in which an older Tine wrote this down.
+    pub fn lapse(&mut self, name: &str, member: u32, decision: Option<(String, drafts::Decision)>) {
+        let Some(op) = self.paired.get_mut(name) else {
+            return;
+        };
+        for pair in &mut op.pairs {
+            if pair.source_member == member && pair.choice == PairChoice::None {
+                pair.choice = PairChoice::Lapsed;
+                pair.phase = PairPhase::Retained;
+            }
+        }
+        op.decisions
+            .extend(decision.map(|(name, decision)| (name, Some(decision))));
     }
 
-    /// A superseding decision on `member` (a source) of `name` may be on
-    /// disk: its vehicle is registered (it retires with the operation, and
-    /// a settlement rewrite carries it). Only a decision known durable
-    /// (`durable`: its write reached Present, or launch read it) gives the
-    /// pair its Superseded choice; an uncertain write leaves the choice
-    /// None, so the next save writes the decision again before its text
-    /// may publish. The phase is unchanged until the newer text publishes
-    /// (`disarm`), or launch decides it.
-    pub fn decide_superseded(
-        &mut self,
-        name: &str,
-        member: u32,
-        decision: (String, drafts::Decision),
-        durable: bool,
-    ) {
-        if let Some(op) = self.paired.get_mut(name) {
-            if durable {
-                for pair in op.pairs.iter_mut().filter(|p| p.source_member == member) {
-                    if pair.choice == PairChoice::None {
-                        pair.choice = PairChoice::Superseded;
-                    }
+    /// The text of `receiver` is safe, on its page or among the kept texts:
+    /// a lapsed removal owes nothing more. Returns the operations that
+    /// changed.
+    pub fn proved(&mut self, receiver: &str) -> Vec<String> {
+        let mut changed = vec![];
+        for (name, op) in &mut self.paired {
+            for pair in &mut op.pairs {
+                if pair.receiver == receiver
+                    && pair.choice == PairChoice::Lapsed
+                    && pair.phase == PairPhase::Retained
+                {
+                    pair.phase = PairPhase::Disarmed;
+                    changed.push(name.clone());
                 }
             }
-            op.decisions.insert(decision.0, Some(decision.1));
         }
+        changed
     }
 
     /// Launch: each decided pair's phase. A pair `launch_judged` lists is
@@ -658,7 +655,10 @@ impl Order {
         let judged: Vec<(String, usize, PairPhase)> = (self.launch_judged(reads))
             .map(|j| {
                 let (original, certified) = judge(j.pair, j.source, j.receiver);
-                let phase = cancel_phase(original, j.source, certified, true);
+                // The text of a lapsed removal is restored nowhere: its new
+                // page is recovered or kept.
+                let removed = j.pair.choice != PairChoice::Lapsed;
+                let phase = cancel_phase(original, j.source, certified, removed);
                 (j.name.to_owned(), j.index, phase)
             })
             .collect();
@@ -714,9 +714,16 @@ impl Order {
     ) -> Vec<(PageKey, Text)> {
         let mut seen = BTreeSet::new();
         (self.launch_judged(reads))
-            .filter(|j| source_present(&j.pair.preimage, j.source))
-            .filter(|j| seen.insert(&j.pair.source))
-            .map(|j| (j.pair.source.clone(), j.source.clone()))
+            .flat_map(|j| {
+                let lapsed = j.pair.choice == PairChoice::Lapsed;
+                [
+                    (&j.pair.source, j.source, &j.pair.preimage, true),
+                    (&j.pair.receiver, j.receiver, &j.pair.image, lapsed),
+                ]
+            })
+            .filter(|(_, bytes, held, asked)| *asked && source_present(held, bytes))
+            .filter(|(page, ..)| seen.insert(*page))
+            .map(|(page, bytes, ..)| (page.clone(), bytes.clone()))
             .collect()
     }
 
@@ -829,11 +836,11 @@ impl Order {
         self.resolve(source, PairPhase::Settled)
     }
 
-    /// The pair whose removal newer text on `source` supersedes now
-    /// (`superseded`), as (vehicle name, receiver, image, preimage): its
+    /// The pair whose removal lapses with newer text on `source`
+    /// (`lapsing`), as (vehicle name, receiver, image, preimage): its
     /// receiver is read to place the original text (`disarm`).
     pub fn disarming(&self, source: &str) -> Option<(String, PageKey, Text, Text)> {
-        self.superseded(source).map(|(name, _, p)| {
+        self.lapsing(source).map(|(name, p)| {
             (
                 name.clone(),
                 p.receiver.clone(),
@@ -844,16 +851,16 @@ impl Order {
     }
 
     /// `source` published newer text before its removal (the model's
-    /// `publishedPair`): the removal is superseded. Its superseding choice
-    /// was durable before that save (`supersedes`), so no relaunch replays
-    /// the removal. When the original text is anchored (`anchored`, the
+    /// `publishedPair`): the removal lapses. A later start sees that the
+    /// source is not the file the rename saw, and replays nothing over it
+    /// (`Host::lapsed`). When the original text is anchored (`anchored`, the
     /// module's `anchored` over the published text) the pair is
     /// disarmed; else it is retained, and the operation draft keeps the
     /// admitted preimage as the only copy of that text. A source already
     /// moved keeps its custody: its original text stays in the draft until
     /// the receiver is exact again.
     pub fn disarm(&mut self, source: &str, anchored: bool) -> Option<String> {
-        self.superseded(source)?;
+        self.lapsing(source)?;
         let phase = if anchored {
             PairPhase::Disarmed
         } else {
@@ -865,7 +872,7 @@ impl Order {
         if let Some(op) = self.paired.get_mut(&name) {
             for pair in op.pairs.iter_mut().filter(|p| p.source == source) {
                 if pair.phase == phase && pair.choice == PairChoice::None {
-                    pair.choice = PairChoice::Superseded;
+                    pair.choice = PairChoice::Lapsed;
                 }
             }
         }
@@ -1245,70 +1252,14 @@ impl<F: HostIo> Host<F> {
     /// that may have reached the disk decides the pair in `Order` (at
     /// `phase`): a removal is never the result of an uncertain choice.
     fn write_decision(&mut self, key: &str, chosen: &order::Chosen, phase: PairPhase) -> bool {
-        let (stage, decision) = self.decision_vehicle(
-            key,
-            &chosen.name,
-            chosen.id,
-            chosen.member,
-            drafts::Choice::TakeDisk,
-        );
-        // Absent is durably absent; any other stage may leave it on disk.
-        if stage != Stage::Absent {
-            self.order
-                .decide(&chosen.name, chosen.member, Some(phase), Some(decision));
-        }
-        stage == Stage::Present
-    }
-
-    /// Newer text on `key`, the source of a pair that may still remove it,
-    /// is about to save (`Host::start_save`): write its superseding choice
-    /// (the decision's choice `2`, with the text) through the guarded
-    /// vehicle path first, so no relaunch replays the removal over it. True
-    /// when there is nothing to write or it is durable. A write that may
-    /// have reached the disk registers its vehicle but leaves the choice
-    /// None (`Order::decide_superseded`): the save waits, and its retry
-    /// writes the decision again until one is known durable.
-    pub(super) fn write_superseding(&mut self, key: &str, page: &Page) -> bool {
-        let Some((name, id, member)) = self.order.supersedes(key) else {
-            return true;
-        };
-        let choice = drafts::Choice::Text {
-            superseding: true,
-            version: page.version,
-            base: page.base.clone(),
-            bytes: page.buf.clone(),
-        };
-        let (stage, decision) = self.decision_vehicle(key, &name, id, member, choice);
-        // Absent is durably absent; any other stage may leave it on disk,
-        // but only Present lets the text publish over the removal.
-        if stage != Stage::Absent {
-            let durable = stage == Stage::Present;
-            self.order
-                .decide_superseded(&name, member, decision, durable);
-        }
-        stage == Stage::Present
-    }
-
-    /// One decision vehicle on endpoint `key` (`member`) of paired operation
-    /// `name` (`id`), written now: fresh no-replace name, temp, fsync,
-    /// rename, private-directory sync. Its last stage, its file name and
-    /// body; a draft error when it is not durable.
-    fn decision_vehicle(
-        &mut self,
-        key: &str,
-        name: &str,
-        id: [u8; 16],
-        member: u32,
-        choice: drafts::Choice,
-    ) -> (Stage, (String, drafts::Decision)) {
         self.wseq = self.wseq.checked_add(1).expect("draft sequence exhausted");
         let decision = drafts::Decision {
-            op: id,
-            member,
+            op: chosen.id,
+            member: chosen.member,
             wseq: self.wseq,
-            choice,
+            choice: drafts::Choice::TakeDisk,
         };
-        let file = drafts::decision_vehicle(key, &id, member);
+        let file = drafts::decision_vehicle(key, &chosen.id, chosen.member);
         let mut vehicle = Vehicle::write_decision(file.clone(), &decision);
         // Bounded: temp, rename, up to three syncs, cleanup unlink and sync.
         for _ in 0..8 {
@@ -1320,13 +1271,19 @@ impl<F: HostIo> Host<F> {
         self.sync_drafts();
         if vehicle.stage != Stage::Present {
             self.events.push(Event::DraftError {
-                effect: name.into(),
+                effect: chosen.name.clone(),
                 pages: BTreeSet::from([key.into()]),
                 refresh: None,
                 failures: vehicle.failures,
             });
         }
-        (vehicle.stage, (file, decision))
+        // Absent is durably absent; any other stage may leave it on disk.
+        if vehicle.stage != Stage::Absent {
+            let decision = Some((file, decision));
+            self.order
+                .decide(&chosen.name, chosen.member, Some(phase), decision);
+        }
+        vehicle.stage == Stage::Present
     }
 
     /// Restore `key`'s admitted preimage after its pair's Use Disk left the

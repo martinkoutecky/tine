@@ -392,7 +392,8 @@ fn round15k_merge_measures_real_writer_bytes_on_one_and_sixty_blocks() {
                 cost.fsyncs, 14,
                 "includes the completed host reconciliation"
             );
-            assert!(cost.bytes_written <= if blocks == 1 { 304 } else { 3493 });
+            // 304/3,493 before the marks of the files its records were made over.
+            assert!(cost.bytes_written <= if blocks == 1 { 345 } else { 3535 });
             assert!(output.len() <= if blocks == 1 { 47 } else { 1109 });
         }
         assert!(!dir.path().join("pages/src.md").exists());

@@ -283,6 +283,14 @@ fn page_operation_failures_retain_input_and_fresh_indexes_through_relaunch() {
         let cold = Arc::new(Store::open(&root, Default::default()).unwrap().0);
         fresh(&cold, &root, &["Shared"], &format!("cold {at}"));
         let host = PageHost::start_for_tests(&cold, &app).unwrap();
+        // A page that never had a file does not appear at a start: its text
+        // is kept.
+        let kept = (effects.iter())
+            .filter(|(_, effect, _)| action == "create" && matches!(effect, Effect::Write(_)))
+            .count();
+        let texts = host.kept().texts;
+        assert_eq!(texts.len(), kept, "{at}");
+        let effects: Vec<_> = effects.iter().skip(kept).cloned().collect();
         for (index, (page, _, _)) in effects.iter().enumerate() {
             host.open(host.session(), index as u64 + 1, page, "recovered")
                 .unwrap();

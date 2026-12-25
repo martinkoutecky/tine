@@ -231,8 +231,7 @@ fn a_page_made_again_under_its_old_name_is_not_removed_by_an_older_rename() {
     live.host.stop();
 }
 
-/// The dates that decide are kept in the order of the writes, not taken from
-/// the clock alone.
+/// No clock is asked which text is the newer.
 #[test]
 fn a_clock_set_back_does_not_let_an_older_record_win() {
     the_later_save_stays("older-clock:unlink", true);
@@ -263,8 +262,8 @@ fn asks_after(change: impl FnOnce(&Path)) -> bool {
 fn a_changed_date_asks_and_an_unchanged_page_does_not() {
     assert!(!asks_after(|_| {}));
     assert!(asks_after(|page| date(page, SystemTime::now() + hours(3))));
-    // Written in place with an old date: nothing tells it from no change.
-    assert!(!asks_after(|page| date(page, SystemTime::now() - hours(3))));
+    // Written in place with an old date.
+    assert!(asks_after(|page| date(page, SystemTime::now() - hours(3))));
 }
 
 /// A new page typed behind a slow save was saved, and another device deleted
@@ -286,29 +285,11 @@ fn a_new_page_deleted_or_renamed_elsewhere_does_not_come_back() {
     }
 }
 
-/// Killed before a new page typed behind a slow save was ever saved: its text
-/// is not covered. The start holds nothing for the page, so a capture sent to
-/// it replaces no text, and no notice names a page that cannot be opened.
+/// Its save had failed before the kill: the text is offered.
 #[test]
-fn a_new_page_killed_before_its_first_save_has_no_recovery_copy() {
-    let reopened = killed("create-waiting:PageTemp#1");
-    assert_eq!(reopened.offered, []);
-    assert!(!reopened.live.root.join(NEW_PAGE).exists());
-    let (key, page) = reopened.live.open(NEW_PAGE);
-    assert!(!page.conflict && !page.risk);
-    (reopened.live)
-        .submit(&key, "- captured\n", page.version, None)
-        .unwrap();
-    reopened.live.until_disk(NEW_PAGE, "- captured\n");
-    reopened.end();
-}
-
-/// Its save had failed before the kill: the ordinary record brings the text
-/// back without a question.
-#[test]
-fn a_new_page_whose_save_failed_is_saved_at_the_next_start() {
+fn a_new_page_whose_save_failed_is_offered_at_the_next_start() {
     let reopened = killed("older-new-fails:none");
-    assert_eq!(reopened.offered, [(NEW_PAGE.to_string(), true, false)]);
-    reopened.live.until_disk(NEW_PAGE, MINE);
+    assert_eq!(reopened.kept(), [(NEW_PAGE.to_string(), MINE.to_string())]);
+    assert!(!reopened.live.root.join(NEW_PAGE).exists());
     reopened.end();
 }

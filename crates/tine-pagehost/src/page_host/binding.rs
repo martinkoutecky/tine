@@ -271,6 +271,10 @@ pub struct MailNotice {
     /// it. Cleared once a later save publishes.
     #[cfg_attr(feature = "ts", ts(optional = nullable))]
     pub twin: Option<String>,
+    /// Text of the page went among the kept texts, as this entry: its file
+    /// was deleted elsewhere, or it was typed on an older text.
+    #[cfg_attr(feature = "ts", ts(optional = nullable))]
+    pub set_aside: Option<String>,
 }
 
 /// `page-mail` (§3.3). The window checks `session` before applying anything.
@@ -374,6 +378,7 @@ pub(super) struct BindingNotice {
     pub index_error: bool,
     pub observe_error: bool,
     pub twin: Option<String>,
+    pub set_aside: Option<String>,
 }
 
 /// An index publication the consumer owes (§5): a held key's disk state,
@@ -729,7 +734,10 @@ impl Book {
             .cloned()
             .collect();
         for page in quiet {
-            let notice = (progress.notice(&page), self.binding_notice(&page));
+            let notice = (
+                progress.notice(&page),
+                self.binding_notice(&page, &progress.host),
+            );
             if self.notices.get(&page) != Some(&notice) {
                 delivery.mail.push((
                     page.clone(),
@@ -757,7 +765,7 @@ impl Book {
             facts.session = self.session;
             facts.notice = progress.notice(page);
             facts.spelling = progress.host.fs.spelling(page);
-            facts.binding = self.binding_notice(page);
+            facts.binding = self.binding_notice(page, &progress.host);
             self.notices
                 .insert(page.clone(), (facts.notice.clone(), facts.binding.clone()));
         }
@@ -835,11 +843,12 @@ impl Book {
         }
     }
 
-    fn binding_notice(&self, key: &str) -> BindingNotice {
+    fn binding_notice<F: HostIo>(&self, key: &str, host: &Host<F>) -> BindingNotice {
         BindingNotice {
             index_error: self.index_error(key),
             observe_error: self.observe_errors.contains(key),
             twin: self.twins.get(key).map(|(existing, ..)| existing.clone()),
+            set_aside: host.aside.get(key).map(|aside| aside.id.clone()),
         }
     }
 

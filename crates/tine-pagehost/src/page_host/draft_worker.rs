@@ -5,8 +5,7 @@ use super::*;
 impl DraftWorker {
     /// The outcome is certain, and only vehicles are left to remove or copy:
     /// nothing that follows reads or changes what the host holds for a page,
-    /// however long the app's own disk takes. A save it does not wait for is
-    /// dated after every record it leaves behind (`Host::records_of`).
+    /// however long the app's own disk takes.
     pub(super) fn tidies(&self) -> bool {
         self.given_up()
             || match &self.application {
@@ -242,6 +241,10 @@ impl<F: HostIo> Host<F> {
             .flat_map(|r| self.older_vehicles(&r.page, Some(r.wseq)))
             .map(Vehicle::remove)
             .collect();
+        // A page whose newer record stays is drafted by that one meanwhile.
+        let before = (pages.iter())
+            .filter_map(|page| Some((page.clone(), self.durable.get(page)?.clone())))
+            .collect();
         tasks.push_back(Vehicle::remove(op.into()));
         // A paired operation's decisions leave after it: one left behind by
         // a crash once the operation is durably absent is cleanup only.
@@ -252,7 +255,7 @@ impl<F: HostIo> Host<F> {
             effect: op.into(),
             refresh: None,
             pages,
-            before: records.into_iter().map(|r| (r.page.clone(), r)).collect(),
+            before,
             task,
             application: Some(Application::Retire),
             remaining: tasks,
@@ -362,7 +365,7 @@ impl<F: HostIo> Host<F> {
             .collect();
         let id = uuid::Uuid::new_v4().into_bytes();
         let new = drafts::op_vehicle(&id);
-        let copy = Vehicle::write_operation(new.clone(), &kept, &pairs).copied(op);
+        let copy = Vehicle::write_operation(new.clone(), &kept, &pairs);
         let mut tasks = VecDeque::from([copy]);
         let mut decisions = BTreeMap::new();
         for decision in paired.decisions.values() {
@@ -475,7 +478,7 @@ impl<F: HostIo> Host<F> {
         }
         let records = self.drafts[op].iter().filter(|r| !except.contains(&r.page));
         let mut tasks: VecDeque<_> = records
-            .map(|r| Vehicle::write(drafts::page_name(&r.page), std::slice::from_ref(r)).copied(op))
+            .map(|r| Vehicle::write(drafts::page_name(&r.page), std::slice::from_ref(r)))
             .collect();
         tasks.push_back(Vehicle::remove(op.into()));
         tasks
@@ -634,9 +637,7 @@ impl<F: HostIo> Host<F> {
         }
         if worker.retry_copy && worker.task.stage == Stage::Absent && worker.task.bytes.is_some() {
             let name = drafts::page_name(&worker.records[0].page);
-            let mut copy = Vehicle::write(name, &worker.records);
-            copy.dated = worker.task.dated;
-            worker.task = copy;
+            worker.task = Vehicle::write(name, &worker.records);
             self.worker = Some(worker);
             return Disposition::Pending;
         }

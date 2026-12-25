@@ -39,6 +39,10 @@ impl<F: HostIo> Host<F> {
     /// bytes even when they equal the last observation: an own save may
     /// have moved the index past them since (V3, REVIEW-3a).
     pub(super) fn adopt_read(&mut self, key: &str, bytes: Text) -> bool {
+        if bytes.is_none() && self.deleted_elsewhere(key) {
+            self.receiver_seen(key, &bytes);
+            return true;
+        }
         let mut page = self.pages[key].clone();
         if let (Some(draft), Some(disk)) = (&page.buf, &bytes) {
             // GH #1090: Keep mine would leave this file as it is, so there is
@@ -101,18 +105,6 @@ impl<F: HostIo> Host<F> {
                     return Disposition::Disabled
                 }
                 _ => {}
-            }
-        } else if self.order.supersedes(key).is_some() {
-            // Newer text on a source its pair may still remove: the
-            // superseding choice is durable before that text can publish
-            // over the removal, or the save waits for draft I/O. While the
-            // pair moves to a new draft, only the old one counts at a start
-            // until it is removed: a choice beside the new one is not read.
-            if self.worker.as_ref().is_some_and(|w| w.pages.contains(key)) {
-                return Disposition::Waiting;
-            }
-            if self.fs.draft_status().unavailable.is_some() || !self.write_superseding(key, &page) {
-                return Disposition::Disabled;
             }
         }
         let bench = tine_base::bench_events::save_begin(page.version, || self.fs.spelling(key));
@@ -366,19 +358,16 @@ impl<F: HostIo> Host<F> {
                     }
                 }
             }
-            SavePhase::Temp => {
-                let records = self.records_of(&key);
-                match self.fs.page_temp(&key, &job.bytes, &records) {
-                    Ok(()) => {
-                        job.phase = SavePhase::Publish;
-                        None
-                    }
-                    Err(e) => {
-                        cause = Some(e);
-                        Some(Outcome::Failed)
-                    }
+            SavePhase::Temp => match self.fs.page_temp(&key, &job.bytes) {
+                Ok(()) => {
+                    job.phase = SavePhase::Publish;
+                    None
                 }
-            }
+                Err(e) => {
+                    cause = Some(e);
+                    Some(Outcome::Failed)
+                }
+            },
             // An edit save's base comparison and its rename are one step
             // (`HostIo::page_publish`): no other work runs between them. A
             // known present base is compared there; an absent or unknown one
@@ -634,8 +623,11 @@ impl<F: HostIo> Host<F> {
                     self.post_check(&key);
                 } else {
                     self.receiver_seen(&key, &job.bytes);
+                    for name in self.order.proved(&key) {
+                        self.repair_op(&name);
+                    }
                     // A paired source that published newer text: its removal
-                    // is superseded, and its operation stops blocking; with
+                    // lapses, and its operation stops blocking; with
                     // the original text anchored nowhere else (not this
                     // text, no certified receiver) the pair retains it. A
                     // restored preimage cancels its pair.

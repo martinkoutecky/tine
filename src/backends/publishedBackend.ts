@@ -348,6 +348,9 @@ export function publishedBackend(load: () => Promise<{ name: string; read: Graph
     async pageUnsaved() {
       return [];
     },
+    async pageKept() {
+      return { texts: [], unreadable: [] };
+    },
     onPageMail: unsubscribed,
     onGraphOpenWaiting: unsubscribed,
     onGraphOpenOwnerWaiting: unsubscribed,

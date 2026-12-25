@@ -3,6 +3,7 @@
 //! Retry (S3).
 use super::*;
 use crate::page_host::driver::{Deadline, State, Wait};
+use crate::page_host::kept::{Kept, KeptEntry, KeptTexts};
 
 /// Why no host could start: the defensive launch error.
 const DOWN: &str = "the page host did not launch";
@@ -187,7 +188,52 @@ impl PageHost {
             status.unsaved = reported_unsaved(state, &recovered);
             status
         });
-        status.expect("page host driver ended")
+        let mut status = status.expect("page host driver ended");
+        let kept = self.kept_store().list();
+        status.kept = kept.texts.into_iter().map(|kept| kept.page).collect();
+        status.unreadable.extend(kept.unreadable);
+        status
+    }
+
+    fn kept_store(&self) -> Kept {
+        let Launch {
+            app_data, graph_id, ..
+        } = &self.launch;
+        Kept::beside(&app_data.join("drafts-v2").join(graph_id))
+    }
+
+    /// The texts no page holds. Only their folder is read, so a stuck disk
+    /// step of the host does not hold this up.
+    pub fn kept(&self) -> KeptTexts {
+        let list = self.kept_store().list();
+        let texts = list.texts.into_iter().map(|kept| KeptEntry {
+            id: kept.id,
+            page: kept.page,
+            text: String::from_utf8_lossy(&kept.text).into_owned(),
+        });
+        KeptTexts {
+            texts: texts.collect(),
+            unreadable: list.unreadable,
+        }
+    }
+
+    /// Throw the texts of `shown` away. False when one stays: it is another
+    /// text by now, or a recovery record holds it still, and the next start
+    /// would offer it again.
+    pub fn throw_away(&self, shown: KeptTexts, bound: std::time::Duration) -> Result<bool, String> {
+        let end = tine_base::clock::Instant::now() + bound;
+        let mut all = true;
+        for KeptEntry { id, page, text } in shown.texts {
+            let shown = text.clone();
+            let recorded = (self.driver.shared)
+                .read_by(Deadline::At(end), move |state| {
+                    state.progress.host.recorded(&page, &text)
+                })
+                .map_err(|_| "the page host does not answer")?;
+            let remove = || self.kept_store().remove(&id, &shown);
+            all &= !recorded && remove().map_err(|error| error.to_string())?;
+        }
+        Ok(all)
     }
 
     /// Pages the host holds whose text is not on disk yet (`Holding::reported`),

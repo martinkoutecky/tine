@@ -32,6 +32,10 @@ graph-tine-left-unreadable-crash-recovery-file-s-in-place = { $count ->
     [one] Tine left { $count } unreadable crash-recovery file(s) in place: { $files }.
    *[other] Tine left { $count } unreadable crash-recovery file(s) in place: { $files }.
     }
+graph-kept-texts = { $count ->
+    [one] { $count } text you typed is on no page and is kept: { $pages }.
+   *[other] { $count } texts you typed are on no page and are kept: { $pages }.
+    }
 graph-crash-recovery-is-off-for-this-graph = Crash recovery is off for this graph: { $unavailable }. Your edits still save.
 graph-crash-recovery-is-on-again = Crash recovery is on again.
 # $error is an untranslated diagnostic from the operating system or backend.

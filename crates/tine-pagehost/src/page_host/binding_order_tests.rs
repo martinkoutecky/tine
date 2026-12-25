@@ -12,6 +12,9 @@ use tine_names::rename::RenameMap;
 
 #[path = "binding_crash_tests.rs"]
 mod crash_tests;
+pub(super) fn recovered() -> Live {
+    crash_tests::recovered()
+}
 #[cfg(target_os = "linux")]
 #[path = "binding_read_back_tests.rs"]
 mod read_back_tests;

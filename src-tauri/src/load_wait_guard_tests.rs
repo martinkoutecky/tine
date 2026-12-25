@@ -566,6 +566,7 @@ fn ordered_writes_match_the_frontend_ordered_lane() {
         "page_drafts_retry",
         "page_owed",
         "page_unsaved",
+        "page_kept",
         "page_save_now",
         "page_wait",
         "page_window_reloaded",

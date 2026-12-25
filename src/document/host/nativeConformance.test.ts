@@ -4,12 +4,13 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { writeFileSync } from "node:fs";
 import { backend } from "../../interface/backend";
 import { bumpGraphEpoch, graphEpoch } from "../../graphSession";
+import { setToasts, toasts } from "../../toasts";
 import { applyGraphAnswers } from "../../graphAnswers";
 import { sharedQueryResult } from "../../query/queryResultCache";
 import { doc, loadedPage, setDoc } from "../model";
 import { pageToDto, toFeedPage } from "../convert";
 import { ensurePageLoaded, installPageIdentityNavigation, reloadPageIfStillSafe, resetStore } from "../workingSet";
-import { bindHost, markDirty } from "./wiring";
+import { bindHost, conflicts, markDirty, readUnsavedReport } from "./wiring";
 import { HostClient } from "./client";
 import { settle } from "./settle";
 import { beginPageHeaderEdit, finishPageHeaderEdit } from "../edits/properties";
@@ -88,6 +89,11 @@ beforeAll(async () => {
     const start = () => { void peer.rpc<PublishedRevision[] | false | null>({ op: "wait", session, needs }).then(resolve); };
     if (holdWaits) waits.push(start); else start();
   }));
+  vi.spyOn(b, "pageUnsaved").mockImplementation(session => peer.rpc({ op: "unsaved", session }));
+  vi.spyOn(b, "pageKept").mockImplementation(async kept => {
+    if (kept) await peer.rpc({ op: "throw_away", kept });
+    return peer.rpc({ op: "kept" });
+  });
   vi.spyOn(b, "pageOwed").mockImplementation(session => peer.rpc({ op: "owed", session }));
   vi.spyOn(b, "getPageByPath").mockImplementation(async path => {
     const image = await peer.image();
@@ -120,6 +126,51 @@ it("releasing the last acquisition after rebind closes the native page", async (
   release(); await pump(1);
   expect(client.isOpen("Alpha"), "the final release must close the rebound native page").toBe(false);
 });
+
+/** The window after a start on what a really killed Tine left. */
+async function openRecovered() {
+  resetStore(); queued = []; holdCounts = false; setToasts([]);
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const page = (await peer.rpc<NativeImage>({ op: "recovered" })).pages.find(p => p.path === "pages/Foo.md")!;
+  bumpGraphEpoch();
+  expect(ensurePageLoaded({ ...page.dto, id: page.path })).toBeNull();
+  return page.dto.name;
+}
+const shown = (name: string) => pageToDto(name)!.blocks.map(block => block.raw);
+
+// REG-RECOVERED-TEXT-SHOWN: no click, no editor.
+it("after a kill a loaded page shows the recovered text, not its older file", async () => {
+  const name = await openRecovered();
+  expect(shown(name)).toEqual(["base"]);
+  await bindHost(); await pump(1);
+  expect(shown(name)).toEqual(["typed in Tine"]);
+  // A copy loaded later, in whatever view, is the older file again.
+  resetStore();
+  await bindHost(); await pump(1);
+  const page = (await peer.image()).pages.find(p => p.path === "pages/Foo.md")!;
+  expect(ensurePageLoaded({ ...page.dto, id: page.path })).toBeNull();
+  await pump(1);
+  expect(shown(name)).toEqual(["typed in Tine"]);
+}, 60_000);
+
+// REG-RECOVERED-TEXT-EARLY-KEY: the key is typed on the older file's text
+// before the host's answer reaches the window.
+it("a key typed before the recovered text arrives replaces neither it nor its record", async () => {
+  const name = await openRecovered();
+  setRaw(loadedPage(name)!.roots[0], "base, k");
+  await bindHost(); await pump(1);
+  await vi.advanceTimersByTimeAsync(2000); await pump(1);
+  const { kept } = await readUnsavedReport();
+  expect(kept.map(({ page, text }) => [page, text])).toEqual([["pages/Foo.md", "- base, k\n"]]);
+  const held = await peer.rpc<{ buffers: Record<string, { bytes: string }> }>({ op: "inspect" });
+  expect(held.buffers["pages/Foo.md"].bytes).toBe("- typed in Tine\n");
+  expect(await peer.rpc({ op: "file_text", path: "pages/Foo.md" })).toBe("- base\n");
+  expect(conflicts()).toEqual([name]);
+  expect(shown(name)).toEqual(["typed in Tine"]);
+  expect(toasts().filter(toast => toast.message.includes("What you typed on it is not on the page"))).toHaveLength(1);
+  expect(await kept[0].throwAway()).toBe(true);
+  expect((await readUnsavedReport()).kept).toEqual([]);
+}, 60_000);
 
 it("a header's removal, Undo and Redo write the exact outline through the native host", async () => {
   resetStore(); queued = []; holdCounts = false;

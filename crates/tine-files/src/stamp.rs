@@ -168,6 +168,42 @@ impl FileStamp {
     }
 }
 
+/// The file at `path` and when it last changed or was put there, which no
+/// program can set back: a rename over the path and a restored modification
+/// time both move it. `None` where the system keeps no such time. On Unix it
+/// is one look at the path, without opening the file.
+pub fn placed(path: &Path) -> io::Result<(fs::Metadata, Option<i128>)> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let metadata = fs::metadata(path)?;
+        let changed = metadata.ctime() as i128 * 1_000_000_000 + metadata.ctime_nsec() as i128;
+        Ok((metadata, Some(changed)))
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::{fs::OpenOptionsExt, io::AsRawHandle};
+        use windows_sys::Win32::Storage::FileSystem::{
+            FileBasicInfo, GetFileInformationByHandleEx, FILE_BASIC_INFO,
+        };
+        let file = fs::OpenOptions::new().access_mode(0).open(path)?;
+        let mut info = FILE_BASIC_INFO::default();
+        let given = unsafe {
+            GetFileInformationByHandleEx(
+                file.as_raw_handle(),
+                FileBasicInfo,
+                (&mut info as *mut FILE_BASIC_INFO).cast(),
+                std::mem::size_of::<FILE_BASIC_INFO>() as u32,
+            ) != 0
+        };
+        // Zero is a folder that keeps no change time (FAT).
+        let changed = (given && info.ChangeTime != 0).then(|| i128::from(info.ChangeTime));
+        Ok((file.metadata()?, changed))
+    }
+    #[cfg(not(any(unix, windows)))]
+    fs::metadata(path).map(|metadata| (metadata, None))
+}
+
 fn delta(expected: i128, actual: i128) -> i64 {
     i64::try_from(actual - expected).unwrap_or(if actual > expected {
         i64::MAX

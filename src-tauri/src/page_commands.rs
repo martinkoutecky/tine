@@ -11,8 +11,8 @@ use std::time::Duration;
 use tine_index::model::PageDto;
 use tine_names::PageId;
 use tine_pagehost::{
-    DiskToken, DraftStatus, Opened, PageHost, PageMail, PageOperation, PublishedRevision, Reloaded,
-    UnsavedPage,
+    DiskToken, DraftStatus, KeptTexts, Opened, PageHost, PageMail, PageOperation,
+    PublishedRevision, Reloaded, UnsavedPage,
 };
 use tine_store::{EditKind, PageRefusal};
 
@@ -415,6 +415,23 @@ pub(crate) async fn page_unsaved(
     ctx: GraphContext<'_>,
 ) -> Result<Option<Vec<UnsavedPage>>, String> {
     hosted(ctx, move |host| host.unsaved(session, PAGE_UNSAVED_BOUND)).await
+}
+
+/// The texts no page holds, after `throw_away` went, if it could: one that
+/// is another text by now, or that a recovery record holds still, is listed
+/// again.
+#[tine_interface::command]
+pub(crate) async fn page_kept(
+    throw_away: Option<KeptTexts>,
+    ctx: GraphContext<'_>,
+) -> Result<KeptTexts, String> {
+    hosted(ctx, move |host| {
+        if let Some(shown) = throw_away {
+            host.throw_away(shown, PAGE_UNSAVED_BOUND)?;
+        }
+        Ok(host.kept())
+    })
+    .await?
 }
 
 #[tine_interface::command]

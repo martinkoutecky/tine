@@ -40,6 +40,16 @@ pub(super) fn left(files: &[(&str, &[u8])]) -> tempfile::TempDir {
     dir
 }
 
+/// [`start`], and no page can be saved.
+pub(super) fn start_failing(dir: tempfile::TempDir) -> Live {
+    crate::page_host::production::ATTACH_FAULTS.with(|faults| {
+        let fault = std::io::ErrorKind::Other;
+        let queue = std::iter::repeat_n(fault, 10_000).collect();
+        faults.borrow_mut().insert(Phase::PageTemp, queue);
+    });
+    start(dir)
+}
+
 pub(super) fn start(dir: tempfile::TempDir) -> Live {
     let live = Live::resume(
         dir,
@@ -122,6 +132,7 @@ fn an_old_unnamed_record_does_not_cost_the_new_one() {
     let dir = dead("draft:DraftSync#1");
     let drafts_dir = dir.path().join("app/drafts-v2/test-graph");
     let old = drafts::encode(&[Record {
+        over: drafts::Over::Unmarked,
         page: OLD.into(),
         wseq: 1,
         version: 2,
@@ -150,6 +161,7 @@ fn an_old_unnamed_record_raises_no_conflict() {
     let drafts_dir = dir.path().join("app/drafts-v2/test-graph");
     fs::create_dir_all(&drafts_dir).unwrap();
     let old = drafts::encode(&[Record {
+        over: drafts::Over::Unmarked,
         page: OLD.into(),
         wseq: 1,
         version: 2,

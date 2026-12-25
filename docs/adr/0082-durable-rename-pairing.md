@@ -39,9 +39,9 @@ names:
   byte. `0` is take disk (Use Disk), with no payload. The member is the
   pair's receiver or, for a choice on the source, its source: the format is
   unchanged, and an older reader blocks on a source member it does not know. `1` (reviewed text) and
-  `2` (superseding input) carry a page version, a `Base` and a `Text`; they
-  are decoded and validated now and acted on by a later change; until then
-  an operation with one blocks its source removal.
+  `2` (superseding input) carry a page version, a `Base` and a `Text`. Tine
+  writes neither. An operation with a `1` blocks its source removal; a `2` on
+  a source, which Tine wrote up to 0.10.0-beta.4, ends that source's removal.
 - An older reader decodes an extended body as an empty vector, rejects it and
   quarantines the file, so it never replays a paired source as a standalone
   deletion. A malformed paired vehicle is quarantined intact. An unreadable or
@@ -123,18 +123,16 @@ unresolved pairs.
 - A matching receiver another program wrote holds its pair until the host
   observes its own durable publication there, where the model would certify
   a durable outside write too: stricter, never weaker.
-- Newer text on a held source writes a superseding decision (choice 2,
-  with its version, base and text) before that text publishes; while draft
-  I/O is down or that write fails the save waits. A write whose outcome is
-  uncertain (not durable, maybe on disk) does not count: the retried save
-  writes the decision again until one is durable. During a settlement
-  rewrite the operation's pages belong to the rewrite, so that save waits
-  for its commit. With the receiver
-  certified, or the text equal to the preimage, the pair is disarmed; else it
-  is retained: the operation draft keeps the preimage, the removal stays
-  disarmed across relaunch, siblings continue, and the whole draft never
-  retires while the pair is retained.
+- Newer text on a held source is saved like any other text; nothing is
+  written before it. A later start reads the end of the removal off the
+  source's file, which is not the one the rename saw. (Until this change a
+  superseding decision, choice 2, had to be durable first, so the save waited
+  while draft I/O was down.) With the receiver certified, or the text equal
+  to the preimage, the pair is disarmed; else it is retained: the operation
+  draft keeps the preimage, the removal stays disarmed across relaunch,
+  siblings continue, and the whole draft never retires while the pair is
+  retained.
 - Not yet covered (follow-up): the window's restoration entry and the
   recovery panel for an occupied source, reviewed-text decisions and
-  superseding input on a receiver (both still block), and a rewrite into a
+  a choice `2` on a receiver (both still block), and a rewrite into a
   legacy single-page body when one pair remains.

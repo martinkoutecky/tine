@@ -1329,6 +1329,11 @@ impl Live {
         self._dir.path().join("app")
     }
 
+    /// Texts cannot be kept: a page deleted elsewhere is held in conflict.
+    fn cannot_keep(&self) {
+        fs::write(self.app().join("kept"), b"in the way").unwrap();
+    }
+
     /// Page draft vehicles in the binding's draft directory.
     fn drafts(&self) -> Vec<String> {
         let dir = self.app().join("drafts-v2").join("test-graph");
@@ -2938,9 +2943,12 @@ fn s9_draft_status_names_recovered_and_unsaved_pages() {
 /// unsaved input (an external editor's temp+rename, a sync pass mid-delivery)
 /// conflicts it; the file back with other bytes stays conflicted; back at
 /// the page's baseline the conflict lifts, and the held edit saves over it.
+/// This is so while the text cannot be kept; one that can be is
+/// (`newest::unsaved_text_of_a_page_deleted_while_tine_runs_is_a_kept_text`).
 #[test]
 fn i1c_a_removal_back_at_the_baseline_lifts_the_conflict_and_the_edit_saves() {
     let live = Live::new(&[("pages/a.md", "- one\n")]);
+    live.cannot_keep();
     let (key, page) = live.open("pages/a.md");
     live.faults(crate::page_host::io::Phase::PageTemp, 1000);
     let id = live.submit(&key, "- two\n", page.version, None).unwrap();

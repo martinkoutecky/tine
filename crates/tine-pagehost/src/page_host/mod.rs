@@ -10,7 +10,11 @@ pub use binding::{
     HostReadError, Opened, PageHost, PageMail, PageOperation, PublishedRevision, Reloaded,
     StopMode, StopState, Stopped, UnsavedPage,
 };
-pub use {io::DraftStatus, production::drafts_dir_empty};
+pub use {
+    io::DraftStatus,
+    kept::{kept_graphs, move_kept, KeptTexts},
+    production::drafts_dir_empty,
+};
 #[cfg(test)]
 mod command_tests;
 #[cfg(test)]
@@ -24,6 +28,7 @@ mod driver_tests;
 pub mod faults;
 mod holding;
 mod io;
+mod kept;
 mod logical;
 #[cfg(test)]
 mod m4_environment_tests;
@@ -33,6 +38,7 @@ mod model_entries;
 mod model_fs;
 #[cfg(test)]
 mod native_cost;
+mod newest;
 mod operations;
 mod order;
 mod production;
@@ -50,9 +56,7 @@ mod tests;
 #[cfg(test)]
 mod writer_census_tests;
 
-#[cfg(test)]
-use drafts::Dated;
-use drafts::{Record, Stage, Vehicle};
+use drafts::{Over, Record, Stage, Vehicle};
 #[cfg(test)]
 use holding::Logical;
 use io::{ErrorKind, HostIo, IoFailure, SourceWitness, Witness, WitnessStep};
@@ -554,6 +558,8 @@ struct Host<F: HostIo> {
     outbox: BTreeMap<PageKey, Mail>,
     subscriptions: BTreeSet<PageKey>,
     events: Vec<Event>,
+    /// Each page's window text among the kept texts (`newest.rs`).
+    aside: BTreeMap<PageKey, newest::Aside>,
     job: Option<SaveJob>,
     worker: Option<DraftWorker>,
     order: order::Order,
@@ -602,6 +608,7 @@ impl<F: HostIo> Host<F> {
             outbox: BTreeMap::new(),
             subscriptions: BTreeSet::new(),
             events: vec![],
+            aside: BTreeMap::new(),
             job: None,
             worker: None,
             order: Default::default(),
@@ -738,6 +745,7 @@ impl<F: HostIo> Host<F> {
             version: page.version,
             base: page.base.clone(),
             bytes: page.buf.clone(),
+            over: self.fs.over(key),
         }
     }
 
@@ -991,6 +999,7 @@ impl<F: HostIo> Host<F> {
             .expect("generation exhausted");
         self.outbox.clear();
         self.subscriptions.clear();
+        self.aside.clear();
         self.switch_abort();
         // Admitted requests, including the applying worker, retain custody.
     }
@@ -1097,6 +1106,7 @@ impl<F: HostIo> Host<F> {
         let key = &request.page;
         match &request.kind {
             RequestKind::Open => {
+                self.aside.remove(key);
                 if !self.pages.contains_key(key) {
                     if let Ok(bytes) = self.fs.read_page(key) {
                         self.version = self.next_version();
@@ -1106,6 +1116,7 @@ impl<F: HostIo> Host<F> {
                 self.answer(request, key, false);
             }
             RequestKind::Close => {
+                self.aside.remove(key);
                 self.close_clean(key);
             }
             RequestKind::Submit {
@@ -1118,6 +1129,16 @@ impl<F: HostIo> Host<F> {
                     self.finish_request(request);
                     return Disposition::Refused;
                 };
+                if let Some(kept) = self.set_aside(key, bytes, *version) {
+                    if kept {
+                        self.answer(request, key, false);
+                    } else {
+                        self.refused(request, key, Refusal::DraftFailed);
+                    }
+                    self.finish_request(request);
+                    return Disposition::Applied;
+                }
+                self.aside.remove(key);
                 let next = self.next_version();
                 if let Some(base) = resolve {
                     page.resolve(bytes.clone(), base.clone(), next);
@@ -1155,7 +1176,12 @@ impl<F: HostIo> Host<F> {
                 source.submit(source_text.clone(), *source_version, vs);
                 target.submit(receiver_text.clone(), *receiver_version, vd);
                 target.hold();
-                let record = self.record(receiver, &target);
+                let mut record = self.record(receiver, &target);
+                record.over = Over::Move {
+                    receiver: Box::new(record.over),
+                    source: key.clone(),
+                    left: source_text.as_deref().map_or([0; 32], drafts::text_id),
+                };
                 self.install_operation(
                     BTreeMap::from([(key.clone(), source), (receiver.clone(), target)]),
                     vec![record],
@@ -1364,31 +1390,7 @@ impl<F: HostIo> Host<F> {
         // page drafts still win. It runs the graph's launch directory pass
         // (`HostIo::graph_launch`), which also witnesses decided sources.
         let skipped = self.adopt_pairing(&scan);
-        let vehicles = logical::newest_vehicles(&scan);
-        self.with_locks(&keys, |host| {
-            for (key, record) in &scan.logical {
-                if skipped.contains(key) {
-                    continue;
-                }
-                host.storage_diag
-                    .drafts_recovered
-                    .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                host.version = host.next_version();
-                let base = host.recovered_base(key, record, &vehicles[key.as_str()]);
-                host.set_page(
-                    key,
-                    Some(Page {
-                        buf: record.bytes.clone(),
-                        base,
-                        version: host.version,
-                        typed: true,
-                        risk: true,
-                        conflict: false,
-                        obs: None,
-                    }),
-                );
-            }
-        });
+        self.with_locks(&keys, |host| host.recover(&scan, &skipped));
         self.install_recovered_gates();
         // Make every readable recovered entry durable before retirement.
         // This is essential for process-crash survivors not previously
@@ -1452,7 +1454,7 @@ impl<F: HostIo> Host<F> {
                 for record in records {
                     let copy = drafts::page_name(&record.page);
                     let task = Vehicle::write(copy.clone(), std::slice::from_ref(record));
-                    tasks.push_back(task.copied(name));
+                    tasks.push_back(task);
                     if record.wseq < logical[&record.page].wseq {
                         superseded.push(Vehicle::remove(copy));
                     }

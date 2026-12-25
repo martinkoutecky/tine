@@ -359,7 +359,12 @@ export type DisplayDraft = { sort?: Array<[Field, SortDir]>,
 group_by?: Field, columns?: Array<Field>, aggregates?: Array<[Field, AggFn]>, sample?: number, };
 export type DisplayKnownGraph = { path: string, name: string, display_path: string, };
 export type Disposition = "unspellable" | "normalizedKey";
-export type DraftStatus = { unavailable: string | null, unreadable: Array<string>, unsaved: Array<UnsavedPage>, };
+export type DraftStatus = { unavailable: string | null, unreadable: Array<string>, unsaved: Array<UnsavedPage>, 
+/**
+ * The pages (files in the graph) of the texts no page holds, kept to
+ * be offered: `page_kept` lists them.
+ */
+kept: Array<string>, };
 export type EditKind = "insert-blocks" | "save-block" | "move-blocks" | "delete-blocks" | "create-page" | "delete-page" | "rename-page" | "replace-page";
 export type EditorFocusEntry = "enter-split" | "other";
 export type EditorFocusGuard = "exit-guard" | "entry-guard" | "none";
@@ -839,6 +844,12 @@ error: string | null,
 seed: string | null, };
 export type JournalTitleFormatRefusal = "missing-year" | "short-year" | "missing-month-or-day" | "ambiguous-day";
 export type JournalTitleSetting = { journal_page_title_format: string, journal_title_format_refusal: JournalTitleFormatRefusal | null, journal_config_diagnostics: Array<string>, };
+export type KeptEntry = { id: string, page: string, text: string, };
+export type KeptTexts = { texts: Array<KeptEntry>, 
+/**
+ * Files of kept texts that could not be read.
+ */
+unreadable: Array<string>, };
 export type LastAttempt = { 
 /**
  * One `.gitignore` setup event, retained for this worker's lifetime so
@@ -972,7 +983,12 @@ observeError: boolean,
  * (the creating save's owner checks, §3.2, Q9): it failed creation, or appeared beside
  * it. Cleared once a later save publishes.
  */
-twin?: string | null, };
+twin?: string | null, 
+/**
+ * Text of the page went among the kept texts, as this entry: its file
+ * was deleted elsewhere, or it was typed on an older text.
+ */
+setAside?: string | null, };
 export type MailPage = { 
 /**
  * The host version of the buffer.
@@ -2478,6 +2494,7 @@ export interface Commands {
   page_drafts_retry: { args: Record<string, never>; result: void };
   page_icons: { args: { names: Array<string> }; result: { [key in string]: string } };
   page_inventory: { args: Record<string, never>; result: Served<PageInventoryWire> };
+  page_kept: { args: { throwAway?: KeptTexts | null }; result: KeptTexts };
   page_modified: { args: Record<string, never>; result: Served<Array<[string, number]>> };
   page_move: { args: { session: number; id: number; source: [string, PageInput, number]; receiver: [string, PageInput, number]; kinds: Array<EditKind> }; result: PageRefusal | null };
   page_open: { args: { session: number; pages: Array<OpenPage> }; result: Array<OpenReply> };
@@ -2732,6 +2749,7 @@ export abstract class NativePassThrough {
   pageDraftsRetry() { return this.call("page_drafts_retry"); }
   pageIcons(names: IpcPayload<"page_icons">["names"]) { return this.call("page_icons", { names }); }
   pageInventory() { return this.call("page_inventory"); }
+  pageKept(throwAway?: IpcPayload<"page_kept">["throwAway"]) { return this.call("page_kept", { throwAway }); }
   pageModified() { return this.call("page_modified"); }
   pageMove(session: IpcPayload<"page_move">["session"], id: IpcPayload<"page_move">["id"], source: IpcPayload<"page_move">["source"], receiver: IpcPayload<"page_move">["receiver"], kinds: IpcPayload<"page_move">["kinds"]) { return this.call("page_move", { session, id, source, receiver, kinds }); }
   pageOwed(session: IpcPayload<"page_owed">["session"], paths?: IpcPayload<"page_owed">["paths"]) { return this.call("page_owed", { session, paths }); }

@@ -234,6 +234,7 @@ fn launched_over_an_unsynced_copy() -> Live {
     } = Live::new(&[("pages/a.md", "- one\n")]);
     host.stop();
     let record = Record {
+        over: crate::page_host::production::over(&root.join("pages/a.md")),
         page: "pages/a.md".into(),
         wseq: 1,
         version: 1,

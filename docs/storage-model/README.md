@@ -209,6 +209,13 @@ move per operation and one local owner. The Lean
 composition properties. The historical s3.5 replay against `Storage35` uses
 the model and scenarios from revision `8f50fd330`.
 
+Two small models stand beside these and answer one question, which text of a page is the newest after a
+crash or an outside change (storage contract, "Which text of a page is the newest?"):
+`quint/newest-text.qnt` for one page and `quint/newest-text-pairs.qnt` for renames and block moves. Each
+has a constant `MUTANT` that switches one rule off. Run
+`npx quint run --invariant all_ --max-samples 20000 --max-steps 40 <file>`: with `MUTANT = "none"` the run
+finds nothing, and with each name listed at the constant it finds a violation.
+
 Every s3.x model behaves exactly like s2.1 on runs that use none of the page operations (checked by
 `cons.py` for each version, and proved in Lean for s3, s3.1, s3.3, s3.4 and s3.5). s3.3 adds to s3.2 and
 s3.4 adds to s3.3 without changing existing actions; s3.5 changes only the one guard above (checked: all 191

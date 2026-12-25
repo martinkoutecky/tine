@@ -547,19 +547,6 @@ impl PreparedWrite {
         mode: Mode,
         tag: TempTag,
     ) -> io::Result<Self> {
-        Self::prepare_dated(target, source, mode, tag, None)
-    }
-
-    /// [`Self::prepare`], the temp dated by `date` before its fsync: given
-    /// the modification time the file system gave it, the time it gets
-    /// instead, if any. A file system that takes no time keeps its own.
-    pub fn prepare_dated(
-        target: &Path,
-        source: Source<'_>,
-        mode: Mode,
-        tag: TempTag,
-        date: Option<&dyn Fn(SystemTime) -> Option<SystemTime>>,
-    ) -> io::Result<Self> {
         let options = temp_options(mode)?;
         let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
         let temporary = temp_path(target, seq, tag);
@@ -596,12 +583,6 @@ impl PreparedWrite {
             }
         };
         count_write(written);
-        if let Some(date) = date {
-            let own = file.metadata().and_then(|own| own.modified());
-            if let Some(date) = own.ok().and_then(date) {
-                let _ = file.set_modified(date);
-            }
-        }
         sync_file_handle(&file).map_err(at("fsync temporary file"))?;
         prepared.mine = file.metadata().ok();
         Ok(prepared)

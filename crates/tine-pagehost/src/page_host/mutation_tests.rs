@@ -40,6 +40,7 @@ fn draft_envelopes_reject_each_invalid_header_record_and_vehicle_name() {
         bytes.extend_from_slice(&Sha256::digest(&*bytes));
     }
     let record = Record {
+        over: drafts::Over::Unmarked,
         page: "a.md".into(),
         wseq: 1,
         version: 1,
@@ -59,12 +60,14 @@ fn draft_envelopes_reject_each_invalid_header_record_and_vehicle_name() {
     for records in [
         vec![],
         vec![Record {
+            over: drafts::Over::Unmarked,
             wseq: 0,
             ..record.clone()
         }],
         vec![
             record.clone(),
             Record {
+                over: drafts::Over::Unmarked,
                 wseq: 2,
                 ..record.clone()
             },
@@ -73,6 +76,7 @@ fn draft_envelopes_reject_each_invalid_header_record_and_vehicle_name() {
         assert!(drafts::decode(&drafts::encode(&records)).is_err());
     }
     let other = Record {
+        over: drafts::Over::Unmarked,
         page: "b.md".into(),
         wseq: 2,
         ..record.clone()
@@ -102,6 +106,7 @@ fn retirement_selects_only_older_single_page_vehicles_in_order() {
     let mut files = vec![];
     for seq in [3, 1, 2] {
         let record = Record {
+            over: drafts::Over::Unmarked,
             page: "a.md".into(),
             wseq: seq,
             version: seq,
@@ -133,6 +138,7 @@ fn draft_phase_failures_preserve_whether_the_file_step_completed() {
         for fault in [Fault::Before, Fault::After] {
             let mut fs = ModelFs::default();
             let record = Record {
+                over: drafts::Over::Unmarked,
                 page: "a.md".into(),
                 wseq: 1,
                 version: 1,
@@ -329,18 +335,15 @@ fn review_f7_missing_backend_refusal_guards_are_called_directly() {
     let mut h = host();
     h.stop();
     let record = Record {
+        over: drafts::Over::Unmarked,
         page: "unknown.md".into(),
         wseq: 1,
         version: 1,
         base: Base::Known(None),
         bytes: text("recover"),
     };
-    h.fs.draft_temp(
-        "p-unknown.draft",
-        &drafts::encode(&[record]),
-        &Dated::After(vec![]),
-    )
-    .unwrap();
+    h.fs.draft_temp("p-unknown.draft", &drafts::encode(&[record]))
+        .unwrap();
     h.fs.draft_rename("p-unknown.draft").unwrap();
     assert_eq!(h.launch(), Disposition::Refused);
     assert!(!h.alive);
@@ -1000,7 +1003,7 @@ fn ro3a_power_cut_loses_only_unflushed_external_trash_data() {
         if external {
             fs.external("a.md", text("A"), false);
         } else {
-            fs.page_temp("a.md", &text("A"), &[]).unwrap();
+            fs.page_temp("a.md", &text("A")).unwrap();
             fs.page_publish("a.md", None).unwrap();
             assert_eq!(fs.page_sync("a.md").unwrap(), Witness::Durable);
         }
@@ -1036,6 +1039,7 @@ fn ro3a_power_cut_loses_only_unflushed_external_trash_data() {
 #[test]
 fn an_uncommitted_settlement_rewrite_is_ignored_until_its_original_leaves() {
     let rec = |page: &str, wseq: u64, base: Option<&str>, bytes: Option<&str>| Record {
+        over: drafts::Over::Unmarked,
         page: page.into(),
         wseq,
         version: wseq,
@@ -1113,6 +1117,7 @@ fn a_settlement_rewrite_writes_the_operation_less_its_settled_pair() {
         let mut records = Vec::new();
         for i in 0..n {
             let source = |page: String| Record {
+                over: drafts::Over::Unmarked,
                 page,
                 wseq: 1,
                 version: 1,
@@ -1120,6 +1125,7 @@ fn a_settlement_rewrite_writes_the_operation_less_its_settled_pair() {
                 bytes: None,
             };
             let receiver = |page: String| Record {
+                over: drafts::Over::Unmarked,
                 page,
                 wseq: 1,
                 version: 1,
@@ -1130,6 +1136,7 @@ fn a_settlement_rewrite_writes_the_operation_less_its_settled_pair() {
             records.push(receiver(format!("dst-{i}.md")));
         }
         records.push(Record {
+            over: drafts::Over::Unmarked,
             page: "page-x.md".into(),
             wseq: 1,
             version: 1,
@@ -1139,6 +1146,6 @@ fn a_settlement_rewrite_writes_the_operation_less_its_settled_pair() {
         let pairs: Vec<_> = (0..n as u32).map(|i| (2 * i + 1, 2 * i)).collect();
         drafts::encode_operation(&records, &pairs).len()
     };
-    assert_eq!((operation(2), operation(1)), (6132, 4098));
-    assert_eq!((operation(5), operation(4)), (12234, 10200));
+    assert_eq!((operation(2), operation(1)), (6137, 4101));
+    assert_eq!((operation(5), operation(4)), (12245, 10209));
 }

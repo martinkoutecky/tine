@@ -256,6 +256,7 @@ fn production_draft_sync_moves_only_the_synced_entry() {
     let mut fs = production::ProductionIo::attach(&graph, &app, "g", &trash);
     for n in 0..20 {
         let record = drafts::Record {
+            over: drafts::Over::Unmarked,
             page: format!("p{n}.md"),
             wseq: n + 1,
             version: n + 1,
@@ -263,13 +264,13 @@ fn production_draft_sync_moves_only_the_synced_entry() {
             bytes: text("x"),
         };
         let name = drafts::page_name(&record.page);
-        fs.draft_temp(&name, &drafts::encode(&[record]), &Dated::After(vec![]))
-            .unwrap();
+        fs.draft_temp(&name, &drafts::encode(&[record])).unwrap();
         fs.draft_rename(&name).unwrap();
     }
     fs.draft_sync().unwrap();
     assert_eq!(fs.draft_changes().len(), 20);
     let record = drafts::Record {
+        over: drafts::Over::Unmarked,
         page: "new.md".into(),
         wseq: 99,
         version: 99,
@@ -277,12 +278,8 @@ fn production_draft_sync_moves_only_the_synced_entry() {
         bytes: text("y"),
     };
     let name = drafts::page_name("new.md");
-    fs.draft_temp(
-        &name,
-        &drafts::encode(std::slice::from_ref(&record)),
-        &Dated::After(vec![]),
-    )
-    .unwrap();
+    fs.draft_temp(&name, &drafts::encode(std::slice::from_ref(&record)))
+        .unwrap();
     fs.draft_rename(&name).unwrap();
     fs.draft_sync().unwrap();
     let changes = fs.draft_changes();

@@ -4,7 +4,7 @@
 //! The two physical censuses retain observed bytes and successful metadata
 //! witnesses, not logical drafts. Only drafts::scan selects logical records.
 //! Reconstruct this adapter after a process crash to enumerate actual survivors.
-use super::drafts::Dated;
+use super::drafts::Over;
 use super::driver::BindingIo;
 use super::io::{
     DraftStatus, ErrorKind, HostIo, IoFailure, IoResult, MoveResult, PagePublished, Phase,
@@ -24,15 +24,12 @@ enum Down {
     Unowned,
 }
 
-#[path = "production_dates.rs"]
-mod dates;
 #[path = "production_drafts.rs"]
 mod drafts_dir;
 #[path = "production_guard.rs"]
 mod guard;
 #[path = "production_read_back.rs"]
 mod read_back;
-use dates::{page_date, Date};
 pub use drafts_dir::drafts_dir_empty;
 use drafts_dir::list;
 use std::collections::BTreeMap;
@@ -72,6 +69,7 @@ pub(super) struct ProductionIo {
     pub(super) day_proposals: BTreeMap<String, DayProposal>,
     pub(super) bound: BoundDirectory,
     drafts: PathBuf,
+    pub(super) kept: super::kept::Kept,
     /// Each page's prepared file and the bytes it holds, which the
     /// publication read must find.
     page_temps: BTreeMap<String, (PreparedWrite, Text)>,
@@ -181,6 +179,7 @@ impl ProductionIo {
             creation_rules: BTreeMap::new(),
             day_proposals: BTreeMap::new(),
             bound,
+            kept: super::kept::Kept::beside(&drafts),
             drafts,
             page_temps: BTreeMap::new(),
             draft_temps: BTreeMap::new(),
@@ -416,11 +415,6 @@ impl ProductionIo {
             .unwrap_or_else(|| self.drafts.join(name))
     }
 
-    /// When a draft vehicle's records were made (`Dated`).
-    fn record_date(&self, name: &str) -> Option<SystemTime> {
-        fs::metadata(self.draft_path(name)).ok()?.modified().ok()
-    }
-
     /// The custody directory, created with the strict app-data recipe.
     fn custody(&self) -> io::Result<PathBuf> {
         let dir = self.drafts.join(CUSTODY);
@@ -644,15 +638,35 @@ type ChainSync = (Option<io::Result<DirectoryWitness>>, Option<u128>);
 /// A synced temporary file for `path`. The host's writes and syncs are
 /// counted where the transaction's are (`cost_counters`, I-25, Q-P2b-2), by
 /// the shared recipe itself.
-fn temp(path: &Path, bytes: &[u8], date: Date) -> io::Result<PreparedWrite> {
-    let given = |own| date.given(own);
-    PreparedWrite::prepare_dated(
+pub(super) fn temp(path: &Path, bytes: &[u8]) -> io::Result<PreparedWrite> {
+    PreparedWrite::prepare(
         path,
         tine_files::atomic_file::Source::Bytes(bytes),
         tine_files::atomic_file::Mode::Default,
         tine_files::atomic_file::TempTag::Replace,
-        date.is_set().then_some(&given as _),
     )
+}
+
+/// `HostIo::over` of the page file at `path`: what a file keeps over a restart
+/// of the machine for as long as nobody touches it. Its inode number is not
+/// one of them (FAT, FUSE). A system that cannot say when the file was put
+/// there gives no mark.
+pub(super) fn over(path: &Path) -> Over {
+    let (metadata, placed) = match tine_files::stamp::placed(path) {
+        Ok(looked) => looked,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Over::NoFile,
+        Err(_) => return Over::Unmarked,
+    };
+    let (Ok(modified), Some(placed)) = (metadata.modified(), placed) else {
+        return Over::Unmarked;
+    };
+    let nanos = |time: std::time::Duration| time.as_nanos() as i128;
+    let modified = modified.duration_since(SystemTime::UNIX_EPOCH);
+    Over::File {
+        modified: modified.map_or_else(|before| -nanos(before.duration()), nanos),
+        placed,
+        len: metadata.len(),
+    }
 }
 
 fn sync_failure(error: io::Error) -> IoFailure {
@@ -905,7 +919,7 @@ impl HostIo for ProductionIo {
         }
     }
 
-    fn page_temp(&mut self, page: &str, bytes: &Text, records: &[String]) -> IoResult<()> {
+    fn page_temp(&mut self, page: &str, bytes: &Text) -> IoResult<()> {
         self.before(super::io::Phase::PageTemp)?;
         self.creation_input(page, bytes);
         let target = self.page_path(page);
@@ -924,8 +938,7 @@ impl HostIo for ProductionIo {
                 Some(bytes),
             );
         }
-        let records = records.iter().map(|name| self.record_date(name));
-        let prepared = temp(&target, bytes, Date::After(records.max().flatten()));
+        let prepared = temp(&target, bytes);
         let prepared = prepared.map_err(failure)?;
         self.page_temps.insert(page.into(), (prepared, written));
         Ok(())
@@ -1216,7 +1229,7 @@ impl HostIo for ProductionIo {
             return Ok(());
         }
         let dir = self.custody().map_err(failure)?;
-        temp(&dir.join(name), bytes, Date::After(None))
+        temp(&dir.join(name), bytes)
             .and_then(|prepared| prepared.publish(true))
             .and_then(|()| {
                 #[cfg(feature = "test-faults")]
@@ -1283,22 +1296,36 @@ impl HostIo for ProductionIo {
         std::mem::take(&mut self.changes)
     }
 
-    fn saved_since(&self, page: &str, record: &str) -> bool {
-        let page = page_date(&self.page_path(page));
-        page.zip(self.record_date(record))
-            .is_some_and(|(page, record)| page > record)
+    fn over(&self, page: &str) -> Over {
+        // Another Tine may hold a newer text than its records: nothing a host
+        // without the folder's lock finds there is known to be the newest.
+        if matches!(self.down, Some(Down::Unowned)) {
+            return Over::Unmarked;
+        }
+        over(&self.page_path(page))
     }
 
-    fn draft_temp(&mut self, name: &str, bytes: &[u8], dated: &Dated) -> IoResult<()> {
+    fn keep(&mut self, from: Option<&str>, page: &str, text: &[u8]) -> Option<String> {
+        // The text can be the one a Tine that runs is about to save.
+        if matches!(self.down, Some(Down::Unowned)) {
+            return None;
+        }
+        let id = from.map_or_else(super::kept::Kept::stretch, str::to_owned);
+        let page = self.spellings.spelling(page);
+        self.kept.put(&id, &page, text).ok().map(|()| id)
+    }
+
+    fn keep_all(&mut self, texts: &[(super::PageKey, std::sync::Arc<[u8]>)]) -> bool {
+        if matches!(self.down, Some(Down::Unowned)) {
+            return false;
+        }
+        let texts = (texts.iter()).map(|(page, text)| (self.spellings.spelling(page), &**text));
+        self.kept.put_all(texts.collect()).is_ok()
+    }
+
+    fn draft_temp(&mut self, name: &str, bytes: &[u8]) -> IoResult<()> {
         self.draft_effect(Phase::DraftTemp, Some(name))?;
-        let date = match dated {
-            Dated::After(pages) => {
-                let pages = pages.iter().map(|page| page_date(&self.page_path(page)));
-                Date::After(pages.max().flatten())
-            }
-            Dated::As(vehicle) => Date::As(self.record_date(vehicle)),
-        };
-        let prepared = temp(&self.drafts.join(name), bytes, date).map_err(failure)?;
+        let prepared = temp(&self.drafts.join(name), bytes).map_err(failure)?;
         self.draft_temps.insert(name.into(), prepared);
         self.draft_payloads.insert(name.into(), bytes.to_vec());
         Ok(())
@@ -1425,6 +1452,7 @@ impl HostIo for ProductionIo {
             }),
             unreadable: self.untouchable.iter().cloned().collect(),
             unsaved: vec![],
+            kept: vec![],
         }
     }
 

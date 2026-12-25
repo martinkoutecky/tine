@@ -21,9 +21,10 @@ mod page_host;
 #[cfg(feature = "test-faults")]
 pub use page_host::faults as host_faults;
 pub use page_host::{
-    admits_version, drafts_dir_empty, Admission, ApplyRefusal, DiskToken, DraftOwnership,
-    DraftStatus, HostInputs, HostRead, HostReadError, Opened, PageHost, PageMail, PageOperation,
-    PublishedRevision, Reloaded, StopMode, StopState, Stopped, UnsavedPage,
+    admits_version, drafts_dir_empty, kept_graphs, move_kept, Admission, ApplyRefusal, DiskToken,
+    DraftOwnership, DraftStatus, HostInputs, HostRead, HostReadError, KeptTexts, Opened, PageHost,
+    PageMail, PageOperation, PublishedRevision, Reloaded, StopMode, StopState, Stopped,
+    UnsavedPage,
 };
 #[cfg(not(target_arch = "wasm32"))]
 mod restore;

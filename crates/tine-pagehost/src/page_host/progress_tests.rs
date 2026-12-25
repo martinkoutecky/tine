@@ -1063,14 +1063,12 @@ fn stale_same_bytes_draft_does_not_report_a_new_conflict_before_refresh() {
 }
 
 /// The newer text of a page whose record holds an older one is recorded
-/// before its save (`Progress::recordable`), except on a page without a file:
-/// its save runs first. A rename or a move already recorded its receiver, and
-/// the ordinary refresh renews that record.
+/// before its save (`Progress::recordable`), also on a page without a file.
 #[test]
-fn a_page_without_a_file_is_not_recorded_before_its_save() {
+fn a_page_without_a_file_is_recorded_before_its_save() {
     for (case, key, moved, recorded) in [
         ("has a file", "a.md", false, true),
-        ("new", "c.md", false, false),
+        ("new", "c.md", false, true),
         ("new, an operation's receiver", "c.md", true, true),
     ] {
         let mut p = timed();
@@ -2182,6 +2180,7 @@ fn a_draft_holds_its_page_only_when_bytes_base_and_version_all_match() {
         obs: None,
     };
     let record = |b: Text, base: Base, version: u64| Record {
+        over: drafts::Over::Unmarked,
         page: "a.md".into(),
         wseq: 1,
         version,

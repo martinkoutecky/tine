@@ -1,4 +1,5 @@
 document-review-unsaved = 检查未保存的内容
+document-text-set-aside = “{ $name }”已在别处更改或删除。您在上面输入的内容不在该页面上，已保留在“未保存的更改”中。
 
 document-create-unreadable = 无法创建“{ $name }”：{ $hasOwner ->
     [1] { $owner }

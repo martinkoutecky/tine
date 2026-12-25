@@ -6,6 +6,7 @@ import { loadSingle } from "./document/workingSet";
 import { setGraphMeta } from "./graphSession";
 import { submittedPages } from "./document/host/wiring.test.support";
 import { setToasts, toasts } from "./toasts";
+import { unsavedRecoveryOpen } from "./unsavedRecovery";
 import { renderEnglish, type UiText } from "./i18n";
 
 import type { DraftStatus } from "./interface/ipc.gen";
@@ -47,7 +48,7 @@ afterEach(() => { vi.restoreAllMocks(); resetStore(); setGraphMeta(null); setToa
 
 describe("crash-recovery status at graph open (STEP3 §9, B-Q1)", () => {
   it("unreadable crash-recovery files are named in a sticky error, and the graph still opens", async () => {
-    const result = await openGraph({ unavailable: null, unreadable: ["P.draft", "Q.draft"], unsaved: [] });
+    const result = await openGraph({ unavailable: null, unreadable: ["P.draft", "Q.draft"], unsaved: [], kept: [] });
     expect(result.kind).toBe("loaded");
     const [toast] = said("unreadable crash-recovery file");
     expect(toast).toMatchObject({ kind: "error", sticky: true,
@@ -56,7 +57,7 @@ describe("crash-recovery status at graph open (STEP3 §9, B-Q1)", () => {
 
   it("storage the host cannot use turns crash recovery off with a Retry; the graph opens and edits still save", async () => {
     const submit = vi.spyOn(backend(), "pageSubmit");
-    const result = await openGraph({ unavailable: "drafts directory: permission denied", unreadable: [], unsaved: [] });
+    const result = await openGraph({ unavailable: "drafts directory: permission denied", unreadable: [], unsaved: [], kept: [] });
     expect(result.kind).toBe("loaded");
     const [off] = said("Crash recovery is off");
     expect(off).toMatchObject({ kind: "error", sticky: true,
@@ -77,7 +78,7 @@ describe("crash-recovery status at graph open (STEP3 §9, B-Q1)", () => {
   });
 
   it("a Retry that still fails stays a sticky error and offers a restart on desktop", async () => {
-    await openGraph({ unavailable: "drafts directory: permission denied", unreadable: [], unsaved: [] });
+    await openGraph({ unavailable: "drafts directory: permission denied", unreadable: [], unsaved: [], kept: [] });
     vi.spyOn(backend(), "pageDraftsRetry").mockRejectedValue("still denied");
     said("Crash recovery is off")[0].action!.run();
     await vi.waitFor(() => expect(said("Crash recovery is still off")).toHaveLength(1));
@@ -87,7 +88,7 @@ describe("crash-recovery status at graph open (STEP3 §9, B-Q1)", () => {
   });
 
   it("pages launch recovered from crash-recovery copies are named in a sticky notice (STEP3 §9)", async () => {
-    await openGraph({ unavailable: null, unreadable: [], unsaved: [
+    await openGraph({ unavailable: null, unreadable: [], kept: [], unsaved: [
       { key: "pages/P.md", path: "pages/P.md", recovered: true, conflict: false, failing: false },
       { key: "pages/Q.md", path: "pages/Q.md", recovered: true, conflict: false, failing: false },
     ] });
@@ -97,7 +98,7 @@ describe("crash-recovery status at graph open (STEP3 §9, B-Q1)", () => {
   });
 
   it("a recovered page that waits for a choice is not said to be saving", async () => {
-    await openGraph({ unavailable: null, unreadable: [], unsaved: [
+    await openGraph({ unavailable: null, unreadable: [], kept: [], unsaved: [
       { key: "pages/P.md", path: "pages/P.md", recovered: true, conflict: true, failing: false },
     ] });
     expect(said("Tine is saving them")).toEqual([]);
@@ -105,7 +106,7 @@ describe("crash-recovery status at graph open (STEP3 §9, B-Q1)", () => {
   });
 
   it("pages a kept host still holds are named with why, as an error when one needs the user (B-QA)", async () => {
-    await openGraph({ unavailable: null, unreadable: [], unsaved: [
+    await openGraph({ unavailable: null, unreadable: [], kept: [], unsaved: [
       { key: "pages/P.md", path: "pages/P.md", recovered: false, conflict: true, failing: false },
       { key: "pages/Q.md", path: "pages/Q.md", recovered: false, conflict: false, failing: true },
       { key: "pages/R.md", path: "pages/R.md", recovered: false, conflict: false, failing: false },
@@ -115,8 +116,16 @@ describe("crash-recovery status at graph open (STEP3 §9, B-Q1)", () => {
         + "pages/P.md (changed on disk; open it to choose), pages/Q.md (saving fails), pages/R.md." })]);
   });
 
+  it("texts that are on no page are named, with the way to them", async () => {
+    await openGraph({ unavailable: null, unreadable: [], kept: ["pages/P.md", "pages/P.md"], unsaved: [] });
+    const [toast] = said("on no page");
+    expect(toast).toMatchObject({ kind: "info", sticky: true, message: "2 texts you typed are on no page and are kept: pages/P.md." });
+    toast.action!.run();
+    expect(unsavedRecoveryOpen()).toBe(true);
+  });
+
   it("a usable draft store says nothing", async () => {
-    await openGraph({ unavailable: null, unreadable: [], unsaved: [] });
+    await openGraph({ unavailable: null, unreadable: [], unsaved: [], kept: [] });
     expect(errors()).toEqual([]);
   });
 

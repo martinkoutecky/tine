@@ -2140,14 +2140,14 @@ fn new_graph_directory_retry_keeps_the_missing_ancestor_sync_obligation() {
     assert!(f
         .host
         .fs
-        .page_temp(page, &Some(Arc::from(b"draft".as_slice())), &[])
+        .page_temp(page, &Some(Arc::from(b"draft".as_slice())))
         .is_err());
     assert!(parent.exists());
     #[cfg(feature = "test-faults")]
     tine_files::directory_durability::take_synced_directories();
     f.host
         .fs
-        .page_temp(page, &Some(Arc::from(b"draft".as_slice())), &[])
+        .page_temp(page, &Some(Arc::from(b"draft".as_slice())))
         .unwrap();
     #[cfg(feature = "test-faults")]
     assert_eq!(
@@ -2204,6 +2204,7 @@ fn semantic_rename_preserves_unrelated_prose_title_aliases_and_org_literals() {
 
 fn record(wseq: u64, bytes: &str) -> Record {
     Record {
+        over: drafts::Over::Unmarked,
         page: "a.md".into(),
         wseq,
         version: wseq,
@@ -2334,7 +2335,11 @@ fn process_restart_selects_newest_draft_preserves_corruption_and_ignores_v1() {
     fs::create_dir_all(v1.parent().unwrap()).unwrap();
     fs::write(&v1, b"untouched-v1").unwrap();
     for (seq, bytes) in [(1, "older"), (2, "newest")] {
-        let mut vehicle = Vehicle::write(drafts::page_name("a.md"), &[record(seq, bytes)]);
+        let record = Record {
+            over: f.host.fs.over("a.md"),
+            ..record(seq, bytes)
+        };
+        let mut vehicle = Vehicle::write(drafts::page_name("a.md"), &[record]);
         for _ in 0..3 {
             vehicle.advance(&mut f.host.fs);
         }
@@ -2367,7 +2372,8 @@ fn process_restart_selects_newest_draft_preserves_corruption_and_ignores_v1() {
 }
 
 /// The unpaired operation (no move, the legacy body) is exploded at
-/// launch into page drafts, every record kept.
+/// launch into page drafts, every record kept. The page that has no file
+/// does not appear by itself: its text is a kept text.
 #[test]
 fn real_operation_install_explosion_and_restart_keep_all_records() {
     let mut f = Fixture::new();
@@ -2387,7 +2393,10 @@ fn real_operation_install_explosion_and_restart_keep_all_records() {
     }
     assert_eq!(f.host.start_save("c.md"), Disposition::Waiting);
     f.restart(); // durable-but-unapplied op recovered from real files
-    assert_eq!(f.host.pages["c.md"].buf.as_deref(), Some(b"A".as_slice()));
+    assert!(!f.host.pages.contains_key("c.md"));
+    let kept = f.host.fs.kept.list().texts;
+    assert_eq!(kept.len(), 1);
+    assert_eq!((&*kept[0].page, &kept[0].text[..]), ("c.md", &b"A"[..]));
     assert_eq!(f.host.pages["a.md"].buf, None);
     assert_eq!(
         f.host.pages["b.md"].buf.as_deref(),
@@ -2396,8 +2405,7 @@ fn real_operation_install_explosion_and_restart_keep_all_records() {
     let files = f.host.fs.draft_files(true);
     assert_eq!(files.len(), 3);
     assert!(files.iter().all(|(name, _)| name.starts_with("p-")));
-    assert_eq!(f.save("c.md"), Outcome::Published);
-    assert_eq!(fs::read(f.graph.join("c.md")).unwrap(), b"A");
+    assert!(!f.graph.join("c.md").exists());
 }
 
 /// The paired case: a rename's operation draft is immutable, so launch
@@ -2866,7 +2874,11 @@ fn draft_dir(f: &Fixture) -> BTreeMap<String, Vec<u8>> {
 /// Durable page vehicles for a.md, one per (wseq, bytes).
 fn vehicles(f: &mut Fixture, records: &[(u64, &str)]) {
     for &(seq, bytes) in records {
-        let mut vehicle = Vehicle::write(drafts::page_name("a.md"), &[record(seq, bytes)]);
+        let record = Record {
+            over: f.host.fs.over("a.md"),
+            ..record(seq, bytes)
+        };
+        let mut vehicle = Vehicle::write(drafts::page_name("a.md"), &[record]);
         for _ in 0..3 {
             vehicle.advance(&mut f.host.fs);
         }
@@ -3100,7 +3112,10 @@ fn review_p1_m2_an_operation_vehicle_keeps_each_page_it_names_as_debt() {
     let mut b = record(2, "b recovered");
     b.page = "b.md".into();
     b.base = Base::Known(Some(Arc::from(b"B".as_slice())));
-    let mut vehicle = Vehicle::write(drafts::op_name(), &[record(1, "a recovered"), b]);
+    b.over = f.host.fs.over("b.md");
+    let mut a = record(1, "a recovered");
+    a.over = f.host.fs.over("a.md");
+    let mut vehicle = Vehicle::write(drafts::op_name(), &[a, b]);
     for _ in 0..3 {
         vehicle.advance(&mut f.host.fs);
     }

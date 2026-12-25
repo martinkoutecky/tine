@@ -202,7 +202,7 @@ pub(super) fn saved(host: &mut Host<ModelFs>, key: &str) {
         let epoch = host.fs.epochs.get(key).copied().unwrap_or(0);
         host.advance_save_at(epoch);
     }
-    assert!(host.pages[key].clean());
+    assert!(host.pages[key].clean(), "{key}: {:?}", host.pages[key]);
 }
 
 pub(super) fn restart(host: &mut Host<ModelFs>, power: bool, keep_drafts: bool) {
@@ -443,6 +443,7 @@ fn post_unlink_sync_failure_retries_sync_only_for_cleanup_retirement_and_removal
     for cleanup in [false, true] {
         let mut fs = ModelFs::default();
         let record = Record {
+            over: drafts::Over::Unmarked,
             page: "a.md".into(),
             wseq: 1,
             version: 1,
@@ -770,6 +771,7 @@ fn launch_seeds_all_readable_versions_and_canonical_unknown_base() {
     let mut h = host();
     let records = [
         Record {
+            over: drafts::Over::Unmarked,
             page: "a.md".into(),
             wseq: 10,
             version: 80,
@@ -777,6 +779,7 @@ fn launch_seeds_all_readable_versions_and_canonical_unknown_base() {
             bytes: text("mine"),
         },
         Record {
+            over: drafts::Over::Unmarked,
             page: "c.md".into(),
             wseq: 11,
             version: 50,
@@ -785,8 +788,7 @@ fn launch_seeds_all_readable_versions_and_canonical_unknown_base() {
         },
     ];
     let name = drafts::op_name();
-    h.fs.draft_temp(&name, &drafts::encode(&records), &Dated::After(vec![]))
-        .unwrap();
+    h.fs.draft_temp(&name, &drafts::encode(&records)).unwrap();
     h.fs.draft_rename(&name).unwrap();
     restart(&mut h, false, false);
     assert_eq!(h.pages["a.md"].version, 81);
@@ -809,6 +811,7 @@ fn launch_seeds_all_readable_versions_and_canonical_unknown_base() {
 fn launch_takes_its_locks_before_quarantining_an_unreadable_vehicle() {
     let mut h = host();
     let record = Record {
+        over: drafts::Over::Unmarked,
         page: "a.md".into(),
         wseq: 1,
         version: 1,
@@ -816,8 +819,7 @@ fn launch_takes_its_locks_before_quarantining_an_unreadable_vehicle() {
         bytes: text("one"),
     };
     let name = drafts::page_name("a.md");
-    h.fs.draft_temp(&name, &drafts::encode(&[record]), &Dated::After(vec![]))
-        .unwrap();
+    h.fs.draft_temp(&name, &drafts::encode(&[record])).unwrap();
     h.fs.draft_rename(&name).unwrap();
     h.fs.files.insert(
         "draft/p-corrupt.draft".into(),
@@ -849,6 +851,7 @@ fn m2_an_unsynced_launch_retires_nothing_until_a_retry_syncs_the_census() {
     let mut names = vec![];
     for (wseq, bytes) in [(1, "older"), (2, "newest")] {
         let record = Record {
+            over: drafts::Over::Unmarked,
             page: "a.md".into(),
             wseq,
             version: wseq,
@@ -856,8 +859,7 @@ fn m2_an_unsynced_launch_retires_nothing_until_a_retry_syncs_the_census() {
             bytes: text(bytes),
         };
         let name = drafts::page_name("a.md");
-        h.fs.draft_temp(&name, &drafts::encode(&[record]), &Dated::After(vec![]))
-            .unwrap();
+        h.fs.draft_temp(&name, &drafts::encode(&[record])).unwrap();
         h.fs.draft_rename(&name).unwrap();
         names.push(name);
     }
@@ -873,10 +875,7 @@ fn m2_an_unsynced_launch_retires_nothing_until_a_retry_syncs_the_census() {
     assert!(h.fs.draft_files(true).is_empty());
     let files = h.fs.files.clone();
     assert!(h.fs.draft_unlink(&names[0]).is_err());
-    assert!(h
-        .fs
-        .draft_temp("p-new.draft", b"x", &Dated::After(vec![]))
-        .is_err());
+    assert!(h.fs.draft_temp("p-new.draft", b"x").is_err());
     assert_eq!(h.fs.files, files);
     assert_eq!(h.drafts_retry(), Ok(Disposition::Pending));
     while h.worker.is_some() {
@@ -892,6 +891,7 @@ fn m2_an_unsynced_launch_retires_nothing_until_a_retry_syncs_the_census() {
 fn unreadable_files_are_preserved_and_equal_wseq_disagreement_is_quarantined() {
     let mut h = host();
     let one = Record {
+        over: drafts::Over::Unmarked,
         page: "a.md".into(),
         wseq: 1,
         version: 1,
@@ -902,8 +902,7 @@ fn unreadable_files_are_preserved_and_equal_wseq_disagreement_is_quarantined() {
     two.bytes = text("two");
     for records in [vec![one], vec![two]] {
         let name = drafts::page_name("a.md");
-        h.fs.draft_temp(&name, &drafts::encode(&records), &Dated::After(vec![]))
-            .unwrap();
+        h.fs.draft_temp(&name, &drafts::encode(&records)).unwrap();
         h.fs.draft_rename(&name).unwrap();
     }
     h.fs.files.insert(
@@ -1376,7 +1375,7 @@ fn host_and_oracle_stay_private_one_path_starts_a_host_and_runtime_has_no_filesy
         assert!(
             runtime_file
                 || file == "production.rs"
-                || file == "production_dates.rs"
+                || file == "kept.rs"
                 || file == "production_drafts.rs"
                 || file == "production_read_back.rs"
                 || test_only.contains(file),
@@ -1624,9 +1623,10 @@ fn a_paired_removal_copies_nothing_and_keeps_the_sibling_after_crash() {
             );
             h.receive("a.md");
             // Use Disk on the source decided its pair (`sourceDisk`, model
-            // `decideDisk`): a's removal is no longer owed, and its pair's
-            // records still stay with the pair.
-            assert!(!h.op_waits("a.md"), "the source's choice decided the pair");
+            // `decideDisk`): a's removal is no longer owed, but its records
+            // stay with b's, the only copy of text b's file does not have.
+            assert!(!h.order.holds(&h.live_op("a.md").unwrap()));
+            assert!(h.op_waits("a.md"), "b is asked about");
             let before = h.fs.draft_files(true);
             assert_eq!(h.begin_draft_retiring("a.md"), Disposition::Waiting);
             assert!(h.worker.is_none(), "no copy, no absorb");

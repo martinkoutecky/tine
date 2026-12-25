@@ -847,16 +847,13 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
 
     /// Whether `key`'s unsaved text can be recorded before its save: never
     /// in a stop (which saves first), and not while records cannot be
-    /// written. The save does not wait for a record that cannot be made. A
-    /// page without a file has none: left behind, it would bring the page
-    /// back after another device deleted it.
+    /// written. The save does not wait for a record that cannot be made.
     fn recordable(&self, key: &str) -> bool {
         let host = &self.host;
         self.stopping.is_none()
             && host.worker.is_none()
             && self.saves.contains(key)
             && host.pages[key].buf.is_some()
-            && host.pages[key].base != Base::Known(None)
             && !host.busy(key)
             && !host.order.gated(key)
             && !self.draft_error_names(key)
@@ -1005,7 +1002,7 @@ impl Reference {
                 .collect();
             let owed = versions
                 .iter()
-                .filter(|(key, version)| logical::owes(host.pages.get(*key), **version))
+                .filter(|(key, version)| host.owes(name, key, **version))
                 .map(|(key, _)| key.clone())
                 .collect();
             live_ops.insert(name.clone(), LiveOp { versions, owed });

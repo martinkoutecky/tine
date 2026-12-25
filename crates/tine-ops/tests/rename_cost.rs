@@ -186,7 +186,8 @@ fn rename_unit_cost_is_the_same_full_payload_on_one_and_sixty_blocks() {
     // The paired operation draft adds 5 bytes to each (escape, tag, pair
     // count, two indexes): 300/4,137 before. The 60-block source case grows
     // with its payload in the source base, the receiver draft and the page.
-    for (source_blocks, blocks, bytes) in [(1, 1, 320), (1, 60, 4157), (60, 1, 1915)] {
+    // The marks of the files its records were made over add 41 or 42.
+    for (source_blocks, blocks, bytes) in [(1, 1, 361), (1, 60, 4199), (60, 1, 1957)] {
         let root = tempfile::tempdir().unwrap();
         fs::create_dir(root.path().join("pages")).unwrap();
         fs::write(
@@ -237,7 +238,7 @@ fn rename_unit_cost_is_the_same_full_payload_on_one_and_sixty_blocks() {
         );
         // The documented unit-cost values are pinned to this actual write path.
         let contract = include_str!("../../../docs/storage-contract.md");
-        assert!(contract.contains("320/4,157 bytes"));
+        assert!(contract.contains("361/4,199 bytes"));
         store.close();
     }
 }

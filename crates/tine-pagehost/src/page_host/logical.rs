@@ -2,33 +2,13 @@
 //! (M4), split from `mod.rs` along that seam.
 use super::*;
 
-/// The vehicles holding each page's newest record, by one pass.
-pub(super) fn newest_vehicles(scan: &drafts::Scan) -> BTreeMap<&str, Vec<&str>> {
-    let mut vehicles: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
-    for (name, records) in &scan.files {
-        for record in records {
-            if scan.logical[&record.page].wseq == record.wseq {
-                vehicles.entry(&record.page).or_default().push(name);
-            }
-        }
-    }
-    vehicles
-}
-
-/// RENAME-COST L1: whether a page held as `page` still owes the publication
-/// of an operation record at `version`.
-pub(super) fn owes(page: Option<&Page>, version: u64) -> bool {
-    page.is_some_and(|p| p.risk && !p.conflict && p.version == version)
-}
-
 /// RENAME-COST L1: a durable operation vehicle retires whole once none of
 /// its pages still owes the publication of its record.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct LiveOp {
     /// Each page the vehicle names, at its record's version.
     pub(super) versions: BTreeMap<PageKey, u64>,
-    /// Pages held at risk, without a conflict, at their record's version:
-    /// the operation's saves still to publish.
+    /// The pages the vehicle still waits for (`Host::owes`).
     pub(super) owed: BTreeSet<PageKey>,
 }
 
@@ -57,6 +37,10 @@ pub(super) struct TestKnobs {
     /// `delete_loaded`: the s2 model's `opDelete`, which refuses a page the
     /// host does not hold instead of loading it.
     pub(super) loaded_deletes: bool,
+    /// The s2 model has no kept texts: a stale submit replaces a held text
+    /// (`set_aside`), and a page deleted elsewhere is in conflict
+    /// (`deleted_elsewhere`). `newest-text.qnt` has both.
+    pub(super) no_kept_texts: bool,
     /// `advance_save_at`: the path's external-write epoch the model's
     /// conformance promise reads from `Published` (a ghost; production has
     /// none).
@@ -64,6 +48,21 @@ pub(super) struct TestKnobs {
 }
 
 impl<F: HostIo> Host<F> {
+    /// RENAME-COST L1: whether operation vehicle `name` waits for `key`,
+    /// whose record it holds at `version`: the page is held at risk at that
+    /// version, without a conflict. The records of a paired operation leave
+    /// only together, so it also waits while its record is the only one of
+    /// text the file does not have: in a conflict, and until a newer record.
+    pub(super) fn owes(&self, name: &str, key: &str, version: u64) -> bool {
+        let Some(page) = self.pages.get(key).filter(|p| p.risk) else {
+            return false;
+        };
+        if self.order.paired(name).is_some() {
+            return (self.durable.get(key)).is_some_and(|r| r.version == version);
+        }
+        !page.conflict && page.version == version
+    }
+
     /// A window Submit's page (PERF-FIXES D1): the window already waited for
     /// the end of the typing burst (400 ms, 1 s at most), so its save skips
     /// the host's edit debounce. One owner of "when to save" per edit kind.
@@ -137,6 +136,13 @@ impl<F: HostIo> Host<F> {
             self.reindex(&page);
         }
         self.index_op(&name);
+        // A paired operation stops waiting for a page with a newer record.
+        let old = old.into_iter().flatten().map(|record| record.page);
+        let new = self.drafts.get(&name).into_iter().flatten();
+        let pages: BTreeSet<PageKey> = old.chain(new.map(|r| r.page.clone())).collect();
+        for page in pages {
+            self.reindex_owed(&page);
+        }
     }
 
     /// RENAME-COST L1: recompute operation vehicle `name`'s entry in
@@ -164,7 +170,7 @@ impl<F: HostIo> Host<F> {
             .collect();
         let owed = versions
             .iter()
-            .filter(|(key, version)| owes(self.pages.get(*key), **version))
+            .filter(|(key, version)| self.owes(name, key, **version))
             .map(|(key, _)| key.clone())
             .collect();
         self.live_ops.insert(name.into(), LiveOp { versions, owed });
@@ -217,11 +223,13 @@ impl<F: HostIo> Host<F> {
         let ops: Vec<String> = ops.filter(|n| n.starts_with("op-")).cloned().collect();
         for name in ops {
             let holds = self.order.holds(&name);
+            let version = self.live_ops.get(&name).map(|op| op.versions[key]);
+            let owes = version.is_some_and(|version| self.owes(&name, key, version));
             let Some(op) = self.live_ops.get_mut(&name) else {
                 continue;
             };
             let idle = op.owed.is_empty();
-            if owes(self.pages.get(key), op.versions[key]) {
+            if owes {
                 op.owed.insert(key.into());
             } else {
                 op.owed.remove(key);
@@ -360,9 +368,6 @@ impl<F: HostIo> Host<F> {
         }
     }
 
-    /// Launch: adopt every readable paired operation into `Order` with its
-    /// decisions. Returns the keys whose logical record is a cancelled
-    /// pair's operation record (not recovered).
     /// Launch, right after its draft sync. A failed sync takes draft I/O
     /// down, and a down draft store pauses paired recovery: no source removal
     /// until a launch can make the pairing durable again. Then each displaced
@@ -387,41 +392,9 @@ impl<F: HostIo> Host<F> {
         self.fs.launch_displaced(&recovered);
     }
 
-    /// The base launch recovers `key`'s `record` (held by `vehicles`) on. A
-    /// page whose file holds the record's base may hold it because the
-    /// record's text was never saved, which saves it now without a question,
-    /// or because the base was saved again later: then it is unknown, so the
-    /// record's text is offered as a conflict and never replaces the file by
-    /// itself. The page's file is read only when it is the later one.
-    pub(super) fn recovered_base(&mut self, key: &str, record: &Record, vehicles: &[&str]) -> Base {
-        // Identical copies: the oldest tells when the record was made.
-        if !(vehicles.iter()).any(|name| self.fs.saved_since(key, name)) {
-            return record.base.clone();
-        }
-        match self.fs.read_page(key) {
-            Ok(disk) if disk == record.bytes || record.base != Base::Known(disk.clone()) => {
-                record.base.clone()
-            }
-            _ => Base::Unknown,
-        }
-    }
-
-    /// Every vehicle that may still hold a record of `key` at the next start,
-    /// also one whose write or census is not durable: a save of `key` is
-    /// dated after them.
-    pub(super) fn records_of(&self, key: &str) -> Vec<String> {
-        let mut names: Vec<String> = (self.vehicles_of.get(key).into_iter().flatten())
-            .cloned()
-            .collect();
-        let worker = self.worker.as_ref().filter(|w| w.pages.contains(key));
-        names.extend(worker.map(|w| w.task.name.clone()));
-        if self.vehicle_debt.contains(key) {
-            // Draft I/O is down: no index of what launch read.
-            names.extend(self.fs.draft_files(false).into_iter().map(|(name, _)| name));
-        }
-        names
-    }
-
+    /// Launch: adopt every readable paired operation into `Order` with its
+    /// decisions. Returns the keys whose logical record is a cancelled
+    /// pair's operation record (not recovered).
     pub(super) fn adopt_pairing(&mut self, scan: &drafts::Scan) -> BTreeSet<PageKey> {
         let mut skipped = BTreeSet::new();
         for (name, pairs) in &scan.pairs {
@@ -432,8 +405,8 @@ impl<F: HostIo> Host<F> {
             self.order
                 .adopt(name.clone(), order::PairedOp::new(id, records, pairs));
         }
-        // A receiver's decision outranks its source's own Use Disk and its
-        // superseding input.
+        // A receiver's decision outranks its source's own Use Disk and a
+        // lapsed removal.
         for (decision, d) in &scan.decisions {
             let name = drafts::op_vehicle(&d.op);
             if d.choice == drafts::Choice::TakeDisk {
@@ -442,11 +415,15 @@ impl<F: HostIo> Host<F> {
             }
         }
         for (decision, d) in &scan.decisions {
+            // An older Tine wrote it before it saved newer text to the old page.
             if d.choice.superseding() {
                 let name = drafts::op_vehicle(&d.op);
                 self.order
-                    .decide_superseded(&name, d.member, (decision.clone(), d.clone()), true);
+                    .lapse(&name, d.member, Some((decision.clone(), d.clone())));
             }
+        }
+        for (name, member) in self.lapsed(scan) {
+            self.order.lapse(&name, member, None);
         }
         // Where each decided pair's original text stands now: one read of
         // each endpoint, for decided pairs only (none on a clean launch).
@@ -474,13 +451,17 @@ impl<F: HostIo> Host<F> {
         // and its operation draft keeps the source's admitted text.
         let fs = &mut self.fs;
         (self.order).decided_phases(&reads, |pair, source, receiver| {
-            let witness = || {
-                (witnessed.get(&pair.source).copied())
+            let witness = |page: &str| {
+                (witnessed.get(page).copied())
                     .unwrap_or(SourceWitness::Failed(WitnessStep::Changed))
             };
+            // The old page of a lapsed removal has newer text: the new page
+            // alone can hold what the rename moved.
+            let moved = pair.choice == order::PairChoice::Lapsed
+                && Self::source_original(&pair.image, receiver, || witness(&pair.receiver)).holds();
             (
-                Self::source_original(&pair.preimage, source, witness),
-                Self::receiver_certified(fs, &pair.receiver, receiver, &pair.image),
+                Self::source_original(&pair.preimage, source, || witness(&pair.source)),
+                moved || Self::receiver_certified(fs, &pair.receiver, receiver, &pair.image),
             )
         });
         for (decision, name) in &scan.blocking {
@@ -502,7 +483,7 @@ impl<F: HostIo> Host<F> {
             for pair in &op.pairs {
                 let keys = match pair.choice {
                     order::PairChoice::None => vec![],
-                    order::PairChoice::SourceDisk | order::PairChoice::Superseded => {
+                    order::PairChoice::SourceDisk | order::PairChoice::Lapsed => {
                         vec![&pair.source]
                     }
                     order::PairChoice::ReceiverDisk => vec![&pair.receiver, &pair.source],

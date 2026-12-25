@@ -48,7 +48,7 @@ export function UnsavedRecovery(): JSX.Element {
 }
 
 function RecoveryPanel(): JSX.Element {
-  const [report, setReport] = createSignal<UnsavedReport>({ complete: true, entries: [], loadedPages: [] });
+  const [report, setReport] = createSignal<UnsavedReport>({ complete: true, entries: [], loadedPages: [], kept: [], keptUnreadable: [] });
   const [looking, setLooking] = createSignal(true);
   const [busy, setBusy] = createSignal(false);
   const [message, setMessage] = createSignal("");
@@ -78,6 +78,11 @@ function RecoveryPanel(): JSX.Element {
     }
   };
   const pages = () => report().entries;
+  const throwAway = async (kept: UnsavedReport["kept"][number]) => {
+    const gone = await kept.throwAway().catch(() => false);
+    setMessage(gone ? "" : t("unsaved-recovery-not-thrown-away"));
+    await refresh();
+  };
   return <div class="modal-overlay">
     <div ref={root} tabIndex={-1} class="unsaved-recovery-panel" role="dialog" aria-modal="true" aria-label={t("unsaved-recovery-unsaved-changes")}>
       <h2>{t("unsaved-recovery-unsaved-changes")}</h2>
@@ -88,7 +93,7 @@ function RecoveryPanel(): JSX.Element {
         cancel={<button class="settings-btn" type="button" onClick={closeUnsavedRecovery}>{t("unsaved-recovery-keep-working")}</button>}
         primary={<button class="settings-btn" type="button" disabled={busy()} onClick={() => void retry()}>{busy() ? t("unsaved-recovery-saving") : t("unsaved-recovery-retry-saving")}</button>} />
       <p role="status">{message()}</p>
-      <Show when={!looking() && report().complete && pages().length === 0}><p>{t("unsaved-recovery-no-pending-page-drafts-if-closing-still-fails")}</p></Show>
+      <Show when={!looking() && report().complete && pages().length === 0 && report().kept.length === 0}><p>{t("unsaved-recovery-no-pending-page-drafts-if-closing-still-fails")}</p></Show>
       <For each={pages()}>{(entry) => <section class="unsaved-recovery-entry">
         <h3>{entry.name} — {t("unsaved-recovery-state", { state: entry.state })}</h3>
         <button class="settings-btn" type="button" onClick={() => {
@@ -100,6 +105,17 @@ function RecoveryPanel(): JSX.Element {
           <RecoveryDraft page={entry.page} refused={entry.refused} />
         </Show>
       </section>}</For>
+      <Show when={report().kept.length > 0}>
+        <h3>{t("unsaved-recovery-kept-texts")}</h3>
+        <For each={report().kept}>{(kept) => <section class="unsaved-recovery-entry">
+          <h4>{kept.page}</h4>
+          <button class="settings-btn" type="button" onClick={() => void throwAway(kept)}>{t("unsaved-recovery-throw-away")}</button>
+          <RecoveryDraft page={null} refused={[kept.text]} />
+        </section>}</For>
+      </Show>
+      <Show when={report().keptUnreadable.length > 0}>
+        <p role="alert">{t("unsaved-recovery-kept-unreadable", { files: report().keptUnreadable.join(", ") })}</p>
+      </Show>
       <Show when={!report().complete && report().loadedPages.length > 0}>
         <h3>{t("unsaved-recovery-loaded-fallback")}</h3>
         <For each={report().loadedPages}>{(loaded) => <section class="unsaved-recovery-entry">

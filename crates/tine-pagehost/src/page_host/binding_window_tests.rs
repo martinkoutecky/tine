@@ -163,6 +163,17 @@ fn command(
         *subscription = Some(run.store.subscribe());
         return image(&run.store);
     }
+    // A start after a really killed process: `pages/Foo.md` holds an older
+    // text than its recovery record, and cannot be saved yet.
+    if op == "recovered" {
+        if let Some(old) = live.take() {
+            old.host.stop();
+        }
+        *live = Some(super::order::recovered());
+        let run = live.as_ref().unwrap();
+        *subscription = Some(run.store.subscribe());
+        return image(&run.store);
+    }
     if op == "oracle" {
         *oracle = oracle
             .next(
@@ -246,6 +257,15 @@ fn command(
             .into_iter()
             .map(|(key, version)| json!({"key":key,"version":version}))
             .collect::<Vec<_>>())),
+        "unsaved" => json!(run.host.unsaved(session, Duration::from_secs(5))),
+        "kept" => json!(run.host.kept()),
+        "throw_away" => json!(run
+            .host
+            .throw_away(
+                serde_json::from_value(arg["kept"].clone()).unwrap(),
+                Duration::from_secs(5)
+            )
+            .unwrap()),
         "inspect" => {
             let state = run.host.driver.shared.state_for_tests();
             json!({"lastAdmitted":state.progress.host.last_admitted,

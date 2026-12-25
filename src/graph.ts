@@ -36,6 +36,7 @@ import { setChangeSummaryBaseline } from "./changeSummary";
 import { injectCustomCss, flushCssEditor, loadGlobalCss, checkCssEditorDisk, retireGraphCssEditor } from "./prefs/cssEditor";
 import { platformKind } from "./platform";
 import type { BlockDto, GraphMeta } from "./types";
+import { openUnsavedRecovery } from "./unsavedRecovery";
 import type { DraftStatus, MoveRefusal, RenameOffer, TagUnion } from "./interface/ipc.gen";
 import { maybeShowGuideAnnouncement } from "./guide";
 import { journalHasContent } from "./journalContent";
@@ -494,6 +495,10 @@ function reportDraftStatus(status: DraftStatus | null): void {
       : page.failing ? " (saving fails)" : "";
     pushToast(msg("graph-page-s-still-have-edits-that-are", { count: held.length, pages: held.map((page) => page.path + why(page)).join(", ") }),
       held.some((page) => page.conflict || page.failing) ? "error" : "info", { sticky: true });
+  }
+  if (status?.kept.length) {
+    pushToast(msg("graph-kept-texts", { count: status.kept.length, pages: [...new Set(status.kept)].join(", ") }), "info",
+      { sticky: true, action: { label: msg("document-review-unsaved"), run: openUnsavedRecovery } });
   }
   if (status?.unreadable.length) {
     pushToast(msg("graph-tine-left-unreadable-crash-recovery-file-s-in-place", { count: status.unreadable.length, files: status.unreadable.join(", ") }), "error", { sticky: true });

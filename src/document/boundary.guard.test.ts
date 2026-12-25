@@ -99,7 +99,7 @@ function hostClientViolations(all: Sources): string[] {
 // issues them. Graph-level `onGraphOpenWaiting` and `pageDraftsRetry` are graph
 // lifecycle and stay in graph.ts.
 const PAGE_HOST_COMMANDS = new Set(["pageWindowReloaded", "pageOpen", "pageSubmit", "pageMove", "pageDiscard",
-  "pageClose", "pageDelete", "pageWait", "pageSaveNow", "pageOwed", "pageUnsaved", "onPageMail"]);
+  "pageClose", "pageDelete", "pageWait", "pageSaveNow", "pageOwed", "pageUnsaved", "pageKept", "onPageMail"]);
 function backendWriteViolations(all: Sources): string[] {
   const bad: string[] = [];
   const directKinds: Record<string, { index: number; kinds: string[] }> = {

@@ -157,6 +157,7 @@ export const PUBLISHED_CONSTANT_METHODS = [
   "pageWindowReloaded",
   "pageOwed",
   "pageUnsaved",
+  "pageKept",
   "onPageMail",
   "onGraphOpenWaiting",
   "onGraphOpenOwnerWaiting",

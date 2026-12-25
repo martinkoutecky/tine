@@ -91,6 +91,7 @@ fn recovered_page_at_depth(depth: Option<tine_store::Depth>, cold: bool) {
     fs::write(
         drafts_dir.join(drafts::page_name("pages/Old.md")),
         drafts::encode(&[Record {
+            over: drafts::Over::Unmarked,
             page: "pages/Old.md".into(),
             wseq: 1,
             version: 1,
@@ -462,6 +463,7 @@ fn launch_removes_a_displaced_file_only_when_its_draft_record_holds_its_bytes() 
     fs::write(
         drafts_dir.join(drafts::page_name("pages/Foo.md")),
         drafts::encode(&[Record {
+            over: super::production::over(&page),
             page: "pages/Foo.md".into(),
             wseq: 1,
             version: 1,

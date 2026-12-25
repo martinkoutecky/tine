@@ -109,6 +109,7 @@ fn whole_vehicle_retirement_refines_individual_removals() {
 #[test]
 fn whole_vehicle_retirement_every_physical_fault_and_recovery_cut() {
     let mut cuts = 0;
+    let mut undone = BTreeMap::new();
     for profile in ["base", "R1", "weak", "all"] {
         let mut d = published_group(profile);
         d.draft_retiring(0);
@@ -119,6 +120,26 @@ fn whole_vehicle_retirement_every_physical_fault_and_recovery_cut() {
                     let mut cut = d.clone();
                     let keep = (0..3).filter(|p| mask & (1 << p) != 0).collect();
                     cut.fault_keeping(power, drafts, &keep);
+                    // The old page has left and the new one is lost: another
+                    // device may have deleted it. The model writes it again;
+                    // the host asks (`newest-text-pairs.qnt`, `comesback`).
+                    let scan = drafts::scan(cut.host.fs.draft_files(false));
+                    if !cut.host.lapsed(&scan).is_empty() {
+                        let text = scan.logical[&key(2)].bytes.clone();
+                        for recovered in cut.host.recovered_keys() {
+                            cut.register(index(&recovered));
+                        }
+                        let launched = cut.host.launch();
+                        assert!(matches!(
+                            launched,
+                            Disposition::Applied | Disposition::Pending
+                        ));
+                        assert!(!cut.host.fs.files.contains_key("graph/0000.md"));
+                        let page = &cut.host.pages[&key(2)];
+                        assert_eq!((&page.buf, &page.base), (&text, &Base::Unknown));
+                        *undone.entry(profile).or_insert(0) += 1;
+                        continue;
+                    }
                     assert!(cut.step("launch", &[]));
                     cut.settle();
                     cut.compare("whole retirement recovered cut");
@@ -153,4 +174,9 @@ fn whole_vehicle_retirement_every_physical_fault_and_recovery_cut() {
         assert_eq!(d.whole_retires, 1);
     }
     eprintln!("whole retirement: {cuts} fault/recovery cases across four profiles");
+    // Only a graph whose folder changes a power cut can take back.
+    assert!(
+        undone.keys().all(|p| ["weak", "all"].contains(p)),
+        "{undone:?}"
+    );
 }

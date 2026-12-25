@@ -1,6 +1,7 @@
 
 # Query and supporting controls (GH #107). Variables carry authored text or syntax verbatim.
 document-review-unsaved = Review unsaved
+document-text-set-aside = “{ $name }” changed or was deleted elsewhere. What you typed on it is not on the page; it is kept under “Unsaved changes”.
 document-create-unreadable = Couldn't create “{ $name }”: { $hasOwner ->
         [1] { $owner }
        *[other] a page file

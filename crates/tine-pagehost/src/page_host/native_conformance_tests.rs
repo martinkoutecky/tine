@@ -42,10 +42,10 @@ fn l9_native_and_model_refuse_the_same_detached_root_phases() {
             model.external("a.md", Some(Arc::from(&b"original"[..])), true);
             if phase == Phase::PageRename {
                 native
-                    .page_temp("a.md", &Some(Arc::from(&b"typed"[..])), &[])
+                    .page_temp("a.md", &Some(Arc::from(&b"typed"[..])))
                     .unwrap();
                 model
-                    .page_temp("a.md", &Some(Arc::from(&b"typed"[..])), &[])
+                    .page_temp("a.md", &Some(Arc::from(&b"typed"[..])))
                     .unwrap();
             }
             fs::rename(&graph, temp.path().join("moved")).unwrap();
@@ -63,7 +63,7 @@ fn l9_native_and_model_refuse_the_same_detached_root_phases() {
             let exercise = |fs: &mut dyn HostIo| -> IoResult<()> {
                 match phase {
                     Phase::Read => fs.read_page("a.md").map(|_| ()),
-                    Phase::PageTemp => fs.page_temp("a.md", &Some(Arc::from(&b"typed"[..])), &[]),
+                    Phase::PageTemp => fs.page_temp("a.md", &Some(Arc::from(&b"typed"[..]))),
                     Phase::PageRename => fs.page_publish("a.md", None).map(|_| ()),
                     Phase::PageSync => fs.page_sync("a.md").map(|_| ()),
                     Phase::TrashMove => fs.trash_move("a.md", ".recycle/payload").result,
@@ -351,11 +351,11 @@ impl HostIo for NativeFs {
             |fs| fs.read_page(page),
         )
     }
-    fn page_temp(&mut self, page: &str, bytes: &Text, records: &[String]) -> IoResult<()> {
+    fn page_temp(&mut self, page: &str, bytes: &Text) -> IoResult<()> {
         self.phase(
             Phase::PageTemp,
-            |fs| fs.page_temp(page, bytes, records),
-            |fs| fs.page_temp(page, bytes, records),
+            |fs| fs.page_temp(page, bytes),
+            |fs| fs.page_temp(page, bytes),
         )
     }
     fn page_publish(&mut self, page: &str, expected: Option<&[u8]>) -> IoResult<PagePublished> {
@@ -460,19 +460,14 @@ impl HostIo for NativeFs {
         self.ledger.draft_changes();
         self.native.draft_changes()
     }
-    fn saved_since(&self, page: &str, record: &str) -> bool {
-        // Another program's test write can share the record's clock tick, so
-        // the ledger's order is the answer; the native one never adds to it.
-        let ledger = self.ledger.saved_since(page, record);
-        let native = self.native.saved_since(page, record);
-        assert!(!native || ledger, "native date beyond the ledger: {page}");
-        ledger
+    fn over(&self, page: &str) -> drafts::Over {
+        self.native.over(page)
     }
-    fn draft_temp(&mut self, name: &str, bytes: &[u8], dated: &Dated) -> IoResult<()> {
+    fn draft_temp(&mut self, name: &str, bytes: &[u8]) -> IoResult<()> {
         self.phase(
             Phase::DraftTemp,
-            |fs| fs.draft_temp(name, bytes, dated),
-            |fs| fs.draft_temp(name, bytes, dated),
+            |fs| fs.draft_temp(name, bytes),
+            |fs| fs.draft_temp(name, bytes),
         )
     }
     fn draft_rename(&mut self, name: &str) -> IoResult<()> {
@@ -628,13 +623,13 @@ fn native_temp_rename_sync_faults_preserve_whole_bytes_and_retry() {
         let new = text(3);
         fs.ledger.inject(phase, [Fault::Before]);
         let result = match phase {
-            Phase::PageTemp => fs.page_temp(&page, &new, &[]),
+            Phase::PageTemp => fs.page_temp(&page, &new),
             Phase::PageRename => {
-                fs.page_temp(&page, &new, &[]).unwrap();
+                fs.page_temp(&page, &new).unwrap();
                 fs.page_publish(&page, old.as_deref()).map(|_| ())
             }
             Phase::PageSync => {
-                fs.page_temp(&page, &new, &[]).unwrap();
+                fs.page_temp(&page, &new).unwrap();
                 fs.page_publish(&page, old.as_deref()).unwrap();
                 fs.page_sync(&page).map(|_| ())
             }
@@ -654,7 +649,7 @@ fn native_temp_rename_sync_faults_preserve_whole_bytes_and_retry() {
         );
         // Repeating from preparation is safe after any of the three errors.
         let current = fs.read_page(&page).unwrap();
-        fs.page_temp(&page, &new, &[]).unwrap();
+        fs.page_temp(&page, &new).unwrap();
         fs.page_publish(&page, current.as_deref()).unwrap();
         fs.page_sync(&page).unwrap();
         fs.page_finish(&page);

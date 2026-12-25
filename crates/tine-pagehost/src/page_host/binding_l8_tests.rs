@@ -151,6 +151,7 @@ fn l8_01_a_recovered_draft_does_not_follow_a_folder_retargeted_while_stopped() {
     let drafts_dir = app.join("drafts-v2/test-graph");
     fs::create_dir_all(&drafts_dir).unwrap();
     let record = Record {
+        over: drafts::Over::Unmarked,
         page: "pages/sub/a.md".into(),
         wseq: 1,
         version: 1,
@@ -240,6 +241,7 @@ fn recovered_leaf_alias_does_not_follow_a_retargeted_case_variant_parent() {
     let drafts_dir = app.join("drafts-v2/test-graph");
     fs::create_dir_all(&drafts_dir).unwrap();
     let record = Record {
+        over: drafts::Over::Unmarked,
         page: "pages/sub/a.md".into(),
         wseq: 1,
         version: 1,

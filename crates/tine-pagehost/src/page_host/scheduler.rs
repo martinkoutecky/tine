@@ -1114,7 +1114,7 @@ fn loaded_rename_external_target_creation_recovers_and_blocks_publication() {
     assert!(d.step("launch", &[]));
     d.settle();
     assert_eq!(d.host.pages[&key(2)].buf, text(1));
-    assert_eq!(d.host.pages[&key(2)].base, Base::Known(None));
+    assert_eq!(d.host.pages[&key(2)].base, Base::Unknown);
     assert_eq!(
         label(&d.host.fs.files.get(&format!("graph/{}", key(2))).cloned()),
         3

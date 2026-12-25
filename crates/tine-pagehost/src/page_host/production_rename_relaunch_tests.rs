@@ -450,6 +450,7 @@ fn a_legacy_operation_draft_recovers_as_before() {
     let mut f = fixture();
     let records = vec![
         Record {
+            over: drafts::Over::Unmarked,
             page: "a.md".into(),
             wseq: 1,
             version: 1,
@@ -457,6 +458,7 @@ fn a_legacy_operation_draft_recovers_as_before() {
             bytes: None,
         },
         Record {
+            over: drafts::Over::Unmarked,
             page: "c.md".into(),
             wseq: 2,
             version: 2,
@@ -774,8 +776,8 @@ fn a_use_disk_on_a_blocked_receiver_releases_its_pages() {
     assert!(trashed(&f).is_empty());
 }
 
-/// Newer input typed into the recovered source supersedes its removal: its
-/// save publishes the text, the pair is disarmed, the pages are released and
+/// The removal of a recovered source lapses with newer input typed into it:
+/// its save publishes the text, the pair is disarmed, the pages are released and
 /// the draft retires; no later launch replays the removal.
 #[test]
 fn newer_source_text_disarms_the_pair_and_releases_its_pages() {

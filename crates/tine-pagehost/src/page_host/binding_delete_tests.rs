@@ -29,6 +29,7 @@ fn f6_recovery_staging_leaves_driver_available_and_checks_the_staged_draft() {
     for absent in [false, true] {
         for change_draft in [false, true] {
             let live = Live::new(&[("pages/a.md", "- base\n")]);
+            live.cannot_keep();
             let (key, page) = live.open("pages/a.md");
             if absent {
                 fs::remove_file(live.root.join(&key)).unwrap();
@@ -227,9 +228,11 @@ fn l2_04_conflicted_delete_preserves_input_on_refusal_and_deletes_on_success() {
 #[test]
 fn a_conflicted_delete_of_an_externally_deleted_file_keeps_the_input_recoverable() {
     // L9 review R1: the file vanished while the page held input; deleting
-    // the page has nothing to delete but must copy the draft first.
+    // the page has nothing to delete but must copy the draft first. The page
+    // keeps its input only while that text cannot be kept beside it.
     let local = "- local draft\n";
     let live = Live::new(&[("pages/a.md", "- base\n")]);
+    live.cannot_keep();
     let (key, page) = live.open("pages/a.md");
     fs::remove_file(live.root.join(&key)).unwrap();
     let id = live.submit(&key, local, page.version, None).unwrap();

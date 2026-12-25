@@ -148,6 +148,7 @@ fn crash_worker() {
         }
         "rename" => drop(rename(&live.host, &live.store)),
         _ if action.starts_with("older-") => older::worker(&live, action, cut),
+        _ if action.starts_with("newest-") => newest::worker(&live, action),
         _ => panic!("unknown action {action}"),
     }
     // Nothing runs, is owed or is drafted: the step is not on this action's
@@ -214,7 +215,17 @@ impl Reopened {
         files(self.live._dir.path())
     }
 
-    /// The user finds `text`: in a file Tine lists, or on a page Tine holds.
+    fn kept(&self) -> Vec<(String, String)> {
+        let kept =
+            |state: &mut State<ProductionIo, SystemClock>| state.progress.host.fs.kept.list().texts;
+        let kept = self.live.host.driver.shared.with_state_for_tests(kept);
+        (kept.into_iter())
+            .map(|text| (text.page, String::from_utf8(text.text).unwrap()))
+            .collect()
+    }
+
+    /// The user finds `text`: in a file Tine lists, on a page Tine holds, or
+    /// among the texts it kept.
     fn finds(&self, text: &str) -> bool {
         let listed = self.files().into_iter().any(|(path, bytes)| {
             path.starts_with("graph/pages/")
@@ -222,6 +233,7 @@ impl Reopened {
                 && bytes == text.as_bytes()
         });
         listed
+            || self.kept().iter().any(|(_, kept)| kept == text)
             || self.live.host.driver.shared.with_state_for_tests(|state| {
                 (state.progress.host.pages.values())
                     .any(|page| page.buf.as_deref() == Some(text.as_bytes()))
@@ -659,7 +671,14 @@ fn a_page_saves_while_an_older_recovery_copy_cannot_be_removed() {
     a_page_saves_while_records_fail(Phase::DraftUnlink, true);
 }
 
+/// A start after a kill whose recovered text of `PAGE` cannot be saved yet.
+pub(super) fn recovered() -> Live {
+    attack::start_failing(attack::dead("newest-draft:none"))
+}
+
 #[path = "binding_attack_tests.rs"]
 mod attack;
+#[path = "binding_newest_tests.rs"]
+mod newest;
 #[path = "binding_older_record_tests.rs"]
 mod older;

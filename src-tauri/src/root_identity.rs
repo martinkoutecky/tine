@@ -234,6 +234,9 @@ pub(crate) fn rename_namespaces(data: &Path, old: &Path, new: &Path) -> bool {
             _ => {}
         }
     }
+    if let Err(e) = tine_pagehost::move_kept(data, &a, &b) {
+        crate::debug::diag_private("graph-relocation-step-failed", e.to_string());
+    }
     let checkpoint = data.join("launch-checkpoints").join(format!("{a}.bin"));
     if let Err(e) = fs::remove_file(checkpoint) {
         if e.kind() != io::ErrorKind::NotFound {
@@ -304,21 +307,19 @@ pub(crate) fn find_orphans(data: &Path, root: &Path, known: &[String]) -> Vec<Or
         .iter()
         .map(|root| (crate::settings::host_graph_id(Path::new(root)), root))
         .collect();
-    let Ok(entries) = fs::read_dir(data.join("drafts-v2")) else {
-        return vec![];
-    };
+    let drafts = fs::read_dir(data.join("drafts-v2")).into_iter().flatten();
+    let drafts = drafts.flatten().filter(|entry| {
+        entry.file_type().is_ok_and(|kind| kind.is_dir())
+            && !tine_pagehost::drafts_dir_empty(&entry.path()).unwrap_or(false)
+    });
+    let drafts = drafts.filter_map(|entry| entry.file_name().to_str().map(str::to_owned));
+    let kept = tine_pagehost::kept_graphs(data).unwrap_or_default();
     let mut found = vec![];
-    for entry in entries.flatten() {
-        let Some(id) = entry.file_name().to_str().map(str::to_owned) else {
-            continue;
-        };
-        if id == current
-            || !valid_graph_id(&id)
-            || !entry.file_type().is_ok_and(|kind| kind.is_dir())
-        {
-            continue;
-        }
-        if tine_pagehost::drafts_dir_empty(&entry.path()).unwrap_or(false) {
+    for id in drafts
+        .chain(kept)
+        .collect::<std::collections::BTreeSet<_>>()
+    {
+        if id == current || !valid_graph_id(&id) {
             continue;
         }
         let old_root = roots.get(&id).copied();
@@ -336,7 +337,6 @@ pub(crate) fn find_orphans(data: &Path, root: &Path, known: &[String]) -> Vec<Or
             });
         }
     }
-    found.sort_by(|a, b| a.id.cmp(&b.id));
     found
 }
 
@@ -382,15 +382,23 @@ pub(crate) fn adopt_namespace(
     if !valid_graph_id(id) {
         return Err("invalid draft namespace".into());
     }
+    let target = crate::settings::host_graph_id(root);
     let old = data.join("drafts-v2").join(id);
-    let new = data
-        .join("drafts-v2")
-        .join(crate::settings::host_graph_id(root));
-    if old == new || !old.is_dir() {
+    let new = data.join("drafts-v2").join(&target);
+    let kept = tine_pagehost::kept_graphs(data).map_err(|e| e.to_string())?;
+    let kept = kept.iter().any(|graph| graph == id);
+    if old == new || !(old.is_dir() || kept) {
         return Err("draft-recovery-no-longer-available".into());
     }
     if !tine_pagehost::drafts_dir_empty(&new).map_err(|e| e.to_string())? {
         return Err("draft-recovery-current-unsaved".into());
+    }
+    if kept {
+        tine_pagehost::move_kept(data, id, &target).map_err(|e| e.to_string())?;
+        if tine_pagehost::drafts_dir_empty(&old).map_err(|e| e.to_string())? {
+            moved();
+            return Ok(());
+        }
     }
     let result = rename_empty_target(&old, &new, true);
     if matches!(&result, Ok(NamespaceMove::Moved { .. })) {
@@ -809,6 +817,26 @@ mod tests {
                 text
             );
         }
+    }
+    /// The kept texts of a graph follow it beside those of its new place, and
+    /// alone they make it one whose unsaved text can be recovered.
+    #[test]
+    fn kept_texts_follow_a_moved_graph() {
+        let data = tempfile::tempdir().unwrap();
+        let (a, b) = (Path::new("/old/notes"), Path::new("/new/notes"));
+        let folder = |root| (data.path().join("kept")).join(crate::settings::host_graph_id(root));
+        for (root, name) in [(a, "one.kept"), (a, "lock"), (b, "two.kept")] {
+            fs::create_dir_all(folder(root)).unwrap();
+            fs::write(folder(root).join(name), name).unwrap();
+        }
+        let id = crate::settings::host_graph_id(a);
+        let orphans = || find_orphans(data.path(), b, &[]);
+        assert_eq!(orphans().len(), 1);
+        adopt_namespace(data.path(), &id, b, || {}).unwrap();
+        assert!(folder(b).join("one.kept").exists() && folder(b).join("two.kept").exists());
+        assert_eq!(orphans(), []);
+        relocate_namespaces(data.path(), b, a);
+        assert!(folder(a).join("one.kept").exists() && folder(a).join("two.kept").exists());
     }
     #[test]
     fn orphan_detection_ignores_a_present_old_graph() {

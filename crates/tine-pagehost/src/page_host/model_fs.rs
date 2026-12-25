@@ -3,7 +3,7 @@
 //! persist independently at a power cut, constrained only by single-move
 //! atomicity and A4 rule 5. Each HostIo call is a sequence of system calls, and
 //! `Fault::Cut` lands between any two of them (REVIEW-2b-r2 R1).
-use super::drafts::Dated;
+use super::drafts::Over;
 use super::io::{
     DraftStatus, ErrorKind, HostIo, IoFailure, IoResult, MoveResult, PagePublished, Phase,
     SourceWitness, Witness, WitnessStep,
@@ -100,7 +100,7 @@ pub(super) struct ModelFs {
     /// next page publication, after its comparison and before its rename.
     pub(super) in_publish: Vec<(String, Text, bool)>,
     /// When each `graph/` and `draft/` file was made, in write order
-    /// (`HostIo::saved_since`), and the date a power cut leaves a page's.
+    /// (its identity for `HostIo::over`), and the one a power cut leaves a page.
     pub(super) dates: BTreeMap<String, u64>,
     pub(super) stable_dates: BTreeMap<String, u64>,
 }
@@ -685,7 +685,7 @@ impl HostIo for ModelFs {
         })
     }
 
-    fn page_temp(&mut self, page: &str, bytes: &Text, _records: &[String]) -> IoResult<()> {
+    fn page_temp(&mut self, page: &str, bytes: &Text) -> IoResult<()> {
         self.run(Phase::PageTemp, |fs| {
             fs.root_step()?;
             fs.retry_directories();
@@ -1069,25 +1069,22 @@ impl HostIo for ModelFs {
         changes
     }
 
-    fn saved_since(&self, page: &str, record: &str) -> bool {
-        let date = |key: String| self.files.contains_key(&key).then(|| self.dates.get(&key));
-        let page = date(format!("graph/{page}")).flatten();
-        let record = date(format!("draft/{record}")).flatten();
-        page.zip(record).is_some_and(|(page, record)| page > record)
+    fn over(&self, page: &str) -> Over {
+        let key = format!("graph/{page}");
+        match (self.files.get(&key), self.dates.get(&key)) {
+            (None, _) => Over::NoFile,
+            (Some(_), None) => Over::Unmarked,
+            (Some(bytes), Some(date)) => Over::File {
+                modified: i128::from(*date),
+                placed: 0,
+                len: bytes.len() as u64,
+            },
+        }
     }
 
-    fn draft_temp(&mut self, name: &str, bytes: &[u8], dated: &Dated) -> IoResult<()> {
+    fn draft_temp(&mut self, name: &str, bytes: &[u8]) -> IoResult<()> {
         self.run(Phase::DraftTemp, |fs| {
             fs.root_step()?;
-            let key = format!("draft/{name}");
-            let source = match dated {
-                Dated::As(record) => fs.dates.get(&format!("draft/{record}")).copied(),
-                Dated::After(_) => None,
-            };
-            match source {
-                Some(date) => drop(fs.dates.insert(key, date)),
-                None => fs.date(&key),
-            }
             fs.files
                 .insert(format!("temp/draft/{name}"), Arc::from(bytes));
             Ok(())
@@ -1155,6 +1152,7 @@ impl HostIo for ModelFs {
             unavailable: self.down.then(|| "drafts unsynced".into()),
             unreadable: vec![],
             unsaved: vec![],
+            kept: vec![],
         }
     }
 

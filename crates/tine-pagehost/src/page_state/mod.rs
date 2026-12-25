@@ -1376,13 +1376,13 @@ pub(crate) mod conformance {
         }
 
         /// s3.6 `restored`, over the s3.5 launch transcribed above: a page
-        /// written after its record was made (`later`), whose file holds the
-        /// record's base, comes back on an unknown base.
+        /// whose record is not known to be the newest (`later`), and whose
+        /// file does not hold its text, comes back on an unknown base.
         pub(crate) fn launch(&self, later: &[usize]) -> Option<Self> {
             let mut next = step(&self.0, Action::Launch)?;
             for &p in later {
                 let d = recovery_draft(&self.0.s, p);
-                if d.bytes != NONE && d.bytes != d.base && self.0.s.disk[p] == d.base {
+                if d.bytes != NONE && d.bytes != self.0.s.disk[p] {
                     next.s.pages[p].base = UNKNOWN;
                 }
             }

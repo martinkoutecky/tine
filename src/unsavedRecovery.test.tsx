@@ -14,7 +14,7 @@ import { bindTestHost, submittedPages, type TestHost } from "./document/host/wir
 import { startEditing } from "./document/editorController";
 import { safeClose } from "./App";
 import { UnsavedRecovery } from "./components/UnsavedRecovery";
-import { closeUnsavedRecovery, unsavedRecoveryOpen } from "./unsavedRecovery";
+import { closeUnsavedRecovery, openUnsavedRecovery, unsavedRecoveryOpen } from "./unsavedRecovery";
 import { setToasts, toasts } from "./toasts";
 import { render as renderMessage, setActiveLocale } from "./i18n";
 import type { BlockDto } from "./types";
@@ -150,6 +150,43 @@ describe("unsaved-changes recovery (GH #540)", () => {
     host.notice(PATH, { failures: 0, saveError: false, dropped: true }, { version: 2 });
     await vi.waitFor(() => expect(toasts().filter((t) => t.message.includes("did not happen"))).toHaveLength(1));
     expect(toasts().find((t) => t.message.includes("did not happen"))).toMatchObject({ kind: "error", sticky: true });
+  });
+
+  it("lists the texts that are on no page, and throws away only the one shown", async () => {
+    let texts = [{ id: "a1", page: "pages/Gone.md", text: "- first\n" }, { id: "b2", page: "pages/Gone.md", text: "- second\n" }];
+    let stays = true;
+    const kept = vi.spyOn(backend(), "pageKept").mockImplementation(async (gone) => {
+      if (gone && !stays) texts = texts.filter(({ id, text }) => !gone.texts.some((shown) => shown.id === id && shown.text === text));
+      return { texts, unreadable: ["kept/x.kept"] };
+    });
+    // Safe on the device: they hold up no closing.
+    failing = false;
+    host.notice(PATH, {}, { version: 2 });
+    expect((await readUnsavedReport()).entries).toEqual([]);
+    reviewToasts()[0]?.action!.run();
+    if (!unsavedRecoveryOpen()) openUnsavedRecovery();
+    const root = document.createElement("div");
+    document.body.appendChild(root);
+    const dispose = render(() => <UnsavedRecovery />, root);
+    const shown = () => [...root.querySelectorAll("pre")].map((pre) => pre.textContent);
+    const throwFirst = () => [...root.querySelectorAll("button")].find((b) => b.textContent === "Throw away")!.click();
+    try {
+      await vi.waitFor(() => expect(shown()).toEqual(["- first\n", "- second\n"]));
+      expect(root.textContent).toContain("kept/x.kept");
+      throwFirst();
+      await vi.waitFor(() => expect(root.textContent).toContain("could not be thrown away yet"));
+      expect(shown()).toEqual(["- first\n", "- second\n"]);
+      stays = false;
+      throwFirst();
+      await vi.waitFor(() => expect(shown()).toEqual(["- second\n"]));
+      expect(kept).toHaveBeenLastCalledWith(null);
+    } finally { dispose(); }
+  });
+
+  it("says so when the list of kept texts can't be read, instead of showing none", async () => {
+    vi.spyOn(backend(), "pageKept").mockRejectedValue("kept: permission denied");
+    const report = await readUnsavedReport();
+    expect([report.kept, report.keptUnreadable]).toEqual([[], ["kept: permission denied"]]);
   });
 
   it("belongs to the graph it was opened for", async () => {

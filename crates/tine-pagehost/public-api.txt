@@ -560,6 +560,21 @@ pub fn tine_pagehost::HostRead::eq(&self, &tine_pagehost::HostRead) -> bool
 impl core::fmt::Debug for tine_pagehost::HostRead
 pub fn tine_pagehost::HostRead::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_pagehost::HostRead
+pub struct tine_pagehost::KeptTexts
+impl core::clone::Clone for tine_pagehost::KeptTexts
+pub fn tine_pagehost::KeptTexts::clone(&self) -> tine_pagehost::KeptTexts
+impl core::cmp::Eq for tine_pagehost::KeptTexts
+impl core::cmp::PartialEq for tine_pagehost::KeptTexts
+pub fn tine_pagehost::KeptTexts::eq(&self, &tine_pagehost::KeptTexts) -> bool
+impl core::default::Default for tine_pagehost::KeptTexts
+pub fn tine_pagehost::KeptTexts::default() -> tine_pagehost::KeptTexts
+impl core::fmt::Debug for tine_pagehost::KeptTexts
+pub fn tine_pagehost::KeptTexts::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_pagehost::KeptTexts
+impl serde_core::ser::Serialize for tine_pagehost::KeptTexts
+pub fn tine_pagehost::KeptTexts::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_pagehost::KeptTexts
+pub fn tine_pagehost::KeptTexts::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct tine_pagehost::Opened
 impl core::clone::Clone for tine_pagehost::Opened
 pub fn tine_pagehost::Opened::clone(&self) -> tine_pagehost::Opened
@@ -592,7 +607,9 @@ pub fn tine_pagehost::PageHost::delete(&self, impl core::convert::Into<core::opt
 impl tine_pagehost::PageHost
 pub fn tine_pagehost::PageHost::draft_status(&self) -> tine_pagehost::DraftStatus
 pub fn tine_pagehost::PageHost::drafts_retry(&self) -> core::result::Result<(), alloc::string::String>
+pub fn tine_pagehost::PageHost::kept(&self) -> tine_pagehost::KeptTexts
 pub fn tine_pagehost::PageHost::start(&alloc::sync::Arc<tine_store::store::Store>, &std::path::Path, &str, tine_pagehost::DraftOwnership, impl core::ops::function::FnMut(&str, &[tine_outline::edit_kind::EditKind]) + core::marker::Send + 'static, impl core::ops::function::FnMut(tine_pagehost::PageMail) + core::marker::Send + 'static) -> core::result::Result<Self, alloc::string::String>
+pub fn tine_pagehost::PageHost::throw_away(&self, tine_pagehost::KeptTexts, core::time::Duration) -> core::result::Result<bool, alloc::string::String>
 pub fn tine_pagehost::PageHost::unsaved(&self, u64, core::time::Duration) -> core::option::Option<alloc::vec::Vec<tine_pagehost::UnsavedPage>>
 impl tine_pagehost::PageHost
 pub fn tine_pagehost::PageHost::ended(&self) -> bool
@@ -672,3 +689,5 @@ impl serde_core::ser::Serialize for tine_pagehost::UnsavedPage
 pub fn tine_pagehost::UnsavedPage::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 pub fn tine_pagehost::admits_version(u64, u64) -> bool
 pub fn tine_pagehost::drafts_dir_empty(&std::path::Path) -> std::io::error::Result<bool>
+pub fn tine_pagehost::kept_graphs(&std::path::Path) -> std::io::error::Result<alloc::vec::Vec<alloc::string::String>>
+pub fn tine_pagehost::move_kept(&std::path::Path, &str, &str) -> std::io::error::Result<()>

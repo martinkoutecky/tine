@@ -113,7 +113,6 @@ impl core::marker::StructuralPartialEq for tine_files::atomic_file::TempTag
 pub struct tine_files::atomic_file::PreparedWrite
 impl tine_files::atomic_file::PreparedWrite
 pub fn tine_files::atomic_file::PreparedWrite::prepare(&std::path::Path, tine_files::atomic_file::Source<'_>, tine_files::atomic_file::Mode, tine_files::atomic_file::TempTag) -> std::io::error::Result<Self>
-pub fn tine_files::atomic_file::PreparedWrite::prepare_dated(&std::path::Path, tine_files::atomic_file::Source<'_>, tine_files::atomic_file::Mode, tine_files::atomic_file::TempTag, core::option::Option<&dyn core::ops::function::Fn(std::time::SystemTime) -> core::option::Option<std::time::SystemTime>>) -> std::io::error::Result<Self>
 pub fn tine_files::atomic_file::PreparedWrite::publish(self, bool) -> std::io::error::Result<()>
 pub fn tine_files::atomic_file::PreparedWrite::publish_and_sync(self, bool) -> std::io::error::Result<()>
 pub fn tine_files::atomic_file::PreparedWrite::publish_if(&mut self, core::option::Option<&[u8]>, impl core::ops::function::FnOnce() -> std::io::error::Result<()>) -> std::io::error::Result<tine_files::atomic_file::Published>
@@ -298,6 +297,7 @@ pub fn tine_files::stamp::FileStamp::eq(&self, &tine_files::stamp::FileStamp) ->
 impl core::fmt::Debug for tine_files::stamp::FileStamp
 pub fn tine_files::stamp::FileStamp::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_files::stamp::FileStamp
+pub fn tine_files::stamp::placed(&std::path::Path) -> std::io::error::Result<(std::fs::Metadata, core::option::Option<i128>)>
 pub mod tine_files::storage_diag
 pub enum tine_files::storage_diag::DraftAdoptionReason
 pub tine_files::storage_diag::DraftAdoptionReason::AppContainerMove
