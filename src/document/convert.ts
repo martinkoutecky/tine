@@ -7,6 +7,7 @@ import { page_file_format } from "../interface/wasm/lsdoc_wasm.js";
 import { rawWithCollapsed } from "./edits/properties";
 import { existingBlockId, orgRawWithProperty } from "./edits/identity";
 import { exactAuthoredId } from "../names";
+import { pageClock } from "./queryResultsEpoch";
 import { unwrap } from "solid-js/store";
 
 /** Wire DTO constructors live here; callers choose the intent and supply content. */
@@ -115,10 +116,12 @@ export function replaceLandedAliasDraft(owner: PageDto, landed: BlockDto[], draf
 // Loading / serializing
 // ---------------------------------------------------------------------------
 
-type Marks = Pick<Node, "givenAt" | "underAt">;
+export type Marks = Pick<Node, "givenAt" | "underAt">;
+/** Of a block made now. */
+export const newMarks = (): Marks => ({ givenAt: pageClock(), underAt: pageClock() });
 /** The marks of a block that comes in under a key `existing` had, on this page, or none. */
 type Mark = (d: BlockDto, existing?: Node) => Marks;
-const keepMarks: Mark = (_, existing) => ({ givenAt: existing?.givenAt, underAt: existing?.underAt });
+const keepMarks: Mark = (_, existing) => existing ? { givenAt: existing.givenAt, underAt: existing.underAt } : newMarks();
 
 /** I-12: decides, once, where another program's text comes in, which blocks of the page are still the ones that were shown:
  * those whose text is the same and which their `id::`, or else that text, names alone, before and now (the text above the
@@ -144,7 +147,7 @@ function marksOf(page: FeedPage, dto: PageDto, byId: Record<string, Node>, at: n
   return (d, existing) => {
     const name = nameOf(d.raw), same = texts.get(d.id) === d.raw && times.every(all => all.get(name) === 1);
     if (!same) savedTexts.get(page)?.delete(d.id);
-    return { givenAt: same ? existing?.givenAt : at, underAt: changedBelow.has(d.id) ? at : existing?.underAt };
+    return { givenAt: same && existing ? existing.givenAt : at, underAt: changedBelow.has(d.id) || !existing ? at : existing.underAt };
   };
 }
 
@@ -206,7 +209,7 @@ const sameKeys = (a: readonly string[], b: readonly string[]): boolean => a.leng
 export type WorkingPage = PageDto & { id?: string; day?: number; proposed?: boolean; proposalPath?: string };
 
 /** `at`: the page clock as the page comes into memory. */
-export function toFeedPage(dto: WorkingPage, byId: Record<string, Node>, at?: number, mark: Mark = () => ({ givenAt: at, underAt: at }), retain = false): FeedPage {
+export function toFeedPage(dto: WorkingPage, byId: Record<string, Node>, at: number, mark: Mark = () => ({ givenAt: at, underAt: at }), retain = false): FeedPage {
   const roots = flatten(dto.blocks, null, dto.name, byId, dto.format ?? "md", mark, retain);
   return {
     name: dto.name,
@@ -391,7 +394,7 @@ export function resolveGuideBlockRef(uuid: string): RefGroup | null {
   for (const p of doc.pages) {
     if (!p.guide) continue;
     const hit = findGuideNode(p.roots, uuid);
-    if (hit) return { page: p.name, kind: p.kind, blocks: [toDto(hit)] };
+    if (hit) return { page: p.name, kind: p.kind, blocks: [toDto(hit)], readAt: pageClock() };
   }
   return null;
 }
@@ -400,7 +403,8 @@ export function resolveGuideBlockRef(uuid: string): RefGroup | null {
  *  "Features/Tips & shortcuts") to a PageDto for in-app `{{embed [[page]]}}` —
  *  the embed macro carries no source context to remap the name, so we match on
  *  title. Null for non-guide/unloaded titles → the backend/disk path wins. */
-export function resolveGuidePageDto(title: string): PageDto | null {
+export function resolveGuidePageDto(title: string): PageDto & { readAt: number } | null {
   const p = doc.pages.find((x) => x.guide && x.title === title);
-  return p ? pageToDto(p.name) : null;
+  const dto = p && pageToDto(p.name);
+  return dto ? { ...dto, readAt: pageClock() } : null;
 }

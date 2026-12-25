@@ -48,6 +48,8 @@ export function RefBlocks(props: {
   /** Exact source file for callers that open a path-bearing result. */
   path?: string;
   sourceFormat?: Format | null;
+  /** The page clock when these blocks were read. */
+  readAt: number;
   depth?: number;
   /** GH #486: a click on a page-property row edits that page's properties
    *  (the caller owns the source page's edit path). Absent: read-only row. */
@@ -76,6 +78,7 @@ function RefBlocksAtDepth(props: {
   pageKind?: "journal" | "page";
   path?: string;
   sourceFormat: Format | null;
+  readAt: number;
   depth?: number;
   onEditPageProperties?: (event: MouseEvent) => void;
   onEditPreamble?: () => void;
@@ -95,6 +98,7 @@ function RefBlocksAtDepth(props: {
           pageKind={props.pageKind}
           path={props.path}
           sourceFormat={props.sourceFormat}
+          readAt={props.readAt}
           onEditPageProperties={props.onEditPageProperties}
           onEditPreamble={props.onEditPreamble}
           onPress={props.onPress}
@@ -112,6 +116,7 @@ function RefBlocksAtDepth(props: {
 
 function RefBlock(props: {
   block: BlockDto;
+  readAt: number;
   page?: string;
   pageKind?: "journal" | "page";
   path?: string;
@@ -313,7 +318,7 @@ function RefBlock(props: {
               {/* GH #518: ticks the SOURCE block through its own checkbox path
                   (OG block-checkbox on a referenced block). */}
               <SourceTaskCheckbox marker={facets().marker} target={refTarget}
-                result={{ id: props.block.id, page: props.page ?? "", kind: props.pageKind, path: props.path, dto: props.block }} />{" "}
+                result={{ id: props.block.id, page: props.page ?? "", kind: props.pageKind, path: props.path, dto: props.block, readAt: props.readAt }} />{" "}
             </Show>
             <Show when={props.sourceFormat && facets().marker}>
               <span class={`block-marker marker-${facets().marker?.toLowerCase()}`}>
@@ -365,6 +370,7 @@ function RefBlock(props: {
           <div class="block-children">
             <RefBlocksAtDepth blocks={props.block.children} page={props.page} pageKind={props.pageKind} path={props.path}
               sourceFormat={props.sourceFormat}
+              readAt={props.readAt}
               onEditPageProperties={props.onEditPageProperties}
               onEditPreamble={props.onEditPreamble}
               onPress={props.onPress}

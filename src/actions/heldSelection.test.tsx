@@ -1,3 +1,4 @@
+import { readNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { createEffect, createRoot, createSignal, For, type JSX } from "solid-js";
 import { render } from "solid-js/web";
@@ -194,7 +195,7 @@ it.each([["ref", false], ["ref", true], ["query", false], ["query", true], ["emb
     const [shown, setShown] = createSignal(row(first));
     ensurePageLoaded(first);
     vi.spyOn(backend(), "getPage").mockResolvedValue(first);
-    const root = mount(() => <LiveRefGroup page="P" kind="page" path={first.id} surface={surface} eager
+    const root = mount(() => <LiveRefGroup readAt={readNow().readAt} page="P" kind="page" path={first.id} surface={surface} eager
       embedId={surface === "embed" ? uuid : undefined} blocks={shown().blocks} />);
     const live = () => root.querySelector<HTMLElement>(".ls-block:not(.ref-block)[data-block-id]");
     await vi.waitFor(() => expect(live()).toBeTruthy());
@@ -400,7 +401,7 @@ it.each([
   const lines = () => { const [top] = loadedPage("P")!.roots; return nested ? node(top).children : loadedPage("P")!.roots; };
   const line = (text: string) => lines().find(id => node(id).raw.startsWith(`TODO ${text}`))!;
   const root = mount(() => <>{surface === "source" ? <Block id={line("beta")} />
-    : <LiveRefGroup page="P" kind="page" path={first.id} surface={surface} eager blocks={structuredClone(first.blocks) as BlockDto[]} />}
+    : <LiveRefGroup readAt={readNow().readAt} page="P" kind="page" path={first.id} surface={surface} eager blocks={structuredClone(first.blocks) as BlockDto[]} />}
     <DatePicker /></>);
   const pick = async () => {
     const chip = () => root.querySelector<HTMLElement>(`.ls-block:not(.ref-block)[data-block-id="${line("beta")}"] .date-chip.scheduled`);

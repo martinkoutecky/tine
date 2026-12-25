@@ -1,3 +1,4 @@
+import { readNow } from "../../tests/shownNow.test.support";
 import { maybeEditorIn } from "../../tests/editorDriver";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
@@ -69,7 +70,7 @@ describe.each(surfaces)("an outside change during an edit in %s", (surface) => {
     const root = document.body.appendChild(document.createElement("div"));
     const dispose = render(() => surface === "main"
       ? <Show when={loadedPage("B")} keyed>{(p) => <For each={p.roots}>{(id) => <Block id={id} />}</For>}</Show>
-      : <LiveRefGroup page="B" kind="page" path="pages/B.md" blocks={answer().blocks} surface={query ? "query" : surface as "ref"} eager />, root);
+      : <LiveRefGroup readAt={readNow().readAt} page="B" kind="page" path="pages/B.md" blocks={answer().blocks} surface={query ? "query" : surface as "ref"} eager />, root);
     const live = (id: string) => root.querySelector<HTMLElement>(`.ls-block:not(.ref-block)[data-block-id="${id}"]`);
     const type = () => { const editor = maybeEditorIn(root); if (editor) editor.input(`${editor.value()}X`); return !!editor; };
     const typed = () => Object.values(doc.byId).filter(({ raw }) => raw.includes("X")).map(({ id }) => id);
@@ -105,7 +106,7 @@ it("a row whose text another program rewrote shows the text that stands there", 
   const loaded = page(start), kid = keyAt(loaded, "1.0"), parent = keyAt(loaded, "1");
   ensurePageLoaded(loaded);
   const root = document.body.appendChild(document.createElement("div"));
-  const dispose = render(() => <LiveRefGroup page="B" kind="page" path="pages/B.md" blocks={loaded.blocks.slice(0, 3)} surface="ref" eager />, root);
+  const dispose = render(() => <LiveRefGroup readAt={readNow().readAt} page="B" kind="page" path="pages/B.md" blocks={loaded.blocks.slice(0, 3)} surface="ref" eager />, root);
   const live = () => [...root.querySelectorAll<HTMLElement>(".ls-block:not(.ref-block)")].map(el => el.dataset.blockId);
   try {
     await vi.waitFor(() => expect(live()).toContain(kid));

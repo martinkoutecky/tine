@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { render } from "solid-js/web";
 import { Block } from "../render/BlockView";
@@ -41,10 +42,10 @@ afterEach(() => {
 });
 
 function page(roots: string[]): FeedPage {
-  return { name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots, format: "md", readOnly: false, guide: false };
+  return { name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots, format: "md", readOnly: false, guide: false, ...pageNow() };
 }
 function node(id: string, raw: string, parent: string | null, children: string[] = []): StoreNode {
-  return { id, raw, collapsed: false, parent, page: "Sheet", children };
+  return { id, raw, collapsed: false, parent, page: "Sheet", children, ...blockNow() };
 }
 
 function tableDoc() {

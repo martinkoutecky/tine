@@ -29,8 +29,9 @@
  * The writes (`cycleSelectionTasks`, `indentSelection`, `outdentSelection`,
  * `deleteSelection`, `mergeSelection`, `setSelectionHeading`,
  * `moveSelectionItems`) read the selection here and hand the blocks to the
- * document's verbs; `commandTargetIds(false, pointerId)` names the blocks a heading
- * command acts on.
+ * document's verbs; `writeTargetIds(top, pointerId)` names the blocks for a command that writes, as `commandTargetIds`.
+ * Each asks first whether another program changed them since they were chosen: then nothing is written, a notice says
+ * so and the selection ends.
  *
  * The cell selection: `cellSel(gridId?)` is the selected cells (a cell, range or seam) or null; with a grid id it
  * wakes only that grid's readers. `selectCells(sel)` installs one: the block selection is cleared and the edit ends
@@ -61,7 +62,7 @@ export { ownSelectionSurface, selectionScope, selectedIds, singleSelectedId, isS
   extendSelectionTo, hasSelection, blankOutlineSelection, moveSelection, selectBlockSubtree,
   expandBlockSelection, topSelected, selectionMarkdown } from "./selection";
 export { cycleSelectionTasks, indentSelection, outdentSelection, deleteSelection, mergeSelection, moveSelectionItems,
-  setSelectionHeading, commandTargetIds, paneSurface, surfacePane, selectCells, clearCellSelection } from "./selection";
+  setSelectionHeading, commandTargetIds, writeTargetIds, paneSurface, surfacePane, selectCells, clearCellSelection } from "./selection";
 export { cellSel, replaceCellSelection, type CellSel, type ColSeamSel, type RangeSel, type RowSeamSel, type SheetCellCtx, type SheetPoint, type SheetSel } from "./cellSelection";
 export { cellOwner, cellIsSelected, cellIsInLegacyRange, cellIsInRange } from "./cellSelection";
 export { sheetSurfaceKey, querySurfaceKey, editingInSheet, enclosingSheetSurface } from "./cellSelection";

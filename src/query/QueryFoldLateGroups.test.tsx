@@ -1,3 +1,4 @@
+import { blockNow, pageNow, readNow } from "../tests/shownNow.test.support";
 import { flushChangeKeys } from "../changeKeys";
 // GH #1004: "Collapse (one level)" / "Expand (one level)" on a selected query block reach the result groups that
 // were not drawn yet. Results on many pages draw one group per page as it comes near the screen; the command only
@@ -84,9 +85,9 @@ const settle = async () => { for (let i = 0; i < 4; i++) await tick(); };
 const run = (id: string) => paletteCommands().find((c) => c.id === id)!.run();
 const scroll = async () => { const held = gate.held.splice(0); for (const draw of held) draw(); await settle(); };
 const pageOf = (name: string, roots: string[], readOnly = false): FeedPage =>
-  ({ name, kind: "page", title: name, preBlock: null, roots, format: "md", readOnly, guide: false });
+  ({ name, kind: "page", title: name, preBlock: null, roots, format: "md", readOnly, guide: false, ...pageNow() });
 const node = (id: string, raw: string, page: string, parent: string | null, children: string[] = []): StoreNode =>
-  ({ id, raw, collapsed: false, parent, page, children });
+  ({ id, raw, collapsed: false, parent, page, children, ...blockNow() });
 
 interface Fixture { pages: number; /** hits without a child */ leaves?: number[]; readOnly?: number[] }
 /** `pages` pages P0…, each with one hit `h<i>` ("TODO") that has one child `c<i>`; the query block is on "Tasks". */
@@ -102,7 +103,7 @@ function load(fixture: Fixture, queryRaw = "{{query (task TODO)}}") {
     pages.push(pageOf(name, [`h${i}`], fixture.readOnly?.includes(i)));
     const dto: BlockDto = { id: `h${i}`, raw: `TODO hit ${i}`, marker: "TODO", collapsed: false,
       children: leaf ? [] : [{ id: `c${i}`, raw: `child ${i}`, collapsed: false, children: [] }] };
-    groups.push({ page: name, kind: "page", blocks: [dto] });
+    groups.push({ page: name, kind: "page", blocks: [dto], ...readNow() });
   }
   setDoc({ byId, pages, feed: ["Tasks"], loaded: true });
   vi.spyOn(backend(), "queryRun").mockImplementation(async () => ({ rev: "0", answer: blockRunResult(groups) }));
@@ -248,7 +249,7 @@ describe("one-level fold commands reach query result groups not drawn yet (GH #1
     const pages = [pageOf("Tasks", ["query"], readOnly.includes("Tasks")),
       ...names.filter((n) => n !== "Tasks").map((n) => pageOf(n, Object.entries(nodes).filter(([, [pg, parent]]) => pg === n && parent === null).map(([id]) => id), readOnly.includes(n)))];
     const dto = (id: string): BlockDto => ({ id, raw: `TODO ${id}`, marker: "TODO", collapsed: false, children: byId[id].children.map(dto) });
-    const groups: RefGroup[] = groupHits.map(([pg, hits]) => ({ page: pg, kind: "page", blocks: hits.map(dto) }));
+    const groups: RefGroup[] = groupHits.map(([pg, hits]) => ({ page: pg, kind: "page", blocks: hits.map(dto), ...readNow() }));
     setDoc({ byId, pages, feed: ["Tasks"], loaded: true });
     vi.spyOn(backend(), "queryRun").mockImplementation(async () => ({ rev: "0", answer: blockRunResult(groups) }));
   }

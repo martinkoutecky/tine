@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "./tests/shownNow.test.support";
 import { fromRow } from "./names";
 import type { PageDto, PageRead } from "./types";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -270,7 +271,7 @@ it.each(["zoom", "Journals day"].flatMap(surface =>
 });
 
 function page(name: string, kind: "page" | "journal", roots: string[]): FeedPage {
-  return { name, kind, title: name, preBlock: null, roots, format: "md", readOnly: false, guide: false };
+  return { name, kind, title: name, preBlock: null, roots, format: "md", readOnly: false, guide: false, ...pageNow() };
 }
 
 /** Mark `name` dirty on a bound host: the noted edit opens the page there, so
@@ -286,7 +287,7 @@ async function heldDirty(name: string): Promise<{ host: TestHost; key: string }>
 }
 
 function node(id: string, pageName: string): StoreNode {
-  return { id, raw: "loaded elsewhere", collapsed: false, parent: null, page: pageName, children: [] };
+  return { id, raw: "loaded elsewhere", collapsed: false, parent: null, page: pageName, children: [], ...blockNow() };
 }
 
 describe("mobile external link delegation", () => {

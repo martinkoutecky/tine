@@ -67,7 +67,7 @@ import { createRecordFieldsMemo, recordFacets, rowRaw, selectedTableFields, tabl
 import { createTableColumnResize } from "./tableColumnResize";
 import { windowOf } from "../windowRealm";
 
-interface RowRecord extends FormulaEvalRow {}
+type RowRecord = FormulaEvalRow;
 
 export const __sheetTableTestHooks: { onIndexRow?: (rowId: string) => void } = {};
 

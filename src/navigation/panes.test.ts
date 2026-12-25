@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   adjustPaneSize,
@@ -135,11 +136,11 @@ describe("PDF workspace routes", () => {
 function setJournalFeed(entries: { name: string; blockId?: string }[]) {
   setDoc({
     byId: Object.fromEntries(entries.flatMap(({ name, blockId }) => blockId ? [[blockId, {
-      id: blockId, raw: "Journal block", collapsed: false, parent: null, page: name, children: [],
+      id: blockId, raw: "Journal block", collapsed: false, parent: null, page: name, children: [], ...blockNow(),
     }]] : [])),
     pages: entries.map(({ name, blockId }) => ({
       name, kind: "journal" as const, title: name, preBlock: null,
-      roots: blockId ? [blockId] : [], format: "md" as const, readOnly: false, guide: false,
+      roots: blockId ? [blockId] : [], format: "md" as const, readOnly: false, guide: false, ...pageNow(),
     })),
     feed: entries.map(({ name }) => name),
     loaded: true,

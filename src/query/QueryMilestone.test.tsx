@@ -1,3 +1,4 @@
+import { blockNow, pageNow, readNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { render } from 'solid-js/web';
 import { createSignal } from 'solid-js';
@@ -19,8 +20,8 @@ import { resolveResultRow } from '../document';
 beforeAll(async () => { await initParser(); });
 afterEach(() => { resetStore(); closeExportModal(); setToasts([]); vi.restoreAllMocks(); document.body.replaceChildren(); });
 function load(raw: string, id = 'same') {
-  setDoc({ byId: { [id]: { id, raw, collapsed: false, parent: null, page: 'Source', children: ['child'] }, child: { id: 'child', raw: 'Child', collapsed: false, parent: id, page: 'Source', children: [] } },
-    pages: [{ id: 'pages/Source.md', name: 'Source', kind: 'page', title: 'Source', preBlock: null, roots: [id], format: 'md', readOnly: false, guide: false }], feed: ['Source'], loaded: true });
+  setDoc({ byId: { [id]: { id, raw, collapsed: false, parent: null, page: 'Source', children: ['child'], ...blockNow() }, child: { id: 'child', raw: 'Child', collapsed: false, parent: id, page: 'Source', children: [], ...blockNow() } },
+    pages: [{ id: 'pages/Source.md', name: 'Source', kind: 'page', title: 'Source', preBlock: null, roots: [id], format: 'md', readOnly: false, guide: false, ...pageNow() }], feed: ['Source'], loaded: true });
 }
 it('does not toggle the matching locator of a different graph after the load await', async () => {
   load('TODO Original graph');
@@ -32,7 +33,7 @@ it('does not toggle the matching locator of a different graph after the load awa
 it('does not bulk-fold a replacement at a stale result runtime locator', async () => {
   const old = { id: 'same', raw: 'Original query match', collapsed: false, children: [] };
   load('Unrelated replacement after external insertion', 'stranger');
-  await collapseQueryResults([{ page: 'Source', kind: 'page', path: 'pages/Source.md', blocks: [old] }], true);
+  await collapseQueryResults([{ page: 'Source', kind: 'page', path: 'pages/Source.md', blocks: [old], ...readNow() }], true);
   expect(blockProperty('stranger', 'collapsed')).toBeNull();
   expect(toasts().map(toast => toast.message)).toEqual(['1 results changed since the query ran; run it again']);
 });
@@ -47,7 +48,7 @@ it('refuses the whole selection when one of its blocks is gone', async () => {
   await openQueryResultsCopy([{ page: 'Source', kind: 'page', path: 'pages/Source.md', blocks: [
     { id: 'same', raw: 'Old match', collapsed: false, children: [] },
     { id: 'kept', raw: 'Selected', collapsed: false, children: [] },
-  ] }]);
+  ], ...readNow() }]);
   expect(exportModal()).toBeNull();
   expect(JSON.stringify(exportModal())).not.toContain('Replacement');
   expect(toasts().map(toast => toast.message)).toEqual(['1 results changed since the query ran; run it again']);
@@ -58,12 +59,12 @@ it('finds a block in a read page by its key while the text is the shown one, in 
     const property = format === 'md' ? `\nid:: ${uuid}` : `\n:PROPERTIES:\n:id: ${uuid}\n:END:`;
     const dto = { id: uuid, raw: 'Original' + property, collapsed: false, children: [] };
     const source = { name: 'Source', kind: 'page' as const, title: 'Source', pre_block: null, format, blocks: [dto] };
-    const row = { id: uuid, dto, page: 'Source', kind: 'page' as const };
+    const row = { id: uuid, dto, page: 'Source', kind: 'page' as const, ...readNow() };
     expect(resolveResultRow(row, source)?.id).toBe(uuid);
     expect(resolveResultRow(row, { ...source, blocks: [{ ...dto, raw: 'Edited' + property }] })).toBeNull();
     expect(resolveResultRow(row, { ...source, blocks: [{ ...dto, id: 'stranger' }] })).toBeNull();
     expect(resolveResultRow(row, { ...source, blocks: [{ ...dto, raw: 'Original' }] })).toBeNull();
-    expect(resolveResultRow({ ...row, dto: { ...dto, raw: 'Original' } }, source)).toBeNull();
+    expect(resolveResultRow({ ...row, dto: { ...dto, raw: 'Original' }, ...readNow() }, source)).toBeNull();
   }
 });
 it('validates read-only page-property selections against the hydrated header', () => {
@@ -72,7 +73,7 @@ it('validates read-only page-property selections against the hydrated header', (
   expect(samePagePropertyResult(hit, 'related:: [[Replacement]]', 'md')).toBe(false);
 });
 it('does not copy a replacement at a frozen Search selection runtime locator', async () => {
-  const old: QueryHit[] = [{ entity: 'block', page: 'Source', kind: 'page', path: 'pages/Source.md', block: { id: 'same', raw: 'Original graph selection', collapsed: false, children: [] }, display_text: 'Original graph selection', evidence: [] }];
+  const old: QueryHit[] = [{ entity: 'block', page: 'Source', kind: 'page', path: 'pages/Source.md', block: { id: 'same', raw: 'Original graph selection', collapsed: false, children: [] }, display_text: 'Original graph selection', evidence: [], ...readNow() }];
   const [hits, setHits] = createSignal(old);
   const root=document.createElement('div'); document.body.append(root);
   const dispose = render(() => <QueryResultsSelection hits={hits()} />, root);

@@ -1,3 +1,4 @@
+import { readNow } from "../../tests/shownNow.test.support";
 import { editorIn, maybeEditorIn, type EditorDriver } from "../../tests/editorDriver";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { type JSX } from "solid-js";
@@ -72,7 +73,7 @@ describe("preamble query rows", () => {
     const hit: BlockDto = { id: "page-preamble:Page:source", raw: "Prose [[Target]]", collapsed: false, page_preamble: true, children: [] };
     const [blocks, setBlocks] = createSignal([hit]);
     ResultsTicket.capture().adopt(hit);
-    const { root, dispose } = mount(() => <LiveRefGroup page="Source" kind="page" blocks={blocks()} surface={surface} eager />);
+    const { root, dispose } = mount(() => <LiveRefGroup readAt={readNow().readAt} page="Source" kind="page" blocks={blocks()} surface={surface} eager />);
     try {
       await vi.waitFor(() => expect(loadedPage("Source")).toBeDefined());
       expect(root.textContent).toContain("Prose");
@@ -107,7 +108,7 @@ describe("preamble query rows", () => {
     vi.spyOn(backend(), "getPage").mockResolvedValue({ ...sourcePage(), pre_block: "Replacement [[Target]]\n" });
     const hit: BlockDto = { id: "page-preamble:Page:source", raw: "Old [[Target]]", collapsed: false, page_preamble: true, children: [] };
     ResultsTicket.capture().adopt(hit);
-    const { root, dispose } = mount(() => <LiveRefGroup page="Source" kind="page" blocks={[hit]} surface="query" eager />);
+    const { root, dispose } = mount(() => <LiveRefGroup readAt={readNow().readAt} page="Source" kind="page" blocks={[hit]} surface="query" eager />);
     try {
       await vi.waitFor(() => expect(loadedPage("Source")).toBeDefined());
       advanceResultsEpoch();
@@ -131,7 +132,7 @@ describe("opening text controls on result rows", () => {
     vi.spyOn(window, "open").mockImplementation(() => null);
     const hit: BlockDto = { id: "page-preamble:Page:source", raw: text, collapsed: false, page_preamble: true, children: [] };
     ResultsTicket.capture().adopt(hit);
-    const { root, dispose } = mount(() => <LiveRefGroup page="Source" kind="page" blocks={[hit]} surface={surface} eager />);
+    const { root, dispose } = mount(() => <LiveRefGroup readAt={readNow().readAt} page="Source" kind="page" blocks={[hit]} surface={surface} eager />);
     try {
       await vi.waitFor(() => expect(loadedPage("Source")).toBeDefined());
       const control = await vi.waitFor(() => {
@@ -163,7 +164,7 @@ it.each(OPENING_SHAPE_SURFACE_CASES.flatMap((c) => (["ref", "query"] as const).m
     vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([]) });
     const hit: BlockDto = { id: "page-preamble:Page:source", raw: text, collapsed: false, page_preamble: true, children: [] };
     ResultsTicket.capture().adopt(hit);
-    const { root, dispose } = mount(() => <LiveRefGroup page="Source" kind="page" blocks={[hit]} surface={surface} eager />);
+    const { root, dispose } = mount(() => <LiveRefGroup readAt={readNow().readAt} page="Source" kind="page" blocks={[hit]} surface={surface} eager />);
     try {
       await vi.waitFor(() => expect(loadedPage("Source")).toBeDefined());
       const row = await vi.waitFor(() => {
@@ -183,7 +184,7 @@ it.each(OPENING_DRAWER_CASES.flatMap(([text, format, lines]) =>
     vi.spyOn(backend(), "getPage").mockResolvedValue({ ...sourcePage(format), pre_block: text + "\n" });
     const hit: BlockDto = { id: "page-preamble:Page:source", raw: text, collapsed: false, page_preamble: true, children: [] };
     ResultsTicket.capture().adopt(hit);
-    const { root, dispose } = mount(() => <LiveRefGroup page="Source" kind="page" blocks={[hit]} surface={surface} eager />);
+    const { root, dispose } = mount(() => <LiveRefGroup readAt={readNow().readAt} page="Source" kind="page" blocks={[hit]} surface={surface} eager />);
     try {
       await vi.waitFor(() => expect(loadedPage("Source")).toBeDefined());
       // The row's format is its page's: wait for the page, as a reader sees it.
@@ -205,7 +206,7 @@ it.each([["Intro\n\n1. [ ] item", "md"], ["Intro\n\n- [X] item", "org"]] as cons
     vi.spyOn(backend(), "getPage").mockResolvedValue({ ...sourcePage(format), pre_block: text + "\n" });
     const hit: BlockDto = { id: "page-preamble:Page:source", raw: text, collapsed: false, page_preamble: true, children: [] };
     ResultsTicket.capture().adopt(hit);
-    const { root, dispose } = mount(() => <LiveRefGroup page="Source" kind="page" blocks={[hit]} surface="ref" eager />);
+    const { root, dispose } = mount(() => <LiveRefGroup readAt={readNow().readAt} page="Source" kind="page" blocks={[hit]} surface="ref" eager />);
     try {
       await vi.waitFor(() => expect(loadedPage("Source")).toBeDefined());
       const box = await vi.waitFor(() => {
@@ -230,7 +231,7 @@ describe("opening text with later property groups", () => {
     const preamble: BlockDto = { id: "page-preamble:Page:source", raw: OPENING, collapsed: false, page_preamble: true, children: [] };
     const blocks = [propertyRow(), preamble];
     ResultsTicket.capture().adopt(blocks);
-    const { root, dispose } = mount(() => <LiveRefGroup page="Source" kind="page" blocks={blocks} surface={surface} eager />);
+    const { root, dispose } = mount(() => <LiveRefGroup readAt={readNow().readAt} page="Source" kind="page" blocks={blocks} surface={surface} eager />);
     try {
       await vi.waitFor(() => expect(loadedPage("Source")).toBeDefined());
       const row = await vi.waitFor(() => {
@@ -264,7 +265,7 @@ describe("page properties in Linked References (GH #486)", () => {
   it("keeps the rendered properties row when its source page is re-admitted unchanged (GH #886)", async () => {
     const source = sourcePage();
     vi.spyOn(backend(), "getPage").mockResolvedValue(source);
-    const { root, dispose } = mount(() => <LiveRefGroup page="Source" kind="page" format={source.format} blocks={[propertyRow()]} surface="ref" eager />);
+    const { root, dispose } = mount(() => <LiveRefGroup readAt={readNow().readAt} page="Source" kind="page" format={source.format} blocks={[propertyRow()]} surface="ref" eager />);
     try {
       await vi.waitFor(() => expect(loadedPage("Source")).toBeDefined());
       const row = await vi.waitFor(() => {
@@ -292,8 +293,8 @@ describe("page properties in Linked References (GH #486)", () => {
   it("restores identical read-only markup in both groups after header editing (GH #753)", async () => {
     vi.spyOn(backend(), "getPage").mockResolvedValue(sourcePage());
     const { root, dispose } = mount(() => <>
-      <LiveRefGroup page="Source" kind="page" blocks={[propertyRow()]} surface="ref" eager />
-      <LiveRefGroup page="Source" kind="page" blocks={[propertyRow()]} surface="ref" eager />
+      <LiveRefGroup readAt={readNow().readAt} page="Source" kind="page" blocks={[propertyRow()]} surface="ref" eager />
+      <LiveRefGroup readAt={readNow().readAt} page="Source" kind="page" blocks={[propertyRow()]} surface="ref" eager />
     </>);
     try {
       await vi.waitFor(() => expect(loadedPage("Source")).toBeDefined());
@@ -317,8 +318,8 @@ describe("page properties in Linked References (GH #486)", () => {
   it("clearing the properties leaves no stale property text in either group (GH #753)", async () => {
     vi.spyOn(backend(), "getPage").mockResolvedValue(sourcePage());
     const { root, dispose } = mount(() => <>
-      <LiveRefGroup page="Source" kind="page" blocks={[propertyRow()]} surface="ref" eager />
-      <LiveRefGroup page="Source" kind="page" blocks={[propertyRow()]} surface="ref" eager />
+      <LiveRefGroup readAt={readNow().readAt} page="Source" kind="page" blocks={[propertyRow()]} surface="ref" eager />
+      <LiveRefGroup readAt={readNow().readAt} page="Source" kind="page" blocks={[propertyRow()]} surface="ref" eager />
     </>);
     try {
       await vi.waitFor(() => expect(loadedPage("Source")).toBeDefined());
@@ -341,8 +342,8 @@ describe("page properties in Linked References (GH #486)", () => {
     const submit = vi.spyOn(backend(), "pageSubmit");
     vi.spyOn(backend(), "getPage").mockResolvedValue(sourcePage());
     const { root, dispose } = mount(() => <>
-      <LiveRefGroup page="Source" kind="page" blocks={[propertyRow()]} surface="ref" eager />
-      <LiveRefGroup page="Source" kind="page" blocks={[propertyRow()]} surface="ref" eager />
+      <LiveRefGroup readAt={readNow().readAt} page="Source" kind="page" blocks={[propertyRow()]} surface="ref" eager />
+      <LiveRefGroup readAt={readNow().readAt} page="Source" kind="page" blocks={[propertyRow()]} surface="ref" eager />
     </>);
     try {
       await vi.waitFor(() => expect(loadedPage("Source")).toBeDefined());
@@ -380,7 +381,7 @@ describe("page properties in Linked References (GH #486)", () => {
   it("an org page opens its properties panel instead (no header editor there)", async () => {
     vi.spyOn(backend(), "getPage").mockResolvedValue(sourcePage("org"));
     const { root, dispose } = mount(() => (
-      <LiveRefGroup page="Source" kind="page" blocks={[propertyRow("#+tags: Target\n#+typo-key: book")]} surface="ref" eager />
+      <LiveRefGroup readAt={readNow().readAt} page="Source" kind="page" blocks={[propertyRow("#+tags: Target\n#+typo-key: book")]} surface="ref" eager />
     ));
     try {
       await vi.waitFor(() => expect(loadedPage("Source")).toBeDefined());
@@ -438,7 +439,7 @@ describe("synthetic row beside an ordinary row in a query group (card hCP6Js)", 
     ensurePageLoaded(sourcePage());
     const rows = [syntheticRows[kind](), body()];
     ResultsTicket.capture().adopt(rows);
-    const { root, dispose } = mount(() => <LiveRefGroup page="Source" kind="page" blocks={rows} surface="query" eager />);
+    const { root, dispose } = mount(() => <LiveRefGroup readAt={readNow().readAt} page="Source" kind="page" blocks={rows} surface="query" eager />);
     try {
       const editor = await openBody(root);
       replaceValue(editor, "Body block typed");
@@ -456,7 +457,7 @@ describe("synthetic row beside an ordinary row in a query group (card hCP6Js)", 
     ensurePageLoaded(sourcePage());
     const rows = [propertyRow(), body()];
     ResultsTicket.capture().adopt(rows);
-    const { root, dispose } = mount(() => <LiveRefGroup page="Source" kind="page" blocks={rows} surface="query" eager />);
+    const { root, dispose } = mount(() => <LiveRefGroup readAt={readNow().readAt} page="Source" kind="page" blocks={rows} surface="query" eager />);
     try {
       const editor = await openBody(root);
       await vi.waitFor(() => expect(ResultsTicket.settled()).toBe(true));
@@ -477,7 +478,7 @@ describe("synthetic row beside an ordinary row in a query group (card hCP6Js)", 
       blocks: [{ id: "other", raw: "Other block", collapsed: false, children: [] }] } as PageRead);
     const rows = [propertyRow(), body()];
     ResultsTicket.capture().adopt(rows);
-    const { root, dispose } = mount(() => <LiveRefGroup page="Source" kind="page" blocks={rows} surface="query" eager />);
+    const { root, dispose } = mount(() => <LiveRefGroup readAt={readNow().readAt} page="Source" kind="page" blocks={rows} surface="query" eager />);
     try {
       const editor = await openBody(root);
       replaceValue(editor, "Body block typed");
@@ -490,7 +491,7 @@ describe("synthetic row beside an ordinary row in a query group (card hCP6Js)", 
     ensurePageLoaded(sourcePage());
     const rows = [propertyRow(), body()];
     ResultsTicket.capture().adopt(rows);
-    const { root, dispose } = mount(() => <LiveRefGroup page="Source" kind="page" blocks={rows} surface="query" eager />);
+    const { root, dispose } = mount(() => <LiveRefGroup readAt={readNow().readAt} page="Source" kind="page" blocks={rows} surface="query" eager />);
     try {
       await vi.waitFor(() => expect(liveBody(root)).not.toBeNull());
       // A watcher or conflict reload installs changed backend content over the loaded page.

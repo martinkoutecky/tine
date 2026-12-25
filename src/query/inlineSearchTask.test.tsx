@@ -1,3 +1,4 @@
+import { readNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { initParser } from "../text/parse";
@@ -35,7 +36,7 @@ async function shown(kind: "native" | "DSL", rows: ReturnType<typeof task>[]) {
     query: { anchor: "block", filter: { kind: "raw", text: form, diagnostic_kind: "not_applicable" }, diagnostics: [], source: { kind: "og", original: form, og_options: "" } },
     view: { view: "search" }, legacy_table: false,
   } as ParsedQuery);
-  vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([{ page: "Source", kind: "page", path, format: "md", blocks: rows }]) });
+  vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([{ page: "Source", kind: "page", path, format: "md", blocks: rows, ...readNow() }]) });
   const search = vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: {
     hits: rows.map(block => ({ entity: "block" as const, page: "Source", kind: "page" as const, path, block, is_comment: false, score: 0,
       match_class: "body_evidence" as const, display_text: block.raw, evidence: [] })),

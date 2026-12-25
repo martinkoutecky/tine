@@ -1,3 +1,4 @@
+import { readNow } from "../../tests/shownNow.test.support";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../../interface/backend";
@@ -61,8 +62,8 @@ it.each([
   vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [] });
   const pathReads = vi.spyOn(backend(), "getPageByPath").mockImplementation(async path => [...pages.values()].find(page => page.id === path) ?? null);
   backendReadsQueries({ [queryArgument]: { form: "(task TODO)", opts: collapsed ? "{:collapsed? true}" : "" } });
-  const groups = [{ page: "Tasks", kind: "page" as const, blocks: [queried] },
-    { page: "More", kind: "page" as const, blocks: pages.get("More")!.blocks }].slice(0, groupCount);
+  const groups = [{ page: "Tasks", kind: "page" as const, blocks: [queried], ...readNow() },
+    { page: "More", kind: "page" as const, blocks: pages.get("More")!.blocks, ...readNow() }].slice(0, groupCount);
   const run = vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups) });
   mainPaneRouter.replaceActiveRoute({ kind: "page", name: "Host", pageKind: "page" });
   const host = document.createElement("div"); document.body.append(host);
@@ -170,7 +171,7 @@ it("counts a BEGIN_QUERY container as a pending host until its results are searc
   vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [] });
   vi.spyOn(backend(), "getPageByPath").mockImplementation(async path => [...pages.values()].find(page => page.id === path) ?? null);
   backendReadsQueries({ "(task TODO) {:table-view? false}": { form: "(task TODO)", opts: "{:table-view? false}" } });
-  const run = vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([{ page: "Tasks", kind: "page", blocks: [queried] }]) });
+  const run = vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([{ page: "Tasks", kind: "page", blocks: [queried], ...readNow() }]) });
   mainPaneRouter.replaceActiveRoute({ kind: "page", name: "Host", pageKind: "page" });
   const host = document.createElement("div"); document.body.append(host);
   const dispose = render(() => <><div data-pane-id="main"><PageView /></div><InPageFind /></>, host);

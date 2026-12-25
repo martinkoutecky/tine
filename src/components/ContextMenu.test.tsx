@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { fromRow } from "../names";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
@@ -61,7 +62,7 @@ describe("BlockMenu — convert an outline into a grid (Show children as →)", 
     return render(node, root);
   }
   const node = (id: string, raw: string, parent: string | null, children: string[]): StoreNode => ({
-    id, raw, collapsed: false, parent, page: "P", children,
+    id, raw, collapsed: false, parent, page: "P", children, ...blockNow(),
   });
   function load(readOnly = false) {
     setDoc({
@@ -70,7 +71,7 @@ describe("BlockMenu — convert an outline into a grid (Show children as →)", 
         child: node("child", "Child", "parent", []),
         leaf: node("leaf", "Leaf", null, []),
       },
-      pages: [{ name: "P", kind: "page", title: "P", preBlock: null, roots: ["parent", "leaf"], format: "md", readOnly, guide: false }],
+      pages: [{ name: "P", kind: "page", title: "P", preBlock: null, roots: ["parent", "leaf"], format: "md", readOnly, guide: false, ...pageNow() }],
       feed: ["P"],
       loaded: true,
     });
@@ -1009,10 +1010,10 @@ describe("BlockMenu — insert a block above (GH #480)", () => {
   function loadCodeFirst() {
     setDoc({
       byId: {
-        code: { id: "code", raw: CODE, collapsed: false, parent: null, page: "P", children: [] },
-        after: { id: "after", raw: "plain text", collapsed: false, parent: null, page: "P", children: [] },
+        code: { id: "code", raw: CODE, collapsed: false, parent: null, page: "P", children: [], ...blockNow() },
+        after: { id: "after", raw: "plain text", collapsed: false, parent: null, page: "P", children: [], ...blockNow() },
       },
-      pages: [{ name: "P", kind: "page", title: "P", preBlock: null, roots: ["code", "after"], format: "md", readOnly: false, guide: false }],
+      pages: [{ name: "P", kind: "page", title: "P", preBlock: null, roots: ["code", "after"], format: "md", readOnly: false, guide: false, ...pageNow() }],
       feed: ["P"],
       loaded: true,
     });
@@ -1045,10 +1046,10 @@ describe("BlockMenu — insert a block above (GH #480)", () => {
   it("inserts before a nested block without leaving its parent", () => {
     setDoc({
       byId: {
-        parent: { id: "parent", raw: "Parent", collapsed: false, parent: null, page: "P", children: ["kid"] },
-        kid: { id: "kid", raw: CODE, collapsed: false, parent: "parent", page: "P", children: [] },
+        parent: { id: "parent", raw: "Parent", collapsed: false, parent: null, page: "P", children: ["kid"], ...blockNow() },
+        kid: { id: "kid", raw: CODE, collapsed: false, parent: "parent", page: "P", children: [], ...blockNow() },
       },
-      pages: [{ name: "P", kind: "page", title: "P", preBlock: null, roots: ["parent"], format: "md", readOnly: false, guide: false }],
+      pages: [{ name: "P", kind: "page", title: "P", preBlock: null, roots: ["parent"], format: "md", readOnly: false, guide: false, ...pageNow() }],
       feed: ["P"],
       loaded: true,
     });
@@ -1098,8 +1099,8 @@ describe("page file actions on a conflicted page (GH #490)", () => {
   function loadPage() {
     resetStore();
     setDoc({
-      byId: { only: { id: "only", raw: "Body", collapsed: false, parent: null, page: "P", children: [] } },
-      pages: [{ id: "pages/P.md", name: "P", kind: "page", title: "P", preBlock: null, roots: ["only"], format: "md", readOnly: false, guide: false }],
+      byId: { only: { id: "only", raw: "Body", collapsed: false, parent: null, page: "P", children: [], ...blockNow() } },
+      pages: [{ id: "pages/P.md", name: "P", kind: "page", title: "P", preBlock: null, roots: ["only"], format: "md", readOnly: false, guide: false, ...pageNow() }],
       feed: ["P"],
       loaded: true,
     } as never);

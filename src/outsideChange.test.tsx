@@ -1,5 +1,6 @@
 // What a menu, a view, a drop or a fold was opened on is that block or nothing, whatever another program does to its
 // file. Every key here comes from the core itself (`corePage`).
+import { readNow } from "./tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { For, Show } from "solid-js";
 import { render } from "solid-js/web";
@@ -27,7 +28,7 @@ import { backendReadsQueries, blockRunResult } from "./tests/queryReadingsTestki
 import { installFileDrop } from "./filedrop";
 import { closeContextMenu, openBlockInSidebar, openContextMenu, openSheetCellContextMenu, rightSidebar, setRightSidebar } from "./ui";
 import { tabTitle } from "./shell/TabBar";
-import { beginPageHeaderEdit, deleteBlock, heldRemoval, ResultsTicket, setCollapsedDeep } from "./document";
+import { beginPageHeaderEdit, deleteBlock, heldBlocks, setCollapsedDeep } from "./document";
 import { pageToDto } from "./document/convert";
 import type { BlockDto } from "./types";
 import { corePage, outlineFile, type CorePage, type Tree } from "./document/coreKeys.test.support";
@@ -193,7 +194,7 @@ describe("another program changes the text of a block known by its id::, on whic
   const block = () => loadedPage("P")!.roots[1];
   it.each([["the text", text("b from the phone", "14")], ["the day", text("b", "21")]])("%s: nothing is written over it and the user is told", async (_, to) => {
     await open(text("b", "14"));
-    const row = { id: block(), page: "P", kind: "page" as const, dto: core!.read().blocks[1] };
+    const row = { id: block(), page: "P", kind: "page" as const, dto: core!.read().blocks[1], ...readNow() };
     const late = [liveWriteTarget(block()), liveWriteTarget(row), planningTarget({ blockId: block(), which: "scheduled" })!.resolve];
     outside(to);
     expect(late.map(resolve => resolve())).toEqual([null, null, null]);
@@ -332,7 +333,7 @@ describe("whoever acts later on a block another program rewrote does nothing, an
   });
   it("a block picked in the list after `((`", async () => {
     await open(from);
-    const [pick] = blockPickItems([{ page: "P", kind: "page", blocks: [core!.read().blocks[1]] } as never], "");
+    const [pick] = blockPickItems([{ page: "P", kind: "page", blocks: [core!.read().blocks[1]], ...readNow() } as never], "");
     outside(to);
     const insert = vi.fn();
     acceptBlockRefPick(pick.blockRef!, { intended: () => true, current: () => true, triggerOpen: () => true, sourcePage: () => "P", insert } as never);
@@ -493,7 +494,7 @@ it("the fold of a query shown from a page that is not loaded stays with its bloc
 });
 
 /** `dto` as a row of an answer read now. */
-const answered = (dto: BlockDto) => { ResultsTicket.capture().read([dto]); return { id: dto.id, page: "P", kind: "page" as const, dto }; };
+const answered = (dto: BlockDto) => ({ id: dto.id, page: "P", kind: "page" as const, dto, ...readNow() });
 /** Tine saves the page as it is shown; then another device adds a line at its end. */
 const synced = () => {
   const tree = ({ raw, children }: BlockDto): Tree => [raw, children.map(tree)], page = { ...core!.read(), blocks: pageToDto("P")!.blocks };
@@ -720,7 +721,7 @@ it("whatever another program does, no command that waited reaches a block that i
     if (round % 10 === 0) outside(file(page = program.page()));
     const now = keys(), rows = new Map<string, BlockDto>(), index = (blocks: BlockDto[]) => blocks.forEach(block => { rows.set(block.id, block); index(block.children); });
     index(core!.read().blocks);
-    const waiting = flat(page).map((block, at) => ({ block, key: now[at], late: liveWriteTarget(now[at]), may: heldRemoval(), row: answered(rows.get(now[at])!), memo: recordingTarget(now[at]) }));
+    const waiting = flat(page).map((block, at) => ({ block, key: now[at], late: liveWriteTarget(now[at]), may: heldBlocks(), row: answered(rows.get(now[at])!), memo: recordingTarget(now[at]) }));
     if (program.roll(3) === 0) { // The user types in a block, and it is saved.
       const at = program.roll(now.length), typed = flat(page)[at];
       if (!typed.raw.includes("id::")) {

@@ -22,7 +22,7 @@ export { MarginContext } from "./view/marginContext";
 export { type AuthorNeighbors, type ListRun, authorSiblingNeighbors } from "./authorRuns";
 export { QuoteHighlightContext, type QuotedRange } from "./quoteHighlight";
 import { registerCommands, registerMenuSection } from "../actions";
-import { node as docNode, threadRootOf } from "../document";
+import { heldBlocks, node as docNode, threadRootOf } from "../document";
 import { registerCommentHost } from "../editor";
 import { msg } from "../i18n";
 import { captureRenderedCommentSelection, collapseComments, commentFromEditor, commentOnPaletteSelection, openSelectedComment, rememberEditorSelectionForPalette } from "./commentActions";
@@ -41,8 +41,8 @@ registerCommands("comments", {
   "comment/remember-palette-selection": rememberEditorSelectionForPalette,
   "comment/capture-rendered-selection": captureRenderedCommentSelection,
 });
-registerMenuSection("block-comments", ({ multi, commentParent, commentSelection }: { multi: boolean; commentParent: string; commentSelection: ReturnType<typeof captureRenderedCommentSelection> }) => [
-  ...(!multi && docNode(commentParent)?.children.some(child => threadRootOf(child) === child) ? [{ label: msg("comment-collapse-all"), run: () => collapseComments(commentParent) }] : []),
+registerMenuSection("block-comments", ({ multi, commentParent, commentSelection }: { multi: boolean; commentParent: string; commentSelection: ReturnType<typeof captureRenderedCommentSelection> }, may = heldBlocks()) => [
+  ...(!multi && docNode(commentParent)?.children.some(child => threadRootOf(child) === child) ? [{ label: msg("comment-collapse-all"), run: () => { if (may([commentParent])) collapseComments(commentParent); } }] : []),
   ...(commentSelection && !multi ? [{ label: msg("command-comment-on-selection"), run: () => openSelectedComment(commentSelection) }] : []),
 ]);
 registerCommentHost({ marginNavigation, commentFromEditor });

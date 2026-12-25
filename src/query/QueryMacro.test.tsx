@@ -1,3 +1,4 @@
+import { blockNow, pageNow, readNow } from "../tests/shownNow.test.support";
 import { fromRow } from "../names";
 import { flushChangeKeys } from "../changeKeys";
 import { maybeEditorIn } from "../tests/editorDriver";
@@ -100,12 +101,12 @@ function page(roots: string[]): FeedPage {
     roots,
     format: "md",
     readOnly: false,
-    guide: false,
+    guide: false, ...pageNow(),
   };
 }
 
 function node(id: string, raw: string, parent: string | null, children: string[] = []): StoreNode {
-  return { id, raw, collapsed: false, parent, page: "Sheet", children };
+  return { id, raw, collapsed: false, parent, page: "Sheet", children, ...blockNow() };
 }
 
 function queryGroups(ids: string[]): RefGroup[] {
@@ -120,7 +121,7 @@ function queryGroups(ids: string[]): RefGroup[] {
         children: [],
         marker: doc.byId[id].raw.startsWith("TODO") ? "TODO" : undefined,
         properties: [["owner", "Martin"]],
-      })),
+      })), ...readNow(),
     },
   ];
 }
@@ -207,13 +208,13 @@ describe("QueryMacro sheet integration", () => {
     vi.mocked(backend().queryRun).mockResolvedValue({ rev: "0", answer: blockRunResult([{
       page: "Cold source", kind: "page", ...org,
       blocks: [{ id: "cold-org", raw: "/Org title/\n:PROPERTIES:\n:CUSTOM: value\n:END:",
-        children: [], collapsed: false }],
+        children: [], collapsed: false }], ...readNow(),
     }, {
       page: "Cold Markdown source", kind: "page", ...markdown,
-      blocks: [{ id: "cold-md", raw: "_Markdown title_", children: [], collapsed: false }],
+      blocks: [{ id: "cold-md", raw: "_Markdown title_", children: [], collapsed: false }], ...readNow(),
     }, {
       page: "Unknown source", kind: "page",
-      blocks: [{ id: "pathless", raw: "_Literal title_", children: [], collapsed: false }],
+      blocks: [{ id: "pathless", raw: "_Literal title_", children: [], collapsed: false }], ...readNow(),
     }]) });
     const { root, dispose } = mount(() => <QueryMacro body={body} blockId="query" />);
     try {
@@ -847,7 +848,7 @@ describe("QueryMacro sheet integration", () => {
     loadQueryDoc("{{query (task TODO)}}");
     renderedBlocks.add("query");
     mockRun(Array.from({ length: 100 }, (_, index) => ({
-      page: `Result ${index}`, kind: "page", blocks: [{ id: `result-${index}`, raw: "TODO found", children: [], collapsed: false }],
+      page: `Result ${index}`, kind: "page", blocks: [{ id: `result-${index}`, raw: "TODO found", children: [], collapsed: false }], ...readNow(),
     })));
     const frames = new Map<number, FrameRequestCallback>();
     let serial = 0;
@@ -886,7 +887,7 @@ describe("QueryMacro sheet integration", () => {
     loadQueryDoc("{{query (task TODO)}}");
     renderedBlocks.add("query");
     let results: RefGroup[] = Array.from({ length: 100 }, (_, index) => ({
-      page: `Result ${index}`, kind: "page", blocks: [{ id: `result-${index}`, raw: "TODO found", children: [], collapsed: false }],
+      page: `Result ${index}`, kind: "page", blocks: [{ id: `result-${index}`, raw: "TODO found", children: [], collapsed: false }], ...readNow(),
     }));
     mockRun(() => results);
     const frames = new Map<number, FrameRequestCallback>();
@@ -1023,7 +1024,7 @@ describe("QueryMacro sheet integration", () => {
           raw: doc.byId.todo.raw,
           collapsed: false,
           children: [],
-        }],
+        }], ...readNow(),
       },
     ]);
 
@@ -1052,7 +1053,7 @@ describe("QueryMacro sheet integration", () => {
     const freshResult = (): RefGroup[] => [{
       page: "Sheet",
       kind: "page",
-      blocks: [{ id: "hit-root", raw: "TODO Query hit", collapsed: false, children: [] }],
+      blocks: [{ id: "hit-root", raw: "TODO Query hit", collapsed: false, children: [] }], ...readNow(),
     }];
     const runQuery = mockRun(freshResult);
 
@@ -1423,7 +1424,7 @@ describe("QueryMacro sheet integration", () => {
         kind: "page",
         blocks: rows.map(([text, properties], index) => ({
           id: `row-${index}`, raw: text, collapsed: false, children: [], properties,
-        })),
+        })), ...readNow(),
       },
     ];
     const rowsData: Array<[string, Array<[string, string]>]> = [
@@ -1536,7 +1537,7 @@ describe("QueryMacro through query_parse + query_run", () => {
       id: "page-property:Page:source", raw: header.trim(), collapsed: false, page_property: true, children: [],
     }, {
       id: "page-preamble:Page:source", raw: "Prose [[Target]]", collapsed: false, page_preamble: true, children: [],
-    }] }]);
+    }], ...readNow() }]);
     const { root, dispose } = mount(() => <Block id="query" />);
     try {
       const content = await vi.waitFor(() => {

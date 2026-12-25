@@ -8,7 +8,7 @@ import type { BlockDto, PageKind, RefGroup } from "../types";
 import type { AcItem } from "./completionItems";
 
 /** `dto`: the block as the list showed it. */
-export interface BlockRefPickTarget { uuid: string; externalId: string; page: string; kind: PageKind; dto: BlockDto }
+export interface BlockRefPickTarget { uuid: string; externalId: string; page: string; kind: PageKind; dto: BlockDto; readAt: number }
 
 export interface BlockRefPickEditor {
   /** The editor still shows the text and trigger the pick was made against. */
@@ -30,7 +30,7 @@ export interface BlockRefPickEditor {
  * runtime key next to it, a reference that resolves to nothing. */
 export function acceptBlockRefPick(target: BlockRefPickTarget, editor: BlockRefPickEditor): void {
   let inserted = false;
-  const intended = () => editor.intended() && !!resolveResultRow({ id: target.uuid, page: target.page, kind: target.kind, dto: target.dto });
+  const intended = () => editor.intended() && !!resolveResultRow({ id: target.uuid, page: target.page, kind: target.kind, dto: target.dto, readAt: target.readAt });
   void persistBlockRefTarget(target.uuid, target.page, target.kind, undefined, target.externalId, (stampedId) => {
     if (!editor.intended()) return null;
     const sourcePage = editor.sourcePage();
@@ -68,7 +68,7 @@ export function blockPickItems(groups: RefGroup[], editingId: string): AcItem[] 
       items.push({
         label: firstBlockSourceLine(b.raw, loadedPage(g.page)?.format ?? "md", HIDE_ALL) || g.page,
         sub: g.page,
-        blockRef: { uuid: b.id, externalId: authored(b).external, page: g.page, kind: g.kind, dto: b },
+        blockRef: { uuid: b.id, externalId: authored(b).external, page: g.page, kind: g.kind, dto: b, readAt: g.readAt },
       });
     }
   }

@@ -3,6 +3,7 @@
 // edit. NAMED OG DIVERGENCE: OG's `insert-property` hoists every line starting
 // with SCHEDULED/DEADLINE and its writers scan code text (util/property.cljs
 // 244-248); og keeps literal content byte-identical instead.
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { initParser } from "../text/parse";
 import { facetsOf } from "../text/facets";
@@ -25,9 +26,9 @@ afterEach(() => resetStore());
 function load(raw: string, format: "md" | "org" = "md") {
   const page: FeedPage = {
     name: "P", kind: "page", title: "P", preBlock: null, roots: ["a"],
-    format, readOnly: false, guide: false,
+    format, readOnly: false, guide: false, ...pageNow(),
   };
-  const n: Node = { id: "a", raw, collapsed: false, parent: null, page: "P", children: [] };
+  const n: Node = { id: "a", raw, collapsed: false, parent: null, page: "P", children: [], ...blockNow() };
   setWorkflow("todo");
   setDoc({ byId: { a: n }, pages: [page], feed: ["P"], loaded: true });
 }

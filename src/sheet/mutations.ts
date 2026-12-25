@@ -1,5 +1,5 @@
 import { msg, t } from "../i18n";
-import { blockIsGridView, blockPageReadOnly, blockProperty, blockSubtreeMarkdown, commitClipboardWrite, deleteBlock, deleteRoots, formatForBlock, heldRemoval, insertEmptyChildBlock, insertOutlineChildren, depthOf, replaceChildOrders, setRaw, blockWritable, setBlockProperty, undo, withUndoUnit, node as docNode } from "../document";
+import { blockIsGridView, blockPageReadOnly, blockProperty, blockSubtreeMarkdown, commitClipboardWrite, deleteBlock, deleteRoots, formatForBlock, heldBlocks, insertEmptyChildBlock, insertOutlineChildren, depthOf, replaceChildOrders, setRaw, blockWritable, setBlockProperty, undo, withUndoUnit, node as docNode } from "../document";
 import { copyRich, type SheetPoint } from "../actions";
 import { SHEET_CELL_HIDE, FORM_MANAGED, fitsUnderDepthCap, hideKeys, joinProps, splitProps, splitLogbook, parseOutline, type OutlineNode } from "../text";
 import { authoredBlockExcerpt } from "../render/block";
@@ -286,10 +286,11 @@ export function columnRemoval(cellId: string): (() => void) | null {
     const row = docNode(cellId)?.parent, gridId = row && docNode(row)?.parent, col = row ? docNode(row).children.indexOf(cellId) : -1;
     return gridId ? { gridId, col, cells: (gridRows(gridId) ?? []).flatMap(id => docNode(id)?.children[col] ?? []) } : null;
   };
-  const opened = column(), removable = heldRemoval();
+  const opened = column(), shown = new Set(opened?.cells), removable = heldBlocks();
   return opened && (() => {
     const now = column();
-    if (removable(now?.gridId === opened.gridId ? now.cells : [])) deleteColumn(now!.gridId, now!.col);
+    // The cells are named, not the place: one that was not in the column shown stops the removal.
+    if (removable(now?.gridId === opened.gridId && now.cells.every(id => shown.has(id)) ? now.cells : [])) deleteColumn(now!.gridId, now!.col);
   });
 }
 

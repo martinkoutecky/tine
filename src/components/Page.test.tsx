@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { fromRow } from "../names";
 import { maybeEditorIn, type EditorDriver } from "../tests/editorDriver";
 import { openCommentThread } from "../tests/commentEntry";
@@ -76,11 +77,11 @@ function mount(node: () => JSX.Element): { root: HTMLDivElement; dispose: () => 
 }
 
 function page(name: string, kind: "page" | "journal", roots: string[], preBlock: string | null = null): FeedPage {
-  return { name, kind, title: name, preBlock, roots, format: "md", readOnly: false, guide: false };
+  return { name, kind, title: name, preBlock, roots, format: "md", readOnly: false, guide: false, ...pageNow() };
 }
 
 function node(id: string, raw: string, pageName: string, parent: string | null = null, children: string[] = []): StoreNode {
-  return { id, raw, collapsed: false, parent, page: pageName, children };
+  return { id, raw, collapsed: false, parent, page: pageName, children, ...blockNow() };
 }
 
 function tick(): Promise<void> {

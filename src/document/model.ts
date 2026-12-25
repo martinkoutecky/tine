@@ -25,8 +25,8 @@ export interface Node {
   /** The page clock when another program's text last gave this block another text, or left open whether it is the block
    * that was shown (`givenAt`), and when it last changed what stands below it (`underAt`). `marksOf` decides both; whoever
    * waited compares them with the clock at its start (`stands`). What the user does moves neither. */
-  givenAt?: number;
-  underAt?: number;
+  givenAt: number;
+  underAt: number;
   collapsed: boolean;
   parent: string | null; // null = a root of its page
   page: string; // owning page name
@@ -58,7 +58,7 @@ export interface FeedPage {
   day?: number;
   proposalPath?: string;
   /** The page clock when the page came into memory. */
-  loadedAt?: number;
+  loadedAt: number;
 }
 
 export interface DocState {

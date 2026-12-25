@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { backend } from "../interface/backend";
 import { isDirty, resetStore } from "../document";
@@ -59,8 +60,8 @@ function commandRecord() {
 
 function sharedDoc(raw = "same raw") {
   setDoc({
-    byId: { "shared-id": { id: "shared-id", raw, collapsed: false, parent: null, page: "Shared", children: [] } },
-    pages: [{ name: "Shared", kind: "page", title: "Shared", preBlock: null, roots: ["shared-id"], format: "md", readOnly: false, guide: false }],
+    byId: { "shared-id": { id: "shared-id", raw, collapsed: false, parent: null, page: "Shared", children: [], ...blockNow() } },
+    pages: [{ name: "Shared", kind: "page", title: "Shared", preBlock: null, roots: ["shared-id"], format: "md", readOnly: false, guide: false, ...pageNow() }],
     feed: ["Shared"], loaded: true,
   });
 }

@@ -24,6 +24,7 @@ admitRead  # why: all asynchronous working-set admissions compare captured local
 admitSelectedJournalDay  # why: carry admits the selected journal without repeating its day read; batch-crate-names-R2d2
 annotationInfo  # why: moved non-rendering helper from render to document; batch-unit-finish-19a-editor
 annotationInfoForBlock  # why: moved non-rendering helper from render to document; batch-unit-finish-19a-editor
+answerRead  # why: the one place an answer of block rows gets the time of its read, taken before the host is asked; batch-block-keys
 appendFeed
 appendQueryBlock  # why: the share dialog appends a definition block to the exports page through the single capture writer; batch-share-dialog-ui
 appendToTodayJournal
@@ -114,7 +115,7 @@ formatForPage
 formatOfFile  # why: the day move holds a new destination in its file's format, so the format check sees an Org page as Org (merge review d326456c6 finding 3); batch-cm-helpers-day-move
 graphRewriteFrozen  # why: hide query crossing Undo while graph rewrites freeze edits; batch14q4a-followup
 hasMessageDate  # why: dated margin replies are messages with outline bodies (MC5/MC6, #891); batch-mc-messages-1111
-heldRemoval  # why: a menu holds what it was opened on, and one place decides whether its removal may still run; batch-block-keys
+heldBlocks  # why: a menu holds what it was opened on, and one place decides whether its command may still change them; batch-block-keys
 historyReplaying  # why: an editor that undo or redo closes during a composition saves nothing, so history keeps its stacks (GH #767); batch-fix-767-composition
 historyStep  # why: a panel over the page undoes only the steps made in it; batch/floating-boxes
 holdsDayDestination  # why: moved from navigation/routeTypes to document/dayDestination (F3); batch/unit-finish-19a-lower

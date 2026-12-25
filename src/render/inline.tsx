@@ -60,7 +60,7 @@ import { isMobilePlatform } from "../nativeChrome";
 import { touchPrimary } from "../inputCapability";
 import { blockRefTarget, resolveBlockBatched } from "../resolveBatch";
 import { SourceTaskCheckbox } from "./SourceTaskCheckbox";
-import { blockRef, setRaw, flushPage, formatForPage, formatForBlock, isBlockRefUuid, node as docNode, pageHeaderProperties } from "../document";
+import { answerRead, blockRef, setRaw, flushPage, formatForPage, formatForBlock, isBlockRefUuid, node as docNode, pageHeaderProperties } from "../document";
 import { builtin_macro, nested_reference_ranges } from "../interface/wasm/lsdoc_wasm.js";
 import { EmbedMacro, Invocation } from "./EmbedMacro";
 import { VideoMacro, TweetMacro, YoutubeTimestamp, ClozeMacro, ZoteroMacro } from "./MediaMacros";
@@ -336,12 +336,12 @@ export function PageRef(props: PageRefOrigin & { name: string; alias?: JSX.Eleme
     ])}` : null),
     async () => {
       if (props.day !== undefined) {
-        const answer = await readOwned(graphOwner(() => peek.open()), backend().journalDay(props.day));
-        return answer.kind === "current" ? selectedJournalDay(answer.value)?.page ?? null : null;
+        const day = props.day, answer = await readOwned(graphOwner(() => peek.open()), answerRead(async () => selectedJournalDay(await backend().journalDay(day))?.page ?? null));
+        return answer.kind === "current" ? answer.value : null;
       }
       const { name, kind } = description();
-      const result = await readOwned(graphOwner(), props.origin === "written"
-        ? backend().getPage(targetName()) : backend().getPage(name, kind));
+      const result = await readOwned(graphOwner(), answerRead(() => props.origin === "written"
+        ? backend().getPage(targetName()) : backend().getPage(name, kind)));
       if (result.kind === "stale") return null;
       setPreviewPage(result.value?.name);
       return result.value;
@@ -400,7 +400,7 @@ export function PageRef(props: PageRefOrigin & { name: string; alias?: JSX.Eleme
         <PeekPopup
           anchor={() => anchorEl}
           title={<span class="peek-popup-title-name"><EmojiText text={preview()!.title || preview()!.name} /></span>}
-          blocks={() => capped().blocks}
+          blocks={() => capped().blocks} readAt={preview()!.readAt}
           page={preview()!.name}
           path={preview()!.id}
           pageKind={preview()!.kind}
@@ -1231,7 +1231,7 @@ function BlockRefView(props: { face: Extract<Face, { kind: "ref" }>; blockId?: s
   const [previewResource] = createGraphResource(
     () => (peek.open() && grp() ? `${id}\0${changedAny([`block:${id}`, pageChangeKey(grp()!.page)])}` : null),
     async () => {
-      const result = await readOwned(graphOwner(), backend().previewBlock(id, PEEK_BLOCK_CAP));
+      const result = await readOwned(graphOwner(), answerRead(() => backend().previewBlock(id, PEEK_BLOCK_CAP)));
       return result.kind === "current" ? result.value : null;
     },
   );
@@ -1326,7 +1326,7 @@ function BlockRefView(props: { face: Extract<Face, { kind: "ref" }>; blockId?: s
         <PeekPopup
           anchor={() => anchorEl}
           title={<span class="peek-popup-title-name">{preview()!.group.page}</span>}
-          blocks={() => capped().blocks}
+          blocks={() => capped().blocks} readAt={preview()!.group.readAt}
           page={preview()!.group.page}
           path={preview()!.group.path}
           format={preview()!.group.format}

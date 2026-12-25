@@ -21,7 +21,7 @@ import { referenceSearchRequest, sectionOverride, setSectionOverride } from "../
 import { FIND_REFERENCES_ATTR, FIND_REFERENCES_EMPTY_ATTR, FIND_REFERENCES_PAGE_ATTR } from "../../inpageFind";
 import { ReferenceDisclosure } from "../../components/ReferenceDisclosure";
 import { createMembershipResource, groupsContainEdit } from "../../query/resultMembership";
-import { activeSurface } from "../../document";
+import { activeSurface, answerRead } from "../../document";
 import { readPageProperty, setPageProperty } from "../../document";
 import { parseReferenceFilters, writeReferenceFilters } from "../referenceFilters";
 import { referenceKey, referenceRevision, registerUnlinkedReader } from "../referenceKeys";
@@ -147,7 +147,7 @@ export function ReferenceSection(input: { name: string; unlinked?: boolean; jour
       try {
         if (props.unlinked) await registration();
         if (!owner()) return undefined;
-        const result = await readOwned(owner, props.unlinked ? backend().getUnlinkedRefs(n) : backend().getBacklinks(n));
+        const result = await readOwned(owner, answerRead(() => props.unlinked ? backend().getUnlinkedRefs(n) : backend().getBacklinks(n)));
         return result.kind === "current" ? result.value : undefined;
       } catch (error) {
         if (owner()) setLoadError(classifyReferenceLoadError(error));
@@ -589,6 +589,7 @@ export function ReferenceSection(input: { name: string; unlinked?: boolean; jour
                       page={group().page}
                       kind={group().kind}
                       blocks={group().blocks}
+                      readAt={group().readAt}
                       evidence={group().evidence}
                       path={group().path}
                       format={group().format}

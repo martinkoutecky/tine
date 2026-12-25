@@ -51,7 +51,7 @@ import { isBareTagName } from "../tags";
 import { hydrateVisibleQueryPages, SHEET_RENDER_PAGE } from "./queryHydration";
 
 import { elementFromPointIn, windowOf } from "../windowRealm";
-interface RowRecord extends FormulaEvalRow {}
+type RowRecord = FormulaEvalRow;
 
 type BoardColumn = BoardColumnOf<RowRecord>;
 

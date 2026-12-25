@@ -3,8 +3,8 @@ import { blockRegions } from "../text/parse";
 import type { ResultRow } from "../document";
 
 /** The row `dto` of an answer group (or of a hit, which carries the same fields). */
-export function resultRow({ page, kind, path }: Pick<ResultRow, "page" | "kind" | "path">, dto: BlockDto): ResultRow & { dto: BlockDto } {
-  return { id: dto.id, page, kind, path, dto };
+export function resultRow({ page, kind, path, readAt }: Pick<ResultRow, "page" | "kind" | "path"> & { readAt: number }, dto: BlockDto): ResultRow & { dto: BlockDto; readAt: number } {
+  return { id: dto.id, page, kind, path, dto, readAt };
 }
 
 /** Page-property hits are synthetic read-only rows. Validate their parser-owned

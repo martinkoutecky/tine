@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { afterEach, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { backend } from "../interface/backend";
@@ -23,9 +24,9 @@ afterEach(() => {
 
 it("refuses typing, paste, and move while rename IPC is in flight", async () => {
   setDoc({ byId: {
-    a: { id: "a", raw: "first", collapsed: false, parent: null, page: "A", children: [] },
-    b: { id: "b", raw: "second", collapsed: false, parent: null, page: "A", children: [] },
-  }, pages: [{ name: "A", id: "pages/A.md", kind: "page", title: "A", preBlock: null, roots: ["a", "b"], format: "md", readOnly: false, guide: false }], feed: ["A"], loaded: true });
+    a: { id: "a", raw: "first", collapsed: false, parent: null, page: "A", children: [], ...blockNow() },
+    b: { id: "b", raw: "second", collapsed: false, parent: null, page: "A", children: [], ...blockNow() },
+  }, pages: [{ name: "A", id: "pages/A.md", kind: "page", title: "A", preBlock: null, roots: ["a", "b"], format: "md", readOnly: false, guide: false, ...pageNow() }], feed: ["A"], loaded: true });
   activatePageInstance("A");
   let finish!: () => void;
   // The renamed page moved, so it leaves the working set under its old name.
@@ -39,7 +40,7 @@ it("refuses typing, paste, and move while rename IPC is in flight", async () => 
   expect(doc.byId.a.raw).toBe("first");
   expect(doc.pages[0].roots).toEqual(["a", "b"]);
   // The paste intent shares blockWritable with typing and moves.
-  expect(await pasteClipboardPayload("a", { op: "copy", generation: 1, graph: "", text: "pasted", sourcePages: [], blocks: [{ raw: "pasted", sourceFormat: "md", children: [] }] })).toBeNull();
+  expect(await pasteClipboardPayload("a", { op: "copy", generation: 1, graph: "", text: "pasted", sourcePages: [], blocks: [{ raw: "pasted", sourceFormat: "md", children: [], marks: blockNow() }] })).toBeNull();
   await expect(createPage("New", { name: "New", kind: "page", title: "New", pre_block: null, blocks: [] })).rejects.toMatchObject({ reason: "graph-rewrite" });
   expect(await deletePage("A", "page")).toBe(false);
   finish();
@@ -190,8 +191,8 @@ it("takes in the home page a rename moved with it (og 22b, OG rename-page-aux)",
 });
 
 it("keeps rewritten referrers frozen until their disk reload lands (OG-P10C)", async () => {
-  setDoc({ byId: { ref: { id: "ref", raw: "[[Old]]", collapsed: false, parent: null, page: "Ref", children: [] } },
-    pages: [{ name: "Ref", id: "pages/Ref.md", kind: "page", title: "Ref", preBlock: null, roots: ["ref"], format: "md", readOnly: false, guide: false }], feed: [], loaded: true });
+  setDoc({ byId: { ref: { id: "ref", raw: "[[Old]]", collapsed: false, parent: null, page: "Ref", children: [], ...blockNow() } },
+    pages: [{ name: "Ref", id: "pages/Ref.md", kind: "page", title: "Ref", preBlock: null, roots: ["ref"], format: "md", readOnly: false, guide: false, ...pageNow() }], feed: [], loaded: true });
   activatePageInstance("Ref");
   vi.spyOn(backend(), "renamePage").mockResolvedValueOnce({ home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome: "renamed", renamed: [{ from: "Old", to: "New", path: null }], touched: [{ path: "pages/Ref.md", moved: false }] });
   let finish!: (value: null) => void;
@@ -210,7 +211,7 @@ it("keeps rewritten referrers frozen until their disk reload lands (OG-P10C)", a
 
 it("GH #623 refresh matches each loaded page once across a large touched set", async () => {
   const loaded = Array.from({ length: 100 }, (_, i) => ({ name: `Ref${i}`, id: `pages/Ref${i}.md`, kind: "page" as const,
-    title: `Ref${i}`, preBlock: null, roots: [], format: "md" as const, readOnly: false, guide: false }));
+    title: `Ref${i}`, preBlock: null, roots: [], format: "md" as const, readOnly: false, guide: false, ...pageNow() }));
   const loadedCount = loaded.length;
   setDoc({ byId: {}, pages: loaded, feed: [], loaded: true });
   const touched = Array.from({ length: 200 }, (_, i) => ({ path: `pages/Ref${i}.md`, moved: false }));
@@ -231,7 +232,7 @@ it("GH #623 refresh matches each loaded page once across a large touched set", a
 
 it("does not reload a moved page reported again in the touched set", async () => {
   setDoc({ byId: {}, pages: [{ name: "Old", id: "pages/Old.md", kind: "page", title: "Old",
-    preBlock: null, roots: [], format: "md", readOnly: false, guide: false }], feed: [], loaded: true });
+    preBlock: null, roots: [], format: "md", readOnly: false, guide: false, ...pageNow() }], feed: [], loaded: true });
   vi.spyOn(backend(), "renamePage").mockResolvedValueOnce({ home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome: "renamed", renamed: [{ from: "Old", to: "New", path: "pages/Old.md" }],
     touched: [{ path: "pages/Old.md", moved: true }, { path: "pages/Old.md", moved: false }] });
   const reload = vi.spyOn(backend(), "getPageByPath").mockResolvedValue(null);

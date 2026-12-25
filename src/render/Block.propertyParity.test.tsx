@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { backend } from "../interface/backend";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
@@ -16,8 +17,8 @@ afterEach(() => { resetStore(); setGraphMeta(null); resetTabsToJournals(); docum
 const raw = "what-is-this:: property before block content 1\nwhat-is-this:: property before block content 2\nclass:: test before\nblock properties test\nwhat-is-this:: property after block content 1\nwhat-is-this:: property after block content 2\nclass:: test after";
 it("renders OG property rows and key navigation without changing raw content", async () => {
   setDoc({ loaded: true, feed: [], pages: [{ name: "Property parity", title: "Property parity", kind: "page", preBlock: null,
-    roots: ["property-parity"], format: "md", readOnly: false, guide: false }],
-    byId: { "property-parity": { id: "property-parity", raw, parent: null, page: "Property parity", children: [], collapsed: false } } });
+    roots: ["property-parity"], format: "md", readOnly: false, guide: false, ...pageNow() }],
+    byId: { "property-parity": { id: "property-parity", raw, parent: null, page: "Property parity", children: [], collapsed: false, ...blockNow() } } });
   const host = document.createElement("div"); document.body.append(host);
   const dispose = render(() => <Block id="property-parity" />, host);
   try {

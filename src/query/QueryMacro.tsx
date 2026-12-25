@@ -17,7 +17,7 @@ import { createQuerySubscription } from "./querySubscription";
 import { ReferenceDisclosure } from "../components/ReferenceDisclosure";
 import { createMembershipResource, groupsContainEdit } from "./resultMembership";
 import { bindingOwner, advanceRevision, graphOwner, latestOwner, readOwned, revisionOwner, writeOwned, type Owned } from "../owned";
-import { blockProperty, blockWritable, formatForBlock, setBlockProperty, setRaw, sourceFormatForPage, undo, undoTopTag, withUndoUnit, node as docNode, ResultsTicket, startEditing } from "../document";
+import { answerRead, blockProperty, blockWritable, formatForBlock, setBlockProperty, setRaw, sourceFormatForPage, undo, undoTopTag, withUndoUnit, node as docNode, ResultsTicket, startEditing } from "../document";
 import { QueryGroups } from "./QueryGroup";
 import { QueryDisplay } from "./QueryDisplay";
 import { queryBlockColumns } from "./queryResultColumns";
@@ -416,9 +416,9 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
       const landed = await readOwned(owner, sharedQueryResult(
         scope,
         request.key, floor,
-        () => request.query.page_match_scope
+        () => answerRead(() => request.query.page_match_scope
           ? backend().runGraphSearch(searchSource, 500, 5_000, lane, false, undefined, request.query.page_match_scope)
-          : backend().runGraphSearch(searchSource, 500, 5_000, lane, false),
+          : backend().runGraphSearch(searchSource, 500, 5_000, lane, false)),
       ));
       if (landed.kind === "stale") return undefined;
       // The Search presentation renders these hits directly, so the host block
@@ -429,7 +429,7 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
       for (const hit of hits) {
         if (hit.entity !== "block") continue;
         const key = `${hit.kind}\0${hit.page}\0${hit.path ?? ""}`;
-        const group = grouped.get(key) ?? { page: hit.page, kind: hit.kind, path: hit.path, blocks: [] };
+        const group = grouped.get(key) ?? { page: hit.page, kind: hit.kind, path: hit.path, blocks: [], readAt: hit.readAt };
         group.blocks.push(hit.block);
         grouped.set(key, group);
       }
@@ -443,7 +443,7 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
     const landed = await readOwned(owner, sharedQueryResult(
       scope,
       request.key, floor,
-      () => backend().queryRun(request.query.query, request.query.view, request.context),
+      () => answerRead(() => backend().queryRun(request.query.query, request.query.view, request.context)),
     ));
     if (landed.kind === "stale") return undefined;
     const result = landed.value.answer;

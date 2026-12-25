@@ -1,3 +1,4 @@
+import { readNow } from "./tests/shownNow.test.support";
 import { afterEach, expect, it, vi } from "vitest";
 import { For } from "solid-js";
 import { installBlockEditorLifecycle, mount, blk, page } from "./tests/blockEditorTestkit";
@@ -53,7 +54,7 @@ async function fixture(org = false, delay = 0) {
   await tick(1);
   const before = blk("p2", "TODO gamma");
   ResultsTicket.capture().adopt(before);
-  const resolve = (dto = before) => resolveResultRow({ page: "Note", path, kind: "page", id: dto.id, dto });
+  const resolve = (dto = before) => resolveResultRow({ page: "Note", path, kind: "page", id: dto.id, dto, ...readNow() });
   expect(resolve()?.raw).toBe("TODO gamma");
   const editor = () => editorIn(mounted.root);
   editor().input("TODO beta" + (org ? "\n* nested" : "\n- nested"));
@@ -152,7 +153,7 @@ it("an old result names its own block while the page is held, and after its rele
   try {
     await tick(1150);
     const old = blk("p2", "TODO gamma");
-    const result = (dto: typeof old) => ({ id: dto.id, page: "Note", kind: "page" as const, path: "pages/Note.org", dto });
+    const result = (dto: typeof old) => ({ id: dto.id, page: "Note", kind: "page" as const, path: "pages/Note.org", dto, ...readNow() });
     expect(ResultsTicket.capture().adopt(old)).toBeUndefined();
     expect(resolve()?.raw).toBe("TODO gamma");
     endEdit("blur"); await tick(710);

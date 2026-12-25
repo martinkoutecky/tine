@@ -19,8 +19,8 @@ import { carryDay } from "./carry";
 import { sharesPageName } from "../conflictQueue";
 import { journalClock } from "../journal";
 import { BLOCK_COLOR_NAMES, BLOCK_COLOR_SWATCH } from "../blockColors";
-import { blockSubtreeMarkdown, deleteBlock, withUndoUnit, setBlockProperty, setPageProperty, toggleOwnNumberedList, isOwnNumberedList, blockProperty, blockWritable, setCollapsedTrees, flushPage, deletePage, restoreTodayJournalInFeed, reportPageLoadRefusal, blockPageReadOnly, loadedDayDestination, loadedPage, buildClipboardPayload, insertOutlineBefore, heldRemoval, liveWriteTarget, blockExternalId, isConflicted, pageEditable, pageInstanceGeneration, pageReadOnly, threadRootOf, node as docNode, startEditing } from "../document";
-import { deleteSelection, commandTargetIds, hasSelection, selectionClaim, selectionGesture, selectionMarkdown, setSelectionHeading, menuTargetIds } from "./selection";
+import { blockSubtreeMarkdown, deleteBlock, withUndoUnit, setBlockProperty, setPageProperty, toggleOwnNumberedList, isOwnNumberedList, blockProperty, blockWritable, setCollapsedTrees, flushPage, deletePage, restoreTodayJournalInFeed, reportPageLoadRefusal, blockPageReadOnly, loadedDayDestination, loadedPage, buildClipboardPayload, insertOutlineBefore, heldBlocks, liveWriteTarget, blockExternalId, isConflicted, pageEditable, pageInstanceGeneration, pageReadOnly, threadRootOf, node as docNode, startEditing } from "../document";
+import { deleteSelection, commandTargetIds, hasSelection, selectionClaim, selectionGesture, selectionMarkdown, setSelectionHeading, menuTargetIds, selectionStands } from "./selection";
 import { markCommandConsumer, menuSection, menuSectionItems, runCommand, type MenuActionItem, type MenuSectionRenderer } from "./commandRegistry";
 markCommandConsumer();
 import { imeOwnsKey } from "../base/shortcutKey";
@@ -259,13 +259,14 @@ function BlockMenu(props: { id: string; x: number; y: number; close: () => void 
       if (selectionGesture() !== gesture || !hasSelection()) pushToast(msg("document-block-changed"), "error");
       else if (shown.every(target => target())) run();
     };
-    const all = multi ? chosen : one, removable = heldRemoval();
-    const removes: MenuGuard = run => all(() => { if (removable(ids)) run(); });
+    const all = multi ? chosen : one, may = heldBlocks();
+    // For what changes these blocks, and with `below` those under them: a selection counts from when it was chosen.
+    const writes = (below = false): MenuGuard => run => all(() => { if (multi ? selectionStands(true) : !below || may(ids)) run(); });
     // Margin dialogue: words selected in this block's rendered text when the menu
     // opened (the menu's own focus change can clear the DOM selection later).
     const commentSelection = runCommand("comment/capture-rendered-selection", id) ?? null;
     return { target, readOnly: blockPageReadOnly(id), headings: commandTargetIds(false, id).every(blockWritable),
-      children: !!docNode(id)?.children.length, one, actions: blockActions(id, ids, props.x, props.y, { one, all, removes }, commentSelection),
+      children: !!docNode(id)?.children.length, one, actions: blockActions(id, ids, props.x, props.y, { one, all, writes: writes(), trees: writes(true) }, commentSelection),
       // A heading command applies to the active selection when there is one (GH #240).
       heading: selected ? chosen : one };
   }));
@@ -353,7 +354,7 @@ function ColorPalette(props: { id: string; act: MenuAct }): JSX.Element {
 function SheetCellMenu(props: { id: string; surfaceId?: string; remove?: SheetCellRemoveCtx; close: () => void }): JSX.Element {
   // As the block menu: what each command acts on is fixed as the menu opens, and asked again at the click.
   const opened = createMemo(on([() => props.id, () => props.remove], ([id, remove]) => {
-    const rowId = remove?.rowId, removable = rowId && docNode(rowId) ? heldRemoval() : null;
+    const rowId = remove?.rowId, removable = rowId && docNode(rowId) ? heldBlocks() : null;
     return { target: liveWriteTarget(id),
       deleteRow: removable && (() => { if (removable([rowId!])) deleteBlock(rowId!); }),
       deleteColumn: remove?.column ? runCommand<(() => void) | null>("sheet/column-removal", id) ?? null : null };
@@ -896,12 +897,12 @@ function favoriteAction(id: string): MenuActionItem {
     : { label: msg("favorites-block-action"), run: () => void favoriteBlock(id) };
 }
 
-function blockActions(id: string, ids: string[], x: number, y: number, { one, all, removes }: { one: MenuGuard; all: MenuGuard; removes: MenuGuard }, commentSelection: unknown): MenuAction[] {
+function blockActions(id: string, ids: string[], x: number, y: number, { one, all, writes, trees }: Record<"one" | "all" | "writes" | "trees", MenuGuard>, commentSelection: unknown): MenuAction[] {
   const multi = ids.length > 1;
   const commentRoot = threadRootOf(id);
   const commentParent = commentRoot ? docNode(commentRoot)!.parent! : id;
   const section = (guard: MenuGuard, items: readonly MenuActionItem[]) => items.map(item => ({ ...item, run: guard(item.run) }));
-  const authorActions = section(all, menuSectionItems("block-author", { ids }));
+  const authorActions = section(writes, menuSectionItems("block-author", { ids }));
   const text = () => multi ? selectionMarkdown() : blockSubtreeMarkdown(id, 0, true, copyStripCollapsed());
   const copy = () => reportCopy(copyBlockOutline("copy", text(), buildClipboardPayload(ids)), msg("context-menu-ui-copied", { count: ids.length }));
   const writable = ids.every(blockWritable);
@@ -950,9 +951,9 @@ function blockActions(id: string, ids: string[], x: number, y: number, { one, al
     },
     // OG lists these as top-level rows (content.cljs block-context-menu-content:
     // Copy block ref, Copy block embed, Copy block URL), not behind a submenu (GH #725).
-    { label: multi ? msg("context-menu-ui-copy-block-refs") : msg("context-menu-ui-copy-block-ref"), run: all(() => void copyBlockLink(ids, "ref")) },
-    { label: multi ? msg("context-menu-ui-copy-block-embeds") : msg("context-menu-ui-copy-block-embed"), run: all(() => void copyBlockLink(ids, "embed")) },
-    { label: msg("context-menu-ui-copy-link"), run: all(() => void copyTineLink({ blocks: ids })) },
+    { label: multi ? msg("context-menu-ui-copy-block-refs") : msg("context-menu-ui-copy-block-ref"), run: writes(() => void copyBlockLink(ids, "ref")) },
+    { label: multi ? msg("context-menu-ui-copy-block-embeds") : msg("context-menu-ui-copy-block-embed"), run: writes(() => void copyBlockLink(ids, "embed")) },
+    { label: msg("context-menu-ui-copy-link"), run: writes(() => void copyTineLink({ blocks: ids })) },
     ...(!multi ? section(one, [favoriteAction(id)]) : []),
     { label: msg("context-menu-ui-copy", { count: ids.length }), run: all(copy) },
     // Open the export modal for the whole selection (if this block is part of a
@@ -966,18 +967,18 @@ function blockActions(id: string, ids: string[], x: number, y: number, { one, al
     ...section(one, menuSectionItems("block-sheet", { id })),
     {
       label: msg("context-menu-ui-cut", { count: ids.length }),
-      run: all(removes(() => {
+      run: trees(() => {
         const owns = selectionClaim();
         void cutBlocks(ids, text(), () => !multi || owns() ? text() : "", () => multi ? deleteSelection() : deleteBlock(id))
           .catch(() => pushToast(msg("context-menu-ui-couldn-t-cut-clipboard-write-failed", { count: ids.length }), "error"));
-      })),
+      }),
     },
     {
       label: numbered ? msg("context-menu-ui-remove-numbered-list") : msg("context-menu-ui-numbered-list"),
-      run: all(() => mutate("number-selection", toggleOwnNumberedList)),
+      run: writes(() => mutate("number-selection", toggleOwnNumberedList)),
     },
-    { label: msg("context-menu-ui-collapse-all"), run: all(() => setCollapsedTrees(ids, true)) },
-    { label: msg("context-menu-ui-expand-all"), run: all(() => setCollapsedTrees(ids, false)) },
+    { label: msg("context-menu-ui-collapse-all"), run: trees(() => setCollapsedTrees(ids, true)) },
+    { label: msg("context-menu-ui-expand-all"), run: trees(() => setCollapsedTrees(ids, false)) },
     ...(tmplName
       ? [
           {
@@ -986,6 +987,6 @@ function blockActions(id: string, ids: string[], x: number, y: number, { one, al
           },
         ]
       : []),
-    { label: msg("context-menu-ui-delete", { count: ids.length }), run: all(removes(() => { if (multi) deleteSelection(); else deleteBlock(id); })), danger: true },
+    { label: msg("context-menu-ui-delete", { count: ids.length }), run: trees(() => { if (multi) deleteSelection(); else deleteBlock(id); }), danger: true },
   ];
 }

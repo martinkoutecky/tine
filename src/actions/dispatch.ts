@@ -21,7 +21,7 @@ import { createOutlinePresses } from "./outlinePress";
 import { enterPaneSelect, exitPaneSelect, movePaneSelection, paneSel, previousPaneSelectionTarget, rememberBlockSelectionForPaneReturn, takeBlockSelectionForPaneReturn } from "./paneSelect";
 import { blankOutlineSelection, canExtendSelection, selectionClaim, hasSelection, moveSelection, cycleSelectionTasks, enterSelectionDocument, expandBlockSelection,
   moveSelectionItems, indentSelection, outdentSelection, deleteSelection, selectionMarkdown, clearSelection, selectedIds,
-  topSelected, releaseBlankSelection, paneSurface, selectBlock, selectionScope, singleSelectedId } from "./selection";
+  topSelected, releaseBlankSelection, paneSurface, selectBlock, selectionScope, singleSelectedId, selectionStands } from "./selection";
 import { cellSel } from "./cellSelection";
 import { commandAt, commandFor, eventToChord, hasTextCaret, hasTypingHistory, HISTORY_COMMANDS, isKeybindingsSuspended, isMac, isModifierKey,
   isPermittedTabGesture, isWebviewReloadChord, releaseSuperKey, textFieldOf, trackSuperKey, typingChord, type Chord, type Claim, type KeyContext } from "./keys";
@@ -182,6 +182,7 @@ function isOutlineBlockEditorTarget(t: EventTarget | null): boolean {
 }
 
 function writeSelectionToClipboard(cut: boolean, blank: object | null = null): void {
+  if (cut && !selectionStands(true)) return;
   const ids = selectedIds();
   // Nothing left to copy (its roots disappeared): an empty Cut must not remove a later selection.
   if (!ids.length) return void (blank && clearSelection());

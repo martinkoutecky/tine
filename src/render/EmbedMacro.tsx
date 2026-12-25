@@ -4,7 +4,7 @@ import { backend } from "../interface";
 import { utf8ToUtf16Cursor } from "../text/utf16Cursor";
 import { pageIdentityKey } from "../pageIdentity";
 import { graphOwner, readOwned } from "../owned";
-import { blockHasPageEmbed, loadedPage, pageHeaderProperties, resolveBlockRef, resolveGuidePageDto, node as docNode } from "../document";
+import { answerRead, blockHasPageEmbed, loadedPage, pageHeaderProperties, resolveBlockRef, resolveGuidePageDto, node as docNode } from "../document";
 import { nearestAncestors } from "./blockTrail";
 import { AncestorCrumb } from "./AncestorCrumb";
 import { CollapseSurfaceContext, SurfaceContext } from "./BlockView";
@@ -96,17 +96,17 @@ export function EmbedMacro(props: { body: string; blockId?: string; span?: Span;
       const g = await resolveBlockBatched(uuid);
       // embedId = the embedded block's own id, so its ref-count badge is hidden
       // inside the embed (OG hide-block-refs-count?); its children keep theirs.
-      return { rev: "0", answer: g ? { page: g.page, kind: g.kind, path: g.path, format: g.format, blocks: g.blocks, embedId: g.blocks[0]?.id } : null };
+      return { rev: "0", answer: g ? { page: g.page, kind: g.kind, path: g.path, format: g.format, blocks: g.blocks, readAt: g.readAt, embedId: g.blocks[0]?.id } : null };
     }
     const pageName = pageTarget();
     if (pageName) {
       // Backend miss → the virtual in-app Guide, matched by bare title (the embed
       // carries no source context to remap the name). No-op for real graphs.
-      const result = await readOwned(graphOwner(), backend().getPage(pageName));
+      const result = await readOwned(graphOwner(), answerRead(() => backend().getPage(pageName)));
       if (result.kind === "stale") return undefined;
       const p = presentPageRead(pageName, result.value, resolveGuidePageDto);
       setAnsweredPage(p?.name);
-      return { rev: "0", answer: p ? { page: p.name, kind: p.kind, path: result.value?.id, format: p.format, blocks: p.blocks, embedId: undefined } : null };
+      return { rev: "0", answer: p ? { page: p.name, kind: p.kind, path: result.value?.id, format: p.format, blocks: p.blocks, readAt: p.readAt, embedId: undefined } : null };
     }
     return { rev: "0", answer: null };
   }, (value, id) => !!value && blocksContainEdit(value.blocks, id), () => true, false,
@@ -214,12 +214,12 @@ export function EmbedMacro(props: { body: string; blockId?: string; span?: Span;
           <Show when={!insidePeek} fallback={
             <LinkDepthContext.Provider value={linkDepth + 1}>
               <RefBlocks page={embedded()!.page} pageKind={embedded()!.kind} path={embedded()!.path}
-                sourceFormat={embedded()!.format} blocks={embedded()!.blocks} readOnly pageBody localFolds />
+                sourceFormat={embedded()!.format} readAt={embedded()!.readAt} blocks={embedded()!.blocks} readOnly pageBody localFolds />
             </LinkDepthContext.Provider>
           }>
             {untrack(() => { // once per draw: the group keeps the key and watch it starts with
               const origin = embedSource(props.blockId, props.written ?? props.span, props.body);
-              return <LiveRefGroup selectionOwner={outlineOwner} page={embedded()!.page} kind={embedded()!.kind} path={embedded()!.path} format={embedded()!.format} blocks={embedded()!.blocks} embedId={embedded()!.embedId} wholePage={!!pageTarget()} hostBlockId={props.blockId} surfaceKey={origin?.surfaceKey} embed={origin?.embed} surface="embed" />;
+              return <LiveRefGroup selectionOwner={outlineOwner} page={embedded()!.page} kind={embedded()!.kind} path={embedded()!.path} format={embedded()!.format} readAt={embedded()!.readAt} blocks={embedded()!.blocks} embedId={embedded()!.embedId} wholePage={!!pageTarget()} hostBlockId={props.blockId} surfaceKey={origin?.surfaceKey} embed={origin?.embed} surface="embed" />;
             })}
           </Show>
         </Show>

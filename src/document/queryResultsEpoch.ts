@@ -1,4 +1,5 @@
 import { createSignal } from "solid-js";
+import type { BlockDto } from "../types";
 
 /** Frontend invalidation, not a backend revision or persisted identity. */
 const [epoch, setResultsEpoch] = createSignal(0);
@@ -34,13 +35,25 @@ const adopted = new WeakMap<object, number>();
 let clock = 0;
 export const pageClock = (): number => clock;
 export const advancePageClock = (): number => ++clock;
-const rowsRead = new WeakMap<object, number>();
-/** The page clock when the answer that holds this row was read; 0 of a row nobody noted. */
-export const readAt = (row: object): number => rowsRead.get(row) ?? 0;
+/** An answer as the host gives it, with the page clock of its read in everything that holds block rows: a group, a page
+ * and a block hit. */
+type Read<T> = T extends { blocks: readonly BlockDto[] } | { entity: "block" } ? T & { readAt: number }
+  : T extends object ? { [K in keyof T]: Read<T[K]> } : T;
+/** Asks for an answer of block rows: the one place their read time is written, on a new group, page or hit around the
+ * answer's own blocks. O(groups + hits). */
+export async function answerRead<T>(ask: () => Promise<T>): Promise<Read<T>> {
+  const readAt = pageClock();
+  const note = (part: unknown): unknown => {
+    if (!part || typeof part !== "object") return part;
+    if (Array.isArray(part)) return part.map(note);
+    if ("blocks" in part || "entity" in part && part.entity === "block") return { ...part, readAt };
+    return Object.fromEntries(Object.entries(part).map(([key, value]) => [key, note(value)]));
+  };
+  return note(await ask()) as Read<T>;
+}
 
 /** One document generation at read start; an answer is adopted only while it lasts. */
 export class ResultsTicket {
-  private readonly clock = pageClock();
   private constructor(readonly epoch: number, readonly settled: boolean) {}
   static readonly epoch = epoch;
   static settled(): boolean { return pending() === 0 && !gates.some(gate => gate()); }
@@ -49,16 +62,8 @@ export class ResultsTicket {
   /** Whether no newer read of this adopted answer is due. */
   static current(result: object): boolean { return adopted.get(result) === epoch() && ResultsTicket.settled(); }
 
-  /** Notes that the block rows of `answer` were read when this ticket was taken: `resolveResultRow` asks. O(answer). */
-  read(answer: unknown): void {
-    if (!answer || typeof answer !== "object") return;
-    if ("raw" in answer) rowsRead.set(answer, this.clock);
-    else for (const part of Object.values(answer)) this.read(part);
-  }
-
   adopt<T>(value: T): T | undefined {
     if (!this.current()) return undefined;
-    this.read(value);
     if (value && typeof value === "object") adopted.set(value, this.epoch);
     return value;
   }

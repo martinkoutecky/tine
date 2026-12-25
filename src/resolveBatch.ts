@@ -1,6 +1,6 @@
 import { reportUiFailure } from "./uiFailure";
 import { backend } from "./interface";
-import { blockRef, resolveBlockRef, resolveGuideBlockRef } from "./document";
+import { answerRead, blockRef, resolveBlockRef, resolveGuideBlockRef } from "./document";
 import { graphEpoch } from "./graphSession";
 import { changeKeyHasConsumers, onChangeKeyAcquired, onChangeKeyReleased, observeReleases } from "./changeKeys";
 import { clearOnBindingInvalidated } from "./binding";
@@ -140,7 +140,7 @@ function flush() {
   const batchRev = cacheRev;
   pending = new Map();
   const owner = graphOwner(() => graphEpoch() === batchRev);
-  void readOwned(owner, backend().resolveBlocks(batch))
+  void readOwned(owner, answerRead(() => backend().resolveBlocks(batch)))
     .then((result) => {
       if (result.kind === "stale") {
         batch.forEach((id) => resolvers.get(id)?.resolve(null));

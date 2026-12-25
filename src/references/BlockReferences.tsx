@@ -6,7 +6,7 @@ import { fromRow } from "../names";
 import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
 import { openPageContextMenu } from "../ui";
 import { LiveRefGroup } from "./view/LiveRefGroup";
-import { blockExternalId } from "../document";
+import { answerRead, blockExternalId } from "../document";
 import { ResourceFailure } from "../components/ResourceFailure";
 import { ReferenceDisclosure } from "../components/ReferenceDisclosure";
 import { createMembershipResource, groupsContainEdit } from "../query/resultMembership";
@@ -27,7 +27,7 @@ export function BlockReferences(props: { id: string }): JSX.Element {
   const [groupsResource, { refetch }] = createMembershipResource(
     () => blockExternalId(props.id) ?? props.id,
     () => blockExternalId(props.id) ?? props.id,
-    (id) => backend().getBlockReferrers(id),
+    (id) => answerRead(() => backend().getBlockReferrers(id)),
     groupsContainEdit,
     undefined, false, dependency.revision, dependency,
   );
@@ -84,7 +84,7 @@ export function BlockReferences(props: { id: string }): JSX.Element {
               <div class="reference-blocks" ref={el => registerOutlineBlankZone(el, owner)}>
                 {/* OG shows each referrer's ancestor breadcrumb in the block-ref
                     panel (:breadcrumb-show? true) for "where does this live" context. */}
-                <LiveRefGroup selectionOwner={owner} heightKey={`block-refs:${props.id}`} page={g.page} kind={g.kind} path={g.path} format={g.format} blocks={g.blocks} surface="ref" showBreadcrumb />
+                <LiveRefGroup selectionOwner={owner} heightKey={`block-refs:${props.id}`} page={g.page} kind={g.kind} path={g.path} format={g.format} readAt={g.readAt} blocks={g.blocks} surface="ref" showBreadcrumb />
               </div>
               </Show>
             </div>;

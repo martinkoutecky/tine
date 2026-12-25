@@ -1,3 +1,4 @@
+import { readNow } from "../../tests/shownNow.test.support";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../../interface/backend";
@@ -36,7 +37,7 @@ it.each(["embed", "ref", "preview", "query"] as const)("hydrates a published %s 
   const { api, group } = await fixture();
   if (surface === "query") ResultsTicket.capture().adopt(group.blocks);
   const root = document.createElement("div"); document.body.append(root);
-  const dispose = render(() => <LiveRefGroup {...group} surface={surface} eager />, root);
+  const dispose = render(() => <LiveRefGroup readAt={readNow().readAt} {...group} surface={surface} eager />, root);
   try {
     await vi.waitFor(() => expect(root.textContent).toContain("Published child"));
     expect(root.textContent).toContain("Published grandchild");
@@ -56,7 +57,7 @@ it("expands a published embedded source fold without changing the snapshot or do
   const { group } = await fixture(true);
   const id = group.blocks[0].id;
   const root = document.createElement("div"); document.body.append(root);
-  const dispose = render(() => <LiveRefGroup {...group} surface="embed" embedId={UUID} eager />, root);
+  const dispose = render(() => <LiveRefGroup readAt={readNow().readAt} {...group} surface="embed" embedId={UUID} eager />, root);
   try {
     await vi.waitFor(() => expect(node(id)).toBeDefined());
     expect(root.textContent).not.toContain("Published child");

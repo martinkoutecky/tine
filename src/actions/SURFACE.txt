@@ -151,3 +151,4 @@ writeClipboardAssetFile  # why: copy an asset file to the OS clipboard and clear
 writeClipboardImage  # why: copy PNG bytes to the OS clipboard and clear the private slot; batch-unit-wactions-home
 writeClipboardText  # why: write plain text to the OS clipboard and clear the private slot; batch-unit-wactions-home
 writeClipboardTextStrict  # why: write plain text via navigator.clipboard with rejection propagation; batch-unit-wactions-home
+writeTargetIds  # why: a command that writes to the chosen blocks asks one place whether they are still the ones chosen; batch-block-keys

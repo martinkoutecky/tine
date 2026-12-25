@@ -6,6 +6,7 @@ import { heldTargets } from "./resultWriteTarget";
 import { baseRevFor, deferExternalDelivery, deletePageOnDisk, deliverPendingChanges, forgetSaveState, hostBlocksReload, hostHolds, isConflicted, pageFrozen, rekeyPage, releaseHolds, setBaseRev, unsettledPages, untombstone } from "./host/wiring";
 import { clearCollapseEpochs, doc, editPages, hydrateWorkingSet, setDoc, setPageKind, setPageDay, writeWholePages, loadedPage, type ReadonlyFeedPage } from "./model";
 import { batch } from "solid-js";
+import { pageClock } from "./queryResultsEpoch";
 import { purgePageNodes, toFeedPage, reconcileLoadedPage, emptyPage, foldMarkedPageHeader, formatOfFile, lonePlaceholder, type WorkingPage } from "./convert";
 import { notifyDocumentChange } from "./changeNotice";
 import { invalidateUndoForPage, clearUndoHistory, reshapeHistory } from "./history";
@@ -126,9 +127,10 @@ function upsertPage(dto: WorkingPage, by: "outside" | "window" | "save" = "outsi
     if (own) reshapeHistory(dto.name);
     const at = own ? null : activatePageInstance(dto.name);
     const write = () => writeWholePages([dto.name], (s) => {
-      if (sameFile) { reconcileLoadedPage(dto, s, by === "outside" ? at : null); return; }
+      // Also the first own save of a new page: it has a file now, and is the same page.
+      if (sameFile || own && existing) { reconcileLoadedPage(dto, s, by === "outside" ? at : null); return; }
       purgePageNodes(s, dto.name);
-      const fp = toFeedPage(dto, s.byId, at ?? undefined);
+      const fp = toFeedPage(dto, s.byId, at ?? pageClock());
       const i = s.pages.findIndex((p) => p.name === dto.name);
       if (i >= 0) s.pages[i] = fp;
       else s.pages.push(fp);

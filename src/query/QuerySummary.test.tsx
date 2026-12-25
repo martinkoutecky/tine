@@ -12,6 +12,7 @@
 // The summary now renders the whole ordered list, and groups the SAME result
 // records `SheetTable` and `SheetBoard` flatten, through the one shared reader.
 
+import { blockNow, pageNow, readNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
@@ -50,12 +51,12 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 function page(roots: string[]): FeedPage {
   return {
     name: "Sheet", kind: "page", title: "Sheet", preBlock: null,
-    roots, format: "md", readOnly: false, guide: false,
+    roots, format: "md", readOnly: false, guide: false, ...pageNow(),
   };
 }
 
 function node(id: string, raw: string): StoreNode {
-  return { id, raw, collapsed: false, parent: null, page: "Sheet", children: [] };
+  return { id, raw, collapsed: false, parent: null, page: "Sheet", children: [], ...blockNow() };
 }
 
 /** A result row as the BACKEND ships it: the facets are COMPUTED in Rust off
@@ -85,7 +86,7 @@ function groups(): RefGroup[] {
           marker: "TODO",
           tags: ["docs"],
         }),
-      ],
+      ], ...readNow(),
     },
     {
       page: "Beta",
@@ -95,7 +96,7 @@ function groups(): RefGroup[] {
           marker: "DONE",
         }),
         resultBlock("r4", "DONE Archive", [["state", "done"]], { marker: "DONE" }),
-      ],
+      ], ...readNow(),
     },
   ];
 }
@@ -218,7 +219,7 @@ describe("the overall summary", () => {
     vi.mocked(backend().queryRun).mockResolvedValue({ rev: "0", answer: statisticsResult([{
       page: "Alpha", kind: "page", blocks: [
         resultBlock("literal", "A result", [["prop:cost", "7"], ["formula:cost", "11"], ["cost", "2"]]),
-      ],
+      ], ...readNow(),
     }], { aggregates: [["prop:cost", "sum"], ["formula:cost", "sum"], ["cost", "sum"]] }) });
     const { root, dispose } = await mountQuery();
     try {

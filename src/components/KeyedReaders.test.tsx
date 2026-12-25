@@ -10,7 +10,7 @@ import { InlineText } from "../render/inline";
 import { EmbedMacro } from "../render/EmbedMacro";
 import { SidebarFavorites } from "../shell/SidebarFavorites";
 import type { ChangeSummary } from "../changeSummary";
-import type { BlockDto, RefGroup } from "../types";
+import type { BlockDto, WireGroup } from "../types";
 
 const id = "33333333-3333-4333-8333-333333333333";
 vi.mock("../favorites", async original => {
@@ -34,7 +34,7 @@ function publish(fields: Partial<ChangeSummary> = {}) {
   flushChangeKeys(true);
 }
 const block = (raw: string): BlockDto => ({ id, raw, children: [], collapsed: false });
-const group = (raw: string): RefGroup => ({ page: "Source", kind: "page", blocks: [block(raw)] });
+const group = (raw: string): WireGroup => ({ page: "Source", kind: "page", blocks: [block(raw)] });
 beforeEach(() => { resetStore(); bumpGraphEpoch(); rev = 0; publish(); });
 afterEach(() => { dispose?.(); dispose = undefined; vi.restoreAllMocks(); document.body.innerHTML = ""; });
 

@@ -1,5 +1,6 @@
 // Queries run-10 re-review (2026-10-14): planning pickers on a breadcrumb ancestor in a
 // query surface refuse when results change while open. Fail-before: 2 of 4 failed on 175ba202d.
+import { blockNow, pageNow, readNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, expect, it } from 'vitest';
 import { render } from 'solid-js/web';
 import { initParser } from '../text/parse';
@@ -19,13 +20,13 @@ afterEach(() => { dispose?.(); closeDatePicker(); resetStore(); setToasts([]); d
 const raw = 'TODO Ancestor\nSCHEDULED: <2026-10-14 Wed>\nDEADLINE: <2026-10-14 Wed>';
 async function openAncestor(which: string) {
   setDoc({ byId: {
-    ancestor: { id: 'ancestor', raw, collapsed: false, parent: null, page: 'Source', children: ['hit'] },
-    hit: { id: 'hit', raw: 'Selected result', collapsed: false, parent: 'ancestor', page: 'Source', children: [] },
-  }, pages: [{ id: 'pages/Source.md', name: 'Source', kind: 'page', title: 'Source', preBlock: null, roots: ['ancestor'], format: 'md', readOnly: false, guide: false }], feed: ['Source'], loaded: true });
+    ancestor: { id: 'ancestor', raw, collapsed: false, parent: null, page: 'Source', children: ['hit'], ...blockNow() },
+    hit: { id: 'hit', raw: 'Selected result', collapsed: false, parent: 'ancestor', page: 'Source', children: [], ...blockNow() },
+  }, pages: [{ id: 'pages/Source.md', name: 'Source', kind: 'page', title: 'Source', preBlock: null, roots: ['ancestor'], format: 'md', readOnly: false, guide: false, ...pageNow() }], feed: ['Source'], loaded: true });
   const blocks: BlockDto[] = [{ id: 'hit', raw: 'Selected result', collapsed: false, children: [] }];
   ResultsTicket.capture().adopt(blocks);
   const root = document.createElement('div'); document.body.append(root);
-  dispose = render(() => <><LiveRefGroup page="Source" kind="page" path="pages/Source.md" blocks={blocks} surface="query" showBreadcrumb eager /><DatePicker /></>, root);
+  dispose = render(() => <><LiveRefGroup readAt={readNow().readAt} page="Source" kind="page" path="pages/Source.md" blocks={blocks} surface="query" showBreadcrumb eager /><DatePicker /></>, root);
   await Promise.resolve();
   const crumb = root.querySelector<HTMLElement>('[role="button"].ref-crumb');
   expect(crumb).not.toBeNull();

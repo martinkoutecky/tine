@@ -5,7 +5,7 @@ import { ownSelectionSurface, topSelected, bindLiveOutlineSelection, bindOutline
 import { createGraphResource } from "../../graphResource";
 import { backend, readOr } from "../../interface";
 import { graphOwner, latestOwner } from "../../owned";
-import { admitRead, beginPageHeaderEdit, captureEditInstance, blockPageReadOnly, collapseEpochOf, ensurePageLoaded, formatForBlock, loadedPage, pinPageNearViewport, sourceFormatForPage, node as docNode, pageOpening, promotePagePreamble, noticeChangedResults, resolveResultRow, type Node, editingId, startEditing } from "../../document";
+import { admitRead, beginPageHeaderEdit, captureEditInstance, blockPageReadOnly, collapseEpochOf, ensurePageLoaded, formatForBlock, loadedPage, pinPageNearViewport, sourceFormatForPage, node as docNode, pageOpening, promotePagePreamble, noticeChangedResults, resolveResultRow, type ResultRow, type Node, editingId, startEditing } from "../../document";
 import { loadSourcePage } from "../../sourcePage";
 import { Block, BulletOpenContext, CollapseSurfaceContext, EmbedNavExitContext, OutlineScopeContext, RefBlocks, SurfaceContext, detectMacro, AncestorCrumb, BlockList } from "../../render";
 import { inPageFindOpen, openPageProps } from "../../ui";
@@ -43,7 +43,7 @@ export const __livRefGroupInternals = { pruneRuns: 0, foldSnapshots: 0, resultFo
 // GH #746: a refresh answers with new objects even for unchanged blocks, and
 // rows keyed by object would remount and render their text again after every
 // save. Keep the previous object while its content is the same. Query rows
-// carry their answer's results ticket on the object, so they are left as is.
+// carry the time of their read, so they are left as is.
 const contentOf = new WeakMap<object, string>();
 const content = (value: object) => {
   let text = contentOf.get(value);
@@ -76,6 +76,7 @@ interface LiveRefGroupProps {
   path?: string;
   format?: Format;
   blocks: BlockDto[];
+  readAt: number;
   embedId?: string;
   /** A page transclusion renders the loaded page's current roots, rather than
    * retaining a reference result's membership list across editor sessions. */
@@ -332,7 +333,7 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
     // are read-only too: Block guards edits and uses presentation-only folds,
     // while the shallow membership DTO has no descendants to render.
     const embed = props.surface === "embed";
-    return resolveResultRow({ ...resultRow(props, dto), embed, dto: embed ? dto : undefined }) as Node | null ?? undefined;
+    return resolveResultRow(embed ? { ...resultRow(props, dto), embed } : { id, page: props.page, kind: props.kind, path: props.path }) as Node | null ?? undefined;
   };
   const ready = () => readOr(readyResource, undefined, "reference group source page") && queryReady();
   createEffect(() => props.onSourceMounted(!!ready() && !!loadedPage(props.page)));
@@ -467,10 +468,10 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
   // on it opens the live row that takes the copy's place, unless the user has
   // pressed, typed, scrolled or selected text since. The browser keeps the press:
   // it ends the editing the press leaves, whether or not the row opens.
-  const [heldPress, setHeldPress] = createSignal<{ row: string; block: BlockDto; openIn: (row: Element) => void; current: () => boolean }>();
+  const [heldPress, setHeldPress] = createSignal<{ row: string; result: ResultRow; openIn: (row: Element) => void; current: () => boolean }>();
   const holdPress = (row: string, block: BlockDto, openIn: (row: Element) => void): void => {
     const left = captureEditInstance(); // find in page keeps that edit through the blur
-    setHeldPress({ row, block, openIn, current: () => editingId() === null || left() });
+    setHeldPress({ row, result: resultRow(props, block), openIn, current: () => editingId() === null || left() });
   };
   createEffect(() => {
     const press = heldPress(), host = props.geometryHost();
@@ -487,15 +488,15 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
     if (readyResource.loading) return;
     untrack(() => {
       drop();
-      const { row, block, openIn, current } = press;
-      if (!current() || !liveRow(row) || !resolveResultRow(resultRow(props, block)) || blockPageReadOnly(block.id)) return;
+      const { row, result, openIn, current } = press;
+      if (!current() || !liveRow(row) || !resolveResultRow(result) || blockPageReadOnly(result.id)) return;
       // A block can stand twice in one group (a match under another match): open the pressed row's copy.
       const outermost = (el: Element): Element => {
         const above = el.parentElement?.closest(".ls-block");
         return above && host.contains(above) ? outermost(above) : el;
       };
       const pressed = [...host.querySelectorAll<HTMLElement>(".ls-block")].find(el =>
-        el.dataset.blockId === block.id && (outermost(el) as HTMLElement).dataset.blockId === row);
+        el.dataset.blockId === result.id && (outermost(el) as HTMLElement).dataset.blockId === row);
       if (pressed) openIn(pressed);
     });
   });
@@ -814,10 +815,10 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
                           // Until the source page is loaded the preview shows its
                           // capped copy; edits only ever reach the live block.
                           ? <RefBlocks blocks={[readOnlyRow(d())]} page={props.page} pageKind={props.kind} path={props.path}
-                              sourceFormat={sourceFormat()} readOnly pageBody onOpenBlock={props.onOpenBlock}
+                              sourceFormat={sourceFormat()} readAt={props.readAt} readOnly pageBody onOpenBlock={props.onOpenBlock}
                               onPress={readyResource.loading ? (block, openIn) => holdPress(id, block, openIn) : undefined} />
                           : <RefBlocks blocks={[readOnlyRow(d())]} page={props.page} pageKind={props.kind} path={props.path}
-                              sourceFormat={sourceFormat()} pageBody={props.surface === "embed"} localFolds={props.surface === "embed"}
+                              sourceFormat={sourceFormat()} readAt={props.readAt} pageBody={props.surface === "embed"} localFolds={props.surface === "embed"}
                               readOnly={!d().page_property && !liveNode(id)}
                               onPress={readyResource.loading ? (block, openIn) => holdPress(id, block, openIn) : undefined}
                               onEditPreamble={d().page_preamble ? () => { void editPreamble(d()); } : undefined}

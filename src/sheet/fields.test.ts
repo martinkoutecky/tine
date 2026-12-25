@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { readdirSync, readFileSync } from "node:fs";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { initParser } from "../text/parse";
@@ -26,12 +27,12 @@ function page(roots: string[], opts: Partial<Pick<FeedPage, "format" | "readOnly
     roots,
     format: opts.format ?? "md",
     readOnly: opts.readOnly ?? false,
-    guide: false,
+    guide: false, ...pageNow(),
   };
 }
 
 function node(id: string, raw: string, parent: string | null = null, children: string[] = []): Node {
-  return { id, raw, collapsed: false, parent, page: "Sheet", children };
+  return { id, raw, collapsed: false, parent, page: "Sheet", children, ...blockNow() };
 }
 
 function loadRows() {

@@ -1,3 +1,4 @@
+import { readNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
@@ -63,7 +64,7 @@ describe("PDF area images wherever their block renders (GH #869)", () => {
         if (surface === "source") { setDoc("pages", []); ensurePageLoaded(source); }
         const host = await mount(() => surface === "reference" ? <AstBody raw={`((${id}))`} format={format} />
           : surface === "embed" ? <EmbedMacro body={`embed ((${id}))`} />
-          : surface === "preview" ? <RefBlocks blocks={[block]} page={page} /> : <Block id={id} />);
+          : surface === "preview" ? <RefBlocks readAt={readNow().readAt} blocks={[block]} page={page} /> : <Block id={id} />);
         await vi.waitFor(() => expect(host.querySelector("img")?.getAttribute("src")).toBe("blob:crop"));
         expect(host.textContent).not.toMatch(/:PROPERTIES:|:END:|hl-stamp|hl-type/);
         expect(acquireAssetBlob).toHaveBeenCalledWith(`nested_book/2_${id}_1730000000000.png`);

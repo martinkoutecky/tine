@@ -1,3 +1,4 @@
+import { readNow } from "../../tests/shownNow.test.support";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { ExportModal } from "./ExportModal";
@@ -113,7 +114,7 @@ it("reference-panel Copy/Export labels comment rows and omits them on request", 
     { id: "root", raw: "COMMENTMARKER [[Target]]\ntine.quote:: Body", comment: true, breadcrumb: ["Body"], collapsed: false, children: [] },
     { id: "reply", raw: "REPLYMARKER [[Target]]", comment: true, breadcrumb: ["Body", "COMMENTMARKER"], collapsed: false, children: [] },
     { id: "plain", raw: "ORDINARY [[Target]]", breadcrumb: ["Body"], collapsed: false, children: [] },
-  ] }];
+  ], ...readNow() }];
   vi.spyOn(backend(), "getPage").mockResolvedValue({
     id: "pages/Source.md", name: "Source", title: "Source", kind: "page", format: "md",
     pre_block: null, blocks: [{ id: "body", raw: "Body", collapsed: false, children: groups[0].blocks }],

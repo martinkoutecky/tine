@@ -1,6 +1,7 @@
 // Queries run-8 review (2026-10-14): result provenance for List planning pickers and
 // Search workspace task checkboxes; D-18 Convert with surrounding whitespace.
 // Fail-before: 6 of 9 failed on f3265afa2 (evidence/r2-batch/queries/review-queries-run8.md).
+import { blockNow, pageNow, readNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { render } from 'solid-js/web';
 import { initParser } from '../text/parse';
@@ -26,7 +27,7 @@ let dispose: (() => void) | undefined;
 afterEach(() => { dispose?.(); dispose = undefined; closeDatePicker(); resetStore(); setToasts([]); vi.restoreAllMocks(); document.body.replaceChildren(); });
 const hit = (raw: string): BlockDto => ({ id: 'same', raw, marker: 'TODO', scheduled: '2026-10-14 Wed', collapsed: false, children: [] });
 async function fixture(raw: string) {
-  setDoc({ byId: { same: { id: 'same', raw, collapsed: false, parent: null, page: 'Source', children: [] } }, pages: [{ id: 'pages/Source.md', name: 'Source', kind: 'page', title: 'Source', preBlock: null, roots: ['same'], format: 'md', readOnly: false, guide: false }], feed: ['Source'], loaded: true });
+  setDoc({ byId: { same: { id: 'same', raw, collapsed: false, parent: null, page: 'Source', children: [], ...blockNow() } }, pages: [{ id: 'pages/Source.md', name: 'Source', kind: 'page', title: 'Source', preBlock: null, roots: ['same'], format: 'md', readOnly: false, guide: false, ...pageNow() }], feed: ['Source'], loaded: true });
   await Promise.resolve();
 }
 function mount(view: () => import('solid-js').JSX.Element) { const root = document.createElement('div'); document.body.append(root); dispose = render(view, root); return root; }
@@ -34,7 +35,7 @@ function mount(view: () => import('solid-js').JSX.Element) { const root = docume
 it('List query planning popup refuses replacement after the live result unmounts', async () => {
   await fixture('TODO Selected\nSCHEDULED: <2026-10-14 Wed>');
   const blocks = [hit(doc.byId.same.raw)]; ResultsTicket.capture().adopt(blocks);
-  const root = mount(() => <><LiveRefGroup page="Source" kind="page" path="pages/Source.md" blocks={blocks} surface="query" eager /><DatePicker /></>);
+  const root = mount(() => <><LiveRefGroup readAt={readNow().readAt} page="Source" kind="page" path="pages/Source.md" blocks={blocks} surface="query" eager /><DatePicker /></>);
   await vi.waitFor(() => expect(root.querySelector('.date-chip.scheduled')).not.toBeNull());
   (root.querySelector('.date-chip.scheduled') as HTMLElement).click();
   expect(datePicker()).not.toBeNull();
@@ -50,7 +51,7 @@ it('List query planning popup refuses replacement after the live result unmounts
 
 it.each(['search', 'list', 'table', 'board'] as const)('Search workspace %s task refuses replacement arriving during hydration', async presentation => {
   const selected = hit('TODO Selected');
-  const execution: QueryExecution = { hits: [{ entity: 'block', page: 'Source', kind: 'page', path: 'pages/Source.md', block: selected, display_text: 'Selected', evidence: [], match_class: 'exact' }], diagnostics: [], explanation: { branches: [] }, cancelled: false };
+  const execution: QueryExecution = { hits: [{ entity: 'block', page: 'Source', kind: 'page', path: 'pages/Source.md', block: selected, display_text: 'Selected', evidence: [], match_class: 'exact', ...readNow() }], diagnostics: [], explanation: { branches: [] }, cancelled: false };
   const deps = {
     runGraphSearch: vi.fn(async () => ({ rev: "0", answer: structuredClone(execution) })), serializeDsl: vi.fn(), resolvePage: vi.fn(), createPage: vi.fn(), parseQuery: vi.fn(), queryRun: vi.fn(), queryExplainEmpty: vi.fn()
   } as unknown as QueryWorkspaceDependencies;
@@ -70,9 +71,9 @@ it.each(['search', 'list', 'table', 'board'] as const)('Search workspace %s task
 
 it('control: Table planning popup refuses the same replacement', async () => {
   await fixture('TODO Selected\nSCHEDULED: <2026-10-14 Wed>');
-  setDoc('byId', 'query', { id: 'query', raw: '{{query (task TODO)}}', page: 'Source', parent: null, collapsed: false, children: [] });
+  setDoc('byId', 'query', { id: 'query', raw: '{{query (task TODO)}}', page: 'Source', parent: null, collapsed: false, children: [], ...blockNow() });
   await Promise.resolve();
-  const groups = [{ page: 'Source', kind: 'page' as const, path: 'pages/Source.md', blocks: [hit(doc.byId.same.raw)] }];
+  const groups = [{ page: 'Source', kind: 'page' as const, path: 'pages/Source.md', blocks: [hit(doc.byId.same.raw)], ...readNow() }];
   ResultsTicket.capture().adopt(groups);
   const root = mount(() => <><SheetTable ownerId="query" rowSource="query" groups={groups} queryDisplay={{ view: { columns: ['scheduled'] }, apply: () => {} }} /><DatePicker /></>);
   (root.querySelector('.date-chip.scheduled') as HTMLElement).click();
@@ -92,7 +93,7 @@ it('control: a task given result provenance refuses the same hydration replaceme
     await applyGraphChange({ name: 'Unloaded', kind: 'page', created: false, removed: false });
     return { id: 'pages/Source.md', name: 'Source', title: 'Source', kind: 'page', format: 'md', pre_block: null, blocks: [{ ...hit('TODO Replacement'), id: 'stranger' }] };
   });
-  const root = mount(() => <QueryResultTask row={{ id: 'same', page: 'Source', kind: 'page', path: 'pages/Source.md', dto: selected }} />);
+  const root = mount(() => <QueryResultTask row={{ id: 'same', page: 'Source', kind: 'page', path: 'pages/Source.md', dto: selected, ...readNow() }} />);
   root.querySelector('[role="checkbox"]')!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
   await vi.waitFor(() => expect(doc.byId.stranger).toBeDefined());
   await new Promise(resolve => setTimeout(resolve, 0));

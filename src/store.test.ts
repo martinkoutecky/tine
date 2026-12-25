@@ -2,6 +2,7 @@
 // the prior Qt attempt got wrong (caret lost on indent/split/merge). No DOM
 // needed; these are pure operations on the store.
 
+import { blockNow, pageNow } from "./tests/shownNow.test.support";
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
 import { initParser } from "./text/parse";
 import { clearSeededFacets } from "./text/facets";
@@ -1438,7 +1439,7 @@ describe("merge (Backspace at 0)", () => {
   it("ensureEmptyBlock seeds a phantom, non-dirty root", () => {
     setDoc({
       byId: {},
-      pages: [{ name: "Empty", kind: "page", title: "Empty", preBlock: null, roots: [], format: "md", readOnly: false, guide: false }],
+      pages: [{ name: "Empty", kind: "page", title: "Empty", preBlock: null, roots: [], format: "md", readOnly: false, guide: false, ...pageNow() }],
       feed: ["Empty"],
       loaded: true,
     });
@@ -1453,7 +1454,7 @@ describe("merge (Backspace at 0)", () => {
   it("ensureEmptyBlock refuses a read-only page", () => {
     setDoc({
       byId: {},
-      pages: [{ name: "RO", kind: "page", title: "RO", preBlock: null, roots: [], format: "md", readOnly: true, guide: false }],
+      pages: [{ name: "RO", kind: "page", title: "RO", preBlock: null, roots: [], format: "md", readOnly: true, guide: false, ...pageNow() }],
       feed: ["RO"],
       loaded: true,
     });
@@ -1600,20 +1601,20 @@ describe("collapse / visible order", () => {
 
   it("walks a large subtree once without relying on mounted DOM descendants", () => {
     const byId: Record<string, (typeof doc.byId)[string]> = {
-      root: { id: "root", raw: "root", collapsed: false, parent: null, page: "Large", children: [] },
+      root: { id: "root", raw: "root", collapsed: false, parent: null, page: "Large", children: [], ...blockNow() },
     };
     for (let i = 0; i < 2_000; i++) {
       const branch = `branch-${i}`;
       const leaf = `leaf-${i}`;
       byId.root.children.push(branch);
-      byId[branch] = { id: branch, raw: branch, collapsed: false, parent: "root", page: "Large", children: [leaf] };
-      byId[leaf] = { id: leaf, raw: leaf, collapsed: false, parent: branch, page: "Large", children: [] };
+      byId[branch] = { id: branch, raw: branch, collapsed: false, parent: "root", page: "Large", children: [leaf], ...blockNow() };
+      byId[leaf] = { id: leaf, raw: leaf, collapsed: false, parent: branch, page: "Large", children: [], ...blockNow() };
     }
     setDoc({
       byId,
       pages: [{
         name: "Large", kind: "page", title: "Large", preBlock: null, roots: ["root"],
-        format: "md", readOnly: false, guide: false,
+        format: "md", readOnly: false, guide: false, ...pageNow(),
       }],
       feed: [],
       loaded: true,
