@@ -189,6 +189,7 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
       data-block-id={props.id} data-author={storedAuthor() ?? undefined}
       ref={(el) => { registerOutlineBlankZone(el); if (embedRow) bindRowHost(el, rowHost); bindRowPosition(el, position); }}
       data-sticky-parent={stickyParent() ? "" : undefined}
+      data-find-folded={collapsed() && !props.forceExpanded && hasFoldableBody() ? "" : undefined}
       data-block-ref={parserReady() ? blockExternalId(props.id, propertySession.identity(node().raw, fmt())) ?? props.id : undefined}
     >
       <Show when={stickyParent() ? macro()?.kind ?? "outline" : false} keyed><StickyAncestor id={props.id} raw={macro()?.kind === "embed" ? macro()!.inner.slice("embed ".length) : node().raw} /></Show>
