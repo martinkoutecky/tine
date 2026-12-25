@@ -478,6 +478,7 @@
 }
 
 .pdf-scroll {
+  position: relative; /* a page's offsetTop is its place in this scroller */
   flex: 1;
   overflow: auto;
   padding: 16px;
