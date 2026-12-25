@@ -567,23 +567,24 @@ fn layouts_open_or_refuse_alike() {
         ),
         ("trailing slash", "{:pages-directory \"pages/\"}", &[], true),
         ("a file as pages", "{:pages-directory \"x\"}", &["x"], true),
+        // Every spelling of the setting is the folder `x`, so each answers as it does.
         (
             "a file spelled x/",
             "{:pages-directory \"x/\"}",
             &["x"],
-            false,
+            true,
         ),
         (
             "a file spelled x/.",
             "{:pages-directory \"x/.\"}",
             &["x"],
-            false,
+            true,
         ),
         (
             "a file spelled x//./",
             "{:pages-directory \"x//./\"}",
             &["x"],
-            false,
+            true,
         ),
         ("a dot name", "{:pages-directory \".private\"}", &[], true),
         ("a 256-byte name", LONG_NAME_CONFIG, &[], false),

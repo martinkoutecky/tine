@@ -3,7 +3,7 @@
 use std::io;
 
 use crate::model::Graph;
-use tine_ops::config;
+use tine_ops::config::{self, FavoritesChange};
 
 pub(crate) trait ConfigClient {
     fn set_favorites(&self, names: &[String]) -> io::Result<()>;
@@ -16,7 +16,13 @@ pub(crate) trait ConfigClient {
 
 impl ConfigClient for Graph {
     fn set_favorites(&self, names: &[String]) -> io::Result<()> {
-        config::set_favorites(&open(self), names, None)
+        let store = open(self);
+        let remove = |names| config::change_favorites(&store, &FavoritesChange::Remove { names });
+        remove(remove(Vec::new())?)?;
+        for name in names.iter().cloned() {
+            config::change_favorites(&store, &FavoritesChange::Add { name })?;
+        }
+        Ok(())
     }
 
     fn set_preferred_workflow(&self, workflow: &str) -> io::Result<()> {

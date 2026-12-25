@@ -54,7 +54,7 @@ export type WindowRead<T> = T extends PageWire ? PageRead
   : T extends object ? { [K in keyof T]: WindowRead<T[K]> }
   : T;
 
-export type { MatchEvidence, MatchSpan, QueryDiagnostic, QueryPageScope } from "./interface/ipc.gen";
+export type { FavoritesChange, MatchEvidence, MatchSpan, QueryDiagnostic, QueryPageScope } from "./interface/ipc.gen";
 
 export type { ExplainNode as QueryExplainNode } from "./interface/ipc.gen";
 

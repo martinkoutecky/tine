@@ -24,7 +24,10 @@ import type { GraphMeta } from "../types";
 import { pageIdentityKey } from "../pageIdentity";
 import { iconImage } from "../pageIconImage";
 import { rawHtmlPresentation } from "./htmlSanitize";
-import { isPdfTarget, mediaMime } from "../media";
+import { assetMarkdown, isPdfTarget, mediaMime } from "../media";
+import { followLinkUnderCaret } from "../actions/followLink";
+import * as pages from "../navigation/open";
+import { lightbox, setLightbox } from "../ui";
 
 interface Row {
   id: string;
@@ -231,6 +234,57 @@ async function rendered(row: Row): Promise<string> {
   } finally { dispose(); }
 }
 
+/** Follow the row's link with the caret in it; name what happened as `rendered` does. */
+async function followed(row: Row): Promise<string> {
+  const openPage = vi.spyOn(pages, "open").mockImplementation(() => {});
+  const image = vi.spyOn(assetCache, "acquireAssetBlob").mockReturnValue(new Promise(() => {}));
+  const openAsset = vi.spyOn(backend(), "openAsset").mockResolvedValue(undefined);
+  const openGraphFile = vi.spyOn(backend(), "openGraphFile").mockResolvedValue(undefined);
+  const openPdf = vi.spyOn(panes, "openPdf").mockReturnValue(null);
+  const open = vi.spyOn(outbound, "openOutboundLink").mockResolvedValue(undefined);
+  setLightbox(null);
+  const found = followLinkUnderCaret({ read: () => ({ text: row.source, caret: 1, format: row.format }) });
+  await ticks();
+  if (!found) return "nothing";
+  if (openPage.mock.calls.length) return `page:${pageIdentityKey((openPage.mock.calls[0][0] as unknown as { name: string }).name)}`;
+  if (image.mock.calls.length) return `image:${image.mock.calls[0][0]}`;
+  if (lightbox()) return "image-web";
+  if (openAsset.mock.calls.length) return `attachment:${openAsset.mock.calls[0][0]}`;
+  if (openGraphFile.mock.calls.length) return `graph-file:${openGraphFile.mock.calls[0][0]}`;
+  if (openPdf.mock.calls.length) {
+    const [file, , , , options] = openPdf.mock.calls[0];
+    return `${options?.externalRead ? "outside-pdf" : "asset-pdf"}:${file}`;
+  }
+  return open.mock.calls.length ? `open:${open.mock.calls[0][0]}` : "silent";
+}
+
+/** What the key does where the click's answer is a player or nothing: a player has its
+ * own controls, so the key opens its file; a dead form is not a link to follow. */
+function keyAnswer(row: Row, click: string, dest: string): string[] {
+  // The one difference kept: Logseq's Org page form `[[file:Page.org]]` is a page
+  // reference to the key, rename and backlinks (UI-CM-ORG-FILE-LINK-LEGACY-FORMAT).
+  if (row.id === "org-page-file") return ["page:other"];
+  if (click.startsWith("media:") && click !== "media:none") return [click.replace("media:", "attachment:")];
+  if (click.startsWith("media")) return [`open:${dest}`];
+  if (!dest.trim()) return ["nothing"];
+  if (click === "none" || click === "image:none") return ["nothing"];
+  if (click === "inert") return ["nothing", `open:${dest}`]; // the opener refuses it aloud
+  return [click];
+}
+
+it("reads back every name an attachment writer writes", () => {
+  for (const name of ["a.pdf", "a b.png", "100%.png", "a%20b.png", "a%2520b.pdf", "a(1).txt", "笔记.png"]) {
+    for (const format of ["md", "org"] as const) {
+      const source = assetMarkdown(name, { format, label: "x" });
+      const link = first(parseBlock(source, format === "org"), "link") as Link | null;
+      const url = link!.url;
+      const origin = format === "md" ? (link!.image ? "md-embed" : "md-link") : url.type === "page_ref" ? "org-bare" : "org-link";
+      const { route } = localTarget({ url, full: link!.full }, origin);
+      expect(route, source).toEqual({ kind: "attachment", name });
+    }
+  }
+});
+
 describe("the local-target table (one owner, every answerer pinned)", () => {
   it("covers every origin", () => {
     expect(new Set(rows.map((row) => row.origin))).toEqual(new Set(["md-link", "md-embed", "org-link", "org-bare", "img-macro", "html-resource", "page-icon"]));
@@ -258,6 +312,9 @@ describe("the local-target table (one owner, every answerer pinned)", () => {
       expect(today, "develop's renderer").toBe(row.today.renderer);
       expect(projection !== today, `owner and renderer differ (${projection} vs ${today}); change: ${row.change.renderer}`)
         .toBe(row.change.renderer !== null);
+      if (row.origin === "page-icon" || row.origin === "html-resource" || row.origin === "img-macro") return;
+      vi.restoreAllMocks();
+      expect(keyAnswer(row, today, owner.dest), "the follow-link key opens what the click opens").toContain(await followed(row));
     });
   }
 });

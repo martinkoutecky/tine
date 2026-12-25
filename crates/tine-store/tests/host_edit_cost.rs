@@ -157,7 +157,7 @@ fn edit(blocks: usize, edits: usize, graph: Graph) -> (Counts, u64, u64) {
     let session = reloaded["session"].as_u64().unwrap();
     let mut id = reloaded["nextId"].as_u64().unwrap();
     let page = PageId::from("pages/Page.md");
-    let key = host.open(session, id, &page, "Page").unwrap();
+    let key = host.open(session, id, &page).unwrap();
     let key = serde_json::to_value(key).unwrap()["key"]
         .as_str()
         .unwrap()
@@ -166,8 +166,7 @@ fn edit(blocks: usize, edits: usize, graph: Graph) -> (Counts, u64, u64) {
     for index in 0..graph.held {
         id += 1;
         let other = PageId::from(format!("pages/Other{index:04}.md").as_str());
-        host.open(session, id, &other, &format!("Other{index:04}"))
-            .unwrap();
+        host.open(session, id, &other).unwrap();
         answer_version(&mail, id);
     }
     let mut doc = store.page(&page).unwrap().doc;

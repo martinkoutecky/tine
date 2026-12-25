@@ -342,15 +342,6 @@ impl Default for LogbookSettings {
 }
 
 impl Config {
-    /// The favorites `key` finds among a static site's exported pages. No other
-    /// favorite's name reaches the site. One lookup per favorite.
-    pub fn publication_marks<'a>(
-        &self,
-        key: impl Fn(&str) -> Option<&'a str>,
-    ) -> std::collections::HashSet<&'a str> {
-        self.favorites.iter().filter_map(|f| key(f)).collect()
-    }
-
     /// Effective reading settings for a source publication, excluding defaults.
     /// O(retained settings and their values), with no access to authored text.
     pub fn publication_reading_values(&self) -> Vec<(&'static str, tine_base::edn::Edn)> {
@@ -525,10 +516,10 @@ impl Config {
         cfg.scheduled_future_days = journal.future_days;
         cfg.journal_config_diagnostics = journal.diagnostics;
         if let Some(v) = settings.string(":journals-directory") {
-            cfg.journals_dir = v;
+            cfg.journals_dir = layout::folder(v);
         }
         if let Some(v) = settings.string(":pages-directory") {
-            cfg.pages_dir = v;
+            cfg.pages_dir = layout::folder(v);
         }
         match entries.and_then(edn::config_exclusions) {
             Ok(hidden) => cfg.hidden = hidden,

@@ -39,6 +39,7 @@ import { NameIndex, __tineReinstantiate, parse_block_json } from "./interface/wa
 import { writtenProposal } from "./document";
 import { editorIn, maybeEditorIn } from "./tests/editorDriver";
 import { pointerClick } from "./tests/openingClickCases";
+import { favoritesAfter } from "./favorites.test.support";
 import { rightSidebar, closeRightSidebarItem, persistedCard, recentPages, setRecentPages, applySidebarSession, contextMenu, favorites, isFavorite, resetLeftSidebarSections, seedFavorites, setContextMenu, toggleFavorite } from "./ui";
 
 const journal = "journals/2026_11_04.md";
@@ -73,6 +74,9 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
+/** config.edn's list after each change the window sent. */
+const listsAfter = (saved: { mock: { results: { value: unknown }[] } }) => Promise.all(saved.mock.results.map(({ value }) => value as Promise<string[]>));
+
 async function fixture(text: string, options: { absent?: boolean; crossed?: boolean; cold?: boolean; noApril?: boolean; extra?: [string, string][] } = {}) {
   const api = backend();
   const names = [text, "Keep Spelling"];
@@ -100,7 +104,8 @@ async function fixture(text: string, options: { absent?: boolean; crossed?: bool
   vi.spyOn(api, "graphBindingGeneration").mockReturnValue(1);
   vi.spyOn(api, "saveSession").mockResolvedValue();
   vi.spyOn(api, "setAppString").mockResolvedValue();
-  const saved = vi.spyOn(api, "setFavorites").mockResolvedValue();
+  let listed = names;
+  const saved = vi.spyOn(api, "changeFavorites").mockImplementation(async (change) => (listed = favoritesAfter(listed, change)));
   const follow = vi.spyOn(api, "followPageIdentity");
   const { meta } = await graphIdentity(disk.read);
   applyConfigDerivedState({ ...meta, root: "/test" }, null);
@@ -182,7 +187,7 @@ it.each(["star", "menu"])("a favorite's %s pressed right after the parser restar
   await press(__tineReinstantiate);
   expect(saved).not.toHaveBeenCalled();
   await press();
-  expect(saved.mock.calls.map(([names]) => names)).toEqual([["Keep Spelling"]]);
+  expect(await listsAfter(saved)).toEqual([["Keep Spelling"]]);
 });
 
 it("Find on a page with a block the parser refuses finds the others, and the star and the names still answer", async () => {
@@ -322,10 +327,10 @@ it.each([["Journal Alias", false], ["2026_11_04", false], ["2026-11-04", false],
     expect(isFavorite(menu.name)).toBe(true);
     document.querySelector<HTMLElement>('[data-page-action-id="favorite-toggle"]')!.click();
     await settle();
-    expect(saved.mock.calls.map(([names]) => names)).toEqual([["Keep Spelling"]]);
+    expect(await listsAfter(saved)).toEqual([["Keep Spelling"]]);
     toggleFavorite(text);
     await settle();
-    expect(saved.mock.calls[1][0]).toEqual(["Keep Spelling", text]);
+    expect((await listsAfter(saved))[1]).toEqual(["Keep Spelling", text]);
   });
 
 it.each([["Journal Alias", title], ["2026-11-04", title], ["Al", "Owner"], ["2026-11-07", "Owner"]] as const)(
@@ -336,7 +341,7 @@ it.each([["Journal Alias", title], ["2026-11-04", title], ["Al", "Owner"], ["202
     toggleFavorite(page);
     await settle();
     expect(isFavorite(page)).toBe(false);
-    expect(saved.mock.calls.at(-1)![0]).toEqual(["Keep Spelling", "Foo"]);
+    expect((await listsAfter(saved)).at(-1)).toEqual(["Keep Spelling", "Foo"]);
   });
 
 it.each([["2026_11_04", title], ["2026-11-04", title], ["2026-11-08", "Nov 8th, 2026"], ["foo", "Foo"]] as const)(
@@ -345,7 +350,7 @@ it.each([["2026_11_04", title], ["2026-11-04", title], ["2026-11-08", "Nov 8th, 
     expect(isFavorite(page)).toBe(true);
     toggleFavorite(page);
     await settle();
-    expect(saved.mock.calls.at(-1)![0]).toEqual(["Keep Spelling"]);
+    expect((await listsAfter(saved)).at(-1)).toEqual(["Keep Spelling"]);
   });
 
 it("the star and the menu take no click until the names tell that the page is a favorite under its alias", async () => {

@@ -1590,6 +1590,36 @@ fn change_summary_date_named_page_twin_of_a_journal_is_refused() {
     store.close();
 }
 
+/// A page's `title::` names it, so a transaction (the command line's writes
+/// among them) creating a file whose text declares a taken name would make a
+/// second page of that name: it is refused and writes nothing.
+#[test]
+fn change_summary_new_file_with_a_taken_title_is_refused() {
+    let _guard = crate::test_transactions::integration_lock();
+    let (dir, store) = fixture(1);
+    let mut doc = store.page(&PageId::from("pages/A.md")).unwrap().doc;
+    for (title, taken) in [("B", true), ("Nobody has this", false)] {
+        doc.pre_block = Some(format!("title:: {title}"));
+        let mut tx = store.page_plan(Some(EditKind::CreatePage));
+        tx.save_page(
+            &[EditKind::CreatePage],
+            &PageId::from("pages/Second.md"),
+            SaveBase::CreateNew,
+            &doc,
+        );
+        let refused = tx.plan().err().map(|why| format!("{why:?}"));
+        let names_owner = |why: &str| why.contains("pages/B.md");
+        assert_eq!(
+            refused.as_deref().is_some_and(names_owner),
+            taken,
+            "{refused:?}"
+        );
+        assert_eq!(refused.is_some(), taken, "{refused:?}");
+        assert!(!dir.path().join("pages/Second.md").exists());
+    }
+    store.close();
+}
+
 #[test]
 fn change_summary_bulk_rebuild_and_config_fallbacks() {
     let _guard = crate::test_transactions::integration_lock();

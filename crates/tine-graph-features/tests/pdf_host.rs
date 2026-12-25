@@ -409,8 +409,7 @@ fn a_first_highlight_save_with_its_encoded_annotation_page_open_succeeds() {
     let reloaded = serde_json::to_value(host.window_reloaded()).unwrap();
     let session = reloaded["session"].as_u64().unwrap();
     let id = reloaded["nextId"].as_u64().unwrap();
-    host.open(session, id, &PageId::from(ENCODED), "hls__half%")
-        .unwrap();
+    host.open(session, id, &PageId::from(ENCODED)).unwrap();
     let next = vec![highlight(A, "yellow", None)];
     let saved = features_pdf::write_highlights(&store, &host, "half%.pdf", "Half", &next, &[]);
     assert_eq!(saved.map_err(|error| error.to_string()), Ok(next));

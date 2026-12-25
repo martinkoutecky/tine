@@ -356,7 +356,7 @@ mod tests {
             ("../assets/paper/space%20name.png", "c3BhY2U="),
         ] {
             assert_eq!(
-                inline_print_asset_data_uri(&ctx, src),
+                inlined(&ctx, src),
                 Some(format!("data:image/png;base64,{expected}")),
                 "{src}"
             );
@@ -367,9 +367,14 @@ mod tests {
             "https://example.com/assets/scan.png",
             "data:image/png;base64,eA==",
         ] {
-            assert_eq!(inline_print_asset_data_uri(&ctx, src), None, "{src}");
+            assert_eq!(inlined(&ctx, src), None, "{src}");
         }
         store.close();
+    }
+
+    /// A written picture address, inlined when the link owner reads an attachment.
+    fn inlined(ctx: &Ctx, src: &str) -> Option<String> {
+        inline_print_asset_data_uri(ctx, Link::written(src, true).attachment()?)
     }
 
     #[test]
@@ -401,10 +406,10 @@ mod tests {
             current_page: None,
         };
 
-        assert!(inline_print_asset_data_uri(&cumulative_ctx, "../assets/one.png").is_some());
+        assert!(inlined(&cumulative_ctx, "../assets/one.png").is_some());
         assert_eq!(cumulative.borrow().remaining, 3);
         assert!(
-            inline_print_asset_data_uri(&cumulative_ctx, "../assets/two.png").is_none(),
+            inlined(&cumulative_ctx, "../assets/two.png").is_none(),
             "the second valid file must not cross the shared export ceiling"
         );
         assert_eq!(
@@ -422,7 +427,7 @@ mod tests {
             ..cumulative_ctx
         };
         assert!(
-            inline_print_asset_data_uri(&per_file_ctx, "../assets/large.png").is_none(),
+            inlined(&per_file_ctx, "../assets/large.png").is_none(),
             "one oversized file must be rejected before it is returned"
         );
         assert_eq!(per_file.borrow().remaining, 20);
@@ -674,7 +679,7 @@ fn static_video_export_embeds_youtube_links_other_providers_and_keeps_provider_m
 
 /// HTML export snippets (`@@html: …@@`) reach published pages, print/PDF, and
 /// sheet cells through the policy's `export.snippet` list, which keeps all but
-/// scripts (D-20261222-XHT), and the same `ExportUrl` rule as typed raw HTML and
+/// scripts, and the same `browser_href` rule as typed raw HTML and
 /// Hiccup, in both Markdown and Org.
 #[test]
 fn export_snippets_keep_everything_but_scripts() {

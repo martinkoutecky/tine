@@ -1,5 +1,5 @@
 {
-  "about": "One row per input of the local-target design's acceptance list, for every origin. 'owner' is what the one owner (crates/tine-core/src/local_target.rs) answers; 'today' is what the separate answerers do before they ask the owner: the renderer (rendered and clicked, desktop, graph root 'root'), the asset collector and export, which all still answer this way. Liveness (orphans and trash) keeps 'today.collector' plus the owner's attachment alive: never fewer names than 'today'. 'change' names the decision or rule behind each place the owner differs from today; null means the same answer. Tests: src/render/localTarget.table.test.tsx, crates/tine-core/src/local_target_tests.rs, crates/tine-render/src/publish_query_table_tests.rs.",
+  "about": "One row per input of the local-target design's acceptance list, for every origin. 'owner' is what the one owner (crates/tine-core/src/local_target.rs) answers; 'today' is what the separate answerers do before they ask the owner: the renderer (rendered and clicked, desktop, graph root 'root'), the asset collector and export, which all still answer this way. Liveness (orphans and trash) keeps 'today.collector' plus the owner's attachment alive: never fewer names than 'today'. 'change' names the decision or rule behind each place the owner differs from today; null means the same answer. 'static' (rows that have it) is what a page of the static export shows: 'src:' or 'href:' and the URL, or the reason its label stands alone. The follow-link key is checked against the click on every link row. Tests: src/render/localTarget.table.test.tsx, crates/tine-core/src/local_target_tests.rs, crates/tine-render/src/publish_query_table_tests.rs, crates/tine-render/src/render.rs.",
   "root": "/graph",
   "rows": [
     {
@@ -162,7 +162,8 @@
         "renderer": null,
         "liveness": null,
         "export": null
-      }
+      },
+      "static": "outside"
     },
     {
       "id": "5.3-2",
@@ -216,7 +217,8 @@
         "renderer": null,
         "liveness": null,
         "export": null
-      }
+      },
+      "static": "outside"
     },
     {
       "id": "5.3-5",
@@ -252,7 +254,8 @@
         "renderer": null,
         "liveness": null,
         "export": null
-      }
+      },
+      "static": "outside"
     },
     {
       "id": "5.3-7",
@@ -278,9 +281,9 @@
       "format": "md",
       "origin": "md-embed",
       "source": "![x](C:/docs/note.PDF)",
-      "owner": "drive:C:/docs/note.PDF",
+      "owner": "drive:C:/docs/note.PDF pdf=outside",
       "today": {
-        "renderer": "open:file:///C:/docs/note.PDF",
+        "renderer": "outside-pdf:file:///C:/docs/note.PDF",
         "collector": [],
         "export": []
       },
@@ -288,7 +291,8 @@
         "renderer": null,
         "liveness": null,
         "export": null
-      }
+      },
+      "static": "outside"
     },
     {
       "id": "5.4-1",
@@ -306,7 +310,8 @@
         "renderer": null,
         "liveness": null,
         "export": null
-      }
+      },
+      "static": "outside"
     },
     {
       "id": "5.4-2",
@@ -710,7 +715,8 @@
         "renderer": null,
         "liveness": null,
         "export": "settled rule: decode, then normalize and classify"
-      }
+      },
+      "static": "outside"
     },
     {
       "id": "5.7-5",
@@ -870,7 +876,8 @@
         "renderer": null,
         "liveness": null,
         "export": null
-      }
+      },
+      "static": "outside"
     },
     {
       "id": "5.9-3",
@@ -1030,7 +1037,8 @@
         "renderer": null,
         "liveness": null,
         "export": null
-      }
+      },
+      "static": "not-copied"
     },
     {
       "id": "5.12-2",
@@ -1084,7 +1092,8 @@
         "renderer": null,
         "liveness": null,
         "export": null
-      }
+      },
+      "static": "not-copied"
     },
     {
       "id": "5.12-5",
@@ -1138,7 +1147,8 @@
         "renderer": null,
         "liveness": null,
         "export": null
-      }
+      },
+      "static": "not-copied"
     },
     {
       "id": "5.12-8",
@@ -1256,7 +1266,8 @@
         "renderer": null,
         "liveness": null,
         "export": null
-      }
+      },
+      "static": "outside"
     },
     {
       "id": "5.14-2",
@@ -1274,7 +1285,8 @@
         "renderer": null,
         "liveness": null,
         "export": null
-      }
+      },
+      "static": "outside"
     },
     {
       "id": "5.14-3",
@@ -1395,7 +1407,8 @@
         "renderer": null,
         "liveness": null,
         "export": null
-      }
+      },
+      "static": "outside"
     },
     {
       "id": "5.14-9",
@@ -2135,7 +2148,8 @@
         "renderer": null,
         "liveness": null,
         "export": null
-      }
+      },
+      "static": "outside"
     },
     {
       "id": "base-14",
@@ -2171,7 +2185,8 @@
         "renderer": null,
         "liveness": null,
         "export": null
-      }
+      },
+      "static": "not-copied"
     },
     {
       "id": "base-16",
@@ -2229,7 +2244,8 @@
         "renderer": null,
         "liveness": null,
         "export": null
-      }
+      },
+      "static": "outside"
     },
     {
       "id": "base-19",
@@ -2247,7 +2263,8 @@
         "renderer": null,
         "liveness": null,
         "export": null
-      }
+      },
+      "static": "outside"
     },
     {
       "id": "base-20",
@@ -3098,6 +3115,395 @@
         "liveness": null,
         "export": null
       }
+    },
+    {
+      "id": "link-abs-pdf",
+      "case": "every-surface",
+      "format": "md",
+      "origin": "md-link",
+      "source": "[x](/home/u/a.pdf)",
+      "owner": "outside-absolute:/home/u/a.pdf",
+      "today": {
+        "renderer": "open:file:///home/u/a.pdf",
+        "collector": [],
+        "export": []
+      },
+      "change": {
+        "renderer": null,
+        "liveness": null,
+        "export": null
+      },
+      "static": "outside"
+    },
+    {
+      "id": "link-asset-enc-pdf",
+      "case": "every-surface",
+      "format": "md",
+      "origin": "md-link",
+      "source": "[x](../assets/a%20b.pdf)",
+      "owner": "attachment:a b.pdf pdf=asset:a b.pdf",
+      "today": {
+        "renderer": "asset-pdf:a b.pdf",
+        "collector": [
+          "a b.pdf"
+        ],
+        "export": [
+          "a b.pdf"
+        ]
+      },
+      "change": {
+        "renderer": null,
+        "liveness": null,
+        "export": null
+      },
+      "static": "href:../assets/a%20b.pdf"
+    },
+    {
+      "id": "link-asset-txt",
+      "case": "every-surface",
+      "format": "md",
+      "origin": "md-link",
+      "source": "[x](../assets/a.txt)",
+      "owner": "attachment:a.txt",
+      "today": {
+        "renderer": "attachment:a.txt",
+        "collector": [
+          "a.txt"
+        ],
+        "export": [
+          "a.txt"
+        ]
+      },
+      "change": {
+        "renderer": null,
+        "liveness": null,
+        "export": null
+      },
+      "static": "href:../assets/a.txt"
+    },
+    {
+      "id": "link-file-rel",
+      "case": "every-surface",
+      "format": "md",
+      "origin": "md-link",
+      "source": "[x](file:../docs/a.txt)",
+      "owner": "outside-escapes:../docs/a.txt",
+      "today": {
+        "renderer": "open:file:///docs/a.txt",
+        "collector": [],
+        "export": []
+      },
+      "change": {
+        "renderer": null,
+        "liveness": null,
+        "export": null
+      },
+      "static": "outside"
+    },
+    {
+      "id": "link-graph-enc",
+      "case": "every-surface",
+      "format": "md",
+      "origin": "md-link",
+      "source": "[x](docs/a%20b.txt)",
+      "owner": "graph-file:docs/a b.txt",
+      "today": {
+        "renderer": "graph-file:docs/a b.txt",
+        "collector": [],
+        "export": []
+      },
+      "change": {
+        "renderer": null,
+        "liveness": null,
+        "export": null
+      },
+      "static": "not-copied"
+    },
+    {
+      "id": "link-graph-angle",
+      "case": "every-surface",
+      "format": "md",
+      "origin": "md-link",
+      "source": "[x](<docs/a b.txt>)",
+      "owner": "graph-file:docs/a b.txt",
+      "today": {
+        "renderer": "graph-file:docs/a b.txt",
+        "collector": [],
+        "export": []
+      },
+      "change": {
+        "renderer": null,
+        "liveness": null,
+        "export": null
+      },
+      "static": "not-copied"
+    },
+    {
+      "id": "link-drive",
+      "case": "every-surface",
+      "format": "md",
+      "origin": "md-link",
+      "source": "[x](C:/docs/a.txt)",
+      "owner": "drive:C:/docs/a.txt",
+      "today": {
+        "renderer": "open:file:///C:/docs/a.txt",
+        "collector": [],
+        "export": []
+      },
+      "change": {
+        "renderer": null,
+        "liveness": null,
+        "export": null
+      },
+      "static": "outside"
+    },
+    {
+      "id": "link-page-file",
+      "case": "every-surface",
+      "format": "md",
+      "origin": "md-link",
+      "source": "[x](Other.md)",
+      "owner": "graph-file:Other.md",
+      "today": {
+        "renderer": "graph-file:Other.md",
+        "collector": [],
+        "export": []
+      },
+      "change": {
+        "renderer": null,
+        "liveness": null,
+        "export": null
+      },
+      "static": "not-copied"
+    },
+    {
+      "id": "link-zotero",
+      "case": "every-surface",
+      "format": "md",
+      "origin": "md-link",
+      "source": "[x](zotero://select/items/1)",
+      "owner": "app:zotero",
+      "today": {
+        "renderer": "open:zotero://select/items/1",
+        "collector": [],
+        "export": []
+      },
+      "change": {
+        "renderer": null,
+        "liveness": null,
+        "export": null
+      },
+      "static": "href:zotero://select/items/1"
+    },
+    {
+      "id": "embed-abs-pdf",
+      "case": "every-surface",
+      "format": "md",
+      "origin": "md-embed",
+      "source": "![x](/home/u/a.pdf)",
+      "owner": "outside-absolute:/home/u/a.pdf pdf=outside",
+      "today": {
+        "renderer": "outside-pdf:file:///home/u/a.pdf",
+        "collector": [],
+        "export": []
+      },
+      "change": {
+        "renderer": null,
+        "liveness": null,
+        "export": null
+      },
+      "static": "outside"
+    },
+    {
+      "id": "embed-drive-pdf",
+      "case": "every-surface",
+      "format": "md",
+      "origin": "md-embed",
+      "source": "![x](C:/docs/a.pdf)",
+      "owner": "drive:C:/docs/a.pdf pdf=outside",
+      "today": {
+        "renderer": "outside-pdf:file:///C:/docs/a.pdf",
+        "collector": [],
+        "export": []
+      },
+      "change": {
+        "renderer": null,
+        "liveness": null,
+        "export": null
+      },
+      "static": "outside"
+    },
+    {
+      "id": "embed-asset-pdf",
+      "case": "every-surface",
+      "format": "md",
+      "origin": "md-embed",
+      "source": "![x](../assets/a.pdf)",
+      "owner": "attachment:a.pdf pdf=asset:a.pdf",
+      "today": {
+        "renderer": "asset-pdf:a.pdf",
+        "collector": [
+          "a.pdf"
+        ],
+        "export": [
+          "a.pdf"
+        ]
+      },
+      "change": {
+        "renderer": null,
+        "liveness": null,
+        "export": null
+      },
+      "static": "href:../assets/a.pdf"
+    },
+    {
+      "id": "embed-space",
+      "case": "every-surface",
+      "format": "md",
+      "origin": "md-embed",
+      "source": "![x](../assets/a b.png)",
+      "owner": "attachment:a b.png",
+      "today": {
+        "renderer": "image:a b.png",
+        "collector": [
+          "a b.png"
+        ],
+        "export": [
+          "a b.png"
+        ]
+      },
+      "change": {
+        "renderer": null,
+        "liveness": null,
+        "export": null
+      },
+      "static": "src:../assets/a%20b.png"
+    },
+    {
+      "id": "embed-percent",
+      "case": "every-surface",
+      "format": "md",
+      "origin": "md-embed",
+      "source": "![x](../assets/100%.png)",
+      "owner": "attachment:100%.png",
+      "today": {
+        "renderer": "image:100%.png",
+        "collector": [
+          "100%.png"
+        ],
+        "export": [
+          "100%.png"
+        ]
+      },
+      "change": {
+        "renderer": null,
+        "liveness": null,
+        "export": null
+      },
+      "static": "src:../assets/100%25.png"
+    },
+    {
+      "id": "embed-literal-escape",
+      "case": "every-surface",
+      "format": "md",
+      "origin": "md-embed",
+      "source": "![x](../assets/a%2520b.png)",
+      "owner": "attachment:a%20b.png",
+      "today": {
+        "renderer": "image:a%20b.png",
+        "collector": [
+          "a%20b.png"
+        ],
+        "export": [
+          "a%20b.png"
+        ]
+      },
+      "change": {
+        "renderer": null,
+        "liveness": null,
+        "export": null
+      },
+      "static": "src:../assets/a%2520b.png"
+    },
+    {
+      "id": "embed-upper",
+      "case": "every-surface",
+      "format": "md",
+      "origin": "md-embed",
+      "source": "![x](../ASSETS/a.png)",
+      "owner": "attachment:a.png",
+      "today": {
+        "renderer": "image:a.png",
+        "collector": [
+          "a.png"
+        ],
+        "export": [
+          "a.png"
+        ]
+      },
+      "change": {
+        "renderer": null,
+        "liveness": null,
+        "export": null
+      },
+      "static": "src:../assets/a.png"
+    },
+    {
+      "id": "embed-outside-png",
+      "case": "every-surface",
+      "format": "md",
+      "origin": "md-embed",
+      "source": "![x](/home/u/a.png)",
+      "owner": "outside-absolute:/home/u/a.png",
+      "today": {
+        "renderer": "none",
+        "collector": [],
+        "export": []
+      },
+      "change": {
+        "renderer": null,
+        "liveness": null,
+        "export": null
+      },
+      "static": "outside"
+    },
+    {
+      "id": "org-abs-pdf",
+      "case": "every-surface",
+      "format": "org",
+      "origin": "org-link",
+      "source": "[[/home/u/a.pdf][x]]",
+      "owner": "outside-absolute:/home/u/a.pdf pdf=outside",
+      "today": {
+        "renderer": "outside-pdf:file:///home/u/a.pdf",
+        "collector": [],
+        "export": []
+      },
+      "change": {
+        "renderer": null,
+        "liveness": null,
+        "export": null
+      },
+      "static": "outside"
+    },
+    {
+      "id": "org-page-file",
+      "case": "every-surface",
+      "format": "org",
+      "origin": "org-link",
+      "source": "[[file:Other.org][x]]",
+      "owner": "graph-file:Other.org",
+      "today": {
+        "renderer": "graph-file:Other.org",
+        "collector": [],
+        "export": []
+      },
+      "change": {
+        "renderer": null,
+        "liveness": null,
+        "export": null
+      },
+      "static": "not-copied"
     }
   ]
 }

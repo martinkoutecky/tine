@@ -34,4 +34,5 @@ export { isHomeRouteName } from "./homePage";
 export { parseExternalLink } from "./deepLinks";
 export { withFileConsent } from "./fileConsent";
 export { openOutboundLink, reportLinkOpenFailure } from "./outboundLink";
+export { openWrittenLink } from "./writtenLink";
 export { computePaneGeometry, inDirection, nearestPaneInDirection, type PaneDirection, type PaneEdgeSide } from "./paneGeometry";

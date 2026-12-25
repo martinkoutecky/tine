@@ -329,6 +329,7 @@ const WRITER_OR_FSYNC: &[&str] = &[
     // store writer (`hosted(` admits to the page host, which saves)
     "hosted(",
     "tine_ops::config::set_",
+    "tine_ops::config::change_favorites(",
     "tine_ops::assets::save_asset(",
     "import_asset_file(",
     "import_asset_from_path(",

@@ -1350,18 +1350,16 @@ mod tests {
     }
 }
 
-/// Favorites membership (`:favorites`) and, once the graph has one, the
-/// arrangement page (`:tine/favorites-page`), in one guarded config write.
+/// Apply one change to the favorites config.edn lists and return that list
+/// ([`tine_ops::config::change_favorites`]).
 #[tine_interface::command]
-pub(crate) async fn set_favorites(
-    names: Vec<String>,
-    page: Option<String>,
+pub(crate) async fn change_favorites(
+    change: tine_ops::config::FavoritesChange,
     state: GraphContext<'_>,
-) -> Result<(), String> {
+) -> Result<Vec<String>, String> {
     let slot = slot_for_context(&state)?;
     crate::state::off_ui(move || {
-        tine_ops::config::set_favorites(&slot.store, &names, page.as_deref())
-            .map_err(|e| e.to_string())
+        tine_ops::config::change_favorites(&slot.store, &change).map_err(|e| e.to_string())
     })
     .await
 }

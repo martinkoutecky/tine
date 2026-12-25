@@ -336,6 +336,13 @@ pub fn reference_target_name(
     )
 }
 
+/// What a Favorites bullet stands for (`links::favorite_row`): `[[` and the page's
+/// name, `((` and the block's id, or nothing for a label. One parse of the row.
+#[wasm_bindgen]
+pub fn favorite_row(raw: &str, org: bool) -> String {
+    tine_text::links::favorite_row(raw, org).marked()
+}
+
 /// The names a nested link accepts, `[[start byte, end byte, name], ...]` in the
 /// block (`block_regions::nested_targets`). O(content and emitted names).
 #[wasm_bindgen]

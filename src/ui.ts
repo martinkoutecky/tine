@@ -1271,11 +1271,13 @@ export const [lightbox, setLightbox] = createSignal<string | null>(null);
 // setLightbox(src) caller) the viewer shows just that image.
 export const [lightboxGallery, setLightboxGallery] = createSignal<string[]>([]);
 export const [lightboxIndex, setLightboxIndex] = createSignal(0);
-export function openLightbox(src: string, gallery?: string[]) {
+/** `release` gives back the lease on `src` once the viewer no longer shows it. */
+export function openLightbox(src: string, gallery?: string[], release?: () => void) {
   const list = gallery && gallery.length > 0 ? gallery : [src];
   setLightboxGallery(list);
   setLightboxIndex(0);
   setLightbox(src);
+  if (release) createRoot((dispose) => createEffect(() => { if (lightbox() !== src) { release(); dispose(); } }));
 }
 
 // Expanded audio player overlay (the "Expand" button on an inline audio embed):

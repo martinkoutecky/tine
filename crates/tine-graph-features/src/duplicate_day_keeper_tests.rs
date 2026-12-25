@@ -120,7 +120,7 @@ impl Day {
         let reloaded = serde_json::to_value(host.window_reloaded()).unwrap();
         let session = reloaded["session"].as_u64().unwrap();
         let next = reloaded["nextId"].as_u64().unwrap();
-        let opened = serde_json::to_value(host.open(session, next, &id, "r").unwrap()).unwrap();
+        let opened = serde_json::to_value(host.open(session, next, &id).unwrap()).unwrap();
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
         let version = loop {
             if let Some((_, version)) = host.read(&id).unwrap().revision {

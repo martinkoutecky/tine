@@ -1,6 +1,7 @@
 // Family 22 (master fdf2490fc, 7b162cb8d, c3adf171c, GH #211 favorites part):
 // the Favorites list renders the arrangement tree, edits groups in place and
 // reorders/nests rows by pointer drag, persisting through the real store.
+import type { FavoritesChange } from "../types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { render } from "solid-js/web";
@@ -33,7 +34,7 @@ const touch = (type: string, x: number, y: number) => {
 
 /** What the page host was handed: each submitted page and its edit kinds. */
 let saved: { page: PageDto; kinds: EditKinds }[];
-let configWrites: [string[], string | null | undefined][];
+let configWrites: FavoritesChange[];
 beforeEach(async () => {
   await bindTestHost();
   saved = [];
@@ -50,7 +51,10 @@ beforeEach(async () => {
     saved.push({ page: args[3], kinds: args[6] });
     return submit(...args);
   });
-  vi.spyOn(backend(), "setFavorites").mockImplementation(async (names: string[], page?: string | null) => { configWrites.push([names, page]); });
+  vi.spyOn(backend(), "changeFavorites").mockImplementation(async (change) => {
+    configWrites.push(change);
+    return favorites().map((f) => f.name);
+  });
 });
 afterEach(async () => {
   await settle();
@@ -96,7 +100,7 @@ describe("favorites arrangement in the sidebar", () => {
       root.querySelector<HTMLElement>("#sidebar-favorites-list .nav-page")!.click();
       expect(current().route()).toMatchObject({ kind: "page", name: "Source", block: uuid });
       expect(complete).toHaveBeenCalledOnce();
-      expect(configWrites.flatMap(([names]) => names)).not.toContain(`((${uuid}))`);
+      expect(JSON.stringify(configWrites)).not.toContain(uuid);
     } finally { dispose(); }
   });
 
@@ -187,7 +191,7 @@ describe("favorites arrangement in the sidebar", () => {
     drag(alpha, gamma, [10, 10], [10, 85]);
     await settle();
     expect(favorites().map((f) => f.name)).toEqual(["Beta", "Gamma", "Alpha"]);
-    expect(configWrites).toEqual([[["Beta", "Gamma", "Alpha"], null]]);
+    expect(configWrites).toEqual([{ kind: "move", name: "Alpha", before: null }]);
     expect(saved).toEqual([]);
     dispose();
   });
@@ -203,7 +207,7 @@ describe("favorites arrangement in the sidebar", () => {
     expect(favorites().map((f) => f.name)).toEqual(["Alpha", "Beta", "Gamma"]);
     expect(saved[0].page.blocks.map((b) => [b.raw, b.children.map((c) => c.raw)])).toEqual([["[[Alpha]]", ["[[Beta]]"]], ["[[Gamma]]", []]]);
     expect(saved[0].kinds).toEqual(["create-page"]);
-    expect(configWrites.at(-1)).toEqual([["Alpha", "Beta", "Gamma"], "Favorites"]);
+    expect(configWrites.at(-1)).toEqual({ kind: "start_page", page: "Favorites" });
     dispose();
     document.documentElement.removeAttribute("dir");
   });
@@ -342,7 +346,7 @@ describe("favorites arrangement in the sidebar", () => {
       vi.useRealTimers();
       await settle();
       expect(favorites().map((f) => f.name)).toEqual(["Beta", "Gamma", "Alpha"]);
-      expect(configWrites).toEqual([[["Beta", "Gamma", "Alpha"], null]]);
+      expect(configWrites).toEqual([{ kind: "move", name: "Alpha", before: null }]);
       expect(saved).toEqual([]);
       dispose();
     });
@@ -357,7 +361,7 @@ describe("favorites arrangement in the sidebar", () => {
       await settle();
       expect(rows().map((row) => row.style.paddingInlineStart)).toEqual(["6px", "22px", "6px"]);
       expect(saved[0].page.blocks.map((b) => [b.raw, b.children.map((c) => c.raw)])).toEqual([["[[Alpha]]", ["[[Beta]]"]], ["[[Gamma]]", []]]);
-      expect(configWrites.at(-1)).toEqual([["Alpha", "Beta", "Gamma"], "Favorites"]);
+      expect(configWrites.at(-1)).toEqual({ kind: "start_page", page: "Favorites" });
       dispose();
     });
 
@@ -489,7 +493,7 @@ describe("favorites arrangement in the sidebar", () => {
       await settle();
       expect(contextMenu()).toBeFalsy();
       expect(favorites().map((f) => f.name)).toEqual(["Beta", "Gamma", "Alpha"]);
-      expect(configWrites).toEqual([[["Beta", "Gamma", "Alpha"], null]]);
+      expect(configWrites).toEqual([{ kind: "move", name: "Alpha", before: null }]);
       dispose();
     });
 

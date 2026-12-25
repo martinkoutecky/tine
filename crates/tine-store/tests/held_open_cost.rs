@@ -71,8 +71,7 @@ impl Held {
         let session = reloaded["session"].as_u64().unwrap();
         let id = reloaded["nextId"].as_u64().unwrap();
         let page = PageId::from("pages/Page.md");
-        let key = serde_json::to_value(host.open(session, id, &page, "Page").unwrap()).unwrap()
-            ["key"]
+        let key = serde_json::to_value(host.open(session, id, &page).unwrap()).unwrap()["key"]
             .as_str()
             .unwrap()
             .to_string();

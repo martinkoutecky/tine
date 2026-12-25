@@ -210,9 +210,6 @@ impl<'a> PagePlan<'a> {
             } => {
                 let file = id.file();
                 self.page_save_target(&file, doc)?;
-                if matches!(base, SaveBase::CreateNew) {
-                    self.page_create_checks(&file, doc.name.as_str())?;
-                }
                 let old = match base {
                     // `save_page` maps ResolvingMarkers to Existing + Markers::Resolve.
                     SaveBase::Existing(rev) | SaveBase::ResolvingMarkers(rev) => {
@@ -228,6 +225,10 @@ impl<'a> PagePlan<'a> {
                     None,
                     *markers == Markers::Resolve,
                 )?;
+                if matches!(base, SaveBase::CreateNew) {
+                    let text = std::str::from_utf8(&new).unwrap_or_default();
+                    self.page_create_checks(&file, text)?;
+                }
                 Ok(Prepared {
                     src: file,
                     dst: None,
@@ -552,28 +553,26 @@ impl PagePlan<'_> {
     }
 
     /// Create-only: a `CreateNew` save, and the page host's open of a path
-    /// with no file. `name` is the name the new page claims.
-    pub(crate) fn page_create_checks(&self, file: &FileId, name: &str) -> Result<(), Why> {
+    /// with no file. `text` is the new page's, which declares the name it claims;
+    /// empty, the page claims its file name.
+    pub(crate) fn page_create_checks(&self, file: &FileId, text: &str) -> Result<(), Why> {
         self.disk_twin(file, None)?;
         self.absent(file)?;
-        self.check_page_claim(
-            file,
-            Some(name),
-            None,
-            ClaimStage::Transaction { absent: true },
-        )
+        self.check_page_claim(file, Some(text), None, false)
     }
 }
 
 /// Check whether creating `page` with `bytes` collides with an existing owner.
 /// Returns `Ok(Some(occupant))` for a journal-proposal claimant, `Ok(None)` when free,
 /// or `Err(Why)` (including `Refusal::Twin` / `Refusal::UnreadableOwner`) for page claims.
+/// A page made in Tine claims the name its text declares. A `raw` file (one a pull
+/// delivers) and a moved one claim their file name: their `title::` came from elsewhere.
 pub fn check_creating_owner(
     store: &Store,
     page: &PageId,
     bytes: Option<&[u8]>,
     proposal: Option<&tine_store::host_seam::DayProposal>,
-    name: Option<Option<&str>>,
+    raw: bool,
     source: Option<&FileId>,
 ) -> Result<Option<String>, Why> {
     let door = store.write_door();
@@ -598,20 +597,20 @@ pub fn check_creating_owner(
             Err(error) => Err(fail(io::Error::other(format!("{error:?}")))),
         };
     }
-    let text = std::str::from_utf8(bytes.unwrap_or_default()).unwrap_or("");
-    let proposed = door.claimed_entry(&page.file(), Some(text));
-    let effective = name.unwrap_or_else(|| proposed.as_ref().map(|e| e.name.as_str()));
+    let declared = bytes.filter(|_| !raw && source.is_none());
+    let text = std::str::from_utf8(declared.unwrap_or_default()).unwrap_or_default();
     (store.page_plan(None))
-        .check_page_claim(&page.file(), effective, source, ClaimStage::HostSave)
+        .check_page_claim(&page.file(), Some(text), source, true)
         .map(|()| None)
 }
 
 /// Check admission or open preconditions for `file`.
 /// When `for_open` is true, runs page-open creation checks and returns `Ok(false)`.
+/// `text` is a page made in Tine, as in [`check_creating_owner`]; a raw file has none.
 pub fn check_admission(
     store: &Store,
     file: &FileId,
-    name: Option<&str>,
+    text: Option<&str>,
     source: Option<&FileId>,
     for_open: bool,
 ) -> Result<bool, Why> {
@@ -627,7 +626,7 @@ pub fn check_admission(
                 Err(why)
             };
         }
-        return match tx.page_create_checks(file, name.unwrap_or_default()) {
+        return match tx.page_create_checks(file, "") {
             Ok(()) | Err(Why::Conflict { .. }) => Ok(false),
             Err(why) => Err(why),
         };
@@ -636,8 +635,8 @@ pub fn check_admission(
         let absent = tx.available_move_destination(source, file)?;
         tx.twin(file, Some(source), absent)?;
         Ok(absent)
-    } else if let Some(name) = name {
-        tx.page_create_checks(file, name).map(|()| false)
+    } else if let Some(text) = text {
+        tx.page_create_checks(file, text).map(|()| false)
     } else {
         tx.raw_create_slot(file).map(|()| false)
     }

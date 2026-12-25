@@ -23,7 +23,7 @@ import { t } from "./i18n";
 import { nameIdentity, namesArrived } from "./nameIndex";
 import { pageIdentityKey } from "./pageIdentity";
 import { pushToast } from "./toasts";
-import type { BlockDto, Format, PageDto, PageKind } from "./types";
+import type { BlockDto, FavoritesChange, Format, PageDto, PageKind } from "./types";
 import {
   DEFAULT_FAVORITES_PAGE, type FavItem, type FavLayout, type FavNode,
   carriesArrangement, favoriteNode, blockFavoriteNode, itemKind, labelNode, layoutFromBlocks, layoutMembers,
@@ -123,17 +123,15 @@ export function setFavorites(names: readonly string[]): void {
 }
 
 /** `base`: the page text of the tree the change was made on; the page is
- *  written only over that text. */
-function commit(next: FavLayout): void {
+ *  written only over that text. `change`: what the change does to config.edn's
+ *  flat list, for one that list can hold. */
+function commit(next: FavLayout, change?: FavoritesChange): void {
   const base = layoutToMarkdown(layout());
-  writeGraphSignal("favorites", layout, setLayout, next, (tree) => persistArrangement(tree, base), msg("toast-save-favorites-failed"));
+  writeGraphSignal("favorites", layout, setLayout, next, (tree) => persistArrangement(tree, base, change), msg("toast-save-favorites-failed"));
 }
 /** The tree without the rows `hit` selects; their children move up. */
 const dropRows = (nodes: FavNode[], hit: (node: FavNode) => boolean): FavNode[] => nodes.flatMap((node) =>
   hit(node) ? dropRows(node.children, hit) : [{ ...node, children: dropRows(node.children, hit) }]);
-/** The tree without the favorite(s) that open what `name` does; their children move up. */
-const without = (nodes: FavNode[], name: string): FavNode[] =>
-  dropRows(nodes, (node) => node.target !== null && nameIdentity(node.target) === nameIdentity(name));
 
 /** Every favorites mutator below (toggleFavorite, favoriteOfDeleted,
  *  and the arrangement edits) applies to the tree at once and returns before
@@ -143,8 +141,12 @@ const without = (nodes: FavNode[], name: string): FavNode[] =>
 
 /** Add (at the end of the top level) or remove (its children move up) a favorite. */
 export function toggleFavorite(name: string): void {
-  commit(isFavorite(name) ? without(layout(), name) : [...layout(), favoriteNode(name)]);
+  if (!isFavorite(name)) return commit([...layout(), favoriteNode(name)], { kind: "add", name });
+  dropFavorites(favorites().filter((f) => nameIdentity(f.name) === nameIdentity(name)).map((f) => f.name));
 }
+/** Drop the favorites spelled as one of `names`; their children move up. */
+const dropFavorites = (names: string[]) =>
+  commit(dropRows(layout(), (node) => names.includes(node.target!)), { kind: "remove", names });
 
 /** Remove a block favorite (the block's durable id); a row's children move up,
  *  as in `toggleFavorite`. A block that is not a favorite is a no-op. */
@@ -157,7 +159,7 @@ export function unfavoriteBlock(id: string): void {
  *  the name opens a page of the other kind, which lives on. */
 export function favoriteOfDeleted(name: string, kind: PageKind): () => void {
   const gone = itemKind(name) === kind ? favorites().filter((f) => nameIdentity(f.name) === nameIdentity(name)).map((f) => f.name) : [];
-  return () => { if (favorites().some((f) => gone.includes(f.name))) commit(dropRows(layout(), (node) => gone.includes(node.target!))); };
+  return () => { if (favorites().some((f) => gone.includes(f.name))) dropFavorites(gone); };
 }
 
 const showConfigList = () => setFavorites(configNames);
@@ -250,15 +252,32 @@ async function readArrangement(): Promise<void> {
 const toBlocks = (nodes: FavNode[]): BlockDto[] =>
   nodes.map((node) => ({ id: "", raw: node.raw, collapsed: node.collapsed ?? false, children: toBlocks(node.children) }));
 
-/** Save a change. Without the Favorites page, `:favorites` takes the list,
+/** What config.edn's list holds after a change, against the tree that was
+ *  saved: a favorite another program added or removed meanwhile is added or
+ *  removed here too. Returns the added rows. */
+function adoptConfigList(list: string[], saved: FavLayout): FavNode[] {
+  configNames = list;
+  const had = layoutMembers(saved).map((f) => f.name);
+  const added = list.filter((name) => name && !had.includes(name)).map(favoriteNode);
+  const gone = carriesArrangement(saved) ? [] : had.filter((name) => !list.includes(name));
+  if (added.length || gone.length) setLayout([...dropRows(layout(), (node) => gone.includes(node.target!)), ...added]);
+  return added;
+}
+
+/** Save a change. Without the Favorites page, `:favorites` takes the change,
  *  unless the change needs the page (a label, nesting or a block favorite):
  *  then the page is created, its name recorded first, so an interrupted save
- *  leaves config.edn's list in charge. A new page takes "Favorites", else
+ *  leaves config.edn's list in charge, and it is seeded with what that list
+ *  holds by then. A new page takes "Favorites", else
  *  "Favorites 2", …, never an existing page. With the page, only the page is
  *  written, over `base`; a page that changed since is re-read and the change
  *  rolls back. */
-function persistArrangement(next: FavLayout, base: string): Promise<void> {
-  const saveList = (reserved: boolean) => reserved || carriesArrangement(next) ? null : backend().setFavorites(layoutMembers(next).map((f) => f.name), arrangementPage);
+function persistArrangement(next: FavLayout, base: string, change?: FavoritesChange): Promise<void> {
+  const saveChange = async () => {
+    const saved = change && await writeOwned(bindingOwner(), backend().changeFavorites(change));
+    if (saved?.kind === "current") adoptConfigList(saved.value, next);
+  };
+  const saveList = (reserved: boolean) => reserved || carriesArrangement(next) ? null : saveChange();
   return saveList(!!arrangementPage) ?? writeArrangementPage(next, base, saveList);
 }
 async function writeArrangementPage(next: FavLayout, base: string, saveList: (reserved: boolean) => Promise<void> | null): Promise<void> {
@@ -277,11 +296,10 @@ async function writeArrangementPage(next: FavLayout, base: string, saveList: (re
       throw new Error(`the Favorites page "${name}" changed on disk; reloaded it`);
     }
     if (read.value && layoutToMarkdown(next) === base) return;
-    const names = layoutMembers(next).map((f) => f.name);
     if (!arrangementPage) {
-      await writeOwned(owner, backend().setFavorites(names, name));
-      if (!owner()) throw new Error("graph changed before the Favorites page write");
-      configNames = names;
+      const started = await writeOwned(owner, backend().changeFavorites({ kind: "start_page", page: name }));
+      if (started.kind !== "current") throw new Error("graph changed before the Favorites page write");
+      next = [...next, ...adoptConfigList(started.value, next)];
       setArrangementPage(name);
     }
     // An existing page keeps its format; a new one takes the graph's preferred
@@ -290,7 +308,6 @@ async function writeArrangementPage(next: FavLayout, base: string, saveList: (re
     ownWrites += 1;
     await createPage(name, favoritesArrangementPage(name, read.value?.pre_block ?? markerFor(format), toBlocks(next), format), { baseRev: read.value?.rev ?? null });
     if (!owner()) throw new Error("graph changed during the Favorites page write");
-    if (!onPage) configNames = names;
     onPage = true;
     pageText = layoutToMarkdown(next);
     return;
@@ -311,10 +328,10 @@ export async function writeFavoritesToConfig(): Promise<void> {
   if (ok.kind === "stale" || !ok.value || !onPage || arrangementPage !== page
     || now.length !== names.length || now.some((f, i) => f.name !== names[i])) return;
   try {
-    const done = await writeOwned(owner, backend().setFavorites(names, arrangementPage));
+    const done = await writeOwned(owner, backend().changeFavorites({ kind: "copy_page" }));
     if (done.kind !== "current") return;
-    configNames = names;
-    pushToast(msg("favorites-written-to-config", { count: names.length }), "success");
+    configNames = done.value;
+    pushToast(msg("favorites-written-to-config", { count: done.value.length }), "success");
   } catch {
     if (owner()) pushToast(msg("toast-save-favorites-failed"), "error");
   }
@@ -323,7 +340,10 @@ export const favoritesPageShown = (): boolean => onPage;
 
 // Arrangement edits, addressed by path (child indices from the root).
 export function moveFavoriteRow(from: number[], parent: number[], index: number): void {
-  commit(moveNode(layout(), from, parent, index));
+  const node = nodeAt(layout(), from);
+  if (!node) return;
+  const next = moveNode(layout(), from, parent, index);
+  commit(next, node.target ? { kind: "move", name: node.target, before: next[next.indexOf(node) + 1]?.target ?? null } : undefined);
 }
 export function addFavoriteGroup(desired = "New group"): void {
   commit([...layout(), labelNode(uniqueGroupName(layout(), desired))]);

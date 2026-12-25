@@ -454,7 +454,7 @@ fn generated_semantic_rename_merge_matches_independent_bytes_and_fresh_indexes()
                 let sid = session["session"].as_u64().unwrap();
                 let id = session["nextId"].as_u64().unwrap();
                 let opened = host
-                    .open(sid, id, &PageId::from(format!("pages/Ref0.{ext}")), "Ref0")
+                    .open(sid, id, &PageId::from(format!("pages/Ref0.{ext}")))
                     .unwrap();
                 let key = serde_json::to_value(opened).unwrap()["key"]
                     .as_str()

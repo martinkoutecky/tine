@@ -284,8 +284,7 @@ fn page_operation_failures_retain_input_and_fresh_indexes_through_relaunch() {
         fresh(&cold, &root, &["Shared"], &format!("cold {at}"));
         let host = PageHost::start_for_tests(&cold, &app).unwrap();
         for (index, (page, _, _)) in effects.iter().enumerate() {
-            host.open(host.session(), index as u64 + 1, page, "recovered")
-                .unwrap();
+            host.open(host.session(), index as u64 + 1, page).unwrap();
         }
         let deadline = Instant::now() + Duration::from_secs(20);
         loop {
@@ -1512,7 +1511,7 @@ fn a_completed_move_stays_visible_when_the_receiver_closes_first() {
             tine_engine::test_host_probes::push_creation_check(
                 &mut moving,
                 PageId::from(to.clone()),
-                None,
+                true,
                 Some(tine_names::FileId::from(from.clone())),
             );
             assert_eq!(live.host.apply(moving), Ok(()), "{watch:?}: {from} -> {to}");

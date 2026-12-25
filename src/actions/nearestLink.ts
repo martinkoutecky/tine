@@ -16,9 +16,10 @@ export type NearestLinkKind = "page" | "tag" | "block" | "url";
 
 export interface NearestLink {
   kind: NearestLinkKind;
-  /** The dereferenced target: page name, tag name, block uuid, or the URL. */
+  /** The dereferenced target: page name, tag name, block uuid, or the written destination. */
   value: string;
-  file?: true;
+  /** The parser's own link, for a destination that is no page and no block. */
+  link?: LinkInline;
   /** Offsets of the whole match in the source text. */
   start: number;
   end: number;
@@ -28,9 +29,10 @@ import { parseBlock, blockRegions } from "../text/parse";
 import { nested_reference_ranges } from "../interface/wasm/lsdoc_wasm.js";
 import { fileNameFormat, linkTargetName, labelText, nestedRef } from "../text";
 import { utf8ToUtf16Cursor } from "../text/utf16Cursor";
-import type { Block, Inline, ListItem, Format } from "../text/ast";
-import { localTarget } from "../names";
+import type { Block, Inline, LinkInline, ListItem, Format } from "../text/ast";
+import { writtenLink } from "../names";
 
+const isPageFile = (path: string) => [".org", ".md", ".markdown"].some((ending) => path.toLowerCase().endsWith(ending));
 const rank: Record<NearestLinkKind, number> = { page: 0, block: 1, tag: 2, url: 3 };
 const candidatesByAst = new WeakMap<Block[], { codec: ReturnType<typeof fileNameFormat>; links: NearestLink[] }>();
 
@@ -69,12 +71,12 @@ export function nearestLink(text: string, caret: number, options: { includeUrls?
 
 function collectCandidates(candidates: NearestLink[], blocks: Block[], text: string, format: Format, base: number): void {
   const cursor = utf8ToUtf16Cursor(text);
-  const considerRange = (s0: number, s1: number, kind: NearestLinkKind, value: string, file = false) => {
+  const considerRange = (s0: number, s1: number, kind: NearestLinkKind, value: string, link?: LinkInline) => {
     if (!value.trim()) return;
-    candidates.push({ kind, value: value.trim(), start: base + cursor(s0), end: base + cursor(s1), ...(file ? { file: true as const } : {}) });
+    candidates.push({ kind, value: value.trim(), start: base + cursor(s0), end: base + cursor(s1), ...(link ? { link } : {}) });
   };
-  const consider = (inline: Inline, kind: NearestLinkKind, value: string, file = false) => {
-    if (inline.span) considerRange(inline.span[0], inline.span[1], kind, value, file);
+  const consider = (inline: Inline, kind: NearestLinkKind, value: string, link?: LinkInline) => {
+    if (inline.span) considerRange(inline.span[0], inline.span[1], kind, value, link);
   };
   const inlines = (nodes: readonly Inline[]) => {
     for (const inline of nodes) {
@@ -82,17 +84,16 @@ function collectCandidates(candidates: NearestLink[], blocks: Block[], text: str
         const nested = nestedRef(inline.children);
         consider(inline, "tag", nested?.name ?? labelText(inline.children, "bare"));
         if (nested) inlines(inline.children);
-      } else if (inline.k === "link" && !inline.image) {
-        const url = inline.url;
-        if (url.type === "page_ref" || url.type === "search" || url.type === "file") {
-          const name = linkTargetName(inline, format === "org");
-          if (name) consider(inline, "page", name, url.type === "file");
-        }
-        else if (url.type === "block_ref") consider(inline, "block", url.v);
-        else if (url.type === "complex") {
-          const target = localTarget({ url, full: inline.full }, format === "org" ? (inline.label?.length ? "org-link" : "org-bare") : "md-link");
-          if (target.route.kind !== "refused_malformed") consider(inline, "url", target.dest);
-        }
+      } else if (inline.k === "link") {
+        const link = writtenLink(inline, format);
+        // An Org `[[file:Page.org]]` is a reference to that page: renames and backlinks count it so.
+        const orgPage = format === "org" && link.kind === "file" && link.target.kind !== "drive"
+          && isPageFile(link.target.path) && linkTargetName(inline, true);
+        if (orgPage) consider(inline, "page", orgPage);
+        else if (link.kind === "page") consider(inline, "page", link.name);
+        else if (link.kind === "block") consider(inline, "block", link.id);
+        // A picture with nothing to show has nothing to open.
+        else if (link.kind !== "refused" && !(link.kind === "image" && !link.source)) consider(inline, "url", "dest" in link ? link.dest : inline.full, inline);
         if (inline.label) inlines(inline.label);
       } else if (inline.k === "nested_link" && inline.span) {
         const [spanStart, spanEnd] = inline.span;

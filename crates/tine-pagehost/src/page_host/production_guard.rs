@@ -1,11 +1,11 @@
 //! Store-owned path and create rules at the host's actual I/O boundary.
 use super::*;
 
-/// An admitted operation's original raw-create / DTO / move preconditions.
+/// An admitted operation's original raw-create / page / move preconditions.
 /// Ephemeral, bounded by its creating pages; failures keep them for retry.
 pub(super) struct Creation {
     bytes: Text,
-    name: Option<String>,
+    raw: bool,
     source: Option<tine_names::FileId>,
 }
 
@@ -14,17 +14,11 @@ impl ProductionIo {
         &mut self,
         page: &str,
         bytes: Text,
-        name: Option<String>,
+        raw: bool,
         source: Option<tine_names::FileId>,
     ) {
-        self.creation_rules.insert(
-            page.into(),
-            Creation {
-                bytes,
-                name,
-                source,
-            },
-        );
+        self.creation_rules
+            .insert(page.into(), Creation { bytes, raw, source });
     }
 
     pub(super) fn creation_input(&mut self, page: &str, bytes: &Text) {
@@ -63,7 +57,7 @@ impl ProductionIo {
             .creation_rules
             .get(page)
             .filter(|rule| rule.bytes == *bytes);
-        let name = rule.map(|rule| rule.name.as_deref());
+        let raw = rule.is_some_and(|rule| rule.raw);
         let source = rule
             .and_then(|rule| rule.source.as_ref())
             .or(source.as_ref());
@@ -72,7 +66,7 @@ impl ProductionIo {
             &spelling,
             bytes.as_deref(),
             self.day_proposals.get(page),
-            name,
+            raw,
             source,
         ) {
             Ok(occupant) => Ok(occupant),

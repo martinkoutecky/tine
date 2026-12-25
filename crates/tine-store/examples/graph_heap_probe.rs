@@ -108,8 +108,8 @@ fn host_probe(root: &std::path::Path, store: tine_store::Store, view: tine_store
     let session = session["session"].as_u64().unwrap();
     let mut payloads = Vec::with_capacity(5);
     let start = Instant::now();
-    for (name, path) in &pages {
-        host.open(session, id, &tine_names::PageId::from(path.as_str()), name)
+    for (_, path) in &pages {
+        host.open(session, id, &tine_names::PageId::from(path.as_str()))
             .unwrap();
         loop {
             let bytes = receive.recv_timeout(Duration::from_secs(30)).unwrap();

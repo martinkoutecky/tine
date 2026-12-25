@@ -161,7 +161,7 @@ fn hold_rename_input(host: &PageHost, store: &Store, id: &PageId, raw: &str) {
     let reloaded = serde_json::to_value(host.window_reloaded()).unwrap();
     let session = reloaded["session"].as_u64().unwrap();
     let next_id = reloaded["nextId"].as_u64().unwrap();
-    let opened = host.open(session, next_id, id, "r").unwrap();
+    let opened = host.open(session, next_id, id).unwrap();
     let key = serde_json::to_value(opened).unwrap()["key"]
         .as_str()
         .unwrap()
@@ -272,7 +272,7 @@ fn single_rename_refusal_names_a_fresh_key_referrer_by_its_spelling() {
             let id = request_id.get();
             request_id.set(id + 1);
             let page = PageId::from(path);
-            let opened = host.open(session, id, &page, "r").unwrap();
+            let opened = host.open(session, id, &page).unwrap();
             let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
             while host.read(&page).unwrap().revision.is_none() {
                 assert!(std::time::Instant::now() < deadline, "open completes");
@@ -451,8 +451,7 @@ fn general_rename_includes_a_held_referrer_missing_from_the_plan() {
         let session = serde_json::to_value(host.window_reloaded()).unwrap()["session"]
             .as_u64()
             .unwrap();
-        host.open(session, 1, &PageId::from("pages/r.md"), "r")
-            .unwrap();
+        host.open(session, 1, &PageId::from("pages/r.md")).unwrap();
         let plan = |graph| {
             let mut first = plan_rename(
                 &store,
@@ -544,7 +543,7 @@ fn rename_preserves_an_unchanged_unsaved_referrer() {
                 .as_u64()
                 .unwrap();
             let id = PageId::from("journals/r.md");
-            let opened = host.open(session, 1, &id, "r").unwrap();
+            let opened = host.open(session, 1, &id).unwrap();
             let opened = serde_json::to_value(opened).unwrap();
             let version = host.read(&id).unwrap().revision.unwrap().1;
             disk::set_permissions(root.join("journals"), disk::Permissions::from_mode(0o555))
@@ -1357,7 +1356,6 @@ fn open_key(host: &PageHost, path: &str) -> String {
             session,
             reloaded["nextId"].as_u64().unwrap(),
             &PageId::from(path),
-            "r",
         )
         .unwrap();
     serde_json::to_value(opened).unwrap()["key"]
@@ -1444,7 +1442,7 @@ fn register_and_close(host: &PageHost, path: &str) -> String {
     let reloaded = serde_json::to_value(host.window_reloaded()).unwrap();
     let session = reloaded["session"].as_u64().unwrap();
     let id = reloaded["nextId"].as_u64().unwrap();
-    let opened = host.open(session, id, &PageId::from(path), "r").unwrap();
+    let opened = host.open(session, id, &PageId::from(path)).unwrap();
     let key = serde_json::to_value(opened).unwrap()["key"]
         .as_str()
         .unwrap()

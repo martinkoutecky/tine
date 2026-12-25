@@ -39,12 +39,12 @@ fn setters() -> Vec<(&'static str, Setter, fn(&Config) -> bool)> {
     vec![
         (
             ":favorites",
-            |s| config::set_favorites(s, &["New".into()], None),
+            |s| crate::favorites_config::replace_favorites(s, &["New".into()], None),
             |c| c.favorites == ["New"],
         ),
         (
             ":tine/favorites-page",
-            |s| config::set_favorites(s, &["New".into()], Some("Arranged")),
+            |s| crate::favorites_config::replace_favorites(s, &["New".into()], Some("Arranged")),
             |c| c.favorites_page.as_deref() == Some("Arranged"),
         ),
         (
@@ -213,7 +213,7 @@ fn a_real_key_after_a_keyword_value_is_the_one_replaced() {
     let dir = scratch("keyword-value-real", Some(input));
     let store = open(&dir);
     assert_eq!(Config::parse(input).favorites, ["Real"]);
-    config::set_favorites(&store, &["New".into()], None).unwrap();
+    crate::favorites_config::replace_favorites(&store, &["New".into()], None).unwrap();
     assert_eq!(
         content(&dir),
         "{:favorites-backup :favorites :private \"keep\" :favorites [\"New\"]}\n"
@@ -280,7 +280,7 @@ fn an_existing_top_level_key_after_a_nested_shadow_is_replaced_in_place() {
     let input =
         "{:default-templates {:journals \"J\" :favorites [\"nested\"]}\n :favorites [\"real\"]}\n";
     fs::write(dir.join("logseq/config.edn"), input).unwrap();
-    config::set_favorites(&store, &["Replaced".into()], None).unwrap();
+    crate::favorites_config::replace_favorites(&store, &["Replaced".into()], None).unwrap();
     assert_eq!(
         content(&dir),
         "{:default-templates {:journals \"J\" :favorites [\"nested\"]}\n :favorites [\"Replaced\"]}\n"
@@ -325,7 +325,7 @@ fn favorites_write_uses_the_effective_config_keys() {
     ] {
         let dir = scratch("effective-keys", Some(input));
         let store = open(&dir);
-        config::set_favorites(&store, &["New".into()], None).unwrap();
+        crate::favorites_config::replace_favorites(&store, &["New".into()], None).unwrap();
         let saved = content(&dir);
         assert_eq!(saved, input.replace("\"Old\"", "\"New\""));
         assert_eq!(Config::parse(&saved).favorites, ["New"]);
@@ -337,7 +337,7 @@ fn favorites_write_uses_the_effective_config_keys() {
         let dir = scratch("protected-keys", Some(input));
         let store = open(&dir);
         assert_eq!(
-            config::set_favorites(&store, &["New".into()], None)
+            crate::favorites_config::replace_favorites(&store, &["New".into()], None)
                 .unwrap_err()
                 .kind(),
             io::ErrorKind::InvalidData
@@ -393,8 +393,11 @@ fn crash_config_write_worker() {
         return;
     };
     let store = open(Path::new(&root));
+    let page = "Arranged".to_owned();
+    config::change_favorites(&store, &config::FavoritesChange::StartPage { page }).unwrap();
     store.inject_fault(FaultPoint::AbortAfterStep(0));
-    let _ = config::set_favorites(&store, &["After".into()], Some("Arranged"));
+    let name = "After".to_owned();
+    let _ = config::change_favorites(&store, &config::FavoritesChange::Add { name });
     panic!("I-2: config write fault did not abort; exemplar config::update");
 }
 
@@ -424,14 +427,14 @@ fn a_config_write_killed_after_its_step_reopens_whole() {
     // The step reached disk before the abort, so the new bytes are whole.
     assert!(
         after.starts_with(";; keep\n{")
-            && after.contains(":favorites [\"After\"]")
+            && after.contains(":favorites [\"Before\" \"After\"]")
             && after.contains(":tine/favorites-page \"Arranged\"")
             && after.contains(":unknown {:a [1 2]}")
             && after.ends_with("}\n"),
         "I-2: config.edn is whole new bytes after a crash at its step:\n{after}"
     );
     let reopened = open(&dir);
-    assert_eq!(reopened.config().config.favorites, ["After"]);
+    assert_eq!(reopened.config().config.favorites, ["Before", "After"]);
     drop(reopened);
     fs::remove_dir_all(dir).unwrap();
 }
@@ -449,7 +452,9 @@ fn every_config_setter_goes_through_the_one_guarded_update() {
         "I-1: config.edn has one write door, `update`; exemplar config::set_start_of_week"
     );
     assert!(!SOURCE.contains("std::fs") && !SOURCE.contains("fs::write"));
-    let setters: Vec<&str> = SOURCE.split("\npub fn set_").skip(1).collect();
+    let setters: Vec<&str> = (SOURCE.split("\npub fn set_").skip(1))
+        .chain(SOURCE.split("\npub fn change_").skip(1))
+        .collect();
     assert_eq!(
         setters.len(),
         13,

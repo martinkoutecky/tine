@@ -98,6 +98,12 @@ export function editor_text_join_session(visible: string, hidden: string, is_org
 export function editor_text_json(raw: string, is_org: boolean, regions: any, policy: string): string;
 
 /**
+ * What a Favorites bullet stands for (`links::favorite_row`): `[[` and the page's
+ * name, `((` and the block's id, or nothing for a label. One parse of the row.
+ */
+export function favorite_row(raw: string, org: boolean): string;
+
+/**
  * Comparison identities, then an ASCII mask string in input order. Each
  * character is `b'0'` plus the literal format bits and the fallback bits at 2–3.
  */
@@ -532,6 +538,7 @@ export interface InitOutput {
     readonly editor_text_join: (a: number, b: number, c: number, d: number, e: number, f: any, g: number, h: number, i: number, j: number) => [number, number, number, number];
     readonly editor_text_join_session: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number) => [number, number, number, number];
     readonly editor_text_json: (a: number, b: number, c: number, d: any, e: number, f: number) => [number, number, number, number];
+    readonly favorite_row: (a: number, b: number, c: number) => [number, number];
     readonly fold_property_keys: (a: number, b: number) => [number, number];
     readonly format_journal_date: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly header_tokens_json: (a: number, b: number, c: number) => [number, number];

@@ -180,12 +180,7 @@ fn command(
         "reload" => json!(run.host.window_reloaded()),
         "open" => json!(run
             .host
-            .open(
-                session,
-                id,
-                &PageId::from(arg["path"].as_str().unwrap()),
-                arg["name"].as_str().unwrap()
-            )
+            .open(session, id, &PageId::from(arg["path"].as_str().unwrap()))
             .map_or_else(|r| json!(r), |o| json!(o))),
         "submit" => paused_submit(run, &arg),
         "resume" => {

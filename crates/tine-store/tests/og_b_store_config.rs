@@ -10,10 +10,17 @@ fn favorites_setter_and_reload_read_the_same_root_entry() {
     fs::write(dir.path().join("logseq/config.edn"), original).unwrap();
     let store = Store::open(dir.path(), Default::default()).unwrap().0;
     assert_eq!(store.config().config.favorites, ["Real"]);
-    tine_ops::config::set_favorites(&store, &["New".into()], None).unwrap();
+    tine_ops::config::change_favorites(
+        &store,
+        &tine_ops::config::FavoritesChange::Add { name: "New".into() },
+    )
+    .unwrap();
     let id = store.file_id(Area::Meta, "config.edn").unwrap();
     let written = String::from_utf8(store.read(&id, None).unwrap().0).unwrap();
-    assert_eq!(written, original.replace("[\"Real\"]", "[\"New\"]"));
-    assert_eq!(store.config().config.favorites, ["New"]);
+    assert_eq!(
+        written,
+        original.replace("[\"Real\"]", "[\"Real\" \"New\"]")
+    );
+    assert_eq!(store.config().config.favorites, ["Real", "New"]);
     store.close();
 }

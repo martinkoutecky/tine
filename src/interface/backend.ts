@@ -59,7 +59,8 @@ export interface ConfirmOptions {
 export type FacetScope = { keys: true } | { key: string };
 
 /** A window target before the facade resolves its path and batches the open. */
-export type OpenTarget = Pick<OpenPage, "name"> & {
+export type OpenTarget = {
+  name: string;
   kind: PageKind;
   path: OpenPage["path"] | null;
   proposalDay?: NonNullable<OpenPage["proposal_day"]>;
@@ -279,7 +280,7 @@ class TauriBackend extends NativePassThrough {
       }));
       const sent = items.flatMap<OpenPage>(({ id, page }, i) => {
         const path = paths[i];
-        return typeof path === "string" ? [{ id, path, name: page.name, proposal_day: page.proposalDay }] : [];
+        return typeof path === "string" ? [{ id, path, proposal_day: page.proposalDay }] : [];
       });
       const answers = sent.length ? await this.issue("page_open", { session, pages: sent }, generation) : [];
       let next = 0;
@@ -325,9 +326,6 @@ class TauriBackend extends NativePassThrough {
     return this.call("query_print", { query, view, dialect, preserveForm }).catch((error: unknown) => {
       throw queryPrintRefusal(error) ?? error;
     });
-  }
-  setFavorites(names: string[], page: string | null = null) {
-    return this.call("set_favorites", { names, page });
   }
   setJournalTitleFormat(format: string, _kinds: EditKinds) {
     return this.call("set_journal_title_format", { format });

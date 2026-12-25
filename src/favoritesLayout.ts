@@ -15,8 +15,7 @@
 import type { BlockDto, Format, PageKind } from "./types";
 import { writtenDestination } from "./names";
 import { pageIdentityKey } from "./pageIdentity";
-import { parseBlock } from "./text/parse";
-import { reference_target_name } from "./interface/wasm/lsdoc_wasm.js";
+import { favorite_row } from "./interface/wasm/lsdoc_wasm.js";
 
 export const DEFAULT_FAVORITES_PAGE = "Favorites";
 
@@ -34,25 +33,11 @@ export interface FavItem { name: string; kind: PageKind }
 /** A drawn row: its node, its path (child indices from the root), its depth. */
 export interface FavRow { path: number[]; node: FavNode; depth: number }
 
-/** The page a bullet names when its text is exactly one unlabeled page link
- *  (its own properties, such as `id::`, aside); `null` makes it a label. lsdoc
- *  decides (I-12): `[[a]b]]` names page "a]b", while asset links, code and
- *  `TODO`/heading bullets are labels. O(bullet bytes), cached parse. */
-function onlyLink(raw: string, format: Format = "md") {
-  if (!raw.includes("[[") && !raw.includes("((")) return null;
-  const [head, ...rest] = parseBlock(raw, format === "org");
-  if (head?.kind !== "bullet" || head.marker || head.priority || head.size || head.htags?.length
-    || rest.some((block) => block.kind !== "properties")) return null;
-  const parts = head.inline.filter((inline) => inline.k !== "plain" || inline.text.trim() !== "");
-  const link = parts.length === 1 && parts[0].k === "link" ? parts[0] : null;
-  if (!link || link.image || link.label?.length) return null;
-  return link;
-}
-export function linkOnlyTarget(raw: string, format: Format = "md"): string | null {
-  const link = onlyLink(raw, format);
-  if (!link) return null;
-  const url = link.url;
-  return reference_target_name(url.type, "v" in url ? url.v : "", "", format === "org", false, false)?.trim() || null;
+/** What a bullet stands for: a page, a block, or (neither) a label. The core
+ *  decides (`links::favorite_row`), as it does for a published site. */
+function rowOf(raw: string, format: Format): { page: string | null; block: string | null } {
+  const row = favorite_row(raw, format === "org");
+  return { page: row.startsWith("[[") ? row.slice(2) : null, block: row.startsWith("((") ? row.slice(2) : null };
 }
 export const blockFavoriteNode = (id: string): FavNode => ({ target: null, blockId: id, raw: `((${id}))`, children: [] });
 export const itemKind = (name: string): PageKind => writtenDestination(name).kind;
@@ -64,9 +49,8 @@ export function layoutFromBlocks(roots: readonly BlockDto[], format: Format = "m
     const children = layoutFromBlocks(block.children, format);
     if (!block.raw.trim()) return children;
     // raw stays verbatim: it is written back byte for byte.
-    const link = onlyLink(block.raw, format);
-    const blockId = link?.url.type === "block_ref" ? link.url.v : undefined;
-    return [{ target: blockId ? null : linkOnlyTarget(block.raw, format), ...(blockId ? { blockId } : {}), raw: block.raw, collapsed: block.collapsed || undefined, children }];
+    const row = rowOf(block.raw, format);
+    return [{ target: row.page, ...(row.block ? { blockId: row.block } : {}), raw: block.raw, collapsed: block.collapsed || undefined, children }];
   });
 }
 

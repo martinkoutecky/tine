@@ -670,13 +670,25 @@ pub fn tine_names::link::SchemeRoute::eq(&self, &tine_names::link::SchemeRoute) 
 impl core::fmt::Debug for tine_names::link::SchemeRoute
 pub fn tine_names::link::SchemeRoute::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_names::link::SchemeRoute
+pub enum tine_names::link::Unexported
+pub tine_names::link::Unexported::NotCopied
+pub tine_names::link::Unexported::Outside
+pub tine_names::link::Unexported::Refused
+impl core::clone::Clone for tine_names::link::Unexported
+pub fn tine_names::link::Unexported::clone(&self) -> tine_names::link::Unexported
+impl core::cmp::Eq for tine_names::link::Unexported
+impl core::cmp::PartialEq for tine_names::link::Unexported
+pub fn tine_names::link::Unexported::eq(&self, &tine_names::link::Unexported) -> bool
+impl core::fmt::Debug for tine_names::link::Unexported
+pub fn tine_names::link::Unexported::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_names::link::Unexported
+impl core::marker::StructuralPartialEq for tine_names::link::Unexported
 pub struct tine_names::link::AssetName(_)
 impl tine_names::link::AssetName
 pub fn tine_names::link::AssetName::as_str(&self) -> &str
 pub fn tine_names::link::AssetName::export_list(std::collections::hash::set::HashSet<alloc::string::String>) -> alloc::vec::Vec<Self>
 pub fn tine_names::link::AssetName::export_path(&self) -> alloc::string::String
 pub fn tine_names::link::AssetName::export_url(&str) -> core::option::Option<alloc::string::String>
-pub fn tine_names::link::AssetName::from_export_attr(&str) -> core::option::Option<Self>
 impl core::clone::Clone for tine_names::link::AssetName
 pub fn tine_names::link::AssetName::clone(&self) -> tine_names::link::AssetName
 impl core::cmp::Eq for tine_names::link::AssetName
@@ -687,10 +699,6 @@ pub fn tine_names::link::AssetName::fmt(&self, &mut core::fmt::Formatter<'_>) ->
 impl core::hash::Hash for tine_names::link::AssetName
 pub fn tine_names::link::AssetName::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::StructuralPartialEq for tine_names::link::AssetName
-pub struct tine_names::link::ExportUrl<'a>
-impl<'a> tine_names::link::ExportUrl<'a>
-pub fn tine_names::link::ExportUrl<'a>::media(self) -> core::option::Option<&'a str>
-pub fn tine_names::link::ExportUrl<'a>::read(&'a str) -> core::option::Option<Self>
 pub struct tine_names::link::FileLink
 pub tine_names::link::FileLink::dest: core::ops::range::Range<usize>
 pub tine_names::link::FileLink::node: alloc::string::String
@@ -711,9 +719,13 @@ impl tine_names::link::Link
 pub fn tine_names::link::Link::attachment(&self) -> core::option::Option<&tine_names::link::AssetName>
 pub fn tine_names::link::Link::decision(&self) -> tine_names::link::AnchorRoute
 pub fn tine_names::link::Link::dest(&self) -> &str
+pub fn tine_names::link::Link::exported(&self) -> core::result::Result<alloc::string::String, tine_names::link::Unexported>
+pub fn tine_names::link::Link::exported_media(&self) -> core::result::Result<alloc::string::String, tine_names::link::Unexported>
+pub fn tine_names::link::Link::file_label(&self) -> alloc::string::String
 pub fn tine_names::link::Link::pdf(&self) -> core::option::Option<&tine_names::link::Pdf>
 pub fn tine_names::link::Link::route(&self) -> &tine_names::link::Route
 pub fn tine_names::link::Link::to_json(&self) -> alloc::string::String
+pub fn tine_names::link::Link::written(&str, bool) -> Self
 impl core::clone::Clone for tine_names::link::Link
 pub fn tine_names::link::Link::clone(&self) -> tine_names::link::Link
 impl core::cmp::Eq for tine_names::link::Link

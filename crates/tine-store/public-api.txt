@@ -913,6 +913,7 @@ impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::complete_page_names(&self, &str, usize, core::option::Option<(&str, &str, &str)>, bool, core::option::Option<&str>) -> alloc::vec::Vec<(tine_names::identity::PageEntry, tine_index::query_plan::ObjectiveMatchClass)>
 impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::corpus<'a>(&self, impl core::convert::Into<tine_store::store::CorpusScope<'a>>, bool) -> tine_index::corpus::Corpus
+pub fn tine_store::store::WholeGraph::favorite_rows(&self, &str) -> core::option::Option<alloc::vec::Vec<alloc::string::String>>
 pub fn tine_store::store::WholeGraph::file_day(&self, &tine_names::identity::PageId) -> core::option::Option<i64>
 pub fn tine_store::store::WholeGraph::page(&self, &tine_names::identity::PageId) -> core::option::Option<tine_index::model::PageDto>
 impl tine_store::store::WholeGraph
@@ -1003,7 +1004,6 @@ pub struct tine_store::write_door::Door<'a>(_)
 impl<'a> tine_store::write_door::Door<'a>
 pub fn tine_store::write_door::Door<'a>::check_root(self) -> std::io::error::Result<()>
 pub fn tine_store::write_door::Door<'a>::claimant(self, &str, tine_names::identity::PageKind, bool) -> core::option::Option<tine_names::identity::FileId>
-pub fn tine_store::write_door::Door<'a>::claimed_entry(self, &tine_names::identity::FileId, core::option::Option<&str>) -> core::option::Option<tine_names::identity::PageEntry>
 pub fn tine_store::write_door::Door<'a>::count_case_move(self, bool)
 pub fn tine_store::write_door::Door<'a>::create_folder_of(self, &tine_store::host_seam::WriteTarget) -> std::io::error::Result<()>
 pub fn tine_store::write_door::Door<'a>::day_owner(self, tine_names::identity::Day) -> core::result::Result<tine_store::write_door::DayPath, tine_store::store::StoreError>
@@ -1727,6 +1727,7 @@ impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::complete_page_names(&self, &str, usize, core::option::Option<(&str, &str, &str)>, bool, core::option::Option<&str>) -> alloc::vec::Vec<(tine_names::identity::PageEntry, tine_index::query_plan::ObjectiveMatchClass)>
 impl tine_store::store::WholeGraph
 pub fn tine_store::store::WholeGraph::corpus<'a>(&self, impl core::convert::Into<tine_store::store::CorpusScope<'a>>, bool) -> tine_index::corpus::Corpus
+pub fn tine_store::store::WholeGraph::favorite_rows(&self, &str) -> core::option::Option<alloc::vec::Vec<alloc::string::String>>
 pub fn tine_store::store::WholeGraph::file_day(&self, &tine_names::identity::PageId) -> core::option::Option<i64>
 pub fn tine_store::store::WholeGraph::page(&self, &tine_names::identity::PageId) -> core::option::Option<tine_index::model::PageDto>
 impl tine_store::store::WholeGraph
