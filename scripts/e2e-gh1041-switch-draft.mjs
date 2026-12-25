@@ -5,8 +5,8 @@
 // action, and the graph stays alpha. Then the app is killed. Relaunched on
 // another page, the host recovers the draft and no window page names it: the
 // switch to beta must go through, with the draft's text still in alpha's
-// drafts and the page's file still absent. Reopened on alpha, the app reports
-// the recovered edits and names the page.
+// drafts and the page's file still absent. Reopened on alpha, the app names
+// the page and says that it waits for a choice.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -165,11 +165,12 @@ try {
   passed.push(`${stage} (attempts: ${attempts})`);
   await kill();
 
-  stage = "reopened on the first graph: the recovered edits are reported";
+  stage = "reopened on the first graph: the page is named as waiting for a choice";
   await launch();
   await browser.waitUntil(async () => await graphName() === "alpha", { timeout: 30_000, timeoutMsg: "the relaunch did not open alpha" });
-  await browser.waitUntil(async () => (await errorToasts()).some(t => t.text.includes("Recovered unsaved edits") && t.text.includes(KEY)),
-    { timeout: 30_000, timeoutMsg: "the relaunch did not report the recovered page" });
+  // The page is gone from disk, so its text is not saved without a choice.
+  await browser.waitUntil(async () => (await errorToasts()).some(t => t.text.includes(`${KEY} (changed on disk; open it to choose)`)),
+    { timeout: 30_000, timeoutMsg: "the relaunch did not name the page as waiting for a choice" });
   assert(JSON.stringify(draftNamespaces("base mine")) === JSON.stringify(namespaces), "the draft is gone after the return");
   assert(!fs.existsSync(path.join(alpha, KEY)), "the return wrote the page's file");
   passed.push(stage);
