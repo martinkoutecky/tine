@@ -168,10 +168,11 @@ impl FileStamp {
     }
 }
 
-/// The file at `path` and when it last changed or was put there, which no
-/// program can set back: a rename over the path and a restored modification
-/// time both move it. `None` where the system keeps no such time. On Unix it
-/// is one look at the path, without opening the file.
+/// The file at `path` and when it last changed or was put there: a rename over
+/// the path and a restored modification time both move it. `None` where the
+/// system keeps no such time, or on Windows gives no file id either: what such
+/// a folder (WSL, FAT, some shares) answers was not shown to be that time. On
+/// Unix it is one look at the path, without opening the file.
 pub fn placed(path: &Path) -> io::Result<(fs::Metadata, Option<i128>)> {
     #[cfg(unix)]
     {
@@ -196,8 +197,9 @@ pub fn placed(path: &Path) -> io::Result<(fs::Metadata, Option<i128>)> {
                 std::mem::size_of::<FILE_BASIC_INFO>() as u32,
             ) != 0
         };
-        // Zero is a folder that keeps no change time (FAT).
-        let changed = (given && info.ChangeTime != 0).then(|| i128::from(info.ChangeTime));
+        // Zero is a folder that keeps no change time.
+        let changed = (given && info.ChangeTime != 0 && file_id(&file).is_some())
+            .then(|| i128::from(info.ChangeTime));
         Ok((file.metadata()?, changed))
     }
     #[cfg(not(any(unix, windows)))]
@@ -376,6 +378,36 @@ pub mod windows_stamps {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A file of the same length and modification time is told apart, whether
+    /// it was renamed over the path or written in place.
+    #[test]
+    fn another_file_with_the_same_times_was_placed_later() {
+        let dir = tempfile::tempdir().unwrap();
+        let (page, other) = (dir.path().join("a.md"), dir.path().join("b.md"));
+        let time = SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_600_000_000);
+        let write = |path: &Path, text: &str| {
+            fs::write(path, text).unwrap();
+            let file = fs::OpenOptions::new().write(true).open(path).unwrap();
+            file.set_modified(time).unwrap();
+        };
+        let look = || {
+            // Longer than the system's clock for file times takes to move on.
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            let (metadata, placed) = placed(&page).unwrap();
+            assert_eq!((metadata.modified().unwrap(), metadata.len()), (time, 4));
+            placed.expect("the test's file system keeps change times")
+        };
+        write(&page, "text");
+        write(&other, "mine");
+        let first = look();
+        assert_eq!(look(), first, "an untouched file");
+        fs::rename(&other, &page).unwrap();
+        let renamed = look();
+        assert!(renamed > first);
+        write(&page, "next");
+        assert!(look() > renamed);
+    }
 
     /// A stamp made with bytes is of a file as long as they are, whatever kind
     /// of folder it is on.

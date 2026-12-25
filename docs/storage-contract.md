@@ -2035,7 +2035,8 @@ needs the user. Wire-only; unit cost: none (nothing persisted). Proof
 text was typed over, by the file's **mark**: length, modification time and the time
 it last changed in any way (Unix `ctime`, Windows `ChangeTime`); not its inode
 number, which FAT and FUSE renew. "No file" is a mark too. A file system without a change time gives
-no mark. The mark is read from the file's metadata, without opening the file
+no mark, nor does a Windows folder without file ids (WSL, FAT, some shares), whose change time nobody
+measured: the user is asked there. The mark is read from the file's metadata, without opening the file
 where the system has a change time there (Unix). Nothing compares or sets a date for this
 question. One function answers it, at a start (`page_host/newest.rs`):
 
