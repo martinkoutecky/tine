@@ -39,8 +39,8 @@ it("GH #926: the named close icon shares the graph picker row and first-level ro
     const rows = [...host.querySelectorAll(".nav-section-header, .nav-contents > .nav-item")];
     expect(rows.length).toBeGreaterThanOrEqual(5);
     for (const row of rows) expect(row.classList.contains("nav-first-level")).toBe(true);
-    expect(host.textContent).toContain("Favorites");
-    expect(host.textContent).toContain("Recent");
+    expect(document.body.textContent).toContain("Favorites");
+    expect(document.body.textContent).toContain("Recent");
   } finally { dispose(); }
 });
 
@@ -189,7 +189,7 @@ describe("graph open recovery (master 9a9122b1544d)", () => {
     try {
       (root.querySelector(".graph-switch-btn") as HTMLButtonElement).click();
       const row = await vi.waitFor(() => {
-        const current = root.querySelector<HTMLElement>(".graph-switch-row");
+        const current = document.querySelector<HTMLElement>(".graph-switch-row");
         expect(current).not.toBeNull();
         return current!;
       });
@@ -235,17 +235,17 @@ describe("left sidebar section disclosures", () => {
       expect(favorites.textContent).toContain("2");
       expect(recent!.getAttribute("aria-expanded")).toBe("true");
       expect(recent!.textContent).toContain("1");
-      expect(root.textContent).toContain("Favorite one");
-      expect(root.textContent).toContain("Recent one");
+      expect(document.body.textContent).toContain("Favorite one");
+      expect(document.body.textContent).toContain("Recent one");
 
       favorites.click();
       expect(favorites.getAttribute("aria-expanded")).toBe("false");
-      expect(root.textContent).not.toContain("Favorite one");
-      expect(root.textContent).toContain("Recent one");
+      expect(document.body.textContent).not.toContain("Favorite one");
+      expect(document.body.textContent).toContain("Recent one");
 
       recent!.click();
       expect(recent!.getAttribute("aria-expanded")).toBe("false");
-      expect(root.textContent).not.toContain("Recent one");
+      expect(document.body.textContent).not.toContain("Recent one");
 
       setFavorites([]);
       setRecentPages([]);

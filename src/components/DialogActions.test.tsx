@@ -19,7 +19,7 @@ it("renders aux, then Cancel, then the primary action, whatever order the props 
       cancel={<button>Cancel</button>}
       aux={<button>Reload</button>} />
   ));
-  expect([...host.querySelectorAll(".dialog-actions button")].map((b) => b.textContent)).toEqual(["Reload", "Cancel", "Save"]);
+  expect([...document.querySelectorAll(".dialog-actions button")].map((b) => b.textContent)).toEqual(["Reload", "Cancel", "Save"]);
   expect(host.querySelector(".dialog-actions-aux")!.textContent).toBe("Reload");
 });
 

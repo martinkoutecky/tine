@@ -5,8 +5,8 @@ import { expect, it } from "vitest";
 
 const sourceRoot = process.env.KEY_OWNERS_SOURCE_ROOT ?? "src";
 
-type ModalRegistration<T extends Parameters<typeof import("./transientLayers").registerModalLayer>[0]> = T;
-// @ts-expect-error Modal registration requires a root.
+type ModalRegistration<T extends Parameters<typeof import("./transientLayers").registerBoxLayer>[0]> = T;
+// @ts-expect-error A box registers with its root.
 export type RootlessModalRegistration = ModalRegistration<{ id: string; dismiss: () => boolean }>;
 // @ts-expect-error Ordinary registration has no modal option.
 export type OrdinaryModalFlag = Parameters<typeof import("./transientLayers").registerTransientLayer>[0]["modal"];
@@ -18,7 +18,7 @@ const otherControlQuestions = new Set([
   // Focus navigation.
   "actions/focusableElements.ts", "mobileDrawers.ts", "actions/transientLayers.ts", "query/QueryBuilderView.tsx",
   // Whether a press hit an interactive control.
-  "comments/view/CommentEntry.tsx",
+  "comments/view/CommentEntry.tsx", "actions/FloatingBox.tsx",
 ]);
 
 function literal(node: ts.Node | undefined): string {
@@ -31,7 +31,7 @@ function callName(node: ts.Expression): string {
 }
 
 const modalSelectors: string[] = [];
-const unregisteredModals: string[] = [];
+const looseOverlays: string[] = [];
 const fieldClassifiers: string[] = [];
 const blockedCommandSets: string[] = [];
 const bindingTableBreaches: string[] = [];
@@ -40,21 +40,14 @@ for (const path of readdirSync(sourceRoot, { recursive: true, encoding: "utf8" }
   const file = path.replaceAll("\\", "/");
   if (!/\.tsx?$/.test(file) || /\.(test|spec)\./.test(file) || file.startsWith("tests/")) continue;
   const source = ts.createSourceFile(file, readFileSync(join(sourceRoot, path), "utf8"), ts.ScriptTarget.Latest, true);
-  const modalComponents = new Set<ts.Node>();
-  const registeredComponents = new Set<ts.Node>();
-  function visit(node: ts.Node, component: ts.Node) {
-    if (ts.isFunctionDeclaration(node)
-        || ((ts.isArrowFunction(node) || ts.isFunctionExpression(node)) && ts.isVariableDeclaration(node.parent))) {
-      component = node;
-    }
+  function visit(node: ts.Node) {
     if (ts.isIdentifier(node) && node.text === "selectAllDialogs") modalSelectors.push(file);
     if (ts.isCallExpression(node)) {
       const name = callName(node.expression);
       if (selectorCalls.has(name) && /\.modal-overlay\b/.test(literal(node.arguments[0]))) modalSelectors.push(file);
-      if (name === "registerModalLayer") registeredComponents.add(component);
     }
     if (ts.isJsxAttribute(node) && node.name.getText(source) === "class"
-        && literal(node.initializer).split(/\s+/).includes("modal-overlay")) modalComponents.add(component);
+        && literal(node.initializer).split(/\s+/).includes("modal-overlay")) looseOverlays.push(file);
     if (file !== "actions/keys.ts" && !otherControlQuestions.has(file)) {
       const value = literal(node);
       const pointerControl = file === "actions/press.ts" && /\bbutton\b/.test(value);
@@ -74,18 +67,13 @@ for (const path of readdirSync(sourceRoot, { recursive: true, encoding: "utf8" }
         blockedCommandSets.push(file);
       }
     }
-    ts.forEachChild(node, child => visit(child, component));
+    ts.forEachChild(node, visit);
   }
-  visit(source, source);
-  for (const component of modalComponents) {
-    if (registeredComponents.has(component)) continue;
-    const { line } = source.getLineAndCharacterOfPosition(component.getStart(source));
-    unregisteredModals.push(`${file}:${line + 1}`);
-  }
+  visit(source);
 }
 
 it("takes modal ownership from the layer registry", () => expect([...new Set(modalSelectors)]).toEqual([]));
-it("registers every modal overlay", () => expect(unregisteredModals).toEqual([]));
+it("leaves every modal overlay to the floating box", () => expect(looseOverlays).toEqual([]));
 it("classifies text fields in actions/keys", () => expect([...new Set(fieldClassifiers)]).toEqual([]));
 it("keeps the structural command set in gridEditMove", () => expect(blockedCommandSets).toEqual([]));
 it("keeps chord comparison and binding parsing in actions/keys", () => expect([...new Set(bindingTableBreaches)]).toEqual([]));

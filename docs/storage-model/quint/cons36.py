@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """s3.6 vs s3.5: unchanged old scenarios x every profile x every old mutant.
 
-Only the two precisely named claimed-creating-flush refusals may differ.
+Only the two precisely named claimed-creating-flush refusals may differ, and
+the two saves that s3.5 ends Published over another program's bytes, and the
+older draft that s3.6 offers instead of saving (`later`).
 No scenario, invariant, mutant or bound is changed to perform this comparison.
 Run at repository root; raw Quint outputs stay under artifacts/sb1-model/cons36.
 """
@@ -28,9 +30,13 @@ def compare(case):
         results.append(outcomes)
     old, new = results
     diffs = {name: (old[name], new[name]) for name in old if old[name] != new[name]}
-    expected = {'ownSlotClaimAfterAdmission': ('pass', 'QNT513')}
+    expected = dict.fromkeys(['ownSlotClaimAfterAdmission', 'qDeleteBeforeReply',
+                              'qExternalBetweenRenameAndReply'], ('pass', 'QNT513'))
+    expected['qOldDraftAfterStaleCrash'] = ('pass', 'QNT508')
     if mutant == 'MNS':
         expected['ownSlotMutantTwoFiles'] = ('QNT508', 'QNT513')
+    # A mutant that already fails a named scenario in s3.5 leaves nothing to refuse there.
+    expected = {name: pair for name, pair in expected.items() if old[name] == pair[0]}
     assert diffs == expected, (case, diffs, expected)
     return f'{profile}/{mutant}: 206 outcomes, {len(diffs)} intended refusals, 0 other differences', len(diffs)
 
@@ -47,6 +53,6 @@ if __name__ == '__main__':
         for message, differences in pool.map(compare, cases):
             total += differences
             print(message, flush=True)
-    assert total == 208
+    assert total == 808
     print(f'PASS: {len(cases)} cases x 206 scenarios = {len(cases)*206} comparisons; '
           f'{total} intended new refusals; 0 unexpected differences')

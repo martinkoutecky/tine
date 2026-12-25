@@ -109,7 +109,7 @@ async function mountTarget(sourcePages = sources, referenceGroups = groups, visi
 
 function chooseReferences(root: HTMLElement, keep: (label: string) => boolean) {
   root.querySelector<HTMLButtonElement>('button[aria-label="Copy / export linked references"]')!.click();
-  const chooser = root.querySelector('[role="dialog"][aria-label="Copy / export Linked References"]')!;
+  const chooser = document.querySelector('[role="dialog"][aria-label="Copy / export Linked References"]')!;
   for (const label of chooser.querySelectorAll("label")) {
     if (!keep(label.textContent ?? "")) label.querySelector("input")!.click();
   }
@@ -117,7 +117,7 @@ function chooseReferences(root: HTMLElement, keep: (label: string) => boolean) {
 }
 
 function changeExportLevel(root: HTMLElement, value: string) {
-  const level = root.querySelector<HTMLSelectElement>(".export-modal select")!;
+  const level = document.querySelector<HTMLSelectElement>(".export-modal select")!;
   level.value = value;
   level.dispatchEvent(new Event("change", { bubbles: true }));
 }
@@ -143,14 +143,14 @@ it("copies selected cold reference trees to the requested level on a routed page
   const { root, liveRow, readByPath, writeText } = await mountTarget();
   expect(liveRow(coldHit.id)).toBeNull();
   root.querySelector<HTMLButtonElement>('button[aria-label="Copy / export linked references"]')!.click();
-  const chooser = root.querySelector('[role="dialog"][aria-label="Copy / export Linked References"]')!;
+  const chooser = document.querySelector('[role="dialog"][aria-label="Copy / export Linked References"]')!;
   for (const label of chooser.querySelectorAll("label")) {
     if (!label.textContent?.includes("Beta reference")) label.querySelector("input")!.click();
   }
   chooser.querySelector<HTMLButtonElement>(".export-btn-primary")!.click();
-  const preview = () => root.querySelector<HTMLTextAreaElement>(".export-preview")?.value ?? "";
+  const preview = () => document.querySelector<HTMLTextAreaElement>(".export-preview")?.value ?? "";
   await vi.waitFor(() => expect(preview()).toContain("Beta reference"));
-  const level = root.querySelector<HTMLSelectElement>("label select")!;
+  const level = document.querySelector<HTMLSelectElement>("label select")!;
   const setLevel = (value: string) => {
     level.value = value;
     level.dispatchEvent(new Event("change", { bubbles: true }));
@@ -163,7 +163,7 @@ it("copies selected cold reference trees to the requested level on a routed page
   expect(preview()).not.toContain("Beta child");
   setLevel("all");
   expect(preview()).toContain("Beta grandchild");
-  const format = (name: string) => [...root.querySelectorAll<HTMLButtonElement>(".export-modal button")]
+  const format = (name: string) => [...document.querySelectorAll<HTMLButtonElement>(".export-modal button")]
     .find(button => button.textContent?.trim() === name)!.click();
   setLevel("2");
   for (const name of ["OPML", "HTML"]) {
@@ -173,7 +173,7 @@ it("copies selected cold reference trees to the requested level on a routed page
   }
   format("Text");
   setLevel("all");
-  const copy = root.querySelector<HTMLButtonElement>(".export-modal .export-btn-primary")!;
+  const copy = document.querySelector<HTMLButtonElement>(".export-modal .export-btn-primary")!;
   await vi.waitFor(() => expect(copy.disabled).toBe(false));
   copy.click();
   expect(writeText).toHaveBeenCalledWith(expect.stringContaining("Beta grandchild"));
@@ -184,12 +184,12 @@ it("copies selected cold reference trees to the requested level on a routed page
 it("uses the loaded source subtree without reading the page again", async () => {
   const { root, readByPath } = await mountTarget();
   root.querySelector<HTMLButtonElement>('button[aria-label="Copy / export linked references"]')!.click();
-  const chooser = root.querySelector('[role="dialog"][aria-label="Copy / export Linked References"]')!;
+  const chooser = document.querySelector('[role="dialog"][aria-label="Copy / export Linked References"]')!;
   for (const label of chooser.querySelectorAll("label")) {
     if (!label.textContent?.includes("Alpha reference")) label.querySelector("input")!.click();
   }
   chooser.querySelector<HTMLButtonElement>(".export-btn-primary")!.click();
-  const preview = () => root.querySelector<HTMLTextAreaElement>(".export-preview")?.value ?? "";
+  const preview = () => document.querySelector<HTMLTextAreaElement>(".export-preview")?.value ?? "";
   await vi.waitFor(() => expect(preview()).toContain("Other Alpha child"));
   expect(preview()).toContain("Alpha child");
   expect(preview()).not.toMatch(/Unselected parent|Beta reference|Gamma reference/);
@@ -202,7 +202,7 @@ it("does not reopen export after the chooser is dismissed during a cold source r
   const sourceRead = new Promise<PageRead>(resolve => { resolveSource = resolve; });
   readByPath.mockReturnValueOnce(sourceRead);
   root.querySelector<HTMLButtonElement>('button[aria-label="Copy / export linked references"]')!.click();
-  const chooser = root.querySelector('[role="dialog"][aria-label="Copy / export Linked References"]')!;
+  const chooser = document.querySelector('[role="dialog"][aria-label="Copy / export Linked References"]')!;
   chooser.querySelector<HTMLButtonElement>(".export-btn-primary")!.click();
   expect(readByPath).toHaveBeenLastCalledWith("pages/Beta.md");
   for (const control of chooser.querySelectorAll<HTMLInputElement | HTMLButtonElement>("input, .ref-export-actions button")) {
@@ -214,7 +214,7 @@ it("does not reopen export after the chooser is dismissed during a cold source r
   resolveSource(sources[1]);
   await sourceRead;
   await Promise.resolve();
-  expect(root.querySelector(".export-preview")).toBeNull();
+  expect(document.querySelector(".export-preview")).toBeNull();
   expect(readByPath.mock.calls).toEqual([["pages/Alpha.md"], ["pages/Beta.md"]]);
 });
 
@@ -230,14 +230,14 @@ it.each([["Alpha", "1"], ["Alpha", "2"], ["Beta", "1"], ["Beta", "2"]])(
     const { root } = await mountTarget(sourcePages, referenceGroups);
     chooseReferences(root, label => label === tree.raw || label === selected.raw).click();
     const preview = await vi.waitFor(() => {
-      const field = root.querySelector<HTMLTextAreaElement>(".export-preview");
+      const field = document.querySelector<HTMLTextAreaElement>(".export-preview");
       expect(field).not.toBeNull();
       return field!;
     });
     changeExportLevel(root, level);
     expect(preview.value.split("\n").some(line => line.startsWith("\t- Checked descendant"))).toBe(true);
     if (level === "2") expect(preview.value.split("\n")).toContain("\t\t- Descendant leaf");
-    const format = (label: string) => [...root.querySelectorAll<HTMLButtonElement>(".export-modal button")]
+    const format = (label: string) => [...document.querySelectorAll<HTMLButtonElement>(".export-modal button")]
       .find(button => button.textContent?.trim() === label)!.click();
     format("OPML");
     const opml = new DOMParser().parseFromString(preview.value, "application/xml");

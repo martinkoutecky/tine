@@ -1,4 +1,4 @@
-import { dismissOnOutsidePointer, registerTransientLayer } from "../actions";
+import { FloatingBox } from "../actions/FloatingBox";
 import { imeOwnsKey } from "../base/shortcutKey";
 import { msg, t } from "../i18n";
 import { ReferenceDisclosure } from "./ReferenceDisclosure";
@@ -26,7 +26,8 @@ import {
 type EditState = { kind: "new"; value: string } | { kind: "rename"; id: string; value: string };
 
 export function WorkspaceSwitcher(props: { compact?: boolean; toolbarStyle?: JSX.CSSProperties } = {}): JSX.Element {
-  let root: HTMLDivElement | undefined;
+  let root!: HTMLDivElement;
+  let trigger!: HTMLButtonElement;
   let editInput: HTMLInputElement | undefined;
   const [hoverOpen, setHoverOpen] = createSignal(false);
   const hover = hoverIntent(() => setHoverOpen(false));
@@ -59,20 +60,11 @@ export function WorkspaceSwitcher(props: { compact?: boolean; toolbarStyle?: JSX
   };
 
   createEffect(() => {
-    if (!menuOpen()) return;
-    const unregister = registerTransientLayer({
-      id: "workspace-switcher",
-      root: () => root ?? null,
-      dismiss: () => { closeMenu(); return true; },
-    });
-    onCleanup(unregister);
-  });
-  // `root` wraps the trigger as well as the menu.
-  dismissOnOutsidePointer({ open: menuOpen, inside: () => [root], dismiss: closeMenu });
-
-  createEffect(() => {
     if (edit()) queueMicrotask(() => editInput?.focus());
   });
+
+  // In the sidebar it is as wide as the button there.
+  const boxClass = (name: string) => props.compact ? name : `${name} workspace-menu-wide`;
 
   const report = (operation: Promise<unknown>, message: string) => {
     void operation.catch((error) => pushToast(`${message}: ${String(error)}`, "error"));
@@ -120,6 +112,7 @@ export function WorkspaceSwitcher(props: { compact?: boolean; toolbarStyle?: JSX
     >
       {/* GH #1024: in the toolbar it is one of the toolbar's icon buttons, with the toolbar's own glyph and no caret. */}
       <button
+        ref={trigger}
         type="button"
         class={props.compact ? "icon-btn" : "workspace-switcher-btn"}
         aria-label={t("workspace-switcher-workspace", { name: String(active() ? workspaceDisplayName(active()!) : "loading") })}
@@ -142,7 +135,8 @@ export function WorkspaceSwitcher(props: { compact?: boolean; toolbarStyle?: JSX
       </button>
 
       <Show when={hoverOpen() && !menuOpen()}>
-        <div class="workspace-quick-menu" role="menu" aria-label={t("workspace-switcher-quick-switch-workspace")}>
+        <FloatingBox id="workspace-quick-menu" keys={false} at={root} gap={5} class={boxClass("workspace-quick-menu")} role="menu"
+          label={t("workspace-switcher-quick-switch-workspace")} attrs={{ onMouseEnter: hover.enter, onMouseLeave: hover.leave }} dismiss={() => setHoverOpen(false)}>
           <For each={workspaces()}>
             {(workspace) => (
               <button
@@ -156,11 +150,12 @@ export function WorkspaceSwitcher(props: { compact?: boolean; toolbarStyle?: JSX
               </button>
             )}
           </For>
-        </div>
+        </FloatingBox>
       </Show>
 
       <Show when={menuOpen()}>
-        <div class="workspace-menu" role="menu" aria-label={t("workspace-switcher-workspaces")}>
+        <FloatingBox id="workspace-switcher" veilClass={null} at={root} gap={5} class={boxClass("workspace-menu")} role="menu" label={t("workspace-switcher-workspaces")}
+          opener={trigger} dismiss={closeMenu}>
           <For each={workspaces()}>
             {(workspace) => (
               <div class="workspace-menu-row" classList={{ active: workspace.id === activeWorkspaceId() }}>
@@ -216,7 +211,7 @@ export function WorkspaceSwitcher(props: { compact?: boolean; toolbarStyle?: JSX
               </form>
             )}
           </Show>
-        </div>
+        </FloatingBox>
       </Show>
     </div>
   );

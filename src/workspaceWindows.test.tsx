@@ -290,11 +290,11 @@ describe("workspace window lifecycle (P4)", () => {
     document.body.append(host);
     cleanups.push(render(() => <GraphSwitcher actions={{} as never} />, host), () => host.remove());
     host.querySelector<HTMLButtonElement>(".graph-switch-btn")!.click();
-    const entry = host.querySelector<HTMLButtonElement>("[data-graph-menu-new-window]")!;
+    const entry = document.querySelector<HTMLButtonElement>("[data-graph-menu-new-window]")!;
     expect(entry.textContent).toBe("New window for this graph");
     entry.click();
     expect(workspaceWindowCount()).toBe(2);
-    expect(host.querySelector(".graph-switch-menu")).toBeNull();
+    expect(document.querySelector(".graph-switch-menu")).toBeNull();
     for (const id of windowIds().filter((id) => id !== MAIN_WINDOW_ID)) await vi.waitFor(() => expect(windowById(id)).toBeTruthy());
     for (const id of layoutWindowIds().filter((id) => id !== MAIN_WINDOW_ID)) {
       expect(paneRouter(layoutPaneIds(layoutRoot(id))[0]).route()).toMatchObject({ kind: "page", name: "Alpha" });
@@ -317,7 +317,7 @@ describe("workspace window lifecycle (P4)", () => {
       </>
     ), host), () => host.remove(), installPaneFocusTracking());
     const press = (selector: string) => {
-      const target = host.querySelector<HTMLElement>(selector)!;
+      const target = document.querySelector<HTMLElement>(selector)!;
       target.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
       target.click();
     };
@@ -360,11 +360,11 @@ describe("workspace window lifecycle (P4)", () => {
     document.body.append(host);
     cleanups.push(render(() => <GraphSwitcher actions={{} as never} />, host), () => host.remove());
     host.querySelector<HTMLButtonElement>(".graph-switch-btn")!.click();
-    const entry = host.querySelector<HTMLButtonElement>("[data-graph-menu-other-graph-window]")!;
+    const entry = document.querySelector<HTMLButtonElement>("[data-graph-menu-other-graph-window]")!;
     expect(entry.textContent).toBe("Open another graph in a new window…");
     entry.click();
     expect(paneRouter("main").route()).toEqual({ kind: "all-graphs" });
-    expect(host.querySelector(".graph-switch-menu")).toBeNull();
+    expect(document.querySelector(".graph-switch-menu")).toBeNull();
     expect(workspaceWindowCount()).toBe(0);
   });
 

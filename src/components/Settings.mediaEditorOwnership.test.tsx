@@ -21,7 +21,7 @@ it("keeps a command edited while the Settings autodetect request is pending", as
   const dispose = render(() => <Settings />, host);
   try {
     openSettings("files");
-    const button = () => [...host.querySelectorAll<HTMLButtonElement>(".media-editor-row button")]
+    const button = () => [...document.querySelectorAll<HTMLButtonElement>(".media-editor-row button")]
       .find((item) => item.textContent?.trim() === "Autodetect");
     await vi.waitFor(() => expect(button()).not.toBeUndefined());
     const input = button()!.closest(".media-editor-row")!.querySelector<HTMLInputElement>("input")!;

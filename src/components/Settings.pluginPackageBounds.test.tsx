@@ -19,7 +19,7 @@ async function choose(files: File[]) {
   const dispose = render(() => <Settings />, root);
   openSettings("plugins");
   await tick();
-  const input = root.querySelector<HTMLInputElement>('input[type="file"][accept*=".wasm"]')!;
+  const input = document.querySelector<HTMLInputElement>('input[type="file"][accept*=".wasm"]')!;
   Object.defineProperty(input, "files", { value: files, configurable: true });
   input.dispatchEvent(new Event("change"));
   await tick();

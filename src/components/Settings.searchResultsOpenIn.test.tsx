@@ -19,12 +19,12 @@ async function open() {
   ui.openSettings("editor");
   await tick();
   // The setting lives behind the Editor tab's Advanced disclosure.
-  root.querySelector<HTMLButtonElement>(".settings-advanced-toggle")!.click();
+  document.querySelector<HTMLButtonElement>(".settings-advanced-toggle")!.click();
   await tick();
   return { root, dispose, saved, nav, backend };
 }
 
-const field = (root: HTMLElement) => root.querySelector<HTMLElement>('[data-setting-label="Search results open in"]');
+const field = (root: HTMLElement) => document.querySelector<HTMLElement>('[data-setting-label="Search results open in"]');
 
 describe("Settings: Search results open in (GH #796)", () => {
   afterEach(() => {
@@ -63,13 +63,13 @@ describe("Settings: Search results open in (GH #796)", () => {
   });
 
   it("Settings search finds it", async () => {
-    const { root, dispose } = await open();
+    const { dispose } = await open();
     try {
-      const search = root.querySelector<HTMLInputElement>(".settings-search-input")!;
+      const search = document.querySelector<HTMLInputElement>(".settings-search-input")!;
       search.value = "search tab same tab";
       search.dispatchEvent(new InputEvent("input", { bubbles: true }));
       await tick();
-      expect(root.querySelector(".settings-search-result")?.textContent).toContain("Search results open in");
+      expect(document.querySelector(".settings-search-result")?.textContent).toContain("Search results open in");
     } finally { dispose(); }
   });
 });

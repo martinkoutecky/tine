@@ -35,10 +35,10 @@ async function settle() {
 }
 
 function openSyntax(root: HTMLElement) {
-  const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
-  const syntax = root.querySelector<HTMLButtonElement>(".switcher-syntax-toggle")!;
+  const input = document.querySelector<HTMLInputElement>(".switcher-input")!;
+  const syntax = document.querySelector<HTMLButtonElement>(".switcher-syntax-toggle")!;
   syntax.click();
-  expect(root.querySelector("#switcher-search-syntax")).not.toBeNull();
+  expect(document.querySelector("#switcher-search-syntax")).not.toBeNull();
   return input;
 }
 
@@ -89,7 +89,7 @@ describe("GH #161 P1C-Q QuickSwitcher Escape ladder", () => {
     input.dispatchEvent(syntaxEscape);
     await settle();
     expect(syntaxEscape.defaultPrevented).toBe(true);
-    expect(mounted.root.querySelector("#switcher-search-syntax")).toBeNull();
+    expect(document.querySelector("#switcher-search-syntax")).toBeNull();
     expect(switcherOpen()).toBe(true);
     expect(switcherEmbryo()?.paneId).toBe(embryo);
     expect(layoutPaneIds()).toContain(embryo);
@@ -168,7 +168,7 @@ describe("GH #161 P1C-Q QuickSwitcher Escape ladder", () => {
       input.dispatchEvent(ignored);
       await settle();
       expect(ignored.defaultPrevented).toBe(false);
-      expect(mounted.root.querySelector("#switcher-search-syntax")).not.toBeNull();
+      expect(document.querySelector("#switcher-search-syntax")).not.toBeNull();
       expect(switcherOpen()).toBe(true);
       expect(switcherEmbryo()?.paneId).toBe(embryo);
       expect(layoutPaneIds()).toContain(embryo);
@@ -197,7 +197,7 @@ describe("GH #161 P1C-Q QuickSwitcher Escape ladder", () => {
     await settle();
     expect(first.defaultPrevented).toBe(true);
     expect(newer).toHaveBeenCalledTimes(1);
-    expect(mounted.root.querySelector("#switcher-search-syntax")).not.toBeNull();
+    expect(document.querySelector("#switcher-search-syntax")).not.toBeNull();
     expect(switcherOpen()).toBe(true);
     expect(switcherEmbryo()?.paneId).toBe(embryo);
     expect(layoutPaneIds()).toContain(embryo);
@@ -206,7 +206,7 @@ describe("GH #161 P1C-Q QuickSwitcher Escape ladder", () => {
     input.dispatchEvent(second);
     await settle();
     expect(second.defaultPrevented).toBe(true);
-    expect(mounted.root.querySelector("#switcher-search-syntax")).toBeNull();
+    expect(document.querySelector("#switcher-search-syntax")).toBeNull();
     expect(switcherOpen()).toBe(true);
     expect(switcherEmbryo()?.paneId).toBe(embryo);
     mounted.dispose();
@@ -220,7 +220,7 @@ describe("GH #161 P1C-Q QuickSwitcher Escape ladder", () => {
     const uninstall = installKeybindings();
     openSwitcher({ mode: "embryo", paneId: embryo });
     await settle();
-    const input = mounted.root.querySelector<HTMLInputElement>(".switcher-input")!;
+    const input = document.querySelector<HTMLInputElement>(".switcher-input")!;
     input.dispatchEvent(escape());
     await settle();
     expect(switcherOpen()).toBe(false);

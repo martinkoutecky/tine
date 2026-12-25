@@ -1,3 +1,4 @@
+import { dismissTopTransient } from "../actions";
 import { fromRow } from "../names";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
@@ -58,7 +59,7 @@ it("into an existing page, the button names the merge, and the own-alias case na
   await vi.waitFor(() => expect(dialog()).not.toBeNull());
   expect(dialog()!.textContent).toContain("into the existing page “Trip”, after that page's own blocks");
   expect(dialog()!.querySelector('[data-choice="move"]')!.textContent).toBe("Move the notes into “Trip”");
-  document.querySelector(".tine-rename-alias-overlay")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  dismissTopTransient("escape");
   expect(await done).toBe("cancelled");
   done = renameOrMergePage(DAY, "Launch day");
   await vi.waitFor(() => expect(dialog()).not.toBeNull());

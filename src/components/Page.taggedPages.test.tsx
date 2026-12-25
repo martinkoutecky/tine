@@ -93,7 +93,7 @@ it("a failed tag query displays a retry instead of claiming no tagged pages", as
   const dispose = render(() => <TaggedPages name="Research" />, host);
   try {
     await vi.waitFor(() => expect(host.textContent).toContain("Couldn’t load tagged pages."));
-    host.querySelector<HTMLButtonElement>(".resource-failure-retry")!.click();
+    document.querySelector<HTMLButtonElement>(".resource-failure-retry")!.click();
     await vi.waitFor(() => expect(host.querySelector(".tagged-pages li")?.textContent).toBe("Recovered page"));
   } finally { dispose(); }
 });

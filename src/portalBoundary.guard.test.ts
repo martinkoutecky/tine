@@ -5,10 +5,9 @@ import { describe, expect, it } from "vitest";
 
 // GH #619: Solid's <Portal> keeps the LOGICAL parent in the event path, so every
 // press/key on a floating surface reached the block that rendered it. The only
-// sanctioned way to float a surface is `FloatingPortal` (src/components/FloatingPortal.tsx,
-// the blessed exemplar). This scan fails when any other file imports `Portal` from
+// sanctioned way to float a surface is `FloatingBox` (src/actions/FloatingBox.tsx). This scan fails when any other file imports `Portal` from
 // `solid-js/web` (by name, namespace, re-export, `import()` or `require()`), or calls `createPortal`.
-const ALLOWED = new Set(["src/components/FloatingPortal.tsx"]);
+const ALLOWED = new Set(["src/actions/FloatingBox.tsx"]);
 // The surfaces that were found portalled from inside a block/editor/tab when the rule was written.
 const EXPECTED_USERS = [
   "src/editor/EditorAutocomplete.tsx",
@@ -90,7 +89,7 @@ export function portalViolations(file: string, source: string): string[] {
 }
 
 describe("portal boundary guard (GH #619)", () => {
-  it("floats every surface through FloatingPortal, never Solid's bare Portal", () => {
+  it("floats every surface through FloatingBox, never Solid's bare Portal", () => {
     const root = process.cwd();
     const violations = sourceFiles(path.join(root, "src")).flatMap((absolute) => {
       const relative = path.relative(root, absolute).replaceAll(path.sep, "/");
@@ -99,16 +98,16 @@ describe("portal boundary guard (GH #619)", () => {
     });
     expect(
       violations,
-      "RULE (GH #619): a floating surface must be rendered with <FloatingPortal> from " +
-        "src/components/FloatingPortal.tsx (the blessed exemplar), not Solid's <Portal>: the bare Portal " +
+      "RULE (GH #619): a floating surface must be rendered with <FloatingBox> from " +
+        "src/actions/FloatingBox.tsx, not Solid's <Portal>: the bare Portal " +
         "forwards every press and key to the block that rendered it and swaps the surface out from under the user.",
     ).toEqual([]);
   });
 
-  it("every enumerated floating surface uses FloatingPortal", () => {
+  it("every enumerated floating surface uses FloatingBox", () => {
     for (const file of EXPECTED_USERS) {
       const source = readFileSync(file, "utf8");
-      expect(source, file).toMatch(/<FloatingPortal[\s>]/);
+      expect(source, file).toMatch(/<FloatingBox[\s>]/);
     }
   });
 

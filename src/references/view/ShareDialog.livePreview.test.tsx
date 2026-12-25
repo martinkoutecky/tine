@@ -74,8 +74,8 @@ const blockTarget = (macro: string, extra: Record<string, unknown> = {}) => ({
   } as never,
 });
 
-const radios = (root: HTMLElement, name: string) => [...root.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`)];
-const exportButton = (root: HTMLElement) => root.querySelector<HTMLButtonElement>(".share-export")!;
+const radios = (root: HTMLElement, name: string) => [...document.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`)];
+const exportButton = (root: HTMLElement) => document.querySelector<HTMLButtonElement>(".share-export")!;
 
 async function open(target: Parameters<typeof openShareDialog>[0]) {
   const root = document.createElement("div");
@@ -145,8 +145,8 @@ afterEach(() => {
 describe("ShareDialog live QueryLivePreview mount (no host exclusion)", () => {
   it("renders the live preview row without writing before export and updates the block on unchanged folder output", async () => {
     const root = await open(blockTarget("{{tine-query @block and #todo}}"));
-    await vi.waitFor(() => expect(root.querySelector(".qs-live")?.textContent).toContain("TODO work"), { timeout: 3000 });
-    expect(root.querySelector(".qs-live")?.textContent).not.toContain("owner:: team");
+    await vi.waitFor(() => expect(document.querySelector(".qs-live")?.textContent).toContain("TODO work"), { timeout: 3000 });
+    expect(document.querySelector(".qs-live")?.textContent).not.toContain("owner:: team");
     expect([doc.set, doc.appended]).toEqual([[], []]);
 
     exportButton(root).click();
@@ -161,11 +161,11 @@ describe("ShareDialog live QueryLivePreview mount (no host exclusion)", () => {
 
   it("updates the live preview on edit and writes a new definition on Exports after folder output", async () => {
     const root = await open(blockTarget("{{tine-query @block and #todo}}"));
-    await vi.waitFor(() => expect(root.querySelector(".qs-live")?.textContent).toContain("TODO work"), { timeout: 3000 });
+    await vi.waitFor(() => expect(document.querySelector(".qs-live")?.textContent).toContain("TODO work"), { timeout: 3000 });
 
-    root.querySelector<HTMLButtonElement>('[data-testid="edit"]')!.click();
+    document.querySelector<HTMLButtonElement>('[data-testid="edit"]')!.click();
     await settle();
-    await vi.waitFor(() => expect(root.querySelector(".qs-live")?.textContent).toContain("Edited"), { timeout: 3000 });
+    await vi.waitFor(() => expect(document.querySelector(".qs-live")?.textContent).toContain("Edited"), { timeout: 3000 });
     await new Promise((r) => setTimeout(r, SHARE_REVIEW_DEBOUNCE_MS + 50));
     await settle();
     expect([doc.set, doc.appended]).toEqual([[], []]);
@@ -179,19 +179,19 @@ describe("ShareDialog live QueryLivePreview mount (no host exclusion)", () => {
   });
 
   it("cancelling closes the dialog and disposes the preview with zero writes", async () => {
-    const root = await open(blockTarget("{{tine-query @block and #todo}}"));
-    await vi.waitFor(() => expect(root.querySelector(".qs-live")?.textContent).toContain("TODO work"), { timeout: 3000 });
+    await open(blockTarget("{{tine-query @block and #todo}}"));
+    await vi.waitFor(() => expect(document.querySelector(".qs-live")?.textContent).toContain("TODO work"), { timeout: 3000 });
 
-    root.querySelector<HTMLButtonElement>(".share-foot .export-btn-secondary")!.click();
+    document.querySelector<HTMLButtonElement>(".share-foot .export-btn-secondary")!.click();
     await settle();
     expect(shareTarget()).toBeNull();
-    expect(root.querySelector(".qs-live")).toBeNull();
+    expect(document.querySelector(".qs-live")).toBeNull();
     expect([doc.set, doc.appended]).toEqual([[], []]);
   });
 
   it("drops the deferred definition write when the graph binding goes stale before folder completion", async () => {
     const root = await open(blockTarget("{{tine-query @block and #todo}}"));
-    await vi.waitFor(() => expect(root.querySelector(".qs-live")?.textContent).toContain("TODO work"), { timeout: 3000 });
+    await vi.waitFor(() => expect(document.querySelector(".qs-live")?.textContent).toContain("TODO work"), { timeout: 3000 });
 
     exportButton(root).click();
     await settle();
@@ -204,7 +204,7 @@ describe("ShareDialog live QueryLivePreview mount (no host exclusion)", () => {
   it("hands off unchanged and edited queries to quick-share link with local double and zero pre-link writes", async () => {
     vi.spyOn(backend(), "quickShareList").mockResolvedValue({ connectionTestAvailable: false, account: null, shares: [], error: null });
     let root = await open(blockTarget("{{tine-query @block and #todo}}"));
-    await vi.waitFor(() => expect(root.querySelector(".qs-live")?.textContent).toContain("TODO work"), { timeout: 3000 });
+    await vi.waitFor(() => expect(document.querySelector(".qs-live")?.textContent).toContain("TODO work"), { timeout: 3000 });
     radios(root, "share-where").find((r) => r.value === "link")!.click();
     await settle();
     exportButton(root).click();
@@ -214,8 +214,8 @@ describe("ShareDialog live QueryLivePreview mount (no host exclusion)", () => {
 
     dispose?.(); dispose = undefined; closeQuickShare(); document.body.innerHTML = "";
     root = await open(blockTarget("{{tine-query @block and #todo}}"));
-    await vi.waitFor(() => expect(root.querySelector(".qs-live")?.textContent).toContain("TODO work"), { timeout: 3000 });
-    root.querySelector<HTMLButtonElement>('[data-testid="edit"]')!.click();
+    await vi.waitFor(() => expect(document.querySelector(".qs-live")?.textContent).toContain("TODO work"), { timeout: 3000 });
+    document.querySelector<HTMLButtonElement>('[data-testid="edit"]')!.click();
     await settle();
     await new Promise((r) => setTimeout(r, SHARE_REVIEW_DEBOUNCE_MS + 50));
     await settle();

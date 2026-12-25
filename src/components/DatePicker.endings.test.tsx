@@ -55,7 +55,7 @@ async function open(target: Target, content: Content): Promise<string> {
 const endings: Record<string, () => void> = {
   "press outside": () => overlay().click(),
   "right press outside": () => { overlay().dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })); },
-  Escape: () => press(document.querySelector(".date-picker")!, "Escape"),
+  Escape: () => { dismissTopTransient("escape"); },
   "Android back": () => { dismissTopTransient("back"); },
   "window closed": () => { mounted!(); mounted = undefined; },
 };

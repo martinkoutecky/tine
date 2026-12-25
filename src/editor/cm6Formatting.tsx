@@ -67,7 +67,7 @@ export function cm6Formatting(ctx: {
       shown={selected}
       overflow={overflow}
       setOverflow={setOverflow}
-      toolbarRef={placement.toolbar}
+      at={placement.at}
       trigger={() => ctx.view()?.contentDOM ?? null}
       capture={!!cap}
       onAction={action}

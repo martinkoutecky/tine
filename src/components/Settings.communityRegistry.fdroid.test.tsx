@@ -16,7 +16,7 @@ const { closeSettings, openSettings } = await import("../ui");
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 const sectionHeadings = (root: HTMLElement) =>
-  [...root.querySelectorAll(".settings-section")].map((el) => el.textContent);
+  [...document.querySelectorAll(".settings-section")].map((el) => el.textContent);
 
 afterEach(() => {
   closeSettings();
@@ -32,7 +32,7 @@ describe("community registry — disabled (F-Droid build)", () => {
     openSettings("plugins");
     await tick();
     // Local, user-chosen sideloading is unaffected — only the network registry goes.
-    expect(root.textContent).toContain("Install a local package");
+    expect(document.body.textContent).toContain("Install a local package");
     expect(sectionHeadings(root)).not.toContain("Community catalogue");
     dispose();
   });

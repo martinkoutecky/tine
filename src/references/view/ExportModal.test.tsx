@@ -55,7 +55,7 @@ describe("ExportModal content choice (GH #352)", () => {
     const dispose = render(() => <ExportModal />, root);
     try {
       openExportNodesModal([{ raw: `before {{youtube-timestamp ${arg}}} after`, format: "md", children: [] }], 1);
-      await vi.waitFor(() => expect(root.querySelector<HTMLTextAreaElement>(".export-preview")?.value.trim()).toBe(`- before ${label} after`));
+      await vi.waitFor(() => expect(document.querySelector<HTMLTextAreaElement>(".export-preview")?.value.trim()).toBe(`- before ${label} after`));
     } finally { dispose(); }
   });
 
@@ -73,7 +73,7 @@ describe("ExportModal content choice (GH #352)", () => {
         },
       ], 1);
       await vi.waitFor(() =>
-        expect(root.querySelector<HTMLTextAreaElement>(".export-preview")?.value.trim())
+        expect(document.querySelector<HTMLTextAreaElement>(".export-preview")?.value.trim())
           .toBe("- u | x | a | a | X-f | X-c"),
       );
     } finally { dispose(); }
@@ -95,7 +95,7 @@ describe("ExportModal content choice (GH #352)", () => {
     try {
       openExportNodesModal([{ raw: "{{outer}}", format: "md", children: [] }], 1);
       for (let i = 0; i < 24; i++) await Promise.resolve();
-      expect(root.querySelector<HTMLTextAreaElement>(".export-preview")?.value).toContain(MACRO_EXPANSION_LIMIT_LABEL);
+      expect(document.querySelector<HTMLTextAreaElement>(".export-preview")?.value).toContain(MACRO_EXPANSION_LIMIT_LABEL);
       expect(materialized).toBe(false);
     } finally { dispose(); spy.mockRestore(); }
   });

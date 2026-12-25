@@ -22,7 +22,7 @@ import { initParser } from "../text/parse";
 import { setToasts, toasts } from "../toasts";
 import type { PageRead } from "../types";
 import { closePageProps, openBlockProps, openPageProps, pagePropsPanel } from "../ui";
-import { MAIN_WINDOW_ID, mainWindow, setActiveWindowId, windowById } from "../windowRealm";
+import { MAIN_WINDOW_ID, WindowContext, mainWindow, setActiveWindowId, windowById } from "../windowRealm";
 import { disposeWorkspaceWindow, installWorkspaceWindowShell, openRouteInNewWindow, resetWorkspaceWindowsForTest } from "../workspaceWindows";
 import { PageProps } from "./PageProps";
 
@@ -146,7 +146,7 @@ it.each(CASES)("a second window closes over a %s's refused %s: the panel goes on
     const win = frame.contentWindow as Window; win.focus = () => {}; win.close = () => frame.remove();
     return win;
   });
-  cleanups.push(installWorkspaceWindowShell((id, mount) => render(() => <Show when={overlayWindowId() === id}><PageProps /></Show>, mount)));
+  cleanups.push(installWorkspaceWindowShell((id, mount) => render(() => <WindowContext.Provider value={id}><Show when={overlayWindowId() === id}><PageProps /></Show></WindowContext.Provider>, mount)));
   const id = openRouteInNewWindow({ kind: "page", name: "P", pageKind: "page" })!;
   await vi.waitFor(() => expect(windowById(id)).toBeTruthy());
   setActiveWindowId(id);

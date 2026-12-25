@@ -39,7 +39,7 @@ function loadPage(name: string, preBlock: string | null, raw = "body", readOnly 
 }
 
 const fieldLabels = (host: HTMLElement) =>
-  Array.from(host.querySelectorAll<HTMLElement>(".pp-field .pp-label")).map((el) => el.textContent ?? "");
+  Array.from(document.querySelectorAll<HTMLElement>(".pp-field .pp-label")).map((el) => el.textContent ?? "");
 
 function typeInto(input: HTMLInputElement, value: string) {
   input.focus();
@@ -66,10 +66,10 @@ describe("properties panel — arbitrary keys (GH #164)", () => {
     try {
       expect(fieldLabels(host)).toEqual(expect.arrayContaining(["Due_Date", "İ", "i̇"]));
       expect(fieldLabels(host)).not.toContain("due-date");
-      const field = [...host.querySelectorAll(".pp-field")].find(el => el.querySelector(".pp-label")?.textContent === "Due_Date");
+      const field = [...document.querySelectorAll(".pp-field")].find(el => el.querySelector(".pp-label")?.textContent === "Due_Date");
       expect(field?.querySelector("input")?.value).toBe("second");
-      typeInto(host.querySelector<HTMLInputElement>("input.pp-add-key")!, "due-date");
-      expect(host.querySelector<HTMLButtonElement>("button.pp-add-commit")?.disabled).toBe(true);
+      typeInto(document.querySelector<HTMLInputElement>("input.pp-add-key")!, "due-date");
+      expect(document.querySelector<HTMLButtonElement>("button.pp-add-commit")?.disabled).toBe(true);
     } finally {
       dispose();
     }
@@ -94,18 +94,18 @@ describe("properties panel — arbitrary keys (GH #164)", () => {
     const { host, dispose } = mount(() => <PageProps />);
     try {
       await tick();
-      const keyInput = host.querySelector<HTMLInputElement>("input.pp-add-key");
-      const valueInput = host.querySelector<HTMLInputElement>("input.pp-add-value");
+      const keyInput = document.querySelector<HTMLInputElement>("input.pp-add-key");
+      const valueInput = document.querySelector<HTMLInputElement>("input.pp-add-value");
       expect(keyInput).not.toBeNull();
       typeInto(keyInput!, "reviewer");
       typeInto(valueInput!, "hodnota");
-      host.querySelector<HTMLButtonElement>("button.pp-add-commit")!.click();
+      document.querySelector<HTMLButtonElement>("button.pp-add-commit")!.click();
       await tick();
       expect(readPageProperty("Notes", "reviewer")).toBe("hodnota");
       expect(readPageProperty("Notes", "status")).toBe("draft");
       // It is now a listed row, and removable from the panel.
       expect(fieldLabels(host)).toContain("reviewer");
-      host.querySelector<HTMLButtonElement>('button.pp-remove[title="Remove reviewer"]')!.click();
+      document.querySelector<HTMLButtonElement>('button.pp-remove[title="Remove reviewer"]')!.click();
       await tick();
       expect(readPageProperty("Notes", "reviewer")).toBeNull();
       expect(readPageProperty("Notes", "status")).toBe("draft");
@@ -117,12 +117,12 @@ describe("properties panel — arbitrary keys (GH #164)", () => {
   it("refuses an add-row key the property reader could not find again", async () => {
     loadPage("Notes", null);
     openPageProps("Notes", 20, 20);
-    const { host, dispose } = mount(() => <PageProps />);
+    const { dispose } = mount(() => <PageProps />);
     try {
       await tick();
-      const commit = () => host.querySelector<HTMLButtonElement>("button.pp-add-commit")!;
+      const commit = () => document.querySelector<HTMLButtonElement>("button.pp-add-commit")!;
       for (const bad of ["a b", "a::b", "#tag", "id", "tine.view", ""]) {
-        typeInto(host.querySelector<HTMLInputElement>("input.pp-add-key")!, bad);
+        typeInto(document.querySelector<HTMLInputElement>("input.pp-add-key")!, bad);
         await tick();
         expect(commit().disabled, bad).toBe(true);
       }
@@ -142,7 +142,7 @@ describe("properties panel — arbitrary keys (GH #164)", () => {
       // Page presets are page-level keys and would write to the wrong subject.
       expect(fieldLabels(host)).not.toContain("Aliases");
       expect(fieldLabels(host)).not.toContain("id");
-      const input = Array.from(host.querySelectorAll<HTMLInputElement>("input.pp-input"))
+      const input = Array.from(document.querySelectorAll<HTMLInputElement>("input.pp-input"))
         .find((el) => !el.classList.contains("pp-add-key") && !el.classList.contains("pp-add-value"))!;
       typeInto(input, "martina");
       input.dispatchEvent(new FocusEvent("blur", { bubbles: true }));
@@ -163,13 +163,13 @@ describe("properties panel — arbitrary keys (GH #164)", () => {
       await tick();
       openPageProps("Notes", 20, 20);
       await tick();
-      expect(host.querySelectorAll(".page-props-panel").length).toBe(1);
+      expect(document.querySelectorAll(".page-props-panel").length).toBe(1);
       expect(fieldLabels(host)).toContain("Aliases");
       openBlockProps("body-1", 20, 20);
       await tick();
-      expect(host.querySelectorAll(".page-props-panel").length).toBe(1);
+      expect(document.querySelectorAll(".page-props-panel").length).toBe(1);
       expect(fieldLabels(host)).not.toContain("Aliases");
-      host.querySelector<HTMLButtonElement>("button.pp-done")!.click();
+      document.querySelector<HTMLButtonElement>("button.pp-done")!.click();
     } finally {
       dispose();
     }
@@ -186,7 +186,7 @@ describe("properties panel — arbitrary keys (GH #164)", () => {
     try {
       await tick();
       expect(fieldLabels(host)).toContain("status");
-      const status = Array.from(host.querySelectorAll<HTMLElement>(".pp-field"))
+      const status = Array.from(document.querySelectorAll<HTMLElement>(".pp-field"))
         .find((f) => f.querySelector(".pp-label")?.textContent === "status")!
         .querySelector<HTMLInputElement>("input.pp-input")!;
       expect(status.value).toBe("draft");
@@ -214,12 +214,12 @@ describe("properties panel — arbitrary keys (GH #164)", () => {
   it("offers no property editing on a read-only page", async () => {
     loadPage("Readonly", "status:: draft", "body", true);
     openPageProps("Readonly", 20, 20);
-    const { host, dispose } = mount(() => <PageProps />);
+    const { dispose } = mount(() => <PageProps />);
     try {
       await tick();
-      expect(host.querySelector(".page-props-panel")).not.toBeNull();
-      expect(host.querySelectorAll("input.pp-input").length).toBe(0);
-      expect(host.querySelector("button.pp-add-commit")).toBeNull();
+      expect(document.querySelector(".page-props-panel")).not.toBeNull();
+      expect(document.querySelectorAll("input.pp-input").length).toBe(0);
+      expect(document.querySelector("button.pp-add-commit")).toBeNull();
     } finally {
       dispose();
     }

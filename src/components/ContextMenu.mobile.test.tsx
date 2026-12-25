@@ -17,11 +17,11 @@ it("keeps Find in page reachable from the page header on a touch-first device", 
   const dispose = render(() => <ContextMenu />, root);
   try {
     openPageContextMenu(10, 10, "P", "page", true);
-    const find = root.querySelector<HTMLButtonElement>('[data-page-action-id="find-in-page"]');
+    const find = document.querySelector<HTMLButtonElement>('[data-page-action-id="find-in-page"]');
     expect(find).not.toBeNull();
     find!.click();
     expect(inPageFindOpen()).toBe(true);
     openPageContextMenu(10, 10, "P", "page", false);
-    expect(root.querySelector('[data-page-action-id="find-in-page"]')).toBeNull();
+    expect(document.querySelector('[data-page-action-id="find-in-page"]')).toBeNull();
   } finally { dispose(); }
 });

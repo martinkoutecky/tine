@@ -11,11 +11,10 @@ import { readLatestOr, readOr } from "../../interface";
 import { dbg } from "../../debug";
 import { pushToast } from "../../toasts";
 import { closeShareDialog, openQueryExportThen, openQuickShare, type ShareTarget } from "../../shareState";
-import { registerModalLayer } from "../../actions";
+import { FloatingBox } from "../../actions/FloatingBox";
 import type { QueryPublicationRequest } from "../../types";
 import { QueryBuilder, type BuilderSession } from "../../query/ui";
 import { QueryLivePreview } from "../../query/ui";
-import { trapTab } from "../../actions";
 import { queryWorkspaceDsl } from "../../query";
 import { QUICK_SHARE_OFF } from "../../quickShare/commands";
 import { pendingRecordId, shareGistId } from "../../quickShare/definitions";
@@ -179,18 +178,9 @@ function Dialog(props: { target: ShareTarget }): JSX.Element {
     openQueryExportThen({ ...base, includeComments: includeComments() ?? reviewed()?.includeComments ?? true, includeQueryText: includeQueryText() }, saveDefinition);
   };
 
-  // ---- shell: transient layer, focus trap ----
-  let dialog!: HTMLDivElement;
-  let overlay!: HTMLDivElement;
-  onMount(() => {
-    onCleanup(registerModalLayer({ id: LAYER_ID, root: () => overlay ?? null, dismiss: () => { closeShareDialog(); return true; } }));
-    queueMicrotask(() => dialog?.focus());
-  });
-
   return (
-    <div class="modal-overlay" ref={overlay} onClick={closeShareDialog}>
-      <div ref={dialog} class="settings-modal share-dialog" role="dialog" aria-modal="true" aria-labelledby="share-dialog-title"
-        tabIndex={-1} onClick={(event) => event.stopPropagation()} onKeyDown={(event) => trapTab(event, dialog)}>
+      <FloatingBox id={LAYER_ID} at="centre" veilClass="modal-overlay" class="settings-modal share-dialog" role="dialog"
+        attrs={{ "aria-labelledby": "share-dialog-title" }} dismiss={closeShareDialog}>
         <div class="settings-pane">
           <div class="settings-pane-head">
             <span id="share-dialog-title">{t("share-dialog-title")}</span>
@@ -224,7 +214,6 @@ function Dialog(props: { target: ShareTarget }): JSX.Element {
                   paneDialect={queryWorkspaceDsl(queryMacro() ?? "").dialect === "macro_tql" ? "tql" : "og"}
                   sheetAlwaysOpen
                   previewContext={previewContext}
-                  parentTransientId={LAYER_ID}
                 />
                 <Show when={buildError()}><div role="alert" class="query-export-refused">{buildError()}</div></Show>
                 <QueryLivePreview
@@ -292,7 +281,6 @@ function Dialog(props: { target: ShareTarget }): JSX.Element {
             cancel={<button type="button" class="export-btn-secondary" onClick={closeShareDialog}>{t("share-dialog-cancel")}</button>}
             primary={<button type="button" class="export-btn-primary share-export" disabled={!canExport()} onClick={exportNow}>{where() === "link" ? linkAction() : t("share-dialog-export")}</button>} />
         </div>
-      </div>
-    </div>
+      </FloatingBox>
   );
 }

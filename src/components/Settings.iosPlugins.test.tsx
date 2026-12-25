@@ -26,10 +26,10 @@ describe("Settings iOS plugin boundary (ADR 0052)", () => {
     await tick();
     await tick();
 
-    const tabs = [...root.querySelectorAll(".settings-nav-item")].map((item) => item.textContent);
+    const tabs = [...document.querySelectorAll(".settings-nav-item")].map((item) => item.textContent);
     expect(tabs).not.toContain("Plugins");
-    expect(root.textContent).not.toContain("Install a local package");
-    expect(root.textContent).toContain("Theme");
+    expect(document.body.textContent).not.toContain("Install a local package");
+    expect(document.body.textContent).toContain("Theme");
     dispose();
   });
 
@@ -40,16 +40,16 @@ describe("Settings iOS plugin boundary (ADR 0052)", () => {
     openSettings("journals");
     await tick();
     await tick();
-    root.querySelector<HTMLElement>(".settings-advanced-toggle")?.click();
+    document.querySelector<HTMLElement>(".settings-advanced-toggle")?.click();
     await tick();
     expect(root.querySelector('[data-setting-id="settings-ui-quick-capture-enter-key"]')).toBeNull();
     expect(root.querySelector('[data-setting-id="settings-capture-ready"]')).toBeNull();
-    const search = root.querySelector<HTMLInputElement>(".settings-search-input")!;
+    const search = document.querySelector<HTMLInputElement>(".settings-search-input")!;
     for (const title of ["Keep Quick Capture ready", "Quick-capture: Enter key"]) {
       search.value = title;
       search.dispatchEvent(new InputEvent("input", { bubbles: true }));
       await tick();
-      expect([...root.querySelectorAll(".settings-search-result")].map((row) => row.textContent)
+      expect([...document.querySelectorAll(".settings-search-result")].map((row) => row.textContent)
         .filter((text) => text?.includes(title))).toEqual([]);
     }
     dispose();

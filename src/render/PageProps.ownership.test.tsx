@@ -34,7 +34,7 @@ it("does not write a page property from an old graph panel into a colliding page
   document.body.appendChild(host);
   const dispose = render(() => <PageProps />, host);
   openPageProps("P", 100, 100);
-  const alias = host.querySelector<HTMLInputElement>('.pp-input[placeholder="comma, separated"]')!;
+  const alias = document.querySelector<HTMLInputElement>('.pp-input[placeholder="comma, separated"]')!;
   alias.value = "Old alias";
   alias.dispatchEvent(new Event("input", { bubbles: true }));
   resetStore();
@@ -54,12 +54,12 @@ describe.each(["page", "block"] as const)("a %s's value typed during a graph-wid
     const dispose = render(() => <PageProps />, host);
     if (kind === "page") openPageProps("P", 100, 100);
     else openBlockProps("a", 100, 100);
-    const field = (label: string) => [...host.querySelectorAll(".pp-field")].find((el) => el.querySelector(".pp-label")?.textContent === label)!;
+    const field = (label: string) => [...document.querySelectorAll(".pp-field")].find((el) => el.querySelector(".pp-label")?.textContent === label)!;
     return {
       dispose, input: (label: string) => field(label).querySelector<HTMLInputElement>("input")!, field,
-      add: (part: "key" | "value") => host.querySelector<HTMLInputElement>(`.pp-add-${part}`)!,
-      click: (selector: string) => host.querySelector<HTMLElement>(selector)!.click(),
-      shown: () => host.querySelector(".page-props-panel") !== null,
+      add: (part: "key" | "value") => document.querySelector<HTMLInputElement>(`.pp-add-${part}`)!,
+      click: (selector: string) => document.querySelector<HTMLElement>(selector)!.click(),
+      shown: () => document.querySelector(".page-props-panel") !== null,
       read: (key: string) => kind === "page" ? readPageProperty("P", key) : blockProperty("a", key),
       set: (key: string, value: string | null) => kind === "page" ? setPageProperty("P", key, value) : setBlockProperty("a", key, value),
     };
@@ -299,7 +299,7 @@ it("a checkbox refused during a graph-wide rename or restore shows what is saved
   const dispose = render(() => <PageProps />, host);
   openPageProps("P", 100, 100);
   freeze();
-  const box = host.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+  const box = document.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
   box.click();
   expect(box.checked).toBe(false);
   thaw();
@@ -317,7 +317,7 @@ it("keeps a typed value while the page is held, and writes it once the page is f
   document.body.appendChild(host);
   const dispose = render(() => <PageProps />, host);
   openPageProps("P", 100, 100);
-  const alias = () => host.querySelector<HTMLInputElement>('.pp-input[placeholder="comma, separated"]');
+  const alias = () => document.querySelector<HTMLInputElement>('.pp-input[placeholder="comma, separated"]');
   const field = alias()!;
   field.value = "Typed alias";
   field.dispatchEvent(new Event("input", { bubbles: true }));

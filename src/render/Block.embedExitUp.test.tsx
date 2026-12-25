@@ -90,7 +90,7 @@ describe("Up arrow at the top of an embedded block (GH #415)", () => {
       await vi.waitFor(() => expect(editingId()).toBe("target-child"));
       openCommandPalette();
       await vi.waitFor(() => expect(document.activeElement?.classList.contains("switcher-input")).toBe(true));
-      const command = [...root.querySelectorAll<HTMLElement>(".switcher-row")].find(el => el.textContent?.includes("Select embedding block"));
+      const command = [...document.querySelectorAll<HTMLElement>(".switcher-row")].find(el => el.textContent?.includes("Select embedding block"));
       expect(command).toBeDefined();
       command!.dispatchEvent(new MouseEvent("mousedown", { button: 0, bubbles: true, cancelable: true }));
       await vi.waitFor(() => expect(selectedIds()).toEqual(["host"]));

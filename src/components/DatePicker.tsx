@@ -1,9 +1,11 @@
-import { registerTransientLayer, ctrlArrowAlias } from "../actions";
+import { ctrlArrowAlias } from "../actions";
+import { FloatingBox } from "../actions/FloatingBox";
+import { useOwnerWindow } from "../windowRealm";
 import { imeOwnsKey } from "../base/shortcutKey";
 import { t } from "../i18n";
 import { DialogActions } from "./DialogActions";
 import { stepMonth } from "./primitives";
-import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, type JSX } from "solid-js";
+import { For, Show, createMemo, createSignal, onMount, type JSX } from "solid-js";
 import { datePicker, closeDatePicker, firstDayOfWeek, type DatePickerTarget } from "../ui";
 import { setSchedule } from "../document";
 import {
@@ -15,7 +17,6 @@ import { captureBinding, bindingCurrent, refuseStaleWrite } from "../binding";
 import { parseRepeater, type RepMode } from "../text";
 import { journalClock, journalTitle, localCalendarDate } from "../journal";
 import { keepCaretThroughRewrite } from "../editor";
-import { isHTMLElementNode, newResizeObserver, useOwnerWindow } from "../windowRealm";
 const MONTHS = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December",
@@ -50,26 +51,10 @@ function propDateSelection(bid: string, field: FieldId): { y: number; m: number;
 function Picker(props: NonNullable<ReturnType<typeof datePicker>>): JSX.Element {
   let root: HTMLDivElement | undefined;
   const binding = captureBinding();
-  const ownerWindow = useOwnerWindow();
-  const focused = ownerWindow.document.activeElement;
-  const opener = isHTMLElementNode(focused) ? focused : null;
-  const close = () => {
-    closeDatePicker();
-    queueMicrotask(() => {
-      if (bindingCurrent(binding) && !datePicker() && opener?.isConnected) opener.focus();
-    });
-  };
+  const close = closeDatePicker;
+  const asked = useOwnerWindow().document.activeElement; // before the box takes the focus
   // I-20: writes and focus restoration belong to the opening graph.
   const bound = () => bindingCurrent(binding) && datePicker() !== null || (refuseStaleWrite("The date"), false);
-  createEffect(() => {
-    const unregister = registerTransientLayer({
-      id: "date-picker",
-      root: () => root ?? null,
-      trigger: () => bindingCurrent(binding) ? opener : null,
-      dismiss: () => { close(); return true; },
-    });
-    onCleanup(unregister);
-  });
   const today = journalClock.now();
   const scheduleSel = props.plan?.initial;
   const sel = scheduleSel ?? (isScheduleTarget(props.which) || "insertJournal" in props.which ? null : propDateSelection(props.blockId, props.which.field));
@@ -133,10 +118,10 @@ function Picker(props: NonNullable<ReturnType<typeof datePicker>>): JSX.Element 
     const picked = fieldDate(y, m, d);
     if (isScheduleTarget(props.which)) {
       const which = props.which;
-      // The opener's textarea is re-assigned by this write; keep its caret on the
+      // The textarea it was asked from is re-assigned by this write; keep its caret on the
       // text it was on (a block without a title gets the date after an empty first
       // line, and the next character goes into that title line).
-      const editor = opener?.tagName === "TEXTAREA" ? opener as HTMLTextAreaElement : undefined;
+      const editor = asked?.tagName === "TEXTAREA" ? asked as HTMLTextAreaElement : undefined;
       keepCaretThroughRewrite(editor, true, () => setSchedule(bid, which, { y, m, d }, repeater(), time()));
       return true;
     }
@@ -160,40 +145,14 @@ function Picker(props: NonNullable<ReturnType<typeof datePicker>>): JSX.Element 
   const isSel = (d: number) => chosen().y === view().y && chosen().m === view().m && chosen().d === d;
   const label = () => isScheduleTarget(props.which) ? t("date-target-label", { target: props.which }) : "insertJournal" in props.which ? t("date-target-label", { target: "journal" }) : fieldLabel(props.which.field);
 
-  // Keep the popup on-screen. Reactive to the window size so it stays visible
-  // even when the host window resizes after the picker opens — the quick-capture
-  // window grows to make room for the picker, and this repositions it into view.
-  const [winW, setWinW] = createSignal(ownerWindow ? ownerWindow.innerWidth : 1280);
-  const [winH, setWinH] = createSignal(ownerWindow ? ownerWindow.innerHeight : 800);
-  // Keep the popup on-screen: clamp its left edge so the full width (see
-  // `.date-picker` = 284px in app.css, +margin) fits before the right window edge.
-  const left = () => Math.max(4, Math.min(props.x, winW() - 300));
-  const [height, setHeight] = createSignal(300);
-  const top = () => Math.max(4, Math.min(props.y, winH() - height() - 4));
-  onMount(() => {
-    queueMicrotask(focusDay);
-    const measure = () => setHeight(root?.getBoundingClientRect().height || 300);
-    const observer = root ? newResizeObserver(root, measure) : null;
-    if (root) observer?.observe(root);
-    measure();
-    const onResize = () => {
-      setWinW(ownerWindow.innerWidth);
-      setWinH(ownerWindow.innerHeight);
-    };
-    ownerWindow.addEventListener("resize", onResize);
-    onCleanup(() => {
-      observer?.disconnect();
-      ownerWindow.removeEventListener("resize", onResize);
-    });
-  });
+  onMount(() => queueMicrotask(focusDay)); // an editor just opened may still be taking the focus
 
   return (
-    <div class="dp-overlay" onClick={leave} onContextMenu={(e) => { e.preventDefault(); leave(); }}>
-      <div ref={root} class="date-picker" style={{ left: `${left()}px`, top: `${top()}px` }} onClick={(e) => e.stopPropagation()}
-        role="dialog" aria-label={t("date-date-picker-choose-date", { value1: label() })}
+      <FloatingBox id="date-picker" at={{ x: props.x, y: props.y }} tight="lift" veilClass="dp-overlay" class="date-picker" role="dialog"
+        label={t("date-date-picker-choose-date", { value1: label() })} box={(el) => { root = el; }}
+        dismiss={(reason) => { if (reason === "explicit") leave(); else close(); }}
         onKeyDown={(e) => {
           if (imeOwnsKey(e)) return;
-          if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); return; }
           if (e.key === "Enter" && !(e.target as HTMLElement).matches("button:not(.dp-cell), select")) {
             e.preventDefault(); e.stopPropagation();
             if ((e.target as HTMLElement).matches(".dp-cell")) setChosen({ ...cursor() });
@@ -308,7 +267,6 @@ function Picker(props: NonNullable<ReturnType<typeof datePicker>>): JSX.Element 
               {t("date-date-picker-clear")}</button>
           </Show>}
           primary={<button class="dp-btn" onClick={commitDraft}>{t("date-date-picker-done")}</button>} />
-      </div>
-    </div>
+      </FloatingBox>
   );
 }

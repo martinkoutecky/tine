@@ -224,3 +224,20 @@ fn a_replacement_during_the_publication_read_keeps_the_text() {
         );
     }
 }
+
+/// On NTFS and on a WSL folder: another program's version, written in place or
+/// put there as a new file while the saved page is read back, leaves the save
+/// undone and becomes a conflict.
+#[test]
+#[ignore = "F-M3S-1: requires TINE_STORAGE_ACCEPT_ROOT on the volume under acceptance"]
+fn a_version_landing_in_the_read_back_keeps_the_text() {
+    use production_read_back_tests::{assert_undone_and_a_conflict, deliveries, Way};
+    for (way, when) in deliveries() {
+        on_volume("a_version_landing_in_the_read_back_keeps_the_text", |f| {
+            if way == Way::NewFile && !replaces_an_open_file(f.root.path()) {
+                return f;
+            }
+            assert_undone_and_a_conflict(f, way, when, "theirs")
+        });
+    }
+}

@@ -10,7 +10,7 @@ it("GH #926: the toolbar menu opens toolbar customization", () => {
   const host = document.body.appendChild(document.createElement("div"));
   dispose = render(() => <App />, host);
   host.querySelector<HTMLButtonElement>("[data-topbar-overflow-trigger]")!.click();
-  const customize = [...host.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
+  const customize = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
     .find(button => button.textContent === "Customize toolbar…");
   expect(customize, "the toolbar must offer the approved customization route").toBeDefined();
   customize!.click();

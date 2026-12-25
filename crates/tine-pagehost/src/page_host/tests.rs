@@ -1378,6 +1378,7 @@ fn host_and_oracle_stay_private_one_path_starts_a_host_and_runtime_has_no_filesy
                 || file == "production.rs"
                 || file == "production_dates.rs"
                 || file == "production_drafts.rs"
+                || file == "production_read_back.rs"
                 || test_only.contains(file),
             "page_host/{file} is runtime code the scan misses"
         );
@@ -1434,7 +1435,10 @@ fn host_and_oracle_stay_private_one_path_starts_a_host_and_runtime_has_no_filesy
             }
         }
     }
-    let adapter = include_str!("production.rs");
+    let adapter = concat!(
+        include_str!("production.rs"),
+        include_str!("production_read_back.rs")
+    );
     assert!(include_str!("mod.rs").contains("\nmod production;"));
     for line in adapter
         .lines()

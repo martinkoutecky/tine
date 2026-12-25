@@ -83,13 +83,13 @@ it("shows a sanitized TLS diagnostic and allows another test", async () => {
 
 it("hides the HTTPS diagnostic when the native build does not offer it", async () => {
   api.list.mockImplementation(async () => listing({ connectionTestAvailable: false }));
-  const root = await mount();
-  expect(root.textContent).not.toContain("Test connection to GitHub");
+  await mount();
+  expect(document.body.textContent).not.toContain("Test connection to GitHub");
 });
 
 it("lists this device's shares with the actions each state allows", async () => {
   const root = await mount();
-  expect(root.textContent).toContain("Connected to GitHub as @octo.");
+  expect(document.body.textContent).toContain("Connected to GitHub as @octo.");
   const live = share(root, "s1"), pending = share(root, "s2"), theirs = share(root, "s3");
   expect(live.textContent).toContain("Project");
   expect(live.textContent).toContain("3 pages");
@@ -194,7 +194,7 @@ it("Settings shows the Sharing tab only where quick share is on", async () => {
     const done = render(() => <Suspense><Settings /></Suspense>, root);
     openSettings();
     await settle();
-    const tabs = [...root.querySelectorAll(".settings-nav-item")].map((item) => item.textContent);
+    const tabs = [...document.querySelectorAll(".settings-nav-item")].map((item) => item.textContent);
     expect(tabs.includes("Sharing"), `enabled=${enabled}`).toBe(enabled);
     done(); closeSettings(); document.body.innerHTML = "";
   }
@@ -204,7 +204,7 @@ it("Settings shows the Sharing tab only where quick share is on", async () => {
 // forgotten here leaves that listing too. A share GitHub no longer has keeps it until Forget, like its key.
 it("Delete, Forget and a found share's Delete remove the share's tine.share:: property from the graph", async () => {
   const root = await mount();
-  expect(root.textContent).toContain("The Exports page lists what you shared.");
+  expect(document.body.textContent).toContain("The Exports page lists what you shared.");
   share(root, "s1").querySelector<HTMLButtonElement>(".quick-share-row-delete")!.click();
   await settle();
   expect(api.unlist.mock.calls.map(([gist]) => gist)).toEqual(["g1"]);

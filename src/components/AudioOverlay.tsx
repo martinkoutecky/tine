@@ -11,11 +11,11 @@ import { audioPlayer, setAudioPlayer } from "../ui";
 import { backend, isTauri, readOr } from "../interface";
 import { graphOwner, latestOwner, readOwned } from "../owned";
 import { acquireMediaBlobFallback, type MediaBlobLease } from "../mediaBlobFallback";
-import { registerTransientLayer } from "../actions";
+import { FloatingBox } from "../actions/FloatingBox";
 import { reportUiFailure } from "../uiFailure";
 import { localTarget, mediaSource } from "../names";
 import { mime_from_path } from "../interface/wasm/lsdoc_wasm";
-import { queryAllWindows, requestFrame, useOwnerWindow, viewportOf } from "../windowRealm";
+import { requestFrame, useOwnerWindow, viewportOf } from "../windowRealm";
 import { createGraphResource } from "../graphResource";
 
 function fmtTime(t: number): string {
@@ -137,15 +137,6 @@ export function AudioOverlay(): JSX.Element {
     releaseBlobFallback();
     setAudioPlayer(null);
   };
-  createEffect(() => {
-    if (!audioPlayer()) return;
-    const unregister = registerTransientLayer({
-      id: "expanded-audio",
-      root: () => queryAllWindows<HTMLElement>(".audio-overlay"),
-      dismiss: () => { close(); return true; },
-    });
-    onCleanup(unregister);
-  });
   const togglePlay = () => {
     if (!audioEl) return;
     if (audioEl.paused) void audioEl.play().catch((error) => reportUiFailure("audio-play", error));
@@ -237,8 +228,7 @@ export function AudioOverlay(): JSX.Element {
 
   return (
     <Show when={audioPlayer()}>
-      <div class="audio-overlay" onClick={close}>
-        <div class="audio-panel" onClick={(e) => e.stopPropagation()}>
+        <FloatingBox id="expanded-audio" at="centre" veilClass="audio-overlay" class="audio-panel" role="dialog" label={audioPlayer()!.name} dismiss={close}>
           <div class="audio-head">
             <span class="audio-title mono">{audioPlayer()!.name}</span>
             <button class="audio-close" title={t("audio-overlay-close-esc")} onClick={close}>
@@ -291,8 +281,7 @@ export function AudioOverlay(): JSX.Element {
             onTimeUpdate={(e) => setCur(e.currentTarget.currentTime)}
             onEnded={() => setPlaying(false)}
           />
-        </div>
-      </div>
+        </FloatingBox>
     </Show>
   );
 }

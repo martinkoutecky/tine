@@ -56,7 +56,7 @@ describe("custom URL schemes open in their app after a confirm (GH #503)", () =>
       const open = vi.spyOn(backend(), "openExternal").mockResolvedValue(undefined);
       clickLink(source);
       await flush();
-      const prompt = document.querySelector<HTMLFormElement>('[role="dialog"]')!;
+      const prompt = document.querySelector<HTMLFormElement>('[role="dialog"] form')!;
       expect(prompt.textContent).toContain(`${scheme}:`);
       expect(prompt.textContent).toContain(dest);
       prompt.requestSubmit();
@@ -79,7 +79,7 @@ describe("custom URL schemes open in their app after a confirm (GH #503)", () =>
     vi.spyOn(backend(), "openExternal").mockRejectedValue(new Error("no app handles zotero:"));
     clickLink("[item](zotero://select/items/A)");
     await flush();
-    document.querySelector<HTMLFormElement>('[role="dialog"]')!.requestSubmit();
+    document.querySelector<HTMLFormElement>('[role="dialog"] form')!.requestSubmit();
     await flush();
     expect(toasts().map((toast) => toast.message).join("\n")).toContain("no app handles zotero:");
   });

@@ -167,13 +167,13 @@ it("a held editor survives medium/phone transitions while the preview changes pl
   for (const callback of callbacks) callback([], {} as ResizeObserver);
   await Promise.resolve(); await Promise.resolve();
   expect(popup().classList.contains("comment-bottom-sheet")).toBe(true);
-  expect(popup().style.bottom).toBe("0px"); expect(popup().style.top).toBe("");
+  expect(popup().style.bottom).toBe("0px"); expect(popup().style.top).toBe("auto");
   expect(editorIn(popup()).element).toBe(editor.element);
   Object.defineProperty(pane, "clientWidth", { configurable: true, get: () => 800 });
   for (const callback of callbacks) callback([], {} as ResizeObserver);
   await Promise.resolve(); await Promise.resolve();
   expect(popup().classList.contains("comment-bottom-sheet")).toBe(false);
-  expect(popup().style.top).not.toBe(""); expect(popup().style.bottom).toBe("");
+  expect(popup().style.top).not.toBe(""); expect(popup().style.bottom).toBe("auto");
   expect(editorIn(popup()).element).toBe(editor.element); expect(editor.value()).toBe("Keep editing");
 });
 it("a held phone editor stays above a shrinking visual viewport", async () => {

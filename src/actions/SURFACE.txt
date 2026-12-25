@@ -57,7 +57,6 @@ createOutlineOwner  # why: identifies an outline even while its roots are cold; 
 ctrlArrowAlias  # why: map Ctrl+P/Ctrl+N to Up/Down navigation events across editors and popups; batch-unit-wactions-home
 cycleSelectionTasks
 deleteSelection
-dismissOnOutsidePointer  # why: install capture outside-pointer dismissal on the transient layer owner; batch-unit-wactions-home
 dismissTopTransient  # why: dismiss the topmost active transient overlay layer; batch-unit-wactions-home
 dispatchFocusedEditorCommand  # why: dispatch a command to the focused editor command bridge; batch-unit-wactions-home
 dragId  # why: reactive dragged block id for row highlight; batch-unit-wrender-home
@@ -77,7 +76,6 @@ fileView  # why: file-backed fold view for page, zoom, sidebar and preview rows;
 flashTaskToggle  # why: mark the pressed task controls for animation; batch-crate-wactions-7a
 focusOnMount  # why: focus a mounted form field without unreliable autofocus attribute; batch-unit-wactions-home
 focusPageTrailing  # why: focus or append a trailing block on a page; batch-unit-wrender-home
-focusableElements  # why: list Tab-reachable controls for modal focus traps; batch/step-wrender-components-owners
 focusedEditorCommandBridge  # why: read the active focused editor command bridge signal; batch-unit-wactions-home
 folded  # why: single fold state read for a shown copy; batch-unit-wactions
 followBlockSwipe  # why: attach block swipe listener to a block row; batch-unit-wrender-home
@@ -110,7 +108,6 @@ registerCommands  # why: features register command handlers by id without action
 registerDynamicCommands  # why: features register dynamic palette command sources without actions importing features; batch/unit-finish-19a-lower
 registerFocusedEditorCommandBridge  # why: register the active block editor's mobile command bridge; batch-unit-wactions-home
 registerMenuSection  # why: features register context menu sections by id without actions importing features; batch/unit-finish-19a-lower
-registerModalLayer  # why: register a modal overlay in the transient layer stack; batch-unit-wactions-home
 registerOutlineBlankZone  # why: registers layout as empty space in its outline; batch-crate-wactions-G
 registerQueryResultFold  # why: register a query result fold view with collapseCommandSurface; batch-unit-wactions-home
 registerQueryResultList  # why: register a query result list with collapseCommandSurface; batch-unit-wactions-home
@@ -149,7 +146,6 @@ takeTextPress  # why: routes rendered text presses to edit or their nested surfa
 textFieldOf  # why: the text field owning a target, for window keys, context menus, paste and typing diagnostics; batch-crate-wactions-K
 topSelected
 topTransientLayer  # why: read the topmost transient overlay layer in a window; batch-unit-wactions-home
-trapTab  # why: keep Tab and Shift+Tab inside a modal focus trap; batch/step-wrender-components-owners
 writeClipboardAssetFile  # why: copy an asset file to the OS clipboard and clear the private slot; batch-unit-wactions-home
 writeClipboardImage  # why: copy PNG bytes to the OS clipboard and clear the private slot; batch-unit-wactions-home
 writeClipboardText  # why: write plain text to the OS clipboard and clear the private slot; batch-unit-wactions-home

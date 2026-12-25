@@ -73,7 +73,7 @@ describe("D-20261030-EMB block embed: one bullet, owned by the host", () => {
     const { root, dispose, macro } = mount("block");
     try {
       rightClick(await bullet(root, "source"));
-      const item = [...root.querySelectorAll<HTMLElement>(".ctx-item")].find(el => el.textContent?.trim() === action);
+      const item = [...document.querySelectorAll<HTMLElement>(".ctx-item")].find(el => el.textContent?.trim() === action);
       expect(item, action).toBeDefined();
       item!.click();
       if (action === "Copy block") {
@@ -120,7 +120,7 @@ describe("GH #726 page embed bullet ownership", () => {
     try {
       await bullet(root, "source");
       rightClick(await bullet(root, "host"));
-      const item = [...root.querySelectorAll<HTMLElement>(".ctx-item")].find(el => el.textContent?.trim() === action);
+      const item = [...document.querySelectorAll<HTMLElement>(".ctx-item")].find(el => el.textContent?.trim() === action);
       expect(item).toBeDefined();
       item!.click();
       if (action === "Copy block") {
@@ -140,7 +140,7 @@ describe("GH #726 page embed bullet ownership", () => {
     try {
       rightClick(await bullet(root, "source"));
       expect(contextMenu()).toMatchObject({ kind: "block", blockId: "source" });
-      const item = [...root.querySelectorAll<HTMLElement>(".ctx-item")].find(el => el.textContent?.trim() === action);
+      const item = [...document.querySelectorAll<HTMLElement>(".ctx-item")].find(el => el.textContent?.trim() === action);
       expect(item, action).toBeDefined();
       item!.click();
       if (action === "Copy block") {

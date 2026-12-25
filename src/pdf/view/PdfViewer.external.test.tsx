@@ -60,7 +60,7 @@ it("outside PDFs read only their explicit source, search and zoom without graph 
     await vi.waitFor(() => expect(host.querySelector(".pdf-viewer")?.getAttribute("data-pdf-ready")).toBe("true"));
     expect(read).toHaveBeenCalledOnce();
     expect(pdfHighlightSessionCount()).toBe(count);
-    expect(host.textContent).toContain("read-only");
+    expect(document.body.textContent).toContain("read-only");
     expect(host.querySelector(".pdf-notes-btn")).toBeNull();
     expect(host.querySelector('[title^="Area highlight"]')).toBeNull();
     const buttons = [...host.querySelectorAll<HTMLButtonElement>("button")];
@@ -76,7 +76,7 @@ it("outside PDFs read only their explicit source, search and zoom without graph 
     page.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, button: 0 }));
     expect(host.querySelector(".pdf-area-band, .pdf-color-menu")).toBeNull();
     buttons.find(button => button.getAttribute("aria-label") === "More settings")!.click();
-    const settings = host.querySelector(".pdf-settings-menu")!;
+    const settings = document.querySelector(".pdf-settings-menu")!;
     expect(settings.textContent).toContain("read-only");
     expect(settings.textContent).not.toContain("Area highlight");
     expect(settings.textContent).not.toContain("Notes");
@@ -109,7 +109,7 @@ it("a keyed viewer consumes its link source once; a restored view cannot read ag
   dispose();
   dispose = render(() => <KeyedPdfViewer route={() => route} owner={() => owner} />, host);
   try {
-    await vi.waitFor(() => expect(host.textContent).toContain("Open the original PDF link again"));
+    await vi.waitFor(() => expect(document.body.textContent).toContain("Open the original PDF link again"));
     expect(read).toHaveBeenCalledOnce();
   } finally { dispose(); }
 });

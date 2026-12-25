@@ -10,7 +10,7 @@ import { cm6EmptyCaret } from "./cm6EmptyCaret";
 import { cm6CodeHighlight, refreshCodeHighlight } from "./cm6CodeHighlight";
 import { SHEET_CELL_HIDE, blockDirAttr, codeFences, codeSourceCaret, calcSource, commentEditorHide, evalCalc, effectiveHeadingLevel } from "../text";
 import { commitBlockEditorExit, editorCommit } from "./commitExit";
-import { editorWindowFocus } from "./windowFocus";
+import { LENT_FOCUS, editorWindowFocus } from "./windowFocus";
 import { glyphsShown, inPageFindPreservesEditorBlur, openContextMenu } from "../ui";
 import { concealedSpans, glyphDecorations, glyphRevealChanges, type PreviewSpan } from "./cm6Preview";
 import { GlyphWidget, PreviewWidget } from "./cm6PreviewWidget";
@@ -391,7 +391,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
             // its focus restoration. Palette actions still need embed context.
             const leave = () => {
               if (!current() || !intentIsCurrent() || editingId() !== props.id) return;
-              if (assets.holdsBlur() || isBlockMoving() || (event.relatedTarget as HTMLElement | null)?.closest?.(".date-picker")
+              if (assets.holdsBlur() || isBlockMoving() || (event.relatedTarget as HTMLElement | null)?.closest?.(LENT_FOCUS)
                 || inPageFindPreservesEditorBlur()
                 || embedExit && (event.relatedTarget as HTMLElement | null)?.closest?.(".switcher")
                 || !documentHasFocus(v.contentDOM)) {

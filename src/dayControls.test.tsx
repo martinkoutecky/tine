@@ -190,8 +190,8 @@ it.each([
   try {
     host.querySelector<HTMLButtonElement>('button[title="Go to date"]')!.click();
     const target = shift
-      ? [...host.querySelectorAll<HTMLButtonElement>(".dp-cell")].find((b) => b.textContent === "9")!
-      : host.querySelector<HTMLButtonElement>(".dp-today")!;
+      ? [...document.querySelectorAll<HTMLButtonElement>(".dp-cell")].find((b) => b.textContent === "9")!
+      : document.querySelector<HTMLButtonElement>(".dp-today")!;
     target.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: shift }));
     await (shift ? sidebarDay() : dayRoute());
   } finally { dispose(); }
@@ -268,7 +268,7 @@ it.each([
     await runGlobalCommand("go/today");
     await dayRoute();
     await vi.waitFor(() => expect(loadedPage("Nov 9th, 2026")).toBeDefined());
-    await vi.waitFor(() => expect(host.textContent).not.toContain("Loading"));
+    await vi.waitFor(() => expect(document.body.textContent).not.toContain("Loading"));
     let roots = loadedPage("Nov 9th, 2026")!.roots;
     if (!roots.length) { host.querySelector<HTMLElement>(".add-block, .page-trailing, .new-block-target")?.click(); roots = loadedPage("Nov 9th, 2026")!.roots; }
     expect(roots.length).toBeGreaterThan(0);

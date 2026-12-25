@@ -37,9 +37,9 @@ async function open(root: HTMLElement, id: string, which: string) {
   (root.querySelector(`[data-block-id="${id}"] .date-chip.${which}`) as HTMLElement).click();
   expect(datePicker()?.blockId).toBe(id);
   expect(datePicker()?.which).toBe(which);
-  (root.querySelector('[data-day="20"]') as HTMLButtonElement).click();
+  (document.querySelector('[data-day="20"]') as HTMLButtonElement).click();
 }
-function done(root: HTMLElement) { [...root.querySelectorAll<HTMLButtonElement>('.dp-btn')].find(b => b.textContent === 'Done')!.click(); }
+function done(root: HTMLElement) { [...document.querySelectorAll<HTMLButtonElement>('.dp-btn')].find(b => b.textContent === 'Done')!.click(); }
 
 it.each(['scheduled', 'deadline'])('nested query descendant %s refuses replacement', async which => {
   await fixture(true);

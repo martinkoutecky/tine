@@ -18,12 +18,12 @@ const execution = (names: string[]): QueryExecution => ({
 });
 
 function typeIntoSwitcher(root: HTMLElement, text: string) {
-  const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
+  const input = document.querySelector<HTMLInputElement>(".switcher-input")!;
   input.value = text;
   input.dispatchEvent(new InputEvent("input", { bubbles: true }));
 }
 
-const rows = (root: HTMLElement) => [...root.querySelectorAll(".switcher-row:not(.block-result) .switcher-name")]
+const rows = (root: HTMLElement) => [...document.querySelectorAll(".switcher-row:not(.block-result) .switcher-name")]
   .map((node) => node.textContent?.trim());
 
 // The graph is not warm until its first complete view exists. A reply the open

@@ -91,9 +91,9 @@ describe("unsaved-changes recovery (GH #540)", () => {
     document.body.appendChild(root);
     const dispose = render(() => <UnsavedRecovery />, root);
     try {
-      await vi.waitFor(() => expect(root.querySelector("h3")?.textContent).toBe("P — Not saved"));
-      expect(root.querySelector("pre")?.textContent).toBe("- typed draft\n\t- child");
-      const button = (label: string) => [...root.querySelectorAll("button")].find((b) => b.textContent === label)!;
+      await vi.waitFor(() => expect(document.querySelector("h3")?.textContent).toBe("P — Not saved"));
+      expect(document.querySelector("pre")?.textContent).toBe("- typed draft\n\t- child");
+      const button = (label: string) => [...document.querySelectorAll("button")].find((b) => b.textContent === label)!;
       button("Copy draft").click();
       await flush();
       expect(write).toHaveBeenCalledWith("- typed draft\n\t- child");
@@ -101,12 +101,12 @@ describe("unsaved-changes recovery (GH #540)", () => {
       expect((await readUnsavedReport()).entries.map((d) => [d.name, d.state])).toEqual([["P", "Not saved"]]);
 
       button("Retry saving").click();
-      await vi.waitFor(() => expect(root.textContent).toContain("Some changes still need attention"));
+      await vi.waitFor(() => expect(document.body.textContent).toContain("Some changes still need attention"));
       expect((await readUnsavedReport()).entries.map((d) => d.name)).toEqual(["P"]);
 
       failing = false;
       button("Retry saving").click();
-      await vi.waitFor(() => expect(root.textContent).toContain("All pending changes saved"));
+      await vi.waitFor(() => expect(document.body.textContent).toContain("All pending changes saved"));
       expect((await readUnsavedReport()).entries).toEqual([]);
       expect(reviewToasts()).toEqual([]);
     } finally {
@@ -123,11 +123,11 @@ describe("unsaved-changes recovery (GH #540)", () => {
     const dispose = render(() => <UnsavedRecovery />, root);
     try {
       await vi.waitFor(() => expect(answer).toBeDefined());
-      expect(root.textContent).toContain("Loading…");
-      expect(root.textContent).not.toContain("No pending page drafts");
+      expect(document.body.textContent).toContain("Loading…");
+      expect(document.body.textContent).not.toContain("No pending page drafts");
       answer([{ key: PATH, path: PATH, recovered: false, conflict: false, failing: true }]);
-      await vi.waitFor(() => expect(root.querySelector("h3")?.textContent).toBe("P — Not saved"));
-      expect(root.textContent).not.toContain("Loading…");
+      await vi.waitFor(() => expect(document.querySelector("h3")?.textContent).toBe("P — Not saved"));
+      expect(document.body.textContent).not.toContain("Loading…");
     } finally {
       dispose();
     }
@@ -201,9 +201,9 @@ describe("unsaved-changes recovery (GH #540)", () => {
     document.body.appendChild(root);
     const dispose = render(() => <UnsavedRecovery />, root);
     try {
-      await vi.waitFor(() => expect(root.querySelector('[role="alert"]')?.textContent).toContain("couldn't reach the save host"));
-      expect(root.textContent).toContain("Open pages in this window");
-      expect(root.querySelector("pre")?.textContent).toBe("- typed draft\n\t- child");
+      await vi.waitFor(() => expect(document.querySelector('[role="alert"]')?.textContent).toContain("couldn't reach the save host"));
+      expect(document.body.textContent).toContain("Open pages in this window");
+      expect(document.querySelector("pre")?.textContent).toBe("- typed draft\n\t- child");
     } finally {
       dispose();
     }

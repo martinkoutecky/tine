@@ -1,4 +1,4 @@
-import { writeClipboardText, dismissOnOutsidePointer, registerTransientLayer } from "../../actions";
+import { writeClipboardText, registerTransientLayer } from "../../actions";
 import { shortcutKey } from "../../base/shortcutKey";
 import { msg } from "../../i18n";
 import { createEffect, createMemo, createSignal, createUniqueId, on, onCleanup, onMount, untrack, type JSX } from "solid-js";
@@ -84,18 +84,10 @@ export function PdfViewer(props: {
   const instanceStem = `pdf-viewer-${createUniqueId()}`;
   const findLayerId = `${instanceStem}-find`;
   const surfaceLayerId = `${instanceStem}-surface`;
-  const highlightMenuLayerId = `${instanceStem}-highlight-menu`;
-  const settingsLayerId = `${instanceStem}-settings`;
-  const outlineLayerId = `${instanceStem}-outline`;
   let viewerRootEl: HTMLDivElement | undefined;
   let scrollRef!: HTMLDivElement;
   let findTriggerEl: HTMLButtonElement | undefined;
   let findRootEl: HTMLDivElement | undefined;
-  let highlightMenuRootEl: HTMLDivElement | undefined;
-  let settingsTriggerEl: HTMLButtonElement | undefined;
-  let settingsRootEl: HTMLDivElement | undefined;
-  let outlineTriggerEl: HTMLButtonElement | undefined;
-  let outlineRootEl: HTMLDivElement | undefined;
   const pageEls: Record<number, HTMLDivElement> = {};
   const textLayers: Record<number, HTMLDivElement> = {};
   const hlLayers: Record<number, HTMLDivElement> = {};
@@ -1744,65 +1736,6 @@ export function PdfViewer(props: {
     });
     onCleanup(unregister);
   });
-  createEffect(() => {
-    if (!settingsOpen()) return;
-    const unregister = registerTransientLayer({
-      id: settingsLayerId,
-      parentId: props.onClose ? surfaceLayerId : "pdf-pane",
-      root: () => settingsRootEl ?? null,
-      trigger: () => settingsTriggerEl ?? null,
-      dismiss: () => {
-        setSettingsOpen(false);
-        return true;
-      },
-    });
-    onCleanup(unregister);
-  });
-  dismissOnOutsidePointer({
-    open: settingsOpen,
-    inside: () => [settingsRootEl, settingsTriggerEl],
-    dismiss: () => setSettingsOpen(false),
-  });
-  createEffect(() => {
-    if (!outlineOpen()) return;
-    const unregister = registerTransientLayer({
-      id: outlineLayerId,
-      parentId: props.onClose ? surfaceLayerId : "pdf-pane",
-      root: () => outlineRootEl ?? null,
-      trigger: () => outlineTriggerEl ?? null,
-      dismiss: () => {
-        setOutlineOpen(false);
-        return true;
-      },
-    });
-    onCleanup(unregister);
-  });
-  dismissOnOutsidePointer({
-    open: outlineOpen,
-    inside: () => [outlineRootEl, outlineTriggerEl],
-    dismiss: () => setOutlineOpen(false),
-  });
-  createEffect(() => {
-    if (!menu()) return;
-    const unregister = registerTransientLayer({
-      id: highlightMenuLayerId,
-      parentId: props.onClose ? surfaceLayerId : "pdf-pane",
-      root: () => highlightMenuRootEl ?? null,
-      dismiss: () => {
-        closeHighlightMenu();
-        return true;
-      },
-    });
-    onCleanup(unregister);
-  });
-  dismissOnOutsidePointer({
-    open: () => menu() != null,
-    inside: () => [highlightMenuRootEl],
-    // Only a PENDING area selection is abandoned by pressing elsewhere; a menu
-    // over an existing highlight stays until it is dismissed deliberately.
-    dismiss: () => { if (pendingArea) closeHighlightMenu(); },
-  });
-
   unregisterPdfParticipant = registerPdfParticipant(owner, {
     flush: highlightState.flush,
     cancel: cancelOwnedWork,
@@ -1815,7 +1748,7 @@ export function PdfViewer(props: {
     outlineItems, expandedOutlineIds, findQuery, findCount, findCur,
     findTruncated, loadError, menu, setPageField, setScale, setAreaMode,
     setOutlineOpen, setSettingsOpen, scrollToPage, commitPageField, openFind,
-    closeFind, zoomBy, fitWidthScale, fitHeightScale, closeSafely,
+    closeFind, closeHighlightMenu, zoomBy, fitWidthScale, fitHeightScale, closeSafely,
     keepMineHighlights, useDiskHighlights, discardMineHighlights,
     retryHighlightCleanup, chooseTheme, toggleOutlineItem, activateOutlineItem,
     scheduleFind, nextMatch, onAreaDown, onMouseUp, onTouchSelectionEnd,
@@ -1825,13 +1758,8 @@ export function PdfViewer(props: {
     setPageInputFocused: (focused: boolean) => { pageInputFocused = focused; },
     setViewerRootEl: (el: HTMLDivElement) => { viewerRootEl = el; },
     setFindTriggerEl: (el: HTMLButtonElement) => { findTriggerEl = el; },
-    setSettingsTriggerEl: (el: HTMLButtonElement) => { settingsTriggerEl = el; },
-    setOutlineTriggerEl: (el: HTMLButtonElement) => { outlineTriggerEl = el; },
-    setSettingsRootEl: (el: HTMLDivElement) => { settingsRootEl = el; },
-    setOutlineRootEl: (el: HTMLDivElement) => { outlineRootEl = el; },
     setFindRootEl: (el: HTMLDivElement) => { findRootEl = el; },
     setFindInputEl: findController.setInput,
     setScrollRef: (el: HTMLDivElement) => { scrollRef = el; },
-    setHighlightMenuRootEl: (el: HTMLDivElement) => { highlightMenuRootEl = el; },
   }} />;
 }

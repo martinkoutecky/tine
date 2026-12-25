@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { flushChangeKeys } from "../changeKeys";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
@@ -202,7 +203,10 @@ describe("GH #735: hover popup size and delay match Logseq", () => {
       expect(popup()).toBeNull();
     } finally { dispose(); }
   });
-  it.each([[2160, 1080], [2000, 1000], [1400, 700], [1100, 600], [900, 600], [500, 484]])("caps at max(600px, half the window) in a %ipx-tall window (D-20261021-FA3)", async (innerHeight, cap) => {
+  it("asks for at most max(600px, half the window)", () => {
+    expect(readFileSync("src/styles/app.css", "utf8")).toMatch(/\n\.peek-popup \{[^}]*max-height: max\(600px, 50vh\);/);
+  });
+  it.each([[2160, 2148], [1100, 1088], [500, 488]])("gets no more than a %ipx-tall window holds", async (innerHeight, cap) => {
     const old = window.innerHeight;
     Object.defineProperty(window, "innerHeight", { configurable: true, value: innerHeight });
     const { link, dispose } = await arm("see [[Probe]]");
@@ -225,8 +229,10 @@ describe("GH #735: hover popup size and delay match Logseq", () => {
     Object.defineProperty(window, "innerHeight", { configurable: true, value: 1100 });
     const { link, dispose } = await arm("see [[Probe]]");
     link.getBoundingClientRect = () => ({ top: 1000, bottom: 1020, left: 100, right: 160, width: 60, height: 20, x: 100, y: 1000, toJSON() {} }) as DOMRect;
-    let height = 0;
-    const heightSpy = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(() => height);
+    let height = 120;
+    const heightSpy = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      return new DOMRect(0, 0, 600, this.classList.contains("peek-popup") ? height : 0);
+    });
     try {
       enter(link);
       await advance(OPEN_MS);
@@ -239,7 +245,7 @@ describe("GH #735: hover popup size and delay match Logseq", () => {
       // is reserved, so later growth extends upward and never moves the popup
       // onto the link or shrinks it to the first measured height.
       expect(parseFloat(popup()!.style.bottom)).toBe(1100 - 1000 + 6);
-      expect(parseFloat(popup()!.style.maxHeight)).toBe(600);
+      expect(parseFloat(popup()!.style.maxHeight)).toBe(988);
       expect(popup()!.style.cssText).toBe(before);
     } finally {
       heightSpy.mockRestore();
@@ -257,7 +263,7 @@ describe("GH #735: hover popup size and delay match Logseq", () => {
       enter(link);
       await advance(OPEN_MS);
       expect(await waitFor(() => !!popup())).toBe(true);
-      expect(parseFloat(popup()!.style.maxHeight)).toBe(384);
+      expect(parseFloat(popup()!.style.maxHeight)).toBe(388);
     } finally { dispose(); Object.defineProperty(window, "innerHeight", { configurable: true, value: old }); }
   });
 });

@@ -10,7 +10,6 @@ export { PeekPopup } from "./PeekPopup";
 export { PropertyKey, visiblePageProperties } from "./PropertyKey";
 export { RefBlocks } from "./RefBlocks";
 export { detectMacro, Rendered } from "./Rendered";
-export { floatingPosition } from "./popoverFit";
 export { drawingOf } from "./pressedPlace";
 export { locateRenderedSelection, renderedSelectionRoot, RENDERED_BLOCK_ATTR, type LocatedRenderedSelection } from "./renderedSelection";
 export { emojiRuns, selectionText } from "./emoji";

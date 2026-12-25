@@ -236,14 +236,14 @@ describe("GH #161 P1D1-B exact trigger focus restoration", () => {
     try {
       openSettings("editor");
       await tick();
-      const advanced = host.querySelector<HTMLButtonElement>(".settings-advanced-toggle")!;
+      const advanced = document.querySelector<HTMLButtonElement>(".settings-advanced-toggle")!;
       advanced.click();
       await tick();
 
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
       await tick();
       if (document.activeElement !== advanced) throw new Error(marker);
-      expect(host.querySelector(".settings-modal")).not.toBeNull();
+      expect(document.querySelector(".settings-modal")).not.toBeNull();
       expect(advanced.getAttribute("aria-expanded")).toBe("false");
     } finally {
       uninstall();

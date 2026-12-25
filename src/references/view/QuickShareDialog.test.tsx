@@ -58,12 +58,12 @@ async function open() {
   await settle();
   return root;
 }
-const button = (root: HTMLElement, cls: string) => root.querySelector<HTMLButtonElement>(`.${cls}`);
-const text = (root: HTMLElement) => root.textContent ?? "";
+const button = (root: HTMLElement, cls: string) => document.querySelector<HTMLButtonElement>(`.${cls}`);
+const text = (root: HTMLElement) => document.body.textContent ?? "";
 
 it("refreshes the one-use preview when Include comments changes, before upload", async () => {
-  const root = await open();
-  const box = [...root.querySelectorAll("label")].find(label => label.textContent?.includes("Include comments"))!.querySelector("input")!;
+  await open();
+  const box = [...document.querySelectorAll("label")].find(label => label.textContent?.includes("Include comments"))!.querySelector("input")!;
   expect(box.checked).toBe(true);
   const first = await api.prepare.mock.results[0].value;
   box.click();
@@ -177,8 +177,8 @@ it("keeps the dialog open with the cause on a failure, and needs a fresh preview
   const root = await open();
   button(root, "quick-share-create")!.click();
   await settle();
-  expect(root.querySelector(".quick-share-dialog")).toBeTruthy();
-  expect(root.querySelector("[role=alert]")!.textContent).toContain("Tine could not reach GitHub, so nothing was sent.");
+  expect(document.querySelector(".quick-share-dialog")).toBeTruthy();
+  expect(document.querySelector("[role=alert]")!.textContent).toContain("Tine could not reach GitHub, so nothing was sent.");
   expect(button(root, "quick-share-create")!.disabled, "the consumed payload is not uploaded again").toBe(true);
   button(root, "quick-share-refresh")!.click();
   await settle();
@@ -202,7 +202,7 @@ it("maps each failure to a sentence naming its cause", async () => {
     const root = await open();
     button(root, "quick-share-create")!.click();
     await settle();
-    expect(root.querySelector("[role=alert]")?.textContent, JSON.stringify(failure)).toContain(sentence);
+    expect(document.querySelector("[role=alert]")?.textContent, JSON.stringify(failure)).toContain(sentence);
     dispose!(); dispose = undefined; closeQuickShare(); document.body.innerHTML = "";
   }
 });
@@ -213,7 +213,7 @@ it("an upload that may have finished offers Check, and a found share offers Copy
   const root = await open();
   button(root, "quick-share-create")!.click();
   await settle();
-  expect(root.querySelector("[role=alert]")!.textContent).toBe("The upload may have finished. Check");
+  expect(document.querySelector("[role=alert]")!.textContent).toBe("The upload may have finished. Check");
   expect(button(root, "quick-share-create"), "no second upload of a maybe-uploaded share").toBeNull();
   button(root, "quick-share-check")!.click();
   await settle();
@@ -245,7 +245,7 @@ it("first use connects GitHub: shows the code and opens github.com/login/device,
   expect(text(root)).toContain("No GitHub account? On GitHub's sign-up page choose Continue with Google.");
   button(root, "quick-share-connect-start")!.click();
   await vi.advanceTimersByTimeAsync(0);
-  expect(root.querySelector(".quick-share-code")!.textContent).toBe("WDJB-MJHT");
+  expect(document.querySelector(".quick-share-code")!.textContent).toBe("WDJB-MJHT");
   expect(api.open).toHaveBeenCalledWith("https://github.com/login/device");
   await vi.advanceTimersByTimeAsync(QUICK_SHARE_STATUS_POLL_MS);
   expect(text(root)).toContain("Waiting for you to approve Tine on GitHub");
@@ -308,7 +308,7 @@ it("a revoked token sends the user back to Connect GitHub", async () => {
 it("in a build without quick share it says so and prepares nothing", async () => {
   api.list.mockRejectedValue({ kind: "disabled" });
   const root = await open();
-  expect(root.querySelector("[role=alert]")!.textContent).toBe("Quick share is not available in this build yet.");
+  expect(document.querySelector("[role=alert]")!.textContent).toBe("Quick share is not available in this build yet.");
   expect(api.prepare).not.toHaveBeenCalled();
   expect(button(root, "quick-share-connect-start")).toBeNull();
 });
@@ -358,7 +358,7 @@ it("a share found by Check finishes its marker from its record's gist; a failed 
   button(root, "quick-share-check")!.click();
   await settle();
   expect(finish).toHaveBeenCalledWith("Rec0rd-id_0123456789x1", "octo/g9", expect.any(Function), ["Exports"]);
-  expect(root.querySelector("[role=alert]")!.textContent).toContain("The share was created, but recording it in the graph failed: couldn't write tine.share:: octo/g9 on Exports");
+  expect(document.querySelector("[role=alert]")!.textContent).toContain("The share was created, but recording it in the graph failed: couldn't write tine.share:: octo/g9 on Exports");
   expect(button(root, "quick-share-copy"), "the share itself stays usable").toBeTruthy();
 });
 
@@ -380,7 +380,7 @@ it("a definite failure removes the marker; a marker that could not be saved uplo
   button(root, "quick-share-create")!.click();
   await settle();
   expect(api.create, "no upload without the marker").toHaveBeenCalledTimes(1);
-  expect(root.querySelector("[role=alert]")!.textContent).toBe("Tine could not mark the query block before the upload, so nothing was sent: couldn't save Notes");
+  expect(document.querySelector("[role=alert]")!.textContent).toBe("Tine could not mark the query block before the upload, so nothing was sent: couldn't save Notes");
   expect(button(root, "quick-share-create")!.disabled, "the preview stays for another try").toBe(false);
 });
 
