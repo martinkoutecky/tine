@@ -9,8 +9,9 @@ import { bindingOwner, advanceRevision, currentRevision, serializeDurable } from
 
 export const [graphMeta, setGraphMeta] = createSignal<GraphMeta | null>(null);
 
-/** What a record outside the graph calls the open graph. It stays when the folder moves. A published graph has only its root. */
-export const graphKey = (): string | undefined => graphMeta()?.key ?? graphMeta()?.root;
+/** What a record outside the graph calls the open graph. It stays when the folder moves. A published graph has only its root. A path
+ *  is not one, so what takes a graph's key takes no path. */
+export const graphKey = () => (graphMeta()?.key ?? graphMeta()?.root) as string & { readonly ofGraph: never } | undefined;
 
 /** The graph config in effect, reactive on `graphMeta`: the open graph's meta over `tine-config`'s defaults, and the
  *  defaults alone before a graph's meta arrives. One spread per meta publication; a read is a field read. */

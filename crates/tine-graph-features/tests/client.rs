@@ -241,7 +241,7 @@ fn guide_file_name(title: &str, separator: &str) -> String {
 }
 
 /// Every file of a freshly seeded Guide graph, expected from the canonical
-/// template bytes only.
+/// template bytes only. Its `logseq/tine-graph-id` is random: `assert_new_graph_is` checks it.
 fn expected_demo_tree() -> std::collections::BTreeMap<String, Vec<u8>> {
     let mut tree = std::collections::BTreeMap::new();
     tree.insert(
@@ -259,6 +259,21 @@ fn expected_demo_tree() -> std::collections::BTreeMap<String, Vec<u8>> {
         );
     }
     tree
+}
+
+/// A graph that Tine creates is `expected` and an id of its own, from the start.
+fn assert_new_graph_is(
+    root: &std::path::Path,
+    expected: &std::collections::BTreeMap<String, Vec<u8>>,
+) -> String {
+    let probe = tine_store::link_identity::LinkProbe::Identity;
+    let id = Store::read_link_identity_at(root, probe).identity.unwrap();
+    let id = id.expect("a new graph has its id");
+    let mut expected = expected.clone();
+    let file = "logseq/tine-graph-id".to_string();
+    expected.insert(file, format!("{id}\n").into_bytes());
+    assert_tree_is(root, &expected);
+    id
 }
 
 fn assert_tree_is(root: &std::path::Path, expected: &std::collections::BTreeMap<String, Vec<u8>>) {
@@ -298,18 +313,18 @@ fn guide_creation_writes_the_bundled_templates_and_chooses_a_folder() {
     fs::remove_dir(empty.join("assets")).unwrap();
     let empty_root = guide::create_demo_graph(&empty, "notes").unwrap();
     assert_eq!(empty_root, empty.join("notes"));
-    assert_tree_is(&empty_root, &tree);
+    assert_new_graph_is(&empty_root, &tree);
 
     let (parent, _) = fixture("demo-parent");
     fs::write(parent.join("keep"), b"keep").unwrap();
     let first =
         guide::create_demo_graph(&parent, &Store::suggest_graph_name(&parent).unwrap()).unwrap();
     assert_eq!(first, parent.join("notes"));
-    assert_tree_is(&first, &tree);
+    let first_id = assert_new_graph_is(&first, &tree);
     let second =
         guide::create_demo_graph(&parent, &Store::suggest_graph_name(&parent).unwrap()).unwrap();
     assert_eq!(second, parent.join("notes-2"));
-    assert_tree_is(&second, &tree);
+    assert_ne!(assert_new_graph_is(&second, &tree), first_id);
     assert_eq!(fs::read(parent.join("keep")).unwrap(), b"keep");
 
     let file = parent.join("file");

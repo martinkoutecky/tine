@@ -11,7 +11,7 @@ it("I-12: crossing notices use the graph record, never the device boolean; imita
   expect(set).toContain("set_crossing_notice_at(&dir, &slot.key, value)");
   expect(set).toContain("slot_for_context(&state)?");
   const filePrefs = JSON.parse(readFileSync("src/prefs/settingsFile.json", "utf8")) as Record<string, unknown>;
-  expect(filePrefs.queryCrossingNoticeDismissed).toBe(false);
+  expect(filePrefs.queryCrossingNoticeDismissed).toEqual({ graph: false });
   const macro = readFileSync("src/query/QueryMacro.tsx", "utf8");
   expect(macro).toContain("crossingNoticePrimed === graphEpoch()");
   expect(macro).toContain("revisionOwner(crossingNoticePreference, revision, graphOwner())");

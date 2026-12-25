@@ -73,27 +73,28 @@ fn remove_skeleton(dir: &Path) -> io::Result<()> {
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub(crate) struct Orphan {
     pub(crate) id: String,
-    pub(crate) old_root: Option<String>,
+    /// The folder that is gone; or the open graph's own, for texts kept under its name.
+    pub(crate) old_root: String,
     /// It has the open graph's id: that graph itself, before its folder moved.
     pub(crate) same_graph: bool,
 }
 
-/// The graphs of `settings` with the id of the open graph `graph` whose folder is
-/// gone, and the folders under `drafts-v2` that hold texts of a graph nobody finds.
+/// The graphs of `settings` with the id of the open graph `graph`, in `folder`, whose own
+/// folder is gone; and what is under `drafts-v2` that may be offered there
+/// ([`register::offered`]).
 pub(crate) fn find_orphans(
     data: &Path,
     settings: &serde_json::Value,
     graph: &GraphKey,
-    link_id: Option<&str>,
+    folder: &Folder,
 ) -> Vec<Orphan> {
-    let same = register::entries(settings, None).filter(|entry| {
-        link_id.is_some() && entry.id.as_deref() == link_id && entry.key() != *graph
-    });
+    let same = register::entries(settings)
+        .filter(|entry| entry.id.is_some() && entry.id == folder.id && entry.key() != *graph);
     let mut found: Vec<_> = same
         .filter(|entry| entry.is_gone())
         .map(|entry| Orphan {
             id: entry.key().id(),
-            old_root: Some(entry.called()),
+            old_root: entry.called(),
             same_graph: true,
         })
         .collect();
@@ -110,11 +111,11 @@ pub(crate) fn find_orphans(
         {
             continue;
         }
-        let owner = register::entries(settings, None).find(|graph| graph.key().id() == id);
-        if owner.as_ref().is_none_or(|graph| graph.is_gone()) {
+        let here = folder.place.as_str();
+        if let Some(owner) = register::offered(settings, [here; 2], |key| key.id() == id) {
             found.push(Orphan {
                 id,
-                old_root: owner.map(|graph| graph.called()),
+                old_root: owner.called(),
                 same_graph: false,
             });
         }
@@ -136,20 +137,14 @@ fn valid_graph_id(id: &str) -> bool {
 
 const HELD: &str = "draft-recovery-owner-held";
 
-/// The owner lock of the graph with the id `id`, last in the folder `place`. An
-/// unknown folder still has its original FNV owner key in the graph id.
-/// Validation prevents a caller supplying a path or arbitrary lock.
+/// The owner lock of a graph last in the folder `place`.
 pub(crate) fn orphan_owner_lock(
-    id: &str,
-    place: Option<&Path>,
+    place: &Path,
 ) -> Result<Option<tine_owner::lock::OwnerLock>, String> {
-    if !valid_graph_id(id) {
-        return Err("invalid draft namespace".into());
-    }
     #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
     {
         let paths = tine_owner::namespace::Namespace::resolve()
-            .and_then(|ns| place.map_or_else(|| ns.graph_id(id), |place| ns.graph(place)))
+            .and_then(|ns| ns.graph(place))
             .map_err(|e| e.to_string())?;
         tine_owner::lock::OwnerLock::try_take(&paths.lock, "draft-adoption")
             .map_err(|e| e.to_string())?
@@ -165,9 +160,9 @@ pub(crate) fn orphan_owner_lock(
 
 /// A graph whose folder was renamed from `was` can still be open there, and two
 /// page hosts must not drive its unsaved texts. `held`: in this process.
-pub(crate) fn refuse_if_open_at(graph: &GraphKey, was: &Path, held: bool) -> Result<(), String> {
+pub(crate) fn refuse_if_open_at(was: &Path, held: bool) -> Result<(), String> {
     // A lock that cannot be asked for never refuses an open.
-    let lock = orphan_owner_lock(&graph.id(), Some(was));
+    let lock = orphan_owner_lock(was);
     if !held && lock.err().as_deref() != Some(HELD) {
         return Ok(());
     }
@@ -260,14 +255,9 @@ pub(crate) async fn orphan_drafts(
     let slot = crate::state::slot_for_context(&state)?;
     let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
     crate::state::off_ui(move || {
-        let settings = crate::settings::read_settings_value(&app).unwrap_or_default();
-        let link_id = Folder::read(&slot.root_key).id.ok().flatten();
-        Ok(find_orphans(
-            &data,
-            &settings,
-            &slot.key,
-            link_id.as_deref(),
-        ))
+        let settings = crate::settings::read_register(&app)?;
+        let folder = Folder::read(&slot.root_key);
+        Ok(find_orphans(&data, &settings, &slot.key, &folder))
     })
     .await
 }
@@ -290,20 +280,23 @@ pub(crate) async fn recover_orphan_drafts(
         let state = app.state::<crate::state::AppState>();
         let _load = state.graph_load.lock().unwrap();
         with_current_recovery_lease(&slot, || {
-            let settings = crate::settings::read_settings_value(&app).unwrap_or_default();
+            let settings = crate::settings::read_register(&app)?;
             let folder = Folder::read(&slot.root_key);
-            let link_id = folder.id.clone().ok().flatten();
-            let found = find_orphans(&data, &settings, &slot.key, link_id.as_deref())
+            let found = find_orphans(&data, &settings, &slot.key, &folder)
                 .into_iter()
                 .find(|orphan| orphan.id == id)
                 .ok_or("draft-recovery-no-longer-available")?;
-            let old = orphan_owner_lock(&id, found.old_root.as_deref().map(Path::new))?;
+            // This process has the lock of the open graph's own folder.
+            let old = match found.old_root == folder.place {
+                true => None,
+                false => orphan_owner_lock(Path::new(&found.old_root))?,
+            };
             if !found.same_graph {
                 return crate::backup::restore_hosted(&slot.host, consumed_last_id, || {
                     recover_namespace(&data, &id, &slot, &state.graphs.read().unwrap())
                 });
             }
-            let known = register::entries(&settings, None).find(|graph| graph.key().id() == id);
+            let known = register::entries(&settings).find(|graph| graph.key().id() == id);
             let known = known
                 .map(|entry| entry.key())
                 .ok_or("draft-recovery-no-longer-available")?;
@@ -314,7 +307,7 @@ pub(crate) async fn recover_orphan_drafts(
                 }
                 refuse_unsaved(&data, &slot.key)?;
                 crate::settings::update_settings(&app, |json| {
-                    crate::settings::arrive(json, &known, &folder)
+                    crate::settings::arrive_as(json, &known, &folder)
                 })
             })?;
             drop(old);
@@ -455,7 +448,7 @@ mod tests {
             data.path(),
             &Value::Null,
             &first_key(Path::new("/current")),
-            None
+            &Folder::read(Path::new("/current"))
         )
         .is_empty());
     }
@@ -515,8 +508,10 @@ mod tests {
         let namespace = tine_owner::namespace::Namespace::at(data.path().join("owners")).unwrap();
         let old = Path::new("/old/notes");
         let host = namespace.graph(old).unwrap();
-        let adoption = namespace.graph_id(&first_key(old).id()).unwrap();
-        assert_eq!(host.lock, adoption.lock);
+        // By the graph's id, which names its texts; and by the folder, as an adoption does.
+        let lock = host.lock.file_stem().unwrap().to_str().unwrap();
+        assert!(first_key(old).id().ends_with(&format!("-{lock}")));
+        let adoption = namespace.graph(old).unwrap();
         let first = tine_owner::lock::OwnerLock::try_take(&host.lock, "app")
             .unwrap()
             .unwrap();
@@ -556,7 +551,7 @@ mod tests {
     fn open(settings: &mut Value, folder: &Path) -> GraphKey {
         let folder = Folder::read(folder);
         let (key, _) = folder.graph(settings);
-        crate::settings::arrive(settings, &key, &folder);
+        crate::settings::arrive(settings, &folder, &folder);
         key
     }
 
@@ -582,12 +577,13 @@ mod tests {
         let place = old.display().to_string();
         let settings = serde_json::json!({ "known_graphs": [{ "path": place }] });
         let new = first_key(Path::new("/new"));
-        let found = || find_orphans(data.path(), &settings, &new, None);
+        let folder = Folder::read(Path::new("/new"));
+        let found = || find_orphans(data.path(), &settings, &new, &folder);
         assert!(found().is_empty());
         fs::rename(&old, graph.path().join("moved")).unwrap();
         let orphan = Orphan {
             id: key.id(),
-            old_root: Some(place.clone()),
+            old_root: place.clone(),
             same_graph: false,
         };
         assert_eq!(found(), vec![orphan.clone()]);
@@ -616,8 +612,10 @@ mod tests {
         assert_eq!(open(&mut settings, &new), key, "the rename is followed");
         assert!(!old.exists());
         let theirs = open(&mut settings, &other);
-        assert!(find_orphans(data.path(), &settings, &theirs, None).is_empty());
-        assert!(find_orphans(data.path(), &settings, &theirs, Some(ID)).is_empty());
+        let mut folder = Folder::read(&other);
+        assert!(find_orphans(data.path(), &settings, &theirs, &folder).is_empty());
+        folder.id = Some(ID.into());
+        assert!(find_orphans(data.path(), &settings, &theirs, &folder).is_empty());
     }
 
     /// Only the id agrees and the old place is gone: the notice offers the graph,
@@ -635,13 +633,13 @@ mod tests {
         let copy = open(&mut settings, &new);
         assert_ne!(copy, key);
         let offers = |settings: &Value, graph: &GraphKey| {
-            find_orphans(data.path(), settings, graph, Some(ID))
+            find_orphans(data.path(), settings, graph, &Folder::read(&new))
         };
         assert!(offers(&settings, &copy).is_empty(), "the original is there");
         fs::rename(base.join("drive"), base.join("unplugged")).unwrap();
         let offer = Orphan {
             id: key.id(),
-            old_root: Some(old.display().to_string()),
+            old_root: old.display().to_string(),
             same_graph: true,
         };
         assert_eq!(offers(&settings, &copy), vec![offer.clone()]);
@@ -656,7 +654,7 @@ mod tests {
         assert_eq!(open(&mut declined, &new), copy);
         fs::rename(base.join("drive"), base.join("unplugged")).unwrap();
 
-        crate::settings::arrive(&mut settings, &key, &Folder::read(&new));
+        crate::settings::arrive_as(&mut settings, &key, &Folder::read(&new));
         assert_eq!(open(&mut settings, &new), key);
         assert!(offers(&settings, &key).is_empty());
     }

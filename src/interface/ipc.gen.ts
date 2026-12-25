@@ -76,7 +76,11 @@ kind: PageKind,
  */
 block_id: string, };
 export type BackupFailed = { bindingGeneration: number, failure: string, };
-export type BackupInfo = { id: string, stamp: string, files: number, status: "ok" | "damaged" | "unsupported", old_root?: string, };
+export type BackupInfo = { id: string, stamp: string, files: number, status: "ok" | "damaged" | "unsupported", old_root?: string, 
+/**
+ * Of another graph, which the user took off the list of graphs.
+ */
+deletable: boolean, };
 export type BareHead = "task" | "priority";
 export type BlockChanged = { block_path: Array<number>, changed: Changed, };
 export type BlockDto = { 
@@ -1152,7 +1156,11 @@ path: string,
  * window then sends its text as stale input, D-b, S5).
  */
 baselineEntry: boolean, };
-export type Orphan = { id: string, old_root: string | null, 
+export type Orphan = { id: string, 
+/**
+ * The folder that is gone; or the open graph's own, for texts kept under its name.
+ */
+old_root: string, 
 /**
  * It has the open graph's id: that graph itself, before its folder moved.
  */

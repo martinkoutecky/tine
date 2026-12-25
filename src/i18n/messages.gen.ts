@@ -2608,7 +2608,6 @@ export interface MessageArgs {
   "root-moved-draft-error": {};
   "root-moved-notice": {};
   "root-recovery-current-unsaved": {};
-  "root-recovery-earlier-location": {};
   "root-recovery-failed": { "error": string | number };
   "root-recovery-lock-unavailable": {};
   "root-recovery-moved-durability-unwitnessed": {};

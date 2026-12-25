@@ -229,6 +229,14 @@ pub(crate) fn your_name() -> String {
         .unwrap_or_else(|| pref.default().to_owned())
 }
 
+/// The device settings that say which graph is which. Settings that cannot be read are
+/// an error, never empty ones: a graph would lose its name, or be taken for abandoned.
+pub(crate) fn read_register(app: &tauri::AppHandle) -> Result<serde_json::Value, String> {
+    let path = settings_path(app).ok_or("no app-data dir")?;
+    let read = read_settings_at(&path).map_err(|error| error.to_string())?;
+    Ok(read.unwrap_or_default())
+}
+
 /// The device-settings JSON, if it can be read and parsed.
 pub(crate) fn read_settings_value(app: &tauri::AppHandle) -> Option<serde_json::Value> {
     settings_path(app).and_then(|path| read_settings_value_at(&path))
@@ -244,30 +252,26 @@ fn graph_display_name(path: &str) -> String {
 }
 
 fn parse_known_graphs(json: &serde_json::Value) -> Vec<KnownGraph> {
-    json.get("known_graphs")
-        .cloned()
-        .and_then(|value| serde_json::from_value(value).ok())
-        .unwrap_or_default()
+    let graphs = json["known_graphs"].as_array().into_iter().flatten();
+    graphs
+        .filter_map(|graph| serde::Deserialize::deserialize(graph).ok())
+        .collect()
 }
 
 fn remember_graph_json(json: &mut serde_json::Value, path: &str) {
-    let mut graphs = parse_known_graphs(json);
-    graphs.retain(|graph| graph.path != path);
-    graphs.insert(
-        0,
-        KnownGraph {
-            path: path.to_string(),
-            name: graph_display_name(path),
-        },
-    );
-    json["known_graphs"] = serde_json::to_value(graphs).unwrap_or_default();
+    forget_graph_json(json, path);
+    let graph = serde_json::json!({ "path": path, "name": graph_display_name(path) });
+    match json["known_graphs"].as_array_mut() {
+        Some(graphs) => graphs.insert(0, graph),
+        None => json["known_graphs"] = serde_json::json!([graph]),
+    }
     json["last_graph_path"] = serde_json::Value::String(path.to_string());
 }
 
 fn forget_graph_json(json: &mut serde_json::Value, path: &str) {
-    let mut graphs = parse_known_graphs(json);
-    graphs.retain(|graph| graph.path != path);
-    json["known_graphs"] = serde_json::to_value(graphs).unwrap_or_default();
+    if let Some(graphs) = json["known_graphs"].as_array_mut() {
+        graphs.retain(|graph| graph["path"] != path);
+    }
 }
 
 fn external_assets_approvals(
@@ -309,21 +313,29 @@ pub(crate) fn remember_external_assets_approval(
     let assets = assets_root.display().to_string();
     update_settings(app, |json| {
         let (graph, _) = folder.graph(json);
-        remember_external_assets_approval_json(json, graph.as_str(), &assets)
+        remember_external_assets_approval_json(json, &graph, &assets)
     })
 }
 
-fn remember_external_assets_approval_json(json: &mut serde_json::Value, graph: &str, assets: &str) {
+fn remember_external_assets_approval_json(
+    json: &mut serde_json::Value,
+    graph: &GraphKey,
+    assets: &str,
+) {
     let mut approvals = external_assets_approvals(json);
-    approvals.insert(
-        graph.to_string(),
-        serde_json::Value::String(assets.to_string()),
-    );
+    approvals.insert(graph.as_str().to_owned(), assets.into());
     json["external_assets_approvals"] = serde_json::Value::Object(approvals);
 }
 
-/// The graph `key` is in `folder` from now on, and is the last one used.
-pub(crate) fn arrive(json: &mut serde_json::Value, key: &GraphKey, folder: &Folder) {
+/// The graph in the folder `from` is in `folder` from now on, and is the last one used.
+/// `json` itself says which graph that is, never a key read from settings before.
+pub(crate) fn arrive(json: &mut serde_json::Value, from: &Folder, folder: &Folder) {
+    let (key, _) = from.graph(json);
+    arrive_as(json, &key, folder);
+}
+
+/// [`arrive`], on the user's word that it is the known graph `key`.
+pub(crate) fn arrive_as(json: &mut serde_json::Value, key: &GraphKey, folder: &Folder) {
     if let Some(left) = register::arrive(json, key, folder) {
         forget_graph_json(json, &left);
     }
@@ -353,12 +365,11 @@ fn identified_at(
     })
 }
 
-pub(crate) fn remember_graph(
-    app: &tauri::AppHandle,
-    slot: &crate::state::GraphSlot,
-) -> Result<(), String> {
-    let folder = Folder::read(&slot.root_key);
-    update_settings(app, |json| arrive(json, &slot.key, &folder))
+/// Write down that the graph found in `opened` is open there: the folder as it was when
+/// the open asked whose it is, since an open can give it an id.
+pub(crate) fn remember_graph(app: &tauri::AppHandle, opened: &Folder) -> Result<(), String> {
+    let now = Folder::read(std::path::Path::new(&opened.place));
+    update_settings(app, |json| arrive(json, opened, &now))
 }
 
 #[tine_interface::command]
@@ -378,8 +389,7 @@ pub(crate) fn list_known_graphs(app: tauri::AppHandle) -> Vec<DisplayKnownGraph>
 pub(crate) async fn forget_known_graph(path: String, app: tauri::AppHandle) -> Result<(), String> {
     crate::state::off_ui(move || {
         let folder = Folder::read(std::path::Path::new(&path));
-        let json = read_settings_value(&app).unwrap_or_default();
-        let (graph, _) = folder.graph(&json);
+        let (graph, _) = folder.graph(&read_register(&app)?);
         update_settings(&app, |json| forget_graph_json(json, &path))?;
         crate::spotlight::forget(&app, &path);
         // Best-effort, after the removal itself; never fails it (ADR 0070).
@@ -958,7 +968,10 @@ mod tests {
         let settings = || read_settings_value_at(&settings_path_in(&base)).unwrap();
         let folder = Folder::read(&old);
         let (key, _) = folder.graph(&serde_json::Value::Null);
-        update_settings_at(&settings_path_in(&base), |json| arrive(json, &key, &folder)).unwrap();
+        update_settings_at(&settings_path_in(&base), |json| {
+            arrive(json, &folder, &folder)
+        })
+        .unwrap();
         let id = "11111111-1111-4111-8111-111111111111\n";
         std::fs::write(old.join("logseq/tine-graph-id"), id).unwrap();
         identified_at(&base, &old, &key).unwrap();
@@ -970,7 +983,7 @@ mod tests {
 
         // Once the graph is elsewhere, a late word from its old folder changes nothing.
         update_settings_at(&settings_path_in(&base), |json| {
-            arrive(json, &key, &Folder::read(&new));
+            arrive(json, &Folder::read(&new), &Folder::read(&new));
         })
         .unwrap();
         let before = settings();
@@ -1275,9 +1288,10 @@ mod tests {
     #[test]
     fn external_asset_approvals_are_device_local_and_target_specific() {
         let mut json = serde_json::json!({ "unrelated": true });
-        remember_external_assets_approval_json(&mut json, "/graphs/a", "/media/one");
-        remember_external_assets_approval_json(&mut json, "/graphs/b", "/media/two");
-        remember_external_assets_approval_json(&mut json, "/graphs/a", "/media/retargeted");
+        let [a, b] = ["/graphs/a", "/graphs/b"].map(|p| crate::state::first_key(p.as_ref()));
+        remember_external_assets_approval_json(&mut json, &a, "/media/one");
+        remember_external_assets_approval_json(&mut json, &b, "/media/two");
+        remember_external_assets_approval_json(&mut json, &a, "/media/retargeted");
 
         let approvals = external_assets_approvals(&json);
         assert_eq!(approvals["/graphs/a"], "/media/retargeted");

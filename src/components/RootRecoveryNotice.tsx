@@ -58,7 +58,7 @@ export function RootRecoveryNotice() {
     }
   };
   return <For each={rootRecoveryOffers()}>{(orphan) => <div class="root-recovery-notice" role="status" data-testid="root-recovery-notice">
-    <span>{t(orphan.same_graph ? "root-recovery-same-graph" : "root-recovery-notice",{ location: orphan.old_root ?? t("root-recovery-earlier-location") })}</span>
+    <span>{t(orphan.same_graph ? "root-recovery-same-graph" : "root-recovery-notice",{ location: orphan.old_root })}</span>
     <button class="settings-btn" disabled={busy()} onClick={() => void recover(orphan)}>{t(orphan.same_graph ? "root-recovery-use-here" : "root-recovery-recover")}</button>
     <button class="settings-btn" disabled={busy()} onClick={() => setRootRecoveryOffers((rootRecoveryOffers() ?? []).filter(item => item.id !== orphan.id))}>{t("root-recovery-not-now")}</button>
   </div>}</For>;

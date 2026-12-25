@@ -29,6 +29,10 @@ pub(super) fn at_step(name: &str) {
     }
 }
 
+/// An opened graph has its id, and so has the other one the tests put at its place.
+const ID: &str = "logseq/tine-graph-id";
+const OTHER: &str = "0b0e5d0c-7a0c-4f6e-9d43-5a6f1f6f2b11\n";
+
 struct Fixture {
     _dir: tempfile::TempDir,
     /// The graph, inside the app data as on Android.
@@ -43,7 +47,13 @@ impl Fixture {
         let base = dir.path().canonicalize().unwrap();
         let (data, shared) = (base.join("app"), base.join("Documents"));
         let root = data.join("notes");
-        for folder in ["pages", "journals", "assets/empty", ".git/objects/ab"] {
+        for folder in [
+            "pages",
+            "journals",
+            "logseq",
+            "assets/empty",
+            ".git/objects/ab",
+        ] {
             fs::create_dir_all(root.join(folder)).unwrap();
         }
         fs::create_dir(&shared).unwrap();
@@ -55,6 +65,7 @@ impl Fixture {
             ("assets/none.bin", b""),
             (".git/objects/ab/cd", b"object"),
             (".git/HEAD", b"ref: refs/heads/main\n"),
+            (ID, b"7c9e6679-7425-40de-944b-e07fc1f90ae7\n"),
         ] {
             fs::write(root.join(path), bytes).unwrap();
         }
@@ -112,7 +123,7 @@ impl Fixture {
     /// Where the settings say the graph is.
     fn now(&self) -> PathBuf {
         let settings = self.settings();
-        let mut known = tine_owner::register::entries(&settings, None);
+        let mut known = tine_owner::register::entries(&settings);
         let known = known.find(|graph| graph.key() == self.key());
         known.unwrap().called().into()
     }
@@ -485,7 +496,10 @@ fn what_is_left_of_an_old_copy_stays_in_sight() {
     assert_eq!(f.home(&second).left, left);
     // Another graph at that path: the rest may be all there is of the notes.
     fs::rename(&second, f.shared.join("elsewhere")).unwrap();
-    fs::create_dir_all(second.join("pages")).unwrap();
+    for folder in ["pages", "logseq"] {
+        fs::create_dir_all(second.join(folder)).unwrap();
+    }
+    fs::write(second.join(ID), OTHER).unwrap();
     let (store, left) = (Arc::new(open(&second).unwrap()), left.unwrap());
     let other = GraphSlot::of(store.clone(), second.clone(), f.key_at(&second));
     assert!(delete_old_copy(&f.data, &other, &left).is_err());
@@ -512,10 +526,11 @@ fn another_graph_at_the_new_path_is_not_offered_the_old_notes_for_deletion() {
     move_open_graph(&f.data, &f.slot(), 0, &f.shared, open).unwrap();
     fs::rename(f.target(), f.shared.join("elsewhere")).unwrap();
     // The same names and even the same bytes, as Tine's own new files have.
-    for folder in ["pages", "journals"] {
+    for folder in ["pages", "journals", "logseq"] {
         fs::create_dir_all(f.target().join(folder)).unwrap();
     }
     fs::write(f.target().join("pages/a.md"), "- one\n").unwrap();
+    fs::write(f.target().join(ID), OTHER).unwrap();
     resume(&f.data, &f.target()).unwrap();
     assert_eq!(f.home(&f.target()).old_copy, None);
     f.assert_is_another_graph(&f.target());
@@ -972,4 +987,129 @@ fn a_half_made_copy_stays_while_the_old_folder_cannot_be_read() {
     fs::rename(&away, &f.root).unwrap();
     resume(&f.data, &f.root).unwrap();
     assert!(!copy.exists());
+}
+
+/// A real SIGKILL at some moment of a move. The graph is whole at one end.
+#[test]
+fn a_killed_move_is_at_one_end() {
+    if let Some(base) = std::env::var_os("TINE_TEST_KILLED_MOVE") {
+        let base = PathBuf::from(base);
+        let (from, to, data) = (
+            base.join("notes"),
+            base.join("shared/notes"),
+            base.join("app"),
+        );
+        let key = Folder::read(&from)
+            .graph(
+                &crate::settings::read_settings_value_at(&crate::settings::settings_path_in(&data))
+                    .unwrap(),
+            )
+            .0;
+        fs::write(base.join("started"), b"").unwrap();
+        relocate(&data, &key, &from, &to).unwrap();
+        fs::write(base.join("finished"), b"").unwrap();
+        std::thread::sleep(Duration::from_secs(60));
+        return;
+    }
+    for round in 0..24u64 {
+        let dir = tempfile::tempdir().unwrap();
+        let base = dir.path().canonicalize().unwrap();
+        let (from, to, data) = (
+            base.join("notes"),
+            base.join("shared/notes"),
+            base.join("app"),
+        );
+        for folder in [
+            from.join("pages"),
+            from.join("logseq"),
+            base.join("shared"),
+            data.clone(),
+        ] {
+            fs::create_dir_all(folder).unwrap();
+        }
+        fs::write(
+            from.join("logseq/tine-graph-id"),
+            "7b0e2c1a-5d3f-4e8a-9c41-0123456789ab\n",
+        )
+        .unwrap();
+        for n in 0..3 {
+            fs::write(from.join(format!("pages/{n}.md")), "- x\n".repeat(500)).unwrap();
+        }
+        let settings = crate::settings::settings_path_in(&data);
+        let folder = Folder::read(&from);
+        let key = folder.graph(&serde_json::Value::Null).0;
+        crate::settings::update_settings_at(&settings, |json| {
+            crate::settings::arrive(json, &folder, &folder)
+        })
+        .unwrap();
+        let mut child = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "graph_move::tests::a_killed_move_is_at_one_end"])
+            .env("TINE_TEST_KILLED_MOVE", &base)
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        while !base.join("started").exists() {
+            std::thread::sleep(Duration::from_micros(200));
+        }
+        // Half of the rounds: near the settings write, found by the copy's name.
+        if round % 2 == 0 {
+            while !to.exists() {
+                std::hint::spin_loop();
+            }
+            std::thread::sleep(Duration::from_micros(round * 200));
+        } else {
+            std::thread::sleep(Duration::from_micros(round * 750));
+        }
+        child.kill().unwrap();
+        child.wait().unwrap();
+        let json =
+            crate::settings::read_settings_value_at(&settings).expect("settings are readable");
+        let last = PathBuf::from(json["last_graph_path"].as_str().unwrap());
+        assert_eq!(
+            Folder::read(&last).graph(&json),
+            (key.clone(), None),
+            "round {round}"
+        );
+        assert_eq!(json["known_graphs"].as_array().unwrap().len(), 1);
+        for n in 0..3 {
+            assert_eq!(
+                fs::read_to_string(last.join(format!("pages/{n}.md"))).unwrap(),
+                "- x\n".repeat(500)
+            );
+        }
+        if last == from {
+            // A complete copy can be left beside it, and is another graph.
+            if to.exists() {
+                assert_ne!(Folder::read(&to).graph(&json).0, key);
+            }
+        } else {
+            assert_eq!(last, to);
+            assert_ne!(Folder::read(&from).graph(&json).0, key);
+        }
+    }
+}
+
+/// The settings cannot be written when the copy is ready.
+#[cfg(unix)]
+#[test]
+fn the_settings_write_of_a_move_fails() {
+    use std::os::unix::fs::PermissionsExt;
+    let f = Fixture::new();
+    let data = f.data.clone();
+    DO_AT.with(|at| {
+        *at.borrow_mut() = Some((
+            "the copy has its name",
+            Box::new(move || {
+                fs::set_permissions(&data, fs::Permissions::from_mode(0o555)).unwrap()
+            }),
+        ))
+    });
+    let moved = f.relocate(&f.root, &f.target());
+    fs::set_permissions(&f.data, fs::Permissions::from_mode(0o755)).unwrap();
+    assert!(
+        matches!(moved, Err(MoveRefusal::NotOpened { .. })),
+        "{moved:?}"
+    );
+    f.assert_is_the_graph(&f.root);
+    f.assert_is_another_graph(&f.target());
 }

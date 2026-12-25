@@ -3,6 +3,12 @@ use crate::transaction::WriteEngine;
 use crate::{Area, Content, Store, StoreError, TxOutcome, Why};
 use tine_store::link_identity::{decode, NAME};
 
+/// The identity file of a graph that Tine is creating: a random UUID and LF.
+pub fn new_link_identity() -> (Area, String, Vec<u8>) {
+    let id = uuid::Uuid::new_v4();
+    (Area::Meta, NAME.to_owned(), format!("{id}\n").into_bytes())
+}
+
 /// Return the graph UUID, or create it: at the first opening, or for Copy link and
 /// `tine page current`.
 /// O(128 bytes), plus transaction publication cost on first creation. One
@@ -19,11 +25,12 @@ pub fn ensure_link_identity(store: &Store) -> Result<String, String> {
         Err(StoreError::NotFound(_)) => {}
         Err(e) => return Err(format!("{e:?}")),
     }
-    let id = uuid::Uuid::new_v4().to_string();
+    let (_, _, new) = new_link_identity();
+    let id = decode(&new);
     let tx = store.transaction(None);
-    let change = tx.create(&file, Content::Bytes(format!("{id}\n").into_bytes()));
+    let change = tx.create(&file, Content::Bytes(new));
     match change.commit() {
-        TxOutcome::Committed { .. } => Ok(id),
+        TxOutcome::Committed { .. } => id,
         TxOutcome::NotCommitted {
             why: Why::Conflict { disk: Some(_), .. },
             rollback,

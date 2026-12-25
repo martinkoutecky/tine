@@ -429,7 +429,7 @@ fn records(data: &Path) -> Vec<Record> {
 }
 
 /// Replace the record of the last move out of `from` by `next` (none: forget
-/// it), with `also` in the same settings write. `also` run twice changes nothing.
+/// it), with `also` in the same settings write.
 fn record(
     data: &Path,
     from: &Path,
@@ -437,6 +437,7 @@ fn record(
     also: impl Fn(&mut serde_json::Value),
 ) -> Result<(), String> {
     let path = crate::settings::settings_path_in(data);
+    let wanted = std::cell::RefCell::new(None);
     let edit = |json: &mut serde_json::Value| {
         let mut all: Vec<Record> = json
             .get(RECORDS)
@@ -446,6 +447,7 @@ fn record(
         all.extend_from_slice(next);
         json[RECORDS] = serde_json::json!(all);
         also(json);
+        *wanted.borrow_mut() = Some(json.clone());
     };
     let written = crate::settings::update_settings_at(&path, edit);
     #[cfg(test)]
@@ -457,9 +459,7 @@ fn record(
         // The write can fail after the new settings are in place, and what the
         // settings say is what the next launch opens.
         let found = crate::settings::read_settings_value_at(&path);
-        let mut wanted = found.clone();
-        wanted.iter_mut().for_each(edit);
-        match found.is_some() && found == wanted {
+        match found.is_some() && found == *wanted.borrow() {
             true => Ok(()),
             false => Err(error),
         }
@@ -503,9 +503,9 @@ pub(crate) fn relocate(
         }
     };
     step("the copy has its name");
-    let folder = Folder::read(to);
+    let (old, new) = (Folder::read(from), Folder::read(to));
     record(data, from, &[at(Stage::Moved(copied))], |json| {
-        crate::settings::arrive(json, graph, &folder)
+        crate::settings::arrive(json, &old, &new)
     })
     .map_err(|error| MoveRefusal::NotOpened {
         path: shown(to),
@@ -601,8 +601,8 @@ fn move_open_graph<T>(
             // Nothing was typed since the settings changed: all of it goes back.
             // If it cannot, the next launch opens the copy, so nothing may be
             // saved in the old folder.
-            let folder = Folder::read(from);
-            let back = |json: &mut _| crate::settings::arrive(json, &slot.key, &folder);
+            let (old, new) = (Folder::read(from), Folder::read(&to));
+            let back = |json: &mut _| crate::settings::arrive(json, &new, &old);
             if let Err(error) = record(data, from, &[], back) {
                 return MoveRefusal::Halted { error };
             }

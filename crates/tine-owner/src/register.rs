@@ -6,21 +6,22 @@
 //! what an earlier Tine kept is found under its old name. It never changes and is
 //! never looked up on the disk; every name of a store is made from it.
 //!
-//! **A folder is a known graph** when two of place, id and folder number agree
-//! ([`Folder::graph`]). What cannot be told (an unreadable id, a file system without lasting
-//! numbers) does not speak against the graph at its own place.
+//! **Which graph is in a folder** ([`Folder::graph`]): the one whose id and folder
+//! number are both this folder's, when that folder left the graph's place; else the
+//! one at this place, unless both its id and its number are known to be others; else
+//! a new one. What is missing or cannot be told never speaks against a graph.
 //!
-//! **Failure.** Settings that are missing or damaged answer with the keys made
-//! from the paths, so a graph that was never moved finds everything.
+//! **Failure.** Without a list a graph has the key made from its path, so one that was
+//! never moved finds everything. An entry that is not understood is left as it is.
 //!
-//! **Cost.** [`Folder::read`] is one small file and one metadata probe; a folder
-//! new to Tine with a known id also probes the places of the graphs with that id.
-//! No function here reads or writes the settings file.
+//! **Cost.** [`Folder::read`] is one small file and one metadata probe; a folder that
+//! was renamed also probes the place it left. No function here reads or writes the
+//! settings file.
 
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use tine_base::graph_paths::is_container_rebase;
 use tine_files::root_binding::folder_number;
@@ -72,12 +73,9 @@ pub struct Entry {
 
 impl Entry {
     fn new(key: &str) -> Self {
-        let (key, place) = (key.to_owned(), key.to_owned());
-        Self {
-            key,
-            place,
-            ..Self::default()
-        }
+        let mut new = Self::default();
+        (new.key, new.place) = (key.into(), key.into());
+        new
     }
 
     pub fn key(&self) -> GraphKey {
@@ -90,64 +88,77 @@ impl Entry {
         if moved { &self.place } else { &self.key }.clone()
     }
 
-    /// Whether nothing is at its place any more. A link there leads to another place.
+    /// Whether the disk says that its folder is not at its place any more. No other
+    /// error says so. A link there leads to another place.
     pub fn is_gone(&self) -> bool {
         let place = Path::new(&self.place);
-        Store::canonical_root(place).map_or(true, |real| real != place)
-    }
-
-    fn is_at(&self, place: &str) -> bool {
-        self.place == place || is_container_rebase(&self.place, place)
-    }
-
-    fn is_in(&self, at: &Folder) -> bool {
-        // `None`: cannot be told.
-        let id = at.id.as_ref().ok().map(|id| id.is_some() && *id == self.id);
-        let folder = self.folder.as_ref().zip(at.number.as_ref());
-        let folder = folder.map(|(known, now)| known == now);
-        if self.is_at(&at.place) {
-            return id != Some(false) || folder != Some(false);
+        match std::fs::metadata(place) {
+            Err(error) => error.kind() == std::io::ErrorKind::NotFound,
+            Ok(_) => Store::canonical_root(place).is_ok_and(|real| real != place),
         }
+    }
+
+    /// Whether the user took it off the list of graphs. Nothing else says that a graph
+    /// is not wanted any more.
+    pub fn is_given_up(&self, settings: &Value) -> bool {
+        let other = |graph: &Value| graph["path"].as_str().is_some_and(|at| at != self.place);
+        let listed = settings["known_graphs"].as_array();
+        !self.place.is_empty() && listed.is_some_and(|all| all.iter().all(other))
+    }
+
+    /// Its folder was renamed, and is `at` now.
+    fn went_to(&self, at: &Folder) -> bool {
+        let same = self.id.is_some() && self.id == at.id && self.folder == at.number;
         let left = || self.is_gone() || folder_number(Path::new(&self.place)) != self.folder;
-        id == Some(true) && folder == Some(true) && left()
+        same && self.folder.is_some() && self.place != at.place && left()
+    }
+
+    /// Nothing that is known says that the folder at its place is another graph's.
+    fn can_be(&self, at: &Folder) -> bool {
+        let may = |a: &Option<String>, b: &_| a.is_none() || Option::is_none(b) || a == b;
+        may(&self.id, &at.id) || may(&self.folder, &at.number)
     }
 }
 
 /// What a folder says about its graph.
 pub struct Folder {
     pub place: String,
-    /// An error: there is an id, but it cannot be read.
-    pub id: Result<Option<String>, String>,
+    /// `None`: there is no id, or it cannot be read.
+    pub id: Option<String>,
     number: Option<String>,
 }
 
 impl Folder {
     /// The canonical folder `root`.
     pub fn read(root: &Path) -> Self {
-        let id = Store::read_link_identity_at(root, LinkProbe::Identity).identity;
-        let (place, number) = (root.to_string_lossy().into_owned(), folder_number(root));
+        let read = Store::read_link_identity_at(root, LinkProbe::Identity);
+        let (id, number) = (read.identity.ok().flatten(), folder_number(root));
+        let place = root.to_string_lossy().into_owned();
         Self { place, id, number }
     }
 
     /// The graph in this folder, and the other place it was in when it moved outside
-    /// Tine. A graph with no entry gets the first key nobody has.
+    /// Tine. A graph with no entry gets a key nobody has: its path, and where that is
+    /// taken its own id, so that no write has to remember it.
     pub fn graph(&self, settings: &Value) -> (GraphKey, Option<PathBuf>) {
-        let mut all = written(settings);
-        // The graph known in this very place comes first.
-        all.sort_by_key(|entry| !entry.is_at(&self.place));
-        if let Some(entry) = all.iter().find(|entry| entry.is_in(self)) {
-            let was = (entry.place != self.place).then(|| entry.place.clone().into());
-            return (entry.key(), was);
+        let mut all: Vec<_> = written(settings).collect();
+        // The graph known in this very place comes before one of an earlier container.
+        all.sort_by_key(|entry| entry.place != self.place);
+        let is_at = |place: &str| place == self.place || is_container_rebase(place, &self.place);
+        let here = |entry: &&Entry| is_at(&entry.place) && entry.can_be(self);
+        let renamed = all.iter().find(|entry| entry.went_to(self));
+        if let Some(entry) = renamed.or_else(|| all.iter().find(here)) {
+            let was = Some(&entry.place).filter(|was| !was.is_empty() && **was != self.place);
+            return (entry.key(), was.map(PathBuf::from));
         }
         // On iOS the names were made from the path in the app's earlier container.
         let earlier = known(settings).find(|path| is_container_rebase(path, &self.place));
-        let key = earlier.unwrap_or(&self.place);
-        // No entry ever goes, so the next number is free.
-        let of = |entry: &&Entry| entry.key.split("//").next() == Some(key);
-        let key = match all.iter().filter(of).count() {
-            0 => key.to_owned(),
-            n => format!("{key}//{}", n + 1),
-        };
+        let mut key = earlier.unwrap_or(&self.place).to_owned();
+        // The number tells copies apart, which have one id.
+        let mut own = self.id.iter().chain(&self.number);
+        while all.iter().any(|entry| entry.key == key) {
+            key = format!("{key}//{}", own.next().map_or("", String::as_str));
+        }
         (GraphKey(key), None)
     }
 }
@@ -157,39 +168,58 @@ fn known(settings: &Value) -> impl Iterator<Item = &str> {
     graphs.filter_map(|graph| graph["path"].as_str())
 }
 
-fn written(settings: &Value) -> Vec<Entry> {
-    serde_json::from_value(settings["graphs"].clone()).unwrap_or_default()
+fn written(settings: &Value) -> impl Iterator<Item = Entry> + '_ {
+    let all = settings["graphs"].as_array().into_iter().flatten();
+    all.filter_map(|entry| Entry::deserialize(entry).ok())
 }
 
 /// The graph `key` is in this folder, and no other graph is. Answers the place it
 /// left. A part of the one settings write of an open, a move, or the user's word
 /// that the new graph here is the known graph `key`.
 pub fn arrive(settings: &mut Value, key: &GraphKey, at: &Folder) -> Option<String> {
-    let mut all = written(settings);
-    if all.iter().all(|entry| entry.key != key.0) {
-        all.push(Entry::new(&key.0));
+    let new = written(settings).all(|entry| entry.key != key.0);
+    if settings["graphs"].is_null() {
+        settings["graphs"] = json!([]);
     }
+    let all = settings["graphs"].as_array_mut()?;
+    all.extend(new.then(|| json!(Entry::new(&key.0))));
     let mut left = at.place.clone();
-    for entry in &mut all {
+    for written in all {
+        let Ok(mut entry) = Entry::deserialize(&*written) else {
+            continue;
+        };
         if entry.key == key.0 {
             std::mem::swap(&mut entry.place, &mut left);
-            entry.folder = at.number.clone().or(entry.folder.take());
-            entry.id = at.id.clone().unwrap_or(entry.id.take());
+            entry.folder = at.number.clone().or(entry.folder);
+            entry.id = at.id.clone().or(entry.id);
         } else if entry.place == at.place {
             entry.place.clear();
             // The new graph was this one all along, and is not offered to it.
-            entry.id.take_if(|id| at.id == Ok(Some(id.clone())));
+            entry.id.take_if(|_| entry.folder == at.number);
         }
+        *written = json!(entry);
     }
-    settings["graphs"] = serde_json::json!(all);
     Some(left).filter(|left| *left != at.place)
 }
 
 /// Every graph these device settings know. After those with an entry come the keys
-/// that the known graphs, and a graph in the folder `at`, would have with none.
-pub fn entries<'a>(settings: &'a Value, at: Option<&'a str>) -> impl Iterator<Item = Entry> + 'a {
-    let unwritten = known(settings).chain(at).map(Entry::new);
-    written(settings).into_iter().chain(unwritten)
+/// that the known graphs would have with none.
+pub fn entries(settings: &Value) -> impl Iterator<Item = Entry> + '_ {
+    written(settings).chain(known(settings).map(Entry::new))
+}
+
+/// Whose a store is that the graph in the folder `here` does not use: the graph whose key
+/// `names` it; with no entry, whoever is in the folder that named it (one known, `here`,
+/// or `from`, which the store itself states). `None`: it is not to be offered `here`,
+/// because that graph may be alive elsewhere, or nobody can say which one it was.
+pub fn offered(
+    settings: &Value,
+    [here, from]: [&str; 2],
+    names: impl Fn(&GraphKey) -> bool,
+) -> Option<Entry> {
+    let mut all = entries(settings).chain([here, from].map(Entry::new));
+    let owner = all.find(|entry| names(&entry.key()))?;
+    (owner.place == here || owner.is_gone()).then_some(owner)
 }
 
 #[cfg(test)]

@@ -12,7 +12,7 @@ import { backend, isPublishedExport, isQuickShareViewer, PublishedQueryLimitErro
 import { filePref, readFileBool } from "../prefs";
 import { openQueryExport, switcherOpen } from "../ui";
 import { openShareDialog } from "../shareState";
-import { graphEpoch, graphMeta } from "../graphSession";
+import { graphEpoch, graphKey, graphMeta } from "../graphSession";
 import { createQuerySubscription } from "./querySubscription";
 import { ReferenceDisclosure } from "../components/ReferenceDisclosure";
 import { createMembershipResource, groupsContainEdit } from "./resultMembership";
@@ -59,13 +59,13 @@ import { pref, updatePref } from "../prefs";
 // Collapsed state for query results, keyed by graph + rendered query identity.
 // A raw query-string key made unrelated dashboards across pages/graphs collide.
 function loadCollapsed(key: string): boolean | null {
-  const v = (pref("queryCollapsed") as Record<string, unknown>)[key];
+  const v = (pref("queryCollapsed", graphMeta()) as Record<string, unknown>)[key];
   return typeof v === "boolean" ? v : null;
 }
 function saveCollapsed(key: string, v: boolean) {
   // Keep explicit false: it overrides a source `:collapsed? true` default on
   // remount. Deleting false made an expanded query re-collapse immediately.
-  updatePref("queryCollapsed", (m) => ({ ...m, [key]: v }));
+  updatePref("queryCollapsed", (m) => ({ ...m, [key]: v }), graphMeta());
 }
 
 const errorText = (error: unknown): string => (error instanceof Error ? error.message : String(error));
@@ -349,7 +349,7 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
   };
 
   const currentPage = () => props.currentPage ?? (props.blockId ? docNode(props.blockId)?.page : undefined);
-  const collapseKey = () => JSON.stringify([graphMeta()?.root ?? "", props.blockId ?? currentPage() ?? "global", arg()]);
+  const collapseKey = () => JSON.stringify([graphKey() ?? "", props.blockId ?? currentPage() ?? "global", arg()]);
   const { collapsed, toggle: toggleCollapsed } = createQueryFold(loadCollapsed(collapseKey()), () => optionValues()?.collapsed ?? false,
     () => props.blockId, (v) => saveCollapsed(collapseKey(), v));
 

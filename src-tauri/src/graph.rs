@@ -603,13 +603,16 @@ pub(crate) fn load_graph_locked(
             true
         },
         |slot| {
-            let _ = remember_graph(app, slot);
+            let _ = remember_graph(app, &Folder::read(&slot.root_key));
         },
     )?;
     if let Some(result) = routed {
         return Ok(result);
     }
-    let settings = read_settings_value(app).unwrap_or_default();
+    // Settings that cannot be read say nothing about graphs: this open goes by the path
+    // and writes nothing about them.
+    let read = crate::settings::read_register(app);
+    let settings = read.as_ref().cloned().unwrap_or_default();
     let folder = Folder::read(&root_key);
     let (key, was) = folder.graph(&settings);
     // This window's own graph, when it overlaps the new root, retires first
@@ -636,7 +639,7 @@ pub(crate) fn load_graph_locked(
             .read()
             .unwrap()
             .draft_namespace_held(&key.id(), &key.id(), None);
-        crate::root_identity::refuse_if_open_at(&key, was, held)?;
+        crate::root_identity::refuse_if_open_at(was, held)?;
     }
     // A root whose page host is still retiring comes back with its Store
     // and host (plan v3 §3, S2): a fresh binding (lease, background work,
@@ -674,7 +677,7 @@ pub(crate) fn load_graph_locked(
             *slot.owner_failure.get_mut().unwrap() = failure;
             // Tine's Git sync makes the id after its first good cycle.
             let git = autocommit::settings_from_json(&settings, &slot.key);
-            if folder.id == Ok(None) && !git.policy.syncs() {
+            if folder.id.is_none() && read.is_ok() && !git.policy.syncs() {
                 if let Err(error) = tine_engine::link_identity::ensure_link_identity(&slot.store) {
                     crate::debug::diag_private("graph-id-not-written", error);
                 }
@@ -733,7 +736,7 @@ pub(crate) fn load_graph_locked(
     // The graph is bound above; a settings write that fails (disk full, EIO)
     // must not return early, or `open_graph_window` skips its cleanup and the
     // graph stays owned by a window that never existed (master graph.rs:629).
-    if remember_graph(app, &slot).is_err() {
+    if read.and_then(|_| remember_graph(app, &folder)).is_err() {
         crate::debug::diag("remembering the opened graph in settings failed");
     }
     if let Some(window) = app.get_webview_window(window_label) {

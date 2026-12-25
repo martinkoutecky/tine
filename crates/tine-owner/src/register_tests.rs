@@ -3,7 +3,12 @@ use serde_json::json;
 use std::fs;
 
 const ID: &str = "7b0e2c1a-5d3f-4e8a-9c41-0123456789ab";
+const THIRD: &str = "22222222-2222-4222-8222-222222222222";
 const OTHER: &str = "11111111-2222-4333-8444-555555555555";
+
+fn first(settings: &Value) -> Entry {
+    written(settings).next().unwrap()
+}
 
 /// The key of a graph no settings know.
 pub(crate) fn first_key(root: &Path) -> GraphKey {
@@ -51,7 +56,7 @@ impl Disk {
 
     fn place(&self, key: &str) -> String {
         let key = self.at("").display().to_string() + key;
-        let mut all = written(&self.settings).into_iter();
+        let mut all = written(&self.settings);
         all.find(|entry| entry.key == key).unwrap().place
     }
 
@@ -69,7 +74,7 @@ fn the_names_are_those_of_earlier_versions() {
     let named = |path: &str| {
         let folder = Folder {
             place: path.into(),
-            id: Ok(None),
+            id: None,
             number: None,
         };
         let key = folder.graph(&Value::Null).0;
@@ -103,9 +108,9 @@ fn a_folder_renamed_outside_is_followed_with_its_parent_and_back() {
     assert_eq!(disk.open("papers/diary"), "docs/notes");
     // The name it had is free for another graph, which has nothing of it.
     disk.graph("docs/notes", Some(OTHER));
-    assert_eq!(disk.open("docs/notes"), "docs/notes//2");
+    assert_eq!(disk.open("docs/notes"), format!("docs/notes//{OTHER}"));
     assert_eq!(disk.open("papers/diary"), "docs/notes");
-    assert_eq!(written(&disk.settings).len(), 2);
+    assert_eq!(written(&disk.settings).count(), 2);
 }
 
 #[test]
@@ -135,12 +140,54 @@ fn a_folder_another_graph_used_belongs_to_the_new_one() {
     assert_eq!(disk.open("b"), "a");
     assert_eq!(disk.place("a"), disk.at("b").display().to_string());
 
-    // The first graph is on no known place; a graph without an id is put there.
+    // The first graph is on no known place; another one is put there.
     disk.rename("b", "gone");
-    disk.graph("b", None);
-    assert_eq!(disk.open("b"), "b//2".to_owned());
+    disk.graph("b", Some(THIRD));
+    assert_eq!(disk.open("b"), format!("b//{THIRD}"));
     assert_eq!(disk.place("a"), "");
     assert_eq!(disk.open("gone"), "a");
+}
+
+/// Put back from a copy made before it had an id: a backup, a stick, a Git clone.
+#[test]
+fn a_graph_without_an_id_at_a_known_place_is_that_graph() {
+    let mut disk = Disk::new();
+    disk.graph("notes", Some(ID));
+    disk.open("notes");
+    disk.rename("notes", "old");
+    disk.graph("notes", None);
+    assert_eq!(disk.open("notes"), "notes");
+    // It takes the place of the old one, which is a copy now.
+    assert_eq!(disk.open("old"), "old");
+    assert_eq!(disk.open("notes"), "notes");
+}
+
+/// No two graphs get one key, also when nothing remembers the one before (`tine serve`,
+/// a failed write), when copies of one graph are put in one folder, or without an id.
+#[test]
+fn a_key_is_never_given_twice() {
+    let mut disk = Disk::new();
+    disk.graph("notes", Some(ID));
+    disk.open("notes");
+    disk.rename("notes", "moved");
+    disk.open("moved");
+    let mut given = vec![];
+    for (n, id) in [Some(ID), Some(ID), Some(OTHER), None, None]
+        .iter()
+        .enumerate()
+    {
+        disk.graph("notes", *id);
+        let key = Folder::read(&disk.at("notes")).graph(&disk.settings).0;
+        disk.rename("notes", &format!("notes{n}"));
+        // The copy of the moved graph is remembered; a second copy differs from it.
+        if n == 0 {
+            let copy = Folder::read(&disk.at("notes0"));
+            arrive(&mut disk.settings, &key, &copy);
+        }
+        assert!(!given.contains(&key.id()), "{n}: {key:?}");
+        given.push(key.id());
+    }
+    assert!(!given.contains(&first(&disk.settings).key().id()));
 }
 
 /// Two devices made an id each, and the folder now has the other one.
@@ -151,7 +198,7 @@ fn a_new_id_in_the_same_folder_is_the_same_graph() {
     disk.open("notes");
     disk.graph("notes", Some(OTHER));
     assert_eq!(disk.open("notes"), "notes");
-    assert_eq!(written(&disk.settings)[0].id.as_deref(), Some(OTHER));
+    assert_eq!(first(&disk.settings).id.as_deref(), Some(OTHER));
     disk.rename("notes", "diary");
     assert_eq!(disk.open("diary"), "notes", "by the new id");
     disk.rename("diary", "away");
@@ -167,9 +214,9 @@ fn what_cannot_be_told_keeps_a_graph_at_its_own_place_only() {
     disk.graph("notes", Some(ID));
     disk.open("notes");
     disk.graph("notes", Some("not an id"));
-    assert!(Folder::read(&disk.at("notes")).id.is_err());
+    assert!(Folder::read(&disk.at("notes")).id.is_none());
     assert_eq!(disk.open("notes"), "notes");
-    assert_eq!(written(&disk.settings)[0].id.as_deref(), Some(ID));
+    assert_eq!(first(&disk.settings).id.as_deref(), Some(ID));
     disk.lacks_numbers();
     disk.graph("notes", Some(OTHER));
     assert_eq!(
@@ -204,7 +251,7 @@ fn a_link_left_at_the_old_place_changes_no_name() {
     disk.rename("notes", "synced");
     std::os::unix::fs::symlink(disk.at("synced"), disk.at("notes")).unwrap();
     assert_eq!(disk.open("synced"), "notes");
-    assert!(!written(&disk.settings)[0].is_gone());
+    assert!(!first(&disk.settings).is_gone());
 }
 
 /// iOS gives the app another container, before and after the first entry.
@@ -217,7 +264,7 @@ fn the_graph_of_an_earlier_container_keeps_its_name() {
     };
     let folder = |n: &str| Folder {
         place: path(n),
-        id: Ok(None),
+        id: None,
         number: None,
     };
     let mut settings = json!({ "known_graphs": [{ "path": path("1") }] });
@@ -228,7 +275,7 @@ fn the_graph_of_an_earlier_container_keeps_its_name() {
         // A new graph in the settings of a later day does not change it.
         settings["known_graphs"] = json!([]);
     }
-    assert_eq!(written(&settings).len(), 1);
+    assert_eq!(written(&settings).count(), 1);
 }
 
 /// Damaged or lost settings, and a list an unknown version wrote.
@@ -242,8 +289,21 @@ fn without_a_list_a_graph_has_the_name_of_its_path() {
     }
     disk.open("notes");
     disk.settings["graphs"][0]["later"] = json!({ "kept": true });
-    disk.open("notes");
-    assert_eq!(disk.settings["graphs"][0]["later"], json!({ "kept": true }));
+    let strange = json!({ "key": 1, "place": "/x" });
+    disk.settings["graphs"]
+        .as_array_mut()
+        .unwrap()
+        .insert(0, strange.clone());
+    disk.rename("notes", "diary");
+    assert_eq!(disk.open("diary"), "notes");
+    assert_eq!(disk.settings["graphs"][0], strange);
+    assert_eq!(disk.settings["graphs"][1]["later"], json!({ "kept": true }));
+    // A list that is none stays too.
+    let mut settings = json!({ "graphs": "?" });
+    let folder = Folder::read(&disk.at("diary"));
+    let key = folder.graph(&settings).0;
+    arrive(&mut settings, &key, &folder);
+    assert_eq!(settings, json!({ "graphs": "?" }));
 }
 
 /// The old backups of a graph are offered by the register, not by the disk.
@@ -252,11 +312,11 @@ fn only_what_nobody_finds_is_abandoned() {
     let mut disk = Disk::new();
     disk.graph("notes", Some(ID));
     disk.open("notes");
-    let key = written(&disk.settings)[0].key();
+    let key = first(&disk.settings).key();
     let (origin, stored) = (key.as_str().to_owned(), key.backups());
     let asked = |settings: &Value| {
-        let entry = entries(settings, Some(&origin)).find(|graph| graph.key().backups() == stored);
-        entry.filter(Entry::is_gone).map(|entry| entry.called())
+        let folders = ["/another/graph", origin.as_str()];
+        offered(settings, folders, |key| key.backups() == stored).map(|entry| entry.called())
     };
     assert_eq!(asked(&disk.settings), None);
     disk.rename("notes", "moved");
@@ -267,4 +327,45 @@ fn only_what_nobody_finds_is_abandoned() {
     assert_eq!(asked(&disk.settings), Some(last));
     // No entry: as an earlier version decided, by the path the backup names.
     assert_eq!(asked(&Value::Null), Some(origin.clone()));
+}
+
+/// Two graphs of one name in two containers of the iOS app, and the id
+/// of the second cannot be read for once.
+#[test]
+fn an_unreadable_id_after_a_container_change() {
+    let prefix = if cfg!(windows) { "C:" } else { "" };
+    let folder = |n: &str, id: Option<String>, number: &str| {
+        Folder {
+        place: format!("{prefix}/private/var/mobile/Containers/Data/Application/{}-1111-1111-1111-111111111111/Documents/g", n.repeat(8)),
+        id,
+        number: Some(number.into()),
+    }
+    };
+    let mut settings = json!({});
+    let first = folder("1", Some(ID.into()), "5.0");
+    let a = first.graph(&settings).0;
+    arrive(&mut settings, &a, &first);
+    // The app is updated, that graph deleted, another made under its name.
+    let second = folder("2", Some(OTHER.into()), "6.0");
+    let b = second.graph(&settings).0;
+    arrive(&mut settings, &b, &second);
+    assert_ne!(a, b);
+    let blurred = folder("2", None, "6.0");
+    assert_eq!(blurred.graph(&settings).0, b, "the second graph");
+}
+
+/// Only the user's word lets the things of a graph be deleted.
+#[test]
+fn a_graph_is_given_up_when_the_list_of_graphs_can_be_read_and_lacks_it() {
+    let entry = Entry::new("/a");
+    let is = |known: Value| entry.is_given_up(&json!({ "known_graphs": known }));
+    assert!(is(json!([{ "path": "/b" }])));
+    assert!(!is(json!([{ "path": "/b" }, { "path": "/a" }])));
+    assert!(!is(json!([{ "path": "/b" }, { "path": 1 }])));
+    assert!(!is(json!("?")));
+    assert!(!entry.is_given_up(&json!({})));
+    // Its place went to another graph, whose listing is not its own.
+    let mut lost = Entry::new("/a");
+    lost.place.clear();
+    assert!(!lost.is_given_up(&json!({ "known_graphs": [] })));
 }

@@ -8,13 +8,15 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use tauri::Manager;
 use tine_names::file_kind::{is_asset_sidecar, is_graph_text};
-use tine_owner::register::{self, GraphKey};
+use tine_owner::register::{self, Folder, GraphKey};
 use tine_pagehost::RestoreFile;
 use tine_store::{Area, Store};
 
 mod archive;
 mod naming;
 pub(crate) mod old_locations;
+#[cfg(test)]
+mod register_tests;
 #[cfg(test)]
 use old_locations::delete_old_snapshots;
 use old_locations::{old_backup_roots, old_backup_selection};
@@ -1333,6 +1335,8 @@ pub(crate) struct BackupInfo {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     old_root: Option<String>,
+    /// Of another graph, which the user took off the list of graphs.
+    deletable: bool,
 }
 
 #[tine_interface::command]
@@ -1376,20 +1380,24 @@ pub(crate) async fn list_backups(
     app: tauri::AppHandle,
     state: GraphContext<'_>,
 ) -> Result<Vec<BackupInfo>, String> {
-    let graph = slot_for_context(&state)?.key.clone();
+    let slot = slot_for_context(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
-        let Some(base) = backup_base(&app, &graph) else {
+        let graph = &slot.key;
+        let Some(base) = backup_base(&app, graph) else {
             return Vec::new();
         };
         let mut out = list_backups_from_base(&base, std::path::Path::new(graph.as_str()));
-        if let Some(backups) = base.parent() {
-            let settings = crate::settings::read_settings_value(&app).unwrap_or_default();
-            for (key, old) in old_backup_roots(backups, &settings, &graph) {
-                for mut row in
-                    list_backups_from_base(&backups.join(&key), std::path::Path::new(&old))
-                {
-                    row.id = format!("old:{key}:{}", row.id);
-                    row.old_root = Some(old.clone());
+        // Settings that cannot be read do not say which backups are abandoned.
+        if let Some((backups, settings)) =
+            base.parent().zip(crate::settings::read_register(&app).ok())
+        {
+            let folder = Folder::read(&slot.root_key);
+            for old in old_backup_roots(backups, &settings, graph, &folder) {
+                let base = backups.join(&old.name);
+                for mut row in list_backups_from_base(&base, std::path::Path::new(&old.root)) {
+                    row.id = format!("old:{}:{}", old.name, row.id);
+                    row.old_root = Some(old.called.clone());
+                    row.deletable = old.deletable;
                     out.push(row);
                 }
             }
@@ -1423,6 +1431,7 @@ pub(crate) fn list_backups_from_base(
                     stamp: name,
                     status: "ok",
                     old_root: None,
+                    deletable: false,
                 },
                 _ => continue,
             },
@@ -1439,6 +1448,7 @@ pub(crate) fn list_backups_from_base(
                     files,
                     status,
                     old_root: None,
+                    deletable: false,
                 }
             }
         };

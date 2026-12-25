@@ -70,7 +70,7 @@ pub(crate) fn pick(
     // The graph may have been moved to another folder since the capture began.
     let settings = crate::settings::read_settings_value(app).unwrap_or_default();
     let graph_root = graph.map(|graph| {
-        let mut known = tine_owner::register::entries(&settings, None);
+        let mut known = tine_owner::register::entries(&settings);
         let known = known.find(|entry| entry.key().as_str() == graph);
         known.map_or(graph, |entry| entry.called())
     });

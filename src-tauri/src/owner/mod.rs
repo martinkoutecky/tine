@@ -184,7 +184,7 @@ pub(crate) fn serve_graph(graph: &Path) -> Result<(), tine_owner::serve::ServeFa
         let settings = crate::settings::read_settings_value_at(&settings_path).unwrap_or_default();
         let (key, was) = Folder::read(root).graph(&settings);
         if let Some(was) = &was {
-            crate::root_identity::refuse_if_open_at(&key, was, false)?;
+            crate::root_identity::refuse_if_open_at(was, false)?;
         }
         let approved = crate::settings::approved_external_assets_in(&settings, &key);
         let (store, _, _) = tine_store::Store::open(

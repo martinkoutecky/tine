@@ -28,11 +28,12 @@ pub(crate) async fn restore_backup(
     tauri::async_runtime::spawn_blocking(move || {
         let current_base = backup_base(&restore_app, &slot.key).ok_or("no app-data dir")?;
         let (base, origin, snapshot_id) = if id.starts_with("old:") {
-            let settings = crate::settings::read_settings_value(&restore_app).unwrap_or_default();
+            let settings = crate::settings::read_register(&restore_app)?;
             let backups = current_base.parent().unwrap();
-            let (base, origin, snapshot) =
-                old_backup_selection(backups, &settings, &slot.key, &id)?;
-            (base, Some(origin), snapshot.to_owned())
+            let folder = Folder::read(&slot.root_key);
+            let (old, snapshot) =
+                old_backup_selection(backups, &settings, &slot.key, &folder, &id)?;
+            (backups.join(&old.name), Some(old.root), snapshot.to_owned())
         } else {
             (current_base, None, id.clone())
         };
@@ -551,7 +552,7 @@ mod tests {
         let archive = zip_base(&base).join(format!("{}.zip", &id[4..]));
         let sealed = std::fs::read(&archive).unwrap();
         assert!(
-            old_backup_roots(&backups, &none, &first_key(&new)).is_empty(),
+            old_backup_roots(&backups, &none, &first_key(&new), &Folder::read(&new)).is_empty(),
             "a present old graph is not an old location"
         );
         store.close();
@@ -560,16 +561,23 @@ mod tests {
         std::fs::rename(&old, &new).unwrap();
         write(&new.join("pages/A.md"), "- current before restore\n");
         let current = Store::open(&new, Default::default()).unwrap().0;
-        let roots = old_backup_roots(&backups, &none, &first_key(&new));
+        let (new_key, folder) = (first_key(&new), Folder::read(&new));
+        let origin = source.root.display().to_string();
+        let expected = old_locations::OldBackups {
+            name: old_id.clone(),
+            root: origin.clone(),
+            called: origin.clone(),
+            // No list of graphs says that the user gave it up.
+            deletable: false,
+        };
         assert_eq!(
-            roots,
-            vec![(old_id.clone(), source.root.display().to_string())]
+            old_backup_roots(&backups, &none, &new_key, &folder),
+            vec![expected]
         );
-        let wire = format!("old:{}:{id}", roots[0].0);
-        let new_key = first_key(&new);
-        let (selected, origin, snapshot_id) =
-            old_backup_selection(&backups, &none, &new_key, &wire).unwrap();
-        assert_eq!(origin, source.root.display().to_string());
+        let wire = format!("old:{old_id}:{id}");
+        let (selected, snapshot_id) =
+            old_backup_selection(&backups, &none, &new_key, &folder, &wire).unwrap();
+        let selected = backups.join(&selected.name);
         let current_source = source_of(&current, &new).unwrap();
         restore_from_backup_source(snapshot_id, &selected, &current, source, |_| {
             snapshot(
@@ -593,6 +601,7 @@ mod tests {
             &backups,
             &none,
             &new_key,
+            &folder,
             "old:../elsewhere:zip:2026-07-22_12-00-00"
         )
         .is_err());
@@ -615,7 +624,6 @@ mod tests {
     /// its folder name neither sees nor deletes them, and it has them itself.
     #[test]
     fn backups_of_a_graph_that_was_renamed_stay_its_own() {
-        use tine_owner::register::Folder;
         let data = tempfile::tempdir().unwrap();
         let dir = std::fs::canonicalize(data.path()).unwrap();
         let (old, new, other) = (
@@ -632,7 +640,7 @@ mod tests {
         let mut open = |root: &Path| {
             let folder = Folder::read(root);
             let (key, _) = folder.graph(&settings);
-            crate::settings::arrive(&mut settings, &key, &folder);
+            crate::settings::arrive(&mut settings, &folder, &folder);
             (key, settings.clone())
         };
         let (key, _) = open(&old);
@@ -645,15 +653,22 @@ mod tests {
         drop(store);
         std::fs::create_dir(dir.join("new")).unwrap();
         std::fs::rename(&old, &new).unwrap();
-        // Before the graph is found again, its backups are nobody's.
+        // Before the graph is found again, its backups are offered to be restored, and
+        // not to be deleted: the user did not take it off the list of graphs.
         let (theirs, known) = open(&other);
-        assert_eq!(old_backup_roots(&backups, &known, &theirs).len(), 1);
+        let there = Folder::read(&other);
+        let offered = old_backup_roots(&backups, &known, &theirs, &there);
+        assert_eq!(offered[0].called, old.display().to_string());
+        assert!(!offered[0].deletable);
+        let mut given_up = known.clone();
+        given_up["known_graphs"].as_array_mut().unwrap().pop();
+        assert!(old_backup_roots(&backups, &given_up, &theirs, &there)[0].deletable);
         assert_eq!(open(&new).0, key);
         let (_, known) = open(&other);
-        assert!(old_backup_roots(&backups, &known, &theirs).is_empty());
+        assert!(old_backup_roots(&backups, &known, &theirs, &there).is_empty());
         let (id, _) = newest_zip(&base, Path::new(key.as_str()));
         let wire = format!("old:{}:{id}", key.backups());
-        assert!(old_backup_selection(&backups, &known, &theirs, &wire).is_err());
+        assert!(old_backup_selection(&backups, &known, &theirs, &there, &wire).is_err());
     }
 
     /// R7 (STEP3 §7 steps 4–6), plan v3 S8: a restore with a running host
