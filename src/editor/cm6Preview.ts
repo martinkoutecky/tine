@@ -1,5 +1,6 @@
 import type { previewItems } from "../render";
 export type PreviewSpan = ReturnType<typeof previewItems>["spans"][number];
+export type InlineLook = NonNullable<ReturnType<NonNullable<NonNullable<PreviewSpan["text"]>["look"]>>>;
 export function constructRevealed(span: { from: number; to: number; revealFrom?: number }, selections: readonly { from: number; to: number }[]): boolean {
   const from = span.revealFrom ?? span.from;
   return selections.some(r => r.from <= span.to && r.to >= from);

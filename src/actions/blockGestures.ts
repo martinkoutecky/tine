@@ -20,6 +20,7 @@ import { pushToast } from "../toasts";
 import { blockDropPosition, type BlockDropPosition } from "./blockDropPosition";
 import { isRtlContext } from "../base/dom";
 import { documentOf } from "../windowRealm";
+import { movedPastOutlinePress } from "./press";
 import { rowHostOf, rowPositionOf, selectAtPosition } from "./embedRowHost";
 
 // Pointer-based drag reorder (HTML5 DnD is unreliable in WebKitGTK).
@@ -234,5 +235,5 @@ export function beginEditGesture(
   };
   let over = false; // the editor itself may load after the release
   doc.addEventListener("mouseup", () => { over = true; }, { once: true, capture: true });
-  startEditing(blockId, namesText ? { press: e, offset, settle, over: () => over } : offset, owner);
+  startEditing(blockId, namesText ? { press: e, offset, settle, over: () => over, moved: to => movedPastOutlinePress(to, e.clientX, e.clientY) } : offset, owner);
 }

@@ -278,19 +278,14 @@ type PageRefOrigin =
   | { origin: "selected"; file?: never; day?: number }
   | { origin?: never; file: true; day?: never };
 
-/** `part`: an inner part of a nested reference. It owns its click, middle click and menu; hover, hold and icon are the
- *  whole reference's. */
-export function PageRef(props: PageRefOrigin & { name: string; alias?: JSX.Element; tag?: boolean; part?: boolean; blockId?: string; spanAttrs?: SpanDomAttrs }): JSX.Element {
+type PageRefProps = PageRefOrigin & { name: string; tag?: boolean; blockId?: string };
+
+/** The page a reference names, the way to it, and its preview beside the text that `anchor` answers. */
+function pageReference(props: PageRefProps, anchor: () => HTMLElement | undefined) {
   const pane = useContext(PaneContext);
   const insidePeek = useContext(PeekContext);
-  let anchorEl: HTMLAnchorElement | undefined;
   const sourcePage = () => (props.blockId ? docNode(props.blockId)?.page : undefined);
   const targetName = () => resolveGuideLinkName(props.name, sourcePage());
-  // The referenced page's `icon::`, shown as a prefix like OG (and Tine's own page
-  // title / namespace macro). Emoji route through EmojiText → Twemoji SVG, since
-  // WebKitGTK paints color-emoji webfonts blank. Reactive + batched + cached per
-  // graph; an icon-less graph costs one IPC and no re-render (see pageIconBatch).
-  const icon = () => (isGuide(targetName()) ? null : pageIcon(targetName()));
   // The display uses `names.describeWritten`. A written gesture keeps the spelling until the host answers.
   const description = () => describeWritten(props.name, {
     file: props.file, day: props.day, tag: props.tag, sourcePage: sourcePage(),
@@ -304,17 +299,6 @@ export function PageRef(props: PageRefOrigin & { name: string; alias?: JSX.Eleme
     if (props.day !== undefined && where !== "sidebar") void openJournalDay(props.day, where, pane?.router, pane?.paneId);
     else open(target(), where, { source: pane?.paneId, written: props.origin === "written" ? targetName() : undefined });
   };
-  const follow = (e: MouseEvent) => {
-    if (longPress.consumeClick(e)) {
-      e.preventDefault();
-      e.stopPropagation();
-      return;
-    }
-    e.stopPropagation();
-    // Shared modified-click contract (navigation/index.ts, GH #283/#438); a guide link's Shift opens here.
-    const where = whereOf(e, { allows: isGuide(targetName()) ? ["here", "background", "pane"] : undefined });
-    followTo(where);
-  };
 
   // Hover peek (GH #40): after a short dwell, fetch the target page and show its
   // read-only RefBlocks tree in a portaled popup. The fetch is lazy and guarded:
@@ -322,12 +306,6 @@ export function PageRef(props: PageRefOrigin & { name: string; alias?: JSX.Eleme
   // The graph's `:ui/enable-tooltip?` switch (GH #824) is the one other condition: off,
   // nothing arms or fetches, on hover or by long press.
   const peek = createPeekBridge(() => insidePeek || isGuide(targetName()) || !previewsEnabled());
-  // GH #655: native mobile holds open the shared page preview. Reuse the
-  // deliberate-hold recognizer and its compatibility-click ownership; desktop
-  // right-click and touch on desktop still use the page context menu, and so
-  // does a hold on a reference that does not preview (GH #824: switch off).
-  const longPress = createLongPress(() => anchorEl);
-  onCleanup(longPress.dispose);
   const [previewPage, setPreviewPage] = createSignal<string>();
   const [previewResource] = createGraphResource(
     // Source-page revisions include descendant folds and full key releases.
@@ -352,6 +330,54 @@ export function PageRef(props: PageRefOrigin & { name: string; alias?: JSX.Eleme
   // throw out of this read and cost the whole page region.
   const preview = () => readOr(previewResource, undefined, "page peek");
   const capped = createMemo(() => capBlockTree(preview()?.blocks ?? [], PEEK_BLOCK_CAP));
+  const Preview = () => (
+    <Show when={peek.open() && preview()}>
+      <PeekPopup
+        anchor={anchor}
+        title={<span class="peek-popup-title-name"><EmojiText text={preview()!.title || preview()!.name} /></span>}
+        blocks={() => capped().blocks}
+        page={preview()!.name}
+        path={preview()!.id}
+        pageKind={preview()!.kind}
+        properties={pageHeaderProperties(preview()!)}
+        format={preview()!.format} stamp={preview()!.stamp}
+        truncatedCount={() => capped().truncated}
+        onPointerEnter={peek.popupEnter}
+        onPointerLeave={peek.popupLeave}
+        onDismiss={peek.dismiss} onHold={peek.setHeld}
+      />
+    </Show>
+  );
+  return { targetName, missing, followTo, peek, Preview };
+}
+
+/** `part`: an inner part of a nested reference. It owns its click, middle click and menu; hover, hold and icon are the
+ *  whole reference's. */
+export function PageRef(props: PageRefProps & { alias?: JSX.Element; part?: boolean; spanAttrs?: SpanDomAttrs }): JSX.Element {
+  let anchorEl: HTMLAnchorElement | undefined;
+  const { targetName, missing, followTo, peek, Preview } = pageReference(props, () => anchorEl);
+  // The referenced page's `icon::`, shown as a prefix like OG (and Tine's own page
+  // title / namespace macro). Emoji route through EmojiText → Twemoji SVG, since
+  // WebKitGTK paints color-emoji webfonts blank. Reactive + batched + cached per
+  // graph; an icon-less graph costs one IPC and no re-render (see pageIconBatch).
+  const icon = () => (isGuide(targetName()) ? null : pageIcon(targetName()));
+  // GH #655: native mobile holds open the shared page preview. Reuse the
+  // deliberate-hold recognizer and its compatibility-click ownership; desktop
+  // right-click and touch on desktop still use the page context menu, and so
+  // does a hold on a reference that does not preview (GH #824: switch off).
+  const longPress = createLongPress(() => anchorEl);
+  onCleanup(longPress.dispose);
+  const follow = (e: MouseEvent) => {
+    if (longPress.consumeClick(e)) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    e.stopPropagation();
+    // Shared modified-click contract (navigation/index.ts, GH #283/#438); a guide link's Shift opens here.
+    const where = whereOf(e, { allows: isGuide(targetName()) ? ["here", "background", "pane"] : undefined });
+    followTo(where);
+  };
 
   return (
     <>
@@ -397,22 +423,7 @@ export function PageRef(props: PageRefOrigin & { name: string; alias?: JSX.Eleme
           #{props.alias ?? props.name}
         </Show>
       </PageRefCue>
-      <Show when={peek.open() && preview()}>
-        <PeekPopup
-          anchor={() => anchorEl}
-          title={<span class="peek-popup-title-name"><EmojiText text={preview()!.title || preview()!.name} /></span>}
-          blocks={() => capped().blocks}
-          page={preview()!.name}
-          path={preview()!.id}
-          pageKind={preview()!.kind}
-          properties={pageHeaderProperties(preview()!)}
-          format={preview()!.format} stamp={preview()!.stamp}
-          truncatedCount={() => capped().truncated}
-          onPointerEnter={peek.popupEnter}
-          onPointerLeave={peek.popupLeave}
-          onDismiss={peek.dismiss} onHold={peek.setHeld}
-        />
-      </Show>
+      <Preview />
     </>
   );
 }
@@ -1361,12 +1372,18 @@ function inlineLook(s: Inline, format: Format): InlineLook | null {
   const page = (name: string, tag: boolean) => {
     const info = describeWritten(name, { tag });
     return pageIcon(name) ? null : { tagName: "span", class: tag ? "tag" : "page-ref",
-      middleButton(event: MouseEvent, blockId: string) {
-        event.preventDefault(); // Chromium pastes at the release
-        if (event.type !== "auxclick") return;
-        const source = (event.target as Element).closest("[data-pane-id]")?.getAttribute("data-pane-id") ?? undefined;
-        const sourcePage = docNode(blockId)?.page, { name: page, kind } = describeWritten(name, { tag, sourcePage });
-        linkAuxClick(event, () => open(fromRow({ name: page, pageKind: kind }), "background", { source, written: resolveGuideLinkName(name, sourcePage) }));
+      reference(el: HTMLElement, blockId: string, entered: PointerEvent) {
+        const { followTo, peek, Preview } = pageReference({ origin: "written", name, tag, blockId }, () => el);
+        const press = (event: MouseEvent) => {
+          if (event.button !== 1) { peek.dismiss(); return; } // the text is being edited
+          event.preventDefault(); // Chromium pastes at the release (GH #207)
+          if (event.type === "auxclick") followTo("background");
+        };
+        for (const type of ["mousedown", "mouseup", "auxclick"] as const) el.addEventListener(type, press);
+        el.addEventListener("pointerenter", event => peek.anchorEnter(event));
+        el.addEventListener("pointerleave", peek.anchorLeave);
+        peek.anchorEnter(entered);
+        return <Preview />;
       },
       attributes: { "data-ref": pageIdentityKey(name), ...(info.missing ? missingPageCue : {}) } };
   };

@@ -15,13 +15,16 @@ const CHROME = ".bullet-container, .comment-handle, .block-controls, .collapse-t
 const SHEET_INTERNAL =
   ".block-sheet-container, .sheet-grid, .sheet-table, .sheet-board, .sheet-cell, .sheet-board-card";
 
+/** The row of `el`. What an open editor draws of another block belongs to the editor's own row. */
+const rowOf = (el: Element | null) => (el?.closest('[data-block-editor="cm6"]') ?? el)?.closest("[data-block-id]") ?? null;
+
 function blockRowAt(doc: Document, x: number, y: number, paneId: string | null): Element | null {
   const el = doc.elementFromPoint(x, y);
   if (paneId) {
     const overPane = el?.closest("[data-pane-id]")?.getAttribute("data-pane-id") ?? null;
     if (overPane !== paneId) return null;
   }
-  return el?.closest("[data-block-id]") ?? null;
+  return rowOf(el);
 }
 
 function installBlockSelectionDrag(): void {
@@ -50,7 +53,7 @@ function installBlockSelectionDrag(): void {
     const target = e.target as Element | null;
     if (!target || target.closest(CHROME)) return;
     if (target.closest(SHEET_INTERNAL)) return;
-    const block = target.closest("[data-block-id]");
+    const block = rowOf(target);
     if (!block) return; // not in the outline (sidebar, title, dialogs, …)
     startHome = scrollHome(target);
     startRow = block;

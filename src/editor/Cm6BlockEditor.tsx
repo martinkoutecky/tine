@@ -1,5 +1,6 @@
 // Experimental editor. lsdoc owns structural spans; highlight.js supplies code tokens.
-import { createEffect, createMemo, createSignal, For, Show, getOwner, onCleanup, onMount, untrack, useContext, type JSX } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Show, getOwner, onCleanup, onMount, runWithOwner, untrack, useContext, type JSX } from "solid-js";
+import { render } from "solid-js/web";
 import { Annotation, Compartment, EditorSelection, EditorState, StateEffect, StateField, type Range, type Transaction } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, keymap, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import { cursorLineDown, cursorLineUp, defaultKeymap } from "@codemirror/commands";
@@ -12,11 +13,11 @@ import { SHEET_CELL_HIDE, blockDirAttr, codeFences, codeSourceCaret, calcSource,
 import { commitBlockEditorExit, editorCommit } from "./commitExit";
 import { LENT_FOCUS, editorWindowFocus } from "./windowFocus";
 import { glyphsShown, inPageFindPreservesEditorBlur, openContextMenu } from "../ui";
-import { concealedSpans, glyphDecorations, glyphRevealChanges, type PreviewSpan } from "./cm6Preview";
+import { concealedSpans, glyphDecorations, glyphRevealChanges, type InlineLook, type PreviewSpan } from "./cm6Preview";
 import { GlyphWidget, PreviewWidget } from "./cm6PreviewWidget";
 import { cm6Formatting } from "./cm6Formatting";
 import { cm6Structure } from "./cm6Structure";
-import { cm6Press, drawnAsPressed, markupShownAt, openedByPress } from "./cm6Press";
+import { cm6Press, drawnAsPressed, keyShowsMarkup, markupShownAt, openedByPress } from "./cm6Press";
 import { commentKey } from "./commentKeys";
 import { AstBody, CaptureCtx, CollapseSurfaceContext, CopyButton, EmbedNavExitContext, previewItems, drawingOf } from "../render";
 import { cm6Emoji } from "./cm6Emoji";
@@ -316,12 +317,18 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
     return { decorations: Decoration.set(ranges, true), raw, spans, glyphs, concealed, drawn,
       widgets: concealed.filter(span => drawn.get(span)!.some(range => range.value.spec.widget)) };
   };
-  const middleOnReference = (event: MouseEvent, v: EditorView) => {
-    const el = event.button === 1 && (event.target as Element).closest?.(".cm-line [data-ref][data-cm6-construct]");
-    const pos = el ? v.posAtDOM(el) : -1;
-    v.state.field(decorations).concealed?.filter(span => span.text?.look && span.from <= pos && pos <= span.to).pop()?.text!.look!()?.middleButton?.(event, props.id);
+  /** The references kept as text that the pointer has met: each does what the view's link does beside its click. */
+  const references = new Map<HTMLElement, () => void>();
+  const meetReference = (event: PointerEvent, v: EditorView) => {
+    const el = (event.target as Element).closest?.<HTMLElement>(".cm-line [data-ref][data-cm6-construct]");
+    if (!el || references.has(el)) return false;
+    const pos = v.posAtDOM(el), { concealed, drawn } = v.state.field(decorations);
+    const reference = concealed?.flatMap(span => span.from <= pos && pos <= span.to ? drawn.get(span)! : [])
+      .map(range => range.value.spec.reference as InlineLook["reference"]).filter(Boolean).pop();
+    if (reference) references.set(el, runWithOwner(owner, () => render(() => reference(el, props.id, event), v.dom.ownerDocument.createElement("span")))!);
     return false;
   };
+  const leaveReferences = (all = false) => { for (const [el, dispose] of references) if (all || !el.isConnected) { references.delete(el); dispose(); } };
   const refreshes = (tr: Transaction) => tr.effects.some(effect => effect.is(refreshPreview));
   const decorations = StateField.define<Preview>({
     create: state => buildPreview(state),
@@ -422,8 +429,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
           compositionstart: () => { typing.begin(); return false; },
           compositionend: event => { typing.end(event); return false; },
           paste: event => clipboard.paste(event),
-          // A reference drawn as text keeps what the middle button does on its link (GH #207).
-          mousedown: middleOnReference, mouseup: middleOnReference, auxclick: middleOnReference,
+          pointerover: meetReference,
           contextmenu: (event, v) => {
             if (!codeEditing() || touchPrimary() || !v.state.selection.main.empty) return false;
             event.preventDefault(); event.stopPropagation();
@@ -439,6 +445,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
         }),
         EditorView.updateListener.of(update => {
           formatting.changed(update);
+          leaveReferences();
           if (isCalc() && (update.geometryChanged || update.docChanged)) update.view.requestMeasure(calcRowMeasure);
           if (update.transactions.every(tr => tr.annotation(projection))) return;
           if (typing.changed(update) && !typing.active()) completion.changed(update);
@@ -454,6 +461,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
     // belongs to the document, just like the mobile toolbar and textarea.
     const compositionKeys = (event: KeyboardEvent) => {
       if (!isNodeValue(event.target) || !view?.contentDOM.contains(event.target)) return;
+      if (keyShowsMarkup(view, event, view.state.field(decorations).spans)) { event.preventDefault(); event.stopImmediatePropagation(); return; }
       if (!imeOwnsKey(event)) typing.beforeKey();
       // composing becomes true only after the first DOM change; the public
       // compositionStarted also covers preedit before that first change.
@@ -617,6 +625,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
   onCleanup(() => {
     removeKeys?.(); // first: the last flush below must not run an Enter as a split
     typing.dispose(); // needs the live editor
+    leaveReferences(true);
     alive = false; clipboard.dispose(); removeCommandBridge?.();
     // Detaching Android's EditContext during blur blocks typing in the next
     // input. Let native focus finish moving before CM clears that context.

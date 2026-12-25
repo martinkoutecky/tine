@@ -21,8 +21,8 @@ export type EditorSelection = {
 /** The mouse press that opens the editor. The editor takes it over as its own press; `offset` names the text to open
  *  (a code block's own body or the source around it), and the caret where the editor has no layout; null when the press
  *  names no character. `settle` puts the row back under the pointer once the editor that was open is gone; `top` tells
- *  where the new editor draws the pressed character. */
-type OpeningPress = { press: MouseEvent; offset: number | null; settle: (top?: () => number | undefined) => void; over: () => boolean };
+ *  where the new editor draws the pressed character. `moved`: far enough from the press to be a drag. */
+type OpeningPress = { press: MouseEvent; offset: number | null; settle: (top?: () => number | undefined) => void; over: () => boolean; moved: (to: MouseEvent) => boolean };
 export type CaretPos = number | { col: number; edge: "first" | "last" } | EditorSelection | OpeningPress;
 
 type EndEditReason =

@@ -4,7 +4,9 @@
 import { StateEffect, StateField, EditorSelection, findClusterBreak, type EditorState, type SelectionRange } from "@codemirror/state";
 import { EditorView, ViewPlugin, type MouseSelectionStyle, type ViewUpdate } from "@codemirror/view";
 import type { CaretPos } from "../document";
-import { drawnAt, pressedInPreview } from "./cm6PreviewWidget";
+import { imeOwnsKey, shortcutKey } from "../base/shortcutKey";
+import { constructRevealed, type PreviewSpan } from "./cm6Preview";
+import { drawnAt, drawnConstruct, pressedInPreview } from "./cm6PreviewWidget";
 
 type Ranges = readonly { from: number; to: number }[];
 const hold = StateEffect.define<Ranges | null>();
@@ -24,6 +26,22 @@ export const markupShownAt = (state: EditorState): Ranges => state.field(held) ?
 export const drawnAsPressed = (state: EditorState): boolean => state.field(held)?.length === 0;
 export const pressIsDown = (state: EditorState): boolean => state.field(held, false) != null;
 
+/** A key while the button is down. A selection that begins or ends inside a construct and goes on past it also holds
+ *  markup the drawing hides: a link's address. No key takes that unseen: this one shows the markup, and the next one
+ *  acts. True when it did. A word being composed cannot wait, so it goes to the caret. Copying changes nothing. */
+export function keyShowsMarkup(view: EditorView, event: KeyboardEvent, spans: readonly PreviewSpan[]): boolean {
+  const { state } = view, { from, to, head } = state.selection.main;
+  if (!pressIsDown(state) || from === to || ["Shift", "Control", "Alt", "Meta"].includes(event.key)
+    || (event.ctrlKey || event.metaKey) && shortcutKey(event) === "c") return false;
+  const hides = spans.some(span => !constructRevealed(span, markupShownAt(state)) && (from > span.from
+    ? from < span.to && to >= span.to && span.text?.to !== span.to
+    : to > span.from && to < span.to && span.text?.from !== span.from));
+  if (!hides) return false;
+  const composes = imeOwnsKey(event);
+  view.dispatch({ effects: hold.of(null), ...(composes && { selection: { anchor: head } }) });
+  return !composes;
+}
+
 type OpeningPress = Extract<CaretPos, { press: unknown }>;
 /** `pos` is the character at a point, or the nearer edge of a construct (`within`) that names none there; `assoc` the
  *  side of it the point is on. */
@@ -38,8 +56,8 @@ function placeAt(view: EditorView, x: number, y: number): Place {
 const press = ViewPlugin.fromClass(class {
   /** The single click a double or triple click began with. Its release may have moved the text since. */
   first: { place: Place; x: number; y: number } | undefined;
-  /** Where the press that opened this editor put the caret, read from the block that was pressed (render/pressedPlace.ts). */
-  opening: number | undefined;
+  /** The press that opened this editor and where it put the caret, read from the block that was pressed (render/pressedPlace.ts). */
+  opening: { pos: number; moved: OpeningPress["moved"] } | undefined;
   constructor(readonly view: EditorView) {
     // Before CodeMirror's own handler, which selects at once, and before every block's.
     this.window.addEventListener("mousedown", this.down, true);
@@ -51,8 +69,9 @@ const press = ViewPlugin.fromClass(class {
     const { state, contentDOM } = this.view, own = contentDOM.contains(event.target as Node);
     if (event.button !== 0) return;
     if (event.detail < 2) this.first = undefined;
-    else if (!own && this.first) {
-      // The rest of a double or triple click is for the block that was clicked, wherever its text has gone.
+    // The rest of a double or triple click is for the block that was clicked, wherever its text has gone. And nothing
+    // that a construct draws sees the press: the editor gets it as a press on its own text.
+    if (!own && this.first || own && drawnConstruct(event.target as Element)) {
       event.preventDefault();
       event.stopImmediatePropagation();
       pressAgain(this.view, event, event.detail);
@@ -122,7 +141,7 @@ function select(view: EditorView, event: MouseEvent): MouseSelectionStyle | null
   if (event.button !== 0) return null;
   const own = view.plugin(press)!, before = view.state.selection;
   const first = event.detail > 1 ? own.first : undefined;
-  const at = first?.place ?? placeAt(view, event.clientX, event.clientY), start = (own.opening ?? at.pos) === at.pos ? at : { pos: own.opening!, within: at.within };
+  const at = first?.place ?? placeAt(view, event.clientX, event.clientY), opening = own.opening, start = (opening?.pos ?? at.pos) === at.pos ? at : { pos: opening!.pos, within: at.within };
   own.opening = undefined;
   if (view.dom.ownerDocument.elementFromPoint?.(event.clientX, event.clientY)?.closest(".cm6-preview")) own.caretAt(event.clientX, event.clientY);
   if (!first) own.first = { place: start, x: event.clientX, y: event.clientY };
@@ -133,7 +152,8 @@ function select(view: EditorView, event: MouseEvent): MouseSelectionStyle | null
     update({ state }) { over ||= !pressIsDown(state); },
     get(at, extend) {
       if (over) return view.state.selection;
-      const end = at === event ? start : placeAt(view, at.clientX + dx, at.clientY + dy);
+      // The caret of an opening press can stand beside what the editor draws at the pointer: a click that slips is no drag.
+      const end = at === event || opening && !opening.moved(at) ? start : placeAt(view, at.clientX + dx, at.clientY + dy);
       if (end.pos !== start.pos) own.caret?.remove();
       const from = unit(view, start, event.detail), to = unit(view, end, event.detail);
       if (extend) return EditorSelection.create([before.main.extend(to.from, to.to)]);
@@ -146,14 +166,14 @@ function select(view: EditorView, event: MouseEvent): MouseSelectionStyle | null
 export const cm6Press = [held, press, EditorView.mouseSelectionStyle.of(select)];
 
 /** `event` as a press on this editor's own text. */
-function pressAgain(view: EditorView, { clientX, clientY, screenX, screenY }: MouseEvent, detail: number) {
+function pressAgain(view: EditorView, { clientX, clientY, screenX, screenY, shiftKey, altKey, ctrlKey, metaKey }: MouseEvent, detail: number) {
   view.contentDOM.dispatchEvent(new (view.dom.ownerDocument.defaultView as Window & typeof globalThis).MouseEvent("mousedown",
-    { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX, clientY, detail, screenX, screenY }));
+    { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX, clientY, detail, screenX, screenY, shiftKey, altKey, ctrlKey, metaKey }));
 }
 
 /** The press that opened this editor, now the editor's own: drawn as the block was, with the caret at the character
  *  under the pointer. It is a first click, also when the one before it was made elsewhere. False without a layout. */
-export function openedByPress(view: EditorView, { press: event, offset, settle }: OpeningPress, widgets: () => Ranges): boolean {
+export function openedByPress(view: EditorView, { press: event, offset, settle, moved }: OpeningPress, widgets: () => Ranges): boolean {
   if (!view.contentDOM.getBoundingClientRect().height) return false;
   view.dispatch({ effects: hold.of([]) });
   const pos = Math.min(offset ?? Infinity, view.state.doc.length);
@@ -168,7 +188,7 @@ export function openedByPress(view: EditorView, { press: event, offset, settle }
   };
   const place = () => settle(top);
   place();
-  view.plugin(press)!.opening = pos;
+  view.plugin(press)!.opening = { pos, moved };
   pressAgain(view, event, 1);
   // Again once the text above a code body is drawn too, still before anything is painted.
   queueMicrotask(() => { if (view.dom.isConnected) place(); });

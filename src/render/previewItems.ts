@@ -3,6 +3,7 @@ import { utf8ByteLength, utf8ToUtf16Cursor } from "../text/utf16Cursor";
 import type { Block, Inline, ListItem, QuoteBlock } from "../text/ast";
 import { typographicSegments } from "../text";
 import { literalBodySpan } from "./literalBody";
+import type { JSX } from "solid-js";
 
 /** Preview excludes the lead by identity. Only the read view needs the title and body. */
 export function calloutParts(b: QuoteBlock) {
@@ -49,8 +50,9 @@ interface PreviewSpan {
 /** The view's own element for a construct: its tag, class and attributes. Null: only the view's renderer can draw it.
  *  `brackets`: the view draws the reference's own brackets too, in this class. */
 export interface InlineLook { tagName: string; class?: string; attributes?: Record<string, string>; brackets?: string;
-  /** The middle button on the view's link, which opens its page in a background tab: every event of that press. */
-  middleButton?(event: MouseEvent, blockId: string): void }
+  /** What the view's link does beside its click, for the text `el` that stands for it: the preview, which `entered` calls
+   *  for, and the middle button. Answers the preview's box. */
+  reference?(el: HTMLElement, blockId: string, entered: PointerEvent): JSX.Element }
 
 const cache = new WeakMap<Block[], { spans: PreviewSpan[]; glyphs: PreviewSpan[] }>();
 

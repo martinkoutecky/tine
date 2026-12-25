@@ -106,7 +106,13 @@ const paintBlocks = {
 };
 const paints = [["quote", "quoted", 1, "bold", 2, "a quoted line with bold"], ["quotes", "Intro", 1, "second", 3], ["quotes", "quoted", 1, "second", 3], ["quotes", "bold", 1, "after", 3], ["quotes", "Intro", 1, "after", 3],
   ["list", "first", 1, "third", 3], ["list", "first", 1, "bold", 2], ["list", "Groceries", 2, "second", 3], ["table", "apple", 1, "six", 2], ["table", "price", 1, "plum", 2], ["math", "before", 1, "after", 3], ["bold", "Some", 1, "words", 2]];
-const letters = text => text.replace(/[^\p{L}\p{N}]/gu, "");
+const letters = text => (text ?? "").replace(/[^\p{L}\p{N}]/gu, "");
+/** What is selected in the open editor and what is painted as selected. */
+const painting = p => p.eval(() => {
+  const view = document.querySelector('[data-block-editor="cm6"] .cm-content')?.cmTile?.root?.view, { from, to } = view.state.selection.main;
+  const own = window.CSS?.highlights?.get("tine-press"), visible = range => { const f = range.cloneContents(); f.querySelectorAll(".katex-mathml, .code-gutter, .calc-lineno, .calc-out, button").forEach(el => el.remove()); return f.textContent; };
+  return { text: view.state.sliceDoc(from, to), painted: own ? [...own].map(visible).join("\n") : getSelection().toString() };
+});
 const paintCases = () => bothWays(open => paints.flatMap(([id, from, o1, to, o2]) => [false, true].map(back => ({
   name: `${id}: ${back ? `${to} to ${from}` : `${from} to ${to}`}`,
   async test(p) {
@@ -116,14 +122,10 @@ const paintCases = () => bothWays(open => paints.flatMap(([id, from, o1, to, o2]
     // Half a letter at the end that was pressed, plain and selected: more than the letter itself changes its colour.
     const at = { x: back ? a.x - 6 : a.x, y: a.y - 6 }, plain = await pixels(p, at);
     await p.drag(a, b);
-    const { text, native, painted } = await p.eval(() => {
-      const view = document.querySelector('[data-block-editor="cm6"] .cm-content')?.cmTile?.root?.view, { from, to } = view.state.selection.main;
-      const own = window.CSS?.highlights?.get("tine-press"), visible = range => { const f = range.cloneContents(); f.querySelectorAll(".katex-mathml").forEach(el => el.remove()); return f.textContent; };
-      return { text: view.state.sliceDoc(from, to), native: getSelection().toString(), painted: own ? [...own].map(visible).join("\n") : null };
-    });
+    const { text, painted } = await painting(p);
     const held = await pixels(p, at), changed = held.filter((pixel, i) => pixel !== plain[i]).length / held.length;
     await p.up();
-    return { ok: !!text && letters(painted ?? native) === letters(text) && changed > 0.6, seen: { text, painted: painted ?? native, changed } };
+    return { ok: !!text && letters(painted) === letters(text) && changed > 0.6, seen: { text, painted, changed } };
   },
 }))));
 /** The colours of 5 by 12 pixels of the page as the engine paints it. */
@@ -357,6 +359,119 @@ const faultCases = ({ engine }) => [
     const { editing, text } = await p.state();
     return { ok: wanted === null ? !editing : text === wanted, seen: [editing, text] };
   })),
+  // What an open editor draws of another block is a picture of it: the press is the open editor's.
+  ...[["a task's checkbox in a reference", `see ((${uuid})) after`, ".block-ref .block-task-checkbox"], ["the text of a reference", `see ((${uuid})) after`, ".block-ref"],
+    ["a block in an embed", `{{embed ((${uuid}))}}`, ".embed-block .block-content"], ["a task's checkbox in an embed", `{{embed ((${uuid}))}}`, ".embed-block .block-task-checkbox"],
+    ["a block in an embed, moving", `{{embed ((${uuid}))}}`, ".embed-block .block-content", 30]].map(([name, line, selector, by = 0]) => fault(`in the open block, a press on ${name} edits the open block`, async p => {
+    const raw = `Notes first\n${line}`, other = `TODO wash the car today\nid:: ${uuid}`;
+    await p.show({ host: raw, [uuid]: other }, { facets: { [uuid]: { marker: "TODO" } } });
+    await p.open("host", 0);
+    for (let i = 0; i < 40 && !await p.box("host", selector); i++) await sleep(50);
+    const at = await p.box("host", selector);
+    if (!at) return { ok: false, seen: "not drawn" };
+    const a = { x: Math.round(at.left) + 4, y: Math.round(at.top) + 8 };
+    await p.drag(a, by ? { x: a.x + by, y: a.y } : null);
+    const down = await p.state();
+    await p.up();
+    await sleep(80);
+    const { editing, head, text, blocks } = await p.state(), raws = await p.eval(id => [window.T.raw("host"), window.T.raw(id)], uuid);
+    return { ok: down.editing === "host" && editing === "host" && !blocks.length && head >= raw.indexOf(line.includes("embed") ? "{{" : "((") && (by || text === "") && raws[0] === raw && raws[1] === other, seen: { down: down.editing, editing, head, text, raws } };
+  })),
+  // A property's value names the nearer edge of its piece, which is not the character the editor draws there.
+  ...[[1, 0], [3, 3], [-4, 0]].map(([dx, dy]) => fault(`a click on a property's value that moves by ${dx}, ${dy} selects nothing`, async p => {
+    const raw = "Title long enough\nowner:: Ada Lovelace of London\nlast line";
+    await p.show({ it: raw });
+    const a = await p.at("it", "Lovelace", 3), pressed = await p.drag(a, { x: a.x + dx, y: a.y + dy }, { steps: 2 }), now = await p.state();
+    await p.up();
+    const end = await p.state();
+    return { ok: pressed.head === raw.indexOf("Ada") && now.text === "" && end.text === "" && end.head === pressed.head, seen: [pressed.head, now.text, end.text, end.head] };
+  })),
+  ...["Some Page", "tagged"].map(word => fault(`the preview of ${word} opens over the open block`, async p => {
+    await p.eval(() => window.T.pages(["Some Page", "tagged"]));
+    await p.open("page", 0);
+    const shown = () => p.eval(() => document.querySelectorAll(".peek-popup").length);
+    await p.move(700, 900);
+    const at = await p.at("page", word, 3);
+    await p.move(at.x, at.y);
+    for (let i = 0; i < 60 && !await shown(); i++) await sleep(50);
+    const over = await shown();
+    await p.move(700, 900);
+    await sleep(400);
+    const away = await shown();
+    await p.move(at.x, at.y);
+    await p.down(); await sleep(1500);
+    const pressed = await shown();
+    await p.up();
+    return { ok: over === 1 && away === 0 && pressed === 0, seen: [over, away, pressed] };
+  })),
+  // Every fence of a block has its own characters, and its highlight ends where the selection does.
+  ...[["the second fence", "fences", "Words", 1, "second", 3], ["the second fence from below", "fences", "Words below", 8, "second", 3], ["the first fence from between", "fences", "between", 3, "first", 2], ["a fence in a quote", "quoted", "Intro", 1, "second", 3],
+    ["the calculator", "sum", "Before", 2, "b = a", 3]].map(([name, id, from, o1, to, o2]) => fault(`a drag into ${name}`, async p => {
+    const raws = { fences: "Words above\n```js\nconst first = 1;\n```\nbetween\n```js\nconst second = 2;\n```\nWords below", quoted: "Intro here\n```js\nconst first = 1;\n```\n#+BEGIN_QUOTE\ntext\n```js\nconst second = 2;\n```\n#+END_QUOTE", sum: "Before it\n```calc\na = 1\nb = a * 2\nc = 3\n```" }, raw = raws[id];
+    await p.show(raws);
+    await p.drag(await p.at(id, from, o1), await p.at(id, to, o2));
+    const { text, painted } = await painting(p), [a, b] = [raw.indexOf(from) + o1, raw.indexOf(to) + o2].sort((x, y) => x - y);
+    await p.up();
+    const markup = /```\w*|#\+\w+/g; // hidden while the button is down
+    return { ok: text === raw.slice(a, b) && letters(painted) === letters(text.replace(markup, "")), seen: { text, painted } };
+  })),
+  fault("a letter after a press on an empty code card is code", async p => {
+    await p.show({ it: "Words above\n```js\n\n```" });
+    const card = await p.box("it", "pre.code-block");
+    await p.click({ x: card.x, y: Math.round(card.bottom) - 6 });
+    await p.type("x");
+    await p.key("Escape");
+    await p.eval(() => window.T.close());
+    const seen = await p.eval(() => window.T.raw("it"));
+    return { ok: seen === "Words above\n```js\nx\n```", seen };
+  }),
+  // The end of a line after hidden markup: the highlight stops at the last letter drawn before it.
+  ...[["a list", "Groceries\n* first **bold**\n* second item\n* third item"], ["a quote", "Groceries\n> first **bold**\n> second item\n> third item"], ["a link in a list", "Groceries\n* first [bold](https://example.org)\n* second item"],
+    ["a formula in a list", "Groceries\n* first bold $x$\n* second item"]].flatMap(([name, raw]) => [false, true].map(back => fault(`the highlight ends with the line, ${name}${back ? ", from the next line back" : ""}`, async p => {
+    await p.show({ it: raw });
+    const line = await p.at("it", "first"), beside = { x: 600, y: line.y };
+    await p.drag(back ? await p.at("it", "second", 3) : await p.at("it", "Groceries", 2), beside);
+    const { text, painted } = await painting(p);
+    await p.up();
+    const plain = letters(text.replace("(https://example.org)", ""));
+    return { ok: !!text && text.includes("second") === false && letters(painted) === plain, seen: { text, painted } };
+  }))),
+  // A key while the button is down never takes markup nobody saw selected; it shows it, and the next one acts.
+  ...[["Backspace", p => p.key("Backspace")], ["a letter", p => p.type("x")]].map(([name, how]) => fault(`${name} during a drag back into a link keeps the address`, async p => {
+    const raw = "Some [labelled text](https://example.org/a) words after it";
+    await p.show({ it: raw });
+    await p.drag(await p.at("it", "words", 2), await p.at("it", "labelled", 3));
+    const down = await p.state();
+    await how(p);
+    const { doc, text, shown } = await p.state();
+    await p.up();
+    const released = await p.state();
+    await how(p);
+    const after = await p.state();
+    return { ok: doc === raw && text === down.text && shown.includes("example.org") && released.text === text && !after.doc.includes("example.org"), seen: [doc, text, shown, after.doc] };
+  })),
+  fault("a letter during a drag in plain text or over a whole link replaces what is selected", async p => {
+    const seen = [];
+    for (const [from, o1, to, o2] of [["words", 2, "after", 1], ["Some", 2, "words", 2]]) {
+      await p.show({ it: "Some [labelled text](https://example.org/a) words after it" });
+      await p.settled();
+      await p.drag(await p.at("it", from, o1), await p.at("it", to, o2));
+      await p.type("x");
+      await p.up();
+      seen.push((await p.state()).doc);
+    }
+    return { ok: seen[0] === "Some [labelled text](https://example.org/a) woxfter it" && seen[1] === "Soxrds after it", seen };
+  }),
+  ...(engine === "chromium" ? [fault("a word composed during a drag back into a link keeps the address", async p => {
+    await p.show({ it: "Some [labelled text](https://example.org/a) words after it" });
+    await p.drag(await p.at("it", "words", 2), await p.at("it", "labelled", 3));
+    await p.raw.context().newCDPSession(p.raw).then(input => input.send("Input.dispatchKeyEvent", { type: "rawKeyDown", windowsVirtualKeyCode: 229, key: "Process" }));
+    await compose(p);
+    await sleep(60);
+    const { doc } = await p.state();
+    await p.up();
+    return { ok: doc === "Some [lab\u4f60\u597delled text](https://example.org/a) words after it", seen: doc };
+  })] : []),
   fault("a move over a list of 1,000 items takes less than 50 ms", async p => {
     await p.show({ many: Array.from({ length: 1000 }, (_, i) => `* item ${i} with **bold**`).join("\n") });
     const from = await p.at("many", "item 1 ", 1), to = await p.at("many", "item 20 ", 3);

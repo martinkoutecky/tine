@@ -18,6 +18,10 @@ function takePreviewPress(e: MouseEvent): boolean {
   return e.type !== "click";
 }
 
+/** The construct that draws `target`, which is a picture of its source: a press on it is the editor's, whatever is drawn
+ *  there (another block's text, its checkbox). Only the language button of code keeps its own. */
+export const drawnConstruct = (target: Element) => target.closest("button.code-language") ? null : target.closest(".cm6-preview");
+
 const presses = new WeakMap<Element, (at: Pick<MouseEvent, "clientX" | "clientY" | "target">) => { pos: number; within?: Element }>();
 /** The character of the source that a drawn construct shows at a point; `within` it when it names none there. */
 export function pressedInPreview(target: Element, clientX: number, clientY: number) {
@@ -91,7 +95,7 @@ export class PreviewWidget extends WidgetType {
       return <PriorityChip label={span.label!} />;
     }, el));
     if (dispose) roots.set(el, dispose);
-    const drawing = () => drawingOf(el, this.raw, format);
+    const drawing = () => drawingOf(el, this.raw, format, undefined, span.from);
     presses.set(el, at => {
       const lo = span.revealFrom ?? span.from;
       // The widget outlives edits before it.
@@ -102,7 +106,7 @@ export class PreviewWidget extends WidgetType {
     points.set(el, (pos, edge) => {
       const at = pos - view.posAtDOM(el) + span.from;
       if (at <= span.from || at >= span.to) return null;
-      return drawing().point(at, edge) ?? { node: el, offset: edge === "start" ? 0 : el.childNodes.length };
+      return drawing().point(at, edge);
     });
     el.addEventListener("pointerdown", event => {
       if (!takePreviewPress(event)) return;
@@ -114,7 +118,7 @@ export class PreviewWidget extends WidgetType {
     return el;
   }
   destroy(dom: HTMLElement) { roots.get(dom)?.(); roots.delete(dom); }
-  ignoreEvent(event: Event) { return event.type !== "mousedown" || ownControl(event); }
+  ignoreEvent() { return true; }
 }
 
 /** A replaced ASCII sequence (`--`, `->`) drawn as the view's glyph (`render/typography.ts`). Display only: the document

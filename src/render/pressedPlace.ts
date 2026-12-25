@@ -1,5 +1,5 @@
 import { propertyKeyNorm } from "../propertyKey";
-import { BUILTIN_HIDE, codeFences, type HidePolicy } from "../text";
+import { BUILTIN_HIDE, type HidePolicy } from "../text";
 import { blockRegions } from "../text/parse";
 import type { Span } from "../text/ast";
 import { claimedSpan } from "./shown";
@@ -15,11 +15,12 @@ const elementOf = (node: Node) => node.nodeType === 1 ? node as Element : node.p
 const outside = (at: number, from: number, to: number) => Math.max(from - at, at - to, 0);
 const width = (boxes: readonly DOMRect[]) => boxes.reduce((sum, box) => sum + box.width, 0);
 
-/** `content` as the drawing of `raw`, asked both ways: which character a press names, and where a character is drawn
- *  (null for one that is not). Offsets are those of the editor that opens on it. */
-export function drawingOf(content: HTMLElement, raw: string, fmt: "md" | "org", hidden: HidePolicy = BUILTIN_HIDE) {
-  const view = editorProjection(content, raw, hidden, fmt);
-  return { pressed: (press: Press) => pressedPlace(content, raw, fmt, view, press), point: view.point };
+/** `content` as the drawing of `raw`, asked both ways: which character a press names, and where a range that starts or
+ *  ends at a character does so in the drawing. Offsets are those of the editor that opens on it; `from` is where the
+ *  drawing begins when it draws a part of `raw`. */
+export function drawingOf(content: HTMLElement, raw: string, fmt: "md" | "org", hidden: HidePolicy = BUILTIN_HIDE, from = 0) {
+  const view = editorProjection(content, raw, hidden, fmt, from);
+  return { pressed: (press: Press) => pressedPlace(content, raw, fmt, view, press), point: view.nearest };
 }
 
 /** The one answer to "which character of `raw` does this press name?", as an offset in the editor that opens on it.
@@ -42,16 +43,17 @@ function pressedPlace(content: HTMLElement, raw: string, fmt: "md" | "org", view
   const card = (el: Element) => foreignRoot(el) ? null : view.card(el);
 
   // On the text itself nothing else has to be measured: every move of a drag asks this.
-  const own = range && card(pressed);
-  if (own && own.text.contains(pressed) && own.text.contains(range.startContainer)) return own.bodyStart + own.offset(range);
+  const own = card(pressed);
+  if (own && range && own.text.contains(pressed) && own.text.contains(range.startContainer)) return own.bodyStart + own.offset(range);
   const over = range && pressed !== content && elementOf(range.startContainer), claimed = over && !foreignRoot(over) && claimOf(over);
   if (claimed && claimedSpan(claimed)?.exact && claimed.contains(pressed)
     && [...claimed.getClientRects()].some(box => x > box.left && x < box.right && y >= box.top && y <= box.bottom)) return view.at(range!, "click");
 
   const leaves = drawnLeaves(content);
+  // Code names a place of its body, also when it draws none.
+  if (own && !leaves.some(leaf => own.text.contains(leaf.node))) return own.bodyStart + own.offset(range);
   if (!leaves.length) { // no layout (a test's document)
-    const own = card(pressed);
-    return own ? own.bodyStart + own.offset(range) : range && !foreignRoot(elementOf(range.startContainer)) ? view.at(range, "click") : null;
+    return range && !foreignRoot(elementOf(range.startContainer)) ? view.at(range, "click") : null;
   }
 
   const edges = ([lo, hi]: Span | readonly [number, number]) => [lo, hi].map(byte => view.toVisible(utf8ByteToUtf16Offset(raw, byte)));
@@ -63,15 +65,6 @@ function pressedPlace(content: HTMLElement, raw: string, fmt: "md" | "org", view
     const own = card(el);
     if (own) return { lo: own.bodyStart, hi: own.bodyStart + own.offset(null), exact: (startContainer, startOffset) => own.bodyStart + own.offset({ startContainer, startOffset }) };
     if (claim && claimedSpan(claim)?.exact) return { lo: spanOf(claim)[0], hi: spanOf(claim)[1], exact: (startContainer, startOffset) => view.at({ startContainer, startOffset }, "click") };
-    const sum = up(el, ".calc-block > div");
-    if (sum && claim) {
-      const cells = [...sum.parentElement!.children], row = Math.floor(cells.indexOf(sum) / 3), shown = view.buffer();
-      const fence = codeFences(shown, fmt).find(f => f.start === spanOf(claim)[0]), lines = fence && shown.slice(fence.openEnd, fence.closeStart).split("\n");
-      if (!fence || !lines || row >= lines.length) return { lo: spanOf(claim)[1], hi: spanOf(claim)[1] };
-      const lo = lines.slice(0, row).reduce((at, line) => at + line.length + 1, fence.openEnd), hi = lo + lines[row].length;
-      // The line's number stands for its start, the result for its end.
-      return sum.classList.contains("calc-in") ? { lo, hi, exact: (node, at) => node.nodeType === 3 ? Math.min(lo + at, hi) : null } : sum.classList.contains("calc-out") ? { lo: hi, hi } : { lo, hi: lo };
-    }
     const piece = pieceOf(el, claim);
     if (piece) return { lo: edges(piece)[0], hi: edges(piece)[1] };
     if (!claim || claim.querySelector("[data-so]")) return null;
@@ -119,7 +112,8 @@ function pressedPlace(content: HTMLElement, raw: string, fmt: "md" | "org", view
   // The box that was pressed: a cell, a list item, or everything.
   let box = blockOf(pressed);
   while (box !== content && !leaves.some(leaf => box.contains(leaf.node))) box = blockOf(box.parentElement!);
-  if (box === content && y > content.getBoundingClientRect().bottom || beyondFinalGlyph(all, x, y, rtlAt(last.node))) return foreignRoot(elementOf(last.node)) && !claimOf(elementOf(last.node)) ? null : end;
+  if (box === content && y > content.getBoundingClientRect().bottom) return finalEnd(true);
+  if (beyondFinalGlyph(all, x, y, rtlAt(last.node))) return finalEnd();
 
   const mine = leaves.flatMap((leaf, i) => box.contains(leaf.node) ? leaf.rects.map(rect => ({ leaf, i, rect })) : []);
   const near = mine.reduce((a, b) => (outside(y, b.rect.top, b.rect.bottom) - outside(y, a.rect.top, a.rect.bottom) || outside(x, b.rect.left, b.rect.right) - outside(x, a.rect.left, a.rect.right)) < 0 ? b : a);
@@ -142,6 +136,13 @@ function pressedPlace(content: HTMLElement, raw: string, fmt: "md" | "org", view
   const part = formula ? (rtl ? formula.right - inX : inX - formula.left) / formula.width : (width(before) + (rtl ? rect.right - inX : inX - rect.left)) / (width(whole) || 1);
   return part <= 0.5 ? source.lo : source.hi;
 
+  /** After the last line: the end of its code, whose closing fence is a line that is not drawn, else of the block.
+   *  Below everything: the end of the block. */
+  function finalEnd(below = false) {
+    const el = elementOf(last.node), code = below ? null : card(el);
+    if (foreignRoot(el) && !claimOf(el)) return null;
+    return code ? code.bodyStart + code.offset(null) : end;
+  }
   function lineStart() {
     const { leaf: { node }, i } = line[0], source = sourceOf(i);
     if (!source) return null;
@@ -161,7 +162,7 @@ function pressedPlace(content: HTMLElement, raw: string, fmt: "md" | "org", view
     let stop = source.exact?.(...boundary(node, at)) ?? source.hi;
     // What is drawn next begins on a later line of the source: only markup is left on this one.
     const next = at === null || at === (node as Text).length ? leaves.findIndex((leaf, j) => j > i && leaf.node.nodeName !== "BR") : i;
-    if (next < 0) return end;
+    if (next < 0) return finalEnd();
     const after = next === i ? null : sourceOf(next), newline = shown.indexOf("\n", stop);
     if (after && newline >= 0 && newline < after.lo) return newline;
     while (shown[stop] !== "\n" && shown[stop - 1] === " ") stop--; // the space the line was broken at

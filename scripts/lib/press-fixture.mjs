@@ -16,7 +16,8 @@ import { installBackend } from "/src/interface/backend.ts";
 import { browserMockBackend, loadBrowserMock } from "/src/backends/browserMock.ts";
 const mock = browserMockBackend();
 installBackend(() => mock, async () => []);
-await loadBrowserMock();`,
+await loadBrowserMock();
+window.mock = mock;`,
   "press-fixture.tsx": `
 import "./press-backend.ts";
 import { createSignal, For } from "solid-js";
@@ -29,6 +30,7 @@ import "/src/shell/installRenderSlots.ts";
 import { Block } from "/src/render/index.ts";
 import { openRenderedSelectionInEditor } from "/src/render/renderedSelectionDelete.ts";
 import { RefBlocks } from "/src/render/RefBlocks.tsx";
+const { mock } = window;
 import * as actions from "/src/actions/index.ts";
 import { topSelected, clearSelection } from "/src/actions/selection.ts";
 import { endEdit, editingId, startEditing } from "/src/document/editorController.ts";
@@ -37,24 +39,30 @@ import { graphMeta, setGraphMeta } from "/src/graphSession.ts";
 import { preloadCm6Editor } from "/src/editor/EditorGate.tsx";
 import { setCm6EditorEnabled } from "/src/editor/cm6Setting.ts";
 await initParser();
+// The backend knows the blocks on the page by their uuid.
+mock.resolveBlocks = async ids => ids.map(id => node(id) ? { page: "Press " + page, kind: "page", path: "pages/press.md", format: "md", stamp: "1", blocks: [{ id, raw: node(id).raw, collapsed: false, children: [], properties: [["id", id]], ...drawn[id] }] } : null);
 await preloadCm6Editor();
 actions.installBlockSelectionDrag?.(); // an older commit leaves it to the caller
 const [ids, setIds] = createSignal([]), [copies, setCopies] = createSignal([]);
-let page = 0;
+let page = 0, drawn = {};
 window.T = {
   show(blocks, facets = {}, format = "md") {
     window.T.close();
     setIds([]); setCopies([]);
     resetStore();
     const name = "Press " + ++page;
+    drawn = facets;
     const dto = (id, raw, kids = []) => ({ id, raw, collapsed: false, children: kids, properties: [], ...facets[id] });
-    loadSingle({ name, title: name, kind: "page", pre_block: null, format,
+    loadSingle({ id: "pages/press.md", name, title: name, kind: "page", pre_block: null, format,
       blocks: Object.entries(blocks).map(([id, raw]) => typeof raw === "string" ? dto(id, raw) : dto(id, raw[0], raw.slice(1).map((row, r) => dto(id + "r" + r, row[0], row.slice(1).map((cell, c) => dto(id + "r" + r + "c" + c, cell)))))) });
     setIds(Object.keys(blocks));
     document.querySelector("main").scrollTop = 0;
   },
   /** Draws these blocks also as a reference does before its own block is loaded; a press there opens the block below. */
   copy: ids => setCopies(ids.map(id => ({ id, raw: node(id).raw, collapsed: false, children: [], properties: [] }))),
+  /** Pages with one block each, which the backend knows. */
+  pages: names => { const read = mock.getPage.bind(mock); mock.getPage = async (name, ...rest) => { const own = names.find(n => n.toLowerCase() === name.toLowerCase());
+    return own ? { name: own, title: own, kind: "page", id: "pages/" + own + ".md", pre_block: null, format: "md", stamp: "1", blocks: [{ id: "on " + own, raw: "On " + own, collapsed: false, children: [], properties: [] }] } : read(name, ...rest); }; },
   macros: macros => setGraphMeta({ ...graphMeta(), macros }),
   /** Another window of the app that draws one block, as workspaceWindows.ts makes them: one script, another document. */
   second(id) {

@@ -225,8 +225,8 @@ export function bindCard(text: HTMLElement) {
 
 /** Count the current own prefix, including unbound predecessors. A target
  * nested inside a skipped card uses the exhausted count. One fence pass
- * per request, then one logical body read per in-text endpoint. */
-function shownCard(root: Element, within: Element, buffer: () => string, format: PropFormat) {
+ * per request, then one logical body read per in-text endpoint. `from`: where `root` begins to draw the buffer. */
+function shownCard(root: Element, within: Element, buffer: () => string, format: PropFormat, from: number) {
   const card = within.closest("pre.code-block"), slot = card && slots.get(card);
   if (!slot || slot.root !== root || !root.contains(card) || !card.classList.contains("code-block")) return null;
   const { code, text } = slot;
@@ -245,14 +245,34 @@ function shownCard(root: Element, within: Element, buffer: () => string, format:
     current = current === root ? null : current.nextElementSibling;
   }
   const visible = buffer();
-  const fence = codeFences(visible, format).filter(f => !f.calc)[index];
+  const fence = codeFences(visible, format).filter(f => !f.calc && f.start >= from)[index];
   if (!fence?.closed) return null;
   const bodyStart = fence.openEnd, length = codeBodyEnd(visible, fence) - bodyStart;
   function offset(point?: Boundary | null) {
     if (!point || !text.contains(point.startContainer)) return length;
     return Math.min(ShownText.read(text, point).caret ?? length, length);
   }
-  return { bodyStart, offset, text };
+  return { bodyStart, offset, text, point: (at: number, edge: "start" | "end") => ShownText.read(text, "inverse").point(clamp(at - bodyStart, length), edge) };
+}
+const clamp = (at: number, max: number) => Math.max(0, Math.min(at, max));
+
+/** The calculator that draws `within`, with the answers of `shownCard`: three cells for each line of its body. */
+function shownCalc(root: Element, within: Element, fenceAt: (byte: number) => { bodyStart: number; body: string } | null) {
+  const calc = within.closest(".calc-block"), byte = calc && root.contains(calc) ? byteAttr(calc, "data-so") : null, fence = byte === null ? null : fenceAt(byte);
+  if (!calc || !fence) return null;
+  const { bodyStart, body } = fence, lines = body.split("\n"), cells = [...calc.children];
+  const lineStart = (row: number) => lines.slice(0, row).reduce((at, line) => at + line.length + 1, 0);
+  /** The number of a line stands for its start, the result for its end. */
+  function offset(point?: Boundary | null) {
+    const cell = cells.findIndex(el => el.contains(point?.startContainer ?? null)), row = Math.floor(cell / 3), { length } = lines[row] ?? "";
+    if (cell < 0 || row >= lines.length) return body.length;
+    return lineStart(row) + [0, clamp(ShownText.read(cells[cell], point!).caret ?? length, length), length][cell % 3];
+  }
+  function point(at: number, edge: "start" | "end") {
+    const before = body.slice(0, clamp(at - bodyStart, body.length)).split("\n"), row = before.length - 1;
+    return cells[3 * row + 1] ? ShownText.read(cells[3 * row + 1], "inverse").point(before[row].length, edge) : null;
+  }
+  return { bodyStart, offset, text: calc, point };
 }
 
 export type SpanDomData = PlainClaim | { kind: "coarse"; start: number; end: number | null };
@@ -343,7 +363,7 @@ export function mountedEditor(
     return result && { shown, text, byte: result.byte, hits: result.hits };
   }
 
-  return (root: Element, raw: string, hide: HidePolicy, format: PropFormat = "md") => {
+  return (root: Element, raw: string, hide: HidePolicy, format: PropFormat = "md", from = 0) => {
     let encoded: Uint8Array | undefined, visible: string | undefined;
     const bytes = () => encoded ??= UTF8.encode(raw);
     const buffer = () => visible ??= splitProps(raw, hide, format).visible;
@@ -389,7 +409,32 @@ export function mountedEditor(
       }
       return null;
     }
-    return { at, point, buffer, toVisible, card: (within: Element) => shownCard(root, within, buffer, format) };
+    /** The code or the calculator that draws `within`. */
+    const card = (within: Element) => shownCard(root, within, buffer, format, from) ?? shownCalc(root, within, byte => {
+      const start = toVisible(decode(bytes(), byte)), fence = codeFences(buffer(), format).find(f => f.calc && f.closed && f.start === start);
+      return fence ? { bodyStart: fence.openEnd, body: buffer().slice(fence.openEnd, codeBodyEnd(buffer(), fence)) } : null;
+    });
+
+    /** Where a range that starts or ends at `offset` starts or ends in the drawing. A place that is not drawn (hidden
+     *  markup) is the end of what is drawn before it, or the start of what comes after; one inside a construct
+     *  without places of its own (a formula) is that side of the construct. */
+    function nearest(offset: number, edge: Exact["edge"]): { node: Node; offset: number } {
+      const exact = point(offset, edge);
+      if (exact) return exact;
+      const byte = visibleOffsetToRawByte(raw, offset, hide, format), end = edge === "end";
+      const own = (el: Element) => !el.parentElement || el === root || !hasForeignSourceWithin(root, el.parentElement, true);
+      let piece: { el: Element; span: Span } | undefined, drawn = false;
+      for (const el of root.querySelectorAll("[data-so]")) {
+        const span = own(el) && claimedSpan(el)?.span;
+        if (!span || [...el.querySelectorAll("[data-so]")].some(own)) continue;
+        drawn = true;
+        if (end ? span[0] < byte && (!piece || span[0] >= piece.span[0]) : span[1] > byte && (!piece || span[1] < piece.span[1])) piece = { el, span };
+      }
+      if (!piece) return { node: root, offset: end === drawn ? 0 : root.childNodes.length };
+      const { el, span } = piece, side = end ? Math.min(byte, span[1]) : Math.max(byte, span[0]);
+      return card(el)?.point(offset, edge) ?? point(toVisible(decode(bytes(), side)), edge) ?? { node: el, offset: end ? el.childNodes.length : 0 };
+    }
+    return { at, point, nearest, buffer, toVisible, card };
   };
 }
 
