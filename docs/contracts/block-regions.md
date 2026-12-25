@@ -111,6 +111,12 @@ The window makes these edits with the regions it has cached. `regions_from_js` h
 over every field an edit reads, the title's marks and the id among them, so an edit in
 the window writes the text the core writes (`src/editor/rowDoors.test.ts`).
 
+A property region is whole lines. An Org drawer whose `:END:` shares its line with
+other text is kept: a value in it changes in place, removing the last property leaves
+the frame, and no row is added to it (the refusal says to put `:END:` on its own line).
+In a page header with properties the text behind that `:END:` is not shown until it
+stands on its own line.
+
 A field of a block is every top-level property line with the same core
 property-key identity, and its value is the last of those lines
 (`BlockRegions::declares`); of several `id` lines it is the first that is not blank,
