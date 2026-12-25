@@ -3,7 +3,6 @@ AssetImage
 AstBody
 Block
 BlockList
-BodySourceContext
 BulletOpenContext
 CaptureApi
 CaptureCtx
@@ -30,8 +29,8 @@ emojiRuns  # why: the editor finds and draws emoji exactly as the view does; bat
 installRenderSlots  # why: shell installs feature and editor slots once at window start; batch/unit-finish-19a-render
 locateRenderedSelection  # why: toolbar, Delete and Comment share the rendered selection locator; batch-rendered-selection
 previewItems  # why: CM6 consumes shown ranges and glyphs together; batch-crate-render-R56h
-renderBlocks
 renderInlines
+renderPreviewBlock  # why: the editor asks for one construct drawn as the view draws it; batch-narrow-at-the-limit
 renderedClickOffset  # why: the editors use the renderer's click and code-card mapping; batch-rendered-selection
 renderedSelectionRoot  # why: the toolbar can end editing before asking for exact endpoints; batch-rendered-selection
 selectionText  # why: a drawn emoji is an image, which Selection.toString() drops; only the module that draws it can read it back; batch-same-while-editing

@@ -4,7 +4,7 @@ import { backend } from "./interface";
 import { bindingOwner, readOwned, serializeDurable, writeOwned, type Owned, type WriteOwner } from "./owned";
 import { pushToast } from "./toasts";
 import { defaultWorkspaceSession } from "./workspaceDefault";
-import { applyParsedSession, buildPersistedSession, discardWorkspaceRestoreEvidence, installWorkspacePersistence, parsePersistedSession, prepareWorkspaceRecovery, setSessionWorkspaceId, type PersistedSession } from "./navigation";
+import { applyParsedSession, buildPersistedSession, installWorkspacePersistence, parsePersistedSession, prepareWorkspaceRecovery, setSessionWorkspaceId, type PersistedSession } from "./navigation";
 
 const { flush: flushSession, schedule: scheduleSessionSave } = installWorkspacePersistence();
 
@@ -295,7 +295,6 @@ export function clearWorkspaces() {
   setWorkspaceList([]);
   setActiveId("");
   setSessionWorkspaceId(null);
-  discardWorkspaceRestoreEvidence();
 }
 
 export function resetWorkspacesForTest() {

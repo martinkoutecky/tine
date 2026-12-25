@@ -73,7 +73,7 @@ import { QueryPageResults, type QueryPageHit } from "./QueryPageResults";
 import { QueryResultSections, type ResultFamily } from "./QueryResultSections";
 import { bumpPageInventoryRev } from "../graphSession";
 import { authored, fromRow } from "../names";
-import { answerRead, createPage, CreatePageRefusal, formatOfFile, queryWorkspacePage } from "../document";
+import { answerRead, createPage, CreatePageRefusal, queryWorkspacePage } from "../document";
 import { dslBlockHits } from "./blockHits";
 import { searchResultsOpenInThisTab } from "../prefs/state";
 import { steppedResultIndex } from "./resultNavigation";
@@ -285,7 +285,7 @@ export async function materializeQueryWorkspace(
     if (serialized.kind === "stale") return { ok: false, kind: "error", message: t("query-save-graph-changed") };
     if (!isCurrent()) return superseded();
     const { query, properties } = serialized.value;
-    const page = queryWorkspacePage(name, query, properties, formatOfFile(resolved.id));
+    const page = queryWorkspacePage(name, query, properties, resolved.id);
     const saved = await writeOwned(owner, deps.createPage(page, binding.backendGeneration));
     if (saved.kind === "stale") return { ok: false, kind: "error", message: t("query-save-graph-changed") };
     const rev = saved.value;

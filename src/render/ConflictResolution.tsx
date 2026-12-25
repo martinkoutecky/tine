@@ -31,7 +31,7 @@ import { open } from "../navigation";
 import { fromFile as fileTarget } from "../names";
 import { ConflictFileRow } from "../components/JournalConflictFileRow";
 import { DiskOrMineChoice } from "../components/DiskOrMineChoice";
-import { applyLiveResolution, flushPage, isConflicted, isDirty, isSaving, liveConflictDraft, node, editingId, resolveConflict } from "../document";
+import { applyLiveResolution, flushPage, hasUnsavedText, isConflicted, liveConflictDraft, node, editingId, resolveConflict } from "../document";
 import {
   DiffRowView,
   collectRows,
@@ -389,7 +389,7 @@ export function PageConflictResolution(props: { conflict: ReviewConflict }): JSX
         pushToast(msg("conflict-resolution-resolve-this-page-s-save-conflict-first-then"), "info");
         return;
       }
-      if (isDirty(pageName) || isSaving(pageName)) {
+      if (hasUnsavedText(pageName)) {
         await saveThenReview(msg("conflict-resolution-latest-saved"));
         return;
       }

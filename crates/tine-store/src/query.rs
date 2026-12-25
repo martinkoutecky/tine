@@ -14,8 +14,7 @@ use tine_index::model::{
     BacklinkFilterContext, BacklinkFilterEntry, BacklinkFilterTarget, BlockDto, BlockPreview,
     RefGroup, ReferenceBlockEvidence, ReferenceKind, TemplateDto,
 };
-use tine_index::projection::block_to_shallow_dto;
-use tine_index::projection::{block_to_bounded_dto, subtree_node_count};
+use tine_index::projection::{block_to_bounded_dto, block_to_shallow_dto};
 use tine_index::query::{AdvancedResult, QueryExportBatch, QueryExportResult, QueryExportSpec};
 use tine_names::refs;
 use tine_names::{PageEntry, PageKind};
@@ -2374,13 +2373,9 @@ pub(crate) fn export_query_subtrees(
                         omitted_nodes = omitted_nodes.saturating_add(1);
                         continue;
                     };
-                    let total_nodes = subtree_node_count(block);
-                    let before_nodes = remaining_nodes;
-                    let dto =
+                    let (dto, omitted) =
                         block_to_bounded_dto(block, &mut remaining_nodes, &mut remaining_bytes);
-                    let emitted = before_nodes.saturating_sub(remaining_nodes);
-                    omitted_nodes =
-                        omitted_nodes.saturating_add(total_nodes.saturating_sub(emitted));
+                    omitted_nodes = omitted_nodes.saturating_add(omitted);
                     let Some(mut dto) = dto else {
                         continue;
                     };
@@ -2431,27 +2426,19 @@ pub(crate) fn preview_block_with_budget(
     max_nodes: usize,
     max_bytes: usize,
 ) -> Option<BlockPreview> {
-    let max_nodes = max_nodes.max(1);
-    let max_bytes = max_bytes.max(1);
     // The exact block index names the answering page (see `resolve_blocks`).
     let (_, (entry, doc)) = graph.block_owner_page(needle.raw(), true)?;
     touch_page();
     let (block, comment) = export_hydration::blocks_with_comment_context(&doc.roots)
         .find(|(block, _)| tine_text::authored::AuthoredId::matches_doc_block(block, needle))?;
-    let total = subtree_node_count(block);
-    let mut remaining_nodes = max_nodes;
-    let mut remaining_bytes = max_bytes;
-    let blocks = block_to_bounded_dto(block, &mut remaining_nodes, &mut remaining_bytes)
-        .map(|mut dto| {
-            dto.comment = comment;
-            dto
-        })
-        .into_iter()
-        .collect::<Vec<_>>();
-    let emitted = max_nodes - remaining_nodes;
+    let (mut dto, truncated) =
+        block_to_bounded_dto(block, &mut max_nodes.max(1), &mut max_bytes.max(1));
+    if let Some(dto) = &mut dto {
+        dto.comment = comment;
+    }
     Some(BlockPreview {
-        group: result_group(entry, blocks, Vec::new()),
-        truncated: total.saturating_sub(emitted),
+        group: result_group(entry, dto.into_iter().collect(), Vec::new()),
+        truncated,
     })
 }
 

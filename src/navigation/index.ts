@@ -14,7 +14,7 @@ export { installSessionActivity } from "./sessionActivity";
 export { createSafeCloseCoordinator } from "./safeClose";
 export { subscribeCurrentPage } from "./currentPage";
 export {
-  applyParsedSession, buildPersistedSession, discardWorkspaceRestoreEvidence, hasRestoredSession,
+  applyParsedSession, buildPersistedSession, hasRestoredSession,
   installWorkspacePersistence, installWorkspaceWindowSession, parsePersistedSession, prepareWorkspaceRecovery, setSessionWorkspaceId,
   type ParsedWindow, type PersistedSession, type WorkspaceWindowSession,
 } from "./session";

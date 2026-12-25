@@ -121,6 +121,6 @@ it("routes editor and badge identity through the shared answerer", () => {
   const editor = readFileSync(new URL("../document/propertySession.ts", import.meta.url), "utf8");
   const badges = readFileSync(new URL("../references/blockRefCounts.ts", import.meta.url), "utf8");
   expect(editor, "I-12: ordinary editor identity uses existingBlockId; exemplar document/edits/identity.ts").toContain("value: existingBlockId(raw, format)");
-  expect(editor).not.toContain("knownIdentityAbsent");
+  expect(editor).not.toContain("authoredIdOf");
   expect(badges, "I-12: badges use blockExternalId, which delegates to existingBlockId").toContain("blockExternalId(id)");
 });
