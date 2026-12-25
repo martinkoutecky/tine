@@ -845,8 +845,14 @@ function captureDrawerOpener(trigger?: HTMLElement | null) {
 }
 export function takeDrawerOpener() { const value = opener; opener = null; return value; }
 function clearDrawerOpener() { opener = null; }
+/** Give the keyboard to the page of the pane the user is in, never another's: a
+ * focus that lands in a pane moves the user there. A split marks that pane (one
+ * pane has no mark); a pane without a page scroller, a PDF, takes no focus. */
 export function focusMainContent() {
-  const main = mainWindow.document.querySelector<HTMLElement>(".pane-focused .main-content, .main-content");
+  const split = mainWindow.document.querySelector(".pane-focused");
+  const main = split
+    ? split.querySelector<HTMLElement>(".main-content")
+    : mainWindow.document.querySelector<HTMLElement>(".main-content");
   main?.focus?.();
 }
 export function restoreDrawerFocus(reason: DrawerDismissReason) {
