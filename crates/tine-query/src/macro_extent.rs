@@ -3,6 +3,7 @@
 //! UTF-8 bytes; the frontend converts them to UTF-16 at its boundary. Malformed
 //! or unterminated candidates are omitted; arguments remain authored bytes.
 use super::macro_names::macro_dialect;
+use super::tql_scan::Scan;
 use tine_base::macro_names::QUERY_MACRO_NAMES;
 
 /// Which grammar's literals protect a delimiter while scanning FORM text.
@@ -51,6 +52,7 @@ pub(super) fn scan_braces(text: &str, family: FormFamily, form_depth: i32) -> Ve
     scan_work(text.len());
     let bytes = text.as_bytes();
     let mut out = Vec::new();
+    let mut scan = Scan::new(text);
     let mut depth = form_depth;
     let mut i = 0usize;
     while i < bytes.len() {
@@ -58,7 +60,12 @@ pub(super) fn scan_braces(text: &str, family: FormFamily, form_depth: i32) -> Ve
         // apostrophe (`'foo`, `#'x`) is never a SQL string, and a semicolon in
         // TQL form text is never a comment.
         let edn = depth > form_depth || family == FormFamily::Edn;
-        if let Some(end) = protected_end(text, i, edn) {
+        let end = if edn {
+            protected_end(text, i)
+        } else {
+            scan.skip(i)
+        };
+        if let Some(end) = end {
             i = end;
             continue;
         }
@@ -97,12 +104,11 @@ fn scan_work(_bytes: usize) {
     SCAN_WORK.with(|w| w.set(w.get() + _bytes));
 }
 
-// Literal/comment/reference protection shared by splitting and extent reading.
-fn protected_end(text: &str, at: usize, edn: bool) -> Option<usize> {
+// EDN's literal, comment and reference protection, shared by splitting and extent reading.
+fn protected_end(text: &str, at: usize) -> Option<usize> {
     match text.as_bytes()[at] {
-        b'"' if edn => Some(edn_string_end(text, at)),
-        b'\'' if !edn => Some(sql_quoted_end(text, at, b'\'')),
-        b';' if edn => Some(text[at..].find('\n').map_or(text.len(), |end| at + end)),
+        b'"' => Some(edn_string_end(text, at)),
+        b';' => Some(line_end(text, at)),
         b'[' if text.as_bytes().get(at + 1) == Some(&b'[') => Some(page_ref_end(text, at)),
         _ => None,
     }
@@ -110,7 +116,7 @@ fn protected_end(text: &str, at: usize, edn: bool) -> Option<usize> {
 
 /// Index just past an EDN double-quoted string opening at `at`; end of input if
 /// unterminated. Only `\` escapes the next byte.
-fn edn_string_end(text: &str, at: usize) -> usize {
+pub(super) fn edn_string_end(text: &str, at: usize) -> usize {
     tine_base::edn::string_end(text, at).unwrap_or(text.len())
 }
 
@@ -137,10 +143,19 @@ pub(super) fn sql_quoted_end(text: &str, at: usize, quote: u8) -> usize {
 /// unterminated. Page refs do not nest, so the first `]]` closes it, which is
 /// what makes `[[a}}b]]` opaque to the scan.
 pub(super) fn page_ref_end(text: &str, at: usize) -> usize {
-    match text[at + 2..].find("]]") {
-        Some(offset) => at + 2 + offset + 2,
-        None => text.len(),
-    }
+    past(text, at + 2, "]]")
+}
+
+/// Index just past the next `mark` from `at` on; end of input without one.
+pub(super) fn past(text: &str, at: usize, mark: &str) -> usize {
+    text[at..]
+        .find(mark)
+        .map_or(text.len(), |n| at + n + mark.len())
+}
+
+/// The end of the line `at` is in, before its line break.
+pub(super) fn line_end(text: &str, at: usize) -> usize {
+    text[at..].find('\n').map_or(text.len(), |n| at + n)
 }
 
 /// One query macro as it sits in the ORIGINAL raw source.
@@ -196,12 +211,14 @@ fn macro_name_at(raw: &str, start: usize) -> Option<&'static str> {
 }
 
 fn macro_extents(raw: &str, limit: usize) -> Vec<MacroExtent> {
-    struct Candidate {
+    struct Candidate<'a> {
         start: usize,
         argument: usize,
         name: &'static str,
         base: usize,
         end: Option<usize>,
+        /// The reading of its form, for a TQL macro.
+        scan: Option<Scan<'a>>,
     }
     scan_work(raw.len());
     let bytes = raw.as_bytes();
@@ -209,32 +226,21 @@ fn macro_extents(raw: &str, limit: usize) -> Vec<MacroExtent> {
     let mut active: Vec<usize> = Vec::new();
     let (mut i, mut depth) = (0usize, 0usize);
     while i < raw.len() {
-        if active.is_empty() {
+        if let Some(&index) = active.last() {
+            let candidate = &mut candidates[index];
+            let end = match &mut candidate.scan {
+                Some(scan) if depth <= candidate.base + 2 => scan.skip(i),
+                _ => protected_end(raw, i),
+            };
+            if let Some(end) = end {
+                i = end;
+                continue;
+            }
+        } else {
             let Some(offset) = raw[i..].find("{{") else {
                 break;
             };
             i += offset;
-            let Some(name) = macro_name_at(raw, i) else {
-                i += 2;
-                continue;
-            };
-            candidates.push(Candidate {
-                start: i,
-                argument: i + 2 + name.len(),
-                name,
-                base: 0,
-                end: None,
-            });
-            active.push(candidates.len() - 1);
-            depth = 2;
-            i += 2 + name.len();
-            continue;
-        }
-        let candidate = &candidates[*active.last().unwrap()];
-        let edn = depth > candidate.base + 2 || macro_dialect(candidate.name) == FormFamily::Edn;
-        if let Some(end) = protected_end(raw, i, edn) {
-            i = end;
-            continue;
         }
         match bytes[i] {
             b'{' => {
@@ -246,12 +252,17 @@ fn macro_extents(raw: &str, limit: usize) -> Vec<MacroExtent> {
                             name,
                             base: depth,
                             end: None,
+                            scan: (macro_dialect(name) == FormFamily::Tql).then(|| Scan::new(raw)),
                         });
                         active.push(candidates.len() - 1);
                         depth += 2;
                         i += 2 + name.len();
                         continue;
                     }
+                }
+                if active.is_empty() {
+                    i += 2;
+                    continue;
                 }
                 depth += 1;
             }

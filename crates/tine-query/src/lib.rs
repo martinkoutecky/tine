@@ -69,6 +69,7 @@ pub mod statistics;
 pub mod text;
 #[allow(missing_docs)]
 pub mod tql;
+mod tql_scan;
 #[allow(missing_docs)]
 pub mod view;
 #[allow(missing_docs)]

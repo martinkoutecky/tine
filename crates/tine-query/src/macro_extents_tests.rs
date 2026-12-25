@@ -101,3 +101,37 @@ fn multibyte_text_at_a_probed_offset_is_not_a_panic() {
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].argument, "(task TODO)");
 }
+
+/// The macro's end and its options come from the same reading of the text as
+/// the query: an apostrophe opens a string only where the query has one.
+#[test]
+fn an_apostrophe_in_a_name_a_tag_a_comment_or_a_string_ends_nothing() {
+    for form in [
+        "[[Martin's notes]]",
+        "#it's and task = 'TODO'",
+        "#[[it's]]",
+        "task = 'TODO' -- it's",
+        "task = 'TODO' /* it's */",
+        "content = 'it''s }}'",
+        "(#a or #b)",
+        "#foo",
+    ] {
+        for options in ["", " {:limit 5}", "{:title \"it's }}\"}"] {
+            let raw =
+                format!("a {{{{tine-query {form}{options}}}}} it's {{{{query (task TODO)}}}}");
+            let found = query_macro_extents(&raw);
+            assert_eq!(found.len(), 2, "{raw}");
+            assert_eq!(found[0].argument, format!("{form}{options}"), "{raw}");
+            let split = crate::macro_text::split_trailing_map(
+                &found[0].argument,
+                crate::FormFamily::Tql,
+                &tine_config::date::JournalFormat::default(),
+            );
+            assert_eq!(
+                split,
+                (form.to_string(), options.trim().to_string()),
+                "{raw}"
+            );
+        }
+    }
+}

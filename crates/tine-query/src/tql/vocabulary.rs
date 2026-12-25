@@ -172,6 +172,13 @@ pub(super) fn op_applies(target: &Target, op: CmpOp, ty: ValueType) -> bool {
 /// The type a literal spells. It decides how the IR stores the VALUE; the atom
 /// it is compared against is typed by the registry at evaluation (§6.3).
 pub(super) fn literal_type(expr: &Expr) -> ValueType {
+    if let Some(text) = super::text_operand(expr) {
+        return if is_date_literal(text) {
+            ValueType::Date
+        } else {
+            ValueType::Text
+        };
+    }
     match expr {
         Expr::Nested(inner) => literal_type(inner),
         Expr::UnaryOp {
@@ -188,13 +195,6 @@ pub(super) fn literal_type(expr: &Expr) -> ValueType {
                 }
             }
             SqlValue::Boolean(_) => ValueType::Checkbox,
-            SqlValue::SingleQuotedString(text) | SqlValue::DoubleQuotedString(text) => {
-                if is_date_literal(text) {
-                    ValueType::Date
-                } else {
-                    ValueType::Text
-                }
-            }
             _ => ValueType::Text,
         },
         _ => ValueType::Text,

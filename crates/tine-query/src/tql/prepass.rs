@@ -3,7 +3,8 @@
 //! into SQLite expression text before [`sqlparser`] sees it.
 
 use super::*;
-use crate::macro_extent::sql_quoted_end;
+use crate::tql_scan::{names_page, switched_off, unquoted_date, Piece, Scan};
+use std::ops::Range;
 
 // ---------------------------------------------------------------------------
 // 4.2.1 Pre-pass
@@ -29,54 +30,8 @@ pub(super) struct PrePass {
     pub(super) offset: Option<usize>,
 }
 
-/// Byte ranges of every `'…'` string literal, quotes included, with SQL's `''`
-/// doubling honoured.
-///
-/// **M18's invariant, not its letter.** The spec describes one lexical scan
-/// whose literal map every later step consults; the steps below re-derive the
-/// map after each rewrite instead, because a rewrite moves the offsets. What
-/// M18 buys — nothing inside a literal is ever recognised or rewritten,
-/// including a line beginning `-- ` inside a multi-line literal — is exactly
-/// what re-deriving preserves.
-pub(super) fn literal_spans(text: &str) -> Vec<(usize, usize)> {
-    let bytes = text.as_bytes();
-    let mut spans = Vec::new();
-    let mut i = 0usize;
-    while i < bytes.len() {
-        if bytes[i] != b'\'' {
-            i += 1;
-            continue;
-        }
-        let start = i;
-        i += 1;
-        while i < bytes.len() {
-            if bytes[i] == b'\'' {
-                if bytes.get(i + 1) == Some(&b'\'') {
-                    i += 2;
-                    continue;
-                }
-                i += 1;
-                break;
-            }
-            i += 1;
-        }
-        spans.push((start, i));
-    }
-    spans
-}
-
-pub(super) fn inside_literal(spans: &[(usize, usize)], at: usize) -> bool {
-    spans.iter().any(|(start, end)| at >= *start && at < *end)
-}
-
 pub(super) fn pre_pass(text: &str, diagnostics: &mut Vec<Diagnostic>) -> PrePass {
     let (anchor, rest, offset) = take_anchor(text);
-    // The two reporters scan the ACTIVE text only: a row the user turned off
-    // with `-- ` must not invalidate the query (§3.5), so disabled lines are
-    // blanked (same byte length, offsets unchanged) before they look.
-    let active = mask_disabled_lines(&rest);
-    report_stray_anchor(text, &active, offset, diagnostics);
-    report_unquoted_relative_dates(text, &active, offset, diagnostics);
     if rest.trim().is_empty() {
         return PrePass {
             sql: "true".to_string(),
@@ -86,21 +41,19 @@ pub(super) fn pre_pass(text: &str, diagnostics: &mut Vec<Diagnostic>) -> PrePass
             offset: None,
         };
     }
-    // **Disabled runs are isolated FIRST (§4.2.1, §4.3.2 R4).** A run's payload
-    // may be malformed — an unmatched quote or bracket — and scanning it as
-    // part of the surrounding text lets it swallow the next ACTIVE row, which
-    // is exactly the defect `-- task = '` followed by a valid row exposes.
-    // Each run's payload is desugared in isolation with this same scanner.
-    let (lifted, lifted_origins) = lift_disabled_runs(&rest, diagnostics);
-    let mut origins = Vec::new();
-    let sql = desugar_mapped(&lifted, diagnostics, &mut origins);
-    for origin in &mut origins {
-        *origin = offset + lifted_origins[*origin];
-    }
-    let unchanged = sql == rest;
+    let mut problems = Vec::new();
+    let sql = rewrite(&rest, true, &mut problems);
+    diagnostics.extend(problems.into_iter().map(|(at, diagnostic)| {
+        diagnostic.with_span(Some(Span::from_byte_range(
+            text,
+            offset + at.start,
+            offset + at.end,
+        )))
+    }));
+    let unchanged = sql.text == rest;
     PrePass {
-        sql,
-        origins,
+        sql: sql.text,
+        origins: sql.origins.iter().map(|origin| offset + origin).collect(),
         anchor,
         empty: false,
         offset: unchanged.then_some(offset),
@@ -147,483 +100,227 @@ pub(super) fn take_anchor(text: &str) -> (Anchor, String, usize) {
     (Anchor::Block, text.to_string(), 0)
 }
 
-/// `@` anywhere but the front is the author reaching for an anchor in the wrong
-/// place — never silently ignored.
-pub(super) fn report_stray_anchor(
-    original: &str,
-    rest: &str,
-    offset: usize,
-    diagnostics: &mut Vec<Diagnostic>,
-) {
-    let spans = literal_spans(rest);
-    if let Some(at) = rest
-        .char_indices()
-        .find(|(index, ch)| *ch == '@' && !inside_literal(&spans, *index))
-        .map(|(index, _)| index)
-    {
-        diagnostics.push(
-            Diagnostic::new(DiagnosticKind::Syntax, "the anchor goes first").with_span(Some(
-                Span::from_byte_range(original, offset + at, offset + at + 1),
-            )),
-        );
-    }
-}
-
-/// Where the next `[[x]]` / `#x` sits: a value position spells the page NAME as
-/// a string literal (OG `parse-property-value`, M19), anywhere else it is a
-/// `refs` leaf.
-#[derive(Clone, Copy, PartialEq)]
-pub(super) enum Prev {
-    Start,
-    Cmp,
-    Boolean,
-    Open,
-    Comma,
-    Other,
-}
-
-/// Step 2: sugar. `[[x]]` → `ref('x')`, `#x` → `ref('x')`, except in value
-/// position where both become the string literal `'x'`.
-#[cfg(test)]
-pub(super) fn desugar(text: &str, diagnostics: &mut Vec<Diagnostic>) -> String {
-    desugar_mapped(text, diagnostics, &mut Vec::new())
-}
-
-fn desugar_mapped(
-    text: &str,
-    diagnostics: &mut Vec<Diagnostic>,
-    origins: &mut Vec<usize>,
-) -> String {
-    let bytes = text.as_bytes();
-    let mut out = String::with_capacity(text.len());
-    origins.push(0);
-    let mut prev = Prev::Start;
-    // One entry per open paren: whether it is the list of an `in`, and
-    // whether the pre-pass inserted an outer paren around a quantifier call.
-    let mut parens: Vec<(bool, bool)> = Vec::new();
-    let mut pending_in = false;
-    let mut pending_quantifier = false;
-    let mut i = 0usize;
-    while i < bytes.len() {
-        let value_position = prev == Prev::Cmp
-            || (matches!(prev, Prev::Open | Prev::Comma)
-                && parens.last().is_some_and(|(in_list, _)| *in_list));
-        let input_start = i;
-        let output_start = out.len();
-        match bytes[i] {
-            b' ' | b'\t' | b'\r' | b'\n' => {
-                out.push(bytes[i] as char);
-                i += 1;
-            }
-            b'\'' | b'"' => {
-                let end = sql_quoted_end(text, i, bytes[i]);
-                out.push_str(&text[i..end]);
-                prev = Prev::Other;
-                i = end;
-            }
-            b'-' if bytes.get(i + 1) == Some(&b'-') => {
-                let end = text[i..].find('\n').map_or(bytes.len(), |at| i + at);
-                out.push_str(&text[i..end]);
-                i = end;
-            }
-            b'/' if bytes.get(i + 1) == Some(&b'*') => {
-                let end = text[i + 2..]
-                    .find("*/")
-                    .map_or(bytes.len(), |at| i + 2 + at + 2);
-                out.push_str(&text[i..end]);
-                i = end;
-            }
-            b'[' if text[i..].starts_with("[[") => {
-                match text[i + 2..].find("]]") {
-                    Some(offset) => {
-                        let inner = &text[i + 2..i + 2 + offset];
-                        emit_page_name(&mut out, inner, value_position);
-                        i += 2 + offset + 2;
-                    }
-                    None => {
-                        diagnostics.push(Diagnostic::new(
-                            DiagnosticKind::Syntax,
-                            "a page reference opened with `[[` is never closed",
-                        ));
-                        out.push_str(&text[i..]);
-                        i = bytes.len();
-                    }
-                }
-                prev = Prev::Other;
-            }
-            b'#' => {
-                let mut end = i + 1;
-                while end < bytes.len() {
-                    let ch = text[end..].chars().next().expect("boundary");
-                    if ch.is_whitespace() || matches!(ch, '(' | ')' | ',') {
-                        break;
-                    }
-                    end += ch.len_utf8();
-                }
-                if end == i + 1 {
-                    out.push('#');
-                } else {
-                    emit_page_name(&mut out, &text[i + 1..end], value_position);
-                }
-                prev = Prev::Other;
-                i = end;
-            }
-            b'(' => {
-                parens.push((pending_in, pending_quantifier));
-                pending_in = false;
-                pending_quantifier = false;
-                out.push('(');
-                prev = Prev::Open;
-                i += 1;
-            }
-            b')' => {
-                let wrapped_quantifier = parens.pop().is_some_and(|(_, wrapped)| wrapped);
-                out.push(')');
-                if wrapped_quantifier {
-                    out.push(')');
-                }
-                prev = Prev::Other;
-                i += 1;
-            }
-            b',' => {
-                out.push(',');
-                prev = Prev::Comma;
-                i += 1;
-            }
-            b'=' | b'<' | b'>' | b'!' => {
-                let start = i;
-                while i < bytes.len() && matches!(bytes[i], b'=' | b'<' | b'>' | b'!') {
-                    i += 1;
-                }
-                out.push_str(&text[start..i]);
-                prev = Prev::Cmp;
-            }
-            byte if byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'.' => {
-                let start = i;
-                while i < bytes.len()
-                    && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_' || bytes[i] == b'.')
-                {
-                    i += 1;
-                }
-                let word = &text[start..i];
-                let next = next_code_byte(text, i);
-                pending_quantifier = prev == Prev::Boolean
-                    && word.eq_ignore_ascii_case("any")
-                    && next.is_some_and(|at| bytes.get(at) == Some(&b'('));
-                // sqlparser treats `ANY` after a boolean operator as SQL's
-                // reserved quantified-comparison operator. An extra expression
-                // boundary makes the same token unambiguously the TQL function;
-                // the matching close is emitted by the paren frame above.
-                if pending_quantifier {
-                    out.push('(');
-                }
-                out.push_str(word);
-                pending_in = word.eq_ignore_ascii_case("in");
-                // The word-spelled comparison operators put the next token in
-                // value position exactly as `=` does.
-                prev = if ["like", "match", "between"]
-                    .iter()
-                    .any(|op| word.eq_ignore_ascii_case(op))
-                {
-                    Prev::Cmp
-                } else if word.eq_ignore_ascii_case("and") || word.eq_ignore_ascii_case("or") {
-                    Prev::Boolean
-                } else {
-                    Prev::Other
-                };
-            }
-            _ => {
-                let ch = text[i..].chars().next().expect("boundary");
-                out.push(ch);
-                prev = Prev::Other;
-                i += ch.len_utf8();
-            }
-        }
-        let emitted = out.get(output_start..).expect("emitted boundary");
-        let unchanged = text.get(input_start..i) == Some(emitted);
-        origins.extend((1..=emitted.len()).map(|n| {
-            if unchanged {
-                input_start + n
-            } else if n == emitted.len() {
-                i
-            } else {
-                input_start
-            }
-        }));
-    }
-    out
-}
-
-/// Next non-comment token byte. Quantifier calls remain calls when SQL comments
-/// separate their name and argument list, and comment payload is never scanned.
-pub(super) fn next_code_byte(text: &str, mut at: usize) -> Option<usize> {
-    let bytes = text.as_bytes();
-    loop {
-        while bytes.get(at).is_some_and(|byte| byte.is_ascii_whitespace()) {
-            at += 1;
-        }
-        if bytes.get(at) == Some(&b'-') && bytes.get(at + 1) == Some(&b'-') {
-            at = text[at..]
-                .find('\n')
-                .map_or(bytes.len(), |end| at + end + 1);
-            continue;
-        }
-        if bytes.get(at) == Some(&b'/') && bytes.get(at + 1) == Some(&b'*') {
-            at = text[at + 2..]
-                .find("*/")
-                .map_or(bytes.len(), |end| at + 2 + end + 2);
-            continue;
-        }
-        return (at < bytes.len()).then_some(at);
-    }
-}
-
-pub(super) fn emit_page_name(out: &mut String, inner: &str, value_position: bool) {
-    let quoted = format!("'{}'", inner.replace('\'', "''"));
-    if value_position {
-        out.push_str(&quoted);
-    } else {
-        out.push_str("ref(");
-        out.push_str(&quoted);
-        out.push(')');
-    }
-}
-
-/// `today` is a vocabulary identifier; every other relative date is quoted. An
-/// unquoted `-7d` would parse as arithmetic on an unknown identifier, so it is
-/// caught here where the suggestion can name the fix.
-pub(super) fn report_unquoted_relative_dates(
-    original: &str,
-    text: &str,
-    offset: usize,
-    diagnostics: &mut Vec<Diagnostic>,
-) {
-    let spans = literal_spans(text);
-    let bytes = text.as_bytes();
-    let mut i = 0usize;
-    while i < bytes.len() {
-        if !matches!(bytes[i], b'-' | b'+') || inside_literal(&spans, i) {
-            i += 1;
-            continue;
-        }
-        let mut end = i + 1;
-        while end < bytes.len() && bytes[end].is_ascii_digit() {
-            end += 1;
-        }
-        if end == i + 1 || !bytes.get(end).is_some_and(|b| b"dwmy".contains(b)) {
-            i += 1;
-            continue;
-        }
-        let unit = end;
-        end += 1;
-        if bytes
-            .get(end)
-            .is_some_and(|b| b.is_ascii_alphanumeric() || *b == b'_')
-        {
-            i += 1;
-            continue;
-        }
-        let literal = &text[i..=unit];
-        diagnostics.push(
-            Diagnostic {
-                suggestions: vec![format!("quote relative dates: '{literal}'")],
-                ..Diagnostic::new(
-                    DiagnosticKind::Syntax,
-                    format!("`{literal}` is a relative date and must be quoted"),
-                )
-            }
-            .with_span(Some(Span::from_byte_range(
-                original,
-                offset + i,
-                offset + end,
-            ))),
-        );
-        i = end;
-    }
-}
-
-/// One `-- ` run and where it sits in the text.
-pub(super) struct DisabledRun {
-    first_line: usize,
-    last_line: usize,
-    indent: String,
-    payload: String,
+/// SQL being written, with the authored byte each of its boundaries stands
+/// for. A boundary between two parts belongs to the later one.
+struct Sql {
+    text: String,
     origins: Vec<usize>,
 }
 
-/// `text` with every disabled (`-- payload`) line replaced by spaces of equal
-/// byte length. Uses the same predicate as `lift_disabled_runs`, so the two
-/// agree on which lines are disabled.
-fn mask_disabled_lines(text: &str) -> String {
-    let spans = literal_spans(text);
-    let mut out = String::with_capacity(text.len());
-    let mut offset = 0usize;
-    for (n, line) in text.split('\n').enumerate() {
-        if n > 0 {
-            out.push('\n');
-        }
-        let indent_len = line.len() - line.trim_start().len();
-        let trimmed = line.trim();
-        let disabled = !inside_literal(&spans, offset + indent_len)
-            && trimmed != "--"
-            && trimmed.starts_with("-- ")
-            && !trimmed[3..].trim().is_empty();
-        if disabled {
-            out.extend(line.chars().map(|c| if c == '\r' { '\r' } else { ' ' }));
-            // keep byte length: pad for multibyte characters
-            let extra = line.len() - line.chars().count();
-            out.extend(std::iter::repeat(' ').take(extra));
-        } else {
-            out.push_str(line);
-        }
-        offset += line.len() + 1;
-    }
-    out
-}
-
-/// Step 3 (Q12): a maximal run of `-- ` lines becomes a positional
-/// `<connector> off(<rest>)`. Positional replacement is what makes nesting free:
-/// a run inside a parenthesized group becomes an `off()` operand of that group.
-fn lift_disabled_runs(text: &str, diagnostics: &mut Vec<Diagnostic>) -> (String, Vec<usize>) {
-    let spans = literal_spans(text);
-    let mut lines: Vec<String> = Vec::new();
-    let mut kinds: Vec<Option<(String, String, Vec<usize>)>> = Vec::new();
-    let mut line_origins = Vec::new();
-    let mut offset = 0usize;
-    for line in text.split('\n') {
-        let indent_len = line.len() - line.trim_start().len();
-        let trimmed = line.trim();
-        let starts_in_literal = inside_literal(&spans, offset + indent_len);
-        let payload = if starts_in_literal || trimmed == "--" || !trimmed.starts_with("-- ") {
-            None
-        } else {
-            let rest = trimmed[3..].trim();
-            let start = offset + (rest.as_ptr() as usize - line.as_ptr() as usize);
-            (!rest.is_empty()).then(|| {
-                (
-                    line[..indent_len].to_string(),
-                    rest.to_string(),
-                    (start..=start + rest.len()).collect(),
-                )
-            })
-        };
-        line_origins.push((offset..=offset + line.len()).collect::<Vec<_>>());
-        kinds.push(payload);
-        lines.push(line.to_string());
-        offset += line.len() + 1;
+impl Sql {
+    /// Authored text, as it stands.
+    fn copy(&mut self, authored: &str, at: usize) {
+        self.append(Sql {
+            text: authored.to_string(),
+            origins: (at..=at + authored.len()).collect(),
+        });
     }
 
-    let mut runs: Vec<DisabledRun> = Vec::new();
-    let mut index = 0usize;
-    while index < kinds.len() {
-        let Some((indent, payload, mut origins)) = kinds[index].clone() else {
-            index += 1;
-            continue;
-        };
-        let first_line = index;
-        let mut joined = payload;
-        index += 1;
-        while let Some(Some((_, next, next_origins))) = kinds.get(index) {
-            origins.push(next_origins[0]);
-            origins.extend_from_slice(&next_origins[1..]);
-            joined.push(' ');
-            joined.push_str(next);
-            index += 1;
-        }
-        runs.push(DisabledRun {
-            first_line,
-            last_line: index - 1,
-            indent,
-            payload: joined,
+    /// Text that stands for the authored bytes `from..to`.
+    fn write(&mut self, sql: &str, from: usize, to: usize) {
+        let mut origins = vec![from; sql.len()];
+        origins.push(to);
+        self.append(Sql {
+            text: sql.to_string(),
             origins,
         });
     }
 
-    for run in &runs {
-        let (connector, rest) = split_connector(&run.payload);
-        // The isolated operand gets the same sugar treatment as active text,
-        // from the same scanner (§4.2.1) — a disabled `[[a]]` is still a ref.
-        // Its diagnostics are disabled: a broken row a user turned off must not
-        // invalidate the query (§3.5).
-        let mut inner_diagnostics = Vec::new();
-        let rest_start = run.payload.len() - rest.len();
-        let mut payload_origins = Vec::new();
-        let sugared = desugar_mapped(rest, &mut inner_diagnostics, &mut payload_origins);
-        for origin in &mut payload_origins {
-            *origin = run.origins[rest_start + *origin];
-        }
-        // A payload with a forbidden shape (`@page` placeholder, subquery, …)
-        // parses but would fail the WHOLE-query shape check and invalidate the
-        // active query; it is captured like any other malformed disabled row.
-        let parses =
-            parse_expr_guarded(&sugared).is_ok_and(|expr| reject_forbidden_shapes(&expr).is_none());
-        if parses {
-            for diagnostic in inner_diagnostics {
-                diagnostics.push(Diagnostic {
-                    disabled: true,
-                    ..diagnostic
-                });
-            }
-        }
-        let replacement = if parses {
-            format!("{}{connector}off({sugared})", run.indent)
-        } else {
-            // **Captured before the surrounding parse, never substituted with
-            // `off(false)` (§4.2.1, R4).** `off(false)` is a lie the author
-            // never wrote and it destroys the payload; the capsule keeps the
-            // exact bytes, so a save and reopen returns the same broken row and
-            // the renderer can show what the author typed. The disabled
-            // diagnostic that goes with it is derived at lowering, from the
-            // `off(…)` this replacement puts around it.
-            format!(
-                "{}{connector}off(raw_hex('{}', '{}'))",
-                run.indent,
-                DiagnosticKind::Syntax.capsule_name(),
-                encode_raw_hex(rest)
-            )
-        };
-        // Carry the source coordinates from the rewrite itself. A second line
-        // scanner would disagree on multiline literals and continuation runs.
-        let prefix = run.indent.len() + connector.len() + 4; // inserted `off(`
-        let start = run.origins[rest_start];
-        let end = *run.origins.last().unwrap();
-        let mut replacement_origins = vec![start; replacement.len() + 1];
-        if parses {
-            replacement_origins[prefix..=prefix + sugared.len()].copy_from_slice(&payload_origins);
-        }
-        *replacement_origins.last_mut().unwrap() = end;
-        line_origins[run.first_line] = replacement_origins;
-        lines[run.first_line] = replacement;
-        for line in run.first_line + 1..=run.last_line {
-            lines[line] = String::new();
-            line_origins[line].truncate(1);
-        }
+    fn append(&mut self, part: Sql) {
+        self.origins.pop();
+        self.origins.extend(part.origins);
+        self.text.push_str(&part.text);
     }
-    let mut origins = vec![0];
-    for (index, map) in line_origins.into_iter().enumerate() {
-        if index > 0 {
-            origins.push(map[0]);
-        }
-        // A generated prefix may begin at its payload, rather than at the
-        // preceding newline's end. The boundary belongs to the next token.
-        *origins.last_mut().unwrap() = map[0];
-        origins.extend_from_slice(&map[1..]);
-    }
-    (lines.join("\n"), origins)
 }
 
-pub(super) fn split_connector(payload: &str) -> (&'static str, &str) {
-    for (word, connector) in [("and", "and "), ("or", "or ")] {
-        if payload
-            .get(..word.len())
-            .is_some_and(|head| head.eq_ignore_ascii_case(word))
-            && payload
-                .as_bytes()
-                .get(word.len())
-                .is_some_and(u8::is_ascii_whitespace)
-        {
-            return (connector, payload[word.len()..].trim_start());
+/// What stands where the query expects a condition or a connector next.
+#[derive(Clone, Copy, PartialEq)]
+enum Slot {
+    /// Nothing yet: the start, or after a connector, `(` or `,`.
+    Empty,
+    /// Only switched-off lines.
+    Off,
+    /// Code.
+    Full,
+}
+
+/// Step 2: a page name becomes `ref('x')`, whether it is a condition or a
+/// value (the lowering knows by its place in the tree), and a run of `-- `
+/// lines becomes one `off(…)` where it stands (Q12), so a run inside a group
+/// is an operand of that group. `rows` is false for the text of such a run.
+fn rewrite(text: &str, rows: bool, problems: &mut Vec<(Range<usize>, Diagnostic)>) -> Sql {
+    let mut problem = |at: usize, end: usize, message: String, suggestions: Vec<String>| {
+        let diagnostic = Diagnostic::new(DiagnosticKind::Syntax, message);
+        let diagnostic = Diagnostic {
+            suggestions,
+            ..diagnostic
+        };
+        problems.push((at..end, diagnostic));
+    };
+    let mut out = Sql {
+        text: String::with_capacity(text.len()),
+        origins: vec![0],
+    };
+    let mut scan = Scan::new(text);
+    let mut slot = Slot::Empty;
+    // The latest connector of every open group.
+    let mut joins: Vec<Option<&str>> = vec![None];
+    // The first token below the switched-off lines the pass is among.
+    let mut below = (0usize, "");
+    let mut at = 0usize;
+    while at < text.len() {
+        let (piece, mut end) = scan.piece(at);
+        let token = &text[at..end];
+        match piece {
+            // `off(a -- note)` would comment its own bracket out.
+            Piece::Comment if !rows => out.write(" ", at, end),
+            Piece::Comment => {
+                let (lines, last_end) = switched_off(text, at);
+                if lines.is_empty() {
+                    out.copy(token, at);
+                    at = end;
+                    continue;
+                }
+                end = last_end;
+                if below.0 < end {
+                    below = scan.clone().next_token(end);
+                }
+                let (own, off) = off_row(text, &lines);
+                let (last, next_join) = (joins.pop().flatten(), connector(below.1));
+                // Where the line stands for a condition, its own connector
+                // joins nothing: taking it would regroup the active ones.
+                let join = match slot {
+                    Slot::Full => own.or(next_join).or(last),
+                    Slot::Empty | Slot::Off => last.or(own).or(next_join),
+                };
+                let join = join.unwrap_or("and");
+                // Its own line may have been the first of the group: then the
+                // condition after it has no connector of its own.
+                let follows =
+                    slot != Slot::Full && next_join.is_none() && !matches!(below.1, "" | ")" | ",");
+                joins.push(if follows || slot != Slot::Empty {
+                    Some(join)
+                } else {
+                    last
+                });
+                if slot != Slot::Empty {
+                    out.write(&format!("{join} "), at, at);
+                }
+                out.append(off);
+                if follows {
+                    out.write(&format!(" {join} "), end, end);
+                } else if slot == Slot::Empty {
+                    slot = Slot::Off;
+                }
+            }
+            Piece::Link | Piece::Tag => {
+                let has_end = !token.contains("[[") || token.contains("]]");
+                let name = match piece {
+                    _ if !has_end => None,
+                    Piece::Link => Some(token[2..token.len() - 2].to_string()),
+                    // `[[]]` alone is the text of a tag, and no name.
+                    _ => tine_text::tags::tag_name(token).filter(|name| !name.contains("[[")),
+                };
+                if let Some(name) = name.filter(|name| names_page(name)) {
+                    let name = crate::print::sql_string(&name);
+                    out.write(&format!("ref({name})"), at, end);
+                } else {
+                    let message = if has_end {
+                        format!("`{token}` names no page")
+                    } else {
+                        "a page reference opened with `[[` is never closed".to_string()
+                    };
+                    problem(at, end, message, Vec::new());
+                    out.copy(token, at);
+                }
+                slot = Slot::Full;
+            }
+            Piece::Quoted | Piece::Code => {
+                match token {
+                    "(" => joins.push(None),
+                    ")" => drop(joins.pop()),
+                    // The author reaching for an anchor in the wrong place.
+                    "@" => problem(at, end, "the anchor goes first".to_string(), Vec::new()),
+                    // `today` is a vocabulary identifier; every other relative
+                    // date is quoted. `-7d` would be arithmetic on a name.
+                    "-" | "+" => {
+                        if let Some(end) = unquoted_date(text, at) {
+                            let date = &text[at..end];
+                            problem(
+                                at,
+                                end,
+                                format!("`{date}` is a relative date and must be quoted"),
+                                vec![format!("quote relative dates: '{date}'")],
+                            );
+                        }
+                    }
+                    _ => {}
+                }
+                if let (Some(word), Some(join)) = (connector(token), joins.last_mut()) {
+                    *join = Some(word);
+                }
+                if connector(token).is_some() || matches!(token, "(" | ",") {
+                    slot = Slot::Empty;
+                } else if !token.trim().is_empty() {
+                    slot = Slot::Full;
+                }
+                out.copy(token, at);
+            }
         }
+        at = end;
     }
-    ("", payload)
+    out
+}
+
+/// The connector a run of switched-off lines begins with, and the run as
+/// `off(…)`. It is read apart from the text around it: an open quote or
+/// bracket in it cannot swallow the next active line (§4.2.1, §4.3.2 R4).
+fn off_row(text: &str, lines: &[Range<usize>]) -> (Option<&'static str>, Sql) {
+    let authored: Vec<&str> = lines.iter().map(|line| &text[line.clone()]).collect();
+    let payload = authored.join("\n");
+    let places: Vec<usize> = lines.iter().flat_map(|l| l.start..=l.end).collect();
+    let (own, body) = split_connector(&payload);
+    let places = &places[payload.len() - body.len()..];
+    let (from, to) = (places[0], places[body.len()]);
+    let mut problems = Vec::new();
+    let mut inner = rewrite(body, false, &mut problems);
+    for origin in &mut inner.origins {
+        *origin = places[*origin];
+    }
+    // A forbidden shape (`@page` placeholder, subquery, …) parses but would
+    // fail the WHOLE query's shape check, so it counts as malformed too.
+    let parses = problems.is_empty()
+        && parse_expr_guarded(&inner.text)
+            .is_ok_and(|expr| reject_forbidden_shapes(&expr).is_none());
+    let mut off = Sql {
+        text: String::new(),
+        origins: vec![from],
+    };
+    off.write("off(", from, from);
+    if parses {
+        off.append(inner);
+    } else {
+        // **Captured, never `off(false)` (§4.2.1, R4)**: the capsule keeps the
+        // exact bytes, so a save and reopen returns the same broken row.
+        let kind = DiagnosticKind::Syntax.capsule_name();
+        let capsule = format!("raw_hex('{kind}', '{}')", encode_raw_hex(body));
+        off.write(&capsule, from, to);
+    }
+    off.write(")", to, to);
+    // The parser names the line of an error: the lines below keep theirs.
+    let kept = off.text.matches('\n').count();
+    off.write(&"\n".repeat(lines.len().saturating_sub(kept + 1)), to, to);
+    (own, off)
+}
+
+fn connector(word: &str) -> Option<&'static str> {
+    (["and", "or"].into_iter()).find(|known| word.eq_ignore_ascii_case(known))
+}
+
+fn split_connector(payload: &str) -> (Option<&'static str>, &str) {
+    let split = payload.split_once(|c: char| c.is_ascii_whitespace());
+    match split.map(|(word, rest)| (connector(word), rest)) {
+        Some((Some(word), rest)) => (Some(word), rest.trim_start()),
+        _ => (None, payload),
+    }
 }

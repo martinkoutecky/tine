@@ -359,11 +359,14 @@ fn print_tql_layered(filter: &Filter) -> String {
                 if previous_was_off {
                     lines.push("--".to_string());
                 }
-                lines.push(format!(
-                    "-- {lead}{}",
-                    tql_expr(off_content(inner), Prec::And)
-                ));
-                previous_was_off = true;
+                let text = tql_expr(off_content(inner), Prec::And);
+                // `-- ` reaches to the end of the line, a string may go on.
+                previous_was_off = !text.contains('\n');
+                lines.push(if previous_was_off {
+                    format!("-- {lead}{text}")
+                } else {
+                    format!("{lead}off({text})")
+                });
             }
             other => {
                 lines.push(format!("{lead}{}", tql_group_item(other, parent)));
@@ -489,7 +492,7 @@ fn tql_rel(rel: Rel, quant: Quant, pred: &Filter, through_page: bool) -> String 
             other => tql_expr(other, Prec::Atom),
         },
         Rel::Refs => match pred.ref_name() {
-            Some(name) => format!("[[{name}]]"),
+            Some(name) => crate::tql_scan::page_ref(&name),
             None => format!("any(refs, {})", tql_expr(pred, Prec::Or)),
         },
         Rel::DirectRefs => match pred.ref_name() {

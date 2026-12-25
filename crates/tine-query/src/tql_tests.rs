@@ -61,28 +61,18 @@ fn b_query_like_prefix_uses_the_matchers_escape_semantics() {
 #[test]
 fn quantifier_disambiguation_ignores_quoted_text_and_comments() {
     let source = "content = 'any(children, true)' and content = \"every(children, true)\" -- none(children, true)\nor any(children, true)";
-    let rewritten = desugar(source, &mut Vec::new());
-    assert_eq!(
-        rewritten,
-        "content = 'any(children, true)' and content = \"every(children, true)\" -- none(children, true)\nor (any(children, true))"
-    );
-    assert_eq!(
-        desugar(
-            "content like '%x%' and any /* any in a comment */ (children, true)",
-            &mut Vec::new(),
-        ),
-        "content like '%x%' and (any /* any in a comment */ (children, true))"
-    );
-
-    let mut diagnostics = Vec::new();
-    let unchanged = pre_pass("content = 'any(children, true)'", &mut diagnostics);
-    assert_eq!(unchanged.offset, Some(0));
-    let rewritten = pre_pass(
+    for unchanged in [
+        source,
+        "content like '%x%' and any /* any in a comment */ (children, true)",
+        "content = 'any(children, true)'",
         "content like '%x%' and any(children, true)",
-        &mut diagnostics,
-    );
-    assert_eq!(rewritten.offset, None);
-    assert!(diagnostics.is_empty());
+    ] {
+        let mut diagnostics = Vec::new();
+        let pre = pre_pass(unchanged, &mut diagnostics);
+        assert_eq!((pre.sql.as_str(), pre.offset), (unchanged, Some(0)));
+        assert!(diagnostics.is_empty());
+        assert!(parse_expr_guarded(unchanged).is_ok(), "{unchanged}");
+    }
 }
 
 #[test]
@@ -781,8 +771,8 @@ fn the_recursion_limit_refuses_a_pathological_nesting() {
 
 #[test]
 fn literal_spans_honour_doubled_quotes() {
-    let text = "a 'b''c' d";
-    assert_eq!(literal_spans(text), vec![(2, 8)]);
+    use crate::tql_scan::{Piece, Scan};
+    assert_eq!(Scan::new("a 'b''c' d").piece(2), (Piece::Quoted, 8));
 }
 
 #[test]
@@ -1429,5 +1419,210 @@ fn a_double_quoted_operand_is_no_page_name_literal() {
             query.diagnostics
         );
         assert!(page_name_literals(source).is_empty(), "{source}");
+    }
+}
+
+// -- one reading of the text ----------------------------------------------
+
+fn message_free(text: &str) -> Filter {
+    let query = parse(text);
+    assert!(
+        query.diagnostics.iter().all(|d| d.disabled),
+        "{text:?}: {:?}",
+        query.diagnostics
+    );
+    query.filter
+}
+
+#[test]
+fn a_name_or_a_comment_hides_nothing_and_is_no_code() {
+    let done = || Filter::attr(Attr::Task, CmpOp::Eq, Value::text("DONE"));
+    let off = || Filter::off(done());
+    for (text, expected) in [
+        (
+            "[[Martin's notes]]\n-- and task = 'DONE'",
+            Filter::and(vec![Filter::page_ref("Martin's notes"), off()]),
+        ),
+        (
+            "[[a]] -- don't show done\n-- or task = 'DONE'",
+            Filter::or(vec![Filter::page_ref("a"), off()]),
+        ),
+        ("[[@John]]", Filter::page_ref("@John")),
+        ("@block and #@John", Filter::page_ref("@John")),
+        ("[[John]] -- ask @bob, since -7d", Filter::page_ref("John")),
+        ("#report-7d", Filter::page_ref("report-7d")),
+        ("[[Plan +3m]]", Filter::page_ref("Plan +3m")),
+        ("#a--b", Filter::page_ref("a--b")),
+    ] {
+        assert_eq!(message_free(text), expected, "{text:?}");
+    }
+}
+
+/// A tag is what the block parser reads, up to a bracket that closes
+/// something around it.
+#[test]
+fn a_tag_names_the_page_it_names_in_a_block() {
+    let page = |name| Filter::page_ref(name);
+    for (text, expected) in [
+        ("#foo.", page("foo")),
+        ("#foo.bar", page("foo.bar")),
+        ("#foo?!", page("foo")),
+        ("#it's", page("it")),
+        ("#ns:b", page("ns")),
+        ("#foo)", page("foo)")),
+        ("#a/\u{e9}\u{4e2d}", page("a/\u{e9}\u{4e2d}")),
+        ("#[[a b]]", page("a b")),
+        ("#[[it's]].", page("it's")),
+        ("(#a or #b.)", Filter::or(vec![page("a"), page("b")])),
+        ("(#a(1) or #b)", Filter::or(vec![page("a(1)"), page("b")])),
+        (
+            "any(children, #foo)",
+            Filter::rel(Rel::Children, Quant::Any, page("foo")),
+        ),
+        ("#foo -- it's", page("foo")),
+    ] {
+        assert_eq!(message_free(text), expected, "{text:?}");
+    }
+    for text in [
+        "#", "#'a'", "#a#b", "#[[ ]]", "[[]]", "[[ ]]", "[[a\nb]]", "#[[",
+    ] {
+        let refused = rejected(text);
+        assert!(
+            refused[0].message.contains("names no page")
+                || refused[0].message.contains("is never closed"),
+            "{text:?}: {refused:?}"
+        );
+        assert!(refused[0].span.is_some(), "{text:?}");
+    }
+}
+
+#[test]
+fn a_name_is_a_value_where_the_tree_has_a_value() {
+    for (names, strings) in [
+        (
+            "@page and day between [[2026-01-01]] and #2026-01-31",
+            "@page and day between '2026-01-01' and '2026-01-31'",
+        ),
+        ("@page and name = ([[A]])", "@page and name = ('A')"),
+        (
+            "@page and name not in ([[A]], #B)",
+            "@page and name not in ('A', 'B')",
+        ),
+        ("content regexp [[A]]", "content regexp 'A'"),
+        ("content like [[A%]]", "content like 'A%'"),
+        ("prop('k') = [[2026-01-01]]", "prop('k') = '2026-01-01'"),
+        ("tag(#A)", "tag('A')"),
+    ] {
+        assert_eq!(message_free(names), message_free(strings), "{names}");
+    }
+    assert!(page_name_literals("@page and name = [[A]]").is_empty());
+    assert!(parse("[[A]] = 'x'").is_invalid());
+}
+
+/// `filter` without its switched-off conditions.
+fn active(filter: &Filter) -> Filter {
+    let kept = |items: &[Filter]| -> Vec<Filter> {
+        items
+            .iter()
+            .filter(|item| !matches!(item, Filter::Off { .. }))
+            .map(active)
+            .filter(|item| !matches!(item, Filter::And { items } | Filter::Or { items } if items.is_empty()))
+            .collect()
+    };
+    let one = |mut items: Vec<Filter>, join: fn(Vec<Filter>) -> Filter| match items.len() {
+        1 => items.remove(0),
+        _ => join(items),
+    };
+    match filter {
+        Filter::And { items } => one(kept(items), Filter::and),
+        Filter::Or { items } => one(kept(items), Filter::or),
+        other => other.clone(),
+    }
+}
+
+fn offs(filter: &Filter) -> usize {
+    match filter {
+        Filter::And { items } | Filter::Or { items } => items.iter().map(offs).sum(),
+        Filter::Off { .. } => 1,
+        _ => 0,
+    }
+}
+
+/// Whatever a switched-off line or a comment holds, and wherever it stands
+/// between conditions, the active query means what it means without it, every
+/// line is still there, and the printed text says the same.
+#[test]
+fn switched_off_lines_and_comments_never_touch_the_active_query() {
+    const JUNK: [&str; 16] = [
+        "don't care",
+        "task = '",
+        "[[open",
+        "#[[open",
+        "(",
+        ")(",
+        "@bob",
+        "day > -7d",
+        "/* x",
+        "*/",
+        "#it's",
+        "-- twice",
+        "[[a]] -- it's",
+        "content = \"",
+        "note",
+        "[[\u{e9} b]] and #c",
+    ];
+    const CODE: [&str; 5] = [
+        "[[Martin's]]",
+        "#b.",
+        "task = 'it''s -- x'",
+        "(#c or [[d]])",
+        "not #e",
+    ];
+    let mut seed = 0x9E37_79B9_u64;
+    let mut pick = |n: usize| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        (seed % n as u64) as usize
+    };
+    for _ in 0..3000 {
+        let (mut text, mut plain, mut rows, mut after_off) =
+            (String::new(), String::new(), 0, false);
+        let trailing = pick(2) == 0;
+        let count = 1 + pick(4);
+        for n in 0..count {
+            for _ in 0..pick(3) {
+                if after_off {
+                    text.push_str("--\n");
+                }
+                text.push_str(&format!("  -- {}\n", JUNK[pick(JUNK.len())]));
+                (rows, after_off) = (rows + 1, true);
+            }
+            let join = ["and", "or"][pick(2)];
+            let code = CODE[pick(CODE.len())];
+            let line = match (trailing, n) {
+                (true, n) if n + 1 < count => format!("{code} {join}"),
+                (false, n) if n > 0 => format!("{join} {code}"),
+                _ => code.to_string(),
+            };
+            plain.push_str(&line);
+            plain.push('\n');
+            text.push_str(&line);
+            if pick(3) == 0 {
+                text.push_str(&format!(" -- {}", JUNK[pick(JUNK.len())]));
+            }
+            text.push('\n');
+            after_off = false;
+        }
+        let filter = message_free(&text);
+        assert_eq!(active(&filter), message_free(&plain), "{text}");
+        assert_eq!(offs(&filter), rows, "{text}");
+        let printed = crate::print::print_tql(&parse(&text));
+        assert_eq!(
+            active(&message_free(&printed)),
+            active(&filter),
+            "{text}\n=>\n{printed}"
+        );
+        assert_eq!(offs(&message_free(&printed)), rows, "{text}\n=>\n{printed}");
     }
 }

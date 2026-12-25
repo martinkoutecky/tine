@@ -240,8 +240,8 @@ struct Lower<'a> {
     disabled_depth: usize,
     /// The text the author typed, for `Span::from_byte_range`.
     original: &'a str,
-    /// The text the PARSER saw — `pre.sql`, after `lift_disabled_runs` and
-    /// `desugar`. sqlparser's spans index into this, so a retained payload is
+    /// The text the PARSER saw — `pre.sql`, after
+    /// the pre-pass. sqlparser's spans index into this, so a retained payload is
     /// sliced from here (§7.4).
     source: &'a str,
     /// `original` byte offset of `source[0]`, or `None` when the pre-pass
@@ -263,8 +263,7 @@ struct Lower<'a> {
 
 impl Lower<'_> {
     /// Record `operand` for [`page_name_literals`] when it is a quoted literal
-    /// the author typed in an active row (its authored bytes are the quoted
-    /// text itself, so a desugared `[[x]]` is skipped).
+    /// the author typed in an active row (`[[x]]` is a `ref(…)` in the tree).
     fn note_name_literal(&mut self, operand: &Expr) {
         if self.disabled_depth > 0 || self.name_literals.is_none() {
             return;
@@ -284,15 +283,8 @@ impl Lower<'_> {
         let Some((&from, &to)) = self.origins.get(start).zip(self.origins.get(end)) else {
             return;
         };
-        let authored = self.original.get(from..to).unwrap_or_default().as_bytes();
-        let quoted = authored.len() >= 2
-            && matches!(authored[0], b'\'' | b'"')
-            && authored[authored.len() - 1] == authored[0];
-        if quoted {
-            let name = name.clone();
-            if let Some(found) = self.name_literals.as_deref_mut() {
-                found.push((from..to, name));
-            }
+        if let Some(found) = self.name_literals.as_deref_mut() {
+            found.push((from..to, name.clone()));
         }
     }
 
@@ -891,6 +883,13 @@ impl Lower<'_> {
     }
 
     fn value(&mut self, expr: &Expr, ty: ValueType) -> Option<Value> {
+        if let Some(text) = text_operand(expr) {
+            return if ty == ValueType::Date {
+                self.date(text)
+            } else {
+                Some(Value::text(text))
+            };
+        }
         match expr {
             Expr::Nested(inner) => self.value(inner, ty),
             Expr::Identifier(ident) if ident.value.eq_ignore_ascii_case("today") => {
@@ -910,13 +909,6 @@ impl Lower<'_> {
                 }
             },
             Expr::Value(value) => match &value.value {
-                SqlValue::SingleQuotedString(text) | SqlValue::DoubleQuotedString(text) => {
-                    Some(if ty == ValueType::Date {
-                        self.date(text)?
-                    } else {
-                        Value::text(text)
-                    })
-                }
                 SqlValue::Number(text, _) => {
                     if ty == ValueType::Date {
                         return self.date(text);
@@ -952,27 +944,14 @@ impl Lower<'_> {
     }
 
     fn string_arg(&mut self, expr: &Expr) -> Option<String> {
-        match expr {
-            Expr::Value(value) => match &value.value {
-                SqlValue::SingleQuotedString(text) | SqlValue::DoubleQuotedString(text) => {
-                    Some(text.clone())
-                }
-                other => {
-                    self.reject(
-                        DiagnosticKind::Syntax,
-                        format!("`{other}` is not a quoted name"),
-                    );
-                    None
-                }
-            },
-            other => {
-                self.reject(
-                    DiagnosticKind::Syntax,
-                    format!("`{other}` is not a quoted name"),
-                );
-                None
-            }
+        let text = text_operand(expr).map(str::to_string);
+        if text.is_none() {
+            self.reject(
+                DiagnosticKind::Syntax,
+                format!("`{expr}` is not a quoted name"),
+            );
         }
+        text
     }
 
     // -- functions used as conditions ---------------------------------------
@@ -1277,46 +1256,25 @@ fn retained_message(kind: DiagnosticKind, text: &str) -> String {
     format!("`{text}` {what}")
 }
 
+/// `end`, or the end of the bracket that closes the parentheses
+/// `text[start..end]` left open, so a partial function span still yields the
+/// author's whole call.
+fn balanced_end(text: &str, start: usize, end: usize) -> usize {
+    let mut scan = crate::tql_scan::Scan::new(text);
+    let mut at = start;
+    while at < text.len() && (at < end || scan.groups > 0) {
+        at = scan.piece(at).1;
+    }
+    if scan.groups == 0 {
+        at
+    } else {
+        end
+    }
+}
+
 /// A sqlparser `Location` (1-based line, 1-based CHARACTER column) as a byte
 /// offset into the text it was measured on. `None` for the empty location
 /// sqlparser uses when a node has no span.
-/// Extend `end` forward over whatever closes the parentheses `text[start..end]`
-/// left open, so a partial function span still yields the author's whole call.
-/// String literals (with SQL's `''` doubling) are skipped, never counted.
-fn balanced_end(text: &str, start: usize, end: usize) -> usize {
-    let bytes = text.as_bytes();
-    let mut depth = 0i32;
-    let mut literal = false;
-    let mut i = start;
-    let mut close_at = None;
-    while i < bytes.len() {
-        if i >= end && depth <= 0 {
-            break;
-        }
-        match bytes[i] {
-            b'\'' if literal => {
-                if bytes.get(i + 1) == Some(&b'\'') {
-                    i += 2;
-                    continue;
-                }
-                literal = false;
-            }
-            b'\'' => literal = true,
-            b'(' if !literal => depth += 1,
-            b')' if !literal => {
-                depth -= 1;
-                if depth == 0 && i >= end {
-                    close_at = Some(i + 1);
-                    break;
-                }
-            }
-            _ => {}
-        }
-        i += 1;
-    }
-    close_at.unwrap_or(end)
-}
-
 fn byte_offset(text: &str, location: sqlparser::tokenizer::Location) -> Option<usize> {
     if location.line == 0 || location.column == 0 {
         return None;

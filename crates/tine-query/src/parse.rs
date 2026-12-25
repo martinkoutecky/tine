@@ -7,6 +7,7 @@
 
 use super::advanced_patterns::{lower_advanced, LoweringDay};
 use super::ir::{self, Anchor, Filter, Query, Source, ViewSettings};
+use super::macro_extent::{edn_string_end, page_ref_end};
 use super::{
     is_advanced, macro_text, og, query_nesting_within_limit, query_source_within_limit, tql,
 };
@@ -120,20 +121,8 @@ pub(crate) fn advanced_form(form: &str) -> bool {
         match bytes[i] {
             // An EDN character may be a quote. It cannot open a string.
             b'\\' => i += 2,
-            b'"' => {
-                // An OG double-quoted string, backslash-escaped.
-                i += 1;
-                while i < bytes.len() && bytes[i] != b'"' {
-                    i += if bytes[i] == b'\\' { 2 } else { 1 };
-                }
-                i += 1;
-            }
-            b'[' if form[i..].starts_with("[[") => {
-                i = match form[i + 2..].find("]]") {
-                    Some(offset) => i + 2 + offset + 2,
-                    None => form.len(),
-                };
-            }
+            b'"' => i = edn_string_end(form, i),
+            b'[' if form[i..].starts_with("[[") => i = page_ref_end(form, i),
             b':' => {
                 let rest = &form[i..];
                 if rest.starts_with(":find") || rest.starts_with(":where") {

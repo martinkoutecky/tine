@@ -1,7 +1,7 @@
 //! The shape of a TQL function call on the SQL AST: its name, its
 //! positional arguments, and the SQL call forms the query language refuses.
 
-use sqlparser::ast::{Expr, FunctionArg, FunctionArgExpr, FunctionArguments};
+use sqlparser::ast::{Expr, FunctionArg, FunctionArgExpr, FunctionArguments, Value as SqlValue};
 
 pub(super) fn function_name(function: &sqlparser::ast::Function) -> String {
     function
@@ -78,4 +78,26 @@ pub(super) fn function_args(function: &sqlparser::ast::Function) -> Vec<&Expr> {
             _ => None,
         })
         .collect()
+}
+
+/// The text an operand spells: a quoted string, or a page name (`[[x]]`, `#x`
+/// or `ref('x')`), which stands for its name wherever a value stands.
+pub(super) fn text_operand(expr: &Expr) -> Option<&str> {
+    match expr {
+        Expr::Value(value) => match &value.value {
+            SqlValue::SingleQuotedString(text) | SqlValue::DoubleQuotedString(text) => Some(text),
+            _ => None,
+        },
+        Expr::Function(function)
+            if function_name(function) == "ref"
+                && function_modifier(function, "ref").is_none()
+                && non_positional_argument(function, "ref").is_none() =>
+        {
+            match function_args(function)[..] {
+                [name] => text_operand(name),
+                _ => None,
+            }
+        }
+        _ => None,
+    }
 }

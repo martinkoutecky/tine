@@ -50,6 +50,22 @@ pub fn tag_for(name: &str) -> String {
     }
 }
 
+/// The page the `#word` that is `word` names in a block, `None` when the parser
+/// reads no tag there, or two: `#foo.` names foo, `#[[a b]]` names "a b".
+/// Also `None` above 1 KiB, longer than a page is called: the parser's cost is
+/// quadratic in a run of punctuation, and a query is outside content.
+pub fn tag_name(word: &str) -> Option<String> {
+    if word.len() > 1024 {
+        return None;
+    }
+    let nodes = crate::bound::parse_inline_bounded(word, "md")?;
+    let mut tags = nodes.iter().filter_map(|node| match node {
+        Inline::Tag { children, .. } => Some(crate::render::tag_text(children)),
+        _ => None,
+    });
+    tags.next().filter(|_| tags.next().is_none())
+}
+
 /// Ordered unique visible tags from parsed AST blocks (Rust-trimmed).
 pub fn from_blocks(blocks: &[lsdoc::ast::Block]) -> Vec<String> {
     let (mut out, mut seen) = (Vec::new(), HashSet::new());
@@ -74,6 +90,22 @@ mod tests {
         assert_eq!(fold("Task"), fold("task"));
         assert_ne!(fold("Café"), fold("Cafe\u{0301}"));
         assert_ne!(fold("/tag/"), fold("tag"));
+    }
+
+    #[test]
+    fn tag_name_is_the_name_the_block_shows() {
+        for (word, name) in [
+            ("#foo.", Some("foo")),
+            ("#foo.bar", Some("foo.bar")),
+            ("#[[a b]].", Some("a b")),
+            ("#it's", Some("it")),
+            ("#a#b", None),
+            ("#", None),
+            ("foo", None),
+        ] {
+            assert_eq!(tag_name(word).as_deref(), name, "{word}");
+        }
+        assert_eq!(tag_name(&"#".repeat(1025)), None);
     }
 
     #[test]
