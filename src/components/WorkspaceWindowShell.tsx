@@ -4,6 +4,8 @@ import { render } from "solid-js/web";
 import { PaneEdgeHighlights, PaneSelectHint, PaneTree } from "../App";
 import { TabBar } from "../shell/navigationViews";
 import { FailureBoundary } from "./FailureBoundary";
+import { UnsavedRecovery } from "./UnsavedRecovery";
+import { UnsavedSign } from "./UnsavedSign";
 import { WindowOverlays } from "./WindowOverlays";
 import {
   firstPaneId, layoutHasMultiplePanes, layoutRoot, paneRouter, routeTitle, current,
@@ -70,8 +72,10 @@ export function WorkspaceWindowShell(props: { windowId: string }): JSX.Element {
               <PaneTree node={layoutRoot(id)} path={[]} />
             </div>
           </div>
+          <FailureBoundary region="The unsaved notice"><UnsavedSign /></FailureBoundary>
         </div>
-        <WindowOverlays windowId={id} />
+        <WindowOverlays windowId={id}
+          recovery={<FailureBoundary region="Unsaved recovery"><UnsavedRecovery /></FailureBoundary>} />
       </div>
     </WindowContext.Provider>
   );
