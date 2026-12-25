@@ -397,7 +397,7 @@ describe("after a write the control shows the saved value and the gesture is ove
       expect(doc.byId.r1.raw).toBe(raw);
       expect(saveFixture.markDirty).not.toHaveBeenCalled();
       expect(toasts().filter((toast) => toast.kind === "error").map((toast) => [toast.message, toast.count ?? 1]))
-        .toEqual([["Properties drawer has no parser-owned closer", 1]]);
+        .toEqual([["This block has text after :END:. Put :END: on its own line, then try again.", 1]]);
     } finally { dispose(); }
   });
 

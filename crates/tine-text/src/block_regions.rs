@@ -1032,9 +1032,9 @@ impl BlockRegions {
         let own = self.own_org_region(raw);
         let (at, text) = if org {
             if let Some(index) = own {
-                let close = self
-                    .insertion_close(raw, index)
-                    .ok_or("Properties drawer has no parser-owned closer")?;
+                let close = self.insertion_close(raw, index).ok_or(
+                    "This block has text after :END:. Put :END: on its own line, then try again.",
+                )?;
                 (close, lines.to_string())
             } else {
                 let raw = splice(raw, edits);

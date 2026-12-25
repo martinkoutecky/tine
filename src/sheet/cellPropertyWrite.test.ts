@@ -143,6 +143,6 @@ describe("setBlockProperty (non-cell callers)", () => {
     expect(doc.byId.r.raw).toBe(raw);
     expect(undoTopTag()).toBeNull();
     expect(saveFixture.markDirty).not.toHaveBeenCalled();
-    expect(errors()).toEqual(["Properties drawer has no parser-owned closer"]);
+    expect(errors()).toEqual(["This block has text after :END:. Put :END: on its own line, then try again."]);
   });
 });
