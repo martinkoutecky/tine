@@ -274,6 +274,11 @@ fn the_graph_of_an_earlier_container_keeps_its_name() {
         arrive(&mut settings, &key, &folder(n));
         // A new graph in the settings of a later day does not change it.
         settings["known_graphs"] = json!([]);
+        // Its backups state the container of the day they were made.
+        assert!(["1", "2", "3"]
+            .iter()
+            .all(|day| key.is_stated_by(&path(day))));
+        assert!(!key.is_stated_by(&format!("{}/other", path("1"))));
     }
     assert_eq!(written(&settings).count(), 1);
 }

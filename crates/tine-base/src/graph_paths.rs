@@ -58,16 +58,6 @@ pub fn ios_container_parts(path: &Path) -> Option<(Vec<String>, uuid::Uuid, Vec<
     Some((parts[..at].to_vec(), uuid, parts[at + 5..].to_vec()))
 }
 
-/// Whether both paths are one folder of this app's documents, before and after
-/// iOS gave the app another container.
-pub fn is_container_rebase(old: &str, new: &str) -> bool {
-    let parts = |path| ios_container_parts(Path::new(path));
-    match (parts(old), parts(new)) {
-        (Some((a, id, rel)), Some((b, next, other))) => a == b && id != next && rel == other,
-        _ => false,
-    }
-}
-
 /// Whether one new filename component has a portable Windows spelling.
 /// Checks lexical rules in O(name bytes), without I/O. Length limits depend
 /// on the filesystem. See Microsoft's Naming Files, Paths, and Namespaces.

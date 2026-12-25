@@ -274,8 +274,7 @@ fn proceed_on_safety_snapshot(outcome: &BackupOutcome) {
 /// directory only; a zip always holds it at `assets/` (D5).
 #[derive(Clone)]
 struct BackupSource {
-    /// What its snapshots name: the graph's key, or an old location.
-    root: PathBuf,
+    /// Whose snapshots: they state its key.
     graph: GraphKey,
     journals_dir: String,
     pages_dir: String,
@@ -312,7 +311,6 @@ impl BackupSource {
         })?;
         let assets_dir_name = config.assets_directory_name.clone();
         Ok(Self {
-            root: PathBuf::from(graph.as_str()),
             graph: graph.clone(),
             journals_dir: config.journals_dir.clone(),
             pages_dir: config.pages_dir.clone(),
@@ -818,7 +816,7 @@ fn capture(
     let manifest = archive::ZipManifest {
         schema: archive::ZIP_SCHEMA,
         writer: SNAPSHOT_WRITER.into(),
-        root: source.root.display().to_string(),
+        root: source.graph.as_str().to_owned(),
         journals_dir: source.journals_dir,
         pages_dir: source.pages_dir,
         graph_text_policy: SnapshotGraphTextPolicy {
@@ -1386,16 +1384,17 @@ pub(crate) async fn list_backups(
         let Some(base) = backup_base(&app, graph) else {
             return Vec::new();
         };
-        let mut out = list_backups_from_base(&base, std::path::Path::new(graph.as_str()));
+        let mut out = list_backups_from_base(&base, graph);
         // Settings that cannot be read do not say which backups are abandoned.
         if let Some((backups, settings)) =
             base.parent().zip(crate::settings::read_register(&app).ok())
         {
             let folder = Folder::read(&slot.root_key);
             for old in old_backup_roots(backups, &settings, graph, &folder) {
-                let base = backups.join(&old.name);
-                for mut row in list_backups_from_base(&base, std::path::Path::new(&old.root)) {
-                    row.id = format!("old:{}:{}", old.name, row.id);
+                let name = old.graph.backups();
+                let base = backups.join(&name);
+                for mut row in list_backups_from_base(&base, &old.graph) {
+                    row.id = format!("old:{name}:{}", row.id);
                     row.old_root = Some(old.called.clone());
                     row.deletable = old.deletable;
                     out.push(row);
@@ -1411,12 +1410,8 @@ pub(crate) async fn list_backups(
 
 /// Both namespaces, newest first. Legacy snapshots list as before (an
 /// unreadable manifest hides it); a zip lists with its status, read from
-/// its central directory and manifest entry only (item 7). `root`: what the
-/// snapshots of the graph name ([`BackupSource`]).
-pub(crate) fn list_backups_from_base(
-    base: &std::path::Path,
-    root: &std::path::Path,
-) -> Vec<BackupInfo> {
+/// its central directory and manifest entry only (item 7).
+pub(crate) fn list_backups_from_base(base: &std::path::Path, graph: &GraphKey) -> Vec<BackupInfo> {
     let Ok(scan) = scan(base, &zip_base(base)) else {
         return Vec::new();
     };
@@ -1425,7 +1420,7 @@ pub(crate) fn list_backups_from_base(
         let name = record.name.snapshot_name();
         let info = match record.namespace {
             naming::Namespace::Legacy => match read_manifest(&record.path) {
-                Some(manifest) if made_for(&manifest.root, root) => BackupInfo {
+                Some(manifest) if graph.is_stated_by(&manifest.root) => BackupInfo {
                     id: format!("dir:{name}"),
                     files: manifest.files.len(),
                     stamp: name,
@@ -1437,7 +1432,9 @@ pub(crate) fn list_backups_from_base(
             },
             naming::Namespace::Zip => {
                 let (files, status) = match zip_listing(&record.path) {
-                    Ok(manifest) if made_for(&manifest.root, root) => (manifest.files.len(), "ok"),
+                    Ok(manifest) if graph.is_stated_by(&manifest.root) => {
+                        (manifest.files.len(), "ok")
+                    }
                     Ok(_) | Err(archive::Problem::Io(ErrorKind::NotFound)) => continue,
                     Err(archive::Problem::Unsupported(_)) => (0, "unsupported"),
                     Err(_) => (0, "damaged"),
@@ -1455,13 +1452,6 @@ pub(crate) fn list_backups_from_base(
         out.push(info);
     }
     out
-}
-
-/// Whether a snapshot that names `named` is of the graph whose snapshots name
-/// `root`. On iOS an earlier Tine named the app's container of that day.
-fn made_for(named: &str, root: &std::path::Path) -> bool {
-    let root = root.to_string_lossy();
-    named == root || tine_base::graph_paths::is_container_rebase(named, &root)
 }
 
 /// A snapshot the keep-count must leave alone: another Tine wrote it.

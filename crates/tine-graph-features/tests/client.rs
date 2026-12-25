@@ -266,8 +266,7 @@ fn assert_new_graph_is(
     root: &std::path::Path,
     expected: &std::collections::BTreeMap<String, Vec<u8>>,
 ) -> String {
-    let probe = tine_store::link_identity::LinkProbe::Identity;
-    let id = Store::read_link_identity_at(root, probe).identity.unwrap();
+    let id = Store::read_link_identity_at(root).unwrap();
     let id = id.expect("a new graph has its id");
     let mut expected = expected.clone();
     let file = "logseq/tine-graph-id".to_string();

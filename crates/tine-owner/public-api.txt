@@ -571,6 +571,7 @@ impl tine_owner::register::GraphKey
 pub fn tine_owner::register::GraphKey::as_str(&self) -> &str
 pub fn tine_owner::register::GraphKey::backups(&self) -> alloc::string::String
 pub fn tine_owner::register::GraphKey::id(&self) -> alloc::string::String
+pub fn tine_owner::register::GraphKey::is_stated_by(&self, &str) -> bool
 impl core::clone::Clone for tine_owner::register::GraphKey
 pub fn tine_owner::register::GraphKey::clone(&self) -> tine_owner::register::GraphKey
 impl core::cmp::Eq for tine_owner::register::GraphKey

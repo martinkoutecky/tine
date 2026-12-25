@@ -12,7 +12,7 @@ import { backend, isPublishedExport, isQuickShareViewer, PublishedQueryLimitErro
 import { filePref, readFileBool } from "../prefs";
 import { openQueryExport, switcherOpen } from "../ui";
 import { openShareDialog } from "../shareState";
-import { graphEpoch, graphKey, graphMeta } from "../graphSession";
+import { graphEpoch, graphMeta } from "../graphSession";
 import { createQuerySubscription } from "./querySubscription";
 import { ReferenceDisclosure } from "../components/ReferenceDisclosure";
 import { createMembershipResource, groupsContainEdit } from "./resultMembership";
@@ -349,7 +349,7 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
   };
 
   const currentPage = () => props.currentPage ?? (props.blockId ? docNode(props.blockId)?.page : undefined);
-  const collapseKey = () => JSON.stringify([graphKey() ?? "", props.blockId ?? currentPage() ?? "global", arg()]);
+  const collapseKey = () => JSON.stringify([graphMeta()?.key ?? "", props.blockId ?? currentPage() ?? "global", arg()]);
   const { collapsed, toggle: toggleCollapsed } = createQueryFold(loadCollapsed(collapseKey()), () => optionValues()?.collapsed ?? false,
     () => props.blockId, (v) => saveCollapsed(collapseKey(), v));
 

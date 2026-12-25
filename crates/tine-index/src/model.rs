@@ -529,6 +529,8 @@ pub struct GraphMeta {
     pub display_root: String,
     /// The graph's key on this device (`tine_owner::register`): it stays when
     /// the graph moves, and names it in settings and records outside the graph.
+    /// Its type in the window is one that a path does not have.
+    #[cfg_attr(feature = "ts", ts(type = "string & { readonly ofGraph: never }"))]
     pub key: String,
     /// The key's session name, without a path, for device-local graph-scoped
     /// preferences such as launcher ranking.

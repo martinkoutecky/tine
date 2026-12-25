@@ -2,7 +2,6 @@
 //! library build of the store, in the integration target, under the module path they had.
 use std::path::Path;
 use tine_engine::link_identity::ensure_link_identity;
-use tine_store::link_identity::*;
 use tine_store::Store;
 
 #[test]
@@ -36,10 +35,7 @@ fn link_identity_kill_reopen_keeps_published_id_and_page_bytes() {
         !result.status.success(),
         "worker must die after identity publication"
     );
-    let published = Store::read_link_identity_at(temp.path(), LinkProbe::Identity)
-        .identity
-        .unwrap()
-        .unwrap();
+    let published = Store::read_link_identity_at(temp.path()).unwrap().unwrap();
     let (reopened, _, _) = Store::open(temp.path(), Default::default()).unwrap();
     assert_eq!(ensure_link_identity(&reopened).unwrap(), published);
     assert_eq!(
@@ -55,19 +51,9 @@ fn link_identity_failed_write_can_retry_without_partial_identity() {
     let (store, _, _) = Store::open(temp.path(), Default::default()).unwrap();
     store.inject_fault(tine_store::FaultPoint::MidStepIo);
     assert!(ensure_link_identity(&store).is_err());
-    assert_eq!(
-        Store::read_link_identity_at(temp.path(), LinkProbe::Identity)
-            .identity
-            .unwrap(),
-        None
-    );
+    assert_eq!(Store::read_link_identity_at(temp.path()).unwrap(), None);
     let id = ensure_link_identity(&store).unwrap();
-    assert_eq!(
-        Store::read_link_identity_at(temp.path(), LinkProbe::Identity)
-            .identity
-            .unwrap(),
-        Some(id)
-    );
+    assert_eq!(Store::read_link_identity_at(temp.path()).unwrap(), Some(id));
 }
 
 #[test]
@@ -90,9 +76,7 @@ fn link_identity_reports_sync_and_publication_failures() {
             ensure_link_identity(&store).is_err(),
             "failed publication must not authorize clipboard copy"
         );
-        let existing = Store::read_link_identity_at(temp.path(), LinkProbe::Identity)
-            .identity
-            .unwrap();
+        let existing = Store::read_link_identity_at(temp.path()).unwrap();
         let retried = ensure_link_identity(&store).unwrap();
         if let Some(existing) = existing {
             assert_eq!(retried, existing);
@@ -109,12 +93,7 @@ fn link_identity_is_written_once_durable_and_survives_moves() {
     std::fs::create_dir_all(root.join("logseq")).unwrap();
     let page = root.join("pages/A.md");
     std::fs::write(&page, "- unchanged\r\n").unwrap();
-    assert_eq!(
-        Store::read_link_identity_at(&root, LinkProbe::Identity)
-            .identity
-            .unwrap(),
-        None
-    );
+    assert_eq!(Store::read_link_identity_at(&root).unwrap(), None);
     let (store, _, _) = Store::open(&root, Default::default()).unwrap();
     assert!(!root.join("logseq/tine-graph-id").exists());
     let id = ensure_link_identity(&store).unwrap();
@@ -129,12 +108,7 @@ fn link_identity_is_written_once_durable_and_survives_moves() {
     drop(store);
     let moved = temp.path().join("renamed");
     std::fs::rename(root, &moved).unwrap();
-    assert_eq!(
-        Store::read_link_identity_at(&moved, LinkProbe::Identity)
-            .identity
-            .unwrap(),
-        Some(id)
-    );
+    assert_eq!(Store::read_link_identity_at(&moved).unwrap(), Some(id));
     assert_eq!(
         std::fs::read(moved.join("pages/A.md")).unwrap(),
         b"- unchanged\r\n"

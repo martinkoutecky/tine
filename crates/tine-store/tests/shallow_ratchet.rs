@@ -918,6 +918,10 @@ fn public_paths_are_only_inputs_and_handoffs() {
             "known graph root input, read-only identity lookup before open",
         ),
         (
+            "link_identity::Store::link_target_possible_at",
+            "known graph root input, read-only link prefilter before open",
+        ),
+        (
             "link_identity::LinkProbe::Block",
             "user-approved external assets input for a closed graph block probe",
         ),

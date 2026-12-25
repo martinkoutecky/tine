@@ -74,7 +74,7 @@ export function publishedBackend(load: () => Promise<{ name: string; read: Graph
       return {
         kind: "loaded",
         binding_generation: 1,
-        meta: { ...meta, root: name, display_root: name, session_id: name || "published" },
+        meta: { ...meta, root: name, key: name as typeof meta.key, display_root: name, session_id: name || "published" },
         config_problem,
       };
     },

@@ -70,8 +70,8 @@ export type QueryExecution = Omit<import("./interface/ipc.gen").QueryExecution, 
   & { hits: QueryHit[]; has_more?: import("./interface/ipc.gen").QueryHasMore; families?: QueryHit["entity"][] };
 
 /** Local metadata also holds the nullable refusal returned by the journal setting write. */
-export type GraphMeta = Omit<NativeGraphMeta, "journal_title_format_refusal" | "key">
-  & Partial<Pick<NativeGraphMeta, "key"> & Pick<JournalTitleSetting, "journal_title_format_refusal">>;
+export type GraphMeta = Omit<NativeGraphMeta, "journal_title_format_refusal">
+  & Partial<Pick<JournalTitleSetting, "journal_title_format_refusal">>;
 
 /** The graph's config settings in `GraphMeta`, without its identity. Before a graph's meta arrives, `graphConfig()`
  *  answers with `tine-config`'s defaults (`graphConfigDefaults.gen.ts`, rendered from Rust). */

@@ -23,9 +23,9 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
-use tine_base::graph_paths::is_container_rebase;
+use tine_base::graph_paths::ios_container_parts;
 use tine_files::root_binding::folder_number;
-use tine_store::{link_identity::LinkProbe, Store};
+use tine_store::Store;
 
 /// The name of a graph on this device. Only this module makes one.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -35,6 +35,12 @@ impl GraphKey {
     /// The key as text, for a setting or a record that belongs to the graph.
     pub fn as_str(&self) -> &str {
         &self.0
+    }
+
+    /// Whether a record that states the folder `named` is this graph's. On iOS an
+    /// earlier Tine stated the app's container of that day.
+    pub fn is_stated_by(&self, named: &str) -> bool {
+        named == self.0 || is_container_rebase(named, &self.0)
     }
 
     /// A file name: the key's last folder, readable, and the `hash` that tells it.
@@ -131,8 +137,8 @@ pub struct Folder {
 impl Folder {
     /// The canonical folder `root`.
     pub fn read(root: &Path) -> Self {
-        let read = Store::read_link_identity_at(root, LinkProbe::Identity);
-        let (id, number) = (read.identity.ok().flatten(), folder_number(root));
+        let id = Store::read_link_identity_at(root).ok().flatten();
+        let number = folder_number(root);
         let place = root.to_string_lossy().into_owned();
         Self { place, id, number }
     }
@@ -160,6 +166,16 @@ impl Folder {
             key = format!("{key}//{}", own.next().map_or("", String::as_str));
         }
         (GraphKey(key), None)
+    }
+}
+
+/// Whether both paths are one folder of this app's documents, before and after
+/// iOS gave the app another container.
+fn is_container_rebase(old: &str, new: &str) -> bool {
+    let parts = |path| ios_container_parts(Path::new(path));
+    match (parts(old), parts(new)) {
+        (Some((a, id, rel)), Some((b, next, other))) => a == b && id != next && rel == other,
+        _ => false,
     }
 }
 

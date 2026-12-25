@@ -19,7 +19,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 
 use tine_engine::link_identity::ensure_link_identity;
-use tine_store::{link_identity::LinkProbe, Store};
+use tine_store::Store;
 
 use crate::git_autocommit::{commit_now, MESSAGE, GitEnvironment, Unusable, WorkerBinding};
 use crate::git_pull::{self, Held, PullOutcome};
@@ -86,7 +86,7 @@ pub(crate) fn on_worker(
     background: bool,
     git: &'static GitEnvironment,
 ) -> Option<(Cycle, Option<LineEndingsProbe>)> {
-    let id = || Store::read_link_identity_at(slot.root_key(), LinkProbe::Identity).identity;
+    let id = || Store::read_link_identity_at(slot.root_key());
     let known = id();
     let mut done = if background {
         push_pending(slot, credentials, git)?

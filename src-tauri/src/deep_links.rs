@@ -229,17 +229,17 @@ fn target_in_closed_graph(
     open: impl FnOnce() -> Result<Store, String>,
 ) -> Result<ClosedLookup, String> {
     let probe = match (&request.block, &request.page) {
-        (Some(id), _) => LinkProbe::Block {
+        (Some(id), _) => Some(LinkProbe::Block {
             id,
             approved_external_assets,
-        },
-        (_, Some(name)) => LinkProbe::Page {
+        }),
+        (_, Some(name)) => Some(LinkProbe::Page {
             name,
             approved_external_assets,
-        },
-        _ => LinkProbe::Identity,
+        }),
+        _ => None,
     };
-    if use_probe && !Store::read_link_identity_at(root, probe).target_possible {
+    if use_probe && probe.is_some_and(|probe| !Store::link_target_possible_at(root, probe)) {
         return Ok(ClosedLookup::RuledOut);
     }
     let store = open()?;
@@ -398,7 +398,7 @@ pub(crate) async fn scan_known_graphs_for_link(
             if !roots.insert(root.clone()) {
                 continue;
             }
-            let identity = Store::read_link_identity_at(&root, LinkProbe::Identity).identity;
+            let identity = Store::read_link_identity_at(&root);
             known.push(KnownRoot { root, identity });
         }
         resolve_link_candidates(&request, known, |root, use_probe| {
@@ -632,7 +632,7 @@ mod tests {
                 .iter()
                 .map(|root| KnownRoot {
                     root: root.clone(),
-                    identity: Store::read_link_identity_at(root, LinkProbe::Identity).identity,
+                    identity: Store::read_link_identity_at(root),
                 })
                 .collect();
             let found = resolve_link_candidates(&request, known, |root, use_probe| {

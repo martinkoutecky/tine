@@ -16,7 +16,7 @@ const toastLabel = (text: string | UiText) => typeof text === "string" ? text : 
 const META: GraphMeta = {
   ...GRAPH_CONFIG_DEFAULTS, journal_title_format_refusal: undefined, display_root: "/tmp/template-graph",
   root: "/tmp/template-graph",
-  key: "/tmp/template-graph", session_id: "template-graph-test",
+  key: "/tmp/template-graph" as never, session_id: "template-graph-test",
   preferred_workflow: "now",
   shortcuts: {},
   start_of_week: 6,

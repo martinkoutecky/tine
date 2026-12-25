@@ -1,7 +1,7 @@
 import { backend, type TypedCall } from "../../interface";
 import { clearOnBindingInvalidated } from "../../binding";
 import { holdsLoadedAddress, loadedAddress, loadedDayDestination, selectedJournalDay, type DayDestination } from "../dayDestination";
-import { graphKey, graphMeta, graphTransitioning } from "../../graphSession";
+import { graphMeta, graphTransitioning } from "../../graphSession";
 import { ShareReceipt, type ShareInboxListing } from "../../nativeTineLinks";
 type ShareAppend = Awaited<ReturnType<ShareInboxListing["appendToDay"]>>;
 import type { ShareContent, ShareRecovery } from "../../interface/ipc.gen";
@@ -132,7 +132,7 @@ async function shape(item: ShareContent, day: string, live: () => boolean, impor
 async function appendToDay(
   id: string, content: ShareContent, prior: ShareRecovery | null, inbox: ShareRecoveryStore, owner: WriteOwner,
 ): Promise<ShareAppend> {
-  const graph = graphKey();
+  const graph = graphMeta()?.key;
   if (!graph) return stale;
   const reveal = !prior && content.source === "android";
   let prepared: ShareRecovery;

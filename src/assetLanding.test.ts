@@ -20,14 +20,14 @@ const token = (graphRoot: string | undefined): AssetEditorToken => ({
 // generation. A capture refused as stale in that gap is retried with the new
 // binding, still naming the graph it was started in, and so is not lost.
 it("retries a capture refused mid-switch with the new binding and the original graph", async () => {
-  setGraphMeta({ root: "/graphs/A" } as never);
+  setGraphMeta({ root: "/graphs/A", key: "/graphs/A" } as never);
   const started = token("/graphs/A");
   let generation = 1;
   vi.spyOn(backend(), "graphBindingGeneration").mockImplementation(() => generation);
   const calls: unknown[][] = [];
   vi.spyOn(backend(), "importNativeCapture").mockImplementation(async (...args) => {
     calls.push(args);
-    if (args[2] !== 2) { generation = 2; setGraphMeta({ root: "/graphs/B" } as never); throw new Error("stale-graph-binding"); }
+    if (args[2] !== 2) { generation = 2; setGraphMeta({ root: "/graphs/B", key: "/graphs/B" } as never); throw new Error("stale-graph-binding"); }
     return "memo.m4a";
   });
   await expect(importCaptureToOrigin(started, "/cache/tine_memo_3.m4a", "memo.m4a")).resolves.toBeNull();
@@ -41,7 +41,7 @@ it("retries a capture refused mid-switch with the new binding and the original g
 });
 
 it("returns the stored name for insertion while the capture's graph is still open", async () => {
-  setGraphMeta({ root: "/graphs/A" } as never);
+  setGraphMeta({ root: "/graphs/A", key: "/graphs/A" } as never);
   vi.spyOn(backend(), "importNativeCapture").mockResolvedValue("photo.jpg");
   await expect(importCaptureToOrigin(token("/graphs/A"), "/cache/tine_photo_1.jpg", "photo.jpg")).resolves.toBe("photo.jpg");
   expect(toasts()).toEqual([]);

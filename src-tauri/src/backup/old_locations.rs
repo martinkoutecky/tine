@@ -4,10 +4,8 @@ use super::*;
 /// Backups the open graph does not use, and may be offered.
 #[derive(Debug, PartialEq)]
 pub(super) struct OldBackups {
-    /// The folder under `backups`.
-    pub(super) name: String,
-    /// The root its snapshots state.
-    pub(super) root: String,
+    /// Whose they are.
+    pub(super) graph: GraphKey,
     /// The folder of their graph, which is gone; or the open graph's own.
     pub(super) called: String,
     /// The user took that graph off the list of graphs.
@@ -57,12 +55,10 @@ pub(super) fn old_backup_roots(
             };
             let folders = [folder.place.as_str(), root.as_str()];
             let owner = register::offered(settings, folders, |key| key.backups() == name)?;
-            let (called, deletable) = (owner.called(), owner.is_given_up(settings));
             Some(OldBackups {
-                name,
-                root,
-                called,
-                deletable,
+                graph: owner.key(),
+                called: owner.called(),
+                deletable: owner.is_given_up(settings),
             })
         })
         .collect()
@@ -81,7 +77,7 @@ pub(super) fn old_backup_selection<'a>(
     let (key, snapshot) = rest.split_once(':').ok_or("invalid old backup id")?;
     let old = old_backup_roots(backups, settings, graph, folder)
         .into_iter()
-        .find(|old| old.name == key)
+        .find(|old| old.graph.backups() == key)
         .ok_or("old backup location is no longer available")?;
     Ok((old, snapshot))
 }
@@ -100,7 +96,9 @@ pub(crate) async fn delete_old_backups(
             let settings = crate::settings::read_register(&app)?;
             let (old, _) = old_backup_selection(backups, &settings, &slot.key, &folder, &id)?;
             let refused = "the graph of these backups is still in the list of graphs";
-            old.deletable.then_some(old.name).ok_or(refused.to_owned())
+            old.deletable
+                .then(|| old.graph.backups())
+                .ok_or(refused.to_owned())
         };
         delete_old_snapshots(&backups.join(selected()?), || selected().is_ok())
     })

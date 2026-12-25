@@ -33,14 +33,15 @@ pub(crate) async fn restore_backup(
             let folder = Folder::read(&slot.root_key);
             let (old, snapshot) =
                 old_backup_selection(backups, &settings, &slot.key, &folder, &id)?;
-            (backups.join(&old.name), Some(old.root), snapshot.to_owned())
+            let base = backups.join(old.graph.backups());
+            (base, Some(old.graph), snapshot.to_owned())
         } else {
             (current_base, None, id.clone())
         };
         let current_source = source.clone();
         let mut source = source;
         if let Some(origin) = origin {
-            source.root = PathBuf::from(origin);
+            source.graph = origin;
         }
         let root = slot.root_key.clone();
         crate::git_settings::around(
@@ -264,7 +265,7 @@ fn verified_zip(
     };
     drop(bytes);
     let manifest = verified.manifest;
-    if !made_for(&manifest.root, &source.root) {
+    if !source.graph.is_stated_by(&manifest.root) {
         return Err("backup belongs to a different graph".into());
     }
     let policy = &manifest.graph_text_policy;
@@ -316,7 +317,7 @@ fn verified_dir(
             return Err("backup not found".into());
         }
         let manifest = read_manifest(&src).ok_or("backup is incomplete or unverified")?;
-        if !made_for(&manifest.root, &source.root) {
+        if !source.graph.is_stated_by(&manifest.root) {
             return Err("backup belongs to a different graph".into());
         }
         if !verify_snapshot(&src, &manifest) {
@@ -562,10 +563,9 @@ mod tests {
         write(&new.join("pages/A.md"), "- current before restore\n");
         let current = Store::open(&new, Default::default()).unwrap().0;
         let (new_key, folder) = (first_key(&new), Folder::read(&new));
-        let origin = source.root.display().to_string();
+        let origin = source.graph.as_str().to_owned();
         let expected = old_locations::OldBackups {
-            name: old_id.clone(),
-            root: origin.clone(),
+            graph: source.graph.clone(),
             called: origin.clone(),
             // No list of graphs says that the user gave it up.
             deletable: false,
@@ -577,7 +577,7 @@ mod tests {
         let wire = format!("old:{old_id}:{id}");
         let (selected, snapshot_id) =
             old_backup_selection(&backups, &none, &new_key, &folder, &wire).unwrap();
-        let selected = backups.join(&selected.name);
+        let selected = backups.join(selected.graph.backups());
         let current_source = source_of(&current, &new).unwrap();
         restore_from_backup_source(snapshot_id, &selected, &current, source, |_| {
             snapshot(
@@ -613,9 +613,9 @@ mod tests {
             zip_base(&base).join(naming::LOCK_FILE).exists(),
             "never unlink the lock inode"
         );
-        assert!(list_backups_from_base(&base, std::path::Path::new(&origin)).is_empty());
+        assert!(list_backups_from_base(&base, &first_key(&old)).is_empty());
         assert!(
-            !list_backups_from_base(&backups.join(first_key(&new).backups()), &new).is_empty(),
+            !list_backups_from_base(&backups.join(new_key.backups()), &new_key).is_empty(),
             "current safety backup survives old-location deletion"
         );
     }
@@ -961,7 +961,6 @@ mod tests {
         // Canonical, as `BackupSource::from_store` makes it (macOS temp
         // directories sit behind the `/var` -> `/private/var` link).
         let source = BackupSource {
-            root: std::fs::canonicalize(&graph).unwrap(),
             graph: first_key(&graph),
             journals_dir: "journals".into(),
             pages_dir: "pages".into(),
@@ -1220,7 +1219,7 @@ mod tests {
             serde_json::to_vec_pretty(&manifest).unwrap(),
         )
         .unwrap();
-        assert_eq!(list_backups_from_base(&base, &graph).len(), 1);
+        assert_eq!(list_backups_from_base(&base, &first_key(&graph)).len(), 1);
         let (store, _, _) = Store::open(&graph, tine_store::OpenOptions::default()).unwrap();
         let source = source_of(&store, &graph).unwrap();
         restore_from_backup_source(&format!("dir:{stamp}"), &base, &store, source, |_| {
@@ -1287,7 +1286,7 @@ mod tests {
                 serde_json::to_vec_pretty(&manifest).unwrap(),
             )
             .unwrap();
-            assert_eq!(list_backups_from_base(&base, &graph).len(), 1);
+            assert_eq!(list_backups_from_base(&base, &first_key(&graph)).len(), 1);
             assert!(
                 is_foreign_snapshot(&snapshot),
                 "master's snapshots are not ours to prune"
@@ -1424,7 +1423,7 @@ mod tests {
         base: &std::path::Path,
         graph: &std::path::Path,
     ) -> (String, archive::ZipManifest) {
-        let listed = list_backups_from_base(base, graph);
+        let listed = list_backups_from_base(base, &first_key(graph));
         let id = listed
             .iter()
             .find(|info| info.id.starts_with("zip:"))
@@ -1588,7 +1587,7 @@ mod tests {
             &legacy,
             &SnapshotManifest {
                 schema: SNAPSHOT_SCHEMA,
-                root: source.root.display().to_string(),
+                root: source.graph.as_str().to_owned(),
                 journals_dir: "journals".into(),
                 pages_dir: "pages".into(),
                 graph_text_policy: Some(SnapshotGraphTextPolicy {
@@ -1640,7 +1639,7 @@ mod tests {
             &legacy,
             &SnapshotManifest {
                 schema: SNAPSHOT_SCHEMA,
-                root: source.root.display().to_string(),
+                root: source.graph.as_str().to_owned(),
                 journals_dir: "journals".into(),
                 pages_dir: "pages".into(),
                 graph_text_policy: Some(SnapshotGraphTextPolicy {

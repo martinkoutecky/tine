@@ -88,7 +88,7 @@ impl Disk {
     }
     fn backups(&self, key: &GraphKey) -> usize {
         let base = self.data.join("backups").join(key.backups());
-        list_backups_from_base(&base, Path::new(key.as_str())).len()
+        list_backups_from_base(&base, key).len()
     }
     fn offers(&self, root: &Path, key: &GraphKey) -> Vec<crate::root_identity::Orphan> {
         find_orphans(&self.data, &self.settings(), key, &Folder::read(root))
@@ -100,7 +100,10 @@ impl Disk {
     /// Presses Delete wherever it is shown.
     fn delete_old(&self, root: &Path, key: &GraphKey) {
         for old in self.old(root, key).iter().filter(|old| old.deletable) {
-            delete_old_snapshots(&self.data.join("backups").join(&old.name), || true).unwrap();
+            delete_old_snapshots(&self.data.join("backups").join(old.graph.backups()), || {
+                true
+            })
+            .unwrap();
         }
     }
     fn away(&self, from: &str, to: &str) {

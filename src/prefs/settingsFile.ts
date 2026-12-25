@@ -5,7 +5,7 @@ type Name = keyof Settings;
 /** The table writes a graph's own setting `{ "graph": … }`; every other one is the device's. */
 type Entry<N extends Name> = Settings[N] extends { graph: infer E } ? E : Settings[N];
 type Default<N extends Name> = Entry<N> extends string[] ? string : Entry<N>;
-type Parameter<N extends Name> = Settings[N] extends { graph: string[] } ? [graphKey: string & { readonly ofGraph: never } | undefined]
+type Parameter<N extends Name> = Settings[N] extends { graph: string[] } ? [key: string & { readonly ofGraph: never } | undefined]
   : Settings[N] extends string[] ? [sub: string] : [];
 declare const filePrefBrand: unique symbol;
 declare class FilePrefBrand {
@@ -14,7 +14,7 @@ declare class FilePrefBrand {
 type FilePref<T> = FilePrefBrand & { readonly key: string; readonly defaultValue: T };
 
 /** Resolve a settings-file key and its absent value. No I/O. Family parameters are stored verbatim; a graph's own
- * family takes the open graph's `graphKey()`, never a path. */
+ * family takes the open graph's `key`, never a path. */
 export function filePref<N extends Name>(name: N, ...parameter: Parameter<N>): FilePref<Default<N>> {
   const written = settings[name];
   const entry = typeof written === "object" && "graph" in written ? written.graph : written;
