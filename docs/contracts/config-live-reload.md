@@ -199,7 +199,7 @@ the favorites: Tine neither reads nor writes `:favorites` for it, except when
 the user runs **Write favorites to config.edn** (the page's page links, in
 order) and in a rename's config step (§2). A published site marks the same
 favorites (`WholeGraph::favorite_rows`). Without the page, the window sends the one
-change the user made (add, remove, move; `change_favorites`), and it is applied to
+change the user made (add, remove, move; `FavoritesChange::apply`), and it is applied to
 `:favorites` as the file holds it at that write, so a favorite added elsewhere
 meanwhile is kept and then shown.
 

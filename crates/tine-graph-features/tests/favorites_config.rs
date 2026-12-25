@@ -26,13 +26,13 @@ pub(crate) fn replace_favorites(
 ) -> std::io::Result<()> {
     if let Some(page) = page {
         let page = page.to_owned();
-        config::change_favorites(store, &FavoritesChange::StartPage { page })?;
+        FavoritesChange::StartPage { page }.apply(store)?;
     }
     // Removing nothing answers the list on disk.
-    let remove = |names| config::change_favorites(store, &FavoritesChange::Remove { names });
+    let remove = |names| FavoritesChange::Remove { names }.apply(store);
     remove(remove(Vec::new())?)?;
     for name in names.iter().cloned() {
-        config::change_favorites(store, &FavoritesChange::Add { name })?;
+        FavoritesChange::Add { name }.apply(store)?;
     }
     Ok(())
 }
@@ -303,7 +303,7 @@ fn a_favorites_change_keeps_what_another_program_wrote_meanwhile() {
         let text = format!("{{:favorites [{names}]}}\n");
         fs::write(root.join("logseq/config.edn"), text).unwrap();
     };
-    let change = |change| config::change_favorites(&store, &change).unwrap();
+    let change = |change: FavoritesChange| change.apply(&store).unwrap();
     let name = |name: &str| name.to_owned();
     outside("\"A\" \"B\" \"Outside\"");
     let list = change(FavoritesChange::Add { name: name("C") });

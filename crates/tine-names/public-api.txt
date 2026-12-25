@@ -674,6 +674,8 @@ pub enum tine_names::link::Unexported
 pub tine_names::link::Unexported::NotCopied
 pub tine_names::link::Unexported::Outside
 pub tine_names::link::Unexported::Refused
+impl tine_names::link::Unexported
+pub fn tine_names::link::Unexported::outside(self) -> core::option::Option<bool>
 impl core::clone::Clone for tine_names::link::Unexported
 pub fn tine_names::link::Unexported::clone(&self) -> tine_names::link::Unexported
 impl core::cmp::Eq for tine_names::link::Unexported

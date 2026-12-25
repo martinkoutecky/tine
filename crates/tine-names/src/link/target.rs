@@ -201,6 +201,18 @@ pub enum Unexported {
     Refused,
 }
 
+impl Unexported {
+    /// Whether the file missing from the export is outside the graph; `None`
+    /// when no file is meant.
+    pub fn outside(self) -> Option<bool> {
+        match self {
+            Self::Outside => Some(true),
+            Self::NotCopied => Some(false),
+            Self::Refused => None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Pdf {
     /// Tine's reader with highlights, keyed on this name.

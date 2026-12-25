@@ -1,7 +1,7 @@
 // Family 22 (master fdf2490fc, 7b162cb8d, c3adf171c, GH #211 favorites part):
 // the Favorites list renders the arrangement tree, edits groups in place and
 // reorders/nests rows by pointer drag, persisting through the real store.
-import type { FavoritesChange } from "../types";
+import type { FavoritesChange } from "../interface/ipc.gen";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { render } from "solid-js/web";

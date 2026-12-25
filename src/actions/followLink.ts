@@ -13,12 +13,11 @@ import { nearestLink, type NearestLink } from "./nearestLink";
 import { formatForBlock, node as docNode, editingId } from "../document";
 import type { Format } from "../text/ast";
 import { open, openWrittenLink, focusedSurfaceOwner } from "../navigation";
-import { fromRow, writtenLink, type MediaSource } from "../names";
+import { fromRow, writtenLink } from "../names";
 import { labelText } from "../text";
 import { pushToast } from "../toasts";
 import { blockRefTarget, resolveBlockBatched } from "../resolveBatch";
-import { graphOwner, readOwned } from "../owned";
-import { acquireAssetBlob } from "../assetCache";
+import { readOwned } from "../owned";
 import { openLightbox } from "../ui";
 import { activeElement, isElementTag } from "../windowRealm";
 import { focusedEditorCommandBridge } from ".";
@@ -71,17 +70,6 @@ export function openLinkUnderCaretInSidebar(deps: FollowLinkDeps = {}): boolean 
   return dispatch(link, "sidebar", context.format);
 }
 
-/** The picture a click shows, full screen; its bytes stay held while it is up. */
-async function showPicture(source: MediaSource): Promise<void> {
-  if (source?.web) { openLightbox(source.web); return; }
-  if (!source?.asset) return;
-  const read = await readOwned(graphOwner(), acquireAssetBlob(source.asset));
-  if (read.kind === "stale") return;
-  const { url, release } = read.value;
-  if (!url) { release(); pushToast(msg("render-couldn-t-open", { label: source.asset }), "error"); return; }
-  openLightbox(url, undefined, release);
-}
-
 function dispatch(link: NearestLink, where: "here" | "sidebar", format: Format): boolean {
   if (link.link) {
     const written = writtenLink(link.link, format);
@@ -89,7 +77,7 @@ function dispatch(link: NearestLink, where: "here" | "sidebar", format: Format):
       // Not graph-scoped: opening a URL stays meaningful across graph switches,
       // so the owner is always live and a failure is always surfaced (I-9).
       case "url": openWrittenLink(written, undefined, false); break;
-      case "image": void showPicture(written.source); break;
+      case "image": if (written.source) openLightbox(written.source); break;
       // A player starts on its own controls; the key opens the file, as its chip does.
       case "media":
         if (written.source?.asset) openWrittenLink({ kind: "asset", dest: written.dest, decision: "relative", name: written.source.asset });

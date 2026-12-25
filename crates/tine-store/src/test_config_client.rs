@@ -17,10 +17,10 @@ pub(crate) trait ConfigClient {
 impl ConfigClient for Graph {
     fn set_favorites(&self, names: &[String]) -> io::Result<()> {
         let store = open(self);
-        let remove = |names| config::change_favorites(&store, &FavoritesChange::Remove { names });
+        let remove = |names| FavoritesChange::Remove { names }.apply(&store);
         remove(remove(Vec::new())?)?;
         for name in names.iter().cloned() {
-            config::change_favorites(&store, &FavoritesChange::Add { name })?;
+            FavoritesChange::Add { name }.apply(&store)?;
         }
         Ok(())
     }

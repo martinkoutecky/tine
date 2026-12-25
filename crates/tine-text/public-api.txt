@@ -504,6 +504,8 @@ pub fn tine_text::doc::DocBlock::tags(&self) -> alloc::vec::Vec<alloc::string::S
 pub fn tine_text::doc::DocBlock::visible_folded(&self, bool) -> &str
 pub fn tine_text::doc::DocBlock::visible_text(&self) -> &str
 impl tine_text::doc::DocBlock
+pub fn tine_text::doc::DocBlock::favorite_page(&self) -> core::option::Option<alloc::string::String>
+impl tine_text::doc::DocBlock
 pub fn tine_text::doc::DocBlock::has_hidden_search_properties(&self, &[alloc::string::String]) -> bool
 pub fn tine_text::doc::DocBlock::search_folded(&self, bool) -> &str
 pub fn tine_text::doc::DocBlock::search_text(&self) -> &str
@@ -711,7 +713,6 @@ pub tine_text::links::FavoriteRow::Block(alloc::string::String)
 pub tine_text::links::FavoriteRow::Label
 pub tine_text::links::FavoriteRow::Page(alloc::string::String)
 impl tine_text::links::FavoriteRow
-pub fn tine_text::links::FavoriteRow::into_page(self) -> core::option::Option<alloc::string::String>
 pub fn tine_text::links::FavoriteRow::marked(self) -> alloc::string::String
 impl core::cmp::Eq for tine_text::links::FavoriteRow
 impl core::cmp::PartialEq for tine_text::links::FavoriteRow
@@ -1275,6 +1276,8 @@ pub fn tine_text::BlockText::titled(&str, tine_text::Format) -> Self
 pub fn tine_text::BlockText::tree(&self) -> &[lsdoc::projection::Block]
 pub fn tine_text::BlockText::tree_mut(&mut self) -> &mut alloc::vec::Vec<lsdoc::projection::Block>
 pub fn tine_text::BlockText::untitled(&str, tine_text::Format) -> Self
+impl tine_text::BlockText
+pub fn tine_text::BlockText::sole_macro_at(&self) -> core::option::Option<(usize, usize)>
 pub struct tine_text::DocBlock
 pub tine_text::DocBlock::children: alloc::vec::Vec<tine_text::doc::DocBlock>
 pub tine_text::DocBlock::uuid: tine_text::block_id::BlockId
@@ -1299,6 +1302,8 @@ pub fn tine_text::doc::DocBlock::set_raw(&mut self, impl core::convert::Into<all
 pub fn tine_text::doc::DocBlock::tags(&self) -> alloc::vec::Vec<alloc::string::String>
 pub fn tine_text::doc::DocBlock::visible_folded(&self, bool) -> &str
 pub fn tine_text::doc::DocBlock::visible_text(&self) -> &str
+impl tine_text::doc::DocBlock
+pub fn tine_text::doc::DocBlock::favorite_page(&self) -> core::option::Option<alloc::string::String>
 impl tine_text::doc::DocBlock
 pub fn tine_text::doc::DocBlock::has_hidden_search_properties(&self, &[alloc::string::String]) -> bool
 pub fn tine_text::doc::DocBlock::search_folded(&self, bool) -> &str

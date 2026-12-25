@@ -47,13 +47,17 @@ pub enum FavoriteRow {
     Label,
 }
 
-impl FavoriteRow {
-    pub fn into_page(self) -> Option<String> {
-        match self {
-            Self::Page(name) => Some(name),
+impl crate::DocBlock {
+    /// The page this bullet of the Favorites page stands for ([`favorite_row`]).
+    pub fn favorite_page(&self) -> Option<String> {
+        match favorite_row(self.raw(), self.is_org()) {
+            FavoriteRow::Page(name) => Some(name),
             _ => None,
         }
     }
+}
+
+impl FavoriteRow {
     /// The row as the window reads it: `[[` and the name, `((` and the id, or
     /// nothing for a label.
     pub fn marked(self) -> String {

@@ -492,19 +492,7 @@ pub fn parse_block_bundle_json(raw: &str, is_org: bool, untitled: bool) -> Strin
     }
     let blocks = text.tree();
     // The sole macro as its place in the tree: [top-level block, inline].
-    let sole_macro = tine_text::standalone_macro::sole_macro(blocks).and_then(|node| {
-        blocks
-            .iter()
-            .enumerate()
-            .find_map(|(b, block)| match block {
-                lsdoc::ast::Block::Paragraph { inline, .. }
-                | lsdoc::ast::Block::Bullet { inline, .. } => inline
-                    .iter()
-                    .position(|n| std::ptr::eq(n, node))
-                    .map(|i| (b, i)),
-                _ => None,
-            })
-    });
+    let sole_macro = text.sole_macro_at();
     let mut bundle = format!(
         "{{\"blocks\":{},\"regions\":{},\"fold\":{},\"render_planning\":{},\"sole_macro\":{}",
         text.json(),

@@ -46,6 +46,8 @@ pub tine_ops::config::FavoritesChange::Remove
 pub tine_ops::config::FavoritesChange::Remove::names: alloc::vec::Vec<alloc::string::String>
 pub tine_ops::config::FavoritesChange::StartPage
 pub tine_ops::config::FavoritesChange::StartPage::page: alloc::string::String
+impl tine_ops::config::FavoritesChange
+pub fn tine_ops::config::FavoritesChange::apply(&self, &tine_store::store::Store) -> std::io::error::Result<alloc::vec::Vec<alloc::string::String>>
 impl core::clone::Clone for tine_ops::config::FavoritesChange
 pub fn tine_ops::config::FavoritesChange::clone(&self) -> tine_ops::config::FavoritesChange
 impl core::fmt::Debug for tine_ops::config::FavoritesChange
@@ -68,7 +70,6 @@ pub fn tine_ops::config::FavoritesAfter::serialize<__S>(&self, __S) -> core::res
 pub struct tine_ops::config::JournalTitleSetting
 impl serde_core::ser::Serialize for tine_ops::config::JournalTitleSetting
 pub fn tine_ops::config::JournalTitleSetting::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-pub fn tine_ops::config::change_favorites(&tine_store::store::Store, &tine_ops::config::FavoritesChange) -> std::io::error::Result<alloc::vec::Vec<alloc::string::String>>
 pub fn tine_ops::config::set_default_home_page(&tine_store::store::Store, core::option::Option<&str>) -> std::io::error::Result<()>
 pub fn tine_ops::config::set_default_journal_template(&tine_store::store::Store, core::option::Option<&str>) -> std::io::error::Result<()>
 pub fn tine_ops::config::set_doc_mode_enter_for_new_block(&tine_store::store::Store, bool) -> std::io::error::Result<()>

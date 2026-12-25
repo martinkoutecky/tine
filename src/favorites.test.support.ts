@@ -1,6 +1,6 @@
 import type { FavoritesChange } from "./interface/ipc.gen";
 
-/** config.edn's list after `change`: what `tine_ops::config::change_favorites` answers. */
+/** config.edn's list after `change`: what `tine_ops::config::FavoritesChange::apply` answers. */
 export function favoritesAfter(names: string[], change: FavoritesChange): string[] {
   if (change.kind === "add") return names.includes(change.name) ? names : [...names, change.name];
   if (change.kind === "remove") return names.filter((name) => !change.names.includes(name));

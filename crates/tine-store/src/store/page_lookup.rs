@@ -24,7 +24,7 @@ impl WholeGraph {
         let mut names = Vec::new();
         let mut rows: Vec<_> = page.document.roots.iter().rev().collect();
         while let Some(row) = rows.pop() {
-            names.extend(tine_text::links::favorite_row(row.raw(), row.is_org()).into_page());
+            names.extend(row.favorite_page());
             rows.extend(row.children.iter().rev());
         }
         Some(names)

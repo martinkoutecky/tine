@@ -1351,7 +1351,7 @@ mod tests {
 }
 
 /// Apply one change to the favorites config.edn lists and return that list
-/// ([`tine_ops::config::change_favorites`]).
+/// ([`tine_ops::config::FavoritesChange::apply`]).
 #[tine_interface::command]
 pub(crate) async fn change_favorites(
     change: tine_ops::config::FavoritesChange,
@@ -1359,7 +1359,7 @@ pub(crate) async fn change_favorites(
 ) -> Result<Vec<String>, String> {
     let slot = slot_for_context(&state)?;
     crate::state::off_ui(move || {
-        tine_ops::config::change_favorites(&slot.store, &change).map_err(|e| e.to_string())
+        tine_ops::config::FavoritesChange::apply(&change, &slot.store).map_err(|e| e.to_string())
     })
     .await
 }

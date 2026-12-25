@@ -394,10 +394,12 @@ fn crash_config_write_worker() {
     };
     let store = open(Path::new(&root));
     let page = "Arranged".to_owned();
-    config::change_favorites(&store, &config::FavoritesChange::StartPage { page }).unwrap();
+    config::FavoritesChange::StartPage { page }
+        .apply(&store)
+        .unwrap();
     store.inject_fault(FaultPoint::AbortAfterStep(0));
     let name = "After".to_owned();
-    let _ = config::change_favorites(&store, &config::FavoritesChange::Add { name });
+    let _ = config::FavoritesChange::Add { name }.apply(&store);
     panic!("I-2: config write fault did not abort; exemplar config::update");
 }
 
@@ -453,7 +455,7 @@ fn every_config_setter_goes_through_the_one_guarded_update() {
     );
     assert!(!SOURCE.contains("std::fs") && !SOURCE.contains("fs::write"));
     let setters: Vec<&str> = (SOURCE.split("\npub fn set_").skip(1))
-        .chain(SOURCE.split("\npub fn change_").skip(1))
+        .chain(SOURCE.split("\n    pub fn apply").skip(1))
         .collect();
     assert_eq!(
         setters.len(),

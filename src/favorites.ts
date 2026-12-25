@@ -23,7 +23,7 @@ import { t } from "./i18n";
 import { nameIdentity, namesArrived } from "./nameIndex";
 import { pageIdentityKey } from "./pageIdentity";
 import { pushToast } from "./toasts";
-import type { BlockDto, FavoritesChange, Format, PageDto, PageKind } from "./types";
+import type { BlockDto, Format, PageDto, PageKind } from "./types";
 import {
   DEFAULT_FAVORITES_PAGE, type FavItem, type FavLayout, type FavNode,
   carriesArrangement, favoriteNode, blockFavoriteNode, itemKind, labelNode, layoutFromBlocks, layoutMembers,
@@ -122,6 +122,7 @@ export function setFavorites(names: readonly string[]): void {
   setLayout(names.map(favoriteNode));
 }
 
+type FavoritesChange = Parameters<ReturnType<typeof backend>["changeFavorites"]>[0];
 /** `base`: the page text of the tree the change was made on; the page is
  *  written only over that text. `change`: what the change does to config.edn's
  *  flat list, for one that list can hold. */

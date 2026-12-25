@@ -12,7 +12,7 @@ use tine_base::format::Format;
 use tine_index::model::{BlockPreview, RefGroup};
 use tine_index::projection::{block_to_bounded_dto, subtree_node_count};
 use tine_index::{Corpus, CorpusPage};
-use tine_names::link::{AssetName, Link, Unexported};
+use tine_names::link::{AssetName, Link};
 use tine_names::{PageId, PageKind, PublishedSet};
 use tine_query::{begin_query_payload, macro_dialect, FormFamily};
 use tine_store::{Area, Store, WholeGraph};
@@ -269,25 +269,25 @@ impl PrintAssetBudget {
 
 /// How an exported label that cannot open ends: the reason, and its span. The
 /// label itself follows `<span class="unexported">`.
-fn unexported_close(why: Unexported) -> &'static str {
-    match why {
-        Unexported::Outside => " <small>(a file on the author’s computer)</small></span>",
-        Unexported::NotCopied => " <small>(a file not included here)</small></span>",
-        Unexported::Refused => "</span>",
+fn unexported_close(outside: bool) -> &'static str {
+    if outside {
+        " <small>(a file on the author’s computer)</small></span>"
+    } else {
+        " <small>(a file not included here)</small></span>"
     }
 }
 
 /// A picture or recording the exported page cannot show: its label (else its
 /// file name) and the reason, or `unsafe_text` for a refused address.
 fn omitted_media(link: &Link, label: &str, unsafe_text: &str, out: &mut String) {
-    match link.exported_media().err() {
-        Some(why @ (Unexported::Outside | Unexported::NotCopied)) => {
+    match link.exported_media().err().and_then(|why| why.outside()) {
+        Some(outside) => {
             let name = link.file_label();
             let label = if label.is_empty() { &name } else { label };
-            let close = unexported_close(why);
+            let close = unexported_close(outside);
             out.push_str(&format!("<span class=\"unexported\">{}{close}", esc(label)));
         }
-        _ => out.push_str(&format!("<span class=\"unsafe-link\">{unsafe_text}</span>")),
+        None => out.push_str(&format!("<span class=\"unsafe-link\">{unsafe_text}</span>")),
     }
 }
 
@@ -562,13 +562,16 @@ fn render_body_html(blocks: &[Block], org: bool, ctx: &Ctx, depth: u8) -> String
                     out.push_str(&format!("<a class=\"{cls}\" href=\"{}\">", esc_attr(&url)));
                     "</a>"
                 }
-                Err(why) => {
-                    out.push_str(match why {
-                        Unexported::Refused => "<span class=\"unsafe-link\">",
-                        _ => "<span class=\"unexported\">",
-                    });
-                    unexported_close(why)
-                }
+                Err(why) => match why.outside() {
+                    Some(outside) => {
+                        out.push_str("<span class=\"unexported\">");
+                        unexported_close(outside)
+                    }
+                    None => {
+                        out.push_str("<span class=\"unsafe-link\">");
+                        "</span>"
+                    }
+                },
             }
         }
     }
