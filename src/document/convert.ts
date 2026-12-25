@@ -10,9 +10,10 @@ import { exactAuthoredId } from "../names";
 import { pageClock } from "./queryResultsEpoch";
 import { unwrap } from "solid-js/store";
 
-/** Wire DTO constructors live here; callers choose the intent and supply content. */
-export function emptyPage(name: string, kind: PageDto["kind"], format?: Format): PageDto {
-  return { name, kind, title: name, pre_block: null, blocks: [], ...(format ? { format } : {}) };
+/** Wire DTO constructors live here; callers choose the intent and supply content.
+ * `file`: the file the page will be written to, whose format it is then held in. */
+export function emptyPage(name: string, kind: PageDto["kind"], file?: string | null): PageDto {
+  return { name, kind, title: name, pre_block: null, blocks: [], ...(file ? { format: formatOfFile(file) } : {}) };
 }
 
 /** The format of the graph text file `path` names: the store's `Format::from_path`
@@ -48,7 +49,8 @@ export function journalTemplatePage(title: string, blocks: BlockDto[], existing?
  *  it always wrote); Org puts them in a `:PROPERTIES:` drawer, because a markdown
  *  line in an Org file is visible body text that is never read back (GH #25).
  *  `format` is the extension of the id the backend resolved for the new page. */
-export function queryWorkspacePage(name: string, query: string, properties: ReadonlyArray<readonly [string, string]>, format: Format): PageDto {
+export function queryWorkspacePage(name: string, query: string, properties: ReadonlyArray<readonly [string, string]>, file: string): PageDto {
+  const format = formatOfFile(file);
   const raw = queryBlockRaw(query, properties, format);
   return { name, kind: "page", title: name, pre_block: null, format, blocks: [{ id: "", raw, collapsed: false, children: [] }] };
 }

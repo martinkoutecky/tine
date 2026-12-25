@@ -498,6 +498,11 @@ export function isConflicted(name: string): boolean {
   return !!host()?.conflicted(name);
 }
 
+/** The page's text is not known to be in its file: typed, sent and not yet answered, or in conflict. Reactive. */
+export function hasUnsavedText(name: string): boolean {
+  return isDirty(name) || isSaving(name) || isConflicted(name);
+}
+
 /** Why `name` is in conflict. For a page in `conflicts` it moves when the host
  * took newer input of the page or saw its file change; a keystroke, or anything
  * on another page, does not move it. O(1). */

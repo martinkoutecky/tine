@@ -12,10 +12,11 @@ import { isFavoriteBlock, isFavoritesPage } from "../favorites";
 import { createExpansionGate, expandTemplate, templateExpansionSize, MACRO_EXPANSION_LIMIT_LABEL } from "../text/expansionBudget";
 export { expandTemplate } from "../text/expansionBudget";
 import { leadingMarker, matchLeadingMarker } from "../markers";
+import { isBlockRefUuid } from "../blockIdentity";
 import { For, Show, createEffect, createRenderEffect, createMemo, createResource, createSignal, onCleanup, useContext, type JSX } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { linkAuxClick, linkMouseDown, open, whereOf, openJournalDay, PaneContext, openOutboundLink, openWrittenLink, reportLinkOpenFailure } from "../navigation";
-import { openWrittenContextMenu, openPageContextMenu, openBlockRefContextMenu, openLightbox, setAudioPlayer } from "../ui";
+import { showBrackets, openWrittenContextMenu, openPageContextMenu, openBlockRefContextMenu, openLightbox, setAudioPlayer } from "../ui";
 import { PageReferenceLabel } from "./PageReferenceLabel";
 import { graphEpoch, graphMeta } from "../graphSession";
 import { changed, changedAny, pageChangeKey } from "../changeKeys";
@@ -32,7 +33,7 @@ import { inlineRun, type Paint, shownInline, timestampText } from "./renderedTex
 import { EmojiText } from "./emoji";
 import { renderRawHtml, renderSanitizedHtml } from "./rawHtml";
 export { renderRawHtml, renderSanitizedHtml } from "./rawHtml";
-import { PageRefCue } from "./PageRefCue";
+import { missingPageCue, PageRefCue } from "./PageRefCue";
 import { describeWritten, exactAuthoredId, fromRow, isGuide, resolveGuideLinkName } from "../names";
 import { pageIdentityKey } from "../pageIdentity";
 import { pageIcon } from "../pageIconBatch";
@@ -45,6 +46,7 @@ import { literalBlockOfLine } from "../text";
 import { visibleBody } from "./block";
 import { parseImageMetaBrace } from "./imageMeta";
 import { AstBody } from "./body";
+import { previewItems as itemsOf, type InlineLook } from "./previewItems";
 import { backend, isQuickShareViewer, readOr } from "../interface";
 import { captureBinding } from "../binding";
 import { bindingOwner, graphOwner, readOwned, writeOwned } from "../owned";
@@ -59,7 +61,7 @@ import { isMobilePlatform } from "../nativeChrome";
 import { touchPrimary } from "../inputCapability";
 import { blockRefTarget, resolveBlockBatched } from "../resolveBatch";
 import { SourceTaskCheckbox } from "./SourceTaskCheckbox";
-import { answerRead, blockRef, setRaw, flushPage, formatForPage, formatForBlock, isBlockRefUuid, node as docNode, pageHeaderProperties } from "../document";
+import { answerRead, blockRef, setRaw, flushPage, formatForPage, formatForBlock, node as docNode, pageHeaderProperties } from "../document";
 import { builtin_macro, nested_reference_ranges } from "../interface/wasm/lsdoc_wasm.js";
 import { EmbedMacro, Invocation } from "./EmbedMacro";
 import { VideoMacro, TweetMacro, YoutubeTimestamp, ClozeMacro, ZoteroMacro } from "./MediaMacros";
@@ -100,23 +102,24 @@ function renderMacroBody(raw: string, blockId?: string, userArgs?: string[], raw
   const unknown = () => <span class="macro" {...(coarseSpanAttrs(span) ?? {})}>{shown()}</span>;
   if (!um) return unknown();
   const name = um[1];
+  const drawn = (macro: JSX.Element) => <span data-macro={span?.join()}>{macro}</span>;
   switch (builtin_macro(name)) {
     case "query": { const { QueryMacro } = slots(); return <QueryMacro body={body} blockId={blockId} sourceOffset={sourceOffset} />; }
     case "embed": return <EmbedMacro body={body} blockId={blockId} span={span} written={written} />;
-    case "youtube-timestamp": return <YoutubeTimestamp body={body} />;
-    case "video": return <VideoMacro body={body} />;
-    case "tweet": return <TweetMacro body={body} />;
+    case "youtube-timestamp": return drawn(<YoutubeTimestamp body={body} />);
+    case "video": return drawn(<VideoMacro body={body} />);
+    case "tweet": return drawn(<TweetMacro body={body} />);
     case "img": {
       const target = localTarget({ text: userArgs?.[0] ?? "" }, "img-macro");
-      return drawImage(body, mediaSource(target.route), blockId);
+      return drawn(drawImage(body, mediaSource(target.route), blockId));
     }
-    case "cloze": return <ClozeMacro body={body} />;
-    case "zotero": return <ZoteroMacro body={body} />;
+    case "cloze": return drawn(<ClozeMacro body={body} />);
+    case "zotero": return drawn(<ZoteroMacro body={body} />);
     case "namespace": {
       const root = body.replace(/^namespace\s+/i, "").trim();
       if (!root) return unknown();
       const { NamespaceMacro } = slots();
-      return <NamespaceMacro root={root} />;
+      return drawn(<NamespaceMacro root={root} />);
     }
   }
   const args = userArgs ?? (um[2].trim() ? um[2].split(",").map((a) => a.trim()) : []);
@@ -129,7 +132,7 @@ function renderMacroBody(raw: string, blockId?: string, userArgs?: string[], raw
   return (
     <Show when={template() !== undefined ? { text: template()! } : undefined} keyed fallback={unknown()}>
       {(macro) => <Invocation.Provider value={written}>
-        <UserMacroView name={name} template={macro.text} args={args} blockId={blockId} sourceOffset={sourceOffset} />
+        {drawn(<UserMacroView name={name} template={macro.text} args={args} blockId={blockId} sourceOffset={sourceOffset} />)}
       </Invocation.Provider>}
     </Show>
   );
@@ -175,7 +178,7 @@ const paint: Paint<{ blockId: string | undefined; spanMode: boolean; macroExpans
   tag({ blockId, spanMode }, s) {
     const nested = nestedRef(s.children);
     const label = nested && nestedLabel(nested.content, blockId);
-    return <PageRef origin="written" name={nested?.name ?? labelText(s.children, "drawn")} alias={label}
+    return <PageRef origin="written" name={nested?.name ?? tagText(s)} alias={label}
       blockId={blockId} tag spanAttrs={spanMode ? coarseSpanAttrs(s.span) : undefined} />;
   },
   macro: ({ blockId, spanMode, macroExpansion, source }, s) => renderMacroBody(macroBody(s), blockId, s.args, macroExpansion ? undefined : rawQueryMacro(s, blockId),
@@ -276,19 +279,14 @@ type PageRefOrigin =
   | { origin: "selected"; file?: never; day?: number }
   | { origin?: never; file: true; day?: never };
 
-/** `part`: an inner part of a nested reference. It owns its click, middle click and menu; hover, hold and icon are the
- *  whole reference's. */
-export function PageRef(props: PageRefOrigin & { name: string; alias?: JSX.Element; tag?: boolean; part?: boolean; blockId?: string; spanAttrs?: SpanDomAttrs }): JSX.Element {
+type PageRefProps = PageRefOrigin & { name: string; tag?: boolean; blockId?: string };
+
+/** The page a reference names, the way to it, and its preview beside the text that `anchor` answers. */
+function pageReference(props: PageRefProps, anchor: () => HTMLElement | undefined) {
   const pane = useContext(PaneContext);
   const insidePeek = useContext(PeekContext);
-  let anchorEl: HTMLAnchorElement | undefined;
   const sourcePage = () => (props.blockId ? docNode(props.blockId)?.page : undefined);
   const targetName = () => resolveGuideLinkName(props.name, sourcePage());
-  // The referenced page's `icon::`, shown as a prefix like OG (and Tine's own page
-  // title / namespace macro). Emoji route through EmojiText → Twemoji SVG, since
-  // WebKitGTK paints color-emoji webfonts blank. Reactive + batched + cached per
-  // graph; an icon-less graph costs one IPC and no re-render (see pageIconBatch).
-  const icon = () => (isGuide(targetName()) ? null : pageIcon(targetName()));
   // The display uses `names.describeWritten`. A written gesture keeps the spelling until the host answers.
   const description = () => describeWritten(props.name, {
     file: props.file, day: props.day, tag: props.tag, sourcePage: sourcePage(),
@@ -302,17 +300,6 @@ export function PageRef(props: PageRefOrigin & { name: string; alias?: JSX.Eleme
     if (props.day !== undefined && where !== "sidebar") void openJournalDay(props.day, where, pane?.router, pane?.paneId);
     else open(target(), where, { source: pane?.paneId, written: props.origin === "written" ? targetName() : undefined });
   };
-  const follow = (e: MouseEvent) => {
-    if (longPress.consumeClick(e)) {
-      e.preventDefault();
-      e.stopPropagation();
-      return;
-    }
-    e.stopPropagation();
-    // Shared modified-click contract (navigation/index.ts, GH #283/#438); a guide link's Shift opens here.
-    const where = whereOf(e, { allows: isGuide(targetName()) ? ["here", "background", "pane"] : undefined });
-    followTo(where);
-  };
 
   // Hover peek (GH #40): after a short dwell, fetch the target page and show its
   // read-only RefBlocks tree in a portaled popup. The fetch is lazy and guarded:
@@ -320,12 +307,6 @@ export function PageRef(props: PageRefOrigin & { name: string; alias?: JSX.Eleme
   // The graph's `:ui/enable-tooltip?` switch (GH #824) is the one other condition: off,
   // nothing arms or fetches, on hover or by long press.
   const peek = createPeekBridge(() => insidePeek || isGuide(targetName()) || !previewsEnabled());
-  // GH #655: native mobile holds open the shared page preview. Reuse the
-  // deliberate-hold recognizer and its compatibility-click ownership; desktop
-  // right-click and touch on desktop still use the page context menu, and so
-  // does a hold on a reference that does not preview (GH #824: switch off).
-  const longPress = createLongPress(() => anchorEl);
-  onCleanup(longPress.dispose);
   const [previewPage, setPreviewPage] = createSignal<string>();
   const [previewResource] = createGraphResource(
     // Source-page revisions include descendant folds and full key releases.
@@ -350,6 +331,54 @@ export function PageRef(props: PageRefOrigin & { name: string; alias?: JSX.Eleme
   // throw out of this read and cost the whole page region.
   const preview = () => readOr(previewResource, undefined, "page peek");
   const capped = createMemo(() => capBlockTree(preview()?.blocks ?? [], PEEK_BLOCK_CAP));
+  const Preview = () => (
+    <Show when={peek.open() && preview()}>
+      <PeekPopup
+        anchor={anchor}
+        title={<span class="peek-popup-title-name"><EmojiText text={preview()!.title || preview()!.name} /></span>}
+        blocks={() => capped().blocks} readAt={preview()!.readAt}
+        page={preview()!.name}
+        path={preview()!.id}
+        pageKind={preview()!.kind}
+        properties={pageHeaderProperties(preview()!)}
+        format={preview()!.format}
+        truncatedCount={() => capped().truncated}
+        onPointerEnter={peek.popupEnter}
+        onPointerLeave={peek.popupLeave}
+        onDismiss={peek.dismiss} onHold={peek.setHeld}
+      />
+    </Show>
+  );
+  return { targetName, missing, followTo, peek, Preview };
+}
+
+/** `part`: an inner part of a nested reference. It owns its click, middle click and menu; hover, hold and icon are the
+ *  whole reference's. */
+export function PageRef(props: PageRefProps & { alias?: JSX.Element; part?: boolean; spanAttrs?: SpanDomAttrs }): JSX.Element {
+  let anchorEl: HTMLAnchorElement | undefined;
+  const { targetName, missing, followTo, peek, Preview } = pageReference(props, () => anchorEl);
+  // The referenced page's `icon::`, shown as a prefix like OG (and Tine's own page
+  // title / namespace macro). Emoji route through EmojiText → Twemoji SVG, since
+  // WebKitGTK paints color-emoji webfonts blank. Reactive + batched + cached per
+  // graph; an icon-less graph costs one IPC and no re-render (see pageIconBatch).
+  const icon = () => (isGuide(targetName()) ? null : pageIcon(targetName()));
+  // GH #655: native mobile holds open the shared page preview. Reuse the
+  // deliberate-hold recognizer and its compatibility-click ownership; desktop
+  // right-click and touch on desktop still use the page context menu, and so
+  // does a hold on a reference that does not preview (GH #824: switch off).
+  const longPress = createLongPress(() => anchorEl);
+  onCleanup(longPress.dispose);
+  const follow = (e: MouseEvent) => {
+    if (longPress.consumeClick(e)) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    e.stopPropagation();
+    // Shared modified-click contract (navigation/index.ts, GH #283/#438); a guide link's Shift opens here.
+    const where = whereOf(e, { allows: isGuide(targetName()) ? ["here", "background", "pane"] : undefined });
+    followTo(where);
+  };
 
   return (
     <>
@@ -395,22 +424,7 @@ export function PageRef(props: PageRefOrigin & { name: string; alias?: JSX.Eleme
           #{props.alias ?? props.name}
         </Show>
       </PageRefCue>
-      <Show when={peek.open() && preview()}>
-        <PeekPopup
-          anchor={() => anchorEl}
-          title={<span class="peek-popup-title-name"><EmojiText text={preview()!.title || preview()!.name} /></span>}
-          blocks={() => capped().blocks} readAt={preview()!.readAt}
-          page={preview()!.name}
-          path={preview()!.id}
-          pageKind={preview()!.kind}
-          properties={pageHeaderProperties(preview()!)}
-          format={preview()!.format}
-          truncatedCount={() => capped().truncated}
-          onPointerEnter={peek.popupEnter}
-          onPointerLeave={peek.popupLeave}
-          onDismiss={peek.dismiss} onHold={peek.setHeld}
-        />
-      </Show>
+      <Preview />
     </>
   );
 }
@@ -521,13 +535,14 @@ function renderEmail(text: EmailValue, spanAttrs?: SpanDomAttrs): JSX.Element {
 // KaTeX is heavy (hundreds of KB) — load it on first actual math, not eagerly
 // into the initial bundle, and cache the module promise so it loads once.
 let katexMod: Promise<typeof import("katex").default> | null = null;
+let katexLoaded: typeof import("katex").default | undefined;
 function loadKatex() {
   if (!katexMod) {
     katexMod = (async () => {
       const m = await import("katex");
       // mhchem extends KaTeX with \ce{…}; registers on the (shared) katex instance.
       await import("katex/contrib/mhchem");
-      return m.default;
+      return katexLoaded = m.default;
     })();
   }
   return katexMod;
@@ -537,7 +552,8 @@ function loadKatex() {
 // Shows the raw TeX until KaTeX has loaded, then upgrades. The typeset result is
 // memoized so re-renders of this span don't re-run the (non-trivial) typesetter.
 export function MathView(props: { tex: string; display: boolean; spanAttrs?: SpanDomAttrs }): JSX.Element {
-  const [katex] = createResource(loadKatex);
+  // Once loaded, a formula drawn again is typeset in the same frame: the editor opens with the text where it was.
+  const [katex] = createResource(loadKatex, { initialValue: katexLoaded });
   const html = createMemo(() => {
     const k = readOr(katex, undefined, "KaTeX");
     if (!k) return null;
@@ -1317,4 +1333,45 @@ function BlockRefView(props: { face: Extract<Face, { kind: "ref" }>; blockId?: s
       </Show>
     </>
   );
+}
+
+const tagText = (s: Extract<Inline, { k: "tag" }>) => labelText(s.children, "drawn");
+export const previewItems = (raw: string, format: Format) => itemsOf(raw, format, inlineLook);
+function inlineLook(s: Inline, format: Format): InlineLook | null {
+  let look = null as InlineLook | null;
+  const only = (_: unknown, _s: unknown) => null;
+  const page = (name: string, tag: boolean) => {
+    const info = describeWritten(name, { tag });
+    return pageIcon(name) ? null : { tagName: "span", class: tag ? "tag" : "page-ref",
+      reference(el: HTMLElement, blockId: string, entered: PointerEvent) {
+        const { followTo, peek, Preview } = pageReference({ origin: "written", name, tag, blockId }, () => el);
+        const press = (event: MouseEvent) => {
+          if (event.button !== 1) { peek.dismiss(); return; } // the text is being edited
+          event.preventDefault(); // Chromium pastes at the release (GH #207)
+          if (event.type === "auxclick") followTo("background");
+        };
+        for (const type of ["mousedown", "mouseup", "auxclick"] as const) el.addEventListener(type, press);
+        el.addEventListener("pointerenter", event => peek.anchorEnter(event));
+        el.addEventListener("pointerleave", peek.anchorLeave);
+        peek.anchorEnter(entered);
+        return <Preview />;
+      },
+      attributes: { "data-ref": pageIdentityKey(name), ...(info.missing ? missingPageCue : {}) } };
+  };
+  shownInline(s, null, { plain: only, br: only, nested_link: only, target: only, macro: only, latex: only, timestamp: only, fnref: only,
+    inline_html: only, email: only, entity: only, hiccup: only,
+    literal: () => { look = { tagName: "code", class: "inline-code" }; return null; },
+    group: (_, __, tag) => { look = { tagName: tag }; return null; },
+    tag: (_, item) => { look = page(tagText(item), true); return null; },
+    link: (_, item) => {
+      const face = linkFace(item, format, false, false);
+      // The brackets a labelled reference shows are not in the source.
+      if (face.kind === "page") {
+        if (!showBrackets()) look = page(face.name, false);
+        else if (!face.label && (look = page(face.name, false))) look.brackets = "bracket";
+      }
+      else if (face.kind === "anchor" && face.link.kind !== "file") look = { tagName: "span", class: "external-link" };
+      return null;
+    } }, null);
+  return look;
 }

@@ -16,7 +16,7 @@ import { backend } from "./interface";
 import type { createPage, favoritesArrangementBlocks, favoritesArrangementPage } from "./document";
 import { graphConfig } from "./graphSession";
 import { FAVORITES_MARKER, GRAPH_CONFIG_DEFAULTS } from "./graphConfigDefaults.gen";
-import { changed, pageChangeKey } from "./changeKeys";
+import { pageRevision } from "./changeKeys";
 import { seedGraphSignal, writeGraphSignal } from "./prefs/state";
 import { bindingOwner, readOwned, writeOwned } from "./owned";
 import { t } from "./i18n";
@@ -214,7 +214,7 @@ function watchArrangement(): void {
   watching = true;
   createRoot(() => createEffect(on(() => {
     arrangementRevision();
-    return arrangementPage ? { page: arrangementPage, revision: changed(pageChangeKey(arrangementPage)) } : null;
+    return arrangementPage ? { page: arrangementPage, revision: pageRevision(arrangementPage) } : null;
   }, (next, previous) => {
     // Seeding owns its initial read. Retargeting establishes a subscription
     // without starting a competing read.

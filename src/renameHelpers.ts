@@ -1,5 +1,5 @@
 import { backend } from "./interface";
-import { admitPageFile, admitRead, dayMovePlan, emptyPage, ensurePageLoaded, flushPage, formatOfFile, moveDayBlocks, loadedPage, pinPageNearViewport, readPageProperty, reportPageLoadRefusal, setPageProperty } from "./document";
+import { admitPageFile, admitRead, dayMovePlan, emptyPage, ensurePageLoaded, flushPage, moveDayBlocks, loadedPage, pinPageNearViewport, readPageProperty, reportPageLoadRefusal, setPageProperty } from "./document";
 import { msg } from "./i18n";
 import { bindingOwner, readOwned, writeOwned, type Owner } from "./owned";
 import { askContested, askDayMove } from "./renameHelperDialogs";
@@ -106,7 +106,7 @@ export async function applyHelperEdits(edits: readonly HelperEdit[]): Promise<Ap
  *  DS-12). False when the graph changed or another file holding the name has
  *  unsaved input (said). */
 async function admit(owner: Owner, name: string, kind: PageKind, at: string | null, file?: string): Promise<boolean> {
-  const admitted = await admitPageFile(name, kind, owner, emptyPage(name, kind, file ? formatOfFile(file) : undefined), at);
+  const admitted = await admitPageFile(name, kind, owner, emptyPage(name, kind, file), at);
   if (admitted.kind === "stale") return false;
   if (admitted.kind === "refused") { reportPageLoadRefusal(admitted.refusal); return false; }
   return !!loadedPage(name);

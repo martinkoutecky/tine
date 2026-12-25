@@ -118,6 +118,12 @@ export function spanDataFromElement(el: Element): SpanDomData | null {
   return { kind: "plain", span: [start, end], spanMap };
 }
 
+/** The source an element was drawn from; `exact` when its text is that source, character by character. */
+export function claimedSpan(el: Element): { span: Span; exact: boolean } | null {
+  const data = spanDataFromElement(el);
+  return data && (data.kind === "plain" ? { span: data.span, exact: true } : { span: [data.start, data.end ?? data.start], exact: false });
+}
+
 export function hasForeignSourceWithin(root: Element, node: Node, includeRoot = false): boolean {
   for (let el = node.nodeType === Node.ELEMENT_NODE ? node as Element : node.parentElement; el; el = el.parentElement) {
     if (el === root) return includeRoot && el.hasAttribute(FOREIGN_SOURCE_ATTR);
@@ -219,10 +225,10 @@ export function bindCard(text: HTMLElement) {
 
 /** Count the current own prefix, including unbound predecessors. A target
  * nested inside a skipped card uses the exhausted count. One fence pass
- * per request, then one logical body read per in-text endpoint. */
-function shownCard(root: Element, card: Element, buffer: () => string, format: PropFormat) {
-  const slot = slots.get(card);
-  if (slot?.root !== root || !root.contains(card) || !card.classList.contains("code-block")) return null;
+ * per request, then one logical body read per in-text endpoint. `from`: where `root` begins to draw the buffer. */
+function shownCard(root: Element, within: Element, buffer: () => string, format: PropFormat, from: number) {
+  const card = within.closest("pre.code-block"), slot = card && slots.get(card);
+  if (!slot || slot.root !== root || !root.contains(card) || !card.classList.contains("code-block")) return null;
   const { code, text } = slot;
   if (code.parentElement !== card || text.parentElement !== code || !text.classList.contains("code-text")) return null;
   let index = 0;
@@ -239,14 +245,36 @@ function shownCard(root: Element, card: Element, buffer: () => string, format: P
     current = current === root ? null : current.nextElementSibling;
   }
   const visible = buffer();
-  const fence = codeFences(visible, format).filter(f => !f.calc)[index];
+  const fence = codeFences(visible, format).filter(f => !f.calc && f.start >= from)[index];
   if (!fence?.closed) return null;
   const bodyStart = fence.openEnd, length = codeBodyEnd(visible, fence) - bodyStart;
   function offset(point?: Boundary | null) {
     if (!point || !text.contains(point.startContainer)) return length;
     return Math.min(ShownText.read(text, point).caret ?? length, length);
   }
-  return { bodyStart, offset };
+  return { bodyStart, offset, text, computed: undefined, point: (at: number, edge: "start" | "end") => ShownText.read(text, "inverse").point(clamp(at - bodyStart, length), edge) };
+}
+const clamp = (at: number, max: number) => Math.max(0, Math.min(at, max));
+
+/** The calculator that draws `within`, with the answers of `shownCard`: three cells for each line of its body. */
+function shownCalc(root: Element, within: Element, fenceAt: (byte: number) => { bodyStart: number; body: string } | null) {
+  const calc = within.closest(".calc-block"), byte = calc && root.contains(calc) ? byteAttr(calc, "data-so") : null, fence = byte === null ? null : fenceAt(byte);
+  if (!calc || !fence) return null;
+  const { bodyStart, body } = fence, lines = body.split("\n"), cells = [...calc.children];
+  const lineStart = (row: number) => lines.slice(0, row).reduce((at, line) => at + line.length + 1, 0);
+  /** The number of a line stands for its start, the result for its end. */
+  function offset(point?: Boundary | null) {
+    const cell = cells.findIndex(el => el.contains(point?.startContainer ?? null)), row = Math.floor(cell / 3), { length } = lines[row] ?? "";
+    if (cell < 0 || row >= lines.length) return body.length;
+    return lineStart(row) + [0, clamp(ShownText.read(cells[cell], point!).caret ?? length, length), length][cell % 3];
+  }
+  function point(at: number, edge: "start" | "end") {
+    const before = body.slice(0, clamp(at - bodyStart, body.length)).split("\n"), row = before.length - 1;
+    return cells[3 * row + 1] ? ShownText.read(cells[3 * row + 1], "inverse").point(before[row].length, edge) : null;
+  }
+  /** The side of its line that a number or a result stands for. */
+  function computed(el: Element): "start" | "end" | null { return el.closest(".calc-lineno") ? "start" : el.closest(".calc-out") ? "end" : null; }
+  return { bodyStart, offset, text: calc, point, computed };
 }
 
 export type SpanDomData = PlainClaim | { kind: "coarse"; start: number; end: number | null };
@@ -337,11 +365,12 @@ export function mountedEditor(
     return result && { shown, text, byte: result.byte, hits: result.hits };
   }
 
-  return (root: Element, raw: string, hide: HidePolicy, format: PropFormat = "md") => {
+  return (root: Element, raw: string, hide: HidePolicy, format: PropFormat = "md", from = 0) => {
     let encoded: Uint8Array | undefined, visible: string | undefined;
     const bytes = () => encoded ??= UTF8.encode(raw);
     const buffer = () => visible ??= splitProps(raw, hide, format).visible;
     const toVisible = (offset: number) => rawOffsetToVisibleOffset(raw, offset, hide, format);
+    const visibleAt = (byte: number) => toVisible(decode(bytes(), byte));
 
     function at(range: Boundary, mode: "click" | "handoff" | Exact["edge"]): number | null {
       const el = closest(root, range.startContainer);
@@ -360,14 +389,15 @@ export function mountedEditor(
           if (text.length && caret != null && caret * 2 >= text.length) byte = data.end;
         }
       }
-      const offset = toVisible(decode(bytes(), byte));
+      const offset = visibleAt(byte);
       return mode === "handoff" ? Math.min(offset, buffer().length) : offset;
     }
 
-    function point(offset: number, edge: Exact["edge"]) {
+    /** `within`: only in this claim, and there also beside an emoji drawn as an image. */
+    function point(offset: number, edge: Exact["edge"], within?: Element) {
       const sourceByte = visibleOffsetToRawByte(raw, offset, hide, format);
       const candidates: { shown: ShownText; text: Uint8Array; hit: number; defer: boolean }[] = [];
-      for (const el of root.querySelectorAll("[data-so]")) {
+      for (const el of within ? [within] : root.querySelectorAll("[data-so]")) {
         if (el.querySelector("[data-so]")) continue;
         const data = spanDataFromElement(el);
         if (data?.kind !== "plain") continue;
@@ -378,12 +408,18 @@ export function mountedEditor(
       }
       candidates.sort((a, b) => Number(a.defer) - Number(b.defer));
       for (const { shown, text, hit } of candidates) {
-        const p = shown.point(decode(text, hit));
+        const p = within ? shown.imagePoint(decode(text, hit), edge) ?? shown.point(decode(text, hit), edge) : shown.point(decode(text, hit));
         if (p && at({ startContainer: p.node, startOffset: p.offset }, edge) === offset) return p;
       }
       return null;
     }
-    return { at, point, buffer, toVisible, card: (pre: Element) => shownCard(root, pre, buffer, format) };
+    /** The code or the calculator that draws `within`. */
+    const card = (within: Element) => shownCard(root, within, buffer, format, from) ?? shownCalc(root, within, byte => {
+      const start = visibleAt(byte), fence = codeFences(buffer(), format).find(f => f.calc && f.closed && f.start === start);
+      return fence ? { bodyStart: fence.openEnd, body: buffer().slice(fence.openEnd, codeBodyEnd(buffer(), fence)) } : null;
+    });
+
+    return { at, point, buffer, toVisible, card, bytes, visibleAt, byteOf: (offset: number) => visibleOffsetToRawByte(raw, offset, hide, format) };
   };
 }
 

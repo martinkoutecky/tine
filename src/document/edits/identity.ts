@@ -174,8 +174,6 @@ export function blockRef(id: string): LoadedBlockRef {
   };
 }
 
-export { isBlockRefUuid };
-
 /** Stamp exactly `committed`, flush, and return the stamped id once it is on
  * disk. A block that already carries a different id resolves null. */
 async function stampBlockId(id: string, committed: string): Promise<string | null> {

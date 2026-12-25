@@ -1,7 +1,7 @@
 import type { TypoSeg } from "../text";
 import type { Span, SpanMap } from "../text/ast";
 import { utf8ByteLength, utf8ByteToUtf16Offset } from "../text/utf16Cursor";
-import { literalBodySpan } from "./renderedText";
+import { literalBodySpan } from "./literalBody";
 import { FOREIGN_SOURCE_ATTR, hasForeignSourceWithin, mountedEditor, utf16ToUtf8ByteOffset } from "./shown";
 export { FOREIGN_SOURCE_ATTR, hasForeignSourceWithin, utf16ToUtf8ByteOffset, utf8ByteToUtf16Offset };
 
@@ -21,6 +21,8 @@ export interface SpanDomAttrs {
 
 /** Bind mounted editor positions for one synchronous click, selection or restoration. */
 export const editorProjection = mountedEditor(closestSpanElement, decodedPrefixLength);
+/** The same for a range selected in a finished block: it takes a callout's title only as a part of the callout. */
+export const selectionProjection = mountedEditor(selectionSpanElement, decodedPrefixLength);
 
 function clamp(n: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, n));
@@ -72,11 +74,16 @@ function closestSpanElement(root: Element, node: Node): Element | null {
   return null;
 }
 
+function selectionSpanElement(root: Element, node: Node): Element | null {
+  const el = closestSpanElement(root, node);
+  return el?.matches(".callout-label[data-se]") ? closestSpanElement(root, el.parentElement!) : el;
+}
+
 /** An endpoint must belong to this source. A snapping endpoint also refuses a
  * construct whose rendered length would count generated output. */
 export function renderedRangeEndIsOwned(root: Element, node: Node, snap: boolean): boolean {
   return !hasForeignSourceWithin(root, node, true)
-    && (!snap || !closestSpanElement(root, node)?.querySelector(GENERATED_OUTPUT));
+    && (!snap || !selectionSpanElement(root, node)?.querySelector(GENERATED_OUTPUT));
 }
 
 /** Rectangles of one rendered block's content, one per visual line box.
@@ -86,6 +93,13 @@ export interface LineBox {
   readonly bottom: number;
   readonly right: number;
   readonly left?: number;
+}
+
+/** One visual line holds boxes of different bottoms: an emoji, inline code or an image can reach below the text beside it
+ *  (GH #767). Two boxes are on one line when they share most of the height of the lower of them. */
+export function onLineOf(box: LineBox, of: LineBox): boolean {
+  const shared = Math.min(box.bottom, of.bottom) - Math.max(box.top, of.top);
+  return 2 * shared > Math.min(box.bottom - box.top, of.bottom - of.top);
 }
 
 /** True when (x, y) lies horizontally past the last glyph of the FINAL visual
@@ -110,78 +124,17 @@ export function beyondFinalGlyph(boxes: ArrayLike<LineBox>, x: number, y: number
   // coordinate rather than by taking the last entry.
   let lowest = boxes[0];
   for (let i = 1; i < boxes.length; i++) if (boxes[i].bottom > lowest.bottom) lowest = boxes[i];
-  const bottom = lowest.bottom;
   let top = Infinity;
   let right = -Infinity;
   let left = Infinity;
   for (let i = 0; i < boxes.length; i++) {
     const box = boxes[i];
-    // One visual line holds boxes of different bottoms: an emoji, inline code or
-    // an image can reach below the text beside it (GH #767). A box is on the last
-    // line when it shares most of its height, or the lowest box's, with it.
-    const shared = box.bottom - Math.max(box.top, lowest.top);
-    if (2 * shared <= Math.min(box.bottom - box.top, bottom - lowest.top)) continue;
+    if (!onLineOf(box, lowest)) continue;
     top = Math.min(top, box.top);
     right = Math.max(right, box.right);
     left = Math.min(left, box.left ?? Infinity);
   }
-  return y >= top && y <= bottom && (rtl ? x < left : x > right);
-}
-
-/** {@link beyondFinalGlyph} against a live element's rendered line boxes.
- *  Measures the CONTENTS, not the element: a block-level container is full
- *  width, so its own border box says nothing about where the text ends. */
-export function clickBeyondRenderedEnd(root: Element, x: number, y: number): boolean {
-  const doc = root.ownerDocument;
-  const range = doc.createRange();
-  // An environment with no layout engine has no line boxes to ask about: jsdom
-  // does not implement Range.getClientRects at all, and calling it there threw
-  // out of the click handler and took the whole edit gesture with it. Declining
-  // is the right answer, not an approximation — the caller falls back to the
-  // ordinary span mapping, which is what ran before GH #465.
-  if (typeof range.getClientRects !== "function") return false;
-  const view = doc.defaultView;
-  const boxes: LineBox[] = [];
-  for (const child of Array.from(root.childNodes)) collectInFlowRects(child, view, range, boxes);
-  range.detach?.();
-  // GH #823: a right-to-left block's text ends at its left edge.
-  return beyondFinalGlyph(boxes, x, y, root.closest("[dir]")?.getAttribute("dir") === "rtl");
-}
-
-/** Line boxes of the IN-FLOW content of `node`, appended to `out`.
- *
- *  A single range over the whole block also picks up its floats, and a float is
- *  drawn hard against the block's right edge. A float TALLER than the line it
- *  rides then owns the bottom band, and the block reports its text as ending at
- *  the full content width — so no click in it can ever be past the end.
- *  `{{img … right}}` is the live case: measured in the running app, its wrapper
- *  box was right 1080 / bottom 545.2 against text right 665.5 / bottom 542.2,
- *  and the past-the-end caret was dead in that block. The wrapper sits inside
- *  the inline tree rather than directly under `.block-content`, hence the
- *  recursion. (The reference-count badge floats too but is shorter than the
- *  line, so it never defines the bottom band and never had this effect —
- *  measured, not assumed, after a synthetic fixture wrongly said it did.) */
-function collectInFlowRects(node: Node, view: Window | null, range: Range, out: LineBox[]): void {
-  if (node.nodeType === 1) {
-    const el = node as Element;
-    // Positive tests, not `float !== "none"`: a stylesheet-less environment
-    // reports "" for everything, and treating that as out-of-flow would discard
-    // the whole block.
-    const style = view?.getComputedStyle(el);
-    const f = style?.float;
-    const p = style?.position;
-    if (f === "left" || f === "right" || p === "absolute" || p === "fixed") return;
-    if (el.childElementCount > 0) {
-      for (const child of Array.from(el.childNodes)) collectInFlowRects(child, view, range, out);
-      return;
-    }
-  }
-  // A leaf: a text node, or an element with no element children — including a
-  // replaced one such as an image, which has no contents to measure but does
-  // occupy a box on the line. Hence selectNode, not selectNodeContents.
-  range.selectNode(node);
-  const rects = range.getClientRects();
-  for (let i = 0; i < rects.length; i++) out.push(rects[i]);
+  return y >= top && y <= lowest.bottom && (rtl ? x < left : x > right);
 }
 
 /** Trigger bytes are ASCII. All current replacement glyphs have three UTF-8 bytes. */

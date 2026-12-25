@@ -458,7 +458,7 @@ fn inline_is_empty(i: &lsdoc::ast::Inline) -> bool {
 /// without deleting body content that shares their Paragraph (#75). A neighboring
 /// line break is removed only when the timestamp has no same-line body suffix;
 /// mid-text timestamps are untouched.
-pub fn strip_planning_lines(text: &mut crate::BlockText, raw: &str) {
+pub(crate) fn strip_planning_lines(text: &mut crate::BlockText, raw: &str) {
     use lsdoc::ast::{Block, Inline, Span};
     if !raw.contains("SCHEDULED:") && !raw.contains("DEADLINE:") {
         return;

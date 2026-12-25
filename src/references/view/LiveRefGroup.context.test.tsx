@@ -4,7 +4,7 @@ import { createSignal, type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import { initParser } from "../../text/parse";
 import { isDirty, loadedPage, resetStore, visibleOrder } from "../../document";
-import { clearSelection, copyIn, fileView, installBlockSelectionDrag, rowPositionOf, selectedIds, setFolds } from "../../actions";
+import { clearSelection, copyIn, fileView, rowPositionOf, selectedIds, setFolds } from "../../actions";
 import { bindTestHost } from "../../document/host/wiring.test.support";
 import { backend } from "../../interface/backend";
 import { loadSingle } from "../../document/workingSet";
@@ -376,7 +376,6 @@ describe("LiveRefGroup reference context", () => {
         <LiveRefGroup readAt={readNow().readAt} page={page.name} kind="page" blocks={[hitY, hitA]} surface="ref" eager />
       </div>
     ));
-    const uninstall = installBlockSelectionDrag();
     try {
       await expect.poll(() =>
         [...root.querySelectorAll(".ls-block")].map((b) => b.getAttribute("data-block-id")),
@@ -397,7 +396,6 @@ describe("LiveRefGroup reference context", () => {
     } finally {
       Reflect.deleteProperty(document, "elementFromPoint");
       clearSelection();
-      uninstall();
       dispose();
     }
   });
