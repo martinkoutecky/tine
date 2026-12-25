@@ -242,6 +242,8 @@ history-newer-step-on-another-page = { $direction ->
 
 favorites-could-not-read-the-favorites-page = 无法读取收藏页面“{ $page }”：{ $error }
 
+favorites-group-is-no-longer-there = “{ $group }”已不存在，因此未保存它的新名称“{ $name }”。
+
 favorites-write-to-config-confirm = 用收藏页面按顺序列出的 { $count } 个页面替换 config.edn 中的收藏？分组和块收藏不包括在内。
 
 favorites-written-to-config = 已将 { $count } 个收藏写入 config.edn。

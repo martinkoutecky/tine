@@ -54,7 +54,7 @@ it.each([
   ["md", "[open](C://folder)", "external", "file:///C://folder"],
   ["org", "[[C:/folder][open]]", "external", "file:///C:///folder"],
   ["org", "[[C:\\folder][open]]", "external", "file:///C:///folder"],
-  ["org", "[[C:%2Fdir/notes.pdf][open]]", "external", "file:///C:///dir/notes.pdf"],
+  ["org", "[[C:%2Fdir/notes.pdf][open]]", "external-pdf", "file:///C:///dir/notes.pdf"],
   ["md", "[open](C:%5Cnotes.txt)", "graph", "C:\\notes.txt"],
   ["md", "[open](c:%5cnotes.txt)", "graph", "c:\\notes.txt"],
   ["md", "[open](C:%2Fnotes.pdf)", "external", "C:%2Fnotes.pdf"],

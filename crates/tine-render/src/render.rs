@@ -12,7 +12,7 @@ use tine_base::format::Format;
 use tine_index::model::{BlockPreview, RefGroup};
 use tine_index::projection::{block_to_bounded_dto, subtree_node_count};
 use tine_index::{Corpus, CorpusPage};
-use tine_names::link::{AssetName, ExportUrl};
+use tine_names::link::{AssetName, Link};
 use tine_names::{PageId, PageKind, PublishedSet};
 use tine_query::{begin_query_payload, macro_dialect, FormFamily};
 use tine_store::{Area, Store, WholeGraph};
@@ -46,6 +46,8 @@ pub(crate) struct RenderGraph<'a> {
     pub sheets: Option<&'a SheetIndex>,
     /// Selected-query exports suppress counts of rows outside the selection.
     pub query_export: bool,
+    /// The names the app shows as favorites; a site marks those it exports.
+    pub favorites: Vec<String>,
     lookups: lookups::Lookups,
     /// The graph's `:block-hidden-properties`, read once per export.
     hidden_props: Vec<String>,
@@ -65,6 +67,7 @@ impl<'a> RenderGraph<'a> {
             store,
             sheets,
             query_export: false,
+            favorites: crate::publication_snapshot::HomePage::favorites(whole),
             lookups: Default::default(),
             hidden_props: whole.config().config.block_hidden_properties.clone(),
         }
@@ -264,13 +267,35 @@ impl PrintAssetBudget {
     }
 }
 
-/// Read a local `assets/<file>` image referenced by an export `data-asset` path
-/// through [`AssetName::from_export_attr`] and return it as a self-contained
-/// `data:` URI for single-page print/PDF export.
-fn inline_print_asset_data_uri(ctx: &Ctx, src: &str) -> Option<String> {
+/// How an exported label that cannot open ends: the reason, and its span. The
+/// label itself follows `<span class="unexported">`.
+fn unexported_close(outside: bool) -> &'static str {
+    if outside {
+        " <small>(a file on the author’s computer)</small></span>"
+    } else {
+        " <small>(a file not included here)</small></span>"
+    }
+}
+
+/// A picture or recording the exported page cannot show: its label (else its
+/// file name) and the reason, or `unsafe_text` for a refused address.
+fn omitted_media(link: &Link, label: &str, unsafe_text: &str, out: &mut String) {
+    match link.exported_media().err().and_then(|why| why.outside()) {
+        Some(outside) => {
+            let name = link.file_label();
+            let label = if label.is_empty() { &name } else { label };
+            let close = unexported_close(outside);
+            out.push_str(&format!("<span class=\"unexported\">{}{close}", esc(label)));
+        }
+        None => out.push_str(&format!("<span class=\"unsafe-link\">{unsafe_text}</span>")),
+    }
+}
+
+/// Read an attached image and return it as a self-contained `data:` URI for
+/// single-page print/PDF export.
+fn inline_print_asset_data_uri(ctx: &Ctx, asset: &AssetName) -> Option<String> {
     let graph = ctx.graph?;
     let budget_cell = ctx.print_asset_budget?;
-    let asset = AssetName::from_export_attr(src)?;
     let mut budget = budget_cell.borrow_mut();
     let admission_limit = budget.per_asset.min(budget.remaining);
     let bytes = graph
@@ -485,8 +510,19 @@ fn render_body_html(blocks: &[Block], org: bool, ctx: &Ctx, depth: u8) -> String
             out.push_str(&expand_macro(name, args, self.ctx, self.depth));
         }
         fn image(&mut self, dest: &str, alt: &str, _metadata: &str, out: &mut String) {
-            if self.ctx.inline_assets {
-                if let Some(inlined) = inline_print_asset_data_uri(self.ctx, dest) {
+            let link = Link::written(dest, true);
+            if link.pdf().is_some() {
+                // A PDF is a document, shown as its link; no browser draws it as a picture.
+                let close = self.external_link_open(dest, true, out);
+                let label = match alt.is_empty() {
+                    true => link.file_label(),
+                    false => alt.to_owned(),
+                };
+                out.push_str(&format!("\u{1F4C4} {}{close}", esc(&label)));
+            } else if self.ctx.inline_assets {
+                let inlined = (link.attachment())
+                    .and_then(|asset| inline_print_asset_data_uri(self.ctx, asset));
+                if let Some(inlined) = inlined {
                     out.push_str(&format!(
                         "<img class=\"inline-image\" src=\"{}\" alt=\"{}\">",
                         esc_attr(&inlined),
@@ -495,38 +531,48 @@ fn render_body_html(blocks: &[Block], org: bool, ctx: &Ctx, depth: u8) -> String
                 } else {
                     out.push_str("<span class=\"print-asset-omitted\">[Image omitted from PDF: unavailable or exceeds the print size limit]</span>");
                 }
-            } else if let Some(src) = ExportUrl::read(dest).and_then(ExportUrl::media) {
+            } else if let Ok(src) = link.exported_media() {
                 out.push_str(&format!(
                     "<img class=\"inline-image\" src=\"{}\" alt=\"{}\">",
-                    esc_attr(src),
+                    esc_attr(&src),
                     esc_attr(alt)
                 ));
             } else {
-                out.push_str("<span class=\"unsafe-link\">[Unsafe image URL omitted]</span>");
+                omitted_media(&link, alt, "[Unsafe image URL omitted]", out);
             }
         }
         fn media(&mut self, kind: &str, dest: &str, _metadata: &str, out: &mut String) {
-            if let Some(src) = ExportUrl::read(dest).and_then(ExportUrl::media) {
+            let link = Link::written(dest, true);
+            if let Ok(src) = link.exported_media() {
                 out.push_str(&format!(
                     "<{kind} class=\"media-embed\" controls src=\"{}\"></{kind}>",
-                    esc_attr(src)
+                    esc_attr(&src)
                 ));
             } else {
-                out.push_str("<span class=\"unsafe-link\">[Unsafe media URL omitted]</span>");
+                omitted_media(&link, "", "[Unsafe media URL omitted]", out);
             }
         }
         fn external_link_open(&mut self, href: &str, pdf: bool, out: &mut String) -> &'static str {
-            if ExportUrl::read(href).is_some() {
-                let cls = if pdf {
-                    "external-link pdf-link"
-                } else {
-                    "external-link"
-                };
-                out.push_str(&format!("<a class=\"{cls}\" href=\"{}\">", esc_attr(href)));
-                "</a>"
-            } else {
-                out.push_str("<span class=\"unsafe-link\">");
-                "</span>"
+            match Link::written(href, false).exported() {
+                Ok(url) => {
+                    let cls = if pdf {
+                        "external-link pdf-link"
+                    } else {
+                        "external-link"
+                    };
+                    out.push_str(&format!("<a class=\"{cls}\" href=\"{}\">", esc_attr(&url)));
+                    "</a>"
+                }
+                Err(why) => match why.outside() {
+                    Some(outside) => {
+                        out.push_str("<span class=\"unexported\">");
+                        unexported_close(outside)
+                    }
+                    None => {
+                        out.push_str("<span class=\"unsafe-link\">");
+                        "</span>"
+                    }
+                },
             }
         }
     }
@@ -1025,13 +1071,13 @@ fn render_video(url: &str) -> String {
             esc_attr(id)
         );
     }
-    match ExportUrl::read(url).and_then(ExportUrl::media) {
-        Some(url) => format!(
+    match Link::written(url, false).exported_media() {
+        Ok(src) => format!(
             "<div class=\"video-embed\"><a href=\"{}\">{}</a></div>",
-            esc_attr(url),
+            esc_attr(&src),
             esc(url)
         ),
-        None => format!("<div class=\"video-embed unsafe-link\">{}</div>", esc(url)),
+        Err(_) => format!("<div class=\"video-embed unsafe-link\">{}</div>", esc(url)),
     }
 }
 
@@ -1934,7 +1980,7 @@ pub(crate) fn publish_graph(
             .unwrap_or_else(|| slug(name))
     };
     let (welcome_slug, favorite_keys) =
-        crate::publication_snapshot::HomePage::static_site(&slugs, graph.whole);
+        crate::publication_snapshot::HomePage::static_site(&slugs, &graph.favorites, graph.whole);
     let home_file = welcome_slug
         .as_ref()
         .map(|slug| format!("{slug}.html"))
@@ -2159,6 +2205,10 @@ mod tests {
     /// Render a block body the way `render_block` does: one lsdoc parse → canonical
     /// skeleton (`render_html`) → export decoration. The unit the decorator tests drive.
     fn render_body(raw: &str, refs: &RefIndex) -> String {
+        render_body_as(raw, false, refs)
+    }
+
+    fn render_body_as(raw: &str, org: bool, refs: &RefIndex) -> String {
         // Graph-less context: the inline decorator under test; macros drop (no graph).
         let ctx = Ctx {
             current_page: None,
@@ -2172,7 +2222,7 @@ mod tests {
             pages: None,
             files: None,
         };
-        render_body_html(&body_blocks(raw, false), false, &ctx, 0)
+        render_body_html(&body_blocks(raw, org), org, &ctx, 0)
     }
     fn search_text(raw: &str) -> String {
         ast_plain_text(&body_blocks(raw, false))
@@ -2323,31 +2373,31 @@ mod tests {
 
     /// One link rule in export: a destination is navigable through a Markdown
     /// link, a raw-HTML anchor and a Hiccup anchor exactly when
-    /// `ExportUrl::read` accepts it, and an inert link keeps its text.
+    /// the table says so, and an inert link keeps its text.
     #[test]
     fn every_note_link_obeys_the_export_link_rule() {
         let destinations = [
-            "",
-            "\t",
-            "/\t/evil.example",
-            "/\n/evil.example",
-            "/\r/evil.example",
-            "//evil.example/x",
-            " //evil.example",
-            "\\\\evil.example",
-            "/\\evil.example",
-            "docs\\a.pdf",
-            "javascript:steal()",
-            "JaVaScRiPt:steal()",
-            "file:///etc/passwd",
-            "data:text/html,x",
-            "https://ok.example/a?b=1",
-            "mailto:someone@example.com",
-            "../assets/a.pdf",
-            "#b1",
+            ("", false),
+            ("\t", false),
+            ("/\t/evil.example", false),
+            ("/\n/evil.example", false),
+            ("/\r/evil.example", false),
+            ("//evil.example/x", false),
+            (" //evil.example", false),
+            ("\\\\evil.example", false),
+            ("/\\evil.example", false),
+            ("docs\\a.pdf", false),
+            ("javascript:steal()", false),
+            ("JaVaScRiPt:steal()", false),
+            ("file:///etc/passwd", false),
+            ("data:text/html,x", false),
+            ("https://ok.example/a?b=1", true),
+            ("mailto:someone@example.com", true),
+            ("../assets/a.pdf", true),
+            ("#b1", true),
         ];
         let mut wrong = Vec::new();
-        for dest in destinations {
+        for (dest, want) in destinations {
             let html_attr: String = dest
                 .chars()
                 .map(|c| match c {
@@ -2377,7 +2427,6 @@ mod tests {
                     format!("see [:a {{:href \"{edn}\"}} \"linktext\"] end"),
                 ),
             ];
-            let want = ExportUrl::read(dest).is_some();
             for (surface, raw) in surfaces {
                 let out = render_body(&raw, &no_refs());
                 if out.contains("href=") != want || !out.contains("linktext") {
@@ -2386,6 +2435,45 @@ mod tests {
             }
         }
         assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
+    /// The export's column of the shared link table: the URL a reader's browser
+    /// gets, or why the label stands alone.
+    #[test]
+    fn local_target_table_static_pages() {
+        let table: serde_json::Value =
+            serde_json::from_str(include_str!("../../../fixtures/local-target-cases.json"))
+                .unwrap();
+        let mut wrong = Vec::new();
+        let mut checked = 0;
+        for row in table["rows"].as_array().unwrap() {
+            let Some(want) = row["static"].as_str() else {
+                continue;
+            };
+            checked += 1;
+            let source = row["source"].as_str().unwrap();
+            let html = render_body_as(source, row["format"] == "org", &no_refs());
+            let attr = |name: &str| {
+                let (_, rest) = html.split_once(&format!("{name}=\""))?;
+                rest.split('"').next().map(str::to_owned)
+            };
+            let got = if let Some(src) = attr("src") {
+                format!("src:{src}")
+            } else if let Some(href) = attr("href") {
+                format!("href:{href}")
+            } else if html.contains("on the author’s computer") {
+                "outside".into()
+            } else if html.contains("not included here") {
+                "not-copied".into()
+            } else {
+                "text".into()
+            };
+            if got != want {
+                wrong.push(format!("{}: {got} != {want}: {html}", row["id"]));
+            }
+        }
+        assert!(checked >= 20, "{checked} rows");
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     }
 
     #[test]

@@ -536,7 +536,7 @@ mod tests {
             let reloaded = json(host.window_reloaded());
             let session = reloaded["session"].as_u64().unwrap();
             let id = reloaded["nextId"].as_u64().unwrap();
-            let opened = host.open(session, id, &PageId::from("pages/a.md"), "a");
+            let opened = host.open(session, id, &PageId::from("pages/a.md"));
             let key = json(opened.unwrap())["key"].as_str().unwrap().to_owned();
             loop {
                 let mail = json(mail.recv_timeout(Duration::from_secs(20)).unwrap());

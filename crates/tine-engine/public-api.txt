@@ -138,7 +138,7 @@ pub fn tine_store::store::Store::page_plan(&self, core::option::Option<tine_outl
 pub fn tine_store::store::Store::stage_marker_copy(&self, &tine_names::identity::FileId, &[u8]) -> core::result::Result<tine_names::identity::FileId, tine_store::page_save::Why>
 pub fn tine_store::store::Store::transaction(&self, core::option::Option<tine_outline::edit_kind::EditKind>) -> tine_engine::transaction::Transaction<'_>
 pub fn tine_engine::transaction::check_admission(&tine_store::store::Store, &tine_names::identity::FileId, core::option::Option<&str>, core::option::Option<&tine_names::identity::FileId>, bool) -> core::result::Result<bool, tine_store::page_save::Why>
-pub fn tine_engine::transaction::check_creating_owner(&tine_store::store::Store, &tine_names::identity::PageId, core::option::Option<&[u8]>, core::option::Option<&tine_store::store::page_read::DayProposal>, core::option::Option<core::option::Option<&str>>, core::option::Option<&tine_names::identity::FileId>) -> core::result::Result<core::option::Option<alloc::string::String>, tine_store::page_save::Why>
+pub fn tine_engine::transaction::check_creating_owner(&tine_store::store::Store, &tine_names::identity::PageId, core::option::Option<&[u8]>, core::option::Option<&tine_store::store::page_read::DayProposal>, bool, core::option::Option<&tine_names::identity::FileId>) -> core::result::Result<core::option::Option<alloc::string::String>, tine_store::page_save::Why>
 pub fn tine_engine::transaction::complete_case_moves(&tine_store::store::writing::Writing<'_>)
 pub fn tine_engine::transaction::respell_page(&tine_store::store::writing::Writing<'_>, &str, &tine_names::identity::PageId, &tine_names::identity::PageId, &[u8], impl core::ops::function::FnOnce()) -> core::result::Result<tine_store::store::GraphRev, tine_store::page_save::Why>
 pub fn tine_engine::transaction::retain_spelling_inputs(&tine_store::store::writing::Writing<'_>, &[(tine_names::identity::PageId, core::option::Option<&[u8]>)], &[(tine_names::identity::PageId, alloc::sync::Arc<[u8]>)]) -> core::result::Result<(), tine_store::page_save::Why>
@@ -270,7 +270,7 @@ pub tine_engine::HostOp::separate_case_entries: bool
 pub tine_engine::HostOp::unsent: alloc::collections::btree::set::BTreeSet<alloc::string::String>
 impl tine_engine::HostOp
 pub fn tine_engine::HostOp::advance_view(&mut self, tine_store::store::GraphRev)
-pub fn tine_engine::HostOp::creation_check(&self, &tine_names::identity::PageId) -> core::option::Option<(core::option::Option<&str>, core::option::Option<&tine_names::identity::FileId>)>
+pub fn tine_engine::HostOp::creation_check(&self, &tine_names::identity::PageId) -> core::option::Option<(bool, core::option::Option<&tine_names::identity::FileId>)>
 pub fn tine_engine::HostOp::retain_creation_checks(&mut self, impl core::ops::function::FnMut(&tine_names::identity::PageId) -> bool)
 pub fn tine_engine::HostOp::view(&self) -> tine_store::host_seam::HostView
 impl core::clone::Clone for tine_engine::HostOp
@@ -334,7 +334,7 @@ pub fn tine_store::store::Store::page_plan(&self, core::option::Option<tine_outl
 pub fn tine_store::store::Store::stage_marker_copy(&self, &tine_names::identity::FileId, &[u8]) -> core::result::Result<tine_names::identity::FileId, tine_store::page_save::Why>
 pub fn tine_store::store::Store::transaction(&self, core::option::Option<tine_outline::edit_kind::EditKind>) -> tine_engine::transaction::Transaction<'_>
 pub fn tine_engine::check_admission(&tine_store::store::Store, &tine_names::identity::FileId, core::option::Option<&str>, core::option::Option<&tine_names::identity::FileId>, bool) -> core::result::Result<bool, tine_store::page_save::Why>
-pub fn tine_engine::check_creating_owner(&tine_store::store::Store, &tine_names::identity::PageId, core::option::Option<&[u8]>, core::option::Option<&tine_store::store::page_read::DayProposal>, core::option::Option<core::option::Option<&str>>, core::option::Option<&tine_names::identity::FileId>) -> core::result::Result<core::option::Option<alloc::string::String>, tine_store::page_save::Why>
+pub fn tine_engine::check_creating_owner(&tine_store::store::Store, &tine_names::identity::PageId, core::option::Option<&[u8]>, core::option::Option<&tine_store::store::page_read::DayProposal>, bool, core::option::Option<&tine_names::identity::FileId>) -> core::result::Result<core::option::Option<alloc::string::String>, tine_store::page_save::Why>
 pub fn tine_engine::complete_case_moves(&tine_store::store::writing::Writing<'_>)
 pub fn tine_engine::respell_page(&tine_store::store::writing::Writing<'_>, &str, &tine_names::identity::PageId, &tine_names::identity::PageId, &[u8], impl core::ops::function::FnOnce()) -> core::result::Result<tine_store::store::GraphRev, tine_store::page_save::Why>
 pub fn tine_engine::retain_spelling_inputs(&tine_store::store::writing::Writing<'_>, &[(tine_names::identity::PageId, core::option::Option<&[u8]>)], &[(tine_names::identity::PageId, alloc::sync::Arc<[u8]>)]) -> core::result::Result<(), tine_store::page_save::Why>

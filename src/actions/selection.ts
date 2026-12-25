@@ -1,6 +1,6 @@
 import { msg } from "../i18n";
 import { onNavigationNotice, revealOutlineBlock } from "../navigation/leaf";
-import { heldBlocks, installEditEffects, blockIsGridView, blockIsOpaqueSheetView, blockSubtreeMarkdown, commentsFirst, cycleTasks, deleteRoots, depthsOf, indentRoots, mergeBlocks, moveRoots, node, outdentRoots, registerSelectedRootsProvider, selectionOrder, setHeadings, type HeadingState, type OutlineScope, activeSurface, editingId, endEdit } from "../document";
+import { heldBlocks, installEditEffects, blockIsGridView, blockIsOpaqueSheetView, blockSubtreeMarkdown, commentsFirst, cycleTasks, deleteRoots, depthsOf, indentRoots, mergeBlocks, moveRoots, node, outdentRoots, registerSelectedRootsProvider, selectionOrder, setHeadings, type HeadingState, type OutlineScope, activeSurface, editingId, endEdit, endEditForSurface } from "../document";
 import { batch, createSignal, createRoot, createMemo, createComputed, getOwner, onCleanup, onMount, runWithOwner, untrack, type Accessor } from "solid-js";
 import { ChangeKeyRegistry } from "../changeKeyRegistry";
 import { checkEditorFocus } from "./editorFocus";
@@ -17,7 +17,11 @@ installEditEffects(checkEditorFocus, owner => owner?.startsWith("sheet:") ? clea
 clearOnBindingInvalidated(retireSelection);
 // Eviction keeps the pages of selected blocks loaded.
 registerSelectedRootsProvider(selectionHold);
-onNavigationNotice(notice => { if (notice.kind === "pane-focus-changed") retireSelection(); });
+onNavigationNotice(notice => {
+  if (notice.kind === "pane-focus-changed") retireSelection();
+  // The pane scrolls back to today: the edit is saved as when the view is left.
+  if (notice.kind === "feed-top") endEditForSurface("page-navigation", paneSurface(notice.paneId));
+});
 
 let activeSelectionScope: OutlineScope | null = null;
 /** `embed` watches, under the caller's Solid owner, for the text that shows it to leave its host, then calls `end`. */

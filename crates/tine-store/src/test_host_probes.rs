@@ -1532,14 +1532,12 @@ pub fn view_memory_page_bytes(view: &WholeGraph, id: &PageId) -> Option<Vec<u8>>
 }
 
 /// The watcher's full reconcile of the graph (no config), as its own cycle
-/// runs it; `scan_semantics` as the watcher passes it.
-pub fn reconcile_all(store: &Store, scan_semantics: bool) -> Result<(), crate::LoadError> {
-    store.watch.core_for_load().reconcile(
-        None,
-        false,
-        scan_semantics,
-        crate::launch_diag::DiffTrigger::Test,
-    )
+/// runs it.
+pub fn reconcile_all(store: &Store) -> Result<(), crate::LoadError> {
+    store
+        .watch
+        .core_for_load()
+        .reconcile(None, false, crate::launch_diag::DiffTrigger::Test)
 }
 
 /// The paths the watcher holds a read refusal for.

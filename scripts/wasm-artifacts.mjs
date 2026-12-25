@@ -57,7 +57,7 @@ export const wasmArtifacts = [
   // The same rebuild: 4,986,097 core bytes (WSM: measured + 2,000).
   // Definition lists, byte marks and the page icon in the text crate, on the merge with the rename step: 4,985,115 core bytes (WSM: measured + 2,000).
   // A split save keeps the keys of the blocks it wrote: 4,989,800 core bytes (WSM: measured + 2,000).
-  { dir: "src/interface/wasm-core", feature: "core", maxBytes: 5_000_641 },
+  { dir: "src/interface/wasm-core", feature: "core", maxBytes: 5_003_820 },
 ];
 
 /** The one size check for a vendored module, used before regeneration writes

@@ -23,7 +23,7 @@ icon:: ⌨️
 	- In the quick switcher or a Search tab, **Ctrl/Cmd-click** a result to open it in a background tab, **Shift-click** for the right sidebar, or **Alt-click** for another pane.
 	- The quick switcher, page search, suggestions, and find-in-page ignore accents, case, and compatibility-width differences by default: `cafe` finds `café`, `lodz` finds `Łódź`, and `Tine` finds `Ｔｉｎｅ`. Marks that form another letter stay significant (`か` and `が` differ). To require accents in these searches, set `:feature/enable-search-remove-accents? false` in `logseq/config.edn`. This changes matching only; page names and Markdown keep their original spelling.
 - ## Follow a link without the mouse — Ctrl+O
-	- With the caret inside a `[[link]]` or a `#tag`, **Ctrl+O** opens that page and **Ctrl+Shift+O** opens it in the right sidebar. This works while you are editing, so you can follow a name you just typed without reaching for the mouse.
+	- With the caret inside a `[[link]]` or a `#tag`, **Ctrl+O** opens that page and **Ctrl+Shift+O** opens it in the right sidebar. This works while you are editing, so you can follow a name you just typed without reaching for the mouse. On a link to a file, picture or PDF, **Ctrl+O** opens what a click on it opens.
 - ## Select whole blocks — Ctrl+A
 	- Leaving a page clears its block or cell selection, so selection keys only act on the surface you are using. Scrolling between days in the Journals feed keeps the selection.
 	- A selected block includes **its whole subtree**, even when its children are folded; it is drawn as one box around the block and its children. Copy, cut, delete, move, indent, outdent, export, block references and embeds all use that same selection. Copying a parent always includes its children.

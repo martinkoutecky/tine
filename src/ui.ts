@@ -4,6 +4,7 @@ import { listenEvent, type BackupFailed, type JournalConflict, type ShortcutBind
 import { reportUiFailure, reportUnreadableFiles } from "./uiFailure";
 import { graphTransitioning, graphConfig, graphMeta, bumpGraphEpoch } from "./graphSession";
 import { pushToast } from "./toasts";
+import { acquireAssetBlob } from "./assetCache";
 import { isMobilePlatform, setFocusFullscreen } from "./nativeChrome";
 // Small global UI state: theme, left sidebar, and the quick-switcher modal.
 import { createEffect, createRoot, createSignal } from "solid-js";
@@ -845,8 +846,14 @@ function captureDrawerOpener(trigger?: HTMLElement | null) {
 }
 export function takeDrawerOpener() { const value = opener; opener = null; return value; }
 function clearDrawerOpener() { opener = null; }
+/** Give the keyboard to the page of the pane the user is in, never another's: a
+ * focus that lands in a pane moves the user there. A split marks that pane (one
+ * pane has no mark); a pane without a page scroller, a PDF, takes no focus. */
 export function focusMainContent() {
-  const main = mainWindow.document.querySelector<HTMLElement>(".pane-focused .main-content, .main-content");
+  const split = mainWindow.document.querySelector(".pane-focused");
+  const main = split
+    ? split.querySelector<HTMLElement>(".main-content")
+    : mainWindow.document.querySelector<HTMLElement>(".main-content");
   main?.focus?.();
 }
 export function restoreDrawerFocus(reason: DrawerDismissReason) {
@@ -1272,11 +1279,26 @@ export const [lightbox, setLightbox] = createSignal<string | null>(null);
 // setLightbox(src) caller) the viewer shows just that image.
 export const [lightboxGallery, setLightboxGallery] = createSignal<string[]>([]);
 export const [lightboxIndex, setLightboxIndex] = createSignal(0);
-export function openLightbox(src: string, gallery?: string[]) {
+/** Show a picture full screen: a URL the caller holds, or a source as written, whose
+ *  attachment is read and held for as long as the viewer shows it. */
+export function openLightbox(src: string | { asset?: string; web?: string }, gallery?: string[]): void {
+  if (typeof src !== "string") {
+    if (src.asset) void showAttachment(src.asset);
+    else openLightbox(src.web!);
+    return;
+  }
   const list = gallery && gallery.length > 0 ? gallery : [src];
   setLightboxGallery(list);
   setLightboxIndex(0);
   setLightbox(src);
+}
+async function showAttachment(name: string): Promise<void> {
+  const read = await readOwned(graphOwner(), acquireAssetBlob(name));
+  if (read.kind === "stale") return;
+  const { url, release } = read.value;
+  if (!url) { release(); pushToast(msg("render-couldn-t-open", { label: name }), "error"); return; }
+  openLightbox(url);
+  createRoot((dispose) => createEffect(() => { if (lightbox() !== url) { release(); dispose(); } }));
 }
 
 // Expanded audio player overlay (the "Expand" button on an inline audio embed):

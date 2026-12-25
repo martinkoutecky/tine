@@ -421,10 +421,9 @@ impl Live {
     fn open(&self, rel: &str) -> (PageKey, MailPage) {
         let id = self.id();
         let generation = self.host.session();
-        let name = rel.rsplit('/').next().unwrap().split('.').next().unwrap();
         let key = self
             .host
-            .open(generation, id, &PageId::from(rel), name)
+            .open(generation, id, &PageId::from(rel))
             .unwrap()
             .key;
         let mail = self.answer(&key, id);
@@ -918,16 +917,14 @@ fn q_p2b_3_the_save_failure_notice_names_the_platform_step_and_os_error() {
 fn f9_create_checks_run_at_open_of_a_page_with_no_file() {
     let live = Live::new(&[("pages/c.org", "* c\n")]);
     let generation = live.host.session();
-    let refused = live
-        .host
-        .open(generation, 1, &PageId::from("pages/c.md"), "c");
+    let refused = live.host.open(generation, 1, &PageId::from("pages/c.md"));
     assert!(
         matches!(&refused, Err(PageRefusal::Twin { existing }) if existing.ends_with("c.org")),
         "{refused:?}"
     );
     let refused = live
         .host
-        .open(generation, 2, &PageId::from("logseq/config.edn"), "config");
+        .open(generation, 2, &PageId::from("logseq/config.edn"));
     assert!(
         matches!(refused, Err(PageRefusal::InvalidTarget { .. })),
         "{refused:?}"
@@ -1565,7 +1562,7 @@ fn an_external_write_after_the_hold_is_published_by_the_open_read() {
     let id = live.id();
     let opened = live
         .host
-        .open(live.host.session(), id, &PageId::from("pages/a.md"), "a")
+        .open(live.host.session(), id, &PageId::from("pages/a.md"))
         .unwrap();
     assert_eq!(
         live.indexed(&opened.key),
@@ -2271,7 +2268,7 @@ fn e101_every_host_instance_and_reload_draws_a_fresh_session() {
         ![first, reloaded.session].contains(&host.session()),
         "E101: a relaunched host draws a new session"
     );
-    let open = host.open(reloaded.session, 1 << 20, &PageId::from("pages/a.md"), "a");
+    let open = host.open(reloaded.session, 1 << 20, &PageId::from("pages/a.md"));
     assert_eq!(open, Err(PageRefusal::NotAdmitted));
     host.stop();
 }
@@ -3238,7 +3235,7 @@ fn the_driver_answers_while_another_thread_holds_the_store_writer() {
         let host = &live.host;
         scope.spawn(move || {
             let b = PageId::from("pages/b.md");
-            let _ = opened.send(host.open(session, 1_000, &b, "b").is_ok());
+            let _ = opened.send(host.open(session, 1_000, &b).is_ok());
         });
         std::thread::sleep(Duration::from_millis(50));
         scope.spawn(move || {
@@ -3283,7 +3280,7 @@ fn an_admission_deferred_on_the_writer_is_not_overtaken() {
     std::thread::scope(|scope| {
         let host = &live.host;
         let b = PageId::from("pages/b.md");
-        let opened = scope.spawn(move || host.open(session, open_id, &b, "b").map(|_| ()));
+        let opened = scope.spawn(move || host.open(session, open_id, &b).map(|_| ()));
         let deadline = Instant::now() + Duration::from_secs(20);
         while host.driver.shared.deferred.load(Ordering::SeqCst) == 0 {
             assert!(Instant::now() < deadline, "the open was never deferred");

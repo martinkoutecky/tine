@@ -298,7 +298,7 @@ fn store::ConfigState::source
 enum store::SaveBase
 enum store::StoreError
 
-## Transaction steps (ceiling: 97)
+## Transaction steps (ceiling: 96)
 # finish-17a split (150 -> 100): the write engine (`transaction`, `tx_error`, `commit_retry`)
 # left `tine-store` for `crates/tine-engine`. What remains here is the store's refusal
 # vocabulary (`page_save`, `io_error`) and the write door (`write_door`, fenced to `tine-engine`
@@ -348,7 +348,6 @@ fn store::Writing::landing
 fn store::Writing::pages
 fn write_door::Door::check_root
 fn write_door::Door::claimant
-fn write_door::Door::claimed_entry
 fn write_door::Door::count_case_move
 fn write_door::Door::create_folder_of
 fn write_door::Door::day_owner
@@ -595,7 +594,10 @@ fn store::WholeGraph::export_query_subtrees
 fn store::WholeGraph::query_ir
 struct store::Cancel
 
-## WholeGraph: View meta (ceiling: 5)
+## WholeGraph: View meta (ceiling: 6)
+# favorite_rows (5 -> 6): config.edn's list and a published site must name the same
+# favorites as the app, and only the Favorites page's own rows say which those are.
+fn store::WholeGraph::favorite_rows
 # AB template picker brief explicitly requires template_names alongside templates;
 # templates returns insertion trees needed by existing callers, not names alone.
 fn store::WholeGraph::template_names

@@ -29,7 +29,6 @@ const CLASSIFIED: Record<string, string> = {
   "src/actions/blockGestures.ts#dragId": "drag state; a click ends the drag in the old graph first, and beginDrag commits only while bindingCurrent (asyncOwnership guard)",
   "src/actions/blockGestures.ts#dropInd": "drop indicator of the same drag",
   "src/shell/RightSidebar.tsx#rsDropTarget": "right-sidebar drag state (a row index and side, not graph content); pointerup ends the drag in the old graph first",
-  "src/shell/SidebarFavorites.tsx#dropTarget": "favorites drag state; a click ends the drag in the old graph first (K17b, no user path)",
   "src/shell/SidebarTabs.tsx#dropTarget": "sidebar Tabs drag state (a row index and side over tab rows, not graph content); pointerup ends the drag, and the commit goes to the pane router captured at drag start",
   "src/shell/DeepLinkGraphChoice.tsx#choice": "a pending choice among known graph roots for an external link (paths, not graph content); the chosen target is re-resolved through the graph-switch door, which refuses a missing page or block",
   "src/shell/TabBar.tsx#currentTabDropTarget": "tab drop target (pane/tab ids, not graph content)",

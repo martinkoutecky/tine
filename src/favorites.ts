@@ -26,13 +26,15 @@ import { pushToast } from "./toasts";
 import type { BlockDto, Format, PageDto, PageKind } from "./types";
 import {
   DEFAULT_FAVORITES_PAGE, type FavItem, type FavLayout, type FavNode,
-  carriesArrangement, favoriteNode, blockFavoriteNode, itemKind, labelNode, layoutFromBlocks, layoutMembers,
-  layoutToMarkdown, moveNode, nodeAt, uniqueGroupName, updateAt,
+  carriesArrangement, favoriteNode, blockFavoriteNode, isLabel, itemKind, keepRows, labelNode, layoutFromBlocks, layoutMembers,
+  layoutToMarkdown, moveNode, placeOf, uniqueGroupName, updateAt, withGroupName,
 } from "./favoritesLayout";
 
 export type { FavItem } from "./favoritesLayout";
 
-const [layout, setLayout] = createSignal<FavLayout>([]);
+const [layout, setRows] = createSignal<FavLayout>([]);
+/** The only way the list is set: rows that did not go stay the same rows (`keepRows`). */
+const setLayout = (next: FavLayout, shown = layout()): void => { setRows(keepRows(shown, next)); };
 export const favoritesLayout = layout;
 export const favorites = (): FavItem[] => layoutMembers(layout());
 // One derived index per arrangement update. References read membership in O(1)
@@ -82,6 +84,8 @@ let onPage = false;
 /** The page text Tine last read or wrote: a read that finds it again (the echo
  *  of Tine's own write) changes nothing. */
 let pageText: string | null = null;
+/** The page text Tine is writing: a read that finds it is that write's echo. */
+let writingText: string | null = null;
 let generation = 0;
 /** Counts Tine's own page writes, so a read that began before one is not
  *  mistaken for an outside edit. */
@@ -122,18 +126,18 @@ export function setFavorites(names: readonly string[]): void {
   setLayout(names.map(favoriteNode));
 }
 
+type FavoritesChange = Parameters<ReturnType<typeof backend>["changeFavorites"]>[0];
 /** `base`: the page text of the tree the change was made on; the page is
- *  written only over that text. */
-function commit(next: FavLayout): void {
+ *  written only over that text. `change`: what the change does to config.edn's
+ *  flat list, for one that list can hold. */
+function commit(next: FavLayout, change?: FavoritesChange): void {
   const base = layoutToMarkdown(layout());
-  writeGraphSignal("favorites", layout, setLayout, next, (tree) => persistArrangement(tree, base), msg("toast-save-favorites-failed"));
+  next = keepRows(layout(), next); // the saved tree and the shown one name their rows alike
+  writeGraphSignal("favorites", layout, setLayout, next, (tree, landed) => persistArrangement(tree, base, landed, change), msg("toast-save-favorites-failed"));
 }
 /** The tree without the rows `hit` selects; their children move up. */
 const dropRows = (nodes: FavNode[], hit: (node: FavNode) => boolean): FavNode[] => nodes.flatMap((node) =>
   hit(node) ? dropRows(node.children, hit) : [{ ...node, children: dropRows(node.children, hit) }]);
-/** The tree without the favorite(s) that open what `name` does; their children move up. */
-const without = (nodes: FavNode[], name: string): FavNode[] =>
-  dropRows(nodes, (node) => node.target !== null && nameIdentity(node.target) === nameIdentity(name));
 
 /** Every favorites mutator below (toggleFavorite, favoriteOfDeleted,
  *  and the arrangement edits) applies to the tree at once and returns before
@@ -143,8 +147,12 @@ const without = (nodes: FavNode[], name: string): FavNode[] =>
 
 /** Add (at the end of the top level) or remove (its children move up) a favorite. */
 export function toggleFavorite(name: string): void {
-  commit(isFavorite(name) ? without(layout(), name) : [...layout(), favoriteNode(name)]);
+  if (!isFavorite(name)) return commit([...layout(), favoriteNode(name)], { kind: "add", name });
+  dropFavorites(favorites().filter((f) => nameIdentity(f.name) === nameIdentity(name)).map((f) => f.name));
 }
+/** Drop the favorites spelled as one of `names`; their children move up. */
+const dropFavorites = (names: string[]) =>
+  commit(dropRows(layout(), (node) => names.includes(node.target!)), { kind: "remove", names });
 
 /** Remove a block favorite (the block's durable id); a row's children move up,
  *  as in `toggleFavorite`. A block that is not a favorite is a no-op. */
@@ -157,10 +165,10 @@ export function unfavoriteBlock(id: string): void {
  *  the name opens a page of the other kind, which lives on. */
 export function favoriteOfDeleted(name: string, kind: PageKind): () => void {
   const gone = itemKind(name) === kind ? favorites().filter((f) => nameIdentity(f.name) === nameIdentity(name)).map((f) => f.name) : [];
-  return () => { if (favorites().some((f) => gone.includes(f.name))) commit(dropRows(layout(), (node) => gone.includes(node.target!))); };
+  return () => { if (favorites().some((f) => gone.includes(f.name))) dropFavorites(gone); };
 }
 
-const showConfigList = () => setFavorites(configNames);
+const showConfigList = (shown = layout()) => setLayout(configNames.map(favoriteNode), shown);
 
 /** Adopt a freshly opened graph's favorites: config.edn's list until the page
  *  `page` names is read; if it exists, it decides. Nothing is written. */
@@ -168,9 +176,9 @@ export function seedFavorites(names: string[], page = GRAPH_CONFIG_DEFAULTS.favo
   generation += 1;
   configNames = names;
   onPage = false;
-  pageText = null;
+  pageText = writingText = null;
   setArrangementPage(page?.trim() || null);
-  showConfigList();
+  showConfigList([]); // another graph's rows are other rows
   seedGraphSignal("favorites");
   if (arrangementPage) void readArrangement();
 }
@@ -179,7 +187,8 @@ export function seedFavorites(names: string[], page = GRAPH_CONFIG_DEFAULTS.favo
  *  step, which the backend answers with (`pages::commit_config`; it also
  *  rewrote the Favorites page's links, so a shown page is re-read by its own
  *  change). A new page setting is read; the arrangement shown stays until that
- *  read lands. `:favorites` is shown only while there is no Favorites page.
+ *  read lands. `:favorites` is shown only while there is no Favorites page; a
+ *  change that is making the page stays shown, and its save adds these names.
  *  Nothing is written. O(favorites). */
 export function favoritesPublished(names: string[], page: string | null): void {
   configNames = names;
@@ -193,7 +202,7 @@ export function favoritesPublished(names: string[], page: string | null): void {
     else onPage = false;
   }
   const shown = favorites();
-  if (onPage || (!moved && shown.length === names.length && shown.every((item, i) => item.name === names[i]))) return;
+  if (onPage || (!moved && carriesArrangement(layout())) || (!moved && shown.length === names.length && shown.every((item, i) => item.name === names[i]))) return;
   showConfigList();
   seedGraphSignal("favorites");
 }
@@ -240,7 +249,7 @@ async function readArrangement(): Promise<void> {
     if (!wasOnPage) configNames = favorites().map((f) => f.name);
     const disk = diskLayout(read.value);
     const text = layoutToMarkdown(disk);
-    if (text === pageText) return;
+    if (text === pageText || text === writingText) return;
     pageText = text;
     setLayout(disk);
   }
@@ -250,18 +259,35 @@ async function readArrangement(): Promise<void> {
 const toBlocks = (nodes: FavNode[]): BlockDto[] =>
   nodes.map((node) => ({ id: "", raw: node.raw, collapsed: node.collapsed ?? false, children: toBlocks(node.children) }));
 
-/** Save a change. Without the Favorites page, `:favorites` takes the list,
+/** config.edn's list as flat rows, collapsed as those of `shown`. O(favorites). */
+function configRows(shown: FavLayout): FavLayout {
+  const collapsed = new Set(shown.flatMap((node) => node.collapsed && !node.children.length ? [node.row] : []));
+  return keepRows(shown, configNames.map(favoriteNode)).map((node) => collapsed.has(node.row) ? { ...node, collapsed: true } : node);
+}
+
+/** Save a change. Without the Favorites page, `:favorites` takes the change,
  *  unless the change needs the page (a label, nesting or a block favorite):
  *  then the page is created, its name recorded first, so an interrupted save
- *  leaves config.edn's list in charge. A new page takes "Favorites", else
+ *  leaves config.edn's list in charge, and it is seeded with what that list
+ *  holds by then. A new page takes "Favorites", else
  *  "Favorites 2", …, never an existing page. With the page, only the page is
  *  written, over `base`; a page that changed since is re-read and the change
- *  rolls back. */
-function persistArrangement(next: FavLayout, base: string): Promise<void> {
-  const saveList = (reserved: boolean) => reserved || carriesArrangement(next) ? null : backend().setFavorites(layoutMembers(next).map((f) => f.name), arrangementPage);
-  return saveList(!!arrangementPage) ?? writeArrangementPage(next, base, saveList);
+ *  rolls back. However a save ends, while no page decides, what is shown and
+ *  rolled back to is config.edn's list as last answered or published: another
+ *  program's edits arrive with it and are never merged into the tree. */
+async function persistArrangement(next: FavLayout, base: string, landed: (held: FavLayout) => void, change?: FavoritesChange): Promise<void> {
+  const saveChange = async () => {
+    const saved = change && await writeOwned(bindingOwner(), backend().changeFavorites(change));
+    if (saved?.kind === "current") configNames = saved.value;
+  };
+  const saveList = (reserved: boolean) => reserved || carriesArrangement(next) ? null : saveChange();
+  try {
+    await (saveList(!!arrangementPage) ?? writeArrangementPage(next, base, landed, saveList));
+  } finally {
+    if (!onPage) landed(configRows(next));
+  }
 }
-async function writeArrangementPage(next: FavLayout, base: string, saveList: (reserved: boolean) => Promise<void> | null): Promise<void> {
+async function writeArrangementPage(next: FavLayout, base: string, landed: (held: FavLayout) => void, saveList: (reserved: boolean) => Promise<void> | null): Promise<void> {
   const owner = bindingOwner();
   const { createPage, favoritesArrangementPage } = pageDoor();
   for (let n = 1; ; n += 1) {
@@ -277,20 +303,24 @@ async function writeArrangementPage(next: FavLayout, base: string, saveList: (re
       throw new Error(`the Favorites page "${name}" changed on disk; reloaded it`);
     }
     if (read.value && layoutToMarkdown(next) === base) return;
-    const names = layoutMembers(next).map((f) => f.name);
     if (!arrangementPage) {
-      await writeOwned(owner, backend().setFavorites(names, name));
-      if (!owner()) throw new Error("graph changed before the Favorites page write");
-      configNames = names;
+      const started = await writeOwned(owner, backend().changeFavorites({ kind: "start_page", page: name }));
+      if (started.kind !== "current") throw new Error("graph changed before the Favorites page write");
+      configNames = started.value;
+      const had = layoutMembers(next).map((f) => f.name);
+      next = keepRows(layout(), [...next, ...configNames.filter((name) => name && !had.includes(name)).map(favoriteNode)]);
+      landed(next);
       setArrangementPage(name);
     }
     // An existing page keeps its format; a new one takes the graph's preferred
     // format, which is where the store puts it (pages/<name>.org in an Org graph).
     const format: Format = read.value?.format ?? graphConfig().preferred_format;
     ownWrites += 1;
-    await createPage(name, favoritesArrangementPage(name, read.value?.pre_block ?? markerFor(format), toBlocks(next), format), { baseRev: read.value?.rev ?? null });
+    writingText = layoutToMarkdown(next);
+    try {
+      await createPage(name, favoritesArrangementPage(name, read.value?.pre_block ?? markerFor(format), toBlocks(next), format), { baseRev: read.value?.rev ?? null });
+    } finally { writingText = null; }
     if (!owner()) throw new Error("graph changed during the Favorites page write");
-    if (!onPage) configNames = names;
     onPage = true;
     pageText = layoutToMarkdown(next);
     return;
@@ -311,40 +341,46 @@ export async function writeFavoritesToConfig(): Promise<void> {
   if (ok.kind === "stale" || !ok.value || !onPage || arrangementPage !== page
     || now.length !== names.length || now.some((f, i) => f.name !== names[i])) return;
   try {
-    const done = await writeOwned(owner, backend().setFavorites(names, arrangementPage));
+    const done = await writeOwned(owner, backend().changeFavorites({ kind: "copy_page" }));
     if (done.kind !== "current") return;
-    configNames = names;
-    pushToast(msg("favorites-written-to-config", { count: names.length }), "success");
+    configNames = done.value;
+    pushToast(msg("favorites-written-to-config", { count: done.value.length }), "success");
   } catch {
     if (owner()) pushToast(msg("toast-save-favorites-failed"), "error");
   }
 }
 export const favoritesPageShown = (): boolean => onPage;
 
-// Arrangement edits, addressed by path (child indices from the root).
-export function moveFavoriteRow(from: number[], parent: number[], index: number): void {
-  commit(moveNode(layout(), from, parent, index));
+// Arrangement edits, addressed by row (`FavNode.row`): one that is gone is a no-op.
+/** Move `row` to a place `dropPlace` gave for the list as it is now. */
+export function moveFavoriteRow(row: number, parent: number[], index: number): void {
+  const at = placeOf(layout(), row);
+  if (!at) return;
+  const { node, path } = at;
+  const next = moveNode(layout(), path, parent, index);
+  commit(next, node.target ? { kind: "move", name: node.target, before: next[next.indexOf(node) + 1]?.target ?? null } : undefined);
 }
 export function addFavoriteGroup(desired = "New group"): void {
   commit([...layout(), labelNode(uniqueGroupName(layout(), desired))]);
 }
-/** Trimmed and made unique against the other labels, case-insensitively
- *  ("Work 2"); a blank name or a non-label path is a no-op. */
-export function renameFavoriteGroup(path: number[], name: string): void {
-  const node = nodeAt(layout(), path);
-  if (!name.trim() || !node || node.target !== null || node.blockId) return;
+/** Changes the group's name (`groupName`) and nothing else in its bullet:
+ *  trimmed and made unique against the other labels, case-insensitively
+ *  ("Work 2"); a blank name or a non-label row is a no-op. */
+export function renameFavoriteGroup(row: number, name: string): void {
+  const at = placeOf(layout(), row);
+  if (!name.trim() || !at || !isLabel(at.node)) return;
   // Unique against every OTHER label, so an unchanged name keeps its spelling.
-  const others = updateAt(layout(), path, (target) => target.children);
-  commit(updateAt(layout(), path, (target) => [{ ...target, raw: uniqueGroupName(others, name.trim()) }]));
+  const others = updateAt(layout(), at.path, (target) => target.children);
+  commit(updateAt(layout(), at.path, (target) => [withGroupName(target, uniqueGroupName(others, name.trim()))]));
 }
 /** Delete a label WITHOUT unfavoriting anything: its children take its place. */
-export function deleteFavoriteGroup(path: number[]): void {
-  const node = nodeAt(layout(), path);
-  if (!node || node.target !== null || node.blockId) return;
-  commit(updateAt(layout(), path, (target) => target.children));
+export function deleteFavoriteGroup(row: number): void {
+  const at = placeOf(layout(), row);
+  if (at && isLabel(at.node)) commit(updateAt(layout(), at.path, (target) => target.children));
 }
 /** Collapse persists only where an arrangement page exists: collapse alone
  *  never creates one (see `carriesArrangement`). */
-export function setFavoriteRowCollapsed(path: number[], collapsed: boolean): void {
-  commit(updateAt(layout(), path, (target) => [{ ...target, collapsed: collapsed || undefined }]));
+export function setFavoriteRowCollapsed(row: number, collapsed: boolean): void {
+  const at = placeOf(layout(), row);
+  if (at) commit(updateAt(layout(), at.path, (target) => [{ ...target, collapsed: collapsed || undefined }]));
 }

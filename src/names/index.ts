@@ -14,6 +14,7 @@ export {
   type LocalPdf, type LocalRoute, type LocalTarget, type LocalTargetOrigin, type MediaSource,
 } from "./link";
 export { webFileName } from "./webFileName";
+export { writtenLink, type WrittenLink } from "./writtenLink";
 export {
   GUIDE_DISPLAY_PREFIX, canonicalDisplay, canonicalLink, describeWritten, guideNameFor,
   guideTitleFrom, iconOwnerPath, isGuide, namespaceEntryRow, namespaceEntryTarget,

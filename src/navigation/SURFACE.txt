@@ -74,6 +74,7 @@ openJournalsFromClick  # why: handle sidebar and toolbar gestures; batch-crate-w
 openOutboundLink  # why: moved to its owner; batch/unit-finish-19a-moves
 openPdf
 openPdfNotes
+openWrittenLink  # why: a click and the follow-link key open the file or address a written link names; batch/which-file
 pageLink  # why: copy and report page links; batch-navigation
 pageTargetFromFeedPage
 pageTargetFromRoute

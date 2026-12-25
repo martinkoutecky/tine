@@ -3,7 +3,7 @@ import type { PageKind } from "../types";
 import { pageIcon } from "../pageIconBatch";
 import { msg, t } from "../i18n";
 import { HomeIcon, JournalsIcon } from "../components/JournalsIcon";
-import { configuredHomePage, focusPane, goHome, isHomeRouteName } from "../navigation/index";
+import { configuredHomePage, goHome, isHomeRouteName } from "../navigation/index";
 import { ReferenceDisclosure } from "../components/ReferenceDisclosure";
 import { fromFile as file, fromRow, highlightAssetOrName, replacementHome, resolveForPlacement, sameDestination, writtenDestination } from "../names";
 import { current as currentRouter } from "../navigation/index";
@@ -290,8 +290,7 @@ export function GraphSwitcher(props: {
   // the menu says it could not load them and offers Retry (ResourceFailure).
   const knownGraphs = () => readOr(knownGraphsResource, undefined, "known graphs");
   const close = () => setMenuOpen(false);
-  // In the main pane, whichever pane is in use.
-  const allGraphs = () => { close(); focusPane("main"); open({ kind: "all-graphs" }); props.onActiveNavigationComplete?.(); };
+  const allGraphs = () => { close(); open({ kind: "all-graphs" }); props.onActiveNavigationComplete?.(); };
 
   createEffect(() => {
     if (menuOpen()) void refetch();
@@ -304,12 +303,9 @@ export function GraphSwitcher(props: {
   };
   return (
     <div class="graph-switch">
-      {/* Neutral, as its menu is: "New window for this graph" opens the page of the
-          pane in use, and a press outside the panes selects main. */}
       <button
         ref={button}
         class="graph-switch-btn"
-        data-pane-focus-neutral
         title={graphMeta()?.display_root ?? graphMeta()?.root ?? undefined}
         onClick={() => setMenuOpen(!menuOpen())}
       >

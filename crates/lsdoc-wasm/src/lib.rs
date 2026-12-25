@@ -336,6 +336,13 @@ pub fn reference_target_name(
     )
 }
 
+/// What a Favorites bullet stands for (`links::favorite_row`): `[[` and the page's
+/// name, `((` and the block's id, or nothing for a label. One parse of the row.
+#[wasm_bindgen]
+pub fn favorite_row(raw: &str, org: bool) -> String {
+    tine_text::links::favorite_row(raw, org).marked()
+}
+
 /// The names a nested link accepts, `[[start byte, end byte, name], ...]` in the
 /// block (`block_regions::nested_targets`). O(content and emitted names).
 #[wasm_bindgen]
@@ -485,19 +492,7 @@ pub fn parse_block_bundle_json(raw: &str, is_org: bool, untitled: bool) -> Strin
     }
     let blocks = text.tree();
     // The sole macro as its place in the tree: [top-level block, inline].
-    let sole_macro = tine_text::standalone_macro::sole_macro(blocks).and_then(|node| {
-        blocks
-            .iter()
-            .enumerate()
-            .find_map(|(b, block)| match block {
-                lsdoc::ast::Block::Paragraph { inline, .. }
-                | lsdoc::ast::Block::Bullet { inline, .. } => inline
-                    .iter()
-                    .position(|n| std::ptr::eq(n, node))
-                    .map(|i| (b, i)),
-                _ => None,
-            })
-    });
+    let sole_macro = text.sole_macro_at();
     let mut bundle = format!(
         "{{\"blocks\":{},\"regions\":{},\"fold\":{},\"render_planning\":{},\"sole_macro\":{}",
         text.json(),

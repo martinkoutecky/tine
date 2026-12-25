@@ -686,7 +686,7 @@ impl Core {
             let tracked = paths.iter().filter(|path| self.tracks_in_snapshot(path));
             self.racy.lock().unwrap().extend(tracked.cloned());
         } else {
-            let _ = self.reconcile_locked(Some(paths), true, false, DiffTrigger::WatchEvent);
+            let _ = self.reconcile_locked(Some(paths), true, DiffTrigger::WatchEvent);
         }
         let mut snapshot = self.snapshot.lock().unwrap();
         for path in paths {
@@ -790,7 +790,7 @@ impl Core {
             }
             *due = None;
         }
-        let _ = self.reconcile(None, true, false, DiffTrigger::RacyFollowUp);
+        let _ = self.reconcile(None, true, DiffTrigger::RacyFollowUp);
     }
 
     /// One asset-lane cycle: metadata-only, publishes `Origin::External`
@@ -1119,7 +1119,6 @@ impl WatchHandle {
                 let result = self.core.reconcile_timed(
                     None,
                     true,
-                    true,
                     None,
                     DiffTrigger::Recovery,
                     None,
@@ -1182,7 +1181,7 @@ impl WatchHandle {
     fn reconcile_refresh(&self, trigger: DiffTrigger) -> Result<(), LoadError> {
         let mut observed = Observations::new();
         self.core
-            .reconcile_full(true, true, None, trigger, Some(&mut observed))?;
+            .reconcile_full(true, None, trigger, Some(&mut observed))?;
         self.await_observations(observed)
     }
 
@@ -1253,7 +1252,7 @@ impl WatchHandle {
             (None, None) => true,
             (Some(old), Some(new)) => {
                 let racy = self.core.racy.lock().unwrap().contains(path);
-                reconcile::unchanged(old, new, racy, false)
+                reconcile::unchanged(old, new, racy)
             }
             _ => false,
         }
@@ -2356,7 +2355,7 @@ mod tests {
             .graph
             .fail_sync_read_once
             .store(true, Ordering::Release);
-        core.reconcile_locked(None, true, true, DiffTrigger::Test)
+        core.reconcile_locked(None, true, DiffTrigger::Test)
             .unwrap();
         assert!(store
             .whole_graph()
@@ -2370,7 +2369,7 @@ mod tests {
             .unreadable_pages()
             .iter()
             .any(|(id, _)| id.as_str() == "pages/A.md"));
-        core.reconcile_locked(None, true, true, DiffTrigger::Test)
+        core.reconcile_locked(None, true, DiffTrigger::Test)
             .unwrap();
         assert!(store
             .whole_graph()
@@ -2390,7 +2389,7 @@ mod tests {
         fs::write(&path, "- changed again\n").unwrap();
         core.force_mismatched_rev_once
             .store(true, Ordering::Release);
-        core.reconcile_locked(None, true, true, DiffTrigger::Test)
+        core.reconcile_locked(None, true, DiffTrigger::Test)
             .unwrap();
         assert!(subscription.try_recv().unwrap().is_none());
         assert!(store
@@ -2402,7 +2401,7 @@ mod tests {
             .any(|page| {
                 page.name == "A" && page.document.roots[0].raw().contains("new content")
             }));
-        core.reconcile_locked(None, true, true, DiffTrigger::Test)
+        core.reconcile_locked(None, true, DiffTrigger::Test)
             .unwrap();
         let change = subscription
             .try_recv()

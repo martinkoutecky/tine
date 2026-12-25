@@ -84,7 +84,7 @@ fn audit_l7s1_01_character_literals_keep_hidden_and_surgical_config_edits() {
                 .any(|p| p.name == "Secret"),
             "{literal}: excluded page admitted"
         );
-        config::set_favorites(&store, &["New".into()], None).unwrap();
+        crate::favorites_config::replace_favorites(&store, &["New".into()], None).unwrap();
         let expected = input.replace(
             &format!(":favorites [{literal} \"Old\"]"),
             ":favorites [\"New\"]",

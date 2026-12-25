@@ -106,7 +106,7 @@ it("automatic Favorites saves share one flat-list decision", () => {
   const save = source.slice(source.indexOf("function persistArrangement("), source.indexOf("function writeFavoritesToConfig("));
   expect(save.match(/carriesArrangement\(/g)).toHaveLength(1);
   expect(save.match(/saveList\(/g)).toHaveLength(2);
-  expect(save.match(/backend\(\).setFavorites\(/g)).toHaveLength(2); // implicit list and first pointer
+  expect(save.match(/backend\(\).changeFavorites\(/g)).toHaveLength(2); // implicit list and first pointer
 });
 
 it("I-21: workspace resource ownership observes identity, not route replacement", () => {

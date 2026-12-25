@@ -6,8 +6,20 @@ use lsdoc::ast::{Block, Inline};
 /// Return the sole macro node, refusing body text, literal containers, headers
 /// with task/priority/heading facets, and multiple macros.
 pub fn sole_macro(blocks: &[Block]) -> Option<&Inline> {
+    find(blocks).map(|(_, node)| node)
+}
+
+impl crate::BlockText {
+    /// The place of the tree's [`sole_macro`]: its top-level block, and its
+    /// place among that block's inlines.
+    pub fn sole_macro_at(&self) -> Option<(usize, usize)> {
+        find(self.tree()).map(|(at, _)| at)
+    }
+}
+
+fn find(blocks: &[Block]) -> Option<((usize, usize), &Inline)> {
     let mut found = None;
-    for block in blocks {
+    for (b, block) in blocks.iter().enumerate() {
         let inline = match block {
             Block::Properties { .. } => continue,
             Block::Paragraph { inline, .. } => inline,
@@ -20,11 +32,11 @@ pub fn sole_macro(blocks: &[Block]) -> Option<&Inline> {
             } if marker.is_none() && priority.is_none() && size.is_none() => inline,
             _ => return None,
         };
-        for node in inline {
+        for (i, node) in inline.iter().enumerate() {
             match node {
                 Inline::Plain { text, .. } if text.trim().is_empty() => {}
                 Inline::Break { .. } => {}
-                Inline::Macro { .. } if found.is_none() => found = Some(node),
+                Inline::Macro { .. } if found.is_none() => found = Some(((b, i), node)),
                 _ => return None,
             }
         }

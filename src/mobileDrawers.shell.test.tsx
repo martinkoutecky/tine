@@ -68,7 +68,7 @@ function installHarness(initialMatches = true) {
           <button class="under-target" onClick={underClick}>Underlying action</button>
         </DrawerBackground>
         <DrawerBackground class="drawer-workspace" blockedBy="right">
-          <main class="main-content pane-focused" tabIndex={-1}>Main</main>
+          <main class="main-content" tabIndex={-1}>Main</main>
         </DrawerBackground>
           <MobileDrawerPanel open={rightSidebarOpen()} side="right" label="Reference sidebar" class="right-sidebar">
             <button class="right-first" onClick={() => dismissDrawerAndRestore("explicit")}>Close right</button>

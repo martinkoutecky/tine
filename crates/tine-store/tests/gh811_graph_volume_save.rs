@@ -225,9 +225,7 @@ fn todays_journal_saves(client: bool) {
     let today = JournalDate::today();
     let stem = today.file_stem();
     let rel = format!("journals/{stem}.md");
-    let opened = host
-        .open(session, id, &PageId::from(rel.as_str()), &today.title())
-        .unwrap();
+    let opened = host.open(session, id, &PageId::from(rel.as_str())).unwrap();
     let key = serde_json::to_value(opened).unwrap()["key"]
         .as_str()
         .unwrap()
@@ -380,9 +378,7 @@ fn same_size_saves_and_the_page_mtime_another_process_sees() {
     let reloaded = serde_json::to_value(host.window_reloaded()).unwrap();
     let session = reloaded["session"].as_u64().unwrap();
     let mut id = reloaded["nextId"].as_u64().unwrap();
-    let opened = host
-        .open(session, id, &PageId::from("pages/P.md"), "P")
-        .unwrap();
+    let opened = host.open(session, id, &PageId::from("pages/P.md")).unwrap();
     let key = serde_json::to_value(opened).unwrap()["key"]
         .as_str()
         .unwrap()

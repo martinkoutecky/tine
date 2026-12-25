@@ -39,6 +39,7 @@ src/graph.ts platform-literal x14  # why: native-api; folder picking and graph c
 src/graph.ts platformKind x5  # why: native-api; folder picking and graph containers differ per host; only Android proposes a folder for a new graph
 src/graphHome.ts platform-literal x1  # why: native-api; only Android erases a graph folder with an app and can move the graph out
 src/graphHome.ts platformKind x1  # why: native-api; only Android erases a graph folder with an app and can move the graph out
+src/names/writtenLink.ts isMobilePlatform x1  # why: native-api; outside PDF filesystem access is desktop-only (GH #732)
 src/navigation/androidBack.ts platform-literal x1  # why: host-event; Android back button is a host event
 src/navigation/router.ts isMobilePlatform x1  # why: host-event; Android Back and iOS swipe-back drive the history API
 src/pdf/print.ts isMac x1  # why: native-api; WKWebView ignores window.print(), so the macOS app opens the print sheet itself
@@ -58,7 +59,7 @@ src/prefs/zoom.ts platform-literal x2  # why: native-api; desktop uses the nativ
 src/prefs/zoom.ts platformKind x1  # why: native-api; desktop uses the native webview zoom, mobile hosts CSS zoom
 src/references/view/GraphPublish.tsx platform-literal x1  # why: native-api; publish folder access differs per host
 src/references/view/GraphPublish.tsx platformKind x1  # why: native-api; publish folder access differs per host
-src/render/inline.tsx isMobilePlatform x2  # why: native-api; external media editor launches a desktop program; outside PDF filesystem access is desktop-only (GH #732)
+src/render/inline.tsx isMobilePlatform x1  # why: native-api; external media editor launches a desktop program
 src/settings/AboutTab.tsx platform-literal x6  # why: native-api; update and store channel differ per host
 src/settings/AboutTab.tsx platformKind x1  # why: native-api; update and store channel differ per host
 src/settings/CustomCssSettings.tsx isMac x1  # why: os-convention; the developer-tools shortcut hint names the OS chord
