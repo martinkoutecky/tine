@@ -306,7 +306,7 @@ coordinates, no lock-in.
 - **Hierarchify / Flatten** — commit a field grouping into the outline, or pull
   grouped children back up into a flat table.
 - **Conversions** — **Turn into a grid** (the `/` menu or the bullet menu) makes
-  each cell of a Markdown table a block; the block keeps its other text, column
+  each cell of a Markdown table a block; only the table's lines leave the block's text, column
   alignment is dropped, and a block with children, two tables, or a row the
   table would lose (empty, or only `-`, `+`, `:`) is refused with the reason. A
   safe grid converts back to a pipe table; one with text under its title is

@@ -34,15 +34,15 @@ function trimTrailingBlankLines(raw: string): string {
   return raw.replace(/(?:\n[ \t]*)+$/, "");
 }
 
-/** The text above the table, and the lines below it that are not its rows or dividers. The parser also
- *  counts a `#+TBLFM:` line as part of its table, so only pipe lines leave the table's span. */
-function textAroundTable(raw: string, table: TableBlock): { above: string; below: string } {
+/** The block's text without the table's lines, every other byte where it stood (the parser also counts a
+ *  `#+TBLFM:` line as part of its table, so only pipe lines leave). One empty line stands in for the table
+ *  where only it kept two parts apart, or before what would otherwise open the block. */
+function textWithoutTable(raw: string, table: TableBlock): string {
   const [start, end] = table.span!.map((offset) => utf8ByteToUtf16Offset(raw, offset));
-  const kept = raw.slice(start, end).match(/[^\n]*\n?/g)!.filter((line) => !isPipeLine(line)).join("");
-  return {
-    above: trimTrailingBlankLines(raw.slice(0, start)),
-    below: trimTrailingBlankLines(kept + raw.slice(end)).replace(/^(?:[ \t]*\n)+/, ""),
-  };
+  const above = raw.slice(0, raw.lastIndexOf("\n", start - 1) + 1);
+  const below = raw.slice(above.length, end).match(/[^\n]*\n?/g)!.filter((line) => !isPipeLine(line)).join("") + raw.slice(end);
+  const gap = /^[ \t]*\S/.test(below) && !/(^|\n)[ \t]*\n$/.test(above) ? "\n" : "";
+  return trimTrailingBlankLines(above + gap + below);
 }
 
 function isPipeLine(line: string): boolean {
@@ -90,16 +90,27 @@ export function convertPipeTableToGrid(id: string): boolean {
     pushToast(msg("sheet-grid-table-row-lost"), "error");
     return false;
   }
+  const left = textWithoutTable(node.raw, table);
+  // The parser reads a task or heading mark after an empty first line too.
+  const marks = (raw: string) => JSON.stringify(blockRegions(raw, "md").header);
+  if (marks(left) !== marks(node.raw)) {
+    pushToast(msg("sheet-grid-text-would-be-title"), "error");
+    return false;
+  }
+  // A view line further down is filled where it stands, and the way back reads text above it as the title's.
+  const view = blockRegions(node.raw, "md").properties.find((p) => p.primary && p.key === "tine.view")?.line[0] ?? 0;
+  const between = new TextDecoder().decode(new TextEncoder().encode(node.raw).subarray(table.span![0], view));
+  if (between.split("\n").some((line) => line.trim() && !isPipeLine(line))) {
+    pushToast(msg("sheet-grid-text-below-title"), "error");
+    return false;
+  }
   const hasHeader = table.header !== null;
   const page = node.page;
   const converted = withUndoUnit("sheet:pipe-table-to-grid", [page], () => {
     const raw = docNode(id)?.raw ?? "";
-    const { above, below } = textAroundTable(raw, table);
-    setRaw(id, above, { timetracking: false });
+    setRaw(id, left, { timetracking: false });
     setBlockProperty(id, "tine.view", "grid");
     setBlockProperty(id, "tine.header", hasHeader ? "true" : null);
-    // After the properties, so text that stood under a table with no title does not become the title.
-    if (below) setRaw(id, `${docNode(id)?.raw ?? ""}\n${below}`, { timetracking: false });
     for (const row of rows) {
       const rowId = insertEmptyChildBlock(id, docNode(id)?.children.length ?? 0);
       if (!rowId) throw new Error("failed to create grid row");
@@ -141,25 +152,9 @@ function pipeRow(cells: readonly string[]): string | null {
 }
 
 function pipeTable(rows: readonly (readonly string[])[], header: boolean): string | null {
-  const lines: string[] = [];
-  if (header) {
-    const head = pipeRow(rows[0] ?? []);
-    const sep = pipeRow((rows[0] ?? []).map(() => "---"));
-    if (head === null || sep === null) return null;
-    lines.push(head, sep);
-    for (const row of rows.slice(1)) {
-      const line = pipeRow(row);
-      if (line === null) return null;
-      lines.push(line);
-    }
-  } else {
-    for (const row of rows) {
-      const line = pipeRow(row);
-      if (line === null) return null;
-      lines.push(line);
-    }
-  }
-  return lines.join("\n");
+  const lines = rows.map(pipeRow);
+  if (header) lines.splice(1, 0, pipeRow(rows[0].map(() => "---")));
+  return lines.includes(null) ? null : lines.join("\n");
 }
 
 const TINE_SHEET_PROPS = ["tine.view", "tine.header", "tine.col-widths", "tine.col-aggregates", "tine.fields", "tine.group-by"];
@@ -177,8 +172,9 @@ function appendTableToHead(id: string, table: string): void {
 
 /** A grid does not record where a table stood, and the way back puts it last. Text that followed a table
  *  stands below the `tine.view` line (turning into a grid puts the properties above it), and nothing tells
- *  it from text that stood before one, so any text there counts. Dates, drawers and `key::` properties do
- *  not; a `#+TBLFM:` line does (no primary property). */
+ *  it from text that stood before one, so any text there counts; after an empty first line, which a table
+ *  that opened the block leaves, any text at all. Dates, drawers and `key::` properties do not count;
+ *  a `#+TBLFM:` line does (no primary property). */
 function hasTextBelowViewLine(raw: string): boolean {
   const { properties, planning, drawers } = blockRegions(raw, "md");
   const bytes = new TextEncoder().encode(raw);
@@ -188,7 +184,7 @@ function hasTextBelowViewLine(raw: string): boolean {
     ...drawers.map((d) => d.range),
   ];
   for (const [from, to] of metadata) bytes.fill(32, from, to);
-  const view = properties.find((p) => p.primary && p.key === "tine.view")?.line[0] ?? 0;
+  const view = /^[ \t]*\n/.test(raw) ? 0 : properties.find((p) => p.primary && p.key === "tine.view")?.line[0] ?? 0;
   return new TextDecoder().decode(bytes.subarray(view)).trim() !== "";
 }
 

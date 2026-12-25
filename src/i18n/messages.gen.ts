@@ -3108,6 +3108,7 @@ export interface MessageArgs {
   "sheet-grid-table-not-read-back": {};
   "sheet-grid-table-row-lost": {};
   "sheet-grid-text-below-title": {};
+  "sheet-grid-text-would-be-title": {};
   "sheet-grid-too-large": {};
   "sheet-grid-two-tables": {};
   "sheet-load-more": { "count": string | number; "kind": string | number; "shown": string | number; "total": string | number };

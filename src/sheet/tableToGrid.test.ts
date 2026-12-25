@@ -69,8 +69,8 @@ const cases: Case[] = [
   { name: "title and table", file: `- Savings\n  ${TABLE}\n`, raw: `Savings\n${VIEW}`, grid: CELLS },
   { name: "nothing but a table", file: `- ${TABLE}\n`, raw: VIEW, grid: CELLS },
   { name: "blank line before the table", file: `- Savings\n\n  ${TABLE}\n`, raw: `Savings\n${VIEW}`, grid: CELLS },
-  { name: "text after the table", file: `- Savings\n  ${TABLE}\n  Total is low\n`, raw: `Savings\n${VIEW}\nTotal is low`, grid: CELLS },
-  { name: "text and no title, table first", file: `- ${TABLE}\n\n  Total is low\n`, raw: `${VIEW}\nTotal is low`, grid: CELLS },
+  { name: "text after the table", file: `- Savings\n  ${TABLE}\n  Total is low\n`, raw: `Savings\n${VIEW}\n\nTotal is low`, grid: CELLS },
+  { name: "text and no title, table first", file: `- ${TABLE}\n\n  Total is low\n`, raw: `\nTotal is low\n${VIEW}`, grid: CELLS },
   {
     name: "inline markup, image and tag cells",
     file: "- Mixed\n  | A | B |\n  | --- | --- |\n  | **bold** [[Page]] | ![x](../assets/x.png) #tag |\n",
@@ -104,17 +104,17 @@ const cases: Case[] = [
   {
     name: "a formula line the parser counts as part of the table",
     file: "- Sum\n  | a | b |\n  | --- | --- |\n  | 1 | 2 |\n  #+TBLFM: $2=$1*2\n",
-    raw: `Sum\n${VIEW}\n#+TBLFM: $2=$1*2`, grid: [["a", "b"], ["1", "2"]],
+    raw: `Sum\n${VIEW}\n\n#+TBLFM: $2=$1*2`, grid: [["a", "b"], ["1", "2"]],
   },
   {
     name: "a formula line followed by text",
     file: "- Sum\n  | a | b |\n  | --- | --- |\n  | 1 | 2 |\n  #+TBLFM: $2=$1*2\n  after\n",
-    raw: `Sum\n${VIEW}\n#+TBLFM: $2=$1*2\nafter`, grid: [["a", "b"], ["1", "2"]],
+    raw: `Sum\n${VIEW}\n\n#+TBLFM: $2=$1*2\nafter`, grid: [["a", "b"], ["1", "2"]],
   },
   {
     name: "the formulas plugin's comment",
     file: "- Sum\n  | a | b |\n  | --- | --- |\n  | 1 | 2 |\n  <!-- TBLFM: $2=$1*2 -->\n",
-    raw: `Sum\n${VIEW}\n<!-- TBLFM: $2=$1*2 -->`, grid: [["a", "b"], ["1", "2"]],
+    raw: `Sum\n${VIEW}\n\n<!-- TBLFM: $2=$1*2 -->`, grid: [["a", "b"], ["1", "2"]],
   },
   { name: "a task", file: `- TODO Budget\n  ${TABLE}\n`, raw: `TODO Budget\n${VIEW}`, grid: CELLS },
 ];
@@ -244,6 +244,69 @@ describe("turn a Markdown table into a grid", () => {
     expect(convertGridToPipeTable(page.id)).toBe(false);
     expect(toasts().at(-1)?.message).toContain("read back");
     expect(await page.saved()).toBe(before);
+  });
+
+  // What the parser reads in a block, leaving its table (`#+TBLFM:` is part of it) and the two sheet
+  // properties aside. A title and a paragraph read alike here, and breaks at a construct's edges do not count.
+  function reading(raw: string): unknown[] {
+    type Part = { kind?: string; k?: string; name?: string; props?: string[][]; inline?: Part[]; children?: Part[] };
+    const edges = (parts: Part[]) => {
+      const from = parts.findIndex((part) => part.k !== "break");
+      let to = parts.length;
+      while (to > 0 && parts[to - 1].k === "break") to--;
+      return from < 0 ? [] : parts.slice(from, to);
+    };
+    const clean = (part: Part): Part[] => {
+      if (part.kind === "table" || part.name === "TBLFM") return [];
+      const props = part.props?.filter(([key]) => !["tine.view", "tine.header", "TBLFM"].includes(key));
+      if (props) return props.length ? [{ ...part, props }] : [];
+      const inline = part.inline && edges(part.inline);
+      if (inline && !inline.length && (part.kind === "bullet" || part.kind === "paragraph")) return [];
+      if (part.kind === "bullet") return [{ kind: "paragraph", inline }];
+      return [{ ...part, ...(inline && { inline }), ...(part.children && { children: part.children.flatMap(clean) }) }];
+    };
+    return JSON.parse(JSON.stringify(parseBody(raw, "md"), (key, value) => key === "span" ? undefined : value)).flatMap(clean);
+  }
+
+  const ABOVE = [[], ["Some words"], ["> quoted"], ["* item"], ["owner:: me"]];
+  const BELOW = ["after", "<!-- TBLFM: $2=$1*2 -->", "#+TBLFM: $2=$1*2", "due:: friday", "tine.view:: table", "tine.header:: false", "TODO call"];
+  const COMBINATIONS = ABOVE.flatMap((above) => BELOW.flatMap((below) =>
+    [false, true].flatMap((gapAbove) => [false, true].map((gapBelow) =>
+      [[...above, ...(above.length && gapAbove ? [""] : [])], [...(gapBelow ? [""] : []), below]] as const))));
+  const blockFile = (lines: readonly string[]) => `- ${lines.join("\n  ").replace(/\n  (?=\n)/g, "\n")}\n`;
+
+  it.each(COMBINATIONS)("takes only the table's lines out between %j and %j", async (above, below) => {
+    const file = blockFile([...above, "| a | b |", "| --- | --- |", "| 1 | 2 |", ...below]);
+    let page = await open(file);
+    const before = docNode(page.id)!.raw;
+    if (!canConvertPipeTableToGrid(page.id)) return; // the parser draws no table here
+    if (!convertPipeTableToGrid(page.id)) {
+      expect(await page.saved()).toBe(file);
+      expect(toasts().at(-1)?.message).toContain("Can't turn into a grid");
+      return;
+    }
+    const converted = await page.saved();
+    undo();
+    expect(await page.saved()).toBe(file);
+    page = (await reopen(converted)).page;
+    const raw = docNode(page.id)!.raw;
+    // One empty line stands in for the table where only it kept two parts apart, or before what would be the title.
+    const gap = below[0] !== "" && above.at(-1) !== "" ? [""] : [];
+    const sheet = (line: string) => line.startsWith("tine.");
+    const trimEnd = (lines: string[]) => lines.join("\n").replace(/\n+$/, "");
+    const rest = (lines: readonly string[]) => trimEnd(lines.filter((line) => !sheet(line)));
+    expect(rest(raw.split("\n"))).toEqual(rest([...above, ...gap, ...below]));
+    expect(raw.split("\n").filter((line) => line.startsWith("tine.view::"))).toEqual(["tine.view:: grid"]);
+    expect(raw.split("\n").filter((line) => line.startsWith("tine.header::"))).toEqual(["tine.header:: true"]);
+    expect(reading(raw)).toEqual(reading(before));
+  });
+
+  it("refuses text between the table and a view line under it, which the way back could not place", async () => {
+    const file = `- Title\n  ${TABLE}\n  after\n  tine.view:: table\n`;
+    const page = await open(file);
+    expect(convertPipeTableToGrid(page.id)).toBe(false);
+    expect(toasts().at(-1)?.message).toContain("Can't convert");
+    expect(await page.saved()).toBe(file);
   });
 
   it("does not offer an Org table", async () => {
