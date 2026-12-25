@@ -65,7 +65,8 @@ it("names a recovered page nobody has opened, in the main window and a separate 
   // Its "Open page" acts in that window, not in the main one.
   vi.useRealTimers();
   const openPage = await vi.waitFor(() => {
-    const button = [...other.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Open page"));
+    // The panel is a floating box: it stands at the end of the page, not inside its window's shell.
+    const button = [...document.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Open page"));
     expect(button).toBeTruthy();
     return button!;
   });
