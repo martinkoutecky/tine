@@ -74,6 +74,25 @@ html[data-system-insets="native-viewport"] {
   height: 100%;
 }
 
+/* The editing dock and the keyboard take the bottom of the window. While they are up the page ends above the dock, so
+   whatever is laid out at the bottom stands above it without knowing of the dock: what is in the column, and, since
+   `contain` makes the body the box fixed elements are placed in, what is fixed. The system gutter is under the keyboard. */
+html[data-mobile-editing-dock] {
+  background: var(--bg-primary);
+  --overlay-inset-bottom: 0px;
+}
+html[data-mobile-editing-dock] body {
+  height: calc(100% - var(--editing-dock-height, 0px));
+  contain: layout;
+}
+html[data-mobile-editing-dock] .app-container {
+  padding-bottom: 0;
+}
+/* What covers the whole window covers the dock too. */
+.floating-veil, .floating-box[data-at="window"], .graph-transition-shield, .welcome-overlay {
+  margin-bottom: calc(0px - var(--editing-dock-height, 0px));
+}
+
 ::selection {
   /* WebKit blendWithWhite rewrites opaque ::selection colors; keep alpha per research-selection-theming.md. */
   background: color-mix(in srgb, var(--selection-bg) 99.6%, transparent);
@@ -275,7 +294,7 @@ html[data-system-insets="native-viewport"] {
 .app-container[data-mobile-drawer-mode="true"] .right-sidebar {
   position: fixed;
   top: var(--system-inset-top);
-  bottom: var(--system-inset-bottom);
+  bottom: var(--overlay-inset-bottom);
   z-index: calc(var(--layer-drawer) + 1);
   width: min(
     var(--mobile-drawer-width, 320px),
@@ -4027,13 +4046,6 @@ html[data-system-insets="native-viewport"] {
 }
 .mobile-keyboard-toolbar-nav .icon-btn:active {
   background: var(--bg-tertiary);
-}
-
-/* Give the drawer's last editor enough scroll range above keyboard + dock.
-   The lift is measured from the real dock top, for both resized and overlay
-   viewports; scroll-padding alone would not create this missing scroll range. */
-html[data-mobile-editing-dock] .app-container[data-mobile-drawer-mode="true"] :is(.right-sidebar, .left-sidebar-scroll) {
-  padding-bottom: var(--mobile-kb-toolbar-lift, 0px);
 }
 
 .mobile-keyboard-toolbar-strip {
