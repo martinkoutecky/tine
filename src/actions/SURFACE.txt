@@ -76,7 +76,6 @@ fileView  # why: file-backed fold view for page, zoom, sidebar and preview rows;
 flashTaskToggle  # why: mark the pressed task controls for animation; batch-crate-wactions-7a
 focusOnMount  # why: focus a mounted form field without unreliable autofocus attribute; batch-unit-wactions-home
 focusPageTrailing  # why: focus or append a trailing block on a page; batch-unit-wrender-home
-focusableElements  # why: list Tab-reachable controls for modal focus traps; batch/step-wrender-components-owners
 focusedEditorCommandBridge  # why: read the active focused editor command bridge signal; batch-unit-wactions-home
 folded  # why: single fold state read for a shown copy; batch-unit-wactions
 followBlockSwipe  # why: attach block swipe listener to a block row; batch-unit-wrender-home
@@ -148,7 +147,6 @@ takeTextPress  # why: routes rendered text presses to edit or their nested surfa
 textFieldOf  # why: the text field owning a target, for window keys, context menus, paste and typing diagnostics; batch-crate-wactions-K
 topSelected
 topTransientLayer  # why: read the topmost transient overlay layer in a window; batch-unit-wactions-home
-trapTab  # why: keep Tab and Shift+Tab inside a modal focus trap; batch/step-wrender-components-owners
 writeClipboardAssetFile  # why: copy an asset file to the OS clipboard and clear the private slot; batch-unit-wactions-home
 writeClipboardImage  # why: copy PNG bytes to the OS clipboard and clear the private slot; batch-unit-wactions-home
 writeClipboardText  # why: write plain text to the OS clipboard and clear the private slot; batch-unit-wactions-home

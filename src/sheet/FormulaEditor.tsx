@@ -656,7 +656,7 @@ function ValuePicker(props: {
   onCommit: (ast: Ast) => void;
 }): JSX.Element {
   return (
-    <FloatingBox id="formula-picker" at={props.at} class="qb-picker formula-builder-picker" dismiss={() => props.close()}>
+    <FloatingBox id="formula-picker" veilClass={null} at={props.at} class="qb-picker formula-builder-picker" dismiss={() => props.close()}>
       <div class="qb-picker-title">{t("formula-field")}</div>
       <For each={props.fields}>
         {(field) => (

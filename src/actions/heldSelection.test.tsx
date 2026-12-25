@@ -233,6 +233,24 @@ it("a menu on a multi-selection acts on the chosen blocks under their new keys",
   expect(loadedPage("P")!.roots.map(id => node(id).raw)).toEqual(["first", "alpha"]);
 });
 
+it.each([
+  ["Numbered list", ["first", "alpha", "beta\nlogseq.order-list-type:: number", "gamma\nlogseq.order-list-type:: number"]],
+  ["Cut blocks", ["first", "alpha"]],
+])("%s in a menu opened before a line arrived above acts on the chosen blocks", async (name, after) => {
+  const cut = vi.spyOn(await import("./cut"), "cutBlocks").mockImplementation(async (ids, _text, _again, remove) => { cutIds = [...ids].map(id => node(id).raw); remove(); });
+  let cutIds: string[] = [];
+  ensurePageLoaded(page("alpha", "beta", "gamma"));
+  mount(() => <ContextMenu />);
+  selectBlock("1"); extendSelectionTo("2");
+  openContextMenu(1, 1, "2");
+  reloadPage(page("first", "alpha", "beta", "gamma"));
+  const row = [...document.querySelectorAll<HTMLElement>(".ctx-item")].find(el => el.textContent?.trim() === name);
+  expect(row, name).toBeTruthy();
+  row!.click();
+  expect(loadedPage("P")!.roots.map(id => node(id).raw)).toEqual(after);
+  if (cut.mock.calls.length) expect(cutIds).toEqual(["beta", "gamma"]);
+});
+
 const texts = () => loadedPage("P")!.roots.map(id => node(id).raw);
 const entryIn = (root: HTMLElement, name: string) => [...document.querySelectorAll<HTMLElement>(".ctx-item, .ctx-h")]
   .find(el => el.textContent?.trim() === name || el.title === name);

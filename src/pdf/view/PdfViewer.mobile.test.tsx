@@ -202,6 +202,7 @@ describe("mobile PDF pane transient ownership", () => {
       highlight.dispatchEvent(longPress);
       await flush();
       expect(longPress.defaultPrevented).toBe(true);
+      expect(document.querySelector(".pdf-color-menu")!.matches(".touch"), "finger-sized buttons").toBe(true);
       const labels = [...document.querySelectorAll<HTMLButtonElement>(".pdf-color-menu button")]
         .map((button) => button.textContent?.trim()).filter(Boolean);
       expect(labels).toEqual(expect.arrayContaining(["Copy ref", "Linked references", "✕"]));

@@ -94,7 +94,7 @@ export function HelpPopup(): JSX.Element {
   return (
     <div class="help-corner" ref={root}>
       <Show when={helpPopupOpen()}>
-        <FloatingBox id="help" at={root} side="above" align="end" gap={8} class="help-menu" role="menu" label={t("help-help")} runs={runs} dismiss={closeHelpPopup}>
+        <FloatingBox id="help" veilClass={null} at={root} side="above" align="end" gap={8} class="help-menu" role="menu" label={t("help-help")} runs={runs} dismiss={closeHelpPopup}>
           <For each={HELP_ITEMS}>
             {(item) => (
               <button class="help-menu-item" role="menuitem" onClick={() => run(item)}>

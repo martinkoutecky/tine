@@ -54,7 +54,7 @@ export function PropertyType(props: {
         </Show>
         <Show when={!props.readOnly}>
           <button ref={trigger} class="settings-btn" type="button" disabled={busy()} onClick={() => setOpen(!open())}>{t("property-type-declare-type")}</button>
-          <Show when={open()}><FloatingBox id="property-type" at={trigger} class="qb-prop-type-menu" dismiss={() => setOpen(false)}>
+          <Show when={open()}><FloatingBox id="property-type" veilClass={null} at={trigger} class="qb-prop-type-menu" dismiss={() => setOpen(false)}>
             <label><input type="checkbox" checked={many()} onChange={(event) => setMany(event.currentTarget.checked)} />{t("property-type-list-of")}</label>
             <For each={DECLARABLE_TYPES}>{(type) => <button class="settings-btn" type="button"
               onClick={() => void write(declarationValue(type, many() ? "many" : "one"))}>

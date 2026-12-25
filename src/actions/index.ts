@@ -92,7 +92,6 @@ export { bindCollapseCommandSurface, collapseCommandRow, queryResultFolds, query
 export { opensRowContextMenu, shouldOpenBlockContextMenu, shouldOpenTextContextMenu } from "./contextMenuPolicy";
 export { ctrlArrowAlias, editorKey, type EditorNavigationKey, type EditorOriginalKey } from "./ctrlArrowAlias";
 export { blurFocusedEditor, dispatchFocusedEditorCommand, focusedEditorCommandBridge, registerFocusedEditorCommandBridge, type MobileEditorCommandId } from "./editorCommandBridge";
-export { focusableElements, trapTab } from "./focusableElements";
 export { focusOnMount } from "./focusOnMount";
 export { dismissTopTransient, overlayWindowId, registerTransientLayer, topTransientLayer, type TransientLayer } from "./transientLayers";
 export { selectionActionLabel } from "./SelectionActionLabel";

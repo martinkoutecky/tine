@@ -307,7 +307,7 @@ function SidebarMenu(props: { id: string; at: HTMLElement; close: () => void; ch
     event.preventDefault();
     buttons[next]?.focus();
   };
-  return <FloatingBox id={props.id} at={props.at} align="end" class="rs-actions-menu" role="menu" attrs={{ id: props.id }} opener={props.at}
+  return <FloatingBox id={props.id} veilClass={null} at={props.at} align="end" class="rs-actions-menu" role="menu" attrs={{ id: props.id }} opener={props.at}
     box={(box) => { menu = box; }} dismiss={() => props.close()} onKeyDown={onKeyDown}>{props.children}</FloatingBox>;
 }
 

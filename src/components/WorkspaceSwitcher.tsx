@@ -154,7 +154,7 @@ export function WorkspaceSwitcher(props: { compact?: boolean; toolbarStyle?: JSX
       </Show>
 
       <Show when={menuOpen()}>
-        <FloatingBox id="workspace-switcher" at={root} gap={5} class={boxClass("workspace-menu")} role="menu" label={t("workspace-switcher-workspaces")}
+        <FloatingBox id="workspace-switcher" veilClass={null} at={root} gap={5} class={boxClass("workspace-menu")} role="menu" label={t("workspace-switcher-workspaces")}
           opener={trigger} dismiss={closeMenu}>
           <For each={workspaces()}>
             {(workspace) => (

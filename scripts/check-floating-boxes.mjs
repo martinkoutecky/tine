@@ -220,7 +220,7 @@ try {
           await page.locator(selector).first().waitFor();
         } catch (error) {
           if (table) (table[what] ??= {})[name.split(" ")[1]] = `not opened: ${String(error).split("\n")[0].slice(0, 60)}`;
-          else if (width >= 1200) expect(false, `${name}: ${what} opens`, String(error).split("\n")[0]);
+          else if (width >= 1200 && what !== "toolbar overflow" /* a wide bar has room for all its buttons */) expect(false, `${name}: ${what} opens`, String(error).split("\n")[0]);
           await page.keyboard.press("Escape");
           continue;
         }
@@ -726,6 +726,99 @@ try {
     await open(page, "props", 300, 100);
     expect(await page.locator(PANEL).evaluate((el) => el.scrollWidth <= el.clientWidth + 1), "a long property name does not make the panel scroll sideways", null);
   });
+  const settings = (page, section) => page.evaluate(async (section) => (await import("/src/ui.ts")).openSettings(section), section);
+  scenario("maximize", { viewport: { width: 1280, height: 1000 } }, async (page) => {
+    await settings(page, "appearance");
+    await page.waitForSelector(".settings-modal");
+    const height = async () => { await page.waitForTimeout(400); const r = await rect(page, ".settings-modal"); return Math.round(r.bottom - r.top); };
+    const small = await height();
+    await page.locator(".settings-maximize").click();
+    const large = await height();
+    expect(small === 640 && large > 880, "Maximize makes Settings as high as the window", { small, large });
+    await page.locator(".settings-maximize").click();
+    expect(await height() === small, "Restore gives it its own height back", { small, now: await height() });
+    await page.locator(".settings-maximize").click();
+    await page.keyboard.press("Escape");
+    await settings(page, "appearance");
+    expect(await height() === large, "Settings opens maximized again", { large, now: await height() });
+    await page.locator(".settings-maximize").click();
+    expect(await height() === small, "Restore after opening maximized gives its own height", { small, now: await height() });
+  });
+  scenario("typing in a preview while the page scrolls", { viewport: { width: 1280, height: 420 } }, async (page) => {
+    const at = await page.evaluate(() => {
+      const link = [...document.querySelectorAll(".ls-block a.page-ref")].find((el) => { const r = el.getBoundingClientRect(); return r.width && el.contains(document.elementFromPoint(r.left + 4, r.top + r.height / 2)); }).getBoundingClientRect();
+      return [link.left + 4, link.top + link.height / 2];
+    });
+    await page.mouse.move(5, 5);
+    await page.mouse.move(at[0], at[1], { steps: 4 });
+    await page.waitForSelector(".peek-popup [data-block-id]", { timeout: 6000 });
+    await page.waitForTimeout(400);
+    const peek = await page.locator(".peek-popup").boundingBox();
+    await page.mouse.move(peek.x + 40, peek.y + 30, { steps: 6 });
+    await page.locator(".peek-popup .block-content").first().click({ position: { x: 15, y: 8 } });
+    await page.waitForTimeout(400);
+    const before = await rect(page, ".peek-popup");
+    const moved = await page.evaluate(async () => {
+      const link = document.querySelector(".ls-block a.page-ref");
+      let most = 0;
+      for (let el = link.parentElement; el; el = el.parentElement) { el.scrollTop += 3000; most = Math.max(most, el.scrollTop); }
+      await new Promise((done) => setTimeout(done, 300));
+      return most;
+    });
+    const now = await page.locator(".peek-popup").evaluate((el) => ({ top: el.getBoundingClientRect().top, visibility: getComputedStyle(el).visibility, typing: el.contains(document.activeElement) }));
+    expect(moved > 100, "the page behind the preview scrolled", moved);
+    expect(Math.abs(now.top - before.top) < 1 && now.visibility === "visible" && now.typing, "a preview one types in stays where it is while the page scrolls", { before, now });
+  });
+  scenario("the press that closes the calendar", desktop, async (page) => {
+    const box = await page.locator(".ls-block input[type=checkbox], .ls-block .block-marker, .ls-block .task-checkbox").first().boundingBox();
+    const at = box ? [box.x + box.width / 2, box.y + box.height / 2] : [500, 400];
+    await page.evaluate(() => {
+      window.hits = [];
+      addEventListener("click", (event) => { if (!event.target.closest(".floating-veil")) window.hits.push(event.target.className || event.target.tagName); }, true);
+    });
+    await page.locator('[title="Go to date"]').first().click();
+    await page.waitForSelector(".calendar-jump-pop");
+    await page.waitForTimeout(600);
+    await page.evaluate(() => { window.hits.length = 0; });
+    await page.mouse.click(...at);
+    await page.waitForTimeout(200);
+    const hits = await page.evaluate(() => window.hits);
+    expect(await page.locator(".calendar-jump-pop").count() === 0 && !hits.length, "closes it and does nothing in the note", { at, hits });
+  });
+  scenario("more formatting in a narrow editor", phone(330, 660), async (page) => {
+    await page.addStyleTag({ content: ".editor-wrap, .cm6-block-editor { width: 200px !important; }" });
+    await edit(page);
+    await page.keyboard.press("Shift+Home");
+    await page.locator(".sel-toolbar-mobile .sel-toolbar-more").click();
+    await page.waitForTimeout(300);
+    const hidden = await page.locator(".sel-toolbar-overflow button").evaluateAll((all) => all.filter((el) => {
+      const r = el.getBoundingClientRect();
+      return !el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+    }).length);
+    expect(await page.locator(".sel-toolbar-overflow button").count() > 0 && !hidden, "its buttons can be pressed", hidden);
+  });
+  for (const [section, stop] of [["themes", ".settings-pane .settings-btn"], ["diagnostics", ".help-links summary"]])
+    scenario(`Tab through Settings, ${section}`, desktop, async (page) => {
+      await settings(page, section);
+      await page.waitForSelector(".settings-modal");
+      await page.waitForTimeout(500);
+      const seen = [];
+      for (let i = 0; i < 90; i += 1) {
+        await page.keyboard.press("Tab");
+        seen.push(await page.evaluate(([stop]) => {
+          const el = document.activeElement, all = window.stops ??= [];
+          if (!all.includes(el)) all.push(el);
+          return { at: all.indexOf(el), box: !!el.closest(".settings-modal"), what: el.outerHTML.slice(0, 90), stop: el === [...document.querySelectorAll(stop)].at(-1) };
+        }, [stop]));
+      }
+      const stuck = seen.findIndex((each, i) => i && each.at === seen[i - 1].at), out = seen.flatMap(({ box }, i) => box ? [] : seen.slice(i - 2, i + 2).map(({ what }) => what));
+      expect(stuck < 0 && !out.length, "every Tab goes on, and stays in the dialog", { stuck, out });
+      expect(seen.some(({ stop }) => stop), `Tab reaches ${stop}`, null);
+      expect(seen.some(({ at }, i) => i > 5 && at === seen[1].at), "Tab comes round", seen.map(({ at }) => at).join());
+      await page.evaluate(() => window.stops[0].focus());
+      await page.keyboard.press("Shift+Tab");
+      expect(await page.evaluate(() => document.activeElement.closest(".settings-modal") && document.activeElement !== window.stops[0]), "Shift+Tab goes round the other way", null);
+    });
   // One page first, so that the server has transformed the modules once.
   await queue.shift()?.();
   await Promise.all([1, 2, 3, 4, 5, 6].map(async () => { while (queue.length) await queue.shift()(); }));
@@ -735,7 +828,7 @@ try {
 }
 if (table) console.log(Object.entries(table).map(([what, sizes]) => `${what}\n${Object.entries(sizes).map(([size, at]) => `  ${size}: ${at}`).join("\n")}`).join("\n"));
 if (failures.length) {
-  console.error(`${failures.length} of ${checks} checks failed:\n${failures.map((f) => f.slice(0, 500)).join("\n")}`);
+  console.error(`${failures.length} of ${checks} checks failed:\n${failures.map((f) => f.slice(0, 900)).join("\n")}`);
   process.exit(1);
 }
 console.log(`All ${checks} floating-box checks hold.`);

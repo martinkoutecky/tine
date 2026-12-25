@@ -586,18 +586,18 @@
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
 }
 
-.pdf-pane-mobile .pdf-color-menu {
+.pdf-color-menu.mobile {
   left: 12px !important;
   right: 12px;
   max-width: calc(100vw - 24px);
 }
 /* Finger-sized targets follow the input, not the pane layout (a tablet with
    split panes has fingers too). */
-.pdf-pane-touch .pdf-color-menu :is(.pdf-color-swatch, .pdf-hl-remove) {
+.pdf-color-menu.touch :is(.pdf-color-swatch, .pdf-hl-remove) {
   width: 36px;
   height: 36px;
 }
-.pdf-pane-touch .pdf-hl-action { min-height: 36px; }
+.pdf-color-menu.touch .pdf-hl-action { min-height: 36px; }
 
 .pdf-hl-action {
   min-height: 24px;

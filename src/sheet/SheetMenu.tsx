@@ -1,7 +1,8 @@
 import { For, Show, untrack, type JSX } from "solid-js";
 import { node as docNode } from "../document";
-import { t } from "../i18n";
+import { msg, t } from "../i18n";
 import { open } from "../navigation";
+import { pushToast } from "../toasts";
 import { openFormulaEditor, type CtxTarget } from "../ui";
 import { boardGroupField as groupFieldForToken, formulaReferenceNames } from "./boardColumns";
 import { convertGridToPipeTable } from "./conversions";
@@ -18,13 +19,18 @@ function sheetFields(ownerId: string): FieldId[] {
 export type SheetMenuTarget = Extract<CtxTarget, { kind: "sheet" }> & { x: number; y: number };
 
 export function SheetMenu(props: SheetMenuTarget & { close: () => void }): JSX.Element {
-  // The menu keeps the rows it opened with, whatever changes in the sheet meanwhile.
+  // The menu keeps the rows it opened with, whatever changes in the sheet meanwhile; a click asks the sheet again.
   const opened = untrack(() => sheetFields(props.ownerId));
   const fields = () => opened;
   const formulaFields = () => props.fields ?? formulaReferenceNames(fields());
   const formulaActions = () => props.surface === "table" || props.surface === "board";
   const doHierarchify = (field: FieldId) => {
     hierarchify(props.ownerId, field);
+    props.close();
+  };
+  const hierarchifyBy = (field: FieldId) => {
+    if (sheetFields(props.ownerId).includes(field)) return doHierarchify(field);
+    pushToast(msg("document-block-changed"), "error");
     props.close();
   };
   const doFlatten = () => {
@@ -112,7 +118,7 @@ export function SheetMenu(props: SheetMenuTarget & { close: () => void }): JSX.E
             <div class="ctx-submenu-menu">
               <For each={fields()}>
                 {(field) => (
-                  <div class="ctx-item" onClick={() => doHierarchify(field)}>
+                  <div class="ctx-item" onClick={() => hierarchifyBy(field)}>
                     {fieldLabel(field)}
                   </div>
                 )}

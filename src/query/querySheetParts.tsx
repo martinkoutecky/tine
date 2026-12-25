@@ -556,7 +556,7 @@ export function Popover(props: {
 }): JSX.Element {
   const id = `query-sheet-menu-${createUniqueId()}`;
   return <Show when={props.open() && props.trigger()} keyed>{(trigger) =>
-    <FloatingBox id={id} at={trigger} room={props.room} class="qs-popover" dismiss={() => props.close()}>{props.children}</FloatingBox>}</Show>;
+    <FloatingBox id={id} veilClass={null} at={trigger} room={props.room} class="qs-popover" dismiss={() => props.close()}>{props.children}</FloatingBox>}</Show>;
 }
 
 // Value editors — lifted intact from the chip bar into the row's value cell

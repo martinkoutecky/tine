@@ -235,19 +235,17 @@ function handleSelectionKey(e: KeyboardEvent, cmd: Claim | null): boolean {
   return false;
 }
 
-/** Commands about the window, not about what is in it. */
-const WINDOW_COMMANDS = new Set(["ui/reset-zoom", "ui/toggle-devtools", "ui/reload-window", "ui/toggle-theme"]);
-
-/** A key pressed while `box` is on top: copying the chosen blocks, a command of the window, or one the box takes. */
+/** A key pressed while `box` is on top: copying the chosen blocks, a command of the window (`overBoxes`), or one the box
+ *  takes. In a text field a typed letter is no command, as everywhere. */
 function keyInBox(e: KeyboardEvent, box: BoxLayer): boolean {
-  const chord = eventToChord(e), doc = documentOf(e);
-  if (chord.mod && chord.key === "c" && !chord.shift && !chord.alt && !textFieldOf(e.target) && !selectionOf(e)?.toString()) {
+  const chord = eventToChord(e), doc = documentOf(e), field = textFieldOf(e.target);
+  if (chord.mod && chord.key === "c" && !chord.shift && !chord.alt && !field && !selectionOf(e)?.toString()) {
     enterSelectionDocument(doc);
     if (hasSelection()) return writeSelectionToClipboard(false), true;
   }
-  const claim = commandAt("window", [chord]);
+  const claim = commandAt(field ? "editor" : "window", [chord]);
   if (typeof claim !== "object" || !claim || claim.scope !== "global") return false;
-  if (WINDOW_COMMANDS.has(claim.id)) return claim.run!(), true;
+  if (claim.overBoxes) return claim.run!(), true;
   return !!box.runs?.(claim.id, () => claim.run!());
 }
 

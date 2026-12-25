@@ -402,6 +402,20 @@ describe("SheetBoard", () => {
     dispose();
   });
 
+  it("the menu does not restructure by a property that is gone since it opened", async () => {
+    loadBoardDoc();
+    const { dispose } = mount(() => <ContextMenu />);
+    openSheetContextMenu(20, 30, "board", "board", "children", "state");
+    await tick();
+    const choice = [...document.querySelectorAll<HTMLElement>(".ctx-submenu-menu > .ctx-item")].find((el) => el.textContent?.trim() === "owner")!;
+    setRaw("todo", "TODO Write tests");
+    choice.click();
+    expect(doc.byId.board.children).toEqual(["todo", "doing", "plain"]);
+    expect(toasts().map((toast) => toast.text)).toEqual([msg("document-block-changed")]);
+    setToasts([]);
+    dispose();
+  });
+
   it("groups cards by state with counts and a trailing none column", () => {
     loadBoardDoc();
     const { root, dispose } = mount(() => <Block id="board" />);

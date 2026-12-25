@@ -271,13 +271,20 @@ function BlockMenu(props: { id: string; x: number; y: number; close: () => void 
   // opened (the menu's own focus change can clear the DOM selection later).
   const commentSelection = runCommand("comment/capture-rendered-selection", props.id) ?? null;
   // The rows are the ones the menu opened with: a change made elsewhere moves none of them under the pointer.
-  // What a row does asks the block again (`opened`).
+  // They are only names: what one does is looked up at the click, on the blocks as they are then.
+  const offered = () => blockActions(props.id, props.x, props.y, opened(), commentSelection)
+    .map(action => ({ ...action, text: renderUiText(action.label) }));
   const { hasChildren, readOnly, headingsWritable, actions } = untrack(() => ({
     hasChildren: (docNode(props.id)?.children.length ?? 0) > 0,
     readOnly: blockPageReadOnly(props.id),
     headingsWritable: commandTargetIds(false, props.id).every(blockWritable),
-    actions: blockActions(props.id, props.x, props.y, opened(), commentSelection),
+    actions: offered(),
   }));
+  const choose = (text: string) => {
+    const now = offered().find(action => action.text === text);
+    if (now) now.run?.(); else pushToast(msg("document-block-changed"), "error");
+    props.close();
+  };
   return (
     <>
       <Show when={!readOnly}>
@@ -309,9 +316,9 @@ function BlockMenu(props: { id: string; x: number; y: number; close: () => void 
           <div
             class="ctx-item"
             classList={{ danger: !!it.danger }}
-            onClick={() => { it.run?.(); props.close(); }}
+            onClick={() => choose(it.text)}
           >
-            {renderUiText(it.label)}
+            {it.text}
           </div>
         )}
       </For>

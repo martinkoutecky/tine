@@ -3937,11 +3937,11 @@ html[data-system-insets="native-viewport"] {
   min-width: 34px;
   padding: 0 4px;
 }
-.sel-toolbar > .sel-toolbar-more,
-.sel-toolbar-overflow {
+.sel-toolbar > .sel-toolbar-more {
   display: none;
 }
 .sel-toolbar-overflow {
+  display: flex;
   gap: 2px;
   padding: 3px;
   border: 1px solid var(--border-color);
@@ -3953,8 +3953,7 @@ html[data-system-insets="native-viewport"] {
   .sel-toolbar-secondary {
     display: none;
   }
-  .sel-toolbar > .sel-toolbar-more,
-  .sel-toolbar-overflow {
+  .sel-toolbar > .sel-toolbar-more {
     display: flex;
   }
 }

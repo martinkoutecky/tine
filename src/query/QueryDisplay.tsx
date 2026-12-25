@@ -162,7 +162,7 @@ export function QueryDisplay(props: {
   return <div class="qd-root">
     <Show when={!props.inline}><button ref={trigger} type="button" class="qd-trigger" aria-expanded={open()} aria-controls={id}
       onClick={openPanel}>{props.rowKind() === "page" ? t("query-query-display-display-pages") : t("query-query-display-display")}</button></Show>
-    <Show when={open()}><Show when={props.inline} fallback={<FloatingBox id={id} at={trigger} class="qd-panel" role="dialog" label={title()} attrs={{ id }}
+    <Show when={open()}><Show when={props.inline} fallback={<FloatingBox id={id} veilClass={null} at={trigger} class="qd-panel" role="dialog" label={title()} attrs={{ id }}
       dismiss={() => setOpen(false)}>{sections()}</FloatingBox>}>
       <div id={id} class="qd-panel" role="dialog" aria-label={title()} onClick={(event) => event.stopPropagation()}>{sections()}</div>
     </Show></Show>

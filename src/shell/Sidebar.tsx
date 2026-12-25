@@ -3,7 +3,7 @@ import type { PageKind } from "../types";
 import { pageIcon } from "../pageIconBatch";
 import { msg, t } from "../i18n";
 import { HomeIcon, JournalsIcon } from "../components/JournalsIcon";
-import { configuredHomePage, goHome, isHomeRouteName } from "../navigation/index";
+import { configuredHomePage, focusPane, goHome, isHomeRouteName } from "../navigation/index";
 import { ReferenceDisclosure } from "../components/ReferenceDisclosure";
 import { fromFile as file, fromRow, highlightAssetOrName, replacementHome, resolveForPlacement, sameDestination, writtenDestination } from "../names";
 import { current as currentRouter } from "../navigation/index";
@@ -290,6 +290,8 @@ export function GraphSwitcher(props: {
   // the menu says it could not load them and offers Retry (ResourceFailure).
   const knownGraphs = () => readOr(knownGraphsResource, undefined, "known graphs");
   const close = () => setMenuOpen(false);
+  // In the main pane, whichever pane is in use.
+  const allGraphs = () => { close(); focusPane("main"); open({ kind: "all-graphs" }); props.onActiveNavigationComplete?.(); };
 
   createEffect(() => {
     if (menuOpen()) void refetch();
@@ -302,8 +304,8 @@ export function GraphSwitcher(props: {
   };
   return (
     <div class="graph-switch">
-      {/* Neutral here and on "New window for this graph": that entry opens the
-          page of the pane in use, and a press outside the panes selects main. */}
+      {/* Neutral, as its menu is: "New window for this graph" opens the page of the
+          pane in use, and a press outside the panes selects main. */}
       <button
         ref={button}
         class="graph-switch-btn"
@@ -322,7 +324,7 @@ export function GraphSwitcher(props: {
       <Show when={menuOpen()}>
         <FloatingBox id="graph-switch-menu" at={edges} opener={button} gap={0} room={240} veilClass="graph-switch-backdrop" class="ctx-menu graph-switch-menu" dismiss={close}>
           <ResourceFailure of={knownGraphsResource} what="your other graphs" onRetry={() => void refetch()} />
-          <button class="ctx-item" onClick={() => { close(); open({ kind: "all-graphs" }); props.onActiveNavigationComplete?.(); }}>{t("command-go-all-graphs")}</button>
+          <button class="ctx-item" onClick={allGraphs}>{t("command-go-all-graphs")}</button>
           <For each={knownGraphs() ?? []}>
             {(graph) => (
               <div
@@ -392,8 +394,8 @@ export function GraphSwitcher(props: {
           <div class="ctx-item" onClick={() => { close(); setCloning(true); }}>{t("git-clone-label")}</div>
           <Show when={workspaceWindowsSupported()}>
             <div class="ctx-separator" />
-            <button class="ctx-item" data-graph-menu-new-window data-pane-focus-neutral onClick={() => { close(); openCurrentPageInNewWindow(); }}>{t("sidebar-new-window")}</button>
-            <button class="ctx-item" data-graph-menu-other-graph-window onClick={() => { close(); open({ kind: "all-graphs" }); props.onActiveNavigationComplete?.(); }}>{t("sidebar-other-graph-window")}</button>
+            <button class="ctx-item" data-graph-menu-new-window onClick={() => { close(); openCurrentPageInNewWindow(); }}>{t("sidebar-new-window")}</button>
+            <button class="ctx-item" data-graph-menu-other-graph-window onClick={allGraphs}>{t("sidebar-other-graph-window")}</button>
           </Show>
         </FloatingBox>
       </Show>

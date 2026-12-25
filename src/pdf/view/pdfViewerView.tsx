@@ -6,6 +6,7 @@ import { fromRow, highlight } from "../../names";
 import { open } from "../../navigation";
 import { FloatingBox } from "../../actions/FloatingBox";
 import { assetKey } from "../pdf";
+import { touchPrimary } from "../../inputCapability";
 import { pdfTakesOverPane } from "../../navigation/leaf";
 import type { PdfOutlineItem } from "./pdfOutline";
 import { PdfOutlineTree } from "./PdfOutlineTree";
@@ -241,7 +242,7 @@ export function PdfViewerView(view: PdfViewerViewModel): JSX.Element {
         </div>
       </Show>
       <Show when={settingsOpen()}>
-        <FloatingBox id="pdf-settings" at={settingsTrigger} align="end" gap={8} class={`pdf-settings-menu ${narrow() ? "narrow" : ""}`} role="dialog"
+        <FloatingBox id="pdf-settings" veilClass={null} at={settingsTrigger} align="end" gap={8} class={`pdf-settings-menu ${narrow() ? "narrow" : ""}`} role="dialog"
           label={t("pdf-pdf-settings")} attrs={{ "data-theme": theme() }} dismiss={() => setSettingsOpen(false)}>
           <div class="pdf-settings-overflow" aria-label={t("pdf-reader-tools")}>
             <button type="button" onClick={() => { setScale(fitWidthScale()); setSettingsOpen(false); }}>{t("pdf-fit-width")}</button>
@@ -286,7 +287,7 @@ export function PdfViewerView(view: PdfViewerViewModel): JSX.Element {
         </FloatingBox>
       </Show>
       <Show when={outlineOpen()}>
-        <FloatingBox id="pdf-outline" at={narrow() ? settingsTrigger : outlineTrigger} align="end" gap={8} room={480} class="pdf-outline-panel" role="dialog"
+        <FloatingBox id="pdf-outline" veilClass={null} at={narrow() ? settingsTrigger : outlineTrigger} align="end" gap={8} room={480} class="pdf-outline-panel" role="dialog"
           label={t("pdf-document-outline")} attrs={{ "data-theme": theme() }} dismiss={() => setOutlineOpen(false)}>
           <div class="pdf-outline-heading">{t("pdf-outline")}</div>
           <Show when={outlineReady()} fallback={<div class="pdf-outline-loading">{t("pdf-loading-outline")}</div>}>
@@ -351,7 +352,7 @@ export function PdfViewerView(view: PdfViewerViewModel): JSX.Element {
       <Show when={menu()}>
         {/* The words stay marked while it is open. Pressing elsewhere gives up an area that has no colour yet; the menu
             of a highlight stays. */}
-        <FloatingBox id="pdf-highlight-menu" at={{ x: menu()!.x, y: menu()!.y + 8 }} keys={false} class="pdf-color-menu"
+        <FloatingBox id="pdf-highlight-menu" at={{ x: menu()!.x, y: menu()!.y + 8 }} keys={false} class={`pdf-color-menu ${pdfTakesOverPane() ? "mobile" : ""} ${touchPrimary() ? "touch" : ""}`}
           dismiss={(reason) => { if (reason !== "explicit" || pendingArea()) closeHighlightMenu(); }}>
           <For each={COLORS}>
             {(c) => (

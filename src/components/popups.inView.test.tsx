@@ -99,7 +99,7 @@ describe("a box and the block that made it (GH #619)", () => {
     const dispose = render(() => (
       <div onMouseDown={() => seen.push("mousedown")} onClick={() => seen.push("click")} onKeyDown={() => seen.push("keydown")}
         onContextMenu={() => seen.push("contextmenu")}>
-        <FloatingBox id="made" at={{ x: 5, y: 5 }} class="made"><button type="button" onClick={() => seen.push("own")}>x</button></FloatingBox>
+        <FloatingBox id="made" veilClass={null} at={{ x: 5, y: 5 }} class="made"><button type="button" onClick={() => seen.push("own")}>x</button></FloatingBox>
       </div>), root);
     const button = document.querySelector(".made button")!;
     expect(root.contains(button)).toBe(false);

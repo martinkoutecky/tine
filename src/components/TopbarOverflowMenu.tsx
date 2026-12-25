@@ -66,7 +66,7 @@ export function TopbarOverflowMenu(props: TopbarOverflowMenuProps): JSX.Element 
         onClick={() => setOpen((value) => !value)}
       >···</button>
       <Show when={open()}>
-        <FloatingBox id="topbar-overflow" at={trigger!} align="end" gap={6} class="topbar-overflow-menu" role="menu"
+        <FloatingBox id="topbar-overflow" veilClass={null} at={trigger!} align="end" gap={6} class="topbar-overflow-menu" role="menu"
           label={t("topbar-overflow-menu-more-toolbar-actions")} opener={trigger} dismiss={() => setOpen(false)}
           box={(menu) => queueMicrotask(() => menu.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus())}>
           <For each={rows()}>{id => <button type="button" role="menuitem" data-topbar-overflow-action={id}

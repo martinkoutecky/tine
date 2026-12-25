@@ -98,7 +98,7 @@ export function CalendarJump(props: { onOpenReady?: (open: () => void) => void; 
         <ToolbarActionIcon id="calendar" />
       </button>
       <Show when={open()}>
-          <FloatingBox id="calendar-jump" at={corner} opener={trigger} align="end" gap={-2} class="date-picker calendar-jump-pop" role="dialog"
+          <FloatingBox id="calendar-jump" at={corner} opener={trigger} align="end" gap={-2} veilClass="dp-overlay" class="date-picker calendar-jump-pop" role="dialog"
             label={t("calendar-jump-go-to-date")} dismiss={() => setOpen(false)}>
             <div class="dp-head">
               <button class="dp-nav" onClick={() => step(-1)} title={t("calendar-jump-previous-month")}>‹</button>

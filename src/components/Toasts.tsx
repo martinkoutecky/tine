@@ -162,7 +162,7 @@ export function Lightbox(): JSX.Element {
   };
   return (
     <Show when={lightbox()}>
-      <FloatingBox id="image-lightbox" at="window" dismiss={() => setLightbox(null)} box={bind}
+      <FloatingBox id="image-lightbox" veilClass={null} at="window" dismiss={() => setLightbox(null)} box={bind}
         class={`lightbox-overlay ${controls() ? "" : "lightbox-ui-hidden"}`} attrs={{
         // PhotoSwipe's backdrop opacity during a vertical drag: 1 - |offset| / (viewport height / 3).
         get style() { return { "--lightbox-dim": String(Math.max(0, 1 - Math.abs(view().dy) / ((overlayEl?.clientHeight || 800) / 3))) }; },
@@ -212,7 +212,7 @@ export function Lightbox(): JSX.Element {
           }}
         >{t("toasts-copy")}</button>
         <Show when={menu()}>{(at) =>
-          <FloatingBox id="image-menu" at={at()} class="lightbox-menu" dismiss={() => setMenu(null)}>
+          <FloatingBox id="image-menu" veilClass={null} at={at()} class="lightbox-menu" dismiss={() => setMenu(null)}>
             <button onClick={() => void copy()}>{t("toasts-copy-image")}</button>
           </FloatingBox>}</Show>
       </FloatingBox>

@@ -104,24 +104,21 @@ export const boxOnTop = (doc: Document): HTMLElement | undefined => keyedBox(doc
 /** The topmost box, when this key, input or paste is its: no command and no editor behind the box gets it. One aimed at
  *  the page behind is stopped here, and the focus comes back to the box; one inside the box, or at a toast over it, goes
  *  on to its control. Tab stays in the box. Undefined with no box open, and for a block's editor inside the box, which
- *  has its own commands. O(open layers). */
+ *  has its own commands. O(open layers), for Tab also the controls of the box. */
 export function boxOwnsInput(event: Event): BoxLayer | undefined {
   const top = keyedBox(documentOf(event));
   if (!top) return;
   const { root, box } = top, target = isNodeValue(event.target) ? event.target as Element : null;
   const inside = containsEventTarget(root, target) || !!target?.closest?.(".toast-stack");
   if (inside && target?.closest?.(".block-editor, [data-block-editor]")) return;
-  if (isKeyboardEventValue(event) && event.key === "Tab" && !imeOwnsKey(event)) {
-    event.preventDefault();
-    const stops = focusableElements(root).filter((el) => el.tabIndex >= 0 && !el.matches(":disabled"));
-    const active = root.ownerDocument.activeElement as HTMLElement, back = event.shiftKey;
-    let at = stops.indexOf(active);
-    // A control that was disabled under the focus still says where Tab goes on from.
-    if (at < 0 && active !== root && root.contains(active)) {
-      const next = stops.findIndex((el) => active.compareDocumentPosition(el) & 4 /* FOLLOWING */);
-      at = back ? (next < 0 ? stops.length : next) : (next < 0 ? stops.length : next) - 1;
+  // The browser moves the focus inside the box; here it only comes in, and goes round at the ends.
+  if (isKeyboardEventValue(event) && (event.key === "Tab" || event.code === "Tab") && !imeOwnsKey(event)) {
+    const stops = focusableElements(root), active = root.ownerDocument.activeElement;
+    const ahead = event.shiftKey ? 2 /* PRECEDING */ : 4 /* FOLLOWING */;
+    if (!root.contains(active) || !stops.some((el) => active!.compareDocumentPosition(el) & ahead)) {
+      event.preventDefault();
+      stops.at(event.shiftKey ? -1 : 0)?.focus();
     }
-    stops.at(back ? (at < 0 ? -1 : at - 1) : (at + 1) % stops.length)?.focus();
   }
   if (inside) return box;
   if (!root.contains(root.ownerDocument.activeElement)) root.focus({ preventScroll: true });

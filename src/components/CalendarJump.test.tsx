@@ -235,7 +235,7 @@ describe("CalendarJump transient ownership", () => {
     const trigger = first.root.querySelector<HTMLButtonElement>('button[title="Go to date"]')!;
     trigger.click();
     await vi.waitFor(() => expect(document.querySelector(".calendar-jump-pop")).not.toBeNull());
-    document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, clientX: 500 }));
+    document.querySelector(".calendar-jump-pop")!.parentElement!.click();
     await vi.waitFor(() => expect(document.querySelector(".calendar-jump-pop")).toBeNull());
     expect(dismissTopTransient("escape")).toBe(true);
     expect(lower.dismissals()).toBe(1);

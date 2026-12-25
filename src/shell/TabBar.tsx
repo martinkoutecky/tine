@@ -621,7 +621,7 @@ export function TabBar(props: { router: PaneRouter; dragRegion?: boolean; paneSt
           }}
         >⌄</button>
         <Show when={overview()} keyed>{(mode) =>
-          <FloatingBox id={overviewId} at={overviewTrigger!} keys={mode === "open"} align="end" gap={5} class="tab-overview" role="listbox"
+          <FloatingBox id={overviewId} veilClass={null} at={overviewTrigger!} keys={mode === "open"} align="end" gap={5} class="tab-overview" role="listbox"
             label={translate("tab-bar-open-tabs")} opener={overviewTrigger} dismiss={dismissOverview} onKeyDown={onOverviewKeyDown}
             attrs={{ id: overviewId, onMouseEnter: overviewHover.enter, onMouseLeave: overviewHover.leave }}>
             <For each={router.tabs()}>

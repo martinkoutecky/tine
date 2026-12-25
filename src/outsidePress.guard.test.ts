@@ -47,4 +47,32 @@ describe("where a floating box stands, what it lies over and what closes it has 
       .concat(code.filter(({ path, text }) => path !== "src/pdf/print.ts" /* the printed page */ && /position:\s*"?fixed/.test(text)).map(({ path }) => path));
     expect(loose, `a box over the page is made with ${OWNER}`).toEqual([]);
   });
+
+  it("draws a box by its own classes, not by the part of the page that opened it", () => {
+    // A box is written at the end of the body: a rule that names a pane or a container around it matches nothing.
+    const classes = (text: string) => [...text.matchAll(/\bclass(?:List)?=("[^"]*"|\{[^\n]{0,160})/g)].flatMap((m) => m[1].match(/[a-z]\w*(?:-\w+)+/g) ?? []);
+    const inside = new Set<string>(), outside = new Set<string>();
+    for (const { text } of code.filter(({ path }) => path.endsWith(".tsx"))) {
+      const parts = text.split("<FloatingBox");
+      classes(parts[0]).forEach((name) => outside.add(name));
+      for (const part of parts.slice(1)) {
+        // Its own classes and those of its veil, up to where it ends.
+        const [box, after = ""] = part.split("</FloatingBox>");
+        [...classes(box), ...(/veilClass=(?:"([^"]*)"|\{([^\n]*))/.exec(box)?.slice(1).join(" ").match(/[a-z]\w*(?:-\w+)+/g) ?? [])].forEach((name) => inside.add(name));
+        classes(after).forEach((name) => outside.add(name));
+      }
+    }
+    const named = (part: string) => [...part.matchAll(/\.([\w-]+)/g)].map((m) => m[1]);
+    const own = (part: string) => named(part).some((name) => inside.has(name) && !outside.has(name));
+    expect(own(".pdf-color-menu") && own(".settings-modal") && own(".sel-toolbar-overflow")).toBe(true);
+    const lost = sources.filter(({ path }) => path.endsWith(".css")).flatMap(({ path, text }) => {
+      const contained = [...text.matchAll(/@container[^{]*\{((?:[^{}]*\{[^{}]*\})*)/g)].flatMap((m) => [...m[1].matchAll(/([^{}]+)\{/g)].flatMap((rule) => rule[1].split(","))).filter(own);
+      const around = [...text.matchAll(/([^{};]+)\{/g)].flatMap((m) => m[1].split(",")).filter((selector) => {
+        const parts = selector.trim().split(/\s+/), at = parts.findIndex(own);
+        return at > 0 && named(parts.slice(0, at).join(" ")).some((name) => !inside.has(name));
+      });
+      return [...contained, ...around].map((selector) => `${path}: ${selector.trim()}`);
+    });
+    expect(lost, "give the box a class of its own for this").toEqual([]);
+  });
 });

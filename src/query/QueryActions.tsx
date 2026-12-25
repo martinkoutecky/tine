@@ -25,7 +25,7 @@ export function QueryActions(props: {
     onMouseDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()}
     onKeyDown={(event) => event.stopPropagation()}>
     <summary ref={summary} aria-label={t("query-calm-actions")} aria-controls={id}>⋯</summary>
-    <Show when={open()}><FloatingBox id={id} at={summary} align="end" gap={0} class="qc-menu" attrs={{ id }} opener={summary} dismiss={close}
+    <Show when={open()}><FloatingBox id={id} veilClass={null} at={summary} align="end" gap={0} class="qc-menu" attrs={{ id }} opener={summary} dismiss={close}
       box={(box) => queueMicrotask(() => box.querySelector("button")?.focus())}>
       <Show when={props.editable}>
         <button type="button" onClick={() => run(() => props.edit("display"))}>{t("query-calm-view")}</button>

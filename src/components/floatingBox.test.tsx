@@ -4,6 +4,7 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { ContextMenu } from "../actions/ContextMenu";
 import { installKeybindings } from "../actions/keybindings";
+import { focusableElements } from "../actions/focusableElements";
 import { hasSelection, selectBlock } from "../actions";
 import { clearTransientLayersForTest, overlayWindowId } from "../actions/transientLayers";
 import { node, resetStore, setBlockProperty, undo } from "../document";
@@ -13,9 +14,12 @@ import { initParser } from "../text/parse";
 import { focusPane, focusedPaneId, installPaneFocusTracking, splitPane } from "../navigation/panes";
 import { MAIN_WINDOW_ID, registerWindow, setActiveWindowId } from "../windowRealm";
 import { FloatingBox } from "../actions/FloatingBox";
-import { closeContextMenu, closePageProps, contextMenu, openBlockProps, openContextMenu, openPageContextMenu, pagePropsPanel } from "../ui";
+import { closeContextMenu, closePageProps, contextMenu, openBlockProps, openContextMenu, openPageContextMenu, pagePropsPanel, theme, toggleTheme } from "../ui";
 import { closeUnsavedRecovery, openUnsavedRecovery } from "../unsavedRecovery";
 import { UnsavedRecovery } from "./UnsavedRecovery";
+
+const quit = vi.hoisted(() => vi.fn());
+vi.mock("../navigation/appQuit", () => ({ requestAppQuit: quit }));
 
 let stop: (() => void)[] = [];
 beforeAll(async () => { await initParser(); });
@@ -254,7 +258,7 @@ it("a box opened inside a pane does not keep the app's dialogs in that window; o
   stop.push(registerWindow("second", frame.contentWindow!), () => setActiveWindowId(MAIN_WINDOW_ID));
   const pane = document.body.appendChild(document.createElement("div"));
   pane.dataset.paneId = "main";
-  const close = render(() => <FloatingBox id="in-pane" at={{ x: 10, y: 10 }} class="x" dismiss={() => {}}><button /></FloatingBox>, pane);
+  const close = render(() => <FloatingBox id="in-pane" veilClass={null} at={{ x: 10, y: 10 }} class="x" dismiss={() => {}}><button /></FloatingBox>, pane);
   setActiveWindowId("second");
   expect(overlayWindowId()).toBe("second");
   setActiveWindowId(MAIN_WINDOW_ID);
@@ -262,4 +266,69 @@ it("a box opened inside a pane does not keep the app's dialogs in that window; o
   open.menu();
   setActiveWindowId("second");
   expect(overlayWindowId()).toBe(MAIN_WINDOW_ID);
+});
+
+it.each(["menu", "panel"] as const)("Ctrl+Q quits while a %s is open", (what) => {
+  quit.mockClear();
+  open[what]();
+  expect(key(document.activeElement!, { key: "q", ctrlKey: true }).defaultPrevented).toBe(true);
+  expect(quit).toHaveBeenCalledOnce();
+});
+
+it("a letter that is a command of the window is only a letter in a field of a box", () => {
+  stop.pop()!();
+  stop.push(installKeybindings({ "ui/toggle-theme": "x" }));
+  open.panel();
+  const before = theme(), field = document.querySelector<HTMLInputElement>(".pp-add-key")!;
+  field.focus();
+  expect(key(field, { key: "x" }).defaultPrevented).toBe(false);
+  expect(theme()).toBe(before);
+  removeButton("one").focus();
+  key(removeButton("one"), { key: "x" });
+  expect(theme()).not.toBe(before);
+  toggleTheme();
+});
+
+it("Tab reaches the heading of a closed disclosure, and nothing one cannot see", () => {
+  const root = document.body.appendChild(document.createElement("div"));
+  root.innerHTML = `<button id="1"></button><input type="file" style="display:none"><p style="display:none"><button></button></p>
+    <span style="visibility:hidden"><button></button></span>
+    <details><summary id="2"></summary><button></button><details open><summary></summary></details></details>
+    <details open><summary id="3"></summary><button id="4"></button></details>`;
+  expect(focusableElements(root).map((el) => el.id)).toEqual(["1", "2", "3", "4"]);
+});
+
+it("Tab inside a box is the browser's, and only at its ends goes round", () => {
+  open.panel();
+  const stops = focusableElements(document.querySelector<HTMLElement>(".page-props-panel")!);
+  stops[1].focus();
+  expect(key(stops[1], { key: "Tab" }).defaultPrevented).toBe(false);
+  stops.at(-1)!.focus();
+  expect(key(stops.at(-1)!, { key: "Tab" }).defaultPrevented).toBe(true);
+  expect(document.activeElement).toBe(stops[0]);
+  key(stops[0], { key: "Tab", shiftKey: true });
+  expect(document.activeElement).toBe(stops.at(-1));
+});
+
+it("a box that moved in one window takes no press from a box in a window opened later", () => {
+  const frame = document.body.appendChild(document.createElement("iframe")), later = frame.contentWindow! as Window & typeof globalThis;
+  stop.push(registerWindow("second", later));
+  const win = document.defaultView!, width = win.innerWidth;
+  const clock = vi.spyOn(win.performance, "now").mockReturnValue(Date.now() + 1e9); // jsdom stamps events with the date
+  open.menu();
+  let left = 0;
+  const moves = vi.spyOn(document.querySelector(".floating-box")!, "getBoundingClientRect").mockImplementation(() => ({ left: left += 50, right: left + 10, top: 0, bottom: 10, width: 10, height: 10, x: left, y: 0, toJSON() {} }));
+  Object.assign(win, { innerWidth: 500 });
+  win.dispatchEvent(new Event("resize"));
+  Object.assign(win, { innerWidth: width });
+  clock.mockRestore();
+  expect(moves).toHaveBeenCalled();
+  let clicks = 0;
+  const box = later.document.body.appendChild(later.document.createElement("div"));
+  box.className = "floating-veil";
+  const button = box.appendChild(later.document.createElement("button"));
+  button.addEventListener("click", () => { clicks += 1; });
+  button.dispatchEvent(new later.PointerEvent("pointerdown", { bubbles: true, clientX: 90, clientY: 90 }));
+  button.dispatchEvent(new later.MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
+  expect(clicks).toBe(1);
 });
