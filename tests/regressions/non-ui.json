@@ -2100,109 +2100,11 @@
 {"id":"REG-SETTINGS-UNREADABLE-SAID","title":"A settings file that exists and cannot be read leaves Tine on default settings without saying so","family":"settings","sources":{"issues":[1042],"commits":[]},"platforms":["all"],"layer":"core-native","status":"covered","coverage":{"tests":["src-tauri/src/data_home.rs::an_unreadable_settings_file_is_reported_and_never_overwritten","src/App.settingsNotice.test.tsx"],"failBefore":"On the base the notice has no field for the settings file and the app says nothing."}},
 {"id":"REG-SAVE-READ-BACK-OTHER-TEXT","title":"A page counts as saved while its file already holds another program's version, and the user's text is in no file, recovery copy or editor","family":"storage","sources":{"issues":[],"commits":[]},"platforms":["all"],"layer":"store-unit","status":"covered","coverage":{"tests":["crates/tine-pagehost/src/page_host/production_read_back_tests.rs::a_version_landing_in_the_read_back_leaves_the_text_unsaved_and_is_a_conflict","crates/tine-pagehost/src/page_host/production_read_back_tests.rs::the_retry_of_an_undone_save_finds_the_conflict_without_a_watcher","crates/tine-pagehost/src/page_host/production_read_back_tests.rs::a_version_landing_in_the_read_back_is_offered_against_the_text_after_a_restart","crates/tine-pagehost/src/page_host/production_read_back_tests.rs::the_text_the_page_held_before_is_no_conflict_and_the_save_runs_again","crates/tine-pagehost/src/page_host/production_read_back_tests.rs::the_same_bytes_written_by_another_program_are_no_conflict","crates/tine-pagehost/src/page_host/production_read_back_tests.rs::the_same_text_rewritten_in_place_under_the_read_is_a_save","crates/tine-pagehost/src/page_host/production_read_back_tests.rs::times_that_move_in_every_read_do_not_keep_a_save_from_ending","crates/tine-pagehost/src/page_host/production_read_back_tests.rs::a_version_landing_in_the_second_read_leaves_the_text_unsaved","crates/tine-pagehost/src/page_host/production_read_back_tests.rs::a_version_landing_in_the_second_read_on_windows_leaves_the_text_unsaved","crates/tine-pagehost/src/page_host/production_read_back_tests.rs::a_page_emptied_around_the_read_with_one_time_is_not_saved","crates/tine-pagehost/src/page_host/production_read_back_tests.rs::a_file_of_another_length_after_the_second_read_is_not_read_for_the_proof","crates/tine-files/src/stamp.rs::no_stamp_is_made_with_bytes_of_another_length","crates/tine-pagehost/src/page_host/binding_read_back_tests.rs::typing_on_at_once_after_the_same_text_was_rewritten_asks_nothing","crates/tine-pagehost/src/page_host/binding_read_back_tests.rs::typing_on_after_an_undone_save_keeps_all_text_and_asks_once","crates/tine-pagehost/src/page_host/binding_read_back_tests.rs::an_unseen_pages_write_that_was_replaced_waits_as_its_conflict","crates/tine-pagehost/src/page_host/binding_read_back_tests.rs::a_rename_with_a_replaced_page_ends_once_its_conflict_is_answered","crates/tine-pagehost/src/page_host/binding_crash_tests.rs::text_of_a_save_that_was_replaced_is_offered_against_the_other_version"]},"failBefore":"The save ends as published, the other version is loaded over the text, and no conflict is shown."},
 {"id":"REG-CASE-MOVE-WAY-BACK-UNTOLD","title":"A case-only rename that failed and was undone does not say that the way back could not be confirmed on disk","family":"storage","sources":{"issues":[],"commits":[]},"platforms":["android"],"layer":"store-unit","status":"covered","coverage":{"tests":["crates/tine-store/tests/internal_case_transactions.rs::an_unconfirmed_way_back_of_a_case_move_is_told_and_is_no_move"]},"failBefore":"The error names only the first failure; the failed directory sync after the way back is dropped."},
-    {
-      "id": "REG-EXPORT-LINK-OWNER",
-      "title": "An exported page draws a broken picture for a PDF or a name with a space or %, and a live link for a file on the author's computer",
-      "family": "export",
-      "sources": {
-        "issues": [],
-        "commits": []
-      },
-      "platforms": [
-        "all"
-      ],
-      "layer": "core-native",
-      "status": "covered",
-      "coverage": {
-        "tests": [
-          "crates/tine-render/src/render.rs::local_target_table_static_pages",
-          "crates/tine-names/src/link/target_tests.rs::an_exported_page_gets_the_attachment_or_the_reason"
-        ],
-        "failBefore": "On the base the export asked the browser link rule, not the link owner: those rows drew a broken image or a raw link."
-      }
-    },
-    {
-      "id": "REG-FOLDER-SETTING-SPELLING",
-      "title": "A folder setting written pages/ creates pages//Fresh.md, and ./pages does not find its pages",
-      "family": "config",
-      "sources": {
-        "issues": [],
-        "commits": []
-      },
-      "platforms": [
-        "all"
-      ],
-      "layer": "core-native",
-      "status": "covered",
-      "coverage": {
-        "tests": [
-          "crates/tine-ops/tests/written_create.rs::a_folder_setting_in_any_spelling_is_the_same_folder"
-        ],
-        "failBefore": "On the base the setting's text was the folder's identity."
-      }
-    },
-    {
-      "id": "REG-WATCH-SAME-STAMP",
-      "title": "A file rewritten outside at the same size with its time restored is not seen even by a full rescan",
-      "family": "file-watch",
-      "sources": {
-        "issues": [],
-        "commits": []
-      },
-      "platforms": [
-        "all"
-      ],
-      "layer": "store-unit",
-      "status": "covered",
-      "coverage": {
-        "tests": [
-          "crates/tine-store/src/watch/rebuild.rs::a_rescan_sees_a_same_size_rewrite_with_its_time_restored"
-        ],
-        "failBefore": "On the base only size and time decided, so the rewrite stayed unseen."
-      }
-    },
-    {
-      "id": "REG-CREATE-TAKEN-TITLE",
-      "title": "Creating a page whose title:: another page has makes a second file of that name",
-      "family": "page-identity",
-      "sources": {
-        "issues": [],
-        "commits": []
-      },
-      "platforms": [
-        "all"
-      ],
-      "layer": "core-native",
-      "status": "covered",
-      "coverage": {
-        "tests": [
-          "crates/tine-pagehost/src/page_host/binding_l8_tests.rs::first_save_with_a_title_another_page_holds_names_that_page",
-          "crates/tine-store/tests/change_summary.rs::change_summary_new_file_with_a_taken_title_is_refused",
-          "src-tauri/src/owner/owner_tests/git_pull_tests.rs::a_pulled_file_with_a_taken_title_lands"
-        ],
-        "failBefore": "On the base the create checked the file name's page, never the text's title."
-      }
-    },
-    {
-      "id": "REG-FAVORITES-ONE-LIST",
-      "title": "A published site marks :favorites while the app shows the Favorites page, and a favorite added outside is overwritten by the next change",
-      "family": "favorites",
-      "sources": {
-        "issues": [],
-        "commits": []
-      },
-      "platforms": [
-        "all"
-      ],
-      "layer": "core-native",
-      "status": "covered",
-      "coverage": {
-        "tests": [
-          "crates/tine-render/tests/publication_sources.rs::a_static_site_marks_the_favorites_the_app_shows",
-          "crates/tine-graph-features/tests/favorites_config.rs::a_favorites_change_keeps_what_another_program_wrote_meanwhile"
-        ],
-        "failBefore": "On the base the site read the config list alone and the writer took a whole list."
-      }
-    }
-  ]
+{"id":"REG-TYPING-WORKER-BOOTSTRAP","title":"The typing-latency journey cannot start its counter worker when node was started with a command-line bootstrap, so the nightly reports it red","family":"test-infrastructure","sources":{"issues":[],"commits":["ec6659241"]},"platforms":["linux"],"layer":"frontend","status":"covered","coverage":{"tests":["scripts/lib/e2e-typing-budget.test.mjs","scripts/e2e-mc010-tiers.mjs"],"failBefore":"The new node test fails with ERR_INPUT_TYPE_NOT_ALLOWED."}},
+{"id":"REG-EXPORT-LINK-OWNER","title":"An exported page draws a broken picture for a PDF or a name with a space or %, and a live link for a file on the author's computer","family":"export","sources":{"issues":[],"commits":[]},"platforms":["all"],"layer":"core-native","status":"covered","coverage":{"tests":["crates/tine-render/src/render.rs::local_target_table_static_pages","crates/tine-names/src/link/target_tests.rs::an_exported_page_gets_the_attachment_or_the_reason"],"failBefore":"On the base the export asked the browser link rule, not the link owner: those rows drew a broken image or a raw link."}},
+{"id":"REG-FOLDER-SETTING-SPELLING","title":"A folder setting written pages/ creates pages//Fresh.md, and ./pages does not find its pages","family":"config","sources":{"issues":[],"commits":[]},"platforms":["all"],"layer":"core-native","status":"covered","coverage":{"tests":["crates/tine-ops/tests/written_create.rs::a_folder_setting_in_any_spelling_is_the_same_folder"],"failBefore":"On the base the setting's text was the folder's identity."}},
+{"id":"REG-WATCH-SAME-STAMP","title":"A file rewritten outside at the same size with its time restored is not seen even by a full rescan","family":"file-watch","sources":{"issues":[],"commits":[]},"platforms":["all"],"layer":"store-unit","status":"covered","coverage":{"tests":["crates/tine-store/src/watch/rebuild.rs::a_rescan_sees_a_same_size_rewrite_with_its_time_restored"],"failBefore":"On the base only size and time decided, so the rewrite stayed unseen."}},
+{"id":"REG-CREATE-TAKEN-TITLE","title":"Creating a page whose title:: another page has makes a second file of that name","family":"page-identity","sources":{"issues":[],"commits":[]},"platforms":["all"],"layer":"core-native","status":"covered","coverage":{"tests":["crates/tine-pagehost/src/page_host/binding_l8_tests.rs::first_save_with_a_title_another_page_holds_names_that_page","crates/tine-store/tests/change_summary.rs::change_summary_new_file_with_a_taken_title_is_refused","src-tauri/src/owner/owner_tests/git_pull_tests.rs::a_pulled_file_with_a_taken_title_lands"],"failBefore":"On the base the create checked the file name's page, never the text's title."}},
+{"id":"REG-FAVORITES-ONE-LIST","title":"A published site marks :favorites while the app shows the Favorites page, and a favorite added outside is overwritten by the next change","family":"favorites","sources":{"issues":[],"commits":[]},"platforms":["all"],"layer":"core-native","status":"covered","coverage":{"tests":["crates/tine-render/tests/publication_sources.rs::a_static_site_marks_the_favorites_the_app_shows","crates/tine-graph-features/tests/favorites_config.rs::a_favorites_change_keeps_what_another_program_wrote_meanwhile"],"failBefore":"On the base the site read the config list alone and the writer took a whole list."}}
+]
 }
