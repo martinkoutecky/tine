@@ -78,7 +78,7 @@ async function open(page, what, x, y, custom = 0) {
     if (what === "page-menu") ui.openPageContextMenu(x, y, doc.node(id).page, doc.loadedPage(doc.node(id).page).kind, true);
     if (what === "props") ui.openBlockProps(id, x, y);
     if (what === "page-props") ui.openPageProps(doc.node(id).page, x, y);
-    if (what === "sheet-menu") ui.setContextMenu({ x, y, kind: "sheet", ownerId: id, surface: "board", rowSource: "query", groupBy: "state", groupFields: ["state", "priority"] });
+    if (what === "sheet-menu") ui.setContextMenu({ x, y, kind: "sheet", ownerId: id, surface: "board", read: () => ({ rowSource: "query", groupBy: "state", groupFields: ["state", "priority"] }) });
   }, [what, x, y, custom]);
   await page.waitForTimeout(250);
 }

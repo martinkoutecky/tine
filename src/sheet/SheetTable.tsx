@@ -49,7 +49,8 @@ import {
 } from "./formulaEval";
 import type { FormulaValue } from "./formula";
 import { isPlainDecimalNumber } from "./typed";
-import { openActionContextMenu, openDatePicker, openFormulaEditor, openSheetContextMenu, type ContextMenuAction } from "../ui";
+import { openActionContextMenu, openDatePicker, openFormulaEditor, type ContextMenuAction } from "../ui";
+import { sheetMenuOpener } from "./SheetMenu";
 import { pushToast } from "../toasts";
 import { blockBackgroundColor } from "../blockColors";
 import type { RefGroup } from "../types";
@@ -783,17 +784,13 @@ export function SheetTable(props: {
     if (!defaultFields().has(fieldIdentity(field))) setExtraFields((cur) => [...cur, field]);
   };
 
-  const openSheetMenu = (e: MouseEvent) => {
-    if (!docNode(props.ownerId)) return;
-    e.preventDefault();
-    e.stopPropagation();
-    openSheetContextMenu(e.clientX, e.clientY, props.ownerId, "table", props.rowSource, null, {
-      schemaPage: props.schemaPage,
-      fields: formulaHintFields(),
-      formulas: formulaEntries(),
-      filter: config().filter,
-    });
-  };
+  const openSheetMenu = sheetMenuOpener(() => props.ownerId, "table", () => ({
+    rowSource: props.rowSource,
+    schemaPage: props.schemaPage,
+    fields: formulaHintFields(),
+    formulas: formulaEntries(),
+    filter: config().filter,
+  }));
   const onPointerDown = (e: PointerEvent) => {
     if (sheetGridIdFromEventTarget(e.target) !== props.ownerId || !primaryPress(e) || sheetControlAt(e)) return;
     beginCellPointerSelection(e, props.ownerId, surfaceId);
