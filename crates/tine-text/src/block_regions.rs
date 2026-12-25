@@ -937,14 +937,14 @@ impl BlockRegions {
             // A parser region can fold directives after the drawer. Only its
             // delimiters depend on whether the drawer's own entries survive.
             let mut entries = self.properties.iter().peekable();
-            for (start, end) in self.property_drawer_boundaries(raw) {
+            for (start, close) in self.property_drawer_boundaries(raw, org) {
                 while entries.next_if(|p| p.line.0 < start).is_some() {}
                 let mut drawer =
-                    std::iter::from_fn(|| entries.next_if(|p| p.line.0 < end)).peekable();
+                    std::iter::from_fn(|| entries.next_if(|p| p.line.0 < close.0)).peekable();
                 if drawer.peek().is_some() && drawer.all(|p| remove(p)) {
-                    edits.extend(
-                        [start, end].map(|at| (whole_line(raw, Range(at, at)), String::new())),
-                    );
+                    // Text after the closer's token stays.
+                    let open = whole_line(raw, Range(start, start));
+                    edits.extend([open, close].map(|r| (r, String::new())));
                 }
             }
         }
@@ -1033,7 +1033,7 @@ impl BlockRegions {
         let (at, text) = if org {
             if let Some(index) = own {
                 let close = self
-                    .insertion_close(raw, index)
+                    .insertion_close(raw, index, org)
                     .ok_or("Properties drawer has no parser-owned closer")?;
                 (close, lines.to_string())
             } else {
@@ -1089,8 +1089,9 @@ impl BlockRegions {
             (self.property_regions.iter().enumerate()).find(|(_, r)| at_head(raw, head, r.0));
         group.map_or(head, |(idx, r)| {
             let tail = (self.properties.iter()).filter(|p| p.primary && p.region == idx);
-            let drawer =
-                self.properties_drawer_at(raw, r.0) && self.insertion_close(raw, idx).is_some();
+            let drawer = self.properties_drawer_at(raw, r.0)
+                && (Self::frames(raw, &self.property_regions[idx..=idx], false).into_iter())
+                    .any(|(_, close)| close == whole_line(raw, close));
             tail.map(|p| p.line.1)
                 .max()
                 .unwrap_or(if drawer { head } else { r.1 })

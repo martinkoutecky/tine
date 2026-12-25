@@ -311,6 +311,40 @@ fn round15k_file_link_alias_lines_merge_as_header_text() {
 }
 
 #[test]
+fn a_merge_reads_a_drawer_closer_as_the_property_writer_does() {
+    let _guard = crate::integration_lock();
+    // The drawer ends at the token: joining entries go inside it and the
+    // closer line with its text stays byte for byte.
+    for closer in [":END: x", ":END:x"] {
+        valid_merge(
+            ":PROPERTIES:\n:s: v\n:END:\n* source\n",
+            &format!(":PROPERTIES:\n:t: v\n{closer}\n* target\n"),
+            true,
+            |_, proof| {
+                assert_eq!(
+                    proof.text,
+                    format!(":PROPERTIES:\n:t: v\n:s: v\n{closer}\n* target\n* source\n")
+                );
+            },
+        )
+        .unwrap();
+    }
+    // Spacing after a closer is nothing: a frame line, as the writer treats it.
+    valid_merge(
+        ":PROPERTIES:\n:s: v\n:END: \n* source\n",
+        "* target\n",
+        true,
+        |_, proof| {
+            assert_eq!(
+                proof.text,
+                ":PROPERTIES:\n:s: v\n:END:\n* target\n* source\n"
+            );
+        },
+    )
+    .unwrap();
+}
+
+#[test]
 fn round15k_native_delimiter_indentation_is_admitted() {
     let _guard = crate::integration_lock();
     for indentation in ["\u{c}", "\u{1a}"] {

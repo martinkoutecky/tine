@@ -1364,7 +1364,7 @@ describe("SheetBoard", () => {
     dispose();
   });
 
-  it.each(["drag", "keyboard"] as const)("a refused query-board %s does not report a move after refresh", async (gesture) => {
+  it.each(["drag", "keyboard"] as const)("a query-board %s writes a card whose drawer closer has text after it", async (gesture) => {
     const raw = "Row\n:PROPERTIES:\n:kept: original\n:END: trailing";
     loadBoardDoc(raw);
     setDoc({ pages: [{ ...page(["board"]), format: "org" }] });
@@ -1395,13 +1395,52 @@ describe("SheetBoard", () => {
         const key = Number(target.dataset.boardCol) < col ? "ArrowLeft" : "ArrowRight";
         expect(handleCellSelectionKey(keydown(key, { ctrlKey: true }))).toBe(true);
       }
-      expect(doc.byId.todo.raw).toBe(raw);
-      expect(saveFixture.markDirty).not.toHaveBeenCalled();
-      expect(toasts().map((toast) => toast.message)).toEqual(["Properties drawer has no parser-owned closer"]);
+      expect(doc.byId.todo.raw).toBe("Row\n:PROPERTIES:\n:kept: original\n:day: Friday\n:END: trailing");
       refresh();
       await tick();
-      expect(toasts().map((toast) => [toast.message, toast.kind, toast.count ?? 1]))
-        .toEqual([["Properties drawer has no parser-owned closer", "error", 1]]);
+      expect(toasts().map((toast) => toast.message)).toEqual(["Moved out of this query's results"]);
+    } finally { dispose(); }
+  });
+
+  it.each(["drag", "keyboard"] as const)("a refused query-board %s does not report a move after refresh", async (gesture) => {
+    // The writer adds no row under a key holding `@`; only the row that has it reads it.
+    const raw = "Row\n:PROPERTIES:\n:kept: original\n:END:";
+    loadBoardDoc(raw);
+    setDoc({ pages: [{ ...page(["board"]), format: "org" }] });
+    setDoc("byId", "doing", "raw", "Other\n:PROPERTIES:\n:a@b: Friday\n:END:");
+    let refresh!: () => void;
+    const Harness = () => {
+      const [groups, setGroups] = createSignal(queryGroups(["todo", "doing"]));
+      refresh = () => setGroups(queryGroups(["doing"]));
+      return <SheetBoard ownerId="board" rowSource="query" groupBy="prop:a@b" groups={groups()} />;
+    };
+    const { root, dispose } = mount(() => <Harness />);
+    try {
+      const card = root.querySelector<HTMLElement>('[data-block-id="todo"]')!;
+      const source = card.closest<HTMLElement>("[data-board-col]")!;
+      const target = root.querySelector('[data-block-id="doing"]')!.closest<HTMLElement>("[data-board-col]")!;
+      expect(source.dataset.boardCol).not.toBe(target.dataset.boardCol);
+      if (gesture === "drag") {
+        const elementFromPoint = document.elementFromPoint;
+        document.elementFromPoint = () => target;
+        try {
+          card.dispatchEvent(pointer("pointerdown", 0, 0));
+          window.dispatchEvent(pointer("pointermove", 12, 0));
+          window.dispatchEvent(pointer("pointerup", 12, 0));
+        } finally { document.elementFromPoint = elementFromPoint; }
+      } else {
+        const col = Number(source.dataset.boardCol);
+        setCellSel({ gridId: "board", surfaceId: "main", row: 0, col });
+        const key = Number(target.dataset.boardCol) < col ? "ArrowLeft" : "ArrowRight";
+        expect(handleCellSelectionKey(keydown(key, { ctrlKey: true }))).toBe(true);
+      }
+      expect(doc.byId.todo.raw).toBe(raw);
+      expect(saveFixture.markDirty).not.toHaveBeenCalled();
+      const refused = toasts().map((toast) => [toast.message, toast.kind]);
+      expect(refused.map(([, kind]) => kind)).toEqual(["error"]);
+      refresh();
+      await tick();
+      expect(toasts().map((toast) => [toast.message, toast.kind])).toEqual(refused);
     } finally { dispose(); }
   });
 

@@ -372,7 +372,7 @@ describe("after a write the control shows the saved value and the gesture is ove
     dispose();
   });
 
-  it.each(["text", "checkbox", "date"])("keeps the %s cell's edit state when an Org drawer refuses insertion", (type) => {
+  it.each(["text", "checkbox", "date"])("writes a %s cell into an Org drawer whose closer has text after it", (type) => {
     const raw = "Row\n:PROPERTIES:\n:kept: original\n:END: trailing";
     load({
       table: node("table", `Table\n:PROPERTIES:\n:tine.view: table\n:tine.fields: ready=${type}\n:END:`, null, ["r1"]),
@@ -381,6 +381,31 @@ describe("after a write the control shows the saved value and the gesture is ove
     const { root, dispose } = mount(() => <><Block id="table" /><DatePicker /></>);
     try {
       const target = cell(root, 0, "prop:ready");
+      if (type === "text") {
+        typeInto(root, target, "Tuesday");
+      } else if (type === "checkbox") {
+        target.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+      } else {
+        target.click();
+        document.querySelector<HTMLButtonElement>('.date-picker button[data-day="10"]')!.click();
+      }
+      const value = { text: "Tuesday", checkbox: "true", date: "\\S.*10.*" }[type];
+      expect(doc.byId.r1.raw).toMatch(new RegExp(
+        `^Row\n:PROPERTIES:\n:kept: original\n:ready: ${value}\n:END: trailing$`,
+      ));
+      expect(toasts().filter((toast) => toast.kind === "error")).toEqual([]);
+    } finally { dispose(); }
+  });
+
+  it.each(["text", "checkbox", "date"])("keeps the %s cell's edit state when the write is refused", (type) => {
+    const raw = "Row\n:PROPERTIES:\n:kept: original\n:END:";
+    load({
+      table: node("table", `Table\n:PROPERTIES:\n:tine.view: table\n:tine.fields: bad:key=${type}\n:END:`, null, ["r1"]),
+      r1: node("r1", raw, "table"),
+    }, "table", "org");
+    const { root, dispose } = mount(() => <><Block id="table" /><DatePicker /></>);
+    try {
+      const target = cell(root, 0, "prop:bad:key");
       if (type === "text") {
         typeInto(root, target, "Tuesday");
         expect(root.querySelector<HTMLInputElement>("input.sheet-prop-input")?.value).toBe("Tuesday");
@@ -395,8 +420,7 @@ describe("after a write the control shows the saved value and the gesture is ove
       }
       expect(doc.byId.r1.raw).toBe(raw);
       expect(saveFixture.markDirty).not.toHaveBeenCalled();
-      expect(toasts().filter((toast) => toast.kind === "error").map((toast) => [toast.message, toast.count ?? 1]))
-        .toEqual([["Properties drawer has no parser-owned closer", 1]]);
+      expect(toasts().filter((toast) => toast.kind === "error")).toHaveLength(1);
     } finally { dispose(); }
   });
 

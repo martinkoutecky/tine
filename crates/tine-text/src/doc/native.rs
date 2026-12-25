@@ -178,7 +178,7 @@ impl NativeDocument {
             .into_iter()
             .flatten()
             .peekable();
-        let boxes = regions.property_drawer_boundaries(observed);
+        let boxes = regions.property_drawer_boundaries(observed, org);
         let prose = document
             .pre_block
             .as_deref()
@@ -256,7 +256,7 @@ impl NativeDocument {
                 };
                 while boxes
                     .get(cursor)
-                    .is_some_and(|&(_, close)| Some(close) < at)
+                    .is_some_and(|&(_, close)| Some(close.0) < at)
                 {
                     drawer_steps += 1;
                     cursor += 1;
@@ -291,10 +291,15 @@ impl NativeDocument {
                     unterminated_end: map.end(i),
                     declaration: content.start
                         ..content.start + text[content.clone()].trim_end().len(),
+                    // A closer line is a frame unless body text follows it.
+                    frame: at.is_some_and(|at| {
+                        (boxes.get(cursor)).is_some_and(|&(_, close)| {
+                            close.0 == at && close.1 >= at + payload.len()
+                        })
+                    }),
                     range,
                     content,
                     payload,
-                    frame: false,
                     alias,
                     tags,
                     references: line_refs,
@@ -313,9 +318,8 @@ impl NativeDocument {
                 line.drawer = Some(at);
             }
         }
-        for &(open, close) in &drawers {
+        for &(open, _) in &drawers {
             lines[open].frame = true;
-            lines[close].frame = true;
         }
         Self {
             document,

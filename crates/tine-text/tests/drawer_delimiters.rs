@@ -289,12 +289,17 @@ fn the_editor_shows_and_saves_a_folded_org_drawer_as_text() {
 /// editor's dropped frame, Add's closer and the trace's layout lines.
 #[test]
 fn property_frame_lines_keep_their_answers_for_every_consumer() {
-    let bounds =
-        |raw: &str| block_regions::parse_document(raw, true).property_drawer_boundaries(raw);
+    let bounds = |raw: &str| {
+        let frames = block_regions::parse_document(raw, true).property_drawer_boundaries(raw, true);
+        (frames.into_iter())
+            .map(|(open, close)| (open, close.0))
+            .collect::<Vec<_>>()
+    };
     assert_eq!(bounds(":PROPERTIES:\n:a: A\n:END:\nbody"), [(0, 19)]);
     assert_eq!(bounds(":PROPERTIES:\r\n:a: A\r\n:END:\r\nbody"), [(0, 21)]);
     assert_eq!(bounds(" :properties:\n:a: A\n\t:End:\nbody"), [(0, 20)]);
-    assert_eq!(bounds(":PROPERTIES:\n:a: A\n:END: x\nbody"), []);
+    // The parser closes the drawer at the token; ` x` is body text.
+    assert_eq!(bounds(":PROPERTIES:\n:a: A\n:END: x\nbody"), [(0, 19)]);
     assert_eq!(bounds("body"), []);
 
     let builtin = |raw: &str| editor_text::split(raw, true, &HidePolicy::Builtin);
@@ -313,6 +318,7 @@ fn property_frame_lines_keep_their_answers_for_every_consumer() {
         (" \t\u{c}\u{1a}:end:\r\n", true),
         (":End:", true),
         ("\u{a0}:END:\n", false),
+        // Still no layout: a merge may drop layout, and ` x` is body text.
         (":END: x\n", false),
         (":LOGBOOK:\n", false),
         ("x:END:\n", false),
@@ -321,8 +327,93 @@ fn property_frame_lines_keep_their_answers_for_every_consumer() {
     }
 }
 
-/// Add inserts before the first own-region line whose trimmed text is a
-/// closer, padding kept; a closer with text after it is no insertion point.
+/// The parser ends an Org drawer at the `:END:` token; text after it on that
+/// line is body text. Add goes before the closer line, Set edits its own row,
+/// and removing the last row takes the opener and the token, never the text.
+#[test]
+fn an_org_closer_with_text_after_it_still_closes_the_drawer() {
+    let n = Some("N");
+    let mut rows = Vec::new();
+    for closer in [":END: x", ":END:x", ":end: x"] {
+        let tail = &closer[":END:".len()..];
+        let raw = format!("Head\n:PROPERTIES:\n:a: 1\n{closer}\nbody");
+        rows.push((
+            raw.clone(),
+            "b",
+            n,
+            format!("Head\n:PROPERTIES:\n:a: 1\n:b: N\n{closer}\nbody"),
+        ));
+        rows.push((
+            raw.clone(),
+            "a",
+            n,
+            format!("Head\n:PROPERTIES:\n:a: N\n{closer}\nbody"),
+        ));
+        rows.push((raw, "a", None, format!("Head\n{tail}\nbody")));
+    }
+    let rows: Vec<_> = rows
+        .iter()
+        .map(|(raw, k, v, want)| (true, raw.as_str(), *k, *v, want.as_str()))
+        .collect();
+    check_writes(&rows, true);
+    check_writes(
+        &[
+            (
+                true,
+                "Head\n:PROPERTIES:\n:a: 1\n:END: x\rbody",
+                "b",
+                n,
+                "Head\n:PROPERTIES:\n:a: 1\n:b: N\n:END: x\rbody",
+            ),
+            (
+                true,
+                "Head\n:PROPERTIES:\n:a: 1\n:END: x\rbody",
+                "a",
+                None,
+                "Head\n x\rbody",
+            ),
+            // Nothing but blank after the token: the closer line goes whole.
+            (
+                true,
+                "Head\n:PROPERTIES:\n:a: 1\n:END: \nbody",
+                "a",
+                None,
+                "Head\nbody",
+            ),
+        ],
+        false,
+    );
+}
+
+/// The page header's writer and frame reader take the same closer.
+#[test]
+fn a_page_header_closer_with_text_after_it_still_closes_the_drawer() {
+    for eol in ["\n", "\r\n"] {
+        let part = format!(":PROPERTIES:{eol}:a: A{eol}:END: x{eol}after");
+        assert_eq!(
+            page_write(true, &part, "a", Some("N")),
+            format!(":PROPERTIES:{eol}:a: N{eol}:END: x{eol}after")
+        );
+        assert_eq!(page_write(true, &part, "a", None), format!(" x{eol}after"));
+    }
+}
+
+/// An `id`-only drawer with such a closer shows as text and re-saves as is.
+#[test]
+fn an_id_drawer_with_text_after_its_closer_saves_to_the_same_bytes() {
+    for closer in [":END: x", ":END:x", ":end: x"] {
+        let lf = format!("Title\n:PROPERTIES:\n:id: A\n{closer}\nafter");
+        for raw in [lf.clone(), crlf(&lf), lf.replace("x\n", "x\r")] {
+            for policy in [HidePolicy::Builtin, HidePolicy::SheetCell] {
+                let split = editor_text::split(&raw, true, &policy);
+                let save = editor_text::set_text_with_policy(&raw, true, &split.visible, &policy);
+                assert_eq!(save.as_deref(), Ok(raw.as_str()), "{raw:?} {policy:?}");
+            }
+        }
+    }
+}
+
+/// Add inserts before the drawer's closer line, padding kept.
 #[test]
 fn org_add_finds_its_closer_through_the_owner() {
     let n = Some("N");
@@ -347,7 +438,8 @@ fn org_add_finds_its_closer_through_the_owner() {
                 "Title\n:PROPERTIES:\n:ready: false\n:END: rest\nafter",
                 "new",
                 n,
-                "ERR Properties drawer has no parser-owned closer",
+                // The parser closes the drawer at the token, so Add goes above.
+                "Title\n:PROPERTIES:\n:ready: false\n:new: N\n:END: rest\nafter",
             ),
         ],
         true,

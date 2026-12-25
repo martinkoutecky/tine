@@ -22,17 +22,23 @@ afterEach(() => {
 
 const tableMd = (key: string) => `- Table\n  tine.view:: table\n  tine.group-by:: prop:${key}\n`;
 const tableOrg = (key: string) => `* Table\n:PROPERTIES:\n:tine.view: table\n:tine.group-by: prop:${key}\n:END:\n`;
-const malformed = "Row\n:PROPERTIES:\n:kept: original\n:END: trailing\n";
+const suffixed = "Row\n:PROPERTIES:\n:kept: original\n:END: trailing\n";
+const written = (key: string) => `** Row\n:PROPERTIES:\n:kept: original\n:${key}: Friday\n:END: trailing\n`;
 
 it.each([
   {
-    format: "org", kind: "malformed drawer after an accepted row",
-    before: tableOrg("day") + "** Friday\n*** First\n*** " + malformed,
-    error: "Properties drawer has no parser-owned closer",
+    format: "org", kind: "drawer closer with text after it",
+    before: tableOrg("day") + "** Friday\n*** First\n*** " + suffixed,
+    after: tableOrg("day") + "** First\n:PROPERTIES:\n:day: Friday\n:END:\n" + written("day"),
   },
   {
-    format: "org", kind: "malformed drawer with a space-named key",
-    before: tableOrg("Due Date") + "** Friday\n*** " + malformed,
+    format: "org", kind: "drawer closer with text, space-named key",
+    before: tableOrg("Due Date") + "** Friday\n*** " + suffixed,
+    after: tableOrg("Due Date") + written("due-date"),
+  },
+  {
+    format: "org", kind: "refused row after an accepted row",
+    before: tableOrg("Due [[Date]]") + "** Friday\n*** First\n:PROPERTIES:\n:Due [[Date]]: Old\n:END:\n*** Row\n",
     error: t("sheet-cell-refused", { value: "Friday", hasValue: 1 }),
   },
   {
