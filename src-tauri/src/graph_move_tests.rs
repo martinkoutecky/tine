@@ -123,9 +123,8 @@ impl Fixture {
     /// Where the settings say the graph is.
     fn now(&self) -> PathBuf {
         let settings = self.settings();
-        let mut known = tine_owner::register::entries(&settings);
-        let known = known.find(|graph| graph.key() == self.key());
-        known.unwrap().called().into()
+        let known = tine_owner::register::whose(&settings, &[], |key| *key == self.key());
+        known.unwrap().1.called().into()
     }
 
     fn home(&self, root: &Path) -> GraphHome {
@@ -567,7 +566,7 @@ fn a_capture_started_before_the_move_lands_in_the_moved_graph() {
     let store = move_open_graph(&f.data, &f.slot(), 0, &f.shared, open).unwrap();
     let window = Arc::new(f.moved_slot(store));
     let origin = f.key();
-    let target = crate::capture_target::resolve(vec![window.clone()], origin.as_str(), || {
+    let target = crate::capture_target::resolve(&[window.clone()], origin.as_str(), || {
         panic!("the open graph is asked, not its settings")
     });
     assert!(

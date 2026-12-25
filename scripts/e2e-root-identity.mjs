@@ -1,7 +1,7 @@
 // L9-01/L9-02: moved live root -> device custody -> explicit recovery at
 // the new location, then a confirmed restore from an unchanged old-path zip.
 // Before that: opens that fail leave the window its graph. After it: the same
-// graph on another disk, where "Use them here" opens it like any switch.
+// graph on another disk, and an id that Copy link made before a rename.
 import fs from "node:fs";
 import path from "node:path";
 import net from "node:net";
@@ -33,7 +33,7 @@ const inside = path.join(old,"inside"), renamed = path.join(run,"old/renamed");
 fs.mkdirSync(path.join(inside,"logseq"),{ recursive:true });
 fs.writeFileSync(path.join(inside,"logseq/config.edn"),unsafe);
 // A second disk of this computer, where a folder's number says nothing.
-const disk = fs.mkdtempSync("/dev/shm/tine-root-identity-"), copied = path.join(disk,"notes");
+const disk = fs.mkdtempSync("/dev/shm/tine-root-identity-"), copied = path.join(disk,"diary");
 // cargo test also produces target/debug/tine without custom-protocol. Pin this
 // run's built app across crash/relaunch instead of racing that shared output.
 const app = path.join(run,"tine");
@@ -232,24 +232,37 @@ try {
   passed.push(stage);
   await crash();
 
-  stage="the graph on another disk is offered its things, and Use them here opens it in the same window";
+  stage="a graph on another disk, with another name, starts as a new one and its old backups are listed there";
   fs.cpSync(moved,copied,{ recursive:true });
   fs.renameSync(moved,path.join(run,"new/unplugged"));
+  const settings=()=>JSON.parse(fs.readFileSync(path.join(data,"tine-settings.json"),"utf8"));
+  const kept=fs.readdirSync(path.join(data,"sessions")).filter(name=>name.endsWith(".json"));
   await launch(copied);
-  await browser.$('[data-testid="root-recovery-notice"]').waitForExist({timeout:20000});
-  assert((await browser.$('[data-testid="root-recovery-notice"]').getText()).includes(moved),"the offer does not name the graph's last place");
-  await browser.execute(()=>{ window.sameWindow=true; });
-  await clickNotice("Use them here");
-  await browser.$('[data-testid="root-recovery-notice"]').waitForExist({reverse:true,timeout:20000});
-  assert(await browser.execute(()=>window.sameWindow===true),"the window was reloaded");
-  const graphs=JSON.parse(fs.readFileSync(path.join(data,"tine-settings.json"),"utf8")).graphs;
-  const here=graphs.filter(graph=>graph.place===copied);
-  assert(here.length===1 && here[0].key===moved,`the folder is not that graph: ${JSON.stringify(graphs)}`);
-  await assertAppLease(ownerFixture);
+  const here=settings().graphs.filter(graph=>graph.place===copied);
+  assert(here.length===1 && here[0].key===copied,`the copy took a known graph's name: ${JSON.stringify(here)}`);
+  assert((await invoke("list_backups")).some(row=>row.old_root===moved),"its old backups are not listed");
+  assert(kept.every(name=>fs.existsSync(path.join(data,"sessions",name))),"what is kept for the graph elsewhere was taken");
   await openPageByName(browser,"A");
   await typedIsSaved(copied," again","before move again");
-  assert(!(await browser.$$(".toast-error")).length,"the switch left an error");
-  screenshot("used-here.png"); passed.push(stage);
+  screenshot("another-disk.png"); passed.push(stage);
+  await crash();
+
+  stage="under Git with a remote, Copy link gives the graph an id that follows the next rename";
+  const shared=path.join(run,"shared/notes"), later=path.join(run,"shared/diary");
+  fs.cpSync(copied,shared,{ recursive:true, filter:from=>!from.endsWith("tine-graph-id") });
+  execFileSync("git",["init","-q",shared]);
+  execFileSync("git",["-C",shared,"remote","add","origin","git@example.org:me/notes.git"]);
+  const idFile=path.join(shared,"logseq/tine-graph-id");
+  await launch(shared);
+  const entry=()=>settings().graphs.find(graph=>graph.key===shared);
+  assert(!fs.existsSync(idFile) && entry() && !entry().id,"the opening made an id");
+  const id=await invoke("graph_link_identity",{ path:null });
+  assert(fs.readFileSync(idFile,"utf8").trim()===id && entry().id===id,"the register was not told the id");
+  await crash();
+  fs.renameSync(shared,later);
+  await launch(later);
+  assert(entry().place===later,"the rename was not followed");
+  passed.push(stage);
   fs.writeFileSync(path.join(run,"result.json"),JSON.stringify({outcome:"pass",testedCommit,passed},null,2));
   console.log(`PASS: ${passed.join("; ")}`);
 } catch(error) {

@@ -4,7 +4,7 @@ use super::*;
 /// Backups the open graph does not use, and may be offered.
 #[derive(Debug, PartialEq)]
 pub(super) struct OldBackups {
-    /// Whose they are.
+    /// The key they are kept under.
     pub(super) graph: GraphKey,
     /// The folder of their graph, which is gone; or the open graph's own.
     pub(super) called: String,
@@ -14,7 +14,7 @@ pub(super) struct OldBackups {
 
 /// On demand only. An archive's recorded root, rather than a basename guess,
 /// authorizes each old namespace, and the register that they may be offered to `graph`,
-/// in `folder` ([`register::offered`]); sealed bytes remain untouched.
+/// in `folder` ([`register::Entry::is_offered`]); sealed bytes remain untouched.
 pub(super) fn old_backup_roots(
     backups: &std::path::Path,
     settings: &serde_json::Value,
@@ -37,8 +37,11 @@ pub(super) fn old_backup_roots(
             let name = entry.file_name().into_string().ok()?;
             let key = name.strip_suffix(".zips").unwrap_or(&name);
             let (old_label, hash) = key.rsplit_once('-')?;
+            // A graph with this folder's id can have had another name.
+            let known = || register::whose(settings, &[], |of| of.backups() == key);
+            let same = || known().is_some_and(|(_, of)| of.id.is_some() && of.id == folder.id);
             (key != current
-                && labels.contains(&Some(old_label))
+                && (labels.contains(&Some(old_label)) || same())
                 && hash.len() == 32
                 && hash.bytes().all(|c| c.is_ascii_hexdigit()))
             .then(|| key.to_owned())
@@ -54,9 +57,10 @@ pub(super) fn old_backup_roots(
                 naming::Namespace::Legacy => read_manifest(&latest.path)?.root,
             };
             let folders = [folder.place.as_str(), root.as_str()];
-            let owner = register::offered(settings, folders, |key| key.backups() == name)?;
+            let owner = register::whose(settings, &folders, |key| key.backups() == name);
+            let (graph, owner) = owner.filter(|(_, owner)| owner.is_offered(folder))?;
             Some(OldBackups {
-                graph: owner.key(),
+                graph,
                 called: owner.called(),
                 deletable: owner.is_given_up(settings),
             })

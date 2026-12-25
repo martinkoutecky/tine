@@ -117,7 +117,10 @@ impl tine_owner::verbs::Binding for GraphSlot {
     fn current_page(&self) -> Result<Value, ErrorBody> {
         self.window.get().map_or_else(
             || Ok(CurrentPage::absent().payload()),
-            |window| window.current_page(),
+            |window| {
+                let id = crate::settings::identify(&self.store, &self.root_key, &self.key);
+                window.current_page(id)
+            },
         )
     }
 
@@ -173,25 +176,27 @@ impl tine_owner::serve::ServeBinding for GraphSlot {
     }
 }
 
-/// The device settings at `settings_path`, and the key that `tine serve` uses for the
-/// graph in `root`. A graph that was renamed is written down there first, as when the app
-/// opens it: until then, what it left is offered to other graphs. If that fails, the
-/// folder goes by its path.
+/// Write down where the graph `key` is for `tine serve`, before anything uses what Tine keeps
+/// for it: until then that is offered to other graphs. A graph that is where it was, or that
+/// no settings know, needs no write.
 #[cfg(desktop)]
-pub(crate) fn settle(settings_path: &Path, root: &Path) -> Result<(Value, GraphKey), String> {
-    let settings = crate::settings::read_settings_value_at(settings_path).unwrap_or_default();
-    let folder = Folder::read(root);
-    let (mut key, was) = folder.graph(&settings);
-    if let Some(was) = &was {
-        crate::root_identity::refuse_if_open_at(was, false)?;
+pub(crate) fn settle(
+    settings_path: &Path,
+    settings: &Value,
+    folder: &Folder,
+    key: &GraphKey,
+) -> Result<(), String> {
+    let known = register::whose(settings, &[], |known| known == key);
+    if known.is_none_or(|(_, graph)| graph.called() == folder.place && graph.place().is_some()) {
+        return Ok(());
     }
-    let known = register::entries(&settings).find(|graph| graph.key() == key);
-    let moved = known.is_some_and(|graph| graph.place() != Some(root));
-    let arrive = |json: &mut _| crate::settings::arrive(json, &folder, &folder);
-    if moved && crate::settings::update_settings_at(settings_path, arrive).is_err() {
-        key = folder.graph(&Value::Null).0;
-    }
-    Ok((settings, key))
+    let arrive = |json: &mut _| crate::settings::arrive(json, folder, folder);
+    crate::settings::update_settings_at(settings_path, arrive).map_err(|error| {
+        let at = settings_path.display();
+        format!(
+            "This graph's folder was renamed, and its new place cannot be written to {at}: {error}"
+        )
+    })
 }
 
 #[cfg(desktop)]
@@ -202,7 +207,12 @@ pub(crate) fn serve_graph(graph: &Path) -> Result<(), tine_owner::serve::ServeFa
         let app_data = crate::app_identity::current_app_data_dir()
             .ok_or("no app data directory for crash drafts")?;
         let settings_path = crate::settings::settings_path_in(&app_data);
-        let (settings, key) = settle(&settings_path, root)?;
+        let settings = crate::settings::read_settings_value_at(&settings_path).unwrap_or_default();
+        let folder = Folder::read(root);
+        let (key, was) = folder.graph(&settings);
+        was.map_or(Ok(()), |was| {
+            crate::root_identity::refuse_if_open_at(&was, false)
+        })?;
         let approved = crate::settings::approved_external_assets_in(&settings, &key);
         let (store, _, _) = tine_store::Store::open(
             root,
@@ -213,6 +223,7 @@ pub(crate) fn serve_graph(graph: &Path) -> Result<(), tine_owner::serve::ServeFa
             },
         )
         .map_err(|error| crate::graph::open_error_text(error, true))?;
+        settle(&settings_path, &settings, &folder, &key)?;
         let slot = Arc::new(GraphSlot::of(store, root.to_owned(), key));
         let host = crate::graph::launch_host(&slot.store, &app_data, &slot.key, drafts, |_| {})?;
         *slot.host.write().unwrap() = crate::state::PageHostSlot::Running(host);

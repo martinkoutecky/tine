@@ -56,7 +56,6 @@ fn m4_c5_native_moved_graph_surfaces_every_old_namespace_vehicle() {
             vec![Orphan {
                 id: id.clone(),
                 old_root: place,
-                same_graph: false
             }]
         );
         // Relaunch alone keeps every old vehicle and reports the same orphan

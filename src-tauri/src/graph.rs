@@ -253,8 +253,7 @@ pub(crate) struct GraphAccessInspection {
     external_assets_path: Option<String>,
     display_external_assets_path: Option<String>,
     approved: bool,
-    /// `previous` names this same graph: the root both spellings resolve to, unless
-    /// the folder open there is another graph by now.
+    /// `previous` names this same graph: the root both spellings resolve to.
     same_graph: bool,
 }
 
@@ -273,15 +272,11 @@ pub(crate) fn inspect_graph_access(
         .ok_or_else(|| "no graph path provided (set TINE_GRAPH or pass a path)".to_string())?;
     let root = canonical_graph_root(&root)?;
     let inspection = Store::inspect(&root).map_err(|error| open_error_text(error, false))?;
-    let read = crate::settings::read_register(&app);
-    let settings = read.as_ref().cloned().unwrap_or_default();
+    let settings = read_settings_value(&app).unwrap_or_default();
     let (key, _) = Folder::read(&root).graph(&settings);
     let approved = inspection.external_assets.is_none()
         || approved_external_assets_in(&settings, &key)
             .is_some_and(|path| inspection.approves_external_assets(&path).unwrap_or(false));
-    let open = app.state::<AppState>().graphs.read().unwrap().entries();
-    let another = |slot: &GraphSlot| read.is_ok() && slot.root_key == root && slot.key != key;
-    let another = open.iter().any(|(_, slot)| another(slot));
     Ok(GraphAccessInspection {
         wsl_rootfs: cfg!(target_os = "windows")
             && tine_base::graph_paths::is_windows_wsl_rootfs(&root.to_string_lossy()),
@@ -295,8 +290,7 @@ pub(crate) fn inspect_graph_access(
             .external_assets
             .map(|path| path.display().to_string()),
         approved,
-        same_graph: !another
-            && previous.is_some_and(|p| canonical_graph_root(&p).is_ok_and(|p| p == root)),
+        same_graph: previous.is_some_and(|p| canonical_graph_root(&p).is_ok_and(|p| p == root)),
     })
 }
 
@@ -620,13 +614,11 @@ pub(crate) fn load_graph_locked(
             let _ = remember_graph(app, &Folder::read(&slot.root_key));
         },
     )?;
-    // The folder that this window has can be another graph by now ("Use them here").
-    let own = state.graphs.read().unwrap().slot(window_label);
-    let own = own.filter(|own| own.shares(&root_key, &key));
-    let another = |own: &Arc<GraphSlot>| read.is_ok() && own.key != key;
-    if let Some(result) = routed.filter(|_| !own.as_ref().is_some_and(another)) {
+    if let Some(result) = routed {
         return Ok(result);
     }
+    let own = state.graphs.read().unwrap().slot(window_label);
+    let own = own.filter(|own| own.shares(&root_key, &key));
     // This window's own graph, when it shares files or unsaved texts with the new one,
     // is held first (F6), and goes on once the window binds to it after a failed open. A graph that overlaps this root
     // and is still saving its pages closes first; the window hears that it waits
@@ -686,25 +678,14 @@ pub(crate) fn load_graph_locked(
             // The owner lock before the host (CLI PROTOCOL §3.2); a
             // command-line owner yields first (§4).
             let mut failure = None;
-            // The same folder as another graph: its lock stays this window's.
-            let same = own.as_ref().filter(|own| own.root_key == slot.root_key);
-            let leased = same.is_some_and(|own| own.owner.lock().unwrap().is_some());
-            let claimed = match leased {
-                true => None,
-                false => claim_owner(app, window_label, &slot.root_key, &slot.key, &mut failure)?,
-            };
+            let claimed = claim_owner(app, window_label, &slot.root_key, &slot.key, &mut failure)?;
             *slot.owner_failure.get_mut().unwrap() = failure;
-            if let Some(Err(error)) = read.is_ok().then(|| folder.identify(&slot.store)) {
-                crate::debug::diag_private("graph-id-not-written", error);
-            }
             // On failure the dropped slot closes the Store, and the dropped
             // claim releases the lock.
-            let drafts = tine_owner::lease::draft_ownership(leased || claimed.is_some());
+            let drafts = tine_owner::lease::draft_ownership(claimed.is_some());
             let host = start_host(app, window_label, &slot.store, &slot.key, drafts)?;
             *slot.host.get_mut().unwrap() = PageHostSlot::Running(host);
-            let lease = same.and_then(|own| own.owner.lock().unwrap().take());
-            let claimed = claimed.map(Owner::Claimed);
-            (slot, meta, lease.map(Owner::Adopted).or(claimed))
+            (slot, meta, claimed.map(Owner::Claimed))
         }
     };
     let slot = Arc::new(slot);
@@ -748,13 +729,16 @@ pub(crate) fn load_graph_locked(
         app.clone(),
         window_label.to_string(),
         slot.binding_generation,
-        Arc::downgrade(&slot.store),
     ));
     crate::owner_protection::start_retry(app, &slot);
     crate::watcher::start_slot_events(app.clone(), window_label.to_string(), &slot);
     backup_async(app.clone(), slot.clone());
     crate::seen::bound(app, &slot);
     crate::git_settings::bound(app, &slot);
+    // The one write below records the id as well.
+    if let Some(Err(error)) = read.is_ok().then(|| folder.identify(&slot.store)) {
+        crate::debug::diag_private("graph-id-not-written", error);
+    }
     // The graph is bound above; a settings write that fails (disk full, EIO)
     // must not return early, or `open_graph_window` skips its cleanup and the
     // graph stays owned by a window that never existed (master graph.rs:629).

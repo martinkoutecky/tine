@@ -3,7 +3,7 @@ pub mod tine_engine::io_error
 pub fn tine_engine::io_error::commit_retry(tine_engine::transaction::TxOutcome) -> std::io::error::Result<bool>
 pub fn tine_engine::io_error::tx_error(tine_engine::transaction::TxOutcome) -> std::io::error::Result<alloc::vec::Vec<tine_engine::transaction::StepResult>>
 pub mod tine_engine::link_identity
-pub fn tine_engine::link_identity::ensure_link_identity(&tine_store::store::Store) -> core::result::Result<alloc::string::String, alloc::string::String>
+pub fn tine_engine::link_identity::ensure_link_identity(&tine_store::store::Store, impl core::ops::function::FnOnce()) -> core::result::Result<alloc::string::String, alloc::string::String>
 pub fn tine_engine::link_identity::new_link_identity() -> (tine_store::store::Area, alloc::string::String, alloc::vec::Vec<u8>)
 pub mod tine_engine::transaction
 pub use tine_engine::transaction::Guarantee -> tine_store::page_save::Guarantee

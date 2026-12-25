@@ -69,10 +69,10 @@ pub(crate) async fn restore_backup(
 /// and the session of the host relaunched after it, on success and on a
 /// partial failure alike (None with no host). The window rebinds to that
 /// session either way.
-#[derive(Debug, Default, PartialEq, serde::Serialize)]
+#[derive(Debug, PartialEq, serde::Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub(crate) struct RestoreReply {
-    pub(crate) error: Option<String>,
+    error: Option<String>,
     #[cfg_attr(test, ts(type = "{ session: number; nextId: number } | null"))]
     reloaded: Option<tine_pagehost::Reloaded>,
 }

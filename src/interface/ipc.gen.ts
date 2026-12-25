@@ -489,8 +489,7 @@ portable: boolean,
 packaged_by: string | null, };
 export type GraphAccessInspection = { graph_root: string, display_graph_root: string, wsl_rootfs: boolean, external_assets_path: string | null, display_external_assets_path: string | null, approved: boolean, 
 /**
- * `previous` names this same graph: the root both spellings resolve to, unless
- * the folder open there is another graph by now.
+ * `previous` names this same graph: the root both spellings resolve to.
  */
 same_graph: boolean, };
 export type GraphAnswersChange = { 
@@ -1158,11 +1157,7 @@ export type Orphan = { id: string,
 /**
  * The folder that is gone; or the open graph's own, for texts kept under its name.
  */
-old_root: string, 
-/**
- * It has the open graph's id: that graph itself, before its folder moved.
- */
-same_graph: boolean, };
+old_root: string, };
 export type OwedPage = { key: string, version: number, };
 export type OwnChoice = { edits: Array<AliasEdit>, effect: Effect, };
 export type OwnRefusal = { "kind": "plan", reason: RenameBlocked, } | { "kind": "aliasLine", page: string, path: string, } | { "kind": "other" };
@@ -1986,8 +1981,8 @@ export type ShareIntakeItem = { id: string, ordinal: number | null, state: Share
 export type ShareIntakeState = "fresh" | "pending" | "written";
 export type ShareRecovery = { 
 /**
- * The bound graph (its root) the item is ingested into; another graph
- * never receives or acknowledges it.
+ * The key of the graph the item is ingested into; another graph never
+ * receives or acknowledges it. A listing states the key an open graph has now.
  */
 graph: string, 
 /**
@@ -2877,7 +2872,7 @@ export async function invokeNativeShowKeyboard(): Promise<void> {
 }
 
 export const COMMAND_POLICY = {
-  ordered: new Set(["approve_external_assets", "capture_import_asset", "capture_save_asset", "change_favorites", "clear_diagnostics", "create_graph", "create_written_page", "diagnostic_session_active", "dismiss_defender_hint", "empty_asset_trash", "forget_known_graph", "import_asset", "import_native_capture", "install_plugin", "page_close", "page_discard", "page_move", "page_open", "page_submit", "recover_orphan_drafts", "resolve_sync_conflict", "rollback_pdf_area_image", "save_asset", "save_pdf_area_image", "save_workspaces", "set_app_bool", "set_app_string", "set_backup_keep", "set_capture_enter_files", "set_default_home", "set_default_journal_template", "set_doc_mode_enter_for_new_block", "set_enable_tooltip", "set_guide_announced", "set_journal_title_format", "set_logical_outdenting", "set_plugin_enabled", "set_preferred_format", "set_preferred_workflow", "set_show_brackets", "set_smooth_scroll", "set_start_of_week", "set_timetracking_enabled", "set_ui_locale", "set_watch_mode", "store_plugin_registry_cache", "trash_journal_file", "trash_sync_conflict", "uninstall_plugin"]) as ReadonlySet<string>,
+  ordered: new Set(["approve_external_assets", "capture_import_asset", "capture_save_asset", "change_favorites", "clear_diagnostics", "create_graph", "create_written_page", "diagnostic_session_active", "dismiss_defender_hint", "empty_asset_trash", "forget_known_graph", "import_asset", "import_native_capture", "install_plugin", "page_close", "page_discard", "page_move", "page_open", "page_submit", "resolve_sync_conflict", "rollback_pdf_area_image", "save_asset", "save_pdf_area_image", "save_workspaces", "set_app_bool", "set_app_string", "set_backup_keep", "set_capture_enter_files", "set_default_home", "set_default_journal_template", "set_doc_mode_enter_for_new_block", "set_enable_tooltip", "set_guide_announced", "set_journal_title_format", "set_logical_outdenting", "set_plugin_enabled", "set_preferred_format", "set_preferred_workflow", "set_show_brackets", "set_smooth_scroll", "set_start_of_week", "set_timetracking_enabled", "set_ui_locale", "set_watch_mode", "store_plugin_registry_cache", "trash_journal_file", "trash_sync_conflict", "uninstall_plugin"]) as ReadonlySet<string>,
   refreshRead: new Set(["block_referrers", "get_backlink_filter_context", "get_backlinks", "get_unlinked_refs", "journal_content_days", "journal_feed_page", "list_template_names", "list_templates", "page_backlink_counts", "page_icons", "page_modified", "preview_block", "query_parse", "query_registry", "query_run", "resolve_blocks", "run_graph_search"]) as ReadonlySet<string>,
   diagnostic: new Set(["clear_diagnostics", "debug_info", "debug_log", "diagnostic_frontend_event", "diagnostic_ipc_event", "diagnostic_report", "diagnostic_session_active", "diagnostic_timing_event", "diagnostic_workspace_open", "save_diagnostic_report"]) as ReadonlySet<string>,
   timed: new Set(["get_backlinks", "get_page", "get_page_by_path", "journal_feed_page", "page_inventory", "search"]) as ReadonlySet<string>,

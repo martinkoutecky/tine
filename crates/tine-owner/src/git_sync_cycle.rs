@@ -93,19 +93,19 @@ pub(crate) fn on_worker(
     } else {
         cycle(slot, credentials, git)
     };
+    if id() != known {
+        slot.identified();
+    }
     // The graph's id is made only once this device has what the others pushed, and
     // pushed at once: two that each committed one would have to be merged by hand.
     // A folder that takes no file stays without one.
     if !background
         && done.class == Class::Ok
         && id() == Ok(None)
-        && ensure_link_identity(slot.store()).is_ok()
+        && ensure_link_identity(slot.store(), || slot.identified()).is_ok()
         && commit_now(slot.root_key(), MESSAGE, git).is_ok()
     {
         done = cycle(slot, credentials, git);
-    }
-    if id() != known {
-        slot.identified();
     }
     // Transport reports the conversion refusal in words, pull as a code.
     let line_endings = (done.code == "conversion" || done.message.contains("conversion"))

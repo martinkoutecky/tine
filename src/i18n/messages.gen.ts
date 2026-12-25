@@ -2614,9 +2614,7 @@ export interface MessageArgs {
   "root-recovery-notice": { "location": string | number };
   "root-recovery-owner-held": {};
   "root-recovery-recover": {};
-  "root-recovery-same-graph": { "location": string | number };
   "root-recovery-unavailable": {};
-  "root-recovery-use-here": {};
   "router-close-pinned-tab": { "title": string | number };
   "row-chrome-collapse-all-descendants": {};
   "row-chrome-expand-all-descendants": {};

@@ -687,7 +687,7 @@ tine_interface::commands! {
         root_identity::orphan_drafts => _,
         owner_protection::owner_protection_status => _,
         owner_protection::retry_owner_protection => _,
-        #[ordered] root_identity::recover_orphan_drafts => _,
+        root_identity::recover_orphan_drafts => _,
         backup::old_locations::delete_old_backups => _,
         graph_verification::create_graph_verification => _,
         graph_verification::cancel_graph_verification => _,

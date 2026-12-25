@@ -321,7 +321,9 @@ fn only_what_nobody_finds_is_abandoned() {
     let (origin, stored) = (key.as_str().to_owned(), key.backups());
     let asked = |settings: &Value| {
         let folders = ["/another/graph", origin.as_str()];
-        offered(settings, folders, |key| key.backups() == stored).map(|entry| entry.called())
+        let (_, owner) = whose(settings, &folders, |key| key.backups() == stored)?;
+        let here = Folder::read(Path::new(folders[0]));
+        owner.is_offered(&here).then(|| owner.called())
     };
     assert_eq!(asked(&disk.settings), None);
     disk.rename("notes", "moved");
@@ -390,10 +392,50 @@ fn a_graph_whose_place_was_taken_is_not_gone() {
     assert_eq!((lost.key(), lost.place()), (key.clone(), None));
     assert!(!lost.is_gone());
     for here in ["notes", "third"] {
-        let here = disk.at(here).display().to_string();
-        assert!(offered(&disk.settings, [&here; 2], |of| *of == key).is_none());
+        assert!(!is_offered(
+            &disk.settings,
+            &Folder::read(&disk.at(here)),
+            &key
+        ));
     }
     assert_eq!(disk.open("diary"), "notes");
+}
+
+fn is_offered(settings: &Value, here: &Folder, key: &GraphKey) -> bool {
+    whose(settings, &[&here.place], |of| of == key).is_some_and(|(_, of)| of.is_offered(here))
+}
+
+/// Android and network drives give no folder numbers. What is known about a graph stays
+/// when another one is put in its folder, and only a graph with its id is offered its things.
+#[test]
+fn a_graph_displaced_where_folders_have_no_numbers_keeps_its_id() {
+    let mut disk = Disk::new();
+    let read = |disk: &Disk, path: &str| {
+        let mut folder = Folder::read(&disk.at(path));
+        folder.number = (None, None);
+        folder
+    };
+    disk.graph("docs/notes", Some(ID));
+    disk.graph("b/notes", Some(OTHER));
+    disk.graph("third", Some(THIRD));
+    let mut keys = vec![];
+    for path in ["docs/notes", "b/notes", "third"] {
+        let folder = read(&disk, path);
+        let key = folder.graph(&disk.settings).0;
+        arrive(&mut disk.settings, &key, &folder);
+        keys.push(key);
+    }
+    disk.rename("docs/notes", "docs/diary");
+    // Tine moves B to where A was.
+    disk.rename("b/notes", "docs/notes");
+    let moved = read(&disk, "docs/notes");
+    arrive(&mut disk.settings, &keys[1], &moved);
+    assert_eq!(moved.graph(&disk.settings).0, keys[1]);
+    let back = read(&disk, "docs/diary");
+    assert_ne!(back.graph(&disk.settings).0, keys[0], "nothing is attached");
+    assert!(is_offered(&disk.settings, &back, &keys[0]));
+    assert!(!is_offered(&disk.settings, &moved, &keys[0]));
+    assert!(!is_offered(&disk.settings, &read(&disk, "third"), &keys[0]));
 }
 
 /// A folder number of one disk is no evidence on another.
@@ -450,4 +492,26 @@ fn a_graph_under_git_with_a_remote_gets_no_id_at_its_opening() {
     disk.graph("broken", None);
     fs::write(disk.at("broken/.git"), "gitdir: /nowhere\n").unwrap();
     assert_eq!(id("broken"), (true, false));
+}
+
+/// A name is that of the graph with this key, or else of the graph in that folder now.
+#[test]
+fn a_name_belongs_to_one_graph() {
+    let mut disk = Disk::new();
+    for (path, id) in [("a", ID), ("b", OTHER)] {
+        disk.graph(path, Some(id));
+        disk.open(path);
+    }
+    disk.rename("a", "c");
+    disk.open("c");
+    disk.settings["known_graphs"] = json!([{ "path": disk.at("c") }, { "path": disk.at("b") }]);
+    let of = |path: &str| {
+        let path = disk.at(path).display().to_string();
+        whose(&disk.settings, &[], |key| key.as_str() == path)
+            .map(|(under, graph)| (under.0 == path, graph.key))
+    };
+    let a = Some((true, disk.at("a").display().to_string()));
+    assert_eq!((of("a"), of("c")), (a.clone(), a));
+    assert_eq!(of("b"), Some((true, disk.at("b").display().to_string())));
+    assert_eq!(of("d"), None, "no graph this device knows");
 }

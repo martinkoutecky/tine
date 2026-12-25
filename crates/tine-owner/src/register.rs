@@ -102,11 +102,20 @@ impl Entry {
 
     /// Whether the disk says that its folder is not at its place any more. No other
     /// error says so, and neither does an unknown place. A link there leads elsewhere.
-    pub fn is_gone(&self) -> bool {
+    fn is_gone(&self) -> bool {
         let place = Path::new(&self.place);
         match std::fs::metadata(place) {
             Err(error) => self.place().is_some() && error.kind() == std::io::ErrorKind::NotFound,
             Ok(_) => Store::canonical_root(place).is_ok_and(|real| real != place),
+        }
+    }
+
+    /// Whether what is kept for it may be offered in the folder `at`: its own, or any once
+    /// its own is gone. While nobody knows where it is, only one with its id.
+    pub fn is_offered(&self, at: &Folder) -> bool {
+        match self.place() {
+            Some(place) => place == Path::new(&at.place) || self.is_gone(),
+            None => self.id.is_some() && self.id == at.id,
         }
     }
 
@@ -157,12 +166,13 @@ impl Folder {
 
     /// Give the graph here, open in `store`, an id if it has none. Not under Git with a
     /// remote, or when Git cannot say: there a sync makes it, or Copy link, since two
-    /// devices that each committed one would have to be merged by hand.
+    /// devices that each committed one would have to be merged by hand. The opening writes
+    /// what it finds here down next.
     pub fn identify(&self, store: &Store) -> Result<(), String> {
         let repo = crate::git_open::discover(Path::new(&self.place));
         let alone = repo.and_then(|repo| Ok(repo.remotes()?.is_empty()));
         let alone = alone.unwrap_or_else(|error| error.code() == git2::ErrorCode::NotFound);
-        let made = (self.id.is_none() && alone).then(|| ensure_link_identity(store));
+        let made = (self.id.is_none() && alone).then(|| ensure_link_identity(store, || {}));
         made.transpose().map(drop)
     }
 
@@ -213,8 +223,8 @@ fn written(settings: &Value) -> impl Iterator<Item = Entry> + '_ {
 }
 
 /// The graph `key` is in this folder, and no other graph is. Answers the place it
-/// left. A part of the one settings write of an open, a move, or the user's word
-/// that the new graph here is the known graph `key`.
+/// left. A part of the one settings write of an open or a move. A graph that was here before
+/// keeps its id: nobody knows where it is.
 pub fn arrive(settings: &mut Value, key: &GraphKey, at: &Folder) -> Option<String> {
     let new = written(settings).all(|entry| entry.key != key.0);
     if settings["graphs"].is_null() {
@@ -233,32 +243,28 @@ pub fn arrive(settings: &mut Value, key: &GraphKey, at: &Folder) -> Option<Strin
             entry.id = at.id.clone().or(entry.id);
         } else if entry.place == at.place {
             entry.place.clear();
-            // The new graph was this one all along, and is not offered to it.
-            entry.id.take_if(|_| entry.folder == at.number.1);
         }
         *written = json!(entry);
     }
     Some(left).filter(|left| *left != at.place)
 }
 
-/// Every graph these device settings know. After those with an entry come the keys
-/// that the known graphs would have with none.
-pub fn entries(settings: &Value) -> impl Iterator<Item = Entry> + '_ {
-    written(settings).chain(known(settings).map(Entry::new))
-}
-
-/// Whose a store is that the graph in the folder `here` does not use: the graph whose key
-/// `names` it; with no entry, whoever is in the folder that named it (one known, `here`,
-/// or `from`, which the store itself states). `None`: it is not to be offered `here`,
-/// because that graph may be alive elsewhere, or nobody can say which one it was.
-pub fn offered(
+/// Whose a thing is that is kept under a name; `names` says whether a key makes that name.
+/// It is the graph with that key; else the graph now in the folder of that name, a known one
+/// or one of `folders`. With it, the key that made the name.
+pub fn whose(
     settings: &Value,
-    [here, from]: [&str; 2],
+    folders: &[&str],
     names: impl Fn(&GraphKey) -> bool,
-) -> Option<Entry> {
-    let mut all = entries(settings).chain([here, from].map(Entry::new));
-    let owner = all.find(|entry| names(&entry.key()))?;
-    (owner.place == here || owner.is_gone()).then_some(owner)
+) -> Option<(GraphKey, Entry)> {
+    let keys = written(settings).map(|entry| entry.key);
+    let paths = known(settings).chain(folders.iter().copied());
+    let mut all = keys.chain(paths.map(str::to_owned)).map(GraphKey);
+    let under = all.find(|key| names(key))?;
+    let found = written(settings).find(|entry| entry.key == under.0);
+    let found = found.or_else(|| written(settings).find(|entry| entry.place == under.0));
+    let graph = found.unwrap_or_else(|| Entry::new(&under.0));
+    Some((under, graph))
 }
 
 #[cfg(test)]

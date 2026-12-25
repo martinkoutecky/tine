@@ -1118,18 +1118,6 @@ describe("default journal template graph bind", () => {
     const { graphMeta } = await import("./graphSession");
     expect(graphMeta()?.root).toBe(META.root);
   });
-  it("switches in the same folder when Rust says that it is another graph by now", async () => {
-    const harness = await loadHarness(null);
-    await harness.loadGraphPath(META.root);
-    const { restoreSession, flushSession } = await import("./navigation/router");
-    vi.mocked(restoreSession).mockClear();
-    vi.mocked(flushSession).mockClear();
-    harness.api.inspectGraphAccess.mockResolvedValueOnce({ graph_root: META.root, external_assets_path: null, approved: true, same_graph: false });
-    await expect(harness.loadGraphPath(META.root, { transitionHeld: true })).resolves.toMatchObject({ kind: "loaded" });
-    expect(flushSession).toHaveBeenCalledOnce();
-    expect(harness.resetTabsToJournals).toHaveBeenCalledOnce();
-    expect(restoreSession).toHaveBeenCalledOnce(); // that graph's own tabs
-  });
   it("MX: does not switch while a rename holds the input freeze", async () => {
     const harness = await loadHarness(null);
     await harness.loadGraphPath(META.root);

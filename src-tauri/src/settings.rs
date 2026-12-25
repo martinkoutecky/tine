@@ -331,18 +331,22 @@ fn remember_external_assets_approval_json(
 /// `json` itself says which graph that is, never a key read from settings before.
 pub(crate) fn arrive(json: &mut serde_json::Value, from: &Folder, folder: &Folder) {
     let (key, _) = from.graph(json);
-    arrive_as(json, &key, folder);
-}
-
-/// [`arrive`], on the user's word that it is the known graph `key`.
-pub(crate) fn arrive_as(json: &mut serde_json::Value, key: &GraphKey, folder: &Folder) {
-    if let Some(left) = register::arrive(json, key, folder) {
+    if let Some(left) = register::arrive(json, &key, folder) {
         forget_graph_json(json, &left);
     }
     remember_graph_json(json, &folder.place);
 }
 
-/// The open graph `key` got its id: its entry learns it now, so that a folder
+/// The id of the graph `key`, open in `store`; made, and written down, if it has none.
+pub(crate) fn identify(
+    store: &tine_store::Store,
+    root: &std::path::Path,
+    key: &GraphKey,
+) -> Result<String, String> {
+    tine_engine::link_identity::ensure_link_identity(store, || identified(root, key))
+}
+
+/// The graph `key` got its id: its entry learns it now, so that a folder
 /// renamed before the next open is still known.
 pub(crate) fn identified(root: &std::path::Path, key: &GraphKey) {
     let written = APP_DATA.get().map(|data| identified_at(data, root, key));

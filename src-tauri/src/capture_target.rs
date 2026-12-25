@@ -12,8 +12,8 @@
 //! The caller is still a live bound window (`slot_for_context` in the command).
 //! Resolution, cheapest first: the graph of that key among those that are open (this
 //! window's first), by the key each was opened with, so that its settings are not
-//! needed; otherwise the known graph of that key, where the settings say it is, opened
-//! for this one write and closed again. A key is a name, never a path to look at.
+//! needed; otherwise the graph that the register says a thing under that name is of
+//! ([`register::whose`]), opened for this one write and closed again.
 //!
 //! Refusal: a key that is no known graph on this device. Threat scenario
 //! (in scope, AGENTS.md storage trust boundary): plugins or web content running
@@ -26,6 +26,7 @@
 //! target graph, O(page directory listing), with its parse worker closed after
 //! the write.
 
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use tine_owner::register::{self, Folder};
@@ -73,34 +74,47 @@ pub(crate) fn pick(
     let bound = state.graphs.read().unwrap().entries();
     let mut open = vec![window_slot];
     open.extend(bound.into_iter().map(|(_, slot)| slot));
-    resolve(open, &key, || crate::settings::read_register(app))
+    resolve(&open, &key, || crate::settings::read_register(app))
 }
 
-/// The graph `key`: one of the `open` ones, or else where the device `settings` say it
-/// is, which are read only then.
-pub(crate) fn resolve(
-    mut open: Vec<Arc<GraphSlot>>,
+/// The folder of the graph that a thing kept under the name `key` belongs to, and that
+/// graph if it is one of the `open` ones: by the key it was opened with, or else by what the
+/// device `settings` say, which are read only then.
+pub(crate) fn whose(
+    open: &[Arc<GraphSlot>],
     key: &str,
-    settings: impl FnOnce() -> Result<serde_json::Value, String>,
-) -> Result<CaptureTarget, String> {
-    if let Some(at) = open.iter().position(|slot| slot.key.as_str() == key) {
-        return Ok(CaptureTarget::Bound(open.swap_remove(at)));
+    settings: impl Fn() -> Result<serde_json::Value, String>,
+) -> Result<(PathBuf, Option<Arc<GraphSlot>>), String> {
+    if let Some(slot) = open.iter().find(|slot| slot.key.as_str() == key) {
+        return Ok((slot.root_key.clone(), Some(slot.clone())));
     }
     let settings = settings()?;
-    let known = register::entries(&settings).find(|graph| graph.key().as_str() == key);
-    let known = known.filter(|graph| !graph.is_given_up(&settings));
-    let root = known.as_ref().and_then(|graph| graph.place());
+    // Another graph can be in its folder by now.
+    let is_there = |at: &Path| Folder::read(at).graph(&settings).0;
+    let known = register::whose(&settings, &[], |known| known.as_str() == key)
+        .map(|(_, graph)| graph)
+        .filter(|graph| !graph.is_given_up(&settings))
+        .filter(|graph| graph.place().map(is_there) == Some(graph.key()));
     // Scenario: plugin/web content naming an arbitrary directory (module doc).
-    let refused = || format!("capture target {key} is not a known graph");
-    let root = crate::state::canonical_graph_root(&root.ok_or_else(refused)?.to_string_lossy())?;
-    let (graph, _) = Folder::read(&root).graph(&settings);
-    if graph.as_str() != key {
-        return Err(refused());
-    }
+    let known = known.ok_or_else(|| format!("capture target {key} is not a known graph"))?;
+    let root = crate::state::canonical_graph_root(&known.called())?;
     // Opened under another key, while the settings could not be read.
-    if let Some(at) = open.iter().position(|slot| slot.root_key == root) {
-        return Ok(CaptureTarget::Bound(open.swap_remove(at)));
+    let slot = open.iter().find(|slot| slot.root_key == root).cloned();
+    Ok((root, slot))
+}
+
+/// [`whose`], open for one write.
+pub(crate) fn resolve(
+    open: &[Arc<GraphSlot>],
+    key: &str,
+    settings: impl Fn() -> Result<serde_json::Value, String>,
+) -> Result<CaptureTarget, String> {
+    let (root, slot) = whose(open, key, &settings)?;
+    if let Some(slot) = slot {
+        return Ok(CaptureTarget::Bound(slot));
     }
+    let settings = settings()?;
+    let (graph, _) = Folder::read(&root).graph(&settings);
     let (store, _, _) = Store::open(
         &root,
         OpenOptions {
@@ -119,7 +133,6 @@ pub(crate) fn resolve(
 mod tests {
     use super::*;
     use std::fs;
-    use std::path::{Path, PathBuf};
 
     fn graph(dir: &Path, name: &str) -> PathBuf {
         let root = dir.join(name);
@@ -162,7 +175,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let (started, current) = (graph(dir.path(), "A"), graph(dir.path(), "B"));
         let settings = known(&[&started, &current]);
-        let target = resolve(vec![slot(&current)], &key(&started), || Ok(settings)).unwrap();
+        let target = resolve(&[slot(&current)], &key(&started), || Ok(settings.clone())).unwrap();
         assert!(matches!(target, CaptureTarget::Opened(_)));
         let stored = write(&target, "memo.m4a");
         drop(target);
@@ -196,9 +209,27 @@ mod tests {
             vec![own.clone(), at_a.clone()],
             vec![slot(&other), at_a, own.clone()],
         ] {
-            let target = resolve(open, &key(&old), || panic!("no settings are needed"));
+            let target = resolve(&open, &key(&old), || panic!("no settings are needed"));
             assert!(matches!(&target, Ok(CaptureTarget::Bound(s)) if Arc::ptr_eq(s, &own)));
         }
+    }
+
+    /// Opened while the settings could not be read, a moved graph went by its path. What
+    /// was started then is that graph's, and no other's.
+    #[test]
+    fn a_capture_started_under_the_path_of_a_moved_graph_lands_in_that_graph() {
+        let dir = tempfile::tempdir().unwrap();
+        let (old, now, other) = (
+            graph(dir.path(), "A"),
+            graph(dir.path(), "moved"),
+            graph(dir.path(), "B"),
+        );
+        let mut settings = known(&[&old, &other]);
+        crate::settings::arrive(&mut settings, &Folder::read(&old), &Folder::read(&now));
+        let target = resolve(&[slot(&other)], &key(&now), || Ok(settings.clone())).unwrap();
+        assert!(matches!(target, CaptureTarget::Opened(_)));
+        let stored = write(&target, "memo.m4a");
+        assert!(now.join("assets").join(stored).exists());
     }
 
     /// The key of no open graph is never used as a path, not even that of a real folder.
@@ -207,7 +238,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let (current, stranger) = (graph(dir.path(), "B"), graph(dir.path(), "elsewhere"));
         for settings in [Ok(known(&[&current])), Err("cannot be read".to_owned())] {
-            let refused = resolve(vec![slot(&current)], &key(&stranger), || settings);
+            let refused = resolve(&[slot(&current)], &key(&stranger), || settings.clone());
             assert!(matches!(refused, Err(message)
                 if message.contains("not a known graph") || message == "cannot be read"));
         }

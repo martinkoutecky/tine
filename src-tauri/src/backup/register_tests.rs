@@ -62,6 +62,12 @@ impl Disk {
             crate::settings::arrive(json, folder, folder)
         });
     }
+    #[cfg(desktop)]
+    fn serve(&self, at: &str) -> Result<GraphKey, String> {
+        let (settings, folder) = (self.settings(), Folder::read(&self.base.join(at)));
+        let (key, _) = folder.graph(&settings);
+        crate::owner::settle(&self.file(), &settings, &folder, &key).map(|()| key)
+    }
     fn give_up(&self, root: &Path) {
         let path = root.display().to_string();
         update_settings_at(&self.file(), |json| {
@@ -415,29 +421,50 @@ fn a_graph_whose_old_place_another_one_took() {
         assert_eq!(d.old(at, graph), vec![]);
         d.delete_old(at, graph);
     }
-    let mut elsewhere = d.settings();
+    let elsewhere = d.settings();
     assert_eq!(d.open(&d.base.join("work/diary")), key);
     assert_eq!(
         (d.has_text(&key).as_deref(), d.backups(&key)),
         (Some("typed"), 1)
     );
 
-    // Instead of that, A comes back from another disk: only its id agrees.
+    // Instead of that, A comes back from another disk, under another name: only its id
+    // agrees. It is offered both, and neither can be deleted there.
     d.away("work/diary", "lost");
-    let back = d.graph("back/notes", Some(ID));
-    let folder = Folder::read(&back);
-    let (copy, _) = folder.graph(&elsewhere);
+    let back = d.graph("back/journal", Some(ID));
+    fs::write(d.file(), elsewhere.to_string()).unwrap();
+    let copy = d.open(&back);
     assert_ne!(copy, key);
-    crate::settings::arrive(&mut elsewhere, &folder, &folder);
-    let offers = find_orphans(&d.data, &elsewhere, &copy, &folder);
-    assert_eq!(offers.len(), 1);
-    assert!(offers[0].same_graph && offers[0].id == key.id());
-    crate::settings::arrive_as(&mut elsewhere, &key, &folder);
-    assert_eq!(folder.graph(&elsewhere).0, key);
+    assert_eq!(d.offers(&back, &copy)[0].id, key.id());
+    let old = d.old(&back, &copy);
+    assert_eq!(
+        (&old[0].graph, old[0].deletable, old.len()),
+        (&key, false, 1)
+    );
+}
+
+/// B lives elsewhere and its first path is its name for good. A, renamed to that path,
+/// never gets B's things from `tine serve`, also when the settings take no write.
+#[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
+#[test]
+fn the_command_line_where_another_graph_got_its_name() {
+    use std::os::unix::fs::PermissionsExt;
+    let d = Disk::new();
+    let b = d.open(&d.graph("b", Some(OTHER)));
+    d.away("b", "elsewhere");
+    assert_eq!(d.open(&d.base.join("elsewhere")), b);
+    d.open(&d.graph("a", Some(ID)));
+    d.away("a", "b");
+    let mode = |mode| fs::set_permissions(&d.data, fs::Permissions::from_mode(mode)).unwrap();
+    mode(0o555);
+    let served = d.serve("b");
+    mode(0o755);
+    assert!(served.is_err(), "{served:?}");
 }
 
 /// `tine serve` in a renamed graph writes its place first, so that no other graph is
-/// offered the texts it works on. When it cannot, it goes by its own path.
+/// offered the texts it works on. When it cannot, nothing is
+/// served.
 #[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
 #[test]
 fn the_command_line_in_a_renamed_graph() {
@@ -457,27 +484,25 @@ fn the_command_line_in_a_renamed_graph() {
             let mode = |mode| {
                 fs::set_permissions(&d.data, fs::Permissions::from_mode(mode)).unwrap();
             };
+            let before = fs::read(d.file()).unwrap();
             mode(if writable { 0o755 } else { 0o555 });
-            let (folder, settings) = (Folder::read(&d.base.join("b")), d.settings());
-            let (found, _) = folder.graph(&settings);
-            assert_eq!(found, key);
-            let (_, served) = crate::owner::settle(&d.file(), &d.base.join("b")).unwrap();
+            let served = d.serve("b");
             mode(0o755);
-            let offered = d.offers(&other, &theirs);
             if writable {
-                assert_eq!((&served, offered), (&key, vec![]));
+                assert_eq!(served, Ok(key));
+                assert_eq!(d.offers(&other, &theirs), vec![]);
                 // Once: the next start finds it there and writes nothing.
                 let written = fs::read(d.file()).unwrap();
                 d.open(&other);
                 let before = fs::read(d.file()).unwrap();
                 assert_ne!(before, written);
-                let (_, again) = crate::owner::settle(&d.file(), &d.base.join("b")).unwrap();
-                assert_eq!(again, served);
+                assert_eq!(d.serve("b"), served);
                 assert_eq!(fs::read(d.file()).unwrap(), before);
             } else {
-                assert_eq!(served, folder.graph(&Value::Null).0);
+                assert!(served.unwrap_err().contains("renamed"));
+                assert_eq!(fs::read(d.file()).unwrap(), before);
                 assert_eq!(
-                    offered.len(),
+                    d.offers(&other, &theirs).len(),
                     usize::from(!taken),
                     "rule E offers what it left"
                 );

@@ -5,11 +5,13 @@
 //! matches start a full Store. Errors and ambiguous candidates are presented
 //! by the frontend.
 use crate::event_surface::TINE_LINK_PENDING;
+use crate::settings::identify;
 use crate::state::{slot_for_context, AppState, GraphContext};
 use std::collections::HashMap;
 use std::sync::Mutex;
 use tauri::{Emitter, Manager};
 use tine_names::PageKind;
+use tine_owner::register::Folder;
 use tine_store::link_identity::LinkProbe;
 use tine_store::{Purpose, Store};
 
@@ -121,29 +123,29 @@ pub(crate) async fn graph_link_identity(
             if let Some(slot) =
                 owner.and_then(|label| crate::state::slot_for_window(&state, &label).ok())
             {
-                return tine_engine::link_identity::ensure_link_identity(&slot.store);
+                return identify(&slot.store, &slot.root_key, &slot.key);
             }
+            let settings = crate::settings::read_settings_value(&app).unwrap_or_default();
+            let (key, _) = Folder::read(&root).graph(&settings);
             let (store, _, _) = Store::open(
                 &root,
                 tine_store::OpenOptions {
-                    approved_external_assets: crate::settings::approved_external_assets(
-                        &app, &root,
+                    approved_external_assets: crate::settings::approved_external_assets_in(
+                        &settings, &key,
                     ),
                     ..Default::default()
                 },
             )
             .map_err(|e| e.to_string())?;
-            tine_engine::link_identity::ensure_link_identity(&store)
+            identify(&store, &root, &key)
         })
         .await
         .map_err(|e| e.to_string())?;
     }
     let slot = slot_for_context(&context)?;
-    tauri::async_runtime::spawn_blocking(move || {
-        tine_engine::link_identity::ensure_link_identity(&slot.store)
-    })
-    .await
-    .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || identify(&slot.store, &slot.root_key, &slot.key))
+        .await
+        .map_err(|e| e.to_string())?
 }
 fn validate(request: &LinkRequest) -> Result<(), String> {
     if request

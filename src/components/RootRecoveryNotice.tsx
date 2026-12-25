@@ -8,7 +8,6 @@ import { bindingOwner, writeOwned } from "../owned";
 import { bindHost, consumedAnswer, flushAll, tryFreezeGraphRewrite } from "../document";
 import { graphMeta, graphTransitioning, setGraphTransitioning } from "../graphSession";
 import { pushToast } from "../toasts";
-import { loadGraphPath } from "../graph";
 
 export function RootRecoveryNotice() {
   const [busy,setBusy] = createSignal(false);
@@ -33,13 +32,6 @@ export function RootRecoveryNotice() {
       if (result.kind === "stale") return;
       const { error,reloaded } = result.value;
       if (error && !reloaded) throw error;
-      // This folder is that graph from now on: a switch like any other opens it.
-      if (orphan.same_graph) {
-        unfreeze();
-        unfreeze = null;
-        await loadGraphPath(root,{transitionHeld:true});
-        return;
-      }
       // The Store and graph binding stayed in place; only the host session
       // changed. Rebind before any flush can address the stopped session. An
       // imported draft may be conflicted, so showing it cannot require a save.
@@ -64,8 +56,8 @@ export function RootRecoveryNotice() {
     }
   };
   return <For each={rootRecoveryOffers()}>{(orphan) => <div class="root-recovery-notice" role="status" data-testid="root-recovery-notice">
-    <span>{t(orphan.same_graph ? "root-recovery-same-graph" : "root-recovery-notice",{ location: orphan.old_root })}</span>
-    <button class="settings-btn" disabled={busy()} onClick={() => void recover(orphan)}>{t(orphan.same_graph ? "root-recovery-use-here" : "root-recovery-recover")}</button>
+    <span>{t("root-recovery-notice",{ location: orphan.old_root })}</span>
+    <button class="settings-btn" disabled={busy()} onClick={() => void recover(orphan)}>{t("root-recovery-recover")}</button>
     <button class="settings-btn" disabled={busy()} onClick={() => setRootRecoveryOffers((rootRecoveryOffers() ?? []).filter(item => item.id !== orphan.id))}>{t("root-recovery-not-now")}</button>
   </div>}</For>;
 }
